@@ -2,14 +2,14 @@
   "schema_version": 1,
   "fund": "VOO",
   "as_of": "2026-10-31",
-  "fetched_at": "2026-11-27T05:37:05Z",
+  "fetched_at": "2026-11-28T21:08:07Z",
   "source": "Vanguard official portfolio holdings API",
   "source_quality": "OFFICIAL_MONTHLY",
   "source_url": "https://investor.vanguard.com/vmf/api/VOO/portfolio-holding/stock",
   "lookthrough_mode": "EQUITY_LOOKTHROUGH",
   "coverage_pct": 99.89,
   "equity_coverage_pct": 99.89,
-  "stale_days": 27,
+  "stale_days": 28,
   "holdings_count": 503,
   "reported_holdings_count": 503,
   "fallback_reason": null,
@@ -6553,5 +6553,14 @@
       "weight": 0.0001,
       "shares": 3191065.0
     }
-  ]
+  ],
+  "normalization_diagnostics": {
+    "raw_rows": 503,
+    "merged_position_rows": 0,
+    "cross_listing_position_rows": 0,
+    "unverified_identifier_rows": 0,
+    "raw_weight_pct": 99.89,
+    "normalized_weight_pct": 99.89,
+    "alternate_pagination_verified": false
+  }
 }
