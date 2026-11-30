@@ -107,4 +107,46 @@ class OOSTests(unittest.TestCase):
         self.assertEqual(r["initial_weights"],rr["initial_weights"])
         self.assertEqual(validate_oos(self.ex,self.r.iloc[:56])["status"],"INSUFFICIENT_SAMPLE")
         with self.assertRaises(ValueError):validate_oos(self.ex,self.r.drop(self.r.index[10]))
+class OOSExtensionTests(OOSTests):
+    def test_matched_sensitivity_dates(self):
+        from performance_oos_extensions import sensitivity
+        r=sensitivity(self.ex,self.r)
+        self.assertEqual(r["status"],"PARTIAL_RESEARCH_ONLY")
+        self.assertEqual(r["valid_variants"],9)
+        self.assertEqual(r["evaluation_weeks"],25)
+        self.assertEqual({(v["start"],v["end"],v["evaluation_weeks"]) for v in r["variants"] if v["status"]=="RESEARCH_ONLY"},
+                         {(r["start"],r["end"],25)})
+        self.assertEqual(next(v for v in r["variants"] if v["id"]=="training_104")["status"],"INSUFFICIENT_SAMPLE")
+        self.assertFalse(r["execution_permission"])
+        self.assertEqual(r["robustness"]["risk_budget"]["net_return_pct"]["count"],9)
+    def test_final_lone_week_and_initial_no_lookahead(self):
+        r=validate_oos(self.ex,self.r.iloc[:62],evaluation_offset=52,holding_weeks=8,allow_partial_final=True,initial_method="minimum_variance")
+        changed=self.r.iloc[:62].copy();changed.iloc[52:]*=2
+        rr=validate_oos(self.ex,changed,evaluation_offset=52,holding_weeks=8,allow_partial_final=True,initial_method="minimum_variance")
+        self.assertEqual(r["evaluation_weeks"],10)
+        np.testing.assert_allclose(list(r["initial_weights"].values()),list(rr["initial_weights"].values()),atol=1e-7,rtol=0)
+        self.assertEqual(r["end"],str(changed.index[-1].date()))
+    def test_ledger_universe_future_and_sold(self):
+        from performance_oos_extensions import ledger_universe
+        def event(t,d,q):
+            return {"ticker":t,"date":pd.Timestamp(d),"qty":q,"type":"buy" if q>0 else "sell","category":"美股"}
+        tx=[event("OLD","2024-01-01",1),event("OLD","2024-03-01",-1),event("NEW","2024-04-01",1)]
+        market={"assets":{t:{"bucket":"global_equity","currency":"USD"} for t in ("OLD","NEW")}}
+        a=ledger_universe(tx,pd.Timestamp("2024-02-01"),market)
+        self.assertEqual([h["ticker"] for h in a],["OLD","__TWD_CASH__"])
+        b=ledger_universe(tx,pd.Timestamp("2024-04-01"),market)
+        self.assertEqual([h["ticker"] for h in b],["__TWD_CASH__"])
+        c=ledger_universe(tx,pd.Timestamp("2024-05-01"),market)
+        self.assertEqual([h["ticker"] for h in c],["NEW","__TWD_CASH__"])
+        self.assertEqual(a,ledger_universe(tx[:1],pd.Timestamp("2024-02-01"),market))
+    def test_missing_historical_mark_blocks_entire_fold(self):
+        from performance_oos_extensions import validate_ledger_cohorts
+        tx=[{"ticker":"A","date":pd.Timestamp("2023-01-01"),"qty":1,"type":"buy","category":"美股"}]
+        market={"assets":{"A":{"bucket":"global_equity","currency":"USD"}}}
+        with patch("performance_oos_extensions.mark",side_effect=ValueError("missing")):
+            r=validate_ledger_cohorts({"cutoff":"2025-01-01"},tx,market,weeks=57)
+        self.assertEqual(r["candidate_folds"],1)
+        self.assertEqual(r["valid_folds"],0)
+        self.assertIn("MISSING_HISTORICAL_MARK",r["folds"][0]["reason"])
+
 if __name__=="__main__":unittest.main()

@@ -13,7 +13,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='v3.9-lookthrough-oos'
+ENGINE_VERSION='v3.9.2-ledger-cohort-sensitivity'
 
 
 def number(x):
@@ -421,7 +421,7 @@ def build(row,market=None,factor_data=None,research_prices=None):
     except Exception:risk_budget={"status":"UNAVAILABLE","execution_permission":False}
     risk_research=run_research(prices=research_prices)
     from performance_portfolio_risk import build_portfolio_risk
-    try:portfolio_risk=build_portfolio_risk(nav,adjusted,categories,market,captured)
+    try:portfolio_risk=build_portfolio_risk(nav,adjusted,categories,market,captured,raw_ledger=tx)
     except Exception:portfolio_risk={"status":"UNAVAILABLE","execution_permission":False,"reason":"Portfolio risk calculation failed"}
     from performance_currency_rebalance import historical_fx
     fx_pnl=historical_fx(pnl)

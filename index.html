@@ -1477,6 +1477,26 @@
                             </div>
                         </details>
                         <details class="research-module">
+                            <summary class="research-module-head"><span class="research-module-name">歷史標的驗證<small>Ledger-as-of Universe · v3.9.1</small></span><span class="research-state">{{ performanceAttribution?.portfolio_risk?.pit_universe_validation?.status || '—' }}</span></summary>
+                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.portfolio_risk?.pit_universe_validation">
+                                <p class="panel-subtitle">以各訊號日前交易紀錄重建持有標的；獨立折次，非連結績效、非完整歷史可投資宇宙。</p>
+                                <div class="text-xs">有效折 {{ performanceAttribution.portfolio_risk.pit_universe_validation.valid_folds ?? '—' }} / {{ performanceAttribution.portfolio_risk.pit_universe_validation.candidate_folds ?? '—' }}｜{{ performanceAttribution.portfolio_risk.pit_universe_validation.reason || '' }}</div>
+                                <div class="text-xs" v-for="(r,k) in performanceAttribution.portfolio_risk.pit_universe_validation.comparison || {}" :key="k">{{ k }}｜折次淨報酬中位數 {{ performancePct(r.median_fold_return_pct) }}｜最差 {{ performancePct(r.worst_fold_return_pct) }}｜相對買入持有 {{ performancePct(r.median_excess_vs_buy_hold_pp) }}</div>
+                                <details class="text-xs"><summary>各折歷史標的及失敗原因</summary><div v-for="f in performanceAttribution.portfolio_risk.pit_universe_validation.folds || []" :key="f.signal_date" class="mb-2">{{ f.signal_date }}｜{{ f.status }}｜{{ f.tickers.join(' / ') }}｜{{ f.reason || '' }}</div></details>
+                            </div>
+                        </details>
+                        <details class="research-module">
+                            <summary class="research-module-head"><span class="research-module-name">參數穩健性<small>Parameter Robustness · v3.9.2</small></span><span class="research-state">{{ performanceAttribution?.portfolio_risk?.parameter_robustness?.status || '—' }}</span></summary>
+                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.portfolio_risk?.parameter_robustness">
+                                <p class="panel-subtitle">同日期、單因素敏感度，不挑選最佳參數。仍使用目前標的、價格報酬。</p>
+                                <div class="text-xs">{{ performanceAttribution.portfolio_risk.parameter_robustness.start || '—' }} ～ {{ performanceAttribution.portfolio_risk.parameter_robustness.end || '—' }}｜有效組合 {{ performanceAttribution.portfolio_risk.parameter_robustness.valid_variants ?? 0 }} / 10｜{{ performanceAttribution.portfolio_risk.parameter_robustness.reason || '' }}</div>
+                                <div class="text-xs" v-for="v in performanceAttribution.portfolio_risk.parameter_robustness.variants || []" :key="v.id">
+                                    <details><summary>{{ v.id }}｜{{ v.status }}｜風險預算淨報酬 {{ performancePct(v.aggregates?.risk_budget?.net_return_pct) }}</summary><div v-for="(r,k) in v.aggregates || {}" :key="k">{{ k }}｜淨 {{ performancePct(r.net_return_pct) }}｜MDD {{ performancePct(r.max_drawdown_pct) }}｜RMSE {{ r.realized_budget_rmse_pp?.toFixed(3) ?? '—' }} pp｜換手 {{ performancePct(r.turnover_sum_pct) }}</div><div>{{ v.reason || '' }}</div></details>
+                                </div>
+                                <details class="text-xs"><summary>跨參數最小／中位／最大值</summary><div v-for="(r,k) in performanceAttribution.portfolio_risk.parameter_robustness.robustness || {}" :key="k"><strong>{{ k }}</strong><div v-for="(m,n) in r" :key="n">{{ n }}｜{{ m.min.toFixed(3) }} / {{ m.median.toFixed(3) }} / {{ m.max.toFixed(3) }}｜n={{ m.count }}</div></div></details>
+                            </div>
+                        </details>
+                        <details class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">市場狀態與因子預算<small>Regime-aware Optimization &amp; Factor Risk Budget · v3.1 / v3.2</small></span><span class="research-state" v-if="performanceAttribution?.regime_factor_research?.status">{{ performanceAttribution?.regime_factor_research?.status }}</span></summary>
                             <div class="research-module-body space-y-3">
                         
