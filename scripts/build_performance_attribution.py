@@ -13,7 +13,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='v3.9.5-execution-projection-diagnostics'
+ENGINE_VERSION='v3.9.6-extended-coverage-return-proxies'
 
 
 def number(x):
@@ -375,7 +375,10 @@ def build(row,market=None,factor_data=None,research_prices=None):
     from performance_data_quality import reconcile_transactions,cash_reconciliation
     earliest=min(nav)
     earliest_trade=min([x["date"] for x in tx]+[earliest])
-    market=load_market(categories,earliest_trade) if market is None else market
+    # Request four years of history for research without changing existing
+    # NAV dates, ledger records or legacy 104-week reporting horizon.
+    research_earliest=max(nav)-pd.Timedelta(weeks=208,days=8)
+    market=load_market(categories,min(earliest_trade,research_earliest)) if market is None else market
     # Copy metadata only; no mutation of raw ledger, NAV or source prices.
     market={**market,"assets":{t:dict(m) for t,m in market["assets"].items()}}
     adjusted,diagnostics,quarantined=reconcile_transactions(tx,categories,market,close)

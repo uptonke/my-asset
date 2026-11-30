@@ -162,6 +162,7 @@ def load_asset(t,cat,earliest,q):
     # Explicit exchange suffixes must agree with recorded category.
     if (sym.endswith((".TW",".TWO")) and foreign) or (sym=="TSM" and not foreign):
         raise ValueError("Ticker exchange contradicts ledger currency")
+    adjusted=None
     try:
         obj=yf.Ticker(sym)
         h=obj.history(start=(earliest-pd.Timedelta(days=10)).strftime("%Y-%m-%d"),
@@ -171,9 +172,14 @@ def load_asset(t,cat,earliest,q):
         currency=str(obj.fast_info.currency or "").upper()
         if not currency:raise ValueError("Quote currency unavailable")
         source="yfinance Close (no dividend adjustment)"
+        if "Adj Close" in h:
+            adjusted=series(h["Adj Close"])
     except Exception:
         px,events,currency=yahoo_chart(sym,earliest)
         source="Yahoo chart Close + split events"
+        # No extra provider calls on the valuation fallback path. Missing
+        # adjusted data remain unavailable, not silently replaced with Close.
+        adjusted=None
     if currency!=expected:raise ValueError("Quote currency does not match ledger classification")
     # FinMind raw marks can fill missing TW dates only on a verified no-split
     # history. Never combine raw and split-normalized prices across a split.
@@ -185,6 +191,16 @@ def load_asset(t,cat,earliest,q):
             if len(overlap)>=5 and ((px.loc[overlap]/fm.loc[overlap]-1).abs()<.005).all():
                 px=px.combine_first(fm).sort_index();source+=" + FinMind verified raw overlap"
         except Exception: pass
-    return {"price":px,"splits":list(events),"split_ratios":events,"foreign":foreign,
+    # Provider adjusted-close proxy kept strictly separate from actual marks.
+    # Require positive finite values and exact same-source close dates.
+    adjusted_status="UNAVAILABLE"
+    if adjusted is not None and not adjusted.empty:
+        if (adjusted.index.is_unique and adjusted.index.is_monotonic_increasing
+                and adjusted.map(lambda v:math.isfinite(v) and v>0).all()
+                and adjusted.index.isin(px.index).all()):
+            adjusted_status="PROVIDER_ADJUSTED_PROXY"
+        else:adjusted=None
+    return {"price":px,"adjusted_price":adjusted,"adjusted_status":adjusted_status,
+            "splits":list(events),"split_ratios":events,"foreign":foreign,
             "bucket":q.classify_asset_bucket(t,cat),"source":source,"instrument_id":sym,"currency":currency,
             "calendar":"XTAI" if sym.endswith((".TW",".TWO")) else "XNYS" if cat=="美股" and "." not in sym and "-" not in sym else None}
