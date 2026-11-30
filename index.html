@@ -1477,9 +1477,32 @@
                             </div>
                         </details>
                         <details class="research-module">
+                            <summary class="research-module-head"><span class="research-module-name">執行日目標投影與限制診斷<small>Execution-aware OOS · v3.9.3 / v3.9.5</small></span><span class="research-state">{{ performanceAttribution?.portfolio_risk?.execution_aware_oos?.status || '—' }}</span></summary>
+                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.portfolio_risk?.execution_aware_oos">
+                                <p class="panel-subtitle">保留訊號日目標；執行日以漂移後權重投影至原硬限制與名目換手上限。無可行解仍持有；不下單。下方舊版對照使用相同初始配置與日期。</p>
+                                <div class="text-xs">{{ performanceAttribution.portfolio_risk.execution_aware_oos.start || '—' }} ～ {{ performanceAttribution.portfolio_risk.execution_aware_oos.end || '—' }}｜{{ performanceAttribution.portfolio_risk.execution_aware_oos.evaluation_weeks ?? '—' }} 週｜{{ performanceAttribution.portfolio_risk.execution_aware_oos.reason || '' }}</div>
+                                <details class="text-xs" v-for="(r,k) in performanceAttribution.portfolio_risk.execution_aware_oos.aggregates || {}" :key="k" :open="k==='risk_budget'">
+                                    <summary>{{ k }}｜淨 {{ performancePct(r.net_return_pct) }}｜舊版 {{ performancePct(performanceAttribution.portfolio_risk.oos_risk_budget?.aggregates?.[k]?.net_return_pct) }}｜成功 {{ r.successful_rebalances }}/{{ r.scheduled_rebalances }}｜投影 {{ r.projected_rebalances }}</summary>
+                                    <div>MDD {{ performancePct(r.max_drawdown_pct) }}｜名目換手 {{ performancePct(r.turnover_sum_pct) }}｜含成本實際換手 {{ performancePct(r.self_financing_turnover_sum_pct) }}｜成本 {{ performancePct(r.cost_pct_initial_nav) }}｜失敗 {{ r.failed_rebalances }}｜超限週 {{ r.policy_breach_weeks }}｜RMSE {{ r.realized_budget_rmse_pp?.toFixed(3) ?? '—' }} pp</div>
+                                </details>
+                                <details class="text-xs"><summary>各折執行限制診斷（名目換手）</summary>
+                                    <div v-for="f in performanceAttribution.portfolio_risk.execution_aware_oos.folds || []" :key="f.execution_date" class="mb-2">
+                                        <div>執行 {{ f.execution_date }}｜測試至 {{ f.test_end }}</div>
+                                        <template v-for="(r,k) in f.methods" :key="k"><div v-if="r.execution_diagnostic" class="mb-2">
+                                            <strong>{{ k }}｜{{ r.status }}</strong>｜訊號 {{ r.signal_status }}｜實際名目換手 {{ performancePct(r.turnover_pct) }}
+                                            <div>原目標換手 {{ performancePct(r.execution_diagnostic.target_turnover_pct) }}｜上限 {{ performancePct(r.execution_diagnostic.turnover_cap_pct) }}｜最低必要換手 {{ performancePct(r.execution_diagnostic.minimum_required_turnover_pct) }}｜超額 {{ r.execution_diagnostic.turnover_excess_pp?.toFixed(3) ?? '—' }} pp｜偏離原目標 {{ performancePct(r.execution_diagnostic.target_distance_pct) }}</div>
+                                            <div>{{ r.execution_diagnostic.reason_codes.join(' / ') || '無阻擋' }}</div>
+                                            <div v-for="v in r.execution_diagnostic.before_policy_violations" :key="'before'+v.constraint">執行前 {{ v.constraint }} 超限 {{ v.excess_pp.toFixed(3) }} pp</div>
+                                            <div v-for="v in r.execution_diagnostic.target_policy_violations" :key="'target'+v.constraint">原目標 {{ v.constraint }} 超限 {{ v.excess_pp.toFixed(3) }} pp</div>
+                                        </div></template>
+                                    </div>
+                                </details>
+                            </div>
+                        </details>
+                        <details class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">歷史標的驗證<small>Ledger-as-of Universe · v3.9.1</small></span><span class="research-state">{{ performanceAttribution?.portfolio_risk?.pit_universe_validation?.status || '—' }}</span></summary>
                             <div class="research-module-body space-y-3" v-if="performanceAttribution?.portfolio_risk?.pit_universe_validation">
-                                <p class="panel-subtitle">以各訊號日前交易紀錄重建持有標的；獨立折次，非連結績效、非完整歷史可投資宇宙。</p>
+                                <p class="panel-subtitle">以各訊號日前交易紀錄重建持有標的；獨立折次，非連結績效、非完整歷史可投資宇宙。執行模式：{{ performanceAttribution.portfolio_risk.pit_universe_validation.execution_mode || "reject" }}。</p>
                                 <div class="text-xs">有效折 {{ performanceAttribution.portfolio_risk.pit_universe_validation.valid_folds ?? '—' }} / {{ performanceAttribution.portfolio_risk.pit_universe_validation.candidate_folds ?? '—' }}｜{{ performanceAttribution.portfolio_risk.pit_universe_validation.reason || '' }}</div>
                                 <div class="text-xs" v-for="(r,k) in performanceAttribution.portfolio_risk.pit_universe_validation.comparison || {}" :key="k">{{ k }}｜折次淨報酬中位數 {{ performancePct(r.median_fold_return_pct) }}｜最差 {{ performancePct(r.worst_fold_return_pct) }}｜相對買入持有 {{ performancePct(r.median_excess_vs_buy_hold_pp) }}</div>
                                 <details class="text-xs"><summary>各折歷史標的及失敗原因</summary><div v-for="f in performanceAttribution.portfolio_risk.pit_universe_validation.folds || []" :key="f.signal_date" class="mb-2">{{ f.signal_date }}｜{{ f.status }}｜{{ f.tickers.join(' / ') }}｜{{ f.reason || '' }}</div></details>
@@ -1488,7 +1511,7 @@
                         <details class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">參數穩健性<small>Parameter Robustness · v3.9.2</small></span><span class="research-state">{{ performanceAttribution?.portfolio_risk?.parameter_robustness?.status || '—' }}</span></summary>
                             <div class="research-module-body space-y-3" v-if="performanceAttribution?.portfolio_risk?.parameter_robustness">
-                                <p class="panel-subtitle">同日期、單因素敏感度，不挑選最佳參數。仍使用目前標的、價格報酬。</p>
+                                <p class="panel-subtitle">同日期、單因素敏感度，不挑選最佳參數。仍使用目前標的、價格報酬。執行模式：{{ performanceAttribution.portfolio_risk.parameter_robustness.execution_mode || "reject" }}。</p>
                                 <div class="text-xs">{{ performanceAttribution.portfolio_risk.parameter_robustness.start || '—' }} ～ {{ performanceAttribution.portfolio_risk.parameter_robustness.end || '—' }}｜有效組合 {{ performanceAttribution.portfolio_risk.parameter_robustness.valid_variants ?? 0 }} / 10｜{{ performanceAttribution.portfolio_risk.parameter_robustness.reason || '' }}</div>
                                 <div class="text-xs" v-for="v in performanceAttribution.portfolio_risk.parameter_robustness.variants || []" :key="v.id">
                                     <details><summary>{{ v.id }}｜{{ v.status }}｜風險預算淨報酬 {{ performancePct(v.aggregates?.risk_budget?.net_return_pct) }}</summary><div v-for="(r,k) in v.aggregates || {}" :key="k">{{ k }}｜淨 {{ performancePct(r.net_return_pct) }}｜MDD {{ performancePct(r.max_drawdown_pct) }}｜RMSE {{ r.realized_budget_rmse_pp?.toFixed(3) ?? '—' }} pp｜換手 {{ performancePct(r.turnover_sum_pct) }}</div><div>{{ v.reason || '' }}</div></details>

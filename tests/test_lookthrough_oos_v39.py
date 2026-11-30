@@ -149,4 +149,73 @@ class OOSExtensionTests(OOSTests):
         self.assertEqual(r["valid_folds"],0)
         self.assertIn("MISSING_HISTORICAL_MARK",r["folds"][0]["reason"])
 
+class ExecutionProjectionTests(unittest.TestCase):
+    def setup_policy(self):
+        # Simple exact test: first asset <= 50%, long-only, sum=1.
+        return np.array([[1.,0.,0.]]),np.array([.5]),[(0.,1.)]*3,["first_max"],["A","B","C"]
+
+    def test_partial_projection_and_legacy_reject(self):
+        from performance_oos_risk_budget import execution_target
+        before=np.array([.6,.3,.1]);target=np.array([.2,.4,.4])
+        w,status,d=execution_target(before,target,.15,*self.setup_policy(),mode="project")
+        self.assertEqual(status,"REBALANCED_PROJECTED")
+        self.assertAlmostEqual(np.abs(w-before).sum()/2,.15)
+        self.assertLessEqual(w[0],.5+1e-7)
+        self.assertAlmostEqual(w.sum(),1.)
+        self.assertAlmostEqual(d["minimum_required_turnover_pct"],10.)
+        self.assertAlmostEqual(d["target_turnover_pct"],40.)
+        self.assertAlmostEqual(d["target_distance_pct"],25.)
+        self.assertEqual(d["executed_policy_violations"],[])
+        self.assertIn("TARGET_TURNOVER_EXCEEDS_CAP",d["reason_codes"])
+        rejected,status,_=execution_target(before,target,.15,*self.setup_policy())
+        self.assertIsNone(rejected)
+        self.assertEqual(status,"HOLD_EXECUTION_CONSTRAINT")
+
+    def test_hard_cap_never_relaxed(self):
+        from performance_oos_risk_budget import execution_target
+        before=np.array([.8,.1,.1]);target=np.array([.4,.3,.3])
+        w,status,d=execution_target(before,target,.10,*self.setup_policy(),mode="project")
+        self.assertIsNone(w)
+        self.assertEqual(status,"HOLD_NO_FEASIBLE_EXECUTION")
+        self.assertAlmostEqual(d["minimum_required_turnover_pct"],30.)
+        self.assertIn("MINIMUM_TURNOVER_EXCEEDS_CAP",d["reason_codes"])
+
+    def test_missing_signal_no_invented_trade(self):
+        from performance_oos_risk_budget import execution_target
+        w,status,d=execution_target(np.array([.6,.3,.1]),None,.15,*self.setup_policy(),mode="project")
+        self.assertIsNone(w)
+        self.assertEqual(status,"HOLD_NO_SIGNAL")
+        self.assertAlmostEqual(d["minimum_required_turnover_pct"],10.)
+
+    def test_valid_target_unchanged(self):
+        from performance_oos_risk_budget import execution_target
+        before=np.array([.4,.3,.3]);target=np.array([.45,.3,.25])
+        w,status,d=execution_target(before,target,.1,*self.setup_policy(),mode="project")
+        np.testing.assert_array_equal(w,target)
+        self.assertEqual(status,"REBALANCED")
+        self.assertEqual(d["target_distance_pct"],0.)
+
+    def test_projection_no_future_return_access_and_cost(self):
+        from run_constrained_optimizer import POLICY,constraint_matrix,feasibility
+        fixture=OOSTests();fixture.setUp()
+        ex=fixture.ex;ret=fixture.r.iloc[:57].copy()
+        legacy=validate_oos(ex,ret)
+        projected=validate_oos(ex,ret,execution_mode="project")
+        changed=ret.copy();changed.iloc[53:]*=3
+        altered=validate_oos(ex,changed,execution_mode="project")
+        self.assertEqual((legacy["start"],legacy["end"],legacy["initial_weights"]),
+                         (projected["start"],projected["end"],projected["initial_weights"]))
+        cols=list(ret.columns);buckets={h["ticker"]:h["bucket"] for h in ex["holdings"]}
+        A,b,bounds,_=constraint_matrix(cols,buckets,POLICY)
+        for m in METHODS:
+            a=projected["folds"][0]["methods"][m];z=altered["folds"][0]["methods"][m]
+            self.assertEqual(a["status"],z["status"])
+            self.assertLessEqual(a["turnover_pct"],10.+1e-5)
+            if a["execution_weights"] is not None:
+                w=[a["execution_weights"][t] for t in cols]
+                np.testing.assert_allclose(w,[z["execution_weights"][t] for t in cols],atol=1e-6,rtol=0)
+                self.assertTrue(feasibility(w,A,b,bounds))
+                self.assertGreaterEqual(a["cost_pct"],0)
+        self.assertEqual(legacy["aggregates"]["buy_hold"]["net_return_pct"],projected["aggregates"]["buy_hold"]["net_return_pct"])
+
 if __name__=="__main__":unittest.main()

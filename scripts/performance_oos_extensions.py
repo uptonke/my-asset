@@ -45,9 +45,9 @@ def cohort_returns(hs,market,dates):
         raise ValueError("INVALID_HISTORICAL_MARK")
     return frame.pct_change(fill_method=None).iloc[1:]
 
-def validate_ledger_cohorts(ex,tx,market,weeks=104):
+def validate_ledger_cohorts(ex,tx,market,weeks=104,*,execution_mode="reject"):
     out={"version":"v3.9.1","status":"INSUFFICIENT_SAMPLE","execution_permission":False,
-         "method":"LEDGER_AS_OF_ACTIVE_COHORTS_INDEPENDENT_FOLDS","folds":[],
+         "method":"LEDGER_AS_OF_ACTIVE_COHORTS_INDEPENDENT_FOLDS","execution_mode":execution_mode,"folds":[],
          "notes":["Universe from date-only ledger events strictly before each signal; includes previously sold assets when historically active, excludes future purchases. No present weights.",
                   "Independent five-week trials reset to a common feasible allocation per cohort. Not a linked portfolio NAV or actual historical investment return.",
                   "Retrospective ledger and current source metadata/price revisions; missing historical delisted prices, corrected transactions, and unknown full opportunity set remain limitations. Not certified point-in-time universe.",
@@ -68,7 +68,7 @@ def validate_ledger_cohorts(ex,tx,market,weeks=104):
             # Membership is fixed before any quote access. Future missing quotes
             # invalidate the entire fold instead of removing that asset.
             returns=cohort_returns(hs,market,dates[k-52:k+6])
-            result=validate_oos({"holdings":hs},returns)
+            result=validate_oos({"holdings":hs},returns,execution_mode=execution_mode)
             if result["status"]!="RESEARCH_ONLY":raise ValueError(result["status"])
             fold.update(status="RESEARCH_ONLY",initial_weights=result["initial_weights"],
                         methods=result["aggregates"])
@@ -93,8 +93,8 @@ VARIANTS=[("baseline",{}),("training_26",{"training_weeks":26}),("training_104",
           ("cost_half",{"cost_multiplier":.5}),("cost_double",{"cost_multiplier":2.}),
           ("initial_min_variance",{"initial_method":"minimum_variance"})]
 
-def sensitivity(ex,returns):
-    out={"version":"v3.9.2","status":"INSUFFICIENT_SAMPLE","execution_permission":False,"variants":[],
+def sensitivity(ex,returns,*,execution_mode="reject"):
+    out={"version":"v3.9.2","status":"INSUFFICIENT_SAMPLE","execution_permission":False,"execution_mode":execution_mode,"variants":[],
          "notes":["Current fixed universe, still selected retrospectively; this is robustness, not prospective validation.",
                   "Predeclared one-factor-at-a-time variants; same evaluation dates, execution delay, policy and return basis; no winner selection.",
                   "Unavailable training windows remain unavailable; no shortened training or data imputation. Final holding block may be truncated for equal dates.",
@@ -110,7 +110,7 @@ def sensitivity(ex,returns):
         row={"id":label,"parameters":params,"status":"INSUFFICIENT_SAMPLE"}
         if n>=offset+5 and params["training_weeks"]<=offset:
             try:
-                r=validate_oos(ex,returns,**params,evaluation_offset=offset,allow_partial_final=True)
+                r=validate_oos(ex,returns,**params,evaluation_offset=offset,allow_partial_final=True,execution_mode=execution_mode)
                 row.update(status=r["status"])
                 if r["status"]=="RESEARCH_ONLY":
                     row.update(start=r["start"],end=r["end"],evaluation_weeks=r["evaluation_weeks"],
@@ -124,7 +124,7 @@ def sensitivity(ex,returns):
     out.update(status="RESEARCH_ONLY" if len(valid)==len(VARIANTS) else "PARTIAL_RESEARCH_ONLY",
                start=valid[0]["start"],end=valid[0]["end"],evaluation_weeks=valid[0]["evaluation_weeks"],
                valid_variants=len(valid),total_variants=len(VARIANTS))
-    fields=("net_return_pct","annualized_vol_pct","max_drawdown_pct","turnover_sum_pct","cost_pct_initial_nav","realized_budget_rmse_pp","failed_rebalances","policy_breach_weeks")
+    fields=("net_return_pct","annualized_vol_pct","max_drawdown_pct","turnover_sum_pct","cost_pct_initial_nav","realized_budget_rmse_pp","failed_rebalances","policy_breach_weeks","successful_rebalances","projected_rebalances")
     out["robustness"]={}
     for m in METHODS:
         out["robustness"][m]={}
