@@ -252,7 +252,7 @@ def build_portfolio_risk(nav,tx,categories,market,captured,config=None,today=Non
     except Exception:out["combined_lookthrough"]={"status":"UNAVAILABLE","reason":"Snapshot or exposure identity failed"}
     from performance_oos_extensions import validate_ledger_cohorts,sensitivity
     try:
-        out["pit_universe_validation"]=validate_ledger_cohorts(ex,raw_ledger if raw_ledger is not None else tx,market)
+        out["pit_universe_validation"]=validate_ledger_cohorts(ex,raw_ledger if raw_ledger is not None else tx,market,execution_mode="project")
     except Exception as exc:
         out["pit_universe_validation"]={"status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False}
     # Keep scenarios useful even when weekly covariance history is insufficient.
@@ -273,7 +273,9 @@ def build_portfolio_risk(nav,tx,categories,market,captured,config=None,today=Non
         from performance_oos_risk_budget import validate_oos
         try:out["oos_risk_budget"]=validate_oos(ex,latest)
         except Exception:out["oos_risk_budget"]={"status":"UNAVAILABLE","reason":"Common marks, constraints or validation failed","execution_permission":False}
-        try:out["parameter_robustness"]=sensitivity(ex,latest)
+        try:out["execution_aware_oos"]=validate_oos(ex,latest,execution_mode="project")
+        except Exception as exc:out["execution_aware_oos"]={"status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False}
+        try:out["parameter_robustness"]=sensitivity(ex,latest,execution_mode="project")
         except Exception as exc:out["parameter_robustness"]={"status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False}
         from performance_currency_rebalance import build_extensions
         try:out["currency_risk"],out["risk_rebalancing"]=build_extensions(ex,market,latest,out["hypothetical"])
