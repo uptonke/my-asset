@@ -97,15 +97,15 @@ def tail_loss(X,w):
     above=loss>boundary
     return float(boundary),float((loss[above].sum()+(mass-above.sum())*boundary)/mass)
 
-def rebalancing(ex,returns,scenarios,config=None,opt=None):
+def rebalancing(ex,returns,scenarios,config=None,opt=None,*,training_weeks=52):
     """Same-sample comparison. No execution signals, no new securities."""
     config=config or json.loads(CONFIG.read_text())
     opt=opt or json.loads(OPT.read_text())
     hs=ex["holdings"];cols=[h["ticker"] for h in hs];n=len(cols)
     w0=np.array([h["weight"] for h in hs],dtype=float)
     X=np.array(returns[cols],dtype=np.float64,order="C",copy=True)
-    if len(X)!=52 or not np.isfinite(X).all() or min(w0)<0 or not np.isclose(w0.sum(),1.,atol=1e-9):
-        raise ValueError("Require exact 52 complete weekly observations")
+    if training_weeks not in (26,52,104) or len(X)!=training_weeks or not np.isfinite(X).all() or min(w0)<0 or not np.isclose(w0.sum(),1.,atol=1e-9):
+        raise ValueError("Require exact configured complete weekly observations")
     if n<2 or len(set(cols))!=n:raise ValueError("Invalid universe")
     buckets={h["ticker"]:h["bucket"] for h in hs}
     G=np.array([[buckets[t]==g for t in cols] for g in GROUPS],dtype=float)
@@ -134,13 +134,13 @@ def rebalancing(ex,returns,scenarios,config=None,opt=None):
                 "groups":[{"bucket":g,"weight_pct":float((G@w)[i]*100),"risk_share_pct":float(shares[i]*100),"budget_pct":float(target[i]*100)} for i,g in enumerate(GROUPS)],
                 "stress":shock}
     baseline=evaluate(w0,0.)
-    out={"version":"v3.6","status":"RESEARCH_ONLY","execution_permission":False,"observations":52,
+    out={"version":"v3.6","status":"RESEARCH_ONLY","execution_permission":False,"observations":training_weeks,
          "start":str((returns.index[0]-pd.Timedelta(days=7)).date()),"end":str(returns.index[-1].date()),
          "baseline":baseline,"budget":config["risk_budget"],"policy":POLICY,"current_policy_feasible":feasibility(w0,A,b,bounds),
          "current_policy_violations":[name for name,v in zip(names,A@w0-b) if v>1e-7]+[t+"_single_bound" for t,x,(lo,hi) in zip(cols,w0,bounds) if x<lo-1e-7 or x>hi+1e-7],
          "candidates":[],
          "notes":["Illustrative bucket risk targets, not approved investment policy. Fixed existing holdings plus TWD cash, long-only.",
-                  "Sample covariance and stress comparison are in-sample, not walk-forward or expected-return forecasts. Same 52 observations for all candidates.",
+                  "Sample covariance and stress comparison are in-sample, not walk-forward or expected-return forecasts. Same configured training observations for all candidates.",
                   "Existing sandbox allocation caps and nominal one-way turnover caps, no constraint relaxation. Minimum variance and squared risk-budget mismatch objectives; budget solution is local, not guaranteed exact.",
                   "Estimated one-time self-financing costs from existing bucket rates; zero for TWD cash, excludes FX spreads, taxes, minimum fees, lots and liquidity. Objective does not optimize costs or expected returns.",
                   "Net stress includes estimated one-time cost. Negative risk contributions remain signed. No live order or automatic rebalancing."]}

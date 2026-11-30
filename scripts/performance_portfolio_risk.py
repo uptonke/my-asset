@@ -231,7 +231,7 @@ def event_replay(ex,market,event):
     except Exception:out["reason"]="Required endpoint marks unavailable; no proxy substitution"
     return out
 
-def build_portfolio_risk(nav,tx,categories,market,captured,config=None,today=None):
+def build_portfolio_risk(nav,tx,categories,market,captured,config=None,today=None,raw_ledger=None):
     out={"version":"v3.3/v3.4","status":"BLOCKED","execution_permission":False,"risk_windows":{},"hypothetical":[],"historical":[],"events":[],
          "notes":["Exposure as of latest recorded NAV with completed prior-day marks; not live prices. Reconstructed NAV gap remains unexplained, never assigned to cash.",
                   "All holding weights use model NAV including recorded TWD cash. No renormalization of surviving subset, no dividend additions.",
@@ -250,6 +250,11 @@ def build_portfolio_risk(nav,tx,categories,market,captured,config=None,today=Non
     from performance_lookthrough import combined_exposure
     try:out["combined_lookthrough"]=combined_exposure(ex)
     except Exception:out["combined_lookthrough"]={"status":"UNAVAILABLE","reason":"Snapshot or exposure identity failed"}
+    from performance_oos_extensions import validate_ledger_cohorts,sensitivity
+    try:
+        out["pit_universe_validation"]=validate_ledger_cohorts(ex,raw_ledger if raw_ledger is not None else tx,market)
+    except Exception as exc:
+        out["pit_universe_validation"]={"status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False}
     # Keep scenarios useful even when weekly covariance history is insufficient.
     for s in config["scenarios"]:
         try:out["hypothetical"].append(hypothetical(ex,s))
@@ -268,6 +273,8 @@ def build_portfolio_risk(nav,tx,categories,market,captured,config=None,today=Non
         from performance_oos_risk_budget import validate_oos
         try:out["oos_risk_budget"]=validate_oos(ex,latest)
         except Exception:out["oos_risk_budget"]={"status":"UNAVAILABLE","reason":"Common marks, constraints or validation failed","execution_permission":False}
+        try:out["parameter_robustness"]=sensitivity(ex,latest)
+        except Exception as exc:out["parameter_robustness"]={"status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False}
         from performance_currency_rebalance import build_extensions
         try:out["currency_risk"],out["risk_rebalancing"]=build_extensions(ex,market,latest,out["hypothetical"])
         except Exception:
