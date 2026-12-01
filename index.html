@@ -1193,6 +1193,11 @@
                             <div class="research-module-body space-y-3" v-if="performanceAttribution?.benchmark_governance">
                                 <p class="panel-subtitle">研究用基準與正式批准政策分開。以 TWD 計價的分配調整 ETF 代理報酬及 BTC 現貨；每個實際 NAV 邊界重置基準權重。政策只向未來生效，批准不代表估值經獨立核證。舊 v2.5 為單一政策版本診斷，非完整歷史。</p>
                                 <div class="text-xs text-amber-300">{{ performanceAttribution.benchmark_governance.reason || performanceAttribution.benchmark_governance.policy_error || performanceAttribution.benchmark_governance.source_error || '' }}</div>
+                                <details class="text-xs border border-white/10 rounded-lg p-3" v-if="performanceAttribution.benchmark_governance.alignment" open>
+                                    <summary class="font-bold">基準報價與歸因一致性 · v4.3.1｜{{ performanceAttribution.benchmark_governance.alignment.status }}</summary>
+                                    <div>共用資料指紋 {{ performanceAttribution.benchmark_governance.alignment.source_fingerprint?.slice(0,16) || '—' }}｜{{ performanceAttribution.benchmark_governance.alignment.reason || '' }}</div>
+                                    <div v-for="r in performanceAttribution.benchmark_governance.alignment.closure_audit || []" :key="r.ticker+r.closure_date">{{ r.ticker }}｜{{ r.closure_date }}｜預期 {{ r.expected_session }}｜{{ r.status }}｜原始價重疊 {{ r.raw_overlap ?? '—' }}｜含息預期報價 {{ r.adjusted_expected_present == null ? '—' : r.adjusted_expected_present ? '存在' : '缺失' }}｜{{ r.reason || '' }}</div>
+                                </details>
                                 <div class="border border-white/10 rounded-lg p-3 text-xs">
                                     <div class="font-bold">目前政策（以最新記錄 NAV 為準）</div>
                                     <div v-if="performanceAttribution.benchmark_governance.active_policy">{{ performanceAttribution.benchmark_governance.active_policy.version_id }}｜生效 {{ performanceAttribution.benchmark_governance.active_policy.effective_date }}｜批准 {{ performanceAttribution.benchmark_governance.active_policy.approved_at }}</div>
@@ -1214,9 +1219,11 @@
                                         <div>有效 {{ performanceAttribution.benchmark_governance[name].eligible_intervals }}/{{ performanceAttribution.benchmark_governance[name].in_scope_intervals }} 期｜覆蓋 {{ performancePct(performanceAttribution.benchmark_governance[name].coverage_pct) }}｜政策前 {{ performanceAttribution.benchmark_governance[name].excluded_by_policy_scope }} 期｜最新 NAV 覆蓋 {{ performanceAttribution.benchmark_governance[name].latest_nav_covered ? '是' : '否' }}</div>
                                         <div v-for="r in performanceAttribution.benchmark_governance[name].segments" :key="r.start" class="mb-1">{{ r.start }} ～ {{ r.end }}｜{{ r.intervals }} 期｜投組 {{ performancePct(r.portfolio_return_pct) }}｜基準 {{ performancePct(r.benchmark_return_pct) }}｜主動 {{ r.active_return_pp?.toFixed(3) }} pp｜{{ r.policy_versions.join(' / ') }}</div>
                                         <details><summary>逐期政策及同區間報酬</summary>
-                                            <div v-for="r in performanceAttribution.benchmark_governance[name].periods" :key="r.end">{{ r.start }} ～ {{ r.end }}｜{{ r.policy_version }}｜投組 {{ performancePct(r.portfolio_return_pct) }}｜基準 {{ performancePct(r.benchmark_return_pct) }}｜主動 {{ r.active_return_pp?.toFixed(3) }} pp｜BF {{ r.bf_status || '—' }}</div>
+                                            <div v-for="r in performanceAttribution.benchmark_governance[name].periods" :key="r.end">{{ r.start }} ～ {{ r.end }}｜{{ r.policy_version }}｜投組 {{ performancePct(r.portfolio_return_pct) }}｜基準 {{ performancePct(r.benchmark_return_pct) }}｜主動 {{ r.active_return_pp?.toFixed(3) }} pp｜BF {{ r.bf_status || '—' }}
+                                                <div v-if="r.bf_diagnostics" class="text-amber-300 pl-2">{{ r.bf_diagnostics.reason || '' }}<span v-for="(v,k) in r.bf_diagnostics.difference_pp || {}" :key="k">｜{{ k }} 差 {{ v?.toFixed(6) }} pp</span></div>
+                                            </div>
                                         </details>
-                                        <details><summary>排除期間與原因</summary><div v-for="r in performanceAttribution.benchmark_governance[name].skipped" :key="r.end">{{ r.start }} ～ {{ r.end }}｜{{ r.reason }}</div></details>
+                                        <details><summary>排除期間與原因</summary><div v-for="r in performanceAttribution.benchmark_governance[name].skipped" :key="r.end">{{ r.start }} ～ {{ r.end }}｜{{ r.reason }}<span v-if="r.diagnostics">｜{{ r.diagnostics.code }}｜{{ r.diagnostics.date }}｜預期 {{ r.diagnostics.expected_session || '—' }}｜實際 {{ r.diagnostics.last_on_or_before || '—' }}</span></div></details>
                                     </details>
                                 </template>
                             </div>
@@ -1255,6 +1262,38 @@
                                         </details>
                                     </details>
                                 </template>
+                            </div>
+                        </details>
+                        <details class="research-module" open>
+                            <summary class="research-module-head"><span class="research-module-name">投組配置政策監控<small>Portfolio Policy Monitoring · v4.4</small></span><span class="research-state">{{ performanceAttribution?.portfolio_policy_monitoring?.status || '—' }}</span></summary>
+                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.portfolio_policy_monitoring">
+                                <p class="panel-subtitle">配置政策與基準政策分開批准；未批准研究權重不是目標。以最新記錄 NAV 的直接資本權重及同持倉52週 Euler 風險占比監控。偏離與限額為研究篩選，非交易指令或券商核證。</p>
+                                <div class="text-xs text-amber-300">{{ performanceAttribution.portfolio_policy_monitoring.reason || '' }}</div>
+                                <div class="text-xs">截至 {{ performanceAttribution.portfolio_policy_monitoring.as_of || '—' }}｜估值 {{ performanceAttribution.portfolio_policy_monitoring.basis || '—' }}｜{{ performanceAttribution.portfolio_policy_monitoring.exposure_status || '—' }}｜NAV 差 {{ performancePct(performanceAttribution.portfolio_policy_monitoring.nav_gap_pct) }}｜後續交易 {{ performanceAttribution.portfolio_policy_monitoring.later_ledger_events ?? '—' }} 筆</div>
+                                <div class="text-xs" v-if="performanceAttribution.portfolio_policy_monitoring.active_policy">配置政策 {{ performanceAttribution.portfolio_policy_monitoring.active_policy.version_id }}｜生效 {{ performanceAttribution.portfolio_policy_monitoring.active_policy.effective_date }}｜單向目標距離 {{ performancePct(performanceAttribution.portfolio_policy_monitoring.one_way_target_distance_pct) }}</div>
+                                <div v-else class="text-xs text-amber-300">尚無生效的配置政策；僅顯示實際曝險及研究參考，不判定超配違規。</div>
+                                <div class="text-xs">風險樣本 {{ performanceAttribution.portfolio_policy_monitoring.risk_sample?.status || '—' }}｜{{ performanceAttribution.portfolio_policy_monitoring.risk_sample?.observations ?? '—' }} 週｜{{ performanceAttribution.portfolio_policy_monitoring.risk_sample?.start || '—' }} ～ {{ performanceAttribution.portfolio_policy_monitoring.risk_sample?.end || '—' }}</div>
+                                <div v-for="r in performanceAttribution.portfolio_policy_monitoring.rows || []" :key="r.bucket" class="border border-white/10 rounded-lg p-3 text-xs">
+                                    <div class="flex justify-between items-center"><strong>{{ zhText(r.bucket) }}</strong><strong>{{ performancePct(r.actual_pct) }}</strong></div>
+                                    <div class="h-2 bg-white/5 rounded my-2 overflow-hidden"><div class="h-full bg-sky-500/70 rounded" :style="{width:Math.max(0,Math.min(100,r.actual_pct))+'%'}"></div></div>
+                                    <div class="grid grid-cols-2 gap-2"><span>資本 NT$ {{ performanceAmount(r.market_value_twd) }}</span><span>52週風險 {{ performancePct(r.risk_share_pct) }}</span><span>風險−資本 {{ r.risk_minus_capital_pp?.toFixed(2) ?? '—' }} pp</span><span>研究參考 {{ performancePct(r.research_reference_pct) }}｜差 {{ r.research_gap_pp?.toFixed(2) ?? '—' }} pp</span></div>
+                                    <div v-if="r.target_pct != null" class="mt-2">批准目標 {{ performancePct(r.target_pct) }}｜範圍 {{ performancePct(r.min_pct) }} ～ {{ performancePct(r.max_pct) }}｜偏離 {{ r.deviation_pp?.toFixed(2) }} pp｜{{ r.band_status }}</div>
+                                </div>
+                                <div class="text-xs border border-white/10 rounded-lg p-3" v-if="performanceAttribution.portfolio_policy_monitoring.observed_metrics">
+                                    <strong>觀測風險與集中度（未設定門檻不判定違規）</strong>
+                                    <div>Crypto 風險占比 {{ performancePct(performanceAttribution.portfolio_policy_monitoring.observed_metrics.max_crypto_risk_share_pct) }}</div>
+                                    <div>USD 計價資產 {{ performancePct(performanceAttribution.portfolio_policy_monitoring.observed_metrics.max_usd_weight_pct) }}</div>
+                                    <div>最大直接非 TWD 現金持倉 {{ performancePct(performanceAttribution.portfolio_policy_monitoring.observed_metrics.max_single_holding_pct) }}</div>
+                                    <div>未穿透權重 {{ performancePct(performanceAttribution.portfolio_policy_monitoring.observed_metrics.max_unmapped_pct) }}</div>
+                                    <div v-for="r in performanceAttribution.portfolio_policy_monitoring.limit_checks || []" :key="r.metric">{{ r.metric }}｜實際 {{ performancePct(r.actual_pct) }}｜批准上限 {{ performancePct(r.limit_pct) }}｜{{ r.status }}</div>
+                                </div>
+                                <details class="text-xs"><summary>配置政策版本（{{ performanceAttribution.portfolio_policy_monitoring.approved_versions?.length || 0 }}）｜待生效 {{ (performanceAttribution.portfolio_policy_monitoring.pending_versions || []).join(' / ') || '—' }}</summary>
+                                    <div v-for="p in performanceAttribution.portfolio_policy_monitoring.approved_versions || []" :key="p.version_id" class="my-2 border-b border-white/10">
+                                        <strong>{{ p.version_id }}｜{{ p.effective_date }}</strong><div>批准 {{ p.approved_at }}</div>
+                                        <div v-for="(w,k) in p.targets" :key="k">{{ zhText(k) }}｜{{ performancePct(w*100) }}｜{{ performancePct(p.bands[k].min*100) }} ～ {{ performancePct(p.bands[k].max*100) }}</div>
+                                    </div>
+                                </details>
+                                <div class="text-xs text-gray-400">{{ (performanceAttribution.portfolio_policy_monitoring.warnings || []).join(' / ') }}</div>
                             </div>
                         </details>
                         <details class="research-module" open>

@@ -19,7 +19,7 @@ def policy_versions(raw,now=None):
     if raw is None:return []
     wrapped=isinstance(raw,dict) and "versions" in raw
     if wrapped:
-        if raw.get("schema_version")!=1 or not isinstance(raw["versions"],list) or not raw["versions"]:
+        if raw.get("schema_version")!=1 or not isinstance(raw["versions"],list) or (not raw["versions"] and not raw.get("allocation_versions")):
             raise ValueError("Invalid policy timeline schema")
         records=raw["versions"]
     else:records=[raw]
@@ -65,7 +65,7 @@ def benchmark_interval(cfg,bmarket,a,b):
             continue
         calendar=benchmark_calendar(cfg,g)
         if calendar is None and g!="crypto":raise ValueError("Unsupported benchmark calendar")
-        series=prices[g]
+        series=prices.get(g)
         p0,p1=(quote(series,d,7 if calendar else 0,"BENCHMARK:"+g,"adjusted benchmark close","BENCHMARK",calendar) for d in (a,b))
         f0,f1=(quote(fx,d,4,"BENCHMARK:USD/TWD","benchmark FX","FX") for d in (a,b)) if cfg["currency"][g]=="USD" else (1.,1.)
         r=p1*f1/(p0*f0)-1
@@ -104,7 +104,7 @@ def benchmark_lane(nav,tx,versions,bmarket,approved):
                  "benchmark_weights":cfg["weights"],"benchmark_bucket_return_pct":{k:v*100 if v is not None else None for k,v in groups.items()}}
             out["periods"].append(row);current.append(row)
         except Exception as exc:
-            flush();out["skipped"].append({"start":s,"end":e,"reason":str(exc)[:180]})
+            flush();out["skipped"].append({"start":s,"end":e,"reason":str(exc)[:180],"diagnostics":getattr(exc,"detail",None)})
     flush()
     out["eligible_intervals"]=len(out["periods"])
     out["excluded_by_policy_scope"]=out["observed_intervals"]-out["in_scope_intervals"]
@@ -119,7 +119,7 @@ def matched_bf(nav,adjusted,categories,market,lane,versions,bmarket,legacy_tr):
     BF risk effects are attached only when portfolio and benchmark returns match.
     """
     from performance_quality_gate import interval_quality
-    by={}
+    by={}; rejected={}
     cfg_by={v["version_id"]:v for v in versions}
     # Group by policy and contiguous observed boundaries. Use existing
     # adjusted BF rows only when methodology AND weights match.
@@ -135,18 +135,28 @@ def matched_bf(nav,adjusted,categories,market,lane,versions,bmarket,legacy_tr):
         keys={(r["start"],r["end"]) for r in run}
         if all(legacy_cfg.get(k)==cfg.get(k) for k in ("weights","proxies","currency","return_basis","approved","effective_date")):
             candidate=[r for r in legacy_tr.get("periods",[]) if (r["start"],r["end"]) in keys]
+            rejected.update({(r["start"],r["end"]):r for r in legacy_tr.get("skipped",[]) if (r["start"],r["end"]) in keys})
         else:
             subset={d:nav[d] for d in sorted(nav) if run[0]["start"]<=str(d.date())<=run[-1]["end"]}
             report=build_historical(subset,adjusted,categories,market,cfg,bmarket)
             candidate=report.get("periods",[])
+            rejected.update({(r["start"],r["end"]):r for r in report.get("skipped",[])})
         for r in candidate:
             key=(r["start"],r["end"])
             if key in keys:by[key]=r
     for r in lane["periods"]:
         bf=by.get((r["start"],r["end"]))
-        if not bf:r["bf_status"]="UNAVAILABLE";continue
-        if any(abs(float(bf[k])-r[k])>EPS for k in ("portfolio_return_pct","benchmark_return_pct","active_return_pp")):
-            r["bf_status"]="RETURN_BASIS_MISMATCH";continue
+        if not bf:
+            r["bf_status"]="UNAVAILABLE"
+            r["bf_diagnostics"]=rejected.get((r["start"],r["end"]),{"reason":"No matched BF interval"})
+            continue
+        fields=("portfolio_return_pct","benchmark_return_pct","active_return_pp")
+        differences={k:float(bf[k])-r[k] for k in fields}
+        if any(abs(v)>EPS for v in differences.values()):
+            r["bf_status"]="RETURN_BASIS_MISMATCH"
+            r["bf_diagnostics"]={"difference_pp":differences,"bf_returns":{k:bf[k] for k in fields},
+                "lane_returns":{k:r[k] for k in fields},"reason":"Matched date returns disagree; no tolerance relaxation"}
+            continue
         effects={}
         for z in bf.get("rows",[]):
             for k in ("allocation","selection","interaction"):

@@ -44,7 +44,7 @@ begin
             raise exception 'Invalid existing policy timeline';
         end if;
         v_versions := v_old->'versions';
-        if jsonb_array_length(v_versions)=0 then raise exception 'Empty existing timeline'; end if;
+        if jsonb_array_length(v_versions)=0 and not (v_old ? 'allocation_versions') then raise exception 'Empty existing timeline'; end if;
     elsif jsonb_typeof(v_old)='object' and v_old->'approved'='true'::jsonb then
         -- Preserve the original approved legacy record exactly.
         v_versions := jsonb_build_array(v_old);
@@ -70,7 +70,7 @@ begin
         'return_basis','provider_distribution_adjusted_proxy','rebalance','observed_NAV_boundaries'
     );
     update public.portfolio_db
-    set attribution_benchmark_policy=jsonb_build_object('schema_version',1,'versions',v_versions||jsonb_build_array(v_record))
+    set attribution_benchmark_policy=(case when v_old ? 'versions' then v_old else '{}'::jsonb end) || jsonb_build_object('schema_version',1,'versions',v_versions||jsonb_build_array(v_record))
     where id=p_row_id and attribution_benchmark_policy is not distinct from p_expected_policy;
     get diagnostics v_count=row_count;
     return v_count=1;

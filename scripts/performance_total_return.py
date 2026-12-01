@@ -95,7 +95,7 @@ def build_total_return(nav,tx,categories,market,settings,price,bmarket=None):
         raw=(settings or {}).get("attributionBenchmarkPolicy")
         if isinstance(raw,dict) and "versions" in raw:
             from performance_benchmark_governance import legacy_policy_for_report
-            config=legacy_policy_for_report(raw,nav)
+            config=legacy_policy_for_report(raw,nav) or policy_config({})
             out["notes"].append("Legacy v2.5 diagnostic: single active policy version only. For complete version history and prospective transition see v4.2.")
         else:config=policy_config(settings)
         out["benchmark"]=config
