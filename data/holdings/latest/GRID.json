@@ -1,32 +1,19 @@
 {
   "schema_version": 1,
   "fund": "GRID",
-  "as_of": "2026-11-27",
-  "fetched_at": "2026-11-28T21:08:05Z",
+  "as_of": "2026-11-30",
+  "fetched_at": "2026-12-01T14:06:40Z",
   "source": "First Trust official holdings page",
   "source_quality": "OFFICIAL_DAILY",
   "source_url": "https://www.ftportfolios.com/Retail/Etf/EtfHoldings.aspx?Ticker=GRID",
   "lookthrough_mode": "EQUITY_LOOKTHROUGH",
-  "coverage_pct": 99.96,
-  "equity_coverage_pct": 99.67,
+  "coverage_pct": 100.01,
+  "equity_coverage_pct": 99.74,
   "stale_days": 1,
   "holdings_count": 132,
   "reported_holdings_count": 122,
   "fallback_reason": null,
   "holdings": [
-    {
-      "id_type": "CUSIP",
-      "id": "G51502105",
-      "ticker": "JCI",
-      "name": "Johnson Controls International Plc",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": "Electronic Equipment: Control and Filter",
-      "weight": 0.0887,
-      "shares": 6492220.0
-    },
     {
       "id_type": "CUSIP",
       "id": "74762E102",
@@ -37,8 +24,21 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Engineering and Contracting Services",
-      "weight": 0.0883,
+      "weight": 0.0891,
       "shares": 1526458.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "G51502105",
+      "ticker": "JCI",
+      "name": "Johnson Controls International Plc",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": "Electronic Equipment: Control and Filter",
+      "weight": 0.0888,
+      "shares": 6492220.0
     },
     {
       "id_type": "CUSIP",
@@ -50,7 +50,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Diversified Industrials",
-      "weight": 0.0748,
+      "weight": 0.0746,
       "shares": 2305903.0
     },
     {
@@ -63,7 +63,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Electrical Components",
-      "weight": 0.0742,
+      "weight": 0.0745,
       "shares": 9477505.0
     },
     {
@@ -76,7 +76,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Electrical Components",
-      "weight": 0.0649,
+      "weight": 0.065,
       "shares": 2708003.0
     },
     {
@@ -89,7 +89,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Multi-utilities",
-      "weight": 0.0479,
+      "weight": 0.0467,
       "shares": 29209586.0
     },
     {
@@ -102,7 +102,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Multi-utilities",
-      "weight": 0.0461,
+      "weight": 0.0452,
       "shares": 22409388.0
     },
     {
@@ -115,7 +115,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Electrical Components",
-      "weight": 0.0366,
+      "weight": 0.0373,
       "shares": 3318534.0
     },
     {
@@ -128,7 +128,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Electrical Components",
-      "weight": 0.0273,
+      "weight": 0.0271,
       "shares": 630934.0
     },
     {
@@ -141,7 +141,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Automobiles",
-      "weight": 0.0251,
+      "weight": 0.0255,
       "shares": 629641.0
     },
     {
@@ -154,7 +154,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Electrical Components",
-      "weight": 0.0227,
+      "weight": 0.0234,
       "shares": 2119201.0
     },
     {
@@ -167,7 +167,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Conventional Electricity",
-      "weight": 0.021,
+      "weight": 0.0205,
       "shares": 20243627.0
     },
     {
@@ -180,7 +180,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Telecommunications Equipment",
-      "weight": 0.0189,
+      "weight": 0.0188,
       "shares": 1954818.0
     },
     {
@@ -193,7 +193,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Conventional Electricity",
-      "weight": 0.0183,
+      "weight": 0.0177,
       "shares": 4576057.0
     },
     {
@@ -211,19 +211,6 @@
     },
     {
       "id_type": "CUSIP",
-      "id": "D66992104",
-      "ticker": "SAP.GY",
-      "name": "SAP SE",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": "Software",
-      "weight": 0.013,
-      "shares": 609296.0
-    },
-    {
-      "id_type": "CUSIP",
       "id": "882508104",
       "ticker": "TXN",
       "name": "Texas Instruments Incorporated",
@@ -232,8 +219,21 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Semiconductors",
-      "weight": 0.0127,
+      "weight": 0.0126,
       "shares": 452958.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "D66992104",
+      "ticker": "SAP.GY",
+      "name": "SAP SE",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": "Software",
+      "weight": 0.0125,
+      "shares": 609296.0
     },
     {
       "id_type": "CUSIP",
@@ -245,7 +245,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Building: Climate Control",
-      "weight": 0.0119,
+      "weight": 0.0118,
       "shares": 132740.0
     },
     {
@@ -258,7 +258,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Computer Services",
-      "weight": 0.0115,
+      "weight": 0.0112,
       "shares": 467283.0
     },
     {
@@ -271,7 +271,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Conventional Electricity",
-      "weight": 0.0112,
+      "weight": 0.0111,
       "shares": 16180850.0
     },
     {
@@ -284,21 +284,8 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Engineering and Contracting Services",
-      "weight": 0.011,
+      "weight": 0.0109,
       "shares": 2241764.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "E42807110",
-      "ticker": "RED.SM",
-      "name": "Red Electrica Corporacion S.A.",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": "Conventional Electricity",
-      "weight": 0.0108,
-      "shares": 5838734.0
     },
     {
       "id_type": "CUSIP",
@@ -310,21 +297,8 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Diversified Industrials",
-      "weight": 0.0108,
+      "weight": 0.0106,
       "shares": 392263.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "B35656105",
-      "ticker": "ELI.BB",
-      "name": "Elia Group SA/NV",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": "Conventional Electricity",
-      "weight": 0.0104,
-      "shares": 721885.0
     },
     {
       "id_type": "CUSIP",
@@ -336,8 +310,34 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Software",
-      "weight": 0.0104,
+      "weight": 0.0105,
       "shares": 974054.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "E42807110",
+      "ticker": "RED.SM",
+      "name": "Red Electrica Corporacion S.A.",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": "Conventional Electricity",
+      "weight": 0.0105,
+      "shares": 5838734.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "B35656105",
+      "ticker": "ELI.BB",
+      "name": "Elia Group SA/NV",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": "Conventional Electricity",
+      "weight": 0.0102,
+      "shares": 721885.0
     },
     {
       "id_type": "CUSIP",
@@ -349,7 +349,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Electrical Components",
-      "weight": 0.0092,
+      "weight": 0.0099,
       "shares": 295852.0
     },
     {
@@ -362,21 +362,34 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Diversified Industrials",
-      "weight": 0.0091,
+      "weight": 0.0095,
       "shares": 124599.0
     },
     {
       "id_type": "CUSIP",
-      "id": "E6165F166",
-      "ticker": "IBE.SM",
-      "name": "Iberdrola S.A.",
+      "id": "Y5355Q105",
+      "ticker": "010120.KS",
+      "name": "LS Electric Co., Ltd.",
       "exchange": null,
       "country": null,
       "currency": null,
       "asset_class": "equity",
-      "sector": "Conventional Electricity",
-      "weight": 0.0083,
-      "shares": 3272060.0
+      "sector": "Electronic Components",
+      "weight": 0.0088,
+      "shares": 907086.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "J20454112",
+      "ticker": "6501.JP",
+      "name": "Hitachi, Ltd.",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": "Diversified Industrials",
+      "weight": 0.0086,
+      "shares": 2554320.0
     },
     {
       "id_type": "CUSIP",
@@ -393,42 +406,16 @@
     },
     {
       "id_type": "CUSIP",
-      "id": "J20454112",
-      "ticker": "6501.JP",
-      "name": "Hitachi, Ltd.",
+      "id": "E6165F166",
+      "ticker": "IBE.SM",
+      "name": "Iberdrola S.A.",
       "exchange": null,
       "country": null,
       "currency": null,
       "asset_class": "equity",
-      "sector": "Diversified Industrials",
+      "sector": "Conventional Electricity",
       "weight": 0.0082,
-      "shares": 2554320.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "Y5355Q105",
-      "ticker": "010120.KS",
-      "name": "LS Electric Co., Ltd.",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": "Electronic Components",
-      "weight": 0.0082,
-      "shares": 907086.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "K7037A107",
-      "ticker": "NKT.DC",
-      "name": "NKT A/S",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": "Electrical Components",
-      "weight": 0.0081,
-      "shares": 734278.0
+      "shares": 3272060.0
     },
     {
       "id_type": "CUSIP",
@@ -442,6 +429,19 @@
       "sector": "Alternative Electricity",
       "weight": 0.008,
       "shares": 27461779.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "K7037A107",
+      "ticker": "NKT.DC",
+      "name": "NKT A/S",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": "Electrical Components",
+      "weight": 0.008,
+      "shares": 734278.0
     },
     {
       "id_type": "CUSIP",
@@ -466,21 +466,8 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Electrical Components",
-      "weight": 0.006,
+      "weight": 0.0065,
       "shares": 4106933.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "P3769S114",
-      "ticker": "ENGI11.BZ",
-      "name": "Energisa SA (Units)",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": "Conventional Electricity",
-      "weight": 0.0055,
-      "shares": 5504102.0
     },
     {
       "id_type": "CUSIP",
@@ -492,21 +479,21 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Electrical Components",
-      "weight": 0.0054,
+      "weight": 0.0056,
       "shares": 2764435.0
     },
     {
       "id_type": "CUSIP",
-      "id": "465741106",
-      "ticker": "ITRI",
-      "name": "Itron, Inc.",
+      "id": "P3769S114",
+      "ticker": "ENGI11.BZ",
+      "name": "Energisa SA (Units)",
       "exchange": null,
       "country": null,
       "currency": null,
       "asset_class": "equity",
-      "sector": "Electronic Equipment: Gauges and Meters",
-      "weight": 0.005,
-      "shares": 485928.0
+      "sector": "Conventional Electricity",
+      "weight": 0.0054,
+      "shares": 5504102.0
     },
     {
       "id_type": "CUSIP",
@@ -518,8 +505,21 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Engineering and Contracting Services",
-      "weight": 0.0049,
+      "weight": 0.005,
       "shares": 181762.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "465741106",
+      "ticker": "ITRI",
+      "name": "Itron, Inc.",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": "Electronic Equipment: Gauges and Meters",
+      "weight": 0.0048,
+      "shares": 485928.0
     },
     {
       "id_type": "CUSIP",
@@ -544,7 +544,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Conventional Electricity",
-      "weight": 0.0046,
+      "weight": 0.0045,
       "shares": 4362362.0
     },
     {
@@ -557,7 +557,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Diversified Industrials",
-      "weight": 0.0038,
+      "weight": 0.0037,
       "shares": 166420.0
     },
     {
@@ -570,7 +570,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Conventional Electricity",
-      "weight": 0.0037,
+      "weight": 0.0036,
       "shares": 4965248.0
     },
     {
@@ -648,7 +648,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Renewable Energy Equipment",
-      "weight": 0.0029,
+      "weight": 0.0028,
       "shares": 3435886.0
     },
     {
@@ -674,21 +674,21 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Electrical Components",
-      "weight": 0.0026,
+      "weight": 0.0027,
       "shares": 609399.0
     },
     {
       "id_type": "CUSIP",
-      "id": "Y937BE103",
-      "ticker": "6409.TT",
-      "name": "Voltronic Power Technology Corp.",
+      "id": "J6354Y104",
+      "ticker": "6752.JP",
+      "name": "Panasonic Holdings Corporation",
       "exchange": null,
       "country": null,
       "currency": null,
       "asset_class": "equity",
-      "sector": "Electrical Components",
+      "sector": "Consumer Electronics",
       "weight": 0.0026,
-      "shares": 1157019.0
+      "shares": 1384670.0
     },
     {
       "id_type": "CUSIP",
@@ -705,16 +705,16 @@
     },
     {
       "id_type": "CUSIP",
-      "id": "J6354Y104",
-      "ticker": "6752.JP",
-      "name": "Panasonic Holdings Corporation",
+      "id": "Y937BE103",
+      "ticker": "6409.TT",
+      "name": "Voltronic Power Technology Corp.",
       "exchange": null,
       "country": null,
       "currency": null,
       "asset_class": "equity",
-      "sector": "Consumer Electronics",
+      "sector": "Electrical Components",
       "weight": 0.0025,
-      "shares": 1384670.0
+      "shares": 1157019.0
     },
     {
       "id_type": "CUSIP",
@@ -757,16 +757,29 @@
     },
     {
       "id_type": "CUSIP",
-      "id": "G8842P102",
-      "ticker": "SSE.LN",
-      "name": "SSE Plc",
+      "id": "J09114109",
+      "ticker": "6622.JP",
+      "name": "Daihen Corporation",
       "exchange": null,
       "country": null,
       "currency": null,
       "asset_class": "equity",
-      "sector": "Conventional Electricity",
+      "sector": "Electrical Components",
       "weight": 0.0022,
-      "shares": 640197.0
+      "shares": 1687900.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "Y8373R105",
+      "ticker": "001440.KS",
+      "name": "Taihan Cable & Solution Co., Ltd.",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": "Electrical Components",
+      "weight": 0.0022,
+      "shares": 1553652.0
     },
     {
       "id_type": "CUSIP",
@@ -783,29 +796,16 @@
     },
     {
       "id_type": "CUSIP",
-      "id": "J09114109",
-      "ticker": "6622.JP",
-      "name": "Daihen Corporation",
+      "id": "G8842P102",
+      "ticker": "SSE.LN",
+      "name": "SSE Plc",
       "exchange": null,
       "country": null,
       "currency": null,
       "asset_class": "equity",
-      "sector": "Electrical Components",
+      "sector": "Conventional Electricity",
       "weight": 0.0021,
-      "shares": 1687900.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "Y8373R105",
-      "ticker": "001440.KS",
-      "name": "Taihan Cable & Solution Co., Ltd.",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": "Electrical Components",
-      "weight": 0.0021,
-      "shares": 1553652.0
+      "shares": 640197.0
     },
     {
       "id_type": "CUSIP",
@@ -830,7 +830,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Conventional Electricity",
-      "weight": 0.002,
+      "weight": 0.0019,
       "shares": 4615762.0
     },
     {
@@ -848,6 +848,32 @@
     },
     {
       "id_type": "CUSIP",
+      "id": "Y7T0PL103",
+      "ticker": "062040.KS",
+      "name": "Sanil Electric Co., Ltd.",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": "Electronic Equipment: Other",
+      "weight": 0.0018,
+      "shares": 207569.0
+    },
+    {
+      "id_type": "TICKER",
+      "id": "$USD",
+      "ticker": "$USD",
+      "name": "US Dollar",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "cash",
+      "sector": "Other",
+      "weight": 0.0018,
+      "shares": 18838425.0
+    },
+    {
+      "id_type": "CUSIP",
       "id": "349553107",
       "ticker": "FTS.CN",
       "name": "Fortis Inc.",
@@ -861,45 +887,6 @@
     },
     {
       "id_type": "CUSIP",
-      "id": "83417M104",
-      "ticker": "SEDG",
-      "name": "SolarEdge Technologies, Inc.",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": "Renewable Energy Equipment",
-      "weight": 0.0017,
-      "shares": 789225.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "Y1023R104",
-      "ticker": "1211.HK",
-      "name": "BYD Company Limited (Class H)",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": "Automobiles",
-      "weight": 0.0016,
-      "shares": 2079572.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "J6391R104",
-      "ticker": "485A.JP",
-      "name": "PowerX, Inc.",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": "Electrical Components",
-      "weight": 0.0016,
-      "shares": 1449200.0
-    },
-    {
-      "id_type": "CUSIP",
       "id": "J4881V107",
       "ticker": "6723.JP",
       "name": "Renesas Electronics Corporation",
@@ -908,21 +895,21 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Semiconductors",
-      "weight": 0.0016,
+      "weight": 0.0017,
       "shares": 1002400.0
     },
     {
       "id_type": "CUSIP",
-      "id": "Y7T0PL103",
-      "ticker": "062040.KS",
-      "name": "Sanil Electric Co., Ltd.",
+      "id": "83417M104",
+      "ticker": "SEDG",
+      "name": "SolarEdge Technologies, Inc.",
       "exchange": null,
       "country": null,
       "currency": null,
       "asset_class": "equity",
-      "sector": "Electronic Equipment: Other",
+      "sector": "Renewable Energy Equipment",
       "weight": 0.0016,
-      "shares": 207569.0
+      "shares": 789225.0
     },
     {
       "id_type": "CUSIP",
@@ -952,6 +939,19 @@
     },
     {
       "id_type": "CUSIP",
+      "id": "Y1023R104",
+      "ticker": "1211.HK",
+      "name": "BYD Company Limited (Class H)",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": "Automobiles",
+      "weight": 0.0015,
+      "shares": 2079572.0
+    },
+    {
+      "id_type": "CUSIP",
       "id": "J14784128",
       "ticker": "5803.JP",
       "name": "Fujikura Ltd.",
@@ -960,8 +960,47 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Electrical Components",
-      "weight": 0.0014,
+      "weight": 0.0015,
       "shares": 1001300.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "J6391R104",
+      "ticker": "485A.JP",
+      "name": "PowerX, Inc.",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": "Electrical Components",
+      "weight": 0.0015,
+      "shares": 1449200.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "J77411114",
+      "ticker": "5802.JP",
+      "name": "Sumitomo Electric Industries, Ltd.",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": "Auto Parts",
+      "weight": 0.0015,
+      "shares": 1685100.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "Y3878F102",
+      "ticker": "103590.KS",
+      "name": "Iljin Electric Co., Ltd.",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": "Electrical Components",
+      "weight": 0.0014,
+      "shares": 336781.0
     },
     {
       "id_type": "CUSIP",
@@ -978,32 +1017,6 @@
     },
     {
       "id_type": "CUSIP",
-      "id": "J77411114",
-      "ticker": "5802.JP",
-      "name": "Sumitomo Electric Industries, Ltd.",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": "Auto Parts",
-      "weight": 0.0014,
-      "shares": 1685100.0
-    },
-    {
-      "id_type": "TICKER",
-      "id": "$USD",
-      "ticker": "$USD",
-      "name": "US Dollar",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "cash",
-      "sector": "Other",
-      "weight": 0.0014,
-      "shares": 14497791.0
-    },
-    {
-      "id_type": "CUSIP",
       "id": "96924N100",
       "ticker": "WLDN",
       "name": "Willdan Group, Inc.",
@@ -1017,19 +1030,6 @@
     },
     {
       "id_type": "CUSIP",
-      "id": "Y3878F102",
-      "ticker": "103590.KS",
-      "name": "Iljin Electric Co., Ltd.",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": "Electrical Components",
-      "weight": 0.0013,
-      "shares": 336781.0
-    },
-    {
-      "id_type": "CUSIP",
       "id": "Y74866107",
       "ticker": "006400.KS",
       "name": "Samsung SDI Co., Ltd.",
@@ -1038,7 +1038,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": "Electrical Components",
-      "weight": 0.0011,
+      "weight": 0.0012,
       "shares": 33224.0
     },
     {
@@ -1056,6 +1056,19 @@
     },
     {
       "id_type": "CUSIP",
+      "id": "Y0089Q109",
+      "ticker": "1514.TT",
+      "name": "Allis Electric Co., Ltd.",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": "Electrical Components",
+      "weight": 0.001,
+      "shares": 4015233.0
+    },
+    {
+      "id_type": "CUSIP",
       "id": "H9232B116",
       "ticker": "RSGN.SE",
       "name": "R&S Group Holding AG",
@@ -1066,19 +1079,6 @@
       "sector": "Electronic Equipment: Other",
       "weight": 0.001,
       "shares": 424021.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "Y0089Q109",
-      "ticker": "1514.TT",
-      "name": "Allis Electric Co., Ltd.",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": "Electrical Components",
-      "weight": 0.0009,
-      "shares": 4015233.0
     },
     {
       "id_type": "CUSIP",
@@ -1147,6 +1147,19 @@
     },
     {
       "id_type": "CUSIP",
+      "id": "95082P105",
+      "ticker": "WCC",
+      "name": "WESCO International, Inc.",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": "Electrical Components",
+      "weight": 0.0008,
+      "shares": 24761.0
+    },
+    {
+      "id_type": "CUSIP",
       "id": "34379V103",
       "ticker": "FLNC",
       "name": "Fluence Energy, Inc. (Class A)",
@@ -1157,32 +1170,6 @@
       "sector": "Renewable Energy Equipment",
       "weight": 0.0007,
       "shares": 1299945.0
-    },
-    {
-      "id_type": "TICKER",
-      "id": "$GBP",
-      "ticker": "$GBP",
-      "name": "Pound Sterling",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "cash",
-      "sector": "Other",
-      "weight": 0.0007,
-      "shares": 5044068.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "95082P105",
-      "ticker": "WCC",
-      "name": "WESCO International, Inc.",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": "Electrical Components",
-      "weight": 0.0007,
-      "shares": 24761.0
     },
     {
       "id_type": "CUSIP",
@@ -1212,6 +1199,19 @@
     },
     {
       "id_type": "CUSIP",
+      "id": "J14112106",
+      "ticker": "6504.JP",
+      "name": "Fuji Electric Co., Ltd.",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": "Electrical Components",
+      "weight": 0.0006,
+      "shares": 83300.0
+    },
+    {
+      "id_type": "CUSIP",
       "id": "368736104",
       "ticker": "GNRC",
       "name": "Generac Holdings Inc.",
@@ -1222,6 +1222,19 @@
       "sector": "Machinery: Engines",
       "weight": 0.0006,
       "shares": 29328.0
+    },
+    {
+      "id_type": "TICKER",
+      "id": "$GBP",
+      "ticker": "$GBP",
+      "name": "Pound Sterling",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "cash",
+      "sector": "Other",
+      "weight": 0.0006,
+      "shares": 5044068.0
     },
     {
       "id_type": "CUSIP",
@@ -1264,16 +1277,16 @@
     },
     {
       "id_type": "CUSIP",
-      "id": "J14112106",
-      "ticker": "6504.JP",
-      "name": "Fuji Electric Co., Ltd.",
+      "id": "J16464117",
+      "ticker": "5801.JP",
+      "name": "Furukawa Electric Co., Ltd.",
       "exchange": null,
       "country": null,
       "currency": null,
       "asset_class": "equity",
       "sector": "Electrical Components",
       "weight": 0.0005,
-      "shares": 83300.0
+      "shares": 374700.0
     },
     {
       "id_type": "CUSIP",
@@ -1355,16 +1368,29 @@
     },
     {
       "id_type": "CUSIP",
-      "id": "J16464117",
-      "ticker": "5801.JP",
-      "name": "Furukawa Electric Co., Ltd.",
+      "id": "Y3R1E4102",
+      "ticker": "298040.KS",
+      "name": "Hyosung Heavy Industries Corporation",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": "Electronic Components",
+      "weight": 0.0004,
+      "shares": 2525.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "Y5S4B9102",
+      "ticker": "229640.KS",
+      "name": "LS Eco Energy Ltd.",
       "exchange": null,
       "country": null,
       "currency": null,
       "asset_class": "equity",
       "sector": "Electrical Components",
       "weight": 0.0004,
-      "shares": 374700.0
+      "shares": 132425.0
     },
     {
       "id_type": "CUSIP",
@@ -1445,19 +1471,6 @@
       "shares": 256600.0
     },
     {
-      "id_type": "TICKER",
-      "id": "$BRL",
-      "ticker": "$BRL",
-      "name": "Brazilian Real",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "cash",
-      "sector": "Other",
-      "weight": 0.0003,
-      "shares": 15293876.0
-    },
-    {
       "id_type": "CUSIP",
       "id": "296315104",
       "ticker": "ESE",
@@ -1469,45 +1482,6 @@
       "sector": "Diversified Industrials",
       "weight": 0.0003,
       "shares": 11700.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "Y3R1E4102",
-      "ticker": "298040.KS",
-      "name": "Hyosung Heavy Industries Corporation",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": "Electronic Components",
-      "weight": 0.0003,
-      "shares": 2525.0
-    },
-    {
-      "id_type": "TICKER",
-      "id": "$JPY",
-      "ticker": "$JPY",
-      "name": "Japanese Yen",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "cash",
-      "sector": "Other",
-      "weight": 0.0003,
-      "shares": 409114524.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "Y5S4B9102",
-      "ticker": "229640.KS",
-      "name": "LS Eco Energy Ltd.",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": "Electrical Components",
-      "weight": 0.0003,
-      "shares": 132425.0
     },
     {
       "id_type": "CUSIP",
@@ -1562,6 +1536,19 @@
       "shares": 3805014.0
     },
     {
+      "id_type": "TICKER",
+      "id": "$JPY",
+      "ticker": "$JPY",
+      "name": "Japanese Yen",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "cash",
+      "sector": "Other",
+      "weight": 0.0002,
+      "shares": 321461466.0
+    },
+    {
       "id_type": "CUSIP",
       "id": "87601F106",
       "ticker": "GRID.CT",
@@ -1586,6 +1573,19 @@
       "sector": "Electrical Components",
       "weight": 0.0001,
       "shares": 14115.0
+    },
+    {
+      "id_type": "TICKER",
+      "id": "$BRL",
+      "ticker": "$BRL",
+      "name": "Brazilian Real",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "cash",
+      "sector": "Other",
+      "weight": 0.0001,
+      "shares": 7725320.0
     },
     {
       "id_type": "CUSIP",
@@ -1627,19 +1627,6 @@
       "shares": 57835.0
     },
     {
-      "id_type": "TICKER",
-      "id": "$TWD",
-      "ticker": "$TWD",
-      "name": "New Taiwan Dollar",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "cash",
-      "sector": "Other",
-      "weight": 0.0001,
-      "shares": 17017691.0
-    },
-    {
       "id_type": "CUSIP",
       "id": "74164F103",
       "ticker": "PRIM",
@@ -1651,19 +1638,6 @@
       "sector": "Construction",
       "weight": 0.0001,
       "shares": 25234.0
-    },
-    {
-      "id_type": "TICKER",
-      "id": "$KRW",
-      "ticker": "$KRW",
-      "name": "South Korean Won",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "cash",
-      "sector": "Other",
-      "weight": 0.0001,
-      "shares": 1206393841.0
     },
     {
       "id_type": "CUSIP",
@@ -1689,7 +1663,7 @@
       "asset_class": "cash",
       "sector": "Other",
       "weight": 0.0,
-      "shares": 166522.0
+      "shares": 195908.0
     },
     {
       "id_type": "TICKER",
@@ -1706,6 +1680,19 @@
     },
     {
       "id_type": "TICKER",
+      "id": "$TWD",
+      "ticker": "$TWD",
+      "name": "New Taiwan Dollar",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "cash",
+      "sector": "Other",
+      "weight": 0.0,
+      "shares": 699.0
+    },
+    {
+      "id_type": "TICKER",
       "id": "$TRY",
       "ticker": "$TRY",
       "name": "New Turkish Lira",
@@ -1716,6 +1703,19 @@
       "sector": "Other",
       "weight": 0.0,
       "shares": 5668144.0
+    },
+    {
+      "id_type": "TICKER",
+      "id": "$KRW",
+      "ticker": "$KRW",
+      "name": "South Korean Won",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "cash",
+      "sector": "Other",
+      "weight": 0.0,
+      "shares": -21654348.0
     },
     {
       "id_type": "TICKER",
