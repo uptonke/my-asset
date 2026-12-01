@@ -139,23 +139,34 @@ def apply_fund_archive(t,reference,path=None):
         return reference,"ARCHIVE_REJECTED",str(e)[:180]
 
 
-def load_asset(t,cat,earliest,q):
+def load_asset(t,cat,earliest,q,*,sitca_content=None):
     import yfinance as yf
     if t in FUND_CODES:
         if cat!="基金":raise ValueError("Fund category conflict")
         try: px=fund_nav(t);err=None
         except Exception as exc:
             px=pd.Series(dtype=float);err=str(exc)[:180]
+        reference=px.copy()
         px,archive_status,archive_error=apply_fund_archive(t,px)
         source="MoneyDJ recent NAV observations"
         if archive_status=="ARCHIVE_VERIFIED_OVERLAP":source+=" + supplied Yahoo NAV archive (verified overlap)"
         if archive_error:source+=" | archive rejected: "+archive_error
-        recovered=None
-        if archive_status!="ARCHIVE_VERIFIED_OVERLAP":px,recovered=recover_fund_history(t,px,earliest)
-        if recovered:source+=" + verified Yahoo NAV overlap ("+recovered+")"
+        from performance_fund_recovery import recover
+        # Validate independently against recent MoneyDJ, then cross-check the archive.
+        recovered,attempts=recover(t,reference,earliest,sitca_content=sitca_content)
+        overlap=px.index.intersection(recovered.index)
+        if len(overlap) and ((px.loc[overlap]/recovered.loc[overlap]-1).abs()>.005).any():
+            attempts.append({"source":"archive comparison","status":"REJECTED","reason":"Recovered source conflicts with accepted archive"})
+        else:
+            added=len(recovered.index.difference(px.index))
+            px=px.combine_first(recovered).sort_index()
+            if added:
+                source+=" + independently verified NAV recovery"
+                archive_status="VERIFIED_RECOVERY"
         return {"price":px,"splits":[],"split_ratios":{},"foreign":False,"bucket":"taiwan_equity",
                 "source":source,"instrument_id":FUND_CODES[t][0],"currency":"TWD",
-                "fund_nav_error":err,"fund":True,"historical_recovery_status":"VERIFIED_OVERLAP" if recovered else archive_status}
+                "fund_nav_error":err,"fund":True,"historical_recovery_status":archive_status,
+                "fund_recovery_attempts":attempts}
     if cat=="__AMBIGUOUS__":raise ValueError("Exchange/currency conflict; confirm TW vs ADR")
     sym=q.yfinance_symbol(t,cat)
     foreign=q.is_foreign_currency_asset(t,cat);expected="USD" if foreign else "TWD"

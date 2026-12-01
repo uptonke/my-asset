@@ -265,6 +265,11 @@ def build_portfolio_risk(nav,tx,categories,market,captured,config=None,today=Non
         out["extended_oos"]=extended_validation(ex,market)
     except Exception as exc:
         out["extended_oos"]={"status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False}
+    from performance_fund_recovery import recovery_report
+    out["fund_nav_recovery"]=recovery_report(market)
+    from performance_dynamic_oos import dynamic_oos
+    try:out["dynamic_universe_oos"]=dynamic_oos(ex,tx,market)
+    except Exception as exc:out["dynamic_universe_oos"]={"status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False}
     # Keep scenarios useful even when weekly covariance history is insufficient.
     for s in config["scenarios"]:
         try:out["hypothetical"].append(hypothetical(ex,s))
