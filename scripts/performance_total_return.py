@@ -92,7 +92,12 @@ def build_total_return(nav,tx,categories,market,settings,price,bmarket=None):
                   "Not complete security-level dividend attribution or an official index total return. No policy inferred from historical returns.",
                   "Benchmark resets at observed NAV boundaries; no linking across missing intervals. USD BOXX is not TWD cash."]}
     try:
-        config=policy_config(settings)
+        raw=(settings or {}).get("attributionBenchmarkPolicy")
+        if isinstance(raw,dict) and "versions" in raw:
+            from performance_benchmark_governance import legacy_policy_for_report
+            config=legacy_policy_for_report(raw,nav)
+            out["notes"].append("Legacy v2.5 diagnostic: single active policy version only. For complete version history and prospective transition see v4.2.")
+        else:config=policy_config(settings)
         out["benchmark"]=config
         dates=trim_policy_history(nav,config)
         if len(dates)<2:
