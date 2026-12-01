@@ -108,10 +108,11 @@ def collapse_week(s,n):
     s["net"][-2:]=[(1+x)*(1+y)-1];s["gross"][-2:]=[gross];s["groups"][-2:]=[z.tolist()]
     # advance_dynamic records breach at every leg; caller counts only weekly marks.
 
-def run_experiment(market,dates,start,initial,train_provider,*,training_weeks=52,mode="defer"):
+def run_experiment(market,dates,start,initial,train_provider,*,training_weeks=52,mode="defer",projection="l1",detail=False):
     """One weekly linked NAV per strategy; fixed start and common calendar.
     Run to first missing held valuation; no restart or gap filling.
     """
+    if projection not in ("l1","objective"):raise ValueError("Unknown projection")
     config=json.loads(CONFIG.read_text());opt=json.loads(OPT.read_text())
     cap=.10
     if cap>opt["turnover_cap_pct"]/100+1e-9:raise ValueError("Policy cap mismatch")
@@ -121,6 +122,7 @@ def run_experiment(market,dates,start,initial,train_provider,*,training_weeks=52
     states={m:state_for(initial) for m in METHODS}
     nav_path=[{"date":str(dates[k0].date()),**{m:1. for m in METHODS}}]
     folds=[];risk={m:[] for m in METHODS};stop=None
+    phases=[];paired_risk={m:[] for m in METHODS}
     for k in range(k0,len(dates)-5,5):
         fold={"signal_date":str(dates[k].date()),"nominal_execution":str(dates[k+1].date()),"methods":{}}
         targets={};train=None;hs=[]
@@ -135,11 +137,23 @@ def run_experiment(market,dates,start,initial,train_provider,*,training_weeks=52
         # Waiting week belongs to old holdings.
         try:r=week_returns(states,market,dates[k],dates[k+1])
         except Exception as exc:stop=str(exc);break
+        waiting={m:dict(s["weights"]) for m,s in states.items()}
         for s in states.values():advance_dynamic(s,r,market)
+        phases.append("waiting")
         for m,s in states.items():
             risk[m].append({"signal":None,"execution":None,"drift":None})
+            if detail:
+                target=waiting[m] if m=="buy_hold" else targets.get(m)
+                paired_risk[m].append({"signal":risk_shares(train,target,market) if train is not None and target is not None else None,
+                    "execution":risk_shares(train,waiting[m],market) if train is not None else None,
+                    "drift":risk_shares(train,s["weights"],market) if train is not None else None})
         nav_path.append({"date":str(dates[k+1].date()),**{m:s["nav"] for m,s in states.items()}})
         relevant={t for s in states.values() for t,w in s["weights"].items() if w>0}|{t for target in targets.values() for t,w in target.items() if w>0}
+        # Paired arms share the same conservative calendar, independently
+        # of their evolving weights.
+        if detail:
+            relevant={t for t,m in market["assets"].items() if not m.get("error") and
+                      (m.get("fund") or m.get("calendar") in ("XTAI","XNYS") or m.get("bucket")=="crypto")}
         actual=scheduled_day(market,relevant,dates[k+1],dates[k+2],mode) if targets else None
         fold["actual_execution"]=str(actual.date()) if actual is not None else None
         fold["delay_days"]=int((actual-dates[k+1]).days) if actual is not None else None
@@ -148,6 +162,7 @@ def run_experiment(market,dates,start,initial,train_provider,*,training_weeks=52
         from copy import deepcopy
         trial=deepcopy(states);n=len(states["buy_hold"]["net"])
         exec_risk={};signal_risk={}
+        pre_exec={m:risk_shares(train,s["weights"],market) if train is not None else None for m,s in trial.items()}
         try:
             if actual is not None and actual>dates[k+1]:
                 r=week_returns(trial,market,dates[k+1],actual)
@@ -163,7 +178,10 @@ def run_experiment(market,dates,start,initial,train_provider,*,training_weeks=52
                         s["failed"]+=1
                         fold["methods"].setdefault(m,{"status":"HOLD_MARKET_CLOSED" if actual is None and target is not None else "HOLD_NO_SIGNAL"})
                     else:
-                        w,status,d,cost,turn=transition(s,target,market,cap,opt["cost_bps_per_side"])
+                        if projection=="objective":
+                            from performance_objective_execution import objective_transition
+                            w,status,d,cost,turn=objective_transition(s,target,market,cap,opt["cost_bps_per_side"],train,m,budget)
+                        else:w,status,d,cost,turn=transition(s,target,market,cap,opt["cost_bps_per_side"])
                         if w is not None:
                             try:
                                 for t,v in w.items():
@@ -172,7 +190,8 @@ def run_experiment(market,dates,start,initial,train_provider,*,training_weeks=52
                         if w is None:s["failed"]+=1;turn=cost=0.
                         else:
                             s["cost"]+=s["nav"]*cost;s["turnover"]+=turn;s["weights"]=w;costs[m]=cost
-                        fold["methods"][m]={"status":status,"turnover_pct":turn*100,"cost_pct":cost*100,"reasons":d["reason_codes"]}
+                        fold["methods"][m]={"status":status,"turnover_pct":turn*100,"cost_pct":cost*100,"reasons":d["reason_codes"],
+                            **{key:d[key] for key in ("l1_objective","executed_objective","objective_fallback_reason") if key in d}}
                 exec_risk[m]=risk_shares(train,s["weights"],market) if train is not None else None
             r=week_returns(trial,market,actual if actual is not None else dates[k+1],dates[k+2])
             for m,s in trial.items():
@@ -183,21 +202,32 @@ def run_experiment(market,dates,start,initial,train_provider,*,training_weeks=52
                 A,lim,bounds,_=constraint_matrix(cols,b,POLICY)
                 s["breach"]=states[m]["breach"]+int(not feasibility(list(s["weights"].values()),A,lim,bounds))
             states=trial
+            phases.append("deferred" if actual is not None and actual>dates[k+1] else "execution")
             for m,s in states.items():
                 # Drift after execution is a frozen-covariance estimate at
                 # the next weekly boundary, not an exact realized-risk effect.
-                risk[m].append({"signal":signal_risk[m],"execution":exec_risk[m],
-                                "drift":risk_shares(train,s["weights"],market) if train is not None else None})
+                row={"signal":signal_risk[m],"execution":exec_risk[m],
+                     "drift":risk_shares(train,s["weights"],market) if train is not None else None}
+                risk[m].append(row)
+                if detail:
+                    paired=dict(row)
+                    if actual is not None and actual>dates[k+1]:
+                        fraction=(actual-dates[k+1]).days/7
+                        paired["execution"]=fraction*pre_exec[m]+(1-fraction)*exec_risk[m] if pre_exec[m] is not None and exec_risk[m] is not None else None
+                    paired_risk[m].append(paired)
             nav_path.append({"date":str(dates[k+2].date()),**{m:s["nav"] for m,s in states.items()}})
         except Exception as exc:
             stop=str(exc);fold["reason"]=stop;folds.append(fold);break
         for j in range(k+3,k+6):
             try:r=week_returns(states,market,dates[j-1],dates[j])
             except Exception as exc:stop=str(exc);break
+            phases.append("holding")
             for m,s in states.items():
                 advance_dynamic(s,r,market)
-                risk[m].append({"signal":signal_risk[m],"execution":exec_risk[m],
-                                "drift":risk_shares(train,s["weights"],market) if train is not None else None})
+                row={"signal":signal_risk[m],"execution":exec_risk[m],
+                     "drift":risk_shares(train,s["weights"],market) if train is not None else None}
+                risk[m].append(row)
+                if detail:paired_risk[m].append(row)
             nav_path.append({"date":str(dates[j].date()),**{m:s["nav"] for m,s in states.items()}})
         fold["completed_through"]=nav_path[-1]["date"];folds.append(fold)
         if stop:break
@@ -214,6 +244,14 @@ def run_experiment(market,dates,start,initial,train_provider,*,training_weeks=52
             raise ValueError("Matched weekly NAV identity")
         realized=out["aggregates"][m].get("realized_gross_risk")
         out["risk_bridge"][m]=bridge_rows(risk[m],{r["bucket"]:r["risk_pct"] for r in realized} if realized else None,budget)
+    if detail:
+        out["projection"]=projection
+        out["weekly_detail"]={}
+        for m,s in states.items():
+            if len(phases)!=n or len(paired_risk[m])!=n:raise ValueError("Weekly detail identity")
+            out["weekly_detail"][m]=[{"date":nav_path[i+1]["date"],"phase":phases[i],
+              "net":s["net"][i],"gross":s["gross"][i],"groups":s["groups"][i],
+              **{key:None if v is None else list(map(float,v)) for key,v in paired_risk[m][i].items()}} for i in range(n)]
     return out
 
 def matched_report(runs):
@@ -244,8 +282,20 @@ def matched_report(runs):
             "notes":["Identical date prefix and initial weights. Each branch reports only returns, drawdown and volatility on the common sample; do not reuse full-period RMSE or costs on truncated prefix.",
                      "Dynamic vs fixed membership intentionally differs after start; policy proxy universe is a separate experiment, not ranked against ledger universe."]}
 
+def objective_pair(market,dates,start,initial,provider):
+    from performance_statistical_research import paired_research
+    cfg=json.loads(CONFIG.read_text())
+    budget=np.array([cfg["risk_budget"][g] for g in GROUPS],dtype=float)
+    runs={p:run_experiment(market,dates,start,initial,provider,projection=p,detail=True) for p in ("l1","objective")}
+    matched=matched_report(runs)
+    paired=paired_research(runs["l1"],runs["objective"],budget)
+    for r in runs.values():r.pop("weekly_detail",None)
+    return {"version":"v3.10.4–6","status":matched["status"],"execution_permission":False,
+            "comparison":matched,"runs":runs,"paired":paired,
+            "notes":["Predeclared 52-week training, deferred execution, identical conservative calendar. No parameter selection."]}
+
 def research_suite(ex,tx,market,legacy,proxy_market=None):
-    out={"version":"v3.10.3","execution_permission":False,"status":"PARTIAL_RESEARCH_ONLY"}
+    out={"version":"v3.10.6","execution_permission":False,"status":"PARTIAL_RESEARCH_ONLY"}
     cutoff=pd.Timestamp(ex["cutoff"]);dates=pd.date_range(cutoff-pd.Timedelta(weeks=208),cutoff,freq="7D")
     start=legacy.get("start");initial=legacy.get("initial_weights")
     if start and initial:
@@ -259,6 +309,8 @@ def research_suite(ex,tx,market,legacy,proxy_market=None):
             except Exception as exc:runs[label]={"status":"UNAVAILABLE","reason":str(exc)[:180]}
         out["ledger_runs"]=runs
         out["matched_ledger"]=matched_report(runs)
+        try:out["objective_ledger"]=objective_pair(market,dates,start,initial,dynamic)
+        except Exception as exc:out["objective_ledger"]={"status":"UNAVAILABLE","reason":str(exc)[:180]}
     else:out["matched_ledger"]={"status":"UNAVAILABLE","reason":"No feasible legacy initial allocation"}
     if proxy_market is None:return out
     hs=proxy_holdings();cols=[h["ticker"] for h in hs];buckets={h["ticker"]:h["bucket"] for h in hs}
@@ -285,6 +337,8 @@ def research_suite(ex,tx,market,legacy,proxy_market=None):
         except Exception as exc:policy["runs"][str(n)]={"status":"UNAVAILABLE","reason":str(exc)[:180]}
     policy["matched"]=matched_report(policy["runs"])
     policy["status"]=policy["matched"]["status"]
+    try:out["objective_policy"]=objective_pair(proxy_market,dates,dates[k],init,lambda d:static_train(hs,proxy_market,d))
+    except Exception as exc:out["objective_policy"]={"status":"UNAVAILABLE","reason":str(exc)[:180]}
     # Matched price and adjusted proxy, no substitution for securities.
     assets={};missing=[]
     for t,(_,c,b) in PROXIES.items():
