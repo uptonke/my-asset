@@ -37,5 +37,31 @@ class PerformanceSemanticsTests(unittest.TestCase):
         self.assertAlmostEqual(_twd_opportunity_cost_return(rf, fx, start, end), 0.1)
 
 
+    def test_return_source_changes_same_count_and_date(self):
+        from scripts.jensen_alpha import return_source_inputs
+        history=[{"date":"2026-04-11","assets":1000},{"date":"2026-11-28","assets":1100}]
+        ledger=[{"date":"2026-05-01","type":"Deposit","totalCashFlow":100}]
+        source=return_source_inputs(history,ledger)
+        self.assertEqual(source["ledger"],[["2026-05-01","deposit",100.]])
+        changed=[dict(history[0],assets=900),history[1]]
+        self.assertNotEqual(return_source_inputs(changed,ledger),source)
+        self.assertNotEqual(return_source_inputs(history,[dict(ledger[0],totalCashFlow=200)]),source)
+        self.assertNotEqual(return_source_inputs(history[1:],ledger),source)
+
+    def test_rolling_12m_requires_full_contiguous_window(self):
+        from scripts.jensen_alpha import _build_rolling_12m_excess
+        dates=pd.date_range("2025-01-04",periods=55,freq="7D")
+        history=[{"date":str(d.date()),"assets":1000+i} for i,d in enumerate(dates)]
+        periods=build_cash_flow_adjusted_period_returns(history,[])
+        marks=pd.Series(100.,index=dates)
+        rf=pd.Series(0.,index=dates)
+        self.assertEqual(_build_rolling_12m_excess(periods.iloc[:49],rf,marks),[])
+        out=_build_rolling_12m_excess(periods,rf,marks)
+        self.assertTrue(out)
+        self.assertTrue(all(365<=x["window_days"]<=373 for x in out))
+        self.assertEqual(out[-1]["date"],str(dates[-1].date()))
+        self.assertEqual(_build_rolling_12m_excess(periods.drop(index=20),rf,marks),[])
+
+
 if __name__ == "__main__":
     unittest.main()

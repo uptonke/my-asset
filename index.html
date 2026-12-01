@@ -1196,7 +1196,7 @@
                         <div v-if="!performanceAttribution" class="text-xs text-amber-300">尚無有效私人歸因報表，或流水帳 / NAV 已變更。請執行 Update Private Performance Attribution 後重新整理。</div>
                         <template v-else>
                             <div class="text-xs text-gray-400">引擎 {{ performanceAttribution.engine_version || 'v1.0' }}｜NAV 截至 {{ performanceAttribution.nav_as_of }}｜更新 {{ performanceAttribution.generated_at }}</div>
-                            <div class="flex flex-wrap gap-2"><button v-for="k in performanceAttributionWindows" :key="k" @click="performanceAttributionPeriod=k" class="px-3 py-1 rounded-lg border text-xs" :class="performanceAttributionPeriod===k?'border-indigo-400 text-indigo-200':'border-white/10 text-gray-400'">{{ k==='SI'?'成立以來':k }}</button></div>
+                            <div class="flex flex-wrap gap-2"><button v-for="k in performanceAttributionWindows" :key="k" @click="performanceAttributionPeriod=k" class="px-3 py-1 rounded-lg border text-xs" :class="performanceAttributionPeriod===k?'border-indigo-400 text-indigo-200':'border-white/10 text-gray-400'">{{ k==='SI'?'有效觀測期以來':k }}</button></div>
                             <template v-if="performancePnlWindow">
                                 <div class="text-xs text-gray-400">{{ performancePnlWindow.start }} ～ {{ performancePnlWindow.end }}｜{{ performancePnlWindow.status }}｜實際快照日期，非硬插值</div>
                                 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -1318,7 +1318,7 @@
                                 <div class="quant-card"><div class="quant-label">週 Alpha</div><div class="quant-value">{{ performancePct(performanceAttribution.factor.alpha_weekly_pct) }}</div></div>
                                 <div class="quant-card"><div class="quant-label">HAC Alpha p-value</div><div class="quant-value">{{ performanceAttribution.factor.alpha_hac_pvalue?.toFixed(3) ?? '—' }}</div></div>
                             </div>
-                            <div class="flex flex-wrap gap-2"><button v-for="k in performanceFactorWindows" :key="k" @click="performanceFactorPeriod=k" class="px-3 py-1 rounded-lg border text-xs" :class="performanceFactorPeriod===k?'border-indigo-400 text-indigo-200':'border-white/10 text-gray-400'">{{ k==='SI'?'成立以來':k }}</button></div>
+                            <div class="flex flex-wrap gap-2"><button v-for="k in performanceFactorWindows" :key="k" @click="performanceFactorPeriod=k" class="px-3 py-1 rounded-lg border text-xs" :class="performanceFactorPeriod===k?'border-indigo-400 text-indigo-200':'border-white/10 text-gray-400'">{{ k==='SI'?'有效觀測期以來':k }}</button></div>
                             <template v-if="performanceFactorWindow">
                                 <div class="grid grid-cols-2 gap-3"><div class="quant-card"><div class="quant-label">連結後 TWD 報酬</div><div class="quant-value" :class="performanceTone(performanceFactorWindow.total_return_pct)">{{ performancePct(performanceFactorWindow.total_return_pct) }}</div></div><div class="quant-card"><div class="quant-label">期間／歸因核對</div><div class="text-xs text-gray-300">{{ performanceFactorWindow.start }} ～ {{ performanceFactorWindow.end }}｜{{ performanceFactorWindow.period_count }} 區間｜誤差 {{ performanceFactorWindow.reconciliation_error_pp.toExponential(2) }} pp</div></div></div>
                                 <div v-for="(v,k) in performanceFactorWindow.contributions_pp" :key="k" class="flex justify-between text-xs border-b border-white/5 py-2"><span>{{ k }}</span><span :class="performanceTone(v)">{{ performancePct(v).replace('%',' pp') }}</span></div>
@@ -6061,8 +6061,9 @@
                         <div class="quant-value text-white">{{ stats.annRet }}%</div>
                     </div>
                     <div class="quant-card border-blue-900/30 bg-blue-900/10">
-                        <div class="quant-label text-blue-300" title="資金加權報酬 (評估擇時進出能力)">年化 MWR</div>
-                        <div class="quant-value text-white">{{ stats.mwr }}%</div>
+                        <div class="quant-label text-blue-300" title="ACT/365 XIRR；僅在唯一根且 XNPV 核對通過時顯示，非擇時能力證明">年化 MWR</div>
+                        <div class="quant-value text-white">{{ stats.mwr === '-' ? 'N/A' : stats.mwr + '%' }}</div>
+                        <div class="text-[10px] text-gray-400 mt-1">{{ stats.mwrStatus==='AMBIGUOUS_SIGN_PATTERN' ? '多次符號反轉，唯一解未確認' : stats.mwrStatus==='UNIQUE_ROOT_ON_RECORDED_CASHFLOWS' ? (stats.mwrShortPeriod ? '不足一年：年化外推' : '唯一根／XNPV 核對通過') : (stats.mwrStatus || '等待資料') }}</div>
                     </div>
                     <div class="quant-card border-blue-900/30 bg-blue-900/10">
                         <div class="quant-label text-blue-300" title="連續複利 LN(1+Dietz)">Log Return</div>
@@ -7952,7 +7953,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=attribution-v23-coverage"></script>
+<script src="assets/js/app.bundle.js?v=performance-source-v415"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
