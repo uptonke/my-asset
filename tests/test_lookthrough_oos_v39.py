@@ -398,4 +398,46 @@ class TWSEClosureRecoveryTests(unittest.TestCase):
         self.assertNotIn(closed,adj.index)
         self.assertEqual(audit[0]["status"],"VERIFIED")
 
+class MatchedResearchTests(unittest.TestCase):
+    def test_calendar_defer_and_reject(self):
+        from performance_matched_research import scheduled_day
+        d=pd.Timestamp("2026-10-23")
+        m={"assets":{"TW":{"calendar":"XTAI"},"US":{"calendar":"XNYS"}}}
+        self.assertIsNone(scheduled_day(m,["TW","US"],d,d+pd.Timedelta(days=7),"reject"))
+        self.assertEqual(scheduled_day(m,["TW","US"],d,d+pd.Timedelta(days=7),"defer"),pd.Timestamp("2026-10-27"))
+    def test_matched_prefix_and_initial(self):
+        from performance_matched_research import matched_report
+        def run(n):
+            return {"start":"2026-01-02","initial_weights":{"A":1.},"evaluation_weeks":n,
+                    "nav_path":[{"date":str(d.date()),**{m:1+i*.01 for m in METHODS}}
+                                for i,d in enumerate(pd.date_range("2026-01-02",periods=n+1,freq="7D"))]}
+        a,b=run(3),run(2)
+        r=matched_report({"a":a,"b":b})
+        self.assertEqual(r["evaluation_weeks"],2)
+        self.assertAlmostEqual(r["comparison"]["a"]["buy_hold"]["net_return_pct"],2)
+        b["initial_weights"]={"B":1.}
+        with self.assertRaisesRegex(ValueError,"initial"):matched_report({"a":a,"b":b})
+    def test_risk_bridge_identity(self):
+        from performance_matched_research import bridge_rows,GROUPS
+        budget=np.array([.4,.2,.15,.15,.1])
+        sig=budget+np.array([.01,-.01,0,0,0]);exe=sig+np.array([0,.02,-.02,0,0]);drift=exe+np.array([0,0,.01,-.01,0])
+        actual=drift+np.array([.02,-.02,0,0,0])
+        r=bridge_rows([{"signal":sig,"execution":exe,"drift":drift}],dict(zip(GROUPS,actual*100)),budget)
+        self.assertEqual(r["status"],"RESEARCH_ONLY")
+        for g in r["groups"]:
+            self.assertAlmostEqual(g["realized_pct"]-g["budget_pct"],sum(g[k] for k in ("signal_gap_pp","execution_gap_pp","drift_gap_pp","realization_residual_pp")))
+    def test_collapse_week_group_identity(self):
+        from performance_matched_research import collapse_week
+        s={"net":[.1,.2],"gross":[.1,.2],"groups":[[.1,0,0,0,0],[0,.2,0,0,0]]}
+        collapse_week(s,0)
+        self.assertAlmostEqual(s["net"][0],.32)
+        self.assertAlmostEqual(sum(s["groups"][0]),.32)
+    def test_policy_universe_feasible(self):
+        from performance_matched_research import proxy_holdings
+        from performance_oos_risk_budget import initial_weights
+        hs=proxy_holdings();cols=[h["ticker"] for h in hs]
+        w=initial_weights(cols,{h["ticker"]:h["bucket"] for h in hs})
+        self.assertAlmostEqual(w.sum(),1.)
+        self.assertGreaterEqual(w[cols.index("GLDM")],.03-1e-7)
+
 if __name__=="__main__":unittest.main()
