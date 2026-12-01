@@ -192,3 +192,15 @@ jobs:
       - run: pip install pandas==2.3.2 'requests>=2.31,<3' 'beautifulsoup4>=4.12,<5'
       - name: Probe fund NAV sources (no production writes)
         run: python scripts/refresh_fund_nav_archive.py --start 2022-01-01
+
+  twse-closure-live-probe:
+    if: github.event_name == 'pull_request' && github.head_ref == 'fix/v3.9.8b-twse-source-reconciliation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas==2.3.2 exchange-calendars==4.13.2 'requests>=2.31,<3'
+      - run: python scripts/probe_twse_closure.py

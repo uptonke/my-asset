@@ -202,6 +202,12 @@ def load_asset(t,cat,earliest,q,*,sitca_content=None):
             if len(overlap)>=5 and ((px.loc[overlap]/fm.loc[overlap]-1).abs()<.005).all():
                 px=px.combine_first(fm).sort_index();source+=" + FinMind verified raw overlap"
         except Exception: pass
+    closure_audit=[]
+    if sym.endswith(".TW") and not foreign:
+        from performance_twse_recovery import recover_closures
+        px,adjusted,closure_audit=recover_closures(sym[:-3],px,adjusted,earliest)
+        if any(a["status"]=="VERIFIED" for a in closure_audit):
+            source+=" + TWSE verified emergency-closure reconciliation"
     # Provider adjusted-close proxy kept strictly separate from actual marks.
     # Require positive finite values and exact same-source close dates.
     adjusted_status="UNAVAILABLE"
@@ -212,6 +218,6 @@ def load_asset(t,cat,earliest,q,*,sitca_content=None):
             adjusted_status="PROVIDER_ADJUSTED_PROXY"
         else:adjusted=None
     return {"price":px,"adjusted_price":adjusted,"adjusted_status":adjusted_status,
-            "splits":list(events),"split_ratios":events,"foreign":foreign,
+            "closure_recovery":closure_audit,"splits":list(events),"split_ratios":events,"foreign":foreign,
             "bucket":q.classify_asset_bucket(t,cat),"source":source,"instrument_id":sym,"currency":currency,
             "calendar":"XTAI" if sym.endswith((".TW",".TWO")) else "XNYS" if cat=="美股" and "." not in sym and "-" not in sym else None}

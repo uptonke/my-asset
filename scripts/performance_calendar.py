@@ -8,7 +8,7 @@ import pandas as pd
 # https://www.cna.com.tw/news/afe/202610220388.aspx
 # Allianz domestic fund transaction postponement:
 # https://tw.allianzgi.com/zh-tw/announcement/product-announcement/2026-10-27-1
-CLOSURE_OVERRIDES={"XTAI":frozenset({pd.Timestamp("2026-07-10"),pd.Timestamp("2026-10-23")})}
+CLOSURE_OVERRIDES={"XTAI":frozenset({pd.Timestamp("2026-07-10"),pd.Timestamp("2026-10-23"),pd.Timestamp("2026-10-26")})}
 # Verified domestic stock fund holiday: https://wealth.firstbank.com.tw/promotion/announcement/latest-news/fund/20260130-1?articleId=%7B05E3FEA9-FA64-4A3D-8DAA-84A0B5F5F111%7D
 DOMESTIC_FUNDS=frozenset({"安聯台灣科技","統一奔騰","統一黑馬"})
 FUND_HOLIDAY_START=pd.Timestamp("2026-02-12")

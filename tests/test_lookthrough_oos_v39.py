@@ -367,4 +367,35 @@ class EmergencyClosureTests(unittest.TestCase):
         self.assertEqual(closed_trade_tickers(before,after,0.,market,pd.Timestamp("2026-10-27")),[])
         self.assertEqual(closed_trade_tickers(before,before,.001,market,d),["F","TW"])
 
+class TWSEClosureRecoveryTests(unittest.TestCase):
+    def test_exact_open_mark_recovery_and_closed_row_removal(self):
+        from performance_twse_recovery import reconcile_closure
+        dates=pd.to_datetime(["2026-10-14","2026-10-15","2026-10-16","2026-10-19","2026-10-20","2026-10-21","2026-10-22","2026-10-27"])
+        official=pd.Series(np.arange(10.,18.),index=dates)
+        d=pd.Timestamp("2026-10-23");prior=pd.Timestamp("2026-10-22")
+        px=official.drop(prior);px.loc[d]=99.;px=px.sort_index()
+        fixed,audit=reconcile_closure(px,official,d)
+        pd.testing.assert_series_equal(fixed,official)
+        self.assertTrue(audit["restored_exact_session"])
+        self.assertTrue(audit["removed_closed_row"])
+        with self.assertRaisesRegex(ValueError,"overlap/basis"):reconcile_closure(px*2,official,d)
+        with self.assertRaisesRegex(ValueError,"evidence"):reconcile_closure(px,official.drop(prior),d)
+    def test_twse_month_identity(self):
+        from performance_twse_recovery import parse_month
+        data={"stat":"OK","title":"115年10月 00981A 主動統一台股增長","fields":["日期","收盤價"],
+              "data":[["115/10/22","28.19"]]}
+        s=parse_month(data,"00981A",pd.Timestamp("2026-10-01"))
+        self.assertAlmostEqual(s.iloc[0],28.19)
+        with self.assertRaises(ValueError):parse_month(data,"0050",pd.Timestamp("2026-10-01"))
+    def test_no_raw_close_as_adjusted(self):
+        from performance_twse_recovery import recover_closures
+        dates=pd.to_datetime(["2026-10-14","2026-10-15","2026-10-16","2026-10-19","2026-10-20","2026-10-21","2026-10-22","2026-10-27"])
+        official=pd.Series(np.arange(10.,18.),index=dates)
+        prior=pd.Timestamp("2026-10-22");closed=pd.Timestamp("2026-10-23")
+        px=official.drop(prior);px.loc[closed]=99.;px=px.sort_index()
+        fixed,adj,audit=recover_closures("00981A",px,px*.9,dates[0],fetch=lambda *a:official)
+        self.assertIn(prior,fixed.index);self.assertNotIn(prior,adj.index)
+        self.assertNotIn(closed,adj.index)
+        self.assertEqual(audit[0]["status"],"VERIFIED")
+
 if __name__=="__main__":unittest.main()
