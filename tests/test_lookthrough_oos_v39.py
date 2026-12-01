@@ -275,4 +275,69 @@ class OOSCoverageTests(unittest.TestCase):
         self.assertEqual(row["status"],"RESEARCH_ONLY")
         self.assertNotEqual(row["price"]["buy_hold"]["net_return_pct"],row["adjusted_proxy"]["buy_hold"]["net_return_pct"])
 
+class FundRecoveryDynamicTests(unittest.TestCase):
+    def test_fund_candidate_overlap_and_conflict(self):
+        from performance_fund_recovery import recover
+        dates=pd.date_range("2024-01-01",periods=12)
+        ref=pd.Series(np.arange(7.,12.),index=dates[-5:])
+        candidate=pd.Series(np.arange(12.,dtype=float),index=dates)+1
+        candidate.iloc[-5:]=ref.to_numpy()
+        provenance={}
+        got,audit=recover("安聯台灣科技",ref,dates[0],chart=lambda *a:(candidate,{},"TWD"),provenance=provenance)
+        self.assertEqual(len(got),12)
+        self.assertEqual(set(provenance),set(dates[:7]))
+        self.assertTrue(all(s.startswith("Yahoo chart") for s in provenance.values()))
+        self.assertEqual(audit[0]["status"],"VERIFIED")
+        bad=candidate.copy();bad.iloc[-1]*=2
+        got,audit=recover("安聯台灣科技",ref,dates[0],chart=lambda *a:(bad,{},"TWD"))
+        pd.testing.assert_series_equal(got,ref)
+        self.assertTrue(all(x["status"]=="REJECTED" for x in audit))
+    def test_sitca_exact_name_currency(self):
+        from performance_fund_recovery import parse_sitca_nav
+        csv="日期,基金名稱,基金淨值,幣別,基金統編,基金代號\n20250102,安聯台灣科技基金,123,TWD,111,ABC\n"
+        r=parse_sitca_nav(csv.encode(),"安聯台灣科技")
+        self.assertEqual(r.iloc[0],123.)
+        with self.assertRaises(ValueError):parse_sitca_nav(csv.replace("TWD","USD").encode(),"安聯台灣科技")
+    def test_exit_counts_and_infeasible_hold(self):
+        from performance_dynamic_oos import transition
+        from performance_oos_risk_budget import initial_weights
+        fixture=OOSTests();fixture.setUp()
+        buckets={h["ticker"]:h["bucket"] for h in fixture.hs}
+        cols=list(buckets);w=initial_weights(cols,buckets)
+        market={"assets":{t:{"bucket":b} for t,b in buckets.items()}}
+        before=dict(zip(cols,map(float,w)))
+        old=max((t for t in cols if buckets[t]=="global_equity"),key=before.get)
+        self.assertGreater(before[old],.01)
+        target_cols=[t for t in cols if t!=old]
+        target=dict(zip(target_cols,initial_weights(target_cols,{t:buckets[t] for t in target_cols})))
+        rates={g:10 for g in set(buckets.values())}
+        result,status,d,_,_=transition({"weights":before},target,market,.001,rates)
+        self.assertIsNone(result)
+        self.assertIn("MINIMUM_TURNOVER_EXCEEDS_CAP",d["reason_codes"])
+        result,status,d,cost,turn=transition({"weights":before},target,market,.5,rates)
+        self.assertIsNotNone(result);self.assertAlmostEqual(result[old],0)
+        self.assertGreaterEqual(turn,before[old]-1e-7);self.assertGreater(cost,0.)
+    def test_linked_nav_and_missing_held_mark_stops_all(self):
+        from performance_dynamic_oos import dynamic_oos
+        fixture=OOSTests();fixture.setUp()
+        hs=fixture.hs
+        dates=pd.date_range("2024-01-05",periods=73,freq="7D")
+        px={h["ticker"]:pd.Series(np.cumprod(1+fixture.r[h["ticker"]].iloc[:73].to_numpy()),index=dates) for h in hs}
+        market={"assets":{h["ticker"]:{"bucket":h["bucket"],"currency":h["currency"]} for h in hs},"fx":None}
+        def eligible(tx,m,d):
+            frame=pd.DataFrame({t:v.loc[d] for t,v in px.items()},index=d)
+            return hs,frame.pct_change(fill_method=None).iloc[1:],[]
+        tx=[{"date":dates[0],"type":"buy","ticker":"A","qty":1}]
+        def quote(t,m,fx,d):
+            if d==dates[63]:raise ValueError("missing")
+            return float(px[t].loc[d])
+        with patch("performance_dynamic_oos.eligible_at_signal",side_effect=eligible),patch("performance_dynamic_oos.mark",side_effect=quote):
+            r=dynamic_oos({"cutoff":str(dates[-1].date())},tx,market,weeks=72,training_weeks=52)
+        self.assertEqual(r["status"],"PARTIAL_RESEARCH_ONLY")
+        self.assertIn("HELD_MARK_MISSING",r["stop_reason"])
+        self.assertEqual(r["end"],str(dates[62].date()))
+        for m in METHODS:
+            self.assertEqual(r["aggregates"][m]["observations"],10)
+            self.assertAlmostEqual(r["aggregates"][m]["net_return_pct"],(r["nav_path"][-1][m]-1)*100)
+
 if __name__=="__main__":unittest.main()

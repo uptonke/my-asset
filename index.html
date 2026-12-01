@@ -1561,6 +1561,28 @@
                             </div>
                         </details>
                         <details class="research-module">
+                            <summary class="research-module-head"><span class="research-module-name">基金歷史淨值復原<small>Historical Fund NAV Recovery · v3.9.7</small></span><span class="research-state">{{ performanceAttribution?.portfolio_risk?.fund_nav_recovery?.status || '—' }}</span></summary>
+                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.portfolio_risk?.fund_nav_recovery">
+                                <p class="panel-subtitle">來源至少五個重疊日驗證；政府每日 CSV 不保證歷史覆蓋。缺價不補造。</p>
+                                <details class="text-xs" v-for="f in performanceAttribution.portfolio_risk.fund_nav_recovery.funds || []" :key="f.ticker">
+                                    <summary>{{ f.ticker }}｜{{ f.status }}｜{{ f.observations }} 筆｜{{ f.first || '—' }} ～ {{ f.last || '—' }}</summary>
+                                    <div>{{ f.source || '' }}</div><div v-for="(a,i) in f.attempts" :key="i">{{ a.source }}｜{{ a.status }}｜重疊 {{ a.overlap ?? '—' }}｜新增 {{ a.added ?? '—' }}｜{{ a.reason || '' }}</div>
+                                </details>
+                            </div>
+                        </details>
+                        <details class="research-module">
+                            <summary class="research-module-head"><span class="research-module-name">動態合格標的連續回測<small>Dynamic Eligible Universe OOS · v3.9.8</small></span><span class="research-state">{{ performanceAttribution?.portfolio_risk?.dynamic_universe_oos?.status || '—' }}</span></summary>
+                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.portfolio_risk?.dynamic_universe_oos">
+                                <p class="panel-subtitle">訊號日前歷史標的及完整訓練資料決定資格，連續 NAV 不重置。退出計入換手與成本；無法退出則持有。缺持倉報價停止全部策略。</p>
+                                <div class="text-xs">{{ performanceAttribution.portfolio_risk.dynamic_universe_oos.start || '—' }} ～ {{ performanceAttribution.portfolio_risk.dynamic_universe_oos.end || '—' }}｜{{ performanceAttribution.portfolio_risk.dynamic_universe_oos.evaluation_weeks ?? 0 }} 週｜{{ performanceAttribution.portfolio_risk.dynamic_universe_oos.stop_reason || performanceAttribution.portfolio_risk.dynamic_universe_oos.reason || '' }}</div>
+                                <div class="text-xs" v-for="(r,k) in performanceAttribution.portfolio_risk.dynamic_universe_oos.aggregates || {}" :key="k">{{ k }}｜淨 {{ performancePct(r.net_return_pct) }}｜MDD {{ performancePct(r.max_drawdown_pct) }}｜RMSE {{ r.realized_budget_rmse_pp?.toFixed(3) ?? '—' }} pp｜換手 {{ performancePct(r.turnover_sum_pct) }}｜失敗 {{ r.failed_rebalances }}</div>
+                                <details class="text-xs"><summary>各折資格、交易與阻擋</summary>
+                                    <div v-for="f in performanceAttribution.portfolio_risk.dynamic_universe_oos.folds || []" :key="f.signal_date" class="mb-2"><strong>{{ f.signal_date }}｜{{ f.eligible.join(' / ') }}</strong><div>{{ f.reason || '' }}</div><div v-for="e in f.excluded" :key="e.ticker">{{ e.ticker }}｜{{ e.reason }}</div><div v-for="(r,k) in f.methods" :key="k">{{ k }}｜{{ r.status }}｜換手 {{ performancePct(r.turnover_pct) }}｜{{ r.reason || (r.reasons || []).join(' / ') }}</div></div>
+                                    <div v-for="f in performanceAttribution.portfolio_risk.dynamic_universe_oos.prestart_skips || []" :key="f.signal_date">未初始化 {{ f.signal_date }}｜{{ f.reason }}</div>
+                                </details>
+                            </div>
+                        </details>
+                        <details class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">市場狀態與因子預算<small>Regime-aware Optimization &amp; Factor Risk Budget · v3.1 / v3.2</small></span><span class="research-state" v-if="performanceAttribution?.regime_factor_research?.status">{{ performanceAttribution?.regime_factor_research?.status }}</span></summary>
                             <div class="research-module-body space-y-3">
                         

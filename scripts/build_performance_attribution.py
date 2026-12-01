@@ -13,7 +13,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='v3.9.6-extended-coverage-return-proxies'
+ENGINE_VERSION='v3.9.8-dynamic-universe-nav-recovery'
 
 
 def number(x):
@@ -217,9 +217,16 @@ def load_market(categories,earliest):
             fx,_,currency=yahoo_chart("TWD=X",earliest)
             if currency!="TWD":raise ValueError("FX currency mismatch")
         except Exception:fx=pd.Series(dtype=float)
+    from performance_market_data import FUND_CODES
+    sitca=None
+    if any(t in FUND_CODES for t in categories):
+        try:
+            from performance_fund_recovery import fetch_sitca
+            sitca=fetch_sitca()
+        except Exception:pass
     out={}
     for t,cat in categories.items():
-        try:out[t]=load_asset(t,cat,earliest,q)
+        try:out[t]=load_asset(t,cat,earliest,q,sitca_content=sitca)
         except Exception as exc:out[t]={"error":str(exc)[:180]}
     return {"assets":out,"fx":fx}
 

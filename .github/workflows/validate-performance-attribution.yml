@@ -179,3 +179,16 @@ jobs:
       - run: pip install 'requests>=2.31,<3' 'openpyxl>=3.1,<4' 'beautifulsoup4>=4.12,<5'
       - name: Verify fresh VEA from official source without writing production data
         run: python scripts/fetch_portfolio_holdings.py --fund VEA --strict --output-dir "$RUNNER_TEMP/vea-probe/latest"
+
+  fund-nav-live-probe:
+    if: github.event_name == 'pull_request' && github.head_ref == 'research/v3.9.7-3.9.8-fund-dynamic'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas==2.3.2 'requests>=2.31,<3' 'beautifulsoup4>=4.12,<5'
+      - name: Probe fund NAV sources (no production writes)
+        run: python scripts/refresh_fund_nav_archive.py --start 2022-01-01
