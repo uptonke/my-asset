@@ -28,3 +28,32 @@ assert.equal(ctx.modifiedDietzPeriod(1000, 1185, t1, t0), null);
 assert.match(source, /strict_twr_available:\s*false/);
 assert.match(source, /modified_dietz_return_annualized/);
 console.log('Frontend performance semantics regression checks passed');
+
+const sourceStart=source.indexOf('function currentReturnInputs(');
+const sourceEnd=source.indexOf('const alphaRegressionStats',sourceStart);
+assert.ok(sourceStart>=0 && sourceEnd>sourceStart);
+vm.runInContext(source.slice(sourceStart,sourceEnd),ctx);
+const history=[{date:'2026-04-11',assets:1000},{date:'2026-11-28',assets:1100}];
+const ledger=[{date:'2026-05-01',type:'Deposit',totalCashFlow:100}];
+const cache={schema_version:3,status:'available',source_inputs:ctx.currentReturnInputs(history,ledger)};
+assert.equal(ctx.compatibleAlphaCache(cache,history,ledger),true);
+assert.equal(ctx.compatibleAlphaCache({...cache,schema_version:2},history,ledger),false);
+assert.equal(ctx.compatibleAlphaCache({...cache,status:'stale_cache'},history,ledger),false);
+assert.equal(ctx.compatibleAlphaCache(cache,[{...history[0],assets:999},history[1]],ledger),false);
+assert.equal(ctx.compatibleAlphaCache(cache,history,[{...ledger[0],totalCashFlow:101}]),false);
+assert.equal(ctx.compatibleAlphaCache(cache,history.slice(1),ledger),false);
+assert.equal(ctx.fullRolling12m({date:'2026-11-28',n:52,window_days:365,portfolio_12m_pct:1,opportunity_cost_12m_pct:2,excess_12m_pct:-1},history),false);
+const xStart=source.indexOf('function validatedXirr(');
+const xEnd=source.indexOf('watch([enrichedHistory',xStart);
+assert.ok(xStart>=0 && xEnd>xStart);
+vm.runInContext(source.slice(xStart,xEnd),ctx);
+let x=ctx.validatedXirr([{date:'2023-01-01',assets:100},{date:'2024-01-01',assets:110}],[]);
+assert.equal(x.status,'UNIQUE_ROOT_ON_RECORDED_CASHFLOWS');
+assert.ok(Math.abs(x.rate-.1)<1e-10);
+assert.ok(Math.abs(x.residual)<=.02);
+x=ctx.validatedXirr([{date:'2023-01-01',assets:100},{date:'2024-12-31',assets:100}],[
+    {date:'2024-01-01',type:'Withdraw',totalCashFlow:-230},
+    {date:'2024-12-31',type:'Deposit',totalCashFlow:232}]);
+assert.equal(x.status,'AMBIGUOUS_SIGN_PATTERN');
+assert.equal(x.rate,null);
+console.log('Performance source integrity and XIRR checks passed');

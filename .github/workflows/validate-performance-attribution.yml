@@ -68,6 +68,8 @@ on:
       - 'data/attribution/fund_nav_history.csv'
       - '.github/workflows/validate-performance-attribution.yml'
       - 'scripts/jensen_alpha.py'
+      - 'scripts/update_jensen_alpha.py'
+      - 'sql/performance_source_integrity_v415.sql'
       - 'tests/test_performance_semantics.py'
       - 'tests/test_performance_semantics.mjs'
   pull_request:

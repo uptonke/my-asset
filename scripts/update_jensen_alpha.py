@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import os
-from typing import Any, Dict
 
 from supabase import create_client
 
@@ -19,7 +18,7 @@ def main() -> None:
         raise SystemExit("ERROR: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY missing")
 
     client = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
-    row = client.table(TABLE).select("history_data,ledger_data,chaos_meta").eq("id", ROW_ID).single().execute().data
+    row = client.table(TABLE).select("history_data,ledger_data").eq("id", ROW_ID).single().execute().data
     if not row:
         raise SystemExit("ERROR: portfolio row not found")
 
@@ -27,20 +26,14 @@ def main() -> None:
         history_data=row.get("history_data") or [],
         ledger_data=row.get("ledger_data") or [],
     )
-    chaos_meta: Dict[str, Any] = row.get("chaos_meta") if isinstance(row.get("chaos_meta"), dict) else {}
-    previous = chaos_meta.get("alpha_regression") if isinstance(chaos_meta.get("alpha_regression"), dict) else None
-    if (
-        alpha_regression.get("status") not in {"available", "partial"}
-        and previous
-        and previous.get("status") in {"available", "partial", "stale_cache"}
-    ):
-        cached = dict(previous)
-        cached["status"] = "stale_cache"
-        cached["refresh_status"] = "FAILED_USING_LAST_VALID"
-        cached["refresh_error"] = alpha_regression.get("error") or alpha_regression.get("status")
-        alpha_regression = cached
-    chaos_meta["alpha_regression"] = alpha_regression
-    client.table(TABLE).update({"chaos_meta": chaos_meta}).eq("id", ROW_ID).execute()
+    # No fallback to a previous result, even on insufficient history.
+    # Atomic CAS updates only alpha_regression, not concurrent chaos_meta keys.
+    result = client.rpc("publish_jensen_alpha_v415", {
+        "p_row_id": ROW_ID, "p_history": row["history_data"],
+        "p_ledger": row["ledger_data"], "p_report": alpha_regression
+    }).execute()
+    if result.data is not True:
+        raise SystemExit("Jensen publication refused: portfolio source changed")
 
     print(f"OK Jensen alpha regression status={alpha_regression.get('status')}")
     for benchmark, result in (alpha_regression.get("benchmarks") or {}).items():

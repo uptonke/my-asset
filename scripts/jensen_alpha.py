@@ -22,6 +22,17 @@ def _num(value: Any, default: float | None = None) -> float | None:
         return default
 
 
+def return_source_inputs(history_data, ledger_data):
+    """Private exact return-input manifest, no inferred NAV or flow.
+    Order retained; a reordered source conservatively requires refresh.
+    Database CAS separately compares complete raw JSON records.
+    """
+    return {"version":1,
+            "history":[[str(r.get("date") or ""), _num(r.get("assets"))] for r in history_data or []],
+            "ledger":[[str(r.get("date") or ""), str(r.get("type") or "").strip().lower(),
+                       _num(r.get("totalCashFlow"))] for r in ledger_data or []]}
+
+
 def _utc_now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
@@ -82,8 +93,8 @@ def build_cash_flow_adjusted_period_returns(
 
     flows: List[Dict[str, Any]] = []
     for tx in ledger_data or []:
-        tx_type = str(tx.get("type") or "").strip()
-        if tx_type not in {"Deposit", "Withdraw"}:
+        tx_type = str(tx.get("type") or "").strip().lower()
+        if tx_type not in {"deposit", "withdraw"}:
             continue
         try:
             dt = pd.Timestamp(str(tx.get("date") or "")).normalize()
@@ -250,11 +261,21 @@ def _build_rolling_12m_excess(
     for _, endpoint in aligned.iterrows():
         end = pd.Timestamp(endpoint["date"])
         cutoff = end - pd.Timedelta(days=365)
-        window = aligned[(aligned["date"] > cutoff) & (aligned["date"] <= end)].copy()
+        # Require a real observed opening boundary on/before 365 days ago.
+        # No invented opening marks or linking over omitted source intervals.
+        candidates = aligned[(aligned["prev_date"] <= cutoff) & (aligned["date"] > cutoff)]
+        if candidates.empty:
+            continue
+        opening = pd.Timestamp(candidates["prev_date"].iloc[-1])
+        window = aligned[(aligned["prev_date"] >= opening) & (aligned["date"] <= end)].copy()
         if window.empty:
             continue
         window_days = int((end - pd.Timestamp(window["prev_date"].iloc[0])).days)
-        if len(window) < 40 or window_days < 330:
+        if (len(window) < 40 or not 365 <= window_days <= 373
+                or pd.Timestamp(window["date"].iloc[-1]) != end
+                or any(a != b for a,b in zip(window["date"].iloc[:-1],window["prev_date"].iloc[1:]))):
+            continue
+        if any((b-a).days > 14 for a,b in zip(window["prev_date"],window["date"])):
             continue
         portfolio_growth = float((1.0 + window["portfolio_return_twd"].astype(float)).prod())
         opportunity_growth = float((1.0 + window["opportunity_cost_return_twd"].astype(float)).prod())
@@ -390,7 +411,8 @@ def compute_jensen_alpha_regression(
 ) -> Dict[str, Any]:
     """CAPM Jensen alpha using common USD returns plus TWD rolling opportunity cost."""
     base: Dict[str, Any] = {
-        "schema_version": 2,
+        "schema_version": 3,
+        "source_inputs": return_source_inputs(history_data, ledger_data),
         "status": "unavailable",
         "generated_at": _utc_now(),
         "method": "realized_modified_dietz_common_USD_CAPM_OLS_with_HAC_Newey_West",
@@ -402,7 +424,7 @@ def compute_jensen_alpha_regression(
         "risk_free_source": rf_ticker,
         "risk_free_method": "USD_^IRX_interval_compounding_for_CAPM",
         "opportunity_cost_label": "USD 3M T-bill proxy translated to TWD with unhedged USD/TWD FX; opportunity-cost proxy, not domestic TWD risk-free",
-        "rolling_12m_method": "compounded Modified Dietz TWD return minus compounded TWD-translated USD T-bill opportunity-cost proxy over trailing ~12 months",
+        "rolling_12m_method": "compounded Modified Dietz vs TWD-translated USD T-bill proxy, contiguous observed 365–373 day window, at least 40 periods, no interval longer than 14 days",
         "hac_lags_requested": int(hac_lags),
         "benchmarks": {},
         "rolling_12m_excess_return_twd": [],
@@ -436,7 +458,8 @@ def compute_jensen_alpha_regression(
 
     rolling = _build_rolling_12m_excess(periods, rf_series, fx_series)
     base["rolling_12m_excess_return_twd"] = rolling
-    base["rolling_12m_latest"] = rolling[-1] if rolling else None
+    latest_nav = max((str(x.get("date") or "")[:10] for x in history_data), default="")
+    base["rolling_12m_latest"] = rolling[-1] if rolling and rolling[-1]["date"] == latest_nav else None
 
     errors: Dict[str, str] = {}
     results: Dict[str, Dict[str, Any]] = {}

@@ -575,7 +575,7 @@ ${JSON.stringify(payload, null, 2)}
         const stockMeta = ref({});
 
         const stats = ref({
-            annRet:'0.00', annLogRet:'0.00', mwr:'0.00', annVol:'0.00', sharpe:'0.00', psr: '-',
+            annRet:'0.00', annLogRet:'0.00', mwr:'-', mwrStatus:'INSUFFICIENT_HISTORY', mwrResidual:null, mwrShortPeriod:false, annVol:'0.00', sharpe:'0.00', psr: '-',
             psrSampleN: 0, psrMinTrl95: '-', psrMinTrl95Years: '-', psrMinTrl95Remaining: '-', psrMinTrl95Met: false,
             sortino:'0.00', treynor:'0.00',
             alpha:'0.00', var95:'0.00', cvar95:'0.00', mdd:'0.00', calmar:'0.00', skew:'0.00', kurt:'0.00',
@@ -1243,7 +1243,7 @@ const isCashAlert = computed(() => isCashNegative.value || isCashTooHigh.value);
             let flowCount = 0;
 
             (transactions.value || []).forEach((tx) => {
-                if (tx?.type !== 'Deposit' && tx?.type !== 'Withdraw') return;
+                if (!['deposit','withdraw'].includes(String(tx?.type || '').trim().toLowerCase())) return;
                 const txMs = new Date(tx?.date).getTime();
                 const amount = Number(tx?.totalCashFlow || 0);
                 if (!Number.isFinite(txMs) || !Number.isFinite(amount)) return;
@@ -1326,67 +1326,60 @@ const isCashAlert = computed(() => isCashNegative.value || isCashTooHigh.value);
             });
         });
 
-        function xnpv(rate, cashflows) {
-            if (rate <= -0.999999) return Infinity;
-            const d0 = new Date(cashflows[0].date);
-            return cashflows.reduce((sum, cf) => {
-                const dt = (new Date(cf.date) - d0) / (1000 * 60 * 60 * 24);
-                return sum + cf.amount / Math.pow(1 + rate, dt / 365.25);
-            }, 0);
-        }
-
-        function dxnpv(rate, cashflows) {
-            if (rate <= -0.999999) return Infinity;
-            const d0 = new Date(cashflows[0].date);
-            return cashflows.reduce((sum, cf) => {
-                const dt = (new Date(cf.date) - d0) / (1000 * 60 * 60 * 24);
-                const yr = dt / 365.25;
-                return sum - (yr * cf.amount) / Math.pow(1 + rate, yr + 1);
-            }, 0);
-        }
-
-        function xirr(cashflows, guess = 0.1) {
-            let rate = guess;
-
-            for (let i = 0; i < 100; i++) {
-                const f = xnpv(rate, cashflows);
-                const df = dxnpv(rate, cashflows);
-
-                if (!Number.isFinite(f) || !Number.isFinite(df) || Math.abs(df) < 1e-12) break;
-
-                const next = rate - f / df;
-                if (Math.abs(next - rate) < 1e-10) return next;
-                rate = next;
-            }
-
-            let low = -0.9999;
-            let high = 10.0;
-            let fLow = xnpv(low, cashflows);
-            let fHigh = xnpv(high, cashflows);
-
-            if (!Number.isFinite(fLow) || !Number.isFinite(fHigh) || fLow * fHigh > 0) return null;
-
-            for (let i = 0; i < 200; i++) {
-                const mid = (low + high) / 2;
-                const fMid = xnpv(mid, cashflows);
-
-                if (Math.abs(fMid) < 1e-10) return mid;
-                if (fLow * fMid < 0) {
-                    high = mid;
-                    fHigh = fMid;
-                } else {
-                    low = mid;
-                    fLow = fMid;
+        // Same conservative ACT/365 policy as private v4.1.4 XIRR.
+        function validatedXirr(history, ledger) {
+            const unavailable = status => ({status, rate:null, residual:null});
+            if (history.length < 2) return unavailable('INSUFFICIENT_HISTORY');
+            const parseDate = d => {
+                const key = String(d || '').slice(0,10);
+                const ms = Date.parse(key+'T00:00:00Z');
+                return /^\d{4}-\d{2}-\d{2}$/.test(key) && Number.isFinite(ms) && new Date(ms).toISOString().slice(0,10)===key ? ms : NaN;
+            };
+            const a=parseDate(history[0].date), b=parseDate(history[history.length-1].date);
+            const start=Number(history[0].assets), end=Number(history[history.length-1].assets);
+            if (!(b>a) || !Number.isFinite(start) || !Number.isFinite(end) || start<=0 || end<=0) return unavailable('INVALID_NAV');
+            const cf=new Map([[a,-start],[b,end]]);
+            for(const x of ledger){
+                const kind=String(x.type || '').trim().toLowerCase();
+                if(!['deposit','withdraw'].includes(kind))continue;
+                const d=parseDate(x.date), v=Number(x.totalCashFlow);
+                if(!Number.isFinite(d)||x.totalCashFlow==null||x.totalCashFlow===''||!Number.isFinite(v))return unavailable('INVALID_FLOW');
+                if(d>a&&d<=b){
+                    if((kind==='deposit'&&v<0)||(kind==='withdraw'&&v>0))return unavailable('INVALID_FLOW');
+                    cf.set(d,(cf.get(d)||0)-v);
                 }
             }
-
-            return (low + high) / 2;
+            const rows=[...cf.entries()].filter(([,v])=>v!==0).sort((x,y)=>x[0]-y[0]);
+            const changes=rows.slice(1).reduce((n,x,i)=>n+Number(Math.sign(x[1])!==Math.sign(rows[i][1])),0);
+            if(changes!==1)return unavailable(changes===0?'NO_SIGN_CHANGE':'AMBIGUOUS_SIGN_PATTERN');
+            const times=rows.map(([d])=>(d-a)/86400000/365);
+            const vals=rows.map(([,v])=>v), scale=Math.max(...vals.map(Math.abs));
+            const stable=r=>{
+                const z=times.map(t=>-t*r), max=Math.max(...z);
+                return vals.reduce((sum,v,i)=>sum+(v/scale)*Math.exp(z[i]-max),0);
+            };
+            let lo=-Math.log(1e6), hi=Math.log(1e6), fl=stable(lo), fh=stable(hi);
+            if(fl===0)hi=lo; else if(fh===0)lo=hi;
+            else if(!Number.isFinite(fl)||!Number.isFinite(fh)||Math.sign(fl)===Math.sign(fh))return unavailable('NO_ROOT_IN_SEARCH_RANGE');
+            for(let i=0;i<160 && hi-lo>1e-13;i++){
+                const mid=(lo+hi)/2, fm=stable(mid);
+                if(fm===0){lo=hi=mid;break;}
+                if(Math.sign(fl)===Math.sign(fm)){lo=mid;fl=fm;}else hi=mid;
+            }
+            const r=(lo+hi)/2, residual=vals.reduce((sum,v,i)=>sum+v*Math.exp(-times[i]*r),0);
+            if(!Number.isFinite(residual)||Math.abs(residual)>0.02)return unavailable('XNPV_RESIDUAL_TOO_LARGE');
+            return {status:'UNIQUE_ROOT_ON_RECORDED_CASHFLOWS',rate:Math.expm1(r),residual};
         }
 
         watch([enrichedHistory, riskParams, dataFrequency], () => {
              const h = [...enrichedHistory.value].reverse();
 
-             if (h.length < 3) return;
+             if (h.length < 3 || h.slice(1).some(item => !Number.isFinite(item.dailyReturn) || item.dailyReturn <= -1)) {
+                 const m=validatedXirr(h,transactions.value);
+                 stats.value={...stats.value,...Object.fromEntries(['annRet','annLogRet','annVol','sharpe','psr','sortino','treynor','alpha','var95','cvar95','mdd','calmar','skew','kurt','tuw','ulcer','omega','profitFactor','psrMinTrl95','psrMinTrl95Years','psrMinTrl95Remaining'].map(k=>[k,'-'])),
+                    psrSampleN:0,psrMinTrl95Met:false,mwr:m.rate===null?'-':(m.rate*100).toFixed(2),mwrStatus:m.status,mwrResidual:m.residual,mwrShortPeriod:h.length>=2&&(Date.parse(h[h.length-1].date)-Date.parse(h[0].date))/86400000<365};
+                 return;
+             }
 
              const returns = h.slice(1).map(item => item.dailyReturn);
 
@@ -1415,50 +1408,8 @@ const annRet = years > 0 ? (Math.pow(1 + cumTwr, 1 / years) - 1) : 0;
 const annLogRet = years > 0 ? (Math.log(1 + cumTwr) / years) : 0;
 const factor = Math.sqrt(periodsPerYear);
 
-// 🟢 修正 5: 真 MWR / XIRR (直接讀取 Ledger，無損精準還原)
-let mwr = null;
-const cashflows = [];
-
-if (h.length >= 2) {
-    const startDate = new Date(h[0].date);
-    const endDate = new Date(h[h.length - 1].date);
-
-    // 1. 用樣本起點 NAV 當作初始投入 (對投資人而言是流出，故轉為負)
-    cashflows.push({
-        date: h[0].date,
-        amount: -(Number(h[0].assets) || 0)
-    });
-
-    // 2. 中間只吃「真實 Ledger 外部出入金」
-    transactions.value.forEach(tx => {
-        if (tx.type === 'Deposit' || tx.type === 'Withdraw') {
-            const txDate = new Date(tx.date);
-            if (txDate > startDate && txDate <= endDate) {
-                // 入金(+) 對投資人是流出(-); 出金(-) 對投資人是流入(+)
-                cashflows.push({
-                    date: tx.date,
-                    amount: -Number(tx.totalCashFlow || 0)
-                });
-            }
-        }
-    });
-
-    // 3. 期末 NAV 視為最終結算收回
-    cashflows.push({
-        date: endDate,
-        amount: Number(h[h.length - 1].assets || 0)
-    });
-
-    // 將同一天的現金流合併，避免 XIRR 引擎報錯
-    const consolidated = {};
-    cashflows.forEach(cf => {
-        consolidated[cf.date] = (consolidated[cf.date] || 0) + cf.amount;
-    });
-
-    const finalCf = Object.keys(consolidated).map(d => ({ date: d, amount: consolidated[d] }));
-
-    mwr = xirr(finalCf, 0.10);
-}
+const mwrResult = validatedXirr(h, transactions.value);
+const mwr = mwrResult.rate;
 
 const avgR = returns.reduce((a, b) => a + b, 0) / returns.length;
 const stdSample = Math.sqrt(
@@ -1550,6 +1501,9 @@ const minTrl95Years = minTrl95Finite && periodsPerYear > 0 ? minTrl95Obs / perio
                  annRet: (annRet*100).toFixed(2),
                  annLogRet: (annLogRet*100).toFixed(2),
                  mwr: mwr === null ? '-' : (mwr * 100).toFixed(2),
+                 mwrStatus: mwrResult.status,
+                 mwrResidual: mwrResult.residual,
+                 mwrShortPeriod: totalDays < 365,
                  annVol: (annVol*100).toFixed(2),
                  sharpe: sharpe.toFixed(2),
                  psr: psr_hist === null ? '-' : (psr_hist * 100).toFixed(2),
@@ -2764,11 +2718,36 @@ function normalizeAlphaRegressionResult(row) {
     };
 }
 
+// Exact return-input projection (private data already loaded from Supabase).
+// Full JSON source equality is enforced by the server CAS, not this projection.
+function currentReturnInputs(history,ledger) {
+    const numeric = v => v===null || v===undefined || (typeof v==='string'&&!v.trim()) || !Number.isFinite(Number(v)) ? null : Number(v);
+    return {version:1,history:(history||[]).map(r=>[String(r.date||''),numeric(r.assets)]),
+        ledger:(ledger||[]).map(r=>[String(r.date||''),String(r.type||'').trim().toLowerCase(),numeric(r.totalCashFlow)])};
+}
+function compatibleAlphaCache(raw,history,ledger) {
+    const source=raw?.source_inputs, current=currentReturnInputs(history,ledger);
+    return raw?.schema_version===3 && source?.version===1 &&
+        JSON.stringify(source.history)===JSON.stringify(current.history) &&
+        JSON.stringify(source.ledger)===JSON.stringify(current.ledger) &&
+        raw.status!=='stale_cache';
+}
+function fullRolling12m(row,history) {
+    if(!row || !history || history.length<2)return false;
+    const times=history.map(r=>Date.parse(r.date));
+    const min=Math.min(...times), max=Math.max(...times), date=Date.parse(row.date);
+    return Number.isFinite(min)&&Number.isFinite(max)&&Number.isFinite(date)&&
+        (date-min)/86400000>=365 && date<=max &&
+        Number(row.window_days)>=365 && Number(row.window_days)<=373 && Number(row.n)>=40 &&
+        [row.portfolio_12m_pct,row.opportunity_cost_12m_pct,row.excess_12m_pct].every(v=>v!=null&&v!==''&&Number.isFinite(Number(v)));
+}
 const alphaRegressionStats = computed(() => {
-    const raw = chaosMeta.value?.alpha_regression || {};
+    const stored=chaosMeta.value?.alpha_regression;
+    const raw = compatibleAlphaCache(stored,realHistoryData.value,transactions.value)
+        ? stored : {status:'source_mismatch',refreshStatus:'SOURCE_REFRESH_REQUIRED'};
     const benchmarks = raw.benchmarks && typeof raw.benchmarks === 'object' ? raw.benchmarks : {};
     const rolling12m = Array.isArray(raw.rolling_12m_excess_return_twd)
-        ? raw.rolling_12m_excess_return_twd.map((row) => ({
+        ? raw.rolling_12m_excess_return_twd.filter(row=>fullRolling12m(row,realHistoryData.value)).map((row) => ({
             date: row?.date || '',
             portfolio12mPct: Number.isFinite(Number(row?.portfolio_12m_pct)) ? Number(row.portfolio_12m_pct) : null,
             opportunity12mPct: Number.isFinite(Number(row?.opportunity_cost_12m_pct)) ? Number(row.opportunity_cost_12m_pct) : null,
@@ -2780,7 +2759,8 @@ const alphaRegressionStats = computed(() => {
     const rawLatest = raw.rolling_12m_latest && typeof raw.rolling_12m_latest === 'object'
         ? raw.rolling_12m_latest
         : null;
-    const rolling12mLatest = rawLatest ? {
+    const latestNavDate = realHistoryData.value.map(r=>String(r.date||'').slice(0,10)).sort().at(-1);
+    const rolling12mLatest = fullRolling12m(rawLatest,realHistoryData.value) && rawLatest.date===latestNavDate ? {
         date: rawLatest.date || '',
         portfolio12mPct: Number.isFinite(Number(rawLatest.portfolio_12m_pct)) ? Number(rawLatest.portfolio_12m_pct) : null,
         opportunity12mPct: Number.isFinite(Number(rawLatest.opportunity_cost_12m_pct)) ? Number(rawLatest.opportunity_cost_12m_pct) : null,
@@ -2827,7 +2807,7 @@ const rollingExcessSummary = computed(() => {
             opportunityCost: 'N/A',
             excess: 'N/A',
             asOf: '',
-            statusLabel: '等待 Jensen / Excess Return 刷新',
+            statusLabel: (()=>{const dates=realHistoryData.value.map(r=>Date.parse(r.date));return dates.length<2||(Math.max(...dates)-Math.min(...dates))/86400000<365?'不足12個月有效觀測歷史':'等待同來源且完整12M資料';})(),
             statusClass: 'border-slate-500/30 bg-slate-500/10 text-slate-300'
         };
     }
@@ -5447,6 +5427,7 @@ const pathSimulation = pathSimulationRaw ? {
             'TAIWAN TECH': '台股科技',
             'gold': '黃金',
             'global_equity': '全球股票',
+            'taiwan_equity': '台灣股票',
             'us_equity': '美股',
             'emerging_market': '新興市場',
             'theme_etf': '主題 ETF',
