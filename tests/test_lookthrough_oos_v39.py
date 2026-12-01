@@ -506,4 +506,69 @@ class ObjectiveStatisticalTests(unittest.TestCase):
         b={**a,"weekly_detail":{"buy_hold":[{"date":"2026-01-16"}]}}
         with self.assertRaises(ValueError):aligned(a,b,"buy_hold")
 
+class SampleIntegrityTests(unittest.TestCase):
+    def test_partial_common_prefix_reports_limiting_branch(self):
+        from performance_matched_research import matched_report
+        def run(n,stop=None):
+            dates=pd.date_range("2026-01-02",periods=n+1,freq="7D")
+            return {"start":str(dates[0].date()),"end":str(dates[-1].date()),"status":"PARTIAL_RESEARCH_ONLY" if stop else "RESEARCH_ONLY",
+                "initial_weights":{"A":1.},"evaluation_weeks":n,"planned_weeks":5,"stop_reason":stop,
+                "nav_path":[{"date":str(d.date()),**{m:1+i*.01 for m in METHODS}} for i,d in enumerate(dates)]}
+        a,b=run(5),run(3,"missing quote")
+        r=matched_report({"l1":a,"objective":b})
+        self.assertEqual(r["status"],"PARTIAL_RESEARCH_ONLY")
+        self.assertEqual(r["evaluation_weeks"],3)
+        self.assertEqual(r["limiting_branches"],["objective"])
+        self.assertEqual(r["branches"]["l1"]["excluded_after_common_weeks"],2)
+        self.assertEqual(r["branches"]["objective"]["stop_reason"],"missing quote")
+        self.assertAlmostEqual(r["comparison"]["l1"]["buy_hold"]["net_return_pct"],3.)
+        b["evaluation_weeks"]=4
+        with self.assertRaisesRegex(ValueError,"NAV length"):matched_report({"l1":a,"objective":b})
+        r=matched_report({"l1":a,"objective":{"status":"UNAVAILABLE","reason":"test"}})
+        self.assertEqual(r["status"],"UNAVAILABLE")
+        self.assertEqual(r["branches"]["objective"]["stop_reason"],"test")
+    def test_held_mark_error_identifies_actual_endpoint_and_owners(self):
+        from performance_dynamic_oos import week_returns,HeldMarkError
+        a,b=pd.Timestamp("2026-10-16"),pd.Timestamp("2026-10-23")
+        states={"risk_budget":{"weights":{"A":1.}},"buy_hold":{"weights":{"A":0.}}}
+        market={"assets":{"A":{"source":"fixture"}},"fx":None}
+        def missing(t,m,fx,d):
+            if d==a:raise ValueError("missing start")
+            return 100.
+        with patch("performance_dynamic_oos.mark",side_effect=missing):
+            with self.assertRaises(HeldMarkError) as cm:week_returns(states,market,a,b)
+        diag=cm.exception.diagnostic
+        self.assertEqual(diag["requested_date"],"2026-10-16")
+        self.assertEqual(diag["endpoint"],"start")
+        self.assertEqual(diag["methods"],["risk_budget"])
+        self.assertEqual(diag["ticker"],"A")
+    def test_waiting_stop_retains_completed_prefix_and_failed_fold(self):
+        from performance_matched_research import proxy_holdings,run_experiment
+        from performance_oos_risk_budget import initial_weights
+        hs=proxy_holdings();cols=[h["ticker"] for h in hs]
+        buckets={h["ticker"]:h["bucket"] for h in hs}
+        initial=dict(zip(cols,map(float,initial_weights(cols,buckets))))
+        signal=pd.Timestamp("2026-08-07")
+        dates=pd.date_range(signal-pd.Timedelta(weeks=26),signal+pd.Timedelta(weeks=10),freq="7D")
+        assets={h["ticker"]:{"bucket":h["bucket"],"currency":h["currency"],
+                  "calendar":"XTAI" if h["ticker"]=="0050" else None if h["bucket"]=="crypto" else "XNYS"}
+                for h in hs if h["ticker"]!="__TWD_CASH__"}
+        market={"assets":assets,"fx":None}
+        train=pd.DataFrame(np.random.default_rng(42).normal(.001,.01,(26,len(cols))),columns=cols)
+        train["__TWD_CASH__"]=0.
+        def returns(states,market,a,b):
+            if b==signal+pd.Timedelta(weeks=6):raise ValueError("fixture waiting failure")
+            return {t:(0. if t=="__TWD_CASH__" else .001)
+                    for s in states.values() for t,w in s["weights"].items() if w>0}
+        with patch("performance_matched_research.week_returns",side_effect=returns),patch("performance_matched_research.mark",return_value=100.),patch("performance_matched_research.signal_target",return_value=initial):
+            r=run_experiment(market,dates,signal,initial,lambda d:(hs,train,[]),training_weeks=26,detail=True)
+        self.assertEqual(r["status"],"PARTIAL_RESEARCH_ONLY")
+        self.assertEqual(r["evaluation_weeks"],5)
+        self.assertEqual(r["planned_weeks"],10)
+        self.assertEqual(r["uncompleted_weeks"],5)
+        self.assertEqual(r["stop_detail"]["phase"],"waiting")
+        self.assertEqual(r["stop_detail"]["attempted_date"],str((signal+pd.Timedelta(weeks=6)).date()))
+        self.assertEqual(len(r["folds"]),2)
+        self.assertEqual(len(r["weekly_detail"]["buy_hold"]),5)
+
 if __name__=="__main__":unittest.main()

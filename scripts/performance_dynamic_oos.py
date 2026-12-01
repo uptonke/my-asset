@@ -87,26 +87,38 @@ def closed_trade_tickers(before,after,cost,market,date):
             closed.append(t)
     return closed
 
+class HeldMarkError(ValueError):
+    def __init__(self,ticker,requested,endpoint,owners,meta,exc):
+        d=getattr(exc,"detail",{}) or {}
+        self.diagnostic={"ticker":ticker,"requested_date":str(requested.date()),"endpoint":endpoint,
+            "methods":owners,"code":d.get("code",type(exc).__name__),
+            "expected_session":d.get("expected_session"),"last_on_or_before":d.get("last_on_or_before"),
+            "source":d.get("source",meta.get("source")),"calendar":d.get("calendar",meta.get("calendar")),
+            "reason":str(exc)[:240],
+            "closure_recovery":[r for r in meta.get("closure_recovery",[]) if r.get("date")==str(requested.date())]}
+        q=self.diagnostic
+        super().__init__("HELD_MARK_MISSING: "+ticker+" "+q["requested_date"]+" | "+str(q["code"])+
+                         " | expected="+str(q["expected_session"] or "—")+" | last="+str(q["last_on_or_before"] or "—")+" | "+q["reason"])
+
 def week_returns(states,market,a,b):
     # Compute only actual positive-weight holdings, not all future symbols.
     tickers={t for s in states.values() for t,w in s["weights"].items() if w>0}
     ret={}
     for t in sorted(tickers):
         if t==CASH:ret[t]=0.;continue
-        try:
-            p0=mark(t,market["assets"][t],market["fx"],a)
-            p1=mark(t,market["assets"][t],market["fx"],b)
-            r=p1/p0-1
-            if not math.isfinite(r) or r<=-1:raise ValueError("Invalid return")
-            ret[t]=r
-        except Exception as exc:
-            detail=getattr(exc,"detail",{})
-            meta=market["assets"].get(t,{})
-            recovery=[r for r in meta.get("closure_recovery",[]) if r.get("date")==str(b.date())]
-            raise ValueError("HELD_MARK_MISSING: "+t+" "+str(b.date())+" | "+
-                str(detail.get("code",type(exc).__name__))+" | expected="+str(detail.get("expected_session","—"))+
-                " | last="+str(detail.get("last_on_or_before","—"))+" | "+str(exc)[:160]+
-                (" | recovery="+str(recovery)[:420] if recovery else "")) from exc
+        meta=market["assets"].get(t,{})
+        owners=[m for m,s in states.items() if s["weights"].get(t,0.)>0]
+        for endpoint,d in (("start",a),("end",b)):
+            try:
+                value=mark(t,meta,market["fx"],d)
+                if not math.isfinite(value) or value<=0:raise ValueError("Invalid mark")
+            except Exception as exc:raise HeldMarkError(t,d,endpoint,owners,meta,exc) from exc
+            if endpoint=="start":p0=value
+            else:p1=value
+        r=p1/p0-1
+        if not math.isfinite(r) or r<=-1:
+            raise HeldMarkError(t,b,"return",owners,meta,ValueError("Invalid return"))
+        ret[t]=r
     return ret
 
 def advance_dynamic(s,ret,market,cost=0.):
