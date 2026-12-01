@@ -295,6 +295,10 @@ def research_suite(ex,tx,market,legacy,proxy_market=None):
     if missing:policy["return_basis"]={"status":"UNAVAILABLE","missing":missing};return out
     adj={**proxy_market,"assets":assets}
     try:
+        # Both return bases must have their full initial training window.
+        # Do not compare a trained price strategy to an untrained adjusted
+        # branch that merely held the common starting weights.
+        static_train(hs,adj,dates[k-52:k+1])
         ar=run_experiment(adj,dates,dates[k],init,lambda d:static_train(hs,adj,d),training_weeks=52)
         policy["return_basis"]=matched_report({"price":policy["runs"]["52"],"adjusted_proxy":ar})
     except Exception as exc:policy["return_basis"]={"status":"UNAVAILABLE","reason":str(exc)[:180]}

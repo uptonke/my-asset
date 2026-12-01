@@ -432,6 +432,33 @@ class MatchedResearchTests(unittest.TestCase):
         collapse_week(s,0)
         self.assertAlmostEqual(s["net"][0],.32)
         self.assertAlmostEqual(sum(s["groups"][0]),.32)
+    def test_deferred_experiment_preserves_weekly_nav_and_common_dates(self):
+        from performance_matched_research import proxy_holdings,run_experiment,matched_report
+        from performance_oos_risk_budget import initial_weights
+        hs=proxy_holdings();cols=[h["ticker"] for h in hs]
+        buckets={h["ticker"]:h["bucket"] for h in hs}
+        initial=dict(zip(cols,map(float,initial_weights(cols,buckets))))
+        signal=pd.Timestamp("2026-10-16")
+        dates=pd.date_range(signal-pd.Timedelta(weeks=26),signal+pd.Timedelta(weeks=5),freq="7D")
+        assets={h["ticker"]:{"bucket":h["bucket"],"currency":h["currency"],
+                  "calendar":"XTAI" if h["ticker"]=="0050" else None if h["bucket"]=="crypto" else "XNYS"}
+                for h in hs if h["ticker"]!="__TWD_CASH__"}
+        market={"assets":assets,"fx":None}
+        rng=np.random.default_rng(42)
+        train=pd.DataFrame(rng.normal(.001,.01,(26,len(cols))),index=dates[1:27],columns=cols)
+        train["__TWD_CASH__"]=0.
+        def returns(states,market,a,b):
+            return {t:(0. if t=="__TWD_CASH__" else 1.001**((b-a).days)-1)
+                    for s in states.values() for t,w in s["weights"].items() if w>0}
+        with patch("performance_matched_research.week_returns",side_effect=returns),patch("performance_matched_research.mark",return_value=100.),patch("performance_matched_research.signal_target",return_value=initial):
+            a=run_experiment(market,dates,signal,initial,lambda d:(hs,train,[]),training_weeks=26,mode="defer")
+            b=run_experiment(market,dates,signal,initial,lambda d:(hs,train,[]),training_weeks=26,mode="reject")
+        self.assertEqual(a["evaluation_weeks"],5)
+        self.assertEqual(b["evaluation_weeks"],5)
+        self.assertEqual(a["folds"][0]["actual_execution"],"2026-10-27")
+        self.assertIsNone(b["folds"][0]["actual_execution"])
+        self.assertAlmostEqual(a["aggregates"]["buy_hold"]["net_return_pct"],b["aggregates"]["buy_hold"]["net_return_pct"],places=9)
+        self.assertEqual(matched_report({"defer":a,"reject":b})["evaluation_weeks"],5)
     def test_policy_universe_feasible(self):
         from performance_matched_research import proxy_holdings
         from performance_oos_risk_budget import initial_weights
