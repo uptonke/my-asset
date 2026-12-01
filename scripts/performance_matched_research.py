@@ -108,6 +108,11 @@ def collapse_week(s,n):
     s["net"][-2:]=[(1+x)*(1+y)-1];s["gross"][-2:]=[gross];s["groups"][-2:]=[z.tolist()]
     # advance_dynamic records breach at every leg; caller counts only weekly marks.
 
+def failure_detail(exc,phase,attempted,fold):
+    return {"phase":phase,"attempted_date":str(pd.Timestamp(attempted).date()),
+            "signal_date":fold["signal_date"],"code":type(exc).__name__,"reason":str(exc)[:500],
+            "mark":getattr(exc,"diagnostic",None)}
+
 def run_experiment(market,dates,start,initial,train_provider,*,training_weeks=52,mode="defer",projection="l1",detail=False):
     """One weekly linked NAV per strategy; fixed start and common calendar.
     Run to first missing held valuation; no restart or gap filling.
@@ -121,7 +126,9 @@ def run_experiment(market,dates,start,initial,train_provider,*,training_weeks=52
     if k0<training_weeks:raise ValueError("Insufficient training prefix")
     states={m:state_for(initial) for m in METHODS}
     nav_path=[{"date":str(dates[k0].date()),**{m:1. for m in METHODS}}]
-    folds=[];risk={m:[] for m in METHODS};stop=None
+    folds=[];risk={m:[] for m in METHODS};stop=None;stop_detail=None
+    planned_weeks=((len(dates)-1-k0)//5)*5
+    planned_end=str(dates[k0+planned_weeks].date())
     phases=[];paired_risk={m:[] for m in METHODS}
     for k in range(k0,len(dates)-5,5):
         fold={"signal_date":str(dates[k].date()),"nominal_execution":str(dates[k+1].date()),"methods":{}}
@@ -136,7 +143,9 @@ def run_experiment(market,dates,start,initial,train_provider,*,training_weeks=52
         except Exception as exc:fold["reason"]=str(exc)[:180]
         # Waiting week belongs to old holdings.
         try:r=week_returns(states,market,dates[k],dates[k+1])
-        except Exception as exc:stop=str(exc);break
+        except Exception as exc:
+            stop=str(exc);stop_detail=failure_detail(exc,"waiting",dates[k+1],fold)
+            fold["stop_detail"]=stop_detail;fold["completed_through"]=nav_path[-1]["date"];folds.append(fold);break
         waiting={m:dict(s["weights"]) for m,s in states.items()}
         for s in states.values():advance_dynamic(s,r,market)
         phases.append("waiting")
@@ -154,7 +163,10 @@ def run_experiment(market,dates,start,initial,train_provider,*,training_weeks=52
         if detail:
             relevant={t for t,m in market["assets"].items() if not m.get("error") and
                       (m.get("fund") or m.get("calendar") in ("XTAI","XNYS") or m.get("bucket")=="crypto")}
-        actual=scheduled_day(market,relevant,dates[k+1],dates[k+2],mode) if targets else None
+        try:actual=scheduled_day(market,relevant,dates[k+1],dates[k+2],mode) if targets else None
+        except Exception as exc:
+            stop=str(exc);stop_detail=failure_detail(exc,"calendar",dates[k+1],fold)
+            fold["stop_detail"]=stop_detail;fold["completed_through"]=nav_path[-1]["date"];folds.append(fold);break
         fold["actual_execution"]=str(actual.date()) if actual is not None else None
         fold["delay_days"]=int((actual-dates[k+1]).days) if actual is not None else None
         # Use trial copies to atomically commit a complete weekly observation.
@@ -162,11 +174,14 @@ def run_experiment(market,dates,start,initial,train_provider,*,training_weeks=52
         from copy import deepcopy
         trial=deepcopy(states);n=len(states["buy_hold"]["net"])
         exec_risk={};signal_risk={}
-        pre_exec={m:risk_shares(train,s["weights"],market) if train is not None else None for m,s in trial.items()}
+        phase="pre_execution";attempted=actual if actual is not None else dates[k+1]
         try:
+            pre_exec={m:risk_shares(train,s["weights"],market) if train is not None else None for m,s in trial.items()}
             if actual is not None and actual>dates[k+1]:
+                phase="deferred_wait"
                 r=week_returns(trial,market,dates[k+1],actual)
                 for s in trial.values():advance_dynamic(s,r,market)
+            phase="execution"
             costs={}
             for m,s in trial.items():
                 if m=="buy_hold":
@@ -186,13 +201,17 @@ def run_experiment(market,dates,start,initial,train_provider,*,training_weeks=52
                             try:
                                 for t,v in w.items():
                                     if v>0 and t!=CASH:mark(t,market["assets"][t],market["fx"],actual)
-                            except Exception as exc:w=None;status="HOLD_EXECUTION_MARK_MISSING";d["reason_codes"].append(str(exc)[:140])
+                            except Exception as exc:
+                                w=None;status="HOLD_EXECUTION_MARK_MISSING";d["reason_codes"].append(str(exc)[:240])
+                                d["execution_mark"]={"ticker":t,"date":str(actual.date()),"reason":str(exc)[:240],
+                                                     "coverage":getattr(exc,"detail",None)}
                         if w is None:s["failed"]+=1;turn=cost=0.
                         else:
                             s["cost"]+=s["nav"]*cost;s["turnover"]+=turn;s["weights"]=w;costs[m]=cost
                         fold["methods"][m]={"status":status,"turnover_pct":turn*100,"cost_pct":cost*100,"reasons":d["reason_codes"],
-                            **{key:d[key] for key in ("l1_objective","executed_objective","objective_fallback_reason") if key in d}}
+                            **{key:d[key] for key in ("l1_objective","executed_objective","objective_fallback_reason","minimum_required_turnover_pct","target_turnover_pct","target_policy_violations","execution_mark") if key in d}}
                 exec_risk[m]=risk_shares(train,s["weights"],market) if train is not None else None
+            phase="post_execution";attempted=dates[k+2]
             r=week_returns(trial,market,actual if actual is not None else dates[k+1],dates[k+2])
             for m,s in trial.items():
                 advance_dynamic(s,r,market,costs.get(m,0.))
@@ -217,10 +236,15 @@ def run_experiment(market,dates,start,initial,train_provider,*,training_weeks=52
                     paired_risk[m].append(paired)
             nav_path.append({"date":str(dates[k+2].date()),**{m:s["nav"] for m,s in states.items()}})
         except Exception as exc:
-            stop=str(exc);fold["reason"]=stop;folds.append(fold);break
+            stop=str(exc);stop_detail=failure_detail(exc,phase,attempted,fold)
+            fold["reason"]=stop;fold["stop_detail"]=stop_detail;fold["completed_through"]=nav_path[-1]["date"]
+            # The trial is not included in a completed weekly observation.
+            fold["trial_not_committed"]=True
+            folds.append(fold);break
         for j in range(k+3,k+6):
             try:r=week_returns(states,market,dates[j-1],dates[j])
-            except Exception as exc:stop=str(exc);break
+            except Exception as exc:
+                stop=str(exc);stop_detail=failure_detail(exc,"holding",dates[j],fold);fold["stop_detail"]=stop_detail;break
             phases.append("holding")
             for m,s in states.items():
                 advance_dynamic(s,r,market)
@@ -235,7 +259,9 @@ def run_experiment(market,dates,start,initial,train_provider,*,training_weeks=52
     out={"status":"PARTIAL_RESEARCH_ONLY" if stop else "RESEARCH_ONLY" if n else "INSUFFICIENT_SAMPLE",
          "execution_permission":False,"start":nav_path[0]["date"],"end":nav_path[-1]["date"],
          "evaluation_weeks":n,"initial_weights":initial,"training_weeks":training_weeks,"schedule_mode":mode,
-         "folds":folds,"nav_path":nav_path,"stop_reason":stop}
+         "folds":folds,"nav_path":nav_path,"stop_reason":stop,"stop_detail":stop_detail,
+         "planned_weeks":planned_weeks,"planned_end":planned_end,"uncompleted_weeks":planned_weeks-n,
+         "cutoff":str(dates[-1].date()),"unused_tail_weeks":len(dates)-1-(k0+planned_weeks)}
     if not n:return out
     out["aggregates"]={m:metrics(s,budget) for m,s in states.items()}
     out["risk_bridge"]={}
@@ -256,17 +282,25 @@ def run_experiment(market,dates,start,initial,train_provider,*,training_weeks=52
 
 def matched_report(runs):
     """Compare only exact common completed prefixes, not mismatched full runs."""
+    branches={k:{"status":v.get("status","UNAVAILABLE"),"start":v.get("start"),"end":v.get("end"),
+        "evaluation_weeks":v.get("evaluation_weeks",0),"planned_weeks":v.get("planned_weeks"),
+        "planned_end":v.get("planned_end"),"unused_tail_weeks":v.get("unused_tail_weeks"),
+        "stop_reason":v.get("stop_reason") or v.get("reason"),"stop_detail":v.get("stop_detail")}
+        for k,v in runs.items()}
     valid={k:v for k,v in runs.items() if v.get("evaluation_weeks",0)>0}
-    if len(valid)!=len(runs) or not valid:return {"status":"UNAVAILABLE","reason":"A required branch has no completed sample"}
+    if len(valid)!=len(runs) or not valid:return {"status":"UNAVAILABLE","reason":"A required branch has no completed sample","branches":branches}
     paths={k:{r["date"]:r for r in v["nav_path"]} for k,v in valid.items()}
     starts={v["start"] for v in valid.values()}
     if len(starts)!=1:raise ValueError("Matched starts differ")
     if any(v["initial_weights"]!=next(iter(valid.values()))["initial_weights"] for v in valid.values()):
         raise ValueError("Matched initial weights differ")
     common=sorted(set.intersection(*(set(p) for p in paths.values())))
-    if len(common)<2:return {"status":"INSUFFICIENT_SAMPLE"}
-    for p in paths.values():
+    if len(common)<2:return {"status":"INSUFFICIENT_SAMPLE","branches":branches}
+    for k,p in paths.items():
+        if len(p)!=valid[k]["evaluation_weeks"]+1 or sorted(p)[0]!=valid[k]["start"]:
+            raise ValueError("Branch NAV length or start mismatch")
         if [d for d in sorted(p) if d<=common[-1]]!=common:raise ValueError("Noncontiguous matched prefix")
+        branches[k]["excluded_after_common_weeks"]=valid[k]["evaluation_weeks"]-(len(common)-1)
     if any((pd.Timestamp(b)-pd.Timestamp(a)).days!=7 for a,b in zip(common,common[1:])):
         raise ValueError("Nonweekly matched sample")
     rows={}
@@ -277,25 +311,40 @@ def matched_report(runs):
             rows[key][m]={"net_return_pct":float((v[-1]/v[0]-1)*100),
                           "max_drawdown_pct":float(np.min(v/np.maximum.accumulate(v)-1)*100),
                           "annualized_vol_pct":float(np.std(r,ddof=1)*np.sqrt(52)*100) if len(r)>1 else None}
-    return {"status":"RESEARCH_ONLY","start":common[0],"end":common[-1],"evaluation_weeks":len(common)-1,
+    partial=any(v.get("status")=="PARTIAL_RESEARCH_ONLY" or v.get("stop_reason") or
+                v.get("evaluation_weeks",0)<(v.get("planned_weeks") or 0) or
+                v["evaluation_weeks"]!=len(common)-1 for v in valid.values())
+    return {"status":"PARTIAL_RESEARCH_ONLY" if partial else "RESEARCH_ONLY","start":common[0],"end":common[-1],"evaluation_weeks":len(common)-1,
+            "branches":branches,"limiting_branches":[k for k,v in valid.items() if v["evaluation_weeks"]==len(common)-1],
             "initial_weights":next(iter(valid.values()))["initial_weights"],"comparison":rows,
             "notes":["Identical date prefix and initial weights. Each branch reports only returns, drawdown and volatility on the common sample; do not reuse full-period RMSE or costs on truncated prefix.",
                      "Dynamic vs fixed membership intentionally differs after start; policy proxy universe is a separate experiment, not ranked against ledger universe."]}
 
-def objective_pair(market,dates,start,initial,provider):
+def objective_pair(market,dates,start,initial,provider,reference=None):
     from performance_statistical_research import paired_research
     cfg=json.loads(CONFIG.read_text())
     budget=np.array([cfg["risk_budget"][g] for g in GROUPS],dtype=float)
-    runs={p:run_experiment(market,dates,start,initial,provider,projection=p,detail=True) for p in ("l1","objective")}
+    runs={}
+    for p in ("l1","objective"):
+        try:runs[p]=run_experiment(market,dates,start,initial,provider,projection=p,detail=True)
+        except Exception as exc:runs[p]={"status":"UNAVAILABLE","reason":str(exc)[:500],"projection":p}
     matched=matched_report(runs)
     paired=paired_research(runs["l1"],runs["objective"],budget)
+    if reference:
+        comparable=reference.get("start")==matched.get("start") and reference.get("initial_weights")==matched.get("initial_weights")
+        matched["reference"]={"label":"v3.10.3 52-week defer (original calendar)","status":reference.get("status"),
+            "start":reference.get("start"),"end":reference.get("end"),"weeks":reference.get("evaluation_weeks"),
+            "comparable_initial":comparable,
+            "weeks_difference":matched.get("evaluation_weeks",0)-reference.get("evaluation_weeks",0) if comparable else None}
+        if comparable and matched["reference"]["weeks_difference"]<0 and matched["status"]=="RESEARCH_ONLY":
+            matched["status"]="PARTIAL_RESEARCH_ONLY"
     for r in runs.values():r.pop("weekly_detail",None)
-    return {"version":"v3.10.4–6","status":matched["status"],"execution_permission":False,
+    return {"version":"v3.10.6a","status":matched["status"],"execution_permission":False,
             "comparison":matched,"runs":runs,"paired":paired,
             "notes":["Predeclared 52-week training, deferred execution, identical conservative calendar. No parameter selection."]}
 
 def research_suite(ex,tx,market,legacy,proxy_market=None):
-    out={"version":"v3.10.6","execution_permission":False,"status":"PARTIAL_RESEARCH_ONLY"}
+    out={"version":"v3.10.6a","execution_permission":False,"status":"PARTIAL_RESEARCH_ONLY"}
     cutoff=pd.Timestamp(ex["cutoff"]);dates=pd.date_range(cutoff-pd.Timedelta(weeks=208),cutoff,freq="7D")
     start=legacy.get("start");initial=legacy.get("initial_weights")
     if start and initial:
@@ -309,7 +358,7 @@ def research_suite(ex,tx,market,legacy,proxy_market=None):
             except Exception as exc:runs[label]={"status":"UNAVAILABLE","reason":str(exc)[:180]}
         out["ledger_runs"]=runs
         out["matched_ledger"]=matched_report(runs)
-        try:out["objective_ledger"]=objective_pair(market,dates,start,initial,dynamic)
+        try:out["objective_ledger"]=objective_pair(market,dates,start,initial,dynamic,reference=runs.get("dynamic_defer"))
         except Exception as exc:out["objective_ledger"]={"status":"UNAVAILABLE","reason":str(exc)[:180]}
     else:out["matched_ledger"]={"status":"UNAVAILABLE","reason":"No feasible legacy initial allocation"}
     if proxy_market is None:return out
@@ -337,7 +386,7 @@ def research_suite(ex,tx,market,legacy,proxy_market=None):
         except Exception as exc:policy["runs"][str(n)]={"status":"UNAVAILABLE","reason":str(exc)[:180]}
     policy["matched"]=matched_report(policy["runs"])
     policy["status"]=policy["matched"]["status"]
-    try:out["objective_policy"]=objective_pair(proxy_market,dates,dates[k],init,lambda d:static_train(hs,proxy_market,d))
+    try:out["objective_policy"]=objective_pair(proxy_market,dates,dates[k],init,lambda d:static_train(hs,proxy_market,d),reference=policy["runs"].get("52"))
     except Exception as exc:out["objective_policy"]={"status":"UNAVAILABLE","reason":str(exc)[:180]}
     # Matched price and adjusted proxy, no substitution for securities.
     assets={};missing=[]

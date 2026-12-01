@@ -85,5 +85,6 @@ def paired_research(l1,objective,budget):
             "net_delta_pp":float((np.prod([1+r["net"] for r in b])-np.prod([1+r["net"] for r in a]))*100),
             "risk_bridge":risk_bridge(a,b,budget),"objective_vs_l1":bootstrap_pair(a,b,budget),
             "objective_vs_buy_hold":bootstrap_pair(bh,b,budget),"regimes_vs_buy_hold":regimes(bh,b,bh)}
-    out["status"]="RESEARCH_ONLY" if out["methods"] else "UNAVAILABLE"
+    out["status"]=("PARTIAL_RESEARCH_ONLY" if any(r.get("status")=="PARTIAL_RESEARCH_ONLY" or r.get("stop_reason") for r in (l1,objective))
+        or l1.get("evaluation_weeks")!=objective.get("evaluation_weeks") else "RESEARCH_ONLY") if out["methods"] else "UNAVAILABLE"
     return out
