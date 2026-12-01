@@ -398,4 +398,73 @@ class TWSEClosureRecoveryTests(unittest.TestCase):
         self.assertNotIn(closed,adj.index)
         self.assertEqual(audit[0]["status"],"VERIFIED")
 
+class MatchedResearchTests(unittest.TestCase):
+    def test_calendar_defer_and_reject(self):
+        from performance_matched_research import scheduled_day
+        d=pd.Timestamp("2026-10-23")
+        m={"assets":{"TW":{"calendar":"XTAI"},"US":{"calendar":"XNYS"}}}
+        self.assertIsNone(scheduled_day(m,["TW","US"],d,d+pd.Timedelta(days=7),"reject"))
+        self.assertEqual(scheduled_day(m,["TW","US"],d,d+pd.Timedelta(days=7),"defer"),pd.Timestamp("2026-10-27"))
+    def test_matched_prefix_and_initial(self):
+        from performance_matched_research import matched_report
+        def run(n):
+            return {"start":"2026-01-02","initial_weights":{"A":1.},"evaluation_weeks":n,
+                    "nav_path":[{"date":str(d.date()),**{m:1+i*.01 for m in METHODS}}
+                                for i,d in enumerate(pd.date_range("2026-01-02",periods=n+1,freq="7D"))]}
+        a,b=run(3),run(2)
+        r=matched_report({"a":a,"b":b})
+        self.assertEqual(r["evaluation_weeks"],2)
+        self.assertAlmostEqual(r["comparison"]["a"]["buy_hold"]["net_return_pct"],2)
+        b["initial_weights"]={"B":1.}
+        with self.assertRaisesRegex(ValueError,"initial"):matched_report({"a":a,"b":b})
+    def test_risk_bridge_identity(self):
+        from performance_matched_research import bridge_rows,GROUPS
+        budget=np.array([.4,.2,.15,.15,.1])
+        sig=budget+np.array([.01,-.01,0,0,0]);exe=sig+np.array([0,.02,-.02,0,0]);drift=exe+np.array([0,0,.01,-.01,0])
+        actual=drift+np.array([.02,-.02,0,0,0])
+        r=bridge_rows([{"signal":sig,"execution":exe,"drift":drift}],dict(zip(GROUPS,actual*100)),budget)
+        self.assertEqual(r["status"],"RESEARCH_ONLY")
+        for g in r["groups"]:
+            self.assertAlmostEqual(g["realized_pct"]-g["budget_pct"],sum(g[k] for k in ("signal_gap_pp","execution_gap_pp","drift_gap_pp","realization_residual_pp")))
+    def test_collapse_week_group_identity(self):
+        from performance_matched_research import collapse_week
+        s={"net":[.1,.2],"gross":[.1,.2],"groups":[[.1,0,0,0,0],[0,.2,0,0,0]]}
+        collapse_week(s,0)
+        self.assertAlmostEqual(s["net"][0],.32)
+        self.assertAlmostEqual(sum(s["groups"][0]),.32)
+    def test_deferred_experiment_preserves_weekly_nav_and_common_dates(self):
+        from performance_matched_research import proxy_holdings,run_experiment,matched_report
+        from performance_oos_risk_budget import initial_weights
+        hs=proxy_holdings();cols=[h["ticker"] for h in hs]
+        buckets={h["ticker"]:h["bucket"] for h in hs}
+        initial=dict(zip(cols,map(float,initial_weights(cols,buckets))))
+        signal=pd.Timestamp("2026-10-16")
+        dates=pd.date_range(signal-pd.Timedelta(weeks=26),signal+pd.Timedelta(weeks=5),freq="7D")
+        assets={h["ticker"]:{"bucket":h["bucket"],"currency":h["currency"],
+                  "calendar":"XTAI" if h["ticker"]=="0050" else None if h["bucket"]=="crypto" else "XNYS"}
+                for h in hs if h["ticker"]!="__TWD_CASH__"}
+        market={"assets":assets,"fx":None}
+        rng=np.random.default_rng(42)
+        train=pd.DataFrame(rng.normal(.001,.01,(26,len(cols))),index=dates[1:27],columns=cols)
+        train["__TWD_CASH__"]=0.
+        def returns(states,market,a,b):
+            return {t:(0. if t=="__TWD_CASH__" else 1.001**((b-a).days)-1)
+                    for s in states.values() for t,w in s["weights"].items() if w>0}
+        with patch("performance_matched_research.week_returns",side_effect=returns),patch("performance_matched_research.mark",return_value=100.),patch("performance_matched_research.signal_target",return_value=initial):
+            a=run_experiment(market,dates,signal,initial,lambda d:(hs,train,[]),training_weeks=26,mode="defer")
+            b=run_experiment(market,dates,signal,initial,lambda d:(hs,train,[]),training_weeks=26,mode="reject")
+        self.assertEqual(a["evaluation_weeks"],5)
+        self.assertEqual(b["evaluation_weeks"],5)
+        self.assertEqual(a["folds"][0]["actual_execution"],"2026-10-27")
+        self.assertIsNone(b["folds"][0]["actual_execution"])
+        self.assertAlmostEqual(a["aggregates"]["buy_hold"]["net_return_pct"],b["aggregates"]["buy_hold"]["net_return_pct"],places=9)
+        self.assertEqual(matched_report({"defer":a,"reject":b})["evaluation_weeks"],5)
+    def test_policy_universe_feasible(self):
+        from performance_matched_research import proxy_holdings
+        from performance_oos_risk_budget import initial_weights
+        hs=proxy_holdings();cols=[h["ticker"] for h in hs]
+        w=initial_weights(cols,{h["ticker"]:h["bucket"] for h in hs})
+        self.assertAlmostEqual(w.sum(),1.)
+        self.assertGreaterEqual(w[cols.index("GLDM")],.03-1e-7)
+
 if __name__=="__main__":unittest.main()

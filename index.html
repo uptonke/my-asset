@@ -1583,6 +1583,32 @@
                             </div>
                         </details>
                         <details class="research-module">
+                            <summary class="research-module-head"><span class="research-module-name">同樣本策略比較與政策研究宇宙<small>Matched Research · v3.9.9 / v3.10.1</small></span><span class="research-state">{{ performanceAttribution?.portfolio_risk?.matched_research?.status || '—' }}</span></summary>
+                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.portfolio_risk?.matched_research">
+                                <p class="panel-subtitle">共同連續日期、相同初始權重；歷史 Ledger 與獨立政策代理宇宙不跨組排名。價格及含息代理僅研究。</p>
+                                <div class="text-xs">{{ performanceAttribution.portfolio_risk.matched_research.reason || '' }}</div>
+                                <template v-for="(r,label) in {ledger:performanceAttribution.portfolio_risk.matched_research.matched_ledger,policy:performanceAttribution.portfolio_risk.matched_research.policy_universe?.matched,return_basis:performanceAttribution.portfolio_risk.matched_research.policy_universe?.return_basis}" :key="label">
+                                    <details v-if="r" class="text-xs"><summary>{{ label }}｜{{ r.status }}｜{{ r.start || '—' }} ～ {{ r.end || '—' }}｜{{ r.evaluation_weeks ?? '—' }} 週</summary>
+                                        <div>{{ r.reason || '' }} {{ (r.missing || []).join(' / ') }}</div>
+                                        <div v-for="(v,k) in r.comparison || {}" :key="k"><strong>{{ k }}</strong><div v-for="(m,n) in v" :key="n">{{ n }}｜淨 {{ performancePct(m.net_return_pct) }}｜MDD {{ performancePct(m.max_drawdown_pct) }}｜年化波動 {{ performancePct(m.annualized_vol_pct) }}</div></div>
+                                    </details>
+                                </template>
+                                <div class="text-xs" v-if="performanceAttribution.portfolio_risk.matched_research.policy_universe">政策代理 {{ performanceAttribution.portfolio_risk.matched_research.policy_universe.tickers.join(' / ') }}｜{{ performanceAttribution.portfolio_risk.matched_research.policy_universe.status }}｜{{ performanceAttribution.portfolio_risk.matched_research.policy_universe.reason || '' }}</div>
+                            </div>
+                        </details>
+                        <details class="research-module">
+                            <summary class="research-module-head"><span class="research-module-name">休市順延與風險預算向量橋接<small>Calendar Execution &amp; Risk Bridge · v3.10.2 / v3.10.3</small></span></summary>
+                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.portfolio_risk?.matched_research">
+                                <p class="panel-subtitle">預定日後最多六日，取共同市場營業日；實際估值拆段並合併為週報酬。不同市場收盤並非同步成交。風險向量殘差非純協方差預測誤差。</p>
+                                <details class="text-xs" v-for="(r,k) in performanceAttribution.portfolio_risk.matched_research.ledger_runs || {}" :key="k">
+                                    <summary>{{ k }}｜{{ r.status }}｜{{ r.evaluation_weeks ?? 0 }} 週｜{{ r.stop_reason || r.reason || '' }}</summary>
+                                    <div v-for="f in r.folds || []" :key="f.signal_date">{{ f.signal_date }}｜原定 {{ f.nominal_execution }}｜實際 {{ f.actual_execution || '—' }}｜延遲 {{ f.delay_days ?? '—' }} 日</div>
+                                    <div v-for="(v,m) in r.risk_bridge || {}" :key="m"><strong>{{ m }}｜{{ v.status }}｜配對週 {{ v.paired_weeks }}/{{ v.observed_rows }}</strong><div v-for="g in v.groups || []" :key="g.bucket">{{ g.bucket }}｜訊號 {{ g.signal_gap_pp.toFixed(3) }}｜執行 {{ g.execution_gap_pp.toFixed(3) }}｜漂移 {{ g.drift_gap_pp.toFixed(3) }}｜實現殘差 {{ g.realization_residual_pp.toFixed(3) }} pp</div></div>
+                                </details>
+                                <details class="text-xs" v-for="(r,k) in performanceAttribution.portfolio_risk.matched_research.policy_universe?.runs || {}" :key="k"><summary>政策宇宙 {{ k }} 週｜{{ r.status }}｜{{ r.evaluation_weeks ?? 0 }} 週</summary><div>{{ r.stop_reason || r.reason || '' }}</div><div v-for="(v,m) in r.aggregates || {}" :key="m">{{ m }}｜淨 {{ performancePct(v.net_return_pct) }}｜RMSE {{ v.realized_budget_rmse_pp?.toFixed(3) ?? '—' }} pp｜失敗 {{ v.failed_rebalances }}</div></details>
+                            </div>
+                        </details>
+                        <details class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">市場狀態與因子預算<small>Regime-aware Optimization &amp; Factor Risk Budget · v3.1 / v3.2</small></span><span class="research-state" v-if="performanceAttribution?.regime_factor_research?.status">{{ performanceAttribution?.regime_factor_research?.status }}</span></summary>
                             <div class="research-module-body space-y-3">
                         

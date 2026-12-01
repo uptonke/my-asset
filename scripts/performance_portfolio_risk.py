@@ -231,7 +231,7 @@ def event_replay(ex,market,event):
     except Exception:out["reason"]="Required endpoint marks unavailable; no proxy substitution"
     return out
 
-def build_portfolio_risk(nav,tx,categories,market,captured,config=None,today=None,raw_ledger=None):
+def build_portfolio_risk(nav,tx,categories,market,captured,config=None,today=None,raw_ledger=None,proxy_market=None):
     out={"version":"v3.3/v3.4","status":"BLOCKED","execution_permission":False,"risk_windows":{},"hypothetical":[],"historical":[],"events":[],
          "notes":["Exposure as of latest recorded NAV with completed prior-day marks; not live prices. Reconstructed NAV gap remains unexplained, never assigned to cash.",
                   "All holding weights use model NAV including recorded TWD cash. No renormalization of surviving subset, no dividend additions.",
@@ -270,6 +270,9 @@ def build_portfolio_risk(nav,tx,categories,market,captured,config=None,today=Non
     from performance_dynamic_oos import dynamic_oos
     try:out["dynamic_universe_oos"]=dynamic_oos(ex,tx,market)
     except Exception as exc:out["dynamic_universe_oos"]={"status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False}
+    from performance_matched_research import research_suite
+    try:out["matched_research"]=research_suite(ex,tx,market,out["dynamic_universe_oos"],proxy_market)
+    except Exception as exc:out["matched_research"]={"status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False}
     # Keep scenarios useful even when weekly covariance history is insufficient.
     for s in config["scenarios"]:
         try:out["hypothetical"].append(hypothetical(ex,s))

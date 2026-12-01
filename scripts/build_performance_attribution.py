@@ -13,7 +13,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='v3.9.8b-twse-closure-source-reconciliation'
+ENGINE_VERSION='v3.10.3-matched-policy-calendar-risk-research'
 
 
 def number(x):
@@ -385,7 +385,8 @@ def build(row,market=None,factor_data=None,research_prices=None):
     # Request four years of history for research without changing existing
     # NAV dates, ledger records or legacy 104-week reporting horizon.
     research_earliest=max(nav)-pd.Timedelta(weeks=208,days=8)
-    market=load_market(categories,min(earliest_trade,research_earliest)) if market is None else market
+    live_market=market is None
+    market=load_market(categories,min(earliest_trade,research_earliest)) if live_market else market
     # Copy metadata only; no mutation of raw ledger, NAV or source prices.
     market={**market,"assets":{t:dict(m) for t,m in market["assets"].items()}}
     adjusted,diagnostics,quarantined=reconcile_transactions(tx,categories,market,close)
@@ -431,7 +432,13 @@ def build(row,market=None,factor_data=None,research_prices=None):
     except Exception:risk_budget={"status":"UNAVAILABLE","execution_permission":False}
     risk_research=run_research(prices=research_prices)
     from performance_portfolio_risk import build_portfolio_risk
-    try:portfolio_risk=build_portfolio_risk(nav,adjusted,categories,market,captured,raw_ledger=tx)
+    proxy_market=None
+    if live_market:
+        try:
+            from performance_matched_research import research_market
+            proxy_market=research_market(market,research_earliest)
+        except Exception:pass
+    try:portfolio_risk=build_portfolio_risk(nav,adjusted,categories,market,captured,raw_ledger=tx,proxy_market=proxy_market)
     except Exception:portfolio_risk={"status":"UNAVAILABLE","execution_permission":False,"reason":"Portfolio risk calculation failed"}
     from performance_currency_rebalance import historical_fx
     fx_pnl=historical_fx(pnl)
