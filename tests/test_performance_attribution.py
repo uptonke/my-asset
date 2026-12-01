@@ -257,4 +257,89 @@ class ActualAuditTests(unittest.TestCase):
         self.assertFalse(r["formal_attribution_permission"])
         self.assertIn("INDEPENDENT_PROVENANCE_UNVERIFIED",[x["code"] for x in r["findings"]])
 
+class ActualReconciliationTests(unittest.TestCase):
+    def test_residual_localization_telescopes(self):
+        from performance_actual_reconciliation import residual_report
+        from build_performance_attribution import close
+        a,b,c=pd.to_datetime(["2025-11-22","2025-12-27","2026-11-28"])
+        nav={a:1000.,b:950.,c:1000.}
+        tx=[{"date":a,"ticker":"","qty":0.,"type":"deposit","flow":1000.}]
+        market={"assets":{},"fx":None}
+        pnl={"12M":window_pnl(nav,tx,{},market,a,c),"YTD":window_pnl(nav,tx,{},market,b,c)}
+        r=residual_report(nav,tx,{},market,pnl,window_pnl,close,{})
+        self.assertEqual(r["complete_intervals"],2)
+        self.assertAlmostEqual(r["periods"][0]["residual_twd"],-50.)
+        self.assertAlmostEqual(r["periods"][1]["segment_cumulative_residual_twd"],0.)
+        self.assertAlmostEqual(r["windows"]["12M"]["difference_twd"],0.)
+        self.assertAlmostEqual(r["twelve_month_vs_ytd"]["direct_subperiod_residual_twd"],-50.)
+        self.assertAlmostEqual(r["twelve_month_vs_ytd"]["nonadditivity_twd"],0.)
+
+    def test_missing_endpoint_never_certified(self):
+        from performance_actual_reconciliation import endpoint,residual_report
+        from build_performance_attribution import close
+        a,b=pd.to_datetime(["2026-01-03","2026-01-10"])
+        nav={a:1000.,b:1100.}
+        tx=[{"date":a,"ticker":"X","qty":1.,"type":"buy","flow":-100.}]
+        market={"assets":{},"fx":None}
+        self.assertIsNone(endpoint(nav,tx,{"X":"台股"},market,a,close)["complete_endpoint_gap_twd"])
+        pnl={"SI":window_pnl(nav,tx,{"X":"台股"},market,a,b)}
+        r=residual_report(nav,tx,{"X":"台股"},market,pnl,window_pnl,close,{})
+        self.assertEqual(r["complete_intervals"],0)
+        self.assertIsNone(r["windows"]["SI"]["adjacent_residual_twd"])
+        self.assertEqual(r["segments"],[])
+
+    def test_linked_dietz_and_flow_timing(self):
+        from performance_actual_reconciliation import return_report,dietz
+        a,b,c=pd.to_datetime(["2025-01-01","2025-01-08","2025-01-15"])
+        nav={a:100.,b:210.,c:231.}
+        tx=[{"date":b,"type":"deposit","flow":100.}]
+        pnl={"SI":{"start":"2025-01-01","end":"2025-01-15","dietz_return_pct":31/150*100},
+             "1W":{"start":"2025-01-08","end":"2025-01-15","dietz_return_pct":10.}}
+        r=return_report(nav,tx,pnl)["windows"]
+        self.assertAlmostEqual(r["SI"]["linked_dietz_pct"],21.)
+        self.assertAlmostEqual(r["SI"]["single_dietz_pct"],31/150*100)
+        self.assertIsNone(r["SI"]["flow_free_twr"]["return_pct"])
+        self.assertEqual(r["SI"]["flow_free_twr"]["status"],"FLOW_TIMING_UNVERIFIED")
+        self.assertAlmostEqual(r["1W"]["flow_free_twr"]["return_pct"],10.)
+        self.assertAlmostEqual(r["SI"]["legacy_dietz_difference_pp"],0.)
+
+    def test_invalid_interval_does_not_bridge(self):
+        from performance_actual_reconciliation import return_report
+        a,b,c=pd.to_datetime(["2026-01-01","2026-01-08","2026-01-15"])
+        nav={a:100.,b:100.,c:110.}
+        tx=[{"date":a+pd.Timedelta(days=1),"type":"withdraw","flow":-200.}]
+        w={"SI":{"start":"2026-01-01","end":"2026-01-15"}}
+        r=return_report(nav,tx,w)["windows"]["SI"]
+        self.assertEqual(r["status"],"INCOMPLETE_DIETZ")
+        self.assertIsNone(r["linked_dietz_pct"])
+
+    def test_xirr_act365_and_multiple_signs(self):
+        from performance_actual_reconciliation import xirr
+        a,b,c=pd.to_datetime(["2023-01-01","2024-01-01","2024-12-31"])
+        r=xirr({a:100.,b:110.},[],a,b)
+        self.assertEqual(r["status"],"UNIQUE_ROOT_ON_RECORDED_CASHFLOWS")
+        self.assertAlmostEqual(r["annualized_pct"],10.)
+        self.assertAlmostEqual(r["xnpv_residual_twd"],0.)
+        # -100, +230, -132 has two roots (10%, 20%).
+        tx=[{"date":b,"type":"withdraw","flow":-230.},{"date":c,"type":"deposit","flow":232.}]
+        r=xirr({a:100.,c:100.},tx,a,c)
+        self.assertEqual(r["status"],"AMBIGUOUS_SIGN_PATTERN")
+        self.assertIsNone(r["annualized_pct"])
+        self.assertEqual(len(r["candidate_annualized_pct"]),2)
+        self.assertAlmostEqual(r["candidate_annualized_pct"][0],10.,places=6)
+        self.assertAlmostEqual(r["candidate_annualized_pct"][1],20.,places=6)
+
+    def test_capture_continuity_breaks_on_missing_week(self):
+        from performance_actual_reconciliation import capture_continuity
+        dates=pd.to_datetime(["2026-11-07","2026-11-14","2026-11-28"])
+        rows=[{"date":str(d.date()),"status":"CAPTURED","capture_mode":"automated_completed_daily_marks",
+               "quote_dates_verified":True,"fallback_count":0} for d in dates]
+        pairs=[{"start":"2026-11-07","end":"2026-11-14","status":"OK"},
+               {"start":"2026-11-14","end":"2026-11-28","status":"OK"}]
+        r=capture_continuity(dict.fromkeys(dates,100.),{"snapshots":rows,"adjacent_pairs":pairs})
+        self.assertEqual(r["missing_or_invalid_scheduled_count"],1)
+        self.assertEqual(len(r["segments"]),2)
+        self.assertEqual(r["latest_segment"]["pairs"],0)
+        self.assertEqual(r["segments"][0]["pairs"],1)
+
 if __name__=="__main__":unittest.main()

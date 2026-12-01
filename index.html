@@ -1137,6 +1137,58 @@
                             </div>
                         </details>
                         <details class="research-module" open>
+                            <summary class="research-module-head"><span class="research-module-name">實際績效核對與歷史殘差定位<small>Actual Performance Reconciliation · v4.1.1–4</small></span><span class="research-state">{{ performanceAttribution?.actual_portfolio_reconciliation?.status || '—' }}</span></summary>
+                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.actual_portfolio_reconciliation">
+                                <p class="panel-subtitle">實際記錄 NAV 與外部資金流。近似時間加權報酬不是精確 TWR；XIRR 多根疑慮不選任意根。歷史重建差額不是 Alpha，不改寫原始紀錄。</p>
+                                <div class="text-xs">{{ performanceAttribution.actual_portfolio_reconciliation.reason || '' }}</div>
+                                <template v-if="performanceAttribution.actual_portfolio_reconciliation.returns">
+                                    <details class="text-xs" open><summary>報酬衡量｜{{ performanceAttribution.actual_portfolio_reconciliation.returns.status }}</summary>
+                                        <div>{{ performanceAttribution.actual_portfolio_reconciliation.returns.reason || '' }}</div>
+                                        <div v-for="(r,k) in performanceAttribution.actual_portfolio_reconciliation.returns.windows || {}" :key="k" class="mb-3">
+                                            <strong>{{ k }}｜{{ r.start }} ～ {{ r.end }}｜{{ r.status }}</strong>
+                                            <div>單期 Dietz {{ performancePct(r.single_dietz_pct) }}｜連結 Dietz {{ performancePct(r.linked_dietz_pct) }}｜連結差 {{ r.linked_minus_single_pp?.toFixed(4) ?? '—' }} pp｜原引擎核對 {{ r.legacy_dietz_difference_pp?.toExponential(3) ?? '—' }} pp</div>
+                                            <div>有效 {{ r.valid_intervals }}/{{ r.intervals }} 期｜最長間隔 {{ r.max_interval_days ?? '—' }} 日｜無外流入出之端點報酬 {{ performancePct(r.flow_free_twr?.return_pct) }}｜{{ r.flow_free_twr?.status }}｜外部流 {{ r.flow_free_twr?.external_flow_count }} 筆</div>
+                                            <div>MWR 年化 {{ performancePct(r.mwr?.annualized_pct) }}｜區間等價 {{ performancePct(r.mwr?.period_equivalent_pct) }}｜{{ r.mwr?.status }}｜XNPV 殘差 TWD {{ r.mwr?.xnpv_residual_twd?.toExponential(3) ?? '—' }}｜符號反轉 {{ r.mwr?.sign_changes ?? '—' }} 次</div>
+                                            <div v-if="r.mwr?.status==='AMBIGUOUS_SIGN_PATTERN'">搜尋候選（非正式報酬）{{ (r.mwr.candidate_annualized_pct || []).map(x=>x.toFixed(4)+'%').join(' / ') || '—' }}</div>
+                                            <div v-if="r.mwr?.shorter_than_year">不足一年：年化僅數學外推。</div>
+                                        </div>
+                                    </details>
+                                </template>
+                                <template v-if="performanceAttribution.actual_portfolio_reconciliation.residual_localization">
+                                    <details class="text-xs" open><summary>歷史 NAV 殘差定位｜{{ performanceAttribution.actual_portfolio_reconciliation.residual_localization.status }}</summary>
+                                        <div>{{ performanceAttribution.actual_portfolio_reconciliation.residual_localization.reason || '' }}｜完整 {{ performanceAttribution.actual_portfolio_reconciliation.residual_localization.complete_intervals ?? '—' }}/{{ performanceAttribution.actual_portfolio_reconciliation.residual_localization.intervals ?? '—' }} 期</div>
+                                        <div v-if="performanceAttribution.actual_portfolio_reconciliation.residual_localization.twelve_month_vs_ytd" class="mb-2">
+                                            <strong>12M vs YTD 差異區間</strong>
+                                            <div>{{ performanceAttribution.actual_portfolio_reconciliation.residual_localization.twelve_month_vs_ytd.start }} ～ {{ performanceAttribution.actual_portfolio_reconciliation.residual_localization.twelve_month_vs_ytd.end }}</div>
+                                            <div>長窗相減 TWD {{ performanceAttribution.actual_portfolio_reconciliation.residual_localization.twelve_month_vs_ytd.window_residual_difference_twd?.toFixed(2) ?? '—' }}｜獨立短窗 TWD {{ performanceAttribution.actual_portfolio_reconciliation.residual_localization.twelve_month_vs_ytd.direct_subperiod_residual_twd?.toFixed(2) ?? '—' }}｜非加總差 TWD {{ performanceAttribution.actual_portfolio_reconciliation.residual_localization.twelve_month_vs_ytd.nonadditivity_twd?.toFixed(2) ?? '—' }}｜{{ performanceAttribution.actual_portfolio_reconciliation.residual_localization.twelve_month_vs_ytd.status }}</div>
+                                        </div>
+                                        <div v-for="(w,k) in performanceAttribution.actual_portfolio_reconciliation.residual_localization.windows || {}" :key="k">{{ k }}｜{{ w.status }}｜直接 TWD {{ w.direct_residual_twd?.toFixed(2) ?? '—' }}｜逐期和 {{ w.adjacent_residual_twd?.toFixed(2) ?? '—' }}｜差 {{ w.difference_twd?.toFixed(2) ?? '—' }}｜{{ w.complete_intervals }}/{{ w.interval_count }} 期</div>
+                                        <details open><summary>最大殘差（依絕對金額，前15期）</summary>
+                                            <div v-for="r in performanceAttribution.actual_portfolio_reconciliation.residual_localization.largest_residuals || []" :key="r.end" class="mb-2">{{ r.start }} ～ {{ r.end }}｜{{ r.status }}｜殘差 TWD {{ r.residual_twd?.toFixed(2) }}｜占期初 NAV {{ performancePct(r.abs_residual_pct_opening_nav) }}｜期初差 {{ r.opening_gap_twd?.toFixed(2) ?? '—' }} → 期末差 {{ r.closing_gap_twd?.toFixed(2) ?? '—' }}｜橋接誤差 {{ r.endpoint_bridge_error_twd?.toExponential(3) ?? '—' }}｜缺價 {{ (r.missing || []).map(x=>x.ticker).join(' / ') || '—' }}</div>
+                                        </details>
+                                        <details><summary>全歷史逐期與估值端點</summary>
+                                            <div v-for="r in performanceAttribution.actual_portfolio_reconciliation.residual_localization.periods || []" :key="r.end">{{ r.start }} ～ {{ r.end }}｜{{ r.status }}｜殘差 {{ r.residual_twd?.toFixed(2) ?? '—' }}｜區段累計 {{ r.segment_cumulative_residual_twd?.toFixed(2) ?? '—' }}｜{{ r.reason || '' }}</div>
+                                            <details v-for="r in performanceAttribution.actual_portfolio_reconciliation.residual_localization.endpoints || []" :key="r.date">
+                                                <summary>{{ r.date }}｜{{ r.status }}｜NAV {{ r.recorded_nav_twd?.toFixed(2) }}｜帳本現金 {{ r.ledger_implied_cash_twd?.toFixed(2) }}｜已知持倉 {{ r.known_assets_twd?.toFixed(2) }}｜完整差額 {{ r.complete_endpoint_gap_twd?.toFixed(2) ?? '—' }}</summary>
+                                                <div v-for="h in r.holdings" :key="h.ticker">{{ h.ticker }}｜{{ h.market_value_twd?.toFixed(2) }} TWD｜報價 {{ h.quote_date }}｜FX {{ h.fx_quote_date || '—' }}｜{{ h.source }}</div>
+                                                <div v-for="h in r.missing" :key="h.ticker">{{ h.ticker }}｜{{ h.reason }}</div>
+                                                <div v-if="r.captured_comparison">與原捕捉估值差 TWD {{ r.captured_comparison.reconstruction_minus_capture_twd?.toFixed(2) ?? '—' }}｜{{ r.captured_comparison.capture_mode || r.captured_comparison.status }}｜截止 {{ r.captured_comparison.capture_cutoff || '—' }}</div>
+                                                <div v-for="h in r.captured_comparison?.holdings_differences || []" :key="h.ticker">{{ h.ticker }}｜重建減捕捉 TWD {{ h.reconstruction_minus_capture_twd?.toFixed(2) }}｜重建 {{ h.reconstructed_quote_date }} / 捕捉 {{ h.captured_quote_date || '—' }}</div>
+                                            </details>
+                                        </details>
+                                    </details>
+                                </template>
+                                <template v-if="performanceAttribution.actual_portfolio_reconciliation.capture_continuity">
+                                    <details class="text-xs"><summary>自動快照連續性｜{{ performanceAttribution.actual_portfolio_reconciliation.capture_continuity.status }}</summary>
+                                        <div>{{ performanceAttribution.actual_portfolio_reconciliation.capture_continuity.reason || '' }}｜有效 {{ performanceAttribution.actual_portfolio_reconciliation.capture_continuity.valid_automated_count ?? '—' }} 筆｜最新 {{ performanceAttribution.actual_portfolio_reconciliation.capture_continuity.latest_valid || '—' }}｜排程缺失／無效 {{ performanceAttribution.actual_portfolio_reconciliation.capture_continuity.missing_or_invalid_scheduled_count ?? '—' }}</div>
+                                        <div v-for="r in performanceAttribution.actual_portfolio_reconciliation.capture_continuity.segments || []" :key="r.start">{{ r.start }} ～ {{ r.end }}｜{{ r.snapshots }} 筆｜{{ r.pairs }} 對</div>
+                                        <div v-for="r in performanceAttribution.actual_portfolio_reconciliation.capture_continuity.expected_saturdays || []" :key="r.date">{{ r.date }}｜{{ r.status }}｜{{ r.reason || '' }}</div>
+                                        <details><summary>歷史無效快照原因</summary><div v-for="r in performanceAttribution.actual_portfolio_reconciliation.capture_continuity.invalid_snapshots || []" :key="r.date">{{ r.date }}｜{{ r.reason }}</div></details>
+                                    </details>
+                                </template>
+                            </div>
+                        </details>
+                        <details class="research-module" open>
                             <summary class="research-module-head"><span class="research-module-name">實際損益歸因<small>Actual P&amp;L Attribution（TWD）</small></span><span class="research-state" v-if="performancePnlWindow?.status">{{ performancePnlWindow?.status }}</span></summary>
                             <div class="research-module-body space-y-3">
                         <div>
