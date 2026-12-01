@@ -1107,6 +1107,36 @@
                         <section id="research-performance" class="research-group" aria-label="績效與基準">
                             <div class="research-group-head"><h3>績效與基準</h3><span>實際損益、基準比較、因子及現金流</span></div>
                         <details class="research-module" open>
+                            <summary class="research-module-head"><span class="research-module-name">實際投組資料與歸因稽核<small>Actual Portfolio Audit · v4.0</small></span><span class="research-state">{{ performanceAttribution?.actual_portfolio_audit?.status || '—' }}</span></summary>
+                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.actual_portfolio_audit">
+                                <p class="panel-subtitle">數學核對不等於券商對帳；未批准基準、未解釋損益及歷史覆蓋不足保留。獨立於最佳化研究，不授予交易權限。</p>
+                                <div class="text-xs">{{ performanceAttribution.actual_portfolio_audit.reason || '' }}</div>
+                                <template v-if="performanceAttribution.actual_portfolio_audit.ledger">
+                                    <div class="text-xs">NAV {{ performanceAttribution.actual_portfolio_audit.nav_as_of }}｜帳本 {{ performanceAttribution.actual_portfolio_audit.ledger.records }} 筆｜隔離 {{ performanceAttribution.actual_portfolio_audit.ledger.quarantined_tickers.length }} 檔｜NAV後交易 {{ performanceAttribution.actual_portfolio_audit.ledger.after_latest_nav }} 筆</div>
+                                    <div class="text-xs">歷史 NAV {{ performanceAttribution.actual_portfolio_audit.capture.snapshots }} 筆｜有效自動快照 {{ performanceAttribution.actual_portfolio_audit.capture.valid_automated }}｜有效相鄰自動配對 {{ performanceAttribution.actual_portfolio_audit.capture.verified_adjacent_pairs }}｜成本替代報價 {{ performanceAttribution.actual_portfolio_audit.capture.cost_fallback_marks }}</div>
+                                    <details class="text-xs"><summary>實際績效核對</summary>
+                                        <div v-for="(w,k) in performanceAttribution.actual_portfolio_audit.windows" :key="k" class="mb-2"><strong>{{ k }}｜{{ w.status }}｜{{ w.start || '—' }} ～ {{ w.end || '—' }}</strong>
+                                            <div>未解釋損益 TWD {{ w.residual_twd?.toFixed(2) ?? '—' }}｜占期初 NAV {{ performancePct(w.abs_residual_pct_opening_nav) }}｜{{ (w.reasons || []).join(' / ') }}</div>
+                                            <div>缺漏 {{ (w.missing_tickers || []).join(' / ') || '—' }}｜僅端點 {{ (w.endpoint_only_tickers || []).join(' / ') || '—' }}｜未分類現金流 {{ w.unclassified_cashflow_count ?? '—' }}</div>
+                                            <div v-for="(c,n) in w.checks || {}" :key="n">{{ n }}｜{{ c.status }}｜差額 {{ c.error?.toExponential(3) ?? '—' }}</div>
+                                        </div>
+                                    </details>
+                                    <details class="text-xs"><summary>基準、因子與實際風險稽核</summary>
+                                        <div v-for="(m,k) in performanceAttribution.actual_portfolio_audit.modules" :key="k" class="mb-2"><strong>{{ k }}｜{{ m.status }}｜{{ m.source_status || '—' }}</strong>
+                                            <div>{{ (m.reasons || []).join(' / ') }} {{ m.reason || '' }}</div>
+                                            <div v-if="m.in_scope_intervals != null">基準批准 {{ m.approved ? '是' : '否' }}｜有效 {{ m.eligible_intervals }}/{{ m.in_scope_intervals }} 期｜政策範圍外 {{ m.excluded_by_policy_scope }}｜生效 {{ m.effective_date || '—' }}｜算式異常 {{ m.identity_failures?.length ?? '—' }}</div>
+                                            <div v-if="k==='factor'">樣本 {{ m.sample_count ?? '—' }}｜覆蓋 {{ performancePct(m.coverage_pct) }}｜延遲 {{ m.lag_days ?? '—' }} 日</div>
+                                            <div v-if="k==='risk'">估值基礎 {{ m.basis || '—' }}｜NAV 差 {{ performancePct(m.nav_gap_pct) }}｜52週樣本 {{ m.risk_52_week_observations ?? '—' }}｜未穿透 {{ performancePct(m.lookthrough_unmapped_pct) }}</div>
+                                            <div v-for="(c,n) in m.checks || {}" :key="n">{{ n }}｜{{ c.status }}｜差額 {{ c.error?.toExponential(3) ?? '—' }}</div>
+                                        </div>
+                                    </details>
+                                    <details class="text-xs" open><summary>後續修復優先序（非投資建議）</summary>
+                                        <div v-for="(f,i) in performanceAttribution.actual_portfolio_audit.findings" :key="i">{{ f.priority }}｜{{ f.next_version }}｜{{ f.code }}｜{{ f.evidence?.window || '' }} {{ (f.evidence?.reasons || []).join(' / ') }}</div>
+                                    </details>
+                                </template>
+                            </div>
+                        </details>
+                        <details class="research-module" open>
                             <summary class="research-module-head"><span class="research-module-name">實際損益歸因<small>Actual P&amp;L Attribution（TWD）</small></span><span class="research-state" v-if="performancePnlWindow?.status">{{ performancePnlWindow?.status }}</span></summary>
                             <div class="research-module-body space-y-3">
                         <div>

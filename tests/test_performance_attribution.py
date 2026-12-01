@@ -215,4 +215,46 @@ class BrinsonTests(unittest.TestCase):
     def test_no_legacy_attribution(self):
         from performance_brinson import build_brinson
         self.assertEqual(build_brinson({},[],{})["status"],"NO_ELIGIBLE_CAPTURED_INTERVAL")
+class ActualAuditTests(unittest.TestCase):
+    def test_actual_window_and_residual_not_certified(self):
+        from performance_actual_audit import window_check
+        a,b=pd.to_datetime(["2026-01-01","2026-01-08"])
+        nav={a:1000.,b:1150.}
+        tx=[{"date":b,"type":"deposit","flow":100.}]
+        w={"start":"2026-01-01","end":"2026-01-08","external_flow_twd":100.,
+           "actual_pnl_twd":50.,"asset_pnl_twd":30.,"explicit_other_cashflow_twd":0.,
+           "unexplained_twd":20.,"dietz_return_pct":5.,"rows":[{"pnl_twd":30.}]}
+        cash={"identity_error_twd":0.,"explicit_other_cashflow_twd":0.,"unexplained_twd":20.}
+        fx={"identity_error_twd":0.}
+        r=window_check(nav,tx,w,cash,fx)
+        self.assertEqual(r["status"],"REVIEW_REQUIRED")
+        self.assertEqual(r["checks"]["pnl_identity"]["status"],"PASS")
+        self.assertIn("MATERIAL_UNEXPLAINED_PNL",r["reasons"])
+        self.assertAlmostEqual(r["abs_residual_pct_opening_nav"],2.)
+        w["dietz_return_pct"]=6.
+        self.assertEqual(window_check(nav,tx,w,cash,fx)["status"],"FAIL")
+
+    def test_policy_scope_is_not_missing_history(self):
+        from performance_actual_audit import audit_benchmark
+        dates=pd.to_datetime(["2026-01-01","2026-01-08","2026-01-15"])
+        nav=dict.fromkeys(dates,100.)
+        row={"start":"2026-01-08","end":"2026-01-15","portfolio_return_pct":2.,
+             "benchmark_return_pct":1.,"active_return_pp":1.,"effects_pp":{"allocation":1.}}
+        report={"benchmark":{"approved":True,"effective_date":"2026-01-08"},"periods":[row]}
+        result=audit_benchmark(nav,report,{})
+        self.assertEqual(result["status"],"ARITHMETIC_PASS")
+        self.assertEqual(result["excluded_by_policy_scope"],1)
+        self.assertEqual(result["in_scope_intervals"],1)
+        report["periods"]=[row,row]
+        self.assertEqual(audit_benchmark(nav,report,{})["status"],"FAIL")
+
+    def test_audit_does_not_certify_provenance(self):
+        from performance_actual_audit import build_audit
+        dates=pd.to_datetime(["2026-01-01","2026-01-08"])
+        r=build_audit(dict.fromkeys(dates,100.),[],{}, {},{"snapshots":[]},{},{},{},{},{},{},{})
+        self.assertEqual(r["status"],"REVIEW_REQUIRED")
+        self.assertFalse(r["execution_permission"])
+        self.assertFalse(r["formal_attribution_permission"])
+        self.assertIn("INDEPENDENT_PROVENANCE_UNVERIFIED",[x["code"] for x in r["findings"]])
+
 if __name__=="__main__":unittest.main()
