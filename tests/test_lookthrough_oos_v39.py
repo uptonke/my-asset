@@ -340,4 +340,31 @@ class FundRecoveryDynamicTests(unittest.TestCase):
             self.assertEqual(r["aggregates"][m]["observations"],10)
             self.assertAlmostEqual(r["aggregates"][m]["net_return_pct"],(r["nav_path"][-1][m]-1)*100)
 
+class EmergencyClosureTests(unittest.TestCase):
+    def test_october_typhoon_valuation_and_missing_open_session(self):
+        from performance_calendar import required_session,fund_holiday_calendar
+        from performance_portfolio_risk import mark
+        from performance_coverage import CoverageIssue
+        a,b,c=pd.to_datetime(["2026-10-22","2026-10-23","2026-10-27"])
+        self.assertEqual(required_session("XTAI",b),a)
+        self.assertEqual(fund_holiday_calendar("安聯台灣科技",b),"XTAI")
+        m={"price":pd.Series([757.64,742.91],index=[a,c]),"fund":True,
+           "foreign":False,"currency":"TWD","instrument_id":"ACDD04-NTDEQ0004",
+           "splits":[],"bucket":"taiwan_equity"}
+        self.assertAlmostEqual(mark("安聯台灣科技",m,None,b),757.64)
+        self.assertAlmostEqual(mark("安聯台灣科技",m,None,c),742.91)
+        m["price"]=m["price"].loc[:a]
+        with self.assertRaises(CoverageIssue):
+            mark("安聯台灣科技",m,None,c)
+    def test_closed_market_cannot_trade_previous_mark(self):
+        from performance_dynamic_oos import closed_trade_tickers
+        d=pd.Timestamp("2026-10-23")
+        market={"assets":{"TW":{"calendar":"XTAI"},"US":{"calendar":"XNYS"},"F":{"fund":True}}}
+        before={"TW":.2,"US":.5,"F":.1,"__TWD_CASH__":.2}
+        after={"TW":.15,"US":.6,"F":.05,"__TWD_CASH__":.2}
+        self.assertEqual(closed_trade_tickers(before,after,0.,market,d),["F","TW"])
+        self.assertEqual(closed_trade_tickers(before,before,0.,market,d),[])
+        self.assertEqual(closed_trade_tickers(before,after,0.,market,pd.Timestamp("2026-10-27")),[])
+        self.assertEqual(closed_trade_tickers(before,before,.001,market,d),["F","TW"])
+
 if __name__=="__main__":unittest.main()

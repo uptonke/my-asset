@@ -1,0 +1,5 @@
+# v3.9.8a — October 23 emergency closure
+
+2026-10-23 Taiwan markets closed for Typhoon Champi (https://www.cna.com.tw/news/afe/202610220388.aspx). Allianz announced fund transaction postponement (https://tw.allianzgi.com/zh-tw/announcement/product-announcement/2026-10-27-1). Tracked public archive has Allianz Taiwan Technology 2026-10-22 NAV 757.64 and next observation 2026-10-27 742.91. No fabricated 10/23 NAV. Extend shared XTAI calendar override and specific Allianz fund holiday interval. Strict mark uses exact prior session on known closure; missing actual open session remains blocked.
+
+Dynamic OOS only: distinguish valuation marks from trading. If a nonzero cost-adjusted security trade requires a closed XTAI/XNYS market on scheduled date, cancel whole basket; no free fill, no assumed next-session price. Existing fixed-universe date-only execution proxy unchanged, though corrected mark calendar can change its available sample. No guarantee remaining history is complete. Fund historical recovery remains limited to 2025-03-03. Research-only; no database migration.
