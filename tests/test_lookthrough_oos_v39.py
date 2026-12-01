@@ -282,8 +282,11 @@ class FundRecoveryDynamicTests(unittest.TestCase):
         ref=pd.Series(np.arange(7.,12.),index=dates[-5:])
         candidate=pd.Series(np.arange(12.,dtype=float),index=dates)+1
         candidate.iloc[-5:]=ref.to_numpy()
-        got,audit=recover("安聯台灣科技",ref,dates[0],chart=lambda *a:(candidate,{},"TWD"))
+        provenance={}
+        got,audit=recover("安聯台灣科技",ref,dates[0],chart=lambda *a:(candidate,{},"TWD"),provenance=provenance)
         self.assertEqual(len(got),12)
+        self.assertEqual(set(provenance),set(dates[:7]))
+        self.assertTrue(all(s.startswith("Yahoo chart") for s in provenance.values()))
         self.assertEqual(audit[0]["status"],"VERIFIED")
         bad=candidate.copy();bad.iloc[-1]*=2
         got,audit=recover("安聯台灣科技",ref,dates[0],chart=lambda *a:(bad,{},"TWD"))

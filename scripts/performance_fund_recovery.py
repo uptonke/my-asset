@@ -43,7 +43,7 @@ def fetch_sitca():
     if len(r.content)>20_000_000:raise ValueError("SITCA response size")
     return r.content
 
-def recover(ticker,reference,earliest,*,sitca_content=None,chart=yahoo_chart):
+def recover(ticker,reference,earliest,*,sitca_content=None,chart=yahoo_chart,provenance=None):
     """Each candidate must match the independent current reference on five dates.
     Never validate a second source only against another unverified candidate.
     """
@@ -71,6 +71,8 @@ def recover(ticker,reference,earliest,*,sitca_content=None,chart=yahoo_chart):
                 raise ValueError("Candidate conflicts with accepted history")
             new=px.index.difference(combined.index)
             combined=combined.combine_first(px).sort_index()
+            if provenance is not None:
+                for d in new:provenance[d]=source
             row.update(status="VERIFIED",added=len(new))
         except Exception as exc:row.update(status="REJECTED",reason=str(exc)[:150])
         audit.append(row)

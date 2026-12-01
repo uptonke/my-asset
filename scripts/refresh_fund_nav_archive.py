@@ -14,7 +14,8 @@ def refresh(earliest,output=None):
         try:
             ref=fund_nav(t)
             archive,status,error=apply_fund_archive(t,ref)
-            merged,audit=recover(t,ref,earliest,sitca_content=sitca)
+            provenance={}
+            merged,audit=recover(t,ref,earliest,sitca_content=sitca,provenance=provenance)
             overlap=archive.index.intersection(merged.index)
             if error or (len(overlap) and ((archive.loc[overlap]/merged.loc[overlap]-1).abs()>.005).any()):
                 raise ValueError("Archive rejected or conflicts; preserve original file")
@@ -30,13 +31,12 @@ def refresh(earliest,output=None):
             for d,v in px.items():
                 day=str(d.date())
                 if day in old_dates:continue
-                if d not in ref.index:
-                    # Do not persist a merged observation without row-level
-                    # source evidence. Historical candidate import remains
-                    # explicit via import_fund_nav_archive.py.
-                    continue
+                if d in ref.index:
+                    source="https://fglife.moneydj.com/w/wr/wr02.djhtm?a="+fund_id
+                elif d in provenance:source=provenance[d]
+                else:raise ValueError("Missing row-level NAV provenance")
                 rows.append({"ticker":t,"fund_id":fund_id,"currency":"TWD","date":day,"nav":float(v),
-                             "source":"https://fglife.moneydj.com/w/wr/wr02.djhtm?a="+fund_id})
+                             "source":source})
         except Exception as exc:
             print(t,"RECOVERY_FAILED",str(exc)[:180])
             if output:raise
