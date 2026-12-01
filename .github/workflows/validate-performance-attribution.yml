@@ -14,6 +14,10 @@ on:
       - 'scripts/restore_supabase_backup.py'
       - 'tests/test_public_backup.py'
       - 'scripts/performance_total_return.py'
+      - 'scripts/performance_benchmark_governance.py'
+      - 'scripts/performance_active_risk.py'
+      - 'sql/benchmark_governance_v42.sql'
+      - 'tests/test_benchmark_active_risk_v43.py'
       - 'scripts/performance_quality_gate.py'
       - 'scripts/performance_actual_audit.py'
       - 'scripts/performance_actual_reconciliation.py'
@@ -158,6 +162,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_market_recovery_v231.py
       - run: python -m unittest discover -s tests -p test_automated_nav_v24.py
       - run: python -m unittest discover -s tests -p test_attribution_v27.py
+      - run: python -m unittest discover -s tests -p test_benchmark_active_risk_v43.py
       - run: python -m unittest discover -s tests -p test_research_v32.py
       - run: python -m unittest discover -s tests -p test_portfolio_risk_v34.py
       - run: python -m unittest discover -s tests -p test_currency_rebalance_v36.py

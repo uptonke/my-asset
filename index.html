@@ -1091,7 +1091,7 @@
                             <div class="relative min-h-[280px] md:min-h-[340px] rounded-2xl border border-white/5 bg-black/10 p-2 md:p-3">
                                 <canvas id="rollingExcessChart"></canvas>
                                 <div v-if="!rollingExcessSummary?.available" class="absolute inset-0 flex items-center justify-center text-gray-500 text-xs bg-gray-900/40 rounded-2xl">
-                                    <p>等待新版 Jensen / Rolling Excess Return 資料刷新</p>
+                                    <p>{{ rollingExcessSummary?.statusLabel || "等待同來源且完整12M資料" }}</p>
                                 </div>
                             </div>
                         </div>
@@ -1184,6 +1184,75 @@
                                         <div v-for="r in performanceAttribution.actual_portfolio_reconciliation.capture_continuity.segments || []" :key="r.start">{{ r.start }} ～ {{ r.end }}｜{{ r.snapshots }} 筆｜{{ r.pairs }} 對</div>
                                         <div v-for="r in performanceAttribution.actual_portfolio_reconciliation.capture_continuity.expected_saturdays || []" :key="r.date">{{ r.date }}｜{{ r.status }}｜{{ r.reason || '' }}</div>
                                         <details><summary>歷史無效快照原因</summary><div v-for="r in performanceAttribution.actual_portfolio_reconciliation.capture_continuity.invalid_snapshots || []" :key="r.date">{{ r.date }}｜{{ r.reason }}</div></details>
+                                    </details>
+                                </template>
+                            </div>
+                        </details>
+                        <details class="research-module" open>
+                            <summary class="research-module-head"><span class="research-module-name">基準政策管理與版本歷史<small>Benchmark Governance · v4.2</small></span><span class="research-state">{{ performanceAttribution?.benchmark_governance?.status || '—' }}</span></summary>
+                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.benchmark_governance">
+                                <p class="panel-subtitle">研究用基準與正式批准政策分開。以 TWD 計價的分配調整 ETF 代理報酬及 BTC 現貨；每個實際 NAV 邊界重置基準權重。政策只向未來生效，批准不代表估值經獨立核證。舊 v2.5 為單一政策版本診斷，非完整歷史。</p>
+                                <div class="text-xs text-amber-300">{{ performanceAttribution.benchmark_governance.reason || performanceAttribution.benchmark_governance.policy_error || performanceAttribution.benchmark_governance.source_error || '' }}</div>
+                                <div class="border border-white/10 rounded-lg p-3 text-xs">
+                                    <div class="font-bold">目前政策（以最新記錄 NAV 為準）</div>
+                                    <div v-if="performanceAttribution.benchmark_governance.active_policy">{{ performanceAttribution.benchmark_governance.active_policy.version_id }}｜生效 {{ performanceAttribution.benchmark_governance.active_policy.effective_date }}｜批准 {{ performanceAttribution.benchmark_governance.active_policy.approved_at }}</div>
+                                    <div v-else class="text-amber-300">未有生效的批准政策；研究基準不是你的配置目標。</div>
+                                    <div>待生效版本：{{ (performanceAttribution.benchmark_governance.pending_versions || []).join(' / ') || '—' }}</div>
+                                    <div class="mt-2 font-bold">研究用基準（未批准）</div>
+                                    <div v-for="(w,k) in performanceAttribution.benchmark_governance.illustrative_policy?.weights || {}" :key="k" class="flex justify-between"><span>{{ zhText(k) }}｜{{ performanceAttribution.benchmark_governance.illustrative_policy.proxies[k] }}（{{ performanceAttribution.benchmark_governance.illustrative_policy.currency[k] }}）</span><span>{{ performancePct(w*100) }}</span></div>
+                                    <details class="mt-2"><summary>已批准版本歷史（{{ performanceAttribution.benchmark_governance.approved_versions?.length || 0 }}）</summary>
+                                        <div v-for="p in performanceAttribution.benchmark_governance.approved_versions || []" :key="p.version_id" class="mb-2 border-b border-white/10 pb-2">
+                                            <strong>{{ p.version_id }}｜生效 {{ p.effective_date }}｜{{ p.legacy_record ? '舊版紀錄' : '版本紀錄' }}</strong>
+                                            <div>批准 {{ p.approved_at }}</div>
+                                            <div v-for="(w,k) in p.weights" :key="k">{{ zhText(k) }}｜{{ p.proxies[k] }}｜{{ performancePct(w*100) }}</div>
+                                        </div>
+                                    </details>
+                                </div>
+                                <template v-for="name in ['illustrative','approved']" :key="name">
+                                    <details v-if="performanceAttribution.benchmark_governance[name]" class="text-xs border border-white/10 rounded-lg p-3" open>
+                                        <summary class="font-bold">{{ name==='illustrative' ? '未批准研究基準' : '批准政策時間序列' }}｜{{ performanceAttribution.benchmark_governance[name].status }}</summary>
+                                        <div>有效 {{ performanceAttribution.benchmark_governance[name].eligible_intervals }}/{{ performanceAttribution.benchmark_governance[name].in_scope_intervals }} 期｜覆蓋 {{ performancePct(performanceAttribution.benchmark_governance[name].coverage_pct) }}｜政策前 {{ performanceAttribution.benchmark_governance[name].excluded_by_policy_scope }} 期｜最新 NAV 覆蓋 {{ performanceAttribution.benchmark_governance[name].latest_nav_covered ? '是' : '否' }}</div>
+                                        <div v-for="r in performanceAttribution.benchmark_governance[name].segments" :key="r.start" class="mb-1">{{ r.start }} ～ {{ r.end }}｜{{ r.intervals }} 期｜投組 {{ performancePct(r.portfolio_return_pct) }}｜基準 {{ performancePct(r.benchmark_return_pct) }}｜主動 {{ r.active_return_pp?.toFixed(3) }} pp｜{{ r.policy_versions.join(' / ') }}</div>
+                                        <details><summary>逐期政策及同區間報酬</summary>
+                                            <div v-for="r in performanceAttribution.benchmark_governance[name].periods" :key="r.end">{{ r.start }} ～ {{ r.end }}｜{{ r.policy_version }}｜投組 {{ performancePct(r.portfolio_return_pct) }}｜基準 {{ performancePct(r.benchmark_return_pct) }}｜主動 {{ r.active_return_pp?.toFixed(3) }} pp｜BF {{ r.bf_status || '—' }}</div>
+                                        </details>
+                                        <details><summary>排除期間與原因</summary><div v-for="r in performanceAttribution.benchmark_governance[name].skipped" :key="r.end">{{ r.start }} ～ {{ r.end }}｜{{ r.reason }}</div></details>
+                                    </details>
+                                </template>
+                            </div>
+                        </details>
+                        <details class="research-module" open>
+                            <summary class="research-module-head"><span class="research-module-name">主動風險與 Tracking Error 歸因<small>Active Risk Attribution · v4.3</small></span><span class="research-state">{{ performanceAttribution?.active_risk_attribution?.status || '—' }}</span></summary>
+                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.active_risk_attribution">
+                                <p class="panel-subtitle">相同 TWD 報酬、週六至週六等長七日區間，額外快照合併、不補缺值。TE 為主動週報酬樣本標準差 × √52；IR 為算術年化主動報酬 / TE。至少26週才顯示研究估計。BF 貢獻採同樣本協方差法，可能為負；NAV bridge 不是 Alpha。</p>
+                                <div class="text-xs text-amber-300">{{ performanceAttribution.active_risk_attribution.reason || '' }}</div>
+                                <template v-for="name in ['illustrative','approved']" :key="name">
+                                    <details v-if="performanceAttribution.active_risk_attribution[name]" open class="border border-white/10 rounded-lg p-3 text-xs">
+                                        <summary class="font-bold">{{ name==='illustrative' ? '未批准研究基準' : '批准政策基準' }}</summary>
+                                        <div>完整配對 {{ performanceAttribution.active_risk_attribution[name].eligible_weeks }} 週｜BF {{ performanceAttribution.active_risk_attribution[name].bf_matched_weeks }} 週｜品質篩選 {{ performanceAttribution.active_risk_attribution[name].screen_pass_weeks }} 週｜排除 {{ performanceAttribution.active_risk_attribution[name].skipped_weeks?.length || 0 }} 週</div>
+                                        <div v-for="key in ['full','bf_matched','screen_pass']" :key="key" class="border border-white/10 rounded-lg p-2 my-2">
+                                            <template v-if="performanceAttribution.active_risk_attribution[name][key]">
+                                                <strong>{{ {full:'完整基準配對',bf_matched:'BF 同樣本風險歸因',screen_pass:'品質篩選敏感度'}[key] }}｜{{ performanceAttribution.active_risk_attribution[name][key].status }}</strong>
+                                                <div>{{ performanceAttribution.active_risk_attribution[name][key].sample_start || '—' }} ～ {{ performanceAttribution.active_risk_attribution[name][key].sample_end || '—' }}｜n={{ performanceAttribution.active_risk_attribution[name][key].sample_count }}（最低26）｜非連續處 {{ performanceAttribution.active_risk_attribution[name][key].gap_count }}</div>
+                                                <div class="grid grid-cols-2 md:grid-cols-4 gap-2 my-2">
+                                                    <div>年化 TE <strong>{{ performancePct(performanceAttribution.active_risk_attribution[name][key].tracking_error_annual_pct) }}</strong></div>
+                                                    <div>IR <strong>{{ performanceAttribution.active_risk_attribution[name][key].information_ratio?.toFixed(3) ?? '—' }}</strong></div>
+                                                    <div>週均主動 <strong>{{ performanceAttribution.active_risk_attribution[name][key].mean_active_weekly_pp?.toFixed(3) ?? '—' }} pp</strong></div>
+                                                    <div>算術年化主動 <strong>{{ performanceAttribution.active_risk_attribution[name][key].arithmetic_active_annual_pp?.toFixed(3) ?? '—' }} pp</strong></div>
+                                                </div>
+                                                <template v-if="performanceAttribution.active_risk_attribution[name][key].contributions?.length">
+                                                    <div>同樣本貢獻恆等式誤差 {{ performanceAttribution.active_risk_attribution[name][key].identity_error_pp?.toExponential(3) }} pp</div>
+                                                    <div class="grid grid-cols-3 gap-2 font-bold border-b border-white/10 py-1"><span>歸因成分</span><span>年化 TE 貢獻（pp）</span><span>占同樣本 TE</span></div>
+                                                    <div v-for="c in performanceAttribution.active_risk_attribution[name][key].contributions" :key="c.effect" class="grid grid-cols-3 gap-2 border-b border-white/5 py-1">
+                                                        <span>{{ c.effect.split(':').map(x=>zhText(x)).join(' / ') }}</span><span>{{ c.tracking_error_contribution_pp?.toFixed(3) }}</span><span>{{ performancePct(c.share_of_tracking_error_pct) }}</span>
+                                                    </div>
+                                                </template>
+                                            </template>
+                                        </div>
+                                        <details><summary>逐週配對與排除紀錄</summary>
+                                            <div v-for="r in performanceAttribution.active_risk_attribution[name].weekly_rows" :key="r.end">{{ r.start }} ～ {{ r.end }}｜子期 {{ r.subperiod_count }}｜主動 {{ r.active_return_pp?.toFixed(3) }} pp｜{{ r.bf_status }}｜品質 {{ r.screen_pass ? '通過' : '未通過／未知' }}</div>
+                                            <div v-for="r in performanceAttribution.active_risk_attribution[name].skipped_weeks" :key="r.end">{{ r.start }} ～ {{ r.end }}｜{{ r.reason }}</div>
+                                        </details>
                                     </details>
                                 </template>
                             </div>

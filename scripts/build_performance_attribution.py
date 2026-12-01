@@ -13,7 +13,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='v4.1.4-actual-performance-reconciliation'
+ENGINE_VERSION='v4.3-benchmark-governance-active-risk'
 
 
 def number(x):
@@ -448,7 +448,13 @@ def build(row,market=None,factor_data=None,research_prices=None):
     from performance_actual_reconciliation import build_reconciliation
     try:actual_reconciliation=build_reconciliation(nav,tx,adjusted,categories,market,pnl,pit,captured,window_pnl,close)
     except Exception as exc:actual_reconciliation={"version":"v4.1.4","status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False,"formal_attribution_permission":False}
-    return clean_json({"version":"v1.0","engine_version":ENGINE_VERSION,"actual_portfolio_reconciliation":actual_reconciliation,"actual_portfolio_audit":actual_audit,"quality":quality,"point_in_time":pit,"brinson":brinson,"historical_brinson":historical_brinson,"total_return_attribution":total_return,"attribution_quality_gate":gate,"quality_diagnostics":qdiag,"cashflow_attribution":cashflow,"factor_risk_budget":risk_budget,"regime_factor_research":risk_research,"portfolio_risk":portfolio_risk,"currency_pnl_attribution":fx_pnl,"generated_at":datetime.now(timezone.utc).isoformat(),
+    from performance_benchmark_governance import build_governance
+    from performance_active_risk import build_active_risk
+    try:benchmark_governance=build_governance(nav,tx,adjusted,categories,market,row.get("attribution_benchmark_policy"),total_return)
+    except Exception as exc:benchmark_governance={"version":"v4.2","status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False,"formal_attribution_permission":False}
+    try:active_risk=build_active_risk(nav,benchmark_governance)
+    except Exception as exc:active_risk={"version":"v4.3","status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False,"formal_attribution_permission":False}
+    return clean_json({"version":"v1.0","engine_version":ENGINE_VERSION,"benchmark_governance":benchmark_governance,"active_risk_attribution":active_risk,"actual_portfolio_reconciliation":actual_reconciliation,"actual_portfolio_audit":actual_audit,"quality":quality,"point_in_time":pit,"brinson":brinson,"historical_brinson":historical_brinson,"total_return_attribution":total_return,"attribution_quality_gate":gate,"quality_diagnostics":qdiag,"cashflow_attribution":cashflow,"factor_risk_budget":risk_budget,"regime_factor_research":risk_research,"portfolio_risk":portfolio_risk,"currency_pnl_attribution":fx_pnl,"generated_at":datetime.now(timezone.utc).isoformat(),
         "nav_as_of":str(list(nav)[-1].date()),"ledger_count":len(tx),"history_count":len(nav),
         "pnl":pnl,"factor":factor,"rolling_factor":rolling,"execution_permission":False,
         "notes":["NAV and external flows are recorded data; per-asset P&L is reconstructed, not broker-certified.",
