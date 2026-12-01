@@ -4,7 +4,11 @@ import pandas as pd
 
 # TWSE emergency closure, announced 2026-07-09: https://www.cna.com.tw/news/afe/202607090360.aspx
 # Exchange-calendar packages do not necessarily include unscheduled closures.
-CLOSURE_OVERRIDES={"XTAI":frozenset({pd.Timestamp("2026-07-10")})}
+# 2026-10-23 Typhoon Champi: TWSE/TPEx full-day closure.
+# https://www.cna.com.tw/news/afe/202610220388.aspx
+# Allianz domestic fund transaction postponement:
+# https://tw.allianzgi.com/zh-tw/announcement/product-announcement/2026-10-27-1
+CLOSURE_OVERRIDES={"XTAI":frozenset({pd.Timestamp("2026-07-10"),pd.Timestamp("2026-10-23")})}
 # Verified domestic stock fund holiday: https://wealth.firstbank.com.tw/promotion/announcement/latest-news/fund/20260130-1?articleId=%7B05E3FEA9-FA64-4A3D-8DAA-84A0B5F5F111%7D
 DOMESTIC_FUNDS=frozenset({"安聯台灣科技","統一奔騰","統一黑馬"})
 FUND_HOLIDAY_START=pd.Timestamp("2026-02-12")
@@ -13,7 +17,8 @@ FUND_HOLIDAY_END=pd.Timestamp("2026-02-22")
 def fund_holiday_calendar(ticker,date):
     # Apply the specific verified holiday only; do not assume every fund
     # follows every exchange session on all dates.
-    return "XTAI" if ticker in DOMESTIC_FUNDS and FUND_HOLIDAY_START<=date<=FUND_HOLIDAY_END else None
+    return "XTAI" if ticker in DOMESTIC_FUNDS and (FUND_HOLIDAY_START<=date<=FUND_HOLIDAY_END or
+        (ticker=="安聯台灣科技" and pd.Timestamp("2026-10-23")<=date<=pd.Timestamp("2026-10-26"))) else None
 
 @lru_cache(maxsize=2)
 def exchange(name):

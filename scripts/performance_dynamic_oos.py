@@ -8,6 +8,7 @@ from performance_oos_risk_budget import initial_weights,execution_target,metrics
 from performance_oos_coverage import eligible_cohort,inspect_marks
 from performance_oos_extensions import ledger_universe
 from performance_portfolio_risk import mark,CASH
+from performance_calendar import required_session
 from performance_currency_rebalance import CONFIG,OPT,GROUPS,group_risk
 from run_constrained_optimizer import POLICY,constraint_matrix,feasibility
 from cost_walk_forward import trade_cost
@@ -68,6 +69,24 @@ def transition(s,target,market,cap,rates_by_bucket):
     turn=float(np.abs(w-before).sum()/2)
     return dict(zip(cols,map(float,w))),status,diag,cost,turn
 
+def closed_trade_tickers(before,after,cost,market,date):
+    """A previous-session mark is valid for valuation, not an executable quote.
+
+    Check cost-adjusted trade amounts, including funding changes.
+    Mixed-market basket is rejected as a whole rather than assuming fills
+    in a closed market or inventing a next-session execution price.
+    """
+    closed=[]
+    for t in sorted(set(before)|set(after)):
+        if t==CASH:continue
+        change=(1-cost)*after.get(t,0.)-before.get(t,0.)
+        if abs(change)<=1e-8:continue
+        m=market["assets"].get(t,{})
+        cal="XTAI" if m.get("fund") else m.get("calendar")
+        if cal in ("XTAI","XNYS") and required_session(cal,date)!=date:
+            closed.append(t)
+    return closed
+
 def week_returns(states,market,a,b):
     # Compute only actual positive-weight holdings, not all future symbols.
     tickers={t for s in states.values() for t,w in s["weights"].items() if w>0}
@@ -106,7 +125,7 @@ def dynamic_oos(ex,tx,market,*,weeks=208,training_weeks=52):
          "notes":["Historical active ledger membership, not complete investable universe. Training-only quote eligibility, current retrospective data and policy; no future-return screening.",
                   "One linked NAV per method; start at first signal with feasible common initial weights. One-week delay, four-week hold, 10% nominal cap. Signal objectives use eligible training only; execution projection handles turnover and exits.",
                   "Strategic target resets to eligible-universe constrained equal allocation; buy_hold retains initial assets. Removed positions may persist when mandatory exit infeasible. No free liquidation.",
-                  "Missing held marks stop ALL methods at last common completed mark, no restart or gap bridge. Missing proposed-entry execution quote cancels that method's trade. Price-only TWD; simulated mutual-fund execution timing and fees are proxies."]}
+                  "Missing held marks stop ALL methods at last common completed mark, no restart or gap bridge. Missing proposed-entry execution quote or closed market for a nonzero trade cancels that method's entire trade; no automatic next-session rescheduling. Price-only TWD; simulated mutual-fund execution timing and fees are proxies."]}
     config=json.loads(CONFIG.read_text());opt=json.loads(OPT.read_text())
     cap=.10
     if cap>opt["turnover_cap_pct"]/100+1e-9:raise ValueError("Policy cap mismatch")
@@ -161,6 +180,13 @@ def dynamic_oos(ex,tx,market,*,weeks=208,training_weeks=52):
                 if w is not None:
                     for t,v in w.items():
                         if v>0 and t!=CASH:mark(t,market["assets"][t],market["fx"],dates[k+1])
+                    closed=closed_trade_tickers(s["weights"],w,cost,market,dates[k+1])
+                    if closed:
+                        s["failed"]+=1
+                        fold["methods"][m]={"status":"HOLD_EXECUTION_MARKET_CLOSED",
+                            "closed_tickers":closed,"turnover_pct":0.,"cost_pct":0.,
+                            "reason":"Scheduled execution market closed: "+", ".join(closed)}
+                        continue
                     if turn>1e-8:pending[m]=(w,cost,turn)
                     else:status="HOLD_ALREADY_AT_TARGET"
                 else:s["failed"]+=1
