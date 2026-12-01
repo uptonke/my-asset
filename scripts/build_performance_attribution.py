@@ -13,7 +13,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='v4.3-benchmark-governance-active-risk'
+ENGINE_VERSION='v4.4-alignment-policy-monitoring'
 
 
 def number(x):
@@ -401,7 +401,12 @@ def build(row,market=None,factor_data=None,research_prices=None):
     try:historical_brinson=build_historical(nav,adjusted,categories,market)
     except Exception as exc:historical_brinson={"status":"UNAVAILABLE","reason":str(exc)[:180],"periods":[]}
     from performance_total_return import build_total_return
-    total_return=build_total_return(nav,adjusted,categories,market,{"attributionBenchmarkPolicy":row.get("attribution_benchmark_policy")},historical_brinson)
+    from performance_benchmark_alignment import shared_adjusted_market
+    try:shared_bmarket,alignment=shared_adjusted_market(min(nav))
+    except Exception as exc:
+        shared_bmarket=({},pd.Series(dtype=float))
+        alignment={"status":"SOURCE_UNAVAILABLE","reason":str(exc)[:180],"closure_audit":[]}
+    total_return=build_total_return(nav,adjusted,categories,market,{"attributionBenchmarkPolicy":row.get("attribution_benchmark_policy")},historical_brinson,bmarket=shared_bmarket)
     quality={"version":"v1.1","inventory":diagnostics,"quarantined_count":len(quarantined),
              "cash_reconciliation":cash_reconciliation(nav,tx,pnl),
              "notes":["Unknown opening cash balance; cumulative ledger flows are not an independently observed bank balance.",
@@ -450,11 +455,15 @@ def build(row,market=None,factor_data=None,research_prices=None):
     except Exception as exc:actual_reconciliation={"version":"v4.1.4","status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False,"formal_attribution_permission":False}
     from performance_benchmark_governance import build_governance
     from performance_active_risk import build_active_risk
-    try:benchmark_governance=build_governance(nav,tx,adjusted,categories,market,row.get("attribution_benchmark_policy"),total_return)
+    try:benchmark_governance=build_governance(nav,tx,adjusted,categories,market,row.get("attribution_benchmark_policy"),total_return,bmarket=shared_bmarket)
     except Exception as exc:benchmark_governance={"version":"v4.2","status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False,"formal_attribution_permission":False}
     try:active_risk=build_active_risk(nav,benchmark_governance)
     except Exception as exc:active_risk={"version":"v4.3","status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False,"formal_attribution_permission":False}
-    return clean_json({"version":"v1.0","engine_version":ENGINE_VERSION,"benchmark_governance":benchmark_governance,"active_risk_attribution":active_risk,"actual_portfolio_reconciliation":actual_reconciliation,"actual_portfolio_audit":actual_audit,"quality":quality,"point_in_time":pit,"brinson":brinson,"historical_brinson":historical_brinson,"total_return_attribution":total_return,"attribution_quality_gate":gate,"quality_diagnostics":qdiag,"cashflow_attribution":cashflow,"factor_risk_budget":risk_budget,"regime_factor_research":risk_research,"portfolio_risk":portfolio_risk,"currency_pnl_attribution":fx_pnl,"generated_at":datetime.now(timezone.utc).isoformat(),
+    benchmark_governance["alignment"]=alignment
+    from performance_policy_monitoring import build_policy_monitoring
+    try:policy_monitoring=build_policy_monitoring(nav,portfolio_risk,row.get("attribution_benchmark_policy"),benchmark_governance)
+    except Exception as exc:policy_monitoring={"version":"v4.4","status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False}
+    return clean_json({"version":"v1.0","engine_version":ENGINE_VERSION,"portfolio_policy_monitoring":policy_monitoring,"benchmark_governance":benchmark_governance,"active_risk_attribution":active_risk,"actual_portfolio_reconciliation":actual_reconciliation,"actual_portfolio_audit":actual_audit,"quality":quality,"point_in_time":pit,"brinson":brinson,"historical_brinson":historical_brinson,"total_return_attribution":total_return,"attribution_quality_gate":gate,"quality_diagnostics":qdiag,"cashflow_attribution":cashflow,"factor_risk_budget":risk_budget,"regime_factor_research":risk_research,"portfolio_risk":portfolio_risk,"currency_pnl_attribution":fx_pnl,"generated_at":datetime.now(timezone.utc).isoformat(),
         "nav_as_of":str(list(nav)[-1].date()),"ledger_count":len(tx),"history_count":len(nav),
         "pnl":pnl,"factor":factor,"rolling_factor":rolling,"execution_permission":False,
         "notes":["NAV and external flows are recorded data; per-asset P&L is reconstructed, not broker-certified.",
