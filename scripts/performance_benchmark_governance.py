@@ -166,6 +166,9 @@ def matched_bf(nav,adjusted,categories,market,lane,versions,bmarket,legacy_tr):
             r["bf_status"]="IDENTITY_FAIL";continue
         q=interval_quality(bf,nav)
         r.update(bf_status="MATCHED_RESEARCH_ONLY",bf_effects_pp=effects,bf_quality=q)
+        from performance_decision_attribution import bridge_detail
+        try:r["bridge_detail"]=bridge_detail(bf,nav,adjusted)
+        except Exception as exc:r["bridge_detail"]={"status":"UNAVAILABLE","reason":str(exc)[:160]}
     return lane
 
 def build_governance(nav,tx,adjusted,categories,market,raw_policy,legacy_tr,bmarket=None,now=None):

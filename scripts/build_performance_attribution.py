@@ -13,7 +13,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='v4.4-alignment-policy-monitoring'
+ENGINE_VERSION='v4.5.3-decision-attribution'
 
 
 def number(x):
@@ -463,7 +463,14 @@ def build(row,market=None,factor_data=None,research_prices=None):
     from performance_policy_monitoring import build_policy_monitoring
     try:policy_monitoring=build_policy_monitoring(nav,portfolio_risk,row.get("attribution_benchmark_policy"),benchmark_governance)
     except Exception as exc:policy_monitoring={"version":"v4.4","status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False}
-    return clean_json({"version":"v1.0","engine_version":ENGINE_VERSION,"portfolio_policy_monitoring":policy_monitoring,"benchmark_governance":benchmark_governance,"active_risk_attribution":active_risk,"actual_portfolio_reconciliation":actual_reconciliation,"actual_portfolio_audit":actual_audit,"quality":quality,"point_in_time":pit,"brinson":brinson,"historical_brinson":historical_brinson,"total_return_attribution":total_return,"attribution_quality_gate":gate,"quality_diagnostics":qdiag,"cashflow_attribution":cashflow,"factor_risk_budget":risk_budget,"regime_factor_research":risk_research,"portfolio_risk":portfolio_risk,"currency_pnl_attribution":fx_pnl,"generated_at":datetime.now(timezone.utc).isoformat(),
+    from performance_decision_attribution import bridge_report,cashflow_report as decision_cashflow_report,trade_report
+    decision={}
+    for key,fn in (("nav_bridge",lambda:bridge_report(benchmark_governance,active_risk)),
+                   ("cash_flow",lambda:decision_cashflow_report(nav,tx,categories,pnl,actual_reconciliation)),
+                   ("trading",lambda:trade_report(nav,adjusted,market,pnl,close))):
+        try:decision[key]=fn()
+        except Exception as exc:decision[key]={"status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False}
+    return clean_json({"version":"v1.0","engine_version":ENGINE_VERSION,"decision_attribution":decision,"portfolio_policy_monitoring":policy_monitoring,"benchmark_governance":benchmark_governance,"active_risk_attribution":active_risk,"actual_portfolio_reconciliation":actual_reconciliation,"actual_portfolio_audit":actual_audit,"quality":quality,"point_in_time":pit,"brinson":brinson,"historical_brinson":historical_brinson,"total_return_attribution":total_return,"attribution_quality_gate":gate,"quality_diagnostics":qdiag,"cashflow_attribution":cashflow,"factor_risk_budget":risk_budget,"regime_factor_research":risk_research,"portfolio_risk":portfolio_risk,"currency_pnl_attribution":fx_pnl,"generated_at":datetime.now(timezone.utc).isoformat(),
         "nav_as_of":str(list(nav)[-1].date()),"ledger_count":len(tx),"history_count":len(nav),
         "pnl":pnl,"factor":factor,"rolling_factor":rolling,"execution_permission":False,
         "notes":["NAV and external flows are recorded data; per-asset P&L is reconstructed, not broker-certified.",
