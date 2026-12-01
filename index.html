@@ -1520,6 +1520,47 @@
                             </div>
                         </details>
                         <details class="research-module">
+                            <summary class="research-module-head"><span class="research-module-name">歷史覆蓋與標的資格<small>Historical Coverage &amp; Eligibility · v3.9.4</small></span><span class="research-state">{{ performanceAttribution?.portfolio_risk?.historical_eligibility?.status || '—' }}</span></summary>
+                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.portfolio_risk?.historical_eligibility">
+                                <p class="panel-subtitle">獨立研究：僅依已驗證上市日期排除訓練歷史不足的標的；未知缺價仍阻擋。不可與嚴格全標的折次直接比較。</p>
+                                <div class="text-xs">有效折 {{ performanceAttribution.portfolio_risk.historical_eligibility.valid_folds ?? '—' }} / {{ performanceAttribution.portfolio_risk.historical_eligibility.candidate_folds ?? '—' }}｜上市資格排除次數 {{ performanceAttribution.portfolio_risk.historical_eligibility.excluded_asset_occurrences ?? '—' }}｜{{ performanceAttribution.portfolio_risk.historical_eligibility.reason || '' }}</div>
+                                <div class="text-xs" v-for="(n,k) in performanceAttribution.portfolio_risk.historical_eligibility.issue_counts || {}" :key="k">{{ k }}：{{ n }}</div>
+                                <div class="text-xs" v-for="(r,k) in performanceAttribution.portfolio_risk.historical_eligibility.comparison || {}" :key="k">{{ k }}｜折次淨報酬中位數 {{ performancePct(r.median_fold_return_pct) }}｜相對買入持有 {{ r.median_excess_vs_buy_hold_pp?.toFixed(3) ?? '—' }} pp</div>
+                                <details class="text-xs"><summary>各折資格與缺價診斷（每折最多30筆）</summary>
+                                    <div v-for="f in performanceAttribution.portfolio_risk.historical_eligibility.folds || []" :key="f.signal_date" class="mb-2">
+                                        <strong>{{ f.signal_date }}｜{{ f.status }}｜{{ f.reason || '' }}</strong><div>{{ f.tickers.join(' / ') }}</div>
+                                        <div v-for="e in f.excluded" :key="e.ticker">{{ e.ticker }}｜上市 {{ e.listing_date }}｜需 {{ e.required_start }}｜{{ e.reason }}</div>
+                                        <div v-if="f.raw_inventory_warning">原始庫存：{{ f.raw_inventory_warning }}</div>
+                                        <div v-if="f.raw_membership_difference?.length">拆股調整前後差異：{{ f.raw_membership_difference.join(' / ') }}</div>
+                                        <div v-for="(e,i) in f.issues" :key="i">{{ e.ticker }}｜{{ e.date }}｜{{ e.code }}｜{{ e.expected_session || '' }}｜{{ e.source || '' }}</div>
+                                        <div>缺價總筆數 {{ f.missing_mark_count ?? '—' }}</div>
+                                    </div>
+                                </details>
+                            </div>
+                        </details>
+                        <details class="research-module">
+                            <summary class="research-module-head"><span class="research-module-name">延長樣本外與含息代理驗證<small>Extended OOS &amp; Total Return Proxy · v3.9.6</small></span><span class="research-state">{{ performanceAttribution?.portfolio_risk?.extended_oos?.status || '—' }}</span></summary>
+                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.portfolio_risk?.extended_oos">
+                                <p class="panel-subtitle">申請208週不代表實際覆蓋；不同訓練長度測試日期可能不同。含息代理為供應商調整收盤價，非正式總報酬，與實際 NAV 隔離。</p>
+                                <div class="text-xs">共同連續週 {{ performanceAttribution.portfolio_risk.extended_oos.common_weeks ?? '—' }} / {{ performanceAttribution.portfolio_risk.extended_oos.requested_weeks ?? 208 }}｜{{ performanceAttribution.portfolio_risk.extended_oos.reason || '' }}</div>
+                                <div class="text-xs" v-for="(n,k) in performanceAttribution.portfolio_risk.extended_oos.missing_by_ticker || {}" :key="k">{{ k }}｜缺 {{ n }} 週標記</div>
+                                <details class="text-xs" v-for="w in performanceAttribution.portfolio_risk.extended_oos.price_windows || []" :key="w.training_weeks">
+                                    <summary>{{ w.training_weeks }} 週訓練｜{{ w.status }}｜{{ w.start || '—' }} ～ {{ w.end || '—' }}｜樣本外 {{ w.evaluation_weeks ?? '—' }} 週</summary>
+                                    <div>最低 {{ w.required }}｜RMSE 至少 {{ w.rmse_required }} 個共同週｜{{ w.reason || '' }}</div>
+                                    <div v-for="(r,k) in w.aggregates || {}" :key="k">{{ k }}｜淨 {{ performancePct(r.net_return_pct) }}｜MDD {{ performancePct(r.max_drawdown_pct) }}｜RMSE {{ r.realized_budget_rmse_pp?.toFixed(3) ?? '—' }} pp</div>
+                                </details>
+                                <template v-if="performanceAttribution.portfolio_risk.extended_oos.matched_proxy">
+                                    <div class="text-xs">同標的同日期含息代理比較｜{{ performanceAttribution.portfolio_risk.extended_oos.matched_proxy.status }}｜共同週 {{ performanceAttribution.portfolio_risk.extended_oos.matched_proxy.common_weeks ?? '—' }}｜{{ performanceAttribution.portfolio_risk.extended_oos.matched_proxy.reason || '' }}</div>
+                                    <div class="text-xs" v-for="e in performanceAttribution.portfolio_risk.extended_oos.matched_proxy.excluded || []" :key="e.ticker">排除 {{ e.ticker }}｜{{ e.reason }}</div>
+                                    <details class="text-xs"><summary>代理資料來源</summary><div v-for="s in performanceAttribution.portfolio_risk.extended_oos.matched_proxy.sources || []" :key="s.ticker">{{ s.ticker }}｜{{ s.basis }}｜{{ s.available ? '有來源' : '缺來源' }}</div></details>
+                                    <details class="text-xs" v-for="w in performanceAttribution.portfolio_risk.extended_oos.matched_proxy.windows || []" :key="w.training_weeks">
+                                        <summary>{{ w.training_weeks }} 週訓練｜{{ w.status }}｜{{ w.start || '—' }} ～ {{ w.end || '—' }}</summary>
+                                        <div v-for="(r,k) in w.price || {}" :key="k">{{ k }}｜價格 {{ performancePct(r.net_return_pct) }}｜含息代理 {{ performancePct(w.adjusted_proxy?.[k]?.net_return_pct) }}</div><div>{{ w.reason || '' }}</div>
+                                    </details>
+                                </template>
+                            </div>
+                        </details>
+                        <details class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">市場狀態與因子預算<small>Regime-aware Optimization &amp; Factor Risk Budget · v3.1 / v3.2</small></span><span class="research-state" v-if="performanceAttribution?.regime_factor_research?.status">{{ performanceAttribution?.regime_factor_research?.status }}</span></summary>
                             <div class="research-module-body space-y-3">
                         

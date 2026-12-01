@@ -218,4 +218,61 @@ class ExecutionProjectionTests(unittest.TestCase):
                 self.assertGreaterEqual(a["cost_pct"],0)
         self.assertEqual(legacy["aggregates"]["buy_hold"]["net_return_pct"],projected["aggregates"]["buy_hold"]["net_return_pct"])
 
+class OOSCoverageTests(unittest.TestCase):
+    def test_verified_listing_not_first_quote(self):
+        from performance_oos_coverage import eligible_cohort
+        hs=[h("00981A",.5,"taiwan_equity","TWD"),h("OTHER",.5,"taiwan_equity","TWD")]
+        market={"assets":{"00981A":{"instrument_id":"00981A.TW","currency":"TWD"},
+                          "OTHER":{"instrument_id":"OTHER.TW","currency":"TWD","price":pd.Series([10],index=[pd.Timestamp("2026-01-01")])}}}
+        inc,exc=eligible_cohort(hs,market,pd.date_range("2025-01-01",periods=53,freq="7D"))
+        self.assertEqual([x["ticker"] for x in inc],["OTHER"])
+        self.assertEqual(exc[0]["listing_date"],"2025-05-27")
+        inc,exc=eligible_cohort(hs,market,pd.date_range("2025-06-01",periods=53,freq="7D"))
+        self.assertEqual(len(inc),2);self.assertEqual(exc,[])
+    def test_missing_test_mark_does_not_exclude(self):
+        from performance_oos_coverage import inspect_marks,latest_contiguous
+        hs=[h("A",1.)]
+        dates=pd.date_range("2024-01-05",periods=5,freq="7D")
+        def mocked(t,m,fx,d):
+            if d==dates[2]:raise ValueError("missing")
+            return 100+dates.get_loc(d)
+        with patch("performance_oos_coverage.mark",side_effect=mocked):
+            frame,issues,_=inspect_marks(hs,{"assets":{"A":{}},"fx":None},dates)
+        self.assertEqual(len(issues),1)
+        self.assertEqual(list(frame.columns),["A"])
+        self.assertEqual(len(latest_contiguous(frame)),1)
+    def test_adjusted_source_no_close_fallback(self):
+        from performance_oos_coverage import matched_proxy
+        ex={"holdings":[h("A",.5),h("FUND",.5,"taiwan_equity","TWD")]}
+        m={"assets":{"A":{"price":pd.Series([100.]),"adjusted_status":"UNAVAILABLE"},
+                     "FUND":{"fund":True}}}
+        r=matched_proxy(ex,m,pd.date_range("2024-01-05",periods=60,freq="7D"))
+        self.assertEqual(r["reason"],"ADJUSTED_SOURCE_UNAVAILABLE")
+        self.assertEqual(r["excluded"][0]["ticker"],"FUND")
+    def test_extended_104_insufficient_and_26_available(self):
+        from performance_oos_coverage import window_results
+        fixture=OOSTests();fixture.setUp()
+        rows=window_results(fixture.ex,fixture.r)
+        self.assertEqual([r["status"] for r in rows],["RESEARCH_ONLY","RESEARCH_ONLY","INSUFFICIENT_SAMPLE"])
+        self.assertEqual(rows[0]["rmse_required"],46)
+        self.assertGreaterEqual(rows[0]["evaluation_weeks"],20)
+        self.assertIsNotNone(rows[0]["aggregates"]["risk_budget"].get("realized_budget_rmse_pp"))
+    def test_matched_proxy_same_dates_and_separate_returns(self):
+        from performance_oos_coverage import matched_proxy
+        fixture=OOSTests();fixture.setUp()
+        dates=pd.date_range("2024-01-05",periods=58,freq="7D")
+        assets={}
+        for i,holding in enumerate(fixture.hs):
+            t=holding["ticker"]
+            if t=="__TWD_CASH__":continue
+            p=pd.Series(np.cumprod(1+fixture.r[t].iloc[:58].to_numpy()),index=dates)
+            assets[t]={"price":p,"adjusted_price":p*(1.001**np.arange(len(p))),
+                       "adjusted_status":"PROVIDER_ADJUSTED_PROXY"}
+        with patch("performance_oos_coverage.mark",side_effect=lambda t,m,fx,d:float(m["price"].loc[d])):
+            result=matched_proxy(fixture.ex,{"assets":assets,"fx":None},dates)
+        self.assertEqual(result["common_weeks"],57)
+        row=next(r for r in result["windows"] if r["training_weeks"]==52)
+        self.assertEqual(row["status"],"RESEARCH_ONLY")
+        self.assertNotEqual(row["price"]["buy_hold"]["net_return_pct"],row["adjusted_proxy"]["buy_hold"]["net_return_pct"])
+
 if __name__=="__main__":unittest.main()

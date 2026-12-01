@@ -255,6 +255,16 @@ def build_portfolio_risk(nav,tx,categories,market,captured,config=None,today=Non
         out["pit_universe_validation"]=validate_ledger_cohorts(ex,raw_ledger if raw_ledger is not None else tx,market,execution_mode="project")
     except Exception as exc:
         out["pit_universe_validation"]={"status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False}
+    from performance_oos_coverage import historical_eligibility,extended_validation
+    try:
+        out["historical_eligibility"]=historical_eligibility(ex,tx,market,
+            raw_ledger=raw_ledger)
+    except Exception as exc:
+        out["historical_eligibility"]={"status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False}
+    try:
+        out["extended_oos"]=extended_validation(ex,market)
+    except Exception as exc:
+        out["extended_oos"]={"status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False}
     # Keep scenarios useful even when weekly covariance history is insufficient.
     for s in config["scenarios"]:
         try:out["hypothetical"].append(hypothetical(ex,s))
