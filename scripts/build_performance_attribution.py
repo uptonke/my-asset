@@ -13,7 +13,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='v3.9.8a-verified-closure-execution-guard'
+ENGINE_VERSION='v3.9.8b-twse-closure-source-reconciliation'
 
 
 def number(x):

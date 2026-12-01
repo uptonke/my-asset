@@ -99,7 +99,14 @@ def week_returns(states,market,a,b):
             r=p1/p0-1
             if not math.isfinite(r) or r<=-1:raise ValueError("Invalid return")
             ret[t]=r
-        except Exception as exc:raise ValueError("HELD_MARK_MISSING: "+t+" "+str(b.date())) from exc
+        except Exception as exc:
+            detail=getattr(exc,"detail",{})
+            meta=market["assets"].get(t,{})
+            recovery=[r for r in meta.get("closure_recovery",[]) if r.get("date")==str(b.date())]
+            raise ValueError("HELD_MARK_MISSING: "+t+" "+str(b.date())+" | "+
+                str(detail.get("code",type(exc).__name__))+" | expected="+str(detail.get("expected_session","—"))+
+                " | last="+str(detail.get("last_on_or_before","—"))+" | "+str(exc)[:160]+
+                (" | recovery="+str(recovery)[:420] if recovery else "")) from exc
     return ret
 
 def advance_dynamic(s,ret,market,cost=0.):
@@ -144,6 +151,16 @@ def dynamic_oos(ex,tx,market,*,weeks=208,training_weeks=52):
             hs,train,excluded=eligible_at_signal(tx,market,dates[k-training_weeks:k+1])
             fold["eligible"]=[h["ticker"] for h in hs];fold["excluded"]=excluded
             cols=fold["eligible"];buckets={h["ticker"]:h["bucket"] for h in hs}
+            # Explain structural infeasibility without relaxing policy.
+            A,b,bounds,names=constraint_matrix(cols,buckets,POLICY)
+            upper=np.array([hi for _,hi in bounds])
+            lower=np.array([lo for lo,_ in bounds])
+            blockers=[]
+            for name,row,limit in zip(names,A,b):
+                best=float(np.where(row>=0,row*lower,row*upper).sum())
+                if best>limit+1e-7:blockers.append(name+" shortfall "+format((best-limit)*100,".3f")+" pp")
+            if upper.sum()<1.-1e-7:blockers.append("TOTAL_WEIGHT_CAPACITY shortfall "+format((1.-upper.sum())*100,".3f")+" pp")
+            if blockers:raise ValueError("INITIAL_POLICY_INFEASIBLE: "+"; ".join(blockers))
             initial=dict(zip(cols,map(float,initial_weights(cols,buckets))))
             if states is None:
                 states={m:state_for(initial) for m in METHODS}
