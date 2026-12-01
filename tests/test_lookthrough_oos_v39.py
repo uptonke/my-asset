@@ -467,4 +467,43 @@ class MatchedResearchTests(unittest.TestCase):
         self.assertAlmostEqual(w.sum(),1.)
         self.assertGreaterEqual(w[cols.index("GLDM")],.03-1e-7)
 
+class ObjectiveStatisticalTests(unittest.TestCase):
+    def test_objective_projection_never_worsens_l1_or_cap(self):
+        from performance_matched_research import proxy_holdings
+        from performance_objective_execution import objective_transition
+        from performance_dynamic_oos import signal_target
+        from performance_oos_risk_budget import initial_weights
+        from performance_currency_rebalance import GROUPS
+        hs=proxy_holdings();cols=[h["ticker"] for h in hs];b={h["ticker"]:h["bucket"] for h in hs}
+        before=dict(zip(cols,map(float,initial_weights(cols,b))))
+        market={"assets":{t:{"bucket":g} for t,g in b.items()}}
+        train=pd.DataFrame(np.random.default_rng(71).normal(0,.03,(52,len(cols))),columns=cols)
+        train["__TWD_CASH__"]=0.
+        budget=np.array([.4,.2,.15,.15,.1]);rates={g:10 for g in GROUPS}
+        for method in ("risk_budget","minimum_variance"):
+            target=signal_target(hs,train,method,budget)
+            w,status,d,cost,turn=objective_transition({"weights":before},target,market,.05,rates,train,method,budget)
+            self.assertIsNotNone(w);self.assertLessEqual(turn,.05+1e-7)
+            self.assertAlmostEqual(sum(w.values()),1.)
+            if "executed_objective" in d:self.assertLessEqual(d["executed_objective"],d["l1_objective"]+1e-10)
+    def test_paired_bridge_and_bootstrap(self):
+        from performance_statistical_research import bootstrap_pair,risk_bridge
+        rng=np.random.default_rng(4);budget=np.array([.4,.2,.15,.15,.1])
+        z=rng.normal(0,.01,(80,5))
+        a=[{"net":float(v.sum()),"gross":float(v.sum()),"groups":v.tolist(),
+            "phase":"holding","signal":budget.tolist(),"execution":budget.tolist(),"drift":budget.tolist()} for v in z]
+        b=[{**r,"net":r["net"]+.001} for r in a];b[0]={**b[0],"drift":None}
+        r=risk_bridge(a,b,budget)
+        self.assertEqual(r["phases"]["all"]["paired_weeks"],79)
+        self.assertAlmostEqual(r["phases"]["all"]["objective"]["identity_error_pp"],0.)
+        x=bootstrap_pair(a,b,budget,draws=100)
+        self.assertEqual(x,bootstrap_pair(a,b,budget,draws=100))
+        self.assertGreater(x["return_delta_pp"],0);self.assertAlmostEqual(x["rmse_delta_pp"],0.)
+        self.assertEqual(bootstrap_pair(a[:20],b[:20],budget)["status"],"INSUFFICIENT_SAMPLE")
+    def test_pair_rejects_mismatched_dates(self):
+        from performance_statistical_research import aligned
+        a={"start":"2026-01-02","initial_weights":{"A":1.},"weekly_detail":{"buy_hold":[{"date":"2026-01-09"}]}}
+        b={**a,"weekly_detail":{"buy_hold":[{"date":"2026-01-16"}]}}
+        with self.assertRaises(ValueError):aligned(a,b,"buy_hold")
+
 if __name__=="__main__":unittest.main()

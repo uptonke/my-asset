@@ -1609,6 +1609,28 @@
                             </div>
                         </details>
                         <details class="research-module">
+                            <summary class="research-module-head"><span class="research-module-name">目標保留執行與統計穩健性<small>Objective Execution / Matched Risk / Statistical Robustness · v3.10.4–6</small></span></summary>
+                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.portfolio_risk?.matched_research">
+                                <p class="panel-subtitle">52週訓練；同日期、初始權重與共同市場日曆。凍結訊號協方差，維持10%換手及政策限制。Bootstrap為歷史條件式區間。</p>
+                                <template v-for="(r,k) in {ledger:performanceAttribution.portfolio_risk.matched_research.objective_ledger,policy:performanceAttribution.portfolio_risk.matched_research.objective_policy}" :key="k">
+                                    <details v-if="r" class="text-xs"><summary>{{ k }}｜{{ r.status }}｜{{ r.comparison?.evaluation_weeks ?? '—' }} 週</summary>
+                                        <div>{{ r.reason || '' }}</div>
+                                        <div v-for="(v,p) in r.comparison?.comparison || {}" :key="p"><strong>{{ p }}</strong><div v-for="(m,n) in v" :key="n">{{ n }}｜淨 {{ performancePct(m.net_return_pct) }}｜MDD {{ performancePct(m.max_drawdown_pct) }}</div></div>
+                                        <details v-for="(v,m) in r.paired?.methods || {}" :key="m"><summary>{{ m }}｜目標投影相對 L1 {{ performancePct(v.net_delta_pp) }} pp｜{{ v.weeks }} 週</summary>
+                                            <div v-for="(q,phase) in v.risk_bridge?.phases || {}" :key="phase">{{ phase }}｜配對 {{ q.paired_weeks }} 週｜{{ q.status }}｜L1 RMSE {{ q.l1?.rmse_pp?.toFixed(3) ?? '—' }}｜Objective RMSE {{ q.objective?.rmse_pp?.toFixed(3) ?? '—' }} pp
+                                                <template v-if="phase==='all' && q.objective"><div v-for="g in q.objective.groups" :key="g.bucket">{{ g.bucket }}｜訊號 {{ g.signal_gap_pp.toFixed(3) }}｜執行 {{ g.execution_gap_pp.toFixed(3) }}｜漂移 {{ g.drift_gap_pp.toFixed(3) }}｜實現殘差 {{ g.realization_residual_pp.toFixed(3) }} pp</div></template>
+                                            </div>
+                                            <div v-for="(q,label) in {vs_l1:v.objective_vs_l1,vs_buy_hold:v.objective_vs_buy_hold}" :key="label">{{ label }}｜{{ q.status }}｜報酬差 {{ performancePct(q.return_delta_pp) }} pp｜RMSE差 {{ q.rmse_delta_pp?.toFixed(3) ?? '—' }} pp
+                                                <div v-for="b in q.blocks" :key="b.block_weeks">{{ b.block_weeks }}週區塊｜報酬差95% CI {{ b.return_delta_ci95_pp.map(x=>x.toFixed(2)).join(' ～ ') }}｜RMSE差95% CI {{ b.rmse_delta_ci95_pp?.map(x=>x.toFixed(3)).join(' ～ ') || '—' }} pp</div>
+                                            </div>
+                                            <div v-for="(q,label) in v.regimes_vs_buy_hold || {}" :key="label">{{ label }}｜{{ q.weeks }} 週｜平均週超額 {{ performancePct(q.mean_weekly_excess_pp) }} pp</div>
+                                        </details>
+                                        <details><summary>執行目標診斷</summary><div v-for="f in r.runs?.objective?.folds || []" :key="f.signal_date"><strong>{{ f.signal_date }}</strong><div v-for="(m,n) in f.methods" :key="n">{{ n }}｜{{ m.status }}｜L1 {{ m.l1_objective?.toExponential(3) ?? '—' }} → {{ m.executed_objective?.toExponential(3) ?? '—' }}｜{{ m.objective_fallback_reason || '' }}</div></div></details>
+                                    </details>
+                                </template>
+                            </div>
+                        </details>
+                        <details class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">市場狀態與因子預算<small>Regime-aware Optimization &amp; Factor Risk Budget · v3.1 / v3.2</small></span><span class="research-state" v-if="performanceAttribution?.regime_factor_research?.status">{{ performanceAttribution?.regime_factor_research?.status }}</span></summary>
                             <div class="research-module-body space-y-3">
                         
