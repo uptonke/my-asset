@@ -159,6 +159,13 @@
 
 </header>
     <aside class="terminal-sidebar" aria-label="工作台導覽">
+      <div class="terminal-mobile-nav">
+        <label for="terminal-mobile-view">工作台頁面</label>
+        <select id="terminal-mobile-view" :value="currentTab==='analytics' ? 'analytics:'+analyticsViewMode : currentTab" @change="if ($event.target.value.startsWith('analytics:')) { analyticsViewMode=$event.target.value.split(':')[1]; goToTab('analytics'); } else { goToTab($event.target.value); }">
+          <optgroup label="投資管理"><option value="summary">總覽 Overview</option><option value="performance">績效 Performance</option><option value="risk-attribution">主動風險 Active risk</option><option value="allocation-policy">配置與政策 Allocation</option><option value="decision-attribution">決策歸因 Decision</option><option value="governance">稽核與治理 Governance</option></optgroup>
+          <optgroup label="分析與工具"><option value="monitor">即時監控</option><option value="holdings">庫存</option><option value="advanced">市場分析</option><option value="analytics:risk">風控工具</option><option value="analytics:optimizer">最佳化</option><option value="ledger">記帳</option></optgroup>
+        </select>
+      </div>
       <nav class="terminal-navigation" aria-label="主要頁面">
         <div class="terminal-nav-label">投資管理</div>
         <button type="button" class="terminal-nav-button" @click="goToTab('summary')" :aria-current="currentTab==='summary' ? 'page' : null" :class="{ 'is-current': currentTab==='summary' }"><i class="fas fa-house" aria-hidden="true"></i><span>總覽<small>Overview</small></span></button>
