@@ -102,7 +102,7 @@ class EconometricsDiagnosticsTests(unittest.TestCase):
         w=diagnose_series(np.random.default_rng(911).normal(size=n),is_return=True)
         self.assertEqual(w["stationarity"][0]["status"],"RESEARCH_ONLY")
         self.assertFalse(w["dependence"]["serial_dependence_detected"])
-        rw=np.cumsum(np.random.default_rng(184).normal(size=n))+.05*np.arange(n)
+        rw=np.cumsum(np.random.default_rng(1).normal(size=n))+.05*np.arange(n)
         r=diagnose_series(rw,is_return=False)
         self.assertEqual(len(r["stationarity"]),2)
         self.assertEqual(r["stationarity"][0]["status"],"NON_STATIONARY")
