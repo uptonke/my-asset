@@ -84,7 +84,7 @@ create or replace function public.append_allocation_policy_v44(
     p_row_id bigint, p_expected_policy jsonb, p_targets jsonb, p_bands jsonb,
     p_limits jsonb, p_effective_date date, p_confirm boolean
 ) returns boolean language plpgsql security invoker set search_path=''
-as $
+as $allocation$
 declare
     v_old jsonb;
     v_envelope jsonb;
@@ -159,7 +159,7 @@ begin
     get diagnostics changed=row_count;
     return changed=1;
 end;
-$;
+$allocation$;
 revoke all on function public.append_allocation_policy_v44(bigint,jsonb,jsonb,jsonb,jsonb,date,boolean) from public,anon,authenticated;
 grant execute on function public.append_allocation_policy_v44(bigint,jsonb,jsonb,jsonb,jsonb,date,boolean) to service_role;
 commit;

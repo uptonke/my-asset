@@ -501,6 +501,148 @@ ${JSON.stringify(payload, null, 2)}
         function performanceTone(x) {
             return typeof x === 'number' && x > 0 ? 'text-emerald-300' : typeof x === 'number' && x < 0 ? 'text-red-300' : 'text-gray-300';
         }
+
+        // v4.7: drafts are local; approvals use a server-authorized, append-only RPC.
+        const policyBuckets = [
+            {key:'global_equity',label:'全球股票',proxy:'VT'},
+            {key:'taiwan_equity',label:'台灣股票',proxy:'0050.TW'},
+            {key:'cash',label:'現金類資產',proxy:'BOXX'},
+            {key:'gold',label:'黃金',proxy:'GLDM'},
+            {key:'crypto',label:'加密貨幣',proxy:'BTC-USD'}
+        ];
+        const policyLimitFields = [
+            {key:'max_crypto_risk_share_pct',label:'加密貨幣風險貢獻上限'},
+            {key:'max_usd_weight_pct',label:'美元計價資產上限'},
+            {key:'max_single_holding_pct',label:'單一直接非台幣現金持倉上限'},
+            {key:'max_unmapped_pct',label:'未穿透資產權重上限'}
+        ];
+        const policyConsole = ref(null);
+        const policyBusy = ref(false);
+        const policyError = ref('');
+        const policyNotice = ref('');
+        const policyDraft = ref(null);
+        const policyPreview = ref(null);
+        const policyConfirmed = ref(false);
+        const policyHistory = computed(() => {
+            const p=policyConsole.value?.policy;
+            return {
+                benchmark:Array.isArray(p?.versions) ? p.versions : p?.approved===true ? [p] : [],
+                allocation:Array.isArray(p?.allocation_versions) ? p.allocation_versions : []
+            };
+        });
+        function policyPctInput(x) {
+            return typeof x==='number' && Number.isFinite(x) ? String(Number((x*100).toFixed(8))) : '';
+        }
+        function policyBuildPayload(draft, today, lastDate) {
+            if (!draft || !['benchmark','allocation'].includes(draft.kind)) throw new Error('請先建立草案');
+            const date = String(draft.effective || '');
+            const dateObj = new Date(date+'T00:00:00Z');
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(dateObj.getTime()) || dateObj.toISOString().slice(0,10)!==date ||
+                !today || date<=today || (lastDate && date<=lastDate)) throw new Error('生效日必須晚於台北今日及同類上一版本');
+            const keys=['global_equity','taiwan_equity','cash','gold','crypto'];
+            const limitKeys=['max_crypto_risk_share_pct','max_usd_weight_pct','max_single_holding_pct','max_unmapped_pct'];
+            const pct = (x,label) => {
+                const raw=String(x ?? '').trim();
+                if (!raw || !/^\d+(\.\d{1,8})?$/.test(raw) || !Number.isFinite(Number(raw)) || Number(raw)<0 || Number(raw)>100)
+                    throw new Error(label+'：須為 0–100 的百分比');
+                return Number(raw);
+            };
+            const weights={},bands={},limits={};
+            let total=0;
+            for (const k of keys) {
+                const n=pct(draft.weights?.[k],k);
+                weights[k]=n/100; total+=n;
+                if (draft.kind==='allocation') {
+                    const lo=pct(draft.bands?.[k]?.min,k+' 下限');
+                    const hi=pct(draft.bands?.[k]?.max,k+' 上限');
+                    if(lo>n||n>hi)throw new Error(k+'：目標必須在上下限內');
+                    bands[k]={min:lo/100,max:hi/100};
+                }
+            }
+            if(Math.abs(total-100)>1e-7)throw new Error('目標權重合計必須為 100%');
+            if(draft.kind==='allocation') for(const k of limitKeys) {
+                const raw=String(draft.limits?.[k]??'').trim();
+                if(raw!=='') limits[k]=pct(raw,k);
+            }
+            return {p_kind:draft.kind,p_weights:weights,p_bands:bands,p_limits:limits,p_effective_date:date};
+        }
+        const policyTotal = computed(() => {
+            const d=policyDraft.value;
+            if(!d)return 0;
+            return policyBuckets.reduce((n,b)=>n+(Number(d.weights[b.key])||0),0);
+        });
+        const policyValidation = computed(() => {
+            const d=policyDraft.value;
+            if(!d||!policyConsole.value)return {error:'請先載入政策及建立草案'};
+            try {
+                const versions=policyHistory.value[d.kind]||[];
+                return {payload:policyBuildPayload(d,policyConsole.value.server_today,versions.at(-1)?.effective_date)};
+            } catch(e) {return {error:e.message};}
+        });
+        async function policyLoad() {
+            if(policyBusy.value||!isLoggedIn.value)return;
+            policyBusy.value=true;policyError.value='';policyDraft.value=null;policyPreview.value=null;policyConfirmed.value=false;
+            policyConsole.value=null;
+            try {
+                const {data,error}=await supabase.rpc('get_policy_console_v47');
+                if(error)throw error;
+                if(!data||typeof data.server_today!=='string')throw new Error('Invalid policy response');
+                policyConsole.value=data;
+                // A published report has its own date; do not substitute current policy for historical data.
+                if(!data.report_engine)performanceAttribution.value=null;
+            } catch(e) {policyError.value='無法讀取政策：'+(e?.message||'請檢查 v4.7 SQL 安裝及帳號授權');}
+            finally{policyBusy.value=false;}
+        }
+        function policyNewDraft(kind) {
+            if(policyBusy.value||!policyConsole.value||!['benchmark','allocation'].includes(kind))return;
+            const last=policyHistory.value[kind].at(-1);
+            const weights={},bands={},limits={};
+            for(const b of policyBuckets) {
+                weights[b.key]=policyPctInput((kind==='benchmark'?last?.weights:last?.targets)?.[b.key]);
+                bands[b.key]={min:policyPctInput(last?.bands?.[b.key]?.min),max:policyPctInput(last?.bands?.[b.key]?.max)};
+            }
+            for(const l of policyLimitFields)limits[l.key]=last?.limits?.[l.key]??'';
+            policyDraft.value={kind,weights,bands,limits,effective:''};
+            policyNotice.value='';policyError.value='';
+        }
+        function policyCopyResearch() {
+            if(!policyDraft.value||policyBusy.value)return;
+            // Explicit draft-only convenience; no implied approval, no inferred bands/limits.
+            Object.assign(policyDraft.value.weights,{global_equity:'60',taiwan_equity:'20',cash:'10',gold:'5',crypto:'5'});
+        }
+        watch(policyDraft,()=>{policyPreview.value=null;policyConfirmed.value=false;},{deep:true,flush:'sync'});
+        function policyPrepare() {
+            if(policyBusy.value||!policyValidation.value.payload)return;
+            policyPreview.value=JSON.parse(JSON.stringify({
+                ...policyValidation.value.payload,
+                p_expected_policy:policyConsole.value.policy??null
+            }));
+            policyConfirmed.value=false;policyError.value='';
+        }
+        async function policyApprove() {
+            if(policyBusy.value||!policyPreview.value||!policyConfirmed.value||!policyValidation.value.payload)return;
+            const preview=JSON.parse(JSON.stringify(policyPreview.value));
+            const current={...policyValidation.value.payload,p_expected_policy:policyConsole.value.policy??null};
+            if(JSON.stringify(preview)!==JSON.stringify(current)){policyPreview.value=null;policyConfirmed.value=false;return;}
+            if(!window.confirm('確認批准此新版本？歷史政策不會覆寫；生效日 '+preview.p_effective_date))return;
+            policyBusy.value=true;policyError.value='';policyNotice.value='';
+            let approved=false;
+            try {
+                const {data,error}=await supabase.rpc('approve_policy_v47',{...preview,p_confirm:true});
+                if(error)throw error;
+                if(data!==true)throw new Error('政策已在其他視窗變更，請重新載入後確認');
+                approved=true;
+                performanceAttribution.value=null;
+                policyConsole.value=null;policyDraft.value=null;policyPreview.value=null;policyConfirmed.value=false;
+                policyNotice.value='新版本已批准；請重新生成私人報告。生效仍取決於 NAV 日期。';
+            } catch(e) {policyError.value='批准未確認：'+(e?.message||'請重新讀取政策確認是否已寫入');policyPreview.value=null;policyConfirmed.value=false;}
+            finally{policyBusy.value=false;}
+            if(approved)await policyLoad();
+        }
+        watch([isLoggedIn,currentTab],([logged,tab])=>{
+            if(logged&&tab==='allocation-policy'&&!policyConsole.value&&!policyBusy.value)policyLoad();
+        });
+
         const cloudBaselineHadPortfolioData = ref(false);
 
         const checkAuth = async () => {
@@ -8051,6 +8193,7 @@ chartCML.data.datasets = [
         return {
             filteredHoldingsGroups, holdingsVisibleStats, analyticsViewMode, holdingsActionFilter, holdingsViewOptions, holdingsActionSummary, goToTab, historyIntegrityRisk, historyIntegrityBadge, alertCenterItems, alertCenterSections, tradeBufferBasePct, tradeBufferPresets, tradeBufferProfile, applyTradeBuffer, nudgeTradeBuffer, rebalanceCockpitRows, rebalanceCockpitBuckets, tradeBufferSummary, rebalancePostTradeEstimate, txPreview,
             currentTab, showHistoryModal, isUpdating,
+            policyBuckets, policyLimitFields, policyConsole, policyBusy, policyError, policyNotice, policyDraft, policyPreview, policyConfirmed, policyHistory, policyTotal, policyValidation, policyLoad, policyNewDraft, policyCopyResearch, policyPrepare, policyApprove,
             transactions, groupedHoldings, filteredGroupedHoldings, categoryTotals, riskTotals, portfolioStats,
             totalStockValueTwd, totalStockCostTwd, totalStockUnrealizedPL, totalStockReturnRate,
             reversedTransactions, txForm, historyForm, riskParams, stats, exchangeRate,

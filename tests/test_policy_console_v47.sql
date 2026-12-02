@@ -1,0 +1,101 @@
+\set ON_ERROR_STOP on
+-- Disposable PostgreSQL only. No production credentials or data.
+create role anon nologin;
+create role authenticated nologin;
+create role service_role nologin;
+create schema auth;
+create table auth.users(id uuid primary key);
+create function auth.uid() returns uuid language sql stable
+as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+insert into auth.users values ('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222');
+create table public.portfolio_db(
+  id bigint primary key, ledger_data jsonb, history_data jsonb
+);
+insert into public.portfolio_db values (1,'[]','[]');
+grant select,insert,update,delete on public.portfolio_db to authenticated,anon,service_role;
+\ir ../sql/performance_attribution.sql
+\ir ../sql/attribution_policy_v27.sql
+\ir ../sql/portfolio_policy_monitoring_v44.sql
+\ir ../sql/policy_console_v47.sql
+-- Migration is idempotent and never authorizes a user or approves anything.
+\ir ../sql/policy_console_v47.sql
+do $test$
+begin
+  if exists(select 1 from policy_admin_private.approvers) then raise exception 'Unexpected authorization'; end if;
+  if (select attribution_benchmark_policy from public.portfolio_db where id=1) is not null then raise exception 'Unexpected policy'; end if;
+  if has_function_privilege('anon','public.approve_policy_v47(text,jsonb,jsonb,jsonb,jsonb,date,boolean)','execute') then raise exception 'Anon can approve'; end if;
+  if has_function_privilege('authenticated','public.append_allocation_policy_v44(bigint,jsonb,jsonb,jsonb,jsonb,date,boolean)','execute') then raise exception 'Underlying RPC exposed'; end if;
+end;
+$test$;
+insert into policy_admin_private.approvers(user_id) values ('11111111-1111-4111-8111-111111111111');
+update public.portfolio_db set performance_attribution='{"engine_version":"test"}' where id=1;
+set role authenticated;
+set request.jwt.claim.sub='22222222-2222-4222-8222-222222222222';
+do $test$
+begin
+  begin
+    perform public.get_policy_console_v47();
+    raise exception 'Unauthorized read succeeded';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.approve_policy_v47('benchmark',null,'{}','{}','{}',current_date+2,true);
+    raise exception 'Unauthorized approval succeeded';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.portfolio_db set attribution_benchmark_policy='{}' where id=1;
+    raise exception 'Direct policy update succeeded';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    delete from public.portfolio_db where id=1;
+    raise exception 'Direct policy deletion succeeded';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.portfolio_db(id,attribution_benchmark_policy) values (2,'{}');
+    raise exception 'Direct insert succeeded';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$test$;
+set request.jwt.claim.sub='11111111-1111-4111-8111-111111111111';
+do $test$
+declare
+  p jsonb;
+  first_policy jsonb;
+  w jsonb := '{"global_equity":0.6,"taiwan_equity":0.2,"cash":0.1,"gold":0.05,"crypto":0.05}';
+  b jsonb := '{"global_equity":{"min":0.5,"max":0.7},"taiwan_equity":{"min":0.1,"max":0.3},"cash":{"min":0.05,"max":0.2},"gold":{"min":0,"max":0.1},"crypto":{"min":0,"max":0.1}}';
+  d date := (clock_timestamp() at time zone 'Asia/Taipei')::date+2;
+begin
+  if public.get_policy_console_v47()->'policy' is distinct from 'null'::jsonb then raise exception 'Initial policy not empty'; end if;
+  begin
+    perform public.approve_policy_v47('benchmark',null,w,'{}','{}',d,false);
+    raise exception 'Missing confirmation accepted' using errcode='XX000';
+  exception when raise_exception then null;
+  end;
+  if public.approve_policy_v47('benchmark',null,w,'{}','{}',d,true) is distinct from true then raise exception 'Approval failed'; end if;
+  p:=public.get_policy_console_v47()->'policy';
+  first_policy:=p->'versions'->0;
+  if public.approve_policy_v47('allocation',null,w,b,'{}',d,true) is distinct from false then raise exception 'Stale CAS accepted'; end if;
+  if public.approve_policy_v47('allocation',p,w,b,'{"max_usd_weight_pct":80}',d,true) is distinct from true then raise exception 'Allocation approval failed'; end if;
+  p:=public.get_policy_console_v47()->'policy';
+  if p->'versions'->0 is distinct from first_policy or jsonb_array_length(p->'allocation_versions')<>1 then raise exception 'History lost'; end if;
+  if public.approve_policy_v47('benchmark',p,w,'{}','{}',d+1,true) is distinct from true then raise exception 'Append failed'; end if;
+  p:=public.get_policy_console_v47()->'policy';
+  if jsonb_array_length(p->'versions')<>2 or p->'versions'->0 is distinct from first_policy or jsonb_array_length(p->'allocation_versions')<>1 then raise exception 'History lost after append'; end if;
+  if (select performance_attribution from public.portfolio_db where id=1) is not null then raise exception 'Report not invalidated'; end if;
+  begin
+    update public.portfolio_db set attribution_benchmark_policy=null where id=1;
+    raise exception 'Direct overwrite accepted';
+  exception when insufficient_privilege then null;
+  end;
+  -- Existing app-style upsert (no policy field) still works and preserves history.
+  insert into public.portfolio_db(id,ledger_data,history_data) values(1,'[1]','[]')
+  on conflict(id) do update set ledger_data=excluded.ledger_data,history_data=excluded.history_data;
+  if (select attribution_benchmark_policy from public.portfolio_db where id=1) is distinct from p then raise exception 'Upsert damaged policy'; end if;
+end;
+$test$;
+reset role;
+select 'Policy RPC integration passed' as result;

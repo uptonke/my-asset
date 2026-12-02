@@ -271,3 +271,28 @@ html,body,#app.terminal-bbg {font-size:13px!important}
   .terminal-bbg .terminal-research-page .research-module-head {min-height:44px}
   .terminal-bbg .management-metrics .research-metric>strong {font-size:15px!important}
 }
+
+/* v4.7 policy console: Bloomberg terminal density, touch-safe inputs. */
+.terminal-bbg .policy-console {display:grid;gap:8px;padding:10px;border:1px solid #3b3b3b;border-top:2px solid #ffab40;background:#0b0b0b;min-width:0}
+.policy-console-head,.policy-actions {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.policy-console-head h3,.policy-console h4,.policy-console h5 {color:#ffab40!important;font-size:13px!important;margin:0}
+.policy-console-head p {font-size:11px!important;color:#a5a5a5}
+.policy-actions {justify-content:flex-start}
+.policy-report-status,.policy-draft,.policy-preview,.policy-history {display:grid;gap:7px;padding:8px;border:1px solid #383838;min-width:0;overflow-wrap:anywhere}
+.policy-report-status {font-size:11px;color:#bfbfbf}
+.policy-report-status a {color:#ffab40;text-decoration:underline}
+.policy-fieldset {display:grid;gap:3px;min-width:0;border:0;margin:0;padding:0}
+.policy-edit-row {display:grid;grid-template-columns:minmax(72px,1.35fr) repeat(3,minmax(0,1fr));gap:4px;align-items:center;font-size:12px}
+.policy-benchmark-row {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.policy-edit-labels {color:#ffab40;font-size:11px}
+.policy-edit-row small {display:block;color:#a5a5a5;font:10px var(--font-number)}
+.policy-console input:not([type=checkbox]) {min-width:0;width:100%;min-height:36px;padding:5px;border:1px solid #555;background:#101010;color:#eee;border-radius:0;font-size:16px!important;font-variant-numeric:tabular-nums}
+.policy-console input:disabled,.policy-console button:disabled {opacity:.45;cursor:not-allowed}
+.policy-total {color:#ffab40;text-align:right;padding:5px;font:12px var(--font-number)}
+.policy-limit-row,.policy-preview-line {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;font-size:12px;padding:3px 0;border-bottom:1px solid #282828}
+.policy-preview-line>span:last-child {text-align:right;font-variant-numeric:tabular-nums}
+.policy-confirm {display:flex;align-items:center;gap:8px;font-size:12px;min-height:44px}
+.policy-confirm input {width:18px;height:18px;flex:none;accent-color:#ffab40}
+.policy-history-item {border:1px solid #383838;padding:5px;font-size:12px}
+.policy-history-item summary {cursor:pointer;color:#ffb45c;overflow-wrap:anywhere}
+@media(max-width:640px){.policy-console input:not([type=checkbox]){min-height:44px}.policy-console .terminal-secondary-button{min-height:44px}.policy-edit-row{gap:3px;font-size:11px}.policy-console{padding:7px}}
