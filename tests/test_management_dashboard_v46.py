@@ -86,11 +86,13 @@ class ManagementDashboardTests(unittest.TestCase):
             "performanceAttribution?.decision_attribution?.nav_bridge?.status",
             "performanceAttribution?.decision_attribution?.cash_flow?.status",
             "performanceAttribution?.decision_attribution?.trading?.status",
-            "performanceAttribution?.benchmark_governance?.active_policy?.version_id",
-            "performanceAttribution?.portfolio_policy_monitoring?.active_policy?.version_id",
+            "policyDisplayStatus(performanceAttribution?.benchmark_governance)",
+            "policyDisplayStatus(performanceAttribution?.portfolio_policy_monitoring)",
             'v-model="performanceAttributionPeriod"',
         ):
             self.assertIn(field, overview)
+        self.assertIsNotNone(overview_node.find("div", attrs={"v-if": "performanceAttribution.benchmark_governance && !performanceAttribution.benchmark_governance.active_policy"}))
+        self.assertIsNotNone(overview_node.find("div", attrs={"v-if": "performanceAttribution.portfolio_policy_monitoring && !performanceAttribution.portfolio_policy_monitoring.active_policy"}))
         self.assertIn("尚無有效私人報告", overview)
         self.assertIn("研究基準結果不代表正式超額報酬", overview)
         self.assertIn("非精確 TWR", overview)
