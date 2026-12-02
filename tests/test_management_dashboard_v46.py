@@ -147,7 +147,7 @@ class ManagementDashboardTests(unittest.TestCase):
             self.assertTrue(any(action in b.get("@click", "") for b in header.find_all("button")))
 
     def test_responsive_styles_and_accessibility(self):
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/96-terminal-redesign.css?v=470-policy"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/96-terminal-redesign.css?v=navy-palette-1"))
         for token in (".terminal-sidebar", ".terminal-mobile-nav", ".terminal-hero",
                       "grid-template-columns:var(--workbench-sidebar) minmax(0,1fr)",
                       "@media(max-width:1023px)", ":focus-visible"):
@@ -161,8 +161,13 @@ class ManagementDashboardTests(unittest.TestCase):
         codes = [n.get_text(strip=True) for n in shell.select(".terminal-function-code")]
         self.assertEqual(codes, ["PORT", "PERF", "RISK", "ALOC", "ATTR", "AUDT",
                                  "MON", "HOLD", "MKT", "RCTL", "OPT", "LEDG"])
-        self.assertIn("--workbench-accent:#ffab40", self.css)
-        self.assertIn("--terminal-bg-0:#050505", self.css)
+        self.assertIn("--workbench-accent:#d9ad57", self.css)
+        self.assertIn("--terminal-bg-0:#070b13", self.css)
+        self.assertIn("--terminal-bg-1:#0f1829", self.css)
+        self.assertIn("--terminal-border:#293548", self.css)
+        self.assertIn("color:#39b6e4!important", self.css)
+        self.assertIn(".terminal-hero-stat>strong.text-red-400", self.css)
+        self.assertIn(".terminal-hero-stat>strong.text-green-400", self.css)
         self.assertIn("border-radius:0!important", self.css)
         self.assertIn("assets/js/app.bundle.js?v=terminal-econometrics-v11", self.html)
         source = (ROOT / "assets/js/src/app.bundle.source.js").read_text(encoding="utf-8")
