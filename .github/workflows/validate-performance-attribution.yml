@@ -21,6 +21,8 @@ on:
       - 'scripts/performance_decision_attribution.py'
       - 'scripts/performance_production_diagnostics.py'
       - 'scripts/econometrics_*.py'
+      - 'sql/econometrics_market_vintages_v103.sql'
+      - 'tests/test_econometrics_archive_v103.sql'
       - 'tests/test_econometrics_v11.py'
       - 'schemas/econometrics/**'
       - 'tests/test_production_diagnostics_v48.py'
@@ -223,6 +225,10 @@ jobs:
         env:
           PGPASSWORD: isolated_ci_test
         run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/test_policy_console_v47.sql
+      - name: Econometrics private archive integration (disposable database)
+        env:
+          PGPASSWORD: isolated_ci_test
+        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/test_econometrics_archive_v103.sql
 
   vea-live-probe:
     if: github.event_name == 'pull_request' && github.head_ref == 'research/v3.8.7-vanguard-dedup'
