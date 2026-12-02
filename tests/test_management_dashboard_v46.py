@@ -122,9 +122,27 @@ class ManagementDashboardTests(unittest.TestCase):
         for action in ("fetchPrices", "handleLogout"):
             self.assertIsNotNone(header.find("button", attrs={"@click": action}))
         self.assertIsNotNone(header.find("input", attrs={"@change": "importData"}))
-        for attr, val in (("v-model.number", "exchangeRate"), ("v-model", "sheetUrl"),
-                          ("@change", "applyLiquidityBuffer($event.target.value)")):
-            self.assertIsNotNone(header.select_one(".terminal-settings").find("input", attrs={attr: val}))
+        settings = header.select_one("section.terminal-settings-strip")
+        self.assertIsNotNone(settings)
+        self.assertIsNone(settings.find_parent("details"))
+        self.assertFalse(settings.has_attr("hidden"))
+        for field_id, key, input_type in (
+            ("terminal-fx", "exchangeRate", "number"),
+            ("terminal-buffer", "liquidityBufferRatio", "number"),
+            ("terminal-sheet", "sheetUrl", "url"),
+        ):
+            inputs = header.find_all("input", id=field_id)
+            self.assertEqual(len(inputs), 1, field_id)
+            field = settings.find("input", id=field_id)
+            self.assertIsNotNone(field, field_id)
+            self.assertEqual(field[":value"], key)
+            self.assertEqual(field["@change"], f"commitTerminalSetting('{key}', $event.target)")
+            self.assertEqual(field["type"], input_type)
+            self.assertIsNotNone(settings.find("label", attrs={"for": field_id}))
+            self.assertFalse(field.has_attr("disabled"))
+        self.assertEqual(settings.find("input", id="terminal-buffer")["min"], "0")
+        self.assertEqual(settings.find("input", id="terminal-buffer")["max"], "80")
+        self.assertEqual(settings.find("input", id="terminal-buffer")["step"], "1")
         for action in ("exportAiPortfolioJson", "exportPortfolioPdf", "exportHoldingsCsv", "exportAll"):
             self.assertTrue(any(action in b.get("@click", "") for b in header.find_all("button")))
 
