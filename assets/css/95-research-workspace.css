@@ -56,3 +56,61 @@
  .research-state {max-width:36%}
  .research-exposure-row {grid-template-columns:minmax(84px,1fr) minmax(24px,.7fr) 60px;gap:5px}
 }
+
+
+/* v4.6 Portfolio Management: read-only presentation, existing calculation engine unchanged. */
+.management-overview {display:grid;gap:14px;min-width:0;scroll-margin-top:185px}
+.management-title {display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.management-title h2 {font-size:21px!important;font-weight:650!important;line-height:1.35;color:#f1f5f9;margin:0}
+.management-title p,.management-footnote,.management-source,.management-period>span {font-size:12px!important;line-height:1.6;color:#a8b5c7;overflow-wrap:anywhere}
+.management-version {font-size:11px!important;white-space:nowrap;color:#a8b5c7;border:1px solid #344257;border-radius:6px;padding:5px 8px}
+.management-nav {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;min-width:0}
+.management-nav>a,.management-status-grid>a {display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:0;min-height:48px;padding:10px 12px;border:1px solid #344257;border-radius:8px;background:#101a2a;color:#e2e8f0;text-decoration:none;overflow-wrap:anywhere}
+.management-nav>a {align-items:center;text-align:center}
+.management-nav strong {font-size:14px!important;font-weight:650!important}
+.management-nav small,.management-metrics small,.management-status-grid small {font-size:11px!important;color:#a8b5c7;line-height:1.45;overflow-wrap:anywhere}
+.management-source {display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px 12px}
+.management-source strong {color:#e2e8f0}
+.management-notice {font-size:12px!important;line-height:1.6;color:#f5cc8a;border-left:3px solid #bd8c46;padding:7px 10px;background:#201a15;overflow-wrap:anywhere}
+.management-period {display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+.management-period label {color:#cbd5e1;font-size:13px!important}
+.management-period select {min-height:44px;max-width:100%;border:1px solid #344257;border-radius:7px;padding:6px 10px;background:#101a2a;color:#f1f5f9;font-size:14px!important}
+.management-metrics {grid-template-columns:repeat(3,minmax(0,1fr))}
+.management-metrics>a {text-decoration:none;min-height:90px;border-color:#344257}
+.management-metrics .research-metric>strong {font-size:21px!important}
+.management-status-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-width:0}
+.management-status-grid>a {justify-content:flex-start;background:#080f1c}
+.management-status-grid span {font-size:12px!important;color:#a8b5c7}
+.management-status-grid strong {font-size:14px!important;font-weight:600!important;line-height:1.4;color:#e2e8f0}
+.management-overview a:hover,.management-back:hover {border-color:#94a3b8;color:#fff}
+.management-overview a:focus-visible,.management-period select:focus-visible,.management-back:focus-visible,.management-workspace summary:focus-visible {outline:2px solid #9cbde2;outline-offset:2px}
+.management-footnote {margin:0}
+.management-live-heading {font-size:17px!important;font-weight:650!important;line-height:1.4;margin:0;color:#e2e8f0}
+.management-live-heading small {display:block;font-size:12px!important;font-weight:400;color:#94a3b8}
+.management-workspace .management-group,.management-workspace #research-strategy {scroll-margin-top:185px}
+.management-group-head {justify-content:space-between;align-items:flex-start}
+.management-back {font-size:12px!important;min-height:44px;display:inline-flex;align-items:center;border:1px solid #344257;border-radius:7px;padding:6px 9px;color:#cbd5e1;text-decoration:none}
+.management-subheading {font-size:13px!important;font-weight:600;color:#a8b5c7;margin-top:8px;padding:8px 0 2px;border-top:1px solid #344257}
+.management-workspace .research-module-body {overflow-wrap:anywhere}
+.management-workspace .research-module-body .grid>* {min-width:0}
+@media (max-width: 768px) {
+  /* A tall sticky toolbar hides anchor targets on narrow displays. */
+  .portfolio-management-header {position:static!important}
+  .management-overview,.management-workspace .management-group,.management-workspace #research-strategy {scroll-margin-top:12px}
+  .management-overview {gap:12px}
+  .management-nav {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .management-nav>a {padding:7px 5px;min-height:50px}
+  .management-nav small {font-size:10px!important}
+  .management-metrics,.management-status-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .management-metrics .research-metric>strong {font-size:17px!important}
+  .management-status-grid>a {padding:8px}
+  .management-title h2 {font-size:18px!important}
+  .management-title {gap:6px}
+  .management-period>span {flex-basis:100%}
+}
+@media (max-width: 340px) {
+  .management-metrics,.management-status-grid {grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion: reduce) {
+  .management-overview *, .management-workspace * {scroll-behavior:auto!important}
+}

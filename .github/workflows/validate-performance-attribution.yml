@@ -75,6 +75,8 @@ on:
       - 'assets/js/src/app.bundle.source.js'
       - 'assets/js/app.bundle.js'
       - 'index.html'
+      - 'assets/css/95-research-workspace.css'
+      - 'tests/test_management_dashboard_v46.py'
       - 'data/attribution/fund_nav_history.csv'
       - '.github/workflows/validate-performance-attribution.yml'
       - 'scripts/jensen_alpha.py'
@@ -90,6 +92,8 @@ on:
       - 'backup.py'
       - '.github/workflows/capture-private-nav.yml'
       - 'index.html'
+      - 'assets/css/95-research-workspace.css'
+      - 'tests/test_management_dashboard_v46.py'
       - '.github/workflows/validate-performance-attribution.yml'
       - 'scripts/build_performance_attribution.py'
       - 'scripts/performance_data_quality.py'
@@ -171,6 +175,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_benchmark_active_risk_v43.py
       - run: python -m unittest discover -s tests -p test_policy_alignment_v44.py
       - run: python -m unittest discover -s tests -p test_decision_attribution_v45.py
+      - run: python -m unittest discover -s tests -p test_management_dashboard_v46.py
       - run: python -m unittest discover -s tests -p test_research_v32.py
       - run: python -m unittest discover -s tests -p test_portfolio_risk_v34.py
       - run: python -m unittest discover -s tests -p test_currency_rebalance_v36.py
