@@ -119,42 +119,25 @@
         </div>
     </details>
 
-    <details class="terminal-settings">
-        <summary class="tool-btn" title="投組設定"><i class="fas fa-sliders" aria-hidden="true"></i><span>設定</span></summary>
-        <div class="terminal-settings-fields">
-                <div class="flex items-center gap-2 bg-black/20 py-2.5 px-3 rounded-xl border border-white/10">
-                    <span class="text-gray-400 text-xs shrink-0">USD/TWD</span>
-                    <input v-model.number="exchangeRate" type="number" step="0.01" class="w-20 bg-transparent text-center font-mono font-bold text-green-400 focus:outline-none border-b border-gray-600">
-                </div>
 
-                <div class="flex items-center gap-2 bg-black/20 py-2.5 px-3 rounded-xl border border-cyan-500/20 min-w-[150px]">
-                    <i class="fas fa-shield-halved text-cyan-400 shrink-0"></i>
-                    <span class="text-gray-400 text-xs shrink-0">流動性緩衝%</span>
-                    <input
-    :value="liquidityBufferRatio"
-    @change="applyLiquidityBuffer($event.target.value)"
-    type="number"
-    min="0"
-    max="80"
-    step="1"
-    class="w-14 bg-transparent text-center font-mono font-bold text-cyan-300 focus:outline-none border-b border-gray-600"
-    placeholder="0"
->
-                </div>
-
-                <div class="flex items-center gap-2 bg-black/20 py-2.5 px-3 rounded-xl border border-white/10 min-w-0 sm:w-[320px] xl:w-[360px]">
-                    <i class="fab fa-google text-green-500 shrink-0"></i>
-                    <input v-model="sheetUrl" placeholder="貼上 Google Sheet 網址" class="w-full bg-transparent text-xs text-white focus:outline-none placeholder-gray-500">
-                </div>
-
-            </div>
-    </details>
     <button @click="handleLogout" class="tool-btn tool-btn-red">
         <i class="fas fa-sign-out-alt"></i>
         <span>登出</span>
     </button>
 </div>
         </div>
+    <section class="terminal-settings-strip" aria-label="投組設定">
+        <label class="terminal-setting-field" for="terminal-fx"><span>USD/TWD</span>
+            <input id="terminal-fx" :value="exchangeRate" @change="commitTerminalSetting('exchangeRate', $event.target)" type="number" min="0.01" step="any" inputmode="decimal">
+        </label>
+        <label class="terminal-setting-field" for="terminal-buffer"><span>流動性緩衝 %</span>
+            <input id="terminal-buffer" :value="liquidityBufferRatio" @change="commitTerminalSetting('liquidityBufferRatio', $event.target)" type="number" min="0" max="80" step="1" inputmode="numeric">
+        </label>
+        <label class="terminal-setting-field terminal-setting-sheet" for="terminal-sheet"><span>Google Sheets</span>
+            <input id="terminal-sheet" :value="sheetUrl" @change="commitTerminalSetting('sheetUrl', $event.target)" type="url" placeholder="貼上 Google Sheets 網址" autocomplete="off" spellcheck="false">
+        </label>
+        <span class="terminal-settings-hint" aria-live="polite">{{ isDbSyncing ? '雲端同步中…' : '修改後自動儲存' }}</span>
+    </section>
     </div>
 
 </header>
