@@ -1,30 +1,55 @@
-"""Presentation-only regression checks for v4.6. No private data or network."""
+"""Presentation-only regression checks for v4.6.7. No private data or network."""
 from pathlib import Path
 import unittest
 from bs4 import BeautifulSoup
 
 ROOT = Path(__file__).resolve().parents[1]
+VIEWS = {
+    "research-performance": "performance",
+    "research-risk": "risk-attribution",
+    "research-allocation": "allocation-policy",
+    "research-decision": "decision-attribution",
+    "research-quality": "governance",
+}
+OPTIONS = ["summary", *VIEWS.values(), "monitor", "holdings", "advanced",
+           "analytics:risk", "analytics:optimizer", "ledger"]
 
 class ManagementDashboardTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.html = (ROOT / "index.html").read_text(encoding="utf-8")
         cls.dom = BeautifulSoup(cls.html, "html.parser")
+        cls.css = (ROOT / "assets/css/96-terminal-redesign.css").read_text(encoding="utf-8")
 
-    def test_navigation_targets_are_unique_and_inside_summary(self):
-        overview = self.dom.find(id="portfolio-overview")
-        self.assertIsNotNone(overview)
-        summary = overview.find_parent("section", attrs={"v-show": "currentTab === 'summary'"})
-        self.assertIsNotNone(summary)
-        nav = overview.select_one("nav.management-nav")
-        targets = [a["href"] for a in nav.find_all("a")]
-        self.assertEqual(targets, ["#portfolio-overview", "#research-performance",
-                         "#research-risk", "#research-allocation", "#research-decision",
-                         "#research-quality"])
-        for target in targets + ["#research-strategy"]:
-            nodes = self.dom.find_all(id=target[1:])
-            self.assertEqual(len(nodes), 1, target)
-            self.assertIn(nodes[0], summary.descendants)
+    def test_navigation_has_independent_views(self):
+        shell = self.dom.find(id="app")
+        self.assertIn("terminal-shell-v467", shell["class"])
+        for child in ("header", "aside", "main"):
+            self.assertIsNotNone(shell.find(child, recursive=False), child)
+        content = shell.select_one("main > .terminal-content")
+        sections = content.find_all("section", recursive=False)
+        tabs = {s.get("v-show") for s in sections}
+        expected = {f"currentTab === '{tab}'" for tab in ("summary", *VIEWS.values(), "monitor", "holdings", "advanced", "analytics", "ledger")}
+        self.assertEqual(tabs, expected)
+        self.assertEqual(len(sections), len(expected))
+        nav = shell.select_one("aside nav.terminal-navigation")
+        buttons = nav.select("button.terminal-nav-button")
+        self.assertEqual(len(buttons), len(OPTIONS))
+        for button, option in zip(buttons, OPTIONS):
+            tab, _, mode = option.partition(":")
+            self.assertIn(f"goToTab('{tab}')", button["@click"])
+            self.assertIn(f"currentTab==='{tab}'", button[":aria-current"])
+            if mode:
+                self.assertIn(f"analyticsViewMode='{mode}'", button["@click"])
+        mobile = shell.select_one("select#terminal-mobile-view")
+        self.assertEqual([o["value"] for o in mobile.find_all("option")], OPTIONS)
+        self.assertIn("goToTab(", mobile["@change"])
+        for group_id, tab in VIEWS.items():
+            nodes = self.dom.find_all(id=group_id)
+            self.assertEqual(len(nodes), 1)
+            self.assertEqual(nodes[0]["v-show"], f"currentTab === '{tab}'")
+            self.assertIs(nodes[0].parent, content)
+        self.assertEqual(len(self.dom.find_all(id="research-strategy")), 1)
 
     def test_all_existing_research_modules_are_retained_and_partitioned(self):
         expected = {"research-performance": 8, "research-risk": 4,
@@ -35,7 +60,7 @@ class ManagementDashboardTests(unittest.TestCase):
             group = self.dom.find(id=group_id)
             modules = group.find_all("details", class_="research-module", recursive=False)
             self.assertEqual(len(modules), count, group_id)
-            self.assertEqual(group.select_one(".management-back")["href"], "#portfolio-overview")
+            self.assertEqual(group.select_one(".management-back")["@click"], "goToTab('summary')")
             for module in modules:
                 self.assertFalse(module.has_attr("open"))
                 self.assertIsNotNone(module.select_one(".research-module-body"))
@@ -46,9 +71,12 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertEqual(len(set(titles)), 34)
         for version in ("v4.0", "v4.1.1", "v4.2", "v4.3", "v4.4", "v4.5.1", "v4.5.2", "v4.5.3"):
             self.assertTrue(any(version in t for t in titles), version)
+        summary = self.dom.select_one(".terminal-overview-page")
+        self.assertFalse(summary.select(".research-module"))
 
     def test_overview_does_not_mix_policy_lanes_or_report_dates(self):
-        overview = str(self.dom.find(id="portfolio-overview"))
+        overview_node = self.dom.find(id="portfolio-overview")
+        overview = str(overview_node)
         for field in (
             "performanceAttribution?.nav_as_of",
             "performanceAttribution.generated_at",
@@ -66,16 +94,43 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertIn("尚無有效私人報告", overview)
         self.assertIn("研究基準結果不代表正式超額報酬", overview)
         self.assertIn("非精確 TWR", overview)
+        for link in overview_node.select("a[href^='#research-']"):
+            self.assertEqual(link["@click.prevent"], f"goToTab('{VIEWS[link['href'][1:]]}')")
+        hero = self.dom.select_one(".terminal-hero")
+        self.assertIn("totalPortfolioNav", str(hero))
+        self.assertIn("非歷史 NAV 快照", hero.get_text())
+        self.assertIsNone(hero.select_one("#portfolio-overview"))
 
-    def test_existing_application_tabs_and_responsive_styles_remain(self):
-        for tab in ("summary", "holdings", "advanced", "analytics", "ledger"):
-            self.assertIsNotNone(self.dom.find("section", attrs={"v-show": f"currentTab === '{tab}'"}))
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/95-research-workspace.css?v=management-v46"))
-        css = (ROOT / "assets/css/95-research-workspace.css").read_text(encoding="utf-8")
-        self.assertIn(".management-nav", css)
-        self.assertIn(".portfolio-management-header {position:static!important}", css)
-        self.assertIn(":focus-visible", css)
+    def test_chart_and_tool_access_preserved(self):
+        chart_views = {
+            "historyChart": "performance", "rollingExcessChart": "performance",
+            "twrDetrendChart": "performance", "allocationChart": "monitor",
+            "fireChart": "monitor", "corrChart": "monitor", "smlChart": "advanced",
+            "cmlChart": "advanced", "rollingChart": "analytics", "mcChart": "analytics",
+        }
+        self.assertEqual({c["id"] for c in self.dom.select("canvas[id]")}, set(chart_views))
+        for cid, tab in chart_views.items():
+            nodes = self.dom.find_all(id=cid)
+            self.assertEqual(len(nodes), 1)
+            self.assertIsNotNone(nodes[0].find_parent("section", attrs={"v-show": f"currentTab === '{tab}'"}), cid)
+        header = self.dom.find("header")
+        for action in ("fetchPrices", "handleLogout"):
+            self.assertIsNotNone(header.find("button", attrs={"@click": action}))
+        self.assertIsNotNone(header.find("input", attrs={"@change": "importData"}))
+        for attr, val in (("v-model.number", "exchangeRate"), ("v-model", "sheetUrl"),
+                          ("@change", "applyLiquidityBuffer($event.target.value)")):
+            self.assertIsNotNone(header.select_one(".terminal-settings").find("input", attrs={attr: val}))
+        for action in ("exportAiPortfolioJson", "exportPortfolioPdf", "exportHoldingsCsv", "exportAll"):
+            self.assertTrue(any(action in b.get("@click", "") for b in header.find_all("button")))
+
+    def test_responsive_styles_and_accessibility(self):
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/96-terminal-redesign.css?v=467-1"))
+        for token in (".terminal-sidebar", ".terminal-mobile-nav", ".terminal-hero",
+                      "grid-template-columns:var(--workbench-sidebar) minmax(0,1fr)",
+                      "@media(max-width:1023px)", ":focus-visible"):
+            self.assertIn(token, self.css)
         self.assertNotIn("user-scalable=no", self.dom.find("meta", attrs={"name":"viewport"})["content"])
+        self.assertIsNotNone(self.dom.find("label", attrs={"for":"terminal-mobile-view"}))
 
 if __name__ == "__main__":
     unittest.main()
