@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 import pandas as pd
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from performance_production_diagnostics import endpoint_diagnostics,fund_diagnostics,quality_comparison,benchmark_trade_diagnostics
+from performance_production_diagnostics import endpoint_diagnostics,fund_diagnostics,fund_execution_gate,quality_comparison,benchmark_trade_diagnostics
 
 class ProductionDiagnostics(unittest.TestCase):
     def test_endpoint_capture_and_missing_capture(self):
@@ -53,5 +53,50 @@ class ProductionDiagnostics(unittest.TestCase):
         self.assertEqual(r["events"][1]["status"],"NOT_MATURED")
         r=benchmark_trade_diagnostics({"events":[e]},market,({"crypto":proxy},fx),cfg,{a:100.})
         self.assertEqual(r["events"][0]["status"],"UNAVAILABLE")
+
+
+    def test_fund_gate_partitions_and_closed_cycle(self):
+        start,end=pd.Timestamp("2026-04-11"),pd.Timestamp("2026-11-28")
+        def event(t,diff,status="MARKED_LEGACY_BASIS"):
+            return {"ticker":t,"date":"2026-05-27","side":"sell","cashflow_twd":10396.,"status":status,"execution_vs_close_twd":diff}
+        events=[event("統一奔騰",-18590.96),event("F",.5),event("ETF",-743.),event("UNKNOWN",10.),event("F2",None,"UNAVAILABLE")]
+        market={"assets":{"ETF":{"instrument_id":"ETF","fund":False},"F":{"fund":True}}}
+        categories={"統一奔騰":"基金","F":"基金","F2":"基金","ETF":"美股"}
+        def tx(t,date,qty,flow,side):
+            return {"ticker":t,"date":pd.Timestamp(date),"qty":qty,"flow":flow,"type":side}
+        ledger=[tx("統一奔騰","2026-01-01",36.34,-8000.,"buy"),tx("統一奔騰","2026-05-27",-36.34,10396.,"sell"),
+                tx("F","2026-05-01",1.,-50.,"buy"),tx("F","2026-12-01",-1.,80.,"sell"),
+                tx("F2","2026-06-01",-1.,80.,"sell")]
+        w={"start":str(start.date()),"end":str(end.date()),"marked_execution_twd":-19323.46,"trade_count":5,"marked_count":4}
+        trading={"events":events,"windows":{"SI":w}}
+        r=fund_execution_gate(trading,market,categories,ledger,end)
+        g=r["windows"]["SI"]
+        self.assertEqual(g["status"],"PARTIAL_RESEARCH_ONLY")
+        self.assertAlmostEqual(g["lanes"]["NONFUND_LEGACY"]["net_twd"],-743.)
+        self.assertEqual(g["lanes"]["UNVERIFIED_FUND_EXECUTION"]["events"],3)
+        self.assertEqual(g["lanes"]["UNVERIFIED_FUND_EXECUTION"]["marked"],2)
+        self.assertAlmostEqual(g["lanes"]["UNVERIFIED_FUND_EXECUTION"]["net_twd"],-18590.46)
+        self.assertEqual(g["lanes"]["UNCLASSIFIED"]["net_twd"],10.)
+        self.assertAlmostEqual(g["legacy_marked_error_twd"],0.)
+        self.assertEqual(len(r["fund_events"]),3)
+        self.assertTrue(all(x["status"]=="UNVERIFIED_FUND_EXECUTION" for x in r["fund_events"]))
+        cycles={x["ticker"]:x for x in r["closed_fund_cycles"]}
+        self.assertEqual(cycles["統一奔騰"]["net_trade_cash_twd"],2396.)
+        self.assertEqual(cycles["F"]["status"],"OPEN_CYCLE")
+        self.assertIsNone(cycles["F"]["net_trade_cash_twd"])
+        self.assertEqual(cycles["F2"]["status"],"UNVERIFIED_INVENTORY")
+        self.assertEqual(trading["events"][0]["execution_vs_close_twd"],-18590.96)
+        self.assertEqual(ledger[0]["qty"],36.34)
+        w["marked_execution_twd"]=0.
+        self.assertEqual(fund_execution_gate(trading,market,categories,ledger,end)["status"],"IDENTITY_FAIL")
+
+    def test_fund_gate_no_marks_is_not_zero(self):
+        end=pd.Timestamp("2026-11-28")
+        e={"ticker":"統一奔騰","date":"2026-05-27","side":"sell","cashflow_twd":100.,"status":"UNAVAILABLE"}
+        w={"start":"2026-04-11","end":"2026-11-28","marked_execution_twd":0.,"trade_count":1,"marked_count":0}
+        r=fund_execution_gate({"events":[e],"windows":{"SI":w}},{"assets":{}},{"統一奔騰":"基金"},[],end)
+        self.assertEqual(r["status"],"NO_MARKED_EVENTS")
+        self.assertIsNone(r["windows"]["SI"]["original_marked_events"]["net_twd"])
+        self.assertIsNone(r["windows"]["SI"]["lanes"]["NONFUND_LEGACY"]["net_twd"])
 
 if __name__=="__main__":unittest.main()
