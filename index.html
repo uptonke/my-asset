@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portfolio Terminal · v4.8.8</title>
+    <title>Portfolio Terminal · Econometrics 1.1</title>
 
     <link rel="stylesheet" href="assets/css/tailwind-built.css">
 
@@ -74,7 +74,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <h1 class="terminal-brand-name">Portfolio Terminal</h1>
-                        <span class="terminal-version">v4.8.8</span>
+                        <span class="terminal-version">Econometrics 1.1</span>
                         <i v-if="isDbSyncing" class="fas fa-cloud-upload-alt animate-bounce text-blue-400 text-sm" title="雲端同步中"></i>
                     </div>
                     <p class="terminal-brand-subtitle">PORTFOLIO MANAGEMENT · TWD</p>
@@ -1402,7 +1402,57 @@
 
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ performanceAttribution?.generated_at || '—' }}</div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
-                        <details class="research-module">
+                        <details id="financial-econometrics-v11" class="production-diagnostic policy-console">
+<summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0 / 1.1</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
+<div v-if="performanceAttribution?.financial_econometrics?.panel" class="research-module-body space-y-3">
+<template v-for="e in [performanceAttribution.financial_econometrics]" :key="e.version">
+<div class="management-notice">RESEARCH_ONLY｜供應商歷史版本未核證；無正式歷史可投資全集。禁止預測模型晉級、交易訊號及 Optimizer 使用。</div>
+<h4>1.0｜歷史面板覆蓋</h4>
+<div class="text-xs">NAV 截至 {{ e.panel.nav_as_of }}｜觀測版本 {{ e.panel.observed_at }}｜{{ e.panel.frequency }}｜資產 {{ e.panel.coverage.asset_count }}｜全部序列 {{ e.panel.coverage.series_count }}｜週數 {{ e.panel.coverage.timestamps }}｜網格列數 {{ e.panel.coverage.observations }}</div>
+<div class="text-xs">平衡總報酬日期 {{ e.panel.coverage.balanced_total_return_dates.length }}｜原始快照價格 {{ e.panel.coverage.archived_price_observations }}｜核證歷史 PIT 訓練列 {{ e.panel.coverage.historical_pit_training_rows }}</div>
+<details class="policy-history-item"><summary>各序列資料覆蓋與缺失</summary><div v-for="r in e.panel.coverage.series" :key="r.asset_id" class="policy-history-item text-xs">{{ r.ticker }}｜{{ r.kind }}｜原價 {{ r.raw_price_count }}｜調整價 {{ r.adjusted_price_count }}｜TWD 價格報酬 {{ r.return_count }}｜含息代理 {{ r.total_return_count }}｜原始權重 {{ r.captured_weight_count }}｜原始價格 {{ r.archived_price_count }}</div></details>
+<div class="text-xs">未提供歷史 valuation、factor exposure 或歷史可投資全集時維持 null；不得用目前資料補歷史。週期特徵以連續週樣本計算，與既有日頻 Feature Store 分開。</div>
+<h4>1.1｜定態與序列相依診斷</h4>
+<label class="policy-limit-row"><span>診斷序列</span><select v-model="econSelectedAsset"><option v-for="a in e.panel.assets" :key="a.asset_id" :value="a.asset_id">{{ a.ticker }} · {{ a.kind }} · {{ a.currency || '未驗證' }}</option></select></label>
+<p class="text-xs">至少 {{ e.diagnostics.minimum_sample }} 個連續週觀測；ADF / KPSS 為不同虛無假設。資產價格是現行版本的歷史報價，不是原時點發布版本。投組僅檢定 Dietz 報酬，不檢定有入出金的 NAV 水準。</p>
+<details v-for="r in e.diagnostics.series.filter(x=>x.asset_id===econSelectedAsset)" :key="r.series" class="policy-history-item">
+<summary>{{ r.series }}｜n={{ r.sample_size }}｜{{ r.status }}</summary>
+<div class="text-xs">{{ r.sample.start || '—' }} ～ {{ r.sample.end || '—' }}｜觀測 {{ r.sample.observations }}｜缺失 {{ r.sample.missing }}｜尾端缺失 {{ r.sample.trailing_missing }}｜{{ r.quality }}</div>
+<div v-if="r.reason" class="text-xs text-amber-300">{{ r.reason }}</div>
+<div v-for="t in r.stationarity || []" :key="t.deterministic" class="policy-history-item text-xs">
+<strong>{{ t.deterministic==='ct'?'截距＋線性趨勢':'截距' }}｜{{ t.assessment }}</strong>
+<div v-for="k in ['adf','kpss']" :key="k" v-if="t">
+<template v-if="t[k]">{{ k.toUpperCase() }}｜stat {{ t[k].statistic?.toFixed(4) }}｜p {{ t[k].p_value?.toFixed(5) }}{{ t[k].p_value_table_bound?'（表格界限）':'' }}｜lag {{ t[k].lag_order }}｜n {{ t[k].effective_sample }}<div>臨界值 <span v-for="(v,level) in t[k].critical_values" :key="level">{{ level }}: {{ v.toFixed(4) }}；</span></div><div v-for="warning in t[k].warnings" :key="warning" class="text-amber-300">{{ warning }}</div></template>
+</div><div v-if="t.reason">{{ t.reason }}</div></div>
+<template v-if="r.dependence">
+<div class="text-xs">自相關及異質變異數｜{{ r.dependence.status }}｜Holm 多重檢定修正；原報酬去均值，非估計模型殘差。</div>
+<div v-if="r.dependence.reason" class="text-xs text-amber-300">{{ r.dependence.reason }}</div>
+<div v-for="kind in ['acf','pacf']" :key="kind" class="policy-history-item">
+<strong>{{ kind.toUpperCase() }}</strong>
+<svg v-if="r.dependence[kind]?.length" viewBox="0 0 320 112" width="100%" role="img" :aria-label="kind.toUpperCase()+' by weekly lag'">
+<line x1="10" y1="50" x2="310" y2="50" stroke="#777" stroke-width="1"/>
+<line x1="10" x2="310" :y1="50-40*r.dependence[kind][0].white_noise_band" :y2="50-40*r.dependence[kind][0].white_noise_band" stroke="#888" stroke-dasharray="3 3"/>
+<line x1="10" x2="310" :y1="50+40*r.dependence[kind][0].white_noise_band" :y2="50+40*r.dependence[kind][0].white_noise_band" stroke="#888" stroke-dasharray="3 3"/>
+<template v-for="(v,i) in r.dependence[kind]" :key="v.lag">
+<line :x1="20+i*280/Math.max(1,r.dependence[kind].length-1)" :x2="20+i*280/Math.max(1,r.dependence[kind].length-1)" y1="50" :y2="50-40*v.coefficient" :stroke="v.significant_holm?'#ffab40':'#999'" stroke-width="3"/>
+<text :x="20+i*280/Math.max(1,r.dependence[kind].length-1)" y="105" fill="#aaa" text-anchor="middle" font-size="8">{{ v.lag }}</text>
+</template>
+</svg>
+<div class="text-xs">虛線為未調整白噪音近似區間；橙色為 Holm 修正後顯著。</div>
+<div v-for="v in r.dependence[kind] || []" :key="v.lag" class="text-xs">lag {{ v.lag }}｜{{ v.coefficient.toFixed(4) }}｜Holm p {{ v.p_value_holm?.toFixed(5) ?? '—' }}</div>
+</div>
+<div v-for="kind in ['ljung_box','arch_lm']" :key="kind" class="policy-history-item text-xs"><strong>{{ kind==='ljung_box'?'Ljung–Box':'ARCH-LM' }}</strong><div v-for="v in r.dependence[kind] || []" :key="v.lag">lag {{ v.lag }}｜stat {{ v.statistic.toFixed(4) }}｜p {{ v.p_value.toFixed(5) }}｜Holm p {{ v.p_value_holm?.toFixed(5) ?? '—' }}</div></div>
+</template>
+</details>
+<h4>研究治理</h4>
+<div class="text-xs">核證 PIT 訓練列 {{ e.governance.historical_pit_training_rows }}｜{{ e.governance.approval_status }}｜預測權限 {{ e.governance.forecast_permission ? 'ENABLED' : 'BLOCKED' }}</div>
+<div v-for="reason in e.governance.blocking_reasons" :key="reason" class="text-xs text-amber-300">{{ reason }}</div>
+<div v-for="(status,phase) in e.phases" :key="phase" class="text-xs">Econometrics {{ phase }}｜{{ status }}</div>
+<details class="policy-history-item"><summary>Markdown 摘要</summary><pre class="text-xs" style="white-space:pre-wrap">{{ e.summary_markdown }}</pre></details>
+</template>
+</div><p v-else class="text-xs">{{ performanceAttribution?.financial_econometrics?.reason || '請重新生成私人報告以載入計量研究。' }}</p>
+</details>
+<details class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">主動風險與 Tracking Error 歸因<small>Active Risk Attribution · v4.3</small></span><span class="research-state">{{ performanceAttribution?.active_risk_attribution?.status || '—' }}</span></summary>
                             <div class="research-module-body space-y-3" v-if="performanceAttribution?.active_risk_attribution">
                                 <p class="panel-subtitle">相同 TWD 報酬、週六至週六等長七日區間，額外快照合併、不補缺值。TE 為主動週報酬樣本標準差 × √52；IR 為算術年化主動報酬 / TE。至少26週才顯示研究估計。BF 貢獻採同樣本協方差法，可能為負；NAV bridge 不是 Alpha。</p>
@@ -8354,7 +8404,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-diagnostics-v484"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v11"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
