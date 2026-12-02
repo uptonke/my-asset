@@ -13,7 +13,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='v4.8.4-production-diagnostics'
+ENGINE_VERSION='v4.8.5-fund-execution-gate'
 
 
 def number(x):
@@ -470,7 +470,7 @@ def build(row,market=None,factor_data=None,research_prices=None):
                    ("trading",lambda:trade_report(nav,adjusted,market,pnl,close))):
         try:decision[key]=fn()
         except Exception as exc:decision[key]={"status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False}
-    from performance_production_diagnostics import endpoint_diagnostics,fund_diagnostics,quality_comparison,benchmark_trade_diagnostics
+    from performance_production_diagnostics import endpoint_diagnostics,fund_diagnostics,fund_execution_gate,quality_comparison,benchmark_trade_diagnostics
     import hashlib
     # Fingerprint the exact stored sources, not prices. No raw private inputs in the comparison.
     fingerprint=hashlib.sha256(json.dumps({k:row.get(k) for k in ("ledger_data","history_data","attribution_benchmark_policy")},sort_keys=True,ensure_ascii=False,separators=(",",":"),allow_nan=False).encode()).hexdigest()
@@ -480,6 +480,7 @@ def build(row,market=None,factor_data=None,research_prices=None):
     production={"source_fingerprint":fingerprint}
     for key,fn in (("nav_gap",lambda:endpoint_diagnostics(nav,adjusted,market,captured,decision.get("nav_bridge",{}))),
                    ("fund_execution",lambda:fund_diagnostics(decision.get("trading",{}),market)),
+                   ("fund_execution_gate",lambda:fund_execution_gate(decision.get("trading",{}),market,categories,tx)),
                    ("quality_regression",lambda:quality_comparison(previous,gate,nav,None if not previous_fp else previous_fp==fingerprint,scope)),
                    ("relative_trading",lambda:benchmark_trade_diagnostics(decision.get("trading",{}),market,shared_bmarket,benchmark_governance,nav))):
         try:production[key]=fn()
