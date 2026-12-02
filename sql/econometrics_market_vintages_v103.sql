@@ -55,6 +55,6 @@ begin
 end;
 $$;
 revoke all on function public.archive_econometrics_market_vintage_v101(timestamptz,text,text) from public,anon,authenticated;
-grant execute on function public.archive_econometrics_market_vintage_v101(timestamptz,text,jsonb) to service_role;
+grant execute on function public.archive_econometrics_market_vintage_v101(timestamptz,text,text) to service_role;
 commit;
 notify pgrst,'reload schema';
