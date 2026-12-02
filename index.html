@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portfolio Terminal · Econometrics 1.1</title>
+    <title>Portfolio Terminal · Econometrics 1.1.1</title>
 
     <link rel="stylesheet" href="assets/css/tailwind-built.css">
 
@@ -74,7 +74,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <h1 class="terminal-brand-name">Portfolio Terminal</h1>
-                        <span class="terminal-version">Econometrics 1.1</span>
+                        <span class="terminal-version">Econometrics 1.1.1</span>
                         <i v-if="isDbSyncing" class="fas fa-cloud-upload-alt animate-bounce text-blue-400 text-sm" title="雲端同步中"></i>
                     </div>
                     <p class="terminal-brand-subtitle">PORTFOLIO MANAGEMENT · TWD</p>
@@ -1403,7 +1403,7 @@
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ performanceAttribution?.generated_at || '—' }}</div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
                         <details id="financial-econometrics-v11" class="production-diagnostic policy-console">
-<summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0 / 1.1</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
+<summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0.1–1.1.1</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
 <div v-if="performanceAttribution?.financial_econometrics?.panel" class="research-module-body space-y-3">
 <template v-for="e in [performanceAttribution.financial_econometrics]" :key="e.version">
 <div class="management-notice">RESEARCH_ONLY｜供應商歷史版本未核證；無正式歷史可投資全集。禁止預測模型晉級、交易訊號及 Optimizer 使用。</div>
@@ -1412,6 +1412,17 @@
 <div class="text-xs">平衡總報酬日期 {{ e.panel.coverage.balanced_total_return_dates.length }}｜原始快照價格 {{ e.panel.coverage.archived_price_observations }}｜核證歷史 PIT 訓練列 {{ e.panel.coverage.historical_pit_training_rows }}</div>
 <details class="policy-history-item"><summary>各序列資料覆蓋與缺失</summary><div v-for="r in e.panel.coverage.series" :key="r.asset_id" class="policy-history-item text-xs">{{ r.ticker }}｜{{ r.kind }}｜原價 {{ r.raw_price_count }}｜調整價 {{ r.adjusted_price_count }}｜TWD 價格報酬 {{ r.return_count }}｜含息代理 {{ r.total_return_count }}｜原始權重 {{ r.captured_weight_count }}｜原始價格 {{ r.archived_price_count }}</div></details>
 <div class="text-xs">未提供歷史 valuation、factor exposure 或歷史可投資全集時維持 null；不得用目前資料補歷史。週期特徵以連續週樣本計算，與既有日頻 Feature Store 分開。</div>
+<details v-if="e.benchmark_alignment" id="econ-benchmark-alignment" class="policy-history-item">
+<summary>1.0.1｜基準歷史覆蓋對齊</summary><p class="text-xs">同代號、幣別、日曆及至少20個重疊報價；相對調整價比例偏差上限0.01%。只選完整單一序列，不拼接，不改正式歸因基準。</p>
+<div v-for="r in e.benchmark_alignment.rows" :key="r.bucket" class="policy-history-item text-xs">{{ r.symbol }}｜{{ r.status }}｜原報價 {{ r.shared_rows }} → {{ r.selected_rows }}｜重疊 {{ r.overlap }}｜{{ r.reason || r.source_ticker || '—' }}</div></details>
+<details v-if="e.panel_cohorts" id="econ-panel-cohorts" class="policy-history-item">
+<summary>1.0.2｜歷史面板分組</summary><p class="text-xs">固定回溯分組和平衡日期與動態歷史成員完整日期分開；長歷史須當時已有104個連續週報酬，基金僅價格報酬，不認定歷史可投資全集。</p>
+<div v-for="r in e.panel_cohorts.cohorts" :key="r.cohort" class="policy-history-item text-xs"><strong>{{ r.cohort }}｜{{ r.status }}</strong><div>{{ r.rule }}｜{{ r.return_field }}｜歷史成員 {{ r.ever_member_count }}｜最新有效 {{ r.latest_valid }}/{{ r.latest_members }}｜未知成員 {{ r.latest_unknown_membership }}</div><div>完整日期 {{ r.complete_dates.length }}｜固定平衡日期 {{ r.fixed_balanced_dates?.length ?? '—' }}｜有效列 {{ r.valid_observations }}/{{ r.member_observations }}</div></div></details>
+<details v-if="e.vintage_archive" id="econ-vintage-archive" class="policy-history-item">
+<summary>1.0.3｜私人市場版本封存｜{{ e.vintage_archive.status }}</summary><p class="text-xs">需明確安裝私人 SQL 才啟用。每 UTC 週首次成功版本不可覆寫；真實伺服器寫入時間決定可用時間，不回填歷史，不保存 Ledger、NAV 或權重，不核證歷史可投資全集。</p><div class="text-xs">版本數 {{ e.vintage_archive.vintage_count ?? '—' }}｜週 {{ e.vintage_archive.vintage_week || '—' }}｜觀測 {{ e.vintage_archive.observed_at || '—' }}｜寫入 {{ e.vintage_archive.recorded_at || '—' }}</div><div class="text-xs">核證 PIT 訓練列 0｜預測權限 BLOCKED</div></details>
+<details v-if="e.cross_asset_summary" id="econ-cross-asset-summary" class="policy-history-item">
+<summary>1.1.1｜跨資產診斷總表</summary><p class="text-xs">固定單一簡單報酬規格；ACF lag1、Ljung–Box lag4、ARCH-LM lag4 各自跨標的 Holm 修正。排除同代號及幣別重複比較，ADF/KPSS 仍為描述性聯合判讀；不等於 Alpha。</p><div class="text-xs">比較數：ACF {{ e.cross_asset_summary.family_counts.acf1 }}｜LB {{ e.cross_asset_summary.family_counts.ljung_box4 }}｜ARCH {{ e.cross_asset_summary.family_counts.arch_lm4 }}</div>
+<div v-for="r in e.cross_asset_summary.rows" :key="r.asset_id" class="policy-history-item text-xs"><strong>{{ r.ticker }}｜{{ r.kind }}｜n={{ r.sample_size }}｜{{ r.status }}</strong><div>{{ r.series }}｜{{ r.sample_start || '—' }} ～ {{ r.sample_end || '—' }}｜{{ r.duplicate_identity?'同代號重複，不納入跨資產修正':(r.assessment || '—') }}</div><div>ADF p {{ r.adf_p?.toFixed(4) ?? '—' }}｜KPSS p {{ r.kpss_p?.toFixed(4) ?? '—' }}｜ACF1 {{ r.acf1?.toFixed(3) ?? '—' }}｜{{ r.lag1_direction }}</div><div>Holm p：ACF1 {{ r.acf1_holm?.toFixed(4) ?? '—' }}｜LB4 {{ r.ljung_box4_holm?.toFixed(4) ?? '—' }}｜ARCH4 {{ r.arch_lm4_holm?.toFixed(4) ?? '—' }}</div></div></details>
 <h4>1.1｜定態與序列相依診斷</h4>
 <label class="policy-limit-row"><span>診斷序列</span><select v-model="econSelectedAsset"><option v-for="a in e.panel.assets" :key="a.asset_id" :value="a.asset_id">{{ a.ticker }} · {{ a.kind }} · {{ a.currency || '未驗證' }}</option></select></label>
 <p class="text-xs">至少 {{ e.diagnostics.minimum_sample }} 個連續週觀測；ADF / KPSS 為不同虛無假設。資產價格是現行版本的歷史報價，不是原時點發布版本。投組僅檢定 Dietz 報酬，不檢定有入出金的 NAV 水準。</p>
