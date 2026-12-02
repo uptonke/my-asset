@@ -593,6 +593,24 @@ ${JSON.stringify(payload, null, 2)}
             } catch(e) {policyError.value='無法讀取政策：'+(e?.message||'請檢查 v4.7 SQL 安裝及帳號授權');}
             finally{policyBusy.value=false;}
         }
+        function policyDateBounds(today,lastDate) {
+            if(!today)return {min:'',suggested:''};
+            const base=lastDate&&lastDate>today?lastDate:today;
+            const d=new Date(base+'T00:00:00Z');
+            if(!Number.isFinite(d.getTime()))return {min:'',suggested:''};
+            d.setUTCDate(d.getUTCDate()+1);
+            const min=d.toISOString().slice(0,10);
+            d.setUTCDate(d.getUTCDate()+(6-d.getUTCDay()+7)%7);
+            return {min,suggested:d.toISOString().slice(0,10)};
+        }
+        const policyMinDate=computed(()=>policyDateBounds(policyConsole.value?.server_today,policyHistory.value[policyDraft.value?.kind]?.at(-1)?.effective_date).min);
+        function policyDisplayStatus(p) {
+            if(!p)return '尚無報告';
+            if(['INVALID_POLICY','INVALID_ALLOCATION_POLICY','UNAVAILABLE'].includes(p.status))return '政策狀態需核對';
+            if(p.active_policy)return p.active_policy.version_id||'已生效';
+            if(p.pending_versions?.length)return '已批准・待報告 NAV 生效';
+            return '尚無批准政策';
+        }
         function policyNewDraft(kind) {
             if(policyBusy.value||!policyConsole.value||!['benchmark','allocation'].includes(kind))return;
             const last=policyHistory.value[kind].at(-1);
@@ -602,7 +620,7 @@ ${JSON.stringify(payload, null, 2)}
                 bands[b.key]={min:policyPctInput(last?.bands?.[b.key]?.min),max:policyPctInput(last?.bands?.[b.key]?.max)};
             }
             for(const l of policyLimitFields)limits[l.key]=last?.limits?.[l.key]??'';
-            policyDraft.value={kind,weights,bands,limits,effective:''};
+            policyDraft.value={kind,weights,bands,limits,effective:policyDateBounds(policyConsole.value.server_today,last?.effective_date).suggested};
             policyNotice.value='';policyError.value='';
         }
         function policyCopyResearch() {
@@ -8193,7 +8211,7 @@ chartCML.data.datasets = [
         return {
             filteredHoldingsGroups, holdingsVisibleStats, analyticsViewMode, holdingsActionFilter, holdingsViewOptions, holdingsActionSummary, goToTab, historyIntegrityRisk, historyIntegrityBadge, alertCenterItems, alertCenterSections, tradeBufferBasePct, tradeBufferPresets, tradeBufferProfile, applyTradeBuffer, nudgeTradeBuffer, rebalanceCockpitRows, rebalanceCockpitBuckets, tradeBufferSummary, rebalancePostTradeEstimate, txPreview,
             currentTab, showHistoryModal, isUpdating,
-            policyBuckets, policyLimitFields, policyConsole, policyBusy, policyError, policyNotice, policyDraft, policyPreview, policyConfirmed, policyHistory, policyTotal, policyValidation, policyLoad, policyNewDraft, policyCopyResearch, policyPrepare, policyApprove,
+            policyMinDate, policyDisplayStatus, policyBuckets, policyLimitFields, policyConsole, policyBusy, policyError, policyNotice, policyDraft, policyPreview, policyConfirmed, policyHistory, policyTotal, policyValidation, policyLoad, policyNewDraft, policyCopyResearch, policyPrepare, policyApprove,
             transactions, groupedHoldings, filteredGroupedHoldings, categoryTotals, riskTotals, portfolioStats,
             totalStockValueTwd, totalStockCostTwd, totalStockUnrealizedPL, totalStockReturnRate,
             reversedTransactions, txForm, historyForm, riskParams, stats, exchangeRate,
