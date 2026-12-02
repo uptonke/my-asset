@@ -114,3 +114,30 @@ assert.match(ctx.policyDisplayStatus({pending_versions:['p']}),/待報告 NAV/);
 assert.equal(ctx.policyDisplayStatus({active_policy:{version_id:'p'}}),'p');
 assert.equal(ctx.policyDisplayStatus({status:'INVALID_POLICY'}),'政策狀態需核對');
 console.log('Policy date/status checks passed');
+
+const settingsStart=source.indexOf('// BEGIN terminal settings commit helpers');
+const settingsEnd=source.indexOf('// END terminal settings commit helpers');
+assert.ok(settingsStart>=0 && settingsEnd>settingsStart);
+let saves=0, buffers=0, alerts=0;
+const settingsCtx=vm.createContext({exchangeRate:{value:32.5},liquidityBufferRatio:{value:5},sheetUrl:{value:''},saveData:async()=>{saves++},applyLiquidityBuffer:async n=>{buffers++;settingsCtx.liquidityBufferRatio.value=n},alert:()=>{alerts++}});
+vm.runInContext(source.slice(settingsStart,settingsEnd),settingsCtx);
+const settingsSheet='https://docs.google.com/spreadsheets/d/abc_123/edit#gid=0';
+for(const [key,raw,expected] of [['exchangeRate','32.8',32.8],['exchangeRate','0',null],['exchangeRate','',null],['liquidityBufferRatio','0',0],['liquidityBufferRatio','80',80],['liquidityBufferRatio','81',null],['liquidityBufferRatio','1.5',null],['sheetUrl',settingsSheet,settingsSheet],['sheetUrl','', ''],['sheetUrl','https://example.com/spreadsheets/d/abc',null]]) assert.equal(settingsCtx.parseTerminalSetting(key,raw),expected);
+await settingsCtx.commitTerminalSetting('exchangeRate',{value:'33'});
+assert.equal(settingsCtx.exchangeRate.value,33);assert.equal(saves,1);
+const invalid={value:'-1'};await settingsCtx.commitTerminalSetting('exchangeRate',invalid);
+assert.equal(invalid.value,'33');assert.equal(saves,1);assert.equal(alerts,1);
+await settingsCtx.commitTerminalSetting('sheetUrl',{value:settingsSheet});
+await settingsCtx.commitTerminalSetting('sheetUrl',{value:''});
+assert.equal(settingsCtx.sheetUrl.value,'');assert.equal(saves,3);
+await settingsCtx.commitTerminalSetting('liquidityBufferRatio',{value:'0'});
+assert.equal(settingsCtx.liquidityBufferRatio.value,0);assert.equal(buffers,1);
+const settingsHtml=fs.readFileSync('index.html','utf8');
+const settingsStrip=settingsHtml.match(/<section class="terminal-settings-strip"[\s\S]*?<\/section>/)?.[0];
+assert.ok(settingsStrip);
+for(const [id,key] of [['terminal-fx','exchangeRate'],['terminal-buffer','liquidityBufferRatio'],['terminal-sheet','sheetUrl']]) {
+    assert.ok(settingsStrip.includes('id="'+id+'"'));
+    assert.ok(settingsStrip.includes("commitTerminalSetting('"+key+"', $event.target)"));
+}
+assert.ok(!settingsHtml.includes('<details class="terminal-settings">'));
+console.log('Terminal settings regression checks passed');

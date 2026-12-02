@@ -296,3 +296,18 @@ html,body,#app.terminal-bbg {font-size:13px!important}
 .policy-history-item {border:1px solid #383838;padding:5px;font-size:12px}
 .policy-history-item summary {cursor:pointer;color:#ffb45c;overflow-wrap:anywhere}
 @media(max-width:640px){.policy-console input:not([type=checkbox]){min-height:44px}.policy-console .terminal-secondary-button{min-height:44px}.policy-edit-row{gap:3px;font-size:11px}.policy-console{padding:7px}}
+
+/* Settings regression: persistent in-flow controls, no clipped popover. */
+.terminal-settings-strip {display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding-top:7px;margin-top:6px;border-top:1px solid #383838;min-width:0}
+.terminal-setting-field {display:flex;align-items:center;gap:6px;min-width:0;color:#ffb45c;font-size:12px}
+.terminal-setting-field>span {white-space:nowrap;flex:none}
+.terminal-settings-strip .terminal-setting-field input {width:88px;min-width:0;min-height:32px;padding:4px 7px;border:1px solid #555;background:#101010!important;color:#eee!important;border-radius:0;box-sizing:border-box;font-size:14px!important;font-variant-numeric:tabular-nums}
+.terminal-settings-strip .terminal-setting-field input:focus-visible {outline:2px solid #ffab40;outline-offset:1px}
+.terminal-setting-sheet {flex:1 1 270px}
+.terminal-settings-strip .terminal-setting-sheet input {width:100%;flex:1}
+.terminal-settings-hint {font-size:11px;color:#a5a5a5}
+@media(max-width:640px) {
+  .terminal-settings-strip .terminal-setting-field input {min-height:44px;font-size:16px!important}
+  .terminal-setting-sheet {flex-basis:100%}
+  .terminal-settings-hint {flex-basis:100%}
+}
