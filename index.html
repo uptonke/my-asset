@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portfolio Terminal · v4.6.9</title>
+    <title>Portfolio Terminal · v4.7.0</title>
 
     <link rel="stylesheet" href="assets/css/tailwind-built.css">
 
@@ -26,7 +26,7 @@
     <link rel="stylesheet" href="assets/css/70-terminal-design-system.css?v=terminal-ds-1">
 <link rel="stylesheet" href="assets/css/90-typography.css?v=typography-2">
 <link rel="stylesheet" href="assets/css/95-research-workspace.css?v=management-v46">
-<link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=468-bbg-1">
+<link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=470-policy">
 <link rel="icon" href="data:,">
 </head>
 <body class="min-h-screen flex flex-col text-sm bg-[#0f172a]">
@@ -74,7 +74,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <h1 class="terminal-brand-name">Portfolio Terminal</h1>
-                        <span class="terminal-version">v4.6.9</span>
+                        <span class="terminal-version">v4.7.0</span>
                         <i v-if="isDbSyncing" class="fas fa-cloud-upload-alt animate-bounce text-blue-400 text-sm" title="雲端同步中"></i>
                     </div>
                     <p class="terminal-brand-subtitle">PORTFOLIO MANAGEMENT · TWD</p>
@@ -1534,6 +1534,74 @@
 
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ performanceAttribution?.generated_at || '—' }}</div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
+                <section id="policy-console-v47" class="policy-console" aria-label="政策管理">
+                  <div class="policy-console-head">
+                    <div><h3>POLICY &lt;GO&gt; · 政策管理</h3><p>v4.7 · 基準與配置獨立批准，僅新增未來版本</p></div>
+                    <button type="button" class="terminal-secondary-button" :disabled="policyBusy" @click="policyLoad">重新讀取（清除草案）</button>
+                  </div>
+                  <p v-if="policyBusy" role="status" class="text-xs">讀取或提交政策中…</p>
+                  <p v-if="policyError" role="alert" class="management-notice">{{ policyError }}</p>
+                  <p v-if="policyNotice" role="status" class="management-notice">{{ policyNotice }}</p>
+                  <div v-if="!policyConsole && !policyBusy" class="text-xs">若尚未啟用，請於 Supabase SQL Editor 安裝 v4.7 授權層並授權自己的帳號。禁止使用前端 service-role 金鑰。</div>
+                  <template v-if="policyConsole">
+                    <div class="policy-report-status">
+                      台北伺服器日期 {{ policyConsole.server_today }}｜私人報告 {{ policyConsole.report_engine || '待重新生成' }}｜NAV {{ policyConsole.report_as_of || '—' }}
+                      <a href="https://github.com/uptonke/my-asset/actions/workflows/update-private-performance-attribution.yml" target="_blank" rel="noopener noreferrer">更新私人報告</a>
+                      <p class="text-xs">批准後報告將失效；執行 main 的 workflow 後重新載入網站。新政策僅適用生效日後符合條件的 NAV。</p>
+                    </div>
+                    <div class="policy-actions">
+                      <button type="button" class="terminal-secondary-button" :disabled="policyBusy" @click="policyNewDraft('benchmark')">BENCH · 新基準版本</button>
+                      <button type="button" class="terminal-secondary-button" :disabled="policyBusy" @click="policyNewDraft('allocation')">ALOC · 新配置版本</button>
+                    </div>
+                    <div v-if="policyDraft" class="policy-draft">
+                      <h4>{{ policyDraft.kind==='benchmark' ? 'Benchmark Policy' : 'Strategic Allocation Policy' }} · 草案（尚未批准）</h4>
+                      <p class="text-xs">有上一版本時複製其設定，初次設定為空白。研究參考不等於正式政策。</p>
+                      <button type="button" class="terminal-secondary-button" :disabled="policyBusy" @click="policyCopyResearch">帶入未批准研究權重（僅草案）</button>
+                      <fieldset :disabled="policyBusy" class="policy-fieldset">
+                        <div class="policy-edit-row policy-edit-labels" :class="{'policy-benchmark-row':policyDraft.kind==='benchmark'}">
+                          <span>資產類別</span><span v-if="policyDraft.kind==='allocation'">下限 %</span><span>目標 %</span><span v-if="policyDraft.kind==='allocation'">上限 %</span>
+                        </div>
+                        <div v-for="b in policyBuckets" :key="b.key" class="policy-edit-row" :class="{'policy-benchmark-row':policyDraft.kind==='benchmark'}">
+                          <span>{{ b.label }}<small v-if="policyDraft.kind==='benchmark'">{{ b.proxy }}</small></span>
+                          <input v-if="policyDraft.kind==='allocation'" v-model="policyDraft.bands[b.key].min" :aria-label="b.label+' 下限 %'" inputmode="decimal" placeholder="—">
+                          <input v-model="policyDraft.weights[b.key]" :aria-label="b.label+' 目標 %'" inputmode="decimal" placeholder="—">
+                          <input v-if="policyDraft.kind==='allocation'" v-model="policyDraft.bands[b.key].max" :aria-label="b.label+' 上限 %'" inputmode="decimal" placeholder="—">
+                        </div>
+                        <div class="policy-total">權重合計 <strong>{{ policyTotal.toFixed(4) }}%</strong> / 100%</div>
+                        <template v-if="policyDraft.kind==='allocation'">
+                          <h4>風險限制 · 選填（空白為不設定）</h4>
+                          <label v-for="l in policyLimitFields" :key="l.key" class="policy-limit-row"><span>{{ l.label }}（%）</span><input v-model="policyDraft.limits[l.key]" inputmode="decimal" placeholder="不設定"></label>
+                          <p class="text-xs">USD 為計價幣別；單一持倉非穿透集中度；Crypto 為 signed Euler 風險占比。限制不會下單。</p>
+                        </template>
+                        <label class="policy-limit-row"><span>新版本生效日期（台北）</span><input type="date" v-model="policyDraft.effective"></label>
+                      </fieldset>
+                      <p class="text-xs" v-if="policyValidation.error">{{ policyValidation.error }}</p>
+                      <button type="button" class="terminal-secondary-button" :disabled="policyBusy || !policyValidation.payload" @click="policyPrepare">預覽批准內容</button>
+                    </div>
+                    <div v-if="policyPreview" class="policy-preview">
+                      <h4>確認新政策 · {{ policyPreview.p_kind==='benchmark' ? 'Benchmark' : 'Allocation' }}</h4>
+                      <p>生效日 {{ policyPreview.p_effective_date }}｜歷史版本保留</p>
+                      <div v-for="b in policyBuckets" :key="b.key" class="policy-preview-line"><span>{{ b.label }}</span><span>{{ policyPreview.p_weights[b.key]*100 }}% <template v-if="policyPreview.p_kind==='allocation'">（{{ policyPreview.p_bands[b.key].min*100 }}–{{ policyPreview.p_bands[b.key].max*100 }}%）</template></span></div>
+                      <div v-for="l in policyLimitFields" :key="l.key" v-if="policyPreview.p_kind==='allocation'" class="policy-preview-line"><span>{{ l.label }}</span><span>{{ policyPreview.p_limits[l.key] == null ? '不設定' : policyPreview.p_limits[l.key]+'%' }}</span></div>
+                      <p class="text-xs">批准不代表績效已核證、配置合規或執行交易；已批准版本不能由本介面修改或刪除。</p>
+                      <label class="policy-confirm"><input type="checkbox" v-model="policyConfirmed" :disabled="policyBusy"> 我已核對此版本的權重、限制與生效日，確認批准。</label>
+                      <button type="button" class="terminal-secondary-button" :disabled="policyBusy || !policyConfirmed" @click="policyApprove">批准新版本</button>
+                    </div>
+                    <div class="policy-history">
+                      <h4>政策版本歷史（含待生效）</h4>
+                      <template v-for="kind in ['benchmark','allocation']" :key="kind">
+                        <h5>{{ kind==='benchmark' ? 'Benchmark' : 'Allocation' }}｜{{ policyHistory[kind].length }} 版本</h5>
+                        <div v-if="!policyHistory[kind].length" class="text-xs">尚無批准版本</div>
+                        <details v-for="p in [...policyHistory[kind]].reverse()" :key="p.version_id" class="policy-history-item">
+                          <summary>{{ p.version_id }}｜生效 {{ p.effective_date }}｜{{ !policyConsole.report_as_of || p.effective_date > policyConsole.report_as_of ? '尚無生效日後報告 NAV' : '已達報告 NAV 日期' }}</summary>
+                          <div class="text-xs">批准 {{ p.approved_at }}｜不可回溯覆寫</div>
+                          <div v-for="b in policyBuckets" :key="b.key" class="policy-preview-line"><span>{{ b.label }}</span><span>{{ performancePct((kind==='benchmark'?p.weights?.[b.key]:p.targets?.[b.key])*100) }} <template v-if="kind==='allocation'">（{{ performancePct(p.bands?.[b.key]?.min*100) }} ～ {{ performancePct(p.bands?.[b.key]?.max*100) }}）</template></span></div>
+                          <div v-if="kind==='allocation'" class="text-xs" v-for="l in policyLimitFields" :key="l.key">{{ l.label }}：{{ p.limits?.[l.key] == null ? '不設定' : p.limits[l.key]+'%' }}</div>
+                        </details>
+                      </template>
+                    </div>
+                  </template>
+                </section>
                         <details class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">投組配置政策監控<small>Portfolio Policy Monitoring · v4.4</small></span><span class="research-state">{{ performanceAttribution?.portfolio_policy_monitoring?.status || '—' }}</span></summary>
                             <div class="research-module-body space-y-3" v-if="performanceAttribution?.portfolio_policy_monitoring">
@@ -8191,7 +8259,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-bbg-v469"></script>
+<script src="assets/js/app.bundle.js?v=terminal-policy-v470"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
