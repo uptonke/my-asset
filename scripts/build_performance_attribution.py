@@ -13,7 +13,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='v4.8.5-fund-execution-gate'
+ENGINE_VERSION='v4.8.8-quality-cohorts'
 
 
 def number(x):
@@ -470,7 +470,7 @@ def build(row,market=None,factor_data=None,research_prices=None):
                    ("trading",lambda:trade_report(nav,adjusted,market,pnl,close))):
         try:decision[key]=fn()
         except Exception as exc:decision[key]={"status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False}
-    from performance_production_diagnostics import endpoint_diagnostics,fund_diagnostics,fund_execution_gate,quality_comparison,benchmark_trade_diagnostics
+    from performance_production_diagnostics import endpoint_diagnostics,fund_diagnostics,fund_execution_gate,quality_comparison,benchmark_trade_diagnostics,trading_outcome_diagnostics,nav_quality_cohorts
     import hashlib
     # Fingerprint the exact stored sources, not prices. No raw private inputs in the comparison.
     fingerprint=hashlib.sha256(json.dumps({k:row.get(k) for k in ("ledger_data","history_data","attribution_benchmark_policy")},sort_keys=True,ensure_ascii=False,separators=(",",":"),allow_nan=False).encode()).hexdigest()
@@ -485,6 +485,10 @@ def build(row,market=None,factor_data=None,research_prices=None):
                    ("relative_trading",lambda:benchmark_trade_diagnostics(decision.get("trading",{}),market,shared_bmarket,benchmark_governance,nav))):
         try:production[key]=fn()
         except Exception as exc:production[key]={"status":"UNAVAILABLE","reason":str(exc)[:180]}
+    for key,fn in (("trading_outcomes",lambda:trading_outcome_diagnostics(production.get("relative_trading",{}),market,benchmark_governance)),
+                   ("nav_quality_cohorts",lambda:nav_quality_cohorts(active_risk,benchmark_governance))):
+        try:production[key]=fn()
+        except Exception as exc:production[key]={"status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False}
     return clean_json({"version":"v1.0","engine_version":ENGINE_VERSION,"production_diagnostics":production,"decision_attribution":decision,"portfolio_policy_monitoring":policy_monitoring,"benchmark_governance":benchmark_governance,"active_risk_attribution":active_risk,"actual_portfolio_reconciliation":actual_reconciliation,"actual_portfolio_audit":actual_audit,"quality":quality,"point_in_time":pit,"brinson":brinson,"historical_brinson":historical_brinson,"total_return_attribution":total_return,"attribution_quality_gate":gate,"quality_diagnostics":qdiag,"cashflow_attribution":cashflow,"factor_risk_budget":risk_budget,"regime_factor_research":risk_research,"portfolio_risk":portfolio_risk,"currency_pnl_attribution":fx_pnl,"generated_at":datetime.now(timezone.utc).isoformat(),
         "nav_as_of":str(list(nav)[-1].date()),"ledger_count":len(tx),"history_count":len(nav),
         "pnl":pnl,"factor":factor,"rolling_factor":rolling,"execution_permission":False,

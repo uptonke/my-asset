@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 import pandas as pd
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from performance_production_diagnostics import endpoint_diagnostics,fund_diagnostics,fund_execution_gate,quality_comparison,benchmark_trade_diagnostics
+from performance_production_diagnostics import endpoint_diagnostics,fund_diagnostics,fund_execution_gate,quality_comparison,benchmark_trade_diagnostics,trading_outcome_diagnostics,nav_quality_cohorts
 
 class ProductionDiagnostics(unittest.TestCase):
     def test_endpoint_capture_and_missing_capture(self):
@@ -98,5 +98,65 @@ class ProductionDiagnostics(unittest.TestCase):
         self.assertEqual(r["status"],"NO_MARKED_EVENTS")
         self.assertIsNone(r["windows"]["SI"]["original_marked_events"]["net_twd"])
         self.assertIsNone(r["windows"]["SI"]["lanes"]["NONFUND_LEGACY"]["net_twd"])
+
+
+    def test_trade_outcomes_identity_not_inferred_from_zero(self):
+        cfg={"illustrative_policy":{"proxies":{"global_equity":"VT"},"currency":{"global_equity":"USD"}}}
+        def asset(symbol,currency="USD"):
+            return {"instrument_id":symbol,"currency":currency,"bucket":"global_equity"}
+        market={"assets":{"S":asset("VT"),"D":asset("VOO"),"C":asset("VT","TWD"),"U":asset(None)}}
+        def e(t,v,status="RESEARCH_ONLY"):
+            return {"ticker":t,"date":"2026-07-01","side":"buy","days":7,"end":"2026-07-08","status":status,"directional_excess_pp":v}
+        events=[e("S",0.),e("S",.02),e("D",0.),e("D",2.),e("D",-1.),e("D",1e-7),e("C",1.),e("U",-1.),e("D",None,"NOT_MATURED")]
+        r=trading_outcome_diagnostics({"events":events},market,cfg)
+        a=r["stats"][0]
+        self.assertEqual(a["all"]["valid"],8)
+        self.assertEqual(a["all"]["positive"],3)
+        self.assertEqual(a["all"]["negative"],2)
+        self.assertEqual(a["all"]["flat"],3)
+        self.assertEqual(a["same_proxy"]["valid"],2)
+        self.assertEqual(a["self_match_disagreements"],1)
+        self.assertEqual(a["distinct_proxy"]["valid"],4)
+        self.assertEqual(a["distinct_proxy"]["flat"],2)
+        self.assertEqual(a["distinct_proxy"]["positive_nonflat_pct"],50.)
+        self.assertEqual(a["unknown_identity"]["valid"],2)
+        self.assertEqual(r["events"][1]["directional_excess_pp"],.02)
+        self.assertEqual(r["events"][2]["identity_status"],"DISTINCT_PROXY_SYMBOL")
+        self.assertEqual(r["events"][6]["identity_status"],"IDENTITY_CONFLICT")
+        self.assertIsNone(r["stats"][3]["all"]["positive_pct"])
+        self.assertEqual(events[1]["directional_excess_pp"],.02)
+
+    def test_nav_cohorts_same_weekly_sample_and_no_link_across_gaps(self):
+        from performance_active_risk import risk_stats
+        rows=[];periods=[]
+        for i,a in enumerate(pd.date_range("2026-01-03",periods=31,freq="W-SAT")):
+            b=a+pd.Timedelta(days=7)
+            p=float(i%5)-1.;br=.5
+            r={"start":str(a.date()),"end":str(b.date()),"portfolio_return_pct":p,"benchmark_return_pct":br,"active_return_pp":p-br,
+               "bf_status":"UNAVAILABLE" if i==15 else "MATCHED_RESEARCH_ONLY","screen_pass":i%2==0}
+            rows.append(r)
+            periods.append({"start":r["start"],"end":r["end"],"bf_quality":{"reasons":[] if i%2==0 else ["NAV_GAP"],"max_nav_gap_pct":.2 if i%2==0 else 2.}})
+        bf=[x for x in rows if x["bf_status"]=="MATCHED_RESEARCH_ONLY"]
+        passed=[x for x in bf if x["screen_pass"]]
+        lane={"weekly_rows":rows,"full":risk_stats(rows),"bf_matched":risk_stats(bf),"screen_pass":risk_stats(passed),"skipped_weeks":[]}
+        r=nav_quality_cohorts({"illustrative":lane},{"illustrative":{"periods":periods}})["illustrative"]
+        self.assertEqual(r["full"]["sample_count"],31)
+        self.assertAlmostEqual(r["full"]["tracking_error_annual_pct"],lane["full"]["tracking_error_annual_pct"])
+        self.assertIsNotNone(r["full"]["portfolio_vol_annual_pct"])
+        self.assertEqual(r["cohorts"]["screen_pass"]["sample_count"],16)
+        self.assertEqual(r["cohorts"]["bf_review"]["sample_count"],14)
+        self.assertEqual(r["cohorts"]["no_matched_bf"]["sample_count"],1)
+        self.assertIsNone(r["cohorts"]["screen_pass"]["tracking_error_annual_pct"])
+        self.assertIsNone(r["cohorts"]["screen_pass"]["portfolio_vol_annual_pct"])
+        self.assertIsNotNone(r["cohorts"]["screen_pass"]["mean_active_weekly_pp"])
+        self.assertEqual(len(r["cohorts"]["screen_pass"]["segments"]),16)
+        self.assertAlmostEqual(r["mean_identity_error_pp"],0.)
+        self.assertEqual(r["reason_week_counts"]["NO_COMPLETE_MATCHED_BF"],1)
+        bad=dict(lane,full=dict(lane["full"],tracking_error_annual_pct=999.))
+        with self.assertRaises(ValueError):nav_quality_cohorts({"illustrative":bad},{})
+        empty={"weekly_rows":[],"full":risk_stats([]),"bf_matched":risk_stats([]),"screen_pass":risk_stats([])}
+        z=nav_quality_cohorts({"approved":empty},{})["approved"]
+        self.assertEqual(z["status"],"INSUFFICIENT_SAMPLE")
+        self.assertIsNone(z["screen_pass_share_pct"])
 
 if __name__=="__main__":unittest.main()
