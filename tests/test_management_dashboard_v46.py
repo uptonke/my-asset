@@ -147,7 +147,7 @@ class ManagementDashboardTests(unittest.TestCase):
             self.assertTrue(any(action in b.get("@click", "") for b in header.find_all("button")))
 
     def test_responsive_styles_and_accessibility(self):
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/96-terminal-redesign.css?v=navy-palette-1"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/96-terminal-redesign.css?v=readable-dashboard-1"))
         for token in (".terminal-sidebar", ".terminal-mobile-nav", ".terminal-hero",
                       "grid-template-columns:var(--workbench-sidebar) minmax(0,1fr)",
                       "@media(max-width:1023px)", ":focus-visible"):
@@ -168,7 +168,20 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertIn("color:#39b6e4!important", self.css)
         self.assertIn(".terminal-hero-stat>strong.text-red-400", self.css)
         self.assertIn(".terminal-hero-stat>strong.text-green-400", self.css)
-        self.assertIn("border-radius:0!important", self.css)
+        # Verify the final dashboard layer, not the superseded compact rules.
+        readable = self.css.split("/* Readable institutional dashboard:", 1)[1]
+        for token in (
+            "--dashboard-gap:14px", "--dashboard-radius:12px",
+            "--dashboard-kpi-size:24px", "font-size:32px!important",
+            "gap:var(--dashboard-gap)", "max-width:none",
+            "border-radius:var(--dashboard-radius)!important",
+            "min-height:40px", "flex:0 1 360px",
+            "@media(max-width:640px)", "@media(max-width:380px)",
+        ):
+            self.assertIn(token, readable)
+        self.assertIn(".terminal-hero-primary strong", readable)
+        self.assertIn(".management-metrics .research-metric>strong", readable)
+        self.assertIn(".terminal-settings-strip input", readable)
         self.assertIn("assets/js/app.bundle.js?v=terminal-econometrics-v11", self.html)
         source = (ROOT / "assets/js/src/app.bundle.source.js").read_text(encoding="utf-8")
         bundle = (ROOT / "assets/js/app.bundle.js").read_text(encoding="utf-8")

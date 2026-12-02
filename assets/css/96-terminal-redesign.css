@@ -330,3 +330,123 @@ html,body,#app.terminal-bbg {font-size:13px!important}
 .terminal-bbg .terminal-hero,.terminal-bbg .management-overview {border-top-color:#40516a}
 .terminal-bbg .terminal-page-heading,.terminal-bbg .terminal-research-page .management-group-head {border-bottom-color:#40516a}
 .terminal-bbg .terminal-main :is(.glass,.panel-card,.chart-card,.quant-card,.qmi-card,.terminal-mini-stat,.cockpit-bucket-card,.ios-story-card,.executive-command-card,.executive-alert-card,.terminal-trade-buffer-panel,.institutional-governance-shell,.research-xray) {background-image:linear-gradient(180deg,#121a2c,#0e1625)!important}
+
+/* Readable institutional dashboard: keep terminal IA, restore card hierarchy.
+   This final scoped layer overrides the legacy compact terminal rules. */
+#app.terminal-bbg {
+  --dashboard-gap:14px;
+  --dashboard-radius:12px;
+  --dashboard-kpi-size:24px;
+  --dashboard-nav-size:14px;
+  --workbench-sidebar:190px;
+  font-size:14px!important;
+}
+#app.terminal-bbg>.terminal-main {padding:20px 24px 40px}
+#app.terminal-bbg .terminal-content {max-width:none}
+#app.terminal-bbg .terminal-topbar-main {padding:12px 18px}
+#app.terminal-bbg .terminal-brand-name {font-size:19px!important;font-family:inherit!important}
+#app.terminal-bbg .terminal-brand-subtitle {font-size:12px!important}
+#app.terminal-bbg .terminal-brand-icon {width:36px;height:36px;border-radius:8px!important}
+#app.terminal-bbg .terminal-version {font-size:11px!important;border-radius:5px!important}
+#app.terminal-bbg .terminal-toolbar .tool-btn {min-height:38px;padding:7px 12px;border-radius:9px!important;font-size:13px!important}
+#app.terminal-bbg .terminal-toolbar .tool-btn span {font-size:13px!important}
+#app.terminal-bbg .terminal-settings-strip {gap:8px 16px;padding-top:10px;margin-top:10px}
+#app.terminal-bbg .terminal-setting-field {font-size:13px}
+#app.terminal-bbg .terminal-settings-strip input {min-height:36px;border-radius:6px;font-size:14px!important}
+#app.terminal-bbg .terminal-setting-sheet {flex:0 1 360px;min-width:0}
+#app.terminal-bbg .terminal-setting-sheet input {min-width:0}
+#app.terminal-bbg .terminal-settings-hint {font-size:12px}
+#app.terminal-bbg .terminal-navigation {padding:12px 8px;gap:4px}
+#app.terminal-bbg .terminal-nav-label {font-size:12px!important;padding:12px 8px 6px}
+#app.terminal-bbg .terminal-nav-button {min-height:40px;padding:7px 8px;gap:8px;border-radius:7px!important;font-size:var(--dashboard-nav-size)!important}
+#app.terminal-bbg .terminal-function-code {font-size:11px!important}
+#app.terminal-bbg .terminal-overview-page {gap:18px}
+#app.terminal-bbg .terminal-page-heading {padding-bottom:10px}
+#app.terminal-bbg .terminal-page-heading h2 {font-size:25px!important;line-height:1.3!important}
+#app.terminal-bbg .terminal-page-heading p {font-size:13px!important}
+#app.terminal-bbg .terminal-page-heading .terminal-eyebrow {font-size:11px!important}
+#app.terminal-bbg .terminal-secondary-button,#app.terminal-bbg .management-back {border-radius:8px!important;min-height:38px;padding:7px 12px;font-size:13px!important}
+#app.terminal-bbg .terminal-hero {grid-template-columns:minmax(0,1.2fr) repeat(3,minmax(0,1fr));gap:var(--dashboard-gap);border:0;background:transparent;overflow:visible;border-radius:0!important}
+#app.terminal-bbg :is(.terminal-hero-primary,.terminal-hero-stat) {justify-content:flex-start;gap:10px;min-height:138px;padding:18px 16px;border:1px solid #293548;background:linear-gradient(180deg,#162033,#0e1625);border-radius:var(--dashboard-radius)!important}
+#app.terminal-bbg .terminal-hero-primary {border-color:#53617a}
+#app.terminal-bbg .terminal-hero span {font-size:13px!important;line-height:1.4;border-bottom:1px solid #293548;padding-bottom:9px}
+#app.terminal-bbg .terminal-hero strong {font-size:var(--dashboard-kpi-size)!important;line-height:1.2;letter-spacing:-.025em}
+#app.terminal-bbg .terminal-hero-primary strong {font-size:32px!important}
+#app.terminal-bbg .terminal-hero small {font-size:12px!important;line-height:1.5;color:#b4c0d2}
+#app.terminal-bbg .terminal-shortcuts {gap:10px;background:transparent;border:0}
+#app.terminal-bbg .terminal-shortcuts button {min-height:58px;padding:10px 12px;border:1px solid #293548!important;border-radius:9px!important;font-size:14px!important}
+#app.terminal-bbg .terminal-shortcuts button span {font-size:12px!important}
+#app.terminal-bbg .management-overview {padding:18px;gap:14px;border:1px solid #293548;border-radius:var(--dashboard-radius)!important;background:#0f1829}
+#app.terminal-bbg :is(.management-title h2,.management-group-head h3,.research-group-head h3) {font-size:21px!important;line-height:1.4}
+#app.terminal-bbg :is(.management-title p,.management-source,.management-footnote,.management-period>span,.terminal-report-source) {font-size:13px!important;line-height:1.6}
+#app.terminal-bbg .management-period select {min-height:38px;font-size:14px!important;border-radius:6px!important}
+#app.terminal-bbg .management-notice {padding:10px 12px;font-size:13px!important;border-radius:6px!important}
+#app.terminal-bbg :is(.management-metrics,.management-status-grid) {gap:12px;background:transparent;border:0;border-radius:0!important;overflow:visible}
+#app.terminal-bbg :is(.management-metrics,.management-status-grid)>a {padding:14px 16px;min-height:100px;border:1px solid #293548!important;border-radius:10px!important;background:linear-gradient(180deg,#152033,#101827)!important}
+#app.terminal-bbg :is(.management-metrics,.management-status-grid)>a:hover {border-color:#526682!important;background:#1b2a41!important}
+#app.terminal-bbg :is(.management-metrics .research-metric>span,.management-status-grid span) {font-size:13px!important;line-height:1.45}
+#app.terminal-bbg .management-metrics .research-metric>strong {font-size:23px!important;line-height:1.3}
+#app.terminal-bbg .management-status-grid strong {font-size:15px!important;line-height:1.5}
+#app.terminal-bbg :is(.management-metrics small,.management-status-grid small) {font-size:12px!important;line-height:1.5;color:#b4c0d2}
+#app.terminal-bbg .terminal-research-page {gap:12px}
+#app.terminal-bbg .terminal-research-page .management-group-head {padding:9px 0}
+#app.terminal-bbg .terminal-research-page .research-module {border-radius:10px!important}
+#app.terminal-bbg .terminal-research-page .research-module-head {min-height:52px;padding:12px 15px}
+#app.terminal-bbg .research-module-name {font-size:15px!important}
+#app.terminal-bbg .research-module-name small {font-size:12px!important}
+#app.terminal-bbg .research-state {font-size:11px!important;line-height:1.4}
+#app.terminal-bbg .research-module-body {padding:16px}
+#app.terminal-bbg .research-module-body :is(.text-xs,.panel-subtitle) {font-size:13px!important;line-height:1.6!important}
+#app.terminal-bbg .research-module-body details {padding:8px 10px;border-radius:6px!important}
+#app.terminal-bbg .research-metric {border-radius:10px;gap:7px;padding:14px}
+#app.terminal-bbg .research-metric>span {font-size:13px!important}
+#app.terminal-bbg .research-metric>strong {font-size:22px!important}
+#app.terminal-bbg .terminal-main :is(.glass,.panel-card,.chart-card,.quant-card,.qmi-card,.terminal-mini-stat,.cockpit-bucket-card,.ios-story-card,.executive-command-card,.executive-alert-card,.terminal-trade-buffer-panel,.institutional-governance-shell,.research-xray,#market-intelligence-summary-panel-v2,#market-intelligence-analysis-panel-v2,#quant-meta-inline-panel-v10) {border-radius:var(--dashboard-radius)!important}
+#app.terminal-bbg .terminal-main :is(.glass,.panel-card,.chart-card) :is(h2,h3,h4,.panel-title) {font-size:17px!important}
+#app.terminal-bbg .terminal-main :is(.quant-label,.terminal-mini-label,.qmi-k) {font-size:13px!important}
+#app.terminal-bbg .terminal-main :is(.terminal-mini-value,.quant-value,.qmi-v) {font-size:22px!important}
+#app.terminal-bbg .terminal-main :is(.glass,.panel-card) :is(.text-2xl,.text-3xl,.text-4xl) {font-size:24px!important}
+#app.terminal-bbg .terminal-main :is(.glass,.panel-card) :is(.p-5,.p-6) {padding:16px!important}
+#app.terminal-bbg .terminal-main :is(.glass,.panel-card) :is(.text-xs,.text-\[10px\],.text-\[11px\]) {font-size:13px!important;line-height:1.55!important}
+/* Tables remain compact and preserve the original horizontal scroll containers. */
+#app.terminal-bbg .terminal-main table th {font-size:12px!important;padding:7px 9px!important}
+#app.terminal-bbg .terminal-main table td {font-size:13px!important;padding:6px 9px!important;line-height:1.5!important}
+#app.terminal-bbg .policy-console {gap:12px;padding:16px;border-radius:10px}
+#app.terminal-bbg :is(.policy-report-status,.policy-draft,.policy-preview,.policy-history) {padding:12px;border-radius:8px}
+#app.terminal-bbg .policy-console input:not([type=checkbox]) {border-radius:6px}
+@media(min-width:1024px) {
+  #app.terminal-bbg .terminal-main :is(.gap-6,.gap-5) {gap:16px}
+  #app.terminal-bbg .terminal-main :is(.space-y-6,.space-y-5)>:not([hidden])~:not([hidden]) {margin-top:16px}
+}
+@media(min-width:1024px) and (max-width:1399px) {
+  #app.terminal-bbg {--workbench-sidebar:174px}
+  #app.terminal-bbg .terminal-hero {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #app.terminal-bbg .terminal-shortcuts {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:1023px) {
+  #app.terminal-bbg>.terminal-main {padding:14px 12px 32px}
+  #app.terminal-bbg .terminal-topbar-main {padding:10px 12px}
+  #app.terminal-bbg .terminal-hero {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #app.terminal-bbg .terminal-shortcuts {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #app.terminal-bbg :is(.management-metrics,.management-status-grid) {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #app.terminal-bbg .terminal-setting-sheet {flex:1 1 260px}
+  #app.terminal-bbg .terminal-mobile-nav select {border-radius:6px!important}
+}
+@media(max-width:640px) {
+  #app.terminal-bbg {--dashboard-gap:10px;--dashboard-kpi-size:20px}
+  #app.terminal-bbg .terminal-topbar-main {padding:8px 10px}
+  #app.terminal-bbg .terminal-toolbar .tool-btn {min-height:44px}
+  #app.terminal-bbg .terminal-settings-strip input {min-height:44px;font-size:16px!important}
+  #app.terminal-bbg .terminal-setting-sheet {flex-basis:100%}
+  #app.terminal-bbg .terminal-page-heading h2 {font-size:22px!important}
+  #app.terminal-bbg :is(.terminal-hero-primary,.terminal-hero-stat) {min-height:112px;padding:12px}
+  #app.terminal-bbg .terminal-hero-primary strong {font-size:28px!important}
+  #app.terminal-bbg .terminal-shortcuts button {min-height:50px;font-size:13px!important}
+  #app.terminal-bbg .management-overview {padding:12px;gap:12px}
+  #app.terminal-bbg :is(.management-metrics,.management-status-grid)>a {padding:12px;min-height:95px}
+  #app.terminal-bbg .management-metrics .research-metric>strong {font-size:20px!important}
+  #app.terminal-bbg .research-module-body {padding:12px}
+}
+@media(max-width:380px) {
+  #app.terminal-bbg :is(.management-metrics,.management-status-grid) {grid-template-columns:minmax(0,1fr)}
+}
