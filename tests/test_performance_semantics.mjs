@@ -72,3 +72,31 @@ for (const name of ['Attribution', 'Factor', 'Rolling']) {
     assert.ok(source.includes('const performance' + name + 'Windows = computed(() => orderedPerformanceWindows('));
 }
 console.log('Performance period selector order checks passed');
+
+const policyStart=source.indexOf('function policyBuildPayload(');
+const policyEnd=source.indexOf('const policyTotal',policyStart);
+assert.ok(policyStart>=0 && policyEnd>policyStart);
+vm.runInContext(source.slice(policyStart,policyEnd),ctx);
+const validDraft={kind:'allocation',effective:'2027-01-01',
+  weights:{global_equity:'60',taiwan_equity:'20',cash:'10',gold:'5',crypto:'5'},
+  bands:{global_equity:{min:'50',max:'70'},taiwan_equity:{min:'10',max:'30'},cash:{min:'5',max:'20'},gold:{min:'0',max:'10'},crypto:{min:'0',max:'10'}},
+  limits:{max_crypto_risk_share_pct:'25',max_usd_weight_pct:'',max_single_holding_pct:'0'}};
+const build=d=>JSON.parse(JSON.stringify(ctx.policyBuildPayload(d,'2026-12-02','2026-12-03')));
+const approval=build(validDraft);
+assert.equal(approval.p_weights.global_equity,.6);
+assert.equal(approval.p_bands.cash.min,.05);
+assert.deepEqual(approval.p_limits,{max_crypto_risk_share_pct:25,max_single_holding_pct:0});
+assert.deepEqual(build({...validDraft,kind:'benchmark'}).p_bands,{});
+assert.deepEqual(build({...validDraft,kind:'benchmark'}).p_limits,{});
+for(const invalid of [
+  {...validDraft,effective:'2026-12-02'},
+  {...validDraft,effective:'2026-12-03'},
+  {...validDraft,effective:'2027-02-30'},
+  {...validDraft,weights:{...validDraft.weights,cash:''}},
+  {...validDraft,weights:{...validDraft.weights,cash:'11'}},
+  {...validDraft,bands:{...validDraft.bands,cash:{min:'15',max:'20'}}},
+  {...validDraft,limits:{max_usd_weight_pct:'101'}}
+])assert.throws(()=>build(invalid));
+assert.match(source,/supabase\.rpc\('approve_policy_v47',\{\.\.\.preview,p_confirm:true\}\)/);
+assert.match(source,/p_expected_policy:policyConsole\.value\.policy\?\?null/);
+console.log('Policy draft validation checks passed');
