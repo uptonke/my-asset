@@ -12,6 +12,7 @@ from performance_coverage import quote
 from performance_calendar import benchmark_calendar,required_session
 from performance_portfolio_risk import mark
 from performance_oos_extensions import ledger_universe
+from performance_oos_coverage import listing_date
 from performance_actual_reconciliation import dietz
 
 VERSION="1.0"
@@ -61,6 +62,8 @@ def panel_mark(spec,market,bmarket,d):
             m=market["assets"][t]
             if spec["identity_status"]!="VERIFIED_PROVIDER_ID":raise ValueError(spec["identity_status"])
             if t in market.get("quarantined",{}):raise ValueError("QUARANTINED_ASSET")
+            listed=listing_date({"ticker":t},market)
+            if listed is not None and cutoff<listed:raise ValueError("VERIFIED_PRE_LISTING")
             # Reuse existing strict mark rules, including currency and calendar.
             valid_series(m.get("price"))
             if m.get("foreign"):valid_series(market.get("fx"))
@@ -81,7 +84,7 @@ def panel_mark(spec,market,bmarket,d):
             if cal is None and g!="crypto":raise ValueError("UNKNOWN_BENCHMARK_CALENDAR")
             adj,pdate=source_mark(prices.get(g),cutoff,t,"shared adjusted benchmark",cal,7 if cal else 0)
             if g=="crypto":raw=adj
-            rate,fdate=source_mark(fx,cutoff,"USD/TWD","shared FX",age=4) if spec["currency"]=="USD" else (1.,None)
+            rate,fdate=source_mark(market.get("fx"),cutoff,"USD/TWD","canonical FX",age=4) if spec["currency"]=="USD" else (1.,None)
             quality="RETROSPECTIVE_ADJUSTED_PROXY"
         elif kind=="fx":
             raw,pdate=source_mark(market.get("fx"),cutoff,t,"canonical FX",age=4)
@@ -186,10 +189,11 @@ def build_panel(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=W
     specs.extend([{"asset_id":"fx:USD/TWD","ticker":"USD/TWD","kind":"fx","currency":"TWD","source":"canonical FX","identity_status":"FX_SERIES"},
                   {"asset_id":"portfolio:recorded","ticker":"PORTFOLIO_NAV","kind":"portfolio","currency":"TWD","source":"recorded NAV Modified Dietz","identity_status":"RECORDED_NAV"}])
     membership={}
+    first_trade=min((x["date"] for x in raw_tx if x.get("type") in ("buy","sell")),default=None)
     for d in dates:
         try:
             # Current ledger reconstructed strictly before signal, not an as-filed archive.
-            membership[ds(d)]={h["ticker"] for h in ledger_universe(adjusted,d,market)}
+            membership[ds(d)]={h["ticker"] for h in ledger_universe(adjusted,d,market)} if first_trade is not None and first_trade<d else None
         except Exception:membership[ds(d)]=None
     rows_by={};metadata=[]
     for spec in specs:
@@ -264,7 +268,7 @@ def build_panel(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=W
            "notes":["Weekly Saturday decisions use Friday-or-earlier valid marks; exact publication timestamps and historical vendor vintages unavailable.",
                     "All ledger-ever assets are retrospective; membership uses current ledger strictly before signal, not a certified historical investable universe. No historical eligibility inferred.",
                     "Only validated original automated captures provide weights, at the actual captured timestamp. Valuation/factor features remain null without archived observations.",
-                    "Returns are decimal, local price and TWD price separate from provider distribution-adjusted total-return proxies. Crypto uses spot. FX is USD/TWD for USD assets; TWD FX identity is 1.",
+                    "Returns are decimal; raw provider closes can be split-normalized, not original as-traded prices. Local price and TWD price separate from provider distribution-adjusted total-return proxies. Crypto uses spot. All USD asset and benchmark panel returns use the same canonical market USD/TWD series; TWD FX identity is 1. Panel benchmark returns may differ from v4.3 due to grid and FX vintage.",
                     "Momentum 4/13/26/52 weeks, 26-week annualized volatility, 52-week peak-to-trough maximum drawdown and 52-week beta to global-equity proxy use contiguous TWD adjusted returns. Not the existing daily feature-score definition.",
                     "Full explicit grid supports unbalanced observations and reports dates with complete asset total returns. Missing cells never zero-filled or compressed. No public artifacts or automatic promotion."]}
     validate_panel(panel)
