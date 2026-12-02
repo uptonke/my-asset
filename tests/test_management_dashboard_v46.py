@@ -144,7 +144,7 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertIn("--workbench-accent:#ffab40", self.css)
         self.assertIn("--terminal-bg-0:#050505", self.css)
         self.assertIn("border-radius:0!important", self.css)
-        self.assertIn("assets/js/app.bundle.js?v=terminal-bbg-v468", self.html)
+        self.assertIn("assets/js/app.bundle.js?v=terminal-bbg-v469", self.html)
         source = (ROOT / "assets/js/src/app.bundle.source.js").read_text(encoding="utf-8")
         bundle = (ROOT / "assets/js/app.bundle.js").read_text(encoding="utf-8")
         self.assertEqual(source, bundle)
