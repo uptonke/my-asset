@@ -260,3 +260,145 @@ def benchmark_trade_diagnostics(trading,market,bmarket,governance,nav):
                           "positive_pct":100*sum(v>0 for v in vals)/len(vals) if vals else None})
     return {"version":"v4.8.4","status":"RESEARCH_ONLY" if any(r["valid"] for r in stats) else "UNAVAILABLE",
             "stats":stats,"events":rows,"notes":["Asset-class illustrative proxy, not approved portfolio benchmark. Adjusted ETF/equity returns or crypto spot in TWD, not the legacy price-only series. Buy: asset minus proxy; sell: proxy minus asset. Overlap, timing and small sample preclude skill inference. No post-NAV data."]}
+
+
+# Numerical equality is not evidence of instrument identity. Keep the original
+# relative-return calculation, including any disagreement between providers.
+SELF_MATCH_TOL_PP=1e-6
+
+def trading_outcome_diagnostics(relative,market,governance):
+    cfg=governance.get("illustrative_policy",{})
+    rows=[]
+    for e in relative.get("events",[]):
+        m=market.get("assets",{}).get(e["ticker"],{})
+        bucket=m.get("bucket")
+        asset_id=m.get("instrument_id")
+        proxy=cfg.get("proxies",{}).get(bucket)
+        currency=m.get("currency")
+        proxy_currency=cfg.get("currency",{}).get(bucket)
+        identity="IDENTITY_UNVERIFIED"
+        # The loader validates provider symbols and currency; never infer from
+        # display ticker, correlations, a zero return, or overlapping holdings.
+        if not m.get("error") and not m.get("fund") and all(isinstance(v,str) and v.strip() for v in (asset_id,proxy,currency,proxy_currency)):
+            if asset_id.strip().upper()!=proxy.strip().upper():
+                identity="DISTINCT_PROXY_SYMBOL"
+            elif currency.upper()==proxy_currency.upper():
+                identity="SAME_PROVIDER_SYMBOL_CURRENCY"
+            else:
+                identity="IDENTITY_CONFLICT"
+        v=e.get("directional_excess_pp")
+        valid=e.get("status")=="RESEARCH_ONLY" and isinstance(v,(int,float)) and not isinstance(v,bool) and math.isfinite(v)
+        r={**e,"asset_instrument_id":asset_id,"asset_currency":currency,"proxy":proxy,"proxy_currency":proxy_currency,
+           "identity_status":identity,"outcome":"UNAVAILABLE","self_match_check":"NOT_APPLICABLE"}
+        if valid:
+            r["outcome"]="POSITIVE" if v>SELF_MATCH_TOL_PP else "NEGATIVE" if v<-SELF_MATCH_TOL_PP else "FLAT"
+            if identity=="SAME_PROVIDER_SYMBOL_CURRENCY":
+                r["self_match_check"]="CONSISTENT" if abs(v)<=SELF_MATCH_TOL_PP else "RETURN_DISAGREEMENT_REVIEW"
+        rows.append(r)
+    def distribution(rr):
+        valid=[r for r in rr if r["outcome"] in ("POSITIVE","NEGATIVE","FLAT")]
+        n=len(valid)
+        counts={k:sum(r["outcome"]==k for r in valid) for k in ("POSITIVE","NEGATIVE","FLAT")}
+        nonflat=counts["POSITIVE"]+counts["NEGATIVE"]
+        return {"events":len(rr),"matured":sum(r["status"]!="NOT_MATURED" for r in rr),"valid":n,
+                "positive":counts["POSITIVE"],"negative":counts["NEGATIVE"],"flat":counts["FLAT"],
+                "positive_pct":100*counts["POSITIVE"]/n if n else None,
+                "negative_pct":100*counts["NEGATIVE"]/n if n else None,
+                "flat_pct":100*counts["FLAT"]/n if n else None,
+                "positive_nonflat_pct":100*counts["POSITIVE"]/nonflat if nonflat else None,
+                "median_excess_pp":float(np.median([r["directional_excess_pp"] for r in valid])) if n else None}
+    stats=[]
+    for n in (7,28):
+        for side in ("all","buy","sell"):
+            rr=[r for r in rows if r["days"]==n and (side=="all" or r["side"]==side)]
+            same=[r for r in rr if r["identity_status"]=="SAME_PROVIDER_SYMBOL_CURRENCY"]
+            distinct=[r for r in rr if r["identity_status"]=="DISTINCT_PROXY_SYMBOL"]
+            unknown=[r for r in rr if r["identity_status"] not in ("SAME_PROVIDER_SYMBOL_CURRENCY","DISTINCT_PROXY_SYMBOL")]
+            full=distribution(rr);s=distribution(same);d=distribution(distinct);u=distribution(unknown)
+            if any(full[k]!=s[k]+d[k]+u[k] for k in ("events","matured","valid","positive","negative","flat")):
+                raise ValueError("Outcome partition identity failed")
+            stats.append({"days":n,"side":side,"all":full,"same_proxy":s,"distinct_proxy":d,"unknown_identity":u,
+                          "self_match_disagreements":sum(r["self_match_check"]=="RETURN_DISAGREEMENT_REVIEW" for r in same)})
+    return {"version":"v4.8.7","self_match_version":"v4.8.6","status":"RESEARCH_ONLY" if any(s["all"]["valid"] for s in stats) else "UNAVAILABLE",
+            "execution_permission":False,"flat_tolerance_pp":SELF_MATCH_TOL_PP,"stats":stats,"events":rows,
+            "notes":["Exact provider symbol and matching currency identify self comparisons, not independently verified security IDs. Distinct provider symbols do not prove distinct economic exposures; no overlap or alias inference.",
+                     "Original v4.8.4 returns remain unchanged. Same-symbol nonzero excess is flagged, never forced to zero. Distinct-symbol sensitivity excludes same-symbol and unknown identities, not merely zero outcomes.",
+                     "Flat is numerical tolerance +/-1e-6 pp, not economic significance. Non-flat win fraction excludes ties and has a different denominator. Small overlapping events, no causal skill inference."]}
+
+def nav_quality_cohorts(active,governance):
+    from performance_active_risk import risk_stats,MIN_WEEKS,ANNUAL
+    out={"version":"v4.8.8","status":"UNAVAILABLE","execution_permission":False,"minimum_weeks":MIN_WEEKS,
+         "notes":["Identical recorded NAV/benchmark TWD Saturday-to-Saturday matched seven-day returns from v4.3; extra snapshots already linked. Each policy lane is separate.",
+                  "Full benchmark sample partitions into BF screen-pass, BF review and no matched BF. Screen pass requires every underlying subperiod to pass existing quality gate, not verified NAV.",
+                  "26 weeks minimum independently for annualized TE, IR and portfolio/benchmark volatility. Smaller cohorts show descriptive arithmetic weekly returns only. No linking across skipped weeks; each contiguous segment is shown separately.",
+                  "Quality screening uses ex-post diagnostics, may induce selection bias; no causal performance improvement or investable strategy. Full report, warnings and excluded weeks remain visible."]}
+    def stats(rows):
+        r=risk_stats(rows)
+        r.update(mean_portfolio_weekly_pct=None,mean_benchmark_weekly_pct=None,mean_active_weekly_pp=None,
+                 portfolio_vol_annual_pct=None,benchmark_vol_annual_pct=None,segments=[])
+        if not rows:return r
+        p=np.array([x["portfolio_return_pct"] for x in rows],dtype=float)
+        b=np.array([x["benchmark_return_pct"] for x in rows],dtype=float)
+        a=np.array([x["active_return_pp"] for x in rows],dtype=float)
+        if not all(np.isfinite(v).all() for v in (p,b,a)) or min(p.min(),b.min())<=-100 or not np.allclose(p-b,a,atol=1e-6,rtol=0):
+            r.update(status="INVALID_RETURN",tracking_error_annual_pct=None,information_ratio=None,arithmetic_active_annual_pp=None)
+            return r
+        r.update(mean_portfolio_weekly_pct=float(p.mean()),mean_benchmark_weekly_pct=float(b.mean()),mean_active_weekly_pp=float(a.mean()))
+        if r["status"]=="RESEARCH_ONLY":
+            r.update(portfolio_vol_annual_pct=float(p.std(ddof=1)*math.sqrt(ANNUAL)),benchmark_vol_annual_pct=float(b.std(ddof=1)*math.sqrt(ANNUAL)))
+        current=[]
+        def flush():
+            if not current:return
+            P=math.expm1(math.fsum(math.log1p(x["portfolio_return_pct"]/100) for x in current))*100
+            B=math.expm1(math.fsum(math.log1p(x["benchmark_return_pct"]/100) for x in current))*100
+            r["segments"].append({"start":current[0]["start"],"end":current[-1]["end"],"weeks":len(current),
+                                  "portfolio_return_pct":P,"benchmark_return_pct":B,"active_return_pp":P-B})
+            current.clear()
+        for x in rows:
+            if current and current[-1]["end"]!=x["start"]:flush()
+            current.append(x)
+        flush()
+        return r
+    for name in ("illustrative","approved"):
+        lane=active.get(name)
+        if not isinstance(lane,dict):continue
+        rows=sorted(lane.get("weekly_rows",[]),key=lambda r:r["start"])
+        if len({(r["start"],r["end"]) for r in rows})!=len(rows) or any((pd.Timestamp(r["end"])-pd.Timestamp(r["start"])).days!=7 or pd.Timestamp(r["start"]).weekday()!=5 for r in rows) or any(x["end"]>y["start"] for x,y in zip(rows[:-1],rows[1:])):
+            raise ValueError("Invalid weekly sample")
+        periods={(r["start"],r["end"]):r for r in governance.get(name,{}).get("periods",[])}
+        groups={"screen_pass":[],"bf_review":[],"no_matched_bf":[]}
+        details=[]
+        for w in rows:
+            key="no_matched_bf" if w.get("bf_status")!="MATCHED_RESEARCH_ONLY" else "screen_pass" if w.get("screen_pass") is True else "bf_review"
+            groups[key].append(w)
+            rr=[r for (a,b),r in periods.items() if w["start"]<=a and b<=w["end"]]
+            reasons=sorted({reason for r in rr for reason in r.get("bf_quality",{}).get("reasons",[])})
+            if key=="no_matched_bf":
+                reasons=sorted(set(reasons)|{"NO_COMPLETE_MATCHED_BF"})
+            if key=="bf_review" and not reasons:reasons=["QUALITY_REASON_UNAVAILABLE"]
+            gaps=[r["bf_quality"]["max_nav_gap_pct"] for r in rr if r.get("bf_quality",{}).get("max_nav_gap_pct") is not None]
+            details.append({"start":w["start"],"end":w["end"],"cohort":key,"reasons":reasons,"max_endpoint_gap_pct":max(gaps) if gaps else None,
+                            "portfolio_return_pct":w["portfolio_return_pct"],"benchmark_return_pct":w["benchmark_return_pct"],"active_return_pp":w["active_return_pp"]})
+        if sum(map(len,groups.values()))!=len(rows):raise ValueError("Cohort partition failed")
+        full=stats(rows)
+        ref=lane.get("full",{})
+        if ref.get("sample_count")!=len(rows):raise ValueError("Full sample count differs from v4.3")
+        for k in ("tracking_error_annual_pct","information_ratio"):
+            x,y=full.get(k),ref.get(k)
+            if (x is None)!=(y is None) or (x is not None and abs(x-y)>1e-6):raise ValueError("Full sample risk differs from v4.3")
+        summaries={k:stats(v) for k,v in groups.items()}
+        summaries["bf_matched"]=stats([r for r in rows if r.get("bf_status")=="MATCHED_RESEARCH_ONLY"])
+        for k,original in (("bf_matched","bf_matched"),("screen_pass","screen_pass")):
+            if summaries[k]["sample_count"]!=lane.get(original,{}).get("sample_count"):raise ValueError("BF sample count differs from v4.3")
+        mean_error=None
+        if rows:
+            mean_error=math.fsum(summaries[k]["mean_active_weekly_pp"]*len(v) for k,v in groups.items() if v)-full["mean_active_weekly_pp"]*len(rows)
+            if abs(mean_error)>1e-6:raise ValueError("Cohort mean identity failed")
+        counts=defaultdict(int)
+        for r in details:
+            for reason in r["reasons"]:counts[reason]+=1
+        out[name]={"status":"RESEARCH_ONLY" if rows else "INSUFFICIENT_SAMPLE","full":full,"cohorts":summaries,"weekly_details":details,
+                   "screen_pass_share_pct":100*len(groups["screen_pass"])/len(rows) if rows else None,"reason_week_counts":dict(counts),
+                   "skipped_weeks":lane.get("skipped_weeks",[]),"mean_identity_error_pp":mean_error}
+        if rows:out["status"]="RESEARCH_ONLY"
+    return out
