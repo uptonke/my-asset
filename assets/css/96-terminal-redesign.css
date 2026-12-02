@@ -450,3 +450,13 @@ html,body,#app.terminal-bbg {font-size:13px!important}
 @media(max-width:380px) {
   #app.terminal-bbg :is(.management-metrics,.management-status-grid) {grid-template-columns:minmax(0,1fr)}
 }
+
+/* Dashboard width containment: Tailwind preflight is disabled.
+   Keep padding inside the grid track; do not hide overflow or clip tables. */
+#app.terminal-bbg {min-width:0;max-width:100%;box-sizing:border-box}
+#app.terminal-bbg>:is(.terminal-topbar,.terminal-sidebar,.terminal-main),
+#app.terminal-bbg :is(.terminal-content,.terminal-page,.terminal-hero,.terminal-shortcuts,.management-overview,.management-metrics,.management-status-grid) {box-sizing:border-box;min-width:0;max-width:100%}
+#app.terminal-bbg>.terminal-main {width:auto;justify-self:stretch}
+#app.terminal-bbg .terminal-content {width:100%;max-width:100%}
+#app.terminal-bbg .management-overview {grid-template-columns:minmax(0,1fr)}
+#app.terminal-bbg :is(.management-overview,.management-source,.terminal-page-heading)>* {min-width:0;overflow-wrap:anywhere}
