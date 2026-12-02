@@ -42,7 +42,7 @@ def archive_status(report,client):
         payload,digest=archive_payload(report["panel"])
         if not any(r[ARCHIVE_COLUMNS.index("raw_price")] is not None or r[ARCHIVE_COLUMNS.index("adjusted_price")] is not None for r in payload["rows"]):
             return {**base,"status":"INSUFFICIENT_DATA"}
-        answer=client.rpc("archive_econometrics_market_vintage_v101",{"p_observed_at":payload["observed_at"],"p_sha256":digest,"p_payload":payload}).execute().data
+        answer=client.rpc("archive_econometrics_market_vintage_v101",{"p_observed_at":payload["observed_at"],"p_sha256":digest,"p_payload":canonical(payload).decode("utf-8")}).execute().data
         if not isinstance(answer,dict) or answer.get("status") not in ("ARCHIVED","WEEK_ALREADY_ARCHIVED"):raise ValueError("Invalid archive response")
         stamp=pd.Timestamp(answer["recorded_at"]);obs=pd.Timestamp(answer["observed_at"])
         if stamp.tzinfo is None or obs.tzinfo is None or obs>stamp or not re.fullmatch("[a-f0-9]{64}",answer["payload_sha256"]):
@@ -65,8 +65,10 @@ def as_of_vintage(records,cutoff):
         stamp=pd.Timestamp(r["recorded_at"]);obs=pd.Timestamp(r["observed_at"])
         if stamp.tzinfo is None or obs.tzinfo is None or obs>stamp:raise ValueError("Invalid archive timestamps")
         if stamp>t:continue
-        payload=r["payload"]
-        if (hashlib.sha256(canonical(payload)).hexdigest()!=r["payload_sha256"] or
+        raw=r["payload"]
+        if not isinstance(raw,str):raise ValueError("Archive payload must be canonical text")
+        payload=json.loads(raw)
+        if (hashlib.sha256(raw.encode("utf-8")).hexdigest()!=r["payload_sha256"] or
             pd.Timestamp(payload["observed_at"])!=obs or payload.get("historical_universe_certified") is not False or
             payload.get("version")!="1.0.3" or payload.get("execution_permission") is not False):
             raise ValueError("Invalid archive integrity")
