@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>投資組合儀表板 v11.7（穩定版）</title>
 
     <link rel="stylesheet" href="assets/css/tailwind-built.css">
@@ -25,7 +25,7 @@
     <link rel="stylesheet" href="assets/css/60-design-token-denoise.css">
     <link rel="stylesheet" href="assets/css/70-terminal-design-system.css?v=terminal-ds-1">
 <link rel="stylesheet" href="assets/css/90-typography.css?v=typography-2">
-<link rel="stylesheet" href="assets/css/95-research-workspace.css?v=research-1">
+<link rel="stylesheet" href="assets/css/95-research-workspace.css?v=management-v46">
 <link rel="icon" href="data:,">
 </head>
 <body class="min-h-screen flex flex-col text-sm bg-[#0f172a]">
@@ -62,7 +62,7 @@
         <p class="text-lg font-bold tracking-widest animate-pulse">系統初始化中（Supabase 同步中）...</p>
     </div>
 
-    <header class="sticky top-0 z-50 flex-none shadow-lg backdrop-blur-xl border-b border-white/10 transition-colors duration-500 glass">
+    <header class="portfolio-management-header sticky top-0 z-50 flex-none shadow-lg backdrop-blur-xl border-b border-white/10 transition-colors duration-500 glass">
     <div class="px-4 md:px-6 py-3 border-b border-white/10">
         <div class="max-w-[1820px] 2xl:max-w-[2100px] mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
 
@@ -209,6 +209,53 @@
 
             <!-- ===== Summary Tab ===== -->
             <section v-show="currentTab === 'summary'" class="animate-fade-in space-y-6">
+                <section id="portfolio-overview" class="management-overview research-overview" aria-label="投資管理總覽">
+                    <div class="management-title">
+                        <div><h2>投資管理總覽</h2><p>Portfolio Management · v4.6</p></div>
+                        <span class="management-version">唯讀研究摘要</span>
+                    </div>
+                    <nav class="management-nav" aria-label="投資管理導覽">
+                        <a href="#portfolio-overview"><strong>總覽</strong><small>Overview</small></a>
+                        <a href="#research-performance"><strong>績效</strong><small>Performance</small></a>
+                        <a href="#research-risk"><strong>風險</strong><small>Risk</small></a>
+                        <a href="#research-allocation"><strong>配置</strong><small>Allocation</small></a>
+                        <a href="#research-decision"><strong>決策歸因</strong><small>Decision</small></a>
+                        <a href="#research-quality"><strong>稽核</strong><small>Governance</small></a>
+                    </nav>
+                    <div class="management-source">
+                        <span>私人歸因報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong></span>
+                        <span v-if="performanceAttribution">引擎 {{ performanceAttribution.engine_version || '—' }} · 生成 {{ performanceAttribution.generated_at || '—' }}</span>
+                    </div>
+                    <div v-if="!performanceAttribution" class="management-notice" role="status">尚無有效私人報告，或帳本／NAV 已變更。請執行 Update Private Performance Attribution 並重新整理。下方即時庫存估值與研究報告口徑不同。</div>
+                    <template v-else>
+                        <div class="management-notice" v-if="!performanceAttribution.decision_attribution" role="status">目前報告尚無 v4.5 決策歸因資料；需重新生成私人報告。</div>
+                        <div class="management-notice" v-if="performanceAttribution.benchmark_governance &amp;&amp; !performanceAttribution.benchmark_governance.active_policy">未有生效的批准基準。研究基準結果不代表正式超額報酬或政策目標。</div>
+                        <div class="management-notice" v-if="performanceAttribution.portfolio_policy_monitoring &amp;&amp; !performanceAttribution.portfolio_policy_monitoring.active_policy">未有生效的批准配置政策；不能將研究參考權重視為合規限制。</div>
+                    </template>
+                    <div class="management-period" v-if="performanceAttributionWindows.length">
+                        <label for="management-period">實際損益期間</label>
+                        <select id="management-period" v-model="performanceAttributionPeriod"><option v-for="k in performanceAttributionWindows" :key="k" :value="k">{{ k==='SI'?'有效觀測期以來':k }}</option></select>
+                        <span>{{ performancePnlWindow?.start || '—' }} ～ {{ performancePnlWindow?.end || '—' }} · {{ performancePnlWindow?.status || '—' }}</span>
+                    </div>
+                    <div class="research-metrics management-metrics">
+                        <a class="research-metric" href="#research-performance"><span>區間 Modified Dietz</span><strong>{{ performancePct(performancePnlWindow?.dietz_return_pct) }}</strong><small>實際 NAV · 非精確 TWR</small></a>
+                        <a class="research-metric" href="#research-performance"><span>區間實際損益（TWD）</span><strong>{{ performanceAmount(performancePnlWindow?.actual_pnl_twd) }}</strong><small>排除外部資金流</small></a>
+                        <a class="research-metric" href="#research-risk"><span>52 週年化波動</span><strong>{{ performancePct(performanceAttribution?.portfolio_risk?.risk_windows?.['52']?.annualized_vol_pct) }}</strong><small>{{ performanceAttribution?.portfolio_risk?.status || '—' }}</small></a>
+                        <a class="research-metric" href="#research-risk"><span>52 週樣本 · 單週 ES 95%</span><strong>{{ performancePct(performanceAttribution?.portfolio_risk?.risk_windows?.['52']?.tail?.es95_loss_pct) }}</strong><small>尾部損失研究估計</small></a>
+                        <a class="research-metric" href="#research-quality"><span>歷史歸因覆蓋率</span><strong>{{ performancePct(performanceAttribution?.historical_brinson?.coverage_pct) }}</strong><small>{{ performanceAttribution?.historical_brinson?.status || '—' }}</small></a>
+                        <a class="research-metric" href="#research-quality"><span>品質初篩 · 通過／全部</span><strong>{{ performanceAttribution?.attribution_quality_gate ? `${performanceAttribution.attribution_quality_gate.screen_pass_intervals} / ${performanceAttribution.attribution_quality_gate.expected_intervals}` : '—' }}</strong><small>合格 {{ performanceAttribution?.attribution_quality_gate?.eligible_intervals ?? '—' }} 期 · {{ performanceAttribution?.attribution_quality_gate?.status || '—' }}</small></a>
+                    </div>
+                    <div class="management-status-grid">
+                        <a href="#research-performance"><span>基準政策</span><strong>{{ performanceAttribution?.benchmark_governance?.active_policy?.version_id || '未確認生效政策' }}</strong><small>{{ performanceAttribution?.benchmark_governance?.status || '—' }}</small></a>
+                        <a href="#research-allocation"><span>配置政策</span><strong>{{ performanceAttribution?.portfolio_policy_monitoring?.active_policy?.version_id || '未確認生效政策' }}</strong><small>{{ performanceAttribution?.portfolio_policy_monitoring?.status || '—' }}</small></a>
+                        <a href="#research-risk"><span>主動風險 · 未批准研究基準</span><strong>TE {{ performancePct(performanceAttribution?.active_risk_attribution?.illustrative?.full?.tracking_error_annual_pct) }}</strong><small>n={{ performanceAttribution?.active_risk_attribution?.illustrative?.full?.sample_count ?? '—' }} · {{ performanceAttribution?.active_risk_attribution?.illustrative?.full?.status || '—' }}</small></a>
+                        <a href="#research-risk"><span>主動風險 · 批准政策基準</span><strong>TE {{ performancePct(performanceAttribution?.active_risk_attribution?.approved?.full?.tracking_error_annual_pct) }}</strong><small>n={{ performanceAttribution?.active_risk_attribution?.approved?.full?.sample_count ?? '—' }} · {{ performanceAttribution?.active_risk_attribution?.approved?.full?.status || '—' }}</small></a>
+                        <a href="#research-decision"><span>決策歸因 · v4.5</span><strong>NAV Bridge {{ performanceAttribution?.decision_attribution?.nav_bridge?.status || '—' }}</strong><small>現金流 {{ performanceAttribution?.decision_attribution?.cash_flow?.status || '—' }} · 交易 {{ performanceAttribution?.decision_attribution?.trading?.status || '—' }}</small></a>
+                        <a href="#research-quality"><span>稽核狀態</span><strong>{{ performanceAttribution?.actual_portfolio_audit?.status || '—' }}</strong><small>數學核對不等於券商對帳</small></a>
+                    </div>
+                    <p class="management-footnote">私人歷史報告與下方即時庫存估值不可直接混用；「—」代表未提供有效數值。研究估計不代表 Alpha、政策批准或交易指令。</p>
+                </section>
+                <h2 class="management-live-heading">即時庫存與帳本估值 <small>Live portfolio · 非歷史 NAV 快照</small></h2>
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 md:gap-5">
 
                     <!-- 1. 總資產淨值 (NAV) -->
@@ -1096,47 +1143,53 @@
                             </div>
                         </div>
                     </div>
-                    <section class="research-workspace" aria-label="績效歸因與投組研究">
-                        <div class="research-overview">
-                            <div class="research-overview-head"><div><h3>績效歸因與投組研究</h3><p>歷史歸因、風險與策略驗證 · 研究結果不等於交易指令</p></div><span class="research-state">RESEARCH</span></div>
-                            <div v-if="!performanceAttribution" class="research-empty">尚無有效私人報告，或流水帳／NAV 已變更。請執行 Update Private Performance Attribution 後重新整理。</div>
-                            <div class="research-metrics"><div class="research-metric"><span>NAV 日期</span><strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong></div><div class="research-metric"><span>區間 Dietz</span><strong>{{ performancePct(performancePnlWindow?.dietz_return_pct) }}</strong></div><div class="research-metric"><span>歷史覆蓋率</span><strong>{{ performancePct(performanceAttribution?.historical_brinson?.coverage_pct) }}</strong></div><div class="research-metric"><span>品質初篩</span><strong>{{ performanceAttribution?.attribution_quality_gate ? `${performanceAttribution.attribution_quality_gate.screen_pass_intervals} / ${performanceAttribution.attribution_quality_gate.expected_intervals}` : '—' }}</strong></div><div class="research-metric"><span>52 週年化波動</span><strong>{{ performancePct(performanceAttribution?.portfolio_risk?.risk_windows?.['52']?.annualized_vol_pct) }}</strong></div><div class="research-metric"><span>單週 ES 95%</span><strong>{{ performancePct(performanceAttribution?.portfolio_risk?.risk_windows?.['52']?.tail?.es95_loss_pct) }}</strong></div></div>
-                            <div v-if="performanceAttribution" class="research-meta">引擎 {{ performanceAttribution.engine_version || 'v1.0' }} · 更新 {{ performanceAttribution.generated_at || '—' }}</div>
-                            <div class="research-jump" aria-label="研究區塊索引"><a href="#research-performance">績效與基準</a><a href="#research-quality">資料品質</a><a href="#research-risk">投組風險</a><a href="#research-strategy">策略研究</a></div>
-                        </div>
-                        <section id="research-performance" class="research-group" aria-label="績效與基準">
-                            <div class="research-group-head"><h3>績效與基準</h3><span>實際損益、基準比較、因子及現金流</span></div>
-                        <details class="research-module" open>
-                            <summary class="research-module-head"><span class="research-module-name">實際投組資料與歸因稽核<small>Actual Portfolio Audit · v4.0</small></span><span class="research-state">{{ performanceAttribution?.actual_portfolio_audit?.status || '—' }}</span></summary>
-                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.actual_portfolio_audit">
-                                <p class="panel-subtitle">數學核對不等於券商對帳；未批准基準、未解釋損益及歷史覆蓋不足保留。獨立於最佳化研究，不授予交易權限。</p>
-                                <div class="text-xs">{{ performanceAttribution.actual_portfolio_audit.reason || '' }}</div>
-                                <template v-if="performanceAttribution.actual_portfolio_audit.ledger">
-                                    <div class="text-xs">NAV {{ performanceAttribution.actual_portfolio_audit.nav_as_of }}｜帳本 {{ performanceAttribution.actual_portfolio_audit.ledger.records }} 筆｜隔離 {{ performanceAttribution.actual_portfolio_audit.ledger.quarantined_tickers.length }} 檔｜NAV後交易 {{ performanceAttribution.actual_portfolio_audit.ledger.after_latest_nav }} 筆</div>
-                                    <div class="text-xs">歷史 NAV {{ performanceAttribution.actual_portfolio_audit.capture.snapshots }} 筆｜有效自動快照 {{ performanceAttribution.actual_portfolio_audit.capture.valid_automated }}｜有效相鄰自動配對 {{ performanceAttribution.actual_portfolio_audit.capture.verified_adjacent_pairs }}｜成本替代報價 {{ performanceAttribution.actual_portfolio_audit.capture.cost_fallback_marks }}</div>
-                                    <details class="text-xs"><summary>實際績效核對</summary>
-                                        <div v-for="(w,k) in performanceAttribution.actual_portfolio_audit.windows" :key="k" class="mb-2"><strong>{{ k }}｜{{ w.status }}｜{{ w.start || '—' }} ～ {{ w.end || '—' }}</strong>
-                                            <div>未解釋損益 TWD {{ w.residual_twd?.toFixed(2) ?? '—' }}｜占期初 NAV {{ performancePct(w.abs_residual_pct_opening_nav) }}｜{{ (w.reasons || []).join(' / ') }}</div>
-                                            <div>缺漏 {{ (w.missing_tickers || []).join(' / ') || '—' }}｜僅端點 {{ (w.endpoint_only_tickers || []).join(' / ') || '—' }}｜未分類現金流 {{ w.unclassified_cashflow_count ?? '—' }}</div>
-                                            <div v-for="(c,n) in w.checks || {}" :key="n">{{ n }}｜{{ c.status }}｜差額 {{ c.error?.toExponential(3) ?? '—' }}</div>
-                                        </div>
-                                    </details>
-                                    <details class="text-xs"><summary>基準、因子與實際風險稽核</summary>
-                                        <div v-for="(m,k) in performanceAttribution.actual_portfolio_audit.modules" :key="k" class="mb-2"><strong>{{ k }}｜{{ m.status }}｜{{ m.source_status || '—' }}</strong>
-                                            <div>{{ (m.reasons || []).join(' / ') }} {{ m.reason || '' }}</div>
-                                            <div v-if="m.in_scope_intervals != null">基準批准 {{ m.approved ? '是' : '否' }}｜有效 {{ m.eligible_intervals }}/{{ m.in_scope_intervals }} 期｜政策範圍外 {{ m.excluded_by_policy_scope }}｜生效 {{ m.effective_date || '—' }}｜算式異常 {{ m.identity_failures?.length ?? '—' }}</div>
-                                            <div v-if="k==='factor'">樣本 {{ m.sample_count ?? '—' }}｜覆蓋 {{ performancePct(m.coverage_pct) }}｜延遲 {{ m.lag_days ?? '—' }} 日</div>
-                                            <div v-if="k==='risk'">估值基礎 {{ m.basis || '—' }}｜NAV 差 {{ performancePct(m.nav_gap_pct) }}｜52週樣本 {{ m.risk_52_week_observations ?? '—' }}｜未穿透 {{ performancePct(m.lookthrough_unmapped_pct) }}</div>
-                                            <div v-for="(c,n) in m.checks || {}" :key="n">{{ n }}｜{{ c.status }}｜差額 {{ c.error?.toExponential(3) ?? '—' }}</div>
-                                        </div>
-                                    </details>
-                                    <details class="text-xs" open><summary>後續修復優先序（非投資建議）</summary>
-                                        <div v-for="(f,i) in performanceAttribution.actual_portfolio_audit.findings" :key="i">{{ f.priority }}｜{{ f.next_version }}｜{{ f.code }}｜{{ f.evidence?.window || '' }} {{ (f.evidence?.reasons || []).join(' / ') }}</div>
-                                    </details>
-                                </template>
+                    <section class="research-workspace management-workspace" aria-label="投資管理詳細分析">
+                        <section id="research-performance" class="research-group management-group" aria-label="績效與基準">
+                            <div class="research-group-head management-group-head"><div><h3>績效與基準</h3><span>Performance · 實際損益、報酬衡量與基準歸因</span></div><a class="management-back" href="#portfolio-overview">返回總覽 ↑</a></div>
+                        <details class="research-module">
+                            <summary class="research-module-head"><span class="research-module-name">實際損益歸因<small>Actual P&amp;L Attribution（TWD）</small></span><span class="research-state" v-if="performancePnlWindow?.status">{{ performancePnlWindow?.status }}</span></summary>
+                            <div class="research-module-body space-y-3">
+                        <div>
+                        <p class="panel-subtitle">已記錄 NAV 減外部資金流；逐檔損益依歷史持倉與未做股息調整的收盤價重建。非券商已實現成本基礎報表。</p></div>
+                        <div v-if="!performanceAttribution" class="text-xs text-amber-300">尚無有效私人歸因報表，或流水帳 / NAV 已變更。請執行 Update Private Performance Attribution 後重新整理。</div>
+                        <template v-else>
+                            <div class="text-xs text-gray-400">引擎 {{ performanceAttribution.engine_version || 'v1.0' }}｜NAV 截至 {{ performanceAttribution.nav_as_of }}｜更新 {{ performanceAttribution.generated_at }}</div>
+                            <div class="flex flex-wrap gap-2"><button v-for="k in performanceAttributionWindows" :key="k" @click="performanceAttributionPeriod=k" class="px-3 py-1 rounded-lg border text-xs" :class="performanceAttributionPeriod===k?'border-indigo-400 text-indigo-200':'border-white/10 text-gray-400'">{{ k==='SI'?'有效觀測期以來':k }}</button></div>
+                            <template v-if="performancePnlWindow">
+                                <div class="text-xs text-gray-400">{{ performancePnlWindow.start }} ～ {{ performancePnlWindow.end }}｜{{ performancePnlWindow.status }}｜實際快照日期，非硬插值</div>
+                                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                                    <div class="quant-card"><div class="quant-label">實際損益 NT$</div><div class="quant-value" :class="performanceTone(performancePnlWindow.actual_pnl_twd)">{{ performanceAmount(performancePnlWindow.actual_pnl_twd) }}</div></div>
+                                    <div class="quant-card"><div class="quant-label">外部資金流 NT$</div><div class="quant-value">{{ performanceAmount(performancePnlWindow.external_flow_twd) }}</div></div>
+                                    <div class="quant-card"><div class="quant-label">區間 Modified Dietz</div><div class="quant-value" :class="performanceTone(performancePnlWindow.dietz_return_pct)">{{ performancePct(performancePnlWindow.dietz_return_pct) }}</div></div>
+                                    <div class="quant-card"><div class="quant-label">未解釋差額 NT$</div><div class="quant-value text-amber-300">{{ performanceAmount(performancePnlWindow.unexplained_twd) }}</div></div>
+                                </div>
+                                <div class="grid grid-cols-2 lg:grid-cols-5 gap-2">
+                                    <div v-for="item in [{key:'price_twd',label:'原幣價格'},{key:'fx_twd',label:'匯率'},{key:'interaction_twd',label:'價格×匯率'},{key:'execution_vs_close_twd',label:'成交與收盤差'},{key:'explicit_other_cashflow_twd',label:'其他帳載現金流'},{key:'unallocated_pnl_twd',label:'已核算但未拆解損益'}]" :key="item.key" class="quant-card">
+                                        <div class="quant-label">{{ item.label }} NT$</div><div class="quant-value" :class="performanceTone(performancePnlWindow[item.key])">{{ performanceAmount(performancePnlWindow[item.key]) }}</div>
+                                    </div>
+                                </div>
+                                <div class="text-xs text-gray-400">歸因未涵蓋的損益保留於 Residual；成交與收盤差包含盤中變動、費用及匯率成交差，不是純手續費。</div>
+                                <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                                    <div class="border border-white/10 rounded-lg p-3"><div class="text-sm font-bold text-white">資產類別貢獻 NT$</div><div v-for="(v,k) in performancePnlWindow.bucket_pnl_twd" :key="k" class="flex justify-between text-xs py-2 border-b border-white/5"><span>{{ zhText(k) }}</span><span :class="performanceTone(v)">{{ performanceAmount(v) }}</span></div></div>
+                                    <div class="border border-white/10 rounded-lg p-3"><div class="text-sm font-bold text-white">資料缺口</div><div v-if="!performancePnlWindow.missing?.length" class="text-xs text-gray-400">無已辨識的標的缺口；仍可能有估值誤差。</div><div v-for="m in performancePnlWindow.missing" :key="m.ticker" class="text-xs text-amber-300 py-1">{{ m.ticker }}：{{ m.reason }}<span v-if="m.historical_only_no_window_trades">（本期間無交易；歷史股數仍待核對）</span></div></div>
+                                </div>
+                                <div class="overflow-x-auto max-h-[450px]"><table class="w-full text-xs"><thead class="text-gray-400 sticky top-0 bg-slate-950"><tr><th class="p-2 text-left">標的</th><th class="p-2 text-right">損益 NT$</th><th class="p-2 text-right">價格</th><th class="p-2 text-right">FX</th><th class="p-2 text-right">交互</th><th class="p-2 text-right">成交差</th></tr></thead><tbody><tr v-for="r in performancePnlWindow.rows" :key="r.ticker" class="border-t border-white/5"><td class="p-2 text-white">{{ r.ticker }}<span v-if="r.decomposition_status==='ENDPOINT_ONLY'" class="text-amber-300"> · 僅總損益</span></td><td v-for="k in ['pnl_twd','price_twd','fx_twd','interaction_twd','execution_vs_close_twd']" :key="k" class="p-2 text-right" :class="performanceTone(r[k])">{{ performanceAmount(r[k]) }}</td></tr></tbody></table></div>
+                                <details v-if="performanceCashWindow" class="border border-white/10 rounded-lg p-3">
+                                    <summary class="text-sm text-white cursor-pointer">歷史現金與 NAV 橋接（{{ performanceCashWindow.status }}）</summary>
+                                    <div class="text-xs text-amber-200 mt-2">流水帳累計現金流不等於已驗證銀行餘額；期初現金未知，未涵蓋資產仍可能影響差額。</div>
+                                    <div v-for="item in [{key:'recorded_cumulative_cashflow_start_twd',label:'期初累計帳載現金流'},{key:'recorded_cumulative_cashflow_end_twd',label:'期末累計帳載現金流'},{key:'recorded_cash_change_twd',label:'期間現金流變動'},{key:'known_assets_start_twd',label:'期初已知投資市值'},{key:'known_assets_end_twd',label:'期末已知投資市值'},{key:'nav_minus_known_assets_start_twd',label:'期初 NAV 減已知市值'},{key:'nav_minus_known_assets_end_twd',label:'期末 NAV 減已知市值'},{key:'unexplained_balance_start_twd',label:'期初未解釋餘額'},{key:'unexplained_balance_end_twd',label:'期末未解釋餘額'},{key:'excluded_trade_cashflow_twd',label:'未歸因標的交易現金流'},{key:'bridge_error_twd',label:'橋接數學誤差'}]" :key="item.key" class="flex justify-between py-1 text-xs border-b border-white/5"><span>{{ item.label }}</span><span>{{ performanceAmount(performanceCashWindow[item.key]) }}</span></div>
+                                </details>
+                                <details v-if="performanceAttribution.quality" class="border border-white/10 rounded-lg p-3">
+                                    <summary class="text-sm text-white cursor-pointer">歷史庫存與公司行動診斷 · 隔離 {{ performanceAttribution.quality.quarantined_count }} 檔</summary>
+                                    <div class="text-xs text-gray-400 mt-2">分割基準為成交價與歷史股數推定；不修改帳本。未確認台股/ADR 或負庫存保留異常。</div>
+                                    <div class="overflow-x-auto mt-2"><table class="w-full text-xs"><thead class="text-gray-400"><tr><th class="text-left p-1">標的</th><th class="text-right p-1">原始期末股數</th><th class="text-right p-1">最低股數</th><th class="text-left p-1">首次負庫存</th><th class="text-left p-1">基準 / 狀態</th></tr></thead><tbody><tr v-for="r in performanceInventoryIssues" :key="r.ticker" class="border-t border-white/5"><td class="p-1">{{ r.ticker }}</td><td class="text-right p-1">{{ r.raw_inventory.ending_shares.toFixed(6) }}</td><td class="text-right p-1">{{ r.raw_inventory.minimum_shares.toFixed(6) }}</td><td class="p-1">{{ r.raw_inventory.first_negative_date || '—' }}</td><td class="p-1" :class="r.status==='QUARANTINED'?'text-amber-300':'text-gray-300'">{{ r.share_basis }} / {{ r.status }}<div v-if="r.reason">{{ r.reason }}</div><div v-for="e in r.corporate_actions" :key="e.date">{{ e.date }} ×{{ e.ratio }}</div></td></tr></tbody></table></div>
+                                </details>
+                            </template>
+                        </template>
+
                             </div>
                         </details>
-                        <details class="research-module" open>
+                        <details class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">實際績效核對與歷史殘差定位<small>Actual Performance Reconciliation · v4.1.1–4</small></span><span class="research-state">{{ performanceAttribution?.actual_portfolio_reconciliation?.status || '—' }}</span></summary>
                             <div class="research-module-body space-y-3" v-if="performanceAttribution?.actual_portfolio_reconciliation">
                                 <p class="panel-subtitle">實際記錄 NAV 與外部資金流。近似時間加權報酬不是精確 TWR；XIRR 多根疑慮不選任意根。歷史重建差額不是 Alpha，不改寫原始紀錄。</p>
@@ -1188,7 +1241,7 @@
                                 </template>
                             </div>
                         </details>
-                        <details class="research-module" open>
+                        <details class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">基準政策管理與版本歷史<small>Benchmark Governance · v4.2</small></span><span class="research-state">{{ performanceAttribution?.benchmark_governance?.status || '—' }}</span></summary>
                             <div class="research-module-body space-y-3" v-if="performanceAttribution?.benchmark_governance">
                                 <p class="panel-subtitle">研究用基準與正式批准政策分開。以 TWD 計價的分配調整 ETF 代理報酬及 BTC 現貨；每個實際 NAV 邊界重置基準權重。政策只向未來生效，批准不代表估值經獨立核證。舊 v2.5 為單一政策版本診斷，非完整歷史。</p>
@@ -1226,194 +1279,6 @@
                                         <details><summary>排除期間與原因</summary><div v-for="r in performanceAttribution.benchmark_governance[name].skipped" :key="r.end">{{ r.start }} ～ {{ r.end }}｜{{ r.reason }}<span v-if="r.diagnostics">｜{{ r.diagnostics.code }}｜{{ r.diagnostics.date }}｜預期 {{ r.diagnostics.expected_session || '—' }}｜實際 {{ r.diagnostics.last_on_or_before || '—' }}</span></div></details>
                                     </details>
                                 </template>
-                            </div>
-                        </details>
-                        <details class="research-module" open>
-                            <summary class="research-module-head"><span class="research-module-name">主動風險與 Tracking Error 歸因<small>Active Risk Attribution · v4.3</small></span><span class="research-state">{{ performanceAttribution?.active_risk_attribution?.status || '—' }}</span></summary>
-                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.active_risk_attribution">
-                                <p class="panel-subtitle">相同 TWD 報酬、週六至週六等長七日區間，額外快照合併、不補缺值。TE 為主動週報酬樣本標準差 × √52；IR 為算術年化主動報酬 / TE。至少26週才顯示研究估計。BF 貢獻採同樣本協方差法，可能為負；NAV bridge 不是 Alpha。</p>
-                                <div class="text-xs text-amber-300">{{ performanceAttribution.active_risk_attribution.reason || '' }}</div>
-                                <template v-for="name in ['illustrative','approved']" :key="name">
-                                    <details v-if="performanceAttribution.active_risk_attribution[name]" open class="border border-white/10 rounded-lg p-3 text-xs">
-                                        <summary class="font-bold">{{ name==='illustrative' ? '未批准研究基準' : '批准政策基準' }}</summary>
-                                        <div>完整配對 {{ performanceAttribution.active_risk_attribution[name].eligible_weeks }} 週｜BF {{ performanceAttribution.active_risk_attribution[name].bf_matched_weeks }} 週｜品質篩選 {{ performanceAttribution.active_risk_attribution[name].screen_pass_weeks }} 週｜排除 {{ performanceAttribution.active_risk_attribution[name].skipped_weeks?.length || 0 }} 週</div>
-                                        <div v-for="key in ['full','bf_matched','screen_pass']" :key="key" class="border border-white/10 rounded-lg p-2 my-2">
-                                            <template v-if="performanceAttribution.active_risk_attribution[name][key]">
-                                                <strong>{{ {full:'完整基準配對',bf_matched:'BF 同樣本風險歸因',screen_pass:'品質篩選敏感度'}[key] }}｜{{ performanceAttribution.active_risk_attribution[name][key].status }}</strong>
-                                                <div>{{ performanceAttribution.active_risk_attribution[name][key].sample_start || '—' }} ～ {{ performanceAttribution.active_risk_attribution[name][key].sample_end || '—' }}｜n={{ performanceAttribution.active_risk_attribution[name][key].sample_count }}（最低26）｜非連續處 {{ performanceAttribution.active_risk_attribution[name][key].gap_count }}</div>
-                                                <div class="grid grid-cols-2 md:grid-cols-4 gap-2 my-2">
-                                                    <div>年化 TE <strong>{{ performancePct(performanceAttribution.active_risk_attribution[name][key].tracking_error_annual_pct) }}</strong></div>
-                                                    <div>IR <strong>{{ performanceAttribution.active_risk_attribution[name][key].information_ratio?.toFixed(3) ?? '—' }}</strong></div>
-                                                    <div>週均主動 <strong>{{ performanceAttribution.active_risk_attribution[name][key].mean_active_weekly_pp?.toFixed(3) ?? '—' }} pp</strong></div>
-                                                    <div>算術年化主動 <strong>{{ performanceAttribution.active_risk_attribution[name][key].arithmetic_active_annual_pp?.toFixed(3) ?? '—' }} pp</strong></div>
-                                                </div>
-                                                <template v-if="performanceAttribution.active_risk_attribution[name][key].contributions?.length">
-                                                    <div>同樣本貢獻恆等式誤差 {{ performanceAttribution.active_risk_attribution[name][key].identity_error_pp?.toExponential(3) }} pp</div>
-                                                    <div class="grid grid-cols-3 gap-2 font-bold border-b border-white/10 py-1"><span>歸因成分</span><span>年化 TE 貢獻（pp）</span><span>占同樣本 TE</span></div>
-                                                    <div v-for="c in performanceAttribution.active_risk_attribution[name][key].contributions" :key="c.effect" class="grid grid-cols-3 gap-2 border-b border-white/5 py-1">
-                                                        <span>{{ c.effect.split(':').map(x=>zhText(x)).join(' / ') }}</span><span>{{ c.tracking_error_contribution_pp?.toFixed(3) }}</span><span>{{ performancePct(c.share_of_tracking_error_pct) }}</span>
-                                                    </div>
-                                                </template>
-                                            </template>
-                                        </div>
-                                        <details><summary>逐週配對與排除紀錄</summary>
-                                            <div v-for="r in performanceAttribution.active_risk_attribution[name].weekly_rows" :key="r.end">{{ r.start }} ～ {{ r.end }}｜子期 {{ r.subperiod_count }}｜主動 {{ r.active_return_pp?.toFixed(3) }} pp｜{{ r.bf_status }}｜品質 {{ r.screen_pass ? '通過' : '未通過／未知' }}</div>
-                                            <div v-for="r in performanceAttribution.active_risk_attribution[name].skipped_weeks" :key="r.end">{{ r.start }} ～ {{ r.end }}｜{{ r.reason }}</div>
-                                        </details>
-                                    </details>
-                                </template>
-                            </div>
-                        </details>
-                        <details class="research-module" open>
-                            <summary class="research-module-head"><span class="research-module-name">投組配置政策監控<small>Portfolio Policy Monitoring · v4.4</small></span><span class="research-state">{{ performanceAttribution?.portfolio_policy_monitoring?.status || '—' }}</span></summary>
-                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.portfolio_policy_monitoring">
-                                <p class="panel-subtitle">配置政策與基準政策分開批准；未批准研究權重不是目標。以最新記錄 NAV 的直接資本權重及同持倉52週 Euler 風險占比監控。偏離與限額為研究篩選，非交易指令或券商核證。</p>
-                                <div class="text-xs text-amber-300">{{ performanceAttribution.portfolio_policy_monitoring.reason || '' }}</div>
-                                <div class="text-xs">截至 {{ performanceAttribution.portfolio_policy_monitoring.as_of || '—' }}｜估值 {{ performanceAttribution.portfolio_policy_monitoring.basis || '—' }}｜{{ performanceAttribution.portfolio_policy_monitoring.exposure_status || '—' }}｜NAV 差 {{ performancePct(performanceAttribution.portfolio_policy_monitoring.nav_gap_pct) }}｜後續交易 {{ performanceAttribution.portfolio_policy_monitoring.later_ledger_events ?? '—' }} 筆</div>
-                                <div class="text-xs" v-if="performanceAttribution.portfolio_policy_monitoring.active_policy">配置政策 {{ performanceAttribution.portfolio_policy_monitoring.active_policy.version_id }}｜生效 {{ performanceAttribution.portfolio_policy_monitoring.active_policy.effective_date }}｜單向目標距離 {{ performancePct(performanceAttribution.portfolio_policy_monitoring.one_way_target_distance_pct) }}</div>
-                                <div v-else class="text-xs text-amber-300">尚無生效的配置政策；僅顯示實際曝險及研究參考，不判定超配違規。</div>
-                                <div class="text-xs">風險樣本 {{ performanceAttribution.portfolio_policy_monitoring.risk_sample?.status || '—' }}｜{{ performanceAttribution.portfolio_policy_monitoring.risk_sample?.observations ?? '—' }} 週｜{{ performanceAttribution.portfolio_policy_monitoring.risk_sample?.start || '—' }} ～ {{ performanceAttribution.portfolio_policy_monitoring.risk_sample?.end || '—' }}</div>
-                                <div v-for="r in performanceAttribution.portfolio_policy_monitoring.rows || []" :key="r.bucket" class="border border-white/10 rounded-lg p-3 text-xs">
-                                    <div class="flex justify-between items-center"><strong>{{ zhText(r.bucket) }}</strong><strong>{{ performancePct(r.actual_pct) }}</strong></div>
-                                    <div class="h-2 bg-white/5 rounded my-2 overflow-hidden"><div class="h-full bg-sky-500/70 rounded" :style="{width:Math.max(0,Math.min(100,r.actual_pct))+'%'}"></div></div>
-                                    <div class="grid grid-cols-2 gap-2"><span>資本 NT$ {{ performanceAmount(r.market_value_twd) }}</span><span>52週風險 {{ performancePct(r.risk_share_pct) }}</span><span>風險−資本 {{ r.risk_minus_capital_pp?.toFixed(2) ?? '—' }} pp</span><span>研究參考 {{ performancePct(r.research_reference_pct) }}｜差 {{ r.research_gap_pp?.toFixed(2) ?? '—' }} pp</span></div>
-                                    <div v-if="r.target_pct != null" class="mt-2">批准目標 {{ performancePct(r.target_pct) }}｜範圍 {{ performancePct(r.min_pct) }} ～ {{ performancePct(r.max_pct) }}｜偏離 {{ r.deviation_pp?.toFixed(2) }} pp｜{{ r.band_status }}</div>
-                                </div>
-                                <div class="text-xs border border-white/10 rounded-lg p-3" v-if="performanceAttribution.portfolio_policy_monitoring.observed_metrics">
-                                    <strong>觀測風險與集中度（未設定門檻不判定違規）</strong>
-                                    <div>Crypto 風險占比 {{ performancePct(performanceAttribution.portfolio_policy_monitoring.observed_metrics.max_crypto_risk_share_pct) }}</div>
-                                    <div>USD 計價資產 {{ performancePct(performanceAttribution.portfolio_policy_monitoring.observed_metrics.max_usd_weight_pct) }}</div>
-                                    <div>最大直接非 TWD 現金持倉 {{ performancePct(performanceAttribution.portfolio_policy_monitoring.observed_metrics.max_single_holding_pct) }}</div>
-                                    <div>未穿透權重 {{ performancePct(performanceAttribution.portfolio_policy_monitoring.observed_metrics.max_unmapped_pct) }}</div>
-                                    <div v-for="r in performanceAttribution.portfolio_policy_monitoring.limit_checks || []" :key="r.metric">{{ r.metric }}｜實際 {{ performancePct(r.actual_pct) }}｜批准上限 {{ performancePct(r.limit_pct) }}｜{{ r.status }}</div>
-                                </div>
-                                <details class="text-xs"><summary>配置政策版本（{{ performanceAttribution.portfolio_policy_monitoring.approved_versions?.length || 0 }}）｜待生效 {{ (performanceAttribution.portfolio_policy_monitoring.pending_versions || []).join(' / ') || '—' }}</summary>
-                                    <div v-for="p in performanceAttribution.portfolio_policy_monitoring.approved_versions || []" :key="p.version_id" class="my-2 border-b border-white/10">
-                                        <strong>{{ p.version_id }}｜{{ p.effective_date }}</strong><div>批准 {{ p.approved_at }}</div>
-                                        <div v-for="(w,k) in p.targets" :key="k">{{ zhText(k) }}｜{{ performancePct(w*100) }}｜{{ performancePct(p.bands[k].min*100) }} ～ {{ performancePct(p.bands[k].max*100) }}</div>
-                                    </div>
-                                </details>
-                                <div class="text-xs text-gray-400">{{ (performanceAttribution.portfolio_policy_monitoring.warnings || []).join(' / ') }}</div>
-                            </div>
-                        </details>
-                        <details class="research-module" open>
-                            <summary class="research-module-head"><span class="research-module-name">NAV 橋接差額拆解<small>NAV Bridge Attribution · v4.5.1</small></span><span class="research-state">{{ performanceAttribution?.decision_attribution?.nav_bridge?.status || '—' }}</span></summary>
-                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.decision_attribution?.nav_bridge">
-                                <p class="panel-subtitle">原始 BF 橋接差額精確拆成端點估值差額變動、資本分母差異及單期 Dietz／事件連結方法差異。不代表已確認券商估值錯誤或因果歸因；不修改 NAV。</p>
-                                <div class="text-xs text-amber-300">{{ performanceAttribution.decision_attribution.nav_bridge.reason || '' }}</div>
-                                <template v-for="name in ['illustrative','approved']" :key="name">
-                                    <details v-if="performanceAttribution.decision_attribution.nav_bridge[name]" open class="text-xs border border-white/10 rounded-lg p-3">
-                                        <summary class="font-bold">{{ name==='illustrative' ? '未批准研究基準' : '批准政策基準' }}｜{{ performanceAttribution.decision_attribution.nav_bridge[name].status }}</summary>
-                                        <div>完整期間 {{ performanceAttribution.decision_attribution.nav_bridge[name].complete_periods }}/{{ performanceAttribution.decision_attribution.nav_bridge[name].matched_periods }}｜相同週樣本 {{ performanceAttribution.decision_attribution.nav_bridge[name].complete_weeks }}/{{ performanceAttribution.decision_attribution.nav_bridge[name].original_bf_weeks }}｜橋接 TE 核對 {{ performanceAttribution.decision_attribution.nav_bridge[name].bridge_te_identity_error_pp?.toExponential(3) ?? '—' }} pp</div>
-                                        <template v-if="performanceAttribution.decision_attribution.nav_bridge[name].risk">
-                                            <div>年化 TE {{ performancePct(performanceAttribution.decision_attribution.nav_bridge[name].risk.tracking_error_annual_pct) }}｜IR {{ performanceAttribution.decision_attribution.nav_bridge[name].risk.information_ratio?.toFixed(3) ?? '—' }}</div>
-                                            <div class="grid grid-cols-3 gap-2 border-b border-white/10 py-2 font-bold"><span>橋接成分</span><span>TE 貢獻 pp</span><span>占同樣本 TE</span></div>
-                                            <div v-for="c in performanceAttribution.decision_attribution.nav_bridge[name].risk.contributions?.filter(x=>x.effect.startsWith('bridge_')) || []" :key="c.effect" class="grid grid-cols-3 gap-2 py-1">
-                                                <span>{{ {bridge_endpoint_gap:'端點差額變動',bridge_denominator:'資本分母差異',bridge_linking_method:'連結方法差異'}[c.effect] }}</span><span>{{ c.tracking_error_contribution_pp?.toFixed(3) }}</span><span>{{ performancePct(c.share_of_tracking_error_pct) }}</span>
-                                            </div>
-                                        </template>
-                                        <details open><summary>同週樣本算術平均主動報酬成分（非累計報酬）</summary>
-                                            <div v-for="(v,k) in performanceAttribution.decision_attribution.nav_bridge[name].mean_weekly_effects_pp || {}" :key="k">{{ ({bridge_endpoint_gap:'端點差額變動',bridge_denominator:'資本分母差異',bridge_linking_method:'連結方法差異',execution_other:'成交與其他'})[k] || zhText(k) }}｜{{ v?.toFixed(4) }} pp／週</div>
-                                        </details>
-                                        <details open><summary>最大橋接差額期間（前15）</summary>
-                                            <div v-for="r in performanceAttribution.decision_attribution.nav_bridge[name].largest_bridge_periods || []" :key="r.end" class="my-2 border-b border-white/10 pb-2">
-                                                <strong>{{ r.start }} ～ {{ r.end }}｜Bridge {{ r.nav_bridge_pp?.toFixed(4) }} pp</strong>
-                                                <div>估值差額 NT$ {{ r.start_gap_twd?.toFixed(2) }} → {{ r.end_gap_twd?.toFixed(2) }}｜實際 Dietz {{ performancePct(r.actual_dietz_pct) }}｜模型 Dietz {{ performancePct(r.model_dietz_pct) }}｜模型連結 {{ performancePct(r.reconstructed_linked_pct) }}</div>
-                                                <div>端點 {{ r.components_pp?.bridge_endpoint_gap?.toFixed(4) }}｜分母 {{ r.components_pp?.bridge_denominator?.toFixed(4) }}｜連結 {{ r.components_pp?.bridge_linking_method?.toFixed(4) }} pp｜誤差 {{ r.identity_error_pp?.toExponential(3) }}</div>
-                                            </div>
-                                        </details>
-                                        <details><summary>完整期間及不可拆解原因</summary>
-                                            <div v-for="r in performanceAttribution.decision_attribution.nav_bridge[name].periods || []" :key="r.end">{{ r.start }} ～ {{ r.end }}｜{{ r.status }}｜{{ r.nav_bridge_pp?.toFixed(4) ?? '—' }} pp｜{{ r.reason || '' }}</div>
-                                            <div v-for="r in performanceAttribution.decision_attribution.nav_bridge[name].unavailable_weeks || []" :key="r.end">{{ r.start }} ～ {{ r.end }}｜{{ r.reason }}</div>
-                                        </details>
-                                    </details>
-                                </template>
-                            </div>
-                        </details>
-                        <details class="research-module">
-                            <summary class="research-module-head"><span class="research-module-name">資金流與報酬分母歸因<small>Cash Flow Attribution · v4.5.2</small></span><span class="research-state">{{ performanceAttribution?.decision_attribution?.cash_flow?.status || '—' }}</span></summary>
-                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.decision_attribution?.cash_flow">
-                                <p class="panel-subtitle">入出金不算投資損益；按日加權影響 Dietz 分母。現金是帳本推算，不是銀行核證；已含在交易現金流的費用不重複計入。</p>
-                                <div class="text-xs text-amber-300">{{ performanceAttribution.decision_attribution.cash_flow.reason || '' }}</div>
-                                <details v-for="(r,k) in performanceAttribution.decision_attribution.cash_flow.windows || {}" :key="k" class="text-xs border border-white/10 rounded-lg p-3" :open="k==='SI'">
-                                    <summary class="font-bold">{{ k==='SI'?'有效觀測期':k }}｜{{ r.start || '—' }} ～ {{ r.end || '—' }}｜{{ r.status }}</summary>
-                                    <div v-if="r.reason">{{ r.reason }}</div>
-                                    <template v-else>
-                                        <div>期初／期末帳本現金 NT$ {{ r.opening_cash_twd?.toFixed(2) }} → {{ r.closing_cash_twd?.toFixed(2) }}｜變動 {{ r.cash_change_twd?.toFixed(2) }}</div>
-                                        <div>總入金 {{ r.gross_deposits_twd?.toFixed(2) }}｜總出金 {{ r.gross_withdrawals_twd?.toFixed(2) }}｜淨流量 {{ r.net_external_twd?.toFixed(2) }}｜加權流量 {{ r.weighted_external_twd?.toFixed(2) }}</div>
-                                        <div>Dietz 分母 NT$ {{ r.dietz_denominator_twd?.toFixed(2) }}｜外部流直接損益 {{ r.external_pnl_contribution_twd?.toFixed(2) }}｜實際損益 {{ r.actual_pnl_twd?.toFixed(2) }}｜其他現金流 {{ r.other_cashflow_twd?.toFixed(2) }}｜未解釋 {{ r.unexplained_twd?.toFixed(2) }}</div>
-                                        <div>單期 {{ performancePct(r.single_dietz_pct) }}｜連結 {{ performancePct(r.linked_dietz_pct) }}｜方法差 {{ r.linked_minus_single_pp?.toFixed(4) ?? '—' }} pp（非擇時收益）</div>
-                                        <div>現金核對 {{ r.cash_identity_error_twd?.toExponential(3) }}｜損益核對 {{ r.pnl_identity_error_twd?.toExponential(3) }}</div>
-                                        <div v-for="(v,t) in r.totals_twd" :key="t">{{ t }}｜NT$ {{ v.toFixed(2) }}｜{{ r.counts[t] }} 筆<span v-if="r.other_dietz_pp[t]!=null">｜{{ r.other_dietz_pp[t].toFixed(4) }} pp</span></div>
-                                        <details><summary>逐筆外部及非交易現金流</summary><div v-for="(e,i) in r.events" :key="i">{{ e.date }}｜{{ e.kind }}｜{{ e.flow_twd?.toFixed(2) }}｜{{ e.status }}｜時間權重 {{ e.external_time_weight?.toFixed(4) ?? '—' }}｜加權 {{ e.weighted_external_twd?.toFixed(2) ?? '—' }}</div></details>
-                                    </template>
-                                </details>
-                            </div>
-                        </details>
-                        <details class="research-module" open>
-                            <summary class="research-module-head"><span class="research-module-name">交易決策與成交差額<small>Trading Decision Attribution · v4.5.3</small></span><span class="research-state">{{ performanceAttribution?.decision_attribution?.trading?.status || '—' }}</span></summary>
-                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.decision_attribution?.trading">
-                                <p class="panel-subtitle">成交差額含盤中、匯率、費用及基金計價差，非純滑價。7／28 日方向報酬為交易日起算的 TWD 價格診斷；買後漲、賣後跌為正，不等於實際獲利。重疊事件不加總。</p>
-                                <div class="text-xs text-amber-300">{{ performanceAttribution.decision_attribution.trading.reason || '' }}</div>
-                                <details v-for="(r,k) in performanceAttribution.decision_attribution.trading.windows || {}" :key="k" class="text-xs border border-white/10 rounded-lg p-3" :open="k==='SI'">
-                                    <summary class="font-bold">{{ k==='SI'?'有效觀測期':k }}｜{{ r.start }} ～ {{ r.end }}｜{{ r.status }}</summary>
-                                    <div>交易 {{ r.trade_count }} 筆｜有標記 {{ r.marked_count }}｜同口徑核對 {{ r.reconciled_trade_count }}｜排除 {{ r.excluded_trade_count }}｜總交易現金量 NT$ {{ r.gross_trade_cash_twd?.toFixed(2) }}</div>
-                                    <div>同口徑成交差 NT$ {{ r.comparable_execution_twd?.toFixed(2) }}｜原報告同口徑 {{ r.reported_comparable_execution_twd?.toFixed(2) }}｜原報告總額 {{ r.reported_total_execution_twd?.toFixed(2) }}｜最大誤差 {{ r.max_abs_identity_error_twd?.toExponential(3) }}</div>
-                                    <div v-for="(h,t) in r.horizons" :key="t">{{ t }}｜有效 {{ h.valid }}/{{ h.matured_in_window }}（總 {{ h.events }}）｜中位數 {{ performancePct(h.median_directional_pct) }}｜正向比例 {{ performancePct(h.positive_pct) }}</div>
-                                </details>
-                                <details open class="text-xs"><summary>最大成交差額（前15筆）</summary>
-                                    <div v-for="r in performanceAttribution.decision_attribution.trading.largest_marked_execution || []" :key="r.event_index" class="border-b border-white/10 py-2">{{ r.date }}｜{{ r.ticker }}｜{{ r.side }}｜成交現金 {{ r.cashflow_twd?.toFixed(2) }}｜成交差 NT$ {{ r.execution_vs_close_twd?.toFixed(2) }}｜報價 {{ r.quote_date }}｜FX {{ r.fx_quote_date || '—' }}</div>
-                                </details>
-                                <details class="text-xs"><summary>完整逐筆交易及方向性診斷</summary>
-                                    <div v-for="r in performanceAttribution.decision_attribution.trading.events || []" :key="r.event_index" class="border-b border-white/10 py-2">
-                                        <strong>{{ r.date }}｜{{ r.ticker }}｜{{ r.side }}｜{{ r.status }}</strong>
-                                        <div>成交差 {{ r.execution_vs_close_twd?.toFixed(2) ?? '—' }}｜{{ r.reason || '' }}</div>
-                                        <div v-for="(h,n) in r.horizons" :key="n">{{ n }}日｜{{ h.end }}｜{{ h.status }}｜{{ performancePct(h.directional_return_pct) }}｜報價 {{ h.quote_date || '—' }}｜{{ h.reason || '' }}</div>
-                                    </div>
-                                </details>
-                            </div>
-                        </details>
-                        <details class="research-module" open>
-                            <summary class="research-module-head"><span class="research-module-name">實際損益歸因<small>Actual P&amp;L Attribution（TWD）</small></span><span class="research-state" v-if="performancePnlWindow?.status">{{ performancePnlWindow?.status }}</span></summary>
-                            <div class="research-module-body space-y-3">
-                        <div>
-                        <p class="panel-subtitle">已記錄 NAV 減外部資金流；逐檔損益依歷史持倉與未做股息調整的收盤價重建。非券商已實現成本基礎報表。</p></div>
-                        <div v-if="!performanceAttribution" class="text-xs text-amber-300">尚無有效私人歸因報表，或流水帳 / NAV 已變更。請執行 Update Private Performance Attribution 後重新整理。</div>
-                        <template v-else>
-                            <div class="text-xs text-gray-400">引擎 {{ performanceAttribution.engine_version || 'v1.0' }}｜NAV 截至 {{ performanceAttribution.nav_as_of }}｜更新 {{ performanceAttribution.generated_at }}</div>
-                            <div class="flex flex-wrap gap-2"><button v-for="k in performanceAttributionWindows" :key="k" @click="performanceAttributionPeriod=k" class="px-3 py-1 rounded-lg border text-xs" :class="performanceAttributionPeriod===k?'border-indigo-400 text-indigo-200':'border-white/10 text-gray-400'">{{ k==='SI'?'有效觀測期以來':k }}</button></div>
-                            <template v-if="performancePnlWindow">
-                                <div class="text-xs text-gray-400">{{ performancePnlWindow.start }} ～ {{ performancePnlWindow.end }}｜{{ performancePnlWindow.status }}｜實際快照日期，非硬插值</div>
-                                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                                    <div class="quant-card"><div class="quant-label">實際損益 NT$</div><div class="quant-value" :class="performanceTone(performancePnlWindow.actual_pnl_twd)">{{ performanceAmount(performancePnlWindow.actual_pnl_twd) }}</div></div>
-                                    <div class="quant-card"><div class="quant-label">外部資金流 NT$</div><div class="quant-value">{{ performanceAmount(performancePnlWindow.external_flow_twd) }}</div></div>
-                                    <div class="quant-card"><div class="quant-label">區間 Modified Dietz</div><div class="quant-value" :class="performanceTone(performancePnlWindow.dietz_return_pct)">{{ performancePct(performancePnlWindow.dietz_return_pct) }}</div></div>
-                                    <div class="quant-card"><div class="quant-label">未解釋差額 NT$</div><div class="quant-value text-amber-300">{{ performanceAmount(performancePnlWindow.unexplained_twd) }}</div></div>
-                                </div>
-                                <div class="grid grid-cols-2 lg:grid-cols-5 gap-2">
-                                    <div v-for="item in [{key:'price_twd',label:'原幣價格'},{key:'fx_twd',label:'匯率'},{key:'interaction_twd',label:'價格×匯率'},{key:'execution_vs_close_twd',label:'成交與收盤差'},{key:'explicit_other_cashflow_twd',label:'其他帳載現金流'},{key:'unallocated_pnl_twd',label:'已核算但未拆解損益'}]" :key="item.key" class="quant-card">
-                                        <div class="quant-label">{{ item.label }} NT$</div><div class="quant-value" :class="performanceTone(performancePnlWindow[item.key])">{{ performanceAmount(performancePnlWindow[item.key]) }}</div>
-                                    </div>
-                                </div>
-                                <div class="text-xs text-gray-400">歸因未涵蓋的損益保留於 Residual；成交與收盤差包含盤中變動、費用及匯率成交差，不是純手續費。</div>
-                                <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                                    <div class="border border-white/10 rounded-lg p-3"><div class="text-sm font-bold text-white">資產類別貢獻 NT$</div><div v-for="(v,k) in performancePnlWindow.bucket_pnl_twd" :key="k" class="flex justify-between text-xs py-2 border-b border-white/5"><span>{{ zhText(k) }}</span><span :class="performanceTone(v)">{{ performanceAmount(v) }}</span></div></div>
-                                    <div class="border border-white/10 rounded-lg p-3"><div class="text-sm font-bold text-white">資料缺口</div><div v-if="!performancePnlWindow.missing?.length" class="text-xs text-gray-400">無已辨識的標的缺口；仍可能有估值誤差。</div><div v-for="m in performancePnlWindow.missing" :key="m.ticker" class="text-xs text-amber-300 py-1">{{ m.ticker }}：{{ m.reason }}<span v-if="m.historical_only_no_window_trades">（本期間無交易；歷史股數仍待核對）</span></div></div>
-                                </div>
-                                <div class="overflow-x-auto max-h-[450px]"><table class="w-full text-xs"><thead class="text-gray-400 sticky top-0 bg-slate-950"><tr><th class="p-2 text-left">標的</th><th class="p-2 text-right">損益 NT$</th><th class="p-2 text-right">價格</th><th class="p-2 text-right">FX</th><th class="p-2 text-right">交互</th><th class="p-2 text-right">成交差</th></tr></thead><tbody><tr v-for="r in performancePnlWindow.rows" :key="r.ticker" class="border-t border-white/5"><td class="p-2 text-white">{{ r.ticker }}<span v-if="r.decomposition_status==='ENDPOINT_ONLY'" class="text-amber-300"> · 僅總損益</span></td><td v-for="k in ['pnl_twd','price_twd','fx_twd','interaction_twd','execution_vs_close_twd']" :key="k" class="p-2 text-right" :class="performanceTone(r[k])">{{ performanceAmount(r[k]) }}</td></tr></tbody></table></div>
-                                <details v-if="performanceCashWindow" class="border border-white/10 rounded-lg p-3">
-                                    <summary class="text-sm text-white cursor-pointer">歷史現金與 NAV 橋接（{{ performanceCashWindow.status }}）</summary>
-                                    <div class="text-xs text-amber-200 mt-2">流水帳累計現金流不等於已驗證銀行餘額；期初現金未知，未涵蓋資產仍可能影響差額。</div>
-                                    <div v-for="item in [{key:'recorded_cumulative_cashflow_start_twd',label:'期初累計帳載現金流'},{key:'recorded_cumulative_cashflow_end_twd',label:'期末累計帳載現金流'},{key:'recorded_cash_change_twd',label:'期間現金流變動'},{key:'known_assets_start_twd',label:'期初已知投資市值'},{key:'known_assets_end_twd',label:'期末已知投資市值'},{key:'nav_minus_known_assets_start_twd',label:'期初 NAV 減已知市值'},{key:'nav_minus_known_assets_end_twd',label:'期末 NAV 減已知市值'},{key:'unexplained_balance_start_twd',label:'期初未解釋餘額'},{key:'unexplained_balance_end_twd',label:'期末未解釋餘額'},{key:'excluded_trade_cashflow_twd',label:'未歸因標的交易現金流'},{key:'bridge_error_twd',label:'橋接數學誤差'}]" :key="item.key" class="flex justify-between py-1 text-xs border-b border-white/5"><span>{{ item.label }}</span><span>{{ performanceAmount(performanceCashWindow[item.key]) }}</span></div>
-                                </details>
-                                <details v-if="performanceAttribution.quality" class="border border-white/10 rounded-lg p-3">
-                                    <summary class="text-sm text-white cursor-pointer">歷史庫存與公司行動診斷 · 隔離 {{ performanceAttribution.quality.quarantined_count }} 檔</summary>
-                                    <div class="text-xs text-gray-400 mt-2">分割基準為成交價與歷史股數推定；不修改帳本。未確認台股/ADR 或負庫存保留異常。</div>
-                                    <div class="overflow-x-auto mt-2"><table class="w-full text-xs"><thead class="text-gray-400"><tr><th class="text-left p-1">標的</th><th class="text-right p-1">原始期末股數</th><th class="text-right p-1">最低股數</th><th class="text-left p-1">首次負庫存</th><th class="text-left p-1">基準 / 狀態</th></tr></thead><tbody><tr v-for="r in performanceInventoryIssues" :key="r.ticker" class="border-t border-white/5"><td class="p-1">{{ r.ticker }}</td><td class="text-right p-1">{{ r.raw_inventory.ending_shares.toFixed(6) }}</td><td class="text-right p-1">{{ r.raw_inventory.minimum_shares.toFixed(6) }}</td><td class="p-1">{{ r.raw_inventory.first_negative_date || '—' }}</td><td class="p-1" :class="r.status==='QUARANTINED'?'text-amber-300':'text-gray-300'">{{ r.share_basis }} / {{ r.status }}<div v-if="r.reason">{{ r.reason }}</div><div v-for="e in r.corporate_actions" :key="e.date">{{ e.date }} ×{{ e.ratio }}</div></td></tr></tbody></table></div>
-                                </details>
-                            </template>
-                        </template>
-
                             </div>
                         </details>
                         <details class="research-module">
@@ -1535,75 +1400,46 @@
 
                             </div>
                         </details>
-                        <details class="research-module">
-                            <summary class="research-module-head"><span class="research-module-name">現金流分類<small>Cash Flow Classification · v2.9.1</small></span><span class="research-state" v-if="performanceAttribution?.cashflow_attribution?.status">{{ performanceAttribution?.cashflow_attribution?.status }}</span></summary>
-                            <div class="research-module-body space-y-3">
-                        
-                        <p class="panel-subtitle">僅分類已入帳現金流，不新增個券股息歸因，不改變原始 NAV 或持倉損益。</p>
-                        <template v-if="performanceAttribution?.cashflow_attribution">
-                            <details class="text-xs" v-for="(r,k) in performanceAttribution.cashflow_attribution.windows" :key="k" :open="k==='SI'">
-                                <summary>{{ k }}｜{{ r.start }} ～ {{ r.end }}｜其他現金流 {{ formatNumber(r.explicit_other_cashflow_twd ?? 0) }} TWD</summary>
-                                <div v-if="r.status==='UNAVAILABLE'">無法核對</div>
-                                <div v-for="(v,t) in r.totals_twd" :key="t">{{ t }}：{{ formatNumber(v) }} TWD｜Dietz {{ r.other_dietz_pp?.[t]?.toFixed(3) ?? '—' }} pp</div>
-                                <div>未分類／未連結事件 {{ r.unclassified?.length ?? 0 }} 筆｜核對差 {{ r.identity_error_twd?.toFixed(6) ?? '—' }} TWD</div>
-                            </details>
-                        </template><div v-else class="text-xs">等待更新</div>
 
-                            </div>
-                        </details>
                         </section>
-                        <section id="research-quality" class="research-group" aria-label="資料品質">
-                            <div class="research-group-head"><h3>資料品質</h3><span>快照、品質閘門與診斷</span></div>
+                        <section id="research-risk" class="research-group management-group" aria-label="風險與主動風險">
+                            <div class="research-group-head management-group-head"><div><h3>風險與主動風險</h3><span>Risk · 波動、尾部風險、TE、匯率與壓力測試</span></div><a class="management-back" href="#portfolio-overview">返回總覽 ↑</a></div>
                         <details class="research-module">
-                            <summary class="research-module-head"><span class="research-module-name">NAV 快照核對<small>Point-in-Time NAV Reconciliation · v2.4</small></span><span class="research-state" v-if="performanceAttribution?.point_in_time ? `${performanceAttribution.point_in_time.valid_count ?? 0} 有效快照` : ''">{{ performanceAttribution?.point_in_time ? `${performanceAttribution.point_in_time.valid_count ?? 0} 有效快照` : '' }}</span></summary>
-                            <div class="research-module-body space-y-3">
-                        
-                        <p class="panel-subtitle">新建即時 NAV 保存當時的估值明細、股數、匯率、現金及擷取時間；歷史手動 NAV 不回填。擷取時間不等於交易所報價時間。每週六 10:15 台北時間自動擷取（需先部署 SQL）；使用已完成日線及來源日期，非同步即時價。自動快照不可覆寫，儲存前請重新整理網站。</p>
-                        <div v-if="!performanceAttribution?.point_in_time" class="text-xs text-gray-400">等待新版歸因更新。</div>
-                        <template v-else>
-                            <div class="text-xs text-gray-300">有效快照 {{ performanceAttribution.point_in_time.valid_count }} / {{ performanceAttribution.history_count }}｜精確快照配對 {{ performanceAttribution.point_in_time.pair_count }}｜相鄰自動快照配對 {{ performanceAttribution.point_in_time.adjacent_pair_count ?? 0 }}</div>
-                            <div v-for="(p,k) in performanceAttribution.point_in_time.windows" :key="k" class="border border-white/10 rounded-lg p-3 text-xs">
-                                <div>{{ k }}｜{{ p.status }}｜{{ p.start }} ～ {{ p.end }}</div>
-                                <div v-if="p.status==='OK'" class="grid grid-cols-2 md:grid-cols-4 gap-2 mt-2">
-                                    <div>帳載損益 {{ performanceAmount(p.actual_pnl_twd) }}</div><div>估值損益 {{ performanceAmount(p.asset_pnl_twd) }}</div><div>現金橋接 {{ performanceAmount(p.cash_bridge_twd) }}</div><div>四捨五入差 {{ performanceAmount(p.rounding_bridge_twd) }}</div>
-                                </div>
-                                <div v-else class="text-amber-300">{{ p.reason }}</div>
-                            </div>
-                            <details class="text-xs"><summary class="cursor-pointer">快照診斷</summary><div class="max-h-[250px] overflow-y-auto"><div v-for="r in performanceAttribution.point_in_time.snapshots" :key="r.date">{{ r.date }}｜{{ r.status }}｜{{ r.capture_mode || '' }}｜{{ r.reason || r.captured_at || '' }}｜報價截止 {{ r.cutoff_date || '—' }}｜FX {{ r.fx_quote_date || '—' }}｜{{ r.quote_dates_verified ? '日期已核對；精確時間未核對' : '報價日期未核對' }}</div></div></details>
-                        </template>
-
+                            <summary class="research-module-head"><span class="research-module-name">主動風險與 Tracking Error 歸因<small>Active Risk Attribution · v4.3</small></span><span class="research-state">{{ performanceAttribution?.active_risk_attribution?.status || '—' }}</span></summary>
+                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.active_risk_attribution">
+                                <p class="panel-subtitle">相同 TWD 報酬、週六至週六等長七日區間，額外快照合併、不補缺值。TE 為主動週報酬樣本標準差 × √52；IR 為算術年化主動報酬 / TE。至少26週才顯示研究估計。BF 貢獻採同樣本協方差法，可能為負；NAV bridge 不是 Alpha。</p>
+                                <div class="text-xs text-amber-300">{{ performanceAttribution.active_risk_attribution.reason || '' }}</div>
+                                <template v-for="name in ['illustrative','approved']" :key="name">
+                                    <details v-if="performanceAttribution.active_risk_attribution[name]" open class="border border-white/10 rounded-lg p-3 text-xs">
+                                        <summary class="font-bold">{{ name==='illustrative' ? '未批准研究基準' : '批准政策基準' }}</summary>
+                                        <div>完整配對 {{ performanceAttribution.active_risk_attribution[name].eligible_weeks }} 週｜BF {{ performanceAttribution.active_risk_attribution[name].bf_matched_weeks }} 週｜品質篩選 {{ performanceAttribution.active_risk_attribution[name].screen_pass_weeks }} 週｜排除 {{ performanceAttribution.active_risk_attribution[name].skipped_weeks?.length || 0 }} 週</div>
+                                        <div v-for="key in ['full','bf_matched','screen_pass']" :key="key" class="border border-white/10 rounded-lg p-2 my-2">
+                                            <template v-if="performanceAttribution.active_risk_attribution[name][key]">
+                                                <strong>{{ {full:'完整基準配對',bf_matched:'BF 同樣本風險歸因',screen_pass:'品質篩選敏感度'}[key] }}｜{{ performanceAttribution.active_risk_attribution[name][key].status }}</strong>
+                                                <div>{{ performanceAttribution.active_risk_attribution[name][key].sample_start || '—' }} ～ {{ performanceAttribution.active_risk_attribution[name][key].sample_end || '—' }}｜n={{ performanceAttribution.active_risk_attribution[name][key].sample_count }}（最低26）｜非連續處 {{ performanceAttribution.active_risk_attribution[name][key].gap_count }}</div>
+                                                <div class="grid grid-cols-2 md:grid-cols-4 gap-2 my-2">
+                                                    <div>年化 TE <strong>{{ performancePct(performanceAttribution.active_risk_attribution[name][key].tracking_error_annual_pct) }}</strong></div>
+                                                    <div>IR <strong>{{ performanceAttribution.active_risk_attribution[name][key].information_ratio?.toFixed(3) ?? '—' }}</strong></div>
+                                                    <div>週均主動 <strong>{{ performanceAttribution.active_risk_attribution[name][key].mean_active_weekly_pp?.toFixed(3) ?? '—' }} pp</strong></div>
+                                                    <div>算術年化主動 <strong>{{ performanceAttribution.active_risk_attribution[name][key].arithmetic_active_annual_pp?.toFixed(3) ?? '—' }} pp</strong></div>
+                                                </div>
+                                                <template v-if="performanceAttribution.active_risk_attribution[name][key].contributions?.length">
+                                                    <div>同樣本貢獻恆等式誤差 {{ performanceAttribution.active_risk_attribution[name][key].identity_error_pp?.toExponential(3) }} pp</div>
+                                                    <div class="grid grid-cols-3 gap-2 font-bold border-b border-white/10 py-1"><span>歸因成分</span><span>年化 TE 貢獻（pp）</span><span>占同樣本 TE</span></div>
+                                                    <div v-for="c in performanceAttribution.active_risk_attribution[name][key].contributions" :key="c.effect" class="grid grid-cols-3 gap-2 border-b border-white/5 py-1">
+                                                        <span>{{ c.effect.split(':').map(x=>zhText(x)).join(' / ') }}</span><span>{{ c.tracking_error_contribution_pp?.toFixed(3) }}</span><span>{{ performancePct(c.share_of_tracking_error_pct) }}</span>
+                                                    </div>
+                                                </template>
+                                            </template>
+                                        </div>
+                                        <details><summary>逐週配對與排除紀錄</summary>
+                                            <div v-for="r in performanceAttribution.active_risk_attribution[name].weekly_rows" :key="r.end">{{ r.start }} ～ {{ r.end }}｜子期 {{ r.subperiod_count }}｜主動 {{ r.active_return_pp?.toFixed(3) }} pp｜{{ r.bf_status }}｜品質 {{ r.screen_pass ? '通過' : '未通過／未知' }}</div>
+                                            <div v-for="r in performanceAttribution.active_risk_attribution[name].skipped_weeks" :key="r.end">{{ r.start }} ～ {{ r.end }}｜{{ r.reason }}</div>
+                                        </details>
+                                    </details>
+                                </template>
                             </div>
                         </details>
-                        <details class="research-module">
-                            <summary class="research-module-head"><span class="research-module-name">歸因品質閘門<small>Attribution Quality Gate · v2.6</small></span><span class="research-state" v-if="performanceAttribution?.attribution_quality_gate?.status">{{ performanceAttribution?.attribution_quality_gate?.status }}</span></summary>
-                            <div class="research-module-body space-y-3">
-                        
-                        <p class="panel-subtitle">品質閘門只允許研究解讀；不授予正式歸因或交易權限。預設期末及期初差額上限 1%、方法橋接 0.5 pp。</p>
-                        <template v-if="performanceAttribution?.attribution_quality_gate">
-                            <div class="text-xs">{{ performanceAttribution.attribution_quality_gate.status }}｜{{ performanceAttribution.attribution_quality_gate.basis }}｜品質初篩通過 {{ performanceAttribution.attribution_quality_gate.screen_pass_intervals }} / {{ performanceAttribution.attribution_quality_gate.eligible_intervals }} 合格期（全部 {{ performanceAttribution.attribution_quality_gate.expected_intervals }} 期）</div>
-                            <div class="text-xs" v-for="r in performanceAttribution.attribution_quality_gate.reasons" :key="r">{{ r }}</div>
-                            <details class="text-xs"><summary>品質問題逐期診斷</summary><div class="max-h-[250px] overflow-y-auto"><div v-for="r in performanceAttribution.attribution_quality_gate.periods.filter(r=>r.status!=='RESEARCH_SCREEN_PASS')" :key="r.start">{{ r.start }} ～ {{ r.end }}｜{{ r.reasons.join(', ') }}｜估值差額 {{ performancePct(r.max_nav_gap_pct) }}｜方法差 {{ r.abs_nav_bridge_pp?.toFixed(3) ?? '—' }} pp</div></div></details>
-                        </template><div v-else class="text-xs">等待更新</div>
-
-                            </div>
-                        </details>
-                        <details class="research-module">
-                            <summary class="research-module-head"><span class="research-module-name">品質診斷<small>Attribution Quality Diagnostics · v2.6.1</small></span><span class="research-state" v-if="performanceAttribution?.quality_diagnostics?.status">{{ performanceAttribution?.quality_diagnostics?.status }}</span></summary>
-                            <div class="research-module-body space-y-3">
-                        
-                        <template v-if="performanceAttribution?.quality_diagnostics">
-                            <div class="text-xs" v-for="(r,k) in performanceAttribution.quality_diagnostics.windows" :key="k">{{ k }} 週｜初篩 {{ r.passed }} / {{ r.expected }}｜合格 {{ r.eligible }}｜全區間通過 {{ performancePct(r.pass_pct_all) }}</div>
-                            <div class="text-xs" v-for="(v,k) in performanceAttribution.quality_diagnostics.reason_counts" :key="k">{{ k }}：{{ v }} 期</div>
-                            <details class="text-xs"><summary>依嚴重度排序（排除優先）</summary><div class="max-h-[250px] overflow-y-auto"><div v-for="r in performanceAttribution.quality_diagnostics.priority" :key="r.start">{{ r.start }} ～ {{ r.end }}｜{{ r.reasons.join(', ') }}｜門檻倍數 {{ r.severity?.toFixed(2) ?? '—' }}</div></div></details>
-                            <details class="text-xs"><summary>品質通過連續區段（日期不同不可直接比較）</summary><div v-for="r in performanceAttribution.quality_diagnostics.quality_segments" :key="r.start">{{ r.start }} ～ {{ r.end }}｜{{ r.period_count }} 期｜NAV {{ performancePct(r.portfolio_return_pct) }}｜基準 {{ performancePct(r.benchmark_return_pct) }}｜主動 {{ r.active_return_pp.toFixed(3) }} pp</div></details>
-                            <details class="text-xs"><summary>月份／交易類型／標的關聯（非因果）</summary><div class="max-h-[250px] overflow-y-auto"><div v-for="r in performanceAttribution.quality_diagnostics.cohorts" :key="r.group">{{ r.group }}｜待審／排除 {{ r.review_or_excluded }} / {{ r.intervals }}</div></div></details>
-                        </template><div v-else class="text-xs">等待更新</div>
-
-                            </div>
-                        </details>
-                        </section>
-                        <section id="research-risk" class="research-group" aria-label="投組風險">
-                            <div class="research-group-head"><h3>投組風險</h3><span>波動、尾部損失、壓力測試與匯率</span></div>
                         <details class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">邊際與成分風險<small>Marginal &amp; Component Risk Contribution · v3.3</small></span><span class="research-state" v-if="performanceAttribution?.portfolio_risk?.status">{{ performanceAttribution?.portfolio_risk?.status }}</span></summary>
                             <div class="research-module-body space-y-3">
@@ -1693,9 +1529,43 @@
 
                             </div>
                         </details>
+
                         </section>
-                        <section id="research-strategy" class="research-group" aria-label="策略研究">
-                            <div class="research-group-head"><h3>策略研究</h3><span>配置最佳化、風險預算與樣本外驗證</span></div>
+                        <section id="research-allocation" class="research-group management-group" aria-label="配置與政策">
+                            <div class="research-group-head management-group-head"><div><h3>配置與政策</h3><span>Allocation · 實際曝險、政策限制與研究策略</span></div><a class="management-back" href="#portfolio-overview">返回總覽 ↑</a></div>
+                        <details class="research-module">
+                            <summary class="research-module-head"><span class="research-module-name">投組配置政策監控<small>Portfolio Policy Monitoring · v4.4</small></span><span class="research-state">{{ performanceAttribution?.portfolio_policy_monitoring?.status || '—' }}</span></summary>
+                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.portfolio_policy_monitoring">
+                                <p class="panel-subtitle">配置政策與基準政策分開批准；未批准研究權重不是目標。以最新記錄 NAV 的直接資本權重及同持倉52週 Euler 風險占比監控。偏離與限額為研究篩選，非交易指令或券商核證。</p>
+                                <div class="text-xs text-amber-300">{{ performanceAttribution.portfolio_policy_monitoring.reason || '' }}</div>
+                                <div class="text-xs">截至 {{ performanceAttribution.portfolio_policy_monitoring.as_of || '—' }}｜估值 {{ performanceAttribution.portfolio_policy_monitoring.basis || '—' }}｜{{ performanceAttribution.portfolio_policy_monitoring.exposure_status || '—' }}｜NAV 差 {{ performancePct(performanceAttribution.portfolio_policy_monitoring.nav_gap_pct) }}｜後續交易 {{ performanceAttribution.portfolio_policy_monitoring.later_ledger_events ?? '—' }} 筆</div>
+                                <div class="text-xs" v-if="performanceAttribution.portfolio_policy_monitoring.active_policy">配置政策 {{ performanceAttribution.portfolio_policy_monitoring.active_policy.version_id }}｜生效 {{ performanceAttribution.portfolio_policy_monitoring.active_policy.effective_date }}｜單向目標距離 {{ performancePct(performanceAttribution.portfolio_policy_monitoring.one_way_target_distance_pct) }}</div>
+                                <div v-else class="text-xs text-amber-300">尚無生效的配置政策；僅顯示實際曝險及研究參考，不判定超配違規。</div>
+                                <div class="text-xs">風險樣本 {{ performanceAttribution.portfolio_policy_monitoring.risk_sample?.status || '—' }}｜{{ performanceAttribution.portfolio_policy_monitoring.risk_sample?.observations ?? '—' }} 週｜{{ performanceAttribution.portfolio_policy_monitoring.risk_sample?.start || '—' }} ～ {{ performanceAttribution.portfolio_policy_monitoring.risk_sample?.end || '—' }}</div>
+                                <div v-for="r in performanceAttribution.portfolio_policy_monitoring.rows || []" :key="r.bucket" class="border border-white/10 rounded-lg p-3 text-xs">
+                                    <div class="flex justify-between items-center"><strong>{{ zhText(r.bucket) }}</strong><strong>{{ performancePct(r.actual_pct) }}</strong></div>
+                                    <div class="h-2 bg-white/5 rounded my-2 overflow-hidden"><div class="h-full bg-sky-500/70 rounded" :style="{width:Math.max(0,Math.min(100,r.actual_pct))+'%'}"></div></div>
+                                    <div class="grid grid-cols-2 gap-2"><span>資本 NT$ {{ performanceAmount(r.market_value_twd) }}</span><span>52週風險 {{ performancePct(r.risk_share_pct) }}</span><span>風險−資本 {{ r.risk_minus_capital_pp?.toFixed(2) ?? '—' }} pp</span><span>研究參考 {{ performancePct(r.research_reference_pct) }}｜差 {{ r.research_gap_pp?.toFixed(2) ?? '—' }} pp</span></div>
+                                    <div v-if="r.target_pct != null" class="mt-2">批准目標 {{ performancePct(r.target_pct) }}｜範圍 {{ performancePct(r.min_pct) }} ～ {{ performancePct(r.max_pct) }}｜偏離 {{ r.deviation_pp?.toFixed(2) }} pp｜{{ r.band_status }}</div>
+                                </div>
+                                <div class="text-xs border border-white/10 rounded-lg p-3" v-if="performanceAttribution.portfolio_policy_monitoring.observed_metrics">
+                                    <strong>觀測風險與集中度（未設定門檻不判定違規）</strong>
+                                    <div>Crypto 風險占比 {{ performancePct(performanceAttribution.portfolio_policy_monitoring.observed_metrics.max_crypto_risk_share_pct) }}</div>
+                                    <div>USD 計價資產 {{ performancePct(performanceAttribution.portfolio_policy_monitoring.observed_metrics.max_usd_weight_pct) }}</div>
+                                    <div>最大直接非 TWD 現金持倉 {{ performancePct(performanceAttribution.portfolio_policy_monitoring.observed_metrics.max_single_holding_pct) }}</div>
+                                    <div>未穿透權重 {{ performancePct(performanceAttribution.portfolio_policy_monitoring.observed_metrics.max_unmapped_pct) }}</div>
+                                    <div v-for="r in performanceAttribution.portfolio_policy_monitoring.limit_checks || []" :key="r.metric">{{ r.metric }}｜實際 {{ performancePct(r.actual_pct) }}｜批准上限 {{ performancePct(r.limit_pct) }}｜{{ r.status }}</div>
+                                </div>
+                                <details class="text-xs"><summary>配置政策版本（{{ performanceAttribution.portfolio_policy_monitoring.approved_versions?.length || 0 }}）｜待生效 {{ (performanceAttribution.portfolio_policy_monitoring.pending_versions || []).join(' / ') || '—' }}</summary>
+                                    <div v-for="p in performanceAttribution.portfolio_policy_monitoring.approved_versions || []" :key="p.version_id" class="my-2 border-b border-white/10">
+                                        <strong>{{ p.version_id }}｜{{ p.effective_date }}</strong><div>批准 {{ p.approved_at }}</div>
+                                        <div v-for="(w,k) in p.targets" :key="k">{{ zhText(k) }}｜{{ performancePct(w*100) }}｜{{ performancePct(p.bands[k].min*100) }} ～ {{ performancePct(p.bands[k].max*100) }}</div>
+                                    </div>
+                                </details>
+                                <div class="text-xs text-gray-400">{{ (performanceAttribution.portfolio_policy_monitoring.warnings || []).join(' / ') }}</div>
+                            </div>
+                        </details>
+                            <div id="research-strategy" class="management-subheading">策略研究 · 模擬與樣本外驗證（非執行指令）</div>
                         <details class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">風險預算再平衡<small>Risk Budget Rebalancing · v3.6</small></span><span class="research-state" v-if="performanceAttribution?.portfolio_risk?.risk_rebalancing?.status">{{ performanceAttribution?.portfolio_risk?.risk_rebalancing?.status }}</span></summary>
                             <div class="research-module-body space-y-3">
@@ -1943,6 +1813,185 @@
 
                             </div>
                         </details>
+
+                        </section>
+                        <section id="research-decision" class="research-group management-group" aria-label="投資決策歸因">
+                            <div class="research-group-head management-group-head"><div><h3>投資決策歸因</h3><span>Decision · NAV 橋接、現金流、成交與方向性診斷</span></div><a class="management-back" href="#portfolio-overview">返回總覽 ↑</a></div>
+                        <details class="research-module">
+                            <summary class="research-module-head"><span class="research-module-name">NAV 橋接差額拆解<small>NAV Bridge Attribution · v4.5.1</small></span><span class="research-state">{{ performanceAttribution?.decision_attribution?.nav_bridge?.status || '—' }}</span></summary>
+                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.decision_attribution?.nav_bridge">
+                                <p class="panel-subtitle">原始 BF 橋接差額精確拆成端點估值差額變動、資本分母差異及單期 Dietz／事件連結方法差異。不代表已確認券商估值錯誤或因果歸因；不修改 NAV。</p>
+                                <div class="text-xs text-amber-300">{{ performanceAttribution.decision_attribution.nav_bridge.reason || '' }}</div>
+                                <template v-for="name in ['illustrative','approved']" :key="name">
+                                    <details v-if="performanceAttribution.decision_attribution.nav_bridge[name]" open class="text-xs border border-white/10 rounded-lg p-3">
+                                        <summary class="font-bold">{{ name==='illustrative' ? '未批准研究基準' : '批准政策基準' }}｜{{ performanceAttribution.decision_attribution.nav_bridge[name].status }}</summary>
+                                        <div>完整期間 {{ performanceAttribution.decision_attribution.nav_bridge[name].complete_periods }}/{{ performanceAttribution.decision_attribution.nav_bridge[name].matched_periods }}｜相同週樣本 {{ performanceAttribution.decision_attribution.nav_bridge[name].complete_weeks }}/{{ performanceAttribution.decision_attribution.nav_bridge[name].original_bf_weeks }}｜橋接 TE 核對 {{ performanceAttribution.decision_attribution.nav_bridge[name].bridge_te_identity_error_pp?.toExponential(3) ?? '—' }} pp</div>
+                                        <template v-if="performanceAttribution.decision_attribution.nav_bridge[name].risk">
+                                            <div>年化 TE {{ performancePct(performanceAttribution.decision_attribution.nav_bridge[name].risk.tracking_error_annual_pct) }}｜IR {{ performanceAttribution.decision_attribution.nav_bridge[name].risk.information_ratio?.toFixed(3) ?? '—' }}</div>
+                                            <div class="grid grid-cols-3 gap-2 border-b border-white/10 py-2 font-bold"><span>橋接成分</span><span>TE 貢獻 pp</span><span>占同樣本 TE</span></div>
+                                            <div v-for="c in performanceAttribution.decision_attribution.nav_bridge[name].risk.contributions?.filter(x=>x.effect.startsWith('bridge_')) || []" :key="c.effect" class="grid grid-cols-3 gap-2 py-1">
+                                                <span>{{ {bridge_endpoint_gap:'端點差額變動',bridge_denominator:'資本分母差異',bridge_linking_method:'連結方法差異'}[c.effect] }}</span><span>{{ c.tracking_error_contribution_pp?.toFixed(3) }}</span><span>{{ performancePct(c.share_of_tracking_error_pct) }}</span>
+                                            </div>
+                                        </template>
+                                        <details open><summary>同週樣本算術平均主動報酬成分（非累計報酬）</summary>
+                                            <div v-for="(v,k) in performanceAttribution.decision_attribution.nav_bridge[name].mean_weekly_effects_pp || {}" :key="k">{{ ({bridge_endpoint_gap:'端點差額變動',bridge_denominator:'資本分母差異',bridge_linking_method:'連結方法差異',execution_other:'成交與其他'})[k] || zhText(k) }}｜{{ v?.toFixed(4) }} pp／週</div>
+                                        </details>
+                                        <details open><summary>最大橋接差額期間（前15）</summary>
+                                            <div v-for="r in performanceAttribution.decision_attribution.nav_bridge[name].largest_bridge_periods || []" :key="r.end" class="my-2 border-b border-white/10 pb-2">
+                                                <strong>{{ r.start }} ～ {{ r.end }}｜Bridge {{ r.nav_bridge_pp?.toFixed(4) }} pp</strong>
+                                                <div>估值差額 NT$ {{ r.start_gap_twd?.toFixed(2) }} → {{ r.end_gap_twd?.toFixed(2) }}｜實際 Dietz {{ performancePct(r.actual_dietz_pct) }}｜模型 Dietz {{ performancePct(r.model_dietz_pct) }}｜模型連結 {{ performancePct(r.reconstructed_linked_pct) }}</div>
+                                                <div>端點 {{ r.components_pp?.bridge_endpoint_gap?.toFixed(4) }}｜分母 {{ r.components_pp?.bridge_denominator?.toFixed(4) }}｜連結 {{ r.components_pp?.bridge_linking_method?.toFixed(4) }} pp｜誤差 {{ r.identity_error_pp?.toExponential(3) }}</div>
+                                            </div>
+                                        </details>
+                                        <details><summary>完整期間及不可拆解原因</summary>
+                                            <div v-for="r in performanceAttribution.decision_attribution.nav_bridge[name].periods || []" :key="r.end">{{ r.start }} ～ {{ r.end }}｜{{ r.status }}｜{{ r.nav_bridge_pp?.toFixed(4) ?? '—' }} pp｜{{ r.reason || '' }}</div>
+                                            <div v-for="r in performanceAttribution.decision_attribution.nav_bridge[name].unavailable_weeks || []" :key="r.end">{{ r.start }} ～ {{ r.end }}｜{{ r.reason }}</div>
+                                        </details>
+                                    </details>
+                                </template>
+                            </div>
+                        </details>
+                        <details class="research-module">
+                            <summary class="research-module-head"><span class="research-module-name">資金流與報酬分母歸因<small>Cash Flow Attribution · v4.5.2</small></span><span class="research-state">{{ performanceAttribution?.decision_attribution?.cash_flow?.status || '—' }}</span></summary>
+                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.decision_attribution?.cash_flow">
+                                <p class="panel-subtitle">入出金不算投資損益；按日加權影響 Dietz 分母。現金是帳本推算，不是銀行核證；已含在交易現金流的費用不重複計入。</p>
+                                <div class="text-xs text-amber-300">{{ performanceAttribution.decision_attribution.cash_flow.reason || '' }}</div>
+                                <details v-for="(r,k) in performanceAttribution.decision_attribution.cash_flow.windows || {}" :key="k" class="text-xs border border-white/10 rounded-lg p-3" :open="k==='SI'">
+                                    <summary class="font-bold">{{ k==='SI'?'有效觀測期':k }}｜{{ r.start || '—' }} ～ {{ r.end || '—' }}｜{{ r.status }}</summary>
+                                    <div v-if="r.reason">{{ r.reason }}</div>
+                                    <template v-else>
+                                        <div>期初／期末帳本現金 NT$ {{ r.opening_cash_twd?.toFixed(2) }} → {{ r.closing_cash_twd?.toFixed(2) }}｜變動 {{ r.cash_change_twd?.toFixed(2) }}</div>
+                                        <div>總入金 {{ r.gross_deposits_twd?.toFixed(2) }}｜總出金 {{ r.gross_withdrawals_twd?.toFixed(2) }}｜淨流量 {{ r.net_external_twd?.toFixed(2) }}｜加權流量 {{ r.weighted_external_twd?.toFixed(2) }}</div>
+                                        <div>Dietz 分母 NT$ {{ r.dietz_denominator_twd?.toFixed(2) }}｜外部流直接損益 {{ r.external_pnl_contribution_twd?.toFixed(2) }}｜實際損益 {{ r.actual_pnl_twd?.toFixed(2) }}｜其他現金流 {{ r.other_cashflow_twd?.toFixed(2) }}｜未解釋 {{ r.unexplained_twd?.toFixed(2) }}</div>
+                                        <div>單期 {{ performancePct(r.single_dietz_pct) }}｜連結 {{ performancePct(r.linked_dietz_pct) }}｜方法差 {{ r.linked_minus_single_pp?.toFixed(4) ?? '—' }} pp（非擇時收益）</div>
+                                        <div>現金核對 {{ r.cash_identity_error_twd?.toExponential(3) }}｜損益核對 {{ r.pnl_identity_error_twd?.toExponential(3) }}</div>
+                                        <div v-for="(v,t) in r.totals_twd" :key="t">{{ t }}｜NT$ {{ v.toFixed(2) }}｜{{ r.counts[t] }} 筆<span v-if="r.other_dietz_pp[t]!=null">｜{{ r.other_dietz_pp[t].toFixed(4) }} pp</span></div>
+                                        <details><summary>逐筆外部及非交易現金流</summary><div v-for="(e,i) in r.events" :key="i">{{ e.date }}｜{{ e.kind }}｜{{ e.flow_twd?.toFixed(2) }}｜{{ e.status }}｜時間權重 {{ e.external_time_weight?.toFixed(4) ?? '—' }}｜加權 {{ e.weighted_external_twd?.toFixed(2) ?? '—' }}</div></details>
+                                    </template>
+                                </details>
+                            </div>
+                        </details>
+                        <details class="research-module">
+                            <summary class="research-module-head"><span class="research-module-name">交易決策與成交差額<small>Trading Decision Attribution · v4.5.3</small></span><span class="research-state">{{ performanceAttribution?.decision_attribution?.trading?.status || '—' }}</span></summary>
+                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.decision_attribution?.trading">
+                                <p class="panel-subtitle">成交差額含盤中、匯率、費用及基金計價差，非純滑價。7／28 日方向報酬為交易日起算的 TWD 價格診斷；買後漲、賣後跌為正，不等於實際獲利。重疊事件不加總。</p>
+                                <div class="text-xs text-amber-300">{{ performanceAttribution.decision_attribution.trading.reason || '' }}</div>
+                                <details v-for="(r,k) in performanceAttribution.decision_attribution.trading.windows || {}" :key="k" class="text-xs border border-white/10 rounded-lg p-3" :open="k==='SI'">
+                                    <summary class="font-bold">{{ k==='SI'?'有效觀測期':k }}｜{{ r.start }} ～ {{ r.end }}｜{{ r.status }}</summary>
+                                    <div>交易 {{ r.trade_count }} 筆｜有標記 {{ r.marked_count }}｜同口徑核對 {{ r.reconciled_trade_count }}｜排除 {{ r.excluded_trade_count }}｜總交易現金量 NT$ {{ r.gross_trade_cash_twd?.toFixed(2) }}</div>
+                                    <div>同口徑成交差 NT$ {{ r.comparable_execution_twd?.toFixed(2) }}｜原報告同口徑 {{ r.reported_comparable_execution_twd?.toFixed(2) }}｜原報告總額 {{ r.reported_total_execution_twd?.toFixed(2) }}｜最大誤差 {{ r.max_abs_identity_error_twd?.toExponential(3) }}</div>
+                                    <div v-for="(h,t) in r.horizons" :key="t">{{ t }}｜有效 {{ h.valid }}/{{ h.matured_in_window }}（總 {{ h.events }}）｜中位數 {{ performancePct(h.median_directional_pct) }}｜正向比例 {{ performancePct(h.positive_pct) }}</div>
+                                </details>
+                                <details open class="text-xs"><summary>最大成交差額（前15筆）</summary>
+                                    <div v-for="r in performanceAttribution.decision_attribution.trading.largest_marked_execution || []" :key="r.event_index" class="border-b border-white/10 py-2">{{ r.date }}｜{{ r.ticker }}｜{{ r.side }}｜成交現金 {{ r.cashflow_twd?.toFixed(2) }}｜成交差 NT$ {{ r.execution_vs_close_twd?.toFixed(2) }}｜報價 {{ r.quote_date }}｜FX {{ r.fx_quote_date || '—' }}</div>
+                                </details>
+                                <details class="text-xs"><summary>完整逐筆交易及方向性診斷</summary>
+                                    <div v-for="r in performanceAttribution.decision_attribution.trading.events || []" :key="r.event_index" class="border-b border-white/10 py-2">
+                                        <strong>{{ r.date }}｜{{ r.ticker }}｜{{ r.side }}｜{{ r.status }}</strong>
+                                        <div>成交差 {{ r.execution_vs_close_twd?.toFixed(2) ?? '—' }}｜{{ r.reason || '' }}</div>
+                                        <div v-for="(h,n) in r.horizons" :key="n">{{ n }}日｜{{ h.end }}｜{{ h.status }}｜{{ performancePct(h.directional_return_pct) }}｜報價 {{ h.quote_date || '—' }}｜{{ h.reason || '' }}</div>
+                                    </div>
+                                </details>
+                            </div>
+                        </details>
+                        <details class="research-module">
+                            <summary class="research-module-head"><span class="research-module-name">現金流分類<small>Cash Flow Classification · v2.9.1</small></span><span class="research-state" v-if="performanceAttribution?.cashflow_attribution?.status">{{ performanceAttribution?.cashflow_attribution?.status }}</span></summary>
+                            <div class="research-module-body space-y-3">
+                        
+                        <p class="panel-subtitle">僅分類已入帳現金流，不新增個券股息歸因，不改變原始 NAV 或持倉損益。</p>
+                        <template v-if="performanceAttribution?.cashflow_attribution">
+                            <details class="text-xs" v-for="(r,k) in performanceAttribution.cashflow_attribution.windows" :key="k" :open="k==='SI'">
+                                <summary>{{ k }}｜{{ r.start }} ～ {{ r.end }}｜其他現金流 {{ formatNumber(r.explicit_other_cashflow_twd ?? 0) }} TWD</summary>
+                                <div v-if="r.status==='UNAVAILABLE'">無法核對</div>
+                                <div v-for="(v,t) in r.totals_twd" :key="t">{{ t }}：{{ formatNumber(v) }} TWD｜Dietz {{ r.other_dietz_pp?.[t]?.toFixed(3) ?? '—' }} pp</div>
+                                <div>未分類／未連結事件 {{ r.unclassified?.length ?? 0 }} 筆｜核對差 {{ r.identity_error_twd?.toFixed(6) ?? '—' }} TWD</div>
+                            </details>
+                        </template><div v-else class="text-xs">等待更新</div>
+
+                            </div>
+                        </details>
+
+                        </section>
+                        <section id="research-quality" class="research-group management-group" aria-label="稽核與治理">
+                            <div class="research-group-head management-group-head"><div><h3>稽核與治理</h3><span>Audit &amp; Governance · 實際投組稽核、快照與品質診斷</span></div><a class="management-back" href="#portfolio-overview">返回總覽 ↑</a></div>
+                        <details class="research-module">
+                            <summary class="research-module-head"><span class="research-module-name">實際投組資料與歸因稽核<small>Actual Portfolio Audit · v4.0</small></span><span class="research-state">{{ performanceAttribution?.actual_portfolio_audit?.status || '—' }}</span></summary>
+                            <div class="research-module-body space-y-3" v-if="performanceAttribution?.actual_portfolio_audit">
+                                <p class="panel-subtitle">數學核對不等於券商對帳；未批准基準、未解釋損益及歷史覆蓋不足保留。獨立於最佳化研究，不授予交易權限。</p>
+                                <div class="text-xs">{{ performanceAttribution.actual_portfolio_audit.reason || '' }}</div>
+                                <template v-if="performanceAttribution.actual_portfolio_audit.ledger">
+                                    <div class="text-xs">NAV {{ performanceAttribution.actual_portfolio_audit.nav_as_of }}｜帳本 {{ performanceAttribution.actual_portfolio_audit.ledger.records }} 筆｜隔離 {{ performanceAttribution.actual_portfolio_audit.ledger.quarantined_tickers.length }} 檔｜NAV後交易 {{ performanceAttribution.actual_portfolio_audit.ledger.after_latest_nav }} 筆</div>
+                                    <div class="text-xs">歷史 NAV {{ performanceAttribution.actual_portfolio_audit.capture.snapshots }} 筆｜有效自動快照 {{ performanceAttribution.actual_portfolio_audit.capture.valid_automated }}｜有效相鄰自動配對 {{ performanceAttribution.actual_portfolio_audit.capture.verified_adjacent_pairs }}｜成本替代報價 {{ performanceAttribution.actual_portfolio_audit.capture.cost_fallback_marks }}</div>
+                                    <details class="text-xs"><summary>實際績效核對</summary>
+                                        <div v-for="(w,k) in performanceAttribution.actual_portfolio_audit.windows" :key="k" class="mb-2"><strong>{{ k }}｜{{ w.status }}｜{{ w.start || '—' }} ～ {{ w.end || '—' }}</strong>
+                                            <div>未解釋損益 TWD {{ w.residual_twd?.toFixed(2) ?? '—' }}｜占期初 NAV {{ performancePct(w.abs_residual_pct_opening_nav) }}｜{{ (w.reasons || []).join(' / ') }}</div>
+                                            <div>缺漏 {{ (w.missing_tickers || []).join(' / ') || '—' }}｜僅端點 {{ (w.endpoint_only_tickers || []).join(' / ') || '—' }}｜未分類現金流 {{ w.unclassified_cashflow_count ?? '—' }}</div>
+                                            <div v-for="(c,n) in w.checks || {}" :key="n">{{ n }}｜{{ c.status }}｜差額 {{ c.error?.toExponential(3) ?? '—' }}</div>
+                                        </div>
+                                    </details>
+                                    <details class="text-xs"><summary>基準、因子與實際風險稽核</summary>
+                                        <div v-for="(m,k) in performanceAttribution.actual_portfolio_audit.modules" :key="k" class="mb-2"><strong>{{ k }}｜{{ m.status }}｜{{ m.source_status || '—' }}</strong>
+                                            <div>{{ (m.reasons || []).join(' / ') }} {{ m.reason || '' }}</div>
+                                            <div v-if="m.in_scope_intervals != null">基準批准 {{ m.approved ? '是' : '否' }}｜有效 {{ m.eligible_intervals }}/{{ m.in_scope_intervals }} 期｜政策範圍外 {{ m.excluded_by_policy_scope }}｜生效 {{ m.effective_date || '—' }}｜算式異常 {{ m.identity_failures?.length ?? '—' }}</div>
+                                            <div v-if="k==='factor'">樣本 {{ m.sample_count ?? '—' }}｜覆蓋 {{ performancePct(m.coverage_pct) }}｜延遲 {{ m.lag_days ?? '—' }} 日</div>
+                                            <div v-if="k==='risk'">估值基礎 {{ m.basis || '—' }}｜NAV 差 {{ performancePct(m.nav_gap_pct) }}｜52週樣本 {{ m.risk_52_week_observations ?? '—' }}｜未穿透 {{ performancePct(m.lookthrough_unmapped_pct) }}</div>
+                                            <div v-for="(c,n) in m.checks || {}" :key="n">{{ n }}｜{{ c.status }}｜差額 {{ c.error?.toExponential(3) ?? '—' }}</div>
+                                        </div>
+                                    </details>
+                                    <details class="text-xs" open><summary>後續修復優先序（非投資建議）</summary>
+                                        <div v-for="(f,i) in performanceAttribution.actual_portfolio_audit.findings" :key="i">{{ f.priority }}｜{{ f.next_version }}｜{{ f.code }}｜{{ f.evidence?.window || '' }} {{ (f.evidence?.reasons || []).join(' / ') }}</div>
+                                    </details>
+                                </template>
+                            </div>
+                        </details>
+                        <details class="research-module">
+                            <summary class="research-module-head"><span class="research-module-name">NAV 快照核對<small>Point-in-Time NAV Reconciliation · v2.4</small></span><span class="research-state" v-if="performanceAttribution?.point_in_time ? `${performanceAttribution.point_in_time.valid_count ?? 0} 有效快照` : ''">{{ performanceAttribution?.point_in_time ? `${performanceAttribution.point_in_time.valid_count ?? 0} 有效快照` : '' }}</span></summary>
+                            <div class="research-module-body space-y-3">
+                        
+                        <p class="panel-subtitle">新建即時 NAV 保存當時的估值明細、股數、匯率、現金及擷取時間；歷史手動 NAV 不回填。擷取時間不等於交易所報價時間。每週六 10:15 台北時間自動擷取（需先部署 SQL）；使用已完成日線及來源日期，非同步即時價。自動快照不可覆寫，儲存前請重新整理網站。</p>
+                        <div v-if="!performanceAttribution?.point_in_time" class="text-xs text-gray-400">等待新版歸因更新。</div>
+                        <template v-else>
+                            <div class="text-xs text-gray-300">有效快照 {{ performanceAttribution.point_in_time.valid_count }} / {{ performanceAttribution.history_count }}｜精確快照配對 {{ performanceAttribution.point_in_time.pair_count }}｜相鄰自動快照配對 {{ performanceAttribution.point_in_time.adjacent_pair_count ?? 0 }}</div>
+                            <div v-for="(p,k) in performanceAttribution.point_in_time.windows" :key="k" class="border border-white/10 rounded-lg p-3 text-xs">
+                                <div>{{ k }}｜{{ p.status }}｜{{ p.start }} ～ {{ p.end }}</div>
+                                <div v-if="p.status==='OK'" class="grid grid-cols-2 md:grid-cols-4 gap-2 mt-2">
+                                    <div>帳載損益 {{ performanceAmount(p.actual_pnl_twd) }}</div><div>估值損益 {{ performanceAmount(p.asset_pnl_twd) }}</div><div>現金橋接 {{ performanceAmount(p.cash_bridge_twd) }}</div><div>四捨五入差 {{ performanceAmount(p.rounding_bridge_twd) }}</div>
+                                </div>
+                                <div v-else class="text-amber-300">{{ p.reason }}</div>
+                            </div>
+                            <details class="text-xs"><summary class="cursor-pointer">快照診斷</summary><div class="max-h-[250px] overflow-y-auto"><div v-for="r in performanceAttribution.point_in_time.snapshots" :key="r.date">{{ r.date }}｜{{ r.status }}｜{{ r.capture_mode || '' }}｜{{ r.reason || r.captured_at || '' }}｜報價截止 {{ r.cutoff_date || '—' }}｜FX {{ r.fx_quote_date || '—' }}｜{{ r.quote_dates_verified ? '日期已核對；精確時間未核對' : '報價日期未核對' }}</div></div></details>
+                        </template>
+
+                            </div>
+                        </details>
+                        <details class="research-module">
+                            <summary class="research-module-head"><span class="research-module-name">歸因品質閘門<small>Attribution Quality Gate · v2.6</small></span><span class="research-state" v-if="performanceAttribution?.attribution_quality_gate?.status">{{ performanceAttribution?.attribution_quality_gate?.status }}</span></summary>
+                            <div class="research-module-body space-y-3">
+                        
+                        <p class="panel-subtitle">品質閘門只允許研究解讀；不授予正式歸因或交易權限。預設期末及期初差額上限 1%、方法橋接 0.5 pp。</p>
+                        <template v-if="performanceAttribution?.attribution_quality_gate">
+                            <div class="text-xs">{{ performanceAttribution.attribution_quality_gate.status }}｜{{ performanceAttribution.attribution_quality_gate.basis }}｜品質初篩通過 {{ performanceAttribution.attribution_quality_gate.screen_pass_intervals }} / {{ performanceAttribution.attribution_quality_gate.eligible_intervals }} 合格期（全部 {{ performanceAttribution.attribution_quality_gate.expected_intervals }} 期）</div>
+                            <div class="text-xs" v-for="r in performanceAttribution.attribution_quality_gate.reasons" :key="r">{{ r }}</div>
+                            <details class="text-xs"><summary>品質問題逐期診斷</summary><div class="max-h-[250px] overflow-y-auto"><div v-for="r in performanceAttribution.attribution_quality_gate.periods.filter(r=>r.status!=='RESEARCH_SCREEN_PASS')" :key="r.start">{{ r.start }} ～ {{ r.end }}｜{{ r.reasons.join(', ') }}｜估值差額 {{ performancePct(r.max_nav_gap_pct) }}｜方法差 {{ r.abs_nav_bridge_pp?.toFixed(3) ?? '—' }} pp</div></div></details>
+                        </template><div v-else class="text-xs">等待更新</div>
+
+                            </div>
+                        </details>
+                        <details class="research-module">
+                            <summary class="research-module-head"><span class="research-module-name">品質診斷<small>Attribution Quality Diagnostics · v2.6.1</small></span><span class="research-state" v-if="performanceAttribution?.quality_diagnostics?.status">{{ performanceAttribution?.quality_diagnostics?.status }}</span></summary>
+                            <div class="research-module-body space-y-3">
+                        
+                        <template v-if="performanceAttribution?.quality_diagnostics">
+                            <div class="text-xs" v-for="(r,k) in performanceAttribution.quality_diagnostics.windows" :key="k">{{ k }} 週｜初篩 {{ r.passed }} / {{ r.expected }}｜合格 {{ r.eligible }}｜全區間通過 {{ performancePct(r.pass_pct_all) }}</div>
+                            <div class="text-xs" v-for="(v,k) in performanceAttribution.quality_diagnostics.reason_counts" :key="k">{{ k }}：{{ v }} 期</div>
+                            <details class="text-xs"><summary>依嚴重度排序（排除優先）</summary><div class="max-h-[250px] overflow-y-auto"><div v-for="r in performanceAttribution.quality_diagnostics.priority" :key="r.start">{{ r.start }} ～ {{ r.end }}｜{{ r.reasons.join(', ') }}｜門檻倍數 {{ r.severity?.toFixed(2) ?? '—' }}</div></div></details>
+                            <details class="text-xs"><summary>品質通過連續區段（日期不同不可直接比較）</summary><div v-for="r in performanceAttribution.quality_diagnostics.quality_segments" :key="r.start">{{ r.start }} ～ {{ r.end }}｜{{ r.period_count }} 期｜NAV {{ performancePct(r.portfolio_return_pct) }}｜基準 {{ performancePct(r.benchmark_return_pct) }}｜主動 {{ r.active_return_pp.toFixed(3) }} pp</div></details>
+                            <details class="text-xs"><summary>月份／交易類型／標的關聯（非因果）</summary><div class="max-h-[250px] overflow-y-auto"><div v-for="r in performanceAttribution.quality_diagnostics.cohorts" :key="r.group">{{ r.group }}｜待審／排除 {{ r.review_or_excluded }} / {{ r.intervals }}</div></div></details>
+                        </template><div v-else class="text-xs">等待更新</div>
+
+                            </div>
+                        </details>
+
                         </section>
                     </section>
                 </div>
