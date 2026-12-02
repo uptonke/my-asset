@@ -220,7 +220,7 @@ def build_panel(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=W
         verified=bool(instrument and currency in ("USD","TWD") and not m.get("error") and counts[(instrument.upper(),currency)]==1)
         aid="asset:"+instrument.upper()+":"+currency if verified else "asset:unverified:"+t
         specs.append({"asset_id":aid,"ticker":t,"kind":"asset","provider_symbol":instrument,"currency":currency,"bucket":m.get("bucket"),
-                      "source":m.get("source"),"identity_status":"VERIFIED_PROVIDER_ID" if verified else "IDENTITY_UNVERIFIED_OR_DUPLICATE"})
+                      "source":m.get("source"),"fund":m.get("fund") is True,"identity_status":"VERIFIED_PROVIDER_ID" if verified else "IDENTITY_UNVERIFIED_OR_DUPLICATE"})
     for g,t in sorted(cfg.get("proxies",{}).items()):
         specs.append({"asset_id":"benchmark:"+g,"ticker":t,"kind":"benchmark","provider_symbol":t,"currency":cfg["currency"][g],
                       "bucket":g,"source":"shared provider-adjusted proxy","identity_status":"CONFIGURED_PROXY","config":cfg})
