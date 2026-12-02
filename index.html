@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>投資組合儀表板 v11.7（穩定版）</title>
+    <title>Portfolio Terminal · v4.6.7</title>
 
     <link rel="stylesheet" href="assets/css/tailwind-built.css">
 
@@ -26,11 +26,12 @@
     <link rel="stylesheet" href="assets/css/70-terminal-design-system.css?v=terminal-ds-1">
 <link rel="stylesheet" href="assets/css/90-typography.css?v=typography-2">
 <link rel="stylesheet" href="assets/css/95-research-workspace.css?v=management-v46">
+<link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=467-1">
 <link rel="icon" href="data:,">
 </head>
 <body class="min-h-screen flex flex-col text-sm bg-[#0f172a]">
 
-<div id="app" class="min-h-screen flex flex-col transition-colors duration-500 bg-[#0f172a]">
+<div id="app" class="terminal-shell-v467 min-h-screen transition-colors duration-500">
 
     <div v-if="!isLoggedIn" class="fixed inset-0 z-[1000] bg-[#000] flex items-center justify-center p-4 transition-opacity duration-500">
         <div class="glass p-8 rounded-3xl w-full max-w-sm border border-white/20 shadow-2xl">
@@ -62,25 +63,25 @@
         <p class="text-lg font-bold tracking-widest animate-pulse">系統初始化中（Supabase 同步中）...</p>
     </div>
 
-    <header class="portfolio-management-header sticky top-0 z-50 flex-none shadow-lg backdrop-blur-xl border-b border-white/10 transition-colors duration-500 glass">
-    <div class="px-4 md:px-6 py-3 border-b border-white/10">
-        <div class="max-w-[1820px] 2xl:max-w-[2100px] mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+    <header class="portfolio-management-header terminal-topbar sticky top-0 z-50">
+    <div class="terminal-topbar-main">
+        <div class="terminal-topbar-inner">
 
             <div class="flex items-center gap-3 min-w-0">
-                <div class="w-10 h-10 rounded-xl bg-yellow-500/10 border border-yellow-500/30 flex items-center justify-center shrink-0">
-                    <i class="fas fa-database text-yellow-500"></i>
+                <div class="terminal-brand-icon">
+                    <i class="fas fa-chart-line" aria-hidden="true"></i>
                 </div>
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
-                        <h1 class="font-bold text-lg md:text-xl tracking-wide text-white truncate">投資組合</h1>
-                        <span class="text-xs bg-yellow-600 px-2 py-0.5 rounded text-black font-bold">v11.7</span>
+                        <h1 class="terminal-brand-name">Portfolio Terminal</h1>
+                        <span class="terminal-version">v4.6.7</span>
                         <i v-if="isDbSyncing" class="fas fa-cloud-upload-alt animate-bounce text-blue-400 text-sm" title="雲端同步中"></i>
                     </div>
-                    <p class="text-xs text-gray-400 mt-1">投資組合儀表板</p>
+                    <p class="terminal-brand-subtitle">投資管理工作台 · App v11.7</p>
                 </div>
             </div>
 
-            <div class="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+            <div class="terminal-toolbar">
     <button @click="fetchPrices" class="tool-btn tool-btn-blue">
         <i class="fas fa-sync-alt" :class="{'fa-spin': isUpdating}"></i>
         <span>更新</span>
@@ -118,62 +119,9 @@
         </div>
     </details>
 
-    <button @click="handleLogout" class="tool-btn tool-btn-red">
-        <i class="fas fa-sign-out-alt"></i>
-        <span>登出</span>
-    </button>
-</div>
-        </div>
-    </div>
-
-    <div class="px-4 md:px-6 py-3">
-        <div class="max-w-[1820px] 2xl:max-w-[2100px] mx-auto flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
-
-            <nav class="flex gap-2 overflow-x-auto whitespace-nowrap no-scrollbar rounded-2xl bg-black/15 border border-white/10 p-1.5">
-    <button @click="currentTab='summary'"
-            :class="currentTab==='summary' ? 'bg-white text-slate-900 shadow font-bold' : 'text-gray-300 hover:text-white hover:bg-white/5'"
-            class="px-4 py-2.5 rounded-xl transition text-sm flex items-center gap-2">
-        <i class="fas fa-house text-xs"></i>
-        <span>總覽</span>
-    </button>
-
-    <button @click="currentTab='holdings'"
-            :class="currentTab==='holdings' ? 'bg-white text-slate-900 shadow font-bold' : 'text-gray-300 hover:text-white hover:bg-white/5'"
-            class="px-4 py-2.5 rounded-xl transition text-sm flex items-center gap-2">
-        <i class="fas fa-layer-group text-xs"></i>
-        <span>庫存</span>
-    </button>
-
-    <button @click="currentTab='advanced'"
-            :class="currentTab==='advanced' ? 'bg-white text-slate-900 shadow font-bold' : 'text-gray-300 hover:text-white hover:bg-white/5'"
-            class="px-4 py-2.5 rounded-xl transition text-sm flex items-center gap-2">
-        <i class="fas fa-chart-network text-xs"></i>
-        <span>分析</span>
-    </button>
-
-    <button @click="currentTab='analytics'; analyticsViewMode='risk'"
-            :class="currentTab==='analytics' && analyticsViewMode==='risk' ? 'bg-white text-slate-900 shadow font-bold' : 'text-gray-300 hover:text-white hover:bg-white/5'"
-            class="px-4 py-2.5 rounded-xl transition text-sm flex items-center gap-2">
-        <i class="fas fa-shield-halved text-xs"></i>
-        <span>風控</span>
-    </button>
-
-    <button @click="currentTab='analytics'; analyticsViewMode='optimizer'"
-            :class="currentTab==='analytics' && analyticsViewMode==='optimizer' ? 'bg-white text-slate-900 shadow font-bold' : 'text-gray-300 hover:text-white hover:bg-white/5'"
-            class="px-4 py-2.5 rounded-xl transition text-sm flex items-center gap-2">
-        <i class="fas fa-diagram-project text-xs"></i>
-        <span>最佳化</span>
-    </button>
-
-    <button @click="currentTab='ledger'"
-            :class="currentTab==='ledger' ? 'bg-white text-slate-900 shadow font-bold' : 'text-gray-300 hover:text-white hover:bg-white/5'"
-            class="px-4 py-2.5 rounded-xl transition text-sm flex items-center gap-2">
-        <i class="fas fa-book text-xs"></i>
-        <span>記帳</span>
-    </button>
-</nav>
-
-            <div class="flex flex-col sm:flex-row gap-3 xl:items-center xl:justify-end">
+    <details class="terminal-settings">
+        <summary class="tool-btn" title="投組設定"><i class="fas fa-sliders" aria-hidden="true"></i><span>設定</span></summary>
+        <div class="terminal-settings-fields">
                 <div class="flex items-center gap-2 bg-black/20 py-2.5 px-3 rounded-xl border border-white/10">
                     <span class="text-gray-400 text-xs shrink-0">USD/TWD</span>
                     <input v-model.number="exchangeRate" type="number" step="0.01" class="w-20 bg-transparent text-center font-mono font-bold text-green-400 focus:outline-none border-b border-gray-600">
@@ -200,33 +148,64 @@
                 </div>
 
             </div>
+    </details>
+    <button @click="handleLogout" class="tool-btn tool-btn-red">
+        <i class="fas fa-sign-out-alt"></i>
+        <span>登出</span>
+    </button>
+</div>
         </div>
     </div>
-</header>
 
-    <main class="flex-1 p-4 md:p-6 transition-colors duration-500">
-        <div class="max-w-[1820px] 2xl:max-w-[2100px] mx-auto min-h-full space-y-6 pb-20">
+</header>
+    <aside class="terminal-sidebar" aria-label="工作台導覽">
+      <nav class="terminal-navigation" aria-label="主要頁面">
+        <div class="terminal-nav-label">投資管理</div>
+        <button type="button" class="terminal-nav-button" @click="goToTab('summary')" :aria-current="currentTab==='summary' ? 'page' : null" :class="{ 'is-current': currentTab==='summary' }"><i class="fas fa-house" aria-hidden="true"></i><span>總覽<small>Overview</small></span></button>
+        <button type="button" class="terminal-nav-button" @click="goToTab('performance')" :aria-current="currentTab==='performance' ? 'page' : null" :class="{ 'is-current': currentTab==='performance' }"><i class="fas fa-chart-line" aria-hidden="true"></i><span>績效<small>Performance</small></span></button>
+        <button type="button" class="terminal-nav-button" @click="goToTab('risk-attribution')" :aria-current="currentTab==='risk-attribution' ? 'page' : null" :class="{ 'is-current': currentTab==='risk-attribution' }"><i class="fas fa-shield-halved" aria-hidden="true"></i><span>主動風險<small>Active risk</small></span></button>
+        <button type="button" class="terminal-nav-button" @click="goToTab('allocation-policy')" :aria-current="currentTab==='allocation-policy' ? 'page' : null" :class="{ 'is-current': currentTab==='allocation-policy' }"><i class="fas fa-chart-pie" aria-hidden="true"></i><span>配置與政策<small>Allocation</small></span></button>
+        <button type="button" class="terminal-nav-button" @click="goToTab('decision-attribution')" :aria-current="currentTab==='decision-attribution' ? 'page' : null" :class="{ 'is-current': currentTab==='decision-attribution' }"><i class="fas fa-arrow-right-arrow-left" aria-hidden="true"></i><span>決策歸因<small>Decision</small></span></button>
+        <button type="button" class="terminal-nav-button" @click="goToTab('governance')" :aria-current="currentTab==='governance' ? 'page' : null" :class="{ 'is-current': currentTab==='governance' }"><i class="fas fa-clipboard-check" aria-hidden="true"></i><span>稽核與治理<small>Governance</small></span></button>
+        <div class="terminal-nav-label">分析與工具</div>
+        <button type="button" class="terminal-nav-button" @click="goToTab('monitor')" :aria-current="currentTab==='monitor' ? 'page' : null" :class="{ 'is-current': currentTab==='monitor' }"><i class="fas fa-gauge" aria-hidden="true"></i><span>即時監控<small>Live monitor</small></span></button>
+        <button type="button" class="terminal-nav-button" @click="goToTab('holdings')" :aria-current="currentTab==='holdings' ? 'page' : null" :class="{ 'is-current': currentTab==='holdings' }"><i class="fas fa-layer-group" aria-hidden="true"></i><span>庫存<small>Holdings</small></span></button>
+        <button type="button" class="terminal-nav-button" @click="goToTab('advanced')" :aria-current="currentTab==='advanced' ? 'page' : null" :class="{ 'is-current': currentTab==='advanced' }"><i class="fas fa-chart-column" aria-hidden="true"></i><span>市場分析<small>Analysis</small></span></button>
+        <button type="button" class="terminal-nav-button" @click="analyticsViewMode='risk'; goToTab('analytics')" :aria-current="currentTab==='analytics' && analyticsViewMode==='risk' ? 'page' : null" :class="{ 'is-current': currentTab==='analytics' && analyticsViewMode==='risk' }"><i class="fas fa-shield-halved" aria-hidden="true"></i><span>風控工具<small>Risk tools</small></span></button>
+        <button type="button" class="terminal-nav-button" @click="analyticsViewMode='optimizer'; goToTab('analytics')" :aria-current="currentTab==='analytics' && analyticsViewMode==='optimizer' ? 'page' : null" :class="{ 'is-current': currentTab==='analytics' && analyticsViewMode==='optimizer' }"><i class="fas fa-diagram-project" aria-hidden="true"></i><span>最佳化<small>Optimizer</small></span></button>
+        <button type="button" class="terminal-nav-button" @click="goToTab('ledger')" :aria-current="currentTab==='ledger' ? 'page' : null" :class="{ 'is-current': currentTab==='ledger' }"><i class="fas fa-book" aria-hidden="true"></i><span>記帳<small>Ledger</small></span></button>
+      </nav>
+    </aside>
+
+    <main class="terminal-main" id="terminal-main">
+        <div class="terminal-content">
 
             <!-- ===== Summary Tab ===== -->
-            <section v-show="currentTab === 'summary'" class="animate-fade-in space-y-6">
+            <section v-show="currentTab === 'summary'" class="terminal-overview-page terminal-page">
+                <div class="terminal-page-heading"><div><p class="terminal-eyebrow">PORTFOLIO / OVERVIEW</p><h2>投資組合總覽</h2><p>即時估值、歷史績效與主要風險</p></div><button type="button" class="terminal-secondary-button" @click="goToTab('monitor')">即時監控 <i class="fas fa-arrow-right" aria-hidden="true"></i></button></div>
+                <section class="terminal-hero" aria-label="即時帳本估值">
+                    <div class="terminal-hero-primary"><span>即時總資產淨值 · TWD</span><strong>NT$ {{ formatNumber(totalPortfolioNav) }}</strong><small>目前帳本與庫存估值，非歷史 NAV 快照</small></div>
+                    <div class="terminal-hero-stat"><span>閒置現金</span><strong :class="isCashNegative ? 'text-red-400' : ''">NT$ {{ formatNumber(cashBalance) }}</strong><small>{{ isCashNegative ? '餘額為負，請檢查 Ledger' : isCashTooHigh ? '比例大於 50%，請確認出金' : '帳本結算' }}</small></div>
+                    <div class="terminal-hero-stat"><span>股票市值</span><strong>NT$ {{ formatNumber(totalStockValueTwd) }}</strong><small>持倉成本 NT$ {{ formatNumber(totalStockCostTwd) }}</small></div>
+                    <div class="terminal-hero-stat"><span>股票未實現損益</span><strong :class="totalStockUnrealizedPL >= 0 ? 'text-red-400' : 'text-green-400'">{{ totalStockUnrealizedPL >= 0 ? '+' : '' }}{{ formatNumber(totalStockUnrealizedPL) }}</strong><small>股票報酬率 {{ totalStockReturnRate }}%</small></div>
+                </section>
+                <section class="terminal-shortcuts" aria-label="常用功能">
+                    <button type="button" @click="goToTab('holdings')"><i class="fas fa-layer-group" aria-hidden="true"></i> 查看持倉 <span>庫存與曝險</span></button>
+                    <button type="button" @click="goToTab('performance')"><i class="fas fa-chart-line" aria-hidden="true"></i> 查看績效 <span>歷史曲線與歸因</span></button>
+                    <button type="button" @click="analyticsViewMode='risk'; goToTab('analytics')"><i class="fas fa-shield-halved" aria-hidden="true"></i> 風控工具 <span>風險與壓力分析</span></button>
+                    <button type="button" @click="goToTab('ledger')"><i class="fas fa-book" aria-hidden="true"></i> 交易流水帳 <span>記帳與核對</span></button>
+                </section>
                 <section id="portfolio-overview" class="management-overview research-overview" aria-label="投資管理總覽">
                     <div class="management-title">
-                        <div><h2>投資管理總覽</h2><p>Portfolio Management · v4.6</p></div>
+                        <div><h2>私人報告摘要</h2><p>歷史 NAV、績效、風險與資料治理</p></div>
                         <span class="management-version">唯讀研究摘要</span>
                     </div>
-                    <nav class="management-nav" aria-label="投資管理導覽">
-                        <a href="#portfolio-overview"><strong>總覽</strong><small>Overview</small></a>
-                        <a href="#research-performance"><strong>績效</strong><small>Performance</small></a>
-                        <a href="#research-risk"><strong>風險</strong><small>Risk</small></a>
-                        <a href="#research-allocation"><strong>配置</strong><small>Allocation</small></a>
-                        <a href="#research-decision"><strong>決策歸因</strong><small>Decision</small></a>
-                        <a href="#research-quality"><strong>稽核</strong><small>Governance</small></a>
-                    </nav>
+
                     <div class="management-source">
                         <span>私人歸因報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong></span>
                         <span v-if="performanceAttribution">引擎 {{ performanceAttribution.engine_version || '—' }} · 生成 {{ performanceAttribution.generated_at || '—' }}</span>
                     </div>
-                    <div v-if="!performanceAttribution" class="management-notice" role="status">尚無有效私人報告，或帳本／NAV 已變更。請執行 Update Private Performance Attribution 並重新整理。下方即時庫存估值與研究報告口徑不同。</div>
+                    <div v-if="!performanceAttribution" class="management-notice" role="status">尚無有效私人報告，或帳本／NAV 已變更。請執行 Update Private Performance Attribution 並重新整理。上方即時庫存估值與研究報告口徑不同。</div>
                     <template v-else>
                         <div class="management-notice" v-if="!performanceAttribution.decision_attribution" role="status">目前報告尚無 v4.5 決策歸因資料；需重新生成私人報告。</div>
                         <div class="management-notice" v-if="performanceAttribution.benchmark_governance &amp;&amp; !performanceAttribution.benchmark_governance.active_policy">未有生效的批准基準。研究基準結果不代表正式超額報酬或政策目標。</div>
@@ -238,23 +217,27 @@
                         <span>{{ performancePnlWindow?.start || '—' }} ～ {{ performancePnlWindow?.end || '—' }} · {{ performancePnlWindow?.status || '—' }}</span>
                     </div>
                     <div class="research-metrics management-metrics">
-                        <a class="research-metric" href="#research-performance"><span>區間 Modified Dietz</span><strong>{{ performancePct(performancePnlWindow?.dietz_return_pct) }}</strong><small>實際 NAV · 非精確 TWR</small></a>
-                        <a class="research-metric" href="#research-performance"><span>區間實際損益（TWD）</span><strong>{{ performanceAmount(performancePnlWindow?.actual_pnl_twd) }}</strong><small>排除外部資金流</small></a>
-                        <a class="research-metric" href="#research-risk"><span>52 週年化波動</span><strong>{{ performancePct(performanceAttribution?.portfolio_risk?.risk_windows?.['52']?.annualized_vol_pct) }}</strong><small>{{ performanceAttribution?.portfolio_risk?.status || '—' }}</small></a>
-                        <a class="research-metric" href="#research-risk"><span>52 週樣本 · 單週 ES 95%</span><strong>{{ performancePct(performanceAttribution?.portfolio_risk?.risk_windows?.['52']?.tail?.es95_loss_pct) }}</strong><small>尾部損失研究估計</small></a>
-                        <a class="research-metric" href="#research-quality"><span>歷史歸因覆蓋率</span><strong>{{ performancePct(performanceAttribution?.historical_brinson?.coverage_pct) }}</strong><small>{{ performanceAttribution?.historical_brinson?.status || '—' }}</small></a>
-                        <a class="research-metric" href="#research-quality"><span>品質初篩 · 通過／全部</span><strong>{{ performanceAttribution?.attribution_quality_gate ? `${performanceAttribution.attribution_quality_gate.screen_pass_intervals} / ${performanceAttribution.attribution_quality_gate.expected_intervals}` : '—' }}</strong><small>合格 {{ performanceAttribution?.attribution_quality_gate?.eligible_intervals ?? '—' }} 期 · {{ performanceAttribution?.attribution_quality_gate?.status || '—' }}</small></a>
+                        <a class="research-metric" href="#research-performance" @click.prevent="goToTab('performance')"><span>區間 Modified Dietz</span><strong>{{ performancePct(performancePnlWindow?.dietz_return_pct) }}</strong><small>實際 NAV · 非精確 TWR</small></a>
+                        <a class="research-metric" href="#research-performance" @click.prevent="goToTab('performance')"><span>區間實際損益（TWD）</span><strong>{{ performanceAmount(performancePnlWindow?.actual_pnl_twd) }}</strong><small>排除外部資金流</small></a>
+                        <a class="research-metric" href="#research-risk" @click.prevent="goToTab('risk-attribution')"><span>52 週年化波動</span><strong>{{ performancePct(performanceAttribution?.portfolio_risk?.risk_windows?.['52']?.annualized_vol_pct) }}</strong><small>{{ performanceAttribution?.portfolio_risk?.status || '—' }}</small></a>
+                        <a class="research-metric" href="#research-risk" @click.prevent="goToTab('risk-attribution')"><span>52 週樣本 · 單週 ES 95%</span><strong>{{ performancePct(performanceAttribution?.portfolio_risk?.risk_windows?.['52']?.tail?.es95_loss_pct) }}</strong><small>尾部損失研究估計</small></a>
+                        <a class="research-metric" href="#research-quality" @click.prevent="goToTab('governance')"><span>歷史歸因覆蓋率</span><strong>{{ performancePct(performanceAttribution?.historical_brinson?.coverage_pct) }}</strong><small>{{ performanceAttribution?.historical_brinson?.status || '—' }}</small></a>
+                        <a class="research-metric" href="#research-quality" @click.prevent="goToTab('governance')"><span>品質初篩 · 通過／全部</span><strong>{{ performanceAttribution?.attribution_quality_gate ? `${performanceAttribution.attribution_quality_gate.screen_pass_intervals} / ${performanceAttribution.attribution_quality_gate.expected_intervals}` : '—' }}</strong><small>合格 {{ performanceAttribution?.attribution_quality_gate?.eligible_intervals ?? '—' }} 期 · {{ performanceAttribution?.attribution_quality_gate?.status || '—' }}</small></a>
                     </div>
                     <div class="management-status-grid">
-                        <a href="#research-performance"><span>基準政策</span><strong>{{ performanceAttribution?.benchmark_governance?.active_policy?.version_id || '未確認生效政策' }}</strong><small>{{ performanceAttribution?.benchmark_governance?.status || '—' }}</small></a>
-                        <a href="#research-allocation"><span>配置政策</span><strong>{{ performanceAttribution?.portfolio_policy_monitoring?.active_policy?.version_id || '未確認生效政策' }}</strong><small>{{ performanceAttribution?.portfolio_policy_monitoring?.status || '—' }}</small></a>
-                        <a href="#research-risk"><span>主動風險 · 未批准研究基準</span><strong>TE {{ performancePct(performanceAttribution?.active_risk_attribution?.illustrative?.full?.tracking_error_annual_pct) }}</strong><small>n={{ performanceAttribution?.active_risk_attribution?.illustrative?.full?.sample_count ?? '—' }} · {{ performanceAttribution?.active_risk_attribution?.illustrative?.full?.status || '—' }}</small></a>
-                        <a href="#research-risk"><span>主動風險 · 批准政策基準</span><strong>TE {{ performancePct(performanceAttribution?.active_risk_attribution?.approved?.full?.tracking_error_annual_pct) }}</strong><small>n={{ performanceAttribution?.active_risk_attribution?.approved?.full?.sample_count ?? '—' }} · {{ performanceAttribution?.active_risk_attribution?.approved?.full?.status || '—' }}</small></a>
-                        <a href="#research-decision"><span>決策歸因 · v4.5</span><strong>NAV Bridge {{ performanceAttribution?.decision_attribution?.nav_bridge?.status || '—' }}</strong><small>現金流 {{ performanceAttribution?.decision_attribution?.cash_flow?.status || '—' }} · 交易 {{ performanceAttribution?.decision_attribution?.trading?.status || '—' }}</small></a>
-                        <a href="#research-quality"><span>稽核狀態</span><strong>{{ performanceAttribution?.actual_portfolio_audit?.status || '—' }}</strong><small>數學核對不等於券商對帳</small></a>
+                        <a href="#research-performance" @click.prevent="goToTab('performance')"><span>基準政策</span><strong>{{ performanceAttribution?.benchmark_governance?.active_policy?.version_id || '未確認生效政策' }}</strong><small>{{ performanceAttribution?.benchmark_governance?.status || '—' }}</small></a>
+                        <a href="#research-allocation" @click.prevent="goToTab('allocation-policy')"><span>配置政策</span><strong>{{ performanceAttribution?.portfolio_policy_monitoring?.active_policy?.version_id || '未確認生效政策' }}</strong><small>{{ performanceAttribution?.portfolio_policy_monitoring?.status || '—' }}</small></a>
+                        <a href="#research-risk" @click.prevent="goToTab('risk-attribution')"><span>主動風險 · 未批准研究基準</span><strong>TE {{ performancePct(performanceAttribution?.active_risk_attribution?.illustrative?.full?.tracking_error_annual_pct) }}</strong><small>n={{ performanceAttribution?.active_risk_attribution?.illustrative?.full?.sample_count ?? '—' }} · {{ performanceAttribution?.active_risk_attribution?.illustrative?.full?.status || '—' }}</small></a>
+                        <a href="#research-risk" @click.prevent="goToTab('risk-attribution')"><span>主動風險 · 批准政策基準</span><strong>TE {{ performancePct(performanceAttribution?.active_risk_attribution?.approved?.full?.tracking_error_annual_pct) }}</strong><small>n={{ performanceAttribution?.active_risk_attribution?.approved?.full?.sample_count ?? '—' }} · {{ performanceAttribution?.active_risk_attribution?.approved?.full?.status || '—' }}</small></a>
+                        <a href="#research-decision" @click.prevent="goToTab('decision-attribution')"><span>決策歸因 · v4.5</span><strong>NAV Bridge {{ performanceAttribution?.decision_attribution?.nav_bridge?.status || '—' }}</strong><small>現金流 {{ performanceAttribution?.decision_attribution?.cash_flow?.status || '—' }} · 交易 {{ performanceAttribution?.decision_attribution?.trading?.status || '—' }}</small></a>
+                        <a href="#research-quality" @click.prevent="goToTab('governance')"><span>稽核狀態</span><strong>{{ performanceAttribution?.actual_portfolio_audit?.status || '—' }}</strong><small>數學核對不等於券商對帳</small></a>
                     </div>
-                    <p class="management-footnote">私人歷史報告與下方即時庫存估值不可直接混用；「—」代表未提供有效數值。研究估計不代表 Alpha、政策批准或交易指令。</p>
+                    <p class="management-footnote">私人歷史報告與上方即時庫存估值不可直接混用；「—」代表未提供有效數值。研究估計不代表 Alpha、政策批准或交易指令。</p>
                 </section>
+
+            </section>
+            <section v-show="currentTab === 'monitor'" class="terminal-page space-y-6">
+                <div class="terminal-page-heading"><div><p class="terminal-eyebrow">PORTFOLIO / LIVE MONITOR</p><h2>即時監控</h2><p>庫存估值、決策中心、配置、FIRE 與相關性</p></div><button type="button" class="terminal-secondary-button" @click="goToTab('summary')">返回總覽</button></div>
                 <h2 class="management-live-heading">即時庫存與帳本估值 <small>Live portfolio · 非歷史 NAV 快照</small></h2>
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 md:gap-5">
 
@@ -988,6 +971,13 @@
                     <div class="flex-1 relative mt-2"><canvas id="corrChart"></canvas></div>
                 </div>
 
+
+            </section>
+                        <section id="research-performance" v-show="currentTab === 'performance'" class="terminal-page research-group management-group terminal-research-page" aria-label="績效與基準">
+                            <div class="research-group-head management-group-head"><div><h3>績效與基準</h3><span>Performance · 實際損益、報酬衡量與基準歸因</span></div><button type="button" class="management-back" @click="goToTab('summary')">返回總覽</button></div>
+
+                            <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ performanceAttribution?.generated_at || '—' }}</div>
+                            <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
                 <div class="grid grid-cols-1 gap-6">
                     <div class="glass chart-card nav-trend-card p-5 md:p-6 flex flex-col">
                         <div class="grid grid-cols-1 xl:grid-cols-[430px_minmax(0,1fr)] gap-6 items-stretch nav-chart-split">
@@ -1143,9 +1133,7 @@
                             </div>
                         </div>
                     </div>
-                    <section class="research-workspace management-workspace" aria-label="投資管理詳細分析">
-                        <section id="research-performance" class="research-group management-group" aria-label="績效與基準">
-                            <div class="research-group-head management-group-head"><div><h3>績效與基準</h3><span>Performance · 實際損益、報酬衡量與基準歸因</span></div><a class="management-back" href="#portfolio-overview">返回總覽 ↑</a></div>
+                </div>
                         <details class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">實際損益歸因<small>Actual P&amp;L Attribution（TWD）</small></span><span class="research-state" v-if="performancePnlWindow?.status">{{ performancePnlWindow?.status }}</span></summary>
                             <div class="research-module-body space-y-3">
@@ -1402,8 +1390,11 @@
                         </details>
 
                         </section>
-                        <section id="research-risk" class="research-group management-group" aria-label="風險與主動風險">
-                            <div class="research-group-head management-group-head"><div><h3>風險與主動風險</h3><span>Risk · 波動、尾部風險、TE、匯率與壓力測試</span></div><a class="management-back" href="#portfolio-overview">返回總覽 ↑</a></div>
+                        <section id="research-risk" v-show="currentTab === 'risk-attribution'" class="terminal-page research-group management-group terminal-research-page" aria-label="風險與主動風險">
+                            <div class="research-group-head management-group-head"><div><h3>風險與主動風險</h3><span>Risk · 波動、尾部風險、TE、匯率與壓力測試</span></div><button type="button" class="management-back" @click="goToTab('summary')">返回總覽</button></div>
+
+                            <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ performanceAttribution?.generated_at || '—' }}</div>
+                            <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
                         <details class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">主動風險與 Tracking Error 歸因<small>Active Risk Attribution · v4.3</small></span><span class="research-state">{{ performanceAttribution?.active_risk_attribution?.status || '—' }}</span></summary>
                             <div class="research-module-body space-y-3" v-if="performanceAttribution?.active_risk_attribution">
@@ -1531,8 +1522,11 @@
                         </details>
 
                         </section>
-                        <section id="research-allocation" class="research-group management-group" aria-label="配置與政策">
-                            <div class="research-group-head management-group-head"><div><h3>配置與政策</h3><span>Allocation · 實際曝險、政策限制與研究策略</span></div><a class="management-back" href="#portfolio-overview">返回總覽 ↑</a></div>
+                        <section id="research-allocation" v-show="currentTab === 'allocation-policy'" class="terminal-page research-group management-group terminal-research-page" aria-label="配置與政策">
+                            <div class="research-group-head management-group-head"><div><h3>配置與政策</h3><span>Allocation · 實際曝險、政策限制與研究策略</span></div><button type="button" class="management-back" @click="goToTab('summary')">返回總覽</button></div>
+
+                            <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ performanceAttribution?.generated_at || '—' }}</div>
+                            <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
                         <details class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">投組配置政策監控<small>Portfolio Policy Monitoring · v4.4</small></span><span class="research-state">{{ performanceAttribution?.portfolio_policy_monitoring?.status || '—' }}</span></summary>
                             <div class="research-module-body space-y-3" v-if="performanceAttribution?.portfolio_policy_monitoring">
@@ -1815,8 +1809,11 @@
                         </details>
 
                         </section>
-                        <section id="research-decision" class="research-group management-group" aria-label="投資決策歸因">
-                            <div class="research-group-head management-group-head"><div><h3>投資決策歸因</h3><span>Decision · NAV 橋接、現金流、成交與方向性診斷</span></div><a class="management-back" href="#portfolio-overview">返回總覽 ↑</a></div>
+                        <section id="research-decision" v-show="currentTab === 'decision-attribution'" class="terminal-page research-group management-group terminal-research-page" aria-label="投資決策歸因">
+                            <div class="research-group-head management-group-head"><div><h3>投資決策歸因</h3><span>Decision · NAV 橋接、現金流、成交與方向性診斷</span></div><button type="button" class="management-back" @click="goToTab('summary')">返回總覽</button></div>
+
+                            <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ performanceAttribution?.generated_at || '—' }}</div>
+                            <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
                         <details class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">NAV 橋接差額拆解<small>NAV Bridge Attribution · v4.5.1</small></span><span class="research-state">{{ performanceAttribution?.decision_attribution?.nav_bridge?.status || '—' }}</span></summary>
                             <div class="research-module-body space-y-3" v-if="performanceAttribution?.decision_attribution?.nav_bridge">
@@ -1912,8 +1909,11 @@
                         </details>
 
                         </section>
-                        <section id="research-quality" class="research-group management-group" aria-label="稽核與治理">
-                            <div class="research-group-head management-group-head"><div><h3>稽核與治理</h3><span>Audit &amp; Governance · 實際投組稽核、快照與品質診斷</span></div><a class="management-back" href="#portfolio-overview">返回總覽 ↑</a></div>
+                        <section id="research-quality" v-show="currentTab === 'governance'" class="terminal-page research-group management-group terminal-research-page" aria-label="稽核與治理">
+                            <div class="research-group-head management-group-head"><div><h3>稽核與治理</h3><span>Audit &amp; Governance · 實際投組稽核、快照與品質診斷</span></div><button type="button" class="management-back" @click="goToTab('summary')">返回總覽</button></div>
+
+                            <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ performanceAttribution?.generated_at || '—' }}</div>
+                            <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
                         <details class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">實際投組資料與歸因稽核<small>Actual Portfolio Audit · v4.0</small></span><span class="research-state">{{ performanceAttribution?.actual_portfolio_audit?.status || '—' }}</span></summary>
                             <div class="research-module-body space-y-3" v-if="performanceAttribution?.actual_portfolio_audit">
@@ -1993,9 +1993,6 @@
                         </details>
 
                         </section>
-                    </section>
-                </div>
-            </section>
 
             <!-- ===== Holdings Tab / 庫存 ===== -->
             <section v-show="currentTab === 'holdings'" class="flex flex-col space-y-4 animate-fade-in holdings-terminal-view">
