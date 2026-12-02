@@ -1,0 +1,263 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Private Financial Econometrics 1.1",
+  "type": "object",
+  "required": [
+    "version",
+    "status",
+    "research_only",
+    "execution_permission",
+    "trade_signal_enabled",
+    "production_optimizer_enabled",
+    "official_expected_returns_enabled",
+    "model_promotion_enabled",
+    "panel",
+    "diagnostics",
+    "governance",
+    "summary_markdown",
+    "phases"
+  ],
+  "properties": {
+    "version": {
+      "const": "1.1"
+    },
+    "status": {
+      "const": "RESEARCH_ONLY"
+    },
+    "research_only": {
+      "const": true
+    },
+    "execution_permission": {
+      "const": false
+    },
+    "trade_signal_enabled": {
+      "const": false
+    },
+    "production_optimizer_enabled": {
+      "const": false
+    },
+    "official_expected_returns_enabled": {
+      "const": false
+    },
+    "model_promotion_enabled": {
+      "const": false
+    },
+    "panel": {
+      "type": "object",
+      "required": [
+        "version",
+        "status",
+        "research_only",
+        "execution_permission",
+        "observed_at",
+        "nav_as_of",
+        "frequency",
+        "columns",
+        "timestamps",
+        "assets",
+        "rows",
+        "coverage",
+        "universe_basis",
+        "availability_basis"
+      ],
+      "properties": {
+        "version": {
+          "const": "1.0"
+        },
+        "status": {
+          "enum": [
+            "PARTIAL",
+            "INSUFFICIENT_DATA"
+          ]
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "observed_at": {
+          "type": "string"
+        },
+        "nav_as_of": {
+          "type": "string"
+        },
+        "frequency": {
+          "const": "W-SAT"
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "timestamps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "assets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "asset_id",
+              "ticker",
+              "kind",
+              "currency",
+              "source",
+              "identity_status"
+            ],
+            "properties": {
+              "asset_id": {
+                "type": "string"
+              },
+              "ticker": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "asset",
+                  "benchmark",
+                  "fx",
+                  "portfolio"
+                ]
+              },
+              "currency": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "array"
+          }
+        },
+        "coverage": {
+          "type": "object",
+          "required": [
+            "asset_count",
+            "series_count",
+            "timestamps",
+            "observations",
+            "balanced_total_return_dates",
+            "historical_pit_training_rows",
+            "archived_price_observations",
+            "series"
+          ],
+          "properties": {
+            "historical_pit_training_rows": {
+              "const": 0
+            }
+          }
+        },
+        "universe_basis": {
+          "const": "RETROSPECTIVE_LEDGER_UNION_NOT_HISTORICAL_INVESTABLE_UNIVERSE"
+        },
+        "availability_basis": {
+          "const": "CURRENT_VINTAGE_SESSION_DATES_NOT_ARCHIVED_RELEASE_TIMESTAMPS"
+        }
+      }
+    },
+    "diagnostics": {
+      "type": "object",
+      "required": [
+        "version",
+        "status",
+        "research_only",
+        "execution_permission",
+        "minimum_sample",
+        "series"
+      ],
+      "properties": {
+        "version": {
+          "const": "1.1"
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "series": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "asset_id",
+              "series",
+              "sample",
+              "sample_size",
+              "minimum_required",
+              "status",
+              "stationarity",
+              "dependence"
+            ],
+            "properties": {
+              "sample_size": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "status": {
+                "enum": [
+                  "RESEARCH_ONLY",
+                  "INSUFFICIENT_DATA",
+                  "PARTIAL",
+                  "DIAGNOSTIC_FAILED"
+                ]
+              },
+              "stationarity": {
+                "type": "array"
+              },
+              "dependence": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "governance": {
+      "type": "object",
+      "required": [
+        "historical_pit_training_rows",
+        "forecast_permission",
+        "economic_validation_permission",
+        "approval_status",
+        "blocking_reasons"
+      ],
+      "properties": {
+        "historical_pit_training_rows": {
+          "const": 0
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "economic_validation_permission": {
+          "const": false
+        },
+        "approval_status": {
+          "const": "NOT_SUBMITTED"
+        }
+      }
+    },
+    "summary_markdown": {
+      "type": "string"
+    },
+    "phases": {
+      "type": "object"
+    }
+  }
+}
