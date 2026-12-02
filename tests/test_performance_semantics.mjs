@@ -100,3 +100,17 @@ for(const invalid of [
 assert.match(source,/supabase\.rpc\('approve_policy_v47',\{\.\.\.preview,p_confirm:true\}\)/);
 assert.match(source,/p_expected_policy:policyConsole\.value\.policy\?\?null/);
 console.log('Policy draft validation checks passed');
+
+const dateStart=source.indexOf('function policyDateBounds(');
+const dateEnd=source.indexOf('const policyMinDate',dateStart);
+vm.runInContext(source.slice(dateStart,dateEnd),ctx);
+const bounds=(a,b)=>JSON.parse(JSON.stringify(ctx.policyDateBounds(a,b)));
+assert.deepEqual(bounds('2026-12-02'),{min:'2026-12-03',suggested:'2026-12-05'});
+assert.deepEqual(bounds('2026-12-02','2026-12-05'),{min:'2026-12-06',suggested:'2026-12-12'});
+const statusStart=source.indexOf('function policyDisplayStatus(');
+const statusEnd=source.indexOf('function policyNewDraft(',statusStart);
+vm.runInContext(source.slice(statusStart,statusEnd),ctx);
+assert.match(ctx.policyDisplayStatus({pending_versions:['p']}),/待報告 NAV/);
+assert.equal(ctx.policyDisplayStatus({active_policy:{version_id:'p'}}),'p');
+assert.equal(ctx.policyDisplayStatus({status:'INVALID_POLICY'}),'政策狀態需核對');
+console.log('Policy date/status checks passed');

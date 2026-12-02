@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portfolio Terminal · v4.7.0</title>
+    <title>Portfolio Terminal · v4.8.4</title>
 
     <link rel="stylesheet" href="assets/css/tailwind-built.css">
 
@@ -74,7 +74,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <h1 class="terminal-brand-name">Portfolio Terminal</h1>
-                        <span class="terminal-version">v4.7.0</span>
+                        <span class="terminal-version">v4.8.4</span>
                         <i v-if="isDbSyncing" class="fas fa-cloud-upload-alt animate-bounce text-blue-400 text-sm" title="雲端同步中"></i>
                     </div>
                     <p class="terminal-brand-subtitle">PORTFOLIO MANAGEMENT · TWD</p>
@@ -215,8 +215,8 @@
                     <div v-if="!performanceAttribution" class="management-notice" role="status">尚無有效私人報告，或帳本／NAV 已變更。請執行 Update Private Performance Attribution 並重新整理。上方即時庫存估值與研究報告口徑不同。</div>
                     <template v-else>
                         <div class="management-notice" v-if="!performanceAttribution.decision_attribution" role="status">目前報告尚無 v4.5 決策歸因資料；需重新生成私人報告。</div>
-                        <div class="management-notice" v-if="performanceAttribution.benchmark_governance &amp;&amp; !performanceAttribution.benchmark_governance.active_policy">未有生效的批准基準。研究基準結果不代表正式超額報酬或政策目標。</div>
-                        <div class="management-notice" v-if="performanceAttribution.portfolio_policy_monitoring &amp;&amp; !performanceAttribution.portfolio_policy_monitoring.active_policy">未有生效的批准配置政策；不能將研究參考權重視為合規限制。</div>
+                        <div class="management-notice" v-if="performanceAttribution.benchmark_governance &amp;&amp; !performanceAttribution.benchmark_governance.active_policy">{{ policyDisplayStatus(performanceAttribution.benchmark_governance) }}。研究基準結果不代表正式超額報酬或政策目標。</div>
+                        <div class="management-notice" v-if="performanceAttribution.portfolio_policy_monitoring &amp;&amp; !performanceAttribution.portfolio_policy_monitoring.active_policy">{{ policyDisplayStatus(performanceAttribution.portfolio_policy_monitoring) }}；不能將研究參考權重視為合規限制。</div>
                     </template>
                     <div class="management-period" v-if="performanceAttributionWindows.length">
                         <label for="management-period">實際損益期間</label>
@@ -232,8 +232,8 @@
                         <a class="research-metric" href="#research-quality" @click.prevent="goToTab('governance')"><span>品質初篩 · 通過／全部</span><strong>{{ performanceAttribution?.attribution_quality_gate ? `${performanceAttribution.attribution_quality_gate.screen_pass_intervals} / ${performanceAttribution.attribution_quality_gate.expected_intervals}` : '—' }}</strong><small>合格 {{ performanceAttribution?.attribution_quality_gate?.eligible_intervals ?? '—' }} 期 · {{ performanceAttribution?.attribution_quality_gate?.status || '—' }}</small></a>
                     </div>
                     <div class="management-status-grid">
-                        <a href="#research-performance" @click.prevent="goToTab('performance')"><span>基準政策</span><strong>{{ performanceAttribution?.benchmark_governance?.active_policy?.version_id || '未確認生效政策' }}</strong><small>{{ performanceAttribution?.benchmark_governance?.status || '—' }}</small></a>
-                        <a href="#research-allocation" @click.prevent="goToTab('allocation-policy')"><span>配置政策</span><strong>{{ performanceAttribution?.portfolio_policy_monitoring?.active_policy?.version_id || '未確認生效政策' }}</strong><small>{{ performanceAttribution?.portfolio_policy_monitoring?.status || '—' }}</small></a>
+                        <a href="#research-performance" @click.prevent="goToTab('performance')"><span>基準政策</span><strong>{{ policyDisplayStatus(performanceAttribution?.benchmark_governance) }}</strong><small>{{ performanceAttribution?.benchmark_governance?.status || '—' }}</small></a>
+                        <a href="#research-allocation" @click.prevent="goToTab('allocation-policy')"><span>配置政策</span><strong>{{ policyDisplayStatus(performanceAttribution?.portfolio_policy_monitoring) }}</strong><small>{{ performanceAttribution?.portfolio_policy_monitoring?.status || '—' }}</small></a>
                         <a href="#research-risk" @click.prevent="goToTab('risk-attribution')"><span>主動風險 · 未批准研究基準</span><strong>TE {{ performancePct(performanceAttribution?.active_risk_attribution?.illustrative?.full?.tracking_error_annual_pct) }}</strong><small>n={{ performanceAttribution?.active_risk_attribution?.illustrative?.full?.sample_count ?? '—' }} · {{ performanceAttribution?.active_risk_attribution?.illustrative?.full?.status || '—' }}</small></a>
                         <a href="#research-risk" @click.prevent="goToTab('risk-attribution')"><span>主動風險 · 批准政策基準</span><strong>TE {{ performancePct(performanceAttribution?.active_risk_attribution?.approved?.full?.tracking_error_annual_pct) }}</strong><small>n={{ performanceAttribution?.active_risk_attribution?.approved?.full?.sample_count ?? '—' }} · {{ performanceAttribution?.active_risk_attribution?.approved?.full?.status || '—' }}</small></a>
                         <a href="#research-decision" @click.prevent="goToTab('decision-attribution')"><span>決策歸因 · v4.5</span><strong>NAV Bridge {{ performanceAttribution?.decision_attribution?.nav_bridge?.status || '—' }}</strong><small>現金流 {{ performanceAttribution?.decision_attribution?.cash_flow?.status || '—' }} · 交易 {{ performanceAttribution?.decision_attribution?.trading?.status || '—' }}</small></a>
@@ -1249,7 +1249,7 @@
                                 <div class="border border-white/10 rounded-lg p-3 text-xs">
                                     <div class="font-bold">目前政策（以最新記錄 NAV 為準）</div>
                                     <div v-if="performanceAttribution.benchmark_governance.active_policy">{{ performanceAttribution.benchmark_governance.active_policy.version_id }}｜生效 {{ performanceAttribution.benchmark_governance.active_policy.effective_date }}｜批准 {{ performanceAttribution.benchmark_governance.active_policy.approved_at }}</div>
-                                    <div v-else class="text-amber-300">未有生效的批准政策；研究基準不是你的配置目標。</div>
+                                    <div v-else class="text-amber-300">{{ policyDisplayStatus(performanceAttribution.benchmark_governance) }}；研究基準不是你的配置目標。</div>
                                     <div>待生效版本：{{ (performanceAttribution.benchmark_governance.pending_versions || []).join(' / ') || '—' }}</div>
                                     <div class="mt-2 font-bold">研究用基準（未批准）</div>
                                     <div v-for="(w,k) in performanceAttribution.benchmark_governance.illustrative_policy?.weights || {}" :key="k" class="flex justify-between"><span>{{ zhText(k) }}｜{{ performanceAttribution.benchmark_governance.illustrative_policy.proxies[k] }}（{{ performanceAttribution.benchmark_governance.illustrative_policy.currency[k] }}）</span><span>{{ performancePct(w*100) }}</span></div>
@@ -1573,7 +1573,7 @@
                           <label v-for="l in policyLimitFields" :key="l.key" class="policy-limit-row"><span>{{ l.label }}（%）</span><input v-model="policyDraft.limits[l.key]" inputmode="decimal" placeholder="不設定"></label>
                           <p class="text-xs">USD 為計價幣別；單一持倉非穿透集中度；Crypto 為 signed Euler 風險占比。限制不會下單。</p>
                         </template>
-                        <label class="policy-limit-row"><span>新版本生效日期（台北）</span><input type="date" v-model="policyDraft.effective"></label>
+                        <label class="policy-limit-row"><span>新版本生效日期（台北）</span><input type="date" :min="policyMinDate" v-model="policyDraft.effective"></label>
                       </fieldset>
                       <p class="text-xs" v-if="policyValidation.error">{{ policyValidation.error }}</p>
                       <button type="button" class="terminal-secondary-button" :disabled="policyBusy || !policyValidation.payload" @click="policyPrepare">預覽批准內容</button>
@@ -1609,7 +1609,7 @@
                                 <div class="text-xs text-amber-300">{{ performanceAttribution.portfolio_policy_monitoring.reason || '' }}</div>
                                 <div class="text-xs">截至 {{ performanceAttribution.portfolio_policy_monitoring.as_of || '—' }}｜估值 {{ performanceAttribution.portfolio_policy_monitoring.basis || '—' }}｜{{ performanceAttribution.portfolio_policy_monitoring.exposure_status || '—' }}｜NAV 差 {{ performancePct(performanceAttribution.portfolio_policy_monitoring.nav_gap_pct) }}｜後續交易 {{ performanceAttribution.portfolio_policy_monitoring.later_ledger_events ?? '—' }} 筆</div>
                                 <div class="text-xs" v-if="performanceAttribution.portfolio_policy_monitoring.active_policy">配置政策 {{ performanceAttribution.portfolio_policy_monitoring.active_policy.version_id }}｜生效 {{ performanceAttribution.portfolio_policy_monitoring.active_policy.effective_date }}｜單向目標距離 {{ performancePct(performanceAttribution.portfolio_policy_monitoring.one_way_target_distance_pct) }}</div>
-                                <div v-else class="text-xs text-amber-300">尚無生效的配置政策；僅顯示實際曝險及研究參考，不判定超配違規。</div>
+                                <div v-else class="text-xs text-amber-300">{{ policyDisplayStatus(performanceAttribution.portfolio_policy_monitoring) }}；僅顯示實際曝險及研究參考，不判定超配違規。</div>
                                 <div class="text-xs">風險樣本 {{ performanceAttribution.portfolio_policy_monitoring.risk_sample?.status || '—' }}｜{{ performanceAttribution.portfolio_policy_monitoring.risk_sample?.observations ?? '—' }} 週｜{{ performanceAttribution.portfolio_policy_monitoring.risk_sample?.start || '—' }} ～ {{ performanceAttribution.portfolio_policy_monitoring.risk_sample?.end || '—' }}</div>
                                 <div v-for="r in performanceAttribution.portfolio_policy_monitoring.rows || []" :key="r.bucket" class="border border-white/10 rounded-lg p-3 text-xs">
                                     <div class="flex justify-between items-center"><strong>{{ zhText(r.bucket) }}</strong><strong>{{ performancePct(r.actual_pct) }}</strong></div>
@@ -1889,6 +1889,36 @@
 
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ performanceAttribution?.generated_at || '—' }}</div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
+<details id="nav-gap-v48" class="production-diagnostic policy-console">
+<summary class="research-module-head"><span class="research-module-name">歷史估值差額診斷<small>Historical NAV Gap · v4.8.1</small></span><span class="research-state">{{ performanceAttribution?.production_diagnostics?.nav_gap?.status || '待更新報告' }}</span></summary>
+<div v-if="performanceAttribution?.production_diagnostics?.nav_gap" class="research-module-body space-y-3">
+
+<p class="text-xs">與 BF 端點估值同口徑；僅在驗證過的原始快照存在時比較各持倉價值。無快照不能判定差額來源。</p>
+<div v-for="r in performanceAttribution.production_diagnostics.nav_gap.largest_changes || []" :key="r.start" class="policy-preview-line"><span>{{ r.start }} ～ {{ r.end }}｜{{ r.both_bf_matched ? 'BF 已核對' : '非完整 BF 配對' }}</span><span>差額變動 NT$ {{ performanceAmount(r.gap_change_twd) }}</span></div>
+<details v-for="r in performanceAttribution.production_diagnostics.nav_gap.rows || []" :key="r.date" class="policy-history-item">
+<summary>{{ r.date }}｜Gap NT$ {{ performanceAmount(r.gap_twd) }}｜{{ r.status }}</summary>
+<div class="text-xs">記錄 NAV {{ performanceAmount(r.recorded_nav_twd) }}｜模型 NAV {{ performanceAmount(r.model_nav_twd) }}｜帳本現金 {{ performanceAmount(r.ledger_cash_twd) }}｜{{ r.capture_status || r.reason || '—' }}</div>
+<div class="text-xs">BF 核對誤差 NT$ {{ r.bf_identity_error_twd == null ? '—' : r.bf_identity_error_twd.toExponential(3) }}｜未分配差額 NT$ {{ performanceAmount(r.unallocated_gap_twd) }}</div>
+<div v-for="h in r.holdings || []" :key="h.ticker" class="policy-history-item text-xs">{{ h.ticker }}｜模型 {{ performanceAmount(h.model_mv_twd) }}｜快照 {{ performanceAmount(h.captured_mv_twd) }}｜差 {{ performanceAmount(h.captured_minus_model_twd) }}<div>模型報價 {{ h.model_price_date || '—' }}｜匯率 {{ h.model_fx_date || '—' }}｜快照報價 {{ h.captured_quote_date || '—' }}｜{{ h.captured_source || '—' }}｜{{ h.source || '—' }}</div></div>
+</details>
+</div><p v-else class="text-xs">請重新生成私人報告以載入新版診斷。</p>
+</details><details id="fund-execution-v48" class="production-diagnostic policy-console">
+<summary class="research-module-head"><span class="research-module-name">基金成交核對<small>Fund Execution Reconciliation · v4.8.2</small></span><span class="research-state">{{ performanceAttribution?.production_diagnostics?.fund_execution?.status || '待更新報告' }}</span></summary>
+<div v-if="performanceAttribution?.production_diagnostics?.fund_execution" class="research-module-body space-y-3">
+
+<p class="text-xs">隱含淨單位價格非已確認成交 NAV；偏差超過 5% 僅提示人工核對。保留原始成交差額。</p>
+<div class="text-xs">基金舊口徑差額 NT$ {{ performanceAmount(performanceAttribution.production_diagnostics.fund_execution.fund_legacy_difference_twd) }}｜非基金差額 NT$ {{ performanceAmount(performanceAttribution.production_diagnostics.fund_execution.nonfund_legacy_difference_twd) }}</div>
+<div v-for="(r,i) in performanceAttribution.production_diagnostics.fund_execution.events || []" :key="i" class="policy-history-item text-xs"><strong>{{ r.date }}｜{{ r.ticker }}｜{{ r.status }}</strong><div>單位 {{ r.units }}｜現金 NT$ {{ performanceAmount(r.cash_twd) }}｜隱含單價 {{ r.implied_net_unit_price_twd?.toFixed(4) ?? '—' }}｜模型 NAV {{ r.legacy_unit_nav_twd?.toFixed(4) ?? '—' }}｜偏離 {{ performancePct(r.net_unit_price_difference_pct) }}</div><div>成交差 NT$ {{ performanceAmount(r.legacy_difference_twd) }}｜{{ r.instrument_id || '—' }}｜{{ r.legacy_quote_date || '—' }}｜{{ r.source || '—' }}</div><div>待核對：單位、適用 NAV 日期、總額／淨額、費稅、基金身分。</div></div>
+</div><p v-else class="text-xs">請重新生成私人報告以載入新版診斷。</p>
+</details><details id="relative-trading-v48" class="production-diagnostic policy-console">
+<summary class="research-module-head"><span class="research-module-name">基準調整後交易診斷<small>Relative Trading · v4.8.4</small></span><span class="research-state">{{ performanceAttribution?.production_diagnostics?.relative_trading?.status || '待更新報告' }}</span></summary>
+<div v-if="performanceAttribution?.production_diagnostics?.relative_trading" class="research-module-body space-y-3">
+
+<p class="text-xs">同一交易日期之資產類別研究代理；股票／ETF 使用同口徑含息調整代理、Crypto 為現貨，TWD 計價。不是正式政策超額報酬，不推論擇時能力。</p>
+<div v-for="r in performanceAttribution.production_diagnostics.relative_trading.stats || []" :key="r.days+':'+r.side" class="policy-history-item text-xs">{{ r.days }}日｜{{ r.side }}｜有效 {{ r.valid }}/{{ r.matured }}（總 {{ r.events }}）｜方向超額中位數 {{ r.median_excess_pp?.toFixed(2) ?? '—' }} pp｜正向 {{ performancePct(r.positive_pct) }}</div>
+<details class="policy-history-item"><summary>逐筆與排除原因</summary><div v-for="(r,i) in performanceAttribution.production_diagnostics.relative_trading.events || []" :key="i" class="text-xs">{{ r.date }}｜{{ r.ticker }}｜{{ r.days }}日｜{{ r.side }}｜{{ r.proxy || '—' }}｜{{ r.directional_excess_pp?.toFixed(3) ?? '—' }} pp｜{{ r.status }} {{ r.reason || '' }}</div></details>
+</div><p v-else class="text-xs">請重新生成私人報告以載入新版診斷。</p>
+</details>
                         <details class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">NAV 橋接差額拆解<small>NAV Bridge Attribution · v4.5.1</small></span><span class="research-state">{{ performanceAttribution?.decision_attribution?.nav_bridge?.status || '—' }}</span></summary>
                             <div class="research-module-body space-y-3" v-if="performanceAttribution?.decision_attribution?.nav_bridge">
@@ -1989,6 +2019,16 @@
 
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ performanceAttribution?.generated_at || '—' }}</div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
+<details id="quality-regression-v48" class="production-diagnostic policy-console">
+<summary class="research-module-head"><span class="research-module-name">資料品質回歸比較<small>Data Quality Regression · v4.8.3</small></span><span class="research-state">{{ performanceAttribution?.production_diagnostics?.quality_regression?.status || '待更新報告' }}</span></summary>
+<div v-if="performanceAttribution?.production_diagnostics?.quality_regression" class="research-module-body space-y-3">
+
+<p class="text-xs">只比較上一份仍存在的私人報告；輸入、政策範圍或門檻不同時只做描述，不宣稱品質退化。被失效觸發器清除的報告無法找回。</p>
+<div class="text-xs">前次生成 {{ performanceAttribution.production_diagnostics.quality_regression.previous_generated_at || '—' }}｜共同期間 {{ performanceAttribution.production_diagnostics.quality_regression.common_intervals ?? '—' }}</div>
+<div v-for="k in ['previous','current']" :key="k" class="text-xs">{{ k }}｜初篩 {{ performanceAttribution.production_diagnostics.quality_regression[k]?.screen_pass_intervals ?? '—' }}｜合格 {{ performanceAttribution.production_diagnostics.quality_regression[k]?.eligible_intervals ?? '—' }}｜預期 {{ performanceAttribution.production_diagnostics.quality_regression[k]?.expected_intervals ?? '—' }}</div>
+<div v-for="r in performanceAttribution.production_diagnostics.quality_regression.transitions || []" :key="r.start+r.end" class="policy-history-item text-xs">{{ r.start }} ～ {{ r.end }}<div>{{ r.previous_status }} → {{ r.current_status }}</div><div>{{ r.previous_reasons.join(', ') || '—' }} → {{ r.current_reasons.join(', ') || '—' }}</div></div>
+</div><p v-else class="text-xs">請重新生成私人報告以載入新版診斷。</p>
+</details>
                         <details class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">實際投組資料與歸因稽核<small>Actual Portfolio Audit · v4.0</small></span><span class="research-state">{{ performanceAttribution?.actual_portfolio_audit?.status || '—' }}</span></summary>
                             <div class="research-module-body space-y-3" v-if="performanceAttribution?.actual_portfolio_audit">
@@ -8259,7 +8299,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-policy-v470"></script>
+<script src="assets/js/app.bundle.js?v=terminal-diagnostics-v484"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>

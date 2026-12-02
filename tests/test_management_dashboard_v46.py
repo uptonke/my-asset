@@ -86,11 +86,13 @@ class ManagementDashboardTests(unittest.TestCase):
             "performanceAttribution?.decision_attribution?.nav_bridge?.status",
             "performanceAttribution?.decision_attribution?.cash_flow?.status",
             "performanceAttribution?.decision_attribution?.trading?.status",
-            "performanceAttribution?.benchmark_governance?.active_policy?.version_id",
-            "performanceAttribution?.portfolio_policy_monitoring?.active_policy?.version_id",
+            "policyDisplayStatus(performanceAttribution?.benchmark_governance)",
+            "policyDisplayStatus(performanceAttribution?.portfolio_policy_monitoring)",
             'v-model="performanceAttributionPeriod"',
         ):
             self.assertIn(field, overview)
+        self.assertIsNotNone(overview_node.find("div", attrs={"v-if": "performanceAttribution.benchmark_governance && !performanceAttribution.benchmark_governance.active_policy"}))
+        self.assertIsNotNone(overview_node.find("div", attrs={"v-if": "performanceAttribution.portfolio_policy_monitoring && !performanceAttribution.portfolio_policy_monitoring.active_policy"}))
         self.assertIn("尚無有效私人報告", overview)
         self.assertIn("研究基準結果不代表正式超額報酬", overview)
         self.assertIn("非精確 TWR", overview)
@@ -144,7 +146,7 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertIn("--workbench-accent:#ffab40", self.css)
         self.assertIn("--terminal-bg-0:#050505", self.css)
         self.assertIn("border-radius:0!important", self.css)
-        self.assertIn("assets/js/app.bundle.js?v=terminal-policy-v470", self.html)
+        self.assertIn("assets/js/app.bundle.js?v=terminal-diagnostics-v484", self.html)
         source = (ROOT / "assets/js/src/app.bundle.source.js").read_text(encoding="utf-8")
         bundle = (ROOT / "assets/js/app.bundle.js").read_text(encoding="utf-8")
         self.assertEqual(source, bundle)
@@ -161,6 +163,12 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertIsNotNone(console.find("input", attrs={"v-model":"policyConfirmed"}))
         self.assertIn("!policyConfirmed", console.find("button", attrs={"@click":"policyApprove"})[":disabled"])
         self.assertIn(".policy-edit-row", self.css)
+
+    def test_production_diagnostics_and_date_guard(self):
+        for key,section in (("nav-gap-v48","research-decision"),("fund-execution-v48","research-decision"),("relative-trading-v48","research-decision"),("quality-regression-v48","research-quality")):
+            self.assertEqual(self.dom.find(id=key).find_parent("section")["id"],section)
+        self.assertEqual(self.dom.find("input",attrs={"v-model":"policyDraft.effective"})[":min"],"policyMinDate")
+        self.assertIn("policyDisplayStatus", str(self.dom.find(id="portfolio-overview")))
 
 if __name__ == "__main__":
     unittest.main()
