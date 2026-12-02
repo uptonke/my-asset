@@ -147,7 +147,7 @@ class ManagementDashboardTests(unittest.TestCase):
             self.assertTrue(any(action in b.get("@click", "") for b in header.find_all("button")))
 
     def test_responsive_styles_and_accessibility(self):
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/96-terminal-redesign.css?v=readable-dashboard-1"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/96-terminal-redesign.css?v=readable-dashboard-2"))
         for token in (".terminal-sidebar", ".terminal-mobile-nav", ".terminal-hero",
                       "grid-template-columns:var(--workbench-sidebar) minmax(0,1fr)",
                       "@media(max-width:1023px)", ":focus-visible"):
@@ -188,6 +188,16 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertEqual(source, bundle)
         self.assertIn("Chart.defaults.borderColor = '#383838'", bundle)
         self.assertIn("borderColor: '#ffab40'", bundle)
+
+    def test_dashboard_width_containment_without_clipping(self):
+        containment = self.css.split("/* Dashboard width containment:", 1)[1]
+        self.assertIn("box-sizing:border-box;min-width:0;max-width:100%", containment)
+        self.assertIn("#app.terminal-bbg>.terminal-main {width:auto;justify-self:stretch}", containment)
+        self.assertIn("#app.terminal-bbg .terminal-content {width:100%;max-width:100%}", containment)
+        self.assertIn("grid-template-columns:minmax(0,1fr)", containment)
+        self.assertIn("overflow-wrap:anywhere", containment)
+        self.assertNotIn("overflow-x:hidden", containment)
+        self.assertNotIn("overflow-x:clip", containment)
 
     def test_policy_console_is_independent_of_report(self):
         console = self.dom.find(id="policy-console-v47")
