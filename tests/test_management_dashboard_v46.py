@@ -1,4 +1,4 @@
-"""Presentation-only regression checks for v4.6.7. No private data or network."""
+"""Presentation-only regression checks for v4.6.8. No private data or network."""
 from pathlib import Path
 import unittest
 from bs4 import BeautifulSoup
@@ -127,13 +127,29 @@ class ManagementDashboardTests(unittest.TestCase):
             self.assertTrue(any(action in b.get("@click", "") for b in header.find_all("button")))
 
     def test_responsive_styles_and_accessibility(self):
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/96-terminal-redesign.css?v=467-1"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/96-terminal-redesign.css?v=468-bbg-1"))
         for token in (".terminal-sidebar", ".terminal-mobile-nav", ".terminal-hero",
                       "grid-template-columns:var(--workbench-sidebar) minmax(0,1fr)",
                       "@media(max-width:1023px)", ":focus-visible"):
             self.assertIn(token, self.css)
         self.assertNotIn("user-scalable=no", self.dom.find("meta", attrs={"name":"viewport"})["content"])
         self.assertIsNotNone(self.dom.find("label", attrs={"for":"terminal-mobile-view"}))
+
+    def test_bloomberg_terminal_theme(self):
+        shell = self.dom.find(id="app")
+        self.assertIn("terminal-bbg", shell["class"])
+        codes = [n.get_text(strip=True) for n in shell.select(".terminal-function-code")]
+        self.assertEqual(codes, ["PORT", "PERF", "RISK", "ALOC", "ATTR", "AUDT",
+                                 "MON", "HOLD", "MKT", "RCTL", "OPT", "LEDG"])
+        self.assertIn("--workbench-accent:#ffab40", self.css)
+        self.assertIn("--terminal-bg-0:#050505", self.css)
+        self.assertIn("border-radius:0!important", self.css)
+        self.assertIn("assets/js/app.bundle.js?v=terminal-bbg-v468", self.html)
+        source = (ROOT / "assets/js/src/app.bundle.source.js").read_text(encoding="utf-8")
+        bundle = (ROOT / "assets/js/app.bundle.js").read_text(encoding="utf-8")
+        self.assertEqual(source, bundle)
+        self.assertIn("Chart.defaults.borderColor = '#383838'", bundle)
+        self.assertIn("borderColor: '#ffab40'", bundle)
 
 if __name__ == "__main__":
     unittest.main()
