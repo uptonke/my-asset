@@ -79,7 +79,7 @@ class CashFlowTests(unittest.TestCase):
 
 class TradeTests(unittest.TestCase):
     def test_execution_matches_pnl_and_forward_mark_not_beyond_nav(self):
-        a,d,b=pd.to_datetime(["2026-04-11","2026-04-12","2026-04-25"])
+        a,d,b=pd.to_datetime(["2026-04-11","2026-04-12","2026-04-26"])
         nav={a:1000.,b:1050.}
         tx=[{"date":a,"type":"deposit","flow":1000.,"ticker":"","qty":0.},
             {"date":d,"type":"buy","ticker":"BTC-USD","qty":2.,"flow":-202.},
@@ -95,6 +95,23 @@ class TradeTests(unittest.TestCase):
         self.assertEqual(r["events"][0]["horizons"]["28"]["status"],"NOT_MATURED")
         self.assertGreater(r["events"][0]["horizons"]["7"]["directional_return_pct"],0)
         self.assertLess(r["events"][1]["horizons"]["7"]["directional_return_pct"],0)
+        self.assertEqual(r["events"][1]["horizons"]["7"]["status"],"RESEARCH_ONLY")
+        self.assertEqual(r["events"][1]["horizons"]["7"]["end"],str(b.date()))
+        self.assertEqual(r["windows"]["SI"]["horizons"]["7:sell"]["valid"],1)
+        # The same market has future prices, but a NAV cutoff one day earlier
+        # must prevent the sell's 7-day outcome from being computed.
+        early=b-pd.Timedelta(days=1)
+        early_nav={a:1000.,early:1050.}
+        early_w=window_pnl(early_nav,tx,{"BTC-USD":"加密貨幣"},market,a,early)
+        early_r=trade_report(early_nav,tx,market,{"SI":early_w},close)
+        h=early_r["events"][1]["horizons"]["7"]
+        self.assertEqual(h["status"],"NOT_MATURED")
+        self.assertNotIn("directional_return_pct",h)
+        self.assertNotIn("quote_date",h)
+        self.assertEqual(early_r["windows"]["SI"]["horizons"]["7:sell"]["matured_in_window"],0)
+        self.assertEqual(early_r["windows"]["SI"]["horizons"]["7:sell"]["valid"],0)
+        self.assertIsNone(early_r["windows"]["SI"]["horizons"]["7:sell"]["median_directional_pct"])
+        self.assertEqual(early_r["windows"]["SI"]["horizons"]["7:buy"]["valid"],1)
         market["assets"]["BTC-USD"]["fund"]=True
         r=trade_report(nav,tx,market,{"SI":w},close)
         self.assertEqual(r["events"][0]["horizons"]["7"]["status"],"UNAVAILABLE")
