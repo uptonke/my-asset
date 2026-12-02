@@ -165,7 +165,7 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertIn(".policy-edit-row", self.css)
 
     def test_production_diagnostics_and_date_guard(self):
-        for key,section in (("nav-gap-v48","research-decision"),("fund-execution-v48","research-decision"),("fund-execution-gate-v485","research-decision"),("relative-trading-v48","research-decision"),("quality-regression-v48","research-quality")):
+        for key,section in (("nav-gap-v48","research-decision"),("fund-execution-v48","research-decision"),("fund-execution-gate-v485","research-decision"),("relative-trading-v48","research-decision"),("trade-outcomes-v487","research-decision"),("nav-cohorts-v488","research-quality"),("quality-regression-v48","research-quality")):
             self.assertEqual(self.dom.find(id=key).find_parent("section")["id"],section)
         self.assertEqual(self.dom.find("input",attrs={"v-model":"policyDraft.effective"})[":min"],"policyMinDate")
         self.assertIn("policyDisplayStatus", str(self.dom.find(id="portfolio-overview")))
