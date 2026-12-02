@@ -104,9 +104,10 @@ def fund_diagnostics(trading,market):
             "notes":["5% is an engineering review flag, not an error or fee estimate. Cash per unit is net implied price, not confirmed NAV. No nearest-price fitting, automatic trade correction or exclusion from legacy P&L."]}
 
 
-def fund_execution_gate(trading,market,categories,raw_tx):
+def fund_execution_gate(trading,market,categories,raw_tx,nav_as_of):
     """Separate legacy marks by instrument class; never rewrite accounting P&L."""
     from performance_market_data import FUND_CODES
+    raw_tx=[x for x in raw_tx if x["date"]<=nav_as_of]
     def kind(t):
         m=market.get("assets",{}).get(t,{})
         cat=categories.get(t)
@@ -126,7 +127,7 @@ def fund_execution_gate(trading,market,categories,raw_tx):
                 "marked_trade_cash_twd":math.fsum(abs(e["cashflow_twd"]) for e in events if amount(e) is not None) if vals else None}
     lanes=("UNVERIFIED_FUND_EXECUTION","NONFUND_LEGACY","UNCLASSIFIED")
     out={"version":"v4.8.5","status":"UNAVAILABLE","execution_permission":False,
-         "windows":{},"fund_events":[],"closed_fund_cycles":[],
+         "windows":{},"fund_events":[],"closed_fund_cycles":[],"nav_as_of":ds(nav_as_of),
          "notes":["All fund marks lack confirmed settlement date/NAV, including small deviations. Non-fund legacy marks are not verified slippage. Unknown classifications are excluded from the non-fund lane.",
                   "Same (start,end] event window. Marked-event net differences may differ from original comparable or reported P&L amounts when coverage is incomplete. Missing marks are not zero. Gross absolute differences are not losses.",
                   "Closed fund cycles use recorded raw units and net trade cash only. No assumed opening lots, reinvested distributions, or standalone fees; not broker-certified realized P&L. Open or inconsistent cycles receive no profit estimate. No data edits."]}
