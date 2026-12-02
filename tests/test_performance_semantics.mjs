@@ -57,3 +57,18 @@ x=ctx.validatedXirr([{date:'2023-01-01',assets:100},{date:'2024-12-31',assets:10
 assert.equal(x.status,'AMBIGUOUS_SIGN_PATTERN');
 assert.equal(x.rate,null);
 console.log('Performance source integrity and XIRR checks passed');
+
+const orderStart = source.indexOf('function orderedPerformanceWindows(');
+const orderEnd = source.indexOf('const performanceRollingWindows', orderStart);
+assert.ok(orderStart >= 0 && orderEnd > orderStart);
+vm.runInContext(source.slice(orderStart, orderEnd), ctx);
+const ordered = input => Array.from(ctx.orderedPerformanceWindows(input));
+assert.deepEqual(ordered({ '1M': {}, '1W': {}, '3M': {}, SI: {} }), ['1W', '1M', '3M', 'SI']);
+assert.deepEqual(ordered({ SI: {}, '12M': {}, YTD: {}, '6M': {}, '3M': {}, '1M': {}, '1W': {} }), ['1W', '1M', '3M', '6M', 'YTD', '12M', 'SI']);
+assert.deepEqual(ordered({ '3M': {}, '1M': {} }), ['1M', '3M']);
+assert.deepEqual(ordered({ SI: {}, OTHER: {}, '1W': {} }), ['1W', 'OTHER', 'SI']);
+assert.deepEqual(ordered(null), []);
+for (const name of ['Attribution', 'Factor', 'Rolling']) {
+    assert.ok(source.includes('const performance' + name + 'Windows = computed(() => orderedPerformanceWindows('));
+}
+console.log('Performance period selector order checks passed');

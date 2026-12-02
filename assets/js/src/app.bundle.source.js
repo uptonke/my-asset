@@ -473,12 +473,21 @@ ${JSON.stringify(payload, null, 2)}
         const performanceAttributionPeriod = ref('1W');
         const performanceFactorPeriod = ref('12M');
         const performanceRollingPeriod = ref('1M');
-        const performanceRollingWindows = computed(() => Object.keys(performanceAttribution.value?.rolling_factor?.windows || {}));
+        // Presentation order only: do not synthesize missing report windows.
+        function orderedPerformanceWindows(windows) {
+            const order = ['1W', '1M', '3M', '6M', 'YTD', '12M', 'SI'];
+            const rank = key => {
+                const index = order.indexOf(key);
+                return index < 0 ? order.length - 0.5 : index === order.length - 1 ? order.length : index;
+            };
+            return Object.keys(windows || {}).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+        }
+        const performanceRollingWindows = computed(() => orderedPerformanceWindows(performanceAttribution.value?.rolling_factor?.windows));
         const performanceRollingWindow = computed(() => performanceAttribution.value?.rolling_factor?.windows?.[performanceRollingPeriod.value] || null);
         const performanceCashWindow = computed(() => performanceAttribution.value?.quality?.cash_reconciliation?.[performanceAttributionPeriod.value] || null);
         const performanceInventoryIssues = computed(() => (performanceAttribution.value?.quality?.inventory || []).filter(r => r.status !== 'OK' || r.corporate_actions?.length));
-        const performanceAttributionWindows = computed(() => Object.keys(performanceAttribution.value?.pnl || {}));
-        const performanceFactorWindows = computed(() => Object.keys(performanceAttribution.value?.factor?.windows || {}));
+        const performanceAttributionWindows = computed(() => orderedPerformanceWindows(performanceAttribution.value?.pnl));
+        const performanceFactorWindows = computed(() => orderedPerformanceWindows(performanceAttribution.value?.factor?.windows));
         const performancePnlWindow = computed(() => performanceAttribution.value?.pnl?.[performanceAttributionPeriod.value] || null);
         const performanceFactorWindow = computed(() => performanceAttribution.value?.factor?.windows?.[performanceFactorPeriod.value] || null);
         function performanceAmount(x) {
