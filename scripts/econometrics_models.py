@@ -140,14 +140,24 @@ def validate_models(models, panel, cross):
     if models.get("orders")!={k:list(v) for k,v in ORDERS.items()} or models.get("sample_basis")!="RETROSPECTIVE_CURRENT_VINTAGE":
         raise ValueError("Invalid model specification")
     expected={r["asset_id"]:r for r in cross["rows"] if not r["duplicate_identity"]}
+    fields={"recorded_dietz_simple_return":"twd_price_return","fx_simple_return":"fx_return",
+            "local_price_simple_return":"local_price_return","twd_total_simple_return_proxy":"twd_total_return_proxy"}
+    by=defaultdict(list)
+    for v in panel["rows"]:
+        z=dict(zip(COLUMNS,v));by[z["asset_id"]].append(z)
     seen=set()
     for row in models["rows"]:
         key=row["asset_id"]
         if key in seen or key not in expected or row["series"]!=expected[key]["series"]:raise ValueError("Invalid model identity")
         seen.add(key)
+        rr=sorted(by[key],key=lambda z:z["timestamp"])
+        x,sample=last_contiguous(rr,fields[row["series"]])
+        if row["sample_size"]!=len(x) or row["sample_start"]!=sample["start"] or row["sample_end"]!=sample["end"] or row["trailing_missing"]!=sample["trailing_missing"]:
+            raise ValueError("Model sample does not match panel")
         folds=row["folds"]
         if not folds:
-            if row["candidates"] or row["status"] not in ("INSUFFICIENT_DATA","INVALID_RETURN_DOMAIN"):raise ValueError("Invalid blocked row")
+            status="INSUFFICIENT_DATA" if len(x)<MIN_TRAIN+TEST_WEEKS else "INVALID_RETURN_DOMAIN" if not np.isfinite(x).all() or np.any(x<=-1) else None
+            if row["candidates"] or row["status"]!=status:raise ValueError("Invalid blocked row")
             continue
         n=row["sample_size"]
         if len(folds)!=TEST_WEEKS or n<MIN_TRAIN+TEST_WEEKS:raise ValueError("Invalid folds")
@@ -161,6 +171,11 @@ def validate_models(models, panel, cross):
             if i and f["train_end"]!=folds[i-1]["target_date"]:raise ValueError("Noncontiguous evaluation")
         if folds[-1]["target_date"]!=row["sample_end"]:raise ValueError("Wrong evaluation end")
         if [r["name"] for r in row["candidates"]]!=list(NAMES):raise ValueError("Invalid candidates")
+        for j,target in enumerate(x[-TEST_WEEKS:]):
+            i=len(x)-TEST_WEEKS+j
+            for candidate,pred in zip(row["candidates"][:2],(0.,float(np.mean(x[:i])))):
+                if candidate["errors_pp"][j]!=100*(pred-float(target)):
+                    raise ValueError("Baseline not tied to panel")
         zero=errors_metrics(row["candidates"][0]["errors_pp"])
         for r in row["candidates"]:
             if len(r["errors_pp"])!=TEST_WEEKS:raise ValueError("Incomparable errors")
@@ -174,5 +189,7 @@ def validate_models(models, panel, cross):
         if row["status"]!=("RESEARCH_ONLY" if any(r["status"]=="RESEARCH_ONLY" for r in row["candidates"] if r["name"] in ORDERS) else "NO_COMPLETE_MODEL"):
             raise ValueError("Invalid model row status")
     if seen!=set(expected):raise ValueError("Missing model identities")
+    if models["status"]!=("RESEARCH_ONLY" if any(r["status"]=="RESEARCH_ONLY" for r in models["rows"]) else "INSUFFICIENT_DATA"):
+        raise ValueError("Invalid model summary status")
     if models["status_counts"]!=dict(Counter(r["status"] for r in models["rows"])):raise ValueError("Invalid model counts")
     return True

@@ -142,6 +142,12 @@ class EconometricsPanelTests(unittest.TestCase):
         self.assertEqual(r["phases"]["1.2"],"INSUFFICIENT_DATA")
         self.assertFalse(r["time_series_models"]["forecast_permission"])
         self.assertTrue(all(x["status"]=="INSUFFICIENT_DATA" for x in r["diagnostics"]["series"]))
+        forged=copy.deepcopy(r)
+        forged["time_series_models"]["rows"][0]["sample_size"]+=1
+        with self.assertRaises(ValueError):validate_report(forged)
+        forged=copy.deepcopy(r)
+        forged["time_series_models"]["forecast_permission"]=True
+        with self.assertRaises(ValueError):validate_report(forged)
         r["production_optimizer_enabled"]=True
         with self.assertRaises(ValueError):validate_report(r)
 
@@ -181,7 +187,6 @@ class EconometricsDiagnosticsTests(unittest.TestCase):
         self.assertEqual(r["status"],"PARTIAL")
         self.assertEqual(r["stationarity"][0]["status"],"DIAGNOSTIC_FAILED")
 
-if __name__=="__main__":unittest.main()
 
 
 class EconometricsModelTests(unittest.TestCase):
@@ -221,3 +226,5 @@ class EconometricsModelTests(unittest.TestCase):
             json.dumps(diag,allow_nan=False)
         self.assertEqual(diag["order"],[1,1,1])
         self.assertEqual(diag["trend"],"n")
+
+if __name__=="__main__":unittest.main()
