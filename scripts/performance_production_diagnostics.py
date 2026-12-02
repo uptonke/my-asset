@@ -103,6 +103,88 @@ def fund_diagnostics(trading,market):
             "nonfund_legacy_difference_twd":math.fsum(nonfund),"nonfund_marked_count":len(nonfund),
             "notes":["5% is an engineering review flag, not an error or fee estimate. Cash per unit is net implied price, not confirmed NAV. No nearest-price fitting, automatic trade correction or exclusion from legacy P&L."]}
 
+
+def fund_execution_gate(trading,market,categories,raw_tx,nav_as_of):
+    """Separate legacy marks by instrument class; never rewrite accounting P&L."""
+    from performance_market_data import FUND_CODES
+    raw_tx=[x for x in raw_tx if x["date"]<=nav_as_of]
+    def kind(t):
+        m=market.get("assets",{}).get(t,{})
+        cat=categories.get(t)
+        if m.get("fund") is True or t in FUND_CODES or cat=="基金":
+            return "UNVERIFIED_FUND_EXECUTION"
+        if cat in ("台股","美股","加密貨幣") and not m.get("error") and m.get("instrument_id"):
+            return "NONFUND_LEGACY"
+        return "UNCLASSIFIED"
+    def amount(e):
+        v=e.get("execution_vs_close_twd")
+        return float(v) if e.get("status")=="MARKED_LEGACY_BASIS" and isinstance(v,(int,float)) and not isinstance(v,bool) and math.isfinite(v) else None
+    def summarize(events):
+        vals=[amount(e) for e in events if amount(e) is not None]
+        return {"events":len(events),"marked":len(vals),"unmarked":len(events)-len(vals),
+                "net_twd":math.fsum(vals) if vals else None,
+                "gross_abs_difference_twd":math.fsum(abs(v) for v in vals) if vals else None,
+                "marked_trade_cash_twd":math.fsum(abs(e["cashflow_twd"]) for e in events if amount(e) is not None) if vals else None}
+    lanes=("UNVERIFIED_FUND_EXECUTION","NONFUND_LEGACY","UNCLASSIFIED")
+    out={"version":"v4.8.5","status":"UNAVAILABLE","execution_permission":False,
+         "windows":{},"fund_events":[],"closed_fund_cycles":[],"nav_as_of":ds(nav_as_of),
+         "notes":["All fund marks lack confirmed settlement date/NAV, including small deviations. Non-fund legacy marks are not verified slippage. Unknown classifications are excluded from the non-fund lane.",
+                  "Same (start,end] event window. Marked-event net differences may differ from original comparable or reported P&L amounts when coverage is incomplete. Missing marks are not zero. Gross absolute differences are not losses.",
+                  "Closed fund cycles use recorded raw units and net trade cash only. No assumed opening lots, reinvested distributions, or standalone fees; not broker-certified realized P&L. Open or inconsistent cycles receive no profit estimate. No data edits."]}
+    events=trading.get("events",[])
+    for e in events:
+        if kind(e["ticker"])==lanes[0]:
+            out["fund_events"].append({"event_index":e.get("event_index"),"date":e["date"],"ticker":e["ticker"],
+                "side":e["side"],"status":lanes[0],"legacy_mark_status":e.get("status"),
+                "legacy_difference_twd":amount(e),"cash_twd":e["cashflow_twd"]})
+    for k,w in trading.get("windows",{}).items():
+        rr=[e for e in events if w["start"]<e["date"]<=w["end"]]
+        original=summarize(rr)
+        groups={name:summarize([e for e in rr if kind(e["ticker"])==name]) for name in lanes}
+        legacy=w.get("marked_execution_twd")
+        grouped_sum=math.fsum(z["net_twd"] for z in groups.values() if z["net_twd"] is not None)
+        err=grouped_sum-(original["net_twd"] if original["net_twd"] is not None else 0.)
+        old_err=grouped_sum-legacy if isinstance(legacy,(float,int)) and math.isfinite(legacy) else None
+        valid=(abs(err)<=.02 and old_err is not None and abs(old_err)<=.02
+               and len(rr)==w.get("trade_count") and original["marked"]==w.get("marked_count")
+               and sum(z["events"] for z in groups.values())==len(rr)
+               and sum(z["marked"] for z in groups.values())==original["marked"]
+               and w.get("status")!="IDENTITY_FAIL")
+        out["windows"][k]={"start":w["start"],"end":w["end"],
+             "status":"IDENTITY_FAIL" if not valid else "NO_MARKED_EVENTS" if not original["marked"] else "PARTIAL_RESEARCH_ONLY" if original["unmarked"] or groups["UNCLASSIFIED"]["events"] else "RESEARCH_ONLY",
+             "original_marked_events":original,"lanes":groups,
+             "legacy_comparable_twd":w.get("comparable_execution_twd"),"legacy_reported_total_twd":w.get("reported_total_execution_twd"),
+             "partition_error_twd":err,"legacy_marked_error_twd":old_err}
+    # Use raw ledger quantities, never substitute model NAV for the cash basis.
+    # Aggregate entire flat-to-flat cycles; same-day events retain ledger order.
+    for t in sorted({x["ticker"] for x in raw_tx if x.get("qty") and kind(x["ticker"])==lanes[0]}):
+        trades=sorted([x for x in raw_tx if x["ticker"]==t and x.get("qty")],key=lambda x:x["date"])
+        q=0.;cycle=[];cycles=[];bad=False
+        for x in trades:
+            if x["type"] not in ("buy","sell") or (x["qty"]>0)!=(x["type"]=="buy"):
+                bad=True;break
+            q+=x["qty"];cycle.append(x)
+            if q < -1e-7:
+                bad=True;break
+            if abs(q)<=1e-7:
+                buy=-math.fsum(z["flow"] for z in cycle if z["type"]=="buy")
+                sell=math.fsum(z["flow"] for z in cycle if z["type"]=="sell")
+                if buy<=0 or sell<=0:
+                    bad=True;break
+                cycles.append({"ticker":t,"start":ds(cycle[0]["date"]),"end":ds(x["date"]),
+                               "status":"LEDGER_CLOSED_CYCLE_RESEARCH_ONLY","buy_cash_twd":buy,"sell_cash_twd":sell,
+                               "net_trade_cash_twd":sell-buy,"trade_count":len(cycle)})
+                q=0.;cycle=[]
+        if bad:
+            out["closed_fund_cycles"].append({"ticker":t,"status":"UNVERIFIED_INVENTORY","net_trade_cash_twd":None})
+        else:
+            out["closed_fund_cycles"].extend(cycles)
+            if cycle:out["closed_fund_cycles"].append({"ticker":t,"start":ds(cycle[0]["date"]),"status":"OPEN_CYCLE","net_trade_cash_twd":None})
+    if out["windows"]:
+        states={w["status"] for w in out["windows"].values()}
+        out["status"]="IDENTITY_FAIL" if "IDENTITY_FAIL" in states else "RESEARCH_ONLY" if states=={"RESEARCH_ONLY"} else "PARTIAL_RESEARCH_ONLY" if states&{"RESEARCH_ONLY","PARTIAL_RESEARCH_ONLY"} else "NO_MARKED_EVENTS"
+    return out
+
 def quality_comparison(previous,current,nav,source_same=None,scope=None):
     old=(previous or {}).get("attribution_quality_gate")
     result={"version":"v4.8.3","status":"NO_PREVIOUS_REPORT","current":{k:current.get(k) for k in ("basis","eligible_intervals","expected_intervals","screen_pass_intervals","limits")},
