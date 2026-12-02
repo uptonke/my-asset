@@ -10,12 +10,13 @@ from jsonschema import Draft202012Validator, ValidationError
 from econometrics_panel import build_panel,validate_panel,pit_training_rows
 from econometrics_diagnostics import build_diagnostics
 from econometrics_extensions import align_benchmark_history,panel_cohorts,cross_asset_summary
+from econometrics_models import build_models,validate_models
 
 def validate_report(report):
     schema=Path(__file__).resolve().parents[1]/'schemas/econometrics/private_report.schema.json'
     try:Draft202012Validator(json.loads(schema.read_text(encoding='utf-8'))).validate(report)
     except ValidationError as exc:raise ValueError('Private econometrics schema: '+exc.message[:160]) from exc
-    if report.get("version")!="1.1.1" or report.get("research_only") is not True:
+    if report.get("version")!="1.2" or report.get("research_only") is not True:
         raise ValueError("Invalid econometrics report")
     for k in ("execution_permission","trade_signal_enabled","production_optimizer_enabled","official_expected_returns_enabled","model_promotion_enabled"):
         if report.get(k) is not False:raise ValueError("Unsafe econometrics flag: "+k)
@@ -35,6 +36,8 @@ def validate_report(report):
     for k in ("benchmark_alignment","panel_cohorts","cross_asset_summary","vintage_archive"):
         if report[k].get("execution_permission") is not False:raise ValueError("Unsafe extension: "+k)
     if report["vintage_archive"].get("historical_pit_training_rows")!=0 or report["vintage_archive"].get("historical_universe_certified") is not False:raise ValueError("Invalid archive admission")
+    validate_models(report['time_series_models'],report['panel'],report['cross_asset_summary'])
+    if report['phases']['1.2']!=report['time_series_models']['status']:raise ValueError('Model phase mismatch')
     return True
 
 def build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=208,observed_at=None,min_sample=52):
@@ -47,12 +50,13 @@ def build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=
     cohorts=panel_cohorts(panel)
     diag=build_diagnostics(panel,min_sample=min_sample)
     cross=cross_asset_summary(panel,diag)
+    models=build_models(panel,cross)
     allowed=pit_training_rows(panel,panel["observed_at"])
     if allowed:raise ValueError("Unexpected PIT admission in current-vintage adapter")
     counts=dict(Counter(r["status"] for r in diag["series"]))
     c=panel["coverage"]
     gov={"status":"RESEARCH_ONLY","historical_pit_training_rows":0,"forecast_permission":False,"economic_validation_permission":False,
-         "approval_status":"NOT_SUBMITTED","blocking_reasons":["HISTORICAL_MARKET_VINTAGE_UNVERIFIED","HISTORICAL_INVESTABLE_UNIVERSE_UNVERIFIED","NO_MODEL_OOS_VALIDATION"],
+         "approval_status":"NOT_SUBMITTED","blocking_reasons":["HISTORICAL_MARKET_VINTAGE_UNVERIFIED","HISTORICAL_INVESTABLE_UNIVERSE_UNVERIFIED","NO_CERTIFIED_PIT_MODEL_OOS_VALIDATION","NO_COST_AWARE_ECONOMIC_VALIDATION"],
          "integration_contract":{"feature_store":"scripts/build_forecast_feature_store.py (latest daily features remain unchanged)",
              "alpha_sandbox":"scripts/build_alpha_research_sandbox.py (historical score archive not available; no backfill)",
              "canonical_market":"scripts/build_performance_attribution.py::load_market / performance_market_data / performance_coverage / performance_portfolio_risk",
@@ -60,19 +64,19 @@ def build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=
              "walk_forward":"scripts/cost_walk_forward.py / performance_dynamic_oos.py (future statistical adapters; currently blocked)",
              "optimizer":"No econometrics input to production expected returns, weights or optimizer",
              "governance":"Private research status; existing public optimizer governance/approval chain unchanged"}}
-    summary="\n".join(["# Financial Econometrics 1.0.1–1.1.1","",
+    summary="\n".join(["# Financial Econometrics 1.0.1–1.2","",
         "- Status: RESEARCH_ONLY (historical vintage not certified)",
         "- NAV as of: "+panel["nav_as_of"],"- Frequency: Saturday decisions, Friday-or-earlier marks",
         "- Asset series: "+str(c["asset_count"]),"- Grid observations: "+str(c["observations"]),
         "- Balanced total-return dates (all retrospective assets): "+str(len(c["balanced_total_return_dates"])),
         "- Original archived price observations: "+str(c["archived_price_observations"]),"- Certified historical PIT training rows: 0","- Diagnostic status counts: "+str(counts),
-        "- Forecast / optimizer / execution permission: false","",
+        "- Retrospective model status counts: "+str(models["status_counts"]),"- Forecast / optimizer / execution permission: false","",
         "No price or current-feature imputation. No market vintage or universe certification. Portfolio series uses linked recorded Dietz returns, not price levels."])
-    report={"version":"1.1.1","status":"RESEARCH_ONLY","research_only":True,"execution_permission":False,"trade_signal_enabled":False,
+    report={"version":"1.2","status":"RESEARCH_ONLY","research_only":True,"execution_permission":False,"trade_signal_enabled":False,
             "production_optimizer_enabled":False,"official_expected_returns_enabled":False,"model_promotion_enabled":False,
             "panel":panel,"diagnostics":diag,"governance":gov,"summary_markdown":summary,
-            "benchmark_alignment":alignment,"panel_cohorts":cohorts,"cross_asset_summary":cross,
+            "benchmark_alignment":alignment,"panel_cohorts":cohorts,"cross_asset_summary":cross,"time_series_models":models,
             "vintage_archive":{"version":"1.0.3","status":"NOT_ATTEMPTED","execution_permission":False,"historical_universe_certified":False,"historical_pit_training_rows":0},
-            "phases":{"1.0":"PARTIAL","1.0.1":"RESEARCH_ONLY","1.0.2":"RESEARCH_ONLY","1.0.3":"NOT_ATTEMPTED","1.1":diag["status"],"1.1.1":"RESEARCH_ONLY","1.2":"NOT_IMPLEMENTED","1.3":"NOT_IMPLEMENTED","1.4":"NOT_IMPLEMENTED","1.5":"NOT_IMPLEMENTED","1.6":"PARTIAL"}}
+            "phases":{"1.0":"PARTIAL","1.0.1":"RESEARCH_ONLY","1.0.2":"RESEARCH_ONLY","1.0.3":"NOT_ATTEMPTED","1.1":diag["status"],"1.1.1":"RESEARCH_ONLY","1.2":models["status"],"1.3":"NOT_IMPLEMENTED","1.4":"NOT_IMPLEMENTED","1.5":"NOT_IMPLEMENTED","1.6":"PARTIAL"}}
     validate_report(report)
     return report
