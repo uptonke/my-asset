@@ -19,6 +19,8 @@ on:
       - 'scripts/performance_benchmark_alignment.py'
       - 'scripts/performance_policy_monitoring.py'
       - 'scripts/performance_decision_attribution.py'
+      - 'scripts/performance_production_diagnostics.py'
+      - 'tests/test_production_diagnostics_v48.py'
       - 'tests/test_decision_attribution_v45.py'
       - 'sql/portfolio_policy_monitoring_v44.sql'
       - 'sql/policy_console_v47.sql'
@@ -179,6 +181,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_benchmark_active_risk_v43.py
       - run: python -m unittest discover -s tests -p test_policy_alignment_v44.py
       - run: python -m unittest discover -s tests -p test_decision_attribution_v45.py
+      - run: python -m unittest discover -s tests -p test_production_diagnostics_v48.py
       - run: python -m unittest discover -s tests -p test_management_dashboard_v46.py
       - run: python -m unittest discover -s tests -p test_research_v32.py
       - run: python -m unittest discover -s tests -p test_portfolio_risk_v34.py
