@@ -23,7 +23,7 @@ COLUMNS=["asset_id","timestamp","decision_at","raw_price","adjusted_price","fx_r
          "twd_total_return_proxy","twd_total_log_return_proxy",*MOMENTUM,"realized_vol_annual_26w",
          "max_drawdown_52w","market_beta_52w","historical_weight","weight_available_at","ledger_held_before_signal",
          "historical_universe_eligible","market_available_at","quality","price_date","fx_date","reason",
-         "valuation_metrics","factor_exposures"]
+         "valuation_metrics","factor_exposures","captured_native_price","captured_fx_rate","captured_price_date","captured_price_available_at","captured_price_provider"]
 NUMERIC=set(COLUMNS[3:22])
 FEATURES=list(MOMENTUM)+["realized_vol_annual_26w","max_drawdown_52w","market_beta_52w"]
 MARKET_FIELDS=set(COLUMNS[3:21])
@@ -108,6 +108,36 @@ def captured_weight(captured,t,d):
         return (w,stamp.isoformat()) if 0<=w<=1+1e-8 else (None,None)
     except (KeyError,TypeError,ValueError):return None,None
 
+def captured_market_observation(captured,spec,d):
+    """Archived as-observed marks, separate from current-vintage adjusted data.
+    Do not infer corporate-action-adjusted return from captured raw prices.
+    """
+    c=captured.get(ds(d))
+    weight,stamp=captured_weight(captured,spec["ticker"],d)
+    if stamp is None or spec["identity_status"]!="VERIFIED_PROVIDER_ID":return {}
+    h=c["holdings"].get(spec["ticker"])
+    if not h or h.get("instrument_id")!=spec.get("provider_symbol") or h.get("currency")!=spec.get("currency"):return {}
+    try:
+        p=float(h["native_price"]);fx=float(h["fx_to_twd"])
+        qdate=ds(h["quote_as_of"]);provider=h["price_provider"]
+        if not all(math.isfinite(x) and x>0 for x in (p,fx)) or not provider or qdate>ds(d-pd.Timedelta(days=1)):return {}
+        return {"captured_native_price":p,"captured_fx_rate":fx,"captured_price_date":qdate,
+                "captured_price_available_at":stamp,"captured_price_provider":provider}
+    except (KeyError,ValueError,TypeError):return {}
+
+def archived_capture_view(panel,as_of):
+    """Actual timestamped stored observations only, not an investable universe."""
+    validate_panel(panel)
+    cutoff=pd.Timestamp(as_of)
+    if cutoff.tzinfo is None:raise ValueError("Timezone-aware as-of required")
+    result=[]
+    for values in panel["rows"]:
+        r=dict(zip(COLUMNS,values));stamp=r["captured_price_available_at"]
+        if stamp is not None and pd.Timestamp(stamp)<=cutoff:
+            result.append({k:r[k] for k in ("asset_id","timestamp","captured_native_price","captured_fx_rate","captured_price_date",
+                           "captured_price_available_at","captured_price_provider","historical_weight","weight_available_at")})
+    return result
+
 def portfolio_week(nav,tx,a,b):
     if a not in nav or b not in nav:return None,"MISSING_NAV_BOUNDARY"
     vals=[]
@@ -151,6 +181,14 @@ def validate_panel(panel):
             z=pd.Timestamp(stamp)
             if z.tzinfo is None or z>decision(d) or z>observed or not 0<=w<=1+1e-8:raise ValueError("Future or invalid captured weight")
         if r["valuation_metrics"] is not None or r["factor_exposures"] is not None:raise ValueError("Unverified historical features")
+        archived=[r[k] for k in ("captured_native_price","captured_fx_rate","captured_price_date","captured_price_available_at","captured_price_provider")]
+        if any(v is not None for v in archived):
+            if any(v is None for v in archived):raise ValueError("Incomplete captured price provenance")
+            p,f,qdate,stamp,provider=archived
+            z=pd.Timestamp(stamp)
+            if (not all(isinstance(v,(int,float)) and not isinstance(v,bool) and math.isfinite(v) and v>0 for v in (p,f)) or
+                not isinstance(provider,str) or not provider.strip() or qdate>cutoff or z.tzinfo is None or z>decision(d) or z>observed or stamp!=r["weight_available_at"]):
+                raise ValueError("Invalid archived price provenance")
     if len(seen)!=len(ids)*len(dates):raise ValueError("Incomplete explicit grid")
     return True
 
@@ -221,6 +259,7 @@ def build_panel(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=W
                             r[twd]=v;r[log_field]=math.log1p(v) if v is not None else None
             if kind=="asset":
                 r["historical_weight"],r["weight_available_at"]=captured_weight(captured,t,d)
+                r.update(captured_market_observation(captured,spec,d))
                 mem=membership[ds(d)]
                 r["ledger_held_before_signal"]=t in mem if mem is not None else None
             rr.append(r)
@@ -254,6 +293,7 @@ def build_panel(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=W
                          "raw_price_count":sum(r["raw_price"] is not None for r in rr),"adjusted_price_count":sum(r["adjusted_price"] is not None for r in rr),
                          "return_count":sum(r["twd_price_return"] is not None for r in rr),"total_return_count":sum(r["twd_total_return_proxy"] is not None for r in rr),
                          "captured_weight_count":sum(r["historical_weight"] is not None for r in rr),
+                         "archived_price_count":sum(r["captured_native_price"] is not None for r in rr),
                          "feature_counts":{k:sum(r[k] is not None for r in rr) for k in FEATURES}})
     asset_ids=[a["asset_id"] for a in metadata if a["kind"]=="asset"]
     balanced=[ds(d) for i,d in enumerate(dates) if asset_ids and all(rows_by[a][i]["twd_total_return_proxy"] is not None for a in asset_ids)]
@@ -262,12 +302,12 @@ def build_panel(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=W
            "timestamps":[ds(d) for d in dates],"assets":metadata,"rows":[[r[k] for k in COLUMNS] for a in metadata for r in rows_by[a["asset_id"]]],
            "coverage":{"asset_count":len(asset_ids),"series_count":len(metadata),"timestamps":len(dates),
                        "observations":sum(map(len,rows_by.values())),"balanced_total_return_dates":balanced,"balanced_asset_count":len(asset_ids),
-                       "historical_pit_training_rows":0,"series":coverage},
+                       "historical_pit_training_rows":0,"archived_price_observations":sum(r["captured_native_price"] is not None for rr in rows_by.values() for r in rr),"series":coverage},
            "universe_basis":"RETROSPECTIVE_LEDGER_UNION_NOT_HISTORICAL_INVESTABLE_UNIVERSE",
            "availability_basis":"CURRENT_VINTAGE_SESSION_DATES_NOT_ARCHIVED_RELEASE_TIMESTAMPS",
            "notes":["Weekly Saturday decisions use Friday-or-earlier valid marks; exact publication timestamps and historical vendor vintages unavailable.",
                     "All ledger-ever assets are retrospective; membership uses current ledger strictly before signal, not a certified historical investable universe. No historical eligibility inferred.",
-                    "Only validated original automated captures provide weights, at the actual captured timestamp. Valuation/factor features remain null without archived observations.",
+                    "Only validated original automated captures provide weights and a separate as-observed raw-price/FX lane when original instrument identity agrees. Captured raw marks are not adjusted total returns. Valuation/factor features remain null without archived observations.",
                     "Returns are decimal; raw provider closes can be split-normalized, not original as-traded prices. Local price and TWD price separate from provider distribution-adjusted total-return proxies. Crypto uses spot. All USD asset and benchmark panel returns use the same canonical market USD/TWD series; TWD FX identity is 1. Panel benchmark returns may differ from v4.3 due to grid and FX vintage.",
                     "Momentum 4/13/26/52 weeks, 26-week annualized volatility, 52-week peak-to-trough maximum drawdown and 52-week beta to global-equity proxy use contiguous TWD adjusted returns. Not the existing daily feature-score definition.",
                     "Full explicit grid supports unbalanced observations and reports dates with complete asset total returns. Missing cells never zero-filled or compressed. No public artifacts or automatic promotion."]}
