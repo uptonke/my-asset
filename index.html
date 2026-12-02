@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portfolio Terminal · v4.8.5</title>
+    <title>Portfolio Terminal · v4.8.8</title>
 
     <link rel="stylesheet" href="assets/css/tailwind-built.css">
 
@@ -74,7 +74,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <h1 class="terminal-brand-name">Portfolio Terminal</h1>
-                        <span class="terminal-version">v4.8.5</span>
+                        <span class="terminal-version">v4.8.8</span>
                         <i v-if="isDbSyncing" class="fas fa-cloud-upload-alt animate-bounce text-blue-400 text-sm" title="雲端同步中"></i>
                     </div>
                     <p class="terminal-brand-subtitle">PORTFOLIO MANAGEMENT · TWD</p>
@@ -1928,6 +1928,22 @@
 <div v-for="(r,i) in performanceAttribution.production_diagnostics.fund_execution_gate.closed_fund_cycles || []" :key="i" class="policy-history-item text-xs"><strong>{{ r.ticker }}｜{{ r.status }}</strong><div>{{ r.start || '—' }} ～ {{ r.end || '—' }}｜投入 NT$ {{ performanceAmount(r.buy_cash_twd) }}｜收回 NT$ {{ performanceAmount(r.sell_cash_twd) }}｜淨交易現金 NT$ {{ performanceAmount(r.net_trade_cash_twd) }}</div></div>
 <details class="policy-history-item"><summary>未核證基金成交逐筆</summary><div v-for="(r,i) in performanceAttribution.production_diagnostics.fund_execution_gate.fund_events || []" :key="i" class="text-xs">{{ r.date }}｜{{ r.ticker }}｜{{ r.side }}｜{{ r.status }}｜舊口徑差額 NT$ {{ performanceAmount(r.legacy_difference_twd) }}</div></details>
 </div><p v-else class="text-xs">請重新生成私人報告以載入新版診斷。</p>
+</details><details id="trade-outcomes-v487" class="production-diagnostic policy-console">
+<summary class="research-module-head"><span class="research-module-name">同基準辨識與交易結果分布<small>Benchmark Self-Match · v4.8.6 / Trading Outcomes · v4.8.7</small></span><span class="research-state">{{ performanceAttribution?.production_diagnostics?.trading_outcomes?.status || '待更新報告' }}</span></summary>
+<div v-if="performanceAttribution?.production_diagnostics?.trading_outcomes" class="research-module-body space-y-3">
+<p class="text-xs">以已驗證供應商代號及幣別辨識同標的；不同代號不代表經濟曝險完全不同。不以零超額報酬推定同標的。同代號但報酬不一致時保留原值並警示。</p>
+<p class="text-xs">數值持平容忍值 ±0.000001 pp；排除持平的正向比例使用不同分母，不等於擇時能力。原始 v4.8.4 不變。</p>
+<details v-for="r in performanceAttribution.production_diagnostics.trading_outcomes.stats || []" :key="r.days+':'+r.side" class="policy-history-item" :open="r.side==='all'">
+<summary>{{ r.days }}日｜{{ r.side }}｜有效 {{ r.all.valid }}/{{ r.all.matured }}（總 {{ r.all.events }}）</summary>
+<div v-for="(label,k) in {all:'全部原樣本',same_proxy:'同供應商代號與幣別',distinct_proxy:'不同代理代號（敏感度）',unknown_identity:'身分未核證或衝突'}" :key="k" class="policy-history-item text-xs">
+<strong>{{ label }}</strong>
+<div>有效 {{ r[k].valid }}/{{ r[k].matured }}（總 {{ r[k].events }}）｜正 {{ r[k].positive }}｜負 {{ r[k].negative }}｜持平 {{ r[k].flat }}</div>
+<div>正向 {{ performancePct(r[k].positive_pct) }}｜負向 {{ performancePct(r[k].negative_pct) }}｜持平 {{ performancePct(r[k].flat_pct) }}｜非持平正向 {{ performancePct(r[k].positive_nonflat_pct) }}｜中位 {{ r[k].median_excess_pp?.toFixed(3) ?? '—' }} pp</div>
+</div>
+<div v-if="r.self_match_disagreements" class="text-amber-300 text-xs">同標的報價差異待核對：{{ r.self_match_disagreements }} 筆。</div>
+</details>
+<details class="policy-history-item"><summary>逐筆身分與方向結果</summary><div v-for="(r,i) in performanceAttribution.production_diagnostics.trading_outcomes.events || []" :key="i" class="policy-history-item text-xs">{{ r.date }}｜{{ r.ticker }}｜{{ r.days }}日｜{{ r.side }}｜{{ r.asset_instrument_id || '—' }} / {{ r.proxy || '—' }}<div>{{ r.identity_status }}｜{{ r.outcome }}｜{{ r.directional_excess_pp?.toFixed(6) ?? '—' }} pp｜{{ r.self_match_check }}</div><div v-if="r.reason">{{ r.reason }}</div></div></details>
+</div><p v-else class="text-xs">請重新生成私人報告以載入新版診斷。</p>
 </details><details id="relative-trading-v48" class="production-diagnostic policy-console">
 <summary class="research-module-head"><span class="research-module-name">基準調整後交易診斷<small>Relative Trading · v4.8.4</small></span><span class="research-state">{{ performanceAttribution?.production_diagnostics?.relative_trading?.status || '待更新報告' }}</span></summary>
 <div v-if="performanceAttribution?.production_diagnostics?.relative_trading" class="research-module-body space-y-3">
@@ -2037,7 +2053,28 @@
 
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ performanceAttribution?.generated_at || '—' }}</div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
-<details id="quality-regression-v48" class="production-diagnostic policy-console">
+<details id="nav-cohorts-v488" class="production-diagnostic policy-console">
+<summary class="research-module-head"><span class="research-module-name">NAV 品質分組分析<small>NAV Quality Cohort Analysis · v4.8.8</small></span><span class="research-state">{{ performanceAttribution?.production_diagnostics?.nav_quality_cohorts?.status || '待更新報告' }}</span></summary>
+<div v-if="performanceAttribution?.production_diagnostics?.nav_quality_cohorts" class="research-module-body space-y-3">
+<p class="text-xs">使用 v4.3 完全相同的 TWD 七日配對樣本，依 BF 初篩分組。各組至少 26 週才顯示年化 TE、IR、波動；不足時只顯示週平均及連續區段。不跨缺口複利，不把事後品質篩選當作可交易策略。</p>
+<template v-for="name in ['illustrative','approved']" :key="name">
+<details v-if="performanceAttribution.production_diagnostics.nav_quality_cohorts[name]" class="policy-history-item" :open="name==='illustrative'">
+<summary>{{ name==='illustrative'?'未批准研究基準':'批准政策基準' }}｜{{ performanceAttribution.production_diagnostics.nav_quality_cohorts[name].status }}</summary>
+<template v-for="lane in [performanceAttribution.production_diagnostics.nav_quality_cohorts[name]]" :key="name">
+<div class="text-xs">初篩通過占完整樣本 {{ performancePct(lane.screen_pass_share_pct) }}｜未配對週 {{ lane.skipped_weeks.length }}｜分組平均核對 {{ lane.mean_identity_error_pp == null ? '—' : lane.mean_identity_error_pp.toExponential(3) }} pp</div>
+<div v-for="(label,k) in {full:'完整基準配對',bf_matched:'完整 BF 配對（含初篩通過與待核對）',screen_pass:'BF 初篩通過',bf_review:'BF 品質待核對',no_matched_bf:'無完整 BF 配對'}" :key="k" class="policy-history-item text-xs">
+<template v-for="s in [k==='full'?lane.full:lane.cohorts[k]]" :key="k">
+<strong>{{ label }}｜{{ s.sample_count }} 週｜{{ s.status }}</strong>
+<div>週平均投組 {{ performancePct(s.mean_portfolio_weekly_pct) }}｜基準 {{ performancePct(s.mean_benchmark_weekly_pct) }}｜主動 {{ s.mean_active_weekly_pp?.toFixed(3) ?? '—' }} pp</div>
+<div>年化 TE {{ performancePct(s.tracking_error_annual_pct) }}｜IR {{ s.information_ratio?.toFixed(3) ?? '—' }}｜投組波動 {{ performancePct(s.portfolio_vol_annual_pct) }}｜基準波動 {{ performancePct(s.benchmark_vol_annual_pct) }}</div>
+<details><summary>連續區段（{{ s.segments.length }}）</summary><div v-for="seg in s.segments" :key="seg.start">{{ seg.start }} ～ {{ seg.end }}｜{{ seg.weeks }} 週｜投組 {{ performancePct(seg.portfolio_return_pct) }}｜基準 {{ performancePct(seg.benchmark_return_pct) }}｜主動 {{ seg.active_return_pp.toFixed(3) }} pp</div></details>
+</template></div>
+<div class="text-xs">品質原因（週數，可能重疊）：<span v-for="(v,k) in lane.reason_week_counts" :key="k">{{ k }} {{ v }}；</span></div>
+<details class="policy-history-item"><summary>逐週分組與排除原因</summary><div v-for="r in lane.weekly_details" :key="r.start" class="text-xs">{{ r.start }} ～ {{ r.end }}｜{{ r.cohort }}｜{{ r.reasons.join(', ') || '—' }}｜最大端點差額 {{ performancePct(r.max_endpoint_gap_pct) }}｜主動 {{ r.active_return_pp.toFixed(3) }} pp</div><div v-for="r in lane.skipped_weeks" :key="r.start" class="text-xs">{{ r.start }} ～ {{ r.end }}｜未配對｜{{ r.reason }}</div></details>
+</template></details>
+</template>
+</div><p v-else class="text-xs">請重新生成私人報告以載入新版診斷。</p>
+</details><details id="quality-regression-v48" class="production-diagnostic policy-console">
 <summary class="research-module-head"><span class="research-module-name">資料品質回歸比較<small>Data Quality Regression · v4.8.3</small></span><span class="research-state">{{ performanceAttribution?.production_diagnostics?.quality_regression?.status || '待更新報告' }}</span></summary>
 <div v-if="performanceAttribution?.production_diagnostics?.quality_regression" class="research-module-body space-y-3">
 
