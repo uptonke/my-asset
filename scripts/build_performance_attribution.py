@@ -480,7 +480,7 @@ def build(row,market=None,factor_data=None,research_prices=None):
     production={"source_fingerprint":fingerprint}
     for key,fn in (("nav_gap",lambda:endpoint_diagnostics(nav,adjusted,market,captured,decision.get("nav_bridge",{}))),
                    ("fund_execution",lambda:fund_diagnostics(decision.get("trading",{}),market)),
-                   ("fund_execution_gate",lambda:fund_execution_gate(decision.get("trading",{}),market,categories,tx)),
+                   ("fund_execution_gate",lambda:fund_execution_gate(decision.get("trading",{}),market,categories,tx,max(nav))),
                    ("quality_regression",lambda:quality_comparison(previous,gate,nav,None if not previous_fp else previous_fp==fingerprint,scope)),
                    ("relative_trading",lambda:benchmark_trade_diagnostics(decision.get("trading",{}),market,shared_bmarket,benchmark_governance,nav))):
         try:production[key]=fn()
