@@ -4,10 +4,15 @@ The existing attribution publisher is the only authorized persistence path.
 No public optimizer artifacts are changed by this module.
 """
 from collections import Counter
+import json
+from pathlib import Path
+from jsonschema import Draft202012Validator
 from econometrics_panel import build_panel,validate_panel,pit_training_rows
 from econometrics_diagnostics import build_diagnostics
 
 def validate_report(report):
+    schema=Path(__file__).resolve().parents[1]/'schemas/econometrics/private_report.schema.json'
+    Draft202012Validator(json.loads(schema.read_text(encoding='utf-8'))).validate(report)
     if report.get("version")!="1.1" or report.get("research_only") is not True:
         raise ValueError("Invalid econometrics report")
     for k in ("execution_permission","trade_signal_enabled","production_optimizer_enabled","official_expected_returns_enabled","model_promotion_enabled"):
