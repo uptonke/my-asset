@@ -106,13 +106,16 @@ class ManagementDashboardTests(unittest.TestCase):
             "historyChart": "performance", "rollingExcessChart": "performance",
             "twrDetrendChart": "performance", "allocationChart": "monitor",
             "fireChart": "monitor", "corrChart": "monitor", "smlChart": "advanced",
-            "cmlChart": "advanced", "rollingChart": "analytics", "mcChart": "analytics",
+            "cmlChart": "advanced", "rollingChart": "analytics",
         }
-        self.assertEqual({c["id"] for c in self.dom.select("canvas[id]")}, set(chart_views))
+        self.assertEqual({c["id"] for c in self.dom.select("canvas[id]")}, set(chart_views) | {"mcChart"})
         for cid, tab in chart_views.items():
             nodes = self.dom.find_all(id=cid)
             self.assertEqual(len(nodes), 1)
             self.assertIsNotNone(nodes[0].find_parent("section", attrs={"v-show": f"currentTab === '{tab}'"}), cid)
+        mc = self.dom.find_all(id="mcChart")
+        self.assertEqual(len(mc), 1)
+        self.assertIsNotNone(mc[0].find_parent("div", attrs={"v-if": "showMCModal"}))
         header = self.dom.find("header")
         for action in ("fetchPrices", "handleLogout"):
             self.assertIsNotNone(header.find("button", attrs={"@click": action}))
