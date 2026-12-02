@@ -10,6 +10,8 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from econometrics_panel import build_panel,validate_panel,pit_training_rows,archived_capture_view,COLUMNS
 from econometrics_diagnostics import diagnose_series,last_contiguous,build_diagnostics
 from econometrics_report import build_report,validate_report
+from econometrics_extensions import align_benchmark_history,panel_cohorts,cross_asset_summary
+from econometrics_vintage_archive import archive_payload,canonical,as_of_vintage
 
 class EconometricsPanelTests(unittest.TestCase):
     def fixture(self):
@@ -80,6 +82,58 @@ class EconometricsPanelTests(unittest.TestCase):
         with self.assertRaises(ValueError):validate_panel(broken)
         broken=copy.deepcopy(p);broken["rows"][0][COLUMNS.index("price_date")]="2099-01-01"
         with self.assertRaises(ValueError):validate_panel(broken)
+    def test_whole_benchmark_reuse_and_conflict(self):
+        dates,nav,market,tx,captured,cfg,bmarket=self.fixture()
+        idx=pd.date_range("2025-01-01",periods=60)
+        full=pd.Series(np.linspace(100.,150.,60),index=idx)
+        market["assets"]["B"]["price"]=full
+        base=full.iloc[-30:].copy()*2
+        prices={"crypto":base}
+        aligned,audit=align_benchmark_history(market,(prices,market["fx"]),cfg)
+        self.assertEqual(audit["rows"][0]["status"],"REUSED_FULL_ASSET_SERIES")
+        self.assertIs(aligned[0]["crypto"],full)
+        self.assertIs(prices["crypto"],base)
+        conflict=base.copy();conflict.iloc[0]*=1.02
+        aligned,audit=align_benchmark_history(market,({"crypto":conflict},market["fx"]),cfg)
+        self.assertEqual(audit["rows"][0]["reason"],"OVERLAP_RETURN_BASIS_CONFLICT")
+        self.assertIs(aligned[0]["crypto"],conflict)
+        missing=full.drop(full.index[-3]);market["assets"]["B"]["price"]=missing
+        aligned,audit=align_benchmark_history(market,(prices,market["fx"]),cfg)
+        self.assertEqual(audit["rows"][0]["reason"],"CANDIDATE_LOSES_SHARED_SESSIONS")
+    def test_cohorts_and_archive_no_lookahead(self):
+        p=self.make()
+        out={r["cohort"]:r for r in panel_cohorts(p)["cohorts"]}
+        self.assertEqual(len(out["full_unbalanced"]["fixed_balanced_dates"]),14)
+        self.assertEqual(out["crypto"]["latest_valid"],1)
+        self.assertEqual(out["long_history"]["latest_members"],0)
+        self.assertIsNone(out["historical_ledger"]["fixed_balanced_dates"])
+        self.assertEqual(out["certified_pit"]["valid_observations"],0)
+        self.assertGreater(out["historical_ledger"]["weekly_coverage"][0]["unknown_membership"],0)
+        payload,digest=archive_payload(p)
+        self.assertNotIn("historical_weight",payload["columns"])
+        self.assertNotIn("ledger_held_before_signal",payload["columns"])
+        self.assertTrue(all(a["kind"]!="portfolio" for a in payload["assets"]))
+        stamp=pd.Timestamp(payload["observed_at"])+pd.Timedelta(minutes=2)
+        rec={"observed_at":payload["observed_at"],"recorded_at":stamp.isoformat(),"payload_sha256":digest,"payload":canonical(payload).decode("utf-8")}
+        self.assertIsNone(as_of_vintage([rec],payload["observed_at"]))
+        self.assertIs(as_of_vintage([rec],stamp),rec)
+        corrupted=dict(rec,payload_sha256="0"*64)
+        with self.assertRaises(ValueError):as_of_vintage([corrupted],stamp)
+    def test_cross_summary_duplicate_and_adjusted_pvalues(self):
+        p=self.make()
+        rows=[]
+        for a in p["assets"]:
+            kind=a["kind"]
+            label="recorded_dietz_simple_return" if kind=="portfolio" else "fx_simple_return" if kind=="fx" else "twd_total_simple_return_proxy"
+            rows.append({"asset_id":a["asset_id"],"series":label,"sample_size":80,"status":"RESEARCH_ONLY",
+                         "dependence":{"status":"RESEARCH_ONLY","acf":[{"lag":1,"coefficient":.2,"p_value":.02}],
+                         "ljung_box":[{"lag":4,"p_value":.03}],"arch_lm":[{"lag":4,"p_value":.01}]}})
+        summary=cross_asset_summary(p,{"series":rows})
+        self.assertEqual(summary["family_counts"]["acf1"],3)
+        dup=next(r for r in summary["rows"] if r["kind"]=="benchmark")
+        self.assertTrue(dup["duplicate_identity"])
+        self.assertIsNone(dup["acf1_holm"])
+        self.assertAlmostEqual(next(r for r in summary["rows"] if r["kind"]=="asset")["acf1_holm"],.06)
     def test_report_contract_serialization_and_no_promotion(self):
         dates,nav,market,tx,captured,cfg,bmarket=self.fixture()
         r=build_report(nav,tx,tx,market,bmarket,cfg,captured,weeks=14,observed_at=(dates[-1]+pd.Timedelta(days=2)).tz_localize("UTC"))
