@@ -1,0 +1,59 @@
+"""Private econometrics research report, phases 1.0 and 1.1.
+
+The existing attribution publisher is the only authorized persistence path.
+No public optimizer artifacts are changed by this module.
+"""
+from collections import Counter
+from econometrics_panel import build_panel,validate_panel,pit_training_rows
+from econometrics_diagnostics import build_diagnostics
+
+def validate_report(report):
+    if report.get("version")!="1.1" or report.get("research_only") is not True:
+        raise ValueError("Invalid econometrics report")
+    for k in ("execution_permission","trade_signal_enabled","production_optimizer_enabled","official_expected_returns_enabled","model_promotion_enabled"):
+        if report.get(k) is not False:raise ValueError("Unsafe econometrics flag: "+k)
+    validate_panel(report["panel"])
+    diag=report["diagnostics"]
+    if diag.get("research_only") is not True or diag.get("execution_permission") is not False:raise ValueError("Unsafe diagnostic contract")
+    ids={a["asset_id"] for a in report["panel"]["assets"]}
+    keys=set()
+    for r in diag["series"]:
+        key=(r["asset_id"],r["series"])
+        if key[0] not in ids or key in keys:raise ValueError("Invalid diagnostic key")
+        keys.add(key)
+        if r["sample_size"]<diag["minimum_sample"] and (r.get("stationarity") or r.get("dependence") is not None):
+            raise ValueError("Insufficient sample test leakage")
+    if report["governance"]["historical_pit_training_rows"]!=0 or report["governance"]["forecast_permission"] is not False:
+        raise ValueError("PIT admission boundary violated")
+    return True
+
+def build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=208,observed_at=None,min_sample=52):
+    panel=build_panel(nav,raw_tx,adjusted,market,bmarket,governance,captured,weeks=weeks,observed_at=observed_at)
+    diag=build_diagnostics(panel,min_sample=min_sample)
+    allowed=pit_training_rows(panel,panel["observed_at"])
+    if allowed:raise ValueError("Unexpected PIT admission in current-vintage adapter")
+    counts=dict(Counter(r["status"] for r in diag["series"]))
+    c=panel["coverage"]
+    gov={"status":"RESEARCH_ONLY","historical_pit_training_rows":0,"forecast_permission":False,"economic_validation_permission":False,
+         "approval_status":"NOT_SUBMITTED","blocking_reasons":["HISTORICAL_MARKET_VINTAGE_UNVERIFIED","HISTORICAL_INVESTABLE_UNIVERSE_UNVERIFIED","NO_MODEL_OOS_VALIDATION"],
+         "integration_contract":{"feature_store":"scripts/build_forecast_feature_store.py (latest daily features remain unchanged)",
+             "alpha_sandbox":"scripts/build_alpha_research_sandbox.py (historical score archive not available; no backfill)",
+             "canonical_market":"scripts/build_performance_attribution.py::load_market / performance_market_data / performance_coverage / performance_portfolio_risk",
+             "universe":"scripts/performance_oos_extensions.py::ledger_universe; retrospective membership only",
+             "walk_forward":"scripts/cost_walk_forward.py / performance_dynamic_oos.py (future statistical adapters; currently blocked)",
+             "optimizer":"No econometrics input to production expected returns, weights or optimizer",
+             "governance":"Private research status; existing public optimizer governance/approval chain unchanged"}}
+    summary="\n".join(["# Financial Econometrics 1.0–1.1","",
+        "- Status: RESEARCH_ONLY (historical vintage not certified)",
+        "- NAV as of: "+panel["nav_as_of"],"- Frequency: Saturday decisions, Friday-or-earlier marks",
+        "- Asset series: "+str(c["asset_count"]),"- Grid observations: "+str(c["observations"]),
+        "- Balanced total-return dates (all retrospective assets): "+str(len(c["balanced_total_return_dates"])),
+        "- Certified historical PIT training rows: 0","- Diagnostic status counts: "+str(counts),
+        "- Forecast / optimizer / execution permission: false","",
+        "No price or current-feature imputation. No market vintage or universe certification. Portfolio series uses linked recorded Dietz returns, not price levels."])
+    report={"version":"1.1","status":"RESEARCH_ONLY","research_only":True,"execution_permission":False,"trade_signal_enabled":False,
+            "production_optimizer_enabled":False,"official_expected_returns_enabled":False,"model_promotion_enabled":False,
+            "panel":panel,"diagnostics":diag,"governance":gov,"summary_markdown":summary,
+            "phases":{"1.0":"PARTIAL","1.1":diag["status"],"1.2":"NOT_IMPLEMENTED","1.3":"NOT_IMPLEMENTED","1.4":"NOT_IMPLEMENTED","1.5":"NOT_IMPLEMENTED","1.6":"PARTIAL"}}
+    validate_report(report)
+    return report
