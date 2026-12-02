@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portfolio Terminal · v4.8.4</title>
+    <title>Portfolio Terminal · v4.8.5</title>
 
     <link rel="stylesheet" href="assets/css/tailwind-built.css">
 
@@ -74,7 +74,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <h1 class="terminal-brand-name">Portfolio Terminal</h1>
-                        <span class="terminal-version">v4.8.4</span>
+                        <span class="terminal-version">v4.8.5</span>
                         <i v-if="isDbSyncing" class="fas fa-cloud-upload-alt animate-bounce text-blue-400 text-sm" title="雲端同步中"></i>
                     </div>
                     <p class="terminal-brand-subtitle">PORTFOLIO MANAGEMENT · TWD</p>
@@ -1909,6 +1909,24 @@
 <p class="text-xs">隱含淨單位價格非已確認成交 NAV；偏差超過 5% 僅提示人工核對。保留原始成交差額。</p>
 <div class="text-xs">基金舊口徑差額 NT$ {{ performanceAmount(performanceAttribution.production_diagnostics.fund_execution.fund_legacy_difference_twd) }}｜非基金差額 NT$ {{ performanceAmount(performanceAttribution.production_diagnostics.fund_execution.nonfund_legacy_difference_twd) }}</div>
 <div v-for="(r,i) in performanceAttribution.production_diagnostics.fund_execution.events || []" :key="i" class="policy-history-item text-xs"><strong>{{ r.date }}｜{{ r.ticker }}｜{{ r.status }}</strong><div>單位 {{ r.units }}｜現金 NT$ {{ performanceAmount(r.cash_twd) }}｜隱含單價 {{ r.implied_net_unit_price_twd?.toFixed(4) ?? '—' }}｜模型 NAV {{ r.legacy_unit_nav_twd?.toFixed(4) ?? '—' }}｜偏離 {{ performancePct(r.net_unit_price_difference_pct) }}</div><div>成交差 NT$ {{ performanceAmount(r.legacy_difference_twd) }}｜{{ r.instrument_id || '—' }}｜{{ r.legacy_quote_date || '—' }}｜{{ r.source || '—' }}</div><div>待核對：單位、適用 NAV 日期、總額／淨額、費稅、基金身分。</div></div>
+</div><p v-else class="text-xs">請重新生成私人報告以載入新版診斷。</p>
+</details><details id="fund-execution-gate-v485" class="production-diagnostic policy-console">
+<summary class="research-module-head"><span class="research-module-name">基金成交品質篩選<small>Fund Execution Quality Gate · v4.8.5</small></span><span class="research-state">{{ performanceAttribution?.production_diagnostics?.fund_execution_gate?.status || '待更新報告' }}</span></summary>
+<div v-if="performanceAttribution?.production_diagnostics?.fund_execution_gate" class="research-module-body space-y-3">
+<p class="text-xs">原始成交差額與損益不變；基金即使偏差很小亦未核證成交 NAV。非基金舊口徑不是純滑價；未知類別及缺報價分開，不當作零。</p>
+<details v-for="k in ['1W','1M','3M','6M','YTD','12M','SI'] .filter(k=>performanceAttribution.production_diagnostics.fund_execution_gate.windows?.[k])" :key="k" class="policy-history-item" :open="k==='SI'">
+<summary>{{ k==='SI'?'有效觀測期':k }}｜{{ performanceAttribution.production_diagnostics.fund_execution_gate.windows[k].status }}</summary>
+<template v-for="w in [performanceAttribution.production_diagnostics.fund_execution_gate.windows[k]]" :key="w.start">
+<div class="text-xs">{{ w.start }} ～ {{ w.end }}｜舊口徑已標記 {{ w.original_marked_events.marked }}/{{ w.original_marked_events.events }} 筆</div>
+<div class="policy-preview-line"><span>原始全部已標記差額（NT$）</span><span>{{ performanceAmount(w.original_marked_events.net_twd) }}</span></div>
+<div v-for="(label,lane) in {NONFUND_LEGACY:'僅已辨識非基金',UNVERIFIED_FUND_EXECUTION:'未核證基金',UNCLASSIFIED:'未辨識類別'}" :key="lane" class="policy-history-item text-xs"><strong>{{ label }}</strong><div>已標記 {{ w.lanes[lane].marked }}/{{ w.lanes[lane].events }} 筆｜淨差額 NT$ {{ performanceAmount(w.lanes[lane].net_twd) }}｜絕對差額總和 NT$ {{ performanceAmount(w.lanes[lane].gross_abs_difference_twd) }}</div></div>
+<div class="text-xs">原報告同口徑 {{ performanceAmount(w.legacy_comparable_twd) }}｜原報告總額 {{ performanceAmount(w.legacy_reported_total_twd) }}｜分組核對 NT$ {{ w.legacy_marked_error_twd == null?'—':w.legacy_marked_error_twd.toExponential(3) }}</div>
+</template>
+</details>
+<h4>基金已結清循環 · 帳本淨交易現金</h4>
+<p class="text-xs">僅從帳本持有單位歸零的完整買賣循環計算，不使用模型 NAV，不包含未另行分配的股息、費用或期初部位；不是券商核證的已實現損益。未結清或庫存不一致不估算獲利。</p>
+<div v-for="(r,i) in performanceAttribution.production_diagnostics.fund_execution_gate.closed_fund_cycles || []" :key="i" class="policy-history-item text-xs"><strong>{{ r.ticker }}｜{{ r.status }}</strong><div>{{ r.start || '—' }} ～ {{ r.end || '—' }}｜投入 NT$ {{ performanceAmount(r.buy_cash_twd) }}｜收回 NT$ {{ performanceAmount(r.sell_cash_twd) }}｜淨交易現金 NT$ {{ performanceAmount(r.net_trade_cash_twd) }}</div></div>
+<details class="policy-history-item"><summary>未核證基金成交逐筆</summary><div v-for="(r,i) in performanceAttribution.production_diagnostics.fund_execution_gate.fund_events || []" :key="i" class="text-xs">{{ r.date }}｜{{ r.ticker }}｜{{ r.side }}｜{{ r.status }}｜舊口徑差額 NT$ {{ performanceAmount(r.legacy_difference_twd) }}</div></details>
 </div><p v-else class="text-xs">請重新生成私人報告以載入新版診斷。</p>
 </details><details id="relative-trading-v48" class="production-diagnostic policy-console">
 <summary class="research-module-head"><span class="research-module-name">基準調整後交易診斷<small>Relative Trading · v4.8.4</small></span><span class="research-state">{{ performanceAttribution?.production_diagnostics?.relative_trading?.status || '待更新報告' }}</span></summary>
