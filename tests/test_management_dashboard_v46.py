@@ -127,7 +127,7 @@ class ManagementDashboardTests(unittest.TestCase):
             self.assertTrue(any(action in b.get("@click", "") for b in header.find_all("button")))
 
     def test_responsive_styles_and_accessibility(self):
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/96-terminal-redesign.css?v=468-bbg-1"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/96-terminal-redesign.css?v=470-policy"))
         for token in (".terminal-sidebar", ".terminal-mobile-nav", ".terminal-hero",
                       "grid-template-columns:var(--workbench-sidebar) minmax(0,1fr)",
                       "@media(max-width:1023px)", ":focus-visible"):
@@ -144,12 +144,23 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertIn("--workbench-accent:#ffab40", self.css)
         self.assertIn("--terminal-bg-0:#050505", self.css)
         self.assertIn("border-radius:0!important", self.css)
-        self.assertIn("assets/js/app.bundle.js?v=terminal-bbg-v469", self.html)
+        self.assertIn("assets/js/app.bundle.js?v=terminal-policy-v470", self.html)
         source = (ROOT / "assets/js/src/app.bundle.source.js").read_text(encoding="utf-8")
         bundle = (ROOT / "assets/js/app.bundle.js").read_text(encoding="utf-8")
         self.assertEqual(source, bundle)
         self.assertIn("Chart.defaults.borderColor = '#383838'", bundle)
         self.assertIn("borderColor: '#ffab40'", bundle)
+
+    def test_policy_console_is_independent_of_report(self):
+        console = self.dom.find(id="policy-console-v47")
+        self.assertIsNotNone(console)
+        self.assertEqual(console.find_parent("section")["id"], "research-allocation")
+        self.assertIsNone(console.get("v-if"))
+        for click in ("policyLoad", "policyNewDraft('benchmark')", "policyNewDraft('allocation')", "policyPrepare", "policyApprove"):
+            self.assertIsNotNone(console.find("button", attrs={"@click":click}))
+        self.assertIsNotNone(console.find("input", attrs={"v-model":"policyConfirmed"}))
+        self.assertIn("!policyConfirmed", console.find("button", attrs={"@click":"policyApprove"})[":disabled"])
+        self.assertIn(".policy-edit-row", self.css)
 
 if __name__ == "__main__":
     unittest.main()
