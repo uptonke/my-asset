@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Private Financial Econometrics 1.1",
+  "title": "Private Financial Econometrics 1.1.1",
   "type": "object",
   "required": [
     "version",
@@ -15,11 +15,15 @@
     "diagnostics",
     "governance",
     "summary_markdown",
-    "phases"
+    "phases",
+    "benchmark_alignment",
+    "panel_cohorts",
+    "cross_asset_summary",
+    "vintage_archive"
   ],
   "properties": {
     "version": {
-      "const": "1.1"
+      "const": "1.1.1"
     },
     "status": {
       "const": "RESEARCH_ONLY"
@@ -258,6 +262,90 @@
     },
     "phases": {
       "type": "object"
+    },
+    "benchmark_alignment": {
+      "type": "object",
+      "required": [
+        "version",
+        "status",
+        "execution_permission"
+      ],
+      "properties": {
+        "version": {
+          "const": "1.0.1"
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "status": {
+          "type": "string"
+        }
+      }
+    },
+    "panel_cohorts": {
+      "type": "object",
+      "required": [
+        "version",
+        "status",
+        "execution_permission"
+      ],
+      "properties": {
+        "version": {
+          "const": "1.0.2"
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "status": {
+          "type": "string"
+        }
+      }
+    },
+    "cross_asset_summary": {
+      "type": "object",
+      "required": [
+        "version",
+        "status",
+        "execution_permission"
+      ],
+      "properties": {
+        "version": {
+          "const": "1.1.1"
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "status": {
+          "type": "string"
+        }
+      }
+    },
+    "vintage_archive": {
+      "type": "object",
+      "required": [
+        "version",
+        "status",
+        "execution_permission",
+        "historical_universe_certified",
+        "historical_pit_training_rows"
+      ],
+      "properties": {
+        "version": {
+          "const": "1.0.3"
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "status": {
+          "type": "string"
+        },
+        "historical_universe_certified": {
+          "const": false
+        },
+        "historical_pit_training_rows": {
+          "const": 0
+        }
+      }
     }
   }
 }
