@@ -21,6 +21,8 @@ on:
       - 'scripts/performance_decision_attribution.py'
       - 'tests/test_decision_attribution_v45.py'
       - 'sql/portfolio_policy_monitoring_v44.sql'
+      - 'sql/policy_console_v47.sql'
+      - 'tests/test_policy_console_v47.sql'
       - 'tests/test_policy_alignment_v44.py'
       - 'sql/benchmark_governance_v42.sql'
       - 'tests/test_benchmark_active_risk_v43.py'
@@ -193,6 +195,27 @@ jobs:
       - run: node tests/test_pit_nav.mjs
       - run: node tests/test_performance_semantics.mjs
       - run: cmp assets/js/src/app.bundle.source.js assets/js/app.bundle.js
+
+  policy-console-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: isolated_ci_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: PostgreSQL policy approval integration (disposable database)
+        env:
+          PGPASSWORD: isolated_ci_test
+        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/test_policy_console_v47.sql
 
   vea-live-probe:
     if: github.event_name == 'pull_request' && github.head_ref == 'research/v3.8.7-vanguard-dedup'
