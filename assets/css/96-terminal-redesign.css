@@ -1,64 +1,64 @@
-/* v4.6.7: flat, responsive portfolio workbench. Presentation only. */
+/* v4.6.8: Bloomberg-inspired monochrome financial terminal. Presentation only. */
 :root {
-  --terminal-bg-0:#101114;
-  --terminal-bg-1:#15171b;
-  --terminal-bg-2:#1b1e23;
-  --terminal-panel:#191b20;
-  --terminal-border:#30343c;
-  --terminal-border-strong:#474d58;
-  --terminal-text:#e8e9ed;
-  --terminal-muted:#a0a6b2;
-  --terminal-info:#9dbcf1;
+  --terminal-bg-0:#050505;
+  --terminal-bg-1:#0a0a0a;
+  --terminal-bg-2:#101010;
+  --terminal-panel:#0d0d0d;
+  --terminal-border:#383838;
+  --terminal-border-strong:#5b5b5b;
+  --terminal-text:#e8e8e8;
+  --terminal-muted:#a5a5a5;
+  --terminal-info:#73c8ff;
   --terminal-shadow:none;
-  --workbench-accent:#a5b9f1;
-  --workbench-sidebar:214px;
+  --workbench-accent:#ffab40;
+  --workbench-sidebar:182px;
 }
-html,body {background:#101114!important}
+html,body {background:#050505!important}
 body::before {display:none!important}
 #app.terminal-shell-v467 {
   display:grid;grid-template-columns:var(--workbench-sidebar) minmax(0,1fr);
   grid-template-rows:auto 1fr;align-items:start;min-height:100vh;
-  background:#101114!important;gap:0;color:var(--terminal-text);
+  background:#050505!important;gap:0;color:var(--terminal-text);
 }
-.terminal-shell-v467 > .terminal-topbar {grid-column:1/-1;grid-row:1;position:sticky!important;top:0;z-index:60;background:#15171b!important;border-bottom:1px solid var(--terminal-border);box-shadow:none!important;backdrop-filter:none!important}
+.terminal-shell-v467 > .terminal-topbar {grid-column:1/-1;grid-row:1;position:sticky!important;top:0;z-index:60;background:#0a0a0a!important;border-bottom:1px solid var(--terminal-border);box-shadow:none!important;backdrop-filter:none!important}
 .terminal-topbar-main {padding:10px 18px}
 .terminal-topbar-inner {display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0}
-.terminal-brand-icon {display:grid;place-items:center;width:34px;height:34px;flex:none;background:#282e3a;border:1px solid #424a60;border-radius:8px;color:var(--workbench-accent)}
-.terminal-brand-name {font-size:17px!important;font-weight:650!important;letter-spacing:-.025em!important;margin:0;color:#f1f2f5!important}
+.terminal-brand-icon {display:grid;place-items:center;width:34px;height:34px;flex:none;background:#23180a;border:1px solid #875519;border-radius:8px;color:var(--workbench-accent)}
+.terminal-brand-name {font-size:17px!important;font-weight:650!important;letter-spacing:-.025em!important;margin:0;color:#ffab40!important}
 .terminal-brand-subtitle {font-size:11px!important;color:var(--terminal-muted);margin:2px 0 0}
-.terminal-version {font-size:10px!important;font-variant-numeric:tabular-nums;color:#b5bdd0;background:#242830;border-radius:4px;padding:3px 6px}
+.terminal-version {font-size:10px!important;font-variant-numeric:tabular-nums;color:#ffab40;background:#21180e;border-radius:4px;padding:3px 6px}
 .terminal-toolbar {display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;min-width:0}
 .terminal-shell-v467 .terminal-toolbar .tool-btn {
   display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:6px 11px;
-  background:#202329!important;border:1px solid #373c46!important;border-radius:6px!important;
-  color:#e3e5ea!important;box-shadow:none!important;font-size:12px!important;font-weight:550!important;white-space:nowrap;
+  background:#141414!important;border:1px solid #444444!important;border-radius:6px!important;
+  color:#ffb45c!important;box-shadow:none!important;font-size:12px!important;font-weight:550!important;white-space:nowrap;
 }
-.terminal-shell-v467 .terminal-toolbar .tool-btn:hover {background:#303540!important;border-color:#5a6272!important}
+.terminal-shell-v467 .terminal-toolbar .tool-btn:hover {background:#272017!important;border-color:#bf7830!important}
 .terminal-toolbar .tool-btn span {font-size:12px!important}
 .terminal-settings {position:relative}
 .terminal-settings>summary {cursor:pointer;list-style:none}
 .terminal-settings>summary::-webkit-details-marker {display:none}
-.terminal-settings-fields {display:grid;position:absolute;z-index:75;top:calc(100% + 8px);right:0;gap:8px;padding:12px;background:#191c22;border:1px solid #464d59;border-radius:9px;width:min(340px,calc(100vw - 24px));box-shadow:0 12px 30px #0006}
-.terminal-settings-fields>div {min-width:0!important;width:auto!important;border-radius:6px!important;background:#111317!important}
+.terminal-settings-fields {display:grid;position:absolute;z-index:75;top:calc(100% + 8px);right:0;gap:8px;padding:12px;background:#090909;border:1px solid #555555;border-radius:9px;width:min(340px,calc(100vw - 24px));box-shadow:0 12px 30px #0006}
+.terminal-settings-fields>div {min-width:0!important;width:auto!important;border-radius:6px!important;background:#080808!important}
 .terminal-settings-fields input {max-width:100%;min-width:0}
 .terminal-shell-v467 .terminal-sidebar {
   grid-column:1;grid-row:2;position:sticky;top:var(--app-header-height,60px);z-index:40;align-self:start;
   min-width:0;height:calc(100vh - var(--app-header-height,60px));height:calc(100dvh - var(--app-header-height,60px));
-  background:#15171b;border-right:1px solid var(--terminal-border);overflow-y:auto;overscroll-behavior:contain;
+  background:#0a0a0a;border-right:1px solid var(--terminal-border);overflow-y:auto;overscroll-behavior:contain;
 }
 .terminal-navigation {display:flex;flex-direction:column;gap:3px;padding:14px 10px 20px}
-.terminal-nav-label {font-size:10px!important;text-transform:uppercase;letter-spacing:.075em!important;color:#a0a6b2;font-weight:650!important;padding:10px 10px 5px}
+.terminal-nav-label {font-size:10px!important;text-transform:uppercase;letter-spacing:.075em!important;color:#a5a5a5;font-weight:650!important;padding:10px 10px 5px}
 .terminal-shell-v467 .terminal-nav-button {
   display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:7px 10px;text-align:left;
-  border:1px solid transparent!important;border-radius:6px!important;color:#c2c7d0!important;
+  border:1px solid transparent!important;border-radius:6px!important;color:#d6d6d6!important;
   background:transparent!important;font-size:13px!important;font-weight:550!important;line-height:1.3;
 }
-.terminal-nav-button>i {width:16px;text-align:center;flex:none;color:#a0a6b2;font-size:13px}
+.terminal-nav-button>i {width:16px;text-align:center;flex:none;color:#a5a5a5;font-size:13px}
 .terminal-nav-button span {min-width:0}
-.terminal-nav-button small {display:block;margin-top:2px;font-size:10px!important;font-weight:400;color:#a0a6b2}
-.terminal-shell-v467 .terminal-nav-button:hover {background:#22262e!important;color:#f2f3f6!important}
-.terminal-shell-v467 .terminal-nav-button.is-current {background:#2a3141!important;border-color:#3e4861!important;color:#e4eaff!important}
-.terminal-nav-button.is-current>i,.terminal-nav-button.is-current small {color:#c4d2fb}
+.terminal-nav-button small {display:block;margin-top:2px;font-size:10px!important;font-weight:400;color:#a5a5a5}
+.terminal-shell-v467 .terminal-nav-button:hover {background:#24190d!important;color:#ffd19a!important}
+.terminal-shell-v467 .terminal-nav-button.is-current {background:#ffab40!important;border-color:#ffab40!important;color:#080808!important}
+.terminal-nav-button.is-current>i,.terminal-nav-button.is-current small {color:#080808}
 .terminal-mobile-nav {display:none}
 .terminal-shell-v467 > .terminal-main {grid-row:2;grid-column:2;min-width:0;width:100%;padding:22px 26px 48px}
 .terminal-content {width:100%;max-width:1680px;margin:0 auto;min-width:0;min-height:100%}
@@ -71,67 +71,67 @@ body::before {display:none!important}
 .terminal-overview-page>.management-overview {order:3}
 .terminal-overview-page>#market-intelligence-summary-panel-v2 {order:4}
 .terminal-page-heading {display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.terminal-page-heading h2 {font-size:28px!important;font-weight:650!important;letter-spacing:-.035em!important;line-height:1.2!important;color:#f0f1f3;margin:4px 0}
+.terminal-page-heading h2 {font-size:28px!important;font-weight:650!important;letter-spacing:-.035em!important;line-height:1.2!important;color:#ffab40;margin:4px 0}
 .terminal-page-heading p {font-size:12px!important;color:var(--terminal-muted);margin:0}
-.terminal-page-heading .terminal-eyebrow {font-size:10px!important;letter-spacing:.12em;font-weight:600;color:#a8b9dc}
+.terminal-page-heading .terminal-eyebrow {font-size:10px!important;letter-spacing:.12em;font-weight:600;color:#ffab40}
 .terminal-shell-v467 .terminal-secondary-button,.terminal-shell-v467 .management-back {
-  display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 12px;color:#dce2ee;
-  background:#22262e!important;border:1px solid #3b414c!important;border-radius:6px!important;font-size:12px!important;font-weight:550!important
+  display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 12px;color:#ffab40;
+  background:#24190d!important;border:1px solid #555555!important;border-radius:6px!important;font-size:12px!important;font-weight:550!important
 }
-.terminal-hero {display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:0;border:1px solid #353b45;border-radius:9px;background:#191c22;overflow:hidden}
+.terminal-hero {display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:0;border:1px solid #444444;border-radius:9px;background:#090909;overflow:hidden}
 .terminal-hero-primary,.terminal-hero-stat {display:flex;flex-direction:column;justify-content:center;gap:8px;min-width:0;padding:18px 16px}
-.terminal-hero-stat {border-left:1px solid #353b45}
-.terminal-hero-primary {background:#202633}
-.terminal-hero span {font-size:12px!important;color:#b5bdce;font-weight:500;line-height:1.4}
-.terminal-hero strong {font-size:22px!important;font-weight:600;font-family:var(--font-number)!important;line-height:1.2;letter-spacing:-.045em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;color:#f3f4f7}
+.terminal-hero-stat {border-left:1px solid #444444}
+.terminal-hero-primary {background:#15100a}
+.terminal-hero span {font-size:12px!important;color:#ffb45c;font-weight:500;line-height:1.4}
+.terminal-hero strong {font-size:22px!important;font-weight:600;font-family:var(--font-number)!important;line-height:1.2;letter-spacing:-.045em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;color:#f4f4f4}
 .terminal-hero-primary strong {font-size:clamp(25px,2.4vw,36px)!important}
-.terminal-hero small {font-size:11px!important;line-height:1.45;color:#a0a6b2}
+.terminal-hero small {font-size:11px!important;line-height:1.45;color:#a5a5a5}
 .terminal-shortcuts {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.terminal-shell-v467 .terminal-shortcuts button {display:grid;grid-template-columns:18px minmax(0,1fr);gap:3px 7px;align-items:center;text-align:left;min-width:0;min-height:56px;padding:9px 12px;background:#1a1d23!important;border:1px solid #343944!important;border-radius:6px!important;color:#e2e6ef!important;font-size:13px!important;font-weight:550!important}
-.terminal-shortcuts button i {color:#a5b9f1}
+.terminal-shell-v467 .terminal-shortcuts button {display:grid;grid-template-columns:18px minmax(0,1fr);gap:3px 7px;align-items:center;text-align:left;min-width:0;min-height:56px;padding:9px 12px;background:#0b0b0b!important;border:1px solid #3a3a3a!important;border-radius:6px!important;color:#f0f0f0!important;font-size:13px!important;font-weight:550!important}
+.terminal-shortcuts button i {color:#ffab40}
 .terminal-shortcuts button span {grid-column:2;font-size:11px!important;line-height:1.35;color:var(--terminal-muted)}
-.terminal-shell-v467 .terminal-shortcuts button:hover {background:#242a35!important}
-.terminal-shell-v467 .management-overview {display:grid;gap:12px;background:#17191e;border-color:#30343c;border-radius:8px;padding:16px}
+.terminal-shell-v467 .terminal-shortcuts button:hover {background:#24190d!important}
+.terminal-shell-v467 .management-overview {display:grid;gap:12px;background:#080808;border-color:#383838;border-radius:8px;padding:16px}
 .terminal-shell-v467 .management-title h2 {font-size:18px!important;font-weight:600!important}
-.terminal-shell-v467 .management-metrics {grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:#30343c;border:1px solid #30343c;border-radius:7px;overflow:hidden}
-.terminal-shell-v467 .management-metrics>a {background:#1d2026!important;border:0!important;border-radius:0!important;padding:12px;min-height:86px}
+.terminal-shell-v467 .management-metrics {grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:#383838;border:1px solid #383838;border-radius:7px;overflow:hidden}
+.terminal-shell-v467 .management-metrics>a {background:#101010!important;border:0!important;border-radius:0!important;padding:12px;min-height:86px}
 .terminal-shell-v467 .management-metrics .research-metric>strong {font-size:21px!important;font-weight:600!important;letter-spacing:-.025em}
-.terminal-shell-v467 .management-status-grid {gap:1px;background:#30343c;border:1px solid #30343c;border-radius:7px;overflow:hidden}
-.terminal-shell-v467 .management-status-grid>a {background:#1b1e23!important;border:0!important;border-radius:0!important;padding:11px 12px}
-.terminal-shell-v467 .management-status-grid>a:hover,.terminal-shell-v467 .management-metrics>a:hover {background:#252b36!important}
-.terminal-shell-v467 .management-notice {background:#262219;color:#efcc92;border-radius:4px}
+.terminal-shell-v467 .management-status-grid {gap:1px;background:#383838;border:1px solid #383838;border-radius:7px;overflow:hidden}
+.terminal-shell-v467 .management-status-grid>a {background:#101010!important;border:0!important;border-radius:0!important;padding:11px 12px}
+.terminal-shell-v467 .management-status-grid>a:hover,.terminal-shell-v467 .management-metrics>a:hover {background:#23170a!important}
+.terminal-shell-v467 .management-notice {background:#211607;color:#ffc26c;border-radius:4px}
 .terminal-shell-v467 .terminal-research-page {display:grid;gap:10px;background:transparent;border:0;border-radius:0;padding:0}
-.terminal-shell-v467 .terminal-research-page .management-group-head {padding:0 0 12px;border-bottom:1px solid #30343c;margin-bottom:3px}
+.terminal-shell-v467 .terminal-research-page .management-group-head {padding:0 0 12px;border-bottom:1px solid #383838;margin-bottom:3px}
 .terminal-shell-v467 .terminal-research-page .management-group-head h3 {font-size:25px!important;font-weight:650!important;line-height:1.25;letter-spacing:-.025em!important}
-.terminal-report-source {font-size:12px!important;color:#a0a6b2;line-height:1.5;overflow-wrap:anywhere}
+.terminal-report-source {font-size:12px!important;color:#a5a5a5;line-height:1.5;overflow-wrap:anywhere}
 .terminal-report-source strong {color:#e5e7eb;font-variant-numeric:tabular-nums}
-.terminal-shell-v467 .terminal-research-page .research-module {background:#181b20;border:1px solid #333841;border-radius:7px}
+.terminal-shell-v467 .terminal-research-page .research-module {background:#0c0c0c;border:1px solid #373737;border-radius:7px}
 .terminal-shell-v467 .terminal-research-page .research-module-head {min-height:51px}
-.terminal-shell-v467 .terminal-research-page .research-module[open]>.research-module-head {background:#20242c}
-.terminal-shell-v467 .research-state {color:#bac4d5;font-size:11px!important;letter-spacing:0}
+.terminal-shell-v467 .terminal-research-page .research-module[open]>.research-module-head {background:#141414}
+.terminal-shell-v467 .research-state {color:#bebebe;font-size:11px!important;letter-spacing:0}
 .terminal-shell-v467 .terminal-main :is(.glass,.panel-card,.ios-story-card,.executive-command-card,.executive-alert-card,.terminal-trade-buffer-panel,.institutional-governance-shell,.qmi-card,.terminal-mini-stat,.cockpit-bucket-card,.chart-card,.quant-card) {
-  background:#191c22!important;background-image:none!important;border:1px solid #333841!important;border-radius:8px!important;box-shadow:none!important;backdrop-filter:none!important
+  background:#090909!important;background-image:none!important;border:1px solid #373737!important;border-radius:8px!important;box-shadow:none!important;backdrop-filter:none!important
 }
 .terminal-shell-v467 .terminal-main .glass::before {display:none!important}
-.terminal-shell-v467 .terminal-main :is(.glass,.panel-card) > div:first-child {background:transparent!important;border-bottom-color:#30343c!important}
+.terminal-shell-v467 .terminal-main :is(.glass,.panel-card) > div:first-child {background:transparent!important;border-bottom-color:#383838!important}
 .terminal-shell-v467 .terminal-main :is(.glass,.panel-card) :is(h2,h3,h4) {font-weight:650!important;letter-spacing:0!important}
 .terminal-shell-v467 .terminal-main :is(.glass,.panel-card) :is(.text-xs,.text-\[10px\],.text-\[11px\]),.terminal-shell-v467 .terminal-main :is(.terminal-mini-label,.quant-label) {font-weight:500!important;letter-spacing:0!important}
 .terminal-shell-v467 .terminal-main :is(.terminal-mini-value,.quant-value,.qmi-v) {font-size:20px!important;font-weight:600!important;line-height:1.2!important;overflow-wrap:anywhere}
 .terminal-shell-v467 .terminal-main :is(.glass,.panel-card) :is(.text-2xl,.text-3xl,.text-4xl) {font-size:24px!important;font-weight:650!important;line-height:1.2!important;overflow-wrap:anywhere}
 .terminal-shell-v467 .terminal-main :is(.bg-gradient-to-r,.bg-gradient-to-b,.bg-gradient-to-br) {background-image:none!important}
-.terminal-shell-v467 .terminal-main :is(#market-intelligence-summary-panel-v2,#market-intelligence-analysis-panel-v2,#quant-meta-inline-panel-v10) {background:#191c22!important;border:1px solid #333841!important;border-radius:8px!important;box-shadow:none!important;backdrop-filter:none!important}
-.terminal-shell-v467 .terminal-main .qmi-head {background:#20242c!important}
+.terminal-shell-v467 .terminal-main :is(#market-intelligence-summary-panel-v2,#market-intelligence-analysis-panel-v2,#quant-meta-inline-panel-v10) {background:#090909!important;border:1px solid #373737!important;border-radius:8px!important;box-shadow:none!important;backdrop-filter:none!important}
+.terminal-shell-v467 .terminal-main .qmi-head {background:#141414!important}
 .terminal-shell-v467 .terminal-main :is(table th,table td) {font-weight:500!important;letter-spacing:0!important}
-.terminal-shell-v467 .terminal-main table th {background:#20242c!important;text-transform:none!important}
+.terminal-shell-v467 .terminal-main table th {background:#141414!important;text-transform:none!important}
 .terminal-shell-v467 .terminal-main :is(.research-module-body,.research-group,.research-metrics) {min-width:0}
-.terminal-shell-v467 :is(button,a,summary,select,input):focus-visible {outline:2px solid #b1c6fa!important;outline-offset:2px}
+.terminal-shell-v467 :is(button,a,summary,select,input):focus-visible {outline:2px solid #ffab40!important;outline-offset:2px}
 .terminal-shell-v467 .terminal-main .nav-chart-stage {min-height:380px}
 @media(min-width:1024px) and (max-width:1250px) {
-  :root{--workbench-sidebar:185px}
+  :root{--workbench-sidebar:166px}
   .terminal-shell-v467>.terminal-main {padding:18px}
   .terminal-hero {grid-template-columns:repeat(2,minmax(0,1fr))}
   .terminal-hero-stat:nth-child(3) {border-left:0}
-  .terminal-hero-stat:nth-child(n+3) {border-top:1px solid #353b45}
+  .terminal-hero-stat:nth-child(n+3) {border-top:1px solid #444444}
   .terminal-shortcuts {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:1023px) {
@@ -140,11 +140,11 @@ body::before {display:none!important}
   .terminal-topbar-main {padding:9px 12px}
   .terminal-topbar-inner {gap:8px;flex-wrap:wrap}
   .terminal-toolbar {justify-content:flex-start}
-  .terminal-shell-v467>.terminal-sidebar {position:sticky;top:0;height:auto;max-height:none;width:100%;border:0;border-bottom:1px solid #353b45;overflow:visible;background:#15171b}
+  .terminal-shell-v467>.terminal-sidebar {position:sticky;top:0;height:auto;max-height:none;width:100%;border:0;border-bottom:1px solid #444444;overflow:visible;background:#0a0a0a}
   .terminal-navigation {display:none}
   .terminal-mobile-nav {display:flex;align-items:center;gap:10px;padding:6px 12px;min-height:56px}
-  .terminal-mobile-nav label {font-size:12px!important;color:#a0a6b2;flex:none}
-  .terminal-mobile-nav select {min-height:44px;flex:1;min-width:0;border:1px solid #424956;border-radius:6px;background:#222630;color:#e9ecf4;padding:7px 9px;font-size:14px!important}
+  .terminal-mobile-nav label {font-size:12px!important;color:#a5a5a5;flex:none}
+  .terminal-mobile-nav select {min-height:44px;flex:1;min-width:0;border:1px solid #555555;border-radius:6px;background:#0c0c0c;color:#ffab40;padding:7px 9px;font-size:14px!important}
   .terminal-shell-v467>.terminal-main {padding:14px 12px 32px}
   .terminal-shell-v467 .holdings-fake-header {top:56px!important}
   .terminal-shell-v467 .terminal-main .nav-chart-stage {min-height:280px}
@@ -156,10 +156,10 @@ body::before {display:none!important}
   .terminal-shell-v467 .terminal-toolbar .tool-btn {min-height:40px;padding:6px 9px}
   .terminal-settings-fields {position:fixed;right:12px;top:70px;max-height:calc(100dvh - 88px);overflow:auto}
   .terminal-hero {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .terminal-hero-primary {grid-column:1/-1;border-bottom:1px solid #353b45}
+  .terminal-hero-primary {grid-column:1/-1;border-bottom:1px solid #444444}
   .terminal-hero-primary,.terminal-hero-stat {padding:13px 11px;gap:5px}
   .terminal-hero-stat:nth-child(2),.terminal-hero-stat:nth-child(4) {border-left:0}
-  .terminal-hero-stat:nth-child(4) {grid-column:1/-1;border-top:1px solid #353b45}
+  .terminal-hero-stat:nth-child(4) {grid-column:1/-1;border-top:1px solid #444444}
   .terminal-hero strong {font-size:18px!important}
   .terminal-hero-primary strong {font-size:30px!important}
   .terminal-shortcuts {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
@@ -175,4 +175,99 @@ body::before {display:none!important}
 }
 @media(prefers-reduced-motion:reduce) {
   .terminal-shell-v467 *, .terminal-shell-v467 *::before, .terminal-shell-v467 *::after {scroll-behavior:auto!important}
+}
+
+/* Bloomberg terminal grammar: square panels, amber labels, aligned numerical cells.
+   Existing positive/negative status classes retain their original meaning. */
+#app.terminal-bbg { --terminal-warning:#ffab40; --terminal-muted:#a5a5a5; --terminal-info:#73c8ff; }
+html,body,#app.terminal-bbg {font-size:13px!important}
+.terminal-bbg {font-variant-numeric:tabular-nums;letter-spacing:0!important}
+.terminal-bbg .terminal-topbar-main {padding:6px 12px}
+.terminal-bbg .terminal-brand-icon {width:30px;height:30px;border-radius:0!important;font:700 13px var(--font-number)}
+.terminal-bbg .terminal-brand-name {font-family:var(--font-number)!important;font-size:16px!important;font-weight:700!important;letter-spacing:.015em!important}
+.terminal-bbg .terminal-brand-subtitle {font-family:var(--font-number)!important;font-size:10px!important;letter-spacing:.035em!important}
+.terminal-bbg .terminal-version {border-radius:0!important}
+.terminal-bbg .terminal-toolbar .tool-btn {border-radius:0!important;min-height:30px;padding:4px 8px}
+.terminal-bbg .terminal-navigation {padding:6px 4px;gap:1px}
+.terminal-bbg .terminal-nav-label {color:#ffab40;font-family:var(--font-number)!important;padding:9px 5px 4px;border-bottom:1px solid #444}
+.terminal-bbg .terminal-nav-button {gap:6px;min-height:31px;padding:3px 5px;border-radius:0!important;font-size:12px!important;border:0!important;line-height:1.25}
+.terminal-bbg .terminal-nav-button small {display:none}
+.terminal-bbg .terminal-function-code {font:600 11px var(--font-number)!important;color:#ffab40;width:39px;flex:none}
+.terminal-bbg .terminal-nav-button.is-current .terminal-function-code {color:#080808}
+.terminal-bbg .terminal-nav-button.is-current {background:#ffab40!important;color:#080808!important}
+.terminal-bbg>.terminal-main {padding:10px 12px 28px}
+.terminal-bbg .terminal-overview-page {gap:8px}
+.terminal-bbg .terminal-page-heading {border-bottom:1px solid #ffab40;padding-bottom:6px}
+.terminal-bbg .terminal-page-heading h2 {font-size:19px!important;font-weight:650!important;color:#ffab40!important;letter-spacing:0!important}
+.terminal-bbg .terminal-eyebrow {font-family:var(--font-number)!important;letter-spacing:.035em!important}
+.terminal-bbg .terminal-secondary-button,.terminal-bbg .management-back {min-height:30px;border-radius:0!important;padding:4px 8px}
+.terminal-bbg .terminal-hero {border-radius:0!important;border-top:2px solid #ffab40}
+.terminal-bbg .terminal-hero-primary,.terminal-bbg .terminal-hero-stat {padding:9px 10px;gap:4px}
+.terminal-bbg .terminal-hero span {font-size:11px!important;color:#ffab40;font-weight:600}
+.terminal-bbg .terminal-hero strong {font-size:19px!important;letter-spacing:0}
+.terminal-bbg .terminal-hero-primary strong {font-size:25px!important}
+.terminal-bbg .terminal-hero small {font-size:10px!important}
+.terminal-bbg .terminal-shortcuts {gap:1px;background:#383838;border:1px solid #383838}
+.terminal-bbg .terminal-shortcuts button {border:0!important;border-radius:0!important;min-height:38px;padding:5px 7px;gap:1px 4px}
+.terminal-bbg .terminal-shortcuts button span {font-size:10px!important}
+.terminal-bbg .management-overview {padding:8px;gap:7px;border-radius:0!important;border-top:2px solid #ffab40}
+.terminal-bbg .management-title h2,.terminal-bbg .management-group-head h3,.terminal-bbg .research-group-head h3 {color:#ffab40!important;font-size:17px!important;font-weight:650!important}
+.terminal-bbg .management-version {border-radius:0!important;color:#ffab40}
+.terminal-bbg .management-metrics,.terminal-bbg .management-status-grid {border-radius:0!important}
+.terminal-bbg .management-metrics>a {min-height:0;padding:7px 9px}
+.terminal-bbg .management-metrics .research-metric>span,.terminal-bbg .management-status-grid span {color:#ffb45c;font-size:11px!important}
+.terminal-bbg .management-metrics .research-metric>strong {font-size:17px!important;letter-spacing:0}
+.terminal-bbg .management-metrics small,.terminal-bbg .management-status-grid small {font-size:10px!important;line-height:1.35;color:#a5a5a5}
+.terminal-bbg .management-status-grid>a {padding:7px 9px}
+.terminal-bbg .management-status-grid strong {font-size:12px!important;color:#ededed}
+.terminal-bbg .management-period select {background:#090909;color:#ffab40;border-radius:0!important;border:1px solid #555;min-height:32px}
+.terminal-bbg .management-notice {border-radius:0!important}
+.terminal-bbg .terminal-research-page {gap:5px}
+.terminal-bbg .terminal-research-page .management-group-head {padding:5px 0;border-bottom:1px solid #ffab40}
+.terminal-bbg .terminal-research-page .research-module {border-radius:0!important;border-color:#3b3b3b}
+.terminal-bbg .terminal-research-page .research-module-head {min-height:36px;padding:6px 8px}
+.terminal-bbg .research-module-name {font-size:13px!important;color:#ffb45c}
+.terminal-bbg .research-module-name small {font-size:10px!important;color:#a5a5a5}
+.terminal-bbg .research-state {font-family:var(--font-number)!important;color:#c7c7c7;font-size:10px!important}
+.terminal-bbg .research-module-body {padding:8px}
+.terminal-bbg .research-module-body :is(.text-xs,.panel-subtitle) {font-size:12px!important;line-height:1.45!important}
+.terminal-bbg .research-module-body details {border-radius:0!important;padding:5px 7px}
+.terminal-bbg .terminal-main :is(.glass,.panel-card,.chart-card,.quant-card,.qmi-card,.terminal-mini-stat,.cockpit-bucket-card,.ios-story-card,.executive-command-card,.executive-alert-card,.terminal-trade-buffer-panel,.institutional-governance-shell,.research-xray) {border-radius:0!important;background:#0b0b0b!important;border-color:#383838!important}
+.terminal-bbg .terminal-main :is(.glass,.panel-card,.chart-card) :is(h2,h3,h4,.panel-title) {color:#ffab40!important;font-size:15px!important;font-weight:600!important}
+.terminal-bbg .terminal-main :is(.quant-label,.terminal-mini-label,.qmi-k) {color:#ffb45c!important;font-size:11px!important}
+.terminal-bbg .terminal-main :is(.terminal-mini-value,.quant-value,.qmi-v) {font-size:17px!important;letter-spacing:0!important}
+.terminal-bbg .terminal-main :is(.glass,.panel-card) :is(.text-2xl,.text-3xl,.text-4xl) {font-size:20px!important;font-weight:650!important}
+.terminal-bbg .terminal-main :is(.glass,.panel-card) :is(.p-5,.p-6) {padding:10px!important}
+.terminal-bbg .terminal-main :is(.glass,.panel-card) :is(.text-xs,.text-\[10px\],.text-\[11px\]) {font-size:11px!important;line-height:1.4!important}
+.terminal-bbg .terminal-main .qmi-head {background:#141414!important}
+.terminal-bbg .terminal-main .qmi-title {color:#ffab40!important}
+.terminal-bbg .terminal-main :is(#market-intelligence-summary-panel-v2,#market-intelligence-analysis-panel-v2,#quant-meta-inline-panel-v10) {border-radius:0!important}
+.terminal-bbg .terminal-main table {font-variant-numeric:tabular-nums;border-spacing:0!important}
+.terminal-bbg .terminal-main table th {background:#161616!important;color:#ffb45c!important;border-bottom:1px solid #80551e!important;font-size:11px!important;padding:5px 7px!important}
+.terminal-bbg .terminal-main table td {font-size:12px!important;padding:4px 7px!important;line-height:1.45!important;border-bottom-color:#272727!important}
+.terminal-bbg .terminal-main tbody tr:nth-child(even) td {background:#101010}
+.terminal-bbg .terminal-main tbody tr:hover td {background:#21190f!important}
+.terminal-bbg .terminal-main :is(.research-module-body,.research-xray) table :is(th,td):first-child {background:#141414!important}
+.terminal-bbg .terminal-main :is(.badge,.terminal-chip,.qmi-pill,.holding-action-badge,.holding-governance-badge) {border-radius:0!important;box-shadow:none!important}
+.terminal-bbg .terminal-main .nav-chart-stage {min-height:320px}
+.terminal-bbg .terminal-settings-fields {border-radius:0!important}
+@media(min-width:1024px) {
+  .terminal-bbg .management-metrics {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .terminal-bbg .terminal-main :is(.gap-6,.gap-5) {gap:10px}
+  .terminal-bbg .terminal-main :is(.space-y-6,.space-y-5)>:not([hidden])~:not([hidden]) {margin-top:10px}
+}
+@media(max-width:1023px) {
+  .terminal-bbg>.terminal-main {padding:8px 8px 24px}
+  .terminal-bbg .terminal-mobile-nav select {border-radius:0!important}
+  .terminal-bbg .terminal-mobile-nav label {color:#ffab40}
+  .terminal-bbg .terminal-toolbar .tool-btn {min-height:36px}
+  .terminal-bbg .terminal-main .nav-chart-stage {min-height:260px}
+}
+@media(max-width:640px) {
+  .terminal-bbg .terminal-hero-primary strong {font-size:25px!important}
+  .terminal-bbg .terminal-hero strong {font-size:17px!important}
+  .terminal-bbg .terminal-hero-primary strong {font-size:25px!important}
+  .terminal-bbg .terminal-shortcuts button {min-height:44px}
+  .terminal-bbg .terminal-research-page .research-module-head {min-height:44px}
+  .terminal-bbg .management-metrics .research-metric>strong {font-size:15px!important}
 }

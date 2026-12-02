@@ -5727,7 +5727,7 @@ function resizeAllCharts() {
 }
 
         function initCharts() {
-            Chart.defaults.color = '#94a3b8'; Chart.defaults.borderColor = '#334155';
+            Chart.defaults.color = '#b5b5b5'; Chart.defaults.borderColor = '#383838'; Chart.defaults.font.size = 11;
             const allocCtx = document.getElementById('allocationChart'); if(allocCtx && !chartAlloc) chartAlloc = new Chart(allocCtx, { type: 'doughnut', data: { labels: [], datasets: [{data:[]}] }, options: { responsive: true, maintainAspectRatio: false } });
             const histCtx = document.getElementById('historyChart'); if(histCtx && !chartHist) chartHist = new Chart(histCtx, { type: 'line', data: { labels: [], datasets: [{data:[]},{data:[]}] }, options: { responsive: true, maintainAspectRatio: false } });
             const detrendCtx = document.getElementById('twrDetrendChart');
@@ -5914,16 +5914,16 @@ if (cmlCtx && !chartCML) {
             const navDataset = {
                 label: 'Raw NAV',
                 data: sorted.map((h) => Number(h.assets)),
-                borderColor: '#3b82f6',
+                borderColor: '#ffab40',
                 fill: true,
-                backgroundColor: 'rgba(59,130,246,0.1)',
+                backgroundColor: 'rgba(255,171,64,0.08)',
                 tension: 0.1,
                 yAxisID: 'y'
             };
             const costDataset = {
                 label: 'Cost',
                 data: sorted.map((h) => Number(h.cost)),
-                borderColor: '#10b981',
+                borderColor: '#bfbfbf',
                 borderDash: [5, 5],
                 tension: 0.1,
                 yAxisID: 'y'
@@ -5942,8 +5942,8 @@ if (cmlCtx && !chartCML) {
             const drawdownDataset = {
                 label: 'Dietz Drawdown',
                 data: sorted.map((h) => drawdownByTs.get(navTrendParseDate(h.date)) ?? null),
-                borderColor: '#f59e0b',
-                backgroundColor: 'rgba(245,158,11,0.08)',
+                borderColor: '#73c8ff',
+                backgroundColor: 'rgba(115,200,255,0.08)',
                 borderDash: [4, 4],
                 fill: false,
                 tension: 0.1,
@@ -5992,8 +5992,8 @@ if (cmlCtx && !chartCML) {
                 {
                     label: 'Dietz 去趨勢偏離',
                     data: deviations,
-                    borderColor: '#22d3ee',
-                    backgroundColor: 'rgba(34,211,238,0.10)',
+                    borderColor: '#ffab40',
+                    backgroundColor: 'rgba(255,171,64,0.08)',
                     fill: true,
                     tension: 0.2,
                     pointRadius: 2,
@@ -6003,7 +6003,7 @@ if (cmlCtx && !chartCML) {
                 {
                     label: '相對 12M MA 的零偏離線',
                     data: zeroLine,
-                    borderColor: '#64748b',
+                    borderColor: '#777777',
                     borderDash: [6, 6],
                     fill: false,
                     tension: 0,
@@ -6021,8 +6021,8 @@ if (cmlCtx && !chartCML) {
                 {
                     label: 'Rolling 12M Excess Return',
                     data: rows.map((row) => row.excess12mPct),
-                    borderColor: '#a78bfa',
-                    backgroundColor: 'rgba(167,139,250,0.10)',
+                    borderColor: '#ffab40',
+                    backgroundColor: 'rgba(255,171,64,0.08)',
                     fill: true,
                     tension: 0.2,
                     pointRadius: 2,
@@ -6032,7 +6032,7 @@ if (cmlCtx && !chartCML) {
                 {
                     label: '零超額報酬線',
                     data: rows.map(() => 0),
-                    borderColor: '#64748b',
+                    borderColor: '#777777',
                     borderDash: [6, 6],
                     fill: false,
                     tension: 0,
