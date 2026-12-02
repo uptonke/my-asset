@@ -6,13 +6,14 @@ No public optimizer artifacts are changed by this module.
 from collections import Counter
 import json
 from pathlib import Path
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, ValidationError
 from econometrics_panel import build_panel,validate_panel,pit_training_rows
 from econometrics_diagnostics import build_diagnostics
 
 def validate_report(report):
     schema=Path(__file__).resolve().parents[1]/'schemas/econometrics/private_report.schema.json'
-    Draft202012Validator(json.loads(schema.read_text(encoding='utf-8'))).validate(report)
+    try:Draft202012Validator(json.loads(schema.read_text(encoding='utf-8'))).validate(report)
+    except ValidationError as exc:raise ValueError('Private econometrics schema: '+exc.message[:160]) from exc
     if report.get("version")!="1.1" or report.get("research_only") is not True:
         raise ValueError("Invalid econometrics report")
     for k in ("execution_permission","trade_signal_enabled","production_optimizer_enabled","official_expected_returns_enabled","model_promotion_enabled"):
@@ -53,7 +54,7 @@ def build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=
         "- NAV as of: "+panel["nav_as_of"],"- Frequency: Saturday decisions, Friday-or-earlier marks",
         "- Asset series: "+str(c["asset_count"]),"- Grid observations: "+str(c["observations"]),
         "- Balanced total-return dates (all retrospective assets): "+str(len(c["balanced_total_return_dates"])),
-        "- Certified historical PIT training rows: 0","- Diagnostic status counts: "+str(counts),
+        "- Original archived price observations: "+str(c["archived_price_observations"]),"- Certified historical PIT training rows: 0","- Diagnostic status counts: "+str(counts),
         "- Forecast / optimizer / execution permission: false","",
         "No price or current-feature imputation. No market vintage or universe certification. Portfolio series uses linked recorded Dietz returns, not price levels."])
     report={"version":"1.1","status":"RESEARCH_ONLY","research_only":True,"execution_permission":False,"trade_signal_enabled":False,
