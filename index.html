@@ -1416,25 +1416,47 @@
 <details v-if="e.cross_asset_summary" id="econ-cross-asset-summary" class="policy-history-item">
 <summary>1.1.1｜跨資產診斷總表</summary><p class="text-xs">固定單一簡單報酬規格；ACF lag1、Ljung–Box lag4、ARCH-LM lag4 各自跨標的 Holm 修正。排除同代號及幣別重複比較，ADF/KPSS 仍為描述性聯合判讀；不等於 Alpha。</p><div class="text-xs">比較數：ACF {{ e.cross_asset_summary.family_counts.acf1 }}｜LB {{ e.cross_asset_summary.family_counts.ljung_box4 }}｜ARCH {{ e.cross_asset_summary.family_counts.arch_lm4 }}</div>
 <div v-for="r in e.cross_asset_summary.rows" :key="r.asset_id" class="policy-history-item text-xs"><strong>{{ r.ticker }}｜{{ r.kind }}｜n={{ r.sample_size }}｜{{ r.status }}</strong><div>{{ r.series }}｜{{ r.sample_start || '—' }} ～ {{ r.sample_end || '—' }}｜{{ r.duplicate_identity?'同代號重複，不納入跨資產修正':(r.assessment || '—') }}</div><div>ADF p {{ r.adf_p?.toFixed(4) ?? '—' }}｜KPSS p {{ r.kpss_p?.toFixed(4) ?? '—' }}｜ACF1 {{ r.acf1?.toFixed(3) ?? '—' }}｜{{ r.lag1_direction }}</div><div>Holm p：ACF1 {{ r.acf1_holm?.toFixed(4) ?? '—' }}｜LB4 {{ r.ljung_box4_holm?.toFixed(4) ?? '—' }}｜ARCH4 {{ r.arch_lm4_holm?.toFixed(4) ?? '—' }}</div></div></details>
-<h4>1.1｜定態與序列相依診斷</h4>
+<h4>1.1.2｜定態與序列相依診斷</h4>
 <label class="policy-limit-row"><span>診斷序列</span><select v-model="econSelectedAsset"><option v-for="a in e.panel.assets" :key="a.asset_id" :value="a.asset_id">{{ a.ticker }} · {{ a.kind }} · {{ a.currency || '未驗證' }}</option></select></label>
 
 <details v-if="e.time_series_models" id="econ-time-series-models" class="policy-history-item">
-<summary>1.2｜AR / MA / ARMA / ARIMA｜{{ e.time_series_models.status }}</summary>
-<p class="text-xs">現行歷史版本回溯研究；至少 52 週訓練，最後 8 週逐週單步擴張視窗。固定模型，不依全樣本 ADF 或事後表現挑選參數。ARIMA(1,1,1) 對累積對數報酬指數差分、無漂移；其他模型使用對數週報酬。所有誤差換回簡單週報酬百分點。未完整覆蓋同一組 8 週的模型不提供比較指標。禁止正式預測、交易及 Optimizer。</p>
+<summary>1.2.1–1.2.2｜AR / MA / ARMA / ARIMA｜{{ e.time_series_models.status }}</summary>
+<p class="text-xs">現行歷史版本回溯研究；至少 52 週訓練，最後 8 週逐週單步擴張視窗。固定模型，不依全樣本 ADF 或事後表現挑選參數。ARIMA(d=1) 對累積對數報酬指數差分、無漂移；d=0 使用對數週報酬。ZERO 等同無漂移對數價格隨機漫步的點預測；RANDOM_WALK_DRIFT 為訓練平均對數報酬轉換。所有誤差換回簡單週報酬百分點。未完整覆蓋同一組 8 週的模型不提供比較指標。禁止正式預測、交易及 Optimizer。</p>
+<p v-if="e.time_series_models.revision" class="text-xs">估計規格 {{ Object.keys(e.time_series_models.orders).length }}｜基準 {{ e.time_series_models.baselines.join("、") }}｜95% 逐折歷史預測區間：條件高斯創新、已估計參數，不含完整參數不確定性；點預測為轉換後的對數中心，非偏誤修正算術期望。八折覆蓋率僅描述性，方向準確率包含精確零值的同號判定。</p>
 <div class="text-xs">序列 {{ e.time_series_models.rows.length }}｜研究完整 {{ e.time_series_models.status_counts.RESEARCH_ONLY || 0 }}｜樣本不足 {{ e.time_series_models.status_counts.INSUFFICIENT_DATA || 0 }}｜其他狀態逐列列示</div>
 <div v-for="r in e.time_series_models.rows.filter(x=>x.asset_id===econSelectedAsset)" :key="r.asset_id" class="policy-history-item">
 <strong>{{ r.ticker }}｜{{ r.status }}｜n={{ r.sample_size }}</strong>
 <div class="text-xs">{{ r.series }}｜{{ r.sample_start || '—' }} ～ {{ r.sample_end || '—' }}｜尾端缺失 {{ r.trailing_missing }}</div>
 <div v-if="r.training_stationarity" class="text-xs">最後折訓練 ADF p {{ r.training_stationarity.adf?.p_value?.toFixed(4) ?? '—' }}｜KPSS p {{ r.training_stationarity.kpss?.p_value?.toFixed(4) ?? '—' }}｜{{ r.training_stationarity.assessment }}</div>
 <div v-if="r.folds.length" class="text-xs">首次訓練 {{ r.folds[0].train_n }} 週｜驗證 {{ r.folds[0].target_date }} ～ {{ r.folds[r.folds.length-1].target_date }}</div>
+<details v-if="r.likelihood_comparisons?.length"><summary>末折同似然組 AIC / BIC 比較（不選模）</summary><div v-for="(g,i) in r.likelihood_comparisons" :key="i" class="text-xs policy-history-item"><strong>{{ g.group.target }}｜d={{ g.group.d }}｜trend={{ g.group.trend }}｜n={{ g.group.nobs_effective }}｜burn={{ g.group.burn }}</strong>
+<div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>模型</th><th>AIC</th><th>ΔAIC</th><th>BIC</th><th>ΔBIC</th></tr></thead><tbody><tr v-for="v in g.models" :key="v.name"><td>{{ v.name }}</td><td>{{ v.aic.toFixed(2) }}</td><td>{{ v.delta_aic.toFixed(2) }}</td><td>{{ v.bic.toFixed(2) }}</td><td>{{ v.delta_bic.toFixed(2) }}</td></tr></tbody></table></div></div><p class="text-xs">即使某候選未完成全部八折，末折成功仍可提供該組訓練似然比較；不能據此核准模型。</p></details>
+
 <div v-for="m in r.candidates" :key="m.name" class="policy-history-item text-xs">
 <strong>{{ m.name }}｜{{ m.status }}</strong>
 <div>MAE {{ m.metrics?.mae_pp?.toFixed(3) ?? '—' }} pp｜RMSE {{ m.metrics?.rmse_pp?.toFixed(3) ?? '—' }} pp｜相對零基準改善 {{ m.rmse_improvement_vs_zero_pct?.toFixed(2) ?? '—' }}%</div>
 <div v-if="m.last_fit">最後折收斂 {{ m.last_fit.converged }}｜AIC {{ m.last_fit.aic?.toFixed(2) ?? '—' }}｜BIC {{ m.last_fit.bic?.toFixed(2) ?? '—' }}（不同差分規格不可直接比較）</div>
 <div v-if="m.last_fit">殘差 LB4 p {{ m.last_fit.residual.ljung_box4_p?.toFixed(4) ?? '—' }}｜ARCH4 p {{ m.last_fit.residual.arch_lm4_p?.toFixed(4) ?? '—' }}</div>
+<div v-if="m.forecasts && m.metrics">
+<div>OOS R² vs ZERO {{ m.metrics.oos_r2_vs_zero?.toFixed(4) ?? '—' }}｜歷史平均 {{ m.metrics.oos_r2_vs_mean?.toFixed(4) ?? '—' }}｜漂移 {{ m.metrics.oos_r2_vs_drift?.toFixed(4) ?? '—' }}</div>
+<div>方向準確率 {{ m.metrics.directional_accuracy==null?'—':(100*m.metrics.directional_accuracy).toFixed(1)+'%' }}｜零預測／零實現 {{ m.metrics.zero_prediction_count }}/{{ m.metrics.zero_actual_count }}｜偏誤 {{ m.metrics.bias_pp?.toFixed(4) ?? '—' }} pp</div>
+<div>95% 區間有效 {{ m.metrics.interval_valid_folds }}/8｜覆蓋率 {{ m.metrics.interval_coverage_95==null?'—':(100*m.metrics.interval_coverage_95).toFixed(1)+'%' }}｜平均區間寬度 {{ m.metrics.interval_mean_width_pp?.toFixed(3) ?? '—' }} pp</div>
+</div>
+<div v-if="m.last_fit?.likelihood_group">似然組：{{ m.last_fit.likelihood_group.target }}｜d={{ m.last_fit.likelihood_group.d }}｜trend={{ m.last_fit.likelihood_group.trend }}｜n={{ m.last_fit.likelihood_group.nobs_effective }}｜burn={{ m.last_fit.likelihood_group.burn }}。僅同組可比。</div>
+<div v-if="m.last_fit?.ar_stationary_component!=null">AR 定態成分 {{ m.last_fit.ar_stationary_component }}｜MA 可逆 {{ m.last_fit.ma_invertible }}｜最小根模數 AR {{ m.last_fit.min_ar_root_modulus?.toFixed(4) ?? '—' }}／MA {{ m.last_fit.min_ma_root_modulus?.toFixed(4) ?? '—' }}</div>
+<div v-if="m.last_fit?.residual?.test_lag">殘差 lag {{ m.last_fit.residual.test_lag }}（model df {{ m.last_fit.residual.model_df }}）｜LB p {{ m.last_fit.residual.ljung_box_p?.toFixed(4) ?? '—' }}｜ARCH p {{ m.last_fit.residual.arch_lm_p?.toFixed(4) ?? '—' }}｜{{ m.last_fit.residual.status }}</div>
+<details v-if="m.parameter_stability"><summary>八折參數穩定性（樣本標準差）</summary>
+<div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>參數</th><th>首折</th><th>末折</th><th>最小</th><th>最大</th><th>SD</th></tr></thead><tbody><tr v-for="(v,k) in m.parameter_stability" :key="k"><td>{{ k }}</td><td>{{ v.first.toPrecision(5) }}</td><td>{{ v.last.toPrecision(5) }}</td><td>{{ v.min.toPrecision(5) }}</td><td>{{ v.max.toPrecision(5) }}</td><td>{{ v.std.toPrecision(5) }}</td></tr></tbody></table></div></details>
+<details v-if="m.forecasts?.length"><summary>歷史逐折預測及 95% 區間</summary>
+<template v-for="chart in [econForecastChart(r,m)]" :key="m.name"><svg v-if="chart.points.length" viewBox="0 0 330 150" width="100%" role="img" :aria-label="m.name+' historical forecast intervals'">
+<line x1="35" x2="310" :y1="chart.zero" :y2="chart.zero" stroke="#999" stroke-dasharray="3 3"/><text x="2" y="14" fill="#aaa" font-size="8">{{ (chart.high*100).toFixed(1) }}%</text><text x="2" y="121" fill="#aaa" font-size="8">{{ (chart.low*100).toFixed(1) }}%</text>
+<g v-for="p in chart.points" :key="p.date"><line v-if="p.lowerY!=null && p.upperY!=null" :x1="p.x" :x2="p.x" :y1="p.lowerY" :y2="p.upperY" stroke="#8196b0" stroke-width="5" opacity=".65"/><circle v-if="p.predictionY!=null" :cx="p.x" :cy="p.predictionY" r="3" fill="#ffab40"/><circle v-if="p.actualY!=null" :cx="p.x" :cy="p.actualY" r="3" fill="#75c7a5"/><text :x="p.x" y="141" fill="#aaa" text-anchor="middle" font-size="8">{{ p.date.slice(5) }}</text></g>
+</svg></template>
+<div class="text-xs">橙點：預測；綠點：實現；灰藍線：95% 預測區間。沒有預測或區間的折不補值。</div>
+<div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>目標</th><th>訓練截止</th><th>實現%</th><th>預測%</th><th>95%下限</th><th>95%上限</th><th>誤差pp</th></tr></thead><tbody><tr v-for="(f,i) in r.folds" :key="f.target_date"><td>{{ f.target_date }}</td><td>{{ f.train_end }}</td><td>{{ f.actual_return==null?'—':(f.actual_return*100).toFixed(3) }}</td><td>{{ m.forecasts[i]?.prediction==null?'—':(m.forecasts[i].prediction*100).toFixed(3) }}</td><td>{{ m.forecasts[i]?.interval_95?(m.forecasts[i].interval_95[0]*100).toFixed(3):'—' }}</td><td>{{ m.forecasts[i]?.interval_95?(m.forecasts[i].interval_95[1]*100).toFixed(3):'—' }}</td><td>{{ m.errors_pp[i]?.toFixed(3) ?? '—' }}</td></tr></tbody></table></div></details>
+
 <div v-for="f in m.failures" :key="f.target_date" class="text-amber-300">{{ f.target_date }}｜{{ f.reason }}</div>
-<details v-if="m.errors_pp.length"><summary>逐週誤差與訓練截止日</summary><div v-for="(f,i) in r.folds" :key="f.target_date">{{ f.train_end }} → {{ f.target_date }}｜{{ m.errors_pp[i]?.toFixed(3) ?? '—' }} pp</div></details>
+<details v-if="m.errors_pp.length && !m.forecasts"><summary>逐週誤差與訓練截止日</summary><div v-for="(f,i) in r.folds" :key="f.target_date">{{ f.train_end }} → {{ f.target_date }}｜{{ m.errors_pp[i]?.toFixed(3) ?? '—' }} pp</div></details>
 </div></div>
 <p v-if="!e.time_series_models.rows.some(x=>x.asset_id===econSelectedAsset)" class="text-xs">此序列為重複身分，或未納入固定規格。</p>
 </details>
@@ -1459,6 +1481,8 @@
 <p v-if="!e.volatility_models.rows.some(x=>x.asset_id===econSelectedAsset)" class="text-xs">重複身分或未納入固定規格。</p>
 </details>
 <p class="text-xs">至少 {{ e.diagnostics.minimum_sample }} 個連續週觀測；ADF / KPSS 為不同虛無假設。資產價格是現行版本的歷史報價，不是原時點發布版本。投組僅檢定 Dietz 報酬，不檢定有入出金的 NAV 水準。</p>
+<label class="policy-limit-row"><span>圖表 lag 顯示上限（週）</span><select v-model.number="econDiagnosticLag"><option v-for="n in [4,8,12,16,20,24]" :key="n" :value="n">{{ n }}</option></select></label>
+<p class="text-xs">計算 lag：{{ e.diagnostics.requested_lags?.join('、') || '舊版設定' }}。圖表範圍僅改變顯示，不重算 Holm 修正；有效 lag 受樣本限制。修改 config/econometrics_diagnostics.json 並重跑私人報告可調整計算規格。</p>
 <details v-for="r in e.diagnostics.series.filter(x=>x.asset_id===econSelectedAsset)" :key="r.series" class="policy-history-item">
 <summary>{{ r.series }}｜n={{ r.sample_size }}｜{{ r.status }}</summary>
 <div class="text-xs">{{ r.sample.start || '—' }} ～ {{ r.sample.end || '—' }}｜觀測 {{ r.sample.observations }}｜缺失 {{ r.sample.missing }}｜尾端缺失 {{ r.sample.trailing_missing }}｜{{ r.quality }}</div>
@@ -1469,7 +1493,7 @@
 <template v-if="t[k]">{{ k.toUpperCase() }}｜stat {{ t[k].statistic?.toFixed(4) }}｜p {{ t[k].p_value?.toFixed(5) }}{{ t[k].p_value_table_bound?'（表格界限）':'' }}｜lag {{ t[k].lag_order }}｜n {{ t[k].effective_sample }}<div>臨界值 <span v-for="(v,level) in t[k].critical_values" :key="level">{{ level }}: {{ v.toFixed(4) }}；</span></div><div v-for="warning in t[k].warnings" :key="warning" class="text-amber-300">{{ warning }}</div></template>
 </div><div v-if="t.reason">{{ t.reason }}</div></div>
 <template v-if="r.dependence">
-<div class="text-xs">自相關及異質變異數｜{{ r.dependence.status }}｜Holm 多重檢定修正；原報酬去均值，非估計模型殘差。</div>
+<div class="text-xs">有效檢定 lag {{ r.dependence.effective_lags?.join("、") || "—" }}｜自相關及異質變異數｜{{ r.dependence.status }}｜Holm 多重檢定修正；原報酬去均值，非估計模型殘差。</div>
 <div v-if="r.dependence.reason" class="text-xs text-amber-300">{{ r.dependence.reason }}</div>
 <div v-for="kind in ['acf','pacf']" :key="kind" class="policy-history-item">
 <strong>{{ kind.toUpperCase() }}</strong>
@@ -1477,13 +1501,13 @@
 <line x1="10" y1="50" x2="310" y2="50" stroke="#777" stroke-width="1"/>
 <line x1="10" x2="310" :y1="50-40*r.dependence[kind][0].white_noise_band" :y2="50-40*r.dependence[kind][0].white_noise_band" stroke="#888" stroke-dasharray="3 3"/>
 <line x1="10" x2="310" :y1="50+40*r.dependence[kind][0].white_noise_band" :y2="50+40*r.dependence[kind][0].white_noise_band" stroke="#888" stroke-dasharray="3 3"/>
-<template v-for="(v,i) in r.dependence[kind]" :key="v.lag">
-<line :x1="20+i*280/Math.max(1,r.dependence[kind].length-1)" :x2="20+i*280/Math.max(1,r.dependence[kind].length-1)" y1="50" :y2="50-40*v.coefficient" :stroke="v.significant_holm?'#ffab40':'#999'" stroke-width="3"/>
-<text :x="20+i*280/Math.max(1,r.dependence[kind].length-1)" y="105" fill="#aaa" text-anchor="middle" font-size="8">{{ v.lag }}</text>
+<template v-for="(v,i) in r.dependence[kind].filter(x=>x.lag<=econDiagnosticLag)" :key="v.lag">
+<line :x1="20+i*280/Math.max(1,Math.min(econDiagnosticLag,r.dependence[kind].length)-1)" :x2="20+i*280/Math.max(1,Math.min(econDiagnosticLag,r.dependence[kind].length)-1)" y1="50" :y2="50-40*v.coefficient" :stroke="v.significant_holm?'#ffab40':'#999'" stroke-width="3"/>
+<text v-if="econDiagnosticLag<=12 || v.lag===1 || v.lag%4===0" :x="20+i*280/Math.max(1,Math.min(econDiagnosticLag,r.dependence[kind].length)-1)" y="105" fill="#aaa" text-anchor="middle" font-size="8">{{ v.lag }}</text>
 </template>
 </svg>
 <div class="text-xs">虛線為未調整白噪音近似區間；橙色為 Holm 修正後顯著。</div>
-<div v-for="v in r.dependence[kind] || []" :key="v.lag" class="text-xs">lag {{ v.lag }}｜{{ v.coefficient.toFixed(4) }}｜Holm p {{ v.p_value_holm?.toFixed(5) ?? '—' }}</div>
+<div v-for="v in (r.dependence[kind] || []).filter(x=>x.lag<=econDiagnosticLag)" :key="v.lag" class="text-xs">lag {{ v.lag }}｜{{ v.coefficient.toFixed(4) }}｜Holm p {{ v.p_value_holm?.toFixed(5) ?? '—' }}</div>
 </div>
 <div v-for="kind in ['ljung_box','arch_lm']" :key="kind" class="policy-history-item text-xs"><strong>{{ kind==='ljung_box'?'Ljung–Box':'ARCH-LM' }}</strong><div v-for="v in r.dependence[kind] || []" :key="v.lag">lag {{ v.lag }}｜stat {{ v.statistic.toFixed(4) }}｜p {{ v.p_value.toFixed(5) }}｜Holm p {{ v.p_value_holm?.toFixed(5) ?? '—' }}</div></div>
 </template>
@@ -8570,7 +8594,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-storage-v132"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v122"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>

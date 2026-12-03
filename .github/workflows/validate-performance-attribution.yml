@@ -21,6 +21,7 @@ on:
       - 'scripts/performance_decision_attribution.py'
       - 'scripts/performance_production_diagnostics.py'
       - 'scripts/econometrics_*.py'
+      - 'config/econometrics_diagnostics.json'
       - 'sql/econometrics_market_vintages_v103.sql'
       - 'tests/test_econometrics_archive_v103.sql'
       - 'tests/test_econometrics_v11.py'
@@ -97,6 +98,7 @@ on:
       - 'tests/test_performance_semantics.mjs'
   pull_request:
     paths:
+      - 'config/econometrics_diagnostics.json'
       - 'scripts/**'
       - 'tests/**'
       - 'sql/**'

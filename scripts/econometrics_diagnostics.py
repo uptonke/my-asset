@@ -15,7 +15,7 @@ from econometrics_panel import COLUMNS,validate_panel
 
 VERSION="1.1"
 DEFAULT_MIN=52
-DEFAULT_LAGS=(1,2,4,8,12)
+DEFAULT_LAGS=(1,2,4,8,12,16,20,24)
 ALPHA=.05
 
 def last_contiguous(rows,field):
@@ -100,10 +100,15 @@ def dependence(x,lags):
     except Exception as e:out.update(status="DIAGNOSTIC_FAILED",reason=str(e)[:180])
     return out
 
+def validate_lag_config(lags):
+    if not isinstance(lags,(list,tuple)) or not lags or any(type(l) is not int or not 1<=l<=24 for l in lags):
+        raise ValueError("Invalid diagnostic lag configuration")
+    return tuple(sorted(set(lags)))
+
 def diagnose_series(x,*,is_return,min_sample=DEFAULT_MIN,lags=DEFAULT_LAGS):
     x=np.asarray(x,dtype=float)
-    lags=tuple(sorted(set(int(l) for l in lags)))
-    if not lags or min(lags)<1 or max(lags)>24 or min_sample<30:raise ValueError("Invalid diagnostic configuration")
+    lags=validate_lag_config(lags)
+    if type(min_sample) is not int or min_sample<30:raise ValueError("Invalid diagnostic configuration")
     out={"status":"INSUFFICIENT_DATA","sample_size":len(x),"minimum_required":min_sample,"stationarity":[],"dependence":None}
     if len(x)<min_sample:return out
     if not np.isfinite(x).all() or np.ptp(x)<=1e-12:
@@ -117,6 +122,8 @@ def diagnose_series(x,*,is_return,min_sample=DEFAULT_MIN,lags=DEFAULT_LAGS):
 
 def build_diagnostics(panel,*,min_sample=DEFAULT_MIN,lags=DEFAULT_LAGS):
     validate_panel(panel)
+    lags=validate_lag_config(lags)
+    if not {1,4}.issubset(lags):raise ValueError("Cross-asset diagnostic requires fixed lags 1 and 4")
     by=defaultdict(list)
     for v in panel["rows"]:
         r=dict(zip(COLUMNS,v));by[r["asset_id"]].append(r)
@@ -147,10 +154,48 @@ def build_diagnostics(panel,*,min_sample=DEFAULT_MIN,lags=DEFAULT_LAGS):
             results.append({"asset_id":a["asset_id"],"ticker":a["ticker"],"kind":kind,"series":label,"source_field":field,
                             "sample":sample,"quality":"RETROSPECTIVE_CURRENT_VINTAGE" if kind!="portfolio" else "RECORDED_DIETZ_RETROSPECTIVE",
                             **report})
-    return {"version":VERSION,"status":"RESEARCH_ONLY" if any(r["status"]=="RESEARCH_ONLY" for r in results) else "PARTIAL" if any(r["status"]=="PARTIAL" for r in results) else "INSUFFICIENT_DATA",
+    return {"version":VERSION,"revision":"1.1.2","status":"RESEARCH_ONLY" if any(r["status"]=="RESEARCH_ONLY" for r in results) else "PARTIAL" if any(r["status"]=="PARTIAL" for r in results) else "INSUFFICIENT_DATA",
             "research_only":True,"execution_permission":False,"minimum_sample":min_sample,"alpha":ALPHA,"requested_lags":list(lags),
             "series":results,"notes":["Weekly, most recent contiguous block per transform, with trailing missing observations disclosed. No interpolation; actual portfolio uses recorded Dietz returns, not NAV levels distorted by external flows.",
             "ADF null unit root; KPSS null stationarity. Predeclared c (intercept) for returns; c and ct (intercept+trend) for levels. ADF lag AIC with capped search; KPSS auto bandwidth; KPSS p-value may be a table bound.",
             "Joint raw 5% decisions are descriptive, not a cross-asset discovery procedure. Holm correction within each ACF, PACF, Ljung-Box and ARCH-LM family for each series. ACF/PACF normal white-noise p-values are approximate; not robust to all heteroskedasticity.",
             "Positive/negative autocorrelation is a potential persistence/reversal diagnostic, not a trading signal or return forecast. Ljung-Box and ARCH-LM use demeaned observed returns; fitted-residual tests belong to later modeling.",
             "No certified historical vintage or investable universe. No model approval, no forecast, no optimizer use."]}
+
+
+def validate_diagnostics(value,panel):
+    """Bind diagnostic configuration, coverage and test-lag families to the panel."""
+    if value.get("revision")!="1.1.2" or value["research_only"] is not True or value["execution_permission"] is not False or value["alpha"]!=ALPHA:
+        raise ValueError("Invalid diagnostic contract")
+    lags=validate_lag_config(value["requested_lags"])
+    minimum=value["minimum_sample"]
+    if list(lags)!=value["requested_lags"] or not {1,4}.issubset(lags) or type(minimum) is not int or minimum<30:
+        raise ValueError("Invalid diagnostic configuration")
+    rows=defaultdict(list)
+    for row in panel["rows"]:
+        r=dict(zip(COLUMNS,row));rows[r["asset_id"]].append(r)
+    for r in value["series"]:
+        x,sample=last_contiguous(sorted(rows[r["asset_id"]],key=lambda v:v["timestamp"]),r["source_field"])
+        if r["sample"]!=sample or r["sample_size"]!=len(x) or r["minimum_required"]!=minimum:
+            raise ValueError("Diagnostic sample mismatch")
+        dep=r["dependence"]
+        if dep is None:continue
+        n=len(x)
+        chosen=[l for l in lags if l<=min(max(lags),n//5,n//2-1)]
+        if dep["sample_size"]!=n or dep["requested_lags"]!=list(lags) or dep["effective_lags"]!=chosen:
+            raise ValueError("Diagnostic lag mismatch")
+        if dep["status"]!="RESEARCH_ONLY":continue
+        for family in ("acf","pacf","ljung_box","arch_lm"):
+            values=dep[family]
+            expected=list(range(1,max(chosen)+1)) if family in ("acf","pacf") and chosen else chosen
+            if [v["lag"] for v in values]!=expected:raise ValueError("Diagnostic test family mismatch")
+            if any(not 0<=v["p_value"]<=1 for v in values):raise ValueError("Invalid diagnostic p-value")
+            adjusted=holm([{"p_value":v["p_value"]} for v in values])
+            for a,b in zip(values,adjusted):
+                if a["p_value_holm"]!=b["p_value_holm"] or a["significant_holm"]!=b["significant_holm"]:
+                    raise ValueError("Diagnostic Holm mismatch")
+                if family in ("acf","pacf"):
+                    if not math.isfinite(a["coefficient"]) or a["white_noise_band"]!=float(norm.ppf(.975)/math.sqrt(n)):
+                        raise ValueError("Invalid correlation chart")
+                elif not math.isfinite(a["statistic"]):raise ValueError("Invalid test statistic")
+    return True

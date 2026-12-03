@@ -4,7 +4,7 @@ import math
 import warnings
 import numpy as np
 from scipy.stats import chi2
-from econometrics_models import NAMES as RETURN_NAMES
+from econometrics_models import NAMES as RETURN_NAMES,BASELINES as RETURN_BASELINES
 from econometrics_volatility import NAMES as VOL_NAMES
 from econometrics_panel_regression import make_sample,FEATURES,MIN_ENTITIES,MIN_DATES,finite
 from econometrics_panel import COLUMNS
@@ -20,10 +20,10 @@ def envelope(version,status="RESEARCH_ONLY"):
 
 def model_outliers(panel,returns,vol):
     groups=[]
-    for family,names,metric in ((returns,RETURN_NAMES,"rmse_pp"),(vol,VOL_NAMES,"qlike")):
+    for family,names,metric,baselines in ((returns,RETURN_NAMES,"rmse_pp",RETURN_BASELINES),(vol,VOL_NAMES,"qlike",VOL_NAMES[:2])):
         latest=panel["timestamps"][-8:]
-        for name in names[2:]:
-            for base in names[:2]:
+        for name in names[len(baselines):]:
+            for base in baselines:
                 by=defaultdict(list)
                 for row in family["rows"]:
                     if [f["target_date"] for f in row["folds"]]!=latest:continue

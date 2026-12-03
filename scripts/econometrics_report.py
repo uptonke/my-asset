@@ -8,9 +8,9 @@ import json
 from pathlib import Path
 from jsonschema import Draft202012Validator, ValidationError
 from econometrics_panel import build_panel,validate_panel,pit_training_rows
-from econometrics_diagnostics import build_diagnostics
+from econometrics_diagnostics import build_diagnostics,validate_diagnostics
 from econometrics_extensions import align_benchmark_history,panel_cohorts,cross_asset_summary
-from econometrics_models import build_models,validate_models
+from econometrics_models import build_models,validate_models,interval_phase_status
 from econometrics_volatility import build_volatility,validate_volatility
 from econometrics_validation_dashboard import build_dashboard,validate_dashboard
 from econometrics_panel_regression import build_regression,validate_regression
@@ -30,6 +30,8 @@ def validate_report(report):
         if report.get(k) is not False:raise ValueError("Unsafe econometrics flag: "+k)
     validate_panel(report["panel"])
     diag=report["diagnostics"]
+    validate_diagnostics(diag,report["panel"])
+    if report["phases"]["1.1.2"]!=diag["status"]:raise ValueError("Diagnostic revision phase mismatch")
     if diag.get("research_only") is not True or diag.get("execution_permission") is not False:raise ValueError("Unsafe diagnostic contract")
     ids={a["asset_id"] for a in report["panel"]["assets"]}
     keys=set()
@@ -47,7 +49,7 @@ def validate_report(report):
     validate_audit(report["pit_evidence_audit"],report["panel"])
     if report["phases"]["1.0.4"]!="PARTIAL":raise ValueError("PIT certification remains blocked")
     validate_models(report['time_series_models'],report['panel'],report['cross_asset_summary'])
-    if report['phases']['1.2']!=report['time_series_models']['status']:raise ValueError('Model phase mismatch')
+    if report['phases']['1.2']!=report['time_series_models']['status'] or report['phases']['1.2.1']!=report['time_series_models']['status'] or report['phases']['1.2.2']!=interval_phase_status(report['time_series_models']):raise ValueError('Model phase mismatch')
     validate_volatility(report['volatility_models'],report['panel'],report['cross_asset_summary'])
     if report['phases']['1.3']!=report['volatility_models']['status']:raise ValueError('Volatility phase mismatch')
     validate_dashboard(report['model_validation_dashboard'],report['panel'],report['time_series_models'],report['volatility_models'])
@@ -63,7 +65,7 @@ def validate_report(report):
     if report["phases"]["1.5"]!="PARTIAL":raise ValueError("Certified validation remains blocked")
     return True
 
-def build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=208,observed_at=None,min_sample=52):
+def build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=208,observed_at=None,min_sample=52,diagnostic_lags=None):
     research_bmarket,alignment=align_benchmark_history(market,bmarket,governance)
     panel=build_panel(nav,raw_tx,adjusted,market,research_bmarket,governance,captured,weeks=weeks,observed_at=observed_at)
     for a in panel["assets"]:
@@ -71,7 +73,10 @@ def build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=
             row=next((r for r in alignment["rows"] if r["bucket"]==a["bucket"]),{})
             if row.get("status")=="REUSED_FULL_ASSET_SERIES":a["source"]="whole verified asset series: "+str(row.get("source_ticker"))
     cohorts=panel_cohorts(panel)
-    diag=build_diagnostics(panel,min_sample=min_sample)
+    if diagnostic_lags is None:
+        config=Path(__file__).resolve().parents[1]/"config/econometrics_diagnostics.json"
+        diagnostic_lags=json.loads(config.read_text(encoding="utf-8"))["lags"]
+    diag=build_diagnostics(panel,min_sample=min_sample,lags=diagnostic_lags)
     cross=cross_asset_summary(panel,diag)
     models=build_models(panel,cross)
     volatility=build_volatility(panel,cross)
@@ -102,7 +107,7 @@ def build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=
         "- Asset series: "+str(c["asset_count"]),"- Grid observations: "+str(c["observations"]),
         "- Balanced total-return dates (all retrospective assets): "+str(len(c["balanced_total_return_dates"])),
         "- Original archived price observations: "+str(c["archived_price_observations"]),"- Certified historical PIT training rows: 0","- Diagnostic status counts: "+str(counts),
-        "- Retrospective model status counts: "+str(models["status_counts"]),"- Retrospective volatility status counts: "+str(volatility["status_counts"]),"- Panel regression status: "+regression["status"],"- Panel complete-case observations: "+str(regression["sample"]["observations"]),"- Covariance diagnostics: "+cov["status"],"- Mundlak: "+cre["status"],"- Panel robustness: "+robustness["status"],"- Retrospective walk-forward: "+walk["status"],"- Matched loss tests: "+loss_tests["status"],"- Hypothetical economic sensitivity: "+economic["status"],"- Forecast / optimizer / execution permission: false","",
+        "- Diagnostics revision: 1.1.2; configured lags: "+str(diag["requested_lags"]),"- Time-series revision: 1.2.2; complete candidate grid: "+str(len(models["orders"])),"- Prediction interval phase: "+interval_phase_status(models),"- Retrospective model status counts: "+str(models["status_counts"]),"- Retrospective volatility status counts: "+str(volatility["status_counts"]),"- Panel regression status: "+regression["status"],"- Panel complete-case observations: "+str(regression["sample"]["observations"]),"- Covariance diagnostics: "+cov["status"],"- Mundlak: "+cre["status"],"- Panel robustness: "+robustness["status"],"- Retrospective walk-forward: "+walk["status"],"- Matched loss tests: "+loss_tests["status"],"- Hypothetical economic sensitivity: "+economic["status"],"- Forecast / optimizer / execution permission: false","",
         "No price or current-feature imputation. No market vintage or universe certification. Portfolio series uses linked recorded Dietz returns, not price levels."])
     report={"version":"1.5.3","status":"RESEARCH_ONLY","research_only":True,"execution_permission":False,"trade_signal_enabled":False,
             "production_optimizer_enabled":False,"official_expected_returns_enabled":False,"model_promotion_enabled":False,
@@ -110,6 +115,6 @@ def build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=
             "benchmark_alignment":alignment,"panel_cohorts":cohorts,"cross_asset_summary":cross,"time_series_models":models,"volatility_models":volatility,"model_validation_dashboard":dashboard,"panel_regression":regression,"model_failure_diagnostics":outliers,"panel_covariance_diagnostics":cov,"panel_mundlak":cre,"panel_robustness":robustness,"mundlak_sensitivity":mundlak,"walkforward":walk,"walkforward_loss_tests":loss_tests,"economic_validation":economic,
             "pit_evidence_audit":blank_pit_audit(panel),
             "vintage_archive":{"version":"1.0.3","status":"NOT_ATTEMPTED","execution_permission":False,"historical_universe_certified":False,"historical_pit_training_rows":0},
-            "phases":{"1.0":"PARTIAL","1.0.1":"RESEARCH_ONLY","1.0.2":"RESEARCH_ONLY","1.0.3":"NOT_ATTEMPTED","1.0.4":"PARTIAL","1.1":diag["status"],"1.1.1":"RESEARCH_ONLY","1.2":models["status"],"1.3":volatility["status"],"1.3.3":dashboard["status"],"1.3.4":outliers["status"],"1.4":regression["status"],"1.4.1":cov["status"],"1.4.2":cre["status"],"1.4.3":robustness["status"],"1.4.4":mundlak["status"],"1.5":"PARTIAL","1.5.1":walk["status"],"1.5.2":loss_tests["status"],"1.5.3":economic["status"],"1.6":"PARTIAL"}}
+            "phases":{"1.0":"PARTIAL","1.0.1":"RESEARCH_ONLY","1.0.2":"RESEARCH_ONLY","1.0.3":"NOT_ATTEMPTED","1.0.4":"PARTIAL","1.1":diag["status"],"1.1.1":"RESEARCH_ONLY","1.1.2":diag["status"],"1.2":models["status"],"1.2.1":models["status"],"1.2.2":interval_phase_status(models),"1.3":volatility["status"],"1.3.3":dashboard["status"],"1.3.4":outliers["status"],"1.4":regression["status"],"1.4.1":cov["status"],"1.4.2":cre["status"],"1.4.3":robustness["status"],"1.4.4":mundlak["status"],"1.5":"PARTIAL","1.5.1":walk["status"],"1.5.2":loss_tests["status"],"1.5.3":economic["status"],"1.6":"PARTIAL"}}
     validate_report(report)
     return report
