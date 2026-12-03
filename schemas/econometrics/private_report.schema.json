@@ -33,7 +33,8 @@
     "walkforward_loss_tests",
     "economic_validation",
     "pit_evidence_audit",
-    "advanced_volatility"
+    "advanced_volatility",
+    "runtime_reuse"
   ],
   "properties": {
     "version": {
@@ -1687,6 +1688,31 @@
           "type": "array",
           "items": {
             "type": "string"
+          }
+        }
+      }
+    },
+    "runtime_reuse": {
+      "type": "object",
+      "required": [
+        "revision",
+        "source_signature",
+        "series_fingerprints"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "revision": {
+          "const": "PERF_4_EXACT_SERIES_V1"
+        },
+        "source_signature": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "series_fingerprints": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
           }
         }
       }
