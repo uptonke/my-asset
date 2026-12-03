@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portfolio Terminal · Econometrics 1.5.3</title>
+    <title>Portfolio Terminal · Econometrics 1.5.6</title>
 
     <link rel="stylesheet" href="assets/css/tailwind-built.css">
 
@@ -74,7 +74,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <h1 class="terminal-brand-name">Portfolio Terminal</h1>
-                        <span class="terminal-version">Econometrics 1.5.3</span>
+                        <span class="terminal-version">Econometrics 1.5.6</span>
                         <i v-if="isDbSyncing" class="fas fa-cloud-upload-alt animate-bounce text-blue-400 text-sm" title="雲端同步中"></i>
                     </div>
                     <p class="terminal-brand-subtitle">PORTFOLIO MANAGEMENT · TWD</p>
@@ -1386,7 +1386,7 @@
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ performanceAttribution?.generated_at || '—' }}</div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
                         <details id="financial-econometrics-v11" class="production-diagnostic policy-console" @toggle="loadEconometricsDetail($event)">
-<summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0.1–1.5.3</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
+<summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0.1–1.5.6</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
 <div v-if="econDisplayReport?.panel" class="research-module-body space-y-3">
 <template v-for="e in [econDisplayReport]" :key="e.version">
 <div class="management-notice">RESEARCH_ONLY｜供應商歷史版本未核證；無正式歷史可投資全集。禁止預測模型晉級、交易訊號及 Optimizer 使用。</div>
@@ -1686,6 +1686,34 @@
 <details v-for="r in p.simulations.filter(x=>x.cost_multiplier===mult)" :key="r.method"><summary>{{ r.method }}｜逐折核對</summary><div v-for="f in r.folds" :key="f.execution_date" class="text-xs">{{ f.signal_date }} → {{ f.execution_date }} → {{ f.target_date }}｜{{ f.status }}｜替代 {{ f.fallback_assets }}｜換手 {{ (100*f.turnover).toFixed(2) }}%｜實際半總成交 {{ (100*f.actual_half_gross_traded).toFixed(2) }}%｜成本 {{ (100*f.cost_fraction).toFixed(3) }}%｜淨報酬 {{ (100*f.net_return).toFixed(3) }}%</div></details>
 </div><p class="text-xs">GARCH 失敗採固定 EWMA 替代；所需風險值仍缺失則維持權重。缺少持有報酬或初始執行報價則阻擋完整比較。25週研究非實際成交或正式配置驗證。1.5 整體維持 PARTIAL。</p>
 </template></details>
+<template v-if="e.panel_oos"><template v-for="p in [e.panel_oos]" :key="p.revision">
+<p class="text-xs">固定三項特徵及1／4／12週目標；所有訓練標籤在估計起始日前至少一週成熟。未來標籤僅用於評分；現行版本回溯非核證 PIT，兩種驗證期間重疊。</p>
+<details v-for="section in [p.holdout,p.walkforward]" :key="section.version" :id="section.version==='1.5.4'?'econ-panel-holdout':'econ-panel-purged'" class="policy-history-item">
+<summary>{{ section.version }}｜{{ section.version==='1.5.4'?'固定面板樣本外留出集':'Purged Walk-forward 面板驗證' }}｜{{ section.status }}</summary>
+<div class="text-xs">{{ section.protocol }}｜起始週 {{ section.target_origins.length }}｜{{ section.target_origins[0] || '—' }} ～ {{ section.target_origins.at(-1) || '—' }}｜有效估計折 {{ section.valid_folds }}/{{ section.scheduled_folds }}</div>
+<p class="text-xs">零報酬與訓練均值基準；Pooled OLS、Entity FE、Fama–MacBeth。共同標籤及有效預測交集；每週至少10個資產、至少26週才報整體分數。HAC 4／4／11，18項 Holm 修正。</p>
+<div v-for="h in section.horizons" :key="h.weeks" class="policy-history-item text-xs">
+<strong>{{ h.weeks }}週｜{{ h.status }}｜有效週 {{ h.matched_origins }}/{{ h.scheduled_origins }}｜共同觀測 {{ h.matched_observations }}</strong>
+<div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>模型</th><th>RMSE %</th><th>MAE %</th><th>OOS R²</th><th>IC</th><th>Rank IC</th><th>IC／Rank IC 週</th><th>p</th><th>Holm p</th></tr></thead><tbody>
+<tr v-for="m in h.scores" :key="m.name"><td>{{ m.name }}</td><td>{{ m.rmse==null?'—':(100*m.rmse).toFixed(3) }}</td><td>{{ m.mae==null?'—':(100*m.mae).toFixed(3) }}</td><td>{{ m.oos_r2_vs_train_mean==null?'—':(100*m.oos_r2_vs_train_mean).toFixed(3)+'%' }}</td><td>{{ m.ic?.toFixed(4) ?? '—' }}</td><td>{{ m.rank_ic?.toFixed(4) ?? '—' }}</td><td>{{ m.ic_dates }}/{{ m.rank_ic_dates }}</td><td>{{ h.loss_tests.find(x=>x.model===m.name)?.p_value?.toPrecision(4) ?? '—' }}</td><td>{{ h.loss_tests.find(x=>x.model===m.name)?.p_value_holm?.toPrecision(4) ?? '—' }}</td></tr>
+</tbody></table></div>
+<div v-for="t in h.loss_tests" :key="t.model">{{ t.model }}｜HAC lag {{ t.hac_lag }}｜{{ t.inference_status }}｜基準減模型 MSE（pp²） {{ t.coefficient==null?'—':(10000*t.coefficient).toPrecision(5) }}｜z {{ t.statistic?.toFixed(3) ?? '—' }}</div>
+</div>
+<details><summary>逐折訓練與排除區間</summary><div v-for="f in section.folds" :key="f.fit_origin" class="policy-history-item text-xs">
+<div><strong>{{ f.fit_origin }}｜{{ f.status }}</strong>｜測試 {{ f.test_start }} ～ {{ f.test_end }}</div>
+<div>訓練起始週 {{ f.train_start || '—' }} ～ {{ f.train_end || '—' }}｜最後訓練標籤終日 {{ f.last_train_label_end || '—' }}｜成熟截止 {{ f.label_cutoff || '—' }}｜最晚允許訓練起始日 {{ f.max_train_origin || '—' }}｜排除起始週 {{ f.purged_origin_count }}</div>
+<div>訓練週 {{ f.train_dates }}｜資料列 {{ f.train_rows }}｜資產 {{ f.train_entities.length }}｜{{ f.models.map(m=>m.name+': '+m.status).join('；') }}</div>
+<details v-for="o in f.origins" :key="o.feature_date"><summary>{{ o.feature_date }}｜{{ o.regime.name }}｜有特徵 {{ o.feature_entities }}｜預測 {{ o.predicted_entities }}｜匹配 {{ o.matched_entities }}</summary>
+<div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>資產</th><th>實現1／4／12週 %</th><th v-for="m in p.models" :key="m">{{ m }}</th></tr></thead><tbody><tr v-for="r in o.rows" :key="r.asset_id"><td>{{ r.asset_id }}</td><td>{{ r.actual?.map(v=>(100*v).toFixed(2)).join(' / ') ?? '—' }}</td><td v-for="(v,i) in r.predictions" :key="i">{{ v.map(q=>q==null?'—':(100*q).toFixed(2)).join(' / ') }}</td></tr></tbody></table></div></details>
+</div></details></details>
+<details id="econ-panel-regime" class="policy-history-item">
+<summary>1.5.6｜Regime-dependent Validation｜{{ p.regime.status }}</summary>
+<p class="text-xs">同一組 Purged Walk-forward 預測；僅使用當時過去26週全球股權基準 TWD 報酬。累積報酬正負區分 UP／DOWN，固定年化波動率20%區分 LOW／HIGH。每組至少12個有效週，未知狀態不補值；不重新估計模型，不提供分組顯著性。</p>
+<div v-for="g in p.regime.groups" :key="g.name" class="policy-history-item text-xs"><strong>{{ g.name }}｜{{ g.status }}｜排定週 {{ g.scheduled_origins }}</strong>
+<div v-for="h in g.horizons" :key="h.weeks"><div>{{ h.weeks }}週｜{{ h.status }}｜有效週 {{ h.matched_origins }}/{{ h.scheduled_origins }}｜觀測 {{ h.matched_observations }}</div>
+<div v-if="h.status==='RESEARCH_ONLY'" class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>模型</th><th>RMSE %</th><th>MAE %</th><th>OOS R²</th><th>IC</th><th>Rank IC</th></tr></thead><tbody><tr v-for="m in h.scores" :key="m.name"><td>{{ m.name }}</td><td>{{ m.rmse==null?'—':(100*m.rmse).toFixed(3) }}</td><td>{{ m.mae==null?'—':(100*m.mae).toFixed(3) }}</td><td>{{ m.oos_r2_vs_train_mean==null?'—':(100*m.oos_r2_vs_train_mean).toFixed(3)+'%' }}</td><td>{{ m.ic?.toFixed(4) ?? '—' }}</td><td>{{ m.rank_ic?.toFixed(4) ?? '—' }}</td></tr></tbody></table></div>
+</div></div></details>
+</template></template>
 <h4>研究治理</h4>
 <div class="text-xs">核證 PIT 訓練列 {{ e.governance.historical_pit_training_rows }}｜{{ e.governance.approval_status }}｜預測權限 {{ e.governance.forecast_permission ? 'ENABLED' : 'BLOCKED' }}</div>
 <div v-for="reason in e.governance.blocking_reasons" :key="reason" class="text-xs text-amber-300">{{ reason }}</div>
