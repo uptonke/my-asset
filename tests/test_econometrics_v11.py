@@ -141,6 +141,11 @@ class EconometricsPanelTests(unittest.TestCase):
         json.dumps(r,allow_nan=False)
         self.assertEqual(r["phases"]["1.2"],"INSUFFICIENT_DATA")
         self.assertFalse(r["time_series_models"]["forecast_permission"])
+        self.assertEqual(r["phases"]["1.3"],"INSUFFICIENT_DATA")
+        self.assertFalse(r["volatility_models"]["forecast_permission"])
+        forged=copy.deepcopy(r)
+        forged["volatility_models"]["rows"][0]["sample_size"]+=1
+        with self.assertRaises(ValueError):validate_report(forged)
         self.assertTrue(all(x["status"]=="INSUFFICIENT_DATA" for x in r["diagnostics"]["series"]))
         forged=copy.deepcopy(r)
         forged["time_series_models"]["rows"][0]["sample_size"]+=1
@@ -226,5 +231,46 @@ class EconometricsModelTests(unittest.TestCase):
             json.dumps(diag,allow_nan=False)
         self.assertEqual(diag["order"],[1,1,1])
         self.assertEqual(diag["trend"],"n")
+
+
+class EconometricsVolatilityTests(unittest.TestCase):
+    def test_same_origins_and_loss_metrics(self):
+        from econometrics_volatility import evaluate, SPECS, NAMES, metrics, baseline
+        dates=[str(d.date()) for d in pd.date_range("2023-01-07",periods=115,freq="W-SAT")]
+        x=np.random.default_rng(14).normal(0,.025,len(dates));seen=[]
+        def fake(train,name):
+            seen.append((len(train),name,train.copy()))
+            if name=="EGARCH_T" and len(train)==108:raise ValueError("synthetic nonconvergence")
+            return baseline(train,"HISTORICAL_26"),{"converged":True}
+        with patch("econometrics_volatility.fit_candidate",side_effect=fake):
+            out=evaluate(x,dates)
+        self.assertEqual([c["name"] for c in out["candidates"]],list(NAMES))
+        self.assertEqual(len(seen),8*len(SPECS))
+        for n,_,train in seen:np.testing.assert_array_equal(train,x[:n]*100)
+        self.assertEqual(out["folds"][0]["train_end"],dates[-9])
+        self.assertEqual(out["folds"][0]["target_date"],dates[-8])
+        self.assertEqual(out["candidates"][2]["qlike_improvement_vs_historical"],0)
+        self.assertEqual(out["candidates"][2]["last_historical_vol_ratio"],1)
+        self.assertIsNone(out["candidates"][-1]["metrics"])
+        self.assertIsNone(out["candidates"][-1]["last_historical_risk_band"])
+        self.assertEqual(evaluate(x[:111],dates[:111])["status"],"INSUFFICIENT_DATA")
+        self.assertIsNone(metrics([0.]*8,[0.]*8))
+        self.assertAlmostEqual(metrics([1.]*8,[1.]*8)["qlike"],1.)
+        with self.assertRaises(ValueError):evaluate(x[:-1],dates[:30]+dates[31:])
+        json.dumps(out,allow_nan=False)
+
+    def test_persistence_and_real_garch(self):
+        from econometrics_volatility import fit_candidate,parameter_persistence
+        self.assertAlmostEqual(parameter_persistence({"omega":.1,"alpha[1]":.1,"beta[1]":.8},"GARCH_NORMAL"),.9)
+        with self.assertRaises(ValueError):parameter_persistence({"omega":.1,"alpha[1]":.2,"beta[1]":.9},"GARCH_NORMAL")
+        with self.assertRaises(ValueError):parameter_persistence({"omega":.1,"alpha[1]":.1,"beta[1]":.8,"nu":2.},"GARCH_T")
+        rng=np.random.default_rng(441);z=rng.normal(size=1500);v=np.ones(len(z));x=np.zeros(len(z))
+        for i in range(1,len(z)):
+            v[i]=.1+.12*x[i-1]**2+.75*v[i-1];x[i]=np.sqrt(v[i])*z[i]
+        prediction,diag=fit_candidate(x[200:],"GARCH_NORMAL")
+        self.assertGreater(prediction,0)
+        self.assertTrue(diag["converged"])
+        self.assertLess(diag["persistence"],1)
+        json.dumps(diag,allow_nan=False)
 
 if __name__=="__main__":unittest.main()
