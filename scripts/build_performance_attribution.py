@@ -6,6 +6,8 @@ import math
 import os
 import zipfile
 import uuid
+import hashlib
+import time
 import re
 import traceback
 from contextlib import contextmanager
@@ -18,7 +20,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='econometrics-1.5.3-pit104-storage-v132'
+ENGINE_VERSION='econometrics-1.5.3-pit104-storage-v133'
 
 
 def number(x):
@@ -660,6 +662,75 @@ def split_private_report(report,report_id):
               "research_only":True,"execution_permission":False}
     return {**report,"financial_econometrics":manifest},detail
 
+CHUNK_BYTES=1_000_000
+MAX_DETAIL_BYTES=64_000_000
+MAX_CHUNKS=128
+
+def prepare_chunked_report(report,report_id):
+    summary,detail=split_private_report(report,report_id)
+    data=json.dumps(detail,allow_nan=False,ensure_ascii=False,separators=(",",":")).encode("utf-8")
+    if not 0<len(data)<=MAX_DETAIL_BYTES:raise ValueError("Invalid detail size")
+    parts=[];start=0
+    while start<len(data):
+        end=min(start+CHUNK_BYTES,len(data))
+        # UTF-8 continuation bytes must remain with their leading byte.
+        while end<len(data) and data[end]&0xc0==0x80:end-=1
+        if end<=start:raise ValueError("Invalid chunk boundary")
+        parts.append(data[start:end].decode("utf-8"))
+        start=end
+    if len(parts)>MAX_CHUNKS:raise ValueError("Too many detail chunks")
+    summary["financial_econometrics"].update(detail_format="CHUNKED_JSON_V1",
+        part_count=len(parts),detail_bytes=len(data),detail_sha256=hashlib.sha256(data).hexdigest())
+    return summary,detail,parts
+
+def stage_detail_chunks(client,row_id,report_id,parts):
+    for i,body in enumerate(parts):
+        args={"p_row_id":row_id,"p_report_id":report_id,"p_part_no":i,"p_body":body,
+              "p_sha256":hashlib.sha256(body.encode("utf-8")).hexdigest()}
+        try:
+            result=client.rpc("stage_econometrics_chunk_v133",args).execute().data
+        except Exception as exc:
+            # The exact same UUID/index/content is safe to retry once.
+            safe_failure("CHUNK_STAGE_RETRY",exc)
+            time.sleep(1)
+            result=client.rpc("stage_econometrics_chunk_v133",args).execute().data
+        if result is not True:raise RuntimeError("Chunk refused")
+        print("PERFORMANCE_ATTRIBUTION_CHUNK_STAGED",i+1,len(parts),flush=True)
+
+def fetch_parent_text(client,table,row_id):
+    return client.table(table).select("report_text:performance_attribution::text").eq("id",row_id).single().execute().data.get("report_text")
+
+def finalize_chunked_report(client,table,row_id,row,summary):
+    previous=row.get("performance_attribution")
+    previous_stamp=previous.get("generated_at") if isinstance(previous,dict) else None
+    args={"p_row_id":row_id,"p_ledger":row["ledger_data"],"p_history":row["history_data"],
+          "p_policy":row.get("attribution_benchmark_policy"),"p_previous_generated_at":previous_stamp,"p_report":summary}
+    try:
+        result=client.rpc("finalize_econometrics_report_v133",args).execute().data
+    except Exception as exc:
+        # A gateway may lose a successful commit's response. Never blindly
+        # repeat finalize or overwrite a newer manifest; prove exact identity.
+        safe_failure("FINALIZE_AMBIGUOUS",exc)
+        try:
+            verify_report_readback(summary,fetch_parent_text(client,table,row_id))
+        except Exception:
+            raise exc from None
+        print("PERFORMANCE_ATTRIBUTION_FINALIZE_RECOVERED",flush=True)
+        return
+    if result is not True:
+        print("PERFORMANCE_ATTRIBUTION_CAS_REFUSED",flush=True)
+        raise RuntimeError("Publish refused: source or previous report changed")
+
+def readback_chunks(client,row_id,report_id,parts,detail):
+    actual=[]
+    for i,expected in enumerate(parts):
+        body=client.rpc("verify_econometrics_chunk_v133",{"p_row_id":row_id,"p_report_id":report_id,"p_part_no":i}).execute().data
+        if not isinstance(body,str) or body!=expected:
+            print("PERFORMANCE_ATTRIBUTION_CHUNK_MISMATCH",i+1,flush=True)
+            raise RuntimeError("Chunk readback differs")
+        actual.append(body)
+    verify_report_readback({"financial_econometrics":detail},'{"financial_econometrics":'+''.join(actual)+'}')
+
 def main():
     if not os.getenv("SUPABASE_SECRET_KEY") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
         os.environ["SUPABASE_SECRET_KEY"]=os.environ["SUPABASE_SERVICE_ROLE_KEY"]
@@ -693,27 +764,31 @@ def main():
             validate_report(econ)
     with publish_stage("SERIALIZE_REPORT"):
         report_id=str(uuid.uuid4())
-        summary,detail=split_private_report(report,report_id)
+        summary,detail,parts=prepare_chunked_report(report,report_id)
         for label,obj in (("FULL",report),("SUMMARY",summary),("DETAIL",detail)):
             encoded=json.dumps(obj,allow_nan=False,ensure_ascii=False,separators=(",",":")).encode("utf-8")
             print("PERFORMANCE_ATTRIBUTION_PAYLOAD_BYTES",label,len(encoded),flush=True)
             del encoded
+        print("PERFORMANCE_ATTRIBUTION_CHUNKS",len(parts),flush=True)
+    row_id=int(q.PORTFOLIO_ROW_ID)
+    with publish_stage("STAGE_DETAIL_CHUNKS"):
+        stage_detail_chunks(client,row_id,report_id,parts)
     with publish_stage("PUBLISH_RPC"):
-        result=client.rpc("publish_performance_attribution_split_v132",{"p_row_id":int(q.PORTFOLIO_ROW_ID),
-            "p_ledger":row["ledger_data"],"p_history":row["history_data"],"p_policy":row.get("attribution_benchmark_policy"),
-            "p_report":summary,"p_report_id":report_id,"p_detail":detail}).execute()
-        if result.data is not True:
-            print("PERFORMANCE_ATTRIBUTION_CAS_REFUSED",flush=True)
-            raise RuntimeError("Publish refused: source data changed or row unavailable")
-    with publish_stage("READBACK_FETCH"):
-        v=client.table(q.SUPABASE_TABLE).select("report_text:performance_attribution::text").eq("id",int(q.PORTFOLIO_ROW_ID)).single().execute()
+        finalize_chunked_report(client,q.SUPABASE_TABLE,row_id,row,summary)
     with publish_stage("READBACK_VERIFY"):
-        verify_report_readback(summary,v.data.get("report_text"))
-    with publish_stage("DETAIL_READBACK_FETCH"):
-        raw_detail=client.rpc("verify_econometrics_detail_v132",{"p_row_id":int(q.PORTFOLIO_ROW_ID),"p_report_id":report_id}).execute().data
+        verify_report_readback(summary,fetch_parent_text(client,q.SUPABASE_TABLE,row_id))
     with publish_stage("DETAIL_READBACK_VERIFY"):
-        verify_report_readback({"financial_econometrics":detail},
-                              '{"financial_econometrics":'+raw_detail+'}' if isinstance(raw_detail,str) else None)
+        readback_chunks(client,row_id,report_id,parts,detail)
+        # Check the parent again after the last chunk read to detect replacement.
+        verify_report_readback(summary,fetch_parent_text(client,q.SUPABASE_TABLE,row_id))
+    # Cleanup is best-effort, separately serialized with stage/finalize.
+    # Never make a verified report fail just because cleanup was unavailable.
+    try:
+        removed=client.rpc("cleanup_econometrics_chunks_v133",{"p_row_id":row_id}).execute().data
+        if type(removed) is int and removed>=0:
+            print("PERFORMANCE_ATTRIBUTION_EXPIRED_CHUNKS_REMOVED",removed,flush=True)
+    except Exception as exc:
+        safe_failure("CHUNK_CLEANUP",exc)
     print("PERFORMANCE_ATTRIBUTION_OK",report["nav_as_of"],len(report["pnl"]),report["factor"]["status"])
 
 

@@ -430,4 +430,54 @@ class SplitReportStorageTests(unittest.TestCase):
             split_private_report({**full,"financial_econometrics":{**detail,"execution_permission":True}},
                                  "11111111-1111-4111-8111-111111111111")
 
+class ChunkedReportStorageTests(unittest.TestCase):
+    def test_utf8_exact_chunks_and_digest(self):
+        import hashlib
+        from unittest.mock import patch
+        from build_performance_attribution import prepare_chunked_report
+        detail={"version":"1.5.3","status":"RESEARCH_ONLY","research_only":True,
+                "execution_permission":False,"text":"金融計量😀"*30,"v":1.2345678901234567e20}
+        full={"financial_econometrics":detail,"pnl":{"x":1}}
+        with patch("build_performance_attribution.CHUNK_BYTES",17):
+            summary,stored,parts=prepare_chunked_report(full,"11111111-1111-4111-8111-111111111111")
+        raw="".join(parts)
+        self.assertEqual(json.loads(raw),stored)
+        self.assertEqual(stored,detail)
+        self.assertTrue(all(0<len(x.encode("utf-8"))<=17 for x in parts))
+        manifest=summary["financial_econometrics"]
+        self.assertEqual(manifest["detail_sha256"],hashlib.sha256(raw.encode("utf-8")).hexdigest())
+        self.assertEqual(manifest["detail_bytes"],len(raw.encode("utf-8")))
+        self.assertEqual(manifest["part_count"],len(parts))
+        self.assertEqual(manifest["detail_format"],"CHUNKED_JSON_V1")
+        self.assertEqual(full["financial_econometrics"],detail)
+
+    def test_stage_retry_and_exact_readback(self):
+        from unittest.mock import MagicMock,patch
+        from types import SimpleNamespace
+        from build_performance_attribution import stage_detail_chunks,readback_chunks
+        client=MagicMock();detail={"x":"中文","y":0.1}
+        parts=['{"x":"中文",','"y":0.1}']
+        client.rpc.return_value.execute.side_effect=[RuntimeError("ambiguous"),SimpleNamespace(data=True),SimpleNamespace(data=True)]
+        with patch("build_performance_attribution.time.sleep"):
+            stage_detail_chunks(client,1,"id",parts)
+        self.assertEqual(client.rpc.call_args_list[0],client.rpc.call_args_list[1])
+        client.rpc.return_value.execute.side_effect=[SimpleNamespace(data=x) for x in parts]
+        readback_chunks(client,1,"id",parts,detail)
+        client.rpc.return_value.execute.side_effect=[SimpleNamespace(data=parts[0]),SimpleNamespace(data='"y":0.2}')]
+        with self.assertRaises(RuntimeError):readback_chunks(client,1,"id",parts,detail)
+
+    def test_finalize_ambiguous_only_recovers_exact_parent(self):
+        from unittest.mock import MagicMock,patch
+        from build_performance_attribution import finalize_chunked_report
+        client=MagicMock();client.rpc.return_value.execute.side_effect=RuntimeError("gateway")
+        summary={"generated_at":"new","financial_econometrics":{"report_id":"id"}}
+        row={"ledger_data":[],"history_data":[],"performance_attribution":{"generated_at":"old"}}
+        with patch("build_performance_attribution.fetch_parent_text",return_value=json.dumps(summary)):
+            finalize_chunked_report(client,"portfolio_db",1,row,summary)
+        self.assertEqual(client.rpc.call_count,1)
+        self.assertEqual(client.rpc.call_args.args[1]["p_previous_generated_at"],"old")
+        with patch("build_performance_attribution.fetch_parent_text",return_value='{"generated_at":"different"}'):
+            with self.assertRaises(RuntimeError):finalize_chunked_report(client,"portfolio_db",1,row,summary)
+        self.assertEqual(client.rpc.call_count,2)
+
 if __name__=="__main__":unittest.main()
