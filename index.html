@@ -1618,6 +1618,37 @@
 <div>χ² {{ r.joint_test.statistic?.toFixed(4) ?? '—' }}｜df {{ r.joint_test.df ?? '—' }}｜p {{ r.joint_test.p_value?.toPrecision(4) ?? '—' }}</div>
 <details v-if="r.estimate.coefficients.length"><summary>係數與推論</summary><div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>變數</th><th>係數</th><th>SE</th><th>p</th></tr></thead><tbody><tr v-for="c in r.estimate.coefficients" :key="c.feature"><td>{{ c.feature }}</td><td>{{ c.coefficient.toFixed(6) }}</td><td>{{ c.se?.toFixed(6) ?? '—' }}</td><td>{{ c.p_value?.toPrecision(4) ?? '—' }}</td></tr></tbody></table></div></details>
 </div></template></details>
+<template v-if="e.panel_factor_research">
+<details id="econ-fama-macbeth" class="policy-history-item">
+<summary>1.4.5｜Fama–MacBeth 橫斷面迴歸｜{{ e.panel_factor_research.fama_macbeth.status }}</summary>
+<template v-for="p in [e.panel_factor_research]" :key="p.revision">
+<p class="text-xs">固定共同樣本：t 日特徵對 t+1 至 t+12 的完整未來 TWD 累積報酬。當期橫斷面 OLS 係數等週平均；HAC Bartlett lag 4／4／11，不跨缺週推論。九個斜率假設 Holm 修正；非核證 PIT、非風險溢酬定價模型。</p>
+<div class="text-xs">資產 {{ p.sample.entities }}/{{ p.sample.candidate_entities }}｜起始週 {{ p.sample.dates }}｜共同觀測 {{ p.sample.observations }}｜{{ p.sample.feature_start || '—' }} ～ {{ p.sample.feature_end || '—' }}｜橫斷面 {{ p.sample.min_cross_section }}–{{ p.sample.max_cross_section }}</div>
+<div v-for="h in p.fama_macbeth.horizons" :key="h.weeks" class="policy-history-item text-xs"><strong>{{ h.weeks }}週｜{{ h.status }}｜有效起始週 {{ h.valid_dates }}/{{ p.sample.dates }}｜HAC lag {{ h.hac_lag }}</strong><div v-if="h.failed_dates.length">秩或數值不合格週：{{ h.failed_dates.length }}</div>
+<div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>變數</th><th>平均係數</th><th>HAC SE</th><th>z</th><th>p</th><th>Holm p</th><th>推論狀態</th></tr></thead><tbody>
+<tr v-for="(m,i) in h.means" :key="i"><td>{{ ['const',...p.features][i] }}</td><td>{{ m.coefficients[0]?.coefficient?.toPrecision(5) ?? '—' }}</td><td>{{ m.coefficients[0]?.se?.toPrecision(5) ?? '—' }}</td><td>{{ m.coefficients[0]?.statistic?.toFixed(3) ?? '—' }}</td><td>{{ m.coefficients[0]?.p_value?.toPrecision(4) ?? '—' }}</td><td>{{ m.coefficients[0]?.p_value_holm?.toPrecision(4) ?? '—' }}</td><td>{{ m.inference_status }}</td></tr>
+</tbody></table></div>
+<details v-if="h.weekly_coefficients.length"><summary>逐週橫斷面係數</summary><div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>特徵日期</th><th>資產數</th><th v-for="k in ['const',...p.features]" :key="k">{{ k }}</th></tr></thead><tbody><tr v-for="w in h.weekly_coefficients" :key="w.feature_date"><td>{{ w.feature_date }}</td><td>{{ w.entities }}</td><td v-for="(b,i) in w.coefficients" :key="i">{{ b.toPrecision(5) }}</td></tr></tbody></table></div></details></div>
+</template></details>
+<details id="econ-panel-multihorizon" class="policy-history-item">
+<summary>1.4.6｜1／4／12週面板迴歸｜{{ e.panel_factor_research.multi_horizon.status }}</summary>
+<template v-for="p in [e.panel_factor_research]" :key="p.revision">
+<p class="text-xs">相同資產及特徵週交集；Pooled OLS、Entity FE、Two-way FE，Driscoll–Kraay Bartlett bandwidth 4／4／11。係數為小數報酬單位；重疊報酬非獨立樣本。不依 p 值選模。</p>
+<div v-for="h in p.multi_horizon.horizons" :key="h.weeks" class="policy-history-item text-xs"><strong>{{ h.weeks }}週｜{{ h.status }}｜bandwidth {{ h.hac_lag }}</strong>
+<details v-for="m in h.models" :key="m.name"><summary>{{ m.name }}｜{{ m.status }}｜{{ m.inference_status }}｜n {{ m.nobs ?? '—' }}｜R² {{ m.r2?.toFixed(4) ?? '—' }}</summary><div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>變數</th><th>係數</th><th>DK SE</th><th>p</th></tr></thead><tbody><tr v-for="c in m.coefficients" :key="c.feature"><td>{{ c.feature }}</td><td>{{ c.coefficient.toPrecision(5) }}</td><td>{{ c.se?.toPrecision(5) ?? '—' }}</td><td>{{ c.p_value?.toPrecision(4) ?? '—' }}</td></tr></tbody></table></div></details>
+</div></template></details>
+<details id="econ-factor-power" class="policy-history-item">
+<summary>1.4.7｜IC／Rank IC／Alpha 研究｜{{ e.panel_factor_research.factor_power.status }}</summary>
+<template v-for="p in [e.panel_factor_research]" :key="p.revision">
+<p class="text-xs">Pearson IC 與 Spearman Rank IC；原始特徵高低四分位等權組別（含邊界同值，不重疊），毛報酬差非 Alpha。Alpha 為該報酬差對全球及台灣股權基準 TWD 同期報酬迴歸截距。27項固定 IC／Rank IC／Alpha 假設 Holm 校正；不代表可交易、扣成本、正式因子 Alpha 或核證 OOS。</p>
+<div v-for="h in p.factor_power.horizons" :key="h.weeks" class="policy-history-item text-xs"><strong>{{ h.weeks }}週｜{{ h.status }}｜HAC lag {{ h.hac_lag }}</strong>
+<details v-for="f in h.factors" :key="f.feature"><summary>{{ f.feature }}｜{{ f.status }}｜IC {{ f.ic.coefficients[0]?.coefficient?.toFixed(4) ?? '—' }}｜Rank IC {{ f.rank_ic.coefficients[0]?.coefficient?.toFixed(4) ?? '—' }}</summary>
+<div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>統計量</th><th>有效週</th><th>估計值</th><th>HAC SE</th><th>p</th><th>Holm p</th><th>推論狀態</th></tr></thead><tbody>
+<tr v-for="item in [{label:'IC',m:f.ic},{label:'Rank IC',m:f.rank_ic},{label:'Gross spread',m:f.gross_spread},{label:'Proxy Alpha',m:f.benchmark_alpha}]" :key="item.label"><td>{{ item.label }}</td><td>{{ item.m.n }}</td><td>{{ item.m.coefficients[0]?.coefficient?.toPrecision(5) ?? '—' }}</td><td>{{ item.m.coefficients[0]?.se?.toPrecision(5) ?? '—' }}</td><td>{{ item.m.coefficients[0]?.p_value?.toPrecision(4) ?? '—' }}</td><td>{{ item.m.coefficients[0]?.p_value_holm?.toPrecision(4) ?? '—' }}</td><td>{{ item.m.inference_status }}</td></tr></tbody></table></div>
+<div v-if="f.benchmark_alpha.coefficients.length>1">基準曝險：<span v-for="c in f.benchmark_alpha.coefficients.slice(1)" :key="c.feature">{{ c.feature }} {{ c.coefficient.toFixed(4) }}　</span></div>
+<details v-if="f.weekly.length"><summary>逐週 IC、Rank IC 與毛報酬差</summary><div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>特徵日期</th><th>資產數</th><th>IC</th><th>Rank IC</th><th>高／低組數</th><th>高減低</th></tr></thead><tbody><tr v-for="w in f.weekly" :key="w.feature_date"><td>{{ w.feature_date }}</td><td>{{ w.entities }}</td><td>{{ w.ic?.toFixed(4) ?? '—' }}</td><td>{{ w.rank_ic?.toFixed(4) ?? '—' }}</td><td>{{ w.high_count ?? '—' }}/{{ w.low_count ?? '—' }}</td><td>{{ w.spread==null?'—':(100*w.spread).toFixed(3)+'%' }}</td></tr></tbody></table></div></details>
+</details></div></template></details>
+</template>
 <details v-if="e.walkforward" id="econ-walkforward" class="policy-history-item">
 <summary>1.5.1｜26週滾動／擴張樣本外研究｜{{ e.walkforward.status }}</summary>
 <template v-for="p in [e.walkforward]" :key="p.version">

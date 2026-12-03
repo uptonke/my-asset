@@ -17,6 +17,7 @@ from econometrics_validation_dashboard import build_dashboard,validate_dashboard
 from econometrics_panel_regression import build_regression,validate_regression
 from econometrics_research_extensions import model_outliers,panel_extensions,validate_extensions
 from econometrics_mundlak_sensitivity import build_mundlak_sensitivity,validate_mundlak_sensitivity
+from econometrics_panel_factor import build_panel_factor_research,validate_panel_factor_research
 from econometrics_walkforward import build_walkforward,validate_walkforward,build_loss_tests
 from econometrics_economic_validation import build_economic
 from econometrics_pit_audit import blank as blank_pit_audit,validate_audit
@@ -64,6 +65,9 @@ def validate_report(report):
     if report['phases']['1.3.3']!=report['model_validation_dashboard']['status'] or report['phases']['1.4']!=report['panel_regression']['status']:raise ValueError('Research phase mismatch')
     timed('validate.extensions',validate_extensions,report,report['panel'],report['cross_asset_summary'],report['time_series_models'],report['volatility_models'])
     timed('validate.mundlak',validate_mundlak_sensitivity,report["mundlak_sensitivity"],report["panel"],report["cross_asset_summary"])
+    timed('validate.panel_factor',validate_panel_factor_research,report['panel_factor_research'],report['panel'],report['cross_asset_summary'])
+    for phase,key in (("1.4.5","fama_macbeth"),("1.4.6","multi_horizon"),("1.4.7","factor_power")):
+        if report['phases'][phase]!=report['panel_factor_research'][key]['status']:raise ValueError('Panel factor phase mismatch')
     timed('validate.walkforward',validate_walkforward,report["walkforward"],report["panel"],report["cross_asset_summary"])
     if report["walkforward_loss_tests"]!=timed('validate.loss_tests',build_loss_tests,report['walkforward']):raise ValueError("Loss tests mismatch")
     if report["economic_validation"]!=timed('validate.economic',build_economic,report['panel'],report['walkforward']):raise ValueError("Economic simulation mismatch")
@@ -95,6 +99,7 @@ def _build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks
     outliers=timed('build.outliers',model_outliers,panel,models,volatility)
     cov,cre,robustness=timed('build.panel_extensions',panel_extensions,panel,cross)
     mundlak=timed('build.mundlak',build_mundlak_sensitivity,panel,cross)
+    factor=timed('build.panel_factor',build_panel_factor_research,panel,cross)
     walk=timed('build.walkforward',build_walkforward,panel,cross)
     loss_tests=timed('build.loss_tests',build_loss_tests,walk)
     economic=timed('build.economic',build_economic,panel,walk)
@@ -117,15 +122,15 @@ def _build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks
         "- Asset series: "+str(c["asset_count"]),"- Grid observations: "+str(c["observations"]),
         "- Balanced total-return dates (all retrospective assets): "+str(len(c["balanced_total_return_dates"])),
         "- Original archived price observations: "+str(c["archived_price_observations"]),"- Certified historical PIT training rows: 0","- Diagnostic status counts: "+str(counts),
-        "- Diagnostics revision: 1.1.2; configured lags: "+str(diag["requested_lags"]),"- Time-series revision: 1.2.2; complete candidate grid: "+str(len(models["orders"])),"- Prediction interval phase: "+interval_phase_status(models),"- Retrospective model status counts: "+str(models["status_counts"]),"- Retrospective volatility status counts: "+str(volatility["status_counts"]),"- Advanced volatility 1.3.5: "+advanced["diagnostics"]["status"],"- Conditional VaR/ES 1.3.6: "+advanced["tail_backtesting"]["status"],"- Conditional covariance 1.3.7: "+advanced["covariance"]["status"],"- Panel regression status: "+regression["status"],"- Panel complete-case observations: "+str(regression["sample"]["observations"]),"- Covariance diagnostics: "+cov["status"],"- Mundlak: "+cre["status"],"- Panel robustness: "+robustness["status"],"- Retrospective walk-forward: "+walk["status"],"- Matched loss tests: "+loss_tests["status"],"- Hypothetical economic sensitivity: "+economic["status"],"- Forecast / optimizer / execution permission: false","",
+        "- Diagnostics revision: 1.1.2; configured lags: "+str(diag["requested_lags"]),"- Time-series revision: 1.2.2; complete candidate grid: "+str(len(models["orders"])),"- Prediction interval phase: "+interval_phase_status(models),"- Retrospective model status counts: "+str(models["status_counts"]),"- Retrospective volatility status counts: "+str(volatility["status_counts"]),"- Advanced volatility 1.3.5: "+advanced["diagnostics"]["status"],"- Conditional VaR/ES 1.3.6: "+advanced["tail_backtesting"]["status"],"- Conditional covariance 1.3.7: "+advanced["covariance"]["status"],"- Panel regression status: "+regression["status"],"- Panel complete-case observations: "+str(regression["sample"]["observations"]),"- Covariance diagnostics: "+cov["status"],"- Mundlak: "+cre["status"],"- Panel robustness: "+robustness["status"],"- Fama–MacBeth 1.4.5: "+factor["fama_macbeth"]["status"],"- Multi-horizon panel 1.4.6: "+factor["multi_horizon"]["status"],"- IC / Rank IC / proxy alpha 1.4.7: "+factor["factor_power"]["status"],"- Retrospective walk-forward: "+walk["status"],"- Matched loss tests: "+loss_tests["status"],"- Hypothetical economic sensitivity: "+economic["status"],"- Forecast / optimizer / execution permission: false","",
         "No price or current-feature imputation. No market vintage or universe certification. Portfolio series uses linked recorded Dietz returns, not price levels."])
     report={"version":"1.5.3","status":"RESEARCH_ONLY","research_only":True,"execution_permission":False,"trade_signal_enabled":False,
             "production_optimizer_enabled":False,"official_expected_returns_enabled":False,"model_promotion_enabled":False,
             "panel":panel,"runtime_reuse":runtime_reuse,"diagnostics":diag,"governance":gov,"summary_markdown":summary,
-            "benchmark_alignment":alignment,"panel_cohorts":cohorts,"cross_asset_summary":cross,"time_series_models":models,"volatility_models":volatility,"advanced_volatility":advanced,"model_validation_dashboard":dashboard,"panel_regression":regression,"model_failure_diagnostics":outliers,"panel_covariance_diagnostics":cov,"panel_mundlak":cre,"panel_robustness":robustness,"mundlak_sensitivity":mundlak,"walkforward":walk,"walkforward_loss_tests":loss_tests,"economic_validation":economic,
+            "benchmark_alignment":alignment,"panel_cohorts":cohorts,"cross_asset_summary":cross,"time_series_models":models,"volatility_models":volatility,"advanced_volatility":advanced,"model_validation_dashboard":dashboard,"panel_regression":regression,"model_failure_diagnostics":outliers,"panel_covariance_diagnostics":cov,"panel_mundlak":cre,"panel_robustness":robustness,"mundlak_sensitivity":mundlak,"panel_factor_research":factor,"walkforward":walk,"walkforward_loss_tests":loss_tests,"economic_validation":economic,
             "pit_evidence_audit":blank_pit_audit(panel),
             "vintage_archive":{"version":"1.0.3","status":"NOT_ATTEMPTED","execution_permission":False,"historical_universe_certified":False,"historical_pit_training_rows":0},
-            "phases":{"1.0":"PARTIAL","1.0.1":"RESEARCH_ONLY","1.0.2":"RESEARCH_ONLY","1.0.3":"NOT_ATTEMPTED","1.0.4":"PARTIAL","1.1":diag["status"],"1.1.1":"RESEARCH_ONLY","1.1.2":diag["status"],"1.2":models["status"],"1.2.1":models["status"],"1.2.2":interval_phase_status(models),"1.3":volatility["status"],"1.3.3":dashboard["status"],"1.3.4":outliers["status"],"1.3.5":advanced["diagnostics"]["status"],"1.3.6":advanced["tail_backtesting"]["status"],"1.3.7":advanced["covariance"]["status"],"1.4":regression["status"],"1.4.1":cov["status"],"1.4.2":cre["status"],"1.4.3":robustness["status"],"1.4.4":mundlak["status"],"1.5":"PARTIAL","1.5.1":walk["status"],"1.5.2":loss_tests["status"],"1.5.3":economic["status"],"1.6":"PARTIAL"}}
+            "phases":{"1.0":"PARTIAL","1.0.1":"RESEARCH_ONLY","1.0.2":"RESEARCH_ONLY","1.0.3":"NOT_ATTEMPTED","1.0.4":"PARTIAL","1.1":diag["status"],"1.1.1":"RESEARCH_ONLY","1.1.2":diag["status"],"1.2":models["status"],"1.2.1":models["status"],"1.2.2":interval_phase_status(models),"1.3":volatility["status"],"1.3.3":dashboard["status"],"1.3.4":outliers["status"],"1.3.5":advanced["diagnostics"]["status"],"1.3.6":advanced["tail_backtesting"]["status"],"1.3.7":advanced["covariance"]["status"],"1.4":regression["status"],"1.4.1":cov["status"],"1.4.2":cre["status"],"1.4.3":robustness["status"],"1.4.4":mundlak["status"],"1.4.5":factor["fama_macbeth"]["status"],"1.4.6":factor["multi_horizon"]["status"],"1.4.7":factor["factor_power"]["status"],"1.5":"PARTIAL","1.5.1":walk["status"],"1.5.2":loss_tests["status"],"1.5.3":economic["status"],"1.6":"PARTIAL"}}
     timed('validate.initial_report',validate_report,report)
     return report
 

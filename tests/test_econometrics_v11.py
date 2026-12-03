@@ -1049,4 +1049,88 @@ class IncrementalReliabilityTests(unittest.TestCase):
             self.assertEqual(prior_prediction("RETURN","AR_1",train),expected)
             self.assertIsNone(prior_prediction("RETURN","AR_1",train+.000123))
 
+
+
+class PanelFactorResearchTests(unittest.TestCase):
+    def fixture(self):
+        from econometrics_panel_factor import BENCHMARKS,FEATURES
+        dates=pd.date_range("2022-01-01",periods=78,freq="W-SAT").strftime("%Y-%m-%d").tolist()
+        rng=np.random.default_rng(145147)
+        assets=[];cross=[];rows=[]
+        for i in range(16):
+            aid=f"asset:{i}"
+            assets.append({"asset_id":aid,"kind":"asset","bucket":"global_equity","fund":i==15})
+            cross.append({"asset_id":aid,"duplicate_identity":i==14})
+            x=rng.normal(size=(len(dates),3))
+            y=np.r_[.0,x[:-1]@np.array([.008,-.005,.003])+rng.normal(0,.006,len(dates)-1)]
+            for j,t in enumerate(dates):
+                r=dict.fromkeys(COLUMNS);r.update(asset_id=aid,timestamp=t,twd_total_return_proxy=float(y[j]))
+                r.update({k:float(v) for k,v in zip(FEATURES,x[j])})
+                rows.append([r[k] for k in COLUMNS])
+        for aid in BENCHMARKS:
+            assets.append({"asset_id":aid,"kind":"benchmark","bucket":"global_equity","fund":False})
+            for t,y in zip(dates,rng.normal(.001,.02,len(dates))):
+                r=dict.fromkeys(COLUMNS);r.update(asset_id=aid,timestamp=t,twd_total_return_proxy=float(y))
+                rows.append([r[k] for k in COLUMNS])
+        return {"assets":assets,"timestamps":dates,"rows":rows},{"rows":cross}
+
+    def test_common_horizon_compounding_and_gap(self):
+        from econometrics_panel_factor import sample_grid,HORIZONS
+        panel,cross=self.fixture();dates=panel["timestamps"]
+        groups,bench,sample=sample_grid(panel,cross)
+        self.assertEqual(sample["entities"],14)
+        self.assertEqual(sample["dates"],len(dates)-12)
+        self.assertEqual(sample["observations"],14*(len(dates)-12))
+        self.assertEqual(sample["feature_end"],dates[-13])
+        ix=COLUMNS.index("twd_total_return_proxy")
+        raw={(r[0],r[1]):r[ix] for r in panel["rows"]}
+        a=groups[dates[0]][0]
+        for j,h in enumerate(HORIZONS):
+            self.assertAlmostEqual(a[4+j],np.prod([1+raw[a[0],d] for d in dates[1:h+1]])-1)
+        for r in panel["rows"]:
+            if r[0]==a[0] and r[1]==dates[12]:r[ix]=None
+        changed,_,_=sample_grid(panel,cross)
+        self.assertNotIn(a[0],[r[0] for r in changed[dates[0]]])
+        self.assertIn(a[0],[r[0] for r in changed[dates[12]]])
+
+    def test_factor_phases_and_contract(self):
+        from econometrics_panel_factor import build_panel_factor_research,validate_panel_factor_research
+        panel,cross=self.fixture()
+        with patch("econometrics_panel_factor.validate_panel"):
+            result=build_panel_factor_research(panel,cross)
+            self.assertTrue(validate_panel_factor_research(json.loads(json.dumps(result,allow_nan=False)),panel,cross))
+            forged=copy.deepcopy(result);forged["factor_power"]["horizons"][0]["factors"][0]["weekly"][0]["ic"]=.99
+            with self.assertRaises(ValueError):validate_panel_factor_research(forged,panel,cross)
+        for k in ("fama_macbeth","multi_horizon","factor_power"):
+            self.assertEqual(result[k]["status"],"RESEARCH_ONLY")
+            self.assertEqual([r["weeks"] for r in result[k]["horizons"]],[1,4,12])
+            self.assertEqual([r["hac_lag"] for r in result[k]["horizons"]],[4,4,11])
+        f=result["fama_macbeth"]["horizons"][0]
+        self.assertEqual(f["valid_dates"],66)
+        self.assertGreater(f["means"][1]["coefficients"][0]["coefficient"],.006)
+        self.assertLess(f["means"][2]["coefficients"][0]["coefficient"],-.003)
+        self.assertTrue(all(m["nobs"]==result["sample"]["observations"] for h in result["multi_horizon"]["horizons"] for m in h["models"] if m["status"]=="RESEARCH_ONLY"))
+        factor=result["factor_power"]["horizons"][0]["factors"][0]
+        self.assertGreater(factor["ic"]["coefficients"][0]["coefficient"],0.)
+        self.assertGreater(factor["rank_ic"]["coefficients"][0]["coefficient"],0.)
+        self.assertEqual(factor["benchmark_alpha"]["status"],"RESEARCH_ONLY")
+        self.assertIn("p_value_holm",factor["benchmark_alpha"]["coefficients"][0])
+        self.assertFalse(result["forecast_permission"])
+
+    def test_missing_benchmark_and_noncontiguous_inference(self):
+        from econometrics_panel_factor import sample_grid,factor_power,mean_hac,spread
+        panel,cross=self.fixture()
+        panel["rows"]=[r for r in panel["rows"] if r[0]!="benchmark:taiwan_equity"]
+        groups,bench,_=sample_grid(panel,cross)
+        result=factor_power(groups,bench)
+        self.assertEqual(result["horizons"][0]["factors"][0]["benchmark_alpha"]["inference_status"],"INCOMPLETE_BENCHMARK_MATCH")
+        dates=panel["timestamps"][:60];del dates[20]
+        m=mean_hac(dates,np.arange(len(dates),dtype=float),12,"x")
+        self.assertEqual(m["inference_status"],"NONCONTIGUOUS_ORIGINS")
+        self.assertIsNone(m["coefficients"][0]["p_value"])
+        self.assertEqual(spread(np.ones(12),np.arange(12)),(None,None,None))
+        gross,nlo,nhi=spread(np.array([0,0,0,0,1,2,3,4,5,6,6,6]),np.arange(12))
+        self.assertEqual((nlo,nhi),(4,3))
+        self.assertAlmostEqual(gross,8.5)
+
 if __name__=="__main__":unittest.main()

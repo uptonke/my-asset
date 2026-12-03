@@ -34,7 +34,8 @@
     "economic_validation",
     "pit_evidence_audit",
     "advanced_volatility",
-    "runtime_reuse"
+    "runtime_reuse",
+    "panel_factor_research"
   ],
   "properties": {
     "version": {
@@ -1719,6 +1720,366 @@
         "numerical_probe": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "panel_factor_research": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "horizons",
+        "features",
+        "minimum_entities",
+        "minimum_dates",
+        "minimum_entity_rows",
+        "sample",
+        "fama_macbeth",
+        "multi_horizon",
+        "factor_power",
+        "notes"
+      ],
+      "properties": {
+        "revision": {
+          "const": "1.4.7"
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "horizons": {
+          "const": [
+            1,
+            4,
+            12
+          ]
+        },
+        "features": {
+          "const": [
+            "momentum_1m",
+            "momentum_3m",
+            "realized_vol_annual_26w"
+          ]
+        },
+        "minimum_entities": {
+          "const": 10
+        },
+        "minimum_dates": {
+          "const": 52
+        },
+        "minimum_entity_rows": {
+          "const": 26
+        },
+        "sample": {
+          "type": "object",
+          "required": [
+            "candidate_entities",
+            "entities",
+            "dates",
+            "observations",
+            "feature_start",
+            "feature_end",
+            "eligible_feature_dates",
+            "entity_counts",
+            "min_cross_section",
+            "max_cross_section",
+            "sample_sha256"
+          ]
+        },
+        "fama_macbeth": {
+          "type": "object",
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "features",
+            "horizons",
+            "notes",
+            "minimum_dates",
+            "holm_family_size"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.4.5"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "INSUFFICIENT_DATA",
+                "FIT_FAILED"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            },
+            "features": {
+              "const": [
+                "momentum_1m",
+                "momentum_3m",
+                "realized_vol_annual_26w"
+              ]
+            },
+            "horizons": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "required": [
+                  "weeks",
+                  "status",
+                  "hac_lag",
+                  "means"
+                ],
+                "properties": {
+                  "weeks": {
+                    "enum": [
+                      1,
+                      4,
+                      12
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "RESEARCH_ONLY",
+                      "INSUFFICIENT_DATA",
+                      "FIT_FAILED"
+                    ]
+                  },
+                  "hac_lag": {
+                    "enum": [
+                      4,
+                      11
+                    ]
+                  },
+                  "means": {
+                    "type": "array"
+                  }
+                }
+              }
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "minimum_dates": {
+              "const": 52
+            },
+            "holm_family_size": {
+              "const": 9
+            }
+          }
+        },
+        "multi_horizon": {
+          "type": "object",
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "features",
+            "horizons",
+            "notes",
+            "covariance"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.4.6"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "INSUFFICIENT_DATA",
+                "FIT_FAILED"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            },
+            "features": {
+              "const": [
+                "momentum_1m",
+                "momentum_3m",
+                "realized_vol_annual_26w"
+              ]
+            },
+            "horizons": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "required": [
+                  "weeks",
+                  "status",
+                  "hac_lag",
+                  "models"
+                ],
+                "properties": {
+                  "weeks": {
+                    "enum": [
+                      1,
+                      4,
+                      12
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "RESEARCH_ONLY",
+                      "INSUFFICIENT_DATA",
+                      "FIT_FAILED"
+                    ]
+                  },
+                  "hac_lag": {
+                    "enum": [
+                      4,
+                      11
+                    ]
+                  },
+                  "models": {
+                    "type": "array"
+                  }
+                }
+              }
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "covariance": {
+              "const": "DRISCOLL_KRAAY_BARTLETT"
+            }
+          }
+        },
+        "factor_power": {
+          "type": "object",
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "features",
+            "horizons",
+            "notes",
+            "benchmarks",
+            "holm_family_size"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.4.7"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "INSUFFICIENT_DATA",
+                "FIT_FAILED"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            },
+            "features": {
+              "const": [
+                "momentum_1m",
+                "momentum_3m",
+                "realized_vol_annual_26w"
+              ]
+            },
+            "horizons": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "required": [
+                  "weeks",
+                  "status",
+                  "hac_lag",
+                  "factors"
+                ],
+                "properties": {
+                  "weeks": {
+                    "enum": [
+                      1,
+                      4,
+                      12
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "RESEARCH_ONLY",
+                      "INSUFFICIENT_DATA",
+                      "FIT_FAILED"
+                    ]
+                  },
+                  "hac_lag": {
+                    "enum": [
+                      4,
+                      11
+                    ]
+                  },
+                  "factors": {
+                    "type": "array"
+                  }
+                }
+              }
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "benchmarks": {
+              "const": [
+                "benchmark:global_equity",
+                "benchmark:taiwan_equity"
+              ]
+            },
+            "holm_family_size": {
+              "const": 27
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     }
