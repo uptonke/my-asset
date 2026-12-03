@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Private Financial Econometrics 1.5.3",
+  "title": "Private Financial Econometrics 1.5.6",
   "type": "object",
   "required": [
     "version",
@@ -35,11 +35,12 @@
     "pit_evidence_audit",
     "advanced_volatility",
     "runtime_reuse",
-    "panel_factor_research"
+    "panel_factor_research",
+    "panel_oos"
   ],
   "properties": {
     "version": {
-      "const": "1.5.3"
+      "const": "1.5.6"
     },
     "status": {
       "const": "RESEARCH_ONLY"
@@ -2072,6 +2073,476 @@
             },
             "holm_family_size": {
               "const": 27
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "panel_oos": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "features",
+        "horizons",
+        "models",
+        "candidate_entities",
+        "minimum_train_dates",
+        "minimum_entity_rows",
+        "minimum_cross_section",
+        "maturity_lag_weeks",
+        "common_label_horizon",
+        "minimum_test_dates",
+        "holdout",
+        "walkforward",
+        "holm_family_size",
+        "regime",
+        "notes"
+      ],
+      "properties": {
+        "revision": {
+          "const": "1.5.6"
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "features": {
+          "const": [
+            "momentum_1m",
+            "momentum_3m",
+            "realized_vol_annual_26w"
+          ]
+        },
+        "horizons": {
+          "const": [
+            1,
+            4,
+            12
+          ]
+        },
+        "models": {
+          "const": [
+            "ZERO",
+            "TRAIN_MEAN",
+            "POOLED_OLS",
+            "ENTITY_FE",
+            "FAMA_MACBETH"
+          ]
+        },
+        "candidate_entities": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "minimum_train_dates": {
+          "const": 52
+        },
+        "minimum_entity_rows": {
+          "const": 26
+        },
+        "minimum_cross_section": {
+          "const": 10
+        },
+        "maturity_lag_weeks": {
+          "const": 1
+        },
+        "common_label_horizon": {
+          "const": 12
+        },
+        "minimum_test_dates": {
+          "const": 26
+        },
+        "holdout": {
+          "type": "object",
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "protocol",
+            "target_origins",
+            "folds",
+            "horizons",
+            "scheduled_folds",
+            "valid_folds"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.5.4"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "INSUFFICIENT_DATA"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            },
+            "protocol": {
+              "const": "FIXED_HOLDOUT"
+            },
+            "target_origins": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 26
+            },
+            "folds": {
+              "type": "array",
+              "maxItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "fit_origin",
+                  "test_start",
+                  "test_end",
+                  "train_start",
+                  "train_end",
+                  "last_train_label_end",
+                  "label_cutoff",
+                  "max_train_origin",
+                  "purged_origin_count",
+                  "train_dates",
+                  "train_rows",
+                  "train_entities",
+                  "sample_sha256",
+                  "status",
+                  "models",
+                  "origins"
+                ],
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "RESEARCH_ONLY",
+                      "INSUFFICIENT_DATA"
+                    ]
+                  },
+                  "origins": {
+                    "type": "array",
+                    "maxItems": 26
+                  },
+                  "train_entities": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "models": {
+                    "type": "array",
+                    "maxItems": 5
+                  },
+                  "sample_sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                }
+              }
+            },
+            "horizons": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "required": [
+                  "weeks",
+                  "status",
+                  "scheduled_origins",
+                  "matched_origins",
+                  "matched_observations",
+                  "scores",
+                  "loss_tests"
+                ],
+                "properties": {
+                  "weeks": {
+                    "enum": [
+                      1,
+                      4,
+                      12
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "RESEARCH_ONLY",
+                      "INSUFFICIENT_DATA"
+                    ]
+                  },
+                  "scheduled_origins": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "matched_origins": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "matched_observations": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "scores": {
+                    "type": "array",
+                    "minItems": 5,
+                    "maxItems": 5
+                  },
+                  "loss_tests": {
+                    "type": "array",
+                    "maxItems": 3
+                  }
+                }
+              }
+            },
+            "scheduled_folds": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "valid_folds": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "walkforward": {
+          "type": "object",
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "protocol",
+            "target_origins",
+            "folds",
+            "horizons",
+            "scheduled_folds",
+            "valid_folds"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.5.5"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "INSUFFICIENT_DATA"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            },
+            "protocol": {
+              "const": "PURGED_EXPANDING"
+            },
+            "target_origins": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 52
+            },
+            "folds": {
+              "type": "array",
+              "maxItems": 13,
+              "items": {
+                "type": "object",
+                "required": [
+                  "fit_origin",
+                  "test_start",
+                  "test_end",
+                  "train_start",
+                  "train_end",
+                  "last_train_label_end",
+                  "label_cutoff",
+                  "max_train_origin",
+                  "purged_origin_count",
+                  "train_dates",
+                  "train_rows",
+                  "train_entities",
+                  "sample_sha256",
+                  "status",
+                  "models",
+                  "origins"
+                ],
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "RESEARCH_ONLY",
+                      "INSUFFICIENT_DATA"
+                    ]
+                  },
+                  "origins": {
+                    "type": "array",
+                    "maxItems": 4
+                  },
+                  "train_entities": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "models": {
+                    "type": "array",
+                    "maxItems": 5
+                  },
+                  "sample_sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                }
+              }
+            },
+            "horizons": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "required": [
+                  "weeks",
+                  "status",
+                  "scheduled_origins",
+                  "matched_origins",
+                  "matched_observations",
+                  "scores",
+                  "loss_tests"
+                ],
+                "properties": {
+                  "weeks": {
+                    "enum": [
+                      1,
+                      4,
+                      12
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "RESEARCH_ONLY",
+                      "INSUFFICIENT_DATA"
+                    ]
+                  },
+                  "scheduled_origins": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "matched_origins": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "matched_observations": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "scores": {
+                    "type": "array",
+                    "minItems": 5,
+                    "maxItems": 5
+                  },
+                  "loss_tests": {
+                    "type": "array",
+                    "maxItems": 3
+                  }
+                }
+              }
+            },
+            "scheduled_folds": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "valid_folds": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "holm_family_size": {
+          "const": 18
+        },
+        "regime": {
+          "type": "object",
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "benchmark",
+            "trailing_weeks",
+            "annualized_vol_threshold",
+            "minimum_dates",
+            "groups"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.5.6"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "INSUFFICIENT_DATA"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            },
+            "benchmark": {
+              "const": "benchmark:global_equity"
+            },
+            "trailing_weeks": {
+              "const": 26
+            },
+            "annualized_vol_threshold": {
+              "const": 0.2
+            },
+            "minimum_dates": {
+              "const": 12
+            },
+            "groups": {
+              "type": "array",
+              "minItems": 5,
+              "maxItems": 5,
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "scheduled_origins",
+                  "horizons",
+                  "status"
+                ]
+              }
             }
           }
         },
