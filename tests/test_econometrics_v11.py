@@ -142,6 +142,14 @@ class EconometricsPanelTests(unittest.TestCase):
         self.assertEqual(r["phases"]["1.2"],"INSUFFICIENT_DATA")
         self.assertFalse(r["time_series_models"]["forecast_permission"])
         self.assertEqual(r["phases"]["1.3"],"INSUFFICIENT_DATA")
+        self.assertEqual(r["phases"]["1.3.3"],"RESEARCH_ONLY")
+        self.assertEqual(r["phases"]["1.4"],"INSUFFICIENT_DATA")
+        forged=copy.deepcopy(r)
+        forged["panel_regression"]["sample"]["observations"]+=1
+        with self.assertRaises(ValueError):validate_report(forged)
+        forged=copy.deepcopy(r)
+        forged["model_validation_dashboard"]["forecast_permission"]=True
+        with self.assertRaises(ValueError):validate_report(forged)
         self.assertFalse(r["volatility_models"]["forecast_permission"])
         forged=copy.deepcopy(r)
         forged["volatility_models"]["rows"][0]["sample_size"]+=1
@@ -297,5 +305,78 @@ class EconometricsLongReportTests(unittest.TestCase):
         row=next(row for row in forged["volatility_models"]["rows"] if row["folds"])
         row["folds"][0]["realized_squared_return_pp2"]+=1
         with self.assertRaises(ValueError):validate_report(forged)
+
+
+class MatchedModelDashboardTests(unittest.TestCase):
+    def test_common_and_pairwise_samples_are_not_mixed(self):
+        from econometrics_validation_dashboard import compare_family
+        dates=[str(d.date()) for d in pd.date_range("2026-01-03",periods=8,freq="W-SAT")]
+        names=("ZERO","MEAN","AR")
+        def row(id,losses,aligned=True):
+            return {"asset_id":id,"ticker":id,"series":"simple","sample_size":80,"status":"RESEARCH_ONLY",
+                    "folds":[{"target_date":d} for d in (dates if aligned else ["2025-01-04"]*8)],
+                    "candidates":[{"name":name,"status":"RESEARCH_ONLY" if loss is not None else "INCOMPLETE",
+                        "metrics":{"rmse_pp":loss} if loss is not None else None,
+                        "failures":[] if loss is not None else [{"reason":"NOT_CONVERGED"}]}
+                        for name,loss in zip(names,losses)]}
+        f=compare_family({"rows":[row("A",[2,3,1]),row("B",[1,None,2]),row("STALE",[99,99,0],False)]},names,"rmse_pp",dates)
+        group=f["comparisons"][0];ar=group["models"][2]
+        self.assertEqual(group["common_asset_ids"],["A"])
+        self.assertEqual(group["aligned_assets"],2)
+        self.assertEqual(ar["common_mean_loss"],1)
+        self.assertEqual(ar["pairwise_comparisons"][0]["assets"],2)
+        self.assertEqual(ar["pairwise_comparisons"][0]["wins"],1)
+        self.assertEqual(ar["pairwise_comparisons"][0]["losses"],1)
+        self.assertEqual(ar["pairwise_comparisons"][0]["mean_loss_difference"],0)
+        self.assertEqual(ar["pairwise_comparisons"][1]["assets"],1)
+        self.assertEqual(f["coverage"][1]["explicit_nonconvergence_folds"],1)
+        self.assertEqual(f["failure_rows"][0]["asset_id"],"B")
+
+class PanelRegressionTests(unittest.TestCase):
+    def test_aligned_sample_and_estimators(self):
+        from econometrics_panel_regression import make_sample,fit_panel,FEATURES,MODELS
+        rng=np.random.default_rng(317)
+        dates=[str(d.date()) for d in pd.date_range("2023-01-07",periods=75,freq="W-SAT")]
+        assets=[];rows=[];cross=[]
+        for i in range(16):
+            aid=f"asset:{i}"
+            assets.append({"asset_id":aid,"kind":"asset","bucket":"global_equity","fund":False})
+            cross.append({"asset_id":aid,"duplicate_identity":i==15})
+            x=rng.normal(size=(len(dates),3))
+            y=np.r_[0.,x[:-1]@np.array([.01,-.006,.003])+rng.normal(0,.02,len(dates)-1)+rng.normal(0,.01)]
+            for j,d in enumerate(dates):
+                r=dict.fromkeys(COLUMNS);r.update(asset_id=aid,timestamp=d,twd_total_return_proxy=float(y[j]))
+                r.update({k:float(x[j,kidx]) for kidx,k in enumerate(FEATURES)})
+                if j==15 and i==0:r[FEATURES[0]]=None
+                rows.append([r[k] for k in COLUMNS])
+        panel={"assets":assets,"timestamps":dates,"rows":rows}
+        frame,sample=make_sample(panel,{"rows":cross})
+        self.assertEqual(sample["entities"],15)
+        self.assertEqual(sample["dates"],74)
+        self.assertEqual(sample["observations"],15*74-1)
+        self.assertFalse(sample["balanced"])
+        self.assertNotIn("asset:15",sample["entity_counts"])
+        self.assertTrue(all((pd.Timestamp(d)-pd.Timestamp(t)).days==7 for (_,d),t in frame["feature_date"].items()))
+        result,h=fit_panel(frame,sample)
+        self.assertEqual([m["name"] for m in result],list(MODELS))
+        for m in result:
+            self.assertEqual(m["status"],"RESEARCH_ONLY",m)
+            self.assertEqual(m["nobs"],sample["observations"])
+            self.assertEqual([c["feature"] for c in m["coefficients"]],["const",*FEATURES])
+            self.assertAlmostEqual(m["coefficients"][1]["coefficient"],.01,delta=.004)
+        json.dumps([result,h],allow_nan=False)
+
+    def test_hausman_refuses_indefinite_covariance(self):
+        from econometrics_panel_regression import hausman,FEATURES
+        from types import SimpleNamespace
+        a=pd.Series([.1,.2,.3],index=FEATURES)
+        cov=pd.DataFrame(np.eye(3),index=FEATURES,columns=FEATURES)
+        fe=SimpleNamespace(params=a,cov=cov)
+        re=SimpleNamespace(params=a*.5,cov=cov*2)
+        self.assertEqual(hausman(fe,re)["status"],"SINGULAR_OR_INDEFINITE_COVARIANCE")
+        valid=hausman(re,fe)
+        self.assertEqual(valid["status"],"DESCRIPTIVE")
+        self.assertFalse(valid["automatic_model_selection"])
+        self.assertAlmostEqual(valid["statistic"],.035)
 
 if __name__=="__main__":unittest.main()
