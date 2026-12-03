@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Private Financial Econometrics 1.4",
+  "title": "Private Financial Econometrics 1.4.3",
   "type": "object",
   "required": [
     "version",
@@ -23,11 +23,15 @@
     "time_series_models",
     "volatility_models",
     "model_validation_dashboard",
-    "panel_regression"
+    "panel_regression",
+    "model_failure_diagnostics",
+    "panel_covariance_diagnostics",
+    "panel_mundlak",
+    "panel_robustness"
   ],
   "properties": {
     "version": {
-      "const": "1.4"
+      "const": "1.4.3"
     },
     "status": {
       "const": "RESEARCH_ONLY"
@@ -718,6 +722,188 @@
           "required": [
             "status"
           ]
+        },
+        "notes": {
+          "type": "array"
+        }
+      }
+    },
+    "model_failure_diagnostics": {
+      "type": "object",
+      "required": [
+        "version",
+        "status",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "loss_sensitivity",
+        "failure_rows",
+        "fund_price_audit",
+        "notes"
+      ],
+      "properties": {
+        "version": {
+          "const": "1.3.4"
+        },
+        "status": {
+          "const": "RESEARCH_ONLY"
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "loss_sensitivity": {
+          "type": "array"
+        },
+        "failure_rows": {
+          "type": "array"
+        },
+        "fund_price_audit": {
+          "type": "array"
+        },
+        "notes": {
+          "type": "array"
+        }
+      }
+    },
+    "panel_covariance_diagnostics": {
+      "type": "object",
+      "required": [
+        "version",
+        "status",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "sample",
+        "models",
+        "random_effects"
+      ],
+      "properties": {
+        "version": {
+          "const": "1.4.1"
+        },
+        "status": {
+          "enum": [
+            "RESEARCH_ONLY",
+            "FIT_FAILED",
+            "INSUFFICIENT_DATA"
+          ]
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "sample": {
+          "type": "object"
+        },
+        "models": {
+          "type": "array"
+        },
+        "random_effects": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      }
+    },
+    "panel_mundlak": {
+      "type": "object",
+      "required": [
+        "version",
+        "status",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "sample",
+        "result",
+        "joint_test"
+      ],
+      "properties": {
+        "version": {
+          "const": "1.4.2"
+        },
+        "status": {
+          "enum": [
+            "RESEARCH_ONLY",
+            "FIT_FAILED",
+            "INSUFFICIENT_DATA"
+          ]
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "sample": {
+          "type": "object"
+        },
+        "result": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "joint_test": {
+          "type": "object"
+        }
+      }
+    },
+    "panel_robustness": {
+      "type": "object",
+      "required": [
+        "version",
+        "status",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "sample",
+        "specifications",
+        "extended_features",
+        "notes"
+      ],
+      "properties": {
+        "version": {
+          "const": "1.4.3"
+        },
+        "status": {
+          "enum": [
+            "RESEARCH_ONLY",
+            "FIT_FAILED",
+            "INSUFFICIENT_DATA"
+          ]
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "sample": {
+          "type": "object"
+        },
+        "specifications": {
+          "type": "array"
+        },
+        "extended_features": {
+          "type": "array"
         },
         "notes": {
           "type": "array"
