@@ -186,6 +186,9 @@ class EconometricsPanelTests(unittest.TestCase):
         self.assertEqual(r["phases"]["1.0.4"],"PARTIAL")
         self.assertEqual(r["pit_evidence_audit"]["audit_status"],"NOT_ATTEMPTED")
         self.assertEqual(r["phases"]["1.2"],"INSUFFICIENT_DATA")
+        self.assertEqual(r["phases"]["1.2.1"],"INSUFFICIENT_DATA")
+        self.assertEqual(r["phases"]["1.2.2"],"INSUFFICIENT_DATA")
+        self.assertEqual(r["diagnostics"]["revision"],"1.1.2")
         self.assertFalse(r["time_series_models"]["forecast_permission"])
         self.assertEqual(r["phases"]["1.3"],"INSUFFICIENT_DATA")
         self.assertEqual(r["phases"]["1.3.3"],"RESEARCH_ONLY")
@@ -587,5 +590,66 @@ class ExtendedWalkforwardTests(unittest.TestCase):
         self.assertEqual(len(out["methods"]),4)
         self.assertTrue(validate_mundlak_sensitivity(out,panel,cross))
         json.dumps(out,allow_nan=False)
+
+
+class ExpandedEconometricsTests(unittest.TestCase):
+    def test_configurable_lags_no_display_retesting(self):
+        from econometrics_diagnostics import validate_lag_config
+        x=np.random.default_rng(182).normal(size=150)
+        d=diagnose_series(x,is_return=True,lags=[1,4,8,24])
+        self.assertEqual(d["dependence"]["requested_lags"],[1,4,8,24])
+        self.assertEqual([r["lag"] for r in d["dependence"]["acf"]],list(range(1,25)))
+        self.assertEqual([r["lag"] for r in d["dependence"]["ljung_box"]],[1,4,8,24])
+        self.assertEqual(diagnose_series(x[:60],is_return=True,lags=[1,4,8,24])["dependence"]["effective_lags"],[1,4,8])
+        for bad in ([],[0],[25],[1.5],[True]):
+            with self.assertRaises(ValueError):validate_lag_config(bad)
+
+    def test_full_candidate_contract_and_interval_metrics(self):
+        from econometrics_models import evaluate,ORDERS,BASELINES,extended_metrics,baseline_prediction
+        self.assertEqual(set(ORDERS.values()),{(1,0,0),(2,0,0),(5,0,0),(0,0,1),(0,0,2),(0,0,5),(1,0,1),(2,0,1),(1,0,2),(0,1,0),(1,1,0),(1,1,1)})
+        self.assertEqual(BASELINES,("ZERO","HISTORICAL_MEAN","RANDOM_WALK_DRIFT"))
+        dates=[str(d.date()) for d in pd.date_range("2024-01-06",periods=65,freq="W-SAT")]
+        x=np.random.default_rng(114).normal(.002,.02,len(dates))
+        def fake(train,name):
+            pred=float(np.mean(train))
+            return pred,{"interval_95":None if name=="MA_5" else [pred-.1,pred+.1],
+                         "parameters":{"a":float(len(train))},"converged":True}
+        with patch("econometrics_models.fit_candidate",side_effect=fake):
+            a=evaluate(x,dates)
+            changed=x.copy();changed[-1]=.30
+            b=evaluate(changed,dates)
+        self.assertEqual(len(a["candidates"]),15)
+        for r,s in zip(a["candidates"],b["candidates"]):
+            self.assertEqual(r["forecasts"],s["forecasts"])
+            self.assertEqual(r["errors_pp"][:-1],s["errors_pp"][:-1])
+        drift=a["candidates"][2]
+        self.assertAlmostEqual(drift["forecasts"][0]["prediction"],baseline_prediction(x[:-8],"RANDOM_WALK_DRIFT"))
+        ar=next(c for c in a["candidates"] if c["name"]=="AR_1")
+        self.assertEqual(ar["metrics"]["interval_valid_folds"],8)
+        self.assertEqual(ar["metrics"]["interval_coverage_95"],1.)
+        self.assertAlmostEqual(ar["metrics"]["interval_mean_width_pp"],20.)
+        self.assertEqual(ar["parameter_stability"]["a"]["first"],57.)
+        self.assertEqual(ar["parameter_stability"]["a"]["last"],64.)
+        self.assertAlmostEqual(ar["metrics"]["bias_pp"],np.mean(ar["errors_pp"]))
+        self.assertAlmostEqual(ar["metrics"]["oos_r2_vs_zero"],1-np.sum(np.square(ar["errors_pp"]))/np.sum(np.square(a["candidates"][0]["errors_pp"])))
+        ma=next(c for c in a["candidates"] if c["name"]=="MA_5")
+        self.assertEqual(ma["status"],"RESEARCH_ONLY")
+        self.assertEqual(ma["metrics"]["interval_valid_folds"],0)
+        self.assertIsNone(ma["metrics"]["interval_coverage_95"])
+        json.dumps([a,b],allow_nan=False)
+
+    def test_real_ar_interval_and_integrated_random_walk(self):
+        from econometrics_models import fit_candidate
+        rng=np.random.default_rng(2026);x=np.zeros(180)
+        for i in range(1,len(x)):x[i]=.45*x[i-1]+rng.normal(0,.01)
+        for name in ("AR_2","ARIMA_0_1_0","ARIMA_1_1_0"):
+            p,d=fit_candidate(x,name)
+            self.assertIsNotNone(d["interval_95"])
+            self.assertLessEqual(d["interval_95"][0],p)
+            self.assertLessEqual(p,d["interval_95"][1])
+            self.assertTrue(d["ar_stationary_component"])
+            self.assertTrue(d["ma_invertible"])
+            self.assertGreater(d["residual"]["test_lag"],sum(d["order"][::2]))
+            json.dumps(d,allow_nan=False)
 
 if __name__=="__main__":unittest.main()

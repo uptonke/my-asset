@@ -104,7 +104,7 @@ def baseline_interval(train,pred):
     with np.errstate(over="ignore",under="ignore"):
         return valid_interval(np.expm1(np.log1p(pred)+np.array([-half,half])),pred)
 
-def extended_metrics(errors,forecasts,actual,zero_errors,mean_errors):
+def extended_metrics(errors,forecasts,actual,zero_errors,mean_errors,drift_errors):
     out=errors_metrics(errors)
     if out is None:return None
     a=np.asarray(actual,float);p=np.asarray([v["prediction"] for v in forecasts],float)
@@ -115,7 +115,7 @@ def extended_metrics(errors,forecasts,actual,zero_errors,mean_errors):
         return finite(1-mse/denom) if denom>0 else None
     bands=[v["interval_95"] for v in forecasts]
     n=sum(b is not None for b in bands)
-    out.update(oos_r2_vs_zero=oos(zero_errors),oos_r2_vs_mean=oos(mean_errors),
+    out.update(oos_r2_vs_zero=oos(zero_errors),oos_r2_vs_mean=oos(mean_errors),oos_r2_vs_drift=oos(drift_errors),
                directional_accuracy=float(np.mean(np.sign(p)==np.sign(a))),
                zero_prediction_count=int(np.sum(p==0)),zero_actual_count=int(np.sum(a==0)),
                bias_pp=float(np.mean(e)),interval_valid_folds=n,
@@ -181,7 +181,7 @@ def evaluate(x, dates):
                 r["failures"].append({"target_date":dates[i],"reason":str(exc)[:160]})
     zero=errors_metrics(rows["ZERO"]["errors_pp"])
     for r in rows.values():
-        metrics=extended_metrics(r["errors_pp"],r["forecasts"],x[-TEST_WEEKS:],rows["ZERO"]["errors_pp"],rows["HISTORICAL_MEAN"]["errors_pp"]) if not r["failures"] else None
+        metrics=extended_metrics(r["errors_pp"],r["forecasts"],x[-TEST_WEEKS:],rows["ZERO"]["errors_pp"],rows["HISTORICAL_MEAN"]["errors_pp"],rows["RANDOM_WALK_DRIFT"]["errors_pp"]) if not r["failures"] else None
         r["parameter_stability"]=parameter_stability(r["forecasts"]) if metrics is not None else None
         r["metrics"]=metrics
         r["status"]="RESEARCH_ONLY" if metrics is not None else "INCOMPLETE"
@@ -286,7 +286,7 @@ def validate_models(models, panel, cross):
                 if not isinstance(last,dict) or last["parameters"]!=r["forecasts"][-1]["parameters"] or last["interval_95"]!=r["forecasts"][-1]["interval_95"] or last["converged"] is not True or last["ar_stationary_component"] is not True or last["ma_invertible"] is not True or last["order"]!=list(ORDERS[r["name"]]):
                     raise ValueError("Invalid final fit")
             elif last is not None:raise ValueError("Unexpected final fit")
-            metrics=extended_metrics(r["errors_pp"],r["forecasts"],x[-TEST_WEEKS:],row["candidates"][0]["errors_pp"],row["candidates"][1]["errors_pp"]) if not missing else None
+            metrics=extended_metrics(r["errors_pp"],r["forecasts"],x[-TEST_WEEKS:],row["candidates"][0]["errors_pp"],row["candidates"][1]["errors_pp"],row["candidates"][2]["errors_pp"]) if not missing else None
             if r["parameter_stability"]!=(parameter_stability(r["forecasts"]) if metrics is not None else None):raise ValueError("Parameter stability mismatch")
             if r["metrics"]!=metrics or r["status"]!=("RESEARCH_ONLY" if metrics is not None else "INCOMPLETE"):
                 raise ValueError("Invalid metric contract")

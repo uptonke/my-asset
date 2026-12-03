@@ -182,7 +182,7 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertIn(".terminal-hero-primary strong", readable)
         self.assertIn(".management-metrics .research-metric>strong", readable)
         self.assertIn(".terminal-settings-strip input", readable)
-        self.assertIn("assets/js/app.bundle.js?v=terminal-storage-v132", self.html)
+        self.assertIn("assets/js/app.bundle.js?v=terminal-econometrics-v122", self.html)
         source = (ROOT / "assets/js/src/app.bundle.source.js").read_text(encoding="utf-8")
         bundle = (ROOT / "assets/js/app.bundle.js").read_text(encoding="utf-8")
         self.assertEqual(source, bundle)
@@ -191,6 +191,8 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertIn("performanceAttribution.value?.financial_econometrics?.report_id !== reportId", bundle)
         self.assertIn('@toggle="loadEconometricsDetail($event)"', self.html)
         self.assertIn('v-if="econDisplayReport?.panel"', self.html)
+        self.assertIn('v-model.number="econDiagnosticLag"', self.html)
+        self.assertIn('econForecastChart(r,m)', self.html)
         self.assertIn("Chart.defaults.borderColor = '#383838'", bundle)
         self.assertIn("borderColor: '#ffab40'", bundle)
 

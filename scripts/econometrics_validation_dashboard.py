@@ -1,12 +1,13 @@
 """1.3.3: descriptive validation dashboard from existing historical fold results."""
 from collections import Counter,defaultdict
 import math
-from econometrics_models import NAMES as RETURN_NAMES
+from econometrics_models import NAMES as RETURN_NAMES,BASELINES as RETURN_BASELINES
 from econometrics_volatility import NAMES as VOL_NAMES
 
 def avg(x):return float(sum(x)/len(x)) if x else None
 
-def compare_family(report,names,metric,latest_dates):
+def compare_family(report,names,metric,latest_dates,baselines=None):
+    baselines=names[:2] if baselines is None else baselines
     rows=report["rows"];counts=Counter(r["status"] for r in rows)
     failures=[]; coverage=[]
     for name in names:
@@ -47,8 +48,8 @@ def compare_family(report,names,metric,latest_dates):
         table=[]
         for name in names:
             table.append({"name":name,"common_mean_loss":avg([m[name] for r,m in common]),
-                "common_comparisons":[comparison(name,b,common) for b in names[:2]],
-                "pairwise_comparisons":[comparison(name,b,[(r,m) for r,m in maps if name in m and b in m]) for b in names[:2]]})
+                "common_comparisons":[comparison(name,b,common) for b in baselines],
+                "pairwise_comparisons":[comparison(name,b,[(r,m) for r,m in maps if name in m and b in m]) for b in baselines]})
         comparisons.append({"series":series,"series_count":len(group),"aligned_assets":len(aligned),
             "excluded_not_aligned":len(group)-len(aligned),"common_assets":len(common),
             "common_asset_ids":[r["asset_id"] for r,m in common],"models":table})
@@ -59,7 +60,7 @@ def build_dashboard(panel,models,volatility):
     dates=panel["timestamps"][-8:]
     return {"version":"1.3.3","status":"RESEARCH_ONLY","research_only":True,
         "execution_permission":False,"forecast_permission":False,"target_dates":dates,
-        "return_models":compare_family(models,RETURN_NAMES,"rmse_pp",dates),
+        "return_models":compare_family(models,RETURN_NAMES,"rmse_pp",dates,RETURN_BASELINES),
         "volatility_models":compare_family(volatility,VOL_NAMES,"qlike",dates),
         "notes":["Eight latest panel target dates only; stale and incomplete series excluded from loss comparisons, retained in coverage.",
                  "All-candidate common sample and candidate/baseline pairwise samples are separate. Equal asset weights; loss differences are baseline minus model.",
