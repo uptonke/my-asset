@@ -342,4 +342,24 @@ class ActualReconciliationTests(unittest.TestCase):
         self.assertEqual(r["latest_segment"]["pairs"],0)
         self.assertEqual(r["segments"][0]["pairs"],1)
 
+
+class PrivatePublishDiagnosticsTests(unittest.TestCase):
+    def test_stage_does_not_expose_error_message(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from build_performance_attribution import publish_stage
+        buf=StringIO()
+        with redirect_stdout(buf):
+            with self.assertRaises(ValueError):
+                with publish_stage("VALIDATE_ECONOMETRICS"):
+                    raise ValueError("PRIVATE_LEDGER_SECRET")
+        self.assertIn("stage=VALIDATE_ECONOMETRICS",buf.getvalue())
+        self.assertIn("type=ValueError",buf.getvalue())
+        self.assertNotIn("PRIVATE_LEDGER_SECRET",buf.getvalue())
+    def test_readback_strict(self):
+        from build_performance_attribution import verify_report_readback
+        verify_report_readback({"a":[1,2]},{"a":[1,2]})
+        with self.assertRaises(RuntimeError):
+            verify_report_readback({"a":[1,2]},{"a":[1,3]})
+
 if __name__=="__main__":unittest.main()
