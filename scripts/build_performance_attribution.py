@@ -546,10 +546,16 @@ def safe_failure(stage, exc):
     error_type=type(exc).__name__
     code=getattr(exc,"code",None)
     safe_code=code if isinstance(code,str) and re.fullmatch(r"(?:[0-9A-Z]{5}|PGRST[0-9]{3})",code) else "-"
+    # Map exact known cancellation messages to fixed labels; never print message text.
+    cancellation="-"
+    if safe_code=="57014":
+        message=getattr(exc,"message",None)
+        cancellation={"canceling statement due to statement timeout":"STATEMENT_TIMEOUT",
+                      "canceling statement due to user request":"USER_CANCEL"}.get(message,"QUERY_CANCELED") if isinstance(message,str) else "QUERY_CANCELED"
     frames=[f"{Path(f.filename).name}:{f.lineno}" for f in traceback.extract_tb(exc.__traceback__)
             if Path(f.filename).resolve().parent==Path(__file__).resolve().parent]
     print("PERFORMANCE_ATTRIBUTION_FAILURE",f"stage={stage}",f"type={error_type}",
-          f"code={safe_code}",f"location={','.join(frames[-4:]) or '-'}",flush=True)
+          f"code={safe_code}",f"cancellation={cancellation}",f"location={','.join(frames[-4:]) or '-'}",flush=True)
 
 @contextmanager
 def publish_stage(name):
@@ -595,7 +601,9 @@ def main():
         with publish_stage("VALIDATE_ECONOMETRICS"):
             validate_report(econ)
     with publish_stage("SERIALIZE_REPORT"):
-        json.dumps(report,allow_nan=False)
+        encoded=json.dumps(report,allow_nan=False,ensure_ascii=False,separators=(",",":")).encode("utf-8")
+        print("PERFORMANCE_ATTRIBUTION_PAYLOAD_BYTES",len(encoded),flush=True)
+        del encoded
     with publish_stage("PUBLISH_RPC"):
         result=client.rpc("publish_performance_attribution_v27",{"p_row_id":int(q.PORTFOLIO_ROW_ID),
             "p_ledger":row["ledger_data"],"p_history":row["history_data"],"p_policy":row.get("attribution_benchmark_policy"),"p_report":report}).execute()

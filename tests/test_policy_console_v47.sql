@@ -15,6 +15,27 @@ insert into public.portfolio_db values (1,'[]','[]');
 grant select,insert,update,delete on public.portfolio_db to authenticated,anon,service_role;
 \ir ../sql/performance_attribution.sql
 \ir ../sql/attribution_policy_v27.sql
+\ir ../sql/attribution_publish_timeout_v131.sql
+\ir ../sql/attribution_publish_timeout_v131.sql
+do $test$
+begin
+  if not exists(select 1 from pg_proc where oid='public.publish_performance_attribution_v27(bigint,jsonb,jsonb,jsonb,jsonb)'::regprocedure and 'statement_timeout=60s'=any(proconfig) and not prosecdef) then
+    raise exception 'Scoped timeout or invoker contract missing';
+  end if;
+  if has_function_privilege('anon','public.publish_performance_attribution_v27(bigint,jsonb,jsonb,jsonb,jsonb)','execute') or has_function_privilege('authenticated','public.publish_performance_attribution_v27(bigint,jsonb,jsonb,jsonb,jsonb)','execute') or not has_function_privilege('service_role','public.publish_performance_attribution_v27(bigint,jsonb,jsonb,jsonb,jsonb)','execute') then
+    raise exception 'Publisher permissions changed';
+  end if;
+end;
+$test$;
+set role service_role;
+do $test$
+begin
+  if public.publish_performance_attribution_v27(1,'[]','[]',null,'{"test":true}') is distinct from true then raise exception 'Valid publication refused'; end if;
+  if public.publish_performance_attribution_v27(1,'[1]','[]',null,'{}') is distinct from false then raise exception 'Stale CAS accepted'; end if;
+  if (select performance_attribution from public.portfolio_db where id=1) is distinct from '{"test":true}'::jsonb then raise exception 'Publication changed unexpectedly'; end if;
+end;
+$test$;
+reset role;
 \ir ../sql/portfolio_policy_monitoring_v44.sql
 \ir ../sql/policy_console_v47.sql
 -- Migration is idempotent and never authorizes a user or approves anything.

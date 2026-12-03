@@ -356,6 +356,22 @@ class PrivatePublishDiagnosticsTests(unittest.TestCase):
         self.assertIn("stage=VALIDATE_ECONOMETRICS",buf.getvalue())
         self.assertIn("type=ValueError",buf.getvalue())
         self.assertNotIn("PRIVATE_LEDGER_SECRET",buf.getvalue())
+    def test_cancellation_label_is_allowlisted(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from build_performance_attribution import safe_failure
+        class APIError(Exception):
+            code="57014"
+            message="canceling statement due to statement timeout"
+        buf=StringIO()
+        with redirect_stdout(buf):
+            safe_failure("PUBLISH_RPC",APIError())
+            err=APIError()
+            err.message="PRIVATE_PAYLOAD"
+            safe_failure("PUBLISH_RPC",err)
+        self.assertIn("cancellation=STATEMENT_TIMEOUT",buf.getvalue())
+        self.assertIn("cancellation=QUERY_CANCELED",buf.getvalue())
+        self.assertNotIn("PRIVATE_PAYLOAD",buf.getvalue())
     def test_readback_strict(self):
         from build_performance_attribution import verify_report_readback
         verify_report_readback({"a":[1,2]},{"a":[1,2]})
