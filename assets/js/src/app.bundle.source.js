@@ -354,7 +354,7 @@ Constraint: Output strictly in Traditional Chinese. Maximum 8 bullets. No pleasa
 ${JSON.stringify(payload, null, 2)}
 `;
 
-            const model_pipeline = ["gemini-3.1-pro-preview", "gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"];
+            const model_pipeline = ["gemini-4-neon", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-2.5-flash"];
             let success = false;
             let resultText = "";
 
@@ -366,15 +366,22 @@ ${JSON.stringify(payload, null, 2)}
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
                             contents: [{ parts: [{ text: promptText }] }],
-                            generationConfig: { temperature: 0.2 }
+                            generationConfig: model_name.startsWith("gemini-4") || model_name.startsWith("gemini-3")
+                                ? { thinkingConfig: { thinkingLevel: "HIGH" } }
+                                : { temperature: 0.2 }
                         })
                     });
 
                     const data = await response.json();
                     if (data.error) throw new Error(data.error.message);
-                    if (data.candidates && data.candidates[0] && data.candidates[0].content) {
-                        resultText = data.candidates[0].content.parts[0].text;
+                    const candidate = data.candidates?.[0];
+                    if (candidate?.content && (!candidate.finishReason || candidate.finishReason === "STOP")) {
+                        resultText = (candidate.content.parts || [])
+                            .filter(part => !part.thought && typeof part.text === "string")
+                            .map(part => part.text).join("\n").trim();
+                        if (!resultText) throw new Error("回傳內容為空");
                         success = true;
+                        console.info(`CRO analysis model: ${model_name}`, data.usageMetadata || {});
 
                         const parsedInsight = resultText.split('\n')
                             .filter(line => line.trim().length > 0)

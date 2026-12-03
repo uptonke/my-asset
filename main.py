@@ -2889,8 +2889,8 @@ try:
                 """
 
                 ai_success = False
-                # 依序降級測試模型，避免 503 導致報告難產
-                for model_name in ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash"]:
+                # Hydrogen for rebalance narrative; retain Flash fallback without changing trade calculations.
+                for model_name in ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash"]:
                     try:
                         print(f"   嘗試使用 {model_name} 生成報告...", flush=True)
                         res = generate_gemini_json(client, model_name, rebalance_prompt)
