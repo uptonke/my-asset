@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Private Financial Econometrics 1.3",
+  "title": "Private Financial Econometrics 1.4",
   "type": "object",
   "required": [
     "version",
@@ -21,11 +21,13 @@
     "cross_asset_summary",
     "vintage_archive",
     "time_series_models",
-    "volatility_models"
+    "volatility_models",
+    "model_validation_dashboard",
+    "panel_regression"
   ],
   "properties": {
     "version": {
-      "const": "1.3"
+      "const": "1.4"
     },
     "status": {
       "const": "RESEARCH_ONLY"
@@ -572,6 +574,153 @@
               }
             }
           }
+        }
+      }
+    },
+    "model_validation_dashboard": {
+      "type": "object",
+      "required": [
+        "version",
+        "status",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "target_dates",
+        "return_models",
+        "volatility_models",
+        "notes"
+      ],
+      "properties": {
+        "version": {
+          "const": "1.3.3"
+        },
+        "status": {
+          "const": "RESEARCH_ONLY"
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "target_dates": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "string"
+          }
+        },
+        "return_models": {
+          "type": "object"
+        },
+        "volatility_models": {
+          "type": "object"
+        },
+        "notes": {
+          "type": "array"
+        }
+      }
+    },
+    "panel_regression": {
+      "type": "object",
+      "required": [
+        "version",
+        "status",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "cohort",
+        "target",
+        "features",
+        "covariance",
+        "minimum_entities",
+        "minimum_dates",
+        "minimum_entity_rows",
+        "sample",
+        "models",
+        "hausman",
+        "notes"
+      ],
+      "properties": {
+        "version": {
+          "const": "1.4"
+        },
+        "status": {
+          "enum": [
+            "RESEARCH_ONLY",
+            "INSUFFICIENT_DATA",
+            "FIT_FAILED"
+          ]
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "cohort": {
+          "const": "STATIC_RETROSPECTIVE_EQUITY_NON_FUND"
+        },
+        "target": {
+          "const": "NEXT_WEEK_TWD_TOTAL_RETURN_PROXY"
+        },
+        "features": {
+          "const": [
+            "momentum_1m",
+            "momentum_3m",
+            "realized_vol_annual_26w"
+          ]
+        },
+        "covariance": {
+          "const": "TWO_WAY_ENTITY_WEEK_CLUSTERED"
+        },
+        "minimum_entities": {
+          "const": 10
+        },
+        "minimum_dates": {
+          "const": 52
+        },
+        "minimum_entity_rows": {
+          "const": 26
+        },
+        "sample": {
+          "type": "object",
+          "required": [
+            "candidate_entities",
+            "entities",
+            "dates",
+            "observations",
+            "balanced",
+            "target_start",
+            "target_end",
+            "entity_counts",
+            "sample_sha256"
+          ],
+          "properties": {
+            "sample_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        },
+        "models": {
+          "type": "array",
+          "maxItems": 4
+        },
+        "hausman": {
+          "type": "object",
+          "required": [
+            "status"
+          ]
+        },
+        "notes": {
+          "type": "array"
         }
       }
     }
