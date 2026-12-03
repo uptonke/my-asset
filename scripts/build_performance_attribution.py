@@ -9,6 +9,7 @@ import re
 import traceback
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -567,10 +568,85 @@ def publish_stage(name):
         raise
     print("PERFORMANCE_ATTRIBUTION_STAGE_OK",name,flush=True)
 
-def verify_report_readback(expected, actual):
-    if actual!=expected:
-        # Report only whether a full round-trip mismatch occurred, not values,
-        # ticker keys or private report contents.
+def _exact_json_loads(text):
+    """Decode JSON number tokens as exact decimals, not binary floats."""
+    def reject_constant(_):
+        raise ValueError("Nonfinite JSON number")
+    def unique_object(pairs):
+        result={}
+        for k,v in pairs:
+            if k in result:
+                raise ValueError("Duplicate JSON key")
+            result[k]=v
+        return result
+    return json.loads(text,parse_int=Decimal,parse_float=Decimal,
+                      parse_constant=reject_constant,object_pairs_hook=unique_object)
+
+def _json_difference(expected,actual):
+    # Object key order is immaterial. Numeric values compare exactly as
+    # decimals; booleans are not numbers. All other values remain strict.
+    if type(expected) is not type(actual):
+        return "TYPE"
+    if isinstance(expected,dict):
+        if expected.keys()!=actual.keys():
+            return "OBJECT_KEYS"
+        for k in expected:
+            reason=_json_difference(expected[k],actual[k])
+            if reason:
+                return reason
+        return None
+    if isinstance(expected,list):
+        if len(expected)!=len(actual):
+            return "ARRAY_LENGTH"
+        for a,b in zip(expected,actual):
+            reason=_json_difference(a,b)
+            if reason:
+                return reason
+        return None
+    if expected!=actual:
+        return "NUMBER" if isinstance(expected,Decimal) else "VALUE"
+    return None
+
+# Only fixed schema names may appear in failure logs, never dynamic
+# asset keys, values, report contents or JSON parsing exception messages.
+_READBACK_SECTIONS=frozenset(("version","engine_version","financial_econometrics",
+    "production_diagnostics","decision_attribution","portfolio_policy_monitoring",
+    "benchmark_governance","active_risk_attribution","actual_portfolio_reconciliation",
+    "actual_portfolio_audit","quality","point_in_time","brinson","historical_brinson",
+    "total_return_attribution","attribution_quality_gate","quality_diagnostics",
+    "cashflow_attribution","factor_risk_budget","regime_factor_research",
+    "portfolio_risk","currency_pnl_attribution","generated_at","nav_as_of",
+    "ledger_count","history_count","pnl","factor","rolling_factor","execution_permission","notes"))
+
+def verify_report_readback(expected, actual_text):
+    """Verify every stored JSON value from textual JSONB output.
+    Scientific and expanded notation are equivalent only at exact equality.
+    No rounding or tolerance.
+    """
+    if not isinstance(actual_text,str):
+        print("PERFORMANCE_ATTRIBUTION_READBACK_MISMATCH section=ROOT kind=MISSING_TEXT",flush=True)
+        raise RuntimeError("Missing textual report read-back")
+    left=_exact_json_loads(json.dumps(expected,allow_nan=False,ensure_ascii=False,separators=(",",":")))
+    try:
+        right=_exact_json_loads(actual_text)
+    except (ValueError,TypeError,ArithmeticError):
+        print("PERFORMANCE_ATTRIBUTION_READBACK_MISMATCH section=ROOT kind=INVALID_JSON",flush=True)
+        raise RuntimeError("Invalid textual report read-back") from None
+    section="ROOT"
+    if not isinstance(left,dict) or not isinstance(right,dict):
+        reason="TYPE"
+    elif left.keys()!=right.keys():
+        reason="OBJECT_KEYS"
+    else:
+        reason=None
+        priority=("generated_at","engine_version","nav_as_of","ledger_count","history_count")
+        for k in [k for k in priority if k in left]+[k for k in left if k not in priority]:
+            reason=_json_difference(left[k],right[k])
+            if reason:
+                section=k if k in _READBACK_SECTIONS else "OTHER"
+                break
+    if reason:
+        print("PERFORMANCE_ATTRIBUTION_READBACK_MISMATCH",f"section={section}",f"kind={reason}",flush=True)
         raise RuntimeError("Read-back differs from published report")
 
 def main():
@@ -611,9 +687,9 @@ def main():
             print("PERFORMANCE_ATTRIBUTION_CAS_REFUSED",flush=True)
             raise RuntimeError("Publish refused: source data changed or row unavailable")
     with publish_stage("READBACK_FETCH"):
-        v=client.table(q.SUPABASE_TABLE).select("performance_attribution").eq("id",int(q.PORTFOLIO_ROW_ID)).single().execute()
+        v=client.table(q.SUPABASE_TABLE).select("report_text:performance_attribution::text").eq("id",int(q.PORTFOLIO_ROW_ID)).single().execute()
     with publish_stage("READBACK_VERIFY"):
-        verify_report_readback(report,v.data.get("performance_attribution"))
+        verify_report_readback(report,v.data.get("report_text"))
     print("PERFORMANCE_ATTRIBUTION_OK",report["nav_as_of"],len(report["pnl"]),report["factor"]["status"])
 
 

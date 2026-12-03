@@ -374,8 +374,42 @@ class PrivatePublishDiagnosticsTests(unittest.TestCase):
         self.assertNotIn("PRIVATE_PAYLOAD",buf.getvalue())
     def test_readback_strict(self):
         from build_performance_attribution import verify_report_readback
-        verify_report_readback({"a":[1,2]},{"a":[1,2]})
-        with self.assertRaises(RuntimeError):
-            verify_report_readback({"a":[1,2]},{"a":[1,3]})
+        verify_report_readback({"a":[1,2]},'{"a":[1,2]}')
+        self.assertNotEqual(1.2345678901234567e20,123456789012345670000)
+        verify_report_readback({"a":1.2345678901234567e20,"b":1e-7,"c":True},
+                               '{"c":true,"b":0.0000001,"a":123456789012345670000}')
+        verify_report_readback({"a":-0.0},'{"a":0.000}')
+        for expected,actual in (
+            ({"a":[1,2]},'{"a":[1,3]}'),
+            ({"a":1.2345678901234567e20},'{"a":123456789012345670001}'),
+            ({"a":0.1},'{"a":0.100000000000000001}'),
+            ({"a":True},'{"a":1}'),
+            ({"a":1},'{"a":"1"}'),
+            ({"a":[1,2]},'{"a":[2,1]}'),
+            ({"a":[1,2]},'{"a":[1]}'),
+            ({"a":None},'{}'),
+            ({"a":1},'{"a":1,"a":1}'),
+            ({"a":1},'{"a":NaN}'),
+            ({"a":1},None),
+            ({"a":1},{"a":1}),
+            ({"generated_at":"old"},'{"generated_at":"new"}'),
+        ):
+            with self.subTest(actual=actual):
+                with self.assertRaises(RuntimeError):
+                    verify_report_readback(expected,actual)
+
+    def test_readback_diagnostics_do_not_log_private_keys(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from build_performance_attribution import verify_report_readback
+        buf=StringIO()
+        with redirect_stdout(buf):
+            with self.assertRaises(RuntimeError):
+                verify_report_readback({"financial_econometrics":{"PRIVATE_ASSET":12345}},
+                                       '{"financial_econometrics":{"PRIVATE_ASSET":54321}}')
+        self.assertIn("section=financial_econometrics kind=NUMBER",buf.getvalue())
+        self.assertNotIn("PRIVATE_ASSET",buf.getvalue())
+        self.assertNotIn("12345",buf.getvalue())
+        self.assertNotIn("54321",buf.getvalue())
 
 if __name__=="__main__":unittest.main()

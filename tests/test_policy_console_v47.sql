@@ -119,4 +119,20 @@ begin
 end;
 $test$;
 reset role;
+-- JSONB normalizes scientific notation without changing decimal values.
+do $test$
+declare
+  sent jsonb := '{"v":1.2345678901234567e20,"tiny":1e-7,"flag":true}'::jsonb;
+begin
+  if sent is distinct from '{"v":123456789012345670000,"tiny":0.0000001,"flag":true}'::jsonb then
+    raise exception 'Exact decimal JSONB representation changed';
+  end if;
+  if sent is not distinct from '{"v":123456789012345670001,"tiny":0.0000001,"flag":true}'::jsonb then
+    raise exception 'Different decimal unexpectedly equal';
+  end if;
+  if (sent::text)::jsonb is distinct from sent then
+    raise exception 'Textual JSONB roundtrip changed value';
+  end if;
+end;
+$test$;
 select 'Policy RPC integration passed' as result;
