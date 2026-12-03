@@ -5,6 +5,9 @@ import json
 import math
 import os
 import zipfile
+import re
+import traceback
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 import numpy as np
@@ -493,6 +496,7 @@ def build(row,market=None,factor_data=None,research_prices=None):
         from econometrics_report import build_report as econometrics_report
         econometrics=econometrics_report(nav,tx,adjusted,market,shared_bmarket,benchmark_governance,captured)
     except Exception as exc:
+        safe_failure("ECONOMETRICS_BUILD",exc)
         econometrics={"version":"1.3","status":"DIAGNOSTIC_FAILED","reason":str(exc)[:180],"research_only":True,"execution_permission":False,"trade_signal_enabled":False,"production_optimizer_enabled":False,"official_expected_returns_enabled":False,"model_promotion_enabled":False}
     return clean_json({"version":"v1.0","engine_version":ENGINE_VERSION,"financial_econometrics":econometrics,"production_diagnostics":production,"decision_attribution":decision,"portfolio_policy_monitoring":policy_monitoring,"benchmark_governance":benchmark_governance,"active_risk_attribution":active_risk,"actual_portfolio_reconciliation":actual_reconciliation,"actual_portfolio_audit":actual_audit,"quality":quality,"point_in_time":pit,"brinson":brinson,"historical_brinson":historical_brinson,"total_return_attribution":total_return,"attribution_quality_gate":gate,"quality_diagnostics":qdiag,"cashflow_attribution":cashflow,"factor_risk_budget":risk_budget,"regime_factor_research":risk_research,"portfolio_risk":portfolio_risk,"currency_pnl_attribution":fx_pnl,"generated_at":datetime.now(timezone.utc).isoformat(),
         "nav_as_of":str(list(nav)[-1].date()),"ledger_count":len(tx),"history_count":len(nav),
@@ -536,38 +540,72 @@ def refresh_reason(row, now=None):
         return "invalid_report_metadata"
 
 
+# Log only fixed stages, exception class, recognized API error codes and
+# project source line numbers. Never log exception messages or payloads.
+def safe_failure(stage, exc):
+    error_type=type(exc).__name__
+    code=getattr(exc,"code",None)
+    safe_code=code if isinstance(code,str) and re.fullmatch(r"(?:[0-9A-Z]{5}|PGRST[0-9]{3})",code) else "-"
+    frames=[f"{Path(f.filename).name}:{f.lineno}" for f in traceback.extract_tb(exc.__traceback__)
+            if Path(f.filename).resolve().parent==Path(__file__).resolve().parent]
+    print("PERFORMANCE_ATTRIBUTION_FAILURE",f"stage={stage}",f"type={error_type}",
+          f"code={safe_code}",f"location={','.join(frames[-4:]) or '-'}",flush=True)
+
+@contextmanager
+def publish_stage(name):
+    print("PERFORMANCE_ATTRIBUTION_STAGE",name,flush=True)
+    try:
+        yield
+    except Exception as exc:
+        safe_failure(name,exc)
+        raise
+    print("PERFORMANCE_ATTRIBUTION_STAGE_OK",name,flush=True)
+
+def verify_report_readback(expected, actual):
+    if actual!=expected:
+        # Report only whether a full round-trip mismatch occurred, not values,
+        # ticker keys or private report contents.
+        raise RuntimeError("Read-back differs from published report")
+
 def main():
     if not os.getenv("SUPABASE_SECRET_KEY") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
         os.environ["SUPABASE_SECRET_KEY"]=os.environ["SUPABASE_SERVICE_ROLE_KEY"]
     import update_stock_meta as q
-    client=q.connect_supabase()
-    row=q.fetch_portfolio_row(client)
+    with publish_stage("CONNECT_AND_FETCH"):
+        client=q.connect_supabase()
+        row=q.fetch_portfolio_row(client)
     if os.getenv("ATTRIBUTION_IF_STALE", "false").lower() == "true":
         reason = refresh_reason(row)
         if reason is None:
             print("PERFORMANCE_ATTRIBUTION_SKIPPED current report is fresh")
             return
         print("PERFORMANCE_ATTRIBUTION_REFRESH", reason)
-    report=build(row)
+    with publish_stage("BUILD_REPORT"):
+        report=build(row)
     # Archive is optional; installation of the private service-only RPC
     # explicitly activates it. Failure never blocks the existing report.
     econ=report.get("financial_econometrics",{})
     if econ.get("status")=="RESEARCH_ONLY":
         from econometrics_vintage_archive import archive_status
         from econometrics_report import validate_report
-        econ["vintage_archive"]=archive_status(econ,client)
-        econ["phases"]["1.0.3"]=econ["vintage_archive"]["status"]
-        econ["summary_markdown"]+="\n\n- Private vintage archive: "+econ["vintage_archive"]["status"]
-        validate_report(econ)
-    json.dumps(report,allow_nan=False)
-    result=client.rpc("publish_performance_attribution_v27",{"p_row_id":int(q.PORTFOLIO_ROW_ID),
-        "p_ledger":row["ledger_data"],"p_history":row["history_data"],"p_policy":row.get("attribution_benchmark_policy"),"p_report":report}).execute()
-    if result.data is not True:
-        raise RuntimeError("Publish refused: source data changed or row unavailable")
-    # Verify status without printing private financial values.
-    v=client.table(q.SUPABASE_TABLE).select("performance_attribution").eq("id",int(q.PORTFOLIO_ROW_ID)).single().execute()
-    if v.data.get("performance_attribution")!=report:
-        raise RuntimeError("Read-back differs from published report")
+        with publish_stage("ARCHIVE_VINTAGE"):
+            econ["vintage_archive"]=archive_status(econ,client)
+            econ["phases"]["1.0.3"]=econ["vintage_archive"]["status"]
+            econ["summary_markdown"]+="\n\n- Private vintage archive: "+econ["vintage_archive"]["status"]
+        with publish_stage("VALIDATE_ECONOMETRICS"):
+            validate_report(econ)
+    with publish_stage("SERIALIZE_REPORT"):
+        json.dumps(report,allow_nan=False)
+    with publish_stage("PUBLISH_RPC"):
+        result=client.rpc("publish_performance_attribution_v27",{"p_row_id":int(q.PORTFOLIO_ROW_ID),
+            "p_ledger":row["ledger_data"],"p_history":row["history_data"],"p_policy":row.get("attribution_benchmark_policy"),"p_report":report}).execute()
+        if result.data is not True:
+            print("PERFORMANCE_ATTRIBUTION_CAS_REFUSED",flush=True)
+            raise RuntimeError("Publish refused: source data changed or row unavailable")
+    with publish_stage("READBACK_FETCH"):
+        v=client.table(q.SUPABASE_TABLE).select("performance_attribution").eq("id",int(q.PORTFOLIO_ROW_ID)).single().execute()
+    with publish_stage("READBACK_VERIFY"):
+        verify_report_readback(report,v.data.get("performance_attribution"))
     print("PERFORMANCE_ATTRIBUTION_OK",report["nav_as_of"],len(report["pnl"]),report["factor"]["status"])
 
 

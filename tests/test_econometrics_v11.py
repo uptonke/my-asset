@@ -273,4 +273,29 @@ class EconometricsVolatilityTests(unittest.TestCase):
         self.assertLess(diag["persistence"],1)
         json.dumps(diag,allow_nan=False)
 
+
+class EconometricsLongReportTests(unittest.TestCase):
+    def test_long_report_json_roundtrip(self):
+        from build_performance_attribution import clean_json
+        dates=pd.date_range("2023-01-07",periods=130,freq="W-SAT")
+        friday=dates-pd.Timedelta(days=1)
+        rng=np.random.default_rng(720)
+        nav={d:float(v) for d,v in zip(dates,1000*np.cumprod(1+rng.normal(.002,.02,len(dates))))}
+        price=pd.Series(100*np.cumprod(1+rng.normal(.001,.035,len(dates))),index=friday)
+        fx=pd.Series(30*np.cumprod(1+rng.normal(0,.004,len(dates))),index=friday)
+        market={"assets":{"B":{"instrument_id":"BTC-USD","currency":"USD","foreign":True,"bucket":"crypto",
+                               "calendar":None,"splits":[],"price":price,"source":"synthetic"}},"fx":fx}
+        tx=[{"date":dates[2],"type":"buy","ticker":"B","qty":1.,"flow":-100.,"category":"加密貨幣"}]
+        cfg={"illustrative_policy":{"proxies":{"crypto":"BTC-USD"},"currency":{"crypto":"USD"}}}
+        r=build_report(nav,tx,tx,market,({"crypto":price.copy()},fx),cfg,{},weeks=129,
+                       observed_at=(dates[-1]+pd.Timedelta(days=2)).tz_localize("UTC"))
+        self.assertTrue(any(row["folds"] for row in r["volatility_models"]["rows"]))
+        serialized=json.loads(json.dumps(clean_json(r),allow_nan=False))
+        self.assertTrue(validate_report(serialized))
+        self.assertFalse(serialized["production_optimizer_enabled"])
+        forged=copy.deepcopy(serialized)
+        row=next(row for row in forged["volatility_models"]["rows"] if row["folds"])
+        row["folds"][0]["realized_squared_return_pp2"]+=1
+        with self.assertRaises(ValueError):validate_report(forged)
+
 if __name__=="__main__":unittest.main()
