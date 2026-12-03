@@ -42,12 +42,13 @@ def shared_adjusted_market(earliest,*,short_earliest=None):
             return p
         try:
             prices[g],audit=clean_adjusted_closures(symbol[:-3],prices[g],earliest,raw_loader=raw,official_loader=fetch_month)
+            if prices[g].empty:raise ValueError("Invalid benchmark series")
             closure.extend({"bucket":g,"ticker":symbol,**r} for r in audit)
         except Exception as exc:
             prices.pop(g,None)
             closure.append({"bucket":g,"ticker":symbol,"status":"REJECTED","reason":benchmark_series_error(exc)})
             row=next(r for r in sources if r["bucket"]==g)
-            row.update(status="UNAVAILABLE",source=None,quotes=0,first_quote=None,last_quote=None)
+            row.update(status="UNAVAILABLE",source=None,quotes=0,first_quote=None,last_quote=None,postprocess_reason=benchmark_series_error(exc))
     available=sum(r["status"]=="AVAILABLE" for r in sources)
     for row in sources:
         if row["bucket"] in prices:
