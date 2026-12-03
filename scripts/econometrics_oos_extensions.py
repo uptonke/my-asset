@@ -239,7 +239,7 @@ def stability(panel,cross,oos):
                 summaries.append({"model":name,"weeks":h,"feature":feature,"n":len(v),"series":series,
                                   "min":min(v) if v else None,"max":max(v) if v else None,"first":v[0] if v else None,
                                   "last":v[-1] if v else None,"std":float(np.std(v,ddof=1)) if len(v)>1 else None,
-                                  "sign_changes":sum(np.sign(a)!=np.sign(b) for a,b in zip(v,v[1:]))})
+                                  "sign_changes":sum(1 for a,b in zip(v,v[1:]) if np.sign(a)!=np.sign(b))})
     _,dates,features,labels,_=panel_inputs(panel,cross)
     last=folds[-1]["fit_origin"] if folds else None
     records=training_rows(features,labels,dates.index(last))[0] if last else []
