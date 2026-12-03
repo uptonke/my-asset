@@ -815,4 +815,97 @@ class RuntimeOptimizationTests(unittest.TestCase):
         forged["runtime_reuse"]["series_fingerprints"][key]="0"*64
         with self.assertRaises(ValueError):validate_report(forged)
 
+
+
+class DiagnosticPerformanceTests(unittest.TestCase):
+    def test_holm_and_vectorized_normal_probabilities_match_reference(self):
+        import math
+        from scipy.stats import norm
+        from statsmodels.stats.multitest import multipletests
+        from econometrics_diagnostics import holm_adjust,dependence
+        rng=np.random.default_rng(2026)
+        families=[[0.,1.,.05,.05,.001,.001,.25],*[rng.uniform(size=n) for n in (1,4,8,24,53)]]
+        for values in families:
+            expected=multipletests(values,alpha=.05,method="holm")[1]
+            np.testing.assert_array_equal(holm_adjust(values),expected)
+        self.assertEqual(len(holm_adjust([])),0)
+        x=rng.normal(size=208)
+        dep=dependence(x,(1,4,8,12,24))
+        self.assertEqual(dep["status"],"RESEARCH_ONLY")
+        for family in ("acf","pacf"):
+            rows=dep[family]
+            for row in rows:
+                expected=float(2*norm.sf(abs(np.float64(row["coefficient"]))*math.sqrt(len(x))))
+                self.assertAlmostEqual(row["p_value"],expected,places=15)
+                self.assertEqual(row["white_noise_band"],float(norm.ppf(.975)/math.sqrt(len(x))))
+        for family in ("acf","pacf","ljung_box","arch_lm"):
+            rows=dep[family]
+            expected=multipletests([r["p_value"] for r in rows],alpha=.05,method="holm")[1]
+            np.testing.assert_array_equal([r["p_value_holm"] for r in rows],expected)
+            self.assertEqual([r["significant_holm"] for r in rows],(expected<.05).tolist())
+
+    def test_diagnostic_cache_isolation_specification_and_failed_retry(self):
+        from econometrics_runtime import session
+        from econometrics_diagnostics import stationarity,dependence
+        x=np.random.default_rng(2027).normal(size=104)
+        expected=stationarity(x,"c")
+        with session(cache=True) as rt:
+            first=stationarity(x,"c")
+            self.assertEqual(first,expected)
+            first["adf"]["p_value"]=-1
+            self.assertEqual(stationarity(x.copy(),"c"),expected)
+            stationarity(x,"ct")
+            stationarity(x+.01,"c")
+            d=dependence(x,(1,4,8))
+            self.assertEqual(dependence(x.copy(),(1,4,8)),d)
+            dependence(x,(1,4,12))
+            stats={r["test"]:r for r in rt.summary()["diagnostics"]}
+            self.assertEqual((stats["ADF_KPSS"]["requests"],stats["ADF_KPSS"]["cache_hits"],stats["ADF_KPSS"]["attempts"]),(4,1,3))
+            self.assertEqual((stats["DEPENDENCE"]["requests"],stats["DEPENDENCE"]["cache_hits"],stats["DEPENDENCE"]["attempts"]),(3,1,2))
+        with session(cache=True) as rt:
+            with patch("econometrics_diagnostics.adfuller",side_effect=ValueError("synthetic failure")):
+                self.assertEqual(stationarity(x,"c")["status"],"DIAGNOSTIC_FAILED")
+            self.assertEqual(stationarity(x,"c"),expected)
+            self.assertEqual(rt.summary()["diagnostics"][0]["failures"],1)
+        with session(cache=False) as rt:
+            stationarity(x,"c");stationarity(x,"c")
+            self.assertEqual(rt.summary()["diagnostics"][0]["attempts"],2)
+
+    def test_parallel_diagnostics_match_serial(self):
+        from econometrics_runtime import session
+        from econometrics_diagnostics import diagnose_series
+        from econometrics_diagnostics_parallel import prewarm_diagnostics
+        x=np.random.default_rng(2028).normal(size=104)
+        lags=(1,4,8)
+        expected=diagnose_series(x,is_return=True,lags=lags)
+        with session(cache=True,workers=2) as rt:
+            prewarm_diagnostics([({},x,True),({},x.copy(),True)],52,lags)
+            self.assertEqual(rt.diagnostic_parallel_status,"COMPLETE")
+            self.assertEqual(diagnose_series(x,is_return=True,lags=lags),expected)
+            self.assertEqual(diagnose_series(x.copy(),is_return=True,lags=lags),expected)
+            for row in rt.summary()["diagnostics"]:
+                self.assertEqual((row["attempts"],row["cache_hits"],row["precomputed"]),(1,2,1))
+
+    def test_validation_still_rejects_forged_holm_and_band(self):
+        from econometrics_diagnostics import build_diagnostics,validate_diagnostics
+        dates=pd.date_range("2022-01-01",periods=105,freq="W-SAT").strftime("%Y-%m-%d").tolist()
+        x=np.random.default_rng(2029).normal(0,.01,104)
+        price=np.r_[30.,30.*np.cumprod(1+x)]
+        rows=[]
+        for i,date in enumerate(dates):
+            row=dict.fromkeys(COLUMNS)
+            row.update(asset_id="FX",timestamp=date,raw_price=float(price[i]),
+                       fx_return=None if i==0 else float(x[i-1]),
+                       local_log_return=None if i==0 else float(np.log1p(x[i-1])))
+            rows.append([row[k] for k in COLUMNS])
+        panel={"assets":[{"asset_id":"FX","ticker":"FX","kind":"fx"}],"rows":rows}
+        with patch("econometrics_diagnostics.validate_panel"):
+            report=build_diagnostics(panel,lags=(1,4,8))
+        self.assertTrue(validate_diagnostics(report,panel))
+        for field in ("p_value_holm","white_noise_band"):
+            forged=copy.deepcopy(report)
+            row=next(r for r in forged["series"] if r["dependence"] is not None)
+            row["dependence"]["acf"][0][field]+=.01
+            with self.assertRaises(ValueError):validate_diagnostics(forged,panel)
+
 if __name__=="__main__":unittest.main()
