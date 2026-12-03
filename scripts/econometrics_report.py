@@ -20,7 +20,7 @@ from econometrics_mundlak_sensitivity import build_mundlak_sensitivity,validate_
 from econometrics_walkforward import build_walkforward,validate_walkforward,build_loss_tests
 from econometrics_economic_validation import build_economic
 from econometrics_pit_audit import blank as blank_pit_audit,validate_audit
-from econometrics_runtime import timed,prepare_incremental,validate_reuse_metadata,CURRENT
+from econometrics_runtime import timed,prepare_incremental,validate_reuse_metadata,CURRENT,abandon_current_reuse,safe_reuse_reason
 from econometrics_runtime_parallel import prewarm
 
 def validate_report(report):
@@ -132,13 +132,24 @@ def _build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks
 
 def build_report(*args,**kwargs):
     runtime=CURRENT.get()
+    if runtime is not None:
+        runtime.validation_failure_stage=None
+        runtime.validation_failure_reason=None
     try:return _build_report(*args,**kwargs)
-    except Exception:
-        if runtime is None or runtime.prior is None:raise
-        # Fail closed: discard prior-result reuse and rebuild from current inputs.
-        print("ECON_INCREMENTAL_FALLBACK_FULL_REBUILD",flush=True)
+    except Exception as exc:
+        if runtime is None or runtime.prior is None or not runtime.reused:raise
+        # Only previously consumed prior data may justify a fallback.
+        # The fit/diagnostic caches contain current-run computations only.
+        stage=runtime.validation_failure_stage or "BUILD_OTHER"
+        reason=runtime.validation_failure_reason or safe_reuse_reason(exc)
+        runtime.reuse_reasons["fallback:"+stage+":"+reason]+=1
+        runtime.incremental_fallbacks+=1
+        runtime.incremental_status="FULL_REBUILD"
+        abandon_current_reuse(runtime)
+        print("ECON_INCREMENTAL_FALLBACK_FULL_REBUILD",stage,reason,flush=True)
         runtime.prior=None
         runtime.reusable={}
         runtime.prior_predictions={}
-        runtime.cache.clear()
+        runtime.validation_failure_stage=None
+        runtime.validation_failure_reason=None
         return _build_report(*args,**kwargs)
