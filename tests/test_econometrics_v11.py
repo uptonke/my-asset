@@ -1153,7 +1153,7 @@ class PanelOOSTests(unittest.TestCase):
                 r.update({k:float(q) for k,q in zip(FEATURES,z)})
                 rows.append([r[k] for k in COLUMNS])
         aid="benchmark:global_equity"
-        assets.append({"asset_id":aid,"kind":"benchmark","bucket":"global_equity","fund":False})
+        assets.append({"asset_id":aid,"ticker":"VT","source":"synthetic adjusted proxy","kind":"benchmark","bucket":"global_equity","fund":False})
         for t,v in zip(dates,rng.normal(.006,.006,len(dates))):
             r=dict.fromkeys(COLUMNS);r.update(asset_id=aid,timestamp=t,twd_total_return_proxy=float(v))
             rows.append([r[k] for k in COLUMNS])
@@ -1375,6 +1375,7 @@ class BenchmarkRecoveryTests(unittest.TestCase):
             value=build_benchmark_recovery({},panel,oos,ext,factor,robust)
             self.assertTrue(validate_benchmark_recovery(json.loads(json.dumps(value,allow_nan=False)),panel,oos,ext,factor,robust))
             row=value["coverage"]["series"][0]
+            self.assertEqual(row["ticker"],"VT")
             self.assertEqual(row["expected_returns"],153)
             self.assertEqual(row["valid_returns"],153)
             self.assertEqual(row["longest_contiguous_returns"],153)
