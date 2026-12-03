@@ -1241,4 +1241,81 @@ class PanelOOSTests(unittest.TestCase):
         self.assertEqual(t["inference_status"],"NONCONTIGUOUS_ORIGINS")
         self.assertIsNone(t["p_value"])
 
+
+
+class OOSResearchExtensionsTests(unittest.TestCase):
+    def test_regime_audit_ablation_and_validation(self):
+        from econometrics_panel_oos import build_panel_oos
+        from econometrics_oos_extensions import build_oos_extensions,validate_oos_extensions,regime_audit
+        panel,cross=PanelOOSTests().fixture()
+        alignment={"rows":[{"bucket":"global_equity","status":"SHARED_ONLY","reason":"synthetic"}]}
+        with patch("econometrics_panel_oos.validate_panel"):
+            oos=build_panel_oos(panel,cross)
+            report=build_oos_extensions(panel,cross,oos,alignment)
+            self.assertTrue(validate_oos_extensions(json.loads(json.dumps(report,allow_nan=False)),panel,cross,oos,alignment))
+            corrupt=copy.deepcopy(report)
+            corrupt["ablation"]["horizons"][0]["models"][0]["variants"][1]["mse"]=99.
+            with self.assertRaises(ValueError):
+                validate_oos_extensions(corrupt,panel,cross,oos,alignment)
+        audit=report["regime_audit"]
+        self.assertEqual(audit["classified_origins"],52)
+        self.assertEqual(sum(g["origins"] for g in audit["groups"]),52)
+        ab=report["ablation"]
+        self.assertEqual(ab["holm_family_size"],27)
+        self.assertEqual(len(ab["folds"]),13)
+        self.assertEqual(ab["horizons"][0]["matched_origins"],52)
+        model=ab["horizons"][0]["models"][0]
+        self.assertAlmostEqual(model["variants"][0]["mse"],oos["walkforward"]["horizons"][0]["scores"][2]["mse"])
+        self.assertGreater(model["variants"][1]["test"]["coefficient"],0.)
+        self.assertEqual(ab["folds"][0]["sample_sha256"],oos["walkforward"]["folds"][0]["sample_sha256"])
+        changed=copy.deepcopy(panel)
+        gap=oos["walkforward"]["target_origins"][0]
+        ix=COLUMNS.index("twd_total_return_proxy")
+        for r in changed["rows"]:
+            if r[0]=="benchmark:global_equity" and r[1]==gap:r[ix]=None
+        with patch("econometrics_panel_oos.validate_panel"):
+            after=build_panel_oos(changed,cross)
+        audit=regime_audit(changed,after,alignment)
+        self.assertEqual(audit["reason_counts"]["BENCHMARK_RETURN_GAP"],26)
+        self.assertEqual(audit["classified_origins"],26)
+        self.assertEqual(audit["origins"][0]["missing"][0]["date"],gap)
+        self.assertEqual(after["walkforward"]["horizons"],oos["walkforward"]["horizons"])
+
+    def test_sort_membership_independent_of_future_labels(self):
+        from econometrics_oos_extensions import ranking
+        rows=[]
+        for i in range(12):
+            vals=[float(i)/100]*3
+            rows.append({"asset_id":str(i),"predictions":[[0.]*3,[.01]*3,vals,vals,vals],"actual":vals.copy()})
+        o={"feature_date":"2026-01-03","rows":rows}
+        oos={"walkforward":{"folds":[{"origins":[o]}]}}
+        before=ranking(oos)["weekly"][0]["horizons"][0]["models"][0]
+        rows[-1]["actual"]=None
+        after=ranking(oos)["weekly"][0]["horizons"][0]["models"][0]
+        self.assertEqual(before["high_ids"],after["high_ids"])
+        self.assertEqual(before["low_ids"],after["low_ids"])
+        self.assertEqual(after["reason"],"MISSING_GROUP_LABEL")
+        self.assertIsNone(after["spread"])
+
+    def test_fixed_midpoint_break_and_purge(self):
+        from econometrics_oos_extensions import break_test
+        dates=pd.date_range("2020-01-04",periods=100,freq="W-SAT").strftime("%Y-%m-%d").tolist()
+        rng=np.random.default_rng(159)
+        records=[]
+        for i in range(100):
+            b=np.array([.01,-.02,.03]) if i<50 else np.array([-.03,.04,.01])
+            for j in range(14):
+                x=rng.normal(size=3)
+                y=float(x@b+rng.normal(0,.003))
+                records.append((i,str(j),*map(float,x),y,y,y))
+        result=break_test(dates,records,12)
+        self.assertEqual(result["split_date"],dates[50])
+        self.assertEqual(result["early_dates"],38)
+        self.assertEqual(result["late_dates"],50)
+        self.assertEqual(result["purged_dates"],12)
+        self.assertEqual(result["status"],"DESCRIPTIVE")
+        self.assertLess(result["p_value"],.01)
+        self.assertAlmostEqual(result["difference"][0],-.04,places=2)
+        self.assertEqual(break_test(dates,[r for r in records if r[0]<40],12)["status"],"INSUFFICIENT_DATA")
+
 if __name__=="__main__":unittest.main()
