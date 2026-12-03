@@ -10,6 +10,7 @@ from scipy.stats import norm
 from statsmodels.tsa.arima.model import ARIMA
 from statsmodels.stats.diagnostic import acorr_ljungbox, het_arch
 from econometrics_panel import COLUMNS, validate_panel
+from econometrics_runtime import fit_profile,reuse
 from econometrics_diagnostics import last_contiguous, stationarity
 
 MIN_TRAIN=52
@@ -26,6 +27,7 @@ def finite(v):
     v=float(v)
     return v if math.isfinite(v) else None
 
+@fit_profile("RETURN")
 def fit_candidate(train, name):
     """Predict historical target simple return, without inspecting that target.
     d=0 models fit log returns in percent; d=1 fits their cumulative log index
@@ -224,6 +226,9 @@ def build_models(panel, cross):
             "local_price_simple_return":"local_price_return","twd_total_simple_return_proxy":"twd_total_return_proxy"}
     for s in cross["rows"]:
         if s["duplicate_identity"]:continue
+        old=reuse("models",s["asset_id"])
+        if old is not None:
+            rows.append(old);continue
         rr=sorted(by[s["asset_id"]],key=lambda r:r["timestamp"])
         field=fields[s["series"]]
         x,sample=last_contiguous(rr,field)
