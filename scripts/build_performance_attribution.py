@@ -20,7 +20,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='econometrics-1.5.3-vol137-anchorfix-perf5-storage-v133'
+ENGINE_VERSION='econometrics-1.5.3-vol137-anchorfix-perf41-perf5-storage-v133'
 
 
 def number(x):
@@ -771,7 +771,7 @@ def main():
             print("PERFORMANCE_ATTRIBUTION_SKIPPED current report is fresh")
             return
         print("PERFORMANCE_ATTRIBUTION_REFRESH", reason)
-    from econometrics_runtime import CURRENT,timed
+    from econometrics_runtime import CURRENT,timed,commit_reuse,abandon_current_reuse
     runtime=CURRENT.get()
     if runtime is not None and runtime.incremental:
         runtime.prior=timed("private.prior_read",read_prior_econometrics,client,row,int(q.PORTFOLIO_ROW_ID))
@@ -820,6 +820,11 @@ def main():
             print("PERFORMANCE_ATTRIBUTION_EXPIRED_CHUNKS_REMOVED",removed,flush=True)
     except Exception as exc:
         safe_failure("CHUNK_CLEANUP",exc)
+    if runtime is not None:
+        if econ.get("status")=="RESEARCH_ONLY":commit_reuse(runtime)
+        else:
+            abandon_current_reuse(runtime)
+            if runtime.incremental:runtime.incremental_status="NO_RESEARCH_REPORT_PUBLISHED"
     print("PERFORMANCE_ATTRIBUTION_OK",report["nav_as_of"],len(report["pnl"]),report["factor"]["status"])
 
 

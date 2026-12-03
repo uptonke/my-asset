@@ -1697,12 +1697,13 @@
       "required": [
         "revision",
         "source_signature",
-        "series_fingerprints"
+        "series_fingerprints",
+        "numerical_probe"
       ],
       "additionalProperties": false,
       "properties": {
         "revision": {
-          "const": "PERF_4_EXACT_SERIES_V1"
+          "const": "PERF_4_1_EXACT_SERIES_V2"
         },
         "source_signature": {
           "type": "string",
@@ -1714,6 +1715,10 @@
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
           }
+        },
+        "numerical_probe": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
         }
       }
     }
