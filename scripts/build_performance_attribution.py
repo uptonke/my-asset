@@ -5,6 +5,7 @@ import json
 import math
 import os
 import zipfile
+import uuid
 import re
 import traceback
 from contextlib import contextmanager
@@ -17,7 +18,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='econometrics-1.3-research'
+ENGINE_VERSION='econometrics-1.3-storage-v132'
 
 
 def number(x):
@@ -649,6 +650,16 @@ def verify_report_readback(expected, actual_text):
         print("PERFORMANCE_ATTRIBUTION_READBACK_MISMATCH",f"section={section}",f"kind={reason}",flush=True)
         raise RuntimeError("Read-back differs from published report")
 
+def split_private_report(report,report_id):
+    """Keep every detailed research value, replacing only its parent entry."""
+    detail=report["financial_econometrics"]
+    if not isinstance(detail,dict) or detail.get("research_only") is not True or detail.get("execution_permission") is not False:
+        raise ValueError("Invalid research detail")
+    manifest={"storage":"SPLIT_V1","report_id":str(uuid.UUID(str(report_id))),
+              "version":detail["version"],"status":detail["status"],
+              "research_only":True,"execution_permission":False}
+    return {**report,"financial_econometrics":manifest},detail
+
 def main():
     if not os.getenv("SUPABASE_SECRET_KEY") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
         os.environ["SUPABASE_SECRET_KEY"]=os.environ["SUPABASE_SERVICE_ROLE_KEY"]
@@ -677,19 +688,28 @@ def main():
         with publish_stage("VALIDATE_ECONOMETRICS"):
             validate_report(econ)
     with publish_stage("SERIALIZE_REPORT"):
-        encoded=json.dumps(report,allow_nan=False,ensure_ascii=False,separators=(",",":")).encode("utf-8")
-        print("PERFORMANCE_ATTRIBUTION_PAYLOAD_BYTES",len(encoded),flush=True)
-        del encoded
+        report_id=str(uuid.uuid4())
+        summary,detail=split_private_report(report,report_id)
+        for label,obj in (("FULL",report),("SUMMARY",summary),("DETAIL",detail)):
+            encoded=json.dumps(obj,allow_nan=False,ensure_ascii=False,separators=(",",":")).encode("utf-8")
+            print("PERFORMANCE_ATTRIBUTION_PAYLOAD_BYTES",label,len(encoded),flush=True)
+            del encoded
     with publish_stage("PUBLISH_RPC"):
-        result=client.rpc("publish_performance_attribution_v27",{"p_row_id":int(q.PORTFOLIO_ROW_ID),
-            "p_ledger":row["ledger_data"],"p_history":row["history_data"],"p_policy":row.get("attribution_benchmark_policy"),"p_report":report}).execute()
+        result=client.rpc("publish_performance_attribution_split_v132",{"p_row_id":int(q.PORTFOLIO_ROW_ID),
+            "p_ledger":row["ledger_data"],"p_history":row["history_data"],"p_policy":row.get("attribution_benchmark_policy"),
+            "p_report":summary,"p_report_id":report_id,"p_detail":detail}).execute()
         if result.data is not True:
             print("PERFORMANCE_ATTRIBUTION_CAS_REFUSED",flush=True)
             raise RuntimeError("Publish refused: source data changed or row unavailable")
     with publish_stage("READBACK_FETCH"):
         v=client.table(q.SUPABASE_TABLE).select("report_text:performance_attribution::text").eq("id",int(q.PORTFOLIO_ROW_ID)).single().execute()
     with publish_stage("READBACK_VERIFY"):
-        verify_report_readback(report,v.data.get("report_text"))
+        verify_report_readback(summary,v.data.get("report_text"))
+    with publish_stage("DETAIL_READBACK_FETCH"):
+        raw_detail=client.rpc("verify_econometrics_detail_v132",{"p_row_id":int(q.PORTFOLIO_ROW_ID),"p_report_id":report_id}).execute().data
+    with publish_stage("DETAIL_READBACK_VERIFY"):
+        verify_report_readback({"financial_econometrics":detail},
+                              '{"financial_econometrics":'+raw_detail+'}' if isinstance(raw_detail,str) else None)
     print("PERFORMANCE_ATTRIBUTION_OK",report["nav_as_of"],len(report["pnl"]),report["factor"]["status"])
 
 

@@ -135,4 +135,67 @@ begin
   end if;
 end;
 $test$;
+\ir ../sql/attribution_report_storage_v132.sql
+\ir ../sql/attribution_report_storage_v132.sql
+-- Use the existing synthetic row and permissions; explicit RLS for the
+-- visibility test models a caller who cannot select the parent row.
+do $test$
+begin
+  if has_function_privilege('anon','public.get_econometrics_detail_v132(bigint,uuid)','execute')
+    or has_function_privilege('authenticated','public.verify_econometrics_detail_v132(bigint,uuid)','execute')
+    or has_function_privilege('authenticated','public.publish_performance_attribution_split_v132(bigint,jsonb,jsonb,jsonb,jsonb,uuid,jsonb)','execute')
+    or has_table_privilege('authenticated','attribution_detail_private.econometrics_latest','update') then
+    raise exception 'Split report permissions unsafe';
+  end if;
+end;
+$test$;
+set role service_role;
+do $test$
+declare
+  p public.portfolio_db%rowtype;
+  rid uuid := '11111111-1111-4111-8111-111111111111';
+  summary jsonb := '{"financial_econometrics":{"storage":"SPLIT_V1","report_id":"11111111-1111-4111-8111-111111111111","version":"1.3","status":"RESEARCH_ONLY"}}';
+  detail jsonb := '{"version":"1.3","status":"RESEARCH_ONLY","research_only":true,"execution_permission":false,"panel":{"rows":[[1,2]],"assets":[]}}';
+begin
+  select * into strict p from public.portfolio_db where id=1;
+  if public.publish_performance_attribution_split_v132(1,p.ledger_data,p.history_data,p.attribution_benchmark_policy,summary,rid,detail) is distinct from true then
+    raise exception 'Split publication failed';
+  end if;
+  if public.verify_econometrics_detail_v132(1,rid)::jsonb is distinct from detail then raise exception 'Detail loss'; end if;
+  if public.publish_performance_attribution_split_v132(1,'["stale"]',p.history_data,p.attribution_benchmark_policy,summary,rid,detail) is distinct from false then
+    raise exception 'Stale split CAS accepted';
+  end if;
+end;
+$test$;
+reset role;
+set role authenticated;
+do $test$
+declare d jsonb;
+begin
+  d:=public.get_econometrics_detail_v132(1,'11111111-1111-4111-8111-111111111111');
+  if d is null or d->'panel' ? 'rows' or d->'panel'->'assets' is distinct from '[]'::jsonb then raise exception 'Invalid lazy view'; end if;
+  if public.get_econometrics_detail_v132(1,'22222222-2222-4222-8222-222222222222') is not null then raise exception 'Wrong version visible'; end if;
+end;
+$test$;
+reset role;
+alter table public.portfolio_db enable row level security;
+create policy split_test_service on public.portfolio_db for all to service_role using (true) with check (true);
+set role authenticated;
+do $test$
+begin
+  if public.get_econometrics_detail_v132(1,'11111111-1111-4111-8111-111111111111') is not null then raise exception 'Parent RLS bypass'; end if;
+end;
+$test$;
+reset role;
+alter table public.portfolio_db disable row level security;
+set role service_role;
+update public.portfolio_db set ledger_data='["changed"]' where id=1;
+reset role;
+set role authenticated;
+do $test$
+begin
+  if public.get_econometrics_detail_v132(1,'11111111-1111-4111-8111-111111111111') is not null then raise exception 'Invalidated detail visible'; end if;
+end;
+$test$;
+reset role;
 select 'Policy RPC integration passed' as result;

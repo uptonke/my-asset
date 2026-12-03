@@ -412,4 +412,22 @@ class PrivatePublishDiagnosticsTests(unittest.TestCase):
         self.assertNotIn("12345",buf.getvalue())
         self.assertNotIn("54321",buf.getvalue())
 
+class SplitReportStorageTests(unittest.TestCase):
+    def test_lossless_split(self):
+        from build_performance_attribution import split_private_report
+        import copy
+        detail={"version":"1.3","status":"RESEARCH_ONLY","research_only":True,
+                "execution_permission":False,"panel":{"rows":[[1,2],[3,4]]}}
+        full={"version":"v1.0","financial_econometrics":detail,"pnl":{"x":3}}
+        original=copy.deepcopy(full)
+        summary,stored=split_private_report(full,"11111111-1111-4111-8111-111111111111")
+        self.assertEqual(full,original)
+        self.assertEqual(stored,detail)
+        self.assertNotIn("panel",summary["financial_econometrics"])
+        self.assertEqual(summary["financial_econometrics"]["storage"],"SPLIT_V1")
+        self.assertEqual({**summary,"financial_econometrics":stored},full)
+        with self.assertRaises(ValueError):
+            split_private_report({**full,"financial_econometrics":{**detail,"execution_permission":True}},
+                                 "11111111-1111-4111-8111-111111111111")
+
 if __name__=="__main__":unittest.main()
