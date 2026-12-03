@@ -119,6 +119,50 @@ class EconometricsPanelTests(unittest.TestCase):
         self.assertIs(as_of_vintage([rec],stamp),rec)
         corrupted=dict(rec,payload_sha256="0"*64)
         with self.assertRaises(ValueError):as_of_vintage([corrupted],stamp)
+
+    def test_pit_evidence_audit_temporal_and_integrity_gates(self):
+        from econometrics_pit_audit import audit_records,validate_audit,blank,read_audit
+        p=self.make()
+        dates,nav,market,tx,captured,cfg,bmarket=self.fixture()
+        old=build_panel({d:v for d,v in nav.items() if d<dates[-1]},tx,tx,market,bmarket,cfg,{},weeks=13,
+                       observed_at=(dates[-2]+pd.Timedelta(days=2)).tz_localize("UTC"))
+        def record(panel):
+            payload,digest=archive_payload(panel)
+            stamp=pd.Timestamp(payload["observed_at"])+pd.Timedelta(minutes=2)
+            wk=str((stamp-pd.Timedelta(days=stamp.weekday())).date())
+            return {"vintage_week":wk,"observed_at":payload["observed_at"],"recorded_at":stamp.isoformat(),
+                    "payload_sha256":digest,"payload":canonical(payload).decode("utf-8")}
+        earlier,later=record(old),record(p)
+        result=audit_records(p,[earlier,later])
+        self.assertTrue(validate_audit(result,p))
+        self.assertEqual(result["status"],"PARTIAL")
+        self.assertEqual(result["historical_pit_training_rows"],0)
+        self.assertFalse(result["historical_universe_certified"])
+        self.assertEqual(result["rows"][-2]["status"],"NO_ASOF_ARCHIVE")
+        last=result["rows"][-1]
+        self.assertEqual(last["status"],"ARCHIVE_VERIFIED")
+        self.assertEqual(last["archive"]["payload_sha256"],earlier["payload_sha256"])
+        self.assertEqual(last["grid_age_days"],7)
+        self.assertEqual(last["exact_mark_rows"],0)
+        self.assertEqual(last["captured_price_rows"],1)
+        self.assertEqual(last["captured_weight_rows"],1)
+        self.assertEqual(audit_records(p,[later])["rows"][-1]["status"],"NO_ASOF_ARCHIVE")
+        with self.assertRaises(ValueError):audit_records(p,[dict(earlier,payload_sha256="0"*64)])
+        forged=copy.deepcopy(result);forged["rows"][-1]["archive"]={k:later[k] for k in ("vintage_week","recorded_at","observed_at","payload_sha256")}
+        with self.assertRaises(ValueError):validate_audit(forged,p)
+        forged=copy.deepcopy(result);forged["historical_universe_certified"]=True
+        with self.assertRaises(ValueError):validate_audit(forged,p)
+        forged=copy.deepcopy(result);forged["rows"][-1]["captured_price_rows"]+=1
+        with self.assertRaises(ValueError):validate_audit(forged,p)
+        self.assertTrue(validate_audit(blank(p),p))
+        # Missing archive table/read failure stays explicit; no fallback.
+        from unittest.mock import MagicMock
+        client=MagicMock();client.table.side_effect=RuntimeError("archive inaccessible")
+        failed=read_audit(p,client)
+        self.assertEqual(failed["audit_status"],"AUDIT_FAILED")
+        self.assertTrue(validate_audit(failed,p))
+        self.assertTrue(all(r["archive"] is None for r in failed["rows"]))
+
     def test_cross_summary_duplicate_and_adjusted_pvalues(self):
         p=self.make()
         rows=[]
@@ -139,6 +183,8 @@ class EconometricsPanelTests(unittest.TestCase):
         r=build_report(nav,tx,tx,market,bmarket,cfg,captured,weeks=14,observed_at=(dates[-1]+pd.Timedelta(days=2)).tz_localize("UTC"))
         self.assertTrue(validate_report(r))
         json.dumps(r,allow_nan=False)
+        self.assertEqual(r["phases"]["1.0.4"],"PARTIAL")
+        self.assertEqual(r["pit_evidence_audit"]["audit_status"],"NOT_ATTEMPTED")
         self.assertEqual(r["phases"]["1.2"],"INSUFFICIENT_DATA")
         self.assertFalse(r["time_series_models"]["forecast_permission"])
         self.assertEqual(r["phases"]["1.3"],"INSUFFICIENT_DATA")
