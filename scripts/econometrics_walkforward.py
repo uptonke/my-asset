@@ -10,6 +10,7 @@ from econometrics_panel import COLUMNS,validate_panel
 from econometrics_volatility import FIELDS,baseline as variance_baseline,fit_candidate as variance_fit
 from econometrics_models import fit_candidate as return_fit
 from econometrics_research_extensions import envelope
+from econometrics_runtime import reuse,prior_prediction
 
 TARGET_WEEKS=26
 ROLLING_WEEKS=104
@@ -68,6 +69,9 @@ def build_walkforward(panel,cross):
     dates=panel["timestamps"];targets=dates[-TARGET_WEEKS:]
     rows=[]
     for meta,values in grid_series(panel,cross):
+        old=reuse("walkforward",meta["asset_id"])
+        if old is not None:
+            rows.extend(old);continue
         cache={}
         for family,spec in SPECS.items():
             for window in WINDOWS:
@@ -85,7 +89,8 @@ def build_walkforward(panel,cross):
                             key=(family,name,j,i)
                             if key not in cache:
                                 try:
-                                    v=predict(train,family,name)
+                                    prior=prior_prediction(family,name,train)
+                                    v=predict(train,family,name) if prior is None else prior
                                     if not valid_prediction(v,family):raise ValueError("INVALID_PREDICTION")
                                     cache[key]={"value":v,"reason":None}
                                 except Exception as e:cache[key]={"value":None,"reason":str(e)[:160] or type(e).__name__}
