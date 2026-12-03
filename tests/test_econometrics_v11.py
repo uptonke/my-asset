@@ -145,6 +145,11 @@ class EconometricsPanelTests(unittest.TestCase):
         self.assertEqual(r["phases"]["1.3.3"],"RESEARCH_ONLY")
         self.assertEqual(r["phases"]["1.4"],"INSUFFICIENT_DATA")
         self.assertEqual(r["phases"]["1.3.4"],"RESEARCH_ONLY")
+        self.assertEqual(r["phases"]["1.4.4"],"INSUFFICIENT_DATA")
+        self.assertEqual(r["phases"]["1.5"],"PARTIAL")
+        self.assertEqual(r["phases"]["1.5.1"],"INSUFFICIENT_DATA")
+        self.assertEqual(r["phases"]["1.5.2"],"INSUFFICIENT_DATA")
+        self.assertEqual(r["phases"]["1.5.3"],"INSUFFICIENT_DATA")
         for phase in ("1.4.1","1.4.2","1.4.3"):
             self.assertEqual(r["phases"][phase],"INSUFFICIENT_DATA")
         forged=copy.deepcopy(r)
@@ -442,5 +447,99 @@ class ResearchExtensionTests(unittest.TestCase):
         self.assertEqual(len(s["specifications"]),2)
         self.assertTrue(all(r["nobs"]==s["sample"]["observations"] for r in s["specifications"]))
         json.dumps([c,m,s],allow_nan=False)
+
+
+class ExtendedWalkforwardTests(unittest.TestCase):
+    def fixture(self):
+        dates=[str(d.date()) for d in pd.date_range("2023-01-07",periods=140,freq="W-SAT")]
+        values=.006+.015*np.sin(np.arange(len(dates))/4)
+        rows=[]
+        for d,y in zip(dates,values):
+            r=dict.fromkeys(COLUMNS);r.update(asset_id="A",timestamp=d,twd_total_return_proxy=float(y))
+            rows.append([r[k] for k in COLUMNS])
+        return {"timestamps":dates,"rows":rows},{"rows":[{"asset_id":"A","ticker":"A","series":"twd_total_simple_return_proxy","duplicate_identity":False}]}
+
+    def test_training_gap_target_independence_and_loss_reconciliation(self):
+        from econometrics_walkforward import build_walkforward,validate_walkforward,build_loss_tests,training_at
+        panel,cross=self.fixture()
+        j=COLUMNS.index("twd_total_return_proxy")
+        panel["rows"][-1][j]=None
+        with patch("econometrics_walkforward.validate_panel"),patch("econometrics_walkforward.return_fit",side_effect=lambda x,n:(float(np.mean(x)),{})),patch("econometrics_walkforward.variance_fit",side_effect=lambda x,n:(float(np.mean(x*x)),{})):
+            a=build_walkforward(panel,cross)
+            self.assertTrue(validate_walkforward(a,panel,cross))
+            changed=copy.deepcopy(panel);changed["rows"][-1][j]=.25
+            b=build_walkforward(changed,cross)
+        for r,s in zip(a["rows"],b["rows"]):
+            self.assertEqual(r["folds"][:-1],s["folds"][:-1])
+            self.assertEqual([f["value"] for f in r["folds"][-1]["forecasts"]],[f["value"] for f in s["folds"][-1]["forecasts"]])
+            self.assertTrue(all(f["loss"] is None for f in r["folds"][-1]["forecasts"]))
+            self.assertLess(r["folds"][-1]["train_end"],r["folds"][-1]["target_date"])
+        self.assertEqual(build_loss_tests(a)["status"],"INSUFFICIENT_DATA")
+        self.assertEqual(build_loss_tests(b)["status"],"RESEARCH_ONLY")
+        tampered=copy.deepcopy(b);tampered["rows"][0]["folds"][0]["forecasts"][0]["value"]+=.01
+        with self.assertRaises(ValueError):validate_walkforward(tampered,changed,cross)
+        self.assertIsNone(training_at([.01]*100+[None]+[.01]*51,152,"EXPANDING",52))
+        self.assertEqual(len(training_at([.01]*150,150,"ROLLING_104",52)[1]),104)
+        json.dumps([a,b,build_loss_tests(b)],allow_nan=False)
+
+    def test_hac_and_holm_pairwise_counts(self):
+        from econometrics_walkforward import paired_hac
+        self.assertEqual(paired_hac([1.]*26)["status"],"CONSTANT_DIFFERENTIAL")
+        v=paired_hac([float(x) for x in np.sin(np.arange(26))+.2])
+        self.assertEqual(v["status"],"DESCRIPTIVE")
+        self.assertTrue(0<=v["p_value"]<=1)
+
+    def test_economic_delay_cost_and_missing_mark(self):
+        from econometrics_economic_validation import build_economic
+        from econometrics_walkforward import SPECS
+        dates=[str(d.date()) for d in pd.date_range("2026-01-03",periods=27,freq="W-SAT")]
+        panel={"assets":[]};walk={"target_dates":dates[1:],"rows":[]}
+        for i in range(10):
+            aid=str(i);panel["assets"].append({"asset_id":aid,"kind":"asset","bucket":"global_equity","fund":False})
+            fs=[]
+            for k in range(26):
+                fs.append({"train_n":104+k,"train_end":dates[k],"actual":.001+i*.0001,
+                    "forecasts":[{"name":name,"value":None if name=="GARCH_T" and i==0 else float(i+1)} for name in SPECS["VOLATILITY"]["names"]]})
+            walk["rows"].append({"asset_id":aid,"series":"twd_total_simple_return_proxy","family":"VOLATILITY","window":"EXPANDING","folds":fs})
+        out=build_economic(panel,walk)
+        self.assertEqual(out["status"],"RESEARCH_ONLY")
+        self.assertEqual(len(out["simulations"]),15)
+        self.assertTrue(all(len(r["folds"])==25 for r in out["simulations"]))
+        for r in out["simulations"]:
+            for k,f in enumerate(r["folds"]):
+                self.assertEqual((f["signal_date"],f["execution_date"],f["target_date"]),tuple(dates[k:k+3]))
+                self.assertLessEqual(f["turnover"],.1000000001)
+                self.assertAlmostEqual(f["net_return"],(1-f["cost_fraction"])*(1+f["gross_return"])-1)
+                if r["cost_multiplier"]==0:self.assertEqual(f["cost_fraction"],0.)
+        g=next(r for r in out["simulations"] if r["method"]=="GARCH_T_INVERSE_VOL" and r["cost_multiplier"]==1)
+        self.assertEqual(g["metrics"]["fallback_asset_folds"],25)
+        self.assertGreater(g["metrics"]["paid_cost_pct_initial_nav"],0)
+        walk["rows"][0]["folds"][8]["actual"]=None
+        bad=build_economic(panel,walk)
+        self.assertEqual(bad["status"],"INCOMPLETE")
+        self.assertEqual(bad["asset_ids"],out["asset_ids"])
+        self.assertTrue(all(r["metrics"] is None for r in bad["simulations"]))
+        json.dumps([out,bad],allow_nan=False)
+
+    def test_mundlak_sensitivity_same_sample(self):
+        from econometrics_mundlak_sensitivity import build_mundlak_sensitivity,validate_mundlak_sensitivity
+        from econometrics_panel_regression import FEATURES
+        rng=np.random.default_rng(881)
+        dates=[str(d.date()) for d in pd.date_range("2023-01-07",periods=60,freq="W-SAT")]
+        panel={"assets":[],"timestamps":dates,"rows":[]};cross={"rows":[]}
+        for i in range(16):
+            aid=str(i);panel["assets"].append({"asset_id":aid,"kind":"asset","bucket":"global_equity","fund":False})
+            cross["rows"].append({"asset_id":aid,"duplicate_identity":False})
+            x=rng.normal(size=(60,3));x[:,0]+=i/4
+            y=np.r_[0.,x[:-1]@np.array([.01,-.003,.002])+i*.001+rng.normal(0,.02,59)]
+            for j,d in enumerate(dates):
+                r=dict.fromkeys(COLUMNS);r.update(asset_id=aid,timestamp=d,twd_total_return_proxy=float(y[j]))
+                r.update({k:float(x[j,l]) for l,k in enumerate(FEATURES)})
+                panel["rows"].append([r[k] for k in COLUMNS])
+        out=build_mundlak_sensitivity(panel,cross)
+        self.assertEqual(out["status"],"RESEARCH_ONLY")
+        self.assertEqual(len(out["methods"]),4)
+        self.assertTrue(validate_mundlak_sensitivity(out,panel,cross))
+        json.dumps(out,allow_nan=False)
 
 if __name__=="__main__":unittest.main()

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portfolio Terminal · Econometrics 1.4.3</title>
+    <title>Portfolio Terminal · Econometrics 1.5.3</title>
 
     <link rel="stylesheet" href="assets/css/tailwind-built.css">
 
@@ -74,7 +74,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <h1 class="terminal-brand-name">Portfolio Terminal</h1>
-                        <span class="terminal-version">Econometrics 1.4.3</span>
+                        <span class="terminal-version">Econometrics 1.5.3</span>
                         <i v-if="isDbSyncing" class="fas fa-cloud-upload-alt animate-bounce text-blue-400 text-sm" title="雲端同步中"></i>
                     </div>
                     <p class="terminal-brand-subtitle">PORTFOLIO MANAGEMENT · TWD</p>
@@ -1386,7 +1386,7 @@
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ performanceAttribution?.generated_at || '—' }}</div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
                         <details id="financial-econometrics-v11" class="production-diagnostic policy-console" @toggle="loadEconometricsDetail($event)">
-<summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0.1–1.4.3</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
+<summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0.1–1.5.3</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
 <div v-if="econDisplayReport?.panel" class="research-module-body space-y-3">
 <template v-for="e in [econDisplayReport]" :key="e.version">
 <div class="management-notice">RESEARCH_ONLY｜供應商歷史版本未核證；無正式歷史可投資全集。禁止預測模型晉級、交易訊號及 Optimizer 使用。</div>
@@ -1547,6 +1547,55 @@
 <template v-for="p in [e.panel_robustness]" :key="p.version"><p class="text-xs">基準 FE 與加入26週動能及52週市場 beta 的 FE，均在擴充規格完整列的交集估計。固定規格，不事後選模；beta 為歷史代理非核證因子曝險。</p><div class="text-xs">資產 {{ p.sample.entities }}/{{ p.sample.candidate_entities }}｜週 {{ p.sample.dates }}｜觀測 {{ p.sample.observations }}｜{{ p.sample.target_start || '—' }} ～ {{ p.sample.target_end || '—' }}</div>
 <div v-for="m in p.specifications" :key="m.name" class="policy-history-item text-xs"><strong>{{ m.name }}｜{{ m.status }}｜{{ m.covariance?.status || '' }}</strong><div v-if="m.reason">{{ m.reason }}</div>
 <div v-if="m.coefficients.length" class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>變數</th><th>係數</th><th>群聚 SE</th><th>p</th></tr></thead><tbody><tr v-for="c in m.coefficients" :key="c.feature"><td>{{ c.feature }}</td><td>{{ c.coefficient.toFixed(6) }}</td><td>{{ c.se?.toFixed(6) ?? '—' }}</td><td>{{ c.p_value?.toFixed(4) ?? '—' }}</td></tr></tbody></table></div></div>
+</template></details>
+<details v-if="e.mundlak_sensitivity" id="econ-mundlak-sensitivity" class="policy-history-item">
+<summary>1.4.4｜Mundlak 群聚推論敏感性｜{{ e.mundlak_sensitivity.status }}</summary>
+<template v-for="p in [e.mundlak_sensitivity]" :key="p.version">
+<p class="text-xs">同一 CRE 規格及樣本，不以 p 值選方法。完整協方差有效且均值係數限制矩陣正定才提供聯合 Wald 檢定；不修補矩陣或使用廣義逆。</p>
+<div class="text-xs">資產 {{ p.sample.entities }}｜週 {{ p.sample.dates }}｜觀測 {{ p.sample.observations }}<span v-if="p.reason">｜{{ p.reason }}</span></div>
+<div v-for="r in p.methods" :key="r.method" class="policy-history-item text-xs"><strong>{{ r.method }}｜{{ r.estimate.status }}｜{{ r.joint_test.status }}</strong>
+<div v-if="r.estimate.reason">{{ r.estimate.reason }}</div>
+<div v-if="r.estimate.covariance">完整矩陣 {{ r.estimate.covariance.status }}｜rank {{ r.estimate.covariance.rank ?? '—' }}｜特徵值 {{ r.estimate.covariance.eigenvalues.map(x=>x.toExponential(3)).join('、') }}</div>
+<div v-if="r.restriction_covariance">限制矩陣 {{ r.restriction_covariance.status }}｜rank {{ r.restriction_covariance.rank ?? '—' }}｜特徵值 {{ r.restriction_covariance.eigenvalues.map(x=>x.toExponential(3)).join('、') }}</div>
+<div>χ² {{ r.joint_test.statistic?.toFixed(4) ?? '—' }}｜df {{ r.joint_test.df ?? '—' }}｜p {{ r.joint_test.p_value?.toPrecision(4) ?? '—' }}</div>
+<details v-if="r.estimate.coefficients.length"><summary>係數與推論</summary><div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>變數</th><th>係數</th><th>SE</th><th>p</th></tr></thead><tbody><tr v-for="c in r.estimate.coefficients" :key="c.feature"><td>{{ c.feature }}</td><td>{{ c.coefficient.toFixed(6) }}</td><td>{{ c.se?.toFixed(6) ?? '—' }}</td><td>{{ c.p_value?.toPrecision(4) ?? '—' }}</td></tr></tbody></table></div></details>
+</div></template></details>
+<details v-if="e.walkforward" id="econ-walkforward" class="policy-history-item">
+<summary>1.5.1｜26週滾動／擴張樣本外研究｜{{ e.walkforward.status }}</summary>
+<template v-for="p in [e.walkforward]" :key="p.version">
+<p class="text-xs">固定最後26個目標週 {{ p.target_dates[0] || '—' }} ～ {{ p.target_dates.at(-1) || '—' }}；包含既有八週，候選模型為先前研究後固定短名單，非未見資料。擴張窗最少52/104週、滾動窗104週；缺值不中斷後拼接，不用目標值訓練。現行版本回溯，未核證 PIT。</p>
+<div class="text-xs">報酬：{{ p.specs.RETURN.names.join('、') }}；波動：{{ p.specs.VOLATILITY.names.join('、') }}</div>
+<label class="policy-limit-row"><span>逐折稽核序列</span><select v-model="econSelectedAsset"><option v-for="a in e.panel.assets" :key="a.asset_id" :value="a.asset_id">{{ a.ticker }} · {{ a.kind }}</option></select></label>
+<div v-for="r in p.rows.filter(x=>x.asset_id===econSelectedAsset)" :key="r.family+r.window" class="policy-history-item">
+<details><summary>{{ r.ticker }}｜{{ r.family }}｜{{ r.window }}</summary>
+<div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>目標週</th><th>訓練起迄</th><th>n</th><th>實現報酬</th><th v-for="name in p.specs[r.family].names" :key="name">{{ name }}</th></tr></thead><tbody>
+<tr v-for="f in r.folds" :key="f.target_date"><td>{{ f.target_date }}</td><td>{{ f.train_start || '—' }} ～ {{ f.train_end || '—' }}</td><td>{{ f.train_n }}</td><td>{{ f.actual==null?'—':(f.actual*100).toFixed(3)+'%' }}</td><td v-for="v in f.forecasts" :key="v.name">{{ v.value==null?(v.reason || '—'):(r.family==='RETURN'?(v.value*100).toFixed(3)+'%':v.value.toPrecision(5)+' pp²') }}<div v-if="v.loss!=null">loss {{ v.loss.toPrecision(5) }}</div></td></tr>
+</tbody></table></div></details></div><p v-if="!p.rows.some(x=>x.asset_id===econSelectedAsset)" class="text-xs">重複身分或不在預定序列。</p>
+</template></details>
+<details v-if="e.walkforward_loss_tests" id="econ-walkforward-loss" class="policy-history-item">
+<summary>1.5.2｜共同樣本與損失差檢定｜{{ e.walkforward_loss_tests.status }}</summary>
+<template v-for="p in [e.walkforward_loss_tests]" :key="p.version">
+<p class="text-xs">完整相同26週；資產等權平均。損失差檢定先按週平均所有配對資產的 MSE / QLIKE 差，再以固定 HAC lag 4 與 t 近似檢定，依模型家族 Holm 校正。26週且曾檢視部分樣本，僅描述性。</p>
+<div v-for="g in p.groups" :key="g.family+g.window+g.series" class="policy-history-item">
+<details><summary>{{ g.family }}｜{{ g.window }}｜{{ g.series }}｜共同 {{ g.common_assets }}</summary>
+<div class="text-xs">{{ g.score }}｜共同樣本：{{ g.common_asset_ids.join('、') || '無' }}</div>
+<div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>模型</th><th>完整資產</th><th>有效損失折／合格訓練折</th><th>共同樣本損失</th></tr></thead><tbody><tr v-for="(m,i) in g.coverage" :key="m.name"><td>{{ m.name }}</td><td>{{ m.complete_assets }}/{{ m.series_count }}</td><td>{{ m.valid_loss_folds }}/{{ m.training_eligible_folds }}</td><td>{{ g.common_scores[i].score?.toFixed(4) ?? '—' }}</td></tr></tbody></table></div>
+<div v-for="r in g.pairs" :key="r.name+r.baseline" class="policy-history-item text-xs"><strong>{{ r.name }} vs {{ r.baseline }}｜n={{ r.assets }}</strong><div>模型／基準 {{ r.model_score?.toFixed(4) ?? '—' }}/{{ r.baseline_score?.toFixed(4) ?? '—' }}｜改善 {{ r.score_improvement?.toFixed(4) ?? '—' }}</div><div>週均損失差 {{ r.hac.mean?.toFixed(4) ?? '—' }}｜HAC SE {{ r.hac.se?.toFixed(4) ?? '—' }}｜p {{ r.hac.p_value?.toPrecision(4) ?? '—' }}｜Holm {{ r.hac.p_holm?.toPrecision(4) ?? '—' }}｜{{ r.hac.status }}</div>
+<details><summary>配對資產與週損失差</summary><div style="overflow-wrap:anywhere">{{ r.asset_ids.join('、') || '無' }}</div><div v-for="(v,i) in r.weekly_mean_loss_difference" :key="i">{{ p.target_dates[i] }}｜{{ v.toPrecision(5) }}</div></details></div>
+<details><summary>未有效折原因</summary><div v-for="m in g.coverage" :key="m.name" class="text-xs">{{ m.name }}<span v-for="(n,reason) in m.failure_counts" :key="reason">｜{{ reason }} × {{ n }}</span></div></details>
+</details></div></template></details>
+<details v-if="e.economic_validation" id="econ-economic-validation" class="policy-history-item">
+<summary>1.5.3｜延遲執行與成本敏感性｜{{ e.economic_validation.status }}</summary>
+<template v-for="p in [e.economic_validation]" :key="p.version">
+<p class="text-xs">首次訊號前已有104週訓練的固定回溯股票／ETF籃子，非核證可投資全集。共同等權起點，延後一週執行再持有一週；GARCH 訊號在執行時為舊一週風險代理。反波動率非風險平價，沒有全投組政策限制。每側假設全球股票15／台股35 bps，名目單向換手上限10%；不含初始建倉及期末清算成本。</p>
+<div class="text-xs">資產 {{ p.asset_ids.length }}（最低 {{ p.minimum_assets }}）｜執行 {{ p.target_dates[0] || '—' }} 起｜最終 {{ p.target_dates.at(-1) || '—' }}｜成本倍率 {{ p.cost_multipliers.join(' / ') }}</div>
+<details><summary>固定研究資產</summary><div class="text-xs" style="overflow-wrap:anywhere">{{ p.asset_ids.join('、') || '無' }}</div></details>
+<div v-for="mult in p.cost_multipliers" :key="mult" class="policy-history-item"><strong>成本倍率 {{ mult }}×</strong>
+<div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>方法</th><th>狀態／折</th><th>淨報酬 %</th><th>vs 等權 pp</th><th>年化波動 %</th><th>MDD %</th><th>成本 %</th><th>平均換手 %</th><th>替代／暫停</th></tr></thead><tbody>
+<tr v-for="r in p.simulations.filter(x=>x.cost_multiplier===mult)" :key="r.method"><td>{{ r.method }}</td><td>{{ r.status }} {{ r.folds.length }}<div v-if="r.reason">{{ r.reason }}</div></td><td>{{ r.metrics?.net_return_pct?.toFixed(2) ?? '—' }}</td><td>{{ r.net_improvement_vs_equal_weight_pp?.toFixed(2) ?? '—' }}</td><td>{{ r.metrics?.annualized_vol_pct?.toFixed(2) ?? '—' }}</td><td>{{ r.metrics?.max_drawdown_pct?.toFixed(2) ?? '—' }}</td><td>{{ r.metrics?.paid_cost_pct_initial_nav?.toFixed(3) ?? '—' }}</td><td>{{ r.metrics?.mean_nominal_turnover_pct?.toFixed(2) ?? '—' }}</td><td>{{ r.metrics?.fallback_asset_folds ?? '—' }}/{{ r.metrics?.hold_folds ?? '—' }}</td></tr>
+</tbody></table></div>
+<details v-for="r in p.simulations.filter(x=>x.cost_multiplier===mult)" :key="r.method"><summary>{{ r.method }}｜逐折核對</summary><div v-for="f in r.folds" :key="f.execution_date" class="text-xs">{{ f.signal_date }} → {{ f.execution_date }} → {{ f.target_date }}｜{{ f.status }}｜替代 {{ f.fallback_assets }}｜換手 {{ (100*f.turnover).toFixed(2) }}%｜實際半總成交 {{ (100*f.actual_half_gross_traded).toFixed(2) }}%｜成本 {{ (100*f.cost_fraction).toFixed(3) }}%｜淨報酬 {{ (100*f.net_return).toFixed(3) }}%</div></details>
+</div><p class="text-xs">GARCH 失敗採固定 EWMA 替代；所需風險值仍缺失則維持權重。缺少持有報酬或初始執行報價則阻擋完整比較。25週研究非實際成交或正式配置驗證。1.5 整體維持 PARTIAL。</p>
 </template></details>
 <h4>研究治理</h4>
 <div class="text-xs">核證 PIT 訓練列 {{ e.governance.historical_pit_training_rows }}｜{{ e.governance.approval_status }}｜預測權限 {{ e.governance.forecast_permission ? 'ENABLED' : 'BLOCKED' }}</div>
