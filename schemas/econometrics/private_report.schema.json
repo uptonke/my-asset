@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Private Financial Econometrics 1.5.6",
+  "title": "Private Financial Econometrics 1.5.9",
   "type": "object",
   "required": [
     "version",
@@ -36,11 +36,12 @@
     "advanced_volatility",
     "runtime_reuse",
     "panel_factor_research",
-    "panel_oos"
+    "panel_oos",
+    "oos_extensions"
   ],
   "properties": {
     "version": {
-      "const": "1.5.6"
+      "const": "1.5.9"
     },
     "status": {
       "const": "RESEARCH_ONLY"
@@ -2550,6 +2551,371 @@
           "type": "array",
           "items": {
             "type": "string"
+          }
+        }
+      }
+    },
+    "oos_extensions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "regime_audit",
+        "ablation",
+        "ranking",
+        "stability"
+      ],
+      "properties": {
+        "revision": {
+          "const": "1.5.9"
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "regime_audit": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "benchmark",
+            "benchmark_present",
+            "benchmark_ticker",
+            "alignment",
+            "panel_weeks",
+            "valid_return_weeks",
+            "longest_contiguous_return_weeks",
+            "scheduled_origins",
+            "classified_origins",
+            "reason_counts",
+            "groups",
+            "minimum_regime_dates",
+            "origins",
+            "notes"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.5.6.1"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "INSUFFICIENT_DATA"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            },
+            "benchmark": {
+              "const": "benchmark:global_equity"
+            },
+            "benchmark_present": {
+              "type": "boolean"
+            },
+            "benchmark_ticker": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "alignment": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "panel_weeks": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "valid_return_weeks": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "longest_contiguous_return_weeks": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "scheduled_origins": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "classified_origins": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "reason_counts": {
+              "type": "object"
+            },
+            "groups": {
+              "type": "array",
+              "minItems": 5,
+              "maxItems": 5
+            },
+            "minimum_regime_dates": {
+              "const": 12
+            },
+            "origins": {
+              "type": "array"
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "ablation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "specifications",
+            "holm_family_size",
+            "folds",
+            "weekly",
+            "horizons",
+            "notes"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.5.7"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "INSUFFICIENT_DATA"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            },
+            "specifications": {
+              "const": [
+                "FULL",
+                "WITHOUT_momentum_1m",
+                "WITHOUT_momentum_3m",
+                "WITHOUT_realized_vol_annual_26w"
+              ]
+            },
+            "holm_family_size": {
+              "const": 27
+            },
+            "folds": {
+              "type": "array"
+            },
+            "weekly": {
+              "type": "array"
+            },
+            "horizons": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "required": [
+                  "weeks",
+                  "status",
+                  "models"
+                ],
+                "properties": {
+                  "weeks": {
+                    "enum": [
+                      1,
+                      4,
+                      12
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "RESEARCH_ONLY",
+                      "INSUFFICIENT_DATA"
+                    ]
+                  },
+                  "models": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3
+                  }
+                }
+              }
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "ranking": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "holm_family_size",
+            "weekly",
+            "horizons",
+            "notes"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.5.8"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "INSUFFICIENT_DATA"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            },
+            "holm_family_size": {
+              "const": 27
+            },
+            "weekly": {
+              "type": "array"
+            },
+            "horizons": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "required": [
+                  "weeks",
+                  "status",
+                  "models"
+                ],
+                "properties": {
+                  "weeks": {
+                    "enum": [
+                      1,
+                      4,
+                      12
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "RESEARCH_ONLY",
+                      "INSUFFICIENT_DATA"
+                    ]
+                  },
+                  "models": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3
+                  }
+                }
+              }
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "stability": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "fold_coefficients",
+            "break_fit_origin",
+            "break_tests",
+            "holm_family_size",
+            "notes"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.5.9"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "INSUFFICIENT_DATA"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            },
+            "fold_coefficients": {
+              "type": "array",
+              "minItems": 27,
+              "maxItems": 27
+            },
+            "break_fit_origin": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "break_tests": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "holm_family_size": {
+              "const": 3
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         }
       }
