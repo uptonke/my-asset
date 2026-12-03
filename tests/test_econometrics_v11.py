@@ -908,4 +908,145 @@ class DiagnosticPerformanceTests(unittest.TestCase):
             row["dependence"]["acf"][0][field]+=.01
             with self.assertRaises(ValueError):validate_diagnostics(forged,panel)
 
+
+
+class IncrementalReliabilityTests(unittest.TestCase):
+    def fixture(self):
+        dates=pd.date_range("2024-01-06",periods=76,freq="W-SAT")
+        friday=dates-pd.Timedelta(days=1)
+        rng=np.random.default_rng(2041)
+        nav={d:float(v) for d,v in zip(dates,1000*np.cumprod(1+rng.normal(.002,.02,len(dates))))}
+        price=pd.Series(100*np.cumprod(1+rng.normal(.001,.035,len(dates))),index=friday)
+        fx=pd.Series(30*np.cumprod(1+rng.normal(0,.004,len(dates))),index=friday)
+        market={"assets":{"B":{"instrument_id":"BTC-USD","currency":"USD","foreign":True,"bucket":"crypto",
+                              "calendar":None,"splits":[],"price":price,"source":"synthetic"}},"fx":fx}
+        tx=[{"date":dates[2],"type":"buy","ticker":"B","qty":1.,"flow":-100.,"category":"加密貨幣"}]
+        cfg={"illustrative_policy":{"proxies":{"crypto":"BTC-USD"},"currency":{"crypto":"USD"}}}
+        return (nav,tx,tx,market,({"crypto":price.copy()},fx),cfg,{}),{
+            "weeks":75,"observed_at":(dates[-1]+pd.Timedelta(days=2)).tz_localize("UTC")}
+
+    def deterministic_fit(self,train,name):
+        # A complete deterministic fit contract, not an assertion of model skill.
+        from econometrics_models import ORDERS
+        p,d,q=ORDERS[name]
+        trend="n" if d else "c"
+        pred=float(np.mean(train))
+        return pred,{"order":[p,d,q],"trend":trend,"converged":True,"parameters":{"a":float(len(train))},
+            "aic":float(len(train)+p+q),"bic":float(len(train)+p+q+1),
+            "interval_95":[pred-.05,pred+.05],"ar_stationary_component":True,"ma_invertible":True,
+            "min_ar_root_modulus":2. if p else None,"min_ma_root_modulus":2. if q else None,
+            "residual":{"n":len(train)-1,"ljung_box4_p":None,"arch_lm4_p":None,"status":"UNAVAILABLE",
+                        "test_lag":max(4,p+q+1),"ljung_box_p":None,"arch_lm_p":None,"model_df":p+q},
+            "likelihood_group":{"d":d,"trend":trend,"nobs_effective":len(train),"burn":d,
+                                "target":"CUMULATIVE_LOG_INDEX_PP" if d else "LOG_RETURN_PP"},"warnings":[]}
+
+    def test_populated_roundtrip_reject_one_asset_and_keep_others(self):
+        from econometrics_runtime import session,commit_reuse
+        from build_performance_attribution import clean_json
+        args,kwargs=self.fixture()
+        with patch("econometrics_models.fit_candidate",side_effect=self.deterministic_fit) as model_fit,patch("econometrics_walkforward.return_fit",side_effect=self.deterministic_fit):
+            original=build_report(*args,**kwargs)
+            old=json.loads(json.dumps(clean_json(original),allow_nan=False))
+            complete=[r for r in old["time_series_models"]["rows"] if r["status"]=="RESEARCH_ONLY" and not any(c["failures"] for c in r["candidates"])]
+            self.assertGreaterEqual(len(complete),2)
+            model_fit.reset_mock()
+            with session(incremental=True) as rt:
+                rt.prior=old
+                result=build_report(*args,**kwargs)
+                self.assertEqual(result,original)
+                self.assertEqual(rt.incremental_fallbacks,0)
+                self.assertGreaterEqual(rt.reused["models"],2)
+                self.assertEqual(model_fit.call_count,0)
+                self.assertEqual(rt.summary()["incremental_rows_reused"],{})
+                commit_reuse(rt)
+                self.assertGreaterEqual(rt.summary()["incremental_rows_reused"]["models"],2)
+                self.assertEqual(rt.incremental_status,"REUSE_PUBLISHED")
+            # Forge only one complete model group's deterministic derived field.
+            # Its exact input fingerprint remains identical and must not bypass checks.
+            forged=copy.deepcopy(old)
+            target=next(r for r in forged["time_series_models"]["rows"] if r["asset_id"]==complete[0]["asset_id"])
+            target["candidates"][0]["metrics"]["bias_pp"]+=.01
+            model_fit.reset_mock()
+            with session(incremental=True) as rt:
+                rt.prior=forged
+                result=build_report(*args,**kwargs)
+                self.assertEqual(result,original)
+                self.assertEqual(rt.incremental_fallbacks,0)
+                self.assertEqual(rt.reuse_rejected["models"],1)
+                self.assertEqual(rt.reuse_reasons["models:MODEL_METRIC"],1)
+                self.assertGreater(rt.reused["models"],0)
+                self.assertGreater(model_fit.call_count,0)
+                self.assertEqual(model_fit.call_count,8*12)
+            # A different numeric environment cannot reuse any prior fits.
+            old["runtime_reuse"]["numerical_probe"]="0"*64
+            with session(incremental=True) as rt:
+                rt.prior=old
+                self.assertEqual(build_report(*args,**kwargs),original)
+                self.assertEqual(rt.incremental_status,"NUMERICAL_PROBE_MISMATCH")
+                self.assertFalse(rt.reused)
+
+    def test_safe_fallback_and_accounting(self):
+        from econometrics_runtime import session,commit_reuse,safe_reuse_reason,timed
+        from econometrics_report import build_report
+        secret="private return/asset 123456789"
+        self.assertEqual(safe_reuse_reason(ValueError(secret)),"VALIDATION_VALUE_ERROR")
+        def fail():
+            raise ValueError(secret)
+        with session(incremental=True) as rt:
+            rt.prior={}
+            rt.cache[("fresh",)]={"current":True}
+            def attempt(*args,**kwargs):
+                if rt.prior is not None:
+                    rt.reused["models"]=3
+                    rt.reused["walkforward_exact_fit"]=9
+                    return timed("validate.models",fail)
+                self.assertEqual(rt.cache[("fresh",)],{"current":True})
+                return {"fresh":True}
+            with patch("econometrics_report._build_report",side_effect=attempt) as build:
+                self.assertEqual(build_report(),{"fresh":True})
+                self.assertEqual(build.call_count,2)
+            self.assertEqual(rt.incremental_fallbacks,1)
+            self.assertFalse(rt.reused)
+            self.assertEqual(dict(rt.abandoned_reuse),{"models":3,"walkforward_exact_fit":9})
+            commit_reuse(rt)
+            report=rt.summary()
+            self.assertEqual(report["incremental_rows_reused"],{})
+            self.assertEqual(report["incremental_predictions_reused"],0)
+            self.assertEqual(report["incremental_status"],"FULL_REBUILD_PUBLISHED")
+            self.assertEqual(report["incremental_rejection_reasons"]["fallback:validate.models:VALIDATION_VALUE_ERROR"],1)
+            self.assertNotIn(secret,json.dumps(report))
+        # Unrelated failure without consuming prior results is not retried.
+        with session(incremental=True) as rt:
+            rt.prior={}
+            with patch("econometrics_report._build_report",side_effect=ValueError("unrelated")) as build:
+                with self.assertRaises(ValueError):build_report()
+                self.assertEqual(build.call_count,1)
+
+    def test_walkforward_scalar_reuse_validated_and_changed_window(self):
+        from econometrics_runtime import session,prepare_incremental,prior_prediction,has_reuse
+        from econometrics_walkforward import grid_series,training_at,SPECS
+        args,kwargs=self.fixture()
+        with patch("econometrics_models.fit_candidate",side_effect=self.deterministic_fit),patch("econometrics_walkforward.return_fit",side_effect=self.deterministic_fit):
+            original=build_report(*args,**kwargs)
+        panel=copy.deepcopy(original["panel"]);cross=original["cross_asset_summary"]
+        meta,values=next((m,v) for m,v in grid_series(panel,cross) if any(training_at(v,i,"EXPANDING",52) is not None for i in range(len(v)-26,len(v))))
+        i=next(i for i in range(len(values)-26,len(values)) if training_at(values,i,"EXPANDING",52) is not None)
+        _,train=training_at(values,i,"EXPANDING",52)
+        # Only a later realized target is changed; the earlier training vector stays exact.
+        asset_index=COLUMNS.index("asset_id");date_index=COLUMNS.index("timestamp")
+        from econometrics_volatility import FIELDS
+        field_index=COLUMNS.index(FIELDS[meta["series"]])
+        for row in panel["rows"]:
+            if row[asset_index]==meta["asset_id"] and row[date_index]==panel["timestamps"][-1]:
+                row[field_index]=float(row[field_index])+.01
+                break
+        with session(incremental=True) as rt:
+            rt.prior=original
+            prepare_incremental(panel,cross)
+            self.assertFalse(has_reuse("models",meta["asset_id"]))
+            self.assertFalse(has_reuse("walkforward",meta["asset_id"]))
+            expected=self.deterministic_fit(train,"AR_1")[0]
+            self.assertEqual(prior_prediction("RETURN","AR_1",train),expected)
+            self.assertIsNone(prior_prediction("RETURN","AR_1",train+.000123))
+
 if __name__=="__main__":unittest.main()
