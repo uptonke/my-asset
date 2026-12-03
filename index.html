@@ -1385,10 +1385,10 @@
 
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ performanceAttribution?.generated_at || '—' }}</div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
-                        <details id="financial-econometrics-v11" class="production-diagnostic policy-console">
+                        <details id="financial-econometrics-v11" class="production-diagnostic policy-console" @toggle="loadEconometricsDetail($event)">
 <summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0.1–1.3</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
-<div v-if="performanceAttribution?.financial_econometrics?.panel" class="research-module-body space-y-3">
-<template v-for="e in [performanceAttribution.financial_econometrics]" :key="e.version">
+<div v-if="econDisplayReport?.panel" class="research-module-body space-y-3">
+<template v-for="e in [econDisplayReport]" :key="e.version">
 <div class="management-notice">RESEARCH_ONLY｜供應商歷史版本未核證；無正式歷史可投資全集。禁止預測模型晉級、交易訊號及 Optimizer 使用。</div>
 <h4>1.0｜歷史面板覆蓋</h4>
 <div class="text-xs">NAV 截至 {{ e.panel.nav_as_of }}｜觀測版本 {{ e.panel.observed_at }}｜{{ e.panel.frequency }}｜資產 {{ e.panel.coverage.asset_count }}｜全部序列 {{ e.panel.coverage.series_count }}｜週數 {{ e.panel.coverage.timestamps }}｜網格列數 {{ e.panel.coverage.observations }}</div>
@@ -1484,7 +1484,10 @@
 <div v-for="(status,phase) in e.phases" :key="phase" class="text-xs">Econometrics {{ phase }}｜{{ status }}</div>
 <details class="policy-history-item"><summary>Markdown 摘要</summary><pre class="text-xs" style="white-space:pre-wrap">{{ e.summary_markdown }}</pre></details>
 </template>
-</div><p v-else class="text-xs">{{ performanceAttribution?.financial_econometrics?.reason || '請重新生成私人報告以載入計量研究。' }}</p>
+</div><div v-else-if="performanceAttribution?.financial_econometrics?.storage==='SPLIT_V1' && !econDisplayReport" class="research-module-body space-y-3" role="status">
+<p class="text-xs">{{ econDetailBusy ? '正在載入私人研究明細…' : (econDetailError || '研究明細按需載入，首頁不下載。') }}</p>
+<button type="button" class="terminal-secondary-button" :disabled="econDetailBusy" @click="loadEconometricsDetail()">載入／重試</button>
+</div><p v-else class="text-xs">{{ econDisplayReport?.reason || '請重新生成私人報告以載入計量研究。' }}</p>
 </details>
 <details class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">主動風險與 Tracking Error 歸因<small>Active Risk Attribution · v4.3</small></span><span class="research-state">{{ performanceAttribution?.active_risk_attribution?.status || '—' }}</span></summary>
@@ -8438,7 +8441,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v11"></script>
+<script src="assets/js/app.bundle.js?v=terminal-storage-v132"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
