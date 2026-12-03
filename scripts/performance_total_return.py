@@ -96,9 +96,11 @@ def load_adjusted_benchmark_market(config,earliest,*,short_earliest=None):
     return (data,fx),audit
 
 def adjusted_benchmark_prices(config,earliest):
-    # Preserve tuple API for legacy callers; missing positive-weight inputs still
-    # fail interval coverage. Never zero-fill or renormalize remaining weights.
-    return load_adjusted_benchmark_market(config,earliest)[0]
+    # Standalone legacy callers retain the all-input contract. The shared
+    # publisher explicitly passes isolated partial data to coverage-aware lanes.
+    (data,fx),audit=load_adjusted_benchmark_market(config,earliest)
+    if any(r["status"]!="AVAILABLE" for r in audit):raise ValueError("Adjusted benchmark source unavailable")
+    return data,fx
 
 def trim_policy_history(nav,config):
     if not config.get("effective_date"):return nav
