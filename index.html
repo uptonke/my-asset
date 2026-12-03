@@ -1514,7 +1514,7 @@
 </details>
 <details v-if="e.advanced_volatility" id="econ-advanced-volatility" class="policy-history-item">
 <summary>1.3.5｜多期條件波動率｜{{ e.advanced_volatility.diagnostics.status }}</summary>
-<p class="text-xs">固定起始104週估計，逐週更新條件變異數；最後最多520個共同歷史目標週。不跨缺值、不重新估計，1／4／12週目標為平方報酬和，重疊視窗僅描述性。非即時預測。</p>
+<p class="text-xs">首個面板日期保留為價格起點，其後固定104週估計，逐週更新條件變異數；最後最多520個共同歷史目標週。不跨缺值、不重新估計，1／4／12週目標為平方報酬和，重疊視窗僅描述性。非即時預測。</p>
 <div v-for="r in e.advanced_volatility.rows.filter(x=>x.asset_id===econSelectedAsset)" :key="r.asset_id" class="policy-history-item">
 <div class="text-xs">{{ r.ticker }}｜{{ r.status }}｜訓練 {{ r.training_n }} 週｜{{ r.train_start || '—' }} ～ {{ r.train_end || '—' }}</div>
 <div v-for="c in r.candidates" :key="c.name" class="policy-history-item">
@@ -1528,7 +1528,7 @@
 <p class="text-xs">同一歷史目標日期；VaR／ES 以負報酬百分點表示，FZ0 越低越好。Kupiec 至少5個預期超越，Christoffersen 另要求每個預期轉移格至少5。95% 至少100週、99% 至少500週；不代表模型已核准。</p>
 <div v-for="r in e.advanced_volatility.rows.filter(x=>x.asset_id===econSelectedAsset)" :key="r.asset_id">
 <div v-for="c in r.candidates" :key="c.name" class="policy-history-item"><div class="text-xs font-semibold">{{ c.name }}</div>
-<div v-for="t in c.tails" :key="t.alpha" class="text-xs">{{ ((1-t.alpha)*100).toFixed(0) }}%｜{{ t.status }}｜n={{ t.n }} / {{ t.minimum_test_n }}｜超越 {{ t.exceptions ?? '—' }}｜超越率 {{ t.exception_rate == null ? '—' : (t.exception_rate*100).toFixed(2)+'%' }}｜VaR {{ t.mean_var_pp?.toFixed(3) ?? '—' }}｜ES {{ t.mean_es_pp?.toFixed(3) ?? '—' }}｜FZ0 {{ t.mean_fz0?.toFixed(4) ?? '—' }}｜Kupiec {{ t.kupiec.p_value?.toFixed(4) ?? t.kupiec.status }}｜Christoffersen UC+IND {{ t.christoffersen.conditional_coverage_p?.toFixed(4) ?? t.christoffersen.status }}</div>
+<div v-for="t in c.tails" :key="t.alpha" class="text-xs">{{ ((1-t.alpha)*100).toFixed(0) }}%｜{{ t.status }}｜有效 {{ t.n }} / {{ t.target_n ?? t.n }} 週｜檢定門檻 {{ t.minimum_test_n }}｜超越 {{ t.exceptions ?? '—' }}｜超越率 {{ t.exception_rate == null ? '—' : (t.exception_rate*100).toFixed(2)+'%' }}｜VaR {{ t.mean_var_pp?.toFixed(3) ?? '—' }}｜ES {{ t.mean_es_pp?.toFixed(3) ?? '—' }}｜FZ0 {{ t.mean_fz0?.toFixed(4) ?? '—' }}｜Kupiec {{ t.kupiec.p_value?.toFixed(4) ?? t.kupiec.status }}｜Christoffersen UC+IND {{ t.christoffersen.conditional_coverage_p?.toFixed(4) ?? t.christoffersen.status }}</div>
 </div></div></details>
 <details v-if="e.advanced_volatility" id="econ-conditional-covariance" class="policy-history-item">
 <summary>1.3.7｜條件共變異數｜{{ e.advanced_volatility.covariance.status }}</summary>

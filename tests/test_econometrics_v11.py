@@ -721,6 +721,40 @@ class AdvancedVolatilityTests(unittest.TestCase):
         with self.assertRaises(ValueError):covariance_matrix(np.array([[1.,2.],[2.,1.]]),[1.,1.])
 
 
+    def test_common_grid_origin_and_actual_tail_coverage(self):
+        from econometrics_advanced_volatility import build_advanced,validate_advanced,common_anchor
+        rng=np.random.default_rng(918)
+        dates=pd.date_range("2022-12-03",periods=209,freq="W-SAT").strftime("%Y-%m-%d").tolist()
+        self.assertEqual(common_anchor(209),105)
+        self.assertEqual(common_anchor(700),180)
+        self.assertEqual(common_anchor(104),104)
+        self.assertEqual(common_anchor(105),105)
+        meta=[{"asset_id":k,"ticker":k,"series":"twd_total_simple_return_proxy"} for k in ("A","B","SHORT")]
+        series=[(m,[None]+rng.normal(.001,.025,208).tolist()) for m in meta]
+        series[2]=(meta[2],[None]*180+rng.normal(.001,.02,29).tolist())
+        panel={"timestamps":dates,"assets":[{"asset_id":m["asset_id"],"kind":"asset","bucket":"global_equity","fund":False} for m in meta]}
+        with patch("econometrics_advanced_volatility.validate_panel"),patch("econometrics_advanced_volatility.grid_series",return_value=series):
+            report=build_advanced(panel,{})
+            self.assertTrue(validate_advanced(report,panel,{}))
+        self.assertEqual(report["target_dates"],dates[105:])
+        self.assertEqual(report["covariance"]["asset_ids"],["A","B"])
+        rows={r["asset_id"]:r for r in report["rows"]}
+        for key in ("A","B"):
+            row=rows[key]
+            self.assertEqual(row["training_n"],104)
+            self.assertEqual(row["train_start"],dates[1])
+            self.assertEqual(row["train_end"],dates[104])
+            ewma=row["candidates"][1]
+            self.assertEqual([h["valid_windows"] for h in ewma["horizons"]],[104,101,93])
+            self.assertEqual(ewma["tails"][0]["n"],104)
+            self.assertEqual(ewma["tails"][0]["kupiec"]["status"],"RESEARCH_ONLY")
+            self.assertEqual(ewma["tails"][1]["kupiec"]["status"],"INSUFFICIENT_DATA")
+        short=rows["SHORT"]
+        self.assertEqual(short["training_n"],0)
+        self.assertEqual(short["candidates"][1]["tails"][0]["n"],0)
+        self.assertEqual(short["candidates"][1]["tails"][0]["target_n"],104)
+        self.assertEqual(report["covariance"]["candidates"][1]["valid_targets"],104)
+
 
 class RuntimeOptimizationTests(unittest.TestCase):
     def test_exact_cache_and_failure_retry(self):

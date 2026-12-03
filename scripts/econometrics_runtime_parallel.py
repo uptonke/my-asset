@@ -8,7 +8,7 @@ from econometrics_runtime import CURRENT,MAX_CACHE,input_key,has_reuse,prior_pre
 def task_plan(panel,cross):
     from econometrics_models import ORDERS,MIN_TRAIN as RT,TEST_WEEKS as RW
     from econometrics_volatility import SPECS as VS,MIN_TRAIN as VT,TEST_WEEKS as VW
-    from econometrics_advanced_volatility import TRAIN,MAX_TARGETS
+    from econometrics_advanced_volatility import TRAIN,common_anchor
     from econometrics_walkforward import grid_series,training_at,SPECS,WINDOWS,TARGET_WEEKS,valid_return
     tasks={}
     runtime=CURRENT.get()
@@ -17,7 +17,7 @@ def task_plan(panel,cross):
         key=input_key(family,name,train)
         if key not in runtime.cache and key not in tasks and len(tasks)+len(runtime.cache)<MAX_CACHE:
             tasks[key]=(family,name,np.asarray(train,dtype=float).copy())
-    n=len(panel["timestamps"]);anchor=min(max(TRAIN,n-MAX_TARGETS),n)
+    n=len(panel["timestamps"]);anchor=common_anchor(n)
     for meta,values in grid_series(panel,cross):
         asset=meta["asset_id"]
         end=n

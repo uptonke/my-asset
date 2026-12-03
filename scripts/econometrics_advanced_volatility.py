@@ -14,6 +14,12 @@ HORIZONS=(1,4,12)
 NAMES=("HISTORICAL_26","EWMA","GARCH_NORMAL","GARCH_T")
 TAILS=(.05,.01)
 
+def common_anchor(n):
+    # A price-derived weekly return needs two grid marks. The canonical
+    # panel starts with a price-only row, so reserve it before training.
+    # Fixed calendar rule: never move the origin after inspecting returns.
+    return min(max(TRAIN+1,n-MAX_TARGETS),n)
+
 def envelope(version,status):
     return dict(version=version,status=status,research_only=True,execution_permission=False,forecast_permission=False)
 
@@ -67,14 +73,15 @@ def binary_ll(k,n,p):
     return float(xlogy(k,p)+xlogy(n-k,1-p))
 
 def tail_metrics(actual,variances,name,nu,alpha):
-    n=len(actual)
-    out={"alpha":alpha,"n":n,"minimum_test_n":int(math.ceil(5/alpha)),
+    target_n=len(actual)
+    n=sum(y is not None and positive(v) for y,v in zip(actual,variances))
+    out={"alpha":alpha,"n":n,"target_n":target_n,"minimum_test_n":int(math.ceil(5/alpha)),
          "status":"INSUFFICIENT_DATA","exceptions":None,"exception_rate":None,
          "mean_var_pp":None,"mean_es_pp":None,"mean_fz0":None,
          "kupiec":{"status":"INSUFFICIENT_DATA","statistic":None,"p_value":None},
          "christoffersen":{"status":"INSUFFICIENT_DATA","independence_lr":None,"independence_p":None,"conditional_coverage_lr":None,"conditional_coverage_p":None,"transitions":None}}
     if not n:return out
-    if len(variances)!=n or any(x is None for x in actual) or not all(positive(v) for v in variances):
+    if len(variances)!=target_n or n!=target_n:
         out["status"]="INCOMPLETE";return out
     limits=[risk_limits(v,name,nu,alpha) for v in variances]
     q=np.array([a for a,b in limits]);e=np.array([b for a,b in limits]);y=np.asarray(actual)
@@ -211,7 +218,7 @@ def build_covariance(panel,series,rows,anchor):
 
 def build_advanced(panel,cross,initial_rows=None):
     validate_panel(panel)
-    dates=panel["timestamps"];anchor=max(TRAIN,len(dates)-MAX_TARGETS);anchor=min(anchor,len(dates))
+    dates=panel["timestamps"];anchor=common_anchor(len(dates))
     series={m["asset_id"]:(m,v) for m,v in grid_series(panel,cross)}
     rows={}
     for key,(meta,values) in series.items():
@@ -225,7 +232,7 @@ def build_advanced(panel,cross,initial_rows=None):
             "horizons":list(HORIZONS),"candidate_names":list(NAMES),"rows":list(rows.values()),
             "status_counts":dict(Counter(r["status"] for r in rows.values())),
             "diagnostics":envelope("1.3.5",status),"tail_backtesting":envelope("1.3.6",tail_status),"covariance":covariance,
-            "notes":["Fixed initial 104-week fit, historical one-step variance recursion; last at most 520 panel weeks, no re-estimation or gap bridging. Current-vintage retrospective, not independent holdout or certified PIT.",
+            "notes":["Fixed initial 104-week fit after reserving the first price-only grid row; historical one-step variance recursion, last at most 520 target weeks, no re-estimation or gap bridging. Current-vintage retrospective, not independent holdout or certified PIT.",
                      "Multi-horizon sum of zero-mean weekly conditional second moments vs sum of squared returns; overlapping horizons descriptive only; annualization uses sqrt(52/h). EWMA unit persistence, no long-run variance; GJR/EGARCH retained in 1.3, not extrapolated here.",
                      "Gaussian tails for historical/EWMA/GARCH Normal, standardized Student-t for GARCH-t. FZ0 lower is better; mean VaR/ES are return thresholds in pp. Complete matched target window required for metrics; Kupiec requires at least five expected exceptions, Christoffersen additionally requires all expected transition cells >=5. No skill/promotion claim.",
                      "Fixed initial eligible TWD adjusted-proxy equity basket, equal weights reset weekly, not actual portfolio; no future completeness filter. Fixed Pearson correlation; PSD check without repair. No costs, covariance optimization or live output."]}
