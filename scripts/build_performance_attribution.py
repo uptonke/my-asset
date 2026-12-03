@@ -20,7 +20,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='econometrics-1.5.9-panel159-vol137-perf41-perf5-storage-v133'
+ENGINE_VERSION='econometrics-1.5.9-benchmark107-regime1562-panel159-perf41-perf5-storage-v133'
 
 
 def number(x):
@@ -409,7 +409,7 @@ def build(row,market=None,factor_data=None,research_prices=None):
     except Exception as exc:historical_brinson={"status":"UNAVAILABLE","reason":str(exc)[:180],"periods":[]}
     from performance_total_return import build_total_return
     from performance_benchmark_alignment import shared_adjusted_market
-    try:shared_bmarket,alignment=shared_adjusted_market(min(nav))
+    try:shared_bmarket,alignment=shared_adjusted_market(min(min(nav),research_earliest),short_earliest=min(nav))
     except Exception as exc:
         shared_bmarket=({},pd.Series(dtype=float))
         alignment={"status":"SOURCE_UNAVAILABLE","reason":str(exc)[:180],"closure_audit":[]}

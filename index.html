@@ -1227,6 +1227,7 @@
                                 <details class="text-xs border border-white/10 rounded-lg p-3" v-if="performanceAttribution.benchmark_governance.alignment" open>
                                     <summary class="font-bold">基準報價與歸因一致性 · v4.3.1｜{{ performanceAttribution.benchmark_governance.alignment.status }}</summary>
                                     <div>共用資料指紋 {{ performanceAttribution.benchmark_governance.alignment.source_fingerprint?.slice(0,16) || '—' }}｜{{ performanceAttribution.benchmark_governance.alignment.reason || '' }}</div>
+                                    <div v-for="r in performanceAttribution.benchmark_governance.alignment.source_audit || []" :key="r.bucket">{{ r.symbol }}｜{{ r.status }}｜{{ r.source || '—' }}｜{{ r.quotes }}筆｜{{ r.attempts.map(a=>a.source+':'+(a.reason || a.status)).join(' / ') }}</div>
                                     <div v-for="r in performanceAttribution.benchmark_governance.alignment.closure_audit || []" :key="r.ticker+r.closure_date">{{ r.ticker }}｜{{ r.closure_date }}｜預期 {{ r.expected_session }}｜{{ r.status }}｜原始價重疊 {{ r.raw_overlap ?? '—' }}｜含息預期報價 {{ r.adjusted_expected_present == null ? '—' : r.adjusted_expected_present ? '存在' : '缺失' }}｜{{ r.reason || '' }}</div>
                                 </details>
                                 <div class="border border-white/10 rounded-lg p-3 text-xs">
@@ -1395,6 +1396,29 @@
 <div class="text-xs">平衡總報酬日期 {{ e.panel.coverage.balanced_total_return_dates.length }}｜原始快照價格 {{ e.panel.coverage.archived_price_observations }}｜核證歷史 PIT 訓練列 {{ e.panel.coverage.historical_pit_training_rows }}</div>
 <details class="policy-history-item"><summary>各序列資料覆蓋與缺失</summary><div v-for="r in e.panel.coverage.series" :key="r.asset_id" class="policy-history-item text-xs">{{ r.ticker }}｜{{ r.kind }}｜原價 {{ r.raw_price_count }}｜調整價 {{ r.adjusted_price_count }}｜TWD 價格報酬 {{ r.return_count }}｜含息代理 {{ r.total_return_count }}｜原始權重 {{ r.captured_weight_count }}｜原始價格 {{ r.archived_price_count }}</div></details>
 <div class="text-xs">未提供歷史 valuation、factor exposure 或歷史可投資全集時維持 null；不得用目前資料補歷史。週期特徵以連續週樣本計算，與既有日頻 Feature Store 分開。</div>
+<template v-if="e.benchmark_recovery"><template v-for="b in [e.benchmark_recovery]" :key="b.revision">
+<details id="econ-benchmark-recovery" class="policy-history-item">
+<summary>1.0.5｜基準歷史資料復原｜{{ b.recovery.status }}</summary>
+<p class="text-xs">以固定政策代號、幣別及調整價基礎請求四年歷史；同一 Yahoo 來源的兩個端點有界重試，必要時嘗試較短原 NAV 範圍。不替換 ETF、不拼接、不以未調整股價代替含息代理。非核證歷史版本。</p>
+<div class="text-xs">請求起日 {{ b.recovery.requested_start || '—' }}｜共用來源 {{ b.recovery.source_status }}｜可用 {{ b.recovery.available_series }}/{{ b.recovery.expected_series }}｜重試後成功 {{ b.recovery.recovered_series }}</div>
+<div v-for="r in b.recovery.rows" :key="r.bucket" class="policy-history-item text-xs">
+<strong>{{ r.symbol }}｜{{ r.status }}｜{{ r.currency }}｜{{ r.basis }}</strong>
+<div>{{ r.source || '—' }}｜報價 {{ r.quotes }}｜{{ r.first_quote || '—' }} ～ {{ r.last_quote || '—' }}｜{{ r.postprocess_reason || '' }}</div>
+<div v-for="(a,i) in r.attempts" :key="i">{{ a.source }}｜起日 {{ a.requested_start }}｜{{ a.status }}｜{{ a.reason || '—' }}</div></div>
+</details>
+<details id="econ-benchmark-isolation" class="policy-history-item">
+<summary>1.0.6｜逐基準失敗隔離｜{{ b.isolation.status }}</summary>
+<div class="text-xs">可用 {{ b.isolation.available_series }}｜不可用 {{ b.isolation.unavailable_series }}｜失敗類別 {{ b.isolation.unavailable_buckets.join('、') || '無' }}</div>
+<div v-for="(n,k) in b.isolation.reason_counts" :key="k" class="text-xs">{{ k }}：{{ n }}次</div>
+<p class="text-xs">個別來源失敗不清空整組。複合基準仍按原權重及有效區間檢查；必要報價或匯率缺失則停止計算，不補值、不重新分配權重、不改正式權限。</p>
+</details>
+<details id="econ-benchmark-history" class="policy-history-item">
+<summary>1.0.7｜基準歷史週報酬覆蓋｜{{ b.coverage.status }}</summary>
+<p class="text-xs">面板 {{ b.coverage.panel_start || '—' }} ～ {{ b.coverage.panel_end || '—' }}；首個價格起點不列缺失週報酬。美元研究報酬使用 canonical FX，與共用歸因 FX 分開檢查。</p>
+<div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>基準</th><th>狀態</th><th>有效／應有</th><th>首末有效</th><th>最長／最近連續</th><th>26／52週完整窗</th></tr></thead><tbody><tr v-for="r in b.coverage.series" :key="r.asset_id"><td>{{ r.ticker }}</td><td>{{ r.status }}</td><td>{{ r.valid_returns }}/{{ r.expected_returns }}</td><td>{{ r.first_return || '—' }} ～ {{ r.last_return || '—' }}</td><td>{{ r.longest_contiguous_returns }}/{{ r.latest_contiguous_returns }}</td><td>{{ r.valid_26w_windows }}/{{ r.valid_52w_windows }}</td></tr></tbody></table></div>
+<details v-for="r in b.coverage.series" :key="r.asset_id"><summary>{{ r.ticker }}｜缺失 {{ r.missing_returns }}週</summary><div class="text-xs">{{ r.source || '—' }}｜{{ r.return_field }}</div><div v-for="(n,k) in r.reason_counts" :key="k" class="text-xs">{{ k }}：{{ n }}</div><div v-for="m in r.missing" :key="m.date" class="text-xs">{{ m.date }}｜{{ m.reason }}｜當期 {{ m.current_mark_reason || '—' }}｜前期 {{ m.previous_mark_reason || '—' }}</div></details>
+</details>
+</template></template>
 <details v-if="e.benchmark_alignment" id="econ-benchmark-alignment" class="policy-history-item">
 <summary>1.0.1｜基準歷史覆蓋對齊</summary><p class="text-xs">同代號、幣別、日曆及至少20個重疊報價；相對調整價比例偏差上限0.01%。只選完整單一序列，不拼接，不改正式歸因基準。</p>
 <div v-for="r in e.benchmark_alignment.rows" :key="r.bucket" class="policy-history-item text-xs">{{ r.symbol }}｜{{ r.status }}｜原報價 {{ r.shared_rows }} → {{ r.selected_rows }}｜重疊 {{ r.overlap }}｜{{ r.reason || r.source_ticker || '—' }}</div></details>
@@ -1737,6 +1761,14 @@
 <div v-for="b in q.stability.break_tests" :key="b.weeks" class="policy-history-item text-xs"><strong>{{ b.weeks }}週｜{{ b.status }}｜中點 {{ b.split_date || '—' }}｜前／後 {{ b.early_dates }}/{{ b.late_dates }}週｜排除 {{ b.purged_dates }}</strong><div>χ² {{ b.statistic?.toFixed(4) ?? '—' }}｜df {{ b.df }}｜p {{ b.p_value?.toPrecision(4) ?? '—' }}｜Holm p {{ b.p_value_holm?.toPrecision(4) ?? '—' }}</div><div v-if="b.difference">後減前斜率：{{ b.difference.map(x=>x.toPrecision(5)).join('／') }}</div></div>
 <details><summary>逐折係數</summary><details v-for="r in q.stability.fold_coefficients" :key="r.model+r.weeks+r.feature"><summary>{{ r.model }}｜{{ r.weeks }}週｜{{ r.feature }}</summary><div v-for="v in r.series" :key="v.date" class="text-xs">{{ v.date }}｜{{ v.coefficient.toPrecision(6) }}</div></details></details>
 </details></template></template>
+<details v-if="e.benchmark_recovery" id="econ-regime-revalidation" class="policy-history-item">
+<summary>1.5.6.2｜基準復原後市場狀態重新驗證｜{{ e.benchmark_recovery.revalidation.status }}</summary>
+<template v-for="r in [e.benchmark_recovery.revalidation]" :key="r.version">
+<div class="text-xs">已分類 {{ r.classified_origins }}/{{ r.scheduled_origins }}｜UNKNOWN {{ r.unknown_origins }}｜最低每組 {{ r.minimum_regime_dates }}週</div>
+<div v-for="g in r.groups" :key="g.name" class="text-xs">{{ g.name }}｜{{ g.status }}｜排定 {{ g.scheduled_origins }}｜匹配 {{ g.matched_origins ?? '—' }}</div>
+<div class="text-xs">52週市場 Beta 有效資產列 {{ r.market_beta_rows }}｜1.4.3 {{ r.panel_robustness_status }}｜1.4.7 Proxy Alpha 可估計 {{ r.proxy_alpha_available }}/{{ r.proxy_alpha_expected }}</div>
+<p class="text-xs">沿用原市場分類與匹配門檻；可分類不等於模型表現通過。核證 PIT 及正式預測權限仍封鎖。</p>
+</template></details>
 <h4>研究治理</h4>
 <div class="text-xs">核證 PIT 訓練列 {{ e.governance.historical_pit_training_rows }}｜{{ e.governance.approval_status }}｜預測權限 {{ e.governance.forecast_permission ? 'ENABLED' : 'BLOCKED' }}</div>
 <div v-for="reason in e.governance.blocking_reasons" :key="reason" class="text-xs text-amber-300">{{ reason }}</div>

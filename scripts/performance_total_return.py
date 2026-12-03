@@ -39,15 +39,67 @@ def policy_config(settings, now=None):
                   policy_source="user_private_settings",effective_date=str(effective.date()),approved_at=stamp.isoformat())
     return config
 
+def benchmark_series_error(exc):
+    # Do not include provider response bodies, URLs, or arbitrary exception text.
+    import requests
+    if isinstance(exc,requests.HTTPError):
+        code=getattr(exc.response,"status_code",None)
+        return "HTTP_"+str(code) if isinstance(code,int) and 100<=code<=599 else "HTTP_ERROR"
+    if isinstance(exc,requests.Timeout):return "TIMEOUT"
+    if isinstance(exc,requests.RequestException):return "TRANSPORT_ERROR"
+    if isinstance(exc,ValueError):
+        safe={"Benchmark currency mismatch":"CURRENCY_MISMATCH","Quote symbol mismatch":"SYMBOL_MISMATCH",
+              "Missing quote timezone":"MISSING_TIMEZONE","Invalid quote series":"INVALID_SERIES",
+              "No historical close":"EMPTY_SERIES","Invalid split":"INVALID_SPLIT",
+              "Invalid benchmark series":"INVALID_SERIES"}
+        return safe.get(str(exc),"VALUE_ERROR")
+    if isinstance(exc,(KeyError,IndexError,TypeError)):return "PROVIDER_CONTRACT_ERROR"
+    return "SOURCE_ERROR"
+
+def checked_benchmark_series(px):
+    if (not isinstance(px,pd.Series) or px.empty or not isinstance(px.index,pd.DatetimeIndex)
+        or px.index.tz is not None or not px.index.is_unique or not px.index.is_monotonic_increasing
+        or not (px.index==px.index.normalize()).all() or not px.map(lambda v:math.isfinite(float(v)) and v>0).all()):
+        raise ValueError("Invalid benchmark series")
+    return px
+
+def load_adjusted_benchmark_market(config,earliest,*,short_earliest=None):
+    """Independent, bounded source recovery; whole exact-symbol series only."""
+    data={};audit=[]
+    specs=[(g,symbol,config["currency"][g],g!="crypto") for g,symbol in config["proxies"].items()]
+    specs.append(("fx","TWD=X","TWD",False))
+    fx=pd.Series(dtype=float)
+    for g,symbol,expected,adjusted in specs:
+        attempts=[];px=None;chosen=None
+        plans=[("YAHOO_QUERY1",earliest),("YAHOO_QUERY2",earliest)]
+        if short_earliest is not None and short_earliest>earliest:
+            plans.extend([("YAHOO_QUERY1",short_earliest),("YAHOO_QUERY2",short_earliest)])
+        for source,begin in plans:
+            attempt={"source":source,"requested_start":str(pd.Timestamp(begin).date())}
+            try:
+                kwargs={"host":"query2.finance.yahoo.com"} if source=="YAHOO_QUERY2" else {}
+                candidate,_,currency=yahoo_chart(symbol,begin,adjusted=adjusted,**kwargs)
+                if currency!=expected:raise ValueError("Benchmark currency mismatch")
+                px=checked_benchmark_series(candidate);chosen=source
+                attempt["status"]="SUCCESS";attempts.append(attempt)
+                break
+            except Exception as exc:
+                attempt.update(status="FAILED",reason=benchmark_series_error(exc));attempts.append(attempt)
+        if px is not None:
+            if g=="fx":fx=px
+            else:data[g]=px
+        audit.append({"bucket":g,"symbol":symbol,"currency":expected,"basis":"ADJUSTED_CLOSE" if adjusted else "SPOT_CLOSE",
+                      "status":"AVAILABLE" if px is not None else "UNAVAILABLE","source":chosen,"attempts":attempts,
+                      "quotes":len(px) if px is not None else 0,
+                      "first_quote":str(px.index[0].date()) if px is not None else None,
+                      "last_quote":str(px.index[-1].date()) if px is not None else None})
+    return (data,fx),audit
+
 def adjusted_benchmark_prices(config,earliest):
-    data={}
-    for g,symbol in config["proxies"].items():
-        # BTC has no distributions; the spot price is its unlevered return proxy.
-        px,_,currency=yahoo_chart(symbol,earliest,adjusted=(g!="crypto"))
-        if currency!=config["currency"][g]:raise ValueError("Benchmark currency mismatch")
-        data[g]=px
-    fx,_,currency=yahoo_chart("TWD=X",earliest)
-    if currency!="TWD":raise ValueError("Benchmark FX mismatch")
+    # Standalone legacy callers retain the all-input contract. The shared
+    # publisher explicitly passes isolated partial data to coverage-aware lanes.
+    (data,fx),audit=load_adjusted_benchmark_market(config,earliest)
+    if any(r["status"]!="AVAILABLE" for r in audit):raise ValueError("Adjusted benchmark source unavailable")
     return data,fx
 
 def trim_policy_history(nav,config):

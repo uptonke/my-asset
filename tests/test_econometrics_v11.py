@@ -1153,7 +1153,7 @@ class PanelOOSTests(unittest.TestCase):
                 r.update({k:float(q) for k,q in zip(FEATURES,z)})
                 rows.append([r[k] for k in COLUMNS])
         aid="benchmark:global_equity"
-        assets.append({"asset_id":aid,"kind":"benchmark","bucket":"global_equity","fund":False})
+        assets.append({"asset_id":aid,"ticker":"VT","source":"synthetic adjusted proxy","kind":"benchmark","bucket":"global_equity","fund":False})
         for t,v in zip(dates,rng.normal(.006,.006,len(dates))):
             r=dict.fromkeys(COLUMNS);r.update(asset_id=aid,timestamp=t,twd_total_return_proxy=float(v))
             rows.append([r[k] for k in COLUMNS])
@@ -1317,5 +1317,82 @@ class OOSResearchExtensionsTests(unittest.TestCase):
         self.assertLess(result["p_value"],.01)
         self.assertAlmostEqual(result["difference"][0],-.04,places=2)
         self.assertEqual(break_test(dates,[r for r in records if r[0]<40],12)["status"],"INSUFFICIENT_DATA")
+
+
+
+class BenchmarkRecoveryTests(unittest.TestCase):
+    def test_isolated_sources_and_same_symbol_retry(self):
+        import requests
+        from performance_benchmark_alignment import shared_adjusted_market
+        from performance_total_return import policy_config
+        from performance_benchmark_governance import benchmark_interval
+        from econometrics_benchmark_recovery import source_sections
+        earliest=pd.Timestamp("2022-11-01")
+        short=pd.Timestamp("2026-01-01")
+        dates=pd.date_range("2022-11-01","2026-11-27",freq="B")
+        px=pd.Series(np.linspace(100,140,len(dates)),index=dates)
+        def loader(symbol,begin,adjusted=False,*,host="query1.finance.yahoo.com"):
+            self.assertEqual(adjusted,symbol not in ("BTC-USD","TWD=X"))
+            if symbol=="VT" and host=="query1.finance.yahoo.com":
+                response=requests.Response();response.status_code=429
+                raise requests.HTTPError("private provider payload",response=response)
+            if symbol=="0050.TW":
+                return px,{},"USD"  # always wrong currency
+            if symbol=="BOXX" and begin==earliest:
+                raise requests.Timeout("private provider payload")
+            return px.loc[begin:],{},"TWD" if symbol=="TWD=X" else "USD"
+        with patch("performance_total_return.yahoo_chart",side_effect=loader):
+            (prices,fx),audit=shared_adjusted_market(earliest,short_earliest=short)
+        self.assertEqual(audit["status"],"PARTIAL_SOURCE")
+        self.assertEqual(audit["available_series"],5)
+        self.assertIn("global_equity",prices)
+        self.assertNotIn("taiwan_equity",prices)
+        self.assertTrue(fx.equals(px))
+        rows={r["symbol"]:r for r in audit["source_audit"]}
+        self.assertEqual(rows["VT"]["source"],"YAHOO_QUERY2")
+        self.assertEqual(rows["VT"]["attempts"][0]["reason"],"HTTP_429")
+        self.assertEqual(rows["BOXX"]["first_quote"],str(short.date()))
+        self.assertEqual(len(rows["0050.TW"]["attempts"]),4)
+        self.assertNotIn("private provider payload",json.dumps(audit,allow_nan=False))
+        recovery,isolation=source_sections(audit)
+        self.assertEqual(recovery["recovered_series"],2)
+        self.assertEqual(isolation["unavailable_buckets"],["taiwan_equity"])
+        # Composite benchmark cannot silently renormalize missing positive weights.
+        with self.assertRaises(ValueError):
+            benchmark_interval(policy_config({}),(prices,fx),pd.Timestamp("2026-11-20"),pd.Timestamp("2026-11-27"))
+
+    def test_weekly_coverage_and_regime_revalidation(self):
+        from econometrics_panel_oos import build_panel_oos
+        from econometrics_oos_extensions import regime_audit
+        from econometrics_benchmark_recovery import build_benchmark_recovery,validate_benchmark_recovery
+        panel,cross=PanelOOSTests().fixture()
+        dates=panel["timestamps"];ix=COLUMNS.index("twd_total_return_proxy")
+        factor={"factor_power":{"horizons":[{"factors":[{"benchmark_alpha":{"status":"INSUFFICIENT_DATA"}}]}]}}
+        robust={"status":"INSUFFICIENT_DATA"}
+        with patch("econometrics_panel_oos.validate_panel"):
+            oos=build_panel_oos(panel,cross)
+            ext={"regime_audit":regime_audit(panel,oos,{"rows":[]})}
+            value=build_benchmark_recovery({},panel,oos,ext,factor,robust)
+            self.assertTrue(validate_benchmark_recovery(json.loads(json.dumps(value,allow_nan=False)),panel,oos,ext,factor,robust))
+            row=value["coverage"]["series"][0]
+            self.assertEqual(row["ticker"],"VT")
+            self.assertEqual(row["expected_returns"],153)
+            self.assertEqual(row["valid_returns"],153)
+            self.assertEqual(row["longest_contiguous_returns"],153)
+            self.assertEqual(row["valid_26w_windows"],128)
+            self.assertEqual(value["revalidation"]["classified_origins"],52)
+            corrupted=copy.deepcopy(value);corrupted["coverage"]["series"][0]["valid_returns"]=0
+            with self.assertRaises(ValueError):validate_benchmark_recovery(corrupted,panel,oos,ext,factor,robust)
+            # Fail only the benchmark. Preserve asset scores and expose missing marks.
+            gap=oos["walkforward"]["target_origins"][0]
+            for r in panel["rows"]:
+                if r[0]=="benchmark:global_equity" and r[1]==gap:r[ix]=None
+            after=build_panel_oos(panel,cross)
+            ext={"regime_audit":regime_audit(panel,after,{"rows":[]})}
+            value=build_benchmark_recovery({},panel,after,ext,factor,robust)
+            self.assertEqual(value["coverage"]["series"][0]["valid_returns"],152)
+            self.assertEqual(value["revalidation"]["classified_origins"],26)
+            self.assertEqual(value["revalidation"]["unknown_origins"],26)
+            self.assertEqual(after["walkforward"]["horizons"],oos["walkforward"]["horizons"])
 
 if __name__=="__main__":unittest.main()
