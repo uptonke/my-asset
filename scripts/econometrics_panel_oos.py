@@ -77,11 +77,12 @@ def training_rows(features,labels,fit_i):
         if new==eligible:return selected,sorted(new),end
         eligible=new
 
-def fit_models(records,eligible):
+def fit_models(records,eligible,feature_indices=None):
     n=len(records);origins=sorted({r[0] for r in records})
     if len(eligible)<MIN_ENTITIES or len(origins)<MIN_DATES:return None
     a=np.asarray([r[2:] for r in records],float)
     x=a[:,:len(FEATURES)];y=a[:,len(FEATURES):]
+    if feature_indices is not None:x=x[:,list(feature_indices)]
     # All preprocessing is trained on the same matured sample.
     design=np.column_stack((np.ones(n),x))
     pooled=ols(design,y)
@@ -109,8 +110,10 @@ def model_params(fit,eligible):
          "entity_intercepts":{a:arr(v) for a,v in zip(eligible,fit["effects"])} if fit["effects"] is not None else {}},
         {"name":"FAMA_MACBETH","status":"RESEARCH_ONLY" if fit["fmb"] is not None else "FIT_FAILED","coefficients":arr(fit["fmb"]),"valid_train_dates":fit["fmb_dates"]}]
 
-def predictions(fit,eligible,aid,values):
-    x=np.asarray(values,float);z=np.r_[1.,x]
+def predictions(fit,eligible,aid,values,feature_indices=None):
+    x=np.asarray(values,float)
+    if feature_indices is not None:x=x[list(feature_indices)]
+    z=np.r_[1.,x]
     def arr(v):return [float(q) if finite(q) else None for q in v] if v is not None else [None]*len(HORIZONS)
     return [arr(np.zeros(len(HORIZONS))),arr(fit["mean"]),arr(z@fit["pooled"] if fit["pooled"] is not None else None),
             arr(x@fit["within"]+fit["effects"][eligible.index(aid)] if fit["within"] is not None else None),
