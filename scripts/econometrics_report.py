@@ -18,6 +18,7 @@ from econometrics_research_extensions import model_outliers,panel_extensions,val
 from econometrics_mundlak_sensitivity import build_mundlak_sensitivity,validate_mundlak_sensitivity
 from econometrics_walkforward import build_walkforward,validate_walkforward,build_loss_tests
 from econometrics_economic_validation import build_economic
+from econometrics_pit_audit import blank as blank_pit_audit,validate_audit
 
 def validate_report(report):
     schema=Path(__file__).resolve().parents[1]/'schemas/econometrics/private_report.schema.json'
@@ -43,6 +44,8 @@ def validate_report(report):
     for k in ("benchmark_alignment","panel_cohorts","cross_asset_summary","vintage_archive"):
         if report[k].get("execution_permission") is not False:raise ValueError("Unsafe extension: "+k)
     if report["vintage_archive"].get("historical_pit_training_rows")!=0 or report["vintage_archive"].get("historical_universe_certified") is not False:raise ValueError("Invalid archive admission")
+    validate_audit(report["pit_evidence_audit"],report["panel"])
+    if report["phases"]["1.0.4"]!="PARTIAL":raise ValueError("PIT certification remains blocked")
     validate_models(report['time_series_models'],report['panel'],report['cross_asset_summary'])
     if report['phases']['1.2']!=report['time_series_models']['status']:raise ValueError('Model phase mismatch')
     validate_volatility(report['volatility_models'],report['panel'],report['cross_asset_summary'])
@@ -105,7 +108,8 @@ def build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=
             "production_optimizer_enabled":False,"official_expected_returns_enabled":False,"model_promotion_enabled":False,
             "panel":panel,"diagnostics":diag,"governance":gov,"summary_markdown":summary,
             "benchmark_alignment":alignment,"panel_cohorts":cohorts,"cross_asset_summary":cross,"time_series_models":models,"volatility_models":volatility,"model_validation_dashboard":dashboard,"panel_regression":regression,"model_failure_diagnostics":outliers,"panel_covariance_diagnostics":cov,"panel_mundlak":cre,"panel_robustness":robustness,"mundlak_sensitivity":mundlak,"walkforward":walk,"walkforward_loss_tests":loss_tests,"economic_validation":economic,
+            "pit_evidence_audit":blank_pit_audit(panel),
             "vintage_archive":{"version":"1.0.3","status":"NOT_ATTEMPTED","execution_permission":False,"historical_universe_certified":False,"historical_pit_training_rows":0},
-            "phases":{"1.0":"PARTIAL","1.0.1":"RESEARCH_ONLY","1.0.2":"RESEARCH_ONLY","1.0.3":"NOT_ATTEMPTED","1.1":diag["status"],"1.1.1":"RESEARCH_ONLY","1.2":models["status"],"1.3":volatility["status"],"1.3.3":dashboard["status"],"1.3.4":outliers["status"],"1.4":regression["status"],"1.4.1":cov["status"],"1.4.2":cre["status"],"1.4.3":robustness["status"],"1.4.4":mundlak["status"],"1.5":"PARTIAL","1.5.1":walk["status"],"1.5.2":loss_tests["status"],"1.5.3":economic["status"],"1.6":"PARTIAL"}}
+            "phases":{"1.0":"PARTIAL","1.0.1":"RESEARCH_ONLY","1.0.2":"RESEARCH_ONLY","1.0.3":"NOT_ATTEMPTED","1.0.4":"PARTIAL","1.1":diag["status"],"1.1.1":"RESEARCH_ONLY","1.2":models["status"],"1.3":volatility["status"],"1.3.3":dashboard["status"],"1.3.4":outliers["status"],"1.4":regression["status"],"1.4.1":cov["status"],"1.4.2":cre["status"],"1.4.3":robustness["status"],"1.4.4":mundlak["status"],"1.5":"PARTIAL","1.5.1":walk["status"],"1.5.2":loss_tests["status"],"1.5.3":economic["status"],"1.6":"PARTIAL"}}
     validate_report(report)
     return report

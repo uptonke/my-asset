@@ -31,7 +31,8 @@
     "mundlak_sensitivity",
     "walkforward",
     "walkforward_loss_tests",
-    "economic_validation"
+    "economic_validation",
+    "pit_evidence_audit"
   ],
   "properties": {
     "version": {
@@ -1136,6 +1137,164 @@
         },
         "notes": {
           "type": "array"
+        }
+      }
+    },
+    "pit_evidence_audit": {
+      "type": "object",
+      "required": [
+        "version",
+        "status",
+        "audit_status",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "historical_universe_certified",
+        "historical_pit_training_rows",
+        "audit_weeks",
+        "universe_evidence",
+        "rows",
+        "notes"
+      ],
+      "properties": {
+        "version": {
+          "const": "1.0.4"
+        },
+        "status": {
+          "const": "PARTIAL"
+        },
+        "audit_status": {
+          "enum": [
+            "NOT_ATTEMPTED",
+            "AUDITED",
+            "NOT_ENABLED",
+            "AUDIT_FAILED"
+          ]
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "historical_universe_certified": {
+          "const": false
+        },
+        "historical_pit_training_rows": {
+          "const": 0
+        },
+        "audit_weeks": {
+          "const": 8
+        },
+        "universe_evidence": {
+          "const": "NO_CERTIFIED_HISTORICAL_UNIVERSE_SOURCE"
+        },
+        "rows": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "required": [
+              "date",
+              "cutoff",
+              "status",
+              "archive",
+              "archive_asset_count",
+              "latest_grid_date",
+              "grid_age_days",
+              "exact_asset_rows",
+              "exact_mark_rows",
+              "exact_total_return_proxy_rows",
+              "current_panel_asset_rows",
+              "captured_price_rows",
+              "captured_weight_rows",
+              "ledger_held_rows",
+              "ledger_unknown_rows"
+            ],
+            "properties": {
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "cutoff": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "status": {
+                "enum": [
+                  "NOT_ATTEMPTED",
+                  "NO_ASOF_ARCHIVE",
+                  "ARCHIVE_VERIFIED",
+                  "NOT_ENABLED",
+                  "AUDIT_FAILED"
+                ]
+              },
+              "archive": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "latest_grid_date": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "grid_age_days": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "archive_asset_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "exact_asset_rows": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "exact_mark_rows": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "exact_total_return_proxy_rows": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "current_panel_asset_rows": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "captured_price_rows": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "captured_weight_rows": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "ledger_held_rows": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "ledger_unknown_rows": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     }

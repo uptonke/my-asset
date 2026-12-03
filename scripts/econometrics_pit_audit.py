@@ -57,7 +57,7 @@ def blank(panel,status="NOT_ATTEMPTED"):
         "execution_permission":False,"forecast_permission":False,"historical_universe_certified":False,
         "historical_pit_training_rows":0,"audit_weeks":AUDIT_WEEKS,"universe_evidence":"NO_CERTIFIED_HISTORICAL_UNIVERSE_SOURCE",
         "rows":[{"date":d,"cutoff":t.isoformat(),"status":"NO_ASOF_ARCHIVE" if status=="AUDITED" else status,
-                 "archive":None,"archive_asset_count":0,"exact_asset_rows":0,"exact_mark_rows":0,"exact_total_return_proxy_rows":0,
+                 "archive":None,"archive_asset_count":0,"latest_grid_date":None,"grid_age_days":None,"exact_asset_rows":0,"exact_mark_rows":0,"exact_total_return_proxy_rows":0,
                  **counts[d]} for d,t in cutoffs(panel)],
         "notes":NOTES.copy()}
 
@@ -95,7 +95,7 @@ def verified_payload(record,cutoff):
             if r[k] is not None and date.fromisoformat(r[k])>last:raise ValueError("Future archived mark")
         rows.append(r)
     if len(seen)!=len(assets)*len(dates):raise ValueError("Incomplete archive grid")
-    return assets,rows
+    return assets,rows,p["timestamps"][-1]
 
 def audit_records(panel,records):
     """Select newest actually recorded vintage at each cutoff, never look forward."""
@@ -109,12 +109,14 @@ def audit_records(panel,records):
         m,r=max(eligible,key=lambda v:aware(v[0]["recorded_at"]))
         wk=m["vintage_week"]
         if wk not in cache:cache[wk]=verified_payload(r,t)
-        assets,rows=cache[wk]
+        assets,rows,latest=cache[wk]
+        age=(date.fromisoformat(d)-date.fromisoformat(latest)).days
+        if age<0:raise ValueError("Archive contains future decision grid")
         ids={a for a,v in assets.items() if v["kind"]=="asset" and v.get("identity_status")=="VERIFIED_PROVIDER_ID"}
         exact=[v for v in rows if v["timestamp"]==d and v["asset_id"] in ids]
         marks=[v for v in exact if (positive(v["raw_price"]) or positive(v["adjusted_price"])) and positive(v["fx_rate"]) and v["price_date"] is not None]
         total=[v for v in marks if positive(v["adjusted_price"]) and valid_return(v["twd_total_return_proxy"])]
-        row.update(status="ARCHIVE_VERIFIED",archive=m,archive_asset_count=len(ids),exact_asset_rows=len(exact),
+        row.update(status="ARCHIVE_VERIFIED",archive=m,archive_asset_count=len(ids),latest_grid_date=latest,grid_age_days=age,exact_asset_rows=len(exact),
                    exact_mark_rows=len(marks),exact_total_return_proxy_rows=len(total))
     return out
 
@@ -163,6 +165,8 @@ def validate_audit(value,panel):
             stamp=aware(m["recorded_at"])
             if stamp>aware(r["cutoff"]) or (last is not None and stamp<last):raise ValueError("PIT audit lookahead")
             last=stamp
+            age=(date.fromisoformat(r["date"])-date.fromisoformat(r["latest_grid_date"])).days
+            if age<0 or age%7 or type(r["grid_age_days"]) is not int or r["grid_age_days"]!=age or (age>0 and r["exact_asset_rows"]!=0):raise ValueError("Invalid archive grid age")
             vals=[r[k] for k in ("exact_total_return_proxy_rows","exact_mark_rows","exact_asset_rows","archive_asset_count")]
             if any(type(v) is not int or v<0 for v in vals) or vals!=sorted(vals):raise ValueError("Invalid archived coverage")
         elif r!=b or (last is not None and value["audit_status"]=="AUDITED"):

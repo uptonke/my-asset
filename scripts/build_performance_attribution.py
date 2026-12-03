@@ -18,7 +18,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='econometrics-1.5.3-storage-v132'
+ENGINE_VERSION='econometrics-1.5.3-pit104-storage-v132'
 
 
 def number(x):
@@ -680,11 +680,15 @@ def main():
     econ=report.get("financial_econometrics",{})
     if econ.get("status")=="RESEARCH_ONLY":
         from econometrics_vintage_archive import archive_status
+        from econometrics_pit_audit import read_audit
         from econometrics_report import validate_report
         with publish_stage("ARCHIVE_VINTAGE"):
             econ["vintage_archive"]=archive_status(econ,client)
             econ["phases"]["1.0.3"]=econ["vintage_archive"]["status"]
             econ["summary_markdown"]+="\n\n- Private vintage archive: "+econ["vintage_archive"]["status"]
+        with publish_stage("PIT_EVIDENCE_AUDIT"):
+            econ["pit_evidence_audit"]=read_audit(econ["panel"],client)
+            econ["summary_markdown"]+="\n- Historical PIT evidence audit: "+econ["pit_evidence_audit"]["audit_status"]+" (certification remains blocked)"
         with publish_stage("VALIDATE_ECONOMETRICS"):
             validate_report(econ)
     with publish_stage("SERIALIZE_REPORT"):
