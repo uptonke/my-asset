@@ -69,11 +69,12 @@ def fund_nav(ticker):
     return parse_fund_nav(html,name)
 
 
-def yahoo_chart(symbol,earliest,adjusted=False):
+def yahoo_chart(symbol,earliest,adjusted=False,*,host='query1.finance.yahoo.com'):
     import requests
     start=int((earliest-pd.Timedelta(days=10)).tz_localize("UTC").timestamp())
     stop=int(pd.Timestamp.now(tz="UTC").timestamp())+86400
-    r=requests.get("https://query1.finance.yahoo.com/v8/finance/chart/"+symbol,
+    if host not in ("query1.finance.yahoo.com","query2.finance.yahoo.com"):raise ValueError("Unsupported Yahoo chart host")
+    r=requests.get("https://"+host+"/v8/finance/chart/"+symbol,
         params={"period1":start,"period2":stop,"interval":"1d","events":"div,splits","includePrePost":"false"},
         timeout=25,headers={"User-Agent":"Mozilla/5.0"})
     r.raise_for_status()
