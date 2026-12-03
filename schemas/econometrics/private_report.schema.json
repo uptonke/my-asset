@@ -193,7 +193,10 @@
         "research_only",
         "execution_permission",
         "minimum_sample",
-        "series"
+        "series",
+        "revision",
+        "requested_lags",
+        "alpha"
       ],
       "properties": {
         "version": {
@@ -243,6 +246,23 @@
               }
             }
           }
+        },
+        "revision": {
+          "const": "1.1.2"
+        },
+        "requested_lags": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 24,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24
+          }
+        },
+        "alpha": {
+          "const": 0.05
         }
       }
     },
@@ -373,7 +393,10 @@
         "orders",
         "sample_basis",
         "rows",
-        "status_counts"
+        "status_counts",
+        "revision",
+        "baselines",
+        "interval_level"
       ],
       "properties": {
         "version": {
@@ -445,10 +468,116 @@
               },
               "candidates": {
                 "type": "array",
-                "maxItems": 6
+                "maxItems": 15,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "status",
+                    "errors_pp",
+                    "forecasts",
+                    "failures",
+                    "last_fit",
+                    "metrics",
+                    "parameter_stability",
+                    "rmse_improvement_vs_zero_pct"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "RESEARCH_ONLY",
+                        "INCOMPLETE"
+                      ]
+                    },
+                    "errors_pp": {
+                      "type": "array",
+                      "minItems": 8,
+                      "maxItems": 8,
+                      "items": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "forecasts": {
+                      "type": "array",
+                      "minItems": 8,
+                      "maxItems": 8,
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "prediction",
+                          "interval_95",
+                          "interval_status",
+                          "parameters"
+                        ],
+                        "properties": {
+                          "prediction": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "interval_95": {
+                            "type": [
+                              "array",
+                              "null"
+                            ],
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "items": {
+                              "type": "number"
+                            }
+                          },
+                          "interval_status": {
+                            "enum": [
+                              "DESCRIPTIVE",
+                              "UNAVAILABLE"
+                            ]
+                          },
+                          "parameters": {
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "metrics": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "parameter_stability": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    }
+                  }
+                }
               }
             }
           }
+        },
+        "revision": {
+          "const": "1.2.2"
+        },
+        "baselines": {
+          "const": [
+            "ZERO",
+            "HISTORICAL_MEAN",
+            "RANDOM_WALK_DRIFT"
+          ]
+        },
+        "interval_level": {
+          "const": 0.95
         }
       }
     },

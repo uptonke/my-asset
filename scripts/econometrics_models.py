@@ -299,3 +299,9 @@ def validate_models(models, panel, cross):
         raise ValueError("Invalid model summary status")
     if models["status_counts"]!=dict(Counter(r["status"] for r in models["rows"])):raise ValueError("Invalid model counts")
     return True
+
+
+def interval_phase_status(models):
+    if models["status"]!="RESEARCH_ONLY":return models["status"]
+    return "RESEARCH_ONLY" if any(c["name"] in ORDERS and c["metrics"] is not None and c["metrics"]["interval_valid_folds"]==TEST_WEEKS
+        for r in models["rows"] for c in r["candidates"]) else "PARTIAL"
