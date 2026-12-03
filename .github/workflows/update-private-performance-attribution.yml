@@ -1,6 +1,27 @@
 name: Update Private Performance Attribution
 on:
   workflow_dispatch:
+    inputs:
+      econometrics_mode:
+        description: Aggregate profiling mode
+        type: choice
+        options: [NORMAL, PROFILE, DEEP_PROFILE]
+        default: NORMAL
+      econometrics_workers:
+        description: Opt-in model precomputation workers
+        type: choice
+        options: ['1', '2', '4']
+        default: '1'
+      econometrics_cache:
+        description: Reuse exact successful fits in memory
+        type: choice
+        options: ['true', 'false']
+        default: 'true'
+      econometrics_incremental:
+        description: Reuse verified matching prior private research results
+        type: choice
+        options: ['false', 'true']
+        default: 'false'
   workflow_call:
     secrets:
       SUPABASE_URL:
@@ -29,6 +50,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements.txt
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests -p test_performance_attribution.py
       - run: python -m unittest discover -s tests -p test_econometrics_v11.py
@@ -46,4 +69,11 @@ jobs:
           # Manual workflow dispatch always rebuilds. Reusable callers
           # are scheduled checks, including manually run parent pipelines.
           ATTRIBUTION_IF_STALE: ${{ github.workflow == 'Update Private Performance Attribution' && 'false' || 'true' }}
+          ECON_PROFILE_MODE: ${{ github.workflow == 'Update Private Performance Attribution' && github.event.inputs.econometrics_mode || 'NORMAL' }}
+          ECON_WORKERS: ${{ github.workflow == 'Update Private Performance Attribution' && github.event.inputs.econometrics_workers || '1' }}
+          ECON_FIT_CACHE: ${{ github.workflow == 'Update Private Performance Attribution' && github.event.inputs.econometrics_cache || 'true' }}
+          ECON_INCREMENTAL: ${{ github.workflow == 'Update Private Performance Attribution' && github.event.inputs.econometrics_incremental || 'false' }}
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+          MKL_NUM_THREADS: '1'
         run: python scripts/build_performance_attribution.py

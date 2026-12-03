@@ -6,6 +6,7 @@ import warnings
 import numpy as np
 from statsmodels.stats.diagnostic import acorr_ljungbox, het_arch
 from econometrics_panel import COLUMNS, validate_panel
+from econometrics_runtime import fit_profile,reuse
 from econometrics_diagnostics import last_contiguous
 
 MIN_TRAIN=104
@@ -47,6 +48,7 @@ def parameter_persistence(params,name):
         raise ValueError("UNDEFINED_STUDENT_VARIANCE")
     return float(persistence)
 
+@fit_profile("VOLATILITY")
 def fit_candidate(train,name):
     from arch import arch_model
     vol,o,dist=SPECS[name]
@@ -146,9 +148,11 @@ def panel_samples(panel,cross):
 def build_volatility(panel,cross):
     validate_panel(panel)
     import arch
-    rows=[{"asset_id":s["asset_id"],"ticker":s["ticker"],"series":s["series"],
-           "trailing_missing":sample["trailing_missing"],**evaluate(x,dates)}
-          for s,x,dates,sample in panel_samples(panel,cross)]
+    rows=[]
+    for s,x,dates,sample in panel_samples(panel,cross):
+        old=reuse("volatility",s["asset_id"])
+        rows.append(old if old is not None else {"asset_id":s["asset_id"],"ticker":s["ticker"],"series":s["series"],
+                    "trailing_missing":sample["trailing_missing"],**evaluate(x,dates)})
     return {"version":"1.3","research_only":True,"execution_permission":False,"forecast_permission":False,
             "minimum_training_weeks":MIN_TRAIN,"test_weeks":TEST_WEEKS,"baseline_window":BASE_WINDOW,
             "ewma_lambda":EWMA_LAMBDA,"sample_basis":"RETROSPECTIVE_CURRENT_VINTAGE","mean":"ZERO",

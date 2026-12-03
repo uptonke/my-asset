@@ -20,6 +20,8 @@ from econometrics_mundlak_sensitivity import build_mundlak_sensitivity,validate_
 from econometrics_walkforward import build_walkforward,validate_walkforward,build_loss_tests
 from econometrics_economic_validation import build_economic
 from econometrics_pit_audit import blank as blank_pit_audit,validate_audit
+from econometrics_runtime import timed,prepare_incremental,validate_reuse_metadata,CURRENT
+from econometrics_runtime_parallel import prewarm
 
 def validate_report(report):
     schema=Path(__file__).resolve().parents[1]/'schemas/econometrics/private_report.schema.json'
@@ -29,9 +31,10 @@ def validate_report(report):
         raise ValueError("Invalid econometrics report")
     for k in ("execution_permission","trade_signal_enabled","production_optimizer_enabled","official_expected_returns_enabled","model_promotion_enabled"):
         if report.get(k) is not False:raise ValueError("Unsafe econometrics flag: "+k)
-    validate_panel(report["panel"])
+    timed('validate.panel',validate_panel,report["panel"])
+    timed('validate.runtime_reuse',validate_reuse_metadata,report['runtime_reuse'],report['panel'],report['cross_asset_summary'])
     diag=report["diagnostics"]
-    validate_diagnostics(diag,report["panel"])
+    timed('validate.diagnostics',validate_diagnostics,diag,report["panel"])
     if report["phases"]["1.1.2"]!=diag["status"]:raise ValueError("Diagnostic revision phase mismatch")
     if diag.get("research_only") is not True or diag.get("execution_permission") is not False:raise ValueError("Unsafe diagnostic contract")
     ids={a["asset_id"] for a in report["panel"]["assets"]}
@@ -49,50 +52,52 @@ def validate_report(report):
     if report["vintage_archive"].get("historical_pit_training_rows")!=0 or report["vintage_archive"].get("historical_universe_certified") is not False:raise ValueError("Invalid archive admission")
     validate_audit(report["pit_evidence_audit"],report["panel"])
     if report["phases"]["1.0.4"]!="PARTIAL":raise ValueError("PIT certification remains blocked")
-    validate_models(report['time_series_models'],report['panel'],report['cross_asset_summary'])
+    timed('validate.models',validate_models,report['time_series_models'],report['panel'],report['cross_asset_summary'])
     if report['phases']['1.2']!=report['time_series_models']['status'] or report['phases']['1.2.1']!=report['time_series_models']['status'] or report['phases']['1.2.2']!=interval_phase_status(report['time_series_models']):raise ValueError('Model phase mismatch')
-    validate_volatility(report['volatility_models'],report['panel'],report['cross_asset_summary'])
+    timed('validate.volatility',validate_volatility,report['volatility_models'],report['panel'],report['cross_asset_summary'])
     if report['phases']['1.3']!=report['volatility_models']['status']:raise ValueError('Volatility phase mismatch')
-    validate_advanced(report["advanced_volatility"],report["panel"],report["cross_asset_summary"])
+    timed('validate.advanced',validate_advanced,report["advanced_volatility"],report["panel"],report["cross_asset_summary"])
     for phase,key in (("1.3.5","diagnostics"),("1.3.6","tail_backtesting"),("1.3.7","covariance")):
         if report["phases"][phase]!=report["advanced_volatility"][key]["status"]:raise ValueError("Advanced volatility phase mismatch")
-    validate_dashboard(report['model_validation_dashboard'],report['panel'],report['time_series_models'],report['volatility_models'])
-    validate_regression(report['panel_regression'],report['panel'],report['cross_asset_summary'])
+    timed('validate.dashboard',validate_dashboard,report['model_validation_dashboard'],report['panel'],report['time_series_models'],report['volatility_models'])
+    timed('validate.regression',validate_regression,report['panel_regression'],report['panel'],report['cross_asset_summary'])
     if report['phases']['1.3.3']!=report['model_validation_dashboard']['status'] or report['phases']['1.4']!=report['panel_regression']['status']:raise ValueError('Research phase mismatch')
-    validate_extensions(report,report['panel'],report['cross_asset_summary'],report['time_series_models'],report['volatility_models'])
-    validate_mundlak_sensitivity(report["mundlak_sensitivity"],report["panel"],report["cross_asset_summary"])
-    validate_walkforward(report["walkforward"],report["panel"],report["cross_asset_summary"])
-    if report["walkforward_loss_tests"]!=build_loss_tests(report["walkforward"]):raise ValueError("Loss tests mismatch")
-    if report["economic_validation"]!=build_economic(report["panel"],report["walkforward"]):raise ValueError("Economic simulation mismatch")
+    timed('validate.extensions',validate_extensions,report,report['panel'],report['cross_asset_summary'],report['time_series_models'],report['volatility_models'])
+    timed('validate.mundlak',validate_mundlak_sensitivity,report["mundlak_sensitivity"],report["panel"],report["cross_asset_summary"])
+    timed('validate.walkforward',validate_walkforward,report["walkforward"],report["panel"],report["cross_asset_summary"])
+    if report["walkforward_loss_tests"]!=timed('validate.loss_tests',build_loss_tests,report['walkforward']):raise ValueError("Loss tests mismatch")
+    if report["economic_validation"]!=timed('validate.economic',build_economic,report['panel'],report['walkforward']):raise ValueError("Economic simulation mismatch")
     for phase,key in (("1.4.4","mundlak_sensitivity"),("1.5.1","walkforward"),("1.5.2","walkforward_loss_tests"),("1.5.3","economic_validation")):
         if report["phases"][phase]!=report[key]["status"]:raise ValueError("Research phase mismatch")
     if report["phases"]["1.5"]!="PARTIAL":raise ValueError("Certified validation remains blocked")
     return True
 
-def build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=208,observed_at=None,min_sample=52,diagnostic_lags=None):
-    research_bmarket,alignment=align_benchmark_history(market,bmarket,governance)
-    panel=build_panel(nav,raw_tx,adjusted,market,research_bmarket,governance,captured,weeks=weeks,observed_at=observed_at)
+def _build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=208,observed_at=None,min_sample=52,diagnostic_lags=None):
+    research_bmarket,alignment=timed('build.benchmark_alignment',align_benchmark_history,market,bmarket,governance)
+    panel=timed('build.panel',build_panel,nav,raw_tx,adjusted,market,research_bmarket,governance,captured,weeks=weeks,observed_at=observed_at)
     for a in panel["assets"]:
         if a["kind"]=="benchmark":
             row=next((r for r in alignment["rows"] if r["bucket"]==a["bucket"]),{})
             if row.get("status")=="REUSED_FULL_ASSET_SERIES":a["source"]="whole verified asset series: "+str(row.get("source_ticker"))
-    cohorts=panel_cohorts(panel)
+    cohorts=timed('build.cohorts',panel_cohorts,panel)
     if diagnostic_lags is None:
         config=Path(__file__).resolve().parents[1]/"config/econometrics_diagnostics.json"
         diagnostic_lags=json.loads(config.read_text(encoding="utf-8"))["lags"]
-    diag=build_diagnostics(panel,min_sample=min_sample,lags=diagnostic_lags)
-    cross=cross_asset_summary(panel,diag)
-    models=build_models(panel,cross)
-    volatility=build_volatility(panel,cross)
-    advanced=build_advanced(panel,cross)
-    dashboard=build_dashboard(panel,models,volatility)
-    regression=build_regression(panel,cross)
-    outliers=model_outliers(panel,models,volatility)
-    cov,cre,robustness=panel_extensions(panel,cross)
-    mundlak=build_mundlak_sensitivity(panel,cross)
-    walk=build_walkforward(panel,cross)
-    loss_tests=build_loss_tests(walk)
-    economic=build_economic(panel,walk)
+    diag=timed('build.diagnostics',build_diagnostics,panel,min_sample=min_sample,lags=diagnostic_lags)
+    cross=timed('build.cross_asset',cross_asset_summary,panel,diag)
+    runtime_reuse=timed('build.incremental_plan',prepare_incremental,panel,cross)
+    timed('build.parallel_prewarm',prewarm,panel,cross)
+    models=timed('build.models',build_models,panel,cross)
+    volatility=timed('build.volatility',build_volatility,panel,cross)
+    advanced=timed('build.advanced',build_advanced,panel,cross)
+    dashboard=timed('build.dashboard',build_dashboard,panel,models,volatility)
+    regression=timed('build.regression',build_regression,panel,cross)
+    outliers=timed('build.outliers',model_outliers,panel,models,volatility)
+    cov,cre,robustness=timed('build.panel_extensions',panel_extensions,panel,cross)
+    mundlak=timed('build.mundlak',build_mundlak_sensitivity,panel,cross)
+    walk=timed('build.walkforward',build_walkforward,panel,cross)
+    loss_tests=timed('build.loss_tests',build_loss_tests,walk)
+    economic=timed('build.economic',build_economic,panel,walk)
     allowed=pit_training_rows(panel,panel["observed_at"])
     if allowed:raise ValueError("Unexpected PIT admission in current-vintage adapter")
     counts=dict(Counter(r["status"] for r in diag["series"]))
@@ -116,10 +121,24 @@ def build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=
         "No price or current-feature imputation. No market vintage or universe certification. Portfolio series uses linked recorded Dietz returns, not price levels."])
     report={"version":"1.5.3","status":"RESEARCH_ONLY","research_only":True,"execution_permission":False,"trade_signal_enabled":False,
             "production_optimizer_enabled":False,"official_expected_returns_enabled":False,"model_promotion_enabled":False,
-            "panel":panel,"diagnostics":diag,"governance":gov,"summary_markdown":summary,
+            "panel":panel,"runtime_reuse":runtime_reuse,"diagnostics":diag,"governance":gov,"summary_markdown":summary,
             "benchmark_alignment":alignment,"panel_cohorts":cohorts,"cross_asset_summary":cross,"time_series_models":models,"volatility_models":volatility,"advanced_volatility":advanced,"model_validation_dashboard":dashboard,"panel_regression":regression,"model_failure_diagnostics":outliers,"panel_covariance_diagnostics":cov,"panel_mundlak":cre,"panel_robustness":robustness,"mundlak_sensitivity":mundlak,"walkforward":walk,"walkforward_loss_tests":loss_tests,"economic_validation":economic,
             "pit_evidence_audit":blank_pit_audit(panel),
             "vintage_archive":{"version":"1.0.3","status":"NOT_ATTEMPTED","execution_permission":False,"historical_universe_certified":False,"historical_pit_training_rows":0},
             "phases":{"1.0":"PARTIAL","1.0.1":"RESEARCH_ONLY","1.0.2":"RESEARCH_ONLY","1.0.3":"NOT_ATTEMPTED","1.0.4":"PARTIAL","1.1":diag["status"],"1.1.1":"RESEARCH_ONLY","1.1.2":diag["status"],"1.2":models["status"],"1.2.1":models["status"],"1.2.2":interval_phase_status(models),"1.3":volatility["status"],"1.3.3":dashboard["status"],"1.3.4":outliers["status"],"1.3.5":advanced["diagnostics"]["status"],"1.3.6":advanced["tail_backtesting"]["status"],"1.3.7":advanced["covariance"]["status"],"1.4":regression["status"],"1.4.1":cov["status"],"1.4.2":cre["status"],"1.4.3":robustness["status"],"1.4.4":mundlak["status"],"1.5":"PARTIAL","1.5.1":walk["status"],"1.5.2":loss_tests["status"],"1.5.3":economic["status"],"1.6":"PARTIAL"}}
-    validate_report(report)
+    timed('validate.initial_report',validate_report,report)
     return report
+
+
+def build_report(*args,**kwargs):
+    runtime=CURRENT.get()
+    try:return _build_report(*args,**kwargs)
+    except Exception:
+        if runtime is None or runtime.prior is None:raise
+        # Fail closed: discard prior-result reuse and rebuild from current inputs.
+        print("ECON_INCREMENTAL_FALLBACK_FULL_REBUILD",flush=True)
+        runtime.prior=None
+        runtime.reusable={}
+        runtime.prior_predictions={}
+        runtime.cache.clear()
+        return _build_report(*args,**kwargs)
