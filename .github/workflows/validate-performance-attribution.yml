@@ -98,6 +98,7 @@ on:
       - 'tests/test_performance_semantics.mjs'
   pull_request:
     paths:
+      - 'config/econometrics_diagnostics.json'
       - 'scripts/**'
       - 'tests/**'
       - 'sql/**'

@@ -444,7 +444,8 @@
               "status",
               "folds",
               "candidates",
-              "training_stationarity"
+              "training_stationarity",
+              "likelihood_comparisons"
             ],
             "properties": {
               "asset_id": {
@@ -559,6 +560,24 @@
                         "object",
                         "null"
                       ]
+                    }
+                  }
+                }
+              },
+              "likelihood_comparisons": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "group",
+                    "models"
+                  ],
+                  "properties": {
+                    "group": {
+                      "type": "object"
+                    },
+                    "models": {
+                      "type": "array"
                     }
                   }
                 }

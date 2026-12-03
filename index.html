@@ -1429,6 +1429,9 @@
 <div class="text-xs">{{ r.series }}｜{{ r.sample_start || '—' }} ～ {{ r.sample_end || '—' }}｜尾端缺失 {{ r.trailing_missing }}</div>
 <div v-if="r.training_stationarity" class="text-xs">最後折訓練 ADF p {{ r.training_stationarity.adf?.p_value?.toFixed(4) ?? '—' }}｜KPSS p {{ r.training_stationarity.kpss?.p_value?.toFixed(4) ?? '—' }}｜{{ r.training_stationarity.assessment }}</div>
 <div v-if="r.folds.length" class="text-xs">首次訓練 {{ r.folds[0].train_n }} 週｜驗證 {{ r.folds[0].target_date }} ～ {{ r.folds[r.folds.length-1].target_date }}</div>
+<details v-if="r.likelihood_comparisons?.length"><summary>末折同似然組 AIC / BIC 比較（不選模）</summary><div v-for="(g,i) in r.likelihood_comparisons" :key="i" class="text-xs policy-history-item"><strong>{{ g.group.target }}｜d={{ g.group.d }}｜trend={{ g.group.trend }}｜n={{ g.group.nobs_effective }}｜burn={{ g.group.burn }}</strong>
+<div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>模型</th><th>AIC</th><th>ΔAIC</th><th>BIC</th><th>ΔBIC</th></tr></thead><tbody><tr v-for="v in g.models" :key="v.name"><td>{{ v.name }}</td><td>{{ v.aic.toFixed(2) }}</td><td>{{ v.delta_aic.toFixed(2) }}</td><td>{{ v.bic.toFixed(2) }}</td><td>{{ v.delta_bic.toFixed(2) }}</td></tr></tbody></table></div></div><p class="text-xs">即使某候選未完成全部八折，末折成功仍可提供該組訓練似然比較；不能據此核准模型。</p></details>
+
 <div v-for="m in r.candidates" :key="m.name" class="policy-history-item text-xs">
 <strong>{{ m.name }}｜{{ m.status }}</strong>
 <div>MAE {{ m.metrics?.mae_pp?.toFixed(3) ?? '—' }} pp｜RMSE {{ m.metrics?.rmse_pp?.toFixed(3) ?? '—' }} pp｜相對零基準改善 {{ m.rmse_improvement_vs_zero_pct?.toFixed(2) ?? '—' }}%</div>

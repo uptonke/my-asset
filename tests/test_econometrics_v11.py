@@ -362,6 +362,18 @@ class EconometricsLongReportTests(unittest.TestCase):
         row=next(row for row in forged["volatility_models"]["rows"] if row["folds"])
         row["folds"][0]["realized_squared_return_pp2"]+=1
         with self.assertRaises(ValueError):validate_report(forged)
+        forged=copy.deepcopy(serialized)
+        row=next(row for row in forged["time_series_models"]["rows"] if row["folds"])
+        row["candidates"][0]["metrics"]["bias_pp"]+=1
+        with self.assertRaises(ValueError):validate_report(forged)
+        forged=copy.deepcopy(serialized)
+        row=next(row for row in forged["time_series_models"]["rows"] if row["folds"])
+        row["candidates"][0]["forecasts"][0]["interval_95"]=[0.1,-0.1]
+        with self.assertRaises(ValueError):validate_report(forged)
+        forged=copy.deepcopy(serialized)
+        row=next(row for row in forged["time_series_models"]["rows"] if row["folds"])
+        row["folds"][0]["actual_return"]+=.01
+        with self.assertRaises(ValueError):validate_report(forged)
 
 
 class MatchedModelDashboardTests(unittest.TestCase):
@@ -637,6 +649,18 @@ class ExpandedEconometricsTests(unittest.TestCase):
         self.assertEqual(ma["metrics"]["interval_valid_folds"],0)
         self.assertIsNone(ma["metrics"]["interval_coverage_95"])
         json.dumps([a,b],allow_nan=False)
+
+    def test_information_criteria_groups(self):
+        from econometrics_models import likelihood_comparisons
+        def candidate(name,d,a,b):
+            return {"name":name,"last_fit":{"likelihood_group":{"target":"LOG_RETURN_PP" if not d else "CUMULATIVE_LOG_INDEX_PP",
+                    "d":d,"trend":"c" if not d else "n","nobs_effective":60,"burn":d},"aic":a,"bic":b}}
+        groups=likelihood_comparisons([candidate("A",0,10.,14.),candidate("B",0,12.,13.),candidate("C",1,-500.,-490.)])
+        by={g["group"]["d"]:g["models"] for g in groups}
+        self.assertEqual(by[0][0]["delta_aic"],0.)
+        self.assertEqual(by[0][1]["delta_aic"],2.)
+        self.assertEqual(by[0][0]["delta_bic"],1.)
+        self.assertEqual(by[1][0]["delta_aic"],0.)
 
     def test_real_ar_interval_and_integrated_random_walk(self):
         from econometrics_models import fit_candidate

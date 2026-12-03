@@ -86,7 +86,7 @@ def fit_candidate(train, name):
 def valid_interval(bounds,pred):
     try:lo,hi=map(float,bounds)
     except (TypeError,ValueError):return None
-    return [lo,hi] if all(math.isfinite(v) for v in (lo,hi,pred)) and -1<lo<=pred<=hi else None
+    return [lo,hi] if all(math.isfinite(v) for v in (lo,hi,pred)) and -1<lo<=pred<=hi and lo<hi else None
 
 def baseline_prediction(train,name):
     if name=="ZERO":return 0.
@@ -111,7 +111,7 @@ def extended_metrics(errors,forecasts,actual,zero_errors,mean_errors,drift_error
     e=np.asarray(errors,float);mse=float(np.mean(e*e))
     def oos(b):
         base=errors_metrics(b)
-        denom=base["rmse_pp"]**2 if base is not None else 0.
+        denom=float(np.mean(np.square(np.asarray(b,float)))) if base is not None else 0.
         return finite(1-mse/denom) if denom>0 else None
     bands=[v["interval_95"] for v in forecasts]
     n=sum(b is not None for b in bands)
@@ -145,12 +145,30 @@ def errors_metrics(errors):
         return None
     return {"mae_pp":float(np.mean(np.abs(a))),"rmse_pp":float(np.sqrt(np.mean(a*a)))}
 
+def likelihood_comparisons(candidates):
+    """Same-origin in-sample criteria only within identical likelihood groups."""
+    groups=defaultdict(list)
+    for c in candidates:
+        last=c.get("last_fit")
+        if not last or last.get("likelihood_group") is None or last.get("aic") is None or last.get("bic") is None:continue
+        group=last["likelihood_group"]
+        key=(group["target"],group["d"],group["trend"],group["nobs_effective"],group["burn"])
+        aic,bic=last["aic"],last["bic"]
+        if not math.isfinite(aic) or not math.isfinite(bic):raise ValueError("Nonfinite information criterion")
+        groups[key].append({"name":c["name"],"aic":aic,"bic":bic})
+    out=[]
+    for key,rows in sorted(groups.items()):
+        a,b=min(r["aic"] for r in rows),min(r["bic"] for r in rows)
+        out.append({"group":dict(zip(("target","d","trend","nobs_effective","burn"),key)),
+                    "models":[{**r,"delta_aic":r["aic"]-a,"delta_bic":r["bic"]-b} for r in rows]})
+    return out
+
 def evaluate(x, dates):
     x=np.asarray(x,dtype=float)
     dates=list(dates)
     out={"sample_size":len(x),"sample_start":dates[0] if dates else None,
          "sample_end":dates[-1] if dates else None,"status":"INSUFFICIENT_DATA",
-         "folds":[],"candidates":[],"training_stationarity":None}
+         "folds":[],"candidates":[],"training_stationarity":None,"likelihood_comparisons":[]}
     if len(x)!=len(dates):raise ValueError("Date length mismatch")
     if any((date.fromisoformat(b)-date.fromisoformat(a)).days!=7 for a,b in zip(dates,dates[1:])):
         raise ValueError("Noncontiguous sample")
@@ -188,6 +206,7 @@ def evaluate(x, dates):
         r["rmse_improvement_vs_zero_pct"]=(100*(1-metrics["rmse_pp"]/zero["rmse_pp"])
             if metrics is not None and zero is not None and zero["rmse_pp"]>0 else None)
         out["candidates"].append(r)
+    out["likelihood_comparisons"]=likelihood_comparisons(out["candidates"])
     # Descriptive only; calculated on last origin's training returns, not holdout.
     train=x[:-1]
     if np.ptp(train)>1e-12:
@@ -242,7 +261,7 @@ def validate_models(models, panel, cross):
         folds=row["folds"]
         if not folds:
             status="INSUFFICIENT_DATA" if len(x)<MIN_TRAIN+TEST_WEEKS else "INVALID_RETURN_DOMAIN" if not np.isfinite(x).all() or np.any(x<=-1) else None
-            if row["candidates"] or row["status"]!=status:raise ValueError("Invalid blocked row")
+            if row["candidates"] or row["likelihood_comparisons"] or row["status"]!=status:raise ValueError("Invalid blocked row")
             continue
         n=row["sample_size"]
         if len(folds)!=TEST_WEEKS or n<MIN_TRAIN+TEST_WEEKS:raise ValueError("Invalid folds")
@@ -285,6 +304,10 @@ def validate_models(models, panel, cross):
             if r["name"] in ORDERS and r["errors_pp"][-1] is not None:
                 if not isinstance(last,dict) or last["parameters"]!=r["forecasts"][-1]["parameters"] or last["interval_95"]!=r["forecasts"][-1]["interval_95"] or last["converged"] is not True or last["ar_stationary_component"] is not True or last["ma_invertible"] is not True or last["order"]!=list(ORDERS[r["name"]]):
                     raise ValueError("Invalid final fit")
+                d=ORDERS[r["name"]][1];group=last["likelihood_group"]
+                if group["d"]!=d or group["target"]!=("CUMULATIVE_LOG_INDEX_PP" if d else "LOG_RETURN_PP") or group["trend"]!=("n" if d else "c") or type(group["burn"]) is not int or type(group["nobs_effective"]) is not int or group["burn"]<0 or group["nobs_effective"]<=0 or group["burn"]+group["nobs_effective"]!=folds[-1]["train_n"]+d:
+                    raise ValueError("Invalid likelihood sample")
+                if any(last[k] is not None and not math.isfinite(last[k]) for k in ("aic","bic")):raise ValueError("Invalid information criteria")
             elif last is not None:raise ValueError("Unexpected final fit")
             metrics=extended_metrics(r["errors_pp"],r["forecasts"],x[-TEST_WEEKS:],row["candidates"][0]["errors_pp"],row["candidates"][1]["errors_pp"],row["candidates"][2]["errors_pp"]) if not missing else None
             if r["parameter_stability"]!=(parameter_stability(r["forecasts"]) if metrics is not None else None):raise ValueError("Parameter stability mismatch")
@@ -292,6 +315,7 @@ def validate_models(models, panel, cross):
                 raise ValueError("Invalid metric contract")
             improvement=100*(1-metrics["rmse_pp"]/zero["rmse_pp"]) if metrics is not None and zero is not None and zero["rmse_pp"]>0 else None
             if r["rmse_improvement_vs_zero_pct"]!=improvement:raise ValueError("Invalid baseline comparison")
+        if row["likelihood_comparisons"]!=likelihood_comparisons(row["candidates"]):raise ValueError("Likelihood comparison mismatch")
         if row["status"]!=("RESEARCH_ONLY" if any(r["status"]=="RESEARCH_ONLY" for r in row["candidates"] if r["name"] in ORDERS) else "NO_COMPLETE_MODEL"):
             raise ValueError("Invalid model row status")
     if seen!=set(expected):raise ValueError("Missing model identities")
