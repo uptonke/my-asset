@@ -20,6 +20,7 @@ from econometrics_mundlak_sensitivity import build_mundlak_sensitivity,validate_
 from econometrics_panel_factor import build_panel_factor_research,validate_panel_factor_research
 from econometrics_walkforward import build_walkforward,validate_walkforward,build_loss_tests
 from econometrics_economic_validation import build_economic
+from econometrics_panel_oos import build_panel_oos,validate_panel_oos
 from econometrics_pit_audit import blank as blank_pit_audit,validate_audit
 from econometrics_runtime import timed,prepare_incremental,validate_reuse_metadata,CURRENT,abandon_current_reuse,safe_reuse_reason
 from econometrics_runtime_parallel import prewarm
@@ -28,7 +29,7 @@ def validate_report(report):
     schema=Path(__file__).resolve().parents[1]/'schemas/econometrics/private_report.schema.json'
     try:Draft202012Validator(json.loads(schema.read_text(encoding='utf-8'))).validate(report)
     except ValidationError as exc:raise ValueError('Private econometrics schema: '+exc.message[:160]) from exc
-    if report.get("version")!="1.5.3" or report.get("research_only") is not True:
+    if report.get("version")!="1.5.6" or report.get("research_only") is not True:
         raise ValueError("Invalid econometrics report")
     for k in ("execution_permission","trade_signal_enabled","production_optimizer_enabled","official_expected_returns_enabled","model_promotion_enabled"):
         if report.get(k) is not False:raise ValueError("Unsafe econometrics flag: "+k)
@@ -71,6 +72,9 @@ def validate_report(report):
     timed('validate.walkforward',validate_walkforward,report["walkforward"],report["panel"],report["cross_asset_summary"])
     if report["walkforward_loss_tests"]!=timed('validate.loss_tests',build_loss_tests,report['walkforward']):raise ValueError("Loss tests mismatch")
     if report["economic_validation"]!=timed('validate.economic',build_economic,report['panel'],report['walkforward']):raise ValueError("Economic simulation mismatch")
+    timed("validate.panel_oos",validate_panel_oos,report["panel_oos"],report["panel"],report["cross_asset_summary"])
+    for phase,key in (("1.5.4","holdout"),("1.5.5","walkforward"),("1.5.6","regime")):
+        if report["phases"][phase]!=report["panel_oos"][key]["status"]:raise ValueError("Panel OOS phase mismatch")
     for phase,key in (("1.4.4","mundlak_sensitivity"),("1.5.1","walkforward"),("1.5.2","walkforward_loss_tests"),("1.5.3","economic_validation")):
         if report["phases"][phase]!=report[key]["status"]:raise ValueError("Research phase mismatch")
     if report["phases"]["1.5"]!="PARTIAL":raise ValueError("Certified validation remains blocked")
@@ -103,6 +107,7 @@ def _build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks
     walk=timed('build.walkforward',build_walkforward,panel,cross)
     loss_tests=timed('build.loss_tests',build_loss_tests,walk)
     economic=timed('build.economic',build_economic,panel,walk)
+    panel_oos=timed('build.panel_oos',build_panel_oos,panel,cross)
     allowed=pit_training_rows(panel,panel["observed_at"])
     if allowed:raise ValueError("Unexpected PIT admission in current-vintage adapter")
     counts=dict(Counter(r["status"] for r in diag["series"]))
@@ -116,21 +121,21 @@ def _build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks
              "walk_forward":"scripts/cost_walk_forward.py / performance_dynamic_oos.py (future statistical adapters; currently blocked)",
              "optimizer":"No econometrics input to production expected returns, weights or optimizer",
              "governance":"Private research status; existing public optimizer governance/approval chain unchanged"}}
-    summary="\n".join(["# Financial Econometrics 1.0.1–1.5.3","",
+    summary="\n".join(["# Financial Econometrics 1.0.1–1.5.6","",
         "- Status: RESEARCH_ONLY (historical vintage not certified)",
         "- NAV as of: "+panel["nav_as_of"],"- Frequency: Saturday decisions, Friday-or-earlier marks",
         "- Asset series: "+str(c["asset_count"]),"- Grid observations: "+str(c["observations"]),
         "- Balanced total-return dates (all retrospective assets): "+str(len(c["balanced_total_return_dates"])),
         "- Original archived price observations: "+str(c["archived_price_observations"]),"- Certified historical PIT training rows: 0","- Diagnostic status counts: "+str(counts),
-        "- Diagnostics revision: 1.1.2; configured lags: "+str(diag["requested_lags"]),"- Time-series revision: 1.2.2; complete candidate grid: "+str(len(models["orders"])),"- Prediction interval phase: "+interval_phase_status(models),"- Retrospective model status counts: "+str(models["status_counts"]),"- Retrospective volatility status counts: "+str(volatility["status_counts"]),"- Advanced volatility 1.3.5: "+advanced["diagnostics"]["status"],"- Conditional VaR/ES 1.3.6: "+advanced["tail_backtesting"]["status"],"- Conditional covariance 1.3.7: "+advanced["covariance"]["status"],"- Panel regression status: "+regression["status"],"- Panel complete-case observations: "+str(regression["sample"]["observations"]),"- Covariance diagnostics: "+cov["status"],"- Mundlak: "+cre["status"],"- Panel robustness: "+robustness["status"],"- Fama–MacBeth 1.4.5: "+factor["fama_macbeth"]["status"],"- Multi-horizon panel 1.4.6: "+factor["multi_horizon"]["status"],"- IC / Rank IC / proxy alpha 1.4.7: "+factor["factor_power"]["status"],"- Retrospective walk-forward: "+walk["status"],"- Matched loss tests: "+loss_tests["status"],"- Hypothetical economic sensitivity: "+economic["status"],"- Forecast / optimizer / execution permission: false","",
+        "- Diagnostics revision: 1.1.2; configured lags: "+str(diag["requested_lags"]),"- Time-series revision: 1.2.2; complete candidate grid: "+str(len(models["orders"])),"- Prediction interval phase: "+interval_phase_status(models),"- Retrospective model status counts: "+str(models["status_counts"]),"- Retrospective volatility status counts: "+str(volatility["status_counts"]),"- Advanced volatility 1.3.5: "+advanced["diagnostics"]["status"],"- Conditional VaR/ES 1.3.6: "+advanced["tail_backtesting"]["status"],"- Conditional covariance 1.3.7: "+advanced["covariance"]["status"],"- Panel regression status: "+regression["status"],"- Panel complete-case observations: "+str(regression["sample"]["observations"]),"- Covariance diagnostics: "+cov["status"],"- Mundlak: "+cre["status"],"- Panel robustness: "+robustness["status"],"- Fama–MacBeth 1.4.5: "+factor["fama_macbeth"]["status"],"- Multi-horizon panel 1.4.6: "+factor["multi_horizon"]["status"],"- IC / Rank IC / proxy alpha 1.4.7: "+factor["factor_power"]["status"],"- Retrospective walk-forward: "+walk["status"],"- Matched loss tests: "+loss_tests["status"],"- Hypothetical economic sensitivity: "+economic["status"],"- Fixed panel holdout 1.5.4: "+panel_oos["holdout"]["status"],"- Purged panel walk-forward 1.5.5: "+panel_oos["walkforward"]["status"],"- Regime-dependent validation 1.5.6: "+panel_oos["regime"]["status"],"- Forecast / optimizer / execution permission: false","",
         "No price or current-feature imputation. No market vintage or universe certification. Portfolio series uses linked recorded Dietz returns, not price levels."])
-    report={"version":"1.5.3","status":"RESEARCH_ONLY","research_only":True,"execution_permission":False,"trade_signal_enabled":False,
+    report={"version":"1.5.6","status":"RESEARCH_ONLY","research_only":True,"execution_permission":False,"trade_signal_enabled":False,
             "production_optimizer_enabled":False,"official_expected_returns_enabled":False,"model_promotion_enabled":False,
             "panel":panel,"runtime_reuse":runtime_reuse,"diagnostics":diag,"governance":gov,"summary_markdown":summary,
-            "benchmark_alignment":alignment,"panel_cohorts":cohorts,"cross_asset_summary":cross,"time_series_models":models,"volatility_models":volatility,"advanced_volatility":advanced,"model_validation_dashboard":dashboard,"panel_regression":regression,"model_failure_diagnostics":outliers,"panel_covariance_diagnostics":cov,"panel_mundlak":cre,"panel_robustness":robustness,"mundlak_sensitivity":mundlak,"panel_factor_research":factor,"walkforward":walk,"walkforward_loss_tests":loss_tests,"economic_validation":economic,
+            "benchmark_alignment":alignment,"panel_cohorts":cohorts,"cross_asset_summary":cross,"time_series_models":models,"volatility_models":volatility,"advanced_volatility":advanced,"model_validation_dashboard":dashboard,"panel_regression":regression,"model_failure_diagnostics":outliers,"panel_covariance_diagnostics":cov,"panel_mundlak":cre,"panel_robustness":robustness,"mundlak_sensitivity":mundlak,"panel_factor_research":factor,"walkforward":walk,"walkforward_loss_tests":loss_tests,"economic_validation":economic,"panel_oos":panel_oos,
             "pit_evidence_audit":blank_pit_audit(panel),
             "vintage_archive":{"version":"1.0.3","status":"NOT_ATTEMPTED","execution_permission":False,"historical_universe_certified":False,"historical_pit_training_rows":0},
-            "phases":{"1.0":"PARTIAL","1.0.1":"RESEARCH_ONLY","1.0.2":"RESEARCH_ONLY","1.0.3":"NOT_ATTEMPTED","1.0.4":"PARTIAL","1.1":diag["status"],"1.1.1":"RESEARCH_ONLY","1.1.2":diag["status"],"1.2":models["status"],"1.2.1":models["status"],"1.2.2":interval_phase_status(models),"1.3":volatility["status"],"1.3.3":dashboard["status"],"1.3.4":outliers["status"],"1.3.5":advanced["diagnostics"]["status"],"1.3.6":advanced["tail_backtesting"]["status"],"1.3.7":advanced["covariance"]["status"],"1.4":regression["status"],"1.4.1":cov["status"],"1.4.2":cre["status"],"1.4.3":robustness["status"],"1.4.4":mundlak["status"],"1.4.5":factor["fama_macbeth"]["status"],"1.4.6":factor["multi_horizon"]["status"],"1.4.7":factor["factor_power"]["status"],"1.5":"PARTIAL","1.5.1":walk["status"],"1.5.2":loss_tests["status"],"1.5.3":economic["status"],"1.6":"PARTIAL"}}
+            "phases":{"1.0":"PARTIAL","1.0.1":"RESEARCH_ONLY","1.0.2":"RESEARCH_ONLY","1.0.3":"NOT_ATTEMPTED","1.0.4":"PARTIAL","1.1":diag["status"],"1.1.1":"RESEARCH_ONLY","1.1.2":diag["status"],"1.2":models["status"],"1.2.1":models["status"],"1.2.2":interval_phase_status(models),"1.3":volatility["status"],"1.3.3":dashboard["status"],"1.3.4":outliers["status"],"1.3.5":advanced["diagnostics"]["status"],"1.3.6":advanced["tail_backtesting"]["status"],"1.3.7":advanced["covariance"]["status"],"1.4":regression["status"],"1.4.1":cov["status"],"1.4.2":cre["status"],"1.4.3":robustness["status"],"1.4.4":mundlak["status"],"1.4.5":factor["fama_macbeth"]["status"],"1.4.6":factor["multi_horizon"]["status"],"1.4.7":factor["factor_power"]["status"],"1.5":"PARTIAL","1.5.1":walk["status"],"1.5.2":loss_tests["status"],"1.5.3":economic["status"],"1.5.4":panel_oos["holdout"]["status"],"1.5.5":panel_oos["walkforward"]["status"],"1.5.6":panel_oos["regime"]["status"],"1.6":"PARTIAL"}}
     timed('validate.initial_report',validate_report,report)
     return report
 
