@@ -144,6 +144,9 @@ class EconometricsPanelTests(unittest.TestCase):
         self.assertEqual(r["phases"]["1.3"],"INSUFFICIENT_DATA")
         self.assertEqual(r["phases"]["1.3.3"],"RESEARCH_ONLY")
         self.assertEqual(r["phases"]["1.4"],"INSUFFICIENT_DATA")
+        self.assertEqual(r["phases"]["1.3.4"],"RESEARCH_ONLY")
+        for phase in ("1.4.1","1.4.2","1.4.3"):
+            self.assertEqual(r["phases"][phase],"INSUFFICIENT_DATA")
         forged=copy.deepcopy(r)
         forged["panel_regression"]["sample"]["observations"]+=1
         with self.assertRaises(ValueError):validate_report(forged)
@@ -378,5 +381,66 @@ class PanelRegressionTests(unittest.TestCase):
         self.assertEqual(valid["status"],"DESCRIPTIVE")
         self.assertFalse(valid["automatic_model_selection"])
         self.assertAlmostEqual(valid["statistic"],.035)
+
+
+class ResearchExtensionTests(unittest.TestCase):
+    def test_loss_sensitivity_and_fold_failures(self):
+        from econometrics_research_extensions import model_outliers
+        dates=[str(d.date()) for d in pd.date_range("2026-01-03",periods=8,freq="W-SAT")]
+        def row(id,err):
+            return {"asset_id":id,"ticker":id,"series":"twd","sample_size":80,"status":"RESEARCH_ONLY",
+                    "folds":[{"target_date":d} for d in dates],
+                    "candidates":[{"name":k,"status":"RESEARCH_ONLY","metrics":{"rmse_pp":v},
+                                   "errors_pp":[v]*8,"failures":[]} for k,v in (("ZERO",2.),("HISTORICAL_MEAN",2.),("AR_1",err))]}
+        a=model_outliers({"timestamps":dates,"assets":[],"rows":[]},
+                         {"rows":[row("A",1.),row("B",5.),row("C",1.)]},{"rows":[]})
+        g=next(g for g in a["loss_sensitivity"] if g["baseline"]=="ZERO")
+        self.assertAlmostEqual(g["mean"],-1/3)
+        self.assertEqual(g["median"],1.)
+        self.assertEqual(g["worst_assets"][0]["ticker"],"B")
+        self.assertEqual(g["worst_assets"][0]["worst_folds"][0]["loss_difference"],-21.)
+        self.assertEqual(g["leave_one_out_max"],1.)
+        self.assertEqual(g["leave_one_out_min"],-1.)
+        json.dumps(a,allow_nan=False)
+
+    def test_covariance_and_joint_test_gates(self):
+        from econometrics_research_extensions import covariance_diagnostics,joint_means_test
+        from types import SimpleNamespace
+        self.assertEqual(covariance_diagnostics([[1,2],[2,1]])["status"],"INVALID_COVARIANCE")
+        self.assertEqual(covariance_diagnostics([[1,0],[0,1]])["rank"],2)
+        k=["mean_a","mean_b","mean_c"]
+        x=SimpleNamespace(params=pd.Series([1.,2.,3.],index=k),
+                          cov=pd.DataFrame(np.eye(3),index=k,columns=k))
+        self.assertEqual(joint_means_test(x,k)["statistic"],14.)
+        x.cov.iloc[0,0]=-1.
+        self.assertEqual(joint_means_test(x,k)["status"],"SINGULAR_OR_INDEFINITE_COVARIANCE")
+
+    def test_panel_extensions_real_estimators_and_matched_sample(self):
+        from econometrics_research_extensions import panel_extensions,EXTENDED
+        rng=np.random.default_rng(410)
+        dates=[str(d.date()) for d in pd.date_range("2023-01-07",periods=65,freq="W-SAT")]
+        assets=[];rows=[];cross=[]
+        for i in range(16):
+            aid=f"asset:{i}"
+            assets.append({"asset_id":aid,"kind":"asset","bucket":"global_equity","fund":False})
+            cross.append({"asset_id":aid,"duplicate_identity":False})
+            x=rng.normal(size=(len(dates),len(EXTENDED)))
+            x[:,0]+=i/10
+            y=np.r_[0.,x[:-1]@np.array([.01,-.005,.002,0.,.001])+i*.001+rng.normal(0,.025,len(dates)-1)]
+            for j,d in enumerate(dates):
+                r=dict.fromkeys(COLUMNS);r.update(asset_id=aid,timestamp=d,twd_total_return_proxy=float(y[j]))
+                r.update({k:float(x[j,kidx]) for kidx,k in enumerate(EXTENDED)})
+                if j==15 and i==0:r[EXTENDED[-1]]=None
+                rows.append([r[k] for k in COLUMNS])
+        c,m,s=panel_extensions({"assets":assets,"timestamps":dates,"rows":rows},{"rows":cross})
+        self.assertEqual(c["sample"]["observations"],16*64)
+        self.assertEqual(s["sample"]["observations"],16*64-1)
+        self.assertEqual(c["status"],"RESEARCH_ONLY")
+        self.assertIsNotNone(c["random_effects"])
+        self.assertEqual(m["status"],"RESEARCH_ONLY")
+        self.assertEqual(s["status"],"RESEARCH_ONLY")
+        self.assertEqual(len(s["specifications"]),2)
+        self.assertTrue(all(r["nobs"]==s["sample"]["observations"] for r in s["specifications"]))
+        json.dumps([c,m,s],allow_nan=False)
 
 if __name__=="__main__":unittest.main()
