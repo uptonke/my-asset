@@ -139,8 +139,15 @@ class EconometricsPanelTests(unittest.TestCase):
         r=build_report(nav,tx,tx,market,bmarket,cfg,captured,weeks=14,observed_at=(dates[-1]+pd.Timedelta(days=2)).tz_localize("UTC"))
         self.assertTrue(validate_report(r))
         json.dumps(r,allow_nan=False)
-        self.assertEqual(r["phases"]["1.2"],"NOT_IMPLEMENTED")
+        self.assertEqual(r["phases"]["1.2"],"INSUFFICIENT_DATA")
+        self.assertFalse(r["time_series_models"]["forecast_permission"])
         self.assertTrue(all(x["status"]=="INSUFFICIENT_DATA" for x in r["diagnostics"]["series"]))
+        forged=copy.deepcopy(r)
+        forged["time_series_models"]["rows"][0]["sample_size"]+=1
+        with self.assertRaises(ValueError):validate_report(forged)
+        forged=copy.deepcopy(r)
+        forged["time_series_models"]["forecast_permission"]=True
+        with self.assertRaises(ValueError):validate_report(forged)
         r["production_optimizer_enabled"]=True
         with self.assertRaises(ValueError):validate_report(r)
 
@@ -179,5 +186,45 @@ class EconometricsDiagnosticsTests(unittest.TestCase):
             r=diagnose_series(np.random.default_rng(1).normal(size=80),is_return=True)
         self.assertEqual(r["status"],"PARTIAL")
         self.assertEqual(r["stationarity"][0]["status"],"DIAGNOSTIC_FAILED")
+
+
+
+class EconometricsModelTests(unittest.TestCase):
+    def test_chronological_fixed_comparison_and_failure(self):
+        from econometrics_models import evaluate, ORDERS, NAMES
+        dates=[str(d.date()) for d in pd.date_range("2024-01-06",periods=65,freq="W-SAT")]
+        x=np.random.default_rng(44).normal(0,.02,len(dates))
+        seen=[]
+        def fake(train,name):
+            seen.append((len(train),name,train.copy()))
+            if name=="MA_1" and len(train)==59:raise ValueError("synthetic nonconvergence")
+            return float(train.mean()),{"converged":True}
+        with patch("econometrics_models.fit_candidate",side_effect=fake):
+            result=evaluate(x,dates)
+        self.assertEqual([r["name"] for r in result["candidates"]],list(NAMES))
+        self.assertEqual(len(seen),8*len(ORDERS))
+        for n,_,train in seen:np.testing.assert_array_equal(train,x[:n])
+        self.assertEqual(result["folds"][0]["train_end"],dates[-9])
+        self.assertEqual(result["folds"][0]["target_date"],dates[-8])
+        ma=next(r for r in result["candidates"] if r["name"]=="MA_1")
+        self.assertIsNone(ma["metrics"])
+        self.assertEqual(len(ma["failures"]),1)
+        self.assertEqual(len(ma["errors_pp"]),8)
+        self.assertEqual(evaluate(x[:59],dates[:59])["status"],"INSUFFICIENT_DATA")
+        with self.assertRaises(ValueError):evaluate(x[:-1],dates[:30]+dates[31:])
+        json.dumps(result,allow_nan=False)
+
+    def test_real_ar_fit_and_integrated_transform(self):
+        from econometrics_models import fit_candidate
+        rng=np.random.default_rng(100);x=np.zeros(120)
+        for i in range(1,len(x)):x[i]=.55*x[i-1]+rng.normal(0,.015)
+        for name in ("AR_1","MA_1","ARMA_1_1","ARIMA_1_1_1"):
+            pred,diag=fit_candidate(x,name)
+            self.assertTrue(np.isfinite(pred))
+            self.assertTrue(diag["converged"])
+            self.assertTrue(all(np.isfinite(v) for v in diag["parameters"].values()))
+            json.dumps(diag,allow_nan=False)
+        self.assertEqual(diag["order"],[1,1,1])
+        self.assertEqual(diag["trend"],"n")
 
 if __name__=="__main__":unittest.main()

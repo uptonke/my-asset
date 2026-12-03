@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portfolio Terminal · Econometrics 1.1.1</title>
+    <title>Portfolio Terminal · Econometrics 1.2</title>
 
     <link rel="stylesheet" href="assets/css/tailwind-built.css">
 
@@ -74,7 +74,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <h1 class="terminal-brand-name">Portfolio Terminal</h1>
-                        <span class="terminal-version">Econometrics 1.1.1</span>
+                        <span class="terminal-version">Econometrics 1.2</span>
                         <i v-if="isDbSyncing" class="fas fa-cloud-upload-alt animate-bounce text-blue-400 text-sm" title="雲端同步中"></i>
                     </div>
                     <p class="terminal-brand-subtitle">PORTFOLIO MANAGEMENT · TWD</p>
@@ -1386,7 +1386,7 @@
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ performanceAttribution?.generated_at || '—' }}</div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
                         <details id="financial-econometrics-v11" class="production-diagnostic policy-console">
-<summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0.1–1.1.1</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
+<summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0.1–1.2</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
 <div v-if="performanceAttribution?.financial_econometrics?.panel" class="research-module-body space-y-3">
 <template v-for="e in [performanceAttribution.financial_econometrics]" :key="e.version">
 <div class="management-notice">RESEARCH_ONLY｜供應商歷史版本未核證；無正式歷史可投資全集。禁止預測模型晉級、交易訊號及 Optimizer 使用。</div>
@@ -1408,6 +1408,26 @@
 <div v-for="r in e.cross_asset_summary.rows" :key="r.asset_id" class="policy-history-item text-xs"><strong>{{ r.ticker }}｜{{ r.kind }}｜n={{ r.sample_size }}｜{{ r.status }}</strong><div>{{ r.series }}｜{{ r.sample_start || '—' }} ～ {{ r.sample_end || '—' }}｜{{ r.duplicate_identity?'同代號重複，不納入跨資產修正':(r.assessment || '—') }}</div><div>ADF p {{ r.adf_p?.toFixed(4) ?? '—' }}｜KPSS p {{ r.kpss_p?.toFixed(4) ?? '—' }}｜ACF1 {{ r.acf1?.toFixed(3) ?? '—' }}｜{{ r.lag1_direction }}</div><div>Holm p：ACF1 {{ r.acf1_holm?.toFixed(4) ?? '—' }}｜LB4 {{ r.ljung_box4_holm?.toFixed(4) ?? '—' }}｜ARCH4 {{ r.arch_lm4_holm?.toFixed(4) ?? '—' }}</div></div></details>
 <h4>1.1｜定態與序列相依診斷</h4>
 <label class="policy-limit-row"><span>診斷序列</span><select v-model="econSelectedAsset"><option v-for="a in e.panel.assets" :key="a.asset_id" :value="a.asset_id">{{ a.ticker }} · {{ a.kind }} · {{ a.currency || '未驗證' }}</option></select></label>
+
+<details v-if="e.time_series_models" id="econ-time-series-models" class="policy-history-item">
+<summary>1.2｜AR / MA / ARMA / ARIMA｜{{ e.time_series_models.status }}</summary>
+<p class="text-xs">現行歷史版本回溯研究；至少 52 週訓練，最後 8 週逐週單步擴張視窗。固定模型，不依全樣本 ADF 或事後表現挑選參數。ARIMA(1,1,1) 對累積對數報酬指數差分、無漂移；其他模型使用對數週報酬。所有誤差換回簡單週報酬百分點。未完整覆蓋同一組 8 週的模型不提供比較指標。禁止正式預測、交易及 Optimizer。</p>
+<div class="text-xs">序列 {{ e.time_series_models.rows.length }}｜研究完整 {{ e.time_series_models.status_counts.RESEARCH_ONLY || 0 }}｜樣本不足 {{ e.time_series_models.status_counts.INSUFFICIENT_DATA || 0 }}｜其他狀態逐列列示</div>
+<div v-for="r in e.time_series_models.rows.filter(x=>x.asset_id===econSelectedAsset)" :key="r.asset_id" class="policy-history-item">
+<strong>{{ r.ticker }}｜{{ r.status }}｜n={{ r.sample_size }}</strong>
+<div class="text-xs">{{ r.series }}｜{{ r.sample_start || '—' }} ～ {{ r.sample_end || '—' }}｜尾端缺失 {{ r.trailing_missing }}</div>
+<div v-if="r.training_stationarity" class="text-xs">最後折訓練 ADF p {{ r.training_stationarity.adf?.p_value?.toFixed(4) ?? '—' }}｜KPSS p {{ r.training_stationarity.kpss?.p_value?.toFixed(4) ?? '—' }}｜{{ r.training_stationarity.assessment }}</div>
+<div v-if="r.folds.length" class="text-xs">首次訓練 {{ r.folds[0].train_n }} 週｜驗證 {{ r.folds[0].target_date }} ～ {{ r.folds[r.folds.length-1].target_date }}</div>
+<div v-for="m in r.candidates" :key="m.name" class="policy-history-item text-xs">
+<strong>{{ m.name }}｜{{ m.status }}</strong>
+<div>MAE {{ m.metrics?.mae_pp?.toFixed(3) ?? '—' }} pp｜RMSE {{ m.metrics?.rmse_pp?.toFixed(3) ?? '—' }} pp｜相對零基準改善 {{ m.rmse_improvement_vs_zero_pct?.toFixed(2) ?? '—' }}%</div>
+<div v-if="m.last_fit">最後折收斂 {{ m.last_fit.converged }}｜AIC {{ m.last_fit.aic?.toFixed(2) ?? '—' }}｜BIC {{ m.last_fit.bic?.toFixed(2) ?? '—' }}（不同差分規格不可直接比較）</div>
+<div v-if="m.last_fit">殘差 LB4 p {{ m.last_fit.residual.ljung_box4_p?.toFixed(4) ?? '—' }}｜ARCH4 p {{ m.last_fit.residual.arch_lm4_p?.toFixed(4) ?? '—' }}</div>
+<div v-for="f in m.failures" :key="f.target_date" class="text-amber-300">{{ f.target_date }}｜{{ f.reason }}</div>
+<details v-if="m.errors_pp.length"><summary>逐週誤差與訓練截止日</summary><div v-for="(f,i) in r.folds" :key="f.target_date">{{ f.train_end }} → {{ f.target_date }}｜{{ m.errors_pp[i]?.toFixed(3) ?? '—' }} pp</div></details>
+</div></div>
+<p v-if="!e.time_series_models.rows.some(x=>x.asset_id===econSelectedAsset)" class="text-xs">此序列為重複身分，或未納入固定規格。</p>
+</details>
 <p class="text-xs">至少 {{ e.diagnostics.minimum_sample }} 個連續週觀測；ADF / KPSS 為不同虛無假設。資產價格是現行版本的歷史報價，不是原時點發布版本。投組僅檢定 Dietz 報酬，不檢定有入出金的 NAV 水準。</p>
 <details v-for="r in e.diagnostics.series.filter(x=>x.asset_id===econSelectedAsset)" :key="r.series" class="policy-history-item">
 <summary>{{ r.series }}｜n={{ r.sample_size }}｜{{ r.status }}</summary>

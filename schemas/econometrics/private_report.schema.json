@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Private Financial Econometrics 1.1.1",
+  "title": "Private Financial Econometrics 1.2",
   "type": "object",
   "required": [
     "version",
@@ -19,11 +19,12 @@
     "benchmark_alignment",
     "panel_cohorts",
     "cross_asset_summary",
-    "vintage_archive"
+    "vintage_archive",
+    "time_series_models"
   ],
   "properties": {
     "version": {
-      "const": "1.1.1"
+      "const": "1.2"
     },
     "status": {
       "const": "RESEARCH_ONLY"
@@ -344,6 +345,98 @@
         },
         "historical_pit_training_rows": {
           "const": 0
+        }
+      }
+    },
+    "time_series_models": {
+      "type": "object",
+      "required": [
+        "version",
+        "status",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "minimum_training_weeks",
+        "test_weeks",
+        "orders",
+        "sample_basis",
+        "rows",
+        "status_counts"
+      ],
+      "properties": {
+        "version": {
+          "const": "1.2"
+        },
+        "status": {
+          "enum": [
+            "RESEARCH_ONLY",
+            "INSUFFICIENT_DATA"
+          ]
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "minimum_training_weeks": {
+          "const": 52
+        },
+        "test_weeks": {
+          "const": 8
+        },
+        "sample_basis": {
+          "const": "RETROSPECTIVE_CURRENT_VINTAGE"
+        },
+        "orders": {
+          "type": "object"
+        },
+        "status_counts": {
+          "type": "object"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "asset_id",
+              "ticker",
+              "series",
+              "sample_size",
+              "status",
+              "folds",
+              "candidates",
+              "training_stationarity"
+            ],
+            "properties": {
+              "asset_id": {
+                "type": "string"
+              },
+              "sample_size": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "status": {
+                "enum": [
+                  "RESEARCH_ONLY",
+                  "INSUFFICIENT_DATA",
+                  "INVALID_RETURN_DOMAIN",
+                  "NO_COMPLETE_MODEL"
+                ]
+              },
+              "folds": {
+                "type": "array",
+                "maxItems": 8
+              },
+              "candidates": {
+                "type": "array",
+                "maxItems": 6
+              }
+            }
+          }
         }
       }
     }
