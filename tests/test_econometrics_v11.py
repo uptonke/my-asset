@@ -1133,4 +1133,112 @@ class PanelFactorResearchTests(unittest.TestCase):
         self.assertEqual((nlo,nhi),(4,3))
         self.assertAlmostEqual(gross,8.5)
 
+
+
+class PanelOOSTests(unittest.TestCase):
+    def fixture(self):
+        from econometrics_panel_regression import FEATURES
+        dates=pd.date_range("2022-01-01",periods=154,freq="W-SAT").strftime("%Y-%m-%d").tolist()
+        rng=np.random.default_rng(154156)
+        assets=[];cross=[];rows=[]
+        for i in range(16):
+            aid=f"asset:{i}"
+            assets.append({"asset_id":aid,"kind":"asset","bucket":"global_equity","fund":i==15})
+            cross.append({"asset_id":aid,"duplicate_identity":i==14})
+            x=rng.normal(size=(len(dates),3))
+            y=np.r_[0.,x[:-1]@np.array([.012,-.008,.005])+rng.normal(0,.003,len(dates)-1)]
+            for t,z,v in zip(dates,x,y):
+                r=dict.fromkeys(COLUMNS)
+                r.update(asset_id=aid,timestamp=t,twd_total_return_proxy=float(v))
+                r.update({k:float(q) for k,q in zip(FEATURES,z)})
+                rows.append([r[k] for k in COLUMNS])
+        aid="benchmark:global_equity"
+        assets.append({"asset_id":aid,"kind":"benchmark","bucket":"global_equity","fund":False})
+        for t,v in zip(dates,rng.normal(.006,.006,len(dates))):
+            r=dict.fromkeys(COLUMNS);r.update(asset_id=aid,timestamp=t,twd_total_return_proxy=float(v))
+            rows.append([r[k] for k in COLUMNS])
+        return {"assets":assets,"timestamps":dates,"rows":rows},{"rows":cross}
+
+    def test_purged_cutoff_and_matched_metrics(self):
+        from econometrics_panel_oos import build_panel_oos,validate_panel_oos,MODELS
+        panel,cross=self.fixture()
+        with patch("econometrics_panel_oos.validate_panel"):
+            out=build_panel_oos(panel,cross)
+            self.assertTrue(validate_panel_oos(json.loads(json.dumps(out,allow_nan=False)),panel,cross))
+            forged=copy.deepcopy(out)
+            forged["walkforward"]["folds"][0]["last_train_label_end"]=forged["walkforward"]["folds"][0]["fit_origin"]
+            with self.assertRaises(ValueError):validate_panel_oos(forged,panel,cross)
+        self.assertEqual(out["candidate_entities"],14)
+        self.assertEqual(out["holdout"]["scheduled_folds"],1)
+        self.assertEqual(out["walkforward"]["scheduled_folds"],13)
+        self.assertEqual(out["walkforward"]["valid_folds"],13)
+        self.assertEqual(out["holm_family_size"],18)
+        for name,n in (("holdout",26),("walkforward",52)):
+            p=out[name]
+            self.assertEqual(p["status"],"RESEARCH_ONLY")
+            self.assertEqual(len(p["target_origins"]),n)
+            for f in p["folds"]:
+                self.assertEqual((pd.Timestamp(f["fit_origin"])-pd.Timestamp(f["last_train_label_end"])).days,7)
+                self.assertEqual((pd.Timestamp(f["fit_origin"])-pd.Timestamp(f["train_end"])).days,91)
+                self.assertEqual(f["purged_origin_count"],12)
+                self.assertEqual([m["name"] for m in f["models"]],list(MODELS))
+                self.assertEqual(len(f["train_entities"]),14)
+                for o in f["origins"]:
+                    self.assertEqual(o["matched_entities"],14)
+                    self.assertEqual(o["predicted_entities"],14)
+            for h in p["horizons"]:
+                self.assertEqual(h["matched_origins"],n)
+                self.assertEqual(h["matched_observations"],n*14)
+                self.assertEqual(len(h["loss_tests"]),3)
+                self.assertTrue(all("p_value_holm" in t for t in h["loss_tests"]))
+            m=next(m for m in p["horizons"][0]["scores"] if m["name"]=="POOLED_OLS")
+            self.assertGreater(m["oos_r2_vs_train_mean"],.5)
+            self.assertGreater(m["rank_ic"],.5)
+        self.assertEqual(sum(g["scheduled_origins"] for g in out["regime"]["groups"]),52)
+        self.assertEqual(out["regime"]["status"],"RESEARCH_ONLY")
+        self.assertFalse(out["forecast_permission"])
+
+    def test_future_mutation_keeps_first_fold_predictions_and_regime(self):
+        from econometrics_panel_oos import panel_inputs,run_protocol
+        panel,cross=self.fixture()
+        ids,dates,x,y,g=panel_inputs(panel,cross)
+        before,_=run_protocol("PURGED_EXPANDING",dates,x,y,g)
+        origin=before[0]["fit_origin"]
+        next_week=dates[dates.index(origin)+1]
+        # Change only future realized data. Missing test labels must not remove
+        # an otherwise eligible prediction, or change the earlier fit/regime.
+        ix=COLUMNS.index("twd_total_return_proxy")
+        aid=before[0]["origins"][0]["rows"][0]["asset_id"]
+        changed=copy.deepcopy(panel)
+        for r in changed["rows"]:
+            if r[1]==next_week and r[0] in (aid,"benchmark:global_equity"):
+                r[ix]=None if r[0]==aid else .9
+        _,d,xx,yy,gg=panel_inputs(changed,cross)
+        after,_=run_protocol("PURGED_EXPANDING",d,xx,yy,gg)
+        self.assertEqual(before[0]["models"],after[0]["models"])
+        self.assertEqual(before[0]["sample_sha256"],after[0]["sample_sha256"])
+        a,b=before[0]["origins"][0],after[0]["origins"][0]
+        self.assertEqual(a["regime"],b["regime"])
+        self.assertEqual(a["predicted_entities"],b["predicted_entities"])
+        self.assertEqual(a["matched_entities"]-1,b["matched_entities"])
+        self.assertEqual([(r["asset_id"],r["predictions"]) for r in a["rows"]],
+                         [(r["asset_id"],r["predictions"]) for r in b["rows"]])
+        self.assertIsNone(next(r["actual"] for r in b["rows"] if r["asset_id"]==aid))
+
+    def test_insufficient_history_and_gap_inference(self):
+        from econometrics_panel_oos import build_panel_oos,mean_loss_test
+        panel,cross=self.fixture()
+        panel["timestamps"]=panel["timestamps"][:40]
+        panel["rows"]=[r for r in panel["rows"] if r[1] in set(panel["timestamps"])]
+        with patch("econometrics_panel_oos.validate_panel"):
+            result=build_panel_oos(panel,cross)
+        for k in ("holdout","walkforward","regime"):
+            self.assertEqual(result[k]["status"],"INSUFFICIENT_DATA")
+        self.assertTrue(all(not f["models"] for f in result["walkforward"]["folds"]))
+        dates=pd.date_range("2022-01-01",periods=30,freq="W-SAT").strftime("%Y-%m-%d").tolist()
+        del dates[10]
+        t=mean_loss_test(dates,list(range(len(dates))),12)
+        self.assertEqual(t["inference_status"],"NONCONTIGUOUS_ORIGINS")
+        self.assertIsNone(t["p_value"])
+
 if __name__=="__main__":unittest.main()
