@@ -3,7 +3,7 @@
 Never persist training vectors, cache entries or fingerprints in Actions logs.
 The incremental metadata belongs only to the existing private report.
 """
-from collections import defaultdict
+from collections import defaultdict,Counter
 from contextlib import contextmanager
 from contextvars import ContextVar
 from copy import deepcopy
@@ -48,7 +48,16 @@ class Runtime:
         self.prior=None
         self.reusable={}
         self.prior_predictions={}
-        self.reused=defaultdict(int)
+        self.reused=defaultdict(int)  # current validated build; not yet published
+        self.committed_reuse={}
+        self.abandoned_reuse=defaultdict(int)
+        self.reuse_rejected=defaultdict(int)
+        self.reuse_reasons=defaultdict(int)
+        self.incremental_status="PRIOR_UNAVAILABLE" if self.incremental else "DISABLED"
+        self.incremental_fallbacks=0
+        self.validation_failure_stage=None
+        self.validation_failure_reason=None
+        self.reuse_published=False
         self.parallel_status="DISABLED"
         self.diagnostic_cache={}
         self.diagnostic_stats=defaultdict(new_stats)
@@ -77,7 +86,12 @@ class Runtime:
         for name,stat in sorted(self.diagnostic_stats.items()):
             diagnostic_rows.append({"test":name,**{k:v for k,v in stat.items() if k!="times"},"seconds":round(sum(stat["times"]),6)})
         return {"diagnostics":diagnostic_rows,"diagnostic_parallel_status":self.diagnostic_parallel_status,"mode":self.mode,"cache_enabled":self.cache_enabled,"workers":self.workers,"parallel_status":self.parallel_status,
-                "incremental_enabled":self.incremental,"incremental_rows_reused":dict(self.reused),
+                "incremental_enabled":self.incremental,"incremental_status":self.incremental_status,"incremental_fallbacks":self.incremental_fallbacks,
+                "incremental_rows_reused":{k:v for k,v in self.committed_reuse.items() if k!="walkforward_exact_fit"},
+                "incremental_predictions_reused":self.committed_reuse.get("walkforward_exact_fit",0),
+                "incremental_attempted":{k:self.reused.get(k,0)+self.abandoned_reuse.get(k,0) for k in set(self.reused)|set(self.abandoned_reuse)},
+                "incremental_abandoned":dict(self.abandoned_reuse),"incremental_rejected_groups":dict(self.reuse_rejected),
+                "incremental_rejection_reasons":dict(self.reuse_reasons),"incremental_published":self.reuse_published,
                 "peak_parent_rss_mib":peak_rss_mib,"stages":[{"stage":k,"calls":len(v),"seconds":round(sum(v),6)} for k,v in self.stages.items()],
                 "fits":rows}
     def emit(self):
@@ -87,7 +101,12 @@ class Runtime:
         if not path:return
         lines=["## Econometrics runtime (aggregate only)","",
                f"Mode: {self.mode}; cache: {self.cache_enabled}; workers: {self.workers}; parallel: {self.parallel_status}",
-               f"Incremental: {self.incremental}; reused rows: {sum(self.reused.values())}; peak parent RSS MiB: {report['peak_parent_rss_mib']}","",
+               f"Incremental: {self.incremental}; status: {self.incremental_status}; fallback rebuilds: {self.incremental_fallbacks}; peak parent RSS MiB: {report['peak_parent_rss_mib']}",
+               f"Committed reused rows: {sum(report['incremental_rows_reused'].values())}; committed exact predictions: {report['incremental_predictions_reused']}; verified publication: {self.reuse_published}","",
+               "Reuse unit | Attempted | Published | Abandoned","---|---:|---:|---:"]
+        lines += [f"{k} | {report['incremental_attempted'].get(k,0)} | {self.committed_reuse.get(k,0)} | {self.abandoned_reuse.get(k,0)}" for k in sorted(report["incremental_attempted"])]
+        lines += ["","Rejected cache groups (not published): "+json.dumps(report["incremental_rejected_groups"],sort_keys=True),
+                  "Safe reason counts: "+json.dumps(report["incremental_rejection_reasons"],sort_keys=True),"",
                "Stage | Calls | Wall seconds","---|---:|---:"]
         lines += [f"{r['stage']} | {r['calls']} | {r['seconds']:.3f}" for r in report["stages"]]
         lines += ["","Model | Requests | Duplicate requests | Hits | Fits | Failed fits | Sum fit seconds | P95 seconds","---|---:|---:|---:|---:|---:|---:|---:"]
@@ -129,6 +148,11 @@ def timed(label,func,*args,**kwargs):
     if runtime is None:return func(*args,**kwargs)
     start=perf_counter()
     try:return func(*args,**kwargs)
+    except Exception as exc:
+        if label.startswith("validate.") and runtime.validation_failure_stage is None:
+            runtime.validation_failure_stage=label
+            runtime.validation_failure_reason=safe_reuse_reason(exc)
+        raise
     finally:runtime.stages[label].append(perf_counter()-start)
 
 def fit_profile(family):
@@ -190,8 +214,109 @@ def reusable_walk_rows(rows):
         p["reason"] in (None,"INSUFFICIENT_CONTIGUOUS_TRAIN")
         for row in rows for f in row["folds"] for p in f["forecasts"])
 
+
+REUSE_REVISION="PERF_4_1_EXACT_SERIES_V2"
+# No raw exception text, asset identity, input data, hashes or parameters in logs.
+SAFE_VALIDATION_MESSAGES={
+    "Model sample does not match panel":"MODEL_SAMPLE",
+    "Baseline not tied to panel":"MODEL_BASELINE",
+    "Parameter stability mismatch":"MODEL_PARAMETER_STABILITY",
+    "Invalid metric contract":"MODEL_METRIC",
+    "Invalid baseline comparison":"MODEL_RELATIVE_METRIC",
+    "Forecast error mismatch":"MODEL_FORECAST_ERROR",
+    "Invalid prediction interval":"MODEL_INTERVAL",
+    "Likelihood comparison mismatch":"MODEL_LIKELIHOOD",
+    "Volatility sample mismatch":"VOLATILITY_SAMPLE",
+    "Volatility target or chronology mismatch":"VOLATILITY_CHRONOLOGY",
+    "Volatility metrics mismatch":"VOLATILITY_METRIC",
+    "Baseline mismatch":"BASELINE_MISMATCH",
+    "Invalid fold loss":"WALKFORWARD_LOSS",
+    "Invalid train or actual":"WALKFORWARD_TRAIN_OR_ACTUAL",
+    "Invalid walk-forward targets":"WALKFORWARD_TARGETS",
+    "Invalid cached identity":"CACHED_IDENTITY",
+    "Old panel fingerprint mismatch":"PRIOR_PANEL_FINGERPRINT",
+    "Invalid private runtime reuse metadata":"PROVENANCE",
+    "Prior fold mismatch":"PRIOR_FOLD",
+}
+def safe_reuse_reason(exc):
+    if type(exc) is ValueError:
+        return SAFE_VALIDATION_MESSAGES.get(str(exc),"VALIDATION_VALUE_ERROR")
+    if type(exc) in (KeyError,TypeError,IndexError,AttributeError,ArithmeticError,RuntimeError):
+        return type(exc).__name__.upper()
+    return "OTHER_ERROR"
+
+def reject_reuse(runtime,kind,exc):
+    runtime.reuse_rejected[kind]+=1
+    runtime.reuse_reasons[kind+":"+safe_reuse_reason(exc)]+=1
+
+def abandon_current_reuse(runtime):
+    for kind,count in runtime.reused.items():runtime.abandoned_reuse[kind]+=count
+    runtime.reused.clear()
+    runtime.committed_reuse={}
+    runtime.reuse_published=False
+
+def commit_reuse(runtime):
+    # Called only after the publisher's verified database readback.
+    runtime.committed_reuse=dict(runtime.reused)
+    runtime.reuse_published=True
+    if runtime.incremental:
+        if runtime.incremental_fallbacks:runtime.incremental_status="FULL_REBUILD_PUBLISHED"
+        elif runtime.committed_reuse:runtime.incremental_status="REUSE_PUBLISHED"
+        elif runtime.incremental_status=="READY":runtime.incremental_status="NO_REUSE_PUBLISHED"
+
+def numerical_probe():
+    """Exact fingerprint of fixed, public synthetic float64 operations.
+    This detects some differences between runners, not proof of identical
+    numerical optimization. Actual cached rows still undergo strict checks.
+    """
+    from scipy.stats import norm
+    x=np.linspace(-.07,.09,137,dtype=np.float64)
+    y=np.log1p(x)
+    z=np.array([np.mean(x),np.std(x,ddof=1),np.mean(y),np.expm1(np.mean(y)),
+                np.dot(x,y),np.sqrt(np.mean(y*y)),norm.ppf(.975)],dtype="<f8")
+    matrix=np.array([[2.,.3,.1],[.3,3.,.2],[.1,.2,1.5]],dtype=np.float64)
+    solution=np.linalg.solve(matrix,np.array([.2,.8,-.4]))
+    return sha256(z.tobytes()+np.asarray(solution,dtype="<f8").tobytes()).hexdigest()
+
+def reuse_metadata(panel,cross):
+    return {"revision":REUSE_REVISION,"source_signature":source_signature(),
+            "numerical_probe":numerical_probe(),"series_fingerprints":fingerprints(panel,cross)}
+
+def asset_views(panel,cross):
+    from econometrics_panel import COLUMNS
+    index=COLUMNS.index("asset_id")
+    by=defaultdict(list)
+    for row in panel["rows"]:by[row[index]].append(row)
+    return {s["asset_id"]:({**panel,"rows":by[s["asset_id"]]},{"rows":[s]})
+            for s in cross["rows"] if not s["duplicate_identity"]}
+
+def validate_cached_group(kind,section,rows,view):
+    """Use the unchanged full validators on exactly one asset's section.
+    Rebuild only section-level counts; do not modify any cached row values.
+    """
+    panel,cross=view
+    meta=cross["rows"][0]
+    if not rows or any(r["asset_id"]!=meta["asset_id"] or r["ticker"]!=meta["ticker"] or r["series"]!=meta["series"] for r in rows):
+        raise ValueError("Invalid cached identity")
+    subset={**section,"rows":rows}
+    if kind=="models":
+        from econometrics_models import validate_models
+        validator=validate_models
+    elif kind=="volatility":
+        from econometrics_volatility import validate_volatility
+        validator=validate_volatility
+    else:
+        from econometrics_walkforward import validate_walkforward,TARGET_WEEKS
+        validator=validate_walkforward
+        subset["status"]="RESEARCH_ONLY" if len(subset["target_dates"])==TARGET_WEEKS and any(
+            f["loss"] is not None for r in rows for fold in r["folds"] for f in fold["forecasts"][2:]) else "INSUFFICIENT_DATA"
+        return validator(subset,panel,cross)
+    subset["status"]="RESEARCH_ONLY" if any(r["status"]=="RESEARCH_ONLY" for r in rows) else "INSUFFICIENT_DATA"
+    subset["status_counts"]=dict(Counter(r["status"] for r in rows))
+    return validator(subset,panel,cross)
+
 def prepare_incremental(panel,cross):
-    metadata={"revision":"PERF_4_EXACT_SERIES_V1","source_signature":source_signature(),"series_fingerprints":fingerprints(panel,cross)}
+    metadata=reuse_metadata(panel,cross)
     runtime=CURRENT.get()
     if runtime is None:return metadata
     runtime.reusable={}
@@ -199,16 +324,17 @@ def prepare_incremental(panel,cross):
     old=runtime.prior if runtime.incremental else None
     if not isinstance(old,dict):return metadata
     oldmeta=old.get("runtime_reuse",{})
-    if oldmeta.get("revision")!=metadata["revision"] or oldmeta.get("source_signature")!=metadata["source_signature"]:return metadata
-    if old.get("research_only") is not True or old.get("execution_permission") is not False or old.get("model_promotion_enabled") is not False:return metadata
+    if not isinstance(oldmeta,dict) or oldmeta.get("revision")!=metadata["revision"] or oldmeta.get("source_signature")!=metadata["source_signature"]:
+        runtime.incremental_status="PROVENANCE_MISMATCH";return metadata
+    if oldmeta.get("numerical_probe")!=metadata["numerical_probe"]:
+        runtime.incremental_status="NUMERICAL_PROBE_MISMATCH";return metadata
+    if old.get("research_only") is not True or any(old.get(k) is not False for k in ("execution_permission","model_promotion_enabled","production_optimizer_enabled","official_expected_returns_enabled","trade_signal_enabled")):
+        runtime.incremental_status="UNSAFE_PRIOR";return metadata
     previous=oldmeta.get("series_fingerprints",{})
-    if not isinstance(previous,dict):return metadata
+    if not isinstance(previous,dict):
+        runtime.incremental_status="INVALID_PRIOR";return metadata
     eligible={k for k,v in metadata["series_fingerprints"].items() if previous.get(k)==v}
     try:
-        # A verified private report also permits exact prior walk-forward
-        # scalar predictions on unchanged training slices, even when a
-        # series has gained a new week. Dates are reconstructed from the
-        # original panel, never from a future target.
         from econometrics_walkforward import grid_series,training_at,SPECS,valid_prediction
         from econometrics_panel import validate_panel
         validate_panel(old["panel"])
@@ -217,38 +343,69 @@ def prepare_incremental(panel,cross):
         old_dates=old["panel"]["timestamps"]
         old_grid={m["asset_id"]:(m,v) for m,v in grid_series(old["panel"],old["cross_asset_summary"])}
         date_index={d:i for i,d in enumerate(old_dates)}
+        current_views=asset_views(panel,cross)
+        old_views=asset_views(old["panel"],old["cross_asset_summary"])
+        # Validate candidate rows before the parallel planner can skip them.
+        # Recompute rejected groups on the current runner, not with looser tolerances.
+        for kind,section_name in (("models","time_series_models"),("volatility","volatility_models")):
+            section=old[section_name]
+            grouped=defaultdict(list)
+            for r in section["rows"]:grouped[r["asset_id"]].append(r)
+            for k,rows in grouped.items():
+                if k not in eligible:continue
+                try:
+                    if len(rows)!=1:raise ValueError("Invalid cached identity")
+                    if not reusable_model_row(rows[0]):continue
+                    validate_cached_group(kind,section,rows,current_views[k])
+                    runtime.reusable[(kind,k)]=rows[0]
+                except (ValueError,KeyError,TypeError,IndexError,AttributeError,ArithmeticError) as exc:
+                    reject_reuse(runtime,kind,exc)
+        section=old["walkforward"]
+        grouped=defaultdict(list)
+        for r in section["rows"]:grouped[r["asset_id"]].append(r)
         conflicts=set()
-        for row in old["walkforward"]["rows"]:
-            meta,values=old_grid[row["asset_id"]]
-            family,window=row["family"],row["window"]
-            spec=SPECS[family]
-            for fold in row["folds"]:
-                i=date_index[fold["target_date"]]
-                plan=training_at(values,i,window,spec["min_train"])
-                if plan is None:continue
-                j,train=plan
-                if (fold["train_start"],fold["train_end"],fold["train_n"])!=(old_dates[j],old_dates[i-1],len(train)):raise ValueError("Prior fold mismatch")
-                for pred in fold["forecasts"]:
-                    name=pred["name"]
-                    if name not in spec["names"][2:] or pred["reason"] is not None or not valid_prediction(pred["value"],family):continue
-                    key=input_key(family,name,train if family=="RETURN" else train*100)
-                    value=pred["value"]
-                    if key in runtime.prior_predictions and runtime.prior_predictions[key]!=value:
-                        conflicts.add(key)
+        for k,rows in grouped.items():
+            if k not in current_views or k not in old_views:continue
+            # Verify complete per-asset contracts before any scalar is imported.
+            # A rejected group cannot contribute prior predictions.
+            try:
+                view=current_views[k] if k in eligible else old_views[k]
+                validate_cached_group("walkforward",section,rows,view)
+                if k in eligible and reusable_walk_rows(rows):
+                    runtime.reusable[("walkforward",k)]=rows
+                _,values=old_grid[k]
+                local={}
+                local_conflicts=set()
+                for row in rows:
+                    family,window=row["family"],row["window"]
+                    spec=SPECS[family]
+                    for fold in row["folds"]:
+                        i=date_index[fold["target_date"]]
+                        plan=training_at(values,i,window,spec["min_train"])
+                        if plan is None:continue
+                        j,train=plan
+                        if (fold["train_start"],fold["train_end"],fold["train_n"])!=(old_dates[j],old_dates[i-1],len(train)):raise ValueError("Prior fold mismatch")
+                        for pred in fold["forecasts"]:
+                            name=pred["name"]
+                            if name not in spec["names"][2:] or pred["reason"] is not None or not valid_prediction(pred["value"],family):continue
+                            key=input_key(family,name,train if family=="RETURN" else train*100)
+                            value=pred["value"]
+                            if key in local and local[key]!=value:local_conflicts.add(key)
+                            else:local[key]=value
+                conflicts.update(local_conflicts)
+                for key,value in local.items():
+                    if key in runtime.prior_predictions and runtime.prior_predictions[key]!=value:conflicts.add(key)
                     elif len(runtime.prior_predictions)<MAX_CACHE:runtime.prior_predictions[key]=value
+            except (ValueError,KeyError,TypeError,IndexError,AttributeError,ArithmeticError) as exc:
+                runtime.reusable.pop(("walkforward",k),None)
+                reject_reuse(runtime,"walkforward",exc)
         for key in conflicts:runtime.prior_predictions.pop(key,None)
-        for kind,section in (("models","time_series_models"),("volatility","volatility_models")):
-            rows=old[section]["rows"]
-            if len({r["asset_id"] for r in rows})!=len(rows):raise ValueError("duplicate cached series")
-            for r in rows:
-                if r["asset_id"] in eligible and reusable_model_row(r):runtime.reusable[(kind,r["asset_id"])]=r
-        by=defaultdict(list)
-        for r in old["walkforward"]["rows"]:by[r["asset_id"]].append(r)
-        for k,rows in by.items():
-            if k in eligible and reusable_walk_rows(rows):runtime.reusable[("walkforward",k)]=rows
-    except (KeyError,TypeError,ValueError,AttributeError,IndexError):
+        runtime.incremental_status="READY"
+    except (KeyError,TypeError,ValueError,AttributeError,IndexError,ArithmeticError) as exc:
         runtime.reusable={}
         runtime.prior_predictions={}
+        runtime.incremental_status="INVALID_PRIOR"
+        reject_reuse(runtime,"prior",exc)
     return metadata
 
 def has_reuse(kind,asset):
@@ -263,7 +420,7 @@ def reuse(kind,asset):
     return deepcopy(value)
 
 def validate_reuse_metadata(metadata,panel,cross):
-    if metadata.get("revision")!="PERF_4_EXACT_SERIES_V1" or metadata.get("source_signature")!=source_signature() or metadata.get("series_fingerprints")!=fingerprints(panel,cross):
+    if metadata!=reuse_metadata(panel,cross):
         raise ValueError("Invalid private runtime reuse metadata")
     return True
 
