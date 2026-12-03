@@ -32,7 +32,8 @@
     "walkforward",
     "walkforward_loss_tests",
     "economic_validation",
-    "pit_evidence_audit"
+    "pit_evidence_audit",
+    "advanced_volatility"
   ],
   "properties": {
     "version": {
@@ -1435,6 +1436,250 @@
                 "type": "integer",
                 "minimum": 0
               }
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "advanced_volatility": {
+      "type": "object",
+      "required": [
+        "revision",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "target_dates",
+        "training_weeks",
+        "maximum_target_weeks",
+        "horizons",
+        "candidate_names",
+        "rows",
+        "status_counts",
+        "diagnostics",
+        "tail_backtesting",
+        "covariance",
+        "notes"
+      ],
+      "properties": {
+        "revision": {
+          "const": "1.3.7"
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "target_dates": {
+          "type": "array",
+          "maxItems": 520,
+          "items": {
+            "type": "string"
+          }
+        },
+        "training_weeks": {
+          "const": 104
+        },
+        "maximum_target_weeks": {
+          "const": 520
+        },
+        "horizons": {
+          "const": [
+            1,
+            4,
+            12
+          ]
+        },
+        "candidate_names": {
+          "const": [
+            "HISTORICAL_26",
+            "EWMA",
+            "GARCH_NORMAL",
+            "GARCH_T"
+          ]
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "asset_id",
+              "ticker",
+              "series",
+              "training_n",
+              "train_start",
+              "train_end",
+              "status",
+              "candidates"
+            ],
+            "properties": {
+              "asset_id": {
+                "type": "string"
+              },
+              "training_n": {
+                "enum": [
+                  0,
+                  104
+                ]
+              },
+              "status": {
+                "enum": [
+                  "RESEARCH_ONLY",
+                  "INSUFFICIENT_DATA",
+                  "INCOMPLETE"
+                ]
+              },
+              "candidates": {
+                "type": "array",
+                "minItems": 4,
+                "maxItems": 4,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "initial_fit",
+                    "persistence",
+                    "long_run_variance_pp2",
+                    "variance_pp2",
+                    "horizons",
+                    "tails"
+                  ],
+                  "properties": {
+                    "variance_pp2": {
+                      "type": "array",
+                      "maxItems": 520,
+                      "items": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "exclusiveMinimum": 0
+                      }
+                    },
+                    "horizons": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "tails": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "status_counts": {
+          "type": "object"
+        },
+        "diagnostics": {
+          "type": "object",
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.3.5"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "INSUFFICIENT_DATA",
+                "INCOMPLETE"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            }
+          }
+        },
+        "tail_backtesting": {
+          "type": "object",
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.3.6"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "INSUFFICIENT_DATA",
+                "INCOMPLETE"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            }
+          }
+        },
+        "covariance": {
+          "type": "object",
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "asset_ids",
+            "correlation",
+            "weights",
+            "method",
+            "candidates",
+            "reason"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.3.7"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "INSUFFICIENT_DATA",
+                "INCOMPLETE"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
             }
           }
         },

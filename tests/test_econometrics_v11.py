@@ -191,6 +191,11 @@ class EconometricsPanelTests(unittest.TestCase):
         self.assertEqual(r["diagnostics"]["revision"],"1.1.2")
         self.assertFalse(r["time_series_models"]["forecast_permission"])
         self.assertEqual(r["phases"]["1.3"],"INSUFFICIENT_DATA")
+        for phase in ("1.3.5","1.3.6","1.3.7"):
+            self.assertEqual(r["phases"][phase],"INSUFFICIENT_DATA")
+        forged=copy.deepcopy(r)
+        forged["advanced_volatility"]["forecast_permission"]=True
+        with self.assertRaises(ValueError):validate_report(forged)
         self.assertEqual(r["phases"]["1.3.3"],"RESEARCH_ONLY")
         self.assertEqual(r["phases"]["1.4"],"INSUFFICIENT_DATA")
         self.assertEqual(r["phases"]["1.3.4"],"RESEARCH_ONLY")
@@ -675,5 +680,44 @@ class ExpandedEconometricsTests(unittest.TestCase):
             self.assertTrue(d["ma_invertible"])
             self.assertGreater(d["residual"]["test_lag"],sum(d["order"][::2]))
             json.dumps(d,allow_nan=False)
+
+
+
+class AdvancedVolatilityTests(unittest.TestCase):
+    def test_multi_horizon_and_tail_gate(self):
+        from econometrics_advanced_volatility import evaluate_series, future_variance, tail_metrics, risk_limits
+        rng=np.random.default_rng(913)
+        values=(rng.normal(0,.02,204)).tolist()
+        dates=pd.date_range("2020-01-04",periods=204,freq="W-SAT").strftime("%Y-%m-%d").tolist()
+        r=evaluate_series(values,dates,104)
+        self.assertEqual(r["training_n"],104)
+        self.assertEqual([h["target_windows"] for h in r["candidates"][0]["horizons"]],[100,97,89])
+        self.assertEqual(r["candidates"][1]["tails"][0]["kupiec"]["status"],"RESEARCH_ONLY")
+        self.assertEqual(r["candidates"][1]["tails"][1]["kupiec"]["status"],"INSUFFICIENT_DATA")
+        self.assertAlmostEqual(future_variance(2.,.5,.5,3),4.75)
+        q,e=risk_limits(4.,"GARCH_T",6.,.05)
+        self.assertLess(e,q)
+        self.assertLess(q,0)
+        self.assertEqual(tail_metrics([0.]*99,[1.]*99,"EWMA",None,.05)["kupiec"]["status"],"INSUFFICIENT_DATA")
+        self.assertEqual(tail_metrics([0.]*100,[1.]*100,"EWMA",None,.05)["christoffersen"]["status"],"SPARSE_TRANSITIONS")
+
+    def test_no_lookahead_gap_and_covariance(self):
+        from econometrics_advanced_volatility import evaluate_series, covariance_matrix
+        rng=np.random.default_rng(914)
+        values=(rng.normal(0,.02,116)).tolist()
+        dates=pd.date_range("2020-01-04",periods=116,freq="W-SAT").strftime("%Y-%m-%d").tolist()
+        r=evaluate_series(values,dates,104)
+        changed=values.copy();changed[108]=.8
+        rr=evaluate_series(changed,dates,104,{c["name"]:c["initial_fit"] for c in r["candidates"] if c["name"].startswith("GARCH")})
+        self.assertEqual(r["candidates"][1]["variance_pp2"][:5],rr["candidates"][1]["variance_pp2"][:5])
+        changed[108]=None
+        rr=evaluate_series(changed,dates,104,{c["name"]:c["initial_fit"] for c in r["candidates"] if c["name"].startswith("GARCH")})
+        self.assertIsNotNone(rr["candidates"][1]["variance_pp2"][4])
+        self.assertTrue(all(x is None for x in rr["candidates"][1]["variance_pp2"][5:]))
+        self.assertIsNone(rr["candidates"][1]["horizons"][0]["metrics"])
+        cov,eig,tol=covariance_matrix(np.array([[1.,.5],[.5,1.]]),[4.,9.])
+        self.assertTrue(np.allclose(cov,[[4.,3.],[3.,9.]]))
+        self.assertGreaterEqual(eig,-tol)
+        with self.assertRaises(ValueError):covariance_matrix(np.array([[1.,2.],[2.,1.]]),[1.,1.])
 
 if __name__=="__main__":unittest.main()
