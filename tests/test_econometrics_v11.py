@@ -720,4 +720,65 @@ class AdvancedVolatilityTests(unittest.TestCase):
         self.assertGreaterEqual(eig,-tol)
         with self.assertRaises(ValueError):covariance_matrix(np.array([[1.,2.],[2.,1.]]),[1.,1.])
 
+
+
+class RuntimeOptimizationTests(unittest.TestCase):
+    def test_exact_cache_and_failure_retry(self):
+        from econometrics_runtime import session,fit_profile,timed
+        calls=[]
+        @fit_profile("RETURN")
+        def fake(x,name):
+            calls.append(name)
+            if name=="AR_2":raise ValueError("synthetic failure")
+            return float(np.mean(x)),{"parameters":{"x":1.}}
+        x=np.array([.01,.02,.03])
+        with session(cache=True) as rt:
+            a=timed("test.fixed",fake,x,"AR_1")
+            a[1]["parameters"]["x"]=99.
+            self.assertEqual(fake(x.copy(),"AR_1")[1]["parameters"]["x"],1.)
+            self.assertNotEqual(fake(x+.001,"AR_1")[0],a[0])
+            for _ in range(2):
+                with self.assertRaises(ValueError):fake(x,"AR_2")
+            stats=rt.summary()
+        self.assertEqual(calls,["AR_1","AR_1","AR_2","AR_2"])
+        ar=next(r for r in stats["fits"] if r["model"]=="AR_1")
+        self.assertEqual((ar["requests"],ar["cache_hits"],ar["duplicates"],ar["attempts"]),(3,1,1,2))
+        self.assertNotIn("parameters",json.dumps(stats))
+        with session(cache=False) as rt:
+            fake(x,"AR_1");fake(x,"AR_1")
+            self.assertEqual(rt.summary()["fits"][0]["attempts"],2)
+
+    def test_parallel_real_fit_equivalence(self):
+        from econometrics_runtime import session
+        from econometrics_runtime_parallel import precompute
+        from econometrics_models import fit_candidate
+        x=np.random.default_rng(731).normal(0,.02,80)
+        expected=fit_candidate(x,"AR_1")
+        with session(cache=True,workers=2) as rt:
+            precompute([("RETURN","AR_1",x)],rt)
+            self.assertEqual(rt.parallel_status,"COMPLETE")
+            self.assertEqual(fit_candidate(x,"AR_1"),expected)
+            self.assertEqual(rt.summary()["fits"][0]["cache_hits"],1)
+
+    def test_incremental_private_report_equivalence(self):
+        from econometrics_runtime import session
+        dates,nav,market,tx,captured,cfg,bmarket=EconometricsPanelTests().fixture()
+        args=(nav,tx,tx,market,bmarket,cfg,captured)
+        kwargs={"weeks":14,"observed_at":(dates[-1]+pd.Timedelta(days=2)).tz_localize("UTC")}
+        with session(cache=False) as cold:
+            original=build_report(*args,**kwargs)
+        with session(incremental=True) as warm:
+            warm.prior=original
+            repeated=build_report(*args,**kwargs)
+            self.assertEqual(original,repeated)
+            self.assertGreater(sum(warm.reused.values()),0)
+        with session(incremental=True) as warm:
+            forged=copy.deepcopy(original);forged["runtime_reuse"]["source_signature"]="0"*64
+            warm.prior=forged
+            self.assertEqual(original,build_report(*args,**kwargs))
+            self.assertEqual(sum(warm.reused.values()),0)
+        forged=copy.deepcopy(original);key=next(iter(forged["runtime_reuse"]["series_fingerprints"]))
+        forged["runtime_reuse"]["series_fingerprints"][key]="0"*64
+        with self.assertRaises(ValueError):validate_report(forged)
+
 if __name__=="__main__":unittest.main()
