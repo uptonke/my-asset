@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Private Financial Econometrics 1.4.3",
+  "title": "Private Financial Econometrics 1.5.3",
   "type": "object",
   "required": [
     "version",
@@ -27,11 +27,15 @@
     "model_failure_diagnostics",
     "panel_covariance_diagnostics",
     "panel_mundlak",
-    "panel_robustness"
+    "panel_robustness",
+    "mundlak_sensitivity",
+    "walkforward",
+    "walkforward_loss_tests",
+    "economic_validation"
   ],
   "properties": {
     "version": {
-      "const": "1.4.3"
+      "const": "1.5.3"
     },
     "status": {
       "const": "RESEARCH_ONLY"
@@ -904,6 +908,231 @@
         },
         "extended_features": {
           "type": "array"
+        },
+        "notes": {
+          "type": "array"
+        }
+      }
+    },
+    "mundlak_sensitivity": {
+      "type": "object",
+      "required": [
+        "version",
+        "status",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "sample",
+        "methods",
+        "notes"
+      ],
+      "properties": {
+        "version": {
+          "const": "1.4.4"
+        },
+        "status": {
+          "enum": [
+            "RESEARCH_ONLY",
+            "INSUFFICIENT_DATA",
+            "FIT_FAILED"
+          ]
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "sample": {
+          "type": "object"
+        },
+        "methods": {
+          "type": "array",
+          "maxItems": 4
+        },
+        "notes": {
+          "type": "array"
+        }
+      }
+    },
+    "walkforward": {
+      "type": "object",
+      "required": [
+        "version",
+        "status",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "target_dates",
+        "target_weeks",
+        "rolling_weeks",
+        "specs",
+        "rows",
+        "notes"
+      ],
+      "properties": {
+        "version": {
+          "const": "1.5.1"
+        },
+        "status": {
+          "enum": [
+            "RESEARCH_ONLY",
+            "INSUFFICIENT_DATA"
+          ]
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "target_dates": {
+          "type": "array",
+          "maxItems": 26,
+          "items": {
+            "type": "string"
+          }
+        },
+        "target_weeks": {
+          "const": 26
+        },
+        "rolling_weeks": {
+          "const": 104
+        },
+        "specs": {
+          "type": "object"
+        },
+        "rows": {
+          "type": "array"
+        },
+        "notes": {
+          "type": "array"
+        }
+      }
+    },
+    "walkforward_loss_tests": {
+      "type": "object",
+      "required": [
+        "version",
+        "status",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "target_dates",
+        "hac_lags",
+        "groups",
+        "notes"
+      ],
+      "properties": {
+        "version": {
+          "const": "1.5.2"
+        },
+        "status": {
+          "enum": [
+            "RESEARCH_ONLY",
+            "INSUFFICIENT_DATA"
+          ]
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "target_dates": {
+          "type": "array",
+          "maxItems": 26
+        },
+        "hac_lags": {
+          "const": 4
+        },
+        "groups": {
+          "type": "array"
+        },
+        "notes": {
+          "type": "array"
+        }
+      }
+    },
+    "economic_validation": {
+      "type": "object",
+      "required": [
+        "version",
+        "status",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "target_dates",
+        "asset_ids",
+        "cost_bps_per_side",
+        "cost_multipliers",
+        "turnover_cap",
+        "minimum_assets",
+        "methods",
+        "simulations",
+        "notes"
+      ],
+      "properties": {
+        "version": {
+          "const": "1.5.3"
+        },
+        "status": {
+          "enum": [
+            "RESEARCH_ONLY",
+            "INSUFFICIENT_DATA",
+            "INCOMPLETE"
+          ]
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "target_dates": {
+          "type": "array",
+          "maxItems": 26
+        },
+        "asset_ids": {
+          "type": "array"
+        },
+        "cost_bps_per_side": {
+          "const": {
+            "global_equity": 15,
+            "taiwan_equity": 35
+          }
+        },
+        "cost_multipliers": {
+          "const": [
+            0,
+            1,
+            2
+          ]
+        },
+        "turnover_cap": {
+          "const": 0.1
+        },
+        "minimum_assets": {
+          "const": 10
+        },
+        "methods": {
+          "type": "array"
+        },
+        "simulations": {
+          "type": "array",
+          "maxItems": 15
         },
         "notes": {
           "type": "array"

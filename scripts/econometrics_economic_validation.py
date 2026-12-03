@@ -36,6 +36,8 @@ def run_simulation(dates,rows,rates,multiplier,method):
     for i in range(len(dates)-1):
         signal=str(date.fromisoformat(dates[i])-timedelta(days=7))
         fs=[r["folds"][i] for r in rows]
+        if i==0 and not all(valid_return(f["actual"]) for f in fs):
+            reason="MISSING_INITIAL_EXECUTION_MARK";break
         actual=[r["folds"][i+1]["actual"] for r in rows]
         if not all(valid_return(v) for v in actual):
             reason="MISSING_HELD_RETURN";break
@@ -45,7 +47,8 @@ def run_simulation(dates,rows,rates,multiplier,method):
         if proposed>TURNOVER_CAP:target=w+(target-w)*(TURNOVER_CAP/proposed)
         turn=float(np.abs(target-w).sum()/2)
         if turn>TURNOVER_CAP+1e-10:raise ValueError("Nominal turnover violation")
-        cost,actual_turn=trade_cost(w,target,rates*multiplier)
+        if multiplier==0 or np.array_equal(w,target):cost,actual_turn=0.,turn
+        else:cost,actual_turn=trade_cost(w,target,rates*multiplier)
         # Identical weights gross counterfactual, with no contribution of external flows.
         gross=float(target@np.asarray(actual,float));net=(1-cost)*(1+gross)-1
         if not math.isfinite(net) or net<=-1:raise ValueError("Invalid linked NAV")
