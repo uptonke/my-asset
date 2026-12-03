@@ -47,6 +47,7 @@ class Runtime:
         self.stages=defaultdict(list)
         self.prior=None
         self.reusable={}
+        self.prior_predictions={}
         self.reused=defaultdict(int)
         self.parallel_status="DISABLED"
     def put(self,key,value):
@@ -186,6 +187,7 @@ def prepare_incremental(panel,cross):
     runtime=CURRENT.get()
     if runtime is None:return metadata
     runtime.reusable={}
+    runtime.prior_predictions={}
     old=runtime.prior if runtime.incremental else None
     if not isinstance(old,dict):return metadata
     oldmeta=old.get("runtime_reuse",{})
@@ -195,6 +197,38 @@ def prepare_incremental(panel,cross):
     if not isinstance(previous,dict):return metadata
     eligible={k for k,v in metadata["series_fingerprints"].items() if previous.get(k)==v}
     try:
+        # A verified private report also permits exact prior walk-forward
+        # scalar predictions on unchanged training slices, even when a
+        # series has gained a new week. Dates are reconstructed from the
+        # original panel, never from a future target.
+        from econometrics_walkforward import grid_series,training_at,SPECS,valid_prediction
+        from econometrics_panel import validate_panel
+        validate_panel(old["panel"])
+        if fingerprints(old["panel"],old["cross_asset_summary"])!=previous:
+            raise ValueError("Old panel fingerprint mismatch")
+        old_dates=old["panel"]["timestamps"]
+        old_grid={m["asset_id"]:(m,v) for m,v in grid_series(old["panel"],old["cross_asset_summary"])}
+        date_index={d:i for i,d in enumerate(old_dates)}
+        conflicts=set()
+        for row in old["walkforward"]["rows"]:
+            meta,values=old_grid[row["asset_id"]]
+            family,window=row["family"],row["window"]
+            spec=SPECS[family]
+            for fold in row["folds"]:
+                i=date_index[fold["target_date"]]
+                plan=training_at(values,i,window,spec["min_train"])
+                if plan is None:continue
+                j,train=plan
+                if (fold["train_start"],fold["train_end"],fold["train_n"])!=(old_dates[j],old_dates[i-1],len(train)):raise ValueError("Prior fold mismatch")
+                for pred in fold["forecasts"]:
+                    name=pred["name"]
+                    if name not in spec["names"][2:] or pred["reason"] is not None or not valid_prediction(pred["value"],family):continue
+                    key=input_key(family,name,train if family=="RETURN" else train*100)
+                    value=pred["value"]
+                    if key in runtime.prior_predictions and runtime.prior_predictions[key]!=value:
+                        conflicts.add(key)
+                    elif len(runtime.prior_predictions)<MAX_CACHE:runtime.prior_predictions[key]=value
+        for key in conflicts:runtime.prior_predictions.pop(key,None)
         for kind,section in (("models","time_series_models"),("volatility","volatility_models")):
             rows=old[section]["rows"]
             if len({r["asset_id"] for r in rows})!=len(rows):raise ValueError("duplicate cached series")
@@ -204,8 +238,9 @@ def prepare_incremental(panel,cross):
         for r in old["walkforward"]["rows"]:by[r["asset_id"]].append(r)
         for k,rows in by.items():
             if k in eligible and reusable_walk_rows(rows):runtime.reusable[("walkforward",k)]=rows
-    except (KeyError,TypeError,ValueError,AttributeError):
+    except (KeyError,TypeError,ValueError,AttributeError,IndexError):
         runtime.reusable={}
+        runtime.prior_predictions={}
     return metadata
 
 def has_reuse(kind,asset):
@@ -223,3 +258,12 @@ def validate_reuse_metadata(metadata,panel,cross):
     if metadata.get("revision")!="PERF_4_EXACT_SERIES_V1" or metadata.get("source_signature")!=source_signature() or metadata.get("series_fingerprints")!=fingerprints(panel,cross):
         raise ValueError("Invalid private runtime reuse metadata")
     return True
+
+
+def prior_prediction(family,name,train,count=True):
+    runtime=CURRENT.get()
+    if runtime is None or not runtime.prior_predictions:return None
+    key=input_key(family,name,train if family=="RETURN" else train*100)
+    value=runtime.prior_predictions.get(key)
+    if value is not None and count:runtime.reused["walkforward_exact_fit"]+=1
+    return value
