@@ -50,6 +50,9 @@ class Runtime:
         self.prior_predictions={}
         self.reused=defaultdict(int)
         self.parallel_status="DISABLED"
+        self.diagnostic_cache={}
+        self.diagnostic_stats=defaultdict(new_stats)
+        self.diagnostic_parallel_status="DISABLED"
     def put(self,key,value):
         if self.cache_enabled and len(self.cache)<MAX_CACHE:self.cache[key]=deepcopy(value)
     def record_attempt(self,family,name,elapsed,failed,precomputed=False):
@@ -70,7 +73,10 @@ class Runtime:
             rss=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
             peak_rss_mib=round(rss/(1024 if sys.platform!="darwin" else 1024**2),2)
         except (ImportError,AttributeError):peak_rss_mib=None
-        return {"mode":self.mode,"cache_enabled":self.cache_enabled,"workers":self.workers,"parallel_status":self.parallel_status,
+        diagnostic_rows=[]
+        for name,stat in sorted(self.diagnostic_stats.items()):
+            diagnostic_rows.append({"test":name,**{k:v for k,v in stat.items() if k!="times"},"seconds":round(sum(stat["times"]),6)})
+        return {"diagnostics":diagnostic_rows,"diagnostic_parallel_status":self.diagnostic_parallel_status,"mode":self.mode,"cache_enabled":self.cache_enabled,"workers":self.workers,"parallel_status":self.parallel_status,
                 "incremental_enabled":self.incremental,"incremental_rows_reused":dict(self.reused),
                 "peak_parent_rss_mib":peak_rss_mib,"stages":[{"stage":k,"calls":len(v),"seconds":round(sum(v),6)} for k,v in self.stages.items()],
                 "fits":rows}
@@ -86,6 +92,8 @@ class Runtime:
         lines += [f"{r['stage']} | {r['calls']} | {r['seconds']:.3f}" for r in report["stages"]]
         lines += ["","Model | Requests | Duplicate requests | Hits | Fits | Failed fits | Sum fit seconds | P95 seconds","---|---:|---:|---:|---:|---:|---:|---:"]
         lines += [f"{r['model']} | {r['requests']} | {r['duplicates']} | {r['cache_hits']} | {r['attempts']} | {r['failures']} | {r['total_seconds']:.3f} | {r['p95_seconds']}" for r in report["fits"]]
+        lines += ["","Diagnostic parallel: "+self.diagnostic_parallel_status,"","Diagnostic | Requests | Cache hits | Computations | Failures | Sum seconds","---|---:|---:|---:|---:|---:"]
+        lines += [f"{r['test']} | {r['requests']} | {r['cache_hits']} | {r['attempts']} | {r['failures']} | {r['seconds']:.3f}" for r in report["diagnostics"]]
         lines += ["","Fit seconds are summed worker time, not parallel wall time. Nested stage times are not additive. No asset identifiers, input hashes, returns, positions or fitted parameters are logged.",""]
         try:
             with open(path,"a",encoding="utf-8") as out:out.write("\n".join(lines)+"\n")
@@ -267,3 +275,38 @@ def prior_prediction(family,name,train,count=True):
     value=runtime.prior_predictions.get(key)
     if value is not None and count:runtime.reused["walkforward_exact_fit"]+=1
     return value
+
+
+MAX_DIAGNOSTIC_CACHE=4096
+
+def diagnostic_key(name,x,spec):
+    return input_key("DIAGNOSTICS",name,x)+(spec,)
+
+def diagnostic_success(result):
+    return isinstance(result,dict) and result.get("status") in ("RESEARCH_ONLY","NON_STATIONARY")
+
+def diagnostic_store(runtime,key,result,seconds,precomputed=False):
+    stat=runtime.diagnostic_stats[key[1]]
+    stat["attempts"]+=1;stat["times"].append(seconds)
+    stat["precomputed"]+=int(precomputed)
+    success=diagnostic_success(result)
+    stat["failures"]+=int(not success)
+    if success and runtime.cache_enabled and len(runtime.diagnostic_cache)<MAX_DIAGNOSTIC_CACHE:
+        runtime.diagnostic_cache[key]=deepcopy(result)
+
+def diagnostic_cached(name,x,spec,compute):
+    runtime=CURRENT.get()
+    if runtime is None:return compute()
+    stat=runtime.diagnostic_stats[name]
+    stat["requests"]+=1
+    key=diagnostic_key(name,x,spec)
+    if runtime.cache_enabled and key in runtime.diagnostic_cache:
+        stat["cache_hits"]+=1
+        return deepcopy(runtime.diagnostic_cache[key])
+    start=perf_counter()
+    try:result=compute()
+    except BaseException:
+        diagnostic_store(runtime,key,None,perf_counter()-start)
+        raise
+    diagnostic_store(runtime,key,result,perf_counter()-start)
+    return result
