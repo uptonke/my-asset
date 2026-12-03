@@ -1,7 +1,7 @@
 """v4.3.1 shared adjusted benchmark vintage and verified closure diagnostics."""
 import hashlib
 import pandas as pd
-from performance_total_return import adjusted_benchmark_prices,policy_config
+from performance_total_return import load_adjusted_benchmark_market,policy_config,benchmark_series_error
 from performance_calendar import CLOSURE_OVERRIDES,required_session
 from performance_market_data import yahoo_chart
 from performance_twse_recovery import fetch_month,reconcile_closure
@@ -30,21 +30,32 @@ def clean_adjusted_closures(ticker,adjusted,earliest,*,raw_loader,official_loade
         audit.append(row)
     return result,audit
 
-def shared_adjusted_market(earliest):
+def shared_adjusted_market(earliest,*,short_earliest=None):
     cfg=policy_config({})
-    prices,fx=adjusted_benchmark_prices(cfg,earliest)
+    (prices,fx),sources=load_adjusted_benchmark_market(cfg,earliest,short_earliest=short_earliest)
     closure=[]
     for g,symbol in cfg["proxies"].items():
-        if not symbol.endswith(".TW"):continue
+        if not symbol.endswith(".TW") or g not in prices:continue
         def raw():
             p,_,currency=yahoo_chart(symbol,earliest,adjusted=False)
             if currency!="TWD":raise ValueError("Raw benchmark currency mismatch")
             return p
-        prices[g],audit=clean_adjusted_closures(symbol[:-3],prices[g],earliest,raw_loader=raw,official_loader=fetch_month)
-        closure.extend({"bucket":g,"ticker":symbol,**r} for r in audit)
+        try:
+            prices[g],audit=clean_adjusted_closures(symbol[:-3],prices[g],earliest,raw_loader=raw,official_loader=fetch_month)
+            closure.extend({"bucket":g,"ticker":symbol,**r} for r in audit)
+        except Exception as exc:
+            prices.pop(g,None)
+            closure.append({"bucket":g,"ticker":symbol,"status":"REJECTED","reason":benchmark_series_error(exc)})
+            row=next(r for r in sources if r["bucket"]==g)
+            row.update(status="UNAVAILABLE",source=None,quotes=0,first_quote=None,last_quote=None)
+    available=sum(r["status"]=="AVAILABLE" for r in sources)
+    for row in sources:
+        if row["bucket"] in prices:
+            px=prices[row["bucket"]];row.update(quotes=len(px),first_quote=str(px.index[0].date()) if len(px) else None,last_quote=str(px.index[-1].date()) if len(px) else None)
     digest=hashlib.sha256()
     for k,s in sorted({**prices,"USD/TWD":fx}.items()):
         digest.update(k.encode())
         digest.update(s.to_csv(date_format="%Y-%m-%d",float_format="%.17g").encode())
-    return (prices,fx),{"status":"SHARED_SOURCE","source_fingerprint":digest.hexdigest(),
+    return (prices,fx),{"status":"SHARED_SOURCE" if available==len(sources) else "PARTIAL_SOURCE" if available else "SOURCE_UNAVAILABLE","source_fingerprint":digest.hexdigest(),
+                        "source_audit":sources,"requested_start":str(pd.Timestamp(earliest).date()),"available_series":available,"expected_series":len(sources),
                         "closure_audit":closure,"notes":["One adjusted market dataset shared by legacy v2.5 and v4.2/BF. Raw TWSE marks only validate closure; no synthetic adjusted prices."]}
