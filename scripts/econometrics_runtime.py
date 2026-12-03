@@ -129,6 +129,9 @@ def session(mode="NORMAL",cache=True,workers=1,incremental=False,emit=False):
         if deep:deep.disable()
         CURRENT.reset(token)
         if emit:
+            if not runtime.reuse_published and runtime.reused:
+                abandon_current_reuse(runtime)
+                runtime.incremental_status="REUSE_NOT_PUBLISHED"
             runtime.emit()
             if deep:
                 # Only project/library function names, not paths, arguments, or source data.
