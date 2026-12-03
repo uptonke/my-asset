@@ -10,13 +10,14 @@ import pandas as pd
 from scipy.stats import norm
 from statsmodels.tsa.stattools import adfuller,kpss,acf,pacf
 from statsmodels.stats.diagnostic import acorr_ljungbox,het_arch
-from statsmodels.stats.multitest import multipletests
 from econometrics_panel import COLUMNS,validate_panel
+from econometrics_runtime import diagnostic_cached,timed
 
 VERSION="1.1"
 DEFAULT_MIN=52
 DEFAULT_LAGS=(1,2,4,8,12,16,20,24)
 ALPHA=.05
+WHITE_NOISE_Z=float(norm.ppf(.975))
 
 def last_contiguous(rows,field):
     """Latest contiguous observed block, no dropna compression or gap bridging."""
@@ -30,16 +31,19 @@ def last_contiguous(rows,field):
         "trailing_missing":len(vals)-j-1,"start":rows[i]["timestamp"],"end":rows[j]["timestamp"],"contiguous_sample":j-i+1}
 
 def stationarity(x,deterministic):
+    return diagnostic_cached('ADF_KPSS',x,deterministic,lambda:_stationarity(x,deterministic))
+
+def _stationarity(x,deterministic):
     z={"deterministic":deterministic,"sample_size":len(x)}
     try:
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always")
-            a=adfuller(x,maxlag=min(12,len(x)//4),regression=deterministic,autolag="AIC")
+            a=timed("diagnostic.adf",adfuller,x,maxlag=min(12,len(x)//4),regression=deterministic,autolag="AIC")
             z["adf"]={"statistic":float(a[0]),"p_value":float(a[1]),"lag_order":int(a[2]),"effective_sample":int(a[3]),
                       "critical_values":{k:float(v) for k,v in a[4].items()},"aic":float(a[5]),"warnings":[str(t.message)[:180] for t in w]}
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always")
-            k=kpss(x,regression=deterministic,nlags="auto")
+            k=timed("diagnostic.kpss",kpss,x,regression=deterministic,nlags="auto")
             z["kpss"]={"statistic":float(k[0]),"p_value":float(k[1]),"lag_order":int(k[2]),"effective_sample":len(x),
                        "critical_values":{n:float(v) for n,v in k[3].items()},"warnings":[str(t.message)[:180] for t in w],
                        "p_value_table_bound":bool(float(k[1]) in (.01,.1))}
@@ -55,15 +59,32 @@ def stationarity(x,deterministic):
     except Exception as e:z.update(status="DIAGNOSTIC_FAILED",assessment="UNAVAILABLE",reason=str(e)[:180])
     return z
 
+def holm_adjust(p_values):
+    """Equivalent to statsmodels multipletests(method='holm') adjusted p-values.
+
+    Stable hypothesis identities are restored after sorting; no hypothesis
+    family is combined, removed, or modified.
+    """
+    p=np.asarray(p_values,dtype=float)
+    if not p.size:return p.copy()
+    order=np.argsort(p)
+    adjusted=np.minimum(1.,np.maximum.accumulate((len(p)-np.arange(len(p)))*p[order]))
+    result=np.empty_like(adjusted)
+    result[order]=adjusted
+    return result
+
 def holm(rows):
     valid=[r for r in rows if r.get("p_value") is not None and math.isfinite(r["p_value"])]
     if valid:
-        adj=multipletests([r["p_value"] for r in valid],alpha=ALPHA,method="holm")[1]
+        adj=holm_adjust([r["p_value"] for r in valid])
         for r,p in zip(valid,adj):
             r["p_value_holm"]=float(p);r["significant_holm"]=bool(p<ALPHA)
     return rows
 
 def dependence(x,lags):
+    return diagnostic_cached('DEPENDENCE',x,tuple(lags),lambda:_dependence(x,lags))
+
+def _dependence(x,lags):
     """White-noise approximate ACF/PACF p-values, Holm within each family.
     Ljung-Box and ARCH-LM are on mean-centered returns, not fitted model residuals.
     """
@@ -76,17 +97,20 @@ def dependence(x,lags):
     try:
         with warnings.catch_warnings(record=True) as ww:
             warnings.simplefilter("always")
-            ac=acf(v,nlags=max(chosen),fft=False,missing="raise")
-            pc=pacf(v,nlags=max(chosen),method="ywm")
+            ac=timed("diagnostic.acf",acf,v,nlags=max(chosen),fft=False,missing="raise")
+            pc=timed("diagnostic.pacf",pacf,v,nlags=max(chosen),method="ywm")
+            band=WHITE_NOISE_Z/math.sqrt(n)
             for key,arr in (("acf",ac),("pacf",pc)):
-                # Report every lag through the requested maximum, not only sparse test lags.
-                out[key]=holm([{"lag":i,"coefficient":float(arr[i]),"p_value":float(2*norm.sf(abs(arr[i])*math.sqrt(n))),
-                                "white_noise_band":float(norm.ppf(.975)/math.sqrt(n))} for i in range(1,max(chosen)+1)])
-            lb=acorr_ljungbox(v,lags=chosen,model_df=0,return_df=True)
+                # Same scalar test statistic and normal survival function, batched.
+                coeff=np.asarray(arr[1:max(chosen)+1],dtype=float)
+                p_values=2*norm.sf(np.abs(coeff)*math.sqrt(n))
+                out[key]=holm([{"lag":i,"coefficient":float(c),"p_value":float(p),
+                                "white_noise_band":band} for i,(c,p) in enumerate(zip(coeff,p_values),1)])
+            lb=timed("diagnostic.ljung_box",acorr_ljungbox,v,lags=chosen,model_df=0,return_df=True)
             out["ljung_box"]=holm([{"lag":int(i),"statistic":float(r["lb_stat"]),"p_value":float(r["lb_pvalue"])} for i,r in lb.iterrows()])
             lm=[]
             for l in chosen:
-                s,p,_,_=het_arch(v,nlags=l,ddof=0)
+                s,p,_,_=timed("diagnostic.arch_lm",het_arch,v,nlags=l,ddof=0)
                 lm.append({"lag":l,"statistic":float(s),"p_value":float(p)})
             out["arch_lm"]=holm(lm)
             out["warnings"]=[str(t.message)[:180] for t in ww]
@@ -127,7 +151,7 @@ def build_diagnostics(panel,*,min_sample=DEFAULT_MIN,lags=DEFAULT_LAGS):
     by=defaultdict(list)
     for v in panel["rows"]:
         r=dict(zip(COLUMNS,v));by[r["asset_id"]].append(r)
-    results=[]
+    inputs=[]
     for a in panel["assets"]:
         rr=sorted(by[a["asset_id"]],key=lambda r:r["timestamp"]);kind=a["kind"]
         # Raw price and adjusted price are separate. For benchmarks only the
@@ -150,10 +174,11 @@ def build_diagnostics(panel,*,min_sample=DEFAULT_MIN,lags=DEFAULT_LAGS):
             if log and len(x):
                 if np.any(x<=0):x=np.full_like(x,np.nan)
                 else:x=np.log(x)
-            report=diagnose_series(x,is_return=is_return,min_sample=min_sample,lags=lags)
-            results.append({"asset_id":a["asset_id"],"ticker":a["ticker"],"kind":kind,"series":label,"source_field":field,
-                            "sample":sample,"quality":"RETROSPECTIVE_CURRENT_VINTAGE" if kind!="portfolio" else "RECORDED_DIETZ_RETROSPECTIVE",
-                            **report})
+            inputs.append(({"asset_id":a["asset_id"],"ticker":a["ticker"],"kind":kind,"series":label,"source_field":field,
+                            "sample":sample,"quality":"RETROSPECTIVE_CURRENT_VINTAGE" if kind!="portfolio" else "RECORDED_DIETZ_RETROSPECTIVE"},x,is_return))
+    from econometrics_diagnostics_parallel import prewarm_diagnostics
+    timed("diagnostic.parallel_prewarm",prewarm_diagnostics,inputs,min_sample,lags)
+    results=[{**meta,**diagnose_series(x,is_return=is_return,min_sample=min_sample,lags=lags)} for meta,x,is_return in inputs]
     return {"version":VERSION,"revision":"1.1.2","status":"RESEARCH_ONLY" if any(r["status"]=="RESEARCH_ONLY" for r in results) else "PARTIAL" if any(r["status"]=="PARTIAL" for r in results) else "INSUFFICIENT_DATA",
             "research_only":True,"execution_permission":False,"minimum_sample":min_sample,"alpha":ALPHA,"requested_lags":list(lags),
             "series":results,"notes":["Weekly, most recent contiguous block per transform, with trailing missing observations disclosed. No interpolation; actual portfolio uses recorded Dietz returns, not NAV levels distorted by external flows.",
@@ -174,13 +199,17 @@ def validate_diagnostics(value,panel):
     rows=defaultdict(list)
     for row in panel["rows"]:
         r=dict(zip(COLUMNS,row));rows[r["asset_id"]].append(r)
+    for rr in rows.values():rr.sort(key=lambda v:v["timestamp"])
+    bands={}
     for r in value["series"]:
-        x,sample=last_contiguous(sorted(rows[r["asset_id"]],key=lambda v:v["timestamp"]),r["source_field"])
+        x,sample=last_contiguous(rows[r["asset_id"]],r["source_field"])
         if r["sample"]!=sample or r["sample_size"]!=len(x) or r["minimum_required"]!=minimum:
             raise ValueError("Diagnostic sample mismatch")
         dep=r["dependence"]
         if dep is None:continue
         n=len(x)
+        if n<=0:raise ValueError("Invalid dependence sample")
+        band=bands.setdefault(n,WHITE_NOISE_Z/math.sqrt(n))
         chosen=[l for l in lags if l<=min(max(lags),n//5,n//2-1)]
         if dep["sample_size"]!=n or dep["requested_lags"]!=list(lags) or dep["effective_lags"]!=chosen:
             raise ValueError("Diagnostic lag mismatch")
@@ -195,7 +224,7 @@ def validate_diagnostics(value,panel):
                 if a["p_value_holm"]!=b["p_value_holm"] or a["significant_holm"]!=b["significant_holm"]:
                     raise ValueError("Diagnostic Holm mismatch")
                 if family in ("acf","pacf"):
-                    if not math.isfinite(a["coefficient"]) or a["white_noise_band"]!=float(norm.ppf(.975)/math.sqrt(n)):
+                    if not math.isfinite(a["coefficient"]) or a["white_noise_band"]!=band:
                         raise ValueError("Invalid correlation chart")
                 elif not math.isfinite(a["statistic"]):raise ValueError("Invalid test statistic")
     return True
