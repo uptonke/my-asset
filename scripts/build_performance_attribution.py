@@ -20,7 +20,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='econometrics-1.5.3-vol137-storage-v133'
+ENGINE_VERSION='econometrics-1.5.3-vol137-perf4-storage-v133'
 
 
 def number(x):
@@ -731,6 +731,33 @@ def readback_chunks(client,row_id,report_id,parts,detail):
         actual.append(body)
     verify_report_readback({"financial_econometrics":detail},'{"financial_econometrics":'+''.join(actual)+'}')
 
+def read_prior_econometrics(client,row,row_id):
+    """Read only the current authenticated private manifest; never cache in Actions."""
+    try:
+        parent=row.get("performance_attribution")
+        if not isinstance(parent,dict) or parent.get("engine_version")!=ENGINE_VERSION:return None
+        manifest=parent.get("financial_econometrics")
+        if not isinstance(manifest,dict) or manifest.get("detail_format")!="CHUNKED_JSON_V1" or manifest.get("research_only") is not True:return None
+        n=manifest.get("part_count");size=manifest.get("detail_bytes")
+        if type(n) is not int or not 1<=n<=MAX_CHUNKS or type(size) is not int or not 1<=size<=MAX_DETAIL_BYTES:return None
+        rid=str(uuid.UUID(manifest["report_id"]))
+        parts=[]
+        total=0
+        digest=hashlib.sha256()
+        for i in range(n):
+            body=client.rpc("verify_econometrics_chunk_v133",{"p_row_id":row_id,"p_report_id":rid,"p_part_no":i}).execute().data
+            if not isinstance(body,str):return None
+            data=body.encode("utf-8");total+=len(data)
+            if total>size or total>MAX_DETAIL_BYTES:return None
+            digest.update(data);parts.append(body)
+        if total!=size or digest.hexdigest()!=manifest.get("detail_sha256"):return None
+        detail=json.loads("".join(parts))
+        if not isinstance(detail,dict) or detail.get("version")!=manifest.get("version") or detail.get("status")!="RESEARCH_ONLY":return None
+        return detail
+    except Exception:
+        print("ECON_INCREMENTAL_PRIOR_UNAVAILABLE",flush=True)
+        return None
+
 def main():
     if not os.getenv("SUPABASE_SECRET_KEY") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
         os.environ["SUPABASE_SECRET_KEY"]=os.environ["SUPABASE_SERVICE_ROLE_KEY"]
@@ -744,8 +771,12 @@ def main():
             print("PERFORMANCE_ATTRIBUTION_SKIPPED current report is fresh")
             return
         print("PERFORMANCE_ATTRIBUTION_REFRESH", reason)
+    from econometrics_runtime import CURRENT,timed
+    runtime=CURRENT.get()
+    if runtime is not None and runtime.incremental:
+        runtime.prior=timed("private.prior_read",read_prior_econometrics,client,row,int(q.PORTFOLIO_ROW_ID))
     with publish_stage("BUILD_REPORT"):
-        report=build(row)
+        report=timed("private.build_report",build,row)
     # Archive is optional; installation of the private service-only RPC
     # explicitly activates it. Failure never blocks the existing report.
     econ=report.get("financial_econometrics",{})
@@ -761,7 +792,7 @@ def main():
             econ["pit_evidence_audit"]=read_audit(econ["panel"],client)
             econ["summary_markdown"]+="\n- Historical PIT evidence audit: "+econ["pit_evidence_audit"]["audit_status"]+" (certification remains blocked)"
         with publish_stage("VALIDATE_ECONOMETRICS"):
-            validate_report(econ)
+            timed("private.final_validation",validate_report,econ)
     with publish_stage("SERIALIZE_REPORT"):
         report_id=str(uuid.uuid4())
         summary,detail,parts=prepare_chunked_report(report,report_id)
@@ -793,7 +824,9 @@ def main():
 
 
 if __name__=="__main__":
-    try:main()
+    try:
+        from econometrics_runtime import session_from_env
+        with session_from_env():main()
     except Exception:
         print("PERFORMANCE_ATTRIBUTION_BLOCKED: source, validation or database error; check migrations and credentials")
         raise SystemExit(1)
