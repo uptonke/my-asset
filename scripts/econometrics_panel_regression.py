@@ -18,7 +18,7 @@ MODELS=("POOLED_OLS","ENTITY_FE","RANDOM_EFFECTS","TWO_WAY_FE")
 def finite(v):
     return float(v) if math.isfinite(float(v)) else None
 
-def make_sample(panel,cross):
+def make_sample(panel,cross,features=FEATURES):
     ids={a["asset_id"] for a in panel["assets"] if a["kind"]=="asset"
         and a.get("bucket") in ("global_equity","taiwan_equity") and not a.get("fund")}
     ids &= {r["asset_id"] for r in cross["rows"] if not r["duplicate_identity"]}
@@ -31,7 +31,7 @@ def make_sample(panel,cross):
             if (pd.Timestamp(u)-pd.Timestamp(t)).days!=7:continue
             r=rows.get((aid,t));target=rows.get((aid,u))
             if r is None or target is None:continue
-            values=[r[k] for k in FEATURES];y=target["twd_total_return_proxy"]
+            values=[r[k] for k in features];y=target["twd_total_return_proxy"]
             if y is None or any(v is None for v in values):continue
             if not all(math.isfinite(float(v)) for v in [y,*values]) or y<=-1:continue
             records.append((aid,t,u,float(y),*[float(v) for v in values]))
@@ -44,7 +44,7 @@ def make_sample(panel,cross):
         "observations":len(records),"balanced":bool(counts and len(records)==len(counts)*len(target_dates)),
         "target_start":target_dates[0] if target_dates else None,"target_end":target_dates[-1] if target_dates else None,
         "entity_counts":dict(sorted(counts.items())),"sample_sha256":digest}
-    frame=pd.DataFrame(records,columns=["asset_id","feature_date","target_date","y",*FEATURES])
+    frame=pd.DataFrame(records,columns=["asset_id","feature_date","target_date","y",*features])
     if len(frame):
         frame["target_date"]=pd.to_datetime(frame["target_date"])
         frame=frame.set_index(["asset_id","target_date"]).sort_index()
