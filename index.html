@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portfolio Terminal · Econometrics 1.5.6</title>
+    <title>Portfolio Terminal · Econometrics 1.5.9</title>
 
     <link rel="stylesheet" href="assets/css/tailwind-built.css">
 
@@ -74,7 +74,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <h1 class="terminal-brand-name">Portfolio Terminal</h1>
-                        <span class="terminal-version">Econometrics 1.5.6</span>
+                        <span class="terminal-version">Econometrics 1.5.9</span>
                         <i v-if="isDbSyncing" class="fas fa-cloud-upload-alt animate-bounce text-blue-400 text-sm" title="雲端同步中"></i>
                     </div>
                     <p class="terminal-brand-subtitle">PORTFOLIO MANAGEMENT · TWD</p>
@@ -1386,7 +1386,7 @@
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ performanceAttribution?.generated_at || '—' }}</div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
                         <details id="financial-econometrics-v11" class="production-diagnostic policy-console" @toggle="loadEconometricsDetail($event)">
-<summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0.1–1.5.6</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
+<summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0.1–1.5.9</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
 <div v-if="econDisplayReport?.panel" class="research-module-body space-y-3">
 <template v-for="e in [econDisplayReport]" :key="e.version">
 <div class="management-notice">RESEARCH_ONLY｜供應商歷史版本未核證；無正式歷史可投資全集。禁止預測模型晉級、交易訊號及 Optimizer 使用。</div>
@@ -1714,6 +1714,29 @@
 <div v-if="h.status==='RESEARCH_ONLY'" class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>模型</th><th>RMSE %</th><th>MAE %</th><th>OOS R²</th><th>IC</th><th>Rank IC</th></tr></thead><tbody><tr v-for="m in h.scores" :key="m.name"><td>{{ m.name }}</td><td>{{ m.rmse==null?'—':(100*m.rmse).toFixed(3) }}</td><td>{{ m.mae==null?'—':(100*m.mae).toFixed(3) }}</td><td>{{ m.oos_r2_vs_train_mean==null?'—':(100*m.oos_r2_vs_train_mean).toFixed(3)+'%' }}</td><td>{{ m.ic?.toFixed(4) ?? '—' }}</td><td>{{ m.rank_ic?.toFixed(4) ?? '—' }}</td></tr></tbody></table></div>
 </div></div></details>
 </template></template>
+<template v-if="e.oos_extensions"><template v-for="q in [e.oos_extensions]" :key="q.revision">
+<details id="econ-regime-audit" class="policy-history-item"><summary>1.5.6.1｜市場狀態覆蓋稽核｜{{ q.regime_audit.status }}</summary>
+<p class="text-xs">保留原全球股權基準、26週歷史、20%波動率及最低12週門檻；不改用其他基準或填補缺值。</p>
+<div class="text-xs">基準 {{ q.regime_audit.benchmark_ticker || q.regime_audit.benchmark }}｜存在 {{ q.regime_audit.benchmark_present ? '是' : '否' }}｜來源 {{ q.regime_audit.alignment?.status || '—' }}｜原因 {{ q.regime_audit.alignment?.reason || '—' }}｜面板有效報酬 {{ q.regime_audit.valid_return_weeks }}/{{ q.regime_audit.panel_weeks }}｜最長連續 {{ q.regime_audit.longest_contiguous_return_weeks }}週｜已分類 {{ q.regime_audit.classified_origins }}/{{ q.regime_audit.scheduled_origins }}</div>
+<div v-for="(n,k) in q.regime_audit.reason_counts" :key="k" class="text-xs">{{ k }}：{{ n }}週</div>
+<div v-for="g in q.regime_audit.groups" :key="g.name" class="text-xs">{{ g.name }}｜分類 {{ g.origins }}｜可評分 {{ g.scorable_origins }}</div>
+<details><summary>逐週缺值來源</summary><div v-for="o in q.regime_audit.origins" :key="o.date" class="policy-history-item text-xs">{{ o.date }}｜{{ o.regime }}｜{{ o.reason }}｜有效 {{ o.valid_weeks }}/{{ o.window_weeks }}｜匹配 {{ o.matched_entities }}
+<div v-for="m in o.missing" :key="m.date">{{ m.date }}｜{{ m.reason }}｜{{ m.quality || '—' }}｜{{ m.panel_reason || '—' }}</div></div></details></details>
+<details id="econ-oos-ablation" class="policy-history-item"><summary>1.5.7｜OOS Feature Ablation｜{{ q.ablation.status }}</summary>
+<p class="text-xs">1.5.5 同一訓練樣本與成熟規則；每次刪除一項特徵，其餘規格不變。所有模型及期間共用評分交集。刪除版減完整版 MSE 為正，代表原特徵有幫助；27項 Holm 修正。事後研究，不用於自動選模。</p>
+<div v-for="h in q.ablation.horizons" :key="h.weeks" class="policy-history-item text-xs"><strong>{{ h.weeks }}週｜{{ h.status }}｜共同週 {{ h.matched_origins }}｜共同觀測 {{ h.matched_observations }}</strong>
+<div v-for="m in h.models" :key="m.name"><strong>{{ m.name }}</strong><div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>規格</th><th>RMSE %</th><th>OOS R²</th><th>Rank IC</th><th>刪除減完整 MSE pp²</th><th>p</th><th>Holm p</th></tr></thead><tbody><tr v-for="v in m.variants" :key="v.name"><td>{{ v.name }}</td><td>{{ v.rmse==null?'—':(100*v.rmse).toFixed(3) }}</td><td>{{ v.oos_r2_vs_train_mean==null?'—':(100*v.oos_r2_vs_train_mean).toFixed(3)+'%' }}</td><td>{{ v.rank_ic?.toFixed(4) ?? '—' }}</td><td>{{ v.test?.coefficient==null?'—':(10000*v.test.coefficient).toPrecision(5) }}</td><td>{{ v.test?.p_value?.toPrecision(4) ?? '—' }}</td><td>{{ v.test?.p_value_holm?.toPrecision(4) ?? '—' }}</td></tr></tbody></table></div></div></div>
+<details><summary>逐折訓練與共同覆蓋</summary><div v-for="f in q.ablation.folds" :key="f.fit_origin" class="text-xs">{{ f.fit_origin }}｜{{ f.train_dates }}週｜{{ f.train_rows }}列｜<span v-for="v in f.variants" :key="v.name">{{ v.name }} {{ v.models.map(m=>m.name+':'+m.status).join(' / ') }}；</span></div><div v-for="w in q.ablation.weekly" :key="w.date" class="text-xs">{{ w.date }}｜共同匹配 {{ w.matched_entities }}/{{ w.predicted_entities }}</div></details></details>
+<details id="econ-oos-ranking" class="policy-history-item"><summary>1.5.8｜OOS Rank IC & Portfolio Sort｜{{ q.ranking.status }}</summary>
+<p class="text-xs">原 1.5.5 預測；先按預測排序形成高低四分位，再配對標籤。邊界同值全納入；組別重疊或組員標籤缺失則停止該週報酬差。不換股、不反轉訊號。共同日期 HAC／Holm 27項；固定非重疊起點敏感性僅描述。毛報酬差非可交易策略或 Alpha。</p>
+<div v-for="h in q.ranking.horizons" :key="h.weeks" class="policy-history-item text-xs"><strong>{{ h.weeks }}週｜{{ h.status }}</strong><div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>模型</th><th>統計</th><th>n</th><th>平均</th><th>HAC p</th><th>Holm p</th><th>非重疊 n／平均</th></tr></thead><tbody v-for="m in h.models" :key="m.name"><tr v-for="k in ['ic','rank_ic','spread']" :key="k"><td>{{ m.name }}</td><td>{{ k==='spread'?'Gross spread %':k }}</td><td>{{ m[k].n }}</td><td>{{ m[k].mean==null?'—':(m[k].mean*(k==='spread'?100:1)).toFixed(4) }}</td><td>{{ m[k].test.p_value?.toPrecision(4) ?? '—' }}</td><td>{{ m[k].test.p_value_holm?.toPrecision(4) ?? '—' }}</td><td>{{ m[k].nonoverlap_n }}／{{ m[k].nonoverlap_mean==null?'—':(m[k].nonoverlap_mean*(k==='spread'?100:1)).toFixed(4) }}</td></tr></tbody></table></div></div>
+<details><summary>逐週排序及組別稽核</summary><details v-for="w in q.ranking.weekly" :key="w.date"><summary>{{ w.date }}｜匹配 {{ w.matched_entities }}/{{ w.predicted_entities }}</summary><div v-for="h in w.horizons" :key="h.weeks"><div v-for="m in h.models" :key="m.name" class="text-xs">{{ h.weeks }}週｜{{ m.name }}｜{{ m.reason }}｜IC {{ m.ic?.toFixed(4) ?? '—' }}｜Rank IC {{ m.rank_ic?.toFixed(4) ?? '—' }}｜Spread {{ m.spread==null?'—':(100*m.spread).toFixed(3)+'%' }}<div>高組 {{ m.high_ids.join('、') || '—' }}</div><div>低組 {{ m.low_ids.join('、') || '—' }}</div></div></div></details></details></details>
+<details id="econ-coefficient-stability" class="policy-history-item"><summary>1.5.9｜Coefficient Stability & Structural Break｜{{ q.stability.status }}</summary>
+<p class="text-xs">三模型各折斜率漂移（共享訓練資料，僅描述）；最後一折成熟訓練期間的固定日曆中點，前段排除跨界12週標籤，Fama–MacBeth 平均斜率向量聯合 Wald。每段至少26個有效週；真實日曆 HAC、正定限制矩陣、3項 Holm 修正，不搜尋最佳斷點。</p>
+<div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>模型</th><th>週</th><th>特徵</th><th>折</th><th>初／末</th><th>最小／最大</th><th>標準差</th><th>變號次數</th></tr></thead><tbody><tr v-for="r in q.stability.fold_coefficients" :key="r.model+r.weeks+r.feature"><td>{{ r.model }}</td><td>{{ r.weeks }}</td><td>{{ r.feature }}</td><td>{{ r.n }}</td><td>{{ r.first?.toPrecision(5) ?? '—' }}／{{ r.last?.toPrecision(5) ?? '—' }}</td><td>{{ r.min?.toPrecision(5) ?? '—' }}／{{ r.max?.toPrecision(5) ?? '—' }}</td><td>{{ r.std?.toPrecision(5) ?? '—' }}</td><td>{{ r.sign_changes }}</td></tr></tbody></table></div>
+<div v-for="b in q.stability.break_tests" :key="b.weeks" class="policy-history-item text-xs"><strong>{{ b.weeks }}週｜{{ b.status }}｜中點 {{ b.split_date || '—' }}｜前／後 {{ b.early_dates }}/{{ b.late_dates }}週｜排除 {{ b.purged_dates }}</strong><div>χ² {{ b.statistic?.toFixed(4) ?? '—' }}｜df {{ b.df }}｜p {{ b.p_value?.toPrecision(4) ?? '—' }}｜Holm p {{ b.p_value_holm?.toPrecision(4) ?? '—' }}</div><div v-if="b.difference">後減前斜率：{{ b.difference.map(x=>x.toPrecision(5)).join('／') }}</div></div>
+<details><summary>逐折係數</summary><details v-for="r in q.stability.fold_coefficients" :key="r.model+r.weeks+r.feature"><summary>{{ r.model }}｜{{ r.weeks }}週｜{{ r.feature }}</summary><div v-for="v in r.series" :key="v.date" class="text-xs">{{ v.date }}｜{{ v.coefficient.toPrecision(6) }}</div></details></details>
+</details></template></template>
 <h4>研究治理</h4>
 <div class="text-xs">核證 PIT 訓練列 {{ e.governance.historical_pit_training_rows }}｜{{ e.governance.approval_status }}｜預測權限 {{ e.governance.forecast_permission ? 'ENABLED' : 'BLOCKED' }}</div>
 <div v-for="reason in e.governance.blocking_reasons" :key="reason" class="text-xs text-amber-300">{{ reason }}</div>
