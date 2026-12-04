@@ -29,7 +29,7 @@ begin
   boundary := (p_origin::timestamp + interval '23 hours 59 minutes 59 seconds') at time zone 'Asia/Taipei';
   parsed := p_payload::jsonb;
   if p_observed_at is null or p_observed_at<boundary or p_observed_at>stamp
-     or stamp>=boundary+interval '7 days' or p_observed_at<stamp-interval '24 hours'
+     or stamp>=boundary+interval '1 day' or p_observed_at<stamp-interval '24 hours'
      or p_sha256 is null or encode(sha256(convert_to(p_payload,'UTF8')),'hex') is distinct from p_sha256
      or parsed->>'protocol' is distinct from 'PANEL_FIXED_COEFFICIENTS_1520_V1'
      or parsed->>'research_only' is distinct from 'true'
