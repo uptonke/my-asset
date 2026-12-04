@@ -119,8 +119,8 @@ def predictions(fit,eligible,aid,values,feature_indices=None):
             arr(x@fit["within"]+fit["effects"][eligible.index(aid)] if fit["within"] is not None else None),
             arr(z@fit["fmb"] if fit["fmb"] is not None else None)]
 
-def run_protocol(name,dates,features,labels,regimes):
-    count=HOLDOUT if name=="FIXED_HOLDOUT" else WALK
+def run_protocol(name,dates,features,labels,regimes,*,count_override=None):
+    count=count_override if count_override is not None else HOLDOUT if name=="FIXED_HOLDOUT" else WALK
     end=max(0,len(dates)-MAX_H);start=max(0,end-count)
     size=count if name=="FIXED_HOLDOUT" else BLOCK
     folds=[]

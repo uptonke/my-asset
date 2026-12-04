@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portfolio Terminal · Econometrics 1.5.9</title>
+    <title>Portfolio Terminal · Econometrics 1.5.10</title>
 
     <link rel="stylesheet" href="assets/css/tailwind-built.css">
 
@@ -74,7 +74,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <h1 class="terminal-brand-name">Portfolio Terminal</h1>
-                        <span class="terminal-version">Econometrics 1.5.9</span>
+                        <span class="terminal-version">Econometrics 1.5.10</span>
                         <i v-if="isDbSyncing" class="fas fa-cloud-upload-alt animate-bounce text-blue-400 text-sm" title="雲端同步中"></i>
                     </div>
                     <p class="terminal-brand-subtitle">PORTFOLIO MANAGEMENT · TWD</p>
@@ -1387,7 +1387,7 @@
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ performanceAttribution?.generated_at || '—' }}</div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
                         <details id="financial-econometrics-v11" class="production-diagnostic policy-console" @toggle="loadEconometricsDetail($event)">
-<summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0.1–1.5.9</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
+<summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0.1–1.5.10</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
 <div v-if="econDisplayReport?.panel" class="research-module-body space-y-3">
 <template v-for="e in [econDisplayReport]" :key="e.version">
 <div class="management-notice">RESEARCH_ONLY｜供應商歷史版本未核證；無正式歷史可投資全集。禁止預測模型晉級、交易訊號及 Optimizer 使用。</div>
@@ -1769,6 +1769,28 @@
 <div class="text-xs">52週市場 Beta 有效資產列 {{ r.market_beta_rows }}｜1.4.3 {{ r.panel_robustness_status }}｜1.4.7 Proxy Alpha 可估計 {{ r.proxy_alpha_available }}/{{ r.proxy_alpha_expected }}</div>
 <p class="text-xs">沿用原市場分類與匹配門檻；可分類不等於模型表現通過。核證 PIT 及正式預測權限仍封鎖。</p>
 </template></details>
+<template v-if="e.calendar_economic"><template v-for="c in [e.calendar_economic]" :key="c.revision">
+<details class="policy-history-item" id="econ-calendar-validation"><summary>1.0.8｜歷史交易日曆驗證｜{{ c.calendar.status }}</summary>
+<p class="text-xs">2023年春節休市已依公開證據覆寫；仍要求正確交易日報價，不合成價格。此為特定日期修正，不是所有歷史日曆的完整核證。</p>
+<div class="text-xs">受影響週標記匹配 {{ c.calendar.matched_marks }}/{{ c.calendar.affected_marks.length }}</div>
+<div v-for="r in c.calendar.affected_marks" :key="r.ticker+r.week" class="text-xs">{{ r.ticker }}｜{{ r.week }}｜套件 {{ r.package_session }}｜應有 {{ r.expected_session }}｜實際 {{ r.observed_mark || '—' }}｜{{ r.status }}｜{{ r.reason || '—' }}</div>
+<details><summary>休市證據</summary><div v-for="r in c.calendar.corrections" :key="r.closure_date" class="text-xs">{{ r.calendar }}｜{{ r.closure_date }}｜最後交易日 {{ r.expected_session }}｜<a :href="r.evidence" target="_blank" rel="noopener noreferrer">來源</a></div></details></details>
+<details class="policy-history-item" id="econ-inception-coverage"><summary>1.0.9｜成立日調整覆蓋診斷｜{{ c.inception.status }}</summary>
+<p class="text-xs">保留1.0.7原始分母；只從診斷分母排除有發行商成立日證據的缺失邊界，不從第一筆報價推定成立日。</p>
+<div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>基準</th><th>原始</th><th>成立前</th><th>有效／合格</th><th>未解缺失</th><th>狀態</th></tr></thead><tbody><tr v-for="r in c.inception.series" :key="r.ticker"><td>{{ r.ticker }}</td><td>{{ r.raw_expected }}</td><td>{{ r.pre_inception }}</td><td>{{ r.valid }}/{{ r.eligible_expected }}</td><td>{{ r.unresolved }}</td><td>{{ r.status }}</td></tr></tbody></table></div>
+<details v-for="r in c.inception.series" :key="r.ticker"><summary>{{ r.ticker }}｜{{ r.inception?.date || '無成立日證據' }}</summary><a v-if="r.inception" :href="r.inception.evidence" target="_blank" rel="noopener noreferrer">發行商資料</a><div v-for="m in r.missing" :key="m.date" class="text-xs">{{ m.date }}｜{{ m.classification }}｜{{ m.original_reason }}</div></details></details>
+<details class="policy-history-item" id="econ-extended-regime"><summary>1.5.6.3｜延伸市場狀態 OOS｜{{ c.extended_regime.status }}</summary>
+<p class="text-xs">固定最近104個成熟起始週，保留原52週及較早獨立日期子集；每4週重新估計，同一訓練成熟規則、26週狀態窗、20%門檻。每組至少12週；歷史樣本仍非核證 PIT，較早子集非獨立確認。</p>
+<div class="text-xs">延伸起始週 {{ c.extended_regime.extended_origins }}｜有效估計折 {{ c.extended_regime.valid_folds }}/{{ c.extended_regime.scheduled_folds }}</div>
+<details v-for="s in c.extended_regime.scopes" :key="s.name"><summary>{{ s.name }}｜{{ s.status }}｜{{ s.scheduled_origins }}週｜{{ s.first || '—' }} ～ {{ s.last || '—' }}</summary>
+<div v-for="g in s.groups" :key="g.name" class="policy-history-item text-xs"><strong>{{ g.name }}｜{{ g.status }}｜排定 {{ g.scheduled_origins }}</strong><div v-for="h in g.horizons" :key="h.weeks"><div>{{ h.weeks }}週｜匹配 {{ h.matched_origins }}/{{ h.scheduled_origins }}</div><div v-if="h.status==='RESEARCH_ONLY'" class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>模型</th><th>RMSE %</th><th>MAE %</th><th>OOS R²</th><th>Rank IC</th></tr></thead><tbody><tr v-for="m in h.scores" :key="m.name"><td>{{ m.name }}</td><td>{{ m.rmse==null?'—':(100*m.rmse).toFixed(3) }}</td><td>{{ m.mae==null?'—':(100*m.mae).toFixed(3) }}</td><td>{{ m.oos_r2_vs_train_mean==null?'—':(100*m.oos_r2_vs_train_mean).toFixed(3)+'%' }}</td><td>{{ m.rank_ic?.toFixed(4) ?? '—' }}</td></tr></tbody></table></div></div></div></details>
+<details><summary>逐折成熟日</summary><div v-for="f in c.extended_regime.folds" :key="f.fit_origin" class="text-xs">{{ f.fit_origin }}｜{{ f.status }}｜訓練 {{ f.train_dates }}週｜最後標籤 {{ f.last_train_label_end || '—' }}｜成熟截止 {{ f.label_cutoff || '—' }}</div></details></details>
+<details class="policy-history-item" id="econ-cost-sort"><summary>1.5.10｜含成本排序回測｜{{ c.sort_backtest.status }}</summary>
+<p class="text-xs">原52週預測、固定非重疊起點；延後1週以週標記假設買入，持有1／4／12週，期末全部賣出。高四分位多頭 vs 同預測全集等權；每邊10／25／50bp，合成摩擦敏感性，非實際成交或稅費。缺失任何共同標的持有期報酬即阻擋該區塊。至少4個有效區塊才報描述性均值；不年化、不提供顯著性，僅全區塊連續才連乘。</p>
+<div v-for="h in c.sort_backtest.horizons" :key="h.weeks" class="policy-history-item text-xs"><strong>{{ h.weeks }}週｜{{ h.status }}｜有效 {{ h.matched_blocks }}/{{ h.scheduled_blocks }}</strong><div v-for="(n,k) in h.reason_counts" :key="k">{{ k }}：{{ n }}</div>
+<div v-for="z in h.scenarios" :key="z.bps_per_side"><strong>單邊 {{ z.bps_per_side }}bp</strong><div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>模型</th><th>n</th><th>平均毛報酬 %</th><th>平均淨報酬 %</th><th>平均淨超額 pp</th><th>連乘淨報酬 %</th></tr></thead><tbody><tr v-for="m in z.metrics" :key="m.model"><td>{{ m.model }}</td><td>{{ m.n }}</td><td>{{ m.mean_gross==null?'—':(100*m.mean_gross).toFixed(3) }}</td><td>{{ m.mean_net==null?'—':(100*m.mean_net).toFixed(3) }}</td><td>{{ m.mean_excess==null?'—':(100*m.mean_excess).toFixed(3) }}</td><td>{{ m.linked_net==null?'—':(100*m.linked_net).toFixed(3) }}</td></tr></tbody></table></div></div>
+<details><summary>逐區塊成員及報酬</summary><details v-for="b in h.blocks" :key="b.origin"><summary>{{ b.origin }}｜{{ b.entry || '—' }} ～ {{ b.exit || '—' }}｜{{ b.status }}｜候選 {{ b.eligible }}</summary><div v-for="(ids,name) in b.groups" :key="name">{{ name }}｜{{ ids.join('、') }}</div><div v-for="(r,k) in b.gross || {}" :key="k">{{ k }}｜毛報酬 {{ (100*r).toFixed(3) }}%</div></details></details></div></details>
+</template></template>
 <h4>研究治理</h4>
 <div class="text-xs">核證 PIT 訓練列 {{ e.governance.historical_pit_training_rows }}｜{{ e.governance.approval_status }}｜預測權限 {{ e.governance.forecast_permission ? 'ENABLED' : 'BLOCKED' }}</div>
 <div v-for="reason in e.governance.blocking_reasons" :key="reason" class="text-xs text-amber-300">{{ reason }}</div>
