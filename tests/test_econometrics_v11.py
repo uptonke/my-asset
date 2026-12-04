@@ -1643,7 +1643,7 @@ class RiskEconomicTests(unittest.TestCase):
         self.assertEqual([s["origins"] for s in out["regime"]["scopes"]],[52,104])
         for scope in out["regime"]["scopes"]:
             for h in scope["horizons"]:
-                self.assertEqual(sum(g["scheduled_blocks"] for g in h["groups"]),math.ceil(scope["origins"]/h["weeks"]))
+                self.assertEqual(sum(g["scheduled_blocks"] for g in h["groups"]),(scope["origins"]+h["weeks"]-1)//h["weeks"])
                 for g in h["groups"]:
                     if g["status"]=="RESEARCH_ONLY":self.assertGreaterEqual(g["matched_blocks"],12)
                     else:self.assertEqual(g["models"],[])
