@@ -1468,4 +1468,95 @@ class CalendarEconomicTests(unittest.TestCase):
         self.assertIsNone(after["gross"])
         self.assertEqual(after["net"],[])
 
+
+
+class EconomicExtensionsTests(unittest.TestCase):
+    def fixture(self):
+        dates=pd.date_range("2023-01-07",periods=70,freq="W-SAT").strftime("%Y-%m-%d").tolist()
+        assets=[{"asset_id":f"asset:{i}","ticker":str(i),"kind":"asset","bucket":"global_equity" if i<6 else "taiwan_equity","currency":"USD" if i<6 else "TWD"} for i in range(12)]
+        assets.extend([{"asset_id":"benchmark:global_equity","ticker":"VT","kind":"benchmark","bucket":"global_equity","currency":"USD"},
+                       {"asset_id":"benchmark:taiwan_equity","ticker":"0050.TW","kind":"benchmark","bucket":"taiwan_equity","currency":"TWD"}])
+        rows=[];origins=[]
+        for t,d in enumerate(dates):
+            for j,a in enumerate(assets):
+                r=dict.fromkeys(COLUMNS)
+                r.update(asset_id=a["asset_id"],timestamp=d,twd_total_return_proxy=float(.002+.0002*j+.007*np.sin(t*.7+j*.31)),
+                         market_beta_52w=1.+j*.02,realized_vol_annual_26w=.2+j*.01,momentum_1m=.01*j,momentum_3m=.02*j)
+                rows.append([r[k] for k in COLUMNS])
+            if t<52:
+                pred=[]
+                for j,a in enumerate(assets[:12]):
+                    x=float(((j+t//4)%12)/1000)
+                    pred.append({"asset_id":a["asset_id"],"predictions":[[0.]*3,[.002]*3,[x]*3,[x+.0001*j]*3,[x-.0001*j]*3],"actual":[.01]*3})
+                origins.append({"feature_date":d,"rows":pred})
+        return {"timestamps":dates,"assets":assets,"rows":rows},{"walkforward":{"folds":[{"origins":origins}]}}
+
+    def test_self_financing_and_no_unnecessary_trades(self):
+        from econometrics_economic_extensions import rebalance
+        holdings,buy,sell,fee=rebalance({},1.,{"a":.5,"b":.5},.0025)
+        self.assertAlmostEqual(sum(holdings.values()),1/1.0025)
+        self.assertAlmostEqual(buy+fee,1.)
+        self.assertEqual(sell,0.)
+        wealth=sum(holdings.values())
+        same,buy,sell,fee=rebalance(holdings,wealth,{"a":.5,"b":.5},.0025)
+        self.assertAlmostEqual(buy+sell+fee,0.,places=12)
+        moved,buy,sell,fee=rebalance(same,wealth,{"b":1.},.0025)
+        self.assertAlmostEqual(sum(moved.values())+fee,wealth)
+        self.assertAlmostEqual(fee,.0025*(buy+sell))
+        self.assertAlmostEqual(sell,same["a"])
+
+    def test_common_paths_risk_alpha_and_grid(self):
+        from econometrics_economic_extensions import build_economic_extensions,validate_economic_extensions
+        panel,oos=self.fixture()
+        out=build_economic_extensions(panel,oos)
+        self.assertTrue(validate_economic_extensions(json.loads(json.dumps(out,allow_nan=False)),panel,oos))
+        self.assertEqual([h["weeks"] for h in out["turnover"]["horizons"]],[1,4,12])
+        self.assertEqual([h["holding_weeks"] for h in out["turnover"]["horizons"]],[52,52,60])
+        empty=build_economic_extensions(panel,{"walkforward":{"folds":[]}})
+        self.assertEqual([h["weeks"] for h in empty["turnover"]["horizons"]],[1,4,12])
+        self.assertEqual([h["holding_weeks"] for h in empty["turnover"]["horizons"]],[0,0,0])
+        self.assertTrue(all(h["status"]=="INSUFFICIENT_DATA" for h in empty["turnover"]["horizons"]))
+        self.assertEqual([h["completed_blocks"] for h in out["turnover"]["horizons"]],[52,13,5])
+        self.assertEqual([h["complete_scenarios"] for h in out["sensitivity"]["horizons"]],[18]*3)
+        for h in out["turnover"]["horizons"]:
+            names={m["name"]:m for m in h["models"]}
+            self.assertEqual(len(names),6)
+            self.assertEqual(names["VT"]["internal_two_way_turnover"],0.)
+            self.assertEqual(names["BUY_HOLD"]["rebalance_count"],0)
+            for m in names.values():
+                self.assertAlmostEqual(np.prod([1+w["return"] for w in m["path"]])-1,m["net_return"])
+                self.assertTrue(all(abs(w["residual"])<1e-10 for w in m["path"]))
+                self.assertAlmostEqual(m["internal_one_way_turnover"]*2,m["internal_two_way_turnover"])
+            self.assertEqual(len(names["VT"]["path"]),h["weeks"]*h["completed_blocks"])
+        for h in out["relative"]["horizons"]:
+            self.assertEqual(len(h["scenarios"]),3)
+            for a,b in zip(h["scenarios"],h["scenarios"][1:]):
+                self.assertTrue(all(x["net_return"]>=y["net_return"] for x,y in zip(a["models"],b["models"])))
+        for h in out["risk"]["horizons"]:
+            self.assertEqual(len(h["models"]),18)
+            same=next(m for m in h["models"] if m["name"]==m["benchmark"]=="VT")
+            self.assertEqual(same["tracking_error"],0.)
+            self.assertIsNone(same["information_ratio"])
+            self.assertLessEqual(same["max_drawdown"],0.)
+        for h in out["attribution"]["horizons"]:
+            for m in h["models"]:
+                self.assertAlmostEqual(m["mean_active"],sum(m["bucket_contributions"].values())+m["friction_contribution"])
+                self.assertLess(abs(m["reconciliation"]),1e-10)
+                self.assertTrue(all(abs(sum(e["bucket_weights"].values())-1.)<1e-10 for e in m["exposures"]))
+        forged=copy.deepcopy(out);forged["turnover"]["horizons"][0]["models"][0]["net_return"]+=.01
+        with self.assertRaises(ValueError):validate_economic_extensions(forged,panel,oos)
+
+    def test_future_gap_blocks_common_path_without_reselecting(self):
+        from econometrics_economic_extensions import inputs,schedule,simulate
+        panel,oos=self.fixture()
+        dates,rows,meta,origins=inputs(panel,oos)
+        plans=schedule(dates,origins,4,1,25)
+        a=next(iter(plans[0]["targets"]["POOLED_OLS"]))
+        rows[(a,dates[plans[0]["entry_i"]+1])]["twd_total_return_proxy"]=None
+        self.assertEqual(plans,schedule(dates,origins,4,1,25))
+        out=simulate(dates,rows,meta,plans,25,detail=True)
+        self.assertEqual(out["status"],"INSUFFICIENT_DATA")
+        self.assertEqual(out["reason"],"MISSING_COMMON_HOLDING_RETURN")
+        self.assertEqual(out["models"],[])
+
 if __name__=="__main__":unittest.main()
