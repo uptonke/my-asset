@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portfolio Terminal · Econometrics 1.5.10</title>
+    <title>Portfolio Terminal · Econometrics 1.5.15</title>
 
     <link rel="stylesheet" href="assets/css/tailwind-built.css">
 
@@ -74,7 +74,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <h1 class="terminal-brand-name">Portfolio Terminal</h1>
-                        <span class="terminal-version">Econometrics 1.5.10</span>
+                        <span class="terminal-version">Econometrics 1.5.15</span>
                         <i v-if="isDbSyncing" class="fas fa-cloud-upload-alt animate-bounce text-blue-400 text-sm" title="雲端同步中"></i>
                     </div>
                     <p class="terminal-brand-subtitle">PORTFOLIO MANAGEMENT · TWD</p>
@@ -1387,7 +1387,7 @@
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ performanceAttribution?.generated_at || '—' }}</div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
                         <details id="financial-econometrics-v11" class="production-diagnostic policy-console" @toggle="loadEconometricsDetail($event)">
-<summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0.1–1.5.10</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
+<summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0.1–1.5.15</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
 <div v-if="econDisplayReport?.panel" class="research-module-body space-y-3">
 <template v-for="e in [econDisplayReport]" :key="e.version">
 <div class="management-notice">RESEARCH_ONLY｜供應商歷史版本未核證；無正式歷史可投資全集。禁止預測模型晉級、交易訊號及 Optimizer 使用。</div>
@@ -1790,6 +1790,33 @@
 <div v-for="h in c.sort_backtest.horizons" :key="h.weeks" class="policy-history-item text-xs"><strong>{{ h.weeks }}週｜{{ h.status }}｜有效 {{ h.matched_blocks }}/{{ h.scheduled_blocks }}</strong><div v-for="(n,k) in h.reason_counts" :key="k">{{ k }}：{{ n }}</div>
 <div v-for="z in h.scenarios" :key="z.bps_per_side"><strong>單邊 {{ z.bps_per_side }}bp</strong><div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>模型</th><th>n</th><th>平均毛報酬 %</th><th>平均淨報酬 %</th><th>平均淨超額 pp</th><th>連乘淨報酬 %</th></tr></thead><tbody><tr v-for="m in z.metrics" :key="m.model"><td>{{ m.model }}</td><td>{{ m.n }}</td><td>{{ m.mean_gross==null?'—':(100*m.mean_gross).toFixed(3) }}</td><td>{{ m.mean_net==null?'—':(100*m.mean_net).toFixed(3) }}</td><td>{{ m.mean_excess==null?'—':(100*m.mean_excess).toFixed(3) }}</td><td>{{ m.linked_net==null?'—':(100*m.linked_net).toFixed(3) }}</td></tr></tbody></table></div></div>
 <details><summary>逐區塊成員及報酬</summary><details v-for="b in h.blocks" :key="b.origin"><summary>{{ b.origin }}｜{{ b.entry || '—' }} ～ {{ b.exit || '—' }}｜{{ b.status }}｜候選 {{ b.eligible }}</summary><div v-for="(ids,name) in b.groups" :key="name">{{ name }}｜{{ ids.join('、') }}</div><div v-for="(r,k) in b.gross || {}" :key="k">{{ k }}｜毛報酬 {{ (100*r).toFixed(3) }}%</div></details></details></div></details>
+</template></template>
+<template v-if="e.economic_extensions"><template v-for="q in [e.economic_extensions]" :key="q.revision">
+<details class="policy-history-item" id="econ-turnover-aware"><summary>1.5.11｜Turnover-aware Portfolio Backtest｜{{ q.turnover.status }}</summary>
+<p class="text-xs">主要規格單邊25bp、延後1週、高四分位。依漂移後持倉及扣費後目標金額求自籌資金交易；首期買入及期末清倉納入。內部單向換手為雙向成交額的一半除以交易前NAV後加總，不是實際帳戶換手。</p>
+<div v-for="h in q.turnover.horizons" :key="h.weeks" class="policy-history-item text-xs"><strong>{{ h.weeks }}週｜{{ h.status }}｜{{ h.completed_blocks }}/{{ h.scheduled_blocks }}區塊｜{{ h.weeks===1?'每週':'每'+h.weeks+'週' }}｜{{ h.first_entry || '—' }} ～ {{ h.last_exit || '—' }}</strong><div>{{ h.reason }}｜{{ h.blocked_date || h.blocked_origin || '' }}</div>
+<div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>模型</th><th>淨報酬 %</th><th>內部單向換手 %</th><th>內部雙向換手 %</th><th>總買／賣 %</th><th>累計費用／初始資本 %</th><th>內部交易次數</th></tr></thead><tbody><tr v-for="m in h.models" :key="m.name"><td>{{ m.name }}</td><td>{{ (100*m.net_return).toFixed(3) }}</td><td>{{ (100*m.internal_one_way_turnover).toFixed(2) }}</td><td>{{ (100*m.internal_two_way_turnover).toFixed(2) }}</td><td>{{ (100*m.buy_notional_sum).toFixed(2) }}/{{ (100*m.sell_notional_sum).toFixed(2) }}</td><td>{{ (100*m.fee_initial_capital).toFixed(3) }}</td><td>{{ m.rebalance_count }}</td></tr></tbody></table></div>
+<details><summary>逐週淨值、成交額與費用核對</summary><details v-for="m in h.models" :key="m.name"><summary>{{ m.name }}</summary><div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>日期</th><th>事件</th><th>買入 %</th><th>賣出 %</th><th>費用／交易前NAV %</th></tr></thead><tbody><tr v-for="(t,i) in m.trades" :key="i"><td>{{ t.date }}</td><td>{{ t.kind }}</td><td>{{ (100*t.buy).toFixed(3) }}</td><td>{{ (100*t.sell).toFixed(3) }}</td><td>{{ (100*t.fee).toFixed(4) }}</td></tr></tbody></table></div><div v-for="w in m.path" :key="w.date">{{ w.date }}｜NAV {{ w.nav.toFixed(5) }}｜{{ (100*w.return).toFixed(3) }}%｜核對 {{ w.residual.toExponential(2) }}</div></details></details></div></details>
+<details class="policy-history-item" id="econ-relative"><summary>1.5.12｜Benchmark-relative Backtest｜{{ q.relative.status }}</summary>
+<p class="text-xs">同一期間：候選全集等權再平衡、起始全集買入持有（不事後換股）、VT 買入持有。均含首次／末次交易成本，缺任何共同持有報酬即不計整條路徑。累積差額非 Alpha。</p>
+<div v-for="h in q.relative.horizons" :key="h.weeks" class="policy-history-item text-xs"><strong>{{ h.weeks }}週｜{{ h.first_entry || '—' }} ～ {{ h.last_exit || '—' }}</strong><div v-for="z in h.scenarios" :key="z.bps_per_side"><strong>單邊 {{ z.bps_per_side }}bp｜{{ z.status }}｜{{ z.reason }}</strong>
+<div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>模型</th><th>累積淨報酬 %</th><th>差額 vs 等權 pp</th><th>vs Buy-and-hold pp</th><th>vs VT pp</th></tr></thead><tbody><tr v-for="m in z.models" :key="m.name"><td>{{ m.name }}</td><td>{{ (100*m.net_return).toFixed(3) }}</td><td>{{ (100*m.excess_vs_equal_weight).toFixed(3) }}</td><td>{{ (100*m.excess_vs_buy_hold).toFixed(3) }}</td><td>{{ (100*m.excess_vs_vt).toFixed(3) }}</td></tr></tbody></table></div></div></div></details>
+<details class="policy-history-item" id="econ-risk-adjusted"><summary>1.5.13｜Risk-adjusted Strategy Performance｜{{ q.risk.status }}</summary>
+<p class="text-xs">25bp 主規格，至少26個連續週淨報酬。CAGR、年化樣本波動、零門檻 Sharpe／Sortino、每週標記最大回撤；TE／IR 使用同期間具名淨基準。非無風險利率調整，不代表已核證績效。</p>
+<div v-for="h in q.risk.horizons" :key="h.weeks" class="policy-history-item text-xs"><strong>{{ h.weeks }}週｜{{ h.status }}</strong>
+<div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>模型</th><th>基準</th><th>週</th><th>CAGR %</th><th>波動 %</th><th>Sharpe(0)</th><th>Sortino(0)</th><th>MDD %</th><th>TE %</th><th>IR</th></tr></thead><tbody><tr v-for="m in h.models" :key="m.name+m.benchmark"><td>{{ m.name }}</td><td>{{ m.benchmark }}</td><td>{{ m.n }}</td><td>{{ m.annual_return==null?'—':(100*m.annual_return).toFixed(2) }}</td><td>{{ m.annual_vol==null?'—':(100*m.annual_vol).toFixed(2) }}</td><td>{{ m.sharpe_zero?.toFixed(3) ?? '—' }}</td><td>{{ m.sortino_zero?.toFixed(3) ?? '—' }}</td><td>{{ m.max_drawdown==null?'—':(100*m.max_drawdown).toFixed(2) }}</td><td>{{ m.tracking_error==null?'—':(100*m.tracking_error).toFixed(2) }}</td><td>{{ m.information_ratio?.toFixed(3) ?? '—' }}</td></tr></tbody></table></div></div></details>
+<details class="policy-history-item" id="econ-exposure-alpha"><summary>1.5.14｜Portfolio Exposure & Alpha Attribution｜{{ q.attribution.status }}</summary>
+<p class="text-xs">對等權再平衡的每週算術主動報酬，按持倉政策類別及費用核對。Proxy Alpha 為主動淨報酬對 VT／台灣股權毛報酬迴歸截距；HAC lag 4、9項 Holm，至少52週。曝險採訊號時點特徵，全權重覆蓋才提供數值；幣別及政策類別非ETF穿透。</p>
+<div v-for="h in q.attribution.horizons" :key="h.weeks" class="policy-history-item text-xs"><strong>{{ h.weeks }}週｜{{ h.status }}</strong><details v-for="m in h.models" :key="m.name"><summary>{{ m.name }}｜平均主動 {{ (100*m.mean_active).toFixed(4) }} pp｜費用差 {{ (100*m.friction_contribution).toFixed(4) }} pp｜{{ m.alpha.status }}</summary>
+<div v-for="(v,k) in m.bucket_contributions" :key="k">{{ k }}｜{{ (100*v).toFixed(4) }} pp</div><div>算術核對殘差 {{ m.reconciliation.toExponential(3) }}</div>
+<div v-for="c in m.alpha.coefficients" :key="c.feature">{{ c.feature }}｜{{ c.coefficient.toPrecision(5) }}｜SE {{ c.se?.toPrecision(4) ?? '—' }}｜p {{ c.p_value?.toPrecision(4) ?? '—' }}｜Holm {{ c.p_value_holm?.toPrecision(4) ?? '—' }}</div>
+<div>{{ m.alpha.inference_status }}</div><div v-for="(v,k) in m.regression_decomposition || {}" :key="k">{{ k }}｜{{ (100*v).toFixed(4) }} pp</div>
+<details><summary>逐期目標曝險</summary><div v-for="x in m.exposures" :key="x.origin" class="policy-history-item text-xs">{{ x.origin }}｜持有 {{ x.holdings }}｜HHI {{ x.hhi.toFixed(4) }}<div v-for="(v,k) in x.bucket_weights" :key="k">{{ k }} {{ (100*v).toFixed(2) }}%</div><div v-for="(v,k) in x.currency_weights" :key="k">{{ k }} {{ (100*v).toFixed(2) }}%</div><div v-for="(v,k) in x.features" :key="k">{{ k }}｜{{ v.value?.toPrecision(5) ?? '—' }}｜覆蓋 {{ (100*v.coverage).toFixed(1) }}%</div></div></details></details>
+<details><summary>等權基準同期曝險</summary><div v-for="x in h.equal_weight_exposures" :key="x.origin" class="policy-history-item text-xs">{{ x.origin }}｜持有 {{ x.holdings }}｜HHI {{ x.hhi.toFixed(4) }}<div v-for="(v,k) in x.features" :key="k">{{ k }}｜{{ v.value?.toPrecision(5) ?? '—' }}｜覆蓋 {{ (100*v.coverage).toFixed(1) }}%</div></div></details></div></details>
+<details class="policy-history-item" id="econ-economic-sensitivity"><summary>1.5.15｜Economic Validation Robustness｜{{ q.sensitivity.status }}</summary>
+<p class="text-xs">固定18種規格：成本10/25/50bp、延遲1/2週、最高20/25/33%。各規格內與同期間相同成本基準比較；延遲不同則日期亦不同，不作最佳參數選擇。事後研究。</p>
+<div v-for="h in q.sensitivity.horizons" :key="h.weeks" class="policy-history-item text-xs"><strong>{{ h.weeks }}週｜完成 {{ h.complete_scenarios }}/{{ h.scenarios.length }}規格</strong>
+<div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>成本 bp</th><th>延遲週</th><th>高組 %</th><th>狀態</th><th>模型</th><th>淨報酬 %</th><th>vs 等權 pp</th><th>vs 買持 pp</th><th>vs VT pp</th></tr></thead><tbody v-for="z in h.scenarios" :key="z.bps_per_side+':'+z.delay_weeks+':'+z.group_percent"><tr v-if="!z.models.length"><td>{{ z.bps_per_side }}</td><td>{{ z.delay_weeks }}</td><td>{{ z.group_percent }}</td><td colspan="6">{{ z.reason }}｜{{ z.blocked_date || z.blocked_origin || '' }}</td></tr><tr v-for="m in z.models.filter(v=>!['EQUAL_WEIGHT','BUY_HOLD','VT'].includes(v.name))" :key="m.name"><td>{{ z.bps_per_side }}</td><td>{{ z.delay_weeks }}</td><td>{{ z.group_percent }}</td><td>{{ z.status }}</td><td>{{ m.name }}</td><td>{{ (100*m.net_return).toFixed(2) }}</td><td>{{ (100*m.excess_vs_equal_weight).toFixed(2) }}</td><td>{{ (100*m.excess_vs_buy_hold).toFixed(2) }}</td><td>{{ (100*m.excess_vs_vt).toFixed(2) }}</td></tr></tbody></table></div></div></details>
 </template></template>
 <h4>研究治理</h4>
 <div class="text-xs">核證 PIT 訓練列 {{ e.governance.historical_pit_training_rows }}｜{{ e.governance.approval_status }}｜預測權限 {{ e.governance.forecast_permission ? 'ENABLED' : 'BLOCKED' }}</div>
