@@ -27,7 +27,7 @@ def blank(status="NOT_ENABLED"):
     return {**envelope("1.5.20",status),"protocol":PROTOCOL,"first_origin":None,"last_origin":None,
             "archived_weeks":0,"signal_weeks":0,"freeze_sha256":None,"scores":[],
             "notes":["Fixed initial coefficients and eligible universe; 52 scheduled signal weeks plus 12 outcome weeks. No historical backfill or retraining.",
-                     "Weekly outcomes use first archived current-vintage TWD return observations; not provider-certified historical vintages. Forecast scoring only, not a certified trading backtest."]}
+                     "Capture only within 24 hours after the Saturday Taipei decision cutoff, before the next Monday. Weekly outcomes use first archived current-vintage TWD return observations; not provider-certified historical vintages. Forecast scoring only, not a certified trading backtest."]}
 
 def freeze(panel,cross):
     _,dates,x,y,_=panel_inputs(panel,cross)
@@ -78,7 +78,7 @@ def read_records(client):
         if v["protocol"]!=PROTOCOL or v["origin"]!=r["origin"] or v["execution_permission"] is not False or v["research_only"] is not True:
             raise ValueError("Prospective identity")
         obs=pd.Timestamp(r["observed_at"]);stamp=pd.Timestamp(r["recorded_at"])
-        if pd.Timestamp(v["observed_at"])!=obs or not decision(r["origin"])<=obs<=stamp<decision(r["origin"])+pd.Timedelta(days=7):
+        if pd.Timestamp(v["observed_at"])!=obs or not decision(r["origin"])<=obs<=stamp<decision(r["origin"])+pd.Timedelta(days=1):
             raise ValueError("Prospective time")
         if first is None:first=v["freeze_sha256"]
         if v["freeze_sha256"]!=first:raise ValueError("Frozen coefficients changed")
@@ -119,7 +119,7 @@ def capture_status(report,client):
         records=read_records(client)
         panel=report["panel"];origin=panel["timestamps"][-1];obs=pd.Timestamp(panel["observed_at"])
         status="WAITING_FOR_FRESH_WEEK"
-        if origin>=START and decision(origin)<=obs<decision(origin)+pd.Timedelta(days=7):
+        if origin>=START and decision(origin)<=obs<decision(origin)+pd.Timedelta(days=1):
             if any(r["origin"]==origin for r in records):status="WEEK_ALREADY_ARCHIVED"
             else:
                 f=records[0]["freeze"] if records else freeze(panel,report["cross_asset_summary"])
