@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Private Financial Econometrics 1.5.10",
+  "title": "Private Financial Econometrics 1.5.15",
   "type": "object",
   "required": [
     "version",
@@ -39,11 +39,12 @@
     "panel_oos",
     "oos_extensions",
     "benchmark_recovery",
-    "calendar_economic"
+    "calendar_economic",
+    "economic_extensions"
   ],
   "properties": {
     "version": {
-      "const": "1.5.10"
+      "const": "1.5.15"
     },
     "status": {
       "const": "RESEARCH_ONLY"
@@ -3461,6 +3462,392 @@
               "items": {
                 "type": "string"
               }
+            }
+          }
+        }
+      }
+    },
+    "economic_extensions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "turnover",
+        "relative",
+        "risk",
+        "attribution",
+        "sensitivity"
+      ],
+      "properties": {
+        "revision": {
+          "const": "1.5.15"
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "turnover": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "horizons",
+            "notes"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.5.11"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "INSUFFICIENT_DATA"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            },
+            "horizons": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "required": [
+                  "weeks",
+                  "status"
+                ],
+                "properties": {
+                  "weeks": {
+                    "enum": [
+                      1,
+                      4,
+                      12
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "RESEARCH_ONLY",
+                      "INSUFFICIENT_DATA"
+                    ]
+                  }
+                }
+              }
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "relative": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "horizons",
+            "notes"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.5.12"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "INSUFFICIENT_DATA"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            },
+            "horizons": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "required": [
+                  "weeks",
+                  "status"
+                ],
+                "properties": {
+                  "weeks": {
+                    "enum": [
+                      1,
+                      4,
+                      12
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "RESEARCH_ONLY",
+                      "INSUFFICIENT_DATA"
+                    ]
+                  }
+                }
+              }
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "risk": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "horizons",
+            "notes"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.5.13"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "INSUFFICIENT_DATA"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            },
+            "horizons": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "required": [
+                  "weeks",
+                  "status"
+                ],
+                "properties": {
+                  "weeks": {
+                    "enum": [
+                      1,
+                      4,
+                      12
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "RESEARCH_ONLY",
+                      "INSUFFICIENT_DATA"
+                    ]
+                  }
+                }
+              }
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "attribution": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "horizons",
+            "notes",
+            "holm_family_size"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.5.14"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "INSUFFICIENT_DATA"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            },
+            "horizons": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "required": [
+                  "weeks",
+                  "status"
+                ],
+                "properties": {
+                  "weeks": {
+                    "enum": [
+                      1,
+                      4,
+                      12
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "RESEARCH_ONLY",
+                      "INSUFFICIENT_DATA"
+                    ]
+                  }
+                }
+              }
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "holm_family_size": {
+              "const": 9
+            }
+          }
+        },
+        "sensitivity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "horizons",
+            "notes",
+            "costs_bps",
+            "delays_weeks",
+            "group_percent"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.5.15"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "INSUFFICIENT_DATA"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            },
+            "horizons": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "required": [
+                  "weeks",
+                  "status"
+                ],
+                "properties": {
+                  "weeks": {
+                    "enum": [
+                      1,
+                      4,
+                      12
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "RESEARCH_ONLY",
+                      "INSUFFICIENT_DATA"
+                    ]
+                  }
+                }
+              }
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "costs_bps": {
+              "const": [
+                10,
+                25,
+                50
+              ]
+            },
+            "delays_weeks": {
+              "const": [
+                1,
+                2
+              ]
+            },
+            "group_percent": {
+              "const": [
+                20,
+                25,
+                33
+              ]
             }
           }
         }
