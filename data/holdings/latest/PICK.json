@@ -1,16 +1,16 @@
 {
   "schema_version": 1,
   "fund": "PICK",
-  "as_of": "2026-12-01",
-  "fetched_at": "2026-12-03T15:58:45Z",
+  "as_of": "2026-12-03",
+  "fetched_at": "2026-12-04T21:32:58Z",
   "source": "iShares official holdings CSV",
   "source_quality": "OFFICIAL_DAILY",
   "source_url": "https://www.ishares.com/us/products/239655/ishares-msci-global-metals-mining-producers-etf/latest-holdings.csv",
   "lookthrough_mode": "EQUITY_LOOKTHROUGH",
-  "coverage_pct": 99.95,
-  "equity_coverage_pct": 99.66,
-  "stale_days": 2,
-  "holdings_count": 276,
+  "coverage_pct": 99.92,
+  "equity_coverage_pct": 99.63,
+  "stale_days": 1,
+  "holdings_count": 267,
   "reported_holdings_count": null,
   "fallback_reason": null,
   "holdings": [
@@ -24,7 +24,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.1408,
+      "weight": 0.1431,
       "shares": 7750331.0
     },
     {
@@ -37,7 +37,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0622,
+      "weight": 0.0633,
       "shares": 1626392.0
     },
     {
@@ -50,21 +50,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0565,
+      "weight": 0.0572,
       "shares": 2189050.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:NUE",
-      "ticker": "NUE",
-      "name": "NUCOR",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0446,
-      "shares": 337203.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -76,8 +63,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0446,
+      "weight": 0.0439,
       "shares": 14299253.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:NUE",
+      "ticker": "NUE",
+      "name": "NUCOR",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0431,
+      "shares": 337203.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -89,7 +89,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0359,
+      "weight": 0.0364,
       "shares": 1616270.0
     },
     {
@@ -102,7 +102,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0282,
+      "weight": 0.028,
       "shares": 5584688.0
     },
     {
@@ -115,7 +115,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.027,
+      "weight": 0.0271,
       "shares": 567040.0
     },
     {
@@ -128,7 +128,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0233,
+      "weight": 0.0227,
       "shares": 207565.0
     },
     {
@@ -141,7 +141,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0213,
+      "weight": 0.021,
       "shares": 4196542.0
     },
     {
@@ -154,7 +154,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0199,
+      "weight": 0.02,
       "shares": 717878.0
     },
     {
@@ -167,7 +167,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0195,
+      "weight": 0.0194,
       "shares": 649073.0
     },
     {
@@ -180,7 +180,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0163,
+      "weight": 0.0158,
       "shares": 77734.0
     },
     {
@@ -193,21 +193,34 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0159,
+      "weight": 0.0155,
       "shares": 7382925.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
       "id": "Hong Kong Exchanges And Clearing Ltd:2899",
       "ticker": "2899",
-      "name": "ZIJIN MINING GROUP -500 LTD H",
+      "name": "ZIJIN MINING GROUP LTD H",
       "exchange": "Hong Kong Exchanges And Clearing Ltd",
       "country": "China",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0146,
+      "weight": 0.0143,
       "shares": 9136500.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Johannesburg Stock Exchange:VAL",
+      "ticker": "VAL",
+      "name": "VALTERRA PLATINUM LTD",
+      "exchange": "Johannesburg Stock Exchange",
+      "country": "South Africa",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0136,
+      "shares": 403970.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -224,19 +237,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Johannesburg Stock Exchange:VAL",
-      "ticker": "VAL",
-      "name": "VALTERRA PLATINUM LTD",
-      "exchange": "Johannesburg Stock Exchange",
-      "country": "South Africa",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0128,
-      "shares": 403970.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "Asx - All Markets:FMG",
       "ticker": "FMG",
       "name": "FORTESCUE LTD",
@@ -245,7 +245,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0109,
+      "weight": 0.0112,
       "shares": 2346788.0
     },
     {
@@ -258,7 +258,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0105,
+      "weight": 0.0107,
       "shares": 108595.0
     },
     {
@@ -271,7 +271,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0105,
+      "weight": 0.0106,
       "shares": 143464.0
     },
     {
@@ -289,19 +289,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Toronto Stock Exchange:FM",
-      "ticker": "FM",
-      "name": "FIRST QUANTUM MINERALS",
-      "exchange": "Toronto Stock Exchange",
-      "country": "Canada",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0102,
-      "shares": 1047986.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "Asx - All Markets:S32",
       "ticker": "S32",
       "name": "SOUTH32",
@@ -310,21 +297,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0099,
+      "weight": 0.01,
       "shares": 6832299.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "National Stock Exchange Of India:TATASTEEL",
-      "ticker": "TATASTEEL",
-      "name": "TATA STEEL LTD",
-      "exchange": "National Stock Exchange Of India",
-      "country": "India",
+      "id": "Toronto Stock Exchange:FM",
+      "ticker": "FM",
+      "name": "FIRST QUANTUM MINERALS",
+      "exchange": "Toronto Stock Exchange",
+      "country": "Canada",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0099,
-      "shares": 11405616.0
+      "shares": 1047986.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -336,8 +323,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0096,
+      "weight": 0.0098,
       "shares": 525422.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "National Stock Exchange Of India:TATASTEEL",
+      "ticker": "TATASTEEL",
+      "name": "TATA STEEL LTD",
+      "exchange": "National Stock Exchange Of India",
+      "country": "India",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0096,
+      "shares": 11405616.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -349,7 +349,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0095,
+      "weight": 0.0094,
       "shares": 1970689.0
     },
     {
@@ -362,47 +362,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0093,
+      "weight": 0.0094,
       "shares": 1042304.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:AA",
-      "ticker": "AA",
-      "name": "ALCOA CORP",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0074,
-      "shares": 401841.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Asx - All Markets:BSL",
-      "ticker": "BSL",
-      "name": "BLUESCOPE STEEL",
-      "exchange": "Asx - All Markets",
-      "country": "Australia",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0073,
-      "shares": 667080.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "National Stock Exchange Of India:JSWSTEEL",
-      "ticker": "JSWSTEEL",
-      "name": "JSW STEEL",
-      "exchange": "National Stock Exchange Of India",
-      "country": "India",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0073,
-      "shares": 1025159.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -414,8 +375,34 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0072,
+      "weight": 0.0073,
       "shares": 364400.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Asx - All Markets:BSL",
+      "ticker": "BSL",
+      "name": "BLUESCOPE STEEL",
+      "exchange": "Asx - All Markets",
+      "country": "Australia",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0072,
+      "shares": 667080.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:AA",
+      "ticker": "AA",
+      "name": "ALCOA CORP",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0072,
+      "shares": 401841.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -427,8 +414,34 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0068,
+      "weight": 0.0071,
       "shares": 1375529.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "National Stock Exchange Of India:JSWSTEEL",
+      "ticker": "JSWSTEEL",
+      "name": "JSW STEEL",
+      "exchange": "National Stock Exchange Of India",
+      "country": "India",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0071,
+      "shares": 1025159.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Asx - All Markets:LYC",
+      "ticker": "LYC",
+      "name": "LYNAS RARE EARTHS",
+      "exchange": "Asx - All Markets",
+      "country": "Australia",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0067,
+      "shares": 1380705.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -440,7 +453,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0067,
+      "weight": 0.0065,
       "shares": 213603.0
     },
     {
@@ -453,21 +466,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0066,
-      "shares": 1964411.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Asx - All Markets:LYC",
-      "ticker": "LYC",
-      "name": "LYNAS RARE EARTHS",
-      "exchange": "Asx - All Markets",
-      "country": "Australia",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
       "weight": 0.0064,
-      "shares": 1380705.0
+      "shares": 1964411.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -484,19 +484,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:CLF",
-      "ticker": "CLF",
-      "name": "CLEVELAND CLIFFS INC",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0054,
-      "shares": 870589.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "Tokyo Stock Exchange:5016",
       "ticker": "5016",
       "name": "JX ADVANCED METALS CORP",
@@ -505,7 +492,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0053,
+      "weight": 0.0056,
       "shares": 832000.0
     },
     {
@@ -518,7 +505,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0053,
+      "weight": 0.0052,
       "shares": 4874000.0
     },
     {
@@ -531,8 +518,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.005,
+      "weight": 0.0049,
       "shares": 877200.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:CLF",
+      "ticker": "CLF",
+      "name": "CLEVELAND CLIFFS INC",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0048,
+      "shares": 870589.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -544,47 +544,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.005,
+      "weight": 0.0048,
       "shares": 168005.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Taiwan Stock Exchange:2002",
-      "ticker": "2002",
-      "name": "CHINA STEEL CORP",
-      "exchange": "Taiwan Stock Exchange",
-      "country": "Taiwan",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0046,
-      "shares": 17389612.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Bursa Malaysia:PMETAL",
-      "ticker": "PMETAL",
-      "name": "PRESS METAL ALUMINIUM HOLDINGS",
-      "exchange": "Bursa Malaysia",
-      "country": "Malaysia",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0045,
-      "shares": 5668900.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "XBSP:GGBR4",
-      "ticker": "GGBR4",
-      "name": "GERDAU PREF SA",
-      "exchange": "XBSP",
-      "country": "Brazil",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0045,
-      "shares": 1933685.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -596,34 +557,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0044,
+      "weight": 0.0046,
       "shares": 4325020.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "National Stock Exchange Of India:VAML",
-      "ticker": "VAML",
-      "name": "VEDANTA ALUMINIUM METAL LTD",
-      "exchange": "National Stock Exchange Of India",
-      "country": "India",
+      "id": "Taiwan Stock Exchange:2002",
+      "ticker": "2002",
+      "name": "CHINA STEEL CORP",
+      "exchange": "Taiwan Stock Exchange",
+      "country": "Taiwan",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0044,
-      "shares": 2076470.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Asx - All Markets:SFR",
-      "ticker": "SFR",
-      "name": "SANDFIRE RESOURCES",
-      "exchange": "Asx - All Markets",
-      "country": "Australia",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0043,
-      "shares": 713129.0
+      "weight": 0.0045,
+      "shares": 17389612.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -635,7 +583,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0042,
+      "weight": 0.0044,
       "shares": 217534.0
     },
     {
@@ -648,21 +596,60 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0042,
+      "weight": 0.0044,
       "shares": 4794118.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Nasdaq Omx Nordic:SSAB B",
-      "ticker": "SSAB B",
-      "name": "SSAB CLASS B",
-      "exchange": "Nasdaq Omx Nordic",
-      "country": "Sweden",
+      "id": "Asx - All Markets:SFR",
+      "ticker": "SFR",
+      "name": "SANDFIRE RESOURCES",
+      "exchange": "Asx - All Markets",
+      "country": "Australia",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0041,
-      "shares": 903335.0
+      "weight": 0.0044,
+      "shares": 713129.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Bursa Malaysia:PMETAL",
+      "ticker": "PMETAL",
+      "name": "PRESS METAL ALUMINIUM HOLDINGS",
+      "exchange": "Bursa Malaysia",
+      "country": "Malaysia",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0043,
+      "shares": 5668900.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "National Stock Exchange Of India:VAML",
+      "ticker": "VAML",
+      "name": "VEDANTA ALUMINIUM METAL LTD",
+      "exchange": "National Stock Exchange Of India",
+      "country": "India",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0043,
+      "shares": 2076470.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "XBSP:GGBR4",
+      "ticker": "GGBR4",
+      "name": "GERDAU PREF SA",
+      "exchange": "XBSP",
+      "country": "Brazil",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0042,
+      "shares": 1933685.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -679,16 +666,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Hong Kong Exchanges And Clearing Ltd:3993",
-      "ticker": "3993",
-      "name": "CMOC GROUP -500 H",
-      "exchange": "Hong Kong Exchanges And Clearing Ltd",
-      "country": "China",
+      "id": "Nasdaq Omx Nordic:SSAB B",
+      "ticker": "SSAB B",
+      "name": "SSAB CLASS B",
+      "exchange": "Nasdaq Omx Nordic",
+      "country": "Sweden",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0039,
-      "shares": 5519500.0
+      "weight": 0.004,
+      "shares": 903335.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -700,8 +687,47 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0036,
+      "weight": 0.0039,
       "shares": 546603.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Hong Kong Exchanges And Clearing Ltd:3993",
+      "ticker": "3993",
+      "name": "CMOC GROUP -500 H",
+      "exchange": "Hong Kong Exchanges And Clearing Ltd",
+      "country": "China",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0038,
+      "shares": 5519500.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Tokyo Stock Exchange:5706",
+      "ticker": "5706",
+      "name": "MITSUI KINZOKU LIMITED LTD",
+      "exchange": "Tokyo Stock Exchange",
+      "country": "Japan",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0037,
+      "shares": 853400.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Asx - All Markets:MIN",
+      "ticker": "MIN",
+      "name": "MINERAL RESOURCES",
+      "exchange": "Asx - All Markets",
+      "country": "Australia",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0037,
+      "shares": 265247.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -718,19 +744,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Asx - All Markets:MIN",
-      "ticker": "MIN",
-      "name": "MINERAL RESOURCES",
-      "exchange": "Asx - All Markets",
-      "country": "Australia",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0035,
-      "shares": 265247.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "Shanghai Stock Exchange:601899",
       "ticker": "601899",
       "name": "ZIJIN MINING GROUP LTD A",
@@ -741,19 +754,6 @@
       "sector": "Materials",
       "weight": 0.0034,
       "shares": 1876500.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Tokyo Stock Exchange:5706",
-      "ticker": "5706",
-      "name": "MITSUI KINZOKU LIMITED LTD",
-      "exchange": "Tokyo Stock Exchange",
-      "country": "Japan",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0034,
-      "shares": 853400.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -770,19 +770,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "National Stock Exchange Of India:JINDALSTEL",
-      "ticker": "JINDALSTEL",
-      "name": "JINDAL STEEL LTD",
-      "exchange": "National Stock Exchange Of India",
-      "country": "India",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0033,
-      "shares": 542734.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:MTRN",
       "ticker": "MTRN",
       "name": "MATERION",
@@ -791,8 +778,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0032,
+      "weight": 0.0033,
       "shares": 30829.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "National Stock Exchange Of India:JINDALSTEL",
+      "ticker": "JINDALSTEL",
+      "name": "JINDAL STEEL LTD",
+      "exchange": "National Stock Exchange Of India",
+      "country": "India",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0032,
+      "shares": 542734.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -804,21 +804,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.003,
-      "shares": 162745.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "National Stock Exchange Of India:VEDL",
-      "ticker": "VEDL",
-      "name": "VEDANTA LTD",
-      "exchange": "National Stock Exchange Of India",
-      "country": "India",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
       "weight": 0.0029,
-      "shares": 2235374.0
+      "shares": 162745.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -835,16 +822,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Toronto Stock Exchange:IVN",
-      "ticker": "IVN",
-      "name": "IVANHOE MINES CLASS A",
-      "exchange": "Toronto Stock Exchange",
-      "country": "Canada",
+      "id": "National Stock Exchange Of India:VEDL",
+      "ticker": "VEDL",
+      "name": "VEDANTA LTD",
+      "exchange": "National Stock Exchange Of India",
+      "country": "India",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0027,
-      "shares": 1188859.0
+      "weight": 0.0028,
+      "shares": 2235374.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -861,29 +848,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Warsaw Stock Exchange/Equities/Main Market:KTY",
-      "ticker": "KTY",
-      "name": "GRUPA KETY",
-      "exchange": "Warsaw Stock Exchange/Equities/Main Market",
-      "country": "Poland",
+      "id": "Toronto Stock Exchange:IVN",
+      "ticker": "IVN",
+      "name": "IVANHOE MINES CLASS A",
+      "exchange": "Toronto Stock Exchange",
+      "country": "Canada",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0023,
-      "shares": 15047.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "National Stock Exchange Of India:APLAPOLLO",
-      "ticker": "APLAPOLLO",
-      "name": "APL APOLLO TUBES LTD",
-      "exchange": "National Stock Exchange Of India",
-      "country": "India",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0023,
-      "shares": 275386.0
+      "weight": 0.0026,
+      "shares": 1188859.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -895,7 +869,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0023,
+      "weight": 0.0024,
       "shares": 120850.0
     },
     {
@@ -913,16 +887,29 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Bolsa De Madrid:ACX",
-      "ticker": "ACX",
-      "name": "ACERINOX",
-      "exchange": "Bolsa De Madrid",
-      "country": "Spain",
+      "id": "National Stock Exchange Of India:APLAPOLLO",
+      "ticker": "APLAPOLLO",
+      "name": "APL APOLLO TUBES LTD",
+      "exchange": "National Stock Exchange Of India",
+      "country": "India",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0023,
+      "shares": 275386.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Warsaw Stock Exchange/Equities/Main Market:KTY",
+      "ticker": "KTY",
+      "name": "GRUPA KETY",
+      "exchange": "Warsaw Stock Exchange/Equities/Main Market",
+      "country": "Poland",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0022,
-      "shares": 276327.0
+      "shares": 15047.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -939,16 +926,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Hong Kong Exchanges And Clearing Ltd:2600",
-      "ticker": "2600",
-      "name": "ALUMINUM CORPORATION OF CHINA LTD",
-      "exchange": "Hong Kong Exchanges And Clearing Ltd",
-      "country": "China",
+      "id": "Bolsa De Madrid:ACX",
+      "ticker": "ACX",
+      "name": "ACERINOX",
+      "exchange": "Bolsa De Madrid",
+      "country": "Spain",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0022,
-      "shares": 5410000.0
+      "shares": 276327.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -965,29 +952,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Hong Kong Exchanges And Clearing Ltd:358",
-      "ticker": "358",
-      "name": "JIANGXI COPPER LTD H",
+      "id": "Hong Kong Exchanges And Clearing Ltd:2600",
+      "ticker": "2600",
+      "name": "ALUMINUM CORPORATION OF CHINA LTD",
       "exchange": "Hong Kong Exchanges And Clearing Ltd",
       "country": "China",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0021,
-      "shares": 1603000.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "National Stock Exchange Of India:NATIONALUM",
-      "ticker": "NATIONALUM",
-      "name": "NATIONAL ALUMINIUM CO LTD",
-      "exchange": "National Stock Exchange Of India",
-      "country": "India",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0021,
-      "shares": 1262758.0
+      "shares": 5410000.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1004,16 +978,29 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:CSTM",
-      "ticker": "CSTM",
-      "name": "CONSTELLIUM SE CLASS A",
-      "exchange": "NYSE",
-      "country": "United States",
+      "id": "Hong Kong Exchanges And Clearing Ltd:358",
+      "ticker": "358",
+      "name": "JIANGXI COPPER LTD H",
+      "exchange": "Hong Kong Exchanges And Clearing Ltd",
+      "country": "China",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.002,
-      "shares": 187758.0
+      "shares": 1603000.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "National Stock Exchange Of India:NATIONALUM",
+      "ticker": "NATIONALUM",
+      "name": "NATIONAL ALUMINIUM CO LTD",
+      "exchange": "National Stock Exchange Of India",
+      "country": "India",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.002,
+      "shares": 1262758.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1025,8 +1012,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0019,
+      "weight": 0.002,
       "shares": 2934721.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:CSTM",
+      "ticker": "CSTM",
+      "name": "CONSTELLIUM SE CLASS A",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0019,
+      "shares": 187758.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1038,21 +1038,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0019,
-      "shares": 54300.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "-:XTSLA",
-      "ticker": "XTSLA",
-      "name": "BLK CSH FND TREASURY SL AGENCY",
-      "exchange": "-",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "fixed_income",
-      "sector": "Cash and/or Derivatives",
       "weight": 0.0018,
-      "shares": 3605121.0
+      "shares": 54300.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1064,34 +1051,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0018,
+      "weight": 0.0017,
       "shares": 556770.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "National Stock Exchange Of India:NMDC",
-      "ticker": "NMDC",
-      "name": "NMDC LTD",
-      "exchange": "National Stock Exchange Of India",
-      "country": "India",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0017,
-      "shares": 4725926.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "National Stock Exchange Of India:JSL",
-      "ticker": "JSL",
-      "name": "JINDAL STAINLESS LTD",
-      "exchange": "National Stock Exchange Of India",
-      "country": "India",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0017,
-      "shares": 439779.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1108,29 +1069,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:CENX",
-      "ticker": "CENX",
-      "name": "CENTURY ALUMINUM",
-      "exchange": "NASDAQ",
-      "country": "United States",
+      "id": "National Stock Exchange Of India:NMDC",
+      "ticker": "NMDC",
+      "name": "NMDC LTD",
+      "exchange": "National Stock Exchange Of India",
+      "country": "India",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0017,
-      "shares": 102766.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Asx - All Markets:SGM",
-      "ticker": "SGM",
-      "name": "SIMS",
-      "exchange": "Asx - All Markets",
-      "country": "Australia",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0016,
-      "shares": 244814.0
+      "shares": 4725926.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1147,6 +1095,32 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "National Stock Exchange Of India:JSL",
+      "ticker": "JSL",
+      "name": "JINDAL STAINLESS LTD",
+      "exchange": "National Stock Exchange Of India",
+      "country": "India",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0016,
+      "shares": 439779.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Asx - All Markets:SGM",
+      "ticker": "SGM",
+      "name": "SIMS",
+      "exchange": "Asx - All Markets",
+      "country": "Australia",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0016,
+      "shares": 244814.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "Hong Kong Exchanges And Clearing Ltd:3939",
       "ticker": "3939",
       "name": "WANGUO GOLD GROUP LTD",
@@ -1157,6 +1131,19 @@
       "sector": "Materials",
       "weight": 0.0016,
       "shares": 2181500.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NASDAQ:CENX",
+      "ticker": "CENX",
+      "name": "CENTURY ALUMINUM",
+      "exchange": "NASDAQ",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0016,
+      "shares": 102766.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1181,47 +1168,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0015,
+      "weight": 0.0014,
       "shares": 328300.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Toronto Stock Exchange:NGEX",
-      "ticker": "NGEX",
-      "name": "NGEX MINERALS",
-      "exchange": "Toronto Stock Exchange",
-      "country": "Canada",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0014,
-      "shares": 216484.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Hong Kong Exchanges And Clearing Ltd:1258",
-      "ticker": "1258",
-      "name": "CHINA NONFERROUS MINING CORPORATIO",
-      "exchange": "Hong Kong Exchanges And Clearing Ltd",
-      "country": "China",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0014,
-      "shares": 2064000.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Istanbul Stock Exchange:EREGL.E",
-      "ticker": "EREGL.E",
-      "name": "EREGLI DEMIR VE CELIK FABRIKALARI",
-      "exchange": "Istanbul Stock Exchange",
-      "country": "Turkey",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0013,
-      "shares": 4535092.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1233,21 +1181,47 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0013,
+      "weight": 0.0014,
       "shares": 132547.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "XBSP:GOAU4",
-      "ticker": "GOAU4",
-      "name": "METALURGICA GERDAU PREF SA",
-      "exchange": "XBSP",
-      "country": "Brazil",
+      "id": "Toronto Stock Exchange:NGEX",
+      "ticker": "NGEX",
+      "name": "NGEX MINERALS",
+      "exchange": "Toronto Stock Exchange",
+      "country": "Canada",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0013,
-      "shares": 1274816.0
+      "shares": 216484.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Toronto Stock Exchange:ALS",
+      "ticker": "ALS",
+      "name": "ALTIUS MINERALS CORP",
+      "exchange": "Toronto Stock Exchange",
+      "country": "Canada",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0013,
+      "shares": 76549.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Hong Kong Exchanges And Clearing Ltd:1258",
+      "ticker": "1258",
+      "name": "CHINA NONFERROUS MINING CORPORATIO",
+      "exchange": "Hong Kong Exchanges And Clearing Ltd",
+      "country": "China",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0013,
+      "shares": 2064000.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1264,6 +1238,19 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "Asx - All Markets:ILU",
+      "ticker": "ILU",
+      "name": "ILUKA RESOURCES",
+      "exchange": "Asx - All Markets",
+      "country": "Australia",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0013,
+      "shares": 644374.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "Tokyo Stock Exchange:5741",
       "ticker": "5741",
       "name": "UACJ",
@@ -1274,6 +1261,19 @@
       "sector": "Materials",
       "weight": 0.0013,
       "shares": 261352.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Istanbul Stock Exchange:EREGL.E",
+      "ticker": "EREGL.E",
+      "name": "EREGLI DEMIR VE CELIK FABRIKALARI",
+      "exchange": "Istanbul Stock Exchange",
+      "country": "Turkey",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0013,
+      "shares": 4535092.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1290,16 +1290,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Toronto Stock Exchange:ALS",
-      "ticker": "ALS",
-      "name": "ALTIUS MINERALS CORP",
-      "exchange": "Toronto Stock Exchange",
-      "country": "Canada",
+      "id": "XBSP:GOAU4",
+      "ticker": "GOAU4",
+      "name": "METALURGICA GERDAU PREF SA",
+      "exchange": "XBSP",
+      "country": "Brazil",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0013,
-      "shares": 76549.0
+      "weight": 0.0012,
+      "shares": 1274816.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1329,32 +1329,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Asx - All Markets:ILU",
-      "ticker": "ILU",
-      "name": "ILUKA RESOURCES",
-      "exchange": "Asx - All Markets",
-      "country": "Australia",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0012,
-      "shares": 644374.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Nyse Euronext - Euronext Brussels:BEKB",
-      "ticker": "BEKB",
-      "name": "BEKAERT (D) SA",
-      "exchange": "Nyse Euronext - Euronext Brussels",
-      "country": "Belgium",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0012,
-      "shares": 50278.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "National Stock Exchange Of India:PTCIL",
       "ticker": "PTCIL",
       "name": "PTC INDUSTRIES LTD",
@@ -1368,55 +1342,29 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Euronext Amsterdam:APAM",
-      "ticker": "APAM",
-      "name": "APERAM SA",
-      "exchange": "Euronext Amsterdam",
-      "country": "France",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0012,
-      "shares": 65902.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:AMR",
-      "ticker": "AMR",
-      "name": "ALPHA METALLURGICAL RESOURCE",
-      "exchange": "NYSE",
+      "id": "NASDAQ:USAR",
+      "ticker": "USAR",
+      "name": "USA RARE EARTH CLASS A",
+      "exchange": "NASDAQ",
       "country": "United States",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0011,
-      "shares": 15776.0
+      "weight": 0.0012,
+      "shares": 300178.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "National Stock Exchange Of India:HINDCOPPER",
-      "ticker": "HINDCOPPER",
-      "name": "HINDUSTAN COPPER LTD",
-      "exchange": "National Stock Exchange Of India",
-      "country": "India",
+      "id": "Nyse Euronext - Euronext Brussels:BEKB",
+      "ticker": "BEKB",
+      "name": "BEKAERT (D) SA",
+      "exchange": "Nyse Euronext - Euronext Brussels",
+      "country": "Belgium",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0011,
-      "shares": 515946.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Nasdaq Omx Helsinki Ltd.:OUT1V",
-      "ticker": "OUT1V",
-      "name": "OUTOKUMPU",
-      "exchange": "Nasdaq Omx Helsinki Ltd.",
-      "country": "Finland",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0011,
-      "shares": 616883.0
+      "shares": 50278.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1433,6 +1381,45 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:AMR",
+      "ticker": "AMR",
+      "name": "ALPHA METALLURGICAL RESOURCE",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0011,
+      "shares": 15776.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Euronext Amsterdam:APAM",
+      "ticker": "APAM",
+      "name": "APERAM SA",
+      "exchange": "Euronext Amsterdam",
+      "country": "France",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0011,
+      "shares": 65902.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Nasdaq Omx Helsinki Ltd.:OUT1V",
+      "ticker": "OUT1V",
+      "name": "OUTOKUMPU",
+      "exchange": "Nasdaq Omx Helsinki Ltd.",
+      "country": "Finland",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0011,
+      "shares": 616883.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "Nasdaq Omx Nordic:ALLEI",
       "ticker": "ALLEI",
       "name": "ALLEIMA",
@@ -1446,16 +1433,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:USAR",
-      "ticker": "USAR",
-      "name": "USA RARE EARTH CLASS A",
-      "exchange": "NASDAQ",
-      "country": "United States",
+      "id": "National Stock Exchange Of India:HINDCOPPER",
+      "ticker": "HINDCOPPER",
+      "name": "HINDUSTAN COPPER LTD",
+      "exchange": "National Stock Exchange Of India",
+      "country": "India",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0011,
-      "shares": 300178.0
+      "shares": 515946.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1469,19 +1456,6 @@
       "sector": "Materials",
       "weight": 0.001,
       "shares": 71203.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "-:AUD",
-      "ticker": "AUD",
-      "name": "AUD CASH",
-      "exchange": "-",
-      "country": "Australia",
-      "currency": "USD",
-      "asset_class": "cash",
-      "sector": "Cash and/or Derivatives",
-      "weight": 0.001,
-      "shares": 3182541.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1537,19 +1511,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Shanghai Stock Exchange:600111",
-      "ticker": "600111",
-      "name": "CHINA NORTHERN RARE EARTH (GROUP)",
-      "exchange": "Shanghai Stock Exchange",
-      "country": "China",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0009,
-      "shares": 330723.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "Asx - All Markets:IMD",
       "ticker": "IMD",
       "name": "IMDEX LTD",
@@ -1560,19 +1521,6 @@
       "sector": "Materials",
       "weight": 0.0008,
       "shares": 761617.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Asx - All Markets:DRR",
-      "ticker": "DRR",
-      "name": "DETERRA ROYALTIES",
-      "exchange": "Asx - All Markets",
-      "country": "Australia",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0008,
-      "shares": 659038.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1589,6 +1537,45 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "Shanghai Stock Exchange:600111",
+      "ticker": "600111",
+      "name": "CHINA NORTHERN RARE EARTH (GROUP)",
+      "exchange": "Shanghai Stock Exchange",
+      "country": "China",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0008,
+      "shares": 330723.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Asx - All Markets:DRR",
+      "ticker": "DRR",
+      "name": "DETERRA ROYALTIES",
+      "exchange": "Asx - All Markets",
+      "country": "Australia",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0008,
+      "shares": 659038.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Asx - All Markets:SRL",
+      "ticker": "SRL",
+      "name": "SUNRISE ENERGY METALS",
+      "exchange": "Asx - All Markets",
+      "country": "Australia",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0008,
+      "shares": 157642.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "-:TWD",
       "ticker": "TWD",
       "name": "TWD CASH",
@@ -1602,6 +1589,19 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "-:JPY",
+      "ticker": "JPY",
+      "name": "JPY CASH",
+      "exchange": "-",
+      "country": "Japan",
+      "currency": "USD",
+      "asset_class": "cash",
+      "sector": "Cash and/or Derivatives",
+      "weight": 0.0007,
+      "shares": 239029884.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "Indonesia Stock Exchange:BRMS",
       "ticker": "BRMS",
       "name": "BUMI RESOURCES MINERALS",
@@ -1610,7 +1610,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0008,
+      "weight": 0.0007,
       "shares": 85173000.0
     },
     {
@@ -1641,29 +1641,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Asx - All Markets:MI6",
-      "ticker": "MI6",
-      "name": "MINERALS 260 LTD",
-      "exchange": "Asx - All Markets",
-      "country": "Australia",
+      "id": "Toronto Stock Exchange:LIF",
+      "ticker": "LIF",
+      "name": "LABRADOR IRON ORE ROYALTY",
+      "exchange": "Toronto Stock Exchange",
+      "country": "Canada",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0007,
-      "shares": 2936259.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Asx - All Markets:SRL",
-      "ticker": "SRL",
-      "name": "SUNRISE ENERGY METALS",
-      "exchange": "Asx - All Markets",
-      "country": "Australia",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0007,
-      "shares": 157642.0
+      "shares": 95695.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1680,42 +1667,29 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Toronto Stock Exchange:LIF",
-      "ticker": "LIF",
-      "name": "LABRADOR IRON ORE ROYALTY",
-      "exchange": "Toronto Stock Exchange",
-      "country": "Canada",
+      "id": "Asx - All Markets:MI6",
+      "ticker": "MI6",
+      "name": "MINERALS 260 LTD",
+      "exchange": "Asx - All Markets",
+      "country": "Australia",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0007,
-      "shares": 95695.0
+      "shares": 2936259.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:SXC",
-      "ticker": "SXC",
-      "name": "SUNCOKE ENERGY",
-      "exchange": "NYSE",
-      "country": "United States",
+      "id": "Asx - All Markets:LTR",
+      "ticker": "LTR",
+      "name": "LIONTOWN LTD",
+      "exchange": "Asx - All Markets",
+      "country": "Australia",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0007,
-      "shares": 129380.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Tokyo Stock Exchange:5451",
-      "ticker": "5451",
-      "name": "YODOKO LTD",
-      "exchange": "Tokyo Stock Exchange",
-      "country": "Japan",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0007,
-      "shares": 150100.0
+      "shares": 3406101.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1732,6 +1706,19 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:SXC",
+      "ticker": "SXC",
+      "name": "SUNCOKE ENERGY",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0007,
+      "shares": 129380.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "Johannesburg Stock Exchange:ARI",
       "ticker": "ARI",
       "name": "AFRICAN RAINBOW MINERAL",
@@ -1740,34 +1727,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0006,
+      "weight": 0.0007,
       "shares": 156578.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Asx - All Markets:NIC",
-      "ticker": "NIC",
-      "name": "NICKEL INDUSTRIES",
-      "exchange": "Asx - All Markets",
-      "country": "Australia",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0006,
-      "shares": 3262763.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Asx - All Markets:LTR",
-      "ticker": "LTR",
-      "name": "LIONTOWN LTD",
-      "exchange": "Asx - All Markets",
-      "country": "Australia",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0006,
-      "shares": 3406101.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1784,16 +1745,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Shenzhen Stock Exchange:000657",
-      "ticker": "000657",
-      "name": "CHINA TUNGSTEN AND HIGHTECH MATERI",
-      "exchange": "Shenzhen Stock Exchange",
-      "country": "China",
+      "id": "Tokyo Stock Exchange:5451",
+      "ticker": "5451",
+      "name": "YODOKO LTD",
+      "exchange": "Tokyo Stock Exchange",
+      "country": "Japan",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0006,
-      "shares": 207200.0
+      "shares": 150100.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1810,29 +1771,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Shanghai Stock Exchange:600010",
-      "ticker": "600010",
-      "name": "INNER MONGOLIA BAOTOU STEEL UNION",
-      "exchange": "Shanghai Stock Exchange",
-      "country": "China",
+      "id": "Asx - All Markets:NIC",
+      "ticker": "NIC",
+      "name": "NICKEL INDUSTRIES",
+      "exchange": "Asx - All Markets",
+      "country": "Australia",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0006,
-      "shares": 4008621.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Taiwan Stock Exchange:2015",
-      "ticker": "2015",
-      "name": "FENG HSIN IRON & STEEL LTD",
-      "exchange": "Taiwan Stock Exchange",
-      "country": "Taiwan",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0006,
-      "shares": 642918.0
+      "shares": 3262763.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1862,29 +1810,29 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "XBSP:BRAP4",
-      "ticker": "BRAP4",
-      "name": "BRADESPAR PREF SA",
-      "exchange": "XBSP",
-      "country": "Brazil",
+      "id": "Taiwan Stock Exchange:2015",
+      "ticker": "2015",
+      "name": "FENG HSIN IRON & STEEL LTD",
+      "exchange": "Taiwan Stock Exchange",
+      "country": "Taiwan",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0006,
-      "shares": 400857.0
+      "shares": 642918.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Hong Kong Exchanges And Clearing Ltd:639",
-      "ticker": "639",
-      "name": "SHOUGANG FUSHAN RESOURCES GROUP LT",
-      "exchange": "Hong Kong Exchanges And Clearing Ltd",
+      "id": "Shenzhen Stock Exchange:000657",
+      "ticker": "000657",
+      "name": "CHINA TUNGSTEN AND HIGHTECH MATERI",
+      "exchange": "Shenzhen Stock Exchange",
       "country": "China",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0006,
-      "shares": 3228000.0
+      "shares": 207200.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1914,6 +1862,58 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "XBSP:BRAP4",
+      "ticker": "BRAP4",
+      "name": "BRADESPAR PREF SA",
+      "exchange": "XBSP",
+      "country": "Brazil",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0006,
+      "shares": 400857.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Shanghai Stock Exchange:600010",
+      "ticker": "600010",
+      "name": "INNER MONGOLIA BAOTOU STEEL UNION",
+      "exchange": "Shanghai Stock Exchange",
+      "country": "China",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0006,
+      "shares": 4008621.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Asx - All Markets:EQR",
+      "ticker": "EQR",
+      "name": "EQ RESOURCES LTD",
+      "exchange": "Asx - All Markets",
+      "country": "Australia",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0006,
+      "shares": 5516342.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Hong Kong Exchanges And Clearing Ltd:639",
+      "ticker": "639",
+      "name": "SHOUGANG FUSHAN RESOURCES GROUP LT",
+      "exchange": "Hong Kong Exchanges And Clearing Ltd",
+      "country": "China",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0005,
+      "shares": 3228000.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "National Stock Exchange Of India:USHAMART",
       "ticker": "USHAMART",
       "name": "USHA MARTIN LTD",
@@ -1922,7 +1922,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0006,
+      "weight": 0.0005,
       "shares": 228877.0
     },
     {
@@ -1940,32 +1940,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Asx - All Markets:EQR",
-      "ticker": "EQR",
-      "name": "EQ RESOURCES LTD",
-      "exchange": "Asx - All Markets",
-      "country": "Australia",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0005,
-      "shares": 5516342.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Shenzhen Stock Exchange:000807",
-      "ticker": "000807",
-      "name": "YUNNAN ALUMINIUM LTD A",
-      "exchange": "Shenzhen Stock Exchange",
-      "country": "China",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0005,
-      "shares": 324083.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "Asx - All Markets:MAH",
       "ticker": "MAH",
       "name": "MACMAHON HOLDINGS",
@@ -1976,19 +1950,6 @@
       "sector": "Materials",
       "weight": 0.0005,
       "shares": 1759634.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "National Stock Exchange Of India:RATNAMANI",
-      "ticker": "RATNAMANI",
-      "name": "RATNAMANI METALS AND TUBES LTD",
-      "exchange": "National Stock Exchange Of India",
-      "country": "India",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0005,
-      "shares": 41327.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2005,29 +1966,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Saudi Stock Exchange:1322",
-      "ticker": "1322",
-      "name": "AL MASANE AL KOBRA MINING",
-      "exchange": "Saudi Stock Exchange",
-      "country": "Saudi Arabia",
+      "id": "Shenzhen Stock Exchange:000807",
+      "ticker": "000807",
+      "name": "YUNNAN ALUMINIUM LTD A",
+      "exchange": "Shenzhen Stock Exchange",
+      "country": "China",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0005,
-      "shares": 58936.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Athens Exchange S.A. Cash Market:VIO",
-      "ticker": "VIO",
-      "name": "VIOHALCO SA",
-      "exchange": "Athens Exchange S.A. Cash Market",
-      "country": "Greece",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0005,
-      "shares": 62667.0
+      "shares": 324083.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2044,6 +1992,58 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "National Stock Exchange Of India:RATNAMANI",
+      "ticker": "RATNAMANI",
+      "name": "RATNAMANI METALS AND TUBES LTD",
+      "exchange": "National Stock Exchange Of India",
+      "country": "India",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0005,
+      "shares": 41327.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "-:XTSLA",
+      "ticker": "XTSLA",
+      "name": "BLK CSH FND TREASURY SL AGENCY",
+      "exchange": "-",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "fixed_income",
+      "sector": "Cash and/or Derivatives",
+      "weight": 0.0005,
+      "shares": 989759.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Athens Exchange S.A. Cash Market:VIO",
+      "ticker": "VIO",
+      "name": "VIOHALCO SA",
+      "exchange": "Athens Exchange S.A. Cash Market",
+      "country": "Greece",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0005,
+      "shares": 62667.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Saudi Stock Exchange:1322",
+      "ticker": "1322",
+      "name": "AL MASANE AL KOBRA MINING",
+      "exchange": "Saudi Stock Exchange",
+      "country": "Saudi Arabia",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0005,
+      "shares": 58936.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "Bse Ltd:532527",
       "ticker": "532527",
       "name": "RAMKRISHNA FORGINGS LTD",
@@ -2054,6 +2054,19 @@
       "sector": "Materials",
       "weight": 0.0005,
       "shares": 107355.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Shanghai Stock Exchange:600673",
+      "ticker": "600673",
+      "name": "GUANGDONG HEC TECHNOLOGY HOLDING L",
+      "exchange": "Shanghai Stock Exchange",
+      "country": "China",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0005,
+      "shares": 274300.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2070,19 +2083,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:MTUS",
-      "ticker": "MTUS",
-      "name": "METALLUS INC",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0005,
-      "shares": 53219.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "Toronto Stock Exchange:USA",
       "ticker": "USA",
       "name": "AMERICAS GOLD AND SILVER",
@@ -2091,21 +2091,86 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0004,
+      "weight": 0.0005,
       "shares": 411300.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Shanghai Stock Exchange:600673",
-      "ticker": "600673",
-      "name": "GUANGDONG HEC TECHNOLOGY HOLDING L",
+      "id": "NYSE:MTUS",
+      "ticker": "MTUS",
+      "name": "METALLUS INC",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0004,
+      "shares": 53219.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Hong Kong Exchanges And Clearing Ltd:2788",
+      "ticker": "2788",
+      "name": "CHUANGXIN INDUSTRIES HOLDINGS LTD",
+      "exchange": "Hong Kong Exchanges And Clearing Ltd",
+      "country": "China",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0004,
+      "shares": 547500.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Shanghai Stock Exchange:600362",
+      "ticker": "600362",
+      "name": "JIANGXI COPPER LTD A",
       "exchange": "Shanghai Stock Exchange",
       "country": "China",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0004,
-      "shares": 274300.0
+      "shares": 191925.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Shanghai Stock Exchange:601168",
+      "ticker": "601168",
+      "name": "WESTERN MINING LTD A",
+      "exchange": "Shanghai Stock Exchange",
+      "country": "China",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0004,
+      "shares": 223125.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Toronto Stock Exchange:FDY",
+      "ticker": "FDY",
+      "name": "FARADAY COPPER CORP",
+      "exchange": "Toronto Stock Exchange",
+      "country": "Canada",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0004,
+      "shares": 344314.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Toronto Stock Exchange:CNL",
+      "ticker": "CNL",
+      "name": "COLLECTIVE MINING",
+      "exchange": "Toronto Stock Exchange",
+      "country": "Canada",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0004,
+      "shares": 82888.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2135,110 +2200,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Shanghai Stock Exchange:601168",
-      "ticker": "601168",
-      "name": "WESTERN MINING LTD A",
-      "exchange": "Shanghai Stock Exchange",
-      "country": "China",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0004,
-      "shares": 223125.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Shanghai Stock Exchange:600362",
-      "ticker": "600362",
-      "name": "JIANGXI COPPER LTD A",
-      "exchange": "Shanghai Stock Exchange",
-      "country": "China",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0004,
-      "shares": 191925.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Hong Kong Exchanges And Clearing Ltd:2788",
-      "ticker": "2788",
-      "name": "CHUANGXIN INDUSTRIES HOLDINGS LTD",
-      "exchange": "Hong Kong Exchanges And Clearing Ltd",
-      "country": "China",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0004,
-      "shares": 547500.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Toronto Stock Exchange:CNL",
-      "ticker": "CNL",
-      "name": "COLLECTIVE MINING",
-      "exchange": "Toronto Stock Exchange",
-      "country": "Canada",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0004,
-      "shares": 82888.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Istanbul Stock Exchange:KRDMD.E",
-      "ticker": "KRDMD.E",
-      "name": "KARDEMIR KARABUK DEMIR CELIK SANAY",
-      "exchange": "Istanbul Stock Exchange",
-      "country": "Turkey",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0004,
-      "shares": 1146802.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Toronto Stock Exchange:FDY",
-      "ticker": "FDY",
-      "name": "FARADAY COPPER CORP",
-      "exchange": "Toronto Stock Exchange",
-      "country": "Canada",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0004,
-      "shares": 344314.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Toronto Stock Exchange:SLS",
-      "ticker": "SLS",
-      "name": "SOLARIS RESOURCES",
-      "exchange": "Toronto Stock Exchange",
-      "country": "Canada",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0004,
-      "shares": 146059.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Toronto Stock Exchange:OM",
-      "ticker": "OM",
-      "name": "OSISKO METALS INC",
-      "exchange": "Toronto Stock Exchange",
-      "country": "Canada",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0004,
-      "shares": 943932.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "Shenzhen Stock Exchange:000630",
       "ticker": "000630",
       "name": "TONGLING NONFERROUS METALS GROUP L",
@@ -2249,32 +2210,6 @@
       "sector": "Materials",
       "weight": 0.0004,
       "shares": 1220200.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "-:JPY",
-      "ticker": "JPY",
-      "name": "JPY CASH",
-      "exchange": "-",
-      "country": "Japan",
-      "currency": "USD",
-      "asset_class": "cash",
-      "sector": "Cash and/or Derivatives",
-      "weight": 0.0004,
-      "shares": 130442423.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Shanghai Stock Exchange:600549",
-      "ticker": "600549",
-      "name": "XIAMEN TUNGSTEN LTD A",
-      "exchange": "Shanghai Stock Exchange",
-      "country": "China",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0004,
-      "shares": 141899.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2291,6 +2226,58 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "Toronto Stock Exchange:TLO",
+      "ticker": "TLO",
+      "name": "TALON METALS CORP",
+      "exchange": "Toronto Stock Exchange",
+      "country": "Canada",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0004,
+      "shares": 172733.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Toronto Stock Exchange:OM",
+      "ticker": "OM",
+      "name": "OSISKO METALS INC",
+      "exchange": "Toronto Stock Exchange",
+      "country": "Canada",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0004,
+      "shares": 943932.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Toronto Stock Exchange:SLS",
+      "ticker": "SLS",
+      "name": "SOLARIS RESOURCES",
+      "exchange": "Toronto Stock Exchange",
+      "country": "Canada",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0004,
+      "shares": 146059.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Istanbul Stock Exchange:KRDMD.E",
+      "ticker": "KRDMD.E",
+      "name": "KARDEMIR KARABUK DEMIR CELIK SANAY",
+      "exchange": "Istanbul Stock Exchange",
+      "country": "Turkey",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0004,
+      "shares": 1146802.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:NEXA",
       "ticker": "NEXA",
       "name": "NEXA RESOURCES SA",
@@ -2304,16 +2291,29 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Toronto Stock Exchange:TLO",
-      "ticker": "TLO",
-      "name": "TALON METALS CORP",
-      "exchange": "Toronto Stock Exchange",
-      "country": "Canada",
+      "id": "Asx - All Markets:CIA",
+      "ticker": "CIA",
+      "name": "CHAMPION IRON LTD",
+      "exchange": "Asx - All Markets",
+      "country": "Australia",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0004,
-      "shares": 172733.0
+      "shares": 621247.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Shanghai Stock Exchange:600549",
+      "ticker": "600549",
+      "name": "XIAMEN TUNGSTEN LTD A",
+      "exchange": "Shanghai Stock Exchange",
+      "country": "China",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0004,
+      "shares": 141899.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2343,55 +2343,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Tokyo Stock Exchange:5423",
-      "ticker": "5423",
-      "name": "TOKYO STEEL MANUFACTURING LTD",
-      "exchange": "Tokyo Stock Exchange",
-      "country": "Japan",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0004,
-      "shares": 69000.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "National Stock Exchange Of India:GRAVITA",
-      "ticker": "GRAVITA",
-      "name": "GRAVITA INDIA LTD",
-      "exchange": "National Stock Exchange Of India",
-      "country": "India",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0004,
-      "shares": 43928.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Asx - All Markets:CIA",
-      "ticker": "CIA",
-      "name": "CHAMPION IRON LTD",
+      "id": "Asx - All Markets:ARU",
+      "ticker": "ARU",
+      "name": "ARAFURA RARE EARTHS LTD",
       "exchange": "Asx - All Markets",
       "country": "Australia",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0004,
-      "shares": 621247.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Shenzhen Stock Exchange:000933",
-      "ticker": "000933",
-      "name": "HENAN SHENHUO COAL & POWER LTD A",
-      "exchange": "Shenzhen Stock Exchange",
-      "country": "China",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0003,
-      "shares": 216300.0
+      "shares": 7705416.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2403,34 +2364,34 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0003,
+      "weight": 0.0004,
       "shares": 159718.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Asx - All Markets:ARU",
-      "ticker": "ARU",
-      "name": "ARAFURA RARE EARTHS LTD",
-      "exchange": "Asx - All Markets",
-      "country": "Australia",
+      "id": "Hong Kong Exchanges And Clearing Ltd:3858",
+      "ticker": "3858",
+      "name": "JIAXIN INTERNATIONAL RESOURCES INV",
+      "exchange": "Hong Kong Exchanges And Clearing Ltd",
+      "country": "Hong Kong",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0003,
-      "shares": 7705416.0
+      "weight": 0.0004,
+      "shares": 160800.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Toronto Stock Exchange:LAC",
-      "ticker": "LAC",
-      "name": "LITHIUM AMERICAS",
-      "exchange": "Toronto Stock Exchange",
-      "country": "Canada",
+      "id": "Tokyo Stock Exchange:5423",
+      "ticker": "5423",
+      "name": "TOKYO STEEL MANUFACTURING LTD",
+      "exchange": "Tokyo Stock Exchange",
+      "country": "Japan",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0003,
-      "shares": 490680.0
+      "shares": 69000.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2447,16 +2408,29 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "XBSP:CSNA3",
-      "ticker": "CSNA3",
-      "name": "COMPANHIA SIDERURGICA NACIONAL SA",
-      "exchange": "XBSP",
-      "country": "Brazil",
+      "id": "Shenzhen Stock Exchange:000933",
+      "ticker": "000933",
+      "name": "HENAN SHENHUO COAL & POWER LTD A",
+      "exchange": "Shenzhen Stock Exchange",
+      "country": "China",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0003,
-      "shares": 996967.0
+      "shares": 216300.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "National Stock Exchange Of India:GRAVITA",
+      "ticker": "GRAVITA",
+      "name": "GRAVITA INDIA LTD",
+      "exchange": "National Stock Exchange Of India",
+      "country": "India",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0003,
+      "shares": 43928.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2473,29 +2447,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "XBSP:USIM5",
-      "ticker": "USIM5",
-      "name": "USINAS SIDERURGICAS DE MINAS GERAI",
-      "exchange": "XBSP",
-      "country": "Brazil",
+      "id": "Shenzhen Stock Exchange:002428",
+      "ticker": "002428",
+      "name": "YUNNAN LINCANG XINYUAN GERMANIUM I",
+      "exchange": "Shenzhen Stock Exchange",
+      "country": "China",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0003,
-      "shares": 746857.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Hong Kong Exchanges And Clearing Ltd:3858",
-      "ticker": "3858",
-      "name": "JIAXIN INTERNATIONAL RESOURCES INV",
-      "exchange": "Hong Kong Exchanges And Clearing Ltd",
-      "country": "Hong Kong",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0003,
-      "shares": 160800.0
+      "shares": 59700.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2512,29 +2473,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Istanbul Stock Exchange:BRSAN.E",
-      "ticker": "BRSAN.E",
-      "name": "BORUSAN MANNESMANN BORU SANAYI VE",
-      "exchange": "Istanbul Stock Exchange",
-      "country": "Turkey",
+      "id": "Toronto Stock Exchange:LAC",
+      "ticker": "LAC",
+      "name": "LITHIUM AMERICAS",
+      "exchange": "Toronto Stock Exchange",
+      "country": "Canada",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0003,
-      "shares": 48262.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Shenzhen Stock Exchange:002428",
-      "ticker": "002428",
-      "name": "YUNNAN LINCANG XINYUAN GERMANIUM I",
-      "exchange": "Shenzhen Stock Exchange",
-      "country": "China",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0003,
-      "shares": 59700.0
+      "shares": 490680.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2551,6 +2499,32 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "XBSP:USIM5",
+      "ticker": "USIM5",
+      "name": "USINAS SIDERURGICAS DE MINAS GERAI",
+      "exchange": "XBSP",
+      "country": "Brazil",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0003,
+      "shares": 746857.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Istanbul Stock Exchange:BRSAN.E",
+      "ticker": "BRSAN.E",
+      "name": "BORUSAN MANNESMANN BORU SANAYI VE",
+      "exchange": "Istanbul Stock Exchange",
+      "country": "Turkey",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0003,
+      "shares": 48262.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "Shanghai Stock Exchange:601958",
       "ticker": "601958",
       "name": "JINDUICHENG MOLYBDENUM LTD A",
@@ -2561,6 +2535,32 @@
       "sector": "Materials",
       "weight": 0.0003,
       "shares": 257700.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "XBSP:CSNA3",
+      "ticker": "CSNA3",
+      "name": "COMPANHIA SIDERURGICA NACIONAL SA",
+      "exchange": "XBSP",
+      "country": "Brazil",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0003,
+      "shares": 996967.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Shenzhen Stock Exchange:000831",
+      "ticker": "000831",
+      "name": "CHINA RARE EARTH RESOURCES AND TEC",
+      "exchange": "Shenzhen Stock Exchange",
+      "country": "China",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0003,
+      "shares": 93500.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2603,19 +2603,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Shenzhen Stock Exchange:000831",
-      "ticker": "000831",
-      "name": "CHINA RARE EARTH RESOURCES AND TEC",
-      "exchange": "Shenzhen Stock Exchange",
-      "country": "China",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0003,
-      "shares": 93500.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "Indonesia Stock Exchange:INCO",
       "ticker": "INCO",
       "name": "VALE INDONESIA",
@@ -2626,32 +2613,6 @@
       "sector": "Materials",
       "weight": 0.0003,
       "shares": 2853300.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "National Stock Exchange Of India:SARDAEN",
-      "ticker": "SARDAEN",
-      "name": "SARDA ENERGY AND MINERALS LTD",
-      "exchange": "National Stock Exchange Of India",
-      "country": "India",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0003,
-      "shares": 112620.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Gretai Securities Market:5009",
-      "ticker": "5009",
-      "name": "GLORIA MATERIAL TECHNOLOGY CORP",
-      "exchange": "Gretai Securities Market",
-      "country": "Taiwan",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0003,
-      "shares": 653000.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2668,16 +2629,29 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Istanbul Stock Exchange:TRMET.E",
-      "ticker": "TRMET.E",
-      "name": "TR ANADOLU METAL MADENCILIK ISLETM",
-      "exchange": "Istanbul Stock Exchange",
-      "country": "Turkey",
+      "id": "Gretai Securities Market:5009",
+      "ticker": "5009",
+      "name": "GLORIA MATERIAL TECHNOLOGY CORP",
+      "exchange": "Gretai Securities Market",
+      "country": "Taiwan",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0003,
-      "shares": 270158.0
+      "shares": 653000.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "National Stock Exchange Of India:SARDAEN",
+      "ticker": "SARDAEN",
+      "name": "SARDA ENERGY AND MINERALS LTD",
+      "exchange": "National Stock Exchange Of India",
+      "country": "India",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0003,
+      "shares": 112620.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2694,29 +2668,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Taiwan Stock Exchange:2014",
-      "ticker": "2014",
-      "name": "CHUNG HUNG STEEL CORP",
-      "exchange": "Taiwan Stock Exchange",
-      "country": "Taiwan",
+      "id": "Istanbul Stock Exchange:TRMET.E",
+      "ticker": "TRMET.E",
+      "name": "TR ANADOLU METAL MADENCILIK ISLETM",
+      "exchange": "Istanbul Stock Exchange",
+      "country": "Turkey",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0003,
-      "shares": 1319000.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Indonesia Stock Exchange:PTRO",
-      "ticker": "PTRO",
-      "name": "PETROSEA",
-      "exchange": "Indonesia Stock Exchange",
-      "country": "Indonesia",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0003,
-      "shares": 3783800.0
+      "shares": 270158.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2733,6 +2694,45 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "Taiwan Stock Exchange:2014",
+      "ticker": "2014",
+      "name": "CHUNG HUNG STEEL CORP",
+      "exchange": "Taiwan Stock Exchange",
+      "country": "Taiwan",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0003,
+      "shares": 1319000.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Korea Exchange (Stock Market):001430",
+      "ticker": "001430",
+      "name": "SEAH BESTEEL HDS CORP",
+      "exchange": "Korea Exchange (Stock Market)",
+      "country": "Korea (South)",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0003,
+      "shares": 18808.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Indonesia Stock Exchange:PTRO",
+      "ticker": "PTRO",
+      "name": "PETROSEA",
+      "exchange": "Indonesia Stock Exchange",
+      "country": "Indonesia",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0002,
+      "shares": 3783800.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "Warsaw Stock Exchange/Equities/Main Market:JSW",
       "ticker": "JSW",
       "name": "JASTRZEBSKA SPOLKA WEGLOWA",
@@ -2741,7 +2741,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0003,
+      "weight": 0.0002,
       "shares": 77290.0
     },
     {
@@ -2759,16 +2759,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Korea Exchange (Stock Market):001430",
-      "ticker": "001430",
-      "name": "SEAH BESTEEL HDS CORP",
-      "exchange": "Korea Exchange (Stock Market)",
-      "country": "Korea (South)",
+      "id": "Shenzhen Stock Exchange:000960",
+      "ticker": "000960",
+      "name": "YUNNAN TIN A",
+      "exchange": "Shenzhen Stock Exchange",
+      "country": "China",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0002,
-      "shares": 18808.0
+      "shares": 148700.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2794,33 +2794,7 @@
       "asset_class": "cash",
       "sector": "Cash and/or Derivatives",
       "weight": 0.0002,
-      "shares": 489000.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Shenzhen Stock Exchange:000960",
-      "ticker": "000960",
-      "name": "YUNNAN TIN A",
-      "exchange": "Shenzhen Stock Exchange",
-      "country": "China",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0002,
-      "shares": 148700.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "National Stock Exchange Of India:NSLNISP",
-      "ticker": "NSLNISP",
-      "name": "NMDC STEEL LTD",
-      "exchange": "National Stock Exchange Of India",
-      "country": "India",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0002,
-      "shares": 1132635.0
+      "shares": 487000.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2837,6 +2811,19 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "Taiwan Stock Exchange:9958",
+      "ticker": "9958",
+      "name": "CENTURY IRON AND STEEL INDUSTRIAL",
+      "exchange": "Taiwan Stock Exchange",
+      "country": "Taiwan",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0002,
+      "shares": 268370.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "Hong Kong Exchanges And Clearing Ltd:3788",
       "ticker": "3788",
       "name": "HANKING GOLD INTERNATIONAL LTD",
@@ -2847,6 +2834,19 @@
       "sector": "Materials",
       "weight": 0.0002,
       "shares": 1520000.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "National Stock Exchange Of India:NSLNISP",
+      "ticker": "NSLNISP",
+      "name": "NMDC STEEL LTD",
+      "exchange": "National Stock Exchange Of India",
+      "country": "India",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0002,
+      "shares": 1132635.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2863,16 +2863,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:SGML",
-      "ticker": "SGML",
-      "name": "SIGMA LITHIUM",
-      "exchange": "NASDAQ",
-      "country": "Brazil",
+      "id": "Shanghai Stock Exchange:601212",
+      "ticker": "601212",
+      "name": "BAIYIN NONFERROUS GROUP LTD A",
+      "exchange": "Shanghai Stock Exchange",
+      "country": "China",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0002,
-      "shares": 97885.0
+      "shares": 646000.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2889,55 +2889,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Taiwan Stock Exchange:9958",
-      "ticker": "9958",
-      "name": "CENTURY IRON AND STEEL INDUSTRIAL",
-      "exchange": "Taiwan Stock Exchange",
-      "country": "Taiwan",
+      "id": "NASDAQ:SGML",
+      "ticker": "SGML",
+      "name": "SIGMA LITHIUM",
+      "exchange": "NASDAQ",
+      "country": "Brazil",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
       "weight": 0.0002,
-      "shares": 268370.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Shanghai Stock Exchange:601212",
-      "ticker": "601212",
-      "name": "BAIYIN NONFERROUS GROUP LTD A",
-      "exchange": "Shanghai Stock Exchange",
-      "country": "China",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0002,
-      "shares": 646000.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "-:TRY",
-      "ticker": "TRY",
-      "name": "TRY CASH",
-      "exchange": "-",
-      "country": "Turkey",
-      "currency": "USD",
-      "asset_class": "cash",
-      "sector": "Cash and/or Derivatives",
-      "weight": 0.0002,
-      "shares": 21077751.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "National Stock Exchange Of India:KIRLFER",
-      "ticker": "KIRLFER",
-      "name": "KIRLOSKAR FERROUS INDUSTRIES LTD",
-      "exchange": "National Stock Exchange Of India",
-      "country": "India",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0002,
-      "shares": 96339.0
+      "shares": 97885.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2951,6 +2912,32 @@
       "sector": "Materials",
       "weight": 0.0002,
       "shares": 63643.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "-:EUR",
+      "ticker": "EUR",
+      "name": "EUR CASH",
+      "exchange": "-",
+      "country": "European Union",
+      "currency": "USD",
+      "asset_class": "cash",
+      "sector": "Cash and/or Derivatives",
+      "weight": 0.0002,
+      "shares": 375286.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "National Stock Exchange Of India:KIRLFER",
+      "ticker": "KIRLFER",
+      "name": "KIRLOSKAR FERROUS INDUSTRIES LTD",
+      "exchange": "National Stock Exchange Of India",
+      "country": "India",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0002,
+      "shares": 96339.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2993,19 +2980,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Nyse Euronext - Euronext Paris:ERA",
-      "ticker": "ERA",
-      "name": "ERAMET",
-      "exchange": "Nyse Euronext - Euronext Paris",
-      "country": "France",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0001,
-      "shares": 14240.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "Hong Kong Exchanges And Clearing Ltd:323",
       "ticker": "323",
       "name": "MAANSHAN IRON AND STEEL LTD H",
@@ -3016,6 +2990,19 @@
       "sector": "Materials",
       "weight": 0.0001,
       "shares": 2008000.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Nyse Euronext - Euronext Paris:ERA",
+      "ticker": "ERA",
+      "name": "ERAMET",
+      "exchange": "Nyse Euronext - Euronext Paris",
+      "country": "France",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0001,
+      "shares": 14240.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -3045,6 +3032,19 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "-:HKD",
+      "ticker": "HKD",
+      "name": "HKD CASH",
+      "exchange": "-",
+      "country": "Hong Kong",
+      "currency": "USD",
+      "asset_class": "cash",
+      "sector": "Cash and/or Derivatives",
+      "weight": 0.0001,
+      "shares": 1261038.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "-:MXN",
       "ticker": "MXN",
       "name": "MXN CASH",
@@ -3055,6 +3055,32 @@
       "sector": "Cash and/or Derivatives",
       "weight": 0.0001,
       "shares": 3004240.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "-:GBP",
+      "ticker": "GBP",
+      "name": "GBP CASH",
+      "exchange": "-",
+      "country": "United Kingdom",
+      "currency": "USD",
+      "asset_class": "cash",
+      "sector": "Cash and/or Derivatives",
+      "weight": 0.0001,
+      "shares": 115943.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "-:AUD",
+      "ticker": "AUD",
+      "name": "AUD CASH",
+      "exchange": "-",
+      "country": "Australia",
+      "currency": "USD",
+      "asset_class": "cash",
+      "sector": "Cash and/or Derivatives",
+      "weight": 0.0001,
+      "shares": 215634.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -3084,16 +3110,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "-:INR",
-      "ticker": "INR",
-      "name": "INR CASH",
+      "id": "-:TRY",
+      "ticker": "TRY",
+      "name": "TRY CASH",
       "exchange": "-",
-      "country": "India",
+      "country": "Turkey",
       "currency": "USD",
       "asset_class": "cash",
       "sector": "Cash and/or Derivatives",
       "weight": 0.0,
-      "shares": 4551085.0
+      "shares": 2549654.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -3107,6 +3133,19 @@
       "sector": "Cash and/or Derivatives",
       "weight": 0.0,
       "shares": 492148.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "-:NOK",
+      "ticker": "NOK",
+      "name": "NOK CASH",
+      "exchange": "-",
+      "country": "Norway",
+      "currency": "USD",
+      "asset_class": "cash",
+      "sector": "Cash and/or Derivatives",
+      "weight": 0.0,
+      "shares": 449479.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -3240,24 +3279,24 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "-:NOK",
-      "ticker": "NOK",
-      "name": "NOK/USD",
-      "exchange": "-",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Cash and/or Derivatives",
-      "weight": 0.0,
-      "shares": 696905.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "-:CNY",
       "ticker": "CNY",
       "name": "CNY CASH",
       "exchange": "-",
       "country": "China",
+      "currency": "USD",
+      "asset_class": "cash",
+      "sector": "Cash and/or Derivatives",
+      "weight": 0.0,
+      "shares": 0.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "-:INR",
+      "ticker": "INR",
+      "name": "INR CASH",
+      "exchange": "-",
+      "country": "India",
       "currency": "USD",
       "asset_class": "cash",
       "sector": "Cash and/or Derivatives",
@@ -3276,6 +3315,19 @@
       "sector": "Cash and/or Derivatives",
       "weight": 0.0,
       "shares": 4.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "-:SAR",
+      "ticker": "SAR",
+      "name": "SAR CASH(COMMITTED)",
+      "exchange": "-",
+      "country": "Saudi Arabia",
+      "currency": "USD",
+      "asset_class": "cash",
+      "sector": "Cash and/or Derivatives",
+      "weight": 0.0,
+      "shares": 19.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -3370,58 +3422,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "-:SAR",
-      "ticker": "SAR",
-      "name": "SAR/USD",
-      "exchange": "-",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Cash and/or Derivatives",
-      "weight": 0.0,
-      "shares": 293386.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "-:GBP",
-      "ticker": "GBP",
-      "name": "GBP/USD",
-      "exchange": "-",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Cash and/or Derivatives",
-      "weight": 0.0,
-      "shares": 121052.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "-:HKD",
-      "ticker": "HKD",
-      "name": "HKD/USD",
-      "exchange": "-",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Cash and/or Derivatives",
-      "weight": 0.0,
-      "shares": 3056848.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "-:TRY",
-      "ticker": "TRY",
-      "name": "TRY/USD",
-      "exchange": "-",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Cash and/or Derivatives",
-      "weight": 0.0,
-      "shares": 16925644.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "-:JPY",
       "ticker": "JPY",
       "name": "JPY/USD",
@@ -3431,7 +3431,7 @@
       "asset_class": "equity",
       "sector": "Cash and/or Derivatives",
       "weight": 0.0,
-      "shares": 8349462.0
+      "shares": -43521788.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -3461,120 +3461,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "-:EUR",
-      "ticker": "EUR",
-      "name": "EUR/USD",
+      "id": "-:TWD",
+      "ticker": "TWD",
+      "name": "TWD/USD",
       "exchange": "-",
       "country": "United States",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Cash and/or Derivatives",
       "weight": 0.0,
-      "shares": 606800.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "-:TRY",
-      "ticker": "TRY",
-      "name": "TRY/USD",
-      "exchange": "-",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Cash and/or Derivatives",
-      "weight": 0.0,
-      "shares": -17941898.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "-:JPY",
-      "ticker": "JPY",
-      "name": "JPY/USD",
-      "exchange": "-",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Cash and/or Derivatives",
-      "weight": 0.0,
-      "shares": 100237999.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "-:HKD",
-      "ticker": "HKD",
-      "name": "HKD/USD",
-      "exchange": "-",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Cash and/or Derivatives",
-      "weight": 0.0,
-      "shares": 21496794.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "-:GBP",
-      "ticker": "GBP",
-      "name": "GBP CASH",
-      "exchange": "-",
-      "country": "United Kingdom",
-      "currency": "USD",
-      "asset_class": "cash",
-      "sector": "Cash and/or Derivatives",
-      "weight": 0.0,
-      "shares": -5109.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "-:AUD",
-      "ticker": "AUD",
-      "name": "AUD/USD",
-      "exchange": "-",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Cash and/or Derivatives",
-      "weight": 0.0,
-      "shares": -2966907.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "-:NOK",
-      "ticker": "NOK",
-      "name": "NOK CASH",
-      "exchange": "-",
-      "country": "Norway",
-      "currency": "USD",
-      "asset_class": "cash",
-      "sector": "Cash and/or Derivatives",
-      "weight": 0.0,
-      "shares": -247426.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "-:SAR",
-      "ticker": "SAR",
-      "name": "SAR CASH(COMMITTED)",
-      "exchange": "-",
-      "country": "Saudi Arabia",
-      "currency": "USD",
-      "asset_class": "cash",
-      "sector": "Cash and/or Derivatives",
-      "weight": 0.0,
-      "shares": -293367.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "-:EUR",
-      "ticker": "EUR",
-      "name": "EUR CASH",
-      "exchange": "-",
-      "country": "European Union",
-      "currency": "USD",
-      "asset_class": "cash",
-      "sector": "Cash and/or Derivatives",
-      "weight": -0.0001,
-      "shares": -231514.0
+      "shares": -49632880.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -3586,21 +3482,8 @@
       "currency": "USD",
       "asset_class": "cash",
       "sector": "Cash and/or Derivatives",
-      "weight": -0.0002,
-      "shares": -404919.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "-:HKD",
-      "ticker": "HKD",
-      "name": "HKD CASH",
-      "exchange": "-",
-      "country": "Hong Kong",
-      "currency": "USD",
-      "asset_class": "cash",
-      "sector": "Cash and/or Derivatives",
-      "weight": -0.0015,
-      "shares": -24164164.0
+      "weight": -0.0001,
+      "shares": -221774.0
     }
   ]
 }
