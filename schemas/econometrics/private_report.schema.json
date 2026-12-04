@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Private Financial Econometrics 1.5.9",
+  "title": "Private Financial Econometrics 1.5.10",
   "type": "object",
   "required": [
     "version",
@@ -38,11 +38,12 @@
     "panel_factor_research",
     "panel_oos",
     "oos_extensions",
-    "benchmark_recovery"
+    "benchmark_recovery",
+    "calendar_economic"
   ],
   "properties": {
     "version": {
-      "const": "1.5.9"
+      "const": "1.5.10"
     },
     "status": {
       "const": "RESEARCH_ONLY"
@@ -3206,6 +3207,254 @@
             "proxy_alpha_expected": {
               "type": "integer",
               "minimum": 0
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "calendar_economic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "calendar",
+        "inception",
+        "extended_regime",
+        "sort_backtest"
+      ],
+      "properties": {
+        "revision": {
+          "const": "1.0.9+1.5.10"
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "calendar": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "corrections",
+            "affected_marks",
+            "matched_marks",
+            "notes"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.0.8"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "PARTIAL",
+                "INSUFFICIENT_DATA"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            },
+            "corrections": {
+              "type": "array"
+            },
+            "affected_marks": {
+              "type": "array"
+            },
+            "matched_marks": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "inception": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "series",
+            "notes"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.0.9"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "PARTIAL",
+                "INSUFFICIENT_DATA"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            },
+            "series": {
+              "type": "array"
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "extended_regime": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "extended_origins",
+            "scheduled_folds",
+            "valid_folds",
+            "folds",
+            "scopes",
+            "notes"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.5.6.3"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "PARTIAL",
+                "INSUFFICIENT_DATA"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            },
+            "extended_origins": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "scheduled_folds": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "valid_folds": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "folds": {
+              "type": "array"
+            },
+            "scopes": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "sort_backtest": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "delay_weeks",
+            "cost_bps_per_side",
+            "minimum_blocks",
+            "horizons",
+            "notes"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.5.10"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "PARTIAL",
+                "INSUFFICIENT_DATA"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            },
+            "delay_weeks": {
+              "const": 1
+            },
+            "cost_bps_per_side": {
+              "const": [
+                10,
+                25,
+                50
+              ]
+            },
+            "minimum_blocks": {
+              "const": 4
+            },
+            "horizons": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3
             },
             "notes": {
               "type": "array",
