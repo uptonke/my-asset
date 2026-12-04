@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portfolio Terminal · Econometrics 1.5.19</title>
+    <title>Portfolio Terminal · Econometrics 1.5.20</title>
 
     <link rel="stylesheet" href="assets/css/tailwind-built.css">
 
@@ -74,7 +74,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <h1 class="terminal-brand-name">Portfolio Terminal</h1>
-                        <span class="terminal-version">Econometrics 1.5.19</span>
+                        <span class="terminal-version">Econometrics 1.5.20</span>
                         <i v-if="isDbSyncing" class="fas fa-cloud-upload-alt animate-bounce text-blue-400 text-sm" title="雲端同步中"></i>
                     </div>
                     <p class="terminal-brand-subtitle">PORTFOLIO MANAGEMENT · TWD</p>
@@ -1387,7 +1387,7 @@
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ performanceAttribution?.generated_at || '—' }}</div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
                         <details id="financial-econometrics-v11" class="production-diagnostic policy-console" @toggle="loadEconometricsDetail($event)">
-<summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0.1–1.5.19</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
+<summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0.1–1.5.20</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
 <div v-if="econDisplayReport?.panel" class="research-module-body space-y-3">
 <template v-for="e in [econDisplayReport]" :key="e.version">
 <div class="management-notice">RESEARCH_ONLY｜供應商歷史版本未核證；無正式歷史可投資全集。禁止預測模型晉級、交易訊號及 Optimizer 使用。</div>
@@ -1840,6 +1840,25 @@
 <div v-for="h in s.horizons" :key="h.weeks" class="policy-history-item text-xs"><strong>{{ h.weeks }}週｜{{ h.status }}｜完整路徑 {{ h.path_status }}｜{{ h.reason }}</strong>
 <div v-for="g in h.groups" :key="g.name"><strong>{{ g.name }}｜{{ g.status }}｜匹配區塊 {{ g.matched_blocks }}/{{ g.scheduled_blocks }}｜持有週 {{ g.holding_weeks }}</strong><div v-for="m in g.models" :key="m.name">{{ m.name }}｜平均週淨報酬 {{ (100*m.mean_weekly_net).toFixed(3) }}%｜平均週主動 {{ (100*m.mean_weekly_active).toFixed(3) }} pp｜週主動波動 {{ m.weekly_active_vol==null?'—':(100*m.weekly_active_vol).toFixed(3)+'%' }}</div></div></div></details></details>
 </template></template>
+<details v-if="e.joint_risk" id="econ-joint-risk" class="policy-history-item">
+<summary>1.5.18.1｜Joint Risk & Turnover Constraints｜{{ e.joint_risk.status }}</summary>
+<p class="text-xs">訊號日共同具備52週Beta及26週報酬的全集；兩腿採共同風險上限（非精確風險相等）、15%單一資產目標權重、10%內部單向成交額、25bp成本。先修正漂移，再用固定101點路徑搜尋，不放寬限制。未完成整條路徑不計分。</p>
+<div v-for="(n,k) in e.joint_risk.excluded_reason_counts" :key="k" class="text-xs">{{ k }}：{{ n }}</div>
+<details><summary>逐訊號資格稽核</summary><div v-for="a in e.joint_risk.eligibility_audit" :key="a.origin" class="text-xs">{{ a.origin }}｜合格 {{ a.eligible }}/{{ a.candidates }}<div v-for="r in a.excluded" :key="r.asset_id">{{ r.asset_id }}｜{{ r.reason }}</div></div></details>
+<div v-for="h in e.joint_risk.horizons" :key="h.weeks" class="policy-history-item text-xs"><strong>{{ h.weeks }}週｜{{ h.status }}</strong>
+<details v-for="p in h.pairs" :key="p.name"><summary>{{ p.name }}｜{{ p.status }}｜{{ p.completed_blocks }}/{{ p.scheduled_blocks }}｜{{ p.excess==null?'—':(100*p.excess).toFixed(3)+' pp' }}</summary>
+<div>{{ p.reason }}｜{{ p.blocked_origin || p.blocked_date || '' }}</div>
+<div v-for="m in p.models" :key="m.name">{{ m.name }}｜淨報酬 {{ (100*m.net_return).toFixed(3) }}%｜換手 {{ (100*m.internal_one_way_turnover).toFixed(3) }}%｜年化波動 {{ p.risk.find(r=>r.name===m.name)?.annual_vol==null?'—':(100*p.risk.find(r=>r.name===m.name).annual_vol).toFixed(3)+'%' }}</div>
+<div v-if="p.failure" class="text-xs">阻擋稽核：{{ JSON.stringify(p.failure) }}</div>
+<details><summary>逐期限制核對</summary><div v-for="c in p.controls" :key="c.origin" class="text-xs">{{ c.origin }}｜波動上限 {{ c.risk.volatility_cap.toFixed(5) }}｜Beta上限 {{ c.risk.beta_cap.toFixed(5) }}
+<div v-for="(l,n) in c.risk.legs" :key="n">{{ n }}｜估計波動 {{ l.estimated_volatility.toFixed(5) }}｜Beta {{ l.estimated_beta.toFixed(5) }}｜現金 {{ (100*l.cash_weight).toFixed(2) }}%｜最大權重 {{ (100*l.max_weight).toFixed(2) }}%｜移動比例 {{ l.movement_fraction.toFixed(2) }}｜買／賣 {{ (100*c.legs[n].buy).toFixed(3) }}/{{ (100*c.legs[n].sell).toFixed(3) }}%</div></div></details></details></div></details>
+<details v-if="e.prospective" id="econ-prospective" class="policy-history-item">
+<summary>1.5.20｜Prospective Frozen-model Validation｜{{ e.prospective.status }}</summary>
+<p class="text-xs">另行安裝私有 SQL 後，從2026-12-05或之後首個有效週凍結係數及訓練合格全集。僅週六台北截止後24小時內首次封存；不回填、不重估。52個訊號週＋12週追蹤。每期至少10個共同資產、至少26個有效起始週才報預測分數；非含成本交易驗證。</p>
+<div class="text-xs">協議 {{ e.prospective.protocol }}｜首次 {{ e.prospective.first_origin || '—' }}｜最近 {{ e.prospective.last_origin || '—' }}｜封存週 {{ e.prospective.archived_weeks }}/64｜訊號週 {{ e.prospective.signal_weeks }}/52</div>
+<div v-for="h in e.prospective.scores" :key="h.weeks" class="policy-history-item text-xs"><strong>{{ h.weeks }}週｜{{ h.status }}｜成熟配對 {{ h.scored_origins }}/{{ h.scheduled_archived_signals }}｜共同觀測 {{ h.matched_observations }}</strong>
+<div v-for="m in h.models" :key="m.name">{{ m.name }}｜RMSE {{ m.rmse==null?'—':(100*m.rmse).toFixed(3)+'%' }}｜OOS R² {{ m.oos_r2==null?'—':(100*m.oos_r2).toFixed(3)+'%' }}</div></div>
+</details>
 <h4>研究治理</h4>
 <div class="text-xs">核證 PIT 訓練列 {{ e.governance.historical_pit_training_rows }}｜{{ e.governance.approval_status }}｜預測權限 {{ e.governance.forecast_permission ? 'ENABLED' : 'BLOCKED' }}</div>
 <div v-for="reason in e.governance.blocking_reasons" :key="reason" class="text-xs text-amber-300">{{ reason }}</div>
