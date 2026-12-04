@@ -66,22 +66,19 @@ def constrained_target(desired,old,wealth,initial):
     if initial:return target,1.
     drift={a:v/wealth for a,v in old.items()}
     ids=sorted(set(drift)|set(target)|{CASH})
-    # Minimum movement needed to bring drifted weights under the cap.
-    lower=0.
-    for a in ids:
-        if a==CASH:continue
-        start=drift.get(a,0.);end=target.get(a,0.)
-        if start>CAP+TOL:
-            if end>=start:return None,None
-            lower=max(lower,(start-CAP)/(start-end))
+    # First repair any drift above the ceiling by moving excess to cash.
+    # This prevents an unchanged capped constituent from forcing a full
+    # rebalance merely because its weight drifted slightly above the cap.
+    repair={a:min(CAP,drift.get(a,0.)) for a in ids if a!=CASH}
+    repair[CASH]=1-sum(repair.values())
     def mix(lam):
-        return {a:(1-lam)*drift.get(a,0.)+lam*target.get(a,0.) for a in ids}
+        return {a:(1-lam)*repair.get(a,0.)+lam*target.get(a,0.) for a in ids}
     def feasible(lam):
         _,buy,sell,_=cash_rebalance(old,wealth,mix(lam))
         return max(buy,sell)<=TURNOVER_CAP+TOL
-    if lower>1 or not feasible(lower):return None,None
+    if not feasible(0.):return None,None
     if feasible(1.):return target,1.
-    lo,hi=lower,1.
+    lo,hi=0.,1.
     for _ in range(32):
         mid=(lo+hi)/2
         if feasible(mid):lo=mid
@@ -112,7 +109,7 @@ def pair_path(dates,rows,plans,name,mode):
             lam=None
             if mode=="CONSTRAINED":
                 target,lam=constrained_target(target,held[n],wealth[n],j==0)
-                if target is None:return {**out,"reason":"INFEASIBLE_ON_DRIFT_TO_TARGET_SEGMENT","blocked_origin":p["origin"],"blocked_leg":n}
+                if target is None:return {**out,"reason":"INFEASIBLE_ON_REPAIR_TO_TARGET_SEGMENT","blocked_origin":p["origin"],"blocked_leg":n}
             new,buy,sell,fee=cash_rebalance(held[n],wealth[n],target)
             if mode=="CONSTRAINED":
                 if any(v>CAP+TOL for a,v in target.items() if a!=CASH) or (j and max(buy,sell)>TURNOVER_CAP+TOL):
@@ -211,7 +208,7 @@ def build_risk_economic(panel,cross,oos):
     out["notes"]=["Same original 52 purged forecasts, fixed 25bp per side, one-week delay, top quartile; no selection by outcome.",
       "Volatility: trailing 26 common weekly TWD returns through signal date; estimated annual portfolio volatility of fixed target weights. Scale both legs to the lower positive estimate with zero-return TWD cash. Realized volatility need not match.",
       "Beta: same signal-date 52-week market beta estimates; scale both legs to lower positive weighted beta. Relative ex-ante beta matching, not market-neutral or realized beta guarantee. No shorts or leverage.",
-      "Constraints: 15% maximum risky asset target weight and 10% maximum buy or sell notional / pretrade NAV at internal trades; initial/terminal exempt from turnover. Cash allowed. Move along drift-to-target segment as far as feasible; retain prior assets as needed. Infeasibility on this fixed segment blocks the pair; this is not proof of global infeasibility. No constraint relaxation; market drift between trades not capped.",
+      "Constraints: 15% maximum risky asset target weight and 10% maximum buy or sell notional / pretrade NAV at internal trades; initial/terminal exempt from turnover. Cash allowed. First cap drifted holdings into cash, then move along repaired-holdings-to-target segment as far as feasible; retain prior assets as needed. Infeasibility on this fixed segment blocks the pair; this is not proof of global infeasibility. No constraint relaxation; market drift between trades not capped.",
       "Each pair uses its own matched equal-weight comparator under the same control. Full paths only, no missing-return substitution. Cash assumed zero return, no cash interest, no certified fills.",
       "Regime: original 52 and fixed extended 104 purged forecasts, unchanged unconstrained turnover-aware paths. Assign all holding weeks to signal-time state. At least 12 matched signal blocks per group; no linking disjoint periods, annualization, significance or regime switching.",
       "Retrospective current-vintage only; no new PIT, forecast, optimizer or execution permissions."]
