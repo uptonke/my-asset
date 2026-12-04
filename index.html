@@ -1823,7 +1823,7 @@
 <summary>{{ sec.version }}｜{{ sec.version==='1.5.16'?'Volatility-matched Backtest':sec.version==='1.5.17'?'Relative Beta-matched Exposure Validation':'Constrained Portfolio Sort' }}｜{{ sec.status }}</summary>
 <p v-if="sec.version==='1.5.16'" class="text-xs">訊號週以前26個共同週 TWD 報酬估計目標權重波動率；兩腿縮放到較低正風險，餘額零報酬 TWD 現金，不槓桿。實現波動率不保證相同。</p>
 <p v-else-if="sec.version==='1.5.17'" class="text-xs">訊號週52週市場 Beta；兩腿縮放到較低正 Beta，餘額零報酬 TWD 現金。相對 Beta 匹配，非絕對市場中性，不放空或槓桿。實現主動 Beta 僅事後診斷。</p>
-<p v-else class="text-xs">每次交易後風險資產權重上限15%；內部交易買／賣任一方向成交額不得超過交易前 NAV 10%，初始及清倉除外。依漂移持倉向目標移動，允許保留舊成員及現金；不可行則阻擋整對路徑，不放寬限制。持有期間價格漂移不受權重上限限制。</p>
+<p v-else class="text-xs">每次交易後風險資產權重上限15%；內部交易買／賣任一方向成交額不得超過交易前 NAV 10%，初始及清倉除外。先將漂移超過上限的權重移入現金，再向目標移動，允許保留舊成員及現金；固定路徑不可行則阻擋整對回測，不放寬限制。持有期間價格漂移不受權重上限限制。</p>
 <p class="text-xs">原52週訊號、單邊25bp、延遲1週、高四分位；各模型與其同規格等權比較腿獨立配對。完整路徑才計分，非核證 PIT。</p>
 <div v-for="h in sec.horizons" :key="h.weeks" class="policy-history-item text-xs"><strong>{{ h.weeks }}週｜{{ h.status }}</strong>
 <details v-for="p in h.pairs" :key="p.name"><summary>{{ p.name }}｜{{ p.status }}｜{{ p.completed_blocks }}/{{ p.scheduled_blocks }}｜{{ p.excess==null?'—':(100*p.excess).toFixed(3)+' pp' }}</summary>
