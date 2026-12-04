@@ -229,7 +229,7 @@ def build_economic_extensions(panel,oos):
                     scenarios.append(summary)
         assert primary is not None
         ok=primary["status"]=="RESEARCH_ONLY"
-        turnover.append({"weeks":h,**{k:v for k,v in primary.items() if k!="models"},
+        turnover.append({"weeks":h,"holding_weeks":primary["weeks"],**{k:v for k,v in primary.items() if k not in ("models","weeks")},
                         "models":[{k:v for k,v in m.items() if k!="exposures"} for m in primary["models"]]})
         relative.append({"weeks":h,"status":primary["status"],"first_entry":primary["first_entry"],"last_exit":primary["last_exit"],
                          "scenarios":[s for s in scenarios if s["delay_weeks"]==1 and s["group_percent"]==25]})
