@@ -1395,4 +1395,77 @@ class BenchmarkRecoveryTests(unittest.TestCase):
             self.assertEqual(value["revalidation"]["unknown_origins"],26)
             self.assertEqual(after["walkforward"]["horizons"],oos["walkforward"]["horizons"])
 
+
+
+class CalendarEconomicTests(unittest.TestCase):
+    def test_verified_closure_exact_mark(self):
+        from performance_calendar import required_session
+        from performance_coverage import quote,CoverageIssue
+        from econometrics_calendar_economic import calendar_audit
+        for d in ("2023-01-18","2023-01-20","2023-01-27","2023-01-29"):
+            self.assertEqual(required_session("XTAI",pd.Timestamp(d)),pd.Timestamp("2023-01-17"))
+        self.assertEqual(required_session("XTAI",pd.Timestamp("2023-01-30")),pd.Timestamp("2023-01-30"))
+        px=pd.Series([100.],index=pd.DatetimeIndex(["2023-01-17"]))
+        self.assertEqual(quote(px,pd.Timestamp("2023-01-27"),7,"0050.TW","test",calendar="XTAI"),100.)
+        with self.assertRaises(CoverageIssue):
+            quote(pd.Series([100.],index=pd.DatetimeIndex(["2023-01-16"])),pd.Timestamp("2023-01-27"),7,"0050.TW","test",calendar="XTAI")
+        rows=[]
+        for d in ("2023-01-21","2023-01-28"):
+            r=dict.fromkeys(COLUMNS);r.update(asset_id="benchmark:taiwan_equity",timestamp=d,price_date="2023-01-17",adjusted_price=100.)
+            rows.append([r[k] for k in COLUMNS])
+        panel={"assets":[{"asset_id":"benchmark:taiwan_equity","ticker":"0050.TW","kind":"benchmark"}],"rows":rows}
+        result=calendar_audit(panel)
+        self.assertEqual(result["matched_marks"],2)
+        self.assertEqual(result["status"],"RESEARCH_ONLY")
+
+    def test_inception_denominator_preserves_raw_counts(self):
+        from econometrics_calendar_economic import inception_audit
+        dates=pd.date_range("2022-12-03",periods=9,freq="W-SAT").strftime("%Y-%m-%d").tolist()
+        missing=[{"date":d,"reason":"Missing required session"} for d in dates[1:5]]
+        rows={"series":[{"ticker":"BOXX","expected_returns":8,"valid_returns":4,"missing_returns":4,"missing":missing},
+                        {"ticker":"UNKNOWN","expected_returns":8,"valid_returns":4,"missing_returns":4,"missing":missing}]}
+        result=inception_audit(rows,dates)
+        a,b=result["series"]
+        self.assertEqual((a["raw_expected"],a["pre_inception"],a["eligible_expected"],a["unresolved"]),(8,4,4,0))
+        self.assertEqual(a["status"],"RESEARCH_ONLY")
+        self.assertEqual(b["unresolved"],4)
+        self.assertEqual(rows["series"][0]["expected_returns"],8)
+
+    def test_extended_regime_and_delayed_sort(self):
+        from econometrics_panel_oos import build_panel_oos
+        from econometrics_calendar_economic import extended_regime,sort_backtest,roundtrip
+        panel,cross=PanelOOSTests().fixture()
+        with patch("econometrics_panel_oos.validate_panel"):
+            oos=build_panel_oos(panel,cross)
+        ext=extended_regime(panel,cross,oos)
+        self.assertEqual(ext["extended_origins"],104)
+        self.assertEqual(ext["scheduled_folds"],26)
+        self.assertEqual([s["scheduled_origins"] for s in ext["scopes"]],[52,104,52])
+        self.assertEqual(ext["scopes"][0]["groups"],oos["regime"]["groups"])
+        for f in ext["folds"]:
+            if f["last_train_label_end"]:self.assertLessEqual(f["last_train_label_end"],f["label_cutoff"])
+        result=sort_backtest(panel,oos)
+        self.assertEqual([h["scheduled_blocks"] for h in result["horizons"]],[52,13,5])
+        h=result["horizons"][0]
+        self.assertGreaterEqual(h["matched_blocks"],4)
+        b=h["blocks"][0]
+        self.assertEqual((pd.Timestamp(b["entry"])-pd.Timestamp(b["origin"])).days,7)
+        self.assertEqual((pd.Timestamp(b["exit"])-pd.Timestamp(b["entry"])).days,7)
+        self.assertAlmostEqual(roundtrip(.1,25),1.1*(1-.0025)/(1+.0025)-1)
+        for scenario in h["scenarios"]:
+            for m in scenario["metrics"]:
+                self.assertLess(m["mean_net"],m["mean_gross"])
+        self.assertIsNotNone(b["gross"])
+        # Delayed holding-period loss of a label must not change group membership.
+        changed=copy.deepcopy(panel)
+        aid=b["groups"]["POOLED_OLS"][0]
+        ix=COLUMNS.index("twd_total_return_proxy")
+        for r in changed["rows"]:
+            if r[0]==aid and r[1]==b["exit"]:r[ix]=None
+        after=sort_backtest(changed,oos)["horizons"][0]["blocks"][0]
+        self.assertEqual(after["groups"],b["groups"])
+        self.assertEqual(after["status"],"MISSING_HOLDING_RETURN")
+        self.assertIsNone(after["gross"])
+        self.assertEqual(after["net"],[])
+
 if __name__=="__main__":unittest.main()
