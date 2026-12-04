@@ -140,3 +140,37 @@ def capture_status(report,client):
         return base
     except Exception as exc:
         return blank("NOT_ENABLED" if getattr(exc,"code",None) in ("PGRST202","PGRST205","42P01","42883") else "ARCHIVE_FAILED")
+
+
+def validate_status(value):
+    if value["version"]!="1.5.20" or value["protocol"]!=PROTOCOL or value["research_only"] is not True or value["execution_permission"] is not False or value["forecast_permission"] is not False:
+        raise ValueError("Unsafe prospective status")
+    n=value["archived_weeks"];signals=value["signal_weeks"]
+    if type(n) is not int or type(signals) is not int or not 0<=signals<=min(n,SIGNAL_WEEKS) or n>SIGNAL_WEEKS+FOLLOWUP:
+        raise ValueError("Prospective counts")
+    if not n:
+        if any(value[k] is not None for k in ("first_origin","last_origin","freeze_sha256")) or value["scores"] or signals:
+            raise ValueError("Empty prospective archive mismatch")
+        if value["status"] in ("ARCHIVED","WEEK_ALREADY_ARCHIVED","COLLECTION_WINDOW_ENDED"):
+            raise ValueError("Prospective receipt missing")
+        return True
+    first=pd.Timestamp(value["first_origin"]);last=pd.Timestamp(value["last_origin"])
+    span=(last-first).days
+    if str(first.date())<START or first.dayofweek!=5 or span<0 or span%7 or n>span//7+1 or span//7>=SIGNAL_WEEKS+FOLLOWUP or signals<1:
+        raise ValueError("Prospective archive bounds")
+    import re
+    if not re.fullmatch("[a-f0-9]{64}",value["freeze_sha256"] or "") or [s["weeks"] for s in value["scores"]]!=list(HORIZONS):
+        raise ValueError("Prospective score contract")
+    for s in value["scores"]:
+        if s["scheduled_archived_signals"]!=signals or not 0<=s["scored_origins"]<=signals or [m["name"] for m in s["models"]]!=list(MODELS):
+            raise ValueError("Prospective score counts")
+        enough=s["scored_origins"]>=MIN_SCORED
+        if s["status"]!=("RESEARCH_ONLY" if enough else "INSUFFICIENT_DATA"):
+            raise ValueError("Prospective score gate")
+        for m in s["models"]:
+            if enough:
+                if not finite(m["rmse"]) or m["rmse"]<0 or (m["oos_r2"] is not None and not finite(m["oos_r2"])):
+                    raise ValueError("Invalid prospective score")
+            elif m["rmse"] is not None or m["oos_r2"] is not None:
+                raise ValueError("Premature prospective score")
+    return True
