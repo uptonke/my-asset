@@ -112,7 +112,7 @@ def pair_path(dates,rows,plans,name,mode):
             lam=None
             if mode=="CONSTRAINED":
                 target,lam=constrained_target(target,held[n],wealth[n],j==0)
-                if target is None:return {**out,"reason":"INFEASIBLE_CAP_AND_TURNOVER","blocked_origin":p["origin"],"blocked_leg":n}
+                if target is None:return {**out,"reason":"INFEASIBLE_ON_DRIFT_TO_TARGET_SEGMENT","blocked_origin":p["origin"],"blocked_leg":n}
             new,buy,sell,fee=cash_rebalance(held[n],wealth[n],target)
             if mode=="CONSTRAINED":
                 if any(v>CAP+TOL for a,v in target.items() if a!=CASH) or (j and max(buy,sell)>TURNOVER_CAP+TOL):
@@ -211,7 +211,7 @@ def build_risk_economic(panel,cross,oos):
     out["notes"]=["Same original 52 purged forecasts, fixed 25bp per side, one-week delay, top quartile; no selection by outcome.",
       "Volatility: trailing 26 common weekly TWD returns through signal date; estimated annual portfolio volatility of fixed target weights. Scale both legs to the lower positive estimate with zero-return TWD cash. Realized volatility need not match.",
       "Beta: same signal-date 52-week market beta estimates; scale both legs to lower positive weighted beta. Relative ex-ante beta matching, not market-neutral or realized beta guarantee. No shorts or leverage.",
-      "Constraints: 15% maximum risky asset target weight and 10% maximum buy or sell notional / pretrade NAV at internal trades; initial/terminal exempt from turnover. Cash allowed. Move along drift-to-target segment as far as feasible; retain prior assets as needed. Infeasibility blocks the pair, no constraint relaxation; market drift between trades not capped.",
+      "Constraints: 15% maximum risky asset target weight and 10% maximum buy or sell notional / pretrade NAV at internal trades; initial/terminal exempt from turnover. Cash allowed. Move along drift-to-target segment as far as feasible; retain prior assets as needed. Infeasibility on this fixed segment blocks the pair; this is not proof of global infeasibility. No constraint relaxation; market drift between trades not capped.",
       "Each pair uses its own matched equal-weight comparator under the same control. Full paths only, no missing-return substitution. Cash assumed zero return, no cash interest, no certified fills.",
       "Regime: original 52 and fixed extended 104 purged forecasts, unchanged unconstrained turnover-aware paths. Assign all holding weeks to signal-time state. At least 12 matched signal blocks per group; no linking disjoint periods, annualization, significance or regime switching.",
       "Retrospective current-vintage only; no new PIT, forecast, optimizer or execution permissions."]
