@@ -1559,4 +1559,96 @@ class EconomicExtensionsTests(unittest.TestCase):
         self.assertEqual(out["reason"],"MISSING_COMMON_HOLDING_RETURN")
         self.assertEqual(out["models"],[])
 
+
+
+class RiskEconomicTests(unittest.TestCase):
+    def test_matching_uses_only_signal_history(self):
+        from econometrics_risk_economic import risk_pair,CASH
+        from econometrics_economic_extensions import inputs
+        panel,oos=EconomicExtensionsTests().fixture()
+        dates,rows,_,_=inputs(panel,oos)
+        model={"asset:0":.5,"asset:1":.5}
+        base={f"asset:{i}":1/12 for i in range(12)}
+        for mode in ("VOLATILITY","BETA"):
+            match=risk_pair(mode,model,base,rows,dates,30)
+            self.assertIsNotNone(match)
+            a,b,info=match
+            self.assertAlmostEqual(sum(a.values()),1.)
+            self.assertAlmostEqual(sum(b.values()),1.)
+            self.assertAlmostEqual(info["model_raw"]*info["model_scale"],info["target"])
+            self.assertAlmostEqual(info["base_raw"]*info["base_scale"],info["target"])
+            self.assertGreaterEqual(a[CASH],-1e-12)
+            self.assertGreaterEqual(b[CASH],-1e-12)
+            modified=copy.deepcopy(rows)
+            modified[("asset:0",dates[31])]["twd_total_return_proxy"]=.99
+            modified[("asset:0",dates[31])]["market_beta_52w"]=99.
+            self.assertEqual(match,risk_pair(mode,model,base,modified,dates,30))
+        rows[("asset:0",dates[30])]["twd_total_return_proxy"]=None
+        self.assertIsNone(risk_pair("VOLATILITY",model,base,rows,dates,30))
+
+    def test_cash_and_actual_turnover_constraints(self):
+        from econometrics_risk_economic import cash_rebalance,constrained_target,CASH,CAP,TURNOVER_CAP,COST
+        old={CASH:1.}
+        target,lam=constrained_target({"a":.5,"b":.5},old,1.,True)
+        self.assertEqual(lam,1.)
+        self.assertAlmostEqual(target[CASH],.7)
+        new,buy,sell,fee=cash_rebalance(old,1.,target)
+        self.assertAlmostEqual(sum(new.values())+fee,1.)
+        self.assertAlmostEqual(fee,COST*(buy+sell))
+        wealth=sum(new.values())
+        target,lam=constrained_target({"c":.5,"d":.5},new,wealth,False)
+        self.assertIsNotNone(target)
+        after,buy,sell,fee=cash_rebalance(new,wealth,target)
+        self.assertLessEqual(max(buy,sell),TURNOVER_CAP+1e-10)
+        self.assertTrue(all(v<=CAP+1e-10 for k,v in target.items() if k!=CASH))
+        self.assertAlmostEqual(sum(after.values())+fee,wealth)
+        self.assertLess(lam,1.)
+        repaired,_=constrained_target({"a":.5,"c":.5},{"a":.151,"b":.149,CASH:.7},1.,False)
+        self.assertIsNotNone(repaired)
+        self.assertLessEqual(repaired["a"],CAP+1e-10)
+        blocked,_=constrained_target({"a":1.},{"a":.8,CASH:.2},1.,False)
+        self.assertIsNone(blocked)
+
+    def test_paired_paths_and_common_gap(self):
+        from econometrics_risk_economic import pair_path
+        from econometrics_economic_extensions import inputs,schedule
+        panel,oos=EconomicExtensionsTests().fixture()
+        dates,rows,_,origins=inputs(panel,oos)
+        plans=schedule(dates,origins[26:],1,1,25)
+        for mode in ("VOLATILITY","BETA","CONSTRAINED"):
+            pair=pair_path(dates,rows,plans,"POOLED_OLS",mode)
+            self.assertEqual(pair["status"],"RESEARCH_ONLY",pair["reason"])
+            self.assertEqual(pair["completed_blocks"],26)
+            a,b=pair["models"]
+            self.assertAlmostEqual(pair["excess"],a["net_return"]-b["net_return"])
+            self.assertEqual([r["date"] for r in a["path"]],[r["date"] for r in b["path"]])
+            for m in (a,b):
+                self.assertAlmostEqual(np.prod([1+r["return"] for r in m["path"]])-1,m["net_return"])
+            self.assertEqual(pair["risk"][1]["tracking_error"],0.)
+        bad=copy.deepcopy(rows)
+        aid=next(iter(plans[0]["targets"]["POOLED_OLS"]))
+        bad[(aid,dates[plans[0]["entry_i"]+1])]["twd_total_return_proxy"]=None
+        result=pair_path(dates,bad,plans,"POOLED_OLS","VOLATILITY")
+        self.assertEqual(result["reason"],"MISSING_COMMON_HOLDING_RETURN")
+        self.assertEqual(result["models"],[])
+
+    def test_report_and_regime_coverage(self):
+        from econometrics_panel_oos import build_panel_oos
+        from econometrics_risk_economic import build_risk_economic,validate_risk_economic
+        panel,cross=PanelOOSTests().fixture()
+        with patch("econometrics_panel_oos.validate_panel"):
+            oos=build_panel_oos(panel,cross)
+        out=build_risk_economic(panel,cross,oos)
+        self.assertTrue(validate_risk_economic(json.loads(json.dumps(out,allow_nan=False)),panel,cross,oos))
+        self.assertEqual([s["origins"] for s in out["regime"]["scopes"]],[52,104])
+        for scope in out["regime"]["scopes"]:
+            for h in scope["horizons"]:
+                self.assertEqual(sum(g["scheduled_blocks"] for g in h["groups"]),(scope["origins"]+h["weeks"]-1)//h["weeks"])
+                for g in h["groups"]:
+                    if g["status"]=="RESEARCH_ONLY":self.assertGreaterEqual(g["matched_blocks"],12)
+                    else:self.assertEqual(g["models"],[])
+        self.assertFalse(out["execution_permission"])
+        bad=copy.deepcopy(out);bad["settings"]["cash_return"]=.01
+        with self.assertRaises(ValueError):validate_risk_economic(bad,panel,cross,oos)
+
 if __name__=="__main__":unittest.main()

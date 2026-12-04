@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portfolio Terminal · Econometrics 1.5.15</title>
+    <title>Portfolio Terminal · Econometrics 1.5.19</title>
 
     <link rel="stylesheet" href="assets/css/tailwind-built.css">
 
@@ -74,7 +74,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <h1 class="terminal-brand-name">Portfolio Terminal</h1>
-                        <span class="terminal-version">Econometrics 1.5.15</span>
+                        <span class="terminal-version">Econometrics 1.5.19</span>
                         <i v-if="isDbSyncing" class="fas fa-cloud-upload-alt animate-bounce text-blue-400 text-sm" title="雲端同步中"></i>
                     </div>
                     <p class="terminal-brand-subtitle">PORTFOLIO MANAGEMENT · TWD</p>
@@ -1387,7 +1387,7 @@
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ performanceAttribution?.generated_at || '—' }}</div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
                         <details id="financial-econometrics-v11" class="production-diagnostic policy-console" @toggle="loadEconometricsDetail($event)">
-<summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0.1–1.5.15</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
+<summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0.1–1.5.19</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
 <div v-if="econDisplayReport?.panel" class="research-module-body space-y-3">
 <template v-for="e in [econDisplayReport]" :key="e.version">
 <div class="management-notice">RESEARCH_ONLY｜供應商歷史版本未核證；無正式歷史可投資全集。禁止預測模型晉級、交易訊號及 Optimizer 使用。</div>
@@ -1817,6 +1817,28 @@
 <p class="text-xs">固定18種規格：成本10/25/50bp、延遲1/2週、最高20/25/33%。各規格內與同期間相同成本基準比較；延遲不同則日期亦不同，不作最佳參數選擇。事後研究。</p>
 <div v-for="h in q.sensitivity.horizons" :key="h.weeks" class="policy-history-item text-xs"><strong>{{ h.weeks }}週｜完成 {{ h.complete_scenarios }}/{{ h.scenarios.length }}規格</strong>
 <div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>成本 bp</th><th>延遲週</th><th>高組 %</th><th>狀態</th><th>模型</th><th>淨報酬 %</th><th>vs 等權 pp</th><th>vs 買持 pp</th><th>vs VT pp</th></tr></thead><tbody v-for="z in h.scenarios" :key="z.bps_per_side+':'+z.delay_weeks+':'+z.group_percent"><tr v-if="!z.models.length"><td>{{ z.bps_per_side }}</td><td>{{ z.delay_weeks }}</td><td>{{ z.group_percent }}</td><td colspan="6">{{ z.reason }}｜{{ z.blocked_date || z.blocked_origin || '' }}</td></tr><tr v-for="m in z.models.filter(v=>!['EQUAL_WEIGHT','BUY_HOLD','VT'].includes(v.name))" :key="m.name"><td>{{ z.bps_per_side }}</td><td>{{ z.delay_weeks }}</td><td>{{ z.group_percent }}</td><td>{{ z.status }}</td><td>{{ m.name }}</td><td>{{ (100*m.net_return).toFixed(2) }}</td><td>{{ (100*m.excess_vs_equal_weight).toFixed(2) }}</td><td>{{ (100*m.excess_vs_buy_hold).toFixed(2) }}</td><td>{{ (100*m.excess_vs_vt).toFixed(2) }}</td></tr></tbody></table></div></div></details>
+</template></template>
+<template v-if="e.risk_economic"><template v-for="q in [e.risk_economic]" :key="q.revision">
+<details v-for="sec in [q.volatility,q.beta,q.constrained]" :key="sec.version" :id="'econ-risk-'+sec.version.replaceAll('.','-')" class="policy-history-item">
+<summary>{{ sec.version }}｜{{ sec.version==='1.5.16'?'Volatility-matched Backtest':sec.version==='1.5.17'?'Relative Beta-matched Exposure Validation':'Constrained Portfolio Sort' }}｜{{ sec.status }}</summary>
+<p v-if="sec.version==='1.5.16'" class="text-xs">訊號週以前26個共同週 TWD 報酬估計目標權重波動率；兩腿縮放到較低正風險，餘額零報酬 TWD 現金，不槓桿。實現波動率不保證相同。</p>
+<p v-else-if="sec.version==='1.5.17'" class="text-xs">訊號週52週市場 Beta；兩腿縮放到較低正 Beta，餘額零報酬 TWD 現金。相對 Beta 匹配，非絕對市場中性，不放空或槓桿。實現主動 Beta 僅事後診斷。</p>
+<p v-else class="text-xs">每次交易後風險資產權重上限15%；內部交易買／賣任一方向成交額不得超過交易前 NAV 10%，初始及清倉除外。先將漂移超過上限的權重移入現金，再向目標移動，允許保留舊成員及現金；固定路徑不可行則阻擋整對回測，不放寬限制。持有期間價格漂移不受權重上限限制。</p>
+<p class="text-xs">原52週訊號、單邊25bp、延遲1週、高四分位；各模型與其同規格等權比較腿獨立配對。完整路徑才計分，非核證 PIT。</p>
+<div v-for="h in sec.horizons" :key="h.weeks" class="policy-history-item text-xs"><strong>{{ h.weeks }}週｜{{ h.status }}</strong>
+<details v-for="p in h.pairs" :key="p.name"><summary>{{ p.name }}｜{{ p.status }}｜{{ p.completed_blocks }}/{{ p.scheduled_blocks }}｜{{ p.excess==null?'—':(100*p.excess).toFixed(3)+' pp' }}</summary>
+<div>{{ p.first_entry || '—' }} ～ {{ p.last_exit || '—' }}｜{{ p.reason }}｜{{ p.blocked_origin || p.blocked_date || '' }}｜實現主動 Beta {{ p.realized_active_beta?.toFixed(4) ?? '—' }}</div>
+<div class="research-table-scroll"><table class="w-full text-xs"><thead><tr><th>腿</th><th>淨報酬 %</th><th>內部單向換手 %</th><th>費用／初始資本 %</th><th>年化波動 %</th><th>Sharpe(0)</th><th>MDD %</th><th>IR</th></tr></thead><tbody><tr v-for="m in p.models" :key="m.name"><td>{{ m.name }}</td><td>{{ (100*m.net_return).toFixed(3) }}</td><td>{{ (100*m.internal_one_way_turnover).toFixed(3) }}</td><td>{{ (100*m.fees_initial_capital).toFixed(3) }}</td><td>{{ p.risk.find(r=>r.name===m.name)?.annual_vol==null?'—':(100*p.risk.find(r=>r.name===m.name).annual_vol).toFixed(3) }}</td><td>{{ p.risk.find(r=>r.name===m.name)?.sharpe_zero?.toFixed(3) ?? '—' }}</td><td>{{ p.risk.find(r=>r.name===m.name)?.max_drawdown==null?'—':(100*p.risk.find(r=>r.name===m.name).max_drawdown).toFixed(3) }}</td><td>{{ p.risk.find(r=>r.name===m.name)?.information_ratio?.toFixed(3) ?? '—' }}</td></tr></tbody></table></div>
+<details><summary>逐期風險／限制核對</summary><div v-for="c in p.controls" :key="c.origin" class="policy-history-item text-xs">{{ c.origin }}｜{{ c.entry }} ～ {{ c.exit }}
+<div v-if="c.risk">原始模型 {{ c.risk.model_raw.toFixed(5) }}｜原始等權 {{ c.risk.base_raw.toFixed(5) }}｜共同目標 {{ c.risk.target.toFixed(5) }}</div>
+<div v-for="(l,n) in c.legs" :key="n">{{ n }}｜現金 {{ (100*l.cash_weight).toFixed(2) }}%｜最大權重 {{ (100*l.max_weight).toFixed(2) }}%｜買／賣 {{ (100*l.buy).toFixed(2) }}/{{ (100*l.sell).toFixed(2) }}%｜移動比例 {{ l.movement_fraction?.toFixed(4) ?? '—' }}<details><summary>目標權重</summary><div v-for="(w,a) in l.target_weights" :key="a">{{ a }}｜{{ (100*w).toFixed(3) }}%</div></details></div></div></details>
+<details v-for="m in p.models" :key="m.name"><summary>{{ m.name }} 逐週淨值及交易</summary><div v-for="w in m.path" :key="w.date">{{ w.date }}｜{{ w.nav.toFixed(6) }}｜{{ (100*w.return).toFixed(3) }}%</div><div v-for="(t,i) in m.trades" :key="i">{{ t.date }}｜{{ t.kind }}｜買／賣 {{ (100*t.buy).toFixed(3) }}/{{ (100*t.sell).toFixed(3) }}%｜費用／初始資本 {{ (100*t.fee).toFixed(4) }}%</div></details>
+</details></div></details>
+<details id="econ-regime-economic" class="policy-history-item"><summary>1.5.19｜Regime-dependent Economic Backtest｜{{ q.regime.status }}</summary>
+<p class="text-xs">原52及延伸104成熟訊號，沿用未加風險約束的權重差額回測。持有週依訊號時點市場狀態分組；每組至少12個完整訊號區塊，非連續週不連乘或年化，不重新估計分組策略。</p>
+<details v-for="s in q.regime.scopes" :key="s.name"><summary>{{ s.name }}｜{{ s.origins }}起始週</summary>
+<div v-for="h in s.horizons" :key="h.weeks" class="policy-history-item text-xs"><strong>{{ h.weeks }}週｜{{ h.status }}｜完整路徑 {{ h.path_status }}｜{{ h.reason }}</strong>
+<div v-for="g in h.groups" :key="g.name"><strong>{{ g.name }}｜{{ g.status }}｜匹配區塊 {{ g.matched_blocks }}/{{ g.scheduled_blocks }}｜持有週 {{ g.holding_weeks }}</strong><div v-for="m in g.models" :key="m.name">{{ m.name }}｜平均週淨報酬 {{ (100*m.mean_weekly_net).toFixed(3) }}%｜平均週主動 {{ (100*m.mean_weekly_active).toFixed(3) }} pp｜週主動波動 {{ m.weekly_active_vol==null?'—':(100*m.weekly_active_vol).toFixed(3)+'%' }}</div></div></div></details></details>
 </template></template>
 <h4>研究治理</h4>
 <div class="text-xs">核證 PIT 訓練列 {{ e.governance.historical_pit_training_rows }}｜{{ e.governance.approval_status }}｜預測權限 {{ e.governance.forecast_permission ? 'ENABLED' : 'BLOCKED' }}</div>
