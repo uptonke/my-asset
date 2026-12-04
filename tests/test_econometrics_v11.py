@@ -1603,6 +1603,9 @@ class RiskEconomicTests(unittest.TestCase):
         self.assertTrue(all(v<=CAP+1e-10 for k,v in target.items() if k!=CASH))
         self.assertAlmostEqual(sum(after.values())+fee,wealth)
         self.assertLess(lam,1.)
+        repaired,_=constrained_target({"a":.5,"c":.5},{"a":.151,"b":.149,CASH:.7},1.,False)
+        self.assertIsNotNone(repaired)
+        self.assertLessEqual(repaired["a"],CAP+1e-10)
         blocked,_=constrained_target({"a":1.},{"a":.8,CASH:.2},1.,False)
         self.assertIsNone(blocked)
 
