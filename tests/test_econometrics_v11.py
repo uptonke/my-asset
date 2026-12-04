@@ -1511,6 +1511,11 @@ class EconomicExtensionsTests(unittest.TestCase):
         out=build_economic_extensions(panel,oos)
         self.assertTrue(validate_economic_extensions(json.loads(json.dumps(out,allow_nan=False)),panel,oos))
         self.assertEqual([h["weeks"] for h in out["turnover"]["horizons"]],[1,4,12])
+        self.assertEqual([h["holding_weeks"] for h in out["turnover"]["horizons"]],[52,52,60])
+        empty=build_economic_extensions(panel,{"walkforward":{"folds":[]}})
+        self.assertEqual([h["weeks"] for h in empty["turnover"]["horizons"]],[1,4,12])
+        self.assertEqual([h["holding_weeks"] for h in empty["turnover"]["horizons"]],[0,0,0])
+        self.assertTrue(all(h["status"]=="INSUFFICIENT_DATA" for h in empty["turnover"]["horizons"]))
         self.assertEqual([h["completed_blocks"] for h in out["turnover"]["horizons"]],[52,13,5])
         self.assertEqual([h["complete_scenarios"] for h in out["sensitivity"]["horizons"]],[18]*3)
         for h in out["turnover"]["horizons"]:
