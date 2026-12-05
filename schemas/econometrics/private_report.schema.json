@@ -43,7 +43,8 @@
     "economic_extensions",
     "risk_economic",
     "joint_risk",
-    "prospective"
+    "prospective",
+    "repair_diagnostics"
   ],
   "properties": {
     "version": {
@@ -4266,6 +4267,183 @@
           "type": "array",
           "items": {
             "type": "string"
+          }
+        }
+      }
+    },
+    "repair_diagnostics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "covariance",
+        "beta_coverage",
+        "beta_revalidation"
+      ],
+      "properties": {
+        "revision": {
+          "const": "covariance-beta-v1"
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "covariance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "original_status",
+            "original_reason",
+            "cohort_size",
+            "candidates",
+            "notes"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.3.7.1"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "INSUFFICIENT_DATA"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            },
+            "original_status": {
+              "type": "string"
+            },
+            "original_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "cohort_size": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "candidates": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "beta_coverage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "origins",
+            "excluded_reason_counts",
+            "notes"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.5.17.1"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "INSUFFICIENT_DATA"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            },
+            "origins": {
+              "type": "array"
+            },
+            "excluded_reason_counts": {
+              "type": "object"
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "beta_revalidation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "status",
+            "research_only",
+            "execution_permission",
+            "forecast_permission",
+            "horizons",
+            "notes"
+          ],
+          "properties": {
+            "version": {
+              "const": "1.5.17.2"
+            },
+            "status": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "INSUFFICIENT_DATA"
+              ]
+            },
+            "research_only": {
+              "const": true
+            },
+            "execution_permission": {
+              "const": false
+            },
+            "forecast_permission": {
+              "const": false
+            },
+            "horizons": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         }
       }

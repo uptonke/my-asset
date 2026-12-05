@@ -1859,6 +1859,23 @@
 <div v-for="h in e.prospective.scores" :key="h.weeks" class="policy-history-item text-xs"><strong>{{ h.weeks }}週｜{{ h.status }}｜成熟配對 {{ h.scored_origins }}/{{ h.scheduled_archived_signals }}｜共同觀測 {{ h.matched_observations }}</strong>
 <div v-for="m in h.models" :key="m.name">{{ m.name }}｜RMSE {{ m.rmse==null?'—':(100*m.rmse).toFixed(3)+'%' }}｜OOS R² {{ m.oos_r2==null?'—':(100*m.oos_r2).toFixed(3)+'%' }}</div></div>
 </details>
+<template v-if="e.repair_diagnostics"><template v-for="d in [e.repair_diagnostics]" :key="d.revision">
+<details id="econ-covariance-failures" class="policy-history-item"><summary>1.3.7.1｜Covariance Failure Diagnostics｜{{ d.covariance.status }}</summary>
+<p class="text-xs">原固定資產組合及日期不變；逐週分離實際報酬缺失、初始估計失敗、先前缺值中斷及矩陣驗證。不修補、不重新估計、不刪除失敗資產。</p>
+<div class="text-xs">原始 {{ d.covariance.original_status }}｜固定資產 {{ d.covariance.cohort_size }}｜{{ d.covariance.original_reason || '—' }}</div>
+<details v-for="c in d.covariance.candidates" :key="c.name"><summary>{{ c.name }}｜{{ c.status }}｜有效 {{ c.valid_targets }}/{{ c.scheduled_targets }}｜首次失敗 {{ c.first_failed_target || '—' }}</summary>
+<div v-for="(n,k) in c.reason_counts" :key="k" class="text-xs">{{ k }}：{{ n }}</div><div v-for="r in c.initial_fit_failures" :key="r.asset_id" class="text-xs">{{ r.asset_id }}｜初始估計 {{ r.reason }}</div>
+<details><summary>逐週失敗明細</summary><div v-for="r in c.failed_targets" :key="r.date" class="text-xs">{{ r.date }}｜實際缺失 {{ r.missing_realized_assets.join('、') || '—' }}｜{{ r.matrix_reason || '' }}<div v-for="v in r.missing_variance" :key="v.asset_id">{{ v.asset_id }}｜{{ v.reason }}</div></div></details></details></details>
+<details id="econ-beta-coverage" class="policy-history-item"><summary>1.5.17.1｜Beta Coverage Audit｜{{ d.beta_coverage.status }}</summary>
+<p class="text-xs">依原預測全集逐週辨認52週 Beta 缺失；個別負 Beta 不排除，投組正 Beta 門檻不變。</p><div v-for="(n,k) in d.beta_coverage.excluded_reason_counts" :key="k" class="text-xs">{{ k }}：{{ n }}</div>
+<details><summary>逐週資格</summary><div v-for="a in d.beta_coverage.origins" :key="a.origin" class="text-xs">{{ a.origin }}｜{{ a.eligible }}/{{ a.candidates }}<div v-for="r in a.excluded" :key="r.asset_id">{{ r.asset_id }}｜{{ r.reason }}</div></div></details></details>
+<details id="econ-beta-revalidation" class="policy-history-item"><summary>1.5.17.2｜Beta-eligible Universe Revalidation｜{{ d.beta_revalidation.status }}</summary>
+<p class="text-xs">訊號當時先篩選具備52週 Beta 的共同全集，再排序及配對等權；同原52週訊號、25bp、延遲一週、高四分位。不補值、不放寬正 Beta、保留原版結果。</p>
+<div v-for="h in d.beta_revalidation.horizons" :key="h.weeks" class="policy-history-item text-xs"><strong>{{ h.weeks }}週｜{{ h.status }}</strong><details v-for="p in h.pairs" :key="p.name"><summary>{{ p.name }}｜{{ p.status }}｜{{ p.completed_blocks }}/{{ p.scheduled_blocks }}｜{{ p.excess==null?'—':(100*p.excess).toFixed(3)+' pp' }}</summary>
+<div>{{ p.reason }}｜{{ p.blocked_origin || p.blocked_date || '' }}｜實現主動 Beta {{ p.realized_active_beta?.toFixed(4) ?? '—' }}</div><div v-if="p.beta_failure">{{ JSON.stringify(p.beta_failure) }}</div>
+<div v-for="m in p.models" :key="m.name">{{ m.name }}｜淨報酬 {{ (100*m.net_return).toFixed(3) }}%｜內部單向換手 {{ (100*m.internal_one_way_turnover).toFixed(2) }}%｜波動 {{ p.risk.find(r=>r.name===m.name)?.annual_vol==null?'—':(100*p.risk.find(r=>r.name===m.name).annual_vol).toFixed(2)+'%' }}</div>
+<details><summary>逐期 Beta 核對</summary><div v-for="c in p.controls" :key="c.origin">{{ c.origin }}｜模型 {{ c.risk.model_raw.toFixed(4) }}｜等權 {{ c.risk.base_raw.toFixed(4) }}｜共同 {{ c.risk.target.toFixed(4) }}</div></details>
+</details></div></details></template></template>
 <h4>研究治理</h4>
 <div class="text-xs">核證 PIT 訓練列 {{ e.governance.historical_pit_training_rows }}｜{{ e.governance.approval_status }}｜預測權限 {{ e.governance.forecast_permission ? 'ENABLED' : 'BLOCKED' }}</div>
 <div v-for="reason in e.governance.blocking_reasons" :key="reason" class="text-xs text-amber-300">{{ reason }}</div>
