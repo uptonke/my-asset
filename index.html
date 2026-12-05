@@ -1876,6 +1876,23 @@
 <div v-for="m in p.models" :key="m.name">{{ m.name }}｜淨報酬 {{ (100*m.net_return).toFixed(3) }}%｜內部單向換手 {{ (100*m.internal_one_way_turnover).toFixed(2) }}%｜波動 {{ p.risk.find(r=>r.name===m.name)?.annual_vol==null?'—':(100*p.risk.find(r=>r.name===m.name).annual_vol).toFixed(2)+'%' }}</div>
 <details><summary>逐期 Beta 核對</summary><div v-for="c in p.controls" :key="c.origin">{{ c.origin }}｜模型 {{ c.risk.model_raw.toFixed(4) }}｜等權 {{ c.risk.base_raw.toFixed(4) }}｜共同 {{ c.risk.target.toFixed(4) }}</div></details>
 </details></div></details></template></template>
+<details v-if="e.extended_history" id="econ-extended-history" class="policy-history-item">
+<summary>1.0.10｜Extended Historical Panel｜{{ e.extended_history.status }}</summary>
+<p class="text-xs">獨立十年研究資料；不覆寫四年面板，不加入既有模型或 PIT 資料。不同來源重疊值另外核對。</p>
+<div v-if="e.extended_history.panel" class="text-xs">週 {{ e.extended_history.panel.timestamps.length }}｜起訖 {{ e.extended_history.panel.timestamps[0] }} ～ {{ e.extended_history.panel.timestamps.slice(-1)[0] }}｜原面板 {{ e.panel.timestamps.length }} 週｜PIT 核證 0</div>
+<div v-else class="text-xs">{{ e.extended_history.reason || '尚未執行' }}</div>
+<div v-for="r in e.extended_history.coverage" :key="r.asset_id" class="text-xs">{{ r.ticker }}｜新增早期原價 {{ r.earlier_raw_marks }}｜價格報酬 {{ r.earlier_price_returns }}｜總報酬代理 {{ r.earlier_total_returns }}｜重疊總報酬差異 {{ r.overlap_total_return_changed }}/{{ r.overlap_total_return_pairs }}</div>
+</details>
+<details v-if="e.daily_nav_reconstruction" id="econ-daily-nav" class="policy-history-item">
+<summary>1.0.11｜Historical Daily NAV Reconstruction｜{{ e.daily_nav_reconstruction.status }}</summary>
+<template v-for="d in [e.daily_nav_reconstruction]" :key="d.version">
+<p class="text-xs">研究專用日末估值，單一記錄 NAV 錨點；現金為推算、非獨立核證。外部流量假設日末入帳，不插值、不跨缺口、不修改正式 NAV。</p>
+<div class="text-xs">錨點 {{ d.anchor_date || '—' }}｜有效日 {{ d.valid_days }}/{{ d.days }}｜日報酬 {{ d.daily_returns }}｜非錨點對帳 {{ d.independent_recorded_comparisons }}</div>
+<div class="text-xs">平均絕對差額 {{ d.mean_abs_difference_twd==null?'—':d.mean_abs_difference_twd.toFixed(2) }} TWD｜最大 {{ d.max_abs_difference_twd==null?'—':d.max_abs_difference_twd.toFixed(2) }} TWD</div>
+<div v-for="(n,k) in d.reason_counts" :key="k" class="text-xs">{{ k }}：{{ n }}</div>
+<details><summary>最新 30 日｜正式／重建 NAV 與差額</summary>
+<div v-for="r in d.rows.slice(-30)" :key="r.date" class="text-xs">{{ r.date }}｜正式 {{ r.recorded_nav_twd==null?'—':r.recorded_nav_twd.toFixed(2) }}｜重建 {{ r.reconstructed_nav_twd==null?'—':r.reconstructed_nav_twd.toFixed(2) }}｜差額 {{ r.recorded_difference_twd==null?'—':r.recorded_difference_twd.toFixed(2) }}｜{{ r.reason || 'RECONSTRUCTED' }}<div v-for="m in r.missing" :key="m.ticker">{{ m.ticker }}｜{{ m.reason }}</div></div>
+</details></template></details>
 <h4>研究治理</h4>
 <div class="text-xs">核證 PIT 訓練列 {{ e.governance.historical_pit_training_rows }}｜{{ e.governance.approval_status }}｜預測權限 {{ e.governance.forecast_permission ? 'ENABLED' : 'BLOCKED' }}</div>
 <div v-for="reason in e.governance.blocking_reasons" :key="reason" class="text-xs text-amber-300">{{ reason }}</div>
