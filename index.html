@@ -1893,6 +1893,33 @@
 <details><summary>最新 30 日｜正式／重建 NAV 與差額</summary>
 <div v-for="r in d.rows.slice(-30)" :key="r.date" class="text-xs">{{ r.date }}｜正式 {{ r.recorded_nav_twd==null?'—':r.recorded_nav_twd.toFixed(2) }}｜重建 {{ r.reconstructed_nav_twd==null?'—':r.reconstructed_nav_twd.toFixed(2) }}｜差額 {{ r.recorded_difference_twd==null?'—':r.recorded_difference_twd.toFixed(2) }}｜{{ r.reason || 'RECONSTRUCTED' }}<div v-for="m in r.missing" :key="m.ticker">{{ m.ticker }}｜{{ m.reason }}</div></div>
 </details></template></details>
+<details v-if="e.historical_vintage_audit" id="econ-vintage-audit" class="policy-history-item">
+<summary>1.0.10.1｜Historical Vintage Consistency Audit｜{{ e.historical_vintage_audit.status }}</summary>
+<p class="text-xs">差異＝十年減四年；bp 為報酬基點，非百分點。相同資產 ID 與週配對；累積比較僅限連續共同樣本。原始／調整價差異是診斷代理，非股息拆股核證。</p>
+<details v-for="r in e.historical_vintage_audit.series" :key="r.asset_id">
+<summary>{{ r.ticker }}｜{{ r.kind }}｜n {{ r.twd_or_series_difference.n }}｜MAE {{ r.twd_or_series_difference.mae_bp?.toFixed(6) ?? '—' }} bp｜RMSE {{ r.twd_or_series_difference.rmse_bp?.toFixed(6) ?? '—' }}｜Max {{ r.twd_or_series_difference.max_abs_bp?.toFixed(6) ?? '—' }}｜&gt;1/5/10 bp {{ r.twd_or_series_difference.exceedance_counts['1'] }}/{{ r.twd_or_series_difference.exceedance_counts['5'] }}/{{ r.twd_or_series_difference.exceedance_counts['10'] }}</summary>
+<div class="text-xs">僅四年 {{ r.canonical_only }}｜僅十年 {{ r.extended_only }}｜皆缺 {{ r.both_missing }}｜價格日期差 {{ r.price_date_mismatch }}｜FX 日期差 {{ r.fx_date_mismatch }}</div>
+<div class="text-xs">本幣貢獻 MAE {{ r.local_contribution.mae_bp?.toFixed(6) ?? '—' }} bp｜匯率貢獻 MAE {{ r.fx_contribution.mae_bp?.toFixed(6) ?? '—' }} bp｜拆解誤差 max {{ r.max_decomposition_error_bp?.toExponential(3) ?? '—' }} bp</div>
+<div class="text-xs">原始價格報酬差 MAE {{ r.raw_local_difference.mae_bp?.toFixed(6) ?? '—' }} bp｜調整減原始報酬差異 MAE {{ r.adjustment_spread_difference.mae_bp?.toFixed(6) ?? '—' }} bp</div>
+<div v-if="r.cumulative" class="text-xs">連續共同樣本 {{ r.cumulative.start }} ～ {{ r.cumulative.end }}｜四年來源 {{ (100*r.cumulative.canonical_return).toFixed(4) }}%｜十年來源 {{ (100*r.cumulative.extended_return).toFixed(4) }}%｜差 {{ r.cumulative.difference_bp.toFixed(4) }} bp</div>
+<div v-else class="text-xs">累積比較不可用：缺失、非連續或無共同報酬</div>
+<div v-for="w in r.largest_differences" :key="w.date" class="text-xs">{{ w.date }}｜差 {{ w.difference_bp.toFixed(6) }} bp｜本幣 {{ w.local_contribution_bp?.toFixed(6) ?? '—' }}｜FX {{ w.fx_contribution_bp?.toFixed(6) ?? '—' }}｜原價差 {{ w.raw_local_difference_bp?.toFixed(6) ?? '—' }}｜調整價差代理 {{ w.adjusted_minus_raw_spread_difference_bp?.toFixed(6) ?? '—' }}｜價格日期 {{ w.canonical_price_date || '—' }} / {{ w.extended_price_date || '—' }}｜FX 日期 {{ w.canonical_fx_date || '—' }} / {{ w.extended_fx_date || '—' }}</div>
+</details></details>
+<details v-if="e.historical_cash_audit" id="econ-cash-audit" class="policy-history-item">
+<summary>1.0.11.1｜Historical Cash Balance Reconciliation｜{{ e.historical_cash_audit.status }}</summary>
+<template v-for="c in [e.historical_cash_audit]" :key="c.version">
+<p class="text-xs">同一錨點、原始 TWD 現金流；負現金不放行 NAV。正式 NAV 減估值是推算現金，非銀行餘額。交割日、實際交易匯率及同日順序未核證。</p>
+<div class="text-xs">錨點 {{ c.anchor_date || '—' }}｜期初推算偏移 {{ c.opening_cash_offset_twd?.toFixed(2) ?? '—' }} TWD｜負現金 {{ c.negative_cash_days }} 日／{{ c.negative_cash_episodes }} 次｜最大缺口 {{ c.max_deficit_twd?.toFixed(2) ?? '—' }} TWD｜現金橋接最大誤差 {{ c.max_ledger_bridge_error_twd.toExponential(3) }}</div>
+<div class="text-xs">非錨點對帳 {{ c.nonanchor_snapshot_comparisons }}｜現金差額 MAE {{ c.mean_abs_cash_residual_twd?.toFixed(2) ?? '—' }}｜最大 {{ c.max_abs_cash_residual_twd?.toFixed(2) ?? '—' }} TWD</div>
+<div v-for="(n,k) in c.currency_status_counts" :key="k" class="text-xs">標的幣別 {{ k }}：{{ n }}</div>
+<details v-if="c.first_negative_event" open><summary>首次負現金 {{ c.first_negative_event.date }}</summary>
+<div class="text-xs">期初 {{ c.first_negative_event.opening_implied_cash_twd?.toFixed(2) ?? '—' }}｜當日流量 {{ c.first_negative_event.net_flow_twd.toFixed(2) }}｜期末 {{ c.first_negative_event.closing_implied_cash_twd.toFixed(2) }}｜缺口 {{ c.first_negative_event.deficit_twd.toFixed(2) }} TWD</div>
+<div v-for="(x,i) in c.first_negative_event.events" :key="i" class="text-xs">{{ x.type }}｜{{ x.ticker || '—' }}｜{{ x.amount_twd.toFixed(2) }} TWD｜{{ x.expected_instrument_currency || '—' }} / {{ x.provider_instrument_currency || '—' }}｜{{ x.instrument_currency_status }}</div></details>
+<details><summary>全部正式 NAV 對帳（包含負現金被阻擋日）</summary>
+<div v-for="r in c.snapshot_checks" :key="r.date" class="text-xs">{{ r.date }}｜NAV 推算現金 {{ r.nav_implied_cash_twd.toFixed(2) }}｜Ledger 推算現金 {{ r.ledger_implied_cash_twd?.toFixed(2) ?? '—' }}｜差額 {{ r.cash_residual_twd?.toFixed(2) ?? '—' }}｜候選偏移 {{ r.candidate_offset_twd.toFixed(2) }}｜{{ r.reconstruction_block_reason || 'RECONSTRUCTED' }}｜同日交易/流量 {{ r.same_date_ledger_events }} 筆<span v-if="r.capture">｜{{ r.capture.capture_mode }}｜截點 {{ r.capture.cutoff_date || '—' }}｜捕捉現金 {{ r.capture.captured_cash_twd.toFixed(2) }}｜捕捉減帳本 {{ r.capture_minus_ledger_cash_twd?.toFixed(2) ?? '—' }}</span></div></details>
+<details><summary>逐日帳本現金橋接</summary><div v-for="r in c.rows" :key="r.date" class="text-xs">{{ r.date }}｜期初 {{ r.ledger_opening_twd.toFixed(2) }}｜淨流量 {{ r.net_flow_twd.toFixed(2) }}｜期末 {{ r.ledger_closing_twd.toFixed(2) }}｜推算現金 {{ r.closing_implied_cash_twd?.toFixed(2) ?? '—' }}｜缺口 {{ r.deficit_twd?.toFixed(2) ?? '—' }}<span v-for="(v,k) in r.flows_by_type_twd" :key="k">｜{{ k }} {{ v.toFixed(2) }}</span></div></details>
+<details><summary>交易幣別及未核證交割明細</summary><div v-for="(x,i) in c.evidence.events" :key="i" class="text-xs">{{ x.date }}｜{{ x.type }}｜{{ x.ticker || '—' }}｜{{ x.amount_twd.toFixed(2) }} TWD｜{{ x.instrument_currency_status }}｜{{ x.expected_instrument_currency || '—' }} / {{ x.provider_instrument_currency || '—' }}</div></details>
+</template></details>
 <h4>研究治理</h4>
 <div class="text-xs">核證 PIT 訓練列 {{ e.governance.historical_pit_training_rows }}｜{{ e.governance.approval_status }}｜預測權限 {{ e.governance.forecast_permission ? 'ENABLED' : 'BLOCKED' }}</div>
 <div v-for="reason in e.governance.blocking_reasons" :key="reason" class="text-xs text-amber-300">{{ reason }}</div>
