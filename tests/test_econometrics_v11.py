@@ -1792,4 +1792,42 @@ class HistoricalResearchTests(unittest.TestCase):
         forged=copy.deepcopy(result);forged["rows"][3]["daily_return_eod_flow_proxy"]=0.0
         with self.assertRaises(ValueError):validate_history(extended_history(canonical,nav,tx,{},{}),forged,canonical)
 
+class HistoricalAuditTests(unittest.TestCase):
+    def test_vintage_bp_decomposition_and_gap(self):
+        from econometrics_history_audits import vintage_audit
+        columns=["asset_id","timestamp","twd_total_return_proxy","local_total_return_proxy","fx_return","local_price_return","price_date","fx_date"]
+        dates=["2026-01-03","2026-01-10","2026-01-17"]
+        a={"columns":columns,"timestamps":dates,"assets":[{"asset_id":"a","ticker":"A","kind":"asset"}],
+           "rows":[["a",d,.02,.02,0.,.02,d,d] for d in dates]}
+        b=copy.deepcopy(a)
+        b["rows"][0][2:6]=[(1.021*1.002)-1,.021,.002,.0205]
+        b["rows"][1][2]=None
+        r=vintage_audit(a,{"panel":b})["series"][0]
+        self.assertEqual(r["twd_or_series_difference"]["n"],2)
+        self.assertEqual(r["twd_or_series_difference"]["exceedance_counts"],{"1":1,"5":1,"10":1})
+        self.assertAlmostEqual(r["twd_or_series_difference"]["max_abs_bp"],30.42)
+        self.assertAlmostEqual(r["max_decomposition_error_bp"],0.,places=9)
+        self.assertEqual(r["canonical_only"],1)
+        self.assertIsNone(r["cumulative"])
+    def test_cash_blocked_snapshot_and_first_negative_event(self):
+        from econometrics_historical_research import daily_nav
+        from econometrics_history_audits import cash_evidence,cash_audit
+        d=list(pd.date_range("2026-01-01",periods=4))
+        nav={d[0]:100.,d[2]:110.,d[3]:125.}
+        tx=[{"date":d[0],"type":"deposit","ticker":"","qty":0.,"flow":100.},
+            {"date":d[1],"type":"buy","ticker":"A","category":"台股","qty":2.,"flow":-150.},
+            {"date":d[3],"type":"deposit","ticker":"","qty":0.,"flow":80.}]
+        market={"assets":{"A":{"splits":[],"currency":"TWD"}},"fx":None}
+        with patch("econometrics_historical_research.mark",return_value=50.):
+            daily=daily_nav(nav,tx,tx,market)
+        audit=cash_audit(daily,cash_evidence(tx,market,{}))
+        self.assertEqual(audit["negative_cash_days"],2)
+        self.assertEqual(audit["first_negative_event"]["date"],"2026-01-02")
+        self.assertAlmostEqual(audit["max_deficit_twd"],50.)
+        self.assertEqual(audit["currency_status_counts"],{"MATCH":1})
+        self.assertEqual(audit["nonanchor_snapshot_comparisons"],2)
+        self.assertAlmostEqual(audit["snapshot_checks"][1]["cash_residual_twd"],60.)
+        self.assertIsNone(daily["rows"][2]["reconstructed_nav_twd"])
+        self.assertEqual(audit["max_ledger_bridge_error_twd"],0.)
+
 if __name__=="__main__":unittest.main()
