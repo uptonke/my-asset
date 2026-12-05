@@ -1920,6 +1920,35 @@
 <details><summary>逐日帳本現金橋接</summary><div v-for="r in c.rows" :key="r.date" class="text-xs">{{ r.date }}｜期初 {{ r.ledger_opening_twd.toFixed(2) }}｜淨流量 {{ r.net_flow_twd.toFixed(2) }}｜期末 {{ r.ledger_closing_twd.toFixed(2) }}｜推算現金 {{ r.closing_implied_cash_twd?.toFixed(2) ?? '—' }}｜缺口 {{ r.deficit_twd?.toFixed(2) ?? '—' }}<span v-for="(v,k) in r.flows_by_type_twd" :key="k">｜{{ k }} {{ v.toFixed(2) }}</span></div></details>
 <details><summary>交易幣別及未核證交割明細</summary><div v-for="(x,i) in c.evidence.events" :key="i" class="text-xs">{{ x.date }}｜{{ x.type }}｜{{ x.ticker || '—' }}｜{{ x.amount_twd.toFixed(2) }} TWD｜{{ x.instrument_currency_status }}｜{{ x.expected_instrument_currency || '—' }} / {{ x.provider_instrument_currency || '—' }}</div></details>
 </template></details>
+<details v-if="e.extended_covariance_revalidation" id="econ-extended-covariance" class="policy-history-item">
+<summary>1.3.7.2｜Extended-panel Covariance Revalidation｜{{ e.extended_covariance_revalidation.status }}</summary>
+<p class="text-xs">原始固定資產與目標週不變；另設最早與中點固定起始實驗，104週連續訓練，不依未來完整性選樣，窗口可能重疊；同原樣本對照缺少任一標的即阻擋。完整目標期才計算 loss。</p>
+<template v-for="r in [e.extended_covariance_revalidation]" :key="r.version">
+<div class="text-xs">原始 1.3.7：{{ r.original.status }}｜{{ r.original.asset_ids.length }} 資產｜{{ r.original.target_start || '—' }} ～ {{ r.original.target_end || '—' }}｜{{ r.original.scheduled_targets }} 週</div>
+<div v-for="c in r.original.candidates" :key="c.name" class="text-xs">{{ c.name }}｜{{ c.status }}｜{{ c.valid_targets }}/{{ r.original.scheduled_targets }}｜QLIKE {{ c.metrics?.qlike?.toFixed(4) ?? '—' }}</div>
+<details v-for="x in r.experiments" :key="x.name">
+<summary>{{ x.name }}｜{{ x.status }}｜資產 {{ x.eligible_asset_ids.length }}/{{ x.requested_asset_count }}｜{{ x.scheduled_targets }} 目標週</summary>
+<div class="text-xs">訓練 {{ x.train_start || '—' }} ～ {{ x.train_end || '—' }}｜目標 {{ x.target_start || '—' }} ～ {{ x.target_end || '—' }}｜{{ x.reason || '—' }}</div>
+<div v-for="c in x.candidates" :key="c.name" class="text-xs">{{ c.name }}｜{{ c.status }}｜{{ c.valid_targets }}/{{ x.scheduled_targets }}｜QLIKE {{ c.metrics?.qlike?.toFixed(4) ?? '—' }}｜RMSE {{ c.metrics?.variance_rmse_pp2?.toFixed(4) ?? '—' }} pp²｜初始估計失敗 {{ c.initial_fit_failures.length }}｜缺實現 {{ c.missing_realized_weeks }}｜缺預測 {{ c.missing_portfolio_variance_weeks }}｜首次失敗 {{ c.first_failed_target || '—' }}｜{{ c.reason || '—' }}
+<div v-for="f in c.initial_fit_failures" :key="f.asset_id">{{ f.asset_id }}｜{{ f.reason }}</div></div>
+<details><summary>固定起始資產與排除明細</summary><div class="text-xs">{{ x.eligible_asset_ids.join('、') }}</div><div v-for="f in x.excluded_assets" :key="f.asset_id" class="text-xs">{{ f.asset_id }}｜{{ f.reason }}</div></details>
+</details></template></details>
+<details v-if="e.cash_root_cause_audit" id="econ-cash-root" class="policy-history-item">
+<summary>1.0.11.2｜Cash Ledger Root Cause Audit｜{{ e.cash_root_cause_audit.status }}</summary>
+<p class="text-xs">零偏移、原始帳本現金歸零僅為反事實診斷。已核證捕捉估值採資產＋max(0, cash)；舊版快照口徑不自動認定。未核證真正現金餘額或交割。</p>
+<template v-for="c in [e.cash_root_cause_audit]" :key="c.version">
+<div class="text-xs">錨點 {{ c.anchor_date || '—' }}｜偏移 {{ c.offset_twd?.toFixed(2) ?? '—' }} TWD｜零偏移仍負現金 {{ c.zero_offset_negative_days }}/{{ c.post_anchor_days }} 日｜零偏移最大缺口 {{ c.zero_offset_max_deficit_twd?.toFixed(2) ?? '—' }}｜僅偏移導致負值 {{ c.offset_only_negative_days }} 日</div>
+<details open><summary>全部負現金事件（{{ c.negative_cash_episodes.length }} 次）</summary>
+<details v-for="x in c.negative_cash_episodes" :key="x.start"><summary>{{ x.start }} ～ {{ x.end }}｜{{ x.days }} 日｜最大缺口 {{ x.peak_deficit_twd.toFixed(2) }} TWD｜恢復 {{ x.recovered_on || '未恢復' }}</summary>
+<div class="text-xs">原始帳本負值 {{ x.raw_negative_days }} 日｜原始期末 {{ x.start_raw_cash_twd.toFixed(2) }} → {{ x.end_raw_cash_twd.toFixed(2) }}｜峰值日期 {{ x.peak_date }}｜推算現金 {{ x.start_implied_cash_twd.toFixed(2) }} → {{ x.end_implied_cash_twd.toFixed(2) }}</div>
+<div v-for="(v,k) in x.flow_totals_twd" :key="k" class="text-xs">{{ k }}｜{{ v.toFixed(2) }} TWD</div>
+<div v-for="(t,i) in x.trigger_events" :key="i" class="text-xs">{{ t.type }}｜{{ t.ticker || '—' }}｜{{ t.amount_twd.toFixed(2) }} TWD</div>
+</details></details>
+<details open><summary>最大五筆 NAV 現金殘差</summary>
+<div v-for="r in c.largest_residuals" :key="r.date" class="text-xs">{{ r.date }}｜殘差 {{ r.cash_residual_twd?.toFixed(2) ?? '—' }}｜帳本現金 {{ r.raw_ledger_cash_twd.toFixed(2) }}｜歸零影響 {{ r.raw_cash_clamp_amount_twd.toFixed(2) }}｜偏移影響 {{ r.implied_offset_component_twd?.toFixed(2) ?? '—' }}｜歸零後未解釋 {{ r.residual_after_raw_cash_floor_twd.toFixed(2) }}｜同日事件 {{ r.same_date_events }}
+<div v-if="r.capture_decomposition">捕捉資產－EOD {{ r.capture_decomposition.captured_vs_eod_assets_twd.toFixed(2) }}｜捕捉現金－推算 {{ r.capture_decomposition.captured_cash_vs_implied_twd.toFixed(2) }}｜四捨五入 {{ r.capture_decomposition.rounding_twd.toFixed(2) }}｜分解誤差 {{ r.capture_decomposition.decomposition_error_twd.toExponential(3) }}</div><div v-else>無可配對核證捕捉</div></div></details>
+<details><summary>全部正式 NAV 殘差診斷</summary><div v-for="r in c.snapshot_checks" :key="r.date" class="text-xs">{{ r.date }}｜殘差 {{ r.cash_residual_twd?.toFixed(2) ?? '—' }}｜歸零影響 {{ r.raw_cash_clamp_amount_twd.toFixed(2) }}｜偏移影響 {{ r.implied_offset_component_twd?.toFixed(2) ?? '—' }}｜未解釋 {{ r.residual_after_raw_cash_floor_twd.toFixed(2) }}｜{{ r.capture?.capture_mode || '無核證捕捉' }}</div></details>
+</template></details>
 <h4>研究治理</h4>
 <div class="text-xs">核證 PIT 訓練列 {{ e.governance.historical_pit_training_rows }}｜{{ e.governance.approval_status }}｜預測權限 {{ e.governance.forecast_permission ? 'ENABLED' : 'BLOCKED' }}</div>
 <div v-for="reason in e.governance.blocking_reasons" :key="reason" class="text-xs text-amber-300">{{ reason }}</div>
