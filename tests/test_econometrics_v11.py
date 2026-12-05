@@ -1711,4 +1711,43 @@ class JointProspectiveTests(unittest.TestCase):
         value["scores"][0]["scored_origins"]=41
         with self.assertRaises(ValueError):validate_status(value)
 
+
+
+class RepairDiagnosticsTests(unittest.TestCase):
+    def test_beta_filter_before_sort_and_no_future_label_selection(self):
+        from econometrics_repair_diagnostics import beta_eligibility,beta_revalidation
+        from econometrics_economic_extensions import inputs
+        panel,oos=EconomicExtensionsTests().fixture()
+        dates,rows,_,origins=inputs(panel,oos)
+        rows[("asset:0",dates[0])]["market_beta_52w"]=None
+        rows[("asset:1",dates[0])]["market_beta_52w"]=-.1
+        eligible,audit=beta_eligibility(dates,rows,origins)
+        self.assertEqual(audit[0]["eligible"],11)
+        self.assertEqual(audit[0]["excluded"],[{"asset_id":"asset:0","reason":"MISSING_52W_BETA"}])
+        self.assertIn("asset:1",[r["asset_id"] for r in eligible[0]["rows"]])
+        changed=copy.deepcopy(origins)
+        for row in changed[0]["rows"]:row["actual"]=[None]*3
+        self.assertEqual(beta_eligibility(dates,rows,changed)[1],audit)
+        out,coverage=beta_revalidation(panel,oos)
+        self.assertEqual([h["weeks"] for h in out["horizons"]],[1,4,12])
+        self.assertTrue(all(p["status"]=="RESEARCH_ONLY" for h in out["horizons"] for p in h["pairs"]))
+        self.assertEqual(coverage["excluded_reason_counts"],{})
+
+    def test_covariance_distinguishes_realized_gap_and_propagation(self):
+        from econometrics_repair_diagnostics import covariance_audit
+        from econometrics_advanced_volatility import NAMES
+        dates=["2025-01-04","2025-01-11","2025-01-18"]
+        cov={"asset_ids":["a","b"],"correlation":[[1.,0.],[0.,1.]],"weights":[.5,.5],
+             "status":"INCOMPLETE","reason":None,"candidates":[{"name":n,"status":"INCOMPLETE","valid_targets":1} for n in NAMES]}
+        advanced={"covariance":cov,"target_dates":dates,"rows":[
+            {"asset_id":a,"candidates":[{"initial_fit":None,"variance_pp2":[1.,1.,None] if a=="a" else [1.,1.,1.]} for n in NAMES]} for a in ("a","b")]}
+        with patch("econometrics_repair_diagnostics.grid_series",return_value=iter([({"asset_id":"a"},[.01,None,.02]),({"asset_id":"b"},[.01,.01,.01])])):
+            out=covariance_audit({"timestamps":dates},{},advanced)
+        self.assertEqual(out["original_status"],"INCOMPLETE")
+        for c in out["candidates"]:
+            self.assertEqual(c["valid_targets"],1)
+            self.assertEqual(c["reason_counts"],{"MISSING_REALIZED_TARGET_WEEK":1,"PRIOR_RETURN_GAP":1})
+            self.assertEqual(c["first_failed_target"],dates[1])
+            self.assertEqual(c["failed_targets"][1]["missing_variance"],[{"asset_id":"a","reason":"PRIOR_RETURN_GAP"}])
+
 if __name__=="__main__":unittest.main()
