@@ -20,7 +20,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='econometrics-1.5.20-covbeta-audit-v1-joint-prospective-perf41-perf5-storage-v133'
+ENGINE_VERSION='econometrics-1.5.20-history-1.0.10-11-v1-covbeta-audit-v1-joint-prospective-perf41-perf5-storage-v133'
 
 
 def number(x):
@@ -498,7 +498,20 @@ def build(row,market=None,factor_data=None,research_prices=None):
         except Exception as exc:production[key]={"status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False}
     try:
         from econometrics_report import build_report as econometrics_report
-        econometrics=econometrics_report(nav,tx,adjusted,market,shared_bmarket,benchmark_governance,captured)
+        extended_inputs=None
+        if live_market:
+            try:
+                from econometrics_historical_research import EXTENDED_WEEKS
+                extended_earliest=min(earliest_trade,max(nav)-pd.Timedelta(weeks=EXTENDED_WEEKS,days=8))
+                extended_market=load_market(categories,extended_earliest)
+                extended_adjusted,_,extended_quarantine=reconcile_transactions(tx,categories,extended_market,close)
+                extended_market["quarantined"]=extended_quarantine
+                extended_bmarket,_=shared_adjusted_market(extended_earliest,short_earliest=research_earliest)
+                extended_inputs=(extended_market,extended_bmarket,extended_adjusted)
+            except Exception:
+                extended_inputs=False
+                print("ECON_EXTENDED_HISTORY_SOURCE_UNAVAILABLE",flush=True)
+        econometrics=econometrics_report(nav,tx,adjusted,market,shared_bmarket,benchmark_governance,captured,extended_inputs=extended_inputs)
     except Exception as exc:
         safe_failure("ECONOMETRICS_BUILD",exc)
         econometrics={"version":"1.5.20","status":"DIAGNOSTIC_FAILED","reason":str(exc)[:180],"research_only":True,"execution_permission":False,"trade_signal_enabled":False,"production_optimizer_enabled":False,"official_expected_returns_enabled":False,"model_promotion_enabled":False}

@@ -44,7 +44,9 @@
     "risk_economic",
     "joint_risk",
     "prospective",
-    "repair_diagnostics"
+    "repair_diagnostics",
+    "extended_history",
+    "daily_nav_reconstruction"
   ],
   "properties": {
     "version": {
@@ -4444,6 +4446,337 @@
                 "type": "string"
               }
             }
+          }
+        }
+      }
+    },
+    "extended_history": {
+      "type": "object",
+      "required": [
+        "version",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "historical_pit_training_rows",
+        "requested_weeks",
+        "status",
+        "panel",
+        "coverage",
+        "reason",
+        "basis"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": "1.0.10"
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "historical_pit_training_rows": {
+          "const": 0
+        },
+        "requested_weeks": {
+          "const": 520
+        },
+        "status": {
+          "enum": [
+            "NOT_ATTEMPTED",
+            "UNAVAILABLE",
+            "PARTIAL",
+            "RESEARCH_ONLY"
+          ]
+        },
+        "panel": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/properties/panel"
+            }
+          ]
+        },
+        "coverage": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "asset_id",
+              "ticker",
+              "kind",
+              "earlier_raw_marks",
+              "earlier_price_returns",
+              "earlier_total_returns",
+              "overlap_total_return_changed",
+              "overlap_total_return_pairs",
+              "extended_total_returns",
+              "first_total_return",
+              "last_total_return"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "asset_id": {
+                "type": "string"
+              },
+              "ticker": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "earlier_raw_marks": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "earlier_price_returns": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "earlier_total_returns": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "overlap_total_return_changed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "overlap_total_return_pairs": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "extended_total_returns": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "first_total_return": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "last_total_return": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "basis": {
+          "const": "INDEPENDENT_CURRENT_VINTAGE_NOT_CERTIFIED_PIT"
+        }
+      }
+    },
+    "daily_nav_reconstruction": {
+      "type": "object",
+      "required": [
+        "version",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "historical_pit_training_rows",
+        "status",
+        "basis",
+        "anchor_date",
+        "opening_cash_offset_twd",
+        "opening_cash_independently_verified",
+        "days",
+        "valid_days",
+        "daily_returns",
+        "independent_recorded_comparisons",
+        "mean_abs_difference_twd",
+        "max_abs_difference_twd",
+        "reason_counts",
+        "rows",
+        "notes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": "1.0.11"
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "historical_pit_training_rows": {
+          "const": 0
+        },
+        "status": {
+          "enum": [
+            "PARTIAL",
+            "INSUFFICIENT_DATA",
+            "RESEARCH_ONLY"
+          ]
+        },
+        "basis": {
+          "const": "CURRENT_VINTAGE_EOD_LEDGER_IMPLIED_SINGLE_RECORDED_ANCHOR"
+        },
+        "anchor_date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "opening_cash_offset_twd": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "opening_cash_independently_verified": {
+          "const": false
+        },
+        "days": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "valid_days": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "daily_returns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "independent_recorded_comparisons": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mean_abs_difference_twd": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "max_abs_difference_twd": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reason_counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "date",
+              "recorded_nav_twd",
+              "reconstructed_nav_twd",
+              "marked_assets_twd",
+              "ledger_cashflow_cumulative_twd",
+              "implied_cash_twd",
+              "external_flow_twd",
+              "daily_return_eod_flow_proxy",
+              "recorded_difference_twd",
+              "reason",
+              "missing"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "date": {
+                "type": "string"
+              },
+              "recorded_nav_twd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "reconstructed_nav_twd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "marked_assets_twd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "ledger_cashflow_cumulative_twd": {
+                "type": "number"
+              },
+              "implied_cash_twd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "external_flow_twd": {
+                "type": "number"
+              },
+              "daily_return_eod_flow_proxy": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "recorded_difference_twd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "missing": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "ticker",
+                    "reason"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "ticker": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
           }
         }
       }

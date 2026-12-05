@@ -17,6 +17,7 @@ from performance_actual_reconciliation import dietz
 
 VERSION="1.0"
 WEEKS=208
+MAX_WEEKS=520
 MOMENTUM={"momentum_1m":4,"momentum_3m":13,"momentum_6m":26,"momentum_12m":52}
 COLUMNS=["asset_id","timestamp","decision_at","raw_price","adjusted_price","fx_rate","local_price_return",
          "local_log_return","twd_price_return","twd_log_return","fx_return","local_total_return_proxy",
@@ -207,7 +208,7 @@ def pit_training_rows(panel,as_of):
 def build_panel(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=WEEKS,observed_at=None):
     observed=pd.Timestamp(observed_at or datetime.now(timezone.utc))
     if observed.tzinfo is None:raise ValueError("Timezone-aware vintage required")
-    if not 1<=weeks<=WEEKS:raise ValueError("Invalid panel horizon")
+    if not 1<=weeks<=MAX_WEEKS:raise ValueError("Invalid panel horizon")
     if max(nav).date()>observed.tz_convert("Asia/Taipei").date():raise ValueError("Future NAV")
     dates=list(pd.date_range(end=min(max(nav),observed.tz_convert("Asia/Taipei").tz_localize(None).normalize()-pd.Timedelta(days=1)),periods=weeks+1,freq="W-SAT"))
     cfg=governance.get("illustrative_policy",{})
