@@ -1651,4 +1651,64 @@ class RiskEconomicTests(unittest.TestCase):
         bad=copy.deepcopy(out);bad["settings"]["cash_return"]=.01
         with self.assertRaises(ValueError):validate_risk_economic(bad,panel,cross,oos)
 
+
+
+class JointProspectiveTests(unittest.TestCase):
+    def test_joint_risk_uses_origin_data_and_checks_actual_trades(self):
+        from econometrics_joint_risk import joint_controller,eligible_origins
+        from econometrics_risk_economic import CASH,cash_rebalance
+        from econometrics_economic_extensions import inputs
+        panel,oos=EconomicExtensionsTests().fixture()
+        dates,rows,_,origins=inputs(panel,oos)
+        desired=({"asset:0":.5,"asset:1":.5},{f"asset:{i}":1/12 for i in range(12)})
+        held={"MODEL":{CASH:1.},"EQUAL_WEIGHT":{CASH:1.}}
+        wealth={"MODEL":1.,"EQUAL_WEIGHT":1.}
+        first=joint_controller(desired,held,wealth,rows,dates,30,True)
+        self.assertEqual(first["reason"],"OK")
+        modified=copy.deepcopy(rows)
+        modified[("asset:0",dates[31])]["market_beta_52w"]=99.
+        modified[("asset:0",dates[31])]["twd_total_return_proxy"]=.9
+        self.assertEqual(first,joint_controller(desired,held,wealth,modified,dates,30,True))
+        for name,target in zip(held,first["targets"]):
+            held[name],_,_,_=cash_rebalance(held[name],1.,target)
+            wealth[name]=sum(held[name].values())
+        second=joint_controller(desired,held,wealth,rows,dates,30,False)
+        self.assertEqual(second["reason"],"OK")
+        for name,target in zip(held,second["targets"]):
+            _,buy,sell,_=cash_rebalance(held[name],wealth[name],target)
+            self.assertLessEqual(max(buy,sell),.10+1e-10)
+            self.assertLessEqual(max(v for a,v in target.items() if a!=CASH),.15+1e-10)
+            info=second["audit"]["legs"][name]
+            self.assertLessEqual(info["estimated_volatility"],second["audit"]["volatility_cap"]+1e-10)
+            self.assertLessEqual(info["estimated_beta"],second["audit"]["beta_cap"]+1e-10)
+        rows[("asset:0",dates[30])]["market_beta_52w"]=None
+        allowed,audit=eligible_origins(dates,rows,[origins[30]])
+        self.assertEqual(len(allowed[0]["rows"]),11)
+        self.assertEqual(audit[0]["excluded"],[{"asset_id":"asset:0","reason":"MISSING_52W_BETA"}])
+        blocked=joint_controller(desired,held,wealth,rows,dates,30,False)
+        self.assertIsNone(blocked["targets"])
+
+    def test_frozen_scores_require_future_archives_without_backfill(self):
+        from econometrics_prospective import blank,scores,validate_status,digest
+        from econometrics_panel_oos import MODELS
+        dates=pd.date_range("2026-12-05",periods=40,freq="W-SAT").strftime("%Y-%m-%d").tolist()
+        freeze={"first_origin":dates[0]}
+        records=[{"origin":d,"freeze":freeze,"rows":[{"asset_id":str(i),"weekly_return":.01,
+                   "predictions":[[0.,0.,0.],[.02,.04,.12],[.01,.04,.12],[.02,.04,.12],[.02,.04,.12]]}
+                   for i in range(12)]} for d in dates]
+        self.assertTrue(validate_status(blank()))
+        self.assertEqual([x["scored_origins"] for x in scores(records[:1])],[0,0,0])
+        scored=scores(records)
+        self.assertEqual([x["scored_origins"] for x in scored],[39,36,28])
+        self.assertAlmostEqual(scored[0]["models"][2]["rmse"],0.)
+        self.assertAlmostEqual(scored[0]["models"][2]["oos_r2"],1.)
+        gap=scores(records[:20]+records[21:])
+        self.assertEqual(gap[0]["scored_origins"],37)
+        value=blank("ARCHIVED")
+        value.update(first_origin=dates[0],last_origin=dates[-1],archived_weeks=40,signal_weeks=40,
+                     freeze_sha256=digest(freeze),scores=scored)
+        self.assertTrue(validate_status(value))
+        value["scores"][0]["scored_origins"]=41
+        with self.assertRaises(ValueError):validate_status(value)
+
 if __name__=="__main__":unittest.main()

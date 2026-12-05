@@ -85,7 +85,7 @@ def constrained_target(desired,old,wealth,initial):
         else:hi=mid
     return mix(lo),float(lo)
 
-def pair_path(dates,rows,plans,name,mode):
+def pair_path(dates,rows,plans,name,mode,*,joint_controller=None):
     out={"name":name,"status":"INSUFFICIENT_DATA","reason":"NO_BLOCKS","scheduled_blocks":len(plans),
          "completed_blocks":0,"first_entry":None,"last_exit":None,"controls":[],"models":[]}
     if not plans:return out
@@ -100,7 +100,13 @@ def pair_path(dates,rows,plans,name,mode):
     for j,p in enumerate(plans):
         desired=(p["targets"][name],p["targets"]["EQUAL_WEIGHT"])
         control={"origin":p["origin"],"entry":p["entry"],"exit":p["exit"],"legs":{}}
-        if mode in ("VOLATILITY","BETA"):
+        if mode=="JOINT":
+            if joint_controller is None:raise ValueError("Missing joint controller")
+            matched=joint_controller(desired,held,wealth,rows,dates,index[p["origin"]],j==0)
+            if matched["targets"] is None:
+                return {**out,"reason":matched["reason"],"blocked_origin":p["origin"],"failure":matched["audit"]}
+            targets=matched["targets"];control["risk"]=matched["audit"]
+        elif mode in ("VOLATILITY","BETA"):
             matched=risk_pair(mode,*desired,rows,dates,index[p["origin"]])
             if matched is None:return {**out,"reason":"MISSING_OR_NONPOSITIVE_RISK_ESTIMATE","blocked_origin":p["origin"]}
             targets=matched[:2];control["risk"]=matched[2]
@@ -111,7 +117,7 @@ def pair_path(dates,rows,plans,name,mode):
                 target,lam=constrained_target(target,held[n],wealth[n],j==0)
                 if target is None:return {**out,"reason":"INFEASIBLE_ON_REPAIR_TO_TARGET_SEGMENT","blocked_origin":p["origin"],"blocked_leg":n}
             new,buy,sell,fee=cash_rebalance(held[n],wealth[n],target)
-            if mode=="CONSTRAINED":
+            if mode in ("CONSTRAINED","JOINT"):
                 if any(v>CAP+TOL for a,v in target.items() if a!=CASH) or (j and max(buy,sell)>TURNOVER_CAP+TOL):
                     raise ValueError("Constraint violation")
             held[n]=new
