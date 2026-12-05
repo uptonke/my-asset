@@ -48,7 +48,9 @@
     "extended_history",
     "daily_nav_reconstruction",
     "historical_vintage_audit",
-    "historical_cash_audit"
+    "historical_cash_audit",
+    "extended_covariance_revalidation",
+    "cash_root_cause_audit"
   ],
   "properties": {
     "version": {
@@ -5879,6 +5881,977 @@
                     "type": "number"
                   }
                 }
+              }
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "extended_covariance_revalidation": {
+      "type": "object",
+      "required": [
+        "version",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "historical_pit_training_rows",
+        "status",
+        "original",
+        "experiments",
+        "notes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": "1.3.7.2"
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "historical_pit_training_rows": {
+          "const": 0
+        },
+        "status": {
+          "enum": [
+            "UNAVAILABLE",
+            "PARTIAL",
+            "RESEARCH_ONLY"
+          ]
+        },
+        "original": {
+          "type": "object",
+          "required": [
+            "status",
+            "asset_ids",
+            "reason",
+            "target_start",
+            "target_end",
+            "scheduled_targets",
+            "candidates"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "type": "string"
+            },
+            "asset_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "target_start": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "target_end": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "scheduled_targets": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "status",
+                  "valid_targets",
+                  "metrics",
+                  "reason",
+                  "minimum_eigenvalue"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "valid_targets": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "metrics": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "qlike",
+                          "variance_mse_pp4",
+                          "variance_rmse_pp2"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "qlike": {
+                            "type": "number"
+                          },
+                          "variance_mse_pp4": {
+                            "type": "number"
+                          },
+                          "variance_rmse_pp2": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "minimum_eigenvalue": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "experiments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "requested_asset_count",
+              "eligible_asset_ids",
+              "excluded_assets",
+              "train_start",
+              "train_end",
+              "target_start",
+              "target_end",
+              "scheduled_targets",
+              "status",
+              "reason",
+              "initial_fits",
+              "candidates"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "enum": [
+                  "EARLIEST",
+                  "MIDPOINT",
+                  "ORIGINAL_MATCH"
+                ]
+              },
+              "requested_asset_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "eligible_asset_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "excluded_assets": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "asset_id",
+                    "reason"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "asset_id": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "train_start": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "train_end": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "target_start": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "target_end": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "scheduled_targets": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "status": {
+                "type": "string"
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "initial_fits": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "required": [
+                    "GARCH_NORMAL",
+                    "GARCH_T"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "GARCH_NORMAL": {
+                      "type": "object",
+                      "required": [
+                        "initial_variance_pp2",
+                        "fit",
+                        "reason"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "initial_variance_pp2": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "fit": {
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "GARCH_T": {
+                      "type": "object",
+                      "required": [
+                        "initial_variance_pp2",
+                        "fit",
+                        "reason"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "initial_variance_pp2": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "fit": {
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "candidates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "status",
+                    "valid_targets",
+                    "metrics",
+                    "reason",
+                    "minimum_eigenvalue",
+                    "initial_fit_failures",
+                    "missing_realized_weeks",
+                    "missing_portfolio_variance_weeks",
+                    "first_failed_target"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "valid_targets": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "metrics": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "qlike",
+                            "variance_mse_pp4",
+                            "variance_rmse_pp2"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "qlike": {
+                              "type": "number"
+                            },
+                            "variance_mse_pp4": {
+                              "type": "number"
+                            },
+                            "variance_rmse_pp2": {
+                              "type": "number"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "minimum_eigenvalue": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "initial_fit_failures": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "asset_id",
+                          "reason"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "asset_id": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "missing_realized_weeks": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "missing_portfolio_variance_weeks": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "first_failed_target": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "cash_root_cause_audit": {
+      "type": "object",
+      "required": [
+        "version",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "historical_pit_training_rows",
+        "status",
+        "root_cause_verified",
+        "anchor_date",
+        "offset_twd",
+        "negative_cash_episodes",
+        "post_anchor_days",
+        "zero_offset_negative_days",
+        "zero_offset_max_deficit_twd",
+        "offset_only_negative_days",
+        "snapshot_checks",
+        "largest_residuals",
+        "capture_evidence",
+        "notes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": "1.0.11.2"
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "historical_pit_training_rows": {
+          "const": 0
+        },
+        "status": {
+          "enum": [
+            "PARTIAL",
+            "RESEARCH_ONLY"
+          ]
+        },
+        "root_cause_verified": {
+          "const": false
+        },
+        "anchor_date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "offset_twd": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "negative_cash_episodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "start",
+              "end",
+              "days",
+              "recovered_on",
+              "start_implied_cash_twd",
+              "end_implied_cash_twd",
+              "peak_deficit_twd",
+              "peak_date",
+              "raw_negative_days",
+              "start_raw_cash_twd",
+              "end_raw_cash_twd",
+              "flow_totals_twd",
+              "trigger_events"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "start": {
+                "type": "string"
+              },
+              "end": {
+                "type": "string"
+              },
+              "days": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "recovered_on": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "start_implied_cash_twd": {
+                "type": "number"
+              },
+              "end_implied_cash_twd": {
+                "type": "number"
+              },
+              "peak_deficit_twd": {
+                "type": "number"
+              },
+              "peak_date": {
+                "type": "string"
+              },
+              "raw_negative_days": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "start_raw_cash_twd": {
+                "type": "number"
+              },
+              "end_raw_cash_twd": {
+                "type": "number"
+              },
+              "flow_totals_twd": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "number"
+                }
+              },
+              "trigger_events": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "date",
+                    "type",
+                    "ticker",
+                    "category",
+                    "amount_twd",
+                    "expected_instrument_currency",
+                    "provider_instrument_currency",
+                    "instrument_currency_status",
+                    "settlement_evidence",
+                    "transaction_fx_evidence"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "date": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "ticker": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string"
+                    },
+                    "amount_twd": {
+                      "type": "number"
+                    },
+                    "expected_instrument_currency": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "provider_instrument_currency": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "instrument_currency_status": {
+                      "enum": [
+                        "MATCH",
+                        "MISMATCH",
+                        "UNVERIFIED",
+                        "NOT_APPLICABLE"
+                      ]
+                    },
+                    "settlement_evidence": {
+                      "const": "UNAVAILABLE"
+                    },
+                    "transaction_fx_evidence": {
+                      "const": "UNAVAILABLE"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "post_anchor_days": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "zero_offset_negative_days": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "zero_offset_max_deficit_twd": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "offset_only_negative_days": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "snapshot_checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "date",
+              "cash_residual_twd",
+              "raw_ledger_cash_twd",
+              "raw_cash_clamp_amount_twd",
+              "residual_after_raw_cash_floor_twd",
+              "implied_offset_component_twd",
+              "counterfactual_identity_error_twd",
+              "capture",
+              "capture_decomposition",
+              "same_date_events"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "date": {
+                "type": "string"
+              },
+              "cash_residual_twd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "raw_ledger_cash_twd": {
+                "type": "number"
+              },
+              "raw_cash_clamp_amount_twd": {
+                "type": "number"
+              },
+              "residual_after_raw_cash_floor_twd": {
+                "type": "number"
+              },
+              "implied_offset_component_twd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "counterfactual_identity_error_twd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "capture": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "date",
+                      "captured_nav_twd",
+                      "captured_cash_twd",
+                      "captured_invested_twd",
+                      "capture_mode",
+                      "cutoff_date",
+                      "fallback_count"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "date": {
+                        "type": "string"
+                      },
+                      "captured_nav_twd": {
+                        "type": "number"
+                      },
+                      "captured_cash_twd": {
+                        "type": "number"
+                      },
+                      "captured_invested_twd": {
+                        "type": "number"
+                      },
+                      "capture_mode": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "cutoff_date": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "fallback_count": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                ]
+              },
+              "capture_decomposition": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "rounding_twd",
+                      "captured_vs_eod_assets_twd",
+                      "captured_cash_vs_implied_twd",
+                      "captured_nav_identity_error_twd",
+                      "decomposition_error_twd"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "rounding_twd": {
+                        "type": "number"
+                      },
+                      "captured_vs_eod_assets_twd": {
+                        "type": "number"
+                      },
+                      "captured_cash_vs_implied_twd": {
+                        "type": "number"
+                      },
+                      "captured_nav_identity_error_twd": {
+                        "type": "number"
+                      },
+                      "decomposition_error_twd": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                ]
+              },
+              "same_date_events": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "largest_residuals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "date",
+              "cash_residual_twd",
+              "raw_ledger_cash_twd",
+              "raw_cash_clamp_amount_twd",
+              "residual_after_raw_cash_floor_twd",
+              "implied_offset_component_twd",
+              "counterfactual_identity_error_twd",
+              "capture",
+              "capture_decomposition",
+              "same_date_events"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "date": {
+                "type": "string"
+              },
+              "cash_residual_twd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "raw_ledger_cash_twd": {
+                "type": "number"
+              },
+              "raw_cash_clamp_amount_twd": {
+                "type": "number"
+              },
+              "residual_after_raw_cash_floor_twd": {
+                "type": "number"
+              },
+              "implied_offset_component_twd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "counterfactual_identity_error_twd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "capture": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "date",
+                      "captured_nav_twd",
+                      "captured_cash_twd",
+                      "captured_invested_twd",
+                      "capture_mode",
+                      "cutoff_date",
+                      "fallback_count"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "date": {
+                        "type": "string"
+                      },
+                      "captured_nav_twd": {
+                        "type": "number"
+                      },
+                      "captured_cash_twd": {
+                        "type": "number"
+                      },
+                      "captured_invested_twd": {
+                        "type": "number"
+                      },
+                      "capture_mode": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "cutoff_date": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "fallback_count": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                ]
+              },
+              "capture_decomposition": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "rounding_twd",
+                      "captured_vs_eod_assets_twd",
+                      "captured_cash_vs_implied_twd",
+                      "captured_nav_identity_error_twd",
+                      "decomposition_error_twd"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "rounding_twd": {
+                        "type": "number"
+                      },
+                      "captured_vs_eod_assets_twd": {
+                        "type": "number"
+                      },
+                      "captured_cash_vs_implied_twd": {
+                        "type": "number"
+                      },
+                      "captured_nav_identity_error_twd": {
+                        "type": "number"
+                      },
+                      "decomposition_error_twd": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                ]
+              },
+              "same_date_events": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "maxItems": 5
+        },
+        "capture_evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "date",
+              "captured_nav_twd",
+              "captured_cash_twd",
+              "captured_invested_twd",
+              "capture_mode",
+              "cutoff_date",
+              "fallback_count"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "date": {
+                "type": "string"
+              },
+              "captured_nav_twd": {
+                "type": "number"
+              },
+              "captured_cash_twd": {
+                "type": "number"
+              },
+              "captured_invested_twd": {
+                "type": "number"
+              },
+              "capture_mode": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "cutoff_date": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "fallback_count": {
+                "type": "integer",
+                "minimum": 0
               }
             }
           }
