@@ -1750,4 +1750,46 @@ class RepairDiagnosticsTests(unittest.TestCase):
             self.assertEqual(c["first_failed_target"],dates[1])
             self.assertEqual(c["failed_targets"][1]["missing_variance"],[{"asset_id":"a","reason":"PRIOR_RETURN_GAP"}])
 
+class HistoricalResearchTests(unittest.TestCase):
+    def test_extended_history_separate_and_uncertified(self):
+        from econometrics_historical_research import extended_history,validate_history,daily_nav
+        f=EconometricsPanelTests().fixture()
+        dates,nav,market,tx,captured,cfg,bmarket=f
+        old=EconometricsPanelTests().make(f)
+        old_copy=copy.deepcopy(old)
+        result=extended_history(old,nav,tx,cfg,captured,(market,bmarket,tx))
+        self.assertIsNotNone(result["panel"])
+        self.assertEqual(len(result["panel"]["timestamps"]),521)
+        self.assertEqual(old,old_copy)
+        self.assertEqual(pit_training_rows(result["panel"],result["panel"]["observed_at"]),[])
+        daily=daily_nav(nav,tx,tx,market)
+        self.assertTrue(validate_history(result,daily,old))
+        forged=copy.deepcopy(result);forged["coverage"][0]["earlier_total_returns"]+=1
+        with self.assertRaises(ValueError):validate_history(forged,daily,old)
+    def test_daily_anchor_external_flow_gap_and_no_reanchor(self):
+        from econometrics_historical_research import daily_nav,extended_history,validate_history
+        d=list(pd.date_range("2026-01-01",periods=6))
+        nav={d[0]:1000.,d[3]:1900.,d[5]:1200.}
+        tx=[{"date":d[0],"type":"buy","ticker":"A","qty":2.,"flow":-200.},
+            {"date":d[1],"type":"deposit","ticker":"","qty":0.,"flow":100.}]
+        market={"assets":{"A":{"splits":[]}},"fx":None}
+        prices={d[0]:100.,d[1]:110.,d[3]:120.,d[4]:125.,d[5]:130.}
+        def fake_mark(t,m,fx,date):
+            if date not in prices:raise ValueError("MISSING")
+            return prices[date]
+        with patch("econometrics_historical_research.mark",side_effect=fake_mark):
+            result=daily_nav(nav,tx,tx,market)
+        rows=result["rows"]
+        self.assertEqual(result["anchor_date"],"2026-01-01")
+        self.assertAlmostEqual(rows[1]["daily_return_eod_flow_proxy"],.02)
+        self.assertIsNone(rows[2]["reconstructed_nav_twd"])
+        self.assertIsNone(rows[3]["daily_return_eod_flow_proxy"])
+        self.assertAlmostEqual(rows[3]["recorded_difference_twd"],-760.)
+        self.assertAlmostEqual(rows[5]["reconstructed_nav_twd"],1160.)
+        self.assertEqual(result["independent_recorded_comparisons"],2)
+        canonical={"nav_as_of":"2026-01-06"}
+        self.assertTrue(validate_history(extended_history(canonical,nav,tx,{},{}),result,canonical))
+        forged=copy.deepcopy(result);forged["rows"][3]["daily_return_eod_flow_proxy"]=0.0
+        with self.assertRaises(ValueError):validate_history(extended_history(canonical,nav,tx,{},{}),forged,canonical)
+
 if __name__=="__main__":unittest.main()
