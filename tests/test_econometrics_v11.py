@@ -1830,4 +1830,48 @@ class HistoricalAuditTests(unittest.TestCase):
         self.assertIsNone(daily["rows"][2]["reconstructed_nav_twd"])
         self.assertEqual(audit["max_ledger_bridge_error_twd"],0.)
 
+class ExtendedCovCashTests(unittest.TestCase):
+    def test_fixed_origins_and_original_cohort_block(self):
+        from econometrics_extended_cov_cash import extended_covariance
+        from econometrics_advanced_volatility import failed
+        dates=[str(d.date()) for d in pd.date_range("2016-01-02",periods=521,freq="W-SAT")]
+        assets=[{"asset_id":k,"kind":"asset","bucket":"global_equity","identity_status":"VERIFIED_PROVIDER_ID"} for k in ("a","b","new")]
+        p={"timestamps":dates,"columns":["asset_id","timestamp","twd_total_return_proxy"],"assets":assets,"rows":[]}
+        for j,k in enumerate(("a","b","new")):
+            p["rows"] += [[k,d,None if i==0 or (k=="new" and i<300) else .01*np.sin(i*(.2+j*.13))] for i,d in enumerate(dates)]
+        advanced={"target_dates":dates[-104:],"covariance":{"status":"INCOMPLETE","asset_ids":["a","b","missing"],"reason":None,"candidates":[]}}
+        with patch("econometrics_advanced_volatility.fit_initial",return_value=failed("TEST_FAILURE")):
+            result=extended_covariance({"panel":p},advanced)
+        early,mid,matched=result["experiments"]
+        self.assertEqual(early["eligible_asset_ids"],["a","b"])
+        self.assertEqual(early["scheduled_targets"],416)
+        self.assertEqual(mid["eligible_asset_ids"],["a","b"])
+        self.assertEqual(matched["reason"],"ORIGINAL_COHORT_NOT_FULLY_ELIGIBLE")
+        self.assertEqual(early["candidates"][0]["valid_targets"],416)
+        self.assertEqual(early["candidates"][2]["valid_targets"],0)
+        self.assertEqual(result,extended_covariance({"panel":p},advanced,result))
+
+    def test_cash_episodes_and_floor_identity(self):
+        from econometrics_historical_research import daily_nav
+        from econometrics_history_audits import cash_evidence,cash_audit
+        from econometrics_extended_cov_cash import cash_root_audit
+        d=list(pd.date_range("2026-01-01",periods=5))
+        nav={d[0]:100.,d[2]:110.,d[4]:120.}
+        tx=[{"date":d[0],"type":"deposit","ticker":"","qty":0.,"flow":100.},
+            {"date":d[1],"type":"buy","ticker":"A","category":"台股","qty":2.,"flow":-150.},
+            {"date":d[3],"type":"deposit","ticker":"","qty":0.,"flow":80.},
+            {"date":d[4],"type":"withdraw","ticker":"","qty":0.,"flow":-40.}]
+        market={"assets":{"A":{"splits":[],"currency":"TWD"}},"fx":None}
+        with patch("econometrics_historical_research.mark",return_value=50.):
+            daily=daily_nav(nav,tx,tx,market)
+        cash=cash_audit(daily,cash_evidence(tx,market,{}))
+        result=cash_root_audit(cash,[])
+        self.assertEqual(len(result["negative_cash_episodes"]),2)
+        self.assertEqual(result["negative_cash_episodes"][0]["recovered_on"],"2026-01-04")
+        self.assertEqual(result["negative_cash_episodes"][1]["recovered_on"],None)
+        self.assertEqual(result["zero_offset_negative_days"],3)
+        self.assertEqual(result["zero_offset_max_deficit_twd"],50.)
+        self.assertAlmostEqual(result["largest_residuals"][0]["counterfactual_identity_error_twd"],0.)
+        self.assertFalse(result["root_cause_verified"])
+
 if __name__=="__main__":unittest.main()
