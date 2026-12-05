@@ -30,6 +30,7 @@ from econometrics_joint_risk import build_joint,validate_joint
 from econometrics_repair_diagnostics import build_repair_diagnostics,validate_repair_diagnostics
 from econometrics_historical_research import extended_history,daily_nav,validate_history
 from econometrics_history_audits import vintage_audit,cash_evidence,cash_audit,validate_audits
+from econometrics_extended_cov_cash import extended_covariance,capture_mark_evidence,cash_root_audit,validate_root_experiments
 from econometrics_prospective import blank as blank_prospective,validate_status as validate_prospective
 from econometrics_pit_audit import blank as blank_pit_audit,validate_audit
 from econometrics_runtime import timed,prepare_incremental,validate_reuse_metadata,CURRENT,abandon_current_reuse,safe_reuse_reason
@@ -91,8 +92,10 @@ def validate_report(report):
     timed("validate.joint_risk",validate_joint,report["joint_risk"],report["panel"],report["panel_oos"])
     timed("validate.historical_research",validate_history,report["extended_history"],report["daily_nav_reconstruction"],report["panel"])
     timed("validate.history_audits",validate_audits,report)
+    timed("validate.root_experiments",validate_root_experiments,report)
     for phase,key in (("1.0.10","extended_history"),("1.0.11","daily_nav_reconstruction"),
-                      ("1.0.10.1","historical_vintage_audit"),("1.0.11.1","historical_cash_audit")):
+                      ("1.0.10.1","historical_vintage_audit"),("1.0.11.1","historical_cash_audit"),
+                      ("1.3.7.2","extended_covariance_revalidation"),("1.0.11.2","cash_root_cause_audit")):
         if report["phases"][phase]!=report[key]["status"]:raise ValueError("Historical research phase mismatch")
     timed("validate.repair_diagnostics",validate_repair_diagnostics,report["repair_diagnostics"],report["panel"],report["cross_asset_summary"],report["advanced_volatility"],report["panel_oos"])
     for phase,key in (("1.3.7.1","covariance"),("1.5.17.1","beta_coverage"),("1.5.17.2","beta_revalidation")):
@@ -155,6 +158,8 @@ def _build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks
     daily=timed('build.daily_nav_reconstruction',daily_nav,nav,raw_tx,adjusted,market)
     vintage=timed('build.vintage_audit',vintage_audit,panel,history)
     cash=timed('build.cash_audit',cash_audit,daily,cash_evidence(raw_tx,market,captured))
+    extended_cov=timed('build.extended_covariance',extended_covariance,history,advanced)
+    cash_root=timed('build.cash_root_audit',cash_root_audit,cash,capture_mark_evidence(captured))
     prospective=blank_prospective()
     allowed=pit_training_rows(panel,panel["observed_at"])
     if allowed:raise ValueError("Unexpected PIT admission in current-vintage adapter")
@@ -188,6 +193,10 @@ def _build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks
     report["daily_nav_reconstruction"]=daily
     report["historical_vintage_audit"]=vintage
     report["historical_cash_audit"]=cash
+    report["extended_covariance_revalidation"]=extended_cov
+    report["cash_root_cause_audit"]=cash_root
+    report["phases"].update({"1.3.7.2":extended_cov["status"],"1.0.11.2":cash_root["status"]})
+    report["summary_markdown"]+="\n- Extended covariance 1.3.7.2: "+extended_cov["status"]+"\n- Cash root audit 1.0.11.2: "+cash_root["status"]
     report["phases"].update({"1.0.10":history["status"],"1.0.11":daily["status"],
                              "1.0.10.1":vintage["status"],"1.0.11.1":cash["status"]})
     report["summary_markdown"]+="\n- Historical vintage audit 1.0.10.1: "+vintage["status"]+"\n- Historical cash audit 1.0.11.1: "+cash["status"]
