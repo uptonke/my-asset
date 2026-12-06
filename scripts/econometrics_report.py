@@ -31,6 +31,8 @@ from econometrics_repair_diagnostics import build_repair_diagnostics,validate_re
 from econometrics_historical_research import extended_history,daily_nav,validate_history
 from econometrics_history_audits import vintage_audit,cash_evidence,cash_audit,validate_audits
 from econometrics_extended_cov_cash import extended_covariance,capture_mark_evidence,cash_root_audit,validate_root_experiments
+from econometrics_rolling_covariance import gap_source_evidence,gap_audit,rolling_covariance,persistence_audit
+from econometrics_nav_followups import cutoff_reconciliation,precision_audit,dual_basis,validate_followups
 from econometrics_prospective import blank as blank_prospective,validate_status as validate_prospective
 from econometrics_pit_audit import blank as blank_pit_audit,validate_audit
 from econometrics_runtime import timed,prepare_incremental,validate_reuse_metadata,CURRENT,abandon_current_reuse,safe_reuse_reason
@@ -93,9 +95,11 @@ def validate_report(report):
     timed("validate.historical_research",validate_history,report["extended_history"],report["daily_nav_reconstruction"],report["panel"])
     timed("validate.history_audits",validate_audits,report)
     timed("validate.root_experiments",validate_root_experiments,report)
+    timed("validate.followups",validate_followups,report)
     for phase,key in (("1.0.10","extended_history"),("1.0.11","daily_nav_reconstruction"),
                       ("1.0.10.1","historical_vintage_audit"),("1.0.11.1","historical_cash_audit"),
-                      ("1.3.7.2","extended_covariance_revalidation"),("1.0.11.2","cash_root_cause_audit")):
+                      ("1.3.7.2","extended_covariance_revalidation"),("1.0.11.2","cash_root_cause_audit"),
+                      ("1.3.7.3","covariance_gap_audit"),("1.3.7.4","rolling_covariance"),("1.3.7.5","garch_persistence_audit"),("1.0.11.3","valuation_cutoff_audit"),("1.0.11.4","ledger_precision_audit"),("1.0.11.5","dual_basis_nav")):
         if report["phases"][phase]!=report[key]["status"]:raise ValueError("Historical research phase mismatch")
     timed("validate.repair_diagnostics",validate_repair_diagnostics,report["repair_diagnostics"],report["panel"],report["cross_asset_summary"],report["advanced_volatility"],report["panel_oos"])
     for phase,key in (("1.3.7.1","covariance"),("1.5.17.1","beta_coverage"),("1.5.17.2","beta_revalidation")):
@@ -160,6 +164,13 @@ def _build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks
     cash=timed('build.cash_audit',cash_audit,daily,cash_evidence(raw_tx,market,captured))
     extended_cov=timed('build.extended_covariance',extended_covariance,history,advanced)
     cash_root=timed('build.cash_root_audit',cash_root_audit,cash,capture_mark_evidence(captured))
+    gap_evidence=gap_source_evidence(history,extended_cov,extended_inputs[0] if isinstance(extended_inputs,(tuple,list)) else None)
+    gaps=timed('build.covariance_gap_audit',gap_audit,history,extended_cov,gap_evidence)
+    rolling=timed('build.rolling_covariance',rolling_covariance,history,extended_cov)
+    persistence=timed('build.garch_persistence_audit',persistence_audit,rolling)
+    cutoff=timed('build.valuation_cutoff_audit',cutoff_reconciliation,daily,cash)
+    precision=timed('build.ledger_precision_audit',precision_audit,cash)
+    dual=timed('build.dual_basis_nav',dual_basis,daily)
     prospective=blank_prospective()
     allowed=pit_training_rows(panel,panel["observed_at"])
     if allowed:raise ValueError("Unexpected PIT admission in current-vintage adapter")
@@ -195,6 +206,14 @@ def _build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks
     report["historical_cash_audit"]=cash
     report["extended_covariance_revalidation"]=extended_cov
     report["cash_root_cause_audit"]=cash_root
+    report["covariance_gap_audit"]=gaps
+    report["rolling_covariance"]=rolling
+    report["garch_persistence_audit"]=persistence
+    report["valuation_cutoff_audit"]=cutoff
+    report["ledger_precision_audit"]=precision
+    report["dual_basis_nav"]=dual
+    report["phases"].update({"1.3.7.3":gaps["status"],"1.3.7.4":rolling["status"],"1.3.7.5":persistence["status"],"1.0.11.3":cutoff["status"],"1.0.11.4":precision["status"],"1.0.11.5":dual["status"]})
+    report["summary_markdown"]+="\n"+"\n".join(["1.3.7.3: "+gaps["status"],"1.3.7.4: "+rolling["status"],"1.3.7.5: "+persistence["status"],"1.0.11.3: "+cutoff["status"],"1.0.11.4: "+precision["status"],"1.0.11.5: "+dual["status"]])
     report["phases"].update({"1.3.7.2":extended_cov["status"],"1.0.11.2":cash_root["status"]})
     report["summary_markdown"]+="\n- Extended covariance 1.3.7.2: "+extended_cov["status"]+"\n- Cash root audit 1.0.11.2: "+cash_root["status"]
     report["phases"].update({"1.0.10":history["status"],"1.0.11":daily["status"],
