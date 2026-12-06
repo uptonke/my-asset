@@ -36,6 +36,7 @@ from econometrics_nav_followups import cutoff_reconciliation,precision_audit,dua
 from econometrics_covariance_extensions import covariance_extensions
 from econometrics_existing_alpha_overlap import score_evidence,holdings_evidence,alpha_validation,overlap_regression,validate_extensions as validate_score_covariance_extensions
 from econometrics_prospective import blank as blank_prospective,validate_status as validate_prospective
+from econometrics_prospective_economic import blank as blank_prospective_economic,validate as validate_prospective_economic
 from econometrics_pit_audit import blank as blank_pit_audit,validate_audit
 from econometrics_runtime import timed,prepare_incremental,validate_reuse_metadata,CURRENT,abandon_current_reuse,safe_reuse_reason
 from econometrics_runtime_parallel import prewarm
@@ -109,6 +110,8 @@ def validate_report(report):
     for phase,key in (("1.3.7.1","covariance"),("1.5.17.1","beta_coverage"),("1.5.17.2","beta_revalidation")):
         if report["phases"][phase]!=report["repair_diagnostics"][key]["status"]:raise ValueError("Repair phase mismatch")
     validate_prospective(report["prospective"])
+    validate_prospective_economic(report["prospective_economic"],report["prospective"])
+    if report["phases"]["1.5.21"]!=report["prospective_economic"]["status"]:raise ValueError("Prospective economic phase mismatch")
     if report["phases"]["1.5.18.1"]!=report["joint_risk"]["status"] or report["phases"]["1.5.20"]!=report["prospective"]["status"]:raise ValueError("Joint/prospective phase mismatch")
     for phase,key in (("1.5.16","volatility"),("1.5.17","beta"),("1.5.18","constrained"),("1.5.19","regime")):
         if report["phases"][phase]!=report["risk_economic"][key]["status"]:raise ValueError("Risk economic phase mismatch")
@@ -181,6 +184,7 @@ def _build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks
     alpha=timed('build.existing_alpha_validation',alpha_validation,panel,ae)
     overlap=timed('build.overlap_regression',overlap_regression,panel,he)
     prospective=blank_prospective()
+    prospective_economic=blank_prospective_economic()
     allowed=pit_training_rows(panel,panel["observed_at"])
     if allowed:raise ValueError("Unexpected PIT admission in current-vintage adapter")
     counts=dict(Counter(r["status"] for r in diag["series"]))
@@ -209,6 +213,8 @@ def _build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks
             "pit_evidence_audit":blank_pit_audit(panel),
             "vintage_archive":{"version":"1.0.3","status":"NOT_ATTEMPTED","execution_permission":False,"historical_universe_certified":False,"historical_pit_training_rows":0},
             "phases":{"1.0":"PARTIAL","1.0.1":"RESEARCH_ONLY","1.0.2":"RESEARCH_ONLY","1.0.3":"NOT_ATTEMPTED","1.0.4":"PARTIAL","1.0.5":recovery["recovery"]["status"],"1.0.6":recovery["isolation"]["status"],"1.0.7":recovery["coverage"]["status"],"1.0.8":cal_econ["calendar"]["status"],"1.0.9":cal_econ["inception"]["status"],"1.1":diag["status"],"1.1.1":"RESEARCH_ONLY","1.1.2":diag["status"],"1.2":models["status"],"1.2.1":models["status"],"1.2.2":interval_phase_status(models),"1.3":volatility["status"],"1.3.3":dashboard["status"],"1.3.4":outliers["status"],"1.3.5":advanced["diagnostics"]["status"],"1.3.6":advanced["tail_backtesting"]["status"],"1.3.7":advanced["covariance"]["status"],"1.4":regression["status"],"1.4.1":cov["status"],"1.4.2":cre["status"],"1.4.3":robustness["status"],"1.4.4":mundlak["status"],"1.4.5":factor["fama_macbeth"]["status"],"1.4.6":factor["multi_horizon"]["status"],"1.4.7":factor["factor_power"]["status"],"1.5":"PARTIAL","1.5.1":walk["status"],"1.5.2":loss_tests["status"],"1.5.3":economic["status"],"1.5.4":panel_oos["holdout"]["status"],"1.5.5":panel_oos["walkforward"]["status"],"1.5.6":panel_oos["regime"]["status"],"1.5.6.1":oos_ext["regime_audit"]["status"],"1.5.6.2":recovery["revalidation"]["status"],"1.5.6.3":cal_econ["extended_regime"]["status"],"1.5.7":oos_ext["ablation"]["status"],"1.5.8":oos_ext["ranking"]["status"],"1.5.9":oos_ext["stability"]["status"],"1.5.10":cal_econ["sort_backtest"]["status"],"1.5.11":econ_ext["turnover"]["status"],"1.5.12":econ_ext["relative"]["status"],"1.5.13":econ_ext["risk"]["status"],"1.5.14":econ_ext["attribution"]["status"],"1.5.15":econ_ext["sensitivity"]["status"],"1.5.16":risk_econ["volatility"]["status"],"1.5.17":risk_econ["beta"]["status"],"1.5.18":risk_econ["constrained"]["status"],"1.5.19":risk_econ["regime"]["status"],"1.5.18.1":joint["status"],"1.5.20":prospective["status"],"1.3.7.1":repair["covariance"]["status"],"1.5.17.1":repair["beta_coverage"]["status"],"1.5.17.2":repair["beta_revalidation"]["status"],"1.6":"PARTIAL"}}
+    report["prospective_economic"]=prospective_economic
+    report["phases"]["1.5.21"]=prospective_economic["status"]
     report["extended_history"]=history
     report["daily_nav_reconstruction"]=daily
     report["historical_vintage_audit"]=vintage
