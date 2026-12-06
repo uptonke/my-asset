@@ -42,6 +42,7 @@ def score_evidence():
         log=_git("log","--first-parent","-n",str(MAX_ALPHA_REVISIONS),"--format=%H%x09%cI","--",ALPHA_PATH)
         shallow=_git("rev-parse","--is-shallow-repository").strip()=="true"
     except (OSError,subprocess.SubprocessError):return {"status":"UNAVAILABLE","shallow":None,"revisions":[]}
+    if shallow:return {"status":"UNAVAILABLE","shallow":True,"revisions":[]}
     out=[];seen=set()
     for line in reversed(log.splitlines()):
         try:
@@ -154,7 +155,7 @@ def _holdings_record(p,archive_day):
             "weights":dict(sorted(weights.items()))}
 
 def holdings_evidence(panel):
-    _,_,_,tickers=_panel(panel);observed=utc(panel["observed_at"]).date()
+    dates,g,decision,tickers=_panel(panel);observed=utc(panel["observed_at"]).date()
     path=ROOT/"data/holdings/archive";out=[];rejected=Counter();seen=set()
     for folder in sorted(path.glob("*"),reverse=True):
         try:day=pd.Timestamp(folder.name).date()
@@ -172,7 +173,18 @@ def holdings_evidence(panel):
             except (ValueError,KeyError,TypeError,OSError):rejected["INVALID_SNAPSHOT"]+=1
     unique={}
     for r in sorted(out,key=lambda x:x["available_at"]):unique.setdefault((r["ticker"],r["snapshot_sha256"]),r)
-    return {"snapshots":list(unique.values()),"rejected_counts":dict(rejected)}
+    # Publish only snapshots selected by the predeclared weekly chronology, not every daily constituent file.
+    by=defaultdict(list)
+    for r in unique.values():by[r["ticker"]].append(r)
+    chosen={}
+    for d in dates:
+        at=decision[d]
+        for t,ss in by.items():
+            eligible=[r for r in ss if utc(r["available_at"])<at and 0<=(at.date()-pd.Timestamp(r["as_of"]).date()).days<=(45 if r["source_quality"]=="OFFICIAL_MONTHLY" else 5)]
+            if eligible:
+                r=max(eligible,key=lambda s:(s["as_of"],s["available_at"],s["snapshot_sha256"]))
+                chosen[(t,r["snapshot_sha256"])]=r
+    return {"snapshots":list(chosen.values()),"rejected_counts":dict(rejected)}
 
 def _overlap(a,b):
     return math.fsum(min(a[k],b[k]) for k in sorted(set(a)&set(b)))
