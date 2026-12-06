@@ -33,6 +33,8 @@ from econometrics_history_audits import vintage_audit,cash_evidence,cash_audit,v
 from econometrics_extended_cov_cash import extended_covariance,capture_mark_evidence,cash_root_audit,validate_root_experiments
 from econometrics_rolling_covariance import gap_source_evidence,gap_audit,rolling_covariance,persistence_audit
 from econometrics_nav_followups import cutoff_reconciliation,precision_audit,dual_basis,validate_followups
+from econometrics_covariance_extensions import covariance_extensions
+from econometrics_existing_alpha_overlap import score_evidence,holdings_evidence,alpha_validation,overlap_regression,validate_extensions as validate_score_covariance_extensions
 from econometrics_prospective import blank as blank_prospective,validate_status as validate_prospective
 from econometrics_pit_audit import blank as blank_pit_audit,validate_audit
 from econometrics_runtime import timed,prepare_incremental,validate_reuse_metadata,CURRENT,abandon_current_reuse,safe_reuse_reason
@@ -96,10 +98,12 @@ def validate_report(report):
     timed("validate.history_audits",validate_audits,report)
     timed("validate.root_experiments",validate_root_experiments,report)
     timed("validate.followups",validate_followups,report)
+    timed("validate.score_covariance_extensions",validate_score_covariance_extensions,report)
     for phase,key in (("1.0.10","extended_history"),("1.0.11","daily_nav_reconstruction"),
                       ("1.0.10.1","historical_vintage_audit"),("1.0.11.1","historical_cash_audit"),
                       ("1.3.7.2","extended_covariance_revalidation"),("1.0.11.2","cash_root_cause_audit"),
-                      ("1.3.7.3","covariance_gap_audit"),("1.3.7.4","rolling_covariance"),("1.3.7.5","garch_persistence_audit"),("1.0.11.3","valuation_cutoff_audit"),("1.0.11.4","ledger_precision_audit"),("1.0.11.5","dual_basis_nav")):
+                      ("1.3.7.3","covariance_gap_audit"),("1.3.7.4","rolling_covariance"),("1.3.7.5","garch_persistence_audit"),("1.0.11.3","valuation_cutoff_audit"),("1.0.11.4","ledger_precision_audit"),("1.0.11.5","dual_basis_nav"),
+                      ("1.3.7.6","hybrid_covariance"),("1.3.7.7","shrinkage_covariance"),("1.4.8","existing_alpha_validation"),("1.4.9","overlap_regression")):
         if report["phases"][phase]!=report[key]["status"]:raise ValueError("Historical research phase mismatch")
     timed("validate.repair_diagnostics",validate_repair_diagnostics,report["repair_diagnostics"],report["panel"],report["cross_asset_summary"],report["advanced_volatility"],report["panel_oos"])
     for phase,key in (("1.3.7.1","covariance"),("1.5.17.1","beta_coverage"),("1.5.17.2","beta_revalidation")):
@@ -123,7 +127,7 @@ def validate_report(report):
     if report["phases"]["1.5"]!="PARTIAL":raise ValueError("Certified validation remains blocked")
     return True
 
-def _build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=208,observed_at=None,min_sample=52,diagnostic_lags=None,extended_inputs=None):
+def _build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks=208,observed_at=None,min_sample=52,diagnostic_lags=None,extended_inputs=None,load_research_artifacts=False):
     research_bmarket,alignment=timed('build.benchmark_alignment',align_benchmark_history,market,bmarket,governance)
     panel=timed('build.panel',build_panel,nav,raw_tx,adjusted,market,research_bmarket,governance,captured,weeks=weeks,observed_at=observed_at)
     for a in panel["assets"]:
@@ -171,6 +175,11 @@ def _build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks
     cutoff=timed('build.valuation_cutoff_audit',cutoff_reconciliation,daily,cash)
     precision=timed('build.ledger_precision_audit',precision_audit,cash)
     dual=timed('build.dual_basis_nav',dual_basis,daily)
+    hybrid,shrinkage=timed('build.covariance_extensions',covariance_extensions,history,rolling)
+    ae=timed('build.score_evidence',score_evidence) if load_research_artifacts else {"status":"UNAVAILABLE","shallow":None,"revisions":[]}
+    he=timed('build.holdings_evidence',holdings_evidence,panel) if load_research_artifacts else {"snapshots":[],"rejected_counts":{}}
+    alpha=timed('build.existing_alpha_validation',alpha_validation,panel,ae)
+    overlap=timed('build.overlap_regression',overlap_regression,panel,he)
     prospective=blank_prospective()
     allowed=pit_training_rows(panel,panel["observed_at"])
     if allowed:raise ValueError("Unexpected PIT admission in current-vintage adapter")
@@ -179,7 +188,7 @@ def _build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks
     gov={"status":"RESEARCH_ONLY","historical_pit_training_rows":0,"forecast_permission":False,"economic_validation_permission":False,
          "approval_status":"NOT_SUBMITTED","blocking_reasons":["HISTORICAL_MARKET_VINTAGE_UNVERIFIED","HISTORICAL_INVESTABLE_UNIVERSE_UNVERIFIED","NO_CERTIFIED_PIT_MODEL_OOS_VALIDATION","NO_COST_AWARE_ECONOMIC_VALIDATION"],
          "integration_contract":{"feature_store":"scripts/build_forecast_feature_store.py (latest daily features remain unchanged)",
-             "alpha_sandbox":"scripts/build_alpha_research_sandbox.py (historical score archive not available; no backfill)",
+             "alpha_sandbox":"scripts/build_alpha_research_sandbox.py (committed historical score revisions only; no backfill or certified PIT)",
              "canonical_market":"scripts/build_performance_attribution.py::load_market / performance_market_data / performance_coverage / performance_portfolio_risk",
              "universe":"scripts/performance_oos_extensions.py::ledger_universe; retrospective membership only",
              "walk_forward":"scripts/cost_walk_forward.py / performance_dynamic_oos.py (future statistical adapters; currently blocked)",
@@ -212,6 +221,12 @@ def _build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks
     report["valuation_cutoff_audit"]=cutoff
     report["ledger_precision_audit"]=precision
     report["dual_basis_nav"]=dual
+    report["hybrid_covariance"]=hybrid
+    report["shrinkage_covariance"]=shrinkage
+    report["existing_alpha_validation"]=alpha
+    report["overlap_regression"]=overlap
+    report["phases"].update({"1.3.7.6":hybrid["status"],"1.3.7.7":shrinkage["status"],"1.4.8":alpha["status"],"1.4.9":overlap["status"]})
+    report["summary_markdown"]+="\n"+"\n".join(["1.3.7.6: "+hybrid["status"],"1.3.7.7: "+shrinkage["status"],"1.4.8: "+alpha["status"],"1.4.9: "+overlap["status"]])
     report["phases"].update({"1.3.7.3":gaps["status"],"1.3.7.4":rolling["status"],"1.3.7.5":persistence["status"],"1.0.11.3":cutoff["status"],"1.0.11.4":precision["status"],"1.0.11.5":dual["status"]})
     report["summary_markdown"]+="\n"+"\n".join(["1.3.7.3: "+gaps["status"],"1.3.7.4: "+rolling["status"],"1.3.7.5: "+persistence["status"],"1.0.11.3: "+cutoff["status"],"1.0.11.4: "+precision["status"],"1.0.11.5: "+dual["status"]])
     report["phases"].update({"1.3.7.2":extended_cov["status"],"1.0.11.2":cash_root["status"]})
