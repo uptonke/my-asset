@@ -115,6 +115,8 @@ def rolling_covariance(history,revalidation,prior=None):
     p=history["panel"]
     if p is None:return out
     values=_series(p,_eligible_assets(p));dates=p["timestamps"]
+    from econometrics_rolling_perf import Planner
+    planner=Planner(history,revalidation) if prior is None else None
     old={x["name"]:x for x in prior["experiments"]} if prior is not None else {}
     for x in revalidation["experiments"]:
         if x["name"] not in ("EARLIEST","ORIGINAL_MATCH"):continue
@@ -146,7 +148,7 @@ def rolling_covariance(history,revalidation,prior=None):
                     if name.startswith("GARCH"):
                         records={}
                         for a,t in zip(ids,z):
-                            rec=boundary_fit(t,name) if prior is None else old_folds[dates[i]]["fit_records"][name][a]
+                            rec=planner.fit((dates[i],name,a),t) if prior is None else old_folds[dates[i]]["fit_records"][name][a]
                             _validate_fit(rec,name);records[a]=rec
                         f["fit_records"][name]=records
                         vs=[records[a]["variance_pp2"] for a in ids]

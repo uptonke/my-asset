@@ -62,6 +62,7 @@ class Runtime:
         self.diagnostic_cache={}
         self.diagnostic_stats=defaultdict(new_stats)
         self.diagnostic_parallel_status="DISABLED"
+        self.rolling_parallel_status="DISABLED"
     def put(self,key,value):
         if self.cache_enabled and len(self.cache)<MAX_CACHE:self.cache[key]=deepcopy(value)
     def record_attempt(self,family,name,elapsed,failed,precomputed=False):
@@ -85,7 +86,7 @@ class Runtime:
         diagnostic_rows=[]
         for name,stat in sorted(self.diagnostic_stats.items()):
             diagnostic_rows.append({"test":name,**{k:v for k,v in stat.items() if k!="times"},"seconds":round(sum(stat["times"]),6)})
-        return {"diagnostics":diagnostic_rows,"diagnostic_parallel_status":self.diagnostic_parallel_status,"mode":self.mode,"cache_enabled":self.cache_enabled,"workers":self.workers,"parallel_status":self.parallel_status,
+        return {"rolling_parallel_status":self.rolling_parallel_status,"diagnostics":diagnostic_rows,"diagnostic_parallel_status":self.diagnostic_parallel_status,"mode":self.mode,"cache_enabled":self.cache_enabled,"workers":self.workers,"parallel_status":self.parallel_status,
                 "incremental_enabled":self.incremental,"incremental_status":self.incremental_status,"incremental_fallbacks":self.incremental_fallbacks,
                 "incremental_rows_reused":{k:v for k,v in self.committed_reuse.items() if k!="walkforward_exact_fit"},
                 "incremental_predictions_reused":self.committed_reuse.get("walkforward_exact_fit",0),
@@ -109,9 +110,9 @@ class Runtime:
                   "Safe reason counts: "+json.dumps(report["incremental_rejection_reasons"],sort_keys=True),"",
                "Stage | Calls | Wall seconds","---|---:|---:"]
         lines += [f"{r['stage']} | {r['calls']} | {r['seconds']:.3f}" for r in report["stages"]]
-        lines += ["","Model | Requests | Duplicate requests | Hits | Fits | Failed fits | Sum fit seconds | P95 seconds","---|---:|---:|---:|---:|---:|---:|---:"]
-        lines += [f"{r['model']} | {r['requests']} | {r['duplicates']} | {r['cache_hits']} | {r['attempts']} | {r['failures']} | {r['total_seconds']:.3f} | {r['p95_seconds']}" for r in report["fits"]]
-        lines += ["","Diagnostic parallel: "+self.diagnostic_parallel_status,"","Diagnostic | Requests | Cache hits | Computations | Failures | Sum seconds","---|---:|---:|---:|---:|---:"]
+        lines += ["","Family / Model | Requests | Duplicate requests | Hits | Fits | Failed fits | Sum fit seconds | P95 seconds","---|---:|---:|---:|---:|---:|---:|---:"]
+        lines += [f"{r['family']} / {r['model']} | {r['requests']} | {r['duplicates']} | {r['cache_hits']} | {r['attempts']} | {r['failures']} | {r['total_seconds']:.3f} | {r['p95_seconds']}" for r in report["fits"]]
+        lines += ["","Rolling GARCH parallel: "+self.rolling_parallel_status,"","Diagnostic parallel: "+self.diagnostic_parallel_status,"","Diagnostic | Requests | Cache hits | Computations | Failures | Sum seconds","---|---:|---:|---:|---:|---:"]
         lines += [f"{r['test']} | {r['requests']} | {r['cache_hits']} | {r['attempts']} | {r['failures']} | {r['seconds']:.3f}" for r in report["diagnostics"]]
         lines += ["","Fit seconds are summed worker time, not parallel wall time. Nested stage times are not additive. No asset identifiers, input hashes, returns, positions or fitted parameters are logged.",""]
         try:

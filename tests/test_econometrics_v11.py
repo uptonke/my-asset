@@ -1975,4 +1975,61 @@ class HybridScoreOverlapTests(unittest.TestCase):
         self.assertEqual(r["origins"][0]["fits"]["1"]["reason"],"INSUFFICIENT_ETFS")
         self.assertEqual(r["status"],"INSUFFICIENT_DATA")
 
+class ProspectiveEconomicPerf6Tests(unittest.TestCase):
+    def archive(self,n=50):
+        from econometrics_prospective_economic import dateplus
+        from econometrics_prospective import PROTOCOL,digest
+        from econometrics_panel import decision
+        f={"protocol":PROTOCOL,"first_origin":"2026-12-12","eligible":[str(i) for i in range(12)]}
+        return {"freeze":f,"freeze_sha256":digest(f),"weeks":[{"origin":d,"observed_at":(decision(d)+pd.Timedelta(hours=1)).isoformat(),"rows":[{"asset_id":a,"weekly_return":.002*(int(a)+1),"predictions":[[0.,0.,0.],[.01,.04,.12],[0.,int(a)*.001,0.],[0.,-int(a)*.001,0.],[0.,int(a)*.002,0.]]} for a in f["eligible"]]} for d in [dateplus(f["first_origin"],k) for k in range(n)]]}
+
+    def test_prospective_costs_delay_and_full_path(self):
+        from econometrics_prospective_economic import evaluate
+        e=self.archive()
+        r=evaluate(e,"ARCHIVED")
+        self.assertEqual(r["completed_blocks"],12)
+        self.assertEqual(r["status"],"RESEARCH_ONLY")
+        self.assertEqual(r["metrics_basis"],"FULL_PATH_LIQUIDATED")
+        self.assertEqual(r["blocks"][0]["entry"],"2026-12-19")
+        self.assertEqual(r["paths"]["POOLED_OLS"][0]["date"],"2026-12-26")
+        self.assertEqual(r["trades"]["EQUAL_WEIGHT"][-1]["kind"],"LIQUIDATE")
+        for m in r["metrics"]:
+            self.assertLess(m["net_return"],m["gross_return"])
+            self.assertGreater(m["fees_per_initial_capital"],0.)
+        self.assertEqual(evaluate(self.archive(10),"ARCHIVED")["metrics"],[])
+        self.assertEqual(evaluate(self.archive(26),"ARCHIVED")["metrics_basis"],"PROVISIONAL_OPEN_POSITIONS")
+        e["weeks"][5]["rows"][0]["weekly_return"]=None
+        blocked=evaluate(e,"ARCHIVED")
+        self.assertEqual(blocked["status"],"BLOCKED")
+        self.assertEqual(blocked["metrics"],[])
+        self.assertEqual(blocked["completed_blocks"],0)
+
+    def test_prospective_weights_ignore_future_and_share_ties(self):
+        from econometrics_prospective_economic import evaluate,_target
+        e=self.archive(10);r=evaluate(e,"ARCHIVED")
+        e["weeks"][2]["rows"][0]["weekly_return"]=.8
+        self.assertEqual(r["blocks"][0]["targets"],evaluate(e,"ARCHIVED")["blocks"][0]["targets"])
+        self.assertEqual(_target({"a":1.,"b":1.,"c":1.,"d":0.}),{"a":1/3,"b":1/3,"c":1/3})
+
+    def test_rolling_success_cache_and_replay(self):
+        from econometrics_rolling_perf import Planner,key
+        from econometrics_runtime import session
+        from econometrics_rolling_covariance import boundary_fit
+        train=np.sin(np.arange(104)*.73)+.4*np.cos(np.arange(104)*.19)
+        from econometrics_rolling_perf import verify_success
+        result=boundary_fit(train,"GARCH_NORMAL")
+        if result["reason"] is None:
+            self.assertTrue(verify_success(train,"GARCH_NORMAL",result))
+            forged=copy.deepcopy(result);forged["variance_pp2"]*=2
+            self.assertFalse(verify_success(train,"GARCH_NORMAL",forged))
+        with session(workers=1) as rt:
+            p=Planner({"panel":None},{"experiments":[]})
+            from unittest.mock import patch
+            with patch("econometrics_rolling_covariance.boundary_fit",return_value={"reason":None,"params":{"omega":.2,"alpha[1]":.1,"beta[1]":.7},"convergence_flag":0,"variance_pp2":.8}) as fit:
+                a=p.fit(("a","GARCH_NORMAL","x"),train)
+                self.assertEqual(a,p.fit(("b","GARCH_NORMAL","y"),train))
+                self.assertEqual(fit.call_count,1)
+                p.fit(("c","GARCH_NORMAL","x"),train+.001)
+                self.assertEqual(fit.call_count,2)
+
 if __name__=="__main__":unittest.main()
