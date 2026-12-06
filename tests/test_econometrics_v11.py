@@ -1874,4 +1874,53 @@ class ExtendedCovCashTests(unittest.TestCase):
         self.assertAlmostEqual(result["largest_residuals"][0]["counterfactual_identity_error_twd"],0.)
         self.assertFalse(result["root_cause_verified"])
 
+class CovarianceNAVFollowupTests(unittest.TestCase):
+    def test_rolling_recovers_after_gap_without_imputation(self):
+        from econometrics_rolling_covariance import rolling_covariance,gap_audit,persistence_audit
+        dates=[str(d.date()) for d in pd.date_range("2016-01-02",periods=240,freq="W-SAT")]
+        assets=[{"asset_id":k,"kind":"asset","bucket":"global_equity","identity_status":"VERIFIED_PROVIDER_ID"} for k in ("a","b")]
+        p={"timestamps":dates,"columns":["asset_id","timestamp","twd_total_return_proxy"],"assets":assets,"rows":[]}
+        for j,k in enumerate(("a","b")):
+            p["rows"] += [[k,d,None if i==0 or (k=="a" and i==110) else .01*np.sin(i*(.2+j*.13))] for i,d in enumerate(dates)]
+        x={"name":"EARLIEST","target_start":dates[105],"eligible_asset_ids":["a","b"],"scheduled_targets":135,"reason":None}
+        h={"panel":p};reval={"experiments":[x]}
+        g=gap_audit(h,reval,[])
+        self.assertEqual(g["experiments"][0]["missing_weeks"],1)
+        r=rolling_covariance(h,reval)
+        c=r["experiments"][0]["candidates"][0]
+        self.assertEqual(c["first_failure"],dates[110])
+        self.assertEqual(c["first_recovered"],dates[215])
+        self.assertIsNone(c["metrics"])
+        self.assertEqual(r,rolling_covariance(h,reval,r))
+        self.assertEqual(persistence_audit(r)["status"],"INSUFFICIENT_DATA")
+
+    def test_rejected_boundary_fit_never_admitted(self):
+        from econometrics_rolling_covariance import _validate_fit,_record
+        p={"omega":.01,"alpha[1]":.1,"beta[1]":.9}
+        _validate_fit(_record("NONSTATIONARY_VARIANCE",p,0),"GARCH_NORMAL")
+        with self.assertRaises(ValueError):_validate_fit(_record("NONSTATIONARY_VARIANCE",p,0,1.),"GARCH_NORMAL")
+
+    def test_nav_bases_precision_and_cutoff(self):
+        from econometrics_historical_research import daily_nav
+        from econometrics_history_audits import cash_evidence,cash_audit
+        from econometrics_nav_followups import cutoff_reconciliation,precision_audit,dual_basis
+        d=list(pd.date_range("2026-01-01",periods=3))
+        nav={d[0]:100.,d[1]:100.,d[2]:100.}
+        tx=[{"date":d[0],"type":"deposit","ticker":"","qty":0.,"flow":100.},
+            {"date":d[1],"type":"buy","ticker":"A","category":"台股","qty":2.,"flow":-100.15},
+            {"date":d[2],"type":"withdraw","ticker":"","qty":0.,"flow":-2.}]
+        market={"assets":{"A":{"splits":[],"currency":"TWD"}},"fx":None}
+        with patch("econometrics_historical_research.mark",return_value=50.):
+            daily=daily_nav(nav,tx,tx,market)
+        cash=cash_audit(daily,cash_evidence(tx,market,{}))
+        p=precision_audit(cash)
+        self.assertEqual(p["counts"],{"NONNEGATIVE":1,"MICRO_NEGATIVE":1,"MATERIAL_NEGATIVE":1})
+        b=dual_basis(daily)
+        self.assertAlmostEqual(b["rows"][1]["nav_by_basis_twd"]["RAW_SIGNED"],99.85)
+        self.assertIsNone(b["rows"][1]["nav_by_basis_twd"]["ANCHOR_STRICT"])
+        self.assertEqual(b["rows"][1]["nav_by_basis_twd"]["RAW_FLOOR"],100.)
+        c=cutoff_reconciliation(daily,cash)
+        self.assertEqual(c["matched_snapshots"],2)
+        self.assertAlmostEqual(c["rows"][1]["cutoff_identity_error_twd"],0.)
+
 if __name__=="__main__":unittest.main()
