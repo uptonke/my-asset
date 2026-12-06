@@ -60,7 +60,8 @@
     "hybrid_covariance",
     "shrinkage_covariance",
     "existing_alpha_validation",
-    "overlap_regression"
+    "overlap_regression",
+    "prospective_economic"
   ],
   "properties": {
     "version": {
@@ -10194,6 +10195,634 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "prospective_economic": {
+      "type": "object",
+      "required": [
+        "version",
+        "research_only",
+        "execution_permission",
+        "forecast_permission",
+        "historical_pit_training_rows",
+        "protocol",
+        "start_not_before",
+        "holding_weeks",
+        "delay_weeks",
+        "cost_bps_per_side",
+        "planned_blocks",
+        "minimum_blocks",
+        "status",
+        "archive_status",
+        "evidence",
+        "first_signal",
+        "completed_blocks",
+        "reason",
+        "blocked_origin",
+        "blocks",
+        "paths",
+        "trades",
+        "metrics",
+        "metrics_basis",
+        "notes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": "1.5.21"
+        },
+        "research_only": {
+          "const": true
+        },
+        "execution_permission": {
+          "const": false
+        },
+        "forecast_permission": {
+          "const": false
+        },
+        "historical_pit_training_rows": {
+          "const": 0
+        },
+        "protocol": {
+          "const": "PROSPECTIVE_TOP_QUARTILE_4W_25BP_V1"
+        },
+        "start_not_before": {
+          "const": "2026-12-12"
+        },
+        "holding_weeks": {
+          "const": 4
+        },
+        "delay_weeks": {
+          "const": 1
+        },
+        "cost_bps_per_side": {
+          "const": 25
+        },
+        "planned_blocks": {
+          "const": 12
+        },
+        "minimum_blocks": {
+          "const": 6
+        },
+        "status": {
+          "enum": [
+            "NOT_ENABLED",
+            "WAITING_FOR_FIRST_SIGNAL",
+            "COLLECTING",
+            "BLOCKED",
+            "RESEARCH_ONLY",
+            "ARCHIVE_FAILED"
+          ]
+        },
+        "archive_status": {
+          "enum": [
+            "NOT_ENABLED",
+            "WAITING_FOR_FRESH_WEEK",
+            "WAITING_FOR_INITIAL_FIT",
+            "COLLECTION_WINDOW_ENDED",
+            "ARCHIVED",
+            "WEEK_ALREADY_ARCHIVED",
+            "ARCHIVE_FAILED"
+          ]
+        },
+        "evidence": {
+          "type": "object",
+          "required": [
+            "freeze",
+            "freeze_sha256",
+            "weeks"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "freeze": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "freeze_sha256": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "weeks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "origin",
+                  "observed_at",
+                  "rows"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "origin": {
+                    "type": "string"
+                  },
+                  "observed_at": {
+                    "type": "string"
+                  },
+                  "rows": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "asset_id",
+                        "weekly_return",
+                        "predictions"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "asset_id": {
+                          "type": "string"
+                        },
+                        "weekly_return": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "predictions": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "array",
+                                "items": {
+                                  "type": "number"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "maxItems": 64
+            }
+          }
+        },
+        "first_signal": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "completed_blocks": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 12
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "blocked_origin": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "origin",
+              "entry",
+              "exit",
+              "eligible_assets",
+              "targets",
+              "status"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "origin": {
+                "type": "string"
+              },
+              "entry": {
+                "type": "string"
+              },
+              "exit": {
+                "type": "string"
+              },
+              "eligible_assets": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "targets": {
+                "type": "object",
+                "required": [
+                  "EQUAL_WEIGHT",
+                  "POOLED_OLS",
+                  "ENTITY_FE",
+                  "FAMA_MACBETH"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "EQUAL_WEIGHT": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "POOLED_OLS": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "ENTITY_FE": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "FAMA_MACBETH": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  }
+                }
+              },
+              "status": {
+                "enum": [
+                  "PENDING_OUTCOMES",
+                  "COMPLETE"
+                ]
+              }
+            }
+          }
+        },
+        "paths": {
+          "type": "object",
+          "required": [
+            "EQUAL_WEIGHT",
+            "POOLED_OLS",
+            "ENTITY_FE",
+            "FAMA_MACBETH"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "EQUAL_WEIGHT": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "date",
+                  "net_return",
+                  "gross_return"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "date": {
+                    "type": "string"
+                  },
+                  "net_return": {
+                    "type": "number"
+                  },
+                  "gross_return": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "POOLED_OLS": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "date",
+                  "net_return",
+                  "gross_return"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "date": {
+                    "type": "string"
+                  },
+                  "net_return": {
+                    "type": "number"
+                  },
+                  "gross_return": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "ENTITY_FE": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "date",
+                  "net_return",
+                  "gross_return"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "date": {
+                    "type": "string"
+                  },
+                  "net_return": {
+                    "type": "number"
+                  },
+                  "gross_return": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "FAMA_MACBETH": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "date",
+                  "net_return",
+                  "gross_return"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "date": {
+                    "type": "string"
+                  },
+                  "net_return": {
+                    "type": "number"
+                  },
+                  "gross_return": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "trades": {
+          "type": "object",
+          "required": [
+            "EQUAL_WEIGHT",
+            "POOLED_OLS",
+            "ENTITY_FE",
+            "FAMA_MACBETH"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "EQUAL_WEIGHT": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "date",
+                  "kind",
+                  "buy",
+                  "sell",
+                  "fee"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "date": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "ENTRY",
+                      "REBALANCE",
+                      "LIQUIDATE"
+                    ]
+                  },
+                  "buy": {
+                    "type": "number"
+                  },
+                  "sell": {
+                    "type": "number"
+                  },
+                  "fee": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "POOLED_OLS": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "date",
+                  "kind",
+                  "buy",
+                  "sell",
+                  "fee"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "date": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "ENTRY",
+                      "REBALANCE",
+                      "LIQUIDATE"
+                    ]
+                  },
+                  "buy": {
+                    "type": "number"
+                  },
+                  "sell": {
+                    "type": "number"
+                  },
+                  "fee": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "ENTITY_FE": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "date",
+                  "kind",
+                  "buy",
+                  "sell",
+                  "fee"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "date": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "ENTRY",
+                      "REBALANCE",
+                      "LIQUIDATE"
+                    ]
+                  },
+                  "buy": {
+                    "type": "number"
+                  },
+                  "sell": {
+                    "type": "number"
+                  },
+                  "fee": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "FAMA_MACBETH": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "date",
+                  "kind",
+                  "buy",
+                  "sell",
+                  "fee"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "date": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "ENTRY",
+                      "REBALANCE",
+                      "LIQUIDATE"
+                    ]
+                  },
+                  "buy": {
+                    "type": "number"
+                  },
+                  "sell": {
+                    "type": "number"
+                  },
+                  "fee": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "metrics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "weeks",
+              "gross_return",
+              "net_return",
+              "annualized_return",
+              "annualized_volatility",
+              "return_over_volatility_rf0",
+              "max_drawdown",
+              "active_return",
+              "tracking_error",
+              "information_ratio",
+              "fees_per_initial_capital",
+              "buy_turnover",
+              "sell_turnover",
+              "one_way_turnover"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "enum": [
+                  "EQUAL_WEIGHT",
+                  "POOLED_OLS",
+                  "ENTITY_FE",
+                  "FAMA_MACBETH"
+                ]
+              },
+              "weeks": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "gross_return": {
+                "type": "number"
+              },
+              "net_return": {
+                "type": "number"
+              },
+              "annualized_return": {
+                "type": "number"
+              },
+              "annualized_volatility": {
+                "type": "number"
+              },
+              "return_over_volatility_rf0": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "max_drawdown": {
+                "type": "number"
+              },
+              "active_return": {
+                "type": "number"
+              },
+              "tracking_error": {
+                "type": "number"
+              },
+              "information_ratio": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "fees_per_initial_capital": {
+                "type": "number"
+              },
+              "buy_turnover": {
+                "type": "number"
+              },
+              "sell_turnover": {
+                "type": "number"
+              },
+              "one_way_turnover": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "metrics_basis": {
+          "enum": [
+            null,
+            "FULL_PATH_LIQUIDATED",
+            "PROVISIONAL_OPEN_POSITIONS"
+          ]
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
           }
         }
       }
