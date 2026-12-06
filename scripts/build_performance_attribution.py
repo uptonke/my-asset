@@ -20,7 +20,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='econometrics-1.5.20-rolling-cov-nav-1.3.7.3-5-1.0.11.3-5-v1-history-audits-covbeta-audit-v1-joint-prospective-perf41-perf5-storage-v133'
+ENGINE_VERSION='econometrics-1.5.20-hybrid-shrink-score-overlap-1.3.7.6-7-1.4.8-9-v1-history-audits-covbeta-audit-v1-joint-prospective-perf41-perf5-storage-v133'
 
 
 def number(x):
@@ -511,7 +511,7 @@ def build(row,market=None,factor_data=None,research_prices=None):
             except Exception:
                 extended_inputs=False
                 print("ECON_EXTENDED_HISTORY_SOURCE_UNAVAILABLE",flush=True)
-        econometrics=econometrics_report(nav,tx,adjusted,market,shared_bmarket,benchmark_governance,captured,extended_inputs=extended_inputs)
+        econometrics=econometrics_report(nav,tx,adjusted,market,shared_bmarket,benchmark_governance,captured,extended_inputs=extended_inputs,load_research_artifacts=live_market)
     except Exception as exc:
         safe_failure("ECONOMETRICS_BUILD",exc)
         econometrics={"version":"1.5.20","status":"DIAGNOSTIC_FAILED","reason":str(exc)[:180],"research_only":True,"execution_permission":False,"trade_signal_enabled":False,"production_optimizer_enabled":False,"official_expected_returns_enabled":False,"model_promotion_enabled":False}

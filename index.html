@@ -1985,6 +1985,36 @@
 <template v-for="r in [e.dual_basis_nav]" :key="r.version"><div class="text-xs">共同非錨點對帳 {{ r.matched_nonanchor_snapshots }} 筆</div>
 <div v-for="(m,k) in r.metrics" :key="k" class="text-xs">{{ k }}｜有效日 {{ m.valid_days }}/{{ r.rows.length }}｜自身對帳 {{ m.own_snapshot_metrics.n }} 筆 MAE {{ m.own_snapshot_metrics.mae_twd?.toFixed(2) ?? '—' }}｜共同 MAE {{ m.matched_snapshot_metrics.mae_twd?.toFixed(2) ?? '—' }} TWD</div>
 <details><summary>逐日三口徑</summary><div v-for="x in r.rows" :key="x.date" class="text-xs">{{ x.date }}｜正式 {{ x.recorded_nav_twd?.toFixed(2) ?? '—' }}<span v-for="(v,k) in x.nav_by_basis_twd" :key="k">｜{{ k }} {{ v?.toFixed(2) ?? '—' }}</span></div></details></template></details>
+<details v-if="e.hybrid_covariance" id="econ-hybrid-cov" class="policy-history-item">
+<summary>1.3.7.6｜Hybrid Conditional Covariance｜{{ e.hybrid_covariance.status }}</summary>
+<p class="text-xs">固定 ORIGINAL_MATCH 資產，重用 rolling GARCH；僅在單資產估計失敗時採相同訓練窗 EWMA，不補缺值。共同樣本至少 26 週；不是全期績效。</p>
+<details v-for="x in e.hybrid_covariance.experiments" :key="x.name" open><summary>{{ x.name }}｜{{ x.asset_ids.length }} 資產｜{{ x.scheduled_targets }} 目標週</summary>
+<div v-for="(n,k) in x.fallback_asset_weeks" :key="k" class="text-xs">{{ k }}｜fallback {{ n }} 資產週</div>
+<template v-for="(c,i) in [x.primary,x.all_models]" :key="i"><div class="text-xs">{{ i===0?'EWMA vs Hybrid':'含純 GARCH 全模型' }}｜{{ c.status }}｜共同 {{ c.common_dates.length }} 週</div>
+<div v-for="r in c.rows" :key="r.name" class="text-xs">{{ r.name }}｜有效 {{ r.valid_targets }}/{{ x.scheduled_targets }}｜共同 QLIKE {{ r.matched_metrics?.qlike?.toFixed(4) ?? '—' }}｜共同 RMSE {{ r.matched_metrics?.variance_rmse_pp2?.toFixed(4) ?? '—' }}｜全期 QLIKE {{ r.full_target_metrics?.qlike?.toFixed(4) ?? '—' }}</div></template>
+<details><summary>逐週替代標的及預測</summary><div v-for="f in x.folds" :key="f.date" class="text-xs">{{ f.date }}｜{{ f.reason || '—' }}<span v-for="(a,k) in f.fallback_assets" :key="k">｜{{ k }} {{ a.join('、') || '無' }}</span><span v-for="(p,k) in f.predictions" :key="k">｜{{ k }} {{ p?.variance_pp2?.toFixed(4) ?? '—' }}</span></div></details>
+</details></details>
+<details v-if="e.shrinkage_covariance" id="econ-shrink-cov" class="policy-history-item">
+<summary>1.3.7.7｜Covariance Shrinkage Validation｜{{ e.shrinkage_covariance.status }}</summary>
+<p class="text-xs">固定 0、25%、50%、100% Pearson 相關矩陣向單位矩陣收縮，EWMA 邊際變異數不變；另列樣本共變異數。共同週比較，不選最佳強度、不修補 PSD。</p>
+<details v-for="x in e.shrinkage_covariance.experiments" :key="x.name" open><summary>{{ x.name }}｜{{ x.asset_ids.length }} 資產｜共同 {{ x.comparison.common_dates.length }}/{{ x.scheduled_targets }} 週｜{{ x.comparison.status }}</summary>
+<div v-for="r in x.comparison.rows" :key="r.name" class="text-xs">{{ r.name }}｜有效 {{ r.valid_targets }}｜共同 QLIKE {{ r.matched_metrics?.qlike?.toFixed(4) ?? '—' }}｜RMSE {{ r.matched_metrics?.variance_rmse_pp2?.toFixed(4) ?? '—' }}｜全期 QLIKE {{ r.full_target_metrics?.qlike?.toFixed(4) ?? '—' }}</div>
+<details><summary>逐週估計</summary><div v-for="f in x.folds" :key="f.date" class="text-xs">{{ f.date }}｜{{ f.reason || '—' }}<span v-for="(p,k) in f.predictions" :key="k">｜{{ k }} {{ p?.variance_pp2?.toFixed(4) ?? '—' }}（λmin {{ p?.min_eigenvalue?.toExponential(3) ?? '—' }}）</span></div></details>
+</details></details>
+<details v-if="e.existing_alpha_validation" id="econ-existing-alpha" class="policy-history-item">
+<summary>1.4.8｜Existing Alpha Score Validation｜{{ e.existing_alpha_validation.status }}</summary>
+<p class="text-xs">只讀既有 v5.1 Git 版本；生成及提交時間皆須早於訊號。一週延遲、固定資產資格、同樣本 momentum 比較。10 標的、26 個成熟訊號起點門檻；非核證 PIT、非成本回測。</p>
+<template v-for="r in [e.existing_alpha_validation]" :key="r.version"><div class="text-xs">來源 {{ r.evidence.status }}｜版本 {{ r.evidence.revisions.length }}｜訊號 {{ r.origins.length }}｜shallow {{ r.evidence.shallow ?? '—' }}</div>
+<div v-for="h in r.horizons" :key="h.weeks" class="text-xs">{{ h.weeks }} 週｜{{ h.status }}｜共同 {{ h.origins }}｜Rank IC {{ h.mean_rank_ic?.toFixed(4) ?? '—' }}｜Momentum {{ h.mean_momentum_rank_ic?.toFixed(4) ?? '—' }}｜差 {{ h.mean_rank_ic_delta?.toFixed(4) ?? '—' }}</div>
+<details><summary>既有版本／成熟標籤明細</summary><div v-for="a in r.evidence.revisions" :key="a.sha256" class="text-xs">{{ a.commit.slice(0,8) }}｜生成 {{ a.generated_at }}｜可用 {{ a.available_at }}｜{{ a.rows.length }} 標的</div>
+<div v-for="o in r.origins" :key="o.date" class="text-xs">{{ o.date }}｜入場 {{ o.entry_date || '未到' }}｜資格 {{ o.eligible_assets }}｜排除 {{ o.excluded.length }}<span v-for="(m,k) in o.metrics" :key="k">｜{{ k }}週 Rank IC {{ m?.rank_ic?.toFixed(4) ?? '—' }}、價差 {{ m?.gross_top_minus_bottom_return==null?'—':(100*m.gross_top_minus_bottom_return).toFixed(3)+' pp' }}</span></div></details></template></details>
+<details v-if="e.overlap_regression" id="econ-overlap-regression" class="policy-history-item">
+<summary>1.4.9｜ETF Overlap-adjusted Regression｜{{ e.overlap_regression.status }}</summary>
+<p class="text-xs">歷史官方 ETF 檔、ISIN/CUSIP 身分、至少 90% 可辨識股權；不回填最新資料。OLS 與重疊降權 WLS 相同訊號樣本，至少 10 ETF、26 成熟起點。</p>
+<template v-for="r in [e.overlap_regression]" :key="r.version"><div class="text-xs">週選用快照 {{ r.evidence.snapshots.length }}｜訊號 {{ r.origins.length }}<span v-for="(n,k) in r.evidence.rejected_counts" :key="k">｜{{ k }} {{ n }}</span></div>
+<div v-for="h in r.horizons" :key="h.weeks" class="text-xs">{{ h.weeks }} 週｜{{ h.status }}｜共同起點 {{ h.matched_origins }}<div v-for="(n,k) in h.blocked_counts" :key="k">{{ k }}：{{ n }}</div><div v-for="c in h.coefficients" :key="c.feature">{{ c.feature }}｜OLS {{ c.ols_mean.toFixed(6) }}｜WLS {{ c.overlap_wls_mean.toFixed(6) }}</div></div>
+<details><summary>週起點與重疊權重</summary><details v-for="o in r.origins" :key="o.date"><summary>{{ o.date }}｜ETF {{ o.eligible_etfs }}｜入場 {{ o.entry_date || '未到' }}</summary><div v-for="(f,k) in o.fits" :key="k" class="text-xs">{{ k }}週｜{{ f.reason || '研究估計完成' }}</div><div v-for="a in o.rows" :key="a.asset_id" class="text-xs">{{ a.ticker }}｜權重 {{ a.regression_weight.toFixed(4) }}<span v-for="(v,k) in a.overlaps" :key="k">｜{{ k }} {{ (100*v).toFixed(2) }}%</span></div></details></details>
+</template></details>
 <h4>研究治理</h4>
 <div class="text-xs">核證 PIT 訓練列 {{ e.governance.historical_pit_training_rows }}｜{{ e.governance.approval_status }}｜預測權限 {{ e.governance.forecast_permission ? 'ENABLED' : 'BLOCKED' }}</div>
 <div v-for="reason in e.governance.blocking_reasons" :key="reason" class="text-xs text-amber-300">{{ reason }}</div>
