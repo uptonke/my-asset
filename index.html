@@ -2015,6 +2015,14 @@
 <div v-for="h in r.horizons" :key="h.weeks" class="text-xs">{{ h.weeks }} 週｜{{ h.status }}｜共同起點 {{ h.matched_origins }}<div v-for="(n,k) in h.blocked_counts" :key="k">{{ k }}：{{ n }}</div><div v-for="c in h.coefficients" :key="c.feature">{{ c.feature }}｜OLS {{ c.ols_mean.toFixed(6) }}｜WLS {{ c.overlap_wls_mean.toFixed(6) }}</div></div>
 <details><summary>週起點與重疊權重</summary><details v-for="o in r.origins" :key="o.date"><summary>{{ o.date }}｜ETF {{ o.eligible_etfs }}｜入場 {{ o.entry_date || '未到' }}</summary><div v-for="(f,k) in o.fits" :key="k" class="text-xs">{{ k }}週｜{{ f.reason || '研究估計完成' }}</div><div v-for="a in o.rows" :key="a.asset_id" class="text-xs">{{ a.ticker }}｜權重 {{ a.regression_weight.toFixed(4) }}<span v-for="(v,k) in a.overlaps" :key="k">｜{{ k }} {{ (100*v).toFixed(2) }}%</span></div></details></details>
 </template></details>
+<details v-if="e.prospective_economic" class="policy-history-item" id="econ-prospective-economic">
+<summary>1.5.21｜Prospective Economic Validation｜{{ e.prospective_economic.status }}</summary>
+<p class="text-xs">1.5.20 不可覆寫封存；首訊號不早於 2026-12-12；一週延遲、四週持有、每側 25bp。固定三種預測模型最高四分位與同資格等權基準。缺失成熟資料阻擋全路徑；不回填、不交易。</p>
+<template v-for="p in [e.prospective_economic]" :key="p.protocol">
+<div class="text-xs">封存 {{ p.archive_status }}｜首訊號 {{ p.first_signal || '—' }}｜完成 {{ p.completed_blocks }}/{{ p.planned_blocks }} 區塊｜{{ p.metrics_basis || '未達 6 區塊' }}｜{{ p.reason || '—' }}</div>
+<div v-for="m in p.metrics" :key="m.name" class="text-xs">{{ m.name }}｜{{ m.weeks }}週｜毛報酬 {{ (100*m.gross_return).toFixed(2) }}%｜淨報酬 {{ (100*m.net_return).toFixed(2) }}%｜主動 {{ (100*m.active_return).toFixed(2) }} pp｜年化波動 {{ (100*m.annualized_volatility).toFixed(2) }}%｜IR {{ m.information_ratio?.toFixed(3) ?? '—' }}｜MDD {{ (100*m.max_drawdown).toFixed(2) }}%｜累計單向換手 {{ (100*m.one_way_turnover).toFixed(2) }}%｜成本/初始資本 {{ (100*m.fees_per_initial_capital).toFixed(3) }}%</div>
+<details><summary>固定訊號、入場與到期日期</summary><div v-for="b in p.blocks" :key="b.origin" class="text-xs">{{ b.origin }}｜入場 {{ b.entry }}｜到期 {{ b.exit }}｜{{ b.eligible_assets }} 標的｜{{ b.status }}</div></details>
+</template></details>
 <h4>研究治理</h4>
 <div class="text-xs">核證 PIT 訓練列 {{ e.governance.historical_pit_training_rows }}｜{{ e.governance.approval_status }}｜預測權限 {{ e.governance.forecast_permission ? 'ENABLED' : 'BLOCKED' }}</div>
 <div v-for="reason in e.governance.blocking_reasons" :key="reason" class="text-xs text-amber-300">{{ reason }}</div>
