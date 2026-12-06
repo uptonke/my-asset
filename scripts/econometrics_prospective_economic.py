@@ -118,6 +118,7 @@ def evaluate(e,archive_status="NOT_ENABLED"):
     f=e["freeze"];by={w["origin"]:{r["asset_id"]:r["weekly_return"] for r in w["rows"]} for w in e["weeks"]}
     signals={w["origin"]:w["rows"] for w in e["weeks"]};last=e["weeks"][-1]["origin"]
     start=max(START,f["first_origin"]);out["first_signal"]=start
+    if last<start:return out
     held={n:{CASH:1.} for n in LEGS};gross={n:{CASH:1.} for n in LEGS}
     def block(reason,origin):
         out.update(status="BLOCKED",reason=reason,blocked_origin=origin,metrics=[],metrics_basis=None)
