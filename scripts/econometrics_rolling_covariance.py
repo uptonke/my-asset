@@ -1,6 +1,5 @@
 """Rolling covariance research on fixed cohorts, and source gap diagnostics."""
 from collections import Counter, defaultdict
-from datetime import date, timedelta
 import math
 import numpy as np
 import pandas as pd
@@ -10,7 +9,6 @@ from econometrics_advanced_volatility import TRAIN,NAMES,covariance_matrix,varia
 from econometrics_volatility import baseline,positive,parameter_persistence
 from econometrics_walkforward import valid_return
 from performance_calendar import required_session
-from econometrics_runtime import fit_profile
 
 def _grid(p):
     return {(r[0],r[1]):dict(zip(p["columns"],r)) for r in p["rows"]}
@@ -24,15 +22,15 @@ def _source_row(m,fx,d):
     if cal:
         try:expected=required_session(cal,cutoff)
         except Exception:pass
-    def info(s):
+    def info(s, session):
         if s is None or s.empty:return {"expected_present":None,"latest_date":None,"latest_value":None}
         before=s.loc[:cutoff];v=float(before.iloc[-1]) if len(before) else None
-        return {"expected_present":bool(expected in s.index) if expected is not None else None,
+        return {"expected_present":bool(session in s.index) if session is not None else None,
                 "latest_date":str(before.index[-1].date()) if len(before) else None,
                 "latest_value":v if v is not None and math.isfinite(v) else None}
     return {"calendar":cal,"cutoff":str(cutoff.date()),"expected_session":str(expected.date()) if expected is not None else None,
-            "raw":info(m.get("price")),"adjusted":info(m.get("adjusted_price")),
-            "fx":info(fx) if m.get("foreign") else None}
+            "raw":info(m.get("price"),expected),"adjusted":info(m.get("adjusted_price"),expected),
+            "fx":info(fx,None) if m.get("foreign") else None}
 
 def gap_source_evidence(history,revalidation,market):
     p=history["panel"]
