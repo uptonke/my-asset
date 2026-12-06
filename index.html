@@ -1949,6 +1949,42 @@
 <div v-if="r.capture_decomposition">捕捉資產－EOD {{ r.capture_decomposition.captured_vs_eod_assets_twd.toFixed(2) }}｜捕捉現金－推算 {{ r.capture_decomposition.captured_cash_vs_implied_twd.toFixed(2) }}｜四捨五入 {{ r.capture_decomposition.rounding_twd.toFixed(2) }}｜分解誤差 {{ r.capture_decomposition.decomposition_error_twd.toExponential(3) }}</div><div v-else>無可配對核證捕捉</div></div></details>
 <details><summary>全部正式 NAV 殘差診斷</summary><div v-for="r in c.snapshot_checks" :key="r.date" class="text-xs">{{ r.date }}｜殘差 {{ r.cash_residual_twd?.toFixed(2) ?? '—' }}｜歸零影響 {{ r.raw_cash_clamp_amount_twd.toFixed(2) }}｜偏移影響 {{ r.implied_offset_component_twd?.toFixed(2) ?? '—' }}｜未解釋 {{ r.residual_after_raw_cash_floor_twd.toFixed(2) }}｜{{ r.capture?.capture_mode || '無核證捕捉' }}</div></details>
 </template></details>
+<details v-if="e.covariance_gap_audit" id="econ-cov-gap" class="policy-history-item">
+<summary>1.3.7.3｜Missing Return &amp; Calendar Audit｜{{ e.covariance_gap_audit.status }}</summary>
+<p class="text-xs">固定資產缺實現週；前後兩個價格端點、供應商原始及調整價格、預期交易日。交易日曆不是實際休市證據，不補值。</p>
+<details v-for="x in e.covariance_gap_audit.experiments" :key="x.name"><summary>{{ x.name }}｜缺失 {{ x.missing_weeks }} 週／{{ x.missing_asset_weeks }} 資產週</summary>
+<div v-for="(n,k) in x.reason_counts" :key="k" class="text-xs">{{ k }}：{{ n }}</div>
+<details v-for="m in x.missing" :key="m.asset_id+'|'+m.date"><summary>{{ m.date }}｜{{ m.asset_id }}｜{{ m.reasons.join('、') }}</summary>
+<div class="text-xs" v-for="(r,i) in [m.previous,m.current]" :key="i">{{ i===0?m.previous_date:m.date }}｜原價 {{ r.raw_price ?? '—' }}｜調整價 {{ r.adjusted_price ?? '—' }}｜FX {{ r.fx_rate ?? '—' }}｜報價日期 {{ r.price_date || '—' }} / {{ r.fx_date || '—' }}｜{{ r.reason || r.quality || '—' }}</div>
+<div class="text-xs" v-for="(r,i) in [m.previous_source,m.current_source]" :key="'s'+i"><template v-if="r">截點 {{ r.cutoff }}｜{{ r.calendar || '—' }}｜預期 {{ r.expected_session || '—' }}｜原價 {{ r.raw.latest_date || '—' }} {{ r.raw.latest_value ?? '—' }}｜調整 {{ r.adjusted.latest_date || '—' }} {{ r.adjusted.latest_value ?? '—' }}｜FX {{ r.fx?.latest_date || '—' }} {{ r.fx?.latest_value ?? '—' }}</template><template v-else>原始來源證據不可用</template></div></details></details></details>
+<details v-if="e.rolling_covariance" id="econ-rolling-cov" class="policy-history-item">
+<summary>1.3.7.4｜Rolling Conditional Covariance｜{{ e.rolling_covariance.status }}</summary>
+<p class="text-xs">固定原資產、逐週 104 週連續訓練。EARLIEST 兩基準；ORIGINAL_MATCH 四模型。可於缺口後恢復，不跨缺口、不以未來資料選樣；完整目標期才有 loss。</p>
+<details v-for="x in e.rolling_covariance.experiments" :key="x.name"><summary>{{ x.name }}｜{{ x.status }}｜{{ x.asset_ids.length }} 資產｜{{ x.scheduled_targets }} 目標週</summary>
+<div v-for="c in x.candidates" :key="c.name" class="text-xs">{{ c.name }}｜{{ c.status }}｜{{ c.valid_targets }}/{{ x.scheduled_targets }}｜QLIKE {{ c.metrics?.qlike?.toFixed(4) ?? '—' }}｜RMSE {{ c.metrics?.variance_rmse_pp2?.toFixed(4) ?? '—' }}｜首次失敗 {{ c.first_failure || '—' }}｜首次恢復 {{ c.first_recovered || '—' }}<div v-for="(n,k) in c.reason_counts" :key="k">{{ k }}：{{ n }}</div></div>
+<details><summary>逐週訓練／預測</summary><div v-for="f in x.folds" :key="f.date" class="text-xs">{{ f.date }}｜訓練 {{ f.train_start }} ～ {{ f.train_end }}｜缺 {{ f.missing_train_assets.join('、') || '—' }}｜實現 {{ f.realized_pp2?.toFixed(4) ?? '—' }}<span v-for="c in f.forecasts" :key="c.name">｜{{ c.name }} {{ c.variance_pp2?.toFixed(4) ?? c.reason }}</span></div></details>
+</details></details>
+<details v-if="e.garch_persistence_audit" id="econ-garch-persistence" class="policy-history-item">
+<summary>1.3.7.5｜GARCH Persistence &amp; Boundary Diagnostics｜{{ e.garch_persistence_audit.status }}</summary>
+<p class="text-xs">獨立 rolling 估計；α+β≥1 仍拒絕。保存拒絕估計的有限參數，不調整定態邊界。</p>
+<details v-for="r in e.garch_persistence_audit.rows" :key="r.experiment+'|'+r.name+'|'+r.asset_id"><summary>{{ r.asset_id }}｜{{ r.name }}｜接受 {{ r.accepted }}/{{ r.attempts }}｜持續性 min/max {{ r.persistence_min?.toFixed(6) ?? '—' }}/{{ r.persistence_max?.toFixed(6) ?? '—' }}｜接近 1 {{ r.near_boundary_099_to_1 }}｜≥1 {{ r.at_or_above_one }}</summary>
+<div v-for="(n,k) in r.reason_counts" :key="k" class="text-xs">{{ k }}：{{ n }}</div><div v-for="f in r.rejected" :key="f.date" class="text-xs">{{ f.date }}｜{{ f.reason }}｜α {{ f.params?.['alpha[1]']?.toFixed(6) ?? '—' }}｜β {{ f.params?.['beta[1]']?.toFixed(6) ?? '—' }}｜flag {{ f.convergence_flag ?? '—' }}</div></details></details>
+<details v-if="e.valuation_cutoff_audit" id="econ-valuation-cutoff" class="policy-history-item">
+<summary>1.0.11.3｜Historical Valuation Cutoff Reconciliation｜{{ e.valuation_cutoff_audit.status }}</summary>
+<p class="text-xs">固定原始帳本現金歸零口徑，只比較前一日完成價格及當時帳本與當日 EOD。不自動選擇較佳截點。</p>
+<template v-for="r in [e.valuation_cutoff_audit]" :key="r.version"><div class="text-xs">共同對帳 {{ r.matched_snapshots }}｜前一日 MAE {{ r.prior_metrics.mae_twd?.toFixed(2) ?? '—' }}｜EOD MAE {{ r.eod_metrics.mae_twd?.toFixed(2) ?? '—' }} TWD</div>
+<div v-for="x in r.rows" :key="x.date" class="text-xs">{{ x.date }}｜正式 {{ x.recorded_nav_twd.toFixed(2) }}｜前一日差 {{ x.prior_error_twd?.toFixed(2) ?? '—' }}｜EOD 差 {{ x.eod_error_twd?.toFixed(2) ?? '—' }}｜資產變動 {{ x.asset_change_twd?.toFixed(2) ?? '—' }}｜現金變動 {{ x.floored_cash_change_twd?.toFixed(2) ?? '—' }}｜同日事件 {{ x.same_date_events }}｜{{ x.capture_mode || '無核證捕捉' }} {{ x.capture_cutoff || '' }}</div></template></details>
+<details v-if="e.ledger_precision_audit" id="econ-ledger-precision" class="policy-history-item">
+<summary>1.0.11.4｜Ledger Cash Precision Audit｜{{ e.ledger_precision_audit.status }}</summary>
+<p class="text-xs">既有 1 TWD 容許值；Decimal 重播使用正規化金額而非原始券商精度；逐筆分／元取整僅敏感性。</p>
+<template v-for="r in [e.ledger_precision_audit]" :key="r.version"><div class="text-xs">Decimal 差 max {{ r.max_decimal_replay_error_twd.toExponential(3) }}｜分取整 max {{ r.max_cent_rounding_delta_twd.toFixed(4) }}｜元取整 max {{ r.max_whole_rounding_delta_twd.toFixed(4) }} TWD</div><div v-for="(n,k) in r.counts" :key="k" class="text-xs">{{ k }}：{{ n }} 日</div>
+<details><summary>逐日精度核對</summary><div v-for="x in r.rows" :key="x.date" class="text-xs">{{ x.date }}｜{{ x.classification }}｜原帳本 {{ x.raw_cash_twd.toFixed(4) }}｜Decimal {{ x.decimal_replay_twd.toFixed(4) }}｜分取整偏移 {{ x.cent_rounding_delta_twd.toFixed(4) }}｜元取整偏移 {{ x.whole_rounding_delta_twd.toFixed(4) }}</div></details></template></details>
+<details v-if="e.dual_basis_nav" id="econ-dual-nav" class="policy-history-item">
+<summary>1.0.11.5｜Dual-basis NAV Reconstruction｜{{ e.dual_basis_nav.status }}</summary>
+<p class="text-xs">三條獨立診斷口徑：原始有號現金、原單錨點嚴格 NAV、原始現金歸零。非正式 NAV、不輸入模型、不擇優。</p>
+<template v-for="r in [e.dual_basis_nav]" :key="r.version"><div class="text-xs">共同非錨點對帳 {{ r.matched_nonanchor_snapshots }} 筆</div>
+<div v-for="(m,k) in r.metrics" :key="k" class="text-xs">{{ k }}｜有效日 {{ m.valid_days }}/{{ r.rows.length }}｜自身對帳 {{ m.own_snapshot_metrics.n }} 筆 MAE {{ m.own_snapshot_metrics.mae_twd?.toFixed(2) ?? '—' }}｜共同 MAE {{ m.matched_snapshot_metrics.mae_twd?.toFixed(2) ?? '—' }} TWD</div>
+<details><summary>逐日三口徑</summary><div v-for="x in r.rows" :key="x.date" class="text-xs">{{ x.date }}｜正式 {{ x.recorded_nav_twd?.toFixed(2) ?? '—' }}<span v-for="(v,k) in x.nav_by_basis_twd" :key="k">｜{{ k }} {{ v?.toFixed(2) ?? '—' }}</span></div></details></template></details>
 <h4>研究治理</h4>
 <div class="text-xs">核證 PIT 訓練列 {{ e.governance.historical_pit_training_rows }}｜{{ e.governance.approval_status }}｜預測權限 {{ e.governance.forecast_permission ? 'ENABLED' : 'BLOCKED' }}</div>
 <div v-for="reason in e.governance.blocking_reasons" :key="reason" class="text-xs text-amber-300">{{ reason }}</div>
