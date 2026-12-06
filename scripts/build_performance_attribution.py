@@ -20,7 +20,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='econometrics-1.5.20-hybrid-shrink-score-overlap-1.3.7.6-7-1.4.8-9-v1-history-audits-covbeta-audit-v1-joint-prospective-perf41-perf5-storage-v133'
+ENGINE_VERSION='econometrics-1.5.21-perf6-hybrid-shrink-score-overlap-1.3.7.6-7-1.4.8-9-v1-history-audits-covbeta-audit-v1-joint-prospective-perf41-perf5-storage-v133'
 
 
 def number(x):
@@ -809,6 +809,11 @@ def main():
             econ["prospective"]=capture_status(econ,client)
             econ["phases"]["1.5.20"]=econ["prospective"]["status"]
             econ["summary_markdown"]+="\n- Prospective archive: "+econ["prospective"]["status"]
+        from econometrics_prospective_economic import collect as collect_prospective_economic
+        with publish_stage("PROSPECTIVE_ECONOMIC"):
+            econ["prospective_economic"]=collect_prospective_economic(client,econ["prospective"])
+            econ["phases"]["1.5.21"]=econ["prospective_economic"]["status"]
+            econ["summary_markdown"]+="\n- Prospective economics: "+econ["prospective_economic"]["status"]
         with publish_stage("VALIDATE_ECONOMETRICS"):
             timed("private.final_validation",validate_report,econ)
     with publish_stage("SERIALIZE_REPORT"):
