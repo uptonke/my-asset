@@ -57,23 +57,26 @@ def covariance_extensions(history,rolling):
                 if np.any(np.std(z,axis=1)<=1e-12):reason="CONSTANT_TRAINING_SERIES"
                 else:
                     corr=np.corrcoef(z)
-                    ew=[baseline(t,"EWMA") for t in z]
-                    hp["EWMA"]=_cov_value(corr,ew,w)
-                    for n in ("GARCH_NORMAL","GARCH_T"):
-                        rs=f["fit_records"].get(n)
-                        if rs is None:continue
-                        raw=[rs[a]["variance_pp2"] for a in ids]
-                        bad=[a for a,v in zip(ids,raw) if not positive(v)]
-                        hybrid="HYBRID_NORMAL_EWMA" if n=="GARCH_NORMAL" else "HYBRID_T_EWMA"
-                        hp[n]=_cov_value(corr,raw,w)
-                        hp[hybrid]=_cov_value(corr,[v if positive(v) else e for v,e in zip(raw,ew)],w)
-                        substitutions[hybrid]=bad
-                    for intensity in SHRINKAGES:
-                        shrunk=(1-intensity)*corr+intensity*np.eye(len(ids))
-                        sp[f"EWMA_SHRINK_{intensity:g}"]=_cov_value(shrunk,ew,w)
-                    sample=np.cov(z,ddof=1)
-                    sd=np.diag(sample)
-                    sp["SAMPLE_COV"]=_cov_value(corr,sd,w)
+                    try:covariance_matrix(corr,np.ones(len(ids)))
+                    except (ValueError,np.linalg.LinAlgError):reason="INVALID_CORRELATION"
+                    if reason is None:
+                        ew=[baseline(t,"EWMA") for t in z]
+                        hp["EWMA"]=_cov_value(corr,ew,w)
+                        for n in ("GARCH_NORMAL","GARCH_T"):
+                            rs=f["fit_records"].get(n)
+                            if rs is None:continue
+                            raw=[rs[a]["variance_pp2"] for a in ids]
+                            bad=[a for a,v in zip(ids,raw) if not positive(v)]
+                            hybrid="HYBRID_NORMAL_EWMA" if n=="GARCH_NORMAL" else "HYBRID_T_EWMA"
+                            hp[n]=_cov_value(corr,raw,w)
+                            hp[hybrid]=_cov_value(corr,[v if positive(v) else e for v,e in zip(raw,ew)],w)
+                            substitutions[hybrid]=bad
+                        for intensity in SHRINKAGES:
+                            shrunk=(1-intensity)*corr+intensity*np.eye(len(ids))
+                            sp[f"EWMA_SHRINK_{intensity:g}"]=_cov_value(shrunk,ew,w)
+                        sample=np.cov(z,ddof=1)
+                        sd=np.diag(sample)
+                        sp["SAMPLE_COV"]=_cov_value(corr,sd,w)
             if x["name"]=="ORIGINAL_MATCH":
                 hf.append({"date":d,"realized_pp2":f["realized_pp2"],"predictions":hp,"fallback_assets":substitutions,"reason":reason})
             sf.append({"date":d,"realized_pp2":f["realized_pp2"],"predictions":sp,"reason":reason})
