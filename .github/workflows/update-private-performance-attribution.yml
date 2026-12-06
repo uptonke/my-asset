@@ -51,6 +51,8 @@ jobs:
       PORTFOLIO_ROW_ID: '1'
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # committed alpha artifact provenance; shallow histories fail closed
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
