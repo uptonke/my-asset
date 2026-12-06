@@ -1923,4 +1923,56 @@ class CovarianceNAVFollowupTests(unittest.TestCase):
         self.assertEqual(c["matched_snapshots"],2)
         self.assertAlmostEqual(c["rows"][1]["cutoff_identity_error_twd"],0.)
 
+class HybridScoreOverlapTests(unittest.TestCase):
+    def test_hybrid_and_shrinkage_same_cohort(self):
+        from econometrics_covariance_extensions import covariance_extensions
+        dates=[str(d.date()) for d in pd.date_range("2020-01-04",periods=140,freq="W-SAT")]
+        assets=[{"asset_id":k,"kind":"asset","bucket":"global_equity","identity_status":"VERIFIED_PROVIDER_ID"} for k in ("a","b")]
+        p={"timestamps":dates,"columns":["asset_id","timestamp","twd_total_return_proxy"],"assets":assets,"rows":[]}
+        for j,k in enumerate(("a","b")):
+            p["rows"] += [[k,d,.01*np.sin(i*(.21+j*.17))] for i,d in enumerate(dates)]
+        folds=[{"date":dates[i],"realized_pp2":1.,"fit_records":{"GARCH_NORMAL":{"a":{"variance_pp2":None},"b":{"variance_pp2":.5}},"GARCH_T":{"a":{"variance_pp2":.4},"b":{"variance_pp2":.5}}}} for i in range(104,140)]
+        r={"experiments":[{"name":"ORIGINAL_MATCH","asset_ids":["a","b"],"scheduled_targets":36,"folds":folds}]}
+        h,s=covariance_extensions({"panel":p},r)
+        x=h["experiments"][0]
+        self.assertEqual(x["fallback_asset_weeks"]["HYBRID_NORMAL_EWMA"],36)
+        self.assertEqual(len(x["primary"]["common_dates"]),36)
+        self.assertEqual(len(x["all_models"]["common_dates"]),0)
+        self.assertIsNone(x["folds"][0]["predictions"]["GARCH_NORMAL"])
+        self.assertIsNotNone(x["folds"][0]["predictions"]["HYBRID_NORMAL_EWMA"])
+        self.assertEqual(len(s["experiments"][0]["comparison"]["common_dates"]),36)
+        self.assertEqual(x["folds"][0]["predictions"]["EWMA"],s["experiments"][0]["folds"][0]["predictions"]["EWMA_SHRINK_0"])
+
+    def test_existing_alpha_no_future_availability_or_repeated_score(self):
+        from econometrics_existing_alpha_overlap import alpha_validation
+        dates=[str(d.date()) for d in pd.date_range("2026-01-03",periods=18,freq="W-SAT")]
+        assets=[{"asset_id":str(i),"ticker":"T"+str(i),"kind":"asset","bucket":"global_equity","identity_status":"VERIFIED_PROVIDER_ID"} for i in range(10)]
+        cols=["asset_id","timestamp","decision_at","momentum_3m","twd_total_return_proxy"]
+        p={"timestamps":dates,"columns":cols,"assets":assets,"rows":[[a["asset_id"],d,d+"T23:59:59+08:00",float(i),.001*i] for d in dates for i,a in enumerate(assets)]}
+        rows=[{"ticker":a["ticker"],"score":i/2,"feature_status":"price_return_features_available"} for i,a in enumerate(assets)]
+        stamp=dates[1]+"T16:00:00+00:00" # after Taiwan Saturday decision
+        ev={"status":"AVAILABLE","shallow":False,"revisions":[{"commit":"a","sha256":"x","generated_at":stamp,"commit_at":stamp,"available_at":stamp,"rows":rows}]}
+        r=alpha_validation(p,ev)
+        self.assertEqual(len(r["origins"]),1)
+        self.assertEqual(r["origins"][0]["date"],dates[2])
+        self.assertEqual(r["origins"][0]["entry_date"],dates[3])
+        self.assertAlmostEqual(r["origins"][0]["metrics"]["1"]["rank_ic"],1.)
+        self.assertEqual(r["status"],"INSUFFICIENT_DATA")
+        self.assertEqual(r["horizons"][0]["origins"],1)
+
+    def test_overlap_identity_and_no_future_holdings(self):
+        from econometrics_existing_alpha_overlap import _security_key,_overlap,overlap_regression
+        self.assertEqual(_security_key({"id_type":"ISIN","id":"US0378331005"}),_security_key({"id_type":"CUSIP","id":"037833100"}))
+        self.assertIsNone(_security_key({"id_type":"TICKER","id":"AAPL"}))
+        self.assertAlmostEqual(_overlap({"x":.3,"y":.2},{"x":.1,"z":.4}),.1)
+        dates=[str(d.date()) for d in pd.date_range("2026-01-03",periods=8,freq="W-SAT")]
+        assets=[{"asset_id":"a","ticker":"ETF","kind":"asset","bucket":"global_equity","identity_status":"VERIFIED_PROVIDER_ID"}]
+        cols=["asset_id","timestamp","decision_at","momentum_1m","momentum_3m","realized_vol_annual_26w","twd_total_return_proxy"]
+        p={"timestamps":dates,"columns":cols,"assets":assets,"rows":[["a",d,d+"T23:59:59+08:00",.1,.2,.3,.01] for d in dates]}
+        ev={"snapshots":[{"ticker":"ETF","as_of":dates[1],"available_at":dates[1]+"T16:00:00+00:00","source_quality":"OFFICIAL_MONTHLY","snapshot_sha256":"x","weights":{"x":.95}}],"rejected_counts":{}}
+        r=overlap_regression(p,ev)
+        self.assertEqual(r["origins"][0]["date"],dates[2])
+        self.assertEqual(r["origins"][0]["fits"]["1"]["reason"],"INSUFFICIENT_ETFS")
+        self.assertEqual(r["status"],"INSUFFICIENT_DATA")
+
 if __name__=="__main__":unittest.main()
