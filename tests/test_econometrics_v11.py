@@ -2090,4 +2090,66 @@ class LifecycleShadowTests(unittest.TestCase):
         self.assertLessEqual(np.abs(w-w0).sum()/2,.10+1e-8)
         self.assertGreaterEqual(w@mu,w0@mu)
 
+class ShadowFollowupTests(unittest.TestCase):
+    def test_certificate_and_invalid_covariance(self):
+        from econometrics_shadow_solver import solve_diagnostic,GAP_TOL
+        w0=np.full(10,.1);cov=np.eye(10)*.01;mu=np.linspace(-.02,.02,10)
+        w,d=solve_diagnostic(cov,mu,w0)
+        self.assertIsNotNone(w)
+        self.assertEqual(d["status"],"CERTIFIED")
+        self.assertLessEqual(d["attempts"][-1]["linearized_gap"],GAP_TOL)
+        self.assertLessEqual(np.abs(w-w0).sum()/2,.10+1e-8)
+        w,d=solve_diagnostic(-cov,mu,w0)
+        self.assertIsNone(w);self.assertEqual(d["reason"],"NON_PSD")
+
+    def test_solver_flag_is_not_sufficient_and_split_recovery(self):
+        from econometrics_shadow_solver import solve_diagnostic
+        from scipy.optimize import OptimizeResult,minimize as real_minimize
+        w0=np.full(10,.1);cov=np.eye(10)*.01;mu=np.linspace(-.02,.02,10)
+        calls=[]
+        def fake(*args,**kwargs):
+            calls.append(1)
+            if len(calls)==1:return OptimizeResult(x=np.r_[w0,np.zeros(10)],success=True,status=0,nit=1)
+            return real_minimize(*args,**kwargs)
+        with patch("econometrics_shadow_solver.minimize",side_effect=fake):
+            w,d=solve_diagnostic(cov,mu,w0)
+        self.assertIsNotNone(w)
+        self.assertEqual(d["attempts"][0]["reason"],"OPTIMALITY_GAP")
+        self.assertEqual(d["selected"],"BUY_SELL_SPLIT_SLSQP")
+
+    def test_capture_comparator_never_relabels_stale_legacy(self):
+        from econometrics_shadow_followups import synchronization
+        from econometrics_panel import decision
+        r=LifecycleShadowTests().fixture()
+        d=r["panel"]["timestamps"][-1];stamp=(decision(d)-pd.Timedelta(hours=1)).isoformat()
+        r["panel"]["columns"]+=["historical_weight","weight_available_at","captured_native_price","captured_price_available_at"]
+        for row in r["panel"]["rows"]:row.extend([.06,stamp,10.,stamp] if row[1]==d else [None]*4)
+        ids=[str(i) for i in range(10)]
+        shadow={"inputs":{"asset_ids":ids,"return_vectors":{}},"risk_matrices":{"EWMA":(np.eye(10)*.01).tolist()},
+                "portfolios":[{"name":"EQUAL_WEIGHT","weights":[.1]*10}]}
+        ref={"optimizer":{"sample_end":str((pd.Timestamp(d)-pd.Timedelta(days=9)).date()),"timestamp":stamp,"snapshot_id":"old"}}
+        comp={"status":"BLOCKED","reason":"STALE_OR_FUTURE_REFERENCE"}
+        x=synchronization(r,shadow,ref,comp)
+        self.assertEqual(x["legacy_status"],"BLOCKED");self.assertEqual(x["legacy_age_days"],9)
+        self.assertTrue(x["refresh_required"]);self.assertEqual(x["capture"]["status"],"SLEEVE_ONLY")
+        self.assertAlmostEqual(x["capture"]["matched_nav_fraction"],.6)
+        self.assertAlmostEqual(sum(x["capture"]["weights"]),1.)
+        for row in r["panel"]["rows"]:
+            if row[0]=="0" and row[1]==d:row[-1]=None
+        self.assertEqual(synchronization(r,shadow,ref,comp)["capture"]["reason"],"UNVERIFIED_HELD_IDENTITY")
+
+    def test_fixed_sensitivity_preserves_constraints(self):
+        from econometrics_shadow_followups import sensitivity
+        from econometrics_shadow_solver import solve_diagnostic
+        w0=np.full(10,.1);cov=np.eye(10)*.01;mu=np.linspace(-.02,.02,10)
+        w,_=solve_diagnostic(cov,mu,w0)
+        s={"inputs":{"asset_ids":[str(i) for i in range(10)],"return_vectors":{"POOLED_OLS":mu.tolist()}},
+           "risk_matrices":{"EWMA":cov.tolist()},"portfolios":[{"name":"EWMA__POOLED_OLS","weights":w.tolist()},{"name":"EWMA__MIN_VARIANCE","weights":w0.tolist()}]}
+        x=sensitivity(s)
+        self.assertEqual(len(x["scenarios"]),5)
+        for row in x["scenarios"]:
+            self.assertEqual(row["status"],"SHADOW_ONLY")
+            self.assertAlmostEqual(sum(row["weights"]),1.)
+            self.assertLessEqual(row["turnover_vs_equal_weight"],.10+1e-8)
+
 if __name__=="__main__":unittest.main()
