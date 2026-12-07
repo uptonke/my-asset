@@ -1417,7 +1417,9 @@
                                 <div class="text-xs text-amber-300">{{ performanceAttribution.portfolio_risk.exposure.warnings.join('｜') }}</div>
                                 <div class="text-xs" v-if="performanceAttribution.portfolio_risk.coverage">共同七日樣本 {{ performanceAttribution.portfolio_risk.coverage.valid_weeks ?? '—' }} / {{ performanceAttribution.portfolio_risk.coverage.expected_weeks ?? '—' }}｜最新連續 {{ performanceAttribution.portfolio_risk.coverage.latest_contiguous_weeks ?? '—' }}</div>
                                 <details class="text-xs" v-if="performanceAttribution.portfolio_risk.coverage?.missing_mark_dates?.length"><summary>共同報價缺失（不補值）</summary><div v-for="(v,k) in performanceAttribution.portfolio_risk.coverage.missing_by_ticker" :key="k">{{ k }}：{{ v }} 個缺失報價日</div><div>{{ performanceAttribution.portfolio_risk.coverage.missing_mark_dates.join("、") }}</div></details>
-                                <details class="text-xs" v-for="(r,k) in performanceAttribution.portfolio_risk.risk_windows || {}" :key="k" :open="k==='52'">
+                                <div class="risk-section-label">風險估計窗口比較 · 固定目前曝險</div>
+<div class="research-table-scroll"><table class="risk-data-table"><thead><tr><th>窗口</th><th>狀態</th><th>樣本數</th><th>年化波動</th><th>單週 VaR 95% 損失</th><th>單週 ES 95% 損失</th></tr></thead><tbody><tr v-for="(r,k) in performanceAttribution.portfolio_risk.risk_windows || {}" :key="k"><td>{{ k }} 週</td><td>{{ r.status }}</td><td>{{ r.observations ?? r.available ?? '—' }}</td><td>{{ performancePct(r.annualized_vol_pct) }}</td><td>{{ performancePct(r.tail?.var95_loss_pct) }}</td><td>{{ performancePct(r.tail?.es95_loss_pct) }}</td></tr></tbody></table></div>
+<details class="text-xs" v-for="(r,k) in performanceAttribution.portfolio_risk.risk_windows || {}" :key="k" :open="k==='52'">
                                     <summary>{{ k }} 週｜{{ r.status }}｜年化波動 {{ performancePct(r.annualized_vol_pct) }}｜樣本 {{ r.observations ?? r.available ?? 0 }}</summary>
                                     <template v-if="r.status==='RESEARCH_ONLY'">
                                         <div>{{ r.start }} ～ {{ r.end }}｜分散化比率 {{ r.diversification_ratio.toFixed(3) }}｜核對 {{ r.identity_error_pp.toExponential(2) }} pp</div>
@@ -1592,7 +1594,7 @@
 </details>
 <details v-if="l.reference_sync" open><summary>1.6.9｜Reference Snapshot Synchronization｜{{ l.reference_sync.status }}</summary>
 <div class="text-xs">舊系統 {{ l.reference_sync.legacy_status }}｜樣本截止 {{ l.reference_sync.legacy_sample_end || '—' }}｜落後 {{ l.reference_sync.legacy_age_days ?? '—' }} 日｜{{ l.reference_sync.legacy_reason || '—' }}</div>
-<div v-if="l.reference_sync.refresh_required" class="text-xs">舊快照需刷新：先執行 Optimizer Lab / all_optimizer_outputs，再重建私有報告。不得改標日期。</div>
+<div v-if="l.reference_sync.refresh_required" class="text-xs"><template v-if="l.reference_sync.legacy_age_days!=null && l.reference_sync.legacy_age_days<0">參考樣本晚於研究週：等待下一個研究週或取得當時有效快照；重新刷新無法消除前視風險。</template><template v-else-if="l.reference_sync.legacy_age_days==null || l.reference_sync.legacy_age_days>7">舊快照需刷新：先執行 Optimizer Lab / all_optimizer_outputs，再重建私有報告。</template><template v-else>參考快照時間未通過核對，需檢查生成時間與研究觀測時間。</template> 不得改標日期。</div>
 <div class="text-xs">同週核證 NAV 股票子組合 {{ l.reference_sync.capture.status }}｜原 NAV 覆蓋 {{ l.reference_sync.capture.matched_nav_fraction==null?'—':(100*l.reference_sync.capture.matched_nav_fraction).toFixed(2)+'%' }}｜{{ l.reference_sync.capture.reason || '—' }}｜{{ l.reference_sync.capture.available_at || '—' }}</div>
 <div v-for="(v,k) in l.reference_sync.capture.volatility_4w_by_risk_model" :key="k" class="text-xs">{{ k }}｜同尺度波動 {{ (100*v).toFixed(3) }}%</div>
 </details>
