@@ -47,3 +47,31 @@
 #portfolio-overview .port-governance strong {font-size:13px;color:#e6edf7}
 @media(max-width:1000px) {#portfolio-overview .port-chart-grid {grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px) {#portfolio-overview :is(.port-performance-kpis,.port-baselines,.port-quality,.port-risk-kpis) {grid-template-columns:minmax(0,1fr)} #portfolio-overview .port-governance a {grid-template-columns:minmax(0,1fr);gap:3px} #portfolio-overview .port-version-detail {margin-left:0} #portfolio-overview .port-performance-kpis strong {font-size:25px}}
+
+/* PORT v4.6.2 — interactive axes, chart window and compact governance. */
+#app.terminal-bbg #portfolio-overview.port-executive {gap:10px;padding:12px}
+#app.terminal-bbg #portfolio-overview .port-grid {gap:10px!important;align-items:stretch}
+#app.terminal-bbg #portfolio-overview .port-grid > :is(a,article) {margin:0!important;min-width:0;box-sizing:border-box}
+#app.terminal-bbg #portfolio-overview .port-block {padding-top:9px;gap:7px}
+#app.terminal-bbg #portfolio-overview .port-block-head :is(h3,p) {margin:0}
+#app.terminal-bbg #portfolio-overview .port-block-head p {margin-top:2px}
+#portfolio-overview .port-chart-controls {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#portfolio-overview .port-chart-range {display:flex;flex-wrap:wrap;gap:4px}
+#portfolio-overview .port-chart-range button {font-size:12px;min-width:37px;min-height:32px;padding:4px 8px;border:1px solid #40516a;border-radius:5px;color:#b4c0d2;background:#111b2b}
+#portfolio-overview .port-chart-range button[aria-pressed="true"] {color:#d9ad57;border-color:#d9ad57;background:#20283a;font-weight:700}
+#portfolio-overview :is(button,input):focus-visible {outline:2px solid #d9ad57;outline-offset:2px}
+#portfolio-overview .port-chart svg {height:auto;aspect-ratio:360/150;min-height:0;overflow:visible}
+#portfolio-overview .port-chart-gridline {stroke:#344154;stroke-width:.65;vector-effect:non-scaling-stroke}
+#portfolio-overview .port-axis-text {font-family:system-ui,sans-serif;font-size:9px;fill:#b4c0d2}
+#portfolio-overview .port-chart-dot {cursor:crosshair;stroke:transparent;stroke-width:8;paint-order:stroke}
+#portfolio-overview .port-crosshair {pointer-events:none}
+#portfolio-overview .port-crosshair line {stroke:#95a3b7;stroke-dasharray:3 3;stroke-width:.8}
+#portfolio-overview .port-crosshair circle {fill:#e6edf7;stroke:#0f1829;stroke-width:1}
+#portfolio-overview .port-point-readout {display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:12px;color:#b4c0d2;font-variant-numeric:tabular-nums}
+#portfolio-overview .port-point-readout strong {font-size:13px}
+#portfolio-overview .port-point-slider {width:100%;height:24px;accent-color:#d9ad57;cursor:pointer}
+#portfolio-overview .port-dd-kpis {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#portfolio-overview .port-dd-kpis>div {display:flex;flex-direction:column;gap:3px}
+#portfolio-overview .port-status-review {color:#e8b763!important}
+#portfolio-overview .port-status-neutral {color:#b4c0d2!important}
+@media(max-width:640px) {#app.terminal-bbg #portfolio-overview.port-executive {padding:10px} #portfolio-overview .port-chart-range button {min-height:40px} #portfolio-overview .port-point-slider {height:36px}}
