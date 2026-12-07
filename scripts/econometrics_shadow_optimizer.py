@@ -58,7 +58,15 @@ def collect_fits(report):
     if not np.all(np.isfinite(z)):return {}
     try:covariance_matrix(np.corrcoef(z),np.ones(len(z)))
     except (ValueError,np.linalg.LinAlgError):return {}
-    return {n:{a:boundary_fit(t*100,n) for a,t in zip(meta["asset_ids"],z)} for n in ("GARCH_NORMAL","GARCH_T")}
+    out={}
+    for n in ("GARCH_NORMAL","GARCH_T"):
+        out[n]={}
+        for a,t in zip(meta["asset_ids"],z):
+            rec=boundary_fit(t*100,n)
+            if rec["reason"] is None and not verify_success(t*100,n,rec):
+                rec={**rec,"reason":"FIXED_PARAMETER_REPLAY_FAILED","variance_pp2":None}
+            out[n][a]=rec
+    return out
 
 def _covariances(meta,z,fits):
     ids=meta["asset_ids"]
