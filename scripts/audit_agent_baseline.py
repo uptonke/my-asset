@@ -12,6 +12,9 @@ def inspect(source: str, bundle: str) -> dict:
     if start < 0 or end <= start:
         raise ValueError("CRO function boundaries changed; update audit explicitly")
     cro = source[start:end]
+    helper_start = source.find("// BEGIN CRO reliability helpers v1.1.0")
+    helper_end = source.find("// END CRO reliability helpers v1.1.0")
+    helper = source[helper_start:helper_end] if 0 <= helper_start < helper_end else ""
     pipeline = re.search(r"const model_pipeline\s*=\s*(\[[^\]]*\])", cro)
     if not pipeline:
         raise ValueError("Model pipeline declaration changed; update audit explicitly")
@@ -29,9 +32,9 @@ def inspect(source: str, bundle: str) -> dict:
         "fixed_prompt_characters": len(cro[prompt_start + len("const promptText = `"):prompt_end]),
         "browser_key_storage_marker": "localStorage.setItem('GEMINI_API_KEY'" in cro,
         "key_query_parameter_marker": "?key=${apiKey}" in cro,
-        "explicit_timeout_marker": bool(re.search(r"AbortController|AbortSignal\.timeout", cro)),
+        "explicit_timeout_marker": bool(re.search(r"AbortController|AbortSignal\.timeout", cro + helper)),
         "structured_response_schema_marker": bool(re.search(r"responseSchema|responseJsonSchema", cro)),
-        "usage_console_marker": bool(re.search(r"console\.info[^\n]*usageMetadata", cro)),
+        "usage_console_marker": bool(re.search(r"console\.info[^\n]*(?:usageMetadata|result\.usage)", cro)),
         "cro_persistence_marker": bool(re.search(r"\.update\(\{\s*cro_insight:", cro)),
         "live_api_calls": 0,
         "runtime_benchmark": None,
