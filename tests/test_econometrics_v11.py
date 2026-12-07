@@ -2032,4 +2032,62 @@ class ProspectiveEconomicPerf6Tests(unittest.TestCase):
                 p.fit(("c","GARCH_NORMAL","x"),train+.001)
                 self.assertEqual(fit.call_count,2)
 
+class LifecycleShadowTests(unittest.TestCase):
+    def fixture(self):
+        from econometrics_prospective_economic import blank
+        from econometrics_shadow_optimizer import RETURN_NAMES
+        dates=pd.date_range("2024-01-06",periods=104,freq="W-SAT").strftime("%Y-%m-%d").tolist()
+        ids=[str(i) for i in range(10)]
+        cols=["asset_id","timestamp","twd_total_return_proxy"]
+        assets=[{"asset_id":a,"ticker":"T"+a,"kind":"asset","bucket":"global_equity","identity_status":"VERIFIED_PROVIDER_ID","fund":False} for a in ids]
+        rows=[[a,d,.01*np.sin((int(a)+1)*i*.15)+.002*int(a)] for a in ids for i,d in enumerate(dates)]
+        p={"timestamps":dates,"columns":cols,"assets":assets,"rows":rows,"observed_at":"2026-12-06T00:00:00+00:00"}
+        return {"panel":p,"prospective_economic":blank(),"prospective":{"freeze_sha256":None,"scores":[]},
+                "hybrid_covariance":{"version":"1.3.7.6","experiments":[]},"shrinkage_covariance":{"version":"1.3.7.7","experiments":[]},
+                "runtime_reuse":{"source_signature":"a"*64},"governance":{"blocking_reasons":["HISTORICAL_MARKET_VINTAGE_UNVERIFIED"],"historical_pit_training_rows":0}}
+
+    def test_shadow_constraints_and_common_risk_scoring(self):
+        from econometrics_shadow_optimizer import build_shadow,inputs
+        report=self.fixture();m,z=inputs(report)
+        ids=m["asset_ids"]
+        rejected={"reason":"NOT_CONVERGED","params":None,"convergence_flag":1,"variance_pp2":None}
+        fits={n:{a:rejected for a in ids} for n in ("GARCH_NORMAL","GARCH_T")}
+        result=build_shadow(report,fits)
+        self.assertEqual(len(result["risk_matrices"]),4)
+        self.assertEqual(len(result["portfolios"]),5)
+        self.assertEqual(result["inputs"]["return_vectors"],{})
+        self.assertEqual(result["fallback_assets"]["HYBRID_NORMAL_EWMA"],ids)
+        for row in result["portfolios"]:
+            self.assertEqual(row["status"],"SHADOW_ONLY")
+            self.assertAlmostEqual(sum(row["weights"]),1.)
+            self.assertLessEqual(max(row["weights"]),.15+1e-9)
+            self.assertLessEqual(row["one_way_turnover"],.10+1e-8)
+            self.assertEqual(len(row["volatility_4w_by_risk_model"]),4)
+
+    def test_lifecycle_gate_review_and_rollback(self):
+        from econometrics_lifecycle import initial,build,validate,DEFAULT
+        r=self.fixture();x=initial(r)
+        self.assertEqual(len(x["registry"]),7)
+        self.assertTrue(all(g["status"]=="BLOCKED" and not g["production_permission"] for g in x["promotion_gate"]))
+        self.assertTrue(validate(x,r))
+        p=copy.deepcopy(DEFAULT);p["review_request"]={"model":"EWMA","evidence_sha256":x["registry"][1]["evidence_sha256"],"action":"REQUEST_REVIEW","reason":"test"}
+        p["shadow_enabled"]=False
+        y=build(r,p,{"optimizer":None,"expected_return":None},run_shadow=True)
+        self.assertEqual(y["review"]["status"],"REVIEW_BLOCKED")
+        self.assertEqual(y["phases"]["1.6.3"],"DISABLED")
+        self.assertFalse(y["review"]["production_approved"])
+        self.assertTrue(validate(y,r))
+        y["promotion_gate"][0]["production_permission"]=True
+        with self.assertRaises(ValueError):validate(y,r)
+
+    def test_shadow_optimizer_return_and_cost(self):
+        from econometrics_shadow_optimizer import solve
+        w0=np.full(10,.1);cov=np.eye(10)*.01;mu=np.linspace(-.02,.02,10)
+        w=solve(cov,mu,w0)
+        self.assertIsNotNone(w)
+        self.assertAlmostEqual(sum(w),1.)
+        self.assertLessEqual(max(w),.15+1e-9)
+        self.assertLessEqual(np.abs(w-w0).sum()/2,.10+1e-8)
+        self.assertGreaterEqual(w@mu,w0@mu)
+
 if __name__=="__main__":unittest.main()
