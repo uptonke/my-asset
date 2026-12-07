@@ -229,7 +229,7 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertEqual(ids, ["risk-contribution", "risk-active", "risk-stress", "risk-fx", "financial-econometrics-v11"])
         overview = risk.select_one(".risk-overview")
         self.assertIsNotNone(overview)
-        self.assertEqual(len(overview.select(".risk-kpi")), 4)
+        self.assertEqual(len(overview.find_all("div", class_="risk-kpi")), 4)
         self.assertIn("risk_windows?.['52']", str(overview))
         self.assertIn("['approved','illustrative']", str(overview))
         self.assertIn("active_risk_attribution?.[name]?.full", str(overview))
@@ -241,7 +241,7 @@ class ManagementDashboardTests(unittest.TestCase):
         econ = risk.find(id="financial-econometrics-v11")
         self.assertFalse(econ.has_attr("open"))
         self.assertEqual(econ["@toggle"], "loadEconometricsDetail($event)")
-        groups = econ.select(".risk-research-group")
+        groups = econ.find_all("details", class_="risk-research-group")
         self.assertEqual([g["id"] for g in groups], [
             "risk-econ-forward", "risk-econ-data", "risk-econ-diagnostics",
             "risk-econ-volatility", "risk-econ-panel", "risk-econ-oos", "risk-econ-governance"])
@@ -261,8 +261,8 @@ class ManagementDashboardTests(unittest.TestCase):
             self.assertEqual(node.find_parent("details", class_="risk-research-group")["id"], parent)
         self.assertIn('v-model="econSelectedAsset"', str(econ))
         self.assertIn('v-model.number="econDiagnosticLag"', str(econ))
-        self.assertIn("參考樣本晚於研究週", econ.get_text())
-        self.assertIsNotNone(econ.select_one("#econ-lifecycle .risk-data-table"))
+        self.assertIn("參考樣本晚於研究週", str(econ))
+        self.assertIsNotNone(econ.find(id="econ-lifecycle").find("table", class_="risk-data-table"))
         self.assertIsNotNone(self.dom.find("link", href="assets/css/97-risk-workspace.css?v=risk-workspace-1"))
         css = (ROOT / "assets/css/97-risk-workspace.css").read_text(encoding="utf-8")
         self.assertIn("@media(max-width:600px)", css)
