@@ -27,7 +27,7 @@
 <link rel="stylesheet" href="assets/css/90-typography.css?v=typography-2">
 <link rel="stylesheet" href="assets/css/95-research-workspace.css?v=management-v46">
 <link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=readable-dashboard-2">
-<link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-workspace-1">
+<link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-workspace-2">
 <link rel="icon" href="data:,">
 </head>
 <body class="min-h-screen flex flex-col text-sm bg-[#0f172a]">
@@ -75,7 +75,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <h1 class="terminal-brand-name">Portfolio Terminal</h1>
-                        <span class="terminal-version">Econometrics 1.5.20</span>
+                        <span class="terminal-version" title="前端支援 1.0–1.6.10；正式模型仍受治理限制">Econometrics 1.6.10</span>
                         <i v-if="isDbSyncing" class="fas fa-cloud-upload-alt animate-bounce text-blue-400 text-sm" title="雲端同步中"></i>
                     </div>
                     <p class="terminal-brand-subtitle">PORTFOLIO MANAGEMENT · TWD</p>
@@ -1385,21 +1385,21 @@
                         <section id="research-risk" v-show="currentTab === 'risk-attribution'" class="terminal-page research-group management-group terminal-research-page" aria-label="風險與主動風險">
                             <div class="research-group-head management-group-head"><div><h3>風險與主動風險</h3><span>Risk · 波動、尾部風險、TE、匯率與壓力測試</span></div><button type="button" class="management-back" @click="goToTab('summary')">返回總覽</button></div>
 
-                            <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ performanceAttribution?.generated_at || '—' }}</div>
+                            <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 <time :datetime="performanceAttribution?.generated_at || null" :title="performanceAttribution?.generated_at || ''">{{ riskTaipeiTime(performanceAttribution?.generated_at) }}</time></div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
 <div v-if="performanceAttribution" class="risk-overview" aria-label="風險摘要">
 <div class="risk-overview-heading"><div><h4>風險摘要</h4><p>固定 52 週估計口徑；不足時保留 —，不自動替換窗口。主動風險基準各自獨立。</p></div><span class="risk-scope-label">歷史研究估計 · 非即時預測</span></div>
 <div v-for="r in [performanceAttribution.portfolio_risk?.risk_windows?.['52']]" :key="'risk-52'" class="risk-kpi-grid">
-<div class="risk-kpi"><span>年化波動率</span><strong>{{ performancePct(r?.annualized_vol_pct) }}</strong><small>52週｜n={{ r?.observations ?? r?.available ?? '—' }}｜{{ r?.status || '—' }}</small></div>
-<div class="risk-kpi"><span>歷史單週 95% VaR 損失</span><strong>{{ performancePct(r?.tail?.var95_loss_pct) }}</strong><small>52週風險窗｜歷史尾部</small></div>
-<div class="risk-kpi"><span>歷史單週 95% ES 損失</span><strong>{{ performancePct(r?.tail?.es95_loss_pct) }}</strong><small>尾部有效樣本 {{ r?.tail?.effective_tail_observations?.toFixed(2) ?? '—' }}</small></div>
+<div class="risk-kpi"><span>年化波動率</span><strong>{{ riskUnsignedPct(r?.annualized_vol_pct) }}</strong><small>52週｜n={{ r?.observations ?? r?.available ?? '—' }}｜{{ r?.status || '—' }}</small></div>
+<div class="risk-kpi"><span>歷史單週 95% VaR 損失</span><strong>{{ riskUnsignedPct(r?.tail?.var95_loss_pct) }}</strong><small>52週風險窗｜歷史尾部</small></div>
+<div class="risk-kpi"><span>歷史單週 95% ES 損失</span><strong>{{ riskUnsignedPct(r?.tail?.es95_loss_pct) }}</strong><small>尾部有效樣本 {{ r?.tail?.effective_tail_observations?.toFixed(2) ?? '—' }}</small></div>
 <div class="risk-kpi"><span>分散化比率</span><strong>{{ r?.diversification_ratio?.toFixed(3) ?? '—' }}</strong><small>52週｜{{ r?.start || '—' }} ～ {{ r?.end || '—' }}</small></div>
 </div>
 <div class="risk-baselines">
 <div v-for="name in ['approved','illustrative']" :key="name" class="risk-baseline">
 <div class="risk-baseline-label">{{ name==='approved'?'批准政策基準':'未批准研究基準' }}<small>{{ name==='approved'?'正式政策比較；仍受報告品質限制':'僅研究比較，不代表正式超額報酬' }}</small></div>
 <template v-for="r in [performanceAttribution.active_risk_attribution?.[name]?.full]" :key="name">
-<div><span>年化 TE</span><strong>{{ performancePct(r?.tracking_error_annual_pct) }}</strong></div><div><span>IR</span><strong>{{ r?.information_ratio?.toFixed(3) ?? '—' }}</strong></div><div><span>有效週數</span><strong>{{ r?.sample_count ?? '—' }}</strong><small>{{ r?.status || '無可用基準' }}｜最低26週</small></div>
+<div><span>年化 TE</span><strong>{{ riskUnsignedPct(r?.tracking_error_annual_pct) }}</strong></div><div><span>IR</span><strong>{{ r?.information_ratio?.toFixed(3) ?? '—' }}</strong></div><div><span>有效週數</span><strong>{{ r?.sample_count ?? '—' }}</strong><small>{{ r?.status || '無可用基準' }}｜最低26週</small></div>
 </template></div></div>
 <nav class="risk-shortcuts" aria-label="風險模組快速跳轉"><a href="#risk-contribution" @click.prevent="$event.currentTarget.ownerDocument.getElementById('risk-contribution').open=true; $event.currentTarget.ownerDocument.getElementById('risk-contribution').scrollIntoView({block:'start'})">成分風險</a><a href="#risk-active" @click.prevent="$event.currentTarget.ownerDocument.getElementById('risk-active').open=true; $event.currentTarget.ownerDocument.getElementById('risk-active').scrollIntoView({block:'start'})">主動風險 / TE</a><a href="#risk-stress" @click.prevent="$event.currentTarget.ownerDocument.getElementById('risk-stress').open=true; $event.currentTarget.ownerDocument.getElementById('risk-stress').scrollIntoView({block:'start'})">壓力測試</a><a href="#risk-fx" @click.prevent="$event.currentTarget.ownerDocument.getElementById('risk-fx').open=true; $event.currentTarget.ownerDocument.getElementById('risk-fx').scrollIntoView({block:'start'})">匯率風險</a><a href="#financial-econometrics-v11" @click.prevent="$event.currentTarget.ownerDocument.getElementById('financial-econometrics-v11').open=true; $event.currentTarget.ownerDocument.getElementById('financial-econometrics-v11').scrollIntoView({block:'start'})">金融計量研究</a></nav>
 </div>
@@ -1417,14 +1417,28 @@
                                 <div class="text-xs" v-if="performanceAttribution.portfolio_risk.coverage">共同七日樣本 {{ performanceAttribution.portfolio_risk.coverage.valid_weeks ?? '—' }} / {{ performanceAttribution.portfolio_risk.coverage.expected_weeks ?? '—' }}｜最新連續 {{ performanceAttribution.portfolio_risk.coverage.latest_contiguous_weeks ?? '—' }}</div>
                                 <details class="text-xs" v-if="performanceAttribution.portfolio_risk.coverage?.missing_mark_dates?.length"><summary>共同報價缺失（不補值）</summary><div v-for="(v,k) in performanceAttribution.portfolio_risk.coverage.missing_by_ticker" :key="k">{{ k }}：{{ v }} 個缺失報價日</div><div>{{ performanceAttribution.portfolio_risk.coverage.missing_mark_dates.join("、") }}</div></details>
                                 <div class="risk-section-label">風險估計窗口比較 · 固定目前曝險</div>
-<div class="research-table-scroll"><table class="risk-data-table"><thead><tr><th>窗口</th><th>狀態</th><th>樣本數</th><th>年化波動</th><th>單週 VaR 95% 損失</th><th>單週 ES 95% 損失</th></tr></thead><tbody><tr v-for="(r,k) in performanceAttribution.portfolio_risk.risk_windows || {}" :key="k"><td>{{ k }} 週</td><td>{{ r.status }}</td><td>{{ r.observations ?? r.available ?? '—' }}</td><td>{{ performancePct(r.annualized_vol_pct) }}</td><td>{{ performancePct(r.tail?.var95_loss_pct) }}</td><td>{{ performancePct(r.tail?.es95_loss_pct) }}</td></tr></tbody></table></div>
+<div class="research-table-scroll"><table class="risk-data-table"><thead><tr><th>窗口</th><th>狀態</th><th>樣本數</th><th>年化波動</th><th>單週 VaR 95% 損失</th><th>單週 ES 95% 損失</th></tr></thead><tbody><tr v-for="(r,k) in performanceAttribution.portfolio_risk.risk_windows || {}" :key="k"><td>{{ k }} 週</td><td>{{ r.status }}</td><td>{{ r.observations ?? r.available ?? '—' }}</td><td>{{ riskUnsignedPct(r.annualized_vol_pct) }}</td><td>{{ riskUnsignedPct(r.tail?.var95_loss_pct) }}</td><td>{{ riskUnsignedPct(r.tail?.es95_loss_pct) }}</td></tr></tbody></table></div>
 <details class="text-xs" v-for="(r,k) in performanceAttribution.portfolio_risk.risk_windows || {}" :key="k" :open="k==='52'">
-                                    <summary>{{ k }} 週｜{{ r.status }}｜年化波動 {{ performancePct(r.annualized_vol_pct) }}｜樣本 {{ r.observations ?? r.available ?? 0 }}</summary>
+                                    <summary>{{ k }} 週｜{{ r.status }}｜年化波動 {{ riskUnsignedPct(r.annualized_vol_pct) }}｜樣本 {{ r.observations ?? r.available ?? 0 }}</summary>
                                     <template v-if="r.status==='RESEARCH_ONLY'">
                                         <div>{{ r.start }} ～ {{ r.end }}｜分散化比率 {{ r.diversification_ratio.toFixed(3) }}｜核對 {{ r.identity_error_pp.toExponential(2) }} pp</div>
-                                        <div v-if="r.tail">歷史單週 95% VaR 損失 {{ performancePct(r.tail.var95_loss_pct) }}｜ES {{ performancePct(r.tail.es95_loss_pct) }}｜有效尾部樣本 {{ r.tail.effective_tail_observations.toFixed(2) }}</div>
+                                        <div v-if="r.tail">歷史單週 95% VaR 損失 {{ riskUnsignedPct(r.tail.var95_loss_pct) }}｜ES {{ riskUnsignedPct(r.tail.es95_loss_pct) }}｜有效尾部樣本 {{ r.tail.effective_tail_observations.toFixed(2) }}</div>
                                         <div v-if="r.warnings.length" class="text-amber-300">{{ r.warnings.join('｜') }}</div>
-                                        <div class="overflow-x-auto"><table class="w-full text-xs text-right"><thead><tr><th class="text-left">資產</th><th>權重</th><th>單獨波動</th><th>邊際 pp / 1pp</th><th>成分 pp</th><th>風險占比</th><th>ES 成分 pp</th></tr></thead><tbody><tr v-for="s in r.rows" :key="s.ticker"><td class="text-left">{{ s.ticker==='__TWD_CASH__' ? 'TWD 現金' : s.ticker }}</td><td>{{ performancePct(s.weight_pct) }}</td><td>{{ performancePct(s.standalone_ann_vol_pct) }}</td><td>{{ s.marginal_vol_pp_per_1pp_weight.toFixed(4) }}</td><td>{{ s.component_ann_vol_pp.toFixed(3) }}</td><td>{{ performancePct(s.risk_share_pct) }}</td><td>{{ s.es95_component_loss_pp?.toFixed(3) ?? '—' }}</td></tr></tbody></table></div>
+                                        <div v-for="chart in [riskContributionChart(r.rows)]" :key="'contrib-'+k" class="risk-contribution-chart">
+<div class="risk-chart-head"><div><h5>資產權重與波動風險貢獻</h5><p>依絕對風險占比排序｜顯示 {{ chart.shown }}/{{ chart.total }} 個有數值資產<span v-if="chart.omitted">｜缺值 {{ chart.omitted }}</span>｜完整資產見下表</p></div><div class="risk-chart-legend"><span><i class="risk-weight-color"></i>權重</span><span><i class="risk-share-color"></i>風險占比</span></div></div>
+<div v-if="chart.rows.length" class="risk-chart-scale" aria-label="共同百分比尺度"><span>{{ riskUnsignedPct(chart.lo) }}</span><span>{{ riskUnsignedPct(chart.hi) }}</span></div>
+<div v-for="item in chart.rows" :key="item.ticker" class="risk-chart-row">
+<strong class="risk-chart-asset">{{ item.ticker==='__TWD_CASH__'?'TWD 現金':item.ticker }}</strong>
+<div class="risk-chart-bars">
+<div class="risk-chart-track" :aria-label="'權重 '+riskUnsignedPct(item.weight)"><span class="risk-chart-zero" :style="{left:chart.zero}"></span><span v-if="item.weightBar" class="risk-chart-fill risk-weight-color" :style="item.weightBar"></span></div>
+<div class="risk-chart-track" :aria-label="'風險占比 '+performancePct(item.share)"><span class="risk-chart-zero" :style="{left:chart.zero}"></span><span v-if="item.shareBar" class="risk-chart-fill risk-share-color" :class="{'risk-chart-negative':item.share<0}" :style="item.shareBar"></span></div>
+</div>
+<div class="risk-chart-values"><span>{{ riskUnsignedPct(item.weight) }}</span><span>{{ performancePct(item.share) }}</span></div>
+</div>
+<p v-if="!chart.rows.length" class="text-xs">無可比較的權重或風險占比。</p>
+<p class="risk-chart-note">兩組長條共用百分比尺度與零線；負風險貢獻保留負號，可能反映分散效果；不將負值取絕對值或將超過100%的占比截斷。</p>
+</div>
+<div class="overflow-x-auto"><table class="w-full text-xs text-right"><thead><tr><th class="text-left">資產</th><th>權重</th><th>單獨波動</th><th>邊際 pp / 1pp</th><th>成分 pp</th><th>風險占比</th><th>ES 成分 pp</th></tr></thead><tbody><tr v-for="s in r.rows" :key="s.ticker"><td class="text-left">{{ s.ticker==='__TWD_CASH__' ? 'TWD 現金' : s.ticker }}</td><td>{{ performancePct(s.weight_pct) }}</td><td>{{ riskUnsignedPct(s.standalone_ann_vol_pct) }}</td><td>{{ s.marginal_vol_pp_per_1pp_weight.toFixed(4) }}</td><td>{{ s.component_ann_vol_pp.toFixed(3) }}</td><td>{{ performancePct(s.risk_share_pct) }}</td><td>{{ s.es95_component_loss_pp?.toFixed(3) ?? '—' }}</td></tr></tbody></table></div>
                                         <div v-for="g in r.groups" :key="g.bucket">{{ g.bucket }}｜權重 {{ performancePct(g.weight_pct) }}｜波動成分 {{ g.component_ann_vol_pp.toFixed(3) }} pp｜風險占比 {{ performancePct(g.risk_share_pct) }}</div>
                                     </template><div v-else>{{ r.reason || '共同連續樣本不足；不填補缺價' }}</div>
                                 </details>
@@ -1447,7 +1461,7 @@
                                                 <strong>{{ {full:'完整基準配對',bf_matched:'BF 同樣本風險歸因',screen_pass:'品質篩選敏感度'}[key] }}｜{{ performanceAttribution.active_risk_attribution[name][key].status }}</strong>
                                                 <div>{{ performanceAttribution.active_risk_attribution[name][key].sample_start || '—' }} ～ {{ performanceAttribution.active_risk_attribution[name][key].sample_end || '—' }}｜n={{ performanceAttribution.active_risk_attribution[name][key].sample_count }}（最低26）｜非連續處 {{ performanceAttribution.active_risk_attribution[name][key].gap_count }}</div>
                                                 <div class="grid grid-cols-2 md:grid-cols-4 gap-2 my-2">
-                                                    <div>年化 TE <strong>{{ performancePct(performanceAttribution.active_risk_attribution[name][key].tracking_error_annual_pct) }}</strong></div>
+                                                    <div>年化 TE <strong>{{ riskUnsignedPct(performanceAttribution.active_risk_attribution[name][key].tracking_error_annual_pct) }}</strong></div>
                                                     <div>IR <strong>{{ performanceAttribution.active_risk_attribution[name][key].information_ratio?.toFixed(3) ?? '—' }}</strong></div>
                                                     <div>週均主動 <strong>{{ performanceAttribution.active_risk_attribution[name][key].mean_active_weekly_pp?.toFixed(3) ?? '—' }} pp</strong></div>
                                                     <div>算術年化主動 <strong>{{ performanceAttribution.active_risk_attribution[name][key].arithmetic_active_annual_pp?.toFixed(3) ?? '—' }} pp</strong></div>
@@ -1509,10 +1523,10 @@
 <template v-if="performanceAttribution?.portfolio_risk?.currency_risk">
                             <div class="text-xs">{{ performanceAttribution.portfolio_risk.currency_risk.status }}</div>
                             <details class="text-xs" v-for="(r,k) in performanceAttribution.portfolio_risk.currency_risk.windows || {}" :key="k" :open="k==='52'">
-                                <summary>{{ k }} 週｜{{ r.status }}｜台幣年化波動 {{ performancePct(r.annualized_vol_pct) }}｜剔除換算匯率波動 {{ performancePct(r.currency_neutral_ann_vol_pct) }}</summary>
+                                <summary>{{ k }} 週｜{{ r.status }}｜台幣年化波動 {{ riskUnsignedPct(r.annualized_vol_pct) }}｜剔除換算匯率波動 {{ riskUnsignedPct(r.currency_neutral_ann_vol_pct) }}</summary>
                                 <template v-if="r.status==='RESEARCH_ONLY'">
                                     <div>{{ r.start }} ～ {{ r.end }}｜美元計價 {{ performancePct(r.usd_weight_pct) }}｜USD/TWD +1% 純換算 NT$ {{ formatNumber(r.fx_only_1pct_pnl_twd) }}</div>
-                                    <div v-for="s in r.rows" :key="s.component">{{ s.component }}｜單獨波動 {{ performancePct(s.standalone_ann_vol_pct) }}｜成分 {{ s.component_ann_vol_pp.toFixed(3) }} pp｜占比 {{ performancePct(s.risk_share_pct) }}</div>
+                                    <div v-for="s in r.rows" :key="s.component">{{ s.component }}｜單獨波動 {{ riskUnsignedPct(s.standalone_ann_vol_pct) }}｜成分 {{ s.component_ann_vol_pp.toFixed(3) }} pp｜占比 {{ performancePct(s.risk_share_pct) }}</div>
                                     <div>Euler 核對 {{ r.identity_error_pp.toExponential(2) }} pp</div>
                                     <details><summary>逐檔匯率與交互風險</summary><div v-for="s in r.assets" :key="s.ticker">{{ s.ticker }}｜{{ s.currency }}｜匯率 {{ s.fx_component_ann_vol_pp.toFixed(3) }} pp｜交互 {{ s.interaction_component_ann_vol_pp.toFixed(3) }} pp</div></details>
                                 </template><div v-else>{{ r.reason || '共同樣本不足' }}</div>
@@ -9081,7 +9095,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v122"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
