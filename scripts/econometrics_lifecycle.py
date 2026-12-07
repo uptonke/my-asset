@@ -10,12 +10,13 @@ from econometrics_prospective_economic import dateplus,valid
 from econometrics_panel_oos import MODELS
 from econometrics_panel_factor import HORIZONS,compound
 from econometrics_shadow_optimizer import inputs,collect_fits,build_shadow,RISK_NAMES,RETURN_NAMES,MIN_ASSETS
+from econometrics_shadow_followups import synchronization,sensitivity
 
 ROOT=Path(__file__).resolve().parents[1]
 POLICY=ROOT/"config"/"econometrics_lifecycle.json"
 REFERENCE=ROOT/"data"/"optimizer"/"skfolio_sandbox_latest.json"
 PRIOR=ROOT/"data"/"optimizer"/"expected_return_model_latest.json"
-VERSIONS=("1.6.1","1.6.2","1.6.3","1.6.4","1.6.5","1.6.6","1.6.7")
+VERSIONS=("1.6.1","1.6.2","1.6.3","1.6.4","1.6.5","1.6.6","1.6.7","1.6.8","1.6.9","1.6.10")
 POLICY_VERSION="ECON_LIFECYCLE_V1"
 DEFAULT={"version":POLICY_VERSION,"shadow_enabled":True,"review_request":None}
 def finite(v):return isinstance(v,(int,float)) and not isinstance(v,bool) and math.isfinite(v)
@@ -171,10 +172,17 @@ def build(report,policy,reference,*,run_shadow=False,fits=None):
             "1.6.4":"RESEARCH_ONLY","1.6.5":review["status"],
             "1.6.6":"SHADOW_ONLY" if shadow and shadow["risk_matrices"] else "BLOCKED",
             "1.6.7":"SHADOW_ONLY" if shadow and shadow["inputs"]["return_vectors"] and shadow["risk_matrices"] else "BLOCKED"}
+    comparison=reference_comparison(shadow,reference,report["panel"]["observed_at"])
+    sync=synchronization(report,shadow,reference,comparison)
+    sens=sensitivity(shadow)
+    diagnostics=shadow["solver_diagnostics"] if shadow else {}
+    phases.update({"1.6.8":("RESEARCH_ONLY" if all(x["status"]=="CERTIFIED" for x in diagnostics.values()) else "PARTIAL") if diagnostics else "NOT_ATTEMPTED",
+                   "1.6.9":sync["status"],"1.6.10":sens["status"]})
     return {"version":"1.6",**FLAGS,"status":"PARTIAL","production_status":"BLOCKED","phases":phases,
+            "reference_sync":sync,"shadow_sensitivity":sens,
             "policy":policy,"policy_sha256":digest(policy),"registry":reg,"promotion_gate":gate,"shadow":shadow,
             "monitoring":monitor,"review":review,"reference_evidence":reference,
-            "reference_comparison":reference_comparison(shadow,reference,report["panel"]["observed_at"]),
+            "reference_comparison":comparison,
             "official_expected_return":{"status":"BLOCKED","existing_model":reference["expected_return"],"absolute_return_export":False},
             "optimizer_integration":{"status":"BLOCKED","production_input_changed":False},
             "notes":["Private registry for four covariance and three frozen panel return candidates; legacy time-series, VaR and other research models are not registered for promotion.",

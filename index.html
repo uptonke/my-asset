@@ -2043,6 +2043,23 @@
 <div class="text-xs">現有系統比較：{{ l.reference_comparison.status }}｜{{ l.reference_comparison.reason || '—' }}｜正式絕對預測 {{ l.official_expected_return.status }}</div>
 <div v-for="r in l.reference_comparison.rows" :key="r.name" class="text-xs">{{ r.name }}｜重疊原權重 {{ (100*r.matched_original_weight).toFixed(2) }}%｜{{ r.status }}<div v-for="(v,k) in r.volatility_4w_by_risk_model" :key="k">{{ k }}｜同模型4週波動 {{ (100*v).toFixed(3) }}%</div></div>
 </details>
+<details open><summary>1.6.8｜Shadow Solver Diagnostics｜{{ l.phases['1.6.8'] }}</summary>
+<p class="text-xs">凸目標一階線性規劃 gap ≤ 1e-7；原限制不變。備援為買賣拆分變數；不以成功旗標單獨判定。</p>
+<div v-for="(d,k) in (l.shadow?.solver_diagnostics || {})" :key="k" class="text-xs">
+<details><summary>{{ k }}｜{{ d.status }}｜{{ d.selected || d.reason }}｜最小特徵值 {{ d.min_eigenvalue?.toExponential(3) ?? '—' }}｜條件數 {{ d.condition_number?.toExponential(3) ?? '—' }}</summary>
+<div v-for="a in d.attempts" :key="a.method">{{ a.method }}｜{{ a.reason }}｜flag {{ a.solver_code }}｜gap {{ a.linearized_gap?.toExponential(3) ?? '—' }}｜目標 {{ a.objective?.toFixed(8) ?? '—' }} vs 等權 {{ a.baseline_objective.toFixed(8) }}｜sum error {{ a.weight_sum_error?.toExponential(2) ?? '—' }}｜bound {{ a.bound_violation?.toExponential(2) ?? '—' }}｜turn {{ a.turnover_violation?.toExponential(2) ?? '—' }}</div></details></div>
+</details>
+<details v-if="l.reference_sync" open><summary>1.6.9｜Reference Snapshot Synchronization｜{{ l.reference_sync.status }}</summary>
+<div class="text-xs">舊系統 {{ l.reference_sync.legacy_status }}｜樣本截止 {{ l.reference_sync.legacy_sample_end || '—' }}｜落後 {{ l.reference_sync.legacy_age_days ?? '—' }} 日｜{{ l.reference_sync.legacy_reason || '—' }}</div>
+<div v-if="l.reference_sync.refresh_required" class="text-xs">舊快照需刷新：先執行 Optimizer Lab / all_optimizer_outputs，再重建私有報告。不得改標日期。</div>
+<div class="text-xs">同週核證 NAV 股票子組合 {{ l.reference_sync.capture.status }}｜原 NAV 覆蓋 {{ l.reference_sync.capture.matched_nav_fraction==null?'—':(100*l.reference_sync.capture.matched_nav_fraction).toFixed(2)+'%' }}｜{{ l.reference_sync.capture.reason || '—' }}｜{{ l.reference_sync.capture.available_at || '—' }}</div>
+<div v-for="(v,k) in l.reference_sync.capture.volatility_4w_by_risk_model" :key="k" class="text-xs">{{ k }}｜同尺度波動 {{ (100*v).toFixed(3) }}%</div>
+</details>
+<details v-if="l.shadow_sensitivity" open><summary>1.6.10｜Shadow Sensitivity &amp; Cross-risk Robustness｜{{ l.shadow_sensitivity.status }}</summary>
+<p class="text-xs">EWMA 固定；風險厭惡 1/3/6、預測橫斷面差異 0/0.5/1/1.5 倍；非信賴區間，不選優勝模型。</p>
+<div v-for="r in l.shadow_sensitivity.cross_risk" :key="r.model" class="text-xs">{{ r.model }}｜有效 {{ r.valid }}/{{ r.expected }}｜跨風險模型最大單向差 {{ r.max_pairwise_one_way==null?'—':(100*r.max_pairwise_one_way).toFixed(2)+'%' }}｜最大單資產差 {{ r.max_asset_weight_range==null?'—':(100*r.max_asset_weight_range).toFixed(2)+' pp' }}</div>
+<div v-for="r in l.shadow_sensitivity.scenarios" :key="r.model+r.scenario" class="text-xs">{{ r.model }}｜{{ r.scenario }}｜{{ r.status }}｜相對原配置換手 {{ r.turnover_vs_original==null?'—':(100*r.turnover_vs_original).toFixed(2)+'%' }}｜EWMA波動 {{ r.ewma_volatility_4w==null?'—':(100*r.ewma_volatility_4w).toFixed(3)+'%' }}｜原模型扣費代理 {{ r.net_return_proxy_4w_original_model==null?'—':(100*r.net_return_proxy_4w_original_model).toFixed(3)+'%' }}</div>
+</details>
 <details><summary>1.6.4｜Model Monitoring &amp; Drift</summary>
 <p class="text-xs">78週 vs 26週輸入分布；前瞻1週相對MSE需要26個連續成熟起點。</p>
 <div v-for="r in l.monitoring.input_distribution" :key="r.asset_id" class="text-xs">{{ r.asset_id }}｜{{ r.status }}｜均值位移 {{ r.mean_shift_sd?.toFixed(3) ?? '—' }} SD｜波動比 {{ r.volatility_ratio?.toFixed(3) ?? '—' }}</div>

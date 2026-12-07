@@ -10850,7 +10850,9 @@
         "reference_comparison",
         "official_expected_return",
         "optimizer_integration",
-        "notes"
+        "notes",
+        "reference_sync",
+        "shadow_sensitivity"
       ],
       "additionalProperties": false,
       "properties": {
@@ -10884,7 +10886,10 @@
             "1.6.4",
             "1.6.5",
             "1.6.6",
-            "1.6.7"
+            "1.6.7",
+            "1.6.8",
+            "1.6.9",
+            "1.6.10"
           ],
           "additionalProperties": false,
           "properties": {
@@ -10924,6 +10929,27 @@
               "enum": [
                 "BLOCKED",
                 "SHADOW_ONLY"
+              ]
+            },
+            "1.6.8": {
+              "enum": [
+                "RESEARCH_ONLY",
+                "PARTIAL",
+                "NOT_ATTEMPTED"
+              ]
+            },
+            "1.6.9": {
+              "enum": [
+                "UNAVAILABLE",
+                "PARTIAL",
+                "RESEARCH_ONLY"
+              ]
+            },
+            "1.6.10": {
+              "enum": [
+                "INSUFFICIENT_DATA",
+                "PARTIAL",
+                "RESEARCH_ONLY"
               ]
             }
           }
@@ -11114,7 +11140,8 @@
                 "fallback_assets",
                 "portfolios",
                 "settings",
-                "notes"
+                "notes",
+                "solver_diagnostics"
               ],
               "additionalProperties": false,
               "properties": {
@@ -11425,6 +11452,130 @@
                   "type": "array",
                   "items": {
                     "type": "string"
+                  }
+                },
+                "solver_diagnostics": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "required": [
+                      "status",
+                      "reason",
+                      "condition_number",
+                      "min_eigenvalue",
+                      "attempts",
+                      "selected"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "status": {
+                        "enum": [
+                          "CERTIFIED",
+                          "SOLVER_BLOCKED"
+                        ]
+                      },
+                      "reason": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "condition_number": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "min_eigenvalue": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "attempts": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "method",
+                            "solver_success",
+                            "solver_code",
+                            "iterations",
+                            "reason",
+                            "objective",
+                            "baseline_objective",
+                            "weight_sum_error",
+                            "bound_violation",
+                            "turnover_violation",
+                            "linearized_gap"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "method": {
+                              "enum": [
+                                "ABSOLUTE_AUX_SLSQP",
+                                "BUY_SELL_SPLIT_SLSQP"
+                              ]
+                            },
+                            "solver_success": {
+                              "type": "boolean"
+                            },
+                            "solver_code": {
+                              "type": "integer"
+                            },
+                            "iterations": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "reason": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "objective": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "baseline_objective": {
+                              "type": "number"
+                            },
+                            "weight_sum_error": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "bound_violation": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "turnover_violation": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "linearized_gap": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "selected": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
                   }
                 }
               }
@@ -11932,6 +12083,429 @@
           "type": "array",
           "items": {
             "type": "string"
+          }
+        },
+        "reference_sync": {
+          "type": "object",
+          "required": [
+            "version",
+            "status",
+            "origin",
+            "legacy_status",
+            "legacy_reason",
+            "legacy_sample_end",
+            "legacy_age_days",
+            "legacy_generated_at",
+            "legacy_snapshot_id",
+            "refresh_required",
+            "capture",
+            "notes"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "const": "1.6.9"
+            },
+            "status": {
+              "enum": [
+                "UNAVAILABLE",
+                "PARTIAL",
+                "RESEARCH_ONLY"
+              ]
+            },
+            "origin": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "legacy_status": {
+              "type": "string"
+            },
+            "legacy_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "legacy_sample_end": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "legacy_age_days": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "legacy_generated_at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "legacy_snapshot_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "refresh_required": {
+              "type": "boolean"
+            },
+            "capture": {
+              "type": "object",
+              "required": [
+                "status",
+                "reason",
+                "available_at",
+                "matched_nav_fraction",
+                "weights",
+                "evidence_sha256",
+                "volatility_4w_by_risk_model",
+                "gross_return_4w_by_model",
+                "turnover_vs_shadow"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "status": {
+                  "enum": [
+                    "UNAVAILABLE",
+                    "INSUFFICIENT_OVERLAP",
+                    "SLEEVE_ONLY"
+                  ]
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "available_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "matched_nav_fraction": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "weights": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      }
+                    }
+                  ]
+                },
+                "evidence_sha256": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "volatility_4w_by_risk_model": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "number"
+                  }
+                },
+                "gross_return_4w_by_model": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "number"
+                  }
+                },
+                "turnover_vs_shadow": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "shadow_sensitivity": {
+          "type": "object",
+          "required": [
+            "version",
+            "status",
+            "scenarios",
+            "cross_risk",
+            "notes"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "const": "1.6.10"
+            },
+            "status": {
+              "enum": [
+                "INSUFFICIENT_DATA",
+                "PARTIAL",
+                "RESEARCH_ONLY"
+              ]
+            },
+            "scenarios": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "model",
+                  "scenario",
+                  "risk_aversion",
+                  "forecast_spread_scale",
+                  "status",
+                  "diagnostic",
+                  "weights",
+                  "turnover_vs_original",
+                  "turnover_vs_equal_weight",
+                  "ewma_volatility_4w",
+                  "net_return_proxy_4w_original_model"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "model": {
+                    "type": "string"
+                  },
+                  "scenario": {
+                    "type": "string"
+                  },
+                  "risk_aversion": {
+                    "type": "number"
+                  },
+                  "forecast_spread_scale": {
+                    "type": "number"
+                  },
+                  "status": {
+                    "enum": [
+                      "SHADOW_ONLY",
+                      "SOLVER_BLOCKED"
+                    ]
+                  },
+                  "diagnostic": {
+                    "type": "object",
+                    "required": [
+                      "status",
+                      "reason",
+                      "condition_number",
+                      "min_eigenvalue",
+                      "attempts",
+                      "selected"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "status": {
+                        "enum": [
+                          "CERTIFIED",
+                          "SOLVER_BLOCKED"
+                        ]
+                      },
+                      "reason": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "condition_number": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "min_eigenvalue": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "attempts": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "method",
+                            "solver_success",
+                            "solver_code",
+                            "iterations",
+                            "reason",
+                            "objective",
+                            "baseline_objective",
+                            "weight_sum_error",
+                            "bound_violation",
+                            "turnover_violation",
+                            "linearized_gap"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "method": {
+                              "enum": [
+                                "ABSOLUTE_AUX_SLSQP",
+                                "BUY_SELL_SPLIT_SLSQP"
+                              ]
+                            },
+                            "solver_success": {
+                              "type": "boolean"
+                            },
+                            "solver_code": {
+                              "type": "integer"
+                            },
+                            "iterations": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "reason": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "objective": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "baseline_objective": {
+                              "type": "number"
+                            },
+                            "weight_sum_error": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "bound_violation": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "turnover_violation": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "linearized_gap": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "selected": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  },
+                  "weights": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    ]
+                  },
+                  "turnover_vs_original": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "turnover_vs_equal_weight": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "ewma_volatility_4w": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "net_return_proxy_4w_original_model": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "cross_risk": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "model",
+                  "valid",
+                  "expected",
+                  "max_pairwise_one_way",
+                  "max_asset_weight_range"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "model": {
+                    "type": "string"
+                  },
+                  "valid": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "expected": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "max_pairwise_one_way": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "max_asset_weight_range": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         }
       }
