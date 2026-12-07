@@ -281,7 +281,11 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertIsNotNone(chart)
         self.assertEqual(chart["v-for"], "chart in [riskContributionChart(r.rows)]")
         self.assertIn("performancePct(item.share)", str(chart))
-        self.assertIn("item.share<0", str(chart))
+        # Check the parsed Vue binding, not HTML serialization (which escapes "<").
+        share_bar = chart.select_one(".risk-chart-fill.risk-share-color")
+        self.assertIsNotNone(share_bar)
+        self.assertEqual(share_bar[":class"], "{'risk-chart-negative':item.share<0}")
+        self.assertEqual(share_bar[":style"], "item.shareBar")
         self.assertEqual(len(chart.find_all("span", class_="risk-chart-zero")), 2)
         self.assertIn("完整資產見下表", str(chart))
         css = (ROOT / "assets/css/97-risk-workspace.css").read_text(encoding="utf-8")
