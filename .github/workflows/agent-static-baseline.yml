@@ -1,0 +1,35 @@
+name: Agent Static Baseline
+on:
+  pull_request:
+    paths:
+      - 'assets/js/src/app.bundle.source.js'
+      - 'assets/js/app.bundle.js'
+      - 'scripts/audit_agent_baseline.py'
+      - 'tests/test_agent_architecture_baseline.py'
+      - 'docs/AI_AGENT_ARCHITECTURE_AUDIT.md'
+      - '.github/workflows/agent-static-baseline.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'assets/js/src/app.bundle.source.js'
+      - 'assets/js/app.bundle.js'
+      - 'scripts/audit_agent_baseline.py'
+      - 'tests/test_agent_architecture_baseline.py'
+      - 'docs/AI_AGENT_ARCHITECTURE_AUDIT.md'
+      - '.github/workflows/agent-static-baseline.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest discover -s tests -p test_agent_architecture_baseline.py
+      - run: python scripts/audit_agent_baseline.py
