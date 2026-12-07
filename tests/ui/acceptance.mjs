@@ -133,10 +133,25 @@ try{
    assert.equal(await page.locator('.terminal-content > section:visible').count(),1);
   }
   if(label==='desktop'){
-   for(const [id,value] of [['terminal-fx','33.25'],['terminal-buffer','7'],['terminal-sheet','https://docs.google.com/spreadsheets/d/synthetic-test/edit']]){
-    await page.locator('#'+id).fill(value);await page.locator('#'+id).press('Tab');
+   // Exercise each real change event and wait for its debounced cloud write before
+   // editing the next field. This avoids racing the app's asynchronous save queue.
+   const settingsCases=[['terminal-fx','33.25','exchangeRate',33.25],['terminal-buffer','7','liquidityBufferRatio',7],['terminal-sheet','https://docs.google.com/spreadsheets/d/synthetic-test/edit','sheetUrl','https://docs.google.com/spreadsheets/d/synthetic-test/edit']];
+   for(const [id,value,key,expected] of settingsCases){
+    const field=page.locator('#'+id);
+    await field.focus();
+    await field.fill(value);
+    await field.blur(); // native change on commit; no synthetic direct store mutation
+    try{
+     await page.waitForFunction(({key,expected})=>JSON.parse(localStorage.getItem('ui-mock-settings')||'{}')[key]===expected,{key,expected});
+     assert.equal(await field.inputValue(),value);
+    }catch(error){
+     console.error('Synthetic settings commit failed',id,await field.inputValue(),await page.evaluate(()=>JSON.parse(localStorage.getItem('ui-mock-settings')||'{}')));
+     await page.screenshot({path:path.join(out,label+'-settings-failure.png')});
+     throw error;
+    }
    }
-   await page.waitForFunction(()=>{const s=JSON.parse(localStorage.getItem('ui-mock-settings')||'{}');return s.exchangeRate===33.25&&s.liquidityBufferRatio===7&&s.sheetUrl?.includes('synthetic-test')});
+   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('ui-mock-settings')||'{}'));
+   for(const [, ,key,expected] of settingsCases)assert.equal(saved[key],expected);
    await page.reload();
    await page.getByText('系統初始化中（Supabase 同步中）...',{exact:true}).waitFor({state:'hidden'});
    for(const [id,value] of [['terminal-fx','33.25'],['terminal-buffer','7'],['terminal-sheet','https://docs.google.com/spreadsheets/d/synthetic-test/edit']])assert.equal(await page.locator('#'+id).inputValue(),value);

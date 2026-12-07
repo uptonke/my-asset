@@ -242,8 +242,8 @@ a.deepEqual(terminalAxis(null,1),[]);
         shell = self.dom.find(id="app")
         self.assertIn("terminal-bbg", shell["class"])
         codes = [n.get_text(strip=True) for n in shell.select(".terminal-function-code")]
-        self.assertEqual(codes, ["PORT", "PERF", "RISK", "ALOC", "ATTR", "AUDT",
-                                 "MON", "HOLD", "MKT", "RCTL", "OPT", "LEDG"])
+        self.assertEqual(codes, ["PORT", "HOLD", "MON", "LEDG", "PERF", "ATTR",
+                                 "RISK", "RCTL", "MKT", "ECON", "OPT", "ALOC", "AUDT"])
         self.assertIn("--workbench-accent:#d9ad57", self.css)
         self.assertIn("--terminal-bg-0:#070b13", self.css)
         self.assertIn("--terminal-bg-1:#0f1829", self.css)
