@@ -1,38 +1,5 @@
-/* Scoped workspace presentation; no model or approval changes. */
-#app.terminal-bbg #research-allocation .ws-overview {display:grid;gap:10px;min-width:0;padding:14px;border:1px solid #293548;border-radius:10px;background:#0f1829}
-#app.terminal-bbg #research-allocation .ws-head {display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px}
-#app.terminal-bbg #research-allocation .ws-head h3,#app.terminal-bbg #research-allocation .ws-block h4 {font-size:16px;color:#e6edf7;margin:0;font-weight:700}
-#app.terminal-bbg #research-allocation .ws-head p,#app.terminal-bbg #research-allocation .ws-note,#app.terminal-bbg #research-allocation .ws-overview small {font-size:12px;color:#b4c0d2;line-height:1.5}
-#app.terminal-bbg #research-allocation .ws-version {color:#d9ad57;font-size:11px;white-space:nowrap}
-#app.terminal-bbg #research-allocation .ws-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-#app.terminal-bbg #research-allocation .ws-two {grid-template-columns:repeat(2,minmax(0,1fr))}
-#app.terminal-bbg #research-allocation .ws-card {display:flex;flex-direction:column;gap:5px;min-width:0;padding:10px 12px;border:1px solid #293548;border-radius:7px;background:#111b2b;overflow-wrap:anywhere}
-#app.terminal-bbg #research-allocation .ws-card>span {font-size:12px;color:#d9ad57}
-#app.terminal-bbg #research-allocation .ws-card>strong {font-size:18px;line-height:1.35;color:#e6edf7;font-variant-numeric:tabular-nums}
-#app.terminal-bbg #research-allocation .ws-overview .port-status-review {color:#e8b763!important}
-#app.terminal-bbg #research-allocation .ws-overview .port-status-neutral {color:#b4c0d2!important}
-#app.terminal-bbg #research-allocation .ws-block {display:grid;gap:7px;min-width:0;padding-top:9px;border-top:1px solid #293548}
-#app.terminal-bbg #research-allocation .ws-nav {display:flex;flex-wrap:wrap;gap:6px}
-#app.terminal-bbg #research-allocation .ws-nav button {flex:1 1 auto;min-height:34px;border:1px solid #40516a;border-radius:6px;color:#d9ad57;background:#162033;padding:5px 10px;font-size:12px}
-#app.terminal-bbg #research-allocation .ws-overview :is(button,input,select,summary):focus-visible {outline:2px solid #d9ad57;outline-offset:2px}
-#app.terminal-bbg #research-allocation .ws-scroll {overflow-x:auto;max-width:100%;min-width:0}
-#app.terminal-bbg #research-allocation .ws-table {border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
-#app.terminal-bbg #research-allocation .ws-table :is(th,td) {padding:7px 9px;border-bottom:1px solid #293548;text-align:right}
-#app.terminal-bbg #research-allocation .ws-table :is(th,td):first-child {text-align:left}
-#app.terminal-bbg #research-allocation .ws-table th {color:#b4c0d2;font-weight:600;background:#111b2b}
-#app.terminal-bbg #research-allocation .ws-table td {color:#e6edf7}
-#app.terminal-bbg #research-allocation .ws-bar {position:relative;min-width:96px;height:7px;border-radius:3px;background:#293548}
-#app.terminal-bbg #research-allocation .ws-bar::before {content:'';position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:#aebbd0;z-index:1}
-#app.terminal-bbg #research-allocation .ws-bar i {position:absolute;top:0;bottom:0;border-radius:2px;background:#73c8ff}
-#app.terminal-bbg #research-allocation .ws-bar .ws-gold {background:#d9ad57}
-#app.terminal-bbg #research-allocation .ws-bar .ws-green {background:#4ade80}
-#app.terminal-bbg #research-allocation .ws-legend {display:flex;flex-wrap:wrap;gap:8px;color:#b4c0d2;font-size:12px}
-#app.terminal-bbg #research-allocation .ws-overview progress {width:100%;height:6px;accent-color:#d9ad57}
-#app.terminal-bbg #research-allocation .ws-controls {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-#app.terminal-bbg #research-allocation .ws-controls label {font-size:12px;color:#b4c0d2}
-#app.terminal-bbg #research-allocation .ws-controls :is(input,select) {min-height:34px;max-width:100%;padding:5px 8px;border:1px solid #40516a;border-radius:5px;color:#e6edf7;background:#111b2b;font-size:12px}
-#app.terminal-bbg #research-allocation .ws-empty {color:#b4c0d2;font-size:12px;padding:8px 0}
-#app.terminal-bbg #research-allocation .ws-overview details>summary {cursor:pointer;color:#d9ad57}
+/* Workspace-specific styles; shared primitives in 94-ui-consistency.css. */
+
 #app.terminal-bbg #research-allocation #policy-console-v47 .ws-editor-guide {color:#d9ad57;font-size:12px;padding:8px 10px;border-left:2px solid #d9ad57;background:#111b2b}
 #app.terminal-bbg #research-allocation #policy-console-v47 .policy-actions {gap:8px}
 #app.terminal-bbg #research-allocation #policy-console-v47 .policy-draft,#app.terminal-bbg #research-allocation #policy-console-v47 .policy-preview {padding:12px;border:1px solid #40516a;border-radius:8px}

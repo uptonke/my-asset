@@ -1,0 +1,68 @@
+/* Scoped workspace presentation; no model or approval changes. */
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-overview {display:grid;gap:10px;min-width:0;padding:14px;border:1px solid #293548;border-radius:10px;background:#0f1829}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-head {display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-head h3,#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-block h4 {font-size:16px;color:#e6edf7;margin:0;font-weight:700}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-head p,#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-note,#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-overview small {font-size:12px;color:#b4c0d2;line-height:1.5}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-version {color:#d9ad57;font-size:11px;white-space:nowrap}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-two {grid-template-columns:repeat(2,minmax(0,1fr))}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-card {display:flex;flex-direction:column;gap:5px;min-width:0;padding:10px 12px;border:1px solid #293548;border-radius:7px;background:#111b2b;overflow-wrap:anywhere}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-card>span {font-size:12px;color:#d9ad57}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-card>strong {font-size:18px;line-height:1.35;color:#e6edf7;font-variant-numeric:tabular-nums}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-overview .port-status-review {color:#e8b763!important}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-overview .port-status-neutral {color:#b4c0d2!important}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-block {display:grid;gap:7px;min-width:0;padding-top:9px;border-top:1px solid #293548}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-nav {display:flex;flex-wrap:wrap;gap:6px}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-nav button {flex:1 1 auto;min-height:34px;border:1px solid #40516a;border-radius:6px;color:#d9ad57;background:#162033;padding:5px 10px;font-size:12px}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-overview :is(button,input,select,summary):focus-visible {outline:2px solid #d9ad57;outline-offset:2px}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-scroll {overflow-x:auto;max-width:100%;min-width:0}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-table {border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-table :is(th,td) {padding:7px 9px;border-bottom:1px solid #293548;text-align:right}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-table :is(th,td):first-child {text-align:left}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-table th {color:#b4c0d2;font-weight:600;background:#111b2b}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-table td {color:#e6edf7}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-bar {position:relative;min-width:96px;height:7px;border-radius:3px;background:#293548}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-bar::before {content:'';position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:#aebbd0;z-index:1}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-bar i {position:absolute;top:0;bottom:0;border-radius:2px;background:#73c8ff}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-bar .ws-gold {background:#d9ad57}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-bar .ws-green {background:#4ade80}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-legend {display:flex;flex-wrap:wrap;gap:8px;color:#b4c0d2;font-size:12px}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-overview progress {width:100%;height:6px;accent-color:#d9ad57}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-controls {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-controls label {font-size:12px;color:#b4c0d2}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-controls :is(input,select) {min-height:34px;max-width:100%;padding:5px 8px;border:1px solid #40516a;border-radius:5px;color:#e6edf7;background:#111b2b;font-size:12px}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-empty {color:#b4c0d2;font-size:12px;padding:8px 0}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-overview details>summary {cursor:pointer;color:#d9ad57}
+/* Terminal UI v4.6.7 — shared workspace primitives and cross-workspace refinements. */
+#app.terminal-bbg {--ui467-border:#293548;--ui467-accent:#d9ad57;--ui467-muted:#b4c0d2}
+#app.terminal-bbg .terminal-ui-version {font-size:10px;color:var(--ui467-muted);border:1px solid var(--ui467-border);padding:2px 5px;border-radius:4px;white-space:nowrap}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality,#portfolio-overview,#research-risk) .ui-axis {position:relative;height:22px;min-width:96px;margin:4px 2px 0;color:#9aa9bd;font-size:10px;font-variant-numeric:tabular-nums;font-weight:400}
+#app.terminal-bbg .ui-axis::before {content:'';position:absolute;left:0;right:0;top:0;border-top:1px solid var(--ui467-border)}
+#app.terminal-bbg .ui-axis span {position:absolute;top:4px;transform:translateX(-50%);white-space:nowrap;color:var(--ui467-muted);font-size:10px}
+#app.terminal-bbg .ui-axis span:first-child {transform:none}
+#app.terminal-bbg .ui-axis span:last-child {transform:translateX(-100%)}
+#app.terminal-bbg .ui-axis span::before {content:'';position:absolute;top:-4px;left:50%;height:3px;border-left:1px solid #64748b}
+#app.terminal-bbg .ui-axis span:first-child::before {left:0}
+#app.terminal-bbg .ui-axis span:last-child::before {left:100%}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-overview .ws-grid {gap:10px}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-overview .ws-card {box-sizing:border-box}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-overview .ws-table :is(th,td) {font-variant-numeric:tabular-nums}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-overview .ws-head p {margin:3px 0 0}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-overview .ws-block h4 {margin:0}
+#app.terminal-bbg #research-risk .risk-kpi-grid {gap:10px!important}
+#app.terminal-bbg #research-risk .risk-kpi-grid .risk-kpi {margin:0!important}
+#app.terminal-bbg #portfolio-overview .port-grid {gap:10px!important}
+#app.terminal-bbg .terminal-report-source time {font-variant-numeric:tabular-nums}
+#app.terminal-bbg .ui-version-details {max-width:100%;overflow-wrap:anywhere}
+#app.terminal-bbg .ui-version-details summary {cursor:pointer;color:#d9ad57}
+#app.terminal-bbg #research-quality .ws-snapshot.audt-legacy summary :is(strong,small) {color:#9aa9bd!important}
+#app.terminal-bbg #research-quality .ws-snapshot.audt-invalid summary :is(strong,small) {color:#f87171!important}
+#app.terminal-bbg #research-quality .ws-snapshot.audt-captured summary :is(strong,small) {color:#73c8ff!important}
+#app.terminal-bbg #research-quality .audt-month .ws-snapshot-grid {grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:5px}
+#app.terminal-bbg #research-quality .audt-month .ws-snapshot {padding:5px 7px}
+#app.terminal-bbg #research-quality .audt-severity {position:relative;overflow:visible}
+#app.terminal-bbg #research-quality .audt-threshold {position:absolute;top:-2px;bottom:-2px;width:1px;background:#e6edf7}
+#app.terminal-bbg #research-decision .attr-period-top {margin:2px 0}
+#app.terminal-bbg #research-allocation .aloc-alert {color:#e8b763!important}
+@media(max-width:760px){#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-overview {padding:10px} #app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-nav button {min-height:40px}}
+@media(max-width:520px){#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-overview .ws-grid {grid-template-columns:minmax(0,1fr)} #app.terminal-bbg #research-quality .audt-month .ws-snapshot-grid {grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}}
