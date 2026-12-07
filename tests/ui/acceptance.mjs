@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {createRequire} from 'node:module';
+const require=createRequire(path.join(process.env.UI_DEPS,'package.json'));
+const {chromium}=require('playwright');
+const root=path.resolve(process.env.UI_ROOT||'.'), out=path.resolve(process.env.UI_OUTPUT||'ui-results');
+fs.mkdirSync(out,{recursive:true});
+const deps=path.join(process.env.UI_DEPS,'node_modules');
+const origin='http://localhost:4173';
+const report={version:'v1.0',nav_as_of:'2026-01-10',generated_at:'2026-01-10T12:30:00Z',
+ pnl:{'1W':{status:'RESEARCH_ONLY',start:'2026-01-03',end:'2026-01-10',dietz_return_pct:2.5,actual_pnl_twd:250,external_flow_twd:0,unexplained_twd:0,rows:[]},'1M':{status:'RESEARCH_ONLY',dietz_return_pct:-1.25,actual_pnl_twd:-125,rows:[]}},
+ portfolio_policy_monitoring:{status:'DEVIATION_REVIEW',exposure_status:'CAPTURED_RESEARCH_ONLY',active_policy:{version_id:'synthetic-only'},rows:[{bucket:'cash',actual_pct:10,target_pct:5,risk_share_pct:-2,min_pct:0,max_pct:5,deviation_pp:5,band_status:'ABOVE_MAX',risk_minus_capital_pp:-12}]},
+ decision_attribution:{nav_bridge:{status:'RESEARCH_ONLY',approved:{status:'INCOMPLETE_SPLIT',complete_weeks:0,original_bf_weeks:0},illustrative:{status:'RESEARCH_ONLY',complete_weeks:30,original_bf_weeks:30,risk:{tracking_error_annual_pct:10,contributions:[{effect:'bridge_endpoint_gap',tracking_error_contribution_pp:2,share_of_tracking_error_pct:20}]}}}},
+ point_in_time:{valid_count:1,adjacent_pair_count:0,windows:{},snapshots:[{date:'2026-01-10',status:'CAPTURED'},{date:'2025-12-27',status:'LEGACY'},{date:'2025-12-20',status:'INVALID'}]},
+ attribution_quality_gate:{status:'RESEARCH_ONLY',screen_pass_intervals:2,eligible_intervals:4,expected_intervals:5,periods:[],reasons:[]}};
+const seed={ledger_data:[],history_data:[],stock_meta:{},settings:{exchangeRate:32.5,liquidityBufferRatio:0,sheetUrl:''},performance_attribution:report};
+const vendor=[
+ ['vue@3/','vue/dist/vue.global.prod.js'],['npm/chart.js','chart.js/dist/chart.umd.js'],
+ ['chartjs-chart-matrix@','chartjs-chart-matrix/dist/chartjs-chart-matrix.min.js'],
+ ['PapaParse/','papaparse/papaparse.min.js'],['localforage/','localforage/dist/localforage.min.js'],['mathjs/','mathjs/lib/browser/math.js']];
+const mock=`window.supabase={createClient(){const seed=${JSON.stringify(seed)};return {
+ auth:{getSession:async()=>({data:{session:{user:{id:'synthetic-ui'}}},error:null}),signOut:async()=>({error:null})},
+ from(table){if(table!=='portfolio_db')throw Error('Unexpected mock table '+table);return {
+ select(){return this},eq(){return this},single:async()=>({data:{...seed,settings:{...seed.settings,...JSON.parse(localStorage.getItem('ui-mock-settings')||'{}')}},error:null}),
+ upsert:async row=>{localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {error:null}}}},
+ rpc:async name=>({data:null,error:{message:'Synthetic RPC unavailable: '+name}})
+ }}};`;
+const browser=await chromium.launch({headless:true});
+const errors=[];
+try{
+ for(const [label,width,height] of [['desktop',1440,900],['mobile',390,844]]){
+  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,timezoneId:'Asia/Taipei',locale:'zh-TW',reducedMotion:'reduce'});
+  const page=await context.newPage();
+  page.on('pageerror',e=>errors.push(label+': '+e.message));
+  page.on('console',msg=>{if(msg.type()==='error'&&/Vue warn|Unhandled error during execution/.test(msg.text()))errors.push(label+': '+msg.text())});
+  await context.route('**/*',async route=>{
+   const url=new URL(route.request().url());
+   if(url.origin===origin){
+    const p=decodeURIComponent(url.pathname);
+    if(p.startsWith('/data/'))return route.fulfill({json:{}});
+    if(p==='/'||p==='/index.html'||p.startsWith('/assets/')){
+     const file=path.resolve(root,'.'+(p==='/'?'/index.html':p));
+     if(file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});
+    }
+    return route.fulfill({status:404,body:''});
+   }
+   if(url.href.includes('@supabase/supabase-js@2'))return route.fulfill({contentType:'application/javascript',body:mock});
+   const dep=vendor.find(([match])=>url.href.includes(match));
+   if(dep)return route.fulfill({contentType:'application/javascript',path:path.join(deps,dep[1])});
+   if(url.hostname==='cdnjs.cloudflare.com'&&url.pathname.endsWith('.css'))return route.fulfill({contentType:'text/css',body:''});
+   return route.abort('blockedbyclient'); // never contact actual accounts or APIs
+  });
+  await page.goto(origin);
+  await page.locator('#terminal-fx').waitFor({state:'visible'});
+  await page.getByText('系統初始化中（Supabase 同步中）...',{exact:true}).waitFor({state:'hidden'});
+  assert.match(await page.locator('.terminal-ui-version').innerText(),/^UI v4\.6\./);
+  const nav=[['summary','#portfolio-overview','PORT'],['performance','#research-performance','PERF'],['risk-attribution','#research-risk','RISK'],['allocation-policy','#research-allocation','ALOC'],['decision-attribution','#research-decision','ATTR'],['governance','#research-quality','AUDT']];
+  for(const [tab,selector,code] of nav){
+   if(label==='mobile')await page.locator('#terminal-mobile-view').selectOption(tab);
+   else await page.locator('.terminal-nav-button').filter({has:page.locator('.terminal-function-code',{hasText:code})}).click();
+   await page.locator(selector).waitFor({state:'visible'});
+   await page.evaluate(()=>window.scrollTo(0,0));
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),label+' '+code+' document overflow');
+   if(code==='PERF'){
+    const period=page.locator('#perf-pnl-period');
+    assert.equal(await period.inputValue(),'1W');
+    assert.match(await page.locator('.perf-kpis').innerText(),/2\.50%/);
+    await period.selectOption('1M');
+    assert.match(await page.locator('.perf-kpis').innerText(),/-1\.25%/);
+    assert.match(await page.locator('.perf-kpis').innerText(),/125/);
+    await period.selectOption('1W');
+   }
+   if(code==='ALOC'){
+    const row=page.locator('.aloc-comparison tbody tr').first();
+    assert.match(await row.innerText(),/-2\.00%/);
+    assert.match(await row.innerText(),/ABOVE_MAX/);
+   }
+   if(code==='ATTR'){
+    assert.match(await page.locator('.attr-bridge-lanes').innerText(),/INCOMPLETE_SPLIT/);
+    assert.match(await page.locator('.attr-bridge-lanes').innerText(),/2\.000/);
+   }
+   if(code==='AUDT'){
+    assert.equal(await page.locator('.audt-month h5').first().innerText(),'2026-01 · 1 筆');
+    await page.locator('#audt-snapshot-filter').selectOption('INVALID');
+    assert.equal(await page.locator('.audt-month .ws-snapshot').count(),1);
+    await page.locator('.audt-month .ws-snapshot summary').click();
+    assert.equal(await page.locator('.audt-month .ws-snapshot[open]').count(),1);
+    await page.locator('#audt-snapshot-filter').selectOption('ALL');
+   }
+   await page.evaluate(()=>document.fonts.ready);
+   await page.screenshot({path:path.join(out,label+'-'+code+'.png'),animations:'disabled'});
+  }
+  if(label==='desktop'){
+   for(const [id,value] of [['terminal-fx','33.25'],['terminal-buffer','7'],['terminal-sheet','https://docs.google.com/spreadsheets/d/synthetic-test/edit']]){
+    await page.locator('#'+id).fill(value);await page.locator('#'+id).press('Tab');
+   }
+   await page.waitForFunction(()=>{const s=JSON.parse(localStorage.getItem('ui-mock-settings')||'{}');return s.exchangeRate===33.25&&s.liquidityBufferRatio===7&&s.sheetUrl?.includes('synthetic-test')});
+   await page.reload();
+   await page.getByText('系統初始化中（Supabase 同步中）...',{exact:true}).waitFor({state:'hidden'});
+   for(const [id,value] of [['terminal-fx','33.25'],['terminal-buffer','7'],['terminal-sheet','https://docs.google.com/spreadsheets/d/synthetic-test/edit']])assert.equal(await page.locator('#'+id).inputValue(),value);
+  }
+  await context.close();
+ }
+ assert.deepEqual(errors,[],'Browser execution errors');
+ console.log('UI acceptance: synthetic browser navigation, financial display, settings mock persistence and screenshots passed');
+}finally{await browser.close();}
