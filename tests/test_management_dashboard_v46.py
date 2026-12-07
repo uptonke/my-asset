@@ -302,7 +302,7 @@ class ManagementDashboardTests(unittest.TestCase):
     def test_port_executive_overview_v461(self):
         node = self.dom.find(id="portfolio-overview")
         self.assertIn("port-executive", node["class"])
-        self.assertIn("PORT UI v4.6.1", node.get_text())
+        self.assertIn("PORT UI v4.6.2", node.get_text())
         self.assertIsNotNone(node.select_one(".port-version-detail"))
         self.assertEqual(node.select_one("time")[":datetime"], "performanceAttribution.generated_at")
         self.assertIn("riskTaipeiTime(performanceAttribution.generated_at)", str(node))
@@ -321,22 +321,29 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertIsNotNone(template)
         svg = template.find("svg", attrs={"role": "img"})
         self.assertIsNotNone(svg)
-        self.assertEqual(svg.get("viewbox", svg.get("viewBox")), "0 0 360 120")
+        self.assertEqual(svg.get("viewbox", svg.get("viewBox")), "0 0 360 150")
         line = svg.find("polyline", class_="port-chart-line")
         self.assertIsNotNone(line)
         self.assertEqual(line[":points"], "c.line")
         self.assertEqual(line["fill"], "none")
         self.assertEqual(svg.find("circle")["v-for"], "p in c.points")
-        self.assertEqual(svg.find("line")[":y1"], "c.zeroY")
+        self.assertEqual(svg.find("line", class_="port-chart-zero")[":y1"], "c.zeroY")
+        self.assertIsNotNone(svg.find("g", attrs={"v-for": "(tick,i) in c.yTicks"}))
+        self.assertIsNotNone(svg.find("g", attrs={"v-for": "(tick,i) in c.xTicks"}))
+        self.assertEqual(svg.find("circle", class_="port-chart-dot")["@pointerenter"], "portChartCursor=p.index")
+        self.assertEqual(article.find("input", type="range")["@input"], "portChartCursor=Number($event.target.value)")
+        self.assertEqual(node.find("button", attrs={"v-for": "range in portChartRanges"})[":aria-pressed"], "portChartRange===range")
+        self.assertIn("最大回撤 · 全歷史", node.get_text())
+        self.assertIn("portStatusTone(performanceAttribution?.actual_portfolio_audit?.status)", str(node))
         self.assertIn("獨立於上方私人報告期間", node.get_text())
         self.assertIn("非精確 TWR", node.get_text())
         self.assertIn("不同篩選口徑", node.get_text())
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/98-port-overview.css?v=port-v461"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/98-port-overview.css?v=port-v462"))
         css = (ROOT / "assets/css/98-port-overview.css").read_text(encoding="utf-8")
         self.assertIn("@media(max-width:640px)", css)
         self.assertNotIn("overflow-x:hidden", css)
         bundle = (ROOT / "assets/js/app.bundle.js").read_text(encoding="utf-8")
-        self.assertIn("portOverviewSeries(rows, navTrendTwrIndexPoints())", bundle)
+        self.assertIn("portOverviewSeries(rows, navTrendTwrIndexPoints(), portChartRange.value)", bundle)
         self.assertIn("portOverviewHistory, portProgress, portSignedTone,", bundle)
         self.assertIn("!rejected && rows.length >= 2", bundle)
 
@@ -350,9 +357,10 @@ class ManagementDashboardTests(unittest.TestCase):
         bundle = (ROOT / "assets/js/app.bundle.js").read_text(encoding="utf-8")
         parse = bundle[bundle.index("function navTrendParseDate("):bundle.index("function navTrendTwrIndexPoints(")]
         fmt = bundle[bundle.index("function performancePct("):bundle.index("function riskUnsignedPct(")]
-        helper = bundle[bundle.index("function portOverviewSeries("):bundle.index("const portOverviewHistory = computed(")]
-        progress = bundle[bundle.index("function portProgress("):bundle.index("function navTrendShiftMonths(")]
-        script = parse + fmt + helper + progress + r"""
+        helper = bundle[bundle.index("function portOverviewSeries("):bundle.index("const portChartRange = ref(")]
+        progress = bundle[bundle.index("function portChartPoint("):bundle.index("function navTrendShiftMonths(")]
+        shift = bundle[bundle.index("function navTrendShiftMonths("):bundle.index("function navTrendMovingAverage(")]
+        script = parse + fmt + helper + progress + shift + r"""
 const assert = require('node:assert/strict');
 const dates = ['2026-01-03','2026-01-10','2026-01-24'];
 const rows = dates.map((date,i)=>({date,assets:[1000,1500,1400][i]}));
@@ -378,6 +386,32 @@ assert.equal(portProgress(2,0),null);
 assert.equal(portSignedTone(-1),'port-negative');
 assert.equal(portSignedTone(1),'port-positive');
 assert.equal(portSignedTone(null),'');
+assert.equal(out.currentDrawdown,'-10.00%');
+assert.equal(out.maxDrawdown,'-10.00%');
+assert.equal(out.charts[0].yTicks.length,5);
+assert.equal(out.charts[0].xTicks.length,3);
+assert.equal(out.charts[2].zeroY,12);
+const laterDates=['2026-01-03','2026-04-10','2026-06-12','2026-06-26'];
+const laterRows=laterDates.map((date,i)=>({date,assets:[1000,1200,800,1000][i]}));
+const laterPoints=laterRows.map((r,i)=>({ts:navTrendParseDate(r.date),rawNav:r.assets,value:[100,120,80,100][i]}));
+const full=portOverviewSeries(laterRows,laterPoints);
+const recent=portOverviewSeries(laterRows,laterPoints,'1M');
+assert.equal(recent.charts[0].count,2);
+assert.equal(recent.charts[1].points[0].value,'-20.00%');
+assert.equal(recent.currentDrawdown,full.currentDrawdown);
+assert.equal(recent.maxDrawdown,'-33.33%');
+assert.equal(recent.charts[2].points[0].value,'-33.33%');
+assert.equal(recent.requestedFrom,'2026-05-26');
+assert.equal(portOverviewSeries(laterRows,laterPoints,'1Y').partial,true);
+assert.equal(portOverviewSeries(laterRows,laterPoints,'YTD').requestedFrom,'2026-01-01');
+assert.equal(portChartPoint(recent.charts[0],null).date,'2026-06-26');
+assert.equal(portChartPoint(recent.charts[0],0).date,'2026-06-12');
+assert.equal(portChartPoint(recent.charts[0],99).date,'2026-06-26');
+assert.equal(portChartPoint({count:0},null),null);
+assert.equal(portStatusTone('REVIEW_REQUIRED'),'port-status-review');
+assert.equal(portStatusTone('APPROVED_POLICY_RESEARCH_ONLY'),'port-status-neutral');
+assert.equal(portStatusTone('RESEARCH_ONLY'),'port-status-neutral');
+assert.equal(portStatusTone(null),'port-status-neutral');
 """
         subprocess.run([node, "-e", script], check=True, capture_output=True, text=True)
         subprocess.run([node, "--check", str(ROOT / "assets/js/app.bundle.js")],
