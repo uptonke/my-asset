@@ -287,16 +287,21 @@ a.deepEqual(terminalAxis(null,1),[]);
         self.assertNotIn("overflow-x:clip", containment)
 
     def test_ui_polish_v469(self):
-        alloc = self.dom.select_one(".aloc-comparison")
-        axes = [header.select_one(".ui-axis span") for header in alloc.find_all("th")]
-        self.assertIn("terminalAxis(d.lo,d.hi", axes[1]["v-for"])
-        self.assertIn("terminalAxis(d.lo,d.hi", axes[2]["v-for"])
-        self.assertIn("terminalAxis(d.riskLo,d.riskHi", axes[3]["v-for"])
-        self.assertIn("terminalAxis(d.lo,d.hi", axes[5]["v-for"])
-        self.assertIn("d.riskHi-d.riskLo", alloc.select_one(".ws-green")[":style"])
-        self.assertIn("d.hi-d.lo", alloc.select_one(".aloc-actual")[":style"])
-        self.assertIsNotNone(self.dom.select_one("#research-quality .ui-status-code"))
-        self.assertIsNotNone(self.dom.select_one("#research-allocation .ui-status-code"))
+        # Locate the same Vue-rendered row as the existing ALOC test.
+        overview = self.dom.find(id="research-allocation").find("div", class_="ws-overview")
+        row = overview.find("tr", attrs={"v-for": "r in (p.rows || [])"})
+        self.assertIsNotNone(row, "allocation comparison row")
+        alloc = row.find_parent("table")
+        self.assertIsNotNone(alloc, "allocation comparison table")
+        headers = alloc.find("thead").find_all("th")
+        for index, scale in ((1, "d.lo,d.hi"), (2, "d.lo,d.hi"), (3, "d.riskLo,d.riskHi"), (5, "d.lo,d.hi")):
+            axis = headers[index].find("div", class_="ui-axis")
+            self.assertIsNotNone(axis)
+            self.assertIn("terminalAxis(" + scale, axis.find("span")["v-for"])
+        self.assertIn("d.riskHi-d.riskLo", row.find("i", class_="ws-green")[":style"])
+        self.assertIn("d.hi-d.lo", row.find("i", class_="aloc-actual")[":style"])
+        for ident in ("research-quality", "research-allocation"):
+            self.assertIsNotNone(self.dom.find(id=ident).find("small", class_="ui-status-code"))
         css = (ROOT / "assets/css/94-ui-consistency.css").read_text(encoding="utf-8")
         self.assertIn(".attr-bridge-lanes .attr-lane-empty {display:flex;flex-direction:row", css)
         self.assertIn(".audt-month {display:grid;grid-template-columns:104px minmax(0,1fr)", css)
