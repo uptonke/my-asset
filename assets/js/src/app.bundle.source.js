@@ -20,7 +20,7 @@ async function croBounded(work, ms, parentSignal, timeoutCode='TIMEOUT') {
         parentSignal?.addEventListener('abort',onAbort,{once:true});
         timer=setTimeout(()=>{controller.abort();reject(new CroError(timeoutCode));},ms);
     });
-    try { return await Promise.race([Promise.resolve().then(()=>work(controller.signal)),stop]); }
+    try { return await Promise.race([Promise.resolve().then(()=>{if(controller.signal.aborted)throw new CroError('CANCELLED');return work(controller.signal);}),stop]); }
     finally {clearTimeout(timer);parentSignal?.removeEventListener('abort',onAbort);}
 }
 function croParseResponse(data) {
@@ -8277,6 +8277,13 @@ chartCML.data.datasets = [
         const goToTab = (tab) => {
             if (!tab) return;
             currentTab.value = tab;
+            // ECON has its own route; retain authenticated, report-scoped lazy loading.
+            if (tab === 'econometrics') nextTick(() => {
+                if (currentTab.value !== 'econometrics') return;
+                const panel = document.getElementById('financial-econometrics-v11');
+                if (panel && !panel.open) panel.open = true;
+                else if (panel) loadEconometricsDetail();
+            });
             try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (err) {}
         };
 

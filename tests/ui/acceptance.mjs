@@ -7,8 +7,10 @@ const {chromium}=require('playwright');
 const root=path.resolve(process.env.UI_ROOT||'.'), out=path.resolve(process.env.UI_OUTPUT||'ui-results');
 fs.mkdirSync(out,{recursive:true});
 const deps=path.join(process.env.UI_DEPS,'node_modules');
+const hasEcon=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-econometrics"');
+if(!process.env.UI_ROOT)assert.ok(hasEcon,'Candidate must contain ECON workspace');
 const origin='http://localhost:4173';
-const report={version:'v1.0',nav_as_of:'2026-01-10',generated_at:'2026-01-10T12:30:00Z',
+const report={version:'v1.0',financial_econometrics:{version:'1.6.10',storage:'SPLIT_V1',report_id:'synthetic-econ',status:'RESEARCH_ONLY'},nav_as_of:'2026-01-10',generated_at:'2026-01-10T12:30:00Z',
  pnl:{'1W':{status:'RESEARCH_ONLY',start:'2026-01-03',end:'2026-01-10',dietz_return_pct:2.5,actual_pnl_twd:250,external_flow_twd:0,unexplained_twd:0,rows:[]},'1M':{status:'RESEARCH_ONLY',dietz_return_pct:-1.25,actual_pnl_twd:-125,rows:[]}},
  portfolio_policy_monitoring:{status:'DEVIATION_REVIEW',exposure_status:'CAPTURED_RESEARCH_ONLY',active_policy:{version_id:'synthetic-only'},rows:[{bucket:'cash',actual_pct:10,target_pct:5,risk_share_pct:-2,min_pct:0,max_pct:5,deviation_pp:5,band_status:'ABOVE_MAX',risk_minus_capital_pp:-12}]},
  decision_attribution:{nav_bridge:{status:'RESEARCH_ONLY',approved:{status:'INCOMPLETE_SPLIT',complete_weeks:0,original_bf_weeks:0},illustrative:{status:'RESEARCH_ONLY',complete_weeks:30,original_bf_weeks:30,risk:{tracking_error_annual_pct:10,contributions:[{effect:'bridge_endpoint_gap',tracking_error_contribution_pp:2,share_of_tracking_error_pct:20}]}}}},
@@ -24,7 +26,7 @@ const mock=`window.supabase={createClient(){const seed=${JSON.stringify(seed)};r
  from(table){if(table!=='portfolio_db')throw Error('Unexpected mock table '+table);return {
  select(){return this},eq(){return this},single:async()=>({data:{...seed,settings:{...seed.settings,...JSON.parse(localStorage.getItem('ui-mock-settings')||'{}')}},error:null}),
  upsert:async row=>{localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {error:null}}}},
- rpc:async name=>({data:null,error:{message:'Synthetic RPC unavailable: '+name}})
+ rpc:async name=>{if(name==='get_econometrics_detail_v132')window.__uiEconRequests=(window.__uiEconRequests||0)+1;return {data:null,error:{message:'Synthetic RPC unavailable: '+name}}}
  }}};`;
 const browser=await chromium.launch({headless:true});
 const errors=[];
@@ -56,9 +58,17 @@ try{
   await page.getByText('系統初始化中（Supabase 同步中）...',{exact:true}).waitFor({state:'hidden'});
   assert.match(await page.locator('.terminal-ui-version').innerText(),/^UI v4\.6\./);
   const nav=[['summary','#portfolio-overview','PORT'],['performance','#research-performance','PERF'],['risk-attribution','#research-risk','RISK'],['allocation-policy','#research-allocation','ALOC'],['decision-attribution','#research-decision','ATTR'],['governance','#research-quality','AUDT']];
+  async function selectTab(tab,code){
+   if(label==='mobile'){await page.locator('#terminal-mobile-view').selectOption(tab);assert.equal(await page.locator('#terminal-mobile-view').inputValue(),tab);}
+   else {
+    const button=page.locator('.terminal-nav-button').filter({has:page.locator('.terminal-function-code',{hasText:new RegExp('^'+code+'$')})});
+    await button.click();
+    assert.equal(await button.getAttribute('aria-current'),'page');
+    assert.equal(await page.locator('.terminal-nav-button[aria-current="page"]').count(),1);
+   }
+  }
   for(const [tab,selector,code] of nav){
-   if(label==='mobile')await page.locator('#terminal-mobile-view').selectOption(tab);
-   else await page.locator('.terminal-nav-button').filter({has:page.locator('.terminal-function-code',{hasText:code})}).click();
+   await selectTab(tab,code);
    await page.locator(selector).waitFor({state:'visible'});
    await page.evaluate(()=>window.scrollTo(0,0));
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),label+' '+code+' document overflow');
@@ -91,11 +101,57 @@ try{
    await page.evaluate(()=>document.fonts.ready);
    await page.screenshot({path:path.join(out,label+'-'+code+'.png'),animations:'disabled'});
   }
+  assert.equal(await page.evaluate(()=>window.__uiEconRequests||0),0,'ECON must not load on unrelated pages');
+  if(hasEcon){
+   await selectTab('econometrics','ECON');
+   await page.locator('#research-econometrics').waitFor({state:'visible'});
+   await page.locator('#financial-econometrics-v11[open]').waitFor({state:'visible'});
+   await page.getByText('研究明細不可用；請重試或重新整理報告。',{exact:true}).waitFor({state:'visible'});
+   assert.equal(await page.evaluate(()=>window.__uiEconRequests||0),1,'one lazy request on entry');
+   assert.equal(await page.locator('#research-risk #financial-econometrics-v11').count(),0);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'ECON document overflow');
+   await page.locator('#financial-econometrics-v11').getByRole('button',{name:'載入／重試'}).click();
+   await page.waitForFunction(()=>window.__uiEconRequests===2);
+   await page.evaluate(()=>window.scrollTo(0,0));
+   await page.screenshot({path:path.join(out,label+'-ECON.png'),animations:'disabled'});
+   await selectTab('risk-attribution','RISK');
+   await page.locator('#research-risk').waitFor({state:'visible'});
+   await page.locator('#research-econometrics').waitFor({state:'hidden'});
+   await page.locator('a[href="#research-econometrics"]').click();
+   await page.locator('#research-econometrics').waitFor({state:'visible'});
+   await page.locator('#research-econometrics .management-back').click();
+   await page.locator('#portfolio-overview').waitFor({state:'visible'});
+  }
+  for(const [tab,code] of [['monitor','MON'],['holdings','HOLD'],['advanced','MKT'],['analytics:risk','RCTL'],['analytics:optimizer','OPT'],['ledger','LEDG']]){
+   await selectTab(tab,code);
+   const route=tab.split(':')[0];
+   const sections=page.locator('.terminal-content > section');
+   const source=fs.readFileSync(path.join(root,'index.html'),'utf8');
+   const routes=[...source.matchAll(/<section[^>]*v-show="currentTab === '([^']+)'"/g)].map(m=>m[1]);
+   assert.ok(routes.includes(route),'known route '+route);
+   await sections.nth(routes.indexOf(route)).waitFor({state:'visible'});
+   assert.equal(await page.locator('.terminal-content > section:visible').count(),1);
+  }
   if(label==='desktop'){
-   for(const [id,value] of [['terminal-fx','33.25'],['terminal-buffer','7'],['terminal-sheet','https://docs.google.com/spreadsheets/d/synthetic-test/edit']]){
-    await page.locator('#'+id).fill(value);await page.locator('#'+id).press('Tab');
+   // Exercise each real change event and wait for its debounced cloud write before
+   // editing the next field. This avoids racing the app's asynchronous save queue.
+   const settingsCases=[['terminal-fx','33.25','exchangeRate',33.25],['terminal-buffer','7','liquidityBufferRatio',7],['terminal-sheet','https://docs.google.com/spreadsheets/d/synthetic-test/edit','sheetUrl','https://docs.google.com/spreadsheets/d/synthetic-test/edit']];
+   for(const [id,value,key,expected] of settingsCases){
+    const field=page.locator('#'+id);
+    await field.focus();
+    await field.fill(value);
+    await field.blur(); // native change on commit; no synthetic direct store mutation
+    try{
+     await page.waitForFunction(({key,expected})=>JSON.parse(localStorage.getItem('ui-mock-settings')||'{}')[key]===expected,{key,expected});
+     assert.equal(await field.inputValue(),value);
+    }catch(error){
+     console.error('Synthetic settings commit failed',id,await field.inputValue(),await page.evaluate(()=>JSON.parse(localStorage.getItem('ui-mock-settings')||'{}')));
+     await page.screenshot({path:path.join(out,label+'-settings-failure.png')});
+     throw error;
+    }
    }
-   await page.waitForFunction(()=>{const s=JSON.parse(localStorage.getItem('ui-mock-settings')||'{}');return s.exchangeRate===33.25&&s.liquidityBufferRatio===7&&s.sheetUrl?.includes('synthetic-test')});
+   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('ui-mock-settings')||'{}'));
+   for(const [, ,key,expected] of settingsCases)assert.equal(saved[key],expected);
    await page.reload();
    await page.getByText('系統初始化中（Supabase 同步中）...',{exact:true}).waitFor({state:'hidden'});
    for(const [id,value] of [['terminal-fx','33.25'],['terminal-buffer','7'],['terminal-sheet','https://docs.google.com/spreadsheets/d/synthetic-test/edit']])assert.equal(await page.locator('#'+id).inputValue(),value);

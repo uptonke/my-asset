@@ -7,12 +7,13 @@ ROOT = Path(__file__).resolve().parents[1]
 VIEWS = {
     "research-performance": "performance",
     "research-risk": "risk-attribution",
+    "research-econometrics": "econometrics",
     "research-allocation": "allocation-policy",
     "research-decision": "decision-attribution",
     "research-quality": "governance",
 }
-OPTIONS = ["summary", *VIEWS.values(), "monitor", "holdings", "advanced",
-           "analytics:risk", "analytics:optimizer", "ledger"]
+OPTIONS = ["summary","holdings","monitor","ledger","performance","decision-attribution","risk-attribution","analytics:risk","advanced","econometrics","analytics:optimizer","allocation-policy","governance"]
+GROUPS = ["投資組合","績效與風險","研究與策略","政策與治理"]
 
 class ManagementDashboardTests(unittest.TestCase):
     @classmethod
@@ -35,6 +36,7 @@ class ManagementDashboardTests(unittest.TestCase):
         nav = shell.select_one("aside nav.terminal-navigation")
         buttons = nav.select("button.terminal-nav-button")
         self.assertEqual(len(buttons), len(OPTIONS))
+        self.assertEqual([n.get_text(strip=True) for n in nav.find_all("div", class_="terminal-nav-label")], GROUPS)
         for button, option in zip(buttons, OPTIONS):
             tab, _, mode = option.partition(":")
             self.assertIn(f"goToTab('{tab}')", button["@click"])
@@ -44,6 +46,7 @@ class ManagementDashboardTests(unittest.TestCase):
         mobile = shell.select_one("select#terminal-mobile-view")
         self.assertEqual([o["value"] for o in mobile.find_all("option")], OPTIONS)
         self.assertIn("goToTab(", mobile["@change"])
+        self.assertEqual([g["label"] for g in mobile.find_all("optgroup")], GROUPS)
         for group_id, tab in VIEWS.items():
             nodes = self.dom.find_all(id=group_id)
             self.assertEqual(len(nodes), 1)
@@ -142,7 +145,7 @@ a.deepEqual(perfFilterRows(null,'','pnl'),[]);
 
     def test_terminal_ui_consistency_v467(self):
         self.assertIsNotNone(self.dom.find("link", href="assets/css/94-ui-consistency.css?v=ui469"))
-        self.assertEqual(self.dom.find("span", class_="terminal-ui-version").string, "UI v4.6.9")
+        self.assertEqual(self.dom.find("span", class_="terminal-ui-version").string, "UI v4.6.10")
         for name in ("perf", "aloc", "attr", "audt"):
             local_css = (ROOT / f"assets/css/99-{name}-workspace.css").read_text(encoding="utf-8")
             self.assertNotIn(".ws-overview {display:grid;gap:10px", local_css)
@@ -239,8 +242,8 @@ a.deepEqual(terminalAxis(null,1),[]);
         shell = self.dom.find(id="app")
         self.assertIn("terminal-bbg", shell["class"])
         codes = [n.get_text(strip=True) for n in shell.select(".terminal-function-code")]
-        self.assertEqual(codes, ["PORT", "PERF", "RISK", "ALOC", "ATTR", "AUDT",
-                                 "MON", "HOLD", "MKT", "RCTL", "OPT", "LEDG"])
+        self.assertEqual(codes, ["PORT", "HOLD", "MON", "LEDG", "PERF", "ATTR",
+                                 "RISK", "RCTL", "MKT", "ECON", "OPT", "ALOC", "AUDT"])
         self.assertIn("--workbench-accent:#d9ad57", self.css)
         self.assertIn("--terminal-bg-0:#070b13", self.css)
         self.assertIn("--terminal-bg-1:#0f1829", self.css)
@@ -380,7 +383,7 @@ a.deepEqual(attrFilterEvents(null,'','ALL','ALL','date'),[]);
         subprocess.run([nodejs,"-e",script],check=True,capture_output=True,text=True)
 
     def test_production_diagnostics_and_date_guard(self):
-        for key,section in (("nav-gap-v48","research-decision"),("fund-execution-v48","research-decision"),("fund-execution-gate-v485","research-decision"),("relative-trading-v48","research-decision"),("trade-outcomes-v487","research-decision"),("nav-cohorts-v488","research-quality"),("financial-econometrics-v11","research-risk"),("quality-regression-v48","research-quality")):
+        for key,section in (("nav-gap-v48","research-decision"),("fund-execution-v48","research-decision"),("fund-execution-gate-v485","research-decision"),("relative-trading-v48","research-decision"),("trade-outcomes-v487","research-decision"),("nav-cohorts-v488","research-quality"),("financial-econometrics-v11","research-econometrics"),("quality-regression-v48","research-quality")):
             self.assertEqual(self.dom.find(id=key).find_parent("section")["id"],section)
         self.assertEqual(self.dom.find("input",attrs={"v-model":"policyDraft.effective"})[":min"],"policyMinDate")
         self.assertIn("policyDisplayStatus", str(self.dom.find(id="portfolio-overview")))
@@ -429,7 +432,7 @@ a.equal(audtCountDelta({...reg,current:{n:null}},'n'),'—');
     def test_risk_workspace_summary_and_research_navigation(self):
         risk = self.dom.find(id="research-risk")
         ids = [n.get("id") for n in risk.find_all("details", recursive=False)]
-        self.assertEqual(ids, ["risk-contribution", "risk-active", "risk-stress", "risk-fx", "financial-econometrics-v11"])
+        self.assertEqual(ids, ["risk-contribution", "risk-active", "risk-stress", "risk-fx"])
         overview = risk.select_one(".risk-overview")
         self.assertIsNotNone(overview)
         self.assertEqual(len(overview.find_all("div", class_="risk-kpi")), 4)
@@ -439,9 +442,17 @@ a.equal(audtCountDelta({...reg,current:{n:null}},'n'),'—');
         self.assertIn("不自動替換窗口", overview.get_text())
         for link in overview.select(".risk-shortcuts a"):
             target = link["href"][1:]
-            self.assertEqual(len(risk.find_all(id=target)), 1)
-            self.assertIn("open=true", link["@click.prevent"])
-        econ = risk.find(id="financial-econometrics-v11")
+            if target == "research-econometrics":
+                self.assertEqual(link["@click.prevent"], "goToTab('econometrics')")
+            else:
+                self.assertEqual(len(risk.find_all(id=target)), 1)
+                self.assertIn("open=true", link["@click.prevent"])
+        self.assertIsNone(risk.find(id="financial-econometrics-v11"))
+        econ_section = self.dom.find(id="research-econometrics")
+        econ = econ_section.find(id="financial-econometrics-v11")
+        self.assertEqual(len(self.dom.find_all(id="financial-econometrics-v11")), 1)
+        self.assertEqual(econ_section.find("button", class_="management-back")["@click"], "goToTab('summary')")
+        self.assertIn("RESEARCH_ONLY", str(econ_section))
         self.assertFalse(econ.has_attr("open"))
         self.assertEqual(econ["@toggle"], "loadEconometricsDetail($event)")
         groups = econ.find_all("details", class_="risk-research-group")
@@ -466,7 +477,7 @@ a.equal(audtCountDelta({...reg,current:{n:null}},'n'),'—');
         self.assertIn('v-model.number="econDiagnosticLag"', str(econ))
         self.assertIn("參考樣本晚於研究週", str(econ))
         self.assertIsNotNone(econ.find(id="econ-lifecycle").find("table", class_="risk-data-table"))
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/97-risk-workspace.css?v=risk-workspace-2"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610"))
         css = (ROOT / "assets/css/97-risk-workspace.css").read_text(encoding="utf-8")
         self.assertIn("@media(max-width:600px)", css)
         self.assertNotIn("overflow-x:hidden", css)

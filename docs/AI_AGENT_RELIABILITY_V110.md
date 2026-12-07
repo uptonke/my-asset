@@ -15,4 +15,4 @@ Live: explicitly set GEMINI_API_KEY in the local environment; run `python script
 - Mock tests cover HTTP classification, retry limits, timeout, cancel, safe errors, response shape, readback and wiring; browser integration with actual auth/provider/database remains unverified. No paid calls or real writes in CI.
 
 ## Rollback
-Revert runtime and cache-busting changes together; no DB migration. Reverting restores prior weaker request/persistence behavior. Keep offline benchmark and audit if desired. Do not merge PR #97 and this PR without checking shared source/bundle/index conflicts and rerunning all checks.
+Revert runtime and cache-busting changes together; no DB migration. Reverting restores prior weaker request/persistence behavior. Keep offline benchmark and audit if desired. PR #97 was merged during development; this branch incorporates its main commit and preserves ECON navigation. Rerun all relevant checks against the integrated tree.

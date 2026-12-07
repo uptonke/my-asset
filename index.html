@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="assets/css/99-aloc-workspace.css?v=aloc-v463a-ui467">
 <link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=readable-dashboard-2">
 <link rel="stylesheet" href="assets/css/99-attr-workspace.css?v=attr-v464a-ui467">
-<link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-workspace-2">
+<link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610">
 <link rel="stylesheet" href="assets/css/99-audt-workspace.css?v=audt-v465a-ui467">
 <link rel="stylesheet" href="assets/css/98-port-overview.css?v=port-v4621a">
 <link rel="stylesheet" href="assets/css/99-perf-workspace.css?v=perf-v466-ui467">
@@ -81,7 +81,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <h1 class="terminal-brand-name">Portfolio Terminal</h1>
-                        <span class="terminal-version" title="前端支援 1.0–1.6.10；正式模型仍受治理限制">Econometrics 1.6.10</span><span class="terminal-ui-version" title="介面設計系統版本，不代表模型版本或研究晉級">UI v4.6.9</span>
+                        <span class="terminal-version" title="前端支援 1.0–1.6.10；正式模型仍受治理限制">Econometrics 1.6.10</span><span class="terminal-ui-version" title="介面設計系統版本，不代表模型版本或研究晉級">UI v4.6.10</span>
                         <i v-if="isDbSyncing" class="fas fa-cloud-upload-alt animate-bounce text-blue-400 text-sm" title="雲端同步中"></i>
                     </div>
                     <p class="terminal-brand-subtitle">PORTFOLIO MANAGEMENT · TWD</p>
@@ -152,25 +152,30 @@
       <div class="terminal-mobile-nav">
         <label for="terminal-mobile-view">工作台頁面</label>
         <select id="terminal-mobile-view" :value="currentTab==='analytics' ? 'analytics:'+analyticsViewMode : currentTab" @change="if ($event.target.value.startsWith('analytics:')) { analyticsViewMode=$event.target.value.split(':')[1]; goToTab('analytics'); } else { goToTab($event.target.value); }">
-          <optgroup label="投資管理"><option value="summary">總覽 Overview</option><option value="performance">績效 Performance</option><option value="risk-attribution">主動風險 Active risk</option><option value="allocation-policy">配置與政策 Allocation</option><option value="decision-attribution">決策歸因 Decision</option><option value="governance">稽核與治理 Governance</option></optgroup>
-          <optgroup label="分析與工具"><option value="monitor">即時監控</option><option value="holdings">庫存</option><option value="advanced">市場分析</option><option value="analytics:risk">風控工具</option><option value="analytics:optimizer">最佳化</option><option value="ledger">記帳</option></optgroup>
+          <optgroup label="投資組合"><option value="summary">總覽 Overview</option><option value="holdings">持倉 Holdings</option><option value="monitor">即時監控 Live monitor</option><option value="ledger">交易與記帳 Ledger</option></optgroup>
+          <optgroup label="績效與風險"><option value="performance">績效分析 Performance</option><option value="decision-attribution">決策歸因 Decision</option><option value="risk-attribution">風險歸因 Risk attribution</option><option value="analytics:risk">風險管理 Risk tools</option></optgroup>
+          <optgroup label="研究與策略"><option value="advanced">市場分析 Analysis</option><option value="econometrics">金融計量 Econometrics</option><option value="analytics:optimizer">投組最佳化 Optimizer</option></optgroup>
+          <optgroup label="政策與治理"><option value="allocation-policy">配置與政策 Allocation</option><option value="governance">稽核與治理 Governance</option></optgroup>
         </select>
       </div>
       <nav class="terminal-navigation" aria-label="主要頁面">
-        <div class="terminal-nav-label">投資管理</div>
+        <div class="terminal-nav-label">投資組合</div>
         <button type="button" class="terminal-nav-button" @click="goToTab('summary')" :aria-current="currentTab==='summary' ? 'page' : null" :class="{ 'is-current': currentTab==='summary' }"><span class="terminal-function-code" aria-hidden="true">PORT</span><span>總覽<small>Overview</small></span></button>
-        <button type="button" class="terminal-nav-button" @click="goToTab('performance')" :aria-current="currentTab==='performance' ? 'page' : null" :class="{ 'is-current': currentTab==='performance' }"><span class="terminal-function-code" aria-hidden="true">PERF</span><span>績效<small>Performance</small></span></button>
-        <button type="button" class="terminal-nav-button" @click="goToTab('risk-attribution')" :aria-current="currentTab==='risk-attribution' ? 'page' : null" :class="{ 'is-current': currentTab==='risk-attribution' }"><span class="terminal-function-code" aria-hidden="true">RISK</span><span>主動風險<small>Active risk</small></span></button>
-        <button type="button" class="terminal-nav-button" @click="goToTab('allocation-policy')" :aria-current="currentTab==='allocation-policy' ? 'page' : null" :class="{ 'is-current': currentTab==='allocation-policy' }"><span class="terminal-function-code" aria-hidden="true">ALOC</span><span>配置與政策<small>Allocation</small></span></button>
-        <button type="button" class="terminal-nav-button" @click="goToTab('decision-attribution')" :aria-current="currentTab==='decision-attribution' ? 'page' : null" :class="{ 'is-current': currentTab==='decision-attribution' }"><span class="terminal-function-code" aria-hidden="true">ATTR</span><span>決策歸因<small>Decision</small></span></button>
-        <button type="button" class="terminal-nav-button" @click="goToTab('governance')" :aria-current="currentTab==='governance' ? 'page' : null" :class="{ 'is-current': currentTab==='governance' }"><span class="terminal-function-code" aria-hidden="true">AUDT</span><span>稽核與治理<small>Governance</small></span></button>
-        <div class="terminal-nav-label">分析與工具</div>
+        <button type="button" class="terminal-nav-button" @click="goToTab('holdings')" :aria-current="currentTab==='holdings' ? 'page' : null" :class="{ 'is-current': currentTab==='holdings' }"><span class="terminal-function-code" aria-hidden="true">HOLD</span><span>持倉<small>Holdings</small></span></button>
         <button type="button" class="terminal-nav-button" @click="goToTab('monitor')" :aria-current="currentTab==='monitor' ? 'page' : null" :class="{ 'is-current': currentTab==='monitor' }"><span class="terminal-function-code" aria-hidden="true">MON</span><span>即時監控<small>Live monitor</small></span></button>
-        <button type="button" class="terminal-nav-button" @click="goToTab('holdings')" :aria-current="currentTab==='holdings' ? 'page' : null" :class="{ 'is-current': currentTab==='holdings' }"><span class="terminal-function-code" aria-hidden="true">HOLD</span><span>庫存<small>Holdings</small></span></button>
+        <button type="button" class="terminal-nav-button" @click="goToTab('ledger')" :aria-current="currentTab==='ledger' ? 'page' : null" :class="{ 'is-current': currentTab==='ledger' }"><span class="terminal-function-code" aria-hidden="true">LEDG</span><span>交易與記帳<small>Ledger</small></span></button>
+        <div class="terminal-nav-label">績效與風險</div>
+        <button type="button" class="terminal-nav-button" @click="goToTab('performance')" :aria-current="currentTab==='performance' ? 'page' : null" :class="{ 'is-current': currentTab==='performance' }"><span class="terminal-function-code" aria-hidden="true">PERF</span><span>績效分析<small>Performance</small></span></button>
+        <button type="button" class="terminal-nav-button" @click="goToTab('decision-attribution')" :aria-current="currentTab==='decision-attribution' ? 'page' : null" :class="{ 'is-current': currentTab==='decision-attribution' }"><span class="terminal-function-code" aria-hidden="true">ATTR</span><span>決策歸因<small>Decision</small></span></button>
+        <button type="button" class="terminal-nav-button" @click="goToTab('risk-attribution')" :aria-current="currentTab==='risk-attribution' ? 'page' : null" :class="{ 'is-current': currentTab==='risk-attribution' }"><span class="terminal-function-code" aria-hidden="true">RISK</span><span>風險歸因<small>Risk attribution</small></span></button>
+        <button type="button" class="terminal-nav-button" @click="analyticsViewMode='risk'; goToTab('analytics')" :aria-current="currentTab==='analytics' && analyticsViewMode==='risk' ? 'page' : null" :class="{ 'is-current': currentTab==='analytics' && analyticsViewMode==='risk' }"><span class="terminal-function-code" aria-hidden="true">RCTL</span><span>風險管理<small>Risk tools</small></span></button>
+        <div class="terminal-nav-label">研究與策略</div>
         <button type="button" class="terminal-nav-button" @click="goToTab('advanced')" :aria-current="currentTab==='advanced' ? 'page' : null" :class="{ 'is-current': currentTab==='advanced' }"><span class="terminal-function-code" aria-hidden="true">MKT</span><span>市場分析<small>Analysis</small></span></button>
-        <button type="button" class="terminal-nav-button" @click="analyticsViewMode='risk'; goToTab('analytics')" :aria-current="currentTab==='analytics' && analyticsViewMode==='risk' ? 'page' : null" :class="{ 'is-current': currentTab==='analytics' && analyticsViewMode==='risk' }"><span class="terminal-function-code" aria-hidden="true">RCTL</span><span>風控工具<small>Risk tools</small></span></button>
-        <button type="button" class="terminal-nav-button" @click="analyticsViewMode='optimizer'; goToTab('analytics')" :aria-current="currentTab==='analytics' && analyticsViewMode==='optimizer' ? 'page' : null" :class="{ 'is-current': currentTab==='analytics' && analyticsViewMode==='optimizer' }"><span class="terminal-function-code" aria-hidden="true">OPT</span><span>最佳化<small>Optimizer</small></span></button>
-        <button type="button" class="terminal-nav-button" @click="goToTab('ledger')" :aria-current="currentTab==='ledger' ? 'page' : null" :class="{ 'is-current': currentTab==='ledger' }"><span class="terminal-function-code" aria-hidden="true">LEDG</span><span>記帳<small>Ledger</small></span></button>
+        <button type="button" class="terminal-nav-button" @click="goToTab('econometrics')" :aria-current="currentTab==='econometrics' ? 'page' : null" :class="{ 'is-current': currentTab==='econometrics' }"><span class="terminal-function-code" aria-hidden="true">ECON</span><span>金融計量<small>Econometrics</small></span></button>
+        <button type="button" class="terminal-nav-button" @click="analyticsViewMode='optimizer'; goToTab('analytics')" :aria-current="currentTab==='analytics' && analyticsViewMode==='optimizer' ? 'page' : null" :class="{ 'is-current': currentTab==='analytics' && analyticsViewMode==='optimizer' }"><span class="terminal-function-code" aria-hidden="true">OPT</span><span>投組最佳化<small>Optimizer</small></span></button>
+        <div class="terminal-nav-label">政策與治理</div>
+        <button type="button" class="terminal-nav-button" @click="goToTab('allocation-policy')" :aria-current="currentTab==='allocation-policy' ? 'page' : null" :class="{ 'is-current': currentTab==='allocation-policy' }"><span class="terminal-function-code" aria-hidden="true">ALOC</span><span>配置與政策<small>Allocation</small></span></button>
+        <button type="button" class="terminal-nav-button" @click="goToTab('governance')" :aria-current="currentTab==='governance' ? 'page' : null" :class="{ 'is-current': currentTab==='governance' }"><span class="terminal-function-code" aria-hidden="true">AUDT</span><span>稽核與治理<small>Governance</small></span></button>
       </nav>
     </aside>
 
@@ -1455,7 +1460,7 @@
 
                         </section>
                         <section id="research-risk" v-show="currentTab === 'risk-attribution'" class="terminal-page research-group management-group terminal-research-page" aria-label="風險與主動風險">
-                            <div class="research-group-head management-group-head"><div><h3>風險與主動風險</h3><span>Risk · 波動、尾部風險、TE、匯率與壓力測試</span></div><button type="button" class="management-back" @click="goToTab('summary')">返回總覽</button></div>
+                            <div class="research-group-head management-group-head"><div><h3>風險與主動風險</h3><span>RISK · 已發布報告的歷史風險、TE、匯率與壓力測試</span></div><button type="button" class="management-back" @click="goToTab('summary')">返回總覽</button></div>
 
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 <time :datetime="performanceAttribution?.generated_at || null" :title="performanceAttribution?.generated_at || ''">{{ riskTaipeiTime(performanceAttribution?.generated_at) }}</time></div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
@@ -1473,7 +1478,7 @@
 <template v-for="r in [performanceAttribution.active_risk_attribution?.[name]?.full]" :key="name">
 <div><span>年化 TE</span><strong>{{ riskUnsignedPct(r?.tracking_error_annual_pct) }}</strong></div><div><span>IR</span><strong>{{ r?.information_ratio?.toFixed(3) ?? '—' }}</strong></div><div><span>有效週數</span><strong>{{ r?.sample_count ?? '—' }}</strong><small>{{ r?.status || '無可用基準' }}｜最低26週</small></div>
 </template></div></div>
-<nav class="risk-shortcuts" aria-label="風險模組快速跳轉"><a href="#risk-contribution" @click.prevent="$event.currentTarget.ownerDocument.getElementById('risk-contribution').open=true; $event.currentTarget.ownerDocument.getElementById('risk-contribution').scrollIntoView({block:'start'})">成分風險</a><a href="#risk-active" @click.prevent="$event.currentTarget.ownerDocument.getElementById('risk-active').open=true; $event.currentTarget.ownerDocument.getElementById('risk-active').scrollIntoView({block:'start'})">主動風險 / TE</a><a href="#risk-stress" @click.prevent="$event.currentTarget.ownerDocument.getElementById('risk-stress').open=true; $event.currentTarget.ownerDocument.getElementById('risk-stress').scrollIntoView({block:'start'})">壓力測試</a><a href="#risk-fx" @click.prevent="$event.currentTarget.ownerDocument.getElementById('risk-fx').open=true; $event.currentTarget.ownerDocument.getElementById('risk-fx').scrollIntoView({block:'start'})">匯率風險</a><a href="#financial-econometrics-v11" @click.prevent="$event.currentTarget.ownerDocument.getElementById('financial-econometrics-v11').open=true; $event.currentTarget.ownerDocument.getElementById('financial-econometrics-v11').scrollIntoView({block:'start'})">金融計量研究</a></nav>
+<nav class="risk-shortcuts" aria-label="風險模組快速跳轉"><a href="#risk-contribution" @click.prevent="$event.currentTarget.ownerDocument.getElementById('risk-contribution').open=true; $event.currentTarget.ownerDocument.getElementById('risk-contribution').scrollIntoView({block:'start'})">成分風險</a><a href="#risk-active" @click.prevent="$event.currentTarget.ownerDocument.getElementById('risk-active').open=true; $event.currentTarget.ownerDocument.getElementById('risk-active').scrollIntoView({block:'start'})">主動風險 / TE</a><a href="#risk-stress" @click.prevent="$event.currentTarget.ownerDocument.getElementById('risk-stress').open=true; $event.currentTarget.ownerDocument.getElementById('risk-stress').scrollIntoView({block:'start'})">壓力測試</a><a href="#risk-fx" @click.prevent="$event.currentTarget.ownerDocument.getElementById('risk-fx').open=true; $event.currentTarget.ownerDocument.getElementById('risk-fx').scrollIntoView({block:'start'})">匯率風險</a><a href="#research-econometrics" @click.prevent="goToTab('econometrics')">ECON 金融計量 →</a></nav>
 </div>
                         <details id="risk-contribution" class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">邊際與成分風險<small>Marginal &amp; Component Risk Contribution · v3.3</small></span><span class="research-state" v-if="performanceAttribution?.portfolio_risk?.status">{{ performanceAttribution?.portfolio_risk?.status }}</span></summary>
@@ -1620,6 +1625,12 @@
 
                             </div>
                         </details>
+                        </section>
+                        <section id="research-econometrics" v-show="currentTab === 'econometrics'" class="terminal-page research-group management-group terminal-research-page" aria-label="金融計量研究">
+                            <div class="research-group-head management-group-head"><div><h3>金融計量研究</h3><span>ECON · Financial Econometrics 1.0–1.6.10 · RESEARCH_ONLY</span></div><button type="button" class="management-back" @click="goToTab('summary')">返回總覽</button></div>
+
+                            <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 <time :datetime="performanceAttribution?.generated_at || null" :title="performanceAttribution?.generated_at || ''">{{ riskTaipeiTime(performanceAttribution?.generated_at) }}</time></div>
+                            <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
                         <details id="financial-econometrics-v11" class="production-diagnostic policy-console" @toggle="loadEconometricsDetail($event)">
 <summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0–1.6.10</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
 <div v-if="econDisplayReport?.panel" class="research-module-body space-y-3">
@@ -3647,11 +3658,11 @@
                         <div>
                              <h3 class="font-bold text-white text-lg flex items-center gap-2 mb-1 md:mb-1">
                                 <i class="fas" :class="analyticsViewMode === 'optimizer' ? 'fa-diagram-project text-blue-400' : 'fa-shield-halved text-yellow-500'"></i>
-                                {{ analyticsViewMode === 'optimizer' ? '最佳化實驗室｜候選方案與交易邊界' : '風控｜投組風險診斷' }}
+                                {{ analyticsViewMode === 'optimizer' ? '最佳化實驗室｜候選方案與交易邊界' : '風險管理｜投組風險診斷' }}
                              </h3>
                              <div class="text-[11px] text-gray-400 mb-2 leading-relaxed max-w-[520px]">
                                 <span v-if="analyticsViewMode === 'optimizer'">判讀候選調倉、正式草案、交易票據與阻擋原因；不重複擔任投組現況風控。</span>
-                                <span v-else>判讀目前投組風險、基準相對表現、樣本信心與多因子曝險；不產生調倉候選。</span>
+                                <span v-else>RCTL · 目前投組的風險管理工具、基準相對表現、樣本信心與多因子曝險；不產生調倉候選。歷史報告與歸因見 RISK。</span>
                              </div>
                              <div v-if="analyticsViewMode === 'optimizer'"
                                   class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold border border-blue-500/40 bg-blue-500/10 text-blue-200">
@@ -9211,7 +9222,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui467-agent110"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent110"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
