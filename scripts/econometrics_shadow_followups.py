@@ -21,6 +21,7 @@ def synchronization(report,shadow,reference,comparison):
                    legacy_age_days=(pd.Timestamp(origin).date()-pd.Timestamp(r["sample_end"]).date()).days if origin else None)
     out["refresh_required"]=r is None or comparison["reason"]=="STALE_OR_FUTURE_REFERENCE"
     if not shadow or not shadow["risk_matrices"]:return out
+    out["status"]="RESEARCH_ONLY" if comparison["status"]=="SLEEVE_ONLY" else "PARTIAL"
     c=out["capture"];m=shadow["inputs"]
     columns=p["columns"]
     required=("historical_weight","weight_available_at","captured_native_price","captured_price_available_at")
