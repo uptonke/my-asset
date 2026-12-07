@@ -1389,13 +1389,12 @@
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
 <div v-if="performanceAttribution" class="risk-overview" aria-label="風險摘要">
 <div class="risk-overview-heading"><div><h4>風險摘要</h4><p>固定 52 週估計口徑；不足時保留 —，不自動替換窗口。主動風險基準各自獨立。</p></div><span class="risk-scope-label">歷史研究估計 · 非即時預測</span></div>
-<template v-for="r in [performanceAttribution.portfolio_risk?.risk_windows?.['52']]" :key="'risk-52'">
-<div class="risk-kpi-grid">
+<div v-for="r in [performanceAttribution.portfolio_risk?.risk_windows?.['52']]" :key="'risk-52'" class="risk-kpi-grid">
 <div class="risk-kpi"><span>年化波動率</span><strong>{{ performancePct(r?.annualized_vol_pct) }}</strong><small>52週｜n={{ r?.observations ?? r?.available ?? '—' }}｜{{ r?.status || '—' }}</small></div>
 <div class="risk-kpi"><span>歷史單週 95% VaR 損失</span><strong>{{ performancePct(r?.tail?.var95_loss_pct) }}</strong><small>52週風險窗｜歷史尾部</small></div>
 <div class="risk-kpi"><span>歷史單週 95% ES 損失</span><strong>{{ performancePct(r?.tail?.es95_loss_pct) }}</strong><small>尾部有效樣本 {{ r?.tail?.effective_tail_observations?.toFixed(2) ?? '—' }}</small></div>
 <div class="risk-kpi"><span>分散化比率</span><strong>{{ r?.diversification_ratio?.toFixed(3) ?? '—' }}</strong><small>52週｜{{ r?.start || '—' }} ～ {{ r?.end || '—' }}</small></div>
-</div></template>
+</div>
 <div class="risk-baselines">
 <div v-for="name in ['approved','illustrative']" :key="name" class="risk-baseline">
 <div class="risk-baseline-label">{{ name==='approved'?'批准政策基準':'未批准研究基準' }}<small>{{ name==='approved'?'正式政策比較；仍受報告品質限制':'僅研究比較，不代表正式超額報酬' }}</small></div>
