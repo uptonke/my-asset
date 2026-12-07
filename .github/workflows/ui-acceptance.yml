@@ -1,0 +1,51 @@
+name: UI Acceptance
+on:
+  pull_request:
+    paths: ['index.html', 'assets/**', 'tests/ui/**', '.github/workflows/ui-acceptance.yml', 'package*.json']
+  push:
+    branches: [main]
+    paths: ['index.html', 'assets/**', 'tests/ui/**', '.github/workflows/ui-acceptance.yml', 'package*.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      UI_DEPS: ${{ runner.temp }}/ui-deps
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '125451b101bb06d1138a65d42d49751a805cdd2a' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install isolated browser test dependencies
+        run: |
+          npm install --prefix "$UI_DEPS" --no-save --package-lock=false playwright@1.56.1 vue@3.5.22 chart.js@4.5.1 chartjs-chart-matrix@1.2.0 papaparse@5.3.0 localforage@1.10.0 mathjs@11.8.0 pngjs@7.0.0
+          "$UI_DEPS/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Financial semantics and source parity
+        run: |
+          cmp assets/js/src/app.bundle.source.js assets/js/app.bundle.js
+          node --check assets/js/app.bundle.js
+          node tests/test_performance_semantics.mjs
+          node tests/test_pit_nav.mjs
+      - name: Candidate browser acceptance
+        env:
+          UI_OUTPUT: ui-results/head
+        run: node tests/ui/acceptance.mjs
+      - name: Base browser acceptance and visual diff
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/ui-base" "$BASE_SHA"
+          UI_ROOT="$RUNNER_TEMP/ui-base" UI_OUTPUT=ui-results/base node tests/ui/acceptance.mjs
+          node tests/ui/compare.mjs ui-results/base ui-results/head ui-results/diff
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-ui-acceptance
+          path: ui-results/
+          if-no-files-found: warn
+          retention-days: 7
