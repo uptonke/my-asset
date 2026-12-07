@@ -333,7 +333,16 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertEqual(svg.find("circle", class_="port-chart-dot")["@pointerenter"], "portChartCursor=p.index")
         self.assertEqual(article.find("input", type="range")["@input"], "portChartCursor=Number($event.target.value)")
         self.assertEqual(node.find("button", attrs={"v-for": "range in portChartRanges"})[":aria-pressed"], "portChartRange===range")
-        self.assertIn("最大回撤 · 全歷史", node.get_text())
+        # BeautifulSoup excludes TemplateString descendants from ancestor
+        # get_text(); verify both labels and their actual Vue bindings directly.
+        dd = template.find("div", class_="port-dd-kpis")
+        self.assertIsNotNone(dd)
+        self.assertEqual(dd["v-if"], "c.key==='dd'")
+        self.assertEqual([str(x.string) for x in dd.find_all("small")],
+                         ["目前回撤", "最大回撤 · 全歷史"])
+        self.assertEqual([str(x.string) for x in dd.find_all("strong")],
+                         ["{{ portOverviewHistory.currentDrawdown }}",
+                          "{{ portOverviewHistory.maxDrawdown }}"])
         self.assertIn("portStatusTone(performanceAttribution?.actual_portfolio_audit?.status)", str(node))
         self.assertIn("獨立於上方私人報告期間", node.get_text())
         self.assertIn("非精確 TWR", node.get_text())
