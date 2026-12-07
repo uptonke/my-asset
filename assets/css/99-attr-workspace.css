@@ -47,3 +47,19 @@
 #app.terminal-bbg #research-decision .ws-out-negative {background:#4ade80}
 #app.terminal-bbg #research-decision .ws-out-flat {background:#64748b}
 #app.terminal-bbg #research-decision .ws-outcome-label {color:#0b1220;padding:2px 6px;border-radius:3px;font-weight:600}
+
+/* v4.6.4a — compact numeric summary and explicit direction semantics */
+#app.terminal-bbg #research-decision .attr-kpis {grid-template-columns:repeat(4,minmax(0,1fr))}
+#app.terminal-bbg #research-decision .attr-bridge-lanes {align-items:start}
+#app.terminal-bbg #research-decision .attr-bridge-lanes:has(.attr-lane-empty) {grid-template-columns:minmax(0,1fr)}
+#app.terminal-bbg #research-decision .attr-lane-empty {min-height:0;padding:8px 12px}
+#app.terminal-bbg #research-decision .attr-flow th:last-child {width:40%}
+#app.terminal-bbg #research-decision .attr-flow-out {background:#73c8ff}
+#app.terminal-bbg #research-decision .attr-outcome-pct {display:block;margin-top:3px}
+#app.terminal-bbg #research-decision .attr-events :is(th,td):is(:nth-child(2),:nth-child(3),:nth-child(5),:nth-child(6)) {text-align:left}
+#app.terminal-bbg #research-decision .attr-events th:nth-child(1) {width:15%}
+#app.terminal-bbg #research-decision .attr-events th:nth-child(2) {width:16%}
+#app.terminal-bbg #research-decision .attr-events th:nth-child(4) {width:18%}
+#app.terminal-bbg #research-decision .attr-code {font-size:10px;color:#9aacc3}
+@media(max-width:1000px){#app.terminal-bbg #research-decision .attr-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){#app.terminal-bbg #research-decision .attr-kpis {grid-template-columns:minmax(0,1fr)}}

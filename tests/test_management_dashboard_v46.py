@@ -236,9 +236,13 @@ class ManagementDashboardTests(unittest.TestCase):
         node = self.dom.find(id="research-decision")
         overview = node.find("div", class_="ws-overview")
         self.assertIsNotNone(overview)
-        self.assertEqual(overview.find("span", class_="ws-version").string, "UI v4.6.4")
+        self.assertEqual(overview.find("span", class_="ws-version").string, "UI v4.6.4a")
         self.assertEqual(overview.find("select", id="attr-period")[":value"], "attrEffectivePeriod")
         self.assertIsNotNone(overview.find("div", attrs={"aria-label": "外部資金流比較圖"}))
+        self.assertEqual(len(overview.find("div", class_="attr-kpis").find_all("div", class_="ws-card")), 4)
+        flow = overview.find("div", attrs={"aria-label": "外部資金流比較圖"})
+        self.assertIn("-Math.abs(attrCash.gross_withdrawals_twd)", flow.find("tr", attrs={"v-for": True})["v-for"])
+        self.assertIsNotNone(overview.find("small", class_="attr-outcome-pct"))
         distribution = overview.find("div", class_="ws-outcome-bar")
         self.assertIsNotNone(distribution)
         self.assertIn("r.all.positive+r.all.negative+r.all.flat===r.all.valid", distribution["v-if"])
@@ -248,7 +252,7 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertIsNotNone(overview.find("tr", attrs={"v-for": "(r,i) in attrVisibleEvents"}))
         self.assertIsNotNone(node.find(id="attr-nav-bridge"))
         self.assertIsNotNone(node.find(id="attr-trading"))
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-attr-workspace.css?v=attr-v464"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-attr-workspace.css?v=attr-v464a"))
         import shutil
         import subprocess
         nodejs = shutil.which("node")
