@@ -28,6 +28,7 @@
 <link rel="stylesheet" href="assets/css/95-research-workspace.css?v=management-v46">
 <link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=readable-dashboard-2">
 <link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-workspace-2">
+<link rel="stylesheet" href="assets/css/98-port-overview.css?v=port-v461">
 <link rel="icon" href="data:,">
 </head>
 <body class="min-h-screen flex flex-col text-sm bg-[#0f172a]">
@@ -186,45 +187,73 @@
                     <button type="button" @click="analyticsViewMode='risk'; goToTab('analytics')"><i class="fas fa-shield-halved" aria-hidden="true"></i> 風控工具 <span>風險與壓力分析</span></button>
                     <button type="button" @click="goToTab('ledger')"><i class="fas fa-book" aria-hidden="true"></i> 交易流水帳 <span>記帳與核對</span></button>
                 </section>
-                <section id="portfolio-overview" class="management-overview research-overview" aria-label="投資管理總覽">
-                    <div class="management-title">
-                        <div><h2>私人報告摘要</h2><p>歷史 NAV、績效、風險與資料治理</p></div>
-                        <span class="management-version">唯讀研究摘要</span>
-                    </div>
-
-                    <div class="management-source">
-                        <span>私人歸因報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong></span>
-                        <span v-if="performanceAttribution">引擎 {{ performanceAttribution.engine_version || '—' }} · 生成 {{ performanceAttribution.generated_at || '—' }}</span>
-                    </div>
-                    <div v-if="!performanceAttribution" class="management-notice" role="status">尚無有效私人報告，或帳本／NAV 已變更。請執行 Update Private Performance Attribution 並重新整理。上方即時庫存估值與研究報告口徑不同。</div>
+                <section id="portfolio-overview" class="management-overview research-overview port-executive" aria-label="投資管理總覽">
+    <div class="management-title"><div><h2>歷史績效與風險</h2><p>私人報告 · 不與上方即時估值混用</p></div><span class="management-version">PORT UI v4.6.1</span></div>
+    <div class="management-source port-report-source">
+        <span>私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong></span>
+        <span v-if="performanceAttribution">生成 <time :datetime="performanceAttribution.generated_at" :title="performanceAttribution.generated_at">{{ riskTaipeiTime(performanceAttribution.generated_at) }}</time></span>
+        <details v-if="performanceAttribution" class="port-version-detail"><summary>報告版本資訊</summary><p>引擎：{{ performanceAttribution.engine_version || '—' }}</p><p>報告格式：{{ performanceAttribution.version || '—' }} · 前端支援版本見頁首，不代表模型晉級</p></details>
+    </div>
+    <div v-if="!performanceAttribution" class="management-notice" role="status">尚無有效私人報告，或帳本／NAV 已變更。請執行 Update Private Performance Attribution 並重新整理。上方即時庫存估值與研究報告口徑不同。</div>
                     <template v-else>
                         <div class="management-notice" v-if="!performanceAttribution.decision_attribution" role="status">目前報告尚無 v4.5 決策歸因資料；需重新生成私人報告。</div>
                         <div class="management-notice" v-if="performanceAttribution.benchmark_governance &amp;&amp; !performanceAttribution.benchmark_governance.active_policy">{{ policyDisplayStatus(performanceAttribution.benchmark_governance) }}。研究基準結果不代表正式超額報酬或政策目標。</div>
                         <div class="management-notice" v-if="performanceAttribution.portfolio_policy_monitoring &amp;&amp; !performanceAttribution.portfolio_policy_monitoring.active_policy">{{ policyDisplayStatus(performanceAttribution.portfolio_policy_monitoring) }}；不能將研究參考權重視為合規限制。</div>
                     </template>
-                    <div class="management-period" v-if="performanceAttributionWindows.length">
-                        <label for="management-period">實際損益期間</label>
-                        <select id="management-period" v-model="performanceAttributionPeriod"><option v-for="k in performanceAttributionWindows" :key="k" :value="k">{{ k==='SI'?'有效觀測期以來':k }}</option></select>
-                        <span>{{ performancePnlWindow?.start || '—' }} ～ {{ performancePnlWindow?.end || '—' }} · {{ performancePnlWindow?.status || '—' }}</span>
-                    </div>
-                    <div class="research-metrics management-metrics">
-                        <a class="research-metric" href="#research-performance" @click.prevent="goToTab('performance')"><span>區間 Modified Dietz</span><strong>{{ performancePct(performancePnlWindow?.dietz_return_pct) }}</strong><small>實際 NAV · 非精確 TWR</small></a>
-                        <a class="research-metric" href="#research-performance" @click.prevent="goToTab('performance')"><span>區間實際損益（TWD）</span><strong>{{ performanceAmount(performancePnlWindow?.actual_pnl_twd) }}</strong><small>排除外部資金流</small></a>
-                        <a class="research-metric" href="#research-risk" @click.prevent="goToTab('risk-attribution')"><span>52 週年化波動</span><strong>{{ performancePct(performanceAttribution?.portfolio_risk?.risk_windows?.['52']?.annualized_vol_pct) }}</strong><small>{{ performanceAttribution?.portfolio_risk?.status || '—' }}</small></a>
-                        <a class="research-metric" href="#research-risk" @click.prevent="goToTab('risk-attribution')"><span>52 週樣本 · 單週 ES 95%</span><strong>{{ performancePct(performanceAttribution?.portfolio_risk?.risk_windows?.['52']?.tail?.es95_loss_pct) }}</strong><small>尾部損失研究估計</small></a>
-                        <a class="research-metric" href="#research-quality" @click.prevent="goToTab('governance')"><span>歷史歸因覆蓋率</span><strong>{{ performancePct(performanceAttribution?.historical_brinson?.coverage_pct) }}</strong><small>{{ performanceAttribution?.historical_brinson?.status || '—' }}</small></a>
-                        <a class="research-metric" href="#research-quality" @click.prevent="goToTab('governance')"><span>品質初篩 · 通過／全部</span><strong>{{ performanceAttribution?.attribution_quality_gate ? `${performanceAttribution.attribution_quality_gate.screen_pass_intervals} / ${performanceAttribution.attribution_quality_gate.expected_intervals}` : '—' }}</strong><small>合格 {{ performanceAttribution?.attribution_quality_gate?.eligible_intervals ?? '—' }} 期 · {{ performanceAttribution?.attribution_quality_gate?.status || '—' }}</small></a>
-                    </div>
-                    <div class="management-status-grid">
-                        <a href="#research-performance" @click.prevent="goToTab('performance')"><span>基準政策</span><strong>{{ policyDisplayStatus(performanceAttribution?.benchmark_governance) }}</strong><small>{{ performanceAttribution?.benchmark_governance?.status || '—' }}</small></a>
-                        <a href="#research-allocation" @click.prevent="goToTab('allocation-policy')"><span>配置政策</span><strong>{{ policyDisplayStatus(performanceAttribution?.portfolio_policy_monitoring) }}</strong><small>{{ performanceAttribution?.portfolio_policy_monitoring?.status || '—' }}</small></a>
-                        <a href="#research-risk" @click.prevent="goToTab('risk-attribution')"><span>主動風險 · 未批准研究基準</span><strong>TE {{ performancePct(performanceAttribution?.active_risk_attribution?.illustrative?.full?.tracking_error_annual_pct) }}</strong><small>n={{ performanceAttribution?.active_risk_attribution?.illustrative?.full?.sample_count ?? '—' }} · {{ performanceAttribution?.active_risk_attribution?.illustrative?.full?.status || '—' }}</small></a>
-                        <a href="#research-risk" @click.prevent="goToTab('risk-attribution')"><span>主動風險 · 批准政策基準</span><strong>TE {{ performancePct(performanceAttribution?.active_risk_attribution?.approved?.full?.tracking_error_annual_pct) }}</strong><small>n={{ performanceAttribution?.active_risk_attribution?.approved?.full?.sample_count ?? '—' }} · {{ performanceAttribution?.active_risk_attribution?.approved?.full?.status || '—' }}</small></a>
-                        <a href="#research-decision" @click.prevent="goToTab('decision-attribution')"><span>決策歸因 · v4.5</span><strong>NAV Bridge {{ performanceAttribution?.decision_attribution?.nav_bridge?.status || '—' }}</strong><small>現金流 {{ performanceAttribution?.decision_attribution?.cash_flow?.status || '—' }} · 交易 {{ performanceAttribution?.decision_attribution?.trading?.status || '—' }}</small></a>
-                        <a href="#research-quality" @click.prevent="goToTab('governance')"><span>稽核狀態</span><strong>{{ performanceAttribution?.actual_portfolio_audit?.status || '—' }}</strong><small>數學核對不等於券商對帳</small></a>
-                    </div>
-                    <p class="management-footnote">私人歷史報告與上方即時庫存估值不可直接混用；「—」代表未提供有效數值。研究估計不代表 Alpha、政策批准或交易指令。</p>
-                </section>
+                    
+    <div class="management-period port-period" v-if="performanceAttributionWindows.length">
+        <label for="management-period">實際損益期間</label>
+        <select id="management-period" v-model="performanceAttributionPeriod"><option v-for="k in performanceAttributionWindows" :key="k" :value="k">{{ k==='SI'?'有效觀測期以來':k }}</option></select>
+        <span>實際 {{ performancePnlWindow?.start || '—' }} ～ {{ performancePnlWindow?.end || '—' }} · {{ performancePnlWindow?.status || '—' }}</span>
+    </div>
+    <div class="port-grid port-performance-kpis">
+        <a class="port-metric" href="#research-performance" @click.prevent="goToTab('performance')"><span>區間 Modified Dietz</span><strong :class="portSignedTone(performancePnlWindow?.dietz_return_pct)">{{ performancePct(performancePnlWindow?.dietz_return_pct) }}</strong><small>實際 NAV · 非精確 TWR</small></a>
+        <a class="port-metric" href="#research-performance" @click.prevent="goToTab('performance')"><span>區間實際損益 · TWD</span><strong :class="portSignedTone(performancePnlWindow?.actual_pnl_twd)">{{ performanceAmount(performancePnlWindow?.actual_pnl_twd) }}</strong><small>排除外部資金流</small></a>
+    </div>
+    <section class="port-block port-history" aria-label="帳本歷史曲線">
+        <div class="port-block-head"><div><h3>歷史曲線</h3><p>帳本 NAV 快照及既有 Dietz 連結序列 · 全部有效歷史，獨立於上方私人報告期間</p></div><a class="port-detail-link" href="#research-performance" @click.prevent="goToTab('performance')">完整績效 →</a></div>
+        <p v-if="portOverviewHistory.rejected" class="port-warning">歷史含 {{ portOverviewHistory.rejected }} 筆無效或重複觀測，暫停曲線以避免誤導。</p>
+        <div class="port-grid port-chart-grid">
+            <article v-for="c in portOverviewHistory.charts" :key="c.key" class="port-chart" :class="'port-chart-'+c.key">
+                <h4>{{ c.label }}</h4>
+                <template v-if="c.count">
+                    <strong>{{ c.latest }}</strong><small>{{ c.from }} ～ {{ c.to }} · {{ c.count }} 筆</small>
+                    <div class="port-chart-axis"><small>{{ c.max }}</small><small>{{ c.min }}</small></div>
+                    <svg viewBox="0 0 360 120" role="img" :aria-label="c.label+'，'+c.from+' 至 '+c.to+'，末值 '+c.latest" preserveAspectRatio="none">
+                        <line v-if="c.zeroY!==null" x1="8" x2="352" :y1="c.zeroY" :y2="c.zeroY" class="port-chart-zero"></line>
+                        <polyline :points="c.line" fill="none" class="port-chart-line"></polyline>
+                        <circle v-for="p in c.points" :key="p.date" :cx="p.x" :cy="p.y" r="2" class="port-chart-dot"><title>{{ p.date }} · {{ p.value }}</title></circle>
+                    </svg>
+                </template>
+                <p v-else class="port-empty">無有效曲線／樣本不足</p>
+            </article>
+        </div>
+        <p class="port-note">原始 NAV 含入出金；累積報酬以既有 Modified Dietz 週期連結（非精確 TWR），回撤以同一連結指數的歷史高點計算。線段連接觀測點，不代表逐日估值；私人報告未核證此帳本曲線。</p>
+    </section>
+    <section class="port-block" aria-label="風險摘要">
+        <div class="port-block-head"><div><h3>風險與主動風險</h3><p>固定 52 週風險視窗 · 基準樣本獨立 · 研究估計</p></div><a class="port-detail-link" href="#research-risk" @click.prevent="goToTab('risk-attribution')">完整風險 →</a></div>
+        <div class="port-grid port-risk-kpis">
+            <a class="port-metric" href="#research-risk" @click.prevent="goToTab('risk-attribution')"><span>年化波動率</span><strong>{{ riskUnsignedPct(performanceAttribution?.portfolio_risk?.risk_windows?.['52']?.annualized_vol_pct) }}</strong><small>n={{ performanceAttribution?.portfolio_risk?.risk_windows?.['52']?.observations ?? performanceAttribution?.portfolio_risk?.risk_windows?.['52']?.available ?? '—' }} · {{ performanceAttribution?.portfolio_risk?.risk_windows?.['52']?.status || '—' }}</small></a>
+            <a class="port-metric" href="#research-risk" @click.prevent="goToTab('risk-attribution')"><span>歷史單週 VaR 95%</span><strong>{{ riskUnsignedPct(performanceAttribution?.portfolio_risk?.risk_windows?.['52']?.tail?.var95_loss_pct) }}</strong><small>歷史尾部損失</small></a>
+            <a class="port-metric" href="#research-risk" @click.prevent="goToTab('risk-attribution')"><span>歷史單週 ES 95%</span><strong>{{ riskUnsignedPct(performanceAttribution?.portfolio_risk?.risk_windows?.['52']?.tail?.es95_loss_pct) }}</strong><small>尾部損失研究估計</small></a>
+        </div>
+        <div class="port-grid port-baselines"><a class="port-baseline" href="#research-risk" @click.prevent="goToTab('risk-attribution')"><span>批准政策基準</span><div class="port-baseline-values"><div><small>年化 TE</small><strong>{{ riskUnsignedPct(performanceAttribution?.active_risk_attribution?.approved?.full?.tracking_error_annual_pct) }}</strong></div><div><small>IR</small><strong>{{ performanceAttribution?.active_risk_attribution?.approved?.full?.information_ratio?.toFixed(3) ?? '—' }}</strong></div><div><small>有效週數</small><strong>{{ performanceAttribution?.active_risk_attribution?.approved?.full?.sample_count ?? '—' }}</strong></div></div><small>{{ performanceAttribution?.active_risk_attribution?.approved?.full?.status || '—' }} · 最低26週</small><progress v-if="portProgress(performanceAttribution?.active_risk_attribution?.approved?.full?.sample_count,26)!==null" :value="portProgress(performanceAttribution?.active_risk_attribution?.approved?.full?.sample_count,26)" max="26" aria-label="批准政策基準最低樣本進度"></progress></a><a class="port-baseline" href="#research-risk" @click.prevent="goToTab('risk-attribution')"><span>未批准研究基準</span><div class="port-baseline-values"><div><small>年化 TE</small><strong>{{ riskUnsignedPct(performanceAttribution?.active_risk_attribution?.illustrative?.full?.tracking_error_annual_pct) }}</strong></div><div><small>IR</small><strong>{{ performanceAttribution?.active_risk_attribution?.illustrative?.full?.information_ratio?.toFixed(3) ?? '—' }}</strong></div><div><small>有效週數</small><strong>{{ performanceAttribution?.active_risk_attribution?.illustrative?.full?.sample_count ?? '—' }}</strong></div></div><small>{{ performanceAttribution?.active_risk_attribution?.illustrative?.full?.status || '—' }} · 最低26週</small><progress v-if="portProgress(performanceAttribution?.active_risk_attribution?.illustrative?.full?.sample_count,26)!==null" :value="portProgress(performanceAttribution?.active_risk_attribution?.illustrative?.full?.sample_count,26)" max="26" aria-label="未批准研究基準最低樣本進度"></progress></a></div>
+    </section>
+    <section class="port-block" aria-label="資料品質與治理">
+        <div class="port-block-head"><div><h3>資料品質與治理</h3><p>品質通過不等於券商對帳或研究晉級</p></div><a class="port-detail-link" href="#research-quality" @click.prevent="goToTab('governance')">完整稽核 →</a></div>
+        <div class="port-grid port-quality">
+            <a class="port-metric" href="#research-quality" @click.prevent="goToTab('governance')"><span>歷史歸因覆蓋率</span><strong>{{ riskUnsignedPct(performanceAttribution?.historical_brinson?.coverage_pct) }}</strong><progress v-if="portProgress(performanceAttribution?.historical_brinson?.coverage_pct,100)!==null" :value="portProgress(performanceAttribution?.historical_brinson?.coverage_pct,100)" max="100" aria-label="歷史歸因覆蓋率"></progress><small>{{ performanceAttribution?.historical_brinson?.status || '—' }}</small></a>
+            <a class="port-metric" href="#research-quality" @click.prevent="goToTab('governance')"><span>品質初篩 · 通過／預期</span><strong>{{ performanceAttribution?.attribution_quality_gate?.screen_pass_intervals ?? '—' }} / {{ performanceAttribution?.attribution_quality_gate?.expected_intervals ?? '—' }}</strong><progress v-if="portProgress(performanceAttribution?.attribution_quality_gate?.screen_pass_intervals,performanceAttribution?.attribution_quality_gate?.expected_intervals)!==null" :value="portProgress(performanceAttribution?.attribution_quality_gate?.screen_pass_intervals,performanceAttribution?.attribution_quality_gate?.expected_intervals)" :max="performanceAttribution?.attribution_quality_gate?.expected_intervals" aria-label="品質初篩通過比例"></progress><small>合格期數 {{ performanceAttribution?.attribution_quality_gate?.eligible_intervals ?? '—' }}（不同篩選口徑） · {{ performanceAttribution?.attribution_quality_gate?.status || '—' }}</small></a>
+        </div>
+        <div class="port-governance">
+            <a class="" href="#research-performance" @click.prevent="goToTab('performance')"><span>基準政策</span><strong>{{ policyDisplayStatus(performanceAttribution?.benchmark_governance) }}</strong><small>{{ performanceAttribution?.benchmark_governance?.status || '—' }}</small></a>
+            <a class="" href="#research-allocation" @click.prevent="goToTab('allocation-policy')"><span>配置政策</span><strong>{{ policyDisplayStatus(performanceAttribution?.portfolio_policy_monitoring) }}</strong><small>{{ performanceAttribution?.portfolio_policy_monitoring?.status || '—' }}</small></a>
+            <a class="" href="#research-decision" @click.prevent="goToTab('decision-attribution')"><span>決策歸因 · v4.5</span><strong>NAV Bridge {{ performanceAttribution?.decision_attribution?.nav_bridge?.status || '—' }}</strong><small>現金流 {{ performanceAttribution?.decision_attribution?.cash_flow?.status || '—' }} · 交易 {{ performanceAttribution?.decision_attribution?.trading?.status || '—' }}</small></a>
+            <a class="" href="#research-quality" @click.prevent="goToTab('governance')"><span>稽核狀態</span><strong>{{ performanceAttribution?.actual_portfolio_audit?.status || '—' }}</strong><small>數學核對不等於券商對帳</small></a>
+        </div>
+    </section>
+    <p class="management-footnote">私人歷史報告與上方即時庫存估值不可直接混用；「—」代表未提供有效數值。研究估計不代表 Alpha、政策批准或交易指令。</p>
+</section>
 
             </section>
             <section v-show="currentTab === 'monitor'" class="terminal-page space-y-6">
@@ -9095,7 +9124,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port461"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>

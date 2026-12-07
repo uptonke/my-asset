@@ -1,0 +1,49 @@
+/* PORT v4.6.1 — scoped executive overview; existing workspace unaffected. */
+#app.terminal-bbg .terminal-overview-page {gap:12px}
+#app.terminal-bbg .terminal-overview-page :is(.terminal-hero-primary,.terminal-hero-stat) {min-height:108px;padding:12px 14px;gap:6px}
+#app.terminal-bbg .terminal-overview-page .terminal-hero span {padding-bottom:5px}
+#app.terminal-bbg .port-executive {gap:12px;padding:14px;min-width:0}
+#portfolio-overview .port-report-source {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-start;gap:6px 18px}
+#portfolio-overview .port-version-detail {margin-left:auto;max-width:100%;min-width:0;color:#b4c0d2}
+#portfolio-overview .port-version-detail[open] {flex-basis:100%;margin:0;overflow-wrap:anywhere}
+#portfolio-overview .port-version-detail summary {cursor:pointer;color:#d9ad57}
+#portfolio-overview .port-period {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#portfolio-overview .port-grid {display:grid;gap:10px;min-width:0}
+#portfolio-overview :is(.port-performance-kpis,.port-baselines,.port-quality) {grid-template-columns:repeat(2,minmax(0,1fr))}
+#portfolio-overview :is(.port-chart-grid,.port-risk-kpis) {grid-template-columns:repeat(3,minmax(0,1fr))}
+#portfolio-overview :is(.port-metric,.port-chart,.port-baseline) {min-width:0;display:flex;flex-direction:column;gap:5px;border:1px solid #293548;border-radius:8px;padding:11px 13px;background:#111b2b;text-decoration:none;overflow-wrap:anywhere}
+#portfolio-overview a:hover {border-color:#526682;background:#17253a}
+#portfolio-overview a:focus-visible,#portfolio-overview summary:focus-visible {outline:2px solid #d9ad57;outline-offset:2px}
+#portfolio-overview :is(.port-metric,.port-baseline) > span {color:#d9ad57;font-size:13px}
+#portfolio-overview :is(.port-metric,.port-chart,.port-baseline) strong {font-size:21px;line-height:1.25;color:#e6edf7;font-variant-numeric:tabular-nums}
+#portfolio-overview .port-performance-kpis strong {font-size:29px}
+#portfolio-overview .port-positive {color:#f87171!important}
+#portfolio-overview .port-negative {color:#4ade80!important}
+#portfolio-overview :is(.port-note,small,.port-block-head p,.port-empty) {font-size:12px;line-height:1.5;color:#aebbd0}
+#portfolio-overview .port-block {display:grid;gap:9px;min-width:0;padding-top:12px;border-top:1px solid #293548}
+#portfolio-overview .port-block-head {display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+#portfolio-overview .port-block-head h3 {font-size:16px;font-weight:700;color:#e6edf7}
+#portfolio-overview .port-detail-link {font-size:12px;color:#d9ad57;text-decoration:none}
+#portfolio-overview .port-chart h4 {font-size:13px;color:#cdd8e7}
+#portfolio-overview .port-chart svg {width:100%;height:112px;display:block;overflow:visible}
+#portfolio-overview .port-chart-axis {display:flex;justify-content:space-between;gap:4px}
+#portfolio-overview .port-chart-axis small {font-size:11px}
+#portfolio-overview .port-chart-line {stroke:#d9ad57;stroke-width:2;vector-effect:non-scaling-stroke}
+#portfolio-overview .port-chart-dot {fill:#d9ad57}
+#portfolio-overview .port-chart-ret .port-chart-line {stroke:#73c8ff}
+#portfolio-overview .port-chart-ret .port-chart-dot {fill:#73c8ff}
+#portfolio-overview .port-chart-dd .port-chart-line {stroke:#4ade80}
+#portfolio-overview .port-chart-dd .port-chart-dot {fill:#4ade80}
+#portfolio-overview .port-chart-zero {stroke:#526682;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
+#portfolio-overview .port-empty {min-height:80px;display:grid;place-items:center}
+#portfolio-overview .port-warning {font-size:12px;color:#e8b763}
+#portfolio-overview .port-baseline-values {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#portfolio-overview .port-baseline-values>div {display:flex;flex-direction:column;min-width:0}
+#portfolio-overview progress {width:100%;height:6px;accent-color:#d9ad57}
+#portfolio-overview .port-governance {display:grid;gap:0;border:1px solid #293548;border-radius:8px;min-width:0}
+#portfolio-overview .port-governance a {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1.6fr);gap:8px;padding:9px 12px;border-bottom:1px solid #293548;align-items:center;overflow-wrap:anywhere;text-decoration:none}
+#portfolio-overview .port-governance a:last-child {border-bottom:0}
+#portfolio-overview .port-governance span {color:#d9ad57;font-size:13px}
+#portfolio-overview .port-governance strong {font-size:13px;color:#e6edf7}
+@media(max-width:1000px) {#portfolio-overview .port-chart-grid {grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px) {#portfolio-overview :is(.port-performance-kpis,.port-baselines,.port-quality,.port-risk-kpis) {grid-template-columns:minmax(0,1fr)} #portfolio-overview .port-governance a {grid-template-columns:minmax(0,1fr);gap:3px} #portfolio-overview .port-version-detail {margin-left:0} #portfolio-overview .port-performance-kpis strong {font-size:25px}}
