@@ -274,6 +274,18 @@ a.deepEqual(attrFilterEvents(null,'','ALL','ALL','date'),[]);
         self.assertEqual(self.dom.find("input",attrs={"v-model":"policyDraft.effective"})[":min"],"policyMinDate")
         self.assertIn("policyDisplayStatus", str(self.dom.find(id="portfolio-overview")))
 
+    def test_audt_workspace_v465(self):
+        node = self.dom.find(id="research-quality")
+        overview = node.find("div", class_="ws-overview")
+        self.assertIsNotNone(overview)
+        self.assertEqual(overview.find("span", class_="ws-version").string, "UI v4.6.5")
+        self.assertIsNotNone(overview.find("div", class_="ws-snapshot-grid"))
+        self.assertIsNotNone(overview.find("progress", attrs={":value": "m.n", ":max": "m.d"}))
+        self.assertIsNotNone(overview.find("tr", attrs={"v-for": "(f,i) in performanceAttribution?.actual_portfolio_audit.findings"}))
+        self.assertIsNotNone(node.find(id="audt-gate"))
+        self.assertIsNotNone(node.find(id="audt-snapshots"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-audt-workspace.css?v=audt-v465"))
+
     def test_risk_workspace_summary_and_research_navigation(self):
         risk = self.dom.find(id="research-risk")
         ids = [n.get("id") for n in risk.find_all("details", recursive=False)]
