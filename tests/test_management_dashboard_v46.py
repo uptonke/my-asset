@@ -182,7 +182,7 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertIn(".terminal-hero-primary strong", readable)
         self.assertIn(".management-metrics .research-metric>strong", readable)
         self.assertIn(".terminal-settings-strip input", readable)
-        self.assertIn("assets/js/app.bundle.js?v=terminal-econometrics-v122", self.html)
+        self.assertIn("assets/js/app.bundle.js?v=terminal-econometrics-v123", self.html)
         source = (ROOT / "assets/js/src/app.bundle.source.js").read_text(encoding="utf-8")
         bundle = (ROOT / "assets/js/app.bundle.js").read_text(encoding="utf-8")
         self.assertEqual(source, bundle)
@@ -263,10 +263,41 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertIn('v-model.number="econDiagnosticLag"', str(econ))
         self.assertIn("參考樣本晚於研究週", str(econ))
         self.assertIsNotNone(econ.find(id="econ-lifecycle").find("table", class_="risk-data-table"))
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/97-risk-workspace.css?v=risk-workspace-1"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/97-risk-workspace.css?v=risk-workspace-2"))
         css = (ROOT / "assets/css/97-risk-workspace.css").read_text(encoding="utf-8")
         self.assertIn("@media(max-width:600px)", css)
         self.assertNotIn("overflow-x:hidden", css)
+
+    def test_risk_polish_scope_and_chart(self):
+        risk = self.dom.find(id="research-risk")
+        overview = risk.find("div", class_="risk-overview")
+        self.assertEqual(self.dom.find("span", class_="terminal-version").get_text(strip=True),
+                         "Econometrics 1.6.10")
+        for field in ("r?.annualized_vol_pct", "r?.tail?.var95_loss_pct",
+                      "r?.tail?.es95_loss_pct", "r?.tracking_error_annual_pct"):
+            self.assertIn("riskUnsignedPct("+field+")", str(overview))
+        self.assertIn("riskTaipeiTime(performanceAttribution?.generated_at)", str(risk))
+        chart = risk.find("div", class_="risk-contribution-chart")
+        self.assertIsNotNone(chart)
+        self.assertEqual(chart["v-for"], "chart in [riskContributionChart(r.rows)]")
+        self.assertIn("performancePct(item.share)", str(chart))
+        # Check the parsed Vue binding, not HTML serialization (which escapes "<").
+        share_bar = chart.select_one(".risk-chart-fill.risk-share-color")
+        self.assertIsNotNone(share_bar)
+        self.assertEqual(share_bar[":class"], "{'risk-chart-negative':item.share<0}")
+        self.assertEqual(share_bar[":style"], "item.shareBar")
+        self.assertEqual(len(chart.find_all("span", class_="risk-chart-zero")), 2)
+        self.assertIn("完整資產見下表", str(chart))
+        css = (ROOT / "assets/css/97-risk-workspace.css").read_text(encoding="utf-8")
+        self.assertIn(".risk-baselines {grid-template-columns:repeat(2,minmax(0,1fr))", css)
+        self.assertIn("@media(max-width:760px)", css)
+        self.assertIn(".risk-chart-negative", css)
+        bundle = (ROOT / "assets/js/app.bundle.js").read_text(encoding="utf-8")
+        self.assertIn("riskUnsignedPct, riskTaipeiTime, riskContributionChart,", bundle)
+        self.assertIn("timeZone:'Asia/Taipei'", bundle)
+        self.assertIn("Math.min(0,...vals)", bundle)
+        self.assertIn("Math.max(0,...vals)", bundle)
+        self.assertIn("function performancePct(x)", bundle)
 
 if __name__ == "__main__":
     unittest.main()
