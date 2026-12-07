@@ -542,7 +542,7 @@ ${JSON.stringify(payload, null, 2)}
             const source=Array.isArray(rows)?rows:[];
             const groups=new Map();
             const sorted=source.map((row,index)=>({row,index})).filter(x=>x.row && (status==='ALL'||String(x.row.status)===status))
-                .sort((a,b)=>String(a.row.date||'').localeCompare(String(b.row.date||''))||a.index-b.index);
+                .sort((a,b)=>String(b.row.date||'').localeCompare(String(a.row.date||''))||a.index-b.index);
             for(const item of sorted){
                 const date=String(item.row.date||'');
                 const month=/^\d{4}-\d{2}-\d{2}$/.test(date)?date.slice(0,7):'日期未提供';
@@ -654,17 +654,37 @@ ${JSON.stringify(payload, null, 2)}
         const perfTickerFilter=ref('');
         const perfTickerSort=ref('pnl');
         const perfVisibleRows=computed(()=>perfFilterRows(performancePnlWindow.value?.rows,perfTickerFilter.value,perfTickerSort.value));
+        // UI-only helpers: no alteration of published report values.
+        function terminalStatusLabel(status) {
+            const labels={RESEARCH_ONLY:'僅供研究',PARTIAL_RESEARCH_ONLY:'部分資料／僅供研究',APPROVED_POLICY_RESEARCH_ONLY:'已批准政策／僅供研究',REVIEW_REQUIRED:'待審查',DEVIATION_REVIEW:'配置偏離待審',INSUFFICIENT_SAMPLE:'樣本不足',INCOMPLETE_SPLIT:'橋接資料不足',PARTIAL:'部分資料',WITHIN_BAND:'符合批准區間',ABOVE_MAX:'超過上限',BELOW_MIN:'低於下限',WITHIN_LIMIT:'符合限制',ABOVE_LIMIT:'超過限制',CAPTURED_RESEARCH_ONLY:'已擷取／僅供研究',MATCHED_INPUT_SCOPE_COMPARISON:'相同輸入口徑比較'};
+            return Object.prototype.hasOwnProperty.call(labels,status)?labels[status]+' · '+status:status||'—';
+        }
+        function terminalAxis(lo,hi,unit='') {
+            if(!Number.isFinite(lo)||!Number.isFinite(hi)||hi<=lo)return [];
+            const span=hi-lo,raw=span/4,power=10**Math.floor(Math.log10(raw));
+            const step=([1,2,2.5,5,10].find(n=>n*power>=raw*(1-1e-12))||10)*power;
+            const values=[lo];
+            for(let n=Math.ceil(lo/step);n<=Math.floor(hi/step)&&values.length<9;n++){
+                const v=n===0?0:Number((n*step).toPrecision(14));
+                if(v-lo>=span*.12&&hi-v>=span*.12&&v-values[values.length-1]>=span*.12)values.push(v);
+            }
+            values.push(hi);
+            return values.map(v=>({position:100*(v-lo)/span,label:v.toLocaleString('zh-TW',{maximumFractionDigits:Math.min(8,Math.max(2,Math.ceil(-Math.log10(span/4))+1))})+unit}));
+        }
         function performanceAmount(x) {
             if (typeof x !== 'number' || !Number.isFinite(x)) return '—';
-            return (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toLocaleString('zh-TW',{maximumFractionDigits:0});
+            const v=Math.abs(x).toLocaleString('zh-TW',{maximumFractionDigits:0});
+            return (v==='0'?'':x>0?'+':x<0?'−':'')+v;
         }
         function performancePct(x) {
             if (typeof x !== 'number' || !Number.isFinite(x)) return '—';
-            return (x > 0 ? '+' : '') + x.toFixed(2) + '%';
+            const v=Number(x.toFixed(2));
+            return (v>0?'+':'')+(v===0?0:v).toFixed(2)+'%';
         }
         function riskUnsignedPct(x) {
             if (typeof x !== 'number' || !Number.isFinite(x)) return '—';
-            return x.toFixed(2) + '%';
+            const v=Number(x.toFixed(2));
+            return (v===0?0:v).toFixed(2)+'%';
         }
         function riskTaipeiTime(x) {
             if (typeof x !== 'string' || !/T.*(?:Z|[+-]\d{2}:\d{2})$/i.test(x)) return '—';
@@ -7889,7 +7909,7 @@ chartCML.data.datasets = [
             if(i!==null) portChartCursor.value=i;
         }
         function portStatusTone(status) {
-            if (['REVIEW_REQUIRED','DEVIATION_REVIEW','INSUFFICIENT_SAMPLE','PARTIAL','PARTIAL_RESEARCH_ONLY'].includes(status)) return 'port-status-review';
+            if (['REVIEW_REQUIRED','DEVIATION_REVIEW','INSUFFICIENT_SAMPLE','PARTIAL','PARTIAL_RESEARCH_ONLY','INCOMPLETE_SPLIT','ABOVE_MAX','BELOW_MIN','ABOVE_LIMIT','LIMIT_BREACH','BREACH'].includes(status)) return 'port-status-review';
             return 'port-status-neutral';
         }
         function portProgress(value,total) {
@@ -8592,6 +8612,7 @@ chartCML.data.datasets = [
             attrPeriod, attrPeriodOptions, attrEffectivePeriod, attrCash, attrTrade, attrTickerFilter, attrSideFilter, attrStatusFilter, attrSort, attrAllEvents, attrSides, attrStatuses, attrVisibleEvents,
             audtGroupSnapshots, audtStatusTone, audtReasonLabel, audtCountDelta, audtSnapshotFilter, audtPriorityFilter, audtSnapshotRows, audtSnapshotStatuses, audtSnapshotGroups, audtFindings, audtFindingGroups, audtPriorities, audtSeverityMax,
             perfScale, perfBar, perfFixed, perfTickerFilter, perfTickerSort, perfVisibleRows,
+            terminalStatusLabel, terminalAxis,
             syncHoldingsHeaderScroll,
             croInsight, isCroThinking, liquidityBufferRatio, bufferPresets, applyLiquidityBuffer, nudgeLiquidityBuffer, commitTerminalSetting, generateQuantInsight, chaosMeta,
             xrayStats, rebalanceMonitor, tailStatsLite, alphaRegressionStats, syntheticRiskMeta, optimizerDependencyStatus, optimizerDependencyPackages, optimizerSandboxOutput, optimizerSandboxError, optimizerSandboxPortfolios, optimizerSandboxBestByES, optimizerSandboxSkfolioWeights, optimizerSandboxCvarWeights, optimizerIntegratedComparison, loadOptimizerSandboxOutput, riskfolioSandboxOutput, riskfolioSandboxError, riskfolioSandboxPortfolios, loadRiskfolioSandboxOutput, optimizerComparisonBasis, optimizerPhase3Report, optimizerPhase3Rows, optimizerPhase2Rows, optimizerPhase2Best, unifiedOptimizerComparison, unifiedOptimizerBestByES, riskfolioMinVarWeights, riskfolioCvarWeights, selectedOptimizerBufferCandidateKey, optimizerBufferCandidateSummaries, selectedOptimizerBufferCandidate, selectedOptimizerBufferRows, optimizerBufferActionSummary, setOptimizerBufferCandidate, optimizerConstraintRules, optimizerConstraintPolicySummaries, selectedOptimizerConstraintPolicy, selectedOptimizerConstraintRows, selectedOptimizerConstraintIssues, optimizerRobustnessOutput, optimizerRobustnessError, optimizerRobustnessWindows, optimizerRobustnessMethods, optimizerMostStableMethod, optimizerUnstableMethods, loadOptimizerRobustnessOutput, optimizerStressOutput, optimizerStressError, optimizerStressScenarios, optimizerStressRows, optimizerStressWorstRows, optimizerStressBestWorst, optimizerStressMostFragile, selectedStressScenarioKey, selectedStressScenario, selectedStressScenarioRows, setStressScenario, loadOptimizerStressOutput, humanApprovalLayer, humanApprovalLayerError, humanApprovalTickets, humanApprovalSummary, humanApprovalVisibleTickets, loadHumanApprovalLayer, actionAuditTrail, actionAuditTrailError, actionAuditSummary, actionAuditEvents, loadActionAuditTrail, regimeAwareOptimizer, regimeAwareError, regimeAwareSummary, regimeAwareRegime, regimeAwareActivePolicy, regimeAwareCovariancePolicy, regimeAwareDrafts, regimeAwareVisibleDrafts, loadRegimeAwareOptimizer, blackLittermanSandbox, blackLittermanError, blackLittermanSummary, blackLittermanViewEngine, blackLittermanViews, blackLittermanPosteriorCandidates, loadBlackLittermanSandbox, expectedReturnModel, expectedReturnError, expectedReturnSummary, expectedReturnPolicy, expectedReturnBucketPriors, expectedReturnAssetPriors, expectedReturnVisibleBuckets, expectedReturnVisibleAssets, loadExpectedReturnModel, walkForwardBacktest, walkForwardError, walkForwardSummary, walkForwardAggregate, walkForwardVisibleRows, loadWalkForwardBacktest, modelGovernanceDashboard, modelGovernanceError, modelGovernanceSummary, modelGovernanceRegistry, modelGovernanceFlags, modelGovernanceVisibleRegistry, modelGovernanceVisibleFlags, loadModelGovernanceDashboard, forecastFeatureStore, forecastFeatureError, forecastFeatureSummary, forecastFeatureSample, forecastFeatureRows, forecastFeatureVisibleRows, loadForecastFeatureStore, alphaResearchSandbox, alphaResearchError, alphaResearchSummary, alphaResearchPolicy, alphaResearchRows, alphaResearchVisibleRows, loadAlphaResearchSandbox, rebalanceCandidateRanking, rebalanceRankingError, rebalanceRankingSummary, rebalanceRankingPolicy, rebalanceRankingRows, rebalanceRankingVisibleRows, loadRebalanceCandidateRanking, alphaValidationGate, alphaValidationError, alphaValidationSummary, alphaValidationGates, alphaValidationVisibleGates, loadAlphaValidationGate, manualRebalanceProposal, manualProposalError, manualProposalSummary, manualProposalRows, manualProposalVisibleRows, loadManualRebalanceProposal, executionReadyDraft, executionDraftError, executionDraftSummary, executionDraftRows, executionDraftVisibleRows, loadExecutionReadyDraft, formalDraftPassConditions, formalDraftPassError, formalDraftPassSummary, loadFormalDraftPassConditions, tradingConstraintsSnapshot, tradingConstraintsError, tradingConstraintsSummary, tradingConstraintsRows, tradingConstraintsVisibleRows, loadTradingConstraintsSnapshot, paperTradeTracker, paperTradeError, paperTradeSummary, paperTradeRows, paperTradeVisibleRows, loadPaperTradeTracker, tradeSizingDiagnostics, tradeSizingDiagnosticsError, tradeSizingDiagnosticsSummary, tradeSizingDiagnosticsIssues, tradeSizingDiagnosticsVisibleIssues, tradeSizingDiagnosticsNextActions, loadTradeSizingDiagnostics, manualApprovalConsole, manualApprovalConsoleError, manualApprovalConsoleLoading, manualApprovalConsoleLastLoadedAt, manualApprovalConsoleReloadMessage, manualApprovalConsoleSummary, manualApprovalMissingInputs, loadManualApprovalConsole, paperTradePerformanceEvaluator, paperTradePerformanceError, paperTradePerformanceLoading, paperTradePerformanceLastLoadedAt, paperTradePerformanceReloadMessage, paperTradePerformanceSummary, paperTradePerformanceRows, paperTradePerformanceVisibleRows, loadPaperTradePerformanceEvaluator, tradeTicketExplainability, tradeTicketExplainabilityError, tradeTicketExplainabilityLoading, tradeTicketExplainabilityLastLoadedAt, tradeTicketExplainabilityReloadMessage, tradeTicketExplainabilitySummary, tradeTicketExplainabilityRows, tradeTicketExplainabilityVisibleRows, loadTradeTicketExplainability, nativeTargetThesis, nativeTargetThesisError, nativeTargetThesisSummary, nativeTargetThesisRows, nativeTargetThesisVisibleRows, nativeTargetThesisAgreementCounts, loadNativeTargetThesis, delegatedTargetWeightDraft, delegatedTargetWeightDraftError, delegatedTargetWeightDraftSummary, delegatedTargetRows, delegatedTargetVisibleRows, delegatedDraftLines, delegatedDraftVisibleLines, delegatedDraftWarnings, delegatedDraftVisibleWarnings, loadDelegatedTargetWeightDraft, dailyQuantReference, dailyQuantReferenceError, dailyQuantReferenceSummary, loadDailyQuantReference, delegatedDraftMonteCarloCheck, delegatedDraftMonteCarloCheckError, delegatedDraftMonteCarloSummary, delegatedDraftMonteCarloChecks, delegatedDraftMonteCarloVisibleChecks, delegatedDraftMonteCarloRiskNotes, delegatedDraftMonteCarloVisibleRiskNotes, loadDelegatedDraftMonteCarloCheck, humanConfirmedTradeTicket, humanConfirmedTradeTicketError, humanConfirmedTradeTicketSummary, humanConfirmedTicketRows, humanConfirmedTicketVisibleRows, humanConfirmedTicketBlockers, humanConfirmedTicketVisibleBlockers, loadHumanConfirmedTradeTicket, optimizerDataReloading, optimizerDataLastLoadedAt, optimizerDataReloadMessage, reloadAllOptimizerData, formalRebalanceDraftGate, formalDraftGateError, formalDraftGateSummary, formalDraftRows, formalDraftVisibleRows, loadFormalRebalanceDraftGate, manualTradeTicket, manualTradeTicketError, manualTradeTicketSummary, manualTradeTicketRows, manualTradeTicketVisibleRows, loadManualTradeTicket, approvalBadgeClass, machineReviewLabel, machineReviewReason, machineReviewBadgeClass, zhText, zhList, zhBool, selectedOptimizerExplainKey, optimizerExplainabilityCandidates, selectedOptimizerExplainability, setOptimizerExplainCandidate, allocationGovernance, decisionCenter, cashBalance, totalPortfolioNav, cashBalance, totalPortfolioNav, isCashNegative, isCashTooHigh, isCashAlert

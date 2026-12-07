@@ -115,7 +115,7 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertIsNotNone(overview.find("tr", attrs={"v-for": "(r,i) in perfVisibleRows"}))
         self.assertIsNotNone(node.find(id="perf-brinson"))
         self.assertIsNotNone(node.find(id="perf-captured"))
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-perf-workspace.css?v=perf-v466"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-perf-workspace.css?v=perf-v466-ui467"))
         import shutil
         import subprocess
         nodejs = shutil.which("node")
@@ -137,6 +137,49 @@ a.equal(perfFilterRows(rows,'','pnl')[0].ticker,'C');
 a.equal(perfFilterRows(rows,'a','ticker').length,1);
 a.equal(rows[0].ticker,'B');
 a.deepEqual(perfFilterRows(null,'','pnl'),[]);
+"""
+        subprocess.run([nodejs,"-e",script],check=True,capture_output=True,text=True)
+
+    def test_terminal_ui_consistency_v467(self):
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/94-ui-consistency.css?v=ui467"))
+        self.assertEqual(self.dom.find("span", class_="terminal-ui-version").string, "UI v4.6.7")
+        for name in ("perf", "aloc", "attr", "audt"):
+            local_css = (ROOT / f"assets/css/99-{name}-workspace.css").read_text(encoding="utf-8")
+            self.assertNotIn(".ws-overview {display:grid;gap:10px", local_css)
+        css = (ROOT / "assets/css/94-ui-consistency.css").read_text(encoding="utf-8")
+        self.assertIn(".ws-overview {display:grid;gap:10px", css)
+        self.assertIn(".ws-snapshot.audt-legacy summary", css)
+        for ident in ("research-performance", "research-allocation", "research-decision", "research-quality"):
+            node = self.dom.find(id=ident)
+            self.assertIsNotNone(node.find("div", class_="ui-axis"))
+            self.assertIsNotNone(node.find("time"))
+        attr = self.dom.find(id="research-decision")
+        self.assertIsNotNone(attr.find(id="attr-period").find_parent("div", class_="attr-period-top"))
+        audit = self.dom.find(id="research-quality")
+        self.assertIsNotNone(audit.find("span", class_="audt-threshold"))
+        import shutil
+        import subprocess
+        nodejs = shutil.which("node")
+        if not nodejs:
+            self.skipTest("Node required for display helpers")
+        bundle = (ROOT / "assets/js/app.bundle.js").read_text(encoding="utf-8")
+        helper = bundle[bundle.index("function terminalStatusLabel("):bundle.index("function riskTaipeiTime(")]
+        script = helper + r"""
+const a=require('node:assert/strict');
+a.equal(terminalStatusLabel('UNKNOWN'),'UNKNOWN');
+a.ok(terminalStatusLabel('RESEARCH_ONLY').includes('RESEARCH_ONLY'));
+a.equal(performancePct(-0.0001),'0.00%');
+a.equal(performancePct(null),'—');
+a.equal(riskUnsignedPct(-.88),'-0.88%');
+a.equal(riskUnsignedPct(-0.0001),'0.00%');
+a.equal(performanceAmount(-.001),'0');
+a.equal(performanceAmount(null),'—');
+const ticks=terminalAxis(-10,10,' pp');
+a.equal(ticks[0].position,0);
+a.equal(ticks.at(-1).position,100);
+a.ok(ticks.some(t=>t.position===50&&t.label==='0 pp'));
+a.deepEqual(terminalAxis(1,1),[]);
+a.deepEqual(terminalAxis(null,1),[]);
 """
         subprocess.run([nodejs,"-e",script],check=True,capture_output=True,text=True)
 
@@ -262,7 +305,7 @@ a.deepEqual(perfFilterRows(null,'','pnl'),[]);
         self.assertIn("r.risk_minus_capital_pp", str(overview))
         self.assertIsNotNone(node.find(id="aloc-policy-monitor"))
         self.assertIsNotNone(node.find(id="aloc-oos"))
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-aloc-workspace.css?v=aloc-v463a"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-aloc-workspace.css?v=aloc-v463a-ui467"))
         self.assertIsNotNone(node.find("p", class_="ws-editor-guide"))
 
     def test_policy_console_is_independent_of_report(self):
@@ -296,7 +339,7 @@ a.deepEqual(perfFilterRows(null,'','pnl'),[]);
         self.assertIsNotNone(overview.find("tr", attrs={"v-for": "(r,i) in attrVisibleEvents"}))
         self.assertIsNotNone(node.find(id="attr-nav-bridge"))
         self.assertIsNotNone(node.find(id="attr-trading"))
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-attr-workspace.css?v=attr-v464a"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-attr-workspace.css?v=attr-v464a-ui467"))
         import shutil
         import subprocess
         nodejs = shutil.which("node")
@@ -344,7 +387,7 @@ a.deepEqual(attrFilterEvents(null,'','ALL','ALL','date'),[]);
         script = helper + r"""
 const a=require('node:assert/strict');
 const rows=[{date:'2026-12-05',status:'CAPTURED'},{date:'2026-11-26',status:'INVALID'},{date:'2026-11-21',status:'LEGACY'}];
-a.deepEqual(audtGroupSnapshots(rows).map(g=>[g.month,g.items.length]),[['2026-11',2],['2026-12',1]]);
+a.deepEqual(audtGroupSnapshots(rows).map(g=>[g.month,g.items.length]),[['2026-12',1],['2026-11',2]]);
 a.equal(audtGroupSnapshots(rows,'INVALID')[0].items[0].row.date,'2026-11-26');
 a.equal(rows[0].date,'2026-12-05');
 a.deepEqual(audtGroupSnapshots(null),[]);
@@ -361,7 +404,7 @@ a.equal(audtCountDelta({...reg,current:{n:null}},'n'),'—');
         subprocess.run([nodejs,"-e",script],check=True,capture_output=True,text=True)
         self.assertIsNotNone(node.find(id="audt-gate"))
         self.assertIsNotNone(node.find(id="audt-snapshots"))
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-audt-workspace.css?v=audt-v465a"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-audt-workspace.css?v=audt-v465a-ui467"))
 
     def test_risk_workspace_summary_and_research_navigation(self):
         risk = self.dom.find(id="research-risk")
