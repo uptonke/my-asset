@@ -40,3 +40,10 @@
 #app.terminal-bbg #research-decision .ws-table td small {display:block}
 @media(max-width:760px) {#app.terminal-bbg #research-decision .ws-grid {grid-template-columns:repeat(2,minmax(0,1fr))} #app.terminal-bbg #research-decision .ws-overview {padding:10px}}
 @media(max-width:520px) {#app.terminal-bbg #research-decision .ws-grid {grid-template-columns:minmax(0,1fr)}}
+
+#app.terminal-bbg #research-decision .ws-outcome-bar {display:flex;min-width:120px;height:10px;border-radius:3px;overflow:hidden;background:#293548}
+#app.terminal-bbg #research-decision .ws-outcome-bar i {display:block;height:100%;flex-shrink:0}
+#app.terminal-bbg #research-decision .ws-out-positive {background:#f87171}
+#app.terminal-bbg #research-decision .ws-out-negative {background:#4ade80}
+#app.terminal-bbg #research-decision .ws-out-flat {background:#64748b}
+#app.terminal-bbg #research-decision .ws-outcome-label {color:#0b1220;padding:2px 6px;border-radius:3px;font-weight:600}
