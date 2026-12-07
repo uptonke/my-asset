@@ -19,6 +19,11 @@ for(const name of fs.readdirSync(base).filter(x=>x.endsWith('.png')).sort()){
  fs.writeFileSync(path.join(out,name),PNG.sync.write(diff));
  results.push({name,changed_pixels:changed,changed_pct:100*changed/(a.width*a.height)});
 }
-if(results.length!==12)throw Error('Expected 12 comparable screenshots');
+const required=['desktop','mobile'].flatMap(v=>['PORT','PERF','RISK','ALOC','ATTR','AUDT'].map(code=>v+'-'+code+'.png'));
+for(const name of required)if(!results.some(r=>r.name===name))throw Error('Missing shared screenshot '+name);
+const added=fs.readdirSync(head).filter(n=>n.endsWith('.png')&&!fs.existsSync(path.join(base,n))).sort();
+for(const name of added)if(!['desktop-ECON.png','mobile-ECON.png'].includes(name))throw Error('Unexpected screenshot '+name);
+if(added.length!==0&&added.length!==2)throw Error('Incomplete ECON screenshots');
+fs.writeFileSync(path.join(out,'added.json'),JSON.stringify(added,null,2));
 fs.writeFileSync(path.join(out,'summary.json'),JSON.stringify(results,null,2));
 console.log(JSON.stringify(results,null,2)); // visual review, not an arbitrary automatic approval threshold
