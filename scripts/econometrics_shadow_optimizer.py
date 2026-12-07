@@ -99,33 +99,10 @@ def _covariances(meta,z,fits):
         matrices[h]=mat(vs);fallbacks[h]=fallback
     return matrices,fallbacks
 
+from econometrics_shadow_solver import solve_diagnostic
+
 def solve(cov,mu,w0):
-    n=len(w0);base=np.asarray(w0,float)
-    # u bounds absolute weight changes. Same feasible set and fee convention.
-    # Cost penalty applies to return-aware scenario; risk-only minimizes variance.
-    def objective(x):
-        w=x[:n];u=x[n:]
-        return 1000*(float(w@cov@w) if mu is None else
-                     float(RISK_AVERSION/2*w@cov@w-w@mu+COST*np.sum(u)))
-    def jac(x):
-        w=x[:n]
-        return 1000*np.r_[2*cov@w if mu is None else RISK_AVERSION*cov@w-mu,
-                          np.zeros(n) if mu is None else np.full(n,COST)]
-    constraints=[{"type":"eq","fun":lambda x:np.sum(x[:n])-1,
-                  "jac":lambda x:np.r_[np.ones(n),np.zeros(n)]},
-                 {"type":"ineq","fun":lambda x:x[n:]-x[:n]+base,
-                  "jac":lambda x:np.c_[-np.eye(n),np.eye(n)]},
-                 {"type":"ineq","fun":lambda x:x[n:]+x[:n]-base,
-                  "jac":lambda x:np.c_[np.eye(n),np.eye(n)]},
-                 {"type":"ineq","fun":lambda x:2*TURN-np.sum(x[n:]),
-                  "jac":lambda x:np.r_[np.zeros(n),-np.ones(n)]}]
-    r=minimize(objective,np.r_[base,np.zeros(n)],jac=jac,bounds=[(0,CAP)]*n+[(0,2*TURN)]*n,
-               constraints=constraints,method="SLSQP",options={"maxiter":300,"ftol":1e-10})
-    w=np.asarray(r.x[:n],float)
-    if not r.success or not np.isfinite(w).all() or abs(w.sum()-1)>1e-8 or w.min()<-1e-9 or w.max()>CAP+1e-9 or np.abs(w-base).sum()/2>TURN+1e-8:
-        return None
-    if objective(np.r_[w,np.abs(w-base)])>objective(np.r_[base,np.zeros(n)])+1e-6:return None
-    return w
+    return solve_diagnostic(cov,mu,w0)[0]
 
 def _score(w,w0,covs,mus):
     turnover=float(np.abs(w-w0).sum()/2)
@@ -139,7 +116,7 @@ def _score(w,w0,covs,mus):
 def build_shadow(report,fits):
     meta,z=inputs(report)
     out={"version":"1.6.3",**FLAGS,"protocol":PROTOCOL,"status":"INSUFFICIENT_DATA","inputs":meta,
-         "fit_records":fits,"risk_matrices":{},"fallback_assets":{},"portfolios":[],
+         "fit_records":fits,"risk_matrices":{},"fallback_assets":{},"portfolios":[],"solver_diagnostics":{},
          "settings":{"weeks":HOLD,"risk_aversion":RISK_AVERSION,"single_cap":CAP,"one_way_turnover_cap":TURN,"fee_bps_per_side":25},
          "notes":["Private current-vintage equity-only shadow, not a prospective executed strategy. 104 complete weeks through origin; no imputation. Same asset order for every scenario.",
                   "Same-origin immutable 1.5.20 four-week predictions only; no new forecasts or stale signal reuse. Covariance reconstructed today, not frozen at signal. Four-week risk is 4 times one-week covariance, not a multi-step GARCH estimate.",
@@ -153,7 +130,8 @@ def build_shadow(report,fits):
     out["portfolios"].append({"name":"EQUAL_WEIGHT","risk_model":None,"return_model":None,"status":"SHADOW_ONLY",**_score(w0,w0,covs,mus)})
     for rn,cov in covs.items():
         for mn,mu in [(None,None),*mus.items()]:
-            w=solve(cov,mu,w0);name=rn+"__"+(mn or "MIN_VARIANCE")
+            w,diagnostic=solve_diagnostic(cov,mu,w0);name=rn+"__"+(mn or "MIN_VARIANCE")
+            out["solver_diagnostics"][name]=diagnostic
             out["portfolios"].append({"name":name,"risk_model":rn,"return_model":mn,
                 "status":"SHADOW_ONLY" if w is not None else "SOLVER_BLOCKED",
                 **(_score(w,w0,covs,mus) if w is not None else {"weights":None,"one_way_turnover":None,
