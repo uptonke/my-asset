@@ -103,6 +103,43 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertIn("非歷史 NAV 快照", hero.get_text())
         self.assertIsNone(hero.select_one("#portfolio-overview"))
 
+    def test_perf_workspace_v466(self):
+        node = self.dom.find(id="research-performance")
+        overview = node.find("div", class_="perf-overview")
+        self.assertIsNotNone(overview)
+        self.assertEqual(overview.find("span", class_="ws-version").string, "UI v4.6.6")
+        self.assertEqual(len(overview.find("div", class_="perf-kpis").find_all("div", class_="ws-card")), 4)
+        self.assertEqual(overview.find("select", id="perf-pnl-period")["v-model"], "performanceAttributionPeriod")
+        self.assertEqual(overview.find("select", id="perf-factor-period")["v-model"], "performanceFactorPeriod")
+        self.assertIsNotNone(overview.find("tr", attrs={"v-for": "(seg,i) in r.segments"}))
+        self.assertIsNotNone(overview.find("tr", attrs={"v-for": "(r,i) in perfVisibleRows"}))
+        self.assertIsNotNone(node.find(id="perf-brinson"))
+        self.assertIsNotNone(node.find(id="perf-captured"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-perf-workspace.css?v=perf-v466"))
+        import shutil
+        import subprocess
+        nodejs = shutil.which("node")
+        if not nodejs:
+            self.skipTest("Node required for PERF helper tests")
+        bundle = (ROOT / "assets/js/app.bundle.js").read_text(encoding="utf-8")
+        helper = bundle[bundle.index("function perfScale("):bundle.index("const perfTickerFilter=ref(")]
+        script = helper + r"""
+const a=require('node:assert/strict');
+a.equal(perfScale([null,-3,2]),3);
+a.equal(perfScale([]),.001);
+a.deepEqual(perfBar(-3,3),{left:'0%',width:'50%'});
+a.deepEqual(perfBar(0,3),{left:'50%',width:'0%'});
+a.equal(perfBar(null,3),null);
+a.equal(perfFixed(-.00001,2,'%'),'0.00%');
+a.equal(perfFixed(null,3),'—');
+const rows=[{ticker:'B',pnl_twd:null},{ticker:'A',pnl_twd:2},{ticker:'C',pnl_twd:-10}];
+a.equal(perfFilterRows(rows,'','pnl')[0].ticker,'C');
+a.equal(perfFilterRows(rows,'a','ticker').length,1);
+a.equal(rows[0].ticker,'B');
+a.deepEqual(perfFilterRows(null,'','pnl'),[]);
+"""
+        subprocess.run([nodejs,"-e",script],check=True,capture_output=True,text=True)
+
     def test_chart_and_tool_access_preserved(self):
         chart_views = {
             "historyChart": "performance", "rollingExcessChart": "performance",
