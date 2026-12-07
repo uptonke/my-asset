@@ -37,6 +37,7 @@ from econometrics_covariance_extensions import covariance_extensions
 from econometrics_existing_alpha_overlap import score_evidence,holdings_evidence,alpha_validation,overlap_regression,validate_extensions as validate_score_covariance_extensions
 from econometrics_prospective import blank as blank_prospective,validate_status as validate_prospective
 from econometrics_prospective_economic import blank as blank_prospective_economic,validate as validate_prospective_economic
+from econometrics_lifecycle import initial as initial_lifecycle,validate as validate_lifecycle
 from econometrics_pit_audit import blank as blank_pit_audit,validate_audit
 from econometrics_runtime import timed,prepare_incremental,validate_reuse_metadata,CURRENT,abandon_current_reuse,safe_reuse_reason
 from econometrics_runtime_parallel import prewarm
@@ -111,6 +112,9 @@ def validate_report(report):
         if report["phases"][phase]!=report["repair_diagnostics"][key]["status"]:raise ValueError("Repair phase mismatch")
     validate_prospective(report["prospective"])
     validate_prospective_economic(report["prospective_economic"],report["prospective"])
+    timed("validate.lifecycle",validate_lifecycle,report["model_lifecycle"],report)
+    if any(report["phases"].get(k)!=v for k,v in report["model_lifecycle"]["phases"].items()):raise ValueError("Lifecycle phase mismatch")
+    if report["phases"].get("1.6")!=report["model_lifecycle"]["status"]:raise ValueError("Lifecycle summary mismatch")
     if report["phases"]["1.5.21"]!=report["prospective_economic"]["status"]:raise ValueError("Prospective economic phase mismatch")
     if report["phases"]["1.5.18.1"]!=report["joint_risk"]["status"] or report["phases"]["1.5.20"]!=report["prospective"]["status"]:raise ValueError("Joint/prospective phase mismatch")
     for phase,key in (("1.5.16","volatility"),("1.5.17","beta"),("1.5.18","constrained"),("1.5.19","regime")):
@@ -241,6 +245,9 @@ def _build_report(nav,raw_tx,adjusted,market,bmarket,governance,captured,*,weeks
                              "1.0.10.1":vintage["status"],"1.0.11.1":cash["status"]})
     report["summary_markdown"]+="\n- Historical vintage audit 1.0.10.1: "+vintage["status"]+"\n- Historical cash audit 1.0.11.1: "+cash["status"]
     report["summary_markdown"]+="\n- Extended history 1.0.10: "+history["status"]+"\n- Reconstructed daily NAV 1.0.11: "+daily["status"]
+    report['model_lifecycle']=timed('build.lifecycle_initial',initial_lifecycle,report)
+    report['phases'].update(report['model_lifecycle']['phases'])
+    report['phases']['1.6']=report['model_lifecycle']['status']
     timed('validate.initial_report',validate_report,report)
     return report
 
