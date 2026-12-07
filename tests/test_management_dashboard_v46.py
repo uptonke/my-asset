@@ -217,6 +217,37 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertIn("!policyConfirmed", console.find("button", attrs={"@click":"policyApprove"})[":disabled"])
         self.assertIn(".policy-edit-row", self.css)
 
+    def test_attr_workspace_v464(self):
+        node = self.dom.find(id="research-decision")
+        overview = node.find("div", class_="ws-overview")
+        self.assertIsNotNone(overview)
+        self.assertEqual(overview.find("span", class_="ws-version").string, "UI v4.6.4")
+        self.assertEqual(overview.find("select", id="attr-period")[":value"], "attrEffectivePeriod")
+        self.assertEqual(overview.find("input", id="attr-ticker")["v-model"], "attrTickerFilter")
+        self.assertEqual(overview.find("select", id="attr-sort")["v-model"], "attrSort")
+        self.assertIsNotNone(overview.find("tr", attrs={"v-for": "(r,i) in attrVisibleEvents"}))
+        self.assertIsNotNone(node.find(id="attr-nav-bridge"))
+        self.assertIsNotNone(node.find(id="attr-trading"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-attr-workspace.css?v=attr-v464"))
+        import shutil
+        import subprocess
+        nodejs = shutil.which("node")
+        if not nodejs:
+            self.skipTest("Node required for filter test")
+        bundle = (ROOT / "assets/js/app.bundle.js").read_text(encoding="utf-8")
+        helper = bundle[bundle.index("function attrFilterEvents("):bundle.index("const attrPeriodOptions=computed(")]
+        script = helper + r"""
+const a=require('node:assert/strict');
+const events=[{ticker:'AAA',side:'BUY',status:'OK',date:'2026-01-02',execution_vs_close_twd:-20},{ticker:'BBB',side:'SELL',status:'REVIEW',date:'2026-01-03',execution_vs_close_twd:5},{ticker:'AAA',side:'SELL',status:'OK',date:'2026-01-04',execution_vs_close_twd:null}];
+a.equal(attrFilterEvents(events,'aaa','ALL','ALL','date')[0].date,'2026-01-04');
+a.equal(attrFilterEvents(events,'','BUY','OK','execution').length,1);
+a.equal(attrFilterEvents(events,'','ALL','ALL','execution')[0].execution_vs_close_twd,-20);
+a.equal(attrFilterEvents(events,'','ALL','ALL','execution')[2].execution_vs_close_twd,null);
+a.equal(events[0].date,'2026-01-02');
+a.deepEqual(attrFilterEvents(null,'','ALL','ALL','date'),[]);
+"""
+        subprocess.run([nodejs,"-e",script],check=True,capture_output=True,text=True)
+
     def test_production_diagnostics_and_date_guard(self):
         for key,section in (("nav-gap-v48","research-decision"),("fund-execution-v48","research-decision"),("fund-execution-gate-v485","research-decision"),("relative-trading-v48","research-decision"),("trade-outcomes-v487","research-decision"),("nav-cohorts-v488","research-quality"),("financial-econometrics-v11","research-risk"),("quality-regression-v48","research-quality")):
             self.assertEqual(self.dom.find(id=key).find_parent("section")["id"],section)
