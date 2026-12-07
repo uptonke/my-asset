@@ -1,5 +1,121 @@
 const { createApp, ref, computed, onMounted, watch, nextTick } = Vue;
 
+// BEGIN CRO reliability helpers v1.1.0
+class CroError extends Error {
+    constructor(code) { super(code); this.name='CroError'; this.code=code; }
+}
+function croClassify(status) {
+    if (status===401 || status===403) return 'AUTH';
+    if (status===404) return 'MODEL_UNAVAILABLE';
+    if (status===429) return 'RATE_LIMIT';
+    if (status>=500 && status<=599) return 'UPSTREAM';
+    return 'REQUEST_REJECTED';
+}
+async function croBounded(work, ms, parentSignal, timeoutCode='TIMEOUT') {
+    if (parentSignal?.aborted) throw new CroError('CANCELLED');
+    const controller=new AbortController();
+    let timer, onAbort;
+    const stop=new Promise((_,reject)=>{
+        onAbort=()=>{controller.abort();reject(new CroError('CANCELLED'));};
+        parentSignal?.addEventListener('abort',onAbort,{once:true});
+        timer=setTimeout(()=>{controller.abort();reject(new CroError(timeoutCode));},ms);
+    });
+    try { return await Promise.race([Promise.resolve().then(()=>work(controller.signal)),stop]); }
+    finally {clearTimeout(timer);parentSignal?.removeEventListener('abort',onAbort);}
+}
+function croParseResponse(data) {
+    const candidate=data?.candidates?.[0];
+    if (data?.error || !candidate?.content || (candidate.finishReason && candidate.finishReason!=='STOP'))
+        throw new CroError('INVALID_RESPONSE');
+    const parts=candidate.content.parts;
+    if(!Array.isArray(parts))throw new CroError('INVALID_RESPONSE');
+    const text=parts.filter(p=>p&&!p.thought&&typeof p.text==='string').map(p=>p.text).join('\n').trim();
+    if(!text || text.length>24000)throw new CroError('INVALID_RESPONSE');
+    const lines=text.split('\n').map(l=>l.trim().replace(/^[*\-]\s*/,'').replace(/\*\*/g,'')).filter(Boolean);
+    if(!lines.length)throw new CroError('INVALID_RESPONSE');
+    return lines;
+}
+async function croRequest({models,promptText,apiKey,signal,fetchImpl=fetch,maxAttempts=4,attemptMs=45000,totalMs=120000,backoffMs=1200}) {
+    const start=Date.now();
+    let index=0, attempts=0, retried=false;
+    while(index<models.length && attempts<maxAttempts){
+        if(signal?.aborted)throw new CroError('CANCELLED');
+        const remaining=totalMs-(Date.now()-start);
+        if(remaining<=0)throw new CroError('TIMEOUT');
+        const model=models[index];
+        attempts++;
+        try{
+            return await croBounded(async requestSignal=>{
+                let response;
+                try{
+                    response=await fetchImpl('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{
+                        method:'POST',signal:requestSignal,
+                        headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},
+                        body:JSON.stringify({contents:[{parts:[{text:promptText}]}],
+                            generationConfig:model.startsWith('gemini-4')||model.startsWith('gemini-3')
+                                ?{thinkingConfig:{thinkingLevel:'HIGH'}}:{temperature:0.2}})
+                    });
+                }catch(_){throw new CroError('NETWORK');}
+                if(!response.ok)throw new CroError(croClassify(response.status));
+                let data;try{data=await response.json();}catch(_){throw new CroError('INVALID_RESPONSE');}
+                return {lines:croParseResponse(data),model,attempts,usage:data.usageMetadata||null};
+            },Math.min(attemptMs,remaining),signal);
+        }catch(error){
+            if(signal?.aborted)throw new CroError('CANCELLED');
+            const code=error instanceof CroError?error.code:'NETWORK';
+            if(code==='MODEL_UNAVAILABLE' && attempts<maxAttempts && index+1<models.length){index++;retried=false;continue;}
+            // Only a server rejection with a known transient status gets a retry.
+            // Timeout/network may already have been billed; never automatically replay.
+            if((code==='RATE_LIMIT'||code==='UPSTREAM')&&!retried&&attempts<maxAttempts){
+                retried=true;
+                const left=totalMs-(Date.now()-start);
+                if(left<=backoffMs)throw new CroError('TIMEOUT');
+                await croBounded(sig=>new Promise(resolve=>{
+                    const t=setTimeout(resolve,backoffMs);
+                    sig.addEventListener('abort',()=>clearTimeout(t),{once:true});
+                }),left,signal);
+                continue;
+            }
+            throw new CroError(code);
+        }
+    }
+    throw new CroError('MODEL_UNAVAILABLE');
+}
+function croRowMatches(row,lines,stamp){
+    return Array.isArray(row?.cro_insight)&&JSON.stringify(row.cro_insight)===JSON.stringify(lines)
+        && typeof row.cro_last_update==='string'&&Number.isFinite(Date.parse(stamp))
+        && Date.parse(row.cro_last_update)===Date.parse(stamp);
+}
+async function croVerifySave({write,read,lines,stamp,signal,ms=15000}){
+    // An uncertain write is never retried automatically.
+    let result;
+    try{result=await croBounded(write,ms,signal,'SAVE_UNCONFIRMED');}
+    catch(_){throw new CroError('SAVE_UNCONFIRMED');}
+    if(result?.error||!croRowMatches(result?.data,lines,stamp))throw new CroError('SAVE_UNCONFIRMED');
+    let verified;
+    try{verified=await croBounded(read,ms,signal,'SAVE_UNCONFIRMED');}
+    catch(_){throw new CroError('SAVE_UNCONFIRMED');}
+    if(verified?.error||!croRowMatches(verified?.data,lines,stamp))throw new CroError('SAVE_UNCONFIRMED');
+}
+function croSafeMessage(code){
+    return ({
+      AUTH:'AI API 憑證無效或權限不足，請檢查金鑰與專案設定。',
+      MODEL_UNAVAILABLE:'設定的 AI 模型不可用，請檢查模型清單。',
+      RATE_LIMIT:'AI API 達到速率或配額限制，請稍後手動重試。',
+      UPSTREAM:'AI 服務暫時不可用。',
+      TIMEOUT:'AI 請求逾時；可能已產生 API 費用，未自動重送。',
+      NETWORK:'AI 網路連線失敗；可能已產生 API 費用，未自動重送。',
+      INVALID_RESPONSE:'AI 回覆格式異常或未完整生成，未儲存。',
+      REQUEST_REJECTED:'AI API 拒絕請求，請檢查模型設定。',
+      CANCELLED:'已取消本次分析。',
+      STALE_INPUT:'分析期間投組資料變更，未儲存；請重新生成。',
+      NOT_AUTHENTICATED:'未完成登入或雲端同步，不能生成分析。',
+      SAVE_UNCONFIRMED:'AI 回覆已生成，但雲端儲存未核證；請重新整理確認，不會自動重送。',
+      INTERNAL:'分析未完成，請檢查輸入後重試。'
+    })[code]||'分析未完成。';
+}
+// END CRO reliability helpers v1.1.0
+
 createApp({
     setup() {
         const blViews = ref([]);
@@ -34,14 +150,13 @@ createApp({
         const croInsight = ref(null);
         const isCroThinking = ref(false);
 
-        async function generateQuantInsight() {
-            const apiKey = localStorage.getItem('GEMINI_API_KEY') || prompt('首次使用請輸入您的 Gemini API Key (將安全儲存於瀏覽器):');
-            if (!apiKey) return;
-            localStorage.setItem('GEMINI_API_KEY', apiKey);
-
-            isCroThinking.value = true;
-            croInsight.value = null;
-
+        const croStatus = ref('');
+        const croSaving = ref(false);
+        let croRun = null;
+        function cancelQuantInsight() {
+            if(croRun && !croSaving.value)croRun.abort();
+        }
+        function buildCroPayload() {
             const twrNum = Number(stats.value.annRet);
             const mwrNum = Number(stats.value.mwr);
             const payload = {
@@ -297,7 +412,25 @@ createApp({
         comparison_note: tailStatsLite.value.evtComparisonNote
     }
 };
-
+            return payload;
+        }
+        async function generateQuantInsight() {
+            if(croRun || isCroThinking.value)return;
+            if(!isLoggedIn.value || !cloudHydrated.value){croStatus.value=croSafeMessage('NOT_AUTHENTICATED');return;}
+            const controller=new AbortController();
+            croRun=controller;
+            isCroThinking.value=true;
+            croStatus.value='';
+            try{
+                // Retain compatibility with existing user-managed browser key.
+                const apiKey=localStorage.getItem('GEMINI_API_KEY')||prompt('輸入 Gemini API Key（會暫存在本次分頁記憶體；既有已儲存金鑰仍可使用）');
+                if(!apiKey){croStatus.value=croSafeMessage('CANCELLED');return;}
+                const {data:sessionData,error:sessionError}=await croBounded(()=>supabase.auth.getSession(),10000,controller.signal);
+                const userId=sessionData?.session?.user?.id;
+                if(sessionError||!userId)throw new CroError('NOT_AUTHENTICATED');
+                const payload=buildCroPayload();
+                const fingerprint=JSON.stringify(payload);
+                const reportRef=performanceAttribution.value;
             const promptText = `
 [SYSTEM_DIRECTIVE]
 Task: Act as an evidence-disciplined Quant Chief Risk Officer for a family office.
@@ -354,62 +487,41 @@ Constraint: Output strictly in Traditional Chinese. Maximum 8 bullets. No pleasa
 ${JSON.stringify(payload, null, 2)}
 `;
 
+
             const model_pipeline = ["gemini-4-neon", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-2.5-flash"];
-            let success = false;
-            let resultText = "";
-
-            for (const model_name of model_pipeline) {
-                try {
-                    console.log(`🤖 CRO 嘗試使用模型: ${model_name}...`);
-                    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model_name}:generateContent?key=${apiKey}`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            contents: [{ parts: [{ text: promptText }] }],
-                            generationConfig: model_name.startsWith("gemini-4") || model_name.startsWith("gemini-3")
-                                ? { thinkingConfig: { thinkingLevel: "HIGH" } }
-                                : { temperature: 0.2 }
-                        })
-                    });
-
-                    const data = await response.json();
-                    if (data.error) throw new Error(data.error.message);
-                    const candidate = data.candidates?.[0];
-                    if (candidate?.content && (!candidate.finishReason || candidate.finishReason === "STOP")) {
-                        resultText = (candidate.content.parts || [])
-                            .filter(part => !part.thought && typeof part.text === "string")
-                            .map(part => part.text).join("\n").trim();
-                        if (!resultText) throw new Error("回傳內容為空");
-                        success = true;
-                        console.info(`CRO analysis model: ${model_name}`, data.usageMetadata || {});
-
-                        const parsedInsight = resultText.split('\n')
-                            .filter(line => line.trim().length > 0)
-                            .map(line => line.replace(/^[\*\-]\s*/, '').replace(/\*\*/g, ''));
-
-                        croInsight.value = parsedInsight;
-                        await supabase.from('portfolio_db').update({
-                            cro_insight: parsedInsight,
-                            cro_last_update: new Date().toISOString()
-                        }).eq('id', 1);
-
-                        break;
-                    } else {
-                        throw new Error("回傳格式異常");
-                    }
-                } catch (e) {
-                    console.warn(`⚠️ 模型 ${model_name} 失敗: ${e.message}`);
-                    if (e.message.includes('API key not valid')) {
-                        localStorage.removeItem('GEMINI_API_KEY');
-                        alert('API Key 無效，請重新整理網頁後再次輸入。');
-                        isCroThinking.value = false;
-                        return;
-                    }
-                }
+                const result=await croRequest({models:model_pipeline,promptText,apiKey,signal:controller.signal});
+                if(controller.signal.aborted)throw new CroError('CANCELLED');
+                const {data:current,error:authError}=await croBounded(()=>supabase.auth.getSession(),10000,controller.signal);
+                if(authError||current?.session?.user?.id!==userId||!isLoggedIn.value||!cloudHydrated.value)
+                    throw new CroError('NOT_AUTHENTICATED');
+                if(performanceAttribution.value!==reportRef||JSON.stringify(buildCroPayload())!==fingerprint)
+                    throw new CroError('STALE_INPUT');
+                if(controller.signal.aborted)throw new CroError('CANCELLED');
+                // Persistence begins only after the local inputs and session have been rechecked.
+                // Cancellation is disabled during write/readback because server outcome may be uncertain.
+                croSaving.value=true;
+                const stamp=new Date().toISOString();
+                const parsedInsight=result.lines;
+                await croVerifySave({
+                    lines:parsedInsight,stamp,signal:controller.signal,
+                    write:signal=>supabase.from('portfolio_db').update({
+                        cro_insight:parsedInsight,cro_last_update:stamp
+                    }).eq('id',1).select('cro_insight,cro_last_update').single().abortSignal(signal),
+                    read:signal=>supabase.from('portfolio_db').select('cro_insight,cro_last_update').eq('id',1).single().abortSignal(signal)
+                });
+                if(controller.signal.aborted||!isLoggedIn.value||performanceAttribution.value!==reportRef||JSON.stringify(buildCroPayload())!==fingerprint)
+                    throw new CroError('SAVE_UNCONFIRMED');
+                croInsight.value=parsedInsight;
+                croStatus.value='已生成並核對雲端儲存（文字內容尚未逐項核證）。';
+                console.info('CRO analysis model:',result.model,result.usage||{});
+            }catch(error){
+                // Never print provider error bodies, prompts, credentials or private output.
+                croStatus.value=croSafeMessage(error instanceof CroError?error.code:'INTERNAL');
+            }finally{
+                croSaving.value=false;
+                isCroThinking.value=false;
+                if(croRun===controller)croRun=null;
             }
-
-            if (!success) alert('所有 AI 模型皆無回應或發生錯誤，請稍後再試。');
-            isCroThinking.value = false;
         }
 
         function generateAutoViews() {
@@ -911,6 +1023,7 @@ ${JSON.stringify(payload, null, 2)}
         };
 
         const handleLogout = async () => {
+            if(croRun)croRun.abort();
             await supabase.auth.signOut();
             window.location.reload();
         };
@@ -8614,7 +8727,7 @@ chartCML.data.datasets = [
             perfScale, perfBar, perfFixed, perfTickerFilter, perfTickerSort, perfVisibleRows,
             terminalStatusLabel, terminalAxis,
             syncHoldingsHeaderScroll,
-            croInsight, isCroThinking, liquidityBufferRatio, bufferPresets, applyLiquidityBuffer, nudgeLiquidityBuffer, commitTerminalSetting, generateQuantInsight, chaosMeta,
+            croInsight, isCroThinking, croSaving, croStatus, cancelQuantInsight, liquidityBufferRatio, bufferPresets, applyLiquidityBuffer, nudgeLiquidityBuffer, commitTerminalSetting, generateQuantInsight, chaosMeta,
             xrayStats, rebalanceMonitor, tailStatsLite, alphaRegressionStats, syntheticRiskMeta, optimizerDependencyStatus, optimizerDependencyPackages, optimizerSandboxOutput, optimizerSandboxError, optimizerSandboxPortfolios, optimizerSandboxBestByES, optimizerSandboxSkfolioWeights, optimizerSandboxCvarWeights, optimizerIntegratedComparison, loadOptimizerSandboxOutput, riskfolioSandboxOutput, riskfolioSandboxError, riskfolioSandboxPortfolios, loadRiskfolioSandboxOutput, optimizerComparisonBasis, optimizerPhase3Report, optimizerPhase3Rows, optimizerPhase2Rows, optimizerPhase2Best, unifiedOptimizerComparison, unifiedOptimizerBestByES, riskfolioMinVarWeights, riskfolioCvarWeights, selectedOptimizerBufferCandidateKey, optimizerBufferCandidateSummaries, selectedOptimizerBufferCandidate, selectedOptimizerBufferRows, optimizerBufferActionSummary, setOptimizerBufferCandidate, optimizerConstraintRules, optimizerConstraintPolicySummaries, selectedOptimizerConstraintPolicy, selectedOptimizerConstraintRows, selectedOptimizerConstraintIssues, optimizerRobustnessOutput, optimizerRobustnessError, optimizerRobustnessWindows, optimizerRobustnessMethods, optimizerMostStableMethod, optimizerUnstableMethods, loadOptimizerRobustnessOutput, optimizerStressOutput, optimizerStressError, optimizerStressScenarios, optimizerStressRows, optimizerStressWorstRows, optimizerStressBestWorst, optimizerStressMostFragile, selectedStressScenarioKey, selectedStressScenario, selectedStressScenarioRows, setStressScenario, loadOptimizerStressOutput, humanApprovalLayer, humanApprovalLayerError, humanApprovalTickets, humanApprovalSummary, humanApprovalVisibleTickets, loadHumanApprovalLayer, actionAuditTrail, actionAuditTrailError, actionAuditSummary, actionAuditEvents, loadActionAuditTrail, regimeAwareOptimizer, regimeAwareError, regimeAwareSummary, regimeAwareRegime, regimeAwareActivePolicy, regimeAwareCovariancePolicy, regimeAwareDrafts, regimeAwareVisibleDrafts, loadRegimeAwareOptimizer, blackLittermanSandbox, blackLittermanError, blackLittermanSummary, blackLittermanViewEngine, blackLittermanViews, blackLittermanPosteriorCandidates, loadBlackLittermanSandbox, expectedReturnModel, expectedReturnError, expectedReturnSummary, expectedReturnPolicy, expectedReturnBucketPriors, expectedReturnAssetPriors, expectedReturnVisibleBuckets, expectedReturnVisibleAssets, loadExpectedReturnModel, walkForwardBacktest, walkForwardError, walkForwardSummary, walkForwardAggregate, walkForwardVisibleRows, loadWalkForwardBacktest, modelGovernanceDashboard, modelGovernanceError, modelGovernanceSummary, modelGovernanceRegistry, modelGovernanceFlags, modelGovernanceVisibleRegistry, modelGovernanceVisibleFlags, loadModelGovernanceDashboard, forecastFeatureStore, forecastFeatureError, forecastFeatureSummary, forecastFeatureSample, forecastFeatureRows, forecastFeatureVisibleRows, loadForecastFeatureStore, alphaResearchSandbox, alphaResearchError, alphaResearchSummary, alphaResearchPolicy, alphaResearchRows, alphaResearchVisibleRows, loadAlphaResearchSandbox, rebalanceCandidateRanking, rebalanceRankingError, rebalanceRankingSummary, rebalanceRankingPolicy, rebalanceRankingRows, rebalanceRankingVisibleRows, loadRebalanceCandidateRanking, alphaValidationGate, alphaValidationError, alphaValidationSummary, alphaValidationGates, alphaValidationVisibleGates, loadAlphaValidationGate, manualRebalanceProposal, manualProposalError, manualProposalSummary, manualProposalRows, manualProposalVisibleRows, loadManualRebalanceProposal, executionReadyDraft, executionDraftError, executionDraftSummary, executionDraftRows, executionDraftVisibleRows, loadExecutionReadyDraft, formalDraftPassConditions, formalDraftPassError, formalDraftPassSummary, loadFormalDraftPassConditions, tradingConstraintsSnapshot, tradingConstraintsError, tradingConstraintsSummary, tradingConstraintsRows, tradingConstraintsVisibleRows, loadTradingConstraintsSnapshot, paperTradeTracker, paperTradeError, paperTradeSummary, paperTradeRows, paperTradeVisibleRows, loadPaperTradeTracker, tradeSizingDiagnostics, tradeSizingDiagnosticsError, tradeSizingDiagnosticsSummary, tradeSizingDiagnosticsIssues, tradeSizingDiagnosticsVisibleIssues, tradeSizingDiagnosticsNextActions, loadTradeSizingDiagnostics, manualApprovalConsole, manualApprovalConsoleError, manualApprovalConsoleLoading, manualApprovalConsoleLastLoadedAt, manualApprovalConsoleReloadMessage, manualApprovalConsoleSummary, manualApprovalMissingInputs, loadManualApprovalConsole, paperTradePerformanceEvaluator, paperTradePerformanceError, paperTradePerformanceLoading, paperTradePerformanceLastLoadedAt, paperTradePerformanceReloadMessage, paperTradePerformanceSummary, paperTradePerformanceRows, paperTradePerformanceVisibleRows, loadPaperTradePerformanceEvaluator, tradeTicketExplainability, tradeTicketExplainabilityError, tradeTicketExplainabilityLoading, tradeTicketExplainabilityLastLoadedAt, tradeTicketExplainabilityReloadMessage, tradeTicketExplainabilitySummary, tradeTicketExplainabilityRows, tradeTicketExplainabilityVisibleRows, loadTradeTicketExplainability, nativeTargetThesis, nativeTargetThesisError, nativeTargetThesisSummary, nativeTargetThesisRows, nativeTargetThesisVisibleRows, nativeTargetThesisAgreementCounts, loadNativeTargetThesis, delegatedTargetWeightDraft, delegatedTargetWeightDraftError, delegatedTargetWeightDraftSummary, delegatedTargetRows, delegatedTargetVisibleRows, delegatedDraftLines, delegatedDraftVisibleLines, delegatedDraftWarnings, delegatedDraftVisibleWarnings, loadDelegatedTargetWeightDraft, dailyQuantReference, dailyQuantReferenceError, dailyQuantReferenceSummary, loadDailyQuantReference, delegatedDraftMonteCarloCheck, delegatedDraftMonteCarloCheckError, delegatedDraftMonteCarloSummary, delegatedDraftMonteCarloChecks, delegatedDraftMonteCarloVisibleChecks, delegatedDraftMonteCarloRiskNotes, delegatedDraftMonteCarloVisibleRiskNotes, loadDelegatedDraftMonteCarloCheck, humanConfirmedTradeTicket, humanConfirmedTradeTicketError, humanConfirmedTradeTicketSummary, humanConfirmedTicketRows, humanConfirmedTicketVisibleRows, humanConfirmedTicketBlockers, humanConfirmedTicketVisibleBlockers, loadHumanConfirmedTradeTicket, optimizerDataReloading, optimizerDataLastLoadedAt, optimizerDataReloadMessage, reloadAllOptimizerData, formalRebalanceDraftGate, formalDraftGateError, formalDraftGateSummary, formalDraftRows, formalDraftVisibleRows, loadFormalRebalanceDraftGate, manualTradeTicket, manualTradeTicketError, manualTradeTicketSummary, manualTradeTicketRows, manualTradeTicketVisibleRows, loadManualTradeTicket, approvalBadgeClass, machineReviewLabel, machineReviewReason, machineReviewBadgeClass, zhText, zhList, zhBool, selectedOptimizerExplainKey, optimizerExplainabilityCandidates, selectedOptimizerExplainability, setOptimizerExplainCandidate, allocationGovernance, decisionCenter, cashBalance, totalPortfolioNav, cashBalance, totalPortfolioNav, isCashNegative, isCashTooHigh, isCashAlert
         };
     }
