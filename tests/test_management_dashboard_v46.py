@@ -141,8 +141,8 @@ a.deepEqual(perfFilterRows(null,'','pnl'),[]);
         subprocess.run([nodejs,"-e",script],check=True,capture_output=True,text=True)
 
     def test_terminal_ui_consistency_v467(self):
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/94-ui-consistency.css?v=ui467"))
-        self.assertEqual(self.dom.find("span", class_="terminal-ui-version").string, "UI v4.6.7")
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/94-ui-consistency.css?v=ui469"))
+        self.assertEqual(self.dom.find("span", class_="terminal-ui-version").string, "UI v4.6.9")
         for name in ("perf", "aloc", "attr", "audt"):
             local_css = (ROOT / f"assets/css/99-{name}-workspace.css").read_text(encoding="utf-8")
             self.assertNotIn(".ws-overview {display:grid;gap:10px", local_css)
@@ -285,6 +285,26 @@ a.deepEqual(terminalAxis(null,1),[]);
         self.assertIn("overflow-wrap:anywhere", containment)
         self.assertNotIn("overflow-x:hidden", containment)
         self.assertNotIn("overflow-x:clip", containment)
+
+    def test_ui_polish_v469(self):
+        # Locate the same Vue-rendered row as the existing ALOC test.
+        overview = self.dom.find(id="research-allocation").find("div", class_="ws-overview")
+        row = overview.find("tr", attrs={"v-for": "r in (p.rows || [])"})
+        self.assertIsNotNone(row, "allocation comparison row")
+        alloc = row.find_parent("table")
+        self.assertIsNotNone(alloc, "allocation comparison table")
+        headers = alloc.find("thead").find_all("th")
+        for index, scale in ((1, "d.lo,d.hi"), (2, "d.lo,d.hi"), (3, "d.riskLo,d.riskHi"), (5, "d.lo,d.hi")):
+            axis = headers[index].find("div", class_="ui-axis")
+            self.assertIsNotNone(axis)
+            self.assertIn("terminalAxis(" + scale, axis.find("span")["v-for"])
+        self.assertIn("d.riskHi-d.riskLo", row.find("i", class_="ws-green")[":style"])
+        self.assertIn("d.hi-d.lo", row.find("i", class_="aloc-actual")[":style"])
+        for ident in ("research-quality", "research-allocation"):
+            self.assertIsNotNone(self.dom.find(id=ident).find("small", class_="ui-status-code"))
+        css = (ROOT / "assets/css/94-ui-consistency.css").read_text(encoding="utf-8")
+        self.assertIn(".attr-bridge-lanes .attr-lane-empty {display:flex;flex-direction:row", css)
+        self.assertIn(".audt-month {display:grid;grid-template-columns:104px minmax(0,1fr)", css)
 
     def test_aloc_workspace_v463(self):
         node = self.dom.find(id="research-allocation")

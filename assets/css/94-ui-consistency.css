@@ -66,3 +66,14 @@
 #app.terminal-bbg #research-allocation .aloc-alert {color:#e8b763!important}
 @media(max-width:760px){#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-overview {padding:10px} #app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-nav button {min-height:40px}}
 @media(max-width:520px){#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-overview .ws-grid {grid-template-columns:minmax(0,1fr)} #app.terminal-bbg #research-quality .audt-month .ws-snapshot-grid {grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}}
+
+/* v4.6.9: independent allocation axes, compact empty lanes and timeline. */
+#app.terminal-bbg .ws-overview .ui-status-code {display:block;font-size:10px;font-weight:400;line-height:1.35;color:#9aa9bd;overflow-wrap:anywhere}
+#app.terminal-bbg #research-decision .attr-bridge-lanes .attr-lane-empty {display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:5px 9px;border-style:dashed}
+#app.terminal-bbg #research-decision .attr-bridge-lanes .attr-lane-empty>span {font-weight:600}
+#app.terminal-bbg #research-decision .attr-bridge-lanes .attr-lane-empty>small {font-size:11px}
+#app.terminal-bbg #research-quality .audt-month-scroll {gap:5px}
+#app.terminal-bbg #research-quality .audt-month {display:grid;grid-template-columns:104px minmax(0,1fr);align-items:start;gap:6px;padding:4px 0;border-bottom:1px solid #293548}
+#app.terminal-bbg #research-quality .audt-month h5 {margin:7px 0 0;white-space:normal}
+#app.terminal-bbg #research-quality .audt-month .ws-snapshot-grid {grid-template-columns:repeat(auto-fill,minmax(118px,1fr));min-width:0}
+@media(max-width:520px){#app.terminal-bbg #research-quality .audt-month {grid-template-columns:minmax(0,1fr);gap:3px}#app.terminal-bbg #research-quality .audt-month h5 {margin:0}#app.terminal-bbg #research-quality .audt-month .ws-snapshot-grid {grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}}
