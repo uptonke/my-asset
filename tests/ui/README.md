@@ -5,3 +5,6 @@ Real Chromium on desktop (1440 × 900) and mobile (390 × 844). All private repo
 Both base and candidate use the same pinned Chart.js 4.5.1 and matrix 2.0.1 (the latter declares Chart.js >=3). The old base CDN URL is intercepted and normalized to this compatible pair for layout comparison; this is not a reproduction of its original CDN dependency set. No --force or --legacy-peer-deps is used.
 
 CI pins Ubuntu 24.04 because Playwright 1.56.1 cannot install Chromium dependencies on Ubuntu 26.04. Keep runner and Playwright support aligned; do not bypass browser installation or acceptance assertions.
+
+## v4.6.10 navigation
+Four groups and 13 destinations on candidate; 12 on legacy baseline. Test all destinations on both viewport sizes and retain 12 shared screenshots. ECON screenshots are added evidence, not compared against a nonexistent old page. Synthetic split-report error/retry path asserts zero eager ECON RPCs and one request on first entry; successful real private report rendering remains a separate acceptance item. Existing ECON content and governance remain unchanged.

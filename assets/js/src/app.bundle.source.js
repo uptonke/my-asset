@@ -8164,6 +8164,13 @@ chartCML.data.datasets = [
         const goToTab = (tab) => {
             if (!tab) return;
             currentTab.value = tab;
+            // ECON has its own route; retain authenticated, report-scoped lazy loading.
+            if (tab === 'econometrics') nextTick(() => {
+                if (currentTab.value !== 'econometrics') return;
+                const panel = document.getElementById('financial-econometrics-v11');
+                if (panel && !panel.open) panel.open = true;
+                else if (panel) loadEconometricsDetail();
+            });
             try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (err) {}
         };
 
