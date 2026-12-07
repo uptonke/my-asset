@@ -289,13 +289,42 @@ a.deepEqual(attrFilterEvents(null,'','ALL','ALL','date'),[]);
         node = self.dom.find(id="research-quality")
         overview = node.find("div", class_="ws-overview")
         self.assertIsNotNone(overview)
-        self.assertEqual(overview.find("span", class_="ws-version").string, "UI v4.6.5")
+        self.assertEqual(overview.find("span", class_="ws-version").string, "UI v4.6.5a")
         self.assertIsNotNone(overview.find("div", class_="ws-snapshot-grid"))
         self.assertIsNotNone(overview.find("progress", attrs={":value": "m.n", ":max": "m.d"}))
-        self.assertIsNotNone(overview.find("tr", attrs={"v-for": "(f,i) in performanceAttribution?.actual_portfolio_audit.findings"}))
+        self.assertIsNotNone(overview.find("tr", attrs={"v-for": "g in audtFindingGroups"}))
+        self.assertEqual(overview.find("select", id="audt-snapshot-filter")["v-model"], "audtSnapshotFilter")
+        self.assertEqual(overview.find("select", id="audt-priority-filter")["v-model"], "audtPriorityFilter")
+        self.assertIsNotNone(overview.find("div", class_="audt-severity"))
+        self.assertIn("audtCountDelta(", str(overview))
+        import shutil
+        import subprocess
+        nodejs = shutil.which("node")
+        if not nodejs:
+            self.skipTest("Node required for audit grouping")
+        bundle = (ROOT / "assets/js/app.bundle.js").read_text(encoding="utf-8")
+        helper = bundle[bundle.index("function audtGroupSnapshots("):bundle.index("const audtSnapshotFilter=ref(")]
+        script = helper + r"""
+const a=require('node:assert/strict');
+const rows=[{date:'2026-12-05',status:'CAPTURED'},{date:'2026-11-26',status:'INVALID'},{date:'2026-11-21',status:'LEGACY'}];
+a.deepEqual(audtGroupSnapshots(rows).map(g=>[g.month,g.items.length]),[['2026-11',2],['2026-12',1]]);
+a.equal(audtGroupSnapshots(rows,'INVALID')[0].items[0].row.date,'2026-11-26');
+a.equal(rows[0].date,'2026-12-05');
+a.deepEqual(audtGroupSnapshots(null),[]);
+const findings=[{priority:'P0',code:'X',next_version:'v1',evidence:{id:1}},{priority:'P1',code:'X',next_version:'v1'},{priority:'P0',code:'X',next_version:'v1',evidence:{id:2}}];
+const groups=audtGroupFindings(findings);
+a.equal(groups.length,2);a.equal(groups[0].items.length,2);a.equal(groups[0].items[1].row.evidence.id,2);
+a.equal(audtStatusTone('CAPTURED'),'audt-captured');a.equal(audtStatusTone('INVALID'),'audt-invalid');
+a.equal(audtReasonLabel('UNKNOWN_CODE'),'UNKNOWN_CODE');
+const reg={status:'MATCHED_INPUT_SCOPE_COMPARISON',previous:{n:2},current:{n:3}};
+a.equal(audtCountDelta(reg,'n'),'+1');
+a.equal(audtCountDelta({...reg,status:'DIFFERENT_SCOPE'},'n'),'—');
+a.equal(audtCountDelta({...reg,current:{n:null}},'n'),'—');
+"""
+        subprocess.run([nodejs,"-e",script],check=True,capture_output=True,text=True)
         self.assertIsNotNone(node.find(id="audt-gate"))
         self.assertIsNotNone(node.find(id="audt-snapshots"))
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-audt-workspace.css?v=audt-v465"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-audt-workspace.css?v=audt-v465a"))
 
     def test_risk_workspace_summary_and_research_navigation(self):
         risk = self.dom.find(id="research-risk")
