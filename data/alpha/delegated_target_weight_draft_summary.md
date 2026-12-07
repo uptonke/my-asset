@@ -1,6 +1,6 @@
 # v10.5.1 Dual Target Blend Engine
 
-- Generated: `2026-11-26T11:35:38+00:00`
+- Generated: `2026-12-07T09:26:45+00:00`
 - Delegated draft status: **machine_delegated_draft_available**
 - Pool asset count: `15`
 - Selected asset count: `15`
@@ -8,7 +8,7 @@
 - Liquidity buffer source: `portfolio_settings.liquidity_buffer_ratio_pct`
 - Daily Quant reference source: `supabase_live`
 - Target source: `50% stock_meta[ticker].target_weight + 50% v10.5 native target`
-- v10.5 native candidate: `v5_2_v2_3_from_v2_2_trim_BTC_USD_100pct_to_BOXX`
+- v10.5 native candidate: `v5_2_v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX`
 - Front-end MC% target used: `False`
 - Cloud target available count: `15`
 - Cloud target missing count: `0`
@@ -16,11 +16,11 @@
 - Synthetic risk available: `True`
 - Monte Carlo reference available: `True`
 - MC fragile nodes: `3`
-- Target asset weight sum: `99.999999`%
-- Draft line count: `4`
+- Target asset weight sum: `100.0`%
+- Draft line count: `3`
 - Price-quality excluded lines: `0 `
 - Blockers: `0`
-- Warnings: `30`
+- Warnings: `31`
 - Trade signal enabled: `False`
 - Execution permission: `False`
 - Broker submission enabled: `False`

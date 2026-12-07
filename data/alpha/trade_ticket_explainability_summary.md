@@ -1,6 +1,6 @@
 # v9.6 Trade Ticket Explainability
 
-- Generated: `2026-11-26T11:35:35+00:00`
+- Generated: `2026-12-07T09:26:41+00:00`
 - Explainability status: **ticket_explanations_available**
 - Manual ticket count: `0`
 - Explanation rows: `1`

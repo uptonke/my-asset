@@ -1,6 +1,6 @@
 # v8.1 Formal Rebalance Draft Gate
 
-- Generated: `2026-11-26T11:35:35+00:00`
+- Generated: `2026-12-07T09:26:41+00:00`
 - Gate status: **blocked_by_formal_pass_conditions**
 - Formal draft count: `0`
 - Pass status: `blocked`

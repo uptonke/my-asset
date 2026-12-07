@@ -2,7 +2,7 @@
   "version": "v1.0",
   "phase2": {
     "version": "v2.0",
-    "snapshot_id": "8727e5c20c41e24361a549c15e0342dc8b67488e4533f87dd0ad7857c2242cc1",
+    "snapshot_id": "c2d6445e1345a8f72d6c4684776d991903398c4b3f2db6b0406fb754b26899f7",
     "policy_pct": {
       "single_max": 20.0,
       "taiwan_max": 30.0,
@@ -20,17 +20,17 @@
         "metrics": {
           "label": "constrained_min_variance",
           "status": "OK",
-          "sample_count": 548,
+          "sample_count": 559,
           "start_date": "2025-05-28",
-          "end_date": "2026-11-26",
-          "annual_return_pct": 13.3,
-          "annual_vol_pct": 7.75,
-          "sharpe": 1.717,
-          "var95_pct": 0.704,
+          "end_date": "2026-12-07",
+          "annual_return_pct": 13.54,
+          "annual_vol_pct": 7.73,
+          "sharpe": 1.753,
+          "var95_pct": 0.694,
           "es95_pct": 1.211,
           "max_drawdown_pct": -6.59,
           "worst_day_pct": -2.57,
-          "best_day_pct": 1.83
+          "best_day_pct": 1.84
         },
         "method": {
           "status": "OK",
@@ -46,117 +46,117 @@
             "crypto_theme_max"
           ],
           "max_inequality_excess": 0.0,
-          "weight_sum_error": 0.0,
+          "weight_sum_error": 2.220446049250313e-16,
           "solver": "SLSQP"
         },
         "weights": [
           {
             "ticker": "QQQ",
             "weight_pct": 0.0,
-            "current_weight_pct": 11.961,
-            "turnover_contribution_pct": 11.961,
-            "delta_vs_current_pct": -11.961
+            "current_weight_pct": 12.553,
+            "turnover_contribution_pct": 12.553,
+            "delta_vs_current_pct": -12.553
           },
           {
             "ticker": "USMV",
             "weight_pct": 20.0,
-            "current_weight_pct": 8.941,
-            "turnover_contribution_pct": 11.059,
-            "delta_vs_current_pct": 11.059
-          },
-          {
-            "ticker": "BTC-USD",
-            "weight_pct": 0.0,
-            "current_weight_pct": 10.153,
-            "turnover_contribution_pct": 10.153,
-            "delta_vs_current_pct": -10.153
+            "current_weight_pct": 9.259,
+            "turnover_contribution_pct": 10.741,
+            "delta_vs_current_pct": 10.741
           },
           {
             "ticker": "BOXX",
             "weight_pct": 20.0,
-            "current_weight_pct": 10.498,
-            "turnover_contribution_pct": 9.502,
-            "delta_vs_current_pct": 9.502
+            "current_weight_pct": 10.681,
+            "turnover_contribution_pct": 9.319,
+            "delta_vs_current_pct": 9.319
           },
           {
             "ticker": "00981A",
             "weight_pct": 0.0,
-            "current_weight_pct": 8.54,
-            "turnover_contribution_pct": 8.54,
-            "delta_vs_current_pct": -8.54
+            "current_weight_pct": 8.449,
+            "turnover_contribution_pct": 8.449,
+            "delta_vs_current_pct": -8.449
+          },
+          {
+            "ticker": "BTC-USD",
+            "weight_pct": 0.0,
+            "current_weight_pct": 8.248,
+            "turnover_contribution_pct": 8.248,
+            "delta_vs_current_pct": -8.248
           },
           {
             "ticker": "VOO",
             "weight_pct": 20.0,
-            "current_weight_pct": 12.432,
-            "turnover_contribution_pct": 7.568,
-            "delta_vs_current_pct": 7.568
+            "current_weight_pct": 12.84,
+            "turnover_contribution_pct": 7.16,
+            "delta_vs_current_pct": 7.16
           },
           {
             "ticker": "IFRA",
             "weight_pct": 10.0,
-            "current_weight_pct": 3.572,
-            "turnover_contribution_pct": 6.428,
-            "delta_vs_current_pct": 6.428
+            "current_weight_pct": 3.78,
+            "turnover_contribution_pct": 6.22,
+            "delta_vs_current_pct": 6.22
           },
           {
             "ticker": "2317",
-            "weight_pct": 7.129,
-            "current_weight_pct": 1.82,
-            "turnover_contribution_pct": 5.309,
-            "delta_vs_current_pct": 5.309
+            "weight_pct": 6.86,
+            "current_weight_pct": 1.829,
+            "turnover_contribution_pct": 5.031,
+            "delta_vs_current_pct": 5.031
           },
           {
             "ticker": "ETH-USD",
             "weight_pct": 0.0,
-            "current_weight_pct": 5.156,
-            "turnover_contribution_pct": 5.156,
-            "delta_vs_current_pct": -5.156
+            "current_weight_pct": 4.664,
+            "turnover_contribution_pct": 4.664,
+            "delta_vs_current_pct": -4.664
           },
           {
             "ticker": "VEA",
             "weight_pct": 0.0,
-            "current_weight_pct": 4.13,
-            "turnover_contribution_pct": 4.13,
-            "delta_vs_current_pct": -4.13
+            "current_weight_pct": 4.344,
+            "turnover_contribution_pct": 4.344,
+            "delta_vs_current_pct": -4.344
           },
           {
             "ticker": "PICK",
             "weight_pct": 0.0,
-            "current_weight_pct": 3.32,
-            "turnover_contribution_pct": 3.32,
-            "delta_vs_current_pct": -3.32
-          },
-          {
-            "ticker": "GLDM",
-            "weight_pct": 5.879,
-            "current_weight_pct": 4.001,
-            "turnover_contribution_pct": 1.877,
-            "delta_vs_current_pct": 1.877
+            "current_weight_pct": 3.605,
+            "turnover_contribution_pct": 3.605,
+            "delta_vs_current_pct": -3.605
           },
           {
             "ticker": "2382",
-            "weight_pct": 4.79,
-            "current_weight_pct": 3.382,
-            "turnover_contribution_pct": 1.408,
-            "delta_vs_current_pct": 1.408
+            "weight_pct": 4.918,
+            "current_weight_pct": 3.206,
+            "turnover_contribution_pct": 1.711,
+            "delta_vs_current_pct": 1.711
+          },
+          {
+            "ticker": "GLDM",
+            "weight_pct": 5.814,
+            "current_weight_pct": 4.309,
+            "turnover_contribution_pct": 1.505,
+            "delta_vs_current_pct": 1.505
           },
           {
             "ticker": "AVUV",
-            "weight_pct": 12.203,
-            "current_weight_pct": 11.154,
-            "turnover_contribution_pct": 1.049,
-            "delta_vs_current_pct": 1.049
+            "weight_pct": 12.409,
+            "current_weight_pct": 11.345,
+            "turnover_contribution_pct": 1.063,
+            "delta_vs_current_pct": 1.063
           },
           {
             "ticker": "NVDA",
             "weight_pct": 0.0,
-            "current_weight_pct": 0.939,
-            "turnover_contribution_pct": 0.939,
-            "delta_vs_current_pct": -0.939
+            "current_weight_pct": 0.888,
+            "turnover_contribution_pct": 0.888,
+            "delta_vs_current_pct": -0.888
           }
         ],
-        "turnover_vs_current_pct": 44.2,
+        "turnover_vs_current_pct": 42.75,
         "diagnostic_only": true,
         "constraint_validated": true
       },
@@ -165,16 +165,16 @@
         "metrics": {
           "label": "constrained_cvar95",
           "status": "OK",
-          "sample_count": 548,
+          "sample_count": 559,
           "start_date": "2025-05-28",
-          "end_date": "2026-11-26",
-          "annual_return_pct": 14.33,
-          "annual_vol_pct": 7.93,
-          "sharpe": 1.807,
-          "var95_pct": 0.702,
-          "es95_pct": 1.176,
+          "end_date": "2026-12-07",
+          "annual_return_pct": 14.65,
+          "annual_vol_pct": 7.9,
+          "sharpe": 1.854,
+          "var95_pct": 0.699,
+          "es95_pct": 1.16,
           "max_drawdown_pct": -6.29,
-          "worst_day_pct": -2.73,
+          "worst_day_pct": -2.72,
           "best_day_pct": 1.53
         },
         "method": {
@@ -198,110 +198,110 @@
           {
             "ticker": "QQQ",
             "weight_pct": 0.0,
-            "current_weight_pct": 11.961,
-            "turnover_contribution_pct": 11.961,
-            "delta_vs_current_pct": -11.961
+            "current_weight_pct": 12.553,
+            "turnover_contribution_pct": 12.553,
+            "delta_vs_current_pct": -12.553
           },
           {
             "ticker": "USMV",
             "weight_pct": 20.0,
-            "current_weight_pct": 8.941,
-            "turnover_contribution_pct": 11.059,
-            "delta_vs_current_pct": 11.059
-          },
-          {
-            "ticker": "BTC-USD",
-            "weight_pct": 0.0,
-            "current_weight_pct": 10.153,
-            "turnover_contribution_pct": 10.153,
-            "delta_vs_current_pct": -10.153
+            "current_weight_pct": 9.259,
+            "turnover_contribution_pct": 10.741,
+            "delta_vs_current_pct": 10.741
           },
           {
             "ticker": "BOXX",
             "weight_pct": 20.0,
-            "current_weight_pct": 10.498,
-            "turnover_contribution_pct": 9.502,
-            "delta_vs_current_pct": 9.502
+            "current_weight_pct": 10.681,
+            "turnover_contribution_pct": 9.319,
+            "delta_vs_current_pct": 9.319
           },
           {
             "ticker": "2317",
-            "weight_pct": 10.751,
-            "current_weight_pct": 1.82,
-            "turnover_contribution_pct": 8.931,
-            "delta_vs_current_pct": 8.931
-          },
-          {
-            "ticker": "AVUV",
-            "weight_pct": 20.0,
-            "current_weight_pct": 11.154,
-            "turnover_contribution_pct": 8.846,
-            "delta_vs_current_pct": 8.846
+            "weight_pct": 10.761,
+            "current_weight_pct": 1.829,
+            "turnover_contribution_pct": 8.932,
+            "delta_vs_current_pct": 8.932
           },
           {
             "ticker": "00981A",
             "weight_pct": 0.0,
-            "current_weight_pct": 8.54,
-            "turnover_contribution_pct": 8.54,
-            "delta_vs_current_pct": -8.54
+            "current_weight_pct": 8.449,
+            "turnover_contribution_pct": 8.449,
+            "delta_vs_current_pct": -8.449
+          },
+          {
+            "ticker": "BTC-USD",
+            "weight_pct": 0.0,
+            "current_weight_pct": 8.248,
+            "turnover_contribution_pct": 8.248,
+            "delta_vs_current_pct": -8.248
+          },
+          {
+            "ticker": "AVUV",
+            "weight_pct": 19.566,
+            "current_weight_pct": 11.345,
+            "turnover_contribution_pct": 8.22,
+            "delta_vs_current_pct": 8.22
           },
           {
             "ticker": "IFRA",
             "weight_pct": 10.0,
-            "current_weight_pct": 3.572,
-            "turnover_contribution_pct": 6.428,
-            "delta_vs_current_pct": 6.428
+            "current_weight_pct": 3.78,
+            "turnover_contribution_pct": 6.22,
+            "delta_vs_current_pct": 6.22
           },
           {
             "ticker": "ETH-USD",
             "weight_pct": 0.0,
-            "current_weight_pct": 5.156,
-            "turnover_contribution_pct": 5.156,
-            "delta_vs_current_pct": -5.156
+            "current_weight_pct": 4.664,
+            "turnover_contribution_pct": 4.664,
+            "delta_vs_current_pct": -4.664
           },
           {
             "ticker": "VEA",
             "weight_pct": 0.0,
-            "current_weight_pct": 4.13,
-            "turnover_contribution_pct": 4.13,
-            "delta_vs_current_pct": -4.13
+            "current_weight_pct": 4.344,
+            "turnover_contribution_pct": 4.344,
+            "delta_vs_current_pct": -4.344
           },
           {
             "ticker": "PICK",
             "weight_pct": 0.0,
-            "current_weight_pct": 3.32,
-            "turnover_contribution_pct": 3.32,
-            "delta_vs_current_pct": -3.32
+            "current_weight_pct": 3.605,
+            "turnover_contribution_pct": 3.605,
+            "delta_vs_current_pct": -3.605
           },
           {
             "ticker": "2382",
-            "weight_pct": 0.376,
-            "current_weight_pct": 3.382,
-            "turnover_contribution_pct": 3.006,
-            "delta_vs_current_pct": -3.006
+            "weight_pct": 0.349,
+            "current_weight_pct": 3.206,
+            "turnover_contribution_pct": 2.857,
+            "delta_vs_current_pct": -2.857
           },
           {
             "ticker": "GLDM",
-            "weight_pct": 5.969,
-            "current_weight_pct": 4.001,
-            "turnover_contribution_pct": 1.968,
-            "delta_vs_current_pct": 1.968
+            "weight_pct": 5.902,
+            "current_weight_pct": 4.309,
+            "turnover_contribution_pct": 1.594,
+            "delta_vs_current_pct": 1.594
           },
           {
             "ticker": "NVDA",
             "weight_pct": 0.0,
-            "current_weight_pct": 0.939,
-            "turnover_contribution_pct": 0.939,
-            "delta_vs_current_pct": -0.939
+            "current_weight_pct": 0.888,
+            "turnover_contribution_pct": 0.888,
+            "delta_vs_current_pct": -0.888
           },
           {
             "ticker": "VOO",
-            "weight_pct": 12.903,
-            "current_weight_pct": 12.432,
-            "turnover_contribution_pct": 0.471,
-            "delta_vs_current_pct": 0.471
+            "weight_pct": 13.422,
+            "current_weight_pct": 12.84,
+            "turnover_contribution_pct": 0.581,
+            "delta_vs_current_pct": 0.581
           }
         ],
-        "turnover_vs_current_pct": 47.21,
+        "turnover_vs_current_pct": 45.61,
         "diagnostic_only": true,
         "constraint_validated": true
       },
@@ -310,150 +310,150 @@
         "metrics": {
           "label": "hrp_lite_common",
           "status": "OK",
-          "sample_count": 548,
+          "sample_count": 559,
           "start_date": "2025-05-28",
-          "end_date": "2026-11-26",
-          "annual_return_pct": 8.37,
-          "annual_vol_pct": 5.25,
-          "sharpe": 1.596,
-          "var95_pct": 0.423,
-          "es95_pct": 0.782,
-          "max_drawdown_pct": -3.46,
-          "worst_day_pct": -2.06,
-          "best_day_pct": 2.03
+          "end_date": "2026-12-07",
+          "annual_return_pct": 8.84,
+          "annual_vol_pct": 5.08,
+          "sharpe": 1.741,
+          "var95_pct": 0.39,
+          "es95_pct": 0.764,
+          "max_drawdown_pct": -3.36,
+          "worst_day_pct": -2.04,
+          "best_day_pct": 2.06
         },
         "method": {
           "status": "OK",
           "objective": "unconstrained EWMA HRP-lite",
           "lambda": 0.94,
           "ordered_tickers": [
-            "2317",
-            "2382",
-            "00981A",
+            "BOXX",
+            "GLDM",
+            "PICK",
+            "VEA",
             "VOO",
             "QQQ",
-            "VEA",
-            "PICK",
-            "GLDM",
             "NVDA",
             "IFRA",
-            "AVUV",
             "USMV",
-            "BTC-USD",
+            "AVUV",
+            "00981A",
+            "2317",
+            "2382",
             "ETH-USD",
-            "BOXX"
+            "BTC-USD"
           ],
-          "ewma_vol_pct": 4.986,
+          "ewma_vol_pct": 3.786,
           "constraint_validated": false
         },
         "weights": [
           {
             "ticker": "BOXX",
-            "weight_pct": 79.112,
-            "current_weight_pct": 10.498,
-            "turnover_contribution_pct": 68.614,
-            "delta_vs_current_pct": 68.614
+            "weight_pct": 82.663,
+            "current_weight_pct": 10.681,
+            "turnover_contribution_pct": 71.982,
+            "delta_vs_current_pct": 71.982
           },
           {
             "ticker": "QQQ",
-            "weight_pct": 0.469,
-            "current_weight_pct": 11.961,
-            "turnover_contribution_pct": 11.492,
-            "delta_vs_current_pct": -11.492
+            "weight_pct": 0.567,
+            "current_weight_pct": 12.553,
+            "turnover_contribution_pct": 11.986,
+            "delta_vs_current_pct": -11.986
           },
           {
             "ticker": "VOO",
-            "weight_pct": 1.201,
-            "current_weight_pct": 12.432,
-            "turnover_contribution_pct": 11.232,
-            "delta_vs_current_pct": -11.232
-          },
-          {
-            "ticker": "BTC-USD",
-            "weight_pct": 1.1,
-            "current_weight_pct": 10.153,
-            "turnover_contribution_pct": 9.052,
-            "delta_vs_current_pct": -9.052
+            "weight_pct": 1.185,
+            "current_weight_pct": 12.84,
+            "turnover_contribution_pct": 11.655,
+            "delta_vs_current_pct": -11.655
           },
           {
             "ticker": "00981A",
-            "weight_pct": 0.096,
-            "current_weight_pct": 8.54,
-            "turnover_contribution_pct": 8.444,
-            "delta_vs_current_pct": -8.444
+            "weight_pct": 0.121,
+            "current_weight_pct": 8.449,
+            "turnover_contribution_pct": 8.327,
+            "delta_vs_current_pct": -8.327
+          },
+          {
+            "ticker": "BTC-USD",
+            "weight_pct": 0.13,
+            "current_weight_pct": 8.248,
+            "turnover_contribution_pct": 8.118,
+            "delta_vs_current_pct": -8.118
           },
           {
             "ticker": "AVUV",
-            "weight_pct": 2.787,
-            "current_weight_pct": 11.154,
-            "turnover_contribution_pct": 8.367,
-            "delta_vs_current_pct": -8.367
-          },
-          {
-            "ticker": "ETH-USD",
-            "weight_pct": 0.758,
-            "current_weight_pct": 5.156,
-            "turnover_contribution_pct": 4.398,
-            "delta_vs_current_pct": -4.398
-          },
-          {
-            "ticker": "2382",
-            "weight_pct": 0.18,
-            "current_weight_pct": 3.382,
-            "turnover_contribution_pct": 3.202,
-            "delta_vs_current_pct": -3.202
-          },
-          {
-            "ticker": "PICK",
-            "weight_pct": 0.617,
-            "current_weight_pct": 3.32,
-            "turnover_contribution_pct": 2.703,
-            "delta_vs_current_pct": -2.703
-          },
-          {
-            "ticker": "VEA",
-            "weight_pct": 1.782,
-            "current_weight_pct": 4.13,
-            "turnover_contribution_pct": 2.348,
-            "delta_vs_current_pct": -2.348
-          },
-          {
-            "ticker": "GLDM",
-            "weight_pct": 1.693,
-            "current_weight_pct": 4.001,
-            "turnover_contribution_pct": 2.308,
-            "delta_vs_current_pct": -2.308
+            "weight_pct": 4.424,
+            "current_weight_pct": 11.345,
+            "turnover_contribution_pct": 6.921,
+            "delta_vs_current_pct": -6.921
           },
           {
             "ticker": "USMV",
-            "weight_pct": 7.398,
-            "current_weight_pct": 8.941,
-            "turnover_contribution_pct": 1.543,
-            "delta_vs_current_pct": -1.543
+            "weight_pct": 3.975,
+            "current_weight_pct": 9.259,
+            "turnover_contribution_pct": 5.283,
+            "delta_vs_current_pct": -5.283
           },
           {
-            "ticker": "2317",
-            "weight_pct": 0.293,
-            "current_weight_pct": 1.82,
-            "turnover_contribution_pct": 1.526,
-            "delta_vs_current_pct": -1.526
+            "ticker": "ETH-USD",
+            "weight_pct": 0.147,
+            "current_weight_pct": 4.664,
+            "turnover_contribution_pct": 4.517,
+            "delta_vs_current_pct": -4.517
+          },
+          {
+            "ticker": "GLDM",
+            "weight_pct": 1.375,
+            "current_weight_pct": 4.309,
+            "turnover_contribution_pct": 2.934,
+            "delta_vs_current_pct": -2.934
+          },
+          {
+            "ticker": "2382",
+            "weight_pct": 0.339,
+            "current_weight_pct": 3.206,
+            "turnover_contribution_pct": 2.867,
+            "delta_vs_current_pct": -2.867
+          },
+          {
+            "ticker": "VEA",
+            "weight_pct": 1.606,
+            "current_weight_pct": 4.344,
+            "turnover_contribution_pct": 2.738,
+            "delta_vs_current_pct": -2.738
+          },
+          {
+            "ticker": "PICK",
+            "weight_pct": 0.935,
+            "current_weight_pct": 3.605,
+            "turnover_contribution_pct": 2.671,
+            "delta_vs_current_pct": -2.671
           },
           {
             "ticker": "IFRA",
-            "weight_pct": 2.442,
-            "current_weight_pct": 3.572,
-            "turnover_contribution_pct": 1.13,
-            "delta_vs_current_pct": -1.13
+            "weight_pct": 2.187,
+            "current_weight_pct": 3.78,
+            "turnover_contribution_pct": 1.592,
+            "delta_vs_current_pct": -1.592
+          },
+          {
+            "ticker": "2317",
+            "weight_pct": 0.287,
+            "current_weight_pct": 1.829,
+            "turnover_contribution_pct": 1.542,
+            "delta_vs_current_pct": -1.542
           },
           {
             "ticker": "NVDA",
-            "weight_pct": 0.07,
-            "current_weight_pct": 0.939,
-            "turnover_contribution_pct": 0.869,
-            "delta_vs_current_pct": -0.869
+            "weight_pct": 0.057,
+            "current_weight_pct": 0.888,
+            "turnover_contribution_pct": 0.83,
+            "delta_vs_current_pct": -0.83
           }
         ],
-        "turnover_vs_current_pct": 68.61,
+        "turnover_vs_current_pct": 71.98,
         "diagnostic_only": true,
         "constraint_validated": false
       }
@@ -469,17 +469,17 @@
     ]
   },
   "status": "OK",
-  "timestamp_utc": "2026-11-26T11:34:59.526687+00:00",
+  "timestamp_utc": "2026-12-07T09:26:06.337615+00:00",
   "mode": "sandbox_only",
   "safe_mode": true,
   "safe_mode_note": "This sandbox does not write Supabase, does not alter holdings, and does not create trade signals.",
   "sample": {
-    "strict_sample": 548,
+    "strict_sample": 559,
     "strict_start": "2025-05-28",
-    "strict_end": "2026-11-26",
+    "strict_end": "2026-12-07",
     "asset_count": 15,
     "fx_source": "YahooChart:TWD=X",
-    "snapshot_id": "8727e5c20c41e24361a549c15e0342dc8b67488e4533f87dd0ad7857c2242cc1",
+    "snapshot_id": "c2d6445e1345a8f72d6c4684776d991903398c4b3f2db6b0406fb754b26899f7",
     "currency": "TWD",
     "weight_basis": "invested_assets_only"
   },
@@ -489,106 +489,106 @@
       "weights": [
         {
           "ticker": "00981A",
-          "weight_pct": 8.54,
-          "current_weight_pct": 8.54,
+          "weight_pct": 8.449,
+          "current_weight_pct": 8.449,
           "turnover_contribution_pct": 0.0,
           "delta_vs_current_pct": 0.0
         },
         {
           "ticker": "2317",
-          "weight_pct": 1.82,
-          "current_weight_pct": 1.82,
+          "weight_pct": 1.829,
+          "current_weight_pct": 1.829,
           "turnover_contribution_pct": 0.0,
           "delta_vs_current_pct": 0.0
         },
         {
           "ticker": "2382",
-          "weight_pct": 3.382,
-          "current_weight_pct": 3.382,
+          "weight_pct": 3.206,
+          "current_weight_pct": 3.206,
           "turnover_contribution_pct": 0.0,
           "delta_vs_current_pct": 0.0
         },
         {
           "ticker": "AVUV",
-          "weight_pct": 11.154,
-          "current_weight_pct": 11.154,
+          "weight_pct": 11.345,
+          "current_weight_pct": 11.345,
           "turnover_contribution_pct": 0.0,
           "delta_vs_current_pct": 0.0
         },
         {
           "ticker": "BOXX",
-          "weight_pct": 10.498,
-          "current_weight_pct": 10.498,
+          "weight_pct": 10.681,
+          "current_weight_pct": 10.681,
           "turnover_contribution_pct": 0.0,
           "delta_vs_current_pct": 0.0
         },
         {
           "ticker": "BTC-USD",
-          "weight_pct": 10.153,
-          "current_weight_pct": 10.153,
+          "weight_pct": 8.248,
+          "current_weight_pct": 8.248,
           "turnover_contribution_pct": 0.0,
           "delta_vs_current_pct": 0.0
         },
         {
           "ticker": "ETH-USD",
-          "weight_pct": 5.156,
-          "current_weight_pct": 5.156,
+          "weight_pct": 4.664,
+          "current_weight_pct": 4.664,
           "turnover_contribution_pct": 0.0,
           "delta_vs_current_pct": 0.0
         },
         {
           "ticker": "GLDM",
-          "weight_pct": 4.001,
-          "current_weight_pct": 4.001,
+          "weight_pct": 4.309,
+          "current_weight_pct": 4.309,
           "turnover_contribution_pct": 0.0,
           "delta_vs_current_pct": 0.0
         },
         {
           "ticker": "IFRA",
-          "weight_pct": 3.572,
-          "current_weight_pct": 3.572,
+          "weight_pct": 3.78,
+          "current_weight_pct": 3.78,
           "turnover_contribution_pct": 0.0,
           "delta_vs_current_pct": 0.0
         },
         {
           "ticker": "NVDA",
-          "weight_pct": 0.939,
-          "current_weight_pct": 0.939,
+          "weight_pct": 0.888,
+          "current_weight_pct": 0.888,
           "turnover_contribution_pct": 0.0,
           "delta_vs_current_pct": 0.0
         },
         {
           "ticker": "PICK",
-          "weight_pct": 3.32,
-          "current_weight_pct": 3.32,
+          "weight_pct": 3.605,
+          "current_weight_pct": 3.605,
           "turnover_contribution_pct": 0.0,
           "delta_vs_current_pct": 0.0
         },
         {
           "ticker": "QQQ",
-          "weight_pct": 11.961,
-          "current_weight_pct": 11.961,
+          "weight_pct": 12.553,
+          "current_weight_pct": 12.553,
           "turnover_contribution_pct": 0.0,
           "delta_vs_current_pct": 0.0
         },
         {
           "ticker": "USMV",
-          "weight_pct": 8.941,
-          "current_weight_pct": 8.941,
+          "weight_pct": 9.259,
+          "current_weight_pct": 9.259,
           "turnover_contribution_pct": 0.0,
           "delta_vs_current_pct": 0.0
         },
         {
           "ticker": "VEA",
-          "weight_pct": 4.13,
-          "current_weight_pct": 4.13,
+          "weight_pct": 4.344,
+          "current_weight_pct": 4.344,
           "turnover_contribution_pct": 0.0,
           "delta_vs_current_pct": 0.0
         },
         {
           "ticker": "VOO",
-          "weight_pct": 12.432,
-          "current_weight_pct": 12.432,
+          "weight_pct": 12.84,
+          "current_weight_pct": 12.84,
           "turnover_contribution_pct": 0.0,
           "delta_vs_current_pct": 0.0
         }
@@ -596,17 +596,17 @@
       "metrics": {
         "label": "current_weight",
         "status": "OK",
-        "sample_count": 548,
+        "sample_count": 559,
         "start_date": "2025-05-28",
-        "end_date": "2026-11-26",
-        "annual_return_pct": 12.97,
-        "annual_vol_pct": 12.14,
-        "sharpe": 1.069,
-        "var95_pct": 1.044,
-        "es95_pct": 1.855,
-        "max_drawdown_pct": -15.09,
-        "worst_day_pct": -3.89,
-        "best_day_pct": 3.25
+        "end_date": "2026-12-07",
+        "annual_return_pct": 12.91,
+        "annual_vol_pct": 11.84,
+        "sharpe": 1.09,
+        "var95_pct": 1.016,
+        "es95_pct": 1.875,
+        "max_drawdown_pct": -14.47,
+        "worst_day_pct": -3.83,
+        "best_day_pct": 3.2
       },
       "turnover_vs_current_pct": 0.0,
       "method": "current portfolio weights"
@@ -616,126 +616,126 @@
       "weights": [
         {
           "ticker": "BOXX",
-          "weight_pct": 21.319,
-          "current_weight_pct": 10.498,
-          "turnover_contribution_pct": 10.821,
-          "delta_vs_current_pct": 10.821
-        },
-        {
-          "ticker": "BTC-USD",
-          "weight_pct": 3.154,
-          "current_weight_pct": 10.153,
-          "turnover_contribution_pct": 6.999,
-          "delta_vs_current_pct": -6.999
+          "weight_pct": 21.47,
+          "current_weight_pct": 10.681,
+          "turnover_contribution_pct": 10.788,
+          "delta_vs_current_pct": 10.788
         },
         {
           "ticker": "QQQ",
-          "weight_pct": 6.383,
-          "current_weight_pct": 11.961,
-          "turnover_contribution_pct": 5.579,
-          "delta_vs_current_pct": -5.579
+          "weight_pct": 6.346,
+          "current_weight_pct": 12.553,
+          "turnover_contribution_pct": 6.208,
+          "delta_vs_current_pct": -6.208
         },
         {
           "ticker": "00981A",
-          "weight_pct": 3.14,
-          "current_weight_pct": 8.54,
-          "turnover_contribution_pct": 5.4,
-          "delta_vs_current_pct": -5.4
+          "weight_pct": 3.072,
+          "current_weight_pct": 8.449,
+          "turnover_contribution_pct": 5.376,
+          "delta_vs_current_pct": -5.376
+        },
+        {
+          "ticker": "BTC-USD",
+          "weight_pct": 2.955,
+          "current_weight_pct": 8.248,
+          "turnover_contribution_pct": 5.293,
+          "delta_vs_current_pct": -5.293
         },
         {
           "ticker": "IFRA",
-          "weight_pct": 8.263,
-          "current_weight_pct": 3.572,
-          "turnover_contribution_pct": 4.691,
-          "delta_vs_current_pct": 4.691
-        },
-        {
-          "ticker": "VEA",
-          "weight_pct": 7.808,
-          "current_weight_pct": 4.13,
-          "turnover_contribution_pct": 3.678,
-          "delta_vs_current_pct": 3.678
+          "weight_pct": 8.284,
+          "current_weight_pct": 3.78,
+          "turnover_contribution_pct": 4.504,
+          "delta_vs_current_pct": 4.504
         },
         {
           "ticker": "AVUV",
-          "weight_pct": 7.599,
-          "current_weight_pct": 11.154,
-          "turnover_contribution_pct": 3.556,
-          "delta_vs_current_pct": -3.556
+          "weight_pct": 7.65,
+          "current_weight_pct": 11.345,
+          "turnover_contribution_pct": 3.696,
+          "delta_vs_current_pct": -3.696
         },
         {
-          "ticker": "ETH-USD",
-          "weight_pct": 2.053,
-          "current_weight_pct": 5.156,
-          "turnover_contribution_pct": 3.103,
-          "delta_vs_current_pct": -3.103
+          "ticker": "VEA",
+          "weight_pct": 7.833,
+          "current_weight_pct": 4.344,
+          "turnover_contribution_pct": 3.49,
+          "delta_vs_current_pct": 3.49
         },
         {
           "ticker": "VOO",
-          "weight_pct": 9.452,
-          "current_weight_pct": 12.432,
-          "turnover_contribution_pct": 2.98,
-          "delta_vs_current_pct": -2.98
+          "weight_pct": 9.443,
+          "current_weight_pct": 12.84,
+          "turnover_contribution_pct": 3.397,
+          "delta_vs_current_pct": -3.397
+        },
+        {
+          "ticker": "ETH-USD",
+          "weight_pct": 2.024,
+          "current_weight_pct": 4.664,
+          "turnover_contribution_pct": 2.64,
+          "delta_vs_current_pct": -2.64
         },
         {
           "ticker": "USMV",
-          "weight_pct": 11.621,
-          "current_weight_pct": 8.941,
-          "turnover_contribution_pct": 2.68,
-          "delta_vs_current_pct": 2.68
+          "weight_pct": 11.681,
+          "current_weight_pct": 9.259,
+          "turnover_contribution_pct": 2.422,
+          "delta_vs_current_pct": 2.422
         },
         {
           "ticker": "NVDA",
-          "weight_pct": 2.851,
-          "current_weight_pct": 0.939,
-          "turnover_contribution_pct": 1.912,
-          "delta_vs_current_pct": 1.912
+          "weight_pct": 2.842,
+          "current_weight_pct": 0.888,
+          "turnover_contribution_pct": 1.954,
+          "delta_vs_current_pct": 1.954
         },
         {
           "ticker": "2317",
-          "weight_pct": 3.457,
-          "current_weight_pct": 1.82,
-          "turnover_contribution_pct": 1.637,
-          "delta_vs_current_pct": 1.637
+          "weight_pct": 3.456,
+          "current_weight_pct": 1.829,
+          "turnover_contribution_pct": 1.627,
+          "delta_vs_current_pct": 1.627
         },
         {
           "ticker": "PICK",
-          "weight_pct": 4.51,
-          "current_weight_pct": 3.32,
-          "turnover_contribution_pct": 1.19,
-          "delta_vs_current_pct": 1.19
+          "weight_pct": 4.523,
+          "current_weight_pct": 3.605,
+          "turnover_contribution_pct": 0.918,
+          "delta_vs_current_pct": 0.918
         },
         {
           "ticker": "GLDM",
-          "weight_pct": 4.916,
-          "current_weight_pct": 4.001,
-          "turnover_contribution_pct": 0.914,
-          "delta_vs_current_pct": 0.914
+          "weight_pct": 4.931,
+          "current_weight_pct": 4.309,
+          "turnover_contribution_pct": 0.623,
+          "delta_vs_current_pct": 0.623
         },
         {
           "ticker": "2382",
-          "weight_pct": 3.475,
-          "current_weight_pct": 3.382,
-          "turnover_contribution_pct": 0.093,
-          "delta_vs_current_pct": 0.093
+          "weight_pct": 3.49,
+          "current_weight_pct": 3.206,
+          "turnover_contribution_pct": 0.283,
+          "delta_vs_current_pct": 0.283
         }
       ],
       "metrics": {
         "label": "inverse_vol_baseline",
         "status": "OK",
-        "sample_count": 548,
+        "sample_count": 559,
         "start_date": "2025-05-28",
-        "end_date": "2026-11-26",
+        "end_date": "2026-12-07",
         "annual_return_pct": 13.2,
-        "annual_vol_pct": 9.36,
-        "sharpe": 1.41,
-        "var95_pct": 0.864,
-        "es95_pct": 1.483,
-        "max_drawdown_pct": -9.81,
-        "worst_day_pct": -2.81,
+        "annual_vol_pct": 9.34,
+        "sharpe": 1.413,
+        "var95_pct": 0.875,
+        "es95_pct": 1.504,
+        "max_drawdown_pct": -9.73,
+        "worst_day_pct": -2.8,
         "best_day_pct": 3.07
       },
-      "turnover_vs_current_pct": 27.62,
+      "turnover_vs_current_pct": 26.61,
       "method": "inverse daily volatility"
     },
     "scipy_min_variance_fallback": {
@@ -743,126 +743,126 @@
       "weights": [
         {
           "ticker": "BOXX",
-          "weight_pct": 90.691,
-          "current_weight_pct": 10.498,
-          "turnover_contribution_pct": 80.193,
-          "delta_vs_current_pct": 80.193
+          "weight_pct": 90.626,
+          "current_weight_pct": 10.681,
+          "turnover_contribution_pct": 79.945,
+          "delta_vs_current_pct": 79.945
         },
         {
           "ticker": "VOO",
-          "weight_pct": 0.007,
-          "current_weight_pct": 12.432,
-          "turnover_contribution_pct": 12.425,
-          "delta_vs_current_pct": -12.425
+          "weight_pct": 0.063,
+          "current_weight_pct": 12.84,
+          "turnover_contribution_pct": 12.777,
+          "delta_vs_current_pct": -12.777
         },
         {
           "ticker": "QQQ",
-          "weight_pct": 0.189,
-          "current_weight_pct": 11.961,
-          "turnover_contribution_pct": 11.772,
-          "delta_vs_current_pct": -11.772
+          "weight_pct": 0.075,
+          "current_weight_pct": 12.553,
+          "turnover_contribution_pct": 12.479,
+          "delta_vs_current_pct": -12.479
         },
         {
           "ticker": "AVUV",
           "weight_pct": 0.0,
-          "current_weight_pct": 11.154,
-          "turnover_contribution_pct": 11.154,
-          "delta_vs_current_pct": -11.154
-        },
-        {
-          "ticker": "BTC-USD",
-          "weight_pct": 0.561,
-          "current_weight_pct": 10.153,
-          "turnover_contribution_pct": 9.592,
-          "delta_vs_current_pct": -9.592
+          "current_weight_pct": 11.345,
+          "turnover_contribution_pct": 11.345,
+          "delta_vs_current_pct": -11.345
         },
         {
           "ticker": "USMV",
           "weight_pct": 0.0,
-          "current_weight_pct": 8.941,
-          "turnover_contribution_pct": 8.941,
-          "delta_vs_current_pct": -8.941
+          "current_weight_pct": 9.259,
+          "turnover_contribution_pct": 9.259,
+          "delta_vs_current_pct": -9.259
+        },
+        {
+          "ticker": "BTC-USD",
+          "weight_pct": 0.663,
+          "current_weight_pct": 8.248,
+          "turnover_contribution_pct": 7.585,
+          "delta_vs_current_pct": -7.585
         },
         {
           "ticker": "00981A",
-          "weight_pct": 2.55,
-          "current_weight_pct": 8.54,
-          "turnover_contribution_pct": 5.99,
-          "delta_vs_current_pct": -5.99
+          "weight_pct": 2.246,
+          "current_weight_pct": 8.449,
+          "turnover_contribution_pct": 6.203,
+          "delta_vs_current_pct": -6.203
         },
         {
           "ticker": "ETH-USD",
           "weight_pct": 0.0,
-          "current_weight_pct": 5.156,
-          "turnover_contribution_pct": 5.156,
-          "delta_vs_current_pct": -5.156
-        },
-        {
-          "ticker": "VEA",
-          "weight_pct": 0.127,
-          "current_weight_pct": 4.13,
-          "turnover_contribution_pct": 4.003,
-          "delta_vs_current_pct": -4.003
+          "current_weight_pct": 4.664,
+          "turnover_contribution_pct": 4.664,
+          "delta_vs_current_pct": -4.664
         },
         {
           "ticker": "GLDM",
           "weight_pct": 0.0,
-          "current_weight_pct": 4.001,
-          "turnover_contribution_pct": 4.001,
-          "delta_vs_current_pct": -4.001
+          "current_weight_pct": 4.309,
+          "turnover_contribution_pct": 4.309,
+          "delta_vs_current_pct": -4.309
         },
         {
           "ticker": "IFRA",
           "weight_pct": 0.0,
-          "current_weight_pct": 3.572,
-          "turnover_contribution_pct": 3.572,
-          "delta_vs_current_pct": -3.572
+          "current_weight_pct": 3.78,
+          "turnover_contribution_pct": 3.78,
+          "delta_vs_current_pct": -3.78
+        },
+        {
+          "ticker": "VEA",
+          "weight_pct": 0.565,
+          "current_weight_pct": 4.344,
+          "turnover_contribution_pct": 3.779,
+          "delta_vs_current_pct": -3.779
         },
         {
           "ticker": "PICK",
-          "weight_pct": 2.12,
-          "current_weight_pct": 3.32,
-          "turnover_contribution_pct": 1.2,
-          "delta_vs_current_pct": -1.2
-        },
-        {
-          "ticker": "2382",
-          "weight_pct": 2.4,
-          "current_weight_pct": 3.382,
-          "turnover_contribution_pct": 0.982,
-          "delta_vs_current_pct": -0.982
+          "weight_pct": 2.014,
+          "current_weight_pct": 3.605,
+          "turnover_contribution_pct": 1.591,
+          "delta_vs_current_pct": -1.591
         },
         {
           "ticker": "NVDA",
-          "weight_pct": 0.007,
-          "current_weight_pct": 0.939,
-          "turnover_contribution_pct": 0.932,
-          "delta_vs_current_pct": -0.932
+          "weight_pct": 0.0,
+          "current_weight_pct": 0.888,
+          "turnover_contribution_pct": 0.888,
+          "delta_vs_current_pct": -0.888
         },
         {
           "ticker": "2317",
-          "weight_pct": 1.349,
-          "current_weight_pct": 1.82,
-          "turnover_contribution_pct": 0.471,
-          "delta_vs_current_pct": -0.471
+          "weight_pct": 1.185,
+          "current_weight_pct": 1.829,
+          "turnover_contribution_pct": 0.644,
+          "delta_vs_current_pct": -0.644
+        },
+        {
+          "ticker": "2382",
+          "weight_pct": 2.563,
+          "current_weight_pct": 3.206,
+          "turnover_contribution_pct": 0.643,
+          "delta_vs_current_pct": -0.643
         }
       ],
       "metrics": {
         "label": "scipy_min_variance_fallback",
         "status": "OK",
-        "sample_count": 548,
+        "sample_count": 559,
         "start_date": "2025-05-28",
-        "end_date": "2026-11-26",
-        "annual_return_pct": 8.88,
-        "annual_vol_pct": 4.68,
-        "sharpe": 1.898,
-        "var95_pct": 0.365,
-        "es95_pct": 0.718,
-        "max_drawdown_pct": -2.97,
-        "worst_day_pct": -1.79,
+        "end_date": "2026-12-07",
+        "annual_return_pct": 8.48,
+        "annual_vol_pct": 4.67,
+        "sharpe": 1.816,
+        "var95_pct": 0.378,
+        "es95_pct": 0.72,
+        "max_drawdown_pct": -3.0,
+        "worst_day_pct": -1.8,
         "best_day_pct": 2.01
       },
-      "turnover_vs_current_pct": 80.19,
+      "turnover_vs_current_pct": 79.94,
       "method": {
         "optimizer": "scipy_slsqp_min_variance",
         "success": true,
@@ -874,130 +874,130 @@
       "weights": [
         {
           "ticker": "BOXX",
-          "weight_pct": 90.632,
-          "current_weight_pct": 10.498,
-          "turnover_contribution_pct": 80.134,
-          "delta_vs_current_pct": 80.134
+          "weight_pct": 90.845,
+          "current_weight_pct": 10.681,
+          "turnover_contribution_pct": 80.163,
+          "delta_vs_current_pct": 80.163
         },
         {
           "ticker": "VOO",
-          "weight_pct": 0.004,
-          "current_weight_pct": 12.432,
-          "turnover_contribution_pct": 12.428,
-          "delta_vs_current_pct": -12.428
+          "weight_pct": 0.007,
+          "current_weight_pct": 12.84,
+          "turnover_contribution_pct": 12.834,
+          "delta_vs_current_pct": -12.834
         },
         {
           "ticker": "QQQ",
-          "weight_pct": 0.234,
-          "current_weight_pct": 11.961,
-          "turnover_contribution_pct": 11.727,
-          "delta_vs_current_pct": -11.727
+          "weight_pct": 0.16,
+          "current_weight_pct": 12.553,
+          "turnover_contribution_pct": 12.393,
+          "delta_vs_current_pct": -12.393
         },
         {
           "ticker": "AVUV",
           "weight_pct": 0.001,
-          "current_weight_pct": 11.154,
-          "turnover_contribution_pct": 11.153,
-          "delta_vs_current_pct": -11.153
-        },
-        {
-          "ticker": "BTC-USD",
-          "weight_pct": 0.75,
-          "current_weight_pct": 10.153,
-          "turnover_contribution_pct": 9.403,
-          "delta_vs_current_pct": -9.403
+          "current_weight_pct": 11.345,
+          "turnover_contribution_pct": 11.344,
+          "delta_vs_current_pct": -11.344
         },
         {
           "ticker": "USMV",
           "weight_pct": 0.001,
-          "current_weight_pct": 8.941,
-          "turnover_contribution_pct": 8.94,
-          "delta_vs_current_pct": -8.94
+          "current_weight_pct": 9.259,
+          "turnover_contribution_pct": 9.258,
+          "delta_vs_current_pct": -9.258
+        },
+        {
+          "ticker": "BTC-USD",
+          "weight_pct": 0.642,
+          "current_weight_pct": 8.248,
+          "turnover_contribution_pct": 7.606,
+          "delta_vs_current_pct": -7.606
         },
         {
           "ticker": "00981A",
-          "weight_pct": 2.625,
-          "current_weight_pct": 8.54,
-          "turnover_contribution_pct": 5.915,
-          "delta_vs_current_pct": -5.915
+          "weight_pct": 2.283,
+          "current_weight_pct": 8.449,
+          "turnover_contribution_pct": 6.165,
+          "delta_vs_current_pct": -6.165
         },
         {
           "ticker": "ETH-USD",
           "weight_pct": 0.0,
-          "current_weight_pct": 5.156,
-          "turnover_contribution_pct": 5.156,
-          "delta_vs_current_pct": -5.156
+          "current_weight_pct": 4.664,
+          "turnover_contribution_pct": 4.664,
+          "delta_vs_current_pct": -4.664
         },
         {
           "ticker": "GLDM",
-          "weight_pct": 0.0,
-          "current_weight_pct": 4.001,
-          "turnover_contribution_pct": 4.001,
-          "delta_vs_current_pct": -4.001
+          "weight_pct": 0.001,
+          "current_weight_pct": 4.309,
+          "turnover_contribution_pct": 4.308,
+          "delta_vs_current_pct": -4.308
         },
         {
           "ticker": "VEA",
-          "weight_pct": 0.183,
-          "current_weight_pct": 4.13,
-          "turnover_contribution_pct": 3.947,
-          "delta_vs_current_pct": -3.947
+          "weight_pct": 0.324,
+          "current_weight_pct": 4.344,
+          "turnover_contribution_pct": 4.019,
+          "delta_vs_current_pct": -4.019
         },
         {
           "ticker": "IFRA",
-          "weight_pct": 0.001,
-          "current_weight_pct": 3.572,
-          "turnover_contribution_pct": 3.571,
-          "delta_vs_current_pct": -3.571
-        },
-        {
-          "ticker": "2382",
-          "weight_pct": 1.943,
-          "current_weight_pct": 3.382,
-          "turnover_contribution_pct": 1.439,
-          "delta_vs_current_pct": -1.439
+          "weight_pct": 0.002,
+          "current_weight_pct": 3.78,
+          "turnover_contribution_pct": 3.778,
+          "delta_vs_current_pct": -3.778
         },
         {
           "ticker": "PICK",
-          "weight_pct": 2.086,
-          "current_weight_pct": 3.32,
-          "turnover_contribution_pct": 1.234,
-          "delta_vs_current_pct": -1.234
+          "weight_pct": 2.176,
+          "current_weight_pct": 3.605,
+          "turnover_contribution_pct": 1.43,
+          "delta_vs_current_pct": -1.43
+        },
+        {
+          "ticker": "2382",
+          "weight_pct": 2.065,
+          "current_weight_pct": 3.206,
+          "turnover_contribution_pct": 1.141,
+          "delta_vs_current_pct": -1.141
         },
         {
           "ticker": "NVDA",
-          "weight_pct": 0.033,
-          "current_weight_pct": 0.939,
-          "turnover_contribution_pct": 0.907,
-          "delta_vs_current_pct": -0.907
+          "weight_pct": 0.014,
+          "current_weight_pct": 0.888,
+          "turnover_contribution_pct": 0.873,
+          "delta_vs_current_pct": -0.873
         },
         {
           "ticker": "2317",
-          "weight_pct": 1.507,
-          "current_weight_pct": 1.82,
-          "turnover_contribution_pct": 0.313,
-          "delta_vs_current_pct": -0.313
+          "weight_pct": 1.48,
+          "current_weight_pct": 1.829,
+          "turnover_contribution_pct": 0.349,
+          "delta_vs_current_pct": -0.349
         }
       ],
       "metrics": {
         "label": "skfolio_min_variance",
         "status": "OK",
-        "sample_count": 548,
+        "sample_count": 559,
         "start_date": "2025-05-28",
-        "end_date": "2026-11-26",
-        "annual_return_pct": 8.89,
-        "annual_vol_pct": 4.68,
-        "sharpe": 1.9,
-        "var95_pct": 0.356,
-        "es95_pct": 0.717,
-        "max_drawdown_pct": -2.97,
+        "end_date": "2026-12-07",
+        "annual_return_pct": 8.57,
+        "annual_vol_pct": 4.67,
+        "sharpe": 1.836,
+        "var95_pct": 0.361,
+        "es95_pct": 0.719,
+        "max_drawdown_pct": -2.99,
         "worst_day_pct": -1.8,
         "best_day_pct": 2.02
       },
-      "turnover_vs_current_pct": 80.13,
+      "turnover_vs_current_pct": 80.16,
       "method": {
         "status": "OK",
         "library": "skfolio",
-        "skfolio_version": "1.14.6",
+        "skfolio_version": "1.15.10",
         "class": "MeanRisk",
         "risk": "VARIANCE",
         "kwargs": "{'objective_function': MINIMIZE_RISK, 'risk_measure': Variance}",
@@ -1009,130 +1009,130 @@
       "weights": [
         {
           "ticker": "BOXX",
-          "weight_pct": 84.911,
-          "current_weight_pct": 10.498,
-          "turnover_contribution_pct": 74.413,
-          "delta_vs_current_pct": 74.413
+          "weight_pct": 86.794,
+          "current_weight_pct": 10.681,
+          "turnover_contribution_pct": 76.113,
+          "delta_vs_current_pct": 76.113
         },
         {
           "ticker": "VOO",
           "weight_pct": 0.0,
-          "current_weight_pct": 12.432,
-          "turnover_contribution_pct": 12.432,
-          "delta_vs_current_pct": -12.432
+          "current_weight_pct": 12.84,
+          "turnover_contribution_pct": 12.84,
+          "delta_vs_current_pct": -12.84
         },
         {
           "ticker": "QQQ",
           "weight_pct": 0.0,
-          "current_weight_pct": 11.961,
-          "turnover_contribution_pct": 11.961,
-          "delta_vs_current_pct": -11.961
+          "current_weight_pct": 12.553,
+          "turnover_contribution_pct": 12.553,
+          "delta_vs_current_pct": -12.553
+        },
+        {
+          "ticker": "AVUV",
+          "weight_pct": 0.0,
+          "current_weight_pct": 11.345,
+          "turnover_contribution_pct": 11.345,
+          "delta_vs_current_pct": -11.345
         },
         {
           "ticker": "USMV",
           "weight_pct": 0.0,
-          "current_weight_pct": 8.941,
-          "turnover_contribution_pct": 8.941,
-          "delta_vs_current_pct": -8.941
+          "current_weight_pct": 9.259,
+          "turnover_contribution_pct": 9.259,
+          "delta_vs_current_pct": -9.259
         },
         {
           "ticker": "BTC-USD",
-          "weight_pct": 1.984,
-          "current_weight_pct": 10.153,
-          "turnover_contribution_pct": 8.169,
-          "delta_vs_current_pct": -8.169
-        },
-        {
-          "ticker": "AVUV",
-          "weight_pct": 3.055,
-          "current_weight_pct": 11.154,
-          "turnover_contribution_pct": 8.1,
-          "delta_vs_current_pct": -8.1
+          "weight_pct": 0.084,
+          "current_weight_pct": 8.248,
+          "turnover_contribution_pct": 8.164,
+          "delta_vs_current_pct": -8.164
         },
         {
           "ticker": "00981A",
-          "weight_pct": 2.234,
-          "current_weight_pct": 8.54,
-          "turnover_contribution_pct": 6.306,
-          "delta_vs_current_pct": -6.306
+          "weight_pct": 1.968,
+          "current_weight_pct": 8.449,
+          "turnover_contribution_pct": 6.48,
+          "delta_vs_current_pct": -6.48
         },
         {
           "ticker": "ETH-USD",
           "weight_pct": 0.0,
-          "current_weight_pct": 5.156,
-          "turnover_contribution_pct": 5.156,
-          "delta_vs_current_pct": -5.156
-        },
-        {
-          "ticker": "VEA",
-          "weight_pct": 0.0,
-          "current_weight_pct": 4.13,
-          "turnover_contribution_pct": 4.13,
-          "delta_vs_current_pct": -4.13
+          "current_weight_pct": 4.664,
+          "turnover_contribution_pct": 4.664,
+          "delta_vs_current_pct": -4.664
         },
         {
           "ticker": "GLDM",
           "weight_pct": 0.0,
-          "current_weight_pct": 4.001,
-          "turnover_contribution_pct": 4.001,
-          "delta_vs_current_pct": -4.001
+          "current_weight_pct": 4.309,
+          "turnover_contribution_pct": 4.309,
+          "delta_vs_current_pct": -4.309
         },
         {
-          "ticker": "2317",
-          "weight_pct": 5.366,
-          "current_weight_pct": 1.82,
-          "turnover_contribution_pct": 3.546,
-          "delta_vs_current_pct": 3.546
+          "ticker": "VEA",
+          "weight_pct": 0.881,
+          "current_weight_pct": 4.344,
+          "turnover_contribution_pct": 3.463,
+          "delta_vs_current_pct": -3.463
         },
         {
           "ticker": "2382",
           "weight_pct": 0.0,
-          "current_weight_pct": 3.382,
-          "turnover_contribution_pct": 3.382,
-          "delta_vs_current_pct": -3.382
+          "current_weight_pct": 3.206,
+          "turnover_contribution_pct": 3.206,
+          "delta_vs_current_pct": -3.206
+        },
+        {
+          "ticker": "2317",
+          "weight_pct": 4.925,
+          "current_weight_pct": 1.829,
+          "turnover_contribution_pct": 3.096,
+          "delta_vs_current_pct": 3.096
         },
         {
           "ticker": "PICK",
-          "weight_pct": 0.153,
-          "current_weight_pct": 3.32,
-          "turnover_contribution_pct": 3.167,
-          "delta_vs_current_pct": -3.167
-        },
-        {
-          "ticker": "IFRA",
-          "weight_pct": 2.298,
-          "current_weight_pct": 3.572,
-          "turnover_contribution_pct": 1.274,
-          "delta_vs_current_pct": -1.274
+          "weight_pct": 1.754,
+          "current_weight_pct": 3.605,
+          "turnover_contribution_pct": 1.852,
+          "delta_vs_current_pct": -1.852
         },
         {
           "ticker": "NVDA",
           "weight_pct": 0.0,
-          "current_weight_pct": 0.939,
-          "turnover_contribution_pct": 0.939,
-          "delta_vs_current_pct": -0.939
+          "current_weight_pct": 0.888,
+          "turnover_contribution_pct": 0.888,
+          "delta_vs_current_pct": -0.888
+        },
+        {
+          "ticker": "IFRA",
+          "weight_pct": 3.594,
+          "current_weight_pct": 3.78,
+          "turnover_contribution_pct": 0.186,
+          "delta_vs_current_pct": -0.186
         }
       ],
       "metrics": {
         "label": "skfolio_cvar_minimize",
         "status": "OK",
-        "sample_count": 548,
+        "sample_count": 559,
         "start_date": "2025-05-28",
-        "end_date": "2026-11-26",
-        "annual_return_pct": 9.23,
-        "annual_vol_pct": 4.82,
-        "sharpe": 1.915,
-        "var95_pct": 0.34,
-        "es95_pct": 0.707,
-        "max_drawdown_pct": -2.84,
-        "worst_day_pct": -1.92,
-        "best_day_pct": 1.97
+        "end_date": "2026-12-07",
+        "annual_return_pct": 9.49,
+        "annual_vol_pct": 4.77,
+        "sharpe": 1.991,
+        "var95_pct": 0.351,
+        "es95_pct": 0.709,
+        "max_drawdown_pct": -2.82,
+        "worst_day_pct": -1.85,
+        "best_day_pct": 2.01
       },
-      "turnover_vs_current_pct": 77.96,
+      "turnover_vs_current_pct": 79.21,
       "method": {
         "status": "OK",
         "library": "skfolio",
-        "skfolio_version": "1.14.6",
+        "skfolio_version": "1.15.10",
         "class": "MeanRisk",
         "risk": "CVAR",
         "kwargs": "{'objective_function': MINIMIZE_RISK, 'risk_measure': CVaR}",
@@ -1149,7 +1149,7 @@
   "phase3": {
     "version": "v3.0",
     "status": "BLOCKED",
-    "snapshot_id": "8727e5c20c41e24361a549c15e0342dc8b67488e4533f87dd0ad7857c2242cc1",
+    "snapshot_id": "c2d6445e1345a8f72d6c4684776d991903398c4b3f2db6b0406fb754b26899f7",
     "execution_permission": false,
     "reason": "Snapshot hash mismatch",
     "portfolios": {},

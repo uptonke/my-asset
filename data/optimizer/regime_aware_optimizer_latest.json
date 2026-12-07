@@ -1,7 +1,7 @@
 {
   "version": "v3.0",
   "status": "OK",
-  "generated_at": "2026-11-26T11:35:03+00:00",
+  "generated_at": "2026-12-07T09:26:10+00:00",
   "mode": "regime_aware_optimizer",
   "safe_mode": true,
   "safe_mode_note": "v3.0 Regime-Aware Optimizer 只根據本地 optimizer / stress / robustness outputs 建立 regime-aware covariance policy、constraint policy、risk budget 與草案分級；不產生 BUY / SELL 指令，不自動交易，不寫入 Supabase，不修改正式持倉或正式權重。",
@@ -25,30 +25,30 @@
       "neutral_growth": 0.1
     },
     "evidence": {
-      "worst_scenario_return_pct": -26.176,
-      "avg_scenario_return_pct": -18.032,
-      "rate_hike_2022_like_pct": -26.176,
-      "crypto_crash_pct": -17.107,
-      "taiwan_tech_correction_pct": -14.834,
-      "risk_off_usd_squeeze_pct": -20.181,
+      "worst_scenario_return_pct": -25.332,
+      "avg_scenario_return_pct": -17.351,
+      "rate_hike_2022_like_pct": -25.332,
+      "crypto_crash_pct": -15.589,
+      "taiwan_tech_correction_pct": -14.375,
+      "risk_off_usd_squeeze_pct": -19.581,
       "base_exposure": {
-        "cash_pct": 10.498,
-        "gold_pct": 4.001,
-        "crypto_pct": 15.309,
-        "taiwan_tech_pct": 13.742,
-        "us_tech_pct": 11.961,
-        "theme_etf_pct": 6.892,
-        "other_pct": 37.596,
-        "max_single_weight_pct": 12.432,
+        "cash_pct": 10.681,
+        "gold_pct": 4.309,
+        "crypto_pct": 12.912,
+        "taiwan_tech_pct": 13.484,
+        "us_tech_pct": 12.553,
+        "theme_etf_pct": 7.385,
+        "other_pct": 38.676,
+        "max_single_weight_pct": 12.84,
         "max_single_ticker": "VOO"
       }
     },
     "reason_codes": [
-      "current worst scenario -26.18%",
-      "risk_off_usd_squeeze -20.18%",
-      "rate_hike_2022_like -26.18%",
-      "crypto_crash -17.11%",
-      "taiwan_tech_correction -14.83%"
+      "current worst scenario -25.33%",
+      "risk_off_usd_squeeze -19.58%",
+      "rate_hike_2022_like -25.33%",
+      "crypto_crash -15.59%",
+      "taiwan_tech_correction -14.38%"
     ]
   },
   "active_policy": {
@@ -85,127 +85,23 @@
     }
   },
   "baseline_exposure": {
-    "cash_pct": 10.498,
-    "gold_pct": 4.001,
-    "crypto_pct": 15.309,
-    "taiwan_tech_pct": 13.742,
-    "us_tech_pct": 11.961,
-    "theme_etf_pct": 6.892,
-    "other_pct": 37.596,
-    "max_single_weight_pct": 12.432,
+    "cash_pct": 10.681,
+    "gold_pct": 4.309,
+    "crypto_pct": 12.912,
+    "taiwan_tech_pct": 13.484,
+    "us_tech_pct": 12.553,
+    "theme_etf_pct": 7.385,
+    "other_pct": 38.676,
+    "max_single_weight_pct": 12.84,
     "max_single_ticker": "VOO"
   },
   "summary": {
     "draft_count": 11,
-    "regime_watch_review_required": 5,
-    "high_turnover_review": 6,
+    "regime_watch_review_required": 6,
+    "high_turnover_review": 5,
     "execution_permission_true": 0
   },
   "regime_aware_drafts": [
-    {
-      "draft_id": "v3_0_v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX",
-      "source_draft_id": "v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX",
-      "source": "v2.2_risk_reduction_simulator",
-      "source_bucket": "constraint_aware_risk_reduction_drafts",
-      "selected_regime": "risk_off_liquidity_pressure",
-      "model_status": "regime_watch_review_required",
-      "execution_permission": false,
-      "not_trade_order": true,
-      "requires_manual_approval": true,
-      "turnover_vs_current_pct": 8.308,
-      "exposure": {
-        "cash_pct": 17.807,
-        "gold_pct": 5.0,
-        "crypto_pct": 8.0,
-        "taiwan_tech_pct": 13.742,
-        "us_tech_pct": 11.961,
-        "theme_etf_pct": 6.892,
-        "other_pct": 36.597,
-        "max_single_weight_pct": 17.807,
-        "max_single_ticker": "BOXX"
-      },
-      "regime_actions": [
-        {
-          "action": "trim",
-          "ticker": "BTC-USD",
-          "amount_pct": 1.107,
-          "reason": "regime_crypto_risk_budget"
-        },
-        {
-          "action": "trim",
-          "ticker": "ETH-USD",
-          "amount_pct": 1.125,
-          "reason": "regime_crypto_risk_budget"
-        },
-        {
-          "action": "add",
-          "ticker": "BOXX",
-          "amount_pct": 2.232,
-          "reason": "regime_crypto_risk_budget"
-        }
-      ],
-      "reason_codes": [
-        "regime_policy_applied",
-        "risk_off_liquidity_pressure",
-        "manual_approval_required",
-        "not_trade_order",
-        "regime_budget_adjusted"
-      ],
-      "top_regime_adjustments": [
-        {
-          "ticker": "BOXX",
-          "current_weight_pct": 10.498,
-          "regime_weight_pct": 17.807,
-          "delta_pct": 7.309,
-          "direction": "UP"
-        },
-        {
-          "ticker": "BTC-USD",
-          "current_weight_pct": 10.153,
-          "regime_weight_pct": 3.969,
-          "delta_pct": -6.184,
-          "direction": "DOWN"
-        },
-        {
-          "ticker": "ETH-USD",
-          "current_weight_pct": 5.156,
-          "regime_weight_pct": 4.031,
-          "delta_pct": -1.125,
-          "direction": "DOWN"
-        },
-        {
-          "ticker": "GLDM",
-          "current_weight_pct": 4.001,
-          "regime_weight_pct": 5.0,
-          "delta_pct": 0.999,
-          "direction": "UP"
-        },
-        {
-          "ticker": "VOO",
-          "current_weight_pct": 12.432,
-          "regime_weight_pct": 11.433,
-          "delta_pct": -0.999,
-          "direction": "DOWN"
-        }
-      ],
-      "weights_pct": {
-        "00981A": 8.54,
-        "2317": 1.82,
-        "2382": 3.382,
-        "AVUV": 11.154,
-        "BOXX": 17.807,
-        "BTC-USD": 3.969,
-        "ETH-USD": 4.031,
-        "GLDM": 5.0,
-        "IFRA": 3.572,
-        "NVDA": 0.939,
-        "PICK": 3.32,
-        "QQQ": 11.961,
-        "USMV": 8.941,
-        "VEA": 4.13,
-        "VOO": 11.433
-      }
-    },
     {
       "draft_id": "v3_0_v2_3_from_v2_2_trim_ETH_USD_100pct_to_BOXX",
       "source_draft_id": "v2_3_from_v2_2_trim_ETH_USD_100pct_to_BOXX",
@@ -216,29 +112,29 @@
       "execution_permission": false,
       "not_trade_order": true,
       "requires_manual_approval": true,
-      "turnover_vs_current_pct": 8.308,
+      "turnover_vs_current_pct": 5.603,
       "exposure": {
-        "cash_pct": 17.807,
+        "cash_pct": 15.593,
         "gold_pct": 5.0,
         "crypto_pct": 8.0,
-        "taiwan_tech_pct": 13.742,
-        "us_tech_pct": 11.961,
-        "theme_etf_pct": 6.892,
-        "other_pct": 36.597,
-        "max_single_weight_pct": 17.807,
+        "taiwan_tech_pct": 13.484,
+        "us_tech_pct": 12.553,
+        "theme_etf_pct": 7.385,
+        "other_pct": 37.985,
+        "max_single_weight_pct": 15.593,
         "max_single_ticker": "BOXX"
       },
       "regime_actions": [
         {
           "action": "trim",
           "ticker": "BTC-USD",
-          "amount_pct": 2.153,
+          "amount_pct": 0.248,
           "reason": "regime_crypto_risk_budget"
         },
         {
           "action": "add",
           "ticker": "BOXX",
-          "amount_pct": 2.153,
+          "amount_pct": 0.248,
           "reason": "regime_crypto_risk_budget"
         }
       ],
@@ -252,61 +148,61 @@
       "top_regime_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 10.498,
-          "regime_weight_pct": 17.807,
-          "delta_pct": 7.309,
+          "current_weight_pct": 10.681,
+          "regime_weight_pct": 15.593,
+          "delta_pct": 4.912,
           "direction": "UP"
         },
         {
           "ticker": "ETH-USD",
-          "current_weight_pct": 5.156,
+          "current_weight_pct": 4.664,
           "regime_weight_pct": 0.0,
-          "delta_pct": -5.156,
-          "direction": "DOWN"
-        },
-        {
-          "ticker": "BTC-USD",
-          "current_weight_pct": 10.153,
-          "regime_weight_pct": 8.0,
-          "delta_pct": -2.153,
+          "delta_pct": -4.664,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.001,
+          "current_weight_pct": 4.309,
           "regime_weight_pct": 5.0,
-          "delta_pct": 0.999,
+          "delta_pct": 0.691,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.432,
-          "regime_weight_pct": 11.433,
-          "delta_pct": -0.999,
+          "current_weight_pct": 12.84,
+          "regime_weight_pct": 12.149,
+          "delta_pct": -0.691,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "BTC-USD",
+          "current_weight_pct": 8.248,
+          "regime_weight_pct": 8.0,
+          "delta_pct": -0.248,
           "direction": "DOWN"
         }
       ],
       "weights_pct": {
-        "00981A": 8.54,
-        "2317": 1.82,
-        "2382": 3.382,
-        "AVUV": 11.154,
-        "BOXX": 17.807,
+        "00981A": 8.449,
+        "2317": 1.829,
+        "2382": 3.206,
+        "AVUV": 11.345,
+        "BOXX": 15.593,
         "BTC-USD": 8.0,
         "ETH-USD": 0.0,
         "GLDM": 5.0,
-        "IFRA": 3.572,
-        "NVDA": 0.939,
-        "PICK": 3.32,
-        "QQQ": 11.961,
-        "USMV": 8.941,
-        "VEA": 4.13,
-        "VOO": 11.433
+        "IFRA": 3.78,
+        "NVDA": 0.888,
+        "PICK": 3.605,
+        "QQQ": 12.553,
+        "USMV": 9.259,
+        "VEA": 4.344,
+        "VOO": 12.149
       }
     },
     {
-      "draft_id": "v3_0_v2_3_from_v2_2_trim_BTC_USD_25pct_to_BOXX",
-      "source_draft_id": "v2_3_from_v2_2_trim_BTC_USD_25pct_to_BOXX",
+      "draft_id": "v3_0_v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX",
+      "source_draft_id": "v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX",
       "source": "v2.2_risk_reduction_simulator",
       "source_bucket": "constraint_aware_risk_reduction_drafts",
       "selected_regime": "risk_off_liquidity_pressure",
@@ -314,35 +210,35 @@
       "execution_permission": false,
       "not_trade_order": true,
       "requires_manual_approval": true,
-      "turnover_vs_current_pct": 8.308,
+      "turnover_vs_current_pct": 5.603,
       "exposure": {
-        "cash_pct": 17.807,
+        "cash_pct": 15.593,
         "gold_pct": 5.0,
         "crypto_pct": 8.0,
-        "taiwan_tech_pct": 13.742,
-        "us_tech_pct": 11.961,
-        "theme_etf_pct": 6.892,
-        "other_pct": 36.597,
-        "max_single_weight_pct": 17.807,
+        "taiwan_tech_pct": 13.484,
+        "us_tech_pct": 12.553,
+        "theme_etf_pct": 7.385,
+        "other_pct": 37.985,
+        "max_single_weight_pct": 15.593,
         "max_single_ticker": "BOXX"
       },
       "regime_actions": [
         {
           "action": "trim",
           "ticker": "BTC-USD",
-          "amount_pct": 2.845,
+          "amount_pct": 0.37,
           "reason": "regime_crypto_risk_budget"
         },
         {
           "action": "trim",
           "ticker": "ETH-USD",
-          "amount_pct": 1.926,
+          "amount_pct": 0.418,
           "reason": "regime_crypto_risk_budget"
         },
         {
           "action": "add",
           "ticker": "BOXX",
-          "amount_pct": 4.771,
+          "amount_pct": 0.788,
           "reason": "regime_crypto_risk_budget"
         }
       ],
@@ -356,56 +252,56 @@
       "top_regime_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 10.498,
-          "regime_weight_pct": 17.807,
-          "delta_pct": 7.309,
+          "current_weight_pct": 10.681,
+          "regime_weight_pct": 15.593,
+          "delta_pct": 4.912,
           "direction": "UP"
         },
         {
           "ticker": "BTC-USD",
-          "current_weight_pct": 10.153,
-          "regime_weight_pct": 4.77,
-          "delta_pct": -5.383,
-          "direction": "DOWN"
-        },
-        {
-          "ticker": "ETH-USD",
-          "current_weight_pct": 5.156,
-          "regime_weight_pct": 3.23,
-          "delta_pct": -1.926,
+          "current_weight_pct": 8.248,
+          "regime_weight_pct": 3.754,
+          "delta_pct": -4.494,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.001,
+          "current_weight_pct": 4.309,
           "regime_weight_pct": 5.0,
-          "delta_pct": 0.999,
+          "delta_pct": 0.691,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.432,
-          "regime_weight_pct": 11.433,
-          "delta_pct": -0.999,
+          "current_weight_pct": 12.84,
+          "regime_weight_pct": 12.149,
+          "delta_pct": -0.691,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "ETH-USD",
+          "current_weight_pct": 4.664,
+          "regime_weight_pct": 4.246,
+          "delta_pct": -0.418,
           "direction": "DOWN"
         }
       ],
       "weights_pct": {
-        "00981A": 8.54,
-        "2317": 1.82,
-        "2382": 3.382,
-        "AVUV": 11.154,
-        "BOXX": 17.807,
-        "BTC-USD": 4.77,
-        "ETH-USD": 3.23,
+        "00981A": 8.449,
+        "2317": 1.829,
+        "2382": 3.206,
+        "AVUV": 11.345,
+        "BOXX": 15.593,
+        "BTC-USD": 3.754,
+        "ETH-USD": 4.246,
         "GLDM": 5.0,
-        "IFRA": 3.572,
-        "NVDA": 0.939,
-        "PICK": 3.32,
-        "QQQ": 11.961,
-        "USMV": 8.941,
-        "VEA": 4.13,
-        "VOO": 11.433
+        "IFRA": 3.78,
+        "NVDA": 0.888,
+        "PICK": 3.605,
+        "QQQ": 12.553,
+        "USMV": 9.259,
+        "VEA": 4.344,
+        "VOO": 12.149
       }
     },
     {
@@ -418,35 +314,35 @@
       "execution_permission": false,
       "not_trade_order": true,
       "requires_manual_approval": true,
-      "turnover_vs_current_pct": 8.308,
+      "turnover_vs_current_pct": 5.603,
       "exposure": {
-        "cash_pct": 17.807,
+        "cash_pct": 15.593,
         "gold_pct": 5.0,
         "crypto_pct": 8.0,
-        "taiwan_tech_pct": 13.742,
-        "us_tech_pct": 11.961,
-        "theme_etf_pct": 6.892,
-        "other_pct": 36.597,
-        "max_single_weight_pct": 17.807,
+        "taiwan_tech_pct": 13.484,
+        "us_tech_pct": 12.553,
+        "theme_etf_pct": 7.385,
+        "other_pct": 37.985,
+        "max_single_weight_pct": 15.593,
         "max_single_ticker": "BOXX"
       },
       "regime_actions": [
         {
           "action": "trim",
           "ticker": "BTC-USD",
-          "amount_pct": 3.773,
+          "amount_pct": 2.011,
           "reason": "regime_crypto_risk_budget"
         },
         {
           "action": "trim",
           "ticker": "ETH-USD",
-          "amount_pct": 0.958,
+          "amount_pct": 0.569,
           "reason": "regime_crypto_risk_budget"
         },
         {
           "action": "add",
           "ticker": "BOXX",
-          "amount_pct": 4.731,
+          "amount_pct": 2.58,
           "reason": "regime_crypto_risk_budget"
         }
       ],
@@ -460,56 +356,160 @@
       "top_regime_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 10.498,
-          "regime_weight_pct": 17.807,
-          "delta_pct": 7.309,
+          "current_weight_pct": 10.681,
+          "regime_weight_pct": 15.593,
+          "delta_pct": 4.912,
           "direction": "UP"
         },
         {
-          "ticker": "BTC-USD",
-          "current_weight_pct": 10.153,
-          "regime_weight_pct": 6.38,
-          "delta_pct": -3.773,
+          "ticker": "ETH-USD",
+          "current_weight_pct": 4.664,
+          "regime_weight_pct": 1.763,
+          "delta_pct": -2.901,
           "direction": "DOWN"
         },
         {
-          "ticker": "ETH-USD",
-          "current_weight_pct": 5.156,
-          "regime_weight_pct": 1.62,
-          "delta_pct": -3.536,
+          "ticker": "BTC-USD",
+          "current_weight_pct": 8.248,
+          "regime_weight_pct": 6.237,
+          "delta_pct": -2.011,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.001,
+          "current_weight_pct": 4.309,
           "regime_weight_pct": 5.0,
-          "delta_pct": 0.999,
+          "delta_pct": 0.691,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.432,
-          "regime_weight_pct": 11.433,
-          "delta_pct": -0.999,
+          "current_weight_pct": 12.84,
+          "regime_weight_pct": 12.149,
+          "delta_pct": -0.691,
           "direction": "DOWN"
         }
       ],
       "weights_pct": {
-        "00981A": 8.54,
-        "2317": 1.82,
-        "2382": 3.382,
-        "AVUV": 11.154,
-        "BOXX": 17.807,
-        "BTC-USD": 6.38,
-        "ETH-USD": 1.62,
+        "00981A": 8.449,
+        "2317": 1.829,
+        "2382": 3.206,
+        "AVUV": 11.345,
+        "BOXX": 15.593,
+        "BTC-USD": 6.237,
+        "ETH-USD": 1.763,
         "GLDM": 5.0,
-        "IFRA": 3.572,
-        "NVDA": 0.939,
-        "PICK": 3.32,
-        "QQQ": 11.961,
-        "USMV": 8.941,
-        "VEA": 4.13,
-        "VOO": 11.433
+        "IFRA": 3.78,
+        "NVDA": 0.888,
+        "PICK": 3.605,
+        "QQQ": 12.553,
+        "USMV": 9.259,
+        "VEA": 4.344,
+        "VOO": 12.149
+      }
+    },
+    {
+      "draft_id": "v3_0_v2_3_from_v2_2_trim_BTC_USD_25pct_to_BOXX",
+      "source_draft_id": "v2_3_from_v2_2_trim_BTC_USD_25pct_to_BOXX",
+      "source": "v2.2_risk_reduction_simulator",
+      "source_bucket": "constraint_aware_risk_reduction_drafts",
+      "selected_regime": "risk_off_liquidity_pressure",
+      "model_status": "regime_watch_review_required",
+      "execution_permission": false,
+      "not_trade_order": true,
+      "requires_manual_approval": true,
+      "turnover_vs_current_pct": 5.603,
+      "exposure": {
+        "cash_pct": 15.593,
+        "gold_pct": 5.0,
+        "crypto_pct": 8.0,
+        "taiwan_tech_pct": 13.484,
+        "us_tech_pct": 12.553,
+        "theme_etf_pct": 7.385,
+        "other_pct": 37.985,
+        "max_single_weight_pct": 15.593,
+        "max_single_ticker": "BOXX"
+      },
+      "regime_actions": [
+        {
+          "action": "trim",
+          "ticker": "BTC-USD",
+          "amount_pct": 1.625,
+          "reason": "regime_crypto_risk_budget"
+        },
+        {
+          "action": "trim",
+          "ticker": "ETH-USD",
+          "amount_pct": 1.225,
+          "reason": "regime_crypto_risk_budget"
+        },
+        {
+          "action": "add",
+          "ticker": "BOXX",
+          "amount_pct": 2.85,
+          "reason": "regime_crypto_risk_budget"
+        }
+      ],
+      "reason_codes": [
+        "regime_policy_applied",
+        "risk_off_liquidity_pressure",
+        "manual_approval_required",
+        "not_trade_order",
+        "regime_budget_adjusted"
+      ],
+      "top_regime_adjustments": [
+        {
+          "ticker": "BOXX",
+          "current_weight_pct": 10.681,
+          "regime_weight_pct": 15.593,
+          "delta_pct": 4.912,
+          "direction": "UP"
+        },
+        {
+          "ticker": "BTC-USD",
+          "current_weight_pct": 8.248,
+          "regime_weight_pct": 4.561,
+          "delta_pct": -3.687,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "ETH-USD",
+          "current_weight_pct": 4.664,
+          "regime_weight_pct": 3.439,
+          "delta_pct": -1.225,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "GLDM",
+          "current_weight_pct": 4.309,
+          "regime_weight_pct": 5.0,
+          "delta_pct": 0.691,
+          "direction": "UP"
+        },
+        {
+          "ticker": "VOO",
+          "current_weight_pct": 12.84,
+          "regime_weight_pct": 12.149,
+          "delta_pct": -0.691,
+          "direction": "DOWN"
+        }
+      ],
+      "weights_pct": {
+        "00981A": 8.449,
+        "2317": 1.829,
+        "2382": 3.206,
+        "AVUV": 11.345,
+        "BOXX": 15.593,
+        "BTC-USD": 4.561,
+        "ETH-USD": 3.439,
+        "GLDM": 5.0,
+        "IFRA": 3.78,
+        "NVDA": 0.888,
+        "PICK": 3.605,
+        "QQQ": 12.553,
+        "USMV": 9.259,
+        "VEA": 4.344,
+        "VOO": 12.149
       }
     },
     {
@@ -522,16 +522,16 @@
       "execution_permission": false,
       "not_trade_order": true,
       "requires_manual_approval": true,
-      "turnover_vs_current_pct": 11.152,
+      "turnover_vs_current_pct": 8.939,
       "exposure": {
-        "cash_pct": 20.651,
+        "cash_pct": 18.929,
         "gold_pct": 5.0,
-        "crypto_pct": 5.156,
-        "taiwan_tech_pct": 13.742,
-        "us_tech_pct": 11.961,
-        "theme_etf_pct": 6.892,
-        "other_pct": 36.597,
-        "max_single_weight_pct": 20.651,
+        "crypto_pct": 4.664,
+        "taiwan_tech_pct": 13.484,
+        "us_tech_pct": 12.553,
+        "theme_etf_pct": 7.385,
+        "other_pct": 37.985,
+        "max_single_weight_pct": 18.929,
         "max_single_ticker": "BOXX"
       },
       "regime_actions": [],
@@ -544,49 +544,49 @@
       "top_regime_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 10.498,
-          "regime_weight_pct": 20.651,
-          "delta_pct": 10.153,
+          "current_weight_pct": 10.681,
+          "regime_weight_pct": 18.929,
+          "delta_pct": 8.248,
           "direction": "UP"
         },
         {
           "ticker": "BTC-USD",
-          "current_weight_pct": 10.153,
+          "current_weight_pct": 8.248,
           "regime_weight_pct": 0.0,
-          "delta_pct": -10.153,
+          "delta_pct": -8.248,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.001,
+          "current_weight_pct": 4.309,
           "regime_weight_pct": 5.0,
-          "delta_pct": 0.999,
+          "delta_pct": 0.691,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.432,
-          "regime_weight_pct": 11.433,
-          "delta_pct": -0.999,
+          "current_weight_pct": 12.84,
+          "regime_weight_pct": 12.149,
+          "delta_pct": -0.691,
           "direction": "DOWN"
         }
       ],
       "weights_pct": {
-        "00981A": 8.54,
-        "2317": 1.82,
-        "2382": 3.382,
-        "AVUV": 11.154,
-        "BOXX": 20.651,
+        "00981A": 8.449,
+        "2317": 1.829,
+        "2382": 3.206,
+        "AVUV": 11.345,
+        "BOXX": 18.929,
         "BTC-USD": 0.0,
-        "ETH-USD": 5.156,
+        "ETH-USD": 4.664,
         "GLDM": 5.0,
-        "IFRA": 3.572,
-        "NVDA": 0.939,
-        "PICK": 3.32,
-        "QQQ": 11.961,
-        "USMV": 8.941,
-        "VEA": 4.13,
-        "VOO": 11.433
+        "IFRA": 3.78,
+        "NVDA": 0.888,
+        "PICK": 3.605,
+        "QQQ": 12.553,
+        "USMV": 9.259,
+        "VEA": 4.344,
+        "VOO": 12.149
       }
     },
     {
@@ -595,39 +595,39 @@
       "source": "v2.2_risk_reduction_simulator",
       "source_bucket": "constraint_aware_risk_reduction_drafts",
       "selected_regime": "risk_off_liquidity_pressure",
-      "model_status": "regime_watch_high_turnover",
+      "model_status": "regime_watch_review_required",
       "execution_permission": false,
       "not_trade_order": true,
       "requires_manual_approval": true,
-      "turnover_vs_current_pct": 14.289,
+      "turnover_vs_current_pct": 11.88,
       "exposure": {
-        "cash_pct": 23.788,
+        "cash_pct": 21.87,
         "gold_pct": 5.0,
         "crypto_pct": 8.0,
-        "taiwan_tech_pct": 13.742,
-        "us_tech_pct": 5.98,
-        "theme_etf_pct": 6.892,
-        "other_pct": 36.597,
-        "max_single_weight_pct": 23.788,
+        "taiwan_tech_pct": 13.484,
+        "us_tech_pct": 6.276,
+        "theme_etf_pct": 7.385,
+        "other_pct": 37.985,
+        "max_single_weight_pct": 21.87,
         "max_single_ticker": "BOXX"
       },
       "regime_actions": [
         {
           "action": "trim",
           "ticker": "BTC-USD",
-          "amount_pct": 4.642,
+          "amount_pct": 3.138,
           "reason": "regime_crypto_risk_budget"
         },
         {
           "action": "trim",
           "ticker": "ETH-USD",
-          "amount_pct": 2.358,
+          "amount_pct": 1.774,
           "reason": "regime_crypto_risk_budget"
         },
         {
           "action": "add",
           "ticker": "BOXX",
-          "amount_pct": 7.0,
+          "amount_pct": 4.912,
           "reason": "regime_crypto_risk_budget"
         }
       ],
@@ -636,69 +636,68 @@
         "risk_off_liquidity_pressure",
         "manual_approval_required",
         "not_trade_order",
-        "regime_budget_adjusted",
-        "high_turnover_review_required"
+        "regime_budget_adjusted"
       ],
       "top_regime_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 10.498,
-          "regime_weight_pct": 23.788,
-          "delta_pct": 13.29,
+          "current_weight_pct": 10.681,
+          "regime_weight_pct": 21.87,
+          "delta_pct": 11.189,
           "direction": "UP"
         },
         {
           "ticker": "QQQ",
-          "current_weight_pct": 11.961,
-          "regime_weight_pct": 5.98,
-          "delta_pct": -5.981,
+          "current_weight_pct": 12.553,
+          "regime_weight_pct": 6.276,
+          "delta_pct": -6.277,
           "direction": "DOWN"
         },
         {
           "ticker": "BTC-USD",
-          "current_weight_pct": 10.153,
-          "regime_weight_pct": 5.306,
-          "delta_pct": -4.848,
+          "current_weight_pct": 8.248,
+          "regime_weight_pct": 5.11,
+          "delta_pct": -3.138,
           "direction": "DOWN"
         },
         {
           "ticker": "ETH-USD",
-          "current_weight_pct": 5.156,
-          "regime_weight_pct": 2.694,
-          "delta_pct": -2.462,
+          "current_weight_pct": 4.664,
+          "regime_weight_pct": 2.89,
+          "delta_pct": -1.774,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.001,
+          "current_weight_pct": 4.309,
           "regime_weight_pct": 5.0,
-          "delta_pct": 0.999,
+          "delta_pct": 0.691,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.432,
-          "regime_weight_pct": 11.433,
-          "delta_pct": -0.999,
+          "current_weight_pct": 12.84,
+          "regime_weight_pct": 12.149,
+          "delta_pct": -0.691,
           "direction": "DOWN"
         }
       ],
       "weights_pct": {
-        "00981A": 8.54,
-        "2317": 1.82,
-        "2382": 3.382,
-        "AVUV": 11.154,
-        "BOXX": 23.788,
-        "BTC-USD": 5.306,
-        "ETH-USD": 2.694,
+        "00981A": 8.449,
+        "2317": 1.829,
+        "2382": 3.206,
+        "AVUV": 11.345,
+        "BOXX": 21.87,
+        "BTC-USD": 5.11,
+        "ETH-USD": 2.89,
         "GLDM": 5.0,
-        "IFRA": 3.572,
-        "NVDA": 0.939,
-        "PICK": 3.32,
-        "QQQ": 5.98,
-        "USMV": 8.941,
-        "VEA": 4.13,
-        "VOO": 11.433
+        "IFRA": 3.78,
+        "NVDA": 0.888,
+        "PICK": 3.605,
+        "QQQ": 6.276,
+        "USMV": 9.259,
+        "VEA": 4.344,
+        "VOO": 12.149
       }
     },
     {
@@ -711,35 +710,35 @@
       "execution_permission": false,
       "not_trade_order": true,
       "requires_manual_approval": true,
-      "turnover_vs_current_pct": 16.092,
+      "turnover_vs_current_pct": 13.58,
       "exposure": {
-        "cash_pct": 23.665,
+        "cash_pct": 21.764,
         "gold_pct": 5.0,
         "crypto_pct": 8.0,
-        "taiwan_tech_pct": 11.585,
-        "us_tech_pct": 9.961,
-        "theme_etf_pct": 7.039,
-        "other_pct": 34.75,
-        "max_single_weight_pct": 23.665,
+        "taiwan_tech_pct": 11.363,
+        "us_tech_pct": 10.553,
+        "theme_etf_pct": 7.406,
+        "other_pct": 35.914,
+        "max_single_weight_pct": 21.764,
         "max_single_ticker": "BOXX"
       },
       "regime_actions": [
         {
           "action": "trim",
           "ticker": "BTC-USD",
-          "amount_pct": 2.786,
+          "amount_pct": 1.333,
           "reason": "regime_crypto_risk_budget"
         },
         {
           "action": "trim",
           "ticker": "ETH-USD",
-          "amount_pct": 1.366,
+          "amount_pct": 0.748,
           "reason": "regime_crypto_risk_budget"
         },
         {
           "action": "add",
           "ticker": "BOXX",
-          "amount_pct": 4.152,
+          "amount_pct": 2.081,
           "reason": "regime_crypto_risk_budget"
         }
       ],
@@ -754,105 +753,105 @@
       "top_regime_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 10.498,
-          "regime_weight_pct": 23.665,
-          "delta_pct": 13.167,
+          "current_weight_pct": 10.681,
+          "regime_weight_pct": 21.764,
+          "delta_pct": 11.083,
           "direction": "UP"
         },
         {
           "ticker": "BTC-USD",
-          "current_weight_pct": 10.153,
-          "regime_weight_pct": 5.367,
-          "delta_pct": -4.786,
+          "current_weight_pct": 8.248,
+          "regime_weight_pct": 5.123,
+          "delta_pct": -3.125,
           "direction": "DOWN"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.432,
-          "regime_weight_pct": 9.788,
-          "delta_pct": -2.644,
-          "direction": "DOWN"
-        },
-        {
-          "ticker": "ETH-USD",
-          "current_weight_pct": 5.156,
-          "regime_weight_pct": 2.633,
-          "delta_pct": -2.523,
+          "current_weight_pct": 12.84,
+          "regime_weight_pct": 10.384,
+          "delta_pct": -2.456,
           "direction": "DOWN"
         },
         {
           "ticker": "QQQ",
-          "current_weight_pct": 11.961,
-          "regime_weight_pct": 9.961,
+          "current_weight_pct": 12.553,
+          "regime_weight_pct": 10.553,
           "delta_pct": -2.0,
           "direction": "DOWN"
         },
         {
+          "ticker": "ETH-USD",
+          "current_weight_pct": 4.664,
+          "regime_weight_pct": 2.877,
+          "delta_pct": -1.787,
+          "direction": "DOWN"
+        },
+        {
           "ticker": "00981A",
-          "current_weight_pct": 8.54,
-          "regime_weight_pct": 6.874,
-          "delta_pct": -1.666,
+          "current_weight_pct": 8.449,
+          "regime_weight_pct": 6.778,
+          "delta_pct": -1.671,
           "direction": "DOWN"
         },
         {
           "ticker": "AVUV",
-          "current_weight_pct": 11.154,
-          "regime_weight_pct": 9.636,
-          "delta_pct": -1.518,
+          "current_weight_pct": 11.345,
+          "regime_weight_pct": 9.791,
+          "delta_pct": -1.554,
           "direction": "DOWN"
         },
         {
           "ticker": "USMV",
-          "current_weight_pct": 8.941,
-          "regime_weight_pct": 10.257,
-          "delta_pct": 1.316,
+          "current_weight_pct": 9.259,
+          "regime_weight_pct": 10.507,
+          "delta_pct": 1.248,
           "direction": "UP"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.001,
+          "current_weight_pct": 4.309,
           "regime_weight_pct": 5.0,
-          "delta_pct": 0.999,
+          "delta_pct": 0.691,
           "direction": "UP"
         },
         {
           "ticker": "IFRA",
-          "current_weight_pct": 3.572,
-          "regime_weight_pct": 4.182,
-          "delta_pct": 0.61,
+          "current_weight_pct": 3.78,
+          "regime_weight_pct": 4.338,
+          "delta_pct": 0.558,
           "direction": "UP"
         },
         {
-          "ticker": "2382",
-          "current_weight_pct": 3.382,
-          "regime_weight_pct": 2.891,
-          "delta_pct": -0.491,
+          "ticker": "PICK",
+          "current_weight_pct": 3.605,
+          "regime_weight_pct": 3.068,
+          "delta_pct": -0.537,
           "direction": "DOWN"
         },
         {
-          "ticker": "PICK",
-          "current_weight_pct": 3.32,
-          "regime_weight_pct": 2.857,
-          "delta_pct": -0.463,
+          "ticker": "2382",
+          "current_weight_pct": 3.206,
+          "regime_weight_pct": 2.756,
+          "delta_pct": -0.45,
           "direction": "DOWN"
         }
       ],
       "weights_pct": {
-        "00981A": 6.874,
-        "2317": 1.82,
-        "2382": 2.891,
-        "AVUV": 9.636,
-        "BOXX": 23.665,
-        "BTC-USD": 5.367,
-        "ETH-USD": 2.633,
+        "00981A": 6.778,
+        "2317": 1.829,
+        "2382": 2.756,
+        "AVUV": 9.791,
+        "BOXX": 21.764,
+        "BTC-USD": 5.123,
+        "ETH-USD": 2.877,
         "GLDM": 5.0,
-        "IFRA": 4.182,
-        "NVDA": 0.939,
-        "PICK": 2.857,
-        "QQQ": 9.961,
-        "USMV": 10.257,
-        "VEA": 4.13,
-        "VOO": 9.788
+        "IFRA": 4.338,
+        "NVDA": 0.888,
+        "PICK": 3.068,
+        "QQQ": 10.553,
+        "USMV": 10.507,
+        "VEA": 4.344,
+        "VOO": 10.384
       }
     },
     {
@@ -865,35 +864,35 @@
       "execution_permission": false,
       "not_trade_order": true,
       "requires_manual_approval": true,
-      "turnover_vs_current_pct": 16.848,
+      "turnover_vs_current_pct": 14.052,
       "exposure": {
-        "cash_pct": 26.347,
+        "cash_pct": 24.042,
         "gold_pct": 5.0,
         "crypto_pct": 8.0,
-        "taiwan_tech_pct": 5.202,
-        "us_tech_pct": 11.961,
-        "theme_etf_pct": 6.892,
-        "other_pct": 36.597,
-        "max_single_weight_pct": 26.347,
+        "taiwan_tech_pct": 5.035,
+        "us_tech_pct": 12.553,
+        "theme_etf_pct": 7.385,
+        "other_pct": 37.985,
+        "max_single_weight_pct": 24.042,
         "max_single_ticker": "BOXX"
       },
       "regime_actions": [
         {
           "action": "trim",
           "ticker": "BTC-USD",
-          "amount_pct": 4.642,
+          "amount_pct": 3.138,
           "reason": "regime_crypto_risk_budget"
         },
         {
           "action": "trim",
           "ticker": "ETH-USD",
-          "amount_pct": 2.358,
+          "amount_pct": 1.774,
           "reason": "regime_crypto_risk_budget"
         },
         {
           "action": "add",
           "ticker": "BOXX",
-          "amount_pct": 7.0,
+          "amount_pct": 4.912,
           "reason": "regime_crypto_risk_budget"
         }
       ],
@@ -908,63 +907,63 @@
       "top_regime_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 10.498,
-          "regime_weight_pct": 26.347,
-          "delta_pct": 15.849,
+          "current_weight_pct": 10.681,
+          "regime_weight_pct": 24.042,
+          "delta_pct": 13.361,
           "direction": "UP"
         },
         {
           "ticker": "00981A",
-          "current_weight_pct": 8.54,
+          "current_weight_pct": 8.449,
           "regime_weight_pct": 0.0,
-          "delta_pct": -8.54,
+          "delta_pct": -8.449,
           "direction": "DOWN"
         },
         {
           "ticker": "BTC-USD",
-          "current_weight_pct": 10.153,
-          "regime_weight_pct": 5.306,
-          "delta_pct": -4.848,
+          "current_weight_pct": 8.248,
+          "regime_weight_pct": 5.11,
+          "delta_pct": -3.138,
           "direction": "DOWN"
         },
         {
           "ticker": "ETH-USD",
-          "current_weight_pct": 5.156,
-          "regime_weight_pct": 2.694,
-          "delta_pct": -2.462,
+          "current_weight_pct": 4.664,
+          "regime_weight_pct": 2.89,
+          "delta_pct": -1.774,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.001,
+          "current_weight_pct": 4.309,
           "regime_weight_pct": 5.0,
-          "delta_pct": 0.999,
+          "delta_pct": 0.691,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.432,
-          "regime_weight_pct": 11.433,
-          "delta_pct": -0.999,
+          "current_weight_pct": 12.84,
+          "regime_weight_pct": 12.149,
+          "delta_pct": -0.691,
           "direction": "DOWN"
         }
       ],
       "weights_pct": {
         "00981A": 0.0,
-        "2317": 1.82,
-        "2382": 3.382,
-        "AVUV": 11.154,
-        "BOXX": 26.347,
-        "BTC-USD": 5.306,
-        "ETH-USD": 2.694,
+        "2317": 1.829,
+        "2382": 3.206,
+        "AVUV": 11.345,
+        "BOXX": 24.042,
+        "BTC-USD": 5.11,
+        "ETH-USD": 2.89,
         "GLDM": 5.0,
-        "IFRA": 3.572,
-        "NVDA": 0.939,
-        "PICK": 3.32,
-        "QQQ": 11.961,
-        "USMV": 8.941,
-        "VEA": 4.13,
-        "VOO": 11.433
+        "IFRA": 3.78,
+        "NVDA": 0.888,
+        "PICK": 3.605,
+        "QQQ": 12.553,
+        "USMV": 9.259,
+        "VEA": 4.344,
+        "VOO": 12.149
       }
     },
     {
@@ -977,35 +976,35 @@
       "execution_permission": false,
       "not_trade_order": true,
       "requires_manual_approval": true,
-      "turnover_vs_current_pct": 17.065,
+      "turnover_vs_current_pct": 14.939,
       "exposure": {
-        "cash_pct": 19.264,
+        "cash_pct": 17.931,
         "gold_pct": 5.0,
         "crypto_pct": 8.0,
-        "taiwan_tech_pct": 11.861,
-        "us_tech_pct": 9.172,
-        "theme_etf_pct": 9.238,
-        "other_pct": 37.465,
-        "max_single_weight_pct": 19.264,
+        "taiwan_tech_pct": 11.61,
+        "us_tech_pct": 9.45,
+        "theme_etf_pct": 9.637,
+        "other_pct": 38.372,
+        "max_single_weight_pct": 17.931,
         "max_single_ticker": "BOXX"
       },
       "regime_actions": [
         {
           "action": "trim",
           "ticker": "BTC-USD",
-          "amount_pct": 1.465,
+          "amount_pct": 0.592,
           "reason": "regime_crypto_risk_budget"
         },
         {
           "action": "trim",
           "ticker": "ETH-USD",
-          "amount_pct": 0.793,
+          "amount_pct": 0.353,
           "reason": "regime_crypto_risk_budget"
         },
         {
           "action": "add",
           "ticker": "BOXX",
-          "amount_pct": 2.258,
+          "amount_pct": 0.945,
           "reason": "regime_crypto_risk_budget"
         }
       ],
@@ -1020,105 +1019,105 @@
       "top_regime_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 10.498,
-          "regime_weight_pct": 19.264,
-          "delta_pct": 8.766,
+          "current_weight_pct": 10.681,
+          "regime_weight_pct": 17.931,
+          "delta_pct": 7.25,
           "direction": "UP"
         },
         {
           "ticker": "BTC-USD",
-          "current_weight_pct": 10.153,
-          "regime_weight_pct": 5.189,
-          "delta_pct": -4.964,
+          "current_weight_pct": 8.248,
+          "regime_weight_pct": 5.009,
+          "delta_pct": -3.239,
           "direction": "DOWN"
         },
         {
           "ticker": "QQQ",
-          "current_weight_pct": 11.961,
-          "regime_weight_pct": 9.172,
-          "delta_pct": -2.789,
+          "current_weight_pct": 12.553,
+          "regime_weight_pct": 9.45,
+          "delta_pct": -3.103,
           "direction": "DOWN"
         },
         {
           "ticker": "00981A",
-          "current_weight_pct": 8.54,
-          "regime_weight_pct": 5.84,
-          "delta_pct": -2.7,
+          "current_weight_pct": 8.449,
+          "regime_weight_pct": 5.761,
+          "delta_pct": -2.688,
           "direction": "DOWN"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.432,
-          "regime_weight_pct": 9.943,
-          "delta_pct": -2.489,
+          "current_weight_pct": 12.84,
+          "regime_weight_pct": 10.451,
+          "delta_pct": -2.389,
           "direction": "DOWN"
         },
         {
           "ticker": "IFRA",
-          "current_weight_pct": 3.572,
-          "regime_weight_pct": 5.918,
-          "delta_pct": 2.346,
-          "direction": "UP"
-        },
-        {
-          "ticker": "ETH-USD",
-          "current_weight_pct": 5.156,
-          "regime_weight_pct": 2.811,
-          "delta_pct": -2.345,
-          "direction": "DOWN"
-        },
-        {
-          "ticker": "VEA",
-          "current_weight_pct": 4.13,
-          "regime_weight_pct": 5.969,
-          "delta_pct": 1.839,
+          "current_weight_pct": 3.78,
+          "regime_weight_pct": 6.032,
+          "delta_pct": 2.252,
           "direction": "UP"
         },
         {
           "ticker": "AVUV",
-          "current_weight_pct": 11.154,
-          "regime_weight_pct": 9.377,
-          "delta_pct": -1.777,
+          "current_weight_pct": 11.345,
+          "regime_weight_pct": 9.498,
+          "delta_pct": -1.847,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "VEA",
+          "current_weight_pct": 4.344,
+          "regime_weight_pct": 6.088,
+          "delta_pct": 1.744,
+          "direction": "UP"
+        },
+        {
+          "ticker": "ETH-USD",
+          "current_weight_pct": 4.664,
+          "regime_weight_pct": 2.991,
+          "delta_pct": -1.673,
           "direction": "DOWN"
         },
         {
           "ticker": "USMV",
-          "current_weight_pct": 8.941,
-          "regime_weight_pct": 10.281,
-          "delta_pct": 1.34,
-          "direction": "UP"
-        },
-        {
-          "ticker": "GLDM",
-          "current_weight_pct": 4.001,
-          "regime_weight_pct": 5.0,
-          "delta_pct": 0.999,
+          "current_weight_pct": 9.259,
+          "regime_weight_pct": 10.47,
+          "delta_pct": 1.211,
           "direction": "UP"
         },
         {
           "ticker": "NVDA",
-          "current_weight_pct": 0.939,
-          "regime_weight_pct": 1.895,
-          "delta_pct": 0.956,
+          "current_weight_pct": 0.888,
+          "regime_weight_pct": 1.865,
+          "delta_pct": 0.977,
+          "direction": "UP"
+        },
+        {
+          "ticker": "2317",
+          "current_weight_pct": 1.829,
+          "regime_weight_pct": 2.643,
+          "delta_pct": 0.814,
           "direction": "UP"
         }
       ],
       "weights_pct": {
-        "00981A": 5.84,
-        "2317": 2.639,
-        "2382": 3.382,
-        "AVUV": 9.377,
-        "BOXX": 19.264,
-        "BTC-USD": 5.189,
-        "ETH-USD": 2.811,
+        "00981A": 5.761,
+        "2317": 2.643,
+        "2382": 3.206,
+        "AVUV": 9.498,
+        "BOXX": 17.931,
+        "BTC-USD": 5.009,
+        "ETH-USD": 2.991,
         "GLDM": 5.0,
-        "IFRA": 5.918,
-        "NVDA": 1.895,
-        "PICK": 3.32,
-        "QQQ": 9.172,
-        "USMV": 10.281,
-        "VEA": 5.969,
-        "VOO": 9.943
+        "IFRA": 6.032,
+        "NVDA": 1.865,
+        "PICK": 3.605,
+        "QQQ": 9.45,
+        "USMV": 10.47,
+        "VEA": 6.088,
+        "VOO": 10.451
       }
     },
     {
@@ -1131,35 +1130,35 @@
       "execution_permission": false,
       "not_trade_order": true,
       "requires_manual_approval": true,
-      "turnover_vs_current_pct": 19.726,
+      "turnover_vs_current_pct": 17.509,
       "exposure": {
-        "cash_pct": 24.882,
+        "cash_pct": 23.172,
         "gold_pct": 5.0,
         "crypto_pct": 8.0,
-        "taiwan_tech_pct": 13.488,
-        "us_tech_pct": 8.084,
-        "theme_etf_pct": 8.301,
-        "other_pct": 32.245,
-        "max_single_weight_pct": 24.882,
+        "taiwan_tech_pct": 13.285,
+        "us_tech_pct": 8.553,
+        "theme_etf_pct": 8.706,
+        "other_pct": 33.284,
+        "max_single_weight_pct": 23.172,
         "max_single_ticker": "BOXX"
       },
       "regime_actions": [
         {
           "action": "trim",
           "ticker": "BTC-USD",
-          "amount_pct": 1.413,
+          "amount_pct": 0.573,
           "reason": "regime_crypto_risk_budget"
         },
         {
           "action": "trim",
           "ticker": "ETH-USD",
-          "amount_pct": 0.762,
+          "amount_pct": 0.338,
           "reason": "regime_crypto_risk_budget"
         },
         {
           "action": "add",
           "ticker": "BOXX",
-          "amount_pct": 2.175,
+          "amount_pct": 0.911,
           "reason": "regime_crypto_risk_budget"
         }
       ],
@@ -1174,105 +1173,105 @@
       "top_regime_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 10.498,
-          "regime_weight_pct": 24.882,
-          "delta_pct": 14.384,
+          "current_weight_pct": 10.681,
+          "regime_weight_pct": 23.172,
+          "delta_pct": 12.491,
           "direction": "UP"
         },
         {
-          "ticker": "BTC-USD",
-          "current_weight_pct": 10.153,
-          "regime_weight_pct": 5.195,
-          "delta_pct": -4.958,
-          "direction": "DOWN"
-        },
-        {
           "ticker": "QQQ",
-          "current_weight_pct": 11.961,
-          "regime_weight_pct": 8.084,
-          "delta_pct": -3.877,
+          "current_weight_pct": 12.553,
+          "regime_weight_pct": 8.553,
+          "delta_pct": -4.0,
           "direction": "DOWN"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.432,
-          "regime_weight_pct": 9.052,
-          "delta_pct": -3.38,
+          "current_weight_pct": 12.84,
+          "regime_weight_pct": 9.251,
+          "delta_pct": -3.589,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "BTC-USD",
+          "current_weight_pct": 8.248,
+          "regime_weight_pct": 5.03,
+          "delta_pct": -3.218,
           "direction": "DOWN"
         },
         {
           "ticker": "AVUV",
-          "current_weight_pct": 11.154,
-          "regime_weight_pct": 8.623,
-          "delta_pct": -2.531,
+          "current_weight_pct": 11.345,
+          "regime_weight_pct": 8.764,
+          "delta_pct": -2.581,
           "direction": "DOWN"
         },
         {
           "ticker": "00981A",
-          "current_weight_pct": 8.54,
-          "regime_weight_pct": 6.181,
-          "delta_pct": -2.359,
+          "current_weight_pct": 8.449,
+          "regime_weight_pct": 6.083,
+          "delta_pct": -2.366,
           "direction": "DOWN"
         },
         {
           "ticker": "ETH-USD",
-          "current_weight_pct": 5.156,
-          "regime_weight_pct": 2.805,
-          "delta_pct": -2.352,
+          "current_weight_pct": 4.664,
+          "regime_weight_pct": 2.97,
+          "delta_pct": -1.694,
           "direction": "DOWN"
         },
         {
           "ticker": "2317",
-          "current_weight_pct": 1.82,
-          "regime_weight_pct": 3.345,
-          "delta_pct": 1.525,
+          "current_weight_pct": 1.829,
+          "regime_weight_pct": 3.322,
+          "delta_pct": 1.493,
           "direction": "UP"
         },
         {
           "ticker": "IFRA",
-          "current_weight_pct": 3.572,
-          "regime_weight_pct": 4.981,
-          "delta_pct": 1.409,
-          "direction": "UP"
-        },
-        {
-          "ticker": "GLDM",
-          "current_weight_pct": 4.001,
-          "regime_weight_pct": 5.0,
-          "delta_pct": 0.999,
+          "current_weight_pct": 3.78,
+          "regime_weight_pct": 5.101,
+          "delta_pct": 1.321,
           "direction": "UP"
         },
         {
           "ticker": "NVDA",
-          "current_weight_pct": 0.939,
-          "regime_weight_pct": 1.768,
-          "delta_pct": 0.829,
+          "current_weight_pct": 0.888,
+          "regime_weight_pct": 1.727,
+          "delta_pct": 0.839,
+          "direction": "UP"
+        },
+        {
+          "ticker": "GLDM",
+          "current_weight_pct": 4.309,
+          "regime_weight_pct": 5.0,
+          "delta_pct": 0.691,
           "direction": "UP"
         },
         {
           "ticker": "2382",
-          "current_weight_pct": 3.382,
-          "regime_weight_pct": 3.962,
-          "delta_pct": 0.58,
+          "current_weight_pct": 3.206,
+          "regime_weight_pct": 3.88,
+          "delta_pct": 0.674,
           "direction": "UP"
         }
       ],
       "weights_pct": {
-        "00981A": 6.181,
-        "2317": 3.345,
-        "2382": 3.962,
-        "AVUV": 8.623,
-        "BOXX": 24.882,
-        "BTC-USD": 5.195,
-        "ETH-USD": 2.805,
+        "00981A": 6.083,
+        "2317": 3.322,
+        "2382": 3.88,
+        "AVUV": 8.764,
+        "BOXX": 23.172,
+        "BTC-USD": 5.03,
+        "ETH-USD": 2.97,
         "GLDM": 5.0,
-        "IFRA": 4.981,
-        "NVDA": 1.768,
-        "PICK": 3.32,
-        "QQQ": 8.084,
-        "USMV": 8.672,
-        "VEA": 4.13,
-        "VOO": 9.052
+        "IFRA": 5.101,
+        "NVDA": 1.727,
+        "PICK": 3.605,
+        "QQQ": 8.553,
+        "USMV": 9.198,
+        "VEA": 4.344,
+        "VOO": 9.251
       }
     },
     {
@@ -1285,35 +1284,35 @@
       "execution_permission": false,
       "not_trade_order": true,
       "requires_manual_approval": true,
-      "turnover_vs_current_pct": 20.269,
+      "turnover_vs_current_pct": 18.156,
       "exposure": {
-        "cash_pct": 29.768,
+        "cash_pct": 28.146,
         "gold_pct": 5.0,
         "crypto_pct": 8.0,
-        "taiwan_tech_pct": 13.742,
+        "taiwan_tech_pct": 13.484,
         "us_tech_pct": 0.0,
-        "theme_etf_pct": 6.892,
-        "other_pct": 36.597,
-        "max_single_weight_pct": 29.768,
+        "theme_etf_pct": 7.385,
+        "other_pct": 37.985,
+        "max_single_weight_pct": 28.146,
         "max_single_ticker": "BOXX"
       },
       "regime_actions": [
         {
           "action": "trim",
           "ticker": "BTC-USD",
-          "amount_pct": 4.642,
+          "amount_pct": 3.138,
           "reason": "regime_crypto_risk_budget"
         },
         {
           "action": "trim",
           "ticker": "ETH-USD",
-          "amount_pct": 2.358,
+          "amount_pct": 1.774,
           "reason": "regime_crypto_risk_budget"
         },
         {
           "action": "add",
           "ticker": "BOXX",
-          "amount_pct": 7.0,
+          "amount_pct": 4.912,
           "reason": "regime_crypto_risk_budget"
         }
       ],
@@ -1328,63 +1327,63 @@
       "top_regime_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 10.498,
-          "regime_weight_pct": 29.768,
-          "delta_pct": 19.27,
+          "current_weight_pct": 10.681,
+          "regime_weight_pct": 28.146,
+          "delta_pct": 17.465,
           "direction": "UP"
         },
         {
           "ticker": "QQQ",
-          "current_weight_pct": 11.961,
+          "current_weight_pct": 12.553,
           "regime_weight_pct": 0.0,
-          "delta_pct": -11.961,
+          "delta_pct": -12.553,
           "direction": "DOWN"
         },
         {
           "ticker": "BTC-USD",
-          "current_weight_pct": 10.153,
-          "regime_weight_pct": 5.306,
-          "delta_pct": -4.848,
+          "current_weight_pct": 8.248,
+          "regime_weight_pct": 5.11,
+          "delta_pct": -3.138,
           "direction": "DOWN"
         },
         {
           "ticker": "ETH-USD",
-          "current_weight_pct": 5.156,
-          "regime_weight_pct": 2.694,
-          "delta_pct": -2.462,
+          "current_weight_pct": 4.664,
+          "regime_weight_pct": 2.89,
+          "delta_pct": -1.774,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.001,
+          "current_weight_pct": 4.309,
           "regime_weight_pct": 5.0,
-          "delta_pct": 0.999,
+          "delta_pct": 0.691,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.432,
-          "regime_weight_pct": 11.433,
-          "delta_pct": -0.999,
+          "current_weight_pct": 12.84,
+          "regime_weight_pct": 12.149,
+          "delta_pct": -0.691,
           "direction": "DOWN"
         }
       ],
       "weights_pct": {
-        "00981A": 8.54,
-        "2317": 1.82,
-        "2382": 3.382,
-        "AVUV": 11.154,
-        "BOXX": 29.768,
-        "BTC-USD": 5.306,
-        "ETH-USD": 2.694,
+        "00981A": 8.449,
+        "2317": 1.829,
+        "2382": 3.206,
+        "AVUV": 11.345,
+        "BOXX": 28.146,
+        "BTC-USD": 5.11,
+        "ETH-USD": 2.89,
         "GLDM": 5.0,
-        "IFRA": 3.572,
-        "NVDA": 0.939,
-        "PICK": 3.32,
+        "IFRA": 3.78,
+        "NVDA": 0.888,
+        "PICK": 3.605,
         "QQQ": 0.0,
-        "USMV": 8.941,
-        "VEA": 4.13,
-        "VOO": 11.433
+        "USMV": 9.259,
+        "VEA": 4.344,
+        "VOO": 12.149
       }
     }
   ],

@@ -1,9 +1,9 @@
 {
   "version": "v3.2",
-  "snapshot_id": "8727e5c20c41e24361a549c15e0342dc8b67488e4533f87dd0ad7857c2242cc1",
-  "bl_source_snapshot_id": "8727e5c20c41e24361a549c15e0342dc8b67488e4533f87dd0ad7857c2242cc1",
+  "snapshot_id": "c2d6445e1345a8f72d6c4684776d991903398c4b3f2db6b0406fb754b26899f7",
+  "bl_source_snapshot_id": "c2d6445e1345a8f72d6c4684776d991903398c4b3f2db6b0406fb754b26899f7",
   "status": "OK",
-  "generated_at": "2026-11-26T11:35:03+00:00",
+  "generated_at": "2026-12-07T09:26:10+00:00",
   "mode": "conservative_expected_return_model",
   "safe_mode": true,
   "safe_mode_note": "v3.2 Expected Return Model 是 relative prior / expected-return proxy sandbox；不啟用 alpha forecast、不啟用最大夏普最佳化、不產生 BUY / SELL 指令，不自動交易，不寫入 Supabase，不修改正式持倉或正式權重。",
@@ -28,7 +28,7 @@
     ]
   },
   "sample_quality": {
-    "strict_sample": 548,
+    "strict_sample": 559,
     "three_year_window_available": true,
     "confidence_cap": 0.75
   },
@@ -159,7 +159,7 @@
     {
       "ticker": "BOXX",
       "bucket": "cash",
-      "current_weight_pct": 10.498,
+      "current_weight_pct": 10.681,
       "relative_score": 2.05,
       "prior_band": "relative_overweight_prior",
       "confidence": 0.75,
@@ -170,7 +170,7 @@
     {
       "ticker": "GLDM",
       "bucket": "gold",
-      "current_weight_pct": 4.001,
+      "current_weight_pct": 4.309,
       "relative_score": 0.622,
       "prior_band": "neutral_or_no_edge_prior",
       "confidence": 0.75,
@@ -181,7 +181,7 @@
     {
       "ticker": "2317",
       "bucket": "other",
-      "current_weight_pct": 1.82,
+      "current_weight_pct": 1.829,
       "relative_score": 0.0,
       "prior_band": "neutral_or_no_edge_prior",
       "confidence": 0.75,
@@ -192,7 +192,7 @@
     {
       "ticker": "2382",
       "bucket": "other",
-      "current_weight_pct": 3.382,
+      "current_weight_pct": 3.206,
       "relative_score": 0.0,
       "prior_band": "neutral_or_no_edge_prior",
       "confidence": 0.75,
@@ -203,7 +203,7 @@
     {
       "ticker": "AVUV",
       "bucket": "other",
-      "current_weight_pct": 11.154,
+      "current_weight_pct": 11.345,
       "relative_score": 0.0,
       "prior_band": "neutral_or_no_edge_prior",
       "confidence": 0.75,
@@ -214,7 +214,7 @@
     {
       "ticker": "NVDA",
       "bucket": "other",
-      "current_weight_pct": 0.939,
+      "current_weight_pct": 0.888,
       "relative_score": 0.0,
       "prior_band": "neutral_or_no_edge_prior",
       "confidence": 0.75,
@@ -225,7 +225,7 @@
     {
       "ticker": "PICK",
       "bucket": "other",
-      "current_weight_pct": 3.32,
+      "current_weight_pct": 3.605,
       "relative_score": 0.0,
       "prior_band": "neutral_or_no_edge_prior",
       "confidence": 0.75,
@@ -236,7 +236,7 @@
     {
       "ticker": "USMV",
       "bucket": "other",
-      "current_weight_pct": 8.941,
+      "current_weight_pct": 9.259,
       "relative_score": 0.0,
       "prior_band": "neutral_or_no_edge_prior",
       "confidence": 0.75,
@@ -247,7 +247,7 @@
     {
       "ticker": "VEA",
       "bucket": "other",
-      "current_weight_pct": 4.13,
+      "current_weight_pct": 4.344,
       "relative_score": 0.0,
       "prior_band": "neutral_or_no_edge_prior",
       "confidence": 0.75,
@@ -258,7 +258,7 @@
     {
       "ticker": "VOO",
       "bucket": "us_equity",
-      "current_weight_pct": 12.432,
+      "current_weight_pct": 12.84,
       "relative_score": 0.0,
       "prior_band": "neutral_or_no_edge_prior",
       "confidence": 0.75,
@@ -269,7 +269,7 @@
     {
       "ticker": "IFRA",
       "bucket": "theme_etf",
-      "current_weight_pct": 3.572,
+      "current_weight_pct": 3.78,
       "relative_score": -0.45,
       "prior_band": "neutral_or_no_edge_prior",
       "confidence": 0.75,
@@ -280,7 +280,7 @@
     {
       "ticker": "00981A",
       "bucket": "taiwan_tech",
-      "current_weight_pct": 8.54,
+      "current_weight_pct": 8.449,
       "relative_score": -0.55,
       "prior_band": "neutral_or_no_edge_prior",
       "confidence": 0.75,
@@ -291,7 +291,7 @@
     {
       "ticker": "QQQ",
       "bucket": "us_tech",
-      "current_weight_pct": 11.961,
+      "current_weight_pct": 12.553,
       "relative_score": -0.94,
       "prior_band": "relative_underweight_prior",
       "confidence": 0.75,
@@ -302,7 +302,7 @@
     {
       "ticker": "BTC-USD",
       "bucket": "crypto",
-      "current_weight_pct": 10.153,
+      "current_weight_pct": 8.248,
       "relative_score": -1.98,
       "prior_band": "relative_underweight_prior",
       "confidence": 0.75,
@@ -313,7 +313,7 @@
     {
       "ticker": "ETH-USD",
       "bucket": "crypto",
-      "current_weight_pct": 5.156,
+      "current_weight_pct": 4.664,
       "relative_score": -1.98,
       "prior_band": "relative_underweight_prior",
       "confidence": 0.75,

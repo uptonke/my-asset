@@ -1,7 +1,7 @@
 {
   "version": "v2.5",
   "status": "OK",
-  "generated_at": "2026-11-26T11:35:03+00:00",
+  "generated_at": "2026-12-07T09:26:10+00:00",
   "mode": "action_audit_trail",
   "safe_mode": true,
   "safe_mode_note": "v2.5 Action Audit Trail 記錄模型候選、審核狀態與拒絕/觀察原因；這是 append/dedupe 型審計紀錄，不是交易系統，不自動下單，不寫入 Supabase，不修改正式持倉或正式權重。",
@@ -17,16 +17,726 @@
     "not_trade_order": true
   },
   "summary": {
-    "stored_events": 297,
+    "stored_events": 308,
     "new_events_added_this_run": 11,
     "existing_events_seen_again": 0,
-    "pending_review": 297,
+    "pending_review": 308,
     "approved_for_manual_execution": 0,
     "rejected": 0,
     "watch_only": 0,
     "execution_permission_true": 0
   },
   "audit_events": [
+    {
+      "event_id": "v2_5_model_candidate_generated_8de17a1825df1a716c19",
+      "event_content_hash": "8de17a1825df1a716c19",
+      "event_type": "model_candidate_generated",
+      "created_at": "2026-12-07T09:26:10+00:00",
+      "source_version": "v2.4",
+      "approval_ticket_id": "v2_4_v2_3_v2_1_inverse_vol_baseline_ddf40047",
+      "candidate_id": "v2_3_v2_1_inverse_vol_baseline",
+      "source_type": "constraint_aware_rebalance",
+      "model_status": "constraint_pass_review_required",
+      "constraint_status": "constraint_pass_candidate_review",
+      "human_status": "pending_review",
+      "requires_manual_approval": true,
+      "execution_permission": false,
+      "not_trade_order": true,
+      "reason_codes": [
+        "manual_approval_required",
+        "not_trade_order",
+        "decision_support_only",
+        "constraint_pass",
+        "turnover_watch_threshold"
+      ],
+      "turnover_vs_current_pct": 13.994,
+      "top_adjustments": [
+        {
+          "ticker": "BOXX",
+          "current_weight_pct": 10.681,
+          "constraint_aware_weight_pct": 16.986,
+          "delta_pct": 6.305,
+          "direction": "UP"
+        },
+        {
+          "ticker": "QQQ",
+          "current_weight_pct": 12.553,
+          "constraint_aware_weight_pct": 9.45,
+          "delta_pct": -3.103,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "00981A",
+          "current_weight_pct": 8.449,
+          "constraint_aware_weight_pct": 5.761,
+          "delta_pct": -2.688,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "BTC-USD",
+          "current_weight_pct": 8.248,
+          "constraint_aware_weight_pct": 5.601,
+          "delta_pct": -2.647,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "VOO",
+          "current_weight_pct": 12.84,
+          "constraint_aware_weight_pct": 10.451,
+          "delta_pct": -2.389,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "IFRA",
+          "current_weight_pct": 3.78,
+          "constraint_aware_weight_pct": 6.032,
+          "delta_pct": 2.252,
+          "direction": "UP"
+        },
+        {
+          "ticker": "AVUV",
+          "current_weight_pct": 11.345,
+          "constraint_aware_weight_pct": 9.498,
+          "delta_pct": -1.847,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "VEA",
+          "current_weight_pct": 4.344,
+          "constraint_aware_weight_pct": 6.088,
+          "delta_pct": 1.744,
+          "direction": "UP"
+        }
+      ],
+      "first_seen_at": "2026-12-07T09:26:10+00:00",
+      "last_seen_at": "2026-12-07T09:26:10+00:00",
+      "seen_count": 1
+    },
+    {
+      "event_id": "v2_5_model_candidate_generated_e5e7a94b0becc4effd41",
+      "event_content_hash": "e5e7a94b0becc4effd41",
+      "event_type": "model_candidate_generated",
+      "created_at": "2026-12-07T09:26:10+00:00",
+      "source_version": "v2.4",
+      "approval_ticket_id": "v2_4_v2_3_v2_1_riskfolio_risk_parity_mv_447e8777",
+      "candidate_id": "v2_3_v2_1_riskfolio_risk_parity_mv",
+      "source_type": "constraint_aware_rebalance",
+      "model_status": "pending_review",
+      "constraint_status": "turnover_too_high_review_only",
+      "human_status": "pending_review",
+      "requires_manual_approval": true,
+      "execution_permission": false,
+      "not_trade_order": true,
+      "reason_codes": [
+        "manual_approval_required",
+        "not_trade_order",
+        "decision_support_only",
+        "turnover_above_candidate_threshold"
+      ],
+      "turnover_vs_current_pct": 16.598,
+      "top_adjustments": [
+        {
+          "ticker": "BOXX",
+          "current_weight_pct": 10.681,
+          "constraint_aware_weight_pct": 22.261,
+          "delta_pct": 11.58,
+          "direction": "UP"
+        },
+        {
+          "ticker": "QQQ",
+          "current_weight_pct": 12.553,
+          "constraint_aware_weight_pct": 8.553,
+          "delta_pct": -4.0,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "VOO",
+          "current_weight_pct": 12.84,
+          "constraint_aware_weight_pct": 9.251,
+          "delta_pct": -3.589,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "BTC-USD",
+          "current_weight_pct": 8.248,
+          "constraint_aware_weight_pct": 5.603,
+          "delta_pct": -2.645,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "AVUV",
+          "current_weight_pct": 11.345,
+          "constraint_aware_weight_pct": 8.764,
+          "delta_pct": -2.581,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "00981A",
+          "current_weight_pct": 8.449,
+          "constraint_aware_weight_pct": 6.083,
+          "delta_pct": -2.366,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "2317",
+          "current_weight_pct": 1.829,
+          "constraint_aware_weight_pct": 3.322,
+          "delta_pct": 1.493,
+          "direction": "UP"
+        },
+        {
+          "ticker": "ETH-USD",
+          "current_weight_pct": 4.664,
+          "constraint_aware_weight_pct": 3.308,
+          "delta_pct": -1.356,
+          "direction": "DOWN"
+        }
+      ],
+      "first_seen_at": "2026-12-07T09:26:10+00:00",
+      "last_seen_at": "2026-12-07T09:26:10+00:00",
+      "seen_count": 1
+    },
+    {
+      "event_id": "v2_5_model_candidate_generated_8dec9aa2ec6ee33a4cb1",
+      "event_content_hash": "8dec9aa2ec6ee33a4cb1",
+      "event_type": "model_candidate_generated",
+      "created_at": "2026-12-07T09:26:10+00:00",
+      "source_version": "v2.4",
+      "approval_ticket_id": "v2_4_v2_3_v2_1_riskfolio_hrp_mv_0d2a8f2b",
+      "candidate_id": "v2_3_v2_1_riskfolio_hrp_mv",
+      "source_type": "constraint_aware_rebalance",
+      "model_status": "pending_review",
+      "constraint_status": "turnover_too_high_review_only",
+      "human_status": "pending_review",
+      "requires_manual_approval": true,
+      "execution_permission": false,
+      "not_trade_order": true,
+      "reason_codes": [
+        "manual_approval_required",
+        "not_trade_order",
+        "decision_support_only",
+        "watch_only_source",
+        "turnover_watch_threshold"
+      ],
+      "turnover_vs_current_pct": 11.499,
+      "top_adjustments": [
+        {
+          "ticker": "BOXX",
+          "current_weight_pct": 10.681,
+          "constraint_aware_weight_pct": 19.683,
+          "delta_pct": 9.002,
+          "direction": "UP"
+        },
+        {
+          "ticker": "VOO",
+          "current_weight_pct": 12.84,
+          "constraint_aware_weight_pct": 10.384,
+          "delta_pct": -2.456,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "QQQ",
+          "current_weight_pct": 12.553,
+          "constraint_aware_weight_pct": 10.553,
+          "delta_pct": -2.0,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "BTC-USD",
+          "current_weight_pct": 8.248,
+          "constraint_aware_weight_pct": 6.456,
+          "delta_pct": -1.792,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "00981A",
+          "current_weight_pct": 8.449,
+          "constraint_aware_weight_pct": 6.778,
+          "delta_pct": -1.671,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "AVUV",
+          "current_weight_pct": 11.345,
+          "constraint_aware_weight_pct": 9.791,
+          "delta_pct": -1.554,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "USMV",
+          "current_weight_pct": 9.259,
+          "constraint_aware_weight_pct": 10.507,
+          "delta_pct": 1.248,
+          "direction": "UP"
+        },
+        {
+          "ticker": "ETH-USD",
+          "current_weight_pct": 4.664,
+          "constraint_aware_weight_pct": 3.625,
+          "delta_pct": -1.039,
+          "direction": "DOWN"
+        }
+      ],
+      "first_seen_at": "2026-12-07T09:26:10+00:00",
+      "last_seen_at": "2026-12-07T09:26:10+00:00",
+      "seen_count": 1
+    },
+    {
+      "event_id": "v2_5_model_candidate_generated_c41d9f5766413683c8e4",
+      "event_content_hash": "c41d9f5766413683c8e4",
+      "event_type": "model_candidate_generated",
+      "created_at": "2026-12-07T09:26:10+00:00",
+      "source_version": "v2.4",
+      "approval_ticket_id": "v2_4_v2_3_from_v2_2_trim_BTC_USD_100pct_to_BOXX_dd437855",
+      "candidate_id": "v2_3_from_v2_2_trim_BTC_USD_100pct_to_BOXX",
+      "source_type": "constraint_aware_risk_reduction",
+      "model_status": "pending_review",
+      "constraint_status": "turnover_too_high_review_only",
+      "human_status": "pending_review",
+      "requires_manual_approval": true,
+      "execution_permission": false,
+      "not_trade_order": true,
+      "reason_codes": [
+        "manual_approval_required",
+        "not_trade_order",
+        "decision_support_only",
+        "risk_reduction_simulation",
+        "turnover_watch_threshold"
+      ],
+      "turnover_vs_current_pct": 8.939,
+      "top_adjustments": [
+        {
+          "ticker": "BOXX",
+          "current_weight_pct": 10.681,
+          "constraint_aware_weight_pct": 18.929,
+          "delta_pct": 8.248,
+          "direction": "UP"
+        },
+        {
+          "ticker": "BTC-USD",
+          "current_weight_pct": 8.248,
+          "constraint_aware_weight_pct": 0.0,
+          "delta_pct": -8.248,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "GLDM",
+          "current_weight_pct": 4.309,
+          "constraint_aware_weight_pct": 5.0,
+          "delta_pct": 0.691,
+          "direction": "UP"
+        },
+        {
+          "ticker": "VOO",
+          "current_weight_pct": 12.84,
+          "constraint_aware_weight_pct": 12.149,
+          "delta_pct": -0.691,
+          "direction": "DOWN"
+        }
+      ],
+      "first_seen_at": "2026-12-07T09:26:10+00:00",
+      "last_seen_at": "2026-12-07T09:26:10+00:00",
+      "seen_count": 1
+    },
+    {
+      "event_id": "v2_5_model_candidate_generated_c6ae7ff7e7f441d6a115",
+      "event_content_hash": "c6ae7ff7e7f441d6a115",
+      "event_type": "model_candidate_generated",
+      "created_at": "2026-12-07T09:26:10+00:00",
+      "source_version": "v2.4",
+      "approval_ticket_id": "v2_4_v2_3_from_v2_2_trim_QQQ_100pct_to_BOXX_66db7437",
+      "candidate_id": "v2_3_from_v2_2_trim_QQQ_100pct_to_BOXX",
+      "source_type": "constraint_aware_risk_reduction",
+      "model_status": "pending_review",
+      "constraint_status": "turnover_too_high_review_only",
+      "human_status": "pending_review",
+      "requires_manual_approval": true,
+      "execution_permission": false,
+      "not_trade_order": true,
+      "reason_codes": [
+        "manual_approval_required",
+        "not_trade_order",
+        "decision_support_only",
+        "risk_reduction_simulation",
+        "turnover_watch_threshold"
+      ],
+      "turnover_vs_current_pct": 13.244,
+      "top_adjustments": [
+        {
+          "ticker": "BOXX",
+          "current_weight_pct": 10.681,
+          "constraint_aware_weight_pct": 23.234,
+          "delta_pct": 12.553,
+          "direction": "UP"
+        },
+        {
+          "ticker": "QQQ",
+          "current_weight_pct": 12.553,
+          "constraint_aware_weight_pct": 0.0,
+          "delta_pct": -12.553,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "GLDM",
+          "current_weight_pct": 4.309,
+          "constraint_aware_weight_pct": 5.0,
+          "delta_pct": 0.691,
+          "direction": "UP"
+        },
+        {
+          "ticker": "VOO",
+          "current_weight_pct": 12.84,
+          "constraint_aware_weight_pct": 12.149,
+          "delta_pct": -0.691,
+          "direction": "DOWN"
+        }
+      ],
+      "first_seen_at": "2026-12-07T09:26:10+00:00",
+      "last_seen_at": "2026-12-07T09:26:10+00:00",
+      "seen_count": 1
+    },
+    {
+      "event_id": "v2_5_model_candidate_generated_bd914254ebc9575e540f",
+      "event_content_hash": "bd914254ebc9575e540f",
+      "event_type": "model_candidate_generated",
+      "created_at": "2026-12-07T09:26:10+00:00",
+      "source_version": "v2.4",
+      "approval_ticket_id": "v2_4_v2_3_from_v2_2_trim_ETH_USD_100pct_to_BOXX_95796fde",
+      "candidate_id": "v2_3_from_v2_2_trim_ETH_USD_100pct_to_BOXX",
+      "source_type": "constraint_aware_risk_reduction",
+      "model_status": "constraint_pass_review_required",
+      "constraint_status": "constraint_pass_watch_only",
+      "human_status": "pending_review",
+      "requires_manual_approval": true,
+      "execution_permission": false,
+      "not_trade_order": true,
+      "reason_codes": [
+        "manual_approval_required",
+        "not_trade_order",
+        "decision_support_only",
+        "risk_reduction_simulation",
+        "constraint_pass"
+      ],
+      "turnover_vs_current_pct": 5.355,
+      "top_adjustments": [
+        {
+          "ticker": "BOXX",
+          "current_weight_pct": 10.681,
+          "constraint_aware_weight_pct": 15.345,
+          "delta_pct": 4.664,
+          "direction": "UP"
+        },
+        {
+          "ticker": "ETH-USD",
+          "current_weight_pct": 4.664,
+          "constraint_aware_weight_pct": 0.0,
+          "delta_pct": -4.664,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "GLDM",
+          "current_weight_pct": 4.309,
+          "constraint_aware_weight_pct": 5.0,
+          "delta_pct": 0.691,
+          "direction": "UP"
+        },
+        {
+          "ticker": "VOO",
+          "current_weight_pct": 12.84,
+          "constraint_aware_weight_pct": 12.149,
+          "delta_pct": -0.691,
+          "direction": "DOWN"
+        }
+      ],
+      "first_seen_at": "2026-12-07T09:26:10+00:00",
+      "last_seen_at": "2026-12-07T09:26:10+00:00",
+      "seen_count": 1
+    },
+    {
+      "event_id": "v2_5_model_candidate_generated_f468a8695977f480c85d",
+      "event_content_hash": "f468a8695977f480c85d",
+      "event_type": "model_candidate_generated",
+      "created_at": "2026-12-07T09:26:10+00:00",
+      "source_version": "v2.4",
+      "approval_ticket_id": "v2_4_v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX_3825801e",
+      "candidate_id": "v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX",
+      "source_type": "constraint_aware_risk_reduction",
+      "model_status": "constraint_pass_review_required",
+      "constraint_status": "constraint_pass_watch_only",
+      "human_status": "pending_review",
+      "requires_manual_approval": true,
+      "execution_permission": false,
+      "not_trade_order": true,
+      "reason_codes": [
+        "manual_approval_required",
+        "not_trade_order",
+        "decision_support_only",
+        "risk_reduction_simulation",
+        "constraint_pass"
+      ],
+      "turnover_vs_current_pct": 4.815,
+      "top_adjustments": [
+        {
+          "ticker": "BOXX",
+          "current_weight_pct": 10.681,
+          "constraint_aware_weight_pct": 14.805,
+          "delta_pct": 4.124,
+          "direction": "UP"
+        },
+        {
+          "ticker": "BTC-USD",
+          "current_weight_pct": 8.248,
+          "constraint_aware_weight_pct": 4.124,
+          "delta_pct": -4.124,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "GLDM",
+          "current_weight_pct": 4.309,
+          "constraint_aware_weight_pct": 5.0,
+          "delta_pct": 0.691,
+          "direction": "UP"
+        },
+        {
+          "ticker": "VOO",
+          "current_weight_pct": 12.84,
+          "constraint_aware_weight_pct": 12.149,
+          "delta_pct": -0.691,
+          "direction": "DOWN"
+        }
+      ],
+      "first_seen_at": "2026-12-07T09:26:10+00:00",
+      "last_seen_at": "2026-12-07T09:26:10+00:00",
+      "seen_count": 1
+    },
+    {
+      "event_id": "v2_5_model_candidate_generated_15cedaf6444b92fb7b5d",
+      "event_content_hash": "15cedaf6444b92fb7b5d",
+      "event_type": "model_candidate_generated",
+      "created_at": "2026-12-07T09:26:10+00:00",
+      "source_version": "v2.4",
+      "approval_ticket_id": "v2_4_v2_3_from_v2_2_trim_00981A_100pct_to_BOXX_75b87eb8",
+      "candidate_id": "v2_3_from_v2_2_trim_00981A_100pct_to_BOXX",
+      "source_type": "constraint_aware_risk_reduction",
+      "model_status": "pending_review",
+      "constraint_status": "turnover_too_high_review_only",
+      "human_status": "pending_review",
+      "requires_manual_approval": true,
+      "execution_permission": false,
+      "not_trade_order": true,
+      "reason_codes": [
+        "manual_approval_required",
+        "not_trade_order",
+        "decision_support_only",
+        "risk_reduction_simulation",
+        "turnover_watch_threshold"
+      ],
+      "turnover_vs_current_pct": 9.14,
+      "top_adjustments": [
+        {
+          "ticker": "00981A",
+          "current_weight_pct": 8.449,
+          "constraint_aware_weight_pct": 0.0,
+          "delta_pct": -8.449,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "BOXX",
+          "current_weight_pct": 10.681,
+          "constraint_aware_weight_pct": 19.13,
+          "delta_pct": 8.449,
+          "direction": "UP"
+        },
+        {
+          "ticker": "GLDM",
+          "current_weight_pct": 4.309,
+          "constraint_aware_weight_pct": 5.0,
+          "delta_pct": 0.691,
+          "direction": "UP"
+        },
+        {
+          "ticker": "VOO",
+          "current_weight_pct": 12.84,
+          "constraint_aware_weight_pct": 12.149,
+          "delta_pct": -0.691,
+          "direction": "DOWN"
+        }
+      ],
+      "first_seen_at": "2026-12-07T09:26:10+00:00",
+      "last_seen_at": "2026-12-07T09:26:10+00:00",
+      "seen_count": 1
+    },
+    {
+      "event_id": "v2_5_model_candidate_generated_33e546bb516cc50934e9",
+      "event_content_hash": "33e546bb516cc50934e9",
+      "event_type": "model_candidate_generated",
+      "created_at": "2026-12-07T09:26:10+00:00",
+      "source_version": "v2.4",
+      "approval_ticket_id": "v2_4_v2_3_from_v2_2_trim_QQQ_50pct_to_BOXX_e48818bd",
+      "candidate_id": "v2_3_from_v2_2_trim_QQQ_50pct_to_BOXX",
+      "source_type": "constraint_aware_risk_reduction",
+      "model_status": "constraint_pass_review_required",
+      "constraint_status": "constraint_pass_watch_only",
+      "human_status": "pending_review",
+      "requires_manual_approval": true,
+      "execution_permission": false,
+      "not_trade_order": true,
+      "reason_codes": [
+        "manual_approval_required",
+        "not_trade_order",
+        "decision_support_only",
+        "risk_reduction_simulation",
+        "constraint_pass"
+      ],
+      "turnover_vs_current_pct": 6.968,
+      "top_adjustments": [
+        {
+          "ticker": "BOXX",
+          "current_weight_pct": 10.681,
+          "constraint_aware_weight_pct": 16.958,
+          "delta_pct": 6.277,
+          "direction": "UP"
+        },
+        {
+          "ticker": "QQQ",
+          "current_weight_pct": 12.553,
+          "constraint_aware_weight_pct": 6.276,
+          "delta_pct": -6.277,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "GLDM",
+          "current_weight_pct": 4.309,
+          "constraint_aware_weight_pct": 5.0,
+          "delta_pct": 0.691,
+          "direction": "UP"
+        },
+        {
+          "ticker": "VOO",
+          "current_weight_pct": 12.84,
+          "constraint_aware_weight_pct": 12.149,
+          "delta_pct": -0.691,
+          "direction": "DOWN"
+        }
+      ],
+      "first_seen_at": "2026-12-07T09:26:10+00:00",
+      "last_seen_at": "2026-12-07T09:26:10+00:00",
+      "seen_count": 1
+    },
+    {
+      "event_id": "v2_5_model_candidate_generated_7c43a11ec129e1f3bfc8",
+      "event_content_hash": "7c43a11ec129e1f3bfc8",
+      "event_type": "model_candidate_generated",
+      "created_at": "2026-12-07T09:26:10+00:00",
+      "source_version": "v2.4",
+      "approval_ticket_id": "v2_4_v2_3_from_v2_2_trim_ETH_USD_50pct_to_BOXX_90433cce",
+      "candidate_id": "v2_3_from_v2_2_trim_ETH_USD_50pct_to_BOXX",
+      "source_type": "constraint_aware_risk_reduction",
+      "model_status": "constraint_pass_review_required",
+      "constraint_status": "constraint_pass_watch_only",
+      "human_status": "pending_review",
+      "requires_manual_approval": true,
+      "execution_permission": false,
+      "not_trade_order": true,
+      "reason_codes": [
+        "manual_approval_required",
+        "not_trade_order",
+        "decision_support_only",
+        "risk_reduction_simulation",
+        "constraint_pass"
+      ],
+      "turnover_vs_current_pct": 3.023,
+      "top_adjustments": [
+        {
+          "ticker": "BOXX",
+          "current_weight_pct": 10.681,
+          "constraint_aware_weight_pct": 13.013,
+          "delta_pct": 2.332,
+          "direction": "UP"
+        },
+        {
+          "ticker": "ETH-USD",
+          "current_weight_pct": 4.664,
+          "constraint_aware_weight_pct": 2.332,
+          "delta_pct": -2.332,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "GLDM",
+          "current_weight_pct": 4.309,
+          "constraint_aware_weight_pct": 5.0,
+          "delta_pct": 0.691,
+          "direction": "UP"
+        },
+        {
+          "ticker": "VOO",
+          "current_weight_pct": 12.84,
+          "constraint_aware_weight_pct": 12.149,
+          "delta_pct": -0.691,
+          "direction": "DOWN"
+        }
+      ],
+      "first_seen_at": "2026-12-07T09:26:10+00:00",
+      "last_seen_at": "2026-12-07T09:26:10+00:00",
+      "seen_count": 1
+    },
+    {
+      "event_id": "v2_5_model_candidate_generated_52c32807ea7ddfcbb6d2",
+      "event_content_hash": "52c32807ea7ddfcbb6d2",
+      "event_type": "model_candidate_generated",
+      "created_at": "2026-12-07T09:26:10+00:00",
+      "source_version": "v2.4",
+      "approval_ticket_id": "v2_4_v2_3_from_v2_2_trim_BTC_USD_25pct_to_BOXX_8de0f4a1",
+      "candidate_id": "v2_3_from_v2_2_trim_BTC_USD_25pct_to_BOXX",
+      "source_type": "constraint_aware_risk_reduction",
+      "model_status": "constraint_pass_review_required",
+      "constraint_status": "constraint_pass_watch_only",
+      "human_status": "pending_review",
+      "requires_manual_approval": true,
+      "execution_permission": false,
+      "not_trade_order": true,
+      "reason_codes": [
+        "manual_approval_required",
+        "not_trade_order",
+        "decision_support_only",
+        "risk_reduction_simulation",
+        "constraint_pass"
+      ],
+      "turnover_vs_current_pct": 2.753,
+      "top_adjustments": [
+        {
+          "ticker": "BOXX",
+          "current_weight_pct": 10.681,
+          "constraint_aware_weight_pct": 12.743,
+          "delta_pct": 2.062,
+          "direction": "UP"
+        },
+        {
+          "ticker": "BTC-USD",
+          "current_weight_pct": 8.248,
+          "constraint_aware_weight_pct": 6.186,
+          "delta_pct": -2.062,
+          "direction": "DOWN"
+        },
+        {
+          "ticker": "GLDM",
+          "current_weight_pct": 4.309,
+          "constraint_aware_weight_pct": 5.0,
+          "delta_pct": 0.691,
+          "direction": "UP"
+        },
+        {
+          "ticker": "VOO",
+          "current_weight_pct": 12.84,
+          "constraint_aware_weight_pct": 12.149,
+          "delta_pct": -0.691,
+          "direction": "DOWN"
+        }
+      ],
+      "first_seen_at": "2026-12-07T09:26:10+00:00",
+      "last_seen_at": "2026-12-07T09:26:10+00:00",
+      "seen_count": 1
+    },
     {
       "event_id": "v2_5_model_candidate_generated_52660c88a127b03b6b9e",
       "event_content_hash": "52660c88a127b03b6b9e",

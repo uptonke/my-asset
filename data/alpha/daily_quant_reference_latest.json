@@ -1,7 +1,7 @@
 {
   "version": "v10.5",
   "status": "OK",
-  "generated_at": "2026-11-26T11:35:39+00:00",
+  "generated_at": "2026-12-07T09:26:45+00:00",
   "mode": "daily_quant_reference_layer",
   "safe_mode": true,
   "research_only": true,
@@ -54,16 +54,16 @@
     "generated_at": null,
     "method": "current_weight_synthetic_daily_returns",
     "metrics": {
-      "sample_count": 548,
-      "ann_vol_pct": 12.14,
-      "var95_pct": 1.04,
-      "es95_pct": 1.85,
-      "max_drawdown_pct": -15.08
+      "sample_count": 556,
+      "ann_vol_pct": 11.79,
+      "var95_pct": 1.03,
+      "es95_pct": 1.84,
+      "max_drawdown_pct": -14.76
     },
     "coverage": {
-      "strict_sample": 548,
+      "strict_sample": 556,
       "flexible_sample": 730,
-      "usable_weight_pct": 100
+      "usable_weight_pct": 100.0
     },
     "quantstats_status": "OK",
     "ewma_regime_status": "OK",
@@ -73,30 +73,30 @@
   "monte_carlo_reference": {
     "available": true,
     "source": "Supabase chaos_meta produced by Daily Quant Pipeline / dashboard risk layer",
-    "stressed_var95_pct": 10.16,
-    "stressed_es95_pct": 15.43,
-    "contagion_loss_pct": 1.82,
-    "fire_sale_loss_pct": 3.45,
-    "liquidity_run_probability_pct": 49.78,
+    "stressed_var95_pct": 8.09,
+    "stressed_es95_pct": 12.17,
+    "contagion_loss_pct": 2.07,
+    "fire_sale_loss_pct": 2.01,
+    "liquidity_run_probability_pct": 28.39,
     "fragile_nodes": [
       "VEA",
       "QQQ",
-      "PICK"
+      "BTC-USD"
     ],
     "same_horizon_tail_comparison": {
       "horizon_weeks": 13,
-      "historical_var95": -3.07,
-      "historical_es95": -8.62,
-      "historical_sample_count": 66,
+      "historical_var95": -3.5,
+      "historical_es95": -10.7,
+      "historical_sample_count": 67,
       "historical_method": "overlapping_compounded_current_weight_returns",
-      "jump_stress_var95": -16.16,
-      "jump_stress_es95": -21.17
+      "jump_stress_var95": -17.03,
+      "jump_stress_es95": -22.45
     },
     "jump_stress_scenario": {
-      "jd_var95": -16.16,
-      "jd_es95": -21.17,
-      "jd_tail_loss": 21.17,
-      "jd_crash_prob": 11.56,
+      "jd_var95": -17.03,
+      "jd_es95": -22.45,
+      "jd_tail_loss": 22.45,
+      "jd_crash_prob": 12.03,
       "jd_crash_threshold_pct": -10.0,
       "jd_horizon_weeks": 13,
       "model_type": "asset_level_heuristic_jump_stress",
@@ -106,10 +106,10 @@
       "simulation_count": 20000
     },
     "jump_diffusion": {
-      "jd_var95": -16.16,
-      "jd_es95": -21.17,
-      "jd_tail_loss": 21.17,
-      "jd_crash_prob": 11.56,
+      "jd_var95": -17.03,
+      "jd_es95": -22.45,
+      "jd_tail_loss": 22.45,
+      "jd_crash_prob": 12.03,
       "jd_crash_threshold_pct": -10.0,
       "jd_horizon_weeks": 13,
       "model_type": "asset_level_heuristic_jump_stress",
@@ -119,29 +119,29 @@
       "simulation_count": 20000
     },
     "evt_tail_1w": {
-      "evt_var95": -0.6571,
-      "evt_es95": -0.9878,
-      "evt_shape_xi": 0.133999,
-      "evt_exceedance_count": 103,
+      "evt_var95": -0.6658,
+      "evt_es95": -1.0086,
+      "evt_shape_xi": 0.101445,
+      "evt_exceedance_count": 104,
       "horizon_weeks": null,
       "comparable_to_jump_stress": false,
       "comparison_note": "one_day_evt_not_directly_comparable_to_13_week_jump_stress"
     },
     "evt_tail": {
-      "evt_var95": -0.6571,
-      "evt_es95": -0.9878,
-      "evt_shape_xi": 0.133999,
-      "evt_exceedance_count": 103
+      "evt_var95": -0.6658,
+      "evt_es95": -1.0086,
+      "evt_shape_xi": 0.101445,
+      "evt_exceedance_count": 104
     },
     "sample_context": {
-      "sample_weeks": 78,
+      "sample_weeks": 79,
       "tail_sample_count": 4,
       "crisis_sample_count": 8,
       "crisis_window_label": "SPY <= P10 weekly return"
     }
   },
   "trading_constraints_reference": {
-    "generated_at": "2026-11-26T11:35:35+00:00",
+    "generated_at": "2026-12-07T09:26:41+00:00",
     "asset_count": 15,
     "real_world_price_success_count": 15,
     "liquidity_buffer_ratio_pct": 0.0

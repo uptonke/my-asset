@@ -1,11 +1,11 @@
 # v5.1 Alpha Research Sandbox
 
 - Status: **OK**
-- Generated at: `2026-11-26T11:35:31+00:00`
+- Generated at: `2026-12-07T09:26:37+00:00`
 - Asset count: `15`
 - Further research count: `0`
-- Observe-only count: `14`
-- Negative prior count: `1`
+- Observe-only count: `15`
+- Negative prior count: `0`
 - Regime: `risk_off_liquidity_pressure`
 
 ## Top research candidates

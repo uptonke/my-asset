@@ -1,14 +1,14 @@
 {
   "version": "v4.6",
   "status": "OK",
-  "generated_at": "2026-11-26T11:35:40.847870+00:00",
+  "generated_at": "2026-12-07T09:26:48.415789+00:00",
   "mode": "validation_gate",
   "safe_mode": true,
   "summary": {
     "error_count": 0,
     "warning_count": 0,
     "schema_validated_count": 43,
-    "python_compiled_count": 85
+    "python_compiled_count": 159
   },
   "checks": {
     "required_files": {
@@ -76,6 +76,7 @@
       ],
       "missing": [],
       "workflow_files": [
+        ".github/workflows/capture-private-nav.yml",
         ".github/workflows/daily_update.yml",
         ".github/workflows/optimizer-lab.yml.yml",
         ".github/workflows/repo-architecture-audit.yml.yml",
@@ -83,18 +84,15 @@
         ".github/workflows/update-private-performance-attribution.yml",
         ".github/workflows/update_holdings.yml.yml",
         ".github/workflows/update_stock_meta.yml.yml",
-        ".github/workflows/validate-optimizer-phase1.yml",
-        ".github/workflows/validate-optimizer-phase2.yml",
-        ".github/workflows/validate-optimizer-phase3.yml",
         ".github/workflows/validate-performance-attribution.yml",
-        ".github/workflows/validate-signed-component-es.yml",
+        ".github/workflows/validate-quant-risk.yml",
         ".github/workflows/validation-gate.yml.yml",
         ".github/workflows/weekly_backup.yml.yml",
         ".github/workflows/weekly_macro_update.yml.yml"
       ]
     },
     "json_parse": {
-      "parsed_count": 144,
+      "parsed_count": 247,
       "failed": []
     },
     "schema_registry": {
@@ -322,7 +320,7 @@
       "errors": []
     },
     "python_compile": {
-      "compiled_count": 85,
+      "compiled_count": 159,
       "failed": []
     },
     "frontend_source_runtime": {
@@ -330,8 +328,14 @@
       "command_output": "Wrote data/repo_architecture/frontend_build_status_latest.json\nWrote data/repo_architecture/frontend_build_status_summary.md\nStatus: OK\nRuntime matches source: True"
     },
     "workflows": {
-      "workflow_count": 15,
+      "workflow_count": 13,
       "workflows": [
+        {
+          "path": ".github/workflows/capture-private-nav.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
         {
           "path": ".github/workflows/daily_update.yml",
           "has_name": true,
@@ -375,31 +379,13 @@
           "has_jobs": true
         },
         {
-          "path": ".github/workflows/validate-optimizer-phase1.yml",
-          "has_name": true,
-          "has_on": true,
-          "has_jobs": true
-        },
-        {
-          "path": ".github/workflows/validate-optimizer-phase2.yml",
-          "has_name": true,
-          "has_on": true,
-          "has_jobs": true
-        },
-        {
-          "path": ".github/workflows/validate-optimizer-phase3.yml",
-          "has_name": true,
-          "has_on": true,
-          "has_jobs": true
-        },
-        {
           "path": ".github/workflows/validate-performance-attribution.yml",
           "has_name": true,
           "has_on": true,
           "has_jobs": true
         },
         {
-          "path": ".github/workflows/validate-signed-component-es.yml",
+          "path": ".github/workflows/validate-quant-risk.yml",
           "has_name": true,
           "has_on": true,
           "has_jobs": true

@@ -1,18 +1,18 @@
 # v5.0 Forecast Feature Store
 
 - Status: **OK**
-- Generated at: `2026-11-26T11:35:31+00:00`
+- Generated at: `2026-12-07T09:26:37+00:00`
 - Asset count: `15`
 - Feature-ready count: `15`
 - Fallback count: `0`
 - Return feature source: `live_strict_returns_from_update_stock_meta`
 
 ## Top feature assets
-- `BOXX`
 - `USMV`
+- `BOXX`
 - `IFRA`
+- `VEA`
 - `AVUV`
-- `VOO`
 
 ## Safety boundary
 - Research-only feature layer.
