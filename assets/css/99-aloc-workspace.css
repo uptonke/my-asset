@@ -42,3 +42,19 @@
 #app.terminal-bbg #research-allocation .ws-card strong {font-size:16px}
 @media(max-width:760px) {#app.terminal-bbg #research-allocation .ws-grid {grid-template-columns:repeat(2,minmax(0,1fr))} #app.terminal-bbg #research-allocation .ws-overview {padding:10px} #app.terminal-bbg #research-allocation .ws-nav button {min-height:40px}}
 @media(max-width:420px) {#app.terminal-bbg #research-allocation .ws-grid {grid-template-columns:minmax(0,1fr)}}
+
+/* v4.6.3a — policy range and signed allocation comparisons */
+#app.terminal-bbg #research-allocation .aloc-kpis {grid-template-columns:repeat(4,minmax(0,1fr))}
+#app.terminal-bbg #research-allocation .aloc-alert {color:#e8b763!important;font-weight:700}
+#app.terminal-bbg #research-allocation .aloc-weight-bar::before {left:var(--aloc-zero)}
+#app.terminal-bbg #research-allocation .aloc-band-cell {min-width:190px;text-align:left}
+#app.terminal-bbg #research-allocation .aloc-bullet {position:relative;height:12px;margin:5px 5px 3px;background:#293548;border-radius:3px}
+#app.terminal-bbg #research-allocation .aloc-bullet i {position:absolute}
+#app.terminal-bbg #research-allocation .aloc-band {top:0;bottom:0;background:#435b77}
+#app.terminal-bbg #research-allocation .aloc-target {top:-2px;bottom:-2px;width:2px;background:#d9ad57;transform:translateX(-50%)}
+#app.terminal-bbg #research-allocation .aloc-actual {top:2px;width:8px;height:8px;border-radius:50%;background:#73c8ff;transform:translateX(-50%);border:1px solid #101827}
+#app.terminal-bbg #research-allocation .aloc-actual.aloc-outside {background:#e8b763}
+#app.terminal-bbg #research-allocation .aloc-code {display:block;font-size:10px;color:#9aacc3}
+#app.terminal-bbg #research-allocation .aloc-comparison :is(th,td):last-child {text-align:left}
+@media(max-width:1000px){#app.terminal-bbg #research-allocation .aloc-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){#app.terminal-bbg #research-allocation .aloc-kpis {grid-template-columns:minmax(0,1fr)}}
