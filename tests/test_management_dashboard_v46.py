@@ -324,5 +324,48 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertIn("portOverviewHistory, portProgress, portSignedTone,", bundle)
         self.assertIn("!rejected && rows.length >= 2", bundle)
 
+
+    def test_port_history_chart_data_and_missing_values(self):
+        import shutil
+        import subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js is required for the pure frontend helper test")
+        bundle = (ROOT / "assets/js/app.bundle.js").read_text(encoding="utf-8")
+        parse = bundle[bundle.index("function navTrendParseDate("):bundle.index("function navTrendTwrIndexPoints(")]
+        fmt = bundle[bundle.index("function performancePct("):bundle.index("function riskUnsignedPct(")]
+        helper = bundle[bundle.index("function portOverviewSeries("):bundle.index("const portOverviewHistory = computed(")]
+        progress = bundle[bundle.index("function portProgress("):bundle.index("function navTrendShiftMonths(")]
+        script = parse + fmt + helper + progress + r"""
+const assert = require('node:assert/strict');
+const dates = ['2026-01-03','2026-01-10','2026-01-24'];
+const rows = dates.map((date,i)=>({date,assets:[1000,1500,1400][i]}));
+const points = dates.map((date,i)=>({ts:navTrendParseDate(date),rawNav:rows[i].assets,value:[100,110,99][i]}));
+const out = portOverviewSeries(rows,points);
+assert.equal(out.linkedAvailable,true);
+assert.equal(out.charts[0].latest,'NT$ 1,400');
+assert.equal(out.charts[1].latest,'-1.00%');
+assert.equal(out.charts[2].latest,'-10.00%');
+assert.equal(out.charts[2].max,'0.00%');
+assert.ok(out.charts[0].points[1].x < 180); // actual uneven time spacing
+assert.equal(portOverviewSeries(rows,[]).charts[1].count,0);
+assert.equal(portOverviewSeries(rows,[]).charts[0].count,3);
+assert.equal(portOverviewSeries([...rows,rows[0]],points).charts[0].count,0);
+assert.equal(portOverviewSeries([{date:dates[0],assets:null}],[]).rejected,1);
+assert.equal(portOverviewSeries([],[]).charts[0].count,0);
+assert.equal(portOverviewSeries(rows.slice(0,1),points.slice(0,1)).linkedAvailable,false);
+assert.equal(portOverviewSeries(rows,points.map(p=>({...p,rawNav:0}))).linkedAvailable,false);
+assert.equal(portProgress(0,26),0);
+assert.equal(portProgress(32,26),26);
+assert.equal(portProgress(null,26),null);
+assert.equal(portProgress(2,0),null);
+assert.equal(portSignedTone(-1),'port-negative');
+assert.equal(portSignedTone(1),'port-positive');
+assert.equal(portSignedTone(null),'');
+"""
+        subprocess.run([node, "-e", script], check=True, capture_output=True, text=True)
+        subprocess.run([node, "--check", str(ROOT / "assets/js/app.bundle.js")],
+                       check=True, capture_output=True, text=True)
+
 if __name__ == "__main__":
     unittest.main()
