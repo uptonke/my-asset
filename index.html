@@ -2023,6 +2023,35 @@
 <div v-for="m in p.metrics" :key="m.name" class="text-xs">{{ m.name }}｜{{ m.weeks }}週｜毛報酬 {{ (100*m.gross_return).toFixed(2) }}%｜淨報酬 {{ (100*m.net_return).toFixed(2) }}%｜主動 {{ (100*m.active_return).toFixed(2) }} pp｜年化波動 {{ (100*m.annualized_volatility).toFixed(2) }}%｜IR {{ m.information_ratio?.toFixed(3) ?? '—' }}｜MDD {{ (100*m.max_drawdown).toFixed(2) }}%｜累計單向換手 {{ (100*m.one_way_turnover).toFixed(2) }}%｜成本/初始資本 {{ (100*m.fees_per_initial_capital).toFixed(3) }}%</div>
 <details><summary>固定訊號、入場與到期日期</summary><div v-for="b in p.blocks" :key="b.origin" class="text-xs">{{ b.origin }}｜入場 {{ b.entry }}｜到期 {{ b.exit }}｜{{ b.eligible_assets }} 標的｜{{ b.status }}</div></details>
 </template></details>
+<details v-if="e.model_lifecycle" class="policy-history-item" id="econ-lifecycle">
+<summary>1.6｜Model Lifecycle &amp; Shadow Integration｜{{ e.model_lifecycle.status }}｜正式 {{ e.model_lifecycle.production_status }}</summary>
+<template v-for="l in [e.model_lifecycle]" :key="l.version">
+<p class="text-xs">私有研究；不改正式預期報酬、Optimizer、權重或交易權限。影子策略採同一資產全集、4週尺度、等權起點。</p>
+<details open><summary>1.6.1 Model Registry / 1.6.2 Promotion Gate</summary>
+<div v-for="r in l.registry" :key="r.name" class="text-xs"><strong>{{ r.name }}</strong>｜{{ r.type }}｜{{ r.state }}｜晉級 BLOCKED｜證據 {{ r.evidence_sha256.slice(0,12) }}
+<details><summary>完整證據雜湊與阻擋理由</summary><div class="break-all">{{ r.evidence_sha256 }}</div><div v-for="g in l.promotion_gate.filter(x=>x.model===r.name)" :key="g.model"><div v-for="b in g.blockers" :key="b">{{ b }}</div></div></details></div>
+</details>
+<details open><summary>1.6.3 / 1.6.6 / 1.6.7｜Shadow Optimizer &amp; Expected Return</summary>
+<template v-if="l.shadow"><div class="text-xs">{{ l.shadow.status }}｜截至 {{ l.shadow.inputs.origin }}｜{{ l.shadow.inputs.asset_ids.length }} 資產｜同週封存預測 {{ l.shadow.inputs.forecast_archive_origin || '—' }}｜排除 {{ l.shadow.inputs.excluded.length }}</div>
+<div class="text-xs">單資產上限 15%｜等權起點單向換手上限 10%｜每側 25bp｜4×單週共變異數尺度；非4週GARCH預測</div>
+<div v-for="(a,k) in l.shadow.fallback_assets" :key="k" class="text-xs">{{ k }}｜EWMA fallback {{ a.length }}</div>
+<details v-for="p in l.shadow.portfolios" :key="p.name"><summary class="text-xs">{{ p.name }}｜{{ p.status }}｜EWMA波動 {{ p.volatility_4w_by_risk_model?.EWMA==null?'—':(100*p.volatility_4w_by_risk_model.EWMA).toFixed(3)+'%' }}｜換手 {{ p.one_way_turnover==null?'—':(100*p.one_way_turnover).toFixed(2)+'%' }}</summary>
+<div v-for="(v,k) in p.volatility_4w_by_risk_model" :key="k" class="text-xs">{{ k }}｜4週波動 {{ (100*v).toFixed(3) }}%</div>
+<div v-for="(v,k) in p.net_return_proxy_4w_by_model" :key="k" class="text-xs">{{ k }}｜4週扣費預測代理 {{ (100*v).toFixed(3) }}%</div>
+<div v-if="p.weights" class="text-xs">費用代理 {{ (100*p.estimated_fee_fraction).toFixed(3) }}%<div v-for="(v,i) in p.weights" :key="i">{{ l.shadow.inputs.tickers[i] }}｜{{ (100*v).toFixed(2) }}%</div></div></details>
+</template><div v-else class="text-xs">未執行或已停用影子策略</div>
+<div class="text-xs">現有系統比較：{{ l.reference_comparison.status }}｜{{ l.reference_comparison.reason || '—' }}｜正式絕對預測 {{ l.official_expected_return.status }}</div>
+<div v-for="r in l.reference_comparison.rows" :key="r.name" class="text-xs">{{ r.name }}｜重疊原權重 {{ (100*r.matched_original_weight).toFixed(2) }}%｜{{ r.status }}<div v-for="(v,k) in r.volatility_4w_by_risk_model" :key="k">{{ k }}｜同模型4週波動 {{ (100*v).toFixed(3) }}%</div></div>
+</details>
+<details><summary>1.6.4｜Model Monitoring &amp; Drift</summary>
+<p class="text-xs">78週 vs 26週輸入分布；前瞻1週相對MSE需要26個連續成熟起點。</p>
+<div v-for="r in l.monitoring.input_distribution" :key="r.asset_id" class="text-xs">{{ r.asset_id }}｜{{ r.status }}｜均值位移 {{ r.mean_shift_sd?.toFixed(3) ?? '—' }} SD｜波動比 {{ r.volatility_ratio?.toFixed(3) ?? '—' }}</div>
+<div v-for="r in l.monitoring.prospective_forecast.models" :key="r.model" class="text-xs">{{ r.model }}｜成熟 {{ r.mature_origins }}｜{{ r.status }}｜前 {{ r.previous_relative_mse?.toFixed(4) ?? '—' }}｜後 {{ r.recent_relative_mse?.toFixed(4) ?? '—' }}</div>
+</details>
+<details open><summary>1.6.5｜Review &amp; Rollback｜{{ l.review.status }}</summary>
+<div class="text-xs">Git policy {{ l.policy.version }}｜{{ l.review.rollback.status }}｜正式路由 {{ l.review.rollback.production_route }}</div>
+<p class="text-xs">以審查過的 Git 設定停用 Shadow；目前沒有正式審批或切換權限。</p></details>
+</template></details>
 <h4>研究治理</h4>
 <div class="text-xs">核證 PIT 訓練列 {{ e.governance.historical_pit_training_rows }}｜{{ e.governance.approval_status }}｜預測權限 {{ e.governance.forecast_permission ? 'ENABLED' : 'BLOCKED' }}</div>
 <div v-for="reason in e.governance.blocking_reasons" :key="reason" class="text-xs text-amber-300">{{ reason }}</div>
