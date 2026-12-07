@@ -1,0 +1,28 @@
+name: Agent Reliability
+on:
+  pull_request:
+    paths: ['assets/js/**', 'index.html', 'scripts/benchmark_cro.py', 'tests/test_cro_*', 'tests/fixtures/cro_evaluation_v101.json', '.github/workflows/agent-reliability.yml']
+  push:
+    branches: [main]
+    paths: ['assets/js/**', 'index.html', 'scripts/benchmark_cro.py', 'tests/test_cro_*', 'tests/fixtures/cro_evaluation_v101.json', '.github/workflows/agent-reliability.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: node --check assets/js/app.bundle.js
+      - run: node tests/test_cro_reliability.mjs
+      - run: python -m unittest discover -s tests -p test_cro_evaluation.py
+      - run: python scripts/benchmark_cro.py --split all
