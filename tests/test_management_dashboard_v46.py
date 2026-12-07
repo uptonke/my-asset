@@ -302,7 +302,7 @@ class ManagementDashboardTests(unittest.TestCase):
     def test_port_executive_overview_v461(self):
         node = self.dom.find(id="portfolio-overview")
         self.assertIn("port-executive", node["class"])
-        self.assertIn("PORT UI v4.6.2", node.get_text())
+        self.assertIn("PORT UI v4.6.2.1a", node.get_text())
         self.assertIsNotNone(node.select_one(".port-version-detail"))
         self.assertEqual(node.select_one("time")[":datetime"], "performanceAttribution.generated_at")
         self.assertIn("riskTaipeiTime(performanceAttribution.generated_at)", str(node))
@@ -327,11 +327,26 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertEqual(line[":points"], "c.line")
         self.assertEqual(line["fill"], "none")
         self.assertEqual(svg.find("circle")["v-for"], "p in c.points")
-        self.assertEqual(svg.find("line", class_="port-chart-zero")[":y1"], "c.zeroY")
-        self.assertIsNotNone(svg.find("g", attrs={"v-for": "(tick,i) in c.yTicks"}))
+        y_group = svg.find("g", attrs={"v-for": "(tick,i) in c.yTicks"})
+        self.assertIsNotNone(y_group)
+        self.assertEqual(y_group.find("line")[":y1"], "tick.y")
+        self.assertEqual(y_group.find("line")[":class"],
+                         "tick.zero && c.zeroY!==null ? 'port-chart-zero' : 'port-chart-gridline'")
+        area = svg.find("path", class_="port-dd-area")
+        self.assertEqual(area["v-if"], "c.area")
+        self.assertEqual(area[":d"], "c.area")
         self.assertIsNotNone(svg.find("g", attrs={"v-for": "(tick,i) in c.xTicks"}))
-        self.assertEqual(svg.find("circle", class_="port-chart-dot")["@pointerenter"], "portChartCursor=p.index")
-        self.assertEqual(article.find("input", type="range")["@input"], "portChartCursor=Number($event.target.value)")
+        hit = svg.find("rect", class_="port-chart-hit")
+        self.assertEqual(hit["@pointermove"], "portChartHover(c,$event)")
+        self.assertEqual(hit["@click"], "portChartHover(c,$event)")
+        self.assertEqual(hit["width"], "282")
+        self.assertIsNone(article.find("input", type="range"))
+        sliders = node.find_all("input", type="range")
+        self.assertEqual(len(sliders), 1)
+        self.assertEqual(sliders[0]["id"], "port-shared-slider")
+        self.assertEqual(sliders[0]["@input"], "portChartCursor=Number($event.target.value)")
+        self.assertIsNotNone(node.find("label", attrs={"for": "port-shared-slider"}))
+        self.assertIsNotNone(template.find("div", class_="port-chart-kpi"))
         self.assertEqual(node.find("button", attrs={"v-for": "range in portChartRanges"})[":aria-pressed"], "portChartRange===range")
         # BeautifulSoup excludes TemplateString descendants from ancestor
         # get_text(); verify both labels and their actual Vue bindings directly.
@@ -347,7 +362,7 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertIn("獨立於上方私人報告期間", node.get_text())
         self.assertIn("非精確 TWR", node.get_text())
         self.assertIn("不同篩選口徑", node.get_text())
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/98-port-overview.css?v=port-v462"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/98-port-overview.css?v=port-v4621a"))
         css = (ROOT / "assets/css/98-port-overview.css").read_text(encoding="utf-8")
         self.assertIn("@media(max-width:640px)", css)
         self.assertNotIn("overflow-x:hidden", css)
@@ -366,7 +381,7 @@ class ManagementDashboardTests(unittest.TestCase):
         bundle = (ROOT / "assets/js/app.bundle.js").read_text(encoding="utf-8")
         parse = bundle[bundle.index("function navTrendParseDate("):bundle.index("function navTrendTwrIndexPoints(")]
         fmt = bundle[bundle.index("function performancePct("):bundle.index("function riskUnsignedPct(")]
-        helper = bundle[bundle.index("function portOverviewSeries("):bundle.index("const portChartRange = ref(")]
+        helper = bundle[bundle.index("function portNiceScale("):bundle.index("const portChartRange = ref(")]
         progress = bundle[bundle.index("function portChartPoint("):bundle.index("function navTrendShiftMonths(")]
         shift = bundle[bundle.index("function navTrendShiftMonths("):bundle.index("function navTrendMovingAverage(")]
         script = parse + fmt + helper + progress + shift + r"""
@@ -397,7 +412,22 @@ assert.equal(portSignedTone(1),'port-positive');
 assert.equal(portSignedTone(null),'');
 assert.equal(out.currentDrawdown,'-10.00%');
 assert.equal(out.maxDrawdown,'-10.00%');
-assert.equal(out.charts[0].yTicks.length,5);
+assert.ok(out.charts[0].yTicks.length>=3 && out.charts[0].yTicks.length<=7);
+assert.deepEqual(portNiceScale(-15.37,0,'dd').ticks,[0,-5,-10,-15,-20]);
+assert.deepEqual(portNiceScale(-4.79,12.5,'ret').ticks,[15,10,5,0,-5]);
+assert.deepEqual(portNiceScale(501335,738283,'nav').ticks,[800000,700000,600000,500000]);
+assert.ok(portNiceScale(0,0,'dd').lo<0);
+assert.equal(portNiceScale(0,0,'dd').hi,0);
+assert.equal(out.charts[1].yTicks.find(t=>t.zero).y,out.charts[1].zeroY);
+assert.equal(out.charts[2].yTicks.find(t=>t.zero).y,out.charts[2].zeroY);
+assert.ok(out.charts[2].area.startsWith('M ') && out.charts[2].area.endsWith(' Z'));
+assert.equal(out.charts[0].area,null);
+assert.equal(out.charts[1].area,null);
+assert.equal(portNearestIndex(out.charts[0],-100),0);
+assert.equal(portNearestIndex(out.charts[0],999),2);
+assert.equal(portNearestIndex(out.charts[0],out.charts[0].points[1].x+2),1);
+assert.equal(portNearestIndex({points:[]},100),null);
+assert.equal(portNearestIndex(out.charts[0],NaN),null);
 assert.equal(out.charts[0].xTicks.length,3);
 assert.equal(out.charts[2].zeroY,12);
 const laterDates=['2026-01-03','2026-04-10','2026-06-12','2026-06-26'];
@@ -421,6 +451,14 @@ assert.equal(portStatusTone('REVIEW_REQUIRED'),'port-status-review');
 assert.equal(portStatusTone('APPROVED_POLICY_RESEARCH_ONLY'),'port-status-neutral');
 assert.equal(portStatusTone('RESEARCH_ONLY'),'port-status-neutral');
 assert.equal(portStatusTone(null),'port-status-neutral');
+const portChartCursor={value:null};
+const hitTarget={getBoundingClientRect:()=>({left:100,width:282})};
+portChartHover(out.charts[0],{type:'pointermove',pointerType:'mouse',clientX:382,currentTarget:hitTarget});
+assert.equal(portChartCursor.value,2);
+portChartHover(out.charts[0],{type:'pointermove',pointerType:'touch',clientX:100,currentTarget:hitTarget});
+assert.equal(portChartCursor.value,2);
+portChartHover(out.charts[0],{type:'click',clientX:100,currentTarget:hitTarget});
+assert.equal(portChartCursor.value,0);
 """
         subprocess.run([node, "-e", script], check=True, capture_output=True, text=True)
         subprocess.run([node, "--check", str(ROOT / "assets/js/app.bundle.js")],

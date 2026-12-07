@@ -75,3 +75,21 @@
 #portfolio-overview .port-status-review {color:#e8b763!important}
 #portfolio-overview .port-status-neutral {color:#b4c0d2!important}
 @media(max-width:640px) {#app.terminal-bbg #portfolio-overview.port-executive {padding:10px} #portfolio-overview .port-chart-range button {min-height:40px} #portfolio-overview .port-point-slider {height:36px}}
+
+/* PORT v4.6.2.1a — aligned chart headers, one shared observation control. */
+#app.terminal-bbg #portfolio-overview .port-chart h4 {margin:0!important;min-height:20px;line-height:20px}
+#app.terminal-bbg #portfolio-overview .port-chart-kpi {display:flex;align-items:center;min-height:48px;box-sizing:border-box;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+#app.terminal-bbg #portfolio-overview :is(.port-dd-kpis,.port-chart-latest) {width:100%;min-width:0;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important}
+#app.terminal-bbg #portfolio-overview .port-chart-latest {display:flex;flex-direction:column;gap:3px}
+#app.terminal-bbg #portfolio-overview .port-dd-kpis>div {min-width:0}
+#app.terminal-bbg #portfolio-overview .port-chart-kpi strong {font-size:21px;line-height:1.25}
+#portfolio-overview .port-chart-hit {fill:transparent;pointer-events:all;cursor:crosshair;touch-action:pan-y}
+#portfolio-overview .port-dd-area {fill:#4ade80;fill-opacity:.09;stroke:none;pointer-events:none}
+#portfolio-overview .port-chart-dot {stroke:none;pointer-events:none}
+#portfolio-overview .port-chart-zero {stroke-width:1;stroke:#64748b}
+#portfolio-overview .port-shared-timeline {display:grid;gap:3px;padding:8px 12px;border:1px solid #293548;border-radius:8px;min-width:0}
+#portfolio-overview :is(.port-timeline-head,.port-timeline-ends) {display:flex;align-items:center;justify-content:space-between;gap:8px}
+#portfolio-overview .port-timeline-head {font-size:12px;color:#cdd8e7}
+#portfolio-overview .port-timeline-head strong {font-variant-numeric:tabular-nums}
+#portfolio-overview .port-shared-timeline .port-point-slider {margin:0}
+@media(max-width:640px) {#portfolio-overview .port-chart-kpi {min-height:48px} #portfolio-overview .port-shared-timeline .port-point-slider {height:36px}}

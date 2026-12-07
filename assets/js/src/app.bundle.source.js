@@ -7668,6 +7668,22 @@ chartCML.data.datasets = [
         }
 
         // PORT v4.6.1: presentation-only geometry from existing recorded history.
+        // Chart display scale only; no changes to observations or Dietz calculations.
+        function portNiceScale(min,max,key) {
+            const flatPad=Math.max(Math.abs(max)*.01,key==='nav'?1:.1);
+            const low=min===max?min-flatPad:min;
+            const high=min===max&&key!=='dd'?max+flatPad:max;
+            const raw=(high-low)/4;
+            const power=10**Math.floor(Math.log10(raw));
+            const step=([1,2,2.5,5,10].find(n=>n*power>=raw*(1-1e-12))||10)*power;
+            const first=Math.floor(low/step+1e-10);
+            const last=Math.ceil(high/step-1e-10);
+            const ticks=Array.from({length:last-first+1},(_,i)=>{
+                const n=last-i;
+                return n===0?0:Number((n*step).toPrecision(14));
+            });
+            return {lo:ticks[ticks.length-1],hi:ticks[0],step,ticks};
+        }
         function portOverviewSeries(rawRows, indexPoints, range='ALL') {
             const finite = x => typeof x === 'number' && Number.isFinite(x);
             const seen = new Set();
@@ -7706,35 +7722,34 @@ chartCML.data.datasets = [
                 const vals = source.map(p=>p[key]);
                 if (!vals.length) return {key,label,count:0};
                 const min = Math.min(...vals, ...(zero?[0]:[])), max = Math.max(...vals, ...(zero?[0]:[]));
-                // Padding for flat series; drawdown retains its zero upper bound.
-                const flatPad = Math.max(Math.abs(max)*.01, key==='nav'?1:.1);
-                const lo = min===max ? min-flatPad : min;
-                const hi = min===max && key!=='dd' ? max+flatPad : max;
+                const {lo,hi,step,ticks} = portNiceScale(min,max,key);
                 const from = source[0].ts, to = source[source.length-1].ts;
                 const left=68,right=350,top=12,bottom=123;
                 const xAt = ts => from===to ? (left+right)/2 : left+(right-left)*(ts-from)/(to-from);
                 const yAt = v => top+(bottom-top)*(hi-v)/(hi-lo);
                 const axisFormat = v => {
-                    if(key!=='nav') return (Math.abs(v)<1e-10?0:v).toFixed(2)+'%';
+                    if(key!=='nav') {
+                        const digits=Math.max(0,Math.min(12,Math.ceil(-Math.log10(step))+1));
+                        return Number(v.toFixed(digits)).toString()+'%';
+                    }
                     const magnitude=Math.max(Math.abs(lo),Math.abs(hi));
                     const unit=magnitude>=1e6?1e6:magnitude>=1e3?1e3:1;
                     const suffix=unit===1e6?'m':unit===1e3?'k':'';
-                    const digits=Math.max(0,Math.min(6,Math.ceil(-Math.log10((hi-lo)/4/unit))+1));
-                    return (v/unit).toFixed(digits)+suffix;
+                    const digits=Math.max(0,Math.min(12,Math.ceil(-Math.log10(step/unit))+1));
+                    return Number((v/unit).toFixed(digits)).toString()+suffix;
                 };
                 const xy = source.map((p,i)=>({
                     x:xAt(p.ts), y:yAt(p[key]), date:day(p.ts), value:format(p[key]), index:i
                 }));
-                const yTicks=Array.from({length:5},(_,i)=>{
-                    const v=hi-(hi-lo)*i/4;
-                    return {y:yAt(v),label:axisFormat(v)};
-                });
+                const yTicks=ticks.map(v=>({y:yAt(v),label:axisFormat(v),zero:v===0}));
                 const tickTs=from===to?[from]:Array.from({length:3},(_,i)=>from+(to-from)*i/2);
                 const xTicks=tickTs.map((ts,i)=>({x:xAt(ts),label:day(ts),anchor:tickTs.length===1?'middle':i===0?'start':i===tickTs.length-1?'end':'middle'}));
+                const line=xy.map(p=>p.x.toFixed(2)+','+p.y.toFixed(2)).join(' ');
+                const area=key==='dd'&&xy.length>1
+                    ? 'M '+xy[0].x+','+yAt(0)+' L '+line.replaceAll(' ',' L ')+' L '+xy[xy.length-1].x+','+yAt(0)+' Z' : null;
                 return {key,label,count:source.length,from:xy[0].date,to:xy[xy.length-1].date,
                     latest:xy[xy.length-1].value, min:format(min),max:format(max),
-                    zeroY:zero?yAt(0):null,yTicks,xTicks,
-                    line:xy.map(p=>p.x.toFixed(2)+','+p.y.toFixed(2)).join(' '), points:xy};
+                    zeroY:zero?yAt(0):null,yTicks,xTicks,area,line,points:xy};
             };
             const money = x => 'NT$ '+x.toLocaleString('zh-TW',{maximumFractionDigits:0});
             return {rejected, linkedAvailable:valid, requestedFrom:cutoff===null?null:day(cutoff),
@@ -7758,6 +7773,23 @@ chartCML.data.datasets = [
             if (!chart?.points?.length) return null;
             const i=Number.isInteger(index)?Math.max(0,Math.min(index,chart.points.length-1)):chart.points.length-1;
             return chart.points[i];
+        }
+        function portNearestIndex(chart,x) {
+            if (!chart?.points?.length || !Number.isFinite(x)) return null;
+            let best=chart.points[0], distance=Math.abs(best.x-x);
+            for (const point of chart.points) {
+                const d=Math.abs(point.x-x);
+                if(d<distance){best=point;distance=d;}
+            }
+            return best.index;
+        }
+        function portChartHover(chart,event) {
+            if(event.type==='pointermove' && event.pointerType==='touch') return;
+            const rect=event.currentTarget?.getBoundingClientRect();
+            if(!rect || rect.width<=0 || !Number.isFinite(event.clientX)) return;
+            const x=68+282*Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width));
+            const i=portNearestIndex(chart,x);
+            if(i!==null) portChartCursor.value=i;
         }
         function portStatusTone(status) {
             if (['REVIEW_REQUIRED','DEVIATION_REVIEW','INSUFFICIENT_SAMPLE','PARTIAL','PARTIAL_RESEARCH_ONLY'].includes(status)) return 'port-status-review';
@@ -8459,7 +8491,7 @@ chartCML.data.datasets = [
             isAuthenticating, handleLogin, handleLogout, checkAuth, fireProgress,
             updateCharts, addFireTarget, macroRegime, enableBlackSwan, mcRisk, blViews, mcAvailableAssets, addBlView, enableInflation,
             generateAutoViews, runMonteCarlo, stressTestResults,
-            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, econSelectedAsset, econDiagnosticLag, econForecastChart, econDisplayReport, econDetailBusy, econDetailError, loadEconometricsDetail, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portStatusTone,
+            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, econSelectedAsset, econDiagnosticLag, econForecastChart, econDisplayReport, econDetailBusy, econDetailError, loadEconometricsDetail, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
             syncHoldingsHeaderScroll,
             croInsight, isCroThinking, liquidityBufferRatio, bufferPresets, applyLiquidityBuffer, nudgeLiquidityBuffer, commitTerminalSetting, generateQuantInsight, chaosMeta,
             xrayStats, rebalanceMonitor, tailStatsLite, alphaRegressionStats, syntheticRiskMeta, optimizerDependencyStatus, optimizerDependencyPackages, optimizerSandboxOutput, optimizerSandboxError, optimizerSandboxPortfolios, optimizerSandboxBestByES, optimizerSandboxSkfolioWeights, optimizerSandboxCvarWeights, optimizerIntegratedComparison, loadOptimizerSandboxOutput, riskfolioSandboxOutput, riskfolioSandboxError, riskfolioSandboxPortfolios, loadRiskfolioSandboxOutput, optimizerComparisonBasis, optimizerPhase3Report, optimizerPhase3Rows, optimizerPhase2Rows, optimizerPhase2Best, unifiedOptimizerComparison, unifiedOptimizerBestByES, riskfolioMinVarWeights, riskfolioCvarWeights, selectedOptimizerBufferCandidateKey, optimizerBufferCandidateSummaries, selectedOptimizerBufferCandidate, selectedOptimizerBufferRows, optimizerBufferActionSummary, setOptimizerBufferCandidate, optimizerConstraintRules, optimizerConstraintPolicySummaries, selectedOptimizerConstraintPolicy, selectedOptimizerConstraintRows, selectedOptimizerConstraintIssues, optimizerRobustnessOutput, optimizerRobustnessError, optimizerRobustnessWindows, optimizerRobustnessMethods, optimizerMostStableMethod, optimizerUnstableMethods, loadOptimizerRobustnessOutput, optimizerStressOutput, optimizerStressError, optimizerStressScenarios, optimizerStressRows, optimizerStressWorstRows, optimizerStressBestWorst, optimizerStressMostFragile, selectedStressScenarioKey, selectedStressScenario, selectedStressScenarioRows, setStressScenario, loadOptimizerStressOutput, humanApprovalLayer, humanApprovalLayerError, humanApprovalTickets, humanApprovalSummary, humanApprovalVisibleTickets, loadHumanApprovalLayer, actionAuditTrail, actionAuditTrailError, actionAuditSummary, actionAuditEvents, loadActionAuditTrail, regimeAwareOptimizer, regimeAwareError, regimeAwareSummary, regimeAwareRegime, regimeAwareActivePolicy, regimeAwareCovariancePolicy, regimeAwareDrafts, regimeAwareVisibleDrafts, loadRegimeAwareOptimizer, blackLittermanSandbox, blackLittermanError, blackLittermanSummary, blackLittermanViewEngine, blackLittermanViews, blackLittermanPosteriorCandidates, loadBlackLittermanSandbox, expectedReturnModel, expectedReturnError, expectedReturnSummary, expectedReturnPolicy, expectedReturnBucketPriors, expectedReturnAssetPriors, expectedReturnVisibleBuckets, expectedReturnVisibleAssets, loadExpectedReturnModel, walkForwardBacktest, walkForwardError, walkForwardSummary, walkForwardAggregate, walkForwardVisibleRows, loadWalkForwardBacktest, modelGovernanceDashboard, modelGovernanceError, modelGovernanceSummary, modelGovernanceRegistry, modelGovernanceFlags, modelGovernanceVisibleRegistry, modelGovernanceVisibleFlags, loadModelGovernanceDashboard, forecastFeatureStore, forecastFeatureError, forecastFeatureSummary, forecastFeatureSample, forecastFeatureRows, forecastFeatureVisibleRows, loadForecastFeatureStore, alphaResearchSandbox, alphaResearchError, alphaResearchSummary, alphaResearchPolicy, alphaResearchRows, alphaResearchVisibleRows, loadAlphaResearchSandbox, rebalanceCandidateRanking, rebalanceRankingError, rebalanceRankingSummary, rebalanceRankingPolicy, rebalanceRankingRows, rebalanceRankingVisibleRows, loadRebalanceCandidateRanking, alphaValidationGate, alphaValidationError, alphaValidationSummary, alphaValidationGates, alphaValidationVisibleGates, loadAlphaValidationGate, manualRebalanceProposal, manualProposalError, manualProposalSummary, manualProposalRows, manualProposalVisibleRows, loadManualRebalanceProposal, executionReadyDraft, executionDraftError, executionDraftSummary, executionDraftRows, executionDraftVisibleRows, loadExecutionReadyDraft, formalDraftPassConditions, formalDraftPassError, formalDraftPassSummary, loadFormalDraftPassConditions, tradingConstraintsSnapshot, tradingConstraintsError, tradingConstraintsSummary, tradingConstraintsRows, tradingConstraintsVisibleRows, loadTradingConstraintsSnapshot, paperTradeTracker, paperTradeError, paperTradeSummary, paperTradeRows, paperTradeVisibleRows, loadPaperTradeTracker, tradeSizingDiagnostics, tradeSizingDiagnosticsError, tradeSizingDiagnosticsSummary, tradeSizingDiagnosticsIssues, tradeSizingDiagnosticsVisibleIssues, tradeSizingDiagnosticsNextActions, loadTradeSizingDiagnostics, manualApprovalConsole, manualApprovalConsoleError, manualApprovalConsoleLoading, manualApprovalConsoleLastLoadedAt, manualApprovalConsoleReloadMessage, manualApprovalConsoleSummary, manualApprovalMissingInputs, loadManualApprovalConsole, paperTradePerformanceEvaluator, paperTradePerformanceError, paperTradePerformanceLoading, paperTradePerformanceLastLoadedAt, paperTradePerformanceReloadMessage, paperTradePerformanceSummary, paperTradePerformanceRows, paperTradePerformanceVisibleRows, loadPaperTradePerformanceEvaluator, tradeTicketExplainability, tradeTicketExplainabilityError, tradeTicketExplainabilityLoading, tradeTicketExplainabilityLastLoadedAt, tradeTicketExplainabilityReloadMessage, tradeTicketExplainabilitySummary, tradeTicketExplainabilityRows, tradeTicketExplainabilityVisibleRows, loadTradeTicketExplainability, nativeTargetThesis, nativeTargetThesisError, nativeTargetThesisSummary, nativeTargetThesisRows, nativeTargetThesisVisibleRows, nativeTargetThesisAgreementCounts, loadNativeTargetThesis, delegatedTargetWeightDraft, delegatedTargetWeightDraftError, delegatedTargetWeightDraftSummary, delegatedTargetRows, delegatedTargetVisibleRows, delegatedDraftLines, delegatedDraftVisibleLines, delegatedDraftWarnings, delegatedDraftVisibleWarnings, loadDelegatedTargetWeightDraft, dailyQuantReference, dailyQuantReferenceError, dailyQuantReferenceSummary, loadDailyQuantReference, delegatedDraftMonteCarloCheck, delegatedDraftMonteCarloCheckError, delegatedDraftMonteCarloSummary, delegatedDraftMonteCarloChecks, delegatedDraftMonteCarloVisibleChecks, delegatedDraftMonteCarloRiskNotes, delegatedDraftMonteCarloVisibleRiskNotes, loadDelegatedDraftMonteCarloCheck, humanConfirmedTradeTicket, humanConfirmedTradeTicketError, humanConfirmedTradeTicketSummary, humanConfirmedTicketRows, humanConfirmedTicketVisibleRows, humanConfirmedTicketBlockers, humanConfirmedTicketVisibleBlockers, loadHumanConfirmedTradeTicket, optimizerDataReloading, optimizerDataLastLoadedAt, optimizerDataReloadMessage, reloadAllOptimizerData, formalRebalanceDraftGate, formalDraftGateError, formalDraftGateSummary, formalDraftRows, formalDraftVisibleRows, loadFormalRebalanceDraftGate, manualTradeTicket, manualTradeTicketError, manualTradeTicketSummary, manualTradeTicketRows, manualTradeTicketVisibleRows, loadManualTradeTicket, approvalBadgeClass, machineReviewLabel, machineReviewReason, machineReviewBadgeClass, zhText, zhList, zhBool, selectedOptimizerExplainKey, optimizerExplainabilityCandidates, selectedOptimizerExplainability, setOptimizerExplainCandidate, allocationGovernance, decisionCenter, cashBalance, totalPortfolioNav, cashBalance, totalPortfolioNav, isCashNegative, isCashTooHigh, isCashAlert

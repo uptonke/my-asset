@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="assets/css/95-research-workspace.css?v=management-v46">
 <link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=readable-dashboard-2">
 <link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-workspace-2">
-<link rel="stylesheet" href="assets/css/98-port-overview.css?v=port-v462">
+<link rel="stylesheet" href="assets/css/98-port-overview.css?v=port-v4621a">
 <link rel="icon" href="data:,">
 </head>
 <body class="min-h-screen flex flex-col text-sm bg-[#0f172a]">
@@ -188,7 +188,7 @@
                     <button type="button" @click="goToTab('ledger')"><i class="fas fa-book" aria-hidden="true"></i> 交易流水帳 <span>記帳與核對</span></button>
                 </section>
                 <section id="portfolio-overview" class="management-overview research-overview port-executive" aria-label="投資管理總覽">
-    <div class="management-title"><div><h2>歷史績效與風險</h2><p>私人報告 · 不與上方即時估值混用</p></div><span class="management-version">PORT UI v4.6.2</span></div>
+    <div class="management-title"><div><h2>歷史績效與風險</h2><p>私人報告 · 不與上方即時估值混用</p></div><span class="management-version">PORT UI v4.6.2.1a</span></div>
     <div class="management-source port-report-source">
         <span>私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong></span>
         <span v-if="performanceAttribution">生成 <time :datetime="performanceAttribution.generated_at" :title="performanceAttribution.generated_at">{{ riskTaipeiTime(performanceAttribution.generated_at) }}</time></span>
@@ -224,22 +224,31 @@
             <article v-for="c in portOverviewHistory.charts" :key="c.key" class="port-chart" :class="'port-chart-'+c.key">
                 <h4>{{ c.label }}</h4>
                 <template v-if="c.count">
-                    <div v-if="c.key==='dd'" class="port-dd-kpis"><div><small>目前回撤</small><strong>{{ portOverviewHistory.currentDrawdown }}</strong></div><div><small>最大回撤 · 全歷史</small><strong>{{ portOverviewHistory.maxDrawdown }}</strong></div></div>
-                    <strong v-else>{{ c.latest }}</strong>
+                    <div class="port-chart-kpi">
+                        <div v-if="c.key==='dd'" class="port-dd-kpis"><div><small>目前回撤</small><strong>{{ portOverviewHistory.currentDrawdown }}</strong></div><div><small>最大回撤 · 全歷史</small><strong>{{ portOverviewHistory.maxDrawdown }}</strong></div></div>
+                        <div v-else class="port-chart-latest"><small>最新觀測</small><strong>{{ c.latest }}</strong></div>
+                    </div>
                     <small>{{ c.from }} ～ {{ c.to }} · {{ c.count }} 筆</small>
                     <svg viewBox="0 0 360 150" role="img" :aria-label="c.label+'，'+c.from+' 至 '+c.to+'，末值 '+c.latest">
-                        <line v-if="c.zeroY!==null" x1="68" x2="350" :y1="c.zeroY" :y2="c.zeroY" class="port-chart-zero"></line>
-                        <g v-for="(tick,i) in c.yTicks" :key="'y'+i"><line x1="68" x2="350" :y1="tick.y" :y2="tick.y" class="port-chart-gridline"></line><text x="62" :y="tick.y+3" text-anchor="end" class="port-axis-text">{{ tick.label }}</text></g>
+                        <g v-for="(tick,i) in c.yTicks" :key="'y'+i"><line x1="68" x2="350" :y1="tick.y" :y2="tick.y" :class="tick.zero &amp;&amp; c.zeroY!==null ? 'port-chart-zero' : 'port-chart-gridline'"></line><text x="62" :y="tick.y+3" text-anchor="end" class="port-axis-text">{{ tick.label }}</text></g>
                         <g v-for="(tick,i) in c.xTicks" :key="'x'+i"><line :x1="tick.x" :x2="tick.x" y1="123" y2="127" class="port-chart-gridline"></line><text :x="tick.x" y="141" :text-anchor="tick.anchor" class="port-axis-text">{{ tick.label }}</text></g>
+                        <path v-if="c.area" :d="c.area" class="port-dd-area"></path>
                         <polyline :points="c.line" fill="none" class="port-chart-line"></polyline>
-                        <circle v-for="p in c.points" :key="p.date" :cx="p.x" :cy="p.y" r="2" class="port-chart-dot" @pointerenter="portChartCursor=p.index" @click="portChartCursor=p.index"><title>{{ p.date }} · {{ p.value }}</title></circle>
+                        <circle v-for="p in c.points" :key="p.date" :cx="p.x" :cy="p.y" r="2" class="port-chart-dot"><title>{{ p.date }} · {{ p.value }}</title></circle>
                         <g v-if="portChartPoint(c,portChartCursor)" class="port-crosshair"><line :x1="portChartPoint(c,portChartCursor).x" :x2="portChartPoint(c,portChartCursor).x" y1="12" y2="123"></line><circle :cx="portChartPoint(c,portChartCursor).x" :cy="portChartPoint(c,portChartCursor).y" r="3.5"></circle></g>
+                        <rect x="68" y="12" width="282" height="111" class="port-chart-hit" @pointermove="portChartHover(c,$event)" @click="portChartHover(c,$event)"></rect>
                     </svg>
                     <div class="port-point-readout" v-if="portChartPoint(c,portChartCursor)"><span>{{ portChartPoint(c,portChartCursor).date }}</span><strong>{{ portChartPoint(c,portChartCursor).value }}</strong></div>
-                    <input v-if="c.count>1" class="port-point-slider" type="range" min="0" :max="c.count-1" step="1" :value="portChartPoint(c,portChartCursor).index" :aria-label="c.label+'觀測日期'" :aria-valuetext="portChartPoint(c,portChartCursor).date+' '+portChartPoint(c,portChartCursor).value" @input="portChartCursor=Number($event.target.value)">
+
                 </template>
                 <p v-else class="port-empty">無有效曲線／樣本不足</p>
             </article>
+        </div>
+        <div v-if="portOverviewHistory.charts[0].count" class="port-shared-timeline">
+            <div class="port-timeline-head"><label for="port-shared-slider">共用觀測日期</label><strong>{{ portChartPoint(portOverviewHistory.charts[0],portChartCursor).date }}</strong></div>
+            <input id="port-shared-slider" class="port-point-slider" type="range" min="0" :max="portOverviewHistory.charts[0].count-1" step="1" :disabled="portOverviewHistory.charts[0].count===1" :value="portChartPoint(portOverviewHistory.charts[0],portChartCursor).index" :aria-valuetext="portChartPoint(portOverviewHistory.charts[0],portChartCursor).date" @input="portChartCursor=Number($event.target.value)">
+            <div class="port-timeline-ends"><small>{{ portOverviewHistory.charts[0].from }}</small><small>{{ portOverviewHistory.charts[0].to }}</small></div>
+            <small>滑桿按觀測筆數移動；圖表按真實日期間距繪製。</small>
         </div>
         <p class="port-note">原始 NAV 含入出金；累積報酬自首筆有效歷史起算（Modified Dietz 連結，非精確 TWR）。切換圖表期間只裁切顯示，不重設報酬起點或回撤高點；最大回撤為全歷史最深觀測回撤。線段非逐日估值；私人報告未核證此帳本曲線。</p>
     </section>
@@ -9137,7 +9146,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port462"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
