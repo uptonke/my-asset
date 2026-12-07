@@ -223,5 +223,50 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertEqual(self.dom.find("input",attrs={"v-model":"policyDraft.effective"})[":min"],"policyMinDate")
         self.assertIn("policyDisplayStatus", str(self.dom.find(id="portfolio-overview")))
 
+    def test_risk_workspace_summary_and_research_navigation(self):
+        risk = self.dom.find(id="research-risk")
+        ids = [n.get("id") for n in risk.find_all("details", recursive=False)]
+        self.assertEqual(ids, ["risk-contribution", "risk-active", "risk-stress", "risk-fx", "financial-econometrics-v11"])
+        overview = risk.select_one(".risk-overview")
+        self.assertIsNotNone(overview)
+        self.assertEqual(len(overview.select(".risk-kpi")), 4)
+        self.assertIn("risk_windows?.['52']", str(overview))
+        self.assertIn("['approved','illustrative']", str(overview))
+        self.assertIn("active_risk_attribution?.[name]?.full", str(overview))
+        self.assertIn("不自動替換窗口", overview.get_text())
+        for link in overview.select(".risk-shortcuts a"):
+            target = link["href"][1:]
+            self.assertEqual(len(risk.find_all(id=target)), 1)
+            self.assertIn("open=true", link["@click.prevent"])
+        econ = risk.find(id="financial-econometrics-v11")
+        self.assertFalse(econ.has_attr("open"))
+        self.assertEqual(econ["@toggle"], "loadEconometricsDetail($event)")
+        groups = econ.select(".risk-research-group")
+        self.assertEqual([g["id"] for g in groups], [
+            "risk-econ-forward", "risk-econ-data", "risk-econ-diagnostics",
+            "risk-econ-volatility", "risk-econ-panel", "risk-econ-oos", "risk-econ-governance"])
+        self.assertTrue(all(not g.has_attr("open") for g in groups))
+        for module, parent in {
+            "econ-prospective":"risk-econ-forward","econ-prospective-economic":"risk-econ-forward",
+            "econ-lifecycle":"risk-econ-forward","econ-extended-history":"risk-econ-data",
+            "econ-daily-nav":"risk-econ-data","econ-calendar-validation":"risk-econ-data",
+            "econ-time-series-models":"risk-econ-diagnostics","econ-model-validation-dashboard":"risk-econ-diagnostics",
+            "econ-rolling-cov":"risk-econ-volatility","econ-covariance-failures":"risk-econ-volatility",
+            "econ-hybrid-cov":"risk-econ-volatility","econ-fama-macbeth":"risk-econ-panel",
+            "econ-overlap-regression":"risk-econ-panel","econ-beta-revalidation":"risk-econ-oos",
+            "econ-cost-sort":"risk-econ-oos",
+        }.items():
+            node = econ.find(id=module)
+            self.assertIsNotNone(node, module)
+            self.assertEqual(node.find_parent("details", class_="risk-research-group")["id"], parent)
+        self.assertIn('v-model="econSelectedAsset"', str(econ))
+        self.assertIn('v-model.number="econDiagnosticLag"', str(econ))
+        self.assertIn("參考樣本晚於研究週", econ.get_text())
+        self.assertIsNotNone(econ.select_one("#econ-lifecycle .risk-data-table"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/97-risk-workspace.css?v=risk-workspace-1"))
+        css = (ROOT / "assets/css/97-risk-workspace.css").read_text(encoding="utf-8")
+        self.assertIn("@media(max-width:600px)", css)
+        self.assertNotIn("overflow-x:hidden", css)
+
 if __name__ == "__main__":
     unittest.main()
