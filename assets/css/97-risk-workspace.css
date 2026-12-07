@@ -65,3 +65,36 @@
  #research-risk .risk-econ-toolbar>label {flex-basis:100%}
  #research-risk .risk-research-group-body {padding:7px!important}
 }
+
+/* Risk polish: independent compact benchmark cards and signed contribution bars. */
+#research-risk .risk-baselines {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#research-risk .risk-baseline {grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:start}
+#research-risk .risk-baseline-label {grid-column:1/-1;border-bottom:1px solid var(--terminal-border,#293548);padding-bottom:7px}
+#research-risk .risk-contribution-chart {display:grid;gap:6px;background:#0e1625;border:1px solid var(--terminal-border,#293548);border-radius:7px;padding:12px;margin:10px 0}
+#research-risk .risk-chart-head {display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px}
+#research-risk .risk-chart-head h5 {font-size:14px!important;font-weight:650;color:var(--terminal-text,#e8edf5);margin:0}
+#research-risk .risk-chart-head p,#research-risk .risk-chart-note {font-size:11px!important;color:var(--terminal-muted,#a0aec0);line-height:1.6;margin:3px 0}
+#research-risk .risk-chart-legend {display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:11px!important}
+#research-risk .risk-chart-legend span {display:flex;gap:5px;align-items:center}
+#research-risk .risk-chart-legend i {width:12px;height:7px;display:inline-block;border-radius:2px}
+#research-risk .risk-weight-color {background:#7894b6}
+#research-risk .risk-share-color {background:#d9ad57}
+#research-risk .risk-chart-fill.risk-chart-negative {background:#bda8dc}
+#research-risk .risk-chart-scale {display:flex;justify-content:space-between;margin-left:calc(104px + 8px);margin-right:calc(72px + 8px);color:var(--terminal-muted,#a0aec0);font-size:10px!important;line-height:1.3;font-variant-numeric:tabular-nums}
+#research-risk .risk-chart-row {display:grid;grid-template-columns:104px minmax(0,1fr) 72px;gap:8px;align-items:center;min-width:0;padding:4px 0;border-bottom:1px solid var(--terminal-border,#293548)}
+#research-risk .risk-chart-asset {font-size:12px!important;overflow-wrap:anywhere;font-weight:600;color:var(--terminal-text,#e8edf5)}
+#research-risk .risk-chart-bars,#research-risk .risk-chart-values {display:grid;gap:3px;min-width:0}
+#research-risk .risk-chart-track {position:relative;height:14px;background:#1c293c;border-radius:2px;min-width:0;overflow:hidden}
+#research-risk .risk-chart-zero {position:absolute;top:0;bottom:0;width:1px;background:#d4dfed;opacity:.7;z-index:2;transform:translateX(-.5px)}
+#research-risk .risk-chart-fill {position:absolute;top:2px;bottom:2px;border-radius:1px}
+#research-risk .risk-chart-values {text-align:right;font-size:11px!important;line-height:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#research-risk .risk-chart-values span:first-child {color:#b0c4df}
+#research-risk .risk-chart-values span:last-child {color:#e8c989}
+@media(max-width:760px) {
+ #research-risk .risk-baselines {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:480px) {
+ #research-risk .risk-contribution-chart {padding:8px}
+ #research-risk .risk-chart-row {grid-template-columns:70px minmax(0,1fr) 65px;gap:5px}
+ #research-risk .risk-chart-scale {margin-left:75px;margin-right:70px}
+}
