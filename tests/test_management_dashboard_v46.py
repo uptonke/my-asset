@@ -206,6 +206,21 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertNotIn("overflow-x:hidden", containment)
         self.assertNotIn("overflow-x:clip", containment)
 
+    def test_aloc_workspace_v463(self):
+        node = self.dom.find(id="research-allocation")
+        overview = node.find("div", class_="ws-overview")
+        self.assertIsNotNone(overview)
+        self.assertEqual(overview.find("span", class_="ws-version").string, "UI v4.6.3")
+        self.assertEqual(len(overview.find_all("div", class_="ws-card")), 4)
+        row = overview.find("tr", attrs={"v-for": "r in (p.rows || [])"})
+        self.assertIsNotNone(row)
+        self.assertIn("p.active_policy ? riskUnsignedPct(r.target_pct)", str(row))
+        self.assertIn("riskUnsignedPct(r.risk_share_pct)", str(row))
+        self.assertIsNotNone(node.find(id="aloc-policy-monitor"))
+        self.assertIsNotNone(node.find(id="aloc-oos"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-aloc-workspace.css?v=aloc-v463"))
+        self.assertIsNotNone(node.find("p", class_="ws-editor-guide"))
+
     def test_policy_console_is_independent_of_report(self):
         console = self.dom.find(id="policy-console-v47")
         self.assertIsNotNone(console)

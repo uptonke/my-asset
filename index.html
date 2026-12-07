@@ -26,6 +26,7 @@
     <link rel="stylesheet" href="assets/css/70-terminal-design-system.css?v=terminal-ds-1">
 <link rel="stylesheet" href="assets/css/90-typography.css?v=typography-2">
 <link rel="stylesheet" href="assets/css/95-research-workspace.css?v=management-v46">
+<link rel="stylesheet" href="assets/css/99-aloc-workspace.css?v=aloc-v463">
 <link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=readable-dashboard-2">
 <link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-workspace-2">
 <link rel="stylesheet" href="assets/css/98-port-overview.css?v=port-v4621a">
@@ -2324,8 +2325,14 @@
                         <section id="research-allocation" v-show="currentTab === 'allocation-policy'" class="terminal-page research-group management-group terminal-research-page" aria-label="配置與政策">
                             <div class="research-group-head management-group-head"><div><h3>配置與政策</h3><span>Allocation · 實際曝險、政策限制與研究策略</span></div><button type="button" class="management-back" @click="goToTab('summary')">返回總覽</button></div>
 
-                            <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ performanceAttribution?.generated_at || '—' }}</div>
-                            <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
+                            <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 {{ riskTaipeiTime(performanceAttribution?.generated_at) }}</div>
+                            <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div><div class="ws-overview" aria-label="ALOC · 政策與配置摘要"><div class="ws-head"><div><h3>ALOC · 政策與配置摘要</h3><p>已發布私人報告；與下方伺服器政策編輯器的即時版本分開。</p></div><span class="ws-version">UI v4.6.3</span></div><div class="ws-grid ws-two"><div class="ws-card"><span>基準政策 BENCH</span><strong>{{ policyDisplayStatus(performanceAttribution?.benchmark_governance) }}</strong><small>{{ performanceAttribution?.benchmark_governance?.status || '—' }}</small></div><div class="ws-card"><span>配置政策 ALOC</span><strong>{{ policyDisplayStatus(performanceAttribution?.portfolio_policy_monitoring) }}</strong><small>{{ performanceAttribution?.portfolio_policy_monitoring?.status || '—' }}</small></div><div class="ws-card"><span>單向目標距離</span><strong>{{ performanceAttribution?.portfolio_policy_monitoring?.active_policy ? riskUnsignedPct(performanceAttribution?.portfolio_policy_monitoring?.one_way_target_distance_pct) : '—' }}</strong><small>與批准配置目標比較</small></div><div class="ws-card"><span>估值與曝險</span><strong :class="portStatusTone(performanceAttribution?.portfolio_policy_monitoring?.exposure_status)">{{ performanceAttribution?.portfolio_policy_monitoring?.exposure_status || '—' }}</strong><small>NAV 差 {{ performancePct(performanceAttribution?.portfolio_policy_monitoring?.nav_gap_pct) }} · 後續交易 {{ performanceAttribution?.portfolio_policy_monitoring?.later_ledger_events ?? '—' }} 筆</small></div></div><div v-if="performanceAttribution?.portfolio_policy_monitoring" class="ws-block"><h4>實際資本配置 · 政策目標 · 52週 Euler 風險</h4><small>估值 {{ performanceAttribution?.portfolio_policy_monitoring?.basis || '—' }} · 截至 {{ performanceAttribution?.portfolio_policy_monitoring?.as_of || '—' }} · 風險樣本 {{ performanceAttribution?.portfolio_policy_monitoring?.risk_sample?.observations ?? '—' }} 週</small>
+<template v-for="p in [performanceAttribution?.portfolio_policy_monitoring]" :key="'policy-monitor'"><p v-if="!p.active_policy" class="ws-note">尚無適用的批准配置政策；不顯示研究權重為正式目標，不判定超配違規。</p>
+<p v-if="!p.rows?.length" class="ws-empty">無有效資產配置資料</p>
+<div v-else class="ws-scroll"><table class="ws-table"><thead><tr><th>資產類別</th><th>實際資本 %</th><th>批准目標 %</th><th>Euler 風險 %</th><th>偏離 pp</th><th>政策範圍／狀態</th></tr></thead><tbody>
+<tr v-for="r in (p.rows || [])" :key="r.bucket"><td>{{ zhText(r.bucket) }}</td><td>{{ riskUnsignedPct(r.actual_pct) }}<div v-if="Number.isFinite(r.actual_pct)" class="ws-bar" aria-hidden="true"><i :style="{left:(50+Math.min(0,r.actual_pct)/Math.max(100,...(p.rows || []).flatMap(r=>[r.actual_pct,p.active_policy?r.target_pct:null,r.risk_share_pct]).filter(Number.isFinite).map(Math.abs))*50)+'%',width:Math.abs(r.actual_pct)/Math.max(100,...(p.rows || []).flatMap(r=>[r.actual_pct,p.active_policy?r.target_pct:null,r.risk_share_pct]).filter(Number.isFinite).map(Math.abs))*50+'%'}"></i></div></td><td>{{ p.active_policy ? riskUnsignedPct(r.target_pct) : '—' }}<div v-if="Number.isFinite(p.active_policy ? r.target_pct : null)" class="ws-bar" aria-hidden="true"><i class="ws-gold" :style="{left:(50+Math.min(0,(p.active_policy ? r.target_pct : null))/Math.max(100,...(p.rows || []).flatMap(r=>[r.actual_pct,p.active_policy?r.target_pct:null,r.risk_share_pct]).filter(Number.isFinite).map(Math.abs))*50)+'%',width:Math.abs((p.active_policy ? r.target_pct : null))/Math.max(100,...(p.rows || []).flatMap(r=>[r.actual_pct,p.active_policy?r.target_pct:null,r.risk_share_pct]).filter(Number.isFinite).map(Math.abs))*50+'%'}"></i></div></td><td>{{ riskUnsignedPct(r.risk_share_pct) }}<div v-if="Number.isFinite(r.risk_share_pct)" class="ws-bar" aria-hidden="true"><i class="ws-green" :style="{left:(50+Math.min(0,r.risk_share_pct)/Math.max(100,...(p.rows || []).flatMap(r=>[r.actual_pct,p.active_policy?r.target_pct:null,r.risk_share_pct]).filter(Number.isFinite).map(Math.abs))*50)+'%',width:Math.abs(r.risk_share_pct)/Math.max(100,...(p.rows || []).flatMap(r=>[r.actual_pct,p.active_policy?r.target_pct:null,r.risk_share_pct]).filter(Number.isFinite).map(Math.abs))*50+'%'}"></i></div></td><td>{{ p.active_policy ? (r.deviation_pp?.toFixed(2) ?? '—') : '—' }}</td><td><span v-if="p.active_policy">{{ riskUnsignedPct(r.min_pct) }} ～ {{ riskUnsignedPct(r.max_pct) }} · {{ r.band_status || '—' }}</span><span v-else>—</span></td></tr></tbody></table></div>
+<p class="ws-note">三組長條共用對稱百分比尺度（至少 ±100%），中線為零；負風險貢獻保留，空值不畫。研究參考另見原始監控。</p>
+<div v-if="p.limit_checks?.length" class="ws-scroll"><table class="ws-table"><thead><tr><th>政策限制</th><th>實際 %</th><th>批准上限 %</th><th>原始狀態</th></tr></thead><tbody><tr v-for="r in p.limit_checks" :key="r.metric"><td>{{ r.metric }}</td><td>{{ riskUnsignedPct(r.actual_pct) }}</td><td>{{ p.active_policy ? riskUnsignedPct(r.limit_pct) : '—' }}</td><td>{{ p.active_policy ? (r.status || '—') : '—' }}</td></tr></tbody></table></div></template></div><nav class="ws-nav" aria-label="工作區快速導覽"><button type="button" @click="$event.currentTarget.ownerDocument.getElementById('aloc-policy-monitor').open=true; $event.currentTarget.ownerDocument.getElementById('aloc-policy-monitor').scrollIntoView({block:'start'})">政策偏離與限制</button><button type="button" @click="$event.currentTarget.ownerDocument.getElementById('policy-console-v47').open=true; $event.currentTarget.ownerDocument.getElementById('policy-console-v47').scrollIntoView({block:'start'})">政策編輯與版本</button><button type="button" @click="$event.currentTarget.ownerDocument.getElementById('aloc-risk-budget').open=true; $event.currentTarget.ownerDocument.getElementById('aloc-risk-budget').scrollIntoView({block:'start'})">風險預算</button><button type="button" @click="$event.currentTarget.ownerDocument.getElementById('aloc-oos').open=true; $event.currentTarget.ownerDocument.getElementById('aloc-oos').scrollIntoView({block:'start'})">樣本外驗證</button><button type="button" @click="$event.currentTarget.ownerDocument.getElementById('aloc-eligibility').open=true; $event.currentTarget.ownerDocument.getElementById('aloc-eligibility').scrollIntoView({block:'start'})">資料資格</button><button type="button" @click="$event.currentTarget.ownerDocument.getElementById('aloc-regime').open=true; $event.currentTarget.ownerDocument.getElementById('aloc-regime').scrollIntoView({block:'start'})">市場狀態</button></nav></div>
                 <section id="policy-console-v47" class="policy-console" aria-label="政策管理">
                   <div class="policy-console-head">
                     <div><h3>POLICY &lt;GO&gt; · 政策管理</h3><p>v4.7 · 基準與配置獨立批准，僅新增未來版本</p></div>
@@ -2341,7 +2348,7 @@
                       <a href="https://github.com/uptonke/my-asset/actions/workflows/update-private-performance-attribution.yml" target="_blank" rel="noopener noreferrer">更新私人報告</a>
                       <p class="text-xs">批准後報告將失效；執行 main 的 workflow 後重新載入網站。新政策僅適用生效日後符合條件的 NAV。</p>
                     </div>
-                    <div class="policy-actions">
+                    <p class="ws-editor-guide">1 建立草案 → 2 核對權重／生效日 → 3 預覽 → 4 確認批准（伺服器驗證）</p><div class="policy-actions">
                       <button type="button" class="terminal-secondary-button" :disabled="policyBusy" @click="policyNewDraft('benchmark')">BENCH · 新基準版本</button>
                       <button type="button" class="terminal-secondary-button" :disabled="policyBusy" @click="policyNewDraft('allocation')">ALOC · 新配置版本</button>
                     </div>
@@ -2379,7 +2386,7 @@
                       <label class="policy-confirm"><input type="checkbox" v-model="policyConfirmed" :disabled="policyBusy"> 我已核對此版本的權重、限制與生效日，確認批准。</label>
                       <button type="button" class="terminal-secondary-button" :disabled="policyBusy || !policyConfirmed" @click="policyApprove">批准新版本</button>
                     </div>
-                    <div class="policy-history">
+                    <div class="policy-history ws-policy-history">
                       <h4>政策版本歷史（含待生效）</h4>
                       <template v-for="kind in ['benchmark','allocation']" :key="kind">
                         <h5>{{ kind==='benchmark' ? 'Benchmark' : 'Allocation' }}｜{{ policyHistory[kind].length }} 版本</h5>
@@ -2394,7 +2401,7 @@
                     </div>
                   </template>
                 </section>
-                        <details class="research-module">
+                        <details id="aloc-policy-monitor" class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">投組配置政策監控<small>Portfolio Policy Monitoring · v4.4</small></span><span class="research-state">{{ performanceAttribution?.portfolio_policy_monitoring?.status || '—' }}</span></summary>
                             <div class="research-module-body space-y-3" v-if="performanceAttribution?.portfolio_policy_monitoring">
                                 <p class="panel-subtitle">配置政策與基準政策分開批准；未批准研究權重不是目標。以最新記錄 NAV 的直接資本權重及同持倉52週 Euler 風險占比監控。偏離與限額為研究篩選，非交易指令或券商核證。</p>
@@ -2427,7 +2434,7 @@
                             </div>
                         </details>
                             <div id="research-strategy" class="management-subheading">策略研究 · 模擬與樣本外驗證（非執行指令）</div>
-                        <details class="research-module">
+                        <details id="aloc-risk-budget" class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">風險預算再平衡<small>Risk Budget Rebalancing · v3.6</small></span><span class="research-state" v-if="performanceAttribution?.portfolio_risk?.risk_rebalancing?.status">{{ performanceAttribution?.portfolio_risk?.risk_rebalancing?.status }}</span></summary>
                             <div class="research-module-body space-y-3">
                         
@@ -2453,7 +2460,7 @@
 
                             </div>
                         </details>
-                        <details class="research-module">
+                        <details id="aloc-oos" class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">樣本外風險預算驗證<small>Out-of-sample Risk Budget Validation · v3.9</small></span><span class="research-state" v-if="performanceAttribution?.portfolio_risk?.oos_risk_budget?.status">{{ performanceAttribution?.portfolio_risk?.oos_risk_budget?.status }}</span></summary>
                             <div class="research-module-body space-y-3">
                         
@@ -2517,7 +2524,7 @@
                                 <details class="text-xs"><summary>跨參數最小／中位／最大值</summary><div v-for="(r,k) in performanceAttribution.portfolio_risk.parameter_robustness.robustness || {}" :key="k"><strong>{{ k }}</strong><div v-for="(m,n) in r" :key="n">{{ n }}｜{{ m.min.toFixed(3) }} / {{ m.median.toFixed(3) }} / {{ m.max.toFixed(3) }}｜n={{ m.count }}</div></div></details>
                             </div>
                         </details>
-                        <details class="research-module">
+                        <details id="aloc-eligibility" class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">歷史覆蓋與標的資格<small>Historical Coverage &amp; Eligibility · v3.9.4</small></span><span class="research-state">{{ performanceAttribution?.portfolio_risk?.historical_eligibility?.status || '—' }}</span></summary>
                             <div class="research-module-body space-y-3" v-if="performanceAttribution?.portfolio_risk?.historical_eligibility">
                                 <p class="panel-subtitle">獨立研究：僅依已驗證上市日期排除訓練歷史不足的標的；未知缺價仍阻擋。不可與嚴格全標的折次直接比較。</p>
@@ -2649,7 +2656,7 @@
                                 </template>
                             </div>
                         </details>
-                        <details class="research-module">
+                        <details id="aloc-regime" class="research-module">
                             <summary class="research-module-head"><span class="research-module-name">市場狀態與因子預算<small>Regime-aware Optimization &amp; Factor Risk Budget · v3.1 / v3.2</small></span><span class="research-state" v-if="performanceAttribution?.regime_factor_research?.status">{{ performanceAttribution?.regime_factor_research?.status }}</span></summary>
                             <div class="research-module-body space-y-3">
                         
