@@ -1,5 +1,6 @@
 """MC 2.4.1: read-only acceptance on private, fixed-weight research inputs."""
 import argparse
+from contextlib import redirect_stdout, redirect_stderr
 import hashlib
 import json
 import math
@@ -180,7 +181,7 @@ def load_private():
     # Verify manifest unchanged across the multi-request read.
     current=q.fetch_portfolio_row(client)
     require(current.get("performance_attribution")==parent and
-            current.get("ledger")==row.get("ledger") and current.get("history")==row.get("history"),
+            current.get("ledger_data")==row.get("ledger_data") and current.get("history_data")==row.get("history_data"),
             "PRIVATE_SOURCE_CHANGED_DURING_READ")
     return parent,detail
 
@@ -192,8 +193,9 @@ def main():
     a=p.parse_args()
     # Public Actions logs must contain no personal holdings, dates, metrics, or exceptions.
     try:
-        parent,detail=load_private()
-        result=build(parent,detail,n_sims=a.n_sims)
+        with open(os.devnull,"w") as quiet, redirect_stdout(quiet), redirect_stderr(quiet):
+            parent,detail=load_private()
+            result=build(parent,detail,n_sims=a.n_sims)
         if a.output:
             fd=os.open(a.output,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
             with os.fdopen(fd,"w",encoding="utf-8") as f:
@@ -201,7 +203,7 @@ def main():
         print("MC_ACCEPTANCE_COMPLETE" if result["status"]=="RESEARCH_ONLY"
               else "MC_ACCEPTANCE_INCOMPLETE",flush=True)
         return 0 if result["status"]=="RESEARCH_ONLY" else 1
-    except Exception:
+    except (Exception,SystemExit):
         print("MC_ACCEPTANCE_INCOMPLETE",flush=True)
         return 1
 
