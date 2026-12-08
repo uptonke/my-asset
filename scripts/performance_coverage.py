@@ -80,8 +80,8 @@ def asset_mark(t,n,d,market):
     f=quote(market.get("fx"),d,4,"USD/TWD","portfolio FX","FX") if m.get("foreign") else 1.
     return n*p*f,False
 
-def interval_diagnostics(a,b,tx,categories,market,config,bmarket):
-    q=dict.fromkeys(categories,0.);cash=0.
+def interval_diagnostics(a,b,tx,categories,market,config,bmarket,*,cash_offset_twd=0.):
+    q=dict.fromkeys(categories,0.);cash=cash_offset_twd
     for x in tx:
         if x["date"]>a:break
         cash+=x["flow"]

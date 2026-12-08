@@ -21,7 +21,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='econometrics-1.6.8-10-shadow-lifecycle-perf6-hybrid-shrink-score-overlap-1.3.7.6-7-1.4.8-9-v1-history-audits-covbeta-audit-v1-joint-prospective-perf41-perf5-storage-v133-audt47-price-closure'
+ENGINE_VERSION='econometrics-1.6.8-10-shadow-lifecycle-perf6-hybrid-shrink-score-overlap-1.3.7.6-7-1.4.8-9-v1-history-audits-covbeta-audit-v1-joint-prospective-perf41-perf5-storage-v133-audt47-price-closure-cash-scenario'
 
 
 def number(x):
@@ -406,8 +406,10 @@ def build(row,market=None,factor_data=None,research_prices=None):
     try:brinson=build_brinson(captured,tx,nav)
     except Exception as exc:brinson={"status":"UNAVAILABLE","reason":str(exc)[:180],"periods":[]}
     from performance_brinson_historical import build_historical
-    try:historical_brinson=build_historical(nav,adjusted,categories,market)
+    cash_scenario=(pd.Timestamp("2026-04-18"),pd.Timestamp("2026-05-09"),8500.)
+    try:historical_brinson=build_historical(nav,adjusted,categories,market,cash_scenario=cash_scenario)
     except Exception as exc:historical_brinson={"status":"UNAVAILABLE","reason":str(exc)[:180],"periods":[]}
+    cash_sensitivity=historical_brinson.pop("cash_opening_sensitivity",None)
     from performance_total_return import build_total_return
     from performance_benchmark_alignment import shared_adjusted_market
     try:shared_bmarket,alignment=shared_adjusted_market(min(min(nav),research_earliest),short_earliest=min(nav))
@@ -458,6 +460,7 @@ def build(row,market=None,factor_data=None,research_prices=None):
     from performance_actual_audit import build_audit
     try:actual_audit=build_audit(nav,tx,pnl,quality,pit,historical_brinson,total_return,gate,cashflow,fx_pnl,factor,portfolio_risk)
     except Exception as exc:actual_audit={"version":"v4.0","status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False,"formal_attribution_permission":False}
+    if cash_sensitivity is not None:actual_audit["cash_opening_sensitivity"]=cash_sensitivity
     from performance_actual_reconciliation import build_reconciliation
     try:actual_reconciliation=build_reconciliation(nav,tx,adjusted,categories,market,pnl,pit,captured,window_pnl,close)
     except Exception as exc:actual_reconciliation={"version":"v4.1.4","status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False,"formal_attribution_permission":False}

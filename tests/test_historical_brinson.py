@@ -47,6 +47,31 @@ class HistoricalBrinsonTests(unittest.TestCase):
         r=self.run_report({self.a:100.,self.b:110.},market={**self.market,"quarantined":{"X":"conflict"}})
         self.assertEqual(r["eligible_intervals"],0)
         self.assertIn("Quarantined",r["skipped"][0]["reason"])
+
+    def test_cash_opening_sensitivity_isolated_from_baseline(self):
+        tx=self.tx+[{"date":self.d,"qty":0.,"flow":-60.,"type":"withdraw","ticker":""}]
+        nav={self.a:100.,self.b:60.,self.c:65.}
+        args=(nav,tx,{"X":"美股"},self.market,self.config,self.bmarket)
+        baseline=build_historical(*args)
+        result=build_historical(*args,cash_scenario=(self.a,self.b,70.))
+        scenario=result.pop("cash_opening_sensitivity")
+        self.assertEqual(result,baseline)
+        self.assertEqual(scenario["status"],"RECOVERED")
+        self.assertEqual(scenario["baseline_eligible_intervals"],0)
+        self.assertEqual(scenario["scenario_eligible_intervals"],1)
+        self.assertEqual(scenario["recorded_ledger_cash_twd"],50.)
+        self.assertEqual(scenario["cash_offset_twd"],20.)
+        row=scenario["intervals"][0]
+        self.assertEqual(row["minimum_cash_twd"],10.)
+        self.assertEqual(row["end"],str(self.b.date()))
+        self.assertAlmostEqual(sum(row["attribution"]["effects_pp"].values()),row["attribution"]["active_return_pp"])
+        self.assertEqual(scenario["linked_recovered_span"]["period_count"],1)
+
+        insufficient=build_historical(*args,cash_scenario=(self.a,self.b,55.))["cash_opening_sensitivity"]
+        self.assertEqual(insufficient["recovered_intervals"],0)
+        self.assertEqual(insufficient["intervals"][0]["issues"][0]["code"],"NEGATIVE_CASH")
+        self.assertIsNone(insufficient["linked_recovered_span"])
+
     def test_missing_price_breaks_link(self):
         d=self.c+pd.Timedelta(days=14);e=d+pd.Timedelta(days=7);f=e+pd.Timedelta(days=7)
         m={**self.market,"assets":{"X":{**self.market["assets"]["X"],"price":pd.concat([self.p,pd.Series([14.,15.],index=[e,f])])}}}

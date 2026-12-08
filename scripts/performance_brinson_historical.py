@@ -31,7 +31,7 @@ def active_link(rp,rb,components):
     return P,B,linked
 
 
-def historical_interval(a,b,nav,tx,categories,market,config,bmarket):
+def historical_interval(a,b,nav,tx,categories,market,config,bmarket,*,cash_offset_twd=0.):
     groups=list(config["weights"]); idx={g:i for i,g in enumerate(groups)}
     wb=np.array([config["weights"][g] for g in groups],dtype=float)
     bp,bfx=bmarket
@@ -53,7 +53,7 @@ def historical_interval(a,b,nav,tx,categories,market,config,bmarket):
     def bench(d):
         return np.array([quote(bp[g],d,7,"BENCHMARK:"+g,"benchmark close","BENCHMARK",benchmark_calendar(config,g))*(quote(bfx,d,4,"BENCHMARK:USD/TWD","benchmark FX","FX") if config["currency"][g]=="USD" else 1.) for g in groups])
     q=dict.fromkeys(categories,0.)
-    cash=0.
+    cash=cash_offset_twd
     for x in tx:
         if x["date"]>a:break
         cash+=x["flow"]
@@ -120,7 +120,44 @@ def link_segment(rows,groups):
         "identity_error_pp":float((c.sum()-(P-B))*100)}
 
 
-def build_historical(nav,tx,categories,market,config=None,bmarket=None):
+def cash_opening_sensitivity(nav,tx,categories,market,config,bmarket,baseline,anchor,end,assumed_cash):
+    booked_cash=math.fsum(x["flow"] for x in tx if x["date"]<=anchor)
+    offset=assumed_cash-booked_cash
+    dates=[d for d in sorted(nav) if anchor<=d<=end]
+    baseline_rows={(r["start"],r["end"]):r for r in baseline["skipped"]}
+    recovered=[]
+    intervals=[]
+    for a,b in zip(dates,dates[1:]):
+        start,finish=str(a.date()),str(b.date())
+        prior=baseline_rows.get((start,finish))
+        if not prior or not any(i["code"]=="NEGATIVE_CASH" for i in (prior.get("diagnostics") or {}).get("issues",[])):
+            continue
+        diag=interval_diagnostics(a,b,tx,categories,market,config,bmarket,cash_offset_twd=offset)
+        row={"start":start,"end":finish,"baseline_reason":prior["reason"],
+             "minimum_cash_twd":diag["minimum_ledger_cash_twd"],"issues":diag["issues"]}
+        if not diag["issues"]:
+            try:
+                result=historical_interval(a,b,nav,tx,categories,market,config,bmarket,cash_offset_twd=offset)
+                row["attribution"]=result
+                recovered.append(result)
+            except ValueError as exc:
+                row["calculation_error"]=str(exc)[:180]
+        intervals.append(row)
+    combined=None
+    if len(recovered)==len(dates)-1 and recovered:
+        combined=link_segment(recovered,list(config["weights"]))
+    count=len(recovered)
+    status="RECOVERED" if combined else "PARTIAL" if count else "NO_INTERVALS_RECOVERED"
+    return {"status":status,"research_only":True,"execution_permission":False,
+            "formal_attribution_permission":False,"anchor":str(anchor.date()),"end":str(end.date()),
+            "recorded_ledger_cash_twd":booked_cash,"assumed_opening_cash_twd":assumed_cash,"cash_offset_twd":offset,
+            "baseline_eligible_intervals":baseline["eligible_intervals"],
+            "scenario_eligible_intervals":baseline["eligible_intervals"]+count,
+            "expected_intervals":baseline["expected_intervals"],"recovered_intervals":count,
+            "intervals":intervals,"linked_recovered_span":combined}
+
+
+def build_historical(nav,tx,categories,market,config=None,bmarket=None,*,cash_scenario=None):
     config=config or json.loads(CONFIG.read_text())
     groups=list(config["weights"])
     pending,subscription_errors=prepare_subscriptions(tx,market)
@@ -168,4 +205,15 @@ def build_historical(nav,tx,categories,market,config=None,bmarket=None):
     if out["segments"]:
         out.update(status="OK_RESEARCH_ONLY" if not out["skipped"] else "PARTIAL_RESEARCH_ONLY",
                    latest=out["periods"][-1],latest_segment=out["segments"][-1])
+    if cash_scenario:
+        anchor,end,assumed_cash=cash_scenario
+        if anchor in nav and end in nav and anchor<end:
+            try:
+                out["cash_opening_sensitivity"]=cash_opening_sensitivity(
+                    nav,tx,categories,market,config,bmarket,out,anchor,end,assumed_cash
+                )
+            except Exception:
+                out["cash_opening_sensitivity"]={"status":"UNAVAILABLE","research_only":True,
+                    "execution_permission":False,"formal_attribution_permission":False,
+                    "reason":"Cash opening sensitivity calculation failed"}
     return out
