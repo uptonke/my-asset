@@ -63,7 +63,7 @@ assert.equal(croUsage({attempts:1,usage:null},3,15).estimate,null);
 const telemetry={i:0,o:0,t:0,calls:0,estimate:0,runCost:0,ms:1};
 const output=croV130Render(f,base,rules,context,'RULE',telemetry,compare,compression);
 assert.equal(output.length,18);
-assert.match(output[0],/AGENT 1\.3\.5/);
+assert.match(output[0],/AGENT 1\.4\.0/);
 assert.match(output.join('\n'),/模型請求 0/);
 assert.match(output.join('\n'),/Frequency Audit/);
 assert.match(output.join('\n'),/Liquidity Governance/);
@@ -94,6 +94,22 @@ ctx.fetch=async()=>{calls++;changeContext=true;return {ok:true,status:200,json:a
 await ctx.generate();
 assert.equal(writes,2);assert.equal(ctx.croInsight.value,prior);assert.match(ctx.croStatus.value,/資料變更/);
 assert.equal(ctx.isCroThinking.value,false);
+// Explicitly missing RPC is the only server response eligible for legacy fallback.
+changeContext=false;ctx.croMode.value='RULE';
+let archiveCalls=0;
+ctx.supabase.rpc=(name,args)=>({abortSignal:async()=>{
+ archiveCalls++;assert.equal(name,'save_cro_review_v140');
+ assert.equal(args.p_snapshot.verdict,'REVIEW');assert.equal(args.p_snapshot.not_an_execution_order,true);
+ assert.equal(args.p_snapshot.facts.SPY_ALPHA,2.3);
+ assert.equal(args.p_snapshot.facts.EFF_PSR,63.25);
+ stored={cro_insight:args.p_lines,cro_last_update:args.p_stamp};return {data:stored,error:null};
+}});
+await ctx.generate();assert.equal(archiveCalls,1);assert.equal(writes,2);
+assert.match(ctx.croStatus.value,/歷史快照已同步保存/);
+ctx.supabase.rpc=()=>({abortSignal:async()=>({error:{code:'PGRST202'}})});
+await ctx.generate();assert.equal(writes,3);assert.match(ctx.croStatus.value,/僅保存最新報告/);
+ctx.supabase.rpc=()=>({abortSignal:async()=>({error:{code:'42501'}})});
+await ctx.generate();assert.equal(writes,3);assert.match(ctx.croStatus.value,/雲端儲存未核證/);
 assert.doesNotMatch(production,/localStorage\.(getItem|setItem)\('GEMINI_API_KEY'/);
 console.log(JSON.stringify({scope:'SYNTHETIC_PAIRED_RANKING_NOT_QUALITY_BENCHMARK',rule_ids:rules,synthetic_alternative:['RET_DIETZ','TAIL_HES','EVT_XI'],overlap:compare,compression,live_calls:0}));
 console.log('CRO 1.3.0: default rule mode, mocked AI comparison, provenance, telemetry and stale-input gate passed');
