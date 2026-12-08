@@ -124,3 +124,15 @@ the actual private path invokes it. Real-data acceptance is conditional
 on the current private sample and model fits; a blocked result does not
 authorize dropping positions or lowering history requirements. No OOS
 VaR/ES acceptance or production promotion is performed.
+
+## MC 2.4.2 Diagnostic codes
+
+The first live private run (48014124500) passed 12 synthetic tests but
+failed the private job with an intentionally generic incomplete status.
+This revision emits one fixed allowlisted operational reason code after
+MC_ACCEPTANCE_INCOMPLETE. Never emit asset IDs, dates, counts, weights,
+metrics, exceptions, tracebacks, or raw provider/SQL messages. Unknown
+messages map to UNKNOWN_FAILURE. The code identifies a failed stage or
+input gate, not a certified root cause. No data gates, model assumptions,
+production permissions, or persistence behavior are relaxed. The private
+job must be rerun on main after review/merge to establish its actual cause.

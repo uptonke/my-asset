@@ -1,4 +1,6 @@
 import sys
+import io
+from contextlib import redirect_stdout
 from pathlib import Path
 from datetime import date,timedelta
 import unittest
@@ -53,6 +55,36 @@ class AcceptanceTests(unittest.TestCase):
         p["portfolio_risk"]["exposure"]["holdings"][0]["weight"]=.7
         with self.assertRaisesRegex(gate.Blocked,"WEIGHT_SUM"):
             gate.panel_inputs(p,d)
+
+    def test_public_failure_codes_are_allowlisted(self):
+        self.assertEqual(gate.public_code("INSUFFICIENT_COMMON_HISTORY"),
+                         "INSUFFICIENT_COMMON_HISTORY")
+        self.assertEqual(gate.public_code("PRIVATE_TICKER=ABC weight=.25"),"UNKNOWN_FAILURE")
+        self.assertEqual(gate.public_code(None),"UNKNOWN_FAILURE")
+        with patch.object(gate,"load_private",side_effect=gate.Blocked("PRIVATE_TICKER=ABC")):
+            with patch.object(sys,"argv",["mc"]):
+                out=io.StringIO()
+                with redirect_stdout(out):
+                    rc=gate.main()
+        self.assertEqual(rc,1)
+        self.assertEqual(out.getvalue(),"MC_ACCEPTANCE_INCOMPLETE reason=UNKNOWN_FAILURE\n")
+
+    def test_private_load_reports_only_operational_category(self):
+        with patch.object(gate,"load_private",side_effect=gate.Blocked("PRIVATE_DETAIL_UNAVAILABLE")):
+            with patch.object(sys,"argv",["mc"]):
+                out=io.StringIO()
+                with redirect_stdout(out):
+                    rc=gate.main()
+        self.assertEqual(rc,1)
+        self.assertEqual(out.getvalue(),"MC_ACCEPTANCE_INCOMPLETE reason=PRIVATE_DETAIL_UNAVAILABLE\n")
+
+    @patch("econometrics_panel.validate_panel")
+    def test_blocked_build_has_safe_reason(self,validator):
+        p,d=self.fixture()
+        d["panel"]["rows"][-1][-1]=None
+        out=gate.build(p,d,n_sims=1000)
+        self.assertEqual(out["status"],"BLOCKED")
+        self.assertEqual(out["reason"],"INSUFFICIENT_COMMON_HISTORY")
 
     def test_clipping_paired_and_no_survivor_bias(self):
         r=np.random.default_rng(12).normal(0,.03,(156,1))
