@@ -12,7 +12,7 @@ import numpy as np
 import monte_carlo_research as mc
 
 CASH="__TWD_CASH__"
-VERSION="MC 2.4.2"
+VERSION="MC 2.4.6"
 
 # Only fixed operational categories, never raw exceptions or report values.
 PUBLIC_CODES=frozenset({
@@ -31,6 +31,8 @@ PUBLIC_CODES=frozenset({
     "SIMULATION_FAILED","MODEL_UNAVAILABLE","CLIPPING_AUDIT_FAILED",
     "UNCLIPPED_PATH_INVALID","MODEL_AND_CLIPPING_INCOMPLETE",
     "PRIVATE_LOAD_FAILED","PRIVATE_OUTPUT_FAILED","UNKNOWN_FAILURE",
+    "SHORT_HISTORY_RESEARCH_ONLY","EXTENDED_PANEL_OVERLAP_CONFLICT",
+    "COVARIANCE_RESEARCH_INCOMPLETE",
 })
 
 
@@ -47,7 +49,7 @@ def require(ok, reason):
         raise Blocked(reason)
 
 
-def panel_inputs(parent, detail):
+def panel_inputs(parent, detail, *, minimum=mc.MIN_WEEKS):
     from econometrics_panel import validate_panel
     require(parent.get("execution_permission") is False and
             detail.get("status")=="RESEARCH_ONLY" and
@@ -103,13 +105,14 @@ def panel_inputs(parent, detail):
             break
         dates.append(d);rows.append(v)
     dates.reverse();rows.reverse()
-    require(len(dates)>=mc.MIN_WEEKS,"INSUFFICIENT_COMMON_HISTORY")
+    require(len(dates)>=minimum,"INSUFFICIENT_COMMON_HISTORY")
     w=[h["weight"] for h in active]
-    r=np.asarray(rows,dtype=float)
-    try:
-        mc.prepare(dates,r,w,as_of)
-    except ValueError as exc:
-        raise Blocked("INVALID_SIMULATION_INPUT") from exc
+    r=np.asarray(rows,dtype=float).reshape(len(dates),len(w))
+    if minimum:
+        try:
+            mc.prepare(dates,r,w,as_of,minimum=minimum)
+        except ValueError as exc:
+            raise Blocked("INVALID_SIMULATION_INPUT") from exc
     return dates,r,w,active,assets,ex
 
 
@@ -165,30 +168,45 @@ def build(parent,detail,*,n_sims=20000,horizon=13,seed=42):
     started=time.perf_counter()
     stage="PANEL_INPUT_FAILED"
     try:
-        dates,r,w,holdings,assets,ex=panel_inputs(parent,detail)
+        from monte_carlo_history import select_history, conditional_covariance_research
+        selected,audit=select_history(parent,detail,panel_inputs)
+        out["history_audit"]=audit
+        if selected is None:
+            raise Blocked("INSUFFICIENT_COMMON_HISTORY")
+        panel,inputs=selected
+        dates,r,w,holdings,assets,ex=inputs
+        minimum=mc.MIN_WEEKS if len(dates)>=mc.MIN_WEEKS else mc.SHORT_MIN_WEEKS
+        models=mc.MODELS if minimum==mc.MIN_WEEKS else mc.SHORT_MODELS
+        out["sample_eligibility"]={"minimum_weeks":minimum,"eligible_models":list(models),
+                                  "deferred_models":[m for m in mc.MODELS if m not in models],
+                                  "full_gate_eligible":minimum==mc.MIN_WEEKS}
         stage="SIMULATION_FAILED"
         spec=[legacy_policy(h["ticker"],h["bucket"]) for h in holdings]
         # New log jumps use explicitly transformed simple jump mean and approximate log sigma
         # (delta method). Scenario only, not a fitted process or exact distribution transform.
         log_spec=[[a,math.log1p(b),c/(1+b)] for a,b,c in spec]
         out["simulation"]=mc.simulate(dates,r,w,dates[-1],n_sims=n_sims,horizon=horizon,
-                                     seed=seed,jump_specs=log_spec)
+                                     seed=seed,jump_specs=log_spec,models=models,minimum=minimum)
         out["simulation"]["ordered_assets"]=[a["asset_id"] for a in assets]
         out["simulation"]["ordered_weights"]=w
         out["exposure"]={"basis":ex["basis"],"as_of":ex["as_of"],
                          "nav_gap_pct":ex["nav_gap_pct"],"warnings":ex["warnings"]}
-        out["source"]={"panel_observed_at":detail["panel"]["observed_at"],
+        out["source"]={"panel_observed_at":panel["observed_at"],
                        "parent_generated_at":parent["generated_at"],
-                       "panel_sha256":hashlib.sha256(json.dumps(detail["panel"],sort_keys=True,
+                       "panel_sha256":hashlib.sha256(json.dumps(panel,sort_keys=True,
                                                  allow_nan=False).encode()).hexdigest(),
                        "start":dates[0],"end":dates[-1],"weeks":len(dates),
                        "return_basis":"TWD_TOTAL_RETURN_PROXY_UNCERTIFIED_PIT"}
         stage="CLIPPING_AUDIT_FAILED"
         out["clipping_audit"]=clipping_audit(r,np.asarray(w),spec,horizon,n_sims,seed)
+        out["conditional_covariance_research"]=conditional_covariance_research(panel,inputs,horizon,n_sims,seed)
         model_ok=out["simulation"]["status"]=="RESEARCH_ONLY"
         clip_ok=out["clipping_audit"]["unclipped_tail"] is not None
         out["status"]="RESEARCH_ONLY" if model_ok and clip_ok else "PARTIAL_RESEARCH"
-        if not model_ok or not clip_ok:
+        if minimum!=mc.MIN_WEEKS:
+            out["status"]="PARTIAL_RESEARCH"
+            out["reason"]="SHORT_HISTORY_RESEARCH_ONLY"
+        elif not model_ok or not clip_ok:
             out["reason"]=("MODEL_AND_CLIPPING_INCOMPLETE" if not model_ok and not clip_ok
                            else "MODEL_UNAVAILABLE" if not model_ok else "UNCLIPPED_PATH_INVALID")
     except Blocked as exc:
