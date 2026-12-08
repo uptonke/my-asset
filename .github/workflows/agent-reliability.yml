@@ -25,5 +25,6 @@ jobs:
       - run: node --check assets/js/app.bundle.js
       - run: node tests/test_cro_reliability.mjs
       - run: node tests/test_cro_grounded.mjs
+      - run: node tests/test_cro_ranking.mjs
       - run: python -m unittest discover -s tests -p test_cro_evaluation.py
       - run: python scripts/benchmark_cro.py --split all
