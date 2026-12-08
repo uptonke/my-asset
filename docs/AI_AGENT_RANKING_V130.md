@@ -1,0 +1,15 @@
+# AGENT 1.3.0 — Optional ranking, provenance and telemetry
+Base: 25251b914b6cb93401fe854859659d66440a0dc7. Implementation pending CI and actual deployment.
+
+| Scope | Implementation |
+|---|---|
+| a | Persist generation-time NAV filter start/end, latest NAV, actual snapshot-interval semantics, configured frequency, sample counts, MWR status, nonfinite MinTRL, separate Alpha periods and private report reference. Recheck context before save. Not a full upstream lineage certificate. |
+| b/f | RULE_V1 default, no Gemini call, no key prompt; deterministic review-priority heuristics, one fact per group, stable ties. Existing financial templates and Review restriction. Optional explicit AI mode chooses one configured model with existing bounded reliability, no fallback across models. |
+| c | Paired same-input ranking overlap in AI mode and synthetic comparison in offline tests. Agreement is NOT accuracy or incremental utility. No independent human relevance labels or live model quality benchmark collected. |
+| d | Model request count on successful run; reported input/output/thinking tokens, ranking-stage elapsed time, user-supplied price assumptions. Missing usage/rates and total cost after retries remain unknown; estimates not bills or hard caps. Failed attempts do not create saved diagnostics. |
+| e | Compact lossless candidate-row JSON, compare bytes on same candidates. Not actual token savings or end-to-end cost improvement. |
+| g | Mode selection, context/provenance, section headings, legacy output compatibility; no DB migration. |
+| h | Do not read/write legacy browser key; explicit remove control, key entered per invocation and sent in header, separate consent for financial candidate transmission. Still browser-side, not server-side secret isolation. Rotate exposed keys through provider and configure provider limits. |
+
+All three focus IDs are priorities, not investment signals. Scores/thresholds are fixed heuristics, not calibrated model outputs. Only the selected evidence order changes across modes. Private report metadata is a reference, not the source of every CRO fact; Alpha uses separately cached regression and NAV metrics use the current filtered history. Tail/ETF data may have different source times. No changes to calculation engine, database schema, approval or execution policy. Saved output is historical, not proof of current inputs or a full immutable fact snapshot. Server CAS and actual API billing remain open. 
+Offline tests exercise actual production function with mocked auth, DB, provider, and changed context. The independent 36-case microtask benchmark remains separate. To evaluate ranking utility, freeze identical candidate snapshots and human-labeled review priorities before testing, compare blinded ranks (top-three group recall, NDCG, safety), actual usage and latency. Do not claim superiority from overlap. No real API calls in CI. Test rule mode first in production, then optionally one paid model request after verifying model availability and price. No user portfolio or API key in repository fixtures.
