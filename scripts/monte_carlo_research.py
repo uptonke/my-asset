@@ -9,6 +9,7 @@ import numpy as np
 import scipy
 from scipy.special import ndtr
 from scipy.stats import t
+from monte_carlo_garch_benchmarks import MODELS as GARCH_BENCHMARKS
 
 VERSION = "MC 2.4"
 MODELS = ("NORMAL_SAMPLE", "NORMAL_SHRINK", "STUDENT_T_SHRINK",
@@ -106,10 +107,38 @@ def garch_fit(y, name):
                 raise ValueError("INVALID_GARCH_PATH_PARAMETERS")
             for dest,value in zip((v,omega,a,b,nu),values):dest.append(value)
         except (ValueError,KeyError,TypeError,ArithmeticError,RuntimeError,np.linalg.LinAlgError) as exc:
-            failures.append({"asset_index":i,"reason":fit_failure_code(exc)})
+            item={"asset_index":i,"reason":fit_failure_code(exc)}
+            params=getattr(exc,"parameters_normalized",None)
+            if isinstance(params,dict) and "alpha[1]" in params and "beta[1]" in params:
+                a0,b0=params["alpha[1]"],params["beta[1]"]
+                p0=a0+b0
+                if np.isfinite(p0):
+                    item["rejected_parameters"]={"alpha":a0,"beta":b0,"persistence":p0,
+                        "distance_from_one":p0-1.,
+                        "boundary_class":"WITHIN_1E_8_OF_ONE" if abs(p0-1.)<=1e-8 else
+                                         "ABOVE_ONE" if p0>1. else "BELOW_ONE"}
+            failures.append(item)
     if failures:raise GarchFitFailure(failures)
     return tuple(np.asarray(z, dtype=float) for z in (v, omega, a, b, nu))
 
+
+
+def benchmark_fit(y,name,cache=None):
+    from monte_carlo_garch_benchmarks import fit_marginal
+    key=(name,hashlib.sha256(np.ascontiguousarray(y,dtype=np.float64).tobytes()).hexdigest(),y.shape)
+    if cache is not None and key in cache:return cache[key]
+    values=[];evidence=[];failures=[]
+    for i,col in enumerate(y.T):
+        try:
+            fit,diag=fit_marginal(col,name)
+            values.append(fit);evidence.append({"asset_index":i,**diag})
+        except (ValueError,ArithmeticError,RuntimeError,np.linalg.LinAlgError) as exc:
+            failures.append({"asset_index":i,"reason":str(exc) if str(exc) in
+                ("CONSTRAINED_NOT_CONVERGED","INVALID_BENCHMARK_PARAMETERS","INVALID_BENCHMARK_SAMPLE","INVALID_VARIANCE","ZERO_TRAINING_MOMENT") else "BENCHMARK_FIT_FAILED"})
+    if failures:raise GarchFitFailure(failures)
+    result=tuple(np.asarray(z,dtype=float) for z in zip(*values)),evidence
+    if cache is not None:cache[key]=result
+    return result
 
 
 def risk_metrics(terminal, drawdown):
@@ -131,14 +160,14 @@ def risk_metrics(terminal, drawdown):
 
 def simulate(dates, returns, weights, as_of, *, models=MODELS, horizon=13,
              n_sims=20000, seed=42, shrink=.2, df=5., block=4, jump_specs=None,
-             minimum=MIN_WEEKS):
+             minimum=MIN_WEEKS, benchmark_cache=None):
     if (not isinstance(horizon,int) or not 1 <= horizon <= 52
             or not isinstance(n_sims,int) or not 1000 <= n_sims <= 100000
             or not isinstance(seed,int) or seed < 0
             or not isinstance(block,int) or not 1 <= block <= 26
             or not np.isfinite(df) or df <= 2 or not 0 <= shrink <= 1):
         raise ValueError("INVALID_SIMULATION_CONFIG")
-    if not models or len(set(models)) != len(models) or any(m not in MODELS for m in models):
+    if not models or len(set(models)) != len(models) or any(m not in MODELS+GARCH_BENCHMARKS for m in models):
         raise ValueError("INVALID_MODELS")
     if minimum not in (MIN_WEEKS, SHORT_MIN_WEEKS) or (minimum==SHORT_MIN_WEEKS and any(m not in SHORT_MODELS for m in models)):
         raise ValueError("INVALID_MODEL_SAMPLE_ELIGIBILITY")
@@ -170,13 +199,17 @@ def simulate(dates, returns, weights, as_of, *, models=MODELS, horizon=13,
             peak=wealth.copy()
             dd=np.zeros(n_sims)
             v=None
+            benchmark_evidence=None
             if name == "NORMAL_SAMPLE":
                 l=factor(covariance(x,0.))
             elif name in ("NORMAL_SHRINK","STUDENT_T_SHRINK","JUMP_STRESS"):
                 l=factor(s)
             elif name.startswith("GARCH"):
                 l=factor(corr)
-                initial,omega,a,b,nu=garch_fit(y,name)
+                if name in GARCH_BENCHMARKS:
+                    (initial,omega,a,b,nu),benchmark_evidence=benchmark_fit(y,name,benchmark_cache)
+                else:
+                    initial,omega,a,b,nu=garch_fit(y,name)
                 v=np.broadcast_to(initial,(n_sims,n_assets)).copy()
             else:
                 z_pool,initial=ewma_filter(y)
@@ -200,7 +233,7 @@ def simulate(dates, returns, weights, as_of, *, models=MODELS, horizon=13,
                     z=rng.normal(size=(n_sims,n_assets))@l.T
                     if name=="STUDENT_T_SHRINK":
                         z*=np.sqrt((df-2)/rng.chisquare(df,size=n_sims))[:,None]
-                    if name=="GARCH_T":
+                    if name in ("GARCH_T","GARCH_CONSTRAINED_T"):
                         # Gaussian copula on latent historical log-return correlation;
                         # fitted per-asset standardized t margins, NOT a t-copula.
                         u=ndtr(z)
@@ -227,6 +260,8 @@ def simulate(dates, returns, weights, as_of, *, models=MODELS, horizon=13,
             output["models"][name]={"status":"RESEARCH_ONLY",**risk_metrics(wealth-1,dd)}
             if name=="JUMP_STRESS":
                 output["models"][name]["jump_policy_annual_log_units"]=j.tolist()
+            if benchmark_evidence is not None:
+                output["models"][name]["benchmark_fit_evidence"]=benchmark_evidence
         except GarchFitFailure as exc:
             output["models"][name]={"status":"UNAVAILABLE","reason":"GARCH_MARGINAL_FIT_FAILED",
                                     "marginal_failures":exc.failures}
@@ -245,7 +280,7 @@ def main():
     p.add_argument("--weights",required=True,help="JSON object of strictly positive held asset weights")
     p.add_argument("--as-of",required=True)
     p.add_argument("--output",required=True,help="local private output; do not commit personal data")
-    p.add_argument("--models",nargs="+",choices=MODELS,default=[m for m in MODELS if m!="JUMP_STRESS"])
+    p.add_argument("--models",nargs="+",choices=MODELS+GARCH_BENCHMARKS,default=[m for m in MODELS if m!="JUMP_STRESS"])
     p.add_argument("--horizon",type=int,default=13)
     p.add_argument("--n-sims",type=int,default=20000)
     p.add_argument("--seed",type=int,default=42)
