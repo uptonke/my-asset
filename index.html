@@ -1651,7 +1651,7 @@
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 <time :datetime="performanceAttribution?.generated_at || null" :title="performanceAttribution?.generated_at || ''">{{ riskTaipeiTime(performanceAttribution?.generated_at) }}</time></div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
                         <details id="monte-carlo-research-v249" class="production-diagnostic policy-console mc-dashboard">
-<summary class="research-module-head"><span class="research-module-name">蒙地卡羅風險研究<small>Monte Carlo · {{ performanceAttribution?.monte_carlo_research?.version || 'MC 2.4.14' }} · RESEARCH_ONLY</small></span><span class="research-state">{{ performanceAttribution?.monte_carlo_research?.status || '待更新報告' }}</span></summary>
+<summary class="research-module-head"><span class="research-module-name">蒙地卡羅風險研究<small>Monte Carlo · {{ performanceAttribution?.monte_carlo_research?.version || 'MC 2.5.6' }} · RESEARCH_ONLY</small></span><span class="research-state">{{ performanceAttribution?.monte_carlo_research?.status || '待更新報告' }}</span></summary>
 <div class="research-module-body mc-body" v-if="performanceAttribution?.monte_carlo_research?.research_only === true && performanceAttribution?.monte_carlo_research?.execution_permission === false">
 <template v-for="m in [performanceAttribution.monte_carlo_research]" :key="m.version">
 <p class="mc-note">固定持倉、TWD 報酬代理、零現金報酬。VaR / ES 為損失百分比，負值代表獲利分位。非正式 NAV 預測、非交易核准。</p>
@@ -1703,6 +1703,41 @@
 </div>
 <p class="mc-note" v-if="m.eligible_comparison">子投組狀態 {{ m.eligible_comparison.status }} · 凍結權重 {{ Number.isFinite(m.eligible_comparison.excluded_weight) ? (100*m.eligible_comparison.excluded_weight).toFixed(2)+'%' : '—' }} · {{ m.eligible_comparison.reason || '' }}。不同歷史窗口不可直接比較模型優劣。</p>
 <details v-if="m.factor_scenario?.evidence?.length" class="policy-history-item"><summary>因子擬合與條件重建（非預測）</summary><div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>資產</th><th>代理</th><th>週數</th><th>Beta</th><th>RMSE</th><th>截距基準 RMSE</th></tr></thead><tbody><tr v-for="a in m.factor_scenario.evidence" :key="a.asset_id"><td>{{ a.asset_id }}</td><td>{{ a.proxy_id }}</td><td class="mc-num">{{ a.fit_weeks ?? a.verified_weeks ?? '—' }}<small v-if="a.mode === 'DIRECT_FACTOR'">直接因子核對</small></td><td class="mc-num">{{ Number.isFinite(a.beta) ? a.beta.toFixed(3) : '—' }}</td><td class="mc-num">{{ Number.isFinite(a.conditional_holdout_rmse) ? (100*a.conditional_holdout_rmse).toFixed(2)+'%' : '—' }}</td><td class="mc-num">{{ Number.isFinite(a.intercept_holdout_rmse) ? (100*a.intercept_holdout_rmse).toFixed(2)+'%' : '—' }}</td></tr></tbody></table></div></details>
+<div class="mc-section" v-if="m.backtesting">
+<h4>樣本外尾部風險研究 <small>{{ m.backtesting.version }} · {{ m.backtesting.status }}</small></h4>
+<p class="mc-note">使用目前權重、目前持倉集合及供應商當前版本的歷史資料；每次估計只使用該起點前的訓練資料。非實際歷史 NAV、非 PIT、非真正前瞻預測。1 週與 13 週不重疊目標分開分析。</p>
+<div class="mc-meta"><span>運算 {{ Number.isFinite(m.backtesting.elapsed_seconds) ? m.backtesting.elapsed_seconds.toFixed(2)+'s' : '—' }}</span><span>每期最多 {{ m.backtesting.origin_cap ?? '—' }} 個起點</span><span>描述性分數最低 {{ m.backtesting.minimum_score_sample ?? '—' }} 筆</span><span>{{ m.backtesting.reason || '' }}</span></div>
+<p class="mc-note">覆蓋檢定假設命中序列在虛無假設下獨立；Kupiec 與 Christoffersen 在稀疏尾部或轉移格數不足時不提供漸近 p 值。精確二項 p 值僅為研究參考；分數越低越好，但不提供模型排名或交易核准。</p>
+<div v-for="lane in m.backtesting.lanes || []" :key="lane.name" class="mc-section">
+<h4>{{ lane.name==='FULL_CURRENT_WEIGHT_52' ? '完整持倉 · 52 週訓練' : '長歷史子組合 · 104 週訓練' }} <small>{{ lane.status }}</small></h4>
+<div class="mc-meta"><span>共同樣本 {{ lane.sample_weeks }} 週</span><span>{{ lane.asset_count }} 資產</span><span>保留權重 {{ (100*lane.invested_weight).toFixed(2) }}%</span><span>凍結排除權重 {{ (100*lane.frozen_weight).toFixed(2) }}%</span></div>
+<details v-if="lane.excluded_assets?.length" class="policy-history-item"><summary>固定排除資產（非出售或歷史選股）</summary><p class="mc-note">{{ lane.excluded_assets.join(' · ') }}</p></details>
+<details v-for="win in lane.windows" :key="win.horizon_weeks" class="policy-history-item">
+<summary>{{ win.horizon_weeks }} 週預測 · {{ win.matched_origins ?? 0 }}/{{ win.planned_origins ?? 0 }} 共同比較起點 · {{ win.status }}</summary>
+<div class="mc-meta"><span>訓練 {{ win.train_weeks }} 週</span><span>步長 {{ win.stride_weeks ?? '—' }} 週</span><span>{{ win.n_sims ?? '—' }} 路徑／模型／起點</span><span>{{ win.matched_status || win.reason || '—' }}</span></div>
+<template v-for="(comparison,groupName) in { '全候選模型交集':win, '靜態模型與 HS 交集（動態模型失敗時獨立比較）':win.static_comparison }" :key="groupName">
+<div v-if="comparison?.models">
+<h4 class="mc-backtest-heading">{{ groupName }} <small>{{ comparison.matched_origins }} 筆 · {{ comparison.matched_status }}</small></h4>
+<details v-for="level in ['0.95','0.975','0.99']" :key="level" :open="level==='0.95'" class="policy-history-item">
+<summary>信心水準 {{ (100*Number(level)).toFixed(1) }}%</summary>
+<div class="mc-table-wrap"><table class="mc-table mc-backtest-table"><thead><tr><th>模型</th><th>有效／失敗</th><th>超越／預期</th><th>超越率</th><th>精確二項 p</th><th>Kupiec p</th><th>獨立性 p</th><th>條件覆蓋 p</th><th>Pinball</th><th>FZ0</th><th>共同 FZ0 n</th></tr></thead><tbody>
+<tr v-for="(rec,name) in comparison.models" :key="name">
+<td>{{ name }}</td><td class="mc-num">{{ rec.valid_origins }} / {{ rec.failed_origins }}</td>
+<td class="mc-num">{{ rec.levels?.[level]?.own_exception_count ?? '—' }} / {{ (rec.valid_origins*(1-Number(level))).toFixed(2) }}</td>
+<td class="mc-num">{{ Number.isFinite(rec.levels?.[level]?.own_exception_rate) ? (100*rec.levels[level].own_exception_rate).toFixed(2)+'%' : '—' }}</td>
+<td v-for="k in ['exact_binomial_p','kupiec_p','independence_p','conditional_coverage_p']" :key="k" class="mc-num" :title="rec.levels?.[level]?.coverage?.kupiec_status || rec.levels?.[level]?.coverage_status || ''">{{ Number.isFinite(rec.levels?.[level]?.coverage?.[k]) ? rec.levels[level].coverage[k].toFixed(4) : '—' }}</td>
+<td class="mc-num">{{ Number.isFinite(rec.levels?.[level]?.matched_pinball) ? rec.levels[level].matched_pinball.toFixed(6) : '—' }}</td><td class="mc-num">{{ Number.isFinite(rec.levels?.[level]?.matched_fz0) ? rec.levels[level].matched_fz0.toFixed(6) : '—' }}</td><td class="mc-num">{{ rec.levels?.[level]?.matched_fz0_n ?? 0 }}</td>
+</tr></tbody></table></div>
+<p class="mc-note">超越與覆蓋檢定使用個別模型完整命中序列；缺失起點不串接。分數使用本比較組的相同起點；ES 非正或共同分數域無效時，所有模型的 FZ0 留空。HS 為歷史模擬基準。</p>
+</details></div></template>
+<details v-if="win.folds?.length" class="policy-history-item"><summary>逐期預測與實現損失 · {{ win.folds.length }} 筆</summary>
+<div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>訓練起點／預測起點</th><th>目標期間</th><th>實現損失</th><th>模型</th><th>VaR / ES 95%</th><th>VaR / ES 97.5%</th><th>VaR / ES 99%</th></tr></thead><tbody>
+<template v-for="f in win.folds" :key="f.origin"><tr v-for="name in win.models_requested" :key="f.origin+name"><td>{{ f.train_start }} / {{ f.origin }}</td><td>{{ f.target_start }} ～ {{ f.target_end }}</td><td class="mc-num">{{ (100*f.realized_loss).toFixed(2) }}%</td><td>{{ name }}<small v-if="f.failures?.[name]">{{ f.failures[name] }}</small></td>
+<td class="mc-num" v-for="level in ['0.95','0.975','0.99']" :key="level">{{ Number.isFinite(f.forecasts?.[name]?.[level]?.var) ? (100*f.forecasts[name][level].var).toFixed(2)+'% / '+(100*f.forecasts[name][level].es).toFixed(2)+'%' : '—' }}</td></tr></template>
+</tbody></table></div></details>
+</details></div>
+<p class="mc-note">尚未納入回測：{{ m.backtesting.deferred_models?.join(' · ') || '—' }}。目前權重的情境回測不可直接推廣到實際歷史投組；模型收斂與不確定性另於 MC 2.6 研究。</p>
+</div>
 </template></div><p v-else class="mc-note">請手動執行 Update Private Performance Attribution 並啟用 monte_carlo_research；未授權或舊報告不顯示結果。</p>
 </details>
                         <details id="financial-econometrics-v11" class="production-diagnostic policy-console" @toggle="loadEconometricsDetail($event)">
