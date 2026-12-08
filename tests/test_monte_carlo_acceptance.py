@@ -12,6 +12,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 import monte_carlo_research as mc
 import monte_carlo_acceptance as gate
 import monte_carlo_history as hist
+import monte_carlo_factor as fac
 
 
 class AcceptanceTests(unittest.TestCase):
@@ -139,6 +140,58 @@ class AcceptanceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"MODEL_SAMPLE_ELIGIBILITY"):
             mc.simulate(dates[-70:],r[-70:],w,dates[-1],models=("GARCH_T",),
                         minimum=52,n_sims=1000)
+
+    @patch("econometrics_panel.validate_panel")
+    def test_factor_scenario_and_subset_are_separate(self,validator):
+        p,d=self.fixture()
+        panel=d["panel"]
+        dates=panel["timestamps"]
+        rng=np.random.default_rng(8)
+        factor=rng.normal(.001,.025,len(dates))
+        for row in panel["rows"]:
+            i=dates.index(row[1])
+            j=0 if row[0]=="asset:A:TWD" else 1
+            row[-1]=float((.8+j*.4)*factor[i]+rng.normal(0,.005))
+            if j==1 and i<len(dates)-70:row[-1]=None
+        panel["assets"].append({"asset_id":"benchmark:taiwan_equity","kind":"benchmark",
+                               "identity_status":"CONFIGURED_PROXY","provider_symbol":"INDEX"})
+        panel["rows"] += [["benchmark:taiwan_equity",day,float(v)] for day,v in zip(dates,factor)]
+        inputs=gate.panel_inputs(p,d,minimum=0)
+        a=fac.factor_scenario(panel,inputs,4,1000,42)
+        self.assertEqual(a["status"],"RESEARCH_ONLY")
+        self.assertEqual(a,fac.factor_scenario(panel,inputs,4,1000,42))
+        self.assertEqual(len(a["evidence"]),2)
+        self.assertEqual(a["factor_weeks"],104)
+        self.assertEqual(a["residual_weeks"],70)
+        b=fac.eligible_comparison(panel,inputs,4,1000,42)
+        self.assertEqual(b["status"],"RESEARCH_ONLY")
+        self.assertAlmostEqual(b["excluded_weight"],.4)
+        self.assertEqual(b["comparison_weeks"],70)
+        self.assertTrue(b["separate_long_window_subset"]["not_directly_comparable"])
+        self.assertFalse(b["execution_permission"])
+        self.assertNotEqual(b["full"],b["frozen_subset"])
+
+    @patch("econometrics_panel.validate_panel")
+    def test_missing_factor_blocks_without_asset_drop(self,validator):
+        p,d=self.fixture()
+        inputs=gate.panel_inputs(p,d,minimum=0)
+        out=fac.factor_scenario(d["panel"],inputs,4,1000,42)
+        self.assertEqual(out["status"],"BLOCKED")
+        self.assertNotIn("tail",out)
+
+    @patch("econometrics_panel.validate_panel")
+    def test_short_lane_model_failure_is_distinguished(self,validator):
+        p,d=self.fixture()
+        panel=d["panel"]
+        panel["timestamps"]=panel["timestamps"][-70:]
+        panel["rows"]=[r for r in panel["rows"] if r[1] in panel["timestamps"]]
+        # Identical held returns make the unshrunk covariance singular.
+        records={r[1]:r[-1] for r in panel["rows"] if r[0]=="asset:A:TWD"}
+        for r in panel["rows"]:
+            if r[0]=="asset:B:TWD":r[-1]=records[r[1]]
+        out=gate.build(p,d,n_sims=1000,horizon=4)
+        self.assertEqual(out["status"],"PARTIAL_RESEARCH")
+        self.assertEqual(out["reason"],"SHORT_HISTORY_MODELS_INCOMPLETE")
 
     def test_clipping_paired_and_no_survivor_bias(self):
         r=np.random.default_rng(12).normal(0,.03,(156,1))

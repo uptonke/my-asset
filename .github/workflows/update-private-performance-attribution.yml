@@ -25,6 +25,11 @@ on:
         type: choice
         options: ['false', 'true']
         default: 'false'
+      monte_carlo_research:
+        description: Build private MC 2.4.9 research diagnostics (manual opt-in)
+        type: choice
+        options: ['false', 'true']
+        default: 'false'
   workflow_call:
     secrets:
       SUPABASE_URL:
@@ -61,6 +66,7 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests -p test_performance_attribution.py
       - run: python -m unittest discover -s tests -p test_econometrics_v11.py
+      - run: python -m unittest discover -s tests -p 'test_monte_carlo_*.py'
       - run: python -m unittest discover -s tests -p test_historical_brinson.py
       - run: python -m unittest discover -s tests -p test_coverage_v23.py
       - run: python -m unittest discover -s tests -p test_market_recovery_v231.py
@@ -79,6 +85,7 @@ jobs:
           ECON_WORKERS: ${{ github.workflow == 'Update Private Performance Attribution' && github.event.inputs.econometrics_workers || (github.event_name == 'schedule' && github.workflow == 'Update Private Performance Attribution' && '2') || '1' }}
           ECON_FIT_CACHE: ${{ github.workflow == 'Update Private Performance Attribution' && github.event.inputs.econometrics_cache || 'true' }}
           ECON_INCREMENTAL: ${{ github.workflow == 'Update Private Performance Attribution' && github.event.inputs.econometrics_incremental || 'false' }}
+          MC_PRIVATE_REPORT_ENABLED: ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Update Private Performance Attribution' && github.event.inputs.monte_carlo_research || 'false' }}
           OPENBLAS_NUM_THREADS: '1'
           OMP_NUM_THREADS: '1'
           MKL_NUM_THREADS: '1'

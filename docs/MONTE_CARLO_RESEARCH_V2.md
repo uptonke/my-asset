@@ -176,3 +176,42 @@ Public Actions remains restricted to allowlisted coarse reason codes. Detailed
 coverage and conditional risk outputs are available only via authenticated local
 --output. Real-data validation, UI, private persistence, factor proxy modeling
 and short-history full-portfolio qualification remain unimplemented.
+
+
+## MC 2.4.7–2.4.9: factor scenario, subcohort comparison, private report
+
+Factor scenario uses the existing configured bucket benchmark, not a fitted
+proxy search; 104 contiguous common factor observations, at least 26 fit
+observations plus 8 holdout weeks, and at least 34 common asset/factor
+observations. Reject missing proxies and detected exact self-proxies. OLS is
+on weekly log returns. Conditional holdout uses realized factor returns, not
+an ex ante prediction; compare a training-only intercept. Final fit is
+descriptive. Joint factor vectors and centered joint residual vectors are
+resampled independently, so cross-factor and cross-residual dependencies are
+preserved within each vector, but cross-block dependence and volatility
+clustering are not modeled. No synthetic historical return backfill or
+automatic full-gate qualification. Both factor and subcohort scenarios have
+independent statuses.
+
+Eligible subset: original weights retained, excluded risky holdings frozen at
+zero return (not sold, not reweighted); same full-cohort 52+ week sample, same
+normal shrink covariance and same random draws. Separately compute the
+104+ week eligible subset where available, not directly comparable. Neither
+scenario is an investment recommendation or actual NAV reconstruction.
+
+Private persistence is opt-in via **Update Private Performance Attribution**
+workflow_dispatch input monte_carlo_research=true, on main. It builds the
+research payload from the very same report and existing validated panel and
+uses the existing private atomic parent/chunk publication, source CAS and
+readback. No new SQL or separate grants. The compact Monte Carlo result is
+in the private parent, not a public artifact; no raw simulation paths or raw
+panel rows are included. Existing source invalidation applies. Failure is
+isolated from existing attribution; the research section may be BLOCKED.
+An ordinary report regeneration without opt-in omits the MC section; this
+avoids stale carried-forward metrics. Re-run with opt-in when desired.
+The authenticated Econometrics workspace displays coverage, model status,
+VaR/ES, drawdown, factor holdout and frozen-subset results. Browser rendering,
+private DB readback and end-to-end real-data acceptance still need checking.
+The standalone Monte Carlo Research Acceptance workflow remains read-only;
+short sample success and incomplete model runs now have distinct reason codes.
+No 104-week qualification relaxation or trade/optimizer admission.
