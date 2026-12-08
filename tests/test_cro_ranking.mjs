@@ -9,7 +9,7 @@ const a=source.indexOf('// BEGIN CRO reliability helpers v1.1.0'),b=source.index
 assert.ok(a>=0&&b>a);
 const production=source.slice(source.indexOf('async function generateQuantInsight()'),source.indexOf('function generateAutoViews()'));
 const ctx=vm.createContext({AbortController,setTimeout,clearTimeout,Date,JSON,Promise,console,TextEncoder,performance});
-vm.runInContext(source.slice(a,b)+'\nthis.api={croRegistry,croRankRules,croFocusCandidates,croValidateSelection,croCompareRanks,croContext,croContextLines,croCompact,croCompression,croUsage,croV130Render,croFrequencyAudit,croPeriodSharpe};',ctx);
+vm.runInContext(source.slice(a,b)+'\nthis.api={croRegistry,croRankRules,croFocusCandidates,croValidateSelection,croCompareRanks,croContext,croContextLines,croCompact,croCompression,croUsage,croV130Render,croFrequencyAudit,croPeriodSharpe,croFixedWeekly,croWeeklyRisk};',ctx);
 const {croRegistry,croRankRules,croFocusCandidates,croValidateSelection,croCompareRanks,croContext,croContextLines,croCompact,croCompression,croUsage,croV130Render}=ctx.api;
 const base={
  report_metadata:{not_an_execution_order:true},
@@ -53,6 +53,15 @@ assert.equal(croPeriodSharpe([.01,.02,.03],.04,52,irregular),null);
 assert.ok(Number.isFinite(croPeriodSharpe([.01,.02],.04,52,croFrequencyAudit(weekly,'Weekly'))));
 assert.equal(croFrequencyAudit([...weekly,weekly[0]],'Weekly').status,'INVALID_DATES');
 assert.equal(croFrequencyAudit(weekly,'Daily').status,'FREQUENCY_MISMATCH');
+const {croFixedWeekly,croWeeklyRisk}=ctx.api;
+const generated=Array.from({length:35},(_,i)=>({date:new Date(Date.UTC(2026,3,11)+i*7*86400000).toISOString().slice(0,10),assets:100+i+(i%3)}));
+generated.splice(3,1);generated.push({date:'2026-05-01',assets:104});
+const panel=croFixedWeekly(generated,(a,b)=>b.assets/a.assets-1);
+assert.equal(panel.expected,34);assert.equal(panel.eligible,32);assert.equal(panel.extra,1);
+assert.deepEqual(Array.from(panel.missing),['2026-05-02','2026-05-09']);
+const wr=croWeeklyRisk(panel,.04,opts=>{assert.equal(opts.nObs,32);return .6;},()=>({finite:false}));
+assert.equal(wr.psr,60);assert.equal(wr.psr_n,32);assert.equal(wr.inference,'GAPPED_MODEL_CONDITIONAL');
+assert.equal(croFixedWeekly([...generated,generated[0]],()=>.01).status,'INVALID_DATES');
 const sampleUsage={attempts:1,usage:{promptTokenCount:100,candidatesTokenCount:20,thoughtsTokenCount:10,totalTokenCount:130}};
 assert.equal(croUsage(sampleUsage,'','').estimate,null);
 assert.equal(croUsage(sampleUsage,'3','15').estimate,.00075);
@@ -63,7 +72,7 @@ assert.equal(croUsage({attempts:1,usage:null},3,15).estimate,null);
 const telemetry={i:0,o:0,t:0,calls:0,estimate:0,runCost:0,ms:1};
 const output=croV130Render(f,base,rules,context,'RULE',telemetry,compare,compression);
 assert.equal(output.length,18);
-assert.match(output[0],/AGENT 1\.4\.0/);
+assert.match(output[0],/AGENT 1\.4\.4/);
 assert.match(output.join('\n'),/模型請求 0/);
 assert.match(output.join('\n'),/Frequency Audit/);
 assert.match(output.join('\n'),/Liquidity Governance/);
