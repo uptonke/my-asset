@@ -1,17 +1,17 @@
 {
   "schema_version": 1,
   "fund": "SRVR",
-  "as_of": "2026-12-04",
-  "fetched_at": "2026-12-05T21:22:27Z",
+  "as_of": "2026-12-07",
+  "fetched_at": "2026-12-08T10:56:31Z",
   "source": "CompaniesMarketCap holdings fallback",
   "source_quality": "THIRD_PARTY_FALLBACK",
   "source_url": "https://companiesmarketcap.com/pacer-benchmark-data-infrastructure-real-estate-sctr-etf/holdings/",
   "lookthrough_mode": "EQUITY_LOOKTHROUGH",
-  "coverage_pct": 99.98,
-  "equity_coverage_pct": 99.71,
+  "coverage_pct": 100.03,
+  "equity_coverage_pct": 99.76,
   "stale_days": 1,
-  "holdings_count": 76,
-  "reported_holdings_count": 76,
+  "holdings_count": 75,
+  "reported_holdings_count": 75,
   "fallback_reason": "Pacer official holdings page is blocked by Cloudflare on GitHub-hosted runners.",
   "holdings": [
     {
@@ -24,7 +24,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.174,
+      "weight": 0.1801,
       "shares": null
     },
     {
@@ -50,7 +50,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.1546,
+      "weight": 0.1533,
       "shares": null
     },
     {
@@ -63,7 +63,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0561,
+      "weight": 0.0583,
       "shares": null
     },
     {
@@ -76,7 +76,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0478,
+      "weight": 0.0501,
       "shares": null
     },
     {
@@ -89,7 +89,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0475,
+      "weight": 0.0482,
       "shares": null
     },
     {
@@ -102,7 +102,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0473,
+      "weight": 0.0469,
       "shares": null
     },
     {
@@ -115,7 +115,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0245,
+      "weight": 0.0241,
       "shares": null
     },
     {
@@ -128,7 +128,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0236,
+      "weight": 0.0232,
       "shares": null
     },
     {
@@ -141,7 +141,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0203,
+      "weight": 0.02,
       "shares": null
     },
     {
@@ -154,7 +154,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0148,
+      "weight": 0.0147,
       "shares": null
     },
     {
@@ -180,7 +180,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0097,
+      "weight": 0.0099,
       "shares": null
     },
     {
@@ -193,7 +193,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0089,
+      "weight": 0.009,
       "shares": null
     },
     {
@@ -206,20 +206,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0088,
-      "shares": null
-    },
-    {
-      "id_type": "TICKER",
-      "id": "052690 KS",
-      "ticker": "052690 KS",
-      "name": "KEPCO Engineering & Construction Co Inc",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.008,
+      "weight": 0.0087,
       "shares": null
     },
     {
@@ -232,7 +219,20 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0076,
+      "weight": 0.0077,
+      "shares": null
+    },
+    {
+      "id_type": "TICKER",
+      "id": "052690 KS",
+      "ticker": "052690 KS",
+      "name": "KEPCO Engineering & Construction Co Inc",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0075,
       "shares": null
     },
     {
@@ -245,7 +245,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0071,
+      "weight": 0.0066,
       "shares": null
     },
     {
@@ -258,7 +258,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0063,
+      "weight": 0.0062,
       "shares": null
     },
     {
@@ -266,32 +266,6 @@
       "id": "CCO CN",
       "ticker": "CCO CN",
       "name": "Cameco Corp",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0062,
-      "shares": null
-    },
-    {
-      "id_type": "TICKER",
-      "id": "000720 KS",
-      "ticker": "000720 KS",
-      "name": "Hyundai Engineering & Construction Co Ltd",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0061,
-      "shares": null
-    },
-    {
-      "id_type": "TICKER",
-      "id": "MIR",
-      "ticker": "MIR",
-      "name": "Mirion Technologies Inc",
       "exchange": null,
       "country": null,
       "currency": null,
@@ -315,6 +289,32 @@
     },
     {
       "id_type": "TICKER",
+      "id": "MIR",
+      "ticker": "MIR",
+      "name": "Mirion Technologies Inc",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0059,
+      "shares": null
+    },
+    {
+      "id_type": "TICKER",
+      "id": "000720 KS",
+      "ticker": "000720 KS",
+      "name": "Hyundai Engineering & Construction Co Ltd",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0058,
+      "shares": null
+    },
+    {
+      "id_type": "TICKER",
       "id": "LEU",
       "ticker": "LEU",
       "name": "Centrus Energy Corp",
@@ -323,7 +323,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0059,
+      "weight": 0.0054,
       "shares": null
     },
     {
@@ -336,20 +336,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0058,
-      "shares": null
-    },
-    {
-      "id_type": "TICKER",
-      "id": "NNE",
-      "ticker": "NNE",
-      "name": "NANO Nuclear Energy Inc",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0057,
+      "weight": 0.0054,
       "shares": null
     },
     {
@@ -362,20 +349,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0055,
-      "shares": null
-    },
-    {
-      "id_type": "TICKER",
-      "id": "OKLO",
-      "ticker": "OKLO",
-      "name": "Oklo Inc",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0054,
+      "weight": 0.0053,
       "shares": null
     },
     {
@@ -388,7 +362,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0054,
+      "weight": 0.005,
       "shares": null
     },
     {
@@ -401,7 +375,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0052,
+      "weight": 0.0049,
       "shares": null
     },
     {
@@ -414,20 +388,33 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.005,
+      "weight": 0.0049,
       "shares": null
     },
     {
       "id_type": "TICKER",
-      "id": "105840 KS",
-      "ticker": "105840 KS",
-      "name": "Woojin Inc",
+      "id": "NNE",
+      "ticker": "NNE",
+      "name": "NANO Nuclear Energy Inc",
       "exchange": null,
       "country": null,
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0045,
+      "weight": 0.0049,
+      "shares": null
+    },
+    {
+      "id_type": "TICKER",
+      "id": "OKLO",
+      "ticker": "OKLO",
+      "name": "Oklo Inc",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0047,
       "shares": null
     },
     {
@@ -440,20 +427,20 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0045,
+      "weight": 0.0043,
       "shares": null
     },
     {
       "id_type": "TICKER",
-      "id": "015760 KS",
-      "ticker": "015760 KS",
-      "name": "Korea Electric Power Corp",
+      "id": "105840 KS",
+      "ticker": "105840 KS",
+      "name": "Woojin Inc",
       "exchange": null,
       "country": null,
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0043,
+      "weight": 0.0042,
       "shares": null
     },
     {
@@ -466,7 +453,20 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0043,
+      "weight": 0.0042,
+      "shares": null
+    },
+    {
+      "id_type": "TICKER",
+      "id": "015760 KS",
+      "ticker": "015760 KS",
+      "name": "Korea Electric Power Corp",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0041,
       "shares": null
     },
     {
@@ -479,7 +479,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0042,
+      "weight": 0.004,
       "shares": null
     },
     {
@@ -492,7 +492,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.004,
+      "weight": 0.0038,
       "shares": null
     },
     {
@@ -505,7 +505,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0039,
+      "weight": 0.0037,
       "shares": null
     },
     {
@@ -513,19 +513,6 @@
       "id": "EU",
       "ticker": "EU",
       "name": "Encore Energy Corp",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0034,
-      "shares": null
-    },
-    {
-      "id_type": "TICKER",
-      "id": "LTBR",
-      "ticker": "LTBR",
-      "name": "Lightbridge Corp",
       "exchange": null,
       "country": null,
       "currency": null,
@@ -544,7 +531,20 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0033,
+      "weight": 0.0032,
+      "shares": null
+    },
+    {
+      "id_type": "TICKER",
+      "id": "LTBR",
+      "ticker": "LTBR",
+      "name": "Lightbridge Corp",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0031,
       "shares": null
     },
     {
@@ -558,19 +558,6 @@
       "asset_class": "equity",
       "sector": null,
       "weight": 0.003,
-      "shares": null
-    },
-    {
-      "id_type": "TICKER",
-      "id": "CW",
-      "ticker": "CW",
-      "name": "Curtiss-Wright Corp",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0029,
       "shares": null
     },
     {
@@ -601,6 +588,19 @@
     },
     {
       "id_type": "TICKER",
+      "id": "CW",
+      "ticker": "CW",
+      "name": "Curtiss-Wright Corp",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0028,
+      "shares": null
+    },
+    {
+      "id_type": "TICKER",
       "id": "GEV",
       "ticker": "GEV",
       "name": "GE Vernova Inc",
@@ -609,7 +609,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0028,
+      "weight": 0.0026,
       "shares": null
     },
     {
@@ -640,19 +640,6 @@
     },
     {
       "id_type": "TICKER",
-      "id": "XE",
-      "ticker": "XE",
-      "name": "X-Energy Inc",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0023,
-      "shares": null
-    },
-    {
-      "id_type": "TICKER",
       "id": "1310 HK",
       "ticker": "1310 HK",
       "name": "HKBN Ltd",
@@ -666,9 +653,9 @@
     },
     {
       "id_type": "TICKER",
-      "id": "FRMI",
-      "ticker": "FRMI",
-      "name": "Fermi Inc",
+      "id": "XE",
+      "ticker": "XE",
+      "name": "X-Energy Inc",
       "exchange": null,
       "country": null,
       "currency": null,
@@ -692,6 +679,19 @@
     },
     {
       "id_type": "TICKER",
+      "id": "FRMI",
+      "ticker": "FRMI",
+      "name": "Fermi Inc",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0019,
+      "shares": null
+    },
+    {
+      "id_type": "TICKER",
       "id": "VNET",
       "ticker": "VNET",
       "name": "Vnet Group Inc",
@@ -700,7 +700,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0018,
+      "weight": 0.0017,
       "shares": null
     },
     {
@@ -713,20 +713,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0017,
-      "shares": null
-    },
-    {
-      "id_type": "TICKER",
-      "id": "URG",
-      "ticker": "URG",
-      "name": "Ur-Energy Inc",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0017,
+      "weight": 0.0016,
       "shares": null
     },
     {
@@ -734,6 +721,19 @@
       "id": "6367 JP",
       "ticker": "6367 JP",
       "name": "Daikin Industries Ltd",
+      "exchange": null,
+      "country": null,
+      "currency": null,
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0016,
+      "shares": null
+    },
+    {
+      "id_type": "TICKER",
+      "id": "URG",
+      "ticker": "URG",
+      "name": "Ur-Energy Inc",
       "exchange": null,
       "country": null,
       "currency": null,
@@ -778,7 +778,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0014,
+      "weight": 0.0013,
       "shares": null
     },
     {
@@ -791,7 +791,7 @@
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0013,
+      "weight": 0.0012,
       "shares": null
     },
     {
@@ -809,22 +809,22 @@
     },
     {
       "id_type": "TICKER",
-      "id": "LR FP",
-      "ticker": "LR FP",
-      "name": "Legrand SA",
+      "id": "BOE AU",
+      "ticker": "BOE AU",
+      "name": "Boss Energy Ltd",
       "exchange": null,
       "country": null,
       "currency": null,
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0011,
+      "weight": 0.001,
       "shares": null
     },
     {
       "id_type": "TICKER",
-      "id": "BOE AU",
-      "ticker": "BOE AU",
-      "name": "Boss Energy Ltd",
+      "id": "LR FP",
+      "ticker": "LR FP",
+      "name": "Legrand SA",
       "exchange": null,
       "country": null,
       "currency": null,
@@ -896,19 +896,6 @@
       "asset_class": "equity",
       "sector": null,
       "weight": 0.0001,
-      "shares": null
-    },
-    {
-      "id_type": "TICKER",
-      "id": "CHF",
-      "ticker": "CHF",
-      "name": "SWISS FRANC",
-      "exchange": null,
-      "country": null,
-      "currency": null,
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0,
       "shares": null
     },
     {
