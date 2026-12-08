@@ -49,6 +49,7 @@ def factor_scenario(panel,inputs,horizon,n_sims,seed):
          "basis":"CURRENT_VINTAGE_BUCKET_PROXY_LOG_FACTOR_SCENARIO_NOT_PIT_OR_FORECAST",
          "minimum_fit_weeks":MIN_TRAIN,"holdout_weeks":HOLDOUT,"factor_window":FACTOR_WINDOW,
          "assumptions":["one bucket benchmark per asset, no proxy selection by fit",
+            "same instrument/currency with 104 matched returns uses direct factor exposure, no OLS or residual",
             "independent draws of joint historical factor vectors and joint centered residual vectors",
             "constant weekly weights including zero-return TWD cash; no costs",
             "holdout uses coefficients fitted only before its eight targets; final fit descriptive",
@@ -69,12 +70,16 @@ def factor_scenario(panel,inputs,horizon,n_sims,seed):
             item={"asset_id":a["asset_id"],"proxy_id":proxy_id,"weight":h["weight"],
                   "pair_weeks":None,"provider_symbol":a.get("provider_symbol"),
                   "proxy_symbol":matches[0].get("provider_symbol") if len(matches)==1 else None,
-                  "status":"ELIGIBLE","reason":None}
+                  "status":"ELIGIBLE","reason":None,"mode":"OLS"}
             diagnostics.append(item)
             if len(matches)!=1:
                 item.update(status="BLOCKED",reason="BUCKET_PROXY_UNAVAILABLE")
-            elif a.get("provider_symbol") and a.get("provider_symbol")==matches[0].get("provider_symbol"):
-                item.update(status="BLOCKED",reason="SELF_PROXY_UNAVAILABLE")
+            elif a.get("provider_symbol") and a.get("provider_symbol").upper()==str(matches[0].get("provider_symbol") or "").upper():
+                if a.get("currency") not in ("USD","TWD") or a.get("currency")!=matches[0].get("currency"):
+                    item.update(status="BLOCKED",reason="DIRECT_FACTOR_IDENTITY_UNVERIFIED")
+                else:
+                    item["mode"]="DIRECT_FACTOR"
+                    proxies.append(proxy_id)
             else:
                 proxies.append(proxy_id)
         factor_ids=sorted(set(proxies))
@@ -83,6 +88,16 @@ def factor_scenario(panel,inputs,horizon,n_sims,seed):
             if item["status"]=="BLOCKED":continue
             pair=suffix(panel,rows,[item["asset_id"],item["proxy_id"]])
             item["pair_weeks"]=len(pair)
+            if item["mode"]=="DIRECT_FACTOR":
+                # Verify the entire factor simulation calibration window, not just a short overlap.
+                check=pair[-FACTOR_WINDOW:]
+                item["direct_verified_weeks"]=len(check)
+                item["direct_max_abs_difference_bp"]=float(np.max(np.abs(check[:,0]-check[:,1]))*10000) if len(check) else None
+                if len(check)<FACTOR_WINDOW:
+                    item.update(status="BLOCKED",reason="DIRECT_FACTOR_HISTORY_INSUFFICIENT")
+                elif not np.all(np.isclose(check[:,0],check[:,1],rtol=1e-9,atol=1e-12)):
+                    item.update(status="BLOCKED",reason="DIRECT_FACTOR_RETURN_CONFLICT")
+                continue
             if len(pair)<MIN_TRAIN+HOLDOUT:
                 item.update(status="BLOCKED",reason="ASSET_FACTOR_HISTORY_INSUFFICIENT")
             else:
@@ -112,8 +127,16 @@ def factor_scenario(panel,inputs,horizon,n_sims,seed):
         f=np.log1p(factors)
         coeff=[];res=[];evidence=[]
         stage="FACTOR_FIT_FAILED"
-        for a,p in zip(asset_ids,proxies):
+        for a,p,item in zip(asset_ids,proxies,diagnostics):
             pair=np.log1p(suffix(panel,rows,[a,p])[-FACTOR_WINDOW:])
+            if item["mode"]=="DIRECT_FACTOR":
+                coeff.append((0.,1.,factor_ids.index(p)))
+                res.append(np.zeros(min(len(common),FACTOR_WINDOW)))
+                evidence.append({"asset_id":a,"proxy_id":p,"mode":"DIRECT_FACTOR",
+                    "fit_weeks":None,"verified_weeks":len(pair),"alpha_log":0.,"beta":1.,
+                    "conditional_holdout_rmse":None,"intercept_holdout_rmse":None,
+                    "holdout_basis":"IDENTITY_CHECK_NOT_REGRESSION_OR_HOLDOUT"})
+                continue
             if len(pair)<MIN_TRAIN+HOLDOUT:raise ValueError("ASSET_FACTOR_HISTORY_INSUFFICIENT")
             train=pair[:-HOLDOUT];test=pair[-HOLDOUT:]
             b=fit(train[:,1],train[:,0])
@@ -131,7 +154,7 @@ def factor_scenario(panel,inputs,horizon,n_sims,seed):
             rr=common_y-final[0]-final[1]*common_x
             res.append(rr[-FACTOR_WINDOW:])
             evidence.append({"asset_id":a,"proxy_id":p,"fit_weeks":len(pair),
-                "alpha_log":float(final[0]),"beta":float(final[1]),
+                "mode":"OLS","alpha_log":float(final[0]),"beta":float(final[1]),
                 "conditional_holdout_rmse":rmse,"intercept_holdout_rmse":base,
                 "holdout_basis":"REALIZED_FACTOR_CONDITIONAL_RECONSTRUCTION_NOT_FORECAST"})
         residual=np.column_stack(res)
