@@ -12,7 +12,7 @@ import numpy as np
 import monte_carlo_research as mc
 
 CASH="__TWD_CASH__"
-VERSION="MC 2.4.9"
+VERSION="MC 2.4.11"
 
 # Only fixed operational categories, never raw exceptions or report values.
 PUBLIC_CODES=frozenset({
@@ -162,9 +162,32 @@ def clipping_audit(r,w,specs,horizon,n_sims,seed):
             "note":"Unclipped tail unavailable if any path has nonpositive gross return; no surviving-path bias."}
 
 
+def risk_comparison_chart(simulation,conditional):
+    """Presentation only: common symmetric signed scale, no ranking or model selection."""
+    rows=[]
+    for label,group in (("BASE",simulation.get("models",{})),("CONDITIONAL",conditional.get("models",{}))):
+        for name,record in group.items():
+            if record.get("status") not in ("RESEARCH_ONLY","DEGENERATES_TO_EWMA"):continue
+            t=record.get("tail",{}).get("0.95",{})
+            v,e=t.get("var_loss"),t.get("es_loss")
+            if all(isinstance(x,(int,float)) and math.isfinite(x) for x in (v,e)):
+                rows.append({"name":name,"group":label,"var95":v,"es95":e})
+    bound=max((abs(row[k]) for row in rows for k in ("var95","es95")),default=0.)
+    bound=math.ceil(bound*100)/100 if bound else .01
+    for row in rows:
+        for key in ("var95","es95"):
+            width=50*abs(row[key])/bound
+            row[key+"_width"]=min(50.,width)
+            row[key+"_left"]=50-width if row[key]<0 else 50.
+    return {"rows":rows,"axis_abs_max":bound,"basis":"SAME_HORIZON_SCENARIO_ESTIMATES_NOT_MODEL_RANKING"}
+
+
 def build(parent,detail,*,n_sims=20000,horizon=13,seed=42):
     out={"version":VERSION,"status":"BLOCKED","research_only":True,
          "execution_permission":False,"trade_signal_enabled":False}
+    out["parameters"]={"horizon_weeks":horizon,"simulation_count":n_sims,"seed":seed,
+                       "confidence_levels":list(mc.LEVELS),"full_minimum_weeks":mc.MIN_WEEKS,
+                       "short_minimum_weeks":mc.SHORT_MIN_WEEKS}
     started=time.perf_counter()
     stage="PANEL_INPUT_FAILED"
     try:
@@ -208,6 +231,7 @@ def build(parent,detail,*,n_sims=20000,horizon=13,seed=42):
         stage="CLIPPING_AUDIT_FAILED"
         out["clipping_audit"]=clipping_audit(r,np.asarray(w),spec,horizon,n_sims,seed)
         out["conditional_covariance_research"]=conditional_covariance_research(panel,inputs,horizon,n_sims,seed)
+        out["risk_comparison_chart"]=risk_comparison_chart(out["simulation"],out["conditional_covariance_research"])
         model_ok=out["simulation"]["status"]=="RESEARCH_ONLY"
         clip_ok=out["clipping_audit"]["unclipped_tail"] is not None
         out["status"]="RESEARCH_ONLY" if model_ok and clip_ok else "PARTIAL_RESEARCH"
