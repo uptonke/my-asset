@@ -12,7 +12,30 @@ import numpy as np
 import monte_carlo_research as mc
 
 CASH="__TWD_CASH__"
-VERSION="MC 2.4.1"
+VERSION="MC 2.4.2"
+
+# Only fixed operational categories, never raw exceptions or report values.
+PUBLIC_CODES=frozenset({
+    "INVALID_RESEARCH_CONTRACT","PANEL_VALIDATION_FAILED",
+    "PANEL_EXPOSURE_DATE_MISMATCH","UNKNOWN_EXPOSURE_BASIS",
+    "INVALID_HOLDINGS","MISSING_CASH","INVALID_WEIGHTS",
+    "WEIGHT_SUM_MISMATCH","MODEL_NAV_MISMATCH","WEIGHT_VALUE_MISMATCH",
+    "NO_RISKY_ASSETS","ACTIVE_ASSET_IDENTITY_OR_CURRENCY_UNVERIFIED",
+    "INSUFFICIENT_COMMON_HISTORY","INVALID_SIMULATION_INPUT",
+    "ZERO_PORTFOLIO_VARIANCE","PRIVATE_PARENT_MISSING",
+    "PARENT_SNAPSHOT_STALE","PRIVATE_DETAIL_UNAVAILABLE",
+    "PRIVATE_SOURCE_CHANGED_DURING_READ","PRIVATE_CONFIGURATION_UNAVAILABLE",
+    "PRIVATE_CONNECTION_FAILED","PRIVATE_ROW_READ_FAILED",
+    "PRIVATE_SOURCE_PARSE_FAILED","PRIVATE_DETAIL_READ_FAILED",
+    "PRIVATE_SOURCE_RECHECK_FAILED","PANEL_INPUT_FAILED",
+    "SIMULATION_FAILED","MODEL_UNAVAILABLE","CLIPPING_AUDIT_FAILED",
+    "UNCLIPPED_PATH_INVALID","MODEL_AND_CLIPPING_INCOMPLETE",
+    "PRIVATE_LOAD_FAILED","PRIVATE_OUTPUT_FAILED","UNKNOWN_FAILURE",
+})
+
+
+def public_code(value):
+    return value if isinstance(value,str) and value in PUBLIC_CODES else "UNKNOWN_FAILURE"
 
 
 class Blocked(ValueError):
@@ -31,7 +54,10 @@ def panel_inputs(parent, detail):
             detail.get("execution_permission") is False and
             detail.get("research_only") is True, "INVALID_RESEARCH_CONTRACT")
     panel=detail["panel"]
-    validate_panel(panel)
+    try:
+        validate_panel(panel)
+    except Exception as exc:
+        raise Blocked("PANEL_VALIDATION_FAILED") from exc
     ex=parent.get("portfolio_risk",{}).get("exposure",{})
     as_of=parent.get("nav_as_of")
     require(ex.get("as_of")==as_of and panel["timestamps"][-1]==as_of,
@@ -80,7 +106,10 @@ def panel_inputs(parent, detail):
     require(len(dates)>=mc.MIN_WEEKS,"INSUFFICIENT_COMMON_HISTORY")
     w=[h["weight"] for h in active]
     r=np.asarray(rows,dtype=float)
-    mc.prepare(dates,r,w,as_of)
+    try:
+        mc.prepare(dates,r,w,as_of)
+    except ValueError as exc:
+        raise Blocked("INVALID_SIMULATION_INPUT") from exc
     return dates,r,w,active,assets,ex
 
 
@@ -134,8 +163,10 @@ def build(parent,detail,*,n_sims=20000,horizon=13,seed=42):
     out={"version":VERSION,"status":"BLOCKED","research_only":True,
          "execution_permission":False,"trade_signal_enabled":False}
     started=time.perf_counter()
+    stage="PANEL_INPUT_FAILED"
     try:
         dates,r,w,holdings,assets,ex=panel_inputs(parent,detail)
+        stage="SIMULATION_FAILED"
         spec=[legacy_policy(h["ticker"],h["bucket"]) for h in holdings]
         # New log jumps use explicitly transformed simple jump mean and approximate log sigma
         # (delta method). Scenario only, not a fitted process or exact distribution transform.
@@ -152,11 +183,18 @@ def build(parent,detail,*,n_sims=20000,horizon=13,seed=42):
                                                  allow_nan=False).encode()).hexdigest(),
                        "start":dates[0],"end":dates[-1],"weeks":len(dates),
                        "return_basis":"TWD_TOTAL_RETURN_PROXY_UNCERTIFIED_PIT"}
+        stage="CLIPPING_AUDIT_FAILED"
         out["clipping_audit"]=clipping_audit(r,np.asarray(w),spec,horizon,n_sims,seed)
-        out["status"]="RESEARCH_ONLY" if (out["simulation"]["status"]=="RESEARCH_ONLY"
-                   and out["clipping_audit"]["unclipped_tail"] is not None) else "PARTIAL_RESEARCH"
+        model_ok=out["simulation"]["status"]=="RESEARCH_ONLY"
+        clip_ok=out["clipping_audit"]["unclipped_tail"] is not None
+        out["status"]="RESEARCH_ONLY" if model_ok and clip_ok else "PARTIAL_RESEARCH"
+        if not model_ok or not clip_ok:
+            out["reason"]=("MODEL_AND_CLIPPING_INCOMPLETE" if not model_ok and not clip_ok
+                           else "MODEL_UNAVAILABLE" if not model_ok else "UNCLIPPED_PATH_INVALID")
     except Blocked as exc:
-        out["reason"]=str(exc)
+        out["reason"]=public_code(str(exc))
+    except Exception:
+        out["reason"]=stage
     finally:
         out["elapsed_seconds"]=time.perf_counter()-started
     return out
@@ -166,20 +204,38 @@ def load_private():
     """Read existing authenticated manifest and hash-verified chunks; no writes."""
     if not os.getenv("SUPABASE_SECRET_KEY") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
         os.environ["SUPABASE_SECRET_KEY"]=os.environ["SUPABASE_SERVICE_ROLE_KEY"]
-    import update_stock_meta as q
-    from build_performance_attribution import read_prior_econometrics,parse_inputs
-    client=q.connect_supabase()
-    row=q.fetch_portfolio_row(client)
+    try:
+        import update_stock_meta as q
+        from build_performance_attribution import read_prior_econometrics,parse_inputs
+    except (Exception,SystemExit) as exc:
+        raise Blocked("PRIVATE_CONFIGURATION_UNAVAILABLE") from exc
+    try:
+        client=q.connect_supabase()
+    except (Exception,SystemExit) as exc:
+        raise Blocked("PRIVATE_CONNECTION_FAILED") from exc
+    try:
+        row=q.fetch_portfolio_row(client)
+    except (Exception,SystemExit) as exc:
+        raise Blocked("PRIVATE_ROW_READ_FAILED") from exc
     parent=row.get("performance_attribution")
     require(isinstance(parent,dict),"PRIVATE_PARENT_MISSING")
-    nav,tx,_=parse_inputs(row)
+    try:
+        nav,tx,_=parse_inputs(row)
+    except Exception as exc:
+        raise Blocked("PRIVATE_SOURCE_PARSE_FAILED") from exc
     require(parent.get("nav_as_of")==str(max(nav).date()) and
             parent.get("ledger_count")==len(tx) and parent.get("history_count")==len(nav),
             "PARENT_SNAPSHOT_STALE")
-    detail=read_prior_econometrics(client,row,int(q.PORTFOLIO_ROW_ID))
+    try:
+        detail=read_prior_econometrics(client,row,int(q.PORTFOLIO_ROW_ID))
+    except (Exception,SystemExit) as exc:
+        raise Blocked("PRIVATE_DETAIL_READ_FAILED") from exc
     require(isinstance(detail,dict),"PRIVATE_DETAIL_UNAVAILABLE")
     # Verify manifest unchanged across the multi-request read.
-    current=q.fetch_portfolio_row(client)
+    try:
+        current=q.fetch_portfolio_row(client)
+    except (Exception,SystemExit) as exc:
+        raise Blocked("PRIVATE_SOURCE_RECHECK_FAILED") from exc
     require(current.get("performance_attribution")==parent and
             current.get("ledger_data")==row.get("ledger_data") and current.get("history_data")==row.get("history_data"),
             "PRIVATE_SOURCE_CHANGED_DURING_READ")
@@ -192,19 +248,27 @@ def main():
     p.add_argument("--n-sims",type=int,default=20000)
     a=p.parse_args()
     # Public Actions logs must contain no personal holdings, dates, metrics, or exceptions.
+    stage="PRIVATE_LOAD_FAILED"
     try:
         with open(os.devnull,"w") as quiet, redirect_stdout(quiet), redirect_stderr(quiet):
             parent,detail=load_private()
+            stage="SIMULATION_FAILED"
             result=build(parent,detail,n_sims=a.n_sims)
         if a.output:
+            stage="PRIVATE_OUTPUT_FAILED"
             fd=os.open(a.output,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
             with os.fdopen(fd,"w",encoding="utf-8") as f:
                 json.dump(result,f,indent=2,allow_nan=False)
-        print("MC_ACCEPTANCE_COMPLETE" if result["status"]=="RESEARCH_ONLY"
-              else "MC_ACCEPTANCE_INCOMPLETE",flush=True)
-        return 0 if result["status"]=="RESEARCH_ONLY" else 1
+        if result["status"]=="RESEARCH_ONLY":
+            print("MC_ACCEPTANCE_COMPLETE",flush=True)
+            return 0
+        print("MC_ACCEPTANCE_INCOMPLETE reason="+public_code(result.get("reason")),flush=True)
+        return 1
+    except Blocked as exc:
+        print("MC_ACCEPTANCE_INCOMPLETE reason="+public_code(str(exc)),flush=True)
+        return 1
     except (Exception,SystemExit):
-        print("MC_ACCEPTANCE_INCOMPLETE",flush=True)
+        print("MC_ACCEPTANCE_INCOMPLETE reason="+public_code(stage),flush=True)
         return 1
 
 
