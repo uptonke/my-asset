@@ -1,0 +1,7 @@
+# AGENT 1.4.0 — Historical CRO review tracking
+Stacked on AGENT 1.3.5. Install sql/cro_review_history_v140.sql separately after reviewing it in Supabase SQL Editor. No migration is executed by this PR.
+- Each new review is saved with the latest report atomically through an invoker RPC under existing portfolio permissions. Own-user append/read RLS; no client update/delete grant. Explicit missing-RPC error alone permits legacy latest-only write. Uncertain writes are not retried.
+- Server recorded time is distinct from client-generated time. Snapshot stores approved-for-display numeric evidence, source context, ranking IDs, mode, and fixed REVIEW. Client-supplied snapshot is not a server-certified audit ledger; authenticated users can append their own data.
+- UI manually reads latest 50 records; shows comparable numerical columns and original full report. Null stays unavailable. Changes in periods/methods mean trend columns are not necessarily apples-to-apples.
+- No historical backfill, trading authorization, model promotion, or external model cost. No automatic retention/deletion.
+- Pending deployment acceptance: execute migration in test DB, verify RLS with two accounts, atomic rollback on duplicate/invalid record, no anonymous access, report save/readback, history UI and existing backups. Backup inclusion, manual decision log and counterfactual candidate outcome research are not implemented.
