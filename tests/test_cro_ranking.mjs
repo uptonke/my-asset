@@ -9,7 +9,7 @@ const a=source.indexOf('// BEGIN CRO reliability helpers v1.1.0'),b=source.index
 assert.ok(a>=0&&b>a);
 const production=source.slice(source.indexOf('async function generateQuantInsight()'),source.indexOf('function generateAutoViews()'));
 const ctx=vm.createContext({AbortController,setTimeout,clearTimeout,Date,JSON,Promise,console,TextEncoder,performance});
-vm.runInContext(source.slice(a,b)+'\nthis.api={croRegistry,croRankRules,croFocusCandidates,croValidateSelection,croCompareRanks,croContext,croContextLines,croCompact,croCompression,croUsage,croV130Render,croFrequencyAudit,croPeriodSharpe,croFixedWeekly,croWeeklyRisk};',ctx);
+vm.runInContext(source.slice(a,b)+'\nthis.api={croRegistry,croRankRules,croFocusCandidates,croValidateSelection,croCompareRanks,croContext,croContextLines,croCompact,croCompression,croUsage,croV130Render,croFrequencyAudit,croPeriodSharpe,croFixedWeekly,croWeeklyRisk,croProtectedNav,croAlphaFrequency,croArchiveMatches};',ctx);
 const {croRegistry,croRankRules,croFocusCandidates,croValidateSelection,croCompareRanks,croContext,croContextLines,croCompact,croCompression,croUsage,croV130Render}=ctx.api;
 const base={
  report_metadata:{not_an_execution_order:true},
@@ -62,6 +62,13 @@ assert.deepEqual(Array.from(panel.missing),['2026-05-02','2026-05-09']);
 const wr=croWeeklyRisk(panel,.04,opts=>{assert.equal(opts.nObs,32);return .6;},()=>({finite:false}));
 assert.equal(wr.psr,60);assert.equal(wr.psr_n,32);assert.equal(wr.inference,'GAPPED_MODEL_CONDITIONAL');
 assert.equal(croFixedWeekly([...generated,generated[0]],()=>.01).status,'INVALID_DATES');
+assert.equal(ctx.api.croProtectedNav({valuation:{capture_mode:'automated_completed_daily_marks'}}),true);
+assert.equal(ctx.api.croProtectedNav({}),false);
+assert.equal(ctx.api.croAlphaFrequency({minPeriodDays:2,maxPeriodDays:8,n:35,sampleStart:'2026-04-18',sampleEnd:'2026-12-05'}),'MIXED_INTERVALS');
+assert.equal(ctx.api.croAlphaFrequency({minPeriodDays:7,maxPeriodDays:7,n:3,sampleStart:'2026-04-18',sampleEnd:'2026-05-02'}),'CONTIGUOUS_WEEKLY');
+assert.equal(ctx.api.croAlphaFrequency({minPeriodDays:7,maxPeriodDays:7,n:2,sampleStart:'2026-04-18',sampleEnd:'2026-05-02'}),'GAPPED_WEEKLY');
+const mixed=JSON.parse(JSON.stringify(base));mixed.return_metrics.realized_jensen_vs_spy.frequency_status='MIXED_INTERVALS';
+const mf=croRegistry(mixed);assert.equal(mf.SPY_ALPHA.value,2.3);assert.equal(mf.SPY_P.value,null);assert.equal(mf.SPY_LO.value,null);
 const sampleUsage={attempts:1,usage:{promptTokenCount:100,candidatesTokenCount:20,thoughtsTokenCount:10,totalTokenCount:130}};
 assert.equal(croUsage(sampleUsage,'','').estimate,null);
 assert.equal(croUsage(sampleUsage,'3','15').estimate,.00075);
@@ -72,7 +79,7 @@ assert.equal(croUsage({attempts:1,usage:null},3,15).estimate,null);
 const telemetry={i:0,o:0,t:0,calls:0,estimate:0,runCost:0,ms:1};
 const output=croV130Render(f,base,rules,context,'RULE',telemetry,compare,compression);
 assert.equal(output.length,18);
-assert.match(output[0],/AGENT 1\.4\.4/);
+assert.match(output[0],/AGENT 1\.4\.7/);
 assert.match(output.join('\n'),/模型請求 0/);
 assert.match(output.join('\n'),/Frequency Audit/);
 assert.match(output.join('\n'),/Liquidity Governance/);
@@ -105,16 +112,20 @@ assert.equal(writes,2);assert.equal(ctx.croInsight.value,prior);assert.match(ctx
 assert.equal(ctx.isCroThinking.value,false);
 // Explicitly missing RPC is the only server response eligible for legacy fallback.
 changeContext=false;ctx.croMode.value='RULE';
-let archiveCalls=0;
+let archiveCalls=0,archiveRow=null,archiveReadMismatch=false;
+const legacyFrom=ctx.supabase.from;
+ctx.supabase.from=table=>table==='cro_review_history_v140'?{select(){return this;},eq(){return this;},single(){return this;},abortSignal(){return Promise.resolve({data:archiveReadMismatch?{...archiveRow,lines:[]}:archiveRow,error:null});}}:legacyFrom();
 ctx.supabase.rpc=(name,args)=>({abortSignal:async()=>{
  archiveCalls++;assert.equal(name,'save_cro_review_v140');
  assert.equal(args.p_snapshot.verdict,'REVIEW');assert.equal(args.p_snapshot.not_an_execution_order,true);
  assert.equal(args.p_snapshot.facts.SPY_ALPHA,2.3);
  assert.equal(args.p_snapshot.facts.EFF_PSR,63.25);
+ archiveRow={client_generated_at:args.p_stamp,recorded_at:args.p_stamp,snapshot:args.p_snapshot,lines:args.p_lines};
  stored={cro_insight:args.p_lines,cro_last_update:args.p_stamp};return {data:stored,error:null};
 }});
 await ctx.generate();assert.equal(archiveCalls,1);assert.equal(writes,2);
 assert.match(ctx.croStatus.value,/歷史快照已同步保存/);
+archiveReadMismatch=true;await ctx.generate();assert.match(ctx.croStatus.value,/雲端儲存未核證/);assert.equal(writes,2);archiveReadMismatch=false;
 ctx.supabase.rpc=()=>({abortSignal:async()=>({error:{code:'PGRST202'}})});
 await ctx.generate();assert.equal(writes,3);assert.match(ctx.croStatus.value,/僅保存最新報告/);
 ctx.supabase.rpc=()=>({abortSignal:async()=>({error:{code:'42501'}})});
