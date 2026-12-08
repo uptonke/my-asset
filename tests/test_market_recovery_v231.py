@@ -1,5 +1,6 @@
 import sys
 import unittest
+from functools import partial
 from pathlib import Path
 from unittest.mock import patch
 import pandas as pd
@@ -9,6 +10,28 @@ from performance_coverage import quote,CoverageIssue,cash_trace,asset_mark
 from performance_market_data import merge_verified_fund_history,recover_fund_history,apply_fund_archive,merge_fund_archive,FUND_CODES
 
 class MarketRecoveryTests(unittest.TestCase):
+    def test_price_benchmark_recovers_only_verified_twse_closures(self):
+        from performance_brinson import benchmark_prices
+        from performance_twse_recovery import recover_closures
+
+        dates = pd.to_datetime(["2026-10-15", "2026-10-16", "2026-10-19",
+                                "2026-10-20", "2026-10-21", "2026-10-22", "2026-10-27"])
+        official = pd.Series(range(100, 107), index=dates, dtype=float)
+        closure = pd.Timestamp("2026-10-23")
+        expected = pd.Timestamp("2026-10-22")
+        provider = official.drop(expected)
+        provider.loc[closure] = 105.
+        provider = provider.sort_index()
+        config = {"proxies": {"taiwan_equity": "0050.TW"}, "currency": {"taiwan_equity": "TWD"}}
+
+        with patch("performance_market_data.yahoo_chart", return_value=(provider, {}, "TWD")):
+            for reference, expected_series in ((official, official), (official * 2, provider)):
+                with patch("performance_twse_recovery.recover_closures",
+                           partial(recover_closures, fetch=lambda ticker, date: reference)):
+                    prices, fx = benchmark_prices(config, dates[0])
+                pd.testing.assert_series_equal(prices["taiwan_equity"], expected_series)
+                pd.testing.assert_series_equal(fx, provider)
+
     def test_twse_emergency_closure(self):
         s=pd.Series([100.],index=pd.to_datetime(["2026-07-09"]))
         for d in pd.to_datetime(["2026-07-10","2026-07-11","2026-07-12"]):
