@@ -12,7 +12,7 @@ import numpy as np
 import monte_carlo_research as mc
 
 CASH="__TWD_CASH__"
-VERSION="MC 2.4.6"
+VERSION="MC 2.4.9"
 
 # Only fixed operational categories, never raw exceptions or report values.
 PUBLIC_CODES=frozenset({
@@ -31,7 +31,7 @@ PUBLIC_CODES=frozenset({
     "SIMULATION_FAILED","MODEL_UNAVAILABLE","CLIPPING_AUDIT_FAILED",
     "UNCLIPPED_PATH_INVALID","MODEL_AND_CLIPPING_INCOMPLETE",
     "PRIVATE_LOAD_FAILED","PRIVATE_OUTPUT_FAILED","UNKNOWN_FAILURE",
-    "SHORT_HISTORY_RESEARCH_ONLY","EXTENDED_PANEL_OVERLAP_CONFLICT",
+    "SHORT_HISTORY_RESEARCH_ONLY","SHORT_HISTORY_MODELS_INCOMPLETE","EXTENDED_PANEL_OVERLAP_CONFLICT",
     "COVARIANCE_RESEARCH_INCOMPLETE",
 })
 
@@ -171,9 +171,17 @@ def build(parent,detail,*,n_sims=20000,horizon=13,seed=42):
         from monte_carlo_history import select_history, conditional_covariance_research
         selected,audit=select_history(parent,detail,panel_inputs)
         out["history_audit"]=audit
+        from monte_carlo_factor import factor_scenario, eligible_comparison
+        # Independent research lanes can run even if the static full-cohort gate is blocked.
+        if selected is None:
+            panel=detail["extended_history"]["panel"] if audit["selected"]=="EXTENDED" else detail["panel"]
+            inputs=panel_inputs(parent,{**detail,"panel":panel},minimum=0)
+        else:
+            panel,inputs=selected
+        out["factor_scenario"]=factor_scenario(panel,inputs,horizon,n_sims,seed)
+        out["eligible_comparison"]=eligible_comparison(panel,inputs,horizon,n_sims,seed)
         if selected is None:
             raise Blocked("INSUFFICIENT_COMMON_HISTORY")
-        panel,inputs=selected
         dates,r,w,holdings,assets,ex=inputs
         minimum=mc.MIN_WEEKS if len(dates)>=mc.MIN_WEEKS else mc.SHORT_MIN_WEEKS
         models=mc.MODELS if minimum==mc.MIN_WEEKS else mc.SHORT_MODELS
@@ -205,7 +213,7 @@ def build(parent,detail,*,n_sims=20000,horizon=13,seed=42):
         out["status"]="RESEARCH_ONLY" if model_ok and clip_ok else "PARTIAL_RESEARCH"
         if minimum!=mc.MIN_WEEKS:
             out["status"]="PARTIAL_RESEARCH"
-            out["reason"]="SHORT_HISTORY_RESEARCH_ONLY"
+            out["reason"]="SHORT_HISTORY_RESEARCH_ONLY" if model_ok and clip_ok else "SHORT_HISTORY_MODELS_INCOMPLETE"
         elif not model_ok or not clip_ok:
             out["reason"]=("MODEL_AND_CLIPPING_INCOMPLETE" if not model_ok and not clip_ok
                            else "MODEL_UNAVAILABLE" if not model_ok else "UNCLIPPED_PATH_INVALID")
