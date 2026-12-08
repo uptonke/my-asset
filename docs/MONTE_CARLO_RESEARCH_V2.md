@@ -215,3 +215,33 @@ private DB readback and end-to-end real-data acceptance still need checking.
 The standalone Monte Carlo Research Acceptance workflow remains read-only;
 short sample success and incomplete model runs now have distinct reason codes.
 No 104-week qualification relaxation or trade/optimizer admission.
+
+
+## MC 2.4.10–2.4.11 — diagnostics and dashboard
+
+Private acceptance of MC 2.4.9 showed 69 common weeks, canonical selected,
+extended overlap unverified/conflicting, four base and six conditional
+models available, factor scenario blocked. Diagnose rather than silently
+repair: collect all per-asset proxy availability/self-proxy/pair history
+and rank blockers; common factor and residual eligibility; distinguish
+fit/path/input failures. Keep fixed proxies and prior thresholds. The
+factor scenario still fails closed if any required asset is ineligible.
+
+For held assets, report overlap counts, canonical-only/extended-only
+availability, changed returns, maximum absolute difference in bp and its
+date, source-field differences and paired evidence at the largest
+difference. Evidence does not identify a vendor root cause by itself.
+No stitching, tolerance changes, or relaxation of selection policy.
+Hybrid diagnostics distinguish EWMA short history and fit failure,
+and report fallback count and original portfolio weight.
+
+The authenticated ECON panel displays parameters, signed common-scale
+VaR/ES 95% comparison bars, 95/97.5/99% risk tables, factor diagnostics,
+overlap evidence and hybrid marginal sources. No raw simulation paths,
+public artifacts, optimizer admission, new SQL or model changes.
+The chart is descriptive, not a model ranking. Old reports remain readable
+with missing new fields. Refresh the private report with opt-in
+monte_carlo_research=true after merging. Public acceptance still reports
+only allowlisted coarse operational categories. CI and authenticated
+browser rendering must be verified; actual factor/overlap causes remain
+unknown until the new private data is generated.

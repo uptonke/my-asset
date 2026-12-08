@@ -1631,24 +1631,58 @@
 
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 <time :datetime="performanceAttribution?.generated_at || null" :title="performanceAttribution?.generated_at || ''">{{ riskTaipeiTime(performanceAttribution?.generated_at) }}</time></div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
-                        <details id="monte-carlo-research-v249" class="production-diagnostic policy-console">
-<summary class="research-module-head"><span class="research-module-name">蒙地卡羅風險研究<small>Monte Carlo · MC 2.4.9 · RESEARCH_ONLY</small></span><span class="research-state">{{ performanceAttribution?.monte_carlo_research?.status || '待更新報告' }}</span></summary>
-<div class="research-module-body space-y-3" v-if="performanceAttribution?.monte_carlo_research?.research_only === true && performanceAttribution?.monte_carlo_research?.execution_permission === false">
+                        <details id="monte-carlo-research-v249" class="production-diagnostic policy-console mc-dashboard">
+<summary class="research-module-head"><span class="research-module-name">蒙地卡羅風險研究<small>Monte Carlo · {{ performanceAttribution?.monte_carlo_research?.version || 'MC 2.4.11' }} · RESEARCH_ONLY</small></span><span class="research-state">{{ performanceAttribution?.monte_carlo_research?.status || '待更新報告' }}</span></summary>
+<div class="research-module-body mc-body" v-if="performanceAttribution?.monte_carlo_research?.research_only === true && performanceAttribution?.monte_carlo_research?.execution_permission === false">
 <template v-for="m in [performanceAttribution.monte_carlo_research]" :key="m.version">
-<p class="text-xs">固定持倉、TWD 報酬代理、零現金報酬；非正式 NAV 預測、非交易核准。VaR/ES 為損失百分比，負值代表獲利分位。</p>
-<div class="terminal-report-source">{{ m.version }} · {{ m.status }} · {{ m.reason || '—' }} · {{ Number.isFinite(m.elapsed_seconds) ? m.elapsed_seconds.toFixed(2)+'s' : '—' }}</div>
-<div v-if="m.history_audit" class="space-y-2">
-<div class="text-xs">選用 {{ m.history_audit.selected || '—' }} · 延伸面板 {{ m.history_audit.extended_status || '—' }} · 原面板 {{ m.history_audit.canonical?.common_contiguous_weeks ?? '—' }} 週 · 延伸 {{ m.history_audit.extended?.common_contiguous_weeks ?? '—' }} 週</div>
+<p class="mc-note">固定持倉、TWD 報酬代理、零現金報酬。VaR / ES 為損失百分比，負值代表獲利分位。非正式 NAV 預測、非交易核准。</p>
+<div class="mc-kpis">
+<div><span>共同歷史</span><strong>{{ m.source?.weeks ?? '—' }} <small>週</small></strong><small>完整門檻 {{ m.parameters?.full_minimum_weeks ?? 104 }} 週</small></div>
+<div><span>模擬期間</span><strong>{{ m.parameters?.horizon_weeks ?? m.simulation?.horizon_weeks ?? '—' }} <small>週</small></strong><small>每週固定權重</small></div>
+<div><span>模擬路徑</span><strong>{{ Number.isFinite(m.parameters?.simulation_count ?? m.simulation?.simulation_count) ? (m.parameters?.simulation_count ?? m.simulation?.simulation_count).toLocaleString('en-US') : '—' }}</strong><small>Seed {{ m.parameters?.seed ?? m.simulation?.seed ?? '—' }}</small></div>
+<div><span>運算耗時</span><strong>{{ Number.isFinite(m.elapsed_seconds) ? m.elapsed_seconds.toFixed(2) : '—' }} <small>s</small></strong><small>{{ m.status }}</small></div>
+</div>
+<div class="mc-meta"><span>資料區間 {{ m.source?.start || '—' }} ～ {{ m.source?.end || '—' }}</span><span>面板 {{ m.history_audit?.selected || '—' }}</span><span>曝險 {{ m.exposure?.basis || '—' }}</span><span>資格 {{ m.reason || m.status }}</span></div>
+<div class="mc-section" v-if="m.risk_comparison_chart?.rows?.length">
+<h4>模型風險比較 <small>VaR / ES 95%</small></h4>
+<p class="mc-note">同期間情境估計，非預測能力排名；所有列共用對稱尺度。左為負損失，右為正損失。</p>
+<div class="mc-chart-legend"><span><i class="mc-var-swatch"></i>VaR</span><span><i class="mc-es-swatch"></i>ES</span></div>
+<div class="mc-chart-axis"><span>−{{ (100*m.risk_comparison_chart.axis_abs_max).toFixed(0) }}%</span><span>0%</span><span>+{{ (100*m.risk_comparison_chart.axis_abs_max).toFixed(0) }}%</span></div>
+<div v-for="row in m.risk_comparison_chart.rows" :key="row.group+row.name" class="mc-chart-row">
+<div class="mc-chart-name">{{ row.name }}<small>{{ row.group === 'BASE' ? '基礎' : '條件固定' }}</small></div>
+<div class="mc-chart-tracks" role="img" :aria-label="row.name+' VaR '+(100*row.var95).toFixed(2)+'% ES '+(100*row.es95).toFixed(2)+'%'">
+<div class="mc-track"><i class="mc-bar mc-var-swatch" :style="{left:row.var95_left+'%',width:row.var95_width+'%'}"></i></div>
+<div class="mc-track"><i class="mc-bar mc-es-swatch" :style="{left:row.es95_left+'%',width:row.es95_width+'%'}"></i></div>
+</div><div class="mc-chart-values"><span>{{ (100*row.var95).toFixed(2) }}%</span><span>{{ (100*row.es95).toFixed(2) }}%</span></div>
+</div></div>
+<div class="mc-section" v-if="m.history_audit">
+<h4>歷史面板與覆蓋 <small>{{ m.history_audit.extended_status }}</small></h4>
+<div class="mc-meta"><span>原面板 {{ m.history_audit.canonical?.common_contiguous_weeks ?? '—' }} 週</span><span>延伸 {{ m.history_audit.extended?.common_contiguous_weeks ?? '—' }} 週</span><span>{{ m.history_audit.extended_reason || '—' }}</span><span>限制資產 {{ (m.history_audit.selected==='EXTENDED' ? m.history_audit.extended?.limiting_assets : m.history_audit.canonical?.limiting_assets)?.join('、') || '—' }}</span></div>
 <details class="policy-history-item"><summary>資產覆蓋與缺口</summary>
-<div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr><th>資產</th><th>權重</th><th>連續週數</th><th>缺口分類</th><th>缺口日期</th></tr></thead><tbody><tr v-for="a in (m.history_audit.selected==='EXTENDED' ? m.history_audit.extended?.assets : m.history_audit.canonical?.assets) || []" :key="a.asset_id"><td>{{ a.asset_id }}</td><td>{{ Number.isFinite(a.weight) ? (100*a.weight).toFixed(2)+'%' : '—' }}</td><td>{{ a.latest_contiguous_weeks }}</td><td>{{ a.classification }}</td><td>{{ a.first_blocking_date_backwards || '—' }}</td></tr></tbody></table></div></details></div>
-<div v-for="(group,groupName) in { '基礎模擬':m.simulation?.models, '條件共變異數（固定）':m.conditional_covariance_research?.models, '因子情境（非預測）':m.factor_scenario ? {'FACTOR':m.factor_scenario}:null, '同基準子投組（排除資產凍結）':m.eligible_comparison ? {'FULL':m.eligible_comparison.full,'FROZEN_SUBSET':m.eligible_comparison.frozen_subset}:null }" :key="groupName" v-if="m">
-<div v-if="group" class="space-y-2"><h4 class="text-sm font-semibold">{{ groupName }}</h4>
-<div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr><th>模型</th><th>狀態</th><th>VaR 95%</th><th>ES 95%</th><th>VaR 99%</th><th>ES 99%</th><th>最大回撤 P95</th><th>虧損機率</th></tr></thead><tbody>
-<tr v-for="(r,k) in group" :key="k"><td>{{ k }}</td><td>{{ r?.status || (r?.tail ? 'RESEARCH_ONLY' : 'UNAVAILABLE') }} {{ r?.reason || '' }}</td><td v-for="(v,i) in [r?.tail?.['0.95']?.var_loss,r?.tail?.['0.95']?.es_loss,r?.tail?.['0.99']?.var_loss,r?.tail?.['0.99']?.es_loss,r?.max_drawdown_quantiles?.['0.95'],r?.loss_probability]" :key="i">{{ Number.isFinite(v) ? (100*v).toFixed(2)+'%' : '—' }}</td></tr>
-</tbody></table></div></div></div>
-<p class="text-xs" v-if="m.eligible_comparison">子投組狀態 {{ m.eligible_comparison.status }} · 凍結權重 {{ Number.isFinite(m.eligible_comparison.excluded_weight) ? (100*m.eligible_comparison.excluded_weight).toFixed(2)+'%' : '—' }} · {{ m.eligible_comparison.reason || '' }}。不同歷史窗口不可直接比較模型優劣。</p>
-<details v-if="m.factor_scenario?.evidence?.length" class="policy-history-item"><summary>因子擬合與條件重建（非預測）</summary><div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr><th>資產</th><th>代理</th><th>週數</th><th>Beta</th><th>RMSE</th><th>截距基準 RMSE</th></tr></thead><tbody><tr v-for="a in m.factor_scenario.evidence" :key="a.asset_id"><td>{{ a.asset_id }}</td><td>{{ a.proxy_id }}</td><td>{{ a.fit_weeks }}</td><td>{{ Number.isFinite(a.beta) ? a.beta.toFixed(3) : '—' }}</td><td>{{ Number.isFinite(a.conditional_holdout_rmse) ? (100*a.conditional_holdout_rmse).toFixed(2)+'%' : '—' }}</td><td>{{ Number.isFinite(a.intercept_holdout_rmse) ? (100*a.intercept_holdout_rmse).toFixed(2)+'%' : '—' }}</td></tr></tbody></table></div></details>
-</template></div><p v-else class="text-xs">請手動執行 Update Private Performance Attribution 並啟用 monte_carlo_research；未授權或舊報告不顯示結果。</p>
+<div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>資產</th><th>權重</th><th>連續週數</th><th>缺口分類</th><th>缺口日期</th><th>來源品質／原因</th></tr></thead><tbody><tr v-for="a in (m.history_audit.selected==='EXTENDED' ? m.history_audit.extended?.assets : m.history_audit.canonical?.assets) || []" :key="a.asset_id"><td>{{ a.asset_id }}</td><td class="mc-num">{{ Number.isFinite(a.weight) ? (100*a.weight).toFixed(2)+'%' : '—' }}</td><td class="mc-num">{{ a.latest_contiguous_weeks }}</td><td>{{ a.classification }}</td><td>{{ a.first_blocking_date_backwards || '—' }}</td><td>{{ a.source_quality || '—' }} / {{ a.source_reason || '—' }}</td></tr></tbody></table></div></details>
+<details v-if="m.history_audit.overlap?.asset_details?.length" class="policy-history-item"><summary>重疊差異｜{{ m.history_audit.overlap.changed_pairs }} 筆衝突</summary>
+<p class="mc-note">最低 26 筆逐資產配對；bp 為報酬差異基點。來源欄位差異不是已核證的修訂原因。</p>
+<div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>資產</th><th>狀態</th><th>配對</th><th>衝突</th><th>僅原／延伸</th><th>最大差異 bp</th><th>日期</th><th>來源欄位差異</th></tr></thead><tbody><tr v-for="a in m.history_audit.overlap.asset_details" :key="a.asset_id"><td>{{ a.asset_id }}</td><td>{{ a.status }}</td><td class="mc-num">{{ a.paired_valid_returns }}</td><td class="mc-num">{{ a.changed_pairs }}</td><td class="mc-num">{{ a.canonical_only }} / {{ a.extended_only }}</td><td class="mc-num">{{ Number.isFinite(a.max_abs_difference_bp) ? a.max_abs_difference_bp.toFixed(4) : '—' }}</td><td>{{ a.max_difference_date || '—' }}</td><td>{{ Object.entries(a.source_field_differences || {}).map(([k,v])=>k+': '+v).join(' · ') || '—' }}<details v-if="a.max_difference_evidence && a.changed_pairs"><summary>最大差異證據</summary><div v-for="(e,k) in a.max_difference_evidence" :key="k">{{ k }}: {{ e.canonical ?? '—' }} → {{ e.extended ?? '—' }}</div></details></td></tr></tbody></table></div></details>
+</div>
+<div class="mc-section" v-for="(group,groupName) in { '基礎模擬':m.simulation?.models, '條件共變異數（固定）':m.conditional_covariance_research?.models, '因子情境（非預測）':m.factor_scenario ? {'FACTOR':m.factor_scenario}:null, '同基準子投組（排除資產凍結）':m.eligible_comparison ? {'FULL':m.eligible_comparison.full,'FROZEN_SUBSET':m.eligible_comparison.frozen_subset}:null }" :key="groupName" v-show="group">
+<h4>{{ groupName }}</h4>
+<div class="mc-table-wrap"><table class="mc-table mc-risk-table"><thead><tr><th>模型</th><th>狀態</th><th>VaR 95%</th><th>ES 95%</th><th>VaR 97.5%</th><th>ES 97.5%</th><th>VaR 99%</th><th>ES 99%</th><th>回撤 P95</th><th>虧損機率</th></tr></thead><tbody>
+<tr v-for="(r,k) in group" :key="k"><td>{{ k }}</td><td><span class="mc-status" :data-status="r?.status || (r?.tail ? 'RESEARCH_ONLY' : 'UNAVAILABLE')">{{ r?.status || (r?.tail ? 'RESEARCH_ONLY' : 'UNAVAILABLE') }}</span><small v-if="r?.reason">{{ r.reason }}</small></td><td class="mc-num" v-for="(v,i) in [r?.tail?.['0.95']?.var_loss,r?.tail?.['0.95']?.es_loss,r?.tail?.['0.975']?.var_loss,r?.tail?.['0.975']?.es_loss,r?.tail?.['0.99']?.var_loss,r?.tail?.['0.99']?.es_loss,r?.max_drawdown_quantiles?.['0.95'],r?.loss_probability]" :key="i">{{ Number.isFinite(v) ? (100*v).toFixed(2)+'%' : '—' }}</td></tr>
+</tbody></table></div></div>
+<div class="mc-section" v-if="m.conditional_covariance_research?.marginal_evidence?.length">
+<h4>Hybrid 波動率來源 <small>固定條件共變異數</small></h4>
+<div class="mc-meta"><template v-for="(r,k) in m.conditional_covariance_research.models" :key="k"><span v-if="Number.isFinite(r.fallback_count)">{{ k }} · GARCH {{ r.garch_marginals }} / EWMA {{ r.fallback_count }} · EWMA 權重 {{ Number.isFinite(r.fallback_weight) ? (100*r.fallback_weight).toFixed(2)+'%' : '—' }}</span></template></div>
+<details class="policy-history-item"><summary>逐資產估計來源</summary><div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>資產</th><th>估計週數</th><th>Normal Hybrid</th><th>t Hybrid</th></tr></thead><tbody><tr v-for="a in m.conditional_covariance_research.marginal_evidence" :key="a.asset_id"><td>{{ a.asset_id }}</td><td class="mc-num">{{ a.marginal_weeks }}</td><td>{{ a.NORMAL }}</td><td>{{ a.T }}</td></tr></tbody></table></div></details>
+</div>
+<div class="mc-section" v-if="m.factor_scenario?.diagnostics">
+<h4>因子資格診斷 <small>{{ m.factor_scenario.status }}</small></h4>
+<div class="mc-meta"><span>共同因子（最多 104） {{ m.factor_scenario.diagnostics.common_factor_weeks ?? '—' }} 週</span><span>共同殘差 {{ m.factor_scenario.diagnostics.common_residual_weeks ?? '—' }} 週</span><span>{{ m.factor_scenario.diagnostics.blocking_reasons?.join(' · ') || '無已知阻擋' }}</span></div>
+<div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>資產</th><th>代理</th><th>配對週數</th><th>狀態</th><th>原因</th></tr></thead><tbody><tr v-for="a in m.factor_scenario.diagnostics.assets" :key="a.asset_id"><td>{{ a.asset_id }}</td><td>{{ a.proxy_id }} · {{ a.proxy_symbol || '—' }}</td><td class="mc-num">{{ a.pair_weeks ?? '—' }}</td><td>{{ a.status }}</td><td>{{ a.reason || '—' }}</td></tr></tbody></table></div>
+<p class="mc-note" v-for="f in m.factor_scenario.diagnostics.factors" :key="f.proxy_id">{{ f.proxy_id }} · {{ f.contiguous_weeks }} 週連續歷史</p>
+</div>
+<p class="mc-note" v-if="m.eligible_comparison">子投組狀態 {{ m.eligible_comparison.status }} · 凍結權重 {{ Number.isFinite(m.eligible_comparison.excluded_weight) ? (100*m.eligible_comparison.excluded_weight).toFixed(2)+'%' : '—' }} · {{ m.eligible_comparison.reason || '' }}。不同歷史窗口不可直接比較模型優劣。</p>
+<details v-if="m.factor_scenario?.evidence?.length" class="policy-history-item"><summary>因子擬合與條件重建（非預測）</summary><div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>資產</th><th>代理</th><th>週數</th><th>Beta</th><th>RMSE</th><th>截距基準 RMSE</th></tr></thead><tbody><tr v-for="a in m.factor_scenario.evidence" :key="a.asset_id"><td>{{ a.asset_id }}</td><td>{{ a.proxy_id }}</td><td class="mc-num">{{ a.fit_weeks }}</td><td class="mc-num">{{ Number.isFinite(a.beta) ? a.beta.toFixed(3) : '—' }}</td><td class="mc-num">{{ Number.isFinite(a.conditional_holdout_rmse) ? (100*a.conditional_holdout_rmse).toFixed(2)+'%' : '—' }}</td><td class="mc-num">{{ Number.isFinite(a.intercept_holdout_rmse) ? (100*a.intercept_holdout_rmse).toFixed(2)+'%' : '—' }}</td></tr></tbody></table></div></details>
+</template></div><p v-else class="mc-note">請手動執行 Update Private Performance Attribution 並啟用 monte_carlo_research；未授權或舊報告不顯示結果。</p>
 </details>
                         <details id="financial-econometrics-v11" class="production-diagnostic policy-console" @toggle="loadEconometricsDetail($event)">
 <summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0–1.6.10</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
