@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import scipy
 from scipy.special import ndtr
 from scipy.stats import t
 
@@ -126,7 +127,7 @@ def simulate(dates, returns, weights, as_of, *, models=MODELS, horizon=13,
             "trade_signal_enabled":False,"input_sha256":digest,"as_of":str(as_of),
             "sample_weeks":len(x),"asset_count":n_assets,"cash_weight":cash,
             "horizon_weeks":horizon,"simulation_count":n_sims,"seed":seed,
-            "numpy_version":np.__version__,"shrinkage":shrink,"student_df":df,
+            "numpy_version":np.__version__,"scipy_version":scipy.__version__,"shrinkage":shrink,"student_df":df,
             "fhs_block_weeks":block,"ewma_decay":DECAY,
             "basis":"TWD_SIMPLE_INPUT_LOG_ASSET_PATH_WEEKLY_CONSTANT_WEIGHT_ZERO_CASH_RETURN",
             "drift":"HISTORICAL_MEAN_LOG_RETURN_NOT_A_CERTIFIED_FORECAST",
@@ -194,6 +195,8 @@ def simulate(dates, returns, weights, as_of, *, models=MODELS, horizon=13,
                 if v is not None and (not np.isfinite(v).all() or np.any(v<=0)):
                     raise ValueError("INVALID_PATH_VARIANCE")
             output["models"][name]={"status":"RESEARCH_ONLY",**risk_metrics(wealth-1,dd)}
+            if name=="JUMP_STRESS":
+                output["models"][name]["jump_policy_annual_log_units"]=j.tolist()
         except (ValueError,ArithmeticError,ImportError,np.linalg.LinAlgError) as exc:
             output["models"][name]={"status":"UNAVAILABLE","reason":str(exc)[:200]}
     output["status"]="RESEARCH_ONLY" if all(m["status"]=="RESEARCH_ONLY" for m in output["models"].values()) else "PARTIAL_RESEARCH"
@@ -220,6 +223,7 @@ def main():
         models=a.models,horizon=a.horizon,n_sims=a.n_sims,seed=a.seed,
         jump_specs=[j[k] for k in w] if j is not None else None)
     out["assets"]=list(w)
+    out["ordered_asset_input_sha256"]=hashlib.sha256(json.dumps({"assets":list(w),"input_sha256":out["input_sha256"]},sort_keys=True).encode()).hexdigest()
     Path(a.output).write_text(json.dumps(out,indent=2,allow_nan=False)+"\n",encoding="utf-8")
 
 
