@@ -532,3 +532,10 @@ html,body,#app.terminal-bbg {font-size:13px!important}
  #app.terminal-bbg .mc-dashboard .mc-chart-values>span {font-size:11px!important}
  #app.terminal-bbg .mc-dashboard .mc-chart-name {font-size:11px!important}
 }
+
+/* MC 2.5.6: keep dense inference tables readable without resizing other modules. */
+#app.terminal-bbg .mc-dashboard .mc-backtest-table {min-width:1060px}
+#app.terminal-bbg .mc-dashboard .mc-backtest-table th:nth-child(n+2) {text-align:right;white-space:nowrap}
+#app.terminal-bbg .mc-dashboard .mc-backtest-table td:first-child {min-width:155px}
+#app.terminal-bbg .mc-dashboard .mc-backtest-heading {margin-top:12px;margin-bottom:8px}
+#app.terminal-bbg .mc-dashboard details.policy-history-item>summary {overflow-wrap:anywhere;cursor:pointer}

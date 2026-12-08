@@ -841,11 +841,11 @@ def main():
             try:
                 from monte_carlo_acceptance import build as build_mc
                 with open(os.devnull,"w") as quiet, redirect_stdout(quiet), redirect_stderr(quiet):
-                    mc_report=build_mc(report,econ)
+                    mc_report=build_mc(report,econ,backtesting=True)
                 report["monte_carlo_research"]=clean_json(mc_report)
                 print("MC_PRIVATE_REPORT_PREPARED",flush=True)
             except Exception:
-                report["monte_carlo_research"]={"version":"MC 2.4.14","status":"BLOCKED",
+                report["monte_carlo_research"]={"version":"MC 2.5.6","status":"BLOCKED",
                     "research_only":True,"execution_permission":False,
                     "trade_signal_enabled":False,"reason":"PRIVATE_RESEARCH_BUILD_FAILED"}
                 print("MC_PRIVATE_REPORT_BLOCKED",flush=True)
