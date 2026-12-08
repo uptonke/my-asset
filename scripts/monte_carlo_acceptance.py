@@ -12,7 +12,7 @@ import numpy as np
 import monte_carlo_research as mc
 
 CASH="__TWD_CASH__"
-VERSION="MC 2.4.14"
+VERSION="MC 2.5.6"
 
 # Only fixed operational categories, never raw exceptions or report values.
 PUBLIC_CODES=frozenset({
@@ -195,7 +195,7 @@ def risk_comparison_chart(simulation,conditional):
             "basis":"SAME_HORIZON_SCENARIO_ESTIMATES_NOT_MODEL_RANKING"}
 
 
-def build(parent,detail,*,n_sims=20000,horizon=13,seed=42):
+def build(parent,detail,*,n_sims=20000,horizon=13,seed=42,backtesting=False):
     out={"version":VERSION,"status":"BLOCKED","research_only":True,
          "execution_permission":False,"trade_signal_enabled":False}
     out["parameters"]={"horizon_weeks":horizon,"simulation_count":n_sims,"seed":seed,
@@ -216,6 +216,15 @@ def build(parent,detail,*,n_sims=20000,horizon=13,seed=42):
             panel,inputs=selected
         out["factor_scenario"]=factor_scenario(panel,inputs,horizon,n_sims,seed)
         out["eligible_comparison"]=eligible_comparison(panel,inputs,horizon,n_sims,seed)
+        # Independent research lane: a backtest failure never blocks the existing MC.
+        if backtesting:
+            try:
+                from monte_carlo_backtest import build as build_backtest
+                out["backtesting"]=build_backtest(panel,inputs,legacy_policy)
+            except Exception:
+                out["backtesting"]={"version":"MC 2.5.6","status":"BLOCKED","research_only":True,
+                    "execution_permission":False,"reason":"BACKTEST_BUILD_FAILED"}
+
         if selected is None:
             raise Blocked("INSUFFICIENT_COMMON_HISTORY")
         dates,r,w,holdings,assets,ex=inputs
@@ -309,6 +318,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--output",help="local PRIVATE JSON file; never use public Actions artifact")
     p.add_argument("--n-sims",type=int,default=20000)
+    p.add_argument("--backtesting",action="store_true",help="also compute retrospective research lanes")
     a=p.parse_args()
     # Public Actions logs must contain no personal holdings, dates, metrics, or exceptions.
     stage="PRIVATE_LOAD_FAILED"
@@ -316,7 +326,7 @@ def main():
         with open(os.devnull,"w") as quiet, redirect_stdout(quiet), redirect_stderr(quiet):
             parent,detail=load_private()
             stage="SIMULATION_FAILED"
-            result=build(parent,detail,n_sims=a.n_sims)
+            result=build(parent,detail,n_sims=a.n_sims,backtesting=a.backtesting)
         if a.output:
             stage="PRIVATE_OUTPUT_FAILED"
             fd=os.open(a.output,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
