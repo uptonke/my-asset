@@ -1,0 +1,184 @@
+"""MC 2.4.3–2.4.6 coverage audit and separate conditional covariance lanes."""
+import math
+import numpy as np
+import monte_carlo_research as mc
+
+
+def valid(v):
+    return isinstance(v,(int,float)) and not isinstance(v,bool) and math.isfinite(v) and v>-1
+
+
+def rows_by_asset(panel,assets):
+    ids={a["asset_id"] for a in assets}
+    out={a:{} for a in ids}
+    for raw in panel["rows"]:
+        r=dict(zip(panel["columns"],raw))
+        if r["asset_id"] in ids:
+            out[r["asset_id"]][r["timestamp"]]=r
+    return out
+
+
+def asset_suffix(panel,records):
+    out=[]
+    for d in reversed(panel["timestamps"]):
+        r=records.get(d,{})
+        v=r.get("twd_total_return_proxy")
+        if not valid(v):break
+        out.append(v)
+    return np.asarray(out[::-1],dtype=float)
+
+
+def coverage(panel,inputs):
+    dates,_,w,_,assets,_=inputs
+    by=rows_by_asset(panel,assets)
+    result=[]
+    for a,weight in zip(assets,w):
+        r=by[a["asset_id"]]
+        available=[d for d in panel["timestamps"] if valid(r.get(d,{}).get("twd_total_return_proxy"))]
+        suffix=asset_suffix(panel,r)
+        # Source evidence is not an inference of listing date.
+        gap_date=panel["timestamps"][-len(suffix)-1] if len(suffix)<len(panel["timestamps"]) else None
+        row=r.get(gap_date,{})
+        result.append({"asset_id":a["asset_id"],"weight":weight,"valid_weeks":len(available),
+                       "latest_contiguous_weeks":len(suffix),
+                       "first_valid_return":available[0] if available else None,
+                       "last_valid_return":available[-1] if available else None,
+                       "first_blocking_date_backwards":gap_date,
+                       "source_quality":row.get("quality"),"source_reason":row.get("reason"),
+                       "classification":("NO_VALID_RETURN" if not available else
+                           "LATEST_RETURN_MISSING" if not len(suffix) else
+                           "INTERNAL_GAP" if gap_date and any(d<gap_date for d in available) else
+                           "EARLIEST_AVAILABLE_BOUNDARY" if gap_date else "FULL_GRID")})
+    return {"grid_weeks":len(panel["timestamps"]),"common_contiguous_weeks":len(dates),
+            "assets":result,"limiting_assets":[a["asset_id"] for a in result
+                if a["latest_contiguous_weeks"]==len(dates)]}
+
+
+def overlap_check(canonical,extended,assets):
+    old=rows_by_asset(canonical,assets);new=rows_by_asset(extended,assets)
+    overlap=set(canonical["timestamps"])&set(extended["timestamps"])
+    pairs=0;changed=0;availability_changes=0;by_asset={}
+    for a in old:
+        by_asset[a]=0
+        for d in overlap:
+            x=old[a].get(d,{}).get("twd_total_return_proxy")
+            y=new[a].get(d,{}).get("twd_total_return_proxy")
+            if valid(x) != valid(y):availability_changes+=1
+            if valid(x) and valid(y):
+                pairs+=1
+                by_asset[a]+=1
+                changed+=int(not math.isclose(x,y,rel_tol=1e-9,abs_tol=1e-12))
+    return {"paired_valid_returns":pairs,"changed_pairs":changed,
+            "availability_changes":availability_changes,"paired_by_asset":by_asset,
+            "minimum_paired_per_asset":26}
+
+
+def select_history(parent,detail,adapter):
+    canonical=detail["panel"]
+    base=adapter(parent,detail,minimum=0)
+    audit={"canonical":coverage(canonical,base),"extended":None,
+           "extended_status":"UNAVAILABLE","selected":None,
+           "selection_rule":"LONGER_LATEST_COMMON_SUFFIX_WITH_MATCHED_IDENTITY_AND_OVERLAP_NO_STITCH"}
+    candidates=[("CANONICAL",canonical,base)]
+    extended=detail.get("extended_history",{}).get("panel")
+    if isinstance(extended,dict):
+        try:
+            if extended.get("observed_at")!=canonical.get("observed_at"):
+                raise ValueError("VINTAGE_MISMATCH")
+            ext=adapter(parent,{**detail,"panel":extended},minimum=0)
+            if [a["asset_id"] for a in base[4]]!=[a["asset_id"] for a in ext[4]]:
+                raise ValueError("IDENTITY_MISMATCH")
+            audit["extended"]=coverage(extended,ext)
+            check=overlap_check(canonical,extended,base[4])
+            audit["overlap"]=check
+            if check["changed_pairs"] or any(n<26 for n in check["paired_by_asset"].values()):
+                audit["extended_status"]="OVERLAP_CONFLICT_OR_UNVERIFIED"
+            else:
+                audit["extended_status"]="MATCHED"
+                candidates.append(("EXTENDED",extended,ext))
+        except Exception:
+            audit["extended_status"]="VALIDATION_FAILED"
+    name,panel,inputs=max(candidates,key=lambda x:len(x[2][0]))
+    audit["selected"]=name
+    if len(inputs[0])<mc.SHORT_MIN_WEEKS:
+        return None,audit
+    return (panel,inputs),audit
+
+
+def covariance_path(mu,cov,w,cash,horizon,n_sims,seed):
+    l=mc.factor(cov)
+    rng=np.random.default_rng(seed)
+    wealth=np.ones(n_sims);peak=wealth.copy();dd=np.zeros(n_sims)
+    with np.errstate(over="raise",invalid="raise"):
+        for _ in range(horizon):
+            gross=cash+np.exp(mu+rng.normal(size=(n_sims,len(w)))@l.T)@w
+            wealth*=gross
+            if np.any(wealth<=0) or not np.isfinite(wealth).all():
+                raise ValueError("INVALID_WEALTH")
+            peak=np.maximum(peak,wealth)
+            dd=np.maximum(dd,1-wealth/peak)
+    return mc.risk_metrics(wealth-1,dd)
+
+
+def conditional_covariance_research(panel,inputs,horizon,n_sims,seed):
+    """Recompute established EWMA/hybrid method on actual held cohort, log basis.
+    Existing historical report stores scalar equal-weight variance, not a
+    reusable full matrix. No implied matrix is reconstructed from those scalars.
+    """
+    from econometrics_volatility import baseline,fit_candidate,positive
+    from econometrics_covariance_extensions import SHRINKAGES
+    dates,r,w,_,assets,_=inputs
+    w=np.asarray(w,dtype=float);cash=max(0.,1-w.sum())
+    x=np.log1p(r);mu=x.mean(axis=0);y=x-mu
+    result={"status":"PARTIAL_RESEARCH","execution_permission":False,
+            "basis":"FROZEN_ONE_STEP_CONDITIONAL_LOG_COVARIANCE_NOT_DYNAMIC_PATH",
+            "correlation_weeks":len(dates),"marginal_max_weeks":104,
+            "models":{},"marginal_evidence":[]}
+    try:
+        corr=np.atleast_2d(np.corrcoef(y,rowvar=False)) if len(w)>1 else np.ones((1,1))
+        if not np.isfinite(corr).all():raise ValueError("INVALID_CORRELATION")
+        by=rows_by_asset(panel,assets)
+        ew=[];hybrids={"NORMAL":[],"T":[]};fallback={"NORMAL":[],"T":[]}
+        for a in assets:
+            own=asset_suffix(panel,by[a["asset_id"]])[-104:]
+            z=np.log1p(own);z=(z-z.mean())*100
+            v=baseline(z,"EWMA")/10000
+            if not positive(v):raise ValueError("INVALID_EWMA")
+            ew.append(v)
+            item={"asset_id":a["asset_id"],"marginal_weeks":len(own),"ewma_variance":v}
+            for n in hybrids:
+                vv=None
+                if len(own)>=104:
+                    try:
+                        f,_=fit_candidate(z,"GARCH_"+n)
+                        if positive(f):vv=f/10000
+                    except Exception:pass
+                if vv is None:
+                    fallback[n].append(a["asset_id"]);vv=v
+                    item[n]="EWMA_SHORT_HISTORY" if len(own)<104 else "EWMA_FIT_FAILED"
+                else:item[n]="GARCH"
+                hybrids[n].append(vv)
+            result["marginal_evidence"].append(item)
+        def run(name,vs,intensity):
+            try:
+                shrunk=(1-intensity)*corr+intensity*np.eye(len(w))
+                sd=np.sqrt(vs);cov=shrunk*np.outer(sd,sd)
+                result["models"][name]={"status":"RESEARCH_ONLY","shrinkage":intensity,
+                    "min_eigenvalue":float(np.linalg.eigvalsh(cov)[0]),
+                    **covariance_path(mu,cov,w,cash,horizon,n_sims,seed)}
+            except Exception:
+                result["models"][name]={"status":"UNAVAILABLE","reason":"COVARIANCE_OR_PATH_FAILED"}
+        for intensity in SHRINKAGES:
+            run("EWMA_SHRINK_"+format(intensity,"g"),ew,intensity)
+        for n in hybrids:
+            name="HYBRID_"+n+"_EWMA_SHRINK_0.25"
+            run(name,hybrids[n],.25)
+            result["models"][name]["fallback_assets"]=fallback[n]
+            result["models"][name]["garch_marginals"]=len(w)-len(fallback[n])
+            if len(fallback[n])==len(w) and result["models"][name]["status"]=="RESEARCH_ONLY":
+                result["models"][name]["status"]="DEGENERATES_TO_EWMA"
+        if all(m["status"]=="RESEARCH_ONLY" for m in result["models"].values()):
+            result["status"]="RESEARCH_ONLY"
+    except Exception:
+        result["reason"]="CONDITIONAL_COVARIANCE_INPUT_FAILED"
+    return result

@@ -136,3 +136,43 @@ messages map to UNKNOWN_FAILURE. The code identifies a failed stage or
 input gate, not a certified root cause. No data gates, model assumptions,
 production permissions, or persistence behavior are relaxed. The private
 job must be rerun on main after review/merge to establish its actual cause.
+
+
+## MC 2.4.3–2.4.6 — coverage, extended panel, eligibility, covariance
+
+Coverage: report per-held-asset valid weeks, latest contiguous suffix, first and last
+valid return, blocking date, source quality/reason and limiting assets. Earliest
+available boundary is not a verified listing date. Local private JSON only.
+No new source downloads, imputation, proxy substitution or asset exclusion.
+
+Extended panel: independently validate existing 520-week panel, same observation
+vintage, as-of, held IDs and currency. Each held asset needs >=26 matched valid
+overlap returns with no numerical conflicts (rel_tol 1e-9, abs_tol 1e-12).
+Availability differences are reported but can be recovered by selecting the
+independent extended panel. Never concatenate or splice observations. Select
+longer latest common suffix; canonical wins ties. No PIT certification.
+
+Eligibility: full existing acceptance still requires 104 common weeks and all
+seven original models plus valid unclipped comparison. Separate 52–103 week
+static Normal/sample/shrink, Student-t and jump sensitivity lane is exploratory
+and always returns PARTIAL_RESEARCH, exit 1, never passes the full gate.
+Below 52 weeks, block. Both thresholds are predeclared engineering rules, not
+statistically certified optimum. No asset drop or renormalization.
+
+Covariance: existing 1.3.7.6/7 research reports store equal-weight scalar
+variance predictions, not full current-holdings matrices. Reuse established
+EWMA, GARCH fitter and 0/.25/.5/1 shrink intensities on held assets instead of
+inverting a scalar. Static correlation uses selected common centered log returns;
+marginal EWMA uses up to 104 latest per-asset returns, GARCH only with 104.
+Explicit EWMA substitution for short or failed GARCH; fully substituted hybrid
+is labelled DEGENERATES_TO_EWMA. Hybrid correlation shrinkage fixed at .25.
+All covariance paths are Gaussian with frozen one-step covariance, not dynamic
+GARCH-t/copula simulations. No matrix flooring or hidden repair. These additional
+research lanes have independent statuses and do not alter original acceptance.
+Different history windows and marginal models are not matched model-performance
+comparisons. No OOS forecasting claims, no optimizer admission.
+
+Public Actions remains restricted to allowlisted coarse reason codes. Detailed
+coverage and conditional risk outputs are available only via authenticated local
+--output. Real-data validation, UI, private persistence, factor proxy modeling
+and short-history full-portfolio qualification remain unimplemented.

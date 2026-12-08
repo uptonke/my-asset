@@ -15,18 +15,20 @@ MODELS = ("NORMAL_SAMPLE", "NORMAL_SHRINK", "STUDENT_T_SHRINK",
           "JUMP_STRESS", "GARCH_NORMAL", "GARCH_T", "FHS_EWMA_BLOCK")
 LEVELS = (.95, .975, .99)
 MIN_WEEKS = 104
+SHORT_MIN_WEEKS = 52
+SHORT_MODELS = ("NORMAL_SAMPLE", "NORMAL_SHRINK", "STUDENT_T_SHRINK", "JUMP_STRESS")
 DECAY = .94
 BURN = 26
 
 
-def prepare(dates, returns, weights, as_of):
+def prepare(dates, returns, weights, as_of, *, minimum=MIN_WEEKS):
     """Contiguous 7-day, aligned TWD total/simple-return proxy; no gap filling."""
     dates = [date.fromisoformat(str(d)) for d in dates]
     cutoff = date.fromisoformat(str(as_of))
     r = np.asarray(returns, dtype=float)
     w = np.asarray(weights, dtype=float)
     if (r.ndim != 2 or r.shape[1] == 0 or r.shape[0] != len(dates)
-            or w.shape != (r.shape[1],) or len(dates) < MIN_WEEKS):
+            or w.shape != (r.shape[1],) or len(dates) < minimum):
         raise ValueError("INVALID_SHAPE_OR_INSUFFICIENT_HISTORY")
     if dates[-1] != cutoff or any((b-a).days != 7 for a, b in zip(dates, dates[1:])):
         raise ValueError("INVALID_WEEKLY_CUTOFF_OR_GAP")
@@ -103,7 +105,8 @@ def risk_metrics(terminal, drawdown):
 
 
 def simulate(dates, returns, weights, as_of, *, models=MODELS, horizon=13,
-             n_sims=20000, seed=42, shrink=.2, df=5., block=4, jump_specs=None):
+             n_sims=20000, seed=42, shrink=.2, df=5., block=4, jump_specs=None,
+             minimum=MIN_WEEKS):
     if (not isinstance(horizon,int) or not 1 <= horizon <= 52
             or not isinstance(n_sims,int) or not 1000 <= n_sims <= 100000
             or not isinstance(seed,int) or seed < 0
@@ -112,7 +115,9 @@ def simulate(dates, returns, weights, as_of, *, models=MODELS, horizon=13,
         raise ValueError("INVALID_SIMULATION_CONFIG")
     if not models or len(set(models)) != len(models) or any(m not in MODELS for m in models):
         raise ValueError("INVALID_MODELS")
-    x,w,cash = prepare(dates,returns,weights,as_of)
+    if minimum not in (MIN_WEEKS, SHORT_MIN_WEEKS) or (minimum==SHORT_MIN_WEEKS and any(m not in SHORT_MODELS for m in models)):
+        raise ValueError("INVALID_MODEL_SAMPLE_ELIGIBILITY")
+    x,w,cash = prepare(dates,returns,weights,as_of,minimum=minimum)
     mu=x.mean(axis=0)
     y=x-mu
     n_assets=len(w)
@@ -125,7 +130,7 @@ def simulate(dates, returns, weights, as_of, *, models=MODELS, horizon=13,
         sort_keys=True,allow_nan=False).encode()).hexdigest()
     output={"version":VERSION,"status":"RESEARCH_ONLY","execution_permission":False,
             "trade_signal_enabled":False,"input_sha256":digest,"as_of":str(as_of),
-            "sample_weeks":len(x),"asset_count":n_assets,"cash_weight":cash,
+            "sample_weeks":len(x),"minimum_weeks":minimum,"asset_count":n_assets,"cash_weight":cash,
             "horizon_weeks":horizon,"simulation_count":n_sims,"seed":seed,
             "numpy_version":np.__version__,"scipy_version":scipy.__version__,"shrinkage":shrink,"student_df":df,
             "fhs_block_weeks":block,"ewma_decay":DECAY,
