@@ -8782,6 +8782,32 @@
                 </div>
                 <p class="text-xs text-gray-400 mt-3">首個嚴格晚於決策台北日期的週六為起點；不插值、不使用未成熟期間。觀察的是實際記錄投組路徑，不是決策貢獻、嚴格 TWR 或成交證明；可能存在重疊觀察期。</p>
             </section>
+            <section class="rounded-xl border border-white/10 bg-black/20 p-4 mt-4" aria-label="CRO 決策成效與執行核對">
+                <div class="flex flex-wrap justify-between items-center gap-2"><div><div class="text-sm font-semibold text-white">決策成效與執行核對 · AGENT 1.6.4–1.6.5</div><p class="text-xs text-gray-400 mt-1">RESEARCH_ONLY｜帳本紀錄與人工關聯不等於券商成交證據。</p></div><button type="button" @click="loadCroExecutionAudit" :disabled="croAuditBusy" class="px-3 py-2 border border-white/20 rounded-lg text-xs text-white">讀取執行核對</button></div>
+                <p class="text-xs text-gray-400 mt-2" role="status">{{ croAuditStatus }}</p>
+                <div v-if="croAuditData">
+                    <p class="text-xs text-gray-400 mt-2">最近 {{ croAuditData.decision_count }} 筆決策（最多 50）；已讀取最近 {{ croAuditData.links_read }} 筆人工關聯（最多 100）。非完整歷史樣本。</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+                        <div v-for="s in croAuditData.summary" :key="s.horizon" class="rounded-lg border border-white/10 p-3 text-xs text-gray-200">
+                            <div class="font-semibold">{{ s.horizon }} 週觀察成熟度</div>
+                            <div class="flex h-2 rounded overflow-hidden bg-gray-800 mt-2" role="img" :aria-label="'已觀察 '+s.observed+'，未成熟 '+s.pending+'，資料不可用 '+s.unavailable">
+                                <div class="bg-blue-500" :style="{width:(s.total?100*s.observed/s.total:0)+'%'}"></div><div class="bg-amber-500" :style="{width:(s.total?100*s.pending/s.total:0)+'%'}"></div><div class="bg-gray-500" :style="{width:(s.total?100*s.unavailable/s.total:0)+'%'}"></div>
+                            </div>
+                            <div class="mt-2 tabular-nums">已觀察 {{ s.observed }}｜未成熟 {{ s.pending }}｜不可用 {{ s.unavailable }}</div>
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-400 mt-2">成熟度不代表決策成功率；不對重疊的 4／13 週觀察期計算平均 Alpha、勝率或因果效果。</p>
+                    <label class="block text-xs text-gray-300 mt-3">選擇人工回報已執行的決策<select v-model="croAuditKey" @change="croAuditCandidate=''" :disabled="croAuditBusy" class="block w-full mt-1 bg-gray-900 border border-white/20 rounded-lg p-2 text-white"><option value="">選擇決策</option><option v-for="d in croAuditData.decisions" :key="d.key" :value="d.key">{{ croDecisionTime(d.recorded_at) }} · {{ d.note || '未填理由' }}</option></select></label>
+                    <p v-if="!croAuditData.decisions.length" class="text-xs text-gray-400 mt-2">近期沒有 EXECUTION_REPORTED 紀錄；不代表沒有交易。</p>
+                    <div v-if="croAuditDecision" class="text-xs text-gray-200 mt-3">
+                        <p class="text-gray-400">決策後至 {{ croAuditDecision.end_date || '—' }} 的帳本候選（最多顯示 100 筆）；同日 {{ croAuditDecision.same_day }} 筆因無成交時間而不允許關聯。{{ croAuditDecision.status }}</p>
+                        <label class="block mt-2">人工選定相關帳本交易<select v-model="croAuditCandidate" :disabled="croAuditBusy" class="block w-full mt-1 bg-gray-900 border border-white/20 rounded-lg p-2 text-white"><option value="">選擇唯一候選</option><option v-for="(c,i) in croAuditDecision.candidates" :key="i" :value="c.key" :disabled="!c.unique||c.linked">{{ c.snapshot.date }} · {{ c.snapshot.type }} {{ c.snapshot.ticker }} · {{ c.snapshot.shares }} 股 · {{ c.snapshot.totalCashFlow }} TWD {{ c.linked ? '（已關聯）' : !c.unique ? '（不唯一或不可用）' : '' }}</option></select></label>
+                        <button type="button" @click="saveCroLedgerLink" :disabled="!croAuditSelected||croAuditBusy" class="mt-2 px-3 py-2 border border-white/20 rounded-lg text-xs text-white disabled:opacity-50">保存人工帳本關聯（非核證）</button>
+                        <div v-for="l in croAuditDecision.links" :key="l.linked_at" class="mt-2 border-t border-white/10 pt-2"><div>{{ l.ledger_snapshot.date }} · {{ l.ledger_snapshot.type }} {{ l.ledger_snapshot.ticker }} · {{ l.ledger_snapshot.shares }} 股</div><div class="text-gray-400">{{ croDecisionTime(l.linked_at) }}｜{{ croAuditLedgerLabel(l.ledger_status) }}</div></div>
+                    </div>
+                    <p class="text-xs text-gray-400 mt-3">帳本缺少不可變交易 ID、券商憑證與完整成本；不可核證執行量、成交價或決策增量價值。不匹配不代表未成交；不會自動連結或交易。</p>
+                </div>
+            </section>
         </div>
 
     </div>

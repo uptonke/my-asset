@@ -1,0 +1,27 @@
+name: Holdings Publish Safety
+on:
+  pull_request:
+    paths:
+      - 'scripts/publish_holdings_snapshots.sh'
+      - 'tests/test_holdings_publish.py'
+      - '.github/workflows/update_holdings.yml.yml'
+      - '.github/workflows/holdings-publish-safety.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/publish_holdings_snapshots.sh'
+      - 'tests/test_holdings_publish.py'
+      - '.github/workflows/update_holdings.yml.yml'
+      - '.github/workflows/holdings-publish-safety.yml'
+permissions:
+  contents: read
+jobs:
+  safety:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: bash -n scripts/publish_holdings_snapshots.sh
+      - run: python -m unittest discover -s tests -p test_holdings_publish.py -v
