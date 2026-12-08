@@ -1,0 +1,5 @@
+# AGENT 1.6.5 main integration and holdings publish recovery
+- Reapply only PR #124 changes relative to PR #122 on the latest main; preserve independent management dashboard modifications. PR #124 was merged into its development branch, not main.
+- Holdings workflow must run on main; checkout current main with full history; publication stages only holdings files. Fetch and fast-forward/rebase over unrelated changes, up to three non-force push attempts. If remote holdings or generator changes, or remote history diverges, stop and request a fresh run; do not overwrite newer data. A failed publication blocks downstream jobs.
+- Local bare-repository regression tests cover normal publish, unrelated commits, concurrent holdings/generator, no changes, unexpected changes, and push race. Actual GitHub remote and live database not simulated by these tests.
+- Existing v160 and new v164 SQL migrations must be deployed in order and tested in the live authenticated UI; RLS and broker verification not claimed. The called private report workflow may still use its invocation SHA; provenance must be checked separately. No automatic trade or causal decision claim.
