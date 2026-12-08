@@ -323,7 +323,7 @@ function croRender(f,p,ids){
         (has('TAIL_PROB')&&has('TAIL_THRESH')?metric('TAIL_PROB')+'（門檻 '+fmt('TAIL_THRESH')+'）。':'')+
         (!same?'同期間完整比較不可用。':'')+'歷史為目前權重合成代理、重疊樣本非獨立，並非當時實際投組；跳躍為資產類別假設的壓力情境，非歷史配適或實際崩盤機率。';
     const robust=has('EVT_XI')&&value('EVT_XI')>0&&validCI('EVT_LO','EVT_HI')&&value('EVT_LO')>0&&value('EVT_STABILITY')==='all_positive'&&has('EVT_TESTS')&&value('EVT_TESTS')>=2;
-    const stable={all_positive:'各測試門檻均為正',all_negative:'各測試門檻均為負',mixed:'測試門檻間符號混合',insufficient:'門檻測試不足'};
+    const stable={all_positive:'各有效門檻 xi 點估計均為正',all_negative:'各有效門檻 xi 點估計均為負',mixed:'各有效門檻 xi 點估計符號混合',insufficient:'門檻測試不足'};
     lines.EVT='[單日極端尾部特徵] '+list(['EVT_VAR','EVT_ES'])+'；'+metric('EVT_XI',4)+'，xi 95% CI '+ci('EVT_LO','EVT_HI',4)+'。'+metric('EVT_THRESHOLD')+'；'+metric('EVT_EXCEED',0)+'；'+metric('EVT_TESTS',0)+'；'+(stable[value('EVT_STABILITY')]||'門檻穩定性未提供')+'。'+
         (robust?'在所測門檻及樣本下有穩健的正 xi 證據。':'未達穩健正 xi 證據條件；不據此斷定真實分布厚尾或非厚尾。')+
         (value('EVT_STABILITY')==='mixed'?'門檻符號混合，須注意敏感性。':'')+'單日目前權重 POT-GPD 診斷不能與多週壓力測試直接比較。';
@@ -341,8 +341,8 @@ function croGroundedResult(text,registry,payload){
 // END CRO grounded contract v1.2.0
 
 // BEGIN CRO ranking v1.3.0
-const CRO_V130='[AGENT 1.3.0｜證據式解讀｜僅供審查]';
-function croRankRules(f){
+const CRO_V130='[AGENT 1.3.5｜證據式解讀｜僅供審查]';
+function croRuleScores(f){
  const val=id=>f[id]?.value??null;
  const has=id=>typeof val(id)==='number'&&Number.isFinite(val(id));
  const negativeAlpha=k=>has(k+'_ALPHA')&&val(k+'_ALPHA')<0?(has(k+'_P')&&val(k+'_P')<.05&&has(k+'_HI')&&has(k+'_LO')&&val(k+'_LO')<=val(k+'_HI')&&val(k+'_HI')<0?94:70):25;
@@ -353,6 +353,10 @@ function croRankRules(f){
  CRISIS_CORR:val('CRISIS_CORR')>=.8?74:42,DOWNSIDE_BETA:val('DOWNSIDE_BETA')>=1.2?73:40,
  TAIL_HES:val('TAIL_HES')<=-10?81:45,TAIL_JES:val('TAIL_JES')<=-20?90:val('TAIL_JES')<=-10?69:45,TAIL_PROB:val('TAIL_PROB')>=10?79:39,
  EVT_XI:has('EVT_LO')&&val('EVT_LO')>0&&val('EVT_STABILITY')==='all_positive'?84:48,EVT_ES:49};
+ return scores;
+}
+function croRankRules(f){
+ const scores=croRuleScores(f);
  const groups=new Set(),ids=[];
  for(const x of croFocusCandidates(f).slice().sort((a,b)=>(scores[b.id]??0)-(scores[a.id]??0)||(a.id<b.id?-1:a.id>b.id?1:0))){
   if(groups.has(x.group))continue;
@@ -365,6 +369,47 @@ function croCompareRanks(a,b,f){
  const gb=groups(b);
  return {id_overlap:a.filter(id=>b.includes(id)).length,group_overlap:[...groups(a)].filter(x=>gb.has(x)).length,size:a.length};
 }
+
+function croFrequencyAudit(history,frequency){
+ const day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(Date.parse(v)).toISOString().slice(0,10)===v?Date.parse(v)/86400000:null;
+ const dates=history.map(r=>day(r.date));
+ const sorted=dates.filter(v=>v!==null).sort((a,b)=>a-b);
+ const gaps=sorted.slice(1).map((v,i)=>v-sorted[i]);
+ const expected=frequency==='Weekly'?7:frequency==='Daily'?1:null;
+ const bad=dates.some(v=>v===null)||gaps.some(v=>v<=0);
+ const uniform=gaps.length>0&&gaps.every(v=>v===gaps[0]);
+ const status=bad?'INVALID_DATES':gaps.length<2?'INSUFFICIENT_INTERVALS':!uniform?'IRREGULAR':expected!==null&&gaps[0]!==expected?'FREQUENCY_MISMATCH':'EQUAL_INTERVALS';
+ return {status,intervals:gaps.length,min_days:gaps.length?Math.min(...gaps):null,max_days:gaps.length?Math.max(...gaps):null,expected_days:expected,nonmatching:expected===null?null:gaps.filter(v=>v!==expected).length};
+}
+function croPeriodSharpe(returns,annualRf,periodsPerYear,audit){
+ if(audit.status!=='EQUAL_INTERVALS'||returns.length<2||!Number.isFinite(annualRf)||annualRf<=-1||!(periodsPerYear>0)||returns.some(x=>!Number.isFinite(x)||x<=-1))return null;
+ const mean=returns.reduce((a,b)=>a+b,0)/returns.length;
+ const sd=Math.sqrt(returns.reduce((a,b)=>a+(b-mean)**2,0)/(returns.length-1));
+ const rf=Math.expm1(Math.log1p(annualRf)/periodsPerYear);
+ return sd>0?(mean-rf)/sd:null;
+}
+function croReviewChecks(f,p,c){
+ const val=id=>f[id]?.value, number=x=>typeof x==='number'&&Number.isFinite(x);
+ const checks=[];
+ const check=(name,values,ok)=>checks.push(name+': '+(values.every(number)?(ok?'PASS':'REVIEW'):'UNKNOWN'));
+ for(const [name,es,vr] of [['歷史尾部','TAIL_HES','TAIL_HVAR'],['跳躍尾部','TAIL_JES','TAIL_JVAR'],['EVT','EVT_ES','EVT_VAR']])check(name+' ES≤VaR',[val(es),val(vr)],val(es)<=val(vr));
+ const supported=val('XRAY_SUPPORTED'),mapped=val('XRAY_MAPPED'),coverage=val('XRAY_COVERAGE');
+ check('ETF 覆蓋率換算',[supported,mapped,coverage],mapped<=supported+.05&&Math.abs(mapped-supported*coverage/100)<=.05);
+ const n=c.valid_returns;
+ check('NAV 有效報酬與快照',[n,c.nav_count],n===c.nav_count-1);
+ const b=p.regime_rebalance_monitor||{},num=(x,unit='%')=>croNumber(x,unit);
+ const after=num(b.planned_cash_after_pct),target=num(b.target_cash_pct),floor=num(b.buffer_floor_pct),residual=num(b.planned_cash_residual_vs_target_pct);
+ const trim=num(b.planned_trim_total_pp,'pp'),add=num(b.planned_add_total_pp,'pp'),before=num(b.inferred_current_cash_pct);
+ check('現金橋接（未計交易成本）',[before,trim,add,after],Math.abs(before+trim-add-after)<=.05);
+ check('目標現金差額',[after,target,residual],Math.abs(after-target-residual)<=.05);
+ const floorStatus=floor===null||after===null?'UNKNOWN':floor===0?'DISABLED':after+.000001>=floor?'PASS':'REVIEW';
+ const costStatus='UNKNOWN（未提供已核證完整交易成本；自融資不等於可執行）';
+ const t=p.tail_crash_radar_1w||{},method=t.tail_inference_method;
+ const bootstrap=typeof method==='string'&&/^[a-zA-Z0-9_ .-]{1,100}$/.test(method)?method:'未提供';
+ const reps=croNumber(t.tail_bootstrap_replicates,'',1,1e7,true),block=croNumber(t.tail_bootstrap_block_weeks,'',1,1e7,true);
+ return ['[Consistency Audit] '+checks.join('；')+'。容差為顯示值核對 0.05 pp，非數據核證。','[Liquidity Governance] 計畫後現金 '+(after===null?'未提供':after+'%')+'；現金對緩衝門檻的代理比較 '+floorStatus+'（不等於全部合格流動資產覆蓋）；交易成本 '+costStatus+'。不修改任何政策或交易資格。','[Tail Inference Provenance] 方法 '+bootstrap+'；重抽樣次數 '+(reps??'未提供')+'；區塊週數 '+(block??'未提供')+'；基準及完整樣本期間未核證。'];
+}
+
 function croContext({history,allHistory,start,frequency,stats,alpha,report,generatedAt}){
  const date=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(Date.parse(v)).toISOString().slice(0,10)===v?v:null;
  const stamp=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T/.test(v)&&Number.isFinite(Date.parse(v))?new Date(Date.parse(v)).toISOString():null;
@@ -373,16 +418,22 @@ function croContext({history,allHistory,start,frequency,stats,alpha,report,gener
  const hs=dates(history),all=dates(allHistory);
  const regression=r=>({start:date(r?.sampleStart),end:date(r?.sampleEnd),n:croNumber(r?.n,'',0,1e7,true)});
  return {generated_at:stamp(generatedAt),requested_start:date(start),start:hs[0]||null,end:hs.at(-1)||null,nav_as_of:all.at(-1)||null,frequency:token(frequency),nav_count:history.length,
+ frequency_audit:croFrequencyAudit(history,frequency),
  valid_returns:history.filter(r=>typeof r.dailyReturn==='number'&&Number.isFinite(r.dailyReturn)&&r.dailyReturn>-1).length,psr_n:croNumber(stats?.psrSampleN,'',0,1e7,true),mwr_status:token(stats?.mwrStatus),short_period:stats?.mwrShortPeriod===true,nonfinite_mintrl:stats?.psrMinTrl95==='∞',
  alpha_generated_at:stamp(alpha?.generatedAt),spy:regression(alpha?.spy),twii:regression(alpha?.twii),
- report:{nav_as_of:date(report?.nav_as_of),generated_at:stamp(report?.generated_at),version:token(report?.engine_version),id:token(report?.report_id)}};
+ report:{nav_as_of:date(report?.nav_as_of),generated_at:stamp(report?.generated_at),version:token(report?.engine_version),id:token(report?.report_id),commit:token(report?.commit_sha)}};
 }
 function croContextLines(c){
- const show=v=>v??'未提供',r=c.report;
+ const show=v=>v??'未提供',r=c.report,a=c.frequency_audit;
+ const stamp=v=>v?new Date(Date.parse(v)+8*3600000).toISOString().replace('T',' ').slice(0,19)+' +08:00（UTC '+v+'）':'未提供';
+ const age=v=>v&&c.generated_at?Math.round((Date.parse(c.generated_at)-Date.parse(v))/3600000):null;
+ const freshness=v=>{const h=age(v);return h===null?'UNKNOWN':h<0?'FUTURE_TIMESTAMP':h>168?'REVIEW（超過 7 日審查門檻）':h+' 小時前';};
+ const navAlignment=r.nav_as_of&&c.nav_as_of?(r.nav_as_of===c.nav_as_of?'MATCH':'MISMATCH'):'UNKNOWN';
  return [
  '[Analysis Context] NAV 分析 '+show(c.start)+' 至 '+show(c.end)+'；設定起始 '+show(c.requested_start)+'；NAV 截至 '+show(c.nav_as_of)+'；設定頻率 '+show(c.frequency)+'（實際採 NAV 快照間隔，非保證等距）；快照 '+c.nav_count+' 筆，有效報酬 '+c.valid_returns+' 期，PSR 樣本 '+show(c.psr_n)+'。',
- '[Source Provenance] CRO 生成 '+show(c.generated_at)+'；SPY 迴歸 '+show(c.spy.start)+' 至 '+show(c.spy.end)+'（n='+show(c.spy.n)+'）；台股迴歸 '+show(c.twii.start)+' 至 '+show(c.twii.end)+'（n='+show(c.twii.n)+'）；Alpha 快取生成 '+show(c.alpha_generated_at)+'。私人報告參照：NAV '+show(r.nav_as_of)+'、引擎 '+show(r.version)+'、生成 '+show(r.generated_at)+'、ID '+show(r.id)+'。各來源期間可不同；私人報告非所有 CRO 指標的來源。',
- '[Sample Diagnostics] MWR 狀態 '+show(c.mwr_status)+(c.short_period?'（未滿一年，年化值需審慎）':'')+'；'+(c.nonfinite_mintrl?'目前估計下 MinTRL95 無有限解，不能解讀為只需增加固定樣本。':'MinTRL95 若未提供，不推定所需樣本。')];
+ '[Source Provenance] CRO 生成 '+stamp(c.generated_at)+'；SPY 迴歸 '+show(c.spy.start)+' 至 '+show(c.spy.end)+'（n='+show(c.spy.n)+'）；台股迴歸 '+show(c.twii.start)+' 至 '+show(c.twii.end)+'（n='+show(c.twii.n)+'）；Alpha 快取生成 '+stamp(c.alpha_generated_at)+'（'+freshness(c.alpha_generated_at)+'）。私人報告參照：NAV '+show(r.nav_as_of)+'、引擎 '+show(r.version)+'、生成 '+stamp(r.generated_at)+'（'+freshness(r.generated_at)+'）、ID '+show(r.id)+'、commit '+show(r.commit)+'；NAV 對齊 '+navAlignment+'。各來源期間可不同；私人報告非所有 CRO 指標的來源。',
+ '[Frequency Audit] '+a.status+'；間隔 '+a.intervals+'；最短／最長 '+show(a.min_days)+'／'+show(a.max_days)+' 日；不符設定間隔 '+show(a.nonmatching)+'。'+(a.status==='EQUAL_INTERVALS'?'PSR 仍依賴矩估計與模型假設。':'不提供 PSR／MinTRL95 推論；歷史波動率及 Sharpe／Sortino 是混合期間近似值，非等距估計。')+' Jensen Alpha 為獨立快取，不能由 NAV 間隔推定其回歸資料頻率。',
+ '[Sample Diagnostics] MWR 狀態 '+show(c.mwr_status)+(c.mwr_status==='AMBIGUOUS_SIGN_PATTERN'?'（現金流多次變號，未求解，不代表已證明存在多根）':c.mwr_status==='NO_ROOT_IN_SEARCH_RANGE'?'（搜尋區間未括住根，不代表全域無解）':c.mwr_status==='XNPV_RESIDUAL_TOO_LARGE'?'（殘差未通過驗證）':'')+(c.short_period?'（未滿一年，年化值需審慎）':'')+'；'+(c.nonfinite_mintrl?'目前估計下 MinTRL95 無有限解，不能解讀為只需增加固定樣本。':'MinTRL95 若未提供，不推定所需樣本。')];
 }
 function croCompact(candidates){return {contract:CRO_CONTRACT,columns:['id','group','label','value','unit'],rows:candidates.map(f=>[f.id,f.group,f.label,f.value,f.unit])};}
 function croCompression(candidates){const bytes=v=>new TextEncoder().encode(JSON.stringify(v)).length;return {old:bytes({contract:CRO_CONTRACT,candidates}),compact:bytes(croCompact(candidates))};}
@@ -398,7 +449,9 @@ function croUsage(result,inputPrice,outputPrice){
 function croV130Render(f,p,ids,c,mode,telemetry,ranking,compression){
  const fmt=v=>v??'未知',money=v=>v===null?'未知':'USD '+v.toFixed(6);
  const info='[Ranking & Telemetry] '+(mode==='AI'?'AI 輔助排序':'規則排序（不呼叫模型）')+'；RULE_V1；排序耗時 '+telemetry.ms+' ms；模型請求 '+telemetry.calls+'；輸入／輸出／思考 token '+fmt(telemetry.i)+'／'+fmt(telemetry.o)+'／'+fmt(telemetry.t)+'；成功呼叫估算 '+money(telemetry.estimate)+'；整次模型成本估算 '+money(telemetry.runCost)+'。'+(mode==='AI'?'模型 '+telemetry.model+'；費率假設（USD／百萬 token）輸入 '+fmt(telemetry.inputRate)+'、輸出及思考 '+fmt(telemetry.outputRate)+'；與規則同證據 '+ranking.id_overlap+'/'+ranking.size+'、同類別 '+ranking.group_overlap+'/'+ranking.size+'；一致度非正確率。':'規則為審查優先級啟發式，非交易規則。')+'候選 JSON '+compression.old+' → '+compression.compact+' bytes（不含提示詞與 schema；非 token 或成本實測）。';
- return [CRO_V130,...croContextLines(c),info,...croRender(f,p,ids).slice(1)];
+ const scores=croRuleScores(f),ruleIds=croRankRules(f);
+ const rationale='[Evidence Ranking] RULE_V1 分數為固定啟發式優先級（非風險機率）；同類只取一項、同分以 ID 排序。規則選擇 '+ruleIds.map(id=>id+'='+scores[id]+'（'+f[id].label+' '+f[id].value+f[id].unit+'）').join('；')+'。'+(mode==='AI'?'模型選擇 '+ids.join('、')+'；不推定模型理由。':'');
+ return [CRO_V130,...croContextLines(c),info,rationale,...croReviewChecks(f,p,c),...croRender(f,p,ids).slice(1)];
 }
 // END CRO ranking v1.3.0
 
@@ -509,7 +562,7 @@ createApp({
         historical_psr_min_track_record_95_years: stats.value.psrMinTrl95Years === '-' ? 'N/A' : stats.value.psrMinTrl95Years,
         historical_psr_min_track_record_95_remaining_obs: stats.value.psrMinTrl95Remaining ?? 'N/A',
         historical_psr_95_threshold_met: Boolean(stats.value.psrMinTrl95Met),
-        historical_psr_method_note: 'PSR estimates the probability/confidence that period Sharpe exceeds benchmark Sharpe 0 under the moment-adjusted model. MinTRL95 is the model-implied minimum observation count needed to reach one-sided 95% PSR at the current estimated Sharpe/skew/kurtosis; it is not a guarantee of persistence or future performance.',
+        historical_psr_method_note: 'PSR uses arithmetic equal-interval excess-return Sharpe under the moment-adjusted model; irregular intervals are ineligible. Displayed historical annual Sharpe uses annualized Dietz return, not the PSR input. MinTRL95 is the model-implied minimum observation count needed to reach one-sided 95% PSR at the current estimated Sharpe/skew/kurtosis; it is not a guarantee of persistence or future performance.',
         mc_sharpe_raw: mcOptimal.value?.sharpeRaw ?? 'N/A',
         mc_psr: mcOptimal.value?.psr ? mcOptimal.value.psr + '%' : 'N/A',
         mc_dsr: mcOptimal.value?.dsr ? mcOptimal.value.dsr + '%' : 'N/A',
@@ -2227,9 +2280,10 @@ if (isNaN(skewVal)) skewVal = 0;
 if (isNaN(kurtVal)) kurtVal = 0;
 
 const sampleN = returns.length;
-const periodSharpe = sharpe / factor;
+const frequencyAudit=croFrequencyAudit(h,dataFrequency.value);
+const periodSharpe=croPeriodSharpe(returns,rf,periodsPerYear,frequencyAudit);
 
-const psr_hist = computePSR({
+const psr_hist = periodSharpe===null?null:computePSR({
     sr: periodSharpe,
     srBenchmark: 0,
     skew: skewVal,
@@ -2237,7 +2291,7 @@ const psr_hist = computePSR({
     nObs: sampleN
 });
 
-const minTrl95 = computeMinTrackRecordLength95({
+const minTrl95 = periodSharpe===null?null:computeMinTrackRecordLength95({
     sr: periodSharpe,
     srBenchmark: 0,
     skew: skewVal,

@@ -9,7 +9,7 @@ const a=source.indexOf('// BEGIN CRO reliability helpers v1.1.0'),b=source.index
 assert.ok(a>=0&&b>a);
 const production=source.slice(source.indexOf('async function generateQuantInsight()'),source.indexOf('function generateAutoViews()'));
 const ctx=vm.createContext({AbortController,setTimeout,clearTimeout,Date,JSON,Promise,console,TextEncoder,performance});
-vm.runInContext(source.slice(a,b)+'\nthis.api={croRegistry,croRankRules,croFocusCandidates,croValidateSelection,croCompareRanks,croContext,croContextLines,croCompact,croCompression,croUsage,croV130Render};',ctx);
+vm.runInContext(source.slice(a,b)+'\nthis.api={croRegistry,croRankRules,croFocusCandidates,croValidateSelection,croCompareRanks,croContext,croContextLines,croCompact,croCompression,croUsage,croV130Render,croFrequencyAudit,croPeriodSharpe};',ctx);
 const {croRegistry,croRankRules,croFocusCandidates,croValidateSelection,croCompareRanks,croContext,croContextLines,croCompact,croCompression,croUsage,croV130Render}=ctx.api;
 const base={
  report_metadata:{not_an_execution_order:true},
@@ -44,6 +44,15 @@ assert.match(croContextLines(context).join('\n'),/MinTRL95 無有限解/);
 assert.match(croContextLines(context).join('\n'),/各來源期間可不同/);
 assert.equal(croContext({...contextInput,start:'2026-02-30'}).requested_start,null);
 assert.equal(croContext({...contextInput,frequency:'<script>'}).frequency,null);
+const {croFrequencyAudit,croPeriodSharpe}=ctx.api;
+const weekly=[{date:'2026-01-01'},{date:'2026-01-08'},{date:'2026-01-15'}];
+assert.equal(croFrequencyAudit(weekly,'Weekly').status,'EQUAL_INTERVALS');
+const irregular=croFrequencyAudit([...weekly,{date:'2026-01-16'}],'Weekly');
+assert.equal(irregular.status,'IRREGULAR');
+assert.equal(croPeriodSharpe([.01,.02,.03],.04,52,irregular),null);
+assert.ok(Number.isFinite(croPeriodSharpe([.01,.02],.04,52,croFrequencyAudit(weekly,'Weekly'))));
+assert.equal(croFrequencyAudit([...weekly,weekly[0]],'Weekly').status,'INVALID_DATES');
+assert.equal(croFrequencyAudit(weekly,'Daily').status,'FREQUENCY_MISMATCH');
 const sampleUsage={attempts:1,usage:{promptTokenCount:100,candidatesTokenCount:20,thoughtsTokenCount:10,totalTokenCount:130}};
 assert.equal(croUsage(sampleUsage,'','').estimate,null);
 assert.equal(croUsage(sampleUsage,'3','15').estimate,.00075);
@@ -53,9 +62,12 @@ assert.equal(croUsage({attempts:1,usage:{promptTokenCount:100,candidatesTokenCou
 assert.equal(croUsage({attempts:1,usage:null},3,15).estimate,null);
 const telemetry={i:0,o:0,t:0,calls:0,estimate:0,runCost:0,ms:1};
 const output=croV130Render(f,base,rules,context,'RULE',telemetry,compare,compression);
-assert.equal(output.length,13);
-assert.match(output[0],/AGENT 1\.3\.0/);
+assert.equal(output.length,18);
+assert.match(output[0],/AGENT 1\.3\.5/);
 assert.match(output.join('\n'),/模型請求 0/);
+assert.match(output.join('\n'),/Frequency Audit/);
+assert.match(output.join('\n'),/Liquidity Governance/);
+assert.match(output.join('\n'),/Evidence Ranking/);
 assert.match(output.at(-1),/Review.*不授權交易/);
 // Exercise actual production function against in-memory auth/database/fetch.
 let writes=0,calls=0,prompts=0,stored=null,mode='RULE',changeContext=false;
