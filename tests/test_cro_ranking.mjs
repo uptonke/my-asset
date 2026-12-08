@@ -9,7 +9,7 @@ const a=source.indexOf('// BEGIN CRO reliability helpers v1.1.0'),b=source.index
 assert.ok(a>=0&&b>a);
 const production=source.slice(source.indexOf('async function generateQuantInsight()'),source.indexOf('function generateAutoViews()'));
 const ctx=vm.createContext({AbortController,setTimeout,clearTimeout,Date,JSON,Promise,console,TextEncoder,performance});
-vm.runInContext(source.slice(a,b)+'\nthis.api={croRegistry,croRankRules,croFocusCandidates,croValidateSelection,croCompareRanks,croContext,croContextLines,croCompact,croCompression,croUsage,croV130Render,croFrequencyAudit,croPeriodSharpe,croFixedWeekly,croWeeklyRisk,croProtectedNav,croAlphaFrequency,croArchiveMatches};',ctx);
+vm.runInContext(source.slice(a,b)+'\nthis.api={croRegistry,croRankRules,croFocusCandidates,croValidateSelection,croCompareRanks,croContext,croContextLines,croCompact,croCompression,croUsage,croV130Render,croFrequencyAudit,croPeriodSharpe,croFixedWeekly,croWeeklyRisk,croProtectedNav,croAlphaFrequency,croArchiveMatches,croHacLines,weeklySharpeHac};',ctx);
 const {croRegistry,croRankRules,croFocusCandidates,croValidateSelection,croCompareRanks,croContext,croContextLines,croCompact,croCompression,croUsage,croV130Render}=ctx.api;
 const base={
  report_metadata:{not_an_execution_order:true},
@@ -69,6 +69,12 @@ assert.equal(ctx.api.croAlphaFrequency({minPeriodDays:7,maxPeriodDays:7,n:3,samp
 assert.equal(ctx.api.croAlphaFrequency({minPeriodDays:7,maxPeriodDays:7,n:2,sampleStart:'2026-04-18',sampleEnd:'2026-05-02'}),'GAPPED_WEEKLY');
 const mixed=JSON.parse(JSON.stringify(base));mixed.return_metrics.realized_jensen_vs_spy.frequency_status='MIXED_INTERVALS';
 const mf=croRegistry(mixed);assert.equal(mf.SPY_ALPHA.value,2.3);assert.equal(mf.SPY_P.value,null);assert.equal(mf.SPY_LO.value,null);
+const actualHacSource=fs.readFileSync('scripts/cro_sharpe_hac_v150.mjs','utf8').replace(/^\/\/[^\n]*\n/,'').replace('export function weeklySharpeHac(','function weeklySharpeHac(').trim();
+assert.equal(source.split('// BEGIN shared CRO Sharpe HAC v150\n')[1].split('\n// END shared CRO Sharpe HAC v150')[0],actualHacSource);
+assert.equal(wr.hac.status,'AVAILABLE_RESEARCH_ONLY');
+assert.equal(wr.hac.n,32);assert.equal(wr.hac.calendar_pairs[0].count,30);
+assert.ok(Math.abs(wr.hac.annualized_sharpe-wr.sharpe)<1e-12);
+assert.match(ctx.api.croHacLines({...context,weekly:wr}).join('\n'),/HAC p 值不是 PSR/);
 const sampleUsage={attempts:1,usage:{promptTokenCount:100,candidatesTokenCount:20,thoughtsTokenCount:10,totalTokenCount:130}};
 assert.equal(croUsage(sampleUsage,'','').estimate,null);
 assert.equal(croUsage(sampleUsage,'3','15').estimate,.00075);
@@ -78,8 +84,8 @@ assert.equal(croUsage({attempts:1,usage:{promptTokenCount:100,candidatesTokenCou
 assert.equal(croUsage({attempts:1,usage:null},3,15).estimate,null);
 const telemetry={i:0,o:0,t:0,calls:0,estimate:0,runCost:0,ms:1};
 const output=croV130Render(f,base,rules,context,'RULE',telemetry,compare,compression);
-assert.equal(output.length,18);
-assert.match(output[0],/AGENT 1\.4\.7/);
+assert.equal(output.length,20);
+assert.match(output[0],/AGENT 1\.5\.3/);
 assert.match(output.join('\n'),/模型請求 0/);
 assert.match(output.join('\n'),/Frequency Audit/);
 assert.match(output.join('\n'),/Liquidity Governance/);

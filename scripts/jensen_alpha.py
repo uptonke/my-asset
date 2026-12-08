@@ -5,6 +5,7 @@ import math
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Iterable, List, Mapping, Sequence
 
+import numpy as np
 import pandas as pd
 import requests
 import statsmodels.api as sm
@@ -400,6 +401,138 @@ def _regress_one_benchmark(
     }
 
 
+
+def build_fixed_saturday_periods(history_data, ledger_data):
+    """Exact Saturday endpoints only; no interpolation or 14-day pooling."""
+    dates = {}
+    for row in history_data or []:
+        date = str(row.get("date") or "")
+        try:
+            d = pd.Timestamp(date)
+            if d.date().isoformat() != date or d.tzinfo is not None:
+                raise ValueError("INVALID_DATE")
+        except (ValueError, TypeError, OverflowError):
+            return pd.DataFrame(), {"status": "INVALID_NAV_DATE", "expected": 0, "eligible": 0}
+        if date in dates:
+            return pd.DataFrame(), {"status": "DUPLICATE_NAV_DATE", "expected": 0, "eligible": 0}
+        dates[date] = row
+    sat = sorted(d for d in dates if pd.Timestamp(d).weekday() == 5)
+    if len(sat) < 2:
+        return pd.DataFrame(), {"status": "INSUFFICIENT_SATURDAYS", "expected": 0, "eligible": 0}
+    first, last = pd.Timestamp(sat[0]), pd.Timestamp(sat[-1])
+    expected = (last-first).days//7
+    meta = {"status": "AVAILABLE_RESEARCH_ONLY", "expected": expected, "eligible": 0,
+            "first": sat[0], "last": sat[-1], "extra": len(dates)-len(sat)}
+    if expected > 5200:
+        return pd.DataFrame(), {**meta, "status": "EXCESSIVE_RANGE"}
+    # Invalid recorded external flows block the entire research panel, never become zero.
+    for tx in ledger_data or []:
+        if str(tx.get("type") or "").strip().lower() not in {"deposit","withdraw"}:
+            continue
+        d = str(tx.get("date") or "")
+        try:
+            dt = pd.Timestamp(d)
+            if dt.date().isoformat() != d or dt.tzinfo is not None or _num(tx.get("totalCashFlow")) is None:
+                raise ValueError("INVALID_FLOW")
+        except (ValueError, TypeError, OverflowError):
+            return pd.DataFrame(), {**meta, "status": "INVALID_EXTERNAL_FLOW"}
+    raw = build_cash_flow_adjusted_period_returns([dates[d] for d in sat], ledger_data)
+    out = raw.loc[raw["period_days"] == 7].copy() if not raw.empty else raw
+    ends = {pd.Timestamp(d).date().isoformat() for d in out["date"]} if not out.empty else set()
+    missing = [d.date().isoformat() for d in pd.date_range(first+pd.Timedelta(days=7),last,freq="7D") if d.date().isoformat() not in ends]
+    return out, {**meta, "eligible": len(out), "missing": missing, "coverage": len(out)/expected}
+
+
+def calendar_week_jensen_hac(dates, portfolio_excess, market_excess, expected):
+    """OLS with Bartlett sandwich using exact calendar distances, not row distances.
+    Normal asymptotic inference, not a trading or skill-certification gate.
+    """
+    n = len(dates)
+    base = {"status": "UNAVAILABLE", "method": "CALENDAR_WEEK_BARTLETT_OLS_V1", "n": n,
+            "expected": expected, "coverage": n/expected if expected else 0,
+            "research_only": True, "execution_permission": False}
+    if len(portfolio_excess)!=n or len(market_excess)!=n or not expected or expected<n:
+        return {**base,"reason":"INVALID_INPUT"}
+    idx = pd.DatetimeIndex(dates)
+    if idx.has_duplicates or idx.hasnans or idx.tz is not None or any(d.weekday()!=5 or d!=d.normalize() for d in idx):
+        return {**base,"reason":"INVALID_WEEK_DATES"}
+    if n<26 or n/expected<.8:
+        return {**base,"reason":"MINIMUM_26_WEEKS_AND_80PCT_COVERAGE"}
+    y=np.asarray(portfolio_excess,dtype=float)
+    X=np.column_stack((np.ones(n),np.asarray(market_excess,dtype=float)))
+    if not np.isfinite(X).all() or not np.isfinite(y).all() or np.linalg.matrix_rank(X)<2:
+        return {**base,"reason":"INVALID_OR_SINGULAR_DESIGN"}
+    order=np.argsort(idx.asi8); idx=idx[order]; X=X[order]; y=y[order]
+    gram=X.T@X
+    if not np.isfinite(gram).all() or np.linalg.cond(gram)>1e10:
+        return {**base,"reason":"ILL_CONDITIONED_DESIGN"}
+    bread=np.linalg.inv(gram)
+    coef=np.linalg.lstsq(X,y,rcond=None)[0]
+    residual=y-X@coef
+    g=X*residual[:,None]
+    diagonal=g.T@g
+    index={d:i for i,d in enumerate(idx)}
+    cross=[]; counts=[]
+    for lag in range(1,5):
+        mat=np.zeros((2,2)); count=0
+        for i,d in enumerate(idx):
+            j=index.get(d-pd.Timedelta(weeks=lag))
+            if j is not None:
+                mat+=np.outer(g[i],g[j]); count+=1
+        cross.append(mat+mat.T); counts.append(count)
+    annual=52*100.0
+    alpha=float(coef[0]*annual)
+    sensitivity=[]
+    for L in (0,1,2,4):
+        if any(c<12 for c in counts[:L]):
+            sensitivity.append({"lag":L,"status":"INSUFFICIENT_CALENDAR_PAIRS"}); continue
+        meat=diagonal.copy()
+        for l in range(1,L+1):
+            meat+=(1-l/(L+1))*cross[l-1]
+        cov=bread@meat@bread*(n/(n-2))
+        cov=(cov+cov.T)/2
+        if not np.isfinite(cov).all() or np.linalg.eigvalsh(cov).min() < -1e-12 or cov[0,0]<=0 or cov[1,1]<=0:
+            sensitivity.append({"lag":L,"status":"INVALID_HAC_COVARIANCE"}); continue
+        se=float(math.sqrt(cov[0,0])*annual); z=alpha/se
+        sensitivity.append({"lag":L,"status":"ASYMPTOTIC_RESEARCH_ONLY","alpha_se":se,
+                            "z":z,"p_two_sided":math.erfc(abs(z)/math.sqrt(2)),
+                            "ci95":[alpha-1.95996398454*se,alpha+1.95996398454*se]})
+    primary=sensitivity[-1]
+    return {**base,"status":"AVAILABLE_RESEARCH_ONLY" if primary["status"]=="ASYMPTOTIC_RESEARCH_ONLY" else "PRIMARY_UNAVAILABLE",
+            "sample_start":idx[0].date().isoformat(),"sample_end":idx[-1].date().isoformat(),
+            "alpha_annualized_pct":alpha,"beta":float(coef[1]),"primary_lag":4,
+            "primary":primary,"sensitivity":sensitivity,"calendar_pairs":counts}
+
+
+def _fresh_week_mark(series, when):
+    cutoff=pd.Timestamp(when).normalize()+pd.Timedelta(days=1)-pd.Timedelta(microseconds=1)
+    subset=series.loc[:cutoff]
+    if subset.empty or (pd.Timestamp(when).normalize()-subset.index[-1].normalize()).days>5:
+        return False
+    return _num(subset.iloc[-1]) is not None
+
+
+def fixed_weekly_jensen(periods, meta, benchmark_close, irx_yield_pct, fx_close, currency):
+    dates=[]; y=[]; x=[]
+    for rec in periods.to_dict("records"):
+        start,end=pd.Timestamp(rec["prev_date"]),pd.Timestamp(rec["date"])
+        if not all(_fresh_week_mark(series,d) for series in (benchmark_close,fx_close,irx_yield_pct) for d in (start,end)):
+            continue
+        # Require at least one actual risk-free quote within the interval.
+        if irx_yield_pct.loc[(irx_yield_pct.index>start)&(irx_yield_pct.index<=end)].empty:
+            continue
+        fx=_interval_price_return(fx_close,start,end)
+        rf=_interval_rf_return(irx_yield_pct,start,end)
+        market=_benchmark_return_usd(benchmark_close,fx_close,start,end,currency)
+        if fx is None or rf is None or market is None:
+            continue
+        port=_remove_fx_from_twd_return(float(rec["portfolio_return_twd"]),fx)
+        if port is None:
+            continue
+        dates.append(end); y.append(port-rf); x.append(market-rf)
+    return calendar_week_jensen_hac(dates,y,x,meta["expected"])
+
+
 def compute_jensen_alpha_regression(
     history_data: Sequence[Mapping[str, Any]],
     ledger_data: Sequence[Mapping[str, Any]],
@@ -440,6 +573,9 @@ def compute_jensen_alpha_regression(
         ],
     }
 
+    weekly_periods, weekly_meta = build_fixed_saturday_periods(history_data, ledger_data)
+    base["cro_fixed_weekly"] = {"version":"1.5.3","panel":weekly_meta,"benchmarks":{},
+                                "analysis_currency":"USD","research_only":True,"execution_permission":False}
     periods = build_cash_flow_adjusted_period_returns(history_data, ledger_data)
     base["portfolio_period_count"] = int(len(periods))
     if len(periods) < 26:
@@ -471,6 +607,11 @@ def compute_jensen_alpha_regression(
                 periods, bench_series, rf_series, fx_series,
                 benchmark, benchmark_currency, hac_lags
             )
+            if weekly_meta["status"]=="AVAILABLE_RESEARCH_ONLY":
+                try:
+                    base["cro_fixed_weekly"]["benchmarks"][benchmark]=fixed_weekly_jensen(weekly_periods,weekly_meta,bench_series,rf_series,fx_series,benchmark_currency)
+                except (ValueError,ArithmeticError,np.linalg.LinAlgError):
+                    base["cro_fixed_weekly"]["benchmarks"][benchmark]={"status":"UNAVAILABLE","reason":"WEEKLY_REGRESSION_FAILED"}
         except Exception as exc:
             errors[benchmark] = f"{type(exc).__name__}: {exc}"
             results[benchmark] = {
