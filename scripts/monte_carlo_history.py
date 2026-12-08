@@ -56,21 +56,47 @@ def coverage(panel,inputs):
 
 def overlap_check(canonical,extended,assets):
     old=rows_by_asset(canonical,assets);new=rows_by_asset(extended,assets)
-    overlap=set(canonical["timestamps"])&set(extended["timestamps"])
-    pairs=0;changed=0;availability_changes=0;by_asset={}
-    for a in old:
-        by_asset[a]=0
+    overlap=sorted(set(canonical["timestamps"])&set(extended["timestamps"]))
+    pairs=0;changed=0;availability_changes=0;by_asset={};details=[]
+    for a in sorted(old):
+        item={"asset_id":a,"paired_valid_returns":0,"changed_pairs":0,
+              "canonical_only":0,"extended_only":0,"max_abs_difference_bp":None,
+              "max_difference_date":None,"first_changed_date":None,
+              "last_changed_date":None,"source_field_differences":{},
+              "max_difference_evidence":None}
         for d in overlap:
-            x=old[a].get(d,{}).get("twd_total_return_proxy")
-            y=new[a].get(d,{}).get("twd_total_return_proxy")
-            if valid(x) != valid(y):availability_changes+=1
-            if valid(x) and valid(y):
-                pairs+=1
-                by_asset[a]+=1
-                changed+=int(not math.isclose(x,y,rel_tol=1e-9,abs_tol=1e-12))
+            o=old[a].get(d,{});n=new[a].get(d,{})
+            x=o.get("twd_total_return_proxy");y=n.get("twd_total_return_proxy")
+            if valid(x) and not valid(y):item["canonical_only"]+=1
+            if valid(y) and not valid(x):item["extended_only"]+=1
+            if not (valid(x) and valid(y)):continue
+            item["paired_valid_returns"]+=1
+            diff=abs(x-y)*10000
+            if item["max_abs_difference_bp"] is None or diff>item["max_abs_difference_bp"]:
+                item["max_abs_difference_bp"]=diff
+                item["max_difference_date"]=d
+                fields=("local_total_return_proxy","fx_return","twd_total_return_proxy",
+                        "price_date","fx_date","quality","reason")
+                item["max_difference_evidence"]={k:{"canonical":o.get(k),"extended":n.get(k)} for k in fields}
+            if not math.isclose(x,y,rel_tol=1e-9,abs_tol=1e-12):
+                item["changed_pairs"]+=1
+                item["first_changed_date"]=item["first_changed_date"] or d
+                item["last_changed_date"]=d
+                for k in ("local_total_return_proxy","fx_return","price_date","fx_date","quality","reason"):
+                    u,v=o.get(k),n.get(k)
+                    same=math.isclose(u,v,rel_tol=1e-9,abs_tol=1e-12) if isinstance(u,(int,float)) and isinstance(v,(int,float)) else u==v
+                    if not same:item["source_field_differences"][k]=item["source_field_differences"].get(k,0)+1
+        item["status"]=("VALUE_CONFLICT" if item["changed_pairs"] else
+                        "INSUFFICIENT_OVERLAP" if item["paired_valid_returns"]<26 else
+                        "MATCHED_WITH_AVAILABILITY_DIFFERENCE" if item["canonical_only"] or item["extended_only"] else "MATCHED")
+        by_asset[a]=item["paired_valid_returns"]
+        pairs+=item["paired_valid_returns"];changed+=item["changed_pairs"]
+        availability_changes+=item["canonical_only"]+item["extended_only"]
+        details.append(item)
     return {"paired_valid_returns":pairs,"changed_pairs":changed,
             "availability_changes":availability_changes,"paired_by_asset":by_asset,
-            "minimum_paired_per_asset":26}
+            "minimum_paired_per_asset":26,"asset_details":details,
+            "note":"Observed field differences are evidence, not proof of provider revision cause."}
 
 
 def select_history(parent,detail,adapter):
@@ -93,11 +119,13 @@ def select_history(parent,detail,adapter):
             audit["overlap"]=check
             if check["changed_pairs"] or any(n<26 for n in check["paired_by_asset"].values()):
                 audit["extended_status"]="OVERLAP_CONFLICT_OR_UNVERIFIED"
+                audit["extended_reason"]=("VALUE_CONFLICT" if check["changed_pairs"] else "INSUFFICIENT_OVERLAP")
             else:
                 audit["extended_status"]="MATCHED"
                 candidates.append(("EXTENDED",extended,ext))
-        except Exception:
+        except Exception as exc:
             audit["extended_status"]="VALIDATION_FAILED"
+            audit["extended_reason"]=str(exc) if str(exc) in {"VINTAGE_MISMATCH","IDENTITY_MISMATCH","PANEL_VALIDATION_FAILED","PANEL_EXPOSURE_DATE_MISMATCH","ACTIVE_ASSET_IDENTITY_OR_CURRENCY_UNVERIFIED"} else "EXTENDED_VALIDATION_FAILED"
     name,panel,inputs=max(candidates,key=lambda x:len(x[2][0]))
     audit["selected"]=name
     if len(inputs[0])<mc.SHORT_MIN_WEEKS:
@@ -175,6 +203,8 @@ def conditional_covariance_research(panel,inputs,horizon,n_sims,seed):
             run(name,hybrids[n],.25)
             result["models"][name]["fallback_assets"]=fallback[n]
             result["models"][name]["garch_marginals"]=len(w)-len(fallback[n])
+            result["models"][name]["fallback_weight"]=float(sum(weight for a,weight in zip(assets,w) if a["asset_id"] in fallback[n]))
+            result["models"][name]["fallback_count"]=len(fallback[n])
             if len(fallback[n])==len(w) and result["models"][name]["status"]=="RESEARCH_ONLY":
                 result["models"][name]["status"]="DEGENERATES_TO_EWMA"
         if all(m["status"]=="RESEARCH_ONLY" for m in result["models"].values()):

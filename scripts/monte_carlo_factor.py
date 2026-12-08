@@ -53,27 +53,65 @@ def factor_scenario(panel,inputs,horizon,n_sims,seed):
             "constant weekly weights including zero-return TWD cash; no costs",
             "holdout uses coefficients fitted only before its eight targets; final fit descriptive",
             "no historical backfill, no actual NAV reconstruction, no optimizer"]}
+    stage="FACTOR_INPUT_FAILED"
     try:
         if not 1<=len(w)<=MAX_ASSETS:raise ValueError("ASSET_COUNT_UNSUPPORTED")
         asset_ids=[a["asset_id"] for a in assets]
         proxies=[]
+        diagnostics=[]
+        out["diagnostics"]={"assets":diagnostics,"factors":[],"blocking_reasons":[],
+                            "minimum_pair_weeks":MIN_TRAIN+HOLDOUT}
+        diag=out["diagnostics"]
         for a,h in zip(assets,holdings):
             proxy_id="benchmark:"+h["bucket"]
             matches=[p for p in panel["assets"] if p.get("asset_id")==proxy_id and p.get("kind")=="benchmark"
                      and p.get("identity_status")=="CONFIGURED_PROXY"]
-            if len(matches)!=1:raise ValueError("BUCKET_PROXY_UNAVAILABLE")
-            # Self-proxy is not independent factor evidence.
-            if a.get("provider_symbol") and a.get("provider_symbol")==matches[0].get("provider_symbol"):
-                raise ValueError("SELF_PROXY_UNAVAILABLE")
-            proxies.append(proxy_id)
+            item={"asset_id":a["asset_id"],"proxy_id":proxy_id,"weight":h["weight"],
+                  "pair_weeks":None,"provider_symbol":a.get("provider_symbol"),
+                  "proxy_symbol":matches[0].get("provider_symbol") if len(matches)==1 else None,
+                  "status":"ELIGIBLE","reason":None}
+            diagnostics.append(item)
+            if len(matches)!=1:
+                item.update(status="BLOCKED",reason="BUCKET_PROXY_UNAVAILABLE")
+            elif a.get("provider_symbol") and a.get("provider_symbol")==matches[0].get("provider_symbol"):
+                item.update(status="BLOCKED",reason="SELF_PROXY_UNAVAILABLE")
+            else:
+                proxies.append(proxy_id)
         factor_ids=sorted(set(proxies))
         rows=frame(panel,asset_ids+factor_ids)
-        factors=suffix(panel,rows,factor_ids)[-FACTOR_WINDOW:]
-        if len(factors)<FACTOR_WINDOW:raise ValueError("FACTOR_HISTORY_INSUFFICIENT")
+        for item in diagnostics:
+            if item["status"]=="BLOCKED":continue
+            pair=suffix(panel,rows,[item["asset_id"],item["proxy_id"]])
+            item["pair_weeks"]=len(pair)
+            if len(pair)<MIN_TRAIN+HOLDOUT:
+                item.update(status="BLOCKED",reason="ASSET_FACTOR_HISTORY_INSUFFICIENT")
+            else:
+                p=np.log1p(pair[-FACTOR_WINDOW:])
+                for x in (p[:-HOLDOUT,1],p[:,1]):
+                    if np.linalg.matrix_rank(np.column_stack((np.ones(len(x)),x)))!=2:
+                        item.update(status="BLOCKED",reason="FACTOR_TRAINING_UNAVAILABLE")
+                        break
+        diag["factors"]=[{"proxy_id":p,"contiguous_weeks":len(suffix(panel,rows,[p]))}
+                         for p in factor_ids]
+        reasons=list(dict.fromkeys(a["reason"] for a in diagnostics if a["reason"]))
+        if factor_ids:
+            factors=suffix(panel,rows,factor_ids)[-FACTOR_WINDOW:]
+            diag["common_factor_weeks"]=len(factors)
+            if len(factors)<FACTOR_WINDOW:reasons.append("FACTOR_HISTORY_INSUFFICIENT")
+        else:
+            factors=np.empty((0,0))
+            diag["common_factor_weeks"]=None
+        common=suffix(panel,rows,asset_ids+factor_ids) if factor_ids else np.empty((0,0))
+        diag["common_residual_weeks"]=len(common) if factor_ids else None
+        if len(factor_ids) and len(common)<MIN_TRAIN+HOLDOUT:
+            reasons.append("RESIDUAL_COMMON_HISTORY_INSUFFICIENT")
+        diag["blocking_reasons"]=list(dict.fromkeys(reasons))
+        if reasons:
+            out["reason"]=reasons[0]
+            return out
         f=np.log1p(factors)
-        common=suffix(panel,rows,asset_ids+factor_ids)
-        if len(common)<MIN_TRAIN+HOLDOUT:raise ValueError("RESIDUAL_COMMON_HISTORY_INSUFFICIENT")
         coeff=[];res=[];evidence=[]
+        stage="FACTOR_FIT_FAILED"
         for a,p in zip(asset_ids,proxies):
             pair=np.log1p(suffix(panel,rows,[a,p])[-FACTOR_WINDOW:])
             if len(pair)<MIN_TRAIN+HOLDOUT:raise ValueError("ASSET_FACTOR_HISTORY_INSUFFICIENT")
@@ -100,6 +138,7 @@ def factor_scenario(panel,inputs,horizon,n_sims,seed):
         residual-=residual.mean(axis=0)
         intercept=np.array([c[0] for c in coeff]);beta=np.array([c[1] for c in coeff])
         idx=np.array([c[2] for c in coeff])
+        stage="FACTOR_PATH_FAILED"
         rng=np.random.default_rng(seed)
         wealth=np.ones(n_sims);peak=wealth.copy();dd=np.zeros(n_sims)
         cash=max(0.,1-w.sum())
@@ -113,8 +152,11 @@ def factor_scenario(panel,inputs,horizon,n_sims,seed):
                 peak=np.maximum(peak,wealth);dd=np.maximum(dd,1-wealth/peak)
         out.update(status="RESEARCH_ONLY",factor_weeks=len(f),residual_weeks=len(residual),
                    evidence=evidence,**mc.risk_metrics(wealth-1,dd))
-    except (ValueError,KeyError,ArithmeticError,np.linalg.LinAlgError):
-        out["reason"]="FACTOR_SCENARIO_UNAVAILABLE"
+    except (ValueError,KeyError,ArithmeticError,np.linalg.LinAlgError) as exc:
+        known={"ASSET_COUNT_UNSUPPORTED","FACTOR_TRAINING_UNAVAILABLE","FACTOR_FIT_INVALID","ASSET_FACTOR_HISTORY_INSUFFICIENT","INVALID_WEALTH"}
+        out["reason"]=str(exc) if str(exc) in known else stage
+        if "diagnostics" in out:
+            out["diagnostics"]["blocking_reasons"].append(out["reason"])
     return out
 
 

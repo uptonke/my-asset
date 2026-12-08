@@ -122,6 +122,8 @@ class AcceptanceTests(unittest.TestCase):
         cov=out["conditional_covariance_research"]
         self.assertEqual(cov["models"]["EWMA_SHRINK_0.25"]["status"],"RESEARCH_ONLY")
         self.assertEqual(cov["models"]["HYBRID_T_EWMA_SHRINK_0.25"]["status"],"DEGENERATES_TO_EWMA")
+        self.assertEqual(cov["models"]["HYBRID_T_EWMA_SHRINK_0.25"]["fallback_count"],2)
+        self.assertAlmostEqual(cov["models"]["HYBRID_T_EWMA_SHRINK_0.25"]["fallback_weight"],.9)
 
     @patch("econometrics_panel.validate_panel")
     def test_coverage_detects_limiting_internal_gap(self,validator):
@@ -192,6 +194,64 @@ class AcceptanceTests(unittest.TestCase):
         out=gate.build(p,d,n_sims=1000,horizon=4)
         self.assertEqual(out["status"],"PARTIAL_RESEARCH")
         self.assertEqual(out["reason"],"SHORT_HISTORY_MODELS_INCOMPLETE")
+
+    @patch("econometrics_panel.validate_panel")
+    def test_factor_diagnostics_identify_self_proxy_and_missing_proxy(self,validator):
+        p,d=self.fixture()
+        panel=d["panel"]
+        panel["assets"][0]["provider_symbol"]="INDEX"
+        panel["assets"].append({"asset_id":"benchmark:taiwan_equity","kind":"benchmark",
+                               "identity_status":"CONFIGURED_PROXY","provider_symbol":"INDEX"})
+        p["portfolio_risk"]["exposure"]["holdings"][1]["bucket"]="gold"
+        inputs=gate.panel_inputs(p,d,minimum=0)
+        out=fac.factor_scenario(panel,inputs,4,1000,42)
+        self.assertEqual(out["status"],"BLOCKED")
+        self.assertEqual(out["diagnostics"]["blocking_reasons"],
+                         ["SELF_PROXY_UNAVAILABLE","BUCKET_PROXY_UNAVAILABLE"])
+        self.assertEqual(len(out["diagnostics"]["assets"]),2)
+        self.assertNotIn("tail",out)
+
+    @patch("econometrics_panel.validate_panel")
+    def test_factor_diagnostics_short_proxy(self,validator):
+        p,d=self.fixture()
+        panel=d["panel"]
+        panel["assets"].append({"asset_id":"benchmark:taiwan_equity","kind":"benchmark",
+                               "identity_status":"CONFIGURED_PROXY","provider_symbol":"INDEX"})
+        dates=panel["timestamps"]
+        panel["rows"] += [["benchmark:taiwan_equity",day,.001*(i%5)] for i,day in enumerate(dates[-40:])]
+        inputs=gate.panel_inputs(p,d,minimum=0)
+        out=fac.factor_scenario(panel,inputs,4,1000,42)
+        self.assertEqual(out["reason"],"FACTOR_HISTORY_INSUFFICIENT")
+        self.assertEqual(out["diagnostics"]["common_factor_weeks"],40)
+        self.assertEqual(out["diagnostics"]["assets"][0]["pair_weeks"],40)
+
+    @patch("econometrics_panel.validate_panel")
+    def test_overlap_diagnostic_pinpoints_conflicting_asset(self,validator):
+        p,d=self.fixture()
+        extended=copy.deepcopy(d["panel"])
+        extended["rows"][-1][-1]+=.002
+        d["extended_history"]={"panel":extended}
+        selected,audit=hist.select_history(p,d,gate.panel_inputs)
+        self.assertEqual(audit["selected"],"CANONICAL")
+        self.assertEqual(audit["extended_reason"],"VALUE_CONFLICT")
+        details=audit["overlap"]["asset_details"]
+        self.assertEqual(sum(a["changed_pairs"] for a in details),1)
+        bad=[a for a in details if a["status"]=="VALUE_CONFLICT"][0]
+        self.assertEqual(bad["asset_id"],"asset:B:TWD")
+        self.assertAlmostEqual(bad["max_abs_difference_bp"],20.)
+        self.assertEqual(bad["max_difference_date"],d["panel"]["timestamps"][-1])
+
+    def test_signed_chart_uses_common_scale_without_dropping_negative_values(self):
+        def record(v,e):
+            return {"status":"RESEARCH_ONLY","tail":{"0.95":{"var_loss":v,"es_loss":e}}}
+        out=gate.risk_comparison_chart({"models":{"A":record(-.02,.04),"B":record(.10,.20)}},{})
+        self.assertAlmostEqual(out["axis_abs_max"],.20)
+        a,b=out["rows"]
+        self.assertAlmostEqual(a["var95_left"],45.)
+        self.assertAlmostEqual(a["var95_width"],5.)
+        self.assertAlmostEqual(b["es95_left"],50.)
+        self.assertAlmostEqual(b["es95_width"],50.)
+        self.assertEqual(gate.risk_comparison_chart({}, {})["rows"],[])
 
     def test_clipping_paired_and_no_survivor_bias(self):
         r=np.random.default_rng(12).normal(0,.03,(156,1))
