@@ -48,6 +48,13 @@ def parameter_persistence(params,name):
         raise ValueError("UNDEFINED_STUDENT_VARIANCE")
     return float(persistence)
 
+class VarianceEligibilityError(ValueError):
+    """Preserve finite optimizer output for private diagnostics, not acceptance."""
+    def __init__(self, reason, params):
+        super().__init__(reason)
+        self.parameters_normalized={k:v for k,v in params.items() if math.isfinite(v)}
+
+
 @fit_profile("VOLATILITY")
 def fit_candidate(train,name):
     from arch import arch_model
@@ -61,7 +68,10 @@ def fit_candidate(train,name):
                        rescale=False).fit(disp="off",show_warning=False,options={"maxiter":250})
         if fit.convergence_flag!=0:raise ValueError("NOT_CONVERGED")
         params={str(k):float(v) for k,v in fit.params.items()}
-        persistence=parameter_persistence(params,name)
+        try:
+            persistence=parameter_persistence(params,name)
+        except ValueError as exc:
+            raise VarianceEligibilityError(str(exc),params) from exc
         if not math.isfinite(fit.loglikelihood):raise ValueError("INVALID_LIKELIHOOD")
         forecast=fit.forecast(horizon=1,method="analytic",reindex=False)
         v=float(forecast.variance.iloc[-1,0])*scale**2
