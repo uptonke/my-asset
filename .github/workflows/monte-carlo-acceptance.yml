@@ -1,0 +1,57 @@
+name: Monte Carlo Research Acceptance
+on:
+  pull_request:
+    paths:
+      - 'scripts/monte_carlo_*.py'
+      - 'scripts/econometrics_*.py'
+      - 'tests/test_monte_carlo_*.py'
+      - 'requirements.txt'
+      - '.github/workflows/monte-carlo-acceptance.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/monte_carlo_*.py'
+      - 'scripts/econometrics_*.py'
+      - 'tests/test_monte_carlo_*.py'
+      - 'requirements.txt'
+      - '.github/workflows/monte-carlo-acceptance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p 'test_monte_carlo_*.py' -v
+  private-read-only:
+    needs: synthetic
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - name: Run private acceptance without publishing data
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_TABLE: portfolio_db
+          PORTFOLIO_ROW_ID: '1'
+          PYTHONPATH: '.:scripts'
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+          MKL_NUM_THREADS: '1'
+        run: python scripts/monte_carlo_acceptance.py
