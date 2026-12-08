@@ -331,3 +331,50 @@ New computation may increase run time and payload; actual run and browser
 validation pending. A blocked backtest does not change existing MC
 eligibility or prevent attribution publication. No SQL, production
 forecast permission, trading authority or optimizer promotion.
+
+
+## MC 2.5.7–2.5.11 — failure diagnostics and auxiliary backtests
+
+MC 2.5.6 private acceptance: full lane 17/17 one-week and 1/1 thirteen-week
+core matches; long-history lane 22/101 and 2/7. Failure causes were not
+retained adequately. Do not tune model constraints to improve these counts.
+
+Core GARCH now collects each marginal's allowlisted fit failure, rather
+than aborting at the first failed asset. Keep the existing arch fit,
+stationarity and finite-variance requirements. Explicitly recheck converted
+path parameters, including positive omega/initial variance and nu>2 for t.
+No retry grid, persistence cap, covariance repair or EWMA substitution in
+a pure GARCH candidate. Separate numerical path and linear algebra failures.
+Hybrid retains its preexisting disclosed EWMA substitution and the reason
+for each marginal fallback. Fully substituted hybrids are not distinct
+successful candidates in backtests (the EWMA 25% benchmark is separate).
+
+At each scheduled origin an adapter slices both panel rows and timestamp
+grid to at most 104 observations ending at the origin before calling the
+existing factor scenario and conditional covariance research functions.
+Factor OLS and direct identity verification use only this origin-censored
+history; all fixed factor definitions and 104-week factor/direct gates stay
+unchanged. Hybrid marginal estimation uses up to 104 past weeks and its
+correlation/drift uses the core 52/104-week training window. Hybrid paths
+are Gaussian with frozen one-step covariance, not dynamic GARCH paths.
+The four auxiliary candidates are Factor, EWMA 25%, Hybrid Normal 25% and
+Hybrid t 25%. The other three EWMA shrink sensitivities are not scored.
+The 52-week core and up-to-104-week auxiliary inputs are intentionally
+different information sets: matched target dates are not equal information
+sets. Current-vintage fixed-cohort/weight look-ahead remains disclosed.
+
+Preserve the original core comparison, static+HS comparison, separate all-
+candidate intersection and each predeclared auxiliary-vs-HS pair. A new
+candidate failure never shrinks the core comparison. Pairwise scores are
+only comparable within that pair, never across different intersections.
+Coverage matrix includes every scheduled origin, valid/failed forecasts,
+reason frequencies, per-asset marginal failure/factor blocker counts,
+hybrid substitution and degeneration counts and conditional mean fallback
+weight. No imputed forecasts or dropped failed origins. No model ranking.
+The authenticated MC dashboard renders the coverage matrix by default;
+detailed diagnostics and scores are expandable. Private report publication
+uses the same opt-in workflow, no new SQL. Repeated GARCH fits in the
+auxiliary adapter may increase runtime and report size; private runtime,
+model failure frequencies, browser rendering and database readback still
+require actual acceptance. The research-only status and no-trade/optimizer
+permissions remain unchanged.
