@@ -841,6 +841,10 @@ def main():
                 print("MC_PRIVATE_REPORT_BLOCKED",flush=True)
     with publish_stage("SERIALIZE_REPORT"):
         report_id=str(uuid.uuid4())
+        report['report_id']=report_id
+        commit_sha=os.environ.get('GITHUB_SHA','')
+        if re.fullmatch(r'[0-9a-fA-F]{40}',commit_sha):
+            report['commit_sha']=commit_sha.lower()
         summary,detail,parts=prepare_chunked_report(report,report_id)
         for label,obj in (("FULL",report),("SUMMARY",summary),("DETAIL",detail)):
             encoded=json.dumps(obj,allow_nan=False,ensure_ascii=False,separators=(",",":")).encode("utf-8")
