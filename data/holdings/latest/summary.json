@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-08T11:50:53Z",
+  "generated_at": "2026-12-08T12:38:02Z",
   "funds": {
     "QQQ": {
       "status": "FRESH",
@@ -16,9 +16,9 @@
       "equity_coverage_pct": 99.8706
     },
     "IFRA": {
-      "status": "FRESH",
-      "refresh_status": "SUCCESS",
+      "status": "STALE_CACHE",
       "as_of": "2026-12-07",
+      "refresh_status": "FAILED",
       "stale_days": 1,
       "stale_limit_days": 5,
       "freshness": "CURRENT",
@@ -26,7 +26,8 @@
       "source_quality": "OFFICIAL_DAILY",
       "holdings_count": 161,
       "coverage_pct": 100.01,
-      "equity_coverage_pct": 99.75
+      "equity_coverage_pct": 99.75,
+      "refresh_error": "HoldingsError: IFRA: source date regressed"
     },
     "GRID": {
       "status": "FRESH",
@@ -57,15 +58,15 @@
     "VNM": {
       "status": "FRESH",
       "refresh_status": "SUCCESS",
-      "as_of": "2026-12-04",
-      "stale_days": 4,
+      "as_of": "2026-12-07",
+      "stale_days": 1,
       "stale_limit_days": 5,
       "freshness": "CURRENT",
       "coverage_status": "REPORTED_NEAR_FULL",
       "source_quality": "OFFICIAL_DAILY",
       "holdings_count": 61,
       "coverage_pct": 100.0,
-      "equity_coverage_pct": 99.24
+      "equity_coverage_pct": 99.81
     },
     "SRVR": {
       "status": "FRESH",
@@ -133,9 +134,9 @@
       "equity_coverage_pct": 99.72
     },
     "PICK": {
-      "status": "FRESH",
-      "refresh_status": "SUCCESS",
+      "status": "STALE_CACHE",
       "as_of": "2026-12-07",
+      "refresh_status": "FAILED",
       "stale_days": 1,
       "stale_limit_days": 5,
       "freshness": "CURRENT",
@@ -143,7 +144,8 @@
       "source_quality": "OFFICIAL_DAILY",
       "holdings_count": 276,
       "coverage_pct": 99.97,
-      "equity_coverage_pct": 99.71
+      "equity_coverage_pct": 99.71,
+      "refresh_error": "HoldingsError: PICK: source date regressed"
     },
     "00981A": {
       "status": "FRESH",
@@ -159,8 +161,8 @@
       "equity_coverage_pct": 94.67
     }
   },
-  "fresh_count": 12,
-  "stale_cache_count": 0,
+  "fresh_count": 10,
+  "stale_cache_count": 2,
   "stale_source_count": 0,
   "failed_count": 0
 }
