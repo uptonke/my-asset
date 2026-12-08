@@ -8747,9 +8747,37 @@
                 </table>
             </div>
             <details v-for="row in croReviewHistory" :key="'detail-'+row.client_generated_at" class="mt-2 text-xs text-gray-300 border-t border-white/10 pt-2">
-                <summary class="cursor-pointer">{{ row.snapshot?.context?.nav_as_of || '日期未知' }} · {{ row.snapshot?.focus_ids?.join(' / ') || '無' }} · {{ row.client_generated_at }}</summary>
+                <summary class="cursor-pointer">{{ row.snapshot?.context?.nav_as_of || '日期未知' }} · {{ row.snapshot?.focus_ids?.join(' / ') || '無' }} · {{ croDecisionTime(row.client_generated_at) }}</summary>
                 <div v-for="(line,i) in row.lines" :key="i" class="mt-2 break-words">{{ line }}</div>
             </details>
+            <section class="rounded-xl border border-white/10 bg-black/20 p-4 mt-4" aria-label="CRO 人工決策研究">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div><div class="text-sm font-semibold text-white">人工決策紀錄 · AGENT 1.6.1–1.6.3</div><p class="text-xs text-gray-400 mt-1">RESEARCH_ONLY｜人工紀錄不是交易指令；伺服器時間，不回填。</p></div>
+                    <button type="button" @click="loadCroDecisions" :disabled="croDecisionBusy" class="px-3 py-2 border border-white/20 rounded-lg text-xs text-white">讀取決策</button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+                    <label class="text-xs text-gray-300">已保存 CRO 審查<select v-model="croDecisionKey" :disabled="croDecisionBusy" class="block w-full mt-1 bg-gray-900 border border-white/20 rounded-lg p-2 text-white"><option value="">先讀取歷史，再選擇審查</option><option v-for="r in croReviewHistory" :key="r.client_generated_at" :value="r.client_generated_at">{{ r.snapshot?.context?.nav_as_of || '—' }} · {{ r.snapshot?.analysis_version || r.snapshot?.version }} · {{ croDecisionTime(r.recorded_at) }}</option></select></label>
+                    <label class="text-xs text-gray-300">人工決策<select v-model="croDecisionType" :disabled="croDecisionBusy" class="block w-full mt-1 bg-gray-900 border border-white/20 rounded-lg p-2 text-white"><option value="">請選擇</option><option v-for="(label,key) in croDecisionLabels" :key="key" :value="key">{{ label }}</option></select></label>
+                </div>
+                <label class="block mt-3 text-xs text-gray-300">理由（選填，最多 2000 字）<textarea v-model="croDecisionNote" :disabled="croDecisionBusy" maxlength="2000" rows="3" class="block w-full mt-1 bg-gray-900 border border-white/20 rounded-lg p-2 text-white"></textarea></label>
+                <button type="button" @click="saveCroDecision" :disabled="!croDecisionReady" class="mt-3 px-3 py-2 border border-white/20 rounded-lg text-xs text-white disabled:opacity-50">保存人工決策</button>
+                <p class="text-xs text-gray-400 mt-3" role="status">{{ croDecisionStatus }}</p>
+                <p v-if="croDecisionPanel" class="text-xs text-gray-400 mt-2">資料：雲端已記錄 NAV／流水帳（非券商核證）｜截至 {{ croDecisionPanel.asOf || '—' }}｜完整週 {{ croDecisionPanel.eligible }}｜{{ croDecisionPanel.status }} {{ croDecisionPanel.reason || '' }}</p>
+                <div v-for="d in croDecisionRows" :key="d.review_id+'|'+d.recorded_at" class="border-t border-white/10 mt-3 pt-3 text-xs text-gray-200">
+                    <div class="flex flex-wrap justify-between gap-2"><span class="font-semibold">{{ croDecisionLabels[d.decision] }}</span><span class="text-gray-400">{{ croDecisionTime(d.recorded_at) }}</span></div>
+                    <p class="text-gray-400 mt-1">審查保存：{{ croDecisionTime(d.review_recorded_at) }}｜審查生成：{{ croDecisionTime(d.review_id) }}</p>
+                    <p v-if="d.note" class="mt-1 break-words whitespace-pre-wrap">{{ d.note }}</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2">
+                        <div v-for="o in d.outcomes" :key="o.horizon_weeks" class="border border-white/10 rounded-lg p-2">
+                            <div class="font-semibold">{{ o.horizon_weeks }} 週｜{{ croDecisionOutcomeLabel(o) }}</div>
+                            <div class="text-gray-400 mt-1">{{ o.anchor_date || '—' }} → {{ o.end_date || '—' }}</div>
+                            <div class="mt-1 tabular-nums">投組連結 Dietz {{ croDecisionPct(o.linked_dietz_return_pct) }}｜週回撤 {{ croDecisionPct(o.max_drawdown_weekly_pct) }}</div>
+                            <div v-if="o.missing?.length" class="text-gray-400 break-words">缺週：{{ o.missing.join('、') }}</div>
+                        </div>
+                    </div>
+                </div>
+                <p class="text-xs text-gray-400 mt-3">首個嚴格晚於決策台北日期的週六為起點；不插值、不使用未成熟期間。觀察的是實際記錄投組路徑，不是決策貢獻、嚴格 TWR 或成交證明；可能存在重疊觀察期。</p>
+            </section>
         </div>
 
     </div>

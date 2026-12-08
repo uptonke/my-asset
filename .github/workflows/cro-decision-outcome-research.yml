@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'scripts/cro_decision_outcome_v160.mjs'
+      - 'assets/js/cro-decision-v163.mjs'
+      - 'tests/test_cro_decision_v163.mjs'
       - 'tests/test_cro_decision_outcome_v160.mjs'
       - 'sql/cro_decision_log_v160.sql'
       - '.github/workflows/cro-decision-outcome-research.yml'
@@ -10,6 +12,8 @@ on:
     branches: [main]
     paths:
       - 'scripts/cro_decision_outcome_v160.mjs'
+      - 'assets/js/cro-decision-v163.mjs'
+      - 'tests/test_cro_decision_v163.mjs'
       - 'tests/test_cro_decision_outcome_v160.mjs'
       - 'sql/cro_decision_log_v160.sql'
       - '.github/workflows/cro-decision-outcome-research.yml'
@@ -24,3 +28,4 @@ jobs:
         with:
           node-version: '22'
       - run: node tests/test_cro_decision_outcome_v160.mjs
+      - run: node tests/test_cro_decision_v163.mjs
