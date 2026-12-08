@@ -2,6 +2,8 @@
 from datetime import date
 import math
 import time
+from collections import Counter
+from monte_carlo_backtest_adapters import origin_adapter, EXTRA_MODELS
 
 import numpy as np
 from scipy.special import xlogy
@@ -9,7 +11,7 @@ from scipy.stats import binomtest, chi2
 import monte_carlo_research as mc
 from monte_carlo_history import rows_by_asset, asset_suffix, valid
 
-VERSION="MC 2.5.6"
+VERSION="MC 2.5.11"
 HS="HISTORICAL_SIMULATION"
 HORIZONS=(1,13)
 MAX_ORIGINS=104
@@ -124,16 +126,69 @@ def summarize(folds,names):
     return result
 
 
-def walk_forward(dates,r,w,*,train,horizon,models,jump_specs,n_sims=N_SIMS,cap=MAX_ORIGINS):
+def coverage_matrix(folds,names,asset_ids=()):
+    """Every scheduled origin remains in the denominator, including failed forecasts."""
+    matrix={}
+    for name in names:
+        reasons=Counter();marginals=Counter();fallback=Counter();degenerate=0
+        valid_n=0;fallback_n=0;fallback_weights=[]
+        for f in folds:
+            if name in f["forecasts"]:valid_n+=1
+            else:reasons[f.get("failures",{}).get(name,"FORECAST_MISSING")]+=1
+            for entry in f.get("marginal_failures",{}).get(name,[]):
+                idx=entry["asset_index"]
+                aid=asset_ids[idx] if 0<=idx<len(asset_ids) else "INDEX_"+str(idx)
+                marginals[(aid,entry["reason"])]+=1
+            diag=f.get("auxiliary",{}).get("models",{}).get(name,{})
+            if diag.get("status")=="DEGENERATES_TO_EWMA":degenerate+=1
+            if diag.get("fallback_count",0):
+                fallback_n+=1
+                if isinstance(diag.get("fallback_weight"),(int,float)):
+                    fallback_weights.append(diag["fallback_weight"])
+            for a in diag.get("fallback_assets",[]):
+                fallback[(a["asset_id"],a.get("reason") or "UNKNOWN")]+=1
+        matrix[name]={"valid":valid_n,"failed":len(folds)-valid_n,
+                      "completion":valid_n/len(folds) if folds else None,
+                      "failure_reasons":dict(reasons),
+                      "marginal_failures":[{"asset_id":a,"reason":r,"origins":n}
+                          for (a,r),n in sorted(marginals.items())],
+                      "hybrid_fallback_origins":fallback_n,"hybrid_degenerate_origins":degenerate,
+                      "mean_fallback_weight_on_fallback_origins":float(np.mean(fallback_weights)) if fallback_weights else None,
+                      "hybrid_fallback_reasons":[{"asset_id":a,"reason":r,"origins":n}
+                          for (a,r),n in sorted(fallback.items())]}
+    return matrix
+
+
+def failure_code(record):
+    # Operational research codes only, not arbitrary provider or optimizer exception text.
+    reason=record.get("reason")
+    allowed=mc.FIT_CODES|{"GARCH_MARGINAL_FIT_FAILED","INVALID_OR_ILL_CONDITIONED_COVARIANCE",
+        "UNREPRESENTABLE_COPULA_PROBABILITY","UNREPRESENTABLE_WEALTH","INVALID_PATH_VARIANCE",
+        "INVALID_FILTER_VARIANCE","INVALID_FILTER_RESIDUALS","EXPLICIT_LOG_JUMP_POLICY_REQUIRED",
+        "INVALID_JUMP_POLICY","ZERO_ASSET_VARIANCE","BUCKET_PROXY_UNAVAILABLE",
+        "DIRECT_FACTOR_IDENTITY_UNVERIFIED","DIRECT_FACTOR_HISTORY_INSUFFICIENT",
+        "DIRECT_FACTOR_RETURN_CONFLICT","FACTOR_HISTORY_INSUFFICIENT",
+        "ASSET_FACTOR_HISTORY_INSUFFICIENT","RESIDUAL_COMMON_HISTORY_INSUFFICIENT",
+        "FACTOR_TRAINING_UNAVAILABLE","FACTOR_FIT_FAILED","FACTOR_PATH_FAILED",
+        "FACTOR_INPUT_FAILED","FACTOR_FIT_INVALID","INVALID_WEALTH","ASSET_COUNT_UNSUPPORTED",
+        "FACTOR_ADAPTER_FAILED","CONDITIONAL_ADAPTER_FAILED","CONDITIONAL_MODEL_MISSING",
+        "CONDITIONAL_COVARIANCE_INPUT_FAILED","COVARIANCE_OR_PATH_FAILED"}
+    return reason if isinstance(reason,str) and reason in allowed else "MODEL_FORECAST_UNAVAILABLE"
+
+
+def walk_forward(dates,r,w,*,train,horizon,models,jump_specs,n_sims=N_SIMS,cap=MAX_ORIGINS,
+                 auxiliary=None,asset_ids=()):
     names=tuple(models)+(HS,)
+    all_names=names+EXTRA_MODELS if auxiliary is not None else names
     out={"status":"INSUFFICIENT_SAMPLE","train_weeks":train,"horizon_weeks":horizon,
-         "stride_weeks":horizon,"n_sims":n_sims,"models_requested":list(names),"folds":[]}
+         "stride_weeks":horizon,"n_sims":n_sims,"models_requested":list(all_names),"folds":[]}
     r=np.asarray(r,dtype=float);w=np.asarray(w,dtype=float)
     if horizon not in HORIZONS or train not in (52,104) or not 1<=cap<=MAX_ORIGINS:
         raise ValueError("INVALID_BACKTEST_CONFIGURATION")
     if len(dates)<train+horizon:
         out["reason"]="INSUFFICIENT_TRAIN_AND_TARGET"
         out.update(summarize([],names))
+        out["coverage_matrix"]=coverage_matrix([],all_names,asset_ids)
         return out
     ds=[date.fromisoformat(str(d)) for d in dates]
     if (r.ndim!=2 or r.shape!=(len(ds),len(w)) or not len(w)
@@ -158,7 +213,11 @@ def walk_forward(dates,r,w,*,train,horizon,models,jump_specs,n_sims=N_SIMS,cap=M
             for name in models:
                 try:
                     record=sim["models"][name]
-                    if record["status"]!="RESEARCH_ONLY":raise ValueError("MODEL_UNAVAILABLE")
+                    if record["status"]!="RESEARCH_ONLY":
+                        f["failures"][name]=failure_code(record)
+                        if record.get("marginal_failures"):
+                            f.setdefault("marginal_failures",{})[name]=record["marginal_failures"]
+                        continue
                     f["forecasts"][name]=safe_forecast(record["tail"])
                 except (KeyError,ValueError,ArithmeticError):
                     f["failures"][name]="MODEL_FORECAST_UNAVAILABLE"
@@ -168,11 +227,32 @@ def walk_forward(dates,r,w,*,train,horizon,models,jump_specs,n_sims=N_SIMS,cap=M
             f["forecasts"][HS]=safe_forecast(historical(tr,w,horizon))
         except (ValueError,ArithmeticError,KeyError):
             f["failures"][HS]="HISTORICAL_FORECAST_UNAVAILABLE"
+        if auxiliary is not None:
+            try:
+                extra,diag=auxiliary(td,tr,horizon,n_sims,seed)
+                f["auxiliary"]=diag
+                for name in EXTRA_MODELS:
+                    record=extra.get(name,{})
+                    # A fully substituted hybrid is EWMA, not a successful distinct hybrid.
+                    if record.get("status")!="RESEARCH_ONLY":
+                        f["failures"][name]="HYBRID_DEGENERATES_TO_EWMA" if record.get("status")=="DEGENERATES_TO_EWMA" else failure_code(record)
+                        continue
+                    try:f["forecasts"][name]=safe_forecast(record["tail"])
+                    except (ValueError,ArithmeticError,KeyError):f["failures"][name]="INVALID_RISK_FORECAST"
+            except Exception:
+                for name in EXTRA_MODELS:
+                    if name not in f["forecasts"]:f["failures"][name]="AUXILIARY_ADAPTER_FAILED"
         out["folds"].append(f)
     out.update(summarize(out["folds"],names))
+    out["coverage_matrix"]=coverage_matrix(out["folds"],all_names,asset_ids)
+    if auxiliary is not None:
+        out["extended_comparison"]=summarize(out["folds"],all_names)
+        out["auxiliary_vs_hs"]={name:summarize(out["folds"],(HS,name)) for name in EXTRA_MODELS}
     if train==104:
         out["static_comparison"]=summarize(out["folds"],tuple(mc.SHORT_MODELS)+(HS,))
-    out["status"]="RESEARCH_ONLY" if out["matched_origins"]==len(origins) else "PARTIAL_RESEARCH"
+    out["core_status"]="RESEARCH_ONLY" if out["matched_origins"]==len(origins) else "PARTIAL_RESEARCH"
+    out["status"]="RESEARCH_ONLY" if out["core_status"]=="RESEARCH_ONLY" and (
+        auxiliary is None or out["extended_comparison"]["matched_origins"]==len(origins)) else "PARTIAL_RESEARCH"
     return out
 
 
@@ -202,7 +282,8 @@ def build(panel,inputs,policy,*,n_sims=N_SIMS,cap=MAX_ORIGINS):
          "execution_permission":False,"trade_signal_enabled":False,
          "basis":"RETROSPECTIVE_CURRENT_WEIGHT_FIXED_COHORT_CURRENT_VENDOR_VINTAGE_NOT_PIT_NOT_ACTUAL_NAV",
          "minimum_score_sample":MIN_SCORE_N,"origin_cap":cap,"lanes":[],
-         "deferred_models":["FACTOR_SCENARIO","HYBRID_CONDITIONAL_COVARIANCE"],
+         "deferred_models":["EWMA_SHRINK_0","EWMA_SHRINK_0.5","EWMA_SHRINK_1"],
+         "auxiliary_basis":"AT_MOST_104_ORIGIN_CENSORED_WEEKS; CORE_CORRELATION_TRAIN_WINDOW; NO FUTURE_ROWS",
          "notes":["No target return enters training; cohort and weights are selected at current snapshot, not historical PIT.",
                   "One-week and nonoverlapping 13-week forecasts evaluated separately; historical simulation uses only contiguous training blocks.",
                   "Exact binomial assumes iid hits; asymptotic tests withheld for sparse expected counts; no acceptance by p-value.",
@@ -219,10 +300,12 @@ def build(panel,inputs,policy,*,n_sims=N_SIMS,cap=MAX_ORIGINS):
         models=mc.SHORT_MODELS if minimum==52 else mc.MODELS
         spec=[policy(v["ticker"],v["bucket"]) for v in h]
         jump=[[a,math.log1p(b),c/(1+b)] for a,b,c in spec]
+        adapter=origin_adapter(panel,h,assets,w)
         for horizon in HORIZONS:
             try:
                 win=walk_forward(dates,r,w,train=minimum,horizon=horizon,
-                                 models=models,jump_specs=jump,n_sims=n_sims,cap=cap)
+                                 models=models,jump_specs=jump,n_sims=n_sims,cap=cap,
+                                 auxiliary=adapter,asset_ids=[a["asset_id"] for a in assets])
             except (ValueError,ArithmeticError,np.linalg.LinAlgError):
                 win={"status":"BLOCKED","reason":"BACKTEST_INPUT_OR_NUMERICAL_FAILURE",
                      "train_weeks":minimum,"horizon_weeks":horizon,"folds":[]}
