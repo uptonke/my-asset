@@ -1,0 +1,44 @@
+name: Counterfactual Evidence Research
+on:
+  pull_request:
+    paths:
+      - 'scripts/cro_counterfactual_v1710.mjs'
+      - 'scripts/cro_counterfactual_worker_v1710.mjs'
+      - 'scripts/publish_cro_counterfactual_v1710.py'
+      - 'assets/js/cro-counterfactual-result-v1710.mjs'
+      - 'assets/js/cro-counterfactual-v175.mjs'
+      - 'tests/test_cro_counterfactual_v1710.mjs'
+      - 'tests/test_cro_counterfactual_result_v1710.mjs'
+      - 'sql/cro_counterfactual_result_v1710.sql'
+      - '.github/workflows/private-counterfactual-research.yml'
+      - '.github/workflows/counterfactual-evidence-research.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/cro_counterfactual_v1710.mjs'
+      - 'scripts/cro_counterfactual_worker_v1710.mjs'
+      - 'scripts/publish_cro_counterfactual_v1710.py'
+      - 'assets/js/cro-counterfactual-result-v1710.mjs'
+      - 'assets/js/cro-counterfactual-v175.mjs'
+      - 'tests/test_cro_counterfactual_v1710.mjs'
+      - 'tests/test_cro_counterfactual_result_v1710.mjs'
+      - 'sql/cro_counterfactual_result_v1710.sql'
+      - '.github/workflows/private-counterfactual-research.yml'
+      - '.github/workflows/counterfactual-evidence-research.yml'
+permissions:
+  contents: read
+jobs:
+  research-only:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: node tests/test_cro_counterfactual_v175.mjs
+      - run: node tests/test_cro_counterfactual_v1710.mjs
+      - run: node tests/test_cro_counterfactual_result_v1710.mjs
+      - run: python -m py_compile scripts/publish_cro_counterfactual_v1710.py

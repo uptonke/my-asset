@@ -8822,7 +8822,7 @@
             </section>
             <section class="rounded-xl border border-white/10 bg-black/20 p-4 mt-4" aria-label="CRO 反事實情境研究">
                 <div class="flex flex-wrap justify-between items-center gap-2"><div><div class="text-sm font-semibold text-white">反事實情境登錄 · AGENT 1.7.0–1.7.5</div><p class="text-xs text-gray-400 mt-1">RESEARCH_ONLY｜人工假設基準與替代配置；非實際持倉、交易核准或因果成效。</p></div><button type="button" @click="loadCroScenarios" :disabled="croCfBusy" class="px-3 py-2 border border-white/20 rounded-lg text-xs text-white">讀取情境</button></div>
-                <p class="text-xs text-gray-400 mt-2">市場封存資料介面未接通：登錄可累積，成熟期仍不提供未核證的報酬、Alpha 或經濟價值。</p>
+                <p class="text-xs text-gray-400 mt-2">封存代理評估由私人 Workflow 發布：須通過期初持倉、逐週市場與匯率核對。實際成交與成本仍未核證；不提供因果 Alpha 或正式經濟價值。</p>
                 <label class="block text-xs text-gray-300 mt-3">連結已保存人工決策<select v-model="croCfKey" :disabled="croCfBusy" class="block w-full mt-1 bg-gray-900 border border-white/20 rounded-lg p-2 text-white"><option value="">先讀取決策，再選擇</option><option v-for="d in croDecisionRows" :key="d.review_id+'|'+d.recorded_at" :value="d.review_id+'|'+d.recorded_at">{{ croDecisionTime(d.recorded_at) }} · {{ croDecisionLabels[d.decision] }}</option></select></label>
                 <div class="overflow-x-auto mt-3"><table class="w-full text-xs text-gray-200"><thead class="text-gray-400 text-left"><tr><th class="p-2">標的 ID</th><th class="p-2">幣別</th><th class="p-2">不調整基準 bps</th><th class="p-2">替代配置 bps</th><th class="p-2">操作</th></tr></thead><tbody>
                     <tr v-for="(a,i) in croCfAssets" :key="i" class="border-t border-white/10">
@@ -8842,7 +8842,14 @@
                 <div v-for="r in croCfRows" :key="r.review_client_generated_at+'|'+r.decision_recorded_at" class="border-t border-white/10 mt-3 pt-3 text-xs text-gray-200">
                     <div class="font-semibold">登錄 {{ croDecisionTime(r.registered_at) }}</div><div class="text-gray-400">連結決策 {{ croDecisionTime(r.decision_recorded_at) }}｜假設成本 {{ r.spec.cost_bps }} bps</div><p class="break-words whitespace-pre-wrap mt-1">{{ r.spec.rationale }}</p>
                     <div class="overflow-x-auto mt-2"><table class="w-full text-xs"><thead class="text-gray-400 text-left"><tr><th>標的</th><th>幣別</th><th>基準 %</th><th>替代 %</th></tr></thead><tbody><tr v-for="a in r.spec.assets" :key="a.id"><td>{{ a.id }}</td><td>{{ a.currency }}</td><td>{{ (a.baseline_bps/100).toFixed(2) }}</td><td>{{ (a.alternative_bps/100).toFixed(2) }}</td></tr></tbody></table></div>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2"><div v-for="o in r.horizons" :key="o.horizon_weeks" class="border border-white/10 rounded-lg p-2"><div>{{ o.horizon_weeks }} 週｜{{ o.status==='PENDING'?'未成熟':'資料介面尚未接通' }}</div><div class="text-gray-400">{{ o.anchor_date }} → {{ o.end_date }}</div><div>基準報酬 —｜替代報酬 —｜增量 —</div></div></div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2"><div v-for="o in r.horizons" :key="o.horizon_weeks" class="border border-white/10 rounded-lg p-3">
+                        <div class="font-semibold">{{ o.horizon_weeks }} 週｜{{ o.status==='PENDING'?'未成熟':o.status==='ARCHIVED_PROXY_RESEARCH_ONLY'?'封存代理情境（研究）':'未提供' }}</div>
+                        <div class="text-gray-400 mt-1">{{ o.anchor_date }} → {{ o.end_date }}</div>
+                        <div v-if="o.status==='ARCHIVED_PROXY_RESEARCH_ONLY'" class="grid grid-cols-2 gap-2 mt-2 tabular-nums"><div>基準 {{ croDecisionPct(o.baseline_return_pct) }}</div><div>替代（假設成本後）{{ croDecisionPct(o.alternative_return_pct) }}</div><div>情境差額 {{ o.incremental_return_pp.toFixed(2) }} pp</div><div>假設成本 {{ croDecisionPct(o.assumed_initial_cost_pct) }}</div><div>基準週回撤 {{ croDecisionPct(o.baseline_weekly_drawdown_pct) }}</div><div>替代週回撤 {{ croDecisionPct(o.alternative_weekly_drawdown_pct) }}</div></div>
+                        <div v-else class="mt-2">基準報酬 —｜替代報酬 —｜增量 —</div>
+                        <div class="text-gray-400 break-words mt-2">{{ ({HORIZON_NOT_MATURED:'觀察期未成熟',AWAITING_PRIVATE_ARCHIVE_RESULT:'等待私人封存評估（期末後至少七日封存窗口）',RESULT_MIGRATION_REQUIRED:'尚未部署 1.7.10 結果 SQL',RESULT_READ_UNVERIFIED:'結果讀取未核實',CASH_TOTAL_RETURN_EVIDENCE_MISSING:'缺少現金總報酬證據，不假設為零',ANCHOR_WEIGHT_MISMATCH:'事前基準與實際記錄期初權重不符',ANCHOR_NOT_AUTOMATED:'無自動期初估值',ANCHOR_NAV_MISSING_OR_DUPLICATE:'缺少唯一的期初 NAV',ANCHOR_MARK_MISMATCH:'期初價格或匯率與封存不一致',MISSING_FIRST_WEEK_VINTAGE:'缺少固定窗口的第一份週封存',MISSING_ADJUSTED_OR_FX_MARK:'缺少調整價或匯率',ASSUMED_COST_PROXY_NOT_CAUSAL_VALUE:'同期間封存代理差額；非券商核證成本或因果經濟價值'}[o.reason]||o.reason) }} {{ o.missing_week || '' }}</div>
+                        <div v-if="o.published_at" class="text-gray-400 mt-1">發布 {{ croDecisionTime(o.published_at) }}｜{{ o.receipt_count || 0 }} 份封存憑證｜{{ o.anchor_status || '期初未核對' }}｜實際成本未核證</div>
+                    </div></div>
                 </div>
             </section>
         </div>
