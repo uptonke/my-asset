@@ -1,0 +1,26 @@
+name: CRO Decision Outcome Research
+on:
+  pull_request:
+    paths:
+      - 'scripts/cro_decision_outcome_v160.mjs'
+      - 'tests/test_cro_decision_outcome_v160.mjs'
+      - 'sql/cro_decision_log_v160.sql'
+      - '.github/workflows/cro-decision-outcome-research.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/cro_decision_outcome_v160.mjs'
+      - 'tests/test_cro_decision_outcome_v160.mjs'
+      - 'sql/cro_decision_log_v160.sql'
+      - '.github/workflows/cro-decision-outcome-research.yml'
+permissions:
+  contents: read
+jobs:
+  research-only:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/test_cro_decision_outcome_v160.mjs
