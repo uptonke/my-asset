@@ -135,7 +135,12 @@ def walk_forward(dates,r,w,*,train,horizon,models,jump_specs,n_sims=N_SIMS,cap=M
         out["reason"]="INSUFFICIENT_TRAIN_AND_TARGET"
         out.update(summarize([],names))
         return out
-    mc.prepare(dates,r,w,dates[-1],minimum=train)
+    ds=[date.fromisoformat(str(d)) for d in dates]
+    if (r.ndim!=2 or r.shape!=(len(ds),len(w)) or not len(w)
+            or any((b-a).days!=7 for a,b in zip(ds,ds[1:]))
+            or not np.isfinite(r).all() or np.any(r<=-1)
+            or not np.isfinite(w).all() or np.any(w<=0) or w.sum()>1+1e-12):
+        raise ValueError("INVALID_BACKTEST_INPUT")
     origins=origin_indices(len(dates),train,horizon,cap)
     for i in origins:
         start=i-train+1
@@ -165,6 +170,8 @@ def walk_forward(dates,r,w,*,train,horizon,models,jump_specs,n_sims=N_SIMS,cap=M
             f["failures"][HS]="HISTORICAL_FORECAST_UNAVAILABLE"
         out["folds"].append(f)
     out.update(summarize(out["folds"],names))
+    if train==104:
+        out["static_comparison"]=summarize(out["folds"],tuple(mc.SHORT_MODELS)+(HS,))
     out["status"]="RESEARCH_ONLY" if out["matched_origins"]==len(origins) else "PARTIAL_RESEARCH"
     return out
 
