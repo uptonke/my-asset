@@ -258,6 +258,69 @@ class ActualAuditTests(unittest.TestCase):
         self.assertFalse(r["formal_attribution_permission"])
         self.assertIn("INDEPENDENT_PROVENANCE_UNVERIFIED",[x["code"] for x in r["findings"]])
 
+    def test_missing_pnl_checks_and_factor_checks_remain_open(self):
+        from performance_actual_audit import window_check, audit_factor
+        a, b = pd.to_datetime(["2026-01-03", "2026-01-10"])
+        nav = {a: 1000., b: 1000.}
+        pnl = {"start": str(a.date()), "end": str(b.date()), "external_flow_twd": 0.,
+               "actual_pnl_twd": 0., "asset_pnl_twd": 0., "explicit_other_cashflow_twd": 0.,
+               "unexplained_twd": 0., "dietz_return_pct": 0., "rows": []}
+        window = window_check(nav, [], pnl, {}, {})
+        self.assertIn("PNL_CHECK_UNAVAILABLE", window["reasons"])
+        factor = audit_factor(nav, {"status": "OK", "coverage": {"lag_days": 0, "available_intervals": 1},
+                                    "windows": {"1W": {"contributions_pp": {"RF": 0.}}}})
+        self.assertEqual(factor["status"], "REVIEW_REQUIRED")
+        self.assertIn("FACTOR_CHECK_UNAVAILABLE", factor["reasons"])
+
+    def test_remediation_needs_positive_evidence_for_the_same_scope(self):
+        from performance_actual_audit import build_audit
+        from performance_audit_remediation import build_remediation
+        a, b, c = pd.to_datetime(["2026-01-03", "2026-01-10", "2026-01-17"])
+        nav = dict.fromkeys((a, b, c), 1000.)
+        start, middle, end = [str(d.date()) for d in (a, b, c)]
+        raw_row = {"start": start, "end": middle, "portfolio_return_pct": 0.,
+                   "benchmark_return_pct": 0., "active_return_pp": 0.,
+                   "effects_pp": {"nav_bridge": 0.}, "start_nav_gap_twd": 100.,
+                   "end_nav_gap_twd": 0.}
+        price = {"periods": [raw_row],
+                 "skipped": [{"start": middle, "end": end, "reason": "missing quote"}]}
+        adjusted = {"status": "WAITING_POLICY_EFFECTIVE_HISTORY",
+                    "benchmark": {"approved": True, "effective_date": "2026-01-24"}}
+        pit = {"snapshots": [{"date": middle, "status": "INVALID", "reason": "bad fingerprint"}]}
+        gate = {"basis": "price_comparison_only", "review_intervals": 1}
+        audit = build_audit(nav, [], {}, {}, pit, price, adjusted, gate, {}, {},
+                            {"status": "INSUFFICIENT_SAMPLE"}, {})
+        benchmark = audit["modules"]["adjusted_benchmark"]
+        self.assertEqual(benchmark["reasons"], ["WAITING_POLICY_EFFECTIVE_HISTORY"])
+        audit["windows"]["SI"] = {"start": start, "end": end, "status": "ARITHMETIC_PASS"}
+        reconciliation = {
+            "capture_continuity": {"status": "WAITING_ADJACENT_CAPTURE"},
+            "residual_localization": {
+                "status": "REVIEW_REQUIRED",
+                "windows": {"SI": {"status": "RECONCILED"}},
+                "periods": [{"start": start, "end": middle, "status": "REVIEW_REQUIRED", "residual_twd": 20.},
+                            {"start": middle, "end": end, "status": "REVIEW_REQUIRED", "residual_twd": -20.}],
+            },
+        }
+        result = build_remediation(nav, audit, reconciliation, pit, price, adjusted, {}, gate)
+        by_route = {(r["scope"], r["route"]): r for r in result["cases"]}
+        self.assertIn(("INDEPENDENT_PROVENANCE", "SOURCE"), by_route)
+        self.assertEqual(by_route[("CAPTURE", "SOURCE")]["end"], middle)
+        self.assertIn(("CAPTURE_PAIR", "SAMPLE"), by_route)
+        self.assertIn(("FACTOR", "SAMPLE"), by_route)
+        self.assertIn(("ADJUSTED_BENCHMARK", "SAMPLE"), by_route)
+        self.assertNotIn(("ADJUSTED_BENCHMARK", "SOURCE"), by_route)
+        self.assertEqual(by_route[("PRICE_BENCHMARK", "SOURCE")]["evidence"]["in_scope_gaps"][0]["reason"], "missing quote")
+        self.assertEqual(by_route[("PNL", "SOURCE")]["evidence"]["affected_interval_count"], 2)
+        self.assertFalse(result["verified_checks"])
+        self.assertFalse(result["formal_attribution_permission"])
+        self.assertFalse(result["execution_permission"])
+        reconciliation["residual_localization"]["periods"] = []
+        clean = build_remediation(nav, audit, reconciliation, pit, price, adjusted, {}, gate)
+        self.assertEqual([(x["scope"], x["start"], x["end"]) for x in clean["verified_checks"]],
+                         [("PNL", start, end)])
+
+
 class ActualReconciliationTests(unittest.TestCase):
     def test_residual_localization_telescopes(self):
         from performance_actual_reconciliation import residual_report
