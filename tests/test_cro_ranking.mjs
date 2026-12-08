@@ -9,7 +9,7 @@ const a=source.indexOf('// BEGIN CRO reliability helpers v1.1.0'),b=source.index
 assert.ok(a>=0&&b>a);
 const production=source.slice(source.indexOf('async function generateQuantInsight()'),source.indexOf('function generateAutoViews()'));
 const ctx=vm.createContext({AbortController,setTimeout,clearTimeout,Date,JSON,Promise,console,TextEncoder,performance});
-vm.runInContext(source.slice(a,b)+'\nthis.api={croRegistry,croRankRules,croFocusCandidates,croValidateSelection,croCompareRanks,croContext,croContextLines,croCompact,croCompression,croUsage,croV130Render,croFrequencyAudit,croPeriodSharpe,croFixedWeekly,croWeeklyRisk,croProtectedNav,croAlphaFrequency,croArchiveMatches,croHacLines,weeklySharpeHac};',ctx);
+vm.runInContext(source.slice(a,b)+'\nthis.api={croRegistry,croRankRules,croFocusCandidates,croValidateSelection,croCompareRanks,croContext,croContextLines,croCompact,croCompression,croUsage,croV130Render,croFrequencyAudit,croPeriodSharpe,croFixedWeekly,croWeeklyRisk,croProtectedNav,croAlphaFrequency,croArchiveMatches,croHacLines,weeklySharpeHac,croCommonEligible,croInferenceDashboard};',ctx);
 const {croRegistry,croRankRules,croFocusCandidates,croValidateSelection,croCompareRanks,croContext,croContextLines,croCompact,croCompression,croUsage,croV130Render}=ctx.api;
 const base={
  report_metadata:{not_an_execution_order:true},
@@ -75,6 +75,14 @@ assert.equal(wr.hac.status,'AVAILABLE_RESEARCH_ONLY');
 assert.equal(wr.hac.n,32);assert.equal(wr.hac.calendar_pairs[0].count,30);
 assert.ok(Math.abs(wr.hac.annualized_sharpe-wr.sharpe)<1e-12);
 assert.match(ctx.api.croHacLines({...context,weekly:wr}).join('\n'),/HAC p 值不是 PSR/);
+const ends=panel.returns.map(x=>x.end);
+const syntheticCommon={version:'1.5.6',status:'AVAILABLE_RESEARCH_ONLY',research_only:true,execution_permission:false,sample_dates:ends,n:ends.length,expected:34,benchmarks:{}};
+for(const k of ['SPY_PRICE','SPY_ADJ','TWII_PRICE','TW50_ADJ'])syntheticCommon.benchmarks[k]={status:'AVAILABLE_RESEARCH_ONLY',method:'CALENDAR_WEEK_BARTLETT_OLS_V1',research_only:true,execution_permission:false,n:ends.length,expected:34,sample_start:ends[0],sample_end:ends.at(-1),primary_lag:4,alpha_annualized_pct:-20,beta:1,primary:{lag:4,status:'ASYMPTOTIC_RESEARCH_ONLY',p_two_sided:.2,ci95:[-50,10]}};
+assert.equal(ctx.api.croCommonEligible(syntheticCommon,ends),true);
+assert.equal(ctx.api.croCommonEligible(syntheticCommon,ends.slice(1)),false);
+const cc=JSON.parse(JSON.stringify(base));cc.return_metrics.common_weekly=syntheticCommon;cc.return_metrics.weekly_end_dates=ends;
+const cf=croRegistry(cc);assert.equal(cf.SPY_ADJ_ALPHA.value,-20);assert.ok(croFocusCandidates(cf).some(x=>x.id==='SPY_ADJ_ALPHA'));assert.ok(!croFocusCandidates(cf).some(x=>x.id==='SPY_ALPHA'));
+const dash=ctx.api.croInferenceDashboard({context:{weekly:wr,common_jensen:syntheticCommon,common_eligible:true}});assert.equal(dash.alphas[0].plot.value,'-20.00%');assert.equal(dash.sharpePlot!==null,true);
 const sampleUsage={attempts:1,usage:{promptTokenCount:100,candidatesTokenCount:20,thoughtsTokenCount:10,totalTokenCount:130}};
 assert.equal(croUsage(sampleUsage,'','').estimate,null);
 assert.equal(croUsage(sampleUsage,'3','15').estimate,.00075);
@@ -84,8 +92,8 @@ assert.equal(croUsage({attempts:1,usage:{promptTokenCount:100,candidatesTokenCou
 assert.equal(croUsage({attempts:1,usage:null},3,15).estimate,null);
 const telemetry={i:0,o:0,t:0,calls:0,estimate:0,runCost:0,ms:1};
 const output=croV130Render(f,base,rules,context,'RULE',telemetry,compare,compression);
-assert.equal(output.length,20);
-assert.match(output[0],/AGENT 1\.5\.3/);
+assert.equal(output.length,21);
+assert.match(output[0],/AGENT 1\.5\.6/);
 assert.match(output.join('\n'),/模型請求 0/);
 assert.match(output.join('\n'),/Frequency Audit/);
 assert.match(output.join('\n'),/Liquidity Governance/);
@@ -94,7 +102,7 @@ assert.match(output.at(-1),/Review.*不授權交易/);
 // Exercise actual production function against in-memory auth/database/fetch.
 let writes=0,calls=0,prompts=0,stored=null,mode='RULE',changeContext=false;
 const ref=v=>({value:v});
-Object.assign(ctx,{isLoggedIn:ref(true),cloudHydrated:ref(true),isCroThinking:ref(false),croRun:null,croSaving:ref(false),croStatus:ref(''),croMode:ref(mode),croModel:ref('gemini-2.5-flash'),croInputPrice:ref('3'),croOutputPrice:ref('15'),croInsight:ref(null),performanceAttribution:ref(null),
+Object.assign(ctx,{isLoggedIn:ref(true),cloudHydrated:ref(true),isCroThinking:ref(false),croRun:null,croSaving:ref(false),croStatus:ref(''),croMode:ref(mode),croModel:ref('gemini-2.5-flash'),croInputPrice:ref('3'),croOutputPrice:ref('15'),croInsight:ref(null),croGeneratedSnapshot:ref(null),performanceAttribution:ref(null),
  buildCroPayload:()=>base,currentCroContext:stamp=>croContext({...contextInput,generatedAt:stamp,start:changeContext?'2026-02-02':contextInput.start}),
  window:{confirm:()=>true},prompt:()=>{prompts++;return 'synthetic-key';},
  fetch:async(url,opts)=>{calls++;assert.ok(!url.includes('synthetic-key'));assert.equal(opts.headers['x-goog-api-key'],'synthetic-key');const body=JSON.parse(opts.body);assert.match(body.contents[0].parts[0].text,/"columns"/);assert.doesNotMatch(body.contents[0].parts[0].text,/AMBIGUOUS_SIGN_PATTERN|trade_reason/);return {ok:true,status:200,json:async()=>({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify({contract:'CRO_EVIDENCE_SELECTION_V120',focus_ids:['RET_DIETZ','TAIL_HES','EVT_XI']})}]}}],usageMetadata:sampleUsage.usage})};},

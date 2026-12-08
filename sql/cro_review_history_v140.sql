@@ -23,7 +23,7 @@ as $fn$
 declare v_uid uuid:=auth.uid(); v_row public.portfolio_db%rowtype; v_input public.portfolio_db%rowtype;
 begin
   if v_uid is null then raise exception 'Authentication required' using errcode='42501'; end if;
-  if p_stamp is null or not isfinite(p_stamp) or jsonb_typeof(p_lines) is distinct from 'array' or coalesce(p_lines->>0,'') not in ('[AGENT 1.4.0｜證據式解讀｜僅供審查]','[AGENT 1.4.4｜證據式解讀｜僅供審查]','[AGENT 1.4.7｜證據式解讀｜僅供審查]','[AGENT 1.5.3｜證據式解讀｜僅供審查]') or jsonb_typeof(p_snapshot) is distinct from 'object'
+  if p_stamp is null or not isfinite(p_stamp) or jsonb_typeof(p_lines) is distinct from 'array' or coalesce(p_lines->>0,'') not in ('[AGENT 1.4.0｜證據式解讀｜僅供審查]','[AGENT 1.4.4｜證據式解讀｜僅供審查]','[AGENT 1.4.7｜證據式解讀｜僅供審查]','[AGENT 1.5.3｜證據式解讀｜僅供審查]','[AGENT 1.5.6｜證據式解讀｜僅供審查]') or jsonb_typeof(p_snapshot) is distinct from 'object'
      or p_snapshot->>'version' is distinct from '1.4.0' or p_snapshot->>'verdict' is distinct from 'REVIEW' or p_snapshot->'not_an_execution_order' is distinct from 'true'::jsonb
      or jsonb_typeof(p_snapshot->'facts') is distinct from 'object' or jsonb_typeof(p_snapshot->'focus_ids') is distinct from 'array' then
     raise exception 'Invalid client review snapshot';
