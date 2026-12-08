@@ -9,6 +9,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 import monte_carlo_research as mc
 import monte_carlo_backtest as bt
 import monte_carlo_acceptance as gate
+import monte_carlo_backtest_adapters as adapters
 
 
 class BacktestTests(unittest.TestCase):
@@ -97,6 +98,77 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(x["matched_origins"],0)
         self.assertEqual(x["static_comparison"]["matched_origins"],2)
         self.assertEqual(x["status"],"PARTIAL_RESEARCH")
+
+    def test_garch_failure_collects_all_marginals(self):
+        ds,r=self.series(106)
+        with patch("econometrics_volatility.fit_candidate",side_effect=[
+                ValueError("NOT_CONVERGED"),ValueError("NONSTATIONARY_VARIANCE")]):
+            with self.assertRaises(mc.GarchFitFailure) as ctx:
+                mc.garch_fit(np.log1p(r[:104]),"GARCH_NORMAL")
+        self.assertEqual(ctx.exception.failures,[{"asset_index":0,"reason":"NOT_CONVERGED"},
+                                                {"asset_index":1,"reason":"NONSTATIONARY_VARIANCE"}])
+        with patch("econometrics_volatility.fit_candidate",side_effect=[
+                ValueError("NOT_CONVERGED"),ValueError("NONSTATIONARY_VARIANCE")]):
+            result=mc.simulate(ds[:104],r[:104],[.5,.4],ds[103],models=("GARCH_NORMAL",),
+                              n_sims=1000,horizon=1)
+        row=result["models"]["GARCH_NORMAL"]
+        self.assertEqual(row["reason"],"GARCH_MARGINAL_FIT_FAILED")
+        self.assertEqual(len(row["marginal_failures"]),2)
+
+    def test_origin_adapter_never_passes_future_rows(self):
+        ds,r=self.series(110)
+        assets=[{"asset_id":"A","provider_symbol":"INDEX","currency":"TWD"},
+                {"asset_id":"B","provider_symbol":"B","currency":"TWD"}]
+        holdings=[{"bucket":"global_equity","weight":.5},{"bucket":"global_equity","weight":.4}]
+        proxy={"asset_id":"benchmark:global_equity","kind":"benchmark",
+               "identity_status":"CONFIGURED_PROXY","provider_symbol":"INDEX","currency":"TWD"}
+        panel={"timestamps":ds,"columns":["asset_id","timestamp","twd_total_return_proxy"],
+               "assets":assets+[proxy],
+               "rows":[[aid,d,float(v)] for aid,series in (("A",r[:,0]),("B",r[:,1]),
+                      ("benchmark:global_equity",r[:,0])) for d,v in zip(ds,series)]}
+        def check(cut,inputs,horizon,n_sims,seed):
+            self.assertEqual(cut["timestamps"],ds[:104])
+            self.assertTrue(all(row[1]<=ds[103] for row in cut["rows"]))
+            self.assertEqual(inputs[0],ds[52:104])
+            return {"models":{}}
+        with patch.object(adapters,"conditional_covariance_research",side_effect=check):
+            a,diag=adapters.origin_adapter(panel,holdings,assets,[.5,.4])(ds[52:104],r[52:104],1,1000,42)
+            for row in panel["rows"]:
+                if row[1]>ds[103]:row[2]=.9
+            b,diag2=adapters.origin_adapter(panel,holdings,assets,[.5,.4])(ds[52:104],r[52:104],1,1000,42)
+        self.assertEqual(a[adapters.FACTOR]["status"],"RESEARCH_ONLY")
+        self.assertEqual(a,b)
+        self.assertEqual(diag,diag2)
+        self.assertEqual(diag["window_end"],ds[103])
+        self.assertEqual(diag["auxiliary_weeks"],104)
+
+    def test_auxiliary_failure_does_not_reduce_core_intersection(self):
+        ds,r=self.series(54)
+        def aux(*args):
+            return {adapters.FACTOR:{"status":"BLOCKED","reason":"FACTOR_HISTORY_INSUFFICIENT"},
+                    adapters.HYBRIDS[0]:{"status":"DEGENERATES_TO_EWMA"}},{
+                    "models":{adapters.HYBRIDS[0]:{"status":"DEGENERATES_TO_EWMA",
+                      "fallback_count":2,"fallback_weight":.9,
+                      "fallback_assets":[{"asset_id":"A","reason":"NOT_CONVERGED"}]}}}
+        out=bt.walk_forward(ds,r,[.5,.4],train=52,horizon=1,
+             models=("NORMAL_SHRINK",),jump_specs=None,n_sims=1000,auxiliary=aux)
+        self.assertEqual(out["matched_origins"],2)
+        self.assertEqual(out["extended_comparison"]["matched_origins"],0)
+        self.assertEqual(out["core_status"],"RESEARCH_ONLY")
+        self.assertEqual(out["status"],"PARTIAL_RESEARCH")
+        mat=out["coverage_matrix"]
+        self.assertEqual(mat[adapters.FACTOR]["failure_reasons"],{"FACTOR_HISTORY_INSUFFICIENT":2})
+        self.assertEqual(mat[adapters.HYBRIDS[0]]["hybrid_degenerate_origins"],2)
+        self.assertEqual(mat[adapters.HYBRIDS[0]]["valid"],0)
+        self.assertEqual(mat["NORMAL_SHRINK"]["completion"],1.)
+
+    def test_coverage_matrix_attributes_marginal_failure_to_asset(self):
+        f={"forecasts":{},"failures":{"GARCH_T":"GARCH_MARGINAL_FIT_FAILED"},
+           "marginal_failures":{"GARCH_T":[{"asset_index":1,"reason":"NOT_CONVERGED"}]}}
+        x=bt.coverage_matrix([f],["GARCH_T"],["A","B"])["GARCH_T"]
+        self.assertEqual(x["marginal_failures"],[{"asset_id":"B","reason":"NOT_CONVERGED","origins":1}])
+        self.assertEqual(x["completion"],0.)
+        self.assertIsNone(bt.coverage_matrix([],["GARCH_T"])["GARCH_T"]["completion"])
 
     def test_no_sample_is_not_success(self):
         ds,r=self.series(52)
