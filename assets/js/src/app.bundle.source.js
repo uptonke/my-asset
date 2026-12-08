@@ -148,6 +148,33 @@ function croNumber(raw,unit='',min=-Infinity,max=Infinity,integer=false){
     }
     return typeof raw==='number'&&Number.isFinite(raw)&&raw>=min&&raw<=max&&(!integer||Number.isInteger(raw))?(Object.is(raw,-0)?0:raw):null;
 }
+
+function croCommonEligible(common,ends){
+ const date=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(Date.parse(x)).toISOString().slice(0,10)===x&&new Date(Date.parse(x)).getUTCDay()===6;
+ if(common?.version!=='1.5.6'||common.status!=='AVAILABLE_RESEARCH_ONLY'||common.research_only!==true||common.execution_permission!==false||!Array.isArray(ends)||!Array.isArray(common.sample_dates))return false;
+ const d=common.sample_dates,n=d.length;
+ if(n<26||new Set(d).size!==n||!d.every(date)||!Number.isInteger(common.expected)||n>common.expected||n/common.expected<.8||n!==common.n||JSON.stringify(d)!==JSON.stringify(ends))return false;
+ return ['SPY_PRICE','SPY_ADJ','TWII_PRICE','TW50_ADJ'].every(k=>{
+  const z=common.benchmarks?.[k],p=z?.primary,ci=p?.ci95;
+  return z?.status==='AVAILABLE_RESEARCH_ONLY'&&z.method==='CALENDAR_WEEK_BARTLETT_OLS_V1'&&z.research_only===true&&z.execution_permission===false&&z.n===n&&z.expected===common.expected&&z.sample_start===d[0]&&z.sample_end===d.at(-1)&&z.primary_lag===4&&p?.lag===4&&p.status==='ASYMPTOTIC_RESEARCH_ONLY'&&Array.isArray(ci)&&ci.length===2&&[z.alpha_annualized_pct,z.beta,p.p_two_sided,...ci].every(Number.isFinite)&&p.p_two_sided>=0&&p.p_two_sided<=1&&ci[0]<=z.alpha_annualized_pct&&z.alpha_annualized_pct<=ci[1];
+ });
+}
+function croInferenceDashboard(snapshot){
+ const c=snapshot?.context,w=c?.weekly,h=w?.hac,common=c?.common_jensen,j=c?.fixed_jensen;
+ const fmt=(v,d=2)=>Number.isFinite(v)?v.toFixed(d):'—';
+ const forest=(label,value,ci,unit='')=>{
+  if(!Number.isFinite(value)||!Array.isArray(ci)||ci.length!==2||!ci.every(Number.isFinite)||ci[0]>value||ci[1]<value)return null;
+  const lo=Math.min(0,ci[0]),hi=Math.max(0,ci[1]),range=hi-lo||1;
+  return {label,value:fmt(value)+unit,low:fmt(ci[0])+unit,high:fmt(ci[1])+unit,left:(ci[0]-lo)/range*100,right:(ci[1]-lo)/range*100,point:(value-lo)/range*100,zero:(0-lo)/range*100};
+ };
+ const alpha=(k,label,z)=>({key:k,label,n:z?.n??'—',p:fmt(z?.primary?.p_two_sided,3),status:z?.status??'UNAVAILABLE',plot:forest(label,z?.alpha_annualized_pct,z?.primary?.ci95,'%')});
+ return {psr:fmt(w?.psr),sharpe:fmt(w?.sharpe),p:fmt(h?.primary?.p_one_sided,3),sharpePlot:forest('Sharpe',h?.annualized_sharpe,h?.primary?.ci95),
+ lags:(h?.sensitivity||[]).map(z=>({lag:z.lag,se:fmt(z.se),p:fmt(z.p_one_sided,3),status:z.status})),
+ commonStatus:common?.status??'UNAVAILABLE',eligible:c?.common_eligible===true,n:common?.n??'—',expected:common?.expected??'—',
+ alphas:[alpha('SPY_ADJ','SPY 含息代理',common?.benchmarks?.SPY_ADJ),alpha('TW50_ADJ','0050 含息代理',common?.benchmarks?.TW50_ADJ),alpha('SPY_PRICE','SPY 價格',common?.benchmarks?.SPY_PRICE),alpha('TWII_PRICE','台股加權價格',common?.benchmarks?.TWII_PRICE)],
+ legacy:[alpha('SPY','SPY 原固定週價格',j?.benchmarks?.SPY),alpha('TWII','台股原固定週價格',j?.benchmarks?.['^TWII'])]};
+}
+
 function croRegistry(p){
     if(p?.report_metadata?.not_an_execution_order!==true||p?.return_metrics?.strict_twr_available!==false)
         throw new CroError('FACT_CONTRACT');
@@ -179,6 +206,15 @@ function croRegistry(p){
         add(prefix+'_LO','RETURN',label+' 95% CI 下限',z.ci95_annualized_pct?.[0],'%',-Infinity,Infinity,false,inferenceOK);
         add(prefix+'_HI','RETURN',label+' 95% CI 上限',z.ci95_annualized_pct?.[1],'%',-Infinity,Infinity,false,inferenceOK);
     }
+    const common=r.common_weekly,commonOK=croCommonEligible(common,r.weekly_end_dates);
+    for(const [id,label,k] of [['SPY_ADJ','SPY 含息代理年化 Jensen Alpha','SPY_ADJ'],['TW50_ADJ','0050 含息代理年化 Jensen Alpha','TW50_ADJ']]){
+        const z=common?.benchmarks?.[k];
+        add(id+'_ALPHA','RETURN',label,z?.alpha_annualized_pct,'%',-Infinity,Infinity,false,commonOK);
+        add(id+'_P','RETURN',label+' HAC p',z?.primary?.p_two_sided,'',0,1,false,commonOK);
+        add(id+'_LO','RETURN',label+' CI 下限',z?.primary?.ci95?.[0],'%',-Infinity,Infinity,false,commonOK);
+        add(id+'_HI','RETURN',label+' CI 上限',z?.primary?.ci95?.[1],'%',-Infinity,Infinity,false,commonOK);
+    }
+    flag('ALPHA_COMMON','RETURN','共同週樣本資格',commonOK?'ELIGIBLE':'UNAVAILABLE',['ELIGIBLE','UNAVAILABLE']);
     add('RET_SPREAD','RETURN','基準 Alpha 差異',r.realized_jensen_benchmark_alpha_spread_pp,'pp',-Infinity,Infinity,false,facts.SPY_ALPHA.value!==null&&facts.TWII_ALPHA.value!==null);
     add('EFF_SHARPE','EFFICIENCY','歷史 Sharpe',e.historical_sharpe,'',-Infinity,Infinity,false,riskReady);
     add('EFF_PSR','EFFICIENCY','PSR（基準 Sharpe = 0）',e.historical_psr,'%',0,100,false,riskReady&&n!==null&&n>=2&&e.historical_psr_benchmark_sharpe===0);
@@ -251,7 +287,9 @@ function croRegistry(p){
 }
 function croFocusCandidates(facts){
     // One or more valid, numeric, actionable-for-review facts; never raw provider notes.
-    const ids=['RET_DIETZ','RET_MWR','SPY_ALPHA','TWII_ALPHA','RET_SPREAD','EFF_PSR','EFF_VOL','EFF_SHARPE','XRAY_USD','XRAY_PC1','XRAY_MAPPED','XRAY_PAIR','REB_TRIM','REB_ADD','REB_BLOCK','REB_TOTAL_TRIM','CRISIS_CORR','DOWNSIDE_BETA','TAIL_HES','TAIL_JES','TAIL_PROB','EVT_XI','EVT_ES'];
+    const common=facts.ALPHA_COMMON?.value==='ELIGIBLE';
+    const alphaIds=common?['SPY_ADJ_ALPHA','TW50_ADJ_ALPHA']:['SPY_ALPHA','TWII_ALPHA','RET_SPREAD'].filter(id=>id==='RET_SPREAD'?['SPY','TWII'].every(k=>!facts[k+'_FREQ']?.value||facts[k+'_FREQ'].value==='CONTIGUOUS_WEEKLY'):!facts[id.replace('_ALPHA','_FREQ')]?.value||facts[id.replace('_ALPHA','_FREQ')].value==='CONTIGUOUS_WEEKLY');
+    const ids=['RET_DIETZ','RET_MWR',...alphaIds,'EFF_PSR','EFF_VOL','EFF_SHARPE','XRAY_USD','XRAY_PC1','XRAY_MAPPED','XRAY_PAIR','REB_TRIM','REB_ADD','REB_BLOCK','REB_TOTAL_TRIM','CRISIS_CORR','DOWNSIDE_BETA','TAIL_HES','TAIL_JES','TAIL_PROB','EVT_XI','EVT_ES'];
     return ids.map(id=>facts[id]).filter(f=>f&&typeof f.value==='number'&&Number.isFinite(f.value));
 }
 function croSelectionSchema(candidates){
@@ -286,15 +324,15 @@ function croRender(f,p,ids){
     const returns=[metric('RET_DIETZ'),metric('RET_MWR'),metric('RET_CAPM')+'（非迴歸 Jensen Alpha）'];
     if(has('RET_DIETZ')&&has('RET_MWR')&&value('RET_MWR')>value('RET_DIETZ'))
         returns.push('MWR 較高可能反映有利的現金流時機，不證明選股能力');
-    for(const k of ['SPY','TWII']){
+    for(const k of (value('ALPHA_COMMON')==='ELIGIBLE'?['SPY_ADJ','TW50_ADJ']:['SPY','TWII'])){
         const lo=k+'_LO',hi=k+'_HI',pv=k+'_P',alpha=k+'_ALPHA';
         if(!has(alpha)){returns.push(f[alpha].label+'未提供');continue;}
         if(has(k+'_FREQ')&&value(k+'_FREQ')!=='CONTIGUOUS_WEEKLY'){returns.push(metric(alpha)+'（原快取描述值；'+value(k+'_FREQ')+'，不採用 HAC t／p／CI 推論）');continue;}
         const uncertain=(has(pv)&&value(pv)>=.05)||(validCI(lo,hi)&&value(lo)<=0&&value(hi)>=0);
         const significant=has(pv)&&value(pv)<.05&&validCI(lo,hi)&&(value(lo)>0||value(hi)<0);
-        returns.push(metric(alpha)+'，t='+fmt(k+'_T',3)+'，p='+fmt(pv,3)+'，95% CI '+ci(lo,hi)+'；'+(uncertain?'未能證明異於零':significant?'在此基準下有統計證據，非純選股歸因':'推論證據不足'));
+        returns.push(metric(alpha)+(k.endsWith('_ADJ')?'，日曆 HAC':'，t='+fmt(k+'_T',3))+'，p='+fmt(pv,3)+'，95% CI '+ci(lo,hi)+'；'+(uncertain?'未能證明異於零':significant?'在此基準下有統計證據，非純選股歸因':'推論證據不足'));
     }
-    lines.RETURN='[資金效率與超額報酬] '+returns.join('；')+'。'+(has('RET_SPREAD')?metric('RET_SPREAD')+'；':'')+'基準選擇會影響結果；嚴格 TWR 未提供，不能將 Modified Dietz 當成 TWR。';
+    lines.RETURN='[資金效率與超額報酬] '+returns.join('；')+'。'+(value('ALPHA_COMMON')==='ELIGIBLE'?'共同日期含息代理；舊價格差異移至比較區。':has('RET_SPREAD')?metric('RET_SPREAD')+'（舊口徑）；':'')+'基準選擇會影響結果；嚴格 TWR 未提供，不能將 Modified Dietz 當成 TWR。';
     lines.EFFICIENCY='[風險報酬可信度] '+list(['EFF_SHARPE','EFF_PSR','EFF_VOL','EFF_SORTINO','EFF_TREYNOR','EFF_DRAG'])+'。'+
         (has('EFF_PSR')?(value('EFF_PSR')<95?'PSR 未達 95% 門檻':'PSR 達 95% 門檻')+'；PSR 是模型下真實 Sharpe 超過基準 Sharpe 0 的估計機率／信心，不是報酬是否隨機的檢定。':'PSR 不可用，不判定可信度。')+
         ' '+metric('EFF_N',0)+'；'+metric('EFF_MIN',0)+'。'+(has('EFF_N')&&has('EFF_MIN')&&value('EFF_N')<value('EFF_MIN')?'樣本未達模型所需長度。':'')+'不保證未來績效；波動拖累不代表實際槓桿。';
@@ -360,12 +398,12 @@ function croGroundedResult(text,registry,payload){
 // END CRO grounded contract v1.2.0
 
 // BEGIN CRO ranking v1.3.0
-const CRO_V130='[AGENT 1.5.3｜證據式解讀｜僅供審查]';
+const CRO_V130='[AGENT 1.5.6｜證據式解讀｜僅供審查]';
 function croRuleScores(f){
  const val=id=>f[id]?.value??null;
  const has=id=>typeof val(id)==='number'&&Number.isFinite(val(id));
  const negativeAlpha=k=>f[k+'_FREQ']?.value&&val(k+'_FREQ')!=='CONTIGUOUS_WEEKLY'?25:has(k+'_ALPHA')&&val(k+'_ALPHA')<0?(has(k+'_P')&&val(k+'_P')<.05&&has(k+'_HI')&&has(k+'_LO')&&val(k+'_LO')<=val(k+'_HI')&&val(k+'_HI')<0?94:70):25;
- const scores={RET_DIETZ:val('RET_DIETZ')<0?72:30,RET_MWR:32,SPY_ALPHA:negativeAlpha('SPY'),TWII_ALPHA:negativeAlpha('TWII'),RET_SPREAD:38,
+ const scores={SPY_ADJ_ALPHA:negativeAlpha('SPY_ADJ'),TW50_ADJ_ALPHA:negativeAlpha('TW50_ADJ'),RET_DIETZ:val('RET_DIETZ')<0?72:30,RET_MWR:32,SPY_ALPHA:negativeAlpha('SPY'),TWII_ALPHA:negativeAlpha('TWII'),RET_SPREAD:38,
  EFF_PSR:val('EFF_PSR')<50?82:val('EFF_PSR')<95?60:30,EFF_VOL:val('EFF_VOL')>=25?76:34,EFF_SHARPE:val('EFF_SHARPE')<0?78:28,
  XRAY_USD:Math.abs(val('XRAY_USD'))>=80?66:36,XRAY_PC1:44,XRAY_MAPPED:val('XRAY_MAPPED')<50?58:24,XRAY_PAIR:val('XRAY_PAIR')>=50?61:32,
  REB_BLOCK:val('REB_BLOCK')>0?100:15,REB_TRIM:val('REB_TRIM')>0?57:15,REB_ADD:val('REB_ADD')>0?56:15,REB_TOTAL_TRIM:val('REB_TOTAL_TRIM')>0?55:15,
@@ -480,7 +518,7 @@ function weeklySharpeHac(rows, annualRf) {
 // END shared CRO Sharpe HAC v150
 function croWeeklyRisk(panel,rf,psrFn,minFn){
  const v=panel.returns.map(x=>x.value),n=v.length,coverage=panel.expected?n/panel.expected:0;
- const out={status:panel.status,expected:panel.expected,eligible:n,missing:panel.missing,extra:panel.extra,first:panel.first??null,last:panel.last??null,coverage,vol:null,sharpe:null,sortino:null,psr:null,psr_n:null,min:null,min_status:'UNKNOWN',inference:'INSUFFICIENT',hac:panel.expected&&coverage>=.8?weeklySharpeHac(panel.returns,rf):{status:'UNAVAILABLE',reason:'FULL_PANEL_COVERAGE_BELOW_GATE'}};
+ const out={status:panel.status,expected:panel.expected,eligible:n,missing:panel.missing,extra:panel.extra,first:panel.first??null,last:panel.last??null,coverage,vol:null,sharpe:null,sortino:null,psr:null,psr_n:null,min:null,min_status:'UNKNOWN',inference:'INSUFFICIENT',end_dates:panel.returns.map(x=>x.end),hac:panel.expected&&coverage>=.8?weeklySharpeHac(panel.returns,rf):{status:'UNAVAILABLE',reason:'FULL_PANEL_COVERAGE_BELOW_GATE'}};
  if(n<2||!Number.isFinite(rf)||rf<=-1)return out;
  const weeklyRf=Math.expm1(Math.log1p(rf)/52),mean=v.reduce((a,b)=>a+b,0)/n,m2=v.reduce((a,b)=>a+(b-mean)**2,0)/n;
  const sd=Math.sqrt(m2*n/(n-1)),down=Math.sqrt(v.reduce((a,b)=>a+Math.min(0,b-weeklyRf)**2,0)/n);
@@ -535,7 +573,7 @@ function croContext({history,allHistory,start,frequency,stats,alpha,report,gener
  return {generated_at:stamp(generatedAt),requested_start:date(start),start:hs[0]||null,end:hs.at(-1)||null,nav_as_of:all.at(-1)||null,frequency:token(frequency),nav_count:history.length,
  frequency_audit:croFrequencyAudit(history,frequency),weekly:weekly??null,
  valid_returns:history.filter(r=>typeof r.dailyReturn==='number'&&Number.isFinite(r.dailyReturn)&&r.dailyReturn>-1).length,psr_n:weekly?weekly.psr_n:croNumber(stats?.psrSampleN,'',0,1e7,true),mwr_status:token(stats?.mwrStatus),short_period:stats?.mwrShortPeriod===true,nonfinite_mintrl:weekly?weekly.min_status==='NO_FINITE_SOLUTION':stats?.psrMinTrl95==='∞',
- fixed_jensen:alpha?.fixedWeekly??null,alpha_generated_at:stamp(alpha?.generatedAt),spy:regression(alpha?.spy),twii:regression(alpha?.twii),
+ fixed_jensen:alpha?.fixedWeekly??null,common_jensen:alpha?.commonWeekly??null,common_eligible:croCommonEligible(alpha?.commonWeekly,weekly?.end_dates),alpha_generated_at:stamp(alpha?.generatedAt),spy:regression(alpha?.spy),twii:regression(alpha?.twii),
  report:{nav_as_of:date(report?.nav_as_of),generated_at:stamp(report?.generated_at),version:token(report?.engine_version),id:token(report?.report_id??report?.financial_econometrics?.report_id),commit:typeof report?.commit_sha==='string'&&/^[a-f0-9]{40}$/i.test(report.commit_sha)?report.commit_sha:null,id_match:report?.report_id&&report?.financial_econometrics?.report_id?(report.report_id===report.financial_econometrics.report_id?'MATCH':'MISMATCH'):'UNKNOWN'}};
 }
 function croContextLines(c){
@@ -560,9 +598,15 @@ function croHacLines(c){
  const j=c.fixed_jensen,p=j?.panel;
  const b=k=>{const z=j?.benchmarks?.[k];if(!z)return k+' 未提供（需刷新 Alpha 快取）';const a=z.primary;
   return k+' '+z.status+'；n='+fmt(z.n,0)+'/'+fmt(z.expected,0)+'；期間 '+(z.sample_start||'未提供')+' 至 '+(z.sample_end||'未提供')+'；年化 α '+fmt(z.alpha_annualized_pct)+'%／β '+fmt(z.beta)+'；'+(a?.status==='ASYMPTOTIC_RESEARCH_ONLY'?'lag 4 HAC z='+fmt(a.z,3)+'，雙尾 p='+fmt(a.p_two_sided,3)+'，95% CI ['+a.ci95.map(v=>fmt(v)+'%').join('，')+']；日曆配對 '+z.calendar_pairs.join('／')+'；敏感性 '+z.sensitivity.map(q=>q.lag+':'+(q.status==='ASYMPTOTIC_RESEARCH_ONLY'?'p '+fmt(q.p_two_sided,3):q.status)).join('／'):'HAC 推論未提供（'+(z.reason||a?.status||'UNKNOWN')+'）');};
- return [line,'[Fixed Weekly Jensen · RESEARCH_ONLY] '+(p?'全歷史週面板 '+p.eligible+'/'+p.expected+'；'+p.status+'；':'新版快取未提供；')+b('SPY')+'。'+b('^TWII')+'。USD 價格報酬 CAPM、TWD Dietz 轉 USD，非含息基準；日線日期與 NAV 實際估值時點未核證。不同基準及 CRO 篩選期間可能不同，不宣稱共同樣本或選股技能；僅研究，不參與 RULE_V2 排序。'];
+ return [line,'[Fixed Weekly Jensen · RESEARCH_ONLY] '+(p?'全歷史週面板 '+p.eligible+'/'+p.expected+'；'+p.status+'；':'新版快取未提供；')+b('SPY')+'。'+b('^TWII')+'。USD 價格報酬 CAPM、TWD Dietz 轉 USD，非含息基準；日線日期與 NAV 實際估值時點未核證。不同基準及 CRO 篩選期間可能不同，舊價格迴歸僅供比較。共同樣本含息代理資格 '+(c.common_eligible?'ELIGIBLE':'UNAVAILABLE')+'；不宣稱選股技能。'];
 }
 
+function croCommonLine(c){
+ const j=c.common_jensen,fmt=(x,d=2)=>Number.isFinite(x)?x.toFixed(d):'未提供';
+ if(!j)return '[Common Weekly Alpha] 未提供新版快取；不以舊資料代填。';
+ const text=['SPY_ADJ','TW50_ADJ','SPY_PRICE','TWII_PRICE'].map(k=>{const z=j.benchmarks?.[k];return k+' '+(z?.status||'UNAVAILABLE')+' α '+fmt(z?.alpha_annualized_pct)+'%，HAC p '+fmt(z?.primary?.p_two_sided,3)+'，CI '+(Array.isArray(z?.primary?.ci95)?z.primary.ci95.map(x=>fmt(x)+'%').join('／'):'未提供');}).join('；');
+ return '[Common Weekly Alpha] '+j.status+'；共同日期 '+fmt(j.n,0)+'/'+fmt(j.expected,0)+'；與 CRO 週日期完全一致 '+(c.common_eligible?'ELIGIBLE':'UNAVAILABLE')+'；'+text+'。SPY/0050 調整收盤價為供應商含息代理，0050 非台股加權報酬指數；不作同指數股息差額推論。';
+}
 function croCompact(candidates){return {contract:CRO_CONTRACT,columns:['id','group','label','value','unit'],rows:candidates.map(f=>[f.id,f.group,f.label,f.value,f.unit])};}
 function croCompression(candidates){const bytes=v=>new TextEncoder().encode(JSON.stringify(v)).length;return {old:bytes({contract:CRO_CONTRACT,candidates}),compact:bytes(croCompact(candidates))};}
 function croUsage(result,inputPrice,outputPrice){
@@ -576,14 +620,14 @@ function croUsage(result,inputPrice,outputPrice){
 }
 function croV130Render(f,p,ids,c,mode,telemetry,ranking,compression){
  const fmt=v=>v??'未知',money=v=>v===null?'未知':'USD '+v.toFixed(6);
- const info='[Ranking & Telemetry] '+(mode==='AI'?'AI 輔助排序':'規則排序（不呼叫模型）')+'；RULE_V2；排序耗時 '+telemetry.ms+' ms；模型請求 '+telemetry.calls+'；輸入／輸出／思考 token '+fmt(telemetry.i)+'／'+fmt(telemetry.o)+'／'+fmt(telemetry.t)+'；成功呼叫估算 '+money(telemetry.estimate)+'；整次模型成本估算 '+money(telemetry.runCost)+'。'+(mode==='AI'?'模型 '+telemetry.model+'；費率假設（USD／百萬 token）輸入 '+fmt(telemetry.inputRate)+'、輸出及思考 '+fmt(telemetry.outputRate)+'；與規則同證據 '+ranking.id_overlap+'/'+ranking.size+'、同類別 '+ranking.group_overlap+'/'+ranking.size+'；一致度非正確率。':'規則為審查優先級啟發式，非交易規則。')+'候選 JSON '+compression.old+' → '+compression.compact+' bytes（不含提示詞與 schema；非 token 或成本實測）。';
+ const info='[Ranking & Telemetry] '+(mode==='AI'?'AI 輔助排序':'規則排序（不呼叫模型）')+'；RULE_V3；排序耗時 '+telemetry.ms+' ms；模型請求 '+telemetry.calls+'；輸入／輸出／思考 token '+fmt(telemetry.i)+'／'+fmt(telemetry.o)+'／'+fmt(telemetry.t)+'；成功呼叫估算 '+money(telemetry.estimate)+'；整次模型成本估算 '+money(telemetry.runCost)+'。'+(mode==='AI'?'模型 '+telemetry.model+'；費率假設（USD／百萬 token）輸入 '+fmt(telemetry.inputRate)+'、輸出及思考 '+fmt(telemetry.outputRate)+'；與規則同證據 '+ranking.id_overlap+'/'+ranking.size+'、同類別 '+ranking.group_overlap+'/'+ranking.size+'；一致度非正確率。':'規則為審查優先級啟發式，非交易規則。')+'候選 JSON '+compression.old+' → '+compression.compact+' bytes（不含提示詞與 schema；非 token 或成本實測）。';
  const scores=croRuleScores(f),ruleIds=croRankRules(f);
- const rationale='[Evidence Ranking] RULE_V2 分數為固定啟發式優先級（缺週推論及跨基準危機區間各扣 12 分；非風險機率）；同類只取一項、同分以 ID 排序。規則選擇 '+ruleIds.map(id=>id+'='+scores[id]+'（'+f[id].label+' '+(typeof f[id].value==='number'?f[id].value.toFixed(2):f[id].value)+f[id].unit+'）').join('；')+'。'+(mode==='AI'?'模型選擇 '+ids.join('、')+'；不推定模型理由。':'');
- return [CRO_V130,...croContextLines(c),...croHacLines(c),info,rationale,...croReviewChecks(f,p,c),...croRender(f,p,ids).slice(1)];
+ const rationale='[Evidence Ranking] RULE_V3 分數為固定啟發式優先級（缺週推論及跨基準危機區間各扣 12 分；非風險機率）；同類只取一項、同分以 ID 排序。規則選擇 '+ruleIds.map(id=>id+'='+scores[id]+'（'+f[id].label+' '+(typeof f[id].value==='number'?f[id].value.toFixed(2):f[id].value)+f[id].unit+'）').join('；')+'。'+(mode==='AI'?'模型選擇 '+ids.join('、')+'；不推定模型理由。':'');
+ return [CRO_V130,...croContextLines(c),...croHacLines(c),croCommonLine(c),info,rationale,...croReviewChecks(f,p,c),...croRender(f,p,ids).slice(1)];
 }
 function croArchiveSnapshot(registry,context,ids,mode){
- const keys=['RET_DIETZ','RET_MWR','SPY_ALPHA','SPY_LO','SPY_HI','TWII_ALPHA','TWII_LO','TWII_HI','EFF_SHARPE','EFF_PSR','EFF_VOL','TAIL_HES','TAIL_JES','CRISIS_CORR','DOWNSIDE_BETA','REB_TOTAL_TRIM','REB_TOTAL_ADD'];
- return {version:'1.4.0',analysis_version:'1.5.3',verdict:'REVIEW',not_an_execution_order:true,mode,focus_ids:ids.slice(),context,
+ const keys=['SPY_ADJ_ALPHA','SPY_ADJ_P','SPY_ADJ_LO','SPY_ADJ_HI','TW50_ADJ_ALPHA','TW50_ADJ_P','TW50_ADJ_LO','TW50_ADJ_HI','RET_DIETZ','RET_MWR','SPY_ALPHA','SPY_LO','SPY_HI','TWII_ALPHA','TWII_LO','TWII_HI','EFF_SHARPE','EFF_PSR','EFF_VOL','TAIL_HES','TAIL_JES','CRISIS_CORR','DOWNSIDE_BETA','REB_TOTAL_TRIM','REB_TOTAL_ADD'];
+ return {version:'1.4.0',analysis_version:'1.5.6',verdict:'REVIEW',not_an_execution_order:true,mode,focus_ids:ids.slice(),context,
  facts:Object.fromEntries(keys.map(k=>[k,Number.isFinite(registry[k]?.value)?registry[k].value:null]))};
 }
 // END CRO ranking v1.3.0
@@ -621,7 +665,8 @@ createApp({
         // ==========================================
         // 🤖 專屬 AI 量化風險總監 (CRO)
         // ==========================================
-        const croInsight = ref(null);
+        const croInsight = ref(null), croGeneratedSnapshot=ref(null);
+        const croDashboard=computed(()=>{const x=croGeneratedSnapshot.value;return x&&JSON.stringify(x.lines)===JSON.stringify(croInsight.value)?croInferenceDashboard(x.snapshot):null;});
         const croReviewHistory=ref([]),croReviewHistoryStatus=ref('尚未讀取歷史'),croReviewHistoryBusy=ref(false);
         async function loadCroReviewHistory(){
             if(croReviewHistoryBusy.value||!isLoggedIn.value)return;
@@ -634,6 +679,7 @@ createApp({
                 if(current.error||current.data?.session?.user?.id!==uid||!isLoggedIn.value)throw new Error('AUTH');
                 if(result.error){croReviewHistoryStatus.value=result.error.code==='PGRST205'||result.error.code==='42P01'?'尚未安裝 CRO History SQL migration。':'歷史讀取失敗，未顯示未核證資料。';return;}
                 croReviewHistory.value=Array.isArray(result.data)?result.data:[];
+                const match=croReviewHistory.value.find(row=>JSON.stringify(row.lines)===JSON.stringify(croInsight.value));if(match)croGeneratedSnapshot.value=match;
                 croReviewHistoryStatus.value=croReviewHistory.value.length?'已讀取最近 '+croReviewHistory.value.length+' 筆（最多 50 筆）。':'無已保存歷史；不回填未保存快照。';
             }catch(_){croReviewHistoryStatus.value='歷史讀取未核證。';}
             finally{croReviewHistoryBusy.value=false;}
@@ -677,6 +723,8 @@ createApp({
             : 'N/A',
         capm_alpha_proxy: stats.value.alpha + '%',
         capm_alpha_method: 'annualized_modified_dietz_minus_[rf_plus_current_metadata_beta_times_market_risk_premium]',
+        common_weekly:alphaRegressionStats.value.commonWeekly,
+        weekly_end_dates:weekly?.end_dates??null,
         realized_jensen_alpha_method: alphaRegressionStats.value.method || 'N/A',
         realized_jensen_benchmark_policy: alphaRegressionStats.value.benchmarkPolicy || 'N/A',
         realized_jensen_vs_spy: {
@@ -1005,6 +1053,7 @@ ${JSON.stringify(croCompact(candidates))}
                 if(controller.signal.aborted||!isLoggedIn.value||performanceAttribution.value!==reportRef||JSON.stringify(buildCroPayload())!==fingerprint||JSON.stringify(currentCroContext(generatedAt))!==contextFingerprint)
                     throw new CroError('SAVE_UNCONFIRMED');
                 croInsight.value=parsedInsight;
+                croGeneratedSnapshot.value={lines:parsedInsight,snapshot:archive};
                 croStatus.value='證據選擇驗證通過，已產生程式化解讀並核對雲端儲存（僅供審查）。'+(archived?' 歷史快照已同步保存並獨立讀回核對。':' 未安裝歷史 RPC；僅保存最新報告。');
                 console.info('CRO analysis model:',result?.model||'RULE',result?.usage||{});
             }catch(error){
@@ -1660,7 +1709,8 @@ ${JSON.stringify(croCompact(candidates))}
           } else if (data.rebalance_meta) {
               cloudRebalanceMeta.value = data.rebalance_meta;
           }
-                    if (data.cro_insight) croInsight.value = data.cro_insight;
+                    croGeneratedSnapshot.value=null;
+                    croInsight.value = data.cro_insight || null;
                     if (data.chaos_meta) chaosMeta.value = data.chaos_meta;
 
                     if (data.settings) {
@@ -3764,6 +3814,7 @@ const alphaRegressionStats = computed(() => {
         opportunityCostLabel: raw.opportunity_cost_label || '',
         generatedAt: raw.generated_at || '',
         portfolioPeriodCount: Number(raw.portfolio_period_count || 0),
+        commonWeekly:raw.cro_common_weekly?.version==='1.5.6'&&raw.cro_common_weekly?.research_only===true&&raw.cro_common_weekly?.execution_permission===false?raw.cro_common_weekly:null,
         fixedWeekly:raw.cro_fixed_weekly?.version==='1.5.3'&&raw.cro_fixed_weekly?.research_only===true&&raw.cro_fixed_weekly?.execution_permission===false?raw.cro_fixed_weekly:null,
         benchmarkAlphaSpreadPp: Number.isFinite(Number(raw.benchmark_alpha_spread_pp)) ? Number(raw.benchmark_alpha_spread_pp) : null,
         spy: normalizeAlphaRegressionResult(benchmarks.SPY),
@@ -9233,7 +9284,7 @@ chartCML.data.datasets = [
             perfScale, perfBar, perfFixed, perfTickerFilter, perfTickerSort, perfVisibleRows,
             terminalStatusLabel, terminalAxis,
             syncHoldingsHeaderScroll,
-            croInsight, croReviewHistory, croReviewHistoryStatus, croReviewHistoryBusy, loadCroReviewHistory, isCroThinking, croSaving, croStatus, croMode, croModel, croInputPrice, croOutputPrice, clearCroLegacyKey, cancelQuantInsight, liquidityBufferRatio, bufferPresets, applyLiquidityBuffer, nudgeLiquidityBuffer, commitTerminalSetting, generateQuantInsight, chaosMeta,
+            croInsight, croDashboard, croReviewHistory, croReviewHistoryStatus, croReviewHistoryBusy, loadCroReviewHistory, isCroThinking, croSaving, croStatus, croMode, croModel, croInputPrice, croOutputPrice, clearCroLegacyKey, cancelQuantInsight, liquidityBufferRatio, bufferPresets, applyLiquidityBuffer, nudgeLiquidityBuffer, commitTerminalSetting, generateQuantInsight, chaosMeta,
             xrayStats, rebalanceMonitor, tailStatsLite, alphaRegressionStats, syntheticRiskMeta, optimizerDependencyStatus, optimizerDependencyPackages, optimizerSandboxOutput, optimizerSandboxError, optimizerSandboxPortfolios, optimizerSandboxBestByES, optimizerSandboxSkfolioWeights, optimizerSandboxCvarWeights, optimizerIntegratedComparison, loadOptimizerSandboxOutput, riskfolioSandboxOutput, riskfolioSandboxError, riskfolioSandboxPortfolios, loadRiskfolioSandboxOutput, optimizerComparisonBasis, optimizerPhase3Report, optimizerPhase3Rows, optimizerPhase2Rows, optimizerPhase2Best, unifiedOptimizerComparison, unifiedOptimizerBestByES, riskfolioMinVarWeights, riskfolioCvarWeights, selectedOptimizerBufferCandidateKey, optimizerBufferCandidateSummaries, selectedOptimizerBufferCandidate, selectedOptimizerBufferRows, optimizerBufferActionSummary, setOptimizerBufferCandidate, optimizerConstraintRules, optimizerConstraintPolicySummaries, selectedOptimizerConstraintPolicy, selectedOptimizerConstraintRows, selectedOptimizerConstraintIssues, optimizerRobustnessOutput, optimizerRobustnessError, optimizerRobustnessWindows, optimizerRobustnessMethods, optimizerMostStableMethod, optimizerUnstableMethods, loadOptimizerRobustnessOutput, optimizerStressOutput, optimizerStressError, optimizerStressScenarios, optimizerStressRows, optimizerStressWorstRows, optimizerStressBestWorst, optimizerStressMostFragile, selectedStressScenarioKey, selectedStressScenario, selectedStressScenarioRows, setStressScenario, loadOptimizerStressOutput, humanApprovalLayer, humanApprovalLayerError, humanApprovalTickets, humanApprovalSummary, humanApprovalVisibleTickets, loadHumanApprovalLayer, actionAuditTrail, actionAuditTrailError, actionAuditSummary, actionAuditEvents, loadActionAuditTrail, regimeAwareOptimizer, regimeAwareError, regimeAwareSummary, regimeAwareRegime, regimeAwareActivePolicy, regimeAwareCovariancePolicy, regimeAwareDrafts, regimeAwareVisibleDrafts, loadRegimeAwareOptimizer, blackLittermanSandbox, blackLittermanError, blackLittermanSummary, blackLittermanViewEngine, blackLittermanViews, blackLittermanPosteriorCandidates, loadBlackLittermanSandbox, expectedReturnModel, expectedReturnError, expectedReturnSummary, expectedReturnPolicy, expectedReturnBucketPriors, expectedReturnAssetPriors, expectedReturnVisibleBuckets, expectedReturnVisibleAssets, loadExpectedReturnModel, walkForwardBacktest, walkForwardError, walkForwardSummary, walkForwardAggregate, walkForwardVisibleRows, loadWalkForwardBacktest, modelGovernanceDashboard, modelGovernanceError, modelGovernanceSummary, modelGovernanceRegistry, modelGovernanceFlags, modelGovernanceVisibleRegistry, modelGovernanceVisibleFlags, loadModelGovernanceDashboard, forecastFeatureStore, forecastFeatureError, forecastFeatureSummary, forecastFeatureSample, forecastFeatureRows, forecastFeatureVisibleRows, loadForecastFeatureStore, alphaResearchSandbox, alphaResearchError, alphaResearchSummary, alphaResearchPolicy, alphaResearchRows, alphaResearchVisibleRows, loadAlphaResearchSandbox, rebalanceCandidateRanking, rebalanceRankingError, rebalanceRankingSummary, rebalanceRankingPolicy, rebalanceRankingRows, rebalanceRankingVisibleRows, loadRebalanceCandidateRanking, alphaValidationGate, alphaValidationError, alphaValidationSummary, alphaValidationGates, alphaValidationVisibleGates, loadAlphaValidationGate, manualRebalanceProposal, manualProposalError, manualProposalSummary, manualProposalRows, manualProposalVisibleRows, loadManualRebalanceProposal, executionReadyDraft, executionDraftError, executionDraftSummary, executionDraftRows, executionDraftVisibleRows, loadExecutionReadyDraft, formalDraftPassConditions, formalDraftPassError, formalDraftPassSummary, loadFormalDraftPassConditions, tradingConstraintsSnapshot, tradingConstraintsError, tradingConstraintsSummary, tradingConstraintsRows, tradingConstraintsVisibleRows, loadTradingConstraintsSnapshot, paperTradeTracker, paperTradeError, paperTradeSummary, paperTradeRows, paperTradeVisibleRows, loadPaperTradeTracker, tradeSizingDiagnostics, tradeSizingDiagnosticsError, tradeSizingDiagnosticsSummary, tradeSizingDiagnosticsIssues, tradeSizingDiagnosticsVisibleIssues, tradeSizingDiagnosticsNextActions, loadTradeSizingDiagnostics, manualApprovalConsole, manualApprovalConsoleError, manualApprovalConsoleLoading, manualApprovalConsoleLastLoadedAt, manualApprovalConsoleReloadMessage, manualApprovalConsoleSummary, manualApprovalMissingInputs, loadManualApprovalConsole, paperTradePerformanceEvaluator, paperTradePerformanceError, paperTradePerformanceLoading, paperTradePerformanceLastLoadedAt, paperTradePerformanceReloadMessage, paperTradePerformanceSummary, paperTradePerformanceRows, paperTradePerformanceVisibleRows, loadPaperTradePerformanceEvaluator, tradeTicketExplainability, tradeTicketExplainabilityError, tradeTicketExplainabilityLoading, tradeTicketExplainabilityLastLoadedAt, tradeTicketExplainabilityReloadMessage, tradeTicketExplainabilitySummary, tradeTicketExplainabilityRows, tradeTicketExplainabilityVisibleRows, loadTradeTicketExplainability, nativeTargetThesis, nativeTargetThesisError, nativeTargetThesisSummary, nativeTargetThesisRows, nativeTargetThesisVisibleRows, nativeTargetThesisAgreementCounts, loadNativeTargetThesis, delegatedTargetWeightDraft, delegatedTargetWeightDraftError, delegatedTargetWeightDraftSummary, delegatedTargetRows, delegatedTargetVisibleRows, delegatedDraftLines, delegatedDraftVisibleLines, delegatedDraftWarnings, delegatedDraftVisibleWarnings, loadDelegatedTargetWeightDraft, dailyQuantReference, dailyQuantReferenceError, dailyQuantReferenceSummary, loadDailyQuantReference, delegatedDraftMonteCarloCheck, delegatedDraftMonteCarloCheckError, delegatedDraftMonteCarloSummary, delegatedDraftMonteCarloChecks, delegatedDraftMonteCarloVisibleChecks, delegatedDraftMonteCarloRiskNotes, delegatedDraftMonteCarloVisibleRiskNotes, loadDelegatedDraftMonteCarloCheck, humanConfirmedTradeTicket, humanConfirmedTradeTicketError, humanConfirmedTradeTicketSummary, humanConfirmedTicketRows, humanConfirmedTicketVisibleRows, humanConfirmedTicketBlockers, humanConfirmedTicketVisibleBlockers, loadHumanConfirmedTradeTicket, optimizerDataReloading, optimizerDataLastLoadedAt, optimizerDataReloadMessage, reloadAllOptimizerData, formalRebalanceDraftGate, formalDraftGateError, formalDraftGateSummary, formalDraftRows, formalDraftVisibleRows, loadFormalRebalanceDraftGate, manualTradeTicket, manualTradeTicketError, manualTradeTicketSummary, manualTradeTicketRows, manualTradeTicketVisibleRows, loadManualTradeTicket, approvalBadgeClass, machineReviewLabel, machineReviewReason, machineReviewBadgeClass, zhText, zhList, zhBool, selectedOptimizerExplainKey, optimizerExplainabilityCandidates, selectedOptimizerExplainability, setOptimizerExplainCandidate, allocationGovernance, decisionCenter, cashBalance, totalPortfolioNav, cashBalance, totalPortfolioNav, isCashNegative, isCashTooHigh, isCashAlert
         };
     }

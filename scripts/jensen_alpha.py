@@ -38,7 +38,7 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
-def fetch_yahoo_chart_close(symbol: str, days: int = 1600, timeout: int = 25) -> pd.Series:
+def fetch_yahoo_chart_close(symbol: str, days: int = 1600, timeout: int = 25, adjusted: bool = False) -> pd.Series:
     now = datetime.now(timezone.utc)
     start = now - timedelta(days=days)
     url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
@@ -61,8 +61,9 @@ def fetch_yahoo_chart_close(symbol: str, days: int = 1600, timeout: int = 25) ->
     payload = result[0]
     timestamps = payload.get("timestamp") or []
     quote = ((((payload.get("indicators") or {}).get("quote") or [])[:1]) or [{}])[0]
-    closes = quote.get("close") or []
-    if not timestamps or not closes:
+    # Never substitute raw closes for a missing adjusted series.
+    closes = (((payload.get("indicators") or {}).get("adjclose") or [{}])[0].get("adjclose") or []) if adjusted else (quote.get("close") or [])
+    if not timestamps or not closes or len(timestamps)!=len(closes):
         raise RuntimeError(f"Yahoo chart malformed for {symbol}")
     series = pd.Series(
         pd.to_numeric(closes, errors="coerce"),
@@ -512,7 +513,7 @@ def _fresh_week_mark(series, when):
     return _num(subset.iloc[-1]) is not None
 
 
-def fixed_weekly_jensen(periods, meta, benchmark_close, irx_yield_pct, fx_close, currency):
+def _aligned_weekly_rows(periods, benchmark_close, irx_yield_pct, fx_close, currency):
     dates=[]; y=[]; x=[]
     for rec in periods.to_dict("records"):
         start,end=pd.Timestamp(rec["prev_date"]),pd.Timestamp(rec["date"])
@@ -530,7 +531,40 @@ def fixed_weekly_jensen(periods, meta, benchmark_close, irx_yield_pct, fx_close,
         if port is None:
             continue
         dates.append(end); y.append(port-rf); x.append(market-rf)
-    return calendar_week_jensen_hac(dates,y,x,meta["expected"])
+    return {pd.Timestamp(d).date().isoformat():(v,m) for d,v,m in zip(dates,y,x)}
+
+
+def fixed_weekly_jensen(periods, meta, benchmark_close, irx_yield_pct, fx_close, currency):
+    rows=_aligned_weekly_rows(periods,benchmark_close,irx_yield_pct,fx_close,currency)
+    dates=sorted(rows)
+    result=calendar_week_jensen_hac(dates,[rows[d][0] for d in dates],[rows[d][1] for d in dates],meta["expected"])
+    return {**result,"sample_dates":dates}
+
+
+def common_weekly_jensen(periods, meta, series, rf, fx):
+    """Common observed end dates across predeclared series.
+    Adjusted-close ETF returns are provider total-return proxies, not certified index returns.
+    """
+    required={"SPY_PRICE","SPY_ADJ","TWII_PRICE","TW50_ADJ"}
+    base={"version":"1.5.6","status":"UNAVAILABLE","research_only":True,
+          "execution_permission":False,"expected":meta.get("expected",0),
+          "analysis_currency":"USD","source":"YahooChart","benchmarks":{}}
+    if meta.get("status")!="AVAILABLE_RESEARCH_ONLY" or set(series)!=required:
+        return {**base,"reason":"REQUIRED_SERIES_UNAVAILABLE"}
+    aligned={k:_aligned_weekly_rows(periods,series[k],rf,fx,"USD" if k.startswith("SPY") else "TWD") for k in sorted(required)}
+    dates=sorted(set.intersection(*(set(v) for v in aligned.values())))
+    n=len(dates); expected=base["expected"]
+    base.update({"sample_dates":dates,"n":n,"coverage":n/expected if expected else 0,
+                 "individual_counts":{k:len(v) for k,v in aligned.items()}})
+    if not expected or n<26 or n/expected<.8:
+        return {**base,"reason":"MINIMUM_26_WEEKS_AND_80PCT_COVERAGE"}
+    y=[aligned["SPY_PRICE"][d][0] for d in dates]
+    if any(not math.isclose(aligned[k][d][0],v,rel_tol=0,abs_tol=1e-12) for k in required for d,v in zip(dates,y)):
+        return {**base,"reason":"PORTFOLIO_EXCESS_MISMATCH"}
+    for k in sorted(required):
+        base["benchmarks"][k]=calendar_week_jensen_hac(dates,y,[aligned[k][d][1] for d in dates],expected)
+    base["status"]="AVAILABLE_RESEARCH_ONLY" if all(z["status"]=="AVAILABLE_RESEARCH_ONLY" for z in base["benchmarks"].values()) else "PARTIAL_RESEARCH_ONLY"
+    return base
 
 
 def compute_jensen_alpha_regression(
@@ -599,10 +633,13 @@ def compute_jensen_alpha_regression(
 
     errors: Dict[str, str] = {}
     results: Dict[str, Dict[str, Any]] = {}
+    common_series = {}
     for benchmark in symbols:
         benchmark_currency = "TWD" if benchmark == "^TWII" else "USD"
         try:
             bench_series = fetch_yahoo_chart_close(benchmark, days=fetch_days)
+            if benchmark in ("SPY","^TWII"):
+                common_series["SPY_PRICE" if benchmark=="SPY" else "TWII_PRICE"]=bench_series
             results[benchmark] = _regress_one_benchmark(
                 periods, bench_series, rf_series, fx_series,
                 benchmark, benchmark_currency, hac_lags
@@ -622,6 +659,13 @@ def compute_jensen_alpha_regression(
                 "error": errors[benchmark],
             }
 
+    if weekly_meta["status"]=="AVAILABLE_RESEARCH_ONLY":
+        try:
+            common_series["SPY_ADJ"]=fetch_yahoo_chart_close("SPY",days=fetch_days,adjusted=True)
+            common_series["TW50_ADJ"]=fetch_yahoo_chart_close("0050.TW",days=fetch_days,adjusted=True)
+            base["cro_common_weekly"]=common_weekly_jensen(weekly_periods,weekly_meta,common_series,rf_series,fx_series)
+        except Exception:
+            base["cro_common_weekly"]={"version":"1.5.6","status":"UNAVAILABLE","reason":"ADJUSTED_SOURCE_OR_REGRESSION_FAILED","research_only":True,"execution_permission":False,"benchmarks":{}}
     available = [row for row in results.values() if row.get("status") == "available"]
     base["benchmarks"] = results
     base["errors"] = errors
