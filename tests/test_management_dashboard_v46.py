@@ -226,8 +226,51 @@ a.deepEqual(terminalAxis(null,1),[]);
         self.assertEqual(settings.find("input", id="terminal-buffer")["min"], "0")
         self.assertEqual(settings.find("input", id="terminal-buffer")["max"], "80")
         self.assertEqual(settings.find("input", id="terminal-buffer")["step"], "1")
-        for action in ("exportAiPortfolioJson", "exportPortfolioPdf", "exportHoldingsCsv", "exportAll"):
+        for action in ("exportAiPortfolioJson", "exportPortfolioPdf", "exportHoldingsCsv", "exportAll", "exportAuditGovernanceJson"):
             self.assertTrue(any(action in b.get("@click", "") for b in header.find_all("button")))
+
+    def test_audit_export_keeps_evidence_and_omits_unrelated_data(self):
+        import shutil
+        import subprocess
+
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node required for audit export")
+        menu = self.dom.select_one(".portfolio-export-menu")
+        item = next(button for button in menu.find_all("button")
+                    if button.get("@click", "").startswith("exportAuditGovernanceJson()"))
+        self.assertEqual(item.strong.get_text(strip=True), "稽核與治理 JSON")
+        bundle = (ROOT / "assets/js/app.bundle.js").read_text(encoding="utf-8")
+        export = bundle[bundle.index("function exportAuditGovernanceJson("):bundle.index("function portfolioExportRows(")]
+        subprocess.run([node, "-e", export + """
+            const assert = require('node:assert/strict');
+            const performanceAttribution = { value: null };
+            let warning = '';
+            let download;
+            const alert = text => { warning = text; };
+            const portfolioExportDownload = (name, data) => { download = {name, data: JSON.parse(data)}; };
+            exportAuditGovernanceJson();
+            assert.match(warning, /目前沒有可匯出/);
+            assert.equal(download, undefined);
+
+            const cases = [{priority: 'P0', evidence: {residual_twd: 0, rows: ['first', 'last']}}];
+            const verified_checks = [{scope: 'CAPTURE_PAIR', evidence: {status: 'OK'}}];
+            performanceAttribution.value = {
+                nav_as_of: '2026-12-05', generated_at: '2026-12-08T12:00:00Z',
+                actual_portfolio_audit: {remediation: {cases, verified_checks}},
+                ledger_data: ['raw ledger'], settings: {sheetUrl: 'private settings'},
+                historical_brinson: {coverage_pct: 0, periods: ['extra rows']},
+                production_diagnostics: {quality_regression: {common_intervals: 0}, monte_carlo: ['extra detail']},
+            };
+            exportAuditGovernanceJson();
+            assert.equal(download.name, 'portfolio-audt-2026-12-05.json');
+            assert.equal(download.data.generated_at, performanceAttribution.value.generated_at);
+            assert.deepEqual(download.data.actual_portfolio_audit.remediation, {cases, verified_checks});
+            assert.equal(download.data.historical_brinson.coverage_pct, 0);
+            assert.equal(download.data.production_diagnostics.quality_regression.common_intervals, 0);
+            assert.equal(download.data.point_in_time, null);
+            assert.doesNotMatch(JSON.stringify(download.data), /raw ledger|private settings|extra rows|extra detail/);
+        """], check=True, capture_output=True, text=True)
 
     def test_responsive_styles_and_accessibility(self):
         self.assertIsNotNone(self.dom.find("link", href="assets/css/96-terminal-redesign.css?v=readable-dashboard-2"))

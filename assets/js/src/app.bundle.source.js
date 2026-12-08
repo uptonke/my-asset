@@ -4720,6 +4720,40 @@ async function saveData() {
             setTimeout(() => URL.revokeObjectURL(url), 1000);
         }
 
+        function exportAuditGovernanceJson() {
+            const report = performanceAttribution.value;
+            if (!report?.actual_portfolio_audit) {
+                alert('目前沒有可匯出的稽核報告。請先更新私人績效歸因報告，再重新載入頁面。');
+                return;
+            }
+            const payload = {
+                schema: 'portfolio_audit_governance_export_v1',
+                exported_at: new Date().toISOString(),
+                generated_at: report.generated_at ?? null,
+                nav_as_of: report.nav_as_of ?? null,
+                report_version: report.version ?? null,
+                engine_version: report.engine_version ?? null,
+                history_count: report.history_count ?? null,
+                historical_brinson: {
+                    status: report.historical_brinson?.status ?? null,
+                    coverage_pct: report.historical_brinson?.coverage_pct ?? null,
+                },
+                actual_portfolio_audit: report.actual_portfolio_audit,
+                point_in_time: report.point_in_time ?? null,
+                attribution_quality_gate: report.attribution_quality_gate ?? null,
+                quality_diagnostics: report.quality_diagnostics ?? null,
+                production_diagnostics: {
+                    quality_regression: report.production_diagnostics?.quality_regression ?? null,
+                    nav_quality_cohorts: report.production_diagnostics?.nav_quality_cohorts ?? null,
+                },
+            };
+            portfolioExportDownload(
+                `portfolio-audt-${payload.nav_as_of ?? portfolioExportDateStamp()}.json`,
+                JSON.stringify(payload, null, 2),
+                'application/json;charset=utf-8'
+            );
+        }
+
         function portfolioExportRows() {
             const nav = Number(totalPortfolioNav.value || 0);
             const rows = [];
@@ -9305,7 +9339,7 @@ chartCML.data.datasets = [
             txFlowMode, txIntent, txTypeOptions, setTxIntent, ledgerDraftPreview,
             sheetUrl, addTransaction, addHistoryRecord,
             removeTransaction, removeHistoryByDate, croProtectedNav, manualUpdate, updateMeta, fetchPrices,
-            exportAll, exportHoldingsCsv, exportPortfolioPdf, exportAiPortfolioJson, importData, getTypeColor, getCategoryColorCode, formatNumber, formatQuantity, formatCurrency, formatPercent,
+            exportAll, exportHoldingsCsv, exportPortfolioPdf, exportAiPortfolioJson, exportAuditGovernanceJson, importData, getTypeColor, getCategoryColorCode, formatNumber, formatQuantity, formatCurrency, formatPercent,
             lastUpdate, displayHistory, enrichedHistory, quantStartDate, dataFrequency,
             snapshotToHistory, snapshotDate, isDbSyncing,
             isAppReady, showMCModal, mcOptimal, openMonteCarlo, aiInsights, isAiExpanded, quantDays,
