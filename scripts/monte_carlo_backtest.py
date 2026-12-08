@@ -11,7 +11,7 @@ from scipy.stats import binomtest, chi2
 import monte_carlo_research as mc
 from monte_carlo_history import rows_by_asset, asset_suffix, valid
 
-VERSION="MC 2.5.11"
+VERSION="MC 2.6.7–2.6.10"
 HS="HISTORICAL_SIMULATION"
 HORIZONS=(1,13)
 MAX_ORIGINS=104
@@ -168,6 +168,7 @@ def failure_code(record):
     reason=record.get("reason")
     allowed=mc.FIT_CODES|{"GARCH_MARGINAL_FIT_FAILED","INVALID_OR_ILL_CONDITIONED_COVARIANCE",
         "LINEAR_ALGEBRA_ERROR","NUMERICAL_PATH_ERROR",
+        "CONSTRAINED_NOT_CONVERGED","INVALID_BENCHMARK_PARAMETERS","INVALID_BENCHMARK_SAMPLE","BENCHMARK_FIT_FAILED",
         "UNREPRESENTABLE_COPULA_PROBABILITY","UNREPRESENTABLE_WEALTH","INVALID_PATH_VARIANCE",
         "INVALID_FILTER_VARIANCE","INVALID_FILTER_RESIDUALS","EXPLICIT_LOG_JUMP_POLICY_REQUIRED",
         "INVALID_JUMP_POLICY","ZERO_ASSET_VARIANCE","BUCKET_PROXY_UNAVAILABLE",
@@ -181,19 +182,79 @@ def failure_code(record):
     return reason if isinstance(reason,str) and reason in allowed else "MODEL_FORECAST_UNAVAILABLE"
 
 
+def boundary_summary(folds,asset_ids):
+    result={}
+    for name in ("GARCH_NORMAL","GARCH_T"):
+        groups={}
+        missing=0
+        for f in folds:
+            for item in f.get("marginal_failures",{}).get(name,[]):
+                if item["reason"]!="NONSTATIONARY_VARIANCE":continue
+                evidence=item.get("rejected_parameters")
+                if not evidence:missing+=1;continue
+                idx=item["asset_index"]
+                aid=asset_ids[idx] if 0<=idx<len(asset_ids) else "INDEX_"+str(idx)
+                groups.setdefault(aid,[]).append(evidence)
+        result[name]={"without_parameter_evidence":missing,"assets":[]}
+        for aid,values in sorted(groups.items()):
+            p=[v["persistence"] for v in values]
+            result[name]["assets"].append({"asset_id":aid,"rejections":len(p),
+                "near_boundary":sum(v["boundary_class"]=="WITHIN_1E_8_OF_ONE" for v in values),
+                "min_persistence":min(p),"max_persistence":max(p),
+                "max_excess":max(p)-1.,
+                "example":max(values,key=lambda v:v["persistence"])})
+    return result
+
+
+def training_window_sensitivity(dates,r,w,folds,*,n_sims):
+    """Compare strict GARCH at identical one-week origins, longer history only."""
+    models=("GARCH_NORMAL","GARCH_T")
+    index={d:i for i,d in enumerate(dates)}
+    out=[]
+    for length in (156,208):
+        eligible=[f for f in folds if index[f["origin"]]+1>=length]
+        result={"train_weeks":length,"planned_matched_origins":len(eligible),"models":{}}
+        out.append(result)
+        if not eligible:
+            result["status"]="INSUFFICIENT_HISTORY";continue
+        compared=[]
+        for old in eligible:
+            i=index[old["origin"]];start=i-length+1
+            f={"origin":old["origin"],"realized_loss":old["realized_loss"],"forecasts":{},"failures":{}}
+            for name in models:
+                if name in old["forecasts"]:f["forecasts"][name+"_104"]=old["forecasts"][name]
+                else:f["failures"][name+"_104"]=old.get("failures",{}).get(name,"FORECAST_MISSING")
+            try:
+                sim=mc.simulate(dates[start:i+1],r[start:i+1],w,dates[i],models=models,
+                    horizon=1,n_sims=n_sims,seed=old["seed"],minimum=104)
+                for name in models:
+                    rec=sim["models"][name]
+                    if rec["status"]=="RESEARCH_ONLY":f["forecasts"][name+"_"+str(length)]=safe_forecast(rec["tail"])
+                    else:f["failures"][name+"_"+str(length)]=failure_code(rec)
+            except (ValueError,ArithmeticError,KeyError,np.linalg.LinAlgError):pass
+            compared.append(f)
+        for name in models:
+            pair=(name+"_104",name+"_"+str(length))
+            result["models"][name]=summarize(compared,pair)
+        result["status"]="RESEARCH_ONLY"
+    return out
+
+
 def walk_forward(dates,r,w,*,train,horizon,models,jump_specs,n_sims=N_SIMS,cap=MAX_ORIGINS,
-                 auxiliary=None,asset_ids=()):
+                 auxiliary=None,asset_ids=(),boundary_benchmarks=False,benchmark_cache=None):
     names=tuple(models)+(HS,)
     all_names=names+EXTRA_MODELS if auxiliary is not None else names
+    benchmark_names=mc.GARCH_BENCHMARKS if boundary_benchmarks else ()
+    requested=all_names+benchmark_names
     out={"status":"INSUFFICIENT_SAMPLE","train_weeks":train,"horizon_weeks":horizon,
-         "stride_weeks":horizon,"n_sims":n_sims,"models_requested":list(all_names),"folds":[]}
+         "stride_weeks":horizon,"n_sims":n_sims,"models_requested":list(requested),"folds":[]}
     r=np.asarray(r,dtype=float);w=np.asarray(w,dtype=float)
     if horizon not in HORIZONS or train not in (52,104) or not 1<=cap<=MAX_ORIGINS:
         raise ValueError("INVALID_BACKTEST_CONFIGURATION")
     if len(dates)<train+horizon:
         out["reason"]="INSUFFICIENT_TRAIN_AND_TARGET"
         out.update(summarize([],names))
-        out["coverage_matrix"]=coverage_matrix([],all_names,asset_ids)
+        out["coverage_matrix"]=coverage_matrix([],requested,asset_ids)
         return out
     ds=[date.fromisoformat(str(d)) for d in dates]
     if (r.ndim!=2 or r.shape!=(len(ds),len(w)) or not len(w)
@@ -247,13 +308,44 @@ def walk_forward(dates,r,w,*,train,horizon,models,jump_specs,n_sims=N_SIMS,cap=M
             except Exception:
                 for name in EXTRA_MODELS:
                     if name not in f["forecasts"]:f["failures"][name]="AUXILIARY_ADAPTER_FAILED"
+        if benchmark_names:
+            try:
+                trial=mc.simulate(td,tr,w,td[-1],models=benchmark_names,horizon=horizon,
+                                  n_sims=n_sims,seed=seed,minimum=train,benchmark_cache=benchmark_cache)
+                for name in benchmark_names:
+                    rec=trial["models"][name]
+                    if rec["status"]=="RESEARCH_ONLY":
+                        try:
+                            f["forecasts"][name]=safe_forecast(rec["tail"])
+                            evidence=rec.get("benchmark_fit_evidence",[])
+                            f.setdefault("benchmark_diagnostics",{})[name]={
+                                "marginals":len(evidence),"at_cap":sum(v["at_cap"] for v in evidence),
+                                "min_persistence":min(v["persistence"] for v in evidence) if evidence else None,
+                                "max_persistence":max(v["persistence"] for v in evidence) if evidence else None}
+                        except (ValueError,ArithmeticError,KeyError):
+                            f["failures"][name]="INVALID_RISK_FORECAST"
+                    else:
+                        f["failures"][name]=failure_code(rec)
+                        if rec.get("marginal_failures"):f.setdefault("marginal_failures",{})[name]=rec["marginal_failures"]
+            except (ValueError,ArithmeticError,KeyError,np.linalg.LinAlgError):
+                for name in benchmark_names:
+                    if name not in f["forecasts"]:f["failures"][name]="BENCHMARK_SIMULATION_FAILED"
         out["folds"].append(f)
     out.update(summarize(out["folds"],names))
-    out["coverage_matrix"]=coverage_matrix(out["folds"],all_names,asset_ids)
+    out["coverage_matrix"]=coverage_matrix(out["folds"],requested,asset_ids)
+    out["boundary_diagnostics"]=boundary_summary(out["folds"],asset_ids)
+    if benchmark_names:
+        out["boundary_benchmark_comparison"]=summarize(out["folds"],(HS,)+benchmark_names)
+        out["boundary_benchmark_vs_hs"]={name:summarize(out["folds"],(HS,name)) for name in benchmark_names}
+        out["benchmark_fit_summary"]={name:{"cap_origins":sum(f.get("benchmark_diagnostics",{}).get(name,{}).get("at_cap",0)>0 for f in out["folds"]),
+            "cap_marginal_fits":sum(f.get("benchmark_diagnostics",{}).get(name,{}).get("at_cap",0) for f in out["folds"])} for name in benchmark_names}
     if auxiliary is not None:
         out["extended_comparison"]=summarize(out["folds"],all_names)
         out["auxiliary_vs_hs"]={name:summarize(out["folds"],(HS,name)) for name in EXTRA_MODELS}
     if train==104:
+        reliable=tuple(n for n in all_names if n not in ("GARCH_NORMAL","GARCH_T"))
+        out["reliable_coverage_comparison"]=summarize(out["folds"],reliable)
+        out["reliable_coverage_comparison"]["basis"]="DATA_INFORMED_FIXED_EXCLUSION_OF_PURE_GARCH_NOT_INDEPENDENT_MODEL_SELECTION"
         out["static_comparison"]=summarize(out["folds"],tuple(mc.SHORT_MODELS)+(HS,))
     out["core_status"]="RESEARCH_ONLY" if out["matched_origins"]==len(origins) else "PARTIAL_RESEARCH"
     out["status"]="RESEARCH_ONLY" if out["core_status"]=="RESEARCH_ONLY" and (
@@ -294,6 +386,7 @@ def build(panel,inputs,policy,*,n_sims=N_SIMS,cap=MAX_ORIGINS):
                   "Exact binomial assumes iid hits; asymptotic tests withheld for sparse expected counts; no acceptance by p-value.",
                   "Common-origin mean losses are descriptive; no significance ranking or production promotion.",
                   "Historical simulation tail mass can be below one; Monte Carlo paths do not increase realized validation sample."]}
+    benchmark_cache={}
     for minimum in (52,104):
         dates,r,w,h,assets,excluded,frozen=cohort(panel,inputs,minimum)
         lane={"name":"FULL_CURRENT_WEIGHT_52" if minimum==52 else "LONG_HISTORY_FROZEN_SUBSET_104",
@@ -310,7 +403,10 @@ def build(panel,inputs,policy,*,n_sims=N_SIMS,cap=MAX_ORIGINS):
             try:
                 win=walk_forward(dates,r,w,train=minimum,horizon=horizon,
                                  models=models,jump_specs=jump,n_sims=n_sims,cap=cap,
-                                 auxiliary=adapter,asset_ids=[a["asset_id"] for a in assets])
+                                 auxiliary=adapter,asset_ids=[a["asset_id"] for a in assets],
+                                 boundary_benchmarks=minimum==104,benchmark_cache=benchmark_cache)
+                if minimum==104 and horizon==1:
+                    win["training_window_sensitivity"]=training_window_sensitivity(dates,r,w,win["folds"],n_sims=n_sims)
             except (ValueError,ArithmeticError,np.linalg.LinAlgError):
                 win={"status":"BLOCKED","reason":"BACKTEST_INPUT_OR_NUMERICAL_FAILURE",
                      "train_weeks":minimum,"horizon_weeks":horizon,"folds":[]}
