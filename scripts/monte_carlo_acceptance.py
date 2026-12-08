@@ -12,7 +12,7 @@ import numpy as np
 import monte_carlo_research as mc
 
 CASH="__TWD_CASH__"
-VERSION="MC 2.4.11"
+VERSION="MC 2.4.14"
 
 # Only fixed operational categories, never raw exceptions or report values.
 PUBLIC_CODES=frozenset({
@@ -163,7 +163,7 @@ def clipping_audit(r,w,specs,horizon,n_sims,seed):
 
 
 def risk_comparison_chart(simulation,conditional):
-    """Presentation only: common symmetric signed scale, no ranking or model selection."""
+    """Presentation only: common signed scale, one-sided when all losses are nonnegative."""
     rows=[]
     for label,group in (("BASE",simulation.get("models",{})),("CONDITIONAL",conditional.get("models",{}))):
         for name,record in group.items():
@@ -174,12 +174,25 @@ def risk_comparison_chart(simulation,conditional):
                 rows.append({"name":name,"group":label,"var95":v,"es95":e})
     bound=max((abs(row[k]) for row in rows for k in ("var95","es95")),default=0.)
     bound=math.ceil(bound*100)/100 if bound else .01
+    signed=any(row[k]<0 for row in rows for k in ("var95","es95"))
+    zero=50. if signed else 0.
+    span=50. if signed else 100.
+    labels={"NORMAL_SAMPLE":"Normal Sample","NORMAL_SHRINK":"Normal Shrink",
+            "STUDENT_T_SHRINK":"Student-t","JUMP_STRESS":"Jump Stress",
+            "GARCH_NORMAL":"GARCH Normal","GARCH_T":"GARCH-t",
+            "FHS_EWMA_BLOCK":"FHS EWMA",
+            "EWMA_SHRINK_0":"EWMA 0%","EWMA_SHRINK_0.25":"EWMA 25%",
+            "EWMA_SHRINK_0.5":"EWMA 50%","EWMA_SHRINK_1":"EWMA 100%",
+            "HYBRID_NORMAL_EWMA_SHRINK_0.25":"Hybrid Normal 25%",
+            "HYBRID_T_EWMA_SHRINK_0.25":"Hybrid t 25%"}
     for row in rows:
+        row["label"]=labels.get(row["name"],row["name"])
         for key in ("var95","es95"):
-            width=50*abs(row[key])/bound
-            row[key+"_width"]=min(50.,width)
-            row[key+"_left"]=50-width if row[key]<0 else 50.
-    return {"rows":rows,"axis_abs_max":bound,"basis":"SAME_HORIZON_SCENARIO_ESTIMATES_NOT_MODEL_RANKING"}
+            width=min(span,span*abs(row[key])/bound)
+            row[key+"_width"]=width
+            row[key+"_left"]=zero-width if row[key]<0 else zero
+    return {"rows":rows,"axis_abs_max":bound,"signed_axis":signed,"zero_position":zero,
+            "basis":"SAME_HORIZON_SCENARIO_ESTIMATES_NOT_MODEL_RANKING"}
 
 
 def build(parent,detail,*,n_sims=20000,horizon=13,seed=42):
