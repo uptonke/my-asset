@@ -8505,6 +8505,15 @@
             </div>
 
             <div class="shrink-0">
+                <label class="block text-xs text-gray-400 mb-1" for="cro-mode">分析模式</label>
+                <select id="cro-mode" v-model="croMode" :disabled="isCroThinking" class="input-dark w-full mb-2"><option value="RULE">規則排序 · 不呼叫 AI</option><option value="AI">AI 輔助排序 · 可能付費</option></select>
+                <div v-if="croMode === 'AI'" class="mb-2 space-y-1 text-xs text-gray-400">
+                  <label for="cro-model">單一模型（配置名稱，未保證可用）</label><select id="cro-model" v-model="croModel" :disabled="isCroThinking" class="input-dark w-full"><option>gemini-2.5-flash</option><option>gemini-3.8-flash</option><option>gemini-4-hydrogen</option><option>gemini-4-neon</option></select>
+                  <label for="cro-input-price">輸入費率 USD / 百萬 token（選填）</label><input id="cro-input-price" v-model="croInputPrice" type="number" min="0" step="any" :disabled="isCroThinking" class="input-dark w-full">
+                  <label for="cro-output-price">輸出及思考費率 USD / 百萬 token（選填）</label><input id="cro-output-price" v-model="croOutputPrice" type="number" min="0" step="any" :disabled="isCroThinking" class="input-dark w-full">
+                  <span>以自行核實的所選模型費率估算，非帳單或硬性預算。</span>
+                </div>
+                <button type="button" @click="clearCroLegacyKey" :disabled="isCroThinking" class="terminal-secondary-button mb-2">清除舊 CRO 金鑰</button>
                 <button @click="generateQuantInsight"
                         :disabled="isCroThinking"
                         class="bg-blue-600 hover:bg-blue-500 disabled:opacity-70 disabled:cursor-not-allowed text-white font-bold py-2.5 px-4 rounded-xl shadow-[0_0_12px_rgba(37,99,235,0.35)] transition-all flex items-center gap-2">
@@ -8540,19 +8549,19 @@
                     <i class="fas fa-file-waveform text-blue-400"></i>
                     量化解讀摘要
                 </div>
-                <div class="text-[11px] text-gray-500">AI Quant Explanation · AGENT 1.2.0</div>
+                <div class="text-[11px] text-gray-500">Quant Explanation · AGENT 1.3.0</div>
             </div>
 
-            <p v-if="croInsight[0] !== '[AGENT 1.2.0｜證據式解讀｜僅供審查]'" class="text-xs text-amber-300 px-4 pt-3">舊版自由文字：未經新版證據契約驗證，僅供回顧。</p>
-            <p v-else class="text-xs text-gray-400 px-4 pt-3">模型僅排序證據；金融數值、名稱與限制由程式呈現。資料為生成當時快照，非交易核准。</p>
+            <p v-if="!['[AGENT 1.2.0｜證據式解讀｜僅供審查]','[AGENT 1.3.0｜證據式解讀｜僅供審查]'].includes(croInsight[0])" class="text-xs text-amber-300 px-4 pt-3">舊版自由文字：未經新版證據契約驗證，僅供回顧。</p>
+            <p v-else class="text-xs text-gray-400 px-4 pt-3">規則或模型只排序證據；數值、名稱與限制由程式呈現。以下為生成當時快照，非交易核准。</p>
             <ul class="p-4 md:p-5 space-y-3">
-                <li v-for="(insight, idx) in (Array.isArray(croInsight) && croInsight[0] === '[AGENT 1.2.0｜證據式解讀｜僅供審查]' ? croInsight.slice(1) : croInsight)"
+                <li v-for="(insight, idx) in (Array.isArray(croInsight) && ['[AGENT 1.2.0｜證據式解讀｜僅供審查]','[AGENT 1.3.0｜證據式解讀｜僅供審查]'].includes(croInsight[0]) ? croInsight.slice(1) : croInsight)"
                     :key="idx"
                     class="flex items-start gap-3 text-sm rounded-xl border border-white/8 bg-white/[0.025] px-4 py-3 hover:bg-white/[0.04] transition-colors">
                     <div class="mt-0.5 w-7 h-7 rounded-full bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0">
                         <i class="fas fa-caret-right text-blue-400 text-xs"></i>
                     </div>
-                    <span class="text-gray-200 leading-relaxed">{{ insight }}</span>
+                    <div class="min-w-0 flex-1 text-gray-200 leading-relaxed break-words"><div class="font-semibold text-xs text-blue-300 mb-1" v-if="typeof insight==='string' && insight.includes(']')">{{ insight.slice(0,insight.indexOf(']')+1) }}</div><span>{{ typeof insight==='string' && insight.includes(']') ? insight.slice(insight.indexOf(']')+1).trim() : insight }}</span></div>
                 </li>
             </ul>
         </div>
@@ -9224,7 +9233,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent120"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent130"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>

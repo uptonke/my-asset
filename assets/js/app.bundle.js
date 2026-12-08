@@ -391,12 +391,13 @@ function croUsage(result,inputPrice,outputPrice){
  const i=count(u?.promptTokenCount),o=count(u?.candidatesTokenCount),total=count(u?.totalTokenCount);
  const t=count(u?.thoughtsTokenCount)??(i!==null&&o!==null&&total===i+o?0:null);
  const a=croNumber(inputPrice,'',0),b=croNumber(outputPrice,'',0);
- const estimate=[i,o,t,a,b].every(x=>x!==null)?(i*a+(o+t)*b)/1e6:null;
- return {i,o,t,calls:result.attempts,estimate,runCost:result.attempts===1?estimate:null};
+ const estimateRaw=[i,o,t,a,b].every(x=>x!==null)?(i*a+(o+t)*b)/1e6:null;
+ const estimate=Number.isFinite(estimateRaw)?estimateRaw:null;
+ return {i,o,t,calls:result.attempts,estimate,runCost:result.attempts===1?estimate:null,inputRate:a,outputRate:b};
 }
 function croV130Render(f,p,ids,c,mode,telemetry,ranking,compression){
  const fmt=v=>v??'未知',money=v=>v===null?'未知':'USD '+v.toFixed(6);
- const info='[Ranking & Telemetry] '+(mode==='AI'?'AI 輔助排序':'規則排序（不呼叫模型）')+'；RULE_V1；排序耗時 '+telemetry.ms+' ms；模型請求 '+telemetry.calls+'；輸入／輸出／思考 token '+fmt(telemetry.i)+'／'+fmt(telemetry.o)+'／'+fmt(telemetry.t)+'；成功呼叫估算 '+money(telemetry.estimate)+'；整次模型成本估算 '+money(telemetry.runCost)+'。'+(mode==='AI'?'模型 '+telemetry.model+'；與規則同證據 '+ranking.id_overlap+'/'+ranking.size+'、同類別 '+ranking.group_overlap+'/'+ranking.size+'；一致度非正確率。':'規則為審查優先級啟發式，非交易規則。')+'候選 JSON '+compression.old+' → '+compression.compact+' bytes（不含提示詞與 schema；非 token 或成本實測）。';
+ const info='[Ranking & Telemetry] '+(mode==='AI'?'AI 輔助排序':'規則排序（不呼叫模型）')+'；RULE_V1；排序耗時 '+telemetry.ms+' ms；模型請求 '+telemetry.calls+'；輸入／輸出／思考 token '+fmt(telemetry.i)+'／'+fmt(telemetry.o)+'／'+fmt(telemetry.t)+'；成功呼叫估算 '+money(telemetry.estimate)+'；整次模型成本估算 '+money(telemetry.runCost)+'。'+(mode==='AI'?'模型 '+telemetry.model+'；費率假設（USD／百萬 token）輸入 '+fmt(telemetry.inputRate)+'、輸出及思考 '+fmt(telemetry.outputRate)+'；與規則同證據 '+ranking.id_overlap+'/'+ranking.size+'、同類別 '+ranking.group_overlap+'/'+ranking.size+'；一致度非正確率。':'規則為審查優先級啟發式，非交易規則。')+'候選 JSON '+compression.old+' → '+compression.compact+' bytes（不含提示詞與 schema；非 token 或成本實測）。';
  return [CRO_V130,...croContextLines(c),info,...croRender(f,p,ids).slice(1)];
 }
 // END CRO ranking v1.3.0
