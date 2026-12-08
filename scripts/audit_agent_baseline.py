@@ -30,6 +30,8 @@ def inspect(source: str, bundle: str) -> dict:
         "source_bundle_equal": source == bundle,
         "configured_model_count": len(models),
         "fixed_prompt_characters": len(cro[prompt_start + len("const promptText = `"):prompt_end]),
+        "separate_system_instruction_marker": "const systemInstruction=" in cro,
+        "grounded_selection_marker": "croGroundedResult(" in cro,
         "browser_key_storage_marker": "localStorage.setItem('GEMINI_API_KEY'" in cro,
         "key_query_parameter_marker": "?key=${apiKey}" in cro,
         "explicit_timeout_marker": bool(re.search(r"AbortController|AbortSignal\.timeout", cro + helper)),

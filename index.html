@@ -8540,9 +8540,11 @@
                     <i class="fas fa-file-waveform text-blue-400"></i>
                     量化解讀摘要
                 </div>
-                <div class="text-[11px] text-gray-500">AI Quant Explanation</div>
+                <div class="text-[11px] text-gray-500">AI Quant Explanation · AGENT 1.2.0</div>
             </div>
 
+            <p v-if="croInsight[0] !== '[AGENT 1.2.0｜證據式解讀｜僅供審查]'" class="text-xs text-amber-300 px-4 pt-3">舊版自由文字：未經新版證據契約驗證，僅供回顧。</p>
+            <p v-else class="text-xs text-gray-400 px-4 pt-3">模型僅排序證據；金融數值、名稱與限制由程式呈現。資料為生成當時快照，非交易核准。</p>
             <ul class="p-4 md:p-5 space-y-3">
                 <li v-for="(insight, idx) in croInsight"
                     :key="idx"
@@ -9222,7 +9224,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent110"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent120"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
