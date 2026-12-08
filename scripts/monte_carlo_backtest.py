@@ -130,7 +130,7 @@ def coverage_matrix(folds,names,asset_ids=()):
     """Every scheduled origin remains in the denominator, including failed forecasts."""
     matrix={}
     for name in names:
-        reasons=Counter();marginals=Counter();fallback=Counter();degenerate=0
+        reasons=Counter();marginals=Counter();fallback=Counter();factor_blockers=Counter();degenerate=0
         valid_n=0;fallback_n=0;fallback_weights=[]
         for f in folds:
             if name in f["forecasts"]:valid_n+=1
@@ -145,6 +145,8 @@ def coverage_matrix(folds,names,asset_ids=()):
                 fallback_n+=1
                 if isinstance(diag.get("fallback_weight"),(int,float)):
                     fallback_weights.append(diag["fallback_weight"])
+            for a in diag.get("blocked_assets",[]):
+                factor_blockers[(a["asset_id"],a.get("reason") or "UNKNOWN")]+=1
             for a in diag.get("fallback_assets",[]):
                 fallback[(a["asset_id"],a.get("reason") or "UNKNOWN")]+=1
         matrix[name]={"valid":valid_n,"failed":len(folds)-valid_n,
@@ -154,6 +156,8 @@ def coverage_matrix(folds,names,asset_ids=()):
                           for (a,r),n in sorted(marginals.items())],
                       "hybrid_fallback_origins":fallback_n,"hybrid_degenerate_origins":degenerate,
                       "mean_fallback_weight_on_fallback_origins":float(np.mean(fallback_weights)) if fallback_weights else None,
+                      "factor_blockers":[{"asset_id":a,"reason":r,"origins":n}
+                          for (a,r),n in sorted(factor_blockers.items())],
                       "hybrid_fallback_reasons":[{"asset_id":a,"reason":r,"origins":n}
                           for (a,r),n in sorted(fallback.items())]}
     return matrix
@@ -163,6 +167,7 @@ def failure_code(record):
     # Operational research codes only, not arbitrary provider or optimizer exception text.
     reason=record.get("reason")
     allowed=mc.FIT_CODES|{"GARCH_MARGINAL_FIT_FAILED","INVALID_OR_ILL_CONDITIONED_COVARIANCE",
+        "LINEAR_ALGEBRA_ERROR","NUMERICAL_PATH_ERROR",
         "UNREPRESENTABLE_COPULA_PROBABILITY","UNREPRESENTABLE_WEALTH","INVALID_PATH_VARIANCE",
         "INVALID_FILTER_VARIANCE","INVALID_FILTER_RESIDUALS","EXPLICIT_LOG_JUMP_POLICY_REQUIRED",
         "INVALID_JUMP_POLICY","ZERO_ASSET_VARIANCE","BUCKET_PROXY_UNAVAILABLE",
