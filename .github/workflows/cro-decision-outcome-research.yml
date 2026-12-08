@@ -10,6 +10,8 @@ on:
       - 'scripts/cro_counterfactual_v174.mjs'
       - 'assets/js/cro-counterfactual-v175.mjs'
       - 'tests/test_cro_counterfactual_v175.mjs'
+      - 'assets/js/cro-counterfactual-ui-v1751.mjs'
+      - 'tests/test_cro_counterfactual_ui_v1751.mjs'
       - 'sql/cro_counterfactual_registry_v172.sql'
       - 'sql/cro_ledger_link_v164.sql'
       - 'tests/test_cro_decision_outcome_v160.mjs'
@@ -26,6 +28,8 @@ on:
       - 'scripts/cro_counterfactual_v174.mjs'
       - 'assets/js/cro-counterfactual-v175.mjs'
       - 'tests/test_cro_counterfactual_v175.mjs'
+      - 'assets/js/cro-counterfactual-ui-v1751.mjs'
+      - 'tests/test_cro_counterfactual_ui_v1751.mjs'
       - 'sql/cro_counterfactual_registry_v172.sql'
       - 'sql/cro_ledger_link_v164.sql'
       - 'tests/test_cro_decision_outcome_v160.mjs'
@@ -45,3 +49,4 @@ jobs:
       - run: node tests/test_cro_decision_v163.mjs
       - run: node tests/test_cro_decision_v165.mjs
       - run: node tests/test_cro_counterfactual_v175.mjs
+      - run: node tests/test_cro_counterfactual_ui_v1751.mjs

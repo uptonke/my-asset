@@ -378,3 +378,52 @@ auxiliary adapter may increase runtime and report size; private runtime,
 model failure frequencies, browser rendering and database readback still
 require actual acceptance. The research-only status and no-trade/optimizer
 permissions remain unchanged.
+
+
+## MC 2.6.7–2.6.10 — boundary remediation (before MC 2.6.1–2.6.6)
+
+Private 2.5.11 one-week long-history lane had 101 planned origins,
+GARCH Normal 32 valid, GARCH t 49 valid, all other ten 101 valid.
+All reported marginal rejections were NONSTATIONARY_VARIANCE. Preserve the
+strict candidates and their rejected forecasts; do not clip alpha/beta or
+relax the existing eligibility check. VarianceEligibilityError retains
+finite optimizer output without changing its original reason string. The
+MC private report records rejected alpha, beta, persistence and distance
+from one, and a predeclared 1e-8 proximity category; proximity alone does
+not prove numerical roundoff. No raw parameters are added to public logs.
+The shared econometrics source signature changes, so the next report may
+invalidate previous econometrics reuse caches.
+
+Separate likelihood benchmarks: GARCH_CONSTRAINED_NORMAL,
+GARCH_CONSTRAINED_T and GARCH_IGARCH_NORMAL. Center log returns and
+normalize by training RMS, initialize variance from the first up-to-26
+training observations, optimize conditional likelihood using two fixed
+L-BFGS-B starts and choose lowest converged training negative log
+likelihood. Stationary candidates parameterize persistence in [0,.995],
+with alpha/beta split in [0,1]; IGARCH parameterizes alpha+beta=1 with
+positive omega and reports finite-horizon simulation only, no finite
+unconditional variance. Normalized omega bounds [1e-8,10]; t df bounds
+[2.05,100]; these and persistence .995 are engineering benchmark choices,
+not calibrated optimum. Reject failed optimizations; no post-fit
+parameter clipping or forecast substitution. Initialization and likelihood
+implementation differ from the original arch estimator: these are
+distinct benchmarks, not exact replicas. Constrained Student-t uses
+standardized t margins with the existing Gaussian copula; correlation
+basis is unchanged. Independent benchmark comparison against HS and
+per-candidate paired comparisons; the old core and expanded intersections
+stay unchanged. Fit cache is process-local, exact centered training
+matrix/name/shape only; no persistence or cross-origin leakage.
+No assumption that these candidates must complete all folds.
+
+104/156/208 week strict GARCH sensitivity uses the same one-week targets
+for each pair, same seeds and current weights, with only longer-window
+eligible dates. 208 is blocked if insufficient history; no fabricated
+observations. Longer-window tests do not replace original results.
+Reliable coverage comparison predeclares exclusion of the two pure
+GARCH candidates based on the prior observed failure pattern, leaving
+the other ten; explicitly data-informed and descriptive, not independent
+model selection. All candidates' failed origins still count; no winner,
+PIT validation, forecast promotion or execution permission. MC 2.6.1–6
+convergence, seed sensitivity, parameter uncertainty, dispersion, MCS
+and dedicated model-risk dashboard remain pending. Private runtime and
+actual completion rates of the new models require validation after CI.

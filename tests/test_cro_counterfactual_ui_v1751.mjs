@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {importWeights,percentSpec} from '../assets/js/cro-counterfactual-ui-v1751.mjs';
+const r=importWeights([{id:'AAA',currency:'USD',value:1},{id:'BBB',currency:'TWD',value:1}],1,3);
+assert.equal(r.reduce((s,a)=>s+Math.round(a.baseline_pct*100),0),10000);
+assert.equal(r.find(a=>a.id==='AAA').baseline_pct,33.34);
+assert.ok(percentSpec({assets:r,cost_bps:30,rationale:'explicit'}));
+assert.equal(importWeights([{id:'AAA',currency:'USD',value:1}],-1,1),null);
+assert.equal(importWeights([{id:'AAA',currency:'USD',value:1}],0,2),null);
+assert.equal(importWeights([{id:'AAA',currency:'USD',value:1},{id:'AAA',currency:'USD',value:1}],0,2),null);
+assert.equal(percentSpec({assets:[{id:'AAA',currency:'USD',baseline_pct:100,alternative_pct:100.001}],cost_bps:0,rationale:'explicit'}),null);
+assert.equal(percentSpec({assets:r,cost_bps:'',rationale:'explicit'}),null);
+console.log('Counterfactual UI: exact percent conversion, cash and NAV reconciliation, deterministic import passed');
