@@ -1,0 +1,2 @@
+# AGENT 1.7.5.1
+Percentage editing maps exactly to existing integer bps registry; current displayed holdings are imported as hypothetical draft, not anchor evidence. Largest-remainder rounding to 100%; reject negative cash, missing/duplicate positions, sub-bps holdings, inconsistent NAV. Explicit user confirmation remains mandatory. Copy baseline, weight delta, collapsed methodology, synchronize decision/audit/scenarios. Uniform cost assumption remains explicit; no market-specific fee claim. Browser acceptance still required.
