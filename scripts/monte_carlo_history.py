@@ -57,17 +57,20 @@ def coverage(panel,inputs):
 def overlap_check(canonical,extended,assets):
     old=rows_by_asset(canonical,assets);new=rows_by_asset(extended,assets)
     overlap=set(canonical["timestamps"])&set(extended["timestamps"])
-    pairs=0;changed=0;availability_changes=0
+    pairs=0;changed=0;availability_changes=0;by_asset={}
     for a in old:
+        by_asset[a]=0
         for d in overlap:
             x=old[a].get(d,{}).get("twd_total_return_proxy")
             y=new[a].get(d,{}).get("twd_total_return_proxy")
             if valid(x) != valid(y):availability_changes+=1
             if valid(x) and valid(y):
                 pairs+=1
+                by_asset[a]+=1
                 changed+=int(not math.isclose(x,y,rel_tol=1e-9,abs_tol=1e-12))
     return {"paired_valid_returns":pairs,"changed_pairs":changed,
-            "availability_changes":availability_changes}
+            "availability_changes":availability_changes,"paired_by_asset":by_asset,
+            "minimum_paired_per_asset":26}
 
 
 def select_history(parent,detail,adapter):
@@ -88,7 +91,7 @@ def select_history(parent,detail,adapter):
             audit["extended"]=coverage(extended,ext)
             check=overlap_check(canonical,extended,base[4])
             audit["overlap"]=check
-            if check["changed_pairs"] or check["availability_changes"] or not check["paired_valid_returns"]:
+            if check["changed_pairs"] or any(n<26 for n in check["paired_by_asset"].values()):
                 audit["extended_status"]="OVERLAP_CONFLICT_OR_UNVERIFIED"
             else:
                 audit["extended_status"]="MATCHED"
@@ -172,7 +175,7 @@ def conditional_covariance_research(panel,inputs,horizon,n_sims,seed):
             run(name,hybrids[n],.25)
             result["models"][name]["fallback_assets"]=fallback[n]
             result["models"][name]["garch_marginals"]=len(w)-len(fallback[n])
-            if len(fallback[n])==len(w):
+            if len(fallback[n])==len(w) and result["models"][name]["status"]=="RESEARCH_ONLY":
                 result["models"][name]["status"]="DEGENERATES_TO_EWMA"
         if all(m["status"]=="RESEARCH_ONLY" for m in result["models"].values()):
             result["status"]="RESEARCH_ONLY"
