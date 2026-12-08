@@ -245,3 +245,32 @@ monte_carlo_research=true after merging. Public acceptance still reports
 only allowlisted coarse operational categories. CI and authenticated
 browser rendering must be verified; actual factor/overlap causes remain
 unknown until the new private data is generated.
+
+
+## MC 2.4.12–2.4.14 — direct factor, endpoint reconciliation, layout
+
+Direct factor exposure is permitted only for the same provider symbol and
+currency, with 104 contiguous paired asset/proxy TWD total-return observations
+matching the existing numerical tolerance. Assign alpha=0, beta=1 and a zero
+residual vector by identity, not regression. A missing identity, short history
+or return mismatch blocks the scenario; no fallback to an arbitrary proxy.
+Direct exposures share the same joint factor draws as the OLS assets. Holdout
+statistics are not applicable to direct identities. The factor and common
+residual gates still apply. No model promotion or optimizer admission.
+
+For overlap conflicts, reconstruct each panel's local adjusted-price and FX
+returns from its own consecutive weekly endpoints. If both stored TWD returns
+reconcile, decompose the difference into local and FX contributions with
+symmetric cross-term allocation; expose the residual. Missing endpoints and
+failed return identities are separate classifications. Include evidence for
+the largest discrepancy and the first missing suffix endpoint. This is an
+audit, not a provider correction or independent vintage certification.
+Existing overlap tolerance, selection and 104-week full gate stay unchanged.
+Do not claim historical recovery until actual source evidence supports it.
+
+UI: compact expandable comparison, explicit numeric no-wrap, short model
+labels, zero-based scale if all values nonnegative, signed scale otherwise.
+Show blockers near the top, prioritize blocked factor rows, collapse eligible
+rows, show direct verification and endpoint evidence. No SQL changes. Refresh
+private report with monte_carlo_research=true after CI and merge; actual
+browser layout and direct factor eligibility still require private acceptance.

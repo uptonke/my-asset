@@ -845,7 +845,7 @@ def main():
                 report["monte_carlo_research"]=clean_json(mc_report)
                 print("MC_PRIVATE_REPORT_PREPARED",flush=True)
             except Exception:
-                report["monte_carlo_research"]={"version":"MC 2.4.11","status":"BLOCKED",
+                report["monte_carlo_research"]={"version":"MC 2.4.14","status":"BLOCKED",
                     "research_only":True,"execution_permission":False,
                     "trade_signal_enabled":False,"reason":"PRIVATE_RESEARCH_BUILD_FAILED"}
                 print("MC_PRIVATE_REPORT_BLOCKED",flush=True)

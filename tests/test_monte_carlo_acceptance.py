@@ -207,7 +207,7 @@ class AcceptanceTests(unittest.TestCase):
         out=fac.factor_scenario(panel,inputs,4,1000,42)
         self.assertEqual(out["status"],"BLOCKED")
         self.assertEqual(out["diagnostics"]["blocking_reasons"],
-                         ["SELF_PROXY_UNAVAILABLE","BUCKET_PROXY_UNAVAILABLE"])
+                         ["DIRECT_FACTOR_IDENTITY_UNVERIFIED","BUCKET_PROXY_UNAVAILABLE"])
         self.assertEqual(len(out["diagnostics"]["assets"]),2)
         self.assertNotIn("tail",out)
 
@@ -252,6 +252,57 @@ class AcceptanceTests(unittest.TestCase):
         self.assertAlmostEqual(b["es95_left"],50.)
         self.assertAlmostEqual(b["es95_width"],50.)
         self.assertEqual(gate.risk_comparison_chart({}, {})["rows"],[])
+
+    @patch("econometrics_panel.validate_panel")
+    def test_verified_direct_factor_and_return_conflict(self,validator):
+        p,d=self.fixture()
+        panel=d["panel"]
+        panel["assets"][0]["provider_symbol"]="INDEX"
+        panel["assets"].append({"asset_id":"benchmark:taiwan_equity","kind":"benchmark",
+                               "identity_status":"CONFIGURED_PROXY","provider_symbol":"INDEX",
+                               "currency":"TWD"})
+        factor_rows=[["benchmark:taiwan_equity",r[1],r[-1]] for r in panel["rows"]
+                     if r[0]=="asset:A:TWD"]
+        panel["rows"]+=factor_rows
+        inputs=gate.panel_inputs(p,d,minimum=0)
+        result=fac.factor_scenario(panel,inputs,4,1000,42)
+        self.assertEqual(result["status"],"RESEARCH_ONLY")
+        a=result["evidence"][0]
+        self.assertEqual(a["mode"],"DIRECT_FACTOR")
+        self.assertEqual(a["verified_weeks"],104)
+        self.assertEqual(a["alpha_log"],0.)
+        self.assertEqual(a["beta"],1.)
+        self.assertIsNone(a["conditional_holdout_rmse"])
+        factor_rows[-1][-1]+=.001
+        result=fac.factor_scenario(panel,inputs,4,1000,42)
+        self.assertEqual(result["reason"],"DIRECT_FACTOR_RETURN_CONFLICT")
+        self.assertNotIn("tail",result)
+
+    def test_reconciliation_decomposes_local_and_fx_exactly(self):
+        d="2025-01-11";prev="2025-01-04"
+        def records(price,fx):
+            ret=price/100*fx/30-1
+            return {prev:{"adjusted_price":100.,"fx_rate":30.},
+                    d:{"adjusted_price":price,"fx_rate":fx,"twd_total_return_proxy":ret}}
+        a,b=records(102.,31.),records(103.,32.)
+        out=hist.conflict_components(a,b,d)
+        self.assertEqual(out["classification"],"LOCAL_AND_FX")
+        self.assertAlmostEqual(out["reconciliation_residual_bp"],0.,places=8)
+        self.assertAlmostEqual(out["local_contribution_bp"]+out["fx_contribution_bp"],
+                               (b[d]["twd_total_return_proxy"]-a[d]["twd_total_return_proxy"])*10000)
+        b[d]["twd_total_return_proxy"]+=.01
+        self.assertEqual(hist.conflict_components(a,b,d)["classification"],"RETURN_IDENTITY_MISMATCH")
+        del b[prev]
+        self.assertEqual(hist.conflict_components(a,b,d)["classification"],"ENDPOINTS_UNVERIFIED")
+
+    def test_positive_only_chart_uses_entire_track(self):
+        r={"status":"RESEARCH_ONLY","tail":{"0.95":{"var_loss":.1,"es_loss":.2}}}
+        out=gate.risk_comparison_chart({"models":{"NORMAL_SAMPLE":r}},{})
+        self.assertFalse(out["signed_axis"])
+        self.assertEqual(out["rows"][0]["var95_left"],0.)
+        self.assertAlmostEqual(out["rows"][0]["var95_width"],50.)
+        self.assertAlmostEqual(out["rows"][0]["es95_width"],100.)
+        self.assertEqual(out["rows"][0]["label"],"Normal Sample")
 
     def test_clipping_paired_and_no_survivor_bias(self):
         r=np.random.default_rng(12).normal(0,.03,(156,1))
