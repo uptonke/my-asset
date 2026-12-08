@@ -45,6 +45,7 @@ def coverage(panel,inputs):
                        "last_valid_return":available[-1] if available else None,
                        "first_blocking_date_backwards":gap_date,
                        "source_quality":row.get("quality"),"source_reason":row.get("reason"),
+                       "gap_endpoint_evidence":mark_evidence(r,gap_date) if gap_date else None,
                        "classification":("NO_VALID_RETURN" if not available else
                            "LATEST_RETURN_MISSING" if not len(suffix) else
                            "INTERNAL_GAP" if gap_date and any(d<gap_date for d in available) else
@@ -52,6 +53,52 @@ def coverage(panel,inputs):
     return {"grid_weeks":len(panel["timestamps"]),"common_contiguous_weeks":len(dates),
             "assets":result,"limiting_assets":[a["asset_id"] for a in result
                 if a["latest_contiguous_weeks"]==len(dates)]}
+
+
+def prior_date(d):
+    from datetime import date,timedelta
+    return (date.fromisoformat(d)-timedelta(days=7)).isoformat()
+
+
+def mark_evidence(records,d):
+    fields=("raw_price","adjusted_price","fx_rate","price_date","fx_date","quality","reason")
+    return {k:{name:records.get(day,{}).get(k) for name,day in
+               (("previous",prior_date(d)),("current",d))} for k in fields}
+
+
+def reconcile_return(records,d):
+    """Recompute a reported return from its own two endpoints only."""
+    r=records.get(d,{});p=records.get(prior_date(d),{})
+    def ratio(k):
+        a,b=r.get(k),p.get(k)
+        return a/b-1 if all(valid(x) and x>0 for x in (a,b)) else None
+    local,fx=ratio("adjusted_price"),ratio("fx_rate")
+    reconstructed=(1+local)*(1+fx)-1 if local is not None and fx is not None else None
+    stored=r.get("twd_total_return_proxy")
+    status=("ENDPOINTS_MISSING" if reconstructed is None else
+            "STORED_RETURN_MISSING" if not valid(stored) else
+            "MATCHED" if math.isclose(stored,reconstructed,rel_tol=1e-9,abs_tol=1e-12) else
+            "RETURN_IDENTITY_MISMATCH")
+    return {"status":status,"local":local,"fx":fx,"reconstructed":reconstructed,
+            "stored":stored,"residual_bp":(stored-reconstructed)*10000 if valid(stored) and reconstructed is not None else None}
+
+
+def conflict_components(old,new,d):
+    """Exact symmetric decomposition of reconstructed TWD difference; no repair."""
+    o,n=reconcile_return(old,d),reconcile_return(new,d)
+    result={"canonical":o,"extended":n,"classification":"ENDPOINTS_UNVERIFIED"}
+    if o["status"]!="MATCHED" or n["status"]!="MATCHED":
+        if "RETURN_IDENTITY_MISMATCH" in (o["status"],n["status"]):
+            result["classification"]="RETURN_IDENTITY_MISMATCH"
+        return result
+    l=(n["local"]-o["local"])*(1+(n["fx"]+o["fx"])/2)
+    f=(n["fx"]-o["fx"])*(1+(n["local"]+o["local"])/2)
+    lc=not math.isclose(o["local"],n["local"],rel_tol=1e-9,abs_tol=1e-12)
+    fc=not math.isclose(o["fx"],n["fx"],rel_tol=1e-9,abs_tol=1e-12)
+    result.update(classification="LOCAL_AND_FX" if lc and fc else "LOCAL_RETURN" if lc else "FX_RETURN" if fc else "SMALL_COMPONENT_DIFFERENCES",
+                  local_contribution_bp=l*10000,fx_contribution_bp=f*10000,
+                  reconciliation_residual_bp=((n["stored"]-o["stored"])-l-f)*10000)
+    return result
 
 
 def overlap_check(canonical,extended,assets):
@@ -63,7 +110,8 @@ def overlap_check(canonical,extended,assets):
               "canonical_only":0,"extended_only":0,"max_abs_difference_bp":None,
               "max_difference_date":None,"first_changed_date":None,
               "last_changed_date":None,"source_field_differences":{},
-              "max_difference_evidence":None}
+              "max_difference_evidence":None,"conflict_classifications":{},
+              "max_conflict_reconciliation":None}
         for d in overlap:
             o=old[a].get(d,{});n=new[a].get(d,{})
             x=o.get("twd_total_return_proxy");y=n.get("twd_total_return_proxy")
@@ -78,8 +126,12 @@ def overlap_check(canonical,extended,assets):
                 fields=("local_total_return_proxy","fx_return","twd_total_return_proxy",
                         "price_date","fx_date","quality","reason")
                 item["max_difference_evidence"]={k:{"canonical":o.get(k),"extended":n.get(k)} for k in fields}
+                item["max_conflict_reconciliation"]=conflict_components(old[a],new[a],d)
+                item["max_conflict_reconciliation"]["endpoints"]={"canonical":mark_evidence(old[a],d),"extended":mark_evidence(new[a],d)}
             if not math.isclose(x,y,rel_tol=1e-9,abs_tol=1e-12):
                 item["changed_pairs"]+=1
+                category=conflict_components(old[a],new[a],d)["classification"]
+                item["conflict_classifications"][category]=item["conflict_classifications"].get(category,0)+1
                 item["first_changed_date"]=item["first_changed_date"] or d
                 item["last_changed_date"]=d
                 for k in ("local_total_return_proxy","fx_return","price_date","fx_date","quality","reason"):
