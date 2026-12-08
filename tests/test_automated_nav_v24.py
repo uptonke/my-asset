@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 from datetime import datetime
 from copy import deepcopy
+from unittest.mock import patch
 import pandas as pd
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from capture_private_nav import make_snapshot,inputs,CaptureBlocked
@@ -56,6 +57,20 @@ class AutomatedNavTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"fingerprint"):validate_snapshot(record,tx)
         self.row["ledger_data"][0]["totalCashFlow"]=400
         with self.assertRaisesRegex(CaptureBlocked,"NEGATIVE_CASH"):self.snapshot()
+    def test_capture_pair_failure_survives_bridge_warning(self):
+        a, b = pd.to_datetime(["2026-07-11", "2026-07-18"])
+        history = [{"date": str(d.date())} for d in (a, b)]
+        mode = "automated_completed_daily_marks"
+        records = [{"date": r["date"], "captured_at": "", "fallback_count": 0, "capture_mode": mode,
+                    "quote_dates_verified": True, "cutoff_date": None, "fx_quote_date": None} for r in history]
+        failure = {"start": records[0]["date"], "end": records[1]["date"],
+                   "status": "FAILED", "cash_bridge_twd": 5., "rounding_bridge_twd": 0.}
+        with patch("performance_pit_nav.validate_snapshot", side_effect=records), \
+             patch("performance_pit_nav.pair", return_value=failure):
+            result, _ = build_pit(history, [], {a: 100., b: 100.}, {})
+        self.assertEqual(result["adjacent_pairs"][0]["status"], "FAILED")
+        self.assertEqual(result["adjacent_pair_count"], 0)
+
     def test_two_auto_snapshots_and_benchmark(self):
         record=self.snapshot()
         now2=datetime.fromisoformat("2026-07-18T10:15:00+08:00")

@@ -21,7 +21,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='econometrics-1.6.8-10-shadow-lifecycle-perf6-hybrid-shrink-score-overlap-1.3.7.6-7-1.4.8-9-v1-history-audits-covbeta-audit-v1-joint-prospective-perf41-perf5-storage-v133'
+ENGINE_VERSION='econometrics-1.6.8-10-shadow-lifecycle-perf6-hybrid-shrink-score-overlap-1.3.7.6-7-1.4.8-9-v1-history-audits-covbeta-audit-v1-joint-prospective-perf41-perf5-storage-v133-audt47'
 
 
 def number(x):
@@ -468,6 +468,15 @@ def build(row,market=None,factor_data=None,research_prices=None):
     try:active_risk=build_active_risk(nav,benchmark_governance)
     except Exception as exc:active_risk={"version":"v4.3","status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False,"formal_attribution_permission":False}
     benchmark_governance["alignment"]=alignment
+    from performance_audit_remediation import VERSION as AUDT_VERSION, build_remediation
+    try:
+        actual_audit["remediation"] = build_remediation(
+            nav, actual_audit, actual_reconciliation, pit, historical_brinson, total_return, alignment, gate
+        )
+    except Exception as exc:
+        safe_failure("AUDIT_REMEDIATION_BUILD", exc)
+        actual_audit["remediation"] = {"version": AUDT_VERSION, "status": "UNAVAILABLE",
+                                       "execution_permission": False, "formal_attribution_permission": False}
     from performance_policy_monitoring import build_policy_monitoring
     try:policy_monitoring=build_policy_monitoring(nav,portfolio_risk,row.get("attribution_benchmark_policy"),benchmark_governance)
     except Exception as exc:policy_monitoring={"version":"v4.4","status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False}

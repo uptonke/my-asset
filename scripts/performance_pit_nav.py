@@ -128,7 +128,7 @@ def build_pit(history,tx,nav,windows):
         if any(valid[d].get("capture_mode")!="automated_completed_daily_marks" for d in (s,e)):continue
         try:
             r=pair(valid[s],valid[e],tx,nav)
-            if abs(r["cash_bridge_twd"])>.02 or abs(r["rounding_bridge_twd"])>1.00002:
+            if r["status"]=="OK" and (abs(r["cash_bridge_twd"])>.02 or abs(r["rounding_bridge_twd"])>1.00002):
                 r["status"]="REVIEW_REQUIRED"
             adjacent.append(r)
         except Exception:

@@ -6,6 +6,7 @@ approval, policy change, historical repair, model change or execution permission
 import math
 from collections import Counter
 import pandas as pd
+from performance_quality_gate import LIMITS, interval_quality
 
 MONEY_TOL=.02
 PP_TOL=1e-6
@@ -57,6 +58,7 @@ def window_check(nav,tx,w,cash,fx):
     if abs(residual)>max(10.,nav[a]*.001):reasons.append("MATERIAL_UNEXPLAINED_PNL")
     if any(x["type"] not in KNOWN_TYPES for x in events):reasons.append("UNKNOWN_LEDGER_TYPE")
     if cash.get("unclassified"):reasons.append("UNCLASSIFIED_CASHFLOW")
+    if any(v["status"]=="UNAVAILABLE" for v in checks.values()):reasons.append("PNL_CHECK_UNAVAILABLE")
     status="FAIL" if any(v["status"]=="FAIL" for v in checks.values()) else "REVIEW_REQUIRED" if reasons or any(v["status"]!="PASS" for v in checks.values()) else "ARITHMETIC_PASS"
     return {"start":w["start"],"end":w["end"],"status":status,"checks":checks,"reasons":reasons,
             "actual_pnl_twd":actual,"external_flow_twd":external,"dietz_denominator_twd":den,
@@ -80,8 +82,9 @@ def audit_benchmark(nav,report,gate):
     effective=cfg.get("effective_date")
     scope={k for k in pairs if not effective or k[0]>=effective}
     reasons=[]
-    if not cfg.get("approved"):reasons.append("BENCHMARK_NOT_APPROVED")
-    if not rows:reasons.append("NO_BENCHMARK_INTERVALS")
+    if cfg.get("approved") is not True:reasons.append("BENCHMARK_NOT_APPROVED")
+    if cfg.get("approved") is True and effective and not scope:reasons.append("WAITING_POLICY_EFFECTIVE_HISTORY")
+    elif not rows:reasons.append("NO_BENCHMARK_INTERVALS")
     if len(set(keys)&scope)!=len(scope):reasons.append("IN_SCOPE_COVERAGE_GAPS")
     if gate and gate.get("review_intervals",0):reasons.append("QUALITY_REVIEW_INTERVALS")
     invalid=len(keys)!=len(set(keys)) or bool(bad) or not set(keys)<=scope
@@ -101,6 +104,8 @@ def audit_factor(nav,f):
     if f.get("status")!="OK":reasons.append("FACTOR_UNAVAILABLE_OR_INSUFFICIENT")
     if c.get("lag_days") is None or c["lag_days"]>7:reasons.append("FACTOR_STALE_OR_UNKNOWN")
     if c.get("available_intervals",0)<len(nav)-1:reasons.append("FACTOR_COVERAGE_GAPS")
+    if (f.get("status")=="OK" and not checks) or any(x["status"]=="UNAVAILABLE" for x in checks.values()):
+        reasons.append("FACTOR_CHECK_UNAVAILABLE")
     return {"status":"FAIL" if any(x["status"]=="FAIL" for x in checks.values()) else "REVIEW_REQUIRED" if reasons or not checks else "ARITHMETIC_PASS",
         "source_status":f.get("status"),"sample_count":f.get("sample_count"),"coverage_pct":c.get("coverage_pct"),
         "latest_factor_interval":c.get("latest_factor_interval"),"lag_days":c.get("lag_days"),
@@ -126,6 +131,7 @@ def audit_risk(r):
         checks["lookthrough_mass"]=delta(math.fsum(finite(look[k]) for k in ("mapped_equity_pct","unmapped_pct","non_equity_pct")),100,PP_TOL)
         if look.get("unmapped_pct",0)>1e-6 or look.get("status")!="RESEARCH_ONLY":reasons.append("LOOKTHROUGH_PARTIAL")
     else:reasons.append("LOOKTHROUGH_UNAVAILABLE")
+    if any(x["status"]=="UNAVAILABLE" for x in checks.values()):reasons.append("RISK_CHECK_UNAVAILABLE")
     return {"status":"FAIL" if any(x["status"]=="FAIL" for x in checks.values()) else "REVIEW_REQUIRED" if reasons else "ARITHMETIC_PASS",
         "source_status":r.get("status"),"as_of":ex.get("as_of"),"cutoff":ex.get("cutoff"),"basis":ex.get("basis"),
         "nav_gap_twd":ex.get("nav_gap_twd"),"nav_gap_pct":ex.get("nav_gap_pct"),"risk_52_week_observations":w.get("observations"),
@@ -135,15 +141,23 @@ def build_audit(nav,tx,pnl,quality,pit,price,tr,gate,cash,fx,factor,risk):
     windows={}
     for k,w in pnl.items():
         try:windows[k]=window_check(nav,tx,w,cash.get("windows",{}).get(k) or {},fx.get("windows",{}).get(k) or {})
-        except Exception as e:windows[k]={"status":"UNAVAILABLE","reason":str(e)[:180],"checks":{},"reasons":["AUDIT_WINDOW_UNAVAILABLE"]}
+        except Exception as e:windows[k]={"start":w.get("start"),"end":w.get("end"),"status":"UNAVAILABLE",
+            "reason":str(e)[:180],"checks":{},"reasons":["AUDIT_WINDOW_UNAVAILABLE"]}
     modules={}
-    for key,fn in (("price_benchmark",lambda:audit_benchmark(nav,price,None)),
-                   ("adjusted_benchmark",lambda:audit_benchmark(nav,tr,gate)),
+    limits=gate.get("limits") or LIMITS
+
+    def lane_screen(report):
+        return {"review_intervals":sum(interval_quality(r,nav,limits)["status"]!="RESEARCH_SCREEN_PASS"
+                                       for r in report.get("periods",[]))}
+
+    for key,fn in (("price_benchmark",lambda:audit_benchmark(nav,price,lane_screen(price))),
+                   ("adjusted_benchmark",lambda:audit_benchmark(nav,tr,lane_screen(tr))),
                    ("factor",lambda:audit_factor(nav,factor)),("risk",lambda:audit_risk(risk))):
         try:modules[key]=fn()
         except Exception as e:modules[key]={"status":"UNAVAILABLE","reasons":["AUDIT_MODULE_UNAVAILABLE"],"reason":str(e)[:180]}
     snap=Counter(s.get("status","UNKNOWN") for s in pit.get("snapshots",[]))
-    auto=sum(s.get("status")=="CAPTURED" and s.get("capture_mode")=="automated_completed_daily_marks" for s in pit.get("snapshots",[]))
+    auto=sum(s.get("status")=="CAPTURED" and s.get("capture_mode")=="automated_completed_daily_marks" and s.get("quote_dates_verified") is True
+             and s.get("fallback_count")==0 for s in pit.get("snapshots",[]))
     fallback=sum(s.get("fallback_count",0) for s in pit.get("snapshots",[]) if s.get("status")=="CAPTURED")
     ledger={"records":len(tx),"first_date":str(min(x["date"] for x in tx).date()) if tx else None,
             "after_latest_nav":sum(x["date"]>max(nav) for x in tx),"unknown_types":dict(Counter(x["type"] for x in tx if x["type"] not in KNOWN_TYPES)),
@@ -154,7 +168,7 @@ def build_audit(nav,tx,pnl,quality,pit,price,tr,gate,cash,fx,factor,risk):
     def flag(priority,code,evidence,next_version):
         flags.append({"priority":priority,"code":code,"evidence":evidence,"next_version":next_version})
     if ledger["unknown_types"] or ledger["quarantined_tickers"]:flag("P0","LEDGER_REVIEW",ledger,"v4.1")
-    if snap.get("INVALID") or fallback:flag("P0","CAPTURE_REVIEW",capture,"v4.1")
+    if snap.get("INVALID") or fallback or any(p.get("status")!="OK" for p in pit.get("adjacent_pairs",[])):flag("P0","CAPTURE_REVIEW",capture,"v4.1")
     for k,w in windows.items():
         if w["status"]=="FAIL":flag("P0","ARITHMETIC_FAILURE",{"window":k,"checks":w["checks"]},"v4.1")
         if w["status"]=="UNAVAILABLE" or w.get("reasons"):flag("P0","PNL_RECONCILIATION_REVIEW",{"window":k,"reasons":w.get("reasons"),"residual_twd":w.get("residual_twd")},"v4.1")
