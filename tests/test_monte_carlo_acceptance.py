@@ -1,5 +1,6 @@
 import sys
 import io
+import copy
 from contextlib import redirect_stdout
 from pathlib import Path
 from datetime import date,timedelta
@@ -10,6 +11,7 @@ import numpy as np
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 import monte_carlo_research as mc
 import monte_carlo_acceptance as gate
+import monte_carlo_history as hist
 
 
 class AcceptanceTests(unittest.TestCase):
@@ -85,6 +87,58 @@ class AcceptanceTests(unittest.TestCase):
         out=gate.build(p,d,n_sims=1000)
         self.assertEqual(out["status"],"BLOCKED")
         self.assertEqual(out["reason"],"INSUFFICIENT_COMMON_HISTORY")
+
+    @patch("econometrics_panel.validate_panel")
+    def test_extended_history_same_identity_and_matched_overlap(self,validator):
+        p,d=self.fixture()
+        extended=copy.deepcopy(d["panel"])
+        canonical=d["panel"]
+        canonical["timestamps"]=canonical["timestamps"][-70:]
+        canonical["rows"]=[r for r in canonical["rows"] if r[1] in canonical["timestamps"]]
+        d["extended_history"]={"panel":extended}
+        selected,audit=hist.select_history(p,d,gate.panel_inputs)
+        self.assertEqual(audit["selected"],"EXTENDED")
+        self.assertEqual(audit["canonical"]["common_contiguous_weeks"],70)
+        self.assertEqual(len(selected[1][0]),156)
+        # A genuine overlap revision blocks extended selection, not canonical.
+        extended["rows"][-1][-1]+=.01
+        selected,audit=hist.select_history(p,d,gate.panel_inputs)
+        self.assertEqual(audit["selected"],"CANONICAL")
+        self.assertEqual(audit["extended_status"],"OVERLAP_CONFLICT_OR_UNVERIFIED")
+        self.assertEqual(len(selected[1][0]),70)
+
+    @patch("econometrics_panel.validate_panel")
+    def test_short_lane_does_not_pass_full_gate(self,validator):
+        p,d=self.fixture()
+        panel=d["panel"]
+        panel["timestamps"]=panel["timestamps"][-70:]
+        panel["rows"]=[r for r in panel["rows"] if r[1] in panel["timestamps"]]
+        out=gate.build(p,d,n_sims=1000,horizon=4)
+        self.assertEqual(out["status"],"PARTIAL_RESEARCH")
+        self.assertEqual(out["reason"],"SHORT_HISTORY_RESEARCH_ONLY")
+        self.assertEqual(set(out["simulation"]["models"]),set(mc.SHORT_MODELS))
+        self.assertFalse(out["sample_eligibility"]["full_gate_eligible"])
+        cov=out["conditional_covariance_research"]
+        self.assertEqual(cov["models"]["EWMA_SHRINK_0.25"]["status"],"RESEARCH_ONLY")
+        self.assertEqual(cov["models"]["HYBRID_T_EWMA_SHRINK_0.25"]["status"],"DEGENERATES_TO_EWMA")
+
+    @patch("econometrics_panel.validate_panel")
+    def test_coverage_detects_limiting_internal_gap(self,validator):
+        p,d=self.fixture()
+        panel=d["panel"]
+        panel["rows"][-2*20-1][-1]=None
+        selected,audit=hist.select_history(p,d,gate.panel_inputs)
+        self.assertIsNone(selected)
+        self.assertEqual(len(audit["canonical"]["limiting_assets"]),1)
+        self.assertIn("INTERNAL_GAP",[a["classification"] for a in audit["canonical"]["assets"]])
+
+    @patch("econometrics_panel.validate_panel")
+    def test_short_static_minimum_cannot_admit_garch(self,validator):
+        p,d=self.fixture()
+        dates,r,w,*_=gate.panel_inputs(p,d)
+        with self.assertRaisesRegex(ValueError,"MODEL_SAMPLE_ELIGIBILITY"):
+            mc.simulate(dates[-70:],r[-70:],w,dates[-1],models=("GARCH_T",),
+                        minimum=52,n_sims=1000)
 
     def test_clipping_paired_and_no_survivor_bias(self):
         r=np.random.default_rng(12).normal(0,.03,(156,1))
