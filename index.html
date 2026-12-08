@@ -1655,7 +1655,7 @@
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 <time :datetime="performanceAttribution?.generated_at || null" :title="performanceAttribution?.generated_at || ''">{{ riskTaipeiTime(performanceAttribution?.generated_at) }}</time></div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
                         <details id="monte-carlo-research-v249" class="production-diagnostic policy-console mc-dashboard">
-<summary class="research-module-head"><span class="research-module-name">蒙地卡羅風險研究<small>Monte Carlo · {{ performanceAttribution?.monte_carlo_research?.version || 'MC 2.5.6' }} · RESEARCH_ONLY</small></span><span class="research-state">{{ performanceAttribution?.monte_carlo_research?.status || '待更新報告' }}</span></summary>
+<summary class="research-module-head"><span class="research-module-name">蒙地卡羅風險研究<small>Monte Carlo · {{ performanceAttribution?.monte_carlo_research?.version || 'MC 2.5.11' }} · RESEARCH_ONLY</small></span><span class="research-state">{{ performanceAttribution?.monte_carlo_research?.status || '待更新報告' }}</span></summary>
 <div class="research-module-body mc-body" v-if="performanceAttribution?.monte_carlo_research?.research_only === true && performanceAttribution?.monte_carlo_research?.execution_permission === false">
 <template v-for="m in [performanceAttribution.monte_carlo_research]" :key="m.version">
 <p class="mc-note">固定持倉、TWD 報酬代理、零現金報酬。VaR / ES 為損失百分比，負值代表獲利分位。非正式 NAV 預測、非交易核准。</p>
@@ -1716,10 +1716,21 @@
 <h4>{{ lane.name==='FULL_CURRENT_WEIGHT_52' ? '完整持倉 · 52 週訓練' : '長歷史子組合 · 104 週訓練' }} <small>{{ lane.status }}</small></h4>
 <div class="mc-meta"><span>共同樣本 {{ lane.sample_weeks }} 週</span><span>{{ lane.asset_count }} 資產</span><span>保留權重 {{ (100*lane.invested_weight).toFixed(2) }}%</span><span>凍結排除權重 {{ (100*lane.frozen_weight).toFixed(2) }}%</span></div>
 <details v-if="lane.excluded_assets?.length" class="policy-history-item"><summary>固定排除資產（非出售或歷史選股）</summary><p class="mc-note">{{ lane.excluded_assets.join(' · ') }}</p></details>
+<div v-for="win in lane.windows" :key="'coverage-'+win.horizon_weeks" v-show="win.coverage_matrix" class="mc-section">
+<h4>{{ win.horizon_weeks }} 週 · 模型完成率矩陣</h4>
+<div class="mc-meta"><span>核心交集 {{ win.matched_origins ?? 0 }}/{{ win.planned_origins ?? 0 }}</span><span>擴充交集 {{ win.extended_comparison?.matched_origins ?? '—' }}/{{ win.planned_origins ?? 0 }}</span><span>靜態交集 {{ win.static_comparison?.matched_origins ?? '—' }}</span></div>
+<div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>模型</th><th>有效／計畫</th><th>完成率</th><th>失敗</th><th>失敗分類／次數</th><th>Hybrid 替代／全退化</th></tr></thead><tbody>
+<tr v-for="(rec,name) in win.coverage_matrix || {}" :key="name"><td>{{ name }}</td><td class="mc-num">{{ rec.valid }} / {{ win.planned_origins }}</td><td class="mc-num">{{ Number.isFinite(rec.completion) ? (100*rec.completion).toFixed(1)+'%' : '—' }}</td><td class="mc-num">{{ rec.failed }}</td><td>{{ Object.entries(rec.failure_reasons || {}).map(([k,v])=>k+': '+v).join(' · ') || '—' }}</td><td class="mc-num">{{ name.startsWith('HYBRID_') ? rec.hybrid_fallback_origins+' / '+rec.hybrid_degenerate_origins : '—' }}</td></tr>
+</tbody></table></div>
+<details v-for="(rec,name) in win.coverage_matrix || {}" :key="name" v-show="rec.marginal_failures?.length || rec.hybrid_fallback_reasons?.length || rec.factor_blockers?.length" class="policy-history-item">
+<summary>{{ name }} · 逐資產擬合／替代診斷</summary>
+<div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>類型</th><th>資產</th><th>原因</th><th>起點次數</th></tr></thead><tbody><template v-for="(rows,kind) in {'GARCH 失敗':rec.marginal_failures,'Hybrid 替代':rec.hybrid_fallback_reasons,'因子阻擋':rec.factor_blockers}" :key="kind"><tr v-for="a in rows || []" :key="kind+a.asset_id+a.reason"><td>{{ kind }}</td><td>{{ a.asset_id }}</td><td>{{ a.reason }}</td><td class="mc-num">{{ a.origins }}</td></tr></template></tbody></table></div>
+<p class="mc-note" v-if="Number.isFinite(rec.mean_fallback_weight_on_fallback_origins)">發生替代的起點平均替代權重 {{ (100*rec.mean_fallback_weight_on_fallback_origins).toFixed(2) }}%。全退化不計為獨立 Hybrid 成功。</p>
+</details></div>
 <details v-for="win in lane.windows" :key="win.horizon_weeks" class="policy-history-item">
-<summary>{{ win.horizon_weeks }} 週預測 · {{ win.matched_origins ?? 0 }}/{{ win.planned_origins ?? 0 }} 共同比較起點 · {{ win.status }}</summary>
+<summary>{{ win.horizon_weeks }} 週預測 · {{ win.matched_origins ?? 0 }}/{{ win.planned_origins ?? 0 }} 核心共同比較起點 · {{ win.status }}</summary>
 <div class="mc-meta"><span>訓練 {{ win.train_weeks }} 週</span><span>步長 {{ win.stride_weeks ?? '—' }} 週</span><span>{{ win.n_sims ?? '—' }} 路徑／模型／起點</span><span>{{ win.matched_status || win.reason || '—' }}</span></div>
-<template v-for="(comparison,groupName) in { '全候選模型交集':win, '靜態模型與 HS 交集（動態模型失敗時獨立比較）':win.static_comparison }" :key="groupName">
+<template v-for="(comparison,groupName) in { '核心模型交集':win, '靜態模型與 HS 交集（動態模型失敗時獨立比較）':win.static_comparison, '核心及擴充模型交集':win.extended_comparison, ...(win.auxiliary_vs_hs || {}) }" :key="groupName">
 <div v-if="comparison?.models">
 <h4 class="mc-backtest-heading">{{ groupName }} <small>{{ comparison.matched_origins }} 筆 · {{ comparison.matched_status }}</small></h4>
 <details v-for="level in ['0.95','0.975','0.99']" :key="level" :open="level==='0.95'" class="policy-history-item">
@@ -1740,6 +1751,7 @@
 <td class="mc-num" v-for="level in ['0.95','0.975','0.99']" :key="level">{{ Number.isFinite(f.forecasts?.[name]?.[level]?.var) ? (100*f.forecasts[name][level].var).toFixed(2)+'% / '+(100*f.forecasts[name][level].es).toFixed(2)+'%' : '—' }}</td></tr></template>
 </tbody></table></div></details>
 </details></div>
+<p class="mc-note">擴充模型最多使用起點之前 104 週資料，相關矩陣仍使用核心訓練窗口；52 週組的資訊集不同，不能當成完全等資訊集比較。個別擴充模型與 HS 的配對分數只在該配對交集有效，不可跨配對排名。</p>
 <p class="mc-note">尚未納入回測：{{ m.backtesting.deferred_models?.join(' · ') || '—' }}。目前權重的情境回測不可直接推廣到實際歷史投組；模型收斂與不確定性另於 MC 2.6 研究。</p>
 </div>
 </template></div><p v-else class="mc-note">請手動執行 Update Private Performance Attribution 並啟用 monte_carlo_research；未授權或舊報告不顯示結果。</p>

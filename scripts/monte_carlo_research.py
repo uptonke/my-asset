@@ -72,19 +72,44 @@ def ewma_filter(y):
     return (z-z.mean(axis=0))/scale, v
 
 
+FIT_CODES=frozenset(("NONFINITE_PARAMETERS","UNSTABLE_LOG_VARIANCE","INVALID_VARIANCE_PARAMETERS",
+    "NONSTATIONARY_VARIANCE","UNDEFINED_STUDENT_VARIANCE","ZERO_TRAINING_MOMENT",
+    "NOT_CONVERGED","INVALID_LIKELIHOOD","INVALID_VARIANCE","INVALID_GARCH_PATH_PARAMETERS"))
+
+
+def fit_failure_code(exc):
+    return str(exc) if str(exc) in FIT_CODES else (
+        "NUMERICAL_FIT_ERROR" if isinstance(exc,(ArithmeticError,np.linalg.LinAlgError)) else
+        "GARCH_FIT_EXCEPTION")
+
+
+class GarchFitFailure(ValueError):
+    def __init__(self, failures):
+        super().__init__("GARCH_MARGINAL_FIT_FAILED")
+        self.failures=failures
+
+
 def garch_fit(y, name):
-    # Reuse existing research fitter, explicitly passing centered log returns in pp.
+    # Diagnose all marginals, without relaxing the original estimator or substituting.
     from econometrics_volatility import fit_candidate
     v, omega, a, b, nu = [], [], [], [], []
-    for col in y.T:
-        first, diag = fit_candidate(col*100, name)
-        p = diag["parameters_normalized"]
-        v.append(first/10000)
-        omega.append(p["omega"]*(diag["training_rms_pp"]/100)**2)
-        a.append(p["alpha[1]"])
-        b.append(p["beta[1]"])
-        nu.append(p.get("nu", 0.))
+    failures=[]
+    for i,col in enumerate(y.T):
+        try:
+            first, diag = fit_candidate(col*100, name)
+            p = diag["parameters_normalized"]
+            values=(first/10000,p["omega"]*(diag["training_rms_pp"]/100)**2,
+                    p["alpha[1]"],p["beta[1]"],p.get("nu",0.))
+            vv,oo,aa,bb,nn=values
+            if (not np.isfinite(values).all() or vv<=0 or oo<=0 or aa<0 or bb<0 or
+                    aa+bb>=1 or (name=="GARCH_T" and nn<=2)):
+                raise ValueError("INVALID_GARCH_PATH_PARAMETERS")
+            for dest,value in zip((v,omega,a,b,nu),values):dest.append(value)
+        except (ValueError,KeyError,TypeError,ArithmeticError,RuntimeError,np.linalg.LinAlgError) as exc:
+            failures.append({"asset_index":i,"reason":fit_failure_code(exc)})
+    if failures:raise GarchFitFailure(failures)
     return tuple(np.asarray(z, dtype=float) for z in (v, omega, a, b, nu))
+
 
 
 def risk_metrics(terminal, drawdown):
@@ -202,8 +227,13 @@ def simulate(dates, returns, weights, as_of, *, models=MODELS, horizon=13,
             output["models"][name]={"status":"RESEARCH_ONLY",**risk_metrics(wealth-1,dd)}
             if name=="JUMP_STRESS":
                 output["models"][name]["jump_policy_annual_log_units"]=j.tolist()
+        except GarchFitFailure as exc:
+            output["models"][name]={"status":"UNAVAILABLE","reason":"GARCH_MARGINAL_FIT_FAILED",
+                                    "marginal_failures":exc.failures}
         except (ValueError,ArithmeticError,ImportError,np.linalg.LinAlgError) as exc:
-            output["models"][name]={"status":"UNAVAILABLE","reason":str(exc)[:200]}
+            reason=("LINEAR_ALGEBRA_ERROR" if isinstance(exc,np.linalg.LinAlgError) else
+                    "NUMERICAL_PATH_ERROR" if isinstance(exc,ArithmeticError) else str(exc)[:200])
+            output["models"][name]={"status":"UNAVAILABLE","reason":reason}
     output["status"]="RESEARCH_ONLY" if all(m["status"]=="RESEARCH_ONLY" for m in output["models"].values()) else "PARTIAL_RESEARCH"
     return output
 

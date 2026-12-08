@@ -12,7 +12,7 @@ import numpy as np
 import monte_carlo_research as mc
 
 CASH="__TWD_CASH__"
-VERSION="MC 2.5.6"
+VERSION="MC 2.5.11"
 
 # Only fixed operational categories, never raw exceptions or report values.
 PUBLIC_CODES=frozenset({
@@ -222,7 +222,7 @@ def build(parent,detail,*,n_sims=20000,horizon=13,seed=42,backtesting=False):
                 from monte_carlo_backtest import build as build_backtest
                 out["backtesting"]=build_backtest(panel,inputs,legacy_policy)
             except Exception:
-                out["backtesting"]={"version":"MC 2.5.6","status":"BLOCKED","research_only":True,
+                out["backtesting"]={"version":"MC 2.5.11","status":"BLOCKED","research_only":True,
                     "execution_permission":False,"reason":"BACKTEST_BUILD_FAILED"}
 
         if selected is None:

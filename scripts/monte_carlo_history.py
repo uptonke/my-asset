@@ -228,14 +228,17 @@ def conditional_covariance_research(panel,inputs,horizon,n_sims,seed):
             item={"asset_id":a["asset_id"],"marginal_weeks":len(own),"ewma_variance":v}
             for n in hybrids:
                 vv=None
+                failure=None
                 if len(own)>=104:
                     try:
                         f,_=fit_candidate(z,"GARCH_"+n)
                         if positive(f):vv=f/10000
-                    except Exception:pass
+                        else:failure="INVALID_VARIANCE"
+                    except Exception as exc:failure=mc.fit_failure_code(exc)
                 if vv is None:
                     fallback[n].append(a["asset_id"]);vv=v
                     item[n]="EWMA_SHORT_HISTORY" if len(own)<104 else "EWMA_FIT_FAILED"
+                    item[n+"_reason"]="INSUFFICIENT_MARGINAL_HISTORY" if len(own)<104 else failure or "GARCH_FIT_EXCEPTION"
                 else:item[n]="GARCH"
                 hybrids[n].append(vv)
             result["marginal_evidence"].append(item)
