@@ -23,13 +23,15 @@ def inspect(source: str, bundle: str) -> dict:
         raise ValueError("Unexpected model pipeline shape")
     prompt_start = cro.find("const promptText = `")
     prompt_end = cro.find("[INPUT_DATA]", prompt_start + 1)
+    system = re.search(r"const systemInstruction=(\"[^\n]*\");", cro)
+    system_chars = len(json.loads(system.group(1))) if system else 0
     if prompt_start < 0 or prompt_end <= prompt_start:
         raise ValueError("Prompt boundaries changed; update audit explicitly")
     return {
         "scope": "STATIC_SOURCE_ONLY",
         "source_bundle_equal": source == bundle,
         "configured_model_count": len(models),
-        "fixed_prompt_characters": len(cro[prompt_start + len("const promptText = `"):prompt_end]),
+        "fixed_prompt_characters": len(cro[prompt_start + len("const promptText = `"):prompt_end]) + system_chars,
         "separate_system_instruction_marker": "const systemInstruction=" in cro,
         "grounded_selection_marker": "croGroundedResult(" in cro,
         "browser_key_storage_marker": "localStorage.setItem('GEMINI_API_KEY'" in cro,

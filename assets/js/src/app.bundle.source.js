@@ -288,25 +288,27 @@ function croRender(f,p,ids){
         (has('XRAY_STATUS')?list(['XRAY_SUPPORTED','XRAY_MAPPED','XRAY_COVERAGE'])+'；'+details.join('；')+'。'+['XRAY_MISSING','XRAY_STALE','XRAY_NONOFF'].filter(has).map(id=>metric(id,0)).join('；')+'。穿透只涵蓋已映射部位，不外推缺漏。':'ETF 穿透狀態未核可用，不能直接量化成分股重疊。')+' PCA 為價格變異／共變異結構，並非持股重疊。';
     const b=p.regime_rebalance_monitor||{}, rows=Array.isArray(b.rebalance_alerts_with_direction)?b.rebalance_alerts_with_direction:[];
     const counts={TRIM:0,ADD:0,BLOCK:0},labels=[];
+    let trimSum=0,addSum=0;
     let consistent=rows.length<=20&&has('REB_TRIM')&&has('REB_ADD')&&has('REB_BLOCK');
     const seen=new Set();
     for(const row of rows){
         const name=ticker(row?.ticker),amount=croNumber(row?.planned_trade_pct,'pp');
         const drift=croNumber(row?.signed_drift_pp,'pp');
+        const current=croNumber(row?.current_weight_pct,'%'),target=croNumber(row?.target_weight_pct,'%'),post=croNumber(row?.post_trade_weight_pct,'%');
         if(!name||seen.has(name)){consistent=false;continue;}
         seen.add(name);
         if(row.execution_status==='BLOCKED_BY_CRO'&&row.direction==='ADD'){counts.BLOCK++;labels.push(name+' 候補加碼（受限制）');continue;}
-        if(row.execution_status!=='ACTIONABLE'||amount===null||drift===null){consistent=false;continue;}
-        if(row.direction==='TRIM'&&amount<0){counts.TRIM++;labels.push(name+' 減碼 '+Math.abs(amount).toFixed(2)+' pp');}
-        else if(row.direction==='ADD'&&amount>0){counts.ADD++;labels.push(name+' 加碼 '+amount.toFixed(2)+' pp');}
+        if(row.execution_status!=='ACTIONABLE'||[amount,drift,current,target,post].some(v=>v===null)||Math.abs((post-current)-amount)>.02||Math.abs((current-target)-drift)>.02){consistent=false;continue;}
+        if(row.direction==='TRIM'&&amount<0){counts.TRIM++;trimSum-=amount;labels.push(name+' 減碼 '+Math.abs(amount).toFixed(2)+' pp');}
+        else if(row.direction==='ADD'&&amount>0){counts.ADD++;addSum+=amount;labels.push(name+' 加碼 '+amount.toFixed(2)+' pp');}
         else consistent=false;
     }
-    consistent=consistent&&counts.TRIM===value('REB_TRIM')&&counts.ADD===value('REB_ADD')&&counts.BLOCK===value('REB_BLOCK');
+    consistent=consistent&&counts.TRIM===value('REB_TRIM')&&counts.ADD===value('REB_ADD')&&counts.BLOCK===value('REB_BLOCK')&&has('REB_TOTAL_TRIM')&&has('REB_TOTAL_ADD')&&Math.abs(trimSum-value('REB_TOTAL_TRIM'))<=.02&&Math.abs(addSum-value('REB_TOTAL_ADD'))<=.02;
     // A buffer-blocked risk buy is not permitted merely because it appears in a candidate list.
     lines.REBALANCE='[再平衡監控] '+(consistent?list(['REB_TRIM','REB_ADD','REB_BLOCK'],0)+'。'+(labels.length?labels.join('；')+'。':'沒有列出候選。'):'候選明細與計數無法完整核對（可能受截斷），不列個別交易方向或金額。')+
         ' '+list(['REB_TOTAL_TRIM','REB_TOTAL_ADD','REB_THRESHOLD'])+'。'+(value('REB_FLOOR')==='DISABLED_ZERO_FLOOR'?'硬緩衝下限未啟用。':list(['REB_BUFFER','REB_CURRENT'])+'。')+
         (value('REB_BLOCKING')==='YES'?'風險資產加碼受緩衝限制。':'')+
-        (value('REB_SELF')===true&&value('REB_COMPLETE')===true&&has('REB_CASH')&&Math.abs(value('REB_CASH'))<=.05?'計畫在自融資容差內，目標現金接近零；不代表實際成交。':'')+
+        (consistent&&value('REB_SELF')===true&&value('REB_COMPLETE')===true&&has('REB_CASH')&&Math.abs(value('REB_CASH'))<=.05?'計畫在自融資容差內，目標現金接近零；不代表實際成交。':'')+
         '以上為研究候選與權重變動（pp），不代表交易資格或人工核准。';
     function inference(id,lo,hi,ref){
         if(!has(id))return f[id].label+'未提供有效觀測';
@@ -674,9 +676,9 @@ ${JSON.stringify({contract:CRO_CONTRACT,candidates})}
                 if(controller.signal.aborted)throw new CroError('CANCELLED');
                 // Persistence begins only after the local inputs and session have been rechecked.
                 // Cancellation is disabled during write/readback because server outcome may be uncertain.
+                const parsedInsight=croGroundedResult(result.text,registry,payload);
                 croSaving.value=true;
                 const stamp=new Date().toISOString();
-                const parsedInsight=croGroundedResult(result.text,registry,payload);
                 await croVerifySave({
                     lines:parsedInsight,stamp,signal:controller.signal,
                     write:signal=>supabase.from('portfolio_db').update({
