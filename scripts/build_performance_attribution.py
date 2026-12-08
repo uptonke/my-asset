@@ -9,6 +9,7 @@ import uuid
 import hashlib
 import time
 import re
+import subprocess
 import traceback
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -842,9 +843,14 @@ def main():
     with publish_stage("SERIALIZE_REPORT"):
         report_id=str(uuid.uuid4())
         report['report_id']=report_id
-        commit_sha=os.environ.get('GITHUB_SHA','')
-        if re.fullmatch(r'[0-9a-fA-F]{40}',commit_sha):
-            report['commit_sha']=commit_sha.lower()
+        # Report the checked-out revision, not a guessed branch tip.
+        try:
+            commit_sha=subprocess.check_output(["git","rev-parse","HEAD"],cwd=Path(__file__).resolve().parent.parent,text=True,timeout=5).strip()
+        except (OSError,subprocess.SubprocessError):
+            commit_sha=""
+        expected_sha=os.environ.get("GITHUB_SHA","").strip()
+        if re.fullmatch(r"[0-9a-fA-F]{40}",commit_sha) and (not expected_sha or expected_sha.lower()==commit_sha.lower()):
+            report["commit_sha"]=commit_sha.lower()
         summary,detail,parts=prepare_chunked_report(report,report_id)
         for label,obj in (("FULL",report),("SUMMARY",summary),("DETAIL",detail)):
             encoded=json.dumps(obj,allow_nan=False,ensure_ascii=False,separators=(",",":")).encode("utf-8")
