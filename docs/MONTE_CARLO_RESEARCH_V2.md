@@ -274,3 +274,60 @@ Show blockers near the top, prioritize blocked factor rows, collapse eligible
 rows, show direct verification and endpoint evidence. No SQL changes. Refresh
 private report with monte_carlo_research=true after CI and merge; actual
 browser layout and direct factor eligibility still require private acceptance.
+
+
+## MC 2.5.1–2.5.6 — retrospective VaR/ES walk-forward research
+
+Two predeclared research lanes use the selected validated history panel only.
+Full current holdings: fixed 52-week rolling window; Normal Sample, Normal
+Shrink, Student-t Shrink, Jump Stress and Historical Simulation. Long-history
+cohort: retain only current holdings with >=104 contiguous weeks ending at
+the current endpoint; original weights unchanged, excluded exposure frozen at
+zero return, not reinvested. Fixed 104-week rolling window; all seven core MC
+models plus Historical Simulation. The current cohort and weights are known
+ex post. Historical provider vintage and investable universe are uncertified:
+this is a retrospective scenario with chronological estimation, not realized
+portfolio returns, a PIT backtest or a genuinely archived forward forecast.
+
+Each origin fits only its trailing training window, tests subsequent complete
+1- or 13-week fixed-weight portfolio compounded return. Stride equals horizon
+so realized targets do not overlap within a lane. Start at earliest eligible
+origin, cap at 104 most recent scheduled origins per horizon before examining
+results. 5,000 paths per model/origin, deterministic origin seeds 25100+index,
+same existing MC parameters, no missing-target filling. Historical Simulation
+uses all contiguous overlapping compounded training blocks, not extrapolated
+tails; effective training tail mass can be less than one. No simulated path
+increases realized out-of-sample sample size. Factor and frozen Hybrid
+conditional covariance are deferred from this backtest: they require their
+own train-only panel/parameter adapters. Current scenario outputs unchanged.
+
+Coverage: strict realized loss > predicted VaR. Exact two-sided binomial p
+assumes iid hits; Kupiec LR calculated but asymptotic p withheld unless both
+expected outcome counts >=5. Christoffersen independence uses adjacent hits
+only when all planned origins for the model are present, with all four
+expected transition counts >=5; conditional coverage LR sum only when both
+asymptotic tests available. No bridge over failed origins. Nonoverlap alone
+does not establish independence. Do not infer model validity from a large p
+value, especially when expected exceptions are small.
+
+Pinball score for upper-loss quantiles; FZ0 joint loss score =
+max(loss-VaR,0)/((1-confidence)*ES) + VaR/ES + log(ES)-1, requiring ES>0.
+Score averages compare only intersections of valid origins across every
+requested model in the window. If any ES is nonpositive or joint score
+invalid, withhold FZ0 on that comparison; pinball remains separate. A
+predeclared static+HS intersection for the 104-week lane is shown separately
+so a dynamic fit failure cannot erase all descriptive evidence. No model
+ranking, significance claim or winner. The 26-origin descriptive flag is
+an engineering display threshold, not a statistical power certification.
+Individual-model hit counts use own valid origins, not the matched score
+subset. Model failure counts and fold forecasts remain private.
+
+MC 2.5.6 displays results, confidence-level tables, sample counts, withheld
+inference and per-origin forecasts in the authenticated existing parent
+report. The opt-in Update Private Performance Attribution workflow
+(monte_carlo_research=true) includes backtesting; standalone read-only
+acceptance remains lightweight by default (local --backtesting optional).
+New computation may increase run time and payload; actual run and browser
+validation pending. A blocked backtest does not change existing MC
+eligibility or prevent attribution publication. No SQL, production
+forecast permission, trading authority or optimizer promotion.
