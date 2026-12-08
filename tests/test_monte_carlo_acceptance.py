@@ -1,0 +1,93 @@
+import sys
+from pathlib import Path
+from datetime import date,timedelta
+import unittest
+from unittest.mock import patch
+
+import numpy as np
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
+import monte_carlo_research as mc
+import monte_carlo_acceptance as gate
+
+
+class AcceptanceTests(unittest.TestCase):
+    def fixture(self):
+        dates=[str(date(2022,1,1)+timedelta(days=7*i)) for i in range(156)]
+        r=np.random.default_rng(42).normal(.001,.02,(156,2))
+        assets=[{"asset_id":"asset:"+t+":TWD","ticker":t,"kind":"asset",
+                 "identity_status":"VERIFIED_PROVIDER_ID","currency":"TWD"} for t in ("A","B")]
+        panel={"timestamps":dates,"observed_at":"2025-01-01T00:00:00Z",
+               "assets":assets,"columns":["asset_id","timestamp","twd_total_return_proxy"],
+               "rows":[[a["asset_id"],d,float(r[i,j])] for i,d in enumerate(dates) for j,a in enumerate(assets)]}
+        holdings=[{"ticker":t,"currency":"TWD","bucket":"taiwan_equity","weight":w,
+                   "market_value_twd":w*100} for t,w in zip(("A","B",gate.CASH),(.5,.4,.1))]
+        ex={"as_of":dates[-1],"basis":"RECONSTRUCTED_LEDGER","holdings":holdings,
+            "model_nav_twd":100.,"nav_gap_pct":0.,"warnings":[]}
+        parent={"execution_permission":False,"nav_as_of":dates[-1],"generated_at":"2025-01-01T00:00:00Z",
+                "portfolio_risk":{"exposure":ex}}
+        detail={"research_only":True,"execution_permission":False,"status":"RESEARCH_ONLY","panel":panel}
+        return parent,detail
+
+    @patch("econometrics_panel.validate_panel")
+    def test_panel_alignment_and_no_drop(self,validator):
+        p,d=self.fixture()
+        dates,r,w,*_=gate.panel_inputs(p,d)
+        self.assertEqual(r.shape,(156,2))
+        self.assertEqual(w,[.5,.4])
+        self.assertEqual(dates[-1],p["nav_as_of"])
+        d["panel"]["rows"][-1][-1]=None
+        with self.assertRaisesRegex(gate.Blocked,"INSUFFICIENT_COMMON_HISTORY"):
+            gate.panel_inputs(p,d)
+
+    @patch("econometrics_panel.validate_panel")
+    def test_date_identity_weight_gates(self,validator):
+        p,d=self.fixture()
+        p["nav_as_of"]="2025-01-01"
+        with self.assertRaisesRegex(gate.Blocked,"DATE_MISMATCH"):
+            gate.panel_inputs(p,d)
+        p,d=self.fixture()
+        d["panel"]["assets"][0]["currency"]="USD"
+        with self.assertRaisesRegex(gate.Blocked,"CURRENCY"):
+            gate.panel_inputs(p,d)
+        p,d=self.fixture()
+        p["portfolio_risk"]["exposure"]["holdings"][0]["weight"]=.7
+        with self.assertRaisesRegex(gate.Blocked,"WEIGHT_SUM"):
+            gate.panel_inputs(p,d)
+
+    def test_clipping_paired_and_no_survivor_bias(self):
+        r=np.random.default_rng(12).normal(0,.03,(156,1))
+        a=gate.clipping_audit(r,np.array([1.]),[[0.,0.,0.]],4,2000,42)
+        self.assertEqual(a["clipped_tail"],a["unclipped_tail"])
+        self.assertEqual(a["clipped_lower_steps"],0)
+        b=gate.clipping_audit(r,np.array([1.]),[[52.,-2.,0.]],4,2000,42)
+        self.assertGreater(b["nonpositive_gross_steps"],0)
+        self.assertIsNone(b["unclipped_tail"])
+
+    def test_real_garch_fits_and_paths(self):
+        rng=np.random.default_rng(42)
+        n=1600
+        y=np.zeros(n);v=.0004
+        for i in range(n):
+            y[i]=np.sqrt(v)*rng.standard_t(7)*np.sqrt(5/7)
+            v=.00002+.13*y[i]**2+.82*v
+        dates=[str(date(1990,1,6)+timedelta(days=7*i)) for i in range(n)]
+        out=mc.simulate(dates,np.expm1(y[:,None]),[.9],dates[-1],
+                        models=("GARCH_NORMAL","GARCH_T"),n_sims=1000,horizon=4)
+        for name,m in out["models"].items():
+            self.assertEqual(m["status"],"RESEARCH_ONLY",(name,m))
+            self.assertGreaterEqual(m["tail"]["0.95"]["es_loss"],m["tail"]["0.95"]["var_loss"])
+
+    @patch("econometrics_panel.validate_panel")
+    @patch.object(mc,"garch_fit")
+    def test_all_models_pipeline(self,fit,validator):
+        fit.return_value=(np.array([.0004,.0004]),np.array([.00002,.00002]),
+                          np.array([.08,.08]),np.array([.87,.87]),np.array([6.,8.]))
+        p,d=self.fixture()
+        out=gate.build(p,d,n_sims=1000,horizon=4)
+        self.assertEqual(out["status"],"RESEARCH_ONLY")
+        self.assertEqual(set(out["simulation"]["models"]),set(mc.MODELS))
+        self.assertFalse(out["execution_permission"])
+
+
+if __name__=="__main__":
+    unittest.main()

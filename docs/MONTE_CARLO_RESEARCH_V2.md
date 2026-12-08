@@ -80,3 +80,47 @@ Tests:
   parameter uncertainty, resource profiling.
 - MC 2.7–3.0: DCC, tail dependence, regime switching and private CRO UI only
   after validation. No model promotion or automatic execution.
+
+## MC 2.4.1 Acceptance and private integration
+
+A dedicated workflow, Monte Carlo Research Acceptance, runs all MC unit
+tests on PR/push and supports manual dispatch on main. The private job is
+main-only and uses existing Supabase authentication to read the currently
+published parent and hash-verified chunked econometrics report; it does not
+write to Supabase, modify official outputs, or use secrets on PRs. It logs
+only MC_ACCEPTANCE_COMPLETE/INCOMPLETE and uploads no artifacts, including
+on failure. Detailed JSON can be written locally via the optional output
+argument (new file, mode 0600). Example in an authenticated local checkout:
+
+    PYTHONPATH=.:scripts python scripts/monte_carlo_acceptance.py --output /private/mc_acceptance.json
+
+The input is the existing latest-NAV exposure (not intraday holdings),
+including cash and original valuation basis; it is joined to verified
+provider identities and TWD total-return proxies from the current private
+panel. All active assets must have >=104 contiguous common weekly returns
+ending exactly on the exposure date. Do not shift dates, drop assets or
+renormalize. The source snapshot is checked for endpoint/count consistency
+and concurrent read changes, not independently certified against all
+historical ledger edits. Provider PIT and historical investable universe
+remain uncertified. The existing fixed shrinkage estimator still needs
+comparison to the separate fitted covariance research outputs.
+
+The paired clipping diagnostic uses the same simple-return portfolio proxy,
+weights, random draws and heuristic asset jump policy with/without the
+legacy weekly clipping rule. It counts lower/upper clips and nonpositive
+gross-return paths. If any unclipped path is economically invalid, its
+unclipped tail is withheld (no survivor bias). This is a sensitivity
+comparison, not a live production replay: currency/return basis, cash,
+portfolio weighting and historical source may differ from the original
+daily chaos_meta model. For the new log jump model, log(1+mean) and the
+delta-method log sigma are illustrative policy conversions, not exact
+moments or fitted parameters. Report elapsed wall time; no resource
+benchmark or per-model convergence claims.
+
+CI includes real GARCH Normal/t fitting on seeded synthetic GARCH data,
+panel adapter failure tests, clipping sensitivity and all-seven-model
+smoke testing. The adapter fixture mocks the existing full panel validator;
+the actual private path invokes it. Real-data acceptance is conditional
+on the current private sample and model fits; a blocked result does not
+authorize dropping positions or lowering history requirements. No OOS
+VaR/ES acceptance or production promotion is performed.
