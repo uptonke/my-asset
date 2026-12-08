@@ -8653,10 +8653,10 @@
                 <div class="text-[11px] text-gray-500">Quant Explanation · {{ typeof croInsight[0]==='string' && croInsight[0].startsWith('[AGENT ') ? croInsight[0].split('｜')[0].slice(1) : 'Legacy' }}</div>
             </div>
 
-            <p v-if="!['[AGENT 1.2.0｜證據式解讀｜僅供審查]','[AGENT 1.3.0｜證據式解讀｜僅供審查]','[AGENT 1.3.5｜證據式解讀｜僅供審查]','[AGENT 1.4.0｜證據式解讀｜僅供審查]','[AGENT 1.4.4｜證據式解讀｜僅供審查]','[AGENT 1.4.7｜證據式解讀｜僅供審查]'].includes(croInsight[0])" class="text-xs text-amber-300 px-4 pt-3">舊版自由文字：未經新版證據契約驗證，僅供回顧。</p>
+            <p v-if="!['[AGENT 1.2.0｜證據式解讀｜僅供審查]','[AGENT 1.3.0｜證據式解讀｜僅供審查]','[AGENT 1.3.5｜證據式解讀｜僅供審查]','[AGENT 1.4.0｜證據式解讀｜僅供審查]','[AGENT 1.4.4｜證據式解讀｜僅供審查]','[AGENT 1.4.7｜證據式解讀｜僅供審查]','[AGENT 1.5.3｜證據式解讀｜僅供審查]'].includes(croInsight[0])" class="text-xs text-amber-300 px-4 pt-3">舊版自由文字：未經新版證據契約驗證，僅供回顧。</p>
             <p v-else class="text-xs text-gray-400 px-4 pt-3">規則或模型只排序證據；數值、名稱與限制由程式呈現。以下為生成當時快照，非交易核准。</p>
             <ul class="p-4 md:p-5 space-y-3">
-                <li v-for="(insight, idx) in (Array.isArray(croInsight) && ['[AGENT 1.2.0｜證據式解讀｜僅供審查]','[AGENT 1.3.0｜證據式解讀｜僅供審查]','[AGENT 1.3.5｜證據式解讀｜僅供審查]','[AGENT 1.4.0｜證據式解讀｜僅供審查]','[AGENT 1.4.4｜證據式解讀｜僅供審查]','[AGENT 1.4.7｜證據式解讀｜僅供審查]'].includes(croInsight[0]) ? croInsight.slice(1) : croInsight)"
+                <li v-for="(insight, idx) in (Array.isArray(croInsight) && ['[AGENT 1.2.0｜證據式解讀｜僅供審查]','[AGENT 1.3.0｜證據式解讀｜僅供審查]','[AGENT 1.3.5｜證據式解讀｜僅供審查]','[AGENT 1.4.0｜證據式解讀｜僅供審查]','[AGENT 1.4.4｜證據式解讀｜僅供審查]','[AGENT 1.4.7｜證據式解讀｜僅供審查]','[AGENT 1.5.3｜證據式解讀｜僅供審查]'].includes(croInsight[0]) ? croInsight.slice(1) : croInsight)"
                     :key="idx"
                     class="flex items-start gap-3 text-sm rounded-xl border border-white/8 bg-white/[0.025] px-4 py-3 hover:bg-white/[0.04] transition-colors">
                     <div class="mt-0.5 w-7 h-7 rounded-full bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0">
@@ -9356,7 +9356,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent153"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
