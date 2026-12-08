@@ -1,0 +1,24 @@
+name: CRO Sharpe HAC Research
+on:
+  pull_request:
+    paths:
+      - 'scripts/cro_sharpe_hac_v150.mjs'
+      - 'tests/test_cro_sharpe_hac_v150.mjs'
+      - '.github/workflows/cro-sharpe-hac-research.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/cro_sharpe_hac_v150.mjs'
+      - 'tests/test_cro_sharpe_hac_v150.mjs'
+      - '.github/workflows/cro-sharpe-hac-research.yml'
+permissions:
+  contents: read
+jobs:
+  research-only:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/test_cro_sharpe_hac_v150.mjs
