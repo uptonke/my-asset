@@ -231,7 +231,9 @@ def simulate(dates, returns, weights, as_of, *, models=MODELS, horizon=13,
             output["models"][name]={"status":"UNAVAILABLE","reason":"GARCH_MARGINAL_FIT_FAILED",
                                     "marginal_failures":exc.failures}
         except (ValueError,ArithmeticError,ImportError,np.linalg.LinAlgError) as exc:
-            output["models"][name]={"status":"UNAVAILABLE","reason":str(exc)[:200]}
+            reason=("LINEAR_ALGEBRA_ERROR" if isinstance(exc,np.linalg.LinAlgError) else
+                    "NUMERICAL_PATH_ERROR" if isinstance(exc,ArithmeticError) else str(exc)[:200])
+            output["models"][name]={"status":"UNAVAILABLE","reason":reason}
     output["status"]="RESEARCH_ONLY" if all(m["status"]=="RESEARCH_ONLY" for m in output["models"].values()) else "PARTIAL_RESEARCH"
     return output
 
