@@ -111,7 +111,14 @@ assert.doesNotMatch(body.contents[0].parts[0].text,/etf_lookthrough_note|trade_r
 const production=source.slice(source.indexOf('async function generateQuantInsight()'),source.indexOf('function generateAutoViews()'));
 assert.ok(production.indexOf('ids=croValidateSelection(JSON.stringify({contract:CRO_CONTRACT,focus_ids:ids}),candidates)')<production.indexOf('await croVerifySave('));
 assert.ok(production.indexOf('croV130Render(registry,payload,ids,context,mode,telemetry,ranking,compression)')<production.indexOf('await croVerifySave('));
-assert.match(production,/systemInstruction,responseSchema/);
+// The trusted prompt/schema now originate on the server, not in the browser.
+assert.match(production,/await croProxyCall\(/);
+assert.match(production,/rows:croCompact\(candidates\)\.rows/);
+assert.doesNotMatch(production,/await croRequest\(|apiKey=prompt\(/);
+const proxySource=fs.readFileSync('supabase/functions/agent-gemini-v1805/proxy.mjs','utf8');
+assert.match(proxySource,/systemInstruction:\{parts:/);
+assert.match(proxySource,/responseSchema:\{type:'OBJECT',properties,required:Object\.keys\(properties\)\}/);
+assert.match(proxySource,/enum:body\.rows\.map\(r=>r\[0\]\)/);
 assert.doesNotMatch(production,/JSON\.stringify\(payload,\s*null,\s*2\)/);
 assert.doesNotMatch(production,/parsedInsight=result\.lines/);
 console.log('CRO grounded contract: numeric types, fixed semantics, 10 invalid selections, horizon/CI/EVT/weight cases, injection isolation and mock provider-to-persistence gate passed');
