@@ -13,6 +13,7 @@ if(!process.env.UI_ROOT)assert.ok(hasEcon,'Candidate must contain ECON workspace
 const hasCloseout=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="audt-closeout"');
 const hasCompactAudit=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('audt-compact-kpis');
 const hasNavPolish=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('class="nav-change-mobile"');
+const hasNavCloseout=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('UI v4.7.9.8</span>');
 const origin='http://localhost:4173';
 const report={version:'v1.0',financial_econometrics:{version:'1.6.10',storage:'SPLIT_V1',report_id:'synthetic-econ',status:'RESEARCH_ONLY'},nav_as_of:'2026-01-10',generated_at:'2026-01-10T12:30:00Z',
  pnl:{'1W':{status:'RESEARCH_ONLY',start:'2026-01-03',end:'2026-01-10',dietz_return_pct:2.5,actual_pnl_twd:250,external_flow_twd:0,unexplained_twd:0,rows:[]},'1M':{status:'RESEARCH_ONLY',dietz_return_pct:-1.25,actual_pnl_twd:-125,rows:[]}},
@@ -27,7 +28,11 @@ const navFixture={status:'PARTIAL',start:'2026-01-03',end:'2026-01-10',target_st
  components_twd:{unexplained_twd:25,fx_twd:1.25,price_twd:-276.20,interaction_twd:-0.05,net_external_flow_twd:0,execution_vs_close_twd:0,unallocated_asset_pnl_twd:0,recorded_other_cashflow_twd:0},
  security_rows:[{ticker:'TEST',bucket:'cash',pnl_twd:-275,status:'DECOMPOSED',price_twd:-276.20,fx_twd:1.25,interaction_twd:-0.05,execution_vs_close_twd:0}],
  bucket_pnl_twd:{cash:-275},cashflow_totals_twd:{},missing:[],identity_error_twd:0,residual_materiality_twd:10};
-report.nav_change_attribution={version:'v4.7.6',status:'PARTIAL',windows:{'1W':navFixture},custom_basis:'ADJACENT_OBSERVED_MONEY_SUM',custom_intervals:[navFixture]};
+const residualDustFixture={...navFixture,status:'RESEARCH_ONLY',
+ components_twd:{...navFixture.components_twd,price_twd:-251.1999999999,unexplained_twd:-1e-10},
+ security_rows:[{...navFixture.security_rows[0],price_twd:-251.1999999999,pnl_twd:-249.9999999999}],
+ bucket_pnl_twd:{cash:-249.9999999999}};
+report.nav_change_attribution={version:'v4.7.6',status:'PARTIAL',windows:{'1W':navFixture,'LATEST':residualDustFixture},custom_basis:'ADJACENT_OBSERVED_MONEY_SUM',custom_intervals:[navFixture]};
 const seed={ledger_data:[],history_data:[],stock_meta:{},settings:{exchangeRate:32.5,liquidityBufferRatio:0,sheetUrl:''},performance_attribution:report};
 const vendor=[
  ['vue@3/','vue/dist/vue.global.prod.js'],['npm/chart.js','chart.js/dist/chart.umd.js'],
@@ -69,7 +74,8 @@ try{
   await page.locator('#terminal-fx').waitFor({state:'visible'});
   await page.getByText('系統初始化中（Supabase 同步中）...',{exact:true}).waitFor({state:'hidden'});
   const uiVersion=await page.locator('.terminal-ui-version').innerText();
-  if(hasNavPolish)assert.equal(uiVersion,'UI v4.7.9');
+  if(hasNavCloseout)assert.equal(uiVersion,'UI v4.7.9.8');
+  else if(hasNavPolish)assert.equal(uiVersion,'UI v4.7.9');
   else assert.match(uiVersion,/^UI v4\.6\./);
   const nav=[['summary','#portfolio-overview','PORT'],['performance','#research-performance','PERF'],['risk-attribution','#research-risk','RISK'],['allocation-policy','#research-allocation','ALOC'],['decision-attribution','#research-decision','ATTR'],['governance','#research-quality','AUDT']];
   async function selectTab(tab,code){
@@ -98,6 +104,20 @@ try{
     const card=page.locator('.nav-change-overview');
     assert.equal(await card.evaluate(el=>el.previousElementSibling?.matches('.terminal-hero')),true);
     assert.match(await card.innerText(),/−250/);
+    if(hasNavCloseout){
+      const layout=await card.evaluate(el=>{
+        const hero=el.previousElementSibling,shortcuts=el.nextElementSibling,history=shortcuts?.nextElementSibling;
+        const box=n=>{const r=n.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height};};
+        const cards=[...el.querySelectorAll('.nav-change-overview-grid > .ws-card')].map(n=>{const c=getComputedStyle(n);return {border:c.borderTopWidth,style:c.borderTopStyle,background:c.backgroundColor,top:box(n).top};});
+        return {hero:box(hero),nav:box(el),shortcuts:box(shortcuts),history:box(history),cards};
+      });
+      assert.ok(layout.hero.height>0&&layout.hero.bottom<=layout.nav.top+1,label+' NAV must appear below hero '+JSON.stringify(layout));
+      assert.ok(layout.nav.bottom<=layout.shortcuts.top+1&&layout.shortcuts.bottom<=layout.history.top+1,label+' overview visual order');
+      assert.equal(layout.cards.length,2);
+      for(const c of layout.cards){assert.equal(c.border,'1px');assert.equal(c.style,'solid');assert.equal(c.background,'rgb(17, 27, 43)');}
+      if(label==='mobile')assert.ok(layout.cards[0].top<layout.cards[1].top,'mobile stacked attribution cards');
+      else assert.ok(Math.abs(layout.cards[0].top-layout.cards[1].top)<2,'desktop side-by-side attribution cards');
+    }
    }
    if(code==='PERF'){
     const period=page.locator('#perf-pnl-period');
@@ -120,6 +140,16 @@ try{
       assert.match(await panel.innerText(),/期間無帳載現金流/);
       assert.equal(await panel.locator('.nav-change-kpis .nav-change-down').count(),2);
       assert.equal(await page.locator('#perf-security-summary[open]').count(),0);
+      if(hasNavCloseout){
+        const residual=panel.locator('.nav-change-mini').filter({has:page.locator('span',{hasText:/^未解釋差額$/})});
+        assert.equal(await residual.locator('strong').innerText(),'+25');
+        await panel.locator('#nav-change-period').selectOption('LATEST');
+        assert.equal(await residual.locator('strong').innerText(),'0');
+        assert.equal(await panel.locator('.nav-change-step-track .nav-change-step-residual').count(),0);
+        assert.equal(await panel.locator('rect.nav-change-fill-residual').count(),0);
+        await panel.locator('#nav-change-period').selectOption('1W');
+        assert.equal(await residual.locator('strong').innerText(),'+25');
+      }
       await panel.locator('#nav-change-period').selectOption('CUSTOM');
       assert.equal(await panel.locator('#nav-change-start').inputValue(),'2026-01-03');
       assert.equal(await panel.locator('#nav-change-end').inputValue(),'2026-01-10');
