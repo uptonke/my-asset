@@ -141,6 +141,8 @@ def main():
         return
     for c in observed["candidates"]:
         c["risk"]=attach_proxy(row,c)
+        from cro_trade_risk_v1853 import attach_archived_risk
+        c["risk"]["archived_risk"]=attach_archived_risk(client,row,c,c["risk"])
     # Refuse if source changed while evidence was calculated.
     fresh=read_portfolio(client)
     if digest(fresh.get("ledger_data"))!=digest(row.get("ledger_data")) or digest(fresh.get("history_data"))!=digest(row.get("history_data")):

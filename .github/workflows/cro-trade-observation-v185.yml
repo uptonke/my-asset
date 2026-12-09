@@ -1,7 +1,7 @@
 name: CRO Trade Observation Research
 on:
   pull_request:
-    paths: ['scripts/cro_trade_detection_v185.py','tests/test_cro_trade_detection_v185.py','sql/cro_trade_observation_v185.sql','.github/workflows/cro-trade-observation-v185.yml']
+    paths: ['scripts/cro_trade_detection_v185.py','scripts/cro_trade_risk_v1853.py','tests/test_cro_trade_detection_v185.py','tests/test_cro_trade_risk_v1853.py','assets/js/app.bundle.js','assets/js/src/app.bundle.source.js','index.html','scripts/performance_portfolio_risk.py','scripts/monte_carlo_research.py','scripts/econometrics_vintage_archive.py','sql/cro_trade_observation_v185.sql','.github/workflows/cro-trade-observation-v185.yml']
   workflow_dispatch:
   schedule:
     - cron: '15 15 * * *'
@@ -20,7 +20,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m unittest discover -s tests -p test_cro_trade_detection_v185.py
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p 'test_cro_trade*v185*.py'
   observe:
     needs: offline
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.CRO_TRADE_DETECTION_ENABLED == 'true'
