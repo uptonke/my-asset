@@ -33,3 +33,50 @@
 #app.terminal-bbg #research-quality .audt-severity i {display:block;height:100%;background:#e8b763}
 @media(max-width:1000px){#app.terminal-bbg #research-quality .audt-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){#app.terminal-bbg #research-quality .audt-kpis {grid-template-columns:minmax(0,1fr)}}
+
+/* AUDT UI v4.9.18a — presentation only. */
+#app.terminal-bbg #research-quality .audt-closeout {gap:10px;scroll-margin-top:16px}
+#app.terminal-bbg #research-quality .audt-closeout-status {display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:9px 12px;border:1px solid #40516a;border-radius:7px;background:#111b2b}
+#app.terminal-bbg #research-quality .audt-closeout-kpis {grid-template-columns:repeat(3,minmax(0,1fr))}
+#app.terminal-bbg #research-quality .audt-kpi-code {font-size:13px;overflow-wrap:anywhere}
+#app.terminal-bbg #research-quality .audt-lanes {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+#app.terminal-bbg #research-quality .audt-panel {min-width:0;border:1px solid #40516a;background:#111b2b;border-radius:7px;padding:11px;scroll-margin-top:16px;overflow-wrap:anywhere}
+#app.terminal-bbg #research-quality .audt-panel>summary {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:5px;color:#e6edf7;font-size:14px;font-weight:600;cursor:pointer}
+#app.terminal-bbg #research-quality .audt-panel[open]>summary {padding-bottom:9px;margin-bottom:8px;border-bottom:1px solid #293548}
+#app.terminal-bbg #research-quality .audt-panel-state {font-size:10px;color:#b4c0d2;font-weight:400;overflow-wrap:anywhere;max-width:100%}
+#app.terminal-bbg #research-quality .audt-pair-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+#app.terminal-bbg #research-quality .audt-pair-metrics>div {min-width:0;padding:8px;border:1px solid #293548;border-radius:5px;background:#0f1829}
+#app.terminal-bbg #research-quality .audt-pair-metrics strong {display:block;font-size:17px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#app.terminal-bbg #research-quality .audt-inner {margin-top:8px;border-top:1px solid #293548;padding-top:7px;font-size:12px;min-width:0}
+#app.terminal-bbg #research-quality .audt-inner>summary {cursor:pointer;line-height:1.6}
+#app.terminal-bbg #research-quality .audt-panel small {display:block;overflow-wrap:anywhere}
+#app.terminal-bbg #research-quality .audt-note,#app.terminal-bbg #research-quality .audt-scenario {padding:8px;margin-top:8px;border-left:2px solid #64748b;font-size:12px;background:#0f1829}
+#app.terminal-bbg #research-quality .audt-mass {height:10px;display:flex;overflow:hidden;border-radius:4px;background:#293548;margin:6px 0}
+#app.terminal-bbg #research-quality .audt-mass i:nth-child(1){background:#73c8ff} #app.terminal-bbg #research-quality .audt-mass i:nth-child(2){background:#64748b} #app.terminal-bbg #research-quality .audt-mass i:nth-child(3){background:#e8b763}
+#app.terminal-bbg #research-quality .audt-check-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:7px 0}
+#app.terminal-bbg #research-quality .audt-check-grid>div {display:flex;justify-content:space-between;gap:5px;padding:5px 7px;border:1px solid #293548;border-radius:4px;font-size:11px;min-width:0}
+#app.terminal-bbg #research-quality .audt-remediation-summary {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#app.terminal-bbg #research-quality .audt-panel .ws-table th:first-child,#app.terminal-bbg #research-quality .audt-panel .ws-table td:first-child {text-align:left}
+#app.terminal-bbg #research-quality .audt-panel>summary::after {content:'+';color:#d9ad57} #app.terminal-bbg #research-quality .audt-panel[open]>summary::after {content:'−'}
+@media(max-width:1050px){#app.terminal-bbg #research-quality .audt-lanes{grid-template-columns:minmax(0,1fr)} #app.terminal-bbg #research-quality .audt-closeout-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){#app.terminal-bbg #research-quality .audt-remediation-summary,#app.terminal-bbg #research-quality .audt-check-grid{grid-template-columns:minmax(0,1fr)} #app.terminal-bbg #research-quality .audt-panel{padding:9px} #app.terminal-bbg #research-quality .audt-pair-metrics strong{font-size:14px}}
+
+/* Keep audit tables in their own scroll containers, not the document. Grid auto
+   tracks otherwise inherit intrinsic widths from expanded evidence tables. */
+#app.terminal-bbg #research-quality,
+#app.terminal-bbg #research-quality :is(.ws-overview,.ws-block,#audt-remediation) {grid-template-columns:minmax(0,1fr)}
+#app.terminal-bbg #research-quality :is(.ws-overview,.ws-block,.audt-closeout,.audt-lanes,.audt-panel,.audt-inner,.audt-scenario,.audt-remediation-summary,#audt-remediation,.research-module-body,.audt-evidence) {box-sizing:border-box;min-width:0;max-width:100%}
+#app.terminal-bbg #research-quality :is(.ws-overview,.ws-block,.audt-panel,.audt-inner,.audt-scenario,#audt-remediation,.research-module-body)>* {min-width:0;max-width:100%}
+#app.terminal-bbg #research-quality .audt-panel,
+#app.terminal-bbg #research-quality .audt-inner {display:block;width:100%}
+#app.terminal-bbg #research-quality .ws-scroll {display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;overflow-x:auto;contain:inline-size;overscroll-behavior-inline:contain}
+#app.terminal-bbg #research-quality .ws-table {width:100%}
+#app.terminal-bbg #research-quality :is(.audt-panel,.audt-inner,.audt-evidence) :is(summary,pre,strong,small) {white-space:normal;overflow-wrap:anywhere;min-width:0}
+#app.terminal-bbg #research-quality .audt-evidence pre {white-space:pre-wrap;max-width:100%}
+#app.terminal-bbg #research-quality .audt-check-grid>div>* {min-width:0;overflow-wrap:anywhere}
+#app.terminal-bbg #research-quality .audt-panel>summary>span {min-width:0;max-width:100%}
+@media(max-width:520px){
+  #app.terminal-bbg #research-quality .audt-closeout-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #app.terminal-bbg #research-quality .audt-closeout .ws-nav button {flex:1 1 120px;min-width:0;white-space:normal}
+  #app.terminal-bbg #research-quality .audt-remediation-summary {grid-template-columns:minmax(0,1fr)}
+}

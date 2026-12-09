@@ -9,6 +9,7 @@ fs.mkdirSync(out,{recursive:true});
 const deps=path.join(process.env.UI_DEPS,'node_modules');
 const hasEcon=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-econometrics"');
 if(!process.env.UI_ROOT)assert.ok(hasEcon,'Candidate must contain ECON workspace');
+const hasCloseout=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="audt-closeout"');
 const origin='http://localhost:4173';
 const report={version:'v1.0',financial_econometrics:{version:'1.6.10',storage:'SPLIT_V1',report_id:'synthetic-econ',status:'RESEARCH_ONLY'},nav_as_of:'2026-01-10',generated_at:'2026-01-10T12:30:00Z',
  pnl:{'1W':{status:'RESEARCH_ONLY',start:'2026-01-03',end:'2026-01-10',dietz_return_pct:2.5,actual_pnl_twd:250,external_flow_twd:0,unexplained_twd:0,rows:[]},'1M':{status:'RESEARCH_ONLY',dietz_return_pct:-1.25,actual_pnl_twd:-125,rows:[]}},
@@ -16,6 +17,7 @@ const report={version:'v1.0',financial_econometrics:{version:'1.6.10',storage:'S
  decision_attribution:{nav_bridge:{status:'RESEARCH_ONLY',approved:{status:'INCOMPLETE_SPLIT',complete_weeks:0,original_bf_weeks:0},illustrative:{status:'RESEARCH_ONLY',complete_weeks:30,original_bf_weeks:30,risk:{tracking_error_annual_pct:10,contributions:[{effect:'bridge_endpoint_gap',tracking_error_contribution_pp:2,share_of_tracking_error_pct:20}]}}}},
  point_in_time:{valid_count:1,adjacent_pair_count:0,windows:{},snapshots:[{date:'2026-01-10',status:'CAPTURED'},{date:'2025-12-27',status:'LEGACY'},{date:'2025-12-20',status:'INVALID'}]},
  attribution_quality_gate:{status:'RESEARCH_ONLY',screen_pass_intervals:2,eligible_intervals:4,expected_intervals:5,periods:[],reasons:[]}};
+if(hasCloseout)report.actual_portfolio_audit={status:'REVIEW_REQUIRED',findings:[],remediation:{version:'v4.9.18',status:'REVIEW_REQUIRED',nav_as_of:'2026-01-10',open_by_priority:{P0:1,P1:0},verified_checks:[],cases:[{priority:'P0',scope:'CAPTURE',route:'SOURCE',resolution_state:'OPEN',action:'核對',retest:'複驗',evidence:{},additional_research_evidence:{fingerprint_checks:{ledger_fingerprint:'FAIL'}}}],closeout:{status:'RESEARCH_CLOSEOUT_ONLY',legacy_open_count:1,waiting_sample_count:0,research_reconciled_count:0,fingerprint_review_count:1}},source_quality_guard:{status:'NO_DETECTED_REGRESSION',absolute_coverage:{price_benchmark_pct:90,complete_pnl_pct:100},absolute_limits:{min_price_benchmark_coverage_pct:90},alerts:[],regressions:[]},strict_pit_snapshot:{status:'OBSERVATION_TIME_SCREEN_PASS',strict_unmapped_pct:0.9,retrospective_unmapped_pct:0.9,mapped_equity_pct:70,non_equity_pct:29.1,captured_at:'2026-01-10T10:41:00Z',strict_snapshot_selection:[{ticker:'QQQ',held:true,as_of:'2026-01-09',fetched_at:'2026-01-09T21:32:00Z',retrospective_after_capture:true}]},cutoff_audit:{validated_pair_pnl:[{start:'2026-01-03',end:'2026-01-10',baseline_residual_twd:2674.17,aligned_residual_twd:-0.09,materiality_twd:500,material:false,pnl:{rows:[]}}]},cutoff_attribution:{price:{eligible_intervals:1,screen_pass_intervals:1,periods:[]},adjusted:{status:'WAITING_POLICY_EFFECTIVE_HISTORY',eligible_intervals:0}},historical_nav_anomalies:{flagged_count:1,sample_count:3,rows:[{date:'2025-12-27',gap_twd:25000,gap_pct:4.1,robust_z:7.8,flags:['ROBUST_GAP_OUTLIER']}]},capture_fingerprint_diagnostics:{rows:[{date:'2025-12-20',status:'REVIEW_REQUIRED',original_status:'INVALID',checks:{ledger_fingerprint:'FAIL',cash_match:'PASS'}}]}};
 const seed={ledger_data:[],history_data:[],stock_meta:{},settings:{exchangeRate:32.5,liquidityBufferRatio:0,sheetUrl:''},performance_attribution:report};
 const vendor=[
  ['vue@3/','vue/dist/vue.global.prod.js'],['npm/chart.js','chart.js/dist/chart.umd.js'],
@@ -71,7 +73,15 @@ try{
    await selectTab(tab,code);
    await page.locator(selector).waitFor({state:'visible'});
    await page.evaluate(()=>window.scrollTo(0,0));
-   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),label+' '+code+' document overflow');
+   const overflow=await page.evaluate(()=>{
+     const w=window.innerWidth,scrollWidth=document.documentElement.scrollWidth;
+     if(scrollWidth<=w+2)return null;
+     return {width:w,scrollWidth,offenders:[...document.querySelectorAll('#app *')].filter(el=>{
+       if(el.closest('.ws-scroll,.overflow-x-auto,.research-table-scroll') && !el.matches('.ws-scroll,.overflow-x-auto,.research-table-scroll'))return false;
+       const r=el.getBoundingClientRect();return r.width>0&&r.right>w+2;
+     }).slice(0,12).map(el=>({tag:el.tagName,id:el.id,className:String(el.className).slice(0,130),right:Math.round(el.getBoundingClientRect().right)}))};
+   });
+   assert.equal(overflow,null,label+' '+code+' document overflow '+JSON.stringify(overflow));
    if(code==='PERF'){
     const period=page.locator('#perf-pnl-period');
     assert.equal(await period.inputValue(),'1W');
@@ -97,6 +107,21 @@ try{
     await page.locator('.audt-month .ws-snapshot summary').click();
     assert.equal(await page.locator('.audt-month .ws-snapshot[open]').count(),1);
     await page.locator('#audt-snapshot-filter').selectOption('ALL');
+    if(hasCloseout){
+      assert.match(await page.locator('#audt-closeout').innerText(),/RESEARCH_CLOSEOUT_ONLY/);
+      assert.match(await page.locator('#audt-strict').innerText(),/0\.90%/);
+      assert.match(await page.locator('#audt-strict').innerText(),/較晚取得/);
+      assert.match(await page.locator('#audt-aligned').innerText(),/-0\.09/);
+      assert.match(await page.locator('#audt-aligned').innerText(),/\+2,674\.17/);
+      assert.match(await page.locator('#audt-fingerprint').innerText(),/帳本指紋[\s\S]*FAIL/);
+      assert.match(await page.locator('#audt-remediation').innerText(),/尚待處理/);
+      await page.locator('#audt-closeout button').filter({hasText:'快照指紋'}).click();
+      assert.equal(await page.locator('#audt-fingerprint[open]').count(),1);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'AUDT closeout overflow');
+      await page.locator('#audt-remediation .audt-evidence').first().locator('..').locator('summary').click();
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'AUDT expanded evidence overflow');
+      await page.evaluate(()=>window.scrollTo(0,0));
+    }
    }
    await page.evaluate(()=>document.fonts.ready);
    await page.screenshot({path:path.join(out,label+'-'+code+'.png'),animations:'disabled'});

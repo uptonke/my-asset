@@ -439,7 +439,9 @@ a.deepEqual(attrFilterEvents(null,'','ALL','ALL','date'),[]);
         node = self.dom.find(id="research-quality")
         overview = node.find("div", class_="ws-overview")
         self.assertIsNotNone(overview)
-        self.assertEqual(overview.find("span", class_="ws-version").string, "UI v4.6.5a")
+        self.assertEqual(overview.find("span", class_="ws-version").string, "UI v4.9.18a")
+        for key in ("audt-closeout", "audt-aligned", "audt-strict", "audt-cash", "audt-fingerprint"):
+            self.assertIsNotNone(overview.find(id=key))
         self.assertIsNotNone(overview.find("div", class_="ws-snapshot-grid"))
         self.assertIsNotNone(overview.find("progress", attrs={":value": "m.n", ":max": "m.d"}))
         self.assertIsNotNone(overview.find("tr", attrs={"v-for": "g in audtFindingGroups"}))
@@ -474,7 +476,7 @@ a.equal(audtCountDelta({...reg,current:{n:null}},'n'),'—');
         subprocess.run([nodejs,"-e",script],check=True,capture_output=True,text=True)
         self.assertIsNotNone(node.find(id="audt-gate"))
         self.assertIsNotNone(node.find(id="audt-snapshots"))
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-audt-workspace.css?v=audt-v465a-ui467"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-audt-workspace.css?v=audt-ui4918b"))
 
     def test_risk_workspace_summary_and_research_navigation(self):
         risk = self.dom.find(id="research-risk")
