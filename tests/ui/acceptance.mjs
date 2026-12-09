@@ -10,6 +10,7 @@ const deps=path.join(process.env.UI_DEPS,'node_modules');
 const hasEcon=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-econometrics"');
 if(!process.env.UI_ROOT)assert.ok(hasEcon,'Candidate must contain ECON workspace');
 const hasCloseout=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="audt-closeout"');
+const hasCompactAudit=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('audt-compact-kpis');
 const origin='http://localhost:4173';
 const report={version:'v1.0',financial_econometrics:{version:'1.6.10',storage:'SPLIT_V1',report_id:'synthetic-econ',status:'RESEARCH_ONLY'},nav_as_of:'2026-01-10',generated_at:'2026-01-10T12:30:00Z',
  pnl:{'1W':{status:'RESEARCH_ONLY',start:'2026-01-03',end:'2026-01-10',dietz_return_pct:2.5,actual_pnl_twd:250,external_flow_twd:0,unexplained_twd:0,rows:[]},'1M':{status:'RESEARCH_ONLY',dietz_return_pct:-1.25,actual_pnl_twd:-125,rows:[]}},
@@ -101,6 +102,16 @@ try{
     assert.match(await page.locator('.attr-bridge-lanes').innerText(),/2\.000/);
    }
    if(code==='AUDT'){
+    if(hasCompactAudit){
+      assert.equal(await page.locator('.audt-compact-kpis > .ws-card').count(),6);
+      assert.equal(await page.locator('#research-quality .ws-overview > .audt-kpis').count(),0);
+      assert.equal(await page.locator('.audt-compact-kpis').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),label==='mobile'?2:3);
+      assert.equal(await page.locator('#audt-aligned[open]').count(),1);
+      for(const id of ['audt-strict','audt-cash','audt-fingerprint','audt-legacy-detail','audt-remediation'])assert.equal(await page.locator('#'+id+'[open]').count(),0);
+      assert.ok(await page.locator('#audt-aligned').evaluate(el=>!!(el.compareDocumentPosition(document.getElementById('audt-legacy-detail'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+      await page.locator('#audt-closeout button').filter({hasText:'原始稽核'}).click();
+      assert.equal(await page.locator('#audt-legacy-detail[open]').count(),1);
+    }
     assert.equal(await page.locator('.audt-month h5').first().innerText(),'2026-01 · 1 筆');
     await page.locator('#audt-snapshot-filter').selectOption('INVALID');
     assert.equal(await page.locator('.audt-month .ws-snapshot').count(),1);
@@ -109,6 +120,11 @@ try{
     await page.locator('#audt-snapshot-filter').selectOption('ALL');
     if(hasCloseout){
       assert.match(await page.locator('#audt-closeout').innerText(),/RESEARCH_CLOSEOUT_ONLY/);
+      if(hasCompactAudit){
+        await page.locator('#audt-closeout button').filter({hasText:'ETF 時間核對'}).click();
+        await page.locator('#audt-closeout button').filter({hasText:'快照指紋'}).click();
+        await page.locator('#audt-closeout button').filter({hasText:'待辦案件'}).click();
+      }
       assert.match(await page.locator('#audt-strict').innerText(),/0\.90%/);
       assert.match(await page.locator('#audt-strict').innerText(),/較晚取得/);
       assert.match(await page.locator('#audt-aligned').innerText(),/-0\.09/);
@@ -120,6 +136,9 @@ try{
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'AUDT closeout overflow');
       await page.locator('#audt-remediation .audt-evidence').first().locator('..').locator('summary').click();
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'AUDT expanded evidence overflow');
+      if(hasCompactAudit){
+        for(const id of ['audt-strict','audt-fingerprint','audt-remediation','audt-legacy-detail'])await page.locator('#'+id+' > summary').click();
+      }
       await page.evaluate(()=>window.scrollTo(0,0));
     }
    }
