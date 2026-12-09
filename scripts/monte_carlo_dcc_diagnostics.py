@@ -118,8 +118,10 @@ def simulation_noise(d,horizon,n_sims,seed):
 
 
 def build(d,ids,horizon,n_sims,seed):
+    from monte_carlo_dcc_specification import risk_sensitivity
     out={}
     for key,fn,args in (
+        ("specification_risk",risk_sensitivity,(d,horizon,n_sims,seed)),
         ("parameter_stability",sensitivity,(d,)),("correlation_heatmap",matrices,(d,ids)),
         ("correlation_stress",stress,(d,horizon,n_sims,seed)),
         ("correlation_attribution",attribution,(d,ids)),
