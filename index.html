@@ -158,7 +158,7 @@
         <select id="terminal-mobile-view" :value="currentTab==='analytics' ? 'analytics:'+analyticsViewMode : currentTab" @change="if ($event.target.value.startsWith('analytics:')) { analyticsViewMode=$event.target.value.split(':')[1]; goToTab('analytics'); } else { goToTab($event.target.value); }">
           <optgroup label="投資組合"><option value="summary">總覽 Overview</option><option value="holdings">持倉 Holdings</option><option value="monitor">即時監控 Live monitor</option><option value="ledger">交易與記帳 Ledger</option></optgroup>
           <optgroup label="績效與風險"><option value="performance">績效分析 Performance</option><option value="decision-attribution">決策歸因 Decision</option><option value="risk-attribution">風險歸因 Risk attribution</option><option value="analytics:risk">風險管理 Risk tools</option></optgroup>
-          <optgroup label="研究與策略"><option value="advanced">市場分析 Analysis</option><option value="econometrics">金融計量 Econometrics</option><option value="analytics:optimizer">投組最佳化 Optimizer</option></optgroup>
+          <optgroup label="研究與策略"><option value="advanced">市場分析 Analysis</option><option value="econometrics">金融計量 Econometrics</option><option value="analytics:optimizer">投組最佳化 Optimizer</option><option value="agent">AI 決策研究 AGENT</option></optgroup>
           <optgroup label="政策與治理"><option value="allocation-policy">配置與政策 Allocation</option><option value="governance">稽核與治理 Governance</option></optgroup>
         </select>
       </div>
@@ -177,6 +177,7 @@
         <button type="button" class="terminal-nav-button" @click="goToTab('advanced')" :aria-current="currentTab==='advanced' ? 'page' : null" :class="{ 'is-current': currentTab==='advanced' }"><span class="terminal-function-code" aria-hidden="true">MKT</span><span>市場分析<small>Analysis</small></span></button>
         <button type="button" class="terminal-nav-button" @click="goToTab('econometrics')" :aria-current="currentTab==='econometrics' ? 'page' : null" :class="{ 'is-current': currentTab==='econometrics' }"><span class="terminal-function-code" aria-hidden="true">ECON</span><span>金融計量<small>Econometrics</small></span></button>
         <button type="button" class="terminal-nav-button" @click="analyticsViewMode='optimizer'; goToTab('analytics')" :aria-current="currentTab==='analytics' && analyticsViewMode==='optimizer' ? 'page' : null" :class="{ 'is-current': currentTab==='analytics' && analyticsViewMode==='optimizer' }"><span class="terminal-function-code" aria-hidden="true">OPT</span><span>投組最佳化<small>Optimizer</small></span></button>
+        <button type="button" class="terminal-nav-button" @click="goToTab('agent')" :aria-current="currentTab==='agent' ? 'page' : null" :class="{ 'is-current': currentTab==='agent' }"><span class="terminal-function-code" aria-hidden="true">AGENT</span><span>AI 決策研究<small>Decision research</small></span></button>
         <div class="terminal-nav-label">政策與治理</div>
         <button type="button" class="terminal-nav-button" @click="goToTab('allocation-policy')" :aria-current="currentTab==='allocation-policy' ? 'page' : null" :class="{ 'is-current': currentTab==='allocation-policy' }"><span class="terminal-function-code" aria-hidden="true">ALOC</span><span>配置與政策<small>Allocation</small></span></button>
         <button type="button" class="terminal-nav-button" @click="goToTab('governance')" :aria-current="currentTab==='governance' ? 'page' : null" :class="{ 'is-current': currentTab==='governance' }"><span class="terminal-function-code" aria-hidden="true">AUDT</span><span>稽核與治理<small>Governance</small></span></button>
@@ -7702,6 +7703,10 @@
                 </div>
 
                 <!-- v1.9 Legacy analytics wrapper -->
+                <div v-show="analyticsViewMode === 'risk'" class="rounded-xl border border-white/10 bg-black/20 p-3 flex flex-wrap items-center justify-between gap-2">
+                    <div><div class="text-sm font-semibold text-white">AI 決策研究已移至 AGENT</div><p class="text-xs text-gray-400 mt-1">量化解讀、人工決策及反事實情境請使用獨立研究工作台。</p></div>
+                    <button type="button" class="terminal-secondary-button" @click="goToTab('agent')">前往 AGENT</button>
+                </div>
                 <details v-show="analyticsViewMode === 'risk'" class="rounded-2xl border border-slate-600/30 bg-slate-900/35 overflow-hidden group">
                     <summary class="cursor-pointer select-none px-4 py-3 border-b border-white/10 bg-slate-800/70 flex flex-col md:flex-row md:items-center md:justify-between gap-2 list-none">
                         <div>
@@ -8867,7 +8872,69 @@
 
 
 
-                <div class="mt-6 glass panel-card border-blue-500/20 transition-all duration-300 cro-intelligence-shell"
+                <div class="glass p-6 rounded-2xl flex flex-col mt-6 border-t-4 border-red-900 shadow-[0_0_20px_rgba(127,29,29,0.3)] relative overflow-hidden">
+                    <div class="absolute -right-4 -top-4 opacity-5 pointer-events-none">
+                        <i class="fas fa-biohazard text-9xl text-red-500"></i>
+                    </div>
+
+                    <div class="relative z-10">
+                        <h4 class="text-white text-lg font-bold mb-1 flex items-center gap-2">
+                            <i class="fas fa-radiation text-red-500 animate-pulse"></i> 歷史極端情境壓力測試 (Stress Testing)
+                        </h4>
+                        <p class="text-xs text-gray-400 mb-5">基於當前投資組合系統性風險曝險 (<span class="text-yellow-400 font-bold">β = {{ portfolioStats.beta }}</span>)，映射至歷史黑天鵝事件之預期最大回撤 (MDD)。</p>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div v-for="scenario in stressTestResults" :key="scenario.name" class="bg-gray-900/60 p-4 rounded-xl border border-gray-700/50 hover:border-red-900/50 transition-colors">
+                                <div class="flex justify-between items-end mb-2">
+                                    <div>
+                                        <div class="text-white font-bold">{{ scenario.name }}</div>
+                                        <div class="text-[10px] text-gray-500 mt-0.5">{{ scenario.desc }}</div>
+                                    </div>
+                                    <div class="text-right">
+                                        <span class="text-xs text-gray-400 block mb-0.5">預期跌幅</span>
+                                        <span class="font-mono font-bold text-lg" :class="scenario.portDrop < 0 ? 'text-red-500' : 'text-green-500'">
+                                            {{ scenario.portDrop }}%
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="w-full bg-gray-800 rounded-full h-2.5 overflow-hidden relative mb-2">
+                                    <div class="absolute top-0 bottom-0 bg-gray-400 w-[2px] z-10" :style="{ left: Math.abs(scenario.benchDrop) + '%' }" title="當時大盤跌幅"></div>
+                                    <div class="bg-gradient-to-r from-red-500 to-red-900 h-full transition-all duration-1000" :style="{ width: Math.min(Math.abs(scenario.portDrop), 100) + '%' }"></div>
+                                </div>
+
+                                <div class="text-[10px] flex justify-between">
+                                    <span class="text-gray-500">大盤同期: <span class="text-gray-400">{{ scenario.benchDrop }}%</span></span>
+                                    <span class="text-red-400 font-bold tracking-wider">預估蒸發: NT$ -{{ formatNumber(scenario.valueLost) }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                    </div>
+                </details>
+
+                </section>
+
+            <!-- ===== AGENT / Decision research ===== -->
+            <section id="research-agent" v-show="currentTab === 'agent'" class="terminal-page flex flex-col space-y-4 min-w-0" aria-label="AI 決策研究">
+                <div class="terminal-page-heading">
+                    <div><p class="terminal-eyebrow">AGENT &lt;GO&gt; / DECISION RESEARCH</p><h2>AI 決策研究</h2><p>量化解讀、人工決策、執行核對與前瞻反事實情境</p></div>
+                    <button type="button" class="terminal-secondary-button" @click="goToTab('summary')">返回總覽</button>
+                </div>
+                <div class="rounded-xl border border-white/10 bg-black/20 p-3 min-w-0">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><strong class="text-sm text-white">研究工作台</strong><span class="text-xs text-gray-400">RESEARCH_ONLY · AGENT 1.7.10.2</span></div>
+                    <p class="text-xs text-gray-400 mt-1">手動保存的紀錄及假設情境不是交易指令、成交證據或因果成效。切換頁面不會自動保存或執行分析。</p>
+                    <nav class="flex flex-wrap gap-2 mt-3" aria-label="AGENT 區段導覽">
+                        <a class="terminal-secondary-button" href="#agent-review">量化解讀與歷史審查</a>
+                        <a v-if="isLoggedIn" class="terminal-secondary-button" href="#agent-decisions">人工決策</a>
+                        <a v-if="isLoggedIn" class="terminal-secondary-button" href="#agent-outcomes">執行核對</a>
+                        <a v-if="isLoggedIn" class="terminal-secondary-button" href="#agent-counterfactual">反事實情境</a>
+                    </nav>
+                    <p v-if="!isLoggedIn" class="text-xs text-gray-400 mt-2">登入後可使用歷史審查、人工決策與反事實情境紀錄。</p>
+                </div>
+                <div id="agent-review" class="glass panel-card border-blue-500/20 transition-all duration-300 cro-intelligence-shell"
      :class="isCroThinking ? 'bg-blue-900/10 shadow-[0_0_20px_rgba(37,99,235,0.15)]' : ''">
 
     <div class="absolute inset-0 pointer-events-none opacity-[0.04]">
@@ -8983,7 +9050,7 @@
                 <summary class="cursor-pointer">{{ row.snapshot?.context?.nav_as_of || '日期未知' }} · {{ row.snapshot?.focus_ids?.join(' / ') || '無' }} · {{ croDecisionTime(row.client_generated_at) }}</summary>
                 <div v-for="(line,i) in row.lines" :key="i" class="mt-2 break-words">{{ line }}</div>
             </details>
-            <section class="rounded-xl border border-white/10 bg-black/20 p-4 mt-4" aria-label="CRO 人工決策研究">
+            <section class="rounded-xl border border-white/10 bg-black/20 p-4 mt-4" id="agent-decisions" aria-label="CRO 人工決策研究">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div><div class="text-sm font-semibold text-white">人工決策紀錄 · AGENT 1.6.1–1.6.3</div><p class="text-xs text-gray-400 mt-1">RESEARCH_ONLY｜人工紀錄不是交易指令；伺服器時間，不回填。</p></div>
                     <button type="button" @click="loadCroDecisions" :disabled="croDecisionBusy" class="px-3 py-2 border border-white/20 rounded-lg text-xs text-white">讀取決策</button>
@@ -9011,7 +9078,7 @@
                 </div>
                 <p class="text-xs text-gray-400 mt-3">首個嚴格晚於決策台北日期的週六為起點；不插值、不使用未成熟期間。觀察的是實際記錄投組路徑，不是決策貢獻、嚴格 TWR 或成交證明；可能存在重疊觀察期。</p>
             </section>
-            <section class="rounded-xl border border-white/10 bg-black/20 p-4 mt-4" aria-label="CRO 決策成效與執行核對">
+            <section class="rounded-xl border border-white/10 bg-black/20 p-4 mt-4" id="agent-outcomes" aria-label="CRO 決策成效與執行核對">
                 <div class="flex flex-wrap justify-between items-center gap-2"><div><div class="text-sm font-semibold text-white">決策成效與執行核對 · AGENT 1.6.4–1.6.5</div><p class="text-xs text-gray-400 mt-1">RESEARCH_ONLY｜帳本紀錄與人工關聯不等於券商成交證據。</p></div><button type="button" @click="loadCroExecutionAudit" :disabled="croAuditBusy" class="px-3 py-2 border border-white/20 rounded-lg text-xs text-white">讀取執行核對</button></div>
                 <p class="text-xs text-gray-400 mt-2" role="status">{{ croAuditStatus }}</p>
                 <div v-if="croAuditData">
@@ -9037,7 +9104,7 @@
                     <p class="text-xs text-gray-400 mt-3">帳本缺少不可變交易 ID、券商憑證與完整成本；不可核證執行量、成交價或決策增量價值。不匹配不代表未成交；不會自動連結或交易。</p>
                 </div>
             </section>
-            <section class="rounded-xl border border-white/10 bg-black/20 p-4 mt-4" aria-label="CRO 反事實情境研究">
+            <section class="rounded-xl border border-white/10 bg-black/20 p-4 mt-4" id="agent-counterfactual" aria-label="CRO 反事實情境研究">
                 <div class="flex flex-wrap justify-between items-center gap-2"><div><div class="text-sm font-semibold text-white">反事實情境登錄 · AGENT 1.7.10.2</div><p class="text-xs text-gray-400 mt-1">RESEARCH_ONLY｜人工假設基準與替代配置；非實際持倉、交易核准或因果成效。</p></div><button type="button" @click="croCfSyncAll" :disabled="croCfBusy||croDecisionBusy||croAuditBusy" class="px-3 py-2 border border-white/20 rounded-lg text-xs text-white">同步決策與情境</button></div>
                 <p class="text-xs text-gray-400 mt-2">封存代理評估由私人 Workflow 發布：須通過期初持倉、逐週市場與匯率核對。實際成交與成本仍未核證；不提供因果 Alpha 或正式經濟價值。</p>
                 <label class="block text-xs text-gray-300 mt-3">連結已保存人工決策<select v-model="croCfKey" :disabled="croCfBusy" class="block w-full mt-1 bg-gray-900 border border-white/20 rounded-lg p-2 text-white"><option value="">先讀取決策，再選擇</option><option v-for="d in croDecisionRows" :key="d.review_id+'|'+d.recorded_at" :value="d.review_id+'|'+d.recorded_at">{{ croDecisionTime(d.recorded_at) }} · {{ croDecisionLabels[d.decision] }}</option></select></label>
@@ -9081,50 +9148,7 @@
 
     </div>
 </div>
-                <div class="glass p-6 rounded-2xl flex flex-col mt-6 border-t-4 border-red-900 shadow-[0_0_20px_rgba(127,29,29,0.3)] relative overflow-hidden">
-                    <div class="absolute -right-4 -top-4 opacity-5 pointer-events-none">
-                        <i class="fas fa-biohazard text-9xl text-red-500"></i>
-                    </div>
-
-                    <div class="relative z-10">
-                        <h4 class="text-white text-lg font-bold mb-1 flex items-center gap-2">
-                            <i class="fas fa-radiation text-red-500 animate-pulse"></i> 歷史極端情境壓力測試 (Stress Testing)
-                        </h4>
-                        <p class="text-xs text-gray-400 mb-5">基於當前投資組合系統性風險曝險 (<span class="text-yellow-400 font-bold">β = {{ portfolioStats.beta }}</span>)，映射至歷史黑天鵝事件之預期最大回撤 (MDD)。</p>
-
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div v-for="scenario in stressTestResults" :key="scenario.name" class="bg-gray-900/60 p-4 rounded-xl border border-gray-700/50 hover:border-red-900/50 transition-colors">
-                                <div class="flex justify-between items-end mb-2">
-                                    <div>
-                                        <div class="text-white font-bold">{{ scenario.name }}</div>
-                                        <div class="text-[10px] text-gray-500 mt-0.5">{{ scenario.desc }}</div>
-                                    </div>
-                                    <div class="text-right">
-                                        <span class="text-xs text-gray-400 block mb-0.5">預期跌幅</span>
-                                        <span class="font-mono font-bold text-lg" :class="scenario.portDrop < 0 ? 'text-red-500' : 'text-green-500'">
-                                            {{ scenario.portDrop }}%
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div class="w-full bg-gray-800 rounded-full h-2.5 overflow-hidden relative mb-2">
-                                    <div class="absolute top-0 bottom-0 bg-gray-400 w-[2px] z-10" :style="{ left: Math.abs(scenario.benchDrop) + '%' }" title="當時大盤跌幅"></div>
-                                    <div class="bg-gradient-to-r from-red-500 to-red-900 h-full transition-all duration-1000" :style="{ width: Math.min(Math.abs(scenario.portDrop), 100) + '%' }"></div>
-                                </div>
-
-                                <div class="text-[10px] flex justify-between">
-                                    <span class="text-gray-500">大盤同期: <span class="text-gray-400">{{ scenario.benchDrop }}%</span></span>
-                                    <span class="text-red-400 font-bold tracking-wider">預估蒸發: NT$ -{{ formatNumber(scenario.valueLost) }}</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                    </div>
-                </details>
-
-                </section>
+            </section>
 
             <!-- ===== Ledger Tab / 記帳 ===== -->
             <section v-show="currentTab === 'ledger'" class="flex flex-col md:flex-row gap-6">
