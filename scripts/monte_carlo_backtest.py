@@ -14,7 +14,8 @@ from monte_carlo_history import rows_by_asset, asset_suffix, valid
 VERSION="MC 2.6.7–2.6.10"
 HS="HISTORICAL_SIMULATION"
 HORIZONS=(1,13)
-MAX_ORIGINS=104
+MAX_ORIGINS=104  # default compute budget, not statistical sample limit
+HARD_ORIGIN_BUDGET=500
 N_SIMS=5000
 BASE_SEED=25100
 MIN_SCORE_N=26
@@ -249,7 +250,7 @@ def walk_forward(dates,r,w,*,train,horizon,models,jump_specs,n_sims=N_SIMS,cap=M
     out={"status":"INSUFFICIENT_SAMPLE","train_weeks":train,"horizon_weeks":horizon,
          "stride_weeks":horizon,"n_sims":n_sims,"models_requested":list(requested),"folds":[]}
     r=np.asarray(r,dtype=float);w=np.asarray(w,dtype=float)
-    if horizon not in HORIZONS or train not in (52,104) or not 1<=cap<=MAX_ORIGINS:
+    if horizon not in HORIZONS or train not in (52,104) or type(cap) is not int or not 1<=cap<=HARD_ORIGIN_BUDGET:
         raise ValueError("INVALID_BACKTEST_CONFIGURATION")
     if len(dates)<train+horizon:
         out["reason"]="INSUFFICIENT_TRAIN_AND_TARGET"
@@ -263,6 +264,8 @@ def walk_forward(dates,r,w,*,train,horizon,models,jump_specs,n_sims=N_SIMS,cap=M
             or not np.isfinite(w).all() or np.any(w<=0) or w.sum()>1+1e-12):
         raise ValueError("INVALID_BACKTEST_INPUT")
     origins=origin_indices(len(dates),train,horizon,cap)
+    out["eligible_origins_before_budget"]=max(0,(len(dates)-train)//horizon)
+    out["omitted_for_compute_budget"]=out["eligible_origins_before_budget"]-len(origins)
     for i in origins:
         start=i-train+1
         tr=r[start:i+1]
@@ -378,7 +381,7 @@ def build(panel,inputs,policy,*,n_sims=N_SIMS,cap=MAX_ORIGINS):
     out={"version":VERSION,"status":"PARTIAL_RESEARCH","research_only":True,
          "execution_permission":False,"trade_signal_enabled":False,
          "basis":"RETROSPECTIVE_CURRENT_WEIGHT_FIXED_COHORT_CURRENT_VENDOR_VINTAGE_NOT_PIT_NOT_ACTUAL_NAV",
-         "minimum_score_sample":MIN_SCORE_N,"origin_cap":cap,"lanes":[],
+         "minimum_score_sample":MIN_SCORE_N,"origin_cap":cap,"hard_origin_budget":HARD_ORIGIN_BUDGET,"lanes":[],
          "deferred_models":["EWMA_SHRINK_0","EWMA_SHRINK_0.5","EWMA_SHRINK_1"],
          "auxiliary_basis":"AT_MOST_104_ORIGIN_CENSORED_WEEKS; CORE_CORRELATION_TRAIN_WINDOW; NO FUTURE_ROWS",
          "notes":["No target return enters training; cohort and weights are selected at current snapshot, not historical PIT.",
