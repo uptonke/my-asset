@@ -31,7 +31,7 @@
 <link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=readable-dashboard-2">
 <link rel="stylesheet" href="assets/css/99-attr-workspace.css?v=attr-v464a-ui467">
 <link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610">
-<link rel="stylesheet" href="assets/css/99-audt-workspace.css?v=audt-v465a-ui467">
+<link rel="stylesheet" href="assets/css/99-audt-workspace.css?v=audt-ui4918">
 <link rel="stylesheet" href="assets/css/98-port-overview.css?v=port-v4621a">
 <link rel="stylesheet" href="assets/css/99-perf-workspace.css?v=perf-v466-ui467">
 <link rel="icon" href="data:,">
@@ -3080,9 +3080,81 @@
 
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 <time :datetime="performanceAttribution?.generated_at || null" :title="performanceAttribution?.generated_at || ''">{{ riskTaipeiTime(performanceAttribution?.generated_at) }}</time></div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div><div class="ws-overview" aria-label="稽核與治理摘要">
-<div class="ws-head"><div><h3>AUDT · 稽核與治理摘要</h3><p>資料品質、快照、待審事項及報告比較；不代表券商核證。</p></div><span class="ws-version">UI v4.6.5a</span></div>
+<div class="ws-head"><div><h3>AUDT · 稽核與治理摘要</h3><p>資料品質、快照、待審事項及報告比較；不代表券商核證。</p></div><span class="ws-version">UI v4.9.18a</span></div>
 <div class="ws-grid audt-kpis"><div class="ws-card"><span>稽核狀態</span><strong :class="portStatusTone(performanceAttribution?.actual_portfolio_audit?.status)">{{ terminalStatusLabel(performanceAttribution?.actual_portfolio_audit?.status).split(' · ')[0] }}<small v-if="performanceAttribution?.actual_portfolio_audit?.status &amp;&amp; terminalStatusLabel(performanceAttribution?.actual_portfolio_audit?.status)!==performanceAttribution?.actual_portfolio_audit?.status" class="ui-status-code">{{ performanceAttribution?.actual_portfolio_audit?.status }}</small></strong><small>數學核對不等於券商對帳</small></div><div class="ws-card"><span>歷史歸因覆蓋率</span><strong>{{ riskUnsignedPct(performanceAttribution?.historical_brinson?.coverage_pct) }}</strong><small>{{ performanceAttribution?.historical_brinson?.status || '—' }}</small></div><div class="ws-card"><span>有效快照</span><strong>{{ performanceAttribution?.point_in_time?.valid_count ?? '—' }}</strong><small>相鄰自動配對 {{ performanceAttribution?.point_in_time?.adjacent_pair_count ?? '—' }}</small></div><div class="ws-card"><span>待審優先事項 · 原始筆數</span><strong><span class="audt-invalid">P0 {{ audtFindings===null?'—':audtFindings.filter(f=>f?.priority==='P0').length }}</span> / <span class="audt-review">P1 {{ audtFindings===null?'—':audtFindings.filter(f=>f?.priority==='P1').length }}</span></strong><small>共 {{ audtFindings?.length ?? '—' }} 筆 · 非獨立問題數</small></div></div>
 <nav class="ws-nav" aria-label="工作區快速導覽"><button type="button" @click="$event.currentTarget.ownerDocument.getElementById('audt-actual').open=true; $event.currentTarget.ownerDocument.getElementById('audt-actual').scrollIntoView({block:'start'})">實際投組稽核</button><button type="button" @click="$event.currentTarget.ownerDocument.getElementById('audt-snapshots').open=true; $event.currentTarget.ownerDocument.getElementById('audt-snapshots').scrollIntoView({block:'start'})">快照核對</button><button type="button" @click="$event.currentTarget.ownerDocument.getElementById('audt-gate').open=true; $event.currentTarget.ownerDocument.getElementById('audt-gate').scrollIntoView({block:'start'})">品質閘門</button><button type="button" @click="$event.currentTarget.ownerDocument.getElementById('audt-diagnostics').open=true; $event.currentTarget.ownerDocument.getElementById('audt-diagnostics').scrollIntoView({block:'start'})">問題診斷</button><button type="button" @click="$event.currentTarget.ownerDocument.getElementById('quality-regression-v48').open=true; $event.currentTarget.ownerDocument.getElementById('quality-regression-v48').scrollIntoView({block:'start'})">品質回歸</button><button type="button" @click="$event.currentTarget.ownerDocument.getElementById('nav-cohorts-v488').open=true; $event.currentTarget.ownerDocument.getElementById('nav-cohorts-v488').scrollIntoView({block:'start'})">基準分組</button></nav>
+<template v-for="a in [performanceAttribution?.actual_portfolio_audit]" :key="'audt-closeout'">
+<section v-if="a?.remediation?.closeout" id="audt-closeout" class="ws-block audt-closeout" aria-label="4.9 研究核對結果">
+  <div class="ws-head"><div><h4>研究核對摘要</h4><p>最新有效配對與歷史問題分開；研究初篩不是正式稽核結案。</p></div><span class="ws-version">{{ a.remediation.version || '—' }}</span></div>
+  <div class="audt-closeout-status"><strong :class="a.status==='REVIEW_REQUIRED'?'audt-review':'audt-neutral'">{{ terminalStatusLabel(a.status) }}</strong><small>{{ a.remediation.closeout.status || '—' }} · 未授予交易或正式歸因權限</small></div>
+  <nav class="ws-nav" aria-label="研究核對快速導覽">
+    <button v-for="(label,id) in {'audt-aligned':'最新配對','audt-strict':'ETF 時間核對','audt-cash':'現金與歷史異常','audt-fingerprint':'快照指紋','audt-remediation':'待辦案件'}" :key="id" type="button" @click="$event.currentTarget.ownerDocument.getElementById(id).open=true; $event.currentTarget.ownerDocument.getElementById(id).scrollIntoView({block:'start'})">{{ label }}</button>
+  </nav>
+  <div class="ws-grid audt-closeout-kpis">
+    <div class="ws-card"><span>歷史價格基準覆蓋</span><strong>{{ riskUnsignedPct(a.source_quality_guard?.absolute_coverage?.price_benchmark_pct) }}</strong><small>門檻 {{ riskUnsignedPct(a.source_quality_guard?.absolute_limits?.min_price_benchmark_coverage_pct) }}</small></div>
+    <div class="ws-card"><span>損益重建覆蓋</span><strong>{{ riskUnsignedPct(a.source_quality_guard?.absolute_coverage?.complete_pnl_pct) }}</strong><small>完整重建不等於殘差消除</small></div>
+    <div class="ws-card"><span>ETF 未穿透 · 時間核對</span><strong>{{ riskUnsignedPct(a.strict_pit_snapshot?.strict_unmapped_pct) }}</strong><small>{{ a.strict_pit_snapshot?.status || '—' }}</small></div>
+    <div class="ws-card"><span>對齊後價格基準初篩</span><strong>{{ a.cutoff_attribution?.price?.screen_pass_intervals ?? '—' }} / {{ a.cutoff_attribution?.price?.eligible_intervals ?? '—' }}</strong><small>未批准研究基準</small></div>
+    <div class="ws-card"><span>資料品質退化</span><strong class="audt-kpi-code" :class="a.source_quality_guard?.status==='NO_DETECTED_REGRESSION'?'audt-captured':'audt-review'">{{ a.source_quality_guard?.status || '—' }}</strong><small>警示 {{ a.source_quality_guard?.alerts?.length ?? '—' }} · 退化 {{ a.source_quality_guard?.regressions?.length ?? '—' }}</small></div>
+    <div class="ws-card"><span>歷史異常快照</span><strong>{{ a.historical_nav_anomalies?.flagged_count ?? '—' }} / {{ a.historical_nav_anomalies?.sample_count ?? '—' }}</strong><small>異常標記不等於已證明 NAV 錯誤</small></div>
+  </div>
+  <div class="audt-lanes">
+  <details id="audt-aligned" class="audt-panel" open>
+    <summary><span>估值對齊與最新損益核對 <small>4.9.5 / 4.9.11</small></span><span class="audt-panel-state">{{ a.cutoff_attribution?.price?.status || '—' }}</span></summary>
+    <template v-for="r in [(a.cutoff_audit?.validated_pair_pnl || []).slice(-1)[0]]" :key="'latest-pair'">
+      <p v-if="!r" class="ws-empty">未提供可核對配對，不視為零殘差。</p>
+      <template v-else>
+        <small>{{ r.start }} ～ {{ r.end }} · TWD · {{ r.status }}</small>
+        <div class="audt-pair-metrics"><div><small>原始未解釋損益</small><strong>{{ performanceAmount(r.baseline_residual_twd) }}</strong></div><div><small>對齊後未解釋損益</small><strong :class="r.material===false?'audt-captured':'audt-review'">{{ performanceAmount(r.aligned_residual_twd) }}</strong></div></div>
+        <small>重大性門檻 {{ performanceAmount(r.materiality_twd) }} · 原始損益口徑仍保留</small>
+        <details class="audt-inner"><summary>逐資產損益</summary><div class="ws-scroll"><table class="ws-table"><thead><tr><th>標的</th><th>價格</th><th>匯率</th><th>合計 (TWD)</th></tr></thead><tbody><tr v-for="x in r.pnl?.rows || []" :key="x.ticker"><td>{{ x.ticker }}</td><td>{{ performanceAmount(x.price_twd) }}</td><td>{{ performanceAmount(x.fx_twd) }}</td><td>{{ performanceAmount(x.pnl_twd) }}</td></tr></tbody></table></div></details>
+        <template v-for="b in [(a.cutoff_attribution?.price?.periods || []).find(x=>x.start===r.start &amp;&amp; x.end===r.end)]" :key="'matched-bf'">
+          <div v-if="b" class="ws-scroll"><table class="ws-table"><thead><tr><th>研究價格基準</th><th>原始</th><th>對齊</th></tr></thead><tbody><tr><td>主動報酬 (pp)</td><td>{{ b.legacy_comparison?.active_return_pp?.toFixed(4) ?? '—' }}</td><td>{{ b.active_return_pp?.toFixed(4) ?? '—' }}</td></tr><tr><td>NAV Bridge (pp)</td><td>{{ b.legacy_comparison?.nav_bridge_pp?.toFixed(6) ?? '—' }}</td><td>{{ b.effects_pp?.nav_bridge?.toFixed(6) ?? '—' }}</td></tr><tr><td>品質初篩</td><td>{{ b.legacy_comparison?.quality?.status || '—' }}</td><td>{{ b.quality?.status || '—' }}</td></tr></tbody></table></div>
+          <div v-if="b" class="ws-scroll"><table class="ws-table"><thead><tr><th>對齊後效果</th><th>貢獻 (pp)</th></tr></thead><tbody><tr v-for="(label,k) in {allocation:'配置',selection:'選擇',interaction:'交互作用',execution_other:'執行及其他',nav_bridge:'NAV Bridge'}" :key="k"><td>{{ label }}</td><td>{{ b.effects_pp?.[k]?.toFixed(6) ?? '—' }}</td></tr></tbody></table></div>
+        </template>
+      </template>
+    </template>
+    <div class="audt-note">批准政策基準 · {{ a.cutoff_attribution?.adjusted?.status || '—' }} · 合格 {{ a.cutoff_attribution?.adjusted?.eligible_intervals ?? '—' }} 期；不回溯政策生效日。</div>
+  </details>
+  <details id="audt-strict" class="audt-panel" open>
+    <summary><span>ETF 快照時間核對 <small>4.9.14</small></span><span class="audt-panel-state">{{ a.strict_pit_snapshot?.status || '—' }}</span></summary>
+    <template v-for="s in [a.strict_pit_snapshot]" :key="'strict'">
+      <p v-if="!s || s.strict_unmapped_pct == null" class="ws-empty">嚴格擷取時間資料未提供或不可用。{{ s?.reason || '' }}</p>
+      <template v-else>
+        <small>擷取時間 {{ riskTaipeiTime(s.captured_at) }}</small>
+        <div class="audt-pair-metrics"><div><small>事後研究未穿透</small><strong>{{ riskUnsignedPct(s.retrospective_unmapped_pct) }}</strong></div><div><small>擷取時間未穿透</small><strong>{{ riskUnsignedPct(s.strict_unmapped_pct) }}</strong></div></div>
+        <div v-if="[s.mapped_equity_pct,s.non_equity_pct,s.strict_unmapped_pct].every(v=>Number.isFinite(v)&amp;&amp;v>=0&amp;&amp;v<=100)" class="audt-mass" aria-label="已映射、非股票與未穿透權重"><i :style="{width:s.mapped_equity_pct+'%'}"></i><i :style="{width:s.non_equity_pct+'%'}"></i><i :style="{width:s.strict_unmapped_pct+'%'}"></i></div>
+        <div class="ws-legend"><small>股票 {{ riskUnsignedPct(s.mapped_equity_pct) }}</small><small>非股票 {{ riskUnsignedPct(s.non_equity_pct) }}</small><small>未穿透 {{ riskUnsignedPct(s.strict_unmapped_pct) }}</small></div>
+        <div class="ws-scroll"><table class="ws-table"><thead><tr><th>持有 ETF</th><th>資料日期</th><th>取得時間 (台北)</th><th>原事後版本</th></tr></thead><tbody><tr v-for="x in (s.strict_snapshot_selection || []).filter(x=>x.held)" :key="x.ticker"><td>{{ x.ticker }}</td><td>{{ x.as_of || '—' }}</td><td>{{ x.fetched_at ? riskTaipeiTime(x.fetched_at) : '—' }}</td><td :class="x.retrospective_after_capture===true?'audt-review':''">{{ x.retrospective_after_capture===true?'較晚取得':x.retrospective_after_capture===false?'不晚於擷取':'—' }}</td></tr></tbody></table></div>
+        <details class="audt-inner"><summary>來源限制與未穿透明細</summary><div v-for="f in s.strict_funds || []" :key="f.ticker"><small>{{ f.ticker }} · {{ f.source_quality }} · {{ f.age_days ?? '—' }} 日 · {{ f.stale?'過期':'未過期' }}</small></div><div v-for="x in s.unmapped || []" :key="x.ticker"><small>{{ x.ticker }} · {{ riskUnsignedPct(x.weight_pct) }} · {{ x.reason }}</small></div><small v-for="(n,i) in s.notes || []" :key="i">{{ n }}</small></details>
+      </template>
+    </template>
+  </details>
+  <details id="audt-cash" class="audt-panel" open>
+    <summary><span>現金時間差與歷史異常 <small>4.9.15 / 4.9.16</small></span><span class="audt-panel-state audt-review">研究診斷</span></summary>
+    <small>按原報告順序；現金時間差只是假設情境，不修改帳本。</small>
+    <p v-if="!a.cash_settlement_reconciliation?.rows?.length" class="ws-empty">無可用現金診斷。</p>
+    <details v-for="(r,i) in a.cash_settlement_reconciliation?.rows || []" :key="r.start+'-'+r.end" class="audt-inner" :open="i===0">
+      <summary>{{ r.start }} ～ {{ r.end }} · {{ performanceAmount(r.baseline_residual_twd) }}</summary>
+      <small>{{ r.status }} · 門檻 {{ performanceAmount(r.materiality_twd) }}</small>
+      <div class="ws-scroll"><table class="ws-table"><thead><tr><th>日期</th><th>類型 / 標的</th><th>現金流 (TWD)</th></tr></thead><tbody><tr v-for="(x,j) in r.events || []" :key="j"><td>{{ x.date }}</td><td>{{ x.type }} {{ x.ticker }}</td><td>{{ performanceAmount(x.flow_twd) }}</td></tr></tbody></table></div>
+      <div v-for="(x,j) in r.external_flow_timing_scenarios || []" :key="j" class="audt-scenario"><strong>假設延後 {{ x.date }} {{ x.type }} {{ performanceAmount(x.recorded_flow_twd) }}</strong><div class="audt-pair-metrics"><div><small>本期情境殘差</small><strong>{{ performanceAmount(x.scenario_residual_twd) }}</strong></div><div><small>下期情境殘差</small><strong>{{ performanceAmount(x.next_interval_residual_twd) }}</strong></div></div><small>兩期絕對殘差減少 {{ performanceAmount(x.two_interval_abs_residual_reduction_twd) }} · 不代表真實交割日期</small></div>
+    </details>
+    <details class="audt-inner" open><summary>歷史 NAV 異常 · {{ a.historical_nav_anomalies?.flagged_count ?? '—' }} / {{ a.historical_nav_anomalies?.sample_count ?? '—' }}</summary><div class="ws-scroll"><table class="ws-table"><thead><tr><th>日期</th><th>差額 (TWD)</th><th>占 NAV</th><th>Robust Z</th><th>原因</th></tr></thead><tbody><tr v-for="r in (a.historical_nav_anomalies?.rows || []).filter(x=>x.flags?.length)" :key="r.date"><td>{{ r.date }}</td><td>{{ performanceAmount(r.gap_twd) }}</td><td>{{ performancePct(r.gap_pct) }}</td><td>{{ r.robust_z?.toFixed(2) ?? '—' }}</td><td><details><summary>{{ r.flags.length }} 項</summary><small v-for="f in r.flags" :key="f">{{ f }}</small></details></td></tr></tbody></table></div><small v-if="!a.historical_nav_anomalies?.rows?.length">未提供異常診斷。</small></details>
+    <details class="audt-inner"><summary>舊快照估值截止日敏感度 · 4.9.13</summary><div class="ws-scroll"><table class="ws-table"><thead><tr><th>期間</th><th>原始殘差</th><th>前一日情境</th></tr></thead><tbody><tr v-for="r in a.legacy_residual_diagnostics?.rows || []" :key="r.start+'-'+r.end"><td>{{ r.start }} ～ {{ r.end }}</td><td>{{ performanceAmount(r.baseline_residual_twd) }}</td><td>{{ performanceAmount(r.scenario_residual_twd) }}</td></tr></tbody></table></div></details>
+  </details>
+  <details id="audt-fingerprint" class="audt-panel" open>
+    <summary><span>NAV 擷取指紋 <small>4.9.17</small></span><span class="audt-panel-state">{{ a.remediation.closeout.fingerprint_review_count ?? '—' }} 待核對</span></summary>
+    <p v-if="!a.capture_fingerprint_diagnostics?.rows?.length" class="ws-empty">未提供指紋診斷。</p>
+    <details v-for="r in a.capture_fingerprint_diagnostics?.rows || []" :key="r.date" class="audt-inner" :open="r.status==='REVIEW_REQUIRED'"><summary>{{ r.date }} · <span :class="r.status==='REVIEW_REQUIRED'?'audt-review':'audt-captured'">{{ r.status }}</span></summary><small>原始狀態 {{ r.original_status || '—' }} · 帳本 {{ r.stored_ledger_count ?? '—' }} / {{ r.current_ledger_count ?? '—' }} · 現金差 {{ performanceAmount(r.cash_difference_twd) }}</small>
+      <div class="audt-check-grid"><div v-for="(status,k) in r.checks || {}" :key="k"><span>{{ {ledger_fingerprint:'帳本指紋',cash_match:'現金',inventory_match:'持股',ledger_count:'筆數',capture_timestamp:'擷取時間',capture_mode:'模式',cutoff_date:'截止日',no_same_day_ledger_events:'同日交易限制',quote_dates_verified:'報價日期',quote_timestamps_flag:'報價時間標記'}[k] || k }}</span><strong :class="status==='PASS'?'audt-captured':status==='FAIL'?'audt-invalid':'audt-review'">{{ status }}</strong></div></div>
+      <small>{{ r.original_reason || '' }}</small>
+    </details>
+    <small>指紋比對不一致不得以新雜湊覆蓋原快照；報價時間標記通過不等於交易所時間已核證。</small>
+  </details>
+  </div>
+</section>
+</template>
 <div class="ws-block"><h4>Quality Gate · 分母分開呈現</h4><div class="ws-grid"><div v-for="m in [{label:'初篩通過／全部預期',n:performanceAttribution?.attribution_quality_gate?.screen_pass_intervals,d:performanceAttribution?.attribution_quality_gate?.expected_intervals},{label:'合格／全部預期',n:performanceAttribution?.attribution_quality_gate?.eligible_intervals,d:performanceAttribution?.attribution_quality_gate?.expected_intervals},{label:'初篩通過／合格',n:performanceAttribution?.attribution_quality_gate?.screen_pass_intervals,d:performanceAttribution?.attribution_quality_gate?.eligible_intervals}]" :key="m.label" class="ws-card"><span>{{ m.label }}</span><strong>{{ m.n ?? '—' }} / {{ m.d ?? '—' }}</strong><progress v-if="Number.isFinite(m.n) &amp;&amp; Number.isFinite(m.d) &amp;&amp; m.d>0 &amp;&amp; m.n>=0 &amp;&amp; m.n&lt;=m.d" :value="m.n" :max="m.d" :aria-label="m.label"></progress><small>{{ Number.isFinite(m.n) &amp;&amp; Number.isFinite(m.d) &amp;&amp; m.d>0 &amp;&amp; m.n>=0 &amp;&amp; m.n&lt;=m.d ? riskUnsignedPct(100*m.n/m.d) : '—' }}</small></div></div><small>{{ performanceAttribution?.attribution_quality_gate?.status || '—' }} · 不自行改變品質閘門或宣稱可投資。</small></div>
 <div class="ws-block"><div class="ws-head"><h4>NAV 快照品質時間軸 · 最新月份優先</h4><div class="ws-controls"><label for="audt-snapshot-filter">擷取狀態</label><select id="audt-snapshot-filter" v-model="audtSnapshotFilter"><option value="ALL">全部</option><option v-for="status in audtSnapshotStatuses" :key="status" :value="status">{{ status }}</option></select></div></div>
 <div class="ws-legend audt-legend"><span class="audt-legacy">LEGACY · 歷史舊快照 {{ audtSnapshotRows.filter(r=>r?.status==='LEGACY').length }}</span><span class="audt-invalid">INVALID · 無效 {{ audtSnapshotRows.filter(r=>r?.status==='INVALID').length }}</span><span class="audt-captured">CAPTURED · 已擷取（非券商核證） {{ audtSnapshotRows.filter(r=>r?.status==='CAPTURED').length }}</span></div>
@@ -3096,7 +3168,7 @@
 </div>
 <details id="audt-remediation" class="production-diagnostic policy-console" open>
     <summary class="research-module-head">
-        <span class="research-module-name">資料修復與稽核複驗<small>AUDT · v4.7</small></span>
+        <span class="research-module-name">資料修復與稽核複驗<small>AUDT · {{ performanceAttribution?.actual_portfolio_audit?.remediation?.version || "—" }}</small></span>
         <span class="research-state">{{ performanceAttribution?.actual_portfolio_audit?.remediation?.nav_as_of || '待更新私人報告' }}</span>
     </summary>
     <div class="research-module-body space-y-3">
@@ -3104,6 +3176,7 @@
             <p v-if="!report" class="ws-empty">更新私人績效歸因報告後，可查看待修事項、證據及同範圍的複驗條件。</p>
             <p v-else-if="report.status === 'UNAVAILABLE'" class="ws-empty">稽核複驗資料生成失敗。</p>
             <template v-else>
+                <div v-if="report.closeout" class="audt-remediation-summary"><div class="ws-card"><span>待辦總數（未結案）</span><strong>{{ report.closeout.legacy_open_count ?? "—" }}</strong></div><div class="ws-card"><span>等待樣本</span><strong>{{ report.closeout.waiting_sample_count ?? "—" }}</strong></div><div class="ws-card"><span>研究已核對、舊口徑仍開放</span><strong>{{ report.closeout.research_reconciled_count ?? "—" }}</strong></div></div>
                 <div class="ws-grid audt-kpis">
                     <div class="ws-card"><span>P0 待處理</span><strong class="audt-invalid">{{ report.open_by_priority.P0 }}</strong></div>
                     <div class="ws-card"><span>P1 待處理</span><strong class="audt-review">{{ report.open_by_priority.P1 }}</strong></div>
@@ -3112,19 +3185,19 @@
                 <p class="text-xs">同一稽核範圍可有多項待辦。複驗結果適用於本次報告的檢查範圍，獨立來源核證仍須另行對帳。</p>
                 <div class="ws-scroll">
                     <table class="ws-table audt-findings">
-                        <thead><tr><th>優先級</th><th>稽核範圍</th><th>處理方式</th><th>處理與複驗條件</th></tr></thead>
+                        <thead><tr><th>優先級</th><th>稽核範圍</th><th>處理方式 / 狀態</th><th>處理與複驗條件</th></tr></thead>
                         <tbody>
                             <tr v-for="(item, i) in report.cases" :key="i">
                                 <td :class="item.priority === 'P0' ? 'audt-invalid' : 'audt-review'">{{ item.priority }}</td>
                                 <td>
                                     {{ {AUDIT:'報告生成',LEDGER:'流水帳',CAPTURE:'NAV 快照',CAPTURE_PAIR:'相鄰快照',PNL:'損益對帳',PRICE_BENCHMARK:'價格基準',ADJUSTED_BENCHMARK:'調整價基準',FACTOR:'因子',RISK:'風險',INDEPENDENT_PROVENANCE:'獨立來源核證'}[item.scope] || item.scope }}
-                                    <small v-if="item.evidence.window">{{ item.evidence.window }}</small>
+                                    <small v-if="item.evidence.window">{{ item.evidence?.window }}</small>
                                     <small v-if="item.end">{{ item.start ? item.start + ' ～ ' : '' }}{{ item.end }}</small>
                                 </td>
-                                <td>{{ {CODE:'程式檢查',SOURCE:'來源核對',SAMPLE:'等待樣本',POLICY:'基準政策'}[item.route] || item.route }}</td>
+                                <td>{{ {CODE:'程式檢查',SOURCE:'來源核對',SAMPLE:'等待樣本',POLICY:'基準政策'}[item.route] || item.route }}<small v-if="item.resolution_state" :class="item.resolution_state==='OPEN'?'audt-review':'audt-neutral'">{{ {OPEN:'尚待處理',WAITING_SAMPLE:'等待樣本',RESEARCH_RECONCILED_LEGACY_OPEN:'研究已核對・未結案'}[item.resolution_state] || item.resolution_state }}</small></td>
                                 <td>
                                     <div>{{ item.action }}</div><small>{{ item.retest }}</small>
-                                    <details><summary>查看證據</summary><div class="audt-evidence"><pre>{{ JSON.stringify(item.evidence,null,2) }}</pre></div></details>
+                                    <details><summary>查看證據</summary><div class="audt-evidence"><pre>{{ JSON.stringify(item.evidence,null,2) }}</pre><template v-if="item.additional_research_evidence &amp;&amp; Object.keys(item.additional_research_evidence).length"><strong>新增研究證據</strong><pre>{{ JSON.stringify(item.additional_research_evidence,null,2) }}</pre></template></div></details>
                                 </td>
                             </tr>
                         </tbody>
