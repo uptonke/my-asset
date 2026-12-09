@@ -123,14 +123,14 @@ def garch_fit(y, name):
 
 
 
-def benchmark_fit(y,name,cache=None):
+def benchmark_fit(y,name,cache=None,*,persistence_cap=.995):
     from monte_carlo_garch_benchmarks import fit_marginal
-    key=(name,hashlib.sha256(np.ascontiguousarray(y,dtype=np.float64).tobytes()).hexdigest(),y.shape)
+    key=(name,persistence_cap,hashlib.sha256(np.ascontiguousarray(y,dtype=np.float64).tobytes()).hexdigest(),y.shape)
     if cache is not None and key in cache:return cache[key]
     values=[];evidence=[];failures=[]
     for i,col in enumerate(y.T):
         try:
-            fit,diag=fit_marginal(col,name)
+            fit,diag=fit_marginal(col,name,persistence_cap=persistence_cap)
             values.append(fit);evidence.append({"asset_index":i,**diag})
         except (ValueError,ArithmeticError,RuntimeError,np.linalg.LinAlgError) as exc:
             failures.append({"asset_index":i,"reason":str(exc) if str(exc) in
@@ -160,13 +160,15 @@ def risk_metrics(terminal, drawdown):
 
 def simulate(dates, returns, weights, as_of, *, models=MODELS, horizon=13,
              n_sims=20000, seed=42, shrink=.2, df=5., block=4, jump_specs=None,
-             minimum=MIN_WEEKS, benchmark_cache=None):
+             minimum=MIN_WEEKS, benchmark_cache=None, persistence_cap=.995):
     if (not isinstance(horizon,int) or not 1 <= horizon <= 52
             or not isinstance(n_sims,int) or not 1000 <= n_sims <= 100000
             or not isinstance(seed,int) or seed < 0
             or not isinstance(block,int) or not 1 <= block <= 26
             or not np.isfinite(df) or df <= 2 or not 0 <= shrink <= 1):
         raise ValueError("INVALID_SIMULATION_CONFIG")
+    if not np.isfinite(persistence_cap) or not .95<=persistence_cap<1:
+        raise ValueError("INVALID_PERSISTENCE_CAP")
     if not models or len(set(models)) != len(models) or any(m not in MODELS+GARCH_BENCHMARKS for m in models):
         raise ValueError("INVALID_MODELS")
     if minimum not in (MIN_WEEKS, SHORT_MIN_WEEKS) or (minimum==SHORT_MIN_WEEKS and any(m not in SHORT_MODELS for m in models)):
@@ -187,7 +189,7 @@ def simulate(dates, returns, weights, as_of, *, models=MODELS, horizon=13,
             "sample_weeks":len(x),"minimum_weeks":minimum,"asset_count":n_assets,"cash_weight":cash,
             "horizon_weeks":horizon,"simulation_count":n_sims,"seed":seed,
             "numpy_version":np.__version__,"scipy_version":scipy.__version__,"shrinkage":shrink,"student_df":df,
-            "fhs_block_weeks":block,"ewma_decay":DECAY,
+            "fhs_block_weeks":block,"ewma_decay":DECAY,"benchmark_persistence_cap":persistence_cap,
             "basis":"TWD_SIMPLE_INPUT_LOG_ASSET_PATH_WEEKLY_CONSTANT_WEIGHT_ZERO_CASH_RETURN",
             "drift":"HISTORICAL_MEAN_LOG_RETURN_NOT_A_CERTIFIED_FORECAST",
             "data_provenance":"CALLER_SUPPLIED_NOT_PIT_CERTIFIED",
@@ -207,7 +209,7 @@ def simulate(dates, returns, weights, as_of, *, models=MODELS, horizon=13,
             elif name.startswith("GARCH"):
                 l=factor(corr)
                 if name in GARCH_BENCHMARKS:
-                    (initial,omega,a,b,nu),benchmark_evidence=benchmark_fit(y,name,benchmark_cache)
+                    (initial,omega,a,b,nu),benchmark_evidence=benchmark_fit(y,name,benchmark_cache,persistence_cap=persistence_cap)
                 else:
                     initial,omega,a,b,nu=garch_fit(y,name)
                 v=np.broadcast_to(initial,(n_sims,n_assets)).copy()
