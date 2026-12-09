@@ -1655,7 +1655,7 @@
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 <time :datetime="performanceAttribution?.generated_at || null" :title="performanceAttribution?.generated_at || ''">{{ riskTaipeiTime(performanceAttribution?.generated_at) }}</time></div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
                         <details id="monte-carlo-research-v249" class="production-diagnostic policy-console mc-dashboard">
-<summary class="research-module-head"><span class="research-module-name">蒙地卡羅風險研究<small>Monte Carlo · {{ performanceAttribution?.monte_carlo_research?.version || 'MC 2.6.7–2.6.10' }} · RESEARCH_ONLY</small></span><span class="research-state">{{ performanceAttribution?.monte_carlo_research?.status || '待更新報告' }}</span></summary>
+<summary class="research-module-head"><span class="research-module-name">蒙地卡羅風險研究<small>Monte Carlo · {{ performanceAttribution?.monte_carlo_research?.version || 'MC 2.6.1–2.6.10' }} · RESEARCH_ONLY</small></span><span class="research-state">{{ performanceAttribution?.monte_carlo_research?.status || '待更新報告' }}</span></summary>
 <div class="research-module-body mc-body" v-if="performanceAttribution?.monte_carlo_research?.research_only === true && performanceAttribution?.monte_carlo_research?.execution_permission === false">
 <template v-for="m in [performanceAttribution.monte_carlo_research]" :key="m.version">
 <p class="mc-note">固定持倉、TWD 報酬代理、零現金報酬。VaR / ES 為損失百分比，負值代表獲利分位。非正式 NAV 預測、非交易核准。</p>
@@ -1765,6 +1765,38 @@
 <p class="mc-note">擴充模型最多使用起點之前 104 週資料，相關矩陣仍使用核心訓練窗口；52 週組的資訊集不同，不能當成完全等資訊集比較。個別擴充模型與 HS 的配對分數只在該配對交集有效，不可跨配對排名。</p>
 <p class="mc-note">尚未納入回測：{{ m.backtesting.deferred_models?.join(' · ') || '—' }}。目前權重的情境回測不可直接推廣到實際歷史投組；模型收斂與不確定性另於 MC 2.6 研究。</p>
 </div>
+<div v-if="m.model_risk" class="mc-section">
+<h4>模型風險與不確定性 <small>{{ m.model_risk.version }} · {{ m.model_risk.status }}</small></h4>
+<p class="mc-note">抽樣誤差、參數敏感度與規格差異分開呈現；非交易核准，非正式預測信賴區間。</p>
+<div class="mc-meta"><span>運算 {{ Number.isFinite(m.model_risk.elapsed_seconds) ? m.model_risk.elapsed_seconds.toFixed(2)+'s' : '—' }}</span><span>期間 {{ m.model_risk.horizon_weeks ?? '—' }} 週</span><span>長歷史組 {{ m.model_risk.long_cohort?.weeks ?? '—' }} 週 · {{ m.model_risk.long_cohort?.assets ?? '—' }} 資產</span><span>{{ m.model_risk.reason || '' }}</span></div>
+<p class="mc-note" v-for="(note,i) in m.model_risk.notes || []" :key="i">{{ note }}</p>
+<details v-for="(rec,name) in m.model_risk.lanes || {}" :key="name" class="policy-history-item" :open="name==='dispersion_full'">
+<summary>{{ ({convergence_full:'完整持倉 · 模擬收斂與種子敏感度',convergence_constrained_normal:'長歷史子組合 · 受約束 Normal 收斂',parameter_full:'完整持倉 · 參數重抽樣',parameter_constrained_normal_pilot:'長歷史子組合 · 受約束 Normal 參數試驗',dispersion_full:'完整持倉 · 跨模型風險離散',persistence_caps:'長歷史子組合 · Persistence 上限敏感度'})[name] || name }} · {{ rec.status }}</summary>
+<p class="mc-note">{{ rec.basis || rec.reason || '—' }}</p>
+<template v-if="name.startsWith('convergence')">
+<p class="mc-note">固定估計參數，路徑數之間非巢狀抽樣；種子 {{ rec.seeds?.join(' / ') }}。SD 為種子間標準差；SE 為三組平均估計的標準誤，非投組風險。</p>
+<div v-for="(rows,model) in rec.models || {}" :key="model"><h4>{{ model }}</h4>
+<details v-for="level in ['0.95','0.975','0.99']" :key="level" :open="level==='0.95'"><summary>{{ (100*Number(level)).toFixed(1) }}%</summary>
+<div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>路徑</th><th>有效種子</th><th>VaR 平均</th><th>VaR SD bp</th><th>ES 平均</th><th>ES SD bp</th><th>VaR / ES SE bp</th><th>相對最大路徑均值 Δ bp</th></tr></thead><tbody>
+<tr v-for="r in rows" :key="r.paths"><td class="mc-num">{{ r.paths.toLocaleString('en-US') }}</td><td class="mc-num">{{ r.valid_seeds }}/{{ r.planned_seeds }}</td><td v-for="(v,k) in [r.levels?.[level]?.var_loss?.mean,r.levels?.[level]?.var_loss?.sd,r.levels?.[level]?.es_loss?.mean,r.levels?.[level]?.es_loss?.sd]" :key="k" class="mc-num">{{ Number.isFinite(v) ? (v*(k%2===0?100:10000)).toFixed(2)+(k%2===0?'%':'') : '—' }}</td><td class="mc-num">{{ Number.isFinite(r.levels?.[level]?.var_loss?.se_mean) ? (10000*r.levels[level].var_loss.se_mean).toFixed(2) : '—' }} / {{ Number.isFinite(r.levels?.[level]?.es_loss?.se_mean) ? (10000*r.levels[level].es_loss.se_mean).toFixed(2) : '—' }}</td><td class="mc-num">{{ Number.isFinite(r.levels?.[level]?.var_loss?.delta_vs_largest_mean) ? (10000*r.levels[level].var_loss.delta_vs_largest_mean).toFixed(2) : '—' }} / {{ Number.isFinite(r.levels?.[level]?.es_loss?.delta_vs_largest_mean) ? (10000*r.levels[level].es_loss.delta_vs_largest_mean).toFixed(2) : '—' }}</td></tr>
+</tbody></table></div></details></div></template>
+<template v-else-if="name.startsWith('parameter')">
+<p class="mc-note">{{ rec.replicates ?? '—' }} 次重估 · {{ rec.block_weeks ?? '—' }} 週區塊 · 每次 {{ rec.paths ?? '—' }} 路徑 · 固定模擬種子 {{ rec.simulation_seed ?? '—' }}。P05–P95 是描述性重抽樣範圍，不是正式參數信賴區間；32 次為試驗。</p>
+<div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>模型</th><th>有效／失敗</th><th>水準</th><th>指標</th><th>P05</th><th>P50</th><th>P95</th><th>SD bp</th></tr></thead><tbody>
+<template v-for="(r,model) in rec.models || {}" :key="model"><tr v-if="!Object.keys(r.levels || {}).length"><td>{{ model }}</td><td>{{ r.valid }} / {{ r.failed }}</td><td colspan="6">樣本不完整，區間不提供</td></tr><template v-for="(metrics,l) in r.levels" :key="l"><tr v-for="(v,k) in metrics" :key="k"><td>{{ model }}</td><td class="mc-num">{{ r.valid }} / {{ r.failed }}</td><td class="mc-num">{{ (100*Number(l)).toFixed(1) }}%</td><td>{{ k==='var_loss'?'VaR':'ES' }}</td><td class="mc-num" v-for="q in ['p05','median','p95','sd']" :key="q">{{ Number.isFinite(v[q]) ? (v[q]*(q==='sd'?10000:100)).toFixed(2)+(q==='sd'?'':'%') : '—' }}</td></tr></template></template>
+</tbody></table></div></template>
+<template v-else-if="name==='dispersion_full'">
+<p class="mc-note">{{ rec.models?.length ?? 0 }} 個同快照風險情境；模型間範圍不是機率區間。</p>
+<div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>水準</th><th>指標</th><th>最小</th><th>中位</th><th>最大</th><th>範圍 pp</th><th>IQR pp</th><th>最低／最高模型</th></tr></thead><tbody><template v-for="(metrics,l) in rec.levels || {}" :key="l"><tr v-for="(v,k) in metrics" :key="k"><td>{{ (100*Number(l)).toFixed(1) }}%</td><td>{{ k==='var_loss'?'VaR':'ES' }}</td><td class="mc-num" v-for="q in ['min','median','max','range','iqr']" :key="q">{{ Number.isFinite(v[q]) ? (100*v[q]).toFixed(2)+(q==='range'||q==='iqr'?'':'%') : '—' }}</td><td>{{ v.min_model }} / {{ v.max_model }}</td></tr></template></tbody></table></div></template>
+<template v-else-if="name==='persistence_caps'">
+<p class="mc-note">每個上限獨立重新擬合相同歷史子組合；不是事後截斷，也不是樣本外最佳上限選擇。{{ rec.paths ?? '—' }} 路徑 · Seed {{ rec.seed ?? '—' }}</p>
+<div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>模型</th><th>上限</th><th>狀態</th><th>觸及／資產</th><th>VaR 95%</th><th>ES 95%</th><th>VaR 99%</th><th>ES 99%</th></tr></thead><tbody><tr v-for="r in rec.rows || []" :key="r.model+r.cap"><td>{{ r.model }}</td><td class="mc-num">{{ r.cap }}</td><td>{{ r.status }} {{ r.reason || '' }}</td><td class="mc-num">{{ r.at_cap }}/{{ r.fitted_assets }}</td><td v-for="v in [r.tail?.['0.95']?.var_loss,r.tail?.['0.95']?.es_loss,r.tail?.['0.99']?.var_loss,r.tail?.['0.99']?.es_loss]" class="mc-num">{{ Number.isFinite(v) ? (100*v).toFixed(2)+'%' : '—' }}</td></tr></tbody></table></div></template>
+</details>
+<details class="policy-history-item" v-if="m.model_risk.mcs?.length"><summary>Model Confidence Set · 樣本資格與保留集合</summary>
+<p class="mc-note">90% 研究集合，聯合循環區塊 Bootstrap，候選集合含事後資訊，並非獨立模型選擇。至少 100 期且預期尾部事件至少 5 次；不連接缺失起點，不保證檢定力。</p>
+<div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>集合</th><th>週期</th><th>水準／分數</th><th>n／預期尾部</th><th>狀態</th><th>區塊長度／保留模型</th></tr></thead><tbody>
+<tr v-for="(r,i) in m.model_risk.mcs" :key="i"><td>{{ r.group }}</td><td>{{ r.horizon_weeks }}</td><td>{{ (100*r.level).toFixed(1) }}% / {{ r.score }}</td><td class="mc-num">{{ r.n }} / {{ r.expected_tail.toFixed(2) }}</td><td>{{ r.status }}<small>{{ r.reason || '' }}</small></td><td><div v-for="z in r.results || []" :key="z.block_weeks"><details><summary>{{ z.block_weeks }} · {{ z.status }} · {{ z.retained?.length ?? '—' }} 個</summary><p>{{ z.retained?.join(' · ') || z.reason || '—' }}</p><div v-for="(step,k) in z.steps || []" :key="k">p={{ step.p.toFixed(4) }} · {{ step.eliminated || '停止排除' }}</div></details></div><small v-if="r.results?.length">兩種區塊保留集合一致：{{ r.stable_retained_set ? '是' : '否' }}</small></td></tr>
+</tbody></table></div></details></div>
 </template></div><p v-else class="mc-note">請手動執行 Update Private Performance Attribution 並啟用 monte_carlo_research；未授權或舊報告不顯示結果。</p>
 </details>
                         <details id="financial-econometrics-v11" class="production-diagnostic policy-console" @toggle="loadEconometricsDetail($event)">
