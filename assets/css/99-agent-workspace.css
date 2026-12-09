@@ -25,3 +25,9 @@
 #research-agent #agent-counterfactual table th,#research-agent #agent-counterfactual table td{padding:8px;text-align:left}
 #research-agent #agent-counterfactual input[type=number]{min-width:72px}
 @media(max-width:720px){#research-agent .agent-nav{grid-template-columns:repeat(2,minmax(0,1fr))}#research-agent .agent-private{padding:8px}#research-agent .agent-kpis{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px}#research-agent .agent-kpi strong{font-size:19px}#research-agent .agent-highlights{padding:0 10px 10px}}
+
+/* Unified research preview, scoped to AGENT */
+#research-agent .agent-unified{background:#0e1829!important;color:#e2e8f0;overflow-wrap:anywhere}
+#research-agent .agent-unified small{display:block;font-size:11px;color:#a8b7ca;line-height:1.4;margin-top:4px}
+#research-agent .agent-proposal{background:#111e30}
+#research-agent .agent-unified button:disabled{opacity:.5;cursor:not-allowed}
