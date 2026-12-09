@@ -1782,6 +1782,13 @@
 </tbody></table></div></details></div></template>
 <template v-else-if="name.startsWith('parameter')">
 <p class="mc-note">{{ rec.replicates ?? '—' }} 次重估 · {{ rec.block_weeks ?? '—' }} 週區塊 · 每次 {{ rec.paths ?? '—' }} 路徑 · 固定模擬種子 {{ rec.simulation_seed ?? '—' }}。P05–P95 是描述性重抽樣範圍，不是正式參數信賴區間；32 次為試驗。</p>
+<div class="mc-section" v-if="rec.interval_chart?.rows?.length">
+<h4>ES 95% 重抽樣範圍 <small>P05 — P50 — P95</small></h4>
+<div class="mc-meta"><span>共同尺度 {{ (100*rec.interval_chart.min).toFixed(2) }}% ～ {{ (100*rec.interval_chart.max).toFixed(2) }}%</span></div>
+<div v-for="r in rec.interval_chart.rows" :key="r.model" class="mc-interval-row">
+<div>{{ r.model }} <small>{{ (100*r.p05).toFixed(2) }}% / {{ (100*r.median).toFixed(2) }}% / {{ (100*r.p95).toFixed(2) }}%</small></div>
+<div class="mc-interval-track" role="img" :aria-label="r.model+' ES interval '+(100*r.p05).toFixed(2)+'% to '+(100*r.p95).toFixed(2)+'%'"><i :style="{left:r.left+'%',width:r.width+'%'}"></i><b :style="{left:r.median_position+'%'}"></b></div></div>
+</div>
 <div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>模型</th><th>有效／失敗</th><th>水準</th><th>指標</th><th>P05</th><th>P50</th><th>P95</th><th>SD bp</th></tr></thead><tbody>
 <template v-for="(r,model) in rec.models || {}" :key="model"><tr v-if="!Object.keys(r.levels || {}).length"><td>{{ model }}</td><td>{{ r.valid }} / {{ r.failed }}</td><td colspan="6">樣本不完整，區間不提供</td></tr><template v-for="(metrics,l) in r.levels" :key="l"><tr v-for="(v,k) in metrics" :key="k"><td>{{ model }}</td><td class="mc-num">{{ r.valid }} / {{ r.failed }}</td><td class="mc-num">{{ (100*Number(l)).toFixed(1) }}%</td><td>{{ k==='var_loss'?'VaR':'ES' }}</td><td class="mc-num" v-for="q in ['p05','median','p95','sd']" :key="q">{{ Number.isFinite(v[q]) ? (v[q]*(q==='sd'?10000:100)).toFixed(2)+(q==='sd'?'':'%') : '—' }}</td></tr></template></template>
 </tbody></table></div></template>
