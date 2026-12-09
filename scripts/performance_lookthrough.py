@@ -8,8 +8,14 @@ import math
 import re
 from enrich_xray_lookthrough import (SUPPORTED_FUNDS,SPECIAL_EXPOSURE_MODES,
     load_holdings_set,_snapshot_stale_limit_days)
+from performance_holdings_archive import select_snapshots
 
 UNKNOWN="Unknown"
+
+# TWSE listed-equity ISIN master checked 2026-12-09; retrospective identity evidence.
+DIRECT_TW={"TW:2317":("TW0002317005","鴻海","1991-06-18"),
+           "TW:2382":("TW0002382009","廣達","1999-01-08")}
+DIRECT_TW_SOURCE="https://isin.twse.com.tw/isin/e_C_public.jsp?strMode=2"
 
 # Explicit security identifiers only: no name-based or bare-ticker merges.
 # Alphabet Class A/C and Berkshire Hathaway Class A/B.
@@ -76,8 +82,9 @@ def sector(v):
     return {"information technology":"Information Technology","industrials":"Industrials","financials":"Financials","health care":"Health Care","consumer discretionary":"Consumer Discretionary","consumer staples":"Consumer Staples","energy":"Energy","materials":"Materials","utilities":"Utilities","real estate":"Real Estate","technology":"Information Technology","healthcare":"Health Care","consumer cyclical":"Consumer Discretionary","consumer defensive":"Consumer Staples","financial services":"Financials","basic materials":"Materials","communication services":"Communication Services"}.get(s.casefold(),s.title() if s else UNKNOWN)
 
 def combined_exposure(ex,snapshots=None,as_of=None):
-    if snapshots is None:snapshots,_=load_holdings_set()
     as_of=as_of or date.fromisoformat(ex["as_of"])
+    vintage_audit=[]
+    if snapshots is None:snapshots,vintage_audit=select_snapshots(as_of)
     # All available snapshots may supply identity/classification evidence.
     # Future-dated snapshots are never used; stale metadata remains flagged.
     valid={};warnings=[]
@@ -94,6 +101,9 @@ def combined_exposure(ex,snapshots=None,as_of=None):
             if h.get("asset_class")!="equity":continue
             if alias(h) and isin(h):aliases[alias(h)].add(isin(h))
             if cusip(h) and isin(h):cusips[cusip(h)].add(isin(h))
+    # Conflicting fund ISIN evidence stays separate; direct identity fails closed.
+    for a,(i,_,listed) in DIRECT_TW.items():
+        if as_of>=date.fromisoformat(listed):aliases[a].add(i)
     def key(h,f,j):
         i=isin(h);a=alias(h);c=cusip(h)
         if i:return "ISIN:"+i
@@ -120,7 +130,7 @@ def combined_exposure(ex,snapshots=None,as_of=None):
     hs=ex["holdings"]
     if not math.isclose(sum(float(h["weight"]) for h in hs),1.,abs_tol=1e-8) or any(float(h["weight"])<0 or not math.isfinite(float(h["weight"])) for h in hs):
         raise ValueError("Invalid NAV weight basis")
-    rows={};unmapped=[];non_equity=[];funds=[]
+    rows={};unmapped=[];non_equity=[];funds=[];identity_audit=[]
     def add(k,t,name,w,f=None,h=None):
         r=rows.setdefault(k,{"key":k,"ticker":t,"name":name,"direct":0.,"indirect":0.,"funds":set(),"sector":set(),"country":set()})
         r["indirect" if f else "direct"]+=w
@@ -157,7 +167,14 @@ def combined_exposure(ex,snapshots=None,as_of=None):
             ks=direct_evidence.get(a,set())
             # A known constituent on the same market is evidence for a direct equity.
             # Unknown funds/stocks are not silently treated as single companies.
-            if len(ks)==1:add(next(iter(ks)),t,t,w)
+            master=DIRECT_TW.get(a)
+            if master and h.get("category")=="台股" and h.get("instrument_id")==t+".TW" and as_of>=date.fromisoformat(master[2]):
+                k="ISIN:"+master[0]
+                if aliases[a]=={master[0]} and ks.issubset({k}):
+                    add(k,t,master[1],w)
+                    identity_audit.append({"ticker":t,"key":k,"status":"MASTER_MATCH_RESEARCH_ONLY","source":DIRECT_TW_SOURCE,"source_checked":"2026-12-09"})
+                else:unmapped.append({"ticker":t,"weight_pct":w*100,"reason":"DIRECT_EQUITY_IDENTITY_CONFLICT"})
+            elif len(ks)==1 and len(aliases[a])<=1:add(next(iter(ks)),t,t,w)
             else:unmapped.append({"ticker":t,"weight_pct":w*100,"reason":"DIRECT_EQUITY_IDENTITY_UNVERIFIED"})
     total=sum(r["direct"]+r["indirect"] for r in rows.values())
     unknown=sum(x["weight_pct"] for x in unmapped);other=sum(x["weight_pct"] for x in non_equity)
@@ -176,16 +193,16 @@ def combined_exposure(ex,snapshots=None,as_of=None):
     hhi=sum((r["total_pct"]/100/total)**2 for r in out) if total else None
     if any(r["key"].startswith("UNMATCHED:") for r in out):warnings.append("UNRESOLVED_SECURITY_IDENTITIES")
     issuer=issuer_concentration(out)
-    return {"version":"v3.8.5","status":"PARTIAL_RESEARCH_ONLY" if unknown>1e-8 or warnings or any(UNKNOWN in d for d in dist.values()) else "RESEARCH_ONLY",
+    return {"version":"v4.9.10","status":"PARTIAL_RESEARCH_ONLY" if unknown>1e-8 or warnings or any(UNKNOWN in d for d in dist.values()) else "RESEARCH_ONLY",
             "execution_permission":False,"as_of":ex["as_of"],"snapshot_reference_date":str(as_of),"basis":ex["basis"],
             "mapped_equity_pct":total*100,"unmapped_pct":unknown,"non_equity_pct":other,
             "direct_pct":sum(r["direct_pct"] for r in out),"indirect_pct":sum(r["indirect_pct"] for r in out),
             "top5_pct":sum(r["total_pct"] for r in out[:5]),"top10_pct":sum(r["total_pct"] for r in out[:10]),
             "mapped_equity_hhi":hhi*10000 if hhi else None,"effective_names":1/hhi if hhi else None,
             "issuer_concentration":issuer,
-            "mapped_equity_count":len(out),"rows":out[:50],"unmapped":unmapped,"non_equity":non_equity,"funds":funds,"warnings":warnings,
+            "mapped_equity_count":len(out),"rows":out[:50],"unmapped":unmapped,"non_equity":non_equity,"funds":funds,"warnings":warnings,"snapshot_selection":vintage_audit,"direct_identity_audit":identity_audit,
             "sector":[{"label":k,"portfolio_pct":v} for k,v in sorted(dist["sector"].items(),key=lambda x:-x[1])],
             "country":[{"label":k,"portfolio_pct":v} for k,v in sorted(dist["country"].items(),key=lambda x:-x[1])],
             "notes":["All weights relative to model NAV including TWD cash. HHI conditional on mapped equity only, not whole portfolio; unresolved identities may understate concentration.",
-                     "Current holdings snapshot dates may differ; stale holdings retained as provisional. Sector/country from supplied records only, conflicts unknown; fresh matched records may fill absent labels. No fund domicile or ISIN prefix used as country classification.",
-                     "Direct equity requires matching market-qualified constituent evidence; unknown assets and fund residuals stay unmapped. No derivative notional or nested fund inference. Original security HHI retained; issuer proxy HHI merges curated identifiers only."]}
+                     "Snapshot dates may differ; latest eligible archived observation on or before NAV UTC calendar date; exact publication timestamp relative to NAV is not certified. Stale holdings retained as provisional. Sector/country from supplied records only, conflicts unknown; fresh matched records may fill absent labels. No fund domicile or ISIN prefix used as country classification.",
+                     "Direct equity requires market-qualified constituent evidence or curated TWSE listed-equity identity with matching ledger category and instrument. Unknown assets and fund residuals stay unmapped. No derivative notional or nested fund inference. Original security HHI retained; issuer proxy HHI merges curated identifiers only."]}
