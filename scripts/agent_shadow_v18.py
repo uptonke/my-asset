@@ -61,12 +61,14 @@ def build_context(row,now):
     rf=float(os.environ.get("AGENT_SHADOW_RF_PCT") or "1.5")
     if not math.isfinite(rf) or rf<=-100:raise ValueError("INVALID_RESEARCH_RF")
     cache=(row.get("chaos_meta") or {}).get("alpha_regression")
-    payload={"history":verified,"ledger":flows,"fullHistory":full_history,"fullLedger":full_ledger,"alpha":cache,"now":now.isoformat(),"rfPct":rf}
+    from cro_risk_receipts_v183 import select_bound_risk
+    bound=select_bound_risk(row,anchor,str(latest),now)
+    payload={"boundRisk":bound,"history":verified,"ledger":flows,"fullHistory":full_history,"fullLedger":full_ledger,"alpha":cache,"now":now.isoformat(),"rfPct":rf}
     p=subprocess.run(["node",str(Path(__file__).resolve().parent/"cro_server_worker_v183.mjs")],input=json.dumps(payload,allow_nan=False),capture_output=True,text=True,timeout=30,check=True)
     result=json.loads(p.stdout)
     if result.get("contract")!="CRO_EVIDENCE_SELECTION_V120" or not result.get("rows") or not result.get("rule_focus_ids"):raise ValueError("CRO_CONTEXT_INVALID")
     # Capital sleeve diagnostics are not mislabeled as look-through FX exposure.
-    return {"version":"VERIFIED_NAV_CRO_CONTEXT_V2","nav_date":str(latest),"capture_at":anchor["captured_at"],"verified_contiguous_weeks":len(dates)-1,"assets":assets,"capital_diagnostics":{"usd_capital_weight_pct":sum(a["baseline_bps"] for a in assets if a["currency"]=="USD")/100,"max_sleeve_pct":max(a["baseline_bps"] for a in assets)/100},"source_manifest_sha256":digest({"history":full_history,"ledger":full_ledger}),"alpha_cache_sha256":digest(cache) if result["coverage"]["COMMON_WEEKLY_ALPHA"]=="ELIGIBLE" else None,"research_only":True,"execution_permission":False,**result}
+    return {"version":"VERIFIED_NAV_CRO_CONTEXT_V3","nav_date":str(latest),"capture_at":anchor["captured_at"],"verified_contiguous_weeks":len(dates)-1,"assets":assets,"capital_diagnostics":{"usd_capital_weight_pct":sum(a["baseline_bps"] for a in assets if a["currency"]=="USD")/100,"max_sleeve_pct":max(a["baseline_bps"] for a in assets)/100},"source_manifest_sha256":digest({"history":full_history,"ledger":full_ledger}),"alpha_cache_sha256":digest(cache) if result["coverage"]["COMMON_WEEKLY_ALPHA"]=="ELIGIBLE" else None,"research_only":True,"execution_permission":False,**result}
 
 def config():
     owner=str(UUID(os.environ["CRO_COUNTERFACTUAL_OWNER_UID"]))

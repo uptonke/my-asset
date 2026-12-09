@@ -112,9 +112,10 @@ export function createGeminiProxy(env,fetcher=fetch){
    if(action==='shadow_list'){
     if(worker||!exact(body,['action']))return error('FORBIDDEN',403);
     const tables=['agent_shadow_run_v183','agent_shadow_registry_v187','agent_shadow_outcome_v187'];
-    const fields=['run_id,nav_date,model,status,reason,selection,created_at,audit_request_id','run_id,registered_at,spec','run_id,horizon_weeks,published_at,result'];
+    const fields=['run_id,nav_date,model,status,reason,selection,created_at,audit_request_id,context','run_id,registered_at,spec','run_id,horizon_weeks,published_at,result'];
     const result={};
     for(let i=0;i<tables.length;i++){const r=await request(url+'/rest/v1/'+tables[i]+'?'+ownerFilter+'&select='+fields[i]+'&order='+(i===0?'nav_date':i===1?'registered_at':'published_at')+'.desc&limit=100',{headers:admin});if(!r.ok)return error('AUDIT_UNAVAILABLE',503);result[['runs','scenarios','outcomes'][i]]=await r.json();}
+    result.runs=result.runs.map(({context,...run})=>({...run,context_version:context?.version||null,rule_focus_ids:Array.isArray(context?.rule_focus_ids)?context.rule_focus_ids:[],ranking_version:context?.ranking_version||null,coverage:context?.coverage||{},evidence_groups:Object.fromEntries((Array.isArray(context?.rows)?context.rows:[]).filter(r=>Array.isArray(r)&&typeof r[0]==='string'&&typeof r[1]==='string').map(r=>[r[0],r[1]]))}));
     const human=[];
     for(const [table,fields] of [['cro_counterfactual_registry_v172','review_client_generated_at,decision_recorded_at,spec'],['cro_counterfactual_result_v1710','review_client_generated_at,decision_recorded_at,horizon_weeks,result']]){
      const r=await request(url+'/rest/v1/'+table+'?user_id=eq.'+owner+'&select='+fields+'&limit=100',{headers:admin});

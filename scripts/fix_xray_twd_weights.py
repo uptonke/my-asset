@@ -13,6 +13,11 @@ import pandas as pd
 import requests
 from supabase import create_client
 
+try:
+    from scripts.cro_risk_receipts_v183 import make_receipt, xray_core, portfolio_source, market_inputs
+except ModuleNotFoundError:
+    from cro_risk_receipts_v183 import make_receipt, xray_core, portfolio_source, market_inputs
+
 TAIPEI_TZ = timezone(timedelta(hours=8))
 TODAY_TPE = datetime.now(TAIPEI_TZ).date()
 SUPABASE_URL = os.getenv("SUPABASE_URL", "")
@@ -188,6 +193,7 @@ def compute_xray_twd(row: Dict[str, Any]) -> Dict[str, Any]:
 
     raw_values_twd: Dict[str, float] = {}
     usd_flags: Dict[str, bool] = {}
+    cro_valuation_inputs = {}
 
     for t, qty in shares.items():
         meta = stock_meta.get(t, {}) if isinstance(stock_meta.get(t, {}), dict) else {}
@@ -200,6 +206,7 @@ def compute_xray_twd(row: Dict[str, Any]) -> Dict[str, Any]:
         multiplier = exchange_rate if usd_asset else 1.0
         raw_values_twd[t] = max(0.0, float(qty) * float(p) * multiplier)
         usd_flags[t] = usd_asset
+        cro_valuation_inputs[t] = {'value_twd': raw_values_twd[t], 'native_price': float(p), 'fx_rate': multiplier, 'currency': 'USD' if usd_asset else 'TWD', 'symbol': yf_t}
 
     values_twd, dust_values_twd, dust_threshold_twd, raw_total_value_twd = split_material_values(raw_values_twd)
     total_value_twd = float(sum(values_twd.values()))
@@ -270,7 +277,9 @@ def compute_xray_twd(row: Dict[str, Any]) -> Dict[str, Any]:
     else:
         pc1 = pc3 = None
 
-    return {
+    result = {
+        "cro_valuation_inputs": cro_valuation_inputs,
+        "cro_market_inputs": market_inputs(price_series),
         "mrc_table": mrc_table,
         "pca": {
             "pc1_explained": round(pc1, 2) if pc1 is not None else None,
@@ -303,6 +312,9 @@ def compute_xray_twd(row: Dict[str, Any]) -> Dict[str, Any]:
             "updated_at": str(TODAY_TPE),
         },
     }
+
+    result["cro_receipt"] = make_receipt("XRAY", xray_core(result), portfolio_source_sha256=portfolio_source(row))
+    return result
 
 
 def compute_rebalance_semantics(row: Dict[str, Any], xray: Dict[str, Any]) -> Dict[str, Any]:

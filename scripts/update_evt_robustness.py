@@ -18,6 +18,7 @@ if str(ROOT) not in sys.path:
 
 from scripts.evt_robustness import compute_evt_robustness
 from scripts.fix_xray_twd_weights import fetch_yahoo_chart_close
+from scripts.cro_risk_receipts_v183 import digest, make_receipt, xray_core, market_inputs
 
 
 def _parse_args() -> argparse.Namespace:
@@ -75,6 +76,9 @@ def _build_daily_portfolio_returns(weights: dict[str, float]) -> tuple[pd.Series
         "failed_tickers": failures,
         "calendar_alignment_method": "outer_join_prices_ffill_limit_3_then_complete_case_daily_returns",
         "weight_method": "current_xray_capital_weights_renormalized_over_available_price_series",
+        "cro_market_inputs": market_inputs(prices),
+        "sample_start": port.index[0].isoformat(),
+        "sample_end": port.index[-1].isoformat(),
     }
     return port, meta
 
@@ -107,6 +111,7 @@ def main() -> None:
     result = compute_evt_robustness(port, n_boot=max(0, int(args.bootstrap)), block_days=5, seed=42)
     result.update(input_meta)
     result["generated_at"] = datetime.now(timezone.utc).isoformat()
+    result["cro_receipt"] = make_receipt("EVT", result, xray_sha256=digest(xray_core(xray)))
 
     print(json.dumps(result, ensure_ascii=False, indent=2))
     if result.get("status") not in {"available", "partial"}:
