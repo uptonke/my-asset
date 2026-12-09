@@ -21,7 +21,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='econometrics-1.6.8-10-shadow-lifecycle-perf6-hybrid-shrink-score-overlap-1.3.7.6-7-1.4.8-9-v1-history-audits-covbeta-audit-v1-joint-prospective-perf41-perf5-storage-v133-audt47-price-closure-cash-scenario-audt498'
+ENGINE_VERSION='econometrics-1.6.8-10-shadow-lifecycle-perf6-hybrid-shrink-score-overlap-1.3.7.6-7-1.4.8-9-v1-history-audits-covbeta-audit-v1-joint-prospective-perf41-perf5-storage-v133-audt47-price-closure-cash-scenario-audt4913'
 
 
 def number(x):
@@ -512,17 +512,30 @@ def build(row,market=None,factor_data=None,research_prices=None):
     previous_fp=(previous.get("production_diagnostics") or {}).get("source_fingerprint")
     scope={"benchmark":(total_return if gate.get("basis")=="distribution_adjusted_comparison" else historical_brinson).get("benchmark"),"basis":gate.get("basis")}
     production={"source_fingerprint":fingerprint}
-    from performance_cutoff_audit import cutoff_audit, source_guard
+    from performance_cutoff_audit import cutoff_audit
+    from performance_cutoff_governance import cutoff_attribution, persistent_source_guard, legacy_residual_diagnostics
     try:
         actual_audit["cutoff_audit"]=cutoff_audit(nav,adjusted,categories,market,pit,actual_reconciliation,actual_audit.get("valuation_reconciliation",{}),window_pnl,close)
     except Exception as exc:
         safe_failure("CUTOFF_AUDIT_BUILD",exc)
         actual_audit["cutoff_audit"]={"version":"v4.9.5–6","status":"UNAVAILABLE","execution_permission":False,"formal_attribution_permission":False}
     try:
-        actual_audit["source_quality_guard"]=source_guard(previous,fingerprint,nav,actual_audit,actual_reconciliation,gate,historical_brinson,market,portfolio_risk)
+        actual_audit["source_quality_guard"]=persistent_source_guard(previous,fingerprint,nav,actual_audit,actual_reconciliation,gate,historical_brinson,market,portfolio_risk)
     except Exception as exc:
         safe_failure("SOURCE_GUARD_BUILD",exc)
-        actual_audit["source_quality_guard"]={"version":"v4.9.7–8","status":"UNAVAILABLE","execution_permission":False,"formal_attribution_permission":False}
+        actual_audit["source_quality_guard"]={"version":"v4.9.12","status":"UNAVAILABLE","execution_permission":False,"formal_attribution_permission":False}
+    try:
+        aligned=cutoff_attribution(nav,tx,captured,brinson,historical_brinson,total_return,shared_bmarket,actual_audit.get("valuation_reconciliation",{}),actual_audit["cutoff_audit"],gate.get("limits") or __import__("performance_quality_gate").LIMITS)
+        actual_audit["cutoff_attribution"]=aligned
+        gate["cutoff_aligned"]={k:{z:aligned[k][z] for z in ("status","eligible_intervals","screen_pass_intervals")} for k in ("price","adjusted")}
+    except Exception as exc:
+        safe_failure("CUTOFF_ATTRIBUTION_BUILD",exc)
+        actual_audit["cutoff_attribution"]={"version":"v4.9.11","status":"UNAVAILABLE","execution_permission":False,"formal_attribution_permission":False}
+    try:
+        actual_audit["legacy_residual_diagnostics"]=legacy_residual_diagnostics(nav,adjusted,categories,market,actual_reconciliation,actual_audit["cutoff_audit"],close)
+    except Exception as exc:
+        safe_failure("LEGACY_RESIDUAL_DIAGNOSTICS_BUILD",exc)
+        actual_audit["legacy_residual_diagnostics"]={"version":"v4.9.13","status":"UNAVAILABLE","execution_permission":False,"formal_attribution_permission":False}
     for key,fn in (("nav_gap",lambda:endpoint_diagnostics(nav,adjusted,market,captured,decision.get("nav_bridge",{}))),
                    ("fund_execution",lambda:fund_diagnostics(decision.get("trading",{}),market)),
                    ("fund_execution_gate",lambda:fund_execution_gate(decision.get("trading",{}),market,categories,tx,max(nav))),

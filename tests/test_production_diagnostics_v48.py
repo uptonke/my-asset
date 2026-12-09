@@ -227,4 +227,63 @@ class CutoffAudit49(unittest.TestCase):
         self.assertEqual(r["status"],"SOURCE_ALERT")
         self.assertIsNone(r["baseline"])
 
+class CutoffGovernance4913(unittest.TestCase):
+    def test_cutoff_lane_keeps_original_and_policy_scope(self):
+        from performance_cutoff_governance import cutoff_attribution
+        a,b=pd.Timestamp("2026-11-28"),pd.Timestamp("2026-12-05")
+        s,e=str(a.date()),str(b.date());nav={a:100.,b:99.}
+        cap={s:{"nav":100.,"cash_twd":0.,"cutoff_date":"2026-11-27"},e:{"nav":99.,"cash_twd":0.,"cutoff_date":"2026-12-04"}}
+        v={"endpoints":[{"date":k,"replay_status":"ALIGNED_RESEARCH_ONLY","aligned_gap_twd":0.,"rows":[{"remaining_capture_difference_twd":0.}]} for k in (s,e)]}
+        co={"validated_pair_pnl":[{"start":s,"end":e,"status":"RECONCILED_RESEARCH_ONLY","material":False,"aligned_residual_twd":0.}]}
+        cfg={"weights":{"cash":1.}}
+        bf={"benchmark":cfg,"periods":[{"start":s,"end":e,"portfolio_return_pct":-1.,"benchmark_return_pct":0.,"allocation_pp":0.,"selection_pp":-1.,"interaction_pp":0.,"rows":[]}]}
+        legacy={"benchmark":cfg,"periods":[{"start":s,"end":e,"portfolio_return_pct":-1.,"benchmark_return_pct":0.,"active_return_pp":-1.,"start_nav_gap_twd":0.,"end_nav_gap_twd":0.,"effects_pp":{"selection":0.,"nav_bridge":-1.}}]}
+        r=cutoff_attribution(nav,[],cap,bf,legacy,{"benchmark":{"effective_date":"2026-12-03"}},None,v,co)
+        self.assertEqual(r["price"]["screen_pass_intervals"],1)
+        self.assertEqual(r["price"]["periods"][0]["legacy_comparison"]["quality"]["status"],"REVIEW_REQUIRED")
+        self.assertEqual(r["adjusted"]["status"],"WAITING_POLICY_EFFECTIVE_HISTORY")
+        self.assertEqual(legacy["periods"][0]["effects_pp"]["nav_bridge"],-1.)
+        co["validated_pair_pnl"][0]["material"]=True
+        r=cutoff_attribution(nav,[],cap,bf,legacy,{},None,v,co)
+        self.assertEqual(r["price"]["eligible_intervals"],1)
+        self.assertEqual(r["price"]["screen_pass_intervals"],0)
+        self.assertIn("MATERIAL_UNEXPLAINED_PNL",r["price"]["periods"][0]["quality"]["reasons"])
+        r=cutoff_attribution(nav,[{"date":b}],cap,bf,legacy,{},None,v,co)
+        self.assertEqual(r["price"]["eligible_intervals"],0)
+    def test_persistent_watermark_and_absolute_alert(self):
+        from performance_cutoff_governance import persistent_source_guard
+        a,b=pd.Timestamp("2026-11-28"),pd.Timestamp("2026-12-05");nav={a:100.,b:99.}
+        def run(prev,unmapped,n,fp="same"):
+            audit={"modules":{"risk":{"lookthrough_unmapped_pct":unmapped},"price_benchmark":{"eligible_intervals":n}},"windows":{}}
+            recon={"residual_localization":{"complete_intervals":n}}
+            gate={"eligible_intervals":n}
+            result=persistent_source_guard(prev,fp,nav,audit,recon,gate,{"status":"OK_RESEARCH_ONLY"},{"assets":{}},{})
+            audit["source_quality_guard"]=result
+            return result,{"nav_as_of":str(b.date()),"production_diagnostics":{"source_fingerprint":fp},"actual_portfolio_audit":audit,"actual_portfolio_reconciliation":recon,"attribution_quality_gate":gate}
+        r,prev=run({},5.,1)
+        r,prev=run(prev,50.,0)
+        self.assertEqual(r["status"],"SOURCE_REGRESSION")
+        self.assertIn("LOOKTHROUGH_UNMAPPED_ABOVE_LIMIT",r["alerts"])
+        r,prev=run(prev,50.,0)
+        self.assertEqual(r["baseline"]["lookthrough_unmapped_pct"],5.)
+        self.assertEqual(r["baseline"]["benchmark_eligible"],1)
+        r,prev=run(prev,50.,0,"different")
+        self.assertEqual(r["status"],"SOURCE_ALERT")
+        r,prev=run(prev,50.,0)
+        self.assertEqual(r["status"],"SOURCE_REGRESSION")
+    def test_legacy_scenario_decomposition(self):
+        from performance_cutoff_governance import legacy_residual_diagnostics
+        from performance_actual_reconciliation import endpoint
+        from build_performance_attribution import close
+        a,b=pd.Timestamp("2026-11-28"),pd.Timestamp("2026-12-05");nav={a:100.,b:90.}
+        tx=[{"date":a-pd.Timedelta(days=2),"ticker":"A","qty":2.,"flow":0.,"type":"buy"}]
+        px=pd.Series([40.,45.,39.,40.],index=pd.to_datetime(["2026-11-27","2026-11-28","2026-12-04","2026-12-05"]))
+        m={"assets":{"A":{"price":px,"foreign":False,"splits":[]}}};cats={"A":"台股"}
+        A,B=[endpoint(nav,tx,cats,m,d,close) for d in (a,b)]
+        c={"legacy_adjacent_sensitivity":[{"start":A["date"],"end":B["date"],"baseline_residual_twd":0.,"scenario_residual_twd":-8.}]}
+        r=legacy_residual_diagnostics(nav,tx,cats,m,{"residual_localization":{"endpoints":[A,B]}},c,close)
+        self.assertEqual(r["rows"][0]["status"],"UNRESOLVED_RESEARCH_ONLY")
+        self.assertEqual(r["rows"][0]["cutoff_effect_twd"],-8.)
+        self.assertEqual(r["rows"][0]["identity_error_twd"],0.)
+
 if __name__=="__main__":unittest.main()
