@@ -600,3 +600,15 @@ target shrinkage, persistence cap, df and training window are fixed
 engineering choices, not validated optimum. UI reuses responsive MC
 styles. CI, real-data convergence, runtime and browser acceptance
 pending. No SQL or execution authorization changes.
+
+
+## MC 2.7.7–2.7.11 — DCC diagnostics
+
+- Same residuals, one-factor-at-a-time persistence caps .98/.995/.999 and shrinkage .1/.2/.4. Report convergence, boundary and in-sample NLL; no model selection.
+- Full CCC, next DCC, difference and 26 retrospective DCC matrices. Historical fitted values are not PIT.
+- Fixed next-DCC correlation stress: convex blends toward identity (25%) and all ones (25%, 50%), common marginal dynamics, weights and draws, two innovation families. This is not a dynamic forecast.
+- Exact next-week weighted asset log-return variance bridge: each unordered pair contributes 2*w_i*w_j*sigma_i*sigma_j*(rho_DCC-rho_CCC). Report closure; never label it portfolio NAV VaR/ES attribution.
+- Five seeds, matched CCC/DCC draws within each family, VaR/ES delta sample SD and range. Diagnostic scenarios use at most 5,000 paths per run; the core simulation is unchanged. Seed spread is not parameter uncertainty or a predictive interval.
+- All diagnostics are research-only, snapshot-based and fail closed individually. No trading, optimizer or promotion authority.
+
+MC 2.7.12 is intentionally deferred: prospective validation requires an immutable origin/target forecast record with model/data/weights provenance, authenticated persistence, duplicate prevention, and maturity scoring against the same frozen-weight return definition. Retrospective results must not be backfilled as prospective observations.
