@@ -81,7 +81,7 @@ def sector(v):
     s=text(v)
     return {"information technology":"Information Technology","industrials":"Industrials","financials":"Financials","health care":"Health Care","consumer discretionary":"Consumer Discretionary","consumer staples":"Consumer Staples","energy":"Energy","materials":"Materials","utilities":"Utilities","real estate":"Real Estate","technology":"Information Technology","healthcare":"Health Care","consumer cyclical":"Consumer Discretionary","consumer defensive":"Consumer Staples","financial services":"Financials","basic materials":"Materials","communication services":"Communication Services"}.get(s.casefold(),s.title() if s else UNKNOWN)
 
-def combined_exposure(ex,snapshots=None,as_of=None):
+def combined_exposure(ex,snapshots=None,as_of=None,*,allow_retrospective_master=True):
     as_of=as_of or date.fromisoformat(ex["as_of"])
     vintage_audit=[]
     if snapshots is None:snapshots,vintage_audit=select_snapshots(as_of)
@@ -102,7 +102,7 @@ def combined_exposure(ex,snapshots=None,as_of=None):
             if alias(h) and isin(h):aliases[alias(h)].add(isin(h))
             if cusip(h) and isin(h):cusips[cusip(h)].add(isin(h))
     # Conflicting fund ISIN evidence stays separate; direct identity fails closed.
-    for a,(i,_,listed) in DIRECT_TW.items():
+    for a,(i,_,listed) in (DIRECT_TW.items() if allow_retrospective_master else []):
         if as_of>=date.fromisoformat(listed):aliases[a].add(i)
     def key(h,f,j):
         i=isin(h);a=alias(h);c=cusip(h)
@@ -167,7 +167,7 @@ def combined_exposure(ex,snapshots=None,as_of=None):
             ks=direct_evidence.get(a,set())
             # A known constituent on the same market is evidence for a direct equity.
             # Unknown funds/stocks are not silently treated as single companies.
-            master=DIRECT_TW.get(a)
+            master=DIRECT_TW.get(a) if allow_retrospective_master else None
             if master and h.get("category")=="台股" and h.get("instrument_id")==t+".TW" and as_of>=date.fromisoformat(master[2]):
                 k="ISIN:"+master[0]
                 if aliases[a]=={master[0]} and ks.issubset({k}):
