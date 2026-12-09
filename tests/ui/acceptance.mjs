@@ -73,7 +73,15 @@ try{
    await selectTab(tab,code);
    await page.locator(selector).waitFor({state:'visible'});
    await page.evaluate(()=>window.scrollTo(0,0));
-   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),label+' '+code+' document overflow');
+   const overflow=await page.evaluate(()=>{
+     const w=window.innerWidth,scrollWidth=document.documentElement.scrollWidth;
+     if(scrollWidth<=w+2)return null;
+     return {width:w,scrollWidth,offenders:[...document.querySelectorAll('#app *')].filter(el=>{
+       if(el.closest('.ws-scroll,.overflow-x-auto,.research-table-scroll') && !el.matches('.ws-scroll,.overflow-x-auto,.research-table-scroll'))return false;
+       const r=el.getBoundingClientRect();return r.width>0&&r.right>w+2;
+     }).slice(0,12).map(el=>({tag:el.tagName,id:el.id,className:String(el.className).slice(0,130),right:Math.round(el.getBoundingClientRect().right)}))};
+   });
+   assert.equal(overflow,null,label+' '+code+' document overflow '+JSON.stringify(overflow));
    if(code==='PERF'){
     const period=page.locator('#perf-pnl-period');
     assert.equal(await period.inputValue(),'1W');
@@ -103,11 +111,15 @@ try{
       assert.match(await page.locator('#audt-closeout').innerText(),/RESEARCH_CLOSEOUT_ONLY/);
       assert.match(await page.locator('#audt-strict').innerText(),/0\.90%/);
       assert.match(await page.locator('#audt-strict').innerText(),/較晚取得/);
+      assert.match(await page.locator('#audt-aligned').innerText(),/-0\.09/);
+      assert.match(await page.locator('#audt-aligned').innerText(),/\+2,674\.17/);
       assert.match(await page.locator('#audt-fingerprint').innerText(),/帳本指紋[\s\S]*FAIL/);
       assert.match(await page.locator('#audt-remediation').innerText(),/尚待處理/);
       await page.locator('#audt-closeout button').filter({hasText:'快照指紋'}).click();
       assert.equal(await page.locator('#audt-fingerprint[open]').count(),1);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'AUDT closeout overflow');
+      await page.locator('#audt-remediation .audt-evidence').first().locator('..').locator('summary').click();
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'AUDT expanded evidence overflow');
       await page.evaluate(()=>window.scrollTo(0,0));
     }
    }

@@ -60,3 +60,23 @@
 #app.terminal-bbg #research-quality .audt-panel>summary::after {content:'+';color:#d9ad57} #app.terminal-bbg #research-quality .audt-panel[open]>summary::after {content:'−'}
 @media(max-width:1050px){#app.terminal-bbg #research-quality .audt-lanes{grid-template-columns:minmax(0,1fr)} #app.terminal-bbg #research-quality .audt-closeout-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){#app.terminal-bbg #research-quality .audt-remediation-summary,#app.terminal-bbg #research-quality .audt-check-grid{grid-template-columns:minmax(0,1fr)} #app.terminal-bbg #research-quality .audt-panel{padding:9px} #app.terminal-bbg #research-quality .audt-pair-metrics strong{font-size:14px}}
+
+/* Keep audit tables in their own scroll containers, not the document. Grid auto
+   tracks otherwise inherit intrinsic widths from expanded evidence tables. */
+#app.terminal-bbg #research-quality,
+#app.terminal-bbg #research-quality :is(.ws-overview,.ws-block,#audt-remediation) {grid-template-columns:minmax(0,1fr)}
+#app.terminal-bbg #research-quality :is(.ws-overview,.ws-block,.audt-closeout,.audt-lanes,.audt-panel,.audt-inner,.audt-scenario,.audt-remediation-summary,#audt-remediation,.research-module-body,.audt-evidence) {box-sizing:border-box;min-width:0;max-width:100%}
+#app.terminal-bbg #research-quality :is(.ws-overview,.ws-block,.audt-panel,.audt-inner,.audt-scenario,#audt-remediation,.research-module-body)>* {min-width:0;max-width:100%}
+#app.terminal-bbg #research-quality .audt-panel,
+#app.terminal-bbg #research-quality .audt-inner {display:block;width:100%}
+#app.terminal-bbg #research-quality .ws-scroll {display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;overflow-x:auto;contain:inline-size;overscroll-behavior-inline:contain}
+#app.terminal-bbg #research-quality .ws-table {width:100%}
+#app.terminal-bbg #research-quality :is(.audt-panel,.audt-inner,.audt-evidence) :is(summary,pre,strong,small) {white-space:normal;overflow-wrap:anywhere;min-width:0}
+#app.terminal-bbg #research-quality .audt-evidence pre {white-space:pre-wrap;max-width:100%}
+#app.terminal-bbg #research-quality .audt-check-grid>div>* {min-width:0;overflow-wrap:anywhere}
+#app.terminal-bbg #research-quality .audt-panel>summary>span {min-width:0;max-width:100%}
+@media(max-width:520px){
+  #app.terminal-bbg #research-quality .audt-closeout-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #app.terminal-bbg #research-quality .audt-closeout .ws-nav button {flex:1 1 120px;min-width:0;white-space:normal}
+  #app.terminal-bbg #research-quality .audt-remediation-summary {grid-template-columns:minmax(0,1fr)}
+}
