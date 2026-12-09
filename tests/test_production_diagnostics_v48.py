@@ -188,4 +188,43 @@ class ValuationReconciliation49(unittest.TestCase):
         self.assertEqual(out["effects"]["unallocated_twd"],-60.)
         self.assertEqual(compare_endpoint(e,None,market)["status"],"NO_VALID_AUTOMATED_CAPTURE")
 
+class CutoffAudit49(unittest.TestCase):
+    def test_pnl_endpoint_override(self):
+        from build_performance_attribution import asset_pnl
+        a,b=pd.Timestamp("2026-11-28"),pd.Timestamp("2026-12-05")
+        px=pd.Series([10.,9.,8.,7.],index=pd.to_datetime(["2026-11-27","2026-11-28","2026-12-04","2026-12-05"]))
+        tx=[{"date":a,"ticker":"A","qty":2.,"flow":-20.}]
+        original=asset_pnl("A",tx,a,b,px,None,False,[])
+        corrected=asset_pnl("A",tx,a,b,px,None,False,[],endpoint_quotes={a:(10.,1.),b:(8.,1.)})
+        self.assertEqual(original["opening_mv_twd"],18.)
+        self.assertEqual(corrected["opening_mv_twd"],20.)
+        self.assertEqual(corrected["closing_mv_twd"],16.)
+        self.assertEqual(corrected["pnl_twd"],-4.)
+        self.assertEqual(corrected["identity_error_twd"],0.)
+        self.assertEqual(px.loc[a],9.)
+    def test_verified_chart_retry(self):
+        from performance_market_data import verified_chart
+        px=pd.Series([10.],index=pd.to_datetime(["2026-12-04"]))
+        with patch("performance_market_data.yahoo_chart",side_effect=[ValueError("wrong symbol"),(px,{},"USD")]) as f:
+            result=verified_chart("VT",px.index[0],expected_currency="USD")
+            self.assertEqual(f.call_count,2)
+            self.assertEqual(f.call_args.kwargs["host"],"query2.finance.yahoo.com")
+            self.assertEqual(result[2],"USD")
+        with patch("performance_market_data.yahoo_chart",return_value=(px,{},"TWD")):
+            with self.assertRaises(ValueError):verified_chart("VT",px.index[0],expected_currency="USD")
+    def test_source_guard_same_input(self):
+        from performance_cutoff_audit import source_guard
+        d=pd.Timestamp("2026-12-05")
+        previous={"nav_as_of":str(d.date()),"production_diagnostics":{"source_fingerprint":"same"},
+                  "attribution_quality_gate":{"eligible_intervals":32},"actual_portfolio_reconciliation":{"residual_localization":{"complete_intervals":35}},
+                  "actual_portfolio_audit":{"modules":{"risk":{"lookthrough_unmapped_pct":42.}}}}
+        r=source_guard(previous,"same",{d:100.},{"windows":{},"modules":{"risk":{"lookthrough_unmapped_pct":54.}}},
+                       {"residual_localization":{"complete_intervals":8}},{"eligible_intervals":0},{"status":"BENCHMARK_UNAVAILABLE"},{"assets":{}},{})
+        self.assertEqual(r["status"],"SOURCE_REGRESSION")
+        self.assertEqual(len(r["regressions"]),3)
+        self.assertFalse(r["source_promotion_allowed"])
+        r=source_guard(previous,"different",{d:100.},{},{},{},{"status":"BENCHMARK_UNAVAILABLE"},{"assets":{}},{})
+        self.assertEqual(r["status"],"SOURCE_ALERT")
+        self.assertIsNone(r["baseline"])
+
 if __name__=="__main__":unittest.main()
