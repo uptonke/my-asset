@@ -89,7 +89,7 @@ def read_records(client):
                 origin<START or date.fromisoformat(origin).weekday()!=5 or (last is not None and origin<=last)):
                 raise ValueError("ARCHIVE_INTEGRITY_FAILED")
             records.append(v);last=origin
-        if len(page)<PAGE:break
+        if not page:break
     return records
 
 
@@ -123,13 +123,16 @@ def score_records(records):
             matched+=1
         # Summarize matched descriptive losses only; never run independence tests on gaps.
         metrics={}
+        common_domain={str(level):all(
+            f["forecasts"][m][str(level)]["es"]>0 for f in folds for m in MODELS)
+            for level in mc.LEVELS}
         for name in MODELS:
             metrics[name]={}
             for level in mc.LEVELS:
                 vals=[bt.scores(f["realized_loss"],f["forecasts"][name][str(level)]["var"],
                                 f["forecasts"][name][str(level)]["es"],level) for f in folds]
                 metrics[name][str(level)]={"pinball":float(np.mean([p for p,_ in vals])) if vals else None,
-                    "fz0":float(np.mean([z for _,z in vals])) if vals and all(z is not None for _,z in vals) else None}
+                    "fz0":float(np.mean([z for _,z in vals])) if vals and common_domain[str(level)] and all(z is not None for _,z in vals) else None}
         total_matured=max(0,((last-first).days//7)//h)
         results.append({"horizon_weeks":h,"archived_origins":scheduled,"matured_archived_origins":matured,
                         "scheduled_matured_since_protocol_start":total_matured,"matched":matched,
