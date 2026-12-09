@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="assets/css/95-research-workspace.css?v=management-v46">
 <link rel="stylesheet" href="assets/css/94-ui-consistency.css?v=ui469">
 <link rel="stylesheet" href="assets/css/99-aloc-workspace.css?v=aloc-v463a-ui467">
-<link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=readable-dashboard-2-nav479">
+<link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=readable-dashboard-2-nav4798">
 <link rel="stylesheet" href="assets/css/99-attr-workspace.css?v=attr-v464a-ui467">
 <link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610">
 <link rel="stylesheet" href="assets/css/99-audt-workspace.css?v=audt-ui4918-compact">
@@ -81,7 +81,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <h1 class="terminal-brand-name">Portfolio Terminal</h1>
-                        <span class="terminal-version" title="前端支援 1.0–1.6.10；正式模型仍受治理限制">Econometrics 1.6.10</span><span class="terminal-ui-version" title="介面設計系統版本，不代表模型版本或研究晉級">UI v4.7.9</span>
+                        <span class="terminal-version" title="前端支援 1.0–1.6.10；正式模型仍受治理限制">Econometrics 1.6.10</span><span class="terminal-ui-version" title="介面設計系統版本，不代表模型版本或研究晉級">UI v4.7.9.8</span>
                         <i v-if="isDbSyncing" class="fas fa-cloud-upload-alt animate-bounce text-blue-400 text-sm" title="雲端同步中"></i>
                     </div>
                     <p class="terminal-brand-subtitle">PORTFOLIO MANAGEMENT · TWD</p>
@@ -202,7 +202,7 @@
                 <small>{{ navLiveWindow.start || '—' }} ～ {{ navLiveWindow.end || '—' }} · {{ navLiveWindow.status }}</small>
                 <template v-if="navWindowAvailable(navLiveWindow)">
                     <strong class="nav-change-amount" :class="navTone(navLiveWindow.nav_change_twd)">{{ navMoney(navLiveWindow.nav_change_twd) }}</strong>
-                    <small>扣除外部資金流 {{ navMoney(navLiveWindow.actual_pnl_twd) }} · 殘差 {{ navMoney(navLiveWindow.components_twd?.unexplained_twd) }}</small>
+                    <small>扣除外部資金流 {{ navMoney(navLiveWindow.actual_pnl_twd) }} · 殘差 {{ navResidualMoney(navLiveWindow.components_twd?.unexplained_twd) }}</small>
                     <div v-for="r in navLiveTop" :key="r.ticker" class="nav-change-mini"><span>{{ r.ticker }}</span><strong :class="navTone(r.pnl_twd)">{{ navMoney(r.pnl_twd) }}</strong></div>
                     <small>估值時間 {{ riskTaipeiTime(navLiveWindow.evaluated_at) }}；非行情時間。行情／FX 新鮮度未核證。</small>
                 </template><p v-else class="ws-empty">{{ navReason(navLiveWindow) }}</p>
@@ -212,7 +212,7 @@
                 <small>{{ navHistoricalWeek.start || '—' }} ～ {{ navHistoricalWeek.end || '—' }} · {{ navHistoricalWeek.status }}</small>
                 <template v-if="navWindowAvailable(navHistoricalWeek)">
                     <strong class="nav-change-amount" :class="navTone(navHistoricalWeek.nav_change_twd)">{{ navMoney(navHistoricalWeek.nav_change_twd) }}</strong>
-                    <small>扣除外部資金流 {{ navMoney(navHistoricalWeek.actual_pnl_twd) }} · 殘差 {{ navMoney(navHistoricalWeek.components_twd?.unexplained_twd) }}</small>
+                    <small>扣除外部資金流 {{ navMoney(navHistoricalWeek.actual_pnl_twd) }} · 殘差 {{ navResidualMoney(navHistoricalWeek.components_twd?.unexplained_twd) }}</small>
                     <div v-for="r in navWeekTop" :key="r.ticker" class="nav-change-mini"><span>{{ r.ticker }}</span><strong :class="navTone(r.pnl_twd)">{{ navMoney(r.pnl_twd) }}</strong></div>
                     <small>按損益絕對值排序 · 歷史估值重建</small>
                 </template><p v-else class="ws-empty">{{ navReason(navHistoricalWeek) }}</p>
@@ -1078,7 +1078,7 @@
 
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 <time :datetime="performanceAttribution?.generated_at || null" :title="performanceAttribution?.generated_at || ''">{{ riskTaipeiTime(performanceAttribution?.generated_at) }}</time></div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div><section id="perf-nav-change" class="ws-block nav-change-panel" aria-label="NAV 變動歸因">
-    <div class="ws-head"><div><h3>總資產變動歸因</h3><p>NAV Change Attribution · 金額 TWD · 不等於投資報酬率</p></div><span class="ws-version">PERF v4.7.9</span></div>
+    <div class="ws-head"><div><h3>總資產變動歸因</h3><p>NAV Change Attribution · 金額 TWD · 不等於投資報酬率</p></div><span class="ws-version">PERF v4.7.9.8</span></div>
     <div class="ws-controls nav-change-controls">
         <label for="nav-change-period">歸因期間</label><select id="nav-change-period" v-model="navChangePeriod"><option v-for="p in navChangePeriods" :key="p" :value="p">{{ p==='LIVE'?'快照至今（暫估）':p==='LATEST'?'最近兩筆快照':p==='CUSTOM'?'自訂快照期間':p }}</option></select>
         <template v-if="navChangePeriod==='CUSTOM'"><label for="nav-change-start">期初快照</label><select id="nav-change-start" v-model="navCustomStart"><option v-for="d in navCustomDates" :key="d" :value="d">{{ d }}</option></select><label for="nav-change-end">期末快照</label><select id="nav-change-end" v-model="navCustomEnd"><option v-for="d in navCustomDates" :key="d" :value="d">{{ d }}</option></select></template>
@@ -1095,7 +1095,7 @@
             <div class="ws-card"><span>NAV 變動</span><strong :class="navTone(navChangeWindow.nav_change_twd)">{{ navMoney(navChangeWindow.nav_change_twd) }}</strong><small>{{ performancePct(navChangeWindow.nav_change_twd/navChangeWindow.start_nav_twd*100) }} · 含外部資金流</small></div>
             <div class="ws-card"><span>扣除外部資金流後損益</span><strong :class="navTone(navChangeWindow.actual_pnl_twd)">{{ navMoney(navChangeWindow.actual_pnl_twd) }}</strong><small v-if="Number.isFinite(navChangeWindow.dietz_return_pct)">Modified Dietz {{ performancePct(navChangeWindow.dietz_return_pct) }}</small></div>
         </div>
-        <div class="ws-card nav-change-waterfall"><strong>NAV Waterfall · TWD</strong><small v-if="navChangeChart">顯示尺度 {{ formatNumber(navChangeChart.lo) }} ～ {{ formatNumber(navChangeChart.hi) }}；期初、期末以顯示下界為基線，零變動略過。手機採逐列瀑布圖。</small>
+        <div class="ws-card nav-change-waterfall"><strong>NAV Waterfall · TWD</strong><small v-if="navChangeChart">顯示尺度 {{ formatNumber(navChangeChart.lo) }} ～ {{ formatNumber(navChangeChart.hi) }}；期初、期末以顯示下界為基線，零變動及絕對值不超過 1e-8 TWD 的殘差略過（僅顯示）。手機採逐列瀑布圖。</small>
             <template v-if="navChangeChart"><div class="nav-change-chart-scroll nav-change-desktop"><svg :viewBox="'0 0 '+navChangeChart.width+' 208'"  role="img" aria-label="期初、各金額變動與期末 NAV 瀑布圖">
                 <g v-for="(t,i) in navChangeChart.ticks" :key="i"><line x1="70" :x2="navChangeChart.width-8" :y1="t.y" :y2="t.y" class="nav-change-gridline"></line><text x="65" :y="t.y+3" text-anchor="end">{{ formatNumber(t.value) }}</text></g>
                 <g v-for="(r,i) in navChangeChart.rows" :key="r.key"><rect :x="r.x" :y="r.y" width="48" :height="r.height" :class="'nav-change-fill-'+r.tone"><title>{{ r.label }} {{ navMoney(r.amount) }}</title></rect><line v-if="i&lt;navChangeChart.rows.length-1" :x1="r.x+48" :x2="r.x+90" :y1="r.connector" :y2="r.connector" class="nav-change-connector"></line><text :x="r.x+24" :y="Math.max(12,r.y-5)" text-anchor="middle">{{ r.tone==='total'?formatNumber(r.amount):navMoney(r.amount) }}</text><text :x="r.x+24" y="191" text-anchor="middle">{{ r.label }}</text></g>
@@ -1103,7 +1103,7 @@
             <div class="nav-change-mobile" role="list" aria-label="垂直閱讀順序的 NAV 瀑布圖"><div class="nav-change-mobile-axis"><span>{{ navMoney(navChangeChart.lo,false) }}</span><span>{{ navMoney(navChangeChart.hi,false) }}</span></div><div v-for="r in navChangeChart.rows" :key="r.key" class="nav-change-step" role="listitem"><div class="nav-change-title"><span>{{ r.key==='start'||r.key==='end'?r.label:navComponentLabel(r.key) }}</span><strong :class="r.tone==='residual'?'text-amber-300':r.tone==='total'?'':navTone(r.amount)">{{ navMoney(r.amount,r.tone!=='total') }}</strong></div><div class="nav-change-step-track" aria-hidden="true"><i :class="'nav-change-step-'+r.tone" :style="{left:r.leftPct+'%',width:r.widthPct+'%'}"></i><b :style="{left:r.endPct+'%'}"></b></div><small v-if="r.tone!=='total'">累計 NAV {{ navMoney(r.to,false) }}</small></div></div></template><p v-else class="ws-empty">瀑布圖金額核對未通過或模組尚未載入；請查核下方數字。</p>
         </div>
         <div class="ws-grid ws-two nav-change-detail">
-            <div class="ws-card"><strong>金額變動來源</strong><div class="nav-change-mini" v-for="[k,v] in navOrderedComponents" :key="k"><span>{{ navComponentLabel(k) }}</span><strong :class="k==='unexplained_twd'?'text-amber-300':navTone(v)">{{ navMoney(v) }}</strong></div><small>核對誤差 {{ perfFixed(navChangeWindow.identity_error_twd,6) }} TWD · 殘差保留，不視為 Alpha。</small><small v-if="Number.isFinite(navChangeWindow.residual_materiality_twd)">殘差重大性門檻 {{ formatNumber(navChangeWindow.residual_materiality_twd) }} TWD</small></div>
+            <div class="ws-card"><strong>金額變動來源</strong><div class="nav-change-mini" v-for="[k,v] in navOrderedComponents" :key="k"><span>{{ navComponentLabel(k) }}</span><strong :class="k==='unexplained_twd'?'text-amber-300':navTone(v)">{{ k==='unexplained_twd'?navResidualMoney(v):navMoney(v) }}</strong></div><small>核對誤差 {{ perfFixed(navChangeWindow.identity_error_twd,6) }} TWD · 殘差保留，不視為 Alpha。</small><small v-if="Number.isFinite(navChangeWindow.residual_materiality_twd)">殘差重大性門檻 {{ formatNumber(navChangeWindow.residual_materiality_twd) }} TWD</small></div>
             <div class="ws-card"><strong>資產類別 · 標的損益</strong><div class="nav-change-mini" v-for="(v,k) in (navChangeWindow.bucket_pnl_twd || navChangeWindow.category_pnl_twd || {})" :key="k"><span>{{ navBucketLabel(k) }}</span><strong :class="navTone(v)">{{ navMoney(v) }}</strong></div><small>不同估值口徑的分類可能不同；與變動來源為替代視角，不重複加總。</small><template v-if="navChangeWindow.cashflow_totals_twd"><strong>帳載現金流</strong><p v-if="!Object.keys(navChangeWindow.cashflow_totals_twd).length" class="ws-empty">期間無帳載現金流。</p><div class="nav-change-mini" v-for="(v,k) in navChangeWindow.cashflow_totals_twd" :key="'cash-'+k"><span>{{ ({buy:'買入',sell:'賣出',deposit:'入金',withdraw:'出金',interest:'利息',fee:'費用',tax:'稅'})[k] || k }}</span><strong>{{ navMoney(v) }}</strong></div><small>買賣為內部資金流，不能再加到 NAV 變動。</small></template><small v-else>此暫估口徑未提供完整帳載現金流分類。</small></div>
         </div>
         <div id="nav-change-security" class="ws-card"><div class="ws-head"><strong>逐標的損益排名 · TWD</strong><div class="ws-controls"><label for="nav-rank-filter">標的</label><input id="nav-rank-filter" v-model="navRankFilter" placeholder="Ticker"><label for="nav-rank-sort">排序</label><select id="nav-rank-sort" v-model="navRankSort"><option value="absolute">絕對值</option><option value="loss">下跌優先</option><option value="gain">上漲優先</option></select></div></div>
@@ -9739,7 +9739,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav479"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
