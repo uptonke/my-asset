@@ -10,7 +10,7 @@ import monte_carlo_research as mc
 import monte_carlo_backtest as bt
 from monte_carlo_garch_benchmarks import conditional_variance
 
-VERSION="MC 2.7.6"
+VERSION="MC 2.7.11"
 MODELS=("CCC_NORMAL","DCC_NORMAL","CCC_T5","DCC_T5")
 MIN_WEEKS=104
 BURN=26
@@ -30,8 +30,8 @@ def correlation(q):
     return q/(sd[..., :,None]*sd[...,None,:])
 
 
-def q_history(z,target,a,b):
-    if min(a,b)<0 or a+b>CAP+1e-12:
+def q_history(z,target,a,b,*,cap=CAP):
+    if min(a,b)<0 or a+b>cap+1e-12:
         raise ValueError("INVALID_DCC_PARAMETERS")
     outer=z[:,:,None]*z[:,None,:]
     q=np.concatenate((target[None,:,:],lfilter([1.],[1.,-b],
@@ -40,12 +40,14 @@ def q_history(z,target,a,b):
     return q,nxt
 
 
-def fit_correlation(z):
+def fit_correlation(z,*,cap=CAP,shrink=SHRINK):
+    if not .94<=cap<1 or not 0<shrink<=1:
+        raise ValueError("INVALID_DCC_PARAMETERS")
     z=np.asarray(z,dtype=float)
     if z.ndim!=2 or z.shape[1]<2 or len(z)<MIN_WEEKS-BURN or not np.isfinite(z).all():
         raise ValueError("INVALID_DCC_RESIDUAL_SAMPLE")
     moment=z.T@z/len(z)
-    target=(1-SHRINK)*moment+SHRINK*np.diag(np.diag(moment))
+    target=(1-shrink)*moment+shrink*np.diag(np.diag(moment))
     mc.factor(target)
     outer=z[:,:,None]*z[:,None,:]
     def objective(theta):
@@ -64,17 +66,17 @@ def fit_correlation(z):
             return 1e100
     good=[]
     for initial in ((.94,.05),(.5,.2),(.1,.5)):
-        res=minimize(objective,initial,method="L-BFGS-B",bounds=((0.,CAP),(0.,1.)),
+        res=minimize(objective,initial,method="L-BFGS-B",bounds=((0.,cap),(0.,1.)),
                      options={"maxiter":120,"ftol":1e-9})
         if res.success and np.isfinite(res.x).all() and math.isfinite(res.fun) and res.fun<1e99:
             good.append(res)
     if not good:raise ValueError("DCC_QML_NOT_CONVERGED")
     res=min(good,key=lambda f:f.fun)
     p,share=res.x;a,b=float(p*share),float(p*(1-share))
-    q,nxt=q_history(z,target,a,b)
+    q,nxt=q_history(z,target,a,b,cap=cap)
     mc.factor(correlation(nxt))
     return target,q,nxt,{"a":a,"b":b,"persistence":a+b,
-        "at_cap":bool(abs(a+b-CAP)<=1e-6),"near_constant":bool(a<=1e-6),
+        "at_cap":bool(abs(a+b-cap)<=1e-6),"near_constant":bool(a<=1e-6),
         "successful_starts":len(good),"dcc_mean_nll":float(res.fun),
         "ccc_mean_nll":objective((0.,0.))}
 
@@ -96,7 +98,7 @@ def fit(dates,r,w):
             "alpha":alpha,"beta":beta,"target":target,"q":q,"next":nxt,
             "diag":{**diag,"training_weeks":len(dates),"residual_weeks":len(z),
                     "marginal_at_cap":sum(x["at_cap"] for x in ev)},
-            "history_dates":list(dates[BURN:])}
+            "history_dates":list(dates[BURN:]),"residuals":z}
 
 
 def simulate(fit_data,name,horizon,n_sims,seed,pairs=()):
@@ -230,12 +232,15 @@ def build(panel,inputs,*,horizon=13,n_sims=20000,seed=42,cap=104):
                     zip(d["history_dates"][-26:],correlation(d["q"])[-26:,i,j])]}
                 for i,j in pairs]
             out["models"]=run_models(d,horizon,n_sims,seed,pairs)
+            from monte_carlo_dcc_diagnostics import build as build_diagnostics
+            out["diagnostics"]=build_diagnostics(d,ids,horizon,n_sims,seed)
         except (ValueError,ArithmeticError,RuntimeError,np.linalg.LinAlgError) as exc:
             out["snapshot_failure"]=failure(exc)
         out["windows"]=walk_forward(ds,r,w,cap=cap)
         out["status"]="RESEARCH_ONLY" if len(out["models"])==len(MODELS) and all(
             v["status"]=="RESEARCH_ONLY" for v in out["models"].values()) and all(
-            win["status"]=="RESEARCH_ONLY" for win in out["windows"]) else "PARTIAL_RESEARCH"
+            win["status"]=="RESEARCH_ONLY" for win in out["windows"]) and all(
+            v["status"]=="RESEARCH_ONLY" for v in out.get("diagnostics",{}).values()) else "PARTIAL_RESEARCH"
     except (ValueError,ArithmeticError,RuntimeError,np.linalg.LinAlgError) as exc:
         out["reason"]=failure(exc)
     finally:out["elapsed_seconds"]=time.perf_counter()-started
