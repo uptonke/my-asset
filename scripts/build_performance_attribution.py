@@ -21,7 +21,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='econometrics-1.6.8-10-shadow-lifecycle-perf6-hybrid-shrink-score-overlap-1.3.7.6-7-1.4.8-9-v1-history-audits-covbeta-audit-v1-joint-prospective-perf41-perf5-storage-v133-audt47-price-closure-cash-scenario-audt4913'
+ENGINE_VERSION='econometrics-1.6.8-10-shadow-lifecycle-perf6-hybrid-shrink-score-overlap-1.3.7.6-7-1.4.8-9-v1-history-audits-covbeta-audit-v1-joint-prospective-perf41-perf5-storage-v133-audt47-price-closure-cash-scenario-audt4913-nav-change-v4714'
 
 
 def number(x):
