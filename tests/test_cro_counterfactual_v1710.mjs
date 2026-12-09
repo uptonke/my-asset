@@ -64,3 +64,11 @@ assert.equal(run({registry:{...registry,spec:zeroSpec},anchor}).status,'ARCHIVED
 assert.equal(run({registry:{...registry,spec:{...zeroSpec,cash_annual_bps:undefined}},anchor}).reason,'INVALID_SPEC');
 assert.equal(run({registry:modernRegistry,anchor:rebasedAnchor,records:records.slice(1)}).reason,'MISSING_FIRST_WEEK_VINTAGE');
 console.log('1.7.10.2: exact rebased weights, fixed alternative, cost and cash arithmetic, drift boundary and legacy gating passed');
+
+const {decision_recorded_at:unused,...aiReg}=modernRegistry;
+const ai={...aiReg,source_kind:'AI_SHADOW',run_id:'00000000-0000-4000-8000-000000000002'};
+const aiResult=run({registry:ai,anchor:rebasedAnchor});
+assert.equal(aiResult.status,'ARCHIVED_PROXY_RESEARCH_ONLY');
+assert.equal(aiResult.incremental_return_pp,modern.incremental_return_pp);
+assert.equal(run({registry:{...ai,decision_recorded_at:registry.decision_recorded_at},anchor:rebasedAnchor}).reason,'INVALID_REGISTRY');
+assert.equal(run({registry:{...ai,run_id:'invalid'},anchor:rebasedAnchor}).reason,'INVALID_REGISTRY');

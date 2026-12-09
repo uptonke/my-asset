@@ -8991,7 +8991,7 @@
                     <button type="button" class="terminal-secondary-button" @click="goToTab('summary')">返回總覽</button>
                 </div>
                 <div class="rounded-xl border border-white/10 bg-black/20 p-3 min-w-0">
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><strong class="text-sm text-white">研究工作台</strong><span class="text-xs text-gray-400">RESEARCH_ONLY · AGENT 1.8.0.12 Preview</span></div>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><strong class="text-sm text-white">研究工作台</strong><span class="text-xs text-gray-400">RESEARCH_ONLY · AGENT 1.8 Shadow Preview</span></div>
                     <p class="text-xs text-gray-400 mt-1">手動保存的紀錄及假設情境不是交易指令、成交證據或因果成效。首次進入自動讀取既有紀錄；切換頁面不會自動保存或執行分析。</p>
                     <div v-if="isLoggedIn" class="agent-unified rounded-xl border border-white/10 p-3 mt-3 min-w-0">
                         <div class="flex flex-wrap items-center justify-between gap-2"><div><strong class="text-white">一鍵整合研究 · 1.8 Preview</strong><p class="text-xs text-gray-400 mt-1">一次生成 CRO、提出受限研究草稿、讀取執行候選及觀察結果。保存決策與情境仍需人工確認。</p></div>
@@ -9019,6 +9019,21 @@
                                 <button type="button" class="terminal-secondary-button mt-2" :disabled="inferenceBusy||inferenceRecord.raw_state!=='RETAINED'" @click="inferenceAction('audit_replay',inferenceRecord.request_id)">重播驗證（零模型呼叫）</button>
                                 <pre v-if="inferenceReplay" class="text-xs whitespace-pre-wrap break-all mt-2">{{ JSON.stringify(inferenceReplay,null,2) }}</pre>
                                 <details class="mt-2"><summary class="text-xs cursor-pointer">原始候選回覆、Schema 與重播資料（私人）</summary><pre class="text-xs whitespace-pre-wrap break-all mt-2">{{ JSON.stringify(inferenceRecord,null,2) }}</pre></details>
+                            </div>
+                        </details>
+                        <details class="rounded-lg border border-white/10 p-3 mt-3">
+                            <summary class="text-sm text-white cursor-pointer">每週 AI Shadow Research（獨立研究）</summary>
+                            <p class="text-xs text-gray-400 mt-2">核證 NAV 研究摘要，非完整瀏覽器 CRO；僅在啟用排程與明確成本政策後執行。AI 不代表人工決策，亦不交易。</p>
+                            <button type="button" class="terminal-secondary-button mt-2" :disabled="shadowBusy" @click="loadShadowResearch">讀取 AI Shadow Research</button>
+                            <p class="text-xs text-gray-400 mt-2">{{ shadowStatus }}</p>
+                            <div v-if="shadowData" class="mt-2">
+                                <p class="text-sm text-white">研究 {{ shadowData.runs.length }}｜情境 {{ shadowData.scenarios.length }}｜封存結果 {{ shadowData.outcomes.length }}（含不可用）</p>
+                                <div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr><th>NAV</th><th>模型</th><th>狀態</th><th>研究情境</th></tr></thead><tbody><tr v-for="r in shadowData.runs" :key="r.run_id"><td class="p-2">{{ r.nav_date }}</td><td>{{ r.model }}</td><td>{{ r.status }} · {{ r.reason||'—' }}</td><td>{{ r.selection?.scenario_draft||'—' }}</td></tr></tbody></table></div>
+                                <p class="text-xs text-gray-400 mt-2">4／13 週結果需期末後 8 天封存窗口；缺少核證期初或市場 vintage 時為不可用。</p>
+                                <div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr><th>起點</th><th>週數</th><th>狀態</th><th>替代減基準 pp</th></tr></thead><tbody><tr v-for="r in shadowData.outcomes" :key="r.run_id+'|'+r.horizon_weeks"><td class="p-2">{{ r.result.anchor_date||'—' }}</td><td>{{ r.horizon_weeks }}</td><td>{{ r.result.status }} {{ r.result.reason||'' }}</td><td>{{ r.result.incremental_return_pp==null?'—':r.result.incremental_return_pp.toFixed(2) }}</td></tr></tbody></table></div>
+                                <p class="text-xs text-gray-400 mt-2">AI／人工反事實：僅比較相同期間、基準、成本政策及封存資料的假設情境；不是人類真實交易績效，也不是獨立樣本。</p>
+                                <p class="text-xs text-gray-300">{{ shadowData.comparison_status }}｜配對 {{ shadowData.comparison?.length||0 }}</p>
+                                <div v-if="shadowData.comparison?.length" class="overflow-x-auto"><table class="w-full text-xs"><thead><tr><th>起點</th><th>週數</th><th>AI 情境差額 pp</th><th>人工情境差額 pp</th></tr></thead><tbody><tr v-for="(r,i) in shadowData.comparison" :key="i"><td>{{ r.anchor_date }}</td><td>{{ r.horizon_weeks }}</td><td>{{ r.ai_incremental_pp.toFixed(2) }}</td><td>{{ r.human_incremental_pp.toFixed(2) }}</td></tr></tbody></table></div>
                             </div>
                         </details>
                         <p class="text-xs text-gray-400 mt-2" role="status">{{ agentResearchStatus }}</p>
@@ -9890,7 +9905,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>

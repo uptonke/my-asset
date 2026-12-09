@@ -1,0 +1,169 @@
+"""Private weekly AI shadow study. No human decision or portfolio writes."""
+import hashlib
+import json
+import math
+import os
+import re
+from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo
+from uuid import UUID, uuid4
+
+TAIPEI=ZoneInfo("Asia/Taipei")
+POLICY="SHADOW_FIXED_TARGET_V1"
+MODELS={"gemini-2.5-flash","gemini-3.8-flash","gemini-4-hydrogen","gemini-4-neon"}
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False).encode()).hexdigest()
+
+def weights(anchor):
+    if anchor.get("status")!="RECORDED_AUTOMATED_RECONCILED":raise ValueError("ANCHOR_UNVERIFIED")
+    values=[(a["id"],a["currency"],a["value"]) for a in anchor["holdings"]]+[("CASH_TWD","TWD",anchor["cash"])]
+    if len(values)>40 or len({a[0] for a in values})!=len(values) or any(not re.fullmatch(r"[A-Z0-9][A-Z0-9._^=-]{0,39}",a[0]) or a[1] not in ("TWD","USD") or not math.isfinite(a[2]) or a[2]<0 for a in values):raise ValueError("WEIGHT_INPUT")
+    nav=anchor["nav"]
+    if not math.isfinite(nav) or nav<=0 or abs(math.fsum(a[2] for a in values)-nav)>.01:raise ValueError("NAV_IDENTITY")
+    values.sort()
+    raw=[a[2]/nav*10000 for a in values]
+    base=[math.floor(x) for x in raw]
+    for i in sorted(range(len(raw)),key=lambda i:(-(raw[i]-base[i]),values[i][0]))[:10000-sum(base)]:base[i]+=1
+    if sum(base)!=10000 or any(b==0 and a[0]!="CASH_TWD" for a,b in zip(values,base)):raise ValueError("WEIGHT_ROUNDING")
+    return [{"id":a[0],"currency":a[1],"baseline_bps":b,"alternative_bps":b} for a,b in zip(values,base)]
+
+def dietz_week(a,b,flows):
+    den=a+math.fsum(v*(7-day)/7 for day,v in flows)
+    if den<=0:return None
+    r=(b-a-math.fsum(v for _,v in flows))/den
+    return r if math.isfinite(r) and r>-1 else None
+
+def build_context(row,now):
+    from build_performance_attribution import parse_inputs
+    from publish_cro_counterfactual_v1710 import read_anchor
+    nav,tx,_=parse_inputs(row)
+    latest=max(nav).date()
+    local=now.astimezone(TAIPEI).date()
+    if latest.weekday()!=5 or not 0<=(local-latest).days<=1:raise ValueError("FRESH_SATURDAY_NAV_REQUIRED")
+    anchor=read_anchor(row,latest)
+    assets=weights(anchor)
+    marks={latest:anchor}
+    returns=[]
+    for i in range(1,53):
+        end=latest-timedelta(weeks=i-1);start=end-timedelta(days=7)
+        prev=read_anchor(row,start)
+        if prev.get("status")!="RECORDED_AUTOMATED_RECONCILED":break
+        marks[start]=prev
+        flows=[((t["date"].date()-start).days,t["flow"]) for t in tx if start<t["date"].date()<=end and t["type"] in ("deposit","withdraw")]
+        r=dietz_week(prev["nav"],marks[end]["nav"],flows)
+        if r is None:break
+        returns.insert(0,r)
+    if not returns:raise ValueError("VERIFIED_WEEK_PAIR_REQUIRED")
+    rows=[["SH_WEEK_RET","RETURN","Latest verified weekly Modified Dietz",100*returns[-1],"%"],
+          ["SH_USD_WEIGHT","XRAY","USD-denominated capital weight",sum(a["baseline_bps"] for a in assets if a["currency"]=="USD")/100,"%"],
+          ["SH_MAX_WEIGHT","REBALANCE","Largest capital sleeve weight",max(a["baseline_bps"] for a in assets)/100,"%"]]
+    if len(returns)>=4:
+        rows.append(["SH_4W_RET","RETURN","Linked 4-week Modified Dietz",100*(math.prod(1+r for r in returns[-4:])-1),"%"])
+    if len(returns)>=26:
+        import statistics
+        rows.append(["SH_VOL26","EFFICIENCY","Annualized sample volatility of last 26 verified weeks",100*statistics.stdev(returns[-26:])*math.sqrt(52),"%"])
+    if len(returns)>=13:
+        rows.append(["SH_13W_RET","RETURN","Linked 13-week Modified Dietz",100*(math.prod(1+r for r in returns[-13:])-1),"%"])
+    return {"version":"VERIFIED_NAV_CONTEXT_V1","nav_date":str(latest),"capture_at":anchor["captured_at"],"verified_contiguous_weeks":len(returns),"rows":rows,"assets":assets,"research_only":True,"execution_permission":False}
+
+def config():
+    owner=str(UUID(os.environ["CRO_COUNTERFACTUAL_OWNER_UID"]))
+    model=os.environ["AGENT_SHADOW_MODEL"]
+    cost=int(os.environ["AGENT_SHADOW_COST_BPS"]);cash=int(os.environ["AGENT_SHADOW_CASH_ANNUAL_BPS"])
+    if model not in MODELS or not 0<=cost<=1000 or not -1000<=cash<=1000:raise ValueError("POLICY_NOT_APPROVED")
+    return owner,model,cost,cash
+
+def valid_selection(x,rows):
+    if not isinstance(x,dict) or set(x)!={"contract","focus_ids","decision_draft","scenario_draft"} or x["contract"]!="CRO_EVIDENCE_SELECTION_V120":return False
+    ids=x["focus_ids"];groups={r[0]:r[1] for r in rows}
+    return isinstance(ids,list) and len(ids)==min(3,len(set(groups.values()))) and all(isinstance(i,str) and i in groups for i in ids) and len({groups[i] for i in ids})==len(ids) and x["decision_draft"] in ("REVIEW_ONLY","DEFER","NO_ACTION") and x["scenario_draft"] in ("NONE","FIXED_TARGET")
+
+def single_write(client,table,record):
+    saved=client.table(table).insert(record).execute().data
+    if not isinstance(saved,list) or len(saved)!=1 or any(saved[0].get(k)!=v for k,v in record.items()):raise RuntimeError("WRITE_UNCONFIRMED")
+    return saved[0]
+
+def finish(client,owner,run,status,reason,**extra):
+    r=client.table("agent_shadow_run_v183").update({"status":status,"reason":reason,**extra}).eq("owner_id",owner).eq("run_id",run).in_("status",["READY","CALLING"]).execute().data
+    if not isinstance(r,list) or len(r)!=1:raise RuntimeError("FINISH_UNCONFIRMED")
+
+def read_portfolio(client):
+    row=client.table("portfolio_db").select("*").eq("id",1).single().execute().data
+    if not isinstance(row,dict):raise ValueError("PORTFOLIO_UNAVAILABLE")
+    return row
+
+def generate(client,row,owner,model,cost,cash,now):
+    import requests
+    ctx=build_context(row,now)
+    ctx["policy"]={"version":POLICY,"cost_bps":cost,"cash_annual_bps":cash}
+    existing=client.table("agent_shadow_run_v183").select("run_id,status").eq("owner_id",owner).eq("nav_date",ctx["nav_date"]).limit(2).execute().data
+    if existing:print("SHADOW_SKIPPED_EXISTING_NAV");return
+    run=str(uuid4())
+    single_write(client,"agent_shadow_run_v183",{"run_id":run,"owner_id":owner,"nav_date":ctx["nav_date"],"source_hash":digest(ctx),"policy_version":POLICY,"model":model,"context":ctx})
+    key=os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+    try:
+        r=requests.post(os.environ["SUPABASE_URL"].rstrip("/")+"/functions/v1/agent-gemini-v1805",headers={"Authorization":"Bearer "+key,"apikey":key},json={"action":"shadow_generate","owner_id":owner,"run_id":run,"model":model,"unified":True,"rows":ctx["rows"]},timeout=240)
+    except requests.RequestException:
+        finish(client,owner,run,"UNCONFIRMED","PROVIDER_OR_NETWORK_UNCONFIRMED");raise RuntimeError("NO_RETRY")
+    if not r.ok:
+        finish(client,owner,run,"FAIL","PROXY_HTTP_"+str(r.status_code));raise RuntimeError("NO_RETRY")
+    try:
+        out=r.json();sel=json.loads(out["candidates"][0]["content"]["parts"][0]["text"]);aid=str(UUID(out["audit_request_id"]))
+        if not valid_selection(sel,ctx["rows"]):raise ValueError("CONTRACT")
+        binding=client.table("agent_shadow_run_v183").select("audit_request_id,status").eq("owner_id",owner).eq("run_id",run).single().execute().data
+        if binding.get("audit_request_id")!=aid or binding.get("status")!="CALLING":raise ValueError("BINDING")
+        audit=client.table("agent_inference_audit_v1812").select("result").eq("owner_id",owner).eq("request_id",aid).single().execute().data
+        if audit.get("result")!="PASS":raise ValueError("AUDIT")
+    except Exception:
+        finish(client,owner,run,"UNCONFIRMED","RESPONSE_OR_AUDIT_UNCONFIRMED");raise RuntimeError("NO_RETRY")
+    # Re-read and revalidate before registration; never use updated/future data.
+    import update_stock_meta as q
+    fresh=read_portfolio(client)
+    after=build_context(fresh,datetime.now(timezone.utc));after["policy"]=ctx["policy"]
+    if digest(after)!=digest(ctx):
+        finish(client,owner,run,"FAIL","SOURCE_CHANGED");return
+    if sel["scenario_draft"]=="FIXED_TARGET":
+        spec={"assets":ctx["assets"],"cost_bps":cost,"cash_annual_bps":cash,"anchor_policy":"RECORDED_ANCHOR_REBASE_V2","rationale":"AI shadow: no trade versus one adjustment to registered fixed weights at verified future anchor; preapproved assumptions; no human decision."}
+        single_write(client,"agent_shadow_registry_v187",{"run_id":run,"owner_id":owner,"spec":spec})
+    finish(client,owner,run,"PASS","VALID",selection=sel)
+    print("SHADOW_WEEKLY_RESEARCH_OK")
+
+def outcomes(client,row,owner,now):
+    from publish_cro_counterfactual_v1710 import window,read_anchor,records_for,evaluate
+    registry=client.table("agent_shadow_registry_v187").select("run_id,owner_id,registered_at,spec").eq("owner_id",owner).order("registered_at").limit(1000).execute().data
+    if not isinstance(registry,list) or len(registry)>=1000:raise RuntimeError("REGISTRY_LIMIT")
+    cache={};today=now.astimezone(TAIPEI).date()
+    for r in registry:
+        run=client.table("agent_shadow_run_v183").select("status").eq("owner_id",owner).eq("run_id",r["run_id"]).single().execute().data
+        if run.get("status")!="PASS":continue
+        for h in (4,13):
+            a,e=window(r["registered_at"],h)
+            if today<e+timedelta(days=8):continue
+            old=client.table("agent_shadow_outcome_v187").select("run_id").eq("owner_id",owner).eq("run_id",r["run_id"]).eq("horizon_weeks",h).limit(1).execute().data
+            if old:continue
+            reg={**r,"source_kind":"AI_SHADOW"}
+            result=evaluate({"registry":reg,"horizonWeeks":h,"asOf":str(today),"records":records_for(client,a,e,cache),"anchor":read_anchor(row,a),"costEvidence":{"status":"ASSUMED_ONLY_AI_SHADOW","actual_cost_certified":False}})
+            if result.get("status") not in ("ARCHIVED_PROXY_RESEARCH_ONLY","UNAVAILABLE"):raise RuntimeError("NONTERMINAL")
+            single_write(client,"agent_shadow_outcome_v187",{"run_id":r["run_id"],"owner_id":owner,"horizon_weeks":h,"result":result})
+    print("SHADOW_OUTCOME_CHECK_OK")
+
+def main():
+    if os.environ.get("AGENT_SHADOW_ENABLED")!="true":print("SHADOW_DISABLED");return
+    owner,model,cost,cash=config()
+    if not os.environ.get("SUPABASE_SERVICE_ROLE_KEY"):raise ValueError("WORKER_CREDENTIAL_REQUIRED")
+    os.environ["SUPABASE_SECRET_KEY"]=os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+    import update_stock_meta as q
+    if q.SUPABASE_TABLE!="portfolio_db" or int(q.PORTFOLIO_ROW_ID)!=1:raise ValueError("PORTFOLIO_SCOPE")
+    client=q.connect_supabase();row=read_portfolio(client)
+    # If the portfolio row has an explicit owner, enforce it; otherwise use the existing configured single-owner private row.
+    if row.get("user_id") is not None and str(row["user_id"])!=owner:raise ValueError("OWNER_MISMATCH")
+    now=datetime.now(timezone.utc)
+    outcomes(client,row,owner,now)
+    generate(client,row,owner,model,cost,cash,now)
+
+if __name__=="__main__":
+    try:main()
+    except Exception:
+        print("SHADOW_BLOCKED_OR_UNCONFIRMED: inspect private registry; no automatic retry")
+        raise SystemExit(1)

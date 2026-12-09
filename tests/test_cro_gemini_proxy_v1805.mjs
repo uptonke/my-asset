@@ -1,10 +1,18 @@
 import assert from 'node:assert/strict';
-import {createGeminiProxy,groupedSchema,decodeGrouped,diagnoseGrouped} from '../supabase/functions/agent-gemini-v1805/proxy.mjs';
+import {createGeminiProxy,groupedSchema,decodeGrouped,diagnoseGrouped,compareShadowHuman} from '../supabase/functions/agent-gemini-v1805/proxy.mjs';
 const owner='00000000-0000-4000-8000-000000000001';
 const config={SUPABASE_URL:'https://synthetic.invalid',SUPABASE_ANON_KEY:'anon',SUPABASE_SERVICE_ROLE_KEY:'service',AGENT_OWNER_UID:owner,GEMINI_API_KEY:'server-only'};
-let calls=0,used=0,allow=true,uid=owner,fail=false,invalid=false,auditFail=false;const audits=new Map();
+let calls=0,used=0,allow=true,uid=owner,fail=false,invalid=false,auditFail=false;const audits=new Map();let shadow=null;
 const proxy=createGeminiProxy(k=>config[k],async(url,opt)=>{
  if(url.endsWith('/auth/v1/user'))return Response.json({id:uid});
+ if(url.includes('/rpc/agent_shadow_claim_v183')){
+  const b=JSON.parse(opt.body);if(!shadow||shadow.status!=='READY'||b.p_run!==shadow.run_id||b.p_owner!==owner||b.p_model!==shadow.model)return Response.json(false);
+  shadow.status='CALLING';return Response.json(true);
+ }
+ if(url.includes('/rest/v1/agent_shadow_run_v183')){
+  if(opt.method==='PATCH'){Object.assign(shadow,JSON.parse(opt.body));return Response.json([shadow]);}
+  return Response.json(shadow?[shadow]:[]);
+ }
  if(url.includes('/rpc/')){const b=JSON.parse(opt.body);if(b.p_request&&allow)used++;return Response.json({allowed:allow,day_used:used,month_used:used});}
  if(url.includes('/rest/v1/agent_gemini_usage'))return Response.json({});
  if(url.includes('/rest/v1/agent_inference_audit')){
@@ -65,3 +73,28 @@ assert.equal(calls,beforeCalls);assert.equal(used,beforeUsed);
 uid='other';assert.equal((await req({action:'audit_list'})).status,403);uid=owner;
 auditFail=true;invalid=false;assert.equal((await req(body)).status,503);assert.equal(calls,beforeCalls);
 
+
+auditFail=false;fail=false;invalid=false;allow=true;uid=owner;
+const shadowId='00000000-0000-4000-8000-000000000002';
+shadow={run_id:shadowId,status:'READY',model,context:{rows:body.rows}};
+const sb={...body,action:'shadow_generate',owner_id:owner,run_id:shadowId};
+const workerReq=(b,origin)=>proxy(new Request('https://synthetic.invalid',{method:'POST',headers:{authorization:'Bearer service',...(origin?{origin}:{})},body:JSON.stringify(b)}));
+const beforeShadow=calls;
+assert.equal((await req(sb)).status,403);
+assert.equal((await workerReq(sb,'https://uptonke.github.io')).status,403);
+assert.equal((await workerReq({...sb,owner_id:'00000000-0000-4000-8000-000000000003'})).status,403);
+assert.equal((await workerReq({...sb,rows:[['RET_DIETZ','RETURN','Return',9,'%']]})).status,400);
+assert.equal(calls,beforeShadow);
+const shadowResponse=await workerReq(sb);assert.equal(shadowResponse.status,200);
+const shadowAnswer=await shadowResponse.json();assert.equal(shadow.audit_request_id,shadowAnswer.audit_request_id);
+assert.equal(calls,beforeShadow+1);assert.equal(shadow.status,'CALLING');
+assert.equal((await workerReq(sb)).status,400);assert.equal(calls,beforeShadow+1);
+console.log('Shadow service-only request, source binding and duplicate claim passed');
+
+const ss={anchor_policy:'RECORDED_ANCHOR_REBASE_V2',cost_bps:28,cash_annual_bps:0,assets:[{id:'AAA',currency:'TWD',baseline_bps:10000}]};
+const resultPair={status:'ARCHIVED_PROXY_RESEARCH_ONLY',protocol:'FIRST_WEEK_VINTAGE_V1',baseline_return_pct:2,incremental_return_pp:1,anchor_date:'2026-04-18',end_date:'2026-05-16',receipts:[{end:'2026-04-25',payload_sha256:'synthetic'}],anchor:{captured_at:'2026-04-18T04:00:00Z'}};
+const aiOut=[{run_id:shadowId,horizon_weeks:4,result:resultPair}],aiSpecs=[{run_id:shadowId,spec:ss}];
+const hm={review_client_generated_at:'a',decision_recorded_at:'b'},hmOut=[{...hm,horizon_weeks:4,result:{...resultPair,incremental_return_pp:2}}];
+assert.equal(compareShadowHuman(aiOut,aiSpecs,hmOut,[{...hm,spec:ss}]).length,1);
+assert.equal(compareShadowHuman(aiOut,aiSpecs,hmOut,[{...hm,spec:{...ss,cost_bps:30}}]).length,0);
+assert.equal(compareShadowHuman(aiOut,aiSpecs,[{...hmOut[0],result:{...resultPair,baseline_return_pct:3}}],[{...hm,spec:ss}]).length,0);

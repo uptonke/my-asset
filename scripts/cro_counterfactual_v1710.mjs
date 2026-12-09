@@ -1,6 +1,6 @@
 // Service-side only. Read first archived vintage per completed week, never pick a better-performing vintage.
 import {createHash} from 'node:crypto';
-import {scenarioSpec,scenarioWindow,evaluateScenario,ANCHOR_POLICY,MAX_ANCHOR_DRIFT_BPS} from './cro_counterfactual_v174.mjs';
+import {scenarioSpec,scenarioWindow,evaluateScenario,ANCHOR_POLICY,MAX_ANCHOR_DRIFT_BPS,validRegistryTime} from './cro_counterfactual_v174.mjs';
 const DAY=86400000,WEEK=7*DAY,iso=t=>new Date(t).toISOString().slice(0,10);
 const date=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&iso(Date.parse(x))===x?Date.parse(x):null;
 const stamp=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(x)&&Number.isFinite(Date.parse(x))?Date.parse(x):null;
@@ -105,7 +105,7 @@ export function reconcileAnchor(spec,anchor,marks){
 export function evaluateArchived({registry,horizonWeeks,asOf,records,anchor,costEvidence}){
  const w=scenarioWindow(registry?.registered_at,horizonWeeks);
  const base={version:'1.7.10',protocol:'FIRST_WEEK_VINTAGE_V1',research_only:true,execution_permission:false,causal_attribution:false,actual_baseline_certified:false,actual_cost_certified:false,horizon_weeks:horizonWeeks,...w,cost_status:'ASSUMED_ONLY',cost_evidence:costEvidence||{status:'BROKER_COST_EVIDENCE_UNAVAILABLE'},status:'UNAVAILABLE'};
- if(!w||stamp(registry?.decision_recorded_at)===null||stamp(registry.registered_at)<stamp(registry.decision_recorded_at)||date(asOf)===null)return {...base,reason:'INVALID_REGISTRY'};
+ if(!w||!validRegistryTime(registry)||date(asOf)===null)return {...base,reason:'INVALID_REGISTRY'};
  if(asOf<iso(date(w.end_date)+8*DAY))return {...base,reason:'ARCHIVE_WINDOW_NOT_CLOSED',status:'PENDING'};
  const s=scenarioSpec(registry.spec);
  if(!s)return {...base,reason:'INVALID_SPEC'};

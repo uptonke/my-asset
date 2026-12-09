@@ -1,4 +1,24 @@
 import {AUDIT_VERSION,RETENTION_DAYS,archiveText,sha256,auditReplay} from './audit.mjs';
+// Descriptive only: same dates, protocol, cost/cash assumptions and exact baseline.
+export function compareShadowHuman(shadowOutcomes,shadowRegistry,humanOutcomes,humanRegistry){
+ const specKey=s=>JSON.stringify([s?.anchor_policy,s?.cost_bps,s?.cash_annual_bps,(s?.assets||[]).map(a=>[a.id,a.currency,a.baseline_bps]).sort((a,b)=>a[0].localeCompare(b[0]))]);
+ const valid=r=>r?.status==='ARCHIVED_PROXY_RESEARCH_ONLY'&&r.protocol==='FIRST_WEEK_VINTAGE_V1'&&Number.isFinite(r.incremental_return_pp)&&Number.isFinite(r.baseline_return_pct);
+ const shadowBy=new Map(shadowRegistry.map(x=>[x.run_id,x.spec]));
+ const humanBy=new Map(humanRegistry.map(x=>[x.review_client_generated_at+'|'+x.decision_recorded_at,x.spec]));
+ const pairs=[];
+ for(const a of shadowOutcomes){
+  const x=a.result,sa=shadowBy.get(a.run_id);if(!valid(x)||!sa)continue;
+  for(const b of humanOutcomes){
+   const y=b.result,sb=humanBy.get(b.review_client_generated_at+'|'+b.decision_recorded_at);
+   if(!valid(y)||!sb||a.horizon_weeks!==b.horizon_weeks||x.anchor_date!==y.anchor_date||x.end_date!==y.end_date||specKey(sa)!==specKey(sb)||Math.abs(x.baseline_return_pct-y.baseline_return_pct)>1e-8)continue;
+   const receipts=r=>JSON.stringify((r.receipts||[]).map(z=>[z.end,z.payload_sha256]));
+   if(!x.receipts?.length||receipts(x)!==receipts(y)||x.anchor?.captured_at!==y.anchor?.captured_at)continue;
+   pairs.push({run_id:a.run_id,anchor_date:x.anchor_date,end_date:x.end_date,horizon_weeks:a.horizon_weeks,ai_incremental_pp:x.incremental_return_pp,human_incremental_pp:y.incremental_return_pp});
+  }
+ }
+ return pairs;
+}
+
 // Server-only Gemini proxy. No client-supplied key, URL, prompt, tools or token limit.
 const MODELS=['gemini-2.5-flash','gemini-3.8-flash','gemini-4-hydrogen','gemini-4-neon'];
 const CONTRACT='CRO_EVIDENCE_SELECTION_V120';
@@ -67,20 +87,43 @@ export function createGeminiProxy(env,fetcher=fetch){
   if(!token?.startsWith('Bearer '))return error('NOT_AUTHENTICATED',401);
   const request=(u,options)=>fetcher(u,{...options,signal:AbortSignal.timeout(45000)});
   try{
-   const auth=await request(url+'/auth/v1/user',{headers:{apikey:anon,Authorization:token}});
-   if(!auth.ok)return error('NOT_AUTHENTICATED',401);
-   const user=await auth.json();
-   if(user.id!==owner)return error('FORBIDDEN',403);
+   // Existing privileged private worker credential, never available to the browser.
+   const worker=token==='Bearer '+service;
+   if(worker&&origin)return error('FORBIDDEN',403);
+   if(!worker){
+    const auth=await request(url+'/auth/v1/user',{headers:{apikey:anon,Authorization:token}});
+    if(!auth.ok)return error('NOT_AUTHENTICATED',401);
+    const user=await auth.json();if(user.id!==owner)return error('FORBIDDEN',403);
+   }
    const bytes=await req.text();
    if(new TextEncoder().encode(bytes).length>24576)return error('REQUEST_REJECTED',400);
    let body;try{body=JSON.parse(bytes);}catch{return error('REQUEST_REJECTED',400);}
-   const action=body?.action;
+   let action=body?.action,shadowRun=null;
+   if(worker){
+    if(action!=='shadow_generate'||!exact(body,['action','model','unified','rows','run_id','owner_id'])||body.owner_id!==owner||!UUID.test(body.run_id||'')||body.unified!==true)return error('FORBIDDEN',403);
+    shadowRun=body.run_id;body={action:'generate',model:body.model,unified:true,rows:body.rows};action='generate';
+   }else if(action==='shadow_generate')return error('FORBIDDEN',403);
    const admin={apikey:service,Authorization:'Bearer '+service,'Content-Type':'application/json'};
    const cutoff=new Date(Date.now()-RETENTION_DAYS*86400000).toISOString();
    const auditUrl=url+'/rest/v1/agent_inference_audit_v1812';
    const ownerFilter='owner_id=eq.'+owner;
    // Physical purge is opportunistic on authorized access; expired payloads are never returned.
    const purge=async()=>{const r=await request(auditUrl+'?'+ownerFilter+'&created_at=lt.'+encodeURIComponent(cutoff),{method:'DELETE',headers:admin});return r.ok;};
+   if(action==='shadow_list'){
+    if(worker||!exact(body,['action']))return error('FORBIDDEN',403);
+    const tables=['agent_shadow_run_v183','agent_shadow_registry_v187','agent_shadow_outcome_v187'];
+    const fields=['run_id,nav_date,model,status,reason,selection,created_at,audit_request_id','run_id,registered_at,spec','run_id,horizon_weeks,published_at,result'];
+    const result={};
+    for(let i=0;i<tables.length;i++){const r=await request(url+'/rest/v1/'+tables[i]+'?'+ownerFilter+'&select='+fields[i]+'&order='+(i===0?'nav_date':i===1?'registered_at':'published_at')+'.desc&limit=100',{headers:admin});if(!r.ok)return error('AUDIT_UNAVAILABLE',503);result[['runs','scenarios','outcomes'][i]]=await r.json();}
+    const human=[];
+    for(const [table,fields] of [['cro_counterfactual_registry_v172','review_client_generated_at,decision_recorded_at,spec'],['cro_counterfactual_result_v1710','review_client_generated_at,decision_recorded_at,horizon_weeks,result']]){
+     const r=await request(url+'/rest/v1/'+table+'?user_id=eq.'+owner+'&select='+fields+'&limit=100',{headers:admin});
+     if(!r.ok){human.length=0;break;}const rows=await r.json();if(!Array.isArray(rows)){human.length=0;break;}human.push(rows);
+    }
+    result.comparison_status=human.length===2?'DESCRIPTIVE_MATCHED_WINDOWS':'HUMAN_ARCHIVE_UNAVAILABLE';
+    result.comparison=human.length===2?compareShadowHuman(result.outcomes,result.scenarios,human[1],human[0]):[];
+    return json({...result,model_calls:0});
+   }
    if(['audit_list','audit_detail','audit_replay'].includes(action)){
     if(action==='audit_list'?!exact(body,['action']):!exact(body,['action','request_id'])||typeof body.request_id!=='string'||!UUID.test(body.request_id))return error('REQUEST_REJECTED',400);
     if(!await purge())return error('AUDIT_UNAVAILABLE',503);
@@ -107,12 +150,23 @@ export function createGeminiProxy(env,fetcher=fetch){
    if(action==='status'){const quota=await rpc(null);return json({configured:!!key,day_limit:day,month_limit:month,...quota});}
    if(!key)return error('KEY_NOT_CONFIGURED',503);
    if(action==='generate'&&!await purge())return error('AUDIT_UNAVAILABLE',503);
+   if(shadowRun){
+    const check=await request(url+'/rest/v1/agent_shadow_run_v183?'+ownerFilter+'&run_id=eq.'+shadowRun+'&select=context,status,model',{headers:admin});
+    const records=check.ok?await check.json():[];
+    if(records.length!==1||records[0].status!=='READY'||records[0].model!==body.model||JSON.stringify(records[0].context?.rows)!==JSON.stringify(body.rows))return error('REQUEST_REJECTED',400);
+    const claim=await request(url+'/rest/v1/rpc/agent_shadow_claim_v183',{method:'POST',headers:admin,body:JSON.stringify({p_owner:owner,p_run:shadowRun,p_model:body.model})});
+    if(!claim.ok||await claim.json()!==true)return error('QUOTA_EXHAUSTED',429);
+   }
    const id=crypto.randomUUID(),quota=await rpc(id);
    if(!quota.allowed)return error('QUOTA_EXHAUSTED',429);
    const finish=async(status,usage={})=>{
     const n=k=>integer(usage[k],0,100000000)?usage[k]:null;
     try{const r=await request(url+'/rest/v1/agent_gemini_usage_v1805?request_id=eq.'+id,{method:'PATCH',headers:admin,body:JSON.stringify({status,input_tokens:n('promptTokenCount'),output_tokens:n('candidatesTokenCount'),thought_tokens:n('thoughtsTokenCount')})});return r.ok;}catch{return false;}
    };
+   if(shadowRun){
+    const bind=await request(url+'/rest/v1/agent_shadow_run_v183?'+ownerFilter+'&run_id=eq.'+shadowRun+'&status=eq.CALLING',{method:'PATCH',headers:{...admin,Prefer:'return=representation'},body:JSON.stringify({audit_request_id:id})});
+    const rows=bind.ok?await bind.json():[];if(rows.length!==1||rows[0].run_id!==shadowRun){await finish('UNKNOWN');return error('AUDIT_UNAVAILABLE',503);}
+   }
    let auditStarted=false;
    const auditFinish=async(result,reason,extra={})=>{
     if(!auditStarted)return action!=='generate';

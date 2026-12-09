@@ -1,0 +1,42 @@
+name: Private AI Shadow Research
+on:
+  workflow_run:
+    workflows: [Capture Private NAV]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: private-agent-shadow-research
+  cancel-in-progress: false
+jobs:
+  research:
+    if: vars.AGENT_SHADOW_ENABLED == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_branch == 'main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      CRO_COUNTERFACTUAL_OWNER_UID: ${{ secrets.CRO_COUNTERFACTUAL_OWNER_UID }}
+      SUPABASE_TABLE: portfolio_db
+      PORTFOLIO_ROW_ID: '1'
+      AGENT_SHADOW_ENABLED: ${{ vars.AGENT_SHADOW_ENABLED }}
+      AGENT_SHADOW_MODEL: ${{ vars.AGENT_SHADOW_MODEL }}
+      AGENT_SHADOW_COST_BPS: ${{ vars.AGENT_SHADOW_COST_BPS }}
+      AGENT_SHADOW_CASH_ANNUAL_BPS: ${{ vars.AGENT_SHADOW_CASH_ANNUAL_BPS }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p test_agent_shadow_v18.py
+      - run: node tests/test_cro_counterfactual_v1710.mjs
+      - run: python scripts/agent_shadow_v18.py
