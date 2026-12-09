@@ -273,7 +273,11 @@ a.deepEqual(terminalAxis(null,1),[]);
         """], check=True, capture_output=True, text=True)
 
     def test_responsive_styles_and_accessibility(self):
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/96-terminal-redesign.css?v=readable-dashboard-2"))
+        # Cache-busting version tracks the current dashboard release.
+        links = self.dom.find_all("link", href=lambda h: bool(h and h.split("?", 1)[0] == "assets/css/96-terminal-redesign.css"))
+        self.assertEqual(len(links), 1)
+        self.assertEqual(links[0]["href"], "assets/css/96-terminal-redesign.css?v=readable-dashboard-2-nav4768")
+        self.assertIn("stylesheet", links[0].get("rel", []))
         for token in (".terminal-sidebar", ".terminal-mobile-nav", ".terminal-hero",
                       "grid-template-columns:var(--workbench-sidebar) minmax(0,1fr)",
                       "@media(max-width:1023px)", ":focus-visible"):
