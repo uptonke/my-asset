@@ -12,7 +12,7 @@ import numpy as np
 import monte_carlo_research as mc
 
 CASH="__TWD_CASH__"
-VERSION="MC 2.6.1–2.6.16"
+VERSION="MC 2.7.6"
 
 # Only fixed operational categories, never raw exceptions or report values.
 PUBLIC_CODES=frozenset({
@@ -225,6 +225,15 @@ def build(parent,detail,*,n_sims=20000,horizon=13,seed=42,backtesting=False,orig
                 out["backtesting"]={"version":"MC 2.6.7–2.6.10","status":"BLOCKED","research_only":True,
                     "execution_permission":False,"reason":"BACKTEST_BUILD_FAILED"}
 
+        if backtesting:
+            try:
+                from monte_carlo_dcc import build as build_dcc
+                out["dcc_research"]=build_dcc(panel,inputs,horizon=horizon,n_sims=n_sims,
+                                               seed=seed,cap=origin_budget)
+            except Exception:
+                out["dcc_research"]={"version":"MC 2.7.6","status":"BLOCKED",
+                    "research_only":True,"execution_permission":False,
+                    "reason":"DCC_BUILD_FAILED"}
         if selected is None:
             raise Blocked("INSUFFICIENT_COMMON_HISTORY")
         dates,r,w,holdings,assets,ex=inputs
