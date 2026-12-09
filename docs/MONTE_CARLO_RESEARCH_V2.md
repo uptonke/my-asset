@@ -612,3 +612,11 @@ pending. No SQL or execution authorization changes.
 - All diagnostics are research-only, snapshot-based and fail closed individually. No trading, optimizer or promotion authority.
 
 MC 2.7.12 is intentionally deferred: prospective validation requires an immutable origin/target forecast record with model/data/weights provenance, authenticated persistence, duplicate prevention, and maturity scoring against the same frozen-weight return definition. Retrospective results must not be backfilled as prospective observations.
+
+
+## MC 2.7.11a–c — specification risk and research UI
+
+- 2.7.11a: predeclare shrinkage 0.1, 0.2 and 0.4, persistence cap 0.995. Reuse the exact 0.2 baseline fit. Each specification gets its own CCC target and DCC recursion. All share the same residual sample, marginal fits, weights and three matched seeds (at most 5,000 paths per seed). Report mean CCC/DCC tail metrics and paired deltas at every level. The range of specification means is not a confidence interval; a positive-direction flag requires every tested seed/specification to be positive, not merely the mean. No ranking or model promotion.
+- 2.7.11b: shortened ticker display, heatmap legend, date selector, top ten absolute pair contributions with complete table accessible, signed share of net variance delta, next-week weighted log-return volatility, seed-range plot and explicit heuristic warning if persistence spread >= 0.25 (not a statistical test).
+- 2.7.11c: reuse each core retrospective origin's marginal fit and baseline forecasts; refit the other two shrinkages using only that origin's training residuals. Limit additional comparisons to the most recent 26 scheduled core origins per horizon; do not change the core backtest budget. Each innovation family uses the common valid six-model intersection for Pinball and FZ0. Report the full scheduled denominator, failed forecasts, insufficient sample status, and identical realized loss definition. Scores are descriptive, not an ex-post selection rule. No PIT provenance or real prospective validation is claimed.
+- 2.7.12 remains separate: immutable prospective recording, provenance and maturity reconciliation are not implemented in this PR.

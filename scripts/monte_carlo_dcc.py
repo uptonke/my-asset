@@ -10,7 +10,7 @@ import monte_carlo_research as mc
 import monte_carlo_backtest as bt
 from monte_carlo_garch_benchmarks import conditional_variance
 
-VERSION="MC 2.7.11"
+VERSION="MC 2.7.11c"
 MODELS=("CCC_NORMAL","DCC_NORMAL","CCC_T5","DCC_T5")
 MIN_WEEKS=104
 BURN=26
@@ -161,11 +161,15 @@ def run_models(d,h,n,seed,pairs=()):
     return out
 
 
-def walk_forward(dates,r,w,*,cap,n_sims=5000):
+def walk_forward(dates,r,w,*,cap,n_sims=5000,specification=False):
+    if specification:
+        import monte_carlo_dcc_specification as spec
     cache={};windows=[]
     for h in (1,13):
         origins=bt.origin_indices(len(dates),MIN_WEEKS,h,cap)
         folds=[];failures=Counter();fits=[]
+        spec_folds=[]
+        spec_origins=set(origins[-spec.ORIGIN_CAP:]) if specification else set()
         for i in origins:
             f={"origin":dates[i],"forecasts":{},"failures":{},
                "realized_loss":float(1-np.prod(1+r[i+1:i+h+1]@w))}
@@ -179,9 +183,13 @@ def walk_forward(dates,r,w,*,cap,n_sims=5000):
             if isinstance(d,str):
                 failures[d]+=1
                 f["failures"]={m:d for m in MODELS}
+                if i in spec_origins:
+                    spec_folds.append(spec.fold(d,f["origin"],f["realized_loss"],h,n_sims,bt.BASE_SEED+i,{}))
                 continue
             fits.append(d["diag"])
             records=run_models(d,h,n_sims,bt.BASE_SEED+i)
+            if i in spec_origins:
+                spec_folds.append(spec.fold(d,f["origin"],f["realized_loss"],h,n_sims,bt.BASE_SEED+i,records))
             for m,rec in records.items():
                 if rec["status"]=="RESEARCH_ONLY":
                     try:f["forecasts"][m]=bt.safe_forecast(rec["tail"])
@@ -197,6 +205,8 @@ def walk_forward(dates,r,w,*,cap,n_sims=5000):
             "fit_failure_reasons":dict(failures),"fit_success":len(fits),
             "fit_at_cap":sum(v["at_cap"] for v in fits),"fit_near_constant":sum(v["near_constant"] for v in fits),
             "model_failure_reasons":{m:dict(Counter(f["failures"][m] for f in folds if m in f["failures"])) for m in MODELS}})
+        if specification:
+            windows[-1]["specification_scores"]=spec.summarize(spec_folds,h,n_sims,len(origins))
     return windows
 
 
@@ -236,7 +246,7 @@ def build(panel,inputs,*,horizon=13,n_sims=20000,seed=42,cap=104):
             out["diagnostics"]=build_diagnostics(d,ids,horizon,n_sims,seed)
         except (ValueError,ArithmeticError,RuntimeError,np.linalg.LinAlgError) as exc:
             out["snapshot_failure"]=failure(exc)
-        out["windows"]=walk_forward(ds,r,w,cap=cap)
+        out["windows"]=walk_forward(ds,r,w,cap=cap,specification=True)
         out["status"]="RESEARCH_ONLY" if len(out["models"])==len(MODELS) and all(
             v["status"]=="RESEARCH_ONLY" for v in out["models"].values()) and all(
             win["status"]=="RESEARCH_ONLY" for win in out["windows"]) and all(
