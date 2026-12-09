@@ -66,7 +66,7 @@ export function waterfall(w){
  const changes=components.filter(([,v])=>v!==0).map(([k,v])=>{const from=running;running+=v;return {key:k,label:shortNames[k],from,to:running,amount:v,tone:k==='unexplained_twd'?'residual':v<0?'negative':'positive'};});
  const values=[w.start_nav_twd,w.end_nav_twd,...changes.flatMap(r=>[r.from,r.to])];
  const min=Math.min(...values),max=Math.max(...values),pad=Math.max((max-min)*.12,Math.abs(w.start_nav_twd)*.002,1);
- const lo=Math.max(0,min-pad),hi=max+pad;
+ const lo=min<0?min-pad:Math.max(0,min-pad),hi=max+pad;
  const y=v=>22+(hi-v)/(hi-lo)*150;
  const rows=[{key:'start',label:'期初',from:lo,to:w.start_nav_twd,amount:w.start_nav_twd,tone:'total'},...changes,{key:'end',label:'期末',from:lo,to:w.end_nav_twd,amount:w.end_nav_twd,tone:'total'}].map((r,i)=>({...r,x:78+i*90,y:y(Math.max(r.from,r.to)),height:Math.max(.6,Math.abs(y(r.from)-y(r.to))),connector:y(r.to)}));
  return {rows,width:Math.max(320,78+rows.length*90+12),lo,hi,ticks:[hi,(hi+lo)/2,lo].map(v=>({value:v,y:y(v)}))};
