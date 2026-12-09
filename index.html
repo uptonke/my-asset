@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portfolio Terminal · Econometrics 1.5.20</title>
+    <title>Portfolio Terminal · Econometrics 1.6.10</title>
 
     <link rel="stylesheet" href="assets/css/tailwind-built.css">
 
@@ -34,6 +34,7 @@
 <link rel="stylesheet" href="assets/css/99-audt-workspace.css?v=audt-ui4918-compact">
 <link rel="stylesheet" href="assets/css/98-port-overview.css?v=port-v4621a">
 <link rel="stylesheet" href="assets/css/99-perf-workspace.css?v=perf-v466-ui467">
+<link rel="stylesheet" href="assets/css/99-agent-workspace.css?v=agent1711">
 <link rel="icon" href="data:,">
 </head>
 <body class="min-h-screen flex flex-col text-sm bg-[#0f172a]">
@@ -8924,17 +8925,15 @@
                     <button type="button" class="terminal-secondary-button" @click="goToTab('summary')">返回總覽</button>
                 </div>
                 <div class="rounded-xl border border-white/10 bg-black/20 p-3 min-w-0">
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><strong class="text-sm text-white">研究工作台</strong><span class="text-xs text-gray-400">RESEARCH_ONLY · AGENT 1.7.10.2</span></div>
-                    <p class="text-xs text-gray-400 mt-1">手動保存的紀錄及假設情境不是交易指令、成交證據或因果成效。切換頁面不會自動保存或執行分析。</p>
-                    <nav class="flex flex-wrap gap-2 mt-3" aria-label="AGENT 區段導覽">
-                        <a class="terminal-secondary-button" href="#agent-review">量化解讀與歷史審查</a>
-                        <a v-if="isLoggedIn" class="terminal-secondary-button" href="#agent-decisions">人工決策</a>
-                        <a v-if="isLoggedIn" class="terminal-secondary-button" href="#agent-outcomes">執行核對</a>
-                        <a v-if="isLoggedIn" class="terminal-secondary-button" href="#agent-counterfactual">反事實情境</a>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><strong class="text-sm text-white">研究工作台</strong><span class="text-xs text-gray-400">RESEARCH_ONLY · AGENT UI 1.7.11.7</span></div>
+                    <p class="text-xs text-gray-400 mt-1">手動保存的紀錄及假設情境不是交易指令、成交證據或因果成效。首次進入自動讀取既有紀錄；切換頁面不會自動保存或執行分析。</p>
+                    <nav class="agent-nav mt-3" aria-label="AGENT 區段導覽">
+                        <button v-for="item in agentSections" v-show="item.id==='review'||isLoggedIn" :key="item.id" type="button" :data-agent-section="item.id" :aria-pressed="agentSection===item.id" :aria-controls="'agent-'+item.id" class="terminal-secondary-button" @click="agentSection=item.id">{{ item.label }}</button>
                     </nav>
+                    <p v-if="agentReading" class="text-xs text-gray-400 mt-2" role="status">正在讀取研究紀錄…</p>
                     <p v-if="!isLoggedIn" class="text-xs text-gray-400 mt-2">登入後可使用歷史審查、人工決策與反事實情境紀錄。</p>
                 </div>
-                <div id="agent-review" class="glass panel-card border-blue-500/20 transition-all duration-300 cro-intelligence-shell"
+                <div class="glass panel-card border-blue-500/20 transition-all duration-300 cro-intelligence-shell"
      :class="isCroThinking ? 'bg-blue-900/10 shadow-[0_0_20px_rgba(37,99,235,0.15)]' : ''">
 
     <div class="absolute inset-0 pointer-events-none opacity-[0.04]">
@@ -8943,6 +8942,7 @@
         </div>
     </div>
 
+    <div id="agent-review" v-show="agentSection==='review'" class="agent-section min-w-0">
     <div class="relative z-10 p-5 md:p-6 border-b border-white/10 bg-gradient-to-r from-blue-900/20 to-transparent">
         <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
             <div class="pr-2">
@@ -9011,6 +9011,14 @@
 
             <p v-if="!['[AGENT 1.2.0｜證據式解讀｜僅供審查]','[AGENT 1.3.0｜證據式解讀｜僅供審查]','[AGENT 1.3.5｜證據式解讀｜僅供審查]','[AGENT 1.4.0｜證據式解讀｜僅供審查]','[AGENT 1.4.4｜證據式解讀｜僅供審查]','[AGENT 1.4.7｜證據式解讀｜僅供審查]','[AGENT 1.5.3｜證據式解讀｜僅供審查]','[AGENT 1.5.6｜證據式解讀｜僅供審查]'].includes(croInsight[0])" class="text-xs text-amber-300 px-4 pt-3">舊版自由文字：未經新版證據契約驗證，僅供回顧。</p>
             <p v-else class="text-xs text-gray-400 px-4 pt-3">規則或模型只排序證據；數值、名稱與限制由程式呈現。以下為生成當時快照，非交易核准。</p>
+            <div v-if="agentMetrics.length" class="agent-kpis" aria-label="生成時快照指標">
+                <div v-for="m in agentMetrics" :key="m.id" class="agent-kpi"><span>{{ m.label }}</span><strong>{{ m.value }}</strong></div>
+            </div>
+            <div v-if="agentHighlights.length" class="agent-highlights">
+                <h5>優先審查證據</h5>
+                <p v-for="(line,i) in agentHighlights" :key="i">{{ line }}</p>
+            </div>
+            <details class="agent-full-report"><summary>完整量化診斷與限制（展開）</summary>
             <ul class="p-4 md:p-5 space-y-3">
                 <li v-for="(insight, idx) in (Array.isArray(croInsight) && ['[AGENT 1.2.0｜證據式解讀｜僅供審查]','[AGENT 1.3.0｜證據式解讀｜僅供審查]','[AGENT 1.3.5｜證據式解讀｜僅供審查]','[AGENT 1.4.0｜證據式解讀｜僅供審查]','[AGENT 1.4.4｜證據式解讀｜僅供審查]','[AGENT 1.4.7｜證據式解讀｜僅供審查]','[AGENT 1.5.3｜證據式解讀｜僅供審查]','[AGENT 1.5.6｜證據式解讀｜僅供審查]'].includes(croInsight[0]) ? croInsight.slice(1) : croInsight)"
                     :key="idx"
@@ -9021,6 +9029,7 @@
                     <div class="min-w-0 flex-1 text-gray-200 leading-relaxed break-words"><div class="font-semibold text-xs text-blue-300 mb-1" v-if="typeof insight==='string' && insight.includes(']')">{{ insight.slice(0,insight.indexOf(']')+1) }}</div><span>{{ typeof insight==='string' && insight.includes(']') ? insight.slice(insight.indexOf(']')+1).trim() : insight }}</span></div>
                 </li>
             </ul>
+            </details>
         </div>
 
         <div v-else class="rounded-2xl border border-dashed border-white/10 bg-black/10 px-5 py-8 text-center">
@@ -9050,7 +9059,11 @@
                 <summary class="cursor-pointer">{{ row.snapshot?.context?.nav_as_of || '日期未知' }} · {{ row.snapshot?.focus_ids?.join(' / ') || '無' }} · {{ croDecisionTime(row.client_generated_at) }}</summary>
                 <div v-for="(line,i) in row.lines" :key="i" class="mt-2 break-words">{{ line }}</div>
             </details>
-            <section class="rounded-xl border border-white/10 bg-black/20 p-4 mt-4" id="agent-decisions" aria-label="CRO 人工決策研究">
+        </div>
+    </div>
+    </div>
+    <div v-if="isLoggedIn" class="agent-private relative z-10 min-w-0">
+            <section v-show="agentSection==='decisions'" class="agent-section rounded-xl border border-white/10 bg-black/20 p-4 mt-4" id="agent-decisions" aria-label="CRO 人工決策研究">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div><div class="text-sm font-semibold text-white">人工決策紀錄 · AGENT 1.6.1–1.6.3</div><p class="text-xs text-gray-400 mt-1">RESEARCH_ONLY｜人工紀錄不是交易指令；伺服器時間，不回填。</p></div>
                     <button type="button" @click="loadCroDecisions" :disabled="croDecisionBusy" class="px-3 py-2 border border-white/20 rounded-lg text-xs text-white">讀取決策</button>
@@ -9070,7 +9083,7 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2">
                         <div v-for="o in d.outcomes" :key="o.horizon_weeks" class="border border-white/10 rounded-lg p-2">
                             <div class="font-semibold">{{ o.horizon_weeks }} 週｜{{ croDecisionOutcomeLabel(o) }}</div>
-                            <div class="text-gray-400 mt-1">{{ o.anchor_date || '—' }} → {{ o.end_date || '—' }}</div>
+                            <div class="agent-timeline"><span>起點 {{ o.anchor_date || '—' }}</span><span class="agent-timeline-line" aria-hidden="true"></span><span>期末 {{ o.end_date || '—' }}</span></div>
                             <div class="mt-1 tabular-nums">投組連結 Dietz {{ croDecisionPct(o.linked_dietz_return_pct) }}｜週回撤 {{ croDecisionPct(o.max_drawdown_weekly_pct) }}</div>
                             <div v-if="o.missing?.length" class="text-gray-400 break-words">缺週：{{ o.missing.join('、') }}</div>
                         </div>
@@ -9078,7 +9091,7 @@
                 </div>
                 <p class="text-xs text-gray-400 mt-3">首個嚴格晚於決策台北日期的週六為起點；不插值、不使用未成熟期間。觀察的是實際記錄投組路徑，不是決策貢獻、嚴格 TWR 或成交證明；可能存在重疊觀察期。</p>
             </section>
-            <section class="rounded-xl border border-white/10 bg-black/20 p-4 mt-4" id="agent-outcomes" aria-label="CRO 決策成效與執行核對">
+            <section v-show="agentSection==='outcomes'" class="agent-section rounded-xl border border-white/10 bg-black/20 p-4 mt-4" id="agent-outcomes" aria-label="CRO 決策成效與執行核對">
                 <div class="flex flex-wrap justify-between items-center gap-2"><div><div class="text-sm font-semibold text-white">決策成效與執行核對 · AGENT 1.6.4–1.6.5</div><p class="text-xs text-gray-400 mt-1">RESEARCH_ONLY｜帳本紀錄與人工關聯不等於券商成交證據。</p></div><button type="button" @click="loadCroExecutionAudit" :disabled="croAuditBusy" class="px-3 py-2 border border-white/20 rounded-lg text-xs text-white">讀取執行核對</button></div>
                 <p class="text-xs text-gray-400 mt-2" role="status">{{ croAuditStatus }}</p>
                 <div v-if="croAuditData">
@@ -9104,7 +9117,7 @@
                     <p class="text-xs text-gray-400 mt-3">帳本缺少不可變交易 ID、券商憑證與完整成本；不可核證執行量、成交價或決策增量價值。不匹配不代表未成交；不會自動連結或交易。</p>
                 </div>
             </section>
-            <section class="rounded-xl border border-white/10 bg-black/20 p-4 mt-4" id="agent-counterfactual" aria-label="CRO 反事實情境研究">
+            <section v-show="agentSection==='counterfactual'" class="agent-section rounded-xl border border-white/10 bg-black/20 p-4 mt-4" id="agent-counterfactual" aria-label="CRO 反事實情境研究">
                 <div class="flex flex-wrap justify-between items-center gap-2"><div><div class="text-sm font-semibold text-white">反事實情境登錄 · AGENT 1.7.10.2</div><p class="text-xs text-gray-400 mt-1">RESEARCH_ONLY｜人工假設基準與替代配置；非實際持倉、交易核准或因果成效。</p></div><button type="button" @click="croCfSyncAll" :disabled="croCfBusy||croDecisionBusy||croAuditBusy" class="px-3 py-2 border border-white/20 rounded-lg text-xs text-white">同步決策與情境</button></div>
                 <p class="text-xs text-gray-400 mt-2">封存代理評估由私人 Workflow 發布：須通過期初持倉、逐週市場與匯率核對。實際成交與成本仍未核證；不提供因果 Alpha 或正式經濟價值。</p>
                 <label class="block text-xs text-gray-300 mt-3">連結已保存人工決策<select v-model="croCfKey" :disabled="croCfBusy" class="block w-full mt-1 bg-gray-900 border border-white/20 rounded-lg p-2 text-white"><option value="">先讀取決策，再選擇</option><option v-for="d in croDecisionRows" :key="d.review_id+'|'+d.recorded_at" :value="d.review_id+'|'+d.recorded_at">{{ croDecisionTime(d.recorded_at) }} · {{ croDecisionLabels[d.decision] }}</option></select></label>
@@ -9115,7 +9128,7 @@
                         <td class="p-2"><select v-model="a.currency" :disabled="croCfBusy" :aria-label="'幣別 '+(i+1)" class="bg-gray-900 border border-white/20 rounded p-2 text-white"><option value="">選擇</option><option>TWD</option><option>USD</option></select></td>
                         <td class="p-2"><input v-model.number="a.baseline_pct" :disabled="croCfBusy" :aria-label="'基準權重 '+(i+1)" type="number" min="0" max="100" step="0.01" class="w-full bg-gray-900 border border-white/20 rounded p-2 text-white"></td>
                         <td class="p-2"><input v-model.number="a.alternative_pct" :disabled="croCfBusy" :aria-label="'替代權重 '+(i+1)" type="number" min="0" max="100" step="0.01" class="w-full bg-gray-900 border border-white/20 rounded p-2 text-white"></td>
-                        <td class="p-2 tabular-nums">{{ croCfDelta(a) }}</td><td class="p-2"><button type="button" @click="croCfRemove(i)" :disabled="croCfBusy||croCfAssets.length===1" class="border border-white/20 rounded p-2">移除</button></td>
+                        <td class="p-2 tabular-nums"><span>{{ croCfDelta(a) }}</span><div v-if="typeof a.baseline_pct==='number'&&typeof a.alternative_pct==='number'" class="agent-delta-track" aria-hidden="true"><i :class="a.alternative_pct>=a.baseline_pct?'agent-delta-up':'agent-delta-down'" :style="{width:Math.min(100,Math.abs(a.alternative_pct-a.baseline_pct))+'%'}"></i></div></td><td class="p-2"><button type="button" @click="croCfRemove(i)" :disabled="croCfBusy||croCfAssets.length===1" class="border border-white/20 rounded p-2">移除</button></td>
                     </tr></tbody><tfoot><tr class="border-t border-white/10"><td colspan="2" class="p-2">合計（各須 100%）</td><td class="p-2 tabular-nums" :class="croCfTotals[0]===10000?'text-green-400':'text-amber-400'">{{ (croCfTotals[0]/100).toFixed(2) }}%</td><td class="p-2 tabular-nums" :class="croCfTotals[1]===10000?'text-green-400':'text-amber-400'">{{ (croCfTotals[1]/100).toFixed(2) }}%</td><td colspan="2"></td></tr></tfoot></table></div>
                 <button type="button" @click="croCfAdd" :disabled="croCfBusy||croCfAssets.length>=40" class="mt-2 px-3 py-2 border border-white/20 rounded-lg text-xs text-white">新增標的</button>
                 <button type="button" @click="croCfAddCash" :disabled="croCfBusy||croCfAssets.length>=40||croCfAssets.some(a=>a.id.trim().toUpperCase()==='CASH_TWD')" class="mt-2 ml-2 px-3 py-2 border border-white/20 rounded-lg text-xs text-white">新增 TWD 現金（可為 0%）</button>
@@ -9132,11 +9145,11 @@
                 <button type="button" @click="saveCroScenario" :disabled="croCfBusy||!croCfDecision||!croCfConfirm||croCfTotals.some(n=>n!==10000)||typeof croCfCashAnnual!=='number'||croCfCashAnnual< -10||croCfCashAnnual>10" class="mt-3 px-3 py-2 border border-white/20 rounded-lg text-xs text-white disabled:opacity-50">保存事前情境</button>
                 <p role="status" class="text-xs text-gray-400 mt-3">{{ croCfStatus }}</p>
                 <div v-for="r in croCfRows" :key="r.review_client_generated_at+'|'+r.decision_recorded_at" class="border-t border-white/10 mt-3 pt-3 text-xs text-gray-200">
-                    <div class="font-semibold">登錄 {{ croDecisionTime(r.registered_at) }}</div><div class="text-gray-400">連結決策 {{ croDecisionTime(r.decision_recorded_at) }}｜假設成本 {{ r.spec.cost_bps }} bps</div><div class="text-gray-400 mt-1">{{ r.spec.anchor_policy==='RECORDED_ANCHOR_REBASE_V2' ? '期初重定基準｜漂移上限 5 pp｜現金年化假設 '+(r.spec.cash_annual_bps/100).toFixed(2)+'%' : '舊版：期初權重須在 1 bp 內相符；未登錄現金利率' }}</div><p class="break-words whitespace-pre-wrap mt-1">{{ r.spec.rationale }}</p>
-                    <div class="overflow-x-auto mt-2"><table class="w-full text-xs"><thead class="text-gray-400 text-left"><tr><th>標的</th><th>幣別</th><th>基準 %</th><th>替代 %</th></tr></thead><tbody><tr v-for="a in r.spec.assets" :key="a.id"><td>{{ a.id }}</td><td>{{ a.currency }}</td><td>{{ (a.baseline_bps/100).toFixed(2) }}</td><td>{{ (a.alternative_bps/100).toFixed(2) }}</td></tr></tbody></table></div>
+                    <div class="font-semibold">登錄 {{ croDecisionTime(r.registered_at) }}</div><div class="text-gray-400">連結決策 {{ croDecisionTime(r.decision_recorded_at) }}｜結構化假設成本 {{ r.spec.cost_bps }} bps（計算參數）</div><div class="text-gray-400 mt-1">{{ r.spec.anchor_policy==='RECORDED_ANCHOR_REBASE_V2' ? '期初重定基準｜漂移上限 5 pp｜現金年化假設 '+(r.spec.cash_annual_bps/100).toFixed(2)+'%' : '舊版：期初權重須在 1 bp 內相符；未登錄現金利率' }}</div><p class="break-words whitespace-pre-wrap mt-1">原始登錄理由（人工文字，不覆蓋結構化參數）：{{ r.spec.rationale }}</p>
+                    <div class="overflow-x-auto mt-2"><table class="w-full text-xs"><thead class="text-gray-400 text-left"><tr><th>標的</th><th>幣別</th><th>基準 %</th><th>替代 %</th><th>Δ pp</th></tr></thead><tbody><tr v-for="a in r.spec.assets" :key="a.id"><td>{{ a.id }}</td><td>{{ a.currency }}</td><td>{{ (a.baseline_bps/100).toFixed(2) }}</td><td>{{ (a.alternative_bps/100).toFixed(2) }}</td><td class="tabular-nums">{{ ((a.alternative_bps-a.baseline_bps)/100).toFixed(2) }}<div class="agent-delta-track" aria-hidden="true"><i :class="a.alternative_bps>=a.baseline_bps?'agent-delta-up':'agent-delta-down'" :style="{width:Math.min(100,Math.abs(a.alternative_bps-a.baseline_bps)/100)+'%'}"></i></div></td></tr></tbody></table></div>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2"><div v-for="o in r.horizons" :key="o.horizon_weeks" class="border border-white/10 rounded-lg p-3">
                         <div class="font-semibold">{{ o.horizon_weeks }} 週｜{{ o.status==='PENDING'?'未成熟':o.status==='ARCHIVED_PROXY_RESEARCH_ONLY'?'封存代理情境（研究）':'未提供' }}</div>
-                        <div class="text-gray-400 mt-1">{{ o.anchor_date }} → {{ o.end_date }}</div>
+                        <div class="agent-timeline"><span>起點 {{ o.anchor_date || '—' }}</span><span class="agent-timeline-line" aria-hidden="true"></span><span>期末 {{ o.end_date || '—' }}</span></div>
                         <div v-if="o.status==='ARCHIVED_PROXY_RESEARCH_ONLY'" class="grid grid-cols-2 gap-2 mt-2 tabular-nums"><div>基準 {{ croDecisionPct(o.baseline_return_pct) }}</div><div>替代（假設成本後）{{ croDecisionPct(o.alternative_return_pct) }}</div><div>情境差額 {{ o.incremental_return_pp.toFixed(2) }} pp</div><div>假設成本 {{ croDecisionPct(o.assumed_initial_cost_pct) }}</div><div>基準週回撤 {{ croDecisionPct(o.baseline_weekly_drawdown_pct) }}</div><div>替代週回撤 {{ croDecisionPct(o.alternative_weekly_drawdown_pct) }}</div></div>
                         <div v-else class="mt-2">基準報酬 —｜替代報酬 —｜增量 —</div>
                         <div class="text-gray-400 break-words mt-2">{{ ({HORIZON_NOT_MATURED:'觀察期未成熟',AWAITING_PRIVATE_ARCHIVE_RESULT:'等待私人封存評估（期末後至少七日封存窗口）',RESULT_MIGRATION_REQUIRED:'尚未部署 1.7.10 結果 SQL',RESULT_READ_UNVERIFIED:'結果讀取未核實',CASH_TOTAL_RETURN_EVIDENCE_MISSING:'舊版未登錄現金報酬假設，不假設為零',ANCHOR_DRIFT_LIMIT_EXCEEDED:'期初單向權重漂移超過 5 pp',ANCHOR_WEIGHT_MISMATCH:'事前基準與實際記錄期初權重不符',ANCHOR_NOT_AUTOMATED:'無自動期初估值',ANCHOR_NAV_MISSING_OR_DUPLICATE:'缺少唯一的期初 NAV',ANCHOR_MARK_MISMATCH:'期初價格或匯率與封存不一致',MISSING_FIRST_WEEK_VINTAGE:'缺少固定窗口的第一份週封存',MISSING_ADJUSTED_OR_FX_MARK:'缺少調整價或匯率',ASSUMED_COST_PROXY_NOT_CAUSAL_VALUE:'同期間封存代理差額；非券商核證成本或因果經濟價值'}[o.reason]||o.reason) }} {{ o.missing_week || '' }}</div>
@@ -9144,8 +9157,6 @@
                     </div></div>
                 </div>
             </section>
-        </div>
-
     </div>
 </div>
             </section>
@@ -9763,7 +9774,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
