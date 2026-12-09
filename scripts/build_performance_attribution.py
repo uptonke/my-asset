@@ -21,7 +21,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='econometrics-1.6.8-10-shadow-lifecycle-perf6-hybrid-shrink-score-overlap-1.3.7.6-7-1.4.8-9-v1-history-audits-covbeta-audit-v1-joint-prospective-perf41-perf5-storage-v133-audt47-price-closure-cash-scenario'
+ENGINE_VERSION='econometrics-1.6.8-10-shadow-lifecycle-perf6-hybrid-shrink-score-overlap-1.3.7.6-7-1.4.8-9-v1-history-audits-covbeta-audit-v1-joint-prospective-perf41-perf5-storage-v133-audt47-price-closure-cash-scenario-audt494'
 
 
 def number(x):
@@ -464,6 +464,14 @@ def build(row,market=None,factor_data=None,research_prices=None):
     from performance_actual_reconciliation import build_reconciliation
     try:actual_reconciliation=build_reconciliation(nav,tx,adjusted,categories,market,pnl,pit,captured,window_pnl,close)
     except Exception as exc:actual_reconciliation={"version":"v4.1.4","status":"UNAVAILABLE","reason":str(exc)[:180],"execution_permission":False,"formal_attribution_permission":False}
+    from performance_valuation_reconciliation import build_valuation_reconciliation
+    try:
+        actual_audit["valuation_reconciliation"] = build_valuation_reconciliation(
+            actual_reconciliation, pit, captured, market, nav)
+    except Exception as exc:
+        safe_failure("VALUATION_RECONCILIATION_BUILD", exc)
+        actual_audit["valuation_reconciliation"] = {"version":"v4.9.4","status":"UNAVAILABLE",
+            "research_only":True,"execution_permission":False,"formal_attribution_permission":False}
     from performance_benchmark_governance import build_governance
     from performance_active_risk import build_active_risk
     try:benchmark_governance=build_governance(nav,tx,adjusted,categories,market,row.get("attribution_benchmark_policy"),total_return,bmarket=shared_bmarket)
@@ -496,7 +504,7 @@ def build(row,market=None,factor_data=None,research_prices=None):
     fingerprint=hashlib.sha256(json.dumps({k:row.get(k) for k in ("ledger_data","history_data","attribution_benchmark_policy")},sort_keys=True,ensure_ascii=False,separators=(",",":"),allow_nan=False).encode()).hexdigest()
     previous=row.get("performance_attribution") or {}
     previous_fp=(previous.get("production_diagnostics") or {}).get("source_fingerprint")
-    scope={"benchmark":total_return.get("benchmark"),"basis":gate.get("basis")}
+    scope={"benchmark":(total_return if gate.get("basis")=="distribution_adjusted_comparison" else historical_brinson).get("benchmark"),"basis":gate.get("basis")}
     production={"source_fingerprint":fingerprint}
     for key,fn in (("nav_gap",lambda:endpoint_diagnostics(nav,adjusted,market,captured,decision.get("nav_bridge",{}))),
                    ("fund_execution",lambda:fund_diagnostics(decision.get("trading",{}),market)),

@@ -159,4 +159,33 @@ class ProductionDiagnostics(unittest.TestCase):
         self.assertEqual(z["status"],"INSUFFICIENT_SAMPLE")
         self.assertIsNone(z["screen_pass_share_pct"])
 
+
+class ValuationReconciliation49(unittest.TestCase):
+    def test_exact_date_replay_and_no_mutation(self):
+        import copy
+        import pandas as pd
+        from performance_valuation_reconciliation import compare_endpoint
+        h={"ticker":"A","shares":2.,"native_price":12.,"fx_to_twd":30.,"market_value_twd":720.,
+           "quote_date":"2026-12-05","fx_quote_date":"2026-12-05","source":"historical"}
+        c={"capture_mode":"automated_completed_daily_marks","quote_dates_verified":True,"fallback_count":0,
+           "cash_twd":100.,"nav":760.,"fx_quote_date":"2026-12-04","holdings":{"A":{"shares":2.,
+           "native_price":11.,"fx_to_twd":30.,"market_value_twd":660.,"quote_as_of":"2026-12-04","currency":"USD"}}}
+        e={"date":"2026-12-05","status":"RECONSTRUCTED","missing":[],"holdings":[h],
+           "ledger_implied_cash_twd":100.,"recorded_nav_twd":760.,"complete_endpoint_gap_twd":-60.}
+        market={"assets":{"A":{"foreign":True,"price":pd.Series([11.,12.],index=pd.to_datetime(["2026-12-04","2026-12-05"]))}},
+                "fx":pd.Series([30.],index=pd.to_datetime(["2026-12-04"]))}
+        old=copy.deepcopy(e)
+        out=compare_endpoint(e,c,market)
+        self.assertEqual(out["status"],"RECONCILED_RESEARCH_ONLY")
+        self.assertEqual(out["effects"]["price_effect_twd"],-60.)
+        self.assertEqual(out["aligned_gap_twd"],0.)
+        self.assertEqual(e,old)
+        c["holdings"]["A"]["quote_as_of"]="2026-12-03"
+        self.assertEqual(compare_endpoint(e,c,market)["replay_status"],"INCOMPLETE_REPLAY")
+        c["holdings"]["A"]["shares"]=3.
+        out=compare_endpoint(e,c,market)
+        self.assertEqual(out["rows"][0]["status"],"HOLDING_BASIS_UNVERIFIED")
+        self.assertEqual(out["effects"]["unallocated_twd"],-60.)
+        self.assertEqual(compare_endpoint(e,None,market)["status"],"NO_VALID_AUTOMATED_CAPTURE")
+
 if __name__=="__main__":unittest.main()
