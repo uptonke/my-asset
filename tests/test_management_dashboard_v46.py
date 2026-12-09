@@ -145,7 +145,7 @@ a.deepEqual(perfFilterRows(null,'','pnl'),[]);
 
     def test_terminal_ui_consistency_v467(self):
         self.assertIsNotNone(self.dom.find("link", href="assets/css/94-ui-consistency.css?v=ui469"))
-        self.assertEqual(self.dom.find("span", class_="terminal-ui-version").string, "UI v4.6.10")
+        self.assertEqual(self.dom.find("span", class_="terminal-ui-version").string, "UI v4.7.9")
         for name in ("perf", "aloc", "attr", "audt"):
             local_css = (ROOT / f"assets/css/99-{name}-workspace.css").read_text(encoding="utf-8")
             self.assertNotIn(".ws-overview {display:grid;gap:10px", local_css)
@@ -272,8 +272,38 @@ a.deepEqual(terminalAxis(null,1),[]);
             assert.doesNotMatch(JSON.stringify(download.data), /raw ledger|private settings|extra rows|extra detail/);
         """], check=True, capture_output=True, text=True)
 
+    def test_nav_change_polish_v479(self):
+        summary = self.dom.select_one(".terminal-overview-page")
+        hero = summary.select_one(".terminal-hero")
+        nav = summary.select_one(".nav-change-overview")
+        self.assertEqual(hero.find_next_sibling(), nav)
+        self.assertEqual(len(nav.select(".nav-change-overview-grid article")), 2)
+        panel = self.dom.find(id="perf-nav-change")
+        # Vue template contents are source markup, not the rendered DOM.
+        # Inspect the source fragment directly; browser acceptance checks actual layout.
+        fragment = self.html.split('<section id="perf-nav-change"', 1)[1].split('<div class="ws-overview perf-overview"', 1)[0]
+        nav_dom = BeautifulSoup(fragment[fragment.index(">")+1:], "html.parser")
+        grid = nav_dom.find("div", class_="nav-change-kpis")
+        self.assertIsNotNone(grid)
+        self.assertEqual(len(grid.find_all("div", class_="ws-card", recursive=False)), 4)
+        self.assertIsNotNone(nav_dom.find("div", class_="nav-change-mobile"))
+        self.assertIsNotNone(nav_dom.find("div", class_="nav-change-desktop"))
+        self.assertIsNotNone(nav_dom.find(id="nav-change-security"))
+        legacy = self.dom.find(id="perf-security-summary")
+        self.assertEqual(legacy.name, "details")
+        self.assertFalse(legacy.has_attr("open"))
+        self.assertIn("期間無帳載現金流", fragment)
+        self.assertIn("navOrderedComponents", fragment)
+        self.assertIn(".nav-change-up {color:#f87171!important}", self.css)
+        self.assertIn(".nav-change-down {color:#4ade80!important}", self.css)
+        self.assertIn("@container (max-width:720px)", self.css)
+
     def test_responsive_styles_and_accessibility(self):
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/96-terminal-redesign.css?v=readable-dashboard-2"))
+        # Cache-busting version tracks the current dashboard release.
+        links = self.dom.find_all("link", href=lambda h: bool(h and h.split("?", 1)[0] == "assets/css/96-terminal-redesign.css"))
+        self.assertEqual(len(links), 1)
+        self.assertEqual(links[0]["href"], "assets/css/96-terminal-redesign.css?v=readable-dashboard-2-nav479")
+        self.assertIn("stylesheet", links[0].get("rel", []))
         for token in (".terminal-sidebar", ".terminal-mobile-nav", ".terminal-hero",
                       "grid-template-columns:var(--workbench-sidebar) minmax(0,1fr)",
                       "@media(max-width:1023px)", ":focus-visible"):
@@ -435,7 +465,19 @@ a.deepEqual(attrFilterEvents(null,'','ALL','ALL','date'),[]);
         node = self.dom.find(id="research-quality")
         overview = node.find("div", class_="ws-overview")
         self.assertIsNotNone(overview)
-        self.assertEqual(overview.find("span", class_="ws-version").string, "UI v4.6.5a")
+        self.assertEqual(overview.find("span", class_="ws-version").string, "UI v4.9.18b")
+        for key in ("audt-closeout", "audt-aligned", "audt-strict", "audt-cash", "audt-fingerprint"):
+            self.assertIsNotNone(overview.find(id=key))
+        # Inspect the unrendered Vue template using the same tag traversal as
+        # the surrounding static assertions; CSS selection is browser-tested.
+        closeout = overview.find(id="audt-closeout")
+        compact = closeout.find("div", class_="audt-compact-kpis")
+        self.assertIsNotNone(compact, "Six-KPI container missing from AUDT closeout template")
+        self.assertEqual(len(compact.find_all("div", class_="ws-card", recursive=False)), 6)
+        self.assertTrue(overview.find(id="audt-aligned").has_attr("open"))
+        for key in ("audt-strict", "audt-cash", "audt-fingerprint"):
+            self.assertFalse(overview.find(id=key).has_attr("open"))
+        self.assertIsNotNone(overview.find(id="audt-legacy-detail"))
         self.assertIsNotNone(overview.find("div", class_="ws-snapshot-grid"))
         self.assertIsNotNone(overview.find("progress", attrs={":value": "m.n", ":max": "m.d"}))
         self.assertIsNotNone(overview.find("tr", attrs={"v-for": "g in audtFindingGroups"}))
@@ -470,7 +512,7 @@ a.equal(audtCountDelta({...reg,current:{n:null}},'n'),'—');
         subprocess.run([nodejs,"-e",script],check=True,capture_output=True,text=True)
         self.assertIsNotNone(node.find(id="audt-gate"))
         self.assertIsNotNone(node.find(id="audt-snapshots"))
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-audt-workspace.css?v=audt-v465a-ui467"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-audt-workspace.css?v=audt-ui4918-compact"))
 
     def test_risk_workspace_summary_and_research_navigation(self):
         risk = self.dom.find(id="research-risk")

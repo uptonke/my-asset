@@ -69,6 +69,38 @@ class LookthroughTests(unittest.TestCase):
         r=combined_exposure(self.ex,self.snap)
         self.assertEqual(next(x for x in r["rows"] if x["ticker"]=="NVDA")["country"],"Unknown")
 
+class HistoricalSnapshotTests(unittest.TestCase):
+    def test_archive_selection_rejects_future_observation(self):
+        from datetime import date
+        from tempfile import TemporaryDirectory
+        import json
+        from performance_holdings_archive import select_snapshots
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)/"latest";root.mkdir()
+            archive=root.parent/"archive"/"2026-12-05";archive.mkdir(parents=True)
+            old=snap("QQQ",[stock("NVDA",1.,"US67066G1040")],d="2026-12-04")
+            old.update(fetched_at="2026-12-05T01:00:00Z",source="fixture")
+            (archive/"QQQ.json").write_text(json.dumps(old))
+            newer=dict(old,as_of="2026-12-05",fetched_at="2026-12-05T02:00:00Z")
+            (archive/"QQQ.variant.json").write_text(json.dumps(newer))
+            (root/"QQQ.json").write_text(json.dumps(dict(old,as_of="2026-12-07",fetched_at="2026-12-08T00:00:00Z")))
+            chosen,audit=select_snapshots(date(2026,12,5),root)
+            self.assertEqual(chosen["QQQ"]["as_of"],"2026-12-05")
+            self.assertEqual(next(x for x in audit if x["ticker"]=="QQQ")["selection"],"ARCHIVE")
+            (archive/"QQQ.variant.json").write_text(json.dumps(dict(newer,fetched_at="2026-12-06T00:00:00Z")))
+            chosen,_=select_snapshots(date(2026,12,5),root)
+            self.assertEqual(chosen["QQQ"]["as_of"],"2026-12-04")
+    def test_direct_tw_master_and_conflict(self):
+        ex={"as_of":"2026-12-05","basis":"fixture","holdings":[dict(h("2317",.5,"taiwan_equity","TWD"),category="台股",instrument_id="2317.TW"),h("00981A",.5,"taiwan_equity","TWD")]}
+        s={"00981A":snap("00981A",[stock("2317",1.,country="Taiwan")])}
+        r=combined_exposure(ex,s)
+        self.assertEqual(r["rows"][0]["key"],"ISIN:TW0002317005")
+        self.assertAlmostEqual(r["rows"][0]["total_pct"],100)
+        self.assertEqual(r["direct_identity_audit"][0]["status"],"MASTER_MATCH_RESEARCH_ONLY")
+        s["00981A"]["holdings"][0].update(id="TW0002382009")
+        r=combined_exposure(ex,s)
+        self.assertEqual(r["unmapped"][0]["reason"],"DIRECT_EQUITY_IDENTITY_CONFLICT")
+
 class OOSTests(unittest.TestCase):
     def setUp(self):
         self.hs=[h("A",.15),h("B",.15),h("C",.15),h("D",.15),h("TW",.1,"taiwan_equity","TWD"),

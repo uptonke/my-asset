@@ -21,7 +21,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='econometrics-1.6.8-10-shadow-lifecycle-perf6-hybrid-shrink-score-overlap-1.3.7.6-7-1.4.8-9-v1-history-audits-covbeta-audit-v1-joint-prospective-perf41-perf5-storage-v133-audt47-price-closure-cash-scenario-audt498'
+ENGINE_VERSION='econometrics-1.6.8-10-shadow-lifecycle-perf6-hybrid-shrink-score-overlap-1.3.7.6-7-1.4.8-9-v1-history-audits-covbeta-audit-v1-joint-prospective-perf41-perf5-storage-v133-audt47-price-closure-cash-scenario-audt4918-nav-change-v4714-nav-custom-v476'
 
 
 def number(x):
@@ -512,17 +512,41 @@ def build(row,market=None,factor_data=None,research_prices=None):
     previous_fp=(previous.get("production_diagnostics") or {}).get("source_fingerprint")
     scope={"benchmark":(total_return if gate.get("basis")=="distribution_adjusted_comparison" else historical_brinson).get("benchmark"),"basis":gate.get("basis")}
     production={"source_fingerprint":fingerprint}
-    from performance_cutoff_audit import cutoff_audit, source_guard
+    from performance_cutoff_audit import cutoff_audit
+    from performance_cutoff_governance import cutoff_attribution, persistent_source_guard, legacy_residual_diagnostics
     try:
         actual_audit["cutoff_audit"]=cutoff_audit(nav,adjusted,categories,market,pit,actual_reconciliation,actual_audit.get("valuation_reconciliation",{}),window_pnl,close)
     except Exception as exc:
         safe_failure("CUTOFF_AUDIT_BUILD",exc)
         actual_audit["cutoff_audit"]={"version":"v4.9.5–6","status":"UNAVAILABLE","execution_permission":False,"formal_attribution_permission":False}
     try:
-        actual_audit["source_quality_guard"]=source_guard(previous,fingerprint,nav,actual_audit,actual_reconciliation,gate,historical_brinson,market,portfolio_risk)
+        actual_audit["source_quality_guard"]=persistent_source_guard(previous,fingerprint,nav,actual_audit,actual_reconciliation,gate,historical_brinson,market,portfolio_risk)
     except Exception as exc:
         safe_failure("SOURCE_GUARD_BUILD",exc)
-        actual_audit["source_quality_guard"]={"version":"v4.9.7–8","status":"UNAVAILABLE","execution_permission":False,"formal_attribution_permission":False}
+        actual_audit["source_quality_guard"]={"version":"v4.9.12","status":"UNAVAILABLE","execution_permission":False,"formal_attribution_permission":False}
+    try:
+        aligned=cutoff_attribution(nav,tx,captured,brinson,historical_brinson,total_return,shared_bmarket,actual_audit.get("valuation_reconciliation",{}),actual_audit["cutoff_audit"],gate.get("limits") or __import__("performance_quality_gate").LIMITS)
+        actual_audit["cutoff_attribution"]=aligned
+        gate["cutoff_aligned"]={k:{z:aligned[k][z] for z in ("status","eligible_intervals","screen_pass_intervals")} for k in ("price","adjusted")}
+    except Exception as exc:
+        safe_failure("CUTOFF_ATTRIBUTION_BUILD",exc)
+        actual_audit["cutoff_attribution"]={"version":"v4.9.11","status":"UNAVAILABLE","execution_permission":False,"formal_attribution_permission":False}
+    try:
+        actual_audit["legacy_residual_diagnostics"]=legacy_residual_diagnostics(nav,adjusted,categories,market,actual_reconciliation,actual_audit["cutoff_audit"],close)
+    except Exception as exc:
+        safe_failure("LEGACY_RESIDUAL_DIAGNOSTICS_BUILD",exc)
+        actual_audit["legacy_residual_diagnostics"]={"version":"v4.9.13","status":"UNAVAILABLE","execution_permission":False,"formal_attribution_permission":False}
+    from performance_audt_closeout import strict_snapshot_report, cash_settlement_report, historical_anomalies, capture_fingerprint_report, integrate_remediation
+    for key,fn in (("strict_pit_snapshot",lambda:strict_snapshot_report(nav,captured,portfolio_risk)),
+                   ("cash_settlement_reconciliation",lambda:cash_settlement_report(nav,tx,actual_reconciliation)),
+                   ("historical_nav_anomalies",lambda:historical_anomalies(nav,actual_reconciliation,pit)),
+                   ("capture_fingerprint_diagnostics",lambda:capture_fingerprint_report(row.get("history_data") or [],tx,pit))):
+        try:actual_audit[key]=fn()
+        except Exception as exc:
+            safe_failure("AUDT_CLOSEOUT_"+key.upper(),exc)
+            actual_audit[key]={"status":"UNAVAILABLE","research_only":True,"execution_permission":False,"formal_attribution_permission":False}
+    try:actual_audit["remediation"]=integrate_remediation(actual_audit)
+    except Exception as exc:safe_failure("AUDT_REMEDIATION_INTEGRATION",exc)
     for key,fn in (("nav_gap",lambda:endpoint_diagnostics(nav,adjusted,market,captured,decision.get("nav_bridge",{}))),
                    ("fund_execution",lambda:fund_diagnostics(decision.get("trading",{}),market)),
                    ("fund_execution_gate",lambda:fund_execution_gate(decision.get("trading",{}),market,categories,tx,max(nav))),
@@ -553,7 +577,10 @@ def build(row,market=None,factor_data=None,research_prices=None):
     except Exception as exc:
         safe_failure("ECONOMETRICS_BUILD",exc)
         econometrics={"version":"1.5.20","status":"DIAGNOSTIC_FAILED","reason":str(exc)[:180],"research_only":True,"execution_permission":False,"trade_signal_enabled":False,"production_optimizer_enabled":False,"official_expected_returns_enabled":False,"model_promotion_enabled":False}
-    return clean_json({"version":"v1.0","engine_version":ENGINE_VERSION,"financial_econometrics":econometrics,"production_diagnostics":production,"decision_attribution":decision,"portfolio_policy_monitoring":policy_monitoring,"benchmark_governance":benchmark_governance,"active_risk_attribution":active_risk,"actual_portfolio_reconciliation":actual_reconciliation,"actual_portfolio_audit":actual_audit,"quality":quality,"point_in_time":pit,"brinson":brinson,"historical_brinson":historical_brinson,"total_return_attribution":total_return,"attribution_quality_gate":gate,"quality_diagnostics":qdiag,"cashflow_attribution":cashflow,"factor_risk_budget":risk_budget,"regime_factor_research":risk_research,"portfolio_risk":portfolio_risk,"currency_pnl_attribution":fx_pnl,"generated_at":datetime.now(timezone.utc).isoformat(),
+    from performance_nav_change import build_nav_change
+    try:nav_change=build_nav_change(nav,tx,adjusted,categories,market,pnl,window_pnl)
+    except Exception:nav_change={"version":"v4.7.6","status":"UNAVAILABLE","execution_permission":False,"formal_attribution_permission":False}
+    return clean_json({"version":"v1.0","engine_version":ENGINE_VERSION,"nav_change_attribution":nav_change,"financial_econometrics":econometrics,"production_diagnostics":production,"decision_attribution":decision,"portfolio_policy_monitoring":policy_monitoring,"benchmark_governance":benchmark_governance,"active_risk_attribution":active_risk,"actual_portfolio_reconciliation":actual_reconciliation,"actual_portfolio_audit":actual_audit,"quality":quality,"point_in_time":pit,"brinson":brinson,"historical_brinson":historical_brinson,"total_return_attribution":total_return,"attribution_quality_gate":gate,"quality_diagnostics":qdiag,"cashflow_attribution":cashflow,"factor_risk_budget":risk_budget,"regime_factor_research":risk_research,"portfolio_risk":portfolio_risk,"currency_pnl_attribution":fx_pnl,"generated_at":datetime.now(timezone.utc).isoformat(),
         "nav_as_of":str(list(nav)[-1].date()),"ledger_count":len(tx),"history_count":len(nav),
         "pnl":pnl,"factor":factor,"rolling_factor":rolling,"execution_permission":False,
         "notes":["NAV and external flows are recorded data; per-asset P&L is reconstructed, not broker-certified.",
@@ -668,7 +695,7 @@ _READBACK_SECTIONS=frozenset(("version","engine_version","financial_econometrics
     "benchmark_governance","active_risk_attribution","actual_portfolio_reconciliation",
     "actual_portfolio_audit","quality","point_in_time","brinson","historical_brinson",
     "total_return_attribution","attribution_quality_gate","quality_diagnostics",
-    "cashflow_attribution","factor_risk_budget","regime_factor_research",
+    "cashflow_attribution","factor_risk_budget","regime_factor_research","nav_change_attribution",
     "portfolio_risk","currency_pnl_attribution","generated_at","nav_as_of",
     "ledger_count","history_count","pnl","factor","rolling_factor","execution_permission","notes"))
 

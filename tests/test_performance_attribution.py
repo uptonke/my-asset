@@ -544,4 +544,64 @@ class ChunkedReportStorageTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):finalize_chunked_report(client,"portfolio_db",1,row,summary)
         self.assertEqual(client.rpc.call_count,2)
 
+class NavChangeTests(unittest.TestCase):
+    def setUp(self):
+        self.a,self.b,self.c=pd.to_datetime(["2026-11-07","2026-11-28","2026-12-05"])
+        self.nav={self.a:5000.,self.b:5000.,self.c:6200.}
+        self.tx=[{"date":self.b,"ticker":"X","qty":10.,"flow":-3000.,"type":"buy"},
+                 {"date":self.c,"ticker":"","qty":0.,"flow":1000.,"type":"deposit"},
+                 {"date":self.c,"ticker":"","qty":0.,"flow":-20.,"type":"expense","cashflow_detail":{"kind":"fee"}}]
+        self.market={"assets":{"X":{"price":pd.Series([10.,11.],index=[self.b,self.c]),"foreign":True,
+                     "splits":[],"bucket":"global_equity","source":"test"}},
+                     "fx":pd.Series([30.,31.],index=[self.b,self.c])}
+    def run_report(self):
+        from performance_nav_change import build_nav_change
+        return build_nav_change(self.nav,self.tx,self.tx,{"X":"US"},self.market,{},window_pnl)
+    def test_period_and_money_identity(self):
+        w=self.run_report()["windows"]; r=w["1W"]
+        self.assertEqual(r["start"],"2026-11-28")
+        self.assertEqual(w["1M"]["status"],"UNAVAILABLE")
+        self.assertEqual(w["1D"]["status"],"UNAVAILABLE")
+        self.assertEqual(w["YTD"]["status"],"UNAVAILABLE")
+        self.assertAlmostEqual(r["nav_change_twd"],1200.)
+        self.assertAlmostEqual(r["actual_pnl_twd"],200.)
+        self.assertAlmostEqual(r["components_twd"]["net_external_flow_twd"],1000.)
+        self.assertAlmostEqual(r["components_twd"]["price_twd"],300.)
+        self.assertAlmostEqual(r["components_twd"]["fx_twd"],100.)
+        self.assertAlmostEqual(r["components_twd"]["interaction_twd"],10.)
+        self.assertAlmostEqual(r["components_twd"]["unexplained_twd"],-190.)
+        self.assertAlmostEqual(sum(r["components_twd"].values()),1200.)
+        self.assertEqual(r["other_cashflow_twd"]["fee"],-20.)
+        self.assertEqual(r["status"],"PARTIAL")
+    def test_missing_marks_not_zero_pnl(self):
+        self.market["assets"]={}
+        r=self.run_report()["windows"]["LATEST"]
+        self.assertEqual(r["status"],"PARTIAL")
+        self.assertEqual(len(r["missing"]),1)
+        self.assertEqual(r["security_rows"],[])
+        self.assertAlmostEqual(r["components_twd"]["unexplained_twd"],220.)
+    def test_calendar_target_and_actual_dates(self):
+        self.nav[pd.Timestamp("2026-11-04")]=4900.
+        r=self.run_report()["windows"]["1M"]
+        self.assertEqual(r["target_start"],"2026-11-05")
+        self.assertEqual(r["start"],"2026-11-04")
+        self.assertEqual(r["start_lag_days"],1)
+    def test_custom_adjacent_observed_intervals(self):
+        report=self.run_report()
+        self.assertEqual(report["custom_basis"],"ADJACENT_OBSERVED_MONEY_SUM")
+        intervals=report["custom_intervals"]
+        self.assertEqual([(r["start"],r["end"]) for r in intervals],
+                         [("2026-11-07","2026-11-28"),("2026-11-28","2026-12-05")])
+        self.assertTrue(all(r["status"]!="UNAVAILABLE" for r in intervals))
+        self.assertAlmostEqual(sum(r["nav_change_twd"] for r in intervals),1200.)
+        self.assertTrue(all(abs(sum(r["components_twd"].values())-r["nav_change_twd"])<.02 for r in intervals))
+
+    def test_invalid_identity_rejected(self):
+        from performance_nav_change import summarize
+        from performance_cashflow import interval
+        p=window_pnl(self.nav,self.tx,{"X":"US"},self.market,self.b,self.c)
+        c=interval(self.nav,self.tx,{"X":"US"},p)
+        p["rows"][0]["price_twd"]+=1.
+        with self.assertRaises(ValueError):summarize(p,c)
+
 if __name__=="__main__":unittest.main()

@@ -9,6 +9,9 @@ fs.mkdirSync(out,{recursive:true});
 const deps=path.join(process.env.UI_DEPS,'node_modules');
 const hasEcon=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-econometrics"');
 if(!process.env.UI_ROOT)assert.ok(hasEcon,'Candidate must contain ECON workspace');
+const hasCloseout=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="audt-closeout"');
+const hasCompactAudit=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('audt-compact-kpis');
+const hasNavPolish=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('class="nav-change-mobile"');
 const origin='http://localhost:4173';
 const report={version:'v1.0',financial_econometrics:{version:'1.6.10',storage:'SPLIT_V1',report_id:'synthetic-econ',status:'RESEARCH_ONLY'},nav_as_of:'2026-01-10',generated_at:'2026-01-10T12:30:00Z',
  pnl:{'1W':{status:'RESEARCH_ONLY',start:'2026-01-03',end:'2026-01-10',dietz_return_pct:2.5,actual_pnl_twd:250,external_flow_twd:0,unexplained_twd:0,rows:[]},'1M':{status:'RESEARCH_ONLY',dietz_return_pct:-1.25,actual_pnl_twd:-125,rows:[]}},
@@ -16,6 +19,14 @@ const report={version:'v1.0',financial_econometrics:{version:'1.6.10',storage:'S
  decision_attribution:{nav_bridge:{status:'RESEARCH_ONLY',approved:{status:'INCOMPLETE_SPLIT',complete_weeks:0,original_bf_weeks:0},illustrative:{status:'RESEARCH_ONLY',complete_weeks:30,original_bf_weeks:30,risk:{tracking_error_annual_pct:10,contributions:[{effect:'bridge_endpoint_gap',tracking_error_contribution_pp:2,share_of_tracking_error_pct:20}]}}}},
  point_in_time:{valid_count:1,adjacent_pair_count:0,windows:{},snapshots:[{date:'2026-01-10',status:'CAPTURED'},{date:'2025-12-27',status:'LEGACY'},{date:'2025-12-20',status:'INVALID'}]},
  attribution_quality_gate:{status:'RESEARCH_ONLY',screen_pass_intervals:2,eligible_intervals:4,expected_intervals:5,periods:[],reasons:[]}};
+if(hasCloseout)report.actual_portfolio_audit={status:'REVIEW_REQUIRED',findings:[],remediation:{version:'v4.9.18',status:'REVIEW_REQUIRED',nav_as_of:'2026-01-10',open_by_priority:{P0:1,P1:0},verified_checks:[],cases:[{priority:'P0',scope:'CAPTURE',route:'SOURCE',resolution_state:'OPEN',action:'核對',retest:'複驗',evidence:{},additional_research_evidence:{fingerprint_checks:{ledger_fingerprint:'FAIL'}}}],closeout:{status:'RESEARCH_CLOSEOUT_ONLY',legacy_open_count:1,waiting_sample_count:0,research_reconciled_count:0,fingerprint_review_count:1}},source_quality_guard:{status:'NO_DETECTED_REGRESSION',absolute_coverage:{price_benchmark_pct:90,complete_pnl_pct:100},absolute_limits:{min_price_benchmark_coverage_pct:90},alerts:[],regressions:[]},strict_pit_snapshot:{status:'OBSERVATION_TIME_SCREEN_PASS',strict_unmapped_pct:0.9,retrospective_unmapped_pct:0.9,mapped_equity_pct:70,non_equity_pct:29.1,captured_at:'2026-01-10T10:41:00Z',strict_snapshot_selection:[{ticker:'QQQ',held:true,as_of:'2026-01-09',fetched_at:'2026-01-09T21:32:00Z',retrospective_after_capture:true}]},cutoff_audit:{validated_pair_pnl:[{start:'2026-01-03',end:'2026-01-10',baseline_residual_twd:2674.17,aligned_residual_twd:-0.09,materiality_twd:500,material:false,pnl:{rows:[]}}]},cutoff_attribution:{price:{eligible_intervals:1,screen_pass_intervals:1,periods:[]},adjusted:{status:'WAITING_POLICY_EFFECTIVE_HISTORY',eligible_intervals:0}},historical_nav_anomalies:{flagged_count:1,sample_count:3,rows:[{date:'2025-12-27',gap_twd:25000,gap_pct:4.1,robust_z:7.8,flags:['ROBUST_GAP_OUTLIER']}]},capture_fingerprint_diagnostics:{rows:[{date:'2025-12-20',status:'REVIEW_REQUIRED',original_status:'INVALID',checks:{ledger_fingerprint:'FAIL',cash_match:'PASS'}}]}};
+// Same synthetic NAV fixture for base and candidate; never use private amounts.
+const navFixture={status:'PARTIAL',start:'2026-01-03',end:'2026-01-10',target_start:'2026-01-03',start_lag_days:0,
+ start_nav_twd:10000,end_nav_twd:9750,nav_change_twd:-250,actual_pnl_twd:-250,dietz_return_pct:-2.5,
+ components_twd:{unexplained_twd:25,fx_twd:1.25,price_twd:-276.20,interaction_twd:-0.05,net_external_flow_twd:0,execution_vs_close_twd:0,unallocated_asset_pnl_twd:0,recorded_other_cashflow_twd:0},
+ security_rows:[{ticker:'TEST',bucket:'cash',pnl_twd:-275,status:'DECOMPOSED',price_twd:-276.20,fx_twd:1.25,interaction_twd:-0.05,execution_vs_close_twd:0}],
+ bucket_pnl_twd:{cash:-275},cashflow_totals_twd:{},missing:[],identity_error_twd:0,residual_materiality_twd:10};
+report.nav_change_attribution={version:'v4.7.6',status:'PARTIAL',windows:{'1W':navFixture},custom_basis:'ADJACENT_OBSERVED_MONEY_SUM',custom_intervals:[navFixture]};
 const seed={ledger_data:[],history_data:[],stock_meta:{},settings:{exchangeRate:32.5,liquidityBufferRatio:0,sheetUrl:''},performance_attribution:report};
 const vendor=[
  ['vue@3/','vue/dist/vue.global.prod.js'],['npm/chart.js','chart.js/dist/chart.umd.js'],
@@ -56,7 +67,9 @@ try{
   await page.goto(origin);
   await page.locator('#terminal-fx').waitFor({state:'visible'});
   await page.getByText('系統初始化中（Supabase 同步中）...',{exact:true}).waitFor({state:'hidden'});
-  assert.match(await page.locator('.terminal-ui-version').innerText(),/^UI v4\.6\./);
+  const uiVersion=await page.locator('.terminal-ui-version').innerText();
+  if(hasNavPolish)assert.equal(uiVersion,'UI v4.7.9');
+  else assert.match(uiVersion,/^UI v4\.6\./);
   const nav=[['summary','#portfolio-overview','PORT'],['performance','#research-performance','PERF'],['risk-attribution','#research-risk','RISK'],['allocation-policy','#research-allocation','ALOC'],['decision-attribution','#research-decision','ATTR'],['governance','#research-quality','AUDT']];
   async function selectTab(tab,code){
    if(label==='mobile'){await page.locator('#terminal-mobile-view').selectOption(tab);assert.equal(await page.locator('#terminal-mobile-view').inputValue(),tab);}
@@ -71,7 +84,20 @@ try{
    await selectTab(tab,code);
    await page.locator(selector).waitFor({state:'visible'});
    await page.evaluate(()=>window.scrollTo(0,0));
-   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),label+' '+code+' document overflow');
+   const overflow=await page.evaluate(()=>{
+     const w=window.innerWidth,scrollWidth=document.documentElement.scrollWidth;
+     if(scrollWidth<=w+2)return null;
+     return {width:w,scrollWidth,offenders:[...document.querySelectorAll('#app *')].filter(el=>{
+       if(el.closest('.ws-scroll,.overflow-x-auto,.research-table-scroll') && !el.matches('.ws-scroll,.overflow-x-auto,.research-table-scroll'))return false;
+       const r=el.getBoundingClientRect();return r.width>0&&r.right>w+2;
+     }).slice(0,12).map(el=>({tag:el.tagName,id:el.id,className:String(el.className).slice(0,130),right:Math.round(el.getBoundingClientRect().right)}))};
+   });
+   assert.equal(overflow,null,label+' '+code+' document overflow '+JSON.stringify(overflow));
+   if(code==='PORT'&&hasNavPolish){
+    const card=page.locator('.nav-change-overview');
+    assert.equal(await card.evaluate(el=>el.previousElementSibling?.matches('.terminal-hero')),true);
+    assert.match(await card.innerText(),/−250/);
+   }
    if(code==='PERF'){
     const period=page.locator('#perf-pnl-period');
     assert.equal(await period.inputValue(),'1W');
@@ -80,6 +106,26 @@ try{
     assert.match(await page.locator('.perf-kpis').innerText(),/-1\.25%/);
     assert.match(await page.locator('.perf-kpis').innerText(),/125/);
     await period.selectOption('1W');
+    if(hasNavPolish){
+      const panel=page.locator('#perf-nav-change');
+      await panel.locator('.nav-change-kpis').waitFor({state:'visible'});
+      const chart=panel.locator(label==='mobile'?'.nav-change-mobile':'.nav-change-desktop');
+      await chart.waitFor({state:'visible'});
+      assert.equal(await panel.locator('.nav-change-kpis > .ws-card').count(),4);
+      assert.equal(await panel.locator('.nav-change-kpis').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),label==='mobile'?2:4);
+      assert.equal(await panel.locator(label==='mobile'?'.nav-change-desktop':'.nav-change-mobile').isVisible(),false);
+      assert.match(await panel.innerText(),/−0\.05/);
+      assert.match(await panel.innerText(),/現金類資產/);
+      assert.match(await panel.innerText(),/期間無帳載現金流/);
+      assert.equal(await panel.locator('.nav-change-kpis .nav-change-down').count(),2);
+      assert.equal(await page.locator('#perf-security-summary[open]').count(),0);
+      await panel.locator('#nav-change-period').selectOption('CUSTOM');
+      assert.equal(await panel.locator('#nav-change-start').inputValue(),'2026-01-03');
+      assert.equal(await panel.locator('#nav-change-end').inputValue(),'2026-01-10');
+      assert.match(await panel.locator('.nav-change-kpis').innerText(),/−250/);
+      await panel.locator('#nav-change-period').selectOption('1W');
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'NAV attribution overflow with data');
+    }
    }
    if(code==='ALOC'){
     const row=page.locator('.aloc-comparison tbody tr').first();
@@ -91,12 +137,45 @@ try{
     assert.match(await page.locator('.attr-bridge-lanes').innerText(),/2\.000/);
    }
    if(code==='AUDT'){
+    if(hasCompactAudit){
+      assert.equal(await page.locator('.audt-compact-kpis > .ws-card').count(),6);
+      assert.equal(await page.locator('#research-quality .ws-overview > .audt-kpis').count(),0);
+      assert.equal(await page.locator('.audt-compact-kpis').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),label==='mobile'?2:3);
+      assert.equal(await page.locator('#audt-aligned[open]').count(),1);
+      for(const id of ['audt-strict','audt-cash','audt-fingerprint','audt-legacy-detail','audt-remediation'])assert.equal(await page.locator('#'+id+'[open]').count(),0);
+      assert.ok(await page.locator('#audt-aligned').evaluate(el=>!!(el.compareDocumentPosition(document.getElementById('audt-legacy-detail'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+      await page.locator('#audt-closeout button').filter({hasText:'原始稽核'}).click();
+      assert.equal(await page.locator('#audt-legacy-detail[open]').count(),1);
+    }
     assert.equal(await page.locator('.audt-month h5').first().innerText(),'2026-01 · 1 筆');
     await page.locator('#audt-snapshot-filter').selectOption('INVALID');
     assert.equal(await page.locator('.audt-month .ws-snapshot').count(),1);
     await page.locator('.audt-month .ws-snapshot summary').click();
     assert.equal(await page.locator('.audt-month .ws-snapshot[open]').count(),1);
     await page.locator('#audt-snapshot-filter').selectOption('ALL');
+    if(hasCloseout){
+      assert.match(await page.locator('#audt-closeout').innerText(),/RESEARCH_CLOSEOUT_ONLY/);
+      if(hasCompactAudit){
+        await page.locator('#audt-closeout button').filter({hasText:'ETF 時間核對'}).click();
+        await page.locator('#audt-closeout button').filter({hasText:'快照指紋'}).click();
+        await page.locator('#audt-closeout button').filter({hasText:'待辦案件'}).click();
+      }
+      assert.match(await page.locator('#audt-strict').innerText(),/0\.90%/);
+      assert.match(await page.locator('#audt-strict').innerText(),/較晚取得/);
+      assert.match(await page.locator('#audt-aligned').innerText(),/-0\.09/);
+      assert.match(await page.locator('#audt-aligned').innerText(),/\+2,674\.17/);
+      assert.match(await page.locator('#audt-fingerprint').innerText(),/帳本指紋[\s\S]*FAIL/);
+      assert.match(await page.locator('#audt-remediation').innerText(),/尚待處理/);
+      await page.locator('#audt-closeout button').filter({hasText:'快照指紋'}).click();
+      assert.equal(await page.locator('#audt-fingerprint[open]').count(),1);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'AUDT closeout overflow');
+      await page.locator('#audt-remediation .audt-evidence').first().locator('..').locator('summary').click();
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'AUDT expanded evidence overflow');
+      if(hasCompactAudit){
+        for(const id of ['audt-strict','audt-fingerprint','audt-remediation','audt-legacy-detail'])await page.locator('#'+id+' > summary').click();
+      }
+      await page.evaluate(()=>window.scrollTo(0,0));
+    }
    }
    await page.evaluate(()=>document.fonts.ready);
    await page.screenshot({path:path.join(out,label+'-'+code+'.png'),animations:'disabled'});
