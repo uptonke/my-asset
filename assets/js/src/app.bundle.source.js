@@ -100,10 +100,11 @@ async function croVerifySave({write,read,lines,stamp,signal,ms=15000}){
     catch(_){throw new CroError('SAVE_UNCONFIRMED');}
     if(verified?.error||!croRowMatches(verified?.data,lines,stamp))throw new CroError('SAVE_UNCONFIRMED');
 }
+function croCanonical(x){return Array.isArray(x)?x.map(croCanonical):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,croCanonical(x[k])])):x;}
+function croIdentity(x){return JSON.stringify(croCanonical(x));}
+function croSameStamp(a,b){return typeof a==='string'&&typeof b==='string'&&Number.isFinite(Date.parse(a))&&Date.parse(a)===Date.parse(b);}
 function croArchiveMatches(row,archive,lines,stamp){
- const canonical=x=>Array.isArray(x)?x.map(canonical):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
- const equal=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
- return !!row&&Date.parse(row.client_generated_at)===Date.parse(stamp)&&Number.isFinite(Date.parse(row.recorded_at))&&equal(row.snapshot,archive)&&equal(row.lines,lines);
+ return !!row&&croSameStamp(row.client_generated_at,stamp)&&Number.isFinite(Date.parse(row.recorded_at))&&croIdentity(row.snapshot)===croIdentity(archive)&&croIdentity(row.lines)===croIdentity(lines);
 }
 function croSafeMessage(code){
     return ({
@@ -686,12 +687,12 @@ createApp({
         const agentAuditSuggestions=computed(()=>(croAuditData.value?.decisions||[]).map(d=>({key:d.key,recorded_at:d.recorded_at,candidates:(d.candidates||[]).filter(c=>c.unique&&!c.linked)})).filter(d=>d.candidates.length));
         const agentDraftCurrent=computed(()=>{
             const d=agentResearchDraft.value,x=croGeneratedSnapshot.value;
-            return !!(d&&x&&JSON.stringify(x.lines)===JSON.stringify(croInsight.value)&&JSON.stringify(x.snapshot)===d.snapshotIdentity);
+            return !!(d&&x&&croSameStamp(x.client_generated_at,d.stamp)&&croIdentity(x.lines)===croIdentity(croInsight.value)&&croIdentity(x.snapshot)===d.snapshotIdentity&&croIdentity(x.lines)===d.linesIdentity);
         });
         const agentDraftDecision=computed(()=>{
             const d=agentResearchDraft.value;
             if(!agentDraftCurrent.value||!d.archived)return null;
-            const rows=croDecisionRows.value.filter(r=>r.review_id===d.stamp);
+            const rows=croDecisionRows.value.filter(r=>croSameStamp(r.review_id,d.stamp));
             return rows.length===1?rows[0]:null;
         });
         const agentSections=[{id:'review',label:'量化解讀與歷史審查'},{id:'decisions',label:'人工決策'},{id:'outcomes',label:'執行核對'},{id:'counterfactual',label:'反事實情境'}];
@@ -715,7 +716,9 @@ createApp({
                 if(current.error||current.data?.session?.user?.id!==uid||!isLoggedIn.value)throw new Error('AUTH');
                 if(result.error){croReviewHistoryStatus.value=result.error.code==='PGRST205'||result.error.code==='42P01'?'尚未安裝 CRO History SQL migration。':'歷史讀取失敗，未顯示未核證資料。';return;}
                 croReviewHistory.value=Array.isArray(result.data)?result.data:[];
-                const match=croReviewHistory.value.find(row=>JSON.stringify(row.lines)===JSON.stringify(croInsight.value));if(match)croGeneratedSnapshot.value=match;
+                const prior=croGeneratedSnapshot.value;
+                const matches=croReviewHistory.value.filter(row=>prior?.client_generated_at?croSameStamp(row.client_generated_at,prior.client_generated_at)&&croIdentity(row.lines)===croIdentity(croInsight.value)&&croIdentity(row.snapshot)===croIdentity(prior.snapshot):croIdentity(row.lines)===croIdentity(croInsight.value));
+                if(matches.length===1)croGeneratedSnapshot.value=matches[0];
                 croReviewHistoryStatus.value=croReviewHistory.value.length?'已讀取最近 '+croReviewHistory.value.length+' 筆（最多 50 筆）。':'無已保存歷史；不回填未保存快照。';
             }catch(_){croReviewHistoryStatus.value='歷史讀取未核證。';}
             finally{croReviewHistoryBusy.value=false;}
@@ -1151,19 +1154,23 @@ createApp({
                 if(!isLoggedIn.value)return;
                 await croCfSyncAll();
                 if(!isLoggedIn.value)return;
-                const verified=result.archived&&croReviewHistory.value.some(r=>r.client_generated_at===result.stamp&&JSON.stringify(r.snapshot)===JSON.stringify(result.archive));
+                const matches=result.archived?croReviewHistory.value.filter(r=>croArchiveMatches(r,result.archive,result.lines,result.stamp)):[];
+                const verified=matches.length===1;
                 const x=croGeneratedSnapshot.value;
-                if(!x||JSON.stringify(x.snapshot)!==JSON.stringify(result.archive)||JSON.stringify(x.lines)!==JSON.stringify(croInsight.value)){agentResearchStatus.value='來源已變更，未保留草稿。';return;}
-                agentResearchDraft.value={stamp:result.stamp,archived:verified,snapshotIdentity:JSON.stringify(result.archive),nav:result.archive.context?.nav_as_of||'—',focus:result.archive.focus_ids,decision:result.proposal.decision_draft,scenario:result.proposal.scenario_draft,mode:result.mode,model:result.model,calls:result.calls,cost:result.estimatedCost};
+                if(!x||!croSameStamp(x.client_generated_at,result.stamp)||croIdentity(x.snapshot)!==croIdentity(result.archive)||croIdentity(x.lines)!==croIdentity(result.lines)||croIdentity(croInsight.value)!==croIdentity(result.lines)){agentResearchStatus.value='來源已變更，未保留草稿。';return;}
+                if(verified)croGeneratedSnapshot.value=matches[0];
+                agentResearchDraft.value={stamp:verified?matches[0].client_generated_at:result.stamp,archived:verified,snapshotIdentity:croIdentity(result.archive),linesIdentity:croIdentity(result.lines),nav:result.archive.context?.nav_as_of||'—',focus:result.archive.focus_ids,decision:result.proposal.decision_draft,scenario:result.proposal.scenario_draft,mode:result.mode,model:result.model,calls:result.calls,cost:result.estimatedCost};
                 agentResearchStatus.value=verified?'已生成研究摘要並刷新既有紀錄；待人工確認草稿。':'已生成摘要；歷史來源未核證，禁止套用決策草稿。';
             }catch(_){agentResearchStatus.value='整合研究未完成；請核對各區讀取狀態，不要直接重試保存。';}
             finally{agentResearchBusy.value=false;}
         }
         function prepareAgentDecision(){
             const d=agentResearchDraft.value;
-            if(!agentDraftCurrent.value||!d.archived||!isLoggedIn.value||croDecisionBusy.value||agentResearchBusy.value||!croReviewHistory.value.some(r=>r.client_generated_at===d.stamp))return;
+            if(!agentDraftCurrent.value||!d.archived||!isLoggedIn.value||croDecisionBusy.value||agentResearchBusy.value)return;
+            const matches=croReviewHistory.value.filter(r=>croSameStamp(r.client_generated_at,d.stamp)&&croIdentity(r.snapshot)===d.snapshotIdentity&&croIdentity(r.lines)===d.linesIdentity);
+            if(matches.length!==1)return;
             if((croDecisionKey.value||croDecisionType.value||croDecisionNote.value)&&!window.confirm('以整合研究草稿取代未保存的人工決策表單？'))return;
-            croDecisionKey.value=d.stamp;croDecisionType.value=d.decision;
+            croDecisionKey.value=matches[0].client_generated_at;croDecisionType.value=d.decision;
             croDecisionNote.value='研究草稿（'+(d.mode==='AI'?'Gemini 選擇':'規則預設')+'，須人工確認）：優先證據 '+d.focus.join('、')+'。此非已執行決策。';
             agentSection.value='decisions';
         }
@@ -1270,10 +1277,10 @@ ${JSON.stringify(croCompact(candidates))}
                 if(controller.signal.aborted||!isLoggedIn.value||performanceAttribution.value!==reportRef||JSON.stringify(buildCroPayload())!==fingerprint||JSON.stringify(currentCroContext(generatedAt))!==contextFingerprint)
                     throw new CroError('SAVE_UNCONFIRMED');
                 croInsight.value=parsedInsight;
-                croGeneratedSnapshot.value={lines:parsedInsight,snapshot:archive};
+                croGeneratedSnapshot.value={client_generated_at:stamp,lines:parsedInsight,snapshot:archive};
                 croStatus.value='證據選擇驗證通過，已產生程式化解讀並核對雲端儲存（僅供審查）。'+(archived?' 歷史快照已同步保存並獨立讀回核對。':' 未安裝歷史 RPC；僅保存最新報告。');
                 console.info('CRO analysis model:',result?.model||'RULE',result?.usage||{});
-                if(unified)return {stamp,archived,archive,proposal,mode,model:result?.model||'RULE',calls:telemetry.calls,estimatedCost:telemetry.runCost};
+                if(unified)return {stamp,archived,archive,lines:parsedInsight,proposal,mode,model:result?.model||'RULE',calls:telemetry.calls,estimatedCost:telemetry.runCost};
             }catch(error){
                 // Never print provider error bodies, prompts, credentials or private output.
                 croStatus.value=croSafeMessage(error instanceof CroError?error.code:'INTERNAL');
