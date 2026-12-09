@@ -13,6 +13,11 @@ import requests
 from supabase import create_client
 
 try:
+    from scripts.cro_risk_receipts_v183 import digest, make_receipt, xray_core, tail_core, market_inputs
+except ModuleNotFoundError:
+    from cro_risk_receipts_v183 import digest, make_receipt, xray_core, tail_core, market_inputs
+
+try:
     from scripts.tail_inference import compute_tail_bootstrap_ci
 except ModuleNotFoundError:
     from tail_inference import compute_tail_bootstrap_ci
@@ -186,6 +191,9 @@ def _build_weekly_series(weights: Dict[str, float], benchmark: str) -> Tuple[pd.
         "missing_price_tickers": sorted(set(weights) - set(available_weights)),
         "price_errors": failures,
         "return_price_basis": "yahoo_adjusted_close_with_raw_close_fallback",
+        "cro_market_inputs": market_inputs(prices),
+        "sample_start": aligned.index[0].isoformat(),
+        "sample_end": aligned.index[-1].isoformat(),
     }
     return aligned["port"], aligned["bench"], diagnostics
 
@@ -284,6 +292,7 @@ def update_tail_meta(row: Dict[str, Any]) -> Dict[str, Any]:
         "xray_weight_coverage_pct": round(xray_coverage_pct, 4),
         **diagnostics,
     }
+    current_tail["cro_empirical_receipt"] = make_receipt("EMPIRICAL_TAIL", tail_core(current_tail), xray_sha256=digest(xray_core(chaos_meta.get("xray_meta") or {})))
     chaos_meta["tail_meta"] = current_tail
     return chaos_meta
 

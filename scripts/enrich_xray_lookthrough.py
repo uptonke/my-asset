@@ -366,6 +366,11 @@ def build_lookthrough(
     }
 
 
+try:
+    from scripts.cro_risk_receipts_v183 import digest, make_receipt, xray_core
+except ModuleNotFoundError:
+    from cro_risk_receipts_v183 import digest, make_receipt, xray_core
+
 def enrich_row(row: Mapping[str, Any], holdings_dir: Path = DEFAULT_HOLDINGS_DIR) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     chaos_meta = dict(row.get("chaos_meta") or {}) if isinstance(row.get("chaos_meta"), Mapping) else {}
     xray_meta = dict(chaos_meta.get("xray_meta") or {}) if isinstance(chaos_meta.get("xray_meta"), Mapping) else {}
@@ -377,6 +382,7 @@ def enrich_row(row: Mapping[str, Any], holdings_dir: Path = DEFAULT_HOLDINGS_DIR
         summary=aux.get("summary") or {},
         errors=aux.get("errors") or {},
     )
+    lookthrough["cro_receipt"] = make_receipt("ETF_LOOKTHROUGH", lookthrough, xray_sha256=digest(xray_core(xray_meta)), snapshot_sha256={f:digest(snapshots[f]) for f in lookthrough.get("loaded_funds",[]) if f in snapshots})
     xray_meta["lookthrough_overlap"] = lookthrough
     chaos_meta["xray_meta"] = xray_meta
     return chaos_meta, lookthrough

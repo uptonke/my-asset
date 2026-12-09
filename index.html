@@ -9029,6 +9029,14 @@
                             <div v-if="shadowData" class="mt-2">
                                 <p class="text-sm text-white">研究 {{ shadowData.runs.length }}｜情境 {{ shadowData.scenarios.length }}｜封存結果 {{ shadowData.outcomes.length }}（含不可用）</p>
                                 <div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr><th>NAV</th><th>模型</th><th>狀態</th><th>研究情境</th></tr></thead><tbody><tr v-for="r in shadowData.runs" :key="r.run_id"><td class="p-2">{{ r.nav_date }}</td><td>{{ r.model }}</td><td>{{ r.status }} · {{ r.reason||'—' }}</td><td>{{ r.selection?.scenario_draft||'—' }}</td></tr></tbody></table></div>
+                                <details v-for="r in shadowData.runs" :key="'evidence-'+r.run_id" class="rounded border border-white/10 p-2 mt-2">
+                                    <summary class="text-xs text-gray-300 cursor-pointer">{{ r.nav_date }} · 證據來源及 RULE／Gemini 排序</summary>
+                                    <p class="text-xs mt-2">Context {{ r.context_version||'舊版／未提供' }} · {{ r.ranking_version||'未提供' }}</p>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2"><div><p class="text-xs text-gray-400">規則排序</p><p class="text-xs break-words">{{ (r.rule_focus_ids||[]).join(' → ')||'未保存' }}</p></div><div><p class="text-xs text-gray-400">Gemini 排序</p><p class="text-xs break-words">{{ (r.selection?.focus_ids||[]).join(' → ')||'未保存' }}</p></div></div>
+                                    <p v-if="r.rule_focus_ids?.length&&r.selection?.focus_ids?.length" class="text-xs text-gray-400 mt-1">同證據 {{ r.rule_focus_ids.filter(id=>r.selection.focus_ids.includes(id)).length }}/{{ r.rule_focus_ids.length }}；一致度非正確率</p>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-1 mt-2"><div v-for="(status,key) in r.coverage" :key="key" class="text-xs break-all"><span class="text-gray-300">{{ key }}</span> · <span class="text-gray-400">{{ status }}</span></div></div>
+                                    <p class="text-xs text-gray-400 mt-2">來源收據不等於供應商歷史 PIT 核證；未綁定來源不參與排序。舊版紀錄不回填。</p>
+                                </details>
                                 <p class="text-xs text-gray-400 mt-2">4／13 週結果需期末後 8 天封存窗口；缺少核證期初或市場 vintage 時為不可用。</p>
                                 <div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr><th>起點</th><th>週數</th><th>狀態</th><th>替代減基準 pp</th></tr></thead><tbody><tr v-for="r in shadowData.outcomes" :key="r.run_id+'|'+r.horizon_weeks"><td class="p-2">{{ r.result.anchor_date||'—' }}</td><td>{{ r.horizon_weeks }}</td><td>{{ r.result.status }} {{ r.result.reason||'' }}</td><td>{{ r.result.incremental_return_pp==null?'—':r.result.incremental_return_pp.toFixed(2) }}</td></tr></tbody></table></div>
                                 <p class="text-xs text-gray-400 mt-2">AI／人工反事實：僅比較相同期間、基準、成本政策及封存資料的假設情境；不是人類真實交易績效，也不是獨立樣本。</p>

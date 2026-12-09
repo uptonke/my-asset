@@ -486,4 +486,231 @@ function makeDietz(ledger){const transactions={value:ledger};
         }
 return modifiedDietzPeriod;
 }
-export {croRegistry,croFocusCandidates,croRankRules,croCompareRanks,croCompact,croValidateSelection,croFixedWeekly,croWeeklyRisk,computePSR,computeMinTrackRecordLength95,validatedXirr,compatibleAlphaCache,croCommonEligible,makeDietz};
+        function buildSelfFinancingRebalancePlan(inputRows, basePct, addDisabled, desiredAssetSumPct) {
+            const eps = 1e-7;
+            const base = Math.max(0, Number(basePct || 0));
+            const rows = (inputRows || []).map(row => {
+                const currentWeightPct = Number(row.currentWeightPct || 0);
+                const targetWeightPct = Math.max(0, Number(row.targetWeightPct || 0));
+                const lowerBoundPct = Math.max(0, targetWeightPct - base);
+                const upperBoundPct = targetWeightPct + base;
+                const boundaryBreachHigh = currentWeightPct > upperBoundPct + eps;
+                const boundaryBreachLow = currentWeightPct < lowerBoundPct - eps;
+                return {
+                    ...row,
+                    currentWeightPct,
+                    targetWeightPct,
+                    lowerBoundPct,
+                    upperBoundPct,
+                    boundaryBreachHigh,
+                    boundaryBreachLow,
+                    boundaryBreach: boundaryBreachHigh || boundaryBreachLow,
+                    postTradeWeightPct: currentWeightPct,
+                    plannedTradeReason: 'NO_TRADE_ZONE'
+                };
+            });
+
+            const targetSum = rows.reduce((sum, row) => sum + Number(row.targetWeightPct || 0), 0);
+            const desiredAssetSum = Number.isFinite(Number(desiredAssetSumPct))
+                ? Number(desiredAssetSumPct)
+                : targetSum;
+            const triggered = rows.some(row => row.boundaryBreach);
+
+            if (!triggered) {
+                return {
+                    rows,
+                    triggered: false,
+                    desiredAssetSumPct: desiredAssetSum,
+                    unresolvedAssetSumGapPct: desiredAssetSum - rows.reduce((sum, row) => sum + row.currentWeightPct, 0)
+                };
+            }
+
+            // 1) Minimal trades: project breached holdings back to the no-trade band.
+            rows.forEach(row => {
+                if (row.boundaryBreachHigh) {
+                    row.postTradeWeightPct = row.upperBoundPct;
+                    row.plannedTradeReason = 'BAND_TRIM';
+                } else if (row.boundaryBreachLow && !addDisabled) {
+                    row.postTradeWeightPct = row.lowerBoundPct;
+                    row.plannedTradeReason = 'BAND_ADD';
+                } else if (row.boundaryBreachLow && addDisabled) {
+                    row.plannedTradeReason = 'BLOCKED_ADD';
+                }
+            });
+
+            // 2) Capital conservation: use released cash on the largest remaining target gaps first.
+            // This minimizes extra ticket count and never crosses the model target.
+            let balance = desiredAssetSum - rows.reduce((sum, row) => sum + row.postTradeWeightPct, 0);
+            if (balance > eps && !addDisabled) {
+                const receivers = rows
+                    .filter(row => row.postTradeWeightPct < row.targetWeightPct - eps)
+                    .sort((a, b) => (b.targetWeightPct - b.postTradeWeightPct) - (a.targetWeightPct - a.postTradeWeightPct));
+                for (const row of receivers) {
+                    if (balance <= eps) break;
+                    const room = Math.max(0, row.targetWeightPct - row.postTradeWeightPct);
+                    const add = Math.min(room, balance);
+                    if (add <= eps) continue;
+                    row.postTradeWeightPct += add;
+                    balance -= add;
+                    row.plannedTradeReason = row.plannedTradeReason === 'BAND_ADD'
+                        ? 'BAND_ADD_PLUS_REALLOCATION'
+                        : 'REALLOCATION_ADD';
+                }
+            }
+
+            if (balance < -eps) {
+                const funders = rows
+                    .filter(row => row.postTradeWeightPct > row.targetWeightPct + eps)
+                    .sort((a, b) => (b.postTradeWeightPct - b.targetWeightPct) - (a.postTradeWeightPct - a.targetWeightPct));
+                for (const row of funders) {
+                    if (balance >= -eps) break;
+                    const room = Math.max(0, row.postTradeWeightPct - row.targetWeightPct);
+                    const trim = Math.min(room, -balance);
+                    if (trim <= eps) continue;
+                    row.postTradeWeightPct -= trim;
+                    balance += trim;
+                    row.plannedTradeReason = row.plannedTradeReason === 'BAND_TRIM'
+                        ? 'BAND_TRIM_PLUS_REALLOCATION'
+                        : 'REALLOCATION_TRIM';
+                }
+            }
+
+            return {
+                rows,
+                triggered: true,
+                desiredAssetSumPct: desiredAssetSum,
+                unresolvedAssetSumGapPct: balance
+            };
+        }
+
+function getJumpParamsForAsset(asset) {
+    const t = String(asset?.ticker || '').trim().toUpperCase();
+    const category = String(asset?.category || '');
+
+    const isCrypto = t.endsWith('-USD') || category.includes('加密') || t.includes('BTC') || t.includes('ETH');
+    const isLeveraged = ['SSO', '00631L', '00675L'].includes(t);
+    const isDefensive = ['USMV'].includes(t);
+    const isHardBuffer = ['SHY', 'BOXX'].includes(t);
+
+    if (isHardBuffer) {
+        return { lambda: 0.4, mean: -0.03, std: 0.02 };
+    }
+    if (isDefensive) {
+        return { lambda: 0.7, mean: -0.05, std: 0.03 };
+    }
+    if (isCrypto || isLeveraged) {
+        return { lambda: 2.0, mean: -0.18, std: 0.08 };
+    }
+    return { lambda: 1.2, mean: -0.10, std: 0.05 };
+}
+
+function getEffectiveJumpParams(assets, weights) {
+    let effLambda = 0;
+    let effMean = 0;
+    let effStd = 0;
+
+    weights.forEach((w, i) => {
+        const jp = getJumpParamsForAsset(assets[i]);
+        effLambda += w * jp.lambda;
+        effMean += w * jp.mean;
+        effStd += w * jp.std;
+    });
+
+    return {
+        lambda: effLambda,
+        mean: effMean,
+        std: effStd
+    };
+}
+
+function simulateJumpDiffusionMoments({
+    muWeekly,
+    sigmaWeekly,
+    jumpLambdaAnnual,
+    jumpMean,
+    jumpStd,
+    horizonWeeks = 13,
+    nSims = 400,
+    seed = 42
+}) {
+    const rng = (() => {
+        let s = seed;
+        return () => {
+            s = (s * 1664525 + 1013904223) % 4294967296;
+            return s / 4294967296;
+        };
+    })();
+
+    function randn() {
+        let u = 0, v = 0;
+        while (u === 0) u = rng();
+        while (v === 0) v = rng();
+        return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    function poisson(lambda) {
+        const L = Math.exp(-lambda);
+        let k = 0;
+        let p = 1;
+        do {
+            k++;
+            p *= rng();
+        } while (p > L);
+        return k - 1;
+    }
+
+    const lambdaWeekly = Math.max(0, jumpLambdaAnnual / 52);
+    const simReturns = [];
+
+    for (let s = 0; s < nSims; s++) {
+        let wealth = 1.0;
+
+        for (let w = 0; w < horizonWeeks; w++) {
+            const z = randn();
+            const jumpCount = poisson(lambdaWeekly);
+
+            let jumpComponent = 0;
+            if (jumpCount > 0) {
+                jumpComponent =
+                    jumpCount * jumpMean +
+                    Math.sqrt(jumpCount) * jumpStd * randn();
+            }
+
+            let stepRet = muWeekly + sigmaWeekly * z + jumpComponent;
+            stepRet = Math.max(-0.95, Math.min(3.0, stepRet));
+            wealth *= (1 + stepRet);
+        }
+
+        simReturns.push(wealth - 1);
+    }
+
+    const n = simReturns.length;
+    const mean = simReturns.reduce((a, b) => a + b, 0) / n;
+    const variance = simReturns.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / Math.max(1, n - 1);
+    const std = Math.sqrt(variance);
+
+    const m3 = simReturns.reduce((a, b) => a + Math.pow(b - mean, 3), 0) / n;
+    const m4 = simReturns.reduce((a, b) => a + Math.pow(b - mean, 4), 0) / n;
+
+    const skew = std > 0 ? m3 / Math.pow(std, 3) : 0;
+    const kurtEx = std > 0 ? (m4 / Math.pow(std, 4)) - 3 : 0;
+
+    const sorted = [...simReturns].sort((a, b) => a - b);
+    const idx05 = Math.max(0, Math.floor(sorted.length * 0.05));
+    const q05 = sorted[idx05] ?? mean;
+
+    const tail = sorted.slice(0, idx05 + 1);
+    const es05 = tail.length > 0
+        ? tail.reduce((a, b) => a + b, 0) / tail.length
+        : q05;
+
+    return {
+        mean,
+        std,
+        skew,
+        kurtEx,
+        q05,
+        es05
+    };
+}
+export {croRegistry,croFocusCandidates,croRankRules,croCompareRanks,croCompact,croValidateSelection,croFixedWeekly,croWeeklyRisk,computePSR,computeMinTrackRecordLength95,validatedXirr,compatibleAlphaCache,croCommonEligible,makeDietz,buildSelfFinancingRebalancePlan,getEffectiveJumpParams,simulateJumpDiffusionMoments};
