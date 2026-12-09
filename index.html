@@ -9257,7 +9257,7 @@
                         <p class="text-xs text-gray-300 mt-2">最近保存掃描：{{ croTradeRiskData?.observed_at ? croDecisionTime(croTradeRiskData.observed_at) : '未提供' }}｜{{ croTradeRiskData?.status ? croTradeLabel(croTradeRiskData.status) : '未確認' }}</p>
                         <p v-if="croTradeRiskData?.revision===null" class="text-xs text-gray-400 mt-2">尚無基準掃描紀錄；不能判定排程是否成功。</p>
                         <p v-else-if="croTradeRiskData?.revision!=null&&!croTradeRiskData.candidates.filter(c=>c.revision===croTradeRiskData.revision).length" class="text-xs text-gray-400 mt-2">最近保存版本沒有新候選；基準掃描不將舊帳本視為新交易。</p>
-                        <p class="text-xs text-gray-400 mt-2">設定排程：每日台北 23:15；非保證執行時間。未核證目前啟用狀態。</p>
+                        <p class="text-xs text-gray-400 mt-2">設定排程：每日台北 23:15；依讀取時計算下個排程 {{ autonomousSchedule.trade ? croDecisionTime(autonomousSchedule.trade) : '—' }}。非保證執行時間，未核證目前啟用狀態。</p>
                         <div class="flex flex-wrap gap-2 mt-2"><button class="terminal-secondary-button" type="button" @click="agentSection='trade-risk'">交易研究明細</button><a class="text-xs text-gray-300 underline" href="https://github.com/uptonke/my-asset/actions/workflows/cro-trade-observation-v185.yml" target="_blank" rel="noopener noreferrer">掃描執行紀錄</a></div>
                     </article>
                     <article class="rounded-lg border border-white/10 p-3 min-w-0">
@@ -9268,9 +9268,9 @@
                             <div class="agent-kpi"><span>登錄情境</span><strong>{{ shadowData?.scenarios.length ?? '—' }}</strong></div>
                             <div class="agent-kpi"><span>封存結果</span><strong>{{ shadowData?.outcomes.length ?? '—' }}</strong></div>
                         </div>
-                        <p class="text-xs text-gray-300 mt-2">最近保存研究：{{ autonomousLatest?.created_at ? croDecisionTime(autonomousLatest.created_at) : '未提供' }}｜{{ autonomousLatest?.status || '尚無保存紀錄' }}<span v-if="autonomousLatest?.reason"> · {{ autonomousLatest.reason }}</span></p>
+                        <p class="text-xs text-gray-300 mt-2">最近保存研究：{{ autonomousLatest?.created_at ? croDecisionTime(autonomousLatest.created_at) : '未提供' }}｜{{ autonomousLatest?.status || (shadowData ? '尚無保存紀錄' : '未確認') }}<span v-if="autonomousLatest?.reason"> · {{ autonomousLatest.reason }}</span></p>
                         <p v-if="shadowData&&!shadowData.runs.length" class="text-xs text-gray-400 mt-2">尚無正式研究紀錄；可能在等待合格週六 NAV、政策或排程。唯讀預檢不建立研究紀錄。</p>
-                        <p class="text-xs text-gray-400 mt-2">設定排程：週六台北 10:15 啟動 NAV 擷取；成功後才觸發研究，且須符合時效、政策與資料核證。</p>
+                        <p class="text-xs text-gray-400 mt-2">設定排程：週六台北 10:15 啟動 NAV 擷取；下個擷取排程 {{ autonomousSchedule.nav ? croDecisionTime(autonomousSchedule.nav) : '—' }}。非實際研究開始時間，仍須擷取成功及通過治理條件。</p>
                         <p class="text-xs text-gray-400 mt-2">Dry Run／最近工作流狀態：未同步至資料庫；請查看 GitHub Actions Log。</p>
                         <a class="text-xs text-gray-300 underline" href="https://github.com/uptonke/my-asset/actions/workflows/private-agent-shadow-research.yml" target="_blank" rel="noopener noreferrer">研究與 Dry Run 執行紀錄</a>
                     </article>
@@ -9322,7 +9322,7 @@
                 <div class="flex flex-wrap justify-between items-center gap-2"><div><div class="font-semibold text-sm text-white">自動交易研究 · AGENT 1.8.5.3</div><p class="text-xs text-gray-400 mt-1">RESEARCH_ONLY｜帳本觀察非券商成交核證；不推測人工動機。交易前封存固定條件比較，非實際交易時點或因果歸因。</p></div><button type="button" @click="loadCroTradeRisk" :disabled="croTradeRiskBusy" class="px-3 py-2 border border-white/20 rounded-lg text-xs text-white">重新讀取</button></div>
                 <p class="text-xs text-gray-400 mt-2" role="status">{{ croTradeRiskStatus }}</p>
                 <div v-if="croTradeRiskData" class="mt-3">
-                    <div class="agent-kpis"><div class="agent-kpi"><span>帳本版本</span><strong>{{ croTradeRiskData.revision ?? '—' }}</strong></div><div class="agent-kpi"><span>帳本筆數</span><strong>{{ croTradeRiskData.ledgerRows ?? '—' }}</strong></div><div class="agent-kpi"><span>最近版本候選</span><strong>{{ croTradeRiskData.candidates.length }}</strong></div></div>
+                    <div class="agent-kpis"><div class="agent-kpi"><span>帳本版本</span><strong>{{ croTradeRiskData.revision ?? '—' }}</strong></div><div class="agent-kpi"><span>帳本筆數</span><strong>{{ croTradeRiskData.ledgerRows ?? '—' }}</strong></div><div class="agent-kpi"><span>最近 20 版本候選</span><strong>{{ croTradeRiskData.candidates.length }}</strong></div></div>
                     <p class="text-xs text-gray-400 mt-2">{{ croTradeLabel(croTradeRiskData.status) }}｜{{ croDecisionTime(croTradeRiskData.observed_at) }}</p>
                     <p v-if="!croTradeRiskData.candidates.length" class="text-xs text-gray-400 mt-3">尚無新增交易候選。基準掃描不將過去帳本視為新決策；每日自動掃描。</p>
                     <article v-for="(c,i) in croTradeRiskData.candidates" :key="c.revision+'|'+c.candidate_id+'|'+i" class="border border-white/10 rounded-lg p-3 mt-3 text-xs">
