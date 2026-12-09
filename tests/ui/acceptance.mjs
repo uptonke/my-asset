@@ -9,6 +9,7 @@ fs.mkdirSync(out,{recursive:true});
 const deps=path.join(process.env.UI_DEPS,'node_modules');
 const hasEcon=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-econometrics"');
 const hasAgent=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-agent"');
+const hasAgentTabs=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('agent1711');
 if(!process.env.UI_ROOT)assert.ok(hasEcon,'Candidate must contain ECON workspace');
 const hasCloseout=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="audt-closeout"');
 const hasCompactAudit=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('audt-compact-kpis');
@@ -39,8 +40,12 @@ const vendor=[
  ['chartjs-chart-matrix@','chartjs-chart-matrix/dist/chartjs-chart-matrix.min.js'],
  ['PapaParse/','papaparse/papaparse.min.js'],['localforage/','localforage/dist/localforage.min.js'],['mathjs/','mathjs/lib/browser/math.js']];
 const mock=`window.supabase={createClient(){const seed=${JSON.stringify(seed)};return {
- auth:{getSession:async()=>({data:{session:{user:{id:'synthetic-ui'}}},error:null}),signOut:async()=>({error:null})},
- from(table){if(table!=='portfolio_db')throw Error('Unexpected mock table '+table);return {
+ auth:{getSession:async()=>({data:{session:{user:{id:'synthetic-ui'}}},error:null}),getUser:async()=>({data:{user:{id:'synthetic-ui'}},error:null}),signOut:async()=>({error:null})},
+ from(table){if(table!=='portfolio_db'){
+ if(!['cro_review_history_v140','cro_decision_log_v160','cro_ledger_link_v164','cro_counterfactual_registry_v172'].includes(table))throw Error('Unexpected mock table '+table);
+ window.__uiAgentReads=window.__uiAgentReads||{};window.__uiAgentReads[table]=(window.__uiAgentReads[table]||0)+1;
+ return {select(){return this},eq(){return this},order(){return this},limit:async()=>({data:[],error:null}),insert(){window.__uiAgentWrites=(window.__uiAgentWrites||0)+1;throw Error('Unexpected research write')}};
+ }return {
  select(){return this},eq(){return this},single:async()=>({data:{...seed,settings:{...seed.settings,...JSON.parse(localStorage.getItem('ui-mock-settings')||'{}')}},error:null}),
  upsert:async row=>{localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {error:null}}}},
  rpc:async name=>{if(name==='get_econometrics_detail_v132')window.__uiEconRequests=(window.__uiEconRequests||0)+1;return {data:null,error:{message:'Synthetic RPC unavailable: '+name}}}
@@ -58,7 +63,7 @@ try{
    if(url.origin===origin){
     const p=decodeURIComponent(url.pathname);
     if(p.startsWith('/data/'))return route.fulfill({json:{}});
-    if(p==='/'||p==='/index.html'||p.startsWith('/assets/')){
+    if(p==='/'||p==='/index.html'||p.startsWith('/assets/')||p.startsWith('/scripts/')){
      const file=path.resolve(root,'.'+(p==='/'?'/index.html':p));
      if(file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});
     }
@@ -239,13 +244,25 @@ try{
    assert.equal(await page.locator('.terminal-content > section:visible').count(),1);
    assert.equal(await page.locator('.cro-intelligence-shell').count(),1,'one CRO instance only');
    for(const id of ['agent-review','agent-decisions','agent-outcomes','agent-counterfactual']){
+    if(hasAgentTabs)await agent.locator('[data-agent-section="'+id.slice(6)+'"]').click();
     await agent.locator('#'+id).waitFor({state:'visible'});
+    if(hasAgentTabs)assert.equal(await agent.locator('.agent-section:visible').count(),1,'one visible AGENT tab');
     assert.equal(await page.locator('#'+id).count(),1);
     assert.equal(await agent.locator('#'+id).evaluate(el=>Boolean(el.closest('details'))),false,'AGENT section must not be hidden in legacy details');
    }
    const draft=agent.locator('#agent-counterfactual textarea');
    await draft.fill('Synthetic unsaved scenario draft');
-   await agent.locator('a[href="#agent-counterfactual"]').click();
+   if(hasAgentTabs){
+    await agent.locator('[data-agent-section="review"]').click();
+    await agent.locator('#agent-review').waitFor({state:'visible'});
+    await page.waitForFunction(()=>['cro_review_history_v140','cro_decision_log_v160','cro_ledger_link_v164','cro_counterfactual_registry_v172'].every(k=>window.__uiAgentReads?.[k]>0));
+    await page.waitForFunction(()=>{
+     const root=document.querySelector('#research-agent');
+     return root&&root.textContent.includes('無已保存歷史')&&root.textContent.includes('已讀取最近 0 筆（最多 50 筆）；不補登歷史。')&&root.textContent.includes('已讀取近期決策與帳本關聯。')&&root.textContent.includes('已讀取最近 0 筆事前登錄（最多 50）。');
+    });
+    assert.equal(await page.evaluate(()=>window.__uiAgentWrites||0),0,'auto-read must not write');
+    await agent.locator('[data-agent-section="counterfactual"]').click();
+   }else await agent.locator('a[href="#agent-counterfactual"]').click();
    assert.equal(await draft.inputValue(),'Synthetic unsaved scenario draft');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'AGENT document overflow');
    await selectTab('analytics:risk','RCTL');
@@ -260,6 +277,7 @@ try{
    if(label==='mobile')assert.equal(await page.locator('#terminal-mobile-view').inputValue(),'agent');
    else assert.equal(await page.locator('.terminal-nav-button[aria-current="page"] .terminal-function-code').innerText(),'AGENT');
    await draft.fill('');
+   if(hasAgentTabs)await agent.locator('[data-agent-section="review"]').click();
    await page.evaluate(()=>window.scrollTo(0,0));
    await page.screenshot({path:path.join(out,label+'-AGENT.png'),animations:'disabled'});
    // The legacy details stays available for RCTL but restore its initial collapsed state.
