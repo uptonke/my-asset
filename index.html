@@ -1718,7 +1718,7 @@
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 <time :datetime="performanceAttribution?.generated_at || null" :title="performanceAttribution?.generated_at || ''">{{ riskTaipeiTime(performanceAttribution?.generated_at) }}</time></div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
                         <details id="monte-carlo-research-v249" class="production-diagnostic policy-console mc-dashboard">
-<summary class="research-module-head"><span class="research-module-name">蒙地卡羅風險研究<small>Monte Carlo · {{ performanceAttribution?.monte_carlo_research?.version || 'MC 2.6.1–2.6.16' }} · RESEARCH_ONLY</small></span><span class="research-state">{{ performanceAttribution?.monte_carlo_research?.status || '待更新報告' }}</span></summary>
+<summary class="research-module-head"><span class="research-module-name">蒙地卡羅風險研究<small>Monte Carlo · {{ performanceAttribution?.monte_carlo_research?.version || 'MC 2.7.6' }} · RESEARCH_ONLY</small></span><span class="research-state">{{ performanceAttribution?.monte_carlo_research?.status || '待更新報告' }}</span></summary>
 <div class="research-module-body mc-body" v-if="performanceAttribution?.monte_carlo_research?.research_only === true && performanceAttribution?.monte_carlo_research?.execution_permission === false">
 <template v-for="m in [performanceAttribution.monte_carlo_research]" :key="m.version">
 <p class="mc-note">固定持倉、TWD 報酬代理、零現金報酬。VaR / ES 為損失百分比，負值代表獲利分位。非正式 NAV 預測、非交易核准。</p>
@@ -1828,6 +1828,46 @@
 <p class="mc-note">擴充模型最多使用起點之前 104 週資料，相關矩陣仍使用核心訓練窗口；52 週組的資訊集不同，不能當成完全等資訊集比較。個別擴充模型與 HS 的配對分數只在該配對交集有效，不可跨配對排名。</p>
 <p class="mc-note">尚未納入回測：{{ m.backtesting.deferred_models?.join(' · ') || '—' }}。目前權重的情境回測不可直接推廣到實際歷史投組；模型收斂與不確定性另於 MC 2.6 研究。</p>
 </div>
+<div v-if="m.dcc_research" class="mc-section mc-model-risk">
+<h4>動態條件相關性研究 <small>{{ m.dcc_research.version }} · {{ m.dcc_research.status }}</small></h4>
+<template v-for="d in [m.dcc_research]" :key="d.version">
+<p class="mc-note">固定當前長歷史子組合；相同邊際波動率、常態或固定 t5 創新下比較固定相關性（CCC）與動態相關性（DCC）。非交易核准。</p>
+<div class="mc-meta"><span>歷史 {{ d.cohort?.weeks ?? '—' }} 週 · {{ d.cohort?.assets ?? '—' }} 資產</span><span>訓練 {{ d.training_weeks ?? '—' }} 週</span><span>凍結 {{ Number.isFinite(d.cohort?.frozen_weight) ? (100*d.cohort.frozen_weight).toFixed(2)+'%' : '—' }}</span><span>耗時 {{ Number.isFinite(d.elapsed_seconds)?d.elapsed_seconds.toFixed(2)+'s':'—' }}</span></div>
+<p class="mc-note" v-if="d.reason || d.snapshot_failure">{{ d.reason || d.snapshot_failure }}</p>
+<div v-if="d.fit" class="mc-risk-overview">
+<div class="mc-risk-tile"><strong>DCC 參數（Gaussian QML）</strong><div>a <b>{{ d.fit.a.toFixed(6) }}</b></div><div>b <b>{{ d.fit.b.toFixed(6) }}</b></div><div>a+b <b>{{ d.fit.persistence.toFixed(6) }}</b></div><small>上限 {{ d.dcc_persistence_cap }} · 觸及 {{ d.fit.at_cap?'是':'否' }} · 近固定 {{ d.fit.near_constant?'是':'否' }}</small></div>
+<div class="mc-risk-tile"><strong>估計資格</strong><div>有效殘差週 <b>{{ d.fit.residual_weeks }}</b></div><div>收斂起始值 <b>{{ d.fit.successful_starts }}/3</b></div><div>邊際觸及上限 <b>{{ d.fit.marginal_at_cap }}/{{ d.cohort.assets }}</b></div><small>訓練平均 NLL CCC / DCC：{{ d.fit.ccc_mean_nll.toFixed(5) }} / {{ d.fit.dcc_mean_nll.toFixed(5) }}；非樣本外分數。</small></div></div>
+<div v-if="Object.keys(d.models || {}).length">
+<h4>{{ d.horizon_weeks }} 週 · {{ d.simulation_count?.toLocaleString('en-US') }} 路徑 · Seed {{ d.seed }}</h4>
+<div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>模型</th><th>狀態</th><th>水準</th><th>VaR</th><th>ES</th><th>回撤 P95</th><th>虧損機率</th></tr></thead><tbody>
+<template v-for="name in ['CCC_NORMAL','DCC_NORMAL','CCC_T5','DCC_T5']" :key="name">
+<template v-for="r in [d.models[name]]" :key="name">
+<tr v-if="r?.status!=='RESEARCH_ONLY'"><td data-label="模型">{{ name }}</td><td data-label="狀態" colspan="6">{{ r?.reason || 'UNAVAILABLE' }}</td></tr>
+<tr v-else v-for="level in ['0.95','0.975','0.99']" :key="level"><td data-label="模型">{{ name }}</td><td data-label="狀態">研究完成</td><td data-label="水準">{{ (100*Number(level)).toFixed(1) }}%</td><td data-label="VaR" class="mc-num">{{ (100*r.tail[level].var_loss).toFixed(2) }}%</td><td data-label="ES" class="mc-num">{{ (100*r.tail[level].es_loss).toFixed(2) }}%</td><td data-label="回撤 P95" class="mc-num">{{ (100*r.max_drawdown_quantiles['0.95']).toFixed(2) }}%</td><td data-label="虧損機率" class="mc-num">{{ (100*r.loss_probability).toFixed(2) }}%</td></tr>
+</template></template></tbody></table></div>
+<div v-for="pair in [{fixed:'CCC_NORMAL',dynamic:'DCC_NORMAL'},{fixed:'CCC_T5',dynamic:'DCC_T5'}]" :key="pair.fixed" class="mc-risk-tile" v-show="d.models[pair.fixed]?.status==='RESEARCH_ONLY' && d.models[pair.dynamic]?.status==='RESEARCH_ONLY'"><strong>{{ pair.dynamic }} − {{ pair.fixed }} · 相關性效果（pp）</strong><template v-if="d.models[pair.fixed]?.status==='RESEARCH_ONLY' && d.models[pair.dynamic]?.status==='RESEARCH_ONLY'"><div v-for="l in ['0.95','0.975','0.99']" :key="l"><span>{{ (100*Number(l)).toFixed(1) }}%</span><span>VaR {{ (100*(d.models[pair.dynamic].tail[l].var_loss-d.models[pair.fixed].tail[l].var_loss)).toFixed(2) }} · ES {{ (100*(d.models[pair.dynamic].tail[l].es_loss-d.models[pair.fixed].tail[l].es_loss)).toFixed(2) }}</span></div></template></div>
+</div>
+<details class="policy-history-item" v-if="d.pair_history?.length"><summary>主要資產配對 · 近 26 週條件相關性</summary>
+<p class="mc-note">依當前權重乘積取前六對；歷史線為當前訓練估計的回溯條件相關性，非 PIT。共用 −1 至 +1 尺度。</p>
+<div class="mc-risk-tile" v-for="(p,i) in d.pair_history" :key="i"><strong>{{ p.asset_a }} / {{ p.asset_b }}</strong><div>固定 <b>{{ p.ccc.toFixed(3) }}</b> 下一週 <b>{{ p.next.toFixed(3) }}</b></div>
+<svg viewBox="0 0 320 104" width="100%" role="img" :aria-label="p.asset_a+' / '+p.asset_b+' conditional correlation'">
+<line x1="22" x2="310" y1="10" y2="10" stroke="currentColor" opacity=".2"/><line x1="22" x2="310" y1="50" y2="50" stroke="currentColor" opacity=".3"/><line x1="22" x2="310" y1="90" y2="90" stroke="currentColor" opacity=".2"/>
+<text x="2" y="13" font-size="9" fill="currentColor">1</text><text x="2" y="53" font-size="9" fill="currentColor">0</text><text x="2" y="93" font-size="9" fill="currentColor">−1</text>
+<line x1="22" x2="310" :y1="50-40*p.ccc" :y2="50-40*p.ccc" stroke="#d4a56b" stroke-dasharray="4 3"/>
+<polyline :points="p.history.map((v,j)=>(22+288*j/Math.max(1,p.history.length-1))+','+(50-40*v.correlation)).join(' ')" fill="none" stroke="#6e9fd1" stroke-width="2"/>
+</svg><small>{{ p.history[0]?.date }} ～ {{ p.history[p.history.length-1]?.date }} · 金線 CCC、藍線 DCC</small>
+<div v-for="name in ['DCC_NORMAL','DCC_T5']" :key="name" v-show="d.models[name]?.mean_pair_correlations?.length"><span>{{ name }} 第 1／末週路徑平均</span><b>{{ d.models[name]?.mean_pair_correlations?.[0]?.[i]?.toFixed(3) ?? '—' }} / {{ d.models[name]?.mean_pair_correlations?.[d.horizon_weeks-1]?.[i]?.toFixed(3) ?? '—' }}</b></div></div></details>
+<h4>相同起點回測 · CCC vs DCC</h4>
+<div v-for="win in d.windows || []" :key="win.horizon_weeks" class="mc-risk-tile">
+<strong>{{ win.horizon_weeks }} 週 · {{ win.status }}</strong><div>四模型交集 <b>{{ win.comparison.matched_origins }}/{{ win.planned_origins }}</b></div><small>預算前 {{ win.eligible_origins_before_budget }} · 擬合成功 {{ win.fit_success }} · 觸及上限 {{ win.fit_at_cap }} · 近固定 {{ win.fit_near_constant }}</small>
+<small v-if="Object.keys(win.fit_failure_reasons || {}).length">{{ Object.entries(win.fit_failure_reasons).map(([k,v])=>k+': '+v).join(' · ') }}</small>
+<details v-for="(p,family) in win.pairs" :key="family" class="mc-method"><summary>{{ family }} · {{ p.matched_origins }}/{{ p.planned_origins }} 配對 · {{ p.matched_status }}</summary>
+<div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>模型</th><th>有效</th><th>水準</th><th>超越次數（自身樣本）</th><th>Pinball</th><th>FZ0</th></tr></thead><tbody>
+<template v-for="(r,name) in p.models" :key="name"><tr v-for="l in ['0.95','0.975','0.99']" :key="l"><td data-label="模型">{{ name }}</td><td data-label="有效" class="mc-num">{{ r.valid_origins }}/{{ p.planned_origins }}</td><td data-label="水準">{{ (100*Number(l)).toFixed(1) }}%</td><td data-label="超越次數" class="mc-num">{{ r.levels[l].own_exception_count ?? '—' }}</td><td data-label="Pinball" class="mc-num">{{ r.levels[l].matched_pinball?.toFixed(6) ?? '—' }}</td><td data-label="FZ0" class="mc-num">{{ r.levels[l].matched_fz0?.toFixed(6) ?? '—' }}</td></tr></template></tbody></table></div></details>
+<details class="mc-method"><summary>模型失敗分類</summary><small v-for="(reasons,name) in win.model_failure_reasons" :key="name">{{ name }}：{{ Object.entries(reasons).map(([k,v])=>k+': '+v).join(' · ') || '無' }} </small></details>
+</div>
+<details class="mc-method"><summary>估計規格與限制</summary><p class="mc-note" v-for="(note,i) in d.notes || []" :key="i">{{ note }}</p></details>
+</template></div>
 <div v-if="m.model_risk" class="mc-section mc-model-risk">
 <h4>模型風險與不確定性 <small>{{ m.model_risk.version }} · {{ m.model_risk.status }}</small></h4>
 <p class="mc-note">抽樣誤差、參數敏感度與規格差異分開呈現；非交易核准，非正式預測信賴區間。</p>
