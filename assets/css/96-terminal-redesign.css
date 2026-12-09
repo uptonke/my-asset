@@ -546,3 +546,36 @@ html,body,#app.terminal-bbg {font-size:13px!important}
 #app.terminal-bbg .mc-dashboard .mc-interval-track {height:12px;background:#26364b;border-radius:3px;position:relative;overflow:hidden}
 #app.terminal-bbg .mc-dashboard .mc-interval-track i {position:absolute;top:2px;bottom:2px;background:#6e9fd1;border-radius:2px}
 #app.terminal-bbg .mc-dashboard .mc-interval-track b {position:absolute;top:0;bottom:0;width:2px;background:#d4a56b;transform:translateX(-1px)}
+
+
+/* PERF v4.7.6–8: NAV change, scoped to Overview and PERF. */
+#app.terminal-bbg .nav-change-panel {margin:12px 0;min-width:0}
+#app.terminal-bbg .nav-change-overview-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#app.terminal-bbg .nav-change-kpis {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+#app.terminal-bbg .nav-change-detail {margin:10px 0}
+#app.terminal-bbg .nav-change-overview-grid .ws-card,#app.terminal-bbg .nav-change-panel .ws-card {min-width:0;display:flex;flex-direction:column;gap:6px}
+#app.terminal-bbg .nav-change-title,#app.terminal-bbg .nav-change-mini {display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+#app.terminal-bbg .nav-change-mini {border-bottom:1px solid #26364b;padding:4px 0;font-size:12px}
+#app.terminal-bbg .nav-change-mini>span {min-width:0;overflow-wrap:anywhere}
+#app.terminal-bbg .nav-change-mini>strong {white-space:nowrap;font-variant-numeric:tabular-nums;font-size:13px!important}
+#app.terminal-bbg .nav-change-amount {font-size:21px!important;font-variant-numeric:tabular-nums}
+#app.terminal-bbg .nav-change-meta {display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:#adbed0;margin-top:10px}
+#app.terminal-bbg .nav-change-meta strong {color:#e8d7a5;overflow-wrap:anywhere}
+#app.terminal-bbg .nav-change-chart-scroll {overflow-x:auto;max-width:100%;padding:4px 0}
+#app.terminal-bbg .nav-change-chart-scroll svg {display:block;width:100%;height:auto;max-width:none}
+#app.terminal-bbg .nav-change-chart-scroll svg text {fill:#bdc9d8;font-size:11px!important;font-variant-numeric:tabular-nums}
+#app.terminal-bbg .nav-change-gridline {stroke:#334155;stroke-width:1}
+#app.terminal-bbg .nav-change-connector {stroke:#8191a5;stroke-dasharray:3 3}
+#app.terminal-bbg .nav-change-fill-total {fill:#647e9e}
+#app.terminal-bbg .nav-change-fill-positive {fill:#36a68a}
+#app.terminal-bbg .nav-change-fill-negative {fill:#c76a75}
+#app.terminal-bbg .nav-change-fill-residual {fill:#c39b56}
+#app.terminal-bbg .nav-change-table {min-width:670px}
+#app.terminal-bbg .nav-change-table td:not(:first-child):not(:last-child) {text-align:right;font-variant-numeric:tabular-nums}
+#app.terminal-bbg .nav-change-controls {flex-wrap:wrap}
+#app.terminal-bbg .nav-change-overview .port-detail-link,#app.terminal-bbg .nav-change-panel .port-detail-link {align-self:flex-start;cursor:pointer}
+@media(max-width:760px){
+ #app.terminal-bbg .nav-change-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app.terminal-bbg .nav-change-overview-grid,#app.terminal-bbg .nav-change-detail {grid-template-columns:minmax(0,1fr)}
+ #app.terminal-bbg .nav-change-controls select {max-width:100%}
+}

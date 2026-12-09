@@ -76,7 +76,7 @@ def summarize(p,c):
             "missing":missing,"residual_materiality_twd":limit,"identity_error_twd":error}
 
 def build_nav_change(nav,raw_tx,adjusted,categories,market,pnl,window_pnl):
-    out={"version":"v4.7.1–4","status":"RESEARCH_ONLY","execution_permission":False,
+    out={"version":"v4.7.6","status":"RESEARCH_ONLY","execution_permission":False,
          "formal_attribution_permission":False,"valuation_basis":"RECORDED_NAV_LEGACY_MARKS",
          "windows":{},"notes":[
          "Recorded snapshots only; reconstructed security P&L, not broker-certified or synchronized PIT marks.",
@@ -98,6 +98,24 @@ def build_nav_change(nav,raw_tx,adjusted,categories,market,pnl,window_pnl):
             out["windows"][label]={**metadata,**summarize(p,interval(nav,raw_tx,categories,p))}
         except Exception:
             out["windows"][label]={**metadata,"status":"UNAVAILABLE","reason":"RECONCILIATION_FAILED"}
+    # Adjacent observed intervals support arbitrary exact-snapshot ranges in
+    # the browser. Keep the preset direct-window convention unchanged.
+    dates=sorted(nav)
+    out["custom_basis"]="ADJACENT_OBSERVED_MONEY_SUM"
+    out["custom_intervals"]=[]
+    for start,end in zip(dates[:-1],dates[1:]):
+        key=(str(start.date()),str(end.date()))
+        try:
+            if key not in cache: cache[key]=window_pnl(nav,adjusted,categories,market,start,end)
+            p=cache[key]
+            r=summarize(p,interval(nav,raw_tx,categories,p))
+            # No redundant marks/ratios; custom return is not a Dietz estimate.
+            out["custom_intervals"].append({k:r[k] for k in (
+                "status","start","end","start_nav_twd","end_nav_twd","nav_change_twd",
+                "actual_pnl_twd","components_twd","security_rows","bucket_pnl_twd",
+                "cashflow_totals_twd","missing","residual_materiality_twd","identity_error_twd")})
+        except Exception:
+            out["custom_intervals"].append({"start":key[0],"end":key[1],"status":"UNAVAILABLE","reason":"RECONCILIATION_FAILED"})
     if all(w["status"]=="UNAVAILABLE" for w in out["windows"].values()): out["status"]="UNAVAILABLE"
     elif any(w["status"]=="PARTIAL" for w in out["windows"].values()): out["status"]="PARTIAL"
     return out

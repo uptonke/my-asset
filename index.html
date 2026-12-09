@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="assets/css/95-research-workspace.css?v=management-v46">
 <link rel="stylesheet" href="assets/css/94-ui-consistency.css?v=ui469">
 <link rel="stylesheet" href="assets/css/99-aloc-workspace.css?v=aloc-v463a-ui467">
-<link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=readable-dashboard-2">
+<link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=readable-dashboard-2-nav4768">
 <link rel="stylesheet" href="assets/css/99-attr-workspace.css?v=attr-v464a-ui467">
 <link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610">
 <link rel="stylesheet" href="assets/css/99-audt-workspace.css?v=audt-v465a-ui467">
@@ -265,6 +265,31 @@
             <small>滑桿按觀測筆數移動；圖表按真實日期間距繪製。</small>
         </div>
         <p class="port-note">原始 NAV 含入出金；累積報酬自首筆有效歷史起算（Modified Dietz 連結，非精確 TWR）。切換圖表期間只裁切顯示，不重設報酬起點或回撤高點；最大回撤為全歷史最深觀測回撤。線段非逐日估值；私人報告未核證此帳本曲線。</p>
+    </section>
+    <section class="port-block nav-change-overview" aria-label="總資產變動歸因">
+        <div class="port-block-head"><div><h3>總資產變動歸因</h3><p>NAV Change Attribution · TWD · 歷史與即時分開</p></div><button type="button" class="port-detail-link" @click="navOpen('LIVE')">完整歸因 →</button></div>
+        <div class="nav-change-overview-grid">
+            <article class="ws-card"><div class="nav-change-title"><strong>最近快照至今</strong><button type="button" class="port-detail-link" @click="navRefresh()">重新計算</button></div>
+                <small>{{ navLiveWindow.start || '—' }} ～ {{ navLiveWindow.end || '—' }} · {{ navLiveWindow.status }}</small>
+                <template v-if="navWindowAvailable(navLiveWindow)">
+                    <strong class="nav-change-amount" :class="portSignedTone(navLiveWindow.nav_change_twd)">{{ performanceAmount(navLiveWindow.nav_change_twd) }}</strong>
+                    <small>扣除外部資金流 {{ performanceAmount(navLiveWindow.actual_pnl_twd) }} · 殘差 {{ performanceAmount(navLiveWindow.components_twd?.unexplained_twd) }}</small>
+                    <div v-for="r in navLiveTop" :key="r.ticker" class="nav-change-mini"><span>{{ r.ticker }}</span><strong :class="portSignedTone(r.pnl_twd)">{{ performanceAmount(r.pnl_twd) }}</strong></div>
+                    <small>估值時間 {{ riskTaipeiTime(navLiveWindow.evaluated_at) }}；非行情時間。行情／FX 新鮮度未核證。</small>
+                </template><p v-else class="ws-empty">{{ navReason(navLiveWindow) }}</p>
+                <button type="button" class="port-detail-link" @click="navOpen('LIVE')">即時暫估詳情 →</button>
+            </article>
+            <article class="ws-card"><strong>最近一週 · 歷史快照</strong>
+                <small>{{ navHistoricalWeek.start || '—' }} ～ {{ navHistoricalWeek.end || '—' }} · {{ navHistoricalWeek.status }}</small>
+                <template v-if="navWindowAvailable(navHistoricalWeek)">
+                    <strong class="nav-change-amount" :class="portSignedTone(navHistoricalWeek.nav_change_twd)">{{ performanceAmount(navHistoricalWeek.nav_change_twd) }}</strong>
+                    <small>扣除外部資金流 {{ performanceAmount(navHistoricalWeek.actual_pnl_twd) }} · 殘差 {{ performanceAmount(navHistoricalWeek.components_twd?.unexplained_twd) }}</small>
+                    <div v-for="r in navWeekTop" :key="r.ticker" class="nav-change-mini"><span>{{ r.ticker }}</span><strong :class="portSignedTone(r.pnl_twd)">{{ performanceAmount(r.pnl_twd) }}</strong></div>
+                    <small>按損益絕對值排序 · 歷史估值重建</small>
+                </template><p v-else class="ws-empty">{{ navReason(navHistoricalWeek) }}</p>
+                <button type="button" class="port-detail-link" @click="navOpen('1W')">歷史歸因詳情 →</button>
+            </article>
+        </div>
     </section>
     <section class="port-block" aria-label="風險摘要">
         <div class="port-block-head"><div><h3>風險與主動風險</h3><p>固定 52 週風險視窗 · 基準樣本獨立 · 研究估計</p></div><a class="port-detail-link" href="#research-risk" @click.prevent="goToTab('risk-attribution')">完整風險 →</a></div>
@@ -1052,7 +1077,42 @@
                             <div class="research-group-head management-group-head"><div><h3>績效與基準</h3><span>Performance · 實際損益、報酬衡量與基準歸因</span></div><button type="button" class="management-back" @click="goToTab('summary')">返回總覽</button></div>
 
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 生成 <time :datetime="performanceAttribution?.generated_at || null" :title="performanceAttribution?.generated_at || ''">{{ riskTaipeiTime(performanceAttribution?.generated_at) }}</time></div>
-                            <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div><div class="ws-overview perf-overview" aria-label="績效分析摘要">
+                            <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div><section id="perf-nav-change" class="ws-block nav-change-panel" aria-label="NAV 變動歸因">
+    <div class="ws-head"><div><h3>總資產變動歸因</h3><p>NAV Change Attribution · 金額 TWD · 不等於投資報酬率</p></div><span class="ws-version">PERF v4.7.6–8</span></div>
+    <div class="ws-controls nav-change-controls">
+        <label for="nav-change-period">歸因期間</label><select id="nav-change-period" v-model="navChangePeriod"><option v-for="p in navChangePeriods" :key="p" :value="p">{{ p==='LIVE'?'快照至今（暫估）':p==='LATEST'?'最近兩筆快照':p==='CUSTOM'?'自訂快照期間':p }}</option></select>
+        <template v-if="navChangePeriod==='CUSTOM'"><label for="nav-change-start">期初快照</label><select id="nav-change-start" v-model="navCustomStart"><option v-for="d in navCustomDates" :key="d" :value="d">{{ d }}</option></select><label for="nav-change-end">期末快照</label><select id="nav-change-end" v-model="navCustomEnd"><option v-for="d in navCustomDates" :key="d" :value="d">{{ d }}</option></select></template>
+        <button v-if="navChangePeriod==='LIVE'" type="button" class="port-detail-link" @click="navRefresh()">重新計算</button>
+    </div>
+    <p class="ws-note" v-if="navChangePeriod==='CUSTOM'">自訂只接受實際快照日期；加總連續子期間金額，不插值。拆解路徑可能與固定期間直接估值不同；不提供自訂 Dietz 報酬。</p>
+    <p class="ws-note" v-if="navChangePeriod==='LIVE'">瀏覽器現有估值，非即時行情服務。期初需有自動快照；行情／FX 時間戳、帳本指紋及公司行動未核證。買賣標的僅核算端點損益。</p>
+    <div v-if="!navWindowAvailable(navChangeWindow)" class="management-notice" role="status">{{ navChangeWindow.status }} · {{ navReason(navChangeWindow) }}</div>
+    <template v-else>
+        <div class="nav-change-meta"><span>實際 {{ navChangeWindow.start }} ～ {{ navChangeWindow.end }}</span><strong>{{ navChangeWindow.status }}</strong><span v-if="navChangeWindow.target_start">目標期初 {{ navChangeWindow.target_start }} · 落差 {{ navChangeWindow.start_lag_days }} 日</span><span v-if="navChangeWindow.interval_count">{{ navChangeWindow.interval_count }} 個相鄰子期間</span><span v-if="navChangeWindow.anchor_cutoff">期初交易截止 {{ navChangeWindow.anchor_cutoff }} · 估值 {{ riskTaipeiTime(navChangeWindow.evaluated_at) }}</span></div>
+        <div class="ws-grid nav-change-kpis">
+            <div class="ws-card"><span>期初 NAV</span><strong>{{ formatNumber(navChangeWindow.start_nav_twd) }}</strong></div>
+            <div class="ws-card"><span>期末 NAV</span><strong>{{ formatNumber(navChangeWindow.end_nav_twd) }}</strong></div>
+            <div class="ws-card"><span>NAV 變動</span><strong :class="portSignedTone(navChangeWindow.nav_change_twd)">{{ performanceAmount(navChangeWindow.nav_change_twd) }}</strong><small>{{ performancePct(navChangeWindow.nav_change_twd/navChangeWindow.start_nav_twd*100) }} · 含外部資金流</small></div>
+            <div class="ws-card"><span>扣除外部資金流後損益</span><strong :class="portSignedTone(navChangeWindow.actual_pnl_twd)">{{ performanceAmount(navChangeWindow.actual_pnl_twd) }}</strong><small v-if="Number.isFinite(navChangeWindow.dietz_return_pct)">Modified Dietz {{ performancePct(navChangeWindow.dietz_return_pct) }}</small></div>
+        </div>
+        <div class="ws-card nav-change-waterfall"><strong>NAV Waterfall · TWD</strong><small v-if="navChangeChart">縱軸 {{ formatNumber(navChangeChart.lo) }} ～ {{ formatNumber(navChangeChart.hi) }}；期初、期末柱以顯示下界為基線，零變動略過。</small>
+            <div v-if="navChangeChart" class="nav-change-chart-scroll"><svg :viewBox="'0 0 '+navChangeChart.width+' 208'" :style="{minWidth:Math.max(320,navChangeChart.width)+'px'}" role="img" aria-label="期初、各金額變動與期末 NAV 瀑布圖">
+                <g v-for="(t,i) in navChangeChart.ticks" :key="i"><line x1="70" :x2="navChangeChart.width-8" :y1="t.y" :y2="t.y" class="nav-change-gridline"></line><text x="65" :y="t.y+3" text-anchor="end">{{ formatNumber(t.value) }}</text></g>
+                <g v-for="(r,i) in navChangeChart.rows" :key="r.key"><rect :x="r.x" :y="r.y" width="48" :height="r.height" :class="'nav-change-fill-'+r.tone"><title>{{ r.label }} {{ performanceAmount(r.amount) }}</title></rect><line v-if="i&lt;navChangeChart.rows.length-1" :x1="r.x+48" :x2="r.x+90" :y1="r.connector" :y2="r.connector" class="nav-change-connector"></line><text :x="r.x+24" :y="Math.max(12,r.y-5)" text-anchor="middle">{{ r.tone==='total'?formatNumber(r.amount):performanceAmount(r.amount) }}</text><text :x="r.x+24" y="191" text-anchor="middle">{{ r.label }}</text></g>
+            </svg></div><p v-else class="ws-empty">瀑布圖金額核對未通過或模組尚未載入；請查核下方數字。</p>
+        </div>
+        <div class="ws-grid ws-two nav-change-detail">
+            <div class="ws-card"><strong>金額變動來源</strong><div class="nav-change-mini" v-for="(v,k) in navChangeWindow.components_twd" :key="k"><span>{{ navComponentLabel(k) }}</span><strong :class="k==='unexplained_twd'?'text-amber-300':portSignedTone(v)">{{ performanceAmount(v) }}</strong></div><small>核對誤差 {{ perfFixed(navChangeWindow.identity_error_twd,6) }} TWD · 殘差保留，不視為 Alpha。</small><small v-if="Number.isFinite(navChangeWindow.residual_materiality_twd)">殘差重大性門檻 {{ formatNumber(navChangeWindow.residual_materiality_twd) }} TWD</small></div>
+            <div class="ws-card"><strong>資產類別 · 標的損益</strong><div class="nav-change-mini" v-for="(v,k) in (navChangeWindow.bucket_pnl_twd || navChangeWindow.category_pnl_twd || {})" :key="k"><span>{{ zhText(k) }}</span><strong :class="portSignedTone(v)">{{ performanceAmount(v) }}</strong></div><small>不同估值口徑的分類可能不同；與變動來源為替代視角，不重複加總。</small><template v-if="navChangeWindow.cashflow_totals_twd"><strong>帳載現金流</strong><div class="nav-change-mini" v-for="(v,k) in navChangeWindow.cashflow_totals_twd" :key="'cash-'+k"><span>{{ ({buy:'買入',sell:'賣出',deposit:'入金',withdraw:'出金',interest:'利息',fee:'費用',tax:'稅'})[k] || k }}</span><strong>{{ performanceAmount(v) }}</strong></div><small>買賣為內部資金流，不能再加到 NAV 變動。</small></template></div>
+        </div>
+        <div class="ws-card"><div class="ws-head"><strong>逐標的損益排名 · TWD</strong><div class="ws-controls"><label for="nav-rank-filter">標的</label><input id="nav-rank-filter" v-model="navRankFilter" placeholder="Ticker"><label for="nav-rank-sort">排序</label><select id="nav-rank-sort" v-model="navRankSort"><option value="absolute">絕對值</option><option value="loss">下跌優先</option><option value="gain">上漲優先</option></select></div></div>
+            <div class="ws-scroll" v-if="navChangeRows.length"><table class="ws-table nav-change-table"><thead><tr><th>標的</th><th>總損益</th><th>價格</th><th>FX</th><th>交互</th><th>成交差</th><th>狀態／來源</th></tr></thead><tbody><tr v-for="r in navChangeRows" :key="r.ticker"><td>{{ r.ticker }}</td><td :class="portSignedTone(r.pnl_twd)">{{ performanceAmount(r.pnl_twd) }}</td><td v-for="k in ['price_twd','fx_twd','interaction_twd','execution_vs_close_twd']" :key="k">{{ performanceAmount(r[k]) }}</td><td>{{ r.status }}<small v-if="r.closing_price_source">{{ r.closing_price_source }} · 期末時間未核證</small></td></tr></tbody></table></div><p v-else class="ws-empty">沒有符合條件的已核算標的。</p>
+        </div>
+        <div v-if="navChangeWindow.missing?.length" class="management-notice"><strong>未核算標的／區間</strong><div v-for="(r,i) in navChangeWindow.missing" :key="i">{{ r.ticker }} · {{ r.reason }}<span v-if="r.start"> · {{ r.start }} ～ {{ r.end }}</span></div></div>
+        <p class="ws-note">研究或暫估結果，非券商核證。不得將殘差、缺失行情或估值方法差異視為交易能力。</p>
+    </template>
+</section>
+<div class="ws-overview perf-overview" aria-label="績效分析摘要">
 <div class="ws-head"><div><h3>PERF · 績效分析工作台</h3><p>私人報告績效；不混用即時估值、非精確 TWR 及未批准研究基準。</p></div><span class="ws-version">UI v4.6.6</span></div>
 <div class="ws-head"><div v-if="performanceAttributionWindows.length" class="ws-controls"><label for="perf-pnl-period">實際損益期間</label><select id="perf-pnl-period" v-model="performanceAttributionPeriod"><option v-for="k in performanceAttributionWindows" :key="k" :value="k">{{ k==='SI'?'有效觀測期以來':k }}</option></select></div><small>實際 {{ performancePnlWindow?.start || '—' }} ～ {{ performancePnlWindow?.end || '—' }} · {{ terminalStatusLabel(performancePnlWindow?.status) }}</small></div>
 <div class="ws-grid perf-kpis">
@@ -9572,7 +9632,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4768"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>

@@ -586,6 +586,16 @@ class NavChangeTests(unittest.TestCase):
         self.assertEqual(r["target_start"],"2026-11-05")
         self.assertEqual(r["start"],"2026-11-04")
         self.assertEqual(r["start_lag_days"],1)
+    def test_custom_adjacent_observed_intervals(self):
+        report=self.run_report()
+        self.assertEqual(report["custom_basis"],"ADJACENT_OBSERVED_MONEY_SUM")
+        intervals=report["custom_intervals"]
+        self.assertEqual([(r["start"],r["end"]) for r in intervals],
+                         [("2026-11-07","2026-11-28"),("2026-11-28","2026-12-05")])
+        self.assertTrue(all(r["status"]!="UNAVAILABLE" for r in intervals))
+        self.assertAlmostEqual(sum(r["nav_change_twd"] for r in intervals),1200.)
+        self.assertTrue(all(abs(sum(r["components_twd"].values())-r["nav_change_twd"])<.02 for r in intervals))
+
     def test_invalid_identity_rejected(self):
         from performance_nav_change import summarize
         from performance_cashflow import interval
