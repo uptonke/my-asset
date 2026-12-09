@@ -12,7 +12,7 @@ import numpy as np
 import monte_carlo_research as mc
 
 CASH="__TWD_CASH__"
-VERSION="MC 2.6.7–2.6.10"
+VERSION="MC 2.6.1–2.6.10"
 
 # Only fixed operational categories, never raw exceptions or report values.
 PUBLIC_CODES=frozenset({
@@ -254,6 +254,13 @@ def build(parent,detail,*,n_sims=20000,horizon=13,seed=42,backtesting=False):
         out["clipping_audit"]=clipping_audit(r,np.asarray(w),spec,horizon,n_sims,seed)
         out["conditional_covariance_research"]=conditional_covariance_research(panel,inputs,horizon,n_sims,seed)
         out["risk_comparison_chart"]=risk_comparison_chart(out["simulation"],out["conditional_covariance_research"])
+        if backtesting:
+            try:
+                from monte_carlo_model_risk import build as build_model_risk
+                out["model_risk"]=build_model_risk(panel,inputs,out,horizon=horizon)
+            except Exception:
+                out["model_risk"]={"version":"MC 2.6.6","status":"BLOCKED",
+                    "research_only":True,"execution_permission":False,"reason":"MODEL_RISK_BUILD_FAILED"}
         model_ok=out["simulation"]["status"]=="RESEARCH_ONLY"
         clip_ok=out["clipping_audit"]["unclipped_tail"] is not None
         out["status"]="RESEARCH_ONLY" if model_ok and clip_ok else "PARTIAL_RESEARCH"
