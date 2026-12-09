@@ -22,6 +22,10 @@ jobs:
           python-version: '3.11'
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests -p 'test_cro_trade*v185*.py'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tests/test_cro_trade_risk_ui_v1853.mjs
   observe:
     needs: offline
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.CRO_TRADE_DETECTION_ENABLED == 'true'
