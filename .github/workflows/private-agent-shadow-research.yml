@@ -23,6 +23,7 @@ jobs:
       PORTFOLIO_ROW_ID: '1'
       AGENT_SHADOW_ENABLED: ${{ vars.AGENT_SHADOW_ENABLED }}
       AGENT_SHADOW_MODEL: ${{ vars.AGENT_SHADOW_MODEL }}
+      AGENT_SHADOW_RF_PCT: ${{ vars.AGENT_SHADOW_RF_PCT }}
       AGENT_SHADOW_COST_BPS: ${{ vars.AGENT_SHADOW_COST_BPS }}
       AGENT_SHADOW_CASH_ANNUAL_BPS: ${{ vars.AGENT_SHADOW_CASH_ANNUAL_BPS }}
     steps:
@@ -39,4 +40,6 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests -p test_agent_shadow_v18.py
       - run: node tests/test_cro_counterfactual_v1710.mjs
+      - run: node scripts/build_cro_shared_core_v183.mjs --check
+      - run: node tests/test_cro_server_parity_v183.mjs
       - run: python scripts/agent_shadow_v18.py

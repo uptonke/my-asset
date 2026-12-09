@@ -4,6 +4,8 @@ import json
 import math
 import os
 import re
+import subprocess
+from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 from uuid import UUID, uuid4
@@ -43,29 +45,28 @@ def build_context(row,now):
     if latest.weekday()!=5 or not 0<=(local-latest).days<=1:raise ValueError("FRESH_SATURDAY_NAV_REQUIRED")
     anchor=read_anchor(row,latest)
     assets=weights(anchor)
-    marks={latest:anchor}
-    returns=[]
+    # Use the rounded NAV actually used by the browser, after verifying marks.
+    dates=[latest]
     for i in range(1,53):
-        end=latest-timedelta(weeks=i-1);start=end-timedelta(days=7)
-        prev=read_anchor(row,start)
-        if prev.get("status")!="RECORDED_AUTOMATED_RECONCILED":break
-        marks[start]=prev
-        flows=[((t["date"].date()-start).days,t["flow"]) for t in tx if start<t["date"].date()<=end and t["type"] in ("deposit","withdraw")]
-        r=dietz_week(prev["nav"],marks[end]["nav"],flows)
-        if r is None:break
-        returns.insert(0,r)
-    if not returns:raise ValueError("VERIFIED_WEEK_PAIR_REQUIRED")
-    rows=[["SH_WEEK_RET","RETURN","Latest verified weekly Modified Dietz",100*returns[-1],"%"],
-          ["SH_USD_WEIGHT","XRAY","USD-denominated capital weight",sum(a["baseline_bps"] for a in assets if a["currency"]=="USD")/100,"%"],
-          ["SH_MAX_WEIGHT","REBALANCE","Largest capital sleeve weight",max(a["baseline_bps"] for a in assets)/100,"%"]]
-    if len(returns)>=4:
-        rows.append(["SH_4W_RET","RETURN","Linked 4-week Modified Dietz",100*(math.prod(1+r for r in returns[-4:])-1),"%"])
-    if len(returns)>=26:
-        import statistics
-        rows.append(["SH_VOL26","EFFICIENCY","Annualized sample volatility of last 26 verified weeks",100*statistics.stdev(returns[-26:])*math.sqrt(52),"%"])
-    if len(returns)>=13:
-        rows.append(["SH_13W_RET","RETURN","Linked 13-week Modified Dietz",100*(math.prod(1+r for r in returns[-13:])-1),"%"])
-    return {"version":"VERIFIED_NAV_CONTEXT_V1","nav_date":str(latest),"capture_at":anchor["captured_at"],"verified_contiguous_weeks":len(returns),"rows":rows,"assets":assets,"research_only":True,"execution_permission":False}
+        prev=latest-timedelta(weeks=i)
+        if read_anchor(row,prev).get("status")!="RECORDED_AUTOMATED_RECONCILED":break
+        dates.insert(0,prev)
+    if len(dates)<2:raise ValueError("VERIFIED_WEEK_PAIR_REQUIRED")
+    verified=[{"date":str(d),"assets":nav[next(k for k in nav if k.date()==d)]} for d in dates]
+    # Retain the raw full source only in the subprocess input for alpha cache binding.
+    # The persistent context contains hashes and diagnostics, not full raw ledger.
+    full_history=row.get("history_data",[])
+    full_ledger=row.get("ledger_data",[])
+    flows=[{"date":str(t["date"].date()),"type":t["type"],"totalCashFlow":t["flow"]} for t in tx if t["type"] in ("deposit","withdraw")]
+    rf=float(os.environ.get("AGENT_SHADOW_RF_PCT") or "1.5")
+    if not math.isfinite(rf) or rf<=-100:raise ValueError("INVALID_RESEARCH_RF")
+    cache=(row.get("chaos_meta") or {}).get("alpha_regression")
+    payload={"history":verified,"ledger":flows,"fullHistory":full_history,"fullLedger":full_ledger,"alpha":cache,"now":now.isoformat(),"rfPct":rf}
+    p=subprocess.run(["node",str(Path(__file__).resolve().parent/"cro_server_worker_v183.mjs")],input=json.dumps(payload,allow_nan=False),capture_output=True,text=True,timeout=30,check=True)
+    result=json.loads(p.stdout)
+    if result.get("contract")!="CRO_EVIDENCE_SELECTION_V120" or not result.get("rows") or not result.get("rule_focus_ids"):raise ValueError("CRO_CONTEXT_INVALID")
+    # Capital sleeve diagnostics are not mislabeled as look-through FX exposure.
+    return {"version":"VERIFIED_NAV_CRO_CONTEXT_V2","nav_date":str(latest),"capture_at":anchor["captured_at"],"verified_contiguous_weeks":len(dates)-1,"assets":assets,"capital_diagnostics":{"usd_capital_weight_pct":sum(a["baseline_bps"] for a in assets if a["currency"]=="USD")/100,"max_sleeve_pct":max(a["baseline_bps"] for a in assets)/100},"source_manifest_sha256":digest({"history":full_history,"ledger":full_ledger}),"alpha_cache_sha256":digest(cache) if result["coverage"]["COMMON_WEEKLY_ALPHA"]=="ELIGIBLE" else None,"research_only":True,"execution_permission":False,**result}
 
 def config():
     owner=str(UUID(os.environ["CRO_COUNTERFACTUAL_OWNER_UID"]))
