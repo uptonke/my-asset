@@ -178,8 +178,9 @@ def split_dispersion(groups):
              for g,records in groups.items()}
     sensitivity={g:{n:r for n,r in records.items() if n in SENSITIVITY_NAMES}
                  for g,records in groups.items()}
-    return {"all":dispersion(groups),"primary":dispersion(primary),
-            "sensitivity":dispersion(sensitivity),
+    result={"all":dispersion(groups),"primary":dispersion(primary),
+            "sensitivity":dispersion(sensitivity)}
+    return {**result,"status":"RESEARCH_ONLY" if all(r["status"]=="RESEARCH_ONLY" for r in result.values()) else "PARTIAL_RESEARCH",
             "excluded_from_primary":sorted(SENSITIVITY_NAMES),
             "basis":"PREDECLARED_SPECIFICATION_GROUPS_NOT_MODEL_SELECTION"}
 
@@ -301,7 +302,7 @@ def build(panel,inputs,report,*,horizon=13):
                 "CONDITIONAL":report.get("conditional_covariance_research",{}).get("models",{}),
                 "FACTOR":{"FACTOR":report.get("factor_scenario",{})}}
         section("dispersion_full",lambda:dispersion(groups))
-        section("dispersion_groups",lambda:{"status":"RESEARCH_ONLY",**split_dispersion(groups)})
+        section("dispersion_groups",lambda:split_dispersion(groups))
     else:out["lanes"]["full_eligibility"]={"status":"BLOCKED","reason":"INSUFFICIENT_HISTORY"}
     ds,rr,ww,_,aa,excluded,frozen=bt.cohort(panel,inputs,104)
     out["long_cohort"]={"weeks":len(ds),"assets":len(aa),"frozen_weight":frozen,"excluded_assets":excluded}
