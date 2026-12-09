@@ -154,6 +154,27 @@ const beforeArchive=archiveCalls;
 const unified=await ctx.generate({agentResearch:true});
 assert.equal(unifiedCalls,1);assert.equal(archiveCalls,beforeArchive+1);assert.equal(unified.proposal.decision_draft,'DEFER');assert.equal(unified.proposal.scenario_draft,'FIXED_TARGET');assert.equal(unified.archived,true);
 invalidPlan=true;const rejected=await ctx.generate({agentResearch:true});assert.equal(rejected,undefined);assert.equal(archiveCalls,beforeArchive+1);
+// Reproduce the actual orchestrator after PostgREST normalizes JSONB key order and timestamptz.
+const orchestrator=source.slice(source.indexOf('async function runAgentResearch()'),source.indexOf('async function generateQuantInsight()'));
+const reverseKeys=x=>Array.isArray(x)?x.map(reverseKeys):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).reverse().map(k=>[k,reverseKeys(x[k])])):x;
+const postgrestStamp=x=>x.replace(/Z$/,'+00:00');
+let mutateRead=false,wrongStamp=false;
+Object.assign(ctx,{agentResearchBusy:ref(false),agentReading:ref(false),croReviewHistoryBusy:ref(false),croDecisionBusy:ref(false),croAuditBusy:ref(false),croCfBusy:ref(false),agentResearchDraft:ref(null),agentResearchStatus:ref(''),croReviewHistory:ref([]),croDecisionKey:ref(''),croDecisionType:ref(''),croDecisionNote:ref(''),agentSection:ref('review'),agentDraftCurrent:{get value(){return true;}},
+ loadCroReviewHistory:async()=>{
+  const r={...archiveRow,client_generated_at:wrongStamp?new Date(Date.parse(archiveRow.client_generated_at)+1000).toISOString():postgrestStamp(archiveRow.client_generated_at),snapshot:reverseKeys(archiveRow.snapshot)};
+  if(mutateRead)r.snapshot.facts.RET_DIETZ=999;
+  ctx.croReviewHistory.value=[r];ctx.croGeneratedSnapshot.value=r;
+ },croCfSyncAll:async()=>{}});
+vm.runInContext(orchestrator+'\nthis.runUnified=runAgentResearch;this.prepareUnifiedDecision=prepareAgentDecision;',ctx);
+invalidPlan=false;
+await ctx.runUnified();
+assert.equal(ctx.agentResearchDraft.value.archived,true);
+assert.equal(ctx.agentResearchDraft.value.stamp,postgrestStamp(archiveRow.client_generated_at));
+ctx.prepareUnifiedDecision();
+assert.equal(ctx.croDecisionKey.value,postgrestStamp(archiveRow.client_generated_at));
+assert.equal(ctx.croDecisionType.value,'DEFER');
+mutateRead=true;await ctx.runUnified();assert.equal(ctx.agentResearchDraft.value,null);assert.match(ctx.agentResearchStatus.value,/來源已變更/);
+mutateRead=false;wrongStamp=true;await ctx.runUnified();assert.equal(ctx.agentResearchDraft.value,null);
 assert.doesNotMatch(production,/localStorage\.(getItem|setItem)\('GEMINI_API_KEY'/);
 console.log(JSON.stringify({scope:'SYNTHETIC_PAIRED_RANKING_NOT_QUALITY_BENCHMARK',rule_ids:rules,synthetic_alternative:['RET_DIETZ','TAIL_HES','EVT_XI'],overlap:compare,compression,live_calls:0}));
 console.log('CRO 1.3.0: default rule mode, mocked AI comparison, provenance, telemetry and stale-input gate passed');
