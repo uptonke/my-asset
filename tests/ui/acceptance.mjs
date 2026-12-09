@@ -140,7 +140,7 @@ try{
       assert.equal(await panel.locator('.nav-change-kpis .nav-change-down').count(),2);
       assert.equal(await page.locator('#perf-security-summary[open]').count(),0);
       if(hasNavCloseout){
-        const residual=panel.locator('.nav-change-mini').filter({has:panel.locator('span',{hasText:/^未解釋差額$/})});
+        const residual=panel.locator('.nav-change-mini').filter({has:page.locator('span',{hasText:/^未解釋差額$/})});
         assert.equal(await residual.locator('strong').innerText(),'+25');
         await panel.locator('#nav-change-period').selectOption('LATEST');
         assert.equal(await residual.locator('strong').innerText(),'0');
