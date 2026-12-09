@@ -551,3 +551,52 @@ The archive's first actual capture, SQL grants, browser layout, CI,
 payload size and larger budget runtime need acceptance. There is no
 automatic trade or Optimizer authorization. DCC development follows this
 release.
+
+
+## MC 2.7.1–2.7.6 — dynamic conditional correlation
+
+Separate opt-in research module, only the 104-week long-history frozen
+cohort (2–30 assets), same weights and zero-return excluded exposure.
+Latest snapshot and every backtest origin use exactly 104 contiguous
+weeks. Fit constrained Normal GARCH marginal likelihoods using the
+existing estimator, cap .995, then filter centered log returns and drop
+the first 26 observations. Standardized residual second moment is
+shrunk 20% toward its diagonal, yielding the fixed target Qbar. DCC
+recursion Q[t]=(1-a-b)*Qbar+a*z[t-1]*z[t-1]'+b*Q[t-1], initial
+Q[0]=Qbar; R[t] is diagonal-normalized Q[t]. Gaussian correlation QML
+uses three deterministic starts, a,b>=0 and a+b<=.995, no post-fit
+clipping, matrix repair or hidden fallback. Report likelihood, boundary
+and near-constant flags (a<=1e-6); those are descriptive diagnostics,
+not tests for dynamic correlation. CCC uses normalized Qbar. A failed
+common fit blocks all four paired candidates; this lane is not a
+standalone CCC availability study. Existing MC results are unaffected.
+
+Four models: CCC_NORMAL, DCC_NORMAL, CCC_T5, DCC_T5. Both innovation
+families share the same estimated Normal marginal variance recursion,
+drift, weights and target; t5 uses a common independent chi-square
+radial draw (standardized multivariate t, df fixed at 5), not fitted
+t margins or t likelihood. DCC estimation uses Gaussian QML for both
+families. The fixed and dynamic candidates share random draws within
+each family, path counts and batches. Update marginal and DCC states
+after each simulated innovation. No clipping of wealth or shocks.
+Student-t log innovations have no finite positive exponential moment;
+interpret finite-sample quantiles and drawdowns only, not expected
+wealth. Report invalid path failures rather than substituting values.
+
+20k paths for snapshot by existing report defaults, 5k per backtest
+origin; common seed within each comparison. DCC computational batches
+of 512 and in-process reuse of exact same origin fit across horizons.
+One and 13-week nonoverlapping targets; same existing retrospective
+origin budget. Train-only forecasts, current-vintage history and
+current cohort/weights remain retrospective. Preserve existing model
+groups, MCS and prospective protocol; no DCC promotion or MCS entry.
+Four-way and separate within-family common-origin scores, coverage
+gates and failure counts; differences in snapshot VaR/ES and
+descriptive paired loss scores do not establish statistical superiority.
+Pair display uses top six weight products, last 26 fitted historical
+correlations and next/last simulation-week average correlations;
+not a forecast interval or PIT historical correlation. DCC QML
+target shrinkage, persistence cap, df and training window are fixed
+engineering choices, not validated optimum. UI reuses responsive MC
+styles. CI, real-data convergence, runtime and browser acceptance
+pending. No SQL or execution authorization changes.
