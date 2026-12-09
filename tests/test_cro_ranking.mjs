@@ -144,6 +144,16 @@ ctx.supabase.rpc=()=>({abortSignal:async()=>({error:{code:'PGRST202'}})});
 await ctx.generate();assert.equal(writes,3);assert.match(ctx.croStatus.value,/僅保存最新報告/);
 ctx.supabase.rpc=()=>({abortSignal:async()=>({error:{code:'42501'}})});
 await ctx.generate();assert.equal(writes,3);assert.match(ctx.croStatus.value,/雲端儲存未核證/);
+// Actual unified function: one valid model selection, then the existing verified CRO save.
+ctx.croMode.value='AI';ctx.supabase.rpc=(name,args)=>({abortSignal:async()=>{
+ archiveCalls++;assert.equal(name,'save_cro_review_v140');archiveRow={client_generated_at:args.p_stamp,recorded_at:args.p_stamp,snapshot:args.p_snapshot,lines:args.p_lines};stored={cro_insight:args.p_lines,cro_last_update:args.p_stamp};return {data:stored,error:null};
+}});
+let invalidPlan=false,unifiedCalls=0;
+ctx.fetch=async(_url,opts)=>{unifiedCalls++;const body=JSON.parse(opts.body);assert.ok(body.generationConfig.responseSchema.required.includes('decision_draft'));return {ok:true,status:200,json:async()=>({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify({contract:'CRO_EVIDENCE_SELECTION_V120',focus_ids:['RET_DIETZ','TAIL_HES','EVT_XI'],decision_draft:invalidPlan?'EXECUTION_REPORTED':'DEFER',scenario_draft:'FIXED_TARGET'})}]}}],usageMetadata:sampleUsage.usage})};};
+const beforeArchive=archiveCalls;
+const unified=await ctx.generate({agentResearch:true});
+assert.equal(unifiedCalls,1);assert.equal(archiveCalls,beforeArchive+1);assert.equal(unified.proposal.decision_draft,'DEFER');assert.equal(unified.proposal.scenario_draft,'FIXED_TARGET');assert.equal(unified.archived,true);
+invalidPlan=true;const rejected=await ctx.generate({agentResearch:true});assert.equal(rejected,undefined);assert.equal(archiveCalls,beforeArchive+1);
 assert.doesNotMatch(production,/localStorage\.(getItem|setItem)\('GEMINI_API_KEY'/);
 console.log(JSON.stringify({scope:'SYNTHETIC_PAIRED_RANKING_NOT_QUALITY_BENCHMARK',rule_ids:rules,synthetic_alternative:['RET_DIETZ','TAIL_HES','EVT_XI'],overlap:compare,compression,live_calls:0}));
 console.log('CRO 1.3.0: default rule mode, mocked AI comparison, provenance, telemetry and stale-input gate passed');

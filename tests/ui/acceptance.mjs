@@ -240,6 +240,7 @@ try{
   if(hasAgent){
    await selectTab('agent','AGENT');
    const agent=page.locator('#research-agent');
+   if(await agent.locator('#agent-run-research').count()){await agent.locator('#agent-run-research').waitFor({state:'visible'});assert.match(await agent.locator('.agent-unified').innerText(),/尚未執行整合研究/);}
    await agent.waitFor({state:'visible'});
    assert.equal(await page.locator('.terminal-content > section:visible').count(),1);
    assert.equal(await page.locator('.cro-intelligence-shell').count(),1,'one CRO instance only');

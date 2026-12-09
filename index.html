@@ -34,7 +34,7 @@
 <link rel="stylesheet" href="assets/css/99-audt-workspace.css?v=audt-ui4918-compact">
 <link rel="stylesheet" href="assets/css/98-port-overview.css?v=port-v4621a">
 <link rel="stylesheet" href="assets/css/99-perf-workspace.css?v=perf-v466-ui467">
-<link rel="stylesheet" href="assets/css/99-agent-workspace.css?v=agent1711">
+<link rel="stylesheet" href="assets/css/99-agent-workspace.css?v=agent1711-agent180">
 <link rel="icon" href="data:,">
 </head>
 <body class="min-h-screen flex flex-col text-sm bg-[#0f172a]">
@@ -8991,8 +8991,35 @@
                     <button type="button" class="terminal-secondary-button" @click="goToTab('summary')">返回總覽</button>
                 </div>
                 <div class="rounded-xl border border-white/10 bg-black/20 p-3 min-w-0">
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><strong class="text-sm text-white">研究工作台</strong><span class="text-xs text-gray-400">RESEARCH_ONLY · AGENT UI 1.7.11.7</span></div>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><strong class="text-sm text-white">研究工作台</strong><span class="text-xs text-gray-400">RESEARCH_ONLY · AGENT 1.8.0 Preview</span></div>
                     <p class="text-xs text-gray-400 mt-1">手動保存的紀錄及假設情境不是交易指令、成交證據或因果成效。首次進入自動讀取既有紀錄；切換頁面不會自動保存或執行分析。</p>
+                    <div v-if="isLoggedIn" class="agent-unified rounded-xl border border-white/10 p-3 mt-3 min-w-0">
+                        <div class="flex flex-wrap items-center justify-between gap-2"><div><strong class="text-white">一鍵整合研究 · 1.8 Preview</strong><p class="text-xs text-gray-400 mt-1">一次生成 CRO、提出受限研究草稿、讀取執行候選及觀察結果。保存決策與情境仍需人工確認。</p></div>
+                        <button id="agent-run-research" type="button" class="terminal-secondary-button" @click="runAgentResearch" :disabled="agentResearchBusy||agentReading||isCroThinking||croReviewHistoryBusy||croDecisionBusy||croAuditBusy||croCfBusy">{{ agentResearchBusy?'研究執行中…':'開始整合研究' }}</button></div>
+                        <label class="block text-xs text-gray-300 mt-2">整合模式<select v-model="croMode" :disabled="agentResearchBusy||isCroThinking" class="input-dark w-full"><option value="RULE">規則模式（免費）</option><option value="AI">Gemini（一次分析；可能付費）</option></select></label>
+                        <label v-if="croMode==='AI'" class="block text-xs text-gray-300 mt-2">模型（設定名稱，未保證可用）<select v-model="croModel" :disabled="agentResearchBusy||isCroThinking" class="input-dark w-full"><option>gemini-2.5-flash</option><option>gemini-3.8-flash</option><option>gemini-4-hydrogen</option><option>gemini-4-neon</option></select></label>
+                        <p class="text-xs text-gray-400 mt-2" role="status">{{ agentResearchStatus }}</p>
+                        <div class="grid grid-cols-2 gap-2 mt-3">
+                            <div class="agent-kpi"><span>歷史審查</span><strong>{{ croReviewHistory.length }}</strong><small>{{ croReviewHistoryStatus }}</small></div>
+                            <div class="agent-kpi"><span>人工決策</span><strong>{{ croDecisionRows.length }}</strong><small>{{ croDecisionStatus }}</small></div>
+                            <div class="agent-kpi"><span>可核對的決策候選組</span><strong>{{ agentAuditSuggestions.length }}</strong><small>{{ croAuditStatus }}；非成交證據</small></div>
+                            <div class="agent-kpi"><span>已登錄情境</span><strong>{{ croCfRows.length }}</strong><small>{{ croCfStatus }}</small></div>
+                        </div>
+                        <div v-if="agentResearchDraft" class="agent-proposal mt-3 border border-white/10 rounded-lg p-3">
+                            <div class="text-xs text-gray-400">NAV {{ agentResearchDraft.nav }}｜{{ agentResearchDraft.model }}｜模型請求 {{ agentResearchDraft.calls }}｜費用估算 {{ agentResearchDraft.cost===null?'未知':'USD '+agentResearchDraft.cost.toFixed(6) }}</div>
+                            <p class="text-sm text-white mt-2">優先證據：{{ agentResearchDraft.focus.join('、') }}</p>
+                            <p class="text-sm text-white mt-2">人工決策草稿：{{ croDecisionLabels[agentResearchDraft.decision] }}（尚未保存）</p>
+                            <button type="button" class="terminal-secondary-button mt-2" @click="prepareAgentDecision" :disabled="!agentDraftCurrent||!agentResearchDraft.archived||croDecisionBusy">套用至人工決策表單</button>
+                            <p class="text-sm text-white mt-3">反事實研究：{{ agentResearchDraft.scenario==='FIXED_TARGET'?'不交易 vs 期初一次調整至登錄固定權重':'不建立情境' }}</p>
+                            <div v-if="agentResearchDraft.scenario==='FIXED_TARGET'">
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2"><label class="text-xs text-gray-300">成本假設（bps，必填）<input v-model.number="agentCost" type="number" min="0" max="1000" step="1" class="input-dark w-full" placeholder="不預設"></label><label class="text-xs text-gray-300">現金年化假設（%，必填）<input v-model.number="agentCash" type="number" min="-10" max="10" step="0.01" class="input-dark w-full" placeholder="不預設"></label></div>
+                                <p v-if="!agentDraftDecision" class="text-xs text-gray-400 mt-2">先保存與本次報告相符的唯一人工決策，才可套用研究草稿。</p>
+                                <button type="button" class="terminal-secondary-button mt-2" @click="prepareAgentScenario" :disabled="!agentDraftCurrent||!agentDraftDecision||croCfBusy">準備情境表單</button>
+                            </div>
+                            <p v-if="!agentDraftCurrent" class="text-xs text-amber-300 mt-2">報告來源已變更，草稿不再可套用。</p>
+                        </div>
+                        <p class="text-xs text-gray-400 mt-2">本版為登入後手動啟動的整合研究；沒有背景模型呼叫、AI 自動登錄或自動交易。</p>
+                    </div>
                     <nav class="agent-nav mt-3" aria-label="AGENT 區段導覽">
                         <button v-for="item in agentSections" v-show="item.id==='review'||isLoggedIn" :key="item.id" type="button" :data-agent-section="item.id" :aria-pressed="agentSection===item.id" :aria-controls="'agent-'+item.id" class="terminal-secondary-button" @click="agentSection=item.id">{{ item.label }}</button>
                     </nav>
@@ -9840,7 +9867,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
