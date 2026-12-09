@@ -40,7 +40,7 @@ const vendor=[
  ['chartjs-chart-matrix@','chartjs-chart-matrix/dist/chartjs-chart-matrix.min.js'],
  ['PapaParse/','papaparse/papaparse.min.js'],['localforage/','localforage/dist/localforage.min.js'],['mathjs/','mathjs/lib/browser/math.js']];
 const mock=`window.supabase={createClient(){const seed=${JSON.stringify(seed)};return {
- auth:{getSession:async()=>({data:{session:{user:{id:'synthetic-ui'}}},error:null}),signOut:async()=>({error:null})},
+ auth:{getSession:async()=>({data:{session:{user:{id:'synthetic-ui'}}},error:null}),getUser:async()=>({data:{user:{id:'synthetic-ui'}},error:null}),signOut:async()=>({error:null})},
  from(table){if(table!=='portfolio_db'){
  if(!['cro_review_history_v140','cro_decision_log_v160','cro_ledger_link_v164','cro_counterfactual_registry_v172'].includes(table))throw Error('Unexpected mock table '+table);
  window.__uiAgentReads=window.__uiAgentReads||{};window.__uiAgentReads[table]=(window.__uiAgentReads[table]||0)+1;
@@ -63,7 +63,7 @@ try{
    if(url.origin===origin){
     const p=decodeURIComponent(url.pathname);
     if(p.startsWith('/data/'))return route.fulfill({json:{}});
-    if(p==='/'||p==='/index.html'||p.startsWith('/assets/')){
+    if(p==='/'||p==='/index.html'||p.startsWith('/assets/')||p.startsWith('/scripts/')){
      const file=path.resolve(root,'.'+(p==='/'?'/index.html':p));
      if(file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});
     }
@@ -256,6 +256,10 @@ try{
     await agent.locator('[data-agent-section="review"]').click();
     await agent.locator('#agent-review').waitFor({state:'visible'});
     await page.waitForFunction(()=>['cro_review_history_v140','cro_decision_log_v160','cro_ledger_link_v164','cro_counterfactual_registry_v172'].every(k=>window.__uiAgentReads?.[k]>0));
+    await page.waitForFunction(()=>{
+     const root=document.querySelector('#research-agent');
+     return root&&root.textContent.includes('無已保存歷史')&&root.textContent.includes('已讀取最近 0 筆（最多 50 筆）；不補登歷史。')&&root.textContent.includes('已讀取近期決策與帳本關聯。')&&root.textContent.includes('已讀取最近 0 筆事前登錄（最多 50）。');
+    });
     assert.equal(await page.evaluate(()=>window.__uiAgentWrites||0),0,'auto-read must not write');
     await agent.locator('[data-agent-section="counterfactual"]').click();
    }else await agent.locator('a[href="#agent-counterfactual"]').click();
