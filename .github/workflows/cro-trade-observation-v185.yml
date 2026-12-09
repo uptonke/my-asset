@@ -1,0 +1,44 @@
+name: CRO Trade Observation Research
+on:
+  pull_request:
+    paths: ['scripts/cro_trade_detection_v185.py','tests/test_cro_trade_detection_v185.py','sql/cro_trade_observation_v185.sql','.github/workflows/cro-trade-observation-v185.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '15 15 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: cro-trade-observation-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest discover -s tests -p test_cro_trade_detection_v185.py
+  observe:
+    needs: offline
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.CRO_TRADE_DETECTION_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CRO_TRADE_DETECTION_ENABLED: ${{ vars.CRO_TRADE_DETECTION_ENABLED }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      CRO_COUNTERFACTUAL_OWNER_UID: ${{ secrets.CRO_COUNTERFACTUAL_OWNER_UID }}
+      SUPABASE_TABLE: portfolio_db
+      PORTFOLIO_ROW_ID: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python scripts/cro_trade_detection_v185.py
