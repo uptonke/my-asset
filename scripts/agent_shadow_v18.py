@@ -88,6 +88,11 @@ def finish(client,owner,run,status,reason,**extra):
     r=client.table("agent_shadow_run_v183").update({"status":status,"reason":reason,**extra}).eq("owner_id",owner).eq("run_id",run).in_("status",["READY","CALLING"]).execute().data
     if not isinstance(r,list) or len(r)!=1:raise RuntimeError("FINISH_UNCONFIRMED")
 
+def read_portfolio(client):
+    row=client.table("portfolio_db").select("*").eq("id",1).single().execute().data
+    if not isinstance(row,dict):raise ValueError("PORTFOLIO_UNAVAILABLE")
+    return row
+
 def generate(client,row,owner,model,cost,cash,now):
     import requests
     ctx=build_context(row,now)
@@ -114,7 +119,7 @@ def generate(client,row,owner,model,cost,cash,now):
         finish(client,owner,run,"UNCONFIRMED","RESPONSE_OR_AUDIT_UNCONFIRMED");raise RuntimeError("NO_RETRY")
     # Re-read and revalidate before registration; never use updated/future data.
     import update_stock_meta as q
-    fresh=q.fetch_portfolio_row(client)
+    fresh=read_portfolio(client)
     after=build_context(fresh,datetime.now(timezone.utc));after["policy"]=ctx["policy"]
     if digest(after)!=digest(ctx):
         finish(client,owner,run,"FAIL","SOURCE_CHANGED");return
@@ -150,7 +155,7 @@ def main():
     os.environ["SUPABASE_SECRET_KEY"]=os.environ["SUPABASE_SERVICE_ROLE_KEY"]
     import update_stock_meta as q
     if q.SUPABASE_TABLE!="portfolio_db" or int(q.PORTFOLIO_ROW_ID)!=1:raise ValueError("PORTFOLIO_SCOPE")
-    client=q.connect_supabase();row=q.fetch_portfolio_row(client)
+    client=q.connect_supabase();row=read_portfolio(client)
     # If the portfolio row has an explicit owner, enforce it; otherwise use the existing configured single-owner private row.
     if row.get("user_id") is not None and str(row["user_id"])!=owner:raise ValueError("OWNER_MISMATCH")
     now=datetime.now(timezone.utc)

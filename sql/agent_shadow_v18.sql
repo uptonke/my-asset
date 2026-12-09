@@ -10,6 +10,7 @@ create table if not exists public.agent_shadow_run_v183 (
  context jsonb not null check(jsonb_typeof(context)='object'),
  status text not null default 'READY' check(status in ('READY','CALLING','PASS','FAIL','UNCONFIRMED')),
  created_at timestamptz not null default clock_timestamp(),
+ claimed_at timestamptz,
  audit_request_id uuid references public.agent_gemini_usage_v1805(request_id),
  selection jsonb,
  reason text,
@@ -42,9 +43,9 @@ returns boolean language plpgsql security invoker set search_path='' as $fn$
 declare n integer;
 begin
  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('agent_shadow_v183:'||p_owner::text,0));
- select count(*) into n from public.agent_shadow_run_v183 where owner_id=p_owner and status<>'READY' and created_at>= (pg_catalog.date_trunc('month',pg_catalog.clock_timestamp() at time zone 'UTC') at time zone 'UTC');
+ select count(*) into n from public.agent_shadow_run_v183 where owner_id=p_owner and claimed_at>= (pg_catalog.date_trunc('month',pg_catalog.clock_timestamp() at time zone 'UTC') at time zone 'UTC');
  if n>=5 then return false;end if;
- update public.agent_shadow_run_v183 set status='CALLING' where owner_id=p_owner and run_id=p_run and model=p_model and status='READY';
+ update public.agent_shadow_run_v183 set status='CALLING',claimed_at=pg_catalog.clock_timestamp() where owner_id=p_owner and run_id=p_run and model=p_model and status='READY';
  return found;
 end;
 $fn$;

@@ -1,4 +1,24 @@
 import {AUDIT_VERSION,RETENTION_DAYS,archiveText,sha256,auditReplay} from './audit.mjs';
+// Descriptive only: same dates, protocol, cost/cash assumptions and exact baseline.
+export function compareShadowHuman(shadowOutcomes,shadowRegistry,humanOutcomes,humanRegistry){
+ const specKey=s=>JSON.stringify([s?.anchor_policy,s?.cost_bps,s?.cash_annual_bps,(s?.assets||[]).map(a=>[a.id,a.currency,a.baseline_bps]).sort((a,b)=>a[0].localeCompare(b[0]))]);
+ const valid=r=>r?.status==='ARCHIVED_PROXY_RESEARCH_ONLY'&&r.protocol==='FIRST_WEEK_VINTAGE_V1'&&Number.isFinite(r.incremental_return_pp)&&Number.isFinite(r.baseline_return_pct);
+ const shadowBy=new Map(shadowRegistry.map(x=>[x.run_id,x.spec]));
+ const humanBy=new Map(humanRegistry.map(x=>[x.review_client_generated_at+'|'+x.decision_recorded_at,x.spec]));
+ const pairs=[];
+ for(const a of shadowOutcomes){
+  const x=a.result,sa=shadowBy.get(a.run_id);if(!valid(x)||!sa)continue;
+  for(const b of humanOutcomes){
+   const y=b.result,sb=humanBy.get(b.review_client_generated_at+'|'+b.decision_recorded_at);
+   if(!valid(y)||!sb||a.horizon_weeks!==b.horizon_weeks||x.anchor_date!==y.anchor_date||x.end_date!==y.end_date||specKey(sa)!==specKey(sb)||Math.abs(x.baseline_return_pct-y.baseline_return_pct)>1e-8)continue;
+   const receipts=r=>JSON.stringify((r.receipts||[]).map(z=>[z.end,z.payload_sha256]));
+   if(!x.receipts?.length||receipts(x)!==receipts(y)||x.anchor?.captured_at!==y.anchor?.captured_at)continue;
+   pairs.push({run_id:a.run_id,anchor_date:x.anchor_date,end_date:x.end_date,horizon_weeks:a.horizon_weeks,ai_incremental_pp:x.incremental_return_pp,human_incremental_pp:y.incremental_return_pp});
+  }
+ }
+ return pairs;
+}
+
 // Server-only Gemini proxy. No client-supplied key, URL, prompt, tools or token limit.
 const MODELS=['gemini-2.5-flash','gemini-3.8-flash','gemini-4-hydrogen','gemini-4-neon'];
 const CONTRACT='CRO_EVIDENCE_SELECTION_V120';
@@ -95,6 +115,13 @@ export function createGeminiProxy(env,fetcher=fetch){
     const fields=['run_id,nav_date,model,status,reason,selection,created_at,audit_request_id','run_id,registered_at,spec','run_id,horizon_weeks,published_at,result'];
     const result={};
     for(let i=0;i<tables.length;i++){const r=await request(url+'/rest/v1/'+tables[i]+'?'+ownerFilter+'&select='+fields[i]+'&order='+(i===0?'nav_date':i===1?'registered_at':'published_at')+'.desc&limit=100',{headers:admin});if(!r.ok)return error('AUDIT_UNAVAILABLE',503);result[['runs','scenarios','outcomes'][i]]=await r.json();}
+    const human=[];
+    for(const [table,fields] of [['cro_counterfactual_registry_v172','review_client_generated_at,decision_recorded_at,spec'],['cro_counterfactual_result_v1710','review_client_generated_at,decision_recorded_at,horizon_weeks,result']]){
+     const r=await request(url+'/rest/v1/'+table+'?user_id=eq.'+owner+'&select='+fields+'&limit=100',{headers:admin});
+     if(!r.ok){human.length=0;break;}const rows=await r.json();if(!Array.isArray(rows)){human.length=0;break;}human.push(rows);
+    }
+    result.comparison_status=human.length===2?'DESCRIPTIVE_MATCHED_WINDOWS':'HUMAN_ARCHIVE_UNAVAILABLE';
+    result.comparison=human.length===2?compareShadowHuman(result.outcomes,result.scenarios,human[1],human[0]):[];
     return json({...result,model_calls:0});
    }
    if(['audit_list','audit_detail','audit_replay'].includes(action)){
