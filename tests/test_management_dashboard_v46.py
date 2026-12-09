@@ -145,7 +145,7 @@ a.deepEqual(perfFilterRows(null,'','pnl'),[]);
 
     def test_terminal_ui_consistency_v467(self):
         self.assertIsNotNone(self.dom.find("link", href="assets/css/94-ui-consistency.css?v=ui469"))
-        self.assertEqual(self.dom.find("span", class_="terminal-ui-version").string, "UI v4.7.9")
+        self.assertEqual(self.dom.find("span", class_="terminal-ui-version").string, "UI v4.7.9.8")
         for name in ("perf", "aloc", "attr", "audt"):
             local_css = (ROOT / f"assets/css/99-{name}-workspace.css").read_text(encoding="utf-8")
             self.assertNotIn(".ws-overview {display:grid;gap:10px", local_css)
@@ -277,6 +277,11 @@ a.deepEqual(terminalAxis(null,1),[]);
         hero = summary.select_one(".terminal-hero")
         nav = summary.select_one(".nav-change-overview")
         self.assertEqual(hero.find_next_sibling(), nav)
+        self.assertIn(".terminal-overview-page>.terminal-hero {order:1}", self.css)
+        self.assertIn(".terminal-overview-page>.nav-change-overview {order:2}", self.css)
+        self.assertIn(".terminal-overview-page>.terminal-shortcuts {order:3}", self.css)
+        self.assertIn(".nav-change-overview-grid>.ws-card {box-sizing:border-box", self.css)
+        self.assertIn("navResidualMoney(navLiveWindow.components_twd?.unexplained_twd)", str(nav))
         self.assertEqual(len(nav.select(".nav-change-overview-grid article")), 2)
         panel = self.dom.find(id="perf-nav-change")
         # Vue template contents are source markup, not the rendered DOM.
@@ -302,7 +307,7 @@ a.deepEqual(terminalAxis(null,1),[]);
         # Cache-busting version tracks the current dashboard release.
         links = self.dom.find_all("link", href=lambda h: bool(h and h.split("?", 1)[0] == "assets/css/96-terminal-redesign.css"))
         self.assertEqual(len(links), 1)
-        self.assertEqual(links[0]["href"], "assets/css/96-terminal-redesign.css?v=readable-dashboard-2-nav479")
+        self.assertEqual(links[0]["href"], "assets/css/96-terminal-redesign.css?v=readable-dashboard-2-nav4798")
         self.assertIn("stylesheet", links[0].get("rel", []))
         for token in (".terminal-sidebar", ".terminal-mobile-nav", ".terminal-hero",
                       "grid-template-columns:var(--workbench-sidebar) minmax(0,1fr)",
