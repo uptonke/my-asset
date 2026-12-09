@@ -128,6 +128,10 @@ def weight_vector(frame, sleeve):
 def historical_risk(frame,beta,w):
     data=frame.assign(**{CASH:0.0})
     ex={"holdings":[{"ticker":n,"weight":float(z),"bucket":"cash" if n==CASH else "asset"} for n,z in zip(data.columns,w)]}
+    if np.all(w[:-1]==0):
+        # Deterministic all-cash scenario; no undefined zero-volatility Euler division.
+        tail=0.0 if len(frame)>=52 else None
+        return {"annual_vol_pct":0.0,"beta_spy_twd":0.0 if all(v is not None for v in beta) and np.var(beta,ddof=1)>1e-14 else None,"historical_weekly_var95_loss_pct":tail,"historical_weekly_es95_loss_pct":tail,"components":{n:{"vol_pp":0.0,"es95_pp":tail} for n in data.columns},"warnings":["ZERO_RETURN_CASH_ASSUMPTION"]}
     r=risk_contributions(data,ex)
     x=data.to_numpy()
     b=None
@@ -177,6 +181,8 @@ def attach_archived_risk(client,row,candidate,proxy):
           "lookthrough":{"status":"UNAVAILABLE","reason":"NO_PRETRADE_CONSTITUENT_AND_NET_FX_RECEIPT"}}
     if proxy.get("status")!="PRIOR_MARK_WEIGHT_SCENARIO_ONLY":
         return {**base,"reason":"PRIOR_MARK_SCENARIO_UNAVAILABLE"}
+    from cro_trade_lookthrough_v1853 import attach_lookthrough
+    base["lookthrough"]=attach_lookthrough(candidate,proxy)
     base["direct_fx_sensitivity"]={"status":"DIRECT_USD_CAPITAL_SLEEVE_SCENARIO_ONLY","usd_twd_shock_pct":1.0,"pre_nav_impact_pct":proxy["pre"]["usd_capital_sleeve_pct"]/100,"post_nav_impact_pct":proxy["post"]["usd_capital_sleeve_pct"]/100,"delta_pp":proxy["delta"]["usd_capital_sleeve_pct"]/100,"not_net_lookthrough":True}
     from publish_cro_counterfactual_v1710 import read_anchor
     anchor=read_anchor(row,day(proxy["anchor_date"]))
