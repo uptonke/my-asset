@@ -12,7 +12,7 @@ import numpy as np
 import monte_carlo_research as mc
 
 CASH="__TWD_CASH__"
-VERSION="MC 2.7.6"
+VERSION="MC 2.7.11"
 
 # Only fixed operational categories, never raw exceptions or report values.
 PUBLIC_CODES=frozenset({
@@ -231,7 +231,7 @@ def build(parent,detail,*,n_sims=20000,horizon=13,seed=42,backtesting=False,orig
                 out["dcc_research"]=build_dcc(panel,inputs,horizon=horizon,n_sims=n_sims,
                                                seed=seed,cap=origin_budget)
             except Exception:
-                out["dcc_research"]={"version":"MC 2.7.6","status":"BLOCKED",
+                out["dcc_research"]={"version":"MC 2.7.11","status":"BLOCKED",
                     "research_only":True,"execution_permission":False,
                     "reason":"DCC_BUILD_FAILED"}
         if selected is None:
