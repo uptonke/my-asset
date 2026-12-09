@@ -80,6 +80,9 @@ on:
       - 'tests/test_cost_walk_forward.py'
       - 'tests/test_pit_nav.mjs'
       - 'tests/test_live_nav_change_v475.mjs'
+      - 'tests/test_nav_change_ui_v476.mjs'
+      - 'assets/js/nav-change-ui-v476.mjs'
+      - 'scripts/performance_nav_change.py'
       - 'assets/js/live-nav-change-v475.mjs'
       - 'scripts/run_cost_aware_optimizer.py'
       - 'scripts/run_constrained_optimizer.py'
@@ -161,6 +164,9 @@ on:
       - 'tests/test_cost_walk_forward.py'
       - 'tests/test_pit_nav.mjs'
       - 'tests/test_live_nav_change_v475.mjs'
+      - 'tests/test_nav_change_ui_v476.mjs'
+      - 'assets/js/nav-change-ui-v476.mjs'
+      - 'scripts/performance_nav_change.py'
       - 'assets/js/live-nav-change-v475.mjs'
       - 'scripts/run_cost_aware_optimizer.py'
       - 'scripts/run_constrained_optimizer.py'
@@ -211,6 +217,7 @@ jobs:
       - run: node --check assets/js/app.bundle.js
       - run: node tests/test_pit_nav.mjs
       - run: node tests/test_live_nav_change_v475.mjs
+      - run: node tests/test_nav_change_ui_v476.mjs
       - run: node tests/test_performance_semantics.mjs
       - run: cmp assets/js/src/app.bundle.source.js assets/js/app.bundle.js
 
