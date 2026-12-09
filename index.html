@@ -1710,7 +1710,7 @@
 <div class="mc-section" v-if="m.backtesting">
 <h4>樣本外尾部風險研究 <small>{{ m.backtesting.version }} · {{ m.backtesting.status }}</small></h4>
 <p class="mc-note">使用目前權重、目前持倉集合及供應商當前版本的歷史資料；每次估計只使用該起點前的訓練資料。非實際歷史 NAV、非 PIT、非真正前瞻預測。1 週與 13 週不重疊目標分開分析。</p>
-<div class="mc-meta"><span>運算 {{ Number.isFinite(m.backtesting.elapsed_seconds) ? m.backtesting.elapsed_seconds.toFixed(2)+'s' : '—' }}</span><span>每期最多 {{ m.backtesting.origin_cap ?? '—' }} 個起點</span><span>描述性分數最低 {{ m.backtesting.minimum_score_sample ?? '—' }} 筆</span><span>{{ m.backtesting.reason || '' }}</span></div>
+<div class="mc-meta"><span>運算 {{ Number.isFinite(m.backtesting.elapsed_seconds) ? m.backtesting.elapsed_seconds.toFixed(2)+'s' : '—' }}</span><span>回溯運算預算 {{ m.backtesting.origin_cap ?? '—' }} 個起點／組／期間</span><span>描述性分數最低 {{ m.backtesting.minimum_score_sample ?? '—' }} 筆</span><span>{{ m.backtesting.reason || '' }}</span></div>
 <p class="mc-note">覆蓋檢定假設命中序列在虛無假設下獨立；Kupiec 與 Christoffersen 在稀疏尾部或轉移格數不足時不提供漸近 p 值。精確二項 p 值僅為研究參考；分數越低越好，但不提供模型排名或交易核准。</p>
 <div v-for="lane in m.backtesting.lanes || []" :key="lane.name" class="mc-section">
 <h4>{{ lane.name==='FULL_CURRENT_WEIGHT_52' ? '完整持倉 · 52 週訓練' : '長歷史子組合 · 104 週訓練' }} <small>{{ lane.status }}</small></h4>
@@ -1718,7 +1718,7 @@
 <details v-if="lane.excluded_assets?.length" class="policy-history-item"><summary>固定排除資產（非出售或歷史選股）</summary><p class="mc-note">{{ lane.excluded_assets.join(' · ') }}</p></details>
 <div v-for="win in lane.windows" :key="'coverage-'+win.horizon_weeks" v-show="win.coverage_matrix" class="mc-section">
 <h4>{{ win.horizon_weeks }} 週 · 模型完成率矩陣</h4>
-<div class="mc-meta"><span>核心交集 {{ win.matched_origins ?? 0 }}/{{ win.planned_origins ?? 0 }}</span><span>擴充交集 {{ win.extended_comparison?.matched_origins ?? '—' }}/{{ win.planned_origins ?? 0 }}</span><span>靜態交集 {{ win.static_comparison?.matched_origins ?? '—' }}</span></div>
+<div class="mc-meta"><span>核心交集 {{ win.matched_origins ?? 0 }}/{{ win.planned_origins ?? 0 }}</span><span>擴充交集 {{ win.extended_comparison?.matched_origins ?? '—' }}/{{ win.planned_origins ?? 0 }}</span><span>靜態交集 {{ win.static_comparison?.matched_origins ?? '—' }}</span><span>預算前合格 {{ win.eligible_origins_before_budget ?? '—' }} · 因預算未運算 {{ win.omitted_for_compute_budget ?? '—' }}</span></div>
 <div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>模型</th><th>有效／計畫</th><th>完成率</th><th>失敗</th><th>失敗分類／次數</th><th>Hybrid 替代／全退化</th></tr></thead><tbody>
 <tr v-for="(rec,name) in win.coverage_matrix || {}" :key="name"><td>{{ name }}</td><td class="mc-num">{{ rec.valid }} / {{ win.planned_origins }}</td><td class="mc-num">{{ Number.isFinite(rec.completion) ? (100*rec.completion).toFixed(1)+'%' : '—' }}</td><td class="mc-num">{{ rec.failed }}</td><td>{{ Object.entries(rec.failure_reasons || {}).map(([k,v])=>k+': '+v).join(' · ') || '—' }}</td><td class="mc-num">{{ name.startsWith('HYBRID_') ? rec.hybrid_fallback_origins+' / '+rec.hybrid_degenerate_origins : '—' }}</td></tr>
 </tbody></table></div>
