@@ -80,3 +80,35 @@
   #app.terminal-bbg #research-quality .audt-closeout .ws-nav button {flex:1 1 120px;min-width:0;white-space:normal}
   #app.terminal-bbg #research-quality .audt-remediation-summary {grid-template-columns:minmax(0,1fr)}
 }
+
+/* v4.9.18b: one concise summary; evidence is progressive disclosure. */
+#app.terminal-bbg #research-quality .audt-closeout {gap:8px;padding-top:6px;border-top:0}
+#app.terminal-bbg #research-quality .ws-overview .audt-compact-kpis {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#app.terminal-bbg #research-quality .audt-compact-kpis .ws-card {padding:7px 9px;gap:2px;min-height:0}
+#app.terminal-bbg #research-quality .audt-compact-kpis .ws-card>span {font-size:11px;line-height:1.35}
+#app.terminal-bbg #research-quality .audt-compact-kpis .ws-card>strong {font-size:19px;line-height:1.2}
+#app.terminal-bbg #research-quality .audt-compact-kpis .ws-card>small {font-size:10px;line-height:1.35}
+#app.terminal-bbg #research-quality .audt-compact-kpis .ws-card>.audt-compact-count {font-size:15px;white-space:normal}
+#app.terminal-bbg #research-quality .audt-closeout-status {padding:5px 8px;gap:3px 9px;background:transparent}
+#app.terminal-bbg #research-quality .audt-closeout-status small,#app.terminal-bbg #research-quality .audt-closeout-note {font-size:10px;line-height:1.4;overflow-wrap:anywhere}
+#app.terminal-bbg #research-quality .audt-closeout-note {display:flex;flex-wrap:wrap;gap:2px 9px;color:#b4c0d2}
+#app.terminal-bbg #research-quality .audt-inline-facts {display:flex;flex-wrap:wrap;gap:4px 12px;padding:6px 0;font-size:11px;color:#b4c0d2;overflow-wrap:anywhere}
+#app.terminal-bbg #research-quality .audt-inline-facts strong {font-variant-numeric:tabular-nums;color:inherit}
+#app.terminal-bbg #research-quality .audt-inline-facts small {font-size:10px;max-width:100%}
+#app.terminal-bbg #research-quality .audt-legacy-detail {min-width:0;max-width:100%;padding:7px 0;border-top:1px solid #293548}
+#app.terminal-bbg #research-quality .audt-legacy-detail>summary {font-size:12px;cursor:pointer}
+#app.terminal-bbg #research-quality .audt-legacy-detail[open]>summary {margin-bottom:8px}
+#app.terminal-bbg #research-quality .audt-compact-nav {gap:4px}
+#app.terminal-bbg #research-quality .audt-compact-nav button {min-height:34px;padding:4px 6px;font-size:11px;flex:1 1 96px;min-width:0;white-space:normal}
+#app.terminal-bbg #research-quality .audt-panel:not([open]) {padding:7px 9px}
+#app.terminal-bbg #research-quality .audt-panel>summary {font-size:13px}
+#app.terminal-bbg #research-quality .audt-panel[open]>summary {margin-bottom:5px;padding-bottom:5px}
+#app.terminal-bbg #research-quality .audt-pair-metrics {margin:5px 0;gap:5px}
+#app.terminal-bbg #research-quality .audt-pair-metrics>div {padding:5px 7px}
+@media(max-width:760px){
+ #app.terminal-bbg #research-quality .ws-overview .audt-compact-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app.terminal-bbg #research-quality .audt-compact-nav button {min-height:44px}
+ #app.terminal-bbg #research-quality .audt-compact-kpis .ws-card {padding:6px 7px}
+ #app.terminal-bbg #research-quality .audt-compact-kpis .ws-card>strong {font-size:17px}
+ #app.terminal-bbg #research-quality .audt-compact-kpis .ws-card>.audt-compact-count {font-size:13px}
+}

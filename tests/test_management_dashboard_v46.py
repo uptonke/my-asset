@@ -439,9 +439,19 @@ a.deepEqual(attrFilterEvents(null,'','ALL','ALL','date'),[]);
         node = self.dom.find(id="research-quality")
         overview = node.find("div", class_="ws-overview")
         self.assertIsNotNone(overview)
-        self.assertEqual(overview.find("span", class_="ws-version").string, "UI v4.9.18a")
+        self.assertEqual(overview.find("span", class_="ws-version").string, "UI v4.9.18b")
         for key in ("audt-closeout", "audt-aligned", "audt-strict", "audt-cash", "audt-fingerprint"):
             self.assertIsNotNone(overview.find(id=key))
+        # Inspect the unrendered Vue template using the same tag traversal as
+        # the surrounding static assertions; CSS selection is browser-tested.
+        closeout = overview.find(id="audt-closeout")
+        compact = closeout.find("div", class_="audt-compact-kpis")
+        self.assertIsNotNone(compact, "Six-KPI container missing from AUDT closeout template")
+        self.assertEqual(len(compact.find_all("div", class_="ws-card", recursive=False)), 6)
+        self.assertTrue(overview.find(id="audt-aligned").has_attr("open"))
+        for key in ("audt-strict", "audt-cash", "audt-fingerprint"):
+            self.assertFalse(overview.find(id=key).has_attr("open"))
+        self.assertIsNotNone(overview.find(id="audt-legacy-detail"))
         self.assertIsNotNone(overview.find("div", class_="ws-snapshot-grid"))
         self.assertIsNotNone(overview.find("progress", attrs={":value": "m.n", ":max": "m.d"}))
         self.assertIsNotNone(overview.find("tr", attrs={"v-for": "g in audtFindingGroups"}))
@@ -476,7 +486,7 @@ a.equal(audtCountDelta({...reg,current:{n:null}},'n'),'—');
         subprocess.run([nodejs,"-e",script],check=True,capture_output=True,text=True)
         self.assertIsNotNone(node.find(id="audt-gate"))
         self.assertIsNotNone(node.find(id="audt-snapshots"))
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-audt-workspace.css?v=audt-ui4918b"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-audt-workspace.css?v=audt-ui4918-compact"))
 
     def test_risk_workspace_summary_and_research_navigation(self):
         risk = self.dom.find(id="research-risk")
