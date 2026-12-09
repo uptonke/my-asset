@@ -24,6 +24,7 @@ jobs:
           python-version: '3.11'
       - run: node --check assets/js/app.bundle.js
       - run: node tests/test_cro_reliability.mjs
+      - run: node tests/test_cro_autonomous_dashboard_v186.mjs
       - run: node tests/test_cro_grounded.mjs
       - run: node tests/test_cro_ranking.mjs
       - run: node scripts/build_cro_shared_core_v183.mjs --check
