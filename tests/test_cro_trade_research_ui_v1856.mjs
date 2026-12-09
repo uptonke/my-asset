@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {attachResearch,confirmTrade} from '../assets/js/cro-trade-research-ui-v1856.mjs';
+const c={revision:2,candidate_id:'a'.repeat(64),status:'NEW_LEDGER_OBSERVATION',invalidated:false};
+const r={revision:2,candidate_id:c.candidate_id,ai_status:'PASS',evidence_rows:[['A','XRAY','Concentration',2,'pp']],focus_ids:['A']};
+const [joined]=attachResearch([c],[r],[],[]);
+assert.equal(joined.research.horizons.length,5);assert.equal(joined.research.focus[0][3],2);assert.equal(joined.research.confirmation,null);
+assert.equal(attachResearch([c],[],[],[])[0].research,undefined);
+const chain={insert(x){this.x=x;return this;},select(){return this;},async single(){return {data:{...this.x,confirmed_at:'2026-12-10'}};}};
+const client={auth:{async getSession(){return {data:{session:{user:{id:'owner'}}}};}},from(x){assert.equal(x,'cro_trade_confirmation_v1855');return chain;}};
+assert.equal((await confirmTrade(client,joined,'ACKNOWLEDGED','')).owner_id,'owner');
+await assert.rejects(confirmTrade(client,{...joined,invalidated:true},'ACKNOWLEDGED',''),/NOT_ELIGIBLE/);
+await assert.rejects(confirmTrade(client,joined,'REASON_REPORTED',''),/INVALID_CONFIRMATION/);
+console.log('Trade phase B presentation and optional confirmation checks passed');

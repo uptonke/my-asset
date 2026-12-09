@@ -188,7 +188,10 @@ def main():
         expected=[{k:observations[0][k] for k in ("revision","source_hash")}] if observations else []
         if latest!=expected:raise ValueError("OBSERVATION_CHANGED")
     for k in sorted(set(valid)-known)[:MAX_NEW]:
-        o,c=valid[k];spec=frozen_spec(row,c);verify_source()
+        o,c=valid[k]
+        try:spec=frozen_spec(row,c)
+        except (KeyError,TypeError,ValueError,ArithmeticError):spec=None
+        verify_source()
         saved=single_write(client,REG,{"owner_id":owner,"revision":k[0],"candidate_id":k[1],"candidate_sha256":digest(c),"evidence_rows":evidence(c),"scenario":spec})
         runs.append(saved)
     now=datetime.now(timezone.utc).astimezone(TAIPEI).date()
