@@ -83,6 +83,7 @@ def exposure(nav,tx,categories,market,captured,today=None):
             except CoverageIssue as e:raise RiskBlocked(e.detail["code"]+": "+t) from e
         if not math.isfinite(mv) or mv<=0:raise RiskBlocked("INVALID_MARKET_VALUE")
         vals[t]={"ticker":t,"bucket":m["bucket"],"currency":expected,"market_value_twd":mv,
+                 "category":cat,"instrument_id":m.get("instrument_id"),
                  "source":"captured_daily_mark" if exact else m.get("source","unknown")}
     if exact and set(vals)!=set(s["holdings"]):raise RiskBlocked("CAPTURED_HOLDING_SET_MISMATCH")
     cash=float(s["cash_twd"]) if exact else math.fsum(x["flow"] for x in earlier)

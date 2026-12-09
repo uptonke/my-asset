@@ -1076,6 +1076,17 @@ def archive_snapshot(output_dir: Path, fund: str, payload: dict[str, Any], today
     archive = output_dir.parent / "archive" / today.isoformat() / f"{fund}.json"
     if not archive.exists():
         _write_json(archive, payload)
+    else:
+        # Preserve materially different observations on the same UTC day.
+        import hashlib
+        versions=[archive,*sorted(archive.parent.glob(fund+".*.json"))]
+        for v in versions:
+            try:
+                if _snapshot_materially_equal(json.loads(v.read_text(encoding="utf-8")),payload):return
+            except (OSError,ValueError,TypeError):pass
+        digest=hashlib.sha256(json.dumps(payload,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+        variant=archive.with_name(fund+"."+digest+".json")
+        if not variant.exists():_write_json(variant,payload)
 
 
 def run(output_dir: Path, strict: bool = False, funds: tuple[str, ...] = FUNDS) -> int:
