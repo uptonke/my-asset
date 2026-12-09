@@ -10,3 +10,13 @@ assert.equal(importWeights([{id:'AAA',currency:'USD',value:1},{id:'AAA',currency
 assert.equal(percentSpec({assets:[{id:'AAA',currency:'USD',baseline_pct:100,alternative_pct:100.001}],cost_bps:0,rationale:'explicit'}),null);
 assert.equal(percentSpec({assets:r,cost_bps:'',rationale:'explicit'}),null);
 console.log('Counterfactual UI: exact percent conversion, cash and NAV reconciliation, deterministic import passed');
+
+const modern={assets:r,cost_bps:30,rationale:'explicit',cash_annual_pct:0};
+assert.equal(percentSpec(modern).cash_annual_bps,0);
+assert.equal(percentSpec({...modern,cash_annual_pct:''}),null);
+assert.equal(percentSpec({...modern,cash_annual_pct:1.235}),null);
+assert.equal(percentSpec({...modern,cash_annual_pct:10.01}),null);
+assert.equal(percentSpec({...modern,cash_annual_pct:-1.25}).cash_annual_bps,-125);
+assert.ok(percentSpec({...modern,assets:[{id:'AAA',currency:'USD',baseline_pct:100,alternative_pct:100},{id:'CASH_TWD',currency:'TWD',baseline_pct:0,alternative_pct:0}]}));
+assert.equal(percentSpec({...modern,assets:[{id:'AAA',currency:'USD',baseline_pct:100,alternative_pct:100}]}),null);
+console.log('1.7.10.2 editor: explicit cash rate, no silent zero, 0% cash sleeve passed');

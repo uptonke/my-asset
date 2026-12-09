@@ -36,3 +36,31 @@ const later={...records[0],recorded_at:new Date(Date.parse(records[0].recorded_a
 assert.equal(firstVintage([later,records[0]],'2026-04-25').recorded_at,records[0].recorded_at);
 assert.equal(vintageWindow('2026-04-25').from,'2026-04-25T16:00:00.000Z');
 console.log('Counterfactual archive: exact first vintage, hash, mark/FX/anchor reconciliation, maturity and research-only governance passed');
+
+const modernSpec={anchor_policy:'RECORDED_ANCHOR_REBASE_V2',cash_annual_bps:200,cost_bps:100,rationale:'predeclared',
+ assets:[{id:'AAA',currency:'USD',baseline_bps:9500,alternative_bps:6000},{id:'BBB',currency:'TWD',baseline_bps:0,alternative_bps:3000},{id:'CASH_TWD',currency:'TWD',baseline_bps:500,alternative_bps:1000}]};
+const modernRegistry={...registry,spec:modernSpec};
+const rebasedAnchor={...anchor,nav:100,cash:8,holdings:[{...anchor.holdings[0],value:92}]};
+const modern=run({registry:modernRegistry,anchor:rebasedAnchor});
+assert.equal(modern.status,'ARCHIVED_PROXY_RESEARCH_ONLY');
+assert.equal(modern.anchor.status,'RECORDED_ANCHOR_REBASED');
+assert.ok(Math.abs(modern.anchor.one_way_drift_bps-300)<1e-8);
+assert.deepEqual(modern.anchor.actual_weights.map(x=>x.id),['AAA','BBB','CASH_TWD']);
+assert.equal(modern.cash_return.actual_cash_return_certified,false);
+const stock=(1.02*1.01)**4,cash=1.02**(4/52);
+assert.ok(Math.abs(modern.baseline_return_pct-(.92*stock+.08*cash-1)*100)<1e-9);
+const wealth=(1-.01*.92)/(1+.01*(.3-.6));
+assert.ok(Math.abs(modern.assumed_initial_cost_pct-(1-wealth)*100)<1e-9);
+assert.ok(Math.abs(modern.alternative_return_pct-(wealth*(.6*stock+.3*1.01**4+.1*cash)-1)*100)<1e-9);
+assert.ok(Math.abs(modern.one_way_turnover_pct-32)<1e-8);
+const exactlyLimit=run({registry:modernRegistry,anchor:{...rebasedAnchor,cash:10,holdings:[{...anchor.holdings[0],value:90}]}});
+assert.equal(exactlyLimit.status,'ARCHIVED_PROXY_RESEARCH_ONLY');
+assert.equal(run({registry:modernRegistry,anchor:{...rebasedAnchor,cash:10.01,holdings:[{...anchor.holdings[0],value:89.99}]}}).reason,'ANCHOR_DRIFT_LIMIT_EXCEEDED');
+assert.equal(run({registry:modernRegistry,anchor:{...rebasedAnchor,cash:-1}}).status,'UNAVAILABLE');
+assert.equal(run({registry:modernRegistry,anchor:{...rebasedAnchor,holdings:[{...anchor.holdings[0],id:'BBB',value:92}]}}).reason,'ANCHOR_MARK_MISMATCH');
+assert.equal(run({registry:{...modernRegistry,spec:{...modernSpec,cash_annual_bps:null}},anchor:rebasedAnchor}).reason,'INVALID_SPEC');
+const zeroSpec={...registry.spec,anchor_policy:'RECORDED_ANCHOR_REBASE_V2',cash_annual_bps:0,assets:[...registry.spec.assets,{id:'CASH_TWD',currency:'TWD',baseline_bps:0,alternative_bps:0}]};
+assert.equal(run({registry:{...registry,spec:zeroSpec},anchor}).status,'ARCHIVED_PROXY_RESEARCH_ONLY');
+assert.equal(run({registry:{...registry,spec:{...zeroSpec,cash_annual_bps:undefined}},anchor}).reason,'INVALID_SPEC');
+assert.equal(run({registry:modernRegistry,anchor:rebasedAnchor,records:records.slice(1)}).reason,'MISSING_FIRST_WEEK_VINTAGE');
+console.log('1.7.10.2: exact rebased weights, fixed alternative, cost and cash arithmetic, drift boundary and legacy gating passed');

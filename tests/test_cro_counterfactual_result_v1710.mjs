@@ -15,3 +15,14 @@ assert.equal(attachArchivedResults(rows,[{...record,result:{...z,status:'UNAVAIL
 const q={select(){return q},eq(){return q},in(){return q},limit:async()=>({error:{code:'PGRST205'}})};
 assert.equal((await readArchivedResults({from:()=>q},rows,uid))[0].horizons[0].reason,'RESULT_MIGRATION_REQUIRED');
 console.log('Result UI: ownership, safety flags, arithmetic, pending/missing data and migration guards passed');
+
+const modernRows=[{...rows[0],spec:{anchor_policy:'RECORDED_ANCHOR_REBASE_V2',cash_annual_bps:200,assets:[{id:'AAA',baseline_bps:9500},{id:'CASH_TWD',baseline_bps:500}]}}];
+const modern={...z,anchor_policy:'RECORDED_ANCHOR_REBASE_V2',cash_return:{status:'PREDECLARED_ASSUMPTION_ONLY',annual_bps:200,weekly_return:Math.expm1(Math.log1p(.02)/52),day_count:'52_WEEK_EFFECTIVE',actual_cash_return_certified:false},anchor:{status:'RECORDED_ANCHOR_REBASED',drift_limit_bps:500,one_way_drift_bps:300,actual_weights:[{id:'AAA',weight:.92},{id:'CASH_TWD',weight:.08}],registered_weights:[{id:'AAA',bps:9500},{id:'CASH_TWD',bps:500}]}};
+assert.equal(attachArchivedResults(modernRows,[{...record,result:modern}],uid)[0].horizons[0].anchor_drift_bps,300);
+assert.throws(()=>attachArchivedResults(modernRows,[record],uid));
+assert.throws(()=>attachArchivedResults(rows,[{...record,result:modern}],uid));
+assert.throws(()=>attachArchivedResults(modernRows,[{...record,result:{...modern,cash_return:{...modern.cash_return,annual_bps:0}}}],uid));
+assert.throws(()=>attachArchivedResults(modernRows,[{...record,result:{...modern,anchor:{...modern.anchor,one_way_drift_bps:10}}}],uid));
+const blocked=attachArchivedResults(modernRows,[{...record,result:{...modern,status:'UNAVAILABLE',reason:'ANCHOR_DRIFT_LIMIT_EXCEEDED'}}],uid)[0].horizons[0];
+assert.equal(blocked.baseline_return_pct,undefined);assert.equal(blocked.anchor_weights.length,2);
+console.log('1.7.10.2 result display: policy binding, cash assumption, drift diagnostics and blocked metrics passed');
