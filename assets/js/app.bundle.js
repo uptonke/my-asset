@@ -704,6 +704,11 @@ createApp({
         const agentResearchBusy=ref(false),agentResearchStatus=ref('尚未執行整合研究'),agentResearchDraft=ref(null);
         const agentCost=ref(''),agentCash=ref('');
         const agentProxyBusy=ref(false),agentProxyStatus=ref('尚未檢查伺服器金鑰'),agentProxyQuota=ref(null);
+        const shadowData=ref(null),shadowBusy=ref(false),shadowStatus=ref('尚未讀取 AI Shadow Research');
+        async function loadShadowResearch(){
+            if(shadowBusy.value||!isLoggedIn.value)return;shadowBusy.value=true;
+            try{const {data}=await supabase.auth.getSession();const uid=data?.session?.user?.id;const result=await croProxyCall({url:supabaseUrl,publicKey:supabaseKey,token:data?.session?.access_token,body:{action:'shadow_list'}});const current=await supabase.auth.getSession();if(isLoggedIn.value&&uid&&current.data?.session?.user?.id===uid){shadowData.value=result;shadowStatus.value='已讀取最近最多 100 筆 AI-only 研究；非人工決策或正式 CRO。';}}catch(e){shadowStatus.value=croSafeMessage(e instanceof CroError?e.code:'INTERNAL');}finally{shadowBusy.value=false;}
+        }
         const inferenceRows=ref([]),inferenceRecord=ref(null),inferenceReplay=ref(null),inferenceBusy=ref(false),inferenceStatus=ref('尚未讀取推論稽核'),inferenceModel=ref(''),inferenceInRate=ref(''),inferenceOutRate=ref('');
         const inferenceModels=computed(()=>[...new Set(inferenceRows.value.map(r=>r.model))]);
         const inferenceStats=computed(()=>{
@@ -1801,7 +1806,7 @@ ${JSON.stringify(croCompact(candidates))}
         // First authenticated entry reads only; manual buttons remain available to retry.
         let agentReadStarted=false;
         watch([isLoggedIn,currentTab],async ([logged,tab])=>{
-            if(!logged){agentReadStarted=false;agentSection.value='review';agentResearchDraft.value=null;agentCost.value='';agentCash.value='';inferenceRows.value=[];inferenceRecord.value=null;inferenceReplay.value=null;return;}
+            if(!logged){agentReadStarted=false;agentSection.value='review';agentResearchDraft.value=null;agentCost.value='';agentCash.value='';inferenceRows.value=[];inferenceRecord.value=null;inferenceReplay.value=null;shadowData.value=null;return;}
             if(tab!=='agent'||agentReadStarted||agentReading.value)return;
             agentReadStarted=true;agentReading.value=true;
             try{
@@ -9665,6 +9670,7 @@ chartCML.data.datasets = [
             terminalStatusLabel, terminalAxis,
             syncHoldingsHeaderScroll,
             agentProxyBusy, agentProxyStatus, agentProxyQuota, checkAgentProxy,
+            shadowData,shadowBusy,shadowStatus,loadShadowResearch,
             inferenceRows,inferenceRecord,inferenceReplay,inferenceBusy,inferenceStatus,inferenceModel,inferenceModels,inferenceInRate,inferenceOutRate,inferenceStats,inferenceAction,
             agentSection, agentSections, agentReading, agentMetrics, agentHighlights, agentResearchBusy, agentResearchStatus, agentResearchDraft, agentDraftCurrent, agentDraftDecision, agentCost, agentCash, agentAuditSuggestions, runAgentResearch, prepareAgentDecision, prepareAgentScenario,
             croInsight, croDashboard, croReviewHistory, croReviewHistoryStatus, croReviewHistoryBusy, loadCroReviewHistory, croDecisionKey, croDecisionType, croDecisionNote, croDecisionBusy, croDecisionStatus, croDecisionRows, croDecisionPanel, croDecisionLabels, croDecisionReady, croDecisionTime, croDecisionPct, croDecisionOutcomeLabel, loadCroDecisions, saveCroDecision, croAuditBusy, croAuditStatus, croAuditData, croAuditKey, croAuditCandidate, croAuditDecision, croAuditSelected, croAuditLedgerLabel, loadCroExecutionAudit, saveCroLedgerLink, croCfBusy, croCfStatus, croCfRows, croCfKey, croCfAssets, croCfCost, croCfCashAnnual, croCfReason, croCfConfirm, croCfDecision, croCfTotals, croCfImportNotice, croCfImportHoldings, croCfAddCash, croCfCopyWeights, croCfDelta, croCfSyncAll, croCfAdd, croCfRemove, loadCroScenarios, saveCroScenario, isCroThinking, croSaving, croStatus, croMode, croModel, croInputPrice, croOutputPrice, clearCroLegacyKey, cancelQuantInsight, liquidityBufferRatio, bufferPresets, applyLiquidityBuffer, nudgeLiquidityBuffer, commitTerminalSetting, generateQuantInsight, chaosMeta,

@@ -25,6 +25,13 @@ export function scenarioWindow(registeredAt,horizon){
  const anchor=local+((6-new Date(local).getUTCDay()+7)%7||7)*DAY;
  return {anchor_date:iso(anchor),end_date:iso(anchor+horizon*WEEK)};
 }
+// AI shadow registrations have their own immutable registration time; no human decision fabricated.
+export function validRegistryTime(row){
+ const t=stamp(row?.registered_at);
+ if(t===null)return false;
+ if(row?.source_kind==='AI_SHADOW')return row.decision_recorded_at===undefined&&typeof row.run_id==='string'&&/^[0-9a-f-]{36}$/i.test(row.run_id);
+ const decision=stamp(row?.decision_recorded_at);return decision!==null&&t>=decision;
+}
 export function scenarioStatus(row,asOf){
  const s=scenarioSpec(row?.spec),t=stamp(row?.registered_at),decision=stamp(row?.decision_recorded_at);
  if(!s||t===null||decision===null||t<decision||date(asOf)===null)return {status:'UNAVAILABLE',reason:'INVALID_REGISTRY'};
@@ -55,9 +62,9 @@ export function evaluateScenario({registry,weeklyRows,asOf,horizonWeeks,inputCla
  const base={version:'1.7.4',research_only:true,execution_permission:false,causal_attribution:false,actual_baseline_certified:false,input_class:inputClass,status:'UNAVAILABLE',horizon_weeks:horizonWeeks};
  const fail=(reason,extra={})=>({...base,...extra,reason});
  if(!['SYNTHETIC','UNVERIFIED_PROXY'].includes(inputClass))return fail('SOURCE_NOT_CLASSIFIED');
- const s=scenarioSpec(registry?.spec),registered=stamp(registry?.registered_at),decision=stamp(registry?.decision_recorded_at);
+ const s=scenarioSpec(registry?.spec);
  const w=scenarioWindow(registry?.registered_at,horizonWeeks);
- if(!s||registered===null||decision===null||registered<decision||!w||date(asOf)===null)return fail('INVALID_REGISTRY');
+ if(!s||!validRegistryTime(registry)||!w||date(asOf)===null)return fail('INVALID_REGISTRY');
  if(asOf<w.end_date)return fail('HORIZON_NOT_MATURED',w);
  if(!Array.isArray(weeklyRows))return fail('MISSING_MARKET_PANEL',w);
  const assets=new Map(s.assets.map(a=>[a.id,a])),byKey=new Map();
