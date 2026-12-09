@@ -1,4 +1,5 @@
 """MC 2.7.12: private first-vintage prospective DCC forecasts, no backfill."""
+import json
 import math
 import os
 import re
@@ -79,13 +80,14 @@ def capture_payload(parent,detail,*,now,commit):
         d=dcc.fit(ds,r,w)
         ids=[a["asset_id"] for a in assets]
         training={"dates":ds,"assets":ids,"simple_twd_total_return_proxy":r.tolist()}
-        out["weights"]={a:float(x) for a,x in zip(ids,w)}
-        out["identities"]={a["asset_id"]:{"currency":a["currency"],"source":a.get("source")} for a in assets}
-        out["provenance"]={"training":training,"training_sha256":digest(encode(training)),
+        weights={a:float(x) for a,x in zip(ids,w)}
+        identities={a["asset_id"]:{"currency":a["currency"],"source":a.get("source")} for a in assets}
+        provenance={"training":training,"training_sha256":digest(encode(training)),
             "exposure_basis":ex["basis"],"exposure_sha256":digest(encode(ex)),
             "excluded_assets":excluded,"frozen_weight":float(frozen),"zero_return_weight":float(d["cash"]),
             "marginal":{k:np.asarray(d[k]).tolist() for k in ("mu","initial","omega","alpha","beta")},
             "specifications":{},"student_df":dcc.DF,"persistence_cap":dcc.CAP}
+        out.update(weights=weights,identities=identities,provenance=provenance)
         variants=spec.variants(d)
         for h in HORIZONS:
             forecasts={};failures={}
@@ -113,7 +115,7 @@ def capture_payload(parent,detail,*,now,commit):
 
 
 def validate_record(row):
-    raw=row["payload"];v=__import__("json").loads(raw);origin=date.fromisoformat(row["origin"])
+    raw=row["payload"];v=json.loads(raw);origin=date.fromisoformat(row["origin"])
     obs=pd.Timestamp(row["observed_at"]);stamp=pd.Timestamp(row["recorded_at"]);cut=decision(str(origin))
     if (digest(raw)!=row["payload_sha256"] or v["origin"]!=str(origin) or
         v["protocol"]!=PROTOCOL or v["research_only"] is not True or
@@ -139,6 +141,9 @@ def validate_record(row):
             raise ValueError("ARCHIVE_INVALID_PROVENANCE")
     elif any(v["forecasts"].values()):
         raise ValueError("ARCHIVE_FORECAST_WITHOUT_WEIGHTS")
+    complete=all(set(v["forecasts"].get(str(h),{}))==set(NAMES) for h in HORIZONS)
+    if (v["forecast_status"]=="RESEARCH_ONLY")!=complete or v["forecast_status"] not in ("RESEARCH_ONLY","PARTIAL_RESEARCH","BLOCKED"):
+        raise ValueError("ARCHIVE_FORECAST_STATUS_MISMATCH")
     for h,models in v["forecasts"].items():
         if h not in ("1","13") or not set(models)<=set(NAMES):raise ValueError("ARCHIVE_INVALID_MODELS")
         for name,levels in models.items():
