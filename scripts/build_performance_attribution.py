@@ -21,7 +21,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='econometrics-1.6.8-10-shadow-lifecycle-perf6-hybrid-shrink-score-overlap-1.3.7.6-7-1.4.8-9-v1-history-audits-covbeta-audit-v1-joint-prospective-perf41-perf5-storage-v133-audt47-price-closure-cash-scenario-audt4913-nav-change-v4714'
+ENGINE_VERSION='econometrics-1.6.8-10-shadow-lifecycle-perf6-hybrid-shrink-score-overlap-1.3.7.6-7-1.4.8-9-v1-history-audits-covbeta-audit-v1-joint-prospective-perf41-perf5-storage-v133-audt47-price-closure-cash-scenario-audt4918-nav-change-v4714'
 
 
 def number(x):
@@ -536,6 +536,17 @@ def build(row,market=None,factor_data=None,research_prices=None):
     except Exception as exc:
         safe_failure("LEGACY_RESIDUAL_DIAGNOSTICS_BUILD",exc)
         actual_audit["legacy_residual_diagnostics"]={"version":"v4.9.13","status":"UNAVAILABLE","execution_permission":False,"formal_attribution_permission":False}
+    from performance_audt_closeout import strict_snapshot_report, cash_settlement_report, historical_anomalies, capture_fingerprint_report, integrate_remediation
+    for key,fn in (("strict_pit_snapshot",lambda:strict_snapshot_report(nav,captured,portfolio_risk)),
+                   ("cash_settlement_reconciliation",lambda:cash_settlement_report(nav,tx,actual_reconciliation)),
+                   ("historical_nav_anomalies",lambda:historical_anomalies(nav,actual_reconciliation,pit)),
+                   ("capture_fingerprint_diagnostics",lambda:capture_fingerprint_report(row.get("history_data") or [],tx,pit))):
+        try:actual_audit[key]=fn()
+        except Exception as exc:
+            safe_failure("AUDT_CLOSEOUT_"+key.upper(),exc)
+            actual_audit[key]={"status":"UNAVAILABLE","research_only":True,"execution_permission":False,"formal_attribution_permission":False}
+    try:actual_audit["remediation"]=integrate_remediation(actual_audit)
+    except Exception as exc:safe_failure("AUDT_REMEDIATION_INTEGRATION",exc)
     for key,fn in (("nav_gap",lambda:endpoint_diagnostics(nav,adjusted,market,captured,decision.get("nav_bridge",{}))),
                    ("fund_execution",lambda:fund_diagnostics(decision.get("trading",{}),market)),
                    ("fund_execution_gate",lambda:fund_execution_gate(decision.get("trading",{}),market,categories,tx,max(nav))),

@@ -4,7 +4,11 @@ from pathlib import Path
 import math
 from enrich_xray_lookthrough import DEFAULT_HOLDINGS_DIR, SUPPORTED_FUNDS, load_snapshot
 
-def select_snapshots(as_of, holdings_dir=DEFAULT_HOLDINGS_DIR):
+def select_snapshots(as_of, holdings_dir=DEFAULT_HOLDINGS_DIR, *, observed_by=None):
+    if observed_by is not None:
+        if not isinstance(observed_by,datetime) or observed_by.tzinfo is None:
+            raise ValueError('Timezone-aware capture timestamp required')
+        observed_by=observed_by.astimezone(timezone.utc)
     root=Path(holdings_dir)
     archive=root.parent/"archive"
     dirs=[]
@@ -27,7 +31,8 @@ def select_snapshots(as_of, holdings_dir=DEFAULT_HOLDINGS_DIR):
                 ts=datetime.fromisoformat(s["fetched_at"].replace("Z","+00:00"))
                 if ts.tzinfo is None:raise ValueError("Missing observation timezone")
                 fetched=ts.astimezone(timezone.utc).date()
-                if d>fetched or fetched>as_of or d>as_of or (observed and fetched>observed):
+                if (d>fetched or fetched>as_of or d>as_of or (observed and fetched>observed)
+                    or (observed_by is not None and ts.astimezone(timezone.utc)>observed_by)):
                     raise ValueError("Future or inconsistent vintage")
                 if s.get("fund")!=fund or s.get("lookthrough_mode")!="EQUITY_LOOKTHROUGH":raise ValueError("Identity")
                 if not s.get("source") or not s.get("source_quality"):raise ValueError("Missing provenance")

@@ -286,4 +286,66 @@ class CutoffGovernance4913(unittest.TestCase):
         self.assertEqual(r["rows"][0]["cutoff_effect_twd"],-8.)
         self.assertEqual(r["rows"][0]["identity_error_twd"],0.)
 
+class AUDTCloseout4918(unittest.TestCase):
+    def test_strict_observation_timestamp(self):
+        from tempfile import TemporaryDirectory
+        from datetime import datetime
+        import json
+        from performance_audt_closeout import strict_snapshot_report
+        a=pd.Timestamp("2026-12-05")
+        def snapshot(t,asof,ts):
+            return {"fund":t,"as_of":asof,"fetched_at":ts,"source":"fixture","source_quality":"OFFICIAL_DAILY",
+                    "lookthrough_mode":"EQUITY_LOOKTHROUGH","holdings":[{"ticker":"A","asset_class":"equity","weight":1.,"id_type":"ISIN","id":"US0378331005"}]}
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)/"latest";root.mkdir()
+            for day,ts in (("2026-12-04","2026-12-04T22:00:00Z"),("2026-12-05","2026-12-05T21:00:00Z")):
+                q=root.parent/"archive"/day;q.mkdir(parents=True)
+                (q/"QQQ.json").write_text(json.dumps(snapshot("QQQ",day,ts)))
+            ex={"as_of":"2026-12-05","basis":"VALID_AUTOMATED_CAPTURE","holdings":[{"ticker":"QQQ","weight":1.,"bucket":"global_equity","currency":"USD"}]}
+            c={"2026-12-05":{"captured_at":"2026-12-05T18:41:00+08:00","capture_mode":"automated_completed_daily_marks","quote_dates_verified":True,"fallback_count":0}}
+            r=strict_snapshot_report({a:100.},c,{"exposure":ex},root)
+            q=next(x for x in r["strict_snapshot_selection"] if x["ticker"]=="QQQ")
+            self.assertEqual(q["as_of"],"2026-12-04")
+            self.assertEqual(r["strict_unmapped_pct"],0.)
+            self.assertEqual(strict_snapshot_report({a:100.},{},{"exposure":ex},root)["status"],"UNAVAILABLE")
+
+    def test_cash_deferral_does_not_change_two_interval_residual(self):
+        from performance_audt_closeout import cash_settlement_report
+        a,b,c=pd.to_datetime(["2026-07-25","2026-08-01","2026-08-08"])
+        nav={a:100.,b:100.,c:60.}
+        tx=[{"date":b,"type":"withdraw","flow":-40.,"ticker":"","qty":0.}]
+        ep=[{"date":str(d.date()),"known_assets_twd":80.,"ledger_implied_cash_twd":v,
+             "complete_endpoint_gap_twd":nav[d]-80.-v} for d,v in ((a,20.),(b,-20.),(c,-20.))]
+        ps=[{"start":str(x.date()),"end":str(y.date()),"status":"REVIEW_REQUIRED","residual_twd":r} for x,y,r in ((a,b,40.),(b,c,-40.))]
+        report=cash_settlement_report(nav,tx,{"residual_localization":{"endpoints":ep,"periods":ps}})
+        r=report["rows"][0]
+        self.assertEqual(r["identity_error_twd"],0.)
+        self.assertEqual(r["external_flow_timing_scenarios"][0]["scenario_residual_twd"],0.)
+        self.assertEqual(r["external_flow_timing_scenarios"][0]["next_interval_residual_twd"],0.)
+        self.assertEqual(r["external_flow_timing_scenarios"][0]["two_interval_identity_error_twd"],0.)
+        self.assertFalse(report["independent_settlement_evidence"])
+
+    def test_anomaly_and_fingerprint_and_remediation(self):
+        from performance_audt_closeout import historical_anomalies,capture_fingerprint_report,integrate_remediation
+        from performance_pit_nav import ledger_fingerprint
+        dates=list(pd.date_range("2026-01-01",periods=9));nav=dict.fromkeys(dates,1000.)
+        eps=[{"date":str(d.date()),"complete_endpoint_gap_twd":v} for d,v in zip(dates,[1,2,3,4,5,6,7,8,100])]
+        pit={"snapshots":[{"date":r["date"],"status":"LEGACY"} for r in eps]}
+        r=historical_anomalies(nav,{"residual_localization":{"endpoints":eps}},pit)
+        self.assertIn("ROBUST_GAP_OUTLIER",r["rows"][0]["flags"])
+        d=dates[-1];k=str(d.date())
+        v={"version":"v2","date":k,"captured_at":k+"T12:00:00+08:00","capture_mode":"automated_completed_daily_marks",
+           "cutoff_date":str((d-pd.Timedelta(days=1)).date()),"ledger_count":0,"ledger_fingerprint":"wrong","quote_dates_verified":True,
+           "quote_timestamps_verified":False,"cash_twd":0.,"holdings":[]}
+        f=capture_fingerprint_report([{"date":k,"valuation":v}],[],{"snapshots":[{"date":k,"status":"INVALID"}]})
+        self.assertEqual(f["rows"][0]["failed_or_unavailable_checks"],["ledger_fingerprint"])
+        v["ledger_fingerprint"]=ledger_fingerprint([])
+        f=capture_fingerprint_report([{"date":k,"valuation":v}],[],{"snapshots":[{"date":k,"status":"INVALID"}]})
+        self.assertEqual(f["rows"][0]["status"],"REVIEW_REQUIRED")
+        r=integrate_remediation({"remediation":{"cases":[{"scope":"PNL","route":"SOURCE","start":"a","end":"b"}]},
+              "cutoff_audit":{"validated_pair_pnl":[{"start":"a","end":"b","status":"RECONCILED_RESEARCH_ONLY","material":False,"aligned_residual_twd":0.,"baseline_residual_twd":30.}]}})
+        self.assertEqual(r["cases"][0]["resolution_state"],"RESEARCH_RECONCILED_LEGACY_OPEN")
+        self.assertEqual(r["status"],"REVIEW_REQUIRED")
+        self.assertEqual(r["closeout"]["legacy_open_count"],1)
+
 if __name__=="__main__":unittest.main()
