@@ -2354,6 +2354,52 @@ const totalPortfolioNav = computed(() => {
     return totalStockValueTwd.value + safeCash;
 });
 
+// PERF v4.7.6–8: presentation only, live values are never persisted.
+const navChangeModule=ref(null), navChangeLoadError=ref(false);
+const navChangePeriod=ref('1W'), navCustomStart=ref(''), navCustomEnd=ref('');
+const navRankSort=ref('absolute'), navRankFilter=ref(''), navRefreshTick=ref(0);
+const navChangePeriods=['LIVE','LATEST','1D','1W','1M','3M','6M','1Y','YTD','ALL','CUSTOM'];
+onMounted(async()=>{try{navChangeModule.value=await import('./nav-change-ui-v476.mjs');}catch{navChangeLoadError.value=true;}});
+const navPrivateReport=computed(()=>isLoggedIn.value&&cloudHydrated.value?performanceAttribution.value?.nav_change_attribution:null);
+const navCustomDates=computed(()=>navChangeModule.value?.navDates(navPrivateReport.value)||[]);
+watch(navCustomDates,dates=>{
+    if(!dates.includes(navCustomStart.value)||!dates.includes(navCustomEnd.value)||navCustomStart.value>=navCustomEnd.value){
+        navCustomStart.value=dates.at(-2)||'';navCustomEnd.value=dates.at(-1)||'';
+    }
+},{immediate:true});
+const navLiveWindow=computed(()=>{
+    void navRefreshTick.value;
+    if(!isLoggedIn.value||!cloudHydrated.value)return {status:'UNAVAILABLE',reason:'CLOUD_NOT_HYDRATED'};
+    const m=navChangeModule.value;
+    if(!m)return {status:'UNAVAILABLE',reason:navChangeLoadError.value?'MODULE_LOAD_FAILED':'MODULE_LOADING'};
+    try{
+        const live=m.browserLiveMarks({groups:groupedHoldings.value,priceMap:priceMap.value,cash:cashBalance.value,fx:exchangeRate.value,nav:totalPortfolioNav.value,now:new Date()});
+        return m.liveNavChange({history:realHistoryData.value,ledger:transactions.value,live,hydrated:true});
+    }catch{return {status:'UNAVAILABLE',reason:'INVALID_BROWSER_MARKS'};}
+});
+const navHistoricalWeek=computed(()=>navPrivateReport.value?.windows?.['1W']||{status:'UNAVAILABLE',reason:'PRIVATE_REPORT_REQUIRED'});
+const navChangeWindow=computed(()=>{
+    if(navChangePeriod.value==='LIVE')return navLiveWindow.value;
+    if(!navPrivateReport.value)return {status:'UNAVAILABLE',reason:'PRIVATE_REPORT_REQUIRED'};
+    if(navChangePeriod.value==='CUSTOM'){
+        if(!navChangeModule.value||!navCustomDates.value.length)return {status:'UNAVAILABLE',reason:'CUSTOM_REPORT_REQUIRED'};
+        return navChangeModule.value.customNavWindow(navPrivateReport.value,navCustomStart.value,navCustomEnd.value);
+    }
+    return navPrivateReport.value.windows?.[navChangePeriod.value]||{status:'UNAVAILABLE',reason:'NO_ELIGIBLE_SNAPSHOT'};
+});
+const navChangeChart=computed(()=>navChangeModule.value?.waterfall(navChangeWindow.value)||null);
+const navChangeRows=computed(()=>navChangeModule.value?.navRanking(navChangeWindow.value,navRankSort.value,navRankFilter.value)||[]);
+const navLiveTop=computed(()=>navChangeModule.value?.navRanking(navLiveWindow.value).slice(0,3)||[]);
+const navWeekTop=computed(()=>navChangeModule.value?.navRanking(navHistoricalWeek.value).slice(0,3)||[]);
+function navComponentLabel(k){return navChangeModule.value?.componentNames[k]||k;}
+function navWindowAvailable(w){return !!w&&w.status!=='UNAVAILABLE'&&Number.isFinite(w.nav_change_twd)&&Number.isFinite(w.start_nav_twd)&&Number.isFinite(w.end_nav_twd);}
+function navOpen(period){navChangePeriod.value=period;goToTab('performance');}
+function navRefresh(){navRefreshTick.value++;}
+function navReason(w){
+    const reasons={CLOUD_NOT_HYDRATED:'請登入並完成雲端載入',MODULE_LOADING:'歸因模組載入中',MODULE_LOAD_FAILED:'模組載入失敗，請重新整理',PRIVATE_REPORT_REQUIRED:'請重新生成私人績效報告',CUSTOM_REPORT_REQUIRED:'自訂區間需要 v4.7.6 新報告',NO_ELIGIBLE_SNAPSHOT:'沒有符合期間的有效快照',LATEST_SNAPSHOT_NOT_AUTOMATED_PIT:'最新快照缺少自動估值與交易截止證據',CUSTOM_EXACT_SNAPSHOTS_REQUIRED:'請選擇兩個不同的有效快照日期',CUSTOM_INTERVAL_GAP:'自訂區間含缺漏或不可用子期間',CUSTOM_IDENTITY_FAILED:'自訂區間金額核對失敗'};
+    return reasons[w?.reason]||w?.reason||'資料不可用';
+}
+
 const isCashNegative = computed(() => cashBalance.value < -CASH_EPS);
 const isCashTooHigh = computed(() => totalPortfolioNav.value > 0 && cashBalance.value > totalPortfolioNav.value * 0.5);
 const isCashAlert = computed(() => isCashNegative.value || isCashTooHigh.value);
@@ -9446,6 +9492,7 @@ chartCML.data.datasets = [
             attrPeriod, attrPeriodOptions, attrEffectivePeriod, attrCash, attrTrade, attrTickerFilter, attrSideFilter, attrStatusFilter, attrSort, attrAllEvents, attrSides, attrStatuses, attrVisibleEvents,
             audtGroupSnapshots, audtStatusTone, audtReasonLabel, audtCountDelta, audtSnapshotFilter, audtPriorityFilter, audtSnapshotRows, audtSnapshotStatuses, audtSnapshotGroups, audtFindings, audtFindingGroups, audtPriorities, audtSeverityMax,
             perfScale, perfBar, perfFixed, perfTickerFilter, perfTickerSort, perfVisibleRows,
+            navChangePeriod,navChangePeriods,navCustomStart,navCustomEnd,navCustomDates,navRankSort,navRankFilter,navLiveWindow,navHistoricalWeek,navChangeWindow,navChangeChart,navChangeRows,navLiveTop,navWeekTop,navComponentLabel,navWindowAvailable,navOpen,navRefresh,navReason,
             terminalStatusLabel, terminalAxis,
             syncHoldingsHeaderScroll,
             croInsight, croDashboard, croReviewHistory, croReviewHistoryStatus, croReviewHistoryBusy, loadCroReviewHistory, croDecisionKey, croDecisionType, croDecisionNote, croDecisionBusy, croDecisionStatus, croDecisionRows, croDecisionPanel, croDecisionLabels, croDecisionReady, croDecisionTime, croDecisionPct, croDecisionOutcomeLabel, loadCroDecisions, saveCroDecision, croAuditBusy, croAuditStatus, croAuditData, croAuditKey, croAuditCandidate, croAuditDecision, croAuditSelected, croAuditLedgerLabel, loadCroExecutionAudit, saveCroLedgerLink, croCfBusy, croCfStatus, croCfRows, croCfKey, croCfAssets, croCfCost, croCfCashAnnual, croCfReason, croCfConfirm, croCfDecision, croCfTotals, croCfImportNotice, croCfImportHoldings, croCfAddCash, croCfCopyWeights, croCfDelta, croCfSyncAll, croCfAdd, croCfRemove, loadCroScenarios, saveCroScenario, isCroThinking, croSaving, croStatus, croMode, croModel, croInputPrice, croOutputPrice, clearCroLegacyKey, cancelQuantInsight, liquidityBufferRatio, bufferPresets, applyLiquidityBuffer, nudgeLiquidityBuffer, commitTerminalSetting, generateQuantInsight, chaosMeta,
