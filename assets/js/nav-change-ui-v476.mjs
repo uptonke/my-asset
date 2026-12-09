@@ -70,13 +70,20 @@ export function navMoney(v,signed=true){
  if(abs<.005)return sign+'<0.01';
  return sign+abs.toLocaleString('zh-TW',{minimumFractionDigits:abs<10?2:0,maximumFractionDigits:abs<10?2:0});
 }
+// Presentation tolerance only, restricted to arithmetic dust in residuals.
+// A real fractional-cent residual (e.g. 0.001 TWD) is still visible.
+export const RESIDUAL_DISPLAY_EPS=1e-8;
+export function residualDisplayValue(v){
+ return finite(v)&&Math.abs(v)<=RESIDUAL_DISPLAY_EPS?0:v;
+}
+export function navResidualMoney(v){return navMoney(residualDisplayValue(v));}
 export function navTone(v){return finite(v)&&v>0?'nav-change-up':finite(v)&&v<0?'nav-change-down':'';}
 export function waterfall(w){
  if(!w||w.status==='UNAVAILABLE'||!finite(w.start_nav_twd)||!finite(w.end_nav_twd)||!w.components_twd)return null;
  const components=orderedComponents(w);
  if(!components.every(([k,v])=>Object.hasOwn(componentNames,k)&&finite(v))||!near(w.end_nav_twd-w.start_nav_twd,sum(components.map(x=>x[1]))))return null;
  let running=w.start_nav_twd;
- const changes=components.filter(([,v])=>v!==0).map(([k,v])=>{const from=running;running+=v;return {key:k,label:shortNames[k],from,to:running,amount:v,tone:k==='unexplained_twd'?'residual':v<0?'negative':'positive'};});
+ const changes=components.filter(([k,v])=>k==='unexplained_twd'?residualDisplayValue(v)!==0:v!==0).map(([k,v])=>{const from=running;running+=v;return {key:k,label:shortNames[k],from,to:running,amount:v,tone:k==='unexplained_twd'?'residual':v<0?'negative':'positive'};});
  const values=[w.start_nav_twd,w.end_nav_twd,...changes.flatMap(r=>[r.from,r.to])];
  const min=Math.min(...values),max=Math.max(...values),pad=Math.max((max-min)*.12,Math.abs(w.start_nav_twd)*.002,1);
  const lo=min<0?min-pad:Math.max(0,min-pad),hi=max+pad;
