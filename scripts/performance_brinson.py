@@ -27,16 +27,16 @@ def effects(wp,rp,wb,rb):
     return Rp,Rb,allocation,selection,interaction
 
 def benchmark_prices(config,earliest):
-    from performance_market_data import yahoo_chart
+    from performance_market_data import verified_chart
     from performance_twse_recovery import recover_closures
     data={}
     for g,symbol in config["proxies"].items():
-        px,_,currency=yahoo_chart(symbol,earliest)
+        px,_,currency=verified_chart(symbol,earliest,expected_currency=config["currency"][g])
         if currency!=config["currency"][g]:raise ValueError("Benchmark currency mismatch")
         if currency=="TWD" and symbol.endswith(".TW"):
             px,_,_=recover_closures(symbol[:-3],px,None,earliest)
         data[g]=px
-    fx,_,currency=yahoo_chart("TWD=X",earliest)
+    fx,_,currency=verified_chart("TWD=X",earliest,expected_currency="TWD")
     if currency!="TWD":raise ValueError("Benchmark FX mismatch")
     return data,fx
 

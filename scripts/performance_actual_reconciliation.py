@@ -28,9 +28,11 @@ def dietz(nav,tx,a,b):
         "actual_pnl_twd":profit,"dietz_return_pct":r*100 if r is not None else None,
         "status":"OK" if r is not None else "INVALID_DIETZ"}
 
-def endpoint(nav,tx,categories,market,d,close):
+def endpoint(nav,tx,categories,market,d,close,*,valuation_date=None):
     # Replicate legacy same-date-or-earlier valuation basis, not stricter
     # completed-session risk marks. Cash is a ledger-implied balance only.
+    mark_date=d if valuation_date is None else valuation_date
+    if mark_date>d:raise ValueError("Future valuation date")
     cash=math.fsum(x["flow"] for x in tx if x["date"]<=d)
     holdings=[];missing=[]
     for t in sorted(categories):
@@ -42,12 +44,12 @@ def endpoint(nav,tx,categories,market,d,close):
                 raise ValueError("Unverified inventory or source")
             if m.get("splits") is None or any(x>d for x in m["splits"]):
                 raise ValueError("Unverified split basis")
-            px=m["price"];p=close(px,d);fx=close(market["fx"],d) if m["foreign"] else 1.
+            px=m["price"];p=close(px,mark_date);fx=close(market["fx"],mark_date) if m["foreign"] else 1.
             mv=q*p*fx
             if not math.isfinite(mv) or mv<=0:raise ValueError("Invalid valuation")
             holdings.append({"ticker":t,"shares":q,"market_value_twd":mv,"native_price":p,
-                "fx_to_twd":fx,"quote_date":date_str(px.loc[:d].index[-1]),
-                "fx_quote_date":date_str(market["fx"].loc[:d].index[-1]) if m["foreign"] else None,
+                "fx_to_twd":fx,"quote_date":date_str(px.loc[:mark_date].index[-1]),
+                "fx_quote_date":date_str(market["fx"].loc[:mark_date].index[-1]) if m["foreign"] else None,
                 "source":m.get("source")})
         except Exception as exc:missing.append({"ticker":t,"reason":str(exc)[:160]})
     mv=math.fsum(h["market_value_twd"] for h in holdings)

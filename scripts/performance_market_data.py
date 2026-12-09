@@ -79,7 +79,8 @@ def yahoo_chart(symbol,earliest,adjusted=False,*,host='query1.finance.yahoo.com'
         timeout=25,headers={"User-Agent":"Mozilla/5.0"})
     r.raise_for_status()
     p=r.json()["chart"]["result"][0];meta=p["meta"]
-    if str(meta.get("symbol","")).upper()!=symbol.upper():raise ValueError("Quote symbol mismatch")
+    actual=str(meta.get("symbol","")).upper()
+    if actual!=symbol.upper():raise ValueError("Quote symbol mismatch: requested "+symbol+" returned "+actual[:60])
     tz=meta.get("exchangeTimezoneName")
     if not tz:raise ValueError("Missing quote timezone")
     def dates(x):return pd.to_datetime(x,unit="s",utc=True).tz_convert(tz).tz_localize(None).normalize()
@@ -103,6 +104,20 @@ FUND_YAHOO_IDS={
     "統一奔騰":"F0HKG05X2C",
     "統一黑馬":"F0HKG05X0O",
 }
+
+def verified_chart(symbol,earliest,*,expected_currency):
+    """Retry the identical instrument, never accept an alias or adjusted close."""
+    failures=[]
+    for host in ("query1.finance.yahoo.com","query2.finance.yahoo.com"):
+        try:
+            px,events,currency=yahoo_chart(symbol,earliest,host=host)
+            if currency!=expected_currency:raise ValueError("Quote currency mismatch")
+            if px.empty:raise ValueError("Empty quote series")
+            return px,events,currency
+        except Exception as exc:
+            failures.append(host+": "+str(exc)[:100])
+    raise ValueError(symbol+" | "+"; ".join(failures))
+
 
 def merge_verified_fund_history(reference,candidate,currency,splits):
     if currency!="TWD" or splits or candidate.empty or reference.empty:
@@ -144,12 +159,24 @@ def load_asset(t,cat,earliest,q,*,sitca_content=None):
     import yfinance as yf
     if t in FUND_CODES:
         if cat!="基金":raise ValueError("Fund category conflict")
-        try: px=fund_nav(t);err=None
-        except Exception as exc:
-            px=pd.Series(dtype=float);err=str(exc)[:180]
+        px=pd.Series(dtype=float);err=None
+        for _ in range(2):
+            try:
+                px=fund_nav(t);err=None;break
+            except Exception as exc:err=str(exc)[:180]
         reference=px.copy()
-        px,archive_status,archive_error=apply_fund_archive(t,px)
         source="MoneyDJ recent NAV observations"
+        # Independent SITCA can anchor the existing archive only with the
+        # same exact identity, currency and five agreeing overlap dates.
+        if reference.empty and sitca_content is not None:
+            try:
+                from performance_fund_recovery import parse_sitca_nav
+                candidate=parse_sitca_nav(sitca_content,t)
+                archive=merge_fund_archive(t,pd.Series(dtype=float))
+                merge_verified_fund_history(candidate,archive,"TWD",{})
+                reference=candidate;px=candidate.copy();source="SITCA NAV reference (archive overlap verified)"
+            except Exception:pass
+        px,archive_status,archive_error=apply_fund_archive(t,px)
         if archive_status=="ARCHIVE_VERIFIED_OVERLAP":source+=" + supplied Yahoo NAV archive (verified overlap)"
         if archive_error:source+=" | archive rejected: "+archive_error
         from performance_fund_recovery import recover
@@ -187,8 +214,8 @@ def load_asset(t,cat,earliest,q,*,sitca_content=None):
         if "Adj Close" in h:
             adjusted=series(h["Adj Close"])
     except Exception:
-        px,events,currency=yahoo_chart(sym,earliest)
-        source="Yahoo chart Close + split events"
+        px,events,currency=verified_chart(sym,earliest,expected_currency=expected)
+        source="Yahoo chart Close + split events (identity verified)"
         # No extra provider calls on the valuation fallback path. Missing
         # adjusted data remain unavailable, not silently replaced with Close.
         adjusted=None

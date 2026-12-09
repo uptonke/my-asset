@@ -21,7 +21,7 @@ import pandas as pd
 FACTORS = ["Mkt-RF","SMB","HML","RMW","CMA","Mom","TW_Mkt_RF","Crypto_RF"]
 WINDOWS = {"1W":7,"1M":30,"3M":91,"YTD":None,"12M":365,"SI":None}
 EPS=1e-8
-ENGINE_VERSION='econometrics-1.6.8-10-shadow-lifecycle-perf6-hybrid-shrink-score-overlap-1.3.7.6-7-1.4.8-9-v1-history-audits-covbeta-audit-v1-joint-prospective-perf41-perf5-storage-v133-audt47-price-closure-cash-scenario-audt494'
+ENGINE_VERSION='econometrics-1.6.8-10-shadow-lifecycle-perf6-hybrid-shrink-score-overlap-1.3.7.6-7-1.4.8-9-v1-history-audits-covbeta-audit-v1-joint-prospective-perf41-perf5-storage-v133-audt47-price-closure-cash-scenario-audt498'
 
 
 def number(x):
@@ -90,7 +90,7 @@ def split_leg(q,p0,f0,p1,f1):
     return np.array([q*(p1-p0)*f0,q*p0*(f1-f0),q*(p1-p0)*(f1-f0)],dtype=float)
 
 
-def asset_pnl(ticker,transactions,start,end,price,fx,foreign,splits):
+def asset_pnl(ticker,transactions,start,end,price,fx,foreign,splits,*,endpoint_quotes=None):
     relevant=[x for x in transactions if x["ticker"]==ticker and x["qty"]!=0 and x["date"]<=end]
     opening=sum(x["qty"] for x in relevant if x["date"]<=start)
     trades=[x for x in relevant if start<x["date"]<=end]
@@ -111,8 +111,10 @@ def asset_pnl(ticker,transactions,start,end,price,fx,foreign,splits):
     if any(d>start for d in splits):
         raise ValueError("Split-adjusted quantity basis unverified")
     def rate(d): return close(fx,d) if foreign else 1.
-    p0=close(price,start) if abs(opening)>=EPS else None
-    f0=rate(start) if abs(opening)>=EPS else 1.
+    endpoint_quotes=endpoint_quotes or {}
+    def endpoint_mark(d):
+        return endpoint_quotes[d] if d in endpoint_quotes else (close(price,d),rate(d))
+    p0,f0=endpoint_mark(start) if abs(opening)>=EPS else (None,1.)
     # Fully sold assets still need no closing quote: each held segment ends
     # at its trade-date mark. Use mark-to-market between consecutive trades.
     q=opening; mark_date=start; mark=p0; fmark=f0
@@ -125,7 +127,7 @@ def asset_pnl(ticker,transactions,start,end,price,fx,foreign,splits):
         execution+=x["flow"]+x["qty"]*p*f
         q+=x["qty"]; mark_date=d; mark=p; fmark=f
     if abs(q)>=EPS:
-        p1=close(price,end); f1=rate(end)
+        p1,f1=endpoint_mark(end)
         parts+=split_leg(q,mark,fmark,p1,f1)
     else:
         p1=0.; f1=1.
@@ -141,7 +143,7 @@ def asset_pnl(ticker,transactions,start,end,price,fx,foreign,splits):
             "execution_vs_close_twd":execution,"pnl_twd":exact,"identity_error_twd":error}
 
 
-def window_pnl(nav,tx,categories,market,start,end):
+def window_pnl(nav,tx,categories,market,start,end,*,endpoint_quotes=None):
     flows=[x for x in tx if start<x["date"]<=end]
     external=sum(x["flow"] for x in flows if x["type"] in ("deposit","withdraw"))
     total=nav[end]-nav[start]-external
@@ -160,7 +162,7 @@ def window_pnl(nav,tx,categories,market,start,end):
             m=market["assets"][t]
             if m.get("error"): raise ValueError(m["error"])
             try:
-                r=asset_pnl(t,tx,start,end,m["price"],market["fx"],m["foreign"],m["splits"])
+                r=asset_pnl(t,tx,start,end,m["price"],market["fx"],m["foreign"],m["splits"],endpoint_quotes=(endpoint_quotes or {}).get(t))
             except ValueError as exc:
                 if "Missing" not in str(exc) and "stale" not in str(exc):raise
                 # Endpoint-only total P&L remains mathematically identifiable
@@ -170,7 +172,11 @@ def window_pnl(nav,tx,categories,market,start,end):
                 closing=opening+sum(x["qty"] for x in trades)
                 if min(opening,closing)<-EPS:raise
                 def mv(q,d):
-                    return q*close(m["price"],d)*(close(market["fx"],d) if m["foreign"] else 1.) if abs(q)>=EPS else 0.
+                    if abs(q)<EPS:return 0.
+                    marks=(endpoint_quotes or {}).get(t,{})
+                    if d in marks:
+                        p,f=marks[d];return q*p*f
+                    return q*close(m["price"],d)*(close(market["fx"],d) if m["foreign"] else 1.)
                 v0,v1=mv(opening,start),mv(closing,end)
                 exact=v1-v0+math.fsum(x["flow"] for x in trades)
                 r={"ticker":t,"opening_mv_twd":v0,"closing_mv_twd":v1,"opening_shares":opening,"closing_shares":closing,
@@ -506,6 +512,17 @@ def build(row,market=None,factor_data=None,research_prices=None):
     previous_fp=(previous.get("production_diagnostics") or {}).get("source_fingerprint")
     scope={"benchmark":(total_return if gate.get("basis")=="distribution_adjusted_comparison" else historical_brinson).get("benchmark"),"basis":gate.get("basis")}
     production={"source_fingerprint":fingerprint}
+    from performance_cutoff_audit import cutoff_audit, source_guard
+    try:
+        actual_audit["cutoff_audit"]=cutoff_audit(nav,adjusted,categories,market,pit,actual_reconciliation,actual_audit.get("valuation_reconciliation",{}),window_pnl,close)
+    except Exception as exc:
+        safe_failure("CUTOFF_AUDIT_BUILD",exc)
+        actual_audit["cutoff_audit"]={"version":"v4.9.5–6","status":"UNAVAILABLE","execution_permission":False,"formal_attribution_permission":False}
+    try:
+        actual_audit["source_quality_guard"]=source_guard(previous,fingerprint,nav,actual_audit,actual_reconciliation,gate,historical_brinson,market,portfolio_risk)
+    except Exception as exc:
+        safe_failure("SOURCE_GUARD_BUILD",exc)
+        actual_audit["source_quality_guard"]={"version":"v4.9.7–8","status":"UNAVAILABLE","execution_permission":False,"formal_attribution_permission":False}
     for key,fn in (("nav_gap",lambda:endpoint_diagnostics(nav,adjusted,market,captured,decision.get("nav_bridge",{}))),
                    ("fund_execution",lambda:fund_diagnostics(decision.get("trading",{}),market)),
                    ("fund_execution_gate",lambda:fund_execution_gate(decision.get("trading",{}),market,categories,tx,max(nav))),
