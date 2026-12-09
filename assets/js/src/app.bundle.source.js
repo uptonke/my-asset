@@ -2359,7 +2359,7 @@ const navChangeModule=ref(null), navChangeLoadError=ref(false);
 const navChangePeriod=ref('1W'), navCustomStart=ref(''), navCustomEnd=ref('');
 const navRankSort=ref('absolute'), navRankFilter=ref(''), navRefreshTick=ref(0);
 const navChangePeriods=['LIVE','LATEST','1D','1W','1M','3M','6M','1Y','YTD','ALL','CUSTOM'];
-onMounted(async()=>{try{navChangeModule.value=await import('./nav-change-ui-v476.mjs');}catch{navChangeLoadError.value=true;}});
+onMounted(async()=>{try{navChangeModule.value=await import('./nav-change-ui-v476.mjs?v=4798');}catch{navChangeLoadError.value=true;}});
 const navPrivateReport=computed(()=>isLoggedIn.value&&cloudHydrated.value?performanceAttribution.value?.nav_change_attribution:null);
 const navCustomDates=computed(()=>navChangeModule.value?.navDates(navPrivateReport.value)||[]);
 watch(navCustomDates,dates=>{
@@ -2393,6 +2393,7 @@ const navLiveTop=computed(()=>navChangeModule.value?.navRanking(navLiveWindow.va
 const navWeekTop=computed(()=>navChangeModule.value?.navRanking(navHistoricalWeek.value).slice(0,3)||[]);
 const navOrderedComponents=computed(()=>navChangeModule.value?.orderedComponents(navChangeWindow.value)||[]);
 function navMoney(v,signed=true){return navChangeModule.value?.navMoney(v,signed)??performanceAmount(v);}
+function navResidualMoney(v){return navChangeModule.value?.navResidualMoney(v)??performanceAmount(v);}
 function navTone(v){return Number.isFinite(v)&&v>0?'nav-change-up':Number.isFinite(v)&&v<0?'nav-change-down':'';}
 function navBucketLabel(k){return k==='cash'?'現金類資產':zhText(k);}
 function navComponentLabel(k){return navChangeModule.value?.componentNames[k]||k;}
@@ -9496,7 +9497,7 @@ chartCML.data.datasets = [
             attrPeriod, attrPeriodOptions, attrEffectivePeriod, attrCash, attrTrade, attrTickerFilter, attrSideFilter, attrStatusFilter, attrSort, attrAllEvents, attrSides, attrStatuses, attrVisibleEvents,
             audtGroupSnapshots, audtStatusTone, audtReasonLabel, audtCountDelta, audtSnapshotFilter, audtPriorityFilter, audtSnapshotRows, audtSnapshotStatuses, audtSnapshotGroups, audtFindings, audtFindingGroups, audtPriorities, audtSeverityMax,
             perfScale, perfBar, perfFixed, perfTickerFilter, perfTickerSort, perfVisibleRows,
-            navChangePeriod,navChangePeriods,navCustomStart,navCustomEnd,navCustomDates,navRankSort,navRankFilter,navLiveWindow,navHistoricalWeek,navChangeWindow,navChangeChart,navChangeRows,navLiveTop,navWeekTop,navOrderedComponents,navMoney,navTone,navBucketLabel,navComponentLabel,navWindowAvailable,navOpen,navRefresh,navReason,
+            navChangePeriod,navChangePeriods,navCustomStart,navCustomEnd,navCustomDates,navRankSort,navRankFilter,navLiveWindow,navHistoricalWeek,navChangeWindow,navChangeChart,navChangeRows,navLiveTop,navWeekTop,navOrderedComponents,navMoney,navResidualMoney,navTone,navBucketLabel,navComponentLabel,navWindowAvailable,navOpen,navRefresh,navReason,
             terminalStatusLabel, terminalAxis,
             syncHoldingsHeaderScroll,
             croInsight, croDashboard, croReviewHistory, croReviewHistoryStatus, croReviewHistoryBusy, loadCroReviewHistory, croDecisionKey, croDecisionType, croDecisionNote, croDecisionBusy, croDecisionStatus, croDecisionRows, croDecisionPanel, croDecisionLabels, croDecisionReady, croDecisionTime, croDecisionPct, croDecisionOutcomeLabel, loadCroDecisions, saveCroDecision, croAuditBusy, croAuditStatus, croAuditData, croAuditKey, croAuditCandidate, croAuditDecision, croAuditSelected, croAuditLedgerLabel, loadCroExecutionAudit, saveCroLedgerLink, croCfBusy, croCfStatus, croCfRows, croCfKey, croCfAssets, croCfCost, croCfCashAnnual, croCfReason, croCfConfirm, croCfDecision, croCfTotals, croCfImportNotice, croCfImportHoldings, croCfAddCash, croCfCopyWeights, croCfDelta, croCfSyncAll, croCfAdd, croCfRemove, loadCroScenarios, saveCroScenario, isCroThinking, croSaving, croStatus, croMode, croModel, croInputPrice, croOutputPrice, clearCroLegacyKey, cancelQuantInsight, liquidityBufferRatio, bufferPresets, applyLiquidityBuffer, nudgeLiquidityBuffer, commitTerminalSetting, generateQuantInsight, chaosMeta,
