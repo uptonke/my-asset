@@ -442,7 +442,11 @@ a.deepEqual(attrFilterEvents(null,'','ALL','ALL','date'),[]);
         self.assertEqual(overview.find("span", class_="ws-version").string, "UI v4.9.18b")
         for key in ("audt-closeout", "audt-aligned", "audt-strict", "audt-cash", "audt-fingerprint"):
             self.assertIsNotNone(overview.find(id=key))
-        compact = overview.select_one(".audt-compact-kpis")
+        # Inspect the unrendered Vue template using the same tag traversal as
+        # the surrounding static assertions; CSS selection is browser-tested.
+        closeout = overview.find(id="audt-closeout")
+        compact = closeout.find("div", class_="audt-compact-kpis")
+        self.assertIsNotNone(compact, "Six-KPI container missing from AUDT closeout template")
         self.assertEqual(len(compact.find_all("div", class_="ws-card", recursive=False)), 6)
         self.assertTrue(overview.find(id="audt-aligned").has_attr("open"))
         for key in ("audt-strict", "audt-cash", "audt-fingerprint"):
