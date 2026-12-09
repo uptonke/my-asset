@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {customNavWindow,navDates,waterfall,navRanking,orderedComponents,navMoney,navTone} from '../assets/js/nav-change-ui-v476.mjs';
+import {customNavWindow,navDates,waterfall,navRanking,orderedComponents,navMoney,navTone,navResidualMoney,RESIDUAL_DISPLAY_EPS} from '../assets/js/nav-change-ui-v476.mjs';
 const mk=(start,end,a,b,price,fx,external=0,residual=0,status='RESEARCH_ONLY')=>{
  const pnl=price+fx;
  return {start,end,start_nav_twd:a,end_nav_twd:b,nav_change_twd:b-a,actual_pnl_twd:b-a-external,status,identity_error_twd:0,
@@ -53,3 +53,21 @@ assert.deepEqual(orderedComponents(unordered).map(x=>x[0]),orderedComponents(w).
 assert.deepEqual(waterfall(unordered),waterfall(w));
 assert.ok(waterfall(w).rows.every(r=>r.leftPct>=0&&r.widthPct>=0&&r.endPct>=0&&r.endPct<=100&&r.leftPct+r.widthPct<=100+1e-8));
 console.log('NAV v4.7.9 ordering, precision and responsive chart geometry passed');
+
+assert.equal(navResidualMoney(-1e-10),'0');
+assert.equal(navResidualMoney(RESIDUAL_DISPLAY_EPS),'0');
+assert.equal(navResidualMoney(-0.001),'−<0.01');
+assert.equal(navResidualMoney(2674.17),'+2,674');
+assert.equal(navResidualMoney(null),'—');
+assert.equal(navMoney(-1e-10),'−<0.01');
+const dust={...w,start_nav_twd:1000,end_nav_twd:1000,components_twd:{price_twd:1e-10,unexplained_twd:-1e-10}};
+const dustBefore=JSON.stringify(dust);
+const dustChart=waterfall(dust);
+assert.ok(dustChart);
+assert.equal(dustChart.rows.some(r=>r.key==='unexplained_twd'),false);
+assert.equal(dustChart.rows.some(r=>r.key==='price_twd'),true);
+assert.equal(JSON.stringify(dust),dustBefore);
+const small={...dust,components_twd:{price_twd:0.001,unexplained_twd:-0.001}};
+assert.equal(waterfall(small).rows.some(r=>r.key==='unexplained_twd'),true);
+assert.equal(waterfall({...dust,end_nav_twd:1001}),null);
+console.log('NAV v4.7.9.8 residual display tolerance passed');
