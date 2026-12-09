@@ -159,6 +159,16 @@ def dispersion(groups):
     return out
 
 
+MODEL_LABELS={"NORMAL_SAMPLE":"Normal Sample","NORMAL_SHRINK":"Normal Shrink","STUDENT_T_SHRINK":"Student-t Shrink",
+              "JUMP_STRESS":"跳躍壓力","HISTORICAL_SIMULATION":"歷史模擬","FHS_EWMA_BLOCK":"EWMA-FHS",
+              "FACTOR":"因子情境","FACTOR_SCENARIO":"因子情境",
+              "EWMA_SHRINK_0":"EWMA 0%","EWMA_SHRINK_0.25":"EWMA 25%",
+              "EWMA_SHRINK_0.5":"EWMA 50%","EWMA_SHRINK_1":"EWMA 100%",
+              "HYBRID_NORMAL_EWMA_SHRINK_0.25":"Hybrid Normal","HYBRID_T_EWMA_SHRINK_0.25":"Hybrid t",
+              "GARCH_CONSTRAINED_NORMAL":"受約束 Normal","GARCH_CONSTRAINED_T":"受約束 t",
+              "GARCH_IGARCH_NORMAL":"IGARCH Normal","GARCH_NORMAL":"GARCH Normal","GARCH_T":"GARCH-t"}
+
+
 SENSITIVITY_NAMES=frozenset(("EWMA_SHRINK_0","EWMA_SHRINK_0.5","EWMA_SHRINK_1","JUMP_STRESS"))
 
 
@@ -274,6 +284,7 @@ def build(panel,inputs,report,*,horizon=13):
     dates,r,w,_,assets,_=inputs
     out={"version":VERSION,"status":"PARTIAL_RESEARCH","execution_permission":False,"research_only":True,
          "trade_signal_enabled":False,"lanes":{},"mcs":[],"horizon_weeks":horizon,
+         "model_labels":MODEL_LABELS,
          "notes":["Fixed current weights, uncertified current data vintage, no trade or optimizer promotion.",
                   "Simulation seed spread is conditional on the fitted inputs; standard error is of the seed-average estimator, not portfolio loss.",
                   "Bootstrap intervals describe refitted historical-sample sensitivity at a fixed simulation seed; not formal calibrated confidence intervals.",
