@@ -862,12 +862,17 @@ def main():
             timed("private.final_validation",validate_report,econ)
     # Optional independent weekly archive, without expensive retrospective reruns.
     if os.getenv("MC_PROSPECTIVE_ENABLED","false").lower()=="true" or os.getenv("MC_PRIVATE_REPORT_ENABLED","false").lower()=="true":
-        from monte_carlo_prospective import capture_status as mc_capture_status
         from contextlib import redirect_stdout,redirect_stderr
         with publish_stage("MC_PROSPECTIVE_ARCHIVE"):
-            with open(os.devnull,"w") as quiet, redirect_stdout(quiet), redirect_stderr(quiet):
-                report["monte_carlo_prospective"]=clean_json(mc_capture_status(
-                    report,econ,client,enabled=os.getenv("MC_PROSPECTIVE_ENABLED","false").lower()=="true"))
+            try:
+                from monte_carlo_prospective import capture_status as mc_capture_status
+                with open(os.devnull,"w") as quiet, redirect_stdout(quiet), redirect_stderr(quiet):
+                    report["monte_carlo_prospective"]=clean_json(mc_capture_status(
+                        report,econ,client,enabled=os.getenv("MC_PROSPECTIVE_ENABLED","false").lower()=="true"))
+            except Exception:
+                report["monte_carlo_prospective"]={"version":"MC 2.6.16","protocol":"MC_STATIC_HS_ROLLING52_V1",
+                    "status":"ARCHIVE_FAILED","research_only":True,"execution_permission":False,
+                    "archived_weeks":0,"first_origin":None,"last_origin":None,"scores":[]}
     # Research-only Monte Carlo is derived from this exact report before the
     # existing atomic parent/chunk publication; never logs holdings or metrics.
     # A Monte Carlo failure must not block unrelated private attribution.
