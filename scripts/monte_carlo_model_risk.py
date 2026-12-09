@@ -7,7 +7,7 @@ import numpy as np
 import monte_carlo_research as mc
 import monte_carlo_backtest as bt
 
-VERSION="MC 2.6.6"
+VERSION="MC 2.6.16"
 PATHS=(5000,20000,50000,100000)
 SEEDS=(42,2601,2602)
 BOOTSTRAP_N=100
@@ -159,6 +159,56 @@ def dispersion(groups):
     return out
 
 
+MODEL_LABELS={"NORMAL_SAMPLE":"Normal Sample","NORMAL_SHRINK":"Normal Shrink","STUDENT_T_SHRINK":"Student-t Shrink",
+              "JUMP_STRESS":"跳躍壓力","HISTORICAL_SIMULATION":"歷史模擬","FHS_EWMA_BLOCK":"EWMA-FHS",
+              "FACTOR":"因子情境","FACTOR_SCENARIO":"因子情境",
+              "EWMA_SHRINK_0":"EWMA 0%","EWMA_SHRINK_0.25":"EWMA 25%",
+              "EWMA_SHRINK_0.5":"EWMA 50%","EWMA_SHRINK_1":"EWMA 100%",
+              "HYBRID_NORMAL_EWMA_SHRINK_0.25":"Hybrid Normal","HYBRID_T_EWMA_SHRINK_0.25":"Hybrid t",
+              "GARCH_CONSTRAINED_NORMAL":"受約束 Normal","GARCH_CONSTRAINED_T":"受約束 t",
+              "GARCH_IGARCH_NORMAL":"IGARCH Normal","GARCH_NORMAL":"GARCH Normal","GARCH_T":"GARCH-t"}
+
+
+SENSITIVITY_NAMES=frozenset(("EWMA_SHRINK_0","EWMA_SHRINK_0.5","EWMA_SHRINK_1","JUMP_STRESS"))
+
+
+def split_dispersion(groups):
+    # Predeclared by specification, never by the magnitude of estimated loss.
+    primary={g:{n:r for n,r in records.items() if n not in SENSITIVITY_NAMES}
+             for g,records in groups.items()}
+    sensitivity={g:{n:r for n,r in records.items() if n in SENSITIVITY_NAMES}
+                 for g,records in groups.items()}
+    result={"all":dispersion(groups),"primary":dispersion(primary),
+            "sensitivity":dispersion(sensitivity)}
+    return {**result,"status":"RESEARCH_ONLY" if all(r["status"]=="RESEARCH_ONLY" for r in result.values()) else "PARTIAL_RESEARCH",
+            "excluded_from_primary":sorted(SENSITIVITY_NAMES),
+            "basis":"PREDECLARED_SPECIFICATION_GROUPS_NOT_MODEL_SELECTION"}
+
+
+def research_summary(lanes,mcs):
+    rows=[]
+    for model in STATIC:
+        conv=lanes.get("convergence_full",{}).get("models",{}).get(model,[])
+        row=next((r for r in conv if r["paths"]==20000),{})
+        c=row.get("levels",{}).get("0.95",{}).get("es_loss",{})
+        b=lanes.get("parameter_full",{}).get("models",{}).get(model,{}).get("levels",{}).get("0.95",{}).get("es_loss",{})
+        rows.append({"model":model,"simulation_sd_bp":c["sd"]*10000 if c.get("sd") is not None else None,
+                     "bootstrap_sd_bp":b["sd"]*10000 if b.get("sd") is not None else None,
+                     "bootstrap_p05":b.get("p05"),"bootstrap_p95":b.get("p95")})
+    spreads=lanes.get("dispersion_groups",{})
+    return {"basis":"SAME_FULL_COHORT_ES95_DESCRIPTIVE_NOT_VARIANCE_DECOMPOSITION",
+            "models":rows,"all_model_range_pp":_range_pp(spreads.get("all")),
+            "primary_range_pp":_range_pp(spreads.get("primary")),
+            "mcs_total":len(mcs),"mcs_completed":sum(r["status"]=="RESEARCH_ONLY" for r in mcs),
+            "mcs_blocked":sum(r["status"]=="BLOCKED" for r in mcs),
+            "mcs_partial":sum(r["status"]=="PARTIAL_RESEARCH" for r in mcs)}
+
+
+def _range_pp(row):
+    value=(row or {}).get("levels",{}).get("0.95",{}).get("es_loss",{}).get("range")
+    return None if value is None else 100*value
+
+
 def mcs_range(losses,names,*,block,reps=MCS_REPS,seed=2604,alpha=MCS_ALPHA):
     """Range-statistic equal predictive ability test, sequential worst t elimination.
 
@@ -200,6 +250,8 @@ def mcs_window(win,names,level,score,*,blocks=(4,8),reps=MCS_REPS):
     out={"status":"BLOCKED","n":n,"level":level,"score":score,"models":list(names),
          "expected_tail":n*(1-level),"alpha":MCS_ALPHA,"bootstrap_reps":reps,
          "basis":"RETROSPECTIVE_DATA_INFORMED_CANDIDATES_NOT_INDEPENDENT_SELECTION"}
+    out["minimum_n"]=max(MCS_MIN_N,math.ceil(5/(1-level)-1e-9))
+    out["missing_n"]=max(0,out["minimum_n"]-n)
     if n<MCS_MIN_N or n*(1-level)<5-1e-10:
         out["reason"]="INSUFFICIENT_SAMPLE_OR_EXPECTED_TAIL";return out
     if n!=win.get("planned_origins") or any(not all(m in f["forecasts"] for m in names) for f in folds):
@@ -233,6 +285,7 @@ def build(panel,inputs,report,*,horizon=13):
     dates,r,w,_,assets,_=inputs
     out={"version":VERSION,"status":"PARTIAL_RESEARCH","execution_permission":False,"research_only":True,
          "trade_signal_enabled":False,"lanes":{},"mcs":[],"horizon_weeks":horizon,
+         "model_labels":MODEL_LABELS,
          "notes":["Fixed current weights, uncertified current data vintage, no trade or optimizer promotion.",
                   "Simulation seed spread is conditional on the fitted inputs; standard error is of the seed-average estimator, not portfolio loss.",
                   "Bootstrap intervals describe refitted historical-sample sensitivity at a fixed simulation seed; not formal calibrated confidence intervals.",
@@ -245,9 +298,11 @@ def build(panel,inputs,report,*,horizon=13):
     if len(dates)>=52:
         section("convergence_full",lambda:convergence(dates,r,w,STATIC,horizon,52,cache=cache))
         section("parameter_full",lambda:parameter_bootstrap(dates,r,w,STATIC,horizon,52))
-        section("dispersion_full",lambda:dispersion({"BASE":report.get("simulation",{}).get("models",{}),
+        groups={"BASE":report.get("simulation",{}).get("models",{}),
                 "CONDITIONAL":report.get("conditional_covariance_research",{}).get("models",{}),
-                "FACTOR":{"FACTOR":report.get("factor_scenario",{})}}))
+                "FACTOR":{"FACTOR":report.get("factor_scenario",{})}}
+        section("dispersion_full",lambda:dispersion(groups))
+        section("dispersion_groups",lambda:split_dispersion(groups))
     else:out["lanes"]["full_eligibility"]={"status":"BLOCKED","reason":"INSUFFICIENT_HISTORY"}
     ds,rr,ww,_,aa,excluded,frozen=bt.cohort(panel,inputs,104)
     out["long_cohort"]={"weeks":len(ds),"assets":len(aa),"frozen_weight":frozen,"excluded_assets":excluded}
@@ -268,5 +323,6 @@ def build(panel,inputs,report,*,horizon=13):
     if (out["lanes"] and all(v.get("status")=="RESEARCH_ONLY" for v in out["lanes"].values())
             and out["mcs"] and all(x["status"]=="RESEARCH_ONLY" for x in out["mcs"])):
         out["status"]="RESEARCH_ONLY"
+    out["summary"]=research_summary(out["lanes"],out["mcs"])
     out["elapsed_seconds"]=time.perf_counter()-started
     return out

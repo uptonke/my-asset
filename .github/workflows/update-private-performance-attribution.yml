@@ -26,10 +26,15 @@ on:
         options: ['false', 'true']
         default: 'false'
       monte_carlo_research:
-        description: Build private MC 2.4.9 research diagnostics (manual opt-in)
+        description: Build private Monte Carlo research (manual opt-in)
         type: choice
         options: ['false', 'true']
         default: 'false'
+      monte_carlo_origin_budget:
+        description: Retrospective origins per lane/horizon (larger runs may time out)
+        type: choice
+        options: ['104', '200', '500']
+        default: '104'
   workflow_call:
     secrets:
       SUPABASE_URL:
@@ -45,7 +50,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   update:
-    if: github.event_name != 'schedule' || vars.ECON_PROSPECTIVE_ENABLED == 'true' || github.workflow != 'Update Private Performance Attribution'
+    if: github.event_name != 'schedule' || vars.ECON_PROSPECTIVE_ENABLED == 'true' || vars.MC_PROSPECTIVE_ENABLED == 'true' || github.workflow != 'Update Private Performance Attribution'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -86,6 +91,8 @@ jobs:
           ECON_FIT_CACHE: ${{ github.workflow == 'Update Private Performance Attribution' && github.event.inputs.econometrics_cache || 'true' }}
           ECON_INCREMENTAL: ${{ github.workflow == 'Update Private Performance Attribution' && github.event.inputs.econometrics_incremental || 'false' }}
           MC_PRIVATE_REPORT_ENABLED: ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Update Private Performance Attribution' && github.event.inputs.monte_carlo_research || 'false' }}
+          MC_PROSPECTIVE_ENABLED: ${{ github.workflow == 'Update Private Performance Attribution' && vars.MC_PROSPECTIVE_ENABLED || 'false' }}
+          MC_ORIGIN_BUDGET: ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Update Private Performance Attribution' && github.event.inputs.monte_carlo_origin_budget || '104' }}
           OPENBLAS_NUM_THREADS: '1'
           OMP_NUM_THREADS: '1'
           MKL_NUM_THREADS: '1'

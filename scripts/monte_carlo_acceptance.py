@@ -12,7 +12,7 @@ import numpy as np
 import monte_carlo_research as mc
 
 CASH="__TWD_CASH__"
-VERSION="MC 2.6.1–2.6.10"
+VERSION="MC 2.6.1–2.6.16"
 
 # Only fixed operational categories, never raw exceptions or report values.
 PUBLIC_CODES=frozenset({
@@ -195,7 +195,7 @@ def risk_comparison_chart(simulation,conditional):
             "basis":"SAME_HORIZON_SCENARIO_ESTIMATES_NOT_MODEL_RANKING"}
 
 
-def build(parent,detail,*,n_sims=20000,horizon=13,seed=42,backtesting=False):
+def build(parent,detail,*,n_sims=20000,horizon=13,seed=42,backtesting=False,origin_budget=104):
     out={"version":VERSION,"status":"BLOCKED","research_only":True,
          "execution_permission":False,"trade_signal_enabled":False}
     out["parameters"]={"horizon_weeks":horizon,"simulation_count":n_sims,"seed":seed,
@@ -220,7 +220,7 @@ def build(parent,detail,*,n_sims=20000,horizon=13,seed=42,backtesting=False):
         if backtesting:
             try:
                 from monte_carlo_backtest import build as build_backtest
-                out["backtesting"]=build_backtest(panel,inputs,legacy_policy)
+                out["backtesting"]=build_backtest(panel,inputs,legacy_policy,cap=origin_budget)
             except Exception:
                 out["backtesting"]={"version":"MC 2.6.7–2.6.10","status":"BLOCKED","research_only":True,
                     "execution_permission":False,"reason":"BACKTEST_BUILD_FAILED"}
@@ -259,7 +259,7 @@ def build(parent,detail,*,n_sims=20000,horizon=13,seed=42,backtesting=False):
                 from monte_carlo_model_risk import build as build_model_risk
                 out["model_risk"]=build_model_risk(panel,inputs,out,horizon=horizon)
             except Exception:
-                out["model_risk"]={"version":"MC 2.6.6","status":"BLOCKED",
+                out["model_risk"]={"version":"MC 2.6.16","status":"BLOCKED",
                     "research_only":True,"execution_permission":False,"reason":"MODEL_RISK_BUILD_FAILED"}
         model_ok=out["simulation"]["status"]=="RESEARCH_ONLY"
         clip_ok=out["clipping_audit"]["unclipped_tail"] is not None
