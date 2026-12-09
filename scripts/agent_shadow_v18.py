@@ -36,13 +36,25 @@ def dietz_week(a,b,flows):
     r=(b-a-math.fsum(v for _,v in flows))/den
     return r if math.isfinite(r) and r>-1 else None
 
-def build_context(row,now):
+class ShadowSkip(Exception):
+    """Only pre-inference eligibility skips are handled as successful exits."""
+
+def nav_gate(latest,now):
+    local=now.astimezone(TAIPEI).date()
+    if latest>local:raise ValueError("FUTURE_NAV")
+    if local.weekday() not in (5,6):return "SKIPPED_OUTSIDE_WINDOW"
+    if latest.weekday()!=5 or not 0<=(local-latest).days<=1:return "WAITING_FOR_NAV"
+    return "ELIGIBLE"
+
+def build_context(row,now,*,dry_run=False):
     from build_performance_attribution import parse_inputs
     from publish_cro_counterfactual_v1710 import read_anchor
     nav,tx,_=parse_inputs(row)
     latest=max(nav).date()
-    local=now.astimezone(TAIPEI).date()
-    if latest.weekday()!=5 or not 0<=(local-latest).days<=1:raise ValueError("FRESH_SATURDAY_NAV_REQUIRED")
+    gate=nav_gate(latest,now)
+    if not dry_run and gate!="ELIGIBLE":raise ShadowSkip(gate)
+    # Dry run can inspect an older Saturday, but not a future or non-Saturday mark.
+    if latest.weekday()!=5:raise ValueError("SATURDAY_NAV_REQUIRED")
     anchor=read_anchor(row,latest)
     assets=weights(anchor)
     # Use the rounded NAV actually used by the browser, after verifying marks.
@@ -98,10 +110,16 @@ def read_portfolio(client):
 
 def generate(client,row,owner,model,cost,cash,now):
     import requests
-    ctx=build_context(row,now)
+    try:
+        ctx=build_context(row,now)
+    except ShadowSkip as exc:
+        print("SHADOW_"+str(exc));return
     ctx["policy"]={"version":POLICY,"cost_bps":cost,"cash_annual_bps":cash}
     existing=client.table("agent_shadow_run_v183").select("run_id,status").eq("owner_id",owner).eq("nav_date",ctx["nav_date"]).limit(2).execute().data
-    if existing:print("SHADOW_SKIPPED_EXISTING_NAV");return
+    if existing:
+        if len(existing)==1 and existing[0].get("status")=="PASS":
+            print("SHADOW_ALREADY_COMPLETED");return
+        raise RuntimeError("EXISTING_RUN_REQUIRES_REVIEW")
     run=str(uuid4())
     single_write(client,"agent_shadow_run_v183",{"run_id":run,"owner_id":owner,"nav_date":ctx["nav_date"],"source_hash":digest(ctx),"policy_version":POLICY,"model":model,"context":ctx})
     key=os.environ["SUPABASE_SERVICE_ROLE_KEY"]
@@ -125,7 +143,7 @@ def generate(client,row,owner,model,cost,cash,now):
     fresh=read_portfolio(client)
     after=build_context(fresh,datetime.now(timezone.utc));after["policy"]=ctx["policy"]
     if digest(after)!=digest(ctx):
-        finish(client,owner,run,"FAIL","SOURCE_CHANGED");return
+        finish(client,owner,run,"FAIL","SOURCE_CHANGED");raise RuntimeError("SOURCE_CHANGED")
     if sel["scenario_draft"]=="FIXED_TARGET":
         spec={"assets":ctx["assets"],"cost_bps":cost,"cash_annual_bps":cash,"anchor_policy":"RECORDED_ANCHOR_REBASE_V2","rationale":"AI shadow: no trade versus one adjustment to registered fixed weights at verified future anchor; preapproved assumptions; no human decision."}
         single_write(client,"agent_shadow_registry_v187",{"run_id":run,"owner_id":owner,"spec":spec})
@@ -151,6 +169,27 @@ def outcomes(client,row,owner,now):
             single_write(client,"agent_shadow_outcome_v187",{"run_id":r["run_id"],"owner_id":owner,"horizon_weeks":h,"result":result})
     print("SHADOW_OUTCOME_CHECK_OK")
 
+def dry_run_context(row,now):
+    # Never call generate/outcomes or register a run. No provider call or writes.
+    ctx=build_context(row,now,dry_run=True)
+    gate=nav_gate(datetime.fromisoformat(ctx["nav_date"]).date(),now)
+    print("SHADOW_DRY_RUN_PASS "+gate+" RESEARCH_ONLY NO_MODEL_CALL NO_WRITE")
+
+SAFE_BLOCKS={"FUTURE_NAV","SATURDAY_NAV_REQUIRED","ANCHOR_UNVERIFIED",
+             "WEIGHT_INPUT","NAV_IDENTITY","WEIGHT_ROUNDING","VERIFIED_WEEK_PAIR_REQUIRED",
+             "INVALID_RESEARCH_RF","CRO_CONTEXT_INVALID","POLICY_NOT_APPROVED",
+             "WORKER_CREDENTIAL_REQUIRED","PORTFOLIO_SCOPE","OWNER_MISMATCH"}
+SAFE_FAILURES={"PORTFOLIO_UNAVAILABLE","EXISTING_RUN_REQUIRES_REVIEW","NO_RETRY",
+               "WRITE_UNCONFIRMED","FINISH_UNCONFIRMED","SOURCE_CHANGED","REGISTRY_LIMIT","NONTERMINAL"}
+
+def failure_code(exc):
+    # Do not emit exception messages, private metrics, request bodies or credentials.
+    reason=exc.args[0] if len(exc.args)==1 and isinstance(exc.args[0],str) else None
+    if isinstance(exc,ValueError) and reason in SAFE_BLOCKS:return "SHADOW_BLOCKED_"+reason
+    if isinstance(exc,RuntimeError) and reason in SAFE_FAILURES:return "SHADOW_FAILED_"+reason
+    if isinstance(exc,ShadowSkip):return "SHADOW_FAILED_POST_START_ELIGIBILITY"
+    return "SHADOW_FAILED_UNCLASSIFIED"
+
 def main():
     if os.environ.get("AGENT_SHADOW_ENABLED")!="true":print("SHADOW_DISABLED");return
     owner,model,cost,cash=config()
@@ -162,11 +201,13 @@ def main():
     # If the portfolio row has an explicit owner, enforce it; otherwise use the existing configured single-owner private row.
     if row.get("user_id") is not None and str(row["user_id"])!=owner:raise ValueError("OWNER_MISMATCH")
     now=datetime.now(timezone.utc)
+    if os.environ.get("AGENT_SHADOW_DRY_RUN")=="true":
+        dry_run_context(row,now);return
     outcomes(client,row,owner,now)
     generate(client,row,owner,model,cost,cash,now)
 
 if __name__=="__main__":
     try:main()
-    except Exception:
-        print("SHADOW_BLOCKED_OR_UNCONFIRMED: inspect private registry; no automatic retry")
+    except Exception as exc:
+        print(failure_code(exc)+": inspect private registry; no automatic retry")
         raise SystemExit(1)
