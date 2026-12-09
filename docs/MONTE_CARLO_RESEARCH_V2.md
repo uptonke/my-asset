@@ -487,3 +487,67 @@ cap grid, and MCS eligibility/results. Cumulative parent version covers
 2.6.1–2.6.10; prior backtest module version remains 2.6.7–2.6.10.
 Existing manual opt-in monte_carlo_research=true includes these sections.
 No new SQL. Real runtime, report size, browser layout and CI are pending.
+
+
+## MC 2.6.11–2.6.16 — presentation and validation governance
+
+Model-risk mobile tables become labeled cards below 760px. Preserve all
+existing detailed metrics and canonical IDs; default Chinese summaries,
+short aliases and collapsible original codes/English notes. Confidence
+levels are ordered 95, 97.5, 99, VaR before ES. MCS cards expose first
+test p and retained counts with expandable full membership and sequential
+tests; blocked cases are grouped. All-retained is non-rejection, not
+equivalence. No change to MCS alpha, minimum sample or inference methods.
+
+Dispersion is separated by a specification-defined (not results-defined)
+classification: EWMA 0%, 50%, 100% and Jump Stress form a sensitivity/stress
+group; all other eligible base, conditional and factor scenarios form the
+primary group. All-scenario statistics remain available. Neither group is
+a model recommendation or a probability confidence interval. Three-risk
+summary compares 20k-path ES95 between-seed SD, historical-resample ES95
+SD and cross-model ES95 range separately, not a variance decomposition.
+
+Retrospective compute budget defaults to 104 origins per lane/horizon;
+manual workflow options 104, 200, 500. This is a compute/payload budget,
+not a statistical eligibility threshold. Preserve nonoverlapping phase
+when truncating, expose eligible origins before budget and omitted counts.
+Larger runs can exceed the existing 45-minute timeout or publication size;
+no claim they are production validated. MCS still requires 100, 200, 500
+complete contiguous origins at 95%, 97.5%, 99% respectively and the other
+existing gates. No mixing old retrospective runs, different vendor
+vintages or different portfolios to manufacture a longer sequence.
+
+Optional separate private weekly prospective pilot: install
+sql/mc_prospective_v2616.sql in the single-portfolio database, then set
+repository Actions variable MC_PROSPECTIVE_ENABLED=true. Scheduled Sunday
+08:30 Taipei uses the existing private workflow, independently of the
+expensive MC flag. First eligible origin 2026-12-12, Saturday Taipei
+23:59:59 cutoff plus 24h freshness. Database default server timestamp and
+check constraint enforce the capture interval. Unique origin, no service
+UPDATE/DELETE/TRUNCATE grant, RLS enabled, only server-side service-role
+select and column-limited insert, no browser access or public RPC. SQL is
+not automatically executed. Admins can still administer the database;
+this is an operational append-only archive, not cryptographic immutability.
+Each record has a SHA256 payload digest verified on paginated readback.
+No historical backfill. Capture only canonical validated panel and
+matching NAV date. Forecast requires automated exposure capture and 52
+contiguous weeks; store origin weights and Normal Shrink/Student-t Shrink/
+Historical Simulation 1/13-week forecasts, 20k paths seed 42. Missing
+forecasts are not fabricated. First-observed weekly returns for verified
+assets are captured with each record. The score compounds subsequent
+first-captured weekly portfolio proxies using the original origin weights;
+missing weeks or asset returns block that target. Thirteen-week origins
+use a fixed phase from protocol start; no overlapping targets, even if
+archive gaps occur. Descriptive matched pinball/FZ0 only (common FZ0
+positive-ES domain). Prospective records are separate from the retrospective
+10-model and boundary-group MCS. No automatic MCS on the pilot or forecast
+promotion. Different origin weights imply a rolling exposure research
+protocol, not actual NAV or fixed-cohort historical performance. Data
+vendor inputs remain uncertified. No public output of holdings/forecasts.
+
+Archive status is published independently of heavy MC; installing SQL and
+enabling the repository variable are explicit deployment prerequisites.
+The archive's first actual capture, SQL grants, browser layout, CI,
+payload size and larger budget runtime need acceptance. There is no
+automatic trade or Optimizer authorization. DCC development follows this
+release.
