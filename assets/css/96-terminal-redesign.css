@@ -539,3 +539,10 @@ html,body,#app.terminal-bbg {font-size:13px!important}
 #app.terminal-bbg .mc-dashboard .mc-backtest-table td:first-child {min-width:155px}
 #app.terminal-bbg .mc-dashboard .mc-backtest-heading {margin-top:12px;margin-bottom:8px}
 #app.terminal-bbg .mc-dashboard details.policy-history-item>summary {overflow-wrap:anywhere;cursor:pointer}
+
+/* MC 2.6 model-risk interval chart: scoped and responsive */
+#app.terminal-bbg .mc-dashboard .mc-interval-row {display:grid;gap:6px;font-size:12px;min-width:0}
+#app.terminal-bbg .mc-dashboard .mc-interval-row small {display:block;color:#adbed0;font-size:11px!important}
+#app.terminal-bbg .mc-dashboard .mc-interval-track {height:12px;background:#26364b;border-radius:3px;position:relative;overflow:hidden}
+#app.terminal-bbg .mc-dashboard .mc-interval-track i {position:absolute;top:2px;bottom:2px;background:#6e9fd1;border-radius:2px}
+#app.terminal-bbg .mc-dashboard .mc-interval-track b {position:absolute;top:0;bottom:0;width:2px;background:#d4a56b;transform:translateX(-1px)}
