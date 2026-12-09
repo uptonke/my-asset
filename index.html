@@ -8991,7 +8991,7 @@
                     <button type="button" class="terminal-secondary-button" @click="goToTab('summary')">返回總覽</button>
                 </div>
                 <div class="rounded-xl border border-white/10 bg-black/20 p-3 min-w-0">
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><strong class="text-sm text-white">研究工作台</strong><span class="text-xs text-gray-400">RESEARCH_ONLY · AGENT 1.8.0.6 Preview</span></div>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><strong class="text-sm text-white">研究工作台</strong><span class="text-xs text-gray-400">RESEARCH_ONLY · AGENT 1.8.0.12 Preview</span></div>
                     <p class="text-xs text-gray-400 mt-1">手動保存的紀錄及假設情境不是交易指令、成交證據或因果成效。首次進入自動讀取既有紀錄；切換頁面不會自動保存或執行分析。</p>
                     <div v-if="isLoggedIn" class="agent-unified rounded-xl border border-white/10 p-3 mt-3 min-w-0">
                         <div class="flex flex-wrap items-center justify-between gap-2"><div><strong class="text-white">一鍵整合研究 · 1.8 Preview</strong><p class="text-xs text-gray-400 mt-1">一次生成 CRO、提出受限研究草稿、讀取執行候選及觀察結果。保存決策與情境仍需人工確認。</p></div>
@@ -9004,6 +9004,23 @@
                             <p v-if="agentProxyQuota" class="text-xs text-gray-300 mt-2">UTC 今日 {{ agentProxyQuota.day_used }}/{{ agentProxyQuota.day_limit }}｜本月 {{ agentProxyQuota.month_used }}/{{ agentProxyQuota.month_limit }}（含連線測試及未確認呼叫）</p>
                             <p class="text-xs text-gray-400 mt-2">只在 Supabase Edge Function Secrets 設定一次。請勿將金鑰輸入網頁或 GitHub。次數限制不是美元帳單上限。</p>
                         </div>
+                        <details class="rounded-lg border border-white/10 p-3 mt-3">
+                            <summary class="text-sm text-white cursor-pointer">AI 推論稽核 · 1.8.0.12（展開）</summary>
+                            <p class="text-xs text-gray-400 mt-2">保留 30 天；最近最多 100 筆。伺服器契約驗證，不代表 CRO 保存成功、投資能力或模型正確率。重播不呼叫 Gemini。</p>
+                            <button type="button" class="terminal-secondary-button mt-2" :disabled="inferenceBusy" @click="inferenceAction('audit_list')">讀取推論稽核</button>
+                            <p class="text-xs text-gray-400 mt-2" role="status">{{ inferenceStatus }}</p>
+                            <label class="block text-xs text-gray-300 mt-2">模型篩選<select v-model="inferenceModel" class="input-dark w-full"><option value="">所有模型</option><option v-for="m in inferenceModels" :key="m">{{ m }}</option></select></label>
+                            <p class="text-sm text-white mt-2">樣本 {{ inferenceStats.n }}｜通過 {{ inferenceStats.pass }}｜失敗 {{ inferenceStats.fail }}｜待確認 {{ inferenceStats.pending }}｜已完成契約通過率 {{ inferenceStats.rate===null?'—':inferenceStats.rate.toFixed(1)+'%' }}</p>
+                            <div v-if="inferenceModel" class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2"><label class="text-xs text-gray-300">該模型輸入 USD／百萬 token<input v-model="inferenceInRate" type="number" min="0" step="any" class="input-dark w-full"></label><label class="text-xs text-gray-300">該模型輸出及思考 USD／百萬 token<input v-model="inferenceOutRate" type="number" min="0" step="any" class="input-dark w-full"></label></div>
+                            <p class="text-xs text-gray-400 mt-2">費用估算 {{ inferenceStats.cost===null?'未知':'USD '+inferenceStats.cost.toFixed(6) }}；完整用量及費率 {{ inferenceStats.known }}/{{ inferenceStats.n }} 筆。非帳單；不含未核證成本。</p>
+                            <div class="overflow-x-auto mt-2"><table class="w-full text-xs"><thead><tr><th>時間</th><th>模型</th><th>狀態</th><th>原因</th><th>操作</th></tr></thead><tbody><tr v-for="r in inferenceRows.filter(r=>!inferenceModel||r.model===inferenceModel)" :key="r.request_id"><td class="p-2">{{ croDecisionTime(r.created_at) }}</td><td class="p-2">{{ r.model }}</td><td class="p-2">{{ r.result }}</td><td class="p-2">{{ r.reason }}</td><td class="p-2"><button type="button" class="terminal-secondary-button" :disabled="inferenceBusy" @click="inferenceAction('audit_detail',r.request_id)">詳情</button></td></tr></tbody></table></div>
+                            <div v-if="inferenceRecord" class="agent-proposal rounded-lg p-3 mt-3">
+                                <p class="text-xs break-all">請求 {{ inferenceRecord.request_id }}｜{{ inferenceRecord.raw_state }}｜{{ inferenceRecord.model_version||'實際模型版本未提供' }}</p>
+                                <button type="button" class="terminal-secondary-button mt-2" :disabled="inferenceBusy||inferenceRecord.raw_state!=='RETAINED'" @click="inferenceAction('audit_replay',inferenceRecord.request_id)">重播驗證（零模型呼叫）</button>
+                                <pre v-if="inferenceReplay" class="text-xs whitespace-pre-wrap break-all mt-2">{{ JSON.stringify(inferenceReplay,null,2) }}</pre>
+                                <details class="mt-2"><summary class="text-xs cursor-pointer">原始候選回覆、Schema 與重播資料（私人）</summary><pre class="text-xs whitespace-pre-wrap break-all mt-2">{{ JSON.stringify(inferenceRecord,null,2) }}</pre></details>
+                            </div>
+                        </details>
                         <p class="text-xs text-gray-400 mt-2" role="status">{{ agentResearchStatus }}</p>
                         <div class="grid grid-cols-2 gap-2 mt-3">
                             <div class="agent-kpi"><span>歷史審查</span><strong>{{ croReviewHistory.length }}</strong><small>{{ croReviewHistoryStatus }}</small></div>
@@ -9873,7 +9890,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
