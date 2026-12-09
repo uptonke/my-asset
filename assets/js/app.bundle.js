@@ -2391,6 +2391,10 @@ const navChangeChart=computed(()=>navChangeModule.value?.waterfall(navChangeWind
 const navChangeRows=computed(()=>navChangeModule.value?.navRanking(navChangeWindow.value,navRankSort.value,navRankFilter.value)||[]);
 const navLiveTop=computed(()=>navChangeModule.value?.navRanking(navLiveWindow.value).slice(0,3)||[]);
 const navWeekTop=computed(()=>navChangeModule.value?.navRanking(navHistoricalWeek.value).slice(0,3)||[]);
+const navOrderedComponents=computed(()=>navChangeModule.value?.orderedComponents(navChangeWindow.value)||[]);
+function navMoney(v,signed=true){return navChangeModule.value?.navMoney(v,signed)??performanceAmount(v);}
+function navTone(v){return Number.isFinite(v)&&v>0?'nav-change-up':Number.isFinite(v)&&v<0?'nav-change-down':'';}
+function navBucketLabel(k){return k==='cash'?'現金類資產':zhText(k);}
 function navComponentLabel(k){return navChangeModule.value?.componentNames[k]||k;}
 function navWindowAvailable(w){return !!w&&w.status!=='UNAVAILABLE'&&Number.isFinite(w.nav_change_twd)&&Number.isFinite(w.start_nav_twd)&&Number.isFinite(w.end_nav_twd);}
 function navOpen(period){navChangePeriod.value=period;goToTab('performance');}
@@ -9492,7 +9496,7 @@ chartCML.data.datasets = [
             attrPeriod, attrPeriodOptions, attrEffectivePeriod, attrCash, attrTrade, attrTickerFilter, attrSideFilter, attrStatusFilter, attrSort, attrAllEvents, attrSides, attrStatuses, attrVisibleEvents,
             audtGroupSnapshots, audtStatusTone, audtReasonLabel, audtCountDelta, audtSnapshotFilter, audtPriorityFilter, audtSnapshotRows, audtSnapshotStatuses, audtSnapshotGroups, audtFindings, audtFindingGroups, audtPriorities, audtSeverityMax,
             perfScale, perfBar, perfFixed, perfTickerFilter, perfTickerSort, perfVisibleRows,
-            navChangePeriod,navChangePeriods,navCustomStart,navCustomEnd,navCustomDates,navRankSort,navRankFilter,navLiveWindow,navHistoricalWeek,navChangeWindow,navChangeChart,navChangeRows,navLiveTop,navWeekTop,navComponentLabel,navWindowAvailable,navOpen,navRefresh,navReason,
+            navChangePeriod,navChangePeriods,navCustomStart,navCustomEnd,navCustomDates,navRankSort,navRankFilter,navLiveWindow,navHistoricalWeek,navChangeWindow,navChangeChart,navChangeRows,navLiveTop,navWeekTop,navOrderedComponents,navMoney,navTone,navBucketLabel,navComponentLabel,navWindowAvailable,navOpen,navRefresh,navReason,
             terminalStatusLabel, terminalAxis,
             syncHoldingsHeaderScroll,
             croInsight, croDashboard, croReviewHistory, croReviewHistoryStatus, croReviewHistoryBusy, loadCroReviewHistory, croDecisionKey, croDecisionType, croDecisionNote, croDecisionBusy, croDecisionStatus, croDecisionRows, croDecisionPanel, croDecisionLabels, croDecisionReady, croDecisionTime, croDecisionPct, croDecisionOutcomeLabel, loadCroDecisions, saveCroDecision, croAuditBusy, croAuditStatus, croAuditData, croAuditKey, croAuditCandidate, croAuditDecision, croAuditSelected, croAuditLedgerLabel, loadCroExecutionAudit, saveCroLedgerLink, croCfBusy, croCfStatus, croCfRows, croCfKey, croCfAssets, croCfCost, croCfCashAnnual, croCfReason, croCfConfirm, croCfDecision, croCfTotals, croCfImportNotice, croCfImportHoldings, croCfAddCash, croCfCopyWeights, croCfDelta, croCfSyncAll, croCfAdd, croCfRemove, loadCroScenarios, saveCroScenario, isCroThinking, croSaving, croStatus, croMode, croModel, croInputPrice, croOutputPrice, clearCroLegacyKey, cancelQuantInsight, liquidityBufferRatio, bufferPresets, applyLiquidityBuffer, nudgeLiquidityBuffer, commitTerminalSetting, generateQuantInsight, chaosMeta,

@@ -58,9 +58,22 @@ export function customNavWindow(report,start,end){
    actual_pnl_twd:change-components.net_external_flow_twd,dietz_return_pct:null,components_twd:components,security_rows:[...securities.values()],bucket_pnl_twd:buckets,cashflow_totals_twd:cash,missing,identity_error_twd:error,interval_count:rows.length,residual_materiality_twd:Math.max(10,opening*.001)};
  }catch{return unavailable('CUSTOM_IDENTITY_FAILED',context);}
 }
+// Presentation only: stable economic ordering, preserve source amounts.
+export function orderedComponents(w){
+ const entries=Object.entries(w?.components_twd||{}),order=Object.keys(componentNames);
+ return entries.sort(([a],[b])=>(order.includes(a)?order.indexOf(a):order.length)-(order.includes(b)?order.indexOf(b):order.length)||a.localeCompare(b));
+}
+export function navMoney(v,signed=true){
+ if(!finite(v))return '—';
+ if(v===0)return '0';
+ const abs=Math.abs(v),sign=v<0?'−':signed?'+':'';
+ if(abs<.005)return sign+'<0.01';
+ return sign+abs.toLocaleString('zh-TW',{minimumFractionDigits:abs<10?2:0,maximumFractionDigits:abs<10?2:0});
+}
+export function navTone(v){return finite(v)&&v>0?'nav-change-up':finite(v)&&v<0?'nav-change-down':'';}
 export function waterfall(w){
  if(!w||w.status==='UNAVAILABLE'||!finite(w.start_nav_twd)||!finite(w.end_nav_twd)||!w.components_twd)return null;
- const components=Object.entries(w.components_twd);
+ const components=orderedComponents(w);
  if(!components.every(([k,v])=>Object.hasOwn(componentNames,k)&&finite(v))||!near(w.end_nav_twd-w.start_nav_twd,sum(components.map(x=>x[1]))))return null;
  let running=w.start_nav_twd;
  const changes=components.filter(([,v])=>v!==0).map(([k,v])=>{const from=running;running+=v;return {key:k,label:shortNames[k],from,to:running,amount:v,tone:k==='unexplained_twd'?'residual':v<0?'negative':'positive'};});
@@ -68,7 +81,8 @@ export function waterfall(w){
  const min=Math.min(...values),max=Math.max(...values),pad=Math.max((max-min)*.12,Math.abs(w.start_nav_twd)*.002,1);
  const lo=min<0?min-pad:Math.max(0,min-pad),hi=max+pad;
  const y=v=>22+(hi-v)/(hi-lo)*150;
- const rows=[{key:'start',label:'期初',from:lo,to:w.start_nav_twd,amount:w.start_nav_twd,tone:'total'},...changes,{key:'end',label:'期末',from:lo,to:w.end_nav_twd,amount:w.end_nav_twd,tone:'total'}].map((r,i)=>({...r,x:78+i*90,y:y(Math.max(r.from,r.to)),height:Math.max(.6,Math.abs(y(r.from)-y(r.to))),connector:y(r.to)}));
+ const pct=v=>100*(v-lo)/(hi-lo);
+ const rows=[{key:'start',label:'期初',from:lo,to:w.start_nav_twd,amount:w.start_nav_twd,tone:'total'},...changes,{key:'end',label:'期末',from:lo,to:w.end_nav_twd,amount:w.end_nav_twd,tone:'total'}].map((r,i)=>({...r,x:78+i*90,y:y(Math.max(r.from,r.to)),height:Math.max(.6,Math.abs(y(r.from)-y(r.to))),connector:y(r.to),leftPct:pct(Math.min(r.from,r.to)),widthPct:Math.abs(pct(r.to)-pct(r.from)),endPct:pct(r.to)}));
  return {rows,width:Math.max(320,78+rows.length*90+12),lo,hi,ticks:[hi,(hi+lo)/2,lo].map(v=>({value:v,y:y(v)}))};
 }
 export function navRanking(w,mode='absolute',filter=''){

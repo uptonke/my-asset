@@ -579,3 +579,45 @@ html,body,#app.terminal-bbg {font-size:13px!important}
  #app.terminal-bbg .nav-change-overview-grid,#app.terminal-bbg .nav-change-detail {grid-template-columns:minmax(0,1fr)}
  #app.terminal-bbg .nav-change-controls select {max-width:100%}
 }
+
+
+/* PERF v4.7.9: local responsive layout, Taiwan sign convention. */
+#app.terminal-bbg .nav-change-overview {margin:12px 0;min-width:0}
+#app.terminal-bbg .nav-change-panel {container-type:inline-size}
+#app.terminal-bbg .nav-change-kpis {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#app.terminal-bbg .nav-change-kpis>.ws-card {min-width:0;overflow-wrap:anywhere}
+#app.terminal-bbg .nav-change-kpis>.ws-card>strong {font-variant-numeric:tabular-nums}
+#app.terminal-bbg .nav-change-up {color:#f87171!important}
+#app.terminal-bbg .nav-change-down {color:#4ade80!important}
+#app.terminal-bbg .nav-change-fill-positive {fill:#f87171}
+#app.terminal-bbg .nav-change-fill-negative {fill:#4ade80}
+#app.terminal-bbg .nav-change-chart-scroll svg {width:100%;min-width:0;max-width:100%;height:auto}
+#app.terminal-bbg .nav-change-mobile {display:none}
+#app.terminal-bbg .nav-change-mobile-axis {display:flex;justify-content:space-between;font-size:11px;color:#adbed0;font-variant-numeric:tabular-nums}
+#app.terminal-bbg .nav-change-step {display:grid;gap:5px;padding:7px 0;border-bottom:1px solid #26364b;min-width:0}
+#app.terminal-bbg .nav-change-step .nav-change-title {flex-wrap:wrap}
+#app.terminal-bbg .nav-change-step strong {font-variant-numeric:tabular-nums}
+#app.terminal-bbg .nav-change-step-track {height:16px;background:#26364b;border-radius:3px;position:relative;overflow:hidden}
+#app.terminal-bbg .nav-change-step-track i {position:absolute;top:2px;bottom:2px;border-radius:2px}
+#app.terminal-bbg .nav-change-step-total {background:#647e9e}
+#app.terminal-bbg .nav-change-step-positive {background:#f87171}
+#app.terminal-bbg .nav-change-step-negative {background:#4ade80}
+#app.terminal-bbg .nav-change-step-residual {background:#c39b56}
+#app.terminal-bbg .nav-change-step-track b {position:absolute;top:0;bottom:0;width:1px;background:#d4dce8;transform:translateX(-50%)}
+#app.terminal-bbg .nav-change-legacy>summary {cursor:pointer;color:#adbed0;padding:6px 0}
+@container (max-width:720px){
+ #app.terminal-bbg .nav-change-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app.terminal-bbg .nav-change-desktop {display:none}
+ #app.terminal-bbg .nav-change-mobile {display:grid;gap:4px}
+}
+@media(max-width:760px){
+ #app.terminal-bbg .nav-change-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app.terminal-bbg .nav-change-desktop {display:none}
+ #app.terminal-bbg .nav-change-mobile {display:grid;gap:4px}
+}
+@media print {
+ #app.terminal-bbg .nav-change-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app.terminal-bbg .nav-change-desktop {display:none}
+ #app.terminal-bbg .nav-change-mobile {display:grid;gap:4px}
+ #app.terminal-bbg .nav-change-step {break-inside:avoid}
+}

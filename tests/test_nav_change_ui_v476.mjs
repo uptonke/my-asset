@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {customNavWindow,navDates,waterfall,navRanking} from '../assets/js/nav-change-ui-v476.mjs';
+import {customNavWindow,navDates,waterfall,navRanking,orderedComponents,navMoney,navTone} from '../assets/js/nav-change-ui-v476.mjs';
 const mk=(start,end,a,b,price,fx,external=0,residual=0,status='RESEARCH_ONLY')=>{
  const pnl=price+fx;
  return {start,end,start_nav_twd:a,end_nav_twd:b,nav_change_twd:b-a,actual_pnl_twd:b-a-external,status,identity_error_twd:0,
@@ -38,3 +38,18 @@ assert.ok(source.includes('isLoggedIn.value&&cloudHydrated.value?performanceAttr
 assert.ok(source.includes('navChangeModule.value=await import'));
 assert.ok(html.includes('id="perf-nav-change"')&&html.includes('nav-change-overview')&&html.includes('navOpen(\'LIVE\')')&&html.includes('navCustomDates'));
 console.log('NAV v4.7.6–8 custom range, waterfall and integration checks passed');
+
+assert.equal(navMoney(-0.05283196365),'−0.05');
+assert.equal(navMoney(1.371620084),'+1.37');
+assert.equal(navMoney(-0.001),'−<0.01');
+assert.equal(navMoney(0),'0');
+assert.equal(navMoney(null),'—');
+assert.equal(navMoney(529691,false),'529,691');
+assert.equal(navTone(-1),'nav-change-down');
+assert.equal(navTone(1),'nav-change-up');
+assert.equal(navTone(0),'');
+const unordered={...w,components_twd:Object.fromEntries(Object.entries(w.components_twd).reverse())};
+assert.deepEqual(orderedComponents(unordered).map(x=>x[0]),orderedComponents(w).map(x=>x[0]));
+assert.deepEqual(waterfall(unordered),waterfall(w));
+assert.ok(waterfall(w).rows.every(r=>r.leftPct>=0&&r.widthPct>=0&&r.endPct>=0&&r.endPct<=100&&r.leftPct+r.widthPct<=100+1e-8));
+console.log('NAV v4.7.9 ordering, precision and responsive chart geometry passed');
