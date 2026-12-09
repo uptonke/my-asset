@@ -172,6 +172,9 @@ def capture_fingerprint_report(history,tx,pit):
 def integrate_remediation(audit):
     """Annotate legacy cases with research outcomes; never erase open source issues."""
     old=audit.get("remediation") or {}
+    if old.get("status")=="UNAVAILABLE" or not isinstance(old.get("cases"),list):
+        return {**old,"version":"v4.9.18","status":"UNAVAILABLE",**FLAGS,
+                "closeout":{"status":"LEGACY_REMEDIATION_UNAVAILABLE","legacy_open_count":None}}
     cut=audit.get("cutoff_audit") or {};attr=audit.get("cutoff_attribution") or {}
     guard=audit.get("source_quality_guard") or {};strict=audit.get("strict_pit_snapshot") or {}
     cash=audit.get("cash_settlement_reconciliation") or {};anomaly=audit.get("historical_nav_anomalies") or {}

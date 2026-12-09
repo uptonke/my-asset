@@ -347,5 +347,8 @@ class AUDTCloseout4918(unittest.TestCase):
         self.assertEqual(r["cases"][0]["resolution_state"],"RESEARCH_RECONCILED_LEGACY_OPEN")
         self.assertEqual(r["status"],"REVIEW_REQUIRED")
         self.assertEqual(r["closeout"]["legacy_open_count"],1)
+        unavailable=integrate_remediation({"remediation":{"status":"UNAVAILABLE"}})
+        self.assertEqual(unavailable["status"],"UNAVAILABLE")
+        self.assertIsNone(unavailable["closeout"]["legacy_open_count"])
 
 if __name__=="__main__":unittest.main()
