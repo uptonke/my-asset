@@ -663,7 +663,7 @@ def _json_difference(expected,actual):
 
 # Only fixed schema names may appear in failure logs, never dynamic
 # asset keys, values, report contents or JSON parsing exception messages.
-_READBACK_SECTIONS=frozenset(("version","engine_version","financial_econometrics","monte_carlo_research",
+_READBACK_SECTIONS=frozenset(("version","engine_version","financial_econometrics","monte_carlo_research","monte_carlo_prospective",
     "production_diagnostics","decision_attribution","portfolio_policy_monitoring",
     "benchmark_governance","active_risk_attribution","actual_portfolio_reconciliation",
     "actual_portfolio_audit","quality","point_in_time","brinson","historical_brinson",
@@ -860,6 +860,14 @@ def main():
             econ["summary_markdown"]+="\n- Model lifecycle: "+econ["model_lifecycle"]["status"]+"; production BLOCKED"
         with publish_stage("VALIDATE_ECONOMETRICS"):
             timed("private.final_validation",validate_report,econ)
+    # Optional independent weekly archive, without expensive retrospective reruns.
+    if os.getenv("MC_PROSPECTIVE_ENABLED","false").lower()=="true" or os.getenv("MC_PRIVATE_REPORT_ENABLED","false").lower()=="true":
+        from monte_carlo_prospective import capture_status as mc_capture_status
+        from contextlib import redirect_stdout,redirect_stderr
+        with publish_stage("MC_PROSPECTIVE_ARCHIVE"):
+            with open(os.devnull,"w") as quiet, redirect_stdout(quiet), redirect_stderr(quiet):
+                report["monte_carlo_prospective"]=clean_json(mc_capture_status(
+                    report,econ,client,enabled=os.getenv("MC_PROSPECTIVE_ENABLED","false").lower()=="true"))
     # Research-only Monte Carlo is derived from this exact report before the
     # existing atomic parent/chunk publication; never logs holdings or metrics.
     # A Monte Carlo failure must not block unrelated private attribution.
@@ -869,11 +877,11 @@ def main():
             try:
                 from monte_carlo_acceptance import build as build_mc
                 with open(os.devnull,"w") as quiet, redirect_stdout(quiet), redirect_stderr(quiet):
-                    mc_report=build_mc(report,econ,backtesting=True)
+                    mc_report=build_mc(report,econ,backtesting=True,origin_budget=int(os.getenv('MC_ORIGIN_BUDGET','104')))
                 report["monte_carlo_research"]=clean_json(mc_report)
                 print("MC_PRIVATE_REPORT_PREPARED",flush=True)
             except Exception:
-                report["monte_carlo_research"]={"version":"MC 2.6.1–2.6.10","status":"BLOCKED",
+                report["monte_carlo_research"]={"version":"MC 2.6.1–2.6.16","status":"BLOCKED",
                     "research_only":True,"execution_permission":False,
                     "trade_signal_enabled":False,"reason":"PRIVATE_RESEARCH_BUILD_FAILED"}
                 print("MC_PRIVATE_REPORT_BLOCKED",flush=True)
