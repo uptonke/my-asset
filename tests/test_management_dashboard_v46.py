@@ -12,7 +12,7 @@ VIEWS = {
     "research-decision": "decision-attribution",
     "research-quality": "governance",
 }
-OPTIONS = ["summary","holdings","monitor","ledger","performance","decision-attribution","risk-attribution","analytics:risk","advanced","econometrics","analytics:optimizer","allocation-policy","governance"]
+OPTIONS = ["summary","holdings","monitor","ledger","performance","decision-attribution","risk-attribution","analytics:risk","advanced","econometrics","analytics:optimizer","agent","allocation-policy","governance"]
 GROUPS = ["投資組合","績效與風險","研究與策略","政策與治理"]
 
 class ManagementDashboardTests(unittest.TestCase):
@@ -30,7 +30,7 @@ class ManagementDashboardTests(unittest.TestCase):
         content = shell.select_one("main > .terminal-content")
         sections = content.find_all("section", recursive=False)
         tabs = {s.get("v-show") for s in sections}
-        expected = {f"currentTab === '{tab}'" for tab in ("summary", *VIEWS.values(), "monitor", "holdings", "advanced", "analytics", "ledger")}
+        expected = {f"currentTab === '{tab}'" for tab in ("summary", *VIEWS.values(), "monitor", "holdings", "advanced", "analytics", "ledger", "agent")}
         self.assertEqual(tabs, expected)
         self.assertEqual(len(sections), len(expected))
         nav = shell.select_one("aside nav.terminal-navigation")
@@ -321,7 +321,7 @@ a.deepEqual(terminalAxis(null,1),[]);
         self.assertIn("terminal-bbg", shell["class"])
         codes = [n.get_text(strip=True) for n in shell.select(".terminal-function-code")]
         self.assertEqual(codes, ["PORT", "HOLD", "MON", "LEDG", "PERF", "ATTR",
-                                 "RISK", "RCTL", "MKT", "ECON", "OPT", "ALOC", "AUDT"])
+                                 "RISK", "RCTL", "MKT", "ECON", "OPT", "AGENT", "ALOC", "AUDT"])
         self.assertIn("--workbench-accent:#d9ad57", self.css)
         self.assertIn("--terminal-bg-0:#070b13", self.css)
         self.assertIn("--terminal-bg-1:#0f1829", self.css)

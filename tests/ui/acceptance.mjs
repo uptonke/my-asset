@@ -8,6 +8,7 @@ const root=path.resolve(process.env.UI_ROOT||'.'), out=path.resolve(process.env.
 fs.mkdirSync(out,{recursive:true});
 const deps=path.join(process.env.UI_DEPS,'node_modules');
 const hasEcon=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-econometrics"');
+const hasAgent=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-agent"');
 if(!process.env.UI_ROOT)assert.ok(hasEcon,'Candidate must contain ECON workspace');
 const hasCloseout=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="audt-closeout"');
 const hasCompactAudit=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('audt-compact-kpis');
@@ -230,6 +231,40 @@ try{
    await page.locator('#research-econometrics').waitFor({state:'visible'});
    await page.locator('#research-econometrics .management-back').click();
    await page.locator('#portfolio-overview').waitFor({state:'visible'});
+  }
+  if(hasAgent){
+   await selectTab('agent','AGENT');
+   const agent=page.locator('#research-agent');
+   await agent.waitFor({state:'visible'});
+   assert.equal(await page.locator('.terminal-content > section:visible').count(),1);
+   assert.equal(await page.locator('.cro-intelligence-shell').count(),1,'one CRO instance only');
+   for(const id of ['agent-review','agent-decisions','agent-outcomes','agent-counterfactual']){
+    await agent.locator('#'+id).waitFor({state:'visible'});
+    assert.equal(await page.locator('#'+id).count(),1);
+    assert.equal(await agent.locator('#'+id).evaluate(el=>Boolean(el.closest('details'))),false,'AGENT section must not be hidden in legacy details');
+   }
+   const draft=agent.locator('#agent-counterfactual textarea');
+   await draft.fill('Synthetic unsaved scenario draft');
+   await agent.locator('a[href="#agent-counterfactual"]').click();
+   assert.equal(await draft.inputValue(),'Synthetic unsaved scenario draft');
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'AGENT document overflow');
+   await selectTab('analytics:risk','RCTL');
+   await agent.waitFor({state:'hidden'});
+   assert.equal(await page.locator('.terminal-content > section:visible').count(),1);
+   assert.equal(await page.locator('.terminal-content > section:visible .cro-intelligence-shell').count(),0);
+   await page.getByText('④ 舊版量化統計與情境沙盒',{exact:true}).click();
+   assert.equal(await page.locator('.terminal-content > section:visible .cro-intelligence-shell').count(),0);
+   await page.getByRole('button',{name:'前往 AGENT',exact:true}).click();
+   await agent.waitFor({state:'visible'});
+   assert.equal(await draft.inputValue(),'Synthetic unsaved scenario draft','route navigation must preserve unsaved input');
+   if(label==='mobile')assert.equal(await page.locator('#terminal-mobile-view').inputValue(),'agent');
+   else assert.equal(await page.locator('.terminal-nav-button[aria-current="page"] .terminal-function-code').innerText(),'AGENT');
+   await draft.fill('');
+   await page.evaluate(()=>window.scrollTo(0,0));
+   await page.screenshot({path:path.join(out,label+'-AGENT.png'),animations:'disabled'});
+   // The legacy details stays available for RCTL but restore its initial collapsed state.
+   await selectTab('analytics:risk','RCTL');
+   await page.getByText('④ 舊版量化統計與情境沙盒',{exact:true}).click();
   }
   for(const [tab,code] of [['monitor','MON'],['holdings','HOLD'],['advanced','MKT'],['analytics:risk','RCTL'],['analytics:optimizer','OPT'],['ledger','LEDG']]){
    await selectTab(tab,code);
