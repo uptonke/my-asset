@@ -789,6 +789,16 @@ createApp({
         }
         // AGENT 1.8.6: read-only projection of existing private research receipts.
         const autonomousLatest=computed(()=>shadowData.value?.runs?.[0]??null);
+        const autonomousSchedule=ref({trade:null,nav:null});
+        function autonomousNextSlot(now,weekday,hour,minute){
+            const local=new Date(now+8*3600000);
+            const slot=Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate(),hour,minute)-8*3600000;
+            if(weekday==null)return new Date(slot>now?slot:slot+86400000).toISOString();
+            const delta=(weekday-local.getUTCDay()+7)%7;
+            let next=slot+delta*86400000;
+            if(next<=now)next+=7*86400000;
+            return new Date(next).toISOString();
+        }
         const autonomousMaturity=computed(()=>[4,13].map(h=>{
             const outcomes=shadowData.value?.outcomes;
             if(!Array.isArray(outcomes))return {h,archived:null,unavailable:null,other:null};
@@ -799,6 +809,8 @@ createApp({
         }));
         async function refreshAutonomousResearch(){
             if(!isLoggedIn.value)return;
+            const now=Date.now();
+            autonomousSchedule.value={trade:autonomousNextSlot(now,null,23,15),nav:autonomousNextSlot(now,6,10,15)};
             await Promise.all([loadShadowResearch(),loadCroTradeRisk()]);
         }
         watch(agentSection,section=>{if(section==='autonomous'&&isLoggedIn.value)refreshAutonomousResearch();});
@@ -1850,7 +1862,7 @@ ${JSON.stringify(croCompact(candidates))}
         // First authenticated entry reads only; manual buttons remain available to retry.
         let agentReadStarted=false;
         watch([isLoggedIn,currentTab],async ([logged,tab])=>{
-            if(!logged){agentReadStarted=false;agentSection.value='review';agentResearchDraft.value=null;agentCost.value='';agentCash.value='';inferenceRows.value=[];inferenceRecord.value=null;inferenceReplay.value=null;shadowEpoch++;shadowData.value=null;shadowBusy.value=false;shadowStatus.value='尚未讀取 AI Shadow Research';croTradeRiskEpoch++;croTradeRiskData.value=null;croTradeRiskBusy.value=false;croTradeRiskStatus.value='尚未讀取自動交易研究';return;}
+            if(!logged){agentReadStarted=false;agentSection.value='review';agentResearchDraft.value=null;agentCost.value='';agentCash.value='';inferenceRows.value=[];inferenceRecord.value=null;inferenceReplay.value=null;autonomousSchedule.value={trade:null,nav:null};shadowEpoch++;shadowData.value=null;shadowBusy.value=false;shadowStatus.value='尚未讀取 AI Shadow Research';croTradeRiskEpoch++;croTradeRiskData.value=null;croTradeRiskBusy.value=false;croTradeRiskStatus.value='尚未讀取自動交易研究';return;}
             if(tab!=='agent'||agentReadStarted||agentReading.value)return;
             agentReadStarted=true;agentReading.value=true;
             try{
@@ -9715,7 +9727,7 @@ chartCML.data.datasets = [
             terminalStatusLabel, terminalAxis,
             syncHoldingsHeaderScroll,
             agentProxyBusy, agentProxyStatus, agentProxyQuota, checkAgentProxy,
-            shadowData,shadowBusy,shadowStatus,loadShadowResearch,autonomousLatest,autonomousMaturity,refreshAutonomousResearch,
+            shadowData,shadowBusy,shadowStatus,loadShadowResearch,autonomousLatest,autonomousMaturity,autonomousSchedule,refreshAutonomousResearch,
             inferenceRows,inferenceRecord,inferenceReplay,inferenceBusy,inferenceStatus,inferenceModel,inferenceModels,inferenceInRate,inferenceOutRate,inferenceStats,inferenceAction,
             croTradeRiskData, croTradeRiskBusy, croTradeRiskStatus, loadCroTradeRisk, croTradeLabel, croTradeFmt, croTradeRows,
             agentSection, agentSections, agentReading, agentMetrics, agentHighlights, agentResearchBusy, agentResearchStatus, agentResearchDraft, agentDraftCurrent, agentDraftDecision, agentCost, agentCash, agentAuditSuggestions, runAgentResearch, prepareAgentDecision, prepareAgentScenario,
