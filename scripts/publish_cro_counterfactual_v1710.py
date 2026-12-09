@@ -34,7 +34,9 @@ def read_anchor(row, anchor):
         v = validate_snapshot(matches[0], tx)
         if v["capture_mode"] != "automated_completed_daily_marks" or not v["quote_dates_verified"]:
             return {"status":"UNAVAILABLE","reason":"ANCHOR_NOT_AUTOMATED"}
-        return {"status":"RECORDED_AUTOMATED_RECONCILED","nav":v["nav"],"cash":max(0,v["cash_twd"]),
+        if v["cash_twd"] < 0:
+            return {"status":"UNAVAILABLE","reason":"ANCHOR_NEGATIVE_CASH"}
+        return {"status":"RECORDED_AUTOMATED_RECONCILED","nav":v["nav"],"cash":v["cash_twd"],
                 "captured_at":v["captured_at"],"holdings":[
             {"id":t,"currency":h["currency"],"value":h["market_value_twd"],"native_price":h["native_price"],
              "fx_rate":h["fx_to_twd"],"provider_symbol":h["instrument_id"],"price_date":h["quote_as_of"],

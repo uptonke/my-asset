@@ -10,6 +10,11 @@ on:
       - 'tests/test_cro_counterfactual_v1710.mjs'
       - 'tests/test_cro_counterfactual_result_v1710.mjs'
       - 'sql/cro_counterfactual_result_v1710.sql'
+      - 'sql/cro_counterfactual_drift_cash_v17102.sql'
+      - 'tests/test_cro_counterfactual_drift_cash_v17102.sql'
+      - 'scripts/cro_counterfactual_v174.mjs'
+      - 'assets/js/cro-counterfactual-ui-v1751.mjs'
+      - 'tests/test_cro_counterfactual_ui_v1751.mjs'
       - '.github/workflows/private-counterfactual-research.yml'
       - '.github/workflows/counterfactual-evidence-research.yml'
   push:
@@ -23,6 +28,11 @@ on:
       - 'tests/test_cro_counterfactual_v1710.mjs'
       - 'tests/test_cro_counterfactual_result_v1710.mjs'
       - 'sql/cro_counterfactual_result_v1710.sql'
+      - 'sql/cro_counterfactual_drift_cash_v17102.sql'
+      - 'tests/test_cro_counterfactual_drift_cash_v17102.sql'
+      - 'scripts/cro_counterfactual_v174.mjs'
+      - 'assets/js/cro-counterfactual-ui-v1751.mjs'
+      - 'tests/test_cro_counterfactual_ui_v1751.mjs'
       - '.github/workflows/private-counterfactual-research.yml'
       - '.github/workflows/counterfactual-evidence-research.yml'
 permissions:
@@ -41,4 +51,28 @@ jobs:
       - run: node tests/test_cro_counterfactual_v175.mjs
       - run: node tests/test_cro_counterfactual_v1710.mjs
       - run: node tests/test_cro_counterfactual_result_v1710.mjs
+      - run: node tests/test_cro_counterfactual_ui_v1751.mjs
       - run: python -m py_compile scripts/publish_cro_counterfactual_v1710.py
+  registry-sql:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+      PGHOST: localhost
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql -v ON_ERROR_STOP=1 -c 'create role anon; create role authenticated;'
+      - run: psql -v ON_ERROR_STOP=1 -f sql/cro_counterfactual_drift_cash_v17102.sql
+      - run: psql -v ON_ERROR_STOP=1 -f tests/test_cro_counterfactual_drift_cash_v17102.sql

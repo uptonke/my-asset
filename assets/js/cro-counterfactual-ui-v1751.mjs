@@ -4,7 +4,9 @@ const bp=x=>good(x)&&x>=0&&x<=100&&Math.abs(x*100-Math.round(x*100))<1e-7?Math.r
 export function percentSpec(draft){
  if(!Array.isArray(draft?.assets))return null;
  const assets=draft.assets.map(a=>({id:typeof a.id==='string'?a.id.trim().toUpperCase():'',currency:a.currency,baseline_bps:bp(a.baseline_pct),alternative_bps:bp(a.alternative_pct)}));
- return scenarioSpec({assets,cost_bps:draft.cost_bps,rationale:draft.rationale});
+ const modern=Object.hasOwn(draft,'cash_annual_pct');
+ const cash=modern&&good(draft.cash_annual_pct)&&Math.abs(draft.cash_annual_pct*100-Math.round(draft.cash_annual_pct*100))<1e-7?Math.round(draft.cash_annual_pct*100):null;
+ return scenarioSpec({assets,cost_bps:draft.cost_bps,rationale:draft.rationale,...(modern?{anchor_policy:'RECORDED_ANCHOR_REBASE_V2',cash_annual_bps:cash}:{})});
 }
 // Largest-remainder allocation, exact 10,000 bps, deterministic ties.
 // Never suppress negative cash, missing holdings, or weight reconciliation failures.

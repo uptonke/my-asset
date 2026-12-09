@@ -1,6 +1,6 @@
 // Service-side only. Read first archived vintage per completed week, never pick a better-performing vintage.
 import {createHash} from 'node:crypto';
-import {scenarioSpec,scenarioWindow,evaluateScenario} from './cro_counterfactual_v174.mjs';
+import {scenarioSpec,scenarioWindow,evaluateScenario,ANCHOR_POLICY,MAX_ANCHOR_DRIFT_BPS} from './cro_counterfactual_v174.mjs';
 const DAY=86400000,WEEK=7*DAY,iso=t=>new Date(t).toISOString().slice(0,10);
 const date=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&iso(Date.parse(x))===x?Date.parse(x):null;
 const stamp=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(x)&&Number.isFinite(Date.parse(x))?Date.parse(x):null;
@@ -46,7 +46,11 @@ export function marketPanel(spec,records,window){
   try{
    const {p,map,previous}=loadVintage(r,end);
    for(const a of s.assets){
-    if(a.id==='CASH_TWD')throw Error('CASH_TOTAL_RETURN_EVIDENCE_MISSING');
+    if(a.id==='CASH_TWD'){
+     if(s.anchor_policy!==ANCHOR_POLICY)throw Error('CASH_TOTAL_RETURN_EVIDENCE_MISSING');
+     rows.push({id:a.id,end,local_total_return:Math.expm1(Math.log1p(s.cash_annual_bps/10000)/52),fx_return:0});
+     continue;
+    }
     const matches=p.assets.filter(x=>x.kind==='asset'&&x.ticker===a.id&&x.currency===a.currency&&x.identity_status==='VERIFIED_PROVIDER_ID'&&typeof x.provider_symbol==='string'&&x.provider_symbol);
     if(matches.length!==1)throw Error('ASSET_IDENTITY_UNAVAILABLE');
     const x=matches[0],identity=x.asset_id+'|'+x.provider_symbol;
@@ -73,14 +77,26 @@ export function reconcileAnchor(spec,anchor,marks){
   holdings.set(h.id,h);
  }
  if(Math.abs([...holdings.values()].reduce((n,a)=>n+a.value,anchor.cash)-anchor.nav)>.01)return {status:'UNAVAILABLE',reason:'ANCHOR_NAV_RECONCILIATION'};
- if(anchor.cash>0||s.assets.some(a=>a.id==='CASH_TWD'))return {status:'UNAVAILABLE',reason:'CASH_TOTAL_RETURN_EVIDENCE_MISSING'};
- if(holdings.size!==s.assets.filter(a=>a.baseline_bps>0).length)return {status:'UNAVAILABLE',reason:'ANCHOR_UNIVERSE_MISMATCH'};
+ const modern=s.anchor_policy===ANCHOR_POLICY;
+ if(!modern&&(anchor.cash>0||s.assets.some(a=>a.id==='CASH_TWD')))return {status:'UNAVAILABLE',reason:'CASH_TOTAL_RETURN_EVIDENCE_MISSING'};
+ if(holdings.size!==s.assets.filter(a=>a.id!=='CASH_TWD'&&a.baseline_bps>0).length)return {status:'UNAVAILABLE',reason:'ANCHOR_UNIVERSE_MISMATCH'};
+ const reconciledTotal=[...holdings.values()].reduce((n,h)=>n+h.value,anchor.cash);
+ if(!pos(reconciledTotal))return {status:'UNAVAILABLE',reason:'ANCHOR_NAV_RECONCILIATION'};
  let max=0;
+ const actual=[];
  for(const a of s.assets){
+  if(a.id==='CASH_TWD'){const weight=anchor.cash/reconciledTotal;actual.push({id:a.id,weight});max=Math.max(max,Math.abs(weight*10000-a.baseline_bps));continue;}
   const h=holdings.get(a.id),m=marks.find(x=>x.id===a.id);
-  if(!a.baseline_bps){if(h)return {status:'UNAVAILABLE',reason:'ANCHOR_UNIVERSE_MISMATCH'};continue;}
+  if(!a.baseline_bps){if(h)return {status:'UNAVAILABLE',reason:'ANCHOR_UNIVERSE_MISMATCH'};actual.push({id:a.id,weight:0});continue;}
   if(!h||!m||h.currency!==a.currency||h.provider_symbol!==m.provider_symbol||h.price_date!==m.price_date||!near(h.native_price,m.raw_price)||!near(h.fx_rate,m.fx_rate)||a.currency==='USD'&&h.fx_date!==m.fx_date)return {status:'UNAVAILABLE',reason:'ANCHOR_MARK_MISMATCH'};
-  max=Math.max(max,Math.abs(h.value/anchor.nav*10000-a.baseline_bps));
+  const weight=h.value/reconciledTotal;actual.push({id:a.id,weight});
+  max=Math.max(max,Math.abs((modern?weight:h.value/anchor.nav)*10000-a.baseline_bps));
+ }
+ if(modern){
+  const drift=.5*actual.reduce((n,a,i)=>n+Math.abs(a.weight*10000-s.assets[i].baseline_bps),0);
+  const details={max_weight_error_bps:max,one_way_drift_bps:drift,drift_limit_bps:MAX_ANCHOR_DRIFT_BPS,actual_weights:actual,registered_weights:s.assets.map(a=>({id:a.id,bps:a.baseline_bps})),captured_at:anchor.captured_at,quote_timestamps_verified:false};
+  if(drift>MAX_ANCHOR_DRIFT_BPS+1e-8)return {status:'UNAVAILABLE',reason:'ANCHOR_DRIFT_LIMIT_EXCEEDED',...details};
+  return {status:'RECORDED_ANCHOR_REBASED',...details};
  }
  // Registration bps rounding allowance, not exact share/weight equality.
  if(max>1+1e-8)return {status:'UNAVAILABLE',reason:'ANCHOR_WEIGHT_MISMATCH',max_weight_error_bps:max};
@@ -91,12 +107,17 @@ export function evaluateArchived({registry,horizonWeeks,asOf,records,anchor,cost
  const base={version:'1.7.10',protocol:'FIRST_WEEK_VINTAGE_V1',research_only:true,execution_permission:false,causal_attribution:false,actual_baseline_certified:false,actual_cost_certified:false,horizon_weeks:horizonWeeks,...w,cost_status:'ASSUMED_ONLY',cost_evidence:costEvidence||{status:'BROKER_COST_EVIDENCE_UNAVAILABLE'},status:'UNAVAILABLE'};
  if(!w||stamp(registry?.decision_recorded_at)===null||stamp(registry.registered_at)<stamp(registry.decision_recorded_at)||date(asOf)===null)return {...base,reason:'INVALID_REGISTRY'};
  if(asOf<iso(date(w.end_date)+8*DAY))return {...base,reason:'ARCHIVE_WINDOW_NOT_CLOSED',status:'PENDING'};
- const panel=marketPanel(registry.spec,records,w);
+ const s=scenarioSpec(registry.spec);
+ if(!s)return {...base,reason:'INVALID_SPEC'};
+ const modern=s.anchor_policy===ANCHOR_POLICY;
+ const policy=modern?{anchor_policy:ANCHOR_POLICY,cash_return:{status:'PREDECLARED_ASSUMPTION_ONLY',annual_bps:s.cash_annual_bps,weekly_return:Math.expm1(Math.log1p(s.cash_annual_bps/10000)/52),day_count:'52_WEEK_EFFECTIVE',actual_cash_return_certified:false}}:{};
+ Object.assign(base,policy);
+ const panel=marketPanel(s,records,w);
  if(panel.status!=='ARCHIVED_PROXY_RESEARCH_ONLY')return {...base,reason:panel.reason,missing_week:panel.missing_week??null};
  const gate=reconcileAnchor(registry.spec,anchor,panel.anchorMarks);
- if(gate.status!=='RECORDED_ANCHOR_MATCH_WITHIN_1BP')return {...base,reason:gate.reason,anchor:gate,receipts:panel.receipts};
+ if(gate.status!==(modern?'RECORDED_ANCHOR_REBASED':'RECORDED_ANCHOR_MATCH_WITHIN_1BP'))return {...base,reason:gate.reason,anchor:gate,receipts:panel.receipts};
  if(stamp(gate.captured_at)===null||stamp(gate.captured_at)<=stamp(registry.registered_at)||iso(stamp(gate.captured_at)+8*3600000)!==w.anchor_date)return {...base,reason:'ANCHOR_CAPTURE_TIME_MISMATCH',receipts:panel.receipts};
- const result=evaluateScenario({registry,weeklyRows:panel.rows,asOf,horizonWeeks,inputClass:'UNVERIFIED_PROXY'});
+ const result=evaluateScenario({registry,weeklyRows:panel.rows,asOf,horizonWeeks,inputClass:'UNVERIFIED_PROXY',...(modern?{baselineWeights:gate.actual_weights}:{})});
  if(result.status!=='SCENARIO_RESEARCH_ONLY')return {...base,reason:result.reason,anchor:gate,receipts:panel.receipts};
- return {...result,...base,status:'ARCHIVED_PROXY_RESEARCH_ONLY',anchor:gate,receipts:panel.receipts,input_class:'UNVERIFIED_PROXY',limitations:[...result.limitations,'First archive per completed week in fixed seven-day window; provider revisions still possible across vintages','Recorded anchor date-mark and rounded weights matched; not broker or exact valuation timestamp certified','Actual costs unavailable; only assumed cost-adjusted scenario difference, not verified economic value']};
+ return {...result,...base,status:'ARCHIVED_PROXY_RESEARCH_ONLY',anchor:gate,receipts:panel.receipts,input_class:'UNVERIFIED_PROXY',limitations:[...result.limitations,'First archive per completed week in fixed seven-day window; provider revisions still possible across vintages',modern?'Recorded anchor date-mark reconciled and baseline rebased under predeclared 500 bps one-way drift limit; fixed alternative target unchanged':'Recorded anchor date-mark and rounded weights matched; not broker or exact valuation timestamp certified',...(modern?['TWD cash uses predeclared constant effective annual assumption, not observed interest']:[]),'Actual costs unavailable; only assumed cost-adjusted scenario difference, not verified economic value']};
 }

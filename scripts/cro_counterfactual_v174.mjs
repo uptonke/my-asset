@@ -4,15 +4,19 @@ const date=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinit
 const stamp=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(x)&&Number.isFinite(Date.parse(x))?Date.parse(x):null;
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
 const bps=x=>Number.isInteger(x)&&x>=0&&x<=10000;
+export const ANCHOR_POLICY='RECORDED_ANCHOR_REBASE_V2';
+export const MAX_ANCHOR_DRIFT_BPS=500;
 export function scenarioSpec(x){
  if(!x||!Array.isArray(x.assets)||x.assets.length<1||x.assets.length>40||!Number.isInteger(x.cost_bps)||x.cost_bps<0||x.cost_bps>1000||typeof x.rationale!=='string'||!x.rationale.trim()||Array.from(x.rationale).length>2000)return null;
+ const modern=Object.hasOwn(x,'anchor_policy')||Object.hasOwn(x,'cash_annual_bps');
+ if(modern&&(x.anchor_policy!==ANCHOR_POLICY||!Number.isInteger(x.cash_annual_bps)||x.cash_annual_bps< -1000||x.cash_annual_bps>1000))return null;
  const ids=new Set();let base=0,alt=0;
  for(const a of x.assets){
-  if(!a||typeof a.id!=='string'||!/^[A-Z0-9][A-Z0-9._^=-]{0,39}$/.test(a.id)||ids.has(a.id)||!['TWD','USD'].includes(a.currency)||!bps(a.baseline_bps)||!bps(a.alternative_bps)||(!a.baseline_bps&&!a.alternative_bps)||a.id==='CASH_TWD'&&a.currency!=='TWD')return null;
+  if(!a||typeof a.id!=='string'||!/^[A-Z0-9][A-Z0-9._^=-]{0,39}$/.test(a.id)||ids.has(a.id)||!['TWD','USD'].includes(a.currency)||!bps(a.baseline_bps)||!bps(a.alternative_bps)||(!a.baseline_bps&&!a.alternative_bps&&!(modern&&a.id==='CASH_TWD'))||a.id==='CASH_TWD'&&a.currency!=='TWD')return null;
   ids.add(a.id);base+=a.baseline_bps;alt+=a.alternative_bps;
  }
- if(base!==10000||alt!==10000)return null;
- return {assets:x.assets.map(a=>({id:a.id,currency:a.currency,baseline_bps:a.baseline_bps,alternative_bps:a.alternative_bps})).sort((a,b)=>a.id.localeCompare(b.id,'en')),cost_bps:x.cost_bps,rationale:x.rationale.trim()};
+ if(base!==10000||alt!==10000||modern&&!ids.has('CASH_TWD'))return null;
+ return {assets:x.assets.map(a=>({id:a.id,currency:a.currency,baseline_bps:a.baseline_bps,alternative_bps:a.alternative_bps})).sort((a,b)=>a.id.localeCompare(b.id,'en')),cost_bps:x.cost_bps,rationale:x.rationale.trim(),...(modern?{anchor_policy:ANCHOR_POLICY,cash_annual_bps:x.cash_annual_bps}:{})};
 }
 export function scenarioWindow(registeredAt,horizon){
  const t=stamp(registeredAt);
@@ -28,19 +32,26 @@ export function scenarioStatus(row,asOf){
 }
 // Initial capital normalized to 1. Alternative targets are POST-cost weights.
 // Solve self-financing wealth v = 1 - rate * sum(abs(v*target_i-base_i)), excluding cash.
-export function initialRebalance(spec){
+export function initialRebalance(spec,baselineWeights){
  const s=scenarioSpec(spec);if(!s)return null;
- const cost=v=>s.cost_bps/10000*s.assets.reduce((sum,a)=>sum+(a.id==='CASH_TWD'?0:Math.abs(v*a.alternative_bps/10000-a.baseline_bps/10000)),0);
+ const modern=s.anchor_policy===ANCHOR_POLICY;
+ const baseline=modern?baselineWeights:s.assets.map(a=>({id:a.id,weight:a.baseline_bps/10000}));
+ if(!modern&&baselineWeights!==undefined||!Array.isArray(baseline)||baseline.length!==s.assets.length||
+  baseline.some((b,i)=>b?.id!==s.assets[i].id||!finite(b.weight)||b.weight<0||b.weight>1)||
+  Math.abs(baseline.reduce((n,b)=>n+b.weight,0)-1)>1e-10)return null;
+ if(modern&&(baseline.some((b,i)=>b.id!=='CASH_TWD'&&((b.weight>0)!==(s.assets[i].baseline_bps>0)))||
+  .5*baseline.reduce((n,b,i)=>n+Math.abs(b.weight-s.assets[i].baseline_bps/10000),0)*10000>MAX_ANCHOR_DRIFT_BPS+1e-8))return null;
+ const cost=v=>s.cost_bps/10000*s.assets.reduce((sum,a,i)=>sum+(a.id==='CASH_TWD'?0:Math.abs(v*a.alternative_bps/10000-baseline[i].weight)),0);
  let lo=0,hi=1;
  for(let i=0;i<80;i++){const mid=(lo+hi)/2;if(mid+cost(mid)>1)hi=mid;else lo=mid;}
  const v=(lo+hi)/2,c=cost(v);
  if(!(v>0)||Math.abs(v+c-1)>1e-10)return null;
- return {wealth:v,cost_fraction:c,one_way_turnover_pre_cost:.5*s.assets.reduce((n,a)=>n+Math.abs(a.alternative_bps-a.baseline_bps)/10000,0)};
+ return {wealth:v,cost_fraction:c,one_way_turnover_pre_cost:.5*s.assets.reduce((n,a,i)=>n+Math.abs(a.alternative_bps/10000-baseline[i].weight),0),baseline};
 }
 // Pure evaluator accepts explicitly classified SYNTHETIC or UNVERIFIED_PROXY inputs only.
 // Caller must supply exact contiguous local total return and USD/TWD FX returns.
 // No production adapter, inferred prices, zero-cost defaults, or certified baseline.
-export function evaluateScenario({registry,weeklyRows,asOf,horizonWeeks,inputClass}){
+export function evaluateScenario({registry,weeklyRows,asOf,horizonWeeks,inputClass,baselineWeights}){
  const base={version:'1.7.4',research_only:true,execution_permission:false,causal_attribution:false,actual_baseline_certified:false,input_class:inputClass,status:'UNAVAILABLE',horizon_weeks:horizonWeeks};
  const fail=(reason,extra={})=>({...base,...extra,reason});
  if(!['SYNTHETIC','UNVERIFIED_PROXY'].includes(inputClass))return fail('SOURCE_NOT_CLASSIFIED');
@@ -57,8 +68,8 @@ export function evaluateScenario({registry,weeklyRows,asOf,horizonWeeks,inputCla
   if(byKey.has(k))return fail('DUPLICATE_MARKET_ROW',w);
   byKey.set(k,(1+row.local_total_return)*(1+row.fx_return));
  }
- const init=initialRebalance(s);if(!init)return fail('INVALID_COST_SOLVE',w);
- let b=s.assets.map(a=>a.baseline_bps/10000),a=s.assets.map(a=>init.wealth*a.alternative_bps/10000);
+ const init=initialRebalance(s,baselineWeights);if(!init)return fail('INVALID_COST_SOLVE',w);
+ let b=init.baseline.map(x=>x.weight),a=s.assets.map(a=>init.wealth*a.alternative_bps/10000);
  let bp=1,ap=1,bdd=0,add=init.wealth-1,baselineWealth=1,alternativeWealth=init.wealth;
  for(let i=1;i<=horizonWeeks;i++){
   const end=iso(date(w.anchor_date)+i*WEEK);
@@ -72,5 +83,5 @@ export function evaluateScenario({registry,weeklyRows,asOf,horizonWeeks,inputCla
   bp=Math.max(bp,baselineWealth);ap=Math.max(ap,alternativeWealth);
   bdd=Math.min(bdd,baselineWealth/bp-1);add=Math.min(add,alternativeWealth/ap-1);
  }
- return {...base,...w,status:'SCENARIO_RESEARCH_ONLY',baseline_return_pct:(baselineWealth-1)*100,alternative_return_pct:(alternativeWealth-1)*100,incremental_return_pp:(alternativeWealth-baselineWealth)*100,baseline_weekly_drawdown_pct:bdd*100,alternative_weekly_drawdown_pct:add*100,assumed_initial_cost_pct:init.cost_fraction*100,one_way_turnover_pct:init.one_way_turnover_pre_cost*100,limitations:['Both allocations hypothetical and user-declared, baseline not actual holdings','One rebalance at anchor then buy-and-hold total-return sleeves; no external flows','Cost assumption not verified fees, taxes or slippage','Local total return and FX inputs not certified; no causal economic value or model promotion']};
+ return {...base,...w,status:'SCENARIO_RESEARCH_ONLY',baseline_return_pct:(baselineWealth-1)*100,alternative_return_pct:(alternativeWealth-1)*100,incremental_return_pp:(alternativeWealth-baselineWealth)*100,baseline_weekly_drawdown_pct:bdd*100,alternative_weekly_drawdown_pct:add*100,assumed_initial_cost_pct:init.cost_fraction*100,one_way_turnover_pct:init.one_way_turnover_pre_cost*100,limitations:[s.anchor_policy===ANCHOR_POLICY?'Recorded anchor weights used under predeclared rebasing policy; not broker certified':'Both allocations hypothetical and user-declared, baseline not actual holdings','One rebalance at anchor then buy-and-hold total-return sleeves; no external flows','Cost assumption not verified fees, taxes or slippage','Local total return and FX inputs not certified; no causal economic value or model promotion']};
 }
