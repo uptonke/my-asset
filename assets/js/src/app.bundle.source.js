@@ -138,7 +138,7 @@ async function croProxyCall({url,publicKey,token,body,signal,fetchImpl=fetch}){
  return croBounded(async sig=>{
   let r;try{r=await fetchImpl(url+'/functions/v1/agent-gemini-v1805',{method:'POST',signal:sig,headers:{apikey:publicKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});}catch(_){throw new CroError('NETWORK');}
   let data;try{data=await r.json();}catch(_){throw new CroError('INVALID_RESPONSE');}
-  if(!r.ok){const allowed=['KEY_NOT_CONFIGURED','SERVER_NOT_CONFIGURED','SERVER_OR_QUOTA_UNAVAILABLE','QUOTA_EXHAUSTED','UPSTREAM_UNCERTAIN','USAGE_UNCONFIRMED','AUTH','NOT_AUTHENTICATED','FORBIDDEN','RATE_LIMIT','MODEL_UNAVAILABLE','UPSTREAM','REQUEST_REJECTED','INVALID_RESPONSE'];throw new CroError(allowed.includes(data?.code)?data.code:croClassify(r.status));}
+  if(!r.ok){const allowed=['KEY_NOT_CONFIGURED','SERVER_NOT_CONFIGURED','SERVER_OR_QUOTA_UNAVAILABLE','QUOTA_EXHAUSTED','UPSTREAM_UNCERTAIN','USAGE_UNCONFIRMED','AUTH','NOT_AUTHENTICATED','FORBIDDEN','RATE_LIMIT','MODEL_UNAVAILABLE','UPSTREAM','REQUEST_REJECTED','INVALID_RESPONSE','FACT_VALIDATION'];throw new CroError(allowed.includes(data?.code)?data.code:croClassify(r.status));}
   return data;
  },60000,signal);
 }
