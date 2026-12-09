@@ -79,7 +79,7 @@ export function liveNavChange({history,ledger,live,hydrated=false}={}){
     if(!near(mark0,num(v.nav_unrounded_twd))||!near(mark0,opening,.50001)||!near(mark1,closing)||!near(safe0,num(v.nav_cash_twd)))throw Error('ENDPOINT_NAV_MISMATCH');
     const external=sum(events.filter(r=>['deposit','withdraw'].includes(r.type)).map(r=>r.flow));
     const other=sum(events.filter(r=>['income','expense'].includes(r.type)).map(r=>r.flow));
-    const rows=[],missing=[],buckets={};
+    const rows=[],missing=[],buckets=Object.create(null);
     const components={net_external_flow_twd:external,price_twd:0,fx_twd:0,interaction_twd:0,
       endpoint_only_asset_pnl_twd:0,recorded_other_cashflow_twd:other,
       cash_floor_change_twd:(safe1-cash1)-(safe0-cash0),opening_rounding_twd:mark0-opening,unexplained_twd:0};
