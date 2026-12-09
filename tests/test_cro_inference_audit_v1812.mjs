@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {archiveText,sha256,auditReplay} from '../supabase/functions/agent-gemini-v1805/audit.mjs';
+import {diagnoseGrouped} from '../supabase/functions/agent-gemini-v1805/proxy.mjs';
+assert.equal(archiveText('{"ok":1}').raw_text,'{"ok":1}');
+for(const x of ['synthetic-secret-value','someone@example.com','https://example.invalid/foo','AIza'+ 'X'.repeat(35)])assert.equal(archiveText(x,['synthetic-secret-value']).raw_state,'SENSITIVE_BLOCKED');
+assert.equal(archiveText('a'.repeat(24001)).raw_state,'OVERSIZE');
+assert.equal(await sha256('abc'),'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+const r={raw_state:'RETAINED',raw_text:'{"contract":"CRO_GROUPED_EVIDENCE_V1806","groups":{"RETURN":{"id":"RET_DIETZ","priority":"HIGH"}}}',contract_version:'CRO_GROUPED_EVIDENCE_V1806',candidate_ids:[['RET_DIETZ','RETURN']],unified:false};
+assert.equal(auditReplay(r,diagnoseGrouped).status,'PASS');
+assert.equal(auditReplay({...r,raw_state:'SENSITIVE_BLOCKED'},diagnoseGrouped).status,'UNAVAILABLE');
+console.log('Inference audit redaction, hash and offline replay passed');

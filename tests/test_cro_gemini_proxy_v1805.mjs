@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict';
-import {createGeminiProxy,groupedSchema,decodeGrouped} from '../supabase/functions/agent-gemini-v1805/proxy.mjs';
+import {createGeminiProxy,groupedSchema,decodeGrouped,diagnoseGrouped} from '../supabase/functions/agent-gemini-v1805/proxy.mjs';
 const owner='00000000-0000-4000-8000-000000000001';
 const config={SUPABASE_URL:'https://synthetic.invalid',SUPABASE_ANON_KEY:'anon',SUPABASE_SERVICE_ROLE_KEY:'service',AGENT_OWNER_UID:owner,GEMINI_API_KEY:'server-only'};
-let calls=0,used=0,allow=true,uid=owner,fail=false,invalid=false;
+let calls=0,used=0,allow=true,uid=owner,fail=false,invalid=false,auditFail=false;const audits=new Map();
 const proxy=createGeminiProxy(k=>config[k],async(url,opt)=>{
  if(url.endsWith('/auth/v1/user'))return Response.json({id:uid});
  if(url.includes('/rpc/')){const b=JSON.parse(opt.body);if(b.p_request&&allow)used++;return Response.json({allowed:allow,day_used:used,month_used:used});}
  if(url.includes('/rest/v1/agent_gemini_usage'))return Response.json({});
+ if(url.includes('/rest/v1/agent_inference_audit')){
+  if(opt.method==='DELETE')return Response.json([]);
+  if(opt.method==='POST'){if(auditFail)return Response.json({}, {status:500});const r=JSON.parse(opt.body);audits.set(r.request_id,r);return Response.json([r]);}
+  const id=new URL(url).searchParams.get('request_id')?.slice(3);
+  if(opt.method==='PATCH'){const r={...audits.get(id),...JSON.parse(opt.body)};audits.set(id,r);return Response.json([r]);}
+  return Response.json(id?[audits.get(id)].filter(Boolean):[...audits.values()]);
+ }
  calls++;assert.equal(opt.headers['x-goog-api-key'],'server-only');
  if(fail)throw Error('unknown outcome');
  if(!url.endsWith(':generateContent'))return Response.json({supportedGenerationMethods:['generateContent']});
@@ -49,3 +56,12 @@ assert.deepEqual(decodeGrouped(JSON.stringify(regular),multi,false).focus_ids,['
 assert.equal(decodeGrouped(JSON.stringify(good),multi,false),null);
 fail=false;invalid=true;const rejected=await req(body);assert.equal(rejected.status,422);assert.deepEqual(await rejected.json(),{code:'FACT_VALIDATION'});assert.equal(calls,4);assert.equal(used,4);
 console.log('Grouped evidence contract: distinct groups by construction, deterministic tie order, strict rejection, no retry');
+const last=[...audits.values()].at(-1);assert.equal(last.reason,'DECISION_ENUM');assert.equal(last.result,'FAIL');assert.equal(last.raw_state,'RETAINED');assert.ok(last.prompt_sha256.length===64);assert.deepEqual(last.candidate_ids,[['RET_DIETZ','RETURN']]);
+assert.equal(diagnoseGrouped('bad json',multi,true).reason,'INVALID_JSON');
+const beforeCalls=calls,beforeUsed=used;
+const list=await req({action:'audit_list'});assert.equal(list.status,200);
+const replay=await req({action:'audit_replay',request_id:last.request_id});assert.equal(replay.status,200);assert.equal((await replay.json()).reason,'DECISION_ENUM');
+assert.equal(calls,beforeCalls);assert.equal(used,beforeUsed);
+uid='other';assert.equal((await req({action:'audit_list'})).status,403);uid=owner;
+auditFail=true;invalid=false;assert.equal((await req(body)).status,503);assert.equal(calls,beforeCalls);
+
