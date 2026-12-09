@@ -427,3 +427,63 @@ PIT validation, forecast promotion or execution permission. MC 2.6.1–6
 convergence, seed sensitivity, parameter uncertainty, dispersion, MCS
 and dedicated model-risk dashboard remain pending. Private runtime and
 actual completion rates of the new models require validation after CI.
+
+
+## MC 2.6.1–2.6.6 — model risk (cumulative MC 2.6.1–2.6.10)
+
+Opt-in authenticated report adds independent research section; it does not
+change acceptance of existing simulations/backtests or trading eligibility.
+Convergence: latest aligned full cohort Normal Shrink and Student-t Shrink;
+latest long-history frozen cohort constrained Normal. Path counts
+5k/20k/50k/100k, seeds 42/2601/2602, fixed fitted history and horizon.
+Counts are nonnested, same seed labels across counts are not independent
+comparisons, and three seeds are only a descriptive stability check. Report
+mean, between-seed SD, SE of mean, min/max and difference versus largest
+path-count mean. The largest-count mean is not ground truth. No arbitrary
+convergence pass threshold or extrapolation to other models. Exact
+constrained fit cache includes model, persistence cap, training matrix
+digest and shape; only in process. No reuse across distinct training data.
+
+Parameter sensitivity: joint circular block resampling of aligned historical
+weekly asset vectors (block 4); refit means/covariance and, for constrained
+Normal pilot, marginal GARCH on each resample. Full cohort static 100
+replicates; constrained Normal long cohort pilot 32; 5k paths with fixed
+simulation seed 42. Report P05/P50/P95 and SD only for complete replicates.
+Synthetic resampled order is not actual dated history; dates are grid labels.
+Fixed seed reduces variation from changing MC draws but does not prove pure
+parameter-error separation. Percentile ranges are descriptive, not formal
+calibrated confidence intervals; 32 is a low-resolution pilot. No claim
+about uncertainty of other models. Cap sensitivity latest long-cohort
+training data and same 5k-path seed/horizon: independently refit Normal/t
+at .98/.99/.995/.999, show cap counts and risk tails. Not out-of-sample cap
+selection. Original .995 default remains unchanged; no post-fit clipping.
+
+Cross-model spread on same current full cohort/horizon: valid base,
+conditional and factor scenario risk estimates, not frozen subset.
+Show min/max, range, median, IQR and descriptive SD; these are not a
+probability distribution across models. Models unavailable or fully
+degenerate are omitted explicitly from the displayed model list.
+
+MCS range-statistic research: fixed data-informed ten-model group and
+separate HS + three boundary benchmark group; current-vintage retrospective
+loss sequences only. Require complete contiguous matched scheduled origins,
+n>=100 and expected nominal tail count>=5. Thresholds are engineering
+eligibility, not proof of adequate power. Separate pinball and FZ0 at each
+confidence and horizon, FZ0 requires positive ES throughout. Joint circular
+block bootstrap of losses (1999 draws, lengths 4 and 8 origins) centers
+pairwise mean differences and estimates standard errors; range statistic
+max absolute standardized pair difference, eliminate largest positive
+worst-pair t on rejection at alpha=.10. Report sequential raw/monotone p
+values and retained sets for both lengths; no elimination on non-rejection,
+block nonzero constant differences with unidentifiable studentization.
+Identical losses may be retained together. No independent winner, no
+cross-group ranking, no claim of formal inference from data-informed
+candidate selection, no correction across score/level experiments. 95%
+one-week may qualify on 101 complete origins; 97.5/99% and 13-week do not
+under current sample size. No test on gaps or silently reduced sequence.
+
+Dashboard shows seed tables, descriptive ES interval charts, dispersion,
+cap grid, and MCS eligibility/results. Cumulative parent version covers
+2.6.1–2.6.10; prior backtest module version remains 2.6.7–2.6.10.
+Existing manual opt-in monte_carlo_research=true includes these sections.
+No new SQL. Real runtime, report size, browser layout and CI are pending.
