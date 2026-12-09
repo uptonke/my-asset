@@ -104,9 +104,9 @@ let writes=0,calls=0,prompts=0,stored=null,mode='RULE',changeContext=false;
 const ref=v=>({value:v});
 Object.assign(ctx,{isLoggedIn:ref(true),cloudHydrated:ref(true),isCroThinking:ref(false),croRun:null,croSaving:ref(false),croStatus:ref(''),croMode:ref(mode),croModel:ref('gemini-2.5-flash'),croInputPrice:ref('3'),croOutputPrice:ref('15'),croInsight:ref(null),croGeneratedSnapshot:ref(null),performanceAttribution:ref(null),
  buildCroPayload:()=>base,currentCroContext:stamp=>croContext({...contextInput,generatedAt:stamp,start:changeContext?'2026-02-02':contextInput.start}),
- window:{confirm:()=>true},prompt:()=>{prompts++;return 'synthetic-key';},
- fetch:async(url,opts)=>{calls++;assert.ok(!url.includes('synthetic-key'));assert.equal(opts.headers['x-goog-api-key'],'synthetic-key');const body=JSON.parse(opts.body);assert.match(body.contents[0].parts[0].text,/"columns"/);assert.doesNotMatch(body.contents[0].parts[0].text,/AMBIGUOUS_SIGN_PATTERN|trade_reason/);return {ok:true,status:200,json:async()=>({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify({contract:'CRO_EVIDENCE_SELECTION_V120',focus_ids:['RET_DIETZ','TAIL_HES','EVT_XI']})}]}}],usageMetadata:sampleUsage.usage})};},
- supabase:{auth:{getSession:async()=>({data:{session:{user:{id:'synthetic'}}},error:null})},from:()=>({update(row){stored=row;writes++;return this;},select(){return this;},eq(){return this;},single(){return this;},abortSignal(){return Promise.resolve({data:stored,error:null});}})}});
+ window:{confirm:()=>true},prompt:()=>{prompts++;throw Error('unexpected browser key prompt');},supabaseUrl:'https://synthetic.invalid',supabaseKey:'synthetic-publishable',
+ fetch:async(url,opts)=>{calls++;assert.match(url,/\/functions\/v1\/agent-gemini-v1805$/);assert.equal(opts.headers['x-goog-api-key'],undefined);assert.equal(opts.headers.Authorization,'Bearer synthetic-token');const body=JSON.parse(opts.body);assert.ok(Array.isArray(body.rows));assert.doesNotMatch(JSON.stringify(body),/AMBIGUOUS_SIGN_PATTERN|trade_reason/);return {ok:true,status:200,json:async()=>({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify({contract:'CRO_EVIDENCE_SELECTION_V120',focus_ids:['RET_DIETZ','TAIL_HES','EVT_XI']})}]}}],usageMetadata:sampleUsage.usage})};},
+ supabase:{auth:{getSession:async()=>({data:{session:{user:{id:'synthetic'},access_token:'synthetic-token'}},error:null})},from:()=>({update(row){stored=row;writes++;return this;},select(){return this;},eq(){return this;},single(){return this;},abortSignal(){return Promise.resolve({data:stored,error:null});}})}});
 vm.runInContext(production+'\nthis.generate=generateQuantInsight;',ctx);
 await ctx.generate();
 assert.equal(writes,1);
@@ -115,7 +115,7 @@ assert.equal(prompts,0);
 assert.match(ctx.croInsight.value.join('\n'),/規則排序（不呼叫模型）/);
 assert.match(ctx.croInsight.value.join('\n'),/NAV 分析 2026-02-01 至 2026-02-08/);
 ctx.croMode.value='AI';await ctx.generate();
-assert.equal(calls,1);assert.equal(prompts,1);assert.equal(writes,2);
+assert.equal(calls,1);assert.equal(prompts,0);assert.equal(writes,2);
 assert.match(ctx.croInsight.value.join('\n'),/AI 輔助排序/);
 assert.match(ctx.croInsight.value.join('\n'),/一致度非正確率/);
 assert.match(ctx.croInsight.value.join('\n'),/USD 0\.000750/);
@@ -149,7 +149,7 @@ ctx.croMode.value='AI';ctx.supabase.rpc=(name,args)=>({abortSignal:async()=>{
  archiveCalls++;assert.equal(name,'save_cro_review_v140');archiveRow={client_generated_at:args.p_stamp,recorded_at:args.p_stamp,snapshot:args.p_snapshot,lines:args.p_lines};stored={cro_insight:args.p_lines,cro_last_update:args.p_stamp};return {data:stored,error:null};
 }});
 let invalidPlan=false,unifiedCalls=0;
-ctx.fetch=async(_url,opts)=>{unifiedCalls++;const body=JSON.parse(opts.body);assert.ok(body.generationConfig.responseSchema.required.includes('decision_draft'));return {ok:true,status:200,json:async()=>({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify({contract:'CRO_EVIDENCE_SELECTION_V120',focus_ids:['RET_DIETZ','TAIL_HES','EVT_XI'],decision_draft:invalidPlan?'EXECUTION_REPORTED':'DEFER',scenario_draft:'FIXED_TARGET'})}]}}],usageMetadata:sampleUsage.usage})};};
+ctx.fetch=async(_url,opts)=>{unifiedCalls++;const body=JSON.parse(opts.body);assert.equal(body.unified,true);assert.equal(body.action,'generate');return {ok:true,status:200,json:async()=>({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify({contract:'CRO_EVIDENCE_SELECTION_V120',focus_ids:['RET_DIETZ','TAIL_HES','EVT_XI'],decision_draft:invalidPlan?'EXECUTION_REPORTED':'DEFER',scenario_draft:'FIXED_TARGET'})}]}}],usageMetadata:sampleUsage.usage})};};
 const beforeArchive=archiveCalls;
 const unified=await ctx.generate({agentResearch:true});
 assert.equal(unifiedCalls,1);assert.equal(archiveCalls,beforeArchive+1);assert.equal(unified.proposal.decision_draft,'DEFER');assert.equal(unified.proposal.scenario_draft,'FIXED_TARGET');assert.equal(unified.archived,true);

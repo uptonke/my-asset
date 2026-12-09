@@ -8991,13 +8991,19 @@
                     <button type="button" class="terminal-secondary-button" @click="goToTab('summary')">返回總覽</button>
                 </div>
                 <div class="rounded-xl border border-white/10 bg-black/20 p-3 min-w-0">
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><strong class="text-sm text-white">研究工作台</strong><span class="text-xs text-gray-400">RESEARCH_ONLY · AGENT 1.8.0.1 Preview</span></div>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><strong class="text-sm text-white">研究工作台</strong><span class="text-xs text-gray-400">RESEARCH_ONLY · AGENT 1.8.0.5 Preview</span></div>
                     <p class="text-xs text-gray-400 mt-1">手動保存的紀錄及假設情境不是交易指令、成交證據或因果成效。首次進入自動讀取既有紀錄；切換頁面不會自動保存或執行分析。</p>
                     <div v-if="isLoggedIn" class="agent-unified rounded-xl border border-white/10 p-3 mt-3 min-w-0">
                         <div class="flex flex-wrap items-center justify-between gap-2"><div><strong class="text-white">一鍵整合研究 · 1.8 Preview</strong><p class="text-xs text-gray-400 mt-1">一次生成 CRO、提出受限研究草稿、讀取執行候選及觀察結果。保存決策與情境仍需人工確認。</p></div>
                         <button id="agent-run-research" type="button" class="terminal-secondary-button" @click="runAgentResearch" :disabled="agentResearchBusy||agentReading||isCroThinking||croReviewHistoryBusy||croDecisionBusy||croAuditBusy||croCfBusy">{{ agentResearchBusy?'研究執行中…':'開始整合研究' }}</button></div>
                         <label class="block text-xs text-gray-300 mt-2">整合模式<select v-model="croMode" :disabled="agentResearchBusy||isCroThinking" class="input-dark w-full"><option value="RULE">規則模式（免費）</option><option value="AI">Gemini（一次分析；可能付費）</option></select></label>
                         <label v-if="croMode==='AI'" class="block text-xs text-gray-300 mt-2">模型（設定名稱，未保證可用）<select v-model="croModel" :disabled="agentResearchBusy||isCroThinking" class="input-dark w-full"><option>gemini-2.5-flash</option><option>gemini-3.8-flash</option><option>gemini-4-hydrogen</option><option>gemini-4-neon</option></select></label>
+                        <div v-if="croMode==='AI'" class="rounded-lg border border-white/10 p-3 mt-3">
+                            <div class="flex flex-wrap justify-between gap-2"><strong class="text-white">Gemini 伺服器金鑰</strong><div class="flex flex-wrap gap-2"><button type="button" class="terminal-secondary-button" :disabled="agentProxyBusy||agentResearchBusy||isCroThinking" @click="checkAgentProxy(false)">檢查設定</button><button type="button" class="terminal-secondary-button" :disabled="agentProxyBusy||agentResearchBusy||isCroThinking" @click="checkAgentProxy(true)">測試模型連線</button></div></div>
+                            <p class="text-xs text-gray-400 mt-2" role="status">{{ agentProxyStatus }}</p>
+                            <p v-if="agentProxyQuota" class="text-xs text-gray-300 mt-2">UTC 今日 {{ agentProxyQuota.day_used }}/{{ agentProxyQuota.day_limit }}｜本月 {{ agentProxyQuota.month_used }}/{{ agentProxyQuota.month_limit }}（含連線測試及未確認呼叫）</p>
+                            <p class="text-xs text-gray-400 mt-2">只在 Supabase Edge Function Secrets 設定一次。請勿將金鑰輸入網頁或 GitHub。次數限制不是美元帳單上限。</p>
+                        </div>
                         <p class="text-xs text-gray-400 mt-2" role="status">{{ agentResearchStatus }}</p>
                         <div class="grid grid-cols-2 gap-2 mt-3">
                             <div class="agent-kpi"><span>歷史審查</span><strong>{{ croReviewHistory.length }}</strong><small>{{ croReviewHistoryStatus }}</small></div>
@@ -9867,7 +9873,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>

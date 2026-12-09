@@ -122,8 +122,25 @@ function croSafeMessage(code){
       SAVE_UNCONFIRMED:'AI 回覆已生成，但雲端儲存未核證；請重新整理確認，不會自動重送。',
       FACT_CONTRACT:'量化證據不足或來源契約不符，未呼叫模型或儲存。',
       FACT_VALIDATION:'AI 證據選擇未通過契約驗證，未儲存。',
+      KEY_NOT_CONFIGURED:'伺服器尚未設定 Gemini 金鑰。',
+      SERVER_NOT_CONFIGURED:'伺服器設定不完整。',
+      SERVER_OR_QUOTA_UNAVAILABLE:'代理或額度資料庫未就緒；未確認模型呼叫。',
+      QUOTA_EXHAUSTED:'已達伺服器每日或每月呼叫上限。',
+      UPSTREAM_UNCERTAIN:'供應商回應未確認，可能計費；不自動重送。',
+      USAGE_UNCONFIRMED:'用量紀錄未確認；不保存分析。',
+      FORBIDDEN:'此帳號未獲伺服器 Gemini 使用授權。',
       INTERNAL:'分析未完成，請檢查輸入後重試。'
     })[code]||'分析未完成。';
+}
+// Authenticated server proxy, no browser key or provider fallback.
+async function croProxyCall({url,publicKey,token,body,signal,fetchImpl=fetch}){
+ if(!token)throw new CroError('NOT_AUTHENTICATED');
+ return croBounded(async sig=>{
+  let r;try{r=await fetchImpl(url+'/functions/v1/agent-gemini-v1805',{method:'POST',signal:sig,headers:{apikey:publicKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});}catch(_){throw new CroError('NETWORK');}
+  let data;try{data=await r.json();}catch(_){throw new CroError('INVALID_RESPONSE');}
+  if(!r.ok){const allowed=['KEY_NOT_CONFIGURED','SERVER_NOT_CONFIGURED','SERVER_OR_QUOTA_UNAVAILABLE','QUOTA_EXHAUSTED','UPSTREAM_UNCERTAIN','USAGE_UNCONFIRMED','AUTH','NOT_AUTHENTICATED','FORBIDDEN','RATE_LIMIT','MODEL_UNAVAILABLE','UPSTREAM','REQUEST_REJECTED','INVALID_RESPONSE'];throw new CroError(allowed.includes(data?.code)?data.code:croClassify(r.status));}
+  return data;
+ },60000,signal);
 }
 // END CRO reliability helpers v1.1.0
 
@@ -684,6 +701,19 @@ createApp({
         const agentSection=ref('review'),agentReading=ref(false);
         const agentResearchBusy=ref(false),agentResearchStatus=ref('尚未執行整合研究'),agentResearchDraft=ref(null);
         const agentCost=ref(''),agentCash=ref('');
+        const agentProxyBusy=ref(false),agentProxyStatus=ref('尚未檢查伺服器金鑰'),agentProxyQuota=ref(null);
+        async function checkAgentProxy(test=false){
+            if(agentProxyBusy.value||!isLoggedIn.value)return;
+            agentProxyBusy.value=true;agentProxyQuota.value=null;
+            try{
+                const session=await supabase.auth.getSession();
+                const token=session.data?.session?.access_token;
+                const r=await croProxyCall({url:supabaseUrl,publicKey:supabaseKey,token,body:{action:test===true?'test':'status',model:croModel.value}});
+                agentProxyQuota.value=r;
+                agentProxyStatus.value=test===true?(r.connected&&r.generate_supported?'金鑰與模型連線核對成功（未生成分析）':'模型資料已讀取，但未確認支援生成'):(r.configured?'伺服器已設定金鑰（尚未測試模型）':'尚未設定伺服器金鑰');
+            }catch(e){agentProxyStatus.value=croSafeMessage(e instanceof CroError?e.code:'INTERNAL');}
+            finally{agentProxyBusy.value=false;}
+        }
         const agentAuditSuggestions=computed(()=>(croAuditData.value?.decisions||[]).map(d=>({key:d.key,recorded_at:d.recorded_at,candidates:(d.candidates||[]).filter(c=>c.unique&&!c.linked)})).filter(d=>d.candidates.length));
         const agentDraftCurrent=computed(()=>{
             const d=agentResearchDraft.value,x=croGeneratedSnapshot.value;
@@ -1205,12 +1235,7 @@ createApp({
             try{
                 const mode=croMode.value,requestedModel=croModel.value,inputPrice=croInputPrice.value,outputPrice=croOutputPrice.value;
                 if(!['RULE','AI'].includes(mode))throw new CroError('FACT_CONTRACT');
-                let apiKey=null;
-                if(mode==='AI'){
-                    if(!window.confirm('AI 模式會將經篩選的金融數值傳給 Gemini，可能產生費用。規則模式不需外部模型。是否繼續？'))throw new CroError('CANCELLED');
-                    apiKey=prompt('輸入 Gemini API Key（僅本次請求使用，不讀取或寫入瀏覽器儲存）');
-                    if(!apiKey)throw new CroError('CANCELLED');
-                }
+                if(mode==='AI'&&!window.confirm('AI 模式透過伺服器將經篩選的金融數值傳給 Gemini，可能產生費用。是否繼續？'))throw new CroError('CANCELLED');
                 const {data:sessionData,error:sessionError}=await croBounded(()=>supabase.auth.getSession(),10000,controller.signal);
                 const userId=sessionData?.session?.user?.id;
                 if(sessionError||!userId)throw new CroError('NOT_AUTHENTICATED');
@@ -1231,7 +1256,8 @@ ${JSON.stringify(croCompact(candidates))}
                 let result=null,ids=rules,proposal=unified?{decision_draft:'REVIEW_ONLY',scenario_draft:'FIXED_TARGET'}:null;
                 if(mode==='AI'){
                     if(!model_pipeline.includes(requestedModel))throw new CroError('FACT_CONTRACT');
-                    result=await croRequest({models:[requestedModel],promptText,apiKey,signal:controller.signal,systemInstruction,responseSchema,maxAttempts:2});
+                    const data=await croProxyCall({url:supabaseUrl,publicKey:supabaseKey,token:sessionData?.session?.access_token,body:{action:'generate',model:requestedModel,unified,rows:croCompact(candidates).rows},signal:controller.signal});
+                    result={text:croParseResponse(data,true),model:requestedModel,attempts:1,usage:data.usageMetadata||null};
                     if(unified){proposal=agentResearchSelection(result.text,candidates);ids=proposal.focus_ids;}
                     else ids=croValidateSelection(result.text,candidates);
                 }
@@ -9608,6 +9634,7 @@ chartCML.data.datasets = [
             navChangePeriod,navChangePeriods,navCustomStart,navCustomEnd,navCustomDates,navRankSort,navRankFilter,navLiveWindow,navHistoricalWeek,navChangeWindow,navChangeChart,navChangeRows,navLiveTop,navWeekTop,navOrderedComponents,navMoney,navResidualMoney,navTone,navBucketLabel,navComponentLabel,navWindowAvailable,navOpen,navRefresh,navReason,
             terminalStatusLabel, terminalAxis,
             syncHoldingsHeaderScroll,
+            agentProxyBusy, agentProxyStatus, agentProxyQuota, checkAgentProxy,
             agentSection, agentSections, agentReading, agentMetrics, agentHighlights, agentResearchBusy, agentResearchStatus, agentResearchDraft, agentDraftCurrent, agentDraftDecision, agentCost, agentCash, agentAuditSuggestions, runAgentResearch, prepareAgentDecision, prepareAgentScenario,
             croInsight, croDashboard, croReviewHistory, croReviewHistoryStatus, croReviewHistoryBusy, loadCroReviewHistory, croDecisionKey, croDecisionType, croDecisionNote, croDecisionBusy, croDecisionStatus, croDecisionRows, croDecisionPanel, croDecisionLabels, croDecisionReady, croDecisionTime, croDecisionPct, croDecisionOutcomeLabel, loadCroDecisions, saveCroDecision, croAuditBusy, croAuditStatus, croAuditData, croAuditKey, croAuditCandidate, croAuditDecision, croAuditSelected, croAuditLedgerLabel, loadCroExecutionAudit, saveCroLedgerLink, croCfBusy, croCfStatus, croCfRows, croCfKey, croCfAssets, croCfCost, croCfCashAnnual, croCfReason, croCfConfirm, croCfDecision, croCfTotals, croCfImportNotice, croCfImportHoldings, croCfAddCash, croCfCopyWeights, croCfDelta, croCfSyncAll, croCfAdd, croCfRemove, loadCroScenarios, saveCroScenario, isCroThinking, croSaving, croStatus, croMode, croModel, croInputPrice, croOutputPrice, clearCroLegacyKey, cancelQuantInsight, liquidityBufferRatio, bufferPresets, applyLiquidityBuffer, nudgeLiquidityBuffer, commitTerminalSetting, generateQuantInsight, chaosMeta,
             xrayStats, rebalanceMonitor, tailStatsLite, alphaRegressionStats, syntheticRiskMeta, optimizerDependencyStatus, optimizerDependencyPackages, optimizerSandboxOutput, optimizerSandboxError, optimizerSandboxPortfolios, optimizerSandboxBestByES, optimizerSandboxSkfolioWeights, optimizerSandboxCvarWeights, optimizerIntegratedComparison, loadOptimizerSandboxOutput, riskfolioSandboxOutput, riskfolioSandboxError, riskfolioSandboxPortfolios, loadRiskfolioSandboxOutput, optimizerComparisonBasis, optimizerPhase3Report, optimizerPhase3Rows, optimizerPhase2Rows, optimizerPhase2Best, unifiedOptimizerComparison, unifiedOptimizerBestByES, riskfolioMinVarWeights, riskfolioCvarWeights, selectedOptimizerBufferCandidateKey, optimizerBufferCandidateSummaries, selectedOptimizerBufferCandidate, selectedOptimizerBufferRows, optimizerBufferActionSummary, setOptimizerBufferCandidate, optimizerConstraintRules, optimizerConstraintPolicySummaries, selectedOptimizerConstraintPolicy, selectedOptimizerConstraintRows, selectedOptimizerConstraintIssues, optimizerRobustnessOutput, optimizerRobustnessError, optimizerRobustnessWindows, optimizerRobustnessMethods, optimizerMostStableMethod, optimizerUnstableMethods, loadOptimizerRobustnessOutput, optimizerStressOutput, optimizerStressError, optimizerStressScenarios, optimizerStressRows, optimizerStressWorstRows, optimizerStressBestWorst, optimizerStressMostFragile, selectedStressScenarioKey, selectedStressScenario, selectedStressScenarioRows, setStressScenario, loadOptimizerStressOutput, humanApprovalLayer, humanApprovalLayerError, humanApprovalTickets, humanApprovalSummary, humanApprovalVisibleTickets, loadHumanApprovalLayer, actionAuditTrail, actionAuditTrailError, actionAuditSummary, actionAuditEvents, loadActionAuditTrail, regimeAwareOptimizer, regimeAwareError, regimeAwareSummary, regimeAwareRegime, regimeAwareActivePolicy, regimeAwareCovariancePolicy, regimeAwareDrafts, regimeAwareVisibleDrafts, loadRegimeAwareOptimizer, blackLittermanSandbox, blackLittermanError, blackLittermanSummary, blackLittermanViewEngine, blackLittermanViews, blackLittermanPosteriorCandidates, loadBlackLittermanSandbox, expectedReturnModel, expectedReturnError, expectedReturnSummary, expectedReturnPolicy, expectedReturnBucketPriors, expectedReturnAssetPriors, expectedReturnVisibleBuckets, expectedReturnVisibleAssets, loadExpectedReturnModel, walkForwardBacktest, walkForwardError, walkForwardSummary, walkForwardAggregate, walkForwardVisibleRows, loadWalkForwardBacktest, modelGovernanceDashboard, modelGovernanceError, modelGovernanceSummary, modelGovernanceRegistry, modelGovernanceFlags, modelGovernanceVisibleRegistry, modelGovernanceVisibleFlags, loadModelGovernanceDashboard, forecastFeatureStore, forecastFeatureError, forecastFeatureSummary, forecastFeatureSample, forecastFeatureRows, forecastFeatureVisibleRows, loadForecastFeatureStore, alphaResearchSandbox, alphaResearchError, alphaResearchSummary, alphaResearchPolicy, alphaResearchRows, alphaResearchVisibleRows, loadAlphaResearchSandbox, rebalanceCandidateRanking, rebalanceRankingError, rebalanceRankingSummary, rebalanceRankingPolicy, rebalanceRankingRows, rebalanceRankingVisibleRows, loadRebalanceCandidateRanking, alphaValidationGate, alphaValidationError, alphaValidationSummary, alphaValidationGates, alphaValidationVisibleGates, loadAlphaValidationGate, manualRebalanceProposal, manualProposalError, manualProposalSummary, manualProposalRows, manualProposalVisibleRows, loadManualRebalanceProposal, executionReadyDraft, executionDraftError, executionDraftSummary, executionDraftRows, executionDraftVisibleRows, loadExecutionReadyDraft, formalDraftPassConditions, formalDraftPassError, formalDraftPassSummary, loadFormalDraftPassConditions, tradingConstraintsSnapshot, tradingConstraintsError, tradingConstraintsSummary, tradingConstraintsRows, tradingConstraintsVisibleRows, loadTradingConstraintsSnapshot, paperTradeTracker, paperTradeError, paperTradeSummary, paperTradeRows, paperTradeVisibleRows, loadPaperTradeTracker, tradeSizingDiagnostics, tradeSizingDiagnosticsError, tradeSizingDiagnosticsSummary, tradeSizingDiagnosticsIssues, tradeSizingDiagnosticsVisibleIssues, tradeSizingDiagnosticsNextActions, loadTradeSizingDiagnostics, manualApprovalConsole, manualApprovalConsoleError, manualApprovalConsoleLoading, manualApprovalConsoleLastLoadedAt, manualApprovalConsoleReloadMessage, manualApprovalConsoleSummary, manualApprovalMissingInputs, loadManualApprovalConsole, paperTradePerformanceEvaluator, paperTradePerformanceError, paperTradePerformanceLoading, paperTradePerformanceLastLoadedAt, paperTradePerformanceReloadMessage, paperTradePerformanceSummary, paperTradePerformanceRows, paperTradePerformanceVisibleRows, loadPaperTradePerformanceEvaluator, tradeTicketExplainability, tradeTicketExplainabilityError, tradeTicketExplainabilityLoading, tradeTicketExplainabilityLastLoadedAt, tradeTicketExplainabilityReloadMessage, tradeTicketExplainabilitySummary, tradeTicketExplainabilityRows, tradeTicketExplainabilityVisibleRows, loadTradeTicketExplainability, nativeTargetThesis, nativeTargetThesisError, nativeTargetThesisSummary, nativeTargetThesisRows, nativeTargetThesisVisibleRows, nativeTargetThesisAgreementCounts, loadNativeTargetThesis, delegatedTargetWeightDraft, delegatedTargetWeightDraftError, delegatedTargetWeightDraftSummary, delegatedTargetRows, delegatedTargetVisibleRows, delegatedDraftLines, delegatedDraftVisibleLines, delegatedDraftWarnings, delegatedDraftVisibleWarnings, loadDelegatedTargetWeightDraft, dailyQuantReference, dailyQuantReferenceError, dailyQuantReferenceSummary, loadDailyQuantReference, delegatedDraftMonteCarloCheck, delegatedDraftMonteCarloCheckError, delegatedDraftMonteCarloSummary, delegatedDraftMonteCarloChecks, delegatedDraftMonteCarloVisibleChecks, delegatedDraftMonteCarloRiskNotes, delegatedDraftMonteCarloVisibleRiskNotes, loadDelegatedDraftMonteCarloCheck, humanConfirmedTradeTicket, humanConfirmedTradeTicketError, humanConfirmedTradeTicketSummary, humanConfirmedTicketRows, humanConfirmedTicketVisibleRows, humanConfirmedTicketBlockers, humanConfirmedTicketVisibleBlockers, loadHumanConfirmedTradeTicket, optimizerDataReloading, optimizerDataLastLoadedAt, optimizerDataReloadMessage, reloadAllOptimizerData, formalRebalanceDraftGate, formalDraftGateError, formalDraftGateSummary, formalDraftRows, formalDraftVisibleRows, loadFormalRebalanceDraftGate, manualTradeTicket, manualTradeTicketError, manualTradeTicketSummary, manualTradeTicketRows, manualTradeTicketVisibleRows, loadManualTradeTicket, approvalBadgeClass, machineReviewLabel, machineReviewReason, machineReviewBadgeClass, zhText, zhList, zhBool, selectedOptimizerExplainKey, optimizerExplainabilityCandidates, selectedOptimizerExplainability, setOptimizerExplainCandidate, allocationGovernance, decisionCenter, cashBalance, totalPortfolioNav, cashBalance, totalPortfolioNav, isCashNegative, isCashTooHigh, isCashAlert
