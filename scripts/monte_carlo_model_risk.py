@@ -109,6 +109,18 @@ def parameter_bootstrap(dates,r,w,models,horizon,minimum,*,reps=BOOTSTRAP_N,
                                              "median":float(np.median(a)),"p95":float(np.quantile(a,.95))}
         else:out["status"]="PARTIAL_RESEARCH"
         out["models"][m]=row
+    # Common per-cohort axis for 95% ES bootstrap interval (not a probability CI).
+    rows=[{"model":m,**row["levels"]["0.95"]["es_loss"]} for m,row in out["models"].items()
+          if "0.95" in row["levels"]]
+    if rows:
+        lo=min(0.,min(x["p05"] for x in rows))
+        hi=max(0.,max(x["p95"] for x in rows))
+        if hi==lo:hi=lo+.01
+        for x in rows:
+            x["left"]=100*(x["p05"]-lo)/(hi-lo)
+            x["width"]=100*(x["p95"]-x["p05"])/(hi-lo)
+            x["median_position"]=100*(x["median"]-lo)/(hi-lo)
+        out["interval_chart"]={"min":lo,"max":hi,"rows":rows}
     return out
 
 
