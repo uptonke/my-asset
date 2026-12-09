@@ -12,7 +12,7 @@ import numpy as np
 import monte_carlo_research as mc
 
 CASH="__TWD_CASH__"
-VERSION="MC 2.6.6"
+VERSION="MC 2.6.1–2.6.10"
 
 # Only fixed operational categories, never raw exceptions or report values.
 PUBLIC_CODES=frozenset({
