@@ -243,6 +243,11 @@ class CutoffGovernance4913(unittest.TestCase):
         self.assertEqual(r["price"]["periods"][0]["legacy_comparison"]["quality"]["status"],"REVIEW_REQUIRED")
         self.assertEqual(r["adjusted"]["status"],"WAITING_POLICY_EFFECTIVE_HISTORY")
         self.assertEqual(legacy["periods"][0]["effects_pp"]["nav_bridge"],-1.)
+        co["validated_pair_pnl"][0]["material"]=True
+        r=cutoff_attribution(nav,[],cap,bf,legacy,{},None,v,co)
+        self.assertEqual(r["price"]["eligible_intervals"],1)
+        self.assertEqual(r["price"]["screen_pass_intervals"],0)
+        self.assertIn("MATERIAL_UNEXPLAINED_PNL",r["price"]["periods"][0]["quality"]["reasons"])
         r=cutoff_attribution(nav,[{"date":b}],cap,bf,legacy,{},None,v,co)
         self.assertEqual(r["price"]["eligible_intervals"],0)
     def test_persistent_watermark_and_absolute_alert(self):

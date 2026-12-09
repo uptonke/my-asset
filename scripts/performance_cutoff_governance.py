@@ -1,5 +1,6 @@
 """AUDT 4.9.11–13: separate verified-cutoff research lane and durable source guard."""
 import math
+from datetime import datetime, timezone
 import pandas as pd
 from performance_quality_gate import interval_quality, LIMITS
 from performance_actual_reconciliation import endpoint
@@ -10,7 +11,7 @@ def cutoff_attribution(nav,tx,captured,brinson,price,total_return,bmarket,valuat
     from performance_brinson import build_brinson
     from performance_total_return import trim_policy_history
     proven={(r["start"],r["end"]):r for r in cutoff.get("validated_pair_pnl",[])
-            if r.get("status")=="RECONCILED_RESEARCH_ONLY" and not r.get("material")}
+            if r.get("status")=="RECONCILED_RESEARCH_ONLY"}
     endpoints={r["date"]:r for r in valuation.get("endpoints",[]) if r.get("replay_status")=="ALIGNED_RESEARCH_ONLY"}
     def lane(bf,baseline,cfg,scope):
         base={(r["start"],r["end"]):r for r in baseline.get("periods",[])}
@@ -27,6 +28,7 @@ def cutoff_attribution(nav,tx,captured,brinson,price,total_return,bmarket,valuat
                     raise ValueError("Vendor replay disagrees with captured marks")
                 if any(abs(x["aligned_gap_twd"]-(nav[d]-c["nav"]))>TOL for x,d,c in ((A,a,c0),(B,b,c1))):
                     raise ValueError("Endpoint gap does not match captured NAV")
+                if key not in match:raise ValueError("Matched captured benchmark result unavailable")
                 r=match[key];actual=(nav[b]/nav[a]-1)*100
                 effect={k:r[k+"_pp"] for k in ("allocation","selection","interaction")}
                 effect.update(execution_other=0.,nav_bridge=actual-r["portfolio_return_pct"])
@@ -41,6 +43,8 @@ def cutoff_attribution(nav,tx,captured,brinson,price,total_return,bmarket,valuat
                          "aligned_pnl_residual_twd":p["aligned_residual_twd"]}
                 q=interval_quality(aligned,nav,limits)
                 # Cash tolerance remains an explicit review condition.
+                if p.get("material"):
+                    q["reasons"].append("MATERIAL_UNEXPLAINED_PNL");q["status"]="REVIEW_REQUIRED"
                 if min(c0["cash_twd"],c1["cash_twd"])<0:
                     q["reasons"].append("MICRO_CASH");q["status"]="REVIEW_REQUIRED"
                 prior=base.get(key)
@@ -116,8 +120,10 @@ def persistent_source_guard(previous,fingerprint,nav,audit,reconciliation,gate,h
     if unmapped is not None:best["lookthrough_unmapped_pct"]=min(unmapped,best["lookthrough_unmapped_pct"]) if best.get("lookthrough_unmapped_pct") is not None else unmapped
     if "missing_fund_tickers" not in best:best["missing_fund_tickers"]=current["missing_fund_tickers"]
     else:best["missing_fund_tickers"]=sorted(set(best["missing_fund_tickers"])&set(current["missing_fund_tickers"]))
-    history[key]={**ref,"metrics":best}
-    history=dict(list(history.items())[-MAX_BASELINES:])
+    # JSONB can reorder object keys; evict by observed timestamp, not key order.
+    now=datetime.now(timezone.utc).isoformat()
+    history[key]={**ref,"first_seen":ref.get("first_seen") or now,"last_seen":now,"metrics":best}
+    history=dict(sorted(history.items(),key=lambda item:(item[1].get("last_seen") or "",item[0]))[-MAX_BASELINES:])
     alerts=sorted(set(result["alerts"]+absolute))
     result.update(version="v4.9.12",status="SOURCE_REGRESSION" if regressions else "SOURCE_ALERT" if alerts else
                   "NO_DETECTED_REGRESSION" if baseline else "NO_MATCHED_BASELINE",
