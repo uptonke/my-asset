@@ -1,0 +1,34 @@
+name: Private Counterfactual Research
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '30 2 * * 0'
+permissions:
+  contents: read
+concurrency:
+  group: private-counterfactual-research
+  cancel-in-progress: false
+jobs:
+  evaluate:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.CRO_COUNTERFACTUAL_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      SUPABASE_TABLE: portfolio_db
+      PORTFOLIO_ROW_ID: '1'
+      CRO_COUNTERFACTUAL_OWNER_UID: ${{ secrets.CRO_COUNTERFACTUAL_OWNER_UID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install -r requirements.txt
+      - run: node tests/test_cro_counterfactual_v1710.mjs
+      - run: python scripts/publish_cro_counterfactual_v1710.py

@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {attachArchivedResults,readArchivedResults} from '../assets/js/cro-counterfactual-result-v1710.mjs';
+const uid='owner', review='2026-04-09T00:00:00Z',decision='2026-04-10T00:00:00Z';
+const o={horizon_weeks:4,anchor_date:'2026-04-18',end_date:'2026-05-16',status:'UNAVAILABLE'};
+const rows=[{review_client_generated_at:review,decision_recorded_at:decision,horizons:[o]}];
+const receipts=Array.from({length:4},(_,i)=>({end:new Date(Date.parse(o.anchor_date)+(i+1)*604800000).toISOString().slice(0,10),observed_at:'2026-05-17T00:00:00Z',recorded_at:'2026-05-17T01:00:00Z',payload_sha256:'a'.repeat(64)}));
+const z={version:'1.7.10',protocol:'FIRST_WEEK_VINTAGE_V1',research_only:true,execution_permission:false,causal_attribution:false,actual_cost_certified:false,actual_baseline_certified:false,horizon_weeks:4,anchor_date:o.anchor_date,end_date:o.end_date,status:'ARCHIVED_PROXY_RESEARCH_ONLY',input_class:'UNVERIFIED_PROXY',cost_status:'ASSUMED_ONLY',anchor:{status:'RECORDED_ANCHOR_MATCH_WITHIN_1BP'},receipts,baseline_return_pct:2,alternative_return_pct:3,incremental_return_pp:1,baseline_weekly_drawdown_pct:-1,alternative_weekly_drawdown_pct:-2,assumed_initial_cost_pct:.2,one_way_turnover_pct:10};
+const record={user_id:uid,review_client_generated_at:review,decision_recorded_at:decision,horizon_weeks:4,published_at:'2026-05-24T00:00:00Z',result:z};
+assert.equal(attachArchivedResults(rows,[record],uid)[0].horizons[0].incremental_return_pp,1);
+assert.throws(()=>attachArchivedResults(rows,[{...record,user_id:'other'}],uid));
+assert.throws(()=>attachArchivedResults(rows,[{...record,result:{...z,actual_cost_certified:true}}],uid));
+assert.throws(()=>attachArchivedResults(rows,[{...record,result:{...z,incremental_return_pp:5}}],uid));
+assert.equal(attachArchivedResults(rows,[],uid)[0].horizons[0].reason,'AWAITING_PRIVATE_ARCHIVE_RESULT');
+assert.equal(attachArchivedResults(rows,[{...record,result:{...z,status:'UNAVAILABLE',reason:'CASH_TOTAL_RETURN_EVIDENCE_MISSING'}}],uid)[0].horizons[0].baseline_return_pct,undefined);
+const q={select(){return q},eq(){return q},in(){return q},limit:async()=>({error:{code:'PGRST205'}})};
+assert.equal((await readArchivedResults({from:()=>q},rows,uid))[0].horizons[0].reason,'RESULT_MIGRATION_REQUIRED');
+console.log('Result UI: ownership, safety flags, arithmetic, pending/missing data and migration guards passed');

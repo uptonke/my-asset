@@ -1,6 +1,7 @@
 import {scenarioSpec,scenarioStatus} from '../../scripts/cro_counterfactual_v174.mjs';
 import {taipeiDate} from './cro-decision-v163.mjs';
 import {stableJson} from './cro-decision-v165.mjs';
+import {readArchivedResults} from './cro-counterfactual-result-v1710.mjs';
 const stamp=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(x)&&Number.isFinite(Date.parse(x));
 const uidOf=async db=>{const r=await db.auth.getUser();if(r.error||!r.data?.user?.id)throw Error('AUTH');return r.data.user.id;};
 const check=async(db,uid)=>{if(await uidOf(db)!==uid)throw Error('AUTH_CHANGED');};
@@ -24,5 +25,8 @@ export async function readScenarios(db){
  const rows=unwrap(await db.from('cro_counterfactual_registry_v172').select(fields).eq('user_id',uid).order('registered_at',{ascending:false}).limit(50));
  await check(db,uid);
  if(!Array.isArray(rows)||rows.some(r=>!valid(r,uid)))throw Error('INVALID_READ');
- return rows.map(r=>({...r,...scenarioStatus(r,taipeiDate())}));
+ const registered=rows.map(r=>({...r,...scenarioStatus(r,taipeiDate())}));
+ const results=await readArchivedResults(db,registered,uid);
+ await check(db,uid);
+ return results;
 }
