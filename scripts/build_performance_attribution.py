@@ -690,7 +690,7 @@ def _json_difference(expected,actual):
 
 # Only fixed schema names may appear in failure logs, never dynamic
 # asset keys, values, report contents or JSON parsing exception messages.
-_READBACK_SECTIONS=frozenset(("version","engine_version","financial_econometrics","monte_carlo_research","monte_carlo_prospective",
+_READBACK_SECTIONS=frozenset(("version","engine_version","financial_econometrics","monte_carlo_research","monte_carlo_prospective","monte_carlo_dcc_prospective",
     "production_diagnostics","decision_attribution","portfolio_policy_monitoring",
     "benchmark_governance","active_risk_attribution","actual_portfolio_reconciliation",
     "actual_portfolio_audit","quality","point_in_time","brinson","historical_brinson",
@@ -900,6 +900,20 @@ def main():
                 report["monte_carlo_prospective"]={"version":"MC 2.6.16","protocol":"MC_STATIC_HS_ROLLING52_V1",
                     "status":"ARCHIVE_FAILED","research_only":True,"execution_permission":False,
                     "archived_weeks":0,"first_origin":None,"last_origin":None,"scores":[]}
+    # Independent forward-only DCC archive; the cheap weekly collection does not
+    # require opt-in retrospective simulations and never publishes raw archive rows.
+    if os.getenv("MC_DCC_PROSPECTIVE_ENABLED","false").lower()=="true" or os.getenv("MC_PRIVATE_REPORT_ENABLED","false").lower()=="true":
+        from contextlib import redirect_stdout,redirect_stderr
+        with publish_stage("MC_DCC_PROSPECTIVE_ARCHIVE"):
+            try:
+                from monte_carlo_dcc_prospective import capture_status as dcc_capture_status
+                with open(os.devnull,"w") as quiet, redirect_stdout(quiet), redirect_stderr(quiet):
+                    report["monte_carlo_dcc_prospective"]=clean_json(dcc_capture_status(
+                        report,econ,client,enabled=os.getenv("MC_DCC_PROSPECTIVE_ENABLED","false").lower()=="true"))
+            except Exception:
+                report["monte_carlo_dcc_prospective"]={"version":"MC 2.7.12","protocol":"MC_DCC_SHRINKAGE_LEAD1_V1",
+                    "status":"ARCHIVE_FAILED","research_only":True,"execution_permission":False,
+                    "trade_signal_enabled":False,"archived_weeks":0,"forecast_weeks":0,"scores":[]}
     # Research-only Monte Carlo is derived from this exact report before the
     # existing atomic parent/chunk publication; never logs holdings or metrics.
     # A Monte Carlo failure must not block unrelated private attribution.
