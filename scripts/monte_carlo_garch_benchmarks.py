@@ -36,8 +36,10 @@ def decode(theta,name):
     return omega,alpha,beta,nu
 
 
-def fit_marginal(y,name):
+def fit_marginal(y,name,*,persistence_cap=CAP):
     if name not in MODELS:raise ValueError("INVALID_BENCHMARK_MODEL")
+    if not math.isfinite(persistence_cap) or not .95<=persistence_cap<1:
+        raise ValueError("INVALID_PERSISTENCE_CAP")
     y=np.asarray(y,dtype=float)
     if y.ndim!=1 or len(y)<104 or not np.isfinite(y).all():
         raise ValueError("INVALID_BENCHMARK_SAMPLE")
@@ -47,7 +49,7 @@ def fit_marginal(y,name):
     t_model=name=="GARCH_CONSTRAINED_T"
     integrated=name=="GARCH_IGARCH_NORMAL"
     bounds=[tuple(map(math.log,OMEGA_BOUNDS))]
-    bounds+= [(0.,1.)] if integrated else [(0.,CAP),(0.,1.)]
+    bounds+= [(0.,1.)] if integrated else [(0.,persistence_cap),(0.,1.)]
     if t_model:bounds.append(NU_BOUNDS)
     starts=([math.log(.02),.08],[math.log(.05),.2]) if integrated else (
         [math.log(.05),.94,.08],[math.log(.2),.75,.25])
@@ -75,13 +77,13 @@ def fit_marginal(y,name):
     o,a,b,nu=decode(fit.x,name)
     if (o<=0 or a<0 or b<0 or
         (integrated and not math.isclose(a+b,1.,abs_tol=1e-12)) or
-        (not integrated and (a+b>=1 or a+b>CAP+1e-12)) or (t_model and nu<=2)):
+        (not integrated and (a+b>=1 or a+b>persistence_cap+1e-12)) or (t_model and nu<=2)):
         raise ValueError("INVALID_BENCHMARK_PARAMETERS")
     _,v=conditional_variance(x,o,a,b)
     return (v*scale**2,o*scale**2,a,b,nu),{
         "persistence":float(a+b),"omega_normalized":float(o),"alpha":float(a),
         "beta":float(b),"nu":float(nu) if t_model else None,
         "objective_mean_nll":float(fit.fun),"successful_starts":len(good),
-        "persistence_cap":None if integrated else CAP,
-        "at_cap":not integrated and abs(a+b-CAP)<=1e-6,
+        "persistence_cap":None if integrated else persistence_cap,
+        "at_cap":not integrated and abs(a+b-persistence_cap)<=1e-6,
         "unconditional_variance_defined":not integrated}
