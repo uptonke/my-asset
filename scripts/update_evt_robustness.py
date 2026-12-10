@@ -36,18 +36,19 @@ def _finite_weight(row: dict[str, Any]) -> float:
         return 0.0
 
 
-def _build_daily_portfolio_returns(weights: dict[str, float]) -> tuple[pd.Series, dict[str, Any]]:
+def _build_daily_portfolio_returns(weights: dict[str, float], *, price_loader=None) -> tuple[pd.Series, dict[str, Any]]:
     prices: dict[str, pd.Series] = {}
     failures: dict[str, str] = {}
 
     for ticker in weights:
         try:
-            series = fetch_yahoo_chart_close(ticker, days=3700).sort_index()
+            series = (price_loader(ticker) if price_loader is not None else fetch_yahoo_chart_close(ticker, days=3700)).sort_index()
             if len(series) < 30:
                 raise ValueError(f"only {len(series)} daily prices")
             prices[ticker] = series.rename(ticker)
             time.sleep(0.06)
         except Exception as exc:
+            if price_loader is not None:raise ValueError("ANCHOR_EVT_HISTORY_UNAVAILABLE") from None
             failures[ticker] = f"{type(exc).__name__}: {exc}"
 
     available = {t: w for t, w in weights.items() if t in prices}
