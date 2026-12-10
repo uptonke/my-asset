@@ -114,6 +114,8 @@ def generate(client,row,owner,model,cost,cash,now):
         ctx=build_context(row,now)
     except ShadowSkip as exc:
         print("SHADOW_"+str(exc));return
+    from agent_research_telemetry_v1861 import write_health
+    write_health(ctx,"ELIGIBLE")
     ctx["policy"]={"version":POLICY,"cost_bps":cost,"cash_annual_bps":cash}
     existing=client.table("agent_shadow_run_v183").select("run_id,status").eq("owner_id",owner).eq("nav_date",ctx["nav_date"]).limit(2).execute().data
     if existing:
@@ -173,6 +175,8 @@ def dry_run_context(row,now):
     # Never call generate/outcomes or register a run. No provider call or writes.
     ctx=build_context(row,now,dry_run=True)
     gate=nav_gate(datetime.fromisoformat(ctx["nav_date"]).date(),now)
+    from agent_research_telemetry_v1861 import write_health
+    write_health(ctx,gate)
     print("SHADOW_DRY_RUN_PASS "+gate+" RESEARCH_ONLY NO_MODEL_CALL NO_WRITE")
 
 SAFE_BLOCKS={"FUTURE_NAV","SATURDAY_NAV_REQUIRED","ANCHOR_UNVERIFIED",
