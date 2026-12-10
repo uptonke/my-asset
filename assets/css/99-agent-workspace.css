@@ -31,3 +31,18 @@
 #research-agent .agent-unified small{display:block;font-size:11px;color:#a8b7ca;line-height:1.4;margin-top:4px}
 #research-agent .agent-proposal{background:#111e30}
 #research-agent .agent-unified button:disabled{opacity:.5;cursor:not-allowed}
+
+/* AGENT 1.8.6.4: dense desktop dashboard; preserve responsive wrapping */
+@media(min-width:1200px){#research-agent .agent-nav{grid-template-columns:repeat(6,minmax(0,1fr))}}
+#research-agent #agent-autonomous{padding:12px!important}
+#research-agent #agent-autonomous h3,#research-agent #agent-autonomous h4{margin:0!important;line-height:1.4}
+#research-agent #agent-autonomous p{line-height:1.45;margin-bottom:0!important}
+#research-agent #agent-autonomous .agent-kpis{padding:4px 0!important;gap:8px}
+#research-agent #agent-autonomous .agent-kpi{padding:10px;min-width:0;overflow-wrap:anywhere}
+#research-agent #agent-autonomous .agent-kpi strong{font-size:18px;line-height:1.35}
+#research-agent #agent-autonomous .agent-kpi small{display:block;color:#a8b7ca;line-height:1.4;margin-top:4px}
+#research-agent #agent-autonomous>div{margin-top:10px!important}
+#research-agent #agent-autonomous>div:first-child{margin-top:0!important}
+#research-agent #agent-autonomous table th,#research-agent #agent-autonomous table td{padding:6px;text-align:left}
+#research-agent #agent-autonomous table{min-width:520px}
+@media(max-width:720px){#research-agent #agent-autonomous{padding:8px!important}#research-agent #agent-autonomous .agent-kpi strong{font-size:16px}}
