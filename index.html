@@ -9353,7 +9353,7 @@
                     <p v-if="autonomousHealth" class="text-xs text-gray-300 mt-2">NAV {{ autonomousHealth.health.nav_date }}｜連續核證 {{ autonomousHealth.health.verified_weeks }} 週｜{{ autonomousHealth.mode }}｜{{ croDecisionTime(autonomousHealth.finished_at) }}｜{{ autonomousDiagnosticLabel(autonomousHealth.health.gate) }}</p>
                     <p v-else class="text-xs text-gray-400 mt-2">尚無可讀取的遙測核證摘要；請執行一次新版 Dry Run。</p>
                     <details class="rounded-lg border border-white/10 p-3 mt-2">
-                        <summary class="text-sm text-white cursor-pointer">再平衡研究政策｜核准與版本管理 · 1.8.6.9d–e</summary>
+                        <summary class="text-sm text-white cursor-pointer">再平衡研究政策｜核准、版本與預覽 · 1.8.6.9d–g</summary>
                         <p class="text-xs text-gray-400 mt-2">僅供研究。核准紀錄獨立保存，撤銷亦新增版本，不覆寫帳本；只適用核准後的 NAV。目標變更、過期或限制不符即阻擋。</p>
                         <p class="text-xs text-gray-300 mt-2" role="status">{{ rbPolicyMessage }}</p>
                         <button type="button" class="terminal-secondary-button mt-2" :disabled="rbPolicyBusy" @click="rbLoadPolicyVersion">讀取目前政策及目標</button>
@@ -9371,18 +9371,46 @@
                                 <label class="text-xs">加碼限制<select class="w-full rounded border border-white/20 bg-black/20 p-2" v-model="rbPolicyFields.addMode"><option value="">請選擇</option><option value="ALLOW">允許（仍受流動性限制）</option><option value="BLOCK">禁止加碼</option></select></label>
                             </div>
                             <p class="text-xs text-gray-400 mt-1">硬緩衝標的 BOXX、SHY；無預填成本或換手政策，需自行核准。</p>
+                            <div class="rounded-lg border border-white/10 p-3 mt-3">
+                                <h5 class="text-sm font-semibold text-white">核准前模擬 · 1.8.6.9f–g</h5>
+                                <p class="text-xs text-gray-400 mt-1">使用已保存 ECON 自動估值報告及目前目標；不寫入、不核准、不下單。不替代正式後端錨點核證；可測試與已保存流動性設定不同的假設。</p>
+                                <button type="button" class="terminal-secondary-button mt-2" :disabled="rbPreviewBusy||rbPolicyBusy||!rbPolicyParent" @click="rbRunPreview">計算草案可行性</button>
+                                <p v-if="rbPreview?.error" class="text-xs text-amber-300 mt-2" role="status">{{ ({PREVIEW_FIELDS_REQUIRED:'請填寫所有政策條件',PREVIEW_FIELDS_INVALID:'政策範圍不符',PREVIEW_TIME_INVALID:'目標、報告或到期時間不符',PREVIEW_NAV_UNAVAILABLE:'缺少自動估值報告',PREVIEW_EXPOSURE_INVALID:'報告估值或權重無法核對',PREVIEW_CASH_UNAVAILABLE:'缺少現金列',PREVIEW_TARGET_INVALID:'目標權重不完整',PREVIEW_UNIVERSE_MISMATCH:'持倉與目標標的集合不一致'})[rbPreview.error] || '預覽結果未核證' }}</p>
+                                <template v-if="rbPreview?.result">
+                                    <p class="text-xs text-gray-300 mt-2">NAV {{ rbPreview.nav }}｜目標距今 {{ rbPreview.targetAgeDays }} 天｜{{ rbPreview.result.status==='CANDIDATE_PASS'?'草案計算通過':'草案限制不符' }}（非核准）</p>
+                                    <p v-if="rbPreview.targetAfterNav" class="text-xs text-amber-300">目標晚於估值日，僅為假設情境，不是歷史事前政策。</p>
+                                    <p v-if="rbPreview.zeroCashTarget" class="text-xs text-amber-300">目標現金為 0%；交易成本可能使現金為負。</p>
+                                    <p v-if="!rbPreview.bufferSettingMatches" class="text-xs text-amber-300">假設流動性下限與已保存設定不同，不能直接用於正式核准。</p>
+                                    <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mt-2">
+                                        <div class="agent-kpi"><span>單向換手</span><strong>{{ rbPreview.result.turnover_pct.toFixed(2) }}%</strong></div>
+                                        <div class="agent-kpi"><span>估計成本 TWD</span><strong>{{ rbPreview.feeTwd.toFixed(2) }}</strong></div>
+                                        <div class="agent-kpi"><span>費後現金權重</span><strong>{{ rbPreview.result.post_cost_cash_weight_pct?.toFixed(2) ?? '—' }}%</strong></div>
+                                        <div class="agent-kpi"><span>費後緩衝權重</span><strong>{{ rbPreview.result.post_cost_buffer_weight_pct?.toFixed(2) ?? '—' }}%</strong></div>
+                                    </div>
+                                    <p v-for="reason in rbPreview.result.reasons" :key="reason" class="text-xs text-amber-300 mt-1">{{ ({REBALANCE_TURNOVER_CAP_EXCEEDED:'超過單向換手上限',REBALANCE_COST_CASH_DEFICIT:'扣除成本後現金不足',REBALANCE_BUFFER_FLOOR_BREACH:'費後流動性緩衝不足',REBALANCE_TARGET_CASH_RESIDUAL:'費後現金與目標殘差超限'})[reason] || reason }}</p>
+                                    <div class="overflow-x-auto mt-2"><table class="w-full text-xs"><thead><tr><th>標的</th><th>現有 %</th><th>目標 %</th><th>計畫 %（費前）</th><th>變動 pp</th></tr></thead><tbody><tr v-for="row in rbPreview.result.plan.rows" :key="row.ticker"><td>{{ row.ticker }}</td><td>{{ row.currentWeightPct.toFixed(2) }}</td><td>{{ row.targetWeightPct.toFixed(2) }}</td><td>{{ row.postTradeWeightPct.toFixed(2) }}</td><td>{{ (row.postTradeWeightPct-row.currentWeightPct).toFixed(2) }}</td></tr></tbody></table></div>
+                                    <p class="text-xs text-gray-400 mt-1">此結果只使用填入的假設成本；不確認 GitHub Variable、未來成交價格或政策有效性。修改任何欄位會清除預覽。</p>
+                                </template>
+                            </div>
                         </template>
                         <label class="flex items-center gap-2 text-xs mt-2"><input type="checkbox" v-model="rbPolicyConfirm">我確認新增核准／撤銷版本，只供研究、不代表交易許可。</label>
                         <div class="flex flex-wrap gap-2 mt-2"><button type="button" class="terminal-secondary-button" :disabled="rbPolicyBusy||!rbPolicyConfirm||!rbPolicyDraft" @click="rbAppendPolicyVersion('APPROVE')">核准新版本</button><button type="button" class="terminal-secondary-button" :disabled="rbPolicyBusy||!rbPolicyConfirm||rbPolicyVersion?.action!=='APPROVE'" @click="rbAppendPolicyVersion('REVOKE')">撤銷政策</button></div>
                     </details>
+                    <div class="rounded-lg border border-white/10 p-3 mt-2">
+                        <h5 class="text-sm font-semibold text-white">MC 瀏覽器路徑見證 · 1.8.6.10h</h5>
+                        <p class="text-xs text-gray-400 mt-1">同一份私人 ECON 報告：瀏覽器使用已保存的資產衝擊，獨立重算每模型 8 條路徑的財富與回撤。20,000 條風險統計由後端 JavaScript 核對；不等同獨立產生全部亂數或完整模型一致性。</p>
+                        <button type="button" class="terminal-secondary-button mt-2" :disabled="rbPolicyBusy||!rbPolicyParent" @click="rbReplayPaths">重播路徑見證</button>
+                        <p v-if="rbAudit?.error" class="text-xs text-amber-300 mt-2" role="status">{{ rbAudit.error }}</p>
+                        <div v-if="rbAudit?.rows" class="grid grid-cols-1 md:grid-cols-3 gap-2 mt-2"><div class="agent-kpi" v-for="row in rbAudit.rows" :key="row.model"><span>{{ row.model }}</span><strong :class="row.pass?'text-emerald-300':'text-amber-300'">{{ row.pass?'8 條路徑一致':'路徑不一致' }}</strong><small>完整後端 JS 統計：{{ row.fullReducer?'一致':'未確認' }}｜NAV {{ rbAudit.nav }}</small></div></div>
+                    </div>
                     <div v-if="autonomousHealth?.health?.policy_mc_candidates" class="rounded-lg border border-white/10 p-3 mt-2">
-                        <h5 class="text-sm font-semibold text-white">政策與 MC 來源預檢 · 1.8.6.9d–e／1.8.6.10d–g</h5>
+                        <h5 class="text-sm font-semibold text-white">政策與 MC 來源預檢 · 1.8.6.9f–g／1.8.6.10h–j</h5>
                         <p class="text-xs text-gray-400 mt-1">NAV {{ autonomousHealth.health.nav_date }}｜{{ croDecisionTime(autonomousHealth.finished_at) }}｜候選驗證不等於正式排序證據、交易許可或瀏覽器數值一致。</p>
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-2 mt-2">
                             <div v-for="(item,key) in autonomousHealth.health.policy_mc_candidates" :key="key" class="agent-kpi">
-                                <span>{{ ({REBALANCE:'再平衡政策',MONTE_CARLO:'Monte Carlo',JUMP_STRESS:'CRO 跳躍壓力',MC_PARITY:'ECON 報告數值重播',MC_PROMOTION:'MC 正式晉級',JUMP_PROMOTION:'跳躍壓測正式晉級'})[key] || key }}</span>
+                                <span>{{ ({REBALANCE:'再平衡政策',MONTE_CARLO:'Monte Carlo',JUMP_STRESS:'CRO 跳躍壓力',MC_PARITY:'ECON 報告數值重播',MC_REDUCER:'完整 JS 風險統計核對',JUMP_PARITY:'CRO 跳躍壓測同輸入重播',MC_PROMOTION:'MC 正式晉級',JUMP_PROMOTION:'跳躍壓測正式晉級'})[key] || key }}</span>
                                 <strong :class="item.status==='CANDIDATE_PASS'?'text-emerald-300':'text-amber-300'">{{ ({CANDIDATE_PASS:'候選通過',BLOCKED:'來源／政策阻擋',NOT_RUN:'未執行'})[item.status] || '未確認' }}</strong>
-                                <small>{{ ({REBALANCE_APPROVAL_MISSING:'缺少明確核准的研究政策',REBALANCE_TARGET_HASH_MISMATCH:'目標向量來源已變更',REBALANCE_APPROVAL_TIME_INVALID:'核准或有效時間不符',REBALANCE_TURNOVER_CAP_EXCEEDED:'超過單向換手上限',REBALANCE_COST_CASH_DEFICIT:'扣除成本後現金不足',REBALANCE_BUFFER_FLOOR_BREACH:'流動性緩衝下限不符',REBALANCE_TARGET_CASH_RESIDUAL:'扣除成本後現金目標殘差超限',REBALANCE_EXPLICIT_POLICY_CANDIDATE:'明確政策及共用計算通過',MC_CURRENT_VINTAGE_PROXY:'當前資料版本研究代理',CRO_JUMP_INPUT_PARITY_PENDING:'共用後端情境；瀏覽器輸入一致性待驗',MC_PARENT_SOURCE_HASH_MISMATCH:'報告與帳本來源雜湊不符',INSUFFICIENT_COMMON_HISTORY:'共同連續行情樣本不足',MC_NAV_DATE_MISMATCH:'報告 NAV 日期不符',MC_ANCHOR_VALUE_MISMATCH:'持倉估值或價格識別不符',MC_PRIVATE_DETAIL_UNAVAILABLE:'私人明細未核證',POLICY_VERSION_READ_UNAVAILABLE:'政策版本資料表未確認',MC_PUBLISHED_REPORT_UNAVAILABLE:'未取得正式 ECON 模擬報告',MC_PUBLISHED_PANEL_MISMATCH:'報告與候選行情面板不同',MC_PUBLISHED_INPUT_MISMATCH:'模型輸入或運算版本不一致',MC_PUBLISHED_REPLAY_MATCH:'同輸入正式 ECON 報告重播一致（非獨立瀏覽器計算）',MC_PUBLISHED_NUMERIC_MISMATCH:'同輸入數值不一致',MC_BROWSER_NUMERICAL_PARITY_PENDING:'獨立瀏覽器數值驗收待完成',MC_PUBLISHED_PARITY_REQUIRED:'需先通過正式報告重播'})[item.reason] || item.reason }}</small>
+                                <small>{{ ({REBALANCE_APPROVAL_MISSING:'缺少明確核准的研究政策',REBALANCE_TARGET_HASH_MISMATCH:'目標向量來源已變更',REBALANCE_APPROVAL_TIME_INVALID:'核准或有效時間不符',REBALANCE_TURNOVER_CAP_EXCEEDED:'超過單向換手上限',REBALANCE_COST_CASH_DEFICIT:'扣除成本後現金不足',REBALANCE_BUFFER_FLOOR_BREACH:'流動性緩衝下限不符',REBALANCE_TARGET_CASH_RESIDUAL:'扣除成本後現金目標殘差超限',REBALANCE_EXPLICIT_POLICY_CANDIDATE:'明確政策及共用計算通過',MC_CURRENT_VINTAGE_PROXY:'當前資料版本研究代理',CRO_JUMP_INPUT_PARITY_PENDING:'共用後端情境；瀏覽器輸入一致性待驗',MC_PARENT_SOURCE_HASH_MISMATCH:'報告與帳本來源雜湊不符',INSUFFICIENT_COMMON_HISTORY:'共同連續行情樣本不足',MC_NAV_DATE_MISMATCH:'報告 NAV 日期不符',MC_ANCHOR_VALUE_MISMATCH:'持倉估值或價格識別不符',MC_PRIVATE_DETAIL_UNAVAILABLE:'私人明細未核證',POLICY_VERSION_READ_UNAVAILABLE:'政策版本資料表未確認',MC_PUBLISHED_REPORT_UNAVAILABLE:'未取得正式 ECON 模擬報告',MC_PUBLISHED_PANEL_MISMATCH:'報告與候選行情面板不同',MC_PUBLISHED_INPUT_MISMATCH:'模型輸入或運算版本不一致',MC_PUBLISHED_REPLAY_MATCH:'同輸入正式 ECON 報告重播一致（非獨立瀏覽器計算）',MC_PUBLISHED_NUMERIC_MISMATCH:'同輸入數值不一致',MC_BROWSER_NUMERICAL_PARITY_PENDING:'獨立瀏覽器數值驗收待完成',MC_PUBLISHED_PARITY_REQUIRED:'需先通過正式報告重播',MC_FULL_JS_REDUCER_MATCH:'全部 20,000 路徑風險統計一致（後端 JS）',MC_FULL_JS_REDUCER_UNAVAILABLE:'完整 JS 風險統計未核證',CRO_JUMP_PUBLISHED_REPLAY_MATCH:'同一市場面板與後端模型重播一致',CRO_JUMP_PUBLISHED_REPLAY_REQUIRED:'需要同輸入跳躍壓測基準'})[item.reason] || item.reason }}</small>
                                 <small v-if="item.sample_weeks!=null">市場代理樣本 {{ item.sample_weeks }} 週</small>
                                 <small v-if="item.input_sha256&&item.result_sha256" class="break-all">輸入／結果雜湊 {{ item.input_sha256.slice(0,12) }}… ／ {{ item.result_sha256.slice(0,12) }}…</small>
                             </div>
@@ -10150,7 +10178,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18611-policy1869emc18610g"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>

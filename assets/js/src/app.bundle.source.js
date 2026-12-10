@@ -836,10 +836,42 @@ createApp({
             finally{if(epoch===autonomousTelemetryEpoch)autonomousTelemetryBusy.value=false;}
         }
         const autonomousCoverageLabel=s=>({PARTIAL_CERTIFIED_WINDOW:'部分核證期間',SHARED_ENGINE:'共用引擎（不等於數值可用）',ELIGIBLE:'符合資格',UNAVAILABLE:'不可用',UNAVAILABLE_UNBOUND_SOURCE:'來源未綁定',UNAVAILABLE_POLICY_PARITY:'政策尚未綁定',RECEIPTED_HOLDINGS_EX_CASH:'持倉來源已核證（不含現金）',RECEIPTED_CURRENT_WEIGHT_PROXY:'現有權重研究代理已核證',RECEIPTED_HISTORICAL_PROXY_ONLY:'歷史代理已核證'}[s]||s||'未確認');
-        const autonomousDiagnosticLabel=s=>({RECEIPT_MISSING:'缺少來源回執',RECEIPT_VERSION_OR_KIND:'回執版本或類型不符',PAYLOAD_HASH_MISMATCH:'內容雜湊不符',RECEIPT_TIME_INVALID_OR_STALE:'回執時間無效或過期',PORTFOLIO_SOURCE_HASH_MISMATCH:'帳本／設定來源雜湊不符',ANCHOR_VALUATION_OR_WEIGHT_MISMATCH:'與 NAV 估值、價格或權重不符',MARKET_AFTER_NAV:'市場資料晚於 NAV',MARKET_COVERAGE_OR_STALENESS:'行情覆蓋不足、過期或日期不符',MARKET_SYMBOL_SET_MISMATCH:'行情標的集合不符',XRAY_METRICS_MISSING:'缺少 XRAY 指標',UPSTREAM_XRAY_BLOCKED:'上游 XRAY 未通過',MALFORMED_SOURCE:'來源格式錯誤',XRAY_HASH_MISMATCH:'依賴的 XRAY 雜湊不符',ETF_SOURCE_OR_COVERAGE_INCOMPLETE:'ETF 成分資料不完整或過期',ETF_SNAPSHOT_HASH_MISMATCH:'ETF 快照雜湊不符',ETF_SNAPSHOT_AFTER_NAV_OR_INVALID:'ETF 快照日期晚於 NAV 或無效',MARKET_SYMBOL_OR_WEIGHT_COVERAGE:'標的或權重覆蓋不符',SAMPLE_AFTER_NAV_OR_INVALID:'樣本截止日不符',TAIL_HORIZON_OR_LOSS_IDENTITY:'尾部期限或損失關係不符',EVT_HORIZON_OR_LOSS_IDENTITY:'EVT 期限或損失關係不符',APPROVED_POLICY_BINDING_NOT_IMPLEMENTED:'正式政策綁定尚未實作',CRO_STRESS_BINDING_NOT_IMPLEMENTED:'正式 CRO 跳躍壓測綁定尚未實作',ANCHOR_RECOMPUTE_FAILED:'錨點重算未通過',ANCHOR_REFRESH_OUTSIDE_WINDOW:'非合格週末，未進行錨點重算',SOURCE_MISMATCH_OR_STALE:'Alpha 來源不符或過期',SAMPLE_MISMATCH_OR_UNAVAILABLE:'Alpha 樣本不一致或不足',ANCHOR_NOT_AUTOMATED:'非自動核證 NAV',ANCHOR_NAV_MISSING_OR_DUPLICATE:'NAV 缺失或重複',ANCHOR_LEDGER_OR_MARK_RECONCILIATION_FAILED:'帳本或價格核對失敗',ANCHOR_NEGATIVE_CASH:'負現金',WINDOW_LIMIT:'達樣本窗口上限',SKIPPED_OUTSIDE_WINDOW:'非週末窗口',WAITING_FOR_NAV:'等待合格 NAV'}[s]||s||'未確認');
+        const autonomousDiagnosticLabel=s=>({RECEIPT_MISSING:'缺少來源回執',RECEIPT_VERSION_OR_KIND:'回執版本或類型不符',PAYLOAD_HASH_MISMATCH:'內容雜湊不符',RECEIPT_TIME_INVALID_OR_STALE:'回執時間無效或過期',PORTFOLIO_SOURCE_HASH_MISMATCH:'帳本／設定來源雜湊不符',ANCHOR_VALUATION_OR_WEIGHT_MISMATCH:'與 NAV 估值、價格或權重不符',MARKET_AFTER_NAV:'市場資料晚於 NAV',MARKET_COVERAGE_OR_STALENESS:'行情覆蓋不足、過期或日期不符',MARKET_SYMBOL_SET_MISMATCH:'行情標的集合不符',XRAY_METRICS_MISSING:'缺少 XRAY 指標',UPSTREAM_XRAY_BLOCKED:'上游 XRAY 未通過',MALFORMED_SOURCE:'來源格式錯誤',XRAY_HASH_MISMATCH:'依賴的 XRAY 雜湊不符',ETF_SOURCE_OR_COVERAGE_INCOMPLETE:'ETF 成分資料不完整或過期',ETF_SNAPSHOT_HASH_MISMATCH:'ETF 快照雜湊不符',ETF_SNAPSHOT_AFTER_NAV_OR_INVALID:'ETF 快照日期晚於 NAV 或無效',MARKET_SYMBOL_OR_WEIGHT_COVERAGE:'標的或權重覆蓋不符',SAMPLE_AFTER_NAV_OR_INVALID:'樣本截止日不符',TAIL_HORIZON_OR_LOSS_IDENTITY:'尾部期限或損失關係不符',EVT_HORIZON_OR_LOSS_IDENTITY:'EVT 期限或損失關係不符',APPROVED_POLICY_BINDING_NOT_IMPLEMENTED:'正式政策證據尚未晉級',CRO_STRESS_BINDING_NOT_IMPLEMENTED:'CRO 跳躍壓測正式證據尚未晉級',ANCHOR_RECOMPUTE_FAILED:'錨點重算未通過',ANCHOR_REFRESH_OUTSIDE_WINDOW:'非合格週末，未進行錨點重算',SOURCE_MISMATCH_OR_STALE:'Alpha 來源不符或過期',SAMPLE_MISMATCH_OR_UNAVAILABLE:'Alpha 樣本不一致或不足',ANCHOR_NOT_AUTOMATED:'非自動核證 NAV',ANCHOR_NAV_MISSING_OR_DUPLICATE:'NAV 缺失或重複',ANCHOR_LEDGER_OR_MARK_RECONCILIATION_FAILED:'帳本或價格核對失敗',ANCHOR_NEGATIVE_CASH:'負現金',WINDOW_LIMIT:'達樣本窗口上限',SKIPPED_OUTSIDE_WINDOW:'非週末窗口',WAITING_FOR_NAV:'等待合格 NAV'}[s]||s||'未確認');
         const rbPolicyDraft=ref(null),rbPolicyVersion=ref(null),rbPolicyBusy=ref(false),rbPolicyMessage=ref('尚未讀取政策版本'),rbPolicyConfirm=ref(false);
         const rbPolicyFields=ref({band:'',cost:'',turnover:'',floor:'',expires:'',addMode:''});
         let rbPolicyEpoch=0;
+        const rbPolicyParent=ref(null),rbPreview=ref(null),rbAudit=ref(null),rbPreviewBusy=ref(false);
+        let rbPreviewEpoch=0;
+        function rbResetPreview(){
+            rbPreviewEpoch++;rbPreview.value=null;rbAudit.value=null;rbPreviewBusy.value=false;
+        }
+        watch(rbPolicyFields,()=>{rbPreviewEpoch++;rbPreview.value=null;rbPreviewBusy.value=false;},{deep:true,flush:'sync'});
+        async function rbRunPreview(){
+            if(!isLoggedIn.value||rbPolicyBusy.value||rbPreviewBusy.value||!rbPolicyDraft.value||!rbPolicyParent.value)return;
+            const epoch=++rbPreviewEpoch,sessionEpoch=rbPolicyEpoch;
+            rbPreviewBusy.value=true;rbPreview.value=null;
+            try{
+                const mod=await import('./cro-research-preview-v18612.mjs?v=18612');
+                if(epoch!==rbPreviewEpoch||sessionEpoch!==rbPolicyEpoch||!isLoggedIn.value)return;
+                const p=mod.previewInput(rbPolicyParent.value,rbPolicyDraft.value.target,rbPolicyFields.value);
+                const i=p.input,locked=i.addDisabled||i.currentBufferPct<i.bufferFloorPct-1e-7;
+                const plan=buildSelfFinancingRebalancePlan(i.rows,i.bandPp,locked,100-i.targetCashPct);
+                const delta=plan.rows.map(r=>r.postTradeWeightPct-r.currentWeightPct);
+                const result=mod.evaluatePolicyPlan(i,{plan,trim_pp:delta.reduce((s,d)=>s+Math.max(0,-d),0),add_pp:delta.reduce((s,d)=>s+Math.max(0,d),0),after_cash_pct:100-plan.rows.reduce((s,r)=>s+r.postTradeWeightPct,0)});
+                rbPreview.value={...p,result,feeTwd:p.navValue*result.gross_cost_pp/100,bufferSettingMatches:i.bufferFloorPct===rbPolicyDraft.value.floor};
+            }catch(e){if(epoch===rbPreviewEpoch&&sessionEpoch===rbPolicyEpoch)rbPreview.value={error:/^PREVIEW_[A-Z_]+$/.test(e?.message||'')?e.message:'PREVIEW_UNCONFIRMED'};}
+            finally{if(epoch===rbPreviewEpoch&&sessionEpoch===rbPolicyEpoch)rbPreviewBusy.value=false;}
+        }
+        async function rbReplayPaths(){
+            if(!isLoggedIn.value||rbPolicyBusy.value||!rbPolicyParent.value)return;
+            const epoch=rbPolicyEpoch,parent=rbPolicyParent.value;
+            rbAudit.value=null;
+            try{
+                const mod=await import('./cro-research-preview-v18612.mjs?v=18612');
+                if(epoch!==rbPolicyEpoch||!isLoggedIn.value||parent!==rbPolicyParent.value)return;
+                rbAudit.value={nav:parent.nav_as_of,rows:mod.checkReference(parent.agent_mc_reference_v18610,parent.nav_as_of)};
+            }catch(e){if(epoch===rbPolicyEpoch&&parent===rbPolicyParent.value&&isLoggedIn.value)rbAudit.value={error:'尚無可重播的新版路徑見證，或見證未通過格式檢查。'};}
+        }
         const rbPolicyTargetKeys=['target_weights_pct','cash_target_weight_pct','target_weight_source','target_source_generated_at','target_source_mode'];
         function rbPolicyTarget(meta){return Object.fromEntries(rbPolicyTargetKeys.map(k=>[k,meta?.[k]??null]));}
         function rbPolicyTargetOK(m){
@@ -848,15 +880,16 @@ createApp({
         }
         async function rbLoadPolicyVersion(){
             if(rbPolicyBusy.value||!isLoggedIn.value)return;
-            const epoch=++rbPolicyEpoch;rbPolicyBusy.value=true;rbPolicyDraft.value=null;rbPolicyVersion.value=null;rbPolicyConfirm.value=false;rbPolicyMessage.value='讀取中…';
+            const epoch=++rbPolicyEpoch;rbPolicyBusy.value=true;rbPolicyDraft.value=null;rbPolicyVersion.value=null;rbPolicyParent.value=null;rbResetPreview();rbPolicyConfirm.value=false;rbPolicyMessage.value='讀取中…';
             try{
                 const {data:s,error:se}=await supabase.auth.getSession(),uid=s?.session?.user?.id;
                 if(se||!uid)throw Error('AUTH');
-                const [v,p]=await Promise.all([supabase.from('agent_rebalance_policy_v1869').select('id,created_at,action,policy').eq('owner_id',uid).order('id',{ascending:false}).limit(1),supabase.from('portfolio_db').select('stock_meta,settings').eq('id',1).single()]);
+                const [v,p]=await Promise.all([supabase.from('agent_rebalance_policy_v1869').select('id,created_at,action,policy').eq('owner_id',uid).order('id',{ascending:false}).limit(1),supabase.from('portfolio_db').select('stock_meta,settings,performance_attribution').eq('id',1).single()]);
                 if(v.error||p.error||!Array.isArray(v.data))throw Error('READ');
                 const current=await supabase.auth.getSession();
                 if(epoch!==rbPolicyEpoch||!isLoggedIn.value||current.data?.session?.user?.id!==uid)return;
                 rbPolicyVersion.value=v.data[0]??null;
+                rbPolicyParent.value=p.data?.performance_attribution??null;
                 const m=p.data?.stock_meta?.__portfolio_rebalance__;
                 if(rbPolicyTargetOK(m))rbPolicyDraft.value={target:rbPolicyTarget(m),floor:p.data?.settings?.liquidityBufferRatio};
                 rbPolicyMessage.value=rbPolicyDraft.value?'已讀取目前目標草案及政策版本；請明確填寫限制。':'目前無完整可核准的目標草案。';
@@ -1991,7 +2024,7 @@ ${JSON.stringify(croCompact(candidates))}
         // First authenticated entry reads only; manual buttons remain available to retry.
         let agentReadStarted=false;
         watch([isLoggedIn,currentTab],async ([logged,tab])=>{
-            if(!logged){agentReadStarted=false;agentSection.value='review';agentResearchDraft.value=null;agentCost.value='';agentCash.value='';inferenceRows.value=[];inferenceRecord.value=null;inferenceReplay.value=null;rbPolicyEpoch++;rbPolicyDraft.value=null;rbPolicyVersion.value=null;rbPolicyBusy.value=false;rbPolicyConfirm.value=false;rbPolicyFields.value={band:'',cost:'',turnover:'',floor:'',expires:'',addMode:''};rbPolicyMessage.value='尚未讀取政策版本';autonomousSchedule.value={trade:null,nav:null};autonomousAsOf.value=null;autonomousTelemetryEpoch++;autonomousTelemetry.value=null;autonomousTelemetryBusy.value=false;autonomousTelemetryStatus.value='尚未讀取執行遙測';shadowEpoch++;shadowData.value=null;shadowBusy.value=false;shadowStatus.value='尚未讀取 AI Shadow Research';croTradeRiskEpoch++;croTradeRiskData.value=null;croTradeRiskBusy.value=false;croTradeRiskStatus.value='尚未讀取自動交易研究';croTradeResearchStatus.value='';croTradeConfirmBusy.value=false;croTradeConfirmStatus.value='';return;}
+            if(!logged){agentReadStarted=false;agentSection.value='review';agentResearchDraft.value=null;agentCost.value='';agentCash.value='';inferenceRows.value=[];inferenceRecord.value=null;inferenceReplay.value=null;rbPolicyEpoch++;rbPolicyParent.value=null;rbResetPreview();rbPolicyDraft.value=null;rbPolicyVersion.value=null;rbPolicyBusy.value=false;rbPolicyConfirm.value=false;rbPolicyFields.value={band:'',cost:'',turnover:'',floor:'',expires:'',addMode:''};rbPolicyMessage.value='尚未讀取政策版本';autonomousSchedule.value={trade:null,nav:null};autonomousAsOf.value=null;autonomousTelemetryEpoch++;autonomousTelemetry.value=null;autonomousTelemetryBusy.value=false;autonomousTelemetryStatus.value='尚未讀取執行遙測';shadowEpoch++;shadowData.value=null;shadowBusy.value=false;shadowStatus.value='尚未讀取 AI Shadow Research';croTradeRiskEpoch++;croTradeRiskData.value=null;croTradeRiskBusy.value=false;croTradeRiskStatus.value='尚未讀取自動交易研究';croTradeResearchStatus.value='';croTradeConfirmBusy.value=false;croTradeConfirmStatus.value='';return;}
             if(tab!=='agent'||agentReadStarted||agentReading.value)return;
             agentReadStarted=true;agentReading.value=true;
             try{
@@ -9856,7 +9889,7 @@ chartCML.data.datasets = [
             terminalStatusLabel, terminalAxis,
             syncHoldingsHeaderScroll,
             agentProxyBusy, agentProxyStatus, agentProxyQuota, checkAgentProxy,
-            shadowData,shadowBusy,shadowStatus,loadShadowResearch,autonomousLatest,autonomousMaturity,autonomousSchedule,refreshAutonomousResearch,autonomousTelemetry,autonomousTelemetryBusy,autonomousTelemetryStatus,autonomousStatusLabel,autonomousReasonLabel,autonomousHealth,autonomousMaturityRows,autonomousCoverageLabel,autonomousDiagnosticLabel,rbPolicyDraft,rbPolicyVersion,rbPolicyBusy,rbPolicyMessage,rbPolicyConfirm,rbPolicyFields,rbLoadPolicyVersion,rbAppendPolicyVersion,
+            shadowData,shadowBusy,shadowStatus,loadShadowResearch,autonomousLatest,autonomousMaturity,autonomousSchedule,refreshAutonomousResearch,autonomousTelemetry,autonomousTelemetryBusy,autonomousTelemetryStatus,autonomousStatusLabel,autonomousReasonLabel,autonomousHealth,autonomousMaturityRows,autonomousCoverageLabel,autonomousDiagnosticLabel,rbPolicyDraft,rbPolicyVersion,rbPolicyBusy,rbPolicyMessage,rbPolicyConfirm,rbPolicyFields,rbLoadPolicyVersion,rbAppendPolicyVersion,rbPolicyParent,rbPreview,rbAudit,rbPreviewBusy,rbRunPreview,rbReplayPaths,
             inferenceRows,inferenceRecord,inferenceReplay,inferenceBusy,inferenceStatus,inferenceModel,inferenceModels,inferenceInRate,inferenceOutRate,inferenceStats,inferenceAction,
             croTradeRiskData, croTradeRiskBusy, croTradeRiskStatus, loadCroTradeRisk, croTradeLabel, croTradeFmt, croTradeRows, croTradeResearchStatus, croTradeConfirmBusy, croTradeConfirmStatus, saveCroTradeConfirmation,
             agentSection, agentSections, agentReading, agentMetrics, agentHighlights, agentResearchBusy, agentResearchStatus, agentResearchDraft, agentDraftCurrent, agentDraftDecision, agentCost, agentCash, agentAuditSuggestions, runAgentResearch, prepareAgentDecision, prepareAgentScenario,

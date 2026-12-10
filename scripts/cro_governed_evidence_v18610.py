@@ -5,6 +5,8 @@ import hashlib
 import json
 import math
 import os
+import subprocess
+from pathlib import Path
 from cro_policy_mc_binding_v1869 import Blocked, require, digest, stamp, mc_inputs, mc_candidate, private_mc_detail, rebalance_candidate
 
 TABLE="agent_rebalance_policy_v1869"
@@ -49,6 +51,23 @@ def close_tree(a,b):
     if isinstance(a,list) and isinstance(b,list):return len(a)==len(b) and all(close_tree(x,y) for x,y in zip(a,b))
     return type(a) is type(b) and a==b
 
+def jump_reference_key(panel_hash,assets,weights):
+    return digest({"panel_sha256":panel_hash,"assets":assets,"weights":weights,
+        "basis":"TWD_CURRENT_WEIGHT_RISKY_SLEEVE_PROXY_NOT_BROWSER_CACHE_PARITY",
+        "horizon":13,"seed":42,"simulation_count":20000})
+
+def reference_audit_sink(audits):
+    def sink(name,witness,terminal,drawdown,expected):
+        # Full arrays stay in the worker; only eight path witnesses reach the private report.
+        payload={"witness":witness,"terminal":terminal.tolist(),"drawdown":drawdown.tolist(),"expected":expected}
+        try:
+            p=subprocess.run(["node",str(Path(__file__).with_name("cro_path_audit_v18612.mjs"))],
+                input=json.dumps(payload,allow_nan=False),capture_output=True,text=True,timeout=20)
+            matched=p.returncode==0 and p.stdout=="PASS"
+        except (OSError,subprocess.SubprocessError):matched=False
+        audits[name]={"witness":witness,"full_reducer_match":matched}
+    return sink
+
 def build_reference(parent,detail):
     """Publish the narrow same-input reference, without full retrospective MC."""
     from monte_carlo_history import select_history
@@ -60,10 +79,20 @@ def build_reference(parent,detail):
     require(ex.get("basis")=="VALID_AUTOMATED_CAPTURE","MC_ANCHOR_VALUE_MISMATCH")
     specs=[legacy_policy(h["ticker"],h["bucket"]) for h in holdings]
     log_specs=[[a,math.log1p(b),c/(1+b)] for a,b,c in specs]
-    sim=mc.simulate(dates,r,w,dates[-1],models=MODELS,minimum=mc.MIN_WEEKS if len(dates)>=mc.MIN_WEEKS else mc.SHORT_MIN_WEEKS,horizon=13,n_sims=20000,seed=42,jump_specs=log_specs)
+    audits={}
+    sim=mc.simulate(dates,r,w,dates[-1],models=MODELS,minimum=mc.MIN_WEEKS if len(dates)>=mc.MIN_WEEKS else mc.SHORT_MIN_WEEKS,horizon=13,n_sims=20000,seed=42,jump_specs=log_specs,audit_sink=reference_audit_sink(audits))
     sim["ordered_assets"]=[a["asset_id"] for a in assets]
     sim["ordered_weights"]=w
-    return {"version":"AGENT_MC_REFERENCE_V18610","status":sim["status"],"research_only":True,"execution_permission":False,"source":{"panel_sha256":hashlib.sha256(json.dumps(panel,sort_keys=True,allow_nan=False).encode()).hexdigest()},"simulation":sim}
+    panel_hash=hashlib.sha256(json.dumps(panel,sort_keys=True,allow_nan=False).encode()).hexdigest()
+    ref={"version":"AGENT_MC_REFERENCE_V18610","status":sim["status"],"research_only":True,"execution_permission":False,"source":{"panel_sha256":panel_hash},"simulation":sim,
+        "browser_audit":{"version":"SAME_SHOCK_PATH_WITNESS_V1","input_sha256":sim["input_sha256"],"simulation_count":20000,"models":audits}}
+    try:
+        from cro_policy_mc_binding_v1869 import legacy_jump_candidate
+        legacy=legacy_jump_candidate(r,w,holdings)
+        ref["legacy_jump_reference"]={"input_sha256":jump_reference_key(panel_hash,sim["ordered_assets"],w),"result":legacy}
+    except Exception:
+        ref["legacy_jump_reference"]={"status":"BLOCKED"}
+    return ref
 
 def compare_published(parent,panel,candidate,assets,weights):
     report=parent.get("agent_mc_reference_v18610") or parent.get("monte_carlo_research") or {}
@@ -110,6 +139,14 @@ def governed_check(row,anchor,nav_date,now):
             checks=compare_published(parent,panel,result,[a["asset_id"] for a in assets],w)
             out["MC_PARITY"]={"status":"CANDIDATE_PASS" if all(checks.values()) else "BLOCKED","reason":"MC_PUBLISHED_REPLAY_MATCH" if all(checks.values()) else "MC_PUBLISHED_NUMERIC_MISMATCH","sample_weeks":result["sample_weeks"]}
         except Blocked as e:out["MC_PARITY"]={"status":"BLOCKED","reason":str(e)}
+        ref=parent.get("agent_mc_reference_v18610") or {}
+        audit=ref.get("browser_audit") or {}
+        reducer_ok=out["MC_PARITY"]["status"]=="CANDIDATE_PASS" and audit.get("version")=="SAME_SHOCK_PATH_WITNESS_V1" and audit.get("input_sha256")==result["mc_input_sha256"] and audit.get("simulation_count")==20000 and all((audit.get("models") or {}).get(k,{}).get("full_reducer_match") is True for k in MODELS)
+        out["MC_REDUCER"]={"status":"CANDIDATE_PASS" if reducer_ok else "BLOCKED","reason":"MC_FULL_JS_REDUCER_MATCH" if reducer_ok else "MC_FULL_JS_REDUCER_UNAVAILABLE","sample_weeks":result["sample_weeks"]}
+        legacy=ref.get("legacy_jump_reference") or {}
+        key=jump_reference_key(hashlib.sha256(json.dumps(panel,sort_keys=True,allow_nan=False).encode()).hexdigest(),[a["asset_id"] for a in assets],w)
+        jump_ok=out["MC_PARITY"]["status"]=="CANDIDATE_PASS" and "legacy_jump" in result and legacy.get("input_sha256")==key and close_tree(legacy.get("result"),result["legacy_jump"])
+        out["JUMP_PARITY"]={"status":"CANDIDATE_PASS" if jump_ok else "BLOCKED","reason":"CRO_JUMP_PUBLISHED_REPLAY_MATCH" if jump_ok else "CRO_JUMP_PUBLISHED_REPLAY_REQUIRED","sample_weeks":result["sample_weeks"]}
     except Exception as e:
         reason=str(e) if isinstance(e,Blocked) else "MC_SOURCE_OR_MODEL_UNAVAILABLE"
         try:
@@ -117,6 +154,8 @@ def governed_check(row,anchor,nav_date,now):
             if isinstance(e,MCBlocked):reason=public_code(str(e))
         except Exception:pass
         for k in ("MONTE_CARLO","JUMP_STRESS","MC_PARITY"):out[k]={"status":"BLOCKED","reason":reason}
+    out.setdefault("MC_REDUCER",{"status":"BLOCKED","reason":"MC_FULL_JS_REDUCER_UNAVAILABLE"})
+    out.setdefault("JUMP_PARITY",{"status":"BLOCKED","reason":"CRO_JUMP_PUBLISHED_REPLAY_REQUIRED"})
     # Promotion gates are explicit and fail closed. The published replay is not
     # a browser simulation; the legacy CRO jump uses a distinct risky-sleeve basis.
     out["MC_PROMOTION"]={"status":"BLOCKED","reason":"MC_BROWSER_NUMERICAL_PARITY_PENDING" if out["MC_PARITY"]["status"]=="CANDIDATE_PASS" else "MC_PUBLISHED_PARITY_REQUIRED"}

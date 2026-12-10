@@ -42,6 +42,21 @@ class GovernedTests(unittest.TestCase):
         report["simulation"]["seed"]=43
         with self.assertRaisesRegex(Blocked,"MC_PUBLISHED_INPUT_MISMATCH"):compare_published(parent,panel,candidate,assets,w)
         with self.assertRaisesRegex(Blocked,"MC_PUBLISHED_PANEL_MISMATCH"):compare_published(parent,{},candidate,assets,w)
+    def test_numpy_to_js_real_path_reduction(self):
+        import numpy as np
+        from datetime import date,timedelta
+        from monte_carlo_research import simulate
+        from cro_governed_evidence_v18610 import reference_audit_sink
+        dates=[str(date.fromisoformat(NAV)-timedelta(weeks=i)) for i in reversed(range(60))]
+        r=np.random.default_rng(7).normal(.001,.02,(60,2))
+        opts=dict(models=MODELS,minimum=52,horizon=13,n_sims=20000,seed=42,jump_specs=[[1,-.1,.05],[.4,-.03,.02]])
+        audit={}
+        actual=simulate(dates,r,[.7,.2],NAV,**opts,audit_sink=reference_audit_sink(audit))
+        expected=simulate(dates,r,[.7,.2],NAV,**opts)
+        self.assertEqual(actual,expected)
+        self.assertEqual(set(audit),set(MODELS))
+        self.assertTrue(all(audit[k]["full_reducer_match"] for k in MODELS))
+        self.assertTrue(all(len(audit[k]["witness"]["shocks"])==13 for k in MODELS))
     def test_unavailable_policy_does_not_admit_evidence(self):
         row,anchor=fixture()
         with patch("cro_governed_evidence_v18610.read_policy",side_effect=Blocked("POLICY_VERSION_READ_UNAVAILABLE")),patch("cro_governed_evidence_v18610.private_mc_detail",side_effect=Blocked("MC_PRIVATE_DETAIL_UNAVAILABLE")):
