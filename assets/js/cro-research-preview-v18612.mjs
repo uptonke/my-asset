@@ -5,7 +5,7 @@ const sum=a=>a.reduce((s,x)=>s+x,0);
 const near=(a,b)=>num(a)&&num(b)&&Math.abs(a-b)<=Math.max(1e-10,1e-9*Math.max(Math.abs(a),Math.abs(b)));
 export function metrics(terminal,drawdown){
  must(Array.isArray(terminal)&&Array.isArray(drawdown)&&terminal.length===drawdown.length&&terminal.length>0&&terminal.every(x=>num(x)&&x>-1)&&drawdown.every(x=>num(x)&&x>=0&&x<=1),'INVALID_PATHS');
- const n=terminal.length,t=[...terminal].sort((a,b)=>a-b),d=[...drawdown].sort((a,b)=>a-b),loss=t.map(x=>-x).reverse();
+ const n=terminal.length,t=[...terminal].sort((a,b)=>a-b),d=[...drawdown].sort((a,b)=>a-b),loss=t.map(x=>-x);
  const linear=(a,q)=>{const i=(a.length-1)*q,k=Math.floor(i);return a[k]+(i-k)*(a[Math.min(k+1,a.length-1)]-a[k]);};
  const tail={};for(const q of [.95,.975,.99]){
   const mass=n*(1-q),k=Math.floor(mass);
