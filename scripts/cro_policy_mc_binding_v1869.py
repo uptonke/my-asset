@@ -144,7 +144,7 @@ def diagnose(row,anchor,nav_date,now,*,run_mc=False):
     out={}
     try:
         rb=rebalance_candidate(row,anchor,now)
-        out["REBALANCE"]={"status":rb["status"],"reason":rb["reason"]}
+        out["REBALANCE"]={"status":rb["status"],"reason":rb["reason"],"input_sha256":digest({k:rb[k] for k in ("policy_sha256","target_sha256","anchor_sha256")}),"result_sha256":digest(rb)}
     except Blocked as e:out["REBALANCE"]={"status":"BLOCKED","reason":str(e)}
     except Exception:out["REBALANCE"]={"status":"BLOCKED","reason":"REBALANCE_CALCULATION_FAILED"}
     if not run_mc:
@@ -153,8 +153,8 @@ def diagnose(row,anchor,nav_date,now,*,run_mc=False):
     try:
         parent,detail=private_mc_detail(row)
         result=mc_candidate(parent,detail,anchor,nav_date,now)
-        out["MONTE_CARLO"]={"status":"CANDIDATE_PASS","reason":"MC_CURRENT_VINTAGE_PROXY","sample_weeks":result["sample_weeks"]}
-        out["JUMP_STRESS"]={"status":"CANDIDATE_PASS","reason":"CRO_JUMP_INPUT_PARITY_PENDING","sample_weeks":result["sample_weeks"]} if "legacy_jump" in result else {"status":"BLOCKED","reason":"CRO_JUMP_MODEL_UNAVAILABLE"}
+        out["MONTE_CARLO"]={"status":"CANDIDATE_PASS","reason":"MC_CURRENT_VINTAGE_PROXY","sample_weeks":result["sample_weeks"],"input_sha256":result["mc_input_sha256"],"result_sha256":digest(result["mc"])}
+        out["JUMP_STRESS"]={"status":"CANDIDATE_PASS","reason":"CRO_JUMP_INPUT_PARITY_PENDING","sample_weeks":result["sample_weeks"],"input_sha256":digest({"mc_input":result["mc_input_sha256"],"anchor":result["anchor_sha256"],"basis":result["legacy_basis"]}),"result_sha256":digest(result["legacy_jump"])} if "legacy_jump" in result else {"status":"BLOCKED","reason":"CRO_JUMP_MODEL_UNAVAILABLE"}
     except Exception as e:
         reason=str(e) if isinstance(e,Blocked) else "MC_SOURCE_OR_MODEL_UNAVAILABLE"
         # Normalize known existing panel eligibility exceptions without leaking raw payloads.
