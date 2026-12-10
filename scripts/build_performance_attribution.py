@@ -692,7 +692,7 @@ def _json_difference(expected,actual):
 
 # Only fixed schema names may appear in failure logs, never dynamic
 # asset keys, values, report contents or JSON parsing exception messages.
-_READBACK_SECTIONS=frozenset(("version","engine_version","financial_econometrics","agent_mc_reference_v18610","monte_carlo_research","monte_carlo_prospective","monte_carlo_dcc_prospective","mc_optimizer_research",
+_READBACK_SECTIONS=frozenset(("version","engine_version","financial_econometrics","agent_mc_reference_v18610","monte_carlo_research","monte_carlo_prospective","monte_carlo_dcc_prospective","mc_optimizer_research","mc_optimizer_prospective",
     "production_diagnostics","decision_attribution","portfolio_policy_monitoring",
     "benchmark_governance","active_risk_attribution","actual_portfolio_reconciliation",
     "actual_portfolio_audit","quality","point_in_time","brinson","historical_brinson",
@@ -996,9 +996,24 @@ def main():
                 with open(os.devnull,"w") as quiet, redirect_stdout(quiet), redirect_stderr(quiet):
                     report["mc_optimizer_research"]=clean_json(build_optimizer_research(report,econ))
             except Exception:
-                report["mc_optimizer_research"]={"version":"MC OPT 2.0.7e","status":"BLOCKED",
+                report["mc_optimizer_research"]={"version":"MC OPT 2.0.8f","status":"BLOCKED",
                     "research_only":True,"execution_permission":False,"trade_signal_enabled":False,
                     "optimizer_permission":False,"reason":"PRIVATE_RESEARCH_BUILD_FAILED"}
+    # Independent allocation archive; no need to enable expensive retrospective research.
+    if os.getenv("MC_ALLOC_PROSPECTIVE_ENABLED","false").lower()=="true" or "mc_optimizer_research" in report:
+        with publish_stage("MC_ALLOC_PROSPECTIVE"):
+            try:
+                from mc_optimizer_prospective import capture_status
+                from mc_optimizer_governance import governance
+                from contextlib import redirect_stdout,redirect_stderr
+                with open(os.devnull,"w") as quiet, redirect_stdout(quiet), redirect_stderr(quiet):
+                    report["mc_optimizer_prospective"]=clean_json(capture_status(report,econ,client,
+                        enabled=os.getenv("MC_ALLOC_PROSPECTIVE_ENABLED","false").lower()=="true"))
+                if "mc_optimizer_research" in report:
+                    report["mc_optimizer_research"]["governance"]=governance(report["mc_optimizer_research"],report["mc_optimizer_prospective"])
+            except Exception:
+                report["mc_optimizer_prospective"]={"version":"MC OPT 2.0.8f","status":"ARCHIVE_FAILED",
+                    "research_only":True,"execution_permission":False,"optimizer_permission":False,"trade_signal_enabled":False}
     # Narrow reference for enabled weekly AGENT research, separate from optional full MC report.
     if os.getenv("AGENT_MC_REFERENCE_ENABLED","false")=="true":
         with publish_stage("AGENT_MC_REFERENCE"):
