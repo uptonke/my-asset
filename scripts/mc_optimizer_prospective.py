@@ -80,9 +80,14 @@ def validate_record(row):
             or len(t["dates"])!=TRAIN or t["dates"][-1]!=str(origin)
             or any(date.fromisoformat(b)-date.fromisoformat(a)!=timedelta(weeks=1) for a,b in zip(t["dates"],t["dates"][1:]))
             or len(set(ids))!=len(ids) or set(ids)!=set(v["identities"]) or len(pre)!=len(ids)+1
-            or np.asarray(t["returns"]).shape!=(TRAIN,len(ids)) or not np.isfinite(t["returns"]).all()
+            or np.asarray(t["returns"]).shape!=(TRAIN,len(ids)) or not np.isfinite(t["returns"]).all() or np.any(np.asarray(t["returns"])<=-1)
             or set(v["candidates"])!=set(NAMES) or v["cost_per_side"]!=opt.COST or v["turnover_cap"]!=opt.CAP):
             raise ValueError("INVALID_TRAINING")
+        sample=np.cov(np.asarray(t["returns"]),rowvar=False,ddof=1)
+        cov=np.asarray(v["covariance"])
+        if cov.shape!=(len(ids),len(ids)) or not np.allclose(cov,.8*sample+.2*np.diag(np.diag(sample)),rtol=1e-10,atol=1e-12) or np.linalg.eigvalsh(cov).min()<=0:
+            raise ValueError("INVALID_COVARIANCE")
+        if not re.fullmatch(r"[a-f0-9]{64}",v["exposure_sha256"]):raise ValueError("INVALID_EXPOSURE_HASH")
         def check(c):
             w=np.asarray(c["target_weights"],dtype=float);fee=c["fee"];turn=c["turnover"]
             if (w.shape!=pre.shape or not np.isfinite(w).all() or np.any(w<0) or abs(w.sum()-1)>1e-10
@@ -94,6 +99,7 @@ def validate_record(row):
             check(c)
             if name=="CURRENT" and (c["fee"]!=0 or not np.allclose(c["target_weights"],pre,atol=1e-12,rtol=0)):raise ValueError("INVALID_CURRENT")
             m=c.get("risk_match")
+            if name!="CURRENT" and (not isinstance(m,dict) or m.get("status") not in ("MATCHED","UNMATCHED")):raise ValueError("MISSING_RISK_MATCH")
             if m and m["status"]=="MATCHED":
                 check(m)
                 cov=np.asarray(v["covariance"])
