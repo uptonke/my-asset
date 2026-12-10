@@ -28,3 +28,16 @@ Deployment: merge after CI; manually run Update Private Performance Attribution 
 
 ## Deferred
 2.0.6 robust multi-specification optimization, 2.0.7 cost-aware walk-forward allocation evaluation with common sample and chronology, 2.0.8 governance and CRO shadow integration. No auto-promotion. Do not interpret in-sample optimization as allocation value.
+
+
+## MC OPT 2.0.6a–e — predeclared robustness research
+
+The v205 default solve is unchanged. All additional lanes use the same full current holding cohort and selected 52/104-week sample. Candidate weights are research-only. No DCC production input, no changes to execution or CRO.
+
+- 2.0.6a: diagonal covariance shrinkage .1/.2/.4; same sample mean and 10% one-way cap. Compare min variance and maximum Sharpe candidate, eigenvalue/condition number, weights, distance from the same-name v205 baseline and risk under both own covariance and common .2 covariance.
+- 2.0.6b: sample mean, 50% shrinkage toward the cross-sectional mean, last 26 weekly observations' mean; same .2 covariance. Compare maximum Sharpe candidates. Fit-specific expected returns/Sharpe are distinct from the common full-sample realized mean and baseline covariance metrics. These are research estimators, not forecasts with calibrated probability.
+- 2.0.6c: convex epigraph minimax variance over three positive definite covariance specifications, with original fixed cash, long-only caps and 10% one-way turnover. SLSQP numerical solution, independently check feasibility and epigraph consistency and reject if worse than a known feasible baseline. No independent optimality certificate, no minimum-return constraint, not minimax ES or DCC. Compare all five candidates under three covariance by three mean specifications (nine descriptive combinations). Worst modeled Sharpe and lowest modeled return are diagnostics, not the robust objective.
+- 2.0.6d: one-factor-at-a-time turnover caps 0/5/10/15/20% at 25bp each side; costs 0/25/50/100bp at 10% cap; shared baseline counted once, eight configurations × three objectives. Zero cap preserves exact current weights. Only ES objective optimizes cost; min variance and max Sharpe merely report it. No additional policy authorization, no dynamic execution slippage, no annualization of one-off cost.
+- 2.0.6e: risk/return scatter using common evaluation basis, shortened ticker labels, signed weight delta and bars, robust candidate column, heatmap and raw covariance, binding turnover and short sample warnings.
+- All reported metrics remain in-sample. The current 52-week case remains PARTIAL_RESEARCH even when every additional lane solves. Diagnostic failure does not remove the baseline; unavailable lanes are labeled. No ex-post model selection, no 2.0.7 walk-forward or 2.0.8 governance/CRO integration.
+- Deploy via Update Private Performance Attribution with mc_optimizer_research=true, monte_carlo_research=false and the already enabled PUB_V135_ENABLED; no new SQL/variables. Validate v205 exact baseline with unchanged inputs, 6 covariance sensitivity rows, 3 mean sensitivity rows, 24 friction rows and five cross-spec candidates; confirm robust worst variance no higher than the known feasible candidates. Browser and production validation are separate from CI.

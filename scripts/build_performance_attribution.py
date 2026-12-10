@@ -996,7 +996,7 @@ def main():
                 with open(os.devnull,"w") as quiet, redirect_stdout(quiet), redirect_stderr(quiet):
                     report["mc_optimizer_research"]=clean_json(build_optimizer_research(report,econ))
             except Exception:
-                report["mc_optimizer_research"]={"version":"MC OPT 2.0.5","status":"BLOCKED",
+                report["mc_optimizer_research"]={"version":"MC OPT 2.0.6e","status":"BLOCKED",
                     "research_only":True,"execution_permission":False,"trade_signal_enabled":False,
                     "optimizer_permission":False,"reason":"PRIVATE_RESEARCH_BUILD_FAILED"}
     # Narrow reference for enabled weekly AGENT research, separate from optional full MC report.

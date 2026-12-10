@@ -5,7 +5,7 @@ import math
 import numpy as np
 from scipy.optimize import linprog, minimize
 
-VERSION="MC OPT 2.0.5"
+VERSION="MC OPT 2.0.6e"
 TRAIN=104
 SHORT_TRAIN=52
 CAP=.10
@@ -15,10 +15,10 @@ LEVEL=.95
 TOL=1e-7
 
 
-def metrics(r,w,w0,cov):
+def metrics(r,w,w0,cov,*,cost_per_side=COST):
     gross=r@w
     turnover=float(np.abs(w-w0).sum()/2)
-    cost=2*COST*turnover
+    cost=2*cost_per_side*turnover
     vol=float(np.sqrt(w@cov@w))
     losses=np.sort(-gross)[::-1]
     mass=len(losses)*(1-LEVEL);k=int(np.floor(mass))
@@ -31,35 +31,43 @@ def metrics(r,w,w0,cov):
             "turnover_oneway":turnover,"cost_fraction":cost,"mean_weekly_after_oneoff_cost":mean-cost}
 
 
-def solve(r,w0):
+def solve(r,w0,*,shrink=SHRINK,cap=CAP,cost_per_side=COST,expected_mean=None):
     r=np.asarray(r,dtype=float);w0=np.asarray(w0,dtype=float)
     if r.ndim!=2 or r.shape[0] not in (SHORT_TRAIN,TRAIN) or r.shape[1]!=len(w0) or len(w0)<2 or not np.isfinite(r).all() or np.any(r<=-1):
         raise ValueError("INVALID_COMMON_SAMPLE")
     if not np.isfinite(w0).all() or np.any(w0<=0) or not 0<w0.sum()<=1+1e-10:
         raise ValueError("INVALID_CURRENT_WEIGHTS")
+    if not all(np.isfinite(v) for v in (shrink,cap,cost_per_side)) or not 0<=shrink<=1 or not 0<=cap<=1 or not 0<=cost_per_side<=.1:
+        raise ValueError("INVALID_RESEARCH_SPECIFICATION")
     n=len(w0);m=len(r);budget=float(w0.sum())
     sample=np.cov(r,rowvar=False,ddof=1)
     if np.any(np.diag(sample)<=0):raise ValueError("NONPOSITIVE_ASSET_VARIANCE")
-    cov=(1-SHRINK)*sample+SHRINK*np.diag(np.diag(sample))
+    cov=(1-shrink)*sample+shrink*np.diag(np.diag(sample))
     eig=np.linalg.eigvalsh(cov)
     if eig.min()<=0 or not np.isfinite(eig).all():raise ValueError("INVALID_COVARIANCE")
-    mean=r.mean(axis=0)
+    mean=r.mean(axis=0) if expected_mean is None else np.asarray(expected_mean,dtype=float)
+    if mean.shape!=(n,) or not np.isfinite(mean).all():raise ValueError("INVALID_EXPECTED_MEAN")
     upper=np.maximum(.20,w0) # retain feasibility without increasing already-concentrated holdings
     # x=[weights, absolute trade upper bounds]; no borrowing, shorts or cash changes.
     a=np.vstack((np.c_[np.eye(n),-np.eye(n)],np.c_[-np.eye(n),-np.eye(n)],
                  np.r_[np.zeros(n),np.ones(n)][None,:]))
-    b=np.r_[w0,-w0,2*CAP]
+    b=np.r_[w0,-w0,2*cap]
     eq=np.r_[np.ones(n),np.zeros(n)][None,:]
-    bounds=[(0,float(v)) for v in upper]+[(0,2*CAP)]*n
+    bounds=[(0,float(v)) for v in upper]+[(0,2*cap)]*n
     x0=np.r_[w0,np.zeros(n)]
     def feasible(w):
         return (np.isfinite(w).all() and abs(w.sum()-budget)<=TOL and np.all(w>=-TOL)
-                and np.all(w<=upper+TOL) and np.abs(w-w0).sum()/2<=CAP+TOL)
+                and np.all(w<=upper+TOL) and np.abs(w-w0).sum()/2<=cap+TOL)
     def record(name,w,status,reason=None):
         if w is None or not feasible(w):return {"name":name,"status":"BLOCKED","reason":reason or "CONSTRAINT_VIOLATION"}
         w=np.asarray(w,dtype=float)
-        return {"name":name,"status":status,"weights":w.tolist(),**metrics(r,w,w0,cov)}
+        return {"name":name,"status":status,"weights":w.tolist(),**metrics(r,w,w0,cov,cost_per_side=cost_per_side)}
     results=[record("CURRENT",w0,"RESEARCH_ONLY")]
+    if cap==0:
+        results.extend(record(name,w0,"RESEARCH_ONLY") for name in ("MIN_VARIANCE","MAX_SHARPE_CANDIDATE","MIN_EMPIRICAL_ES95_PLUS_COST"))
+        return {"covariance_weekly":cov.tolist(),"sample_covariance_weekly":sample.tolist(),
+                "covariance_min_eigenvalue":float(eig.min()),"asset_caps":upper.tolist(),
+                "cash_weight":max(0.,1-budget),"candidates":results}
     scale=max(float(np.diag(cov).max()),1e-12)
     cons=[{"type":"eq","fun":lambda x:eq@x-budget,"jac":lambda x:eq},
           {"type":"ineq","fun":lambda x:b-a@x,"jac":lambda x:-a}]
@@ -91,7 +99,7 @@ def solve(r,w0):
                    np.c_[-r,np.zeros((m,n)),-np.ones(m),-np.eye(m)]))
     lp_b=np.r_[b,np.zeros(m)]
     lp_eq=np.c_[eq,np.zeros((1,1+m))]
-    obj=np.r_[np.zeros(n),np.full(n,COST),1.,np.full(m,1/(m*(1-LEVEL)))]
+    obj=np.r_[np.zeros(n),np.full(n,cost_per_side),1.,np.full(m,1/(m*(1-LEVEL)))]
     lp=linprog(obj,A_ub=lp_a,b_ub=lp_b,A_eq=lp_eq,b_eq=[budget],
                bounds=bounds+[(None,None)]+[(0,None)]*m,method="highs")
     results.append(record("MIN_EMPIRICAL_ES95_PLUS_COST",lp.x[:n] if lp.success else None,
@@ -124,6 +132,13 @@ def build(parent,detail):
                     "weights":w.tolist()},sort_keys=True,allow_nan=False).encode()).hexdigest())
         out.update(solve(r,w))
         out["status"]="RESEARCH_ONLY" if train==TRAIN and all(x["status"]=="RESEARCH_ONLY" for x in out["candidates"]) else "PARTIAL_RESEARCH"
+        # Do not let an optional diagnostic failure erase the baseline.
+        try:
+            from mc_optimizer_robust import build_diagnostics
+            out["robustness"]=build_diagnostics(r,w,out)
+        except Exception:
+            out["robustness"]={"status":"BLOCKED","reason":"ROBUST_DIAGNOSTICS_UNAVAILABLE"}
+        if out["robustness"]["status"]!="RESEARCH_ONLY":out["status"]="PARTIAL_RESEARCH"
     except ValueError as exc:
         out["reason"]=str(exc) if str(exc) in ("INSUFFICIENT_FULL_COHORT_HISTORY","INVALID_COMMON_SAMPLE","INVALID_CURRENT_WEIGHTS","NONPOSITIVE_ASSET_VARIANCE","INVALID_COVARIANCE") else "INPUT_OR_SOLVER_UNAVAILABLE"
     except Exception:
