@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 
 TAIPEI=ZoneInfo("Asia/Taipei")
 POLICY="SHADOW_FIXED_TARGET_V1"
-MODELS={"gemini-2.5-flash","gemini-3.8-flash","gemini-4-hydrogen","gemini-4-neon"}
+from agent_gemini_model_v1862 import MODELS, resolve_model
 
 def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False).encode()).hexdigest()
@@ -84,7 +84,8 @@ def build_context(row,now,*,dry_run=False):
 
 def config():
     owner=str(UUID(os.environ["CRO_COUNTERFACTUAL_OWNER_UID"]))
-    model=os.environ["AGENT_SHADOW_MODEL"]
+    try:model=resolve_model("SHADOW")
+    except ValueError:raise ValueError("POLICY_NOT_APPROVED") from None
     cost=int(os.environ["AGENT_SHADOW_COST_BPS"]);cash=int(os.environ["AGENT_SHADOW_CASH_ANNUAL_BPS"])
     if model not in MODELS or not 0<=cost<=1000 or not -1000<=cash<=1000:raise ValueError("POLICY_NOT_APPROVED")
     return owner,model,cost,cash
