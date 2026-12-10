@@ -9093,7 +9093,7 @@
                     <button type="button" class="terminal-secondary-button" @click="goToTab('summary')">返回總覽</button>
                 </div>
                 <div class="rounded-xl border border-white/10 bg-black/20 p-3 min-w-0">
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><strong class="text-sm text-white">研究工作台</strong><span class="text-xs text-gray-400">RESEARCH_ONLY · AGENT 1.8.6.11</span></div>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><strong class="text-sm text-white">研究工作台</strong><span class="text-xs text-gray-400">RESEARCH_ONLY · AGENT 1.8.6.13a/e</span></div>
                     <p class="text-xs text-gray-400 mt-1">手動保存的紀錄及假設情境不是交易指令、成交證據或因果成效。首次進入自動讀取既有紀錄；切換頁面不會自動保存或執行分析。</p>
                     <nav class="agent-nav mt-3" aria-label="AGENT 區段導覽">
                         <button v-for="item in agentSections" v-show="item.id==='review'||isLoggedIn" :key="item.id" type="button" :data-agent-section="item.id" :aria-pressed="agentSection===item.id" :aria-controls="'agent-'+item.id" class="terminal-secondary-button" @click="agentSection=item.id">{{ item.label }}</button>
@@ -9337,7 +9337,7 @@
             </section>
             <section v-if="isLoggedIn" v-show="agentSection==='autonomous'" class="agent-section rounded-xl border border-white/10 bg-black/20 p-4 mt-4 min-w-0" id="agent-autonomous" aria-label="自主研究總覽">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div><p class="terminal-eyebrow">AUTONOMOUS RESEARCH · AGENT 1.8.6.11</p><h3 class="text-lg font-bold text-white">自主研究總覽</h3><p class="text-xs text-gray-400 mt-1">RESEARCH_ONLY｜唯讀研究紀錄；不下單、不啟動模型、不推測人工動機。</p></div>
+                    <div><p class="terminal-eyebrow">AUTONOMOUS RESEARCH · AGENT 1.8.6.13a/e</p><h3 class="text-lg font-bold text-white">自主研究總覽</h3><p class="text-xs text-gray-400 mt-1">RESEARCH_ONLY｜唯讀研究紀錄；不下單、不啟動模型、不推測人工動機。</p></div>
                     <button type="button" class="terminal-secondary-button" :disabled="shadowBusy||croTradeRiskBusy||autonomousTelemetryBusy" @click="refreshAutonomousResearch">{{ shadowBusy||croTradeRiskBusy||autonomousTelemetryBusy?'讀取中…':'重新讀取全部' }}</button>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
@@ -9385,6 +9385,8 @@
                 </div>
                 <div class="rounded-lg border border-white/10 p-3 mt-3">
                     <h4 class="text-sm font-semibold text-white">研究健康｜最近可核證的計算摘要</h4>
+                    <p v-if="autonomousHealth?.health?.source_diagnostics?.XRAY?.includes(\'MARKET_AFTER_NAV\')" class="text-xs text-amber-300 mt-2">XRAY 行情晚於 NAV：下次合格週末可用 Shadow Dry Run（refresh_sources=true）依新 NAV 錨點重算候選；不截改舊回執、不自動晉級。</p>
+                    <p v-if="autonomousHealth?.health?.nav_break?.reason===\'ANCHOR_CAPTURE_MISSING_OR_UNSUPPORTED\'" class="text-xs text-amber-300 mt-2">歷史 NAV 沒有可驗證的原始估值快照；需取得原始紀錄，否則保持缺口並累積新週資料。</p>
                     <p v-if="autonomousHealth" class="text-xs text-gray-300 mt-2">NAV {{ autonomousHealth.health.nav_date }}｜連續核證 {{ autonomousHealth.health.verified_weeks }} 週｜{{ autonomousHealth.mode }}｜{{ croDecisionTime(autonomousHealth.finished_at) }}｜{{ autonomousDiagnosticLabel(autonomousHealth.health.gate) }}</p>
                     <p v-else class="text-xs text-gray-400 mt-2">尚無可讀取的遙測核證摘要；請執行一次新版 Dry Run。</p>
                     <details class="rounded-lg border border-white/10 p-3 mt-2">
@@ -9410,7 +9412,7 @@
                                 <h5 class="text-sm font-semibold text-white">核准前模擬 · 1.8.6.9f–g</h5>
                                 <p class="text-xs text-gray-400 mt-1">使用已保存 ECON 自動估值報告及目前目標；不寫入、不核准、不下單。不替代正式後端錨點核證；可測試與已保存流動性設定不同的假設。</p>
                                 <button type="button" class="terminal-secondary-button mt-2" :disabled="rbPreviewBusy||rbPolicyBusy||!rbPolicyParent" @click="rbRunPreview">計算草案可行性</button>
-                                <p v-if="rbPreview?.error" class="text-xs text-amber-300 mt-2" role="status">{{ ({PREVIEW_FIELDS_REQUIRED:'請填寫所有政策條件',PREVIEW_FIELDS_INVALID:'政策範圍不符',PREVIEW_TIME_INVALID:'目標、報告或到期時間不符',PREVIEW_NAV_UNAVAILABLE:'缺少自動估值報告',PREVIEW_EXPOSURE_INVALID:'報告估值或權重無法核對',PREVIEW_CASH_UNAVAILABLE:'缺少現金列',PREVIEW_TARGET_INVALID:'目標權重不完整',PREVIEW_UNIVERSE_MISMATCH:'持倉與目標標的集合不一致'})[rbPreview.error] || '預覽結果未核證' }}</p>
+                                <p v-if="rbPreview?.error" class="text-xs text-amber-300 mt-2" role="status">{{ ({PREVIEW_FIELDS_REQUIRED:'請填寫所有政策條件',PREVIEW_FIELDS_INVALID:'政策範圍不符',PREVIEW_TIME_INVALID:'請確認已填寫未來有效期限，且目標與報告的生成時間不晚於現在',PREVIEW_NAV_UNAVAILABLE:'缺少自動估值報告',PREVIEW_EXPOSURE_INVALID:'報告估值或權重無法核對',PREVIEW_CASH_UNAVAILABLE:'缺少現金列',PREVIEW_TARGET_INVALID:'目標權重不完整',PREVIEW_UNIVERSE_MISMATCH:'持倉與目標標的集合不一致'})[rbPreview.error] || '預覽結果未核證' }}</p>
                                 <template v-if="rbPreview?.result">
                                     <p class="text-xs text-gray-300 mt-2">NAV {{ rbPreview.nav }}｜目標距今 {{ rbPreview.targetAgeDays }} 天｜{{ rbPreview.result.status==='CANDIDATE_PASS'?'草案計算通過':'草案限制不符' }}（非核准）</p>
                                     <p v-if="rbPreview.targetAfterNav" class="text-xs text-amber-300">目標晚於估值日，僅為假設情境，不是歷史事前政策。</p>
@@ -9453,7 +9455,7 @@
                     </div>
                     <template v-if="autonomousHealth">
                         <p class="text-xs text-gray-300 mt-2">合格排序證據 {{ autonomousHealth.health.eligible_evidence_count ?? '未保存' }} 筆｜來源模式 {{ autonomousHealth.health.source_mode==='ANCHOR_CANDIDATE_DRY_RUN'?'錨點重算候選（僅預檢）':autonomousHealth.health.source_mode==='SAVED_RECEIPTS'?'既有來源回執':'未保存' }}</p>
-                        <p v-if="autonomousHealth.health.nav_break" class="text-xs text-amber-300 mt-2">連續 NAV 中斷：{{ autonomousHealth.health.nav_break.date || '—' }} · {{ autonomousDiagnosticLabel(autonomousHealth.health.nav_break.reason) }}；不補造舊核證。</p>
+                        <p v-if="autonomousHealth.health.nav_break" class="text-xs text-amber-300 mt-2">連續 NAV 中斷：{{ autonomousHealth.health.nav_break.date || '—' }} · {{ autonomousHealth.health.nav_break.reason==='ANCHOR_CAPTURE_MISSING_OR_UNSUPPORTED'?'缺少原始估值快照或快照版本不支援':autonomousDiagnosticLabel(autonomousHealth.health.nav_break.reason) }}；不補造舊核證。</p>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2">
                             <article v-for="(status,key) in autonomousHealth.health.coverage" :key="key" class="rounded-lg border border-white/10 p-2 min-w-0">
                                 <div class="flex flex-wrap items-center justify-between gap-1"><strong class="text-xs text-white">{{ key }}</strong><span class="text-xs" :class="status.startsWith('UNAVAILABLE')?'text-amber-300':status.startsWith('RECEIPTED')||status==='ELIGIBLE'?'text-emerald-300':'text-gray-300'">{{ autonomousCoverageLabel(status) }}</span></div>
