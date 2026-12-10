@@ -705,9 +705,20 @@ createApp({
         const agentCost=ref(''),agentCash=ref('');
         const agentProxyBusy=ref(false),agentProxyStatus=ref('尚未檢查伺服器金鑰'),agentProxyQuota=ref(null);
         const shadowData=ref(null),shadowBusy=ref(false),shadowStatus=ref('尚未讀取 AI Shadow Research');
+        let shadowEpoch=0;
         async function loadShadowResearch(){
-            if(shadowBusy.value||!isLoggedIn.value)return;shadowBusy.value=true;
-            try{const {data}=await supabase.auth.getSession();const uid=data?.session?.user?.id;const result=await croProxyCall({url:supabaseUrl,publicKey:supabaseKey,token:data?.session?.access_token,body:{action:'shadow_list'}});const current=await supabase.auth.getSession();if(isLoggedIn.value&&uid&&current.data?.session?.user?.id===uid){shadowData.value=result;shadowStatus.value='已讀取最近最多 100 筆 AI-only 研究；非人工決策或正式 CRO。';}}catch(e){shadowStatus.value=croSafeMessage(e instanceof CroError?e.code:'INTERNAL');}finally{shadowBusy.value=false;}
+            if(shadowBusy.value||!isLoggedIn.value)return;
+            const epoch=++shadowEpoch;
+            shadowBusy.value=true;shadowData.value=null;shadowStatus.value='讀取中…';
+            try{
+                const {data}=await supabase.auth.getSession();const uid=data?.session?.user?.id;
+                const result=await croProxyCall({url:supabaseUrl,publicKey:supabaseKey,token:data?.session?.access_token,body:{action:'shadow_list'}});
+                const current=await supabase.auth.getSession();
+                if(epoch!==shadowEpoch||!isLoggedIn.value||!uid||current.data?.session?.user?.id!==uid)return;
+                if(!result||!['runs','scenarios','outcomes','comparison'].every(k=>Array.isArray(result[k])))throw new CroError('INVALID_RESPONSE');
+                shadowData.value=result;shadowStatus.value='已讀取最近最多 100 筆 AI-only 研究；非人工決策或正式 CRO。';
+            }catch(e){if(epoch===shadowEpoch)shadowStatus.value=croSafeMessage(e instanceof CroError?e.code:'INTERNAL');}
+            finally{if(epoch===shadowEpoch)shadowBusy.value=false;}
         }
         const inferenceRows=ref([]),inferenceRecord=ref(null),inferenceReplay=ref(null),inferenceBusy=ref(false),inferenceStatus=ref('尚未讀取推論稽核'),inferenceModel=ref(''),inferenceInRate=ref(''),inferenceOutRate=ref('');
         const inferenceModels=computed(()=>[...new Set(inferenceRows.value.map(r=>r.model))]);
@@ -760,7 +771,7 @@ createApp({
             const rows=croDecisionRows.value.filter(r=>croSameStamp(r.review_id,d.stamp));
             return rows.length===1?rows[0]:null;
         });
-        const agentSections=[{id:'review',label:'量化解讀與歷史審查'},{id:'decisions',label:'人工決策'},{id:'outcomes',label:'執行核對'},{id:'counterfactual',label:'反事實情境'},{id:'trade-risk',label:'自動交易研究'}];
+        const agentSections=[{id:'autonomous',label:'自主研究總覽'},{id:'review',label:'量化解讀與歷史審查'},{id:'decisions',label:'人工決策'},{id:'outcomes',label:'執行核對'},{id:'counterfactual',label:'反事實情境'},{id:'trade-risk',label:'自動交易研究'}];
         const croTradeRiskData=ref(null),croTradeRiskBusy=ref(false),croTradeRiskStatus=ref('尚未讀取自動交易研究'),croTradeRiskModule=ref(null);
         const croTradeResearchStatus=ref(''),croTradeConfirmBusy=ref(false),croTradeConfirmStatus=ref('');
         let croTradeRiskEpoch=0;
@@ -797,6 +808,33 @@ createApp({
             }catch(e){if(epoch===croTradeRiskEpoch)croTradeConfirmStatus.value='保存未確認，請重新讀取後核對，避免重複。';}
             finally{if(isLoggedIn.value)croTradeConfirmBusy.value=false;}
         }
+        // AGENT 1.8.6: read-only projection of existing private research receipts.
+        const autonomousLatest=computed(()=>shadowData.value?.runs?.[0]??null);
+        const autonomousSchedule=ref({trade:null,nav:null});
+        function autonomousNextSlot(now,weekday,hour,minute){
+            const local=new Date(now+8*3600000);
+            const slot=Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate(),hour,minute)-8*3600000;
+            if(weekday==null)return new Date(slot>now?slot:slot+86400000).toISOString();
+            const delta=(weekday-local.getUTCDay()+7)%7;
+            let next=slot+delta*86400000;
+            if(next<=now)next+=7*86400000;
+            return new Date(next).toISOString();
+        }
+        const autonomousMaturity=computed(()=>[4,13].map(h=>{
+            const outcomes=shadowData.value?.outcomes;
+            if(!Array.isArray(outcomes))return {h,archived:null,unavailable:null,other:null};
+            const rows=outcomes.filter(r=>r.horizon_weeks===h);
+            const archived=rows.filter(r=>r.result?.status==='ARCHIVED_PROXY_RESEARCH_ONLY').length;
+            const unavailable=rows.filter(r=>r.result?.status==='UNAVAILABLE').length;
+            return {h,archived,unavailable,other:rows.length-archived-unavailable};
+        }));
+        async function refreshAutonomousResearch(){
+            if(!isLoggedIn.value)return;
+            const now=Date.now();
+            autonomousSchedule.value={trade:autonomousNextSlot(now,null,23,15),nav:autonomousNextSlot(now,6,10,15)};
+            await Promise.all([loadShadowResearch(),loadCroTradeRisk()]);
+        }
+        watch(agentSection,section=>{if(section==='autonomous'&&isLoggedIn.value)refreshAutonomousResearch();});
         const croTradeLabel=s=>croTradeRiskModule.value?.statusLabel(s)||s||'未提供';
         const croTradeFmt=(n,u='',d=false)=>croTradeRiskModule.value?.fmt(n,u,d)||'—';
         const croTradeRows=r=>croTradeRiskModule.value?.riskRows(r)||[];
@@ -1845,7 +1883,7 @@ ${JSON.stringify(croCompact(candidates))}
         // First authenticated entry reads only; manual buttons remain available to retry.
         let agentReadStarted=false;
         watch([isLoggedIn,currentTab],async ([logged,tab])=>{
-            if(!logged){agentReadStarted=false;agentSection.value='review';agentResearchDraft.value=null;agentCost.value='';agentCash.value='';inferenceRows.value=[];inferenceRecord.value=null;inferenceReplay.value=null;shadowData.value=null;croTradeRiskEpoch++;croTradeRiskData.value=null;croTradeRiskBusy.value=false;croTradeRiskStatus.value='尚未讀取自動交易研究';croTradeResearchStatus.value='';croTradeConfirmBusy.value=false;croTradeConfirmStatus.value='';return;}
+            if(!logged){agentReadStarted=false;agentSection.value='review';agentResearchDraft.value=null;agentCost.value='';agentCash.value='';inferenceRows.value=[];inferenceRecord.value=null;inferenceReplay.value=null;autonomousSchedule.value={trade:null,nav:null};shadowEpoch++;shadowData.value=null;shadowBusy.value=false;shadowStatus.value='尚未讀取 AI Shadow Research';croTradeRiskEpoch++;croTradeRiskData.value=null;croTradeRiskBusy.value=false;croTradeRiskStatus.value='尚未讀取自動交易研究';croTradeResearchStatus.value='';croTradeConfirmBusy.value=false;croTradeConfirmStatus.value='';return;}
             if(tab!=='agent'||agentReadStarted||agentReading.value)return;
             agentReadStarted=true;agentReading.value=true;
             try{
@@ -9710,7 +9748,7 @@ chartCML.data.datasets = [
             terminalStatusLabel, terminalAxis,
             syncHoldingsHeaderScroll,
             agentProxyBusy, agentProxyStatus, agentProxyQuota, checkAgentProxy,
-            shadowData,shadowBusy,shadowStatus,loadShadowResearch,
+            shadowData,shadowBusy,shadowStatus,loadShadowResearch,autonomousLatest,autonomousMaturity,autonomousSchedule,refreshAutonomousResearch,
             inferenceRows,inferenceRecord,inferenceReplay,inferenceBusy,inferenceStatus,inferenceModel,inferenceModels,inferenceInRate,inferenceOutRate,inferenceStats,inferenceAction,
             croTradeRiskData, croTradeRiskBusy, croTradeRiskStatus, loadCroTradeRisk, croTradeLabel, croTradeFmt, croTradeRows, croTradeResearchStatus, croTradeConfirmBusy, croTradeConfirmStatus, saveCroTradeConfirmation,
             agentSection, agentSections, agentReading, agentMetrics, agentHighlights, agentResearchBusy, agentResearchStatus, agentResearchDraft, agentDraftCurrent, agentDraftDecision, agentCost, agentCash, agentAuditSuggestions, runAgentResearch, prepareAgentDecision, prepareAgentScenario,
