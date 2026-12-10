@@ -3,6 +3,7 @@ Only approved complete target, exact NAV anchor and authenticated MC detail are 
 No fallback to live weights, default policy or historical PIT claims.
 """
 import math
+import hashlib
 import json
 import os
 import subprocess
@@ -76,7 +77,8 @@ def mc_inputs(parent,detail,anchor,nav_date,now):
     from monte_carlo_research import SHORT_MIN_WEEKS
     values,nav,cash=anchor_values(anchor)
     require(parent.get("nav_as_of")==nav_date,"MC_NAV_DATE_MISMATCH")
-    require(stamp(parent.get("generated_at"))<=now and stamp(detail["panel"].get("observed_at"))<=now,"MC_SOURCE_FUTURE")
+    captured=stamp(anchor.get("captured_at"))
+    require(captured<=stamp(parent.get("generated_at"))<=now and stamp(detail["panel"].get("observed_at"))<=now,"MC_SOURCE_TIME_INVALID")
     dates,r,w,holdings,assets,ex=panel_inputs(parent,detail,minimum=SHORT_MIN_WEEKS)
     require(ex.get("basis")=="VALID_AUTOMATED_CAPTURE" and abs(ex["model_nav_twd"]-nav)<=.01,"MC_ANCHOR_VALUE_MISMATCH")
     require(set(values)=={h["ticker"] for h in holdings},"MC_ANCHOR_UNIVERSE_MISMATCH")
@@ -99,6 +101,17 @@ def mc_candidate(parent,detail,anchor,nav_date,now):
     result=mc.simulate(dates,r,w,nav_date,models=("NORMAL_SHRINK","STUDENT_T_SHRINK","JUMP_STRESS"),minimum=minimum,horizon=13,n_sims=20000,seed=42,jump_specs=log_spec)
     require(result.get("status")=="RESEARCH_ONLY" and result.get("execution_permission") is False,"MC_MODEL_UNAVAILABLE")
     require(all(number(m["tail"]["0.95"]["var_loss"]) and number(m["tail"]["0.95"]["es_loss"]) and m["tail"]["0.95"]["es_loss"]>=m["tail"]["0.95"]["var_loss"]-1e-12 for m in result["models"].values()),"MC_MODEL_UNAVAILABLE")
+    output={"research_only":True,"execution_permission":False,"nav_date":nav_date,"sample_weeks":len(dates),"panel_sha256":digest(detail["panel"]),"anchor_sha256":digest(anchor),"mc_input_sha256":result["input_sha256"],"mc":result}
+    try:
+        output["legacy_jump"]=legacy_jump_candidate(r,w,holdings)
+        output["legacy_basis"]="TWD_CURRENT_WEIGHT_RISKY_SLEEVE_PROXY_NOT_BROWSER_CACHE_PARITY"
+    except Exception:
+        output["legacy_error"]="CRO_JUMP_MODEL_UNAVAILABLE"
+    return output
+
+def legacy_jump_candidate(r,w,holdings):
+    import numpy as np
+    from cro_legacy_jump_v18610 import simulate_jump_diffusion_tail
     # Same legacy backend implementation, deliberately DIFFERENT return input from legacy browser cache:
     # TWD current-weight risky sleeve only, excluding cash, no fitted jump claims.
     weights=np.asarray(w,dtype=float);s=r@(weights/weights.sum())
@@ -107,7 +120,7 @@ def mc_candidate(parent,detail,anchor,nav_date,now):
     meta={h["ticker"]:{"category":"加密貨幣" if h["bucket"]=="crypto" else h.get("category","")} for h in holdings}
     jump=simulate_jump_diffusion_tail(s,tickers,dict(zip(tickers,w)),meta,horizon_weeks=13,n_sims=20000,seed=42)
     require(all(number(jump.get(k)) for k in ("jd_var95","jd_es95","jd_crash_prob")) and jump["jd_es95"]<=jump["jd_var95"] and 0<=jump["jd_crash_prob"]<=100,"CRO_JUMP_MODEL_UNAVAILABLE")
-    return {"research_only":True,"execution_permission":False,"nav_date":nav_date,"sample_weeks":len(dates),"panel_sha256":digest(detail["panel"]),"anchor_sha256":digest(anchor),"mc_input_sha256":result["input_sha256"],"mc":result,"legacy_jump":jump,"legacy_basis":"TWD_CURRENT_WEIGHT_RISKY_SLEEVE_PROXY_NOT_BROWSER_CACHE_PARITY"}
+    return jump
 
 def private_mc_detail(row):
     # Use the exact parent already read by Shadow, with hash-verified chunks and recheck.
@@ -116,11 +129,15 @@ def private_mc_detail(row):
     import update_stock_meta as q
     from build_performance_attribution import read_prior_econometrics
     require(str(q.PORTFOLIO_ROW_ID)=="1" and q.SUPABASE_TABLE=="portfolio_db","MC_SOURCE_SCOPE_INVALID")
+    parent=row.get("performance_attribution")
+    require(isinstance(parent,dict),"MC_PRIVATE_DETAIL_UNAVAILABLE")
+    fingerprint=hashlib.sha256(json.dumps({k:row.get(k) for k in ("ledger_data","history_data","attribution_benchmark_policy")},sort_keys=True,ensure_ascii=False,separators=(",",":"),allow_nan=False).encode()).hexdigest()
+    require((parent.get("production_diagnostics") or {}).get("source_fingerprint")==fingerprint,"MC_PARENT_SOURCE_HASH_MISMATCH")
     client=q.connect_supabase()
     detail=read_prior_econometrics(client,row,1)
     require(isinstance(detail,dict),"MC_PRIVATE_DETAIL_UNAVAILABLE")
     current=q.fetch_portfolio_row(client)
-    require(all(current.get(k)==row.get(k) for k in ("ledger_data","history_data","performance_attribution")),"MC_SOURCE_CHANGED")
+    require(all(current.get(k)==row.get(k) for k in ("ledger_data","history_data","attribution_benchmark_policy","performance_attribution")),"MC_SOURCE_CHANGED")
     return row["performance_attribution"],detail
 
 def diagnose(row,anchor,nav_date,now,*,run_mc=False):
@@ -137,11 +154,13 @@ def diagnose(row,anchor,nav_date,now,*,run_mc=False):
         parent,detail=private_mc_detail(row)
         result=mc_candidate(parent,detail,anchor,nav_date,now)
         out["MONTE_CARLO"]={"status":"CANDIDATE_PASS","reason":"MC_CURRENT_VINTAGE_PROXY","sample_weeks":result["sample_weeks"]}
-        out["JUMP_STRESS"]={"status":"CANDIDATE_PASS","reason":"CRO_JUMP_INPUT_PARITY_PENDING","sample_weeks":result["sample_weeks"]}
+        out["JUMP_STRESS"]={"status":"CANDIDATE_PASS","reason":"CRO_JUMP_INPUT_PARITY_PENDING","sample_weeks":result["sample_weeks"]} if "legacy_jump" in result else {"status":"BLOCKED","reason":"CRO_JUMP_MODEL_UNAVAILABLE"}
     except Exception as e:
         reason=str(e) if isinstance(e,Blocked) else "MC_SOURCE_OR_MODEL_UNAVAILABLE"
         # Normalize known existing panel eligibility exceptions without leaking raw payloads.
-        from monte_carlo_acceptance import Blocked as MCBlocked,public_code
-        if isinstance(e,MCBlocked):reason=public_code(str(e))
+        try:
+            from monte_carlo_acceptance import Blocked as MCBlocked,public_code
+            if isinstance(e,MCBlocked):reason=public_code(str(e))
+        except Exception:pass
         for k in ("MONTE_CARLO","JUMP_STRESS"):out[k]={"status":"BLOCKED","reason":reason}
     return out
