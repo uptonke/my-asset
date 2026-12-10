@@ -4200,7 +4200,24 @@
                     </div>
                 </div>
 
-                <!-- ===== 合成投組風險引擎 ===== -->
+                <details id="mc-optimizer-research-v205" class="production-diagnostic policy-console mc-dashboard">
+<summary class="research-module-head"><span class="research-module-name">MC Optimizer 2.0 · 平行配置研究<small>MC OPT 2.0.5 · RESEARCH_ONLY</small></span><span class="research-state">{{ performanceAttribution?.mc_optimizer_research?.status || '待生成' }}</span></summary>
+<div class="research-module-body mc-body">
+<p class="mc-note">與上方舊版 MC 最佳化獨立。使用共同 TWD 簡單總報酬代理值、完整收縮協方差、固定現金；不使用 DCC 預測或傳送權重至 CRO／交易。樣本內候選，不是建議配置。</p>
+<template v-if="performanceAttribution?.mc_optimizer_research?.research_only===true && performanceAttribution?.mc_optimizer_research?.execution_permission===false && performanceAttribution?.mc_optimizer_research?.optimizer_permission===false">
+<template v-for="o in [performanceAttribution.mc_optimizer_research]" :key="o.version">
+<p v-if="o.reason" class="mc-note">研究阻擋：{{ o.reason }}</p>
+<div v-if="o.candidates" class="mc-section">
+<div class="mc-meta"><span>{{ o.start }} ～ {{ o.as_of }}</span><span>{{ o.training_weeks }} 週 · {{ o.sample_status }}</span><span>{{ o.assets.length }} 資產</span><span>現金 {{ (100*o.cash_weight).toFixed(2) }}%</span><span>單向換手上限 {{ (100*o.turnover_cap_oneway).toFixed(0) }}%</span><span>每側成本 {{ (10000*o.cost_per_side).toFixed(0) }} bp</span></div>
+<p class="mc-note">收縮率 {{ o.shrinkage }}；歷史 ES95 只含 {{ o.minimum_tail_mass.toFixed(1) }} 筆尾部質量，不足以核證風險。現金報酬假設為零。既有超過 20% 權重者不得再增加，其餘上限 20%；無放空、固定投入比例。MAX_SHARPE 為局部求解候選，不保證全域最優。</p>
+<div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>候選</th><th>狀態</th><th>週均報酬</th><th>年化波動</th><th>年化 Sharpe (Rf=0)</th><th>歷史週 ES95</th><th>ES＋單次成本</th><th>單向換手</th><th>成本 (bp)</th></tr></thead><tbody><tr v-for="c in o.candidates" :key="c.name"><td>{{ ({CURRENT:'目前權重',MIN_VARIANCE:'最小變異數',MAX_SHARPE_CANDIDATE:'最大 Sharpe 候選',MIN_EMPIRICAL_ES95_PLUS_COST:'最小歷史 ES＋成本'})[c.name] || c.name }}</td><td>{{ c.reason || c.status }}</td><td>{{ Number.isFinite(c.mean_weekly)?(100*c.mean_weekly).toFixed(3)+'%':'—' }}</td><td>{{ Number.isFinite(c.annualized_vol)?(100*c.annualized_vol).toFixed(2)+'%':'—' }}</td><td>{{ c.sharpe_zero_cash?.toFixed(3) ?? '—' }}</td><td>{{ Number.isFinite(c.historical_es95_weekly)?(100*c.historical_es95_weekly).toFixed(3)+'%':'—' }}</td><td>{{ Number.isFinite(c.es95_plus_oneoff_cost)?(100*c.es95_plus_oneoff_cost).toFixed(3)+'%':'—' }}</td><td>{{ Number.isFinite(c.turnover_oneway)?(100*c.turnover_oneway).toFixed(2)+'%':'—' }}</td><td>{{ Number.isFinite(c.cost_fraction)?(10000*c.cost_fraction).toFixed(2):'—' }}</td></tr></tbody></table></div>
+<details class="mc-method"><summary>各候選權重及上限（僅研究）</summary><div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>標的</th><th>上限</th><th v-for="c in o.candidates" :key="c.name">{{ c.name }}</th></tr></thead><tbody><tr v-for="(a,i) in o.assets" :key="a"><td>{{ a }}</td><td>{{ (100*o.asset_caps[i]).toFixed(2) }}%</td><td v-for="c in o.candidates" :key="c.name">{{ c.weights?(100*c.weights[i]).toFixed(2)+'%':'—' }}</td></tr></tbody></table></div></details>
+<details class="mc-method"><summary>協方差診斷</summary><p>最小特徵值 {{ o.covariance_min_eigenvalue.toExponential(4) }} · {{ o.history_source }} · {{ o.exposure_basis }}</p><div class="mc-table-wrap"><table class="mc-table"><thead><tr><th></th><th v-for="a in o.assets" :key="a">{{ a }}</th></tr></thead><tbody><tr v-for="(row,i) in o.covariance_weekly" :key="i"><th>{{ o.assets[i] }}</th><td v-for="(v,j) in row" :key="j">{{ v.toExponential(3) }}</td></tr></tbody></table></div></details>
+<p class="mc-note">尚未完成跨模型穩健最佳化、配置樣本外績效及正式權限驗證。不可將樣本內風險改善視為未來績效。</p>
+</div></template></template><p v-else class="mc-note">請執行 Update Private Performance Attribution，啟用 monte_carlo_research 以生成私人研究報告。</p>
+</div></details>
+
+<!-- ===== 合成投組風險引擎 ===== -->
                 <div id="synthetic-risk-engine-v03" class="glass panel-card border-emerald-500/20 overflow-hidden">
                     <div class="p-5 md:p-6 border-b border-white/10 bg-emerald-500/5">
                         <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
