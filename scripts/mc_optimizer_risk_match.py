@@ -50,8 +50,8 @@ def feasibility(pre,mix,c,cap=opt.CAP,rate=opt.COST):
 
 def match(pre,target,mix,c):
     pre=np.asarray(pre);target=np.asarray(target);desired=gov.risk(target,c)
-    if desired<=0:return {"status":"UNMATCHED","reason":"ZERO_RISK"}
-    if np.sum(mix)<=0:return {"status":"UNMATCHED","reason":"ZERO_RISK_MIX"}
+    if desired<=0:return {"status":"UNMATCHED","reason":"ZERO_RISK","candidate_risk":desired}
+    if np.sum(mix)<=0:return {"status":"UNMATCHED","reason":"ZERO_RISK_MIX","candidate_risk":desired}
     f=feasibility(pre,mix,c);out={"feasibility":f,"candidate_risk":desired}
     if f["status"]!="FEASIBLE":return {**out,"status":"UNMATCHED","reason":"INFEASIBLE_MIX"}
     a=desired/f["unit_mix_risk"]
