@@ -1000,7 +1000,7 @@ def main():
                     "research_only":True,"execution_permission":False,"trade_signal_enabled":False,
                     "optimizer_permission":False,"reason":"PRIVATE_RESEARCH_BUILD_FAILED"}
     # Narrow reference for enabled weekly AGENT research, separate from optional full MC report.
-    if os.getenv("AGENT_MC_REFERENCE_ENABLED","false")=="true" and "monte_carlo_research" not in report:
+    if os.getenv("AGENT_MC_REFERENCE_ENABLED","false")=="true":
         with publish_stage("AGENT_MC_REFERENCE"):
             try:
                 from cro_governed_evidence_v18610 import build_reference
