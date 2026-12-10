@@ -9332,25 +9332,25 @@
                     <details class="rounded-lg border border-white/10 p-3 mt-2">
                         <summary class="text-sm text-white cursor-pointer">再平衡研究政策｜核准與版本管理 · 1.8.6.9d–e</summary>
                         <p class="text-xs text-gray-400 mt-2">僅供研究。核准紀錄獨立保存，撤銷亦新增版本，不覆寫帳本；只適用核准後的 NAV。目標變更、過期或限制不符即阻擋。</p>
-                        <p class="text-xs text-gray-300 mt-2" role="status">{{ policyMessage }}</p>
-                        <button type="button" class="terminal-secondary-button mt-2" :disabled="policyBusy" @click="loadPolicyVersion">讀取目前政策及目標</button>
-                        <p class="text-xs mt-2">最新版本：{{ policyVersion?.id ?? '—' }}｜{{ policyVersion?.action==='APPROVE'?'已保存核准（資格待核證）':policyVersion?.action==='REVOKE'?'已撤銷':'未確認' }}｜{{ policyVersion?.created_at ? croDecisionTime(policyVersion.created_at) : '—' }}</p>
-                        <p v-if="policyVersion?.action==='APPROVE'" class="text-xs text-gray-400 mt-1">到期 {{ croDecisionTime(policyVersion.policy.expires_at) }}｜偏離 {{ policyVersion.policy.band_pp }} pp｜成本 {{ policyVersion.policy.cost_bps }} bps｜換手上限 {{ policyVersion.policy.max_one_way_turnover_pct }}%｜緩衝 {{ policyVersion.policy.buffer_floor_pct }}%</p>
-                        <template v-if="policyDraft">
-                            <p class="text-xs text-gray-300 mt-2">目標來源時間 {{ croDecisionTime(policyDraft.target.target_source_generated_at) }}｜目標現金 {{ policyDraft.target.cash_target_weight_pct }}%｜已保存流動性下限 {{ policyDraft.floor ?? '未確認' }}%</p>
-                            <div class="overflow-x-auto mt-2"><table class="w-full text-xs"><thead><tr><th>目標標的</th><th>占 NAV 權重 %</th></tr></thead><tbody><tr v-for="(w,t) in policyDraft.target.target_weights_pct" :key="t"><td>{{ t }}</td><td>{{ w }}</td></tr></tbody></table></div>
+                        <p class="text-xs text-gray-300 mt-2" role="status">{{ rbPolicyMessage }}</p>
+                        <button type="button" class="terminal-secondary-button mt-2" :disabled="rbPolicyBusy" @click="rbLoadPolicyVersion">讀取目前政策及目標</button>
+                        <p class="text-xs mt-2">最新版本：{{ rbPolicyVersion?.id ?? '—' }}｜{{ rbPolicyVersion?.action==='APPROVE'?'已保存核准（資格待核證）':rbPolicyVersion?.action==='REVOKE'?'已撤銷':'未確認' }}｜{{ rbPolicyVersion?.created_at ? croDecisionTime(rbPolicyVersion.created_at) : '—' }}</p>
+                        <p v-if="rbPolicyVersion?.action==='APPROVE'" class="text-xs text-gray-400 mt-1">到期 {{ croDecisionTime(rbPolicyVersion.policy.expires_at) }}｜偏離 {{ rbPolicyVersion.policy.band_pp }} pp｜成本 {{ rbPolicyVersion.policy.cost_bps }} bps｜換手上限 {{ rbPolicyVersion.policy.max_one_way_turnover_pct }}%｜緩衝 {{ rbPolicyVersion.policy.buffer_floor_pct }}%</p>
+                        <template v-if="rbPolicyDraft">
+                            <p class="text-xs text-gray-300 mt-2">目標來源時間 {{ croDecisionTime(rbPolicyDraft.target.target_source_generated_at) }}｜目標現金 {{ rbPolicyDraft.target.cash_target_weight_pct }}%｜已保存流動性下限 {{ rbPolicyDraft.floor ?? '未確認' }}%</p>
+                            <div class="overflow-x-auto mt-2"><table class="w-full text-xs"><thead><tr><th>目標標的</th><th>占 NAV 權重 %</th></tr></thead><tbody><tr v-for="(w,t) in rbPolicyDraft.target.target_weights_pct" :key="t"><td>{{ t }}</td><td>{{ w }}</td></tr></tbody></table></div>
                             <div class="grid grid-cols-1 md:grid-cols-3 gap-2 mt-2">
-                                <label class="text-xs">偏離門檻 pp（0.5–10）<input class="w-full rounded border border-white/20 bg-black/20 p-2" type="text" inputmode="decimal" v-model="policyFields.band"></label>
-                                <label class="text-xs">單邊成本 bps（需與 Workflow 一致）<input class="w-full rounded border border-white/20 bg-black/20 p-2" type="text" inputmode="numeric" v-model="policyFields.cost"></label>
-                                <label class="text-xs">單向換手上限 %<input class="w-full rounded border border-white/20 bg-black/20 p-2" type="text" inputmode="decimal" v-model="policyFields.turnover"></label>
-                                <label class="text-xs">流動性下限 %（需與已保存值相同）<input class="w-full rounded border border-white/20 bg-black/20 p-2" type="text" inputmode="decimal" v-model="policyFields.floor"></label>
-                                <label class="text-xs">有效期限（本機時間）<input class="w-full rounded border border-white/20 bg-black/20 p-2" type="datetime-local" v-model="policyFields.expires"></label>
-                                <label class="text-xs">加碼限制<select class="w-full rounded border border-white/20 bg-black/20 p-2" v-model="policyFields.addMode"><option value="">請選擇</option><option value="ALLOW">允許（仍受流動性限制）</option><option value="BLOCK">禁止加碼</option></select></label>
+                                <label class="text-xs">偏離門檻 pp（0.5–10）<input class="w-full rounded border border-white/20 bg-black/20 p-2" type="text" inputmode="decimal" v-model="rbPolicyFields.band"></label>
+                                <label class="text-xs">單邊成本 bps（需與 Workflow 一致）<input class="w-full rounded border border-white/20 bg-black/20 p-2" type="text" inputmode="numeric" v-model="rbPolicyFields.cost"></label>
+                                <label class="text-xs">單向換手上限 %<input class="w-full rounded border border-white/20 bg-black/20 p-2" type="text" inputmode="decimal" v-model="rbPolicyFields.turnover"></label>
+                                <label class="text-xs">流動性下限 %（需與已保存值相同）<input class="w-full rounded border border-white/20 bg-black/20 p-2" type="text" inputmode="decimal" v-model="rbPolicyFields.floor"></label>
+                                <label class="text-xs">有效期限（本機時間）<input class="w-full rounded border border-white/20 bg-black/20 p-2" type="datetime-local" v-model="rbPolicyFields.expires"></label>
+                                <label class="text-xs">加碼限制<select class="w-full rounded border border-white/20 bg-black/20 p-2" v-model="rbPolicyFields.addMode"><option value="">請選擇</option><option value="ALLOW">允許（仍受流動性限制）</option><option value="BLOCK">禁止加碼</option></select></label>
                             </div>
                             <p class="text-xs text-gray-400 mt-1">硬緩衝標的 BOXX、SHY；無預填成本或換手政策，需自行核准。</p>
                         </template>
-                        <label class="flex items-center gap-2 text-xs mt-2"><input type="checkbox" v-model="policyConfirm">我確認新增核准／撤銷版本，只供研究、不代表交易許可。</label>
-                        <div class="flex flex-wrap gap-2 mt-2"><button type="button" class="terminal-secondary-button" :disabled="policyBusy||!policyConfirm||!policyDraft" @click="appendPolicyVersion('APPROVE')">核准新版本</button><button type="button" class="terminal-secondary-button" :disabled="policyBusy||!policyConfirm||policyVersion?.action!=='APPROVE'" @click="appendPolicyVersion('REVOKE')">撤銷政策</button></div>
+                        <label class="flex items-center gap-2 text-xs mt-2"><input type="checkbox" v-model="rbPolicyConfirm">我確認新增核准／撤銷版本，只供研究、不代表交易許可。</label>
+                        <div class="flex flex-wrap gap-2 mt-2"><button type="button" class="terminal-secondary-button" :disabled="rbPolicyBusy||!rbPolicyConfirm||!rbPolicyDraft" @click="rbAppendPolicyVersion('APPROVE')">核准新版本</button><button type="button" class="terminal-secondary-button" :disabled="rbPolicyBusy||!rbPolicyConfirm||rbPolicyVersion?.action!=='APPROVE'" @click="rbAppendPolicyVersion('REVOKE')">撤銷政策</button></div>
                     </details>
                     <div v-if="autonomousHealth?.health?.policy_mc_candidates" class="rounded-lg border border-white/10 p-3 mt-2">
                         <h5 class="text-sm font-semibold text-white">政策與 MC 來源預檢 · 1.8.6.9d–e／1.8.6.10d–g</h5>
