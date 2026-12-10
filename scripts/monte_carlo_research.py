@@ -160,7 +160,7 @@ def risk_metrics(terminal, drawdown):
 
 def simulate(dates, returns, weights, as_of, *, models=MODELS, horizon=13,
              n_sims=20000, seed=42, shrink=.2, df=5., block=4, jump_specs=None,
-             minimum=MIN_WEEKS, benchmark_cache=None, persistence_cap=.995):
+             minimum=MIN_WEEKS, benchmark_cache=None, persistence_cap=.995, audit_sink=None):
     if (not isinstance(horizon,int) or not 1 <= horizon <= 52
             or not isinstance(n_sims,int) or not 1000 <= n_sims <= 100000
             or not isinstance(seed,int) or seed < 0
@@ -224,6 +224,7 @@ def simulate(dates, returns, weights, as_of, *, models=MODELS, horizon=13,
                     raise ValueError("INVALID_JUMP_POLICY")
                 lam,mean,std=j.T
                 lam=lam/52
+            trace=[]
             for h in range(horizon):
                 if name=="FHS_EWMA_BLOCK":
                     if h%block==0:
@@ -250,6 +251,8 @@ def simulate(dates, returns, weights, as_of, *, models=MODELS, horizon=13,
                     if name=="JUMP_STRESS":
                         k=rng.poisson(lam,size=(n_sims,n_assets))
                         shock+=k*mean+np.sqrt(k)*std*rng.normal(size=k.shape)-lam*mean
+                if audit_sink is not None and name in ("NORMAL_SHRINK","STUDENT_T_SHRINK","JUMP_STRESS"):
+                    trace.append(np.asarray(shock[:8],dtype=float).tolist())
                 with np.errstate(over="raise",invalid="raise"):
                     gross=cash+np.exp(mu+shock)@w
                     wealth*=gross
@@ -260,6 +263,8 @@ def simulate(dates, returns, weights, as_of, *, models=MODELS, horizon=13,
                 if v is not None and (not np.isfinite(v).all() or np.any(v<=0)):
                     raise ValueError("INVALID_PATH_VARIANCE")
             output["models"][name]={"status":"RESEARCH_ONLY",**risk_metrics(wealth-1,dd)}
+            if audit_sink is not None and trace:
+                audit_sink(name,{"mu":mu.tolist(),"weights":w.tolist(),"cash":cash,"shocks":trace,"terminal":(wealth[:8]-1).tolist(),"drawdown":dd[:8].tolist()},wealth-1,dd,output["models"][name])
             if name=="JUMP_STRESS":
                 output["models"][name]["jump_policy_annual_log_units"]=j.tolist()
             if benchmark_evidence is not None:
