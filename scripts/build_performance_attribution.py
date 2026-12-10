@@ -988,7 +988,7 @@ def main():
                     "trade_signal_enabled":False,"reason":"PRIVATE_RESEARCH_BUILD_FAILED"}
                 print("MC_PRIVATE_REPORT_BLOCKED",flush=True)
     # Independent manual opt-in; legacy full MC opt-in still builds this lane.
-    if os.getenv("MC_PRIVATE_REPORT_ENABLED","false").lower()=="true" or os.getenv("MC_OPTIMIZER_RESEARCH_ENABLED","false").lower()=="true":
+    if os.getenv("MC_PRIVATE_REPORT_ENABLED","false").lower()=="true" or os.getenv("MC_OPTIMIZER_RESEARCH_ENABLED","false").lower()=="true" or os.getenv("MC_ALLOC_PROSPECTIVE_ENABLED","false").lower()=="true":
         with publish_stage("MC_OPTIMIZER_RESEARCH"):
             try:
                 from mc_optimizer_research import build as build_optimizer_research
