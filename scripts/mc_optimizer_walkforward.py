@@ -29,6 +29,9 @@ def execute(pre,target,cap=opt.CAP,rate=opt.COST):
     Cash trades themselves are not charged. Both legs use the same rate.
     """
     pre=np.asarray(pre,dtype=float);target=np.asarray(target,dtype=float)
+    if (pre.shape!=target.shape or pre.ndim!=1 or not np.isfinite(pre).all() or not np.isfinite(target).all()
+        or np.any(pre<0) or np.any(target<0) or abs(pre.sum()-1)>1e-10 or abs(target.sum()-1)>1e-10
+        or not 0<=cap<=1 or not 0<=rate<=.1):raise ValueError("INVALID_EXECUTION_INPUT")
     def attempt(t):
         fee=0.
         for _ in range(30):
@@ -59,7 +62,11 @@ def execute(pre,target,cap=opt.CAP,rate=opt.COST):
 
 def targets(train,pre,name,initial):
     if name=="BUY_HOLD":return pre.copy()
-    if name=="PERIODIC_REBALANCE":return initial.copy()
+    if name=="PERIODIC_REBALANCE":
+        # Restore initial allocation only as far as grandfathered concentration permits.
+        delta=initial-pre;upper=np.maximum(.2,pre[:-1]);up=delta[:-1]>0
+        fraction=min(1.,float(np.min((upper[up]-pre[:-1][up])/delta[:-1][up]))) if np.any(up) else 1.
+        return pre+max(0.,fraction)*delta
     w=pre[:-1]
     if w.sum()<=1e-12:raise ValueError("NO_RISKY_EXPOSURE")
     b=opt.solve(train,w,walk_forward=True)
@@ -106,7 +113,7 @@ def summarize(rows):
 def replay(dates,r,w0,train_weeks):
     start=max(train_weeks,len(r)-MAX_TEST)
     lane={"training_weeks":train_weeks,"planned_weeks":max(0,len(r)-start),
-          "status":"INSUFFICIENT_HISTORY","rows":[],"strategies":{},"failure":None}
+          "status":"INSUFFICIENT_HISTORY","completed_weeks":0,"rows":[],"strategies":{},"failure":None}
     if start>=len(r):return lane
     initial=full_weights(w0)
     states={n:{"weights":initial.copy(),"nav":1.,"rows":[]} for n in NAMES}
@@ -145,7 +152,8 @@ def replay(dates,r,w0,train_weeks):
                     "DESCRIPTIVE_ONLY" if n>=MIN_DESCRIPTIVE else "INSUFFICIENT_SCORE_SAMPLE")
     lane["test_start"]=dates[start];lane["test_end"]=lane["rows"][-1]["date"] if n else None
     for name,st in states.items():
-        lane["strategies"][name]={"metrics":summarize(st["rows"]),"weeks":st["rows"]}
+        lane["strategies"][name]={"metrics":summarize(st["rows"]),
+            "weeks":[{k:v for k,v in row.items() if k not in ("pre_weights","target_weights","end_weights") or row["rebalance"]} for row in st["rows"]]}
     if n:
         bh=lane["strategies"]["BUY_HOLD"]["metrics"];rb=lane["strategies"]["PERIODIC_REBALANCE"]["metrics"]
         for s in lane["strategies"].values():
@@ -162,8 +170,11 @@ def build_walkforward(dates,r,w0,ids):
         any(date.fromisoformat(b)-date.fromisoformat(a)!=timedelta(days=7) for a,b in zip(dates,dates[1:]))):
         raise ValueError("INVALID_WALKFORWARD_PANEL")
     full_weights(w0)
-    return {"status":"DESCRIPTIVE_ONLY","basis":"CURRENT_COHORT_AND_INITIAL_WEIGHTS_RETROSPECTIVE_NOT_PIT",
+    lanes=[replay(dates,r,w0,k) for k in TRAIN_WINDOWS]
+    status=("PARTIAL_RESEARCH" if any(l["failure"] for l in lanes) else
+            "DESCRIPTIVE_ONLY" if any(l["completed_weeks"]>=MIN_DESCRIPTIVE for l in lanes) else "INSUFFICIENT_SCORE_SAMPLE")
+    return {"status":status,"basis":"CURRENT_COHORT_AND_INITIAL_WEIGHTS_RETROSPECTIVE_NOT_PIT",
             "training_windows":list(TRAIN_WINDOWS),"max_test_weeks":MAX_TEST,"common_history_weeks":len(r),
             "rebalance_every_weeks":REBALANCE,"turnover_cap":opt.CAP,"cost_per_side":opt.COST,
             "input_sha256":hashlib.sha256(json.dumps({"dates":dates,"assets":ids,"returns":r.tolist(),"initial":w0.tolist()},sort_keys=True,allow_nan=False).encode()).hexdigest(),
-            "lanes":[replay(dates,r,w0,k) for k in TRAIN_WINDOWS]}
+            "lanes":lanes}
