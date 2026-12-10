@@ -170,7 +170,7 @@ def compute_xray_twd(row: Dict[str, Any], *, anchor=None, price_loader=None) -> 
     ledger = row.get("ledger_data") or []
     stock_meta = row.get("stock_meta") if isinstance(row.get("stock_meta"), dict) else {}
     settings = row.get("settings") if isinstance(row.get("settings"), dict) else {}
-    exchange_rate = float(settings.get("exchangeRate") or 31.5)
+    exchange_rate = 1.0 if anchor is not None else float(settings.get("exchangeRate") or 31.5)
 
     # Anchor mode uses verified valuation marks, never the mutable browser price map.
     held={a["id"]:a for a in anchor["holdings"] if a["value"]>0} if anchor is not None else {}
