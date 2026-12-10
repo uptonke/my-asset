@@ -5,7 +5,7 @@ import math
 import numpy as np
 from scipy.optimize import linprog, minimize
 
-VERSION="MC OPT 2.0.7e"
+VERSION="MC OPT 2.0.8f"
 TRAIN=104
 SHORT_TRAIN=52
 CAP=.10
@@ -146,6 +146,15 @@ def build(parent,detail):
         except Exception:
             out["walkforward"]={"status":"BLOCKED","reason":"WALKFORWARD_UNAVAILABLE"}
         if out["walkforward"]["status"]!="RESEARCH_ONLY":out["status"]="PARTIAL_RESEARCH"
+        from mc_optimizer_governance import source_binding, historical, governance
+        try:
+            out["source_binding"]=source_binding(parent,panel,out,all_dates,all_r,w,ids)
+            out["risk_matched"]=historical(all_dates,all_r,w,out["walkforward"])
+        except Exception:
+            out["source_binding"]={"status":"BLOCKED","reason":"SOURCE_OR_MATCH_UNAVAILABLE"}
+            out["risk_matched"]={"status":"BLOCKED","reason":"SOURCE_OR_MATCH_UNAVAILABLE"}
+        out["governance"]=governance(out)
+
     except ValueError as exc:
         out["reason"]=str(exc) if str(exc) in ("INSUFFICIENT_FULL_COHORT_HISTORY","INVALID_COMMON_SAMPLE","INVALID_CURRENT_WEIGHTS","NONPOSITIVE_ASSET_VARIANCE","INVALID_COVARIANCE") else "INPUT_OR_SOLVER_UNAVAILABLE"
     except Exception:
