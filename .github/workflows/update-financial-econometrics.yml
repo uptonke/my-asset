@@ -1,0 +1,15 @@
+name: Update Financial Econometrics
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  research:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/update-private-performance-attribution.yml
+    with:
+      mode: ECON
+    secrets:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
