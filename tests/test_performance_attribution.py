@@ -544,6 +544,71 @@ class ChunkedReportStorageTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):finalize_chunked_report(client,"portfolio_db",1,row,summary)
         self.assertEqual(client.rpc.call_count,2)
 
+class SealedPublishTests(unittest.TestCase):
+    def test_retry_only_same_cas_and_exact_recovery(self):
+        from unittest.mock import MagicMock,patch
+        from types import SimpleNamespace
+        from build_performance_attribution import finalize_sealed_report
+        class APIError(Exception):
+            code="520"
+        row={"ledger_data":[],"history_data":[],"performance_attribution":{"generated_at":"old","financial_econometrics":{"report_id":"old-id"}}}
+        summary={"generated_at":"new","financial_econometrics":{"report_id":"new-id"}}
+        client=MagicMock()
+        client.rpc.return_value.execute.side_effect=[APIError(),SimpleNamespace(data=True)]
+        with patch("build_performance_attribution.fetch_parent_text",return_value=json.dumps(row["performance_attribution"])),patch("build_performance_attribution.time.sleep"):
+            finalize_sealed_report(client,"portfolio_db",1,row,summary)
+        self.assertEqual(client.rpc.call_count,2)
+        self.assertEqual(client.rpc.call_args_list[0],client.rpc.call_args_list[1])
+        self.assertEqual(client.rpc.call_args.args[0],"finalize_econometrics_report_v135")
+        self.assertEqual(client.rpc.call_args.args[1]["p_previous_generated_at"],"old")
+        client.reset_mock()
+        client.rpc.return_value.execute.side_effect=APIError()
+        with patch("build_performance_attribution.fetch_parent_text",return_value=json.dumps(summary)):
+            finalize_sealed_report(client,"portfolio_db",1,row,summary)
+        self.assertEqual(client.rpc.call_count,1)
+        client.reset_mock()
+        with patch("build_performance_attribution.fetch_parent_text",return_value='{"generated_at":"intervening"}'):
+            with self.assertRaises(APIError):finalize_sealed_report(client,"portfolio_db",1,row,summary)
+        self.assertEqual(client.rpc.call_count,1)
+        client.reset_mock()
+        with patch("build_performance_attribution.fetch_parent_text",return_value=json.dumps(row["performance_attribution"])),patch("build_performance_attribution.time.sleep"):
+            with self.assertRaises(APIError):finalize_sealed_report(client,"portfolio_db",1,row,summary)
+        self.assertEqual(client.rpc.call_count,2)
+
+    def test_nontransient_or_cas_false_does_not_retry(self):
+        from unittest.mock import MagicMock,patch
+        from types import SimpleNamespace
+        from build_performance_attribution import finalize_sealed_report
+        class APIError(Exception):
+            code="22023"
+        row={"ledger_data":[],"history_data":[],"performance_attribution":{"generated_at":"old"}}
+        summary={"generated_at":"new","financial_econometrics":{"report_id":"new-id"}}
+        client=MagicMock()
+        client.rpc.return_value.execute.side_effect=APIError()
+        with patch("build_performance_attribution.fetch_parent_text",return_value='{"generated_at":"old"}'):
+            with self.assertRaises(APIError):finalize_sealed_report(client,"portfolio_db",1,row,summary)
+        self.assertEqual(client.rpc.call_count,1)
+        client.reset_mock()
+        client.rpc.return_value.execute.side_effect=None
+        client.rpc.return_value.execute.return_value=SimpleNamespace(data=False)
+        with self.assertRaises(RuntimeError):finalize_sealed_report(client,"portfolio_db",1,row,summary)
+        self.assertEqual(client.rpc.call_count,1)
+
+    def test_seal_idempotent_retry(self):
+        from unittest.mock import MagicMock,patch
+        from types import SimpleNamespace
+        from build_performance_attribution import seal_chunked_report
+        class APIError(Exception):
+            code="520"
+        client=MagicMock()
+        client.rpc.return_value.execute.side_effect=[APIError(),SimpleNamespace(data=True)]
+        with patch("build_performance_attribution.time.sleep"):
+            seal_chunked_report(client,1,{"financial_econometrics":{"report_id":"id"}})
+        self.assertEqual(client.rpc.call_count,2)
+        self.assertEqual(client.rpc.call_args_list[0],client.rpc.call_args_list[1])
+        self.assertEqual(client.rpc.call_args.args[0],"seal_econometrics_report_v135")
+
+
 class NavChangeTests(unittest.TestCase):
     def setUp(self):
         self.a,self.b,self.c=pd.to_datetime(["2026-11-07","2026-11-28","2026-12-05"])
