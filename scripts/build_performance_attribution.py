@@ -642,12 +642,14 @@ def safe_failure(stage, exc):
 @contextmanager
 def publish_stage(name):
     print("PERFORMANCE_ATTRIBUTION_STAGE",name,flush=True)
+    started=time.monotonic()
     try:
         yield
     except Exception as exc:
         safe_failure(name,exc)
         raise
     print("PERFORMANCE_ATTRIBUTION_STAGE_OK",name,flush=True)
+    print("PERFORMANCE_ATTRIBUTION_STAGE_SECONDS",name,round(time.monotonic()-started,3),flush=True)
 
 def _exact_json_loads(text):
     """Decode JSON number tokens as exact decimals, not binary floats."""
@@ -799,6 +801,60 @@ def finalize_chunked_report(client,table,row_id,row,summary):
         print("PERFORMANCE_ATTRIBUTION_CAS_REFUSED",flush=True)
         raise RuntimeError("Publish refused: source or previous report changed")
 
+def transient_publish_error(exc):
+    """Known gateway/transport errors only; do not log response body or data."""
+    code=str(getattr(exc,"code","") or "")
+    if code in ("408","429","500","502","503","504","520","522","524","57014","PGRST000","PGRST001","PGRST002","PGRST003"):
+        return True
+    return type(exc).__name__ in ("ReadTimeout","ConnectTimeout","ConnectError","ReadError","RemoteProtocolError") or (
+        type(exc).__name__=="APIError" and code in ("","None","-"))
+
+
+def seal_chunked_report(client,row_id,summary):
+    args={"p_row_id":row_id,"p_manifest":summary["financial_econometrics"]}
+    try:
+        result=client.rpc("seal_econometrics_report_v135",args).execute().data
+    except Exception as exc:
+        safe_failure("SEAL_AMBIGUOUS",exc)
+        if not transient_publish_error(exc):raise
+        time.sleep(2)
+        result=client.rpc("seal_econometrics_report_v135",args).execute().data
+    if result is not True:raise RuntimeError("Seal refused")
+
+
+def finalize_sealed_report(client,table,row_id,row,summary):
+    """Single bounded retry of the same UUID under DB CAS; no stale overwrite."""
+    previous=row.get("performance_attribution")
+    stamp=previous.get("generated_at") if isinstance(previous,dict) else None
+    prev_id=(previous.get("financial_econometrics") or {}).get("report_id") if isinstance(previous,dict) else None
+    args={"p_row_id":row_id,"p_ledger":row["ledger_data"],"p_history":row["history_data"],
+          "p_policy":row.get("attribution_benchmark_policy"),"p_previous_generated_at":stamp,"p_report":summary}
+    for attempt in range(2):
+        try:
+            result=client.rpc("finalize_econometrics_report_v135",args).execute().data
+        except Exception as exc:
+            safe_failure("FINALIZE_V135_AMBIGUOUS",exc)
+            try:
+                raw=fetch_parent_text(client,table,row_id)
+                actual=_exact_json_loads(raw) if isinstance(raw,str) else None
+                if actual is not None and _json_difference(_exact_json_loads(json.dumps(summary,allow_nan=False)),actual) is None:
+                    print("PERFORMANCE_ATTRIBUTION_FINALIZE_RECOVERED",flush=True)
+                    return
+                unchanged=(actual is None and previous is None) or (
+                    isinstance(actual,dict) and actual.get("generated_at")==stamp and
+                    (actual.get("financial_econometrics") or {}).get("report_id")==prev_id)
+            except Exception:
+                raise exc from None
+            if attempt or not unchanged or not transient_publish_error(exc):raise
+            print("PERFORMANCE_ATTRIBUTION_FINALIZE_RETRY_SAME_CAS",flush=True)
+            time.sleep(2)
+            continue
+        if result is not True:
+            print("PERFORMANCE_ATTRIBUTION_CAS_REFUSED",flush=True)
+            raise RuntimeError("Publish refused: source or previous report changed")
+        return
+
+
 def readback_chunks(client,row_id,report_id,parts,detail):
     actual=[]
     for i,expected in enumerate(parts):
@@ -931,8 +987,8 @@ def main():
                     "research_only":True,"execution_permission":False,
                     "trade_signal_enabled":False,"reason":"PRIVATE_RESEARCH_BUILD_FAILED"}
                 print("MC_PRIVATE_REPORT_BLOCKED",flush=True)
-    # Separate research-only allocator. Never feeds the legacy browser optimizer or CRO.
-    if os.getenv("MC_PRIVATE_REPORT_ENABLED","false").lower()=="true":
+    # Independent manual opt-in; legacy full MC opt-in still builds this lane.
+    if os.getenv("MC_PRIVATE_REPORT_ENABLED","false").lower()=="true" or os.getenv("MC_OPTIMIZER_RESEARCH_ENABLED","false").lower()=="true":
         with publish_stage("MC_OPTIMIZER_RESEARCH"):
             try:
                 from mc_optimizer_research import build as build_optimizer_research
@@ -971,8 +1027,13 @@ def main():
     row_id=int(q.PORTFOLIO_ROW_ID)
     with publish_stage("STAGE_DETAIL_CHUNKS"):
         stage_detail_chunks(client,row_id,report_id,parts)
+    sealed=os.getenv("PUB_V135_ENABLED","false").lower()=="true"
+    if sealed:
+        with publish_stage("SEAL_DETAIL"):
+            seal_chunked_report(client,row_id,summary)
     with publish_stage("PUBLISH_RPC"):
-        finalize_chunked_report(client,q.SUPABASE_TABLE,row_id,row,summary)
+        if sealed:finalize_sealed_report(client,q.SUPABASE_TABLE,row_id,row,summary)
+        else:finalize_chunked_report(client,q.SUPABASE_TABLE,row_id,row,summary)
     with publish_stage("READBACK_VERIFY"):
         verify_report_readback(summary,fetch_parent_text(client,q.SUPABASE_TABLE,row_id))
     with publish_stage("DETAIL_READBACK_VERIFY"):
@@ -987,6 +1048,9 @@ def main():
             print("PERFORMANCE_ATTRIBUTION_EXPIRED_CHUNKS_REMOVED",removed,flush=True)
     except Exception as exc:
         safe_failure("CHUNK_CLEANUP",exc)
+    if sealed:
+        try:client.rpc("cleanup_econometrics_seals_v135",{"p_row_id":row_id}).execute()
+        except Exception as exc:safe_failure("SEAL_CLEANUP",exc)
     if runtime is not None:
         if econ.get("status")=="RESEARCH_ONLY":commit_reuse(runtime)
         else:
