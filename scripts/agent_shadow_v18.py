@@ -99,13 +99,12 @@ def build_context(row,now,*,dry_run=False):
     if result.get("contract")!="CRO_EVIDENCE_SELECTION_V120" or not result.get("rows") or not result.get("rule_focus_ids"):raise ValueError("CRO_CONTEXT_INVALID")
     if result["coverage"].get("COMMON_WEEKLY_ALPHA")!="ELIGIBLE":
         bound["diagnostics"]["COMMON_WEEKLY_ALPHA"]=[result.get("provenance",{}).get("alpha_cache","SAMPLE_MISMATCH_OR_UNAVAILABLE")]
-    # Candidate diagnostics never become formal ranking facts or paid-inference inputs.
-    policy_mc_candidates={}
-    if dry_run:
-        from cro_policy_mc_binding_v1869 import diagnose
-        policy_mc_candidates=diagnose(row,anchor,str(latest),datetime.now(timezone.utc),run_mc=True)
+    # Revalidate private sources on eligible scheduled live runs as well as manual dry runs.
+    # No candidate becomes a formal ranking fact until the promotion gates are implemented and accepted.
+    from cro_governed_evidence_v18610 import governed_check
+    policy_mc_candidates=governed_check(row,anchor,str(latest),datetime.now(timezone.utc))
     # Capital sleeve diagnostics are not mislabeled as look-through FX exposure.
-    return {"version":"VERIFIED_NAV_CRO_CONTEXT_V3","nav_date":str(latest),"capture_at":anchor["captured_at"],"verified_contiguous_weeks":len(dates)-1,"assets":assets,"capital_diagnostics":{"usd_capital_weight_pct":sum(a["baseline_bps"] for a in assets if a["currency"]=="USD")/100,"max_sleeve_pct":max(a["baseline_bps"] for a in assets)/100},"source_manifest_sha256":digest({"history":full_history,"ledger":full_ledger}),"alpha_cache_sha256":digest(cache) if result["coverage"]["COMMON_WEEKLY_ALPHA"]=="ELIGIBLE" else None,"research_only":True,"execution_permission":False,"source_diagnostics":bound.get("diagnostics",{}),"nav_break":nav_break,"source_mode":source_mode,"eligible_evidence_count":len(result["rows"]),**({"policy_mc_candidates":policy_mc_candidates} if dry_run else {}),**result}
+    return {"version":"VERIFIED_NAV_CRO_CONTEXT_V3","nav_date":str(latest),"capture_at":anchor["captured_at"],"verified_contiguous_weeks":len(dates)-1,"assets":assets,"capital_diagnostics":{"usd_capital_weight_pct":sum(a["baseline_bps"] for a in assets if a["currency"]=="USD")/100,"max_sleeve_pct":max(a["baseline_bps"] for a in assets)/100},"source_manifest_sha256":digest({"history":full_history,"ledger":full_ledger}),"alpha_cache_sha256":digest(cache) if result["coverage"]["COMMON_WEEKLY_ALPHA"]=="ELIGIBLE" else None,"research_only":True,"execution_permission":False,"source_diagnostics":bound.get("diagnostics",{}),"nav_break":nav_break,"source_mode":source_mode,"eligible_evidence_count":len(result["rows"]),"policy_mc_candidates":policy_mc_candidates,**result}
 
 def config():
     owner=str(UUID(os.environ["CRO_COUNTERFACTUAL_OWNER_UID"]))
