@@ -88,7 +88,7 @@ def shadow_evidence(parent,detail,nav_date):
     from monte_carlo_history import select_history
     from monte_carlo_acceptance import panel_inputs
     o=parent.get("mc_optimizer_research") or {}
-    if (o.get("version") not in (VERSION,opt.VERSION) or o.get("research_only") is not True or
+    if (o.get("version") not in (VERSION,"MC OPT 2.0.9e",opt.VERSION) or o.get("research_only") is not True or
         any(o.get(k) is not False for k in ("execution_permission","trade_signal_enabled","optimizer_permission")) or
         o.get("as_of")!=nav_date):
         raise ValueError("OPTIMIZER_SOURCE_UNAVAILABLE_OR_STALE")
