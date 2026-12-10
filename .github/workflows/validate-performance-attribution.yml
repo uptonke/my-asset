@@ -3,6 +3,14 @@ on:
   push:
     paths:
       - 'scripts/build_performance_attribution.py'
+      - 'scripts/performance_ops_v108.py'
+      - 'tests/test_performance_ops_v108.py'
+      - '.github/workflows/update-private-performance-attribution.yml'
+      - '.github/workflows/update-financial-econometrics.yml'
+      - '.github/workflows/update-monte-carlo-research.yml'
+      - '.github/workflows/update-mc-optimizer-research.yml'
+      - '.github/workflows/update-all-private-research.yml'
+      - '.github/workflows/research-performance-diagnostics.yml'
       - 'scripts/performance_data_quality.py'
       - 'scripts/performance_market_data.py'
       - 'scripts/performance_rolling_factor.py'
@@ -116,6 +124,14 @@ on:
       - 'tests/test_management_dashboard_v46.py'
       - '.github/workflows/validate-performance-attribution.yml'
       - 'scripts/build_performance_attribution.py'
+      - 'scripts/performance_ops_v108.py'
+      - 'tests/test_performance_ops_v108.py'
+      - '.github/workflows/update-private-performance-attribution.yml'
+      - '.github/workflows/update-financial-econometrics.yml'
+      - '.github/workflows/update-monte-carlo-research.yml'
+      - '.github/workflows/update-mc-optimizer-research.yml'
+      - '.github/workflows/update-all-private-research.yml'
+      - '.github/workflows/research-performance-diagnostics.yml'
       - 'scripts/performance_data_quality.py'
       - 'scripts/performance_market_data.py'
       - 'scripts/performance_rolling_factor.py'
@@ -192,6 +208,7 @@ jobs:
           python-version: '3.11'
       - run: pip install numpy==2.2.6 pandas==2.3.2 scipy==1.13.1 'statsmodels>=0.14,<0.15' 'arch==8.0.0' 'linearmodels==7.0' 'jsonschema>=4.22,<5' 'beautifulsoup4>=4.12,<5' exchange-calendars==4.13.2 'cryptography>=44,<48' 'requests>=2.31,<3' 'openpyxl>=3.1,<4'
       - run: python -m unittest discover -s tests -p test_performance_attribution.py
+      - run: python -m unittest discover -s tests -p test_performance_ops_v108.py
       - run: python -m unittest discover -s tests -p test_econometrics_v11.py
       - run: python -m unittest discover -s tests -p test_historical_brinson.py
       - run: python -m unittest discover -s tests -p test_coverage_v23.py

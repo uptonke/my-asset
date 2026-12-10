@@ -1,0 +1,40 @@
+name: Research Performance Diagnostics
+on:
+  workflow_dispatch:
+    inputs:
+      profile_mode:
+        description: Profiling depth
+        type: choice
+        options: [PROFILE, DEEP_PROFILE]
+        default: PROFILE
+      workers:
+        description: Parallel workers
+        type: choice
+        options: ['1', '2', '4']
+        default: '2'
+      cache:
+        description: Reuse exact successful fits
+        type: choice
+        options: ['true', 'false']
+        default: 'true'
+      incremental:
+        description: Verified incremental ECON fits
+        type: choice
+        options: ['false', 'true']
+        default: 'false'
+permissions:
+  contents: read
+jobs:
+  research:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/update-private-performance-attribution.yml
+    with:
+      mode: DIAGNOSTICS
+      profile_mode: ${{ inputs.profile_mode }}
+      workers: ${{ inputs.workers }}
+      cache: ${{ inputs.cache }}
+      incremental: ${{ inputs.incremental }}
+    secrets:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

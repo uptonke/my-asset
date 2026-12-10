@@ -78,7 +78,8 @@ def mc_inputs(parent,detail,anchor,nav_date,now):
     values,nav,cash=anchor_values(anchor)
     require(parent.get("nav_as_of")==nav_date,"MC_NAV_DATE_MISMATCH")
     captured=stamp(anchor.get("captured_at"))
-    require(captured<=stamp(parent.get("generated_at"))<=now and stamp(detail["panel"].get("observed_at"))<=now,"MC_SOURCE_TIME_INVALID")
+    from performance_ops_v108 import base_stamp
+    require(captured<=stamp(base_stamp(parent))<=now and stamp(detail["panel"].get("observed_at"))<=now,"MC_SOURCE_TIME_INVALID")
     dates,r,w,holdings,assets,ex=panel_inputs(parent,detail,minimum=SHORT_MIN_WEEKS)
     require(ex.get("basis")=="VALID_AUTOMATED_CAPTURE" and abs(ex["model_nav_twd"]-nav)<=.01,"MC_ANCHOR_VALUE_MISMATCH")
     require(set(values)=={h["ticker"] for h in holdings},"MC_ANCHOR_UNIVERSE_MISMATCH")

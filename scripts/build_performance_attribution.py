@@ -603,7 +603,8 @@ def refresh_reason(row, now=None):
                 or report.get("history_count") != len(nav)
                 or not isinstance(report.get("pnl"), dict) or not report["pnl"]):
             return "source_mismatch"
-        stamp = datetime.fromisoformat(str(report["generated_at"]).replace("Z", "+00:00"))
+        from performance_ops_v108 import base_stamp
+        stamp = datetime.fromisoformat(str(base_stamp(report)).replace("Z", "+00:00"))
         if stamp.tzinfo is None:
             return "invalid_report_timestamp"
         age = (now - stamp).total_seconds()
@@ -899,7 +900,14 @@ def main():
     with publish_stage("CONNECT_AND_FETCH"):
         client=q.connect_supabase()
         row=q.fetch_portfolio_row(client)
-    if os.getenv("ATTRIBUTION_IF_STALE", "false").lower() == "true":
+    from performance_ops_v108 import MODES, reuse_report, annotate, base_stamp
+    mode=os.getenv("OPS_MODE","LEGACY")
+    if mode not in MODES:raise ValueError("OPS_MODE_INVALID")
+    reuse=mode in ("MC","MC_OPT")
+    if reuse and os.getenv("PUB_V135_ENABLED","false").lower()!="true":
+        print("OPS_REUSE_REQUIRES_SEALED_PUBLISH",flush=True)
+        raise RuntimeError("OPS_REUSE_REQUIRES_SEALED_PUBLISH")
+    if not reuse and os.getenv("ATTRIBUTION_IF_STALE", "false").lower() == "true":
         reason = refresh_reason(row)
         if reason is None:
             print("PERFORMANCE_ATTRIBUTION_SKIPPED current report is fresh")
@@ -907,14 +915,33 @@ def main():
         print("PERFORMANCE_ATTRIBUTION_REFRESH", reason)
     from econometrics_runtime import CURRENT,timed,commit_reuse,abandon_current_reuse
     runtime=CURRENT.get()
-    if runtime is not None and runtime.incremental:
-        runtime.prior=timed("private.prior_read",read_prior_econometrics,client,row,int(q.PORTFOLIO_ROW_ID))
-    with publish_stage("BUILD_REPORT"):
-        report=timed("private.build_report",build,row)
+    if reuse:
+        with publish_stage("OPS_REUSE_VERIFIED_ECON"):
+            try:
+                detail=read_prior_econometrics(client,row,int(q.PORTFOLIO_ROW_ID))
+                report=reuse_report(row,detail,ENGINE_VERSION,refresh_reason)
+                report["generated_at"]=base_stamp(report)
+                from econometrics_report import validate_report
+                validate_report(detail)
+            except Exception:
+                print("OPS_REUSE_BLOCKED_RUN_BASE_UPDATE_FIRST",flush=True)
+                raise RuntimeError("OPS_REUSE_BLOCKED") from None
+    else:
+        if runtime is not None and runtime.incremental:
+            runtime.prior=timed("private.prior_read",read_prior_econometrics,client,row,int(q.PORTFOLIO_ROW_ID))
+        with publish_stage("BUILD_REPORT"):
+            report=timed("private.build_report",build,row)
+    if mode=="DIAGNOSTICS":
+        if report.get("financial_econometrics",{}).get("status")!="RESEARCH_ONLY":
+            print("OPS_DIAGNOSTICS_ECON_BLOCKED_NO_PUBLICATION",flush=True)
+            raise RuntimeError("OPS_DIAGNOSTICS_ECON_BLOCKED")
+        print("OPS_DIAGNOSTICS_COMPLETE_NO_PUBLICATION",flush=True)
+        return
+    updated=set()
     # Archive is optional; installation of the private service-only RPC
     # explicitly activates it. Failure never blocks the existing report.
     econ=report.get("financial_econometrics",{})
-    if econ.get("status")=="RESEARCH_ONLY":
+    if not reuse and econ.get("status")=="RESEARCH_ONLY":
         from econometrics_vintage_archive import archive_status
         from econometrics_pit_audit import read_audit
         from econometrics_report import validate_report
@@ -944,7 +971,7 @@ def main():
         with publish_stage("VALIDATE_ECONOMETRICS"):
             timed("private.final_validation",validate_report,econ)
     # Optional independent weekly archive, without expensive retrospective reruns.
-    if os.getenv("MC_PROSPECTIVE_ENABLED","false").lower()=="true" or os.getenv("MC_PRIVATE_REPORT_ENABLED","false").lower()=="true":
+    if not reuse and (os.getenv("MC_PROSPECTIVE_ENABLED","false").lower()=="true" or os.getenv("MC_PRIVATE_REPORT_ENABLED","false").lower()=="true"):
         from contextlib import redirect_stdout,redirect_stderr
         with publish_stage("MC_PROSPECTIVE_ARCHIVE"):
             try:
@@ -958,7 +985,7 @@ def main():
                     "archived_weeks":0,"first_origin":None,"last_origin":None,"scores":[]}
     # Independent forward-only DCC archive; the cheap weekly collection does not
     # require opt-in retrospective simulations and never publishes raw archive rows.
-    if os.getenv("MC_DCC_PROSPECTIVE_ENABLED","false").lower()=="true" or os.getenv("MC_PRIVATE_REPORT_ENABLED","false").lower()=="true":
+    if not reuse and (os.getenv("MC_DCC_PROSPECTIVE_ENABLED","false").lower()=="true" or os.getenv("MC_PRIVATE_REPORT_ENABLED","false").lower()=="true"):
         from contextlib import redirect_stdout,redirect_stderr
         with publish_stage("MC_DCC_PROSPECTIVE_ARCHIVE"):
             try:
@@ -973,7 +1000,8 @@ def main():
     # Research-only Monte Carlo is derived from this exact report before the
     # existing atomic parent/chunk publication; never logs holdings or metrics.
     # A Monte Carlo failure must not block unrelated private attribution.
-    if os.getenv("MC_PRIVATE_REPORT_ENABLED","false").lower()=="true":
+    if mode in ("MC","ALL") or (mode=="LEGACY" and os.getenv("MC_PRIVATE_REPORT_ENABLED","false").lower()=="true"):
+        updated.add("monte_carlo_research")
         from contextlib import redirect_stdout,redirect_stderr
         with publish_stage("MONTE_CARLO_RESEARCH"):
             try:
@@ -988,7 +1016,8 @@ def main():
                     "trade_signal_enabled":False,"reason":"PRIVATE_RESEARCH_BUILD_FAILED"}
                 print("MC_PRIVATE_REPORT_BLOCKED",flush=True)
     # Independent manual opt-in; legacy full MC opt-in still builds this lane.
-    if os.getenv("MC_PRIVATE_REPORT_ENABLED","false").lower()=="true" or os.getenv("MC_OPTIMIZER_RESEARCH_ENABLED","false").lower()=="true" or os.getenv("MC_ALLOC_PROSPECTIVE_ENABLED","false").lower()=="true":
+    if mode in ("MC_OPT","ALL") or (mode=="LEGACY" and (os.getenv("MC_PRIVATE_REPORT_ENABLED","false").lower()=="true" or os.getenv("MC_OPTIMIZER_RESEARCH_ENABLED","false").lower()=="true" or os.getenv("MC_ALLOC_PROSPECTIVE_ENABLED","false").lower()=="true")):
+        updated.add("mc_optimizer_research")
         with publish_stage("MC_OPTIMIZER_RESEARCH"):
             try:
                 from mc_optimizer_research import build as build_optimizer_research
@@ -1000,7 +1029,7 @@ def main():
                     "research_only":True,"execution_permission":False,"trade_signal_enabled":False,
                     "optimizer_permission":False,"reason":"PRIVATE_RESEARCH_BUILD_FAILED"}
     # Independent allocation archive; no need to enable expensive retrospective research.
-    if os.getenv("MC_ALLOC_PROSPECTIVE_ENABLED","false").lower()=="true" or "mc_optimizer_research" in report:
+    if not reuse and (os.getenv("MC_ALLOC_PROSPECTIVE_ENABLED","false").lower()=="true" or "mc_optimizer_research" in report):
         with publish_stage("MC_ALLOC_PROSPECTIVE"):
             try:
                 from mc_optimizer_prospective import capture_status
@@ -1015,13 +1044,23 @@ def main():
                 report["mc_optimizer_prospective"]={"version":"MC OPT 2.0.8f","status":"ARCHIVE_FAILED",
                     "research_only":True,"execution_permission":False,"optimizer_permission":False,"trade_signal_enabled":False}
     # Narrow reference for enabled weekly AGENT research, separate from optional full MC report.
-    if os.getenv("AGENT_MC_REFERENCE_ENABLED","false")=="true":
+    if not reuse and os.getenv("AGENT_MC_REFERENCE_ENABLED","false")=="true":
         with publish_stage("AGENT_MC_REFERENCE"):
             try:
                 from cro_governed_evidence_v18610 import build_reference
                 report["agent_mc_reference_v18610"]=clean_json(build_reference(report,econ))
             except Exception:
                 report["agent_mc_reference_v18610"]={"version":"AGENT_MC_REFERENCE_V18610","status":"BLOCKED","research_only":True,"execution_permission":False}
+    if reuse and "mc_optimizer_research" in updated:
+        from mc_optimizer_governance import governance
+        report["mc_optimizer_research"]["governance"]=governance(report["mc_optimizer_research"],report.get("mc_optimizer_prospective"))
+    # For reuse, the original base time remains separately visible and controls freshness.
+    # Never return an old skipped module as if it was calculated on a rebuilt market panel.
+    stamp=datetime.now(timezone.utc).isoformat()
+    annotate(report,row.get("performance_attribution"),mode,reuse=reuse,updated=updated,now=stamp)
+    # A reused base must never inherit the new publication time or revision.
+    report.pop("commit_sha",None)
+    report["generated_at"]=stamp
     with publish_stage("SERIALIZE_REPORT"):
         report_id=str(uuid.uuid4())
         report['report_id']=report_id
@@ -1033,6 +1072,11 @@ def main():
         expected_sha=os.environ.get("GITHUB_SHA","").strip()
         if re.fullmatch(r"[0-9a-fA-F]{40}",commit_sha) and (not expected_sha or expected_sha.lower()==commit_sha.lower()):
             report["commit_sha"]=commit_sha.lower()
+            meta=report["ops_metadata"]
+            old=row.get("performance_attribution") or {}
+            meta["base_commit_sha"]=(old.get("ops_metadata") or {}).get("base_commit_sha",old.get("commit_sha")) if reuse else commit_sha.lower()
+            for key,entry in meta["modules"].items():
+                if entry["state"]=="UPDATED":entry["commit_sha"]=commit_sha.lower()
         summary,detail,parts=prepare_chunked_report(report,report_id)
         for label,obj in (("FULL",report),("SUMMARY",summary),("DETAIL",detail)):
             encoded=json.dumps(obj,allow_nan=False,ensure_ascii=False,separators=(",",":")).encode("utf-8")
@@ -1066,7 +1110,7 @@ def main():
     if sealed:
         try:client.rpc("cleanup_econometrics_seals_v135",{"p_row_id":row_id}).execute()
         except Exception as exc:safe_failure("SEAL_CLEANUP",exc)
-    if runtime is not None:
+    if runtime is not None and not reuse:
         if econ.get("status")=="RESEARCH_ONLY":commit_reuse(runtime)
         else:
             abandon_current_reuse(runtime)

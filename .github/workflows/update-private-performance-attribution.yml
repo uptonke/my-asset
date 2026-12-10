@@ -4,43 +4,26 @@ on:
     # Sunday 08:30 Taipei; opt-in only, before the next equity week.
     - cron: '30 0 * * 0'
   workflow_dispatch:
-    inputs:
-      econometrics_mode:
-        description: Aggregate profiling mode
-        type: choice
-        options: [NORMAL, PROFILE, DEEP_PROFILE]
-        default: NORMAL
-      econometrics_workers:
-        description: Opt-in model precomputation workers
-        type: choice
-        options: ['1', '2', '4']
-        default: '1'
-      econometrics_cache:
-        description: Reuse exact successful fits in memory
-        type: choice
-        options: ['true', 'false']
-        default: 'true'
-      econometrics_incremental:
-        description: Reuse verified matching prior private research results
-        type: choice
-        options: ['false', 'true']
-        default: 'false'
-      monte_carlo_research:
-        description: Build private Monte Carlo research (manual opt-in)
-        type: choice
-        options: ['false', 'true']
-        default: 'false'
-      mc_optimizer_research:
-        description: Build allocation research only (without full MC backtesting)
-        type: choice
-        options: ['false', 'true']
-        default: 'false'
-      monte_carlo_origin_budget:
-        description: Retrospective origins per lane/horizon (larger runs may time out)
-        type: choice
-        options: ['104', '200', '500']
-        default: '104'
   workflow_call:
+    inputs:
+      mode:
+        type: string
+        default: LEGACY
+      profile_mode:
+        type: string
+        default: NORMAL
+      workers:
+        type: string
+        default: '2'
+      cache:
+        type: string
+        default: 'true'
+      incremental:
+        type: string
+        default: 'false'
+      origin_budget:
+        type: string
+        default: '104'
     secrets:
       SUPABASE_URL:
         required: true
@@ -78,6 +61,7 @@ jobs:
           cache-dependency-path: requirements.txt
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests -p test_performance_attribution.py
+      - run: python -m unittest discover -s tests -p test_performance_ops_v108.py
       - run: python -m unittest discover -s tests -p test_econometrics_v11.py
       - run: python -m unittest discover -s tests -p 'test_monte_carlo_*.py'
       - run: python -m unittest discover -s tests -p test_historical_brinson.py
@@ -91,21 +75,22 @@ jobs:
       - run: python -m unittest discover -s tests -p test_lookthrough_oos_v39.py
       - name: Publish private report only
         env:
-          # Manual workflow dispatch always rebuilds. Reusable callers
-          # are scheduled checks, including manually run parent pipelines.
-          ATTRIBUTION_IF_STALE: ${{ github.workflow == 'Update Private Performance Attribution' && 'false' || 'true' }}
-          ECON_PROFILE_MODE: ${{ github.workflow == 'Update Private Performance Attribution' && github.event.inputs.econometrics_mode || 'NORMAL' }}
-          ECON_WORKERS: ${{ github.workflow == 'Update Private Performance Attribution' && github.event.inputs.econometrics_workers || (github.event_name == 'schedule' && github.workflow == 'Update Private Performance Attribution' && '2') || '1' }}
-          ECON_FIT_CACHE: ${{ github.workflow == 'Update Private Performance Attribution' && github.event.inputs.econometrics_cache || 'true' }}
-          ECON_INCREMENTAL: ${{ github.workflow == 'Update Private Performance Attribution' && github.event.inputs.econometrics_incremental || 'false' }}
+          # Explicit wrapper calls rebuild their own lane. Existing automated callers
+          # retain the original refresh-if-stale behavior and prospective switches.
+          OPS_MODE: ${{ inputs.mode || (github.event_name == 'workflow_dispatch' && github.workflow == 'Update Private Performance Attribution' && 'BASE') || 'LEGACY' }}
+          ATTRIBUTION_IF_STALE: ${{ github.workflow == 'Update Private Performance Attribution' && 'false' || (inputs.mode && inputs.mode != 'LEGACY' && 'false') || 'true' }}
+          ECON_PROFILE_MODE: ${{ inputs.profile_mode || 'NORMAL' }}
+          ECON_WORKERS: ${{ inputs.workers || '2' }}
+          ECON_FIT_CACHE: ${{ inputs.cache || 'true' }}
+          ECON_INCREMENTAL: ${{ inputs.incremental || 'false' }}
           AGENT_MC_REFERENCE_ENABLED: ${{ vars.AGENT_SHADOW_ENABLED || 'false' }}
-          MC_PRIVATE_REPORT_ENABLED: ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Update Private Performance Attribution' && github.event.inputs.monte_carlo_research || 'false' }}
-          MC_OPTIMIZER_RESEARCH_ENABLED: ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Update Private Performance Attribution' && github.event.inputs.mc_optimizer_research || 'false' }}
+          MC_PRIVATE_REPORT_ENABLED: ${{ inputs.mode == 'ALL' && 'true' || 'false' }}
+          MC_OPTIMIZER_RESEARCH_ENABLED: ${{ inputs.mode == 'ALL' && 'true' || 'false' }}
           PUB_V135_ENABLED: ${{ vars.PUB_V135_ENABLED || 'false' }}
-          MC_PROSPECTIVE_ENABLED: ${{ github.workflow == 'Update Private Performance Attribution' && vars.MC_PROSPECTIVE_ENABLED || 'false' }}
+          MC_PROSPECTIVE_ENABLED: ${{ (github.workflow == 'Update Private Performance Attribution' || inputs.mode == 'ALL' || inputs.mode == 'ECON') && vars.MC_PROSPECTIVE_ENABLED || 'false' }}
           MC_DCC_PROSPECTIVE_ENABLED: ${{ vars.MC_DCC_PROSPECTIVE_ENABLED || 'false' }}
           MC_ALLOC_PROSPECTIVE_ENABLED: ${{ vars.MC_ALLOC_PROSPECTIVE_ENABLED || 'false' }}
-          MC_ORIGIN_BUDGET: ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Update Private Performance Attribution' && github.event.inputs.monte_carlo_origin_budget || '104' }}
+          MC_ORIGIN_BUDGET: ${{ inputs.origin_budget || '104' }}
           OPENBLAS_NUM_THREADS: '1'
           OMP_NUM_THREADS: '1'
           MKL_NUM_THREADS: '1'
