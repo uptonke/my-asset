@@ -55,7 +55,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   update:
-    if: github.event_name != 'schedule' || vars.ECON_PROSPECTIVE_ENABLED == 'true' || vars.MC_PROSPECTIVE_ENABLED == 'true' || vars.MC_DCC_PROSPECTIVE_ENABLED == 'true' || github.workflow != 'Update Private Performance Attribution'
+    if: github.event_name != 'schedule' || vars.ECON_PROSPECTIVE_ENABLED == 'true' || vars.MC_PROSPECTIVE_ENABLED == 'true' || vars.MC_DCC_PROSPECTIVE_ENABLED == 'true' || vars.MC_ALLOC_PROSPECTIVE_ENABLED == 'true' || github.workflow != 'Update Private Performance Attribution'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -104,6 +104,7 @@ jobs:
           PUB_V135_ENABLED: ${{ vars.PUB_V135_ENABLED || 'false' }}
           MC_PROSPECTIVE_ENABLED: ${{ github.workflow == 'Update Private Performance Attribution' && vars.MC_PROSPECTIVE_ENABLED || 'false' }}
           MC_DCC_PROSPECTIVE_ENABLED: ${{ vars.MC_DCC_PROSPECTIVE_ENABLED || 'false' }}
+          MC_ALLOC_PROSPECTIVE_ENABLED: ${{ vars.MC_ALLOC_PROSPECTIVE_ENABLED || 'false' }}
           MC_ORIGIN_BUDGET: ${{ github.event_name == 'workflow_dispatch' && github.workflow == 'Update Private Performance Attribution' && github.event.inputs.monte_carlo_origin_budget || '104' }}
           OPENBLAS_NUM_THREADS: '1'
           OMP_NUM_THREADS: '1'
