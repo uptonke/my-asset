@@ -5,7 +5,7 @@ import math
 import numpy as np
 from scipy.optimize import linprog, minimize
 
-VERSION="MC OPT 2.0.8f"
+VERSION="MC OPT 2.0.9e"
 TRAIN=104
 SHORT_TRAIN=52
 CAP=.10
@@ -153,6 +153,14 @@ def build(parent,detail):
         except Exception:
             out["source_binding"]={"status":"BLOCKED","reason":"SOURCE_OR_MATCH_UNAVAILABLE"}
             out["risk_matched"]={"status":"BLOCKED","reason":"SOURCE_OR_MATCH_UNAVAILABLE"}
+        try:
+            from mc_optimizer_risk_match import historical as matched_v209
+            if out["source_binding"]["status"]!="MATCHED" or not out["walkforward"].get("lanes"):
+                raise ValueError("SOURCE_OR_WALKFORWARD_UNAVAILABLE")
+            out["risk_matched_v209"]=matched_v209(all_dates,all_r,w,out["walkforward"])
+        except Exception:
+            out["risk_matched_v209"]={"status":"BLOCKED","reason":"RISK_MATCH_DIAGNOSTICS_UNAVAILABLE"}
+            out["status"]="PARTIAL_RESEARCH"
         out["governance"]=governance(out)
 
     except ValueError as exc:
