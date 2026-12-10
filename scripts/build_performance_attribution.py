@@ -932,6 +932,9 @@ def main():
         with publish_stage("BUILD_REPORT"):
             report=timed("private.build_report",build,row)
     if mode=="DIAGNOSTICS":
+        if report.get("financial_econometrics",{}).get("status")!="RESEARCH_ONLY":
+            print("OPS_DIAGNOSTICS_ECON_BLOCKED_NO_PUBLICATION",flush=True)
+            raise RuntimeError("OPS_DIAGNOSTICS_ECON_BLOCKED")
         print("OPS_DIAGNOSTICS_COMPLETE_NO_PUBLICATION",flush=True)
         return
     updated=set()
