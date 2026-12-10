@@ -142,7 +142,7 @@ def _choose_benchmark(weights: Dict[str, float]) -> str:
     return "^TWII" if tw_weight > non_tw_weight else "SPY"
 
 
-def _build_weekly_series(weights: Dict[str, float], benchmark: str) -> Tuple[pd.Series, pd.Series, Dict[str, Any]]:
+def _build_weekly_series(weights: Dict[str, float], benchmark: str, *, price_loader=None) -> Tuple[pd.Series, pd.Series, Dict[str, Any]]:
     prices: Dict[str, pd.Series] = {}
     failures: Dict[str, str] = {}
 
@@ -150,10 +150,11 @@ def _build_weekly_series(weights: Dict[str, float], benchmark: str) -> Tuple[pd.
         if ticker in prices:
             continue
         try:
-            prices[ticker] = _fetch_yahoo_adjusted_close(ticker, days=HISTORY_DAYS)
+            prices[ticker] = price_loader(ticker) if price_loader is not None else _fetch_yahoo_adjusted_close(ticker, days=HISTORY_DAYS)
             time.sleep(0.08)
         except Exception as exc:
             failures[ticker] = f"{type(exc).__name__}: {exc}"
+            if price_loader is not None:raise ValueError("ANCHOR_TAIL_HISTORY_UNAVAILABLE") from None
             print(f"WARN tail price history failed {ticker}: {exc}")
 
     if benchmark not in prices:
@@ -169,7 +170,7 @@ def _build_weekly_series(weights: Dict[str, float], benchmark: str) -> Tuple[pd.
     norm_weights = {ticker: weight / raw_weight_sum for ticker, weight in available_weights.items()}
 
     frame = pd.concat(
-        [prices[t].rename(t) for t in list(available_weights) + [benchmark]],
+        [prices[t].rename(t) for t in dict.fromkeys(list(available_weights) + [benchmark])],
         axis=1,
     ).sort_index()
     weekly_prices = frame.resample("W-FRI").last().dropna(how="all")
@@ -190,7 +191,7 @@ def _build_weekly_series(weights: Dict[str, float], benchmark: str) -> Tuple[pd.
         "available_weight_pct": round(raw_weight_sum * 100.0, 4),
         "missing_price_tickers": sorted(set(weights) - set(available_weights)),
         "price_errors": failures,
-        "return_price_basis": "yahoo_adjusted_close_with_raw_close_fallback",
+        "return_price_basis": "anchor_current_vintage_verified_adjusted_close" if price_loader is not None else "yahoo_adjusted_close_with_raw_close_fallback",
         "cro_market_inputs": market_inputs(prices),
         "sample_start": aligned.index[0].isoformat(),
         "sample_end": aligned.index[-1].isoformat(),
@@ -273,14 +274,14 @@ def _compute_empirical_tail(port: pd.Series, bench: pd.Series, benchmark: str) -
     }
 
 
-def update_tail_meta(row: Dict[str, Any]) -> Dict[str, Any]:
+def update_tail_meta(row: Dict[str, Any], *, price_loader=None) -> Dict[str, Any]:
     chaos_meta = row.get("chaos_meta") if isinstance(row.get("chaos_meta"), dict) else {}
     weights, xray_coverage_pct = _extract_model_weights(chaos_meta)
     if not weights:
         raise RuntimeError("xray_meta.mrc_table has no usable yf_ticker weights")
 
     benchmark = _choose_benchmark(weights)
-    port, bench, diagnostics = _build_weekly_series(weights, benchmark)
+    port, bench, diagnostics = _build_weekly_series(weights, benchmark, price_loader=price_loader)
     empirical = _compute_empirical_tail(port, bench, benchmark)
 
     current_tail = chaos_meta.get("tail_meta") if isinstance(chaos_meta.get("tail_meta"), dict) else {}
