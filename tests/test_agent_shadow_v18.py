@@ -63,4 +63,17 @@ class ReadinessTests(unittest.TestCase):
         self.assertEqual(shadow.failure_code(ValueError("private payload")),"SHADOW_FAILED_UNCLASSIFIED")
         self.assertEqual(shadow.failure_code(shadow.ShadowSkip("WAITING_FOR_NAV")),"SHADOW_FAILED_POST_START_ELIGIBILITY")
 
+class TelemetryTests(unittest.TestCase):
+    def test_safe_classification(self):
+        from agent_research_telemetry_v1861 import classify
+        self.assertEqual(classify("SHADOW",0,"SHADOW_DRY_RUN_PASS ELIGIBLE"),("PASS","SHADOW_DRY_RUN_PASS"))
+        self.assertEqual(classify("SHADOW",0,"SHADOW_WAITING_FOR_NAV"),("WAITING","SHADOW_WAITING_FOR_NAV"))
+        self.assertEqual(classify("TRADE",0,"TRADE_DETECTION_UNCHANGED"),("UNCHANGED","TRADE_DETECTION_UNCHANGED"))
+        self.assertEqual(classify("SHADOW",1,"SHADOW_BLOCKED_ANCHOR_UNVERIFIED: private payload"),("BLOCKED","SHADOW_BLOCKED_ANCHOR_UNVERIFIED"))
+        self.assertEqual(classify("SHADOW",1,"SHADOW_DRY_RUN_PASS"),("FAILED","WORKER_RESULT_UNCONFIRMED"))
+        self.assertEqual(classify("TRADE",0,"SHADOW_DRY_RUN_PASS"),("FAILED","WORKER_RESULT_UNCONFIRMED"))
+    def test_health_allowlist(self):
+        from agent_research_telemetry_v1861 import health_payload
+        r=health_payload({"nav_date":"2026-12-05","verified_contiguous_weeks":3,"coverage":{"XRAY":"RECEIPTED_HOLDINGS_EX_CASH","EVT":"private payload","secret":"private value"},"assets":["secret"]},"SKIPPED_OUTSIDE_WINDOW")
+        self.assertEqual(r,{"nav_date":"2026-12-05","verified_weeks":3,"gate":"SKIPPED_OUTSIDE_WINDOW","coverage":{"XRAY":"RECEIPTED_HOLDINGS_EX_CASH","EVT":"UNRECOGNIZED_STATUS"}})
 if __name__=="__main__":unittest.main()
