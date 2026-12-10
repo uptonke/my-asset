@@ -1,0 +1,59 @@
+name: CRO Trade Decision Research
+on:
+  pull_request:
+    paths: ['scripts/cro_trade*','tests/test_cro_trade*','sql/cro_trade_research_v1856.sql','supabase/functions/agent-gemini-v1805/**','assets/js/cro-trade*','assets/js/src/app.bundle.source.js','index.html','.github/workflows/cro-trade-research-v1856.yml']
+  workflow_run:
+    workflows: [CRO Trade Observation Research]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cro-trade-research-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p 'test_cro_trade*v1856.py'
+      - run: node tests/test_cro_trade_proxy_v1856.mjs
+      - run: node tests/test_cro_gemini_proxy_v1805.mjs
+      - run: node tests/test_cro_trade_research_ui_v1856.mjs
+  research:
+    needs: offline
+    if: github.ref == 'refs/heads/main' && vars.CRO_TRADE_RESEARCH_ENABLED == 'true' && vars.CRO_TRADE_DETECTION_ENABLED == 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_branch == 'main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      CRO_TRADE_RESEARCH_ENABLED: ${{ vars.CRO_TRADE_RESEARCH_ENABLED }}
+      CRO_TRADE_GEMINI_ENABLED: ${{ vars.CRO_TRADE_GEMINI_ENABLED }}
+      CRO_TRADE_GEMINI_MODEL: ${{ vars.CRO_TRADE_GEMINI_MODEL }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      CRO_COUNTERFACTUAL_OWNER_UID: ${{ secrets.CRO_COUNTERFACTUAL_OWNER_UID }}
+      SUPABASE_TABLE: portfolio_db
+      PORTFOLIO_ROW_ID: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: pip install -r requirements.txt
+      - run: python scripts/cro_trade_research_v1856.py
