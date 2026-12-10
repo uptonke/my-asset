@@ -1,7 +1,7 @@
 name: CRO Trade Decision Research
 on:
   pull_request:
-    paths: ['scripts/cro_trade*','tests/test_cro_trade*','sql/cro_trade_research_v1856.sql','supabase/functions/agent-gemini-v1805/**','assets/js/cro-trade*','assets/js/src/app.bundle.source.js','index.html','.github/workflows/cro-trade-research-v1856.yml']
+    paths: ['scripts/agent_gemini_model_v1862.py','tests/test_agent_gemini_model_v1862.py','scripts/cro_trade*','tests/test_cro_trade*','sql/cro_trade_research_v1856.sql','supabase/functions/agent-gemini-v1805/**','assets/js/cro-trade*','assets/js/src/app.bundle.source.js','index.html','.github/workflows/cro-trade-research-v1856.yml']
   workflow_run:
     workflows: [CRO Trade Observation Research]
     types: [completed]
@@ -38,6 +38,7 @@ jobs:
     env:
       CRO_TRADE_RESEARCH_ENABLED: ${{ vars.CRO_TRADE_RESEARCH_ENABLED }}
       CRO_TRADE_GEMINI_ENABLED: ${{ vars.CRO_TRADE_GEMINI_ENABLED }}
+      AGENT_GEMINI_MODEL: ${{ vars.AGENT_GEMINI_MODEL }}
       CRO_TRADE_GEMINI_MODEL: ${{ vars.CRO_TRADE_GEMINI_MODEL }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
