@@ -24,3 +24,21 @@ const a=evaluatePolicyPlan(p.input,researchRebalance(p.input)),b=policyCandidate
 assert.deepEqual(a,b);assert.equal(a.status,'BLOCKED');assert.ok(a.reasons.includes('REBALANCE_TURNOVER_CAP_EXCEEDED'));assert.ok(a.reasons.includes('REBALANCE_BUFFER_FLOOR_BREACH'));
 assert.throws(()=>previewInput(parent,target,{...fields,cost:''},Date.parse('2026-12-10T00:00:00Z')));
 console.log('MC reducer, sampled paths, target age and shared policy preview passed');
+
+const {replayLegacyJump,legacyMetrics,checkLegacyFull,checkLegacyWitness}=await import('../assets/js/cro-jump-witness-v18613.mjs');
+const j={drift:0,sigma:1,steps:Array.from({length:13},()=>({z:Array(8).fill(0),jump:Array(8).fill(0)}))};
+j.steps[0].jump[0]=-2;j.steps[0].z[1]=4;
+const jt=replayLegacyJump(j,8);
+assert.ok(Math.abs(jt[0]+.95)<1e-12);assert.equal(jt[1],3);
+assert.equal(checkLegacyWitness(j,jt),true);
+assert.equal(checkLegacyWitness(j,[0,...jt.slice(1)]),false);
+assert.throws(()=>replayLegacyJump({...j,sigma:NaN},8));
+const jfull={drift:.001,sigma:.02,steps:Array.from({length:13},()=>({z:Array(20000).fill(0),jump:Array(20000).fill(0)}))};
+const all=replayLegacyJump(jfull,20000),jm=legacyMetrics(all);
+assert.equal(checkLegacyFull(jfull,all,jm),true);
+assert.equal(checkLegacyFull(jfull,[all[0]+.001,...all.slice(1)],jm),false);
+assert.equal(checkLegacyFull(jfull,all,{...jm,crash:1}),false);
+const key='b'.repeat(64);
+const withJump={...ref,legacy_jump_reference:{input_sha256:key,audit:{version:'LEGACY_JUMP_SAME_SHOCK_V1',simulation_count:20000,input_sha256:key,witness:j,terminal:jt,full_path_match:true}}};
+assert.equal(checkReference(withJump,'2026-12-05').at(-1).pass,true);
+assert.equal(checkReference({...withJump,legacy_jump_reference:{...withJump.legacy_jump_reference,input_sha256:'c'.repeat(64)}},'2026-12-05').at(-1).pass,false);
