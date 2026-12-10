@@ -580,7 +580,11 @@ a.equal(audtCountDelta({...reg,current:{n:null}},'n'),'—');
         for field in ("r?.annualized_vol_pct", "r?.tail?.var95_loss_pct",
                       "r?.tail?.es95_loss_pct", "r?.tracking_error_annual_pct"):
             self.assertIn("riskUnsignedPct("+field+")", str(overview))
-        self.assertIn("riskTaipeiTime(performanceAttribution?.generated_at)", str(risk))
+        source = risk.select_one(".terminal-report-source")
+        stamp = "performanceAttribution?.ops_metadata?.base_generated_at || performanceAttribution?.generated_at"
+        self.assertIn("基礎資料生成", source.get_text())
+        self.assertEqual(source.select_one("time")[":datetime"], stamp + " || null")
+        self.assertIn("riskTaipeiTime("+stamp+")", str(source))
         chart = risk.find("div", class_="risk-contribution-chart")
         self.assertIsNotNone(chart)
         self.assertEqual(chart["v-for"], "chart in [riskContributionChart(r.rows)]")
@@ -608,8 +612,16 @@ a.equal(audtCountDelta({...reg,current:{n:null}},'n'),'—');
         self.assertIn("port-executive", node["class"])
         self.assertIn("PORT UI v4.6.2.1a", node.get_text())
         self.assertIsNotNone(node.select_one(".port-version-detail"))
-        self.assertEqual(node.select_one("time")[":datetime"], "performanceAttribution.generated_at")
-        self.assertIn("riskTaipeiTime(performanceAttribution.generated_at)", str(node))
+        stamp = "performanceAttribution.ops_metadata?.base_generated_at || performanceAttribution.generated_at"
+        self.assertEqual(node.select_one("time")[":datetime"], stamp)
+        self.assertIn("riskTaipeiTime("+stamp+")", str(node))
+        provenance = node.find(id="ops-report-provenance")
+        self.assertIsNotNone(provenance)
+        self.assertEqual(provenance["v-if"], "performanceAttribution?.ops_metadata")
+        self.assertIn("riskTaipeiTime(performanceAttribution.ops_metadata.base_generated_at)", str(provenance))
+        self.assertIn("riskTaipeiTime(performanceAttribution.ops_metadata.published_at)", str(provenance))
+        self.assertIn("riskTaipeiTime(entry.generated_at)", str(provenance))
+        self.assertIn("STALE_NOT_ACTIVE", str(provenance))
         self.assertEqual(len(node.select(".port-performance-kpis .port-metric")), 2)
         self.assertEqual(len(node.select(".port-risk-kpis .port-metric")), 3)
         self.assertEqual(len(node.select(".port-baselines .port-baseline")), 2)
