@@ -1,0 +1,108 @@
+"""Explicit owner policy versions and comparison to the published ECON MC result.
+No policy writes, no provider calls, no historical PIT or independent browser calculation claim.
+"""
+import hashlib
+import json
+import math
+import os
+from cro_policy_mc_binding_v1869 import Blocked, require, digest, stamp, mc_inputs, mc_candidate, private_mc_detail, rebalance_candidate
+
+TABLE="agent_rebalance_policy_v1869"
+MODELS=("NORMAL_SHRINK","STUDENT_T_SHRINK","JUMP_STRESS")
+TARGET_KEYS=("target_weights_pct","cash_target_weight_pct","target_weight_source","target_source_generated_at","target_source_mode")
+
+def apply_policy_version(row,record):
+    """Never fall back to mutable settings when no current version exists."""
+    settings={**(row.get("settings") or {})}
+    settings.pop("cro_rebalance_policy_v1869",None)
+    if not record or record.get("action")!="APPROVE":
+        raise Blocked("REBALANCE_APPROVAL_MISSING")
+    p=record.get("policy")
+    require(isinstance(p,dict),"REBALANCE_APPROVAL_MISSING")
+    meta=(row.get("stock_meta") or {}).get("__portfolio_rebalance__") or {}
+    target={k:meta.get(k) for k in TARGET_KEYS}
+    require(isinstance(p.get("target"),dict) and digest(p["target"])==digest(target),"REBALANCE_TARGET_HASH_MISMATCH")
+    # Database timestamp, never browser-supplied approval timestamp.
+    settings["cro_rebalance_policy_v1869"]={**{k:p.get(k) for k in ("expires_at","band_pp","cost_bps","max_one_way_turnover_pct","buffer_floor_pct","buffer_tickers","add_disabled")},"version":"CRO_REBALANCE_RESEARCH_V1","approval_status":"APPROVED_RESEARCH_ONLY","target_sha256":digest(target),"approved_at":record["created_at"],"policy_revision":str(record["id"])}
+    return {**row,"settings":settings}
+
+def read_policy(row):
+    from uuid import UUID
+    import update_stock_meta as q
+    owner=str(UUID(os.environ["CRO_COUNTERFACTUAL_OWNER_UID"]))
+    if row.get("user_id") is not None:require(str(row["user_id"])==owner,"OWNER_MISMATCH")
+    require(str(q.PORTFOLIO_ROW_ID)=="1" and q.SUPABASE_TABLE=="portfolio_db","MC_SOURCE_SCOPE_INVALID")
+    try:
+        rows=q.connect_supabase().table(TABLE).select("id,owner_id,created_at,action,policy").eq("owner_id",owner).order("id",desc=True).limit(1).execute().data
+    except Exception:
+        raise Blocked("POLICY_VERSION_READ_UNAVAILABLE") from None
+    require(isinstance(rows,list) and len(rows)<=1,"POLICY_VERSION_READ_UNAVAILABLE")
+    if rows:require(rows[0].get("owner_id")==owner,"OWNER_MISMATCH")
+    return apply_policy_version(row,rows[0] if rows else None)
+
+def close_tree(a,b):
+    # Comparison of the complete per-model outputs, not rounded UI values.
+    if type(a) is bool or type(b) is bool:return type(a) is type(b) and a==b
+    if type(a) in (int,float) and type(b) in (int,float):
+        return math.isfinite(a) and math.isfinite(b) and math.isclose(a,b,rel_tol=1e-9,abs_tol=1e-10)
+    if isinstance(a,dict) and isinstance(b,dict):return a.keys()==b.keys() and all(close_tree(a[k],b[k]) for k in a)
+    if isinstance(a,list) and isinstance(b,list):return len(a)==len(b) and all(close_tree(x,y) for x,y in zip(a,b))
+    return type(a) is type(b) and a==b
+
+def compare_published(parent,panel,candidate,assets,weights):
+    report=parent.get("monte_carlo_research") or {}
+    stored=report.get("simulation") or {}
+    sim=candidate["mc"]
+    require(report.get("research_only") is True and report.get("execution_permission") is False and stored.get("execution_permission") is False,"MC_PUBLISHED_REPORT_UNAVAILABLE")
+    panel_hash=hashlib.sha256(json.dumps(panel,sort_keys=True,allow_nan=False).encode()).hexdigest()
+    require((report.get("source") or {}).get("panel_sha256")==panel_hash,"MC_PUBLISHED_PANEL_MISMATCH")
+    keys=("version","input_sha256","as_of","sample_weeks","minimum_weeks","asset_count","cash_weight","horizon_weeks","simulation_count","seed","numpy_version","scipy_version","shrinkage","student_df","basis","drift")
+    require(all(k in sim and k in stored and close_tree(stored[k],sim[k]) for k in keys),"MC_PUBLISHED_INPUT_MISMATCH")
+    require(stored.get("ordered_assets")==assets and close_tree(stored.get("ordered_weights"),weights),"MC_PUBLISHED_INPUT_MISMATCH")
+    passed={}
+    for name in MODELS:
+        a=(stored.get("models") or {}).get(name);b=(sim.get("models") or {}).get(name)
+        passed[name]=bool(isinstance(a,dict) and isinstance(b,dict) and a.get("status")==b.get("status")=="RESEARCH_ONLY" and close_tree(a,b))
+    return passed
+
+def governed_check(row,anchor,nav_date,now):
+    """Refresh only on the existing eligible live run or explicit dry run.
+    No candidate is promoted to ranking; a cross-report match is not browser replay.
+    """
+    out={}
+    try:
+        approved=read_policy(row)
+        plan=rebalance_candidate(approved,anchor,now)
+        out["REBALANCE"]={"status":plan["status"],"reason":plan["reason"],"input_sha256":digest({k:plan[k] for k in ("policy_sha256","target_sha256","anchor_sha256")}),"result_sha256":digest(plan)}
+    except Blocked as e:out["REBALANCE"]={"status":"BLOCKED","reason":str(e)}
+    except Exception:out["REBALANCE"]={"status":"BLOCKED","reason":"REBALANCE_CALCULATION_FAILED"}
+    try:
+        parent,detail=private_mc_detail(row)
+        from monte_carlo_history import select_history
+        from monte_carlo_acceptance import panel_inputs
+        selected,_=select_history(parent,detail,panel_inputs)
+        require(selected is not None,"INSUFFICIENT_COMMON_HISTORY")
+        panel,_=selected
+        selected_detail={**detail,"panel":panel}
+        _,_,w,_,assets,_=mc_inputs(parent,selected_detail,anchor,nav_date,now)
+        result=mc_candidate(parent,selected_detail,anchor,nav_date,now)
+        out["MONTE_CARLO"]={"status":"CANDIDATE_PASS","reason":"MC_CURRENT_VINTAGE_PROXY","sample_weeks":result["sample_weeks"],"input_sha256":result["mc_input_sha256"],"result_sha256":digest(result["mc"])}
+        if "legacy_jump" in result:
+            out["JUMP_STRESS"]={"status":"CANDIDATE_PASS","reason":"CRO_JUMP_INPUT_PARITY_PENDING","sample_weeks":result["sample_weeks"],"input_sha256":digest({"mc_input":result["mc_input_sha256"],"anchor":result["anchor_sha256"],"basis":result["legacy_basis"]}),"result_sha256":digest(result["legacy_jump"])}
+        else:out["JUMP_STRESS"]={"status":"BLOCKED","reason":"CRO_JUMP_MODEL_UNAVAILABLE"}
+        try:
+            checks=compare_published(parent,panel,result,[a["asset_id"] for a in assets],w)
+            out["MC_PARITY"]={"status":"CANDIDATE_PASS" if all(checks.values()) else "BLOCKED","reason":"MC_PUBLISHED_REPLAY_MATCH" if all(checks.values()) else "MC_PUBLISHED_NUMERIC_MISMATCH","sample_weeks":result["sample_weeks"]}
+        except Blocked as e:out["MC_PARITY"]={"status":"BLOCKED","reason":str(e)}
+    except Exception as e:
+        reason=str(e) if isinstance(e,Blocked) else "MC_SOURCE_OR_MODEL_UNAVAILABLE"
+        try:
+            from monte_carlo_acceptance import Blocked as MCBlocked,public_code
+            if isinstance(e,MCBlocked):reason=public_code(str(e))
+        except Exception:pass
+        for k in ("MONTE_CARLO","JUMP_STRESS","MC_PARITY"):out[k]={"status":"BLOCKED","reason":reason}
+    # Promotion gates are explicit and fail closed. The published replay is not
+    # a browser simulation; the legacy CRO jump uses a distinct risky-sleeve basis.
+    out["MC_PROMOTION"]={"status":"BLOCKED","reason":"MC_BROWSER_NUMERICAL_PARITY_PENDING" if out["MC_PARITY"]["status"]=="CANDIDATE_PASS" else "MC_PUBLISHED_PARITY_REQUIRED"}
+    out["JUMP_PROMOTION"]={"status":"BLOCKED","reason":"CRO_JUMP_INPUT_PARITY_PENDING"}
+    return out
