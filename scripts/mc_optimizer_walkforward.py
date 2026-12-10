@@ -176,8 +176,15 @@ def build_walkforward(dates,r,w0,ids):
     lanes=[replay(dates,r,w0,k) for k in TRAIN_WINDOWS]
     status=("PARTIAL_RESEARCH" if any(l["failure"] for l in lanes) else
             "DESCRIPTIVE_ONLY" if any(l["completed_weeks"]>=MIN_DESCRIPTIVE for l in lanes) else "INSUFFICIENT_SCORE_SAMPLE")
-    from mc_optimizer_comparison_v209 import build_comparison
-    comparison=build_comparison(dates,r,w0,lanes)
+    try:
+        from mc_optimizer_comparison_v209 import build_comparison
+        comparison=build_comparison(dates,r,w0,lanes)
+    except Exception:
+        # Optional diagnostics cannot invalidate the original matched replay.
+        comparison={"version":"MC OPT 2.0.9a–c","status":"BLOCKED","reason":"COMPARISON_UNAVAILABLE",
+                    "research_only":True,"execution_permission":False,
+                    "common_window":{"status":"BLOCKED","dates":[],"lanes":[]},
+                    "cost_sensitivity":{"status":"BLOCKED","dates":[],"scenarios":[]},"original_lane_intervals":[]}
     return {"status":status,"comparison_v209":comparison,"basis":"CURRENT_COHORT_AND_INITIAL_WEIGHTS_RETROSPECTIVE_NOT_PIT",
             "training_windows":list(TRAIN_WINDOWS),"max_test_weeks":MAX_TEST,"common_history_weeks":len(r),
             "rebalance_every_weeks":REBALANCE,"turnover_cap":opt.CAP,"cost_per_side":opt.COST,
