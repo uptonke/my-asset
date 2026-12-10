@@ -4214,7 +4214,7 @@
 <details class="mc-method"><summary>各候選權重及上限（僅研究）</summary><div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>標的</th><th>上限</th><th v-for="c in o.candidates" :key="c.name">{{ c.name }}</th></tr></thead><tbody><tr v-for="(a,i) in o.assets" :key="a"><td>{{ a }}</td><td>{{ (100*o.asset_caps[i]).toFixed(2) }}%</td><td v-for="c in o.candidates" :key="c.name">{{ c.weights?(100*c.weights[i]).toFixed(2)+'%':'—' }}</td></tr></tbody></table></div></details>
 <details class="mc-method"><summary>協方差診斷</summary><p>最小特徵值 {{ o.covariance_min_eigenvalue.toExponential(4) }} · {{ o.history_source }} · {{ o.exposure_basis }}</p><div class="mc-table-wrap"><table class="mc-table"><thead><tr><th></th><th v-for="a in o.assets" :key="a">{{ a }}</th></tr></thead><tbody><tr v-for="(row,i) in o.covariance_weekly" :key="i"><th>{{ o.assets[i] }}</th><td v-for="(v,j) in row" :key="j">{{ v.toExponential(3) }}</td></tr></tbody></table></div></details>
 <p class="mc-note">尚未完成跨模型穩健最佳化、配置樣本外績效及正式權限驗證。不可將樣本內風險改善視為未來績效。</p>
-</div></template></template><p v-else class="mc-note">請執行 Update Private Performance Attribution，啟用 monte_carlo_research 以生成私人研究報告。</p>
+</div></template></template><p v-else class="mc-note">請執行 Update Private Performance Attribution，啟用 mc_optimizer_research（不必啟用完整 monte_carlo_research）以生成私人配置研究報告。</p>
 </div></details>
 
 <!-- ===== 合成投組風險引擎 ===== -->
