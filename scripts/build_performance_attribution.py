@@ -900,7 +900,7 @@ def main():
     with publish_stage("CONNECT_AND_FETCH"):
         client=q.connect_supabase()
         row=q.fetch_portfolio_row(client)
-    from performance_ops_v108 import MODES, reuse_report, annotate
+    from performance_ops_v108 import MODES, reuse_report, annotate, base_stamp
     mode=os.getenv("OPS_MODE","LEGACY")
     if mode not in MODES:raise ValueError("OPS_MODE_INVALID")
     reuse=mode in ("MC","MC_OPT")
@@ -920,6 +920,7 @@ def main():
             try:
                 detail=read_prior_econometrics(client,row,int(q.PORTFOLIO_ROW_ID))
                 report=reuse_report(row,detail,ENGINE_VERSION,refresh_reason)
+                report["generated_at"]=base_stamp(report)
                 from econometrics_report import validate_report
                 validate_report(detail)
             except Exception:
@@ -930,6 +931,9 @@ def main():
             runtime.prior=timed("private.prior_read",read_prior_econometrics,client,row,int(q.PORTFOLIO_ROW_ID))
         with publish_stage("BUILD_REPORT"):
             report=timed("private.build_report",build,row)
+    if mode=="DIAGNOSTICS":
+        print("OPS_DIAGNOSTICS_COMPLETE_NO_PUBLICATION",flush=True)
+        return
     updated=set()
     # Archive is optional; installation of the private service-only RPC
     # explicitly activates it. Failure never blocks the existing report.
@@ -1051,6 +1055,8 @@ def main():
     # Never return an old skipped module as if it was calculated on a rebuilt market panel.
     stamp=datetime.now(timezone.utc).isoformat()
     annotate(report,row.get("performance_attribution"),mode,reuse=reuse,updated=updated,now=stamp)
+    # A reused base must never inherit the new publication time or revision.
+    report.pop("commit_sha",None)
     report["generated_at"]=stamp
     with publish_stage("SERIALIZE_REPORT"):
         report_id=str(uuid.uuid4())
