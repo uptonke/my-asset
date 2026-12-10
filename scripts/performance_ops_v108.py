@@ -17,6 +17,7 @@ def source_hash(row):
 
 def base_stamp(report):
     meta=report.get("ops_metadata") or {}
+    if not isinstance(meta,dict):raise ValueError("OPS_INVALID_METADATA")
     return meta.get("base_generated_at") or report.get("generated_at")
 
 def reuse_report(row,detail,engine_version,refresh_reason,now=None):
@@ -43,6 +44,7 @@ def annotate(report,previous,mode,*,reuse,updated,now):
     old=previous.get("ops_metadata") or {}
     old_meta=old.get("modules") or {}
     old_base=base_stamp(previous)
+    original_base=base_stamp(report) if reuse else report.get("generated_at") or now
     updated=set(updated)
     modules={}
     retained={}
@@ -75,7 +77,7 @@ def annotate(report,previous,mode,*,reuse,updated,now):
                                   "nav_as_of":candidate.get("nav_as_of")}
     report["ops_retained_research"]=retained
     report["ops_metadata"]={"version":VERSION,"mode":mode,"base_reused":reuse,
-        "base_generated_at":old_base if reuse else now,"published_at":now,
+        "base_generated_at":original_base,"published_at":now,
         "base_source_sha256":(report.get("production_diagnostics") or {}).get("source_fingerprint"),
         "modules":modules,"retention_omitted":omitted,
         "retention_scope":"CURRENT_PARENT_ONLY_NO_RECOVERY_AFTER_SOURCE_INVALIDATION",
