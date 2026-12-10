@@ -1968,6 +1968,26 @@
 <summary class="research-module-head"><span class="research-module-name">MC 前瞻驗證封存<small>MC 2.6.16 · {{ performanceAttribution.monte_carlo_prospective.status }}</small></span></summary>
 <div class="research-module-body mc-body"><template v-for="p in [performanceAttribution.monte_carlo_prospective]" :key="p.protocol"><p class="mc-note">獨立於回溯運算上限；固定每個起點的持倉與預測，只接受新鮮週資料，不回填或覆寫。僅 Normal Shrink、Student-t Shrink、歷史模擬，非實際 NAV 績效。</p><div class="mc-meta"><span>已封存 {{ p.archived_weeks }} 週</span><span>{{ p.first_origin || '—' }} ～ {{ p.last_origin || '—' }}</span></div><p class="mc-note" v-if="p.status==='NOT_ENABLED' || p.status==='SCHEMA_NOT_INSTALLED'">須安裝私有 SQL 並啟用 MC_PROSPECTIVE_ENABLED，才會收集新預測。</p>
 <div v-for="r in p.scores || []" :key="r.horizon_weeks" class="mc-section"><h4>{{ r.horizon_weeks }}週 · {{ r.matched }} 筆成熟共同觀測</h4><div class="mc-meta">計畫成熟 {{ r.scheduled_matured_since_protocol_start }} · 未配對 {{ r.missing_matured_since_protocol_start }} · 已封存起點 {{ r.archived_origins }}</div><p class="mc-note">依目前門檻，95%／97.5%／99% 仍缺 {{ Math.max(0,100-r.matched) }}／{{ Math.max(0,200-r.matched) }}／{{ Math.max(0,500-r.matched) }} 筆；僅描述性累積，不自動執行 MCS。</p></div></template></div></details>
+<details id="mc-dcc-prospective-v2712" class="production-diagnostic policy-console mc-dashboard">
+<summary class="research-module-head"><span class="research-module-name">DCC 前瞻模型驗證<small>MC 2.7.12 · RESEARCH_ONLY</small></span><span class="research-state">{{ performanceAttribution?.monte_carlo_dcc_prospective?.status || '未啟用／待更新報告' }}</span></summary>
+<div class="research-module-body mc-body">
+<p class="mc-note">獨立於回溯研究與 MC 2.6.16。三種收縮率 × CCC/DCC × Normal/T5，共 12 候選。每個起點固定權重與模型；提前一週，先模擬但不計入損益，再預測 1 或 13 週。非實際 NAV、非交易核准。</p>
+<template v-if="performanceAttribution?.monte_carlo_dcc_prospective?.research_only===true && performanceAttribution?.monte_carlo_dcc_prospective?.execution_permission===false && performanceAttribution?.monte_carlo_dcc_prospective?.trade_signal_enabled===false">
+<template v-for="p in [performanceAttribution.monte_carlo_dcc_prospective]" :key="p.protocol">
+<div class="mc-meta"><span>已封存 {{ p.archived_weeks }} 週</span><span>完整預測 {{ p.forecast_weeks }} 週</span><span>{{ p.first_origin || '—' }} ～ {{ p.last_origin || '—' }}</span><span>{{ p.paths || '—' }} 路徑／模型</span></div>
+<p class="mc-note" v-if="p.status==='NOT_ENABLED' || p.status==='SCHEMA_NOT_INSTALLED'">須安裝 sql/mc_dcc_prospective_v2712.sql 並啟用 Actions variable MC_DCC_PROSPECTIVE_ENABLED=true；每週日 08:30 台北排程。</p>
+<p class="mc-note">協議 {{ p.protocol }} · 最新預測 {{ p.latest_forecast_status || '—' }} {{ p.latest_reason || '' }}；只接受週六截止後 24 小時內首次封存。供應商歷史版本仍未核證；結果為首次觀測的 TWD 總報酬代理值。</p>
+<div v-for="(t,h) in p.latest_target_dates || {}" :key="h" class="mc-risk-tile"><strong>{{ h }} 週最新預測</strong><div>目標錨點 <b>{{ t.target_anchor }}</b></div><div>首筆計分週 <b>{{ t.target_first_return }}</b></div><div>目標到期 <b>{{ t.target_end }}</b></div></div>
+<div v-for="r in p.scores || []" :key="r.horizon_weeks" class="mc-section">
+<h4>{{ r.horizon_weeks }} 週 · {{ r.status }}</h4><div class="mc-meta">排定 {{ r.scheduled_origins }} · 已封存起點 {{ r.archived_origins }} · 待成熟 {{ r.pending }} · 已成熟 {{ r.matured }}</div>
+<p class="mc-note" v-if="Object.keys(r.missing_reasons || {}).length">缺失／不完整：{{ Object.entries(r.missing_reasons).map(([k,v])=>k+': '+v).join(' · ') }}</p>
+<details v-for="(g,family) in r.groups" :key="family" class="mc-method"><summary>{{ family }} · 六模型共同成熟 {{ g.matched_origins }}/{{ g.planned_origins }} · {{ g.matched_status }}</summary>
+<p class="mc-note">達 5 次預期超越所需共同成熟樣本：95%／97.5%／99% 尚缺 {{ Math.max(0,100-g.matched_origins) }}／{{ Math.max(0,200-g.matched_origins) }}／{{ Math.max(0,500-g.matched_origins) }}。非模型晉級門檻。ES 校準殘差理論期望零，僅描述。</p>
+<div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>模型</th><th>有效</th><th>水準</th><th>共同超越</th><th>Pinball</th><th>FZ0</th><th>ES 殘差 (pp)</th><th>校準狀態</th></tr></thead><tbody><template v-for="(m,name) in g.models" :key="name"><tr v-for="(v,l) in m.levels" :key="l"><td>{{ name }}</td><td>{{ m.valid_origins }}/{{ g.planned_origins }}</td><td>{{ (100*Number(l)).toFixed(1) }}%</td><td>{{ v.matched_exception_count ?? '—' }}</td><td>{{ v.matched_pinball?.toFixed(6) ?? '—' }}</td><td>{{ v.matched_fz0?.toFixed(6) ?? '—' }}</td><td>{{ Number.isFinite(v.es_calibration_residual)?(100*v.es_calibration_residual).toFixed(3):'—' }}</td><td>{{ v.calibration_status }}</td></tr></template></tbody></table></div>
+</details></div>
+<p class="mc-note">固定非重疊起點相位；缺失週不補登、不跨缺口檢定。所有分數僅研究用途，不按回測或前瞻分數自動選模。</p>
+</template></template><p v-else class="mc-note">尚無符合研究權限的私人前瞻報告。請先安裝 SQL、設定變數，再執行 Update Private Performance Attribution。</p>
+</div></details>
 <details id="financial-econometrics-v11" class="production-diagnostic policy-console" @toggle="loadEconometricsDetail($event)">
 <summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0–1.6.10</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
 <div v-if="econDisplayReport?.panel" class="research-module-body space-y-3">

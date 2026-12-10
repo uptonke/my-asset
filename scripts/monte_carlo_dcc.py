@@ -101,8 +101,9 @@ def fit(dates,r,w):
             "history_dates":list(dates[BURN:]),"residuals":z}
 
 
-def simulate(fit_data,name,horizon,n_sims,seed,pairs=()):
-    if name not in MODELS or not 1<=horizon<=52 or not 1000<=n_sims<=100000:
+def simulate(fit_data,name,horizon,n_sims,seed,pairs=(),*,lead_weeks=0):
+    if name not in MODELS or not 1<=horizon<=52 or not 1000<=n_sims<=100000 or type(lead_weeks) is not int or not 0<=lead_weeks<=1:
+
         raise ValueError("INVALID_DCC_SIM_CONFIG")
     d=fit_data;dynamic=name.startswith("DCC");heavy=name.endswith("T5")
     a,b=d["diag"]["a"],d["diag"]["b"]
@@ -114,7 +115,8 @@ def simulate(fit_data,name,horizon,n_sims,seed,pairs=()):
         wealth=np.ones(n);peak=wealth.copy();dd=np.zeros(n)
         v=np.broadcast_to(d["initial"],(n,k)).copy()
         q=np.broadcast_to(d["next"],(n,k,k)).copy() if dynamic else None
-        for h in range(horizon):
+        for step in range(horizon+lead_weeks):
+            h=step-lead_weeks
             # Identical draws and batches for CCC and DCC of same innovation family.
             e=rng.normal(size=(n,k))
             if dynamic:
@@ -123,12 +125,14 @@ def simulate(fit_data,name,horizon,n_sims,seed,pairs=()):
             else:
                 c=ccc;z=e@l0.T
             if heavy:z*=np.sqrt((DF-2)/rng.chisquare(DF,size=n))[:,None]
-            for j,(i,k2) in enumerate(pairs):
-                corr_sums[h,j]+=np.sum(c[:,i,k2]) if dynamic else n*c[i,k2]
+            if h>=0:
+                for j,(i,k2) in enumerate(pairs):
+                    corr_sums[h,j]+=np.sum(c[:,i,k2]) if dynamic else n*c[i,k2]
             shock=np.sqrt(v)*z
             with np.errstate(over="raise",invalid="raise",divide="raise"):
-                wealth*=d["cash"]+np.exp(d["mu"]+shock)@d["w"]
-                peak=np.maximum(peak,wealth);dd=np.maximum(dd,1-wealth/peak)
+                if h>=0:
+                    wealth*=d["cash"]+np.exp(d["mu"]+shock)@d["w"]
+                    peak=np.maximum(peak,wealth);dd=np.maximum(dd,1-wealth/peak)
                 v=d["omega"]+d["alpha"]*shock**2+d["beta"]*v
                 if dynamic:q=(1-a-b)*d["target"]+a*z[:,:,None]*z[:,None,:]+b*q
             if not np.isfinite(wealth).all() or np.any(wealth<=0):
