@@ -48,7 +48,7 @@ def metrics(lane,dates,*,intervals=False):
         out[name]={k:m[k] for k in ("net_cumulative","annualized_vol","sharpe_zero_cash","max_drawdown_weekly","total_turnover","cost_initial_nav")}
         if intervals:
             a=[x["net_return"] for x in rows]
-            out[name]["paired_intervals"]={b:[paired_interval(a,[x["net_return"] for x in lane["strategies"][b]["weeks"][:n]],k) for k in BLOCKS] for b in ("BUY_HOLD","PERIODIC_REBALANCE") if b!=name}
+            out[name]["paired_intervals"]={b:[paired_interval(a,[x["net_return"] for x in lane["strategies"][b]["weeks"][:n]],k) for k in BLOCKS] for b in ("BUY_HOLD","PERIODIC_REBALANCE","MIN_VARIANCE") if b!=name and (b!="MIN_VARIANCE" or name=="ROBUST_MINIMAX_VARIANCE")}
     return out
 
 def build_comparison(dates,r,w,lanes):
