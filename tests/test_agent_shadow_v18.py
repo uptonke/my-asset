@@ -76,4 +76,10 @@ class TelemetryTests(unittest.TestCase):
         from agent_research_telemetry_v1861 import health_payload
         r=health_payload({"nav_date":"2026-12-05","verified_contiguous_weeks":3,"coverage":{"XRAY":"RECEIPTED_HOLDINGS_EX_CASH","EVT":"private payload","secret":"private value"},"assets":["secret"]},"SKIPPED_OUTSIDE_WINDOW")
         self.assertEqual(r,{"nav_date":"2026-12-05","verified_weeks":3,"gate":"SKIPPED_OUTSIDE_WINDOW","coverage":{"XRAY":"RECEIPTED_HOLDINGS_EX_CASH","EVT":"UNRECOGNIZED_STATUS"}})
+    def test_diagnostics_health_allowlist(self):
+        from agent_research_telemetry_v1861 import health_payload
+        r=health_payload({"nav_date":"2026-12-05","verified_contiguous_weeks":1,"coverage":{"XRAY":"UNAVAILABLE_UNBOUND_SOURCE"},"source_diagnostics":{"XRAY":["MARKET_AFTER_NAV","private payload"],"secret":["RECEIPT_MISSING"]},"nav_break":{"date":"2026-11-21","reason":"ANCHOR_NOT_AUTOMATED"},"source_mode":"SAVED_RECEIPTS","eligible_evidence_count":3},"SKIPPED_OUTSIDE_WINDOW")
+        self.assertEqual(r["source_diagnostics"],{"XRAY":["MARKET_AFTER_NAV"]})
+        self.assertEqual(r["nav_break"]["date"],"2026-11-21")
+        self.assertEqual(r["eligible_evidence_count"],3)
 if __name__=="__main__":unittest.main()
