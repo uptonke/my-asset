@@ -11,6 +11,11 @@ on:
         type: boolean
         required: true
         default: true
+      refresh_sources:
+        description: 'Fresh weekend dry-run only: test anchor-bound source recomputation (no Gemini)'
+        type: boolean
+        required: false
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -27,6 +32,7 @@ jobs:
       CRO_COUNTERFACTUAL_OWNER_UID: ${{ secrets.CRO_COUNTERFACTUAL_OWNER_UID }}
       SUPABASE_TABLE: portfolio_db
       PORTFOLIO_ROW_ID: '1'
+      AGENT_SHADOW_REFRESH_SOURCES: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && inputs.refresh_sources && 'true' || 'false' }}
       AGENT_SHADOW_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
       AGENT_SHADOW_ENABLED: ${{ vars.AGENT_SHADOW_ENABLED }}
       AGENT_GEMINI_MODEL: ${{ vars.AGENT_GEMINI_MODEL }}

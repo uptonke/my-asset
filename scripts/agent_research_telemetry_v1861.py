@@ -42,7 +42,18 @@ def health_payload(ctx,gate):
     n=ctx.get("verified_contiguous_weeks")
     if type(n) is not int or not 1<=n<=53:raise ValueError("WEEKS")
     if gate not in ("ELIGIBLE","SKIPPED_OUTSIDE_WINDOW","WAITING_FOR_NAV"):raise ValueError("GATE")
-    return {"nav_date":nav,"verified_weeks":n,"gate":gate,"coverage":{k:v if isinstance(v,str) and v in COVERAGE_VALUES else "UNRECOGNIZED_STATUS" for k,v in coverage.items() if k in COVERAGE_KEYS}}
+    out={"nav_date":nav,"verified_weeks":n,"gate":gate,"coverage":{k:v if isinstance(v,str) and v in COVERAGE_VALUES else "UNRECOGNIZED_STATUS" for k,v in coverage.items() if k in COVERAGE_KEYS}}
+    allowed={"RECEIPT_MISSING","RECEIPT_VERSION_OR_KIND","PAYLOAD_HASH_MISMATCH","RECEIPT_TIME_INVALID_OR_STALE","PORTFOLIO_SOURCE_HASH_MISMATCH","ANCHOR_VALUATION_OR_WEIGHT_MISMATCH","MARKET_AFTER_NAV","MARKET_COVERAGE_OR_STALENESS","MARKET_SYMBOL_SET_MISMATCH","XRAY_METRICS_MISSING","UPSTREAM_XRAY_BLOCKED","MALFORMED_SOURCE","XRAY_HASH_MISMATCH","ETF_SOURCE_OR_COVERAGE_INCOMPLETE","ETF_SNAPSHOT_HASH_MISMATCH","ETF_SNAPSHOT_AFTER_NAV_OR_INVALID","MARKET_SYMBOL_OR_WEIGHT_COVERAGE","SAMPLE_AFTER_NAV_OR_INVALID","TAIL_HORIZON_OR_LOSS_IDENTITY","EVT_HORIZON_OR_LOSS_IDENTITY","APPROVED_POLICY_BINDING_NOT_IMPLEMENTED","CRO_STRESS_BINDING_NOT_IMPLEMENTED","ANCHOR_RECOMPUTE_FAILED","ANCHOR_REFRESH_OUTSIDE_WINDOW","SOURCE_MISMATCH_OR_STALE","SAMPLE_MISMATCH_OR_UNAVAILABLE"}
+    d=ctx.get("source_diagnostics")
+    if isinstance(d,dict):out["source_diagnostics"]={k:[v for v in values if isinstance(v,str) and v in allowed][:12] for k,values in d.items() if k in COVERAGE_KEYS and isinstance(values,list)}
+    b=ctx.get("nav_break")
+    if isinstance(b,dict) and b.get("reason") in {"WINDOW_LIMIT","ANCHOR_UNVERIFIED","ANCHOR_NAV_MISSING_OR_DUPLICATE","ANCHOR_NOT_AUTOMATED","ANCHOR_NEGATIVE_CASH","ANCHOR_LEDGER_OR_MARK_RECONCILIATION_FAILED"}:
+        stamp=b.get("date")
+        if stamp is None or isinstance(stamp,str) and date.fromisoformat(stamp).isoformat()==stamp:out["nav_break"]={"date":stamp,"reason":b["reason"]}
+    if ctx.get("source_mode") in ("SAVED_RECEIPTS","ANCHOR_CANDIDATE_DRY_RUN"):out["source_mode"]=ctx["source_mode"]
+    count=ctx.get("eligible_evidence_count")
+    if type(count) is int and 0<=count<=200:out["eligible_evidence_count"]=count
+    return out
 
 def write_health(ctx,gate):
     target=os.environ.get("AGENT_RESEARCH_HEALTH_FILE")
@@ -72,7 +83,7 @@ def main(lane):
         if health_path.exists():
             try:
                 raw=json.loads(health_path.read_text(encoding="utf-8"))
-                health=health_payload({"nav_date":raw["nav_date"],"verified_contiguous_weeks":raw["verified_weeks"],"coverage":raw["coverage"]},raw["gate"])
+                health=health_payload({**raw,"verified_contiguous_weeks":raw["verified_weeks"]},raw["gate"])
             except Exception:
                 health={}
         row={**identity,"mode":mode,"started_at":started.isoformat(),"finished_at":datetime.now(timezone.utc).isoformat(),"status":status,"reason":reason,"health":health}

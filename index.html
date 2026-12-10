@@ -9018,7 +9018,7 @@
                     <button type="button" class="terminal-secondary-button" @click="goToTab('summary')">返回總覽</button>
                 </div>
                 <div class="rounded-xl border border-white/10 bg-black/20 p-3 min-w-0">
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><strong class="text-sm text-white">研究工作台</strong><span class="text-xs text-gray-400">RESEARCH_ONLY · AGENT 1.8.6.4</span></div>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><strong class="text-sm text-white">研究工作台</strong><span class="text-xs text-gray-400">RESEARCH_ONLY · AGENT 1.8.6.11</span></div>
                     <p class="text-xs text-gray-400 mt-1">手動保存的紀錄及假設情境不是交易指令、成交證據或因果成效。首次進入自動讀取既有紀錄；切換頁面不會自動保存或執行分析。</p>
                     <nav class="agent-nav mt-3" aria-label="AGENT 區段導覽">
                         <button v-for="item in agentSections" v-show="item.id==='review'||isLoggedIn" :key="item.id" type="button" :data-agent-section="item.id" :aria-pressed="agentSection===item.id" :aria-controls="'agent-'+item.id" class="terminal-secondary-button" @click="agentSection=item.id">{{ item.label }}</button>
@@ -9262,7 +9262,7 @@
             </section>
             <section v-if="isLoggedIn" v-show="agentSection==='autonomous'" class="agent-section rounded-xl border border-white/10 bg-black/20 p-4 mt-4 min-w-0" id="agent-autonomous" aria-label="自主研究總覽">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div><p class="terminal-eyebrow">AUTONOMOUS RESEARCH · AGENT 1.8.6.4</p><h3 class="text-lg font-bold text-white">自主研究總覽</h3><p class="text-xs text-gray-400 mt-1">RESEARCH_ONLY｜唯讀研究紀錄；不下單、不啟動模型、不推測人工動機。</p></div>
+                    <div><p class="terminal-eyebrow">AUTONOMOUS RESEARCH · AGENT 1.8.6.11</p><h3 class="text-lg font-bold text-white">自主研究總覽</h3><p class="text-xs text-gray-400 mt-1">RESEARCH_ONLY｜唯讀研究紀錄；不下單、不啟動模型、不推測人工動機。</p></div>
                     <button type="button" class="terminal-secondary-button" :disabled="shadowBusy||croTradeRiskBusy||autonomousTelemetryBusy" @click="refreshAutonomousResearch">{{ shadowBusy||croTradeRiskBusy||autonomousTelemetryBusy?'讀取中…':'重新讀取全部' }}</button>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
@@ -9310,9 +9310,19 @@
                 </div>
                 <div class="rounded-lg border border-white/10 p-3 mt-3">
                     <h4 class="text-sm font-semibold text-white">研究健康｜最近可核證的計算摘要</h4>
-                    <p v-if="autonomousHealth" class="text-xs text-gray-300 mt-2">NAV {{ autonomousHealth.health.nav_date }}｜連續核證 {{ autonomousHealth.health.verified_weeks }} 週｜{{ autonomousHealth.mode }}｜{{ croDecisionTime(autonomousHealth.finished_at) }}｜{{ autonomousHealth.health.gate }}</p>
+                    <p v-if="autonomousHealth" class="text-xs text-gray-300 mt-2">NAV {{ autonomousHealth.health.nav_date }}｜連續核證 {{ autonomousHealth.health.verified_weeks }} 週｜{{ autonomousHealth.mode }}｜{{ croDecisionTime(autonomousHealth.finished_at) }}｜{{ autonomousDiagnosticLabel(autonomousHealth.health.gate) }}</p>
                     <p v-else class="text-xs text-gray-400 mt-2">尚無可讀取的遙測核證摘要；請執行一次新版 Dry Run。</p>
-                    <div v-if="autonomousHealth" class="grid grid-cols-1 md:grid-cols-2 gap-1 mt-2"><div v-for="(status,key) in autonomousHealth.health.coverage" :key="key" class="text-xs break-words">{{ key }} · {{ status }}</div></div>
+                    <template v-if="autonomousHealth">
+                        <p class="text-xs text-gray-300 mt-2">合格排序證據 {{ autonomousHealth.health.eligible_evidence_count ?? '未保存' }} 筆｜來源模式 {{ autonomousHealth.health.source_mode==='ANCHOR_CANDIDATE_DRY_RUN'?'錨點重算候選（僅預檢）':autonomousHealth.health.source_mode==='SAVED_RECEIPTS'?'既有來源回執':'未保存' }}</p>
+                        <p v-if="autonomousHealth.health.nav_break" class="text-xs text-amber-300 mt-2">連續 NAV 中斷：{{ autonomousHealth.health.nav_break.date || '—' }} · {{ autonomousDiagnosticLabel(autonomousHealth.health.nav_break.reason) }}；不補造舊核證。</p>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2">
+                            <article v-for="(status,key) in autonomousHealth.health.coverage" :key="key" class="rounded-lg border border-white/10 p-2 min-w-0">
+                                <div class="flex flex-wrap items-center justify-between gap-1"><strong class="text-xs text-white">{{ key }}</strong><span class="text-xs" :class="status.startsWith('UNAVAILABLE')?'text-amber-300':status.startsWith('RECEIPTED')||status==='ELIGIBLE'?'text-emerald-300':'text-gray-300'">{{ autonomousCoverageLabel(status) }}</span></div>
+                                <p v-for="code in (autonomousHealth.health.source_diagnostics?.[key] || [])" :key="code" class="text-xs text-gray-400 mt-1">{{ autonomousDiagnosticLabel(code) }}</p>
+                                <p v-if="!autonomousHealth.health.source_diagnostics&&status.startsWith('UNAVAILABLE')" class="text-xs text-gray-400 mt-1">舊回執未保存逐項原因；需重新預檢。</p>
+                            </article>
+                        </div>
+                    </template>
                     <p class="text-xs text-gray-400 mt-2">來源核證狀態非模型正確率；部分覆蓋或研究代理不代表完整風險核證。</p>
                 </div>
                 <div class="rounded-lg border border-white/10 p-3 mt-3">
@@ -10064,7 +10074,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard1864"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18611"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>

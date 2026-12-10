@@ -70,36 +70,90 @@ def _weights_bound(x,anchor):
     return _same((x.get("fx") or {}).get("net_fx_exposure_pct"),100*usd/total,.0051)
 def _full_weight(meta,expected):
     return isinstance(meta,dict) and set(meta.get("cro_market_inputs") or {})==expected and not meta.get("missing_price_tickers") and not meta.get("price_errors") and _same(meta.get("requested_weight_pct"),meta.get("available_weight_pct"),.0001)
+def _check(codes,code,fn):
+    try:
+        if not fn():codes.append(code)
+    except (ValueError,TypeError,KeyError,AttributeError,OverflowError):
+        codes.append(code)
+
+def _receipt_checks(r,kind,p,now):
+    errors=[]
+    if not isinstance(r,dict):return ["RECEIPT_MISSING"]
+    _check(errors,"RECEIPT_VERSION_OR_KIND",lambda:r.get("version")==VERSION and r.get("kind")==kind)
+    _check(errors,"PAYLOAD_HASH_MISMATCH",lambda:r.get("payload_sha256")==digest(p))
+    _check(errors,"RECEIPT_TIME_INVALID_OR_STALE",lambda:timedelta(0)<=now-_time(r.get("observed_at"))<=timedelta(days=7))
+    return errors
+
+def _market_checks(meta,asof):
+    errors=[]
+    _check(errors,"MARKET_AFTER_NAV",lambda:not any(_date(v["last"])>asof for v in (meta or {}).values()))
+    _check(errors,"MARKET_COVERAGE_OR_STALENESS",lambda:_market_ok(meta,asof))
+    return errors
+
 def select_bound_risk(row,anchor,nav_date,now):
-    """Select only producer-receipted, matching modules. Missing is explicit.
-    Historical browser caches without receipts are never retroactively certified.
+    """Same fail-closed eligibility, plus independent bounded diagnostic codes.
+    No raw payloads or asset identifiers in diagnostics. No retroactive receipts.
     """
-    out={"modules":{},"coverage":{k:"UNAVAILABLE_UNBOUND_SOURCE" for k in ("XRAY","ETF_LOOKTHROUGH","CRISIS","TAIL","EVT","JUMP_STRESS","REBALANCE")},"receipts":{}}
+    keys=("XRAY","ETF_LOOKTHROUGH","CRISIS","TAIL","EVT","JUMP_STRESS","REBALANCE")
+    out={"modules":{},"coverage":{k:"UNAVAILABLE_UNBOUND_SOURCE" for k in keys},"receipts":{},"diagnostics":{k:[] for k in keys}}
+    d=out["diagnostics"]
+    d["REBALANCE"]=["APPROVED_POLICY_BINDING_NOT_IMPLEMENTED"]
+    d["JUMP_STRESS"]=["CRO_STRESS_BINDING_NOT_IMPLEMENTED"]
     c=row.get("chaos_meta") or {};x=c.get("xray_meta") or {};t=c.get("tail_meta") or {};e=c.get("evt_robustness") or {}
     asof=_date(nav_date)
     try:
         xr=x.get("cro_receipt");core=xray_core(x);xh=digest(core)
-        valid=_valid_receipt(xr,"XRAY",core,now) and xr.get("portfolio_source_sha256")==portfolio_source(row) and _weights_bound(x,anchor) and _market_ok(x.get("cro_market_inputs"),asof)
-        if not valid:return out
+        errors=_receipt_checks(xr,"XRAY",core,now)
+        _check(errors,"PORTFOLIO_SOURCE_HASH_MISMATCH",lambda:isinstance(xr,dict) and xr.get("portfolio_source_sha256")==portfolio_source(row))
+        _check(errors,"ANCHOR_VALUATION_OR_WEIGHT_MISMATCH",lambda:_weights_bound(x,anchor))
+        errors+=_market_checks(x.get("cro_market_inputs"),asof)
+        _check(errors,"MARKET_SYMBOL_SET_MISMATCH",lambda:{r["yf_ticker"] for r in x["mrc_table"]}<=set(x["cro_market_inputs"]))
+        _check(errors,"XRAY_METRICS_MISSING",lambda:"pca" in x and "fx" in x)
+        d["XRAY"]=errors
+        if errors:
+            for k in ("ETF_LOOKTHROUGH","CRISIS","TAIL","EVT"):d[k]=["UPSTREAM_XRAY_BLOCKED"]
+            return out
         expected={r["yf_ticker"] for r in x["mrc_table"]}
-        if not expected<=set(x["cro_market_inputs"]):return out
         out["modules"]["xray"]={k:x[k] for k in ("pca","fx")}
         out["coverage"]["XRAY"]="RECEIPTED_HOLDINGS_EX_CASH";out["receipts"]["XRAY"]=xr
-    except (ValueError,TypeError,KeyError,AttributeError,OverflowError):return out
+    except (ValueError,TypeError,KeyError,AttributeError,OverflowError):
+        d["XRAY"]=["MALFORMED_SOURCE"]
+        for k in ("ETF_LOOKTHROUGH","CRISIS","TAIL","EVT"):d[k]=["UPSTREAM_XRAY_BLOCKED"]
+        return out
     try:
         l=x.get("lookthrough_overlap") or {};r=l.get("cro_receipt")
         covered=l.get("loaded_funds") or [];fc=l.get("fund_coverage") or {}
-        if _valid_receipt(r,"ETF_LOOKTHROUGH",without_receipt(l),now) and r.get("xray_sha256")==xh and l.get("status") in ("available_official","available_mixed_sources") and covered and not l.get("missing_funds") and not l.get("stale_funds") and set(covered)==set(r.get("snapshot_sha256") or {}) and all(isinstance(r["snapshot_sha256"][f],str) and len(r["snapshot_sha256"][f])==64 and _date(fc[f]["as_of"])<=asof for f in covered):
+        errors=_receipt_checks(r,"ETF_LOOKTHROUGH",without_receipt(l),now)
+        _check(errors,"XRAY_HASH_MISMATCH",lambda:isinstance(r,dict) and r.get("xray_sha256")==xh)
+        _check(errors,"ETF_SOURCE_OR_COVERAGE_INCOMPLETE",lambda:l.get("status") in ("available_official","available_mixed_sources") and covered and not l.get("missing_funds") and not l.get("stale_funds"))
+        _check(errors,"ETF_SNAPSHOT_HASH_MISMATCH",lambda:set(covered)==set(r.get("snapshot_sha256") or {}) and all(isinstance(r["snapshot_sha256"][f],str) and len(r["snapshot_sha256"][f])==64 for f in covered))
+        _check(errors,"ETF_SNAPSHOT_AFTER_NAV_OR_INVALID",lambda:all(_date(fc[f]["as_of"])<=asof for f in covered))
+        d["ETF_LOOKTHROUGH"]=errors
+        if not errors:
             out["modules"]["lookthrough"]=without_receipt(l);out["coverage"]["ETF_LOOKTHROUGH"]="RECEIPTED_HOLDINGS_EX_CASH";out["receipts"]["ETF_LOOKTHROUGH"]=r
-    except (ValueError,TypeError,KeyError,AttributeError,OverflowError):pass
+    except (ValueError,TypeError,KeyError,AttributeError,OverflowError):d["ETF_LOOKTHROUGH"]=["MALFORMED_SOURCE"]
     try:
         r=t.get("cro_empirical_receipt");tc=tail_core(t);m=t.get("empirical_refresh") or {}
-        if _valid_receipt(r,"EMPIRICAL_TAIL",tc,now) and r.get("xray_sha256")==xh and _market_ok(m.get("cro_market_inputs"),asof) and _full_weight(m,expected|{t["benchmark"]}) and _date(m["sample_end"])<=asof and t.get("historical_horizon_weeks")==13 and _num(t.get("historical_var95_horizon")) and _num(t.get("historical_es95_horizon")) and t["historical_es95_horizon"]<=t["historical_var95_horizon"]:
+        errors=_receipt_checks(r,"EMPIRICAL_TAIL",tc,now)
+        _check(errors,"XRAY_HASH_MISMATCH",lambda:isinstance(r,dict) and r.get("xray_sha256")==xh)
+        errors+=_market_checks(m.get("cro_market_inputs"),asof)
+        _check(errors,"MARKET_SYMBOL_OR_WEIGHT_COVERAGE",lambda:_full_weight(m,expected|{t["benchmark"]}))
+        _check(errors,"SAMPLE_AFTER_NAV_OR_INVALID",lambda:_date(m["sample_end"])<=asof)
+        _check(errors,"TAIL_HORIZON_OR_LOSS_IDENTITY",lambda:t.get("historical_horizon_weeks")==13 and _num(t.get("historical_var95_horizon")) and _num(t.get("historical_es95_horizon")) and t["historical_es95_horizon"]<=t["historical_var95_horizon"])
+        d["CRISIS"]=list(errors);d["TAIL"]=list(errors)
+        if not errors:
             out["modules"]["tail"]=tc;out["coverage"]["CRISIS"]="RECEIPTED_CURRENT_WEIGHT_PROXY";out["coverage"]["TAIL"]="RECEIPTED_HISTORICAL_PROXY_ONLY";out["receipts"]["EMPIRICAL_TAIL"]=r
-    except (ValueError,TypeError,KeyError,AttributeError,OverflowError):pass
+    except (ValueError,TypeError,KeyError,AttributeError,OverflowError):d["CRISIS"]=d["TAIL"]=["MALFORMED_SOURCE"]
     try:
         r=e.get("cro_receipt")
-        if _valid_receipt(r,"EVT",without_receipt(e),now) and r.get("xray_sha256")==xh and _market_ok(e.get("cro_market_inputs"),asof) and set(e["cro_market_inputs"])==expected and not e.get("failed_tickers") and _same(e.get("available_weight_pct"),sum(z["weight_pct"] for z in x["mrc_table"]),.0001) and _date(e["sample_end"])<=asof and e.get("status") in ("available","partial") and e.get("return_frequency")=="daily" and e.get("horizon_days")==1 and _num(e.get("var95_pct")) and _num(e.get("es95_pct")) and e["es95_pct"]<=e["var95_pct"]:
+        errors=_receipt_checks(r,"EVT",without_receipt(e),now)
+        _check(errors,"XRAY_HASH_MISMATCH",lambda:isinstance(r,dict) and r.get("xray_sha256")==xh)
+        errors+=_market_checks(e.get("cro_market_inputs"),asof)
+        _check(errors,"MARKET_SYMBOL_OR_WEIGHT_COVERAGE",lambda:set(e["cro_market_inputs"])==expected and not e.get("failed_tickers") and _same(e.get("available_weight_pct"),sum(z["weight_pct"] for z in x["mrc_table"]),.0001))
+        _check(errors,"SAMPLE_AFTER_NAV_OR_INVALID",lambda:_date(e["sample_end"])<=asof)
+        _check(errors,"EVT_HORIZON_OR_LOSS_IDENTITY",lambda:e.get("status") in ("available","partial") and e.get("return_frequency")=="daily" and e.get("horizon_days")==1 and _num(e.get("var95_pct")) and _num(e.get("es95_pct")) and e["es95_pct"]<=e["var95_pct"])
+        d["EVT"]=errors
+        if not errors:
             out["modules"]["evt"]=without_receipt(e);out["coverage"]["EVT"]="RECEIPTED_CURRENT_WEIGHT_PROXY";out["receipts"]["EVT"]=r
-    except (ValueError,TypeError,KeyError,AttributeError,OverflowError):pass
+    except (ValueError,TypeError,KeyError,AttributeError,OverflowError):d["EVT"]=["MALFORMED_SOURCE"]
     return out

@@ -166,17 +166,21 @@ def price_for_asset(ticker: str, meta: Dict[str, Any], settings: Dict[str, Any],
     return None
 
 
-def compute_xray_twd(row: Dict[str, Any]) -> Dict[str, Any]:
+def compute_xray_twd(row: Dict[str, Any], *, anchor=None, price_loader=None) -> Dict[str, Any]:
     ledger = row.get("ledger_data") or []
     stock_meta = row.get("stock_meta") if isinstance(row.get("stock_meta"), dict) else {}
     settings = row.get("settings") if isinstance(row.get("settings"), dict) else {}
-    exchange_rate = float(settings.get("exchangeRate") or 31.5)
+    exchange_rate = 1.0 if anchor is not None else float(settings.get("exchangeRate") or 31.5)
 
-    shares = active_shares_from_ledger(ledger)
+    # Anchor mode uses verified valuation marks, never the mutable browser price map.
+    held={a["id"]:a for a in anchor["holdings"] if a["value"]>0} if anchor is not None else {}
+    if anchor is not None and (anchor.get("status")!="RECORDED_AUTOMATED_RECONCILED" or not callable(price_loader)):
+        raise ValueError("ANCHOR_INPUT_REQUIRED")
+    shares = {t:1.0 for t in held} if anchor is not None else active_shares_from_ledger(ledger)
     if not shares:
         raise RuntimeError("no active holdings")
 
-    yf_map: Dict[str, str] = {t: map_to_yf_ticker(t) for t in shares}
+    yf_map: Dict[str, str] = {t: held[t]['provider_symbol'] if anchor is not None else map_to_yf_ticker(t) for t in shares}
     price_series: Dict[str, pd.Series] = {}
     latest_prices: Dict[str, float] = {}
 
@@ -184,11 +188,12 @@ def compute_xray_twd(row: Dict[str, Any]) -> Dict[str, Any]:
         if not yf_t:
             continue
         try:
-            s = fetch_yahoo_chart_close(yf_t)
+            s = price_loader(yf_t) if anchor is not None else fetch_yahoo_chart_close(yf_t)
             price_series[yf_t] = s
             latest_prices[yf_t] = float(s.iloc[-1])
             time.sleep(0.15)
         except Exception as exc:
+            if anchor is not None:raise ValueError("ANCHOR_MARKET_HISTORY_UNAVAILABLE") from None
             print(f"WARN xray price history failed {yf_t}: {exc}")
 
     raw_values_twd: Dict[str, float] = {}
@@ -196,6 +201,10 @@ def compute_xray_twd(row: Dict[str, Any]) -> Dict[str, Any]:
     cro_valuation_inputs = {}
 
     for t, qty in shares.items():
+        if anchor is not None:
+            a=held[t];raw_values_twd[t]=a['value'];usd_flags[t]=a['currency']=='USD'
+            cro_valuation_inputs[t]={'value_twd':a['value'],'native_price':a['native_price'],'fx_rate':a['fx_rate'],'currency':a['currency'],'symbol':a['provider_symbol']}
+            continue
         meta = stock_meta.get(t, {}) if isinstance(stock_meta.get(t, {}), dict) else {}
         yf_t = yf_map.get(t, "")
         p = price_for_asset(t, meta, settings, latest_prices, yf_t)
@@ -234,7 +243,7 @@ def compute_xray_twd(row: Dict[str, Any]) -> Dict[str, Any]:
         raise RuntimeError("not enough assets with return series for xray")
 
     prices = pd.concat([price_series[yf_t].rename(yf_t) for yf_t in grouped_values], axis=1).sort_index()
-    returns = prices.pct_change().dropna(how="any")
+    returns = prices.pct_change(fill_method=None).dropna(how="any") if anchor is not None else prices.pct_change().dropna(how="any")
     if len(returns) < 40:
         raise RuntimeError(f"not enough aligned return rows: {len(returns)}")
 
@@ -268,7 +277,9 @@ def compute_xray_twd(row: Dict[str, Any]) -> Dict[str, Any]:
             })
         mrc_table = sorted(mrc_table, key=lambda x: x.get("risk_pct") or 0.0, reverse=True)
 
-    corr = returns.corr().replace([np.inf, -np.inf], np.nan).fillna(0.0).values
+    corr_frame=returns.corr().replace([np.inf,-np.inf],np.nan)
+    if anchor is not None and corr_frame.isna().any().any():raise ValueError('ANCHOR_CORRELATION_UNAVAILABLE')
+    corr = corr_frame.fillna(0.0).values
     eigvals = np.linalg.eigvalsh(corr)
     eigvals = np.array(sorted([float(v) for v in eigvals if not np.isnan(v)], reverse=True))
     if len(eigvals) > 0 and eigvals.sum() > 0:
@@ -313,6 +324,10 @@ def compute_xray_twd(row: Dict[str, Any]) -> Dict[str, Any]:
         },
     }
 
+    if anchor is not None:
+        # Keep full-precision certified mark identities; the displayed MRC weights remain rounded.
+        result["basis"].update(total_holding_value_twd=total_value_twd,model_total_value_twd=model_total,material_position_values_twd=dict(values_twd),exchange_rate=next((a["fx_rate"] for a in held.values() if a["currency"]=="USD"),1.0))
+        result["basis"]["research_price_basis"]="ANCHOR_MARKS_CURRENT_VINTAGE_RAW_CLOSE_NO_FILL"
     result["cro_receipt"] = make_receipt("XRAY", xray_core(result), portfolio_source_sha256=portfolio_source(row))
     return result
 
