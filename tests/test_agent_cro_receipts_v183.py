@@ -70,3 +70,11 @@ class Receipts(unittest.TestCase):
             refresh_anchor_candidate(row,a,"2026-12-05",now)
         with self.assertRaisesRegex(ValueError,"ANCHOR_UNVERIFIED"):
             refresh_anchor_candidate(row,{},"2026-12-12",now)
+
+    def test_missing_capture_reason_is_not_reconciliation_failure(self):
+        from publish_cro_counterfactual_v1710 import read_anchor
+        from datetime import date
+        anchor=date(2026,11,21)
+        row={"history_data":[{"date":str(anchor),"assets":100}]}
+        self.assertEqual(read_anchor(row,anchor),{"status":"UNAVAILABLE","reason":"ANCHOR_CAPTURE_MISSING_OR_UNSUPPORTED"})
+        self.assertEqual(read_anchor({"history_data":[]},anchor)["reason"],"ANCHOR_NAV_MISSING_OR_DUPLICATE")

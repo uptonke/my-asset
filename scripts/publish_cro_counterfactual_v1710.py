@@ -29,6 +29,9 @@ def read_anchor(row, anchor):
     matches = [x for x in row.get("history_data", []) if x.get("date") == str(anchor)]
     if len(matches) != 1:
         return {"status":"UNAVAILABLE","reason":"ANCHOR_NAV_MISSING_OR_DUPLICATE"}
+    valuation=matches[0].get("valuation")
+    if not isinstance(valuation,dict) or valuation.get("version") not in ("v1","v2"):
+        return {"status":"UNAVAILABLE","reason":"ANCHOR_CAPTURE_MISSING_OR_UNSUPPORTED"}
     try:
         _, tx, _ = parse_inputs(row)
         v = validate_snapshot(matches[0], tx)
