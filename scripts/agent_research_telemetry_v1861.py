@@ -1,0 +1,90 @@
+"""Private execution receipt wrapper; no retries, raw outputs or financial payloads."""
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timezone, date
+from pathlib import Path
+from uuid import UUID
+
+TABLE="agent_research_telemetry_v1861"
+SCRIPTS={"SHADOW":"agent_shadow_v18.py","TRADE":"cro_trade_detection_v185.py"}
+MARKERS={
+ "SHADOW_WEEKLY_RESEARCH_OK":"PASS","SHADOW_DRY_RUN_PASS":"PASS",
+ "SHADOW_SKIPPED_OUTSIDE_WINDOW":"SKIPPED","SHADOW_ALREADY_COMPLETED":"SKIPPED",
+ "SHADOW_DISABLED":"SKIPPED","SHADOW_WAITING_FOR_NAV":"WAITING",
+ "TRADE_DETECTION_DISABLED":"SKIPPED","TRADE_DETECTION_UNCHANGED":"UNCHANGED",
+ "TRADE_OBSERVATION_RECORDED":"PASS"}
+COVERAGE_KEYS={"RETURN","EFFICIENCY","COMMON_WEEKLY_ALPHA","XRAY","ETF_LOOKTHROUGH","REBALANCE","CRISIS","TAIL","EVT","JUMP_STRESS"}
+COVERAGE_VALUES={"PARTIAL_CERTIFIED_WINDOW","SHARED_ENGINE","ELIGIBLE","UNAVAILABLE","UNAVAILABLE_UNBOUND_SOURCE","UNAVAILABLE_POLICY_PARITY","RECEIPTED_HOLDINGS_EX_CASH","RECEIPTED_CURRENT_WEIGHT_PROXY","RECEIPTED_HISTORICAL_PROXY_ONLY"}
+BLOCKS={"FUTURE_NAV","SATURDAY_NAV_REQUIRED","ANCHOR_UNVERIFIED","WEIGHT_INPUT","NAV_IDENTITY","WEIGHT_ROUNDING","VERIFIED_WEEK_PAIR_REQUIRED","INVALID_RESEARCH_RF","CRO_CONTEXT_INVALID","POLICY_NOT_APPROVED","WORKER_CREDENTIAL_REQUIRED","PORTFOLIO_SCOPE","OWNER_MISMATCH"}
+FAILURES={"PORTFOLIO_UNAVAILABLE","EXISTING_RUN_REQUIRES_REVIEW","NO_RETRY","WRITE_UNCONFIRMED","FINISH_UNCONFIRMED","SOURCE_CHANGED","REGISTRY_LIMIT","NONTERMINAL","POST_START_ELIGIBILITY","UNCLASSIFIED"}
+
+def classify(lane,code,stdout):
+    # Only exact allowlisted markers from the selected worker are retained.
+    prefix="SHADOW_" if lane=="SHADOW" else "TRADE_"
+    for line in reversed(stdout.splitlines()):
+        marker=line.split(" ",1)[0].rstrip(":")
+        if not marker.startswith(prefix):continue
+        if code==0 and marker in MARKERS:return MARKERS[marker],marker
+        if code!=0:
+            if marker in {"SHADOW_BLOCKED_"+x for x in BLOCKS}:return "BLOCKED",marker
+            if marker in {"SHADOW_FAILED_"+x for x in FAILURES} or marker=="TRADE_DETECTION_BLOCKED_OR_UNCONFIRMED":return "FAILED",marker
+    return "FAILED","WORKER_RESULT_UNCONFIRMED"
+
+def health_payload(ctx,gate):
+    nav=ctx.get("nav_date")
+    if not isinstance(nav,str) or date.fromisoformat(nav).isoformat()!=nav:raise ValueError("NAV")
+    coverage=ctx.get("coverage",{})
+    if not isinstance(coverage,dict):raise ValueError("COVERAGE")
+    n=ctx.get("verified_contiguous_weeks")
+    if type(n) is not int or not 1<=n<=53:raise ValueError("WEEKS")
+    if gate not in ("ELIGIBLE","SKIPPED_OUTSIDE_WINDOW","WAITING_FOR_NAV"):raise ValueError("GATE")
+    return {"nav_date":nav,"verified_weeks":n,"gate":gate,"coverage":{k:v if isinstance(v,str) and v in COVERAGE_VALUES else "UNRECOGNIZED_STATUS" for k,v in coverage.items() if k in COVERAGE_KEYS}}
+
+def write_health(ctx,gate):
+    target=os.environ.get("AGENT_RESEARCH_HEALTH_FILE")
+    if target:Path(target).write_text(json.dumps(health_payload(ctx,gate)),encoding="utf-8")
+
+def main(lane):
+    if lane not in SCRIPTS:raise ValueError("LANE")
+    from supabase import create_client
+    owner=str(UUID(os.environ["CRO_COUNTERFACTUAL_OWNER_UID"]))
+    run=os.environ["GITHUB_RUN_ID"];attempt=int(os.environ["GITHUB_RUN_ATTEMPT"])
+    if not re.fullmatch(r"[0-9]{1,20}",run) or not 1<=attempt<=1000:raise ValueError("RUN")
+    mode="DRY_RUN" if lane=="SHADOW" and os.environ.get("AGENT_SHADOW_DRY_RUN")=="true" else "LIVE"
+    client=create_client(os.environ["SUPABASE_URL"],os.environ["SUPABASE_SERVICE_ROLE_KEY"])
+    identity={"owner_id":owner,"lane":lane,"run_id":run,"run_attempt":attempt}
+    # Verify migration and avoid executing an already-receipted attempt.
+    q=client.table(TABLE).select("run_id")
+    for key,value in identity.items():q=q.eq(key,value)
+    existing=q.limit(1).execute().data
+    if not isinstance(existing,list) or existing:raise RuntimeError("RECEIPT_PREFLIGHT")
+    started=datetime.now(timezone.utc)
+    with tempfile.TemporaryDirectory() as tmp:
+        health_path=Path(tmp)/"health.json"
+        child_env={**os.environ,"AGENT_RESEARCH_HEALTH_FILE":str(health_path)}
+        p=subprocess.run([sys.executable,str(Path(__file__).with_name(SCRIPTS[lane]))],env=child_env,capture_output=True,text=True,errors="replace")
+        status,reason=classify(lane,p.returncode,p.stdout)
+        health={}
+        if health_path.exists():
+            try:
+                raw=json.loads(health_path.read_text(encoding="utf-8"))
+                health=health_payload({"nav_date":raw["nav_date"],"verified_contiguous_weeks":raw["verified_weeks"],"coverage":raw["coverage"]},raw["gate"])
+            except Exception:
+                health={}
+        row={**identity,"mode":mode,"started_at":started.isoformat(),"finished_at":datetime.now(timezone.utc).isoformat(),"status":status,"reason":reason,"health":health}
+        saved=client.table(TABLE).insert(row).execute().data
+        if not isinstance(saved,list) or len(saved)!=1 or any(saved[0].get(k)!=v for k,v in identity.items()):raise RuntimeError("RECEIPT_UNCONFIRMED")
+        print("RESEARCH_TELEMETRY_RECORDED",lane,mode,status,reason)
+        return 1 if p.returncode or status in ("FAILED","BLOCKED") else 0
+
+if __name__=="__main__":
+    try:
+        code=main(sys.argv[1])
+    except Exception:
+        print("RESEARCH_TELEMETRY_UNCONFIRMED_NO_RETRY")
+        code=1
+    raise SystemExit(code)

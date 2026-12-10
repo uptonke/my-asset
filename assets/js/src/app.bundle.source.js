@@ -811,6 +811,52 @@ createApp({
         // AGENT 1.8.6: read-only projection of existing private research receipts.
         const autonomousLatest=computed(()=>shadowData.value?.runs?.[0]??null);
         const autonomousSchedule=ref({trade:null,nav:null});
+        const autonomousTelemetry=ref(null),autonomousTelemetryBusy=ref(false),autonomousTelemetryStatus=ref('尚未讀取執行遙測'),autonomousAsOf=ref(null);
+        let autonomousTelemetryEpoch=0;
+        const autonomousStatusLabel=s=>({PASS:'通過',SKIPPED:'正常跳過',WAITING:'等待 NAV',BLOCKED:'資料／政策阻擋',FAILED:'執行失敗',UNCHANGED:'帳本無變動',DESCRIPTIVE_MATCHED_WINDOWS:'同條件反事實配對',HUMAN_ARCHIVE_UNAVAILABLE:'人工情境封存不可用'}[s]||s||'未確認');
+        const autonomousReasonLabel=s=>({SHADOW_WEEKLY_RESEARCH_OK:'自主研究完成',SHADOW_DRY_RUN_PASS:'唯讀預檢通過',SHADOW_SKIPPED_OUTSIDE_WINDOW:'非週末研究窗口',SHADOW_ALREADY_COMPLETED:'本週已完成',SHADOW_WAITING_FOR_NAV:'等待合格週六 NAV',TRADE_DETECTION_UNCHANGED:'無帳本變動',TRADE_OBSERVATION_RECORDED:'已保存帳本觀察'}[s]||s||'—');
+        async function loadAutonomousTelemetry(){
+            if(autonomousTelemetryBusy.value||!isLoggedIn.value)return;
+            const epoch=++autonomousTelemetryEpoch;
+            autonomousTelemetryBusy.value=true;autonomousTelemetry.value=null;autonomousTelemetryStatus.value='讀取中…';
+            try{
+                const {data,error}=await supabase.auth.getSession(),uid=data?.session?.user?.id;
+                if(error||!uid)throw Error('AUTH');
+                const lanes=[['trade','TRADE','LIVE'],['live','SHADOW','LIVE'],['dry','SHADOW','DRY_RUN']];
+                const entries=await Promise.all(lanes.map(async ([key,lane,mode])=>{
+                    const result=await supabase.from('agent_research_telemetry_v1861').select('lane,mode,run_id,run_attempt,started_at,finished_at,status,reason,health').eq('owner_id',uid).eq('lane',lane).eq('mode',mode).order('finished_at',{ascending:false}).limit(1);
+                    if(result.error)throw Error(['42P01','PGRST205'].includes(result.error.code)?'MIGRATION_REQUIRED':'READ_FAILED');
+                    if(!Array.isArray(result.data))throw Error('READ_FAILED');
+                    return [key,result.data[0]??null];
+                }));
+                const current=await supabase.auth.getSession();
+                if(epoch!==autonomousTelemetryEpoch||!isLoggedIn.value||current.error||current.data?.session?.user?.id!==uid)return;
+                autonomousTelemetry.value=Object.fromEntries(entries);autonomousTelemetryStatus.value='已讀取最近各類執行回執';
+            }catch(e){if(epoch===autonomousTelemetryEpoch)autonomousTelemetryStatus.value=e?.message==='MIGRATION_REQUIRED'?'尚未安裝遙測資料表':'執行遙測讀取未確認';}
+            finally{if(epoch===autonomousTelemetryEpoch)autonomousTelemetryBusy.value=false;}
+        }
+        const autonomousHealth=computed(()=>{
+            const receipts=[autonomousTelemetry.value?.live,autonomousTelemetry.value?.dry].filter(r=>r&&r.health?.nav_date&&Object.keys(r.health?.coverage||{}).length).sort((a,b)=>Date.parse(b.finished_at)-Date.parse(a.finished_at));
+            return receipts[0]??null;
+        });
+        function autonomousWindow(stamp,h){
+            if(typeof stamp!=='string'||!/(Z|[+-]\d{2}:\d{2})$/.test(stamp)||!Number.isFinite(Date.parse(stamp)))return null;
+            const local=new Date(Date.parse(stamp)+8*3600000);
+            const day=Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate());
+            const delta=(6-local.getUTCDay()+7)%7||7;
+            const anchor=day+delta*86400000,end=anchor+h*7*86400000;
+            const fmt=x=>new Date(x).toISOString().slice(0,10);
+            return {anchor:fmt(anchor),end:fmt(end),eligible:fmt(end+8*86400000)};
+        }
+        const autonomousMaturityRows=computed(()=>{
+            const d=shadowData.value;if(!d||!Array.isArray(d.scenarios)||!Array.isArray(d.runs)||!Array.isArray(d.outcomes))return [];
+            const today=autonomousAsOf.value?new Date(autonomousAsOf.value+8*3600000).toISOString().slice(0,10):null;
+            return d.scenarios.flatMap(s=>[4,13].map(h=>{
+                const w=autonomousWindow(s.registered_at,h),run=d.runs.find(r=>r.run_id===s.run_id),o=d.outcomes.find(r=>r.run_id===s.run_id&&r.horizon_weeks===h);
+                const state=o?(o.result?.status==='ARCHIVED_PROXY_RESEARCH_ONLY'?'已封存可用':o.result?.status==='UNAVAILABLE'?'不可用':'封存狀態未知'):!w||!today||run?.status!=='PASS'?'資格未確認':d.outcomes.length>=100?'封存查詢可能截斷':today<w.eligible?'等待成熟窗口':'已達日期門檻，待核證封存';
+                return {id:s.run_id+'|'+h,h,nav:run?.nav_date??'—',anchor:w?.anchor??'—',end:w?.end??'—',eligible:w?.eligible??'—',state};
+            }));
+        });
         function autonomousNextSlot(now,weekday,hour,minute){
             const local=new Date(now+8*3600000);
             const slot=Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate(),hour,minute)-8*3600000;
@@ -830,9 +876,9 @@ createApp({
         }));
         async function refreshAutonomousResearch(){
             if(!isLoggedIn.value)return;
-            const now=Date.now();
+            const now=Date.now();autonomousAsOf.value=now;
             autonomousSchedule.value={trade:autonomousNextSlot(now,null,23,15),nav:autonomousNextSlot(now,6,10,15)};
-            await Promise.all([loadShadowResearch(),loadCroTradeRisk()]);
+            await Promise.all([loadShadowResearch(),loadCroTradeRisk(),loadAutonomousTelemetry()]);
         }
         watch(agentSection,section=>{if(section==='autonomous'&&isLoggedIn.value)refreshAutonomousResearch();});
         const croTradeLabel=s=>croTradeRiskModule.value?.statusLabel(s)||s||'未提供';
@@ -1883,7 +1929,7 @@ ${JSON.stringify(croCompact(candidates))}
         // First authenticated entry reads only; manual buttons remain available to retry.
         let agentReadStarted=false;
         watch([isLoggedIn,currentTab],async ([logged,tab])=>{
-            if(!logged){agentReadStarted=false;agentSection.value='review';agentResearchDraft.value=null;agentCost.value='';agentCash.value='';inferenceRows.value=[];inferenceRecord.value=null;inferenceReplay.value=null;autonomousSchedule.value={trade:null,nav:null};shadowEpoch++;shadowData.value=null;shadowBusy.value=false;shadowStatus.value='尚未讀取 AI Shadow Research';croTradeRiskEpoch++;croTradeRiskData.value=null;croTradeRiskBusy.value=false;croTradeRiskStatus.value='尚未讀取自動交易研究';croTradeResearchStatus.value='';croTradeConfirmBusy.value=false;croTradeConfirmStatus.value='';return;}
+            if(!logged){agentReadStarted=false;agentSection.value='review';agentResearchDraft.value=null;agentCost.value='';agentCash.value='';inferenceRows.value=[];inferenceRecord.value=null;inferenceReplay.value=null;autonomousSchedule.value={trade:null,nav:null};autonomousAsOf.value=null;autonomousTelemetryEpoch++;autonomousTelemetry.value=null;autonomousTelemetryBusy.value=false;autonomousTelemetryStatus.value='尚未讀取執行遙測';shadowEpoch++;shadowData.value=null;shadowBusy.value=false;shadowStatus.value='尚未讀取 AI Shadow Research';croTradeRiskEpoch++;croTradeRiskData.value=null;croTradeRiskBusy.value=false;croTradeRiskStatus.value='尚未讀取自動交易研究';croTradeResearchStatus.value='';croTradeConfirmBusy.value=false;croTradeConfirmStatus.value='';return;}
             if(tab!=='agent'||agentReadStarted||agentReading.value)return;
             agentReadStarted=true;agentReading.value=true;
             try{
@@ -9748,7 +9794,7 @@ chartCML.data.datasets = [
             terminalStatusLabel, terminalAxis,
             syncHoldingsHeaderScroll,
             agentProxyBusy, agentProxyStatus, agentProxyQuota, checkAgentProxy,
-            shadowData,shadowBusy,shadowStatus,loadShadowResearch,autonomousLatest,autonomousMaturity,autonomousSchedule,refreshAutonomousResearch,
+            shadowData,shadowBusy,shadowStatus,loadShadowResearch,autonomousLatest,autonomousMaturity,autonomousSchedule,refreshAutonomousResearch,autonomousTelemetry,autonomousTelemetryBusy,autonomousTelemetryStatus,autonomousStatusLabel,autonomousReasonLabel,autonomousHealth,autonomousMaturityRows,
             inferenceRows,inferenceRecord,inferenceReplay,inferenceBusy,inferenceStatus,inferenceModel,inferenceModels,inferenceInRate,inferenceOutRate,inferenceStats,inferenceAction,
             croTradeRiskData, croTradeRiskBusy, croTradeRiskStatus, loadCroTradeRisk, croTradeLabel, croTradeFmt, croTradeRows, croTradeResearchStatus, croTradeConfirmBusy, croTradeConfirmStatus, saveCroTradeConfirmation,
             agentSection, agentSections, agentReading, agentMetrics, agentHighlights, agentResearchBusy, agentResearchStatus, agentResearchDraft, agentDraftCurrent, agentDraftDecision, agentCost, agentCash, agentAuditSuggestions, runAgentResearch, prepareAgentDecision, prepareAgentScenario,
