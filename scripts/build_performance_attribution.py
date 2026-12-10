@@ -690,7 +690,7 @@ def _json_difference(expected,actual):
 
 # Only fixed schema names may appear in failure logs, never dynamic
 # asset keys, values, report contents or JSON parsing exception messages.
-_READBACK_SECTIONS=frozenset(("version","engine_version","financial_econometrics","monte_carlo_research","monte_carlo_prospective","monte_carlo_dcc_prospective","mc_optimizer_research",
+_READBACK_SECTIONS=frozenset(("version","engine_version","financial_econometrics","agent_mc_reference_v18610","monte_carlo_research","monte_carlo_prospective","monte_carlo_dcc_prospective","mc_optimizer_research",
     "production_diagnostics","decision_attribution","portfolio_policy_monitoring",
     "benchmark_governance","active_risk_attribution","actual_portfolio_reconciliation",
     "actual_portfolio_audit","quality","point_in_time","brinson","historical_brinson",
@@ -943,6 +943,14 @@ def main():
                 report["mc_optimizer_research"]={"version":"MC OPT 2.0.5","status":"BLOCKED",
                     "research_only":True,"execution_permission":False,"trade_signal_enabled":False,
                     "optimizer_permission":False,"reason":"PRIVATE_RESEARCH_BUILD_FAILED"}
+    # Narrow reference for enabled weekly AGENT research, separate from optional full MC report.
+    if os.getenv("AGENT_MC_REFERENCE_ENABLED","false")=="true" and "monte_carlo_research" not in report:
+        with publish_stage("AGENT_MC_REFERENCE"):
+            try:
+                from cro_governed_evidence_v18610 import build_reference
+                report["agent_mc_reference_v18610"]=clean_json(build_reference(report,econ))
+            except Exception:
+                report["agent_mc_reference_v18610"]={"version":"AGENT_MC_REFERENCE_V18610","status":"BLOCKED","research_only":True,"execution_permission":False}
     with publish_stage("SERIALIZE_REPORT"):
         report_id=str(uuid.uuid4())
         report['report_id']=report_id
