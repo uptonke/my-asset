@@ -34,7 +34,7 @@
 <link rel="stylesheet" href="assets/css/99-audt-workspace.css?v=audt-ui4918-compact">
 <link rel="stylesheet" href="assets/css/98-port-overview.css?v=port-v4621a">
 <link rel="stylesheet" href="assets/css/99-perf-workspace.css?v=perf-v466-ui467">
-<link rel="stylesheet" href="assets/css/99-agent-workspace.css?v=agent1711-agent180">
+<link rel="stylesheet" href="assets/css/99-agent-workspace.css?v=agent1864">
 <link rel="icon" href="data:,">
 </head>
 <body class="min-h-screen flex flex-col text-sm bg-[#0f172a]">
@@ -9018,7 +9018,7 @@
                     <button type="button" class="terminal-secondary-button" @click="goToTab('summary')">返回總覽</button>
                 </div>
                 <div class="rounded-xl border border-white/10 bg-black/20 p-3 min-w-0">
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><strong class="text-sm text-white">研究工作台</strong><span class="text-xs text-gray-400">RESEARCH_ONLY · AGENT 1.8 Shadow Preview</span></div>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><strong class="text-sm text-white">研究工作台</strong><span class="text-xs text-gray-400">RESEARCH_ONLY · AGENT 1.8.6.4</span></div>
                     <p class="text-xs text-gray-400 mt-1">手動保存的紀錄及假設情境不是交易指令、成交證據或因果成效。首次進入自動讀取既有紀錄；切換頁面不會自動保存或執行分析。</p>
                     <nav class="agent-nav mt-3" aria-label="AGENT 區段導覽">
                         <button v-for="item in agentSections" v-show="item.id==='review'||isLoggedIn" :key="item.id" type="button" :data-agent-section="item.id" :aria-pressed="agentSection===item.id" :aria-controls="'agent-'+item.id" class="terminal-secondary-button" @click="agentSection=item.id">{{ item.label }}</button>
@@ -9262,8 +9262,8 @@
             </section>
             <section v-if="isLoggedIn" v-show="agentSection==='autonomous'" class="agent-section rounded-xl border border-white/10 bg-black/20 p-4 mt-4 min-w-0" id="agent-autonomous" aria-label="自主研究總覽">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div><p class="terminal-eyebrow">AUTONOMOUS RESEARCH · AGENT 1.8.6</p><h3 class="text-lg font-bold text-white">自主研究總覽</h3><p class="text-xs text-gray-400 mt-1">RESEARCH_ONLY｜唯讀研究紀錄；不下單、不啟動模型、不推測人工動機。</p></div>
-                    <button type="button" class="terminal-secondary-button" :disabled="shadowBusy||croTradeRiskBusy" @click="refreshAutonomousResearch">{{ shadowBusy||croTradeRiskBusy?'讀取中…':'重新讀取全部' }}</button>
+                    <div><p class="terminal-eyebrow">AUTONOMOUS RESEARCH · AGENT 1.8.6.4</p><h3 class="text-lg font-bold text-white">自主研究總覽</h3><p class="text-xs text-gray-400 mt-1">RESEARCH_ONLY｜唯讀研究紀錄；不下單、不啟動模型、不推測人工動機。</p></div>
+                    <button type="button" class="terminal-secondary-button" :disabled="shadowBusy||croTradeRiskBusy||autonomousTelemetryBusy" @click="refreshAutonomousResearch">{{ shadowBusy||croTradeRiskBusy||autonomousTelemetryBusy?'讀取中…':'重新讀取全部' }}</button>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
                     <article class="rounded-lg border border-white/10 p-3 min-w-0">
@@ -9291,9 +9291,29 @@
                         <p class="text-xs text-gray-300 mt-2">最近保存研究：{{ autonomousLatest?.created_at ? croDecisionTime(autonomousLatest.created_at) : '未提供' }}｜{{ autonomousLatest?.status || (shadowData ? '尚無保存紀錄' : '未確認') }}<span v-if="autonomousLatest?.reason"> · {{ autonomousLatest.reason }}</span></p>
                         <p v-if="shadowData&&!shadowData.runs.length" class="text-xs text-gray-400 mt-2">尚無正式研究紀錄；可能在等待合格週六 NAV、政策或排程。唯讀預檢不建立研究紀錄。</p>
                         <p class="text-xs text-gray-400 mt-2">設定排程：週六台北 10:15 啟動 NAV 擷取；下個擷取排程 {{ autonomousSchedule.nav ? croDecisionTime(autonomousSchedule.nav) : '—' }}。非實際研究開始時間，仍須擷取成功及通過治理條件。</p>
-                        <p class="text-xs text-gray-400 mt-2">Dry Run／最近工作流狀態：未同步至資料庫；請查看 GitHub Actions Log。</p>
+                        <p class="text-xs text-gray-400 mt-2">最近研究及預檢回執見下方；工作流在研究步驟前失敗或取消時可能沒有回執。</p>
                         <a class="text-xs text-gray-300 underline" href="https://github.com/uptonke/my-asset/actions/workflows/private-agent-shadow-research.yml" target="_blank" rel="noopener noreferrer">研究與 Dry Run 執行紀錄</a>
                     </article>
+                </div>
+                <div class="rounded-lg border border-white/10 p-3 mt-3">
+                    <h4 class="text-sm font-semibold text-white">執行遙測｜最近保存回執</h4>
+                    <p class="text-xs text-gray-400 mt-1" role="status">{{ autonomousTelemetryStatus }}。非 GitHub 即時工作流監控；未保存不代表未執行。</p>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-2 mt-2">
+                        <div v-for="item in [{key:'trade',label:'每日交易掃描'},{key:'live',label:'每週正式研究'},{key:'dry',label:'唯讀 Dry Run'}]" :key="item.key" class="agent-kpi">
+                            <span>{{ item.label }}</span><strong>{{ autonomousTelemetry?.[item.key] ? autonomousStatusLabel(autonomousTelemetry[item.key].status) : '未確認' }}</strong>
+                            <small v-if="autonomousTelemetry?.[item.key]">{{ croDecisionTime(autonomousTelemetry[item.key].finished_at) }}｜{{ autonomousReasonLabel(autonomousTelemetry[item.key].reason) }}</small>
+                            <small v-else>尚無可讀取回執</small>
+                            <a v-if="autonomousTelemetry?.[item.key]" class="text-xs underline" :href="'https://github.com/uptonke/my-asset/actions/runs/'+autonomousTelemetry[item.key].run_id" target="_blank" rel="noopener noreferrer">執行紀錄</a>
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-400 mt-2">Dry Run 僅新增遙測，不呼叫模型、不新增正式研究或情境。舊紀錄不回填。</p>
+                </div>
+                <div class="rounded-lg border border-white/10 p-3 mt-3">
+                    <h4 class="text-sm font-semibold text-white">研究健康｜最近可核證的計算摘要</h4>
+                    <p v-if="autonomousHealth" class="text-xs text-gray-300 mt-2">NAV {{ autonomousHealth.health.nav_date }}｜連續核證 {{ autonomousHealth.health.verified_weeks }} 週｜{{ autonomousHealth.mode }}｜{{ croDecisionTime(autonomousHealth.finished_at) }}｜{{ autonomousHealth.health.gate }}</p>
+                    <p v-else class="text-xs text-gray-400 mt-2">尚無可讀取的遙測核證摘要；請執行一次新版 Dry Run。</p>
+                    <div v-if="autonomousHealth" class="grid grid-cols-1 md:grid-cols-2 gap-1 mt-2"><div v-for="(status,key) in autonomousHealth.health.coverage" :key="key" class="text-xs break-words">{{ key }} · {{ status }}</div></div>
+                    <p class="text-xs text-gray-400 mt-2">來源核證狀態非模型正確率；部分覆蓋或研究代理不代表完整風險核證。</p>
                 </div>
                 <div class="rounded-lg border border-white/10 p-3 mt-3">
                     <h4 class="text-sm font-semibold text-white">研究證據與排序比較</h4>
@@ -9301,7 +9321,7 @@
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-2 mt-2">
                         <div class="agent-kpi"><span>{{ autonomousLatest?.ranking_version || 'RULE_V3' }}</span><strong class="text-sm break-words">{{ autonomousLatest?.rule_focus_ids?.join(' → ') || '未保存' }}</strong></div>
                         <div class="agent-kpi"><span>{{ autonomousLatest?.model || 'Gemini' }}</span><strong class="text-sm break-words">{{ autonomousLatest?.selection?.focus_ids?.join(' → ') || '未保存' }}</strong></div>
-                        <div class="agent-kpi"><span>人工情境匹配（最多 100 筆來源）</span><strong>{{ shadowData?.comparison.length ?? '—' }}</strong><small>{{ shadowData?.comparison_status || '未讀取' }}</small></div>
+                        <div class="agent-kpi"><span>人工情境匹配（最多 100 筆來源）</span><strong>{{ shadowData?.comparison.length ?? '—' }}</strong><small>{{ shadowData ? autonomousStatusLabel(shadowData.comparison_status) : '未讀取' }}</small></div>
                     </div>
                     <p v-if="autonomousLatest?.rule_focus_ids?.length&&autonomousLatest?.selection?.focus_ids?.length" class="text-xs text-gray-400 mt-2">同證據 {{ autonomousLatest.rule_focus_ids.filter(id=>autonomousLatest.selection.focus_ids.includes(id)).length }}/{{ autonomousLatest.rule_focus_ids.length }}；一致度非正確率。</p>
                     <p class="text-xs text-gray-300 mt-3">最近研究的來源覆蓋｜NAV {{ autonomousLatest?.nav_date || '—' }}</p>
@@ -9311,6 +9331,8 @@
                 <div class="rounded-lg border border-white/10 p-3 mt-3">
                     <h4 class="text-sm font-semibold text-white">4／13 週前瞻驗證｜封存進度</h4>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2"><div v-for="m in autonomousMaturity" :key="m.h" class="agent-kpi"><span>{{ m.h }} 週</span><strong>{{ m.archived ?? '—' }} 筆已封存可用</strong><small>不可用 {{ m.unavailable ?? '—' }}｜其他狀態 {{ m.other ?? '—' }}</small></div></div>
+                    <div v-if="autonomousMaturityRows.length" class="overflow-x-auto mt-2"><table class="w-full text-xs"><thead><tr><th>研究 NAV</th><th>週數</th><th>預定錨點</th><th>期末</th><th>最早封存資格日</th><th>狀態</th></tr></thead><tbody><tr v-for="m in autonomousMaturityRows" :key="m.id"><td>{{ m.nav }}</td><td>{{ m.h }}</td><td>{{ m.anchor }}</td><td>{{ m.end }}</td><td>{{ m.eligible }}</td><td>{{ m.state }}</td></tr></tbody></table></div>
+                    <p v-else class="text-xs text-gray-400 mt-2">{{ shadowData ? '尚無已登錄 AI 情境；不產生預計封存日期。' : '情境資料尚未確認。' }}</p>
                     <p class="text-xs text-gray-400 mt-2">最近最多 100 筆結果；未封存不等於未成熟，不能以樣本上限推算待成熟數。需期末後 8 天窗口及合格資料。配對僅描述同條件反事實，不代表真實交易績效。</p>
                 </div>
                         <details class="rounded-lg border border-white/10 p-3 mt-3">
@@ -9332,7 +9354,7 @@
                                 <p class="text-xs text-gray-400 mt-2">4／13 週結果需期末後 8 天封存窗口；缺少核證期初或市場 vintage 時為不可用。</p>
                                 <div v-if="shadowData.outcomes.length" class="overflow-x-auto"><table class="w-full text-xs"><thead><tr><th>起點</th><th>週數</th><th>狀態</th><th>替代減基準 pp</th></tr></thead><tbody><tr v-for="r in shadowData.outcomes" :key="r.run_id+'|'+r.horizon_weeks"><td class="p-2">{{ r.result.anchor_date||'—' }}</td><td>{{ r.horizon_weeks }}</td><td>{{ r.result.status }} {{ r.result.reason||'' }}</td><td>{{ r.result.incremental_return_pp==null?'—':r.result.incremental_return_pp.toFixed(2) }}</td></tr></tbody></table></div>
                                 <p class="text-xs text-gray-400 mt-2">AI／人工反事實：僅比較相同期間、基準、成本政策及封存資料的假設情境；不是人類真實交易績效，也不是獨立樣本。</p>
-                                <p class="text-xs text-gray-300">{{ shadowData.comparison_status }}｜配對 {{ shadowData.comparison?.length||0 }}</p>
+                                <p class="text-xs text-gray-300">{{ autonomousStatusLabel(shadowData.comparison_status) }}｜配對 {{ shadowData.comparison?.length||0 }}</p>
                                 <div v-if="shadowData.comparison?.length" class="overflow-x-auto"><table class="w-full text-xs"><thead><tr><th>起點</th><th>週數</th><th>AI 情境差額 pp</th><th>人工情境差額 pp</th></tr></thead><tbody><tr v-for="(r,i) in shadowData.comparison" :key="i"><td>{{ r.anchor_date }}</td><td>{{ r.horizon_weeks }}</td><td>{{ r.ai_incremental_pp.toFixed(2) }}</td><td>{{ r.human_incremental_pp.toFixed(2) }}</td></tr></tbody></table></div>
                             </div>
                         </details>
@@ -10042,7 +10064,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard186"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard1864"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
