@@ -93,5 +93,35 @@ class WalkForwardTests(unittest.TestCase):
         with self.assertRaises(ValueError):wf.build_walkforward(bad,r,w,["A","B","C","D"])
 
 
+    def test_matched_window_and_paired_bootstrap_v209(self):
+        from mc_optimizer_comparison_v209 import paired_interval, prefix, build_comparison
+        ds,r,w=self.fixture(69)
+        a=np.linspace(-.02,.03,43)
+        self.assertEqual(paired_interval(a[:17],a[:17],4)["status"],"INSUFFICIENT_SAMPLE")
+        x=paired_interval(a,a,4)
+        self.assertEqual((x["lower"],x["upper"],x["observed_difference"]),(0.,0.,0.))
+        self.assertEqual(x,paired_interval(a,a,4))
+        with self.assertRaises(ValueError):prefix([{"completed_weeks":1,"rows":[{"date":"a"}]},{"completed_weeks":1,"rows":[{"date":"b"}]}])
+        # Simple deterministic targets keep this test fast; baseline strategy still drifts.
+        def fixed(train,pre,name,initial,**kw):
+            if name=="BUY_HOLD":return pre.copy()
+            if name=="PERIODIC_REBALANCE":return initial.copy()
+            v=pre.copy();d=min(.01,v[0]);v[0]-=d;v[1]+=d
+            return v
+        with patch.object(wf,"targets",side_effect=fixed):
+            lanes=[wf.replay(ds,r,w,k) for k in wf.TRAIN_WINDOWS]
+            c=build_comparison(ds,r,w,lanes)
+            self.assertEqual(c["common_window"]["dates"],ds[52:])
+            self.assertEqual(c["common_window"]["status"],"INSUFFICIENT_SCORE_SAMPLE")
+            a,b=c["common_window"]["lanes"]
+            self.assertAlmostEqual(a["metrics"]["BUY_HOLD"]["net_cumulative"],b["metrics"]["BUY_HOLD"]["net_cumulative"],places=12)
+            stress=c["cost_sensitivity"]
+            self.assertEqual(stress["training_weeks"],26)
+            self.assertEqual(stress["dates"],ds[26:])
+            self.assertEqual([x["cost_bps"] for x in stress["scenarios"]],[25,50,100])
+            fees=[x["metrics"]["MIN_VARIANCE"]["cost_initial_nav"] for x in stress["scenarios"]]
+            self.assertTrue(fees[0]<fees[1]<fees[2])
+
+
 if __name__=="__main__":
     unittest.main()
