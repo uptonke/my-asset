@@ -120,6 +120,8 @@ def build(parent,detail):
     try:
         selected,audit=select_history(parent,detail,panel_inputs)
         out["history_source"]=audit["selected"]
+        from mc_optimizer_turnover_v210 import history_diagnostic
+        out["history_diagnostic_v210"]=history_diagnostic(audit)
         if selected is None:raise ValueError("INSUFFICIENT_FULL_COHORT_HISTORY")
         panel,(dates,r,w,_,assets,ex)=selected
         if len(dates)<SHORT_TRAIN:raise ValueError("INSUFFICIENT_FULL_COHORT_HISTORY")
@@ -146,6 +148,11 @@ def build(parent,detail):
         except Exception:
             out["walkforward"]={"status":"BLOCKED","reason":"WALKFORWARD_UNAVAILABLE"}
         if out["walkforward"]["status"]!="RESEARCH_ONLY":out["status"]="PARTIAL_RESEARCH"
+        try:
+            from mc_optimizer_turnover_v210 import build as build_turnover
+            out["turnover_v210"]=build_turnover(all_dates,all_r,w,out["walkforward"].get("lanes",[]))
+        except Exception:
+            out["turnover_v210"]={"version":"MC OPT 2.0.10b","status":"BLOCKED","reason":"TURNOVER_RESEARCH_UNAVAILABLE","rows":[],"research_only":True,"execution_permission":False}
         from mc_optimizer_governance import source_binding, historical, governance
         try:
             out["source_binding"]=source_binding(parent,panel,out,all_dates,all_r,w,ids)
