@@ -4262,8 +4262,9 @@
 <details class="mc-method"><summary>逐週時序及費用核對</summary><details v-for="(v,name) in l.strategies" :key="name"><summary>{{ name }}</summary><div class="mc-table-wrap"><table class="mc-table"><thead><tr><th>報酬週末</th><th>訓練截止</th><th>調整</th><th>毛報酬</th><th>淨報酬</th><th>換手</th><th>費用 bp</th><th>週末 NAV</th></tr></thead><tbody><tr v-for="x in v.weeks" :key="x.date"><td>{{ x.date }}</td><td>{{ x.training_end }}</td><td>{{ x.rebalance?'是':'否' }}</td><td>{{ (100*x.gross_return).toFixed(3) }}%</td><td>{{ (100*x.net_return).toFixed(3) }}%</td><td>{{ (100*x.turnover).toFixed(3) }}%</td><td>{{ (10000*x.fee_fraction).toFixed(3) }}</td><td>{{ x.nav.toFixed(5) }}</td></tr></tbody></table></div></details></details>
 </template></details></div>
 <div v-if="o.walkforward?.comparison_v209" class="mc-section">
-<h4>MC OPT 2.0.9a–c · 同期比較、區塊重抽樣與成本壓力</h4>
+<h4>MC OPT 2.0.9a–c · 同期比較、區塊重抽樣與成本壓力 · {{ o.walkforward.comparison_v209.status }}</h4>
 <template v-for="c in [o.walkforward.comparison_v209]" :key="c.version">
+<p v-if="c.reason" class="mc-note">比較未生成：{{ c.reason }}；保留原始時序回測。</p>
 <p class="mc-note">同一標的及初始配置重新起跑，調整日同步；不同訓練窗使用各自的事前資料。失敗週不跳過。所有結果仍為回溯描述，非 PIT 或晉級證據。</p>
 <details class="mc-method" open><summary>2.0.9a · 同起點訓練窗比較 · {{ c.common_window.status }}</summary>
 <p class="mc-note">{{ c.common_window.dates[0] || '—' }} ～ {{ c.common_window.dates.at(-1) || '—' }} · 共同 {{ c.common_window.dates.length }} 週</p>
