@@ -40,3 +40,33 @@ class Receipts(unittest.TestCase):
         self.assertFalse(select_bound_risk(copy,a,"2026-12-12",now)["modules"])
     def test_hash_numeric_roundtrip(self):
         self.assertEqual(digest({"a":1.0,"b":2}),digest({"b":2.0,"a":1}))
+
+    def test_diagnostics_do_not_promote_bad_sources(self):
+        row,a,now=self.fixture()
+        x=row["chaos_meta"]["xray_meta"]
+        x["cro_market_inputs"]["QQQ"]["last"]="2026-12-13"
+        x["cro_receipt"]["payload_sha256"]=digest(xray_core(x))
+        r=select_bound_risk(row,a,"2026-12-12",now)
+        self.assertFalse(r["modules"])
+        self.assertIn("MARKET_AFTER_NAV",r["diagnostics"]["XRAY"])
+        self.assertEqual(r["diagnostics"]["ETF_LOOKTHROUGH"],["UPSTREAM_XRAY_BLOCKED"])
+        self.assertIn("APPROVED_POLICY_BINDING_NOT_IMPLEMENTED",r["diagnostics"]["REBALANCE"])
+        self.assertIn("CRO_STRESS_BINDING_NOT_IMPLEMENTED",r["diagnostics"]["JUMP_STRESS"])
+        row,a,now=self.fixture()
+        row["settings"]["exchangeRate"]=11
+        r=select_bound_risk(row,a,"2026-12-12",now)
+        self.assertIn("PORTFOLIO_SOURCE_HASH_MISMATCH",r["diagnostics"]["XRAY"])
+        row,a,now=self.fixture()
+        row["chaos_meta"]["evt_robustness"]["es95_pct"]=-3
+        r=select_bound_risk(row,a,"2026-12-12",now)
+        self.assertIn("xray",r["modules"])
+        self.assertNotIn("evt",r["modules"])
+        self.assertIn("PAYLOAD_HASH_MISMATCH",r["diagnostics"]["EVT"])
+
+    def test_candidate_rejects_stale_or_unverified_anchor_before_network(self):
+        from cro_anchor_risk_refresh_v1866 import refresh_anchor_candidate
+        row,a,now=self.fixture()
+        with self.assertRaisesRegex(ValueError,"FRESH_ANCHOR_REQUIRED"):
+            refresh_anchor_candidate(row,a,"2026-12-05",now)
+        with self.assertRaisesRegex(ValueError,"ANCHOR_UNVERIFIED"):
+            refresh_anchor_candidate(row,{},"2026-12-12",now)
