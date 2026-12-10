@@ -7,6 +7,7 @@ from scipy.optimize import linprog, minimize
 
 VERSION="MC OPT 2.0.5"
 TRAIN=104
+SHORT_TRAIN=52
 CAP=.10
 COST=.0025
 SHRINK=.20
@@ -32,7 +33,7 @@ def metrics(r,w,w0,cov):
 
 def solve(r,w0):
     r=np.asarray(r,dtype=float);w0=np.asarray(w0,dtype=float)
-    if r.ndim!=2 or r.shape[0]!=TRAIN or r.shape[1]!=len(w0) or len(w0)<2 or not np.isfinite(r).all() or np.any(r<=-1):
+    if r.ndim!=2 or r.shape[0] not in (SHORT_TRAIN,TRAIN) or r.shape[1]!=len(w0) or len(w0)<2 or not np.isfinite(r).all() or np.any(r<=-1):
         raise ValueError("INVALID_COMMON_SAMPLE")
     if not np.isfinite(w0).all() or np.any(w0<=0) or not 0<w0.sum()<=1+1e-10:
         raise ValueError("INVALID_CURRENT_WEIGHTS")
@@ -113,14 +114,16 @@ def build(parent,detail):
         out["history_source"]=audit["selected"]
         if selected is None:raise ValueError("INSUFFICIENT_FULL_COHORT_HISTORY")
         panel,(dates,r,w,_,assets,ex)=selected
-        if len(dates)<TRAIN:raise ValueError("INSUFFICIENT_FULL_COHORT_HISTORY")
-        ids=[a["asset_id"] for a in assets];dates=list(dates[-TRAIN:]);r=np.asarray(r[-TRAIN:]);w=np.asarray(w)
+        if len(dates)<SHORT_TRAIN:raise ValueError("INSUFFICIENT_FULL_COHORT_HISTORY")
+        train=TRAIN if len(dates)>=TRAIN else SHORT_TRAIN
+        ids=[a["asset_id"] for a in assets];dates=list(dates[-train:]);r=np.asarray(r[-train:]);w=np.asarray(w)
+        out.update(training_weeks=train,minimum_tail_mass=train*(1-LEVEL),sample_status="FULL_104" if train==TRAIN else "SHORT_52_DESCRIPTIVE_ONLY")
         out.update(assets=ids,as_of=dates[-1],start=dates[0],exposure_basis=ex["basis"],
                    observed_at=panel["observed_at"],
                    input_sha256=hashlib.sha256(json.dumps({"dates":dates,"assets":ids,"returns":r.tolist(),
                     "weights":w.tolist()},sort_keys=True,allow_nan=False).encode()).hexdigest())
         out.update(solve(r,w))
-        out["status"]="RESEARCH_ONLY" if all(x["status"]=="RESEARCH_ONLY" for x in out["candidates"]) else "PARTIAL_RESEARCH"
+        out["status"]="RESEARCH_ONLY" if train==TRAIN and all(x["status"]=="RESEARCH_ONLY" for x in out["candidates"]) else "PARTIAL_RESEARCH"
     except ValueError as exc:
         out["reason"]=str(exc) if str(exc) in ("INSUFFICIENT_FULL_COHORT_HISTORY","INVALID_COMMON_SAMPLE","INVALID_CURRENT_WEIGHTS","NONPOSITIVE_ASSET_VARIANCE","INVALID_COVARIANCE") else "INPUT_OR_SOLVER_UNAVAILABLE"
     except Exception:
