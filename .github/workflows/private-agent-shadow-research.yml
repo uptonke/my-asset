@@ -57,5 +57,7 @@ jobs:
       - run: node scripts/build_cro_shared_core_v183.mjs --check
       - run: node tests/test_cro_server_parity_v183.mjs
       - run: node tests/test_cro_bound_risk_v183.mjs
+      - run: node tests/test_cro_policy_candidate_v1869.mjs
+      - run: python -m unittest discover -s tests -p test_cro_policy_mc_binding_v1869.py
       - run: python -m unittest discover -s tests -p test_agent_cro_receipts_v183.py
       - run: python scripts/agent_research_telemetry_v1861.py SHADOW
