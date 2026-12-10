@@ -67,4 +67,20 @@ class GovernanceTests(unittest.TestCase):
         self.assertNotIn("MC_ALLOC_SHADOW",health_payload(ctx,"SKIPPED_OUTSIDE_WINDOW")["policy_mc_candidates"])
 
 
+    def test_candidate_only_audit_no_fake_nav_count(self):
+        from unittest.mock import patch
+        from agent_research_telemetry_v1861 import health_payload,sanitize_policy_mc_candidates
+        from mc_optimizer_cro_source_audit import verify_cro,same,VERSION
+        v={"status":"RESEARCH_ONLY","reason":"OPTIMIZER_INPUT_MATCH_NOT_NUMERICAL_REPLAY",
+           "input_sha256":"a"*64,"result_sha256":"b"*64,"sample_weeks":104,"weights":[.2]}
+        candidates={"MC_ALLOC_SHADOW":v}
+        self.assertNotIn("weights",sanitize_policy_mc_candidates(candidates)["MC_ALLOC_SHADOW"])
+        with self.assertRaises(ValueError):
+            health_payload({"nav_date":"2026-12-05","verified_contiguous_weeks":0,"policy_mc_candidates":candidates},"SKIPPED_OUTSIDE_WINDOW")
+        o={"version":VERSION,"input_sha256":"a"*64,"training_weeks":104}
+        with patch("mc_optimizer_cro_source_audit.shadow_evidence",return_value=v):
+            self.assertEqual(verify_cro({"nav_as_of":"2026-12-05","mc_optimizer_research":o},{})["sample_weeks"],104)
+        self.assertTrue(same({"a":[.1]},{"a":[.1+1e-13]}))
+        self.assertFalse(same({"a":1},{"a":True}))
+
 if __name__=="__main__":unittest.main()
