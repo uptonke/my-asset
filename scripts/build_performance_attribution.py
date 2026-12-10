@@ -690,7 +690,7 @@ def _json_difference(expected,actual):
 
 # Only fixed schema names may appear in failure logs, never dynamic
 # asset keys, values, report contents or JSON parsing exception messages.
-_READBACK_SECTIONS=frozenset(("version","engine_version","financial_econometrics","monte_carlo_research","monte_carlo_prospective","monte_carlo_dcc_prospective",
+_READBACK_SECTIONS=frozenset(("version","engine_version","financial_econometrics","monte_carlo_research","monte_carlo_prospective","monte_carlo_dcc_prospective","mc_optimizer_research",
     "production_diagnostics","decision_attribution","portfolio_policy_monitoring",
     "benchmark_governance","active_risk_attribution","actual_portfolio_reconciliation",
     "actual_portfolio_audit","quality","point_in_time","brinson","historical_brinson",
@@ -931,6 +931,18 @@ def main():
                     "research_only":True,"execution_permission":False,
                     "trade_signal_enabled":False,"reason":"PRIVATE_RESEARCH_BUILD_FAILED"}
                 print("MC_PRIVATE_REPORT_BLOCKED",flush=True)
+    # Separate research-only allocator. Never feeds the legacy browser optimizer or CRO.
+    if os.getenv("MC_PRIVATE_REPORT_ENABLED","false").lower()=="true":
+        with publish_stage("MC_OPTIMIZER_RESEARCH"):
+            try:
+                from mc_optimizer_research import build as build_optimizer_research
+                from contextlib import redirect_stdout,redirect_stderr
+                with open(os.devnull,"w") as quiet, redirect_stdout(quiet), redirect_stderr(quiet):
+                    report["mc_optimizer_research"]=clean_json(build_optimizer_research(report,econ))
+            except Exception:
+                report["mc_optimizer_research"]={"version":"MC OPT 2.0.5","status":"BLOCKED",
+                    "research_only":True,"execution_permission":False,"trade_signal_enabled":False,
+                    "optimizer_permission":False,"reason":"PRIVATE_RESEARCH_BUILD_FAILED"}
     with publish_stage("SERIALIZE_REPORT"):
         report_id=str(uuid.uuid4())
         report['report_id']=report_id
