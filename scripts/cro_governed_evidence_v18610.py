@@ -49,8 +49,24 @@ def close_tree(a,b):
     if isinstance(a,list) and isinstance(b,list):return len(a)==len(b) and all(close_tree(x,y) for x,y in zip(a,b))
     return type(a) is type(b) and a==b
 
+def build_reference(parent,detail):
+    """Publish the narrow same-input reference, without full retrospective MC."""
+    from monte_carlo_history import select_history
+    from monte_carlo_acceptance import panel_inputs,legacy_policy
+    import monte_carlo_research as mc
+    selected,_=select_history(parent,detail,panel_inputs)
+    require(selected is not None,"INSUFFICIENT_COMMON_HISTORY")
+    panel,(dates,r,w,holdings,assets,ex)=selected
+    require(ex.get("basis")=="VALID_AUTOMATED_CAPTURE","MC_ANCHOR_VALUE_MISMATCH")
+    specs=[legacy_policy(h["ticker"],h["bucket"]) for h in holdings]
+    log_specs=[[a,math.log1p(b),c/(1+b)] for a,b,c in specs]
+    sim=mc.simulate(dates,r,w,dates[-1],models=MODELS,minimum=mc.MIN_WEEKS if len(dates)>=mc.MIN_WEEKS else mc.SHORT_MIN_WEEKS,horizon=13,n_sims=20000,seed=42,jump_specs=log_specs)
+    sim["ordered_assets"]=[a["asset_id"] for a in assets]
+    sim["ordered_weights"]=w
+    return {"version":"AGENT_MC_REFERENCE_V18610","status":sim["status"],"research_only":True,"execution_permission":False,"source":{"panel_sha256":hashlib.sha256(json.dumps(panel,sort_keys=True,allow_nan=False).encode()).hexdigest()},"simulation":sim}
+
 def compare_published(parent,panel,candidate,assets,weights):
-    report=parent.get("monte_carlo_research") or {}
+    report=parent.get("agent_mc_reference_v18610") or parent.get("monte_carlo_research") or {}
     stored=report.get("simulation") or {}
     sim=candidate["mc"]
     require(report.get("research_only") is True and report.get("execution_permission") is False and stored.get("execution_permission") is False,"MC_PUBLISHED_REPORT_UNAVAILABLE")
