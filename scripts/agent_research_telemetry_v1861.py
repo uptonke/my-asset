@@ -47,7 +47,7 @@ def health_payload(ctx,gate):
     d=ctx.get("source_diagnostics")
     if isinstance(d,dict):out["source_diagnostics"]={k:[v for v in values if isinstance(v,str) and v in allowed][:12] for k,values in d.items() if k in COVERAGE_KEYS and isinstance(values,list)}
     b=ctx.get("nav_break")
-    if isinstance(b,dict) and b.get("reason") in {"WINDOW_LIMIT","ANCHOR_UNVERIFIED","ANCHOR_NAV_MISSING_OR_DUPLICATE","ANCHOR_NOT_AUTOMATED","ANCHOR_NEGATIVE_CASH","ANCHOR_LEDGER_OR_MARK_RECONCILIATION_FAILED"}:
+    if isinstance(b,dict) and b.get("reason") in {"WINDOW_LIMIT","ANCHOR_UNVERIFIED","ANCHOR_NAV_MISSING_OR_DUPLICATE","ANCHOR_CAPTURE_MISSING_OR_UNSUPPORTED","ANCHOR_NOT_AUTOMATED","ANCHOR_NEGATIVE_CASH","ANCHOR_LEDGER_OR_MARK_RECONCILIATION_FAILED"}:
         stamp=b.get("date")
         if stamp is None or isinstance(stamp,str) and date.fromisoformat(stamp).isoformat()==stamp:out["nav_break"]={"date":stamp,"reason":b["reason"]}
     if ctx.get("source_mode") in ("SAVED_RECEIPTS","ANCHOR_CANDIDATE_DRY_RUN"):out["source_mode"]=ctx["source_mode"]
