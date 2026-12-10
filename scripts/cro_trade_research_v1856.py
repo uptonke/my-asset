@@ -8,7 +8,8 @@ from pathlib import Path
 from uuid import UUID
 from collections import Counter
 from cro_trade_detection_v185 import digest, TAIPEI, day, TABLE
-from agent_shadow_v18 import read_portfolio, single_write, dietz_week, MODELS
+from agent_shadow_v18 import read_portfolio, single_write, dietz_week
+from agent_gemini_model_v1862 import resolve_model
 from publish_cro_counterfactual_v1710 import read_anchor, window, utc_boundary
 
 REG="cro_trade_research_v1856"
@@ -209,8 +210,7 @@ def main():
             verify_source()
             single_write(client,OUT,{"owner_id":owner,"revision":k[0],"candidate_id":k[1],"horizon_weeks":h,"result":result});published+=1
     if os.environ.get("CRO_TRADE_GEMINI_ENABLED")=="true":
-        model=os.environ.get("CRO_TRADE_GEMINI_MODEL")
-        if model not in MODELS:raise ValueError("MODEL_NOT_APPROVED")
+        model=resolve_model("TRADE")
         candidates=[r for r in runs if r["ai_status"]=="NOT_REQUESTED" and r["evidence_rows"] and key(r) in valid and digest(valid[key(r)][1])==r["candidate_sha256"]]
         for r in sorted(candidates,key=lambda r:key(r))[:MAX_AI]:
             verify_source();interpret(client,owner,r,model)
