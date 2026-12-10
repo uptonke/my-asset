@@ -9020,7 +9020,10 @@
                 <div class="rounded-xl border border-white/10 bg-black/20 p-3 min-w-0">
                     <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><strong class="text-sm text-white">研究工作台</strong><span class="text-xs text-gray-400">RESEARCH_ONLY · AGENT 1.8 Shadow Preview</span></div>
                     <p class="text-xs text-gray-400 mt-1">手動保存的紀錄及假設情境不是交易指令、成交證據或因果成效。首次進入自動讀取既有紀錄；切換頁面不會自動保存或執行分析。</p>
-                    <div v-if="isLoggedIn" class="agent-unified rounded-xl border border-white/10 p-3 mt-3 min-w-0">
+                    <nav class="agent-nav mt-3" aria-label="AGENT 區段導覽">
+                        <button v-for="item in agentSections" v-show="item.id==='review'||isLoggedIn" :key="item.id" type="button" :data-agent-section="item.id" :aria-pressed="agentSection===item.id" :aria-controls="'agent-'+item.id" class="terminal-secondary-button" @click="agentSection=item.id">{{ item.label }}</button>
+                    </nav>
+                    <div v-if="isLoggedIn" v-show="agentSection!=='autonomous'" class="agent-unified rounded-xl border border-white/10 p-3 mt-3 min-w-0">
                         <div class="flex flex-wrap items-center justify-between gap-2"><div><strong class="text-white">一鍵整合研究 · 1.8 Preview</strong><p class="text-xs text-gray-400 mt-1">一次生成 CRO、提出受限研究草稿、讀取執行候選及觀察結果。保存決策與情境仍需人工確認。</p></div>
                         <button id="agent-run-research" type="button" class="terminal-secondary-button" @click="runAgentResearch" :disabled="agentResearchBusy||agentReading||isCroThinking||croReviewHistoryBusy||croDecisionBusy||croAuditBusy||croCfBusy">{{ agentResearchBusy?'研究執行中…':'開始整合研究' }}</button></div>
                         <label class="block text-xs text-gray-300 mt-2">整合模式<select v-model="croMode" :disabled="agentResearchBusy||isCroThinking" class="input-dark w-full"><option value="RULE">規則模式（免費）</option><option value="AI">Gemini（一次分析；可能付費）</option></select></label>
@@ -9048,29 +9051,6 @@
                                 <details class="mt-2"><summary class="text-xs cursor-pointer">原始候選回覆、Schema 與重播資料（私人）</summary><pre class="text-xs whitespace-pre-wrap break-all mt-2">{{ JSON.stringify(inferenceRecord,null,2) }}</pre></details>
                             </div>
                         </details>
-                        <details class="rounded-lg border border-white/10 p-3 mt-3">
-                            <summary class="text-sm text-white cursor-pointer">每週 AI Shadow Research（獨立研究）</summary>
-                            <p class="text-xs text-gray-400 mt-2">核證 NAV 研究摘要，非完整瀏覽器 CRO；僅在啟用排程與明確成本政策後執行。AI 不代表人工決策，亦不交易。</p>
-                            <button type="button" class="terminal-secondary-button mt-2" :disabled="shadowBusy" @click="loadShadowResearch">讀取 AI Shadow Research</button>
-                            <p class="text-xs text-gray-400 mt-2">{{ shadowStatus }}</p>
-                            <div v-if="shadowData" class="mt-2">
-                                <p class="text-sm text-white">研究 {{ shadowData.runs.length }}｜情境 {{ shadowData.scenarios.length }}｜封存結果 {{ shadowData.outcomes.length }}（含不可用）</p>
-                                <div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr><th>NAV</th><th>模型</th><th>狀態</th><th>研究情境</th></tr></thead><tbody><tr v-for="r in shadowData.runs" :key="r.run_id"><td class="p-2">{{ r.nav_date }}</td><td>{{ r.model }}</td><td>{{ r.status }} · {{ r.reason||'—' }}</td><td>{{ r.selection?.scenario_draft||'—' }}</td></tr></tbody></table></div>
-                                <details v-for="r in shadowData.runs" :key="'evidence-'+r.run_id" class="rounded border border-white/10 p-2 mt-2">
-                                    <summary class="text-xs text-gray-300 cursor-pointer">{{ r.nav_date }} · 證據來源及 RULE／Gemini 排序</summary>
-                                    <p class="text-xs mt-2">Context {{ r.context_version||'舊版／未提供' }} · {{ r.ranking_version||'未提供' }}</p>
-                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2"><div><p class="text-xs text-gray-400">規則排序</p><p class="text-xs break-words">{{ (r.rule_focus_ids||[]).join(' → ')||'未保存' }}</p></div><div><p class="text-xs text-gray-400">Gemini 排序</p><p class="text-xs break-words">{{ (r.selection?.focus_ids||[]).join(' → ')||'未保存' }}</p></div></div>
-                                    <p v-if="r.rule_focus_ids?.length&&r.selection?.focus_ids?.length" class="text-xs text-gray-400 mt-1">同證據 {{ r.rule_focus_ids.filter(id=>r.selection.focus_ids.includes(id)).length }}/{{ r.rule_focus_ids.length }}；一致度非正確率</p>
-                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-1 mt-2"><div v-for="(status,key) in r.coverage" :key="key" class="text-xs break-all"><span class="text-gray-300">{{ key }}</span> · <span class="text-gray-400">{{ status }}</span></div></div>
-                                    <p class="text-xs text-gray-400 mt-2">來源收據不等於供應商歷史 PIT 核證；未綁定來源不參與排序。舊版紀錄不回填。</p>
-                                </details>
-                                <p class="text-xs text-gray-400 mt-2">4／13 週結果需期末後 8 天封存窗口；缺少核證期初或市場 vintage 時為不可用。</p>
-                                <div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr><th>起點</th><th>週數</th><th>狀態</th><th>替代減基準 pp</th></tr></thead><tbody><tr v-for="r in shadowData.outcomes" :key="r.run_id+'|'+r.horizon_weeks"><td class="p-2">{{ r.result.anchor_date||'—' }}</td><td>{{ r.horizon_weeks }}</td><td>{{ r.result.status }} {{ r.result.reason||'' }}</td><td>{{ r.result.incremental_return_pp==null?'—':r.result.incremental_return_pp.toFixed(2) }}</td></tr></tbody></table></div>
-                                <p class="text-xs text-gray-400 mt-2">AI／人工反事實：僅比較相同期間、基準、成本政策及封存資料的假設情境；不是人類真實交易績效，也不是獨立樣本。</p>
-                                <p class="text-xs text-gray-300">{{ shadowData.comparison_status }}｜配對 {{ shadowData.comparison?.length||0 }}</p>
-                                <div v-if="shadowData.comparison?.length" class="overflow-x-auto"><table class="w-full text-xs"><thead><tr><th>起點</th><th>週數</th><th>AI 情境差額 pp</th><th>人工情境差額 pp</th></tr></thead><tbody><tr v-for="(r,i) in shadowData.comparison" :key="i"><td>{{ r.anchor_date }}</td><td>{{ r.horizon_weeks }}</td><td>{{ r.ai_incremental_pp.toFixed(2) }}</td><td>{{ r.human_incremental_pp.toFixed(2) }}</td></tr></tbody></table></div>
-                            </div>
-                        </details>
                         <p class="text-xs text-gray-400 mt-2" role="status">{{ agentResearchStatus }}</p>
                         <div class="grid grid-cols-2 gap-2 mt-3">
                             <div class="agent-kpi"><span>歷史審查</span><strong>{{ croReviewHistory.length }}</strong><small>{{ croReviewHistoryStatus }}</small></div>
@@ -9093,9 +9073,6 @@
                         </div>
                         <p class="text-xs text-gray-400 mt-2">本版為登入後手動啟動的整合研究；沒有背景模型呼叫、AI 自動登錄或自動交易。</p>
                     </div>
-                    <nav class="agent-nav mt-3" aria-label="AGENT 區段導覽">
-                        <button v-for="item in agentSections" v-show="item.id==='review'||isLoggedIn" :key="item.id" type="button" :data-agent-section="item.id" :aria-pressed="agentSection===item.id" :aria-controls="'agent-'+item.id" class="terminal-secondary-button" @click="agentSection=item.id">{{ item.label }}</button>
-                    </nav>
                     <p v-if="agentReading" class="text-xs text-gray-400 mt-2" role="status">正在讀取研究紀錄…</p>
                     <p v-if="!isLoggedIn" class="text-xs text-gray-400 mt-2">登入後可使用歷史審查、人工決策與反事實情境紀錄。</p>
                 </div>
@@ -9283,11 +9260,89 @@
                     <p class="text-xs text-gray-400 mt-3">帳本缺少不可變交易 ID、券商憑證與完整成本；不可核證執行量、成交價或決策增量價值。不匹配不代表未成交；不會自動連結或交易。</p>
                 </div>
             </section>
+            <section v-if="isLoggedIn" v-show="agentSection==='autonomous'" class="agent-section rounded-xl border border-white/10 bg-black/20 p-4 mt-4 min-w-0" id="agent-autonomous" aria-label="自主研究總覽">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div><p class="terminal-eyebrow">AUTONOMOUS RESEARCH · AGENT 1.8.6</p><h3 class="text-lg font-bold text-white">自主研究總覽</h3><p class="text-xs text-gray-400 mt-1">RESEARCH_ONLY｜唯讀研究紀錄；不下單、不啟動模型、不推測人工動機。</p></div>
+                    <button type="button" class="terminal-secondary-button" :disabled="shadowBusy||croTradeRiskBusy" @click="refreshAutonomousResearch">{{ shadowBusy||croTradeRiskBusy?'讀取中…':'重新讀取全部' }}</button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+                    <article class="rounded-lg border border-white/10 p-3 min-w-0">
+                        <h4 class="text-sm font-semibold text-white">每日｜帳本交易觀察</h4>
+                        <p class="text-xs text-gray-400 mt-2" role="status">{{ croTradeRiskStatus }}</p>
+                        <div class="agent-kpis mt-2">
+                            <div class="agent-kpi"><span>帳本版本</span><strong>{{ croTradeRiskData?.revision ?? '—' }}</strong></div>
+                            <div class="agent-kpi"><span>帳本筆數</span><strong>{{ croTradeRiskData?.ledgerRows ?? '—' }}</strong></div>
+                            <div class="agent-kpi"><span>最近版本候選</span><strong>{{ croTradeRiskData ? croTradeRiskData.candidates.filter(c=>c.revision===croTradeRiskData.revision).length : '—' }}</strong></div>
+                        </div>
+                        <p class="text-xs text-gray-300 mt-2">最近保存掃描：{{ croTradeRiskData?.observed_at ? croDecisionTime(croTradeRiskData.observed_at) : '未提供' }}｜{{ croTradeRiskData?.status ? croTradeLabel(croTradeRiskData.status) : '未確認' }}</p>
+                        <p v-if="croTradeRiskData?.revision===null" class="text-xs text-gray-400 mt-2">尚無基準掃描紀錄；不能判定排程是否成功。</p>
+                        <p v-else-if="croTradeRiskData?.revision!=null&&!croTradeRiskData.candidates.filter(c=>c.revision===croTradeRiskData.revision).length" class="text-xs text-gray-400 mt-2">最近保存版本沒有新候選；基準掃描不將舊帳本視為新交易。</p>
+                        <p class="text-xs text-gray-400 mt-2">設定排程：每日台北 23:15；依讀取時計算下個排程 {{ autonomousSchedule.trade ? croDecisionTime(autonomousSchedule.trade) : '—' }}。非保證執行時間，未核證目前啟用狀態。</p>
+                        <div class="flex flex-wrap gap-2 mt-2"><button class="terminal-secondary-button" type="button" @click="agentSection='trade-risk'">交易研究明細</button><a class="text-xs text-gray-300 underline" href="https://github.com/uptonke/my-asset/actions/workflows/cro-trade-observation-v185.yml" target="_blank" rel="noopener noreferrer">掃描執行紀錄</a></div>
+                    </article>
+                    <article class="rounded-lg border border-white/10 p-3 min-w-0">
+                        <h4 class="text-sm font-semibold text-white">每週｜AI Shadow Research</h4>
+                        <p class="text-xs text-gray-400 mt-2" role="status">{{ shadowStatus }}</p>
+                        <div class="agent-kpis mt-2">
+                            <div class="agent-kpi"><span>研究紀錄</span><strong>{{ shadowData?.runs.length ?? '—' }}</strong></div>
+                            <div class="agent-kpi"><span>登錄情境</span><strong>{{ shadowData?.scenarios.length ?? '—' }}</strong></div>
+                            <div class="agent-kpi"><span>封存結果</span><strong>{{ shadowData?.outcomes.length ?? '—' }}</strong></div>
+                        </div>
+                        <p class="text-xs text-gray-300 mt-2">最近保存研究：{{ autonomousLatest?.created_at ? croDecisionTime(autonomousLatest.created_at) : '未提供' }}｜{{ autonomousLatest?.status || (shadowData ? '尚無保存紀錄' : '未確認') }}<span v-if="autonomousLatest?.reason"> · {{ autonomousLatest.reason }}</span></p>
+                        <p v-if="shadowData&&!shadowData.runs.length" class="text-xs text-gray-400 mt-2">尚無正式研究紀錄；可能在等待合格週六 NAV、政策或排程。唯讀預檢不建立研究紀錄。</p>
+                        <p class="text-xs text-gray-400 mt-2">設定排程：週六台北 10:15 啟動 NAV 擷取；下個擷取排程 {{ autonomousSchedule.nav ? croDecisionTime(autonomousSchedule.nav) : '—' }}。非實際研究開始時間，仍須擷取成功及通過治理條件。</p>
+                        <p class="text-xs text-gray-400 mt-2">Dry Run／最近工作流狀態：未同步至資料庫；請查看 GitHub Actions Log。</p>
+                        <a class="text-xs text-gray-300 underline" href="https://github.com/uptonke/my-asset/actions/workflows/private-agent-shadow-research.yml" target="_blank" rel="noopener noreferrer">研究與 Dry Run 執行紀錄</a>
+                    </article>
+                </div>
+                <div class="rounded-lg border border-white/10 p-3 mt-3">
+                    <h4 class="text-sm font-semibold text-white">研究證據與排序比較</h4>
+                    <p class="text-xs text-gray-400 mt-1">RULE_V3 與 Gemini 使用同一筆保存研究的證據；人工決策獨立記錄，不將理由或績效當作排名。</p>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-2 mt-2">
+                        <div class="agent-kpi"><span>{{ autonomousLatest?.ranking_version || 'RULE_V3' }}</span><strong class="text-sm break-words">{{ autonomousLatest?.rule_focus_ids?.join(' → ') || '未保存' }}</strong></div>
+                        <div class="agent-kpi"><span>{{ autonomousLatest?.model || 'Gemini' }}</span><strong class="text-sm break-words">{{ autonomousLatest?.selection?.focus_ids?.join(' → ') || '未保存' }}</strong></div>
+                        <div class="agent-kpi"><span>人工情境匹配（最多 100 筆來源）</span><strong>{{ shadowData?.comparison.length ?? '—' }}</strong><small>{{ shadowData?.comparison_status || '未讀取' }}</small></div>
+                    </div>
+                    <p v-if="autonomousLatest?.rule_focus_ids?.length&&autonomousLatest?.selection?.focus_ids?.length" class="text-xs text-gray-400 mt-2">同證據 {{ autonomousLatest.rule_focus_ids.filter(id=>autonomousLatest.selection.focus_ids.includes(id)).length }}/{{ autonomousLatest.rule_focus_ids.length }}；一致度非正確率。</p>
+                    <p class="text-xs text-gray-300 mt-3">最近研究的來源覆蓋｜NAV {{ autonomousLatest?.nav_date || '—' }}</p>
+                    <div v-if="autonomousLatest?.coverage&&Object.keys(autonomousLatest.coverage).length" class="grid grid-cols-1 md:grid-cols-2 gap-1 mt-2"><div v-for="(status,key) in autonomousLatest.coverage" :key="key" class="text-xs break-words">{{ key }} · {{ status }}</div></div>
+                    <p v-else class="text-xs text-gray-400 mt-2">尚無已保存的來源覆蓋結果；不將缺失當成零曝險。</p>
+                </div>
+                <div class="rounded-lg border border-white/10 p-3 mt-3">
+                    <h4 class="text-sm font-semibold text-white">4／13 週前瞻驗證｜封存進度</h4>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2"><div v-for="m in autonomousMaturity" :key="m.h" class="agent-kpi"><span>{{ m.h }} 週</span><strong>{{ m.archived ?? '—' }} 筆已封存可用</strong><small>不可用 {{ m.unavailable ?? '—' }}｜其他狀態 {{ m.other ?? '—' }}</small></div></div>
+                    <p class="text-xs text-gray-400 mt-2">最近最多 100 筆結果；未封存不等於未成熟，不能以樣本上限推算待成熟數。需期末後 8 天窗口及合格資料。配對僅描述同條件反事實，不代表真實交易績效。</p>
+                </div>
+                        <details class="rounded-lg border border-white/10 p-3 mt-3">
+                            <summary class="text-sm text-white cursor-pointer">每週 AI Shadow Research｜研究明細</summary>
+                            <p class="text-xs text-gray-400 mt-2">核證 NAV 研究摘要，非完整瀏覽器 CRO；僅在啟用排程與明確成本政策後執行。AI 不代表人工決策，亦不交易。</p>
+                            <button type="button" class="terminal-secondary-button mt-2" :disabled="shadowBusy" @click="loadShadowResearch">讀取 AI Shadow Research</button>
+                            <p class="text-xs text-gray-400 mt-2">{{ shadowStatus }}</p>
+                            <div v-if="shadowData" class="mt-2">
+                                <p class="text-sm text-white">研究 {{ shadowData.runs.length }}｜情境 {{ shadowData.scenarios.length }}｜封存結果 {{ shadowData.outcomes.length }}（含不可用）</p>
+                                <div v-if="shadowData.runs.length" class="overflow-x-auto"><table class="w-full text-xs"><thead><tr><th>NAV</th><th>模型</th><th>狀態</th><th>研究情境</th></tr></thead><tbody><tr v-for="r in shadowData.runs" :key="r.run_id"><td class="p-2">{{ r.nav_date }}</td><td>{{ r.model }}</td><td>{{ r.status }} · {{ r.reason||'—' }}</td><td>{{ r.selection?.scenario_draft||'—' }}</td></tr></tbody></table></div>
+                                <details v-for="r in shadowData.runs" :key="'evidence-'+r.run_id" class="rounded border border-white/10 p-2 mt-2">
+                                    <summary class="text-xs text-gray-300 cursor-pointer">{{ r.nav_date }} · 證據來源及 RULE／Gemini 排序</summary>
+                                    <p class="text-xs mt-2">Context {{ r.context_version||'舊版／未提供' }} · {{ r.ranking_version||'未提供' }}</p>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2"><div><p class="text-xs text-gray-400">規則排序</p><p class="text-xs break-words">{{ (r.rule_focus_ids||[]).join(' → ')||'未保存' }}</p></div><div><p class="text-xs text-gray-400">Gemini 排序</p><p class="text-xs break-words">{{ (r.selection?.focus_ids||[]).join(' → ')||'未保存' }}</p></div></div>
+                                    <p v-if="r.rule_focus_ids?.length&&r.selection?.focus_ids?.length" class="text-xs text-gray-400 mt-1">同證據 {{ r.rule_focus_ids.filter(id=>r.selection.focus_ids.includes(id)).length }}/{{ r.rule_focus_ids.length }}；一致度非正確率</p>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-1 mt-2"><div v-for="(status,key) in r.coverage" :key="key" class="text-xs break-all"><span class="text-gray-300">{{ key }}</span> · <span class="text-gray-400">{{ status }}</span></div></div>
+                                    <p class="text-xs text-gray-400 mt-2">來源收據不等於供應商歷史 PIT 核證；未綁定來源不參與排序。舊版紀錄不回填。</p>
+                                </details>
+                                <p class="text-xs text-gray-400 mt-2">4／13 週結果需期末後 8 天封存窗口；缺少核證期初或市場 vintage 時為不可用。</p>
+                                <div v-if="shadowData.outcomes.length" class="overflow-x-auto"><table class="w-full text-xs"><thead><tr><th>起點</th><th>週數</th><th>狀態</th><th>替代減基準 pp</th></tr></thead><tbody><tr v-for="r in shadowData.outcomes" :key="r.run_id+'|'+r.horizon_weeks"><td class="p-2">{{ r.result.anchor_date||'—' }}</td><td>{{ r.horizon_weeks }}</td><td>{{ r.result.status }} {{ r.result.reason||'' }}</td><td>{{ r.result.incremental_return_pp==null?'—':r.result.incremental_return_pp.toFixed(2) }}</td></tr></tbody></table></div>
+                                <p class="text-xs text-gray-400 mt-2">AI／人工反事實：僅比較相同期間、基準、成本政策及封存資料的假設情境；不是人類真實交易績效，也不是獨立樣本。</p>
+                                <p class="text-xs text-gray-300">{{ shadowData.comparison_status }}｜配對 {{ shadowData.comparison?.length||0 }}</p>
+                                <div v-if="shadowData.comparison?.length" class="overflow-x-auto"><table class="w-full text-xs"><thead><tr><th>起點</th><th>週數</th><th>AI 情境差額 pp</th><th>人工情境差額 pp</th></tr></thead><tbody><tr v-for="(r,i) in shadowData.comparison" :key="i"><td>{{ r.anchor_date }}</td><td>{{ r.horizon_weeks }}</td><td>{{ r.ai_incremental_pp.toFixed(2) }}</td><td>{{ r.human_incremental_pp.toFixed(2) }}</td></tr></tbody></table></div>
+                            </div>
+                        </details>
+
+            </section>
             <section v-show="agentSection==='trade-risk'" class="agent-section rounded-xl border border-white/10 bg-black/20 p-4 mt-4" id="agent-trade-risk" aria-label="自動交易研究">
                 <div class="flex flex-wrap justify-between items-center gap-2"><div><div class="font-semibold text-sm text-white">自動交易研究 · AGENT 1.8.5.3</div><p class="text-xs text-gray-400 mt-1">RESEARCH_ONLY｜帳本觀察非券商成交核證；不推測人工動機。交易前封存固定條件比較，非實際交易時點或因果歸因。</p></div><button type="button" @click="loadCroTradeRisk" :disabled="croTradeRiskBusy" class="px-3 py-2 border border-white/20 rounded-lg text-xs text-white">重新讀取</button></div>
                 <p class="text-xs text-gray-400 mt-2" role="status">{{ croTradeRiskStatus }}</p>
                 <div v-if="croTradeRiskData" class="mt-3">
-                    <div class="agent-kpis"><div class="agent-kpi"><span>帳本版本</span><strong>{{ croTradeRiskData.revision ?? '—' }}</strong></div><div class="agent-kpi"><span>帳本筆數</span><strong>{{ croTradeRiskData.ledgerRows ?? '—' }}</strong></div><div class="agent-kpi"><span>最近版本候選</span><strong>{{ croTradeRiskData.candidates.length }}</strong></div></div>
+                    <div class="agent-kpis"><div class="agent-kpi"><span>帳本版本</span><strong>{{ croTradeRiskData.revision ?? '—' }}</strong></div><div class="agent-kpi"><span>帳本筆數</span><strong>{{ croTradeRiskData.ledgerRows ?? '—' }}</strong></div><div class="agent-kpi"><span>最近 20 版本候選</span><strong>{{ croTradeRiskData.candidates.length }}</strong></div></div>
                     <p class="text-xs text-gray-400 mt-2">{{ croTradeLabel(croTradeRiskData.status) }}｜{{ croDecisionTime(croTradeRiskData.observed_at) }}</p>
                     <p v-if="!croTradeRiskData.candidates.length" class="text-xs text-gray-400 mt-3">尚無新增交易候選。基準掃描不將過去帳本視為新決策；每日自動掃描。</p>
                     <article v-for="(c,i) in croTradeRiskData.candidates" :key="c.revision+'|'+c.candidate_id+'|'+i" class="border border-white/10 rounded-lg p-3 mt-3 text-xs">
@@ -9967,7 +10022,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard186"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
