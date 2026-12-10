@@ -123,6 +123,11 @@ def governed_check(row,anchor,nav_date,now):
     except Exception:out["REBALANCE"]={"status":"BLOCKED","reason":"REBALANCE_CALCULATION_FAILED"}
     try:
         parent,detail=private_mc_detail(row)
+        try:
+            from mc_optimizer_governance import shadow_evidence
+            out["MC_ALLOC_SHADOW"]=shadow_evidence(parent,detail,nav_date)
+        except Exception:
+            out["MC_ALLOC_SHADOW"]={"status":"BLOCKED","reason":"OPTIMIZER_SOURCE_UNAVAILABLE_OR_STALE"}
         from monte_carlo_history import select_history
         from monte_carlo_acceptance import panel_inputs
         selected,_=select_history(parent,detail,panel_inputs)
@@ -154,6 +159,7 @@ def governed_check(row,anchor,nav_date,now):
             if isinstance(e,MCBlocked):reason=public_code(str(e))
         except Exception:pass
         for k in ("MONTE_CARLO","JUMP_STRESS","MC_PARITY"):out[k]={"status":"BLOCKED","reason":reason}
+    out.setdefault("MC_ALLOC_SHADOW",{"status":"BLOCKED","reason":"OPTIMIZER_SOURCE_UNAVAILABLE_OR_STALE"})
     out.setdefault("MC_REDUCER",{"status":"BLOCKED","reason":"MC_FULL_JS_REDUCER_UNAVAILABLE"})
     out.setdefault("JUMP_PARITY",{"status":"BLOCKED","reason":"CRO_JUMP_PUBLISHED_REPLAY_REQUIRED"})
     # Promotion gates are explicit and fail closed. The published replay is not
