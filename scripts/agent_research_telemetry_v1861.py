@@ -64,6 +64,9 @@ def health_payload(ctx,gate):
             item={"status":status,"reason":reason}
             weeks=v.get("sample_weeks")
             if type(weeks) is int and 0<=weeks<=5200:item["sample_weeks"]=weeks
+            for field in ("input_sha256","result_sha256"):
+                value=v.get(field)
+                if isinstance(value,str) and re.fullmatch(r"[0-9a-f]{64}",value):item[field]=value
             safe[k]=item
         out["policy_mc_candidates"]=safe
     return out
