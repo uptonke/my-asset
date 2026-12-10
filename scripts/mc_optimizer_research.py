@@ -5,7 +5,7 @@ import math
 import numpy as np
 from scipy.optimize import linprog, minimize
 
-VERSION="MC OPT 2.0.6e"
+VERSION="MC OPT 2.0.7e"
 TRAIN=104
 SHORT_TRAIN=52
 CAP=.10
@@ -31,11 +31,11 @@ def metrics(r,w,w0,cov,*,cost_per_side=COST):
             "turnover_oneway":turnover,"cost_fraction":cost,"mean_weekly_after_oneoff_cost":mean-cost}
 
 
-def solve(r,w0,*,shrink=SHRINK,cap=CAP,cost_per_side=COST,expected_mean=None):
+def solve(r,w0,*,shrink=SHRINK,cap=CAP,cost_per_side=COST,expected_mean=None,walk_forward=False):
     r=np.asarray(r,dtype=float);w0=np.asarray(w0,dtype=float)
-    if r.ndim!=2 or r.shape[0] not in (SHORT_TRAIN,TRAIN) or r.shape[1]!=len(w0) or len(w0)<2 or not np.isfinite(r).all() or np.any(r<=-1):
+    if r.ndim!=2 or r.shape[0] not in ((26,SHORT_TRAIN,TRAIN) if walk_forward else (SHORT_TRAIN,TRAIN)) or r.shape[1]!=len(w0) or len(w0)<2 or not np.isfinite(r).all() or np.any(r<=-1):
         raise ValueError("INVALID_COMMON_SAMPLE")
-    if not np.isfinite(w0).all() or np.any(w0<=0) or not 0<w0.sum()<=1+1e-10:
+    if not np.isfinite(w0).all() or np.any(w0<0 if walk_forward else w0<=0) or not 0<w0.sum()<=1+1e-10:
         raise ValueError("INVALID_CURRENT_WEIGHTS")
     if not all(np.isfinite(v) for v in (shrink,cap,cost_per_side)) or not 0<=shrink<=1 or not 0<=cap<=1 or not 0<=cost_per_side<=.1:
         raise ValueError("INVALID_RESEARCH_SPECIFICATION")
@@ -124,7 +124,8 @@ def build(parent,detail):
         panel,(dates,r,w,_,assets,ex)=selected
         if len(dates)<SHORT_TRAIN:raise ValueError("INSUFFICIENT_FULL_COHORT_HISTORY")
         train=TRAIN if len(dates)>=TRAIN else SHORT_TRAIN
-        ids=[a["asset_id"] for a in assets];dates=list(dates[-train:]);r=np.asarray(r[-train:]);w=np.asarray(w)
+        ids=[a["asset_id"] for a in assets];all_dates=list(dates);all_r=np.asarray(r,dtype=float)
+        dates=all_dates[-train:];r=all_r[-train:];w=np.asarray(w)
         out.update(training_weeks=train,minimum_tail_mass=train*(1-LEVEL),sample_status="FULL_104" if train==TRAIN else "SHORT_52_DESCRIPTIVE_ONLY")
         out.update(assets=ids,as_of=dates[-1],start=dates[0],exposure_basis=ex["basis"],
                    observed_at=panel["observed_at"],
@@ -139,6 +140,12 @@ def build(parent,detail):
         except Exception:
             out["robustness"]={"status":"BLOCKED","reason":"ROBUST_DIAGNOSTICS_UNAVAILABLE"}
         if out["robustness"]["status"]!="RESEARCH_ONLY":out["status"]="PARTIAL_RESEARCH"
+        try:
+            from mc_optimizer_walkforward import build_walkforward
+            out["walkforward"]=build_walkforward(all_dates,all_r,w,ids)
+        except Exception:
+            out["walkforward"]={"status":"BLOCKED","reason":"WALKFORWARD_UNAVAILABLE"}
+        if out["walkforward"]["status"]!="RESEARCH_ONLY":out["status"]="PARTIAL_RESEARCH"
     except ValueError as exc:
         out["reason"]=str(exc) if str(exc) in ("INSUFFICIENT_FULL_COHORT_HISTORY","INVALID_COMMON_SAMPLE","INVALID_CURRENT_WEIGHTS","NONPOSITIVE_ASSET_VARIANCE","INVALID_COVARIANCE") else "INPUT_OR_SOLVER_UNAVAILABLE"
     except Exception:
