@@ -91,10 +91,14 @@ def build_context(row,now,*,dry_run=False):
             source_mode="ANCHOR_CANDIDATE_DRY_RUN"
         except Exception:
             bound["diagnostics"]["XRAY"].append("ANCHOR_RECOMPUTE_FAILED")
+    if dry_run and os.environ.get("AGENT_SHADOW_REFRESH_SOURCES")=="true" and gate!="ELIGIBLE":
+        bound["diagnostics"]["XRAY"].append("ANCHOR_REFRESH_OUTSIDE_WINDOW")
     payload={"boundRisk":bound,"history":verified,"ledger":flows,"fullHistory":full_history,"fullLedger":full_ledger,"alpha":cache,"now":now.isoformat(),"rfPct":rf}
     p=subprocess.run(["node",str(Path(__file__).resolve().parent/"cro_server_worker_v183.mjs")],input=json.dumps(payload,allow_nan=False),capture_output=True,text=True,timeout=30,check=True)
     result=json.loads(p.stdout)
     if result.get("contract")!="CRO_EVIDENCE_SELECTION_V120" or not result.get("rows") or not result.get("rule_focus_ids"):raise ValueError("CRO_CONTEXT_INVALID")
+    if result["coverage"].get("COMMON_WEEKLY_ALPHA")!="ELIGIBLE":
+        bound["diagnostics"]["COMMON_WEEKLY_ALPHA"]=[result.get("provenance",{}).get("alpha_cache","SAMPLE_MISMATCH_OR_UNAVAILABLE")]
     # Capital sleeve diagnostics are not mislabeled as look-through FX exposure.
     return {"version":"VERIFIED_NAV_CRO_CONTEXT_V3","nav_date":str(latest),"capture_at":anchor["captured_at"],"verified_contiguous_weeks":len(dates)-1,"assets":assets,"capital_diagnostics":{"usd_capital_weight_pct":sum(a["baseline_bps"] for a in assets if a["currency"]=="USD")/100,"max_sleeve_pct":max(a["baseline_bps"] for a in assets)/100},"source_manifest_sha256":digest({"history":full_history,"ledger":full_ledger}),"alpha_cache_sha256":digest(cache) if result["coverage"]["COMMON_WEEKLY_ALPHA"]=="ELIGIBLE" else None,"research_only":True,"execution_permission":False,"source_diagnostics":bound.get("diagnostics",{}),"nav_break":nav_break,"source_mode":source_mode,"eligible_evidence_count":len(result["rows"]),**result}
 
