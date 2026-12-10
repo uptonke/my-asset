@@ -60,7 +60,7 @@ def execute(pre,target,cap=opt.CAP,rate=opt.COST):
     return target,fee,turn,clipped,cash_residual
 
 
-def targets(train,pre,name,initial):
+def targets(train,pre,name,initial,*,rate=opt.COST):
     if name=="BUY_HOLD":return pre.copy()
     if name=="PERIODIC_REBALANCE":
         # Restore initial allocation only as far as grandfathered concentration permits.
@@ -69,7 +69,7 @@ def targets(train,pre,name,initial):
         return pre+max(0.,fraction)*delta
     w=pre[:-1]
     if w.sum()<=1e-12:raise ValueError("NO_RISKY_EXPOSURE")
-    b=opt.solve(train,w,walk_forward=True)
+    b=opt.solve(train,w,walk_forward=True,cost_per_side=rate)
     if name=="ROBUST_MINIMAX_VARIANCE":
         s=np.asarray(b["sample_covariance_weekly"])
         covs={str(a):robust.covariance(s,a) for a in robust.SHRINKAGES}
@@ -110,8 +110,11 @@ def summarize(rows):
             "terminal_weights":rows[-1]["end_weights"]}
 
 
-def replay(dates,r,w0,train_weeks):
+def replay(dates,r,w0,train_weeks,*,common_start=None,rate=opt.COST):
     start=max(train_weeks,len(r)-MAX_TEST)
+    if common_start is not None:
+        if not start<=common_start<len(r):raise ValueError('INVALID_COMMON_START')
+        start=common_start
     lane={"training_weeks":train_weeks,"planned_weeks":max(0,len(r)-start),
           "status":"INSUFFICIENT_HISTORY","completed_weeks":0,"rows":[],"strategies":{},"failure":None}
     if start>=len(r):return lane
@@ -125,9 +128,9 @@ def replay(dates,r,w0,train_weeks):
         for name,st in states.items():
             pre=st["weights"];rebal=scheduled and name!="BUY_HOLD"
             try:
-                target=targets(train,pre,name,initial) if rebal else pre.copy()
+                target=(targets(train,pre,name,initial) if rate==opt.COST else targets(train,pre,name,initial,rate=rate)) if rebal else pre.copy()
                 if rebal:
-                    target,fee,turn,clipped,residual=execute(pre,target)
+                    target,fee,turn,clipped,residual=execute(pre,target,rate=rate)
                 else:fee,turn,clipped,residual=0.,0.,False,0.
                 gross=float(1+target[:-1]@r[i])
                 net=(1-fee)*gross
@@ -173,7 +176,9 @@ def build_walkforward(dates,r,w0,ids):
     lanes=[replay(dates,r,w0,k) for k in TRAIN_WINDOWS]
     status=("PARTIAL_RESEARCH" if any(l["failure"] for l in lanes) else
             "DESCRIPTIVE_ONLY" if any(l["completed_weeks"]>=MIN_DESCRIPTIVE for l in lanes) else "INSUFFICIENT_SCORE_SAMPLE")
-    return {"status":status,"basis":"CURRENT_COHORT_AND_INITIAL_WEIGHTS_RETROSPECTIVE_NOT_PIT",
+    from mc_optimizer_comparison_v209 import build_comparison
+    comparison=build_comparison(dates,r,w0,lanes)
+    return {"status":status,"comparison_v209":comparison,"basis":"CURRENT_COHORT_AND_INITIAL_WEIGHTS_RETROSPECTIVE_NOT_PIT",
             "training_windows":list(TRAIN_WINDOWS),"max_test_weeks":MAX_TEST,"common_history_weeks":len(r),
             "rebalance_every_weeks":REBALANCE,"turnover_cap":opt.CAP,"cost_per_side":opt.COST,
             "input_sha256":hashlib.sha256(json.dumps({"dates":dates,"assets":ids,"returns":r.tolist(),"initial":w0.tolist()},sort_keys=True,allow_nan=False).encode()).hexdigest(),
