@@ -104,6 +104,11 @@ def build_diagnostics(r,w0,baseline):
     cov_rows=[v for s in SHRINKAGES for v in extract(s,"SAMPLE",opt.CAP,opt.COST,("MIN_VARIANCE","MAX_SHARPE_CANDIDATE"))]
     mean_rows=[v for m in MEANS for v in extract(opt.SHRINK,m,opt.CAP,opt.COST,("MAX_SHARPE_CANDIDATE",))]
     robust=minimax(r,w0,covs)
+    if robust["status"]=="RESEARCH_ONLY":
+        known=[max(float(np.asarray(c["weights"])@v@np.asarray(c["weights"])) for v in covs.values())
+               for c in baseline["candidates"] if c["status"]=="RESEARCH_ONLY"]
+        if robust["worst_variance_weekly"]>min(known)+1e-10:
+            robust={"name":"ROBUST_MINIMAX_VARIANCE","status":"BLOCKED","reason":"WORSE_THAN_KNOWN_FEASIBLE_CANDIDATE"}
     if robust["status"]!="RESEARCH_ONLY":failures.append({"name":robust["name"],"reason":robust["reason"]})
     evaluation=[]
     for rec in list(baseline["candidates"])+[robust]:
