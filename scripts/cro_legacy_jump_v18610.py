@@ -28,7 +28,7 @@ def get_jump_params_for_ticker(ticker, meta):
     return {"lambda": 1.2, "mean": -0.10, "std": 0.05}
 
 
-def simulate_jump_diffusion_tail(port_returns, active_tickers, asset_values, stock_meta, horizon_weeks=13, n_sims=20000, seed=42):
+def simulate_jump_diffusion_tail(port_returns, active_tickers, asset_values, stock_meta, horizon_weeks=13, n_sims=20000, seed=42, *, audit_sink=None):
     """
     Asset-level heuristic jump stress scenario.
 
@@ -109,6 +109,7 @@ def simulate_jump_diffusion_tail(port_returns, active_tickers, asset_values, sto
         rng = np.random.default_rng(seed)
         wealth = np.ones(int(n_sims), dtype=float)
 
+        audit_steps=[] if audit_sink is not None else None
         for _ in range(int(horizon_weeks)):
             jump_component = np.zeros(int(n_sims), dtype=float)
 
@@ -125,6 +126,8 @@ def simulate_jump_diffusion_tail(port_returns, active_tickers, asset_values, sto
                 jump_component[has_jump] += spec["weight"] * asset_jump
 
             z = rng.normal(0.0, 1.0, int(n_sims))
+            if audit_steps is not None:
+                audit_steps.append({"z":z.tolist(),"jump":jump_component.tolist()})
             step_ret = diffusion_mu_w + sigma_w * z + jump_component
             step_ret = np.clip(step_ret, -0.95, 3.0)
             wealth *= (1.0 + step_ret)
@@ -146,6 +149,13 @@ def simulate_jump_diffusion_tail(port_returns, active_tickers, asset_values, sto
             "jd_effective_jump_std": round(math.sqrt(max(0.0, eff_jump_var)), 4),
             "jd_expected_jump_drag_weekly_pct": round(expected_jump_drag_weekly * 100, 4)
         })
+        if audit_sink is not None:
+            # Observational audit only; RNG draw order and existing numerical result unchanged.
+            try:
+                audit_sink({"drift":diffusion_mu_w,"sigma":sigma_w,"steps":audit_steps},
+                           horizon_ret.tolist(),{"var":q05,"es":es05,"crash":crash_prob})
+            except Exception:
+                pass
         return base
     except Exception as e:
         print(f"⚠️ simulate_jump_diffusion_tail 失敗: {e}", flush=True)

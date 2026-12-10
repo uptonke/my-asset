@@ -78,3 +78,18 @@ class Receipts(unittest.TestCase):
         row={"history_data":[{"date":str(anchor),"assets":100}]}
         self.assertEqual(read_anchor(row,anchor),{"status":"UNAVAILABLE","reason":"ANCHOR_CAPTURE_MISSING_OR_UNSUPPORTED"})
         self.assertEqual(read_anchor({"history_data":[]},anchor)["reason"],"ANCHOR_NAV_MISSING_OR_DUPLICATE")
+
+    def test_legacy_jump_conditional_replay_preserves_original_results(self):
+        import numpy as np
+        from cro_legacy_jump_v18610 import simulate_jump_diffusion_tail
+        from cro_governed_evidence_v18610 import legacy_audit_sink
+        sample=np.linspace(-.05,.06,52)
+        args=(sample,["QQQ","BTC-USD"],{"QQQ":.7,"BTC-USD":.3},{"BTC-USD":{"category":"加密貨幣"}})
+        original=simulate_jump_diffusion_tail(*args)
+        evidence={}
+        audited=simulate_jump_diffusion_tail(*args,audit_sink=legacy_audit_sink(evidence))
+        self.assertEqual(original,audited)
+        self.assertTrue(evidence.get("full_path_match"))
+        self.assertEqual(len(evidence["terminal"]),8)
+        self.assertEqual(len(evidence["witness"]["steps"]),13)
+        self.assertTrue(all(len(s["z"])==len(s["jump"])==8 for s in evidence["witness"]["steps"]))

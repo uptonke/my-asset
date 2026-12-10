@@ -110,7 +110,7 @@ def mc_candidate(parent,detail,anchor,nav_date,now):
         output["legacy_error"]="CRO_JUMP_MODEL_UNAVAILABLE"
     return output
 
-def legacy_jump_candidate(r,w,holdings):
+def legacy_jump_candidate(r,w,holdings,*,audit_sink=None):
     import numpy as np
     from cro_legacy_jump_v18610 import simulate_jump_diffusion_tail
     # Same legacy backend implementation, deliberately DIFFERENT return input from legacy browser cache:
@@ -119,7 +119,7 @@ def legacy_jump_candidate(r,w,holdings):
     require(np.isfinite(s).all() and float(s.std(ddof=1))>0,"CRO_JUMP_SAMPLE_INVALID")
     tickers=[h["ticker"] for h in holdings]
     meta={h["ticker"]:{"category":"加密貨幣" if h["bucket"]=="crypto" else h.get("category","")} for h in holdings}
-    jump=simulate_jump_diffusion_tail(s,tickers,dict(zip(tickers,w)),meta,horizon_weeks=13,n_sims=20000,seed=42)
+    jump=simulate_jump_diffusion_tail(s,tickers,dict(zip(tickers,w)),meta,horizon_weeks=13,n_sims=20000,seed=42,audit_sink=audit_sink)
     require(all(number(jump.get(k)) for k in ("jd_var95","jd_es95","jd_crash_prob")) and jump["jd_es95"]<=jump["jd_var95"] and 0<=jump["jd_crash_prob"]<=100,"CRO_JUMP_MODEL_UNAVAILABLE")
     return jump
 

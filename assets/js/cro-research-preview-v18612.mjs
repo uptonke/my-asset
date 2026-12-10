@@ -1,3 +1,4 @@
+import {checkLegacyWitness} from './cro-jump-witness-v18613.mjs';
 // Pure shared browser/Node research-only calculations. No I/O.
 const num=x=>typeof x==='number'&&Number.isFinite(x);
 const must=(ok,code)=>{if(!ok)throw Error(code)};
@@ -37,7 +38,14 @@ export function replayWitness(w){
 export function checkReference(ref,navDate){
  const models=['NORMAL_SHRINK','STUDENT_T_SHRINK','JUMP_STRESS'],a=ref?.browser_audit;
  must(ref?.status==='RESEARCH_ONLY'&&ref?.simulation?.as_of===navDate&&a?.version==='SAME_SHOCK_PATH_WITNESS_V1'&&a?.input_sha256===ref.simulation.input_sha256&&a?.simulation_count===20000&&models.every(k=>a.models?.[k]),'AUDIT_REFERENCE_UNAVAILABLE');
- return models.map(k=>({model:k,paths:8,pass:replayWitness(a.models[k].witness),fullReducer:a.models[k].full_reducer_match===true}));
+ const rows=models.map(k=>({model:k,paths:8,pass:replayWitness(a.models[k].witness),fullReducer:a.models[k].full_reducer_match===true}));
+ const legacy=ref.legacy_jump_reference, j=legacy?.audit;
+ if(j?.version==='LEGACY_JUMP_SAME_SHOCK_V1'){
+  let pass=false;
+  try{pass=typeof legacy.input_sha256==='string'&&/^[a-f0-9]{64}$/.test(legacy.input_sha256)&&j.input_sha256===legacy.input_sha256&&j.simulation_count===20000&&checkLegacyWitness(j.witness,j.terminal);}catch{}
+  rows.push({model:'CRO_LEGACY_JUMP',paths:8,pass,fullReducer:pass&&j.full_path_match===true});
+ }
+ return rows;
 }
 export function evaluatePolicyPlan(input,result){
  const {costBps,turnoverCapPct,bufferTickers}=input;

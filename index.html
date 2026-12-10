@@ -9477,11 +9477,11 @@
                         <div class="flex flex-wrap gap-2 mt-2"><button type="button" class="terminal-secondary-button" :disabled="rbPolicyBusy||!rbPolicyConfirm||!rbPolicyDraft" @click="rbAppendPolicyVersion('APPROVE')">核准新版本</button><button type="button" class="terminal-secondary-button" :disabled="rbPolicyBusy||!rbPolicyConfirm||rbPolicyVersion?.action!=='APPROVE'" @click="rbAppendPolicyVersion('REVOKE')">撤銷政策</button></div>
                     </details>
                     <div class="rounded-lg border border-white/10 p-3 mt-2">
-                        <h5 class="text-sm font-semibold text-white">MC 瀏覽器路徑見證 · 1.8.6.10h</h5>
-                        <p class="text-xs text-gray-400 mt-1">同一份私人 ECON 報告：瀏覽器使用已保存的資產衝擊，獨立重算每模型 8 條路徑的財富與回撤。20,000 條風險統計由後端 JavaScript 核對；不等同獨立產生全部亂數或完整模型一致性。</p>
+                        <h5 class="text-sm font-semibold text-white">MC／CRO 瀏覽器路徑見證 · 1.8.6.13c</h5>
+                        <p class="text-xs text-gray-400 mt-1">同一份私人 ECON 報告：瀏覽器使用已保存的資產衝擊，獨立重算每模型 8 條路徑的財富與回撤。20,000 條 MC 風險統計由後端 JavaScript 核對；新版 CRO 跳躍壓測另核對全部同衝擊財富路徑及尾部統計，瀏覽器抽驗 8 條。不等同獨立產生亂數、資產跳躍聚合或正式晉級。</p>
                         <button type="button" class="terminal-secondary-button mt-2" :disabled="rbPolicyBusy||!rbPolicyParent" @click="rbReplayPaths">重播路徑見證</button>
                         <p v-if="rbAudit?.error" class="text-xs text-amber-300 mt-2" role="status">{{ rbAudit.error }}</p>
-                        <div v-if="rbAudit?.rows" class="grid grid-cols-1 md:grid-cols-3 gap-2 mt-2"><div class="agent-kpi" v-for="row in rbAudit.rows" :key="row.model"><span>{{ row.model }}</span><strong :class="row.pass?'text-emerald-300':'text-amber-300'">{{ row.pass?'8 條路徑一致':'路徑不一致' }}</strong><small>完整後端 JS 統計：{{ row.fullReducer?'一致':'未確認' }}｜NAV {{ rbAudit.nav }}</small></div></div>
+                        <div v-if="rbAudit?.rows" class="grid grid-cols-1 md:grid-cols-3 gap-2 mt-2"><div class="agent-kpi" v-for="row in rbAudit.rows" :key="row.model"><span>{{ row.model }}</span><strong :class="row.pass?'text-emerald-300':'text-amber-300'">{{ row.pass?'8 條路徑一致':'路徑不一致' }}</strong><small>後端 JS 核對：{{ row.fullReducer?'一致':'未確認' }}｜NAV {{ rbAudit.nav }}</small></div></div>
                     </div>
                     <div v-if="autonomousHealth?.health?.policy_mc_candidates" class="rounded-lg border border-white/10 p-3 mt-2">
                         <h5 class="text-sm font-semibold text-white">政策與 MC 來源預檢 · 1.8.6.9f–g／1.8.6.10h–j</h5>

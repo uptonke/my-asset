@@ -68,6 +68,22 @@ def reference_audit_sink(audits):
         audits[name]={"witness":witness,"full_reducer_match":matched}
     return sink
 
+def legacy_audit_sink(out):
+    def sink(shocks,terminal,expected):
+        # Full shocks/terminal arrays are transient worker memory only.
+        matched=False
+        try:
+            payload={"shocks":shocks,"terminal":terminal,"expected":expected}
+            p=subprocess.run(["node",str(Path(__file__).with_name("cro_jump_audit_v18613.mjs"))],
+                input=json.dumps(payload,allow_nan=False),capture_output=True,text=True,timeout=30)
+            matched=p.returncode==0 and p.stdout=="PASS"
+        except (OSError,ValueError,subprocess.SubprocessError):pass
+        out.update(version="LEGACY_JUMP_SAME_SHOCK_V1",simulation_count=20000,full_path_match=matched,
+            witness={"drift":shocks["drift"],"sigma":shocks["sigma"],
+                     "steps":[{"z":x["z"][:8],"jump":x["jump"][:8]} for x in shocks["steps"]]},
+            terminal=terminal[:8])
+    return sink
+
 def build_reference(parent,detail):
     """Publish the narrow same-input reference, without full retrospective MC."""
     from monte_carlo_history import select_history
@@ -88,8 +104,11 @@ def build_reference(parent,detail):
         "browser_audit":{"version":"SAME_SHOCK_PATH_WITNESS_V1","input_sha256":sim["input_sha256"],"simulation_count":20000,"models":audits}}
     try:
         from cro_policy_mc_binding_v1869 import legacy_jump_candidate
-        legacy=legacy_jump_candidate(r,w,holdings)
-        ref["legacy_jump_reference"]={"input_sha256":jump_reference_key(panel_hash,sim["ordered_assets"],w),"result":legacy}
+        jump_audit={}
+        legacy=legacy_jump_candidate(r,w,holdings,audit_sink=legacy_audit_sink(jump_audit))
+        key=jump_reference_key(panel_hash,sim["ordered_assets"],w)
+        ref["legacy_jump_reference"]={"input_sha256":key,"result":legacy,
+            "audit":{**jump_audit,"input_sha256":key} if jump_audit else {"status":"BLOCKED"}}
     except Exception:
         ref["legacy_jump_reference"]={"status":"BLOCKED"}
     return ref
