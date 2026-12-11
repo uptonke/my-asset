@@ -132,7 +132,15 @@ def verify(parent,detail,nav_date,*,selected=None):
     if stored.get("result_sha256")!=digest({k:v for k,v in stored.items() if k!="result_sha256"}):
         raise ValueError("CANDIDATE_HASH_MISMATCH")
     fresh=build(parent,panel,o,*inputs)
-    if not close({k:v for k,v in stored.items() if k!="result_sha256"},{k:v for k,v in fresh.items() if k!="result_sha256"}):
+    # Witness text has an independent exact byte digest; compare parsed numeric values
+    # against fresh replay to preserve the existing cross-runtime tolerance.
+    sw=stored.get("browser_witness_v216") or {};fw=fresh["browser_witness_v216"]
+    if not isinstance(sw.get("payload"),str) or sw.get("sha256")!=hashlib.sha256(sw["payload"].encode("utf-8")).hexdigest():
+        raise ValueError("CANDIDATE_WITNESS_HASH_MISMATCH")
+    if not close(json.loads(sw["payload"]),json.loads(fw["payload"])):
+        raise ValueError("CANDIDATE_WITNESS_REPLAY_MISMATCH")
+    exclude={"result_sha256","browser_witness_v216"}
+    if not close({k:v for k,v in stored.items() if k not in exclude},{k:v for k,v in fresh.items() if k not in exclude}):
         raise ValueError("CANDIDATE_REPLAY_MISMATCH")
     return {"status":"RESEARCH_ONLY","reason":"OPTIMIZER_PENALTY_REPLAY_MATCH","sample_weeks":fresh["training_weeks"],
         "input_sha256":fresh["source"]["input_sha256"],"result_sha256":stored["result_sha256"],
