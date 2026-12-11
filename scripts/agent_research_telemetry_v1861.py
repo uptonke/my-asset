@@ -54,6 +54,20 @@ def sanitize_policy_mc_candidates(candidates):
             safe[k]=item
     return safe
 
+CRO_LEGACY_IDS=set("RET_DIETZ RET_MWR SPY_ADJ_ALPHA TW50_ADJ_ALPHA SPY_ALPHA TWII_ALPHA RET_SPREAD EFF_PSR EFF_VOL EFF_SHARPE XRAY_USD XRAY_PC1 XRAY_MAPPED XRAY_PAIR REB_TRIM REB_ADD REB_BLOCK REB_TOTAL_TRIM CRISIS_CORR DOWNSIDE_BETA TAIL_HES TAIL_JES TAIL_PROB EVT_XI EVT_ES".split())
+CRO_REVIEW_IDS=CRO_LEGACY_IDS|set("ALOC_LIMIT_BREACH_COUNT ALOC_LIMIT_UNKNOWN_COUNT ALOC_BAND_BREACH_COUNT AUDT_OPEN_CASE_COUNT AUDT_FINGERPRINT_REVIEW_COUNT RISK_APPROVED_TE RISK_APPROVED_IR EFF_SORTINO OPT_CURRENT_T_ES95".split())
+
+def sanitize_cro_review(v):
+    if not isinstance(v,dict) or v.get("version")!="CRO_REVIEW_V191":return None
+    keys=("legacy_count","matched_count","mismatch_count","review_count","focus_count","overlap")
+    if not all(type(v.get(k)) is int and 0<=v[k]<=200 for k in keys):return None
+    a,b=v.get("legacy_focus"),v.get("review_focus")
+    if not all(isinstance(x,list) and len(x)<=3 and all(isinstance(i,str) and i in allowed for i in x)
+        and len(set(x))==len(x) for x,allowed in ((a,CRO_LEGACY_IDS),(b,CRO_REVIEW_IDS))):return None
+    if (v["matched_count"]+v["mismatch_count"]>v["legacy_count"] or len(a)>v["legacy_count"]
+        or len(b)!=v["focus_count"] or len(set(a)&set(b))!=v["overlap"]):return None
+    return {"version":v["version"],**{k:v[k] for k in keys},"legacy_focus":a,"review_focus":b}
+
 def health_payload(ctx,gate):
     nav=ctx.get("nav_date")
     if not isinstance(nav,str) or date.fromisoformat(nav).isoformat()!=nav:raise ValueError("NAV")
@@ -103,6 +117,12 @@ def health_payload(ctx,gate):
         if not invalid and set(safe)==set(modules):out["cross_module_preview"]=safe
         else:out["cross_module_preview_error"]="PREVIEW_BLOCKED"
     if ctx.get("cross_module_preview_error")=="PREVIEW_BLOCKED":out["cross_module_preview_error"]="PREVIEW_BLOCKED"
+    cr=ctx.get("cro_review_preview")
+    if cr is not None:
+        safe_review=sanitize_cro_review(cr)
+        if safe_review is not None and "cross_module_preview" in out:out["cro_review_preview"]=safe_review
+        else:out["cro_review_preview_error"]="PREVIEW_BLOCKED"
+    if ctx.get("cro_review_preview_error")=="PREVIEW_BLOCKED":out["cro_review_preview_error"]="PREVIEW_BLOCKED"
     return out
 
 # PostgreSQL constrains octet_length(health::text) <= 4096. All sanitized
@@ -121,8 +141,11 @@ def budget_health(health):
     if health_bytes(health)<=HEALTH_BUDGET:return health
     out=json.loads(json.dumps(health))
     out["health_compaction"]="HASHES_OMITTED"
-    for item in out.get("policy_mc_candidates",{}).values():
-        for key in ("input_sha256","result_sha256"):item.pop(key,None)
+    for name,item in out.get("policy_mc_candidates",{}).items():
+        for key in ("input_sha256","result_sha256"):
+            if (name=="MC_ALLOC_PENALTY_SHADOW" and key=="result_sha256" and item.get("status")=="RESEARCH_ONLY"
+                and item.get("reason")=="OPTIMIZER_PENALTY_REPLAY_MATCH"):continue
+            item.pop(key,None)
     if health_bytes(out)<=HEALTH_BUDGET:return out
     out["health_compaction"]="HASHES_AND_DIAGNOSTIC_DETAILS_OMITTED"
     # Keep per-group primary reason, never change eligibility or fill missing data.

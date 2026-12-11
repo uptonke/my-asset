@@ -142,12 +142,17 @@ def build_inputs(row,anchor,nav_date,now,server,payload,*,research=None):
             report_add(id,r.get(k),u,r,"ACTIVE_RISK_V43_APPROVED_FULL")
     return registry,provenance
 
-def preview_coverage(row,anchor,nav_date,now,server,payload,*,research=None):
+def preview_coverage(row,anchor,nav_date,now,server,payload,*,research=None,comparison_out=None):
     registry,provenance=build_inputs(row,anchor,nav_date,now,server,payload,research=research)
     inp={"registry":registry,"provenance":provenance,"anchor":nav_date,"now":iso(now)}
+    if comparison_out is not None:inp["legacy"]={"rows":server["rows"],"rule_focus_ids":server["rule_focus_ids"]}
     p=subprocess.run(["node",str(Path(__file__).with_name("agent_evidence_worker_v190.mjs"))],
         input=json.dumps(inp,allow_nan=False),capture_output=True,text=True,timeout=10,check=True)
     result=json.loads(p.stdout)
     if result.get("ranking_rows")!=[] or result.get("execution_permission") is not False:raise ValueError("PREVIEW_CONTRACT")
+    if comparison_out is not None:
+        cr=result["cro_review"]
+        if cr.get("version")!="CRO_REVIEW_V191" or cr.get("execution_permission") is not False or cr.get("provider_permission") is not False:raise ValueError("CRO_REVIEW_CONTRACT")
+        comparison_out.update({k:cr[k] for k in ("version","legacy_count","matched_count","mismatch_count","review_count","focus_count","overlap","legacy_focus","review_focus")})
     # Return counts only; no metrics, hashes, ledger rows or prompts in telemetry.
     return result["coverage"]

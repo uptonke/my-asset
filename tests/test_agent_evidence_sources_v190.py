@@ -95,4 +95,31 @@ class EvidenceSources(unittest.TestCase):
         small={"nav_date":self.date}
         self.assertEqual(budget_health(small),small)
         self.assertEqual(budget_health(bounded),bounded)
+    def test_v191_comparison_and_critical_hash(self):
+        import json
+        from agent_research_telemetry_v1861 import budget_health,health_bytes,HEALTH_BUDGET
+        self.server["rows"]=[["EFF_SHARPE","EFFICIENCY","Sharpe",.5,""]]
+        self.server["rule_focus_ids"]=["EFF_SHARPE"]
+        comparison={}
+        coverage=preview_coverage(self.row,self.anchor,self.date,self.now,self.server,self.payload,comparison_out=comparison)
+        self.assertEqual(comparison["matched_count"],1)
+        self.assertEqual(comparison["legacy_focus"],["EFF_SHARPE"])
+        ctx={"nav_date":self.date,"verified_contiguous_weeks":1,"cross_module_preview":coverage,"cro_review_preview":comparison}
+        sha="a"*64
+        ctx["policy_mc_candidates"]={"MC_ALLOC_PENALTY_SHADOW":{"status":"RESEARCH_ONLY","reason":"OPTIMIZER_PENALTY_REPLAY_MATCH","result_sha256":sha,"input_sha256":sha}}
+        for k in ("MONTE_CARLO","MC_PARITY","JUMP_STRESS","MC_REDUCER","JUMP_PARITY"):
+            ctx["policy_mc_candidates"][k]={"status":"CANDIDATE_PASS","reason":"MC_CURRENT_VINTAGE_PROXY","input_sha256":sha,"result_sha256":sha,"sample_weeks":69}
+        ctx["source_diagnostics"]={k:["PORTFOLIO_SOURCE_HASH_MISMATCH"]*12 for k in ("XRAY","TAIL","EVT","CRISIS","REBALANCE","ETF_LOOKTHROUGH","JUMP_STRESS","COMMON_WEEKLY_ALPHA","RETURN","EFFICIENCY")}
+        full=health_payload(ctx,"ELIGIBLE")
+        raw=json.loads(json.dumps(full))
+        restored=health_payload({**raw,"verified_contiguous_weeks":raw["verified_weeks"]},raw["gate"])
+        self.assertEqual(restored["cro_review_preview"],comparison)
+        bounded=budget_health(restored)
+        self.assertLessEqual(health_bytes(bounded),HEALTH_BUDGET)
+        self.assertEqual(bounded["cro_review_preview"],comparison)
+        self.assertEqual(bounded["policy_mc_candidates"]["MC_ALLOC_PENALTY_SHADOW"]["result_sha256"],sha)
+        self.assertNotIn("input_sha256",bounded["policy_mc_candidates"]["MC_ALLOC_PENALTY_SHADOW"])
+        self.assertEqual(bounded["cross_module_preview"],full["cross_module_preview"])
+        invalid={**comparison,"review_focus":["FAKE"],"focus_count":1}
+        self.assertEqual(health_payload({**ctx,"cro_review_preview":invalid},"ELIGIBLE")["cro_review_preview_error"],"PREVIEW_BLOCKED")
 if __name__=="__main__":unittest.main()

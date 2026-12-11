@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import {buildEvidencePreview,METRICS} from '../assets/js/agent-evidence-v190.mjs';
+import {reviewComparison} from '../assets/js/agent-cro-review-v191.mjs';
+const anchor='2026-12-05',now='2026-12-06T12:00:00Z',r={},p={};
+function add(id,value,source_version,hash='a',scope={}){
+ r[id]={id,value,unit:METRICS[id].unit};
+ p[id]={as_of:anchor,generated_at:'2026-12-06T00:00:00Z',source_version,source_sha256:hash.repeat(64),...scope};
+}
+add('RET_MWR',2,'CRO_SERVER_V183_RECOMPUTED','a',{sample_start:'2026-11-28',sample_end:anchor,sample_weeks:1});
+add('ALOC_LIMIT_BREACH_COUNT',1,'POLICY_MONITOR_V44','b');
+add('ALOC_LIMIT_UNKNOWN_COUNT',1,'POLICY_MONITOR_V44','b');
+add('AUDT_OPEN_CASE_COUNT',4,'AUDT_CLOSEOUT_V4918','c');
+add('OPT_BOUND_SAMPLE_WEEKS',52,'MC_OPT_INPUT_MATCH','e');
+add('OPT_REPLAY_CANDIDATE_COUNT',8,'MC_OPT_PENALTY_REPLAY','f');
+add('OPT_CURRENT_T_ES95',14,'MC_OPT_13W_STUDENT_T_LOSS','f');
+add('EFF_SORTINO',-2,'CRO_SERVER_V183_RECOMPUTED','a',{sample_start:'2026-11-28',sample_end:anchor,sample_weeks:1});
+const legacy={rows:[['RET_MWR','RETURN','MWR',2,'%']],rule_focus_ids:['RET_MWR']};
+const build=()=>buildEvidencePreview(r,p,{anchor,now}), before=JSON.stringify(legacy);
+let x=reviewComparison(build(),legacy);
+assert.equal(x.matched_count,1);
+assert.deepEqual(x.review_focus,['ALOC_LIMIT_BREACH_COUNT','AUDT_OPEN_CASE_COUNT','OPT_CURRENT_T_ES95']);
+assert.equal(x.provider_permission,false);assert.equal(x.execution_permission,false);
+assert.ok(!x.review.some(z=>z.id==='EFF_SORTINO'));assert.equal(JSON.stringify(legacy),before);
+r.OPT_BOUND_SAMPLE_WEEKS.value=25;
+assert.ok(!reviewComparison(build(),legacy).review.some(z=>z.id==='OPT_CURRENT_T_ES95'));
+r.RET_MWR.value=3;x=reviewComparison(build(),legacy);
+assert.equal(x.mismatch_count,1);assert.ok(!x.review_focus.includes('RET_MWR'));
+r.ALOC_LIMIT_BREACH_COUNT.value=0;r.ALOC_LIMIT_UNKNOWN_COUNT.value=0;
+assert.ok(!reviewComparison(build(),legacy).review_focus.some(id=>id.startsWith('ALOC_')));
+assert.throws(()=>reviewComparison({...build(),execution_permission:true},legacy),/REVIEW_INPUT/);
+assert.throws(()=>reviewComparison(build(),{...legacy,rule_focus_ids:['UNKNOWN']}),/LEGACY_FOCUS/);
+console.log('CRO 1.9.1 isolated review challenger passed');
