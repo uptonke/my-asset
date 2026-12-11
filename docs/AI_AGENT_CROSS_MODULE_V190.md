@@ -1,0 +1,24 @@
+# AGENT 1.9.0a — Unified Evidence Registry foundation
+Status: OFFLINE_FOUNDATION / RESEARCH_ONLY. This slice implements an isolated shared ES module consumable by browser and Node, not a production adapter, new agent or promotion. No existing CRO behavior, Gemini endpoint, SQL, secrets, holdings or workflows that publish data are changed.
+
+## Roadmap
+| Release | Scope | Acceptance |
+|---|---|---|
+| 1.9.0 | Shared evidence registry | 14 module inventory, typed metric/source contract, missing/stale/invalid exclusion, canonical ownership, real per-metric source bindings and coverage |
+| 1.9.1 | CRO extension | Existing CRO output unchanged on old fixtures; qualified expanded risk and governance facts only |
+| 1.9.2 | CIO research engine | All 14 adapters tracked; attribution, markets, econometrics, optimizer and historical decisions preserve source scope |
+| 1.9.3 | CIO RULE/Gemini | Separate versioned allowlist and response contract, same model configuration, no arbitrary generated numbers |
+| 1.9.4 | Cross-agent review | Deterministic conflicts, policy veto, no permissions delegated to models |
+| 1.9.5 | CIO shadow | Separate immutable identities, budgets, explicit opt-in, no duplicate weekly inference |
+| 1.9.6 | Outcome research | Comparable fixed anchors/costs and mature 4/13-week outcomes; no future leakage |
+| 1.9.7 | UI | Preserve AGENT navigation and existing CRO; coverage, missing sources and independent run buttons |
+| 1.9.8 | Acceptance | Source/served bundle, actual browser/server/shadow equivalent-input parity; stale and mismatched source tests |
+| 1.9.9 | Evaluation | Paired single/dual/rule baselines with frozen inputs, cost and quality, no assumed benefit |
+
+## This slice
+- All 14 modules inventoried; a curated subset of existing CRO registry IDs assigned one canonical owner. The ownership is an architectural choice, not evidence that the entire UI module is integrated.
+- Pure preview accepts normalized existing CRO facts and **separate per-metric** provenance. Missing values remain null, zero is valid, type/unit/range/anchor/freshness failures are blocked. Seven-day limit is a conservative provisional preview threshold, not a claim of PIT validity.
+- Source digest is only format-checked; independent adapter verification, metric-specific horizons, publication vintages, common sample, policy eligibility, conflicting reports, approved promotion and runtime integrations are not implemented. Do not construct fake receipts from report-level metadata.
+- Every valid preview row is CANDIDATE_ONLY. Ranking rows are always empty. Modules with no registered metrics are ADAPTER_PENDING; partial registrations are not full coverage. No new metric sent to a provider.
+- Offline tests use synthetic inputs, no private data or API calls. Before 1.9.0 is complete, add actual per-metric receipts and adapters beginning with existing CRO, then private report sections; test matched and rejected sources and expose coverage without modifying ranking. Preserve research-only and no execution permissions.
+- No migration or deployment needed for this slice; revert PR to remove isolated files and test step.
