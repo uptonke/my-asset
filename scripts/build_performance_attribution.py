@@ -924,8 +924,12 @@ def main():
                 report["generated_at"]=base_stamp(report)
                 from econometrics_report import validate_report
                 validate_report(detail)
-            except Exception:
-                print("OPS_REUSE_BLOCKED_RUN_BASE_UPDATE_FIRST",flush=True)
+            except Exception as exc:
+                from performance_ops_v108 import reuse_failure_code
+                reason=reuse_failure_code(exc,runtime)
+                print("OPS_REUSE_BLOCKED reason="+reason,flush=True)
+                # A rebuild is not a generic remedy for corruption or a
+                # runner mismatch. Never weaken validation or auto-publish.
                 raise RuntimeError("OPS_REUSE_BLOCKED") from None
     else:
         if runtime is not None and runtime.incremental:
