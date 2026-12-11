@@ -70,3 +70,66 @@ def recover_closures(ticker,px,adjusted,earliest,*,fetch=fetch_month):
         except Exception as exc:row.update(status="REJECTED",reason=str(exc)[:180])
         audit.append(row)
     return px,adjusted,audit
+
+
+# Confirmed open session with missing provider marks in both published panels.
+# Scope only the two affected identities; do not change exchange calendars.
+KNOWN_OPEN_GAPS={"2317":pd.Timestamp("2025-08-01"),"2382":pd.Timestamp("2025-08-01")}
+
+def recover_open_gap(ticker,px,adjusted,earliest,events,*,fetch=fetch_month,chart=None):
+    """Recover an exact daily mark from two independent raw sources and the
+    same instrument's adjusted-close series. No inferred adjustment factor.
+    Keep the original panel unchanged unless all gates pass.
+    """
+    d=KNOWN_OPEN_GAPS.get(ticker)
+    if d is None or d<earliest or px.empty or not px.index[0]<d<px.index[-1]:
+        return px,adjusted,[]
+    if d in px.index and adjusted is not None and d in adjusted.index:return px,adjusted,[]
+    audit={"date":str(d.date()),"status":"REJECTED","reason":"NOT_VERIFIED"}
+    try:
+        if required_session("XTAI",d)!=d:raise ValueError("NOT_REQUIRED_OPEN_SESSION")
+        if events or adjusted is None or adjusted.empty:raise ValueError("SPLIT_OR_ADJUSTED_BASIS_UNVERIFIED")
+        official=fetch(ticker,d)
+        if d not in official.index:raise ValueError("OFFICIAL_SESSION_UNAVAILABLE")
+        audit["official_raw_close"]=float(official.loc[d])
+        overlap=px.index.intersection(official.index)
+        if len(overlap)<5 or not ((px.loc[overlap]/official.loc[overlap]-1).abs()<=1e-6).all():
+            raise ValueError("OFFICIAL_RAW_OVERLAP_MISMATCH")
+        if chart is None:
+            from performance_market_data import yahoo_chart
+            chart=yahoo_chart
+        # Both chart requests must identify the same security/currency and
+        # no split. Retrieve only as candidate; never use raw as adjusted.
+        for host in ("query1.finance.yahoo.com","query2.finance.yahoo.com"):
+            try:
+                raw,rs,rc=chart(ticker+".TW",d-pd.Timedelta(days=21),host=host)
+                adj,ass,ac=chart(ticker+".TW",d-pd.Timedelta(days=21),adjusted=True,host=host)
+                if rc!="TWD" or ac!="TWD" or rs or ass:raise ValueError("CANDIDATE_IDENTITY_OR_SPLIT")
+                if d not in raw.index or d not in adj.index:raise ValueError("CANDIDATE_SESSION_MISSING")
+                if not math.isclose(float(raw.loc[d]),float(official.loc[d]),rel_tol=1e-6,abs_tol=1e-9):
+                    raise ValueError("CANDIDATE_RAW_MISMATCH")
+                # Exact agreement in neighbouring adjusted-price observations
+                # (not a relaxed return-overlap tolerance). Both sides needed.
+                ov=adjusted.index.intersection(adj.index)
+                ov=ov[(ov>=d-pd.Timedelta(days=21)) & (ov<=d+pd.Timedelta(days=21))]
+                if len(ov)<5 or not any(ov<d) or not any(ov>d):
+                    raise ValueError("ADJUSTED_OVERLAP_INSUFFICIENT")
+                if not (adjusted.loc[ov]==adj.loc[ov]).all():raise ValueError("ADJUSTED_OVERLAP_CONFLICT")
+                rov=px.index.intersection(raw.index).intersection(ov)
+                if len(rov)<5 or not (px.loc[rov]==raw.loc[rov]).all():raise ValueError("RAW_OVERLAP_CONFLICT")
+                if d in px.index and not math.isclose(float(px.loc[d]),float(official.loc[d]),rel_tol=1e-6,abs_tol=1e-9):
+                    raise ValueError("EXISTING_RAW_CONFLICT")
+                v=float(adj.loc[d])
+                if not math.isfinite(v) or v<=0:raise ValueError("INVALID_ADJUSTED_MARK")
+                rp,ap=px.copy(),adjusted.copy()
+                if d not in rp.index:rp.loc[d]=float(official.loc[d])
+                if d not in ap.index:ap.loc[d]=v
+                audit.update(status="VERIFIED",reason="EXACT_OPEN_MARK_RECOVERY",adjusted_close=v,overlap=len(ov),source=host)
+                return rp.sort_index(),ap.sort_index(),[audit]
+            except Exception as exc:
+                reason=str(exc)
+                audit["reason"]=reason if reason in {"CANDIDATE_IDENTITY_OR_SPLIT","CANDIDATE_SESSION_MISSING","CANDIDATE_RAW_MISMATCH","ADJUSTED_OVERLAP_INSUFFICIENT","ADJUSTED_OVERLAP_CONFLICT","RAW_OVERLAP_CONFLICT","EXISTING_RAW_CONFLICT","INVALID_ADJUSTED_MARK"} else "CANDIDATE_FETCH_FAILED"
+    except Exception as exc:
+        reason=str(exc)
+        audit["reason"]=reason if reason in {"NOT_REQUIRED_OPEN_SESSION","SPLIT_OR_ADJUSTED_BASIS_UNVERIFIED","OFFICIAL_SESSION_UNAVAILABLE","OFFICIAL_RAW_OVERLAP_MISMATCH"} else "OFFICIAL_VERIFICATION_FAILED"
+    return px,adjusted,[audit]
