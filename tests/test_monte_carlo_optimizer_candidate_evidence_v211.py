@@ -47,9 +47,28 @@ class CandidateEvidenceTests(unittest.TestCase):
         parent,panel,o,inputs=self.fixture()
         # Exercise the real solver and shared scenario engine; shrink simulation size in the test only.
         original=c.shared_paths
-        with patch.object(c,"shared_paths",side_effect=lambda *args,**kwargs:original(*args,n_sims=1000)):
+        with patch.object(c,"shared_paths",side_effect=lambda *args,**kwargs:original(*args,n_sims=1000,**kwargs)):
             report=c.build(parent,panel,o,*inputs)
             self.assertEqual(len(report["rows"]),9)
+            witness=report["browser_witness_v216"]
+            self.assertEqual(hashlib.sha256(witness["payload"].encode()).hexdigest(),witness["sha256"])
+            payload=json.loads(witness["payload"])
+            self.assertEqual(len(payload["models"]),3)
+            self.assertTrue(all(len(v["gross"])==13 and len(v["terminal"])==8 for v in payload["models"].values()))
+            import shutil,subprocess
+            if shutil.which("node"):
+                runner=Path(__file__).resolve().parents[1]/"scripts"/"mc_opt_browser_audit_v216.mjs"
+                o[c.KEY]=report
+                o["source_binding"]=report["source"]
+                # Synthetic path count is intentionally 1000, report production count remains 20k.
+                test_parent=copy.deepcopy(parent)
+                test_parent["mc_optimizer_research"][c.KEY]["simulation_count"]=1000
+                result=subprocess.run(["node",str(runner),"--test-1000"],input=json.dumps(test_parent),text=True,capture_output=True)
+                self.assertEqual(result.returncode,0,result.stdout)
+                test_parent["mc_optimizer_research"][c.KEY]["browser_witness_v216"]["payload"]+=" "
+                result=subprocess.run(["node",str(runner),"--test-1000"],input=json.dumps(test_parent),text=True,capture_output=True)
+                self.assertNotEqual(result.returncode,0)
+
             self.assertFalse(report["execution_permission"])
             self.assertEqual(report["promotion"],"BLOCKED")
             self.assertEqual(report["comparison_v212"]["status"],"DESCRIPTIVE_ONLY")
