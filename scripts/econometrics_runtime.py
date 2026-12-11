@@ -93,6 +93,7 @@ class Runtime:
                 "incremental_attempted":{k:self.reused.get(k,0)+self.abandoned_reuse.get(k,0) for k in set(self.reused)|set(self.abandoned_reuse)},
                 "incremental_abandoned":dict(self.abandoned_reuse),"incremental_rejected_groups":dict(self.reuse_rejected),
                 "incremental_rejection_reasons":dict(self.reuse_reasons),"incremental_published":self.reuse_published,
+                "validation_failure_stage":self.validation_failure_stage,"validation_failure_reason":self.validation_failure_reason,
                 "peak_parent_rss_mib":peak_rss_mib,"stages":[{"stage":k,"calls":len(v),"seconds":round(sum(v),6)} for k,v in self.stages.items()],
                 "fits":rows}
     def emit(self):
@@ -194,7 +195,7 @@ def source_signature():
     for package in ("numpy","scipy","pandas","statsmodels","arch","linearmodels"):
         h.update((package+":"+version(package)).encode())
     h.update((platform.python_version()+platform.machine()+platform.system()).encode())
-    for name in ("OPENBLAS_NUM_THREADS","OMP_NUM_THREADS","MKL_NUM_THREADS"):
+    for name in ("OPENBLAS_NUM_THREADS","OMP_NUM_THREADS","MKL_NUM_THREADS","OPENBLAS_CORETYPE","NPY_DISABLE_CPU_FEATURES"):
         h.update((name+"="+os.getenv(name,"")).encode())
     return h.hexdigest()
 
@@ -240,6 +241,11 @@ SAFE_VALIDATION_MESSAGES={
     "Invalid cached identity":"CACHED_IDENTITY",
     "Old panel fingerprint mismatch":"PRIOR_PANEL_FINGERPRINT",
     "Invalid private runtime reuse metadata":"PROVENANCE",
+    "Runtime reuse revision mismatch":"PROVENANCE_REVISION",
+    "Runtime reuse source signature mismatch":"PROVENANCE_SOURCE_SIGNATURE",
+    "Runtime reuse numerical probe mismatch":"PROVENANCE_NUMERICAL_PROBE",
+    "Runtime reuse series fingerprints mismatch":"PROVENANCE_SERIES_FINGERPRINTS",
+    "Runtime reuse metadata shape mismatch":"PROVENANCE_SHAPE",
     "Prior fold mismatch":"PRIOR_FOLD",
 }
 def safe_reuse_reason(exc):
@@ -424,8 +430,15 @@ def reuse(kind,asset):
     return deepcopy(value)
 
 def validate_reuse_metadata(metadata,panel,cross):
-    if metadata!=reuse_metadata(panel,cross):
-        raise ValueError("Invalid private runtime reuse metadata")
+    expected=reuse_metadata(panel,cross)
+    if not isinstance(metadata,dict) or set(metadata)!=set(expected):
+        raise ValueError("Runtime reuse metadata shape mismatch")
+    # No hash or private input values in exceptions/logs. Fail closed.
+    for key,message in (("revision","Runtime reuse revision mismatch"),
+                        ("source_signature","Runtime reuse source signature mismatch"),
+                        ("series_fingerprints","Runtime reuse series fingerprints mismatch"),
+                        ("numerical_probe","Runtime reuse numerical probe mismatch")):
+        if metadata[key]!=expected[key]:raise ValueError(message)
     return True
 
 
