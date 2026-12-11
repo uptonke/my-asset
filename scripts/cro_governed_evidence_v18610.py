@@ -153,7 +153,12 @@ def governed_check(row,anchor,nav_date,now):
         require(selected is not None,"INSUFFICIENT_COMMON_HISTORY")
         panel,_=selected
         selected_detail={**detail,"panel":panel}
-        _,_,w,_,assets,_=mc_inputs(parent,selected_detail,anchor,nav_date,now)
+        checked_inputs=mc_inputs(parent,selected_detail,anchor,nav_date,now)
+        _,_,w,_,assets,_=checked_inputs
+        try:
+            from mc_optimizer_cro_candidates_v211 import verify as verify_penalty
+            out["MC_ALLOC_PENALTY_SHADOW"]=verify_penalty(parent,detail,nav_date,selected=(panel,checked_inputs))
+        except Exception:out["MC_ALLOC_PENALTY_SHADOW"]={"status":"BLOCKED","reason":"OPTIMIZER_PENALTY_SOURCE_OR_REPLAY_UNAVAILABLE"}
         result=mc_candidate(parent,selected_detail,anchor,nav_date,now)
         out["MONTE_CARLO"]={"status":"CANDIDATE_PASS","reason":"MC_CURRENT_VINTAGE_PROXY","sample_weeks":result["sample_weeks"],"input_sha256":result["mc_input_sha256"],"result_sha256":digest(result["mc"])}
         if "legacy_jump" in result:
@@ -178,6 +183,7 @@ def governed_check(row,anchor,nav_date,now):
             if isinstance(e,MCBlocked):reason=public_code(str(e))
         except Exception:pass
         for k in ("MONTE_CARLO","JUMP_STRESS","MC_PARITY"):out[k]={"status":"BLOCKED","reason":reason}
+    out.setdefault("MC_ALLOC_PENALTY_SHADOW",{"status":"BLOCKED","reason":"OPTIMIZER_PENALTY_SOURCE_OR_REPLAY_UNAVAILABLE"})
     out.setdefault("MC_ALLOC_SHADOW",{"status":"BLOCKED","reason":"OPTIMIZER_SOURCE_UNAVAILABLE_OR_STALE"})
     out.setdefault("MC_REDUCER",{"status":"BLOCKED","reason":"MC_FULL_JS_REDUCER_UNAVAILABLE"})
     out.setdefault("JUMP_PARITY",{"status":"BLOCKED","reason":"CRO_JUMP_PUBLISHED_REPLAY_REQUIRED"})

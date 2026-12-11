@@ -124,7 +124,7 @@ def build(parent,detail):
         out["history_diagnostic_v210"]=history_diagnostic(audit)
         out["history_diagnostic_v210"]["open_gap_recovery"]=(parent.get("production_diagnostics") or {}).get("open_gap_recovery",{})
         if selected is None:raise ValueError("INSUFFICIENT_FULL_COHORT_HISTORY")
-        panel,(dates,r,w,_,assets,ex)=selected
+        panel,(dates,r,w,holdings,assets,ex)=selected
         if len(dates)<SHORT_TRAIN:raise ValueError("INSUFFICIENT_FULL_COHORT_HISTORY")
         train=TRAIN if len(dates)>=TRAIN else SHORT_TRAIN
         ids=[a["asset_id"] for a in assets];all_dates=list(dates);all_r=np.asarray(r,dtype=float)
@@ -170,6 +170,9 @@ def build(parent,detail):
         except Exception:
             out["risk_matched_v209"]={"status":"BLOCKED","reason":"RISK_MATCH_DIAGNOSTICS_UNAVAILABLE"}
             out["status"]="PARTIAL_RESEARCH"
+        from mc_optimizer_cro_candidates_v211 import build as candidate_build, blocked as candidate_blocked
+        try:out["candidate_evidence_v211"]=candidate_build(parent,panel,out,all_dates,all_r,w,holdings,assets,ex)
+        except Exception:out["candidate_evidence_v211"]=candidate_blocked()
         out["governance"]=governance(out)
 
     except ValueError as exc:
