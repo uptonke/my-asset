@@ -126,6 +126,15 @@ def build(dates,r,w,lanes):
         m=wf.summarize(rows[:n])
         out["rows"].append({"strategy":name,"penalty":p,"failure":f,"solver_methods":{method:sum(x["solver_diagnostic"].get("method")==method for x in rows[:n]) for method in ("DIRECT_QP","EPIGRAPH")},"metrics":None if m is None else
             {key:m[key] for key in ("net_cumulative","annualized_vol","sharpe_zero_cash","max_drawdown_weekly","total_turnover","cost_initial_nav","rebalance_count","trade_count")}})
+    from mc_optimizer_penalty_validation_v210 import paired,nested
+    try:
+        out["paired_v210b2"]=paired(runs,n)
+    except Exception:
+        out["paired_v210b2"]={"version":"MC OPT 2.0.10b.2","status":"BLOCKED","reason":"PAIRED_VALIDATION_FAILED"}
+    try:
+        out["nested_v210b3"]=nested(dates,r,w,26)
+    except Exception:
+        out["nested_v210b3"]={"version":"MC OPT 2.0.10b.3","status":"BLOCKED","reason":"NESTED_VALIDATION_FAILED"}
     return out
 
 def history_diagnostic(audit):
