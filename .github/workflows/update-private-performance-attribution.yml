@@ -31,6 +31,8 @@ on:
         required: false
       SUPABASE_SERVICE_ROLE_KEY:
         required: false
+      FINMIND_TOKEN:
+        required: false
 permissions:
   contents: read
 concurrency:
@@ -96,5 +98,7 @@ jobs:
           MC_PROSPECTIVE_ENABLED: ${{ (github.workflow == 'Update Private Performance Attribution' || inputs.mode == 'ALL' || inputs.mode == 'ECON') && vars.MC_PROSPECTIVE_ENABLED || 'false' }}
           MC_DCC_PROSPECTIVE_ENABLED: ${{ vars.MC_DCC_PROSPECTIVE_ENABLED || 'false' }}
           MC_ALLOC_PROSPECTIVE_ENABLED: ${{ vars.MC_ALLOC_PROSPECTIVE_ENABLED || 'false' }}
+          MC_OPT_INDEPENDENT_ADJUSTED_ENABLED: ${{ github.event_name == 'workflow_dispatch' && (inputs.mode == 'ECON' || inputs.mode == 'ALL' || github.workflow == 'Update Private Performance Attribution') && vars.MC_OPT_INDEPENDENT_ADJUSTED_ENABLED == 'true' && 'true' || 'false' }}
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
           MC_ORIGIN_BUDGET: ${{ inputs.origin_budget || '104' }}
         run: python scripts/build_performance_attribution.py

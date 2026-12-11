@@ -133,3 +133,68 @@ def recover_open_gap(ticker,px,adjusted,earliest,events,*,fetch=fetch_month,char
         reason=str(exc)
         audit["reason"]=reason if reason in {"NOT_REQUIRED_OPEN_SESSION","SPLIT_OR_ADJUSTED_BASIS_UNVERIFIED","OFFICIAL_SESSION_UNAVAILABLE","OFFICIAL_RAW_OVERLAP_MISMATCH"} else "OFFICIAL_VERIFICATION_FAILED"
     return px,adjusted,[audit]
+
+
+def recover_independent_open_gap(ticker,px,adjusted,earliest,events,*,enabled=False,
+                                 token_available=False,request=None,fetch=fetch_month):
+    """Optional independent FinMind data; never infer or rescale adjusted prices."""
+    d=KNOWN_OPEN_GAPS.get(ticker)
+    if d is None or d<earliest or px.empty or not px.index[0]<d<px.index[-1]:
+        return px,adjusted,None
+    if d in px.index and adjusted is not None and d in adjusted.index:
+        return px,adjusted,None
+    audit={"date":str(d.date()),"source":"FINMIND","status":"REJECTED",
+           "reason":"FINMIND_DISABLED"}
+    if not enabled:return px,adjusted,audit
+    if not token_available or request is None:
+        audit["reason"]="FINMIND_TOKEN_UNAVAILABLE";return px,adjusted,audit
+    reason="FINMIND_VERIFICATION_FAILED"
+    try:
+        if required_session("XTAI",d)!=d or events or adjusted is None or adjusted.empty:
+            reason="FINMIND_BASIS_UNVERIFIED";raise ValueError(reason)
+        start,end=d-pd.Timedelta(days=21),d+pd.Timedelta(days=21)
+        official=fetch(ticker,d)
+        if d not in official.index:
+            reason="FINMIND_OFFICIAL_SESSION_MISSING";raise ValueError(reason)
+        audit["official_raw_close"]=float(official.loc[d])
+        def series(dataset):
+            frame=request(dataset,ticker,str(start.date()),str(end.date()))
+            if not isinstance(frame,pd.DataFrame) or frame.empty or not {"stock_id","date","close"}<=set(frame.columns):
+                raise ValueError("FINMIND_DATA_UNAVAILABLE")
+            if not frame["stock_id"].astype(str).eq(ticker).all():
+                raise ValueError("FINMIND_IDENTITY_MISMATCH")
+            ix=pd.DatetimeIndex(pd.to_datetime(frame["date"],format="%Y-%m-%d",errors="raise"))
+            vals=pd.to_numeric(frame["close"],errors="raise").to_numpy(dtype=float)
+            if ix.has_duplicates or ix.hasnans or not (ix==ix.normalize()).all() or not ((ix>=start)&(ix<=end)).all() or not all(math.isfinite(v) and v>0 for v in vals):
+                raise ValueError("FINMIND_INVALID_OBSERVATIONS")
+            return pd.Series(vals,index=ix).sort_index()
+        raw=series("TaiwanStockPrice")
+        adj=series("TaiwanStockPriceAdj")
+        if d not in raw.index or d not in adj.index:
+            reason="FINMIND_SESSION_MISSING";raise ValueError(reason)
+        ov=raw.index.intersection(official.index)
+        if len(ov)<5 or d not in ov or not ((raw.loc[ov]/official.loc[ov]-1).abs()<=1e-6).all():
+            reason="FINMIND_OFFICIAL_RAW_CONFLICT";raise ValueError(reason)
+        base=adjusted.index.intersection(adj.index)
+        base=base[(base>=start)&(base<=end)]
+        if len(base)<5 or not any(base<d) or not any(base>d):
+            reason="FINMIND_ADJUSTED_OVERLAP_INSUFFICIENT";raise ValueError(reason)
+        if not (adjusted.loc[base]==adj.loc[base]).all():
+            reason="FINMIND_ADJUSTED_BASIS_CONFLICT";raise ValueError(reason)
+        rov=px.index.intersection(raw.index).intersection(base)
+        if len(rov)<5 or not any(rov<d) or not any(rov>d) or not (px.loc[rov]==raw.loc[rov]).all():
+            reason="FINMIND_RAW_OVERLAP_CONFLICT";raise ValueError(reason)
+        if d in px.index and not math.isclose(float(px.loc[d]),float(official.loc[d]),rel_tol=1e-6,abs_tol=1e-9):
+            reason="FINMIND_EXISTING_RAW_CONFLICT";raise ValueError(reason)
+        rp,ap=px.copy(),adjusted.copy()
+        if d not in rp.index:rp.loc[d]=float(official.loc[d])
+        if d not in ap.index:ap.loc[d]=float(adj.loc[d])
+        audit.update(status="VERIFIED",reason="FINMIND_EXACT_OPEN_MARK_RECOVERY",
+                     adjusted_close=float(adj.loc[d]),overlap=len(base),official_overlap=len(ov))
+        return rp.sort_index(),ap.sort_index(),audit
+    except Exception as exc:
+        # Do not include provider errors (which can contain credentials).
+        if str(exc) in {"FINMIND_DATA_UNAVAILABLE","FINMIND_IDENTITY_MISMATCH","FINMIND_INVALID_OBSERVATIONS"}:
+            reason=str(exc)
+        audit["reason"]=reason
+        return px,adjusted,audit
