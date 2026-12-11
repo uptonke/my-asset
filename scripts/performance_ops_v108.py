@@ -39,7 +39,9 @@ def reuse_report(row,detail,engine_version,refresh_reason,now=None):
 def reuse_failure_code(exc,runtime=None):
     # Only static safe codes; never emit exception payloads or hashes.
     allowed={"OPS_BASE_MISSING_OR_ENGINE_CHANGED","OPS_BASE_STALE_OR_INVALID",
-             "OPS_BASE_SOURCE_MISMATCH","OPS_BASE_DETAIL_INVALID","OPS_INVALID_METADATA"}
+             "OPS_BASE_SOURCE_MISMATCH","OPS_BASE_DETAIL_INVALID","OPS_INVALID_METADATA",
+             "OPS_READ_ENGINE_MISMATCH","OPS_READ_MANIFEST_INVALID","OPS_READ_CHUNK_MISSING",
+             "OPS_READ_SIZE_MISMATCH","OPS_READ_HASH_MISMATCH","OPS_READ_DETAIL_INVALID","OPS_READ_RPC_OR_DECODE_FAILED"}
     if type(exc) is ValueError and str(exc) in allowed:return str(exc)
     from econometrics_runtime import safe_reuse_reason
     if runtime is not None and runtime.validation_failure_stage:
