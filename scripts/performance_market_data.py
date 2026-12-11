@@ -1,5 +1,6 @@
 """Historical quote providers; do not mix dividend-adjusted and actual marks."""
 import io
+import os
 import math
 import re
 import pandas as pd
@@ -233,11 +234,21 @@ def load_asset(t,cat,earliest,q,*,sitca_content=None):
     closure_audit=[]
     open_gap_audit=[]
     if sym.endswith(".TW") and not foreign:
-        from performance_twse_recovery import recover_closures,recover_open_gap
+        from performance_twse_recovery import recover_closures,recover_open_gap,recover_independent_open_gap
         px,adjusted,closure_audit=recover_closures(sym[:-3],px,adjusted,earliest)
         if any(a["status"]=="VERIFIED" for a in closure_audit):
             source+=" + TWSE verified emergency-closure reconciliation"
         px,adjusted,open_gap_audit=recover_open_gap(sym[:-3],px,adjusted,earliest,events)
+        if open_gap_audit and open_gap_audit[0]["status"]=="REJECTED":
+            px,adjusted,receipt=recover_independent_open_gap(sym[:-3],px,adjusted,earliest,events,
+                enabled=os.getenv("MC_OPT_INDEPENDENT_ADJUSTED_ENABLED","false").lower()=="true",
+                token_available=bool(getattr(q,"FINMIND_TOKEN",None)),request=q.finmind_request)
+            if receipt is not None:
+                old=open_gap_audit[0]
+                if receipt["status"]=="VERIFIED":
+                    open_gap_audit=[{**receipt,"prior_yahoo_attempt":old}]
+                else:
+                    open_gap_audit=[{**old,"reason":old["reason"]+" | "+receipt["reason"],"independent_candidate":receipt}]
         if any(a["status"]=="VERIFIED" for a in open_gap_audit):source+=" + verified exact open-session recovery"
     # Provider adjusted-close proxy kept strictly separate from actual marks.
     # Require positive finite values and exact same-source close dates.
