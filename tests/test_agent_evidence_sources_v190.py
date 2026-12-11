@@ -57,6 +57,19 @@ class EvidenceSources(unittest.TestCase):
         out=health_payload(ctx,"ELIGIBLE")
         self.assertEqual(out["cross_module_preview"]["PORT"]["candidates"],2)
         self.assertNotIn("value",out["cross_module_preview"]["PORT"])
+        # Reproduce the exact child JSON -> parent health_payload round trip.
+        import json
+        raw=json.loads(json.dumps(out))
+        restored=health_payload({**raw,"verified_contiguous_weeks":raw["verified_weeks"]},raw["gate"])
+        self.assertEqual(restored["cross_module_preview"],out["cross_module_preview"])
+        self.assertNotIn("cross_module_preview_error",restored)
+        raw["cross_module_preview"]["PORT"]["candidates"]=999
+        invalid=health_payload({**raw,"verified_contiguous_weeks":raw["verified_weeks"]},raw["gate"])
+        self.assertEqual(invalid["cross_module_preview_error"],"PREVIEW_BLOCKED")
+        self.assertNotIn("cross_module_preview",invalid)
+        coverage.append(coverage[0])
+        self.assertEqual(health_payload(ctx,"ELIGIBLE")["cross_module_preview_error"],"PREVIEW_BLOCKED")
+        coverage.pop()
         coverage[0]["candidates"]=999
         self.assertEqual(health_payload(ctx,"ELIGIBLE")["cross_module_preview_error"],"PREVIEW_BLOCKED")
 if __name__=="__main__":unittest.main()
