@@ -103,6 +103,13 @@ def build_context(row,now,*,dry_run=False):
     # No candidate becomes a formal ranking fact until the promotion gates are implemented and accepted.
     from cro_governed_evidence_v18610 import governed_check
     policy_mc_candidates=governed_check(row,anchor,str(latest),datetime.now(timezone.utc))
+    # New evidence is isolated to manual dry runs; no change to live ranking or identities.
+    if dry_run:
+        try:
+            from agent_evidence_sources_v190 import preview_coverage
+            result["cross_module_preview"]=preview_coverage(row,anchor,str(latest),datetime.now(timezone.utc),result,payload)
+        except Exception:
+            result["cross_module_preview_error"]="PREVIEW_BLOCKED"
     # Capital sleeve diagnostics are not mislabeled as look-through FX exposure.
     return {"version":"VERIFIED_NAV_CRO_CONTEXT_V3","nav_date":str(latest),"capture_at":anchor["captured_at"],"verified_contiguous_weeks":len(dates)-1,"assets":assets,"capital_diagnostics":{"usd_capital_weight_pct":sum(a["baseline_bps"] for a in assets if a["currency"]=="USD")/100,"max_sleeve_pct":max(a["baseline_bps"] for a in assets)/100},"source_manifest_sha256":digest({"history":full_history,"ledger":full_ledger}),"alpha_cache_sha256":digest(cache) if result["coverage"]["COMMON_WEEKLY_ALPHA"]=="ELIGIBLE" else None,"research_only":True,"execution_permission":False,"source_diagnostics":bound.get("diagnostics",{}),"nav_break":nav_break,"source_mode":source_mode,"eligible_evidence_count":len(result["rows"]),"policy_mc_candidates":policy_mc_candidates,**result}
 
