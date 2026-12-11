@@ -101,6 +101,34 @@ def conflict_components(old,new,d):
     return result
 
 
+def precision_evidence(old,new,d,components):
+    """Quantify representation-scale discrepancies, not a waiver of overlap.
+    One float32 ULP per observation is a diagnostic envelope, not evidence
+    that the provider rounded the same underlying number.
+    """
+    if components.get("classification") in ("ENDPOINTS_UNVERIFIED","RETURN_IDENTITY_MISMATCH"):
+        return {"status":"ENDPOINTS_UNVERIFIED"}
+    a=[old.get(day,{}) for day in (prior_date(d),d)]
+    b=[new.get(day,{}) for day in (prior_date(d),d)]
+    if any(x.get(k)!=y.get(k) for x,y in zip(a,b) for k in ("price_date","fx_date","quality")):
+        return {"status":"SESSION_OR_QUALITY_DIFFERENCE"}
+    if any(x.get("fx_rate")!=y.get("fx_rate") for x,y in zip(a,b)):
+        return {"status":"FX_ENDPOINT_DIFFERENCE"}
+    if any(x.get("raw_price")!=y.get("raw_price") for x,y in zip(a,b)):
+        return {"status":"RAW_PRICE_ENDPOINT_DIFFERENCE"}
+    ulps=[]
+    for x,y in zip(a,b):
+        u,v=x.get("adjusted_price"),y.get("adjusted_price")
+        if not all(valid(z) and 0<z<1e30 for z in (u,v)):
+            return {"status":"ADJUSTED_ENDPOINT_UNAVAILABLE"}
+        step=max(abs(float(np.spacing(np.float32(u)))),abs(float(np.spacing(np.float32(v)))))
+        if not math.isfinite(step) or step<=0:return {"status":"PRECISION_UNAVAILABLE"}
+        ulps.append(abs(u-v)/step)
+    return {"status":"FLOAT32_SCALE_COMPATIBLE_NOT_PROVEN" if max(ulps)<=2 else "ADJUSTED_VINTAGE_UNRESOLVED",
+            "adjusted_endpoint_distance_float32_ulp":ulps,
+            "raw_fx_session_exact":True,"eligibility_unchanged":True}
+
+
 def overlap_check(canonical,extended,assets):
     old=rows_by_asset(canonical,assets);new=rows_by_asset(extended,assets)
     overlap=sorted(set(canonical["timestamps"])&set(extended["timestamps"]))
@@ -110,7 +138,7 @@ def overlap_check(canonical,extended,assets):
               "canonical_only":0,"extended_only":0,"max_abs_difference_bp":None,
               "max_difference_date":None,"first_changed_date":None,
               "last_changed_date":None,"source_field_differences":{},
-              "max_difference_evidence":None,"conflict_classifications":{},
+              "max_difference_evidence":None,"conflict_classifications":{},"precision_classifications":{},
               "max_conflict_reconciliation":None}
         for d in overlap:
             o=old[a].get(d,{});n=new[a].get(d,{})
@@ -128,9 +156,13 @@ def overlap_check(canonical,extended,assets):
                 item["max_difference_evidence"]={k:{"canonical":o.get(k),"extended":n.get(k)} for k in fields}
                 item["max_conflict_reconciliation"]=conflict_components(old[a],new[a],d)
                 item["max_conflict_reconciliation"]["endpoints"]={"canonical":mark_evidence(old[a],d),"extended":mark_evidence(new[a],d)}
+                item["max_conflict_reconciliation"]["precision"]=precision_evidence(old[a],new[a],d,item["max_conflict_reconciliation"])
             if not math.isclose(x,y,rel_tol=1e-9,abs_tol=1e-12):
                 item["changed_pairs"]+=1
-                category=conflict_components(old[a],new[a],d)["classification"]
+                components=conflict_components(old[a],new[a],d)
+                category=components["classification"]
+                precision=precision_evidence(old[a],new[a],d,components)["status"]
+                item["precision_classifications"][precision]=item["precision_classifications"].get(precision,0)+1
                 item["conflict_classifications"][category]=item["conflict_classifications"].get(category,0)+1
                 item["first_changed_date"]=item["first_changed_date"] or d
                 item["last_changed_date"]=d
