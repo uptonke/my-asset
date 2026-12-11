@@ -824,14 +824,18 @@ createApp({
                 if(error||!uid)throw Error('AUTH');
                 const lanes=[['trade','TRADE','LIVE'],['live','SHADOW','LIVE'],['dry','SHADOW','DRY_RUN']];
                 const entries=await Promise.all(lanes.map(async ([key,lane,mode])=>{
-                    const result=await supabase.from('agent_research_telemetry_v1861').select('lane,mode,run_id,run_attempt,started_at,finished_at,status,reason,health').eq('owner_id',uid).eq('lane',lane).eq('mode',mode).order('finished_at',{ascending:false}).limit(1);
+                    const fields='lane,mode,run_id,run_attempt,started_at,finished_at,status,reason,health';
+                    const query=columns=>supabase.from('agent_research_telemetry_v1861').select(columns).eq('owner_id',uid).eq('lane',lane).eq('mode',mode).order('finished_at',{ascending:false}).limit(1);
+                    let result=await query(mode==='DRY_RUN'?fields+',research_detail_v191':fields);
+                    if(mode==='DRY_RUN'&&result.error&&['42703','PGRST204'].includes(result.error.code))result=await query(fields);
                     if(result.error)throw Error(['42P01','PGRST205'].includes(result.error.code)?'MIGRATION_REQUIRED':'READ_FAILED');
                     if(!Array.isArray(result.data))throw Error('READ_FAILED');
                     return [key,result.data[0]??null];
                 }));
+                const detailModule=await import('./agent-cro-selection-v191.mjs?v=1918');
                 const current=await supabase.auth.getSession();
                 if(epoch!==autonomousTelemetryEpoch||!isLoggedIn.value||current.error||current.data?.session?.user?.id!==uid)return;
-                autonomousTelemetry.value=Object.fromEntries(entries);autonomousTelemetryStatus.value='已讀取最近各類執行回執';
+                autonomousTelemetry.value=Object.fromEntries(entries.map(([key,record])=>[key,detailModule.decorateReceipt(record)]));autonomousTelemetryStatus.value='已讀取最近各類執行回執';
             }catch(e){if(epoch===autonomousTelemetryEpoch)autonomousTelemetryStatus.value=e?.message==='MIGRATION_REQUIRED'?'尚未安裝遙測資料表':'執行遙測讀取未確認';}
             finally{if(epoch===autonomousTelemetryEpoch)autonomousTelemetryBusy.value=false;}
         }
