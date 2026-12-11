@@ -1,0 +1,75 @@
+import sys,unittest,copy,hashlib,json
+from pathlib import Path
+from datetime import date,timedelta
+from unittest.mock import patch
+import numpy as np
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
+import mc_optimizer_cro_candidates_v211 as c
+import monte_carlo_research as mc
+import mc_optimizer_walkforward as wf
+from mc_optimizer_governance import source_binding,digest
+from agent_research_telemetry_v1861 import sanitize_policy_mc_candidates
+
+class CandidateEvidenceTests(unittest.TestCase):
+    def fixture(self):
+        ds=[str(date(2025,1,4)+timedelta(weeks=i)) for i in range(52)]
+        r=np.random.default_rng(211).normal(size=(52,4))*np.array([.04,.03,.02,.01])
+        w=np.array([.2,.18,.15,.12])
+        holdings=[{"ticker":str(i),"bucket":"global_equity"} for i in range(4)]
+        assets=[{"asset_id":str(i)} for i in range(4)]
+        ids=[a["asset_id"] for a in assets]
+        parent={"nav_as_of":ds[-1]};panel={"observed_at":"2026-01-01T00:00:00Z"}
+        o={"training_weeks":52,"as_of":ds[-1],"observed_at":panel["observed_at"],"assets":ids,
+            "exposure_basis":"VALID_AUTOMATED_CAPTURE","history_source":"CANONICAL",
+            "research_only":True,"execution_permission":False,"optimizer_permission":False,"trade_signal_enabled":False,
+            "input_sha256":hashlib.sha256(json.dumps({"dates":ds,"assets":ids,"returns":r.tolist(),"weights":w.tolist()},sort_keys=True,allow_nan=False).encode()).hexdigest()}
+        ex={"basis":"VALID_AUTOMATED_CAPTURE"}
+        o["source_binding"]=source_binding(parent,panel,o,ds,r,w,ids)
+        parent["mc_optimizer_research"]=o
+        return parent,panel,o,(ds,r,w,holdings,assets,ex)
+
+    def test_same_shocks_match_existing_current_and_charge_fee_once(self):
+        _,_,_,(ds,r,w,_,_,_)=self.fixture()
+        pre=wf.full_weights(w);zero=pre.copy();zero[-1]+=zero[0];zero[0]=0.
+        jump=[[.1,-.1,.03] for _ in w]
+        out=c.shared_paths(ds,r,w,[pre,pre,zero],[0.,.001,0.],jump,n_sims=1000)
+        expected=mc.simulate(ds,r,w,ds[-1],models=c.MODELS,minimum=52,n_sims=1000,jump_specs=jump)
+        for model in c.MODELS:
+            a=out[0][model];b=expected["models"][model]
+            self.assertAlmostEqual(a["var95_loss"],b["tail"]["0.95"]["var_loss"],places=10)
+            self.assertAlmostEqual(a["es95_loss"],b["tail"]["0.95"]["es_loss"],places=10)
+            self.assertAlmostEqual(a["median_return"],b["terminal_return_quantiles"]["0.5"],places=10)
+            self.assertAlmostEqual(out[1][model]["var95_loss"],1-.999*(1-a["var95_loss"]),places=10)
+            self.assertAlmostEqual(out[1][model]["es95_loss"],1-.999*(1-a["es95_loss"]),places=10)
+            self.assertTrue(np.isfinite(out[2][model]["var95_loss"]))
+
+    def test_full_candidate_matrix_receipt_and_forgery(self):
+        parent,panel,o,inputs=self.fixture()
+        # Exercise the real solver and shared scenario engine; shrink simulation size in the test only.
+        original=c.shared_paths
+        with patch.object(c,"shared_paths",side_effect=lambda *args,**kwargs:original(*args,n_sims=1000)):
+            report=c.build(parent,panel,o,*inputs)
+            self.assertEqual(len(report["rows"]),9)
+            self.assertFalse(report["execution_permission"])
+            self.assertEqual(report["promotion"],"BLOCKED")
+            for row in report["rows"]:
+                self.assertAlmostEqual(sum(row["weights"]),1.,places=10)
+                self.assertLessEqual(row["turnover_oneway"],.10+1e-9)
+                self.assertAlmostEqual(row["fee_fraction"],.005*row["turnover_oneway"],places=10)
+                self.assertTrue(all(m["es95_loss"]>=m["var95_loss"]-1e-12 for m in row["risk"].values()))
+            o[c.KEY]=report
+            receipt=c.verify(parent,{},parent["nav_as_of"],selected=(panel,inputs))
+            self.assertEqual(len(receipt["comparison"]),9)
+            self.assertNotIn("weights",receipt["comparison"][0])
+            safe=sanitize_policy_mc_candidates({c.CRO_KEY:receipt})[c.CRO_KEY]
+            self.assertNotIn("comparison",safe)
+            self.assertEqual(safe["result_sha256"],report["result_sha256"])
+            forged=copy.deepcopy(report);forged["rows"][0]["risk"]["NORMAL_SHRINK"]["var95_loss"]+=.001
+            o[c.KEY]=forged
+            with self.assertRaisesRegex(ValueError,"CANDIDATE_HASH_MISMATCH"):c.verify(parent,{},parent["nav_as_of"],selected=(panel,inputs))
+            forged["result_sha256"]=digest({k:v for k,v in forged.items() if k!="result_sha256"})
+            with self.assertRaisesRegex(ValueError,"CANDIDATE_REPLAY_MISMATCH"):c.verify(parent,{},parent["nav_as_of"],selected=(panel,inputs))
+            o[c.KEY]=report
+            with self.assertRaisesRegex(ValueError,"CANDIDATE_SOURCE_UNAVAILABLE"):c.verify(parent,{},"2026-12-12",selected=(panel,inputs))
+
+if __name__=="__main__":unittest.main()
