@@ -72,4 +72,46 @@ class TurnoverTests(unittest.TestCase):
         new["2025-08-02"]["raw_price"]=111.
         self.assertEqual(precision_evidence(old,new,"2025-08-02",conflict_components(old,new,"2025-08-02"))["status"],"RAW_PRICE_ENDPOINT_DIFFERENCE")
 
+    def test_paired_identical_baseline_and_dates(self):
+        from mc_optimizer_penalty_validation_v210 import paired
+        dates,r,w=self.fixture(69)
+        runs=[]
+        for name in t.NAMES:
+            for p in t.PENALTIES:
+                rows=[{"date":d,"net_return":.001} for d in dates[26:]]
+                runs.append((name,p,rows,None))
+        a=paired(runs,43)
+        self.assertEqual(len(a["comparisons"]),6)
+        for c in a["comparisons"]:
+            self.assertEqual(len(c["intervals"]),2)
+            for b in c["intervals"]:
+                self.assertEqual(b["lower"],0.)
+                self.assertEqual(b["upper"],0.)
+        self.assertEqual(paired(runs,25)["status"],"INSUFFICIENT_SAMPLE")
+        runs[1][2][0]["date"]="2099-01-01"
+        with self.assertRaisesRegex(ValueError,"PAIRED_DATE_MISMATCH"):paired(runs,43)
+
+    def test_nested_origin_future_invariance_and_same_baseline(self):
+        from mc_optimizer_penalty_validation_v210 import select_penalty,outer_replay,nested,INNER
+        dates,r,w=self.fixture(69)
+        origin=26+INNER
+        a,receipt=select_penalty(dates,r,w,26,origin,t.NAMES[0])
+        q=r.copy();q[origin:]*=-2
+        b,receipt2=select_penalty(dates,q,w,26,origin,t.NAMES[0])
+        self.assertEqual((a,receipt),(b,receipt2))
+        self.assertLess(receipt["inner_end"],dates[origin])
+        x,sel,f=outer_replay(dates,r,w,26,origin,t.NAMES[0])
+        y,sel2,g=outer_replay(dates,q,w,26,origin,t.NAMES[0])
+        self.assertIsNone(f)
+        self.assertIsNone(g)
+        self.assertEqual(sel[0],sel2[0])
+        self.assertEqual(x[0]["target_weights"],y[0]["target_weights"])
+        z=nested(dates,r,w,26)
+        self.assertEqual(z["common_weeks"],27)
+        self.assertEqual(z["status"],"DESCRIPTIVE_ONLY")
+        for lane in z["rows"]:
+            self.assertEqual(lane["intervals"][0]["weeks"],27)
+            self.assertTrue(all(a["inner_end"]<a["outer_date"] for a in lane["selections"]))
+        self.assertEqual(nested(dates[:67],r[:67],w,26)["status"],"INSUFFICIENT_SAMPLE")
+
 if __name__=="__main__":unittest.main()
