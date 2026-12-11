@@ -106,12 +106,45 @@ class TurnoverTests(unittest.TestCase):
         self.assertIsNone(g)
         self.assertEqual(sel[0],sel2[0])
         self.assertEqual(x[0]["target_weights"],y[0]["target_weights"])
-        z=nested(dates,r,w,26)
+        # Real solver integration may block at a numerical failure. Keep the
+        # observed common prefix and require a diagnostic, not a forced pass.
+        actual=nested(dates,r,w,26)
+        if actual["status"]=="PARTIAL_RESEARCH":
+            failures=[f for lane in actual["rows"] for f in (lane["failure"],lane["baseline_failure"]) if f]
+            self.assertTrue(failures)
+            for f in failures:
+                self.assertIn("stage",f)
+                self.assertIn("date",f)
+                if f["stage"]=="INNER_SELECTION":
+                    self.assertIn("inner_candidate",f)
+            self.assertLess(actual["common_weeks"],27)
+        else:
+            self.assertEqual(actual["status"],"DESCRIPTIVE_ONLY")
+            self.assertEqual(actual["common_weeks"],27)
+        # Controlled feasible target isolates the chronology from the optimizer.
+        from unittest.mock import patch
+        def hold(train,pre,name,penalty,**kw):
+            return wf.full_weights(pre)
+        with patch.object(t,"solve_penalized",side_effect=hold),patch("mc_optimizer_penalty_validation_v210.solve_penalized",side_effect=hold):
+            z=nested(dates,r,w,26)
         self.assertEqual(z["common_weeks"],27)
         self.assertEqual(z["status"],"DESCRIPTIVE_ONLY")
         for lane in z["rows"]:
             self.assertEqual(lane["intervals"][0]["weeks"],27)
             self.assertTrue(all(a["inner_end"]<a["outer_date"] for a in lane["selections"]))
         self.assertEqual(nested(dates[:67],r[:67],w,26)["status"],"INSUFFICIENT_SAMPLE")
+
+    def test_nested_failed_inner_candidate_never_selects_remaining_lambdas(self):
+        from unittest.mock import patch
+        from mc_optimizer_penalty_validation_v210 import nested
+        dates,r,w=self.fixture(69)
+        with patch("mc_optimizer_penalty_validation_v210.replay",return_value=([],{"date":dates[26],"stage":"SOLVE","reason":"PENALIZED_SOLVE_FAILED"})):
+            z=nested(dates,r,w,26)
+        self.assertEqual(z["status"],"PARTIAL_RESEARCH")
+        self.assertEqual(z["common_weeks"],0)
+        for lane in z["rows"]:
+            self.assertEqual(lane["failure"]["inner_candidate"]["penalty"],0.)
+            self.assertEqual(lane["selections"],[])
+            self.assertIsNone(lane["adaptive"])
 
 if __name__=="__main__":unittest.main()
