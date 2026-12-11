@@ -58,6 +58,8 @@ def capture(parent,detail,now,commit):
                    training_sha256=digest(encode(training)),exposure_sha256=digest(encode(ex)),
                    identities={a["asset_id"]:{"currency":a["currency"],"source":a.get("source")} for a in assets},
                    covariance=c.tolist(),cost_per_side=opt.COST,turnover_cap=opt.CAP)
+        from mc_optimizer_penalty_prospective_v210 import capture as capture_penalty
+        out["penalty_v210d"]=capture_penalty(training)
     except Exception:
         out.update(status="BLOCKED",reason="TRAINING_EXPOSURE_OR_SOLVE_UNAVAILABLE")
     return out
@@ -105,7 +107,10 @@ def validate_record(row):
                 cov=np.asarray(v["covariance"])
                 gap=gov.risk(np.asarray(m["target_weights"]),cov)/gov.risk(np.asarray(c["target_weights"]),cov)-1
                 if abs(gap)>gov.MATCH_TOL+1e-10:raise ValueError("INVALID_MATCH")
-    elif v["candidates"]:raise ValueError("BLOCKED_WITH_CANDIDATES")
+        if "penalty_v210d" in v:
+            from mc_optimizer_penalty_prospective_v210 import validate as validate_penalty
+            validate_penalty(v["penalty_v210d"],t,str(origin))
+    elif v["candidates"] or "penalty_v210d" in v:raise ValueError("BLOCKED_WITH_CANDIDATES")
     return v
 
 def read_records(client):
@@ -142,7 +147,7 @@ def settle(records,now):
                 pairs={n:{"candidate_net":outcomes[n],"benchmark_net":net(c["risk_match"]),
                           "excess":outcomes[n]-net(c["risk_match"])} for n,c in v["candidates"].items()
                        if c.get("risk_match",{}).get("status")=="MATCHED"}
-                row.update(status="MATURED",outcomes=outcomes,risk_matches=pairs)
+                row.update(status="MATURED",outcomes=outcomes,risk_matches=pairs,settlement_gross=gross.tolist())
             else:row["status"]="MISSING_FIRST_VINTAGE_RETURN"
         rows.append(row);origin+=timedelta(weeks=HORIZON)
     mature=[x for x in rows if x["status"]=="MATURED"]
@@ -152,7 +157,10 @@ def settle(records,now):
     for n,s in summary.items():
         vals=[x["risk_matches"][n]["excess"] for x in mature if n in x["risk_matches"]]
         s["mean_risk_matched_excess"]=float(np.mean(vals)) if vals else None
-    return {"matched_origins":len(mature),"pending":pending,"matured_or_missing":len(rows),"outcomes":rows,"summary":summary}
+    from mc_optimizer_penalty_prospective_v210 import settle as settle_penalty
+    penalty=settle_penalty(records,rows,pending)
+    for row in rows:row.pop("settlement_gross",None)
+    return {"matched_origins":len(mature),"pending":pending,"matured_or_missing":len(rows),"outcomes":rows,"summary":summary,"penalty_v210d":penalty}
 
 def capture_status(parent,detail,client,*,enabled,now=None):
     out={"version":gov.VERSION,"protocol":PROTOCOL,"status":"NOT_ENABLED","research_only":True,
