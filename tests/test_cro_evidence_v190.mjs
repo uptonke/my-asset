@@ -13,6 +13,7 @@ assert.equal(get(x,'RET_DIETZ').status,'CANDIDATE_ONLY');
 assert.equal(x.coverage.length,14);
 assert.equal(x.coverage.find(r=>r.module==='PERF').candidates,2);
 assert.equal(x.coverage.find(r=>r.module==='ATTR').status,'NO_CANDIDATE');
+assert.ok(x.coverage.every(r=>r.registered>0));
 assert.equal(get(x,'UNKNOWN'),undefined);
 assert.equal(get(x,'PORT_NAV').status,'UNAVAILABLE');
 assert.deepEqual(x.ranking_rows,[]);

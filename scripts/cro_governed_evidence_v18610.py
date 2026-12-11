@@ -129,7 +129,7 @@ def compare_published(parent,panel,candidate,assets,weights):
         passed[name]=bool(isinstance(a,dict) and isinstance(b,dict) and a.get("status")==b.get("status")=="RESEARCH_ONLY" and close_tree(a,b))
     return passed
 
-def governed_check(row,anchor,nav_date,now):
+def governed_check(row,anchor,nav_date,now,*,preview_sources=None):
     """Refresh only on the existing eligible live run or explicit dry run.
     No candidate is promoted to ranking; a cross-report match is not browser replay.
     """
@@ -142,6 +142,7 @@ def governed_check(row,anchor,nav_date,now):
     except Exception:out["REBALANCE"]={"status":"BLOCKED","reason":"REBALANCE_CALCULATION_FAILED"}
     try:
         parent,detail=private_mc_detail(row)
+        if preview_sources is not None:preview_sources['detail']=detail
         try:
             from mc_optimizer_governance import shadow_evidence
             out["MC_ALLOC_SHADOW"]=shadow_evidence(parent,detail,nav_date)
