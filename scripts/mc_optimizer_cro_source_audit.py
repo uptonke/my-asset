@@ -84,6 +84,16 @@ def main():
         reason=str(exc) if isinstance(exc,ValueError) and str(exc) in allowed else "MATCH_REPLAY_UNAVAILABLE"
         print("MC_ALLOC_RISK_MATCH_REPLAY BLOCKED",reason)
         failed=True
+    try:
+        from mc_optimizer_cro_candidates_v211 import verify, CRO_KEY
+        v=verify(parent,detail,parent["nav_as_of"])
+        safe=sanitize_policy_mc_candidates({CRO_KEY:v}).get(CRO_KEY,{})
+        if (safe.get("status")!="RESEARCH_ONLY" or len(v["comparison"])!=9 or "comparison" in safe or safe.get("result_sha256")!=v["result_sha256"]):
+            raise ValueError("PENALTY_TELEMETRY_CONTRACT")
+        print("MC_ALLOC_PENALTY_CANDIDATE_REPLAY PASS","rows=9","sample_weeks",v["sample_weeks"],"RESEARCH_ONLY_NO_WRITES")
+    except Exception:
+        print("MC_ALLOC_PENALTY_CANDIDATE_REPLAY BLOCKED SOURCE_OR_NUMERICAL_REPLAY")
+        failed=True
     return int(failed)
 
 if __name__=="__main__":sys.exit(main())
