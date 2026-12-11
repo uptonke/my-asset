@@ -17,6 +17,15 @@ const hasCompactAudit=fs.readFileSync(path.join(root,'index.html'),'utf8').inclu
 const hasNavPolish=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('class="nav-change-mobile"');
 const hasNavCloseout=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('UI v4.7.9.8</span>');
 const origin='http://localhost:4173';
+const hasDetail=fs.existsSync(path.join(root,'assets/js/agent-cro-selection-v191.mjs'));
+const fixtureHealth={nav_date:'2026-01-10',verified_weeks:1,gate:'ELIGIBLE',coverage:{RETURN:'PARTIAL_CERTIFIED_WINDOW'},
+ cross_module_preview:Object.fromEntries(['PORT','HOLD','MON','LEDG','PERF','ATTR','RISK','RCTL','MKT','ECON','OPT','AGENT','ALOC','AUDT'].map(m=>[m,{registered:1,candidates:1,blocked:0,unavailable:0,status:'CANDIDATE_ONLY'}])),
+ cro_review_preview:{version:'CRO_REVIEW_V191',legacy_count:1,matched_count:1,mismatch_count:0,review_count:1,focus_count:1,overlap:0,legacy_focus:['RET_MWR'],review_focus:['ALOC_BAND_BREACH_COUNT']}};
+const fixtureReceipt={mode:'DRY_RUN',lane:'SHADOW',run_id:'1',run_attempt:1,finished_at:'2026-01-11T00:00:00Z',status:'PASS',reason:'SHADOW_DRY_RUN_PASS',
+ health:{...fixtureHealth,health_compaction:'HASHES_OMITTED'},research_detail_v191:{version:'CRO_RESEARCH_DETAIL_V1918',nav_date:'2026-01-10',health:fixtureHealth,
+ selection:{contract:'CRO_REVIEW_SELECTION_V191',provider_permission:false,execution_permission:false,eligible_count:2,
+ legacy_details:[{id:'RET_MWR',value:2,unit:'%',basis:'CERTIFIED_CONTIGUOUS_NAV_PANEL',quality:'RECOMPUTED_RESEARCH',sample_weeks:1}],
+ review_details:[{id:'ALOC_BAND_BREACH_COUNT',value:3,unit:'',basis:'CAPTURED_POLICY_SCREEN',quality:'REPORT_BOUND_RESEARCH',sample_weeks:null}]}}};
 const report={version:'v1.0',financial_econometrics:{version:'1.6.10',storage:'SPLIT_V1',report_id:'synthetic-econ',status:'RESEARCH_ONLY'},nav_as_of:'2026-01-10',generated_at:'2026-01-10T12:30:00Z',
  pnl:{'1W':{status:'RESEARCH_ONLY',start:'2026-01-03',end:'2026-01-10',dietz_return_pct:2.5,actual_pnl_twd:250,external_flow_twd:0,unexplained_twd:0,rows:[]},'1M':{status:'RESEARCH_ONLY',dietz_return_pct:-1.25,actual_pnl_twd:-125,rows:[]}},
  portfolio_policy_monitoring:{status:'DEVIATION_REVIEW',exposure_status:'CAPTURED_RESEARCH_ONLY',active_policy:{version_id:'synthetic-only'},rows:[{bucket:'cash',actual_pct:10,target_pct:5,risk_share_pct:-2,min_pct:0,max_pct:5,deviation_pp:5,band_status:'ABOVE_MAX',risk_minus_capital_pp:-12}]},
@@ -42,7 +51,9 @@ const vendor=[
  ['PapaParse/','papaparse/papaparse.min.js'],['localforage/','localforage/dist/localforage.min.js'],['mathjs/','mathjs/lib/browser/math.js']];
 const mock=`window.supabase={createClient(){const seed=${JSON.stringify(seed)};return {
  auth:{getSession:async()=>({data:{session:{user:{id:'synthetic-ui'}}},error:null}),getUser:async()=>({data:{user:{id:'synthetic-ui'}},error:null}),signOut:async()=>({error:null})},
- from(table){if(table!=='portfolio_db'){
+ from(table){if(table==='agent_research_telemetry_v1861'&&${hasDetail}){
+ let mode=null;return {select(){return this},eq(k,v){if(k==='mode')mode=v;return this},order(){return this},limit:async()=>({data:mode==='DRY_RUN'?[${JSON.stringify(fixtureReceipt)}]:[],error:null})};
+ }if(table!=='portfolio_db'){
  if(!['cro_review_history_v140','cro_decision_log_v160','cro_ledger_link_v164','cro_counterfactual_registry_v172'].includes(table))throw Error('Unexpected mock table '+table);
  window.__uiAgentReads=window.__uiAgentReads||{};window.__uiAgentReads[table]=(window.__uiAgentReads[table]||0)+1;
  return {select(){return this},eq(){return this},order(){return this},limit:async()=>({data:[],error:null}),insert(){window.__uiAgentWrites=(window.__uiAgentWrites||0)+1;throw Error('Unexpected research write')}};
@@ -93,6 +104,19 @@ try{
     assert.deepEqual(browserResult,JSON.parse(worker.stdout),'browser and worker identical normalized input');
     assert.equal(browserResult.ranking_rows.length,0);
    }
+  }
+  if(hasDetail){
+   const anchor='2026-01-10',now='2026-01-11T00:00:00Z',id='ALOC_BAND_BREACH_COUNT';
+   const input={anchor,now,registry:{[id]:{id,value:3,unit:''}},provenance:{[id]:{as_of:anchor,generated_at:'2026-01-10T12:00:00Z',source_version:'POLICY_MONITOR_V44',source_sha256:'b'.repeat(64)}},legacy:{rows:[],rule_focus_ids:[]}};
+   const worker=spawnSync(process.execPath,[path.join(root,'scripts/agent_evidence_worker_v190.mjs')],{input:JSON.stringify(input),encoding:'utf8'});
+   assert.equal(worker.status,0,worker.stderr);
+   const result=await page.evaluate(async input=>{
+    const evidence=await import('/assets/js/agent-evidence-v190.mjs'),review=await import('/assets/js/agent-cro-review-v191.mjs'),selection=await import('/assets/js/agent-cro-selection-v191.mjs');
+    const pv=evidence.buildEvidencePreview(input.registry,input.provenance,{anchor:input.anchor,now:input.now});
+    const cr=review.reviewComparison(pv,input.legacy),s=selection.buildSelectionPreview(pv,input.legacy,cr);
+    return {contract:s.contract,provider_permission:s.provider_permission,execution_permission:s.execution_permission,eligible_count:s.rows.length,legacy_details:s.legacy_details,review_details:s.review_details};
+   },input);
+   assert.deepEqual(result,JSON.parse(worker.stdout).cro_selection,'CRO selection browser/worker parity');
   }
   await page.locator('#terminal-fx').waitFor({state:'visible'});
   await page.getByText('系統初始化中（Supabase 同步中）...',{exact:true}).waitFor({state:'hidden'});
@@ -268,6 +292,14 @@ try{
     if(hasAgentTabs)assert.equal(await agent.locator('.agent-section:visible').count(),1,'one visible AGENT tab');
     assert.equal(await page.locator('#'+id).count(),1);
     assert.equal(await agent.locator('#'+id).evaluate(el=>Boolean(el.closest('details'))),false,'AGENT section must not be hidden in legacy details');
+   }
+   if(hasDetail){
+    await agent.locator('[data-agent-section="autonomous"]').click();
+    const panel=agent.locator('#agent-cro-review-v191');
+    await panel.getByText('配置區間偏離數：3',{exact:true}).waitFor({state:'visible'});
+    assert.match(await panel.innerText(),/獨立明細已核對/);
+    assert.match(await panel.innerText(),/Gemini 未啟用/);
+    await agent.locator('[data-agent-section="counterfactual"]').click();
    }
    const draft=agent.locator('#agent-counterfactual textarea');
    await draft.fill('Synthetic unsaved scenario draft');
