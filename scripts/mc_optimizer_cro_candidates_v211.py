@@ -64,9 +64,11 @@ def build(parent,panel,o,dates,r,w,holdings,assets,ex):
     pre=wf.full_weights(w)
     rows=[{"id":"CURRENT","strategy":"CURRENT","penalty":None,"weights":pre.tolist(),
         "fee_fraction":0.,"turnover_oneway":0.,"cap_adjusted":False}]
+    raw_targets={"CURRENT":pre.copy()}
     for name in NAMES:
         for p in PENALTIES:
             target=solve_penalized(r,w,name,p)
+            raw_targets[name+":"+str(p)]=target.copy()
             target,fee,turn,clip,_=wf.execute(pre,target)
             if np.any(target[:-1]>np.maximum(.2,w)+1e-7) or abs(target[-1]-pre[-1])>1e-9:
                 raise ValueError("CANDIDATE_CONSTRAINT_MISMATCH")
@@ -88,6 +90,8 @@ def build(parent,panel,o,dates,r,w,holdings,assets,ex):
         "cost_per_side":opt.COST,"turnover_cap_oneway":opt.CAP,"jump_policy":jump,"rows":rows}
     from mc_optimizer_candidate_comparison_v212 import build as compare_candidates
     out["comparison_v212"]=compare_candidates(rows)
+    from mc_optimizer_candidate_diagnostics_v214b import build as candidate_diagnostics
+    out["diagnostics_v214b"]=candidate_diagnostics(rows,raw_targets,r,pre)
     out["result_sha256"]=digest(out)
     return out
 
