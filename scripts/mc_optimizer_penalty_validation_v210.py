@@ -26,6 +26,11 @@ def paired(runs,n):
                 "baseline_penalty":0.,"intervals":[paired_interval([x["net_return"] for x in rows],[x["net_return"] for x in base],k) for k in BLOCKS]})
     return out
 
+class InnerCandidateFailure(ValueError):
+    def __init__(self,penalty,completed,failure):
+        super().__init__("INNER_CANDIDATE_INCOMPLETE")
+        self.receipt={"penalty":penalty,"completed_weeks":completed,"failure":failure}
+
 def select_penalty(dates,r,w,train,origin,name):
     """Only returns strictly before origin enter inner selection.
     The fixed initial allocation is today's cohort, not historical holdings.
@@ -38,7 +43,7 @@ def select_penalty(dates,r,w,train,origin,name):
     for p in PENALTIES:
         # Slice before passing to replay: outer realized returns never enter.
         rows,failure=replay(dates[:origin],r[:origin],w,train,start,name,p)
-        if failure or len(rows)!=INNER:raise ValueError("INNER_CANDIDATE_INCOMPLETE")
+        if failure or len(rows)!=INNER:raise InnerCandidateFailure(p,len(rows),failure)
         z=np.log1p([x["net_return"] for x in rows])
         score=float(52*(z.mean()-RISK_AVERSION/2*z.var(ddof=1)))
         if not np.isfinite(score):raise ValueError("INVALID_INNER_SCORE")
@@ -50,13 +55,14 @@ def outer_replay(dates,r,w,train,start,name):
     pre=wf.full_weights(w);nav=1.;rows=[];selections=[];failure=None
     for i in range(start,len(r)):
         rebal=(i-start)%wf.REBALANCE==0
-        stage="INNER_SELECTION"
+        stage="INNER_SELECTION";diag={};p=None
         try:
             if rebal:
                 p,receipt=select_penalty(dates,r,w,train,i,name)
                 receipt["outer_date"]=dates[i]
                 stage="OUTER_SOLVE"
-                target=solve_penalized(r[i-train:i],pre[:-1],name,p)
+                target=solve_penalized(r[i-train:i],pre[:-1],name,p,diagnostics=diag)
+                stage="OUTER_EXECUTE"
                 target,fee,turn,clip,_=wf.execute(pre,target)
             else:target,fee,turn,clip=pre.copy(),0.,0.,False
             stage="OUTER_WEALTH"
@@ -69,8 +75,10 @@ def outer_replay(dates,r,w,train,start,name):
                          "target_weights":target.tolist(),"end_weights":end.tolist()})
             if rebal:selections.append(receipt)
             nav*=net;pre=end
-        except Exception:
-            failure={"date":dates[i],"stage":stage,"reason":"NESTED_REPLAY_INCOMPLETE"};break
+        except Exception as exc:
+            failure={"date":dates[i],"stage":stage,"reason":"NESTED_REPLAY_INCOMPLETE","penalty":p,"solver_diagnostic":diag}
+            if isinstance(exc,InnerCandidateFailure):failure["inner_candidate"]=exc.receipt
+            break
     return rows,selections,failure
 
 def nested(dates,r,w,train):
