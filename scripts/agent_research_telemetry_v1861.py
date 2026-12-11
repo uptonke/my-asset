@@ -74,7 +74,7 @@ def sanitize_selection(v,review):
     if not isinstance(v,dict) or not isinstance(review,dict) or v.get("contract")!="CRO_REVIEW_SELECTION_V191" or v.get("provider_permission") is not False or v.get("execution_permission") is not False:return None
     n=v.get("eligible_count")
     if type(n) is not int or not review["focus_count"]<=n<=62:return None
-    bases=set("CAPTURED_NAV CERTIFIED_CONTIGUOUS_NAV_PANEL COMMON_WEEKLY_ADJUSTED_BENCHMARKS HOLDINGS_EX_CASH ETF_LOOKTHROUGH CURRENT_WEIGHT_MARKET_PROXY HISTORICAL_PROXY CURRENT_WEIGHT_EVT_PROXY CAPTURED_POLICY_SCREEN APPROVED_ACTIVE_RISK_FULL MC_OPT_13W_CURRENT_VINTAGE_LOSS LEGACY_ONLY LEGACY_MISMATCH".split())
+    bases=set("CAPTURED_NAV CERTIFIED_CONTIGUOUS_NAV_PANEL COMMON_WEEKLY_ADJUSTED_BENCHMARKS HOLDINGS_EX_CASH ETF_LOOKTHROUGH CURRENT_WEIGHT_MARKET_PROXY HISTORICAL_PROXY CURRENT_WEIGHT_EVT_PROXY CAPTURED_POLICY_SCREEN LEGACY_OPEN_RESEARCH_CASES CAPTURE_FINGERPRINT_REVIEW APPROVED_ACTIVE_RISK_FULL MC_OPT_13W_CURRENT_VINTAGE_LOSS LEGACY_ONLY LEGACY_MISMATCH".split())
     qualities=set("ANCHOR_RECONCILED RECOMPUTED_RESEARCH RECEIPTED_PROXY REPORT_BOUND_RESEARCH REPLAYED_PROXY LEGACY_ONLY".split())
     out={"contract":v["contract"],"provider_permission":False,"execution_permission":False,"eligible_count":n}
     for key,focus in (("legacy_details","legacy_focus"),("review_details","review_focus")):

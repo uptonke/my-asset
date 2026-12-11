@@ -64,3 +64,38 @@ export function validateSelection(text,selection){
  }
  return Object.freeze(x.focus_ids.slice());
 }
+
+const basisLabels=Object.freeze({
+ CAPTURED_NAV:'已核證 NAV 錨點',CERTIFIED_CONTIGUOUS_NAV_PANEL:'連續核證實際 NAV 面板',
+ COMMON_WEEKLY_ADJUSTED_BENCHMARKS:'共同週含息代理基準',HOLDINGS_EX_CASH:'不含現金的持倉曝險',ETF_LOOKTHROUGH:'ETF 穿透代理',
+ CURRENT_WEIGHT_MARKET_PROXY:'現有權重市場代理',HISTORICAL_PROXY:'歷史報酬代理',CURRENT_WEIGHT_EVT_PROXY:'現有權重 EVT 代理',
+ CAPTURED_POLICY_SCREEN:'已保存政策研究檢查；非正式合規結論',LEGACY_OPEN_RESEARCH_CASES:'歷史未結稽核案件；研究調節不等於結案',
+ CAPTURE_FINGERPRINT_REVIEW:'估值快照指紋診斷；待審不等於已確認錯誤',
+ APPROVED_ACTIVE_RISK_FULL:'核准基準研究全樣本；非正式績效歸因',
+ MC_OPT_13W_CURRENT_VINTAGE_LOSS:'13 週當前資料版本、Student-t 模擬損失代理；非實際報酬或交易訊號',
+ LEGACY_ONLY:'原 CRO 證據；新版來源尚未核對'
+});
+const qualityLabels=Object.freeze({ANCHOR_RECONCILED:'錨點核對',RECOMPUTED_RESEARCH:'重算研究',RECEIPTED_PROXY:'已綁定代理',REPORT_BOUND_RESEARCH:'報告綁定研究',REPLAYED_PROXY:'已重播代理',LEGACY_ONLY:'舊版限定'});
+const ordered=x=>Array.isArray(x)?x.map(ordered):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,ordered(x[k])])):x;
+const equal=(a,b)=>JSON.stringify(ordered(a))===JSON.stringify(ordered(b));
+export function decorateReceipt(record){
+ if(!record)return null;
+ const base=record.health||{},d=record.research_detail_v191;
+ let h=base,status=d==null?'LEGACY':'INVALID',selection=null;
+ if(record.mode==='DRY_RUN'&&d?.version==='CRO_RESEARCH_DETAIL_V1918'&&d.nav_date===base.nav_date&&d.health?.nav_date===base.nav_date&&
+    equal(d.health.cross_module_preview,base.cross_module_preview)&&equal(d.health.cro_review_preview,base.cro_review_preview)&&
+    d.selection?.contract===CONTRACT&&d.selection.provider_permission===false&&d.selection.execution_permission===false){
+  const review=base.cro_review_preview,s=d.selection;
+  const valid=(rows,ids)=>Array.isArray(rows)&&Array.isArray(ids)&&rows.length===ids.length&&rows.length<=3&&rows.every((r,i)=>r?.id===ids[i]&&Object.hasOwn(labels,r.id)&&finite(r.value)&&['','%','pp','TWD'].includes(r.unit)&&Object.hasOwn(basisLabels,r.basis)&&Object.hasOwn(qualityLabels,r.quality)&&(r.sample_weeks===null||Number.isSafeInteger(r.sample_weeks)&&r.sample_weeks>0));
+  if(review&&valid(s.legacy_details,review.legacy_focus)&&valid(s.review_details,review.review_focus)&&Number.isSafeInteger(s.eligible_count)&&s.eligible_count>=review.focus_count&&s.eligible_count<=62){
+   status='VERIFIED';h=d.health;selection=s;
+  }
+ }
+ const details=(ids,rows)=>Array.isArray(ids)?ids.map(id=>{
+  const r=rows?.find(x=>x.id===id);
+  return {id,label:label(id),value:r?.value??null,unit:r?.unit??'',basis:r?basisLabels[r.basis]:null,quality:r?qualityLabels[r.quality]:null,sample_weeks:r?.sample_weeks??null};
+ }):[];
+ return {...record,health:h,detail_status:status,summary_compaction:base.health_compaction??null,
+  review_display:{legacy:details(h.cro_review_preview?.legacy_focus,selection?.legacy_details),
+    review:details(h.cro_review_preview?.review_focus,selection?.review_details),eligible_count:selection?.eligible_count??null}};
+}
