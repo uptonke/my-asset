@@ -72,4 +72,79 @@ class TurnoverTests(unittest.TestCase):
         new["2025-08-02"]["raw_price"]=111.
         self.assertEqual(precision_evidence(old,new,"2025-08-02",conflict_components(old,new,"2025-08-02"))["status"],"RAW_PRICE_ENDPOINT_DIFFERENCE")
 
+    def test_paired_identical_baseline_and_dates(self):
+        from mc_optimizer_penalty_validation_v210 import paired
+        dates,r,w=self.fixture(69)
+        runs=[]
+        for name in t.NAMES:
+            for p in t.PENALTIES:
+                rows=[{"date":d,"net_return":.001} for d in dates[26:]]
+                runs.append((name,p,rows,None))
+        a=paired(runs,43)
+        self.assertEqual(len(a["comparisons"]),6)
+        for c in a["comparisons"]:
+            self.assertEqual(len(c["intervals"]),2)
+            for b in c["intervals"]:
+                self.assertEqual(b["lower"],0.)
+                self.assertEqual(b["upper"],0.)
+        self.assertEqual(paired(runs,25)["status"],"INSUFFICIENT_SAMPLE")
+        runs[1][2][0]["date"]="2099-01-01"
+        with self.assertRaisesRegex(ValueError,"PAIRED_DATE_MISMATCH"):paired(runs,43)
+
+    def test_nested_origin_future_invariance_and_same_baseline(self):
+        from mc_optimizer_penalty_validation_v210 import select_penalty,outer_replay,nested,INNER
+        dates,r,w=self.fixture(69)
+        origin=26+INNER
+        a,receipt=select_penalty(dates,r,w,26,origin,t.NAMES[0])
+        q=r.copy();q[origin:]*=-2
+        b,receipt2=select_penalty(dates,q,w,26,origin,t.NAMES[0])
+        self.assertEqual((a,receipt),(b,receipt2))
+        self.assertLess(receipt["inner_end"],dates[origin])
+        x,sel,f=outer_replay(dates,r,w,26,origin,t.NAMES[0])
+        y,sel2,g=outer_replay(dates,q,w,26,origin,t.NAMES[0])
+        self.assertIsNone(f)
+        self.assertIsNone(g)
+        self.assertEqual(sel[0],sel2[0])
+        self.assertEqual(x[0]["target_weights"],y[0]["target_weights"])
+        # Real solver integration may block at a numerical failure. Keep the
+        # observed common prefix and require a diagnostic, not a forced pass.
+        actual=nested(dates,r,w,26)
+        if actual["status"]=="PARTIAL_RESEARCH":
+            failures=[f for lane in actual["rows"] for f in (lane["failure"],lane["baseline_failure"]) if f]
+            self.assertTrue(failures)
+            for f in failures:
+                self.assertIn("stage",f)
+                self.assertIn("date",f)
+                if f["stage"]=="INNER_SELECTION":
+                    self.assertIn("inner_candidate",f)
+            self.assertLess(actual["common_weeks"],27)
+        else:
+            self.assertEqual(actual["status"],"DESCRIPTIVE_ONLY")
+            self.assertEqual(actual["common_weeks"],27)
+        # Controlled feasible target isolates the chronology from the optimizer.
+        from unittest.mock import patch
+        def hold(train,pre,name,penalty,**kw):
+            return wf.full_weights(pre)
+        with patch.object(t,"solve_penalized",side_effect=hold),patch("mc_optimizer_penalty_validation_v210.solve_penalized",side_effect=hold):
+            z=nested(dates,r,w,26)
+        self.assertEqual(z["common_weeks"],27)
+        self.assertEqual(z["status"],"DESCRIPTIVE_ONLY")
+        for lane in z["rows"]:
+            self.assertEqual(lane["intervals"][0]["weeks"],27)
+            self.assertTrue(all(a["inner_end"]<a["outer_date"] for a in lane["selections"]))
+        self.assertEqual(nested(dates[:67],r[:67],w,26)["status"],"INSUFFICIENT_SAMPLE")
+
+    def test_nested_failed_inner_candidate_never_selects_remaining_lambdas(self):
+        from unittest.mock import patch
+        from mc_optimizer_penalty_validation_v210 import nested
+        dates,r,w=self.fixture(69)
+        with patch("mc_optimizer_penalty_validation_v210.replay",return_value=([],{"date":dates[26],"stage":"SOLVE","reason":"PENALIZED_SOLVE_FAILED"})):
+            z=nested(dates,r,w,26)
+        self.assertEqual(z["status"],"PARTIAL_RESEARCH")
+        self.assertEqual(z["common_weeks"],0)
+        for lane in z["rows"]:
+            self.assertEqual(lane["failure"]["inner_candidate"]["penalty"],0.)
+            self.assertEqual(lane["selections"],[])
+            self.assertIsNone(lane["adaptive"])
+
 if __name__=="__main__":unittest.main()
