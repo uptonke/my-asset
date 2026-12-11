@@ -91,6 +91,21 @@ def main():
         if (safe.get("status")!="RESEARCH_ONLY" or len(v["comparison"])!=9 or "comparison" in safe or safe.get("result_sha256")!=v["result_sha256"]):
             raise ValueError("PENALTY_TELEMETRY_CONTRACT")
         print("MC_ALLOC_PENALTY_CANDIDATE_REPLAY PASS","rows=9","sample_weeks",v["sample_weeks"],"RESEARCH_ONLY_NO_WRITES")
+        # Only the private candidate report enters the JS process via stdin.
+        # The runner emits fixed status labels, never holdings or witness inputs.
+        import json, subprocess
+        from pathlib import Path
+        o=parent["mc_optimizer_research"]
+        projection={"nav_as_of":parent["nav_as_of"],"mc_optimizer_research":{
+            k:o[k] for k in ("as_of","assets","input_sha256","source_binding","candidate_evidence_v211")}}
+        script=Path(__file__).with_name("mc_opt_browser_audit_v216.mjs")
+        check=subprocess.run(["node",str(script)],input=json.dumps(projection,allow_nan=False),
+            text=True,capture_output=True,timeout=60)
+        if check.returncode or check.stdout.strip()!="MC_OPT_BROWSER_SAMPLED_PARITY PASS paths=216 full_monte_carlo=false promotion=BLOCKED":
+            print("MC_OPT_BROWSER_SAMPLED_PARITY BLOCKED NUMERICAL_OR_WITNESS_MISMATCH")
+            failed=True
+        else:print(check.stdout.strip())
+
     except Exception:
         print("MC_ALLOC_PENALTY_CANDIDATE_REPLAY BLOCKED SOURCE_OR_NUMERICAL_REPLAY")
         failed=True
