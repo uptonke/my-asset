@@ -1635,6 +1635,24 @@ ${JSON.stringify(croCompact(candidates))}
         const isAuthenticating = ref(false);
         const cloudHydrated = ref(false);
         const performanceAttribution = ref(null);
+        const mcOptBrowserAudit=ref(null),mcOptBrowserBusy=ref(false);
+        let mcOptBrowserEpoch=0;
+        watch([performanceAttribution,autonomousHealth,isLoggedIn],()=>{
+            mcOptBrowserEpoch++;mcOptBrowserAudit.value=null;mcOptBrowserBusy.value=false;
+        },{flush:'sync'});
+        async function runMcOptBrowserAudit(){
+            if(!isLoggedIn.value||mcOptBrowserBusy.value||!performanceAttribution.value)return;
+            const epoch=++mcOptBrowserEpoch,parent=performanceAttribution.value,health=autonomousHealth.value?.health;
+            mcOptBrowserBusy.value=true;mcOptBrowserAudit.value=null;
+            try{
+                const mod=await import('./mc-opt-browser-v216.mjs?v=216');
+                const result=await mod.checkCandidateReport(parent,health);
+                if(epoch===mcOptBrowserEpoch&&isLoggedIn.value&&parent===performanceAttribution.value)mcOptBrowserAudit.value=result;
+            }catch(e){
+                if(epoch===mcOptBrowserEpoch&&isLoggedIn.value)mcOptBrowserAudit.value={error:/^[A-Z_]+$/.test(e?.message||'')?e.message:'UNCONFIRMED'};
+            }finally{if(epoch===mcOptBrowserEpoch)mcOptBrowserBusy.value=false;}
+        }
+
         const econSelectedAsset = ref('portfolio:recorded');
         const econDiagnosticLag = ref(12);
         function econForecastChart(row, candidate) {
@@ -9889,7 +9907,7 @@ chartCML.data.datasets = [
             terminalStatusLabel, terminalAxis,
             syncHoldingsHeaderScroll,
             agentProxyBusy, agentProxyStatus, agentProxyQuota, checkAgentProxy,
-            shadowData,shadowBusy,shadowStatus,loadShadowResearch,autonomousLatest,autonomousMaturity,autonomousSchedule,refreshAutonomousResearch,autonomousTelemetry,autonomousTelemetryBusy,autonomousTelemetryStatus,autonomousStatusLabel,autonomousReasonLabel,autonomousHealth,autonomousMaturityRows,autonomousCoverageLabel,autonomousDiagnosticLabel,rbPolicyDraft,rbPolicyVersion,rbPolicyBusy,rbPolicyMessage,rbPolicyConfirm,rbPolicyFields,rbLoadPolicyVersion,rbAppendPolicyVersion,rbPolicyParent,rbPreview,rbAudit,rbPreviewBusy,rbRunPreview,rbReplayPaths,
+            shadowData,shadowBusy,shadowStatus,loadShadowResearch,autonomousLatest,autonomousMaturity,autonomousSchedule,refreshAutonomousResearch,autonomousTelemetry,autonomousTelemetryBusy,autonomousTelemetryStatus,autonomousStatusLabel,autonomousReasonLabel,autonomousHealth,autonomousMaturityRows,autonomousCoverageLabel,autonomousDiagnosticLabel,rbPolicyDraft,rbPolicyVersion,rbPolicyBusy,rbPolicyMessage,rbPolicyConfirm,rbPolicyFields,rbLoadPolicyVersion,rbAppendPolicyVersion,rbPolicyParent,rbPreview,rbAudit,rbPreviewBusy,rbRunPreview,rbReplayPaths,mcOptBrowserAudit,mcOptBrowserBusy,runMcOptBrowserAudit,
             inferenceRows,inferenceRecord,inferenceReplay,inferenceBusy,inferenceStatus,inferenceModel,inferenceModels,inferenceInRate,inferenceOutRate,inferenceStats,inferenceAction,
             croTradeRiskData, croTradeRiskBusy, croTradeRiskStatus, loadCroTradeRisk, croTradeLabel, croTradeFmt, croTradeRows, croTradeResearchStatus, croTradeConfirmBusy, croTradeConfirmStatus, saveCroTradeConfirmation,
             agentSection, agentSections, agentReading, agentMetrics, agentHighlights, agentResearchBusy, agentResearchStatus, agentResearchDraft, agentDraftCurrent, agentDraftDecision, agentCost, agentCash, agentAuditSuggestions, runAgentResearch, prepareAgentDecision, prepareAgentScenario,
