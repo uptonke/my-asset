@@ -139,4 +139,37 @@ class MarketRecoveryTests(unittest.TestCase):
         self.assertEqual(log[0]["reason"],"OFFICIAL_SESSION_UNAVAILABLE")
         self.assertNotIn(d,p.index)
 
+    def test_independent_open_gap_opt_in_and_exact_basis(self):
+        from performance_twse_recovery import recover_independent_open_gap
+        from unittest.mock import Mock
+        d=pd.Timestamp("2025-08-01")
+        dates=pd.bdate_range("2025-07-21","2025-08-15")
+        full=pd.Series(range(100,100+len(dates)),index=dates,dtype=float)
+        adj=full*.9
+        px,a=full.drop(d),adj.drop(d)
+        official=full.loc["2025-08-01":]
+        def frame(v,ticker="2317"):
+            return pd.DataFrame({"stock_id":ticker,"date":v.index.strftime("%Y-%m-%d"),"close":v.values})
+        req=Mock(side_effect=lambda dataset,*args:frame(adj if dataset.endswith("Adj") else full))
+        p,v,log=recover_independent_open_gap("2317",px,a,dates[0],{},request=req,fetch=lambda *_:official)
+        req.assert_not_called()
+        self.assertEqual(log["reason"],"FINMIND_DISABLED")
+        p,v,log=recover_independent_open_gap("2317",px,a,dates[0],{},enabled=True,request=req,fetch=lambda *_:official)
+        req.assert_not_called()
+        self.assertEqual(log["reason"],"FINMIND_TOKEN_UNAVAILABLE")
+        def attempt(request):
+            return recover_independent_open_gap("2317",px,a,dates[0],{},enabled=True,token_available=True,
+                                               request=request,fetch=lambda *_:official)
+        p,v,log=attempt(req)
+        self.assertEqual(log["status"],"VERIFIED")
+        pd.testing.assert_series_equal(p,full,check_freq=False,check_exact=True)
+        pd.testing.assert_series_equal(v,adj,check_freq=False,check_exact=True)
+        p,v,log=attempt(lambda dataset,*args:frame(adj*1.001 if dataset.endswith("Adj") else full))
+        self.assertEqual(log["reason"],"FINMIND_ADJUSTED_BASIS_CONFLICT")
+        pd.testing.assert_series_equal(p,px)
+        pd.testing.assert_series_equal(v,a)
+        p,v,log=attempt(lambda dataset,*args:frame(adj if dataset.endswith("Adj") else full,"2382"))
+        self.assertEqual(log["reason"],"FINMIND_IDENTITY_MISMATCH")
+        self.assertNotIn(d,p.index)
+
 if __name__=="__main__":unittest.main()
