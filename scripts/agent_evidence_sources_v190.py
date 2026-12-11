@@ -18,7 +18,7 @@ def utc(x):
 def iso(t):
     return t.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00","Z")
 
-def build_inputs(row,anchor,nav_date,now,server,payload):
+def build_inputs(row,anchor,nav_date,now,server,payload,*,research=None):
     """Inputs are the existing validated anchor, server worker output and exact worker input.
     A digest records this computation, not a signed vendor receipt or PIT guarantee.
     Dates for portfolio, ledger, attribution and benchmark windows are explicitly distinct.
@@ -75,6 +75,10 @@ def build_inputs(row,anchor,nav_date,now,server,payload):
     if history[-2]["date"]==str(start):
         add("LEDG_NET_EXTERNAL",math.fsum(r["flow"] for r in period if r["type"] in ("deposit","withdraw")),"TWD",ledger_src,now,"LEDGER_EXACT_7D_V1")
         add("LEDG_TRADE_COUNT",sum(r["type"] in ("buy","sell") for r in period),"",ledger_src,now,"LEDGER_EXACT_7D_V1")
+    from agent_evidence_research_v190 import market, history as history_research, econ_and_opt, policy_audit
+    research=research or {}
+    market(row,nav_date,capture,add,utc)
+    history_research(research.get('history'),nav_date,capture,add,utc)
     # Existing private base report. OPS rebuilds must not renew old base timestamps.
     report=row.get("performance_attribution")
     if not isinstance(report,dict):return registry,provenance
@@ -91,6 +95,8 @@ def build_inputs(row,anchor,nav_date,now,server,payload):
     def report_add(id,v,u,section,version):
         add(id,v,u,{"source_fingerprint":report["production_diagnostics"]["source_fingerprint"],
                     "section":section},generated,version)
+    policy_audit(report,nav_date,nav,report_add)
+    econ_and_opt(report,research.get('detail'),research.get('governed'),nav_date,capture,now,add,utc)
     # Monitor only the published policy distance; it is NOT a live alert or actionable trade.
     pol=report.get("portfolio_policy_monitoring") or {}
     if (pol.get("version")=="v4.4" and pol.get("as_of")==nav_date and pol.get("execution_permission") is False
@@ -127,8 +133,8 @@ def build_inputs(row,anchor,nav_date,now,server,payload):
             report_add(id,r.get(k),u,r,"ACTIVE_RISK_V43_APPROVED_FULL")
     return registry,provenance
 
-def preview_coverage(row,anchor,nav_date,now,server,payload):
-    registry,provenance=build_inputs(row,anchor,nav_date,now,server,payload)
+def preview_coverage(row,anchor,nav_date,now,server,payload,*,research=None):
+    registry,provenance=build_inputs(row,anchor,nav_date,now,server,payload,research=research)
     inp={"registry":registry,"provenance":provenance,"anchor":nav_date,"now":iso(now)}
     p=subprocess.run(["node",str(Path(__file__).with_name("agent_evidence_worker_v190.mjs"))],
         input=json.dumps(inp,allow_nan=False),capture_output=True,text=True,timeout=10,check=True)

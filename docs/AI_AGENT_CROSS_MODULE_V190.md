@@ -32,3 +32,11 @@ Status: OFFLINE_FOUNDATION / RESEARCH_ONLY. This slice implements an isolated sh
 
 ## 1.9.0d.1 — Telemetry round-trip repair
 Run 48714527863 completed, but the child sanitizer changed the preview list into a canonical map and the parent sanitizer ignored maps. Revalidate both shapes, fail closed on malformed/duplicate coverage, and test the actual JSON round trip. No source eligibility, provider calls or live ranking change. Re-run manual Shadow Dry Run after CI and merge to verify persisted counts. Prior telemetry remains immutable.
+
+## 1.9.0e.1–f.2 — Research and governance source adapters
+- 22 added registrations; all 14 modules now have registered metrics, not necessarily eligible values. MARKET Compass requires same Taipei date, full core coverage, and update no later than verified NAV capture. Latest market data is not silently backdated; no independent vendor vintage guarantee.
+- ECON coverage counts from existing authenticated chunk/hash reader and matching base report: assets, balanced weeks, research-only model series counts. Not ARIMA/GARCH/DCC numeric forecasts or proof of skill.
+- OPT uses existing governed-check input match and penalty replay only; separate candidate count, current 13-week Student-t ES (loss sign) and median return. No chosen target, allocation ranking, or new simulation; no new promotion.
+- AGENT owner-scoped bounded historical reads before captured NAV; separate human decision and human/shadow 4/13-week published archived-proxy outcome counts. Missing/truncated/invalid result sets never become zero; counts are maturity evidence, not causal value or net performance.
+- ALOC approved captured policy band/limit review counts (including unknown limit count); AUDT open/research-reconciled/fingerprint review counts (reconciled does not close cases).
+- Reuse detail from existing governed check in manual dry run only, no extra model call. Existing private telemetry stores only counts, no values or raw rows. No new SQL, deployment or UI. No live ranking change. Pending: richer quantitative per-model coefficients, market history archive, matched outcome returns, detailed DCC, source conflicts, browser parity, actual dry-run validation.

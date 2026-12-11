@@ -1,10 +1,23 @@
 // AGENT 1.9.0a: offline evidence foundation. No inference, execution or promotion.
-export const VERSION='AGENT_EVIDENCE_V190BD';
+export const VERSION='AGENT_EVIDENCE_V190EF';
 export const MODULES=Object.freeze(['PORT','HOLD','MON','LEDG','PERF','ATTR','RISK','RCTL','MKT','ECON','OPT','AGENT','ALOC','AUDT']);
 // A metric has one canonical owner. Shared inputs do not imply full module coverage.
 // Only metrics explicitly present in the existing CRO registry are adapted in this slice.
 const metric=(module,unit,min=-Infinity,max=Infinity)=>Object.freeze({module,unit,min,max});
 export const METRICS=Object.freeze({
+ MKT_COMPASS_SCORE:metric('MKT','score',0,100), MKT_TREND_SCORE:metric('MKT','score',0,100),
+ MKT_CREDIT_SCORE:metric('MKT','score',0,100),
+ ECON_PANEL_ASSETS:metric('ECON','',0), ECON_BALANCED_WEEKS:metric('ECON','',0),
+ ECON_TS_RESEARCH_SERIES:metric('ECON','',0), ECON_VOL_RESEARCH_SERIES:metric('ECON','',0),
+ OPT_BOUND_SAMPLE_WEEKS:metric('OPT','',0), OPT_REPLAY_CANDIDATE_COUNT:metric('OPT','',0),
+ OPT_CURRENT_T_ES95:metric('OPT','%'), OPT_CURRENT_T_MEDIAN:metric('OPT','%'),
+ AGENT_HUMAN_DECISION_COUNT:metric('AGENT','',0), AGENT_HUMAN_CF4_COUNT:metric('AGENT','',0),
+ AGENT_HUMAN_CF13_COUNT:metric('AGENT','',0), AGENT_SHADOW_CF4_COUNT:metric('AGENT','',0),
+ AGENT_SHADOW_CF13_COUNT:metric('AGENT','',0),
+ ALOC_BAND_BREACH_COUNT:metric('ALOC','',0), ALOC_LIMIT_BREACH_COUNT:metric('ALOC','',0),
+ ALOC_LIMIT_UNKNOWN_COUNT:metric('ALOC','',0),
+ AUDT_OPEN_CASE_COUNT:metric('AUDT','',0), AUDT_RESEARCH_RECONCILED_COUNT:metric('AUDT','',0),
+ AUDT_FINGERPRINT_REVIEW_COUNT:metric('AUDT','',0),
  PORT_NAV:metric('PORT','TWD',0), PORT_CASH:metric('PORT','TWD',0),
  HOLD_COUNT:metric('HOLD','',0), HOLD_MAX_WEIGHT:metric('HOLD','%',0,100),
  MON_POLICY_DISTANCE:metric('MON','%',0,100),
@@ -29,7 +42,7 @@ export const METRICS=Object.freeze({
 const own=(x,k)=>Object.prototype.hasOwnProperty.call(x,k);
 const day=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
 const instant=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(s)&&day(s.slice(0,10))&&Number.isFinite(Date.parse(s))&&Number(s.slice(11,13))<24&&Number(s.slice(14,16))<60&&Number(s.slice(17,19))<60;
-const countIds=new Set(['REB_TRIM','REB_ADD','REB_BLOCK','HOLD_COUNT','LEDG_TRADE_COUNT']);
+const countIds=new Set(['REB_TRIM','REB_ADD','REB_BLOCK','HOLD_COUNT','LEDG_TRADE_COUNT',...Object.keys(METRICS).filter(k=>k.endsWith('_COUNT')||k.endsWith('_WEEKS')||k.endsWith('_SERIES')||k==='ECON_PANEL_ASSETS')]);
 function provenanceReason(p,anchor,now){
  if(!p||!day(p.as_of)||!instant(p.generated_at))return 'SOURCE_DATE_UNAVAILABLE';
  if(p.as_of!==anchor)return 'ANCHOR_MISMATCH';

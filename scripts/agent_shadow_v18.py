@@ -102,12 +102,18 @@ def build_context(row,now,*,dry_run=False):
     # Revalidate private sources on eligible scheduled live runs as well as manual dry runs.
     # No candidate becomes a formal ranking fact until the promotion gates are implemented and accepted.
     from cro_governed_evidence_v18610 import governed_check
-    policy_mc_candidates=governed_check(row,anchor,str(latest),datetime.now(timezone.utc))
+    research={} if dry_run else None
+    policy_mc_candidates=governed_check(row,anchor,str(latest),datetime.now(timezone.utc),**({'preview_sources':research} if dry_run else {}))
     # New evidence is isolated to manual dry runs; no change to live ranking or identities.
     if dry_run:
         try:
             from agent_evidence_sources_v190 import preview_coverage
-            result["cross_module_preview"]=preview_coverage(row,anchor,str(latest),datetime.now(timezone.utc),result,payload)
+            from agent_evidence_research_v190 import read_history
+            from agent_evidence_sources_v190 import utc
+            research["governed"]=policy_mc_candidates
+            try:research["history"]=read_history(row,utc(anchor["captured_at"]))
+            except Exception:research["history"]={}
+            result["cross_module_preview"]=preview_coverage(row,anchor,str(latest),datetime.now(timezone.utc),result,payload,research=research)
         except Exception:
             result["cross_module_preview_error"]="PREVIEW_BLOCKED"
     # Capital sleeve diagnostics are not mislabeled as look-through FX exposure.
