@@ -25,14 +25,16 @@ def capture(training):
         for name in NAMES:
             chosen,receipt=select_penalty(dates,r,w,TRAIN,len(r),name)
             selections[name]=receipt
-            for p in PENALTIES+("ADAPTIVE",):
-                used=chosen if p=="ADAPTIVE" else p
+            for p in PENALTIES:
+                used=p
                 desired=solve_penalized(r[-TRAIN:],w,name,used)
                 target,fee,turn,clip,_=wf.execute(pre,desired)
                 candidates[name+":"+str(p)]={"target_weights":target.tolist(),"fee":fee,"turnover":turn,"penalty":used}
+            candidates[name+":ADAPTIVE"]={**candidates[name+":"+str(chosen)]}
         out.update(status="RESEARCH_ONLY",candidates=candidates,selections=selections)
+        validate(out,training,dates[-1])
     except Exception:
-        out["reason"]="PENALTY_CAPTURE_FAILED"
+        out.update(status="BLOCKED",candidates={},selections={},reason="PENALTY_CAPTURE_FAILED")
     return out
 
 def validate(p,training,origin):
