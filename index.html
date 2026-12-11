@@ -9553,31 +9553,68 @@
                             </div>
                         </div>
                     </div>
-                    <div v-if="performanceAttribution?.mc_optimizer_research?.candidate_evidence_v211" class="rounded-lg border border-white/10 p-3 mt-2">
+                    <div v-if="performanceAttribution?.mc_optimizer_research?.candidate_evidence_v211" class="rounded-lg border border-white/10 p-2 md:p-3 mt-2 min-w-0">
                         <h5 class="text-sm font-semibold text-white">MC OPT 2.1.1 · 配置研究候選（不列入正式排序）</h5>
                         <template v-for="c in [performanceAttribution.mc_optimizer_research.candidate_evidence_v211]" :key="c.version">
                         <p class="text-xs text-gray-400 mt-1">NAV {{ c.source?.as_of || '—' }} · {{ c.training_weeks ?? '—' }} 週行情 · 13 週 / 20,000 路徑；初始交易費用已扣除，固定權重路徑未計週內或後續再平衡費用。歷史漂移代理，不是預測或交易指令。</p>
                         <p class="text-xs mt-1" :class="c.status==='RESEARCH_ONLY'&&typeof c.result_sha256==='string'&&/^[a-f0-9]{64}$/.test(c.result_sha256)&&autonomousHealth?.health?.policy_mc_candidates?.MC_ALLOC_PENALTY_SHADOW?.status==='RESEARCH_ONLY'&&autonomousHealth.health.policy_mc_candidates.MC_ALLOC_PENALTY_SHADOW.result_sha256===c.result_sha256&&autonomousHealth.health.nav_date===c.source?.as_of?'text-emerald-300':'text-amber-300'">{{ c.status==='RESEARCH_ONLY'&&typeof c.result_sha256==='string'&&/^[a-f0-9]{64}$/.test(c.result_sha256)&&autonomousHealth?.health?.policy_mc_candidates?.MC_ALLOC_PENALTY_SHADOW?.status==='RESEARCH_ONLY'&&autonomousHealth.health.policy_mc_candidates.MC_ALLOC_PENALTY_SHADOW.result_sha256===c.result_sha256&&autonomousHealth.health.nav_date===c.source?.as_of?'CRO 錨點及數值重播一致（研究限定）':autonomousHealth?.health?.policy_mc_candidates?.MC_ALLOC_PENALTY_SHADOW?.reason==='OPTIMIZER_PENALTY_REPLAY_MATCH'&&!autonomousHealth.health.policy_mc_candidates.MC_ALLOC_PENALTY_SHADOW.result_sha256?'後端曾通過重播；此份報告雜湊未保存，身分尚未核證':'CRO 尚未核證此份候選結果' }}</p>
                         <p v-if="c.status!=='RESEARCH_ONLY'" class="text-xs text-amber-300">{{ c.reason || c.status }}</p>
-                        <div v-else class="overflow-x-auto mt-2"><table class="w-full text-xs text-left"><thead><tr><th class="p-2">候選 / λ</th><th class="p-2">年化波動</th><th class="p-2">單向換手</th><th class="p-2">一次費用</th><th class="p-2">Normal VaR / ES</th><th class="p-2">Student-t VaR / ES</th><th class="p-2">Jump VaR / ES</th></tr></thead><tbody><tr v-for="v in c.rows" :key="v.id" class="border-t border-white/10"><td class="p-2"><details><summary>{{ v.strategy==='CURRENT'?'現有投組':(v.strategy==='MIN_VARIANCE'?'Min Var':'Robust')+' λ='+v.penalty }}</summary><div v-for="(w,i) in v.weights" :key="i">{{ c.tickers[i] || '現金' }} · {{ (w*100).toFixed(2) }}%</div></details></td><td class="p-2">{{ (100*v.annualized_volatility).toFixed(2) }}%</td><td class="p-2">{{ (100*v.turnover_oneway).toFixed(2) }}%</td><td class="p-2">{{ (100*v.fee_fraction).toFixed(3) }}%</td><td v-for="m in ['NORMAL_SHRINK','STUDENT_T_SHRINK','JUMP_STRESS']" :key="m" class="p-2 whitespace-nowrap">{{ (100*v.risk[m].var95_loss).toFixed(2) }}% / {{ (100*v.risk[m].es95_loss).toFixed(2) }}%</td></tr></tbody></table></div>
+                        <div v-else class="overflow-x-auto mt-2"><table class="w-full text-xs text-left" style="width:max-content;min-width:100%;table-layout:auto"><thead><tr><th class="p-2 whitespace-nowrap" style="position:sticky;left:0;z-index:2;background:#182234;min-width:108px">候選 / λ</th><th class="p-2 whitespace-nowrap">年化波動</th><th class="p-2 whitespace-nowrap">單向換手</th><th class="p-2 whitespace-nowrap">一次費用</th><th class="p-2 whitespace-nowrap">Normal VaR / ES</th><th class="p-2 whitespace-nowrap">Student-t VaR / ES</th><th class="p-2 whitespace-nowrap">Jump VaR / ES</th></tr></thead><tbody><tr v-for="v in c.rows" :key="v.id" class="border-t border-white/10"><td class="p-2" style="position:sticky;left:0;z-index:1;background:#111827;min-width:108px;max-width:130px"><details><summary class="cursor-pointer whitespace-nowrap">{{ v.strategy==='CURRENT'?'現有投組':(v.strategy==='MIN_VARIANCE'?'Min Var':'Robust')+' λ='+v.penalty }}</summary><div v-for="(w,i) in v.weights" :key="i">{{ c.tickers[i] || '現金' }} · {{ (w*100).toFixed(2) }}%</div></details></td><td class="p-2">{{ (100*v.annualized_volatility).toFixed(2) }}%</td><td class="p-2">{{ (100*v.turnover_oneway).toFixed(2) }}%</td><td class="p-2">{{ (100*v.fee_fraction).toFixed(3) }}%</td><td v-for="m in ['NORMAL_SHRINK','STUDENT_T_SHRINK','JUMP_STRESS']" :key="m" class="p-2 whitespace-nowrap">{{ (100*v.risk[m].var95_loss).toFixed(2) }}% / {{ (100*v.risk[m].es95_loss).toFixed(2) }}%</td></tr></tbody></table></div>
                         <p class="text-xs text-gray-400 mt-1">VaR／ES 為正值損失慣例；所有候選同一市場輸入、同一模型內相同衝擊，無正式模型晉級。</p>
                         <section v-if="c.comparison_v212?.status==='DESCRIPTIVE_ONLY'" class="rounded border border-white/10 p-3 mt-3" aria-label="MC OPT 候選比較及非劣解">
                             <h6 class="text-sm font-semibold text-white">MC OPT 2.1.2–2.1.4 · 候選差額、非劣解及模型敏感度</h6>
                             <p class="text-xs text-gray-400 mt-1">研究限定｜13 週報酬中位數已扣一次費用；Δ 為相對現有投組百分點，ES Δ 越低越好，報酬 Δ 越高越好。各模型不是互斥機率情境，不加權平均，不選定最佳 λ。</p>
                             <p class="text-xs text-gray-400 mt-1">非劣解：同時比較較高報酬中位數、較低 ES、換手率及年化波動；跨模型非劣解使用三種模型各自的報酬及 ES。相同數值保留並列；不是連續有效前緣。</p>
                             <div class="overflow-x-auto mt-2">
-                                <table class="w-full text-xs text-left">
-                                    <thead><tr><th class="p-2">候選 ID</th><th v-for="m in ['NORMAL_SHRINK','STUDENT_T_SHRINK','JUMP_STRESS']" :key="m" class="p-2">{{ ({NORMAL_SHRINK:'Normal',STUDENT_T_SHRINK:'Student-t',JUMP_STRESS:'Jump'})[m] }} 報酬／Δ／ES Δ (pp)</th><th class="p-2">最高 ES／最低中位數</th><th class="p-2">ES 改善模型</th><th class="p-2">跨模型非劣解</th></tr></thead>
+                                <table class="w-full text-xs text-left" style="width:max-content;min-width:100%;table-layout:auto">
+                                    <thead><tr><th class="p-2 whitespace-nowrap" style="position:sticky;left:0;z-index:2;background:#182234;min-width:108px">候選 / λ</th><th v-for="m in ['NORMAL_SHRINK','STUDENT_T_SHRINK','JUMP_STRESS']" :key="m" class="p-2 whitespace-nowrap">{{ ({NORMAL_SHRINK:'Normal',STUDENT_T_SHRINK:'Student-t',JUMP_STRESS:'Jump'})[m] }} 報酬／Δ／ES Δ (pp)</th><th class="p-2 whitespace-nowrap">最高 ES／最低中位數</th><th class="p-2 whitespace-nowrap">ES 改善模型</th><th class="p-2 whitespace-nowrap">跨模型非劣解</th></tr></thead>
                                     <tbody><tr v-for="v in c.comparison_v212.rows" :key="v.id" class="border-t border-white/10">
-                                        <td class="p-2 whitespace-nowrap">{{ v.id }}</td>
+                                        <td class="p-2 whitespace-nowrap" style="position:sticky;left:0;z-index:1;background:#111827;min-width:108px">{{ v.id==='CURRENT'?'現有投組':(v.id.startsWith('MIN_VARIANCE:')?'Min Var':'Robust')+' λ='+v.id.split(':')[1] }}</td>
                                         <td v-for="m in ['NORMAL_SHRINK','STUDENT_T_SHRINK','JUMP_STRESS']" :key="m" class="p-2 whitespace-nowrap">{{ (100*v.models[m].median_return).toFixed(2) }}% ／ {{ (100*v.models[m].delta_vs_current.median_return).toFixed(2) }} ／ {{ (100*v.models[m].delta_vs_current.es95_loss).toFixed(2) }}</td>
                                         <td class="p-2 whitespace-nowrap">{{ (100*v.worst_es95_loss).toFixed(2) }}% ／ {{ (100*v.lowest_median_return).toFixed(2) }}%</td>
                                         <td class="p-2">{{ v.es95_improved_model_count }}/3</td>
-                                        <td class="p-2"><span :class="v.pareto_models.includes('ALL_MODELS')?'text-emerald-300':'text-gray-400'">{{ v.pareto_models.includes('ALL_MODELS')?'非劣解':'被支配' }}</span><details v-if="v.dominated_by.ALL_MODELS.length"><summary class="cursor-pointer">支配者</summary>{{ v.dominated_by.ALL_MODELS.join('、') }}</details></td>
+                                        <td class="p-2 whitespace-nowrap"><span :class="v.pareto_models.includes('ALL_MODELS')?'text-emerald-300':'text-gray-400'">{{ v.pareto_models.includes('ALL_MODELS')?'非劣解':'被支配' }}</span><details v-if="v.dominated_by.ALL_MODELS.length"><summary class="cursor-pointer">支配者</summary><div class="whitespace-normal" style="max-width:180px;overflow-wrap:anywhere">{{ v.dominated_by.ALL_MODELS.map(id=>id==='CURRENT'?'現有投組':(id.startsWith('MIN_VARIANCE:')?'Min Var':'Robust')+' λ='+id.split(':')[1]).join('、') }}</div></details></td>
                                     </tr></tbody>
                                 </table>
                             </div>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2"><div v-for="(ids,m) in c.comparison_v212.frontiers" :key="m" class="rounded border border-white/10 p-2"><p class="text-xs text-gray-300">{{ m }} · 非劣解 {{ ids.length }} 組</p><p class="text-xs text-gray-400 break-words">{{ ids.join('、') }}</p></div></div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2"><div v-for="(ids,m) in c.comparison_v212.frontiers" :key="m" class="rounded border border-white/10 p-2"><p class="text-xs text-gray-300">{{ m }} · 非劣解 {{ ids.length }} 組</p><p class="text-xs text-gray-400 break-words">{{ ids.map(id=>id==='CURRENT'?'現有投組':(id.startsWith('MIN_VARIANCE:')?'Min Var':'Robust')+' λ='+id.split(':')[1]).join('、') }}</p></div></div>
+                            <div class="rounded border border-white/10 p-2 mt-3 min-w-0" aria-label="候選風險報酬散點圖">
+                                <h6 class="text-sm font-semibold text-white">MC OPT 2.1.4a · 風險／報酬二維投影</h6>
+                                <p class="text-xs text-gray-400">橫軸：三模型最高 ES；縱軸：三模型最低報酬中位數。兩者可能來自不同模型。綠色為跨模型非劣解，金色為現有投組，灰色為被支配；重疊點不代表權重相同。此圖不是完整多目標前緣。</p>
+                                <template v-for="b in [{xmin:Math.min(...c.comparison_v212.rows.map(v=>v.worst_es95_loss)),xmax:Math.max(...c.comparison_v212.rows.map(v=>v.worst_es95_loss)),ymin:Math.min(...c.comparison_v212.rows.map(v=>v.lowest_median_return)),ymax:Math.max(...c.comparison_v212.rows.map(v=>v.lowest_median_return))}]" :key="'projection'">
+                                    <svg viewBox="0 0 340 222" class="w-full" style="max-width:520px;display:block;margin:auto" role="img" aria-label="最高 ES 對最低報酬中位數，候選比較">
+                                        <path d="M48 16V174H318" fill="none" stroke="#8290a5"/>
+                                        <g v-for="j in [0,1,2,3]" :key="'tick'+j">
+                                            <path :d="'M48 '+(174-j*50)+'H318'" stroke="#334155" fill="none"/>
+                                            <text x="43" :y="178-j*50" text-anchor="end" fill="#a8b3c5" font-size="10">{{ (100*(b.ymin+(b.ymax-b.ymin)*j/3)).toFixed(2) }}%</text>
+                                            <text :x="58+j*83" y="189" text-anchor="middle" fill="#a8b3c5" font-size="10">{{ (100*(b.xmin+(b.xmax-b.xmin)*j/3)).toFixed(2) }}%</text>
+                                        </g>
+                                        <text x="184" y="210" text-anchor="middle" fill="#a8b3c5" font-size="11">最高 ES95（越左越低）</text>
+                                        <g v-for="v in c.comparison_v212.rows" :key="v.id">
+                                            <circle :cx="58+249*(b.xmax===b.xmin ? 0.5 :(v.worst_es95_loss-b.xmin)/(b.xmax-b.xmin))" :cy="174-150*(b.ymax===b.ymin ? 0.5 :(v.lowest_median_return-b.ymin)/(b.ymax-b.ymin))" r="4.5" :fill="v.id==='CURRENT'?'#e8b65d':v.pareto_models.includes('ALL_MODELS')?'#6ee7b7':'#94a3b8'" stroke="#0f172a" stroke-width="1"><title>{{ v.id }} · ES {{ (100*v.worst_es95_loss).toFixed(4) }}% · 報酬 {{ (100*v.lowest_median_return).toFixed(4) }}%</title></circle>
+                                        </g>
+                                    </svg>
+                                </template>
+                            </div>
+                            <div v-if="c.diagnostics_v214b?.status==='DESCRIPTIVE_ONLY'" class="rounded border border-white/10 p-2 mt-3 min-w-0">
+                                <h6 class="text-sm font-semibold text-white">MC OPT 2.1.4b · 重複解及換手限制</h6>
+                                <p class="text-xs text-gray-300">精確不同權重 {{ c.diagnostics_v214b.exact_unique_weight_count }}/9 ｜ 近似配對 {{ c.diagnostics_v214b.near_pair_count }}/36</p>
+                                <p class="text-xs text-gray-400">近似定義：未四捨五入的全投組單向權重距離 ≤ 0.01 bp NAV；逐對比較，不代表傳遞分組。原始求解目標與執行後目標分開；觸及上限不證明其為唯一原因。</p>
+                                <details class="mt-2"><summary class="text-xs cursor-pointer">逐對權重差異（近似配對）</summary>
+                                    <p v-if="!c.diagnostics_v214b.near_pair_count" class="text-xs text-gray-400">無近似配對</p>
+                                    <div v-for="p in c.diagnostics_v214b.pairs.filter(v=>v.near)" :key="p.a+'|'+p.b" class="text-xs border-t border-white/10 py-2 break-words">{{ [p.a,p.b].map(id=>id==='CURRENT'?'現有投組':(id.startsWith('MIN_VARIANCE:')?'Min Var':'Robust')+' λ='+id.split(':')[1]).join(' ↔ ') }} · {{ p.exact?'完全相同':'近似' }} · 距離 {{ (10000*p.oneway_distance).toFixed(6) }} bp</div>
+                                </details>
+                                <details class="mt-2"><summary class="text-xs cursor-pointer">逐候選求解與執行診斷</summary>
+                                    <article v-for="v in c.diagnostics_v214b.rows" :key="v.id" class="rounded border border-white/10 p-2 mt-2 text-xs">
+                                        <strong>{{ v.id==='CURRENT'?'現有投組':(v.id.startsWith('MIN_VARIANCE:')?'Min Var':'Robust')+' λ='+v.id.split(':')[1] }}</strong>
+                                        <p class="text-gray-300">原始換手 {{ (100*v.raw_target_turnover).toFixed(4) }}% ｜ {{ v.raw_cap_near?'接近上限':'未接近上限' }}</p>
+                                        <p class="text-gray-300">執行後 {{ v.executed_cap_near?'接近上限':'未接近上限' }} ｜ {{ v.execution_cap_adjusted?'有執行裁剪':'無執行裁剪' }} ｜ 權重距離 {{ (10000*v.execution_target_distance).toFixed(4) }} bp</p>
+                                        <p v-if="v.objective!=null" class="text-gray-400">正規化變異數 {{ v.normalized_variance.toFixed(8) }} ＋ λ 懲罰 {{ v.penalty_component.toFixed(8) }} ＝ {{ v.objective.toFixed(8) }}</p>
+                                    </article>
+                                    <p class="text-xs text-gray-400">目標函數為各自策略／λ 的求解目標，不能直接用其數值跨 λ 或策略選最佳。</p>
+                                </details>
+                            </div>
+                            <p v-else class="text-xs text-gray-400 mt-2">尚無 2.1.4b 診斷，需更新研究資料。</p>
                             <p class="text-xs text-amber-300 mt-2">正式晉級：BLOCKED。歷史漂移代理與同情境模擬不是獨立樣本外驗證；未計後續再平衡費用。</p>
                         </section>
                         <p v-else-if="c.status==='RESEARCH_ONLY'" class="text-xs text-gray-400 mt-2">尚無 2.1.2–2.1.4 比較資料，需更新研究報告並重新核證。</p>
