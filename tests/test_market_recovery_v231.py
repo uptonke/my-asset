@@ -124,8 +124,11 @@ class MarketRecoveryTests(unittest.TestCase):
             return (adj if adjusted else full),{},"TWD"
         p,v,log=recover_open_gap("2317",px,a,dates[0],{},fetch=lambda *_:official,chart=chart)
         self.assertEqual(log[0]["status"],"VERIFIED")
-        pd.testing.assert_series_equal(p,full)
-        pd.testing.assert_series_equal(v,adj)
+        # Inserting a verified session drops the pandas inferred frequency tag.
+        # Trading dates and all values must still match exactly; no inferred
+        # BusinessDay calendar is required on a real exchange price series.
+        pd.testing.assert_series_equal(p,full,check_freq=False,check_exact=True)
+        pd.testing.assert_series_equal(v,adj,check_freq=False,check_exact=True)
         def conflict(symbol,earliest,adjusted=False,**kw):
             return (adj*1.001 if adjusted else full),{},"TWD"
         p,v,log=recover_open_gap("2317",px,a,dates[0],{},fetch=lambda *_:official,chart=conflict)
