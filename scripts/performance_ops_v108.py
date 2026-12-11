@@ -5,7 +5,7 @@ from datetime import datetime,timezone
 import hashlib
 import json
 
-VERSION="OPS 1.0.8"
+VERSION="OPS 1.0.8b"
 MODES=("BASE","ECON","MC","MC_OPT","ALL","DIAGNOSTICS","LEGACY")
 OPTIONAL=("monte_carlo_research","mc_optimizer_research","agent_mc_reference_v18610",
           "monte_carlo_prospective","monte_carlo_dcc_prospective","mc_optimizer_prospective")
@@ -35,6 +35,16 @@ def reuse_report(row,detail,engine_version,refresh_reason,now=None):
         manifest.get("version")!=detail.get("version")):
         raise ValueError("OPS_BASE_DETAIL_INVALID")
     return {**parent,"financial_econometrics":detail}
+
+def reuse_failure_code(exc,runtime=None):
+    # Only static safe codes; never emit exception payloads or hashes.
+    allowed={"OPS_BASE_MISSING_OR_ENGINE_CHANGED","OPS_BASE_STALE_OR_INVALID",
+             "OPS_BASE_SOURCE_MISMATCH","OPS_BASE_DETAIL_INVALID","OPS_INVALID_METADATA"}
+    if type(exc) is ValueError and str(exc) in allowed:return str(exc)
+    from econometrics_runtime import safe_reuse_reason
+    if runtime is not None and runtime.validation_failure_stage:
+        return runtime.validation_failure_reason or "VALIDATION_OTHER_ERROR"
+    return safe_reuse_reason(exc)
 
 def annotate(report,previous,mode,*,reuse,updated,now):
     """Track origin of each active module and keep one explicitly inactive prior result.
