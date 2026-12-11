@@ -55,6 +55,15 @@ class CandidateEvidenceTests(unittest.TestCase):
             self.assertEqual(report["comparison_v212"]["status"],"DESCRIPTIVE_ONLY")
             self.assertEqual(len(report["comparison_v212"]["rows"]),9)
             self.assertEqual(report["comparison_v212"]["promotion"],"BLOCKED")
+            d=report["diagnostics_v214b"]
+            self.assertEqual(d["promotion"],"BLOCKED")
+            self.assertEqual(len(d["pairs"]),36)
+            self.assertEqual(len(d["rows"]),9)
+            self.assertEqual(d["near_pair_count"],sum(p["near"] for p in d["pairs"]))
+            for row in d["rows"][1:]:
+                self.assertAlmostEqual(row["objective"],row["normalized_variance"]+row["penalty_component"],places=12)
+                self.assertLessEqual(row["raw_target_turnover"],.10+1e-7)
+
             for row in report["rows"]:
                 self.assertAlmostEqual(sum(row["weights"]),1.,places=10)
                 self.assertLessEqual(row["turnover_oneway"],.10+1e-9)
@@ -120,5 +129,40 @@ class CandidateComparisonTests(unittest.TestCase):
         rows[1]["risk"][c.MODELS[-1]]["median_return"]=float("nan")
         with self.assertRaises(ValueError):build(rows)
         with self.assertRaises(ValueError):build(rows[:-1])
+
+class CandidateDiagnosticTests(unittest.TestCase):
+    def test_exact_near_and_cap_distinct(self):
+        from mc_optimizer_candidate_diagnostics_v214b import build
+        from mc_optimizer_turnover_v210 import NAMES,PENALTIES
+        ids=["CURRENT"]+[name+":"+str(p) for name in NAMES for p in PENALTIES]
+        pre=np.array([.2,.2,.6])
+        r=np.random.default_rng(17).normal(size=(52,2))*.02
+        weights=[pre.copy() for _ in ids]
+        weights[1]=np.array([.1,.3,.6])
+        weights[2]=weights[1].copy()
+        weights[3]=weights[1]+np.array([.0000005,-.0000005,0])
+        raw={key:v.copy() for key,v in zip(ids,weights)}
+        raw[ids[4]]=np.array([.1,.3,.6])
+        rows=[]
+        for i,key in enumerate(ids):
+            rows.append({"id":key,"strategy":key.split(":")[0],
+                "penalty":None if i==0 else float(key.split(":")[1]),
+                "weights":weights[i].tolist(),"turnover_oneway":float(abs(weights[i]-pre).sum()/2),
+                "cap_adjusted":i==4})
+        out=build(rows,raw,r,pre)
+        self.assertEqual(out["exact_unique_weight_count"],3)
+        pairs={(p["a"],p["b"]):p for p in out["pairs"]}
+        self.assertTrue(pairs[(ids[1],ids[2])]["exact"])
+        self.assertTrue(pairs[(ids[1],ids[3])]["near"])
+        self.assertFalse(pairs[(ids[1],ids[3])]["exact"])
+        self.assertFalse(pairs[(ids[0],ids[1])]["near"])
+        self.assertTrue(out["rows"][4]["raw_cap_near"])
+        self.assertFalse(out["rows"][4]["executed_cap_near"])
+        self.assertTrue(out["rows"][4]["execution_cap_adjusted"])
+        self.assertAlmostEqual(out["rows"][4]["execution_target_distance"],.1)
+        self.assertIsNone(out["rows"][0]["objective"])
+        self.assertEqual(out["promotion"],"BLOCKED")
+        raw[ids[1]]=np.array([float("nan"),.3,.6])
+        with self.assertRaises(ValueError):build(rows,raw,r,pre)
 
 if __name__=="__main__":unittest.main()
