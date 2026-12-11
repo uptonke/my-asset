@@ -147,4 +147,61 @@ class TurnoverTests(unittest.TestCase):
             self.assertEqual(lane["selections"],[])
             self.assertIsNone(lane["adaptive"])
 
+    def test_matched_matrix_and_stability(self):
+        from unittest.mock import patch
+        from mc_optimizer_penalty_validation_v210 import nested
+        dates,r,w=self.fixture(69)
+        def hold(train,pre,name,penalty,**kw):return wf.full_weights(pre)
+        with patch.object(t,"solve_penalized",side_effect=hold),patch("mc_optimizer_penalty_validation_v210.solve_penalized",side_effect=hold):
+            z=nested(dates,r,w,26)
+        m=z["matched_v210b4"]
+        self.assertEqual(m["common_weeks"],27)
+        self.assertEqual(len(m["rows"]),10)
+        self.assertTrue(all(x["metrics"]==m["rows"][0]["metrics"] for x in m["rows"]))
+        for lane in z["stability_v210b5"]["rows"]:
+            self.assertEqual(lane["origins"],7)
+            self.assertEqual(lane["leave_block_out_trials"],28)
+            self.assertEqual(lane["leave_block_out_agreement"],1.)
+            self.assertEqual(sum(x["complete_origins"] for x in lane["regimes"]),6)
+
+    def test_multiplicity_family_and_date_integrity(self):
+        from mc_optimizer_penalty_robustness_v210 import multiplicity
+        ds,r,w=self.fixture(69)
+        runs=[(name,p,[{"date":d,"net_return":.001} for d in ds[26:]],None) for name in t.NAMES for p in t.PENALTIES]
+        out=multiplicity(runs,43)
+        self.assertEqual(out["family_size"],12)
+        self.assertEqual(len(out["rows"]),12)
+        self.assertTrue(all(x["lower"]==x["upper"]==0 and not x["excludes_zero"] for x in out["rows"]))
+        self.assertEqual(multiplicity(runs,25)["status"],"INSUFFICIENT_SAMPLE")
+        runs[-1][2][0]["date"]="2099-01-01"
+        with self.assertRaisesRegex(ValueError,"MULTIPLICITY_DATE_MISMATCH"):multiplicity(runs,43)
+
+    def test_penalty_prospective_freeze_and_first_vintage_settlement(self):
+        import copy
+        import pandas as pd
+        from unittest.mock import patch
+        import mc_optimizer_prospective as p
+        import mc_optimizer_penalty_prospective_v210 as f
+        _,r,w=self.fixture(52)
+        ds=[str(p.START-timedelta(weeks=51-i)) for i in range(52)]
+        training={"dates":ds,"returns":r.tolist(),"weights":w.tolist(),"assets":["a","b","c","d"]}
+        def hold(train,pre,name,penalty,**kw):return wf.full_weights(pre)
+        with patch.object(t,"solve_penalized",side_effect=hold),patch("mc_optimizer_penalty_validation_v210.solve_penalized",side_effect=hold),patch.object(f,"solve_penalized",side_effect=hold):
+            candidate=f.capture(training)
+        self.assertEqual(candidate["status"],"RESEARCH_ONLY")
+        self.assertEqual(len(candidate["candidates"]),10)
+        f.validate(candidate,training,str(p.START))
+        forged=copy.deepcopy(candidate)
+        forged["candidates"][t.NAMES[0]+":ADAPTIVE"]["penalty"]=.2
+        with self.assertRaises(ValueError):f.validate(forged,training,str(p.START))
+        c={"target_weights":wf.full_weights(w).tolist(),"fee":0.,"turnover":0.}
+        origin={"origin":str(p.START),"status":"RESEARCH_ONLY","training":training,"identities":{a:{"currency":"USD","source":"s"} for a in training["assets"]},"candidates":{n:c for n in p.NAMES},"penalty_v210d":candidate}
+        records=[origin]+[{"origin":str(p.START+timedelta(weeks=i)),"returns":{a:{"return":.5 if i==1 else .01,"currency":"USD","source":"s"} for a in training["assets"]}} for i in range(1,6)]
+        now=pd.Timestamp(str(p.target_end(p.START))+"T23:59:59",tz="Asia/Taipei")+pd.Timedelta(hours=9)
+        z=p.settle(records,now)["penalty_v210d"]
+        self.assertEqual(z["matured_origins"],1)
+        self.assertEqual(z["status"],"INSUFFICIENT_MATURED_ORIGINS")
+        self.assertTrue(all(abs(x["mean_net"]-w.sum()*(1.01**4-1))<1e-12 for x in z["summary"].values()))
+        self.assertEqual(p.settle(records[:3]+records[4:],now)["penalty_v210d"]["matured_origins"],0)
+
 if __name__=="__main__":unittest.main()

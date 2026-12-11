@@ -135,6 +135,11 @@ def build(dates,r,w,lanes):
         out["nested_v210b3"]=nested(dates,r,w,26)
     except Exception:
         out["nested_v210b3"]={"version":"MC OPT 2.0.10b.3","status":"BLOCKED","reason":"NESTED_VALIDATION_FAILED"}
+    from mc_optimizer_penalty_robustness_v210 import multiplicity
+    try:
+        out["multiplicity_v210b6"]=multiplicity(runs,n)
+    except Exception:
+        out["multiplicity_v210b6"]={"version":"MC OPT 2.0.10b.6","status":"BLOCKED","reason":"MULTIPLICITY_VALIDATION_FAILED"}
     return out
 
 def history_diagnostic(audit):
