@@ -111,4 +111,32 @@ class MarketRecoveryTests(unittest.TestCase):
             self.assertIsNone(source)
             pd.testing.assert_series_equal(merged,ref)
 
+    def test_known_open_gap_requires_actual_adjusted_quote(self):
+        from performance_twse_recovery import recover_open_gap
+        d=pd.Timestamp("2025-08-01")
+        self.assertEqual(required_session("XTAI",d),d)
+        dates=pd.bdate_range("2025-07-21","2025-08-15")
+        full=pd.Series(range(100,100+len(dates)),index=dates,dtype=float)
+        adj=full*.9
+        px=full.drop(d);a=adj.drop(d)
+        official=full.loc["2025-08-01":]
+        def chart(symbol,earliest,adjusted=False,**kw):
+            return (adj if adjusted else full),{},"TWD"
+        p,v,log=recover_open_gap("2317",px,a,dates[0],{},fetch=lambda *_:official,chart=chart)
+        self.assertEqual(log[0]["status"],"VERIFIED")
+        # Inserting a verified session drops the pandas inferred frequency tag.
+        # Trading dates and all values must still match exactly; no inferred
+        # BusinessDay calendar is required on a real exchange price series.
+        pd.testing.assert_series_equal(p,full,check_freq=False,check_exact=True)
+        pd.testing.assert_series_equal(v,adj,check_freq=False,check_exact=True)
+        def conflict(symbol,earliest,adjusted=False,**kw):
+            return (adj*1.001 if adjusted else full),{},"TWD"
+        p,v,log=recover_open_gap("2317",px,a,dates[0],{},fetch=lambda *_:official,chart=conflict)
+        self.assertEqual(log[0]["reason"],"ADJUSTED_OVERLAP_CONFLICT")
+        pd.testing.assert_series_equal(p,px)
+        pd.testing.assert_series_equal(v,a)
+        p,v,log=recover_open_gap("2382",px,a,dates[0],{},fetch=lambda *_:official.drop(d),chart=chart)
+        self.assertEqual(log[0]["reason"],"OFFICIAL_SESSION_UNAVAILABLE")
+        self.assertNotIn(d,p.index)
+
 if __name__=="__main__":unittest.main()
