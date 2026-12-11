@@ -9523,6 +9523,26 @@
                         <p v-if="c.status!=='RESEARCH_ONLY'" class="text-xs text-amber-300">{{ c.reason || c.status }}</p>
                         <div v-else class="overflow-x-auto mt-2"><table class="w-full text-xs text-left"><thead><tr><th class="p-2">候選 / λ</th><th class="p-2">年化波動</th><th class="p-2">單向換手</th><th class="p-2">一次費用</th><th class="p-2">Normal VaR / ES</th><th class="p-2">Student-t VaR / ES</th><th class="p-2">Jump VaR / ES</th></tr></thead><tbody><tr v-for="v in c.rows" :key="v.id" class="border-t border-white/10"><td class="p-2"><details><summary>{{ v.strategy==='CURRENT'?'現有投組':(v.strategy==='MIN_VARIANCE'?'Min Var':'Robust')+' λ='+v.penalty }}</summary><div v-for="(w,i) in v.weights" :key="i">{{ c.tickers[i] || '現金' }} · {{ (w*100).toFixed(2) }}%</div></details></td><td class="p-2">{{ (100*v.annualized_volatility).toFixed(2) }}%</td><td class="p-2">{{ (100*v.turnover_oneway).toFixed(2) }}%</td><td class="p-2">{{ (100*v.fee_fraction).toFixed(3) }}%</td><td v-for="m in ['NORMAL_SHRINK','STUDENT_T_SHRINK','JUMP_STRESS']" :key="m" class="p-2 whitespace-nowrap">{{ (100*v.risk[m].var95_loss).toFixed(2) }}% / {{ (100*v.risk[m].es95_loss).toFixed(2) }}%</td></tr></tbody></table></div>
                         <p class="text-xs text-gray-400 mt-1">VaR／ES 為正值損失慣例；所有候選同一市場輸入、同一模型內相同衝擊，無正式模型晉級。</p>
+                        <section v-if="c.comparison_v212?.status==='DESCRIPTIVE_ONLY'" class="rounded border border-white/10 p-3 mt-3" aria-label="MC OPT 候選比較及非劣解">
+                            <h6 class="text-sm font-semibold text-white">MC OPT 2.1.2–2.1.4 · 候選差額、非劣解及模型敏感度</h6>
+                            <p class="text-xs text-gray-400 mt-1">研究限定｜13 週報酬中位數已扣一次費用；Δ 為相對現有投組百分點，ES Δ 越低越好，報酬 Δ 越高越好。各模型不是互斥機率情境，不加權平均，不選定最佳 λ。</p>
+                            <p class="text-xs text-gray-400 mt-1">非劣解：同時比較較高報酬中位數、較低 ES、換手率及年化波動；跨模型非劣解使用三種模型各自的報酬及 ES。相同數值保留並列；不是連續有效前緣。</p>
+                            <div class="overflow-x-auto mt-2">
+                                <table class="w-full text-xs text-left">
+                                    <thead><tr><th class="p-2">候選 ID</th><th v-for="m in ['NORMAL_SHRINK','STUDENT_T_SHRINK','JUMP_STRESS']" :key="m" class="p-2">{{ ({NORMAL_SHRINK:'Normal',STUDENT_T_SHRINK:'Student-t',JUMP_STRESS:'Jump'})[m] }} 報酬／Δ／ES Δ (pp)</th><th class="p-2">最高 ES／最低中位數</th><th class="p-2">ES 改善模型</th><th class="p-2">跨模型非劣解</th></tr></thead>
+                                    <tbody><tr v-for="v in c.comparison_v212.rows" :key="v.id" class="border-t border-white/10">
+                                        <td class="p-2 whitespace-nowrap">{{ v.id }}</td>
+                                        <td v-for="m in ['NORMAL_SHRINK','STUDENT_T_SHRINK','JUMP_STRESS']" :key="m" class="p-2 whitespace-nowrap">{{ (100*v.models[m].median_return).toFixed(2) }}% ／ {{ (100*v.models[m].delta_vs_current.median_return).toFixed(2) }} ／ {{ (100*v.models[m].delta_vs_current.es95_loss).toFixed(2) }}</td>
+                                        <td class="p-2 whitespace-nowrap">{{ (100*v.worst_es95_loss).toFixed(2) }}% ／ {{ (100*v.lowest_median_return).toFixed(2) }}%</td>
+                                        <td class="p-2">{{ v.es95_improved_model_count }}/3</td>
+                                        <td class="p-2"><span :class="v.pareto_models.includes('ALL_MODELS')?'text-emerald-300':'text-gray-400'">{{ v.pareto_models.includes('ALL_MODELS')?'非劣解':'被支配' }}</span><details v-if="v.dominated_by.ALL_MODELS.length"><summary class="cursor-pointer">支配者</summary>{{ v.dominated_by.ALL_MODELS.join('、') }}</details></td>
+                                    </tr></tbody>
+                                </table>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2"><div v-for="(ids,m) in c.comparison_v212.frontiers" :key="m" class="rounded border border-white/10 p-2"><p class="text-xs text-gray-300">{{ m }} · 非劣解 {{ ids.length }} 組</p><p class="text-xs text-gray-400 break-words">{{ ids.join('、') }}</p></div></div>
+                            <p class="text-xs text-amber-300 mt-2">正式晉級：BLOCKED。歷史漂移代理與同情境模擬不是獨立樣本外驗證；未計後續再平衡費用。</p>
+                        </section>
+                        <p v-else-if="c.status==='RESEARCH_ONLY'" class="text-xs text-gray-400 mt-2">尚無 2.1.2–2.1.4 比較資料，需更新研究報告並重新核證。</p>
                         </template>
                     </div>
                     <template v-if="autonomousHealth">
