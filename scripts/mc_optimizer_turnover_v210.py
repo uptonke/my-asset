@@ -10,7 +10,7 @@ import mc_optimizer_walkforward as wf
 PENALTIES=(0.,.01,.05,.20)
 NAMES=("MIN_VARIANCE","ROBUST_MINIMAX_VARIANCE")
 
-def solve_penalized(train,w0,name,penalty):
+def solve_penalized(train,w0,name,penalty,*,diagnostics=None):
     """Minimize variance / max diagonal variance + penalty * one-way target turnover.
     For robust variance, minimize epigraph of worst of the three shrinkages.
     Penalty is dimensionless research regularization, not a transaction fee.
@@ -33,42 +33,85 @@ def solve_penalized(train,w0,name,penalty):
     x0=np.r_[w0,np.zeros(n),risk(w0)]
     obj=lambda x:float(x[-1]+penalty*np.sum(x[n:2*n])/2)
     grad=np.r_[np.zeros(n),np.full(n,penalty/2),1.]
-    res=minimize(obj,x0,jac=lambda x:grad,method="SLSQP",
-        bounds=[(0,float(v)) for v in upper]+[(0,2*cap)]*n+[(0,None)],
-        constraints=[{"type":"eq","fun":lambda x:eq@x-budget,"jac":lambda x:eq},
-        {"type":"ineq","fun":lambda x:b-a@x,"jac":lambda x:-a},
-        {"type":"ineq","fun":lambda x:np.array([x[-1]-x[:n]@c@x[:n] for c in cs]),
-         "jac":lambda x:np.array([np.r_[-2*c@x[:n],np.zeros(n),1.] for c in cs])}],
-        options={"ftol":1e-12,"maxiter":500})
-    w=res.x[:n];turn=float(np.abs(w-w0).sum()/2);v=risk(w)
-    if (not res.success or not np.isfinite(res.x).all() or abs(w.sum()-budget)>opt.TOL
-        or np.any(w<0) or np.any(w>upper+opt.TOL) or turn>cap+opt.TOL or np.any(a@res.x>b+opt.TOL)
-        or abs(v-res.x[-1])>opt.TOL or v+penalty*turn>risk(w0)+opt.TOL):
-        raise ValueError("PENALIZED_SOLVE_FAILED")
-    return wf.full_weights(w)
+    # The single-covariance objective is a convex quadratic with linear
+    # constraints; avoid the unnecessary nonlinear epigraph in this lane.
+    # Preserve the same objective, budget and execution tolerance.
+    constraints=[{"type":"eq","fun":lambda x:eq@x-budget,"jac":lambda x:eq},
+        {"type":"ineq","fun":lambda x:b-a@x,"jac":lambda x:-a}]
+    epigraph={"type":"ineq","fun":lambda x:np.array([x[-1]-x[:n]@c@x[:n] for c in cs]),
+        "jac":lambda x:np.array([np.r_[-2*c@x[:n],np.zeros(n),1.] for c in cs])}
+    bounds=[(0,float(v)) for v in upper]+[(0,2*cap)]*n+[(0,None)]
+    attempts=[]
+    methods=("DIRECT_QP","EPIGRAPH") if len(cs)==1 else ("EPIGRAPH",)
+    for method in methods:
+        if method=="DIRECT_QP":
+            c=cs[0]
+            fun=lambda x:float(x[:n]@c@x[:n]+penalty*np.sum(x[n:2*n])/2)
+            jac=lambda x:np.r_[2*c@x[:n],np.full(n,penalty/2),0.]
+            bc=bounds[:-1]+[(0,0)]
+            initial=x0.copy();initial[-1]=0.
+            cons=constraints
+        else:
+            fun,jac,bc,initial,cons=obj,lambda x:grad,bounds,x0,constraints+[epigraph]
+        try:
+            res=minimize(fun,initial,jac=jac,method="SLSQP",bounds=bc,
+                constraints=cons,options={"ftol":1e-12,"maxiter":500})
+            x=np.asarray(res.x,float);w=x[:n]
+            if not np.isfinite(x).all():
+                attempts.append({"method":method,"reason":"NONFINITE_SOLUTION","solver_status":int(res.status)})
+                continue
+            turn=float(np.abs(w-w0).sum()/2);v=risk(w)
+            checks={"SOLVER_STATUS":not res.success,
+                    "BUDGET":abs(w.sum()-budget)>1e-10,
+                    "LONG_ONLY":bool(np.any(w<0)),
+                    "CONCENTRATION":bool(np.any(w>upper+opt.TOL)),
+                    "TURNOVER":turn>cap+opt.TOL,
+                    "LINEAR_CONSTRAINT":bool(np.any(a@x>b+opt.TOL)),
+                    "EPIGRAPH":method=="EPIGRAPH" and abs(v-x[-1])>opt.TOL,
+                    "OBJECTIVE":v+penalty*turn>risk(w0)+opt.TOL,
+                    "ABS_TRADE":penalty>0 and abs(float(np.sum(x[n:2*n])/2)-turn)>opt.TOL}
+            reasons=[k for k,vv in checks.items() if vv]
+            if not reasons:
+                target=wf.full_weights(w)
+                if abs(target[-1]-(1-budget))>1e-10:reasons.append("CASH_BUDGET")
+                else:
+                    if diagnostics is not None:
+                        diagnostics.update(method=method,attempts=attempts,solver_status=int(res.status))
+                    return target
+            attempts.append({"method":method,"reason":"+".join(reasons),"solver_status":int(res.status),
+                "budget_residual":float(w.sum()-budget),"min_weight":float(w.min()),
+                "turnover_excess":max(0.,turn-cap),"objective_excess":max(0.,v+penalty*turn-risk(w0))})
+        except Exception:
+            attempts.append({"method":method,"reason":"SOLVER_EXCEPTION"})
+    if diagnostics is not None:diagnostics.update(attempts=attempts)
+    raise ValueError("PENALIZED_SOLVE_FAILED")
 
 def replay(dates,r,w0,train_weeks,start,name,penalty):
     pre=wf.full_weights(w0);nav=1.;rows=[];failure=None
     for i in range(start,len(r)):
         rebal=(i-start)%wf.REBALANCE==0
+        diag={};stage="SOLVE"
         try:
-            target=solve_penalized(r[i-train_weeks:i],pre[:-1],name,penalty) if rebal else pre.copy()
+            target=solve_penalized(r[i-train_weeks:i],pre[:-1],name,penalty,diagnostics=diag) if rebal else pre.copy()
+            stage="EXECUTE"
             target,fee,turn,clip,residual=wf.execute(pre,target) if rebal else (target,0.,0.,False,0.)
+            stage="WEALTH"
             gross=float(1+target[:-1]@r[i]);net=(1-fee)*gross
             end=target*np.r_[1+r[i],1.]/gross
             if not np.isfinite(end).all() or np.any(end<0) or abs(end.sum()-1)>1e-10 or not np.isfinite(net) or net<=0:
                 raise ValueError("INVALID_WEALTH")
             rows.append({"date":dates[i],"training_end":dates[i-1],"net_return":net-1,"gross_return":gross-1,
                          "rebalance":rebal,"turnover":turn,"cost_initial_nav":fee*nav,"cap_adjusted":clip,
-                         "target_weights":target.tolist(),"end_weights":end.tolist()})
+                         "target_weights":target.tolist(),"end_weights":end.tolist(),"solver_diagnostic":diag})
             nav*=net;pre=end
-        except Exception:
-            failure={"date":dates[i],"reason":"SOLVE_OR_EXECUTION_FAILED"};break
+        except Exception as exc:
+            reason=str(exc) if isinstance(exc,ValueError) and str(exc) in ("PENALIZED_SOLVE_FAILED","INVALID_TRAIN","INVALID_WEIGHTS","INVALID_COVARIANCE","INVALID_WEALTH","INVALID_EXECUTION_INPUT","FEE_CLOSURE_FAILED","TRADE_CLOSURE_FAILED") else "UNCLASSIFIED_FAILURE"
+            failure={"date":dates[i],"reason":reason,"stage":stage,"solver_diagnostic":diag};break
     return rows,failure
 
 def build(dates,r,w,lanes):
     eligible=[l for l in lanes if l["completed_weeks"]>=26 and l["failure"] is None]
-    out={"version":"MC OPT 2.0.10b","status":"INSUFFICIENT_SAMPLE","research_only":True,
+    out={"version":"MC OPT 2.0.10b.1","status":"INSUFFICIENT_SAMPLE","research_only":True,
          "execution_permission":False,"penalties":list(PENALTIES),"objective":"NORMALIZED_WEEKLY_VARIANCE_PLUS_L1_ONEWAY_TURNOVER",
          "cost_per_side":opt.COST,"rows":[],"common_weeks":0}
     if not eligible:return out
@@ -81,7 +124,7 @@ def build(dates,r,w,lanes):
     for name,p,rows,f in runs:
         if [x["date"] for x in rows[:n]]!=list(dates[start:start+n]):raise ValueError("UNMATCHED_PREFIX")
         m=wf.summarize(rows[:n])
-        out["rows"].append({"strategy":name,"penalty":p,"failure":f,"metrics":None if m is None else
+        out["rows"].append({"strategy":name,"penalty":p,"failure":f,"solver_methods":{method:sum(x["solver_diagnostic"].get("method")==method for x in rows[:n]) for method in ("DIRECT_QP","EPIGRAPH")},"metrics":None if m is None else
             {key:m[key] for key in ("net_cumulative","annualized_vol","sharpe_zero_cash","max_drawdown_weekly","total_turnover","cost_initial_nav","rebalance_count","trade_count")}})
     return out
 
