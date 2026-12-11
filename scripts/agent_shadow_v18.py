@@ -113,9 +113,10 @@ def build_context(row,now,*,dry_run=False):
             research["governed"]=policy_mc_candidates
             try:research["history"]=read_history(row,utc(anchor["captured_at"]))
             except Exception:research["history"]={}
-            comparison={}
-            result["cross_module_preview"]=preview_coverage(row,anchor,str(latest),datetime.now(timezone.utc),result,payload,research=research,comparison_out=comparison)
+            comparison={};selection={}
+            result["cross_module_preview"]=preview_coverage(row,anchor,str(latest),datetime.now(timezone.utc),result,payload,research=research,comparison_out=comparison,selection_out=selection)
             result["cro_review_preview"]=comparison
+            result["cro_selection_preview"]=selection
         except Exception:
             result["cross_module_preview_error"]="PREVIEW_BLOCKED"
     # Capital sleeve diagnostics are not mislabeled as look-through FX exposure.

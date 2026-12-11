@@ -142,7 +142,7 @@ def build_inputs(row,anchor,nav_date,now,server,payload,*,research=None):
             report_add(id,r.get(k),u,r,"ACTIVE_RISK_V43_APPROVED_FULL")
     return registry,provenance
 
-def preview_coverage(row,anchor,nav_date,now,server,payload,*,research=None,comparison_out=None):
+def preview_coverage(row,anchor,nav_date,now,server,payload,*,research=None,comparison_out=None,selection_out=None):
     registry,provenance=build_inputs(row,anchor,nav_date,now,server,payload,research=research)
     inp={"registry":registry,"provenance":provenance,"anchor":nav_date,"now":iso(now)}
     if comparison_out is not None:inp["legacy"]={"rows":server["rows"],"rule_focus_ids":server["rule_focus_ids"]}
@@ -154,5 +154,9 @@ def preview_coverage(row,anchor,nav_date,now,server,payload,*,research=None,comp
         cr=result["cro_review"]
         if cr.get("version")!="CRO_REVIEW_V191" or cr.get("execution_permission") is not False or cr.get("provider_permission") is not False:raise ValueError("CRO_REVIEW_CONTRACT")
         comparison_out.update({k:cr[k] for k in ("version","legacy_count","matched_count","mismatch_count","review_count","focus_count","overlap","legacy_focus","review_focus")})
-    # Return counts only; no metrics, hashes, ledger rows or prompts in telemetry.
+    if selection_out is not None:
+        sel=result["cro_selection"]
+        if sel.get("contract")!="CRO_REVIEW_SELECTION_V191" or sel.get("provider_permission") is not False or sel.get("execution_permission") is not False:raise ValueError("CRO_SELECTION_CONTRACT")
+        selection_out.update(sel)
+    # Numeric focus details go only to a separate owner-scoped dry-run detail, never to provider rows.
     return result["coverage"]

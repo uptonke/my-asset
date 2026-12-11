@@ -68,6 +68,40 @@ def sanitize_cro_review(v):
         or len(b)!=v["focus_count"] or len(set(a)&set(b))!=v["overlap"]):return None
     return {"version":v["version"],**{k:v[k] for k in keys},"legacy_focus":a,"review_focus":b}
 
+# Only selected, computed scalar facts; no holdings/ledger/raw provider text.
+def sanitize_selection(v,review):
+    import math
+    if not isinstance(v,dict) or not isinstance(review,dict) or v.get("contract")!="CRO_REVIEW_SELECTION_V191" or v.get("provider_permission") is not False or v.get("execution_permission") is not False:return None
+    n=v.get("eligible_count")
+    if type(n) is not int or not review["focus_count"]<=n<=62:return None
+    bases=set("CAPTURED_NAV CERTIFIED_CONTIGUOUS_NAV_PANEL COMMON_WEEKLY_ADJUSTED_BENCHMARKS HOLDINGS_EX_CASH ETF_LOOKTHROUGH CURRENT_WEIGHT_MARKET_PROXY HISTORICAL_PROXY CURRENT_WEIGHT_EVT_PROXY CAPTURED_POLICY_SCREEN APPROVED_ACTIVE_RISK_FULL MC_OPT_13W_CURRENT_VINTAGE_LOSS LEGACY_ONLY LEGACY_MISMATCH".split())
+    qualities=set("ANCHOR_RECONCILED RECOMPUTED_RESEARCH RECEIPTED_PROXY REPORT_BOUND_RESEARCH REPLAYED_PROXY LEGACY_ONLY".split())
+    out={"contract":v["contract"],"provider_permission":False,"execution_permission":False,"eligible_count":n}
+    for key,focus in (("legacy_details","legacy_focus"),("review_details","review_focus")):
+        rows=v.get(key)
+        if not isinstance(rows,list) or len(rows)!=len(review[focus]):return None
+        clean=[]
+        for r,id in zip(rows,review[focus]):
+            if not isinstance(r,dict) or r.get("id")!=id or r.get("basis") not in bases or r.get("quality") not in qualities:return None
+            value=r.get("value");unit=r.get("unit");weeks=r.get("sample_weeks")
+            if type(value) not in (int,float) or not math.isfinite(value) or unit not in ("","%","pp","TWD"):return None
+            if weeks is not None and (type(weeks) is not int or not 1<=weeks<=5200):return None
+            if key=="review_details" and r["quality"]=="LEGACY_ONLY":return None
+            clean.append({"id":id,"value":value,"unit":unit,"basis":r["basis"],"quality":r["quality"],"sample_weeks":weeks})
+        out[key]=clean
+    return out
+
+DETAIL_BUDGET=16000
+def split_health(health):
+    """Full sanitized detail + existing compact summary, in ONE immutable row."""
+    full=json.loads(json.dumps(health,allow_nan=False))
+    selection=full.pop("cro_selection_preview",None)
+    if selection is None or "cross_module_preview_error" in full or "cro_review_preview_error" in full:
+        return budget_health(full),None
+    detail={"version":"CRO_RESEARCH_DETAIL_V1918","nav_date":full["nav_date"],"health":full,"selection":selection}
+    if health_bytes(detail)>DETAIL_BUDGET:raise ValueError("DETAIL_BUDGET_EXCEEDED")
+    return budget_health(full),detail
+
 def health_payload(ctx,gate):
     nav=ctx.get("nav_date")
     if not isinstance(nav,str) or date.fromisoformat(nav).isoformat()!=nav:raise ValueError("NAV")
@@ -123,6 +157,12 @@ def health_payload(ctx,gate):
         if safe_review is not None and "cross_module_preview" in out:out["cro_review_preview"]=safe_review
         else:out["cro_review_preview_error"]="PREVIEW_BLOCKED"
     if ctx.get("cro_review_preview_error")=="PREVIEW_BLOCKED":out["cro_review_preview_error"]="PREVIEW_BLOCKED"
+    sel=ctx.get("cro_selection_preview")
+    if sel is not None:
+        safe=sanitize_selection(sel,out.get("cro_review_preview"))
+        if safe is not None:out["cro_selection_preview"]=safe
+        else:out["cro_selection_preview_error"]="PREVIEW_BLOCKED"
+    if ctx.get("cro_selection_preview_error")=="PREVIEW_BLOCKED":out["cro_selection_preview_error"]="PREVIEW_BLOCKED"
     return out
 
 # PostgreSQL constrains octet_length(health::text) <= 4096. All sanitized
@@ -170,7 +210,7 @@ def main(lane):
     client=create_client(os.environ["SUPABASE_URL"],os.environ["SUPABASE_SERVICE_ROLE_KEY"])
     identity={"owner_id":owner,"lane":lane,"run_id":run,"run_attempt":attempt}
     # Verify migration and avoid executing an already-receipted attempt.
-    q=client.table(TABLE).select("run_id")
+    q=client.table(TABLE).select("run_id,research_detail_v191" if mode=="DRY_RUN" else "run_id")
     for key,value in identity.items():q=q.eq(key,value)
     existing=q.limit(1).execute().data
     if not isinstance(existing,list) or existing:raise RuntimeError("RECEIPT_PREFLIGHT")
@@ -187,10 +227,16 @@ def main(lane):
                 health=health_payload({**raw,"verified_contiguous_weeks":raw["verified_weeks"]},raw["gate"])
             except Exception:
                 health={}
-        health=budget_health(health)
+        if mode=="DRY_RUN":
+            health,detail=split_health(health)
+        else:
+            detail=None
+            health=budget_health(health)
         row={**identity,"mode":mode,"started_at":started.isoformat(),"finished_at":datetime.now(timezone.utc).isoformat(),"status":status,"reason":reason,"health":health}
+        if detail is not None:row["research_detail_v191"]=detail
         saved=client.table(TABLE).insert(row).execute().data
         if not isinstance(saved,list) or len(saved)!=1 or any(saved[0].get(k)!=v for k,v in identity.items()):raise RuntimeError("RECEIPT_UNCONFIRMED")
+        if detail is not None and saved[0].get("research_detail_v191")!=detail:raise RuntimeError("DETAIL_UNCONFIRMED")
         print("RESEARCH_TELEMETRY_RECORDED",lane,mode,status,reason)
         return 1 if p.returncode or status in ("FAILED","BLOCKED") else 0
 
