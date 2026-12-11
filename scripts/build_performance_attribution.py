@@ -867,30 +867,37 @@ def readback_chunks(client,row_id,report_id,parts,detail):
         actual.append(body)
     verify_report_readback({"financial_econometrics":detail},'{"financial_econometrics":'+''.join(actual)+'}')
 
-def read_prior_econometrics(client,row,row_id):
+def read_prior_econometrics(client,row,row_id,*,strict=False):
     """Read only the current authenticated private manifest; never cache in Actions."""
+    def unavailable(reason):
+        if strict:raise ValueError(reason)
+        return None
     try:
         parent=row.get("performance_attribution")
-        if not isinstance(parent,dict) or parent.get("engine_version")!=ENGINE_VERSION:return None
+        if not isinstance(parent,dict) or parent.get("engine_version")!=ENGINE_VERSION:return unavailable("OPS_READ_ENGINE_MISMATCH")
         manifest=parent.get("financial_econometrics")
-        if not isinstance(manifest,dict) or manifest.get("detail_format")!="CHUNKED_JSON_V1" or manifest.get("research_only") is not True:return None
+        if not isinstance(manifest,dict) or manifest.get("detail_format")!="CHUNKED_JSON_V1" or manifest.get("research_only") is not True:return unavailable("OPS_READ_MANIFEST_INVALID")
         n=manifest.get("part_count");size=manifest.get("detail_bytes")
-        if type(n) is not int or not 1<=n<=MAX_CHUNKS or type(size) is not int or not 1<=size<=MAX_DETAIL_BYTES:return None
+        if type(n) is not int or not 1<=n<=MAX_CHUNKS or type(size) is not int or not 1<=size<=MAX_DETAIL_BYTES:return unavailable("OPS_READ_MANIFEST_INVALID")
         rid=str(uuid.UUID(manifest["report_id"]))
         parts=[]
         total=0
         digest=hashlib.sha256()
         for i in range(n):
             body=client.rpc("verify_econometrics_chunk_v133",{"p_row_id":row_id,"p_report_id":rid,"p_part_no":i}).execute().data
-            if not isinstance(body,str):return None
+            if not isinstance(body,str):return unavailable("OPS_READ_CHUNK_MISSING")
             data=body.encode("utf-8");total+=len(data)
-            if total>size or total>MAX_DETAIL_BYTES:return None
+            if total>size or total>MAX_DETAIL_BYTES:return unavailable("OPS_READ_SIZE_MISMATCH")
             digest.update(data);parts.append(body)
-        if total!=size or digest.hexdigest()!=manifest.get("detail_sha256"):return None
+        if total!=size:return unavailable("OPS_READ_SIZE_MISMATCH")
+        if digest.hexdigest()!=manifest.get("detail_sha256"):return unavailable("OPS_READ_HASH_MISMATCH")
         detail=json.loads("".join(parts))
-        if not isinstance(detail,dict) or detail.get("version")!=manifest.get("version") or detail.get("status")!="RESEARCH_ONLY":return None
+        if not isinstance(detail,dict) or detail.get("version")!=manifest.get("version") or detail.get("status")!="RESEARCH_ONLY":return unavailable("OPS_READ_DETAIL_INVALID")
         return detail
-    except Exception:
+    except Exception as exc:
+        if strict:
+            if type(exc) is ValueError and str(exc) in {"OPS_READ_ENGINE_MISMATCH","OPS_READ_MANIFEST_INVALID","OPS_READ_CHUNK_MISSING","OPS_READ_SIZE_MISMATCH","OPS_READ_HASH_MISMATCH","OPS_READ_DETAIL_INVALID"}:raise
+            raise ValueError("OPS_READ_RPC_OR_DECODE_FAILED") from None
         print("ECON_INCREMENTAL_PRIOR_UNAVAILABLE",flush=True)
         return None
 
@@ -919,7 +926,7 @@ def main():
     if reuse:
         with publish_stage("OPS_REUSE_VERIFIED_ECON"):
             try:
-                detail=read_prior_econometrics(client,row,int(q.PORTFOLIO_ROW_ID))
+                detail=read_prior_econometrics(client,row,int(q.PORTFOLIO_ROW_ID),strict=True)
                 report=reuse_report(row,detail,ENGINE_VERSION,refresh_reason)
                 report["generated_at"]=base_stamp(report)
                 from econometrics_report import validate_report
