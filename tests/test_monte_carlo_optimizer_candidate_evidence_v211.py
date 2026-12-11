@@ -52,6 +52,9 @@ class CandidateEvidenceTests(unittest.TestCase):
             self.assertEqual(len(report["rows"]),9)
             self.assertFalse(report["execution_permission"])
             self.assertEqual(report["promotion"],"BLOCKED")
+            self.assertEqual(report["comparison_v212"]["status"],"DESCRIPTIVE_ONLY")
+            self.assertEqual(len(report["comparison_v212"]["rows"]),9)
+            self.assertEqual(report["comparison_v212"]["promotion"],"BLOCKED")
             for row in report["rows"]:
                 self.assertAlmostEqual(sum(row["weights"]),1.,places=10)
                 self.assertLessEqual(row["turnover_oneway"],.10+1e-9)
@@ -71,5 +74,51 @@ class CandidateEvidenceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"CANDIDATE_REPLAY_MISMATCH"):c.verify(parent,{},parent["nav_as_of"],selected=(panel,inputs))
             o[c.KEY]=report
             with self.assertRaisesRegex(ValueError,"CANDIDATE_SOURCE_UNAVAILABLE"):c.verify(parent,{},"2026-12-12",selected=(panel,inputs))
+
+class CandidateComparisonTests(unittest.TestCase):
+    def rows(self):
+        from mc_optimizer_turnover_v210 import NAMES,PENALTIES
+        ids=["CURRENT"]+[name+":"+str(p) for name in NAMES for p in PENALTIES]
+        rows=[]
+        for i,key in enumerate(ids):
+            # Base and exact duplicates remain nondominated, a second point trades
+            # turnover for lower tail loss, and a third is strictly dominated.
+            median,es,turn,vol=(.03,.12,0.,.2) if i in (0,4,5,6,7,8) else (
+                (.04,.09,.05,.18) if i==1 else ((.02,.13,.06,.23) if i==2 else (.04,.09,.05,.18)))
+            risk={m:{"median_return":median,"var95_loss":es-.02,"es95_loss":es,
+                     "loss_probability":.3,"p95_max_drawdown":.15} for m in c.MODELS}
+            rows.append({"id":key,"annualized_volatility":vol,"turnover_oneway":turn,
+                         "fee_fraction":.005*turn,"risk":risk})
+        return rows
+
+    def test_frontiers_deltas_and_ties(self):
+        from mc_optimizer_candidate_comparison_v212 import build,frontier
+        rows=self.rows();out=build(rows)
+        self.assertEqual(out["promotion"],"BLOCKED")
+        self.assertFalse(out["execution_permission"])
+        self.assertEqual(len(out["rows"]),9)
+        self.assertNotIn(rows[2]["id"],out["frontiers"]["ALL_MODELS"])
+        self.assertIn(rows[0]["id"],out["frontiers"]["ALL_MODELS"])
+        self.assertIn(rows[1]["id"],out["frontiers"]["ALL_MODELS"])
+        self.assertIn(rows[3]["id"],out["frontiers"]["ALL_MODELS"])
+        self.assertEqual(out["rows"][1]["es95_improved_model_count"],3)
+        self.assertAlmostEqual(out["rows"][1]["models"][c.MODELS[0]]["delta_vs_current"]["median_return"],.01)
+        self.assertAlmostEqual(out["rows"][1]["models"][c.MODELS[0]]["delta_vs_current"]["es95_loss"],-.03)
+        self.assertEqual(frontier({"A":[1,2],"B":[1,2],"C":[1,3]}),{"A":[],"B":[],"C":["A","B"]})
+
+    def test_model_disagreement_and_invalid_data(self):
+        from mc_optimizer_candidate_comparison_v212 import build
+        rows=self.rows()
+        rows[1]["risk"][c.MODELS[-1]]["es95_loss"]=.2
+        rows[1]["risk"][c.MODELS[-1]]["median_return"]=-.04
+        out=build(rows)["rows"][1]
+        self.assertEqual(out["es95_improved_model_count"],2)
+        self.assertEqual(out["worst_es_models"],[c.MODELS[-1]])
+        self.assertEqual(out["lowest_median_models"],[c.MODELS[-1]])
+        self.assertAlmostEqual(out["worst_es95_loss"],.2)
+        self.assertAlmostEqual(out["lowest_median_return"],-.04)
+        rows[1]["risk"][c.MODELS[-1]]["median_return"]=float("nan")
+        with self.assertRaises(ValueError):build(rows)
+        with self.assertRaises(ValueError):build(rows[:-1])
 
 if __name__=="__main__":unittest.main()
