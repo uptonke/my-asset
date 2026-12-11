@@ -1,10 +1,18 @@
 // AGENT 1.9.0a: offline evidence foundation. No inference, execution or promotion.
-export const VERSION='AGENT_EVIDENCE_V190A';
+export const VERSION='AGENT_EVIDENCE_V190BD';
 export const MODULES=Object.freeze(['PORT','HOLD','MON','LEDG','PERF','ATTR','RISK','RCTL','MKT','ECON','OPT','AGENT','ALOC','AUDT']);
 // A metric has one canonical owner. Shared inputs do not imply full module coverage.
 // Only metrics explicitly present in the existing CRO registry are adapted in this slice.
 const metric=(module,unit,min=-Infinity,max=Infinity)=>Object.freeze({module,unit,min,max});
 export const METRICS=Object.freeze({
+ PORT_NAV:metric('PORT','TWD',0), PORT_CASH:metric('PORT','TWD',0),
+ HOLD_COUNT:metric('HOLD','',0), HOLD_MAX_WEIGHT:metric('HOLD','%',0,100),
+ MON_POLICY_DISTANCE:metric('MON','%',0,100),
+ LEDG_NET_EXTERNAL:metric('LEDG','TWD'), LEDG_TRADE_COUNT:metric('LEDG','',0),
+ ATTR_NAV_CHANGE:metric('ATTR','TWD'), ATTR_ACTUAL_PNL:metric('ATTR','TWD'),
+ ATTR_UNEXPLAINED:metric('ATTR','TWD'), ATTR_BF_ALLOC:metric('ATTR','pp'),
+ ATTR_BF_SELECT:metric('ATTR','pp'), ATTR_BF_INTERACTION:metric('ATTR','pp'),
+ RISK_APPROVED_TE:metric('RISK','%',0), RISK_APPROVED_IR:metric('RISK',''),
  RET_DIETZ:metric('PERF','%',-100), RET_MWR:metric('PERF','%',-100),
  EFF_SHARPE:metric('PERF',''), EFF_PSR:metric('PERF','%',0,100),
  EFF_VOL:metric('RISK','%',0), EFF_SORTINO:metric('PERF',''),
@@ -21,7 +29,7 @@ export const METRICS=Object.freeze({
 const own=(x,k)=>Object.prototype.hasOwnProperty.call(x,k);
 const day=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
 const instant=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(s)&&day(s.slice(0,10))&&Number.isFinite(Date.parse(s))&&Number(s.slice(11,13))<24&&Number(s.slice(14,16))<60&&Number(s.slice(17,19))<60;
-const countIds=new Set(['REB_TRIM','REB_ADD','REB_BLOCK']);
+const countIds=new Set(['REB_TRIM','REB_ADD','REB_BLOCK','HOLD_COUNT','LEDG_TRADE_COUNT']);
 function provenanceReason(p,anchor,now){
  if(!p||!day(p.as_of)||!instant(p.generated_at))return 'SOURCE_DATE_UNAVAILABLE';
  if(p.as_of!==anchor)return 'ANCHOR_MISMATCH';
