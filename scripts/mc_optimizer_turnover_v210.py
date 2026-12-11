@@ -130,7 +130,7 @@ def build(dates,r,w,lanes):
 
 def history_diagnostic(audit):
     """Expose existing exact overlap and suffix diagnostics; never stitch or impute."""
-    out={"version":"MC OPT 2.0.10a","status":"DESCRIPTIVE_ONLY","selected":audit.get("selected"),
+    out={"version":"MC OPT 2.0.10a.1–a.2","status":"DESCRIPTIVE_ONLY","selected":audit.get("selected"),
          "extended_status":audit.get("extended_status"),"extended_reason":audit.get("extended_reason"),
          "selection_rule":audit.get("selection_rule"),"lanes":[]}
     for name in ("canonical","extended"):
@@ -141,10 +141,10 @@ def history_diagnostic(audit):
             "limiting_assets":lane["limiting_assets"],"weeks_to_104_training":max(0,104-n),
             "weeks_to_104_plus_26_test":max(0,130-n),
             "assets":[{k:a.get(k) for k in ("asset_id","weight","valid_weeks","latest_contiguous_weeks","first_valid_return",
-                        "last_valid_return","first_blocking_date_backwards","source_quality","source_reason","classification")}
+                        "last_valid_return","first_blocking_date_backwards","source_quality","source_reason","classification","gap_endpoint_evidence")}
                       for a in lane["assets"]]})
     overlap=audit.get("overlap") or {}
     out["overlap"]={k:overlap.get(k) for k in ("paired_valid_returns","changed_pairs","availability_changes","minimum_paired_per_asset")}
-    out["conflicts"]=[{k:a.get(k) for k in ("asset_id","status","changed_pairs","canonical_only","extended_only","max_abs_difference_bp","max_difference_date","conflict_classifications")}
+    out["conflicts"]=[{k:a.get(k) for k in ("asset_id","status","changed_pairs","canonical_only","extended_only","max_abs_difference_bp","max_difference_date","conflict_classifications","precision_classifications","max_conflict_reconciliation")}
                       for a in overlap.get("asset_details",[]) if a.get("status")!="MATCHED"]
     return out
