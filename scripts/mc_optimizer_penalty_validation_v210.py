@@ -39,17 +39,26 @@ def select_penalty(dates,r,w,train,origin,name):
     """
     start=origin-INNER
     if start<train:raise ValueError("INSUFFICIENT_INNER_HISTORY")
-    scores=[]
+    scores=[];inner_returns={}
     for p in PENALTIES:
         # Slice before passing to replay: outer realized returns never enter.
         rows,failure=replay(dates[:origin],r[:origin],w,train,start,name,p)
         if failure or len(rows)!=INNER:raise InnerCandidateFailure(p,len(rows),failure)
         z=np.log1p([x["net_return"] for x in rows])
+        inner_returns[p]=z
         score=float(52*(z.mean()-RISK_AVERSION/2*z.var(ddof=1)))
         if not np.isfinite(score):raise ValueError("INVALID_INNER_SCORE")
         scores.append({"penalty":p,"utility":score})
     selected=max(scores,key=lambda x:(x["utility"],-x["penalty"]))["penalty"]
-    return selected,{"inner_start":dates[start],"inner_end":dates[origin-1],"scores":scores,"selected":selected}
+    # Conditional sensitivity of the inner scores, not refitted paths.
+    loo=[]
+    for j in range(0,INNER,wf.REBALANCE):
+        utility={}
+        for p,z in inner_returns.items():
+            a=np.r_[z[:j],z[j+wf.REBALANCE:]]
+            utility[p]=float(52*(a.mean()-RISK_AVERSION/2*a.var(ddof=1)))
+        loo.append(max(PENALTIES,key=lambda p:(utility[p],-p)))
+    return selected,{"inner_start":dates[start],"inner_end":dates[origin-1],"scores":scores,"selected":selected,"leave_block_out":loo}
 
 def outer_replay(dates,r,w,train,start,name):
     pre=wf.full_weights(w);nav=1.;rows=[];selections=[];failure=None
@@ -109,4 +118,13 @@ def nested(dates,r,w,train):
         out["rows"].append({"strategy":name,"adaptive":metrics(a),"zero_penalty":metrics(b),"failure":f,"baseline_failure":g,
             "selections":[x for x in receipts if x["outer_date"] in ds],
             "intervals":[paired_interval([x["net_return"] for x in a[:n]],[x["net_return"] for x in b[:n]],k) for k in BLOCKS]})
+    from mc_optimizer_penalty_robustness_v210 import matched,stability
+    try:
+        out["matched_v210b4"]=matched(dates,r,w,train,start,runs)
+    except Exception:
+        out["matched_v210b4"]={"version":"MC OPT 2.0.10b.4","status":"BLOCKED","reason":"MATCHED_VALIDATION_FAILED"}
+    try:
+        out["stability_v210b5"]=stability(runs,list(dates),r,start,n)
+    except Exception:
+        out["stability_v210b5"]={"version":"MC OPT 2.0.10b.5","status":"BLOCKED","reason":"STABILITY_VALIDATION_FAILED"}
     return out
