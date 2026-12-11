@@ -511,7 +511,7 @@ def build(row,market=None,factor_data=None,research_prices=None):
     previous=row.get("performance_attribution") or {}
     previous_fp=(previous.get("production_diagnostics") or {}).get("source_fingerprint")
     scope={"benchmark":(total_return if gate.get("basis")=="distribution_adjusted_comparison" else historical_brinson).get("benchmark"),"basis":gate.get("basis")}
-    production={"source_fingerprint":fingerprint}
+    production={"source_fingerprint":fingerprint,"open_gap_recovery":{"canonical":{t:m["open_gap_recovery"] for t,m in market["assets"].items() if m.get("open_gap_recovery")},"extended":{}}}
     from performance_cutoff_audit import cutoff_audit
     from performance_cutoff_governance import cutoff_attribution, persistent_source_guard, legacy_residual_diagnostics
     try:
@@ -566,6 +566,7 @@ def build(row,market=None,factor_data=None,research_prices=None):
                 from econometrics_historical_research import EXTENDED_WEEKS
                 extended_earliest=min(earliest_trade,max(nav)-pd.Timedelta(weeks=EXTENDED_WEEKS,days=8))
                 extended_market=load_market(categories,extended_earliest)
+                production["open_gap_recovery"]["extended"]={t:m["open_gap_recovery"] for t,m in extended_market["assets"].items() if m.get("open_gap_recovery")}
                 extended_adjusted,_,extended_quarantine=reconcile_transactions(tx,categories,extended_market,close)
                 extended_market["quarantined"]=extended_quarantine
                 extended_bmarket,_=shared_adjusted_market(extended_earliest,short_earliest=research_earliest)
