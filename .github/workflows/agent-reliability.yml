@@ -36,6 +36,8 @@ jobs:
       - run: node tests/test_cro_policy_candidate_v1869.mjs
       - run: node tests/test_cro_research_preview_v18612.mjs
       - run: pip install numpy==2.2.6 pandas==2.3.2 scipy==1.13.1
+      - run: node --check assets/js/mc-opt-browser-v216.mjs
+      - run: python -m unittest discover -s tests -p test_monte_carlo_optimizer_candidate_evidence_v211.py
       - run: python -m unittest discover -s tests -p test_cro_policy_mc_binding_v1869.py
       - run: python -m unittest discover -s tests -p test_cro_governed_evidence_v18610.py
       - run: python -m unittest discover -s tests -p test_agent_cro_receipts_v183.py
