@@ -86,6 +86,8 @@ def build(parent,panel,o,dates,r,w,holdings,assets,ex):
         "source":binding,"training_weeks":n,"assets":ids,"tickers":[h["ticker"] for h in holdings],
         "cash_index":len(ids),"horizon_weeks":13,"simulation_count":20000,"seed":42,"shrinkage":.2,"student_df":5,
         "cost_per_side":opt.COST,"turnover_cap_oneway":opt.CAP,"jump_policy":jump,"rows":rows}
+    from mc_optimizer_candidate_comparison_v212 import build as compare_candidates
+    out["comparison_v212"]=compare_candidates(rows)
     out["result_sha256"]=digest(out)
     return out
 
