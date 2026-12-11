@@ -1,5 +1,7 @@
 """MC OPT 2.1.1: private current-allocation comparison; never a trading signal."""
 import math
+import hashlib
+import json
 import numpy as np
 import monte_carlo_research as mc
 import mc_optimizer_research as opt
@@ -13,7 +15,7 @@ MODELS=("NORMAL_SHRINK","STUDENT_T_SHRINK","JUMP_STRESS")
 KEY="candidate_evidence_v211"
 CRO_KEY="MC_ALLOC_PENALTY_SHADOW"
 
-def shared_paths(dates,r,w,targets,fees,jump_specs,*,n_sims=20000,horizon=13,seed=42):
+def shared_paths(dates,r,w,targets,fees,jump_specs,*,n_sims=20000,horizon=13,seed=42,witness=None):
     """Same asset shocks for every target, including zero-weight assets.
     Constant-weight hypothetical portfolios; initial fee only, no recurring costs.
     """
@@ -34,6 +36,8 @@ def shared_paths(dates,r,w,targets,fees,jump_specs,*,n_sims=20000,horizon=13,see
         rng=np.random.default_rng(seed)
         wealth=np.broadcast_to(1-fees,(n_sims,len(targets))).copy()
         peak=np.ones_like(wealth);dd=1-wealth
+        indices=np.linspace(0,n_sims-1,8,dtype=int) if witness is not None else None
+        steps=[]
         for _ in range(horizon):
             shock=rng.normal(size=(n_sims,len(w)))@l.T
             if name=="STUDENT_T_SHRINK":
@@ -42,10 +46,14 @@ def shared_paths(dates,r,w,targets,fees,jump_specs,*,n_sims=20000,horizon=13,see
                 k=rng.poisson(lam,size=(n_sims,len(w)))
                 shock+=k*mean+np.sqrt(k)*std*rng.normal(size=k.shape)-lam*mean
             with np.errstate(over="raise",invalid="raise"):
-                wealth*=targets[:,-1]+np.exp(mu+shock)@targets[:,:-1].T
+                gross=np.exp(mu+shock)
+                wealth*=targets[:,-1]+gross@targets[:,:-1].T
+                if witness is not None:steps.append(gross[indices].tolist())
             if not np.isfinite(wealth).all() or np.any(wealth<=0):
                 raise ValueError("INVALID_WEALTH")
             peak=np.maximum(peak,wealth);dd=np.maximum(dd,1-wealth/peak)
+        if witness is not None:
+            witness[name]={"indices":indices.tolist(),"gross":steps,"terminal":(wealth[indices]-1).tolist(),"drawdown":dd[indices].tolist()}
         for i in range(len(targets)):
             m=mc.risk_metrics(wealth[:,i]-1,dd[:,i]);t=m["tail"]["0.95"]
             result[i][name]={"var95_loss":t["var_loss"],"es95_loss":t["es_loss"],
@@ -76,7 +84,8 @@ def build(parent,panel,o,dates,r,w,holdings,assets,ex):
                 "fee_fraction":fee,"turnover_oneway":turn,"cap_adjusted":clip})
     spec=[legacy_policy(h["ticker"],h["bucket"]) for h in holdings]
     jump=[[a,math.log1p(b),c/(1+b)] for a,b,c in spec]
-    risk=shared_paths(dates,r,w,[v["weights"] for v in rows],[v["fee_fraction"] for v in rows],jump)
+    witness={}
+    risk=shared_paths(dates,r,w,[v["weights"] for v in rows],[v["fee_fraction"] for v in rows],jump,witness=witness)
     cov=mc.covariance(r,.2)
     for row,m in zip(rows,risk):
         target=np.asarray(row["weights"][:-1])
@@ -92,6 +101,10 @@ def build(parent,panel,o,dates,r,w,holdings,assets,ex):
     out["comparison_v212"]=compare_candidates(rows)
     from mc_optimizer_candidate_diagnostics_v214b import build as candidate_diagnostics
     out["diagnostics_v214b"]=candidate_diagnostics(rows,raw_targets,r,pre)
+    witness_text=json.dumps({"version":"MC_OPT_BROWSER_WITNESS_V216","source":binding,"assets":ids,
+        "candidate_ids":[v["id"] for v in rows],"covariance":cov.tolist(),"models":witness},
+        sort_keys=True,allow_nan=False,separators=(",",":"))
+    out["browser_witness_v216"]={"payload":witness_text,"sha256":hashlib.sha256(witness_text.encode("utf-8")).hexdigest()}
     out["result_sha256"]=digest(out)
     return out
 
