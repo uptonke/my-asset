@@ -77,19 +77,30 @@ def health_payload(ctx,gate):
     if isinstance(candidates,dict):out["policy_mc_candidates"]=sanitize_policy_mc_candidates(candidates)
     modules=("PORT","HOLD","MON","LEDG","PERF","ATTR","RISK","RCTL","MKT","ECON","OPT","AGENT","ALOC","AUDT")
     preview=ctx.get("cross_module_preview")
-    if isinstance(preview,list):
+    # The child emits a list; the first sanitizer stores a canonical map.
+    # Revalidate the map on readback rather than silently dropping it.
+    if isinstance(preview,dict):
+        preview=[{**v,"module":k} if isinstance(v,dict) and "module" not in v else None for k,v in preview.items()]
+    if preview is not None:
         safe={}
-        for item in preview:
-            if not isinstance(item,dict):continue
+        invalid=not isinstance(preview,list) or len(preview)!=len(modules)
+        for item in preview if isinstance(preview,list) else []:
+            if not isinstance(item,dict):
+                invalid=True
+                continue
             module=item.get("module");status=item.get("status")
             fields=("registered","candidates","blocked","unavailable")
             counts=[item.get(k) for k in fields]
             if (module not in modules or module in safe or status not in ("ADAPTER_PENDING","CANDIDATE_ONLY","NO_CANDIDATE")
-                or not all(type(n) is int and 0<=n<=200 for n in counts) or counts[0]!=sum(counts[1:])):continue
+                or not all(type(n) is int and 0<=n<=200 for n in counts) or counts[0]!=sum(counts[1:])):
+                invalid=True
+                continue
             expected="ADAPTER_PENDING" if not counts[0] else "CANDIDATE_ONLY" if counts[1] else "NO_CANDIDATE"
-            if status!=expected:continue
+            if status!=expected:
+                invalid=True
+                continue
             safe[module]={"status":status,**dict(zip(fields,counts))}
-        if set(safe)==set(modules):out["cross_module_preview"]=safe
+        if not invalid and set(safe)==set(modules):out["cross_module_preview"]=safe
         else:out["cross_module_preview_error"]="PREVIEW_BLOCKED"
     if ctx.get("cross_module_preview_error")=="PREVIEW_BLOCKED":out["cross_module_preview_error"]="PREVIEW_BLOCKED"
     return out
