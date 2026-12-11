@@ -122,4 +122,28 @@ class EvidenceSources(unittest.TestCase):
         self.assertEqual(bounded["cross_module_preview"],full["cross_module_preview"])
         invalid={**comparison,"review_focus":["FAKE"],"focus_count":1}
         self.assertEqual(health_payload({**ctx,"cro_review_preview":invalid},"ELIGIBLE")["cro_review_preview_error"],"PREVIEW_BLOCKED")
+    def test_detail_split_and_numeric_focus(self):
+        import json
+        from agent_research_telemetry_v1861 import split_health,health_bytes
+        self.server["rows"]=[["EFF_SHARPE","EFFICIENCY","Sharpe",.5,""]]
+        self.server["rule_focus_ids"]=["EFF_SHARPE"]
+        comparison={};selection={}
+        coverage=preview_coverage(self.row,self.anchor,self.date,self.now,self.server,self.payload,comparison_out=comparison,selection_out=selection)
+        ctx={"nav_date":self.date,"verified_contiguous_weeks":1,"cross_module_preview":coverage,"cro_review_preview":comparison,"cro_selection_preview":selection}
+        sha="b"*64
+        ctx["policy_mc_candidates"]={k:{"status":"CANDIDATE_PASS","reason":"MC_CURRENT_VINTAGE_PROXY","input_sha256":sha,"result_sha256":sha,"sample_weeks":69} for k in ("MONTE_CARLO","MC_PARITY","JUMP_STRESS","MC_REDUCER","JUMP_PARITY")}
+        ctx["source_diagnostics"]={k:["PORTFOLIO_SOURCE_HASH_MISMATCH"]*12 for k in ("XRAY","TAIL","EVT","CRISIS","REBALANCE","ETF_LOOKTHROUGH","JUMP_STRESS","COMMON_WEEKLY_ALPHA","RETURN","EFFICIENCY")}
+        full=health_payload(ctx,"ELIGIBLE")
+        raw=json.loads(json.dumps(full))
+        restored=health_payload({**raw,"verified_contiguous_weeks":raw["verified_weeks"]},raw["gate"])
+        self.assertEqual(restored["cro_selection_preview"],selection)
+        summary,detail=split_health(restored)
+        self.assertLessEqual(health_bytes(summary),4000)
+        self.assertLessEqual(health_bytes(detail),16000)
+        self.assertEqual(detail["selection"]["legacy_details"][0]["value"],.5)
+        self.assertEqual(detail["health"]["policy_mc_candidates"],full["policy_mc_candidates"])
+        self.assertEqual(detail["health"]["source_diagnostics"],full["source_diagnostics"])
+        self.assertNotIn("cro_selection_preview",summary)
+        invalid={**selection,"provider_permission":True}
+        self.assertEqual(health_payload({**ctx,"cro_selection_preview":invalid},"ELIGIBLE")["cro_selection_preview_error"],"PREVIEW_BLOCKED")
 if __name__=="__main__":unittest.main()

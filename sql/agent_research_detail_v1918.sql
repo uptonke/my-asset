@@ -13,10 +13,13 @@ alter table public.agent_research_telemetry_v1861
  and octet_length(research_detail_v191::text)<=16384
  and coalesce(research_detail_v191->>'version'='CRO_RESEARCH_DETAIL_V1918',false)
  and coalesce(research_detail_v191->>'nav_date'=health->>'nav_date',false)
- and jsonb_typeof(research_detail_v191->'health')='object'
+ and coalesce(jsonb_typeof(research_detail_v191->'health')='object',false)
  and coalesce(research_detail_v191->'health'->>'nav_date'=health->>'nav_date',false)
  and research_detail_v191->'health' ? 'cross_module_preview'
  and research_detail_v191->'health' ? 'cro_review_preview'
+ and coalesce(research_detail_v191->'selection'->>'contract'='CRO_REVIEW_SELECTION_V191',false)
+ and coalesce(research_detail_v191->'selection'->'provider_permission'='false'::jsonb,false)
+ and coalesce(research_detail_v191->'selection'->'execution_permission'='false'::jsonb,false)
  ));
 commit;
 notify pgrst,'reload schema';

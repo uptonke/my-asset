@@ -39,6 +39,9 @@ def build_inputs(row,anchor,nav_date,now,server,payload,*,research=None):
             hist=panel_source.get("history") or []
             if hist:
                 p.update(sample_start=hist[0]["date"],sample_end=hist[-1]["date"],sample_weeks=len(hist)-1)
+        if version in ("MC_OPT_PENALTY_REPLAY","MC_OPT_13W_STUDENT_T_LOSS","MC_OPT_13W_STUDENT_T_RETURN"):
+            weeks=(source.get("verification") or {}).get("sample_weeks")
+            if type(weeks) is int and 1<=weeks<=5200:p["sample_weeks"]=weeks
         registry[id]={"id":id,"value":value,"unit":unit};provenance[id]=p
     def cro(ids,source,stamp,version):
         for id,unit in ids:

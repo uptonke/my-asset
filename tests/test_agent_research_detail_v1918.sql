@@ -1,0 +1,40 @@
+\set ON_ERROR_STOP on
+create role anon nologin;
+create role authenticated nologin;
+create role service_role nologin;
+create schema auth;
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+grant usage on schema auth to authenticated;
+\ir ../sql/agent_research_telemetry_v1861.sql
+-- Preexisting receipt remains valid and untouched.
+insert into public.agent_research_telemetry_v1861(owner_id,lane,mode,run_id,run_attempt,started_at,finished_at,status,reason,health)
+ values('11111111-1111-4111-8111-111111111111','SHADOW','DRY_RUN','1',1,now(),now(),'PASS','SHADOW_DRY_RUN_PASS','{"nav_date":"2026-12-05"}');
+\ir ../sql/agent_research_detail_v1918.sql
+\ir ../sql/agent_research_detail_v1918.sql
+do $$ begin
+ if not exists(select 1 from public.agent_research_telemetry_v1861 where run_id='1' and research_detail_v191 is null) then raise exception 'historical receipt changed';end if;
+ if has_table_privilege('authenticated','public.agent_research_telemetry_v1861','insert') or has_table_privilege('anon','public.agent_research_telemetry_v1861','select') or has_table_privilege('service_role','public.agent_research_telemetry_v1861','update') then raise exception 'permissions changed';end if;
+end $$;
+insert into public.agent_research_telemetry_v1861(owner_id,lane,mode,run_id,run_attempt,started_at,finished_at,status,reason,health,research_detail_v191)
+ values('11111111-1111-4111-8111-111111111111','SHADOW','DRY_RUN','2',1,now(),now(),'PASS','SHADOW_DRY_RUN_PASS','{"nav_date":"2026-12-05"}',
+ '{"version":"CRO_RESEARCH_DETAIL_V1918","nav_date":"2026-12-05","health":{"nav_date":"2026-12-05","cross_module_preview":{},"cro_review_preview":{}},"selection":{"contract":"CRO_REVIEW_SELECTION_V191","provider_permission":false,"execution_permission":false}}');
+do $$ begin
+ begin
+ update public.agent_research_telemetry_v1861 set research_detail_v191=jsonb_set(research_detail_v191,'{nav_date}','"2026-12-06"') where run_id='2';
+ raise exception 'mismatched anchor accepted';
+ exception when check_violation then null;end;
+ begin
+ update public.agent_research_telemetry_v1861 set research_detail_v191=research_detail_v191||jsonb_build_object('padding',repeat('x',17000)) where run_id='2';
+ raise exception 'oversized detail accepted';
+ exception when check_violation then null;end;
+ begin
+ update public.agent_research_telemetry_v1861 set mode='LIVE' where run_id='2';
+ raise exception 'live detail accepted';
+ exception when check_violation then null;end;
+end $$;
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+do $$ begin if (select count(*) from public.agent_research_telemetry_v1861)<>2 then raise exception 'owner cannot read';end if;end $$;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+do $$ begin if (select count(*) from public.agent_research_telemetry_v1861)<>0 then raise exception 'cross-owner leak';end if;end $$;
+reset role;
