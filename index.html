@@ -9451,6 +9451,31 @@
                     <p v-if="autonomousHealth?.health?.nav_break?.reason==='ANCHOR_CAPTURE_MISSING_OR_UNSUPPORTED'" class="text-xs text-amber-300 mt-2">歷史 NAV 沒有可驗證的原始估值快照；需取得原始紀錄，否則保持缺口並累積新週資料。</p>
                     <p v-if="autonomousHealth" class="text-xs text-gray-300 mt-2">NAV {{ autonomousHealth.health.nav_date }}｜連續核證 {{ autonomousHealth.health.verified_weeks }} 週｜{{ autonomousHealth.mode }}｜{{ croDecisionTime(autonomousHealth.finished_at) }}｜{{ autonomousDiagnosticLabel(autonomousHealth.health.gate) }}</p>
                     <p v-else class="text-xs text-gray-400 mt-2">尚無可讀取的遙測核證摘要；請執行一次新版 Dry Run。</p>
+                    <div id="agent-cross-module-coverage" class="rounded-lg border border-white/10 p-3 mt-2">
+                        <h5 class="text-sm font-semibold text-white">跨模組證據覆蓋率 · AGENT 1.9.0</h5>
+                        <p class="text-xs text-gray-400 mt-1">最近一次私人 Dry Run 的已保存計算摘要；候選不等於正式排序、模型晉級或交易許可。不可用也可能是上游來源或樣本不足。</p>
+                        <template v-if="autonomousTelemetry?.dry?.health?.cross_module_preview && !autonomousTelemetry.dry.health.cross_module_preview_error">
+                            <p class="text-xs text-gray-300 mt-2">NAV {{ autonomousTelemetry.dry.health.nav_date }}｜{{ croDecisionTime(autonomousTelemetry.dry.finished_at) }}｜核證實際 NAV {{ autonomousTelemetry.dry.health.verified_weeks }} 週</p>
+                            <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mt-2">
+                                <div class="agent-kpi"><span>註冊證據</span><strong>{{ Object.values(autonomousTelemetry.dry.health.cross_module_preview).reduce((s,r)=>s+r.registered,0) }}</strong></div>
+                                <div class="agent-kpi"><span>研究候選</span><strong>{{ Object.values(autonomousTelemetry.dry.health.cross_module_preview).reduce((s,r)=>s+r.candidates,0) }}</strong></div>
+                                <div class="agent-kpi"><span>資格阻擋</span><strong>{{ Object.values(autonomousTelemetry.dry.health.cross_module_preview).reduce((s,r)=>s+r.blocked,0) }}</strong></div>
+                                <div class="agent-kpi"><span>不可用</span><strong>{{ Object.values(autonomousTelemetry.dry.health.cross_module_preview).reduce((s,r)=>s+r.unavailable,0) }}</strong></div>
+                            </div>
+                            <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mt-2">
+                                <div v-for="m in ['PORT','HOLD','MON','LEDG','PERF','ATTR','RISK','RCTL','MKT','ECON','OPT','AGENT','ALOC','AUDT']" :key="m" class="agent-kpi">
+                                    <span>{{ m }}</span>
+                                    <template v-if="autonomousTelemetry.dry.health.cross_module_preview[m]">
+                                        <strong>{{ autonomousTelemetry.dry.health.cross_module_preview[m].candidates }} / {{ autonomousTelemetry.dry.health.cross_module_preview[m].registered }}</strong>
+                                        <small>阻擋 {{ autonomousTelemetry.dry.health.cross_module_preview[m].blocked }}｜不可用 {{ autonomousTelemetry.dry.health.cross_module_preview[m].unavailable }}</small>
+                                    </template>
+                                    <small v-else>未核證</small>
+                                </div>
+                            </div>
+                            <p v-if="autonomousTelemetry.dry.health.health_compaction" class="text-xs text-amber-300 mt-2">遙測有精簡：{{ autonomousTelemetry.dry.health.health_compaction }}。省略雜湊時不可將其當作此份報告的雜湊核證。</p>
+                        </template>
+                        <p v-else class="text-xs text-amber-300 mt-2">{{ autonomousTelemetry?.dry?.health?.cross_module_preview_error ? '證據預覽未通過' : '尚無已保存的跨模組證據覆蓋率' }}</p>
+                    </div>
                     <details class="rounded-lg border border-white/10 p-3 mt-2">
                         <summary class="text-sm text-white cursor-pointer">再平衡研究政策｜核准、版本與預覽 · 1.8.6.9d–g</summary>
                         <p class="text-xs text-gray-400 mt-2">僅供研究。核准紀錄獨立保存，撤銷亦新增版本，不覆寫帳本；只適用核准後的 NAV。目標變更、過期或限制不符即阻擋。</p>

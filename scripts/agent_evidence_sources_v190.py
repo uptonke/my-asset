@@ -30,6 +30,15 @@ def build_inputs(row,anchor,nav_date,now,server,payload,*,research=None):
             p={"as_of":nav_date,"generated_at":iso(utc(stamp) if isinstance(stamp,str) else stamp),
                "source_version":version,"source_sha256":digest(source)}
         except (ValueError,TypeError,AttributeError,OverflowError):return
+        if version in ("LEDGER_EXACT_7D_V1","NAV_CHANGE_V476_EXACT_7D","BF_CAPTURED_PRICE_7D"):
+            section=source.get("section") or source
+            interval=section.get("interval") or section
+            p.update(sample_start=interval.get("start"),sample_end=interval.get("end"))
+        if version in ("CRO_SERVER_V183_RECOMPUTED","CRO_COMMON_ALPHA_V183"):
+            panel_source=source.get("panel") or source
+            hist=panel_source.get("history") or []
+            if hist:
+                p.update(sample_start=hist[0]["date"],sample_end=hist[-1]["date"],sample_weeks=len(hist)-1)
         registry[id]={"id":id,"value":value,"unit":unit};provenance[id]=p
     def cro(ids,source,stamp,version):
         for id,unit in ids:

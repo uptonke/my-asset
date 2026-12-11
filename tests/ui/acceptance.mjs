@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import {spawnSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 const require=createRequire(path.join(process.env.UI_DEPS,'package.json'));
 const {chromium}=require('playwright');
@@ -76,6 +77,23 @@ try{
    return route.abort('blockedbyclient'); // never contact actual accounts or APIs
   });
   await page.goto(origin);
+  if(fs.existsSync(path.join(root,'assets/js/agent-evidence-v190.mjs')) && fs.existsSync(path.join(root,'scripts/agent_evidence_worker_v190.mjs'))){
+   const anchor='2026-01-10',now='2026-01-11T00:00:00Z';
+   const p={as_of:anchor,generated_at:'2026-01-10T12:00:00Z',source_version:'RECORDED_AUTOMATED_RECONCILED',source_sha256:'a'.repeat(64)};
+   const registry={PORT_NAV:{id:'PORT_NAV',value:100,unit:'TWD'},PORT_CASH:{id:'PORT_CASH',value:20,unit:'TWD'}};
+   for(const cash of [20,120]){
+    registry.PORT_CASH.value=cash;
+    const input={anchor,now,registry,provenance:{PORT_NAV:p,PORT_CASH:p}};
+    const worker=spawnSync(process.execPath,[path.join(root,'scripts/agent_evidence_worker_v190.mjs')],{input:JSON.stringify(input),encoding:'utf8'});
+    assert.equal(worker.status,0,worker.stderr);
+    const browserResult=await page.evaluate(async input=>{
+     const m=await import('/assets/js/agent-evidence-v190.mjs');
+     return m.buildEvidencePreview(input.registry,input.provenance,{anchor:input.anchor,now:input.now});
+    },input);
+    assert.deepEqual(browserResult,JSON.parse(worker.stdout),'browser and worker identical normalized input');
+    assert.equal(browserResult.ranking_rows.length,0);
+   }
+  }
   await page.locator('#terminal-fx').waitFor({state:'visible'});
   await page.getByText('系統初始化中（Supabase 同步中）...',{exact:true}).waitFor({state:'hidden'});
   const uiVersion=await page.locator('.terminal-ui-version').innerText();
