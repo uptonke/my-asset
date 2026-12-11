@@ -71,5 +71,43 @@ class OpsTests(unittest.TestCase):
         self.assertIn("workflow_call:",s)
         self.assertIn("workflow_dispatch:\n  workflow_call:",s)
 
+    def test_exact_provenance_fields_and_safe_diagnostics(self):
+        from unittest.mock import patch
+        from econometrics_runtime import validate_reuse_metadata,safe_reuse_reason
+        from performance_ops_v108 import reuse_failure_code
+        valid={"revision":"v","source_signature":"a"*64,"numerical_probe":"b"*64,"series_fingerprints":{"x":"c"*64}}
+        with patch("econometrics_runtime.reuse_metadata",return_value=valid):
+            self.assertTrue(validate_reuse_metadata(valid,None,None))
+            for key,code in (("revision","PROVENANCE_REVISION"),("source_signature","PROVENANCE_SOURCE_SIGNATURE"),
+                             ("numerical_probe","PROVENANCE_NUMERICAL_PROBE"),("series_fingerprints","PROVENANCE_SERIES_FINGERPRINTS")):
+                modified={**valid,key:"private-tampered-value"}
+                with self.assertRaises(ValueError) as ctx:validate_reuse_metadata(modified,None,None)
+                self.assertEqual(safe_reuse_reason(ctx.exception),code)
+                self.assertEqual(reuse_failure_code(ctx.exception),code)
+                self.assertNotIn("private-tampered-value",str(ctx.exception))
+            with self.assertRaises(ValueError) as ctx:validate_reuse_metadata({},None,None)
+            self.assertEqual(reuse_failure_code(ctx.exception),"PROVENANCE_SHAPE")
+
+    def test_strict_prior_read_diagnostics(self):
+        import hashlib,json,uuid
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from build_performance_attribution import read_prior_econometrics,ENGINE_VERSION
+        from performance_ops_v108 import reuse_failure_code
+        body=json.dumps({"version":"v","status":"RESEARCH_ONLY"})
+        manifest={"detail_format":"CHUNKED_JSON_V1","research_only":True,"part_count":1,
+                  "detail_bytes":len(body.encode()),"detail_sha256":hashlib.sha256(body.encode()).hexdigest(),
+                  "report_id":str(uuid.uuid4()),"version":"v"}
+        row={"performance_attribution":{"engine_version":ENGINE_VERSION,"financial_econometrics":manifest}}
+        client=Mock()
+        client.rpc.return_value.execute.return_value=SimpleNamespace(data=body)
+        self.assertEqual(read_prior_econometrics(client,row,1,strict=True),json.loads(body))
+        for data,code in ((None,"OPS_READ_CHUNK_MISSING"),(body+" ","OPS_READ_SIZE_MISMATCH"),
+                          (body.replace("v","w",1),"OPS_READ_HASH_MISMATCH")):
+            client.rpc.return_value.execute.return_value=SimpleNamespace(data=data)
+            with self.assertRaises(ValueError) as ctx:read_prior_econometrics(client,row,1,strict=True)
+            self.assertEqual(reuse_failure_code(ctx.exception),code)
+            self.assertIsNone(read_prior_econometrics(client,row,1))
+
 if __name__=="__main__":
     unittest.main()
