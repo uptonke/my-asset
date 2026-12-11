@@ -105,6 +105,34 @@ def health_payload(ctx,gate):
     if ctx.get("cross_module_preview_error")=="PREVIEW_BLOCKED":out["cross_module_preview_error"]="PREVIEW_BLOCKED"
     return out
 
+# PostgreSQL constrains octet_length(health::text) <= 4096. All sanitized
+# fields here are ASCII strings, ints, null, arrays and maps; default JSON
+# spacing matches jsonb::text and the margin protects serialization drift.
+HEALTH_BUDGET=4000
+
+def health_bytes(health):
+    return len(json.dumps(health,ensure_ascii=True,allow_nan=False).encode("utf-8"))
+
+def budget_health(health):
+    """Only compact already sanitized telemetry, not the private source receipt.
+    Preserve module coverage and policy/MC statuses/reasons; explicitly label
+    omitted diagnostics. No retry, schema relaxation, or numerical promotion.
+    """
+    if health_bytes(health)<=HEALTH_BUDGET:return health
+    out=json.loads(json.dumps(health))
+    out["health_compaction"]="HASHES_OMITTED"
+    for item in out.get("policy_mc_candidates",{}).values():
+        for key in ("input_sha256","result_sha256"):item.pop(key,None)
+    if health_bytes(out)<=HEALTH_BUDGET:return out
+    out["health_compaction"]="HASHES_AND_DIAGNOSTIC_DETAILS_OMITTED"
+    # Keep per-group primary reason, never change eligibility or fill missing data.
+    out["source_diagnostics"]={k:v[:1] for k,v in out.get("source_diagnostics",{}).items()}
+    if health_bytes(out)<=HEALTH_BUDGET:return out
+    out.pop("source_diagnostics",None)
+    out["health_compaction"]="HASHES_AND_SOURCE_DIAGNOSTICS_OMITTED"
+    if health_bytes(out)>HEALTH_BUDGET:raise ValueError("HEALTH_BUDGET_EXCEEDED")
+    return out
+
 def write_health(ctx,gate):
     target=os.environ.get("AGENT_RESEARCH_HEALTH_FILE")
     if target:Path(target).write_text(json.dumps(health_payload(ctx,gate)),encoding="utf-8")
@@ -136,6 +164,7 @@ def main(lane):
                 health=health_payload({**raw,"verified_contiguous_weeks":raw["verified_weeks"]},raw["gate"])
             except Exception:
                 health={}
+        health=budget_health(health)
         row={**identity,"mode":mode,"started_at":started.isoformat(),"finished_at":datetime.now(timezone.utc).isoformat(),"status":status,"reason":reason,"health":health}
         saved=client.table(TABLE).insert(row).execute().data
         if not isinstance(saved,list) or len(saved)!=1 or any(saved[0].get(k)!=v for k,v in identity.items()):raise RuntimeError("RECEIPT_UNCONFIRMED")

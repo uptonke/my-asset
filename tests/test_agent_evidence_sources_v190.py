@@ -72,4 +72,27 @@ class EvidenceSources(unittest.TestCase):
         coverage.pop()
         coverage[0]["candidates"]=999
         self.assertEqual(health_payload(ctx,"ELIGIBLE")["cross_module_preview_error"],"PREVIEW_BLOCKED")
+    def test_telemetry_budget(self):
+        from agent_research_telemetry_v1861 import budget_health,health_bytes,HEALTH_BUDGET
+        coverage=preview_coverage(self.row,self.anchor,self.date,self.now,self.server,self.payload)
+        sha="a"*64
+        keys=("REBALANCE","MONTE_CARLO","JUMP_STRESS","MC_PARITY","MC_PROMOTION","JUMP_PROMOTION","MC_REDUCER","JUMP_PARITY","MC_ALLOC_SHADOW","MC_ALLOC_PENALTY_SHADOW")
+        ctx={"nav_date":self.date,"verified_contiguous_weeks":1,"cross_module_preview":coverage,
+             "policy_mc_candidates":{k:{"status":"BLOCKED","reason":"OPTIMIZER_PENALTY_SOURCE_OR_REPLAY_UNAVAILABLE","input_sha256":sha,"result_sha256":sha,"sample_weeks":104} for k in keys},
+             "source_diagnostics":{k:["PORTFOLIO_SOURCE_HASH_MISMATCH"]*12 for k in ("XRAY","TAIL","EVT","CRISIS","REBALANCE","ETF_LOOKTHROUGH","JUMP_STRESS","COMMON_WEEKLY_ALPHA","RETURN","EFFICIENCY")}}
+        full=health_payload(ctx,"ELIGIBLE")
+        self.assertGreater(health_bytes(full),4096)
+        bounded=budget_health(full)
+        self.assertLessEqual(health_bytes(bounded),HEALTH_BUDGET)
+        self.assertEqual(bounded["cross_module_preview"],full["cross_module_preview"])
+        self.assertEqual(set(bounded["policy_mc_candidates"]),set(keys))
+        for key in keys:
+            self.assertEqual(bounded["policy_mc_candidates"][key]["status"],full["policy_mc_candidates"][key]["status"])
+            self.assertEqual(bounded["policy_mc_candidates"][key]["reason"],full["policy_mc_candidates"][key]["reason"])
+            self.assertNotIn("input_sha256",bounded["policy_mc_candidates"][key])
+            self.assertIn("input_sha256",full["policy_mc_candidates"][key])
+        self.assertIn("health_compaction",bounded)
+        small={"nav_date":self.date}
+        self.assertEqual(budget_health(small),small)
+        self.assertEqual(budget_health(bounded),bounded)
 if __name__=="__main__":unittest.main()
