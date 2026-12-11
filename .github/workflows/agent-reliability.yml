@@ -25,6 +25,7 @@ jobs:
       - run: python -m py_compile scripts/cro_anchor_risk_refresh_v1866.py scripts/fix_xray_twd_weights.py scripts/update_tail_inference.py scripts/update_evt_robustness.py scripts/agent_shadow_v18.py scripts/agent_research_telemetry_v1861.py
       - run: node --check assets/js/app.bundle.js
       - run: node tests/test_cro_evidence_v190.mjs
+      - run: node tests/test_cro_review_v191.mjs
       - run: node tests/test_cro_reliability.mjs
       - run: node tests/test_cro_autonomous_dashboard_v186.mjs
       - run: node tests/test_cro_grounded.mjs
