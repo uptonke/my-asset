@@ -4,7 +4,7 @@ from copy import deepcopy
 from pathlib import Path
 from datetime import datetime,timezone,timedelta
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from performance_ops_v108 import annotate,base_stamp,reuse_report,source_hash
+from performance_ops_v108 import annotate,base_stamp,reuse_report,source_hash,optimizer_refresh_requested,carry_verified_optimizer
 
 class OpsTests(unittest.TestCase):
     def fixture(self):
@@ -57,6 +57,39 @@ class OpsTests(unittest.TestCase):
         annotate(nxt,p,"ALL",reuse=False,updated=["monte_carlo_research"],now="2026-12-07T00:00:00+00:00")
         self.assertNotIn("monte_carlo_research",nxt["ops_retained_research"])
         self.assertIn("mc_optimizer_research",nxt["ops_retained_research"])
+
+    def test_optimizer_lifecycle_rebuilds_previously_active_or_invalidated_lane(self):
+        row,_=self.fixture();old=row["performance_attribution"]
+        for mode in ("BASE","ECON","LEGACY"):
+            self.assertTrue(optimizer_refresh_requested(mode,old))
+            self.assertTrue(optimizer_refresh_requested(mode,{"ops_retained_research":{"mc_optimizer_research":{}}}))
+            self.assertTrue(optimizer_refresh_requested(mode,None,prospective_enabled=True))
+            self.assertFalse(optimizer_refresh_requested(mode,None))
+        self.assertTrue(optimizer_refresh_requested("MC_OPT",None))
+        self.assertFalse(optimizer_refresh_requested("DIAGNOSTICS",old,prospective_enabled=True))
+        self.assertFalse(optimizer_refresh_requested("MC",old,prospective_enabled=True))
+
+    def test_optimizer_carry_requires_active_exact_source_and_replay(self):
+        row,detail=self.fixture();old=row["performance_attribution"]
+        old["mc_optimizer_research"].update(research_only=True,execution_permission=False,
+            optimizer_permission=False,trade_signal_enabled=False)
+        base={k:deepcopy(old[k]) for k in ("nav_as_of","engine_version","production_diagnostics")}
+        base["generated_at"]="2026-12-03T00:00:00+00:00"
+        for bad in ({**base,"nav_as_of":"2026-12-05"},{**base,"engine_version":"new"},
+                    {**base,"production_diagnostics":{"source_fingerprint":"0"*64}}):
+            self.assertFalse(carry_verified_optimizer(bad,old,detail,verify=lambda *_:True))
+            self.assertNotIn("mc_optimizer_research",bad)
+        self.assertFalse(carry_verified_optimizer(base,old,detail,verify=lambda *_:False))
+        def reject(*_):raise ValueError("mismatch")
+        self.assertFalse(carry_verified_optimizer(base,old,detail,verify=reject))
+        self.assertFalse(carry_verified_optimizer(base,{"ops_retained_research":{"mc_optimizer_research":{"result":old["mc_optimizer_research"]}}},detail,verify=lambda *_:True))
+        self.assertTrue(carry_verified_optimizer(base,old,detail,verify=lambda p,d:p["mc_optimizer_research"]==old["mc_optimizer_research"] and d is detail))
+        self.assertIsNot(base["mc_optimizer_research"],old["mc_optimizer_research"])
+        annotate(base,old,"BASE",reuse=False,updated=[],now=base["generated_at"],verified_retained=["mc_optimizer_research"])
+        m=base["ops_metadata"]["modules"]["mc_optimizer_research"]
+        self.assertEqual(m["state"],"RETAINED_VERIFIED_SOURCE")
+        self.assertEqual(m["generated_at"],old["generated_at"])
+        self.assertNotIn("mc_optimizer_research",base["ops_retained_research"])
 
     def test_wrappers_and_lock_contract(self):
         root=Path(__file__).resolve().parents[1]/".github"/"workflows"
