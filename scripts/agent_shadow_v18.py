@@ -59,9 +59,11 @@ def build_context(row,now,*,dry_run=False):
     assets=weights(anchor)
     # Use the rounded NAV actually used by the browser, after verifying marks.
     dates=[latest];nav_break={"date":None,"reason":"WINDOW_LIMIT"}
+    checked_anchors={latest:anchor}
     for i in range(1,53):
         prev=latest-timedelta(weeks=i)
         previous=read_anchor(row,prev)
+        checked_anchors[prev]=previous
         if previous.get("status")!="RECORDED_AUTOMATED_RECONCILED":
             nav_break={"date":str(prev),"reason":previous.get("reason","ANCHOR_UNVERIFIED")};break
         dates.insert(0,prev)
@@ -119,6 +121,13 @@ def build_context(row,now,*,dry_run=False):
             result["cro_selection_preview"]=selection
         except Exception:
             result["cross_module_preview_error"]="PREVIEW_BLOCKED"
+    if dry_run:
+        try:
+            from agent_evidence_nav_audit_v193 import build_audit
+            result["nav_sample_audit"]=build_audit(row,latest,dates,result,read_anchor,checked_anchors)
+        except Exception:
+            # Audit is diagnostic only; retain the original certified panel and ranking.
+            result["nav_sample_audit_error"]="AUDIT_BLOCKED"
     # Capital sleeve diagnostics are not mislabeled as look-through FX exposure.
     return {"version":"VERIFIED_NAV_CRO_CONTEXT_V3","nav_date":str(latest),"capture_at":anchor["captured_at"],"verified_contiguous_weeks":len(dates)-1,"assets":assets,"capital_diagnostics":{"usd_capital_weight_pct":sum(a["baseline_bps"] for a in assets if a["currency"]=="USD")/100,"max_sleeve_pct":max(a["baseline_bps"] for a in assets)/100},"source_manifest_sha256":digest({"history":full_history,"ledger":full_ledger}),"alpha_cache_sha256":digest(cache) if result["coverage"]["COMMON_WEEKLY_ALPHA"]=="ELIGIBLE" else None,"research_only":True,"execution_permission":False,"source_diagnostics":bound.get("diagnostics",{}),"nav_break":nav_break,"source_mode":source_mode,"eligible_evidence_count":len(result["rows"]),"policy_mc_candidates":policy_mc_candidates,**result}
 

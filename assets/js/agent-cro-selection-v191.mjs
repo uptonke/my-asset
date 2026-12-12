@@ -2,6 +2,7 @@
 // financial conclusion, trade authority or new Gemini call is exposed here.
 import {VERSION as REVIEW_VERSION,REVIEW} from './agent-cro-review-v191.mjs';
 import {statisticallyEligible,validateGovernance,STAT_RULES} from './agent-statistical-governance-v192.mjs';
+import {validateNavSampleAudit} from './agent-nav-sample-audit-v193.mjs';
 export const CONTRACT='CRO_REVIEW_SELECTION_V191';
 const labels=Object.freeze({
  RET_DIETZ:'年化 Modified Dietz 報酬',RET_MWR:'年化 MWR／XIRR',SPY_ADJ_ALPHA:'SPY 含息代理 Jensen Alpha',TW50_ADJ_ALPHA:'0050 含息代理 Jensen Alpha',
@@ -91,6 +92,9 @@ export function decorateReceipt(record){
   const valid=(rows,ids)=>Array.isArray(rows)&&Array.isArray(ids)&&rows.length===ids.length&&rows.length<=3&&rows.every((r,i)=>r?.id===ids[i]&&Object.hasOwn(labels,r.id)&&finite(r.value)&&['','%','pp','TWD'].includes(r.unit)&&Object.hasOwn(basisLabels,r.basis)&&Object.hasOwn(qualityLabels,r.quality)&&(r.sample_weeks===null||Number.isSafeInteger(r.sample_weeks)&&r.sample_weeks>0));
   if(review&&(s.statistical_governance==null||validateGovernance(s.statistical_governance,review))&&valid(s.legacy_details,review.legacy_focus)&&valid(s.review_details,review.review_focus)&&Number.isSafeInteger(s.eligible_count)&&s.eligible_count>=review.focus_count&&s.eligible_count<=62){
    status='VERIFIED';h=d.health;selection=s;
+   if(h.nav_sample_audit&&!validateNavSampleAudit(h.nav_sample_audit,h,s)){
+    h={...h,nav_sample_audit_error:'AUDIT_BLOCKED'};delete h.nav_sample_audit;
+   }
   }
  }
  const details=(ids,rows)=>Array.isArray(ids)?ids.map(id=>{

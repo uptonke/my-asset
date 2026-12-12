@@ -9525,6 +9525,33 @@
                                             <p class="text-xs text-gray-400 mt-2">舊 RULE_V3 仍按原結果展示；正式 CRO 與 Gemini 路徑未改動。</p>
                                         </div>
                                     </template>
+                                    <template v-if="autonomousTelemetry.dry.detail_status==='VERIFIED' && autonomousTelemetry.dry.health.nav_sample_audit">
+                                        <section v-for="a in [autonomousTelemetry.dry.health.nav_sample_audit]" :key="a.nav_date" id="agent-nav-sample-audit-v193" class="rounded border border-white/10 p-3 mt-2">
+                                            <h5 class="text-sm font-semibold text-white">實際 NAV 樣本稽核 · AGENT 1.9.3</h5>
+                                            <p class="text-xs text-gray-400 mt-1">截至 {{ a.nav_date }}，向前檢查 52 週（53 個週六估值錨點）。只有從最新錨點連續核證的週報酬進入 CRO。歷史重建與市場代理不補入實際樣本。</p>
+                                            <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mt-2">
+                                                <div class="agent-kpi"><span>連續實際報酬</span><strong>{{ a.verified_weeks }} / 52 週</strong></div>
+                                                <div class="agent-kpi"><span>核證錨點</span><strong>{{ a.certified_anchors }} / 53</strong></div>
+                                                <div class="agent-kpi"><span>斷點前未採用雙端核證區間</span><strong>{{ a.unused_certified_endpoint_pairs }}</strong></div>
+                                                <div class="agent-kpi"><span>首次斷點</span><strong>{{ a.first_break?.[0] ?? '無' }}</strong></div>
+                                            </div>
+                                            <p class="text-xs mt-2">缺少 NAV {{ a.missing_anchors }}｜重複 NAV {{ a.duplicate_anchors }}｜已記錄但未核證 {{ a.recorded_uncertified_anchors }}。雙端核證不代表區間已完成報酬驗證。</p>
+                                            <p class="text-xs mt-2">波動率／TE 研究週數參考：距 26 週尚差 {{ a.remaining_26 }} 週｜報酬／Sharpe 等：距 52 週尚差 {{ a.remaining_52 }} 週。TE 使用獨立樣本，以上不是 TE 資格判定或保證達標日。</p>
+                                            <div class="w-full h-2 bg-white/10 rounded mt-2 overflow-hidden" role="progressbar" aria-label="連續核證週數" :aria-valuenow="a.verified_weeks" aria-valuemin="0" aria-valuemax="52"><div class="h-full bg-blue-400" :style="{width:(a.verified_weeks/52*100)+'%'}"></div></div>
+                                            <p class="text-xs mt-2">同源核對：實際報酬 {{ a.verified_weeks }} 週｜週風險 {{ a.risk_weeks }} 週｜PSR {{ a.psr_weeks ?? '不可用' }}｜共同週 Alpha {{ a.alpha_weeks ?? '不可用' }}。市場代理、主動風險及 MC／OPT 各自保留樣本基礎，不與實際 NAV 合併。</p>
+                                            <details class="mt-2" open>
+                                                <summary class="text-xs cursor-pointer">逐週錨點與排除原因</summary>
+                                                <div class="overflow-x-auto max-h-72 overflow-y-auto mt-2"><table class="w-full text-xs text-left"><thead><tr><th>週六 NAV</th><th>錨點核證</th><th>至較新錨點的區間</th></tr></thead><tbody>
+                                                    <tr v-for="(r,i) in a.anchors" :key="r[0]" class="border-t border-white/10" :class="a.first_break?.[0]===r[0]?'text-amber-300':''">
+                                                        <td class="p-1 whitespace-nowrap">{{ r[0] }}</td><td class="p-1">{{ ({RECORDED_AUTOMATED_RECONCILED:'已核證',NAV_MISSING:'缺少 NAV',NAV_DUPLICATE:'重複 NAV',ANCHOR_CAPTURE_MISSING_OR_UNSUPPORTED:'估值快照缺少或版本不支援',ANCHOR_NOT_AUTOMATED:'非自動核證估值',ANCHOR_NEGATIVE_CASH:'現金為負',ANCHOR_LEDGER_OR_MARK_RECONCILIATION_FAILED:'帳本／價格核對失敗',ANCHOR_UNVERIFIED:'未核證'})[r[1]] }}</td>
+                                                        <td class="p-1">{{ i===0?'最新錨點':i<=a.verified_weeks?'已納入實際報酬':r[1]==='RECORDED_AUTOMATED_RECONCILED'&&a.anchors[i-1][1]==='RECORDED_AUTOMATED_RECONCILED'?'雙端核證；斷點前未納入':'端點未核證；未納入' }}</td>
+                                                    </tr>
+                                                </tbody></table></div>
+                                            </details>
+                                            <p class="text-xs text-gray-400 mt-2">此稽核只辨識快照核證狀態；缺少或不合格的歷史記錄不等於已證明其為重建 NAV，也不會被自動修復。</p>
+                                        </section>
+                                    </template>
+                                    <p v-else-if="autonomousTelemetry.dry.health.nav_sample_audit_error" class="text-xs text-amber-300 mt-2">NAV 樣本稽核未通過核對；原研究資格不變。</p>
                                     <p v-if="autonomousTelemetry.dry.detail_status==='VERIFIED'" class="text-xs text-gray-300 mt-2">獨立明細已核對｜選擇契約可用候選 {{ autonomousTelemetry.dry.review_display.eligible_count }} 項｜Gemini 未啟用</p>
                                     <p v-else class="text-xs text-amber-300 mt-2">{{ autonomousTelemetry.dry.detail_status==='INVALID'?'獨立明細身分未核對':'舊版回執：尚未保存獨立明細' }}</p>
                                     <p class="text-xs text-gray-400 mt-2">共同重點 {{ autonomousTelemetry.dry.health.cro_review_preview.overlap }} 筆。重點差異不等於新版較準確；治理優先順序為預設研究規則。</p>

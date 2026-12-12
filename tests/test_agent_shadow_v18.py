@@ -82,4 +82,74 @@ class TelemetryTests(unittest.TestCase):
         self.assertEqual(r["source_diagnostics"],{"XRAY":["MARKET_AFTER_NAV"]})
         self.assertEqual(r["nav_break"]["date"],"2026-11-21")
         self.assertEqual(r["eligible_evidence_count"],3)
+class NavSampleAuditTests(unittest.TestCase):
+    def test_audit_counts_and_worker_parity(self):
+        from datetime import timedelta
+        from agent_evidence_nav_audit_v193 import build_audit, canonical, matches_governance, OK
+        end=date(2026,12,12)
+        days=[end-timedelta(weeks=i) for i in range(53)]
+        codes={days[i]:OK for i in (0,1,2,4,5)}
+        codes[days[3]]="ANCHOR_NOT_AUTOMATED"
+        codes[days[6]]="ANCHOR_NEGATIVE_CASH"
+        codes[days[7]]="ANCHOR_LEDGER_OR_MARK_RECONCILIATION_FAILED"
+        row={"history_data":[{"date":str(d),"private":"do not store"} for d in codes]+[{"date":str(days[8])}]*2}
+        def read(row,d):
+            c=codes[d]
+            return {"status":OK if c==OK else "UNAVAILABLE","reason":c,"nav":100}
+        known={d:read(row,d) for d in days[:4]}
+        dates=list(reversed(days[:3]))
+        worker={"weekly":{"eligible":2,"expected":2,"end_dates":[str(days[1]),str(end)],"psr_n":None},
+                "provenance":{"first_nav":str(days[2]),"last_nav":str(end),"alpha_cache":"UNAVAILABLE"},
+                "coverage":{"COMMON_WEEKLY_ALPHA":"UNAVAILABLE"}}
+        audit=build_audit(row,end,dates,worker,read,known)
+        self.assertEqual(audit["verified_weeks"],2)
+        self.assertEqual(audit["first_break"],[str(days[3]),"ANCHOR_NOT_AUTOMATED"])
+        self.assertEqual(audit["certified_anchors"],5)
+        self.assertEqual(audit["unused_certified_endpoint_pairs"],1)
+        self.assertEqual(audit["recorded_uncertified_anchors"],3)
+        self.assertEqual(audit["duplicate_anchors"],1)
+        self.assertEqual(audit["missing_anchors"],44)
+        self.assertEqual((audit["remaining_26"],audit["remaining_52"]),(24,50))
+        self.assertNotIn("private",str(audit))
+        self.assertEqual(canonical(audit,str(end),2),audit)
+        self.assertIsNone(canonical(audit,str(end),3))
+        self.assertIsNone(canonical({**audit,"risk_weeks":3},str(end),2))
+        self.assertTrue(matches_governance(audit,{"statistical_governance":{"rows":[{"id":"EFF_SHARPE","sample_count":2},{"id":"RISK_APPROVED_TE","sample_count":40}]}}))
+        self.assertFalse(matches_governance(audit,{"statistical_governance":{"rows":[{"id":"EFF_SHARPE","sample_count":52}]}}))
+        self.assertFalse(matches_governance(audit,{"statistical_governance":{"rows":[{"id":"SPY_ADJ_ALPHA","sample_count":2}]}}))
+        with self.assertRaisesRegex(ValueError,"NAV_PANEL_WORKER_MISMATCH"):
+            build_audit(row,end,dates,{**worker,"weekly":{**worker["weekly"],"end_dates":[str(end)]}},read,known)
+        from agent_research_telemetry_v1861 import split_health, health_payload
+        # Use an independently valid compact review and governance receipt.
+        from agent_research_telemetry_v1861 import COVERAGE_KEYS
+        preview={k:{"registered":0,"candidates":0,"blocked":0,"unavailable":0,"status":"ADAPTER_PENDING"} for k in
+            ("PORT","HOLD","MON","LEDG","PERF","ATTR","RISK","RCTL","MKT","ECON","OPT","AGENT","ALOC","AUDT")}
+        review={"version":"CRO_REVIEW_V191","legacy_count":0,"matched_count":0,"mismatch_count":0,"review_count":0,"focus_count":0,"overlap":0,"legacy_focus":[],"review_focus":[]}
+        governance={"version":"CRO_STATISTICAL_GOVERNANCE_V192","rows":[],"legacy_focus_eligible":[],"prior_review_focus":[],"governed_review_focus":[]}
+        sel={"contract":"CRO_REVIEW_SELECTION_V191","provider_permission":False,"execution_permission":False,"eligible_count":0,"legacy_details":[],"review_details":[],"statistical_governance":governance}
+        ctx={"nav_date":str(end),"verified_contiguous_weeks":2,"nav_break":{"date":str(days[3]),"reason":"ANCHOR_NOT_AUTOMATED"},"cross_module_preview":preview,"cro_review_preview":review,"cro_selection_preview":sel,"nav_sample_audit":audit}
+        health=health_payload(ctx,"ELIGIBLE")
+        self.assertEqual(health["nav_sample_audit"],audit)
+        summary,detail=split_health(health)
+        self.assertNotIn("nav_sample_audit",summary)
+        self.assertEqual(detail["health"]["nav_sample_audit"],audit)
+        self.assertEqual(health_payload({**health,"verified_contiguous_weeks":2},"ELIGIBLE"),health)
+        bad={**audit,"certified_anchors":99}
+        rejected=health_payload({**ctx,"nav_sample_audit":bad},"ELIGIBLE")
+        self.assertEqual(rejected["nav_sample_audit_error"],"AUDIT_BLOCKED")
+        self.assertNotIn("nav_sample_audit",rejected)
+        self.assertEqual(rejected["cro_selection_preview"],sel)
+    def test_complete_window_and_duplicate_break(self):
+        from datetime import timedelta
+        from agent_evidence_nav_audit_v193 import canonical, VERSION, OK
+        end=date(2026,12,12)
+        rows=[[str(end-timedelta(weeks=i)),OK] for i in range(53)]
+        raw={"version":VERSION,"nav_date":str(end),"anchors":rows,"risk_weeks":52,"psr_weeks":52,"alpha_weeks":52}
+        audit=canonical(raw,str(end),52)
+        self.assertIsNone(audit["first_break"])
+        self.assertEqual(audit["remaining_52"],0)
+        rows[2][1]="NAV_DUPLICATE"
+        raw.update(risk_weeks=1,psr_weeks=None,alpha_weeks=None)
+        self.assertEqual(canonical(raw,str(end),1)["first_break"],rows[2])
+
 if __name__=="__main__":unittest.main()
