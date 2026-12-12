@@ -65,6 +65,8 @@ def canonical(raw,lanes):
     if not isinstance(scenarios,list) or len(scenarios)!=4:return None
     baseline=[r[3] for r in lanes["rows"]];recorded=[r[2] for r in lanes["rows"]]
     shifts=[0,5000,10000,math.ceil(max(0,-minimum)*100)/100]
+    latest_recorded=raw.get("latest_recorded_nav_twd")
+    if not number(latest_recorded) or latest_recorded<=0:return None
     out=[]
     for i,s in enumerate(scenarios):
         if not isinstance(s,dict) or s.get("id")!=IDS[i] or s.get("shift_twd")!=shifts[i]:return None
@@ -72,11 +74,18 @@ def canonical(raw,lanes):
         if not isinstance(xs,list) or len(xs)!=52 or any(x is not None and (not number(x) or x<=-1) for x in xs):return None
         if type(negative) is not int or not 0<=negative<=mask.count("N"):return None
         if i==0 and (negative!=mask.count("N") or any((x is None)!=(y is None) or x is not None and not close(x,y) for x,y in zip(xs,baseline))):return None
+        if i==0 and any(x is not None and mask[357-j*7:365-j*7]!="P"*8 for j,x in enumerate(xs)):return None
+        if i>0 and any(y is not None and (x is None or abs(x)>abs(y)+1e-9 or x*y< -1e-12) for x,y in zip(xs,baseline)):return None
+        latest_nav=s.get("latest_nav_twd")
+        if latest_nav is not None and (not number(latest_nav) or latest_nav<=0):return None
+        if i==0 and ((latest_nav is None)!=(lanes["rows"][0][5] is None) or latest_nav is not None and not close(100*(latest_nav-latest_recorded)/latest_recorded,lanes["rows"][0][5])):return None
+        if i>0 and out[0]["latest_nav_twd"] is not None and (latest_nav is None or not close(latest_nav,out[0]["latest_nav_twd"]+shifts[i])):return None
         if shifts[i]>=max(0,-minimum) and negative!=0:return None
         out.append({"id":IDS[i],"shift_twd":shifts[i],"negative_days":negative,"returns":xs,
+                    "latest_nav_twd":latest_nav,"latest_nav_diff_twd":rounded(latest_nav-latest_recorded) if latest_nav is not None else None,
                     **scenario_summary(xs,recorded,baseline,lanes["rf_pct"])})
     return {"version":VERSION,"nav_date":str(end),"detail_sha256":lanes["detail_sha256"],
-            "anchor_date":opening,"opening_offset_twd":offset,"minimum_cash_twd":minimum,
+            "anchor_date":opening,"opening_offset_twd":offset,"minimum_cash_twd":minimum,"latest_recorded_nav_twd":latest_recorded,
             "daily_mask":mask,"negative_days":mask.count("N"),"episodes":ep,"triggers":triggers,
             "diagnostics":diag,"scenarios":out,"research_only":True,"execution_permission":False,
             "ranking_permission":False,"ledger_write_permission":False}
@@ -130,6 +139,9 @@ def build(row,tx,detail,lanes):
     cb={r["date"]:r for r in cash["rows"]}
     if len(by)!=len(daily["rows"]) or len(cb)!=len(cash["rows"]) or set(by)!=set(cb) or not number(offset) or anchor not in by:raise ValueError("DAILY_GRID")
     values={};marks={};flows={}
+    external_by_day={}
+    for e in ev:
+        if e["type"] in ("deposit","withdraw"):external_by_day.setdefault(e["date"],[]).append(e["amount_twd"])
     for k in dates:
         r=by.get(k)
         if r is None:continue
@@ -138,7 +150,9 @@ def build(row,tx,detail,lanes):
         if not number(c) or not close(c,r["ledger_cashflow_cumulative_twd"]+offset):raise ValueError("CASH_IDENTITY")
         values[k]=c
         mv=r["marked_assets_twd"]
-        if number(mv) and mv>=0 and not r["missing"]:marks[k]=mv
+        if (number(mv) and mv>=0 and not r["missing"] and r.get("reason") in (None,"NEGATIVE_IMPLIED_CASH","NONPOSITIVE_NAV")
+            and close(r["ledger_cashflow_cumulative_twd"],cb[k]["ledger_closing_twd"])
+            and close(r["external_flow_twd"],math.fsum(external_by_day.get(k,[])))):marks[k]=mv
         flows[k]=r["external_flow_twd"]
     if not values:raise ValueError("NO_CASH_WINDOW")
     minimum=min(values.values())
@@ -156,9 +170,11 @@ def build(row,tx,detail,lanes):
             b=end-timedelta(weeks=i);a=b-timedelta(days=7);keys=[str(a+timedelta(days=j)) for j in range(8)]
             r=dietz(series[keys[0]],series[keys[-1]],[(j,flows[keys[j]]) for j in range(1,8)]) if all(k in series for k in keys) else None
             returns.append(rounded(r))
-        scenarios.append({"id":id,"shift_twd":shift,"negative_days":sum(c+shift<-EPS for c in values.values()),"returns":returns})
+        scenarios.append({"id":id,"shift_twd":shift,"negative_days":sum(c+shift<-EPS for c in values.values()),"returns":returns,
+                          "latest_nav_twd":series.get(str(end))})
     clean=canonical({"version":VERSION,"nav_date":str(end),"detail_sha256":lanes["detail_sha256"],
          "anchor_date":anchor,"opening_offset_twd":offset,"minimum_cash_twd":minimum,"daily_mask":mask,
-         "triggers":triggers,"diagnostics":diag,"scenarios":scenarios},lanes)
+         "triggers":triggers,"diagnostics":diag,"scenarios":scenarios,
+         "latest_recorded_nav_twd":by[str(end)]["recorded_nav_twd"]},lanes)
     if clean is None:raise ValueError("CASH_RESEARCH_PARITY")
     return clean
