@@ -40,3 +40,16 @@ begin
  if public.publish_verified_nav_v241(1,'[]',current_history,newrec) is distinct from false then raise exception 'Second replacement accepted';end if;
 end $$;
 reset role;
+
+\ir ../sql/nav_capture_diagnostics_v246.sql
+\ir ../sql/nav_capture_diagnostics_v246.sql
+do $$ begin
+ if has_table_privilege('authenticated','public.nav_capture_diagnostics_v246','select') or has_table_privilege('anon','public.nav_capture_diagnostics_v246','select') or has_table_privilege('authenticated','public.nav_capture_diagnostics_v246','insert') then raise exception 'Private diagnostics exposed';end if;
+ if not has_table_privilege('service_role','public.nav_capture_diagnostics_v246','insert') or has_table_privilege('service_role','public.nav_capture_diagnostics_v246','delete') then raise exception 'Unexpected service diagnostic permissions';end if;
+end $$;
+set role service_role;
+insert into public.nav_capture_diagnostics_v246(run_id,run_attempt,capture_date,result_code,details) values(1,1,current_date,'MISSING_SESSION_PRICE','{"missing_marks":[{"ticker":"PRIVATE_FIXTURE"}]}');
+do $$ begin
+ if (select count(*) from public.nav_capture_diagnostics_v246)<>1 then raise exception 'Service receipt missing';end if;
+end $$;
+reset role;

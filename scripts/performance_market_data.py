@@ -70,7 +70,7 @@ def fund_nav(ticker):
     return parse_fund_nav(html,name)
 
 
-def yahoo_chart(symbol,earliest,adjusted=False,*,host='query1.finance.yahoo.com'):
+def yahoo_chart(symbol,earliest,adjusted=False,*,host='query1.finance.yahoo.com',expected_timezone=None):
     import requests
     start=int((earliest-pd.Timedelta(days=10)).tz_localize("UTC").timestamp())
     stop=int(pd.Timestamp.now(tz="UTC").timestamp())+86400
@@ -84,6 +84,8 @@ def yahoo_chart(symbol,earliest,adjusted=False,*,host='query1.finance.yahoo.com'
     if actual!=symbol.upper():raise ValueError("Quote symbol mismatch: requested "+symbol+" returned "+actual[:60])
     tz=meta.get("exchangeTimezoneName")
     if not tz:raise ValueError("Missing quote timezone")
+    if expected_timezone is not None and tz!=expected_timezone and not (expected_timezone=="UTC" and tz in ("Etc/UTC","GMT","Etc/GMT")):
+        raise ValueError("Quote timezone mismatch")
     def dates(x):return pd.to_datetime(x,unit="s",utc=True).tz_convert(tz).tz_localize(None).normalize()
     values=p["indicators"]["adjclose"][0]["adjclose"] if adjusted else p["indicators"]["quote"][0]["close"]
     px=series(pd.Series(values,index=dates(p["timestamp"])))

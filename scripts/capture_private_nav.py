@@ -11,10 +11,14 @@ from performance_market_data import load_asset, yahoo_chart, FUND_CODES
 from performance_data_quality import reconcile_transactions
 from performance_coverage import quote, CoverageIssue
 from performance_pit_nav import validate_snapshot, ledger_fingerprint
+from nav_capture_recovery_v246 import recover_capture_market
 
 TAIPEI=ZoneInfo("Asia/Taipei")
 EPS=1e-7
 CAPTURE_STAGE='CAPTURE_INTERNAL_ERROR'
+CAPTURE_CLIENT=None
+CAPTURE_DIAGNOSTICS=[]
+CAPTURE_DATE=None
 
 class CaptureBlocked(ValueError):
     pass
@@ -114,6 +118,7 @@ def make_snapshot(row,now,market,parsed=None):
             "shares":balances[t],"native_price":p,"fx_to_twd":rate,"market_value_twd":balances[t]*p*rate,
             "price_source":"verified_daily_mark","price_provider":m["source"],"instrument_id":m["instrument_id"],
             "quote_as_of":str(mark_date.date()),"quote_kind":kind,"calendar":calendar})
+        if m.get("nav_quote_recovery"):holdings[-1]["quote_recovery"]=m["nav_quote_recovery"]
     invested=math.fsum(h["market_value_twd"] for h in holdings)
     nav=invested+max(0.,cash)
     if not math.isfinite(nav) or nav<.5:raise CaptureBlocked("NONPOSITIVE_NAV")
@@ -142,7 +147,7 @@ def load_capture_market(parsed):
     return {"assets":assets,"fx":fx}
 
 def main():
-    global CAPTURE_STAGE
+    global CAPTURE_STAGE,CAPTURE_CLIENT,CAPTURE_DIAGNOSTICS,CAPTURE_DATE
     if not os.getenv("SUPABASE_SECRET_KEY") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
         os.environ["SUPABASE_SECRET_KEY"]=os.environ["SUPABASE_SERVICE_ROLE_KEY"]
     import update_stock_meta as q
@@ -154,6 +159,8 @@ def main():
     if requested and requested!=str(now.astimezone(TAIPEI).date()):raise CaptureBlocked("REQUEST_DATE_EXPIRED")
     CAPTURE_STAGE='DATABASE_READ_ERROR'
     client=q.connect_supabase()
+    CAPTURE_CLIENT=client
+    CAPTURE_DATE=str(now.astimezone(TAIPEI).date())
     row=q.fetch_portfolio_row(client)
     CAPTURE_STAGE='LEDGER_VALIDATION_ERROR'
     parsed=inputs(row,now)
@@ -162,6 +169,8 @@ def main():
         return
     CAPTURE_STAGE='MARKET_PROVIDER_ERROR'
     market=load_capture_market(parsed)
+    CAPTURE_STAGE='VALUATION_VALIDATION_ERROR'
+    market,CAPTURE_DIAGNOSTICS=recover_capture_market(parsed,market,price_kind)
     # Use actual completion time, not job start, while refusing a date rollover.
     finished=datetime.now(timezone.utc)
     if capture_dates(finished)!=capture_dates(now):raise CaptureBlocked("DATE_ROLLOVER")
@@ -175,6 +184,7 @@ def main():
     CAPTURE_STAGE="DATABASE_READBACK_ERROR"
     data=client.table(q.SUPABASE_TABLE).select("history_data").eq("id",int(q.PORTFOLIO_ROW_ID)).single().execute().data
     if record not in data["history_data"]:raise CaptureBlocked("READBACK_FAILED")
+    store_private_diagnostic("CAPTURE_OK")
     print("NAV_CAPTURE_OK")
 
 def public_failure(e):
@@ -186,10 +196,28 @@ def public_failure(e):
     if not isinstance(code,str) or not re.fullmatch(r"[A-Z][A-Z0-9_]{1,70}",code):code=CAPTURE_STAGE
     return code
 
+def store_private_diagnostic(code,issue=None):
+    # Service-role table only. No holdings amounts, credentials, exception
+    # strings or public artifacts. A telemetry failure never invents a NAV.
+    if CAPTURE_CLIENT is None or not CAPTURE_DATE:return
+    run=os.getenv("GITHUB_RUN_ID","");attempt=os.getenv("GITHUB_RUN_ATTEMPT","1")
+    if not run.isdecimal() or not attempt.isdecimal():return
+    try:
+        detail=None
+        if isinstance(issue,CoverageIssue):
+            d=issue.detail
+            detail={k:d.get(k) for k in ("code","ticker","date","expected_session","last_on_or_before","calendar")}
+        record={"run_id":int(run),"run_attempt":int(attempt),"capture_date":CAPTURE_DATE,
+                "result_code":code,"details":{"version":"2.4.6","missing_marks":CAPTURE_DIAGNOSTICS,"first_blocker":detail}}
+        CAPTURE_CLIENT.table("nav_capture_diagnostics_v246").insert(record).execute()
+    except Exception:
+        print("NAV_PRIVATE_DIAGNOSTIC_UNAVAILABLE")
+
 if __name__=="__main__":
     try:main()
     except Exception as e:
         code=public_failure(e)
+        store_private_diagnostic(code,e)
         print("NAV_CAPTURE_BLOCKED",code)
         output=os.getenv("GITHUB_OUTPUT")
         if output:

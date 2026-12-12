@@ -72,6 +72,75 @@ class AutomatedNavTests(unittest.TestCase):
     def test_missing_mark_not_imputed(self):
         self.market["assets"]["X"]["price"]=self.p.iloc[:1]
         with self.assertRaises(CoverageIssue):self.snapshot()
+    def test_exact_latest_session_recovery(self):
+        from nav_capture_recovery_v246 import recover_exact,recover_capture_market
+        expected=pd.Timestamp("2026-07-17")
+        dates=pd.bdate_range("2026-07-03","2026-07-16")
+        p=pd.Series([100.+i for i in range(len(dates))],index=dates)
+        candidate=pd.concat([p,pd.Series([123.],index=[expected])])
+        meta={**self.market["assets"]["X"],"price":p}
+        calls=[]
+        def chart(sym,earliest,**kw):
+            calls.append((sym,kw))
+            if kw["host"]=="query1.finance.yahoo.com":return p,{},"TWD"
+            return candidate,{},"TWD"
+        result,audit=recover_exact("X","台股",meta,expected,dates[0],chart=chart)
+        self.assertEqual(audit["status"],"RECOVERED")
+        self.assertEqual(len(calls),2)
+        self.assertEqual(calls[1][1]["expected_timezone"],"Asia/Taipei")
+        self.assertEqual(result["price"].loc[expected],123.)
+        self.assertEqual(result["nav_quote_recovery"]["expected_session"],"2026-07-17")
+        self.assertNotIn(expected,meta["price"].index)
+        now=datetime.fromisoformat("2026-07-18T10:15:00+08:00")
+        market={**self.market,"assets":{"X":meta},"fx":pd.Series([32.],index=[expected])}
+        import capture_private_nav as nav
+        recovered,receipts=recover_capture_market(inputs(self.row,now),market,nav.price_kind,chart=chart)
+        record=make_snapshot(self.row,now,recovered)
+        self.assertTrue(record["valuation"]["quote_dates_verified"])
+        self.assertEqual(record["valuation"]["holdings"][0]["quote_recovery"]["source"],"Yahoo chart query2.finance.yahoo.com")
+    def test_recovery_rejects_conflict_and_stale(self):
+        from nav_capture_recovery_v246 import recover_exact
+        expected=pd.Timestamp("2026-07-17")
+        dates=pd.bdate_range("2026-07-06","2026-07-16")
+        p=pd.Series(100.,index=dates)
+        candidate=pd.concat([p,pd.Series([120.],index=[expected])])
+        meta={**self.market["assets"]["X"],"price":p}
+        for bad in [(candidate,{},"USD"),(candidate,{dates[0]:2.},"TWD"),(candidate*2,{},"TWD")]:
+            official_calls=[]
+            result,audit=recover_exact("X","台股",meta,expected,dates[0],chart=lambda *a,**kw:bad,official=lambda *a:official_calls.append(a))
+            self.assertEqual(audit["status"],"UNRECOVERED")
+            self.assertEqual(official_calls,[])
+            self.assertNotIn(expected,result["price"].index)
+        result,audit=recover_exact("X","台股",meta,expected,dates[0],chart=lambda *a,**kw:(p,{},"TWD"),official=lambda *a:p)
+        self.assertEqual(audit["status"],"UNRECOVERED")
+        self.assertNotIn(expected,result["price"].index)
+    def test_official_raw_recovery_no_splits_only(self):
+        from nav_capture_recovery_v246 import recover_exact
+        expected=pd.Timestamp("2026-07-17")
+        dates=pd.bdate_range("2026-07-06","2026-07-16")
+        p=pd.Series(100.,index=dates)
+        candidate=pd.concat([p,pd.Series([120.],index=[expected])])
+        meta={**self.market["assets"]["X"],"price":p}
+        result,audit=recover_exact("X","台股",meta,expected,dates[0],chart=lambda *a,**kw:(p,{},"TWD"),official=lambda *a:candidate)
+        self.assertEqual(audit["source"],"TWSE STOCK_DAY")
+        self.assertEqual(result["price"].loc[expected],120.)
+        split={dates[0]:2.}
+        meta={**meta,"splits":list(split),"split_ratios":split}
+        result,audit=recover_exact("X","台股",meta,expected,dates[0],chart=lambda *a,**kw:(p,split,"TWD"),official=lambda *a:candidate)
+        self.assertEqual(audit["status"],"UNRECOVERED")
+        self.assertNotIn(expected,result["price"].index)
+    def test_private_diagnostic_redaction(self):
+        import capture_private_nav as nav
+        from unittest.mock import Mock
+        client=Mock()
+        issue=CoverageIssue("MISSING_SESSION_PRICE","PRIVATE_TICKER",pd.Timestamp("2026-07-17"),"private token",expected_session="2026-07-17",source="private url")
+        with patch.object(nav,"CAPTURE_CLIENT",client),patch.object(nav,"CAPTURE_DATE","2026-07-18"),patch.dict("os.environ",{"GITHUB_RUN_ID":"123","GITHUB_RUN_ATTEMPT":"1"}):
+            nav.store_private_diagnostic("MISSING_SESSION_PRICE",issue)
+        client.table.assert_called_once_with("nav_capture_diagnostics_v246")
+        record=client.table.return_value.insert.call_args.args[0]
+        self.assertEqual(record["details"]["first_blocker"]["ticker"],"PRIVATE_TICKER")
+        self.assertNotIn("private token",str(record))
+        self.assertNotIn("private url",str(record))
     def test_negative_cash_and_ledger_fingerprint(self):
         record=self.snapshot()
         self.row["ledger_data"][0]["totalCashFlow"]=999
