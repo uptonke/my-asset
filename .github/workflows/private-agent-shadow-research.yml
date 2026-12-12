@@ -4,6 +4,9 @@ on:
     workflows: [Capture Private NAV]
     types: [completed]
     branches: [main]
+  schedule:
+    # Sunday 11:15 Taipei; opt-in backup if the NAV-completion trigger was missed.
+    - cron: '15 3 * * 0'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -23,7 +26,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   research:
-    if: vars.AGENT_SHADOW_ENABLED == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_branch == 'main'))
+    if: vars.AGENT_SHADOW_ENABLED == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.AGENT_AUTONOMOUS_FALLBACK_ENABLED == 'true') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_branch == 'main'))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -33,7 +36,7 @@ jobs:
       SUPABASE_TABLE: portfolio_db
       PORTFOLIO_ROW_ID: '1'
       AGENT_SHADOW_REFRESH_SOURCES: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && inputs.refresh_sources && 'true' || 'false' }}
-      AGENT_SHADOW_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+      AGENT_SHADOW_DRY_RUN: ${{ (github.event_name != 'workflow_dispatch' || inputs.dry_run) && 'true' || 'false' }}
       AGENT_SHADOW_ENABLED: ${{ vars.AGENT_SHADOW_ENABLED }}
       AGENT_GEMINI_MODEL: ${{ vars.AGENT_GEMINI_MODEL }}
       AGENT_SHADOW_MODEL: ${{ vars.AGENT_SHADOW_MODEL }}
@@ -62,4 +65,6 @@ jobs:
       - run: python -m unittest discover -s tests -p test_cro_policy_mc_binding_v1869.py
       - run: python -m unittest discover -s tests -p test_cro_governed_evidence_v18610.py
       - run: python -m unittest discover -s tests -p test_agent_cro_receipts_v183.py
+      - name: Record checked-out research version
+        run: echo "AGENT_RESEARCH_COMMIT_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
       - run: python scripts/agent_research_telemetry_v1861.py SHADOW
