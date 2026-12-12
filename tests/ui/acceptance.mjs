@@ -19,6 +19,7 @@ const hasNavCloseout=fs.readFileSync(path.join(root,'index.html'),'utf8').includ
 const origin='http://localhost:4173';
 const hasDetail=fs.existsSync(path.join(root,'assets/js/agent-cro-selection-v191.mjs'));
 const hasStatGovernance=fs.existsSync(path.join(root,'assets/js/agent-statistical-governance-v192.mjs'));
+const hasNavSampleAudit=fs.existsSync(path.join(root,'assets/js/agent-nav-sample-audit-v193.mjs'));
 const fixtureHealth={nav_date:'2026-01-10',verified_weeks:1,gate:'ELIGIBLE',coverage:{RETURN:'PARTIAL_CERTIFIED_WINDOW'},
  cross_module_preview:Object.fromEntries(['PORT','HOLD','MON','LEDG','PERF','ATTR','RISK','RCTL','MKT','ECON','OPT','AGENT','ALOC','AUDT'].map(m=>[m,{registered:1,candidates:1,blocked:0,unavailable:0,status:'CANDIDATE_ONLY'}])),
  cro_review_preview:{version:'CRO_REVIEW_V191',legacy_count:1,matched_count:1,mismatch_count:0,review_count:1,focus_count:1,overlap:0,legacy_focus:['RET_MWR'],review_focus:['ALOC_BAND_BREACH_COUNT']}};
@@ -40,6 +41,23 @@ if(hasStatGovernance){
   legacy_focus_eligible:[],prior_review_focus:['ALOC_BAND_BREACH_COUNT','RET_MWR'],
   governed_review_focus:['ALOC_BAND_BREACH_COUNT']
  };
+}
+if(hasNavSampleAudit){
+ const anchor='2026-01-10',OK='RECORDED_AUTOMATED_RECONCILED';
+ const anchors=Array.from({length:53},(_,i)=>[new Date(Date.parse(anchor)-i*604800000).toISOString().slice(0,10),
+  [0,1,2,4,5].includes(i)?OK:i===3?'ANCHOR_NOT_AUTOMATED':'NAV_MISSING']);
+ const nav_break={date:anchors[3][0],reason:anchors[3][1]};
+ fixtureHealth.verified_weeks=2;
+ fixtureHealth.nav_break=nav_break;
+ fixtureReceipt.health.verified_weeks=2;
+ fixtureReceipt.health.nav_break=nav_break;
+ const selection=fixtureReceipt.research_detail_v191.selection;
+ selection.legacy_details[0].sample_weeks=2;
+ selection.statistical_governance.rows[0].sample_count=2;
+ fixtureHealth.nav_sample_audit={version:'CRO_NAV_SAMPLE_AUDIT_V193',nav_date:anchor,anchors,
+  verified_weeks:2,risk_weeks:2,psr_weeks:null,alpha_weeks:null,first_break:anchors[3],
+  remaining_26:24,remaining_52:50,certified_anchors:5,missing_anchors:47,duplicate_anchors:0,
+  recorded_uncertified_anchors:1,unused_certified_endpoint_pairs:1};
 }
 const report={version:'v1.0',financial_econometrics:{version:'1.6.10',storage:'SPLIT_V1',report_id:'synthetic-econ',status:'RESEARCH_ONLY'},nav_as_of:'2026-01-10',generated_at:'2026-01-10T12:30:00Z',
  pnl:{'1W':{status:'RESEARCH_ONLY',start:'2026-01-03',end:'2026-01-10',dietz_return_pct:2.5,actual_pnl_twd:250,external_flow_twd:0,unexplained_twd:0,rows:[]},'1M':{status:'RESEARCH_ONLY',dietz_return_pct:-1.25,actual_pnl_twd:-125,rows:[]}},
@@ -364,6 +382,26 @@ try{
      assert.match(await governance.innerText(),/最低樣本數是研究政策，不是統計顯著性/);
      assert.match(await governance.innerText(),/新排序：ALOC_BAND_BREACH_COUNT/);
      assert.match(await panel.innerText(),/可用候選 1 項/);
+     if(hasNavSampleAudit){
+      const audit=panel.locator('#agent-nav-sample-audit-v193');
+      await audit.waitFor({state:'visible'});
+      assert.equal(await audit.locator('tbody tr').count(),53);
+      assert.match(await audit.innerText(),/2 \/ 52 週/);
+      assert.match(await audit.innerText(),/5 \/ 53/);
+      assert.match(await audit.innerText(),/距 52 週尚差 50 週/);
+      assert.match(await audit.locator('tbody tr').nth(3).innerText(),/非自動核證估值/);
+      assert.match(await audit.locator('tbody tr').nth(5).innerText(),/雙端核證；斷點前未納入/);
+      assert.equal(await audit.getByRole('progressbar').getAttribute('aria-valuenow'),'2');
+      const verified=await page.evaluate(async receipt=>{
+       const {decorateReceipt}=await import('/assets/js/agent-cro-selection-v191.mjs');
+       const valid=decorateReceipt(receipt);
+       receipt.research_detail_v191.health.nav_sample_audit.verified_weeks=52;
+       const invalid=decorateReceipt(receipt);
+       return [valid.health.nav_sample_audit?.verified_weeks,invalid.health.nav_sample_audit_error,
+        invalid.health.nav_sample_audit==null,invalid.detail_status];
+      },JSON.parse(JSON.stringify(fixtureReceipt)));
+      assert.deepEqual(verified,[2,'AUDIT_BLOCKED',true,'VERIFIED']);
+     }
     }
     await agent.locator('[data-agent-section="counterfactual"]').click();
    }
