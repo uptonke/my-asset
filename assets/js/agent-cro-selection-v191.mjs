@@ -6,6 +6,7 @@ import {validateNavSampleAudit} from './agent-nav-sample-audit-v193.mjs';
 import {validateNavResearchLanes} from './agent-nav-research-lanes-v194.mjs';
 import {validateCashReconciliation} from './agent-cash-reconciliation-v195.mjs';
 import {validateNavRemediation} from './agent-nav-remediation-v196.mjs';
+import {validateUncertainty} from './agent-stat-uncertainty-v197.mjs';
 export const CONTRACT='CRO_REVIEW_SELECTION_V191';
 const labels=Object.freeze({
  RET_DIETZ:'年化 Modified Dietz 報酬',RET_MWR:'年化 MWR／XIRR',SPY_ADJ_ALPHA:'SPY 含息代理 Jensen Alpha',TW50_ADJ_ALPHA:'0050 含息代理 Jensen Alpha',
@@ -106,6 +107,12 @@ export function decorateReceipt(record){
    }
    if(h.nav_remediation&&!validateNavRemediation(h.nav_remediation,h.nav_research_lanes,h.cash_reconciliation)){
     h={...h,nav_remediation_error:'REMEDIATION_BLOCKED',nav_remediation_reason:'RECEIPT_VALIDATION_FAILED'};delete h.nav_remediation;
+   }
+   const uncertainty=record.stat_uncertainty_v197;
+   if(uncertainty!=null){
+    if(record.lane==='SHADOW'&&record.status==='PASS'&&validateUncertainty(uncertainty,{...d,health:h},record))
+     h={...h,stat_uncertainty:uncertainty};
+    else h={...h,stat_uncertainty_error:'RECEIPT_VALIDATION_FAILED'};
    }
   }
  }
