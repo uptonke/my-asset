@@ -9613,7 +9613,7 @@
                                             <p class="text-xs text-gray-400 mt-2">最新記錄 NAV {{ c.latest_recorded_nav_twd.toFixed(2) }} TWD。情境績效使用各自最新連續週數，不能直接比較不同期間的 Sharpe；同週偏差另列。負現金消除不代表其他估值缺口已修復，也不構成核證。</p>
                                         </section>
                                     </template>
-                                    <p v-else-if="autonomousTelemetry.dry.health.cash_reconciliation_error" class="text-xs text-amber-300 mt-2">歷史現金調節未通過來源或回執核對；原核證樣本及研究排序不變。</p>
+                                    <p v-else-if="autonomousTelemetry.dry.health.cash_reconciliation_error" class="text-xs text-amber-300 mt-2">歷史現金調節未通過來源或回執核對；原核證樣本及研究排序不變。<span v-if="autonomousTelemetry.dry.health.cash_reconciliation_reason"> 原因：{{ autonomousTelemetry.dry.health.cash_reconciliation_reason }}</span></p>
                                     <p v-if="autonomousTelemetry.dry.detail_status==='VERIFIED'" class="text-xs text-gray-300 mt-2">獨立明細已核對｜選擇契約可用候選 {{ autonomousTelemetry.dry.review_display.eligible_count }} 項｜Gemini 未啟用</p>
                                     <p v-else class="text-xs text-amber-300 mt-2">{{ autonomousTelemetry.dry.detail_status==='INVALID'?'獨立明細身分未核對':'舊版回執：尚未保存獨立明細' }}</p>
                                     <p class="text-xs text-gray-400 mt-2">共同重點 {{ autonomousTelemetry.dry.health.cro_review_preview.overlap }} 筆。重點差異不等於新版較準確；治理優先順序為預設研究規則。</p>

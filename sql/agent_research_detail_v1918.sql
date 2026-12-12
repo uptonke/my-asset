@@ -10,7 +10,14 @@ alter table public.agent_research_telemetry_v1861
  research_detail_v191 is null or (
  lane='SHADOW' and mode='DRY_RUN'
  and jsonb_typeof(research_detail_v191)='object'
- and octet_length(research_detail_v191::text)<=16384
+ -- Only the bounded, research-only 1.9.5 cash receipt receives extra space.
+ and octet_length(research_detail_v191::text)<=case when (
+   coalesce(research_detail_v191#>>'{health,cash_reconciliation,version}'='CRO_CASH_RECONCILIATION_V195',false)
+   and coalesce(research_detail_v191#>'{health,cash_reconciliation,research_only}'='true'::jsonb,false)
+   and coalesce(research_detail_v191#>'{health,cash_reconciliation,execution_permission}'='false'::jsonb,false)
+   and coalesce(research_detail_v191#>'{health,cash_reconciliation,ranking_permission}'='false'::jsonb,false)
+   and coalesce(research_detail_v191#>'{health,cash_reconciliation,ledger_write_permission}'='false'::jsonb,false)
+ ) then 32768 else 16384 end
  and coalesce(research_detail_v191->>'version'='CRO_RESEARCH_DETAIL_V1918',false)
  and coalesce(research_detail_v191->>'nav_date'=health->>'nav_date',false)
  and coalesce(jsonb_typeof(research_detail_v191->'health')='object',false)
