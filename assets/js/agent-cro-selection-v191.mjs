@@ -96,7 +96,7 @@ export function decorateReceipt(record){
    if(h.nav_sample_audit&&!validateNavSampleAudit(h.nav_sample_audit,h,s)){
     h={...h,nav_sample_audit_error:'AUDIT_BLOCKED'};delete h.nav_sample_audit;
    }
-   if(h.nav_research_lanes&&!validateNavResearchLanes(h.nav_research_lanes,h.nav_sample_audit)){
+   if(h.nav_research_lanes&&!validateNavResearchLanes(h.nav_research_lanes,h.nav_sample_audit,s)){
     h={...h,nav_research_lanes_error:'LANES_BLOCKED'};delete h.nav_research_lanes;
    }
   }
