@@ -89,16 +89,16 @@ if(hasNavResearchLanes){
 }
 if(hasCashReconciliation){
  const l=fixtureHealth.nav_research_lanes,baseline=l.rows.map(r=>r[3]),recorded=l.rows.map(r=>r[2]);
- const mask='U'.repeat(330)+'N'.repeat(7)+'P'.repeat(28),dateAt=i=>new Date(Date.parse(l.nav_date)-(364-i)*86400000).toISOString().slice(0,10);
+ const mask='U'.repeat(329)+'N'.repeat(7)+'P'.repeat(29),dateAt=i=>new Date(Date.parse(l.nav_date)-(364-i)*86400000).toISOString().slice(0,10);
  const p=baseline.flatMap((x,j)=>x!==null&&recorded[j]!==null?[100*(x-recorded[j])]:[]);
  const {weeks,linked_dietz_pct,annualized_dietz_pct,annualized_vol_pct,sharpe}=l.lanes[2];
  const scenarios=['BASELINE','OFFSET_PLUS_5000','OFFSET_PLUS_10000','WINDOW_MINIMUM_OFFSET'].map((id,i)=>({
   id,shift_twd:[0,5000,10000,100][i],negative_days:i===0?7:0,returns:baseline.slice(),weeks,linked_dietz_pct,annualized_dietz_pct,annualized_vol_pct,sharpe,
-  valid_weeks:4,recorded_pairs:p.length,recorded_mae_pp:p.reduce((a,b)=>a+Math.abs(b),0)/p.length,baseline_pairs:4,baseline_mean_diff_pp:0
+  latest_nav_twd:10050+[0,5000,10000,100][i],latest_nav_diff_twd:50+[0,5000,10000,100][i],valid_weeks:4,recorded_pairs:p.length,recorded_mae_pp:p.reduce((a,b)=>a+Math.abs(b),0)/p.length,baseline_pairs:4,baseline_mean_diff_pp:0
  }));
  fixtureHealth.cash_reconciliation={version:'CRO_CASH_RECONCILIATION_V195',nav_date:l.nav_date,detail_sha256:l.detail_sha256,
-  anchor_date:dateAt(330),opening_offset_twd:-20,minimum_cash_twd:-100,daily_mask:mask,negative_days:7,
-  episodes:[[dateAt(330),dateAt(336),7]],triggers:[{date:dateAt(330),net_flow_twd:-100,flows_twd:[0,0,0,0,0,-100,0],event_count:1,closing_cash_twd:-100}],
+  anchor_date:dateAt(329),opening_offset_twd:-20,minimum_cash_twd:-100,latest_recorded_nav_twd:10000,daily_mask:mask,negative_days:7,
+  episodes:[[dateAt(329),dateAt(335),7]],triggers:[{date:dateAt(329),net_flow_twd:-100,flows_twd:[0,0,0,0,0,-100,0],event_count:1,closing_cash_twd:-100}],
   diagnostics:{ledger_events:3,duplicate_candidate_groups:0,duplicate_candidate_excess:0,unknown_type_events:0,currency_mismatch_events:0,currency_unverified_events:0,
    unverified_settlement_events:3,unverified_fx_events:3,bridge_max_error_twd:0,decimal_max_error_twd:0,cent_rounding_max_delta_twd:0,
    cutoff_pairs:1,prior_mae_twd:10,eod_mae_twd:12,audt_status:'UNAVAILABLE',audt_intervals:0,audt_timing_pairs:0},
@@ -476,7 +476,7 @@ try{
         assert.equal(await cash.locator('[aria-label="歷史現金每日狀態"] span').count(),365);
         assert.equal(await cash.locator('table').nth(0).locator('tbody tr').count(),1);
         assert.equal(await cash.locator('table').nth(1).locator('tbody tr').count(),4);
-        assert.match(await cash.innerText(),/7 \/ 35/);
+        assert.match(await cash.innerText(),/7 \/ 36/);
         assert.match(await cash.innerText(),/不新增入金/);
         assert.match(await cash.innerText(),/未證明漏登、重複或分類錯誤/);
         const isolated=await page.evaluate(async receipt=>{
