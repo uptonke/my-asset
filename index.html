@@ -9652,7 +9652,7 @@
                                             <p class="text-xs text-gray-400 mt-2">預覽不修正原始 ECON EOD 資料；即使恢復連續樣本，也不能將假設現金或混合估值用於正式績效、PIT、模型晉級、排序或交易。需獨立銀行／券商證據才能進行帳本更正。</p>
                                         </section>
                                     </template>
-                                    <p v-else-if="autonomousTelemetry.dry.health.nav_remediation_error" class="text-xs text-amber-300 mt-2">歷史 NAV 修復預覽未通過核對；既有現金研究與正式核證不變。</p>
+                                    <p v-else-if="autonomousTelemetry.dry.health.nav_remediation_error" class="text-xs text-amber-300 mt-2">歷史 NAV 修復預覽未通過核對；既有現金研究與正式核證不變。<span v-if="autonomousTelemetry.dry.health.nav_remediation_reason"> 原因：{{ autonomousTelemetry.dry.health.nav_remediation_reason }}</span></p>
                                     <p v-if="autonomousTelemetry.dry.detail_status==='VERIFIED'" class="text-xs text-gray-300 mt-2">獨立明細已核對｜選擇契約可用候選 {{ autonomousTelemetry.dry.review_display.eligible_count }} 項｜Gemini 未啟用</p>
                                     <p v-else class="text-xs text-amber-300 mt-2">{{ autonomousTelemetry.dry.detail_status==='INVALID'?'獨立明細身分未核對':'舊版回執：尚未保存獨立明細' }}</p>
                                     <p class="text-xs text-gray-400 mt-2">共同重點 {{ autonomousTelemetry.dry.health.cro_review_preview.overlap }} 筆。重點差異不等於新版較準確；治理優先順序為預設研究規則。</p>
