@@ -9563,9 +9563,30 @@
                             </div>
                         </div>
                     </div>
-                    <div v-if="performanceAttribution?.mc_optimizer_research?.candidate_evidence_v211" class="rounded-lg border border-white/10 p-2 md:p-3 mt-2 min-w-0">
+                    <div class="rounded-lg border border-white/10 p-2 md:p-3 mt-2 min-w-0" id="mc-opt-candidate-evidence">
                         <h5 class="text-sm font-semibold text-white">MC OPT 2.1.1 · 配置研究候選（不列入正式排序）</h5>
-                        <template v-for="c in [performanceAttribution.mc_optimizer_research.candidate_evidence_v211]" :key="c.version">
+                        <p class="text-xs text-gray-400 mt-1" role="status">{{ mcOptReportReadStatus }}｜發布狀態 {{ performanceAttribution?.ops_metadata?.modules?.mc_optimizer_research?.state || '未提供' }}</p>
+                        <div v-if="!performanceAttribution?.mc_optimizer_research?.candidate_evidence_v211" class="text-xs text-amber-300 mt-2" role="status">
+                            <p>目前沒有有效候選投組結果。{{ performanceAttribution?.mc_optimizer_research?.reason || (performanceAttribution?.ops_metadata?.modules?.mc_optimizer_research?.state==='STALE_NOT_ACTIVE'?'上次研究因基礎報告重新發布而失效；不得視為當前配置。':'需等待有效私人研究報告或來源核證。') }}</p>
+                            <template v-for="old in (performanceAttribution?.ops_retained_research?.mc_optimizer_research ? [performanceAttribution.ops_retained_research.mc_optimizer_research] : [])" :key="old.source_report_id || 'inactive'">
+                                <div class="rounded border border-amber-500/30 p-2 mt-2" aria-label="歷史候選投組（已失效）">
+                                    <p class="font-semibold">歷史候選投組 · 已失效／不可用於當前決策</p>
+                                    <p>NAV {{ old.nav_as_of || '—' }}｜生成時間 {{ old.generated_at ? riskTaipeiTime(old.generated_at) : '—' }}｜{{ old.state }}</p>
+                                    <p>歷史結果僅供查閱，不可重播為當前核證、不列入排名或交易。</p>
+                                    <div v-if="old.result?.candidate_evidence_v211?.status==='RESEARCH_ONLY' && Array.isArray(old.result.candidate_evidence_v211.rows)" class="overflow-x-auto mt-2">
+                                        <table class="w-full text-left text-xs" style="width:max-content;min-width:100%">
+                                            <thead><tr><th class="p-2">歷史候選 / λ</th><th class="p-2">年化波動</th><th class="p-2">單向換手</th><th class="p-2">一次費用</th><th v-for="m in ['Normal','Student-t','Jump']" :key="m" class="p-2">{{ m }} VaR / ES</th></tr></thead>
+                                            <tbody><tr v-for="v in old.result.candidate_evidence_v211.rows" :key="v.id">
+                                                <td class="p-2">{{ v.strategy==='CURRENT'?'當時持倉':(v.strategy==='MIN_VARIANCE'?'Min Var':'Robust')+' λ='+v.penalty }}</td>
+                                                <td v-for="k in ['annualized_volatility','turnover_oneway','fee_fraction']" :key="k" class="p-2">{{ typeof v[k]==='number'&&Number.isFinite(v[k])?(100*v[k]).toFixed(k==='fee_fraction'?3:2)+'%':'—' }}</td>
+                                                <td v-for="m in ['NORMAL_SHRINK','STUDENT_T_SHRINK','JUMP_STRESS']" :key="m" class="p-2 whitespace-nowrap">{{ ['var95_loss','es95_loss'].map(k=>typeof v.risk?.[m]?.[k]==='number'&&Number.isFinite(v.risk[m][k])?(100*v.risk[m][k]).toFixed(2)+'%':'—').join(' / ') }}</td>
+                                            </tr></tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                        <template v-for="c in (performanceAttribution?.mc_optimizer_research?.candidate_evidence_v211 ? [performanceAttribution.mc_optimizer_research.candidate_evidence_v211] : [])" :key="c.version">
                         <p class="text-xs text-gray-400 mt-1">NAV {{ c.source?.as_of || '—' }} · {{ c.training_weeks ?? '—' }} 週行情 · 13 週 / 20,000 路徑；初始交易費用已扣除，固定權重路徑未計週內或後續再平衡費用。歷史漂移代理，不是預測或交易指令。</p>
                         <p class="text-xs mt-1" :class="c.status==='RESEARCH_ONLY'&&typeof c.result_sha256==='string'&&/^[a-f0-9]{64}$/.test(c.result_sha256)&&autonomousHealth?.health?.policy_mc_candidates?.MC_ALLOC_PENALTY_SHADOW?.status==='RESEARCH_ONLY'&&autonomousHealth.health.policy_mc_candidates.MC_ALLOC_PENALTY_SHADOW.result_sha256===c.result_sha256&&autonomousHealth.health.nav_date===c.source?.as_of?'text-emerald-300':'text-amber-300'">{{ c.status==='RESEARCH_ONLY'&&typeof c.result_sha256==='string'&&/^[a-f0-9]{64}$/.test(c.result_sha256)&&autonomousHealth?.health?.policy_mc_candidates?.MC_ALLOC_PENALTY_SHADOW?.status==='RESEARCH_ONLY'&&autonomousHealth.health.policy_mc_candidates.MC_ALLOC_PENALTY_SHADOW.result_sha256===c.result_sha256&&autonomousHealth.health.nav_date===c.source?.as_of?'CRO 錨點及數值重播一致（研究限定）':autonomousHealth?.health?.policy_mc_candidates?.MC_ALLOC_PENALTY_SHADOW?.reason==='OPTIMIZER_PENALTY_REPLAY_MATCH'&&!autonomousHealth.health.policy_mc_candidates.MC_ALLOC_PENALTY_SHADOW.result_sha256?'後端曾通過重播；此份報告雜湊未保存，身分尚未核證':'CRO 尚未核證此份候選結果' }}</p>
                         <p v-if="c.status!=='RESEARCH_ONLY'" class="text-xs text-amber-300">{{ c.reason || c.status }}</p>
@@ -10404,7 +10425,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
