@@ -30,3 +30,23 @@ assert.ok(!reviewComparison(build(),legacy).review_focus.some(id=>id.startsWith(
 assert.throws(()=>reviewComparison({...build(),execution_permission:true},legacy),/REVIEW_INPUT/);
 assert.throws(()=>reviewComparison(build(),{...legacy,rule_focus_ids:['UNKNOWN']}),/LEGACY_FOCUS/);
 console.log('CRO 1.9.1 isolated review challenger passed');
+
+import {buildSelectionPreview,validateSelection,decorateReceipt,CONTRACT} from '../assets/js/agent-cro-selection-v191.mjs';
+r.RET_MWR.value=2;r.ALOC_LIMIT_BREACH_COUNT.value=1;r.ALOC_LIMIT_UNKNOWN_COUNT.value=1;r.OPT_BOUND_SAMPLE_WEEKS.value=52;
+const pv=build(),cmp=reviewComparison(pv,legacy),selected=buildSelectionPreview(pv,legacy,cmp);
+const response=ids=>JSON.stringify({contract:CONTRACT,focus_ids:ids});
+assert.deepEqual(validateSelection(response(selected.rule_focus),selected),cmp.review_focus);
+assert.equal(validateSelection(response(['ALOC_LIMIT_BREACH_COUNT','ALOC_LIMIT_UNKNOWN_COUNT','OPT_CURRENT_T_ES95']),selected),null);
+assert.equal(validateSelection(response(['ALOC_LIMIT_BREACH_COUNT','AUDT_OPEN_CASE_COUNT','UNKNOWN']),selected),null);
+assert.equal(validateSelection(JSON.stringify({contract:CONTRACT,focus_ids:selected.rule_focus,value:100}),selected),null);
+const h={nav_date:anchor,cross_module_preview:{PORT:{registered:2,candidates:0}},cro_review_preview:cmp};
+const s={contract:CONTRACT,provider_permission:false,execution_permission:false,eligible_count:selected.rows.length,legacy_details:selected.legacy_details,review_details:selected.review_details};
+const record={mode:'DRY_RUN',health:{...h,health_compaction:'HASHES_OMITTED'},research_detail_v191:{version:'CRO_RESEARCH_DETAIL_V1918',nav_date:anchor,health:h,selection:s}};
+const view=decorateReceipt(record);
+assert.equal(view.detail_status,'VERIFIED');
+assert.equal(view.review_display.review[0].label,'風險限制超限數');
+assert.equal(view.review_display.review[0].value,1);
+assert.equal(view.health.health_compaction,undefined);
+assert.equal(decorateReceipt({...record,research_detail_v191:null}).review_display.review[0].value,null);
+assert.equal(decorateReceipt({...record,research_detail_v191:{...record.research_detail_v191,nav_date:'2026-12-06'}}).detail_status,'INVALID');
+console.log('CRO selection contract and receipt projection passed');

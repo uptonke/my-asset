@@ -9478,9 +9478,19 @@
                                 <template v-if="autonomousTelemetry.dry.health.cro_review_preview && !autonomousTelemetry.dry.health.cro_review_preview_error">
                                     <p class="text-xs mt-2">舊版合格 {{ autonomousTelemetry.dry.health.cro_review_preview.legacy_count }}｜共用引擎完全相符 {{ autonomousTelemetry.dry.health.cro_review_preview.matched_count }}｜數值不符 {{ autonomousTelemetry.dry.health.cro_review_preview.mismatch_count }}｜新增審查／背景 {{ autonomousTelemetry.dry.health.cro_review_preview.review_count }}</p>
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2">
-                                        <div class="agent-kpi"><span>原 RULE_V3 重點</span><small class="break-all">{{ autonomousTelemetry.dry.health.cro_review_preview.legacy_focus.join('、') || '無' }}</small></div>
-                                        <div class="agent-kpi"><span>1.9.1 研究審查重點</span><small class="break-all">{{ autonomousTelemetry.dry.health.cro_review_preview.review_focus.join('、') || '無' }}</small></div>
+                                        <div v-for="group in [{label:'原 RULE_V3 重點',rows:autonomousTelemetry.dry.review_display?.legacy||[]},{label:'1.9.1 研究審查重點',rows:autonomousTelemetry.dry.review_display?.review||[]}]" :key="group.label" class="agent-kpi">
+                                            <span>{{ group.label }}</span>
+                                            <p v-if="!group.rows.length" class="text-xs text-gray-400">無</p>
+                                            <div v-for="r in group.rows" :key="r.id" class="border-t border-white/10 pt-2 mt-2">
+                                                <strong class="text-sm break-words">{{ r.label }}{{ r.value===null?'': '：'+Number(r.value.toPrecision(6)).toLocaleString('zh-TW',{maximumFractionDigits:6})+(r.unit?' '+r.unit:'') }}</strong>
+                                                <small v-if="r.basis" class="break-words">{{ r.basis }}｜{{ r.quality }}<template v-if="r.sample_weeks!==null">｜{{ r.sample_weeks }} 週</template></small>
+                                                <small v-else>歷史回執未保存數值及計算基礎</small>
+                                                <small class="break-all">{{ r.id }}</small>
+                                            </div>
+                                        </div>
                                     </div>
+                                    <p v-if="autonomousTelemetry.dry.detail_status==='VERIFIED'" class="text-xs text-gray-300 mt-2">獨立明細已核對｜選擇契約可用候選 {{ autonomousTelemetry.dry.review_display.eligible_count }} 項｜Gemini 未啟用</p>
+                                    <p v-else class="text-xs text-amber-300 mt-2">{{ autonomousTelemetry.dry.detail_status==='INVALID'?'獨立明細身分未核對':'舊版回執：尚未保存獨立明細' }}</p>
                                     <p class="text-xs text-gray-400 mt-2">共同重點 {{ autonomousTelemetry.dry.health.cro_review_preview.overlap }} 筆。重點差異不等於新版較準確；治理優先順序為預設研究規則。</p>
                                 </template>
                                 <p v-else class="text-xs text-amber-300 mt-2">尚無已核證的新版比較；請執行新版私人 Dry Run。</p>
@@ -10394,7 +10404,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
