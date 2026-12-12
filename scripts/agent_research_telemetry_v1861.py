@@ -231,10 +231,10 @@ def health_payload(ctx,gate):
         out["nav_sample_audit_error"]="AUDIT_BLOCKED"
     lanes=ctx.get("nav_research_lanes")
     if lanes is not None:
-        from agent_evidence_nav_lanes_v194 import canonical
+        from agent_evidence_nav_lanes_v194 import canonical, matches_actual_governance
         try:clean=canonical(lanes,nav,out.get("nav_sample_audit"))
         except (ValueError,TypeError,KeyError,OverflowError):clean=None
-        if clean is not None and clean==lanes:out["nav_research_lanes"]=clean
+        if clean is not None and clean==lanes and matches_actual_governance(clean,out.get("cro_selection_preview") or {}):out["nav_research_lanes"]=clean
         else:out["nav_research_lanes_error"]="LANES_BLOCKED"
     if ctx.get("nav_research_lanes_error")=="LANES_BLOCKED":
         out.pop("nav_research_lanes",None)
