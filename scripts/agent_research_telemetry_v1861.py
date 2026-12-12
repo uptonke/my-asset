@@ -350,14 +350,15 @@ def main(lane):
     client=create_client(os.environ["SUPABASE_URL"],os.environ["SUPABASE_SERVICE_ROLE_KEY"])
     identity={"owner_id":owner,"lane":lane,"run_id":run,"run_attempt":attempt}
     # Verify migration and avoid executing an already-receipted attempt.
-    q=client.table(TABLE).select("run_id,research_detail_v191,stat_uncertainty_v197" if mode=="DRY_RUN" else "run_id")
+    q=client.table(TABLE).select("run_id,research_detail_v191,stat_uncertainty_v197,decision_quality_v198" if mode=="DRY_RUN" else "run_id")
     for key,value in identity.items():q=q.eq(key,value)
     existing=q.limit(1).execute().data
     if not isinstance(existing,list) or existing:raise RuntimeError("RECEIPT_PREFLIGHT")
     started=datetime.now(timezone.utc)
     with tempfile.TemporaryDirectory() as tmp:
         health_path=Path(tmp)/"health.json"
-        child_env={**os.environ,"AGENT_RESEARCH_HEALTH_FILE":str(health_path)}
+        packet_path=Path(tmp)/"decision_packet.json"
+        child_env={**os.environ,"AGENT_RESEARCH_HEALTH_FILE":str(health_path),"AGENT_DECISION_PACKET_FILE":str(packet_path)}
         p=subprocess.run([sys.executable,str(Path(__file__).with_name(SCRIPTS[lane]))],env=child_env,capture_output=True,text=True,errors="replace")
         status,reason=classify(lane,p.returncode,p.stdout)
         health={}
@@ -376,10 +377,21 @@ def main(lane):
         if detail is not None:row["research_detail_v191"]=detail
         uncertainty=build_uncertainty_module(detail,identity) if mode=="DRY_RUN" and status=="PASS" else None
         if uncertainty is not None:row["stat_uncertainty_v197"]=uncertainty
+        quality=None
+        if mode=="DRY_RUN" and status=="PASS" and detail is not None and packet_path.exists():
+            try:
+                from agent_evidence_decision_quality_v198 import build,gemini_saved
+                packet=json.loads(packet_path.read_text(encoding="utf-8"))
+                quality=build(detail,identity,packet,gemini_saved(client,owner,packet),os.environ.get("GITHUB_SHA"))
+                if quality is not None and health_bytes(quality)>12000:quality=None
+            except Exception:quality=None
+        if quality is not None:row["decision_quality_v198"]=quality
         saved=client.table(TABLE).insert(row).execute().data
         if not isinstance(saved,list) or len(saved)!=1 or any(saved[0].get(k)!=v for k,v in identity.items()):raise RuntimeError("RECEIPT_UNCONFIRMED")
         if detail is not None and saved[0].get("research_detail_v191")!=detail:raise RuntimeError("DETAIL_UNCONFIRMED")
         if uncertainty is not None and saved[0].get("stat_uncertainty_v197")!=uncertainty:raise RuntimeError("STAT_DETAIL_UNCONFIRMED")
+        if quality is not None and saved[0].get("decision_quality_v198")!=quality:raise RuntimeError("DECISION_DETAIL_UNCONFIRMED")
+        if mode=="DRY_RUN":print("DECISION_QUALITY_MODULE","RECORDED" if quality is not None else "UNAVAILABLE")
         if mode=="DRY_RUN":print("STAT_UNCERTAINTY_MODULE", "RECORDED" if uncertainty is not None else "UNAVAILABLE")
         print("RESEARCH_TELEMETRY_RECORDED",lane,mode,status,reason)
         return 1 if p.returncode or status in ("FAILED","BLOCKED") else 0

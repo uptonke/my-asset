@@ -53,5 +53,22 @@ alter table public.agent_research_telemetry_v1861
  and coalesce(stat_uncertainty_v197->'pit_permission'='false'::jsonb,false)
  and coalesce(jsonb_typeof(stat_uncertainty_v197->'rows')='array',false)
  ));
+-- Structured evidence quality; existing immutable owner-only receipt.
+alter table public.agent_research_telemetry_v1861 add column if not exists decision_quality_v198 jsonb;
+alter table public.agent_research_telemetry_v1861 drop constraint if exists agent_decision_quality_v198_check;
+alter table public.agent_research_telemetry_v1861 add constraint agent_decision_quality_v198_check check (
+ decision_quality_v198 is null or (
+ lane='SHADOW' and mode='DRY_RUN' and status='PASS' and research_detail_v191 is not null
+ and octet_length(decision_quality_v198::text)<=16384
+ and coalesce(decision_quality_v198->>'version'='CRO_DECISION_QUALITY_V198',false)
+ and coalesce(decision_quality_v198->>'run_id'=run_id,false)
+ and coalesce(decision_quality_v198->'run_attempt'=to_jsonb(run_attempt),false)
+ and coalesce(decision_quality_v198->>'nav_date'=health->>'nav_date',false)
+ and coalesce(decision_quality_v198->'research_only'='true'::jsonb,false)
+ and coalesce(decision_quality_v198->'ranking_permission'='false'::jsonb,false)
+ and coalesce(decision_quality_v198->'execution_permission'='false'::jsonb,false)
+ and coalesce(decision_quality_v198->'ledger_write_permission'='false'::jsonb,false)
+ and coalesce(decision_quality_v198->'pit_permission'='false'::jsonb,false)
+ ));
 commit;
 notify pgrst,'reload schema';

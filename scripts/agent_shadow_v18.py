@@ -257,6 +257,11 @@ def dry_run_context(row,now):
     gate=nav_gate(datetime.fromisoformat(ctx["nav_date"]).date(),now)
     from agent_research_telemetry_v1861 import write_health
     write_health(ctx,gate)
+    target=os.environ.get("AGENT_DECISION_PACKET_FILE")
+    if target:
+        from agent_evidence_decision_quality_v198 import packet
+        p=packet(ctx)
+        if p is not None:Path(target).write_text(json.dumps(p,allow_nan=False),encoding="utf-8")
     print("SHADOW_DRY_RUN_PASS "+gate+" RESEARCH_ONLY NO_MODEL_CALL NO_WRITE")
 
 SAFE_BLOCKS={"FUTURE_NAV","SATURDAY_NAV_REQUIRED","ANCHOR_UNVERIFIED",
