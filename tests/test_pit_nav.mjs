@@ -41,3 +41,43 @@ assert.throws(()=>ctx.resolve('Buy','TEST','美股',hist,hold));
 assert.throws(()=>ctx.resolve('Sell','TEST','台股',[...hist,{type:'Sell',ticker:'TEST',category:'美股'}],hold));
 assert.equal(ctx.resolve('Buy','NEW','美股',[],[]),'美股');
 console.log('Instrument category guard checks passed');
+
+
+/* OPS 1.0.10: exercise the exact shipped write planner and flush code with a
+ * controlled Supabase double. Backend publication is deliberately modeled as
+ * a separate writer, not as an atomic browser-side CAS. */
+const ws=s.indexOf('let syncTimer = null;'),we=s.indexOf('async function saveData()',ws);
+assert.ok(ws>=0&&we>ws);
+const initial={ledger_data:[{id:1,qty:1}],history_data:[{date:'2026-12-05'}],stock_meta:{X:{name:'X'}},settings:{exchangeRate:32,sheetUrl:'',fireTargets:{},priceMap:{},liquidityBufferRatio:0,serverOnly:'keep'}};
+let cloud=JSON.parse(JSON.stringify(initial)),reads=0,writes=[],invalidations=0,alerts=0,scheduled=null;
+const wc=vm.createContext({
+ cloudWriteBaseline:null,cloudWriteEpoch:0,cloudWriteInFlight:false,cloudWriteQueued:false,
+ cloudHydrated:{value:true},cloudBaselineHadPortfolioData:{value:true},isDbSyncing:{value:false},
+ transactions:{value:initial.ledger_data},realHistoryData:{value:initial.history_data},stockMeta:{value:initial.stock_meta},
+ exchangeRate:{value:32},sheetUrl:{value:''},fireTargets:{value:{}},priceMap:{value:{}},liquidityBufferRatio:{value:0},
+ performanceAttribution:{value:{id:'published'}},invalidateMcOptReportRead:()=>{invalidations++},
+ console:{error(){}},alert:()=>{alerts++},setTimeout:fn=>{scheduled=fn;return 1},clearTimeout:()=>{scheduled=null},
+ supabase:{auth:{getSession:async()=>({data:{session:{user:{id:'owner'}}}})},from:()=>({
+  select(keys){this.keys=keys;return this},eq(){return this},update(patch){this.patch=JSON.parse(JSON.stringify(patch));return this},
+  async single(){if(this.patch){writes.push(this.patch);cloud={...cloud,...this.patch};return {data:{id:1},error:null}}
+    reads++;return {data:Object.fromEntries(this.keys.split(',').map(k=>[k,cloud[k]])),error:null}}
+ })}});
+vm.runInContext(s.slice(ws,we)+`
+this.init=()=>{cloudWriteBaseline=makeCloudWriteBaseline(cloudWriteSnapshot(),this.remote,'owner')};
+this.queue=queueCloudWrite;this.flush=flushCloudWrite;this.ack=acknowledgeVerifiedNav;`,wc);
+wc.remote=initial;wc.init();
+wc.queue();assert.equal(reads,0);assert.equal(writes.length,0);assert.equal(invalidations,0);assert.equal(scheduled,null);
+wc.exchangeRate.value=33;wc.queue();assert.equal(invalidations,1);assert.ok(scheduled);await wc.flush();
+assert.equal(writes.length,1);assert.deepEqual(Object.keys(writes[0]),['settings']);assert.equal(writes[0].settings.serverOnly,'keep');assert.equal(cloud.settings.exchangeRate,33);
+wc.queue();assert.equal(writes.length,1);
+// An independently published NAV must not be overwritten by a stale local edit.
+cloud.history_data=[...cloud.history_data,{date:'2026-12-12'}];
+wc.realHistoryData.value=[{date:'2026-12-06'}];wc.queue();await wc.flush();
+assert.equal(writes.length,1);assert.equal(alerts,1);assert.equal(cloud.history_data.length,2);
+// A verified NAV read advances the local and remote baseline without writing.
+wc.realHistoryData.value=cloud.history_data;wc.ack(cloud.history_data);wc.queue();
+assert.equal(writes.length,1);
+// Independent ledger change does not cause an unchanged local ledger to be sent.
+cloud.ledger_data=[{id:1,qty:5}];wc.exchangeRate.value=34;wc.queue();await wc.flush();
+assert.equal(writes.length,2);assert.deepEqual(Object.keys(writes[1]),['settings']);assert.equal(cloud.ledger_data[0].qty,5);
+console.log('OPS 1.0.10 no-op, partial write, remote conflict and verified NAV regression passed');
