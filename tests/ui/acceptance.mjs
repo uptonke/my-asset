@@ -59,6 +59,7 @@ const mock=`window.supabase={createClient(){const seed=${JSON.stringify(seed)};r
  return {select(){return this},eq(){return this},order(){return this},limit:async()=>({data:[],error:null}),insert(){window.__uiAgentWrites=(window.__uiAgentWrites||0)+1;throw Error('Unexpected research write')}};
  }return {
  select(){return this},eq(){return this},single:async()=>({data:{...seed,settings:{...seed.settings,...JSON.parse(localStorage.getItem('ui-mock-settings')||'{}')}},error:null}),
+ update(row){if(row.settings)localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {eq(){return this},select(){return this},single:async()=>({data:{id:1},error:null})}},
  upsert:async row=>{localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {error:null}}}},
  rpc:async name=>{if(name==='get_econometrics_detail_v132')window.__uiEconRequests=(window.__uiEconRequests||0)+1;return {data:null,error:{message:'Synthetic RPC unavailable: '+name}}}
  }}};`;
