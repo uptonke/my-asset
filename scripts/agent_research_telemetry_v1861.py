@@ -136,11 +136,18 @@ def split_health(health):
     """Full sanitized detail + existing compact summary, in ONE immutable row."""
     full=json.loads(json.dumps(health,allow_nan=False))
     selection=full.pop("cro_selection_preview",None)
+    summary={k:v for k,v in full.items() if k!="nav_sample_audit"}
     if selection is None or "cross_module_preview_error" in full or "cro_review_preview_error" in full:
-        return budget_health(full),None
+        return budget_health(summary),None
     detail={"version":"CRO_RESEARCH_DETAIL_V1918","nav_date":full["nav_date"],"health":full,"selection":selection}
-    if health_bytes(detail)>DETAIL_BUDGET:raise ValueError("DETAIL_BUDGET_EXCEEDED")
-    return budget_health(full),detail
+    if health_bytes(detail)>DETAIL_BUDGET:
+        if "nav_sample_audit" not in full:raise ValueError("DETAIL_BUDGET_EXCEEDED")
+        # Preserve the previously valid receipt even if the additive audit does not fit.
+        full.pop("nav_sample_audit")
+        full["nav_sample_audit_error"]="AUDIT_BLOCKED"
+        summary["nav_sample_audit_error"]="AUDIT_BLOCKED"
+        if health_bytes(detail)>DETAIL_BUDGET:raise ValueError("DETAIL_BUDGET_EXCEEDED")
+    return budget_health(summary),detail
 
 def health_payload(ctx,gate):
     nav=ctx.get("nav_date")
@@ -203,6 +210,21 @@ def health_payload(ctx,gate):
         if safe is not None:out["cro_selection_preview"]=safe
         else:out["cro_selection_preview_error"]="PREVIEW_BLOCKED"
     if ctx.get("cro_selection_preview_error")=="PREVIEW_BLOCKED":out["cro_selection_preview_error"]="PREVIEW_BLOCKED"
+    audit=ctx.get("nav_sample_audit")
+    if audit is not None:
+        from agent_evidence_nav_audit_v193 import canonical, matches_governance
+        clean=canonical(audit,nav,n)
+        b=out.get("nav_break") or {}
+        first=clean["first_break"] if clean is not None else None
+        reason={"NAV_MISSING":"ANCHOR_NAV_MISSING_OR_DUPLICATE","NAV_DUPLICATE":"ANCHOR_NAV_MISSING_OR_DUPLICATE"}
+        expected_break={"date":first[0],"reason":reason.get(first[1],first[1])} if first else {"date":None,"reason":"WINDOW_LIMIT"}
+        if (clean is not None and clean==audit and b==expected_break and
+            matches_governance(clean,out.get("cro_selection_preview") or {})):
+            out["nav_sample_audit"]=clean
+        else:out["nav_sample_audit_error"]="AUDIT_BLOCKED"
+    if ctx.get("nav_sample_audit_error")=="AUDIT_BLOCKED":
+        out.pop("nav_sample_audit",None)
+        out["nav_sample_audit_error"]="AUDIT_BLOCKED"
     return out
 
 # PostgreSQL constrains octet_length(health::text) <= 4096. All sanitized
