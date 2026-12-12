@@ -140,6 +140,12 @@ def build_context(row,now,*,dry_run=False):
                 result["nav_research_lanes"]=build(row,nav,tx,dates,result,payload,result["nav_sample_audit"],None,datetime.now(timezone.utc))
         except Exception:
             result["nav_research_lanes_error"]="LANES_BLOCKED"
+    if dry_run and result.get("nav_research_lanes"):
+        try:
+            from agent_evidence_cash_reconciliation_v195 import build
+            result["cash_reconciliation"]=build(row,tx,research.get("detail"),result["nav_research_lanes"])
+        except Exception:
+            result["cash_reconciliation_error"]="CASH_RESEARCH_BLOCKED"
     # Capital sleeve diagnostics are not mislabeled as look-through FX exposure.
     return {"version":"VERIFIED_NAV_CRO_CONTEXT_V3","nav_date":str(latest),"capture_at":anchor["captured_at"],"verified_contiguous_weeks":len(dates)-1,"assets":assets,"capital_diagnostics":{"usd_capital_weight_pct":sum(a["baseline_bps"] for a in assets if a["currency"]=="USD")/100,"max_sleeve_pct":max(a["baseline_bps"] for a in assets)/100},"source_manifest_sha256":digest({"history":full_history,"ledger":full_ledger}),"alpha_cache_sha256":digest(cache) if result["coverage"]["COMMON_WEEKLY_ALPHA"]=="ELIGIBLE" else None,"research_only":True,"execution_permission":False,"source_diagnostics":bound.get("diagnostics",{}),"nav_break":nav_break,"source_mode":source_mode,"eligible_evidence_count":len(result["rows"]),"policy_mc_candidates":policy_mc_candidates,**result}
 
