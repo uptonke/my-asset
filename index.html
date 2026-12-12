@@ -9472,6 +9472,27 @@
                     <p v-if="autonomousHealth?.health?.nav_break?.reason==='ANCHOR_CAPTURE_MISSING_OR_UNSUPPORTED'" class="text-xs text-amber-300 mt-2">歷史 NAV 沒有可驗證的原始估值快照；需取得原始紀錄，否則保持缺口並累積新週資料。</p>
                     <p v-if="autonomousHealth" class="text-xs text-gray-300 mt-2">NAV {{ autonomousHealth.health.nav_date }}｜連續核證 {{ autonomousHealth.health.verified_weeks }} 週｜{{ autonomousHealth.mode }}｜{{ croDecisionTime(autonomousHealth.finished_at) }}｜{{ autonomousDiagnosticLabel(autonomousHealth.health.gate) }}</p>
                     <p v-else class="text-xs text-gray-400 mt-2">尚無可讀取的遙測核證摘要；請執行一次新版 Dry Run。</p>
+                    <section id="agent-research-center-v1911" class="rounded-lg border border-white/10 p-3 mt-2" aria-label="研究總覽">
+                        <h5 class="text-sm font-semibold text-white">Research Center · AGENT 1.9.11</h5>
+                        <p class="text-xs text-gray-400 mt-1">僅供研究｜最近保存的唯讀回執，非即時監控、績效認證或交易許可。</p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 mt-2">
+                            <div class="agent-kpi"><span>研究完整性</span><strong>{{ autonomousTelemetry?.dry?.guard_display?.status || '未確認' }}</strong><small>完整不代表模型有效</small></div>
+                            <div class="agent-kpi"><span>來源 NAV／核證週數</span><strong>{{ autonomousTelemetry?.dry?.health?.nav_date || '—' }}</strong><small>{{ autonomousTelemetry?.dry?.health?.verified_weeks ?? '—' }} 週｜明細 {{ autonomousTelemetry?.dry?.detail_status || '未確認' }}</small></div>
+                            <div class="agent-kpi"><span>前瞻 cohort／已觀察窗口</span><strong>{{ autonomousTelemetry?.dry?.health?.prospective?.cohort_count ?? '—' }} / {{ autonomousTelemetry?.dry?.health?.prospective?.windows?.filter(z=>z.status==='OBSERVED_CERTIFIED_CONTEXT').length ?? '—' }}</strong><small>情境觀察不是 AI 投資績效</small></div>
+                            <div class="agent-kpi"><span>最近觸發／保存時間</span><strong>{{ autonomousTelemetry?.dry?.guard_display?.trigger || '未確認' }}</strong><small>{{ autonomousTelemetry?.dry?.finished_at ? croDecisionTime(autonomousTelemetry.dry.finished_at) : '—' }}</small></div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+                            <div v-for="m in [{key:'cash_reconciliation',id:'agent-cash-reconciliation-v195',label:'1.9.5 歷史現金'},{key:'nav_remediation',id:'agent-nav-remediation-v196',label:'1.9.6 歷史 NAV'},{key:'stat_uncertainty',id:'agent-stat-uncertainty-v197',label:'1.9.7 統計治理'},{key:'decision_quality',id:'agent-decision-quality-v198',label:'1.9.8 決策品質'},{key:'prospective',id:'agent-prospective-v199',label:'1.9.9 前瞻驗證'}]" :key="m.key" class="agent-kpi">
+                                <span>{{ m.label }}</span>
+                                <strong :class="autonomousTelemetry?.dry?.detail_status==='VERIFIED' && autonomousTelemetry?.dry?.health?.[m.key] ? 'text-emerald-300':'text-amber-300'">{{ autonomousTelemetry?.dry?.detail_status==='VERIFIED' && autonomousTelemetry?.dry?.health?.[m.key] ? '有核對回執' : autonomousTelemetry?.dry?.health?.[m.key+'_error'] ? 'BLOCKED' : '未確認' }}</strong>
+                                <a v-if="autonomousTelemetry?.dry?.detail_status==='VERIFIED' && autonomousTelemetry?.dry?.health?.[m.key]" :href="'#'+m.id" class="text-xs underline">查看研究明細</a>
+                            </div>
+                        </div>
+                        <p v-if="autonomousTelemetry?.dry?.health?.prospective" class="text-xs text-gray-300 mt-2">4／13 週窗口：{{ autonomousTelemetry.dry.health.prospective.windows.filter(z=>z.status==='PENDING').length }} 未成熟｜{{ autonomousTelemetry.dry.health.prospective.windows.filter(z=>z.status==='MATURE_WAITING_CERTIFIED_PANEL').length }} 到期待核證。</p>
+                        <p class="text-xs text-gray-400 mt-2">下一個 NAV 擷取排程 {{ autonomousSchedule.nav ? croDecisionTime(autonomousSchedule.nav) : '—' }}；不保證研究開始。週日 11:15 備援需另行啟用，設定狀態未確認。</p>
+                        <p class="text-xs text-gray-400 mt-1">若回執缺失或阻擋，先檢查工作流及來源；需要時手動執行 dry_run=true、refresh_sources=false。自動失敗不重試。</p>
+                        <a class="text-xs underline" href="https://github.com/uptonke/my-asset/actions/workflows/private-agent-shadow-research.yml" target="_blank" rel="noopener noreferrer">開啟研究工作流</a>
+                    </section>
                     <section v-if="autonomousTelemetry?.dry?.guard_display" id="agent-autonomous-guard-v1910" class="rounded-lg border border-white/10 p-3 mt-2">
                         <h5 class="text-sm font-semibold text-white">自動研究與失效保護 · AGENT 1.9.10</h5>
                         <div v-for="g in [autonomousTelemetry.dry.guard_display]" :key="g.status">
