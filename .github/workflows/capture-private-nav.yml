@@ -34,7 +34,11 @@ jobs:
           python-version: '3.11'
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests -p test_automated_nav_v24.py
-      - run: python scripts/capture_private_nav.py
+      - id: nav
+        run: python scripts/capture_private_nav.py
+      - name: "NAV_RESULT: ${{ steps.nav.outputs.reason }}"
+        if: failure() && steps.nav.outputs.reason != ''
+        run: echo "Capture blocked; see sanitized reason in step name."
   attribution:
     needs: capture
     if: github.ref == 'refs/heads/main' && needs.capture.result == 'success'
