@@ -8,6 +8,7 @@ import {validateCashReconciliation} from './agent-cash-reconciliation-v195.mjs';
 import {validateNavRemediation} from './agent-nav-remediation-v196.mjs';
 import {validateUncertainty} from './agent-stat-uncertainty-v197.mjs';
 import {validateDecisionQuality} from './agent-decision-quality-v198.mjs';
+import {validateProspective} from './agent-prospective-v199.mjs';
 export const CONTRACT='CRO_REVIEW_SELECTION_V191';
 const labels=Object.freeze({
  RET_DIETZ:'年化 Modified Dietz 報酬',RET_MWR:'年化 MWR／XIRR',SPY_ADJ_ALPHA:'SPY 含息代理 Jensen Alpha',TW50_ADJ_ALPHA:'0050 含息代理 Jensen Alpha',
@@ -113,6 +114,11 @@ export function decorateReceipt(record){
    if(quality!=null){
     if(record.lane==='SHADOW'&&record.status==='PASS'&&validateDecisionQuality(quality,{...d,health:h},record))h={...h,decision_quality:quality};
     else h={...h,decision_quality_error:'RECEIPT_VALIDATION_FAILED'};
+   }
+   const prospective=record.prospective_v199;
+   if(prospective!=null){
+    if(record.lane==='SHADOW'&&record.status==='PASS'&&validateProspective(prospective,h.decision_quality,{...d,health:h},record))h={...h,prospective:prospective};
+    else h={...h,prospective_error:'RECEIPT_VALIDATION_FAILED'};
    }
    const uncertainty=record.stat_uncertainty_v197;
    if(uncertainty!=null){

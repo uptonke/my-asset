@@ -70,5 +70,34 @@ alter table public.agent_research_telemetry_v1861 add constraint agent_decision_
  and coalesce(decision_quality_v198->'ledger_write_permission'='false'::jsonb,false)
  and coalesce(decision_quality_v198->'pit_permission'='false'::jsonb,false)
  ));
+-- First prospective research cohort per NAV date, bounded immutable owner-only receipts.
+alter table public.agent_research_telemetry_v1861 add column if not exists prospective_v199 jsonb;
+alter table public.agent_research_telemetry_v1861 drop constraint if exists agent_prospective_v199_check;
+alter table public.agent_research_telemetry_v1861 add constraint agent_prospective_v199_check check (
+ prospective_v199 is null or (
+ lane='SHADOW' and mode='DRY_RUN' and status='PASS' and decision_quality_v198 is not null
+ and jsonb_typeof(prospective_v199)='object'
+ and octet_length(prospective_v199::text)<=49152
+ and coalesce(prospective_v199->>'version'='CRO_PROSPECTIVE_V199',false)
+ and coalesce(prospective_v199->>'nav_date'=health->>'nav_date',false)
+ and coalesce(prospective_v199->>'run_id'=run_id,false)
+ and coalesce(prospective_v199->'run_attempt'=to_jsonb(run_attempt),false)
+ and coalesce(prospective_v199->>'quality_trial_key'=decision_quality_v198->>'trial_key',false)
+ and coalesce(prospective_v199->'research_only'='true'::jsonb,false)
+ and coalesce(prospective_v199->'ranking_permission'='false'::jsonb,false)
+ and coalesce(prospective_v199->'execution_permission'='false'::jsonb,false)
+ and coalesce(prospective_v199->'ledger_write_permission'='false'::jsonb,false)
+ and coalesce(prospective_v199->'pit_permission'='false'::jsonb,false)
+ and coalesce(jsonb_typeof(prospective_v199->'registration') in ('null','object'),false)
+ and (prospective_v199->'registration'='null'::jsonb or (
+  coalesce(prospective_v199#>>'{registration,nav_date}'=health->>'nav_date',false)
+  and coalesce(prospective_v199#>>'{registration,run_id}'=run_id,false)
+  and coalesce(prospective_v199#>'{registration,run_attempt}'=to_jsonb(run_attempt),false)
+  and coalesce(prospective_v199#>>'{registration,trial_key}'=decision_quality_v198->>'trial_key',false)
+ ))
+ ));
+create unique index if not exists agent_prospective_v199_cohort_once
+ on public.agent_research_telemetry_v1861(owner_id,(prospective_v199#>>'{registration,nav_date}'))
+ where jsonb_typeof(prospective_v199->'registration')='object';
 commit;
 notify pgrst,'reload schema';

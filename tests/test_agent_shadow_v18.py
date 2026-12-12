@@ -445,4 +445,42 @@ class DecisionQualityTests(unittest.TestCase):
         self.assertFalse(valid_rows(rows+[rows[0]]))
         self.assertIsNone(build(detail,identity,{**p,"rows":[[*rows[0][:3],1,""],rows[1]]},gem,"b"*40))
 
+class ProspectiveValidationTests(unittest.TestCase):
+    def test_forward_registration_and_first_observation(self):
+        from agent_evidence_prospective_v199 import build,observe,window
+        from datetime import timedelta
+        q={"nav_date":"2026-12-12","run_id":"10","run_attempt":1,"trial_key":"a"*64,"input_sha256":"b"*64,"commit":"c"*40,
+            "scores":[{"engine":"RULE_V3","focus_ids":["EFF_SHARPE"]},{"engine":"CRO_V192","focus_ids":["ALOC_BAND_BREACH_COUNT"]}]}
+        d={"nav_date":q["nav_date"],"health":{}}
+        stamp="2026-12-12T14:00:00+00:00"
+        v=build(d,q,[],stamp,q)
+        self.assertEqual(v["cohort_count"],1)
+        self.assertEqual(v["windows"][0]["anchor_date"],"2026-12-19")
+        self.assertEqual(v["windows"][0]["end_date"],"2027-01-16")
+        self.assertEqual(v["windows"][0]["earliest_review"],"2027-01-24")
+        self.assertTrue(all(x["status"]=="PENDING" for x in v["windows"]))
+        self.assertFalse(v["ranking_permission"])
+        history=[{"run_id":"10","run_attempt":1,"finished_at":stamp,"prospective_v199":v}]
+        q2={**q,"run_id":"11","run_attempt":1}
+        repeat=build(d,q2,history,"2026-12-13T10:00:00+00:00",q2)
+        self.assertIsNone(repeat["registration"])
+        self.assertEqual(repeat["cohort_count"],1)
+        q3={**q,"nav_date":"2027-01-23","run_id":"12"}
+        a,e=window(stamp,4)
+        d3={"nav_date":q3["nav_date"],"health":{"nav_research_lanes":{"rows":[[str(a+timedelta(weeks=i)),.01] for i in range(1,5)]}}}
+        at="2027-01-24T10:00:00+00:00"
+        mature=build(d3,q3,history,at,q3)
+        self.assertEqual(len(mature["new_observations"]),1)
+        z=mature["new_observations"][0]
+        self.assertAlmostEqual(z["actual_linked_dietz_pct"],100*(1.01**4-1),places=7)
+        self.assertEqual(z["status"],"OBSERVED_CERTIFIED_CONTEXT")
+        self.assertEqual(observe(v["registration"],4,{"health":{}},at)["status"],"MATURE_WAITING_CERTIFIED_PANEL")
+        history.append({"run_id":"12","run_attempt":1,"finished_at":at,"prospective_v199":mature})
+        q4={**q3,"run_id":"13"}
+        later=build(d3,q4,history,"2027-01-25T10:00:00+00:00",q4)
+        self.assertEqual(later["new_observations"],[])
+        self.assertEqual(later["windows"][0]["observed_at"],at)
+        self.assertEqual(later["engine_oos_performance"],"NOT_IDENTIFIED_NO_COMPARABLE_ACTIONS")
+        self.assertIsNone(build(d,q,[],"2026-12-15T00:00:00+00:00",q)["registration"])
+
 if __name__=="__main__":unittest.main()

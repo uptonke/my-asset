@@ -350,7 +350,7 @@ def main(lane):
     client=create_client(os.environ["SUPABASE_URL"],os.environ["SUPABASE_SERVICE_ROLE_KEY"])
     identity={"owner_id":owner,"lane":lane,"run_id":run,"run_attempt":attempt}
     # Verify migration and avoid executing an already-receipted attempt.
-    q=client.table(TABLE).select("run_id,research_detail_v191,stat_uncertainty_v197,decision_quality_v198" if mode=="DRY_RUN" else "run_id")
+    q=client.table(TABLE).select("run_id,research_detail_v191,stat_uncertainty_v197,decision_quality_v198,prospective_v199" if mode=="DRY_RUN" else "run_id")
     for key,value in identity.items():q=q.eq(key,value)
     existing=q.limit(1).execute().data
     if not isinstance(existing,list) or existing:raise RuntimeError("RECEIPT_PREFLIGHT")
@@ -386,11 +386,24 @@ def main(lane):
                 if quality is not None and health_bytes(quality)>12000:quality=None
             except Exception:quality=None
         if quality is not None:row["decision_quality_v198"]=quality
+        prospective=None
+        if quality is not None:
+            try:
+                from agent_evidence_prospective_v199 import build as build_prospective,read_history,archived_proxy_summary
+                stamp=datetime.now(timezone.utc).isoformat()
+                prospective=build_prospective(detail,quality,read_history(client,owner,stamp),stamp,identity)
+                prospective["archived_proxy"]=archived_proxy_summary(client,owner)
+                if health_bytes(prospective)>44000:prospective=None
+                if prospective is not None:row["finished_at"]=stamp
+            except Exception:prospective=None
+        if prospective is not None:row["prospective_v199"]=prospective
         saved=client.table(TABLE).insert(row).execute().data
         if not isinstance(saved,list) or len(saved)!=1 or any(saved[0].get(k)!=v for k,v in identity.items()):raise RuntimeError("RECEIPT_UNCONFIRMED")
         if detail is not None and saved[0].get("research_detail_v191")!=detail:raise RuntimeError("DETAIL_UNCONFIRMED")
         if uncertainty is not None and saved[0].get("stat_uncertainty_v197")!=uncertainty:raise RuntimeError("STAT_DETAIL_UNCONFIRMED")
         if quality is not None and saved[0].get("decision_quality_v198")!=quality:raise RuntimeError("DECISION_DETAIL_UNCONFIRMED")
+        if prospective is not None and saved[0].get("prospective_v199")!=prospective:raise RuntimeError("PROSPECTIVE_DETAIL_UNCONFIRMED")
+        if mode=="DRY_RUN":print("PROSPECTIVE_MODULE","RECORDED" if prospective is not None else "UNAVAILABLE")
         if mode=="DRY_RUN":print("DECISION_QUALITY_MODULE","RECORDED" if quality is not None else "UNAVAILABLE")
         if mode=="DRY_RUN":print("STAT_UNCERTAINTY_MODULE", "RECORDED" if uncertainty is not None else "UNAVAILABLE")
         print("RESEARCH_TELEMETRY_RECORDED",lane,mode,status,reason)

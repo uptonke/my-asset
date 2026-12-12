@@ -80,6 +80,21 @@ do $quality_module$ declare v jsonb; begin
  update public.agent_research_telemetry_v1861 set decision_quality_v198=jsonb_set(v,'{run_id}','"3"') where run_id='2';
  raise exception 'wrong run accepted'; exception when check_violation then null;end;
 end $quality_module$;
+do $prospective_module$ declare v jsonb; begin
+ update public.agent_research_telemetry_v1861 set decision_quality_v198=decision_quality_v198||jsonb_build_object('trial_key',repeat('c',64)) where run_id='2';
+ v:=jsonb_build_object('version','CRO_PROSPECTIVE_V199','nav_date','2026-12-05','run_id','2','run_attempt',1,'quality_trial_key',repeat('c',64),'research_only',true,'ranking_permission',false,'execution_permission',false,'ledger_write_permission',false,'pit_permission',false,
+ 'registration',jsonb_build_object('nav_date','2026-12-05','run_id','2','run_attempt',1,'trial_key',repeat('c',64)));
+ update public.agent_research_telemetry_v1861 set prospective_v199=v where run_id='2';
+ begin
+ update public.agent_research_telemetry_v1861 set prospective_v199=jsonb_set(v,'{quality_trial_key}','"wrong"') where run_id='2';
+ raise exception 'wrong quality source accepted'; exception when check_violation then null;end;
+ begin
+ insert into public.agent_research_telemetry_v1861(owner_id,lane,mode,run_id,run_attempt,started_at,finished_at,status,reason,health,research_detail_v191,decision_quality_v198,prospective_v199)
+ select owner_id,lane,mode,'3',run_attempt,started_at,finished_at,status,reason,health,research_detail_v191,
+ jsonb_set(decision_quality_v198,'{run_id}','"3"'),jsonb_set(jsonb_set(prospective_v199,'{run_id}','"3"'),'{registration,run_id}','"3"')
+ from public.agent_research_telemetry_v1861 where run_id='2';
+ raise exception 'duplicate prospective cohort accepted'; exception when unique_violation then null;end;
+end $prospective_module$;
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 do $$ begin if (select count(*) from public.agent_research_telemetry_v1861)<>2 then raise exception 'owner cannot read';end if;end $$;
