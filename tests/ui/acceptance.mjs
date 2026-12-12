@@ -20,6 +20,7 @@ const origin='http://localhost:4173';
 const hasDetail=fs.existsSync(path.join(root,'assets/js/agent-cro-selection-v191.mjs'));
 const hasStatGovernance=fs.existsSync(path.join(root,'assets/js/agent-statistical-governance-v192.mjs'));
 const hasNavSampleAudit=fs.existsSync(path.join(root,'assets/js/agent-nav-sample-audit-v193.mjs'));
+const hasNavResearchLanes=fs.existsSync(path.join(root,'assets/js/agent-nav-research-lanes-v194.mjs'));
 const fixtureHealth={nav_date:'2026-01-10',verified_weeks:1,gate:'ELIGIBLE',coverage:{RETURN:'PARTIAL_CERTIFIED_WINDOW'},
  cross_module_preview:Object.fromEntries(['PORT','HOLD','MON','LEDG','PERF','ATTR','RISK','RCTL','MKT','ECON','OPT','AGENT','ALOC','AUDT'].map(m=>[m,{registered:1,candidates:1,blocked:0,unavailable:0,status:'CANDIDATE_ONLY'}])),
  cro_review_preview:{version:'CRO_REVIEW_V191',legacy_count:1,matched_count:1,mismatch_count:0,review_count:1,focus_count:1,overlap:0,legacy_focus:['RET_MWR'],review_focus:['ALOC_BAND_BREACH_COUNT']}};
@@ -58,6 +59,32 @@ if(hasNavSampleAudit){
   verified_weeks:2,risk_weeks:2,psr_weeks:null,alpha_weeks:null,first_break:anchors[3],
   remaining_26:24,remaining_52:50,certified_anchors:5,missing_anchors:47,duplicate_anchors:0,
   recorded_uncertified_anchors:1,unused_certified_endpoint_pairs:1};
+}
+if(hasNavResearchLanes){
+ const a=fixtureHealth.nav_sample_audit,rf=1.5;
+ const bases=['CERTIFIED_ACTUAL','RECORDED_HISTORICAL','RECONSTRUCTED_HISTORICAL'];
+ const actual=[.02,-.01],recorded=[.02,-.01,.005,null,.01],recon=[.018,-.009,.004,.003];
+ const rows=Array.from({length:52},(_,i)=>[a.anchors[i][0],actual[i]??null,recorded[i]??null,recon[i]??null,
+  i<recon.length?'OK':'DAILY_GAP',i<3?[.5,-.2,0][i]:null]);
+ const mean=xs=>xs.reduce((x,y)=>x+y,0)/xs.length;
+ const lane=(basis,xs,valid,qualification)=>{
+  const n=xs.length,avg=mean(xs),sd=Math.sqrt(xs.reduce((x,y)=>x+(y-avg)**2,0)/(n-1)),linked=xs.reduce((x,y)=>x*(1+y),1);
+  return {basis,valid_intervals:valid,start:a.anchors[n][0],end:a.nav_date,weeks:n,linked_dietz_pct:100*(linked-1),
+   annualized_dietz_pct:100*(linked**(365.25/(7*n))-1),annualized_vol_pct:sd*Math.sqrt(52)*100,
+   sharpe:(avg-Math.expm1(Math.log1p(rf/100)/52))/sd*Math.sqrt(52),qualification};
+ };
+ const lanes=[lane(bases[0],actual,2,'ACTUAL_POLICY_ONLY'),lane(bases[1],recorded.slice(0,3),4,'DIAGNOSTIC_ONLY'),
+  lane(bases[2],recon,4,'DIAGNOSTIC_ONLY')];
+ const comparisons=[[1,2],[1,3],[2,3]].map(([i,j])=>{
+  const ds=rows.filter(r=>r[i]!==null&&r[j]!==null).map(r=>100*(r[j]-r[i]));
+  return {left:bases[i-1],right:bases[j-1],matched_weeks:ds.length,mean_diff_pp:mean(ds),mean_abs_diff_pp:mean(ds.map(Math.abs)),max_abs_diff_pp:Math.max(...ds.map(Math.abs))};
+ });
+ fixtureHealth.nav_research_lanes={version:'CRO_NAV_LANES_V194',nav_date:a.nav_date,rf_pct:rf,reconstruction_source:'VERIFIED_ECON_DETAIL',
+  detail_sha256:'a'.repeat(64),rows,lanes,comparisons,nav_residuals:{matched_endpoints:3,mean_abs_nav_diff_pct:.7/3,max_abs_nav_diff_pct:.5},
+  research_only:true,execution_permission:false,ranking_permission:false};
+ const g=fixtureReceipt.research_detail_v191.selection.statistical_governance.rows;
+ g.find(r=>r.id==='RET_DIETZ').value=lanes[0].annualized_dietz_pct;
+ g.find(r=>r.id==='EFF_SHARPE').value=lanes[0].sharpe;
 }
 const report={version:'v1.0',financial_econometrics:{version:'1.6.10',storage:'SPLIT_V1',report_id:'synthetic-econ',status:'RESEARCH_ONLY'},nav_as_of:'2026-01-10',generated_at:'2026-01-10T12:30:00Z',
  pnl:{'1W':{status:'RESEARCH_ONLY',start:'2026-01-03',end:'2026-01-10',dietz_return_pct:2.5,actual_pnl_twd:250,external_flow_twd:0,unexplained_twd:0,rows:[]},'1M':{status:'RESEARCH_ONLY',dietz_return_pct:-1.25,actual_pnl_twd:-125,rows:[]}},
@@ -403,6 +430,29 @@ try{
         invalid.health.nav_sample_audit==null,invalid.detail_status];
       },JSON.parse(JSON.stringify(fixtureReceipt)));
       assert.deepEqual(verified,[2,'AUDIT_BLOCKED',true,'VERIFIED']);
+      if(hasNavResearchLanes){
+       const lanes=panel.locator('#agent-nav-research-lanes-v194');
+       await lanes.waitFor({state:'visible'});
+       const tables=lanes.locator('table');
+       assert.equal(await tables.nth(0).locator('tbody tr').count(),3);
+       assert.match(await tables.nth(0).locator('tbody tr').nth(0).innerText(),/核證實際 NAV/);
+       assert.match(await tables.nth(0).locator('tbody tr').nth(1).innerText(),/3 \/ 4/);
+       assert.match(await tables.nth(0).locator('tbody tr').nth(2).innerText(),/僅診斷；禁止排序/);
+       assert.equal(await tables.nth(1).locator('tbody tr').count(),3);
+       assert.match(await lanes.innerText(),/禁止跨缺口串接/);
+       await lanes.locator('summary').click();
+       assert.equal(await tables.nth(2).locator('tbody tr').count(),52);
+       const result=await page.evaluate(async receipt=>{
+        const {decorateReceipt}=await import('/assets/js/agent-cro-selection-v191.mjs');
+        const good=decorateReceipt(structuredClone(receipt));
+        const bad=structuredClone(receipt);
+        bad.research_detail_v191.health.nav_research_lanes.lanes[1].weeks=52;
+        const blocked=decorateReceipt(bad);
+        return [good.health.nav_research_lanes?.lanes[1].weeks,blocked.health.nav_research_lanes_error,
+         blocked.health.nav_research_lanes==null,blocked.detail_status,blocked.health.nav_sample_audit?.verified_weeks];
+       },JSON.parse(JSON.stringify(fixtureReceipt)));
+       assert.deepEqual(result,[3,'LANES_BLOCKED',true,'VERIFIED',2]);
+      }
      }
     }
     await agent.locator('[data-agent-section="counterfactual"]').click();
