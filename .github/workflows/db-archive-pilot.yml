@@ -1,0 +1,56 @@
+name: DB Archive Pilot
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: private-performance-attribution
+  cancel-in-progress: false
+jobs:
+  pilot:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11.18'
+      - name: Synthetic archive tests
+        run: python -m unittest discover -s tests -p test_db_archive_v110.py
+      - name: Install existing dependencies
+        run: pip install -r requirements.txt
+      - name: Archive and verify one current sealed report
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          python - <<'PY'
+          import os
+          import uuid
+          from supabase import create_client
+          from scripts.archive_econometrics_v110 import archive, require
+
+          try:
+              key = os.environ.get("SUPABASE_SECRET_KEY") or os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+              client = create_client(os.environ["SUPABASE_URL"], key)
+              row = client.table("portfolio_db").select(
+                  "report_id:performance_attribution->financial_econometrics->>report_id"
+              ).eq("id", 1).single().execute().data
+              report_id = str(uuid.UUID(row["report_id"]))
+              planned = archive(client, 1, report_id, "plan")
+              require(planned["status"] == "PLAN_ONLY")
+              archived = archive(client, 1, report_id, "archive")
+              require(archived["status"] == "ARCHIVE_READBACK_VERIFIED")
+              verified = archive(client, 1, report_id, "verify")
+              require(verified["status"] == "RESTORE_BYTES_VERIFIED"
+                      and verified["raw_bytes"] == planned["raw_bytes"])
+              print("DB_ARCHIVE_PILOT_PASS")
+          except Exception:
+              # Public runner logs: status only, no IDs, payloads, sizes, URLs or secrets.
+              print("DB_ARCHIVE_PILOT_BLOCKED")
+              raise SystemExit(1) from None
+          PY
