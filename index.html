@@ -9698,6 +9698,22 @@
                                         </div>
                                     </section>
                                     <p v-else-if="autonomousTelemetry.dry.detail_status==='VERIFIED'" class="text-xs text-gray-400 mt-2">決策品質比較：{{ autonomousTelemetry.dry.health.decision_quality_error?'回執核對失敗':'尚無可用同源決策回執' }}。</p>
+                                    <section v-if="autonomousTelemetry.dry.health.prospective" id="agent-prospective-v199" class="rounded border border-white/10 p-3 mt-2">
+                                        <h5 class="text-sm font-semibold text-white">前瞻驗證與樣本外觀察 · AGENT 1.9.9</h5>
+                                        <div v-for="v in [autonomousTelemetry.dry.health.prospective]" :key="v.run_id">
+                                            <p class="text-xs text-gray-400 mt-1">每個新鮮週六 NAV 只凍結首次研究選擇及版本；以實際登錄後下一個週六為起點，4／13 週到期且封存窗口關閉後才觀察。最近 26 週登錄視窗；重複執行不增加同日 cohort。</p>
+                                            <p class="text-xs mt-2">登錄 cohort {{ v.cohort_count }}｜本次新登錄 {{ v.registration?'1':'0' }}｜本次新增核證情境觀察 {{ v.new_observations.length }}｜AI 相對投資績效：尚不可識別（沒有同條件可比較行動）</p>
+                                            <div class="overflow-x-auto max-h-72 overflow-y-auto mt-2"><table class="w-full text-xs text-left"><thead><tr><th>登錄 NAV 日</th><th>前瞻週數</th><th>起點／終點</th><th>最早驗收日</th><th>觀察狀態</th><th>核證實際情境報酬</th><th>同引擎重點重疊</th></tr></thead><tbody>
+                                            <tr v-for="z in v.windows" :key="z.cohort_nav_date+'|'+z.horizon_weeks" class="border-t border-white/10"><td class="p-1">{{ z.cohort_nav_date }}</td><td class="p-1">{{ z.horizon_weeks }}</td><td class="p-1 whitespace-nowrap">{{ z.anchor_date }} ～ {{ z.end_date }}</td><td class="p-1">{{ z.earliest_review }}</td><td class="p-1">{{ ({PENDING:'未成熟',MATURE_WAITING_CERTIFIED_PANEL:'成熟但缺核證樣本',OBSERVED_CERTIFIED_CONTEXT:'已保存首次可用觀察'})[z.status] }}</td><td class="p-1">{{ z.actual_linked_dietz_pct===null?'—':z.actual_linked_dietz_pct.toFixed(2)+'%' }}</td><td class="p-1">{{ z.focus_stability.map(x=>x.engine+': '+x.overlap+'/'+x.original_count).join('；') || '—' }}</td></tr>
+                                            </tbody></table></div>
+                                            <details class="mt-2"><summary class="text-xs cursor-pointer">已登錄引擎及版本</summary><p v-for="c in v.cohorts" :key="c.nav_date" class="text-xs mt-1">{{ c.nav_date }}｜{{ c.commit.slice(0,12) }}｜{{ c.focus.map(x=>x.engine+': '+x.focus_ids.join(' → ')).join('；') }}</p></details>
+                                            <h6 class="text-xs font-semibold mt-3">既有 Gemini 封存反事實研究（與實際績效分離）</h6>
+                                            <p class="text-xs text-gray-400">{{ v.archived_proxy.status }}｜登錄 {{ v.archived_proxy.registered_runs ?? '—' }}｜封存結果 {{ v.archived_proxy.total_outcomes ?? '—' }}；最多顯示最近 20 筆，不合併不同或重疊期間。</p>
+                                            <div class="overflow-x-auto mt-1"><table class="w-full text-xs text-left"><thead><tr><th>期間</th><th>週數</th><th>封存狀態</th><th>假設相對差 pp</th></tr></thead><tbody><tr v-for="z in v.archived_proxy.rows" :key="z.run_id+'|'+z.horizon_weeks" class="border-t border-white/10"><td class="p-1">{{ z.anchor_date }} ～ {{ z.end_date }}</td><td class="p-1">{{ z.horizon_weeks }}</td><td class="p-1">{{ z.status }}</td><td class="p-1">{{ z.incremental_return_pp===null?'—':z.incremental_return_pp.toFixed(3) }}</td></tr></tbody></table></div>
+                                            <p class="text-xs text-gray-400 mt-2">重點重疊衡量時間穩定性，不是預測準確率。核證實際情境報酬不歸因於任何引擎；Gemini 封存反事實亦不是實際投資績效。沒有正式排序、PIT、帳本寫入或交易權限。</p>
+                                        </div>
+                                    </section>
+                                    <p v-else-if="autonomousTelemetry.dry.detail_status==='VERIFIED'" class="text-xs text-gray-400 mt-2">前瞻驗證：{{ autonomousTelemetry.dry.health.prospective_error?'回執核對失敗':'尚無可用前瞻回執' }}。</p>
                                     <p v-if="autonomousTelemetry.dry.detail_status==='VERIFIED'" class="text-xs text-gray-300 mt-2">獨立明細已核對｜選擇契約可用候選 {{ autonomousTelemetry.dry.review_display.eligible_count }} 項｜Gemini 未啟用</p>
                                     <p v-else class="text-xs text-amber-300 mt-2">{{ autonomousTelemetry.dry.detail_status==='INVALID'?'獨立明細身分未核對':'舊版回執：尚未保存獨立明細' }}</p>
                                     <p class="text-xs text-gray-400 mt-2">共同重點 {{ autonomousTelemetry.dry.health.cro_review_preview.overlap }} 筆。重點差異不等於新版較準確；治理優先順序為預設研究規則。</p>
