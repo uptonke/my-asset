@@ -40,14 +40,14 @@ end;
 $$;
 revoke all on function public.publish_verified_nav_v241(bigint,jsonb,jsonb,jsonb) from public,anon,authenticated;
 grant execute on function public.publish_verified_nav_v241(bigint,jsonb,jsonb,jsonb) to service_role;
--- Existing protect_automated_nav remains in effect. Guard older browser builds too.
+-- Existing protect_automated_nav remains in effect. No newly written v1, including backdated v1. Existing historical rows remain readable.
 create or replace function public.guard_current_nav_v241()
 returns trigger language plpgsql security invoker set search_path=''
 as $$
 begin
  if current_user not in ('service_role','postgres','supabase_admin') and exists(
   select 1 from jsonb_array_elements(coalesce(new.history_data::jsonb,'[]'::jsonb)) n
-  where n->>'date'>=(timezone('Asia/Taipei',now())::date)::text
+  where (n->>'date'>=(timezone('Asia/Taipei',now())::date)::text or n->'valuation'->>'version'='v1')
     and not exists(select 1 from jsonb_array_elements(coalesce(old.history_data::jsonb,'[]'::jsonb)) o where o=n)
  ) then raise exception 'Current NAV requires server verified capture';end if;
  return new;

@@ -47,6 +47,21 @@ class AutomatedNavTests(unittest.TestCase):
         with self.assertRaisesRegex(CaptureBlocked,"SAME_DAY"):self.snapshot()
         self.row["ledger_data"].pop()
         with self.assertRaisesRegex(CaptureBlocked,"BEFORE_COMPLETED"):make_snapshot(self.row,datetime.fromisoformat("2026-07-11T09:00:00+08:00"),self.market)
+    def test_same_day_manual_legacy_upgrade(self):
+        legacy={"date":"2026-07-11","assets":999,"cost":500,"valuation":{"version":"v1"}}
+        self.row["history_data"].append(legacy)
+        original=deepcopy(self.row)
+        record=self.snapshot()
+        self.assertEqual(record["valuation"]["version"],"v2")
+        self.assertEqual(record["superseded_legacy_snapshot"],legacy)
+        self.assertEqual(record["assets"],1050)
+        self.assertEqual(self.row,original)
+        _,tx,_=parse_inputs(self.row)
+        self.assertTrue(validate_snapshot(record,tx)["quote_dates_verified"])
+        self.row["history_data"][-1]=record
+        self.assertIsNone(self.snapshot())
+        self.row["history_data"][-1]={**legacy,"valuation":{"version":"v3"}}
+        with self.assertRaisesRegex(CaptureBlocked,"UNSUPPORTED_EXISTING_NAV"):self.snapshot()
     def test_missing_mark_not_imputed(self):
         self.market["assets"]["X"]["price"]=self.p.iloc[:1]
         with self.assertRaises(CoverageIssue):self.snapshot()
