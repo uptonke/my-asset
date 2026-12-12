@@ -213,4 +213,66 @@ class NavResearchLaneTests(unittest.TestCase):
         self.assertEqual(broken["lanes"][2]["weeks"],0)
         self.assertGreater(broken["lanes"][2]["valid_intervals"],0)
 
+class CashReconciliationTests(unittest.TestCase):
+    def test_replay_and_constant_offset_sensitivity(self):
+        from datetime import timedelta
+        from copy import deepcopy
+        from agent_evidence_cash_reconciliation_v195 import build, canonical
+        from econometrics_history_audits import cash_audit
+        from econometrics_nav_followups import precision_audit, cutoff_reconciliation
+        end=date(2026,1,10);first=end-timedelta(days=21)
+        def event(i,t,amount):
+            return {"date":datetime.combine(first+timedelta(days=i),datetime.min.time()),"type":t,
+                    "ticker":"","category":"","qty":0,"flow":amount}
+        tx=[event(0,"deposit",100),event(8,"expense",-3050),event(8,"expense",-3050),event(15,"deposit",7000)]
+        ev=[{"date":str(x["date"].date()),"type":x["type"],"ticker":"","category":"","amount_twd":x["flow"],
+             "instrument_currency_status":"NOT_APPLICABLE","settlement_evidence":"UNAVAILABLE","transaction_fx_evidence":"UNAVAILABLE"} for x in tx]
+        rows=[];cash=0
+        for i in range(22):
+            d=first+timedelta(days=i)
+            cash+=sum(x["flow"] for x in tx if x["date"].date()==d)
+            nav=10000+cash
+            external=sum(x["flow"] for x in tx if x["date"].date()==d and x["type"] in ("deposit","withdraw"))
+            rows.append({"date":str(d),"recorded_nav_twd":nav if i%7==0 else None,"marked_assets_twd":10000,
+                "ledger_cashflow_cumulative_twd":cash,"implied_cash_twd":cash,"external_flow_twd":external,
+                "reconstructed_nav_twd":nav if cash>=0 else None,"missing":[],"reason":"NEGATIVE_IMPLIED_CASH" if cash<0 else None})
+        daily={"anchor_date":str(first),"opening_cash_offset_twd":0,"rows":rows}
+        audit=cash_audit(daily,{"events":ev,"captures":[]})
+        detail={"daily_nav_reconstruction":daily,"historical_cash_audit":audit,
+                "ledger_precision_audit":precision_audit(audit),"valuation_cutoff_audit":cutoff_reconciliation(daily,audit)}
+        row={"performance_attribution":{"nav_as_of":str(end),"financial_econometrics":{"detail_sha256":"a"*64}}}
+        lanes={"reconstruction_source":"VERIFIED_ECON_DETAIL","nav_date":str(end),"detail_sha256":"a"*64,"rf_pct":1.5,
+            "rows":[[str(end-timedelta(weeks=i)),None,0 if i<3 else None,0 if i==2 else None,"OK" if i==2 else "DAILY_GAP",None] for i in range(52)]}
+        original=deepcopy((row,tx,detail,lanes))
+        result=build(row,tx,detail,lanes)
+        self.assertEqual((row,tx,detail,lanes),original)
+        self.assertEqual(result["negative_days"],7)
+        self.assertEqual(result["minimum_cash_twd"],-6000)
+        self.assertEqual(result["episodes"],[[str(first+timedelta(days=8)),str(first+timedelta(days=14)),7]])
+        self.assertEqual(result["triggers"][0]["net_flow_twd"],-6100)
+        self.assertEqual(result["diagnostics"]["duplicate_candidate_groups"],1)
+        self.assertEqual(result["diagnostics"]["duplicate_candidate_excess"],1)
+        self.assertEqual([x["negative_days"] for x in result["scenarios"]],[7,7,0,0])
+        self.assertEqual([x["valid_weeks"] for x in result["scenarios"]],[1,1,3,3])
+        self.assertEqual([x["weeks"] for x in result["scenarios"]],[0,0,3,3])
+        self.assertEqual(result["scenarios"][3]["shift_twd"],6000)
+        self.assertFalse(result["ledger_write_permission"])
+        self.assertEqual(canonical(result,lanes),result)
+        bad=deepcopy(result);bad["scenarios"][0]["returns"][0]=.01
+        self.assertIsNone(canonical(bad,lanes))
+        changed=deepcopy(detail);changed["historical_cash_audit"]["evidence"]["events"][0]["amount_twd"]=101
+        with self.assertRaisesRegex(ValueError,"ECON_CASH_REPLAY_MISMATCH"):
+            build(row,tx,changed,lanes)
+        with self.assertRaisesRegex(ValueError,"SOURCE_UNAVAILABLE"):
+            build(row,tx,detail,{**lanes,"reconstruction_source":"UNAVAILABLE"})
+    def test_detail_budget_preserves_prior_research(self):
+        from agent_research_telemetry_v1861 import split_health
+        health={"nav_date":"2026-01-10","cro_selection_preview":{"contract":"fixture"},
+                "nav_sample_audit":{"fixture":True},"nav_research_lanes":{"fixture":True},
+                "cash_reconciliation":{"fixture":"x"*17000}}
+        summary,detail=split_health(health)
+        self.assertEqual(summary["cash_reconciliation_error"],"CASH_RESEARCH_BLOCKED")
+        self.assertNotIn("cash_reconciliation",detail["health"])
+        self.assertIn("nav_research_lanes",detail["health"])
+
 if __name__=="__main__":unittest.main()
