@@ -22,6 +22,7 @@ const hasStatGovernance=fs.existsSync(path.join(root,'assets/js/agent-statistica
 const hasNavSampleAudit=fs.existsSync(path.join(root,'assets/js/agent-nav-sample-audit-v193.mjs'));
 const hasNavResearchLanes=fs.existsSync(path.join(root,'assets/js/agent-nav-research-lanes-v194.mjs'));
 const hasCashReconciliation=fs.existsSync(path.join(root,'assets/js/agent-cash-reconciliation-v195.mjs'));
+const hasNavRemediation=fs.existsSync(path.join(root,'assets/js/agent-nav-remediation-v196.mjs'));
 const fixtureHealth={nav_date:'2026-01-10',verified_weeks:1,gate:'ELIGIBLE',coverage:{RETURN:'PARTIAL_CERTIFIED_WINDOW'},
  cross_module_preview:Object.fromEntries(['PORT','HOLD','MON','LEDG','PERF','ATTR','RISK','RCTL','MKT','ECON','OPT','AGENT','ALOC','AUDT'].map(m=>[m,{registered:1,candidates:1,blocked:0,unavailable:0,status:'CANDIDATE_ONLY'}])),
  cro_review_preview:{version:'CRO_REVIEW_V191',legacy_count:1,matched_count:1,mismatch_count:0,review_count:1,focus_count:1,overlap:0,legacy_focus:['RET_MWR'],review_focus:['ALOC_BAND_BREACH_COUNT']}};
@@ -103,6 +104,38 @@ if(hasCashReconciliation){
    unverified_settlement_events:3,unverified_fx_events:3,bridge_max_error_twd:0,decimal_max_error_twd:0,cent_rounding_max_delta_twd:0,
    cutoff_pairs:1,prior_mae_twd:10,eod_mae_twd:12,audt_status:'UNAVAILABLE',audt_intervals:0,audt_timing_pairs:0},
   scenarios,research_only:true,execution_permission:false,ranking_permission:false,ledger_write_permission:false};
+}
+if(hasNavRemediation){
+ const l=fixtureHealth.nav_research_lanes,c=fixtureHealth.cash_reconciliation,end=Date.parse(l.nav_date),DAY=86400000,WEEK=7*DAY;
+ const {metrics}=await import(path.join(root,'assets/js/agent-nav-research-lanes-v194.mjs'));
+ const dateAt=i=>new Date(end-(364-i)*DAY).toISOString().slice(0,10),weekAt=i=>new Date(end-i*WEEK).toISOString().slice(0,10);
+ const windowFor=xs=>{
+  const segments=[];for(let i=0;i<xs.length;i++){if(xs[i]===null)continue;const start=i;while(i+1<xs.length&&xs[i+1]!==null)i++;segments.push([start,i+1]);}
+  const describe=p=>({start:p?weekAt(p[1]):null,end:p?weekAt(p[0]):null,...metrics(p?xs.slice(...p):[],l.rf_pct)});
+  const longest=segments.slice().sort((a,b)=>(b[1]-b[0])-(a[1]-a[0])||a[0]-b[0])[0];
+  return {valid_weeks:xs.filter(x=>x!==null).length,latest:describe(segments[0]?.[0]===0?segments[0]:null),longest:describe(longest)};
+ };
+ const gap=dateAt(335),capture=dateAt(336),bucket=Date.parse(gap)/1000;
+ const proof={version:'2.4.13',policy:'crypto_usd_spot_utc_v2412',source:'Coinbase Exchange spot USD',cross_check_source:'Kraken spot USD',
+  instrument_id:'BTC-USD',currency:'USD',basis:'completed_utc_spot_close',expected_session:gap,bucket_start_utc:bucket,bucket_end_utc:bucket+86400,
+  venue_limit:.005,reference_limit:.01,overlap_count:6,venue_max_gap:.001,reference_max_gap:.002,target_gap:0,coinbase_close:335,kraken_close:335};
+ const days=Array.from({length:8},(_,j)=>[10000+10*j,j===7?0:-100,0]);
+ const preview_returns=c.scenarios.map((s,j)=>{const xs=s.returns.slice();if(j>0)xs[4]=Math.round(170/(9900+s.shift_twd)*1e10)/1e10;return xs;});
+ const scenarios=c.scenarios.map((s,j)=>{
+  const xs=preview_returns[j],old=s.returns,before=windowFor(old),after=windowFor(xs);
+  const pairs=xs.flatMap((x,i)=>x!==null&&l.rows[i][2]!==null?[Math.abs(100*(x-l.rows[i][2]))]:[]);
+  const {start:unusedStart,end:unusedEnd,...latest}=after.latest;
+  return {id:s.id,shift_twd:s.shift_twd,before,after,restored_weeks:j?[weekAt(4)]:[],
+   comparison:{...latest,valid_weeks:after.valid_weeks,recorded_pairs:pairs.length,recorded_mae_pp:pairs.length?pairs.reduce((a,b)=>a+b,0)/pairs.length:null,
+    baseline_pairs:before.valid_weeks,baseline_mean_diff_pp:before.valid_weeks?0:null}};
+ });
+ fixtureHealth.nav_remediation={version:'CRO_NAV_REMEDIATION_V196',nav_date:l.nav_date,detail_sha256:l.detail_sha256,
+  gap_count:1,gaps:[[gap,'BTC-USD','MISSING_PRICE']],patches:[{date:gap,capture_date:capture,captured_at:capture+'T02:30:00Z',
+   mark_twd:10060,cash_twd:-100,symbols:['BTC-USD'],proofs:[proof],basis:'CAPTURED_FULL_DAY_MARKS_HYBRID'}],intervals:[[4,days]],
+  cash_root:{post_anchor_days:36,zero_offset_negative_days:0,offset_only_negative_days:7,largest_residuals:[[capture,100,0,1]],
+   capture_components:[[capture,100,1,9,90,0]],independent_cash_evidence:false},
+  source_windows:['CERTIFIED_ACTUAL','RECORDED_HISTORICAL','RECONSTRUCTED_HISTORICAL'].map((basis,i)=>({basis,...windowFor(l.rows.map(r=>r[i+1]))})),
+  preview_returns,scenarios,research_only:true,execution_permission:false,ranking_permission:false,ledger_write_permission:false,pit_permission:false};
 }
 const report={version:'v1.0',financial_econometrics:{version:'1.6.10',storage:'SPLIT_V1',report_id:'synthetic-econ',status:'RESEARCH_ONLY'},nav_as_of:'2026-01-10',generated_at:'2026-01-10T12:30:00Z',
  pnl:{'1W':{status:'RESEARCH_ONLY',start:'2026-01-03',end:'2026-01-10',dietz_return_pct:2.5,actual_pnl_twd:250,external_flow_twd:0,unexplained_twd:0,rows:[]},'1M':{status:'RESEARCH_ONLY',dietz_return_pct:-1.25,actual_pnl_twd:-125,rows:[]}},
@@ -489,6 +522,26 @@ try{
           blocked.health.cash_reconciliation==null,blocked.detail_status,blocked.health.nav_research_lanes?.lanes[1].weeks];
         },JSON.parse(JSON.stringify(fixtureReceipt)));
         assert.deepEqual(isolated,[7,'CASH_RESEARCH_BLOCKED',true,'VERIFIED',3]);
+        if(hasNavRemediation){
+         const remediation=panel.locator('#agent-nav-remediation-v196');
+         await remediation.waitFor({state:'visible'});
+         assert.match(await remediation.innerText(),/Coinbase 335 USD／Kraken 335 USD/);
+         assert.match(await remediation.innerText(),/不更改週初／週末估值/);
+         assert.match(await remediation.locator('table').nth(4).locator('tbody tr').nth(3).innerText(),/4 → 5/);
+         const verified=await page.evaluate(async receipt=>{
+          const {decorateReceipt}=await import('/assets/js/agent-cro-selection-v191.mjs');
+          const good=decorateReceipt(structuredClone(receipt));
+          const bad=structuredClone(receipt);
+          bad.research_detail_v191.health.nav_remediation.preview_returns[3][4]=.99;
+          const blocked=decorateReceipt(bad);
+          const badProof=structuredClone(receipt);
+          badProof.research_detail_v191.health.nav_remediation.patches[0].proofs[0].target_gap=.1;
+          const rejected=decorateReceipt(badProof);
+          return [good.health.nav_remediation?.scenarios[3].after.latest.weeks,blocked.health.nav_remediation_error,
+           blocked.health.nav_remediation==null,blocked.health.cash_reconciliation?.negative_days,rejected.health.nav_remediation==null];
+         },JSON.parse(JSON.stringify(fixtureReceipt)));
+         assert.deepEqual(verified,[5,'REMEDIATION_BLOCKED',true,7,true]);
+        }
        }
       }
      }
