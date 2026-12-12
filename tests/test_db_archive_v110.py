@@ -3,6 +3,7 @@ import unittest
 
 from scripts.archive_econometrics_v110 import (
     build_archive, canonical, digest, inflate, verify_archive, upload_checked, private_bucket,
+    ArchiveTransferError,
 )
 
 
@@ -46,14 +47,40 @@ class ArchivePilotTests(unittest.TestCase):
         class Bucket:
             def upload(self, *a, **kw):
                 self.options = kw["file_options"]
+                self.payload = a[1]
                 raise RuntimeError("duplicate")
             def download(self, path):
                 return b"existing"
         b = Bucket()
         upload_checked(b, "path", b"existing", lambda data: data == b"existing")
         self.assertEqual(b.options["upsert"], "false")
-        with self.assertRaises(ValueError):
+        self.assertIs(type(b.payload), bytes)
+        self.assertEqual(b.payload, b"existing")
+        with self.assertRaisesRegex(ArchiveTransferError, "READBACK_INTEGRITY_FAILED"):
             upload_checked(b, "path", b"other", lambda data: data == b"other")
+
+    def test_upload_and_readback_failure_is_sanitized(self):
+        class Bucket:
+            def upload(self, path, file, **kw):
+                if type(file) is not bytes:
+                    raise TypeError("Expected SDK-compatible bytes")
+                raise RuntimeError("private upload response")
+            def download(self, path):
+                raise RuntimeError("private download response")
+        with self.assertRaisesRegex(ArchiveTransferError, "^UPLOAD_AND_READBACK_FAILED$"):
+            upload_checked(Bucket(), "private/path", b"payload", lambda _: True)
+
+    def test_successful_upload_requires_readback(self):
+        class Bucket:
+            def upload(self, path, file, **kw):
+                if type(file) is not bytes:
+                    raise TypeError("Expected SDK-compatible bytes")
+                self.payload = file
+            def download(self, path):
+                return self.payload
+        b = Bucket()
+        upload_checked(b, "path", b"payload", lambda raw: raw == b"payload")
+        self.assertEqual(b.payload, b"payload")
 
     def test_public_bucket_refused(self):
         class Storage:
