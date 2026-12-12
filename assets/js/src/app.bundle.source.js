@@ -2095,6 +2095,7 @@ ${JSON.stringify(croCompact(candidates))}
         });
 
         const cloudBaselineHadPortfolioData = ref(false);
+        let cloudWriteBaseline=null,cloudWriteEpoch=0,cloudWriteInFlight=false,cloudWriteQueued=false;
 
         const checkAuth = async () => {
             try {
@@ -2193,6 +2194,10 @@ ${JSON.stringify(croCompact(candidates))}
         });
 
         async function loadDataFromCloud() {
+            cloudWriteEpoch++;
+            cloudWriteBaseline=null;
+            cloudWriteQueued=false;
+            if(syncTimer!==null){clearTimeout(syncTimer);syncTimer=null;}
             invalidateMcOptReportRead();
             performanceAttribution.value = null;
             cloudHydrated.value = false;
@@ -2315,6 +2320,7 @@ ${JSON.stringify(croCompact(candidates))}
                     liquidityBufferRatio: liquidityBufferRatio.value
                 }));
 
+                cloudWriteBaseline=makeCloudWriteBaseline(cloudWriteSnapshot(),data,session.user.id);
                 cloudHydrated.value = true;
             } catch (err) {
                 cloudHydrated.value = false;
@@ -5200,100 +5206,108 @@ if (backendTail && (
         }
 
 
+        // OPS 1.0.10: compare against the authenticated hydration/acknowledged
+        // snapshot, not against reactive object identity or JSON key ordering.
         let syncTimer = null;
-async function saveData() {
-    // Private attribution is never saved by the client. Hide on any save;
-    // server trigger invalidates it on ledger/history changes.
-    invalidateMcOptReportRead();
-    performanceAttribution.value = null;
-    await localforage.setItem('ledgerData', JSON.stringify(transactions.value));
-    await localforage.setItem('historyData', JSON.stringify(realHistoryData.value));
-    await localforage.setItem('stockMeta', JSON.stringify(stockMeta.value));
-    await localforage.setItem('chaosMeta', JSON.stringify(chaosMeta.value));
-    await localforage.setItem('settings', JSON.stringify({
-        exchangeRate: exchangeRate.value,
-        sheetUrl: sheetUrl.value,
-        fireTargets: fireTargets.value,
-        priceMap: priceMap.value,
-        liquidityBufferRatio: liquidityBufferRatio.value
-    }));
-
-    if (syncTimer) {
-        clearTimeout(syncTimer);
-        syncTimer = null;
-    }
-
-    if (!cloudHydrated.value) {
-        console.warn('⛔ 已阻擋 Supabase 寫入：尚未成功完成雲端 hydration。');
-        return;
-    }
-
-    const isFullyEmptyPortfolioState =
-        transactions.value.length === 0 &&
-        realHistoryData.value.length === 0 &&
-        Object.keys(stockMeta.value || {}).length === 0;
-
-    if (cloudBaselineHadPortfolioData.value && isFullyEmptyPortfolioState) {
-        console.error('⛔ 已阻擋破壞性 Supabase 寫入：已載入過非空投資組合，但目前 state 突然全空。');
-        return;
-    }
-
-    isDbSyncing.value = true;
-
-    syncTimer = setTimeout(async () => {
-        try {
-            if (!cloudHydrated.value) {
-                console.warn('⛔ 已取消 Supabase 寫入：排程期間 hydration 狀態失效。');
-                return;
-            }
-
-            const destructiveEmptyState =
-                cloudBaselineHadPortfolioData.value &&
-                transactions.value.length === 0 &&
-                realHistoryData.value.length === 0 &&
-                Object.keys(stockMeta.value || {}).length === 0;
-
-            if (destructiveEmptyState) {
-                console.error('⛔ 已取消破壞性 Supabase 寫入：投資組合 state 在同步前變成全空。');
-                return;
-            }
-
-            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-            if (sessionError) throw sessionError;
-            if (!session) {
-                console.warn('⛔ 已取消 Supabase 寫入：目前沒有 authenticated session。');
-                return;
-            }
-
-            const { error } = await supabase.from('portfolio_db').upsert({
-                id: 1,
-                ledger_data: transactions.value,
-                history_data: realHistoryData.value,
-                stock_meta: stockMeta.value,
-                settings: {
-                    exchangeRate: exchangeRate.value,
-                    sheetUrl: sheetUrl.value,
-                    fireTargets: fireTargets.value,
-                    priceMap: priceMap.value,
-                    liquidityBufferRatio: liquidityBufferRatio.value
-                }
-            }, { onConflict: 'id' });
-
-            if (error) throw error;
-
-            cloudBaselineHadPortfolioData.value =
-                transactions.value.length > 0 ||
-                realHistoryData.value.length > 0 ||
-                Object.keys(stockMeta.value || {}).length > 0;
-        } catch (e) {
-            console.error("❌ Supabase 同步失敗", e);
-            alert('雲端同步未核證；本機變更可能未保存。請先備份並重新核對雲端資料，不要重複提交。');
-        } finally {
-            isDbSyncing.value = false;
-            syncTimer = null;
+        const cloudWriteKeys=['ledger_data','history_data','stock_meta','settings'];
+        const cloudClone=x=>JSON.parse(JSON.stringify(x));
+        function cloudCanonical(x){
+            return Array.isArray(x)?x.map(cloudCanonical):x&&typeof x==='object'
+                ?Object.fromEntries(Object.keys(x).sort().map(k=>[k,cloudCanonical(x[k])])):x;
         }
-    }, 1500);
-}
+        const cloudEqual=(a,b)=>JSON.stringify(cloudCanonical(a))===JSON.stringify(cloudCanonical(b));
+        function cloudWriteSnapshot(){
+            return cloudClone({ledger_data:transactions.value,history_data:realHistoryData.value,stock_meta:stockMeta.value,
+                settings:{exchangeRate:exchangeRate.value,sheetUrl:sheetUrl.value,fireTargets:fireTargets.value,
+                    priceMap:priceMap.value,liquidityBufferRatio:liquidityBufferRatio.value}});
+        }
+        function makeCloudWriteBaseline(ui,remote,uid){
+            return {ui:cloudClone(ui),remote:cloudClone(Object.fromEntries(cloudWriteKeys.map(k=>[k,remote[k]??null]))),uid};
+        }
+        function cloudWritePlan(current,baseline){
+            const patch={};
+            for(const k of cloudWriteKeys){
+                if(cloudEqual(current[k],baseline.ui[k]))continue;
+                if(k==='settings'){
+                    // Preserve unowned settings rather than deleting server-only keys.
+                    const fields=Object.keys(current.settings).filter(f=>!cloudEqual(current.settings[f],baseline.ui.settings[f]));
+                    patch.settings={...(baseline.remote.settings||{}),...Object.fromEntries(fields.map(f=>[f,current.settings[f]]))};
+                }else patch[k]=current[k];
+            }
+            return patch;
+        }
+        function acknowledgeVerifiedNav(history){
+            if(!cloudWriteBaseline)return;
+            cloudWriteBaseline.ui.history_data=cloudClone(history);
+            cloudWriteBaseline.remote.history_data=cloudClone(history);
+        }
+        function emptyCloudPortfolio(snapshot){
+            return snapshot.ledger_data.length===0&&snapshot.history_data.length===0&&Object.keys(snapshot.stock_meta||{}).length===0;
+        }
+        function queueCloudWrite(){
+            if(!cloudHydrated.value||!cloudWriteBaseline)return;
+            if(cloudWriteInFlight){cloudWriteQueued=true;return;}
+            if(syncTimer!==null){clearTimeout(syncTimer);syncTimer=null;}
+            const current=cloudWriteSnapshot();
+            if(!Object.keys(cloudWritePlan(current,cloudWriteBaseline)).length){isDbSyncing.value=false;return;}
+            if(cloudBaselineHadPortfolioData.value&&emptyCloudPortfolio(current)){
+                isDbSyncing.value=false;
+                console.error('已阻擋破壞性 Supabase 寫入：非空投資組合突然全空。');return;
+            }
+            invalidateMcOptReportRead();performanceAttribution.value=null;
+            isDbSyncing.value=true;
+            syncTimer=setTimeout(()=>{syncTimer=null;void flushCloudWrite();},1500);
+        }
+        async function flushCloudWrite(){
+            if(cloudWriteInFlight||!cloudHydrated.value||!cloudWriteBaseline){isDbSyncing.value=cloudWriteInFlight;return;}
+            cloudWriteInFlight=true;cloudWriteQueued=false;
+            const baseline=cloudWriteBaseline,epoch=cloudWriteEpoch,current=cloudWriteSnapshot();
+            const patch=cloudWritePlan(current,baseline),keys=Object.keys(patch);
+            let succeeded=false;
+            const valid=()=>cloudHydrated.value&&epoch===cloudWriteEpoch&&baseline===cloudWriteBaseline;
+            try{
+                if(!keys.length){succeeded=true;return;}
+                if(cloudBaselineHadPortfolioData.value&&emptyCloudPortfolio(current))throw Error('EMPTY_PORTFOLIO');
+                const first=await supabase.auth.getSession();
+                if(first.error||first.data?.session?.user?.id!==baseline.uid||!valid())throw Error('AUTH_OR_RELOAD');
+                const before=await supabase.from('portfolio_db').select(keys.join(',')).eq('id',1).single();
+                const session=await supabase.auth.getSession();
+                if(before.error||!before.data||session.error||session.data?.session?.user?.id!==baseline.uid||!valid())throw Error('READ_OR_RELOAD');
+                // A preflight detects changes already made by another writer.
+                // It is not an atomic CAS; the server publisher retains its own CAS.
+                if(keys.some(k=>!Object.prototype.hasOwnProperty.call(before.data,k)||!cloudEqual(before.data[k]??null,baseline.remote[k])))throw Error('REMOTE_CHANGED');
+                const result=await supabase.from('portfolio_db').update(patch).eq('id',1).select('id').single();
+                if(result.error||result.data?.id!==1||!valid())throw Error('WRITE_UNCONFIRMED');
+                for(const k of keys){baseline.ui[k]=cloudClone(current[k]);baseline.remote[k]=cloudClone(patch[k]);}
+                cloudBaselineHadPortfolioData.value=!emptyCloudPortfolio(current);
+                succeeded=true;
+            }catch(e){
+                if(valid()){
+                    console.error('Supabase 同步未核證');
+                    alert('雲端資料可能已變更或寫入未核證；請先備份本機變更並重新核對，不要重複提交。');
+                }
+            }finally{
+                cloudWriteInFlight=false;
+                if(valid()){
+                    const queued=cloudWriteQueued;cloudWriteQueued=false;
+                    isDbSyncing.value=false;
+                    if(succeeded&&queued)queueCloudWrite();
+                }else if(cloudHydrated.value&&cloudWriteQueued){
+                    cloudWriteQueued=false;queueCloudWrite();
+                }
+            }
+        }
+        async function saveData() {
+            // Cache local edits even if cloud hydration has failed. No cloud
+            // publication or report invalidation for an unchanged local snapshot.
+            const snapshot=cloudWriteSnapshot();
+            await localforage.setItem('ledgerData',JSON.stringify(snapshot.ledger_data));
+            await localforage.setItem('historyData',JSON.stringify(snapshot.history_data));
+            await localforage.setItem('stockMeta',JSON.stringify(snapshot.stock_meta));
+            await localforage.setItem('chaosMeta',JSON.stringify(chaosMeta.value));
+            await localforage.setItem('settings',JSON.stringify(snapshot.settings));
+            queueCloudWrite();
+        }
 
         function portfolioExportDateStamp() {
             return new Date().toISOString().slice(0, 10);
@@ -5968,6 +5982,7 @@ async function saveData() {
             // Read-only refresh, no generic cloud save, no ledger replacement.
             if(!equal(history,realHistoryData.value)){
                 realHistoryData.value=history;
+                acknowledgeVerifiedNav(history);
                 invalidateMcOptReportRead();performanceAttribution.value=null;croGeneratedSnapshot.value=null;
                 nextTick(()=>updateCharts());
             }
