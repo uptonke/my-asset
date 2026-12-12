@@ -146,4 +146,15 @@ class EvidenceSources(unittest.TestCase):
         self.assertNotIn("cro_selection_preview",summary)
         invalid={**selection,"provider_permission":True}
         self.assertEqual(health_payload({**ctx,"cro_selection_preview":invalid},"ELIGIBLE")["cro_selection_preview_error"],"PREVIEW_BLOCKED")
+    def test_statistical_governance_receipt_sanitizer(self):
+        from agent_research_telemetry_v1861 import sanitize_statistical_governance
+        from copy import deepcopy
+        row={"id":"EFF_SHARPE","sample_count":2,"minimum":52,"status":"DIAGNOSTIC_ONLY","reason":"INSUFFICIENT_SAMPLE","annualized":True,"uncertainty":"INSUFFICIENT_OR_UNVERIFIED","value":-33.7,"unit":""}
+        review={"legacy_focus":["EFF_SHARPE"],"review_focus":[]}
+        g={"version":"CRO_STATISTICAL_GOVERNANCE_V192","rows":[row],"legacy_focus_eligible":[],"prior_review_focus":["EFF_SHARPE"],"governed_review_focus":[]}
+        self.assertEqual(sanitize_statistical_governance(g,review),g)
+        bad=deepcopy(g);bad["rows"][0]["minimum"]=2
+        self.assertIsNone(sanitize_statistical_governance(bad,review))
+        bad=deepcopy(g);bad["governed_review_focus"]=["EFF_SHARPE"]
+        self.assertIsNone(sanitize_statistical_governance(bad,{"legacy_focus":["EFF_SHARPE"],"review_focus":["EFF_SHARPE"]}))
 if __name__=="__main__":unittest.main()
