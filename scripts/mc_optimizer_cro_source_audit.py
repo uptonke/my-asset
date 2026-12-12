@@ -62,7 +62,8 @@ def main():
     import update_stock_meta as q
     stage="FETCH_PARENT"
     try:
-        row=q.fetch_portfolio_row(q.connect_supabase())
+        client=q.connect_supabase()
+        row=q.fetch_portfolio_row(client)
         stage="PRIVATE_DETAIL"
         parent,detail=private_mc_detail(row)
     except Exception:
@@ -108,6 +109,27 @@ def main():
 
     except Exception:
         print("MC_ALLOC_PENALTY_CANDIDATE_REPLAY BLOCKED SOURCE_OR_NUMERICAL_REPLAY")
+        failed=True
+    try:
+        from mc_optimizer_prospective import read_records,settle
+        from mc_optimizer_decision_v220 import digest,VERSION as DECISION_VERSION
+        import pandas as pd
+        prospective=parent.get("mc_optimizer_prospective") or {}
+        if prospective.get("status")=="NOT_ENABLED":
+            print("MC_OPT_V220_FORWARD_AUDIT NOT_ENABLED")
+        else:
+            published=prospective.get("decision_v220") or {}
+            if published.get("version")!=DECISION_VERSION or published.get("status") not in ("INSUFFICIENT_MATURED_ORIGINS","DESCRIPTIVE_ONLY"):
+                raise ValueError("V220_REPORT_UNAVAILABLE")
+            latest=published["archive_latest"]
+            records=[v for v in read_records(client) if latest is not None and v["origin"]<=latest]
+            if digest(records)!=published["archive_sha256"]:raise ValueError("V220_ARCHIVE_HASH")
+            replay=settle(records,pd.Timestamp(published["as_of"]))["decision_v220"]
+            if not same(replay,published):raise ValueError("V220_SETTLEMENT_REPLAY")
+            print("MC_OPT_V220_FORWARD_AUDIT PASS","registered",published["registered_origins"],
+                  "matured",published["matured_origins"],"promotion=BLOCKED")
+    except Exception:
+        print("MC_OPT_V220_FORWARD_AUDIT BLOCKED ARCHIVE_OR_SETTLEMENT_MISMATCH")
         failed=True
     return int(failed)
 
