@@ -242,7 +242,7 @@ class CashReconciliationTests(unittest.TestCase):
                 "ledger_precision_audit":precision_audit(audit),"valuation_cutoff_audit":cutoff_reconciliation(daily,audit)}
         row={"performance_attribution":{"nav_as_of":str(end),"financial_econometrics":{"detail_sha256":"a"*64}}}
         lanes={"reconstruction_source":"VERIFIED_ECON_DETAIL","nav_date":str(end),"detail_sha256":"a"*64,"rf_pct":1.5,
-            "rows":[[str(end-timedelta(weeks=i)),None,0 if i<3 else None,0 if i==2 else None,"OK" if i==2 else "DAILY_GAP",None] for i in range(52)]}
+            "rows":[[str(end-timedelta(weeks=i)),None,0 if i<3 else None,0 if i==2 else None,"OK" if i==2 else "DAILY_GAP",0 if i==0 else None] for i in range(52)]}
         original=deepcopy((row,tx,detail,lanes))
         result=build(row,tx,detail,lanes)
         self.assertEqual((row,tx,detail,lanes),original)
@@ -256,6 +256,9 @@ class CashReconciliationTests(unittest.TestCase):
         self.assertEqual([x["valid_weeks"] for x in result["scenarios"]],[1,1,3,3])
         self.assertEqual([x["weeks"] for x in result["scenarios"]],[0,0,3,3])
         self.assertEqual(result["scenarios"][3]["shift_twd"],6000)
+        self.assertEqual(result["latest_recorded_nav_twd"],11000)
+        self.assertEqual(result["scenarios"][0]["latest_nav_twd"],11000)
+        self.assertEqual(result["scenarios"][3]["latest_nav_diff_twd"],6000)
         self.assertFalse(result["ledger_write_permission"])
         self.assertEqual(canonical(result,lanes),result)
         bad=deepcopy(result);bad["scenarios"][0]["returns"][0]=.01
