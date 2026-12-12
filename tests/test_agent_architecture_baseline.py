@@ -62,5 +62,24 @@ class AgentBaselineTests(unittest.TestCase):
         self.assertGreater(result["fixed_prompt_characters"], 0)
 
 
+    def test_mc_opt_replay_uses_autonomous_report_and_visible_entry(self):
+        html = (ROOT / "index.html").read_text(encoding="utf-8")
+        js = (ROOT / "assets/js/src/app.bundle.source.js").read_text(encoding="utf-8")
+        start = html.index('AUTONOMOUS RESEARCH · AGENT')
+        entry = html.index('aria-label="MC OPT Browser replay"', start)
+        table = html.index('MC OPT 2.1.1 · 配置研究候選', entry)
+        self.assertLess(entry, table)
+        self.assertIn('重新讀取全部', html[start:entry])
+        self.assertIn('此份報告未包含候選投組', html[entry:table])
+        self.assertIn('v-if="rbPolicyParent?.mc_optimizer_research?.candidate_evidence_v211"', html[entry:table])
+        self.assertEqual(html.count('@click="runMcOptBrowserAudit"'), 1)
+        runner = js.split('async function runMcOptBrowserAudit(){',1)[1].split('const econSelectedAsset',1)[0]
+        self.assertIn('parent=rbPolicyParent.value', runner)
+        self.assertIn('parent===rbPolicyParent.value', runner)
+        self.assertNotIn('parent=performanceAttribution.value', runner)
+        self.assertIn('watch([rbPolicyParent,performanceAttribution,autonomousHealth,isLoggedIn]', js)
+        self.assertRegex(html, r'app\.bundle\.js\?v=[^"]+-mcopt216d"')
+
+
 if __name__ == "__main__":
     unittest.main()
