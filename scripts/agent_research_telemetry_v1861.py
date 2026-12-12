@@ -136,10 +136,14 @@ def split_health(health):
     """Full sanitized detail + existing compact summary, in ONE immutable row."""
     full=json.loads(json.dumps(health,allow_nan=False))
     selection=full.pop("cro_selection_preview",None)
-    summary={k:v for k,v in full.items() if k not in ("nav_sample_audit","nav_research_lanes")}
+    summary={k:v for k,v in full.items() if k not in ("nav_sample_audit","nav_research_lanes","cash_reconciliation")}
     if selection is None or "cross_module_preview_error" in full or "cro_review_preview_error" in full:
         return budget_health(summary),None
     detail={"version":"CRO_RESEARCH_DETAIL_V1918","nav_date":full["nav_date"],"health":full,"selection":selection}
+    if health_bytes(detail)>DETAIL_BUDGET and "cash_reconciliation" in full:
+        full.pop("cash_reconciliation")
+        full["cash_reconciliation_error"]="CASH_RESEARCH_BLOCKED"
+        summary["cash_reconciliation_error"]="CASH_RESEARCH_BLOCKED"
     if health_bytes(detail)>DETAIL_BUDGET and "nav_research_lanes" in full:
         full.pop("nav_research_lanes")
         full["nav_research_lanes_error"]="LANES_BLOCKED"
@@ -239,6 +243,16 @@ def health_payload(ctx,gate):
     if ctx.get("nav_research_lanes_error")=="LANES_BLOCKED":
         out.pop("nav_research_lanes",None)
         out["nav_research_lanes_error"]="LANES_BLOCKED"
+    cash=ctx.get("cash_reconciliation")
+    if cash is not None:
+        from agent_evidence_cash_reconciliation_v195 import canonical
+        try:clean=canonical(cash,out.get("nav_research_lanes"))
+        except (ValueError,TypeError,KeyError,OverflowError,IndexError):clean=None
+        if clean is not None and clean==cash:out["cash_reconciliation"]=clean
+        else:out["cash_reconciliation_error"]="CASH_RESEARCH_BLOCKED"
+    if ctx.get("cash_reconciliation_error")=="CASH_RESEARCH_BLOCKED":
+        out.pop("cash_reconciliation",None)
+        out["cash_reconciliation_error"]="CASH_RESEARCH_BLOCKED"
     return out
 
 # PostgreSQL constrains octet_length(health::text) <= 4096. All sanitized
