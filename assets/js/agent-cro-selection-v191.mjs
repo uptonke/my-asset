@@ -101,7 +101,7 @@ export function decorateReceipt(record){
     h={...h,nav_research_lanes_error:'LANES_BLOCKED'};delete h.nav_research_lanes;
    }
    if(h.cash_reconciliation&&!validateCashReconciliation(h.cash_reconciliation,h.nav_research_lanes)){
-    h={...h,cash_reconciliation_error:'CASH_RESEARCH_BLOCKED'};delete h.cash_reconciliation;
+    h={...h,cash_reconciliation_error:'CASH_RESEARCH_BLOCKED',cash_reconciliation_reason:'RECEIPT_VALIDATION_FAILED'};delete h.cash_reconciliation;
    }
   }
  }
