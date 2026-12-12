@@ -9653,6 +9653,38 @@
                                         </section>
                                     </template>
                                     <p v-else-if="autonomousTelemetry.dry.health.nav_remediation_error" class="text-xs text-amber-300 mt-2">歷史 NAV 修復預覽未通過核對；既有現金研究與正式核證不變。<span v-if="autonomousTelemetry.dry.health.nav_remediation_reason"> 原因：{{ autonomousTelemetry.dry.health.nav_remediation_reason }}</span></p>
+                                    <template v-if="autonomousTelemetry.dry.detail_status==='VERIFIED' && autonomousTelemetry.dry.health.stat_uncertainty">
+                                        <section v-for="u in [autonomousTelemetry.dry.health.stat_uncertainty]" :key="u.run_id" id="agent-stat-uncertainty-v197" class="rounded border border-white/10 p-3 mt-2">
+                                            <h5 class="text-sm font-semibold text-white">統計不確定性與估計治理 · AGENT 1.9.7</h5>
+                                            <p class="text-xs text-gray-400 mt-1">獨立私人明細，同一回執日期與資料來源。各軌只用最新連續週，不跨缺口；現金情境與混合估值均非正式核證績效。無風險利率 {{ u.rf_pct }}%。</p>
+                                            <p class="text-xs mt-2">診斷門檻 {{ u.diagnostic_min_weeks }} 週；報酬／Sharpe 政策門檻 {{ u.policy_min_weeks }} 週。即使通過週數門檻，本模組仍不授予正式推論、排序、PIT 或交易權限。短樣本年化點估計保留，低於診斷門檻不提供區間。</p>
+                                            <h6 class="text-xs font-semibold mt-3">Moving Block Bootstrap · 95% 百分位區間</h6>
+                                            <p class="text-xs text-gray-400">每組 {{ u.bootstrap_draws }} 次、固定種子、主顯示 4 週區塊。區間反映該樣本在近似平穩及弱相依假設下的重抽樣不確定性，不涵蓋帳本錯誤、現金假設或市場結構改變；不是未來報酬預測。</p>
+                                            <div class="overflow-x-auto mt-1"><table class="w-full text-xs text-left"><thead><tr><th>樣本</th><th>週數／期間</th><th>年化 Dietz %／95% CI</th><th>年化波動 %／95% CI</th><th>Sharpe／95% CI</th><th>診斷資格</th></tr></thead><tbody>
+                                            <tr v-for="r in u.rows" :key="r.id" class="border-t border-white/10">
+                                                <td class="p-1">{{ ({CERTIFIED_ACTUAL:'核證實際',RECORDED_HISTORICAL:'歷史記錄',RECONSTRUCTED_HISTORICAL:'原重建',HYBRID_BASELINE:'混合／原偏移',HYBRID_OFFSET_PLUS_5000:'混合／+5,000',HYBRID_OFFSET_PLUS_10000:'混合／+10,000',HYBRID_WINDOW_MINIMUM_OFFSET:'混合／最小偏移'})[r.id] }}</td>
+                                                <td class="p-1 whitespace-nowrap">{{ r.weeks }}｜{{ r.start ?? '—' }} ～ {{ r.end ?? '—' }}</td>
+                                                <td v-for="(key,i) in ['annualized_dietz_pct','annualized_vol_pct','sharpe']" :key="key" class="p-1 whitespace-nowrap">{{ r.point[key]===null?'—':r.point[key].toFixed(2) }}／{{ r.bootstrap[1]?.intervals[i].ci95?.map(x=>x.toFixed(2)).join(' ～ ') ?? '—' }}</td>
+                                                <td class="p-1 text-amber-300">{{ ({INSUFFICIENT_SAMPLE:'樣本不足',DEGENERATE_SAMPLE:'退化樣本',DIAGNOSTIC_ONLY:'僅診斷'})[r.status] }}</td>
+                                            </tr></tbody></table></div>
+                                            <details class="mt-2"><summary class="text-xs cursor-pointer">區塊長度敏感度（2／4／8 週）</summary>
+                                            <div class="overflow-x-auto mt-1"><table class="w-full text-xs text-left"><thead><tr><th>樣本 ID</th><th>區塊週數</th><th>年化 Dietz CI</th><th>波動 CI</th><th>Sharpe CI</th><th>有效抽樣次數</th></tr></thead><tbody>
+                                            <template v-for="r in u.rows" :key="r.id"><tr v-for="b in r.bootstrap" :key="r.id+b.block_weeks" class="border-t border-white/10"><td class="p-1">{{ r.id }}</td><td class="p-1">{{ b.block_weeks }}</td><td v-for="(z,i) in b.intervals" :key="i" class="p-1">{{ z.ci95?.map(x=>x.toFixed(2)).join(' ～ ') ?? '—' }}</td><td class="p-1">{{ b.intervals.map(x=>x.valid_draws).join(' / ') }}</td></tr></template>
+                                            </tbody></table></div></details>
+                                            <h6 class="text-xs font-semibold mt-3">Newey–West HAC、PSR 與多重檢定</h6>
+                                            <p class="text-xs text-gray-400">HAC 主顯示 lag 4（另保留 lag 1），估計年化算術超額平均報酬，非複利 Dietz；有效樣本數僅為平均數的長期變異數近似，限制不超過實際週數。PSR／最短紀錄長度使用 IID 動差近似，非 HAC 修正機率。Holm 為固定七軌探索性單尾 HAC 平均數檢定，非正式顯著性判定。</p>
+                                            <div class="overflow-x-auto mt-1"><table class="w-full text-xs text-left"><thead><tr><th>樣本 ID</th><th>年化超額平均 %／HAC 95% CI</th><th>有效樣本數 lag 1／4</th><th>PSR（SR&gt;0）%</th><th>MinTRL 週</th><th>Holm p</th><th>距 52 週</th></tr></thead><tbody>
+                                            <tr v-for="(r,i) in u.rows" :key="r.id" class="border-t border-white/10"><td class="p-1">{{ r.id }}</td><td class="p-1">{{ r.hac[1]?.annual_arithmetic_excess_mean_pct?.toFixed(2) ?? '—' }}／{{ r.hac[1]?.annual_excess_mean_ci95?.map(x=>x.toFixed(2)).join(' ～ ') ?? '—' }}</td><td class="p-1">{{ r.hac[0]?.effective_n_capped?.toFixed(1) ?? '—' }}／{{ r.hac[1]?.effective_n_capped?.toFixed(1) ?? '—' }}</td><td class="p-1">{{ r.psr?.psr_zero_pct?.toFixed(2) ?? '—' }}</td><td class="p-1">{{ r.psr?.min_track_weeks ?? '—' }}</td><td class="p-1">{{ u.holm[i].adjusted_p?.toFixed(4) ?? '—' }}</td><td class="p-1">{{ r.remaining_52 }}</td></tr>
+                                            </tbody></table></div>
+                                            <p class="text-xs text-amber-300 mt-1">DSR：缺少完整試驗紀錄及候選相關性，禁止估計。Holm 家族 {{ u.holm_family_size }} 軌，可估計 {{ u.holm_available_tests }} 軌；不可用者不宣告顯著。MinTRL 無有限解或資料不足顯示 —，不是保證達標時間。</p>
+                                            <h6 class="text-xs font-semibold mt-3">同日期配對差異 · 相對歷史記錄 NAV</h6>
+                                            <p class="text-xs text-gray-400">只比較兩軌共同最新連續週，配對差使用 4 週區塊重抽樣；同源資料不是獨立外部驗證。</p>
+                                            <div class="overflow-x-auto mt-1"><table class="w-full text-xs text-left"><thead><tr><th>樣本 ID</th><th>共同週數</th><th>區間</th><th>平均週差 pp</th><th>配對 95% CI pp</th></tr></thead><tbody>
+                                            <tr v-for="p in u.paired" :key="p.id" class="border-t border-white/10"><td class="p-1">{{ p.id }}</td><td class="p-1">{{ p.weeks }}</td><td class="p-1">{{ p.start ?? '—' }} ～ {{ p.end ?? '—' }}</td><td class="p-1">{{ p.mean_weekly_diff_pp?.toFixed(3) ?? '—' }}</td><td class="p-1">{{ p.paired_block4_ci95_pp?.map(x=>x.toFixed(3)).join(' ～ ') ?? '—' }}</td></tr>
+                                            </tbody></table></div>
+                                        </section>
+                                    </template>
+                                    <p v-else-if="autonomousTelemetry.dry.detail_status==='VERIFIED'" class="text-xs text-gray-400 mt-2">統計不確定性明細：{{ autonomousTelemetry.dry.health.stat_uncertainty_error ? '回執重播未通過' : '尚無可用模組（舊回執或來源不足）' }}；原研究資格不變。</p>
                                     <p v-if="autonomousTelemetry.dry.detail_status==='VERIFIED'" class="text-xs text-gray-300 mt-2">獨立明細已核對｜選擇契約可用候選 {{ autonomousTelemetry.dry.review_display.eligible_count }} 項｜Gemini 未啟用</p>
                                     <p v-else class="text-xs text-amber-300 mt-2">{{ autonomousTelemetry.dry.detail_status==='INVALID'?'獨立明細身分未核對':'舊版回執：尚未保存獨立明細' }}</p>
                                     <p class="text-xs text-gray-400 mt-2">共同重點 {{ autonomousTelemetry.dry.health.cro_review_preview.overlap }} 筆。重點差異不等於新版較準確；治理優先順序為預設研究規則。</p>
