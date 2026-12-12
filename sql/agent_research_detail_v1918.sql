@@ -28,5 +28,30 @@ alter table public.agent_research_telemetry_v1861
  and coalesce(research_detail_v191->'selection'->'provider_permission'='false'::jsonb,false)
  and coalesce(research_detail_v191->'selection'->'execution_permission'='false'::jsonb,false)
  ));
+-- Independent bounded module, same immutable owner-scoped receipt row.
+alter table public.agent_research_telemetry_v1861
+ add column if not exists stat_uncertainty_v197 jsonb;
+alter table public.agent_research_telemetry_v1861
+ drop constraint if exists agent_stat_uncertainty_v197_check;
+alter table public.agent_research_telemetry_v1861
+ add constraint agent_stat_uncertainty_v197_check check (
+ stat_uncertainty_v197 is null or (
+ lane='SHADOW' and mode='DRY_RUN' and status='PASS'
+ and research_detail_v191 is not null
+ and jsonb_typeof(stat_uncertainty_v197)='object'
+ and octet_length(stat_uncertainty_v197::text)<=16384
+ and coalesce(stat_uncertainty_v197->>'version'='CRO_STAT_UNCERTAINTY_V197',false)
+ and coalesce(stat_uncertainty_v197->>'nav_date'=health->>'nav_date',false)
+ and coalesce(stat_uncertainty_v197->>'run_id'=run_id,false)
+ and coalesce(stat_uncertainty_v197->'run_attempt'=to_jsonb(run_attempt),false)
+ and coalesce(jsonb_typeof(research_detail_v191#>'{health,nav_research_lanes}')='object',false)
+ and coalesce(stat_uncertainty_v197->'detail_sha256'=research_detail_v191#>'{health,nav_research_lanes,detail_sha256}',false)
+ and coalesce(stat_uncertainty_v197->'research_only'='true'::jsonb,false)
+ and coalesce(stat_uncertainty_v197->'ranking_permission'='false'::jsonb,false)
+ and coalesce(stat_uncertainty_v197->'execution_permission'='false'::jsonb,false)
+ and coalesce(stat_uncertainty_v197->'ledger_write_permission'='false'::jsonb,false)
+ and coalesce(stat_uncertainty_v197->'pit_permission'='false'::jsonb,false)
+ and coalesce(jsonb_typeof(stat_uncertainty_v197->'rows')='array',false)
+ ));
 commit;
 notify pgrst,'reload schema';
