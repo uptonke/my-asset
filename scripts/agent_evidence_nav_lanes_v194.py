@@ -90,8 +90,9 @@ def canonical(raw,anchor,audit):
 def build(row,nav,tx,dates,worker,payload,audit,detail,now):
     latest=dates[-1]; anchor=str(latest);rf=payload["rfPct"]
     recorded={str(k.date()):v for k,v in nav.items()}
-    external={}
+    external={}; ledger_by_day={}
     for x in tx:
+        k=str(x["date"].date());ledger_by_day.setdefault(k,[]).append(x["flow"])
         if x["type"] in ("deposit","withdraw"):
             k=str(x["date"].date());external.setdefault(k,[]).append(x["flow"])
     def flow(day):return math.fsum(external.get(str(day),[]))
@@ -117,8 +118,16 @@ def build(row,nav,tx,dates,worker,payload,audit,detail,now):
             if not keys or keys[-1]!=anchor or len(set(keys))!=len(keys) or any((day(b)-day(a)).days!=1 for a,b in zip(keys,keys[1:])):
                 raise ValueError("RECONSTRUCTION_GRID")
             source="VERIFIED_ECON_DETAIL";sha=manifest.get("detail_sha256")
+            anchor_day=daily.get("anchor_date");offset=daily.get("opening_cash_offset_twd")
+            opening=next((r for r in drows if r["date"]==anchor_day),None)
+            if not opening or not number(offset) or not number(opening.get("marked_assets_twd")) or not number(opening.get("ledger_cashflow_cumulative_twd")) or not number(recorded.get(anchor_day)) or not close(offset,recorded[anchor_day]-opening["marked_assets_twd"]-opening["ledger_cashflow_cumulative_twd"]):
+                raise ValueError("RECONSTRUCTION_ANCHOR")
+            raw_running=math.fsum(v for k,vs in ledger_by_day.items() if k<keys[0] for v in vs)
             for r in drows:
                 k=r["date"];reason=r.get("reason");v=r.get("reconstructed_nav_twd")
+                raw_running=math.fsum([raw_running,*ledger_by_day.get(k,[])])
+                if not close(r.get("ledger_cashflow_cumulative_twd"),raw_running):
+                    reconstruction[k]=(None,"IDENTITY_OR_FLOW_MISMATCH");continue
                 if (r.get("recorded_nav_twd") is None)!=(recorded.get(k) is None) or (recorded.get(k) is not None and not close(r.get("recorded_nav_twd"),recorded[k])) or not close(r.get("external_flow_twd"),flow(k)):
                     reconstruction[k]=(None,"IDENTITY_OR_FLOW_MISMATCH");continue
                 if reason or r.get("missing") or not number(v) or v<=0:
