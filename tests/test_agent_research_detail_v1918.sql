@@ -51,6 +51,25 @@ do $cash_capacity$ declare original jsonb; expanded jsonb; begin
  exception when check_violation then null;end;
  update public.agent_research_telemetry_v1861 set research_detail_v191=original where run_id='2';
 end $cash_capacity$;
+-- Separate module retains the original detail limit, permissions and row identity.
+do $stat_module$ declare d jsonb; v jsonb; begin
+ select research_detail_v191 into d from public.agent_research_telemetry_v1861 where run_id='2';
+ update public.agent_research_telemetry_v1861 set research_detail_v191=jsonb_set(d,'{health,nav_research_lanes}',jsonb_build_object('detail_sha256',repeat('a',64))) where run_id='2';
+ v:=jsonb_build_object('version','CRO_STAT_UNCERTAINTY_V197','nav_date','2026-12-05','run_id','2','run_attempt',1,'detail_sha256',repeat('a',64),'research_only',true,'ranking_permission',false,'execution_permission',false,'ledger_write_permission',false,'pit_permission',false,'rows','[]'::jsonb);
+ update public.agent_research_telemetry_v1861 set stat_uncertainty_v197=v where run_id='2';
+ begin
+ update public.agent_research_telemetry_v1861 set stat_uncertainty_v197=jsonb_set(v,'{run_id}','"3"') where run_id='2';
+ raise exception 'mismatched run accepted'; exception when check_violation then null; end;
+ begin
+ update public.agent_research_telemetry_v1861 set stat_uncertainty_v197=jsonb_set(v,'{ranking_permission}','true') where run_id='2';
+ raise exception 'ranking enabled module accepted'; exception when check_violation then null; end;
+ begin
+ update public.agent_research_telemetry_v1861 set stat_uncertainty_v197=v||jsonb_build_object('padding',repeat('x',17000)) where run_id='2';
+ raise exception 'oversized module accepted'; exception when check_violation then null; end;
+ begin
+ update public.agent_research_telemetry_v1861 set stat_uncertainty_v197=jsonb_set(v,'{detail_sha256}',to_jsonb(repeat('b',64))) where run_id='2';
+ raise exception 'mismatched source accepted'; exception when check_violation then null; end;
+end $stat_module$;
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 do $$ begin if (select count(*) from public.agent_research_telemetry_v1861)<>2 then raise exception 'owner cannot read';end if;end $$;
