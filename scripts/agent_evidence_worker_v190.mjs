@@ -11,7 +11,7 @@ try{
   const cr=reviewComparison(preview,x.legacy),selection=buildSelectionPreview(preview,x.legacy,cr);
   if(selection.schema&&!validateSelection(JSON.stringify({contract:CONTRACT,focus_ids:selection.rule_focus}),selection))throw Error('SELECTION_PARITY');
   result={...preview,cro_review:cr,cro_selection:{contract:CONTRACT,provider_permission:false,execution_permission:false,
-   eligible_count:selection.rows.length,legacy_details:selection.legacy_details,review_details:selection.review_details}};
+   eligible_count:selection.rows.length,statistical_governance:selection.statistical_governance,legacy_details:selection.legacy_details,review_details:selection.review_details}};
  }
  process.stdout.write(JSON.stringify(result));
 }catch{

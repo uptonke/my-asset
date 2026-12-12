@@ -1,5 +1,6 @@
 // Isolated CRO research challenger; never modifies legacy provider input or permissions.
 import {VERSION as EVIDENCE_VERSION,METRICS,SOURCE_CONTRACTS} from './agent-evidence-v190.mjs';
+import {statisticallyEligible,statisticalGovernance} from './agent-statistical-governance-v192.mjs';
 export const VERSION='CRO_REVIEW_V191';
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
 const spec=(group,lane,priority)=>Object.freeze({group,lane,priority});
@@ -23,7 +24,7 @@ export const REVIEW=Object.freeze({
  OPT_REPLAY_CANDIDATE_COUNT:spec('OPT_PROXY','CONTEXT',0)
 });
 const legacyIds=new Set('RET_DIETZ RET_MWR SPY_ADJ_ALPHA TW50_ADJ_ALPHA SPY_ALPHA TWII_ALPHA RET_SPREAD EFF_PSR EFF_VOL EFF_SHARPE XRAY_USD XRAY_PC1 XRAY_MAPPED XRAY_PAIR REB_TRIM REB_ADD REB_BLOCK REB_TOTAL_TRIM CRISIS_CORR DOWNSIDE_BETA TAIL_HES TAIL_JES TAIL_PROB EVT_XI EVT_ES'.split(' '));
-export function reviewComparison(preview,legacy){
+function compare(preview,legacy,govern){
  if(preview?.version!==EVIDENCE_VERSION||preview.research_only!==true||preview.execution_permission!==false||
     !Array.isArray(preview.rows)||!Array.isArray(preview.ranking_rows)||preview.ranking_rows.length!==0||
     !Array.isArray(legacy?.rows)||!Array.isArray(legacy?.rule_focus_ids))throw Error('REVIEW_INPUT');
@@ -48,6 +49,7 @@ export function reviewComparison(preview,legacy){
  for(const [id,s] of Object.entries(REVIEW)){
   if(!valid(id))continue;
   const r=byId.get(id);
+  if(govern&&!statisticallyEligible(r))continue;
   // Provisional sample floors, not statistical significance or policy approval.
   if(s.lane==='PANEL_RESEARCH'&&!(r.source.sample_weeks>=26))continue;
   if(s.lane==='PROXY_REVIEW'&&!(valid('OPT_BOUND_SAMPLE_WEEKS')&&byId.get('OPT_BOUND_SAMPLE_WEEKS').value>=52&&
@@ -56,7 +58,7 @@ export function reviewComparison(preview,legacy){
  }
  const candidates=review.filter(r=>r.priority>0);
  baseline.forEach((id,i)=>{
-  if(!matchedIds.has(id))return;
+  if(!matchedIds.has(id)||govern&&!statisticallyEligible(byId.get(id)))return;
   const r=byId.get(id),old=legacy.rows.find(x=>x[0]===id);
   candidates.push({id,group:'LEGACY_'+old[1],lane:'LEGACY_MATCH',priority:50-i,family:r.dependency_family});
  });
@@ -71,4 +73,9 @@ export function reviewComparison(preview,legacy){
    legacy_count:legacy.rows.length,matched_count:matched.length,mismatch_count:mismatch.length,
    review_count:review.length,focus_count:focus.length,overlap:focus.filter(id=>baseline.includes(id)).length,
    legacy_focus:baseline.slice(),review_focus:focus,review};
+}
+
+export function reviewComparison(preview,legacy){
+ const prior=compare(preview,legacy,false),result=compare(preview,legacy,true);
+ return {...result,statistical_governance:statisticalGovernance(preview,result.legacy_focus,prior.review_focus,result.review_focus)};
 }

@@ -39,6 +39,12 @@ def build_inputs(row,anchor,nav_date,now,server,payload,*,research=None):
             hist=panel_source.get("history") or []
             if hist:
                 p.update(sample_start=hist[0]["date"],sample_end=hist[-1]["date"],sample_weeks=len(hist)-1)
+                weekly=server.get("weekly") or {}
+                n=(weekly.get("psr_n") if id=="EFF_PSR" else weekly.get("eligible") if id.startswith("EFF_") else len(hist)-1)
+                if type(n) is int and 0<=n<=len(hist)-1:p["statistical_n"]=n
+        if version=="ACTIVE_RISK_V43_APPROVED_FULL":
+            n=(source.get("section") or {}).get("sample_count")
+            if type(n) is int and 0<=n<=5200:p["statistical_n"]=n
         if version in ("MC_OPT_PENALTY_REPLAY","MC_OPT_13W_STUDENT_T_LOSS","MC_OPT_13W_STUDENT_T_RETURN"):
             weeks=(source.get("verification") or {}).get("sample_weeks")
             if type(weeks) is int and 1<=weeks<=5200:p["sample_weeks"]=weeks

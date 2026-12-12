@@ -157,7 +157,7 @@ export function buildEvidencePreview(registry,provenance,{anchor,now,strict=true
   const valid=reason===null,c=SOURCE_CONTRACTS[id];
   return Object.freeze({id,module:spec.module,unit:spec.unit,value:valid?f.value:null,
    status:valid?'CANDIDATE_ONLY':reason==='MISSING_FACT'?'UNAVAILABLE':'BLOCKED',
-   reason:reason||'PROMOTION_NOT_IMPLEMENTED',basis:c?.basis??'UNBOUND',quality:valid&&strict?c?.quality??null:null,dependency_family:c?.family??'UNBOUND',source:valid?Object.freeze({as_of:p.as_of,generated_at:p.generated_at,source_version:p.source_version,source_sha256:p.source_sha256,sample_start:p.sample_start??null,sample_end:p.sample_end??null,sample_weeks:p.sample_weeks??null}):null});
+   reason:reason||'PROMOTION_NOT_IMPLEMENTED',basis:c?.basis??'UNBOUND',quality:valid&&strict?c?.quality??null:null,dependency_family:c?.family??'UNBOUND',source:valid?Object.freeze({as_of:p.as_of,generated_at:p.generated_at,source_version:p.source_version,source_sha256:p.source_sha256,sample_start:p.sample_start??null,sample_end:p.sample_end??null,sample_weeks:p.sample_weeks??null,statistical_n:Number.isSafeInteger(p.statistical_n)&&p.statistical_n>=0&&p.statistical_n<=5200?p.statistical_n:null}):null});
  });
  const governed=strict?govern(rows):{rows,conflicts:Object.freeze([]),families:Object.freeze([])};
  rows=governed.rows;
