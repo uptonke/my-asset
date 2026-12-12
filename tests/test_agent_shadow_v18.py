@@ -420,4 +420,29 @@ class StatisticalUncertaintyTests(unittest.TestCase):
         detail["health"]["nav_research_lanes"]["rows"][1][0]="2026-01-01"
         self.assertIsNone(build_uncertainty_module(detail,identity))
 
+class DecisionQualityTests(unittest.TestCase):
+    def test_native_scorecards_and_exact_input(self):
+        from agent_evidence_decision_quality_v198 import build,valid_rows
+        rows=[["EFF_SHARPE","EFFICIENCY","Sharpe",-33.7,""],["RET_DIETZ","RETURN","Dietz",-75.77,"%"]]
+        p={"nav_date":"2026-12-12","rows":rows,"rule_focus_ids":["EFF_SHARPE","RET_DIETZ"],"source_manifest_sha256":"a"*64}
+        detail={"nav_date":p["nav_date"],"health":{"cro_review_preview":{"legacy_focus":p["rule_focus_ids"],"review_focus":["ALOC_BAND_BREACH_COUNT"]}},
+            "selection":{"legacy_details":[{"id":r[0],"value":r[3],"unit":r[4]} for r in rows],
+            "review_details":[{"id":"ALOC_BAND_BREACH_COUNT"}],"statistical_governance":{"version":"CRO_STATISTICAL_GOVERNANCE_V192","rows":[]}}}
+        identity={"run_id":"10","run_attempt":1}
+        v=build(detail,identity,p,{"status":"NO_SAVED_RUN"},"b"*40)
+        self.assertFalse(v["scores"][0]["statistical_gate_pass"])
+        self.assertTrue(v["scores"][1]["statistical_gate_pass"])
+        self.assertEqual(v["pairs"][0]["basis"],"DIFFERENT_NATIVE_UNIVERSES")
+        sel={"contract":"CRO_EVIDENCE_SELECTION_V120","focus_ids":["RET_DIETZ","EFF_SHARPE"],"decision_draft":"DEFER","scenario_draft":"NONE"}
+        gem={"status":"MATCHED_LEGACY_INPUT","selection":sel,"run_id":"fixture"}
+        v=build(detail,identity,p,gem,"b"*40)
+        self.assertEqual(v["pairs"][0]["overlap"],2)
+        self.assertEqual(v["pairs"][0]["basis"],"EXACT_LEGACY_INPUT")
+        self.assertFalse(v["execution_permission"])
+        self.assertEqual(v["numeric_claims"],"NOT_APPLICABLE_STRUCTURED_IDS")
+        self.assertIsNone(build(detail,identity,p,{**gem,"selection":{**sel,"numeric_claim":99}},"b"*40))
+        self.assertIsNone(build(detail,identity,p,{**gem,"selection":{**sel,"focus_ids":["RET_DIETZ","MADE_UP"]}},"b"*40))
+        self.assertFalse(valid_rows(rows+[rows[0]]))
+        self.assertIsNone(build(detail,identity,{**p,"rows":[[*rows[0][:3],1,""],rows[1]]},gem,"b"*40))
+
 if __name__=="__main__":unittest.main()
