@@ -133,12 +133,13 @@ def sanitize_selection(v,review):
 
 DETAIL_BUDGET=16000
 CASH_DETAIL_BUDGET=32000
+REMEDIATION_REASONS={'SOURCE_MISMATCH','CASH_ROOT_REPLAY','CASH_IDENTITY','CASH_BASELINE_PARITY','REMEDIATION_PARITY','BUILD_ERROR','RECEIPT_VALIDATION_FAILED','DETAIL_BUDGET_EXCEEDED'}
 CASH_REASONS={"SOURCE_UNAVAILABLE","SOURCE_MISMATCH","CASH_CONTRACT","ECON_CASH_REPLAY_MISMATCH","LEDGER_BRIDGE","ECON_FOLLOWUP_MISMATCH","DAILY_GRID","CASH_IDENTITY","NO_CASH_WINDOW","CASH_RESEARCH_PARITY","BUILD_ERROR","RECEIPT_VALIDATION_FAILED","DETAIL_BUDGET_EXCEEDED"}
 def split_health(health):
     """Full sanitized detail + existing compact summary, in ONE immutable row."""
     full=json.loads(json.dumps(health,allow_nan=False))
     selection=full.pop("cro_selection_preview",None)
-    summary={k:v for k,v in full.items() if k not in ("nav_sample_audit","nav_research_lanes","cash_reconciliation")}
+    summary={k:v for k,v in full.items() if k not in ("nav_sample_audit","nav_research_lanes","cash_reconciliation","nav_remediation")}
     if selection is None or "cross_module_preview_error" in full or "cro_review_preview_error" in full:
         return budget_health(summary),None
     detail={"version":"CRO_RESEARCH_DETAIL_V1918","nav_date":full["nav_date"],"health":full,"selection":selection}
@@ -146,6 +147,11 @@ def split_health(health):
     cash_extended=(isinstance(cash,dict) and cash.get("version")=="CRO_CASH_RECONCILIATION_V195"
         and cash.get("research_only") is True and all(cash.get(k) is False for k in ("execution_permission","ranking_permission","ledger_write_permission")))
     limit=CASH_DETAIL_BUDGET if cash_extended else DETAIL_BUDGET
+    if health_bytes(detail)>limit and "nav_remediation" in full:
+        full.pop("nav_remediation")
+        for target in (full,summary):
+            target["nav_remediation_error"]="REMEDIATION_BLOCKED"
+            target["nav_remediation_reason"]="DETAIL_BUDGET_EXCEEDED"
     if health_bytes(detail)>limit and "cash_reconciliation" in full:
         full.pop("cash_reconciliation")
         for target in (full,summary):
@@ -265,6 +271,20 @@ def health_payload(ctx,gate):
         out["cash_reconciliation_error"]="CASH_RESEARCH_BLOCKED"
         reason=ctx.get("cash_reconciliation_reason")
         out["cash_reconciliation_reason"]=reason if isinstance(reason,str) and reason in CASH_REASONS else "BUILD_ERROR"
+    remediation=ctx.get("nav_remediation")
+    if remediation is not None:
+        from agent_evidence_nav_remediation_v196 import canonical
+        try:clean=canonical(remediation,out.get("nav_research_lanes"),out.get("cash_reconciliation"))
+        except (ValueError,TypeError,KeyError,OverflowError,IndexError,AttributeError):clean=None
+        if clean is not None and clean==remediation:out["nav_remediation"]=clean
+        else:
+            out["nav_remediation_error"]="REMEDIATION_BLOCKED"
+            out["nav_remediation_reason"]="RECEIPT_VALIDATION_FAILED"
+    if ctx.get("nav_remediation_error")=="REMEDIATION_BLOCKED":
+        out.pop("nav_remediation",None)
+        out["nav_remediation_error"]="REMEDIATION_BLOCKED"
+        reason=ctx.get("nav_remediation_reason")
+        out["nav_remediation_reason"]=reason if isinstance(reason,str) and reason in REMEDIATION_REASONS else "BUILD_ERROR"
     return out
 
 # PostgreSQL constrains octet_length(health::text) <= 4096. All sanitized

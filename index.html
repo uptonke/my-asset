@@ -9614,6 +9614,45 @@
                                         </section>
                                     </template>
                                     <p v-else-if="autonomousTelemetry.dry.health.cash_reconciliation_error" class="text-xs text-amber-300 mt-2">歷史現金調節未通過來源或回執核對；原核證樣本及研究排序不變。<span v-if="autonomousTelemetry.dry.health.cash_reconciliation_reason"> 原因：{{ autonomousTelemetry.dry.health.cash_reconciliation_reason }}</span></p>
+                                    <template v-if="autonomousTelemetry.dry.detail_status==='VERIFIED' && autonomousTelemetry.dry.health.nav_remediation">
+                                        <section v-for="v in [autonomousTelemetry.dry.health.nav_remediation]" :key="v.nav_date" id="agent-nav-remediation-v196" class="rounded border border-white/10 p-3 mt-2">
+                                            <h5 class="text-sm font-semibold text-white">歷史 NAV 修復預覽 · AGENT 1.9.6</h5>
+                                            <p class="text-xs text-gray-400 mt-1">僅研究。保留原 ECON EOD、實際 NAV、帳本及 CRO 排序；不補造 PIT、不更改週初／週末估值。只有週內缺價且有同日完整核證擷取證據的 BTC／ETH，才能建立混合來源日估值預覽。</p>
+                                            <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mt-2">
+                                                <div class="agent-kpi"><span>缺口日期／標的／原因組合</span><strong>{{ v.gap_count }}</strong></div>
+                                                <div class="agent-kpi"><span>有證據的週內候選日</span><strong>{{ v.patches.length }}</strong></div>
+                                                <div class="agent-kpi"><span>完整八日預覽區間</span><strong>{{ v.intervals.length }}</strong></div>
+                                                <div class="agent-kpi"><span>獨立現金證據</span><strong>缺少</strong></div>
+                                            </div>
+                                            <details class="mt-2" open><summary class="text-xs cursor-pointer">價格／匯率缺口與原始來源</summary>
+                                                <p class="text-xs text-gray-400 mt-1">顯示最近最多 24 組；缺少原始證據、其他標的／匯率缺口及週端點均不補。最多 12 個週內候選日。</p>
+                                                <div class="overflow-x-auto max-h-60 overflow-y-auto mt-1"><table class="w-full text-xs text-left"><thead><tr><th>日期</th><th>標的</th><th>原始原因</th><th>預覽狀態</th></tr></thead><tbody>
+                                                    <tr v-for="g in v.gaps" :key="g.join('|')" class="border-t border-white/10"><td class="p-1">{{ g[0] }}</td><td class="p-1">{{ g[1] }}</td><td class="p-1">{{ g[2] }}</td><td class="p-1">{{ v.patches.some(p=>p.date===g[0]&&p.symbols.includes(g[1]))?'有核證來源候選':'不補／證據未達條件' }}</td></tr>
+                                                </tbody></table></div>
+                                                <div v-for="p in v.patches" :key="p.date" class="border-t border-white/10 mt-2 pt-2 text-xs">
+                                                    <p>{{ p.date }}｜原擷取 {{ p.capture_date }}（{{ p.captured_at }}）｜完整擷取資產市值 {{ p.mark_twd.toFixed(2) }} TWD｜混合來源日估值；不是原 EOD 估值。</p>
+                                                    <p v-for="z in p.proofs" :key="z.instrument_id" class="mt-1 text-gray-300">{{ z.instrument_id }}｜UTC {{ z.expected_session }}｜Coinbase {{ z.coinbase_close }} USD／Kraken {{ z.kraken_close }} USD｜交叉差 {{ (z.target_gap*100).toFixed(3) }}%｜重疊 {{ z.overlap_count }} 日</p>
+                                                </div>
+                                            </details>
+                                            <h6 class="text-xs font-semibold mt-3">ECON 1.0.11.2 現金根因重播</h6>
+                                            <p class="text-xs mt-1">可用推定現金 {{ v.cash_root.post_anchor_days }} 日｜零偏移仍為負 {{ v.cash_root.zero_offset_negative_days }} 日｜僅因原偏移而負 {{ v.cash_root.offset_only_negative_days }} 日。殘差不是已證明漏登入金；擷取現金亦來自帳本。</p>
+                                            <details class="mt-2"><summary class="text-xs cursor-pointer">最大殘差與擷取差額拆解</summary>
+                                                <div class="overflow-x-auto mt-1"><table class="w-full text-xs text-left"><thead><tr><th>日期</th><th>現金殘差 TWD</th><th>原帳本現金 TWD</th><th>當日事件數</th></tr></thead><tbody><tr v-for="r in v.cash_root.largest_residuals" :key="r[0]" class="border-t border-white/10"><td class="p-1">{{ r[0] }}</td><td class="p-1">{{ r[1].toFixed(2) }}</td><td class="p-1">{{ r[2].toFixed(2) }}</td><td class="p-1">{{ r[3] }}</td></tr></tbody></table></div>
+                                                <div class="overflow-x-auto mt-2"><table class="w-full text-xs text-left"><thead><tr><th>日期</th><th>殘差 TWD</th><th>四捨五入</th><th>擷取 vs EOD 資產</th><th>擷取 vs 推定現金</th><th>擷取恆等式差</th></tr></thead><tbody><tr v-for="r in v.cash_root.capture_components" :key="r[0]" class="border-t border-white/10"><td class="p-1">{{ r[0] }}</td><td v-for="i in [1,2,3,4,5]" :key="i" class="p-1">{{ r[i].toFixed(2) }}</td></tr></tbody></table></div>
+                                            </details>
+                                            <h6 class="text-xs font-semibold mt-3">原三軌樣本：最新與最長連續區間</h6>
+                                            <div class="overflow-x-auto mt-1"><table class="w-full text-xs text-left"><thead><tr><th>樣本</th><th>有效週</th><th>最新連續週</th><th>最長連續週</th><th>最長區間</th></tr></thead><tbody>
+                                                <tr v-for="r in v.source_windows" :key="r.basis" class="border-t border-white/10"><td class="p-1">{{ ({CERTIFIED_ACTUAL:'核證實際',RECORDED_HISTORICAL:'歷史記錄',RECONSTRUCTED_HISTORICAL:'原歷史重建'})[r.basis] }}</td><td class="p-1">{{ r.valid_weeks }}</td><td class="p-1">{{ r.latest.weeks }}</td><td class="p-1">{{ r.longest.weeks }}</td><td class="p-1 whitespace-nowrap">{{ r.longest.start ?? '—' }} ～ {{ r.longest.end ?? '—' }}</td></tr>
+                                            </tbody></table></div>
+                                            <h6 class="text-xs font-semibold mt-3">四種現金情境 · 原重建 → 混合來源預覽</h6>
+                                            <p class="text-xs text-gray-400">週內缺口有證據才加入完整八日檢查；原有效週報酬必須逐筆不變。同一現金偏移、原週端點與外部流量；不合併間斷樣本。最小偏移為事後診斷。</p>
+                                            <div class="overflow-x-auto mt-1"><table class="w-full text-xs text-left"><thead><tr><th>情境／偏移 TWD</th><th>有效週</th><th>最新連續週</th><th>最長連續週</th><th>預覽最長區間</th><th>新增週末</th><th>預覽最新連結 Dietz</th><th>預覽最新 Sharpe</th><th>原有效週配對／平均差 pp</th><th>記錄配對／MAE pp</th></tr></thead><tbody>
+                                                <tr v-for="r in v.scenarios" :key="r.id" class="border-t border-white/10"><td class="p-1 whitespace-nowrap">{{ ({BASELINE:'原偏移',OFFSET_PLUS_5000:'+5,000',OFFSET_PLUS_10000:'+10,000',WINDOW_MINIMUM_OFFSET:'最小偏移'})[r.id] }}／{{ r.shift_twd.toFixed(2) }}</td><td class="p-1">{{ r.before.valid_weeks }} → {{ r.after.valid_weeks }}</td><td class="p-1">{{ r.before.latest.weeks }} → {{ r.after.latest.weeks }}</td><td class="p-1">{{ r.before.longest.weeks }} → {{ r.after.longest.weeks }}</td><td class="p-1 whitespace-nowrap">{{ r.after.longest.start ?? '—' }} ～ {{ r.after.longest.end ?? '—' }}</td><td class="p-1">{{ r.restored_weeks.join('、') || '—' }}</td><td class="p-1">{{ r.after.latest.linked_dietz_pct===null?'—':r.after.latest.linked_dietz_pct.toFixed(2)+'%' }}</td><td class="p-1">{{ r.after.latest.sharpe===null?'—':r.after.latest.sharpe.toFixed(2) }}</td><td class="p-1">{{ r.comparison.baseline_pairs }}／{{ r.comparison.baseline_mean_diff_pp===null?'—':r.comparison.baseline_mean_diff_pp.toFixed(3) }}</td><td class="p-1">{{ r.comparison.recorded_pairs }}／{{ r.comparison.recorded_mae_pp===null?'—':r.comparison.recorded_mae_pp.toFixed(3) }}</td></tr>
+                                            </tbody></table></div>
+                                            <p class="text-xs text-gray-400 mt-2">預覽不修正原始 ECON EOD 資料；即使恢復連續樣本，也不能將假設現金或混合估值用於正式績效、PIT、模型晉級、排序或交易。需獨立銀行／券商證據才能進行帳本更正。</p>
+                                        </section>
+                                    </template>
+                                    <p v-else-if="autonomousTelemetry.dry.health.nav_remediation_error" class="text-xs text-amber-300 mt-2">歷史 NAV 修復預覽未通過核對；既有現金研究與正式核證不變。<span v-if="autonomousTelemetry.dry.health.nav_remediation_reason"> 原因：{{ autonomousTelemetry.dry.health.nav_remediation_reason }}</span></p>
                                     <p v-if="autonomousTelemetry.dry.detail_status==='VERIFIED'" class="text-xs text-gray-300 mt-2">獨立明細已核對｜選擇契約可用候選 {{ autonomousTelemetry.dry.review_display.eligible_count }} 項｜Gemini 未啟用</p>
                                     <p v-else class="text-xs text-amber-300 mt-2">{{ autonomousTelemetry.dry.detail_status==='INVALID'?'獨立明細身分未核對':'舊版回執：尚未保存獨立明細' }}</p>
                                     <p class="text-xs text-gray-400 mt-2">共同重點 {{ autonomousTelemetry.dry.health.cro_review_preview.overlap }} 筆。重點差異不等於新版較準確；治理優先順序為預設研究規則。</p>
