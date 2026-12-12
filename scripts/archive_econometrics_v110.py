@@ -82,14 +82,32 @@ def private_bucket(client):
     return client.storage.from_(BUCKET)
 
 
+class ArchiveTransferError(RuntimeError):
+    """Fixed diagnostic codes only; never expose paths or response bodies."""
+
+
 def upload_checked(bucket, path, blob, check):
-    # Never overwrite. An ambiguous failure may mean the exact object exists.
+    # storage3 accepts bytes, not arbitrary BytesIO (which is treated as a path).
+    require(isinstance(blob, bytes))
+    upload_failed = False
     try:
-        bucket.upload(path, io.BytesIO(blob), file_options={
+        bucket.upload(path, blob, file_options={
             "content-type": "application/octet-stream", "upsert": "false", "cache-control": "0"})
     except Exception:
-        pass
-    require(check(bucket.download(path)))
+        # Ambiguous upload failure or immutable collision: accept only exact readback.
+        upload_failed = True
+    try:
+        readback = bucket.download(path)
+    except Exception:
+        raise ArchiveTransferError(
+            "UPLOAD_AND_READBACK_FAILED" if upload_failed else "READBACK_FAILED"
+        ) from None
+    try:
+        verified = check(readback)
+    except Exception:
+        verified = False
+    if not verified:
+        raise ArchiveTransferError("READBACK_INTEGRITY_FAILED") from None
 
 
 def archive(client, row_id, report_id, mode):

@@ -32,8 +32,9 @@ jobs:
           import os
           import uuid
           from supabase import create_client
-          from scripts.archive_econometrics_v110 import archive, require
+          from scripts.archive_econometrics_v110 import archive, require, ArchiveTransferError
 
+          stage = "CONNECT"
           try:
               key = os.environ.get("SUPABASE_SECRET_KEY") or os.environ["SUPABASE_SERVICE_ROLE_KEY"]
               client = create_client(os.environ["SUPABASE_URL"], key)
@@ -41,16 +42,26 @@ jobs:
                   "report_id:performance_attribution->financial_econometrics->>report_id"
               ).eq("id", 1).single().execute().data
               report_id = str(uuid.UUID(row["report_id"]))
+              stage = "PLAN"
               planned = archive(client, 1, report_id, "plan")
               require(planned["status"] == "PLAN_ONLY")
+              stage = "ARCHIVE"
               archived = archive(client, 1, report_id, "archive")
               require(archived["status"] == "ARCHIVE_READBACK_VERIFIED")
+              stage = "VERIFY"
               verified = archive(client, 1, report_id, "verify")
               require(verified["status"] == "RESTORE_BYTES_VERIFIED"
                       and verified["raw_bytes"] == planned["raw_bytes"])
               print("DB_ARCHIVE_PILOT_PASS")
+          except ArchiveTransferError as exc:
+              # Allow only fixed diagnostic tokens, never exception payloads.
+              code = str(exc)
+              if code not in {"UPLOAD_AND_READBACK_FAILED", "READBACK_FAILED", "READBACK_INTEGRITY_FAILED"}:
+                  code = "TRANSFER_FAILED"
+              print("DB_ARCHIVE_PILOT_BLOCKED", stage, code)
+              raise SystemExit(1) from None
           except Exception:
               # Public runner logs: status only, no IDs, payloads, sizes, URLs or secrets.
-              print("DB_ARCHIVE_PILOT_BLOCKED")
+              print("DB_ARCHIVE_PILOT_BLOCKED", stage)
               raise SystemExit(1) from None
           PY
