@@ -380,4 +380,44 @@ class NavRemediationTests(unittest.TestCase):
         self.assertNotIn("nav_remediation",detail["health"])
         self.assertIn("cash_reconciliation",detail["health"])
 
+class StatisticalUncertaintyTests(unittest.TestCase):
+    def test_module_determinism_hac_and_gates(self):
+        from datetime import timedelta
+        from agent_research_telemetry_v1861 import build_uncertainty_module,health_bytes
+        from statsmodels.regression.linear_model import OLS
+        import numpy as np
+        end=date(2026,12,12)
+        identity={"run_id":"123","run_attempt":1}
+        returns=[.004+.012*np.sin(i*.7)+.007*np.cos(i*.23) for i in range(35)]
+        rows=[[str(end-timedelta(weeks=i)),float(returns[i]) if i<2 else None,float(returns[i]) if i<31 else None,None,"DAILY_GAP",None] for i in range(52)]
+        raw=[float(x) for x in returns]+[None]*17
+        detail={"nav_date":str(end),"health":{"nav_research_lanes":{"nav_date":str(end),"rows":rows,"rf_pct":1.5,"detail_sha256":"a"*64},
+            "nav_remediation":{"nav_date":str(end),"detail_sha256":"a"*64,"ranking_permission":False,"pit_permission":False,
+                "preview_returns":[[None]*52,raw[:31]+[None]*21,raw,raw]}}}
+        v=build_uncertainty_module(detail,identity)
+        self.assertIsNotNone(v)
+        self.assertEqual(v,build_uncertainty_module(detail,identity))
+        self.assertLess(health_bytes(v),15000)
+        self.assertEqual([x["weeks"] for x in v["rows"]],[2,31,0,0,31,35,35])
+        self.assertEqual(v["rows"][0]["bootstrap"],[])
+        self.assertIsNone(v["rows"][0]["psr"])
+        self.assertEqual(v["holm_family_size"],7)
+        self.assertEqual(v["holm_available_tests"],4)
+        self.assertEqual(v["dsr_status"],"BLOCKED_NO_TRIAL_REGISTRY")
+        self.assertFalse(v["ranking_permission"])
+        for i in [1,4,5,6]:
+            r=v["rows"][i]
+            self.assertEqual([b["block_weeks"] for b in r["bootstrap"]],[2,4,8])
+            self.assertTrue(all(z["valid_draws"]==1000 and z["ci95"][0]<=z["ci95"][1] for b in r["bootstrap"] for z in b["intervals"]))
+            self.assertFalse(r["formal_inference_permission"])
+            self.assertLessEqual(r["hac"][1]["effective_n_capped"],r["weeks"])
+        xs=np.asarray(returns[:31][::-1])-np.expm1(np.log1p(.015)/52)
+        fit=OLS(xs,np.ones((len(xs),1))).fit(cov_type="HAC",cov_kwds={"maxlags":4,"use_correction":False})
+        self.assertAlmostEqual(v["rows"][1]["hac"][1]["mean_se_weekly_pct"],float(fit.bse[0])*100,places=8)
+        self.assertEqual(v["paired"][-1]["weeks"],31)
+        self.assertEqual(v["paired"][-1]["paired_block4_ci95_pp"],[0,0])
+        self.assertIsNone(build_uncertainty_module(None,identity))
+        detail["health"]["nav_research_lanes"]["rows"][1][0]="2026-01-01"
+        self.assertIsNone(build_uncertainty_module(detail,identity))
+
 if __name__=="__main__":unittest.main()

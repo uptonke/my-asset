@@ -23,6 +23,7 @@ const hasNavSampleAudit=fs.existsSync(path.join(root,'assets/js/agent-nav-sample
 const hasNavResearchLanes=fs.existsSync(path.join(root,'assets/js/agent-nav-research-lanes-v194.mjs'));
 const hasCashReconciliation=fs.existsSync(path.join(root,'assets/js/agent-cash-reconciliation-v195.mjs'));
 const hasNavRemediation=fs.existsSync(path.join(root,'assets/js/agent-nav-remediation-v196.mjs'));
+const hasUncertainty=fs.existsSync(path.join(root,'assets/js/agent-stat-uncertainty-v197.mjs'));
 const fixtureHealth={nav_date:'2026-01-10',verified_weeks:1,gate:'ELIGIBLE',coverage:{RETURN:'PARTIAL_CERTIFIED_WINDOW'},
  cross_module_preview:Object.fromEntries(['PORT','HOLD','MON','LEDG','PERF','ATTR','RISK','RCTL','MKT','ECON','OPT','AGENT','ALOC','AUDT'].map(m=>[m,{registered:1,candidates:1,blocked:0,unavailable:0,status:'CANDIDATE_ONLY'}])),
  cro_review_preview:{version:'CRO_REVIEW_V191',legacy_count:1,matched_count:1,mismatch_count:0,review_count:1,focus_count:1,overlap:0,legacy_focus:['RET_MWR'],review_focus:['ALOC_BAND_BREACH_COUNT']}};
@@ -136,6 +137,10 @@ if(hasNavRemediation){
    capture_components:[[capture,100,1,9,90,0]],independent_cash_evidence:false},
   source_windows:['CERTIFIED_ACTUAL','RECORDED_HISTORICAL','RECONSTRUCTED_HISTORICAL'].map((basis,i)=>({basis,...windowFor(l.rows.map(r=>r[i+1]))})),
   preview_returns,scenarios,research_only:true,execution_permission:false,ranking_permission:false,ledger_write_permission:false,pit_permission:false};
+}
+if(hasUncertainty){
+ const {buildUncertainty}=await import(path.join(root,'assets/js/agent-stat-uncertainty-v197.mjs'));
+ fixtureReceipt.stat_uncertainty_v197=buildUncertainty(fixtureReceipt.research_detail_v191,fixtureReceipt);
 }
 const report={version:'v1.0',financial_econometrics:{version:'1.6.10',storage:'SPLIT_V1',report_id:'synthetic-econ',status:'RESEARCH_ONLY'},nav_as_of:'2026-01-10',generated_at:'2026-01-10T12:30:00Z',
  pnl:{'1W':{status:'RESEARCH_ONLY',start:'2026-01-03',end:'2026-01-10',dietz_return_pct:2.5,actual_pnl_twd:250,external_flow_twd:0,unexplained_twd:0,rows:[]},'1M':{status:'RESEARCH_ONLY',dietz_return_pct:-1.25,actual_pnl_twd:-125,rows:[]}},
@@ -541,6 +546,24 @@ try{
            blocked.health.nav_remediation==null,blocked.health.cash_reconciliation?.negative_days,rejected.health.nav_remediation==null];
          },JSON.parse(JSON.stringify(fixtureReceipt)));
          assert.deepEqual(verified,[5,'REMEDIATION_BLOCKED',true,7,true]);
+         if(hasUncertainty){
+          const stat=panel.locator('#agent-stat-uncertainty-v197');
+          await stat.waitFor({state:'visible'});
+          assert.equal(await stat.locator('table').nth(0).locator('tbody tr').count(),7);
+          assert.match(await stat.locator('table').nth(0).locator('tbody tr').nth(0).innerText(),/樣本不足/);
+          assert.match(await stat.innerText(),/DSR：缺少完整試驗紀錄/);
+          assert.match(await stat.innerText(),/Holm 家族 7 軌/);
+          const outcome=await page.evaluate(async receipt=>{
+           const {decorateReceipt}=await import('/assets/js/agent-cro-selection-v191.mjs');
+           const ok=decorateReceipt(structuredClone(receipt));
+           const bad=structuredClone(receipt);
+           bad.stat_uncertainty_v197.rows[0].weeks=52;
+           const blocked=decorateReceipt(bad);
+           return [ok.health.stat_uncertainty.rows.length,blocked.health.stat_uncertainty_error,
+             blocked.health.stat_uncertainty==null,blocked.health.nav_remediation!=null,blocked.detail_status];
+          },JSON.parse(JSON.stringify(fixtureReceipt)));
+          assert.deepEqual(outcome,[7,'RECEIPT_VALIDATION_FAILED',true,true,'VERIFIED']);
+         }
         }
        }
       }

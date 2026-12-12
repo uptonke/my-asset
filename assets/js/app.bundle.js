@@ -826,7 +826,8 @@ createApp({
                 const entries=await Promise.all(lanes.map(async ([key,lane,mode])=>{
                     const fields='lane,mode,run_id,run_attempt,started_at,finished_at,status,reason,health';
                     const query=columns=>supabase.from('agent_research_telemetry_v1861').select(columns).eq('owner_id',uid).eq('lane',lane).eq('mode',mode).order('finished_at',{ascending:false}).limit(1);
-                    let result=await query(mode==='DRY_RUN'?fields+',research_detail_v191':fields);
+                    let result=await query(mode==='DRY_RUN'?fields+',research_detail_v191,stat_uncertainty_v197':fields);
+                    if(mode==='DRY_RUN'&&result.error&&['42703','PGRST204'].includes(result.error.code))result=await query(fields+',research_detail_v191');
                     if(mode==='DRY_RUN'&&result.error&&['42703','PGRST204'].includes(result.error.code))result=await query(fields);
                     if(result.error)throw Error(['42P01','PGRST205'].includes(result.error.code)?'MIGRATION_REQUIRED':'READ_FAILED');
                     if(!Array.isArray(result.data))throw Error('READ_FAILED');

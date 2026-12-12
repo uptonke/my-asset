@@ -322,6 +322,24 @@ def write_health(ctx,gate):
     target=os.environ.get("AGENT_RESEARCH_HEALTH_FILE")
     if target:Path(target).write_text(json.dumps(health_payload(ctx,gate)),encoding="utf-8")
 
+def build_uncertainty_module(detail,identity):
+    """Bounded same-row module; reuse exact post-budget sanitized source, never promote a lane."""
+    if not isinstance(detail,dict) or not detail.get("health",{}).get("nav_research_lanes"):
+        return None
+    payload={"detail":detail,"identity":{"run_id":identity["run_id"],"run_attempt":identity["run_attempt"]}}
+    try:
+        p=subprocess.run(["node",str(Path(__file__).with_name("agent_evidence_uncertainty_worker_v197.mjs"))],
+            input=json.dumps(payload,allow_nan=False),capture_output=True,text=True,timeout=30,check=True)
+        v=json.loads(p.stdout)
+        if (v.get("version")!="CRO_STAT_UNCERTAINTY_V197" or v.get("nav_date")!=detail["nav_date"]
+            or v.get("run_id")!=identity["run_id"] or v.get("run_attempt")!=identity["run_attempt"]
+            or v.get("research_only") is not True or any(v.get(k) is not False for k in ("ranking_permission","execution_permission","ledger_write_permission","pit_permission"))
+            or health_bytes(v)>15000):
+            return None
+        return v
+    except (ValueError,TypeError,KeyError,OSError,subprocess.SubprocessError):
+        return None
+
 def main(lane):
     if lane not in SCRIPTS:raise ValueError("LANE")
     from supabase import create_client
@@ -332,7 +350,7 @@ def main(lane):
     client=create_client(os.environ["SUPABASE_URL"],os.environ["SUPABASE_SERVICE_ROLE_KEY"])
     identity={"owner_id":owner,"lane":lane,"run_id":run,"run_attempt":attempt}
     # Verify migration and avoid executing an already-receipted attempt.
-    q=client.table(TABLE).select("run_id,research_detail_v191" if mode=="DRY_RUN" else "run_id")
+    q=client.table(TABLE).select("run_id,research_detail_v191,stat_uncertainty_v197" if mode=="DRY_RUN" else "run_id")
     for key,value in identity.items():q=q.eq(key,value)
     existing=q.limit(1).execute().data
     if not isinstance(existing,list) or existing:raise RuntimeError("RECEIPT_PREFLIGHT")
@@ -356,9 +374,13 @@ def main(lane):
             health=budget_health(health)
         row={**identity,"mode":mode,"started_at":started.isoformat(),"finished_at":datetime.now(timezone.utc).isoformat(),"status":status,"reason":reason,"health":health}
         if detail is not None:row["research_detail_v191"]=detail
+        uncertainty=build_uncertainty_module(detail,identity) if mode=="DRY_RUN" and status=="PASS" else None
+        if uncertainty is not None:row["stat_uncertainty_v197"]=uncertainty
         saved=client.table(TABLE).insert(row).execute().data
         if not isinstance(saved,list) or len(saved)!=1 or any(saved[0].get(k)!=v for k,v in identity.items()):raise RuntimeError("RECEIPT_UNCONFIRMED")
         if detail is not None and saved[0].get("research_detail_v191")!=detail:raise RuntimeError("DETAIL_UNCONFIRMED")
+        if uncertainty is not None and saved[0].get("stat_uncertainty_v197")!=uncertainty:raise RuntimeError("STAT_DETAIL_UNCONFIRMED")
+        if mode=="DRY_RUN":print("STAT_UNCERTAINTY_MODULE", "RECORDED" if uncertainty is not None else "UNAVAILABLE")
         print("RESEARCH_TELEMETRY_RECORDED",lane,mode,status,reason)
         return 1 if p.returncode or status in ("FAILED","BLOCKED") else 0
 
