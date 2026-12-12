@@ -95,9 +95,27 @@ do $prospective_module$ declare v jsonb; begin
  from public.agent_research_telemetry_v1861 where run_id='2';
  raise exception 'duplicate prospective cohort accepted'; exception when unique_violation then null;end;
 end $prospective_module$;
+do $auto_guard$ declare v jsonb; begin
+ insert into public.agent_auto_slot_claim_v1910(owner_id,slot_date,run_id,run_attempt,trigger)
+ values('11111111-1111-4111-8111-111111111111','2026-12-05','2',1,'workflow_run');
+ begin
+ insert into public.agent_auto_slot_claim_v1910(owner_id,slot_date,run_id,run_attempt,trigger)
+ values('11111111-1111-4111-8111-111111111111','2026-12-05','3',1,'schedule');
+ raise exception 'duplicate automatic slot accepted'; exception when unique_violation then null;end;
+ v:=jsonb_build_object('version','CRO_AUTONOMOUS_GUARD_V1910','run_id','2','run_attempt',1,'trigger','manual','worker_status','PASS','worker_reason','SHADOW_DRY_RUN_PASS',
+ 'research_only',true,'ranking_permission',false,'execution_permission',false,'ledger_write_permission',false,'pit_permission',false,'provider_permission',false,'automatic_retry_permission',false);
+ update public.agent_research_telemetry_v1861 set autonomous_guard_v1910=v where run_id='2';
+ begin
+ update public.agent_research_telemetry_v1861 set autonomous_guard_v1910=jsonb_set(v,'{provider_permission}','true') where run_id='2';
+ raise exception 'provider permission accepted'; exception when check_violation then null;end;
+ begin
+ update public.agent_research_telemetry_v1861 set autonomous_guard_v1910=jsonb_set(v,'{worker_status}','"FAILED"') where run_id='2';
+ raise exception 'worker status mismatch accepted'; exception when check_violation then null;end;
+end $auto_guard$;
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 do $$ begin if (select count(*) from public.agent_research_telemetry_v1861)<>2 then raise exception 'owner cannot read';end if;end $$;
 select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
 do $$ begin if (select count(*) from public.agent_research_telemetry_v1861)<>0 then raise exception 'cross-owner leak';end if;end $$;
+do $slot_owner$ begin if (select count(*) from public.agent_auto_slot_claim_v1910)<>0 then raise exception 'cross-owner claim leak';end if;end $slot_owner$;
 reset role;
