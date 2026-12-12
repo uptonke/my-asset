@@ -9,11 +9,12 @@ from build_performance_attribution import parse_inputs, close
 from performance_calendar import required_session
 from performance_market_data import load_asset, yahoo_chart, FUND_CODES
 from performance_data_quality import reconcile_transactions
-from performance_coverage import quote
+from performance_coverage import quote, CoverageIssue
 from performance_pit_nav import validate_snapshot, ledger_fingerprint
 
 TAIPEI=ZoneInfo("Asia/Taipei")
 EPS=1e-7
+CAPTURE_STAGE='CAPTURE_INTERNAL_ERROR'
 
 class CaptureBlocked(ValueError):
     pass
@@ -141,6 +142,7 @@ def load_capture_market(parsed):
     return {"assets":assets,"fx":fx}
 
 def main():
+    global CAPTURE_STAGE
     if not os.getenv("SUPABASE_SECRET_KEY") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
         os.environ["SUPABASE_SECRET_KEY"]=os.environ["SUPABASE_SERVICE_ROLE_KEY"]
     import update_stock_meta as q
@@ -150,30 +152,46 @@ def main():
         return
     requested=os.getenv("CAPTURE_REQUEST_DATE","")
     if requested and requested!=str(now.astimezone(TAIPEI).date()):raise CaptureBlocked("REQUEST_DATE_EXPIRED")
+    CAPTURE_STAGE='DATABASE_READ_ERROR'
     client=q.connect_supabase()
     row=q.fetch_portfolio_row(client)
+    CAPTURE_STAGE='LEDGER_VALIDATION_ERROR'
     parsed=inputs(row,now)
     if parsed is None:
         print("NAV_CAPTURE_SKIPPED existing date")
         return
+    CAPTURE_STAGE='MARKET_PROVIDER_ERROR'
     market=load_capture_market(parsed)
     # Use actual completion time, not job start, while refusing a date rollover.
     finished=datetime.now(timezone.utc)
     if capture_dates(finished)!=capture_dates(now):raise CaptureBlocked("DATE_ROLLOVER")
+    CAPTURE_STAGE='VALUATION_VALIDATION_ERROR'
     record=make_snapshot(row,finished,market,parsed)
     json.dumps(record,allow_nan=False)
+    CAPTURE_STAGE="DATABASE_WRITE_ERROR"
     result=client.rpc("publish_verified_nav_v241",{"p_row_id":int(q.PORTFOLIO_ROW_ID),"p_ledger":row["ledger_data"],
         "p_history":row["history_data"],"p_record":record}).execute()
     if result.data is not True:raise CaptureBlocked("CAS_REFUSED")
+    CAPTURE_STAGE="DATABASE_READBACK_ERROR"
     data=client.table(q.SUPABASE_TABLE).select("history_data").eq("id",int(q.PORTFOLIO_ROW_ID)).single().execute().data
     if record not in data["history_data"]:raise CaptureBlocked("READBACK_FAILED")
     print("NAV_CAPTURE_OK")
 
+def public_failure(e):
+    # CoverageIssue can contain private ticker and price metadata; only its static code is public.
+    import re
+    if isinstance(e,CaptureBlocked):code=str(e)
+    elif isinstance(e,CoverageIssue):code=e.detail.get("code")
+    else:code=CAPTURE_STAGE
+    if not isinstance(code,str) or not re.fullmatch(r"[A-Z][A-Z0-9_]{1,70}",code):code=CAPTURE_STAGE
+    return code
+
 if __name__=="__main__":
     try:main()
-    except CaptureBlocked as e:
-        # Codes are static and contain no holdings or balances.
-        print("NAV_CAPTURE_BLOCKED",str(e));raise SystemExit(1)
-    except Exception:
-        # Provider/DB exceptions can expose private identifiers or payloads.
-        print("NAV_CAPTURE_BLOCKED provider, validation or database error");raise SystemExit(1)
+    except Exception as e:
+        code=public_failure(e)
+        print("NAV_CAPTURE_BLOCKED",code)
+        output=os.getenv("GITHUB_OUTPUT")
+        if output:
+            with open(output,"a",encoding="utf-8") as f:f.write("reason="+code+"\n")
+        raise SystemExit(1)
