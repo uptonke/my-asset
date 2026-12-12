@@ -885,11 +885,12 @@ createApp({
                 const {data:s,error:se}=await supabase.auth.getSession(),uid=s?.session?.user?.id;
                 if(se||!uid)throw Error('AUTH');
                 const [v,p]=await Promise.all([supabase.from('agent_rebalance_policy_v1869').select('id,created_at,action,policy').eq('owner_id',uid).order('id',{ascending:false}).limit(1),supabase.from('portfolio_db').select('stock_meta,settings,performance_attribution').eq('id',1).single()]);
-                if(v.error||p.error||!Array.isArray(v.data))throw Error('READ');
+                if(p.error)throw Error('READ');
                 const current=await supabase.auth.getSession();
                 if(epoch!==rbPolicyEpoch||!isLoggedIn.value||current.data?.session?.user?.id!==uid)return;
+                rbPolicyParent.value=p.data?.performance_attribution?.version==='v1.0'?p.data.performance_attribution:null;
+                if(v.error||!Array.isArray(v.data))throw Error('POLICY_READ');
                 rbPolicyVersion.value=v.data[0]??null;
-                rbPolicyParent.value=p.data?.performance_attribution??null;
                 const m=p.data?.stock_meta?.__portfolio_rebalance__;
                 if(rbPolicyTargetOK(m))rbPolicyDraft.value={target:rbPolicyTarget(m),floor:p.data?.settings?.liquidityBufferRatio};
                 rbPolicyMessage.value=rbPolicyDraft.value?'已讀取目前目標草案及政策版本；請明確填寫限制。':'目前無完整可核准的目標草案。';
@@ -1637,17 +1638,17 @@ ${JSON.stringify(croCompact(candidates))}
         const performanceAttribution = ref(null);
         const mcOptBrowserAudit=ref(null),mcOptBrowserBusy=ref(false);
         let mcOptBrowserEpoch=0;
-        watch([performanceAttribution,autonomousHealth,isLoggedIn],()=>{
+        watch([rbPolicyParent,performanceAttribution,autonomousHealth,isLoggedIn],()=>{
             mcOptBrowserEpoch++;mcOptBrowserAudit.value=null;mcOptBrowserBusy.value=false;
         },{flush:'sync'});
         async function runMcOptBrowserAudit(){
-            if(!isLoggedIn.value||mcOptBrowserBusy.value||!performanceAttribution.value)return;
-            const epoch=++mcOptBrowserEpoch,parent=performanceAttribution.value,health=autonomousHealth.value?.health;
+            if(!isLoggedIn.value||mcOptBrowserBusy.value||rbPolicyBusy.value||!rbPolicyParent.value)return;
+            const epoch=++mcOptBrowserEpoch,parent=rbPolicyParent.value,health=autonomousHealth.value?.health;
             mcOptBrowserBusy.value=true;mcOptBrowserAudit.value=null;
             try{
                 const mod=await import('./mc-opt-browser-v216.mjs?v=216');
                 const result=await mod.checkCandidateReport(parent,health);
-                if(epoch===mcOptBrowserEpoch&&isLoggedIn.value&&parent===performanceAttribution.value)mcOptBrowserAudit.value=result;
+                if(epoch===mcOptBrowserEpoch&&isLoggedIn.value&&parent===rbPolicyParent.value)mcOptBrowserAudit.value=result;
             }catch(e){
                 if(epoch===mcOptBrowserEpoch&&isLoggedIn.value)mcOptBrowserAudit.value={error:/^[A-Z_]+$/.test(e?.message||'')?e.message:'UNCONFIRMED'};
             }finally{if(epoch===mcOptBrowserEpoch)mcOptBrowserBusy.value=false;}
