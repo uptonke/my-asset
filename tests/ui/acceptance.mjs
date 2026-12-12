@@ -395,8 +395,10 @@ try{
       const verified=await page.evaluate(async receipt=>{
        const {decorateReceipt}=await import('/assets/js/agent-cro-selection-v191.mjs');
        const valid=decorateReceipt(receipt);
-       receipt.research_detail_v191.health.nav_sample_audit.verified_weeks=52;
-       const invalid=decorateReceipt(receipt);
+       // Treat the original and tampered receipts as independent input snapshots.
+       const tampered=structuredClone(receipt);
+       tampered.research_detail_v191.health.nav_sample_audit.verified_weeks=52;
+       const invalid=decorateReceipt(tampered);
        return [valid.health.nav_sample_audit?.verified_weeks,invalid.health.nav_sample_audit_error,
         invalid.health.nav_sample_audit==null,invalid.detail_status];
       },JSON.parse(JSON.stringify(fixtureReceipt)));
