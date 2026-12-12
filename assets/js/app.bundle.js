@@ -5932,44 +5932,136 @@ async function saveData() {
     updateCharts();
 }
 
-        const navCaptureBusy=ref(false),navCaptureStatus=ref('');
+        const navCaptureBusy=ref(false),navCaptureStatus=ref(''),navCaptureRun=ref(null),navCaptureStage=ref('IDLE');
         const navCaptureToday=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-        async function checkNavCapture(){
-            if(navCaptureBusy.value||!cloudHydrated.value||isDbSyncing.value)return;
-            navCaptureBusy.value=true;
+        const navCaptureReasons={
+            MISSING_SESSION_PRICE:'缺少應有交易日的收盤行情',MISSING_PRICE:'缺少或過期價格',MISSING_FX:'缺少或過期匯率',
+            CALENDAR_UNAVAILABLE:'交易日曆不可用',CALENDAR_QUOTE_CONFLICT:'行情日期與交易日曆不符',
+            MARKET_PROVIDER_ERROR:'行情來源讀取失敗',MARKET_IDENTITY_UNAVAILABLE:'行情標的身分未核證',
+            VALUATION_VALIDATION_ERROR:'估值核證失敗',LEDGER_VALIDATION_ERROR:'帳本資料驗證失敗',
+            SAME_DAY_OR_FUTURE_LEDGER:'存在當日或未來交易；不符合已完成日行情估值',
+            NEGATIVE_CASH:'帳本現金為負',NEGATIVE_INVENTORY:'帳本持倉為負',ACTIVE_INVENTORY_OR_SPLIT_BASIS:'持倉或拆股基礎不一致',
+            DATABASE_READ_ERROR:'資料庫讀取失敗',DATABASE_WRITE_ERROR:'資料庫寫入失敗',CAS_REFUSED:'核證期間帳本或歷史已變動',
+            READBACK_FAILED:'寫入後回讀未確認',DATABASE_READBACK_ERROR:'寫入後回讀失敗',
+            BEFORE_COMPLETED_CLOSE_WINDOW:'尚未到台北 10:00 核證時間',REQUEST_DATE_EXPIRED:'核證請求已跨日'
+        };
+        let navCaptureTimer=null,navCaptureEpoch=0,navCaptureOwner=null,navCaptureDate=null,navCaptureStarted=0,navCaptureChecking=false;
+        function stopNavCapture(){
+            navCaptureEpoch++;
+            if(navCaptureTimer!==null)clearTimeout(navCaptureTimer);
+            navCaptureTimer=null;navCaptureBusy.value=false;
+        }
+        function navCaptureSameSession(epoch,session){
+            return epoch===navCaptureEpoch&&session?.user?.id===navCaptureOwner&&cloudHydrated.value;
+        }
+        async function readVerifiedNav(epoch){
+            const {data,error}=await supabase.from('portfolio_db').select('history_data,ledger_data').eq('id',1).single();
+            const current=await supabase.auth.getSession();
+            if(error||!navCaptureSameSession(epoch,current.data?.session))return 'UNCONFIRMED';
+            const history=data?.history_data,ledger=data?.ledger_data;
+            if(!Array.isArray(history)||!Array.isArray(ledger))return 'UNCONFIRMED';
+            const matches=history.filter(h=>h.date===navCaptureDate),v=matches[0]?.valuation;
+            if(matches.length!==1||v?.version!=='v2'||!croProtectedNav(matches[0])||v.quote_dates_verified!==true)return 'NOT_WRITTEN';
+            const canonical=x=>Array.isArray(x)?x.map(canonical):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
+            const equal=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+            if(isDbSyncing.value||!equal(ledger,transactions.value)||!equal(history.filter(h=>h.date!==navCaptureDate),realHistoryData.value.filter(h=>h.date!==navCaptureDate)))return 'RELOAD_REQUIRED';
+            // Read-only refresh, no generic cloud save, no ledger replacement.
+            if(!equal(history,realHistoryData.value)){
+                realHistoryData.value=history;
+                invalidateMcOptReportRead();performanceAttribution.value=null;croGeneratedSnapshot.value=null;
+                nextTick(()=>updateCharts());
+            }
+            return 'REFRESHED';
+        }
+        function scheduleNavCapture(epoch){
+            if(epoch!==navCaptureEpoch)return;
+            if(navCaptureTimer!==null)clearTimeout(navCaptureTimer);
+            if(Date.now()-navCaptureStarted>45*60*1000){
+                navCaptureStage.value='STATUS_UNKNOWN';navCaptureStatus.value='自動查詢已達上限；請按核對進度，不要重複送出。';return;
+            }
+            navCaptureTimer=setTimeout(()=>pollNavCapture(epoch),10000);
+        }
+        async function pollNavCapture(epoch){
+            if(epoch!==navCaptureEpoch||navCaptureChecking)return;
+            navCaptureChecking=true;
             try{
-                const date=navCaptureToday();
-                const {data:{session},error:authError}=await supabase.auth.getSession();
-                if(authError||!session)throw Error('AUTH');
-                const {data,error}=await supabase.from('portfolio_db').select('history_data').eq('id',1).single();
                 const current=await supabase.auth.getSession();
-                if(error||current.data?.session?.user?.id!==session.user.id||!cloudHydrated.value)throw Error('READ');
-                const records=(data?.history_data||[]).filter(h=>h.date===date);
-                const v=records[0]?.valuation;
-                navCaptureStatus.value=records.length===1&&v?.version==='v2'&&croProtectedNav(records[0])&&v.quote_dates_verified===true
-                    ?'已讀取今日 v2 核證快照；請重新整理載入正式 NAV 與研究報告。'
-                    :'尚未讀取今日 v2；請檢查 Capture Private NAV 執行結果。';
-            }catch{navCaptureStatus.value='未能確認雲端核證結果，請檢查 Workflow。';}
-            finally{navCaptureBusy.value=false;}
+                if(!navCaptureSameSession(epoch,current.data?.session)){if(epoch===navCaptureEpoch)stopNavCapture();return;}
+                if(navCaptureDate!==navCaptureToday()){
+                    navCaptureStage.value='STATUS_UNKNOWN';navCaptureStatus.value='請求已跨日；請查閱原 Workflow。';return;
+                }
+                if(!navCaptureRun.value){
+                    const read=await readVerifiedNav(epoch);
+                    if(epoch!==navCaptureEpoch)return;
+                    if(read==='REFRESHED'||read==='RELOAD_REQUIRED'){
+                        navCaptureStage.value='COMPLETE';navCaptureStatus.value=read==='REFRESHED'?'已核對今日 v2 並更新 NAV；研究報告另待更新。':'今日 v2 已寫入；本機帳本或歷史不同，請確認同步後重新整理。';
+                        stopNavCapture();
+                    }else{
+                        navCaptureStage.value='STATUS_UNKNOWN';navCaptureStatus.value='請求未取得執行編號，尚未確認結果；請查看 Workflow，勿重複送出。';scheduleNavCapture(epoch);
+                    }
+                    return;
+                }
+                const {data,error}=await supabase.functions.invoke('nav-capture-v241',{body:{action:'status',date:navCaptureDate,run_id:navCaptureRun.value}});
+                if(epoch!==navCaptureEpoch)return;
+                if(error||data?.code!=='CAPTURE_STATUS'||data.run_id!==navCaptureRun.value)throw Error('STATUS');
+                if(data.stage==='CAPTURE_COMPLETE'||data.status==='COMPLETED'){
+                    const read=await readVerifiedNav(epoch);
+                    if(epoch!==navCaptureEpoch)return;
+                    if(read==='REFRESHED'||read==='RELOAD_REQUIRED'){
+                        navCaptureStage.value=data.status==='COMPLETED'?'COMPLETE':'RESEARCH';
+                        const tail=data.status==='COMPLETED'?(data.conclusion==='success'?'；Workflow 已完成，研究報告請重新讀取。':'；後續 Workflow 未成功，請檢查報告更新。'):'；後續研究報告更新中。';
+                        navCaptureStatus.value=(read==='REFRESHED'?'今日 v2 已寫入，NAV 已自動更新':'今日 v2 已寫入；本機資料不同，請同步後重新整理')+tail;
+                        if(data.status==='COMPLETED'){stopNavCapture();return;}
+                        scheduleNavCapture(epoch);return;
+                    }
+                }
+                if(data.status==='COMPLETED'){
+                    navCaptureStage.value='FAILED';
+                    navCaptureStatus.value='尚未確認今日 v2：'+(navCaptureReasons[data.reason]||data.reason||('Workflow '+(data.conclusion||'結果未知')))+'。可檢查原因後重新執行。';
+                    stopNavCapture();return;
+                }
+                navCaptureStage.value=data.stage==='CAPTURING'?'CAPTURING':'QUEUED';
+                navCaptureStatus.value=data.stage==='CAPTURING'?'伺服器核證中，尚未確認寫入。':'已接受請求，等待 Workflow 執行。';
+                scheduleNavCapture(epoch);
+            }catch{
+                if(epoch===navCaptureEpoch){navCaptureStage.value='STATUS_UNKNOWN';navCaptureStatus.value='進度暫時無法確認；將再次查詢，不會重新送出。';scheduleNavCapture(epoch);}
+            }finally{navCaptureChecking=false;}
+        }
+        async function checkNavCapture(){
+            if(navCaptureBusy.value){if(!navCaptureChecking)await pollNavCapture(navCaptureEpoch);return;}
+            if(!cloudHydrated.value||isDbSyncing.value)return;
+            try{
+                const current=await supabase.auth.getSession();
+                if(!current.data?.session)throw Error('AUTH');
+                navCaptureOwner=current.data.session.user.id;navCaptureDate=navCaptureToday();
+                const read=await readVerifiedNav(navCaptureEpoch);
+                navCaptureStatus.value=read==='REFRESHED'?'已核對今日 v2 並更新 NAV。':read==='RELOAD_REQUIRED'?'今日 v2 已寫入；請確認同步後重新整理。':'尚未確認今日 v2；請查看 Workflow。';
+            }catch{navCaptureStatus.value='未能核對雲端結果。';}
         }
         async function snapshotToHistory(){
             if(navCaptureBusy.value)return;
             const date=navCaptureToday();
             if(snapshotDate.value!==date){navCaptureStatus.value='v2 快照限台北當日；歷史補登不是核證估值。';return;}
             if(!cloudHydrated.value||isDbSyncing.value){navCaptureStatus.value='請先完成雲端載入及帳本同步。';return;}
-            navCaptureBusy.value=true;
+            navCaptureBusy.value=true;navCaptureStage.value='SUBMITTING';navCaptureStatus.value='正在送出核證請求…';
+            navCaptureRun.value=null;navCaptureDate=date;navCaptureStarted=Date.now();
+            const epoch=++navCaptureEpoch;
             try{
                 const {data:{session},error:authError}=await supabase.auth.getSession();
-                if(authError||!session)throw Error('AUTH');
+                if(authError||!session){navCaptureStatus.value='尚未登入。';navCaptureStage.value='FAILED';stopNavCapture();return;}
+                navCaptureOwner=session.user.id;
                 const {data,error}=await supabase.functions.invoke('nav-capture-v241',{body:{date}});
                 const current=await supabase.auth.getSession();
-                if(current.data?.session?.user?.id!==session.user.id||!cloudHydrated.value)return;
-                navCaptureStatus.value=!error&&data?.code==='CAPTURE_REQUEST_ACCEPTED'
-                    ?'已送出 v2 核證請求；尚未寫入，完成後按「核對 v2」。'
-                    :'未確認請求送出；請先檢查 Workflow，必要時直接手動執行。';
-            }catch{navCaptureStatus.value='未確認請求送出；請先檢查 Workflow，必要時直接手動執行。';}
-            finally{navCaptureBusy.value=false;}
+                if(!navCaptureSameSession(epoch,current.data?.session)){if(epoch===navCaptureEpoch)stopNavCapture();return;}
+                if(!error&&data?.code==='CAPTURE_REQUEST_ACCEPTED'&&Number.isSafeInteger(data.run_id)&&data.run_id>0){
+                    navCaptureRun.value=data.run_id;navCaptureStage.value='QUEUED';navCaptureStatus.value='已送出 v2 核證請求；尚未寫入。';scheduleNavCapture(epoch);return;
+                }
+                navCaptureStage.value='STATUS_UNKNOWN';navCaptureStatus.value='未取得執行編號；請先核對進度或查看 Workflow。';scheduleNavCapture(epoch);
+            }catch{
+                if(epoch===navCaptureEpoch){navCaptureStage.value='STATUS_UNKNOWN';navCaptureStatus.value='未確認請求結果；請先查看 Workflow。';scheduleNavCapture(epoch);}
+            }
         }
+        watch(isLoggedIn,logged=>{if(!logged){stopNavCapture();navCaptureRun.value=null;navCaptureStage.value='IDLE';navCaptureStatus.value='';navCaptureOwner=null;}},{flush:'sync'});
 
         const quantDays = computed(() => {
              const h = filteredHistory.value; if(h.length < 2) return 0;
@@ -9924,7 +10016,7 @@ chartCML.data.datasets = [
             removeTransaction, removeHistoryByDate, croProtectedNav, manualUpdate, updateMeta, fetchPrices,
             exportAll, exportHoldingsCsv, exportPortfolioPdf, exportAiPortfolioJson, exportAuditGovernanceJson, importData, getTypeColor, getCategoryColorCode, formatNumber, formatQuantity, formatCurrency, formatPercent,
             lastUpdate, displayHistory, enrichedHistory, quantStartDate, dataFrequency,
-            snapshotToHistory, snapshotDate, isDbSyncing, navCaptureBusy, navCaptureStatus, checkNavCapture,
+            snapshotToHistory, snapshotDate, isDbSyncing, navCaptureBusy, navCaptureStatus, navCaptureRun, navCaptureStage, checkNavCapture,
             isAppReady, showMCModal, mcOptimal, openMonteCarlo, aiInsights, isAiExpanded, quantDays,
             fireTargets, activeFireStageIndex, activeFireTarget, isLoggedIn, loginEmail, loginPassword, loginError,
             isAuthenticating, handleLogin, handleLogout, checkAuth, fireProgress,
