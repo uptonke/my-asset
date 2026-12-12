@@ -908,7 +908,7 @@ def main():
     with publish_stage("CONNECT_AND_FETCH"):
         client=q.connect_supabase()
         row=q.fetch_portfolio_row(client)
-    from performance_ops_v108 import MODES, reuse_report, annotate, base_stamp
+    from performance_ops_v108 import MODES, reuse_report, annotate, base_stamp, optimizer_refresh_requested, carry_verified_optimizer
     mode=os.getenv("OPS_MODE","LEGACY")
     if mode not in MODES:raise ValueError("OPS_MODE_INVALID")
     reuse=mode in ("MC","MC_OPT")
@@ -950,6 +950,7 @@ def main():
         print("OPS_DIAGNOSTICS_COMPLETE_NO_PUBLICATION",flush=True)
         return
     updated=set()
+    verified_retained=set()
     # Archive is optional; installation of the private service-only RPC
     # explicitly activates it. Failure never blocks the existing report.
     econ=report.get("financial_econometrics",{})
@@ -1027,8 +1028,26 @@ def main():
                     "research_only":True,"execution_permission":False,
                     "trade_signal_enabled":False,"reason":"PRIVATE_RESEARCH_BUILD_FAILED"}
                 print("MC_PRIVATE_REPORT_BLOCKED",flush=True)
-    # Independent manual opt-in; legacy full MC opt-in still builds this lane.
-    if mode in ("MC_OPT","ALL") or (mode=="LEGACY" and (os.getenv("MC_PRIVATE_REPORT_ENABLED","false").lower()=="true" or os.getenv("MC_OPTIMIZER_RESEARCH_ENABLED","false").lower()=="true" or os.getenv("MC_ALLOC_PROSPECTIVE_ENABLED","false").lower()=="true")):
+    # Keep the activated optimizer lane available on every new BASE/ECON/LEGACY
+    # parent. Retention requires exact source identity and independent replay;
+    # otherwise rebuild under this same publisher lock, not a racing workflow.
+    previous=row.get("performance_attribution")
+    opt_requested=optimizer_refresh_requested(mode,previous,
+        legacy_enabled=(os.getenv("MC_PRIVATE_REPORT_ENABLED","false").lower()=="true" or
+                        os.getenv("MC_OPTIMIZER_RESEARCH_ENABLED","false").lower()=="true"),
+        prospective_enabled=os.getenv("MC_ALLOC_PROSPECTIVE_ENABLED","false").lower()=="true")
+    def verify_optimizer_carry(candidate,detail):
+        from mc_optimizer_cro_source_audit import verify_cro,verify_matching
+        from mc_optimizer_cro_candidates_v211 import verify
+        verify_cro(candidate,detail)
+        verify_matching(candidate,detail)
+        return verify(candidate,detail,candidate["nav_as_of"]).get("status")=="RESEARCH_ONLY"
+    if opt_requested and mode in ("BASE","ECON","LEGACY"):
+        with publish_stage("MC_OPTIMIZER_RETENTION_CHECK"):
+            if carry_verified_optimizer(report,previous,econ,verify=verify_optimizer_carry):
+                verified_retained.add("mc_optimizer_research")
+                print("MC_OPTIMIZER_RETAINED_VERIFIED_SOURCE",flush=True)
+    if opt_requested and "mc_optimizer_research" not in verified_retained:
         updated.add("mc_optimizer_research")
         with publish_stage("MC_OPTIMIZER_RESEARCH"):
             try:
@@ -1069,7 +1088,7 @@ def main():
     # For reuse, the original base time remains separately visible and controls freshness.
     # Never return an old skipped module as if it was calculated on a rebuilt market panel.
     stamp=datetime.now(timezone.utc).isoformat()
-    annotate(report,row.get("performance_attribution"),mode,reuse=reuse,updated=updated,now=stamp)
+    annotate(report,row.get("performance_attribution"),mode,reuse=reuse,updated=updated,now=stamp,verified_retained=verified_retained)
     # A reused base must never inherit the new publication time or revision.
     report.pop("commit_sha",None)
     report["generated_at"]=stamp
