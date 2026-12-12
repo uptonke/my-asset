@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {createNavCapture} from '../supabase/functions/nav-capture-v241/proxy.mjs';
+const owner='11111111-1111-4111-8111-111111111111';
+const env=k=>({SUPABASE_URL:'https://example.supabase.co',SUPABASE_ANON_KEY:'anon',AGENT_OWNER_UID:owner,NAV_CAPTURE_GITHUB_TOKEN:'test-only'})[k];
+let calls=[],actualOwner=owner,dispatchStatus=204;
+const fetcher=async(url,opts)=>{
+ calls.push([url,opts]);
+ return url.endsWith('/auth/v1/user')?Response.json({id:actualOwner}):new Response(null,{status:dispatchStatus});
+};
+const handle=createNavCapture(env,fetcher,()=>new Date('2026-12-12T02:40:00Z'));
+const request=(body={date:'2026-12-12'},origin='https://uptonke.github.io')=>new Request('https://example.supabase.co/functions/v1/nav-capture-v241',{method:'POST',headers:{origin,authorization:'Bearer session'},body:JSON.stringify(body)});
+let r=await handle(request());assert.equal(r.status,202);
+assert.equal(calls[1][0],'https://api.github.com/repos/uptonke/my-asset/actions/workflows/capture-private-nav.yml/dispatches');
+assert.deepEqual(JSON.parse(calls[1][1].body),{ref:'main',inputs:{capture_date:'2026-12-12'}});
+calls=[];actualOwner='22222222-2222-4222-8222-222222222222';assert.equal((await handle(request())).status,403);assert.equal(calls.length,1);
+actualOwner=owner;calls=[];assert.equal((await handle(request({date:'2026-12-12',repo:'attacker'}))).status,400);assert.equal(calls.length,1);
+calls=[];assert.equal((await handle(request({date:'2026-12-12'},'https://other.example'))).status,403);assert.equal(calls.length,0);
+calls=[];assert.equal((await handle(request({date:'2026-12-11'}))).status,400);assert.equal(calls.length,1);
+calls=[];const early=createNavCapture(env,fetcher,()=>new Date('2026-12-12T00:00:00Z'));assert.equal((await early(request())).status,409);assert.equal(calls.length,1);
+dispatchStatus=403;r=await handle(request());assert.equal(r.status,502);
+console.log('Owner-only NAV dispatcher checks passed');

@@ -3,6 +3,12 @@ on:
   schedule:
     - cron: '15 2 * * 6'
   workflow_dispatch:
+    inputs:
+      capture_date:
+        description: Expected Taipei date (blank for direct manual run)
+        required: false
+        type: string
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -19,6 +25,7 @@ jobs:
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       SUPABASE_TABLE: portfolio_db
       PORTFOLIO_ROW_ID: '1'
+      CAPTURE_REQUEST_DATE: ${{ inputs.capture_date || '' }}
       CAPTURE_SCHEDULED: ${{ github.event_name == 'schedule' && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v4

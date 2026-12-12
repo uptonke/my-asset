@@ -18,6 +18,10 @@ on:
       - 'scripts/capture_private_nav.py'
       - 'tests/test_automated_nav_v24.py'
       - 'sql/automated_nav_capture.sql'
+      - 'sql/nav_verified_capture_v241.sql'
+      - 'tests/test_nav_verified_capture_v241.sql'
+      - 'tests/test_nav_capture_dispatch_v241.mjs'
+      - 'supabase/functions/nav-capture-v241/**'
       - 'backup.py'
       - 'scripts/restore_supabase_backup.py'
       - 'tests/test_public_backup.py'
@@ -139,6 +143,10 @@ on:
       - 'scripts/capture_private_nav.py'
       - 'tests/test_automated_nav_v24.py'
       - 'sql/automated_nav_capture.sql'
+      - 'sql/nav_verified_capture_v241.sql'
+      - 'tests/test_nav_verified_capture_v241.sql'
+      - 'tests/test_nav_capture_dispatch_v241.mjs'
+      - 'supabase/functions/nav-capture-v241/**'
       - 'scripts/restore_supabase_backup.py'
       - 'tests/test_public_backup.py'
       - 'scripts/performance_total_return.py'
@@ -233,6 +241,7 @@ jobs:
           node-version: '24'
       - run: node --check assets/js/app.bundle.js
       - run: node tests/test_pit_nav.mjs
+      - run: node tests/test_nav_capture_dispatch_v241.mjs
       - run: node tests/test_live_nav_change_v475.mjs
       - run: node tests/test_nav_change_ui_v476.mjs
       - run: node tests/test_performance_semantics.mjs
@@ -300,3 +309,23 @@ jobs:
           python-version: '3.11'
       - run: pip install pandas==2.3.2 exchange-calendars==4.13.2 'requests>=2.31,<3'
       - run: python scripts/probe_twse_closure.py
+
+  nav-capture-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: isolated_ci_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql -h localhost -U postgres -d postgres -f tests/test_nav_verified_capture_v241.sql
+        env:
+          PGPASSWORD: isolated_ci_test

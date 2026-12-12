@@ -1,4 +1,4 @@
-"""Scheduled forward-only, private close-based NAV capture. No historical backfill."""
+"""Scheduled or user-requested verified close-based NAV; same-day legacy upgrade only."""
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 import json
@@ -25,11 +25,23 @@ def capture_dates(now):
     today=pd.Timestamp(local.date())
     return today,today-pd.Timedelta(days=1)
 
+def same_day_legacy(row,today):
+    matches=[h for h in row.get("history_data",[]) if h.get("date")==str(today.date())]
+    if len(matches)>1:raise CaptureBlocked("DUPLICATE_NAV_DATE")
+    if not matches:return None
+    h=matches[0];v=h.get("valuation")
+    if isinstance(v,dict) and (v.get("version")=="v2" or v.get("capture_mode")=="automated_completed_daily_marks"):
+        return None
+    if v is not None and (not isinstance(v,dict) or v.get("version")!="v1"):
+        raise CaptureBlocked("UNSUPPORTED_EXISTING_NAV")
+    if "superseded_legacy_snapshot" in h:raise CaptureBlocked("UNSUPPORTED_EXISTING_NAV")
+    return h
+
 def inputs(row,now):
     today,cutoff=capture_dates(now)
     nav,tx,categories=parse_inputs(row)
     if any(d>today for d in nav):raise CaptureBlocked("FUTURE_NAV")
-    if today in nav:return None
+    if today in nav and same_day_legacy(row,today) is None:return None
     if any(x["date"]>cutoff for x in tx):raise CaptureBlocked("SAME_DAY_OR_FUTURE_LEDGER")
     if any(x["type"] not in {"buy","sell","deposit","withdraw","income","expense"} or
            (x["type"]=="expense" and x["flow"]>0) or (x["type"]=="income" and x["flow"]<0) for x in tx):
@@ -113,6 +125,8 @@ def make_snapshot(row,now,market,parsed=None):
           "invested_twd":invested,"nav_unrounded_twd":nav,"ledger_count":len(tx),
           "ledger_fingerprint":ledger_fingerprint(tx),"quote_dates_verified":True,"quote_timestamps_verified":False}}
     validate_snapshot(record,tx)
+    legacy=same_day_legacy(row,today)
+    if legacy is not None:record["superseded_legacy_snapshot"]=legacy
     return record
 
 def load_capture_market(parsed):
@@ -134,6 +148,8 @@ def main():
     if os.getenv("CAPTURE_SCHEDULED")=="true" and now.astimezone(TAIPEI).weekday()!=5:
         print("NAV_CAPTURE_SKIPPED schedule day elapsed")
         return
+    requested=os.getenv("CAPTURE_REQUEST_DATE","")
+    if requested and requested!=str(now.astimezone(TAIPEI).date()):raise CaptureBlocked("REQUEST_DATE_EXPIRED")
     client=q.connect_supabase()
     row=q.fetch_portfolio_row(client)
     parsed=inputs(row,now)
@@ -146,7 +162,7 @@ def main():
     if capture_dates(finished)!=capture_dates(now):raise CaptureBlocked("DATE_ROLLOVER")
     record=make_snapshot(row,finished,market,parsed)
     json.dumps(record,allow_nan=False)
-    result=client.rpc("append_automated_nav",{"p_row_id":int(q.PORTFOLIO_ROW_ID),"p_ledger":row["ledger_data"],
+    result=client.rpc("publish_verified_nav_v241",{"p_row_id":int(q.PORTFOLIO_ROW_ID),"p_ledger":row["ledger_data"],
         "p_history":row["history_data"],"p_record":record}).execute()
     if result.data is not True:raise CaptureBlocked("CAS_REFUSED")
     data=client.table(q.SUPABASE_TABLE).select("history_data").eq("id",int(q.PORTFOLIO_ROW_ID)).single().execute().data
