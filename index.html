@@ -9402,6 +9402,22 @@
                     <div><p class="terminal-eyebrow">AUTONOMOUS RESEARCH · AGENT 1.8.6.13a/e</p><h3 class="text-lg font-bold text-white">自主研究總覽</h3><p class="text-xs text-gray-400 mt-1">RESEARCH_ONLY｜唯讀研究紀錄；不下單、不啟動模型、不推測人工動機。</p></div>
                     <button type="button" class="terminal-secondary-button" :disabled="shadowBusy||croTradeRiskBusy||autonomousTelemetryBusy" @click="refreshAutonomousResearch">{{ shadowBusy||croTradeRiskBusy||autonomousTelemetryBusy?'讀取中…':'重新讀取全部' }}</button>
                 </div>
+                        <section class="rounded border border-white/10 p-3 mt-3" aria-label="MC OPT Browser replay">
+                            <h6 class="text-sm font-semibold text-white">MC OPT 2.1.6d · 瀏覽器獨立重播</h6>
+                            <p class="text-xs text-gray-400 mt-1">唯讀：同一份已保存的資產衝擊，三模型各 8 條 × 九組投組，共 216 條財富／回撤；另外核對成本、權重限制、波動率、比較差額、非劣解及權重配對。未獨立生成亂數、求解權重或核對全部 20,000 路徑尾部統計。</p>
+                            <button type="button" class="terminal-secondary-button mt-2" :disabled="mcOptBrowserBusy||rbPolicyBusy||!rbPolicyParent?.mc_optimizer_research?.candidate_evidence_v211?.browser_witness_v216" @click="runMcOptBrowserAudit">{{ mcOptBrowserBusy?'重播中…':'重播候選數值' }}</button>
+                            <p v-if="rbPolicyBusy" class="text-xs text-gray-400 mt-2">正在讀取私人報告。</p>
+                            <p v-else-if="!rbPolicyParent" class="text-xs text-amber-300 mt-2">尚未取得私人研究報告；請按上方「重新讀取全部」。</p>
+                            <p v-else-if="!rbPolicyParent.mc_optimizer_research?.candidate_evidence_v211" class="text-xs text-amber-300 mt-2">此份報告未包含候選投組；不以舊快取替代。</p>
+                            <p v-else-if="!rbPolicyParent.mc_optimizer_research.candidate_evidence_v211.browser_witness_v216" class="text-xs text-gray-400 mt-2">此份報告未包含見證；需更新研究報告。</p>
+                            <p v-else class="text-xs text-gray-300 mt-2">已讀取候選見證｜NAV {{ rbPolicyParent.nav_as_of }}｜報告 {{ rbPolicyParent.generated_at || '—' }}</p>
+                            <p v-if="mcOptBrowserAudit?.error" role="status" class="text-xs text-amber-300 mt-2">核對未通過：{{ mcOptBrowserAudit.error }}</p>
+                            <div v-else-if="mcOptBrowserAudit?.status==='SAMPLED_PARITY_PASS'" role="status" class="text-xs mt-2">
+                                <p class="text-emerald-300">瀏覽器抽樣及比較數值核對通過 · {{ mcOptBrowserAudit.pathChecks }}/216 條｜NAV {{ mcOptBrowserAudit.nav }}</p>
+                                <p :class="mcOptBrowserAudit.receiptMatch?'text-emerald-300':'text-amber-300'">{{ mcOptBrowserAudit.receiptMatch?'CRO 回執與此份結果雜湊一致':'CRO 回執缺失或未與此份結果雜湊核證' }}</p>
+                                <p class="text-gray-400 break-all">見證 SHA-256 {{ mcOptBrowserAudit.witnessHash.slice(0,12) }}…｜結果 {{ mcOptBrowserAudit.resultHash.slice(0,12) }}…｜正式晉級 BLOCKED</p>
+                            </div>
+                        </section>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
                     <article class="rounded-lg border border-white/10 p-3 min-w-0">
                         <h4 class="text-sm font-semibold text-white">每日｜帳本交易觀察</h4>
@@ -9553,26 +9569,15 @@
                             </div>
                         </div>
                     </div>
-                    <div v-if="performanceAttribution?.mc_optimizer_research?.candidate_evidence_v211" class="rounded-lg border border-white/10 p-2 md:p-3 mt-2 min-w-0">
+                    <div v-if="rbPolicyParent?.mc_optimizer_research?.candidate_evidence_v211" class="rounded-lg border border-white/10 p-2 md:p-3 mt-2 min-w-0">
                         <h5 class="text-sm font-semibold text-white">MC OPT 2.1.1 · 配置研究候選（不列入正式排序）</h5>
-                        <template v-for="c in [performanceAttribution.mc_optimizer_research.candidate_evidence_v211]" :key="c.version">
+                        <template v-for="c in [rbPolicyParent.mc_optimizer_research.candidate_evidence_v211]" :key="c.version">
                         <p class="text-xs text-gray-400 mt-1">NAV {{ c.source?.as_of || '—' }} · {{ c.training_weeks ?? '—' }} 週行情 · 13 週 / 20,000 路徑；初始交易費用已扣除，固定權重路徑未計週內或後續再平衡費用。歷史漂移代理，不是預測或交易指令。</p>
                         <p class="text-xs mt-1" :class="c.status==='RESEARCH_ONLY'&&typeof c.result_sha256==='string'&&/^[a-f0-9]{64}$/.test(c.result_sha256)&&autonomousHealth?.health?.policy_mc_candidates?.MC_ALLOC_PENALTY_SHADOW?.status==='RESEARCH_ONLY'&&autonomousHealth.health.policy_mc_candidates.MC_ALLOC_PENALTY_SHADOW.result_sha256===c.result_sha256&&autonomousHealth.health.nav_date===c.source?.as_of?'text-emerald-300':'text-amber-300'">{{ c.status==='RESEARCH_ONLY'&&typeof c.result_sha256==='string'&&/^[a-f0-9]{64}$/.test(c.result_sha256)&&autonomousHealth?.health?.policy_mc_candidates?.MC_ALLOC_PENALTY_SHADOW?.status==='RESEARCH_ONLY'&&autonomousHealth.health.policy_mc_candidates.MC_ALLOC_PENALTY_SHADOW.result_sha256===c.result_sha256&&autonomousHealth.health.nav_date===c.source?.as_of?'CRO 錨點及數值重播一致（研究限定）':autonomousHealth?.health?.policy_mc_candidates?.MC_ALLOC_PENALTY_SHADOW?.reason==='OPTIMIZER_PENALTY_REPLAY_MATCH'&&!autonomousHealth.health.policy_mc_candidates.MC_ALLOC_PENALTY_SHADOW.result_sha256?'後端曾通過重播；此份報告雜湊未保存，身分尚未核證':'CRO 尚未核證此份候選結果' }}</p>
                         <p v-if="c.status!=='RESEARCH_ONLY'" class="text-xs text-amber-300">{{ c.reason || c.status }}</p>
                         <div v-else class="overflow-x-auto mt-2"><table class="w-full text-xs text-left" style="width:max-content;min-width:100%;table-layout:auto"><thead><tr><th class="p-2 whitespace-nowrap" style="position:sticky;left:0;z-index:2;background:#182234;min-width:108px">候選 / λ</th><th class="p-2 whitespace-nowrap">年化波動</th><th class="p-2 whitespace-nowrap">單向換手</th><th class="p-2 whitespace-nowrap">一次費用</th><th class="p-2 whitespace-nowrap">Normal VaR / ES</th><th class="p-2 whitespace-nowrap">Student-t VaR / ES</th><th class="p-2 whitespace-nowrap">Jump VaR / ES</th></tr></thead><tbody><tr v-for="v in c.rows" :key="v.id" class="border-t border-white/10"><td class="p-2" style="position:sticky;left:0;z-index:1;background:#111827;min-width:108px;max-width:130px"><details><summary class="cursor-pointer whitespace-nowrap">{{ v.strategy==='CURRENT'?'現有投組':(v.strategy==='MIN_VARIANCE'?'Min Var':'Robust')+' λ='+v.penalty }}</summary><div v-for="(w,i) in v.weights" :key="i">{{ c.tickers[i] || '現金' }} · {{ (w*100).toFixed(2) }}%</div></details></td><td class="p-2">{{ (100*v.annualized_volatility).toFixed(2) }}%</td><td class="p-2">{{ (100*v.turnover_oneway).toFixed(2) }}%</td><td class="p-2">{{ (100*v.fee_fraction).toFixed(3) }}%</td><td v-for="m in ['NORMAL_SHRINK','STUDENT_T_SHRINK','JUMP_STRESS']" :key="m" class="p-2 whitespace-nowrap">{{ (100*v.risk[m].var95_loss).toFixed(2) }}% / {{ (100*v.risk[m].es95_loss).toFixed(2) }}%</td></tr></tbody></table></div>
                         <p class="text-xs text-gray-400 mt-1">VaR／ES 為正值損失慣例；所有候選同一市場輸入、同一模型內相同衝擊，無正式模型晉級。</p>
-                        <section class="rounded border border-white/10 p-3 mt-3" aria-label="MC OPT Browser replay">
-                            <h6 class="text-sm font-semibold text-white">MC OPT 2.1.6a–c · 瀏覽器獨立重播</h6>
-                            <p class="text-xs text-gray-400 mt-1">唯讀：同一份已保存的資產衝擊，三模型各 8 條 × 九組投組，共 216 條財富／回撤；另外核對成本、權重限制、波動率、比較差額、非劣解及權重配對。未獨立生成亂數、求解權重或核對全部 20,000 路徑尾部統計。</p>
-                            <button type="button" class="terminal-secondary-button mt-2" :disabled="mcOptBrowserBusy||!c.browser_witness_v216" @click="runMcOptBrowserAudit">{{ mcOptBrowserBusy?'重播中…':'重播候選數值' }}</button>
-                            <p v-if="!c.browser_witness_v216" class="text-xs text-gray-400 mt-2">舊報告未包含見證；需更新研究報告。</p>
-                            <p v-if="mcOptBrowserAudit?.error" role="status" class="text-xs text-amber-300 mt-2">核對未通過：{{ mcOptBrowserAudit.error }}</p>
-                            <div v-else-if="mcOptBrowserAudit?.status==='SAMPLED_PARITY_PASS'" role="status" class="text-xs mt-2">
-                                <p class="text-emerald-300">瀏覽器抽樣及比較數值核對通過 · {{ mcOptBrowserAudit.pathChecks }}/216 條｜NAV {{ mcOptBrowserAudit.nav }}</p>
-                                <p :class="mcOptBrowserAudit.receiptMatch?'text-emerald-300':'text-amber-300'">{{ mcOptBrowserAudit.receiptMatch?'CRO 回執與此份結果雜湊一致':'CRO 回執缺失或未與此份結果雜湊核證' }}</p>
-                                <p class="text-gray-400 break-all">見證 SHA-256 {{ mcOptBrowserAudit.witnessHash.slice(0,12) }}…｜結果 {{ mcOptBrowserAudit.resultHash.slice(0,12) }}…｜正式晉級 BLOCKED</p>
-                            </div>
-                        </section>
+
                         <section v-if="c.comparison_v212?.status==='DESCRIPTIVE_ONLY'" class="rounded border border-white/10 p-3 mt-3" aria-label="MC OPT 候選比較及非劣解">
                             <h6 class="text-sm font-semibold text-white">MC OPT 2.1.2–2.1.4 · 候選差額、非劣解及模型敏感度</h6>
                             <p class="text-xs text-gray-400 mt-1">研究限定｜13 週報酬中位數已扣一次費用；Δ 為相對現有投組百分點，ES Δ 越低越好，報酬 Δ 越高越好。各模型不是互斥機率情境，不加權平均，不選定最佳 λ。</p>
@@ -10394,7 +10399,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-mcopt216d"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
