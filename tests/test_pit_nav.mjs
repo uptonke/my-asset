@@ -8,7 +8,7 @@ const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric
 const verified={date,valuation:{version:'v2',capture_mode:'automated_completed_daily_marks',quote_dates_verified:true}};
 let remoteHistory=[],remoteLedger=[],response={code:'CAPTURE_STATUS',run_id:123,status:'ACTIVE',stage:'CAPTURING'},calls=[],timer=null;
 const ctx=vm.createContext({ref:value=>({value}),watch:()=>{},isLoggedIn:{value:true},snapshotDate:{value:date},cloudHydrated:{value:true},isDbSyncing:{value:false},croProtectedNav:r=>r?.valuation?.capture_mode==='automated_completed_daily_marks',
- transactions:{value:[]},realHistoryData:{value:[]},invalidateMcOptReportRead:()=>{},performanceAttribution:{value:{}},croGeneratedSnapshot:{value:{}},nextTick:fn=>fn(),updateCharts:()=>{},
+ transactions:{value:[]},realHistoryData:{value:[]},acknowledgeVerifiedNav:()=>{},invalidateMcOptReportRead:()=>{},performanceAttribution:{value:{}},croGeneratedSnapshot:{value:{}},nextTick:fn=>fn(),updateCharts:()=>{},
  setTimeout:fn=>{timer=fn;return 1},clearTimeout:()=>{timer=null},
  supabase:{auth:{getSession:async()=>({data:{session:{user:{id:'owner'}}}})},functions:{invoke:async(name,args)=>{calls.push([name,args]);return {data:args.body.action?response:{code:'CAPTURE_REQUEST_ACCEPTED',run_id:123},error:null}}},
  from:()=>({select(){return this},eq(){return this},single:async()=>({data:{history_data:remoteHistory,ledger_data:remoteLedger},error:null})})}});
