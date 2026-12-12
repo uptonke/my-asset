@@ -64,6 +64,25 @@ def canonical(v,lanes,cash):
         import pandas as pd
         for t,proof in zip(syms,proofs):
             validate_crypto_receipt({"category":"加密貨幣","instrument_id":t,"quote_recovery":proof},pd.Timestamp(d),stamp,proof["coinbase_close"])
+    # Bounded eight-day inputs for independent numerical receipt replay.
+    intervals=v.get("intervals")
+    if not isinstance(intervals,list) or len(intervals)>MAX_PATCHES:return None
+    inputs={};patch_by={p["date"]:p for p in patches}
+    previous=-1
+    for entry in intervals:
+        if not isinstance(entry,list) or len(entry)!=2:return None
+        i,ds=entry
+        if type(i) is not int or not previous<i<52 or not isinstance(ds,list) or len(ds)!=8:return None
+        previous=i
+        b=end-timedelta(weeks=i);a=b-timedelta(days=7)
+        if not any(a<day(p["date"])<b for p in patches):return None
+        for j,vals in enumerate(ds):
+            if not isinstance(vals,list) or len(vals)!=3 or not all(map(number,vals)) or vals[0]<0:return None
+            d=a+timedelta(days=j);k=str(d)
+            state=cash["daily_mask"][(d-first).days]
+            if state!=("N" if vals[1]<-EPS else "P"):return None
+            if k in patch_by and (not close(vals[0],patch_by[k]["mark_twd"]) or not close(vals[1],patch_by[k]["cash_twd"])):return None
+        inputs[i]=ds
     before=[s["returns"] for s in cash["scenarios"]]
     after=v.get("preview_returns")
     if not isinstance(after,list) or len(after)!=4:return None
@@ -72,7 +91,16 @@ def canonical(v,lanes,cash):
     for j,(old,new) in enumerate(zip(before,after)):
         if not isinstance(new,list) or len(new)!=52:return None
         if any(x is not None and (not number(x) or x<=-1) for x in new):return None
-        if any(x!=y and (x is not None or i not in impacted) for i,(x,y) in enumerate(zip(old,new))):return None
+        shift=cash["scenarios"][j]["shift_twd"]
+        for i,(x,y) in enumerate(zip(old,new)):
+            if i not in impacted:
+                if x!=y:return None
+                continue
+            if x is not None:return None
+            ds=inputs.get(i);expected=None
+            if ds is not None and all(c+shift>=-EPS and mv+c+shift>0 for mv,c,_ in ds):
+                expected=rounded(dietz(ds[0][0]+ds[0][1]+shift,ds[7][0]+ds[7][1]+shift,[(k,ds[k][2]) for k in range(1,8)]))
+            if y!=expected:return None
         # Before/after common-week differences must be identically zero: only internal coverage restored.
         rec=[r[2] for r in lanes["rows"]]
         results.append({"id":IDS[j],"shift_twd":cash["scenarios"][j]["shift_twd"],
@@ -80,7 +108,7 @@ def canonical(v,lanes,cash):
                         "restored_weeks":[str(end-timedelta(weeks=i)) for i,(x,y) in enumerate(zip(old,new)) if x is None and y is not None],
                         "comparison":scenario_summary(new,rec,old,rf)})
     return {"version":VERSION,"nav_date":str(end),"detail_sha256":lanes["detail_sha256"],
-            "gap_count":total,"gaps":gaps,"patches":patches,"cash_root":root,
+            "gap_count":total,"gaps":gaps,"patches":patches,"intervals":intervals,"cash_root":root,
             "source_windows":[{"basis":b,**windows([r[i] for r in lanes["rows"]],end,rf)} for i,b in enumerate(BASES,1)],
             "preview_returns":after,"scenarios":results,"research_only":True,"execution_permission":False,
             "ranking_permission":False,"ledger_write_permission":False,"pit_permission":False}
@@ -143,6 +171,13 @@ def build(row,tx,detail,lanes,cash):
             r=dietz(series[keys[0]],series[keys[-1]],[(j,flows[keys[j]]) for j in range(1,8)]) if all(k in series for k in keys) else None
             out.append(rounded(r))
         return out
+    intervals=[]
+    for i in range(52):
+        b=end-timedelta(weeks=i);a=b-timedelta(days=7)
+        if not any(a<day(p["date"])<b for p in patches):continue
+        keys=[str(a+timedelta(days=j)) for j in range(8)]
+        if all(k in repaired and k in values and k in flows for k in keys):
+            intervals.append([i,[[repaired[k],values[k],flows[k]] for k in keys]])
     after=[]
     for s in cash["scenarios"]:
         old=replay(marks,s["shift_twd"])
@@ -160,7 +195,7 @@ def build(row,tx,detail,lanes,cash):
         "offset_only_negative_days":sum(r["closing_implied_cash_twd"]<-EPS and r["ledger_closing_twd"]>=-EPS for r in post),"largest_residuals":residuals,
         "capture_components":components[-8:],"independent_cash_evidence":False}
     raw={"version":VERSION,"nav_date":str(end),"detail_sha256":lanes["detail_sha256"],"gap_count":len(gaps),
-         "gaps":[list(x) for x in sorted(gaps)[-MAX_GAPS:]],"patches":patches,"cash_root":diagnostic,"preview_returns":after}
+         "gaps":[list(x) for x in sorted(gaps)[-MAX_GAPS:]],"patches":patches,"intervals":intervals,"cash_root":diagnostic,"preview_returns":after}
     clean=canonical(raw,lanes,cash)
     if clean is None:raise ValueError("REMEDIATION_PARITY")
     return clean
