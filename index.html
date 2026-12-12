@@ -4193,18 +4193,20 @@
                             <label class="text-[10px] text-gray-400 font-bold mb-1 text-right">快照日期</label>
                             <input v-model="snapshotDate" type="date" class="bg-gray-800 text-white border border-gray-600 text-xs rounded px-2 py-1.5 focus:border-yellow-500 outline-none">
                         </div>
-                        <button @click="snapshotToHistory" class="btn-gold px-3 py-2 rounded text-xs font-bold shadow hover:scale-105 transition flex items-center gap-1 h-[30px]" title="紀錄當下淨值與成本">
-                            <i class="fas fa-camera"></i> 快照
+                        <button @click="snapshotToHistory" :disabled="navCaptureBusy||isDbSyncing" class="btn-gold px-3 py-2 rounded text-xs font-bold shadow flex items-center gap-1 h-[30px]" title="自行啟動伺服器完成日行情核證">
+                            <i class="fas fa-camera"></i> 快照 v2
                         </button>
+                        <button @click="checkNavCapture" :disabled="navCaptureBusy||isDbSyncing" class="terminal-secondary-button text-xs">核對 v2</button>
 
                         <button @click="openMonteCarlo" class="bg-purple-600 hover:bg-purple-500 px-3 py-2 rounded text-xs text-white font-bold shadow transition flex items-center gap-1 h-[30px]">
                             <i class="fas fa-random"></i> MC 最佳化
                         </button>
 
-                        <button @click="showHistoryModal = true" class="text-blue-400 hover:text-white text-xs border border-blue-500/50 px-3 py-2 rounded h-[30px]">補登</button>
+                        <button @click="showHistoryModal = true" class="text-blue-400 hover:text-white text-xs border border-blue-500/50 px-3 py-2 rounded h-[30px]">歷史補登</button>
                     </div>
                 </div>
 
+                <p class="text-xs text-gray-400 mb-2" role="status" id="nav-capture-v241-status">{{ navCaptureStatus || '自行快照與排程共用 v2 核證；台北 10:00 後，以前一日已完成日行情估值。' }} <a class="underline text-blue-300" href="https://github.com/uptonke/my-asset/actions/workflows/capture-private-nav.yml" target="_blank" rel="noopener noreferrer">Capture Private NAV</a></p>
                 <details id="mc-optimizer-research-v205" class="production-diagnostic policy-console mc-dashboard">
 <summary class="research-module-head"><span class="research-module-name">MC Optimizer 2.0 · 平行配置研究<small>{{ performanceAttribution?.mc_optimizer_research?.version || "MC OPT 2.0.9i" }} · RESEARCH_ONLY</small></span><span class="research-state">{{ performanceAttribution?.mc_optimizer_research?.status || '待生成' }}</span></summary>
 <div class="research-module-body mc-body">
@@ -10425,7 +10427,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>

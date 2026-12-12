@@ -5932,55 +5932,44 @@ async function saveData() {
     updateCharts();
 }
 
-        function buildNavValuation(date, now, groups, cash, fx, ledger, nav) {
-    const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
-    if (date !== today) throw new Error('即時估值只可保存為台北當日日期；歷史日期請使用手動 NAV。');
-    if (!Number.isFinite(cash) || cash < -0.01 || !Number.isFinite(fx) || fx <= 0 || !Number.isFinite(nav) || nav <= 0) throw new Error('現金、匯率或 NAV 無效。');
-    if (ledger.some(t=>!t.date || String(t.date).slice(0,10)>date)) throw new Error('流水帳含未來日期或缺失日期，不可建立即時快照。');
-    const holdings = Object.values(groups).flatMap(g=>g.items).map(h=>{
-        const source=h.manualPrice?'manual':priceMap.value[h.ticker]?'price_map':'cost_fallback';
-        const row={ticker:String(h.ticker),category:String(h.category),currency:h.isUSD?'USD':'TWD',
-            shares:Number(h.shares),native_price:Number(h.fetchedPrice),fx_to_twd:h.isUSD?fx:1,
-            market_value_twd:Number(h.marketValueTwd),price_source:source,quote_as_of:null};
-        if (![row.shares,row.native_price,row.fx_to_twd,row.market_value_twd].every(v=>Number.isFinite(v)&&v>0) ||
-            Math.abs(row.shares*row.native_price*row.fx_to_twd-row.market_value_twd)>0.01) throw new Error('持倉估值無效：'+row.ticker);
-        return row;
-    });
-    if (new Set(holdings.map(h=>h.ticker)).size!==holdings.length) throw new Error('重複標的。');
-    const invested=holdings.reduce((a,h)=>a+h.market_value_twd,0);
-    if (Math.abs(invested+Math.max(0,cash)-nav)>0.01) throw new Error('估值加總與 NAV 不一致。');
-    return {version:'v1',captured_at:now.toISOString(),timezone:'Asia/Taipei',date,holdings,
-        cash_twd:cash,nav_cash_twd:Math.max(0,cash),fx_usdtwd:fx,invested_twd:invested,nav_unrounded_twd:nav,
-        ledger_count:ledger.length,quote_timestamps_verified:false};
-}
-
-function snapshotToHistory() {
-    const now = new Date();
-    const date = snapshotDate.value || new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei'}).format(now);
-    const assets = Math.round(totalPortfolioNav.value);
-    const cost = Math.round(totalStockCostTwd.value);
-    let valuation;
-    try {
-        if (!cloudHydrated.value) throw new Error('尚未完成雲端資料載入。');
-        valuation=buildNavValuation(date,now,groupedHoldings.value,cashBalance.value,exchangeRate.value,transactions.value,totalPortfolioNav.value);
-    } catch(e) { alert(e.message); return; }
-
-    const idx = realHistoryData.value.findIndex(h => h.date === date);
-    if (idx >= 0) {
-        if(croProtectedNav(realHistoryData.value[idx])){alert('自動 NAV 受保護，不可覆蓋。');return;}
-        if (confirm(`日期 (${date}) 已有紀錄，要覆蓋嗎？`)) {
-            realHistoryData.value[idx] = { date, assets, cost, valuation };
-        } else {
-            return;
+        const navCaptureBusy=ref(false),navCaptureStatus=ref('');
+        const navCaptureToday=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+        async function checkNavCapture(){
+            if(navCaptureBusy.value||!cloudHydrated.value||isDbSyncing.value)return;
+            navCaptureBusy.value=true;
+            try{
+                const date=navCaptureToday();
+                const {data:{session},error:authError}=await supabase.auth.getSession();
+                if(authError||!session)throw Error('AUTH');
+                const {data,error}=await supabase.from('portfolio_db').select('history_data').eq('id',1).single();
+                const current=await supabase.auth.getSession();
+                if(error||current.data?.session?.user?.id!==session.user.id||!cloudHydrated.value)throw Error('READ');
+                const records=(data?.history_data||[]).filter(h=>h.date===date);
+                const v=records[0]?.valuation;
+                navCaptureStatus.value=records.length===1&&v?.version==='v2'&&croProtectedNav(records[0])&&v.quote_dates_verified===true
+                    ?'已讀取今日 v2 核證快照；請重新整理載入正式 NAV 與研究報告。'
+                    :'尚未讀取今日 v2；請檢查 Capture Private NAV 執行結果。';
+            }catch{navCaptureStatus.value='未能確認雲端核證結果，請檢查 Workflow。';}
+            finally{navCaptureBusy.value=false;}
         }
-    } else {
-        realHistoryData.value.push({ date, assets, cost, valuation });
-    }
-
-    saveData();
-    updateCharts();
-    if (!quantStartDate.value) quantStartDate.value = date;
-}
+        async function snapshotToHistory(){
+            if(navCaptureBusy.value)return;
+            const date=navCaptureToday();
+            if(snapshotDate.value!==date){navCaptureStatus.value='v2 快照限台北當日；歷史補登不是核證估值。';return;}
+            if(!cloudHydrated.value||isDbSyncing.value){navCaptureStatus.value='請先完成雲端載入及帳本同步。';return;}
+            navCaptureBusy.value=true;
+            try{
+                const {data:{session},error:authError}=await supabase.auth.getSession();
+                if(authError||!session)throw Error('AUTH');
+                const {data,error}=await supabase.functions.invoke('nav-capture-v241',{body:{date}});
+                const current=await supabase.auth.getSession();
+                if(current.data?.session?.user?.id!==session.user.id||!cloudHydrated.value)return;
+                navCaptureStatus.value=!error&&data?.code==='CAPTURE_REQUEST_ACCEPTED'
+                    ?'已送出 v2 核證請求；尚未寫入，完成後按「核對 v2」。'
+                    :'未確認請求送出；請先檢查 Workflow，必要時直接手動執行。';
+            }catch{navCaptureStatus.value='未確認請求送出；請先檢查 Workflow，必要時直接手動執行。';}
+            finally{navCaptureBusy.value=false;}
+        }
 
         const quantDays = computed(() => {
              const h = filteredHistory.value; if(h.length < 2) return 0;
@@ -5991,6 +5980,9 @@ function snapshotToHistory() {
 
         function addHistoryRecord() {
             const { date, assets, cost } = historyForm.value;
+            const today=navCaptureToday();
+            if(date===today){snapshotDate.value=today;snapshotToHistory();return;}
+            if(!date||date>today){alert('不可補登未來 NAV。');return;}
             if (realHistoryData.value.some(h => h.date === date)) { alert('此日期已存在；請先核對原紀錄，避免重複 NAV。'); return; }
             realHistoryData.value.push({ date, assets, cost });
             saveData(); updateCharts();
@@ -9932,7 +9924,7 @@ chartCML.data.datasets = [
             removeTransaction, removeHistoryByDate, croProtectedNav, manualUpdate, updateMeta, fetchPrices,
             exportAll, exportHoldingsCsv, exportPortfolioPdf, exportAiPortfolioJson, exportAuditGovernanceJson, importData, getTypeColor, getCategoryColorCode, formatNumber, formatQuantity, formatCurrency, formatPercent,
             lastUpdate, displayHistory, enrichedHistory, quantStartDate, dataFrequency,
-            snapshotToHistory, snapshotDate, isDbSyncing,
+            snapshotToHistory, snapshotDate, isDbSyncing, navCaptureBusy, navCaptureStatus, checkNavCapture,
             isAppReady, showMCModal, mcOptimal, openMonteCarlo, aiInsights, isAiExpanded, quantDays,
             fireTargets, activeFireStageIndex, activeFireTarget, isLoggedIn, loginEmail, loginPassword, loginError,
             isAuthenticating, handleLogin, handleLogout, checkAuth, fireProgress,
