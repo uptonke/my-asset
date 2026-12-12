@@ -132,6 +132,8 @@ def sanitize_selection(v,review):
     return out
 
 DETAIL_BUDGET=16000
+CASH_DETAIL_BUDGET=32000
+CASH_REASONS={"SOURCE_UNAVAILABLE","SOURCE_MISMATCH","CASH_CONTRACT","ECON_CASH_REPLAY_MISMATCH","LEDGER_BRIDGE","ECON_FOLLOWUP_MISMATCH","DAILY_GRID","CASH_IDENTITY","NO_CASH_WINDOW","CASH_RESEARCH_PARITY","BUILD_ERROR","RECEIPT_VALIDATION_FAILED","DETAIL_BUDGET_EXCEEDED"}
 def split_health(health):
     """Full sanitized detail + existing compact summary, in ONE immutable row."""
     full=json.loads(json.dumps(health,allow_nan=False))
@@ -140,21 +142,27 @@ def split_health(health):
     if selection is None or "cross_module_preview_error" in full or "cro_review_preview_error" in full:
         return budget_health(summary),None
     detail={"version":"CRO_RESEARCH_DETAIL_V1918","nav_date":full["nav_date"],"health":full,"selection":selection}
-    if health_bytes(detail)>DETAIL_BUDGET and "cash_reconciliation" in full:
+    cash=full.get("cash_reconciliation")
+    cash_extended=(isinstance(cash,dict) and cash.get("version")=="CRO_CASH_RECONCILIATION_V195"
+        and cash.get("research_only") is True and all(cash.get(k) is False for k in ("execution_permission","ranking_permission","ledger_write_permission")))
+    limit=CASH_DETAIL_BUDGET if cash_extended else DETAIL_BUDGET
+    if health_bytes(detail)>limit and "cash_reconciliation" in full:
         full.pop("cash_reconciliation")
-        full["cash_reconciliation_error"]="CASH_RESEARCH_BLOCKED"
-        summary["cash_reconciliation_error"]="CASH_RESEARCH_BLOCKED"
-    if health_bytes(detail)>DETAIL_BUDGET and "nav_research_lanes" in full:
+        for target in (full,summary):
+            target["cash_reconciliation_error"]="CASH_RESEARCH_BLOCKED"
+            target["cash_reconciliation_reason"]="DETAIL_BUDGET_EXCEEDED"
+        limit=DETAIL_BUDGET
+    if health_bytes(detail)>limit and "nav_research_lanes" in full:
         full.pop("nav_research_lanes")
         full["nav_research_lanes_error"]="LANES_BLOCKED"
         summary["nav_research_lanes_error"]="LANES_BLOCKED"
-    if health_bytes(detail)>DETAIL_BUDGET:
+    if health_bytes(detail)>limit:
         if "nav_sample_audit" not in full:raise ValueError("DETAIL_BUDGET_EXCEEDED")
         # Preserve the previously valid receipt even if the additive audit does not fit.
         full.pop("nav_sample_audit")
         full["nav_sample_audit_error"]="AUDIT_BLOCKED"
         summary["nav_sample_audit_error"]="AUDIT_BLOCKED"
-        if health_bytes(detail)>DETAIL_BUDGET:raise ValueError("DETAIL_BUDGET_EXCEEDED")
+        if health_bytes(detail)>limit:raise ValueError("DETAIL_BUDGET_EXCEEDED")
     return budget_health(summary),detail
 
 def health_payload(ctx,gate):
@@ -249,10 +257,14 @@ def health_payload(ctx,gate):
         try:clean=canonical(cash,out.get("nav_research_lanes"))
         except (ValueError,TypeError,KeyError,OverflowError,IndexError):clean=None
         if clean is not None and clean==cash:out["cash_reconciliation"]=clean
-        else:out["cash_reconciliation_error"]="CASH_RESEARCH_BLOCKED"
+        else:
+            out["cash_reconciliation_error"]="CASH_RESEARCH_BLOCKED"
+            out["cash_reconciliation_reason"]="RECEIPT_VALIDATION_FAILED"
     if ctx.get("cash_reconciliation_error")=="CASH_RESEARCH_BLOCKED":
         out.pop("cash_reconciliation",None)
         out["cash_reconciliation_error"]="CASH_RESEARCH_BLOCKED"
+        reason=ctx.get("cash_reconciliation_reason")
+        out["cash_reconciliation_reason"]=reason if isinstance(reason,str) and reason in CASH_REASONS else "BUILD_ERROR"
     return out
 
 # PostgreSQL constrains octet_length(health::text) <= 4096. All sanitized
