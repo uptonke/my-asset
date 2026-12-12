@@ -977,7 +977,7 @@ createApp({
             if(!isLoggedIn.value)return;
             const now=Date.now();autonomousAsOf.value=now;
             autonomousSchedule.value={trade:autonomousNextSlot(now,null,23,15),nav:autonomousNextSlot(now,6,10,15)};
-            await Promise.all([loadShadowResearch(),loadCroTradeRisk(),loadAutonomousTelemetry(),rbLoadPolicyVersion()]);
+            await Promise.all([loadShadowResearch(),loadCroTradeRisk(),loadAutonomousTelemetry(),rbLoadPolicyVersion(),refreshMcOptReport()]);
         }
         watch(agentSection,section=>{if(section==='autonomous'&&isLoggedIn.value)refreshAutonomousResearch();});
         const croTradeLabel=s=>croTradeRiskModule.value?.statusLabel(s)||s||'未提供';
@@ -1639,6 +1639,38 @@ ${JSON.stringify(croCompact(candidates))}
         const isAuthenticating = ref(false);
         const cloudHydrated = ref(false);
         const performanceAttribution = ref(null);
+        const mcOptReportReadStatus=ref('尚未重新讀取私人報告');
+        let mcOptReportReadEpoch=0;
+        function invalidateMcOptReportRead(){
+            mcOptReportReadEpoch++;
+            mcOptReportReadStatus.value='私人報告已失效或需重新讀取';
+        }
+        async function refreshMcOptReport(){
+            if(!isLoggedIn.value||!cloudHydrated.value||isDbSyncing.value)return;
+            const epoch=++mcOptReportReadEpoch;
+            mcOptReportReadStatus.value='讀取私人報告中…';
+            const valid=()=>epoch===mcOptReportReadEpoch&&isLoggedIn.value&&cloudHydrated.value&&!isDbSyncing.value;
+            try{
+                const first=await supabase.auth.getSession(),uid=first.data?.session?.user?.id;
+                if(first.error||!uid)throw Error('AUTH');
+                const result=await supabase.from('portfolio_db').select('performance_attribution').eq('id',1).single();
+                const after=await supabase.auth.getSession();
+                if(!valid())return;
+                if(result.error||after.error||after.data?.session?.user?.id!==uid)throw Error('READ');
+                const p=result.data?.performance_attribution;
+                performanceAttribution.value=p?.version==='v1.0'?p:null;
+                mcOptReportReadStatus.value=performanceAttribution.value?'已讀取私人報告':'目前無有效私人報告';
+            }catch(e){
+                if(valid()){
+                    performanceAttribution.value=null;
+                    mcOptReportReadStatus.value='私人報告讀取失敗，請重新讀取；未沿用舊數值';
+                }
+            }finally{
+                if(epoch===mcOptReportReadEpoch&&mcOptReportReadStatus.value==='讀取私人報告中…')
+                    mcOptReportReadStatus.value='讀取已取消，請重新讀取';
+            }
+        }
+        watch(isLoggedIn,logged=>{if(!logged)invalidateMcOptReportRead();},{flush:'sync'});
         const mcOptBrowserAudit=ref(null),mcOptBrowserBusy=ref(false);
         let mcOptBrowserEpoch=0;
         watch([performanceAttribution,autonomousHealth,isLoggedIn],()=>{
@@ -1975,7 +2007,7 @@ ${JSON.stringify(croCompact(candidates))}
                 if(!data||typeof data.server_today!=='string')throw new Error('Invalid policy response');
                 policyConsole.value=data;
                 // A published report has its own date; do not substitute current policy for historical data.
-                if(!data.report_engine)performanceAttribution.value=null;
+                if(!data.report_engine){invalidateMcOptReportRead();performanceAttribution.value=null;}
             } catch(e) {policyError.value='無法讀取政策：'+(e?.message||'請檢查 v4.7 SQL 安裝及帳號授權');}
             finally{policyBusy.value=false;}
         }
@@ -2036,6 +2068,7 @@ ${JSON.stringify(croCompact(candidates))}
                 if(error)throw error;
                 if(data!==true)throw new Error('政策已在其他視窗變更，請重新載入後確認');
                 approved=true;
+                invalidateMcOptReportRead();
                 performanceAttribution.value=null;
                 policyConsole.value=null;policyDraft.value=null;policyPreview.value=null;policyConfirmed.value=false;
                 policyNotice.value='新版本已批准；請重新生成私人報告。生效仍取決於 NAV 日期。';
@@ -2160,6 +2193,7 @@ ${JSON.stringify(croCompact(candidates))}
         });
 
         async function loadDataFromCloud() {
+            invalidateMcOptReportRead();
             performanceAttribution.value = null;
             cloudHydrated.value = false;
             cloudBaselineHadPortfolioData.value = false;
@@ -5170,6 +5204,7 @@ if (backendTail && (
 async function saveData() {
     // Private attribution is never saved by the client. Hide on any save;
     // server trigger invalidates it on ledger/history changes.
+    invalidateMcOptReportRead();
     performanceAttribution.value = null;
     await localforage.setItem('ledgerData', JSON.stringify(transactions.value));
     await localforage.setItem('historyData', JSON.stringify(realHistoryData.value));
@@ -9911,7 +9946,7 @@ chartCML.data.datasets = [
             terminalStatusLabel, terminalAxis,
             syncHoldingsHeaderScroll,
             agentProxyBusy, agentProxyStatus, agentProxyQuota, checkAgentProxy,
-            shadowData,shadowBusy,shadowStatus,loadShadowResearch,autonomousLatest,autonomousMaturity,autonomousSchedule,refreshAutonomousResearch,autonomousTelemetry,autonomousTelemetryBusy,autonomousTelemetryStatus,autonomousStatusLabel,autonomousReasonLabel,autonomousHealth,autonomousMaturityRows,autonomousCoverageLabel,autonomousDiagnosticLabel,rbPolicyDraft,rbPolicyVersion,rbPolicyBusy,rbPolicyMessage,rbPolicyConfirm,rbPolicyFields,rbLoadPolicyVersion,rbAppendPolicyVersion,rbPolicyParent,rbPreview,rbAudit,rbPreviewBusy,rbRunPreview,rbReplayPaths,mcOptBrowserAudit,mcOptBrowserBusy,runMcOptBrowserAudit,
+            shadowData,shadowBusy,shadowStatus,loadShadowResearch,autonomousLatest,autonomousMaturity,autonomousSchedule,refreshAutonomousResearch,autonomousTelemetry,autonomousTelemetryBusy,autonomousTelemetryStatus,autonomousStatusLabel,autonomousReasonLabel,autonomousHealth,autonomousMaturityRows,autonomousCoverageLabel,autonomousDiagnosticLabel,rbPolicyDraft,rbPolicyVersion,rbPolicyBusy,rbPolicyMessage,rbPolicyConfirm,rbPolicyFields,rbLoadPolicyVersion,rbAppendPolicyVersion,rbPolicyParent,rbPreview,rbAudit,rbPreviewBusy,rbRunPreview,rbReplayPaths,mcOptBrowserAudit,mcOptBrowserBusy,runMcOptBrowserAudit,mcOptReportReadStatus,
             inferenceRows,inferenceRecord,inferenceReplay,inferenceBusy,inferenceStatus,inferenceModel,inferenceModels,inferenceInRate,inferenceOutRate,inferenceStats,inferenceAction,
             croTradeRiskData, croTradeRiskBusy, croTradeRiskStatus, loadCroTradeRisk, croTradeLabel, croTradeFmt, croTradeRows, croTradeResearchStatus, croTradeConfirmBusy, croTradeConfirmStatus, saveCroTradeConfirmation,
             agentSection, agentSections, agentReading, agentMetrics, agentHighlights, agentResearchBusy, agentResearchStatus, agentResearchDraft, agentDraftCurrent, agentDraftDecision, agentCost, agentCash, agentAuditSuggestions, runAgentResearch, prepareAgentDecision, prepareAgentScenario,

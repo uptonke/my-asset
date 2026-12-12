@@ -12,7 +12,7 @@ assert.ok(start>=0&&end>start);
 const context=vm.createContext({
  shadowData:{value:null},agentSection:{value:'review'},isLoggedIn:{value:true},
  ref:v=>({value:v}),computed:f=>({get value(){return f()}}),
- watch:()=>{},loadShadowResearch:async()=>{},loadCroTradeRisk:async()=>{}
+ watch:()=>{},loadShadowResearch:async()=>{},loadCroTradeRisk:async()=>{},refreshMcOptReport:async()=>{}
 });
 const api=vm.runInContext(src.slice(start,end)+'\n({autonomousLatest,autonomousMaturity,autonomousNextSlot,refreshAutonomousResearch,autonomousWindow,autonomousMaturityRows,autonomousAsOf,autonomousTelemetry,autonomousHealth})',context);
 const plain=x=>JSON.parse(JSON.stringify(x));
@@ -47,13 +47,36 @@ assert.equal(api.autonomousHealth.value.health.nav_date,'2026-12-05');
 let reads=0;
 context.loadShadowResearch=async()=>{reads++};
 context.loadCroTradeRisk=async()=>{reads++};
+context.refreshMcOptReport=async()=>{reads++};
 await api.refreshAutonomousResearch();
-assert.equal(reads,2);
+assert.equal(reads,3);
 context.isLoggedIn.value=false;
 await api.refreshAutonomousResearch();
-assert.equal(reads,2);
+assert.equal(reads,3);
 assert.ok(html.includes('id="agent-autonomous"'));
 assert.ok(html.includes('執行遙測｜最近保存回執'));
 assert.ok(html.includes('尚無已保存的來源覆蓋結果'));
 assert.equal((html.match(/讀取 AI Shadow Research/g)||[]).length,1);
 console.log('AGENT autonomous dashboard: unknown vs empty, stored maturity, Taipei schedule and read-only refresh passed');
+
+// MC OPT 2.1.7: the candidate region remains visible even without active data.
+assert.match(html,/<div class="[^"]+" id="mc-opt-candidate-evidence">/);
+assert.ok(html.includes('歷史候選投組 · 已失效／不可用於當前決策'));
+assert.ok(html.includes('ops_retained_research?.mc_optimizer_research'));
+assert.ok(html.includes('目前沒有有效候選投組結果'));
+const readStart=src.indexOf('const mcOptReportReadStatus=ref(');
+const readEnd=src.indexOf('const mcOptBrowserAudit=ref(',readStart);
+assert.ok(readStart>=0&&readEnd>readStart);
+const readCtx=vm.createContext({ref:v=>({value:v}),watch:()=>{},isLoggedIn:{value:true},cloudHydrated:{value:true},isDbSyncing:{value:false},performanceAttribution:{value:null},supabase:null});
+const readApi=vm.runInContext(src.slice(readStart,readEnd)+'\n({refreshMcOptReport,invalidateMcOptReportRead,mcOptReportReadStatus})',readCtx);
+let selected,reply={data:{performance_attribution:{version:'v1.0',report_id:'r1'}},error:null};
+const session=async()=>({data:{session:{user:{id:'owner'}}}});
+readCtx.supabase={auth:{getSession:session},from:t=>({select:s=>{selected=[t,s];return {eq:(k,v)=>({single:async()=>reply})}}})};
+await readApi.refreshMcOptReport();assert.equal(readCtx.performanceAttribution.value.report_id,'r1');
+assert.deepEqual(selected,['portfolio_db','performance_attribution']);
+reply={data:{performance_attribution:null},error:null};await readApi.refreshMcOptReport();assert.equal(readCtx.performanceAttribution.value,null);
+reply={data:{performance_attribution:{version:'v1.0',report_id:'r2'}},error:null};
+readCtx.isDbSyncing.value=true;await readApi.refreshMcOptReport();assert.equal(readCtx.performanceAttribution.value,null);
+readCtx.isDbSyncing.value=false;let release;readCtx.supabase.from=()=>({select:()=>({eq:()=>({single:()=>new Promise(resolve=>{release=resolve})})})});
+const pending=readApi.refreshMcOptReport();while(!release)await Promise.resolve();readApi.invalidateMcOptReportRead();release(reply);await pending;assert.equal(readCtx.performanceAttribution.value,null);
+console.log('MC OPT 2.1.7 report read and stale-state regression passed');

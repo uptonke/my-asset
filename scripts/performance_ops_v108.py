@@ -5,7 +5,7 @@ from datetime import datetime,timezone
 import hashlib
 import json
 
-VERSION="OPS 1.0.8b"
+VERSION="OPS 1.0.9"
 MODES=("BASE","ECON","MC","MC_OPT","ALL","DIAGNOSTICS","LEGACY")
 OPTIONAL=("monte_carlo_research","mc_optimizer_research","agent_mc_reference_v18610",
           "monte_carlo_prospective","monte_carlo_dcc_prospective","mc_optimizer_prospective")
@@ -48,7 +48,44 @@ def reuse_failure_code(exc,runtime=None):
         return runtime.validation_failure_reason or "VALIDATION_OTHER_ERROR"
     return safe_reuse_reason(exc)
 
-def annotate(report,previous,mode,*,reuse,updated,now):
+def optimizer_refresh_requested(mode,previous,*,legacy_enabled=False,prospective_enabled=False):
+    """Keep a previously activated research lane alive across parent rebuilds.
+    A prospective opt-in also recovers after database source invalidation removes
+    the old parent. Never implicitly enable a previously unused lane otherwise.
+    """
+    if mode in ("MC_OPT","ALL"):return True
+    if mode not in ("BASE","ECON","LEGACY"):return False
+    previous=previous if isinstance(previous,dict) else {}
+    retained=previous.get("ops_retained_research") or {}
+    return (prospective_enabled or (mode=="LEGACY" and legacy_enabled)
+            or "mc_optimizer_research" in previous
+            or "mc_optimizer_research" in retained
+            or "mc_optimizer_research" in ((previous.get("ops_metadata") or {}).get("modules") or {}))
+
+def carry_verified_optimizer(report,previous,detail,*,verify):
+    """Try only the ACTIVE old result on an identical source, with replay.
+    A missing/changed source or replay exception requires a fresh build.
+    Never promote a retained/inactive report merely because its NAV matches.
+    """
+    if not isinstance(previous,dict):return False
+    old=previous.get("mc_optimizer_research")
+    source=(report.get("production_diagnostics") or {}).get("source_fingerprint")
+    if (not isinstance(old,dict) or not isinstance(source,str) or len(source)!=64
+        or source!=(previous.get("production_diagnostics") or {}).get("source_fingerprint")
+        or report.get("nav_as_of")!=previous.get("nav_as_of")
+        or report.get("engine_version")!=previous.get("engine_version")):return False
+    if (old.get("research_only") is not True
+        or any(old.get(k) is not False for k in ("execution_permission","optimizer_permission","trade_signal_enabled"))):
+        return False
+    candidate={**report,"mc_optimizer_research":old}
+    try:
+        if verify(candidate,detail) is not True:return False
+    except Exception:return False
+    from copy import deepcopy
+    report["mc_optimizer_research"]=deepcopy(old)
+    return True
+
+def annotate(report,previous,mode,*,reuse,updated,now,verified_retained=()):
     """Track origin of each active module and keep one explicitly inactive prior result.
     No stale result is placed back into a live research/evidence key.
     """
@@ -58,6 +95,7 @@ def annotate(report,previous,mode,*,reuse,updated,now):
     old_base=base_stamp(previous)
     original_base=base_stamp(report) if reuse else report.get("generated_at") or now
     updated=set(updated)
+    verified_retained=set(verified_retained)
     modules={}
     retained={}
     total=0
@@ -65,7 +103,10 @@ def annotate(report,previous,mode,*,reuse,updated,now):
     for key in OPTIONAL:
         if key in report:
             old_entry=old_meta.get(key) or {}
-            if reuse and key not in updated:
+            if key in verified_retained and key not in updated:
+                modules[key]={**old_entry,"generated_at":old_entry.get("generated_at") or old_base,
+                    "nav_as_of":previous.get("nav_as_of"),"state":"RETAINED_VERIFIED_SOURCE","verified_at":now}
+            elif reuse and key not in updated:
                 modules[key]={**old_entry,"generated_at":old_entry.get("generated_at") or old_base,
                     "nav_as_of":old_entry.get("nav_as_of") or previous.get("nav_as_of"),
                     "state":"RETAINED_SAME_BASE"}
