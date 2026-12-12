@@ -129,6 +129,96 @@ class AutomatedNavTests(unittest.TestCase):
         result,audit=recover_exact("X","台股",meta,expected,dates[0],chart=lambda *a,**kw:(p,split,"TWD"),official=lambda *a:candidate)
         self.assertEqual(audit["status"],"UNRECOVERED")
         self.assertNotIn(expected,result["price"].index)
+    def test_crypto_utc_provider_parsers(self):
+        from nav_crypto_recovery_v2410 import fetch_coinbase,fetch_kraken,utc_day,DAY
+        day=utc_day(pd.Timestamp("2026-07-17"));end=day+DAY
+        cbrows=[[day,95,110,100,105,2],[end,100,115,105,112,1]]
+        krrows=[[day,"100","110","95","105.1","102","2",10],
+                [end,"105","115","100","112","109","1",2]]
+        def cb(url,params):
+            self.assertTrue(url.startswith("https://api.exchange.coinbase.com/products/BTC-USD"))
+            if url.endswith("/candles"):
+                self.assertEqual(params["granularity"],86400)
+                return cbrows
+            return {"id":"BTC-USD","base_currency":"BTC","quote_currency":"USD"}
+        def kr(url,params):
+            self.assertEqual(params["pair"],"XBTUSD")
+            if url.endswith("AssetPairs"):
+                return {"error":[],"result":{"XXBTZUSD":{"altname":"XBTUSD","base":"XXBT","quote":"ZUSD"}}}
+            self.assertEqual(params["interval"],1440)
+            return {"error":[],"result":{"XXBTZUSD":krrows,"last":end}}
+        self.assertEqual(list(fetch_coinbase("BTC-USD",day,end,end+3600,request=cb)),[105.])
+        self.assertEqual(list(fetch_kraken("BTC-USD",day,end,end+3600,request=kr)),[105.1])
+        self.assertTrue(fetch_coinbase("BTC-USD",day,end,end-1,request=cb).empty)
+        # Kraken's final row is never a completed mark, even if its timestamp is old.
+        krrows.pop()
+        self.assertTrue(fetch_kraken("BTC-USD",day,end,end+3600,request=kr).empty)
+        with self.assertRaisesRegex(ValueError,"COINBASE_IDENTITY"):
+            fetch_coinbase("BTC-USD",day,end,end+3600,request=lambda *a:{"id":"BTC-USD","base_currency":"BTC","quote_currency":"USDT"})
+        with self.assertRaisesRegex(ValueError,"KRAKEN_IDENTITY"):
+            fetch_kraken("BTC-USD",day,end,end+3600,request=lambda *a:{"error":[],"result":{"XXBTZUSD":{"altname":"XBTUSD","base":"XXBT","quote":"USDT"}}})
+        cbrows[0][0]=day+1
+        with self.assertRaisesRegex(ValueError,"UTC_BUCKET_INVALID"):
+            fetch_coinbase("BTC-USD",day,end,end+3600,request=cb)
+    def test_crypto_recovery_policy_and_fail_closed(self):
+        from nav_crypto_recovery_v2410 import recover_crypto
+        from nav_capture_recovery_v246 import recover_exact
+        expected=pd.Timestamp("2026-07-17")
+        dates=pd.date_range("2026-07-03","2026-07-16")
+        p=pd.Series(100.,index=dates)
+        cb=pd.concat([p,pd.Series([105.],index=[expected])])
+        kr=cb*1.001
+        clock=lambda:pd.Timestamp("2026-07-18T03:00:00Z")
+        cbf=lambda *a:cb
+        krf=lambda *a:kr
+        proof,audit=recover_crypto("BTC-USD",p,expected,coinbase=cbf,kraken=krf,clock=clock)
+        self.assertEqual(audit["status"],"RECOVERED")
+        self.assertEqual(proof["coinbase_close"],105.)
+        self.assertEqual(proof["overlap_count"],14)
+        self.assertLess(proof["target_gap"],.005)
+        for symbol,primary,c,k,now,reason in [
+            ("BTC-USD",p,cb,kr*1.02,clock,"CROSS_VENUE_GAP"),
+            ("BTC-USD",p,cb*1.03,kr*1.03,clock,"REFERENCE_GAP"),
+            ("BTC-USD",p.iloc[-4:],cb,kr,clock,"OVERLAP_INSUFFICIENT"),
+            ("BTC-USD",p,cb.iloc[:-1],kr,clock,"EXACT_SESSION_MISSING"),
+            ("BTC-USD",p,cb,kr,lambda:pd.Timestamp("2026-07-17T23:59:59Z"),"UTC_DAY_INCOMPLETE"),
+            ("BTC-USDT",p,cb,kr,clock,"UNSUPPORTED_IDENTITY"),
+        ]:
+            proof,audit=recover_crypto(symbol,primary,expected,coinbase=lambda *a:c,kraken=lambda *a:k,clock=now)
+            self.assertIsNone(proof)
+            self.assertEqual(audit["reason"],reason)
+        meta={"price":p,"instrument_id":"BTC-USD","currency":"USD","source":"fixture","splits":[],"split_ratios":{},"foreign":True,"calendar":None}
+        result,audit=recover_exact("BTC-USD","加密貨幣",meta,expected,dates[0],chart=lambda *a,**kw:(p,{},"USD"),coinbase=cbf,kraken=krf,clock=clock)
+        self.assertEqual(audit["status"],"RECOVERED")
+        self.assertEqual(result["price"].loc[expected],105.)
+        self.assertNotIn(expected,meta["price"].index)
+        result,audit=recover_exact("BTC-USD","加密貨幣",meta,expected,dates[0],chart=lambda *a,**kw:(p,{},"USDT"),coinbase=cbf,kraken=krf,clock=clock)
+        self.assertEqual(audit["status"],"UNRECOVERED")
+        self.assertNotIn(expected,result["price"].index)
+    def test_crypto_recovery_full_nav_and_receipt_validation(self):
+        from nav_capture_recovery_v246 import recover_exact
+        expected=pd.Timestamp("2026-07-17")
+        dates=pd.date_range("2026-07-03","2026-07-16")
+        p=pd.Series(100.,index=dates)
+        cb=pd.concat([p,pd.Series([105.],index=[expected])])
+        kr=cb*1.001
+        now=datetime.fromisoformat("2026-07-18T10:15:00+08:00")
+        row=deepcopy(self.row)
+        row["ledger_data"][1].update(ticker="BTC-USD",category="加密貨幣",shares=.1)
+        meta={"price":p,"instrument_id":"BTC-USD","currency":"USD","source":"fixture","splits":[],"split_ratios":{},"foreign":True,"calendar":None,"bucket":"crypto"}
+        recovered,audit=recover_exact("BTC-USD","加密貨幣",meta,expected,dates[0],chart=lambda *a,**kw:(p,{},"USD"),coinbase=lambda *a:cb,kraken=lambda *a:kr,clock=lambda:pd.Timestamp(now))
+        market={"assets":{"BTC-USD":recovered},"fx":pd.Series([32.],index=[expected])}
+        record=make_snapshot(row,now,market)
+        _,tx,_=parse_inputs(row)
+        self.assertTrue(validate_snapshot(record,tx)["quote_dates_verified"])
+        self.assertEqual(record["assets"],836)
+        self.assertEqual(record["valuation"]["holdings"][0]["native_price"],105.)
+        broken=deepcopy(record)
+        broken["valuation"]["holdings"][0]["quote_recovery"]["kraken_close"]=150.
+        with self.assertRaisesRegex(ValueError,"Crypto target close conflict"):validate_snapshot(broken,tx)
+        broken=deepcopy(record)
+        del broken["valuation"]["holdings"][0]["quote_recovery"]
+        with self.assertRaisesRegex(ValueError,"Crypto recovery receipt missing"):validate_snapshot(broken,tx)
     def test_private_diagnostic_redaction(self):
         import capture_private_nav as nav
         from unittest.mock import Mock
