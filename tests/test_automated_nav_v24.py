@@ -62,6 +62,13 @@ class AutomatedNavTests(unittest.TestCase):
         self.assertIsNone(self.snapshot())
         self.row["history_data"][-1]={**legacy,"valuation":{"version":"v3"}}
         with self.assertRaisesRegex(CaptureBlocked,"UNSUPPORTED_EXISTING_NAV"):self.snapshot()
+    def test_public_failure_redacts_private_data(self):
+        import capture_private_nav as nav
+        issue=CoverageIssue("MISSING_SESSION_PRICE","PRIVATE_TICKER",pd.Timestamp("2026-07-10"),"private data")
+        self.assertEqual(nav.public_failure(issue),"MISSING_SESSION_PRICE")
+        self.assertEqual(nav.public_failure(CaptureBlocked("NEGATIVE_CASH")),"NEGATIVE_CASH")
+        with patch.object(nav,"CAPTURE_STAGE","MARKET_PROVIDER_ERROR"):
+            self.assertEqual(nav.public_failure(ValueError("secret token")),"MARKET_PROVIDER_ERROR")
     def test_missing_mark_not_imputed(self):
         self.market["assets"]["X"]["price"]=self.p.iloc[:1]
         with self.assertRaises(CoverageIssue):self.snapshot()
