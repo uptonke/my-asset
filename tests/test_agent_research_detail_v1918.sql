@@ -33,7 +33,7 @@ do $$ begin
  exception when check_violation then null;end;
 end $$;
 -- Expanded capacity is specific to research-only cash receipts, not legacy receipts.
-do $ declare original jsonb; expanded jsonb; begin
+do $cash_capacity$ declare original jsonb; expanded jsonb; begin
  select research_detail_v191 into original from public.agent_research_telemetry_v1861 where run_id='2';
  expanded:=jsonb_set(original,'{health,cash_reconciliation}',jsonb_build_object(
   'version','CRO_CASH_RECONCILIATION_V195','research_only',true,
@@ -50,7 +50,7 @@ do $ declare original jsonb; expanded jsonb; begin
   raise exception 'oversized cash receipt accepted';
  exception when check_violation then null;end;
  update public.agent_research_telemetry_v1861 set research_detail_v191=original where run_id='2';
-end $;
+end $cash_capacity$;
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 do $$ begin if (select count(*) from public.agent_research_telemetry_v1861)<>2 then raise exception 'owner cannot read';end if;end $$;
