@@ -87,6 +87,18 @@ def canonical(raw,anchor,audit):
             "detail_sha256":sha,"rows":rows,"lanes":lanes,"comparisons":comparisons,"nav_residuals":residuals,
             "research_only":True,"execution_permission":False,"ranking_permission":False}
 
+def matches_actual_governance(lanes,selection):
+    g=selection.get("statistical_governance")
+    if not isinstance(g,dict) or not isinstance(g.get("rows"),list):return False
+    actual=lanes["lanes"][0]
+    keys={"RET_DIETZ":"annualized_dietz_pct","EFF_VOL":"annualized_vol_pct","EFF_SHARPE":"sharpe"}
+    for r in g["rows"]:
+        k=keys.get(r["id"])
+        if k is not None:
+            x,y=actual[k],r["value"]
+            if not number(x) or not number(y) or not math.isclose(x,y,rel_tol=1e-5,abs_tol=.0051):return False
+    return True
+
 def build(row,nav,tx,dates,worker,payload,audit,detail,now):
     latest=dates[-1]; anchor=str(latest);rf=payload["rfPct"]
     recorded={str(k.date()):v for k,v in nav.items()}
