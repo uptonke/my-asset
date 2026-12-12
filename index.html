@@ -9685,6 +9685,19 @@
                                         </section>
                                     </template>
                                     <p v-else-if="autonomousTelemetry.dry.detail_status==='VERIFIED'" class="text-xs text-gray-400 mt-2">統計不確定性明細：{{ autonomousTelemetry.dry.health.stat_uncertainty_error ? '回執重播未通過' : '尚無可用模組（舊回執或來源不足）' }}；原研究資格不變。</p>
+                                    <section v-if="autonomousTelemetry.dry.health.decision_quality" id="agent-decision-quality-v198" class="rounded border border-white/10 p-3 mt-2">
+                                        <h5 class="text-sm font-semibold text-white">AI 決策品質比較 · AGENT 1.9.8</h5>
+                                        <div v-for="v in [autonomousTelemetry.dry.health.decision_quality]" :key="v.run_id">
+                                            <p class="text-xs text-gray-400 mt-1">僅比較證據選擇、統計資格及既有 Gemini 結構化輸出。RULE_V3 與新版 CRO 候選集合不同；Gemini 僅在同一原始輸入及已核對的既有推論回執下比較。不同選擇不代表投資決策優劣。</p>
+                                            <p class="text-xs mt-2">Gemini：{{ v.gemini.status }}<span v-if="v.gemini.model">／{{ v.gemini.model }}</span>｜版本 {{ v.commit.slice(0,12) }}｜試驗鍵 {{ v.trial_key.slice(0,12) }}</p>
+                                            <div class="overflow-x-auto mt-2"><table class="w-full text-xs text-left"><thead><tr><th>引擎</th><th>原生證據集合</th><th>選擇順序</th><th>合約</th><th>統計資格</th><th>政策／稽核重點數</th></tr></thead><tbody>
+                                            <tr v-for="r in v.scores" :key="r.engine" class="border-t border-white/10"><td class="p-1">{{ r.engine }}</td><td class="p-1">{{ r.scope }}</td><td class="p-1">{{ r.focus_ids.join(' → ') || '—' }}</td><td class="p-1">{{ r.contract_valid?'通過':'不符' }}</td><td class="p-1">{{ r.statistical_gate_pass?'未觸犯本項門檻':r.statistical_blocked_ids.join('、') }}</td><td class="p-1">{{ r.policy_focus_count }}</td></tr>
+                                            </tbody></table></div>
+                                            <p v-for="p in v.pairs" :key="p.left+p.right" class="text-xs mt-1">{{ p.left }}／{{ p.right }}：共同重點 {{ p.overlap }} 項｜{{ p.basis==='EXACT_LEGACY_INPUT'?'同一原始輸入':'不同原生候選集合，非公平勝負檢定' }}</p>
+                                            <p class="text-xs text-gray-400 mt-2">既有 Gemini 合約只有證據 ID 及有限草案，不產生自由文字數值或因果主張，因此數值／因果幻覺率不可估計。未量測投資績效或完整風險政策遵循率。試驗鍵不等於 DSR 有效試驗數。未授予排序或交易權限。</p>
+                                        </div>
+                                    </section>
+                                    <p v-else-if="autonomousTelemetry.dry.detail_status==='VERIFIED'" class="text-xs text-gray-400 mt-2">決策品質比較：{{ autonomousTelemetry.dry.health.decision_quality_error?'回執核對失敗':'尚無可用同源決策回執' }}。</p>
                                     <p v-if="autonomousTelemetry.dry.detail_status==='VERIFIED'" class="text-xs text-gray-300 mt-2">獨立明細已核對｜選擇契約可用候選 {{ autonomousTelemetry.dry.review_display.eligible_count }} 項｜Gemini 未啟用</p>
                                     <p v-else class="text-xs text-amber-300 mt-2">{{ autonomousTelemetry.dry.detail_status==='INVALID'?'獨立明細身分未核對':'舊版回執：尚未保存獨立明細' }}</p>
                                     <p class="text-xs text-gray-400 mt-2">共同重點 {{ autonomousTelemetry.dry.health.cro_review_preview.overlap }} 筆。重點差異不等於新版較準確；治理優先順序為預設研究規則。</p>
