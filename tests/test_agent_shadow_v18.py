@@ -511,4 +511,71 @@ class AutonomousGuardTests(unittest.TestCase):
         row["status"]="FAILED";row["reason"]="WORKER_TIMEOUT"
         self.assertEqual(build_guard(row,"workflow_run","2026-12-12")["status"],"WORKER_FAILED_OR_BLOCKED")
 
+class SystemSafetyAcceptanceV1912(unittest.TestCase):
+    """Offline negative cases; not a substitute for production RLS or event acceptance."""
+    def setUp(self):
+        from agent_evidence_autonomous_guard_v1910 import build_guard, auto_failure
+        self.build=build_guard
+        self.failure=auto_failure
+        self.week="2026-12-12"
+        self.row={"run_id":"12","run_attempt":1,"status":"PASS","reason":"SHADOW_DRY_RUN_PASS",
+                  "health":{"nav_date":self.week,"gate":"ELIGIBLE"},
+                  "research_detail_v191":{"health":{k:{} for k in ("nav_sample_audit","nav_research_lanes","cash_reconciliation","nav_remediation")}},
+                  **{k:{} for k in ("stat_uncertainty_v197","decision_quality_v198","prospective_v199")}}
+    def test_all_modules_required_and_permissions_never_promoted(self):
+        from copy import deepcopy
+        from agent_evidence_autonomous_guard_v1910 import DETAIL_MODULES, ROW_MODULES
+        for key in ("research_detail_v191",*DETAIL_MODULES.values(),*ROW_MODULES.values()):
+            with self.subTest(key=key):
+                r=deepcopy(self.row)
+                if key in DETAIL_MODULES.values(): del r["research_detail_v191"]["health"][key]
+                else: del r[key]
+                g=self.build(r,"workflow_run",self.week)
+                self.assertEqual(g["status"],"PARTIAL_RESEARCH_RECEIPT")
+                self.assertTrue(self.failure("workflow_run",g))
+                self.assertTrue(g["research_only"])
+                for permission in ("execution_permission","ranking_permission","ledger_write_permission","pit_permission","provider_permission","automatic_retry_permission"):
+                    self.assertIs(g[permission],False)
+    def test_stale_and_worker_failure_never_auto_pass(self):
+        from copy import deepcopy
+        for status,nav,gate,expected in (
+            ("PASS","2026-12-05","ELIGIBLE","STALE_OR_OUTSIDE_WINDOW"),
+            ("PASS",self.week,"BLOCKED","STALE_OR_OUTSIDE_WINDOW"),
+            ("FAILED",self.week,"ELIGIBLE","WORKER_FAILED_OR_BLOCKED"),
+            ("BLOCKED",self.week,"ELIGIBLE","WORKER_FAILED_OR_BLOCKED"),
+            ("SKIPPED",self.week,"ELIGIBLE","WORKER_SKIPPED_OR_WAITING")):
+            with self.subTest(status=status,nav=nav,gate=gate):
+                r=deepcopy(self.row)
+                r["status"]=status
+                r["health"]={"nav_date":nav,"gate":gate}
+                for trigger in ("workflow_run","schedule"):
+                    g=self.build(r,trigger,self.week)
+                    self.assertEqual(g["status"],expected)
+                    self.assertTrue(self.failure(trigger,g))
+    def test_claim_duplicate_and_unconfirmed_write(self):
+        from agent_evidence_autonomous_guard_v1910 import claim_slot
+        client=Mock()
+        table=client.table.return_value
+        read=table.select.return_value.eq.return_value.eq.return_value.limit.return_value.execute
+        write=table.insert.return_value.execute
+        ident={"run_id":"12","run_attempt":1}
+        read.return_value.data=[ident]
+        self.assertFalse(claim_slot(client,"owner",ident,"schedule",self.week))
+        table.insert.assert_not_called()
+        read.return_value.data=[]
+        write.return_value.data=[]
+        with self.assertRaisesRegex(RuntimeError,"AUTO_CLAIM_UNCONFIRMED"):
+            claim_slot(client,"owner",ident,"schedule",self.week)
+        read.return_value.data=[ident,ident]
+        with self.assertRaisesRegex(RuntimeError,"AUTO_CLAIM_READ"):
+            claim_slot(client,"owner",ident,"schedule",self.week)
+    def test_claim_read_failure_does_not_insert(self):
+        from agent_evidence_autonomous_guard_v1910 import claim_slot
+        client=Mock()
+        table=client.table.return_value
+        table.select.return_value.eq.return_value.eq.return_value.limit.return_value.execute.side_effect=RuntimeError("offline")
+        with self.assertRaisesRegex(RuntimeError,"offline"):
+            claim_slot(client,"owner",{"run_id":"12","run_attempt":1},"workflow_run",self.week)
+        table.insert.assert_not_called()
+
 if __name__=="__main__":unittest.main()
