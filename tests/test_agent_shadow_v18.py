@@ -152,4 +152,65 @@ class NavSampleAuditTests(unittest.TestCase):
         raw.update(risk_weeks=1,psr_weeks=None,alpha_weeks=None)
         self.assertEqual(canonical(raw,str(end),1)["first_break"],rows[2])
 
+class NavResearchLaneTests(unittest.TestCase):
+    def test_separate_lanes_cash_flows_and_matched_weeks(self):
+        from datetime import timedelta
+        from agent_evidence_nav_lanes_v194 import build, canonical, metrics, dietz, matches_actual_governance, RECON_BASIS
+        from agent_evidence_nav_audit_v193 import OK, VERSION as AUDIT_VERSION, canonical as audit_canonical
+        end=date(2026,1,10); first=end-timedelta(weeks=6)
+        days=[end-timedelta(weeks=i) for i in range(53)]
+        recorded={str(d):1000+2*(d-first).days for d in [days[i] for i in (0,1,2,3,5,6)]}
+        nav={datetime.fromisoformat(k):v for k,v in recorded.items()}
+        tx_day=end-timedelta(days=3)
+        tx=[{"date":datetime.combine(tx_day,datetime.min.time()),"type":"deposit","flow":20}]
+        codes=[OK if i<3 else "ANCHOR_CAPTURE_MISSING_OR_UNSUPPORTED" if i in (3,5,6) else "NAV_MISSING" for i in range(53)]
+        audit=audit_canonical({"version":AUDIT_VERSION,"nav_date":str(end),"anchors":[[str(d),c] for d,c in zip(days,codes)],"risk_weeks":2,"psr_weeks":None,"alpha_weeks":None},str(end),2)
+        rf=1.5
+        # Most recent return weights a deposit 3/7; previous week has no flows.
+        a,b,c=[recorded[str(d)] for d in days[:3]]
+        returns=[(a-b-20)/(b+20*3/7),(b-c)/c]
+        self.assertAlmostEqual(dietz(b,a,[(4,20)]),returns[0])
+        m=metrics(returns,rf)
+        worker={"weekly":{"eligible":2,"vol":m["annualized_vol_pct"],"sharpe":m["sharpe"]},
+                "return_diagnostics":{"annualized_dietz_pct":m["annualized_dietz_pct"]}}
+        parent={"nav_as_of":str(end),"financial_econometrics":{"version":"fixture","detail_sha256":"a"*64}}
+        row={"performance_attribution":parent}
+        now=datetime(2026,1,11,tzinfo=timezone.utc)
+        args=(row,nav,tx,list(reversed(days[:3])),worker,{"rfPct":rf},audit)
+        unavailable=build(*args,None,now)
+        self.assertEqual([x["weeks"] for x in unavailable["lanes"]],[2,3,0])
+        self.assertEqual([x["valid_intervals"] for x in unavailable["lanes"]],[2,4,0])
+        self.assertEqual(unavailable["comparisons"][0]["matched_weeks"],2)
+        self.assertEqual(unavailable["comparisons"][0]["max_abs_diff_pp"],0)
+        self.assertIsNone(unavailable["lanes"][2]["sharpe"])
+        self.assertFalse(unavailable["ranking_permission"])
+        self.assertEqual(canonical(unavailable,str(end),audit),unavailable)
+        self.assertTrue(matches_actual_governance(unavailable,{"statistical_governance":{"rows":[{"id":"EFF_SHARPE","value":m["sharpe"]}]}}))
+        self.assertFalse(matches_actual_governance(unavailable,{"statistical_governance":{"rows":[{"id":"EFF_SHARPE","value":99}]}}))
+        daily=[]
+        for i in range(43):
+            d=first+timedelta(days=i); cash=20 if d>=tx_day else 0; v=1000+1.8*i
+            daily.append({"date":str(d),"recorded_nav_twd":recorded.get(str(d)),"reconstructed_nav_twd":v,
+                          "marked_assets_twd":v-cash,"implied_cash_twd":cash,"ledger_cashflow_cumulative_twd":cash,
+                          "external_flow_twd":20 if d==tx_day else 0,"reason":None,"missing":[]})
+        detail={"version":"fixture","status":"RESEARCH_ONLY","research_only":True,"execution_permission":False,
+                "panel":{"nav_as_of":str(end),"observed_at":"2026-01-10T13:00:00Z"},
+                "daily_nav_reconstruction":{"version":"1.0.11","basis":RECON_BASIS,"research_only":True,
+                    "execution_permission":False,"historical_pit_training_rows":0,"opening_cash_independently_verified":False,
+                    "opening_cash_offset_twd":0,"anchor_date":str(first),"rows":daily}}
+        result=build(*args,detail,now)
+        self.assertEqual(result["reconstruction_source"],"VERIFIED_ECON_DETAIL")
+        self.assertEqual([x["weeks"] for x in result["lanes"]],[2,3,6])
+        self.assertEqual(result["comparisons"][2]["matched_weeks"],4)
+        self.assertGreater(result["nav_residuals"]["max_abs_nav_diff_pct"],0)
+        self.assertEqual(canonical(result,str(end),audit),result)
+        self.assertIsNone(canonical({**result,"ranking_permission":True,"rows":[]},str(end),audit))
+        daily[-3]["ledger_cashflow_cumulative_twd"]=999
+        broken=build(*args,detail,now)
+        self.assertIsNone(broken["rows"][0][3])
+        self.assertEqual(broken["rows"][0][4],"IDENTITY_OR_FLOW_MISMATCH")
+        self.assertEqual(broken["lanes"][1],result["lanes"][1])
+        self.assertEqual(broken["lanes"][2]["weeks"],0)
+        self.assertGreater(broken["lanes"][2]["valid_intervals"],0)
+
 if __name__=="__main__":unittest.main()

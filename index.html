@@ -9552,6 +9552,33 @@
                                         </section>
                                     </template>
                                     <p v-else-if="autonomousTelemetry.dry.health.nav_sample_audit_error" class="text-xs text-amber-300 mt-2">NAV 樣本稽核未通過核對；原研究資格不變。</p>
+                                    <template v-if="autonomousTelemetry.dry.detail_status==='VERIFIED' && autonomousTelemetry.dry.health.nav_research_lanes">
+                                        <section v-for="v in [autonomousTelemetry.dry.health.nav_research_lanes]" :key="v.nav_date" id="agent-nav-research-lanes-v194" class="rounded border border-white/10 p-3 mt-2">
+                                            <h5 class="text-sm font-semibold text-white">歷史 NAV 三軌研究 · AGENT 1.9.4</h5>
+                                            <p class="text-xs text-gray-400 mt-1">同一週六日期格、同一帳本外部現金流與 Modified Dietz 公式；各軌獨立。統計量使用各自截至 {{ v.nav_date }} 的最新連續有效區間，禁止跨缺口串接。年化無風險利率 {{ v.rf_pct }}%。</p>
+                                            <p class="text-xs mt-2">重建來源：{{ v.reconstruction_source==='VERIFIED_ECON_DETAIL'?'已核對 ECON 私人報告來源；非 PIT 核證':'不可用／來源未通過核對' }}。重建使用當前版本的歷史價格與匯率、一次性推定期初現金，並非當時實際保存的估值。</p>
+                                            <div class="overflow-x-auto mt-2"><table class="w-full text-xs text-left"><thead><tr><th>樣本基礎</th><th>連續／有效週</th><th>區間</th><th>連結 Dietz</th><th>年化 Dietz</th><th>年化波動率</th><th>Sharpe</th><th>資格</th></tr></thead><tbody>
+                                                <tr v-for="l in v.lanes" :key="l.basis" class="border-t border-white/10">
+                                                    <td class="p-1">{{ ({CERTIFIED_ACTUAL:'核證實際 NAV',RECORDED_HISTORICAL:'歷史記錄 NAV',RECONSTRUCTED_HISTORICAL:'歷史重建 NAV'})[l.basis] }}</td>
+                                                    <td class="p-1 whitespace-nowrap">{{ l.weeks }} / {{ l.valid_intervals }}</td>
+                                                    <td class="p-1 whitespace-nowrap">{{ l.start ?? '—' }} ～ {{ l.end ?? '—' }}</td>
+                                                    <td v-for="key in ['linked_dietz_pct','annualized_dietz_pct','annualized_vol_pct','sharpe']" :key="key" class="p-1 tabular-nums whitespace-nowrap">{{ l[key]===null?'—':l[key].toFixed(2)+(key==='sharpe'?'':'%') }}</td>
+                                                    <td class="p-1 text-amber-300">{{ l.basis==='CERTIFIED_ACTUAL'?'依原統計資格治理':'僅診斷；禁止排序' }}</td>
+                                                </tr>
+                                            </tbody></table></div>
+                                            <p class="text-xs text-gray-400 mt-2">短窗年化僅為診斷；不足 26／52 週仍依既有門檻排除。歷史兩軌無論樣本數均不取得正式資格。</p>
+                                            <h6 class="text-xs font-semibold mt-3">同週配對偏差（右軌減左軌）</h6>
+                                            <p class="text-xs text-gray-400">配對可以不連續，只計算同週報酬差，不連結或年化。</p>
+                                            <div class="overflow-x-auto mt-1"><table class="w-full text-xs text-left"><thead><tr><th>比較</th><th>配對週數</th><th>平均差 pp</th><th>平均絕對差 pp</th><th>最大絕對差 pp</th></tr></thead><tbody>
+                                                <tr v-for="c in v.comparisons" :key="c.left+c.right" class="border-t border-white/10"><td class="p-1">{{ ({CERTIFIED_ACTUAL:'核證',RECORDED_HISTORICAL:'記錄',RECONSTRUCTED_HISTORICAL:'重建'})[c.left] }} → {{ ({CERTIFIED_ACTUAL:'核證',RECORDED_HISTORICAL:'記錄',RECONSTRUCTED_HISTORICAL:'重建'})[c.right] }}</td><td class="p-1">{{ c.matched_weeks }}</td><td v-for="key in ['mean_diff_pp','mean_abs_diff_pp','max_abs_diff_pp']" :key="key" class="p-1 tabular-nums">{{ c[key]===null?'—':c[key].toFixed(3) }}</td></tr>
+                                            </tbody></table></div>
+                                            <p class="text-xs mt-2">重建與記錄 NAV 端點差：{{ v.nav_residuals.matched_endpoints }} 筆｜平均絕對差 {{ v.nav_residuals.mean_abs_nav_diff_pct===null?'—':v.nav_residuals.mean_abs_nav_diff_pct.toFixed(2)+'%' }}｜最大絕對差 {{ v.nav_residuals.max_abs_nav_diff_pct===null?'—':v.nav_residuals.max_abs_nav_diff_pct.toFixed(2)+'%' }}。包含推定現金錨點（若在此週六格）；非獨立驗證。</p>
+                                            <details class="mt-2"><summary class="text-xs cursor-pointer">逐週報酬與重建排除原因</summary><div class="overflow-x-auto max-h-72 overflow-y-auto mt-2"><table class="w-full text-xs text-left"><thead><tr><th>週末 NAV</th><th>核證</th><th>記錄</th><th>重建</th><th>重建狀態</th><th>端點差</th></tr></thead><tbody>
+                                                <tr v-for="r in v.rows" :key="r[0]" class="border-t border-white/10"><td class="p-1 whitespace-nowrap">{{ r[0] }}</td><td v-for="k in [1,2,3]" :key="k" class="p-1 tabular-nums">{{ r[k]===null?'—':(100*r[k]).toFixed(3)+'%' }}</td><td class="p-1">{{ ({OK:'研究可用',SOURCE_UNAVAILABLE:'來源不可用',DAILY_GAP:'每日估值缺口',NEGATIVE_IMPLIED_CASH:'推定現金為負',INCOMPLETE_MARKS:'價格／匯率／持倉不完整',NO_VALID_RECORDED_ANCHOR:'無可用期初錨點',NONPOSITIVE_NAV:'NAV 非正',IDENTITY_OR_FLOW_MISMATCH:'估值或現金流不符',DIETZ_INVALID:'Dietz 無效'})[r[4]] }}</td><td class="p-1">{{ r[5]===null?'—':r[5].toFixed(2)+'%' }}</td></tr>
+                                            </tbody></table></div></details>
+                                        </section>
+                                    </template>
+                                    <p v-else-if="autonomousTelemetry.dry.health.nav_research_lanes_error" class="text-xs text-amber-300 mt-2">歷史 NAV 三軌研究未通過核對；原核證樣本及研究排序不變。</p>
                                     <p v-if="autonomousTelemetry.dry.detail_status==='VERIFIED'" class="text-xs text-gray-300 mt-2">獨立明細已核對｜選擇契約可用候選 {{ autonomousTelemetry.dry.review_display.eligible_count }} 項｜Gemini 未啟用</p>
                                     <p v-else class="text-xs text-amber-300 mt-2">{{ autonomousTelemetry.dry.detail_status==='INVALID'?'獨立明細身分未核對':'舊版回執：尚未保存獨立明細' }}</p>
                                     <p class="text-xs text-gray-400 mt-2">共同重點 {{ autonomousTelemetry.dry.health.cro_review_preview.overlap }} 筆。重點差異不等於新版較準確；治理優先順序為預設研究規則。</p>
