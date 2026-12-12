@@ -18,6 +18,7 @@ const hasNavPolish=fs.readFileSync(path.join(root,'index.html'),'utf8').includes
 const hasNavCloseout=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('UI v4.7.9.8</span>');
 const origin='http://localhost:4173';
 const hasDetail=fs.existsSync(path.join(root,'assets/js/agent-cro-selection-v191.mjs'));
+const hasStatGovernance=fs.existsSync(path.join(root,'assets/js/agent-statistical-governance-v192.mjs'));
 const fixtureHealth={nav_date:'2026-01-10',verified_weeks:1,gate:'ELIGIBLE',coverage:{RETURN:'PARTIAL_CERTIFIED_WINDOW'},
  cross_module_preview:Object.fromEntries(['PORT','HOLD','MON','LEDG','PERF','ATTR','RISK','RCTL','MKT','ECON','OPT','AGENT','ALOC','AUDT'].map(m=>[m,{registered:1,candidates:1,blocked:0,unavailable:0,status:'CANDIDATE_ONLY'}])),
  cro_review_preview:{version:'CRO_REVIEW_V191',legacy_count:1,matched_count:1,mismatch_count:0,review_count:1,focus_count:1,overlap:0,legacy_focus:['RET_MWR'],review_focus:['ALOC_BAND_BREACH_COUNT']}};
@@ -26,6 +27,20 @@ const fixtureReceipt={mode:'DRY_RUN',lane:'SHADOW',run_id:'1',run_attempt:1,fini
  selection:{contract:'CRO_REVIEW_SELECTION_V191',provider_permission:false,execution_permission:false,eligible_count:2,
  legacy_details:[{id:'RET_MWR',value:2,unit:'%',basis:'CERTIFIED_CONTIGUOUS_NAV_PANEL',quality:'RECOMPUTED_RESEARCH',sample_weeks:1}],
  review_details:[{id:'ALOC_BAND_BREACH_COUNT',value:3,unit:'',basis:'CAPTURED_POLICY_SCREEN',quality:'REPORT_BOUND_RESEARCH',sample_weeks:null}]}}};
+// Preserve the historical receipt fixture for base-version acceptance.
+if(hasStatGovernance){
+ const diagnostic=(id,value,unit,n,reason)=>({id,value,unit,sample_count:n,minimum:52,status:'DIAGNOSTIC_ONLY',
+  reason,annualized:true,uncertainty:'INSUFFICIENT_OR_UNVERIFIED'});
+ fixtureReceipt.research_detail_v191.selection.eligible_count=1;
+ fixtureReceipt.research_detail_v191.selection.statistical_governance={
+  version:'CRO_STATISTICAL_GOVERNANCE_V192',
+  rows:[diagnostic('RET_MWR',2,'%',1,'SHORT_ANNUALIZATION'),
+   diagnostic('RET_DIETZ',30,'%',2,'SHORT_ANNUALIZATION'),
+   diagnostic('EFF_SHARPE',-3,'',2,'INSUFFICIENT_SAMPLE')],
+  legacy_focus_eligible:[],prior_review_focus:['ALOC_BAND_BREACH_COUNT','RET_MWR'],
+  governed_review_focus:['ALOC_BAND_BREACH_COUNT']
+ };
+}
 const report={version:'v1.0',financial_econometrics:{version:'1.6.10',storage:'SPLIT_V1',report_id:'synthetic-econ',status:'RESEARCH_ONLY'},nav_as_of:'2026-01-10',generated_at:'2026-01-10T12:30:00Z',
  pnl:{'1W':{status:'RESEARCH_ONLY',start:'2026-01-03',end:'2026-01-10',dietz_return_pct:2.5,actual_pnl_twd:250,external_flow_twd:0,unexplained_twd:0,rows:[]},'1M':{status:'RESEARCH_ONLY',dietz_return_pct:-1.25,actual_pnl_twd:-125,rows:[]}},
  portfolio_policy_monitoring:{status:'DEVIATION_REVIEW',exposure_status:'CAPTURED_RESEARCH_ONLY',active_policy:{version_id:'synthetic-only'},rows:[{bucket:'cash',actual_pct:10,target_pct:5,risk_share_pct:-2,min_pct:0,max_pct:5,deviation_pp:5,band_status:'ABOVE_MAX',risk_minus_capital_pp:-12}]},
@@ -109,15 +124,51 @@ try{
   if(hasDetail){
    const anchor='2026-01-10',now='2026-01-11T00:00:00Z',id='ALOC_BAND_BREACH_COUNT';
    const input={anchor,now,registry:{[id]:{id,value:3,unit:''}},provenance:{[id]:{as_of:anchor,generated_at:'2026-01-10T12:00:00Z',source_version:'POLICY_MONITOR_V44',source_sha256:'b'.repeat(64)}},legacy:{rows:[],rule_focus_ids:[]}};
-   const worker=spawnSync(process.execPath,[path.join(root,'scripts/agent_evidence_worker_v190.mjs')],{input:JSON.stringify(input),encoding:'utf8'});
-   assert.equal(worker.status,0,worker.stderr);
-   const result=await page.evaluate(async input=>{
-    const evidence=await import('/assets/js/agent-evidence-v190.mjs'),review=await import('/assets/js/agent-cro-review-v191.mjs'),selection=await import('/assets/js/agent-cro-selection-v191.mjs');
-    const pv=evidence.buildEvidencePreview(input.registry,input.provenance,{anchor:input.anchor,now:input.now});
-    const cr=review.reviewComparison(pv,input.legacy),s=selection.buildSelectionPreview(pv,input.legacy,cr);
-    return {contract:s.contract,provider_permission:s.provider_permission,execution_permission:s.execution_permission,eligible_count:s.rows.length,legacy_details:s.legacy_details,review_details:s.review_details};
-   },input);
-   assert.deepEqual(result,JSON.parse(worker.stdout).cro_selection,'CRO selection browser/worker parity');
+   const cases=[{input}];
+   if(hasStatGovernance){
+    // Separate cases avoid shared performance-family dedup masking eligibility.
+    for(const [metric,value,unit,group,reason] of [
+     ['EFF_SHARPE',-3,'','EFFICIENCY','INSUFFICIENT_SAMPLE'],
+     ['RET_DIETZ',30,'%','RETURN','SHORT_ANNUALIZATION']
+    ])for(const n of [2,52]){
+     const source={as_of:anchor,generated_at:'2026-01-10T12:00:00Z',source_version:'CRO_SERVER_V183_RECOMPUTED',source_sha256:'a'.repeat(64),
+      sample_start:new Date(Date.parse(anchor)-n*7*86400000).toISOString().slice(0,10),sample_end:anchor,sample_weeks:n,statistical_n:n};
+     cases.push({metric,n,reason,input:{...input,registry:{...input.registry,[metric]:{id:metric,value,unit}},
+      provenance:{...input.provenance,[metric]:source},legacy:{rows:[[metric,group,metric,value,unit]],rule_focus_ids:[metric]}}});
+    }
+   }
+   for(const test of cases){
+    const worker=spawnSync(process.execPath,[path.join(root,'scripts/agent_evidence_worker_v190.mjs')],{input:JSON.stringify(test.input),encoding:'utf8'});
+    assert.equal(worker.status,0,worker.stderr);
+    const result=await page.evaluate(async input=>{
+     const evidence=await import('/assets/js/agent-evidence-v190.mjs'),review=await import('/assets/js/agent-cro-review-v191.mjs'),selection=await import('/assets/js/agent-cro-selection-v191.mjs');
+     const pv=evidence.buildEvidencePreview(input.registry,input.provenance,{anchor:input.anchor,now:input.now});
+     const cr=review.reviewComparison(pv,input.legacy),s=selection.buildSelectionPreview(pv,input.legacy,cr);
+     return {contract:s.contract,provider_permission:s.provider_permission,execution_permission:s.execution_permission,eligible_count:s.rows.length,
+      ...(Object.hasOwn(s,'statistical_governance')?{statistical_governance:s.statistical_governance}:{}),
+      legacy_details:s.legacy_details,review_details:s.review_details};
+    },test.input);
+    assert.deepEqual(result,JSON.parse(worker.stdout).cro_selection,'CRO selection browser/worker parity');
+    assert.equal(result.provider_permission,false);
+    assert.equal(result.execution_permission,false);
+    if(hasStatGovernance){
+     const g=result.statistical_governance;
+     assert.equal(g?.version,'CRO_STATISTICAL_GOVERNANCE_V192');
+     if(test.metric){
+      const row=g.rows.find(r=>r.id===test.metric),eligible=test.n===52;
+      assert.equal(row?.sample_count,test.n);
+      assert.equal(row.minimum,52);
+      assert.equal(row.status,eligible?'ELIGIBLE_RESEARCH':'DIAGNOSTIC_ONLY');
+      assert.equal(row.reason,eligible?'MINIMUM_MET':test.reason);
+      assert.ok(g.prior_review_focus.includes(test.metric),'legacy challenger must contain test metric before gate');
+      assert.equal(g.governed_review_focus.includes(test.metric),eligible);
+      assert.equal(g.legacy_focus_eligible.includes(test.metric),eligible);
+      assert.equal(result.review_details.some(r=>r.id===test.metric),eligible);
+      assert.equal(result.eligible_count,eligible?2:1);
+      assert.ok(result.legacy_details.some(r=>r.id===test.metric),'original RULE_V3 remains intact');
+     }else assert.deepEqual(g.rows,[]);
+    }else assert.equal(Object.hasOwn(result,'statistical_governance'),false);
+   }
   }
   await page.locator('#terminal-fx').waitFor({state:'visible'});
   await page.getByText('系統初始化中（Supabase 同步中）...',{exact:true}).waitFor({state:'hidden'});
@@ -300,6 +351,20 @@ try{
     await panel.getByText('配置區間偏離數：3',{exact:true}).waitFor({state:'visible'});
     assert.match(await panel.innerText(),/獨立明細已核對/);
     assert.match(await panel.innerText(),/Gemini 未啟用/);
+    if(hasStatGovernance){
+     const governance=panel.locator('#agent-statistical-governance-v192');
+     await governance.waitFor({state:'visible'});
+     assert.match(await panel.innerText(),/CRO 1\.9\.2/);
+     const sharpe=governance.locator('tr').filter({hasText:'歷史 Sharpe'});
+     const dietz=governance.locator('tr').filter({hasText:'年化 Modified Dietz 報酬'});
+     assert.match(await sharpe.innerText(),/2\s*\/\s*52\s*週/);
+     assert.match(await sharpe.innerText(),/樣本不足，僅診斷/);
+     assert.match(await dietz.innerText(),/2\s*\/\s*52\s*週/);
+     assert.match(await dietz.innerText(),/短期年化，不得排序/);
+     assert.match(await governance.innerText(),/最低樣本數是研究政策，不是統計顯著性/);
+     assert.match(await governance.innerText(),/新排序：ALOC_BAND_BREACH_COUNT/);
+     assert.match(await panel.innerText(),/可用候選 1 項/);
+    }
     await agent.locator('[data-agent-section="counterfactual"]').click();
    }
    const draft=agent.locator('#agent-counterfactual textarea');

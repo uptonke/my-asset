@@ -9494,12 +9494,12 @@
                                 </div>
                             </div>
                             <div id="agent-cro-review-v191" class="rounded-lg border border-white/10 p-3 mt-2">
-                                <h5 class="text-sm font-semibold text-white">CRO 1.9.1｜新舊研究排序預檢</h5>
+                                <h5 class="text-sm font-semibold text-white">{{ autonomousTelemetry.dry.review_display?.statistical_governance ? 'CRO 1.9.2｜統計資格與新舊研究排序預檢' : 'CRO 1.9.1｜新舊研究排序預檢' }}</h5>
                                 <p class="text-xs text-gray-400 mt-1">固定規則比較，非 Gemini 推論；不改動正式 CRO 排序或政策。</p>
                                 <template v-if="autonomousTelemetry.dry.health.cro_review_preview && !autonomousTelemetry.dry.health.cro_review_preview_error">
                                     <p class="text-xs mt-2">舊版合格 {{ autonomousTelemetry.dry.health.cro_review_preview.legacy_count }}｜共用引擎完全相符 {{ autonomousTelemetry.dry.health.cro_review_preview.matched_count }}｜數值不符 {{ autonomousTelemetry.dry.health.cro_review_preview.mismatch_count }}｜新增審查／背景 {{ autonomousTelemetry.dry.health.cro_review_preview.review_count }}</p>
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2">
-                                        <div v-for="group in [{label:'原 RULE_V3 重點',rows:autonomousTelemetry.dry.review_display?.legacy||[]},{label:'1.9.1 研究審查重點',rows:autonomousTelemetry.dry.review_display?.review||[]}]" :key="group.label" class="agent-kpi">
+                                        <div v-for="group in [{label:'原 RULE_V3 重點',rows:autonomousTelemetry.dry.review_display?.legacy||[]},{label:autonomousTelemetry.dry.review_display?.statistical_governance?'1.9.2 合格研究審查重點':'1.9.1 研究審查重點',rows:autonomousTelemetry.dry.review_display?.review||[]}]" :key="group.label" class="agent-kpi">
                                             <span>{{ group.label }}</span>
                                             <p v-if="!group.rows.length" class="text-xs text-gray-400">無</p>
                                             <div v-for="r in group.rows" :key="r.id" class="border-t border-white/10 pt-2 mt-2">
@@ -9510,6 +9510,21 @@
                                             </div>
                                         </div>
                                     </div>
+                                    <template v-if="autonomousTelemetry.dry.review_display?.statistical_governance">
+                                        <div id="agent-statistical-governance-v192" class="rounded border border-white/10 p-3 mt-2">
+                                            <h5 class="text-sm font-semibold text-white">統計資格治理 · AGENT 1.9.2</h5>
+                                            <p class="text-xs text-gray-400 mt-1">最低樣本數是研究政策，不是統計顯著性。原始數值保留；樣本不足、未核證或未治理的統計量不得加入新版研究排序。未估計信賴區間，不宣稱投資能力。</p>
+                                            <p class="text-xs mt-2">舊挑戰者重點：{{ autonomousTelemetry.dry.review_display.statistical_governance.prior_review_focus.join(' → ') || '無' }}｜新排序：{{ autonomousTelemetry.dry.review_display.statistical_governance.governed_review_focus.join(' → ') || '無' }}</p>
+                                            <div class="overflow-x-auto mt-2"><table class="w-full text-xs text-left"><thead><tr><th>指標</th><th>原始值（診斷）</th><th>樣本／最低門檻</th><th>研究資格</th></tr></thead><tbody>
+                                                <tr v-for="s in autonomousTelemetry.dry.review_display.statistical_governance.rows" :key="s.id" class="border-t border-white/10">
+                                                    <td class="p-1">{{ s.label }}</td><td class="p-1 tabular-nums">{{ Number(s.value.toPrecision(6)).toLocaleString('zh-TW') }} {{ s.unit }}</td>
+                                                    <td class="p-1">{{ s.sample_count ?? '未核證' }} / {{ s.minimum ?? '未制定' }}<template v-if="s.minimum!==null"> 週</template></td>
+                                                    <td class="p-1" :class="s.status==='ELIGIBLE_RESEARCH'?'text-gray-200':'text-amber-300'">{{ ({MINIMUM_MET:'研究門檻達成；不代表顯著',INSUFFICIENT_SAMPLE:'樣本不足，僅診斷',SHORT_ANNUALIZATION:'短期年化，不得排序',SAMPLE_COUNT_UNVERIFIED:'樣本未核證，僅診斷',SAMPLE_BASIS_NOT_GOVERNED:'樣本基礎未治理，僅診斷'})[s.reason] }}</td>
+                                                </tr>
+                                            </tbody></table></div>
+                                            <p class="text-xs text-gray-400 mt-2">舊 RULE_V3 仍按原結果展示；正式 CRO 與 Gemini 路徑未改動。</p>
+                                        </div>
+                                    </template>
                                     <p v-if="autonomousTelemetry.dry.detail_status==='VERIFIED'" class="text-xs text-gray-300 mt-2">獨立明細已核對｜選擇契約可用候選 {{ autonomousTelemetry.dry.review_display.eligible_count }} 項｜Gemini 未啟用</p>
                                     <p v-else class="text-xs text-amber-300 mt-2">{{ autonomousTelemetry.dry.detail_status==='INVALID'?'獨立明細身分未核對':'舊版回執：尚未保存獨立明細' }}</p>
                                     <p class="text-xs text-gray-400 mt-2">共同重點 {{ autonomousTelemetry.dry.health.cro_review_preview.overlap }} 筆。重點差異不等於新版較準確；治理優先順序為預設研究規則。</p>

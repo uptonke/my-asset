@@ -1,6 +1,7 @@
 // Versioned offline provider contract. No provider route, key, prompt from a user,
 // financial conclusion, trade authority or new Gemini call is exposed here.
 import {VERSION as REVIEW_VERSION,REVIEW} from './agent-cro-review-v191.mjs';
+import {statisticallyEligible,validateGovernance,STAT_RULES} from './agent-statistical-governance-v192.mjs';
 export const CONTRACT='CRO_REVIEW_SELECTION_V191';
 const labels=Object.freeze({
  RET_DIETZ:'年化 Modified Dietz 報酬',RET_MWR:'年化 MWR／XIRR',SPY_ADJ_ALPHA:'SPY 含息代理 Jensen Alpha',TW50_ADJ_ALPHA:'0050 含息代理 Jensen Alpha',
@@ -30,9 +31,10 @@ export function buildSelectionPreview(preview,legacy,comparison){
   if(!Object.hasOwn(labels,id)||r?.status!=='CANDIDATE_ONLY'||!finite(r.value)||!r.source||!r.quality)throw Error('SELECTION_FACT');
   return {id,label:label(id),group,lane,priority,family:r.dependency_family,value:r.value,unit:r.unit,basis:r.basis,quality:r.quality,sample_weeks:r.source.sample_weeks??null};
  };
- const rows=comparison.review.filter(x=>x.priority>0).map(x=>row(x.id,x.group,x.lane,x.priority));
+ if(!validateGovernance(comparison.statistical_governance,comparison))throw Error('STATISTICAL_GOVERNANCE');
+ const rows=comparison.review.filter(x=>x.priority>0&&statisticallyEligible(map.get(x.id))).map(x=>row(x.id,x.group,x.lane,x.priority));
  comparison.legacy_focus.forEach((id,i)=>{
-  if(matching(id)&&!rows.some(r=>r.id===id))rows.push(row(id,'LEGACY_'+old.get(id)[1],'LEGACY_MATCH',50-i));
+  if(matching(id)&&statisticallyEligible(map.get(id))&&!rows.some(r=>r.id===id))rows.push(row(id,'LEGACY_'+old.get(id)[1],'LEGACY_MATCH',50-i));
  });
  rows.sort((a,b)=>b.priority-a.priority||(a.id<b.id?-1:a.id>b.id?1:0));
  const focus=[],groups=new Set(),families=new Set();
@@ -50,7 +52,7 @@ export function buildSelectionPreview(preview,legacy,comparison){
   if(o&&finite(o[3]))return {id,value:o[3],unit:o[4],basis:'LEGACY_ONLY',quality:'LEGACY_ONLY',sample_weeks:null};
   throw Error('DETAIL_FACT');
  });
- return {contract:CONTRACT,provider_permission:false,execution_permission:false,rows,rule_focus:focus,schema,legacy_details:details(comparison.legacy_focus),review_details:details(focus)};
+ return {contract:CONTRACT,provider_permission:false,execution_permission:false,rows,rule_focus:focus,schema,statistical_governance:comparison.statistical_governance,legacy_details:details(comparison.legacy_focus),review_details:details(focus)};
 }
 export function validateSelection(text,selection){
  if(!selection?.schema||selection.provider_permission!==false||selection.execution_permission!==false)return null;
@@ -87,7 +89,7 @@ export function decorateReceipt(record){
     d.selection?.contract===CONTRACT&&d.selection.provider_permission===false&&d.selection.execution_permission===false){
   const review=base.cro_review_preview,s=d.selection;
   const valid=(rows,ids)=>Array.isArray(rows)&&Array.isArray(ids)&&rows.length===ids.length&&rows.length<=3&&rows.every((r,i)=>r?.id===ids[i]&&Object.hasOwn(labels,r.id)&&finite(r.value)&&['','%','pp','TWD'].includes(r.unit)&&Object.hasOwn(basisLabels,r.basis)&&Object.hasOwn(qualityLabels,r.quality)&&(r.sample_weeks===null||Number.isSafeInteger(r.sample_weeks)&&r.sample_weeks>0));
-  if(review&&valid(s.legacy_details,review.legacy_focus)&&valid(s.review_details,review.review_focus)&&Number.isSafeInteger(s.eligible_count)&&s.eligible_count>=review.focus_count&&s.eligible_count<=62){
+  if(review&&(s.statistical_governance==null||validateGovernance(s.statistical_governance,review))&&valid(s.legacy_details,review.legacy_focus)&&valid(s.review_details,review.review_focus)&&Number.isSafeInteger(s.eligible_count)&&s.eligible_count>=review.focus_count&&s.eligible_count<=62){
    status='VERIFIED';h=d.health;selection=s;
   }
  }
@@ -97,5 +99,6 @@ export function decorateReceipt(record){
  }):[];
  return {...record,health:h,detail_status:status,summary_compaction:base.health_compaction??null,
   review_display:{legacy:details(h.cro_review_preview?.legacy_focus,selection?.legacy_details),
-    review:details(h.cro_review_preview?.review_focus,selection?.review_details),eligible_count:selection?.eligible_count??null}};
+    review:details(h.cro_review_preview?.review_focus,selection?.review_details),eligible_count:selection?.eligible_count??null,
+    statistical_governance:selection?.statistical_governance?{...selection.statistical_governance,rows:selection.statistical_governance.rows.map(r=>({...r,label:label(r.id)}))}:null}};
 }

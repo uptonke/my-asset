@@ -68,6 +68,42 @@ def sanitize_cro_review(v):
         or len(b)!=v["focus_count"] or len(set(a)&set(b))!=v["overlap"]):return None
     return {"version":v["version"],**{k:v[k] for k in keys},"legacy_focus":a,"review_focus":b}
 
+# Statistical eligibility receipts are additive, and never expand provider permission.
+STAT_RULES_V192={
+ "RET_DIETZ":(52,True),"RET_MWR":(52,True),"EFF_SHARPE":(52,True),"EFF_SORTINO":(52,True),
+ "EFF_PSR":(52,False),"EFF_VOL":(26,True),"SPY_ADJ_ALPHA":(52,False),"TW50_ADJ_ALPHA":(52,False),
+ "RISK_APPROVED_TE":(26,True),"RISK_APPROVED_IR":(52,True),
+ **{k:(None,False) for k in ("XRAY_PC1","CRISIS_CORR","DOWNSIDE_BETA","TAIL_HES","EVT_XI","EVT_ES")}
+}
+def sanitize_statistical_governance(g,review):
+    import math
+    if not isinstance(g,dict) or g.get("version")!="CRO_STATISTICAL_GOVERNANCE_V192":return None
+    rows=g.get("rows")
+    if not isinstance(rows,list) or len(rows)>len(STAT_RULES_V192):return None
+    safe=[];ids=set();eligible=set()
+    for row in rows:
+        if not isinstance(row,dict):return None
+        id=row.get("id")
+        if not isinstance(id,str) or id not in STAT_RULES_V192 or id in ids:return None
+        ids.add(id)
+        n=row.get("sample_count");minimum,annualized=STAT_RULES_V192[id]
+        if n is not None and (type(n) is not int or not 0<=n<=5200):return None
+        value=row.get("value");unit=row.get("unit")
+        if type(value) not in (int,float) or not math.isfinite(value) or unit not in ("","%"):return None
+        reason=("SAMPLE_BASIS_NOT_GOVERNED" if minimum is None else "SAMPLE_COUNT_UNVERIFIED" if n is None else
+                ("SHORT_ANNUALIZATION" if annualized and id.startswith("RET_") else "INSUFFICIENT_SAMPLE") if n<minimum else "MINIMUM_MET")
+        ok=reason=="MINIMUM_MET"
+        clean={"id":id,"sample_count":n,"minimum":minimum,"status":"ELIGIBLE_RESEARCH" if ok else "DIAGNOSTIC_ONLY",
+               "reason":reason,"annualized":annualized,"uncertainty":"NOT_ESTIMATED" if ok else "INSUFFICIENT_OR_UNVERIFIED","value":value,"unit":unit}
+        if set(row)!=set(clean) or any(type(row[k]) is not type(v) or row[k]!=v for k,v in clean.items()):return None
+        if ok:eligible.add(id)
+        safe.append(clean)
+    def allowed(id):return id not in STAT_RULES_V192 or id in eligible
+    prior=g.get("prior_review_focus")
+    if not isinstance(prior,list) or len(prior)>3 or not all(isinstance(i,str) and i in CRO_REVIEW_IDS for i in prior) or len(set(prior))!=len(prior):return None
+    if g.get("legacy_focus_eligible")!=[id for id in review["legacy_focus"] if allowed(id)] or g.get("governed_review_focus")!=review["review_focus"] or not all(map(allowed,review["review_focus"])):return None
+    return {"version":g["version"],"rows":safe,"legacy_focus_eligible":g["legacy_focus_eligible"],"prior_review_focus":prior,"governed_review_focus":review["review_focus"]}
+
 # Only selected, computed scalar facts; no holdings/ledger/raw provider text.
 def sanitize_selection(v,review):
     import math
@@ -89,6 +125,10 @@ def sanitize_selection(v,review):
             if key=="review_details" and r["quality"]=="LEGACY_ONLY":return None
             clean.append({"id":id,"value":value,"unit":unit,"basis":r["basis"],"quality":r["quality"],"sample_weeks":weeks})
         out[key]=clean
+    if "statistical_governance" in v:
+        g=sanitize_statistical_governance(v["statistical_governance"],review)
+        if g is None:return None
+        out["statistical_governance"]=g
     return out
 
 DETAIL_BUDGET=16000
