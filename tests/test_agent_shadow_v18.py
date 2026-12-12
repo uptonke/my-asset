@@ -290,4 +290,94 @@ class CashReconciliationTests(unittest.TestCase):
         self.assertNotIn("cash_reconciliation",detail["health"])
         self.assertIn("nav_research_lanes",detail["health"])
 
+class NavRemediationTests(unittest.TestCase):
+    def test_real_capture_proof_hybrid_preview_and_no_write(self):
+        from datetime import timedelta
+        from copy import deepcopy
+        import pandas as pd
+        from agent_evidence_nav_remediation_v196 import build,canonical,windows
+        from agent_evidence_cash_reconciliation_v195 import build as cash_build
+        from agent_evidence_nav_lanes_v194 import rounded
+        from econometrics_history_audits import cash_audit
+        from econometrics_nav_followups import precision_audit,cutoff_reconciliation
+        from econometrics_extended_cov_cash import cash_root_audit,capture_mark_evidence
+        from performance_pit_nav import ledger_fingerprint,validate_snapshot
+        from nav_crypto_recovery_v2410 import utc_day,POLICY
+        end=date(2026,1,10);first=end-timedelta(days=21);gap=end-timedelta(days=1)
+        def event(i,t,amount,ticker="",qty=0,category=""):
+            return {"date":pd.Timestamp(first+timedelta(days=i)),"type":t,"ticker":ticker,"category":category,"qty":qty,"flow":amount}
+        tx=[event(0,"deposit",1000),event(0,"buy",-900,"BTC-USD",1,"加密貨幣"),event(8,"expense",-60)]
+        ev=[{"date":str(x["date"].date()),"type":x["type"],"ticker":x["ticker"],"category":x["category"],"amount_twd":x["flow"],
+             "instrument_currency_status":"MATCH" if x["type"]=="buy" else "NOT_APPLICABLE","settlement_evidence":"UNAVAILABLE","transaction_fx_evidence":"UNAVAILABLE"} for x in tx]
+        price=940/30;start=utc_day(pd.Timestamp(gap))
+        proof={"version":"2.4.13","policy":POLICY,"source":"Coinbase Exchange spot USD","cross_check_source":"Kraken spot USD",
+            "instrument_id":"BTC-USD","currency":"USD","basis":"completed_utc_spot_close","expected_session":str(gap),
+            "bucket_start_utc":start,"bucket_end_utc":start+86400,"venue_limit":.005,"reference_limit":.01,
+            "overlap_count":6,"venue_max_gap":0.001,"reference_max_gap":0.002,"target_gap":0,
+            "coinbase_close":price,"kraken_close":price}
+        h={"ticker":"BTC-USD","shares":1,"native_price":price,"fx_to_twd":30,"market_value_twd":940,
+           "category":"加密貨幣","currency":"USD","quote_kind":"crypto_daily_close","calendar":None,
+           "price_source":"verified_daily_mark","price_provider":"Coinbase Exchange spot USD","instrument_id":"BTC-USD",
+           "quote_as_of":str(gap),"quote_recovery":proof}
+        record={"date":str(end),"assets":980,"valuation":{"version":"v2","date":str(end),"captured_at":"2026-01-10T02:30:00Z",
+            "capture_mode":"automated_completed_daily_marks","cutoff_date":str(gap),"ledger_count":len(tx),"ledger_fingerprint":ledger_fingerprint(tx),
+            "quote_dates_verified":True,"quote_timestamps_verified":False,"fx_quote_date":str(gap),"fx_price_source":"fixture",
+            "fx_usdtwd":30,"cash_twd":40,"nav_cash_twd":40,"holdings":[h],"invested_twd":940,"nav_unrounded_twd":980}}
+        cap=validate_snapshot(record,tx)
+        rows=[]
+        for i in range(22):
+            d=first+timedelta(days=i);raw=100 if i<8 else 40;c=raw-50;mv=900+2*i
+            recorded=mv+c if i%7==0 else None
+            if d==end:recorded=980
+            rows.append({"date":str(d),"recorded_nav_twd":recorded,"marked_assets_twd":None if d==gap else mv,
+                "ledger_cashflow_cumulative_twd":raw,"implied_cash_twd":c,"external_flow_twd":1000 if i==0 else 0,
+                "reconstructed_nav_twd":mv+c if c>=0 and d!=gap else None,
+                "missing":[{"ticker":"BTC-USD","reason":"MISSING_PRICE"}] if d==gap else [],
+                "reason":"INCOMPLETE_MARKS" if d==gap else "NEGATIVE_IMPLIED_CASH" if c<0 else None})
+        daily={"anchor_date":str(first),"opening_cash_offset_twd":-50,"rows":rows}
+        econ_cash=cash_audit(daily,{"events":ev,"captures":[]})
+        root=cash_root_audit(econ_cash,capture_mark_evidence({str(end):cap}))
+        detail={"daily_nav_reconstruction":daily,"historical_cash_audit":econ_cash,"cash_root_cause_audit":root,
+                "ledger_precision_audit":precision_audit(econ_cash),"valuation_cutoff_audit":cutoff_reconciliation(daily,econ_cash)}
+        row={"history_data":[record],"performance_attribution":{"nav_as_of":str(end),"financial_econometrics":{"detail_sha256":"a"*64}}}
+        lanes={"reconstruction_source":"VERIFIED_ECON_DETAIL","nav_date":str(end),"detail_sha256":"a"*64,"rf_pct":1.5,
+            "rows":[[str(end-timedelta(weeks=i)),None,0 if i<3 else None,rounded(14/950) if i==2 else None,"OK" if i==2 else "DAILY_GAP",None] for i in range(52)]}
+        cash=cash_build(row,tx,detail,lanes)
+        original=deepcopy((row,tx,detail,lanes,cash))
+        result=build(row,tx,detail,lanes,cash)
+        self.assertEqual((row,tx,detail,lanes,cash),original)
+        self.assertEqual(result["gap_count"],1)
+        self.assertEqual(result["patches"][0]["symbols"],["BTC-USD"])
+        self.assertEqual(result["cash_root"]["offset_only_negative_days"],14)
+        self.assertEqual([s["before"]["latest"]["weeks"] for s in result["scenarios"]],[0,0,0,0])
+        self.assertEqual([s["after"]["latest"]["weeks"] for s in result["scenarios"]],[0,3,3,3])
+        self.assertEqual(result["scenarios"][3]["before"]["longest"]["weeks"],2)
+        self.assertEqual(result["scenarios"][3]["restored_weeks"],[str(end)])
+        self.assertEqual(result["scenarios"][3]["comparison"]["baseline_mean_diff_pp"],0)
+        self.assertEqual(result["preview_returns"][3][0],rounded(14/928))
+        self.assertEqual(canonical(result,lanes,cash),result)
+        bad=deepcopy(result);bad["preview_returns"][3][0]=.99
+        self.assertIsNone(canonical(bad,lanes,cash))
+        changed=deepcopy(row);changed["history_data"][0]["valuation"]["holdings"][0]["quote_recovery"]["target_gap"]=.1
+        denied=build(changed,tx,detail,lanes,cash)
+        self.assertEqual(denied["patches"],[])
+        self.assertEqual(denied["preview_returns"],[s["returns"] for s in cash["scenarios"]])
+        self.assertFalse(result["pit_permission"])
+        self.assertFalse(result["ledger_write_permission"])
+    def test_longest_tie_and_budget_isolation(self):
+        from agent_evidence_nav_remediation_v196 import windows
+        from agent_research_telemetry_v1861 import split_health
+        w=windows([None,.01,.02,None,.03,.04],date(2026,1,10),1.5)
+        self.assertEqual(w["latest"]["weeks"],0)
+        self.assertEqual(w["longest"]["weeks"],2)
+        self.assertEqual(w["longest"]["end"],"2026-01-03")
+        health={"nav_date":"2026-01-10","cro_selection_preview":{"contract":"fixture"},
+            "cash_reconciliation":{"version":"CRO_CASH_RECONCILIATION_V195","research_only":True,"execution_permission":False,
+                "ranking_permission":False,"ledger_write_permission":False,"fixture":"x"*17000},
+            "nav_remediation":{"fixture":"x"*17000}}
+        summary,detail=split_health(health)
+        self.assertEqual(summary["nav_remediation_error"],"REMEDIATION_BLOCKED")
+        self.assertNotIn("nav_remediation",detail["health"])
+        self.assertIn("cash_reconciliation",detail["health"])
+
 if __name__=="__main__":unittest.main()
