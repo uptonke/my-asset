@@ -133,6 +133,7 @@ def sanitize_selection(v,review):
 
 DETAIL_BUDGET=16000
 CASH_DETAIL_BUDGET=32000
+REMEDIATION_REASONS={'SOURCE_MISMATCH','CASH_ROOT_REPLAY','CASH_IDENTITY','CASH_BASELINE_PARITY','REMEDIATION_PARITY','BUILD_ERROR','RECEIPT_VALIDATION_FAILED','DETAIL_BUDGET_EXCEEDED'}
 CASH_REASONS={"SOURCE_UNAVAILABLE","SOURCE_MISMATCH","CASH_CONTRACT","ECON_CASH_REPLAY_MISMATCH","LEDGER_BRIDGE","ECON_FOLLOWUP_MISMATCH","DAILY_GRID","CASH_IDENTITY","NO_CASH_WINDOW","CASH_RESEARCH_PARITY","BUILD_ERROR","RECEIPT_VALIDATION_FAILED","DETAIL_BUDGET_EXCEEDED"}
 def split_health(health):
     """Full sanitized detail + existing compact summary, in ONE immutable row."""
@@ -150,6 +151,7 @@ def split_health(health):
         full.pop("nav_remediation")
         for target in (full,summary):
             target["nav_remediation_error"]="REMEDIATION_BLOCKED"
+            target["nav_remediation_reason"]="DETAIL_BUDGET_EXCEEDED"
     if health_bytes(detail)>limit and "cash_reconciliation" in full:
         full.pop("cash_reconciliation")
         for target in (full,summary):
@@ -275,10 +277,14 @@ def health_payload(ctx,gate):
         try:clean=canonical(remediation,out.get("nav_research_lanes"),out.get("cash_reconciliation"))
         except (ValueError,TypeError,KeyError,OverflowError,IndexError,AttributeError):clean=None
         if clean is not None and clean==remediation:out["nav_remediation"]=clean
-        else:out["nav_remediation_error"]="REMEDIATION_BLOCKED"
+        else:
+            out["nav_remediation_error"]="REMEDIATION_BLOCKED"
+            out["nav_remediation_reason"]="RECEIPT_VALIDATION_FAILED"
     if ctx.get("nav_remediation_error")=="REMEDIATION_BLOCKED":
         out.pop("nav_remediation",None)
         out["nav_remediation_error"]="REMEDIATION_BLOCKED"
+        reason=ctx.get("nav_remediation_reason")
+        out["nav_remediation_reason"]=reason if isinstance(reason,str) and reason in REMEDIATION_REASONS else "BUILD_ERROR"
     return out
 
 # PostgreSQL constrains octet_length(health::text) <= 4096. All sanitized
