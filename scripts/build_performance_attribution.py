@@ -629,8 +629,10 @@ def refresh_reason(row, now=None):
 def safe_failure(stage, exc):
     error_type=type(exc).__name__
     code=getattr(exc,"code",None)
-    safe_code=code if isinstance(code,str) and re.fullmatch(r"(?:[0-9A-Z]{5}|PGRST[0-9]{3})",code) else "-"
+    safe_code=code if isinstance(code,str) and re.fullmatch(r"(?:[45][0-9]{2}|[0-9A-Z]{5}|PGRST[0-9]{3})",code) else "-"
     # Map exact known cancellation messages to fixed labels; never print message text.
+    category=("GATEWAY_OR_TRANSPORT" if transient_publish_error(exc) else
+              "DATABASE_REJECTED" if safe_code!="-" else "UNCLASSIFIED")
     cancellation="-"
     if safe_code=="57014":
         message=getattr(exc,"message",None)
@@ -639,7 +641,7 @@ def safe_failure(stage, exc):
     frames=[f"{Path(f.filename).name}:{f.lineno}" for f in traceback.extract_tb(exc.__traceback__)
             if Path(f.filename).resolve().parent==Path(__file__).resolve().parent]
     print("PERFORMANCE_ATTRIBUTION_FAILURE",f"stage={stage}",f"type={error_type}",
-          f"code={safe_code}",f"cancellation={cancellation}",f"location={','.join(frames[-4:]) or '-'}",flush=True)
+          f"code={safe_code}",f"category={category}",f"cancellation={cancellation}",f"location={','.join(frames[-4:]) or '-'}",flush=True)
 
 @contextmanager
 def publish_stage(name):
@@ -813,15 +815,69 @@ def transient_publish_error(exc):
 
 
 def seal_chunked_report(client,row_id,summary):
+    """Recover ambiguous responses only by the existing idempotent exact-manifest RPC.
+    This is in-process recovery, not a durable cross-run checkpoint.
+    """
     args={"p_row_id":row_id,"p_manifest":summary["financial_econometrics"]}
+    for attempt in range(3):
+        try:
+            result=client.rpc("seal_econometrics_report_v135",args).execute().data
+        except Exception as exc:
+            safe_failure("SEAL_AMBIGUOUS",exc)
+            if attempt==2 or not transient_publish_error(exc):raise
+            print("PUB_V136_SEAL_RETRY_SAME_MANIFEST",attempt+1,flush=True)
+            time.sleep(2*(attempt+1))
+            continue
+        if result is not True:raise RuntimeError("Seal refused")
+        if attempt:print("PUB_V136_SEAL_IDENTITY_CONFIRMED",flush=True)
+        return
+
+class PublishCASConflict(RuntimeError):
+    def __init__(self,fields=(),rebuild=False):
+        super().__init__("Publish refused: source or previous report changed")
+        self.fields=tuple(fields)
+        self.rebuild=rebuild
+
+def cas_conflict(client,table,row_id,original):
+    """Read only the CAS inputs; emit fixed field names, never their values.
+    A post-refusal read is diagnostic, not an atomic proof of the conflict.
+    """
     try:
-        result=client.rpc("seal_econometrics_report_v135",args).execute().data
+        actual=client.table(table).select("ledger_data,history_data,attribution_benchmark_policy,performance_attribution").eq("id",row_id).single().execute().data
+        if not isinstance(actual,dict) or not all(k in actual for k in ("ledger_data","history_data","attribution_benchmark_policy","performance_attribution")):
+            raise ValueError("CAS_READBACK_UNAVAILABLE")
+        def equal(a,b):
+            return _json_difference(_exact_json_loads(json.dumps(a,allow_nan=False)),_exact_json_loads(json.dumps(b,allow_nan=False))) is None
+        fields=[k for k in ("ledger_data","history_data","attribution_benchmark_policy") if not equal(original.get(k),actual[k])]
+        def identity(p):
+            if p is None:return None
+            if not isinstance(p,dict) or not isinstance(p.get("generated_at"),str):
+                raise ValueError("CAS_PARENT_IDENTITY_UNAVAILABLE")
+            return (p["generated_at"],p.get("report_id"),(p.get("financial_econometrics") or {}).get("report_id"))
+        before=identity(original.get("performance_attribution"))
+        after=identity(actual["performance_attribution"])
+        changed=before!=after
+        # Never automatically displace another publisher's new report. A source
+        # change with an unchanged or invalidated (null) parent permits a fresh build.
+        rebuild=bool(fields) and (not changed or after is None)
+        if changed:fields.append("performance_attribution")
+        print("PUB_V136_CAS_DIAGNOSTIC",",".join(fields) or "UNCONFIRMED",flush=True)
+        return PublishCASConflict(fields,rebuild)
     except Exception as exc:
-        safe_failure("SEAL_AMBIGUOUS",exc)
-        if not transient_publish_error(exc):raise
-        time.sleep(2)
-        result=client.rpc("seal_econometrics_report_v135",args).execute().data
-    if result is not True:raise RuntimeError("Seal refused")
+        safe_failure("CAS_DIAGNOSTIC_UNAVAILABLE",exc)
+        return PublishCASConflict()
+
+def run_with_cas_rebuild(run,session_factory,mode,*,clock=time.monotonic):
+    """At most one full rebuild with a fresh runtime, never a stale CAS retry."""
+    started=clock()
+    for attempt in range(2):
+        try:
+            with session_factory():return run()
+        except PublishCASConflict as exc:
+            if attempt or not exc.rebuild or mode not in ("BASE","ECON","ALL","LEGACY") or clock()-started>20*60:
+                raise
+            print("PUB_V136_REBUILD_FRESH_SOURCE",flush=True)
+            time.sleep(2)
 
 
 def finalize_sealed_report(client,table,row_id,row,summary):
@@ -853,7 +909,7 @@ def finalize_sealed_report(client,table,row_id,row,summary):
             continue
         if result is not True:
             print("PERFORMANCE_ATTRIBUTION_CAS_REFUSED",flush=True)
-            raise RuntimeError("Publish refused: source or previous report changed")
+            raise cas_conflict(client,table,row_id,row)
         return
 
 
@@ -1152,7 +1208,7 @@ def main():
 if __name__=="__main__":
     try:
         from econometrics_runtime import session_from_env
-        with session_from_env():main()
+        run_with_cas_rebuild(main,session_from_env,os.getenv("OPS_MODE","LEGACY"))
     except Exception:
         print("PERFORMANCE_ATTRIBUTION_BLOCKED: source, validation or database error; check migrations and credentials")
         raise SystemExit(1)

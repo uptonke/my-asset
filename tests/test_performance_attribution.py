@@ -609,6 +609,73 @@ class SealedPublishTests(unittest.TestCase):
         self.assertEqual(client.rpc.call_args.args[0],"seal_econometrics_report_v135")
 
 
+
+class ConcurrentPublicationTests(unittest.TestCase):
+    def test_cas_diagnostic_and_rebuild_policy(self):
+        from unittest.mock import MagicMock
+        from types import SimpleNamespace
+        from build_performance_attribution import cas_conflict
+        client=MagicMock()
+        old={"ledger_data":[{"qty":1}],"history_data":[],"attribution_benchmark_policy":None,
+             "performance_attribution":{"generated_at":"old","report_id":"old-id"}}
+        fetch=client.table.return_value.select.return_value.eq.return_value.single.return_value.execute
+        fetch.return_value=SimpleNamespace(data={**old,"ledger_data":[{"qty":2}],"performance_attribution":None})
+        result=cas_conflict(client,"portfolio_db",1,old)
+        self.assertEqual(result.fields,("ledger_data","performance_attribution"))
+        self.assertTrue(result.rebuild)
+        fetch.return_value=SimpleNamespace(data={**old,"ledger_data":[{"qty":2}],"performance_attribution":{"generated_at":"new","report_id":"new-id"}})
+        self.assertFalse(cas_conflict(client,"portfolio_db",1,old).rebuild)
+        fetch.return_value=SimpleNamespace(data=old)
+        self.assertFalse(cas_conflict(client,"portfolio_db",1,old).rebuild)
+        fetch.side_effect=RuntimeError("sensitive payload")
+        self.assertFalse(cas_conflict(client,"portfolio_db",1,old).rebuild)
+
+    def test_cas_rebuild_once_fresh_session(self):
+        from contextlib import contextmanager
+        from unittest.mock import Mock,patch
+        from build_performance_attribution import PublishCASConflict,run_with_cas_rebuild
+        sessions=[]
+        @contextmanager
+        def session():
+            sessions.append("begin")
+            try: yield
+            finally: sessions.append("end")
+        run=Mock(side_effect=[PublishCASConflict(("history_data",),True),"done"])
+        with patch("build_performance_attribution.time.sleep"):
+            self.assertEqual(run_with_cas_rebuild(run,session,"BASE"),"done")
+        self.assertEqual(run.call_count,2)
+        self.assertEqual(sessions,["begin","end","begin","end"])
+        for mode,rebuild in [("BASE",False),("MC_OPT",True)]:
+            run=Mock(side_effect=PublishCASConflict(("ledger_data",),rebuild))
+            with self.assertRaises(PublishCASConflict):
+                run_with_cas_rebuild(run,session,mode)
+            self.assertEqual(run.call_count,1)
+        run=Mock(side_effect=PublishCASConflict(("ledger_data",),True))
+        with patch("build_performance_attribution.time.sleep"):
+            with self.assertRaises(PublishCASConflict):
+                run_with_cas_rebuild(run,session,"BASE")
+        self.assertEqual(run.call_count,2)
+
+    def test_seal_bounded_recovery_never_changes_manifest(self):
+        from unittest.mock import MagicMock,patch
+        from types import SimpleNamespace
+        from build_performance_attribution import seal_chunked_report
+        class APIError(Exception):
+            code="520"
+        client=MagicMock()
+        client.rpc.return_value.execute.side_effect=[APIError(),APIError(),SimpleNamespace(data=True)]
+        with patch("build_performance_attribution.time.sleep"):
+            seal_chunked_report(client,1,{"financial_econometrics":{"report_id":"id"}})
+        self.assertEqual(client.rpc.call_count,3)
+        self.assertTrue(all(c==client.rpc.call_args_list[0] for c in client.rpc.call_args_list))
+        client.reset_mock()
+        client.rpc.return_value.execute.side_effect=APIError()
+        with patch("build_performance_attribution.time.sleep"):
+            with self.assertRaises(APIError):
+                seal_chunked_report(client,1,{"financial_econometrics":{"report_id":"id"}})
+        self.assertEqual(client.rpc.call_count,3)
+
+
 class NavChangeTests(unittest.TestCase):
     def setUp(self):
         self.a,self.b,self.c=pd.to_datetime(["2026-11-07","2026-11-28","2026-12-05"])
