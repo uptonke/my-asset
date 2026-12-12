@@ -277,5 +277,17 @@ class CashReconciliationTests(unittest.TestCase):
         self.assertEqual(summary["cash_reconciliation_error"],"CASH_RESEARCH_BLOCKED")
         self.assertNotIn("cash_reconciliation",detail["health"])
         self.assertIn("nav_research_lanes",detail["health"])
+        self.assertEqual(summary["cash_reconciliation_reason"],"DETAIL_BUDGET_EXCEEDED")
+        health["cash_reconciliation"]={"version":"CRO_CASH_RECONCILIATION_V195",
+            "research_only":True,"execution_permission":False,"ranking_permission":False,
+            "ledger_write_permission":False,"fixture":"x"*17000}
+        summary,detail=split_health(health)
+        self.assertIn("cash_reconciliation",detail["health"])
+        self.assertNotIn("cash_reconciliation",summary)
+        health["cash_reconciliation"]["fixture"]="x"*33000
+        summary,detail=split_health(health)
+        self.assertEqual(summary["cash_reconciliation_reason"],"DETAIL_BUDGET_EXCEEDED")
+        self.assertNotIn("cash_reconciliation",detail["health"])
+        self.assertIn("nav_research_lanes",detail["health"])
 
 if __name__=="__main__":unittest.main()
