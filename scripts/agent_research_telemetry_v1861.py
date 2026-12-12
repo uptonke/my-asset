@@ -136,10 +136,14 @@ def split_health(health):
     """Full sanitized detail + existing compact summary, in ONE immutable row."""
     full=json.loads(json.dumps(health,allow_nan=False))
     selection=full.pop("cro_selection_preview",None)
-    summary={k:v for k,v in full.items() if k!="nav_sample_audit"}
+    summary={k:v for k,v in full.items() if k not in ("nav_sample_audit","nav_research_lanes")}
     if selection is None or "cross_module_preview_error" in full or "cro_review_preview_error" in full:
         return budget_health(summary),None
     detail={"version":"CRO_RESEARCH_DETAIL_V1918","nav_date":full["nav_date"],"health":full,"selection":selection}
+    if health_bytes(detail)>DETAIL_BUDGET and "nav_research_lanes" in full:
+        full.pop("nav_research_lanes")
+        full["nav_research_lanes_error"]="LANES_BLOCKED"
+        summary["nav_research_lanes_error"]="LANES_BLOCKED"
     if health_bytes(detail)>DETAIL_BUDGET:
         if "nav_sample_audit" not in full:raise ValueError("DETAIL_BUDGET_EXCEEDED")
         # Preserve the previously valid receipt even if the additive audit does not fit.
@@ -225,6 +229,16 @@ def health_payload(ctx,gate):
     if ctx.get("nav_sample_audit_error")=="AUDIT_BLOCKED":
         out.pop("nav_sample_audit",None)
         out["nav_sample_audit_error"]="AUDIT_BLOCKED"
+    lanes=ctx.get("nav_research_lanes")
+    if lanes is not None:
+        from agent_evidence_nav_lanes_v194 import canonical
+        try:clean=canonical(lanes,nav,out.get("nav_sample_audit"))
+        except (ValueError,TypeError,KeyError,OverflowError):clean=None
+        if clean is not None and clean==lanes:out["nav_research_lanes"]=clean
+        else:out["nav_research_lanes_error"]="LANES_BLOCKED"
+    if ctx.get("nav_research_lanes_error")=="LANES_BLOCKED":
+        out.pop("nav_research_lanes",None)
+        out["nav_research_lanes_error"]="LANES_BLOCKED"
     return out
 
 # PostgreSQL constrains octet_length(health::text) <= 4096. All sanitized
