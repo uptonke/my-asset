@@ -74,6 +74,9 @@ def validate_snapshot(record,tx):
             expected_date=required_session(cal,cutoff) if cal else cutoff
             if h.get("quote_as_of")!=str(expected_date.date()):
                 raise ValueError("Automated quote session mismatch")
+            if "Coinbase Exchange spot USD" in h["price_provider"]:
+                from nav_crypto_recovery_v2410 import validate_crypto_receipt
+                validate_crypto_receipt(h,expected_date,stamp,p)
         elif h["price_source"] not in ("manual","price_map","cost_fallback"):raise ValueError("Unknown price source")
         holdings[t]={**h,"market_value_twd":mv}
     if set(holdings)!={t for t,q in balances.items() if q>0.0001}:raise ValueError("Missing captured holding")

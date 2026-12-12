@@ -208,7 +208,7 @@ def store_private_diagnostic(code,issue=None):
             d=issue.detail
             detail={k:d.get(k) for k in ("code","ticker","date","expected_session","last_on_or_before","calendar")}
         record={"run_id":int(run),"run_attempt":int(attempt),"capture_date":CAPTURE_DATE,
-                "result_code":code,"details":{"version":"2.4.6","missing_marks":CAPTURE_DIAGNOSTICS,"first_blocker":detail}}
+                "result_code":code,"details":{"version":"2.4.13","missing_marks":CAPTURE_DIAGNOSTICS,"first_blocker":detail}}
         CAPTURE_CLIENT.table("nav_capture_diagnostics_v246").insert(record).execute()
     except Exception:
         print("NAV_PRIVATE_DIAGNOSTIC_UNAVAILABLE")

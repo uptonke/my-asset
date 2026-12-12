@@ -4,6 +4,7 @@ import pandas as pd
 from performance_calendar import required_session
 from performance_market_data import yahoo_chart
 from performance_twse_recovery import fetch_month
+from nav_crypto_recovery_v2410 import recover_crypto
 
 HOSTS=("query1.finance.yahoo.com","query2.finance.yahoo.com")
 MIN_OVERLAP=5
@@ -34,7 +35,7 @@ def agree(primary,candidate,expected):
         raise ValueError("OVERLAP_CONFLICT")
     return len(overlap)
 
-def recover_exact(ticker,category,meta,expected,earliest,*,chart=None,official=None):
+def recover_exact(ticker,category,meta,expected,earliest,*,chart=None,official=None,coinbase=None,kraken=None,clock=None):
     chart=chart or yahoo_chart;official=official or fetch_month
     primary=meta.get("price")
     audit={"ticker":ticker,"category":category,"instrument_id":meta.get("instrument_id"),
@@ -81,6 +82,15 @@ def recover_exact(ticker,category,meta,expected,earliest,*,chart=None,official=N
             return accept(px,"Yahoo chart "+host,n)
         except Exception:
             audit["attempts"].append({"source":host,"reason":reason})
+    # Independent USD spot closes are a separate, explicit crypto policy.
+    # Never use them to override currency/split/overlap conflicts.
+    if category=="加密貨幣" and not basis and not hard_conflict and sym==ticker:
+        proof,attempt=recover_crypto(sym,primary,expected,coinbase=coinbase,kraken=kraken,clock=clock)
+        audit["attempts"].append(attempt)
+        if proof is not None:
+            merged=primary.copy();merged.loc[expected]=proof["coinbase_close"]
+            audit.update(status="RECOVERED",source=proof["source"],overlap_count=proof["overlap_count"])
+            return {**meta,"price":merged.sort_index(),"source":meta["source"]+" + Coinbase Exchange spot USD (Kraken cross-verified UTC close)","nav_quote_recovery":proof},audit
     # Official raw TWSE close is independent; never mix it with split-normalized
     # history or override a detected price/split/currency conflict.
     if category=="台股" and sym.endswith(".TW") and not basis and not hard_conflict:
@@ -96,7 +106,7 @@ def recover_exact(ticker,category,meta,expected,earliest,*,chart=None,official=N
             audit["attempts"].append({"source":"TWSE STOCK_DAY","reason":reason})
     return meta,audit
 
-def recover_capture_market(parsed,market,price_kind,*,chart=None,official=None):
+def recover_capture_market(parsed,market,price_kind,*,chart=None,official=None,coinbase=None,kraken=None,clock=None):
     _,cutoff,tx,active,_,_=parsed
     result={**market,"assets":dict(market["assets"])}
     audit=[]
@@ -105,6 +115,6 @@ def recover_capture_market(parsed,market,price_kind,*,chart=None,official=None):
         calendar,_=price_kind(ticker,category,meta)
         expected=required_session(calendar,cutoff) if calendar else cutoff
         earliest=min([x["date"] for x in tx if x["ticker"]==ticker]+[cutoff])
-        result["assets"][ticker],receipt=recover_exact(ticker,category,meta,expected,earliest,chart=chart,official=official)
+        result["assets"][ticker],receipt=recover_exact(ticker,category,meta,expected,earliest,chart=chart,official=official,coinbase=coinbase,kraken=kraken,clock=clock)
         if receipt["status"]!="PRESENT":audit.append(receipt)
     return result,audit
