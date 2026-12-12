@@ -14,7 +14,7 @@ function metrics(xs,rf){
   sharpe:sd>1e-12?safe((m-Math.expm1(Math.log1p(rf/100)/52))/sd*Math.sqrt(52)):null};
 }
 const exactKeys=(x,keys)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
-export function validateNavResearchLanes(v,a){
+export function validateNavResearchLanes(v,a,selection){
  if(!a||!v||v.version!=='CRO_NAV_LANES_V194'||v.nav_date!==a.nav_date||v.research_only!==true||v.execution_permission!==false||v.ranking_permission!==false||
   !finite(v.rf_pct)||v.rf_pct<=-100||!Array.isArray(a.anchors)||a.anchors.length!==53||!Array.isArray(v.rows)||v.rows.length!==52||
   !Array.isArray(v.lanes)||v.lanes.length!==3||!Array.isArray(v.comparisons)||v.comparisons.length!==3)return false;
@@ -46,6 +46,9 @@ export function validateNavResearchLanes(v,a){
    !near(c.mean_diff_pp,d.length?mean(d):null)||!near(c.mean_abs_diff_pp,d.length?mean(d.map(Math.abs)):null)||
    !near(c.max_abs_diff_pp,d.length?Math.max(...d.map(Math.abs)):null))return false;
  }
+ const stats=selection?.statistical_governance?.rows,keys={RET_DIETZ:'annualized_dietz_pct',EFF_VOL:'annualized_vol_pct',EFF_SHARPE:'sharpe'};
+ if(!Array.isArray(stats)||stats.some(r=>Object.hasOwn(keys,r.id)&&
+  (!finite(v.lanes[0][keys[r.id]])||!finite(r.value)||Math.abs(v.lanes[0][keys[r.id]]-r.value)>Math.max(.0051,1e-5*Math.max(Math.abs(v.lanes[0][keys[r.id]]),Math.abs(r.value))))))return false;
  const g=v.rows.filter(r=>r[5]!==null).map(r=>Math.abs(r[5])),r=v.nav_residuals;
  return exactKeys(r,['matched_endpoints','mean_abs_nav_diff_pct','max_abs_nav_diff_pct'])&&r.matched_endpoints===g.length&&
   near(r.mean_abs_nav_diff_pct,g.length?mean(g):null)&&near(r.max_abs_nav_diff_pct,g.length?Math.max(...g):null);
