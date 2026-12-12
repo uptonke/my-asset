@@ -23,13 +23,20 @@ export function validateCashReconciliation(v,l){
   !['bridge_max_error_twd','decimal_max_error_twd','cent_rounding_max_delta_twd'].every(k=>num(d[k])&&d[k]>=0)||d.bridge_max_error_twd>.01||
   !['MATCHED_SOURCE','UNAVAILABLE'].includes(d.audt_status)||(d.audt_status==='UNAVAILABLE'&&(d.audt_intervals||d.audt_timing_pairs)))return false;
  if(['prior_mae_twd','eod_mae_twd'].some(k=>d.cutoff_pairs===0?d[k]!==null:!num(d[k])||d[k]<0))return false;
- if(!Array.isArray(v.scenarios)||v.scenarios.length!==4)return false;
+ if(!Array.isArray(v.scenarios)||v.scenarios.length!==4||!num(v.latest_recorded_nav_twd)||v.latest_recorded_nav_twd<=0)return false;
  const baseline=l.rows.map(r=>r[3]),recorded=l.rows.map(r=>r[2]),shifts=[0,5000,10000,Math.ceil(Math.max(0,-min)*100)/100];
  for(let i=0;i<4;i++){
   const s=v.scenarios[i],xs=s?.returns;
   if(!s||s.id!==ids[i]||!near(s.shift_twd,shifts[i])||!count(s.negative_days)||s.negative_days>negative||
    !Array.isArray(xs)||xs.length!==52||!xs.every(x=>x===null||num(x)&&x>-1))return false;
   if(i===0&&(s.negative_days!==negative||xs.some((x,j)=>!near(x,baseline[j]))))return false;
+  if(i===0&&xs.some((x,j)=>x!==null&&m.slice(357-j*7,365-j*7)!=='PPPPPPPP'))return false;
+  if(i>0&&baseline.some((y,j)=>y!==null&&(xs[j]===null||Math.abs(xs[j])>Math.abs(y)+1e-9||xs[j]*y< -1e-12)))return false;
+  const n=s.latest_nav_twd,recordedNav=v.latest_recorded_nav_twd;
+  if(n!==null&&(!num(n)||n<=0))return false;
+  if(!near(s.latest_nav_diff_twd,n===null?null:n-recordedNav))return false;
+  if(i===0&&(!near(n===null?null:100*(n-recordedNav)/recordedNav,l.rows[0][5])))return false;
+  if(i>0&&v.scenarios[0].latest_nav_twd!==null&&!near(n,v.scenarios[0].latest_nav_twd+shifts[i]))return false;
   if(shifts[i]>=Math.max(0,-min)&&s.negative_days!==0)return false;
   const latest=[];for(const x of xs){if(x===null)break;latest.push(x);}
   const stats=metrics(latest,l.rf_pct);
