@@ -9,6 +9,7 @@ import {validateNavRemediation} from './agent-nav-remediation-v196.mjs';
 import {validateUncertainty} from './agent-stat-uncertainty-v197.mjs';
 import {validateDecisionQuality} from './agent-decision-quality-v198.mjs';
 import {validateProspective} from './agent-prospective-v199.mjs';
+import {validateAutonomousGuard} from './agent-autonomous-guard-v1910.mjs';
 export const CONTRACT='CRO_REVIEW_SELECTION_V191';
 const labels=Object.freeze({
  RET_DIETZ:'年化 Modified Dietz 報酬',RET_MWR:'年化 MWR／XIRR',SPY_ADJ_ALPHA:'SPY 含息代理 Jensen Alpha',TW50_ADJ_ALPHA:'0050 含息代理 Jensen Alpha',
@@ -132,7 +133,9 @@ export function decorateReceipt(record){
   const r=rows?.find(x=>x.id===id);
   return {id,label:label(id),value:r?.value??null,unit:r?.unit??'',basis:r?basisLabels[r.basis]:null,quality:r?qualityLabels[r.quality]:null,sample_weeks:r?.sample_weeks??null};
  }):[];
- return {...record,health:h,detail_status:status,summary_compaction:base.health_compaction??null,
+ const guard=record.autonomous_guard_v1910;
+ const guard_display=guard==null?null:validateAutonomousGuard(guard,record,h,status)?guard:{status:'RECEIPT_VALIDATION_FAILED'};
+ return {...record,health:h,detail_status:status,guard_display,summary_compaction:base.health_compaction??null,
   review_display:{legacy:details(h.cro_review_preview?.legacy_focus,selection?.legacy_details),
     review:details(h.cro_review_preview?.review_focus,selection?.review_details),eligible_count:selection?.eligible_count??null,
     statistical_governance:selection?.statistical_governance?{...selection.statistical_governance,rows:selection.statistical_governance.rows.map(r=>({...r,label:label(r.id)}))}:null}};

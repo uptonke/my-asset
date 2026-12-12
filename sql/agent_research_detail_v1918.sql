@@ -99,5 +99,41 @@ alter table public.agent_research_telemetry_v1861 add constraint agent_prospecti
 create unique index if not exists agent_prospective_v199_cohort_once
  on public.agent_research_telemetry_v1861(owner_id,(prospective_v199#>>'{registration,nav_date}'))
  where jsonb_typeof(prospective_v199->'registration')='object';
+-- Automatic research slot claim is append-only and owner-scoped; a failed attempt is not retried.
+create table if not exists public.agent_auto_slot_claim_v1910 (
+ owner_id uuid not null, slot_date date not null check (extract(isodow from slot_date)=6),
+ run_id text not null check (run_id ~ '^[0-9]{1,20}$'),
+ run_attempt integer not null check (run_attempt between 1 and 1000),
+ trigger text not null check (trigger in ('schedule','workflow_run')),
+ claimed_at timestamptz not null default now(),
+ primary key(owner_id,slot_date)
+);
+alter table public.agent_auto_slot_claim_v1910 enable row level security;
+revoke all on public.agent_auto_slot_claim_v1910 from public,anon,authenticated,service_role;
+grant select on public.agent_auto_slot_claim_v1910 to authenticated;
+grant select,insert on public.agent_auto_slot_claim_v1910 to service_role;
+drop policy if exists agent_auto_slot_owner_read on public.agent_auto_slot_claim_v1910;
+create policy agent_auto_slot_owner_read on public.agent_auto_slot_claim_v1910 for select to authenticated using ((select auth.uid())=owner_id);
+alter table public.agent_research_telemetry_v1861 add column if not exists autonomous_guard_v1910 jsonb;
+alter table public.agent_research_telemetry_v1861 drop constraint if exists agent_autonomous_guard_v1910_check;
+alter table public.agent_research_telemetry_v1861 add constraint agent_autonomous_guard_v1910_check check (
+ autonomous_guard_v1910 is null or (
+ lane='SHADOW' and mode='DRY_RUN'
+ and jsonb_typeof(autonomous_guard_v1910)='object'
+ and octet_length(autonomous_guard_v1910::text)<=8192
+ and coalesce(autonomous_guard_v1910->>'version'='CRO_AUTONOMOUS_GUARD_V1910',false)
+ and coalesce(autonomous_guard_v1910->>'run_id'=run_id,false)
+ and coalesce(autonomous_guard_v1910->'run_attempt'=to_jsonb(run_attempt),false)
+ and coalesce(autonomous_guard_v1910->>'worker_status'=status,false)
+ and coalesce(autonomous_guard_v1910->>'worker_reason'=reason,false)
+ and coalesce(autonomous_guard_v1910->>'trigger' in ('manual','schedule','workflow_run'),false)
+ and coalesce(autonomous_guard_v1910->'research_only'='true'::jsonb,false)
+ and coalesce(autonomous_guard_v1910->'ranking_permission'='false'::jsonb,false)
+ and coalesce(autonomous_guard_v1910->'execution_permission'='false'::jsonb,false)
+ and coalesce(autonomous_guard_v1910->'ledger_write_permission'='false'::jsonb,false)
+ and coalesce(autonomous_guard_v1910->'pit_permission'='false'::jsonb,false)
+ and coalesce(autonomous_guard_v1910->'provider_permission'='false'::jsonb,false)
+ and coalesce(autonomous_guard_v1910->'automatic_retry_permission'='false'::jsonb,false)
+ ));
 commit;
 notify pgrst,'reload schema';

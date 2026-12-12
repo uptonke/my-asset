@@ -9472,6 +9472,17 @@
                     <p v-if="autonomousHealth?.health?.nav_break?.reason==='ANCHOR_CAPTURE_MISSING_OR_UNSUPPORTED'" class="text-xs text-amber-300 mt-2">歷史 NAV 沒有可驗證的原始估值快照；需取得原始紀錄，否則保持缺口並累積新週資料。</p>
                     <p v-if="autonomousHealth" class="text-xs text-gray-300 mt-2">NAV {{ autonomousHealth.health.nav_date }}｜連續核證 {{ autonomousHealth.health.verified_weeks }} 週｜{{ autonomousHealth.mode }}｜{{ croDecisionTime(autonomousHealth.finished_at) }}｜{{ autonomousDiagnosticLabel(autonomousHealth.health.gate) }}</p>
                     <p v-else class="text-xs text-gray-400 mt-2">尚無可讀取的遙測核證摘要；請執行一次新版 Dry Run。</p>
+                    <section v-if="autonomousTelemetry?.dry?.guard_display" id="agent-autonomous-guard-v1910" class="rounded-lg border border-white/10 p-3 mt-2">
+                        <h5 class="text-sm font-semibold text-white">自動研究與失效保護 · AGENT 1.9.10</h5>
+                        <div v-for="g in [autonomousTelemetry.dry.guard_display]" :key="g.status">
+                            <p class="text-xs mt-2" :class="g.status==='COMPLETE_RESEARCH_RECEIPT'?'text-emerald-300':'text-amber-300'">{{ ({COMPLETE_RESEARCH_RECEIPT:'研究模組完整（不等於可交易）',PARTIAL_RESEARCH_RECEIPT:'部分研究模組不可用',STALE_OR_OUTSIDE_WINDOW:'非當週新鮮 NAV／週末外',WORKER_FAILED_OR_BLOCKED:'研究程序失敗或阻擋',WORKER_SKIPPED_OR_WAITING:'研究程序跳過或等待',RECEIPT_VALIDATION_FAILED:'失效保護回執核對失敗'})[g.status] }}</p>
+                            <template v-if="g.module_states">
+                                <p class="text-xs text-gray-400 mt-1">觸發 {{ g.trigger }}｜週槽 {{ g.slot_date ?? '—' }}｜NAV {{ g.nav_date ?? '—' }}｜{{ g.worker_reason }}</p>
+                                <div class="flex flex-wrap gap-2 mt-2"><span v-for="(ok,k) in g.module_states" :key="k" class="text-xs" :class="ok?'text-emerald-300':'text-amber-300'">{{ k }}：{{ ok?'有回執':'不可用' }}</span></div>
+                            </template>
+                            <p class="text-xs text-gray-400 mt-2">NAV 完成事件採免付費 Dry Run；每週自動執行最多一次。週日備援需另行啟用；自動失敗不重試。手動診斷仍可執行。無模型、正式排序、交易或帳本寫入權限。</p>
+                        </div>
+                    </section>
                     <div id="agent-cross-module-coverage" class="rounded-lg border border-white/10 p-3 mt-2">
                         <h5 class="text-sm font-semibold text-white">跨模組證據覆蓋率 · AGENT 1.9.0</h5>
                         <p class="text-xs text-gray-400 mt-1">最近一次私人 Dry Run 的已保存計算摘要；候選不等於正式排序、模型晉級或交易許可。不可用也可能是上游來源或樣本不足。</p>

@@ -24,6 +24,7 @@ const hasNavResearchLanes=fs.existsSync(path.join(root,'assets/js/agent-nav-rese
 const hasCashReconciliation=fs.existsSync(path.join(root,'assets/js/agent-cash-reconciliation-v195.mjs'));
 const hasNavRemediation=fs.existsSync(path.join(root,'assets/js/agent-nav-remediation-v196.mjs'));
 const hasUncertainty=fs.existsSync(path.join(root,'assets/js/agent-stat-uncertainty-v197.mjs'));
+const hasAutoGuard=fs.existsSync(path.join(root,'assets/js/agent-autonomous-guard-v1910.mjs'));
 const fixtureHealth={nav_date:'2026-01-10',verified_weeks:1,gate:'ELIGIBLE',coverage:{RETURN:'PARTIAL_CERTIFIED_WINDOW'},
  cross_module_preview:Object.fromEntries(['PORT','HOLD','MON','LEDG','PERF','ATTR','RISK','RCTL','MKT','ECON','OPT','AGENT','ALOC','AUDT'].map(m=>[m,{registered:1,candidates:1,blocked:0,unavailable:0,status:'CANDIDATE_ONLY'}])),
  cro_review_preview:{version:'CRO_REVIEW_V191',legacy_count:1,matched_count:1,mismatch_count:0,review_count:1,focus_count:1,overlap:0,legacy_focus:['RET_MWR'],review_focus:['ALOC_BAND_BREACH_COUNT']}};
@@ -141,6 +142,26 @@ if(hasNavRemediation){
 if(hasUncertainty){
  const {buildUncertainty}=await import(path.join(root,'assets/js/agent-stat-uncertainty-v197.mjs'));
  fixtureReceipt.stat_uncertainty_v197=buildUncertainty(fixtureReceipt.research_detail_v191,fixtureReceipt);
+}
+if(hasAutoGuard){
+ const {STAT_RULES}=await import(path.join(root,'assets/js/agent-statistical-governance-v192.mjs'));
+ const d=fixtureReceipt.research_detail_v191,review=d.health.cro_review_preview,g=d.selection.statistical_governance;
+ const eligible=new Set(g.rows.filter(x=>x.status==='ELIGIBLE_RESEARCH').map(x=>x.id));
+ const score=(engine,ids,scope)=>{const blocked=ids.filter(x=>Object.hasOwn(STAT_RULES,x)&&!eligible.has(x));return {engine,scope,focus_ids:ids,contract_valid:true,statistical_blocked_ids:blocked,statistical_gate_pass:!blocked.length,policy_focus_count:ids.filter(x=>x.startsWith('ALOC_')||x.startsWith('AUDT_')).length}};
+ const scores=[score('RULE_V3',review.legacy_focus,'LEGACY_NATIVE'),score('CRO_V192',review.review_focus,'GOVERNED_NATIVE')];
+ const perms={research_only:true,execution_permission:false,ranking_permission:false,ledger_write_permission:false,pit_permission:false};
+ const q={version:'CRO_DECISION_QUALITY_V198',nav_date:d.nav_date,run_id:fixtureReceipt.run_id,run_attempt:1,commit:'a'.repeat(40),input_sha256:'b'.repeat(64),trial_key:'c'.repeat(64),
+ input:{nav_date:d.nav_date,source_manifest_sha256:'d'.repeat(64),rows:d.selection.legacy_details.map(x=>[x.id,'RETURN',x.id,x.value,x.unit]),rule_focus_ids:review.legacy_focus},
+ scores,pairs:[{left:'RULE_V3',right:'CRO_V192',basis:'DIFFERENT_NATIVE_UNIVERSES',overlap:review.legacy_focus.filter(x=>review.review_focus.includes(x)).length}],
+ gemini:{status:'NO_SAVED_RUN'},numeric_claims:'NOT_APPLICABLE_STRUCTURED_IDS',causal_claims:'NOT_APPLICABLE_STRUCTURED_IDS',performance_quality:'NOT_MEASURED',...perms};
+ fixtureReceipt.decision_quality_v198=q;
+ const c={nav_date:d.nav_date,registered_at:fixtureReceipt.finished_at,trial_key:q.trial_key,input_sha256:q.input_sha256,run_id:q.run_id,run_attempt:1,commit:q.commit,focus:scores.map(x=>({engine:x.engine,focus_ids:x.focus_ids}))};
+ const windows=[[4,'2026-02-14','2026-02-22'],[13,'2026-04-18','2026-04-26']].map(([h,end,earliest])=>({cohort_run_id:q.run_id,cohort_attempt:1,cohort_nav_date:d.nav_date,horizon_weeks:h,anchor_date:'2026-01-17',end_date:end,earliest_review:earliest,status:'PENDING',actual_linked_dietz_pct:null,focus_stability:[],focus_stability_basis:'EXACT_FUTURE_NAV_COHORT_ONLY'}));
+ fixtureReceipt.prospective_v199={version:'CRO_PROSPECTIVE_V199',nav_date:d.nav_date,run_id:q.run_id,run_attempt:1,quality_trial_key:q.trial_key,as_of:fixtureReceipt.finished_at,registration:c,cohorts:[c],cohort_count:1,new_observations:[],windows,history_limit:400,rolling_weeks:26,evaluation_basis:'FIRST_AVAILABLE_CERTIFIED_ACTUAL_CONTEXT_NOT_ENGINE_RETURN',engine_oos_performance:'NOT_IDENTIFIED_NO_COMPARABLE_ACTIONS',archived_proxy:{status:'LIMIT_OR_READ_UNAVAILABLE',rows:[]},...perms};
+ fixtureReceipt.started_at='2026-01-10T23:59:00Z';
+ fixtureReceipt.autonomous_guard_v1910={version:'CRO_AUTONOMOUS_GUARD_V1910',run_id:q.run_id,run_attempt:1,trigger:'manual',slot_date:d.nav_date,nav_date:d.nav_date,worker_status:'PASS',worker_reason:'SHADOW_DRY_RUN_PASS',fresh_nav:true,
+ module_states:Object.fromEntries(['CORE_DETAIL','NAV_AUDIT','NAV_LANES','CASH_RECONCILIATION','NAV_REMEDIATION','UNCERTAINTY','DECISION_QUALITY','PROSPECTIVE'].map(k=>[k,true])),
+ status:'COMPLETE_RESEARCH_RECEIPT',provider_permission:false,automatic_retry_permission:false,...perms};
 }
 const report={version:'v1.0',financial_econometrics:{version:'1.6.10',storage:'SPLIT_V1',report_id:'synthetic-econ',status:'RESEARCH_ONLY'},nav_as_of:'2026-01-10',generated_at:'2026-01-10T12:30:00Z',
  pnl:{'1W':{status:'RESEARCH_ONLY',start:'2026-01-03',end:'2026-01-10',dietz_return_pct:2.5,actual_pnl_twd:250,external_flow_twd:0,unexplained_twd:0,rows:[]},'1M':{status:'RESEARCH_ONLY',dietz_return_pct:-1.25,actual_pnl_twd:-125,rows:[]}},
@@ -563,6 +584,22 @@ try{
              blocked.health.stat_uncertainty==null,blocked.health.nav_remediation!=null,blocked.detail_status];
           },JSON.parse(JSON.stringify(fixtureReceipt)));
           assert.deepEqual(outcome,[7,'RECEIPT_VALIDATION_FAILED',true,true,'VERIFIED']);
+          if(hasAutoGuard){
+           await panel.locator('#agent-decision-quality-v198').waitFor({state:'visible'});
+           await panel.locator('#agent-prospective-v199').waitFor({state:'visible'});
+           const guard=agent.locator('#agent-autonomous-guard-v1910');
+           await guard.waitFor({state:'visible'});
+           assert.match(await guard.innerText(),/研究模組完整/);
+           assert.match(await panel.locator('#agent-prospective-v199').innerText(),/2026-02-22/);
+           const checks=await page.evaluate(async receipt=>{
+            const {decorateReceipt}=await import('/assets/js/agent-cro-selection-v191.mjs');
+            const ok=decorateReceipt(structuredClone(receipt));
+            const bad=structuredClone(receipt);bad.prospective_v199.windows[0].anchor_date='2026-01-10';
+            const rejected=decorateReceipt(bad);
+            return [ok.guard_display?.status,ok.health.prospective?.cohort_count,rejected.health.prospective_error,rejected.guard_display?.status];
+           },JSON.parse(JSON.stringify(fixtureReceipt)));
+           assert.deepEqual(checks,['COMPLETE_RESEARCH_RECEIPT',1,'RECEIPT_VALIDATION_FAILED','RECEIPT_VALIDATION_FAILED']);
+          }
          }
         }
        }

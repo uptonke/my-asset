@@ -483,4 +483,32 @@ class ProspectiveValidationTests(unittest.TestCase):
         self.assertEqual(later["engine_oos_performance"],"NOT_IDENTIFIED_NO_COMPARABLE_ACTIONS")
         self.assertIsNone(build(d,q,[],"2026-12-15T00:00:00+00:00",q)["registration"])
 
+class AutonomousGuardTests(unittest.TestCase):
+    def test_dry_only_weekly_and_fail_closed(self):
+        from datetime import datetime
+        from agent_evidence_autonomous_guard_v1910 import slot,guard_mode,build_guard,auto_failure
+        self.assertEqual(slot(datetime.fromisoformat("2026-12-11T16:01:00+00:00")),"2026-12-12")
+        self.assertEqual(slot(datetime.fromisoformat("2026-12-13T15:59:00+00:00")),"2026-12-12")
+        self.assertIsNone(slot(datetime.fromisoformat("2026-12-13T16:00:00+00:00")))
+        self.assertEqual(guard_mode("workflow_run","DRY_RUN",False),"workflow_run")
+        for mode,refresh in [("LIVE",False),("DRY_RUN",True)]:
+            with self.assertRaisesRegex(ValueError,"AUTOMATIC_DRY_ONLY"):
+                guard_mode("schedule",mode,refresh)
+        row={"run_id":"12","run_attempt":1,"status":"PASS","reason":"SHADOW_DRY_RUN_PASS",
+            "health":{"nav_date":"2026-12-12","gate":"ELIGIBLE"}}
+        g=build_guard(row,"schedule","2026-12-12")
+        self.assertEqual(g["status"],"PARTIAL_RESEARCH_RECEIPT")
+        self.assertTrue(auto_failure("schedule",g))
+        self.assertFalse(auto_failure("manual",g))
+        row["research_detail_v191"]={"health":{k:{} for k in ["nav_sample_audit","nav_research_lanes","cash_reconciliation","nav_remediation"]}}
+        for k in ("stat_uncertainty_v197","decision_quality_v198","prospective_v199"):row[k]={}
+        g=build_guard(row,"workflow_run","2026-12-12")
+        self.assertEqual(g["status"],"COMPLETE_RESEARCH_RECEIPT")
+        self.assertFalse(auto_failure("workflow_run",g))
+        self.assertFalse(g["provider_permission"])
+        self.assertFalse(g["automatic_retry_permission"])
+        self.assertEqual(build_guard(row,"manual",None)["status"],"STALE_OR_OUTSIDE_WINDOW")
+        row["status"]="FAILED";row["reason"]="WORKER_TIMEOUT"
+        self.assertEqual(build_guard(row,"workflow_run","2026-12-12")["status"],"WORKER_FAILED_OR_BLOCKED")
+
 if __name__=="__main__":unittest.main()

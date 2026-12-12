@@ -347,22 +347,37 @@ def main(lane):
     run=os.environ["GITHUB_RUN_ID"];attempt=int(os.environ["GITHUB_RUN_ATTEMPT"])
     if not re.fullmatch(r"[0-9]{1,20}",run) or not 1<=attempt<=1000:raise ValueError("RUN")
     mode="DRY_RUN" if lane=="SHADOW" and os.environ.get("AGENT_SHADOW_DRY_RUN")=="true" else "LIVE"
+    from agent_evidence_autonomous_guard_v1910 import guard_mode,slot,claim_slot,build_guard,auto_failure,AUTO
+    trigger=guard_mode(os.environ.get("GITHUB_EVENT_NAME","workflow_dispatch"),mode,os.environ.get("AGENT_SHADOW_REFRESH_SOURCES")=="true") if lane=="SHADOW" else "manual"
     client=create_client(os.environ["SUPABASE_URL"],os.environ["SUPABASE_SERVICE_ROLE_KEY"])
     identity={"owner_id":owner,"lane":lane,"run_id":run,"run_attempt":attempt}
     # Verify migration and avoid executing an already-receipted attempt.
-    q=client.table(TABLE).select("run_id,research_detail_v191,stat_uncertainty_v197,decision_quality_v198,prospective_v199" if mode=="DRY_RUN" else "run_id")
+    q=client.table(TABLE).select("run_id,research_detail_v191,stat_uncertainty_v197,decision_quality_v198,prospective_v199,autonomous_guard_v1910" if mode=="DRY_RUN" else "run_id")
     for key,value in identity.items():q=q.eq(key,value)
     existing=q.limit(1).execute().data
     if not isinstance(existing,list) or existing:raise RuntimeError("RECEIPT_PREFLIGHT")
     started=datetime.now(timezone.utc)
+    week=slot(started)
+    if trigger in AUTO:
+        if week is None:
+            print("AUTO_OUTSIDE_WEEKEND_WINDOW");return 0
+        if not claim_slot(client,owner,identity,trigger,week):
+            print("AUTO_SLOT_ALREADY_CLAIMED_NO_RETRY");return 0
+        print("AUTO_SLOT_CLAIM_CONFIRMED")
     with tempfile.TemporaryDirectory() as tmp:
         health_path=Path(tmp)/"health.json"
         packet_path=Path(tmp)/"decision_packet.json"
         child_env={**os.environ,"AGENT_RESEARCH_HEALTH_FILE":str(health_path),"AGENT_DECISION_PACKET_FILE":str(packet_path)}
-        p=subprocess.run([sys.executable,str(Path(__file__).with_name(SCRIPTS[lane]))],env=child_env,capture_output=True,text=True,errors="replace")
-        status,reason=classify(lane,p.returncode,p.stdout)
+        timed_out=False
+        try:
+            p=subprocess.run([sys.executable,str(Path(__file__).with_name(SCRIPTS[lane]))],env=child_env,capture_output=True,text=True,errors="replace",timeout=900 if mode=="DRY_RUN" else None)
+            status,reason=classify(lane,p.returncode,p.stdout)
+        except subprocess.TimeoutExpired:
+            timed_out=True
+            p=subprocess.CompletedProcess([],124,"","")
+            status,reason="FAILED","WORKER_TIMEOUT"
         health={}
-        if health_path.exists():
+        if not timed_out and health_path.exists():
             try:
                 raw=json.loads(health_path.read_text(encoding="utf-8"))
                 health=health_payload({**raw,"verified_contiguous_weeks":raw["verified_weeks"]},raw["gate"])
@@ -382,7 +397,7 @@ def main(lane):
             try:
                 from agent_evidence_decision_quality_v198 import build,gemini_saved
                 packet=json.loads(packet_path.read_text(encoding="utf-8"))
-                quality=build(detail,identity,packet,gemini_saved(client,owner,packet),os.environ.get("GITHUB_SHA"))
+                quality=build(detail,identity,packet,gemini_saved(client,owner,packet),os.environ.get("AGENT_RESEARCH_COMMIT_SHA") or os.environ.get("GITHUB_SHA"))
                 if quality is not None and health_bytes(quality)>12000:quality=None
             except Exception:quality=None
         if quality is not None:row["decision_quality_v198"]=quality
@@ -397,17 +412,21 @@ def main(lane):
                 if prospective is not None:row["finished_at"]=stamp
             except Exception:prospective=None
         if prospective is not None:row["prospective_v199"]=prospective
+        guard=build_guard(row,trigger,week) if mode=="DRY_RUN" else None
+        if guard is not None:row["autonomous_guard_v1910"]=guard
         saved=client.table(TABLE).insert(row).execute().data
         if not isinstance(saved,list) or len(saved)!=1 or any(saved[0].get(k)!=v for k,v in identity.items()):raise RuntimeError("RECEIPT_UNCONFIRMED")
         if detail is not None and saved[0].get("research_detail_v191")!=detail:raise RuntimeError("DETAIL_UNCONFIRMED")
         if uncertainty is not None and saved[0].get("stat_uncertainty_v197")!=uncertainty:raise RuntimeError("STAT_DETAIL_UNCONFIRMED")
         if quality is not None and saved[0].get("decision_quality_v198")!=quality:raise RuntimeError("DECISION_DETAIL_UNCONFIRMED")
         if prospective is not None and saved[0].get("prospective_v199")!=prospective:raise RuntimeError("PROSPECTIVE_DETAIL_UNCONFIRMED")
+        if guard is not None and saved[0].get("autonomous_guard_v1910")!=guard:raise RuntimeError("AUTO_GUARD_UNCONFIRMED")
+        if guard is not None:print("AUTONOMOUS_GUARD",guard["status"])
         if mode=="DRY_RUN":print("PROSPECTIVE_MODULE","RECORDED" if prospective is not None else "UNAVAILABLE")
         if mode=="DRY_RUN":print("DECISION_QUALITY_MODULE","RECORDED" if quality is not None else "UNAVAILABLE")
         if mode=="DRY_RUN":print("STAT_UNCERTAINTY_MODULE", "RECORDED" if uncertainty is not None else "UNAVAILABLE")
         print("RESEARCH_TELEMETRY_RECORDED",lane,mode,status,reason)
-        return 1 if p.returncode or status in ("FAILED","BLOCKED") else 0
+        return 1 if p.returncode or status in ("FAILED","BLOCKED") or (guard is not None and auto_failure(trigger,guard)) else 0
 
 if __name__=="__main__":
     try:
