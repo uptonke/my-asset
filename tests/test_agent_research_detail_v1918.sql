@@ -32,6 +32,25 @@ do $$ begin
  raise exception 'live detail accepted';
  exception when check_violation then null;end;
 end $$;
+-- Expanded capacity is specific to research-only cash receipts, not legacy receipts.
+do $ declare original jsonb; expanded jsonb; begin
+ select research_detail_v191 into original from public.agent_research_telemetry_v1861 where run_id='2';
+ expanded:=jsonb_set(original,'{health,cash_reconciliation}',jsonb_build_object(
+  'version','CRO_CASH_RECONCILIATION_V195','research_only',true,
+  'execution_permission',false,'ranking_permission',false,'ledger_write_permission',false,
+  'padding',repeat('x',17000)));
+ update public.agent_research_telemetry_v1861 set research_detail_v191=expanded where run_id='2';
+ if (select octet_length(research_detail_v191::text) from public.agent_research_telemetry_v1861 where run_id='2')<=16384 then raise exception 'expanded fixture not exercised';end if;
+ begin
+  update public.agent_research_telemetry_v1861 set research_detail_v191=jsonb_set(expanded,'{health,cash_reconciliation,execution_permission}','true') where run_id='2';
+  raise exception 'execution-enabled expanded receipt accepted';
+ exception when check_violation then null;end;
+ begin
+  update public.agent_research_telemetry_v1861 set research_detail_v191=jsonb_set(expanded,'{health,cash_reconciliation,padding}',to_jsonb(repeat('x',33000))) where run_id='2';
+  raise exception 'oversized cash receipt accepted';
+ exception when check_violation then null;end;
+ update public.agent_research_telemetry_v1861 set research_detail_v191=original where run_id='2';
+end $;
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 do $$ begin if (select count(*) from public.agent_research_telemetry_v1861)<>2 then raise exception 'owner cannot read';end if;end $$;
