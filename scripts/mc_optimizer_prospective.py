@@ -60,6 +60,8 @@ def capture(parent,detail,now,commit):
                    covariance=c.tolist(),cost_per_side=opt.COST,turnover_cap=opt.CAP)
         from mc_optimizer_penalty_prospective_v210 import capture as capture_penalty
         out["penalty_v210d"]=capture_penalty(training)
+        from mc_optimizer_decision_v220 import capture as capture_decision
+        out["decision_v220"]=capture_decision(training)
     except Exception:
         out.update(status="BLOCKED",reason="TRAINING_EXPOSURE_OR_SOLVE_UNAVAILABLE")
     return out
@@ -110,7 +112,10 @@ def validate_record(row):
         if "penalty_v210d" in v:
             from mc_optimizer_penalty_prospective_v210 import validate as validate_penalty
             validate_penalty(v["penalty_v210d"],t,str(origin))
-    elif v["candidates"] or "penalty_v210d" in v:raise ValueError("BLOCKED_WITH_CANDIDATES")
+        if "decision_v220" in v:
+            from mc_optimizer_decision_v220 import validate as validate_decision
+            validate_decision(v["decision_v220"],t,str(origin))
+    elif v["candidates"] or "penalty_v210d" in v or "decision_v220" in v:raise ValueError("BLOCKED_WITH_CANDIDATES")
     return v
 
 def read_records(client):
@@ -159,8 +164,11 @@ def settle(records,now):
         s["mean_risk_matched_excess"]=float(np.mean(vals)) if vals else None
     from mc_optimizer_penalty_prospective_v210 import settle as settle_penalty
     penalty=settle_penalty(records,rows,pending)
+    from mc_optimizer_decision_v220 import settle as settle_decision, blocked as blocked_decision
+    try:decision_report=settle_decision(records,rows,pending,now)
+    except Exception:decision_report=blocked_decision()
     for row in rows:row.pop("settlement_gross",None)
-    return {"matched_origins":len(mature),"pending":pending,"matured_or_missing":len(rows),"outcomes":rows,"summary":summary,"penalty_v210d":penalty}
+    return {"matched_origins":len(mature),"pending":pending,"matured_or_missing":len(rows),"outcomes":rows,"summary":summary,"penalty_v210d":penalty,"decision_v220":decision_report}
 
 def capture_status(parent,detail,client,*,enabled,now=None):
     out={"version":gov.VERSION,"protocol":PROTOCOL,"status":"NOT_ENABLED","research_only":True,
