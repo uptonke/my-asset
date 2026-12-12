@@ -5,7 +5,7 @@ const finite=v=>typeof v==='number'&&Number.isFinite(v);
 const near=(a,b)=>a===null&&b===null||finite(a)&&finite(b)&&Math.abs(a-b)<=1e-7+1e-8*Math.max(Math.abs(a),Math.abs(b));
 const mean=xs=>xs.reduce((a,b)=>a+b,0)/xs.length;
 const safe=x=>finite(x)?x:null;
-function metrics(xs,rf){
+export function metrics(xs,rf){
  const n=xs.length,l=xs.reduce((a,b)=>a+Math.log1p(b),0);
  const cumulative=n?safe(100*Math.expm1(l)):null,annual=n>=2?safe(100*Math.expm1(l*365.25/(7*n))):null;
  const m=n?mean(xs):0,sd=n>=2?Math.sqrt(xs.reduce((a,b)=>a+(b-m)**2,0)/(n-1)):null;

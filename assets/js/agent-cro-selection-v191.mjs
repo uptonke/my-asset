@@ -4,6 +4,7 @@ import {VERSION as REVIEW_VERSION,REVIEW} from './agent-cro-review-v191.mjs';
 import {statisticallyEligible,validateGovernance,STAT_RULES} from './agent-statistical-governance-v192.mjs';
 import {validateNavSampleAudit} from './agent-nav-sample-audit-v193.mjs';
 import {validateNavResearchLanes} from './agent-nav-research-lanes-v194.mjs';
+import {validateCashReconciliation} from './agent-cash-reconciliation-v195.mjs';
 export const CONTRACT='CRO_REVIEW_SELECTION_V191';
 const labels=Object.freeze({
  RET_DIETZ:'年化 Modified Dietz 報酬',RET_MWR:'年化 MWR／XIRR',SPY_ADJ_ALPHA:'SPY 含息代理 Jensen Alpha',TW50_ADJ_ALPHA:'0050 含息代理 Jensen Alpha',
@@ -98,6 +99,9 @@ export function decorateReceipt(record){
    }
    if(h.nav_research_lanes&&!validateNavResearchLanes(h.nav_research_lanes,h.nav_sample_audit,s)){
     h={...h,nav_research_lanes_error:'LANES_BLOCKED'};delete h.nav_research_lanes;
+   }
+   if(h.cash_reconciliation&&!validateCashReconciliation(h.cash_reconciliation,h.nav_research_lanes)){
+    h={...h,cash_reconciliation_error:'CASH_RESEARCH_BLOCKED'};delete h.cash_reconciliation;
    }
   }
  }

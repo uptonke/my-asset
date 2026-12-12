@@ -9579,6 +9579,41 @@
                                         </section>
                                     </template>
                                     <p v-else-if="autonomousTelemetry.dry.health.nav_research_lanes_error" class="text-xs text-amber-300 mt-2">歷史 NAV 三軌研究未通過核對；原核證樣本及研究排序不變。</p>
+                                    <template v-if="autonomousTelemetry.dry.detail_status==='VERIFIED' && autonomousTelemetry.dry.health.cash_reconciliation">
+                                        <section v-for="c in [autonomousTelemetry.dry.health.cash_reconciliation]" :key="c.nav_date" id="agent-cash-reconciliation-v195" class="rounded border border-white/10 p-3 mt-2">
+                                            <h5 class="text-sm font-semibold text-white">歷史現金調節 · AGENT 1.9.5</h5>
+                                            <p class="text-xs text-gray-400 mt-1">重用同一份 ECON 現金稽核、精度及估值截止日報告；與原帳本事件重新核對。負數是推定現金，不是券商實際透支的證明；所有情境只供研究。</p>
+                                            <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mt-2">
+                                                <div class="agent-kpi"><span>負現金天數</span><strong>{{ c.negative_days }} / {{ c.daily_mask.split('').filter(x=>x!=='U').length }}</strong></div>
+                                                <div class="agent-kpi"><span>負現金區段</span><strong>{{ c.episodes.length }}</strong></div>
+                                                <div class="agent-kpi"><span>最低推定現金 TWD</span><strong>{{ c.minimum_cash_twd.toFixed(2) }}</strong></div>
+                                                <div class="agent-kpi"><span>原推定期初偏移 TWD</span><strong>{{ c.opening_offset_twd.toFixed(2) }}</strong></div>
+                                            </div>
+                                            <p class="text-xs mt-2">推定錨點 {{ c.anchor_date }}｜最近 365 個日曆日；灰色日期無可用推定現金。以下日曆由早至晚。</p>
+                                            <div class="flex flex-wrap gap-px mt-2" aria-label="歷史現金每日狀態">
+                                                <span v-for="(state,i) in c.daily_mask.split('')" :key="i" class="inline-block rounded-sm w-2 h-2" :class="state==='N'?'bg-red-400':state==='P'?'bg-emerald-400':'bg-gray-600'" :title="new Date(Date.parse(c.nav_date)-(364-i)*86400000).toISOString().slice(0,10)+' '+({U:'不可用',N:'負推定現金',P:'非負推定現金'})[state]"></span>
+                                            </div>
+                                            <p class="text-xs text-gray-400 mt-1">紅：負推定現金｜綠：非負｜灰：不可用（不表示無交易）</p>
+                                            <details open class="mt-2"><summary class="text-xs cursor-pointer">逐日負現金區段及起始日帳本事件</summary>
+                                                <div class="overflow-x-auto max-h-64 overflow-y-auto mt-1"><table class="w-full text-xs text-left"><thead><tr><th>起日</th><th>末日</th><th>天數</th><th>起日推定現金 TWD</th><th>事件數</th><th>起日淨現金流 TWD</th><th>入金／出金／買入／賣出／股息／費用／其他</th></tr></thead><tbody>
+                                                    <tr v-for="(e,i) in c.episodes" :key="e[0]" class="border-t border-white/10"><td class="p-1">{{ e[0] }}</td><td class="p-1">{{ e[1] }}</td><td class="p-1">{{ e[2] }}</td><td class="p-1">{{ c.triggers[i]?.closing_cash_twd.toFixed(2) ?? '—' }}</td><td class="p-1">{{ c.triggers[i]?.event_count ?? '—' }}</td><td class="p-1">{{ c.triggers[i]?.net_flow_twd.toFixed(2) ?? '—' }}</td><td class="p-1">{{ c.triggers[i]?.flows_twd.map(x=>x.toFixed(2)).join(' / ') ?? '—' }}</td></tr>
+                                                </tbody></table></div>
+                                                <p class="text-xs text-gray-400 mt-1">最多顯示前 12 個區段起始日事件彙總；起始日淨流量不等於確定根因。同日先後順序與交割資料未獨立核證。</p>
+                                            </details>
+                                            <h6 class="text-xs font-semibold mt-3">來源與異常候選</h6>
+                                            <p class="text-xs mt-1">全帳本事件 {{ c.diagnostics.ledger_events }}｜完全相同的正規化事件候選 {{ c.diagnostics.duplicate_candidate_groups }} 組（多出 {{ c.diagnostics.duplicate_candidate_excess }} 筆）｜其他類型 {{ c.diagnostics.unknown_type_events }} 筆。相同事件可能是合法的重複成交；未證明漏登、重複或分類錯誤。</p>
+                                            <p class="text-xs mt-1">標的幣別不符 {{ c.diagnostics.currency_mismatch_events }}｜幣別未核證 {{ c.diagnostics.currency_unverified_events }}｜交割證據缺少 {{ c.diagnostics.unverified_settlement_events }}｜交易匯率證據缺少 {{ c.diagnostics.unverified_fx_events }}。不可用證據不推定實際錯誤。</p>
+                                            <p class="text-xs mt-1">帳本橋接最大誤差 {{ c.diagnostics.bridge_max_error_twd.toFixed(6) }} TWD｜Decimal 重播最大誤差 {{ c.diagnostics.decimal_max_error_twd.toFixed(6) }} TWD｜逐筆分位四捨五入最大差 {{ c.diagnostics.cent_rounding_max_delta_twd.toFixed(2) }} TWD。</p>
+                                            <p class="text-xs mt-1">ECON 截止日比較（原始現金歸零基礎，僅診斷）：{{ c.diagnostics.cutoff_pairs }} 筆同端點｜前日 MAE {{ c.diagnostics.prior_mae_twd===null?'—':c.diagnostics.prior_mae_twd.toFixed(2) }}｜當日 MAE {{ c.diagnostics.eod_mae_twd===null?'—':c.diagnostics.eod_mae_twd.toFixed(2) }} TWD。AUDT 交割報告 {{ c.diagnostics.audt_status==='MATCHED_SOURCE'?'來源核對通過':'不可用' }}｜區間 {{ c.diagnostics.audt_intervals }}｜相鄰兩期流量恆等式通過 {{ c.diagnostics.audt_timing_pairs }}。不選定實際截止日或交割日。</p>
+                                            <h6 class="text-xs font-semibold mt-3">期初現金偏移敏感度（TWD）</h6>
+                                            <p class="text-xs text-gray-400">對原一次性推定期初現金加入常數；不新增入金、不逐日歸零、不改外部現金流或價格。最小偏移是事後樣本內診斷，不是可採用的修正金額。所有情境禁止排序與交易。</p>
+                                            <div class="overflow-x-auto mt-1"><table class="w-full text-xs text-left"><thead><tr><th>假設</th><th>偏移</th><th>最新假設 NAV TWD</th><th>對記錄 NAV 差 TWD</th><th>負現金日</th><th>連續／有效週</th><th>連結 Dietz</th><th>年化波動率</th><th>Sharpe</th><th>記錄配對週／MAE pp</th><th>基準配對週／平均差 pp</th></tr></thead><tbody>
+                                                <tr v-for="s in c.scenarios" :key="s.id" class="border-t border-white/10"><td class="p-1 whitespace-nowrap">{{ ({BASELINE:'原重建',OFFSET_PLUS_5000:'期初 +5,000',OFFSET_PLUS_10000:'期初 +10,000',WINDOW_MINIMUM_OFFSET:'消除本窗負現金最小偏移'})[s.id] }}</td><td class="p-1">{{ s.shift_twd.toFixed(2) }}</td><td class="p-1">{{ s.latest_nav_twd===null?'—':s.latest_nav_twd.toFixed(2) }}</td><td class="p-1">{{ s.latest_nav_diff_twd===null?'—':s.latest_nav_diff_twd.toFixed(2) }}</td><td class="p-1">{{ s.negative_days }}</td><td class="p-1">{{ s.weeks }} / {{ s.valid_weeks }}</td><td class="p-1">{{ s.linked_dietz_pct===null?'—':s.linked_dietz_pct.toFixed(2)+'%' }}</td><td class="p-1">{{ s.annualized_vol_pct===null?'—':s.annualized_vol_pct.toFixed(2)+'%' }}</td><td class="p-1">{{ s.sharpe===null?'—':s.sharpe.toFixed(2) }}</td><td class="p-1">{{ s.recorded_pairs }} / {{ s.recorded_mae_pp===null?'—':s.recorded_mae_pp.toFixed(3) }}</td><td class="p-1">{{ s.baseline_pairs }} / {{ s.baseline_mean_diff_pp===null?'—':s.baseline_mean_diff_pp.toFixed(3) }}</td></tr>
+                                            </tbody></table></div>
+                                            <p class="text-xs text-gray-400 mt-2">最新記錄 NAV {{ c.latest_recorded_nav_twd.toFixed(2) }} TWD。情境績效使用各自最新連續週數，不能直接比較不同期間的 Sharpe；同週偏差另列。負現金消除不代表其他估值缺口已修復，也不構成核證。</p>
+                                        </section>
+                                    </template>
+                                    <p v-else-if="autonomousTelemetry.dry.health.cash_reconciliation_error" class="text-xs text-amber-300 mt-2">歷史現金調節未通過來源或回執核對；原核證樣本及研究排序不變。</p>
                                     <p v-if="autonomousTelemetry.dry.detail_status==='VERIFIED'" class="text-xs text-gray-300 mt-2">獨立明細已核對｜選擇契約可用候選 {{ autonomousTelemetry.dry.review_display.eligible_count }} 項｜Gemini 未啟用</p>
                                     <p v-else class="text-xs text-amber-300 mt-2">{{ autonomousTelemetry.dry.detail_status==='INVALID'?'獨立明細身分未核對':'舊版回執：尚未保存獨立明細' }}</p>
                                     <p class="text-xs text-gray-400 mt-2">共同重點 {{ autonomousTelemetry.dry.health.cro_review_preview.overlap }} 筆。重點差異不等於新版較準確；治理優先順序為預設研究規則。</p>

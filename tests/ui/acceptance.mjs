@@ -21,6 +21,7 @@ const hasDetail=fs.existsSync(path.join(root,'assets/js/agent-cro-selection-v191
 const hasStatGovernance=fs.existsSync(path.join(root,'assets/js/agent-statistical-governance-v192.mjs'));
 const hasNavSampleAudit=fs.existsSync(path.join(root,'assets/js/agent-nav-sample-audit-v193.mjs'));
 const hasNavResearchLanes=fs.existsSync(path.join(root,'assets/js/agent-nav-research-lanes-v194.mjs'));
+const hasCashReconciliation=fs.existsSync(path.join(root,'assets/js/agent-cash-reconciliation-v195.mjs'));
 const fixtureHealth={nav_date:'2026-01-10',verified_weeks:1,gate:'ELIGIBLE',coverage:{RETURN:'PARTIAL_CERTIFIED_WINDOW'},
  cross_module_preview:Object.fromEntries(['PORT','HOLD','MON','LEDG','PERF','ATTR','RISK','RCTL','MKT','ECON','OPT','AGENT','ALOC','AUDT'].map(m=>[m,{registered:1,candidates:1,blocked:0,unavailable:0,status:'CANDIDATE_ONLY'}])),
  cro_review_preview:{version:'CRO_REVIEW_V191',legacy_count:1,matched_count:1,mismatch_count:0,review_count:1,focus_count:1,overlap:0,legacy_focus:['RET_MWR'],review_focus:['ALOC_BAND_BREACH_COUNT']}};
@@ -85,6 +86,23 @@ if(hasNavResearchLanes){
  const g=fixtureReceipt.research_detail_v191.selection.statistical_governance.rows;
  g.find(r=>r.id==='RET_DIETZ').value=lanes[0].annualized_dietz_pct;
  g.find(r=>r.id==='EFF_SHARPE').value=lanes[0].sharpe;
+}
+if(hasCashReconciliation){
+ const l=fixtureHealth.nav_research_lanes,baseline=l.rows.map(r=>r[3]),recorded=l.rows.map(r=>r[2]);
+ const mask='U'.repeat(329)+'N'.repeat(7)+'P'.repeat(29),dateAt=i=>new Date(Date.parse(l.nav_date)-(364-i)*86400000).toISOString().slice(0,10);
+ const p=baseline.flatMap((x,j)=>x!==null&&recorded[j]!==null?[100*(x-recorded[j])]:[]);
+ const {weeks,linked_dietz_pct,annualized_dietz_pct,annualized_vol_pct,sharpe}=l.lanes[2];
+ const scenarios=['BASELINE','OFFSET_PLUS_5000','OFFSET_PLUS_10000','WINDOW_MINIMUM_OFFSET'].map((id,i)=>({
+  id,shift_twd:[0,5000,10000,100][i],negative_days:i===0?7:0,returns:baseline.slice(),weeks,linked_dietz_pct,annualized_dietz_pct,annualized_vol_pct,sharpe,
+  latest_nav_twd:10050+[0,5000,10000,100][i],latest_nav_diff_twd:50+[0,5000,10000,100][i],valid_weeks:4,recorded_pairs:p.length,recorded_mae_pp:p.reduce((a,b)=>a+Math.abs(b),0)/p.length,baseline_pairs:4,baseline_mean_diff_pp:0
+ }));
+ fixtureHealth.cash_reconciliation={version:'CRO_CASH_RECONCILIATION_V195',nav_date:l.nav_date,detail_sha256:l.detail_sha256,
+  anchor_date:dateAt(329),opening_offset_twd:-20,minimum_cash_twd:-100,latest_recorded_nav_twd:10000,daily_mask:mask,negative_days:7,
+  episodes:[[dateAt(329),dateAt(335),7]],triggers:[{date:dateAt(329),net_flow_twd:-100,flows_twd:[0,0,0,0,0,-100,0],event_count:1,closing_cash_twd:-100}],
+  diagnostics:{ledger_events:3,duplicate_candidate_groups:0,duplicate_candidate_excess:0,unknown_type_events:0,currency_mismatch_events:0,currency_unverified_events:0,
+   unverified_settlement_events:3,unverified_fx_events:3,bridge_max_error_twd:0,decimal_max_error_twd:0,cent_rounding_max_delta_twd:0,
+   cutoff_pairs:1,prior_mae_twd:10,eod_mae_twd:12,audt_status:'UNAVAILABLE',audt_intervals:0,audt_timing_pairs:0},
+  scenarios,research_only:true,execution_permission:false,ranking_permission:false,ledger_write_permission:false};
 }
 const report={version:'v1.0',financial_econometrics:{version:'1.6.10',storage:'SPLIT_V1',report_id:'synthetic-econ',status:'RESEARCH_ONLY'},nav_as_of:'2026-01-10',generated_at:'2026-01-10T12:30:00Z',
  pnl:{'1W':{status:'RESEARCH_ONLY',start:'2026-01-03',end:'2026-01-10',dietz_return_pct:2.5,actual_pnl_twd:250,external_flow_twd:0,unexplained_twd:0,rows:[]},'1M':{status:'RESEARCH_ONLY',dietz_return_pct:-1.25,actual_pnl_twd:-125,rows:[]}},
@@ -452,6 +470,26 @@ try{
          blocked.health.nav_research_lanes==null,blocked.detail_status,blocked.health.nav_sample_audit?.verified_weeks];
        },JSON.parse(JSON.stringify(fixtureReceipt)));
        assert.deepEqual(result,[3,'LANES_BLOCKED',true,'VERIFIED',2]);
+       if(hasCashReconciliation){
+        const cash=panel.locator('#agent-cash-reconciliation-v195');
+        await cash.waitFor({state:'visible'});
+        assert.equal(await cash.locator('[aria-label="歷史現金每日狀態"] span').count(),365);
+        assert.equal(await cash.locator('table').nth(0).locator('tbody tr').count(),1);
+        assert.equal(await cash.locator('table').nth(1).locator('tbody tr').count(),4);
+        assert.match(await cash.innerText(),/7 \/ 36/);
+        assert.match(await cash.innerText(),/不新增入金/);
+        assert.match(await cash.innerText(),/未證明漏登、重複或分類錯誤/);
+        const isolated=await page.evaluate(async receipt=>{
+         const {decorateReceipt}=await import('/assets/js/agent-cro-selection-v191.mjs');
+         const good=decorateReceipt(structuredClone(receipt));
+         const bad=structuredClone(receipt);
+         bad.research_detail_v191.health.cash_reconciliation.scenarios[0].returns[0]=.99;
+         const blocked=decorateReceipt(bad);
+         return [good.health.cash_reconciliation?.negative_days,blocked.health.cash_reconciliation_error,
+          blocked.health.cash_reconciliation==null,blocked.detail_status,blocked.health.nav_research_lanes?.lanes[1].weeks];
+        },JSON.parse(JSON.stringify(fixtureReceipt)));
+        assert.deepEqual(isolated,[7,'CASH_RESEARCH_BLOCKED',true,'VERIFIED',3]);
+       }
       }
      }
     }
