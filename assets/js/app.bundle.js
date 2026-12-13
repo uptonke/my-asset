@@ -1,4 +1,4 @@
-const { createApp, ref, computed, onMounted, watch, nextTick } = Vue;
+const { createApp, ref, computed, onMounted, onUnmounted, watch, nextTick } = Vue;
 
 // BEGIN CRO reliability helpers v1.1.0
 class CroError extends Error {
@@ -2169,6 +2169,7 @@ ${JSON.stringify(croCompact(candidates))}
         };
 
         const handleLogout = async () => {
+            stopPriceAuto();
             if(croRun)croRun.abort();
             invalidateMcOptReportRead();
             performanceAttribution.value=null;
@@ -2208,6 +2209,10 @@ ${JSON.stringify(croCompact(candidates))}
         const transactions = ref([]);
         const realHistoryData = ref([]);
         const priceMap = ref({});
+        const autoPriceEnabled=ref(false), autoPriceSnapshot=ref(null), autoPriceClock=ref(Date.now());
+        const autoPriceState=ref('IDLE');
+        let autoPriceEpoch=0, autoPriceFlight=null, autoPriceLastAttempt=0, autoPriceTimer=null, autoPriceAuthSub=null;
+
         const stockMeta = ref({});
 
         const stats = ref({
@@ -2464,6 +2469,7 @@ ${JSON.stringify(croCompact(candidates))}
         }
 
         async function fetchPrices() {
+            stopPriceAuto(); // Explicit legacy update must not be hidden by the overlay.
             if (!sheetUrl.value) { alert('請輸入 Google Sheet 網址'); return; }
             let sheetId = null; let gid = '0';
             const matchId = sheetUrl.value.match(/\/d\/([a-zA-Z0-9-_]+)/);
@@ -2523,6 +2529,104 @@ ${JSON.stringify(croCompact(candidates))}
             return Object.values(map).filter(h => h.shares > 0.0001);
         });
 
+        // BEGIN PRICE V105 pure validation
+        function validatePriceSnapshotV105(packet, sourceHash, now) {
+            if(!packet||packet.version!=='PRICE_V105'||packet.source_time_verified!==false||
+                typeof packet.source_sha256!=='string'||packet.source_sha256!==sourceHash||
+                !/^[a-f0-9]{64}$/.test(sourceHash)||typeof packet.fetched_at!=='string')return null;
+            const fetched=Date.parse(packet.fetched_at), prices=packet.prices;
+            if(!Number.isFinite(fetched)||fetched>now||now-fetched>900000||
+                !prices||typeof prices!=='object'||Array.isArray(prices))return null;
+            const entries=Object.entries(prices);
+            if(!Number.isInteger(packet.quote_count)||entries.length!==packet.quote_count||
+                entries.length<1||entries.length>512||
+                new TextEncoder().encode(JSON.stringify(prices)).length>32768||
+                entries.some(([k,v])=>! /^[A-Z0-9][A-Z0-9.:-]{0,31}$/.test(k)||typeof v!=='number'||!Number.isFinite(v)||v<=0||v>1e9))return null;
+            return {fetched,prices:Object.fromEntries(entries)};
+        }
+        function completePriceOverlayV105(snapshot, holdings, saved, now) {
+            if(!snapshot||now<snapshot.fetched||now-snapshot.fetched>900000||!holdings.length)return null;
+            const marks={...saved};
+            for(const h of holdings){
+                const ticker=String(h.ticker||'').trim().toUpperCase();
+                const key=Object.hasOwn(snapshot.prices,ticker)?ticker:ticker.replace(/^(\d{4,6}[A-Z]?)\.(TW|TWO)$/,'$1');
+                if(!Object.hasOwn(snapshot.prices,key))return null;
+                marks[h.ticker]=snapshot.prices[key];
+            }
+            return marks;
+        }
+        // END PRICE V105 pure validation
+        const autoPriceOverlay=computed(()=>autoPriceEnabled.value&&isLoggedIn.value&&cloudHydrated.value?
+            completePriceOverlayV105(autoPriceSnapshot.value,holdingsFlat.value,priceMap.value,autoPriceClock.value):null);
+        const effectivePriceMap=computed(()=>autoPriceOverlay.value||priceMap.value);
+        const autoPriceLabel=computed(()=>{
+            if(!autoPriceEnabled.value)return '自動報價：關閉';
+            if(autoPriceOverlay.value)return 'Sheet 同步 '+new Date(autoPriceSnapshot.value.fetched).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour12:false})+'（非交易所報價時間）';
+            if(autoPriceState.value==='LOADING')return '讀取自動報價中 · 使用儲存價格';
+            return '自動報價未確認／過期／缺漏 · 使用儲存價格';
+        });
+        function clearPriceSnapshot(){
+            autoPriceEpoch++;autoPriceFlight=null;autoPriceLastAttempt=0;
+            autoPriceSnapshot.value=null;autoPriceClock.value=Date.now();autoPriceState.value='IDLE';
+        }
+        function stopPriceAuto(){
+            autoPriceEnabled.value=false;clearPriceSnapshot();
+        }
+        async function refreshPriceAuto(){
+            const now=Date.now();autoPriceClock.value=now;
+            if(!autoPriceEnabled.value||!isLoggedIn.value||!cloudHydrated.value||isDbSyncing.value||
+                !cloudWriteBaseline?.uid||document.visibilityState!=='visible'||autoPriceFlight||
+                (autoPriceLastAttempt&&now-autoPriceLastAttempt<300000))return;
+            const epoch=autoPriceEpoch,uid=cloudWriteBaseline.uid,source=sheetUrl.value,flight={};
+            autoPriceFlight=flight;autoPriceLastAttempt=now;autoPriceState.value='LOADING';
+            const current=()=>epoch===autoPriceEpoch&&autoPriceEnabled.value&&isLoggedIn.value&&
+                cloudHydrated.value&&cloudWriteBaseline?.uid===uid&&sheetUrl.value===source;
+            try{
+                const before=await supabase.auth.getSession();
+                if(!current()||before.error||before.data?.session?.user?.id!==uid)throw Error('PRICE_AUTH');
+                if(typeof source!=='string'||!source)throw Error('PRICE_SOURCE');
+                const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(source));
+                const hash=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+                if(!current())return;
+                const result=await supabase.rpc('price_read_v105');
+                const after=await supabase.auth.getSession();
+                if(!current()||after.error||after.data?.session?.user?.id!==uid||result.error)throw Error('PRICE_READ');
+                const packet=validatePriceSnapshotV105(result.data,hash,Date.now());
+                if(!packet)throw Error('PRICE_PACKET');
+                autoPriceClock.value=Date.now();
+                autoPriceSnapshot.value=packet;autoPriceState.value='READY';
+            }catch{
+                if(current()){autoPriceSnapshot.value=null;autoPriceState.value='UNAVAILABLE';}
+            }finally{
+                if(autoPriceFlight===flight)autoPriceFlight=null;
+            }
+        }
+        function togglePriceAuto(){
+            if(autoPriceEnabled.value){stopPriceAuto();return;}
+            if(!isLoggedIn.value||!cloudHydrated.value||!cloudWriteBaseline?.uid)return;
+            clearPriceSnapshot();autoPriceEnabled.value=true;void refreshPriceAuto();
+        }
+        function priceVisibility(){
+            autoPriceClock.value=Date.now();
+            if(document.visibilityState==='visible')void refreshPriceAuto();
+        }
+        watch([isLoggedIn,cloudHydrated,sheetUrl],()=>stopPriceAuto(),{flush:'sync'});
+        watch(autoPriceOverlay,()=>nextTick(()=>updateCharts()));
+        onMounted(()=>{
+            autoPriceTimer=setInterval(priceVisibility,30000);
+            document.addEventListener('visibilitychange',priceVisibility);
+            if(typeof supabase.auth.onAuthStateChange==='function'){
+                const sub=supabase.auth.onAuthStateChange((event,session)=>{
+                    if(event==='SIGNED_OUT'||(cloudWriteBaseline?.uid&&session?.user?.id!==cloudWriteBaseline.uid))stopPriceAuto();
+                });
+                autoPriceAuthSub=sub.data?.subscription||null;
+            }
+        });
+        if(typeof onUnmounted==='function')onUnmounted(()=>{
+            stopPriceAuto();if(autoPriceTimer!==null)clearInterval(autoPriceTimer);
+            document.removeEventListener('visibilitychange',priceVisibility);autoPriceAuthSub?.unsubscribe();
+        });
+
         const groupedHoldings = computed(() => {
             const groups = {};
             let grandTotal = 0;
@@ -2542,7 +2646,7 @@ ${JSON.stringify(croCompact(candidates))}
             });
 
             holdingsFlat.value.forEach(h => {
-                const rawPrice = priceMap.value[h.ticker];
+                const rawPrice = effectivePriceMap.value[h.ticker];
                 let isUSD = (h.category === '美股' || h.category === '加密貨幣');
                 let effectiveNativePrice = h.manualPrice || rawPrice || (h.totalCostTwd / h.shares / (isUSD ? exchangeRate.value : 1));
                 const currentPriceTwd = effectiveNativePrice * (isUSD ? exchangeRate.value : 1);
@@ -2855,7 +2959,7 @@ const navLiveWindow=computed(()=>{
     const m=navChangeModule.value;
     if(!m)return {status:'UNAVAILABLE',reason:navChangeLoadError.value?'MODULE_LOAD_FAILED':'MODULE_LOADING'};
     try{
-        const live=m.browserLiveMarks({groups:groupedHoldings.value,priceMap:priceMap.value,cash:cashBalance.value,fx:exchangeRate.value,nav:totalPortfolioNav.value,now:new Date()});
+        const live=m.browserLiveMarks({groups:groupedHoldings.value,priceMap:effectivePriceMap.value,cash:cashBalance.value,fx:exchangeRate.value,nav:totalPortfolioNav.value,now:new Date()});
         return m.liveNavChange({history:realHistoryData.value,ledger:transactions.value,live,hydrated:true});
     }catch{return {status:'UNAVAILABLE',reason:'INVALID_BROWSER_MARKS'};}
 });
@@ -5223,7 +5327,7 @@ if (backendTail && (
             return (totalStockValueTwd.value / activeFireTarget.value.amount) * 100;
         });
 
-        async function manualUpdate(stock) { if(stock.manualPrice) { priceMap.value[stock.ticker] = stock.manualPrice; saveData(); } }
+        async function manualUpdate(stock) { if(stock.manualPrice) { stopPriceAuto(); priceMap.value[stock.ticker] = stock.manualPrice; saveData(); } }
 
         function removeTransaction(txToRemove) {
             if(confirm('確認刪除此筆交易?')) {
@@ -10059,7 +10163,7 @@ chartCML.data.datasets = [
             reversedTransactions, txForm, historyForm, riskParams, stats, exchangeRate,
             holdingsSearch, holdingsView, holdingsSort, filteredHoldingsCount, holdingsAlertCount, holdingsVisibleStats,
             txFlowMode, txIntent, txTypeOptions, setTxIntent, ledgerDraftPreview,
-            sheetUrl, addTransaction, addHistoryRecord,
+            sheetUrl, addTransaction, addHistoryRecord, autoPriceEnabled, autoPriceLabel, togglePriceAuto,
             removeTransaction, removeHistoryByDate, croProtectedNav, manualUpdate, updateMeta, fetchPrices,
             exportAll, exportHoldingsCsv, exportPortfolioPdf, exportAiPortfolioJson, exportAuditGovernanceJson, importData, getTypeColor, getCategoryColorCode, formatNumber, formatQuantity, formatCurrency, formatPercent,
             lastUpdate, displayHistory, enrichedHistory, quantStartDate, dataFrequency,
