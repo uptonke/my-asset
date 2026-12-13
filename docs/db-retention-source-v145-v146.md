@@ -11,13 +11,22 @@ project-level cap, not a billing measurement or guarantee of disk free space.
 Archive expiration is indefinite pending an explicit approved historical policy.
 If cap or pending review blocks the queue, stop and review rather than delete.
 
-After deployment check service-only RPC permissions and run DB Retention Source
-Acceptance (metadata mode). It uses server-side reader and seal checks, browser
-projection parity, MC permission/binding field checks, presence of AGENT telemetry,
-released-source absence and receipt object presence. It does NOT validate numeric
-MC replay, provider runtime, freshness, exact historical panel equivalence, all
-external dependencies, or browser user sessions. Its PASS is a shared database
-source-contract check, not a full AGENT/ECON/MC production acceptance.
+After deployment of the base migration and sql/db_source_metadata_v146a.sql,
+check service-only RPC permissions and run DB Retention Source Acceptance
+(metadata mode). The v146a API checks seal/manifest agreement, chunk index
+coverage, permission boundaries, binding-field presence, AGENT telemetry
+presence, released-source absence and receipt object presence. It does not
+reconstruct report bodies or validate bytes or browser projection. It emits
+DB_RETENTION_SOURCE_METADATA_ACCEPTANCE_PASS only. Independently, a database
+operator must execute db_source_acceptance_v146 for the current report and
+check all eight original boolean fields (do not publish the private receipt).
+That full SQL check verifies the source bytes and browser projection, and
+does not need to go through PostgREST. Repeat when the source changes before
+claiming full source-contract acceptance. Neither check validates numeric MC
+replay, provider runtime, freshness, historical panel equivalence, external
+dependencies or browser user sessions. The original combined API audit
+encountered statement timeout; do not increase API-wide timeouts or retry
+the expensive call. Failure stage and allowlisted error codes are safe to log.
 
 Restore mode downloads and checks one released archive against its receipt,
 requiring additional egress. It is optional; earlier successful released restore
