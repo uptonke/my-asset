@@ -21,3 +21,15 @@ to both standalone workflows merely to save traffic. Extra in-memory copies
 may increase peak memory. The isolated tests do not establish production
 numerical or memory parity; live acceptance is required. The feature flag
 for publication digest verification remains independently controlled.
+
+## DB 1.3.3c.1 — separate data reuse and sample eligibility
+
+Default strict mode retains the full standalone MC gate. Explicit source mode
+may accept successful short-history research only when the existing engine
+reports SHORT_HISTORY_RESEARCH_ONLY, simulation and unclipped tail succeeded,
+research permissions remain closed, and sample counts are within the configured
+short-history range. Both modes still require CRO and source stability. A source
+mode pass is explicitly not a full MC pass; the full MC acceptance marker is
+never emitted for partial research. Fixed allowlisted MC reason labels distinguish
+other failures without exposing report values. No changes to model thresholds,
+financial calculations, or trading permissions.
