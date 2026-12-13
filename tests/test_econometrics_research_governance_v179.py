@@ -15,7 +15,7 @@ def fixture(n=110):
     scenarios=[];trials=[]
     for cost in COSTS:
         scenarios.append({"cost_multiplier":cost,"common_observations":n,"period_matrix":{
-            "dates":ds,"candidate_names":list(NAMES),"net_returns":a.tolist()}})
+            "dates":list(ds),"candidate_names":list(NAMES),"net_returns":a.tolist()}})
         for method in NAMES:
             s={"engine":"COST_WALK_FORWARD","method":method,"cost_multiplier":cost,
                "source_input_sha256":"a"*64,"config_sha256":"b"*64,"train_start":"2022-01-01",
@@ -76,7 +76,13 @@ class DSRTests(unittest.TestCase):
     def test_cost_family_and_identity(self):
         s=fixture();s["trials"][0]["trial_id"]="x"
         self.assertEqual(build(s)["status"],"BLOCKED")
-        s=fixture();s["scenarios"][1]["period_matrix"]["dates"][1]="2023-01-10"
+        s=fixture()
+        s["scenarios"][1]["period_matrix"]["dates"][1]="2023-01-10"
+        # Mutate one scenario only: verify the fault is actually injected.
+        self.assertEqual(s["scenarios"][0]["period_matrix"]["dates"][1],"2023-01-09")
+        self.assertEqual(s["scenarios"][2]["period_matrix"]["dates"][1],"2023-01-09")
+        with self.assertRaisesRegex(ValueError,"COST_ALIGNMENT"):
+            trial_audit(s)
         self.assertEqual(build(s)["status"],"BLOCKED")
 
 if __name__=="__main__":unittest.main()
