@@ -235,7 +235,7 @@ def decode_sections(refs,blocks):
         if canonical(out[key])!=raw:raise ValueError("BLOCK_CANONICAL")
     return out
 
-def capture(client,detail,report_id,commit,*,extended=False,robustness=False,placebo=False,dsr=False):
+def capture(client,detail,report_id,commit,*,extended=False,robustness=False,placebo=False,dsr=False,pbo=False):
     try:
         from econometrics_panel_oos import MODELS,HORIZONS
         from econometrics_prospective_economic import _validate_evidence
@@ -253,6 +253,9 @@ def capture(client,detail,report_id,commit,*,extended=False,robustness=False,pla
         if dsr:
             from econometrics_dsr_v179 import build as build_dsr
             extras["dsr"]=build_dsr(extras["optimizer"])
+        if pbo:
+            from econometrics_pbo_v1710 import build as build_pbo
+            extras["pbo"]=build_pbo(extras["optimizer"])
         sections=split_sections(v,extras)
         refs,blocks=encode_sections(sections)
         if decode_sections(refs,blocks)!=sections:raise ValueError("ROUNDTRIP")
@@ -270,6 +273,8 @@ def capture(client,detail,report_id,commit,*,extended=False,robustness=False,pla
             manifest.update(placebo_status=extras["placebo"]["status"],placebo_sha256=digest(extras["placebo"]))
         if dsr:
             manifest.update(dsr_diagnostic_status=extras["dsr"]["status"],dsr_diagnostic_sha256=digest(extras["dsr"]))
+        if pbo:
+            manifest.update(pbo_diagnostic_status=extras["pbo"]["status"],pbo_diagnostic_sha256=digest(extras["pbo"]))
         raw=canonical(manifest).decode("utf-8");sha=sha_text(raw)
         ans=client.rpc("archive_econ_research_v1745",{"p_report_id":report_id,"p_manifest":raw,"p_sha256":sha,"p_blocks":blocks}).execute().data
         if not isinstance(ans,dict) or ans.get("status") not in ("ARCHIVED","ALREADY_ARCHIVED") or ans.get("report_id")!=report_id or ans.get("manifest_sha256")!=sha:
