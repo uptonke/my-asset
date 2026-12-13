@@ -1,0 +1,44 @@
+name: AGENT 2.0 Final Acceptance (isolated)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/agent-v200-final-acceptance.yml'
+      - 'tests/test_agent_final_acceptance_v200.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fault-and-rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: pip install -r requirements.txt
+      - name: Isolated provider failure
+        run: node tests/test_cro_gemini_proxy_v1805.mjs
+      - name: Isolated database failure and release checks
+        run: python -m unittest discover -s tests -p test_agent_final_acceptance_v200.py -v
+      - name: Rollback rehearsal (local worktree only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          candidate=0eecca9a6c693a9a166b645b4bacec9cab9ecb3f
+          previous=$(git rev-parse "$candidate^1")
+          tmp=$(mktemp -d)
+          git worktree add --detach "$tmp/rollback" "$candidate"
+          trap 'git worktree remove --force "$tmp/rollback"; rm -rf "$tmp"' EXIT
+          cd "$tmp/rollback"
+          git -c user.name=Acceptance -c user.email=acceptance@example.invalid revert --no-edit -m 1 "$candidate"
+          test "$(git rev-parse HEAD^{tree})" = "$(git rev-parse "$previous^{tree}")"
+          python -m unittest discover -s tests -p test_agent_shadow_v18.py
+          node tests/test_cro_gemini_proxy_v1805.mjs
+          echo "ROLLBACK_REHEARSAL_PASS: RC2 merge reverted locally; previous tree and selected regressions verified"
