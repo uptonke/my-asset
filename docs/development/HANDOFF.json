@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "1d00d832361fc224593d47837a1e1f03a529de1f",
+  "baseline": "a30e2b4b6f77e0eade12e05bad30136ba2627994",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -201,10 +201,33 @@
     },
     {
       "id": "AOS-013",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Offline exact model allowlist, budget reservation simulation, frozen public synthetic benchmark and metrics.",
+      "evidence": [
+        {
+          "target": "ea030591731448d9c8eee6715e02a3d39b57eb29",
+          "kind": "run",
+          "id": 49123988271
+        },
+        {
+          "target": "ea030591731448d9c8eee6715e02a3d39b57eb29",
+          "kind": "run",
+          "id": 49123988353
+        },
+        {
+          "target": "a30e2b4b6f77e0eade12e05bad30136ba2627994",
+          "kind": "pr",
+          "id": 270
+        }
+      ],
+      "next": "PR 270 merged; offline budget and public synthetic benchmark tests passed. Live budgets, pricing and blind evaluation remain unverified."
+    },
+    {
+      "id": "AOS-020",
+      "status": "PENDING",
+      "scope": "Offline proposed quant tool catalog, canonical metric parity, strict read-only proposal schema and default denial.",
       "evidence": [],
-      "next": "Review exact candidate CI and diff. Live transport, durable budgets, real pricing and blind evaluation remain separate; owner merge approval required."
+      "next": "Review exact candidate CI and diff; no executable tool bindings. AOS 0.2.1 separately reviews adapters and source receipts."
     }
   ],
   "known_issues": [
