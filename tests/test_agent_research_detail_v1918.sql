@@ -112,9 +112,35 @@ do $auto_guard$ declare v jsonb; begin
  update public.agent_research_telemetry_v1861 set autonomous_guard_v1910=jsonb_set(v,'{worker_status}','"FAILED"') where run_id='2';
  raise exception 'worker status mismatch accepted'; exception when check_violation then null;end;
 end $auto_guard$;
+-- V1912 release gate: verify append-only claims and telemetry privileges for every role.
+do $v1912_privileges$ declare t text; p text; begin
+ foreach t in array array['public.agent_auto_slot_claim_v1910','public.agent_research_telemetry_v1861'] loop
+  if not has_table_privilege('authenticated',t,'SELECT') then raise exception 'owner read privilege missing: %',t; end if;
+  foreach p in array array['INSERT','UPDATE','DELETE','TRUNCATE'] loop
+   if has_table_privilege('authenticated',t,p) then raise exception 'authenticated write privilege: % %',t,p;end if;
+  end loop;
+  foreach p in array array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE'] loop
+   if has_table_privilege('anon',t,p) then raise exception 'anonymous privilege: % %',t,p;end if;
+  end loop;
+  foreach p in array array['UPDATE','DELETE','TRUNCATE'] loop
+   if has_table_privilege('service_role',t,p) then raise exception 'service role mutation privilege: % %',t,p;end if;
+  end loop;
+ end loop;
+end $v1912_privileges$;
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
-do $$ begin if (select count(*) from public.agent_research_telemetry_v1861)<>2 then raise exception 'owner cannot read';end if;end $$;
+do $ begin if (select count(*) from public.agent_research_telemetry_v1861)<>2 then raise exception 'owner cannot read';end if;end $;
+do $v1912_owner$ begin
+ if (select count(*) from public.agent_auto_slot_claim_v1910)<>1 then raise exception 'owner cannot read own slot';end if;
+ begin
+  delete from public.agent_auto_slot_claim_v1910;
+  raise exception 'authenticated delete accepted';
+ exception when insufficient_privilege then null;end;
+ begin
+  update public.agent_research_telemetry_v1861 set status='FAILED';
+  raise exception 'authenticated update accepted';
+ exception when insufficient_privilege then null;end;
+end $v1912_owner$;
 select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
 do $$ begin if (select count(*) from public.agent_research_telemetry_v1861)<>0 then raise exception 'cross-owner leak';end if;end $$;
 do $slot_owner$ begin if (select count(*) from public.agent_auto_slot_claim_v1910)<>0 then raise exception 'cross-owner claim leak';end if;end $slot_owner$;
