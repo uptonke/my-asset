@@ -46,3 +46,10 @@ Read the applicable skill explicitly if your client does not load it. The [DEV s
 - Before recommending merge: [code review](.agents/skills/code-review/SKILL.md).
 
 Use the [verification protocol](docs/development/VERIFICATION_PROTOCOL.md) and [case template](docs/development/DEBUG_CASE_TEMPLATE.md); existing module-specific gates remain authoritative.
+
+## Task-specific skills (DEV 1.0.7)
+
+- Auth, secrets, public data or CI permissions: [security review](.agents/skills/security-review/SKILL.md).
+- PR, merge, release or deployment: [release governance](.agents/skills/release-governance/SKILL.md).
+
+Follow [SECURITY.md](SECURITY.md) and [DEV 1.0.7](docs/development/DEV_V107.md). These do not authorize live actions or replace module-specific gates.

@@ -11,6 +11,8 @@ Portfolio accounting, market data, performance attribution, risk and research da
 - [DEV foundation and follow-on roadmap](docs/development/DEV_V101_V102.md)
 - [Requirements and financial TDD](docs/development/DEV_V103_V104.md)
 - [Debugging and verification](docs/development/DEV_V105_V106.md)
+- [Security and release governance](docs/development/DEV_V107.md)
+- [Security policy](SECURITY.md)
 
 ## Repository layout
 
@@ -36,6 +38,7 @@ python scripts/validate_repo_integrity.py
 node tests/test_cro_evidence_v190.mjs
 node tests/test_dev_financial_tdd.mjs
 node tests/test_dev_verification_v106.mjs
+python -m unittest discover -s tests -p test_dev_report_publish_v107.py
 ```
 
 The integrity validator writes local generated audit output; review the diff and do not commit unrelated generated changes. Use the relevant workflow's dependency versions and test commands for module-specific testing. See [UI acceptance setup](tests/ui/README.md). Do not run all operational scripts blindly: some publish data, call providers or write to Supabase.
