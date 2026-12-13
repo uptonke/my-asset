@@ -63,22 +63,14 @@ end; $$;
 
 create or replace function public.db_release_one_reviewed_v142(p_row_id bigint,p_report_id uuid,p_manifest_sha text,p_detail_sha text,p_reviewed boolean default false)
 returns integer language plpgsql security invoker set search_path='' set statement_timeout='60s' set lock_timeout='2s' as $$
-declare t record; target jsonb; refs jsonb;
+declare target jsonb; refs jsonb;
 begin
  if p_reviewed is distinct from true then return 0; end if;
- -- Same parent lock as stage/finalize; short SHARE locks block changes to
- -- scanned dependency tables until release commits. Lock contention fails closed.
+ -- Same parent lock as stage/finalize. Other research writers must be
+ -- coordinated by the operator: service_role cannot SHARE-lock all source tables.
+ -- Do not expand its privileges merely to take those locks.
  perform 1 from public.portfolio_db where id=p_row_id for update;
  if not found then return 0; end if;
- for t in select n.nspname as sch,c.relname as tab from pg_class c
- join pg_namespace n on n.oid=c.relnamespace
- where c.relkind in ('r','p') and (
- (n.nspname='public' and (c.relname='portfolio_db' or c.relname ~ '^(agent_|cro_|mc_|econometrics_|nav_)'))
- or (n.nspname='attribution_detail_private' and c.relname='econometrics_latest'))
- order by n.nspname,c.relname
- loop
-   execute format('lock table %I.%I in share mode',t.sch,t.tab);
- end loop;
  target:=public.db_reviewed_release_target_v142(p_row_id);
  if target->>'status' is distinct from 'ONE_CANDIDATE'
  or target->>'report_id' is distinct from p_report_id::text
