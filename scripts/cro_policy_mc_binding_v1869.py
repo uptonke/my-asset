@@ -123,7 +123,7 @@ def legacy_jump_candidate(r,w,holdings,*,audit_sink=None):
     require(all(number(jump.get(k)) for k in ("jd_var95","jd_es95","jd_crash_prob")) and jump["jd_es95"]<=jump["jd_var95"] and 0<=jump["jd_crash_prob"]<=100,"CRO_JUMP_MODEL_UNAVAILABLE")
     return jump
 
-def private_mc_detail(row):
+def private_mc_detail(row, *, source_recheck=None):
     # Use the exact parent already read by Shadow, with hash-verified chunks and recheck.
     if not os.getenv("SUPABASE_SECRET_KEY") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
         os.environ["SUPABASE_SECRET_KEY"]=os.environ["SUPABASE_SERVICE_ROLE_KEY"]
@@ -137,8 +137,11 @@ def private_mc_detail(row):
     client=q.connect_supabase()
     detail=read_prior_econometrics(client,row,1)
     require(isinstance(detail,dict),"MC_PRIVATE_DETAIL_UNAVAILABLE")
-    current=q.fetch_portfolio_row(client)
-    require(all(current.get(k)==row.get(k) for k in ("ledger_data","history_data","attribution_benchmark_policy","performance_attribution")),"MC_SOURCE_CHANGED")
+    if source_recheck is None:
+        current=q.fetch_portfolio_row(client)
+        require(all(current.get(k)==row.get(k) for k in ("ledger_data","history_data","attribution_benchmark_policy","performance_attribution")),"MC_SOURCE_CHANGED")
+    else:
+        require(source_recheck(client,row) is True,"MC_SOURCE_CHANGED")
     return row["performance_attribution"],detail
 
 def diagnose(row,anchor,nav_date,now,*,run_mc=False):
