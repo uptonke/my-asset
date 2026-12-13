@@ -1261,7 +1261,8 @@ def main():
         if os.getenv("ECON_RESEARCH_GOVERNANCE_V1745_ENABLED","false").lower()=="true":
             from econometrics_research_governance_v1745 import capture as capture_research_governance
             archive_status_v1745=capture_research_governance(client,detail,report_id,report.get("commit_sha",""),
-                extended=os.getenv("ECON_RESEARCH_EXTENDED_ENABLED","false").lower()=="true")
+                extended=os.getenv("ECON_RESEARCH_EXTENDED_ENABLED","false").lower()=="true",
+                robustness=os.getenv("ECON_RESEARCH_ROBUSTNESS_V177_ENABLED","false").lower()=="true")
             print("ECON_RESEARCH_GOVERNANCE_V1745",archive_status_v1745,flush=True)
         else:
             from econometrics_research_governance_v174 import capture as capture_research_governance
