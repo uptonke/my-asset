@@ -62,7 +62,7 @@ def workflow_observations(source, paths):
     # Narrow lexical extraction, not a YAML interpreter. Never evaluate expressions.
     top = re.search(r"(?m)^name:\s*([^\n]+)", source)
     name = top.group(1).strip().strip("'\"") if top else None
-    on = re.search(r"(?m)^(?:on|'on'|\"on\"):\s*([^\n]*)", source)
+    on = re.search(r"(?m)^(?:on|'on'|\"on\"):[ \t]*([^\n]*)", source)
     events, upstream = set(), set()
     if on:
         inline = on.group(1).strip()
