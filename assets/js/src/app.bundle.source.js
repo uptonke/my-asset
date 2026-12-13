@@ -2556,8 +2556,12 @@ ${JSON.stringify(croCompact(candidates))}
             return marks;
         }
         // END PRICE V105 pure validation
-        const autoPriceOverlay=computed(()=>autoPriceEnabled.value&&isLoggedIn.value&&cloudHydrated.value?
-            completePriceOverlayV105(autoPriceSnapshot.value,holdingsFlat.value,priceMap.value,autoPriceClock.value):null);
+        const autoPriceFresh=computed(()=>{
+            const p=autoPriceSnapshot.value,t=autoPriceClock.value;
+            return !!p&&t>=p.fetched&&t-p.fetched<=900000;
+        });
+        const autoPriceOverlay=computed(()=>autoPriceEnabled.value&&isLoggedIn.value&&cloudHydrated.value&&autoPriceFresh.value?
+            completePriceOverlayV105(autoPriceSnapshot.value,holdingsFlat.value,priceMap.value,autoPriceSnapshot.value.fetched):null);
         const effectivePriceMap=computed(()=>autoPriceOverlay.value||priceMap.value);
         const autoPriceLabel=computed(()=>{
             if(!autoPriceEnabled.value)return '自動報價：關閉';
