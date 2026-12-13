@@ -183,12 +183,15 @@ def optimizer_matrix(source):
     return {"status":"RESEARCH_ONLY","basis":"FIXED_PUBLIC_ILLUSTRATIVE_UNIVERSE_CONTAMINATED",
             "source_input_sha256":source.get("period_input_sha256"),"trials":trials,"scenarios":scenarios}
 
-def load_optimizer():
+def load_optimizer(*,include_alignment=False):
     p=ROOT/"data/optimizer/walk_forward_backtest_latest.json"
     if not p.is_file():return {"status":"SOURCE_UNAVAILABLE"}
     raw=p.read_bytes()
     if len(raw)>8_000_000:raise ValueError("OPTIMIZER_SOURCE_LIMIT")
-    out=optimizer_matrix(json.loads(raw).get("cost_aware_v3",{}))
+    source=json.loads(raw).get("cost_aware_v3",{})
+    out=optimizer_matrix(source)
+    if include_alignment:
+        out["calendar_alignment_v1712"]=source.get("calendar_alignment_v1712")
     out["artifact_sha256"]=hashlib.sha256(raw).hexdigest()
     return out
 
@@ -235,14 +238,14 @@ def decode_sections(refs,blocks):
         if canonical(out[key])!=raw:raise ValueError("BLOCK_CANONICAL")
     return out
 
-def capture(client,detail,report_id,commit,*,extended=False,robustness=False,placebo=False,dsr=False,pbo=False):
+def capture(client,detail,report_id,commit,*,extended=False,robustness=False,placebo=False,dsr=False,pbo=False,calendar_alignment=False):
     try:
         from econometrics_panel_oos import MODELS,HORIZONS
         from econometrics_prospective_economic import _validate_evidence
         v=build_v174(detail,report_id,commit)
         e=detail["prospective_economic"]["evidence"]
         _validate_evidence(e)
-        extras={"optimizer":load_optimizer(),"prospective":prospective_losses(e,MODELS,HORIZONS),
+        extras={"optimizer":load_optimizer(include_alignment=calendar_alignment),"prospective":prospective_losses(e,MODELS,HORIZONS),
                 "panel":panel_losses(detail,extended)}
         if robustness:
             from econometrics_research_robustness_v177 import build as build_robustness
@@ -256,6 +259,10 @@ def capture(client,detail,report_id,commit,*,extended=False,robustness=False,pla
         if pbo:
             from econometrics_pbo_v1710 import build as build_pbo
             extras["pbo"]=build_pbo(extras["optimizer"])
+        if calendar_alignment:
+            from econometrics_calendar_alignment_v1712 import revalidate
+            aligned=extras["optimizer"].pop("calendar_alignment_v1712",None)
+            extras["calendar_alignment"]=revalidate(extras["optimizer"],aligned)
         sections=split_sections(v,extras)
         refs,blocks=encode_sections(sections)
         if decode_sections(refs,blocks)!=sections:raise ValueError("ROUNDTRIP")
@@ -275,6 +282,9 @@ def capture(client,detail,report_id,commit,*,extended=False,robustness=False,pla
             manifest.update(dsr_diagnostic_status=extras["dsr"]["status"],dsr_diagnostic_sha256=digest(extras["dsr"]))
         if pbo:
             manifest.update(pbo_diagnostic_status=extras["pbo"]["status"],pbo_diagnostic_sha256=digest(extras["pbo"]))
+        if calendar_alignment:
+            manifest.update(calendar_alignment_status=extras["calendar_alignment"]["status"],
+                            calendar_alignment_sha256=digest(extras["calendar_alignment"]))
         raw=canonical(manifest).decode("utf-8");sha=sha_text(raw)
         ans=client.rpc("archive_econ_research_v1745",{"p_report_id":report_id,"p_manifest":raw,"p_sha256":sha,"p_blocks":blocks}).execute().data
         if not isinstance(ans,dict) or ans.get("status") not in ("ARCHIVED","ALREADY_ARCHIVED") or ans.get("report_id")!=report_id or ans.get("manifest_sha256")!=sha:

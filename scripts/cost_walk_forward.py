@@ -14,7 +14,7 @@ OPT=ROOT/"config/optimizer_phase3.json"
 METHODS=("buy_hold","strategic_rebalance","constrained_cvar","cost_aware_cvar","cost_aware_mean_variance")
 
 
-def load_prices(config):
+def load_prices(config,*,include_raw=False):
     import yfinance as yf
     # Exclude possibly unfinished daily candles in any of the time zones.
     end=(pd.Timestamp.now(tz="UTC")-pd.Timedelta(days=1)).strftime("%Y-%m-%d")
@@ -29,12 +29,14 @@ def load_prices(config):
             raise ValueError("Invalid prices: "+symbol)
         return p.sort_index()
     fx=fetch("TWD=X","TWD")
-    marks={}
+    marks={};raw={"FX_USDTWD":fx}
     for item in config["universe"]:
         px=fetch(item["symbol"],item["currency"])
+        raw[item["ticker"]]=px
         marks[item["ticker"]]=px*fx.reindex(px.index) if item["currency"]=="USD" else px
     # Common actual observation dates, not forward-filled holidays.
-    return pd.DataFrame(marks).dropna(how="any").sort_index()
+    common=pd.DataFrame(marks).dropna(how="any").sort_index()
+    return (common,raw) if include_raw else common
 
 
 def trade_cost(before,target,rates):
@@ -159,7 +161,7 @@ def simulate(prices,config,opt,multiplier,methods=METHODS,*,include_period_matri
     return out
 
 
-def build(prices=None,config=None,opt=None):
+def build(prices=None,config=None,opt=None,*,calendar_alignment=False):
     config=config or json.loads(CONFIG.read_text());opt=opt or json.loads(OPT.read_text())
     out={"version":"v3.0","status":"BLOCKED","execution_permission":False,"research_only":True,
         "config":config,"optimizer_assumptions":opt,"scenarios":[],
@@ -173,7 +175,10 @@ def build(prices=None,config=None,opt=None):
                  "Excess-return proxy uses fixed reference-implied covariance prior, no BL views; not a test of subjective view model.",
                  "Volatility annualized with observed date frequency; ES is per common observation, not necessarily one calendar day."]}
     try:
-        prices=load_prices(config) if prices is None else prices
+        raw=None
+        if prices is None:
+            if calendar_alignment:prices,raw=load_prices(config,include_raw=True)
+            else:prices=load_prices(config)
         import hashlib
         fingerprint={"dates":[str(d.date()) for d in prices.index],"columns":list(prices.columns),
                      "prices":prices.to_numpy().tolist()}
@@ -181,5 +186,16 @@ def build(prices=None,config=None,opt=None):
         out["scenarios"]=[simulate(prices,config,opt,float(m),include_period_matrix=True) for m in config["cost_multipliers"]]
         out["sample"]={"first":str(prices.index[0].date()),"last":str(prices.index[-1].date()),"common_marks":len(prices)}
         out["status"]="OK_RESEARCH_ONLY"
+        if calendar_alignment:
+            try:
+                from econometrics_calendar_alignment_v1712 import build_alignment,fetch_rates,raw_dict
+                if raw is None:out["calendar_alignment_v1712"]={"status":"BLOCKED","reason":"RAW_SOURCE_REQUIRED"}
+                else:
+                    meta,rates=fetch_rates()
+                    raw_rows={k:raw_dict(v) for k,v in raw.items()}
+                    common_rows={str(d.date()):{k:float(v) for k,v in row.items()} for d,row in prices.iterrows()}
+                    out["calendar_alignment_v1712"]=build_alignment(out,raw_rows,common_rows,meta,rates)
+            except Exception:
+                out["calendar_alignment_v1712"]={"status":"BLOCKED","reason":"ALIGNMENT_BUILD_FAILED"}
     except Exception as exc:out.update(status="BLOCKED",reason=str(exc)[:300],scenarios=[])
     return out
