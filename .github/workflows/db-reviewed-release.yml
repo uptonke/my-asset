@@ -1,0 +1,41 @@
+name: DB Reviewed Release
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [plan, release]
+        default: plan
+      confirmation:
+        description: "Release only: type RELEASE_ONE_REVIEWED_REPORT after dependency review and maintenance coordination"
+        type: string
+        required: false
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: private-performance-attribution
+  cancel-in-progress: false
+jobs:
+  review:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11.18'
+      - name: Synthetic archive and release tests
+        run: python -m unittest discover -s tests -p 'test_db_*.py'
+      - run: pip install -r requirements.txt
+      - name: Private reviewed release
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MODE: ${{ inputs.mode }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: python -m scripts.db_reviewed_release_v142 --row-id 1 --mode "$MODE" --confirmation "$CONFIRMATION"
