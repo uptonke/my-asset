@@ -25,7 +25,7 @@ $$;
 create or replace function public.price_publish_v100(
  p_source_sha256 text,p_started_at timestamptz,p_prices jsonb
 ) returns jsonb language plpgsql security invoker set search_path='' set statement_timeout='5s' as $$
-declare source_hash text; n integer; prior timestamptz;
+declare source_hash text; n integer; prior timestamptz; prior_hash text; prior_prices jsonb;
 begin
  if p_started_at is null or p_started_at>clock_timestamp() or p_started_at<clock_timestamp()-interval '90 seconds'
  or p_source_sha256 is null or p_source_sha256 !~ '^[a-f0-9]{64}$'
@@ -42,8 +42,11 @@ begin
  select encode(sha256(convert_to(settings->>'sheetUrl','UTF8')),'hex')
  into source_hash from public.portfolio_db where id=1 for update;
  if source_hash is distinct from p_source_sha256 then return jsonb_build_object('status','SOURCE_CHANGED'); end if;
- select fetched_at into prior from public.price_snapshot_v100 where id=1;
+ select fetched_at,source_sha256,prices into prior,prior_hash,prior_prices from public.price_snapshot_v100 where id=1;
  if prior is not null and p_started_at<=prior then return jsonb_build_object('status','STALE_WRITE_BLOCKED'); end if;
+ -- A truncated response must not erase previously seen keys from the same sheet.
+ if prior_hash=p_source_sha256 and exists(select 1 from jsonb_object_keys(prior_prices) k where not(p_prices ? k))
+ then return jsonb_build_object('status','QUOTE_COVERAGE_SHRANK'); end if;
  insert into public.price_snapshot_v100(id,source_sha256,fetched_at,prices,quote_count)
  values(1,p_source_sha256,p_started_at,p_prices,n)
  on conflict(id) do update set source_sha256=excluded.source_sha256,fetched_at=excluded.fetched_at,
