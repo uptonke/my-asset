@@ -21,6 +21,12 @@ def fixture():
     return v,e
 
 class DashboardTests(unittest.TestCase):
+    def test_registered_implementation_fingerprint(self):
+        from econometrics_trial_registry_v1713 import code_hash
+        # Live 2026-12-13 registered protocol fingerprint. Any change must
+        # receive an explicitly reviewed new protocol, not mutate the existing one.
+        self.assertEqual(code_hash(),"8f0c19db5e536f098dda7c879bc29527db8ca5e85b6f279818e24185b7bc897d")
+
     def test_lossless_compact_index(self):
         v,e=fixture();original=copy.deepcopy(e)
         c,saved=compact_registry(v,e)

@@ -2,7 +2,7 @@
 begin;
 do $$
 declare rid uuid:='00000000-0000-4000-8000-000000000001'; rid2 uuid:='00000000-0000-4000-8000-000000000002';
- p jsonb; s text; h text; a jsonb; b jsonb; c jsonb;
+ p jsonb; s text; h text; a jsonb; b jsonb; c jsonb; manifest jsonb; m text; block text:='c3ludGhldGlj'; bh text;
 begin
  if has_table_privilege('anon','public.econ_dashboard_v1711','SELECT')
  or not has_table_privilege('authenticated','public.econ_dashboard_v1711','SELECT')
@@ -36,9 +36,26 @@ begin
    perform public.archive_econ_dashboard_v1711(rid2,s,h,'ARCHIVE_BLOCKED',10);
    raise exception 'ACCEPTED_WRONG_ID';
  exception when others then if sqlerrm<>'INVALID_DASHBOARD_CONTRACT' then raise;end if;end;
+ -- Exercise real full-archive receipt matching and server capacity increment.
+ bh:=encode(sha256(convert_to(block,'UTF8')),'hex');
+ manifest:=jsonb_build_object('version','ECON_1.7.4.1-1.7.4.5','report_id',rid2,'commit',repeat('a',40),
+ 'codec','CANONICAL_JSON_ZLIB_BASE64_V1','research_only',true,'execution_permission',false,'ranking_permission',false,
+ 'model_promotion_permission',false,'pit_permission',false,'inference_permission',false,
+ 'holdout_status','CONTAMINATED_HOLDOUT','refs',jsonb_build_object('metadata',bh));
+ m:=manifest::text;
+ a:=public.archive_econ_research_v1745(rid2,m,encode(sha256(convert_to(m,'UTF8')),'hex'),jsonb_build_object(bh,block));
+ if a->>'status'<>'ARCHIVED' then raise exception 'FULL_ARCHIVE_FIXTURE';end if;
+ update public.portfolio_db set performance_attribution=jsonb_build_object('report_id',rid2,'commit_sha',repeat('a',40),
+ 'financial_econometrics',jsonb_build_object('report_id',rid2,'status','RESEARCH_ONLY')) where id=1;
+ p:=jsonb_set(p,'{report_id}',to_jsonb(rid2));s:=p::text;h:=encode(sha256(convert_to(s,'UTF8')),'hex');
+ a:=public.archive_econ_dashboard_v1711(rid2,s,h,'ARCHIVED',10);
+ c:=public.get_econ_dashboard_v1711();
+ if a->>'status'<>'ARCHIVED' or c->>'report_id'<>rid2::text or c->>'archive_status'<>'ARCHIVED'
+ or (c->'capacity'->>'latest_full_new_bytes')::bigint<>octet_length(block)+octet_length(m)
+ or (c->'capacity'->>'monitor_receipts_before')::int<>1 then raise exception 'DASHBOARD_CAPACITY_WITNESS';end if;
  p:=jsonb_set(p,'{inference_permission}','true');s:=p::text;h:=encode(sha256(convert_to(s,'UTF8')),'hex');
  begin
-   perform public.archive_econ_dashboard_v1711(rid,s,h,'ARCHIVE_BLOCKED',10);
+   perform public.archive_econ_dashboard_v1711(rid2,s,h,'ARCHIVED',10);
    raise exception 'ACCEPTED_PERMISSION';
  exception when others then if sqlerrm<>'INVALID_DASHBOARD_CONTRACT' then raise;end if;end;
 end $$;

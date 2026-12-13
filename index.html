@@ -2007,7 +2007,7 @@
 <div class="text-xs" data-testid="econ-research-source">封存時間 {{ d.recorded_at }}｜{{ d.summary.commit.slice(0,7) }}｜{{ d.report_id }}<br>快照 SHA-256 {{ d.summary_sha256.slice(0,12) }}…｜{{ econResearchCurrent ? '對應目前報告' : '獨立歷史研究快照；非目前報告' }}｜完整封存 {{ d.archive_status }}</div>
 <div class="risk-econ-metrics">
 <div><span>研究試驗紀錄</span><strong data-testid="econ-research-count">{{ d.summary.registry.count ?? '—' }}</strong><small>獨立試驗數未知</small></div>
-<div><span>前瞻研究資格</span><strong>{{ d.summary.forward.admission || '—' }}</strong><small>{{ d.summary.forward.week_counts?.ARCHIVED ?? 0 }}/{{ d.summary.forward.scheduled_archive_weeks ?? '—' }} 週</small></div>
+<div><span>前瞻研究資格</span><strong>{{ d.summary.forward.admission || '—' }}</strong><small>{{ d.summary.forward.status==='REGISTERED' ? (d.summary.forward.week_counts?.ARCHIVED ?? 0) : '—' }}/{{ d.summary.forward.scheduled_archive_weeks ?? '—' }} 週</small></div>
 <div><span>主要條件式 PBO（1×成本）</span><strong data-testid="econ-research-pbo">{{ econResearchPct(d.summary.calendar.scenarios.find(x=>x.cost_multiplier===1)?.conditional_pbo) }}</strong><small>回溯代理，非未來失敗機率</small></div>
 <div><span>完整封存使用率</span><strong data-testid="econ-research-capacity">{{ econResearchPct(d.capacity.full_used_bytes/d.capacity.full_limit_bytes) }}</strong><small>{{ econResearchMb(d.capacity.full_used_bytes) }} / {{ econResearchMb(d.capacity.full_limit_bytes) }}</small></div>
 </div>
