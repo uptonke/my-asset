@@ -97,6 +97,7 @@ jobs:
           MC_OPTIMIZER_RESEARCH_ENABLED: ${{ inputs.mode == 'ALL' && 'true' || 'false' }}
           ECON_RESEARCH_GOVERNANCE_ENABLED: ${{ vars.ECON_RESEARCH_GOVERNANCE_ENABLED || 'false' }}
           PUB_V135_ENABLED: ${{ vars.PUB_V135_ENABLED || 'false' }}
+          DB_CHUNK_DIGEST_READBACK_ENABLED: ${{ vars.DB_CHUNK_DIGEST_READBACK_ENABLED || 'false' }}
           MC_PROSPECTIVE_ENABLED: ${{ (github.workflow == 'Update Private Performance Attribution' || inputs.mode == 'ALL' || inputs.mode == 'ECON') && vars.MC_PROSPECTIVE_ENABLED || 'false' }}
           MC_DCC_PROSPECTIVE_ENABLED: ${{ vars.MC_DCC_PROSPECTIVE_ENABLED || 'false' }}
           MC_ALLOC_PROSPECTIVE_ENABLED: ${{ vars.MC_ALLOC_PROSPECTIVE_ENABLED || 'false' }}

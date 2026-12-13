@@ -1644,19 +1644,27 @@ ${JSON.stringify(croCompact(candidates))}
         const cloudHydrated = ref(false);
         const performanceAttribution = ref(null);
         const mcOptReportReadStatus=ref('尚未重新讀取私人報告');
-        let mcOptReportReadEpoch=0;
+        let mcOptReportReadEpoch=0,mcOptReportFlight=null;
         function invalidateMcOptReportRead(){
             mcOptReportReadEpoch++;
+            mcOptReportFlight=null;
             mcOptReportReadStatus.value='私人報告已失效或需重新讀取';
         }
         async function refreshMcOptReport(){
             if(!isLoggedIn.value||!cloudHydrated.value||isDbSyncing.value)return;
+            if(mcOptReportFlight)return mcOptReportFlight;
+            const flight=readMcOptReportOnce();
+            mcOptReportFlight=flight;
+            try{return await flight;}
+            finally{if(mcOptReportFlight===flight)mcOptReportFlight=null;}
+        }
+        async function readMcOptReportOnce(){
             const epoch=++mcOptReportReadEpoch;
             mcOptReportReadStatus.value='讀取私人報告中…';
             const valid=()=>epoch===mcOptReportReadEpoch&&isLoggedIn.value&&cloudHydrated.value&&!isDbSyncing.value;
             try{
                 const first=await supabase.auth.getSession(),uid=first.data?.session?.user?.id;
-                if(first.error||!uid)throw Error('AUTH');
+                if(first.error||!uid||uid!==cloudWriteBaseline?.uid||!valid())throw Error('AUTH');
                 const result=await supabase.from('portfolio_db').select('performance_attribution').eq('id',1).single();
                 const after=await supabase.auth.getSession();
                 if(!valid())return;
@@ -1674,7 +1682,7 @@ ${JSON.stringify(croCompact(candidates))}
                     mcOptReportReadStatus.value='讀取已取消，請重新讀取';
             }
         }
-        watch(isLoggedIn,logged=>{if(!logged)invalidateMcOptReportRead();},{flush:'sync'});
+        watch(isLoggedIn,logged=>{if(!logged){invalidateMcOptReportRead();performanceAttribution.value=null;}},{flush:'sync'});
         const mcOptBrowserAudit=ref(null),mcOptBrowserBusy=ref(false);
         let mcOptBrowserEpoch=0;
         watch([performanceAttribution,autonomousHealth,isLoggedIn],()=>{
@@ -1715,13 +1723,26 @@ ${JSON.stringify(croCompact(candidates))}
         const econDetailBusy = ref(false);
         const econDetailError = ref('');
         let econRequestEpoch = 0;
+        // Reuse only a newly confirmed, identical immutable chunked manifest.
+        // Legacy/unsealed identity is not sufficient for cache reuse.
+        function sameEconManifest(a,b){
+            return !!a&&!!b&&a.storage==='SPLIT_V1'&&a.detail_format==='CHUNKED_JSON_V1'&&
+                typeof a.report_id==='string'&&a.report_id.length>0&&
+                /^[a-f0-9]{64}$/.test(a.detail_sha256||'')&&
+                Number.isInteger(a.part_count)&&a.part_count>0&&
+                Number.isInteger(a.detail_bytes)&&a.detail_bytes>0&&
+                a.research_only===true&&a.execution_permission===false&&
+                ['storage','detail_format','report_id','detail_sha256','part_count','detail_bytes',
+                 'version','status','research_only','execution_permission'].every(k=>a[k]===b[k]);
+        }
         const econDisplayReport = computed(() => {
             const parent = performanceAttribution.value?.financial_econometrics;
             if (!isLoggedIn.value || !parent) return null;
             if (parent.storage !== 'SPLIT_V1') return parent;
             return econDetail.value?.reportId === parent.report_id ? econDetail.value.data : null;
         });
-        watch([performanceAttribution,isLoggedIn], () => {
+        watch([performanceAttribution,isLoggedIn], ([next,logged],[previous,wasLogged]) => {
+            if(logged&&wasLogged&&sameEconManifest(next?.financial_econometrics,previous?.financial_econometrics))return;
             ++econRequestEpoch;
             econDetail.value = null;
             econDetailBusy.value = false;
@@ -1737,12 +1758,17 @@ ${JSON.stringify(croCompact(candidates))}
             econDetailBusy.value = true;
             econDetailError.value = '';
             try {
+                const first=await supabase.auth.getSession(),uid=first.data?.session?.user?.id;
+                if(first.error||!uid||uid!==cloudWriteBaseline?.uid)throw Error('AUTH');
+                if(epoch!==econRequestEpoch||!isLoggedIn.value)return;
                 const {data,error} = await supabase.rpc('get_econometrics_detail_v132',{
                     p_row_id:1,p_report_id:reportId
                 });
+                const after=await supabase.auth.getSession();
                 if (epoch !== econRequestEpoch || !isLoggedIn.value ||
                     performanceAttribution.value?.financial_econometrics?.report_id !== reportId) return;
-                if (error || !data || data.version !== parent.version || data.status !== parent.status ||
+                if (after.error||after.data?.session?.user?.id!==uid||uid!==cloudWriteBaseline?.uid||
+                    error || !data || data.version !== parent.version || data.status !== parent.status ||
                     data.research_only !== true || data.execution_permission !== false) {
                     throw new Error('Detail unavailable or report version changed');
                 }
@@ -2144,6 +2170,8 @@ ${JSON.stringify(croCompact(candidates))}
 
         const handleLogout = async () => {
             if(croRun)croRun.abort();
+            invalidateMcOptReportRead();
+            performanceAttribution.value=null;
             await supabase.auth.signOut();
             window.location.reload();
         };
