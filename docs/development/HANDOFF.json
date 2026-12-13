@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "8b274c8f7071106ac285dcb79389f9cbb8c395ed",
+  "baseline": "11f25e90b8bb806514d4c784569363d7ab05a423",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -111,6 +111,13 @@
       "scope": "DEV 1.0 release finalization",
       "evidence": [],
       "next": "Review finalization PR and exact final merged target; publish immutable dev-v1.0.0 only after owner approval."
+    },
+    {
+      "id": "AOS-000",
+      "status": "PENDING",
+      "scope": "Architecture foundation only; proposed ADR, reuse inventory and dependency-ordered roadmap.",
+      "evidence": [],
+      "next": "Review exact candidate diff and Validation Gate; full offline inventory remains pending. Owner merge approval and separate AOS 0.1.0 authorization required."
     }
   ],
   "known_issues": [
@@ -143,6 +150,12 @@
       "status": "UNVERIFIED",
       "summary": "Full repository credential scan and all workflow permissions and branch protections are not independently verified.",
       "next": "Separate scoped security review if authorized."
+    },
+    {
+      "id": "AOS-000-VERIFICATION",
+      "status": "OPEN",
+      "summary": "Local checkout unavailable; static source inventory is partial. External source and methodology reviews are incomplete.",
+      "next": "Run full offline inventory and review candidate CI; verify external code, licenses and evaluation methodology before adoption."
     }
   ]
 }
