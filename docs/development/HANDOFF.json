@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "4fc513a0591a8708efe0c6990f0a0400122dea09",
+  "baseline": "b531c0ca44f435fc874a612d413b9ece75278b27",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -128,14 +128,37 @@
           "id": 266
         }
       ],
-      "next": "PR 266 merged; candidate CI verified. Full baseline inventory added as a separate offline gate in AOS 0.1.0; no production acceptance."
+      "next": "PR 266 merged; full static baseline inventory step passed in run 49121983002. External review remains pending."
     },
     {
       "id": "AOS-010",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Offline provider-neutral contract, strict envelope validation, synthetic tests and baseline inventory CI.",
+      "evidence": [
+        {
+          "target": "dc343185a63040482271ef18a782299d929410fa",
+          "kind": "run",
+          "id": 49121983002
+        },
+        {
+          "target": "dc343185a63040482271ef18a782299d929410fa",
+          "kind": "run",
+          "id": 49121983004
+        },
+        {
+          "target": "b531c0ca44f435fc874a612d413b9ece75278b27",
+          "kind": "pr",
+          "id": 267
+        }
+      ],
+      "next": "PR 267 merged; full baseline inventory and contract tests passed. Preserve offline contract and unknown accounting."
+    },
+    {
+      "id": "AOS-011",
+      "status": "PENDING",
+      "scope": "Offline Gemini gateway replay normalization, audit binding, compatibility fixtures and tests.",
       "evidence": [],
-      "next": "Review full baseline inventory and exact candidate Validation Gate; owner merge approval required. Gemini adapter remains separate."
+      "next": "Review exact candidate CI and diff; no live transport or deployment. Owner merge approval required."
     }
   ],
   "known_issues": [
@@ -172,8 +195,8 @@
     {
       "id": "AOS-000-VERIFICATION",
       "status": "OPEN",
-      "summary": "Local checkout unavailable; full baseline inventory pending CI. External source and methodology reviews remain incomplete.",
-      "next": "Review full baseline inventory in candidate CI; verify external code, license and methodology before any adoption."
+      "summary": "Full static baseline inventory passed in run 49121983002; external source and methodology reviews remain incomplete.",
+      "next": "Review external source, licenses and methodology before adoption; static inventory does not resolve dynamic callers."
     }
   ]
 }
