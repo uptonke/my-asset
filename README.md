@@ -9,6 +9,7 @@ Portfolio accounting, market data, performance attribution, risk and research da
 - [Domain glossary](GLOSSARY.md)
 - [Architecture decision records](docs/adr/README.md)
 - [DEV foundation and follow-on roadmap](docs/development/DEV_V101_V102.md)
+- [Requirements and financial TDD](docs/development/DEV_V103_V104.md)
 
 ## Repository layout
 
@@ -32,6 +33,7 @@ Run from the repository root with Python 3.11 and Node 24 (matching the current 
 python scripts/build_frontend_bundle.py --check
 python scripts/validate_repo_integrity.py
 node tests/test_cro_evidence_v190.mjs
+node tests/test_dev_financial_tdd.mjs
 ```
 
 The integrity validator writes local generated audit output; review the diff and do not commit unrelated generated changes. Use the relevant workflow's dependency versions and test commands for module-specific testing. See [UI acceptance setup](tests/ui/README.md). Do not run all operational scripts blindly: some publish data, call providers or write to Supabase.

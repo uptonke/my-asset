@@ -29,3 +29,12 @@ Applies to work in this repository. Read the [architecture index](docs/developme
 ## Source of truth
 
 See [frontend source policy](docs/FRONTEND_SOURCE_OF_TRUTH.md), [split manifest](split-manifest.json), and [module index](docs/development/ARCHITECTURE.md). Actual code and reviewed contracts govern behavior; historical reports are snapshots. If instructions conflict with a reviewed policy, stop and identify the conflict rather than silently changing the policy.
+
+## Task-specific skills (DEV 1.0.3–1.0.4)
+
+- Material or ambiguous requirements: [requirements review](.agents/skills/requirements-review/SKILL.md).
+- Implementation planning: [writing plans](.agents/skills/writing-plans/SKILL.md).
+- Financial or data-contract behavior changes: [financial TDD](.agents/skills/financial-tdd/SKILL.md).
+- Research, backtests or statistical claims: [financial research validation](.agents/skills/financial-research-validation/SKILL.md).
+
+Read the applicable skill explicitly if your client does not load it. The [DEV scope and limitations](docs/development/DEV_V103_V104.md) distinguish documentation from automated checks.
