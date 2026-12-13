@@ -26,10 +26,10 @@ class SharedPrivateSourceTests(unittest.TestCase):
         self.cro = Mock(return_value=0)
         self.current = Mock(return_value=deepcopy(self.row))
 
-    def run_gate(self):
+    def run_gate(self, mode="strict"):
         return mod.run_shared(self.client, self.row, read_detail=self.read,
                               validate_parent=self.validate, mc_build=self.mc,
-                              cro_audit=self.cro, read_current=self.current)
+                              cro_audit=self.cro, read_current=self.current, mode=mode)
 
     def test_one_read_two_audits(self):
         self.assertEqual(self.run_gate(), 0)
@@ -58,6 +58,38 @@ class SharedPrivateSourceTests(unittest.TestCase):
         self.mc.return_value = {"status": "RESEARCH_ONLY"}
         self.cro.return_value = 1
         self.assertEqual(self.run_gate(), 1)
+
+    def short_result(self):
+        return {
+            "status": "PARTIAL_RESEARCH", "reason": "SHORT_HISTORY_RESEARCH_ONLY",
+            "research_only": True, "execution_permission": False, "trade_signal_enabled": False,
+            "parameters": {"short_minimum_weeks": 52, "full_minimum_weeks": 104},
+            "sample_eligibility": {"full_gate_eligible": False},
+            "simulation": {"status": "RESEARCH_ONLY", "execution_permission": False, "sample_weeks": 70},
+            "clipping_audit": {"unclipped_tail": {}},
+            "source": {"weeks": 70},
+        }
+
+    def test_short_history_only_passes_explicit_source_mode(self):
+        self.mc.return_value = self.short_result()
+        self.assertEqual(self.run_gate(), 1)
+        self.assertEqual(self.run_gate("source"), 0)
+
+    def test_source_mode_never_accepts_model_failure(self):
+        for changed in ({"reason": "SHORT_HISTORY_MODELS_INCOMPLETE"},
+                        {"clipping_audit": {"unclipped_tail": None}},
+                        {"execution_permission": True},
+                        {"simulation": {"status": "BLOCKED"}},
+                        {"source": {"weeks": 51}},
+                        {"reason": "private text must not be emitted"}):
+            with self.subTest(changed=changed):
+                self.mc.return_value = {**self.short_result(), **changed}
+                self.assertEqual(self.run_gate("source"), 1)
+
+    def test_source_mode_requires_cro(self):
+        self.mc.return_value = self.short_result()
+        self.cro.return_value = 1
+        self.assertEqual(self.run_gate("source"), 1)
 
     def test_source_change_or_missing_field_blocks(self):
         for changed in ({**self.row, "ledger_data": [1]},
