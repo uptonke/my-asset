@@ -112,7 +112,7 @@ def main():
             anchor,end=window(r["registered_at"],h)
             if key in keys or now<end+timedelta(days=8):
                 skipped+=1;continue
-            if row is None:row=q.fetch_portfolio_row(client)
+            if row is None:row=q.fetch_portfolio_row(client, ledger_history_only=True)
             links=client.table("cro_ledger_link_v164").select("linked_at").eq("user_id",owner).eq(
                 "review_client_generated_at",r["review_client_generated_at"]).eq(
                 "decision_recorded_at",r["decision_recorded_at"]).limit(100).execute().data
