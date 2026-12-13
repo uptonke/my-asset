@@ -57,6 +57,11 @@ jobs:
           python scripts/dev_governance_v109.py
           python -m unittest discover -s tests -p test_dev_governance_v109.py
 
+      - name: DEV architecture and tracked cache checks (offline)
+        run: |
+          python scripts/dev_architecture_v110.py --check
+          python -m unittest discover -s tests -p test_dev_architecture_v110.py
+
       - name: Run Validation Gate v4.6
         shell: bash
         run: |

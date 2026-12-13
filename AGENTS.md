@@ -59,3 +59,9 @@ Follow [SECURITY.md](SECURITY.md) and [DEV 1.0.7](docs/development/DEV_V107.md).
 - Session resume, handoff or meaningful milestone: [development memory](.agents/skills/development-memory/SKILL.md).
 
 Read [handoff](docs/development/HANDOFF.json) and [memory protocol](docs/development/DEVELOPMENT_MEMORY.md). Recheck actual evidence and current main. Maintain [Skills Registry](.agents/skills/registry.json) when adding/removing skills; CI checks structural consistency, not automatic client compliance.
+
+## Task-specific skills (DEV 1.0.10)
+
+- Architecture review, dependency inventory or technical debt: [architecture review](.agents/skills/architecture-review/SKILL.md).
+
+Use [technical debt review](docs/development/TECHNICAL_DEBT_V110.md) and the offline inventory; never infer deletion permission from static observations.
