@@ -73,7 +73,7 @@ def metrics(net,gross,dates,start,fees,turns,failures,folds):
         "ending_nav_index":float(curve[-1]*100)}
 
 
-def simulate(prices,config,opt,multiplier,methods=METHODS):
+def simulate(prices,config,opt,multiplier,methods=METHODS,*,include_period_matrix=False):
     validate_config(opt)
     items=config["universe"];cols=[x["ticker"] for x in items]
     if len(set(cols))!=len(cols) or set(prices.columns)!=set(cols) or not prices.index.is_monotonic_increasing or prices.index.has_duplicates:
@@ -151,7 +151,12 @@ def simulate(prices,config,opt,multiplier,methods=METHODS):
         folds.append(fold)
     start=pd.Timestamp(folds[0]["execution_date"])
     aggregate={m:metrics(st["net"],st["gross"],dates,start,st["fees"],st["turns"],st["fail"],len(folds)) for m,st in state.items()}
-    return {"cost_multiplier":multiplier,"start":str(start.date()),"end":str(dates[-1].date()),"folds":folds,"aggregate":aggregate}
+    out={"cost_multiplier":multiplier,"start":str(start.date()),"end":str(dates[-1].date()),"folds":folds,"aggregate":aggregate}
+    if include_period_matrix:
+        out["period_matrix"]={"candidate_names":list(methods),"dates":[str(d.date()) for d in dates],
+                              "net_returns":[list(x) for x in zip(*(state[m]["net"] for m in methods))],
+                              "gross_returns":[list(x) for x in zip(*(state[m]["gross"] for m in methods))]}
+    return out
 
 
 def build(prices=None,config=None,opt=None):
@@ -169,7 +174,11 @@ def build(prices=None,config=None,opt=None):
                  "Volatility annualized with observed date frequency; ES is per common observation, not necessarily one calendar day."]}
     try:
         prices=load_prices(config) if prices is None else prices
-        out["scenarios"]=[simulate(prices,config,opt,float(m)) for m in config["cost_multipliers"]]
+        import hashlib
+        fingerprint={"dates":[str(d.date()) for d in prices.index],"columns":list(prices.columns),
+                     "prices":prices.to_numpy().tolist()}
+        out["period_input_sha256"]=hashlib.sha256(json.dumps(fingerprint,sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()
+        out["scenarios"]=[simulate(prices,config,opt,float(m),include_period_matrix=True) for m in config["cost_multipliers"]]
         out["sample"]={"first":str(prices.index[0].date()),"last":str(prices.index[-1].date()),"common_marks":len(prices)}
         out["status"]="OK_RESEARCH_ONLY"
     except Exception as exc:out.update(status="BLOCKED",reason=str(exc)[:300],scenarios=[])
