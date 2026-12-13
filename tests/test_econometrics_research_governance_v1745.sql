@@ -24,6 +24,10 @@ begin
    perform public.archive_econ_research_v1745(r1,m,mh,jsonb_build_object(h,b||'x'));
    raise exception 'TAMPER_ACCEPTED';
  exception when others then if sqlerrm<>'INVALID_BLOCKS' then raise; end if; end;
+ begin
+   perform public.archive_econ_research_v1745(r1,m,mh,'{}'::jsonb);
+   raise exception 'MISSING_BLOCK_ACCEPTED';
+ exception when others then if sqlerrm<>'INVALID_BLOCKS' then raise; end if; end;
  p:=jsonb_set(p,'{report_id}',to_jsonb(r2));
  m:=p::text; mh:=encode(sha256(convert_to(m,'UTF8')),'hex');
  ans:=public.archive_econ_research_v1745(r2,m,mh,jsonb_build_object(h,b));

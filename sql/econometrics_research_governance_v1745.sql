@@ -41,37 +41,7 @@ begin
  or jsonb_typeof(p->'refs') is distinct from 'object' then raise exception 'INVALID_MANIFEST'; end if;
  select count(*) into n from jsonb_each_text(p->'refs');
  if n not between 1 and 512
- or exists(select 1 from jsonb_each_text(p->'refs') r where r.value is null or r.value !~ '^[a-f0-9]{64})
- or exists(select 1 from jsonb_each_text(p_blocks) b where b.key !~ '^[a-f0-9]{64}$' or b.value is null
-    or octet_length(b.value) not between 1 and 4000000
-    or encode(sha256(convert_to(b.value,'UTF8')),'hex')<>b.key
-    or not exists(select 1 from jsonb_each_text(p->'refs') r where r.value=b.key))
- then raise exception 'INVALID_BLOCKS'; end if;
- if (select coalesce(sum(octet_length(value)),0) from jsonb_each_text(p_blocks))>4000000 then raise exception 'WIRE_LIMIT'; end if;
- perform pg_advisory_xact_lock(1740001);
- select manifest_sha256 into old_sha from public.econ_research_receipts_v1745 where report_id=p_report_id;
- if found then
-   if old_sha is distinct from p_sha256 then raise exception 'RECEIPT_CONFLICT'; end if;
-   return jsonb_build_object('status','ALREADY_ARCHIVED','report_id',p_report_id,'manifest_sha256',old_sha);
- end if;
- select coalesce(sum(bytes),0) into stored from public.econ_research_blocks_v1745;
- stored:=stored+(select coalesce(sum(bytes),0) from public.econ_research_receipts_v1745)
-              +(select coalesce(sum(octet_length(payload)),0) from public.econometrics_research_governance_v174);
- select coalesce(sum(octet_length(b.value)),0) into new_bytes from jsonb_each_text(p_blocks) b
- where not exists(select 1 from public.econ_research_blocks_v1745 x where x.sha256=b.key);
- if stored+new_bytes+octet_length(p_manifest)>64000000 then raise exception 'ARCHIVE_BUDGET'; end if;
- insert into public.econ_research_blocks_v1745(sha256,encoded)
- select key,value from jsonb_each_text(p_blocks) on conflict(sha256) do nothing;
- insert into public.econ_research_receipts_v1745(report_id,manifest_sha256,manifest)
- values(p_report_id,p_sha256,p_manifest);
- return jsonb_build_object('status','ARCHIVED','report_id',p_report_id,'manifest_sha256',p_sha256,'new_block_bytes',new_bytes);
-end;
-$$;
-revoke all on function public.archive_econ_research_v1745(uuid,text,text,jsonb) from public,anon,authenticated,service_role;
-grant execute on function public.archive_econ_research_v1745(uuid,text,text,jsonb) to service_role;
-commit;
-notify pgrst,'reload schema';
- or not (p_blocks ? r.value))
+ or exists(select 1 from jsonb_each_text(p->'refs') r where r.value is null or r.value !~ '^[a-f0-9]{64}$' or not (p_blocks ? r.value))
  or exists(select 1 from jsonb_each_text(p_blocks) b where b.key !~ '^[a-f0-9]{64}$' or b.value is null
     or octet_length(b.value) not between 1 and 4000000
     or encode(sha256(convert_to(b.value,'UTF8')),'hex')<>b.key
