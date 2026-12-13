@@ -100,6 +100,7 @@ jobs:
           ECON_RESEARCH_EXTENDED_ENABLED: ${{ vars.ECON_RESEARCH_EXTENDED_ENABLED || 'false' }}
           ECON_RESEARCH_ROBUSTNESS_V177_ENABLED: ${{ vars.ECON_RESEARCH_ROBUSTNESS_V177_ENABLED || 'false' }}
           ECON_RESEARCH_PLACEBO_V178_ENABLED: ${{ vars.ECON_RESEARCH_PLACEBO_V178_ENABLED || 'false' }}
+          ECON_RESEARCH_DSR_V179_ENABLED: ${{ vars.ECON_RESEARCH_DSR_V179_ENABLED || 'false' }}
           PUB_V135_ENABLED: ${{ vars.PUB_V135_ENABLED || 'false' }}
           DB_CHUNK_DIGEST_READBACK_ENABLED: ${{ vars.DB_CHUNK_DIGEST_READBACK_ENABLED || 'false' }}
           MC_PROSPECTIVE_ENABLED: ${{ (github.workflow == 'Update Private Performance Attribution' || inputs.mode == 'ALL' || inputs.mode == 'ECON') && vars.MC_PROSPECTIVE_ENABLED || 'false' }}
