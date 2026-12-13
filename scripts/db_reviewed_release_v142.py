@@ -1,9 +1,10 @@
 """One-report release acceptance. No automatic or scheduled deletion."""
 import argparse
 import os
+import json
 import uuid
 
-from scripts.archive_econometrics_v110 import archive, require
+from scripts.archive_econometrics_v110 import digest, private_bucket, require, verify_archive
 from scripts.db_archive_maintenance_v140 import rpc, reverify_and_register
 
 CONFIRM = "RELEASE_ONE_REVIEWED_REPORT"
@@ -17,6 +18,17 @@ def current_manifest(client, row_id):
     m = rpc(client, "archive_econometrics_manifest_v110", {"p_row_id": row_id, "p_report_id": rid})
     require(isinstance(m, dict) and m["report_id"] == rid)
     return m
+
+
+def verify_released_archive(client, row_id, rid, manifest_sha, detail_sha, expected_bytes):
+    bucket = private_bucket(client)
+    prefix = f"v1/{row_id}/{rid}"
+    encoded = bucket.download(prefix + "/manifest.json")
+    require(isinstance(encoded, bytes) and len(encoded) <= 1_004_096
+            and digest(encoded) == manifest_sha)
+    manifest = json.loads(encoded)
+    raw = verify_archive(manifest, lambda i: bucket.download(f"{prefix}/{i:03d}.gz"))
+    require(len(raw) == expected_bytes and digest(raw) == detail_sha)
 
 
 def review(client, row_id, mode, confirmation=""):
@@ -49,9 +61,7 @@ def review(client, row_id, mode, confirmation=""):
     require(current_manifest(client, row_id) == before)
     require(rpc(client, "archive_econometrics_manifest_v110",
                 {**args, "p_report_id": rid}) is None)
-    verified = archive(client, row_id, rid, "verify")
-    require(verified["status"] == "RESTORE_BYTES_VERIFIED"
-            and verified["raw_bytes"] == target["detail_bytes"])
+    verify_released_archive(client, row_id, rid, manifest_sha, detail_sha, target["detail_bytes"])
     return "REVIEWED_RELEASE_PASS"
 
 
