@@ -55,7 +55,7 @@ def classify_mc(result):
 
 
 def run_shared(client, row, *, read_detail, validate_parent, mc_build,
-               cro_audit, read_current, mode="strict"):
+               cro_audit, read_current, mode="strict", source_recheck=None):
     if mode not in ("strict", "source"):
         raise ValueError("SHARED_MODE_INVALID")
     # The existing CRO loader verifies parent fingerprint, raw bytes and
@@ -79,11 +79,14 @@ def run_shared(client, row, *, read_detail, validate_parent, mc_build,
             cro_ok = cro_audit(client, deepcopy(parent), deepcopy(detail)) == 0
         except (Exception, SystemExit):
             pass
-        current = read_current(client)
-    # A single immutable source snapshot is valid only if it is still current.
-    if not isinstance(current, dict) or any(
-        k not in current or k not in row or current[k] != row[k] for k in SOURCE_KEYS
-    ):
+        if source_recheck is None:
+            current = read_current(client)
+            stable = isinstance(current, dict) and all(
+                k in current and k in row and current[k] == row[k] for k in SOURCE_KEYS)
+        else:
+            stable = source_recheck(client, row) is True
+    # Both paths fail closed; no fallback after a mismatch.
+    if not stable:
         raise ValueError("SHARED_SOURCE_CHANGED")
     print("DB_SHARED_SOURCE_STABLE")
     print("DB_SHARED_MC_ACCEPTANCE", mc_status, "reason="+mc_reason)
@@ -113,19 +116,38 @@ def main():
         from mc_optimizer_cro_source_audit import audit_loaded
         if q.SUPABASE_TABLE != "portfolio_db" or str(q.PORTFOLIO_ROW_ID) != "1":
             raise ValueError("SHARED_SCOPE_INVALID")
+        from db_source_identity_v134 import SourceSnapshot
+        check_mode = os.getenv("DB_SHARED_SOURCE_CHECK", "full")
+        if check_mode not in ("full", "compare", "digest"):
+            raise ValueError("SHARED_CHECK_MODE_INVALID")
+        source_recheck = None
         with open(os.devnull, "w") as quiet, redirect_stdout(quiet), redirect_stderr(quiet):
             client = q.connect_supabase()
-            row = q.fetch_portfolio_row(client)
+            if check_mode == "full":
+                row = q.fetch_portfolio_row(client)
+            else:
+                snapshot = SourceSnapshot(client)
+                row = snapshot.row
+                if check_mode == "compare":
+                    source_recheck = lambda c,r: snapshot.compare_full(c,r,q.fetch_portfolio_row)
+                else:
+                    source_recheck = snapshot.matches
         # Suppress existing loader logs and exceptions; the public workflow
         # only emits fixed result markers.
         def load(row):
             with open(os.devnull, "w") as quiet, redirect_stdout(quiet), redirect_stderr(quiet):
-                return private_mc_detail(row)
-        return run_shared(client, row, read_detail=load,
+                return private_mc_detail(row, source_recheck=source_recheck)
+        rc = run_shared(client, row, read_detail=load,
                           validate_parent=lambda r: validate_private_parent(r, parse_inputs),
                           mc_build=build, cro_audit=audit_loaded,
                           read_current=q.fetch_portfolio_row,
-                          mode=os.getenv("DB_SHARED_ACCEPTANCE_MODE", "strict"))
+                          mode=os.getenv("DB_SHARED_ACCEPTANCE_MODE", "strict"),
+                          source_recheck=source_recheck)
+        if rc == 0 and check_mode == "compare":
+            print("DB_SOURCE_IDENTITY_FULL_PARITY_PASS")
+        elif rc == 0 and check_mode == "digest":
+            print("DB_SOURCE_IDENTITY_LIGHT_RECHECK_PASS")
+        return rc
     except (Exception, SystemExit):
         print("DB_SHARED_PRIVATE_SOURCE_ACCEPTANCE_BLOCKED")
         return 1
