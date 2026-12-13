@@ -1,6 +1,13 @@
 name: DB Shared Private Source Acceptance
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'strict requires full MC; source permits explicitly eligible short-history research'
+        type: choice
+        options: [strict, source]
+        default: strict
+        required: true
 permissions:
   contents: read
 concurrency:
@@ -17,6 +24,7 @@ jobs:
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       SUPABASE_TABLE: portfolio_db
       PORTFOLIO_ROW_ID: '1'
+      DB_SHARED_ACCEPTANCE_MODE: ${{ inputs.mode }}
       PYTHONPATH: '.:scripts'
       OPENBLAS_NUM_THREADS: '1'
       OMP_NUM_THREADS: '1'
