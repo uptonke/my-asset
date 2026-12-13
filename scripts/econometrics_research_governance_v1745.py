@@ -238,7 +238,8 @@ def decode_sections(refs,blocks):
         if canonical(out[key])!=raw:raise ValueError("BLOCK_CANONICAL")
     return out
 
-def capture(client,detail,report_id,commit,*,extended=False,robustness=False,placebo=False,dsr=False,pbo=False,calendar_alignment=False,trial_registry=False):
+def capture(client,detail,report_id,commit,*,extended=False,robustness=False,placebo=False,dsr=False,pbo=False,calendar_alignment=False,trial_registry=False,dashboard=False):
+    projection=None;saved_bytes=0
     try:
         from econometrics_panel_oos import MODELS,HORIZONS
         from econometrics_prospective_economic import _validate_evidence
@@ -268,6 +269,14 @@ def capture(client,detail,report_id,commit,*,extended=False,robustness=False,pla
             extras["trial_registry"]=collect(client,v,extras)
             registry=extras["trial_registry"]
             print("ECON_TRIAL_REGISTRY_V1713",registry["status"],registry.get("reason") or (registry.get("forward") or {}).get("admission"),flush=True)
+        if dashboard:
+            # Dashboard/compaction must not prevent a normal full archive.
+            from econometrics_research_dashboard_v1711 import project,compact_registry
+            try:projection=project(v,extras)
+            except Exception:print("ECON_DASHBOARD_V1711 PROJECTION_INVALID",flush=True)
+            if trial_registry:
+                try:extras["trial_registry"],saved_bytes=compact_registry(v,extras)
+                except Exception:print("ECON_DASHBOARD_V1711 COMPACTION_SKIPPED",flush=True)
         sections=split_sections(v,extras)
         refs,blocks=encode_sections(sections)
         if decode_sections(refs,blocks)!=sections:raise ValueError("ROUNDTRIP")
@@ -293,10 +302,23 @@ def capture(client,detail,report_id,commit,*,extended=False,robustness=False,pla
         if trial_registry:
             manifest.update(trial_registry_status=extras["trial_registry"]["status"],
                             trial_registry_sha256=digest(extras["trial_registry"]))
+            if dashboard:
+                manifest["trial_registry_representation"]=extras["trial_registry"].get("historical_index_representation","FULL_INDEX")
         raw=canonical(manifest).decode("utf-8");sha=sha_text(raw)
         ans=client.rpc("archive_econ_research_v1745",{"p_report_id":report_id,"p_manifest":raw,"p_sha256":sha,"p_blocks":blocks}).execute().data
         if not isinstance(ans,dict) or ans.get("status") not in ("ARCHIVED","ALREADY_ARCHIVED") or ans.get("report_id")!=report_id or ans.get("manifest_sha256")!=sha:
-            return "ARCHIVE_UNCONFIRMED"
-        return ans["status"]
+            archive_status="ARCHIVE_UNCONFIRMED"
+        else:archive_status=ans["status"]
     except Exception as exc:
-        return "NOT_ENABLED" if getattr(exc,"code",None) in ("PGRST202","42883") else "ARCHIVE_BLOCKED"
+        archive_status="NOT_ENABLED" if getattr(exc,"code",None) in ("PGRST202","42883") else "ARCHIVE_BLOCKED"
+    # Projection is independent of full-archive budget; never suppress failures.
+    if dashboard:
+        dashboard_status="PROJECTION_UNAVAILABLE"
+        if projection is not None:
+            try:
+                from econometrics_research_dashboard_v1711 import publish
+                dashboard_status=publish(client,projection,archive_status,saved_bytes)
+            except Exception as exc:
+                dashboard_status="NOT_ENABLED" if getattr(exc,"code",None) in ("PGRST202","42883","42P01") else "DASHBOARD_BLOCKED"
+        print("ECON_DASHBOARD_V1711",dashboard_status,"FULL_ARCHIVE",archive_status,"INDEX_SAVED_BYTES",saved_bytes,flush=True)
+    return archive_status

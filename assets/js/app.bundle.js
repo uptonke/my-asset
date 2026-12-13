@@ -1779,6 +1779,39 @@ ${JSON.stringify(croCompact(candidates))}
                 if (epoch === econRequestEpoch) econDetailBusy.value = false;
             }
         }
+        // Independent private compact ECON receipt; do not merge into current report.
+        const econResearchDashboard=ref(null),econResearchBusy=ref(false),econResearchError=ref(''),econResearchN=ref(10);
+        let econResearchEpoch=0;
+        watch([()=>performanceAttribution.value?.report_id,isLoggedIn],()=>{
+            ++econResearchEpoch;econResearchDashboard.value=null;econResearchBusy.value=false;econResearchError.value='';
+        },{flush:'sync'});
+        const econResearchCurrent=computed(()=>!!econResearchDashboard.value&&
+            econResearchDashboard.value.report_id===performanceAttribution.value?.report_id);
+        const econResearchPct=x=>typeof x==='number'&&Number.isFinite(x)?(100*x).toFixed(2)+'%':'—';
+        const econResearchMb=x=>typeof x==='number'&&Number.isFinite(x)?(x/1000000).toFixed(3)+' MB':'—';
+        const econResearchP=x=>typeof x==='number'&&Number.isFinite(x)?x.toFixed(4):'—';
+        async function loadResearchDashboard(event){
+            if(event&&!event.target?.open)return;
+            if(!isLoggedIn.value||econResearchBusy.value)return;
+            if(event&&econResearchDashboard.value)return;
+            const epoch=++econResearchEpoch;
+            econResearchBusy.value=true;econResearchError.value='';econResearchDashboard.value=null;
+            try{
+                const first=await supabase.auth.getSession(),uid=first.data?.session?.user?.id;
+                if(first.error||!uid||uid!==cloudWriteBaseline?.uid)throw Error('AUTH');
+                if(epoch!==econResearchEpoch||!isLoggedIn.value)return;
+                const {data,error}=await supabase.rpc('get_econ_dashboard_v1711');
+                if(error||!data)throw Error('UNAVAILABLE');
+                const mod=await import('./econ-research-dashboard-v1711.mjs?v=1711');
+                const verified=await mod.verifyResearchDashboard(data);
+                const after=await supabase.auth.getSession();
+                if(epoch!==econResearchEpoch||!isLoggedIn.value)return;
+                if(after.error||after.data?.session?.user?.id!==uid||uid!==cloudWriteBaseline?.uid)throw Error('AUTH');
+                econResearchDashboard.value=verified;
+            }catch(_){
+                if(epoch===econResearchEpoch)econResearchError.value='研究治理快照不可用或未通過核證；請重試。';
+            }finally{if(epoch===econResearchEpoch)econResearchBusy.value=false;}
+        }
         const performanceAttributionPeriod = ref('1W');
         function audtGroupSnapshots(rows,status='ALL') {
             const source=Array.isArray(rows)?rows:[];
@@ -10181,7 +10214,7 @@ chartCML.data.datasets = [
             isAuthenticating, handleLogin, handleLogout, checkAuth, fireProgress,
             updateCharts, addFireTarget, macroRegime, enableBlackSwan, mcRisk, blViews, mcAvailableAssets, addBlView, enableInflation,
             generateAutoViews, runMonteCarlo, stressTestResults,
-            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, econSelectedAsset, econDiagnosticLag, econForecastChart, econDisplayReport, econDetailBusy, econDetailError, loadEconometricsDetail, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
+            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, econSelectedAsset, econDiagnosticLag, econForecastChart, econDisplayReport, econDetailBusy, econDetailError, loadEconometricsDetail, econResearchDashboard, econResearchBusy, econResearchError, econResearchN, econResearchCurrent, econResearchPct, econResearchMb, econResearchP, loadResearchDashboard, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
             attrPeriod, attrPeriodOptions, attrEffectivePeriod, attrCash, attrTrade, attrTickerFilter, attrSideFilter, attrStatusFilter, attrSort, attrAllEvents, attrSides, attrStatuses, attrVisibleEvents,
             audtGroupSnapshots, audtStatusTone, audtReasonLabel, audtCountDelta, audtSnapshotFilter, audtPriorityFilter, audtSnapshotRows, audtSnapshotStatuses, audtSnapshotGroups, audtFindings, audtFindingGroups, audtPriorities, audtSeverityMax,
             perfScale, perfBar, perfFixed, perfTickerFilter, perfTickerSort, perfVisibleRows,

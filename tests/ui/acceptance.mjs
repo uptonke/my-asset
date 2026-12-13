@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 const require=createRequire(path.join(process.env.UI_DEPS,'package.json'));
 const {chromium}=require('playwright');
@@ -9,6 +10,7 @@ const root=path.resolve(process.env.UI_ROOT||'.'), out=path.resolve(process.env.
 fs.mkdirSync(out,{recursive:true});
 const deps=path.join(process.env.UI_DEPS,'node_modules');
 const hasEcon=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-econometrics"');
+const hasResearchDashboard=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="econ-research-dashboard-v1711"');
 const hasAgent=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-agent"');
 const hasAgentTabs=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('agent1711');
 if(!process.env.UI_ROOT)assert.ok(hasEcon,'Candidate must contain ECON workspace');
@@ -186,6 +188,16 @@ const vendor=[
  ['vue@3/','vue/dist/vue.global.prod.js'],['npm/chart.js','chart.js/dist/chart.umd.js'],
  ['chartjs-chart-matrix@','chartjs-chart-matrix/dist/chartjs-chart-matrix.min.js'],
  ['PapaParse/','papaparse/papaparse.min.js'],['localforage/','localforage/dist/localforage.min.js'],['mathjs/','mathjs/lib/browser/math.js']];
+const researchId='00000000-0000-4000-8000-000000000171';
+const researchSummary={version:'ECON_DASHBOARD_V1711',status:'RESEARCH_ONLY',research_only:true,execution_permission:false,ranking_permission:false,model_promotion_permission:false,pit_permission:false,inference_permission:false,historical_search_complete:false,holdout_status:'CONTAMINATED_HOLDOUT',report_id:researchId,commit:'a'.repeat(40),source_sections_sha256:'b'.repeat(64),
+ formal:{dsr:'BLOCKED_INCOMPLETE_TRIAL_REGISTRY',pbo:'BLOCKED_NO_ADMITTED_TRIAL_FAMILY',rc:'BLOCKED_NO_ADMITTED_TRIAL_FAMILY',spa:'BLOCKED_NO_ADMITTED_TRIAL_FAMILY'},
+ registry:{status:'READINESS_DIAGNOSTIC',reason:null,count:2,independent_trial_count:null,families:[{lane:'optimizer',status:'EXPORTED_RECORDS_INDEXED',count:2,status_counts:{OK:1,HOLD_INFEASIBLE:1}}]},
+ forward:{status:'REGISTERED',admission:'COLLECTING',protocol:'ECON_PANEL_FORWARD_48_V1',protocol_sha256:'c'.repeat(64),registered_at:'2026-12-13T13:00:00Z',as_of:'2026-12-13T13:00:00Z',start:'2026-12-19',last_signal:'2027-11-13',end:'2028-02-05',scheduled_archive_weeks:60,week_counts:{PENDING:60},next_pending:'2026-12-19',missing_dates:[],pre_registration_archive_count:2,trial_definitions:15,horizons:[1,4,12].map(horizon=>({horizon,scheduled:48,counts:{PENDING:48}})),complete_loss_family:false,untouched_holdout_certified:false,inference_permission:false},
+ robustness:{status:'RETROSPECTIVE_DIAGNOSTIC',reason:null,tests:[{horizon:1,test:'RC',raw_p:0,holm_p:1}],origins:[]},
+ placebo:{status:'RETROSPECTIVE_DIAGNOSTIC',reason:null,horizons:[]},
+ calendar:{status:'READINESS_DIAGNOSTIC',reason:null,rate_status:'AVAILABLE',formal_blockers:['CONTAMINATED_HOLDOUT'],scenarios:[{cost_multiplier:1,scheduled_weeks:172,valid_net_weeks:172,valid_excess_weeks:172,longest_net_weeks:172,longest_excess_weeks:172,conditional_status:'RETROSPECTIVE_PROXY_DIAGNOSTIC',conditional_pbo:.25,partitions:[{blocks:8,used_weeks:168,valid_splits:70,conditional_pbo:.25,status:'RETROSPECTIVE_DIAGNOSTIC'}],dsr:[{method:'buy_hold',grid:[{assumed_independent_trials:10,dispersion_scale:1,conditional_dsr:.99}]}]}]}};
+const researchRaw=JSON.stringify(researchSummary);
+const researchEnvelope={report_id:researchId,recorded_at:'2026-12-13T13:00:00Z',summary_text:researchRaw,summary_sha256:createHash('sha256').update(researchRaw).digest('hex'),archive_status:'ARCHIVED',receipt_bytes:Buffer.byteLength(researchRaw)+512,capacity:{full_limit_bytes:64000000,full_used_bytes:16000000,block_bytes:14000000,receipt_bytes:1000000,legacy_bytes:1000000,unique_blocks:10,full_receipts:2,latest_full_new_bytes:500000,index_encoded_saved_bytes:400000,monitor_limit_bytes:8000000,monitor_used_before_bytes:0,monitor_receipts_before:0}};
 const mock=`window.supabase={createClient(){const seed=${JSON.stringify(seed)};return {
  auth:{getSession:async()=>({data:{session:{user:{id:'synthetic-ui'}}},error:null}),getUser:async()=>({data:{user:{id:'synthetic-ui'}},error:null}),signOut:async()=>({error:null})},
  from(table){if(table==='agent_research_telemetry_v1861'&&${hasDetail}){
@@ -198,7 +210,7 @@ const mock=`window.supabase={createClient(){const seed=${JSON.stringify(seed)};r
  select(){return this},eq(){return this},single:async()=>({data:{...seed,settings:{...seed.settings,...JSON.parse(localStorage.getItem('ui-mock-settings')||'{}')}},error:null}),
  update(row){if(row.settings)localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {eq(){return this},select(){return this},single:async()=>({data:{id:1},error:null})}},
  upsert:async row=>{localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {error:null}}}},
- rpc:async name=>{if(name==='get_econometrics_detail_v132')window.__uiEconRequests=(window.__uiEconRequests||0)+1;return {data:null,error:{message:'Synthetic RPC unavailable: '+name}}}
+ rpc:async name=>{if(name==='get_econ_dashboard_v1711'){window.__uiEconDashboardRequests=(window.__uiEconDashboardRequests||0)+1;const d=${JSON.stringify(researchEnvelope)};if(window.__uiEconDashboardTamper)d.summary_sha256='0'.repeat(64);return {data:d,error:null}}if(name==='get_econometrics_detail_v132')window.__uiEconRequests=(window.__uiEconRequests||0)+1;return {data:null,error:{message:'Synthetic RPC unavailable: '+name}}}
  }}};`;
 const browser=await chromium.launch({headless:true});
 const errors=[];
@@ -433,6 +445,7 @@ try{
    await page.screenshot({path:path.join(out,label+'-'+code+'.png'),animations:'disabled'});
   }
   assert.equal(await page.evaluate(()=>window.__uiEconRequests||0),0,'ECON must not load on unrelated pages');
+  assert.equal(await page.evaluate(()=>window.__uiEconDashboardRequests||0),0,'Research dashboard must be lazy');
   if(hasEcon){
    await selectTab('econometrics','ECON');
    await page.locator('#research-econometrics').waitFor({state:'visible'});
@@ -443,6 +456,25 @@ try{
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'ECON document overflow');
    await page.locator('#financial-econometrics-v11').getByRole('button',{name:'載入／重試'}).click();
    await page.waitForFunction(()=>window.__uiEconRequests===2);
+   if(hasResearchDashboard){
+     const dashboard=page.locator('#econ-research-dashboard-v1711');
+     await dashboard.locator(':scope > summary').click();
+     await dashboard.getByTestId('econ-research-count').waitFor({state:'visible'});
+     assert.equal(await dashboard.getByTestId('econ-research-count').textContent(),'2');
+     assert.equal(await dashboard.getByTestId('econ-research-pbo').textContent(),'25.00%');
+     assert.equal(await dashboard.getByTestId('econ-research-capacity').textContent(),'25.00%');
+     assert.ok((await dashboard.getByTestId('econ-research-source').textContent()).includes('獨立歷史研究快照；非目前報告'));
+     assert.equal(await page.evaluate(()=>window.__uiEconDashboardRequests||0),1);
+     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'Research dashboard document overflow');
+     await page.evaluate(()=>{window.__uiEconDashboardTamper=true});
+     await dashboard.getByRole('button',{name:'載入／更新研究快照'}).click();
+     await dashboard.getByText('研究治理快照不可用或未通過核證；請重試。',{exact:true}).waitFor({state:'visible'});
+     assert.equal(await dashboard.getByTestId('econ-research-count').count(),0,'Tampered snapshot must not display');
+     await page.evaluate(()=>{window.__uiEconDashboardTamper=false});
+     await dashboard.getByRole('button',{name:'載入／更新研究快照'}).click();
+     await dashboard.getByTestId('econ-research-count').waitFor({state:'visible'});
+     await dashboard.locator(':scope > summary').click();
+   }
    await page.evaluate(()=>window.scrollTo(0,0));
    await page.screenshot({path:path.join(out,label+'-ECON.png'),animations:'disabled'});
    await selectTab('risk-attribution','RISK');
