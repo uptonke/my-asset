@@ -1,1 +1,43 @@
-# my-asset
+# Portfolio Terminal (my-asset)
+
+Portfolio accounting, market data, performance attribution, risk and research dashboard. The quantitative engines and approved policies remain authoritative; AI explanations and research candidates are not execution authority.
+
+## Start here
+
+- [AI and contributor instructions](AGENTS.md)
+- [Architecture and module entry points](docs/development/ARCHITECTURE.md)
+- [Domain glossary](GLOSSARY.md)
+- [Architecture decision records](docs/adr/README.md)
+- [DEV foundation and follow-on roadmap](docs/development/DEV_V101_V102.md)
+
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| [index.html](index.html) | GitHub Pages browser entry |
+| [Canonical frontend source](assets/js/src/app.bundle.source.js) | Editable main JS bundle source |
+| [Runtime bundle](assets/js/app.bundle.js) | Generated/published JS; keep source and runtime synchronized |
+| [main.py](main.py) | Daily quantitative pipeline entry |
+| [scripts](scripts/) | Quantitative engines, report publication, diagnostics, builders |
+| [sql](sql/) | Reviewed database migrations and contracts |
+| [supabase/functions](supabase/functions/) | Edge Functions |
+| [tests](tests/) | Python, Node, SQL and browser acceptance |
+| [Workflows](.github/workflows/) | CI and separately authorized operational jobs |
+
+## Local checks
+
+Run from the repository root with Python 3.11 and Node 24 (matching the current CI baseline). These are offline checks, not production deployment commands.
+
+```sh
+python scripts/build_frontend_bundle.py --check
+python scripts/validate_repo_integrity.py
+node tests/test_cro_evidence_v190.mjs
+```
+
+The integrity validator writes local generated audit output; review the diff and do not commit unrelated generated changes. Use the relevant workflow's dependency versions and test commands for module-specific testing. See [UI acceptance setup](tests/ui/README.md). Do not run all operational scripts blindly: some publish data, call providers or write to Supabase.
+
+## Governance and privacy
+
+Read the [AGENT release policy](docs/AGENT_V200_CONDITIONAL_RELEASE.md), [ECON prospective protocol](docs/ECON_PROSPECTIVE_REGISTRY_V1713.md), and [PRICE demand cutover](docs/price-demand-only-v113.md) before touching those areas. Merged code is not proof of migration, deployment, statistical validity or trading authorization.
+
+This repository is public. Existing owner-selected public portfolio backups are governed separately; do not expand that projection or publish private receipts, credentials, personal conversations or transaction exports. Changes to backup policy require explicit owner approval.
