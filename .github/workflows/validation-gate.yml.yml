@@ -7,7 +7,7 @@ on:
       - main
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   validate:
@@ -18,7 +18,7 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
         with:
-          persist-credentials: true
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Set up Python
@@ -49,6 +49,9 @@ jobs:
       - name: DEV layered verification regressions (offline)
         run: node tests/test_dev_verification_v106.mjs
 
+      - name: DEV report publication boundary (offline)
+        run: python -m unittest discover -s tests -p test_dev_report_publish_v107.py
+
       - name: Run Validation Gate v4.6
         shell: bash
         run: |
@@ -66,8 +69,7 @@ jobs:
             exit 1
           }
 
-      - name: Upload validation artifact
-        if: always()
+      - name: Upload validation report artifact
         uses: actions/upload-artifact@v4
         with:
           name: validation-gate-v4.6
@@ -75,23 +77,41 @@ jobs:
           path: |
             data/repo_architecture/validation_gate_latest.json
             data/repo_architecture/validation_gate_summary.md
-            schemas/**/*.json
-            docs/SCHEMA_REGISTRY.md
 
-      - name: Commit validation output
-        if: ${{ github.event_name == 'workflow_dispatch' }}
+  publish:
+    needs: validate
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: true
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v4
+        with:
+          name: validation-gate-v4.6
+          path: ${{ runner.temp }}/dev-validation-reports
+      - name: Publish only allowlisted reports
         shell: bash
         run: |
           set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A data/repo_architecture/validation_gate_latest.json data/repo_architecture/validation_gate_summary.md schemas/ docs/SCHEMA_REGISTRY.md scripts/validate_repo_integrity.py package.json || true
-          if [ -f .github/workflows/validation-gate.yml.yml ]; then
-            git add -A .github/workflows/validation-gate.yml.yml || true
-          fi
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_REF" = refs/heads/main
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          python scripts/dev_report_publish_v107.py validation "$RUNNER_TEMP/dev-validation-reports"
           if git diff --cached --quiet; then
-            echo "No changes to commit."
+            echo "No report changes"
           else
-            git commit -m "Run validation gate v4.6"
-            git push
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git commit -m "Publish validation reports (DEV 1.0.7)"
+            git push origin HEAD:refs/heads/main
           fi
