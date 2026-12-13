@@ -1,7 +1,56 @@
 {
   "version": 1,
-  "baseline": "acc9edf483fb46ddcd6702366cb453e806a1507c",
+  "baseline": "8b274c8f7071106ac285dcb79389f9cbb8c395ed",
   "workstreams": [
+    {
+      "id": "DEV-101-102",
+      "status": "CI_PASS",
+      "scope": "Development foundation",
+      "evidence": [
+        {
+          "target": "9e5e9763ec4d32ea7c9ce6990af6a3aef41d8032",
+          "kind": "run",
+          "id": 49117141090
+        }
+      ],
+      "next": "Merged in PR 259; preserve validated developer governance."
+    },
+    {
+      "id": "DEV-103-104",
+      "status": "CI_PASS",
+      "scope": "Requirements and financial TDD",
+      "evidence": [
+        {
+          "target": "49fa1b9b9577bdf61f43ab1c0b57660410d1d0f9",
+          "kind": "run",
+          "id": 49117593140
+        },
+        {
+          "target": "49fa1b9b9577bdf61f43ab1c0b57660410d1d0f9",
+          "kind": "run",
+          "id": 49117593232
+        }
+      ],
+      "next": "Merged in PR 260; preserve validated developer governance."
+    },
+    {
+      "id": "DEV-105-106",
+      "status": "CI_PASS",
+      "scope": "Debugging and layered verification",
+      "evidence": [
+        {
+          "target": "675a86d0ee382923556e90cda251e5a1b1a1085c",
+          "kind": "run",
+          "id": 49118003601
+        },
+        {
+          "target": "675a86d0ee382923556e90cda251e5a1b1a1085c",
+          "kind": "run",
+          "id": 49118003620
+        }
+      ],
+      "next": "Merged in PR 261; preserve validated developer governance."
+    },
     {
       "id": "DEV-107",
       "status": "PRODUCTION_PASS",
@@ -40,10 +89,28 @@
     },
     {
       "id": "DEV-110",
-      "status": "PLANNED",
+      "status": "CI_PASS",
       "scope": "Architecture and technical debt",
+      "evidence": [
+        {
+          "target": "33cf5584e20119f075a8894ad095f7230cfd9f79",
+          "kind": "run",
+          "id": 49119625582
+        },
+        {
+          "target": "33cf5584e20119f075a8894ad095f7230cfd9f79",
+          "kind": "run",
+          "id": 49119625584
+        }
+      ],
+      "next": "Merged in PR 264; retain both metadata scripts and canonical JS mirror; use static inventory for review only."
+    },
+    {
+      "id": "DEV-100-RELEASE",
+      "status": "PENDING",
+      "scope": "DEV 1.0 release finalization",
       "evidence": [],
-      "next": "Review candidate architecture inventory, cache guard and final DEV regression before release."
+      "next": "Review finalization PR and exact final merged target; publish immutable dev-v1.0.0 only after owner approval."
     }
   ],
   "known_issues": [
@@ -61,9 +128,21 @@
     },
     {
       "id": "DEV-ARCH-CACHE",
+      "status": "RESOLVED",
+      "summary": "Both tracked Python bytecode files removed; candidate cache guard passed and merged tree contains none.",
+      "next": "Keep index-based CI guard; review any future failure."
+    },
+    {
+      "id": "DEV-ARCH-STATIC",
       "status": "OPEN",
-      "summary": "Tracked Python cache cleanup remains separate work.",
-      "next": "Verify candidate removes tracked caches and CI rejects their reintroduction."
+      "summary": "Static inventory is partial; dynamic and external dependencies are not resolved.",
+      "next": "Require caller review and regression before architectural deletion."
+    },
+    {
+      "id": "DEV-SECURITY-COVERAGE",
+      "status": "UNVERIFIED",
+      "summary": "Full repository credential scan and all workflow permissions and branch protections are not independently verified.",
+      "next": "Separate scoped security review if authorized."
     }
   ]
 }
