@@ -95,6 +95,11 @@ jobs:
           node tests/test_aos_quant_registry_parity.mjs
           python -m unittest discover -s tests -p test_aos_quant_tool_registry.py
 
+      - name: AOS quantitative evidence adapters (offline)
+        run: |
+          node tests/test_cro_evidence_v190.mjs
+          python -m unittest discover -s tests -p test_aos_quant_tool_adapters.py
+
       - name: Run Validation Gate v4.6
         shell: bash
         run: |

@@ -41,3 +41,5 @@ The root [update_stock_meta.py](../../update_stock_meta.py) differs from the scr
 [AOS 0.1.3 provider governance and benchmark](AOS_PROVIDER_GOVERNANCE_V013.md) adds offline budget simulation and frozen public synthetic scoring; no live authorization or provider ranking.
 
 [AOS 0.2.0 quant tool registry](AOS_QUANT_REGISTRY_V020.md) describes offline read-only proposals and canonical evidence metadata; no executable tools.
+
+[AOS 0.2.1 quantitative evidence adapters](AOS_QUANT_ADAPTERS_V021.md) replay synthetic captured evidence through the canonical strict worker; no live source or execution authority.
