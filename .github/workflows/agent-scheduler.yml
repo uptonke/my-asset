@@ -3,6 +3,13 @@ on:
   schedule:
     # One-day diagnostic only, with an additional exact Taipei date guard.
     - cron: '17,47 6-11 13 12 *'
+  workflow_dispatch:
+    inputs:
+      confirm_read_only:
+        description: 'Verify existing production slot only; no research or writes'
+        type: boolean
+        required: true
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -10,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   scheduler-verification:
-    if: github.event_name == 'schedule' && github.event.schedule == '17,47 6-11 13 12 *' && github.ref == 'refs/heads/main' && vars.AGENT_SHADOW_ENABLED == 'true' && vars.AGENT_AUTONOMOUS_FALLBACK_ENABLED == 'true'
+    if: ((github.event_name == 'schedule' && github.event.schedule == '17,47 6-11 13 12 *') || (github.event_name == 'workflow_dispatch' && inputs.confirm_read_only == true)) && github.ref == 'refs/heads/main' && vars.AGENT_SHADOW_ENABLED == 'true' && vars.AGENT_AUTONOMOUS_FALLBACK_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -56,7 +63,8 @@ jobs:
           import agent_research_telemetry_v1861 as telemetry
           from agent_evidence_autonomous_guard_v1910 import slot
           now = datetime.now(ZoneInfo("Asia/Taipei"))
-          if (os.environ.get("GITHUB_EVENT_NAME") != "schedule"
+          event = os.environ.get("GITHUB_EVENT_NAME")
+          if (event not in ("schedule", "workflow_dispatch")
               or str(now.date()) != "2026-12-13"
               or slot(now) != "2026-12-12"):
               raise SystemExit("SCHEDULER_DIAGNOSTIC_WRONG_WINDOW_NO_ACCESS")
@@ -75,9 +83,15 @@ jobs:
                   return SelectOnlyTable(client.table(name))
           output = io.StringIO()
           with patch.object(supabase, "create_client", return_value=SelectOnlyClient()), patch.object(telemetry.subprocess, "run", side_effect=RuntimeError("SCHEDULER_DIAGNOSTIC_WORKER_BLOCKED")) as worker, contextlib.redirect_stdout(output):
-              code = telemetry.main("SHADOW")
+              # A manual probe simulates only the automatic event context; do not label it a real cron event.
+              with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "schedule"}):
+                  code = telemetry.main("SHADOW")
           if code != 0 or worker.called or output.getvalue().strip() != "AUTO_SLOT_ALREADY_CLAIMED_NO_RETRY":
               raise SystemExit("SCHEDULER_DIAGNOSTIC_UNCONFIRMED")
           print("AUTO_SLOT_ALREADY_CLAIMED_NO_RETRY")
-          print("SCHEDULER_DIAGNOSTIC_PASS_REAL_SCHEDULE_EXISTING_SLOT_NO_WRITE_NO_WORKER")
+          if event == "schedule":
+              print("SCHEDULER_DIAGNOSTIC_PASS_REAL_SCHEDULE_EXISTING_SLOT_NO_WRITE_NO_WORKER")
+          else:
+              print("PRODUCTION_DUPLICATE_PROBE_PASS_MANUAL_SIMULATED_EVENT_NO_WRITE_NO_WORKER")
+              print("REAL_SCHEDULE_NOT_VERIFIED_BY_MANUAL_PROBE")
           PY
