@@ -2587,11 +2587,15 @@ ${JSON.stringify(croCompact(candidates))}
                 cloudHydrated.value&&cloudWriteBaseline?.uid===uid&&sheetUrl.value===source;
             try{
                 const before=await supabase.auth.getSession();
-                if(!current()||before.error||before.data?.session?.user?.id!==uid)throw Error('PRICE_AUTH');
+                if(!current()||before.error||before.data?.session?.user?.id!==uid||!before.data.session.access_token)throw Error('PRICE_AUTH');
                 if(typeof source!=='string'||!source)throw Error('PRICE_SOURCE');
                 const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(source));
                 const hash=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
-                if(!current())return;
+                if(!current()||document.visibilityState!=='visible')return;
+                const demand=await supabase.functions.invoke('price-demand-v113',{
+                    body:{},headers:{Authorization:'Bearer '+before.data.session.access_token}});
+                if(!current()||document.visibilityState!=='visible')return;
+                if(demand.error||!['PRICE_DEMAND_PUBLISHED','PRICE_DEMAND_CACHED','PRICE_DEMAND_THROTTLED'].includes(demand.data?.status))throw Error('PRICE_DEMAND');
                 const result=await supabase.rpc('price_read_v105');
                 const after=await supabase.auth.getSession();
                 if(!current()||after.error||after.data?.session?.user?.id!==uid||result.error)throw Error('PRICE_READ');
