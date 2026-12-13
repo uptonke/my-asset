@@ -1,6 +1,6 @@
 # v9.3 Gate Failure & Trade Sizing Diagnostics
 
-- Generated: `2026-12-07T09:26:41+00:00`
+- Generated: `2026-12-13T06:26:39+00:00`
 - Diagnostic status: **blocked**
 - Blockers: `8`
 - Watch items: `2`

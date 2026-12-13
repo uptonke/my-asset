@@ -1,6 +1,6 @@
 # Bayesian / Black-Litterman Sandbox v3.1
 
-Generated: `2026-12-07T09:26:10+00:00`
+Generated: `2026-12-13T06:26:06+00:00`
 
 ## Safety boundary
 

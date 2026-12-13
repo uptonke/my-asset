@@ -1,6 +1,6 @@
 # Constraint-Aware Rebalance Sandbox v2.3
 
-Generated at: `2026-12-07T09:26:09+00:00`
+Generated at: `2026-12-13T06:26:06+00:00`
 
 ## Safety Boundary
 
@@ -23,14 +23,14 @@ Generated at: `2026-12-07T09:26:09+00:00`
 
 | Draft | Source | Status | Turnover | Cash | Crypto | Taiwan | Gold | Top adjustments |
 |---|---|---|---:|---:|---:|---:|---:|---|
-| `v2_3_v2_1_inverse_vol_baseline` | v2.1_rebalance_candidate_generator | `constraint_pass_candidate_review` | 13.994% | 16.986% | 8.945% | 11.61% | 5.0% | BOXX UP 6.305pp; QQQ DOWN -3.103pp; 00981A DOWN -2.688pp; BTC-USD DOWN -2.647pp; VOO DOWN -2.389pp |
-| `v2_3_v2_1_riskfolio_risk_parity_mv` | v2.1_rebalance_candidate_generator | `turnover_too_high_review_only` | 16.598% | 22.261% | 8.911% | 13.285% | 5.0% | BOXX UP 11.58pp; QQQ DOWN -4.0pp; VOO DOWN -3.589pp; BTC-USD DOWN -2.645pp; AVUV DOWN -2.581pp |
-| `v2_3_v2_1_riskfolio_hrp_mv` | v2.1_rebalance_candidate_generator | `turnover_too_high_review_only` | 11.499% | 19.683% | 10.081% | 11.363% | 5.0% | BOXX UP 9.002pp; VOO DOWN -2.456pp; QQQ DOWN -2.0pp; BTC-USD DOWN -1.792pp; 00981A DOWN -1.671pp |
-| `v2_3_from_v2_2_trim_BTC_USD_100pct_to_BOXX` | v2.2_risk_reduction_simulator | `turnover_too_high_review_only` | 8.939% | 18.929% | 4.664% | 13.484% | 5.0% | BOXX UP 8.248pp; BTC-USD DOWN -8.248pp; GLDM UP 0.691pp; VOO DOWN -0.691pp |
-| `v2_3_from_v2_2_trim_QQQ_100pct_to_BOXX` | v2.2_risk_reduction_simulator | `turnover_too_high_review_only` | 13.244% | 23.234% | 12.912% | 13.484% | 5.0% | BOXX UP 12.553pp; QQQ DOWN -12.553pp; GLDM UP 0.691pp; VOO DOWN -0.691pp |
-| `v2_3_from_v2_2_trim_ETH_USD_100pct_to_BOXX` | v2.2_risk_reduction_simulator | `constraint_pass_watch_only` | 5.355% | 15.345% | 8.248% | 13.484% | 5.0% | BOXX UP 4.664pp; ETH-USD DOWN -4.664pp; GLDM UP 0.691pp; VOO DOWN -0.691pp |
-| `v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX` | v2.2_risk_reduction_simulator | `constraint_pass_watch_only` | 4.815% | 14.805% | 8.788% | 13.484% | 5.0% | BOXX UP 4.124pp; BTC-USD DOWN -4.124pp; GLDM UP 0.691pp; VOO DOWN -0.691pp |
-| `v2_3_from_v2_2_trim_00981A_100pct_to_BOXX` | v2.2_risk_reduction_simulator | `turnover_too_high_review_only` | 9.14% | 19.13% | 12.912% | 5.035% | 5.0% | 00981A DOWN -8.449pp; BOXX UP 8.449pp; GLDM UP 0.691pp; VOO DOWN -0.691pp |
-| `v2_3_from_v2_2_trim_QQQ_50pct_to_BOXX` | v2.2_risk_reduction_simulator | `constraint_pass_watch_only` | 6.968% | 16.958% | 12.912% | 13.484% | 5.0% | BOXX UP 6.277pp; QQQ DOWN -6.277pp; GLDM UP 0.691pp; VOO DOWN -0.691pp |
-| `v2_3_from_v2_2_trim_ETH_USD_50pct_to_BOXX` | v2.2_risk_reduction_simulator | `constraint_pass_watch_only` | 3.023% | 13.013% | 10.58% | 13.484% | 5.0% | BOXX UP 2.332pp; ETH-USD DOWN -2.332pp; GLDM UP 0.691pp; VOO DOWN -0.691pp |
-| `v2_3_from_v2_2_trim_BTC_USD_25pct_to_BOXX` | v2.2_risk_reduction_simulator | `constraint_pass_watch_only` | 2.753% | 12.743% | 10.85% | 13.484% | 5.0% | BOXX UP 2.062pp; BTC-USD DOWN -2.062pp; GLDM UP 0.691pp; VOO DOWN -0.691pp |
+| `v2_3_v2_1_inverse_vol_baseline` | v2.1_rebalance_candidate_generator | `constraint_pass_candidate_review` | 13.858% | 17.204% | 9.115% | 11.46% | 5.0% | BOXX UP 6.184pp; QQQ DOWN -3.164pp; BTC-USD DOWN -2.787pp; 00981A DOWN -2.476pp; VOO DOWN -2.347pp |
+| `v2_3_v2_1_riskfolio_risk_parity_mv` | v2.1_rebalance_candidate_generator | `turnover_too_high_review_only` | 16.579% | 22.721% | 9.049% | 13.075% | 5.0% | BOXX UP 11.701pp; QQQ DOWN -4.0pp; VOO DOWN -3.607pp; BTC-USD DOWN -2.809pp; AVUV DOWN -2.521pp |
+| `v2_3_v2_1_riskfolio_hrp_mv` | v2.1_rebalance_candidate_generator | `turnover_too_high_review_only` | 11.433% | 20.04% | 10.33% | 11.069% | 5.0% | BOXX UP 9.02pp; VOO DOWN -2.43pp; QQQ DOWN -2.0pp; BTC-USD DOWN -1.864pp; 00981A DOWN -1.566pp |
+| `v2_3_from_v2_2_trim_BTC_USD_100pct_to_BOXX` | v2.2_risk_reduction_simulator | `turnover_too_high_review_only` | 9.148% | 19.533% | 4.738% | 13.101% | 5.0% | BOXX UP 8.513pp; BTC-USD DOWN -8.513pp; GLDM UP 0.635pp; VOO DOWN -0.635pp |
+| `v2_3_from_v2_2_trim_QQQ_100pct_to_BOXX` | v2.2_risk_reduction_simulator | `turnover_too_high_review_only` | 13.302% | 23.687% | 13.251% | 13.101% | 5.0% | BOXX UP 12.667pp; QQQ DOWN -12.667pp; GLDM UP 0.635pp; VOO DOWN -0.635pp |
+| `v2_3_from_v2_2_trim_ETH_USD_100pct_to_BOXX` | v2.2_risk_reduction_simulator | `constraint_pass_watch_only` | 5.373% | 15.758% | 8.513% | 13.101% | 5.0% | BOXX UP 4.738pp; ETH-USD DOWN -4.738pp; GLDM UP 0.635pp; VOO DOWN -0.635pp |
+| `v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX` | v2.2_risk_reduction_simulator | `constraint_pass_watch_only` | 4.891% | 15.276% | 8.995% | 13.101% | 5.0% | BOXX UP 4.256pp; BTC-USD DOWN -4.256pp; GLDM UP 0.635pp; VOO DOWN -0.635pp |
+| `v2_3_from_v2_2_trim_00981A_100pct_to_BOXX` | v2.2_risk_reduction_simulator | `turnover_too_high_review_only` | 8.641% | 19.026% | 13.251% | 5.095% | 5.0% | 00981A DOWN -8.006pp; BOXX UP 8.006pp; GLDM UP 0.635pp; VOO DOWN -0.635pp |
+| `v2_3_from_v2_2_trim_QQQ_50pct_to_BOXX` | v2.2_risk_reduction_simulator | `constraint_pass_watch_only` | 6.968% | 17.353% | 13.251% | 13.101% | 5.0% | BOXX UP 6.333pp; QQQ DOWN -6.333pp; GLDM UP 0.635pp; VOO DOWN -0.635pp |
+| `v2_3_from_v2_2_trim_ETH_USD_50pct_to_BOXX` | v2.2_risk_reduction_simulator | `constraint_pass_watch_only` | 3.004% | 13.389% | 10.882% | 13.101% | 5.0% | BOXX UP 2.369pp; ETH-USD DOWN -2.369pp; GLDM UP 0.635pp; VOO DOWN -0.635pp |
+| `v2_3_from_v2_2_trim_BTC_USD_25pct_to_BOXX` | v2.2_risk_reduction_simulator | `constraint_pass_watch_only` | 2.763% | 13.148% | 11.123% | 13.101% | 5.0% | BOXX UP 2.128pp; BTC-USD DOWN -2.128pp; GLDM UP 0.635pp; VOO DOWN -0.635pp |

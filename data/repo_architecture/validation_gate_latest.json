@@ -1,14 +1,14 @@
 {
   "version": "v4.6",
   "status": "OK",
-  "generated_at": "2026-12-07T09:26:48.415789+00:00",
+  "generated_at": "2026-12-13T06:26:48.575432+00:00",
   "mode": "validation_gate",
   "safe_mode": true,
   "summary": {
     "error_count": 0,
     "warning_count": 0,
     "schema_validated_count": 43,
-    "python_compiled_count": 159
+    "python_compiled_count": 232
   },
   "checks": {
     "required_files": {
@@ -76,23 +76,51 @@
       ],
       "missing": [],
       "workflow_files": [
+        ".github/workflows/agent-reliability.yml",
+        ".github/workflows/agent-static-baseline.yml",
+        ".github/workflows/agent-v200-final-acceptance.yml",
         ".github/workflows/capture-private-nav.yml",
+        ".github/workflows/counterfactual-evidence-research.yml",
+        ".github/workflows/cro-decision-outcome-research.yml",
+        ".github/workflows/cro-sharpe-hac-research.yml",
+        ".github/workflows/cro-trade-observation-v185.yml",
+        ".github/workflows/cro-trade-research-v1856.yml",
         ".github/workflows/daily_update.yml",
+        ".github/workflows/db-archive-maintenance.yml",
+        ".github/workflows/db-archive-pilot.yml",
+        ".github/workflows/db-digest-api-acceptance.yml",
+        ".github/workflows/db-retention-source-acceptance.yml",
+        ".github/workflows/db-reviewed-release.yml",
+        ".github/workflows/db-shared-private-source-acceptance.yml",
+        ".github/workflows/econ-research-governance-v174.yml",
+        ".github/workflows/holdings-publish-safety.yml",
+        ".github/workflows/mc-optimizer-cro-source-audit.yml",
+        ".github/workflows/monte-carlo-acceptance.yml",
+        ".github/workflows/ops-cross-runner-witness.yml",
         ".github/workflows/optimizer-lab.yml.yml",
+        ".github/workflows/private-agent-shadow-research.yml",
+        ".github/workflows/private-counterfactual-research.yml",
         ".github/workflows/repo-architecture-audit.yml.yml",
+        ".github/workflows/research-performance-diagnostics.yml",
         ".github/workflows/restore-supabase-backup.yml",
+        ".github/workflows/ui-acceptance.yml",
+        ".github/workflows/update-all-private-research.yml",
+        ".github/workflows/update-financial-econometrics.yml",
+        ".github/workflows/update-mc-optimizer-research.yml",
+        ".github/workflows/update-monte-carlo-research.yml",
         ".github/workflows/update-private-performance-attribution.yml",
         ".github/workflows/update_holdings.yml.yml",
         ".github/workflows/update_stock_meta.yml.yml",
         ".github/workflows/validate-performance-attribution.yml",
         ".github/workflows/validate-quant-risk.yml",
         ".github/workflows/validation-gate.yml.yml",
+        ".github/workflows/verify-private-report-readback-v137.yml",
         ".github/workflows/weekly_backup.yml.yml",
         ".github/workflows/weekly_macro_update.yml.yml"
       ]
     },
     "json_parse": {
-      "parsed_count": 247,
+      "parsed_count": 326,
       "failed": []
     },
     "schema_registry": {
@@ -320,7 +348,7 @@
       "errors": []
     },
     "python_compile": {
-      "compiled_count": 159,
+      "compiled_count": 232,
       "failed": []
     },
     "frontend_source_runtime": {
@@ -328,10 +356,58 @@
       "command_output": "Wrote data/repo_architecture/frontend_build_status_latest.json\nWrote data/repo_architecture/frontend_build_status_summary.md\nStatus: OK\nRuntime matches source: True"
     },
     "workflows": {
-      "workflow_count": 13,
+      "workflow_count": 41,
       "workflows": [
         {
+          "path": ".github/workflows/agent-reliability.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/agent-static-baseline.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/agent-v200-final-acceptance.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
           "path": ".github/workflows/capture-private-nav.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/counterfactual-evidence-research.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/cro-decision-outcome-research.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/cro-sharpe-hac-research.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/cro-trade-observation-v185.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/cro-trade-research-v1856.yml",
           "has_name": true,
           "has_on": true,
           "has_jobs": true
@@ -343,7 +419,85 @@
           "has_jobs": true
         },
         {
+          "path": ".github/workflows/db-archive-maintenance.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/db-archive-pilot.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/db-digest-api-acceptance.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/db-retention-source-acceptance.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/db-reviewed-release.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/db-shared-private-source-acceptance.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/econ-research-governance-v174.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/holdings-publish-safety.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/mc-optimizer-cro-source-audit.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/monte-carlo-acceptance.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/ops-cross-runner-witness.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
           "path": ".github/workflows/optimizer-lab.yml.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/private-agent-shadow-research.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/private-counterfactual-research.yml",
           "has_name": true,
           "has_on": true,
           "has_jobs": true
@@ -355,7 +509,43 @@
           "has_jobs": true
         },
         {
+          "path": ".github/workflows/research-performance-diagnostics.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
           "path": ".github/workflows/restore-supabase-backup.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/ui-acceptance.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/update-all-private-research.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/update-financial-econometrics.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/update-mc-optimizer-research.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/update-monte-carlo-research.yml",
           "has_name": true,
           "has_on": true,
           "has_jobs": true
@@ -392,6 +582,12 @@
         },
         {
           "path": ".github/workflows/validation-gate.yml.yml",
+          "has_name": true,
+          "has_on": true,
+          "has_jobs": true
+        },
+        {
+          "path": ".github/workflows/verify-private-report-readback-v137.yml",
           "has_name": true,
           "has_on": true,
           "has_jobs": true

@@ -1,9 +1,9 @@
 {
   "version": "v3.2",
-  "snapshot_id": "c2d6445e1345a8f72d6c4684776d991903398c4b3f2db6b0406fb754b26899f7",
-  "bl_source_snapshot_id": "c2d6445e1345a8f72d6c4684776d991903398c4b3f2db6b0406fb754b26899f7",
+  "snapshot_id": "6ee493a4b64cb1474d869868b035088ce627bc97d03eb2fce65042608d33f260",
+  "bl_source_snapshot_id": "6ee493a4b64cb1474d869868b035088ce627bc97d03eb2fce65042608d33f260",
   "status": "OK",
-  "generated_at": "2026-12-07T09:26:10+00:00",
+  "generated_at": "2026-12-13T06:26:07+00:00",
   "mode": "conservative_expected_return_model",
   "safe_mode": true,
   "safe_mode_note": "v3.2 Expected Return Model 是 relative prior / expected-return proxy sandbox；不啟用 alpha forecast、不啟用最大夏普最佳化、不產生 BUY / SELL 指令，不自動交易，不寫入 Supabase，不修改正式持倉或正式權重。",
@@ -28,7 +28,7 @@
     ]
   },
   "sample_quality": {
-    "strict_sample": 559,
+    "strict_sample": 564,
     "three_year_window_available": true,
     "confidence_cap": 0.75
   },
@@ -159,7 +159,7 @@
     {
       "ticker": "BOXX",
       "bucket": "cash",
-      "current_weight_pct": 10.681,
+      "current_weight_pct": 11.02,
       "relative_score": 2.05,
       "prior_band": "relative_overweight_prior",
       "confidence": 0.75,
@@ -170,7 +170,7 @@
     {
       "ticker": "GLDM",
       "bucket": "gold",
-      "current_weight_pct": 4.309,
+      "current_weight_pct": 4.365,
       "relative_score": 0.622,
       "prior_band": "neutral_or_no_edge_prior",
       "confidence": 0.75,
@@ -181,7 +181,7 @@
     {
       "ticker": "2317",
       "bucket": "other",
-      "current_weight_pct": 1.829,
+      "current_weight_pct": 1.808,
       "relative_score": 0.0,
       "prior_band": "neutral_or_no_edge_prior",
       "confidence": 0.75,
@@ -192,7 +192,7 @@
     {
       "ticker": "2382",
       "bucket": "other",
-      "current_weight_pct": 3.206,
+      "current_weight_pct": 3.287,
       "relative_score": 0.0,
       "prior_band": "neutral_or_no_edge_prior",
       "confidence": 0.75,
@@ -203,7 +203,7 @@
     {
       "ticker": "AVUV",
       "bucket": "other",
-      "current_weight_pct": 11.345,
+      "current_weight_pct": 11.096,
       "relative_score": 0.0,
       "prior_band": "neutral_or_no_edge_prior",
       "confidence": 0.75,
@@ -214,7 +214,7 @@
     {
       "ticker": "NVDA",
       "bucket": "other",
-      "current_weight_pct": 0.888,
+      "current_weight_pct": 0.841,
       "relative_score": 0.0,
       "prior_band": "neutral_or_no_edge_prior",
       "confidence": 0.75,
@@ -225,7 +225,7 @@
     {
       "ticker": "PICK",
       "bucket": "other",
-      "current_weight_pct": 3.605,
+      "current_weight_pct": 3.575,
       "relative_score": 0.0,
       "prior_band": "neutral_or_no_edge_prior",
       "confidence": 0.75,
@@ -236,7 +236,7 @@
     {
       "ticker": "USMV",
       "bucket": "other",
-      "current_weight_pct": 9.259,
+      "current_weight_pct": 9.246,
       "relative_score": 0.0,
       "prior_band": "neutral_or_no_edge_prior",
       "confidence": 0.75,
@@ -247,7 +247,7 @@
     {
       "ticker": "VEA",
       "bucket": "other",
-      "current_weight_pct": 4.344,
+      "current_weight_pct": 4.343,
       "relative_score": 0.0,
       "prior_band": "neutral_or_no_edge_prior",
       "confidence": 0.75,
@@ -258,7 +258,7 @@
     {
       "ticker": "VOO",
       "bucket": "us_equity",
-      "current_weight_pct": 12.84,
+      "current_weight_pct": 12.822,
       "relative_score": 0.0,
       "prior_band": "neutral_or_no_edge_prior",
       "confidence": 0.75,
@@ -269,7 +269,7 @@
     {
       "ticker": "IFRA",
       "bucket": "theme_etf",
-      "current_weight_pct": 3.78,
+      "current_weight_pct": 3.673,
       "relative_score": -0.45,
       "prior_band": "neutral_or_no_edge_prior",
       "confidence": 0.75,
@@ -280,7 +280,7 @@
     {
       "ticker": "00981A",
       "bucket": "taiwan_tech",
-      "current_weight_pct": 8.449,
+      "current_weight_pct": 8.006,
       "relative_score": -0.55,
       "prior_band": "neutral_or_no_edge_prior",
       "confidence": 0.75,
@@ -291,7 +291,7 @@
     {
       "ticker": "QQQ",
       "bucket": "us_tech",
-      "current_weight_pct": 12.553,
+      "current_weight_pct": 12.667,
       "relative_score": -0.94,
       "prior_band": "relative_underweight_prior",
       "confidence": 0.75,
@@ -302,7 +302,7 @@
     {
       "ticker": "BTC-USD",
       "bucket": "crypto",
-      "current_weight_pct": 8.248,
+      "current_weight_pct": 8.513,
       "relative_score": -1.98,
       "prior_band": "relative_underweight_prior",
       "confidence": 0.75,
@@ -313,7 +313,7 @@
     {
       "ticker": "ETH-USD",
       "bucket": "crypto",
-      "current_weight_pct": 4.664,
+      "current_weight_pct": 4.738,
       "relative_score": -1.98,
       "prior_band": "relative_underweight_prior",
       "confidence": 0.75,
@@ -364,6 +364,22 @@
       "max_sharpe_input_allowed": false
     },
     {
+      "method": "riskfolio_cvar_minimize",
+      "relative_model_prior_score": 0.2,
+      "robustness_bonus": 0.2,
+      "stress_penalty": 0.0,
+      "decision_use": "ranking_context_only",
+      "max_sharpe_input_allowed": false
+    },
+    {
+      "method": "skfolio_cvar_minimize",
+      "relative_model_prior_score": 0.2,
+      "robustness_bonus": 0.2,
+      "stress_penalty": 0.0,
+      "decision_use": "ranking_context_only",
+      "max_sharpe_input_allowed": false
+    },
+    {
       "method": "current_weight",
       "relative_model_prior_score": 0.0,
       "robustness_bonus": 0.0,
@@ -372,23 +388,7 @@
       "max_sharpe_input_allowed": false
     },
     {
-      "method": "riskfolio_cvar_minimize",
-      "relative_model_prior_score": 0.0,
-      "robustness_bonus": 0.0,
-      "stress_penalty": 0.0,
-      "decision_use": "ranking_context_only",
-      "max_sharpe_input_allowed": false
-    },
-    {
       "method": "riskfolio_risk_parity_mv",
-      "relative_model_prior_score": 0.0,
-      "robustness_bonus": 0.0,
-      "stress_penalty": 0.0,
-      "decision_use": "ranking_context_only",
-      "max_sharpe_input_allowed": false
-    },
-    {
-      "method": "skfolio_cvar_minimize",
       "relative_model_prior_score": 0.0,
       "robustness_bonus": 0.0,
       "stress_penalty": 0.0,

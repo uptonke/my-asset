@@ -1,7 +1,7 @@
 {
   "version": "v10.5",
   "status": "OK",
-  "generated_at": "2026-12-07T09:26:45+00:00",
+  "generated_at": "2026-12-13T06:26:44+00:00",
   "mode": "delegated_draft_monte_carlo_reference_check",
   "safe_mode": true,
   "research_only": true,
@@ -73,9 +73,9 @@
     ],
     "same_horizon_tail_comparison": {
       "horizon_weeks": 13,
-      "historical_var95": -3.5,
-      "historical_es95": -10.7,
-      "historical_sample_count": 67,
+      "historical_var95": -8.15,
+      "historical_es95": -13.22,
+      "historical_sample_count": 68,
       "historical_method": "overlapping_compounded_current_weight_returns",
       "jump_stress_var95": -17.03,
       "jump_stress_es95": -22.45
@@ -107,22 +107,22 @@
       "simulation_count": 20000
     },
     "evt_tail_1w": {
-      "evt_var95": -0.6658,
-      "evt_es95": -1.0086,
-      "evt_shape_xi": 0.101445,
-      "evt_exceedance_count": 104,
+      "evt_var95": -0.6657,
+      "evt_es95": -1.0244,
+      "evt_shape_xi": 0.119555,
+      "evt_exceedance_count": 106,
       "horizon_weeks": null,
       "comparable_to_jump_stress": false,
       "comparison_note": "one_day_evt_not_directly_comparable_to_13_week_jump_stress"
     },
     "evt_tail": {
-      "evt_var95": -0.6658,
-      "evt_es95": -1.0086,
-      "evt_shape_xi": 0.101445,
-      "evt_exceedance_count": 104
+      "evt_var95": -0.6657,
+      "evt_es95": -1.0244,
+      "evt_shape_xi": 0.119555,
+      "evt_exceedance_count": 106
     },
     "sample_context": {
-      "sample_weeks": 79,
+      "sample_weeks": 80,
       "tail_sample_count": 4,
       "crisis_sample_count": 8,
       "crisis_window_label": "SPY <= P10 weekly return"
@@ -135,14 +135,14 @@
     "generated_at": null,
     "method": "current_weight_synthetic_daily_returns",
     "metrics": {
-      "sample_count": 556,
-      "ann_vol_pct": 11.79,
-      "var95_pct": 1.03,
-      "es95_pct": 1.84,
-      "max_drawdown_pct": -14.76
+      "sample_count": 564,
+      "ann_vol_pct": 11.93,
+      "var95_pct": 1.04,
+      "es95_pct": 1.89,
+      "max_drawdown_pct": -14.3
     },
     "coverage": {
-      "strict_sample": 556,
+      "strict_sample": 564,
       "flexible_sample": 730,
       "usable_weight_pct": 100.0
     },
@@ -152,7 +152,7 @@
     "risk_budgeting_status": "OK"
   },
   "delegated_draft_reference": {
-    "generated_at": "2026-12-07T09:26:45+00:00",
+    "generated_at": "2026-12-13T06:26:44+00:00",
     "status": "machine_delegated_draft_available",
     "summary": {
       "delegated_draft_status": "machine_delegated_draft_available",
@@ -170,12 +170,12 @@
       "trade_sizing_requires_real_world_price": false,
       "holdings_snapshot_price_allowed": true,
       "blocker_count": 0,
-      "warning_count": 31,
+      "warning_count": 30,
       "cash_balance_available": false,
       "internal_rebalance_can_fund_buys": true,
       "cash_balance_twd": null,
       "cash_balance_missing_but_internal_rebalance_allowed": true,
-      "nav_twd": 527275.85,
+      "nav_twd": 500530.29,
       "cloud_target_weight_available_count": 15,
       "cloud_target_weight_missing_count": 0,
       "target_weight_source": "dual_blend_cloud_target_and_v105_native_target",
@@ -184,7 +184,7 @@
       "dual_blend_cloud_weight": 0.5,
       "dual_blend_v105_native_weight": 0.5,
       "frontend_mc_percent_target_used": false,
-      "native_target_weight_sum_pct": 99.9999,
+      "native_target_weight_sum_pct": 100.0001,
       "native_ranking_candidate_id": "v5_2_v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX",
       "native_coefficients": {
         "current_weight": 0.6,
@@ -205,19 +205,19 @@
       "broker_submission_enabled": false,
       "individual_stock_policy_enabled": true,
       "individual_stock_selected_min_weight_pct": 0.5,
-      "taiwan_individual_stock_target_weight_pct": 7.4177,
+      "taiwan_individual_stock_target_weight_pct": 7.402807,
       "taiwan_individual_stock_sleeve_max_weight_pct": 15.0,
       "taiwan_single_issuer_lookthrough_max_weight_pct": 10.0,
-      "us_individual_stock_target_weight_pct": 1.9977,
+      "us_individual_stock_target_weight_pct": 1.950602,
       "us_individual_stock_sleeve_max_weight_pct": 25.0,
       "us_single_issuer_lookthrough_max_weight_pct": 15.0
     },
     "concentration_delta": {
-      "current_max_weight_pct": 12.741124,
+      "current_max_weight_pct": 12.839535,
       "current_max_weight_ticker": "VOO",
-      "target_max_weight_pct": 13.7054,
+      "target_max_weight_pct": 13.646114,
       "target_max_weight_ticker": "AVUV",
-      "target_minus_current_max_weight_pct": 0.964276
+      "target_minus_current_max_weight_pct": 0.806579
     }
   },
   "risk_notes": [

@@ -1,7 +1,7 @@
 {
   "version": "v2.0",
   "status": "OK",
-  "generated_at": "2026-12-07T09:26:09+00:00",
+  "generated_at": "2026-12-13T06:26:06+00:00",
   "mode": "portfolio_optimizer_decision_center",
   "safe_mode": true,
   "safe_mode_note": "Aggregates sandbox optimizer outputs only. No Supabase write, no holdings change, no execution instruction.",
@@ -55,64 +55,64 @@
       "type": "baseline",
       "raw_status": "OK",
       "metrics": {
-        "annual_return_pct": 12.91,
-        "annual_vol_pct": 11.84,
-        "sharpe": 1.09,
-        "var95_pct": 1.016,
-        "es95_pct": 1.875,
-        "max_drawdown_pct": -14.47,
-        "worst_day_pct": -3.83,
-        "best_day_pct": 3.2,
+        "annual_return_pct": 11.21,
+        "annual_vol_pct": 11.97,
+        "sharpe": 0.936,
+        "var95_pct": 1.048,
+        "es95_pct": 1.894,
+        "max_drawdown_pct": -14.36,
+        "worst_day_pct": -3.8,
+        "best_day_pct": 3.15,
         "turnover_vs_current_pct": 0.0
       },
       "exposure": {
-        "cash_pct": 10.681,
-        "gold_pct": 4.309,
-        "crypto_pct": 12.912,
-        "taiwan_pct": 13.484,
-        "other_pct": 58.614,
-        "max_single_weight_pct": 12.84,
+        "cash_pct": 11.02,
+        "gold_pct": 4.365,
+        "crypto_pct": 13.251,
+        "taiwan_pct": 13.101,
+        "other_pct": 58.263,
+        "max_single_weight_pct": 12.822,
         "max_single_ticker": "VOO"
       },
       "top_weights": [
         {
           "ticker": "VOO",
-          "weight_pct": 12.84,
+          "weight_pct": 12.822,
           "delta_vs_current_pct": 0.0
         },
         {
           "ticker": "QQQ",
-          "weight_pct": 12.553,
+          "weight_pct": 12.667,
           "delta_vs_current_pct": 0.0
         },
         {
           "ticker": "AVUV",
-          "weight_pct": 11.345,
+          "weight_pct": 11.096,
           "delta_vs_current_pct": 0.0
         },
         {
           "ticker": "BOXX",
-          "weight_pct": 10.681,
+          "weight_pct": 11.02,
           "delta_vs_current_pct": 0.0
         },
         {
           "ticker": "USMV",
-          "weight_pct": 9.259,
-          "delta_vs_current_pct": 0.0
-        },
-        {
-          "ticker": "00981A",
-          "weight_pct": 8.449,
+          "weight_pct": 9.246,
           "delta_vs_current_pct": 0.0
         },
         {
           "ticker": "BTC-USD",
-          "weight_pct": 8.248,
+          "weight_pct": 8.513,
+          "delta_vs_current_pct": 0.0
+        },
+        {
+          "ticker": "00981A",
+          "weight_pct": 8.006,
           "delta_vs_current_pct": 0.0
         },
         {
           "ticker": "ETH-USD",
-          "weight_pct": 4.664,
+          "weight_pct": 4.738,
           "delta_vs_current_pct": 0.0
         }
       ],
@@ -122,252 +122,252 @@
         "available_windows": 5,
         "avg_pairwise_weight_turnover_pct": 0.0,
         "max_asset_weight_range_pct": 0.0,
-        "es95_range_pct": 0.668,
-        "annual_vol_range_pct": 2.25
+        "es95_range_pct": 0.821,
+        "annual_vol_range_pct": 2.47
       },
       "stress": {
         "status": "OK",
-        "worst_scenario_return_pct": -25.332,
-        "avg_scenario_return_pct": -17.351,
-        "best_scenario_return_pct": -14.372,
+        "worst_scenario_return_pct": -25.345,
+        "avg_scenario_return_pct": -17.358,
+        "best_scenario_return_pct": -14.29,
         "scenario_returns": {
           "rate_hike_2022_like": {
-            "return_pct": -25.332,
+            "return_pct": -25.345,
             "top_contributors": [
               {
                 "ticker": "BTC-USD",
                 "bucket": "crypto",
-                "weight_pct": 8.248,
+                "weight_pct": 8.513,
                 "shock_pct": -55.0,
-                "contribution_pct": -4.536
+                "contribution_pct": -4.682
               },
               {
                 "ticker": "QQQ",
                 "bucket": "us_tech",
-                "weight_pct": 12.553,
+                "weight_pct": 12.667,
                 "shock_pct": -32.0,
-                "contribution_pct": -4.017
+                "contribution_pct": -4.053
               },
               {
                 "ticker": "VOO",
                 "bucket": "us_equity",
-                "weight_pct": 12.84,
+                "weight_pct": 12.822,
                 "shock_pct": -22.0,
-                "contribution_pct": -2.825
+                "contribution_pct": -2.821
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 11.345,
+                "weight_pct": 11.096,
                 "shock_pct": -24.0,
-                "contribution_pct": -2.723
+                "contribution_pct": -2.663
               },
               {
                 "ticker": "ETH-USD",
                 "bucket": "crypto",
-                "weight_pct": 4.664,
+                "weight_pct": 4.738,
                 "shock_pct": -55.0,
-                "contribution_pct": -2.565
+                "contribution_pct": -2.606
               }
             ]
           },
           "crypto_crash": {
-            "return_pct": -15.589,
+            "return_pct": -15.757,
             "top_contributors": [
               {
                 "ticker": "BTC-USD",
                 "bucket": "crypto",
-                "weight_pct": 8.248,
+                "weight_pct": 8.513,
                 "shock_pct": -70.0,
-                "contribution_pct": -5.774
+                "contribution_pct": -5.959
               },
               {
                 "ticker": "ETH-USD",
                 "bucket": "crypto",
-                "weight_pct": 4.664,
+                "weight_pct": 4.738,
                 "shock_pct": -70.0,
-                "contribution_pct": -3.265
+                "contribution_pct": -3.317
               },
               {
                 "ticker": "QQQ",
                 "bucket": "us_tech",
-                "weight_pct": 12.553,
+                "weight_pct": 12.667,
                 "shock_pct": -12.0,
-                "contribution_pct": -1.506
+                "contribution_pct": -1.52
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 11.345,
+                "weight_pct": 11.096,
                 "shock_pct": -10.0,
-                "contribution_pct": -1.135
+                "contribution_pct": -1.11
               },
               {
                 "ticker": "VOO",
                 "bucket": "us_equity",
-                "weight_pct": 12.84,
+                "weight_pct": 12.822,
                 "shock_pct": -8.0,
-                "contribution_pct": -1.027
+                "contribution_pct": -1.026
               }
             ]
           },
           "taiwan_tech_correction": {
-            "return_pct": -14.375,
+            "return_pct": -14.29,
             "top_contributors": [
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 8.449,
+                "weight_pct": 8.006,
                 "shock_pct": -35.0,
-                "contribution_pct": -2.957
+                "contribution_pct": -2.802
               },
               {
                 "ticker": "BTC-USD",
                 "bucket": "crypto",
-                "weight_pct": 8.248,
+                "weight_pct": 8.513,
                 "shock_pct": -25.0,
-                "contribution_pct": -2.062
+                "contribution_pct": -2.128
               },
               {
                 "ticker": "QQQ",
                 "bucket": "us_tech",
-                "weight_pct": 12.553,
+                "weight_pct": 12.667,
                 "shock_pct": -15.0,
-                "contribution_pct": -1.883
+                "contribution_pct": -1.9
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 11.345,
+                "weight_pct": 11.096,
                 "shock_pct": -12.0,
-                "contribution_pct": -1.361
+                "contribution_pct": -1.332
               },
               {
                 "ticker": "VOO",
                 "bucket": "us_equity",
-                "weight_pct": 12.84,
+                "weight_pct": 12.822,
                 "shock_pct": -10.0,
-                "contribution_pct": -1.284
+                "contribution_pct": -1.282
               }
             ]
           },
           "risk_off_usd_squeeze": {
-            "return_pct": -19.581,
+            "return_pct": -19.561,
             "top_contributors": [
               {
                 "ticker": "BTC-USD",
                 "bucket": "crypto",
-                "weight_pct": 8.248,
+                "weight_pct": 8.513,
                 "shock_pct": -40.0,
-                "contribution_pct": -3.299
+                "contribution_pct": -3.405
               },
               {
                 "ticker": "QQQ",
                 "bucket": "us_tech",
-                "weight_pct": 12.553,
+                "weight_pct": 12.667,
                 "shock_pct": -22.0,
-                "contribution_pct": -2.762
+                "contribution_pct": -2.787
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 11.345,
+                "weight_pct": 11.096,
                 "shock_pct": -22.0,
-                "contribution_pct": -2.496
+                "contribution_pct": -2.441
               },
               {
                 "ticker": "VOO",
                 "bucket": "us_equity",
-                "weight_pct": 12.84,
+                "weight_pct": 12.822,
                 "shock_pct": -18.0,
-                "contribution_pct": -2.311
+                "contribution_pct": -2.308
               },
               {
                 "ticker": "ETH-USD",
                 "bucket": "crypto",
-                "weight_pct": 4.664,
+                "weight_pct": 4.738,
                 "shock_pct": -40.0,
-                "contribution_pct": -1.866
+                "contribution_pct": -1.895
               }
             ]
           },
           "gold_hedge_failure": {
-            "return_pct": -14.372,
+            "return_pct": -14.387,
             "top_contributors": [
               {
                 "ticker": "BTC-USD",
                 "bucket": "crypto",
-                "weight_pct": 8.248,
+                "weight_pct": 8.513,
                 "shock_pct": -30.0,
-                "contribution_pct": -2.474
+                "contribution_pct": -2.554
               },
               {
                 "ticker": "QQQ",
                 "bucket": "us_tech",
-                "weight_pct": 12.553,
+                "weight_pct": 12.667,
                 "shock_pct": -16.0,
-                "contribution_pct": -2.008
+                "contribution_pct": -2.027
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 11.345,
+                "weight_pct": 11.096,
                 "shock_pct": -14.0,
-                "contribution_pct": -1.588
+                "contribution_pct": -1.553
               },
               {
                 "ticker": "VOO",
                 "bucket": "us_equity",
-                "weight_pct": 12.84,
+                "weight_pct": 12.822,
                 "shock_pct": -12.0,
-                "contribution_pct": -1.541
+                "contribution_pct": -1.539
               },
               {
                 "ticker": "ETH-USD",
                 "bucket": "crypto",
-                "weight_pct": 4.664,
+                "weight_pct": 4.738,
                 "shock_pct": -30.0,
-                "contribution_pct": -1.399
+                "contribution_pct": -1.421
               }
             ]
           },
           "theme_etf_liquidity_shock": {
-            "return_pct": -14.858,
+            "return_pct": -14.808,
             "top_contributors": [
               {
                 "ticker": "QQQ",
                 "bucket": "us_tech",
-                "weight_pct": 12.553,
+                "weight_pct": 12.667,
                 "shock_pct": -18.0,
-                "contribution_pct": -2.26
+                "contribution_pct": -2.28
               },
               {
                 "ticker": "BTC-USD",
                 "bucket": "crypto",
-                "weight_pct": 8.248,
+                "weight_pct": 8.513,
                 "shock_pct": -25.0,
-                "contribution_pct": -2.062
+                "contribution_pct": -2.128
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 11.345,
+                "weight_pct": 11.096,
                 "shock_pct": -16.0,
-                "contribution_pct": -1.815
+                "contribution_pct": -1.775
               },
               {
                 "ticker": "VOO",
                 "bucket": "us_equity",
-                "weight_pct": 12.84,
+                "weight_pct": 12.822,
                 "shock_pct": -12.0,
-                "contribution_pct": -1.541
+                "contribution_pct": -1.539
               },
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 8.449,
+                "weight_pct": 8.006,
                 "shock_pct": -16.0,
-                "contribution_pct": -1.352
+                "contribution_pct": -1.281
               }
             ]
           }
@@ -387,319 +387,319 @@
       "type": "baseline",
       "raw_status": "OK",
       "metrics": {
-        "annual_return_pct": 13.2,
-        "annual_vol_pct": 9.34,
-        "sharpe": 1.413,
-        "var95_pct": 0.875,
-        "es95_pct": 1.504,
-        "max_drawdown_pct": -9.73,
-        "worst_day_pct": -2.8,
-        "best_day_pct": 3.07,
-        "turnover_vs_current_pct": 26.61
+        "annual_return_pct": 11.84,
+        "annual_vol_pct": 9.43,
+        "sharpe": 1.255,
+        "var95_pct": 0.895,
+        "es95_pct": 1.526,
+        "max_drawdown_pct": -9.71,
+        "worst_day_pct": -2.79,
+        "best_day_pct": 3.06,
+        "turnover_vs_current_pct": 26.45
       },
       "exposure": {
-        "cash_pct": 21.47,
-        "gold_pct": 4.931,
-        "crypto_pct": 4.979,
-        "taiwan_pct": 10.018,
-        "other_pct": 58.602,
-        "max_single_weight_pct": 11.681,
+        "cash_pct": 21.639,
+        "gold_pct": 4.928,
+        "crypto_pct": 4.98,
+        "taiwan_pct": 10.047,
+        "other_pct": 58.407,
+        "max_single_weight_pct": 11.656,
         "max_single_ticker": "USMV"
       },
       "top_weights": [
         {
           "ticker": "BOXX",
-          "weight_pct": 21.47,
-          "delta_vs_current_pct": 10.788
+          "weight_pct": 21.639,
+          "delta_vs_current_pct": 10.619
         },
         {
           "ticker": "USMV",
-          "weight_pct": 11.681,
-          "delta_vs_current_pct": 2.422
+          "weight_pct": 11.656,
+          "delta_vs_current_pct": 2.411
         },
         {
           "ticker": "VOO",
-          "weight_pct": 9.443,
-          "delta_vs_current_pct": -3.397
+          "weight_pct": 9.398,
+          "delta_vs_current_pct": -3.424
         },
         {
           "ticker": "IFRA",
-          "weight_pct": 8.284,
-          "delta_vs_current_pct": 4.504
+          "weight_pct": 8.206,
+          "delta_vs_current_pct": 4.533
         },
         {
           "ticker": "VEA",
-          "weight_pct": 7.833,
-          "delta_vs_current_pct": 3.49
+          "weight_pct": 7.81,
+          "delta_vs_current_pct": 3.467
         },
         {
           "ticker": "AVUV",
-          "weight_pct": 7.65,
-          "delta_vs_current_pct": -3.696
+          "weight_pct": 7.625,
+          "delta_vs_current_pct": -3.471
         },
         {
           "ticker": "QQQ",
-          "weight_pct": 6.346,
-          "delta_vs_current_pct": -6.208
+          "weight_pct": 6.34,
+          "delta_vs_current_pct": -6.327
         },
         {
           "ticker": "GLDM",
-          "weight_pct": 4.931,
-          "delta_vs_current_pct": 0.623
+          "weight_pct": 4.928,
+          "delta_vs_current_pct": 0.563
         }
       ],
       "robustness": {
         "status": "OK",
         "verdict": "穩定",
         "available_windows": 5,
-        "avg_pairwise_weight_turnover_pct": 5.25,
-        "max_asset_weight_range_pct": 7.16,
-        "es95_range_pct": 0.244,
-        "annual_vol_range_pct": 1.07
+        "avg_pairwise_weight_turnover_pct": 5.13,
+        "max_asset_weight_range_pct": 7.14,
+        "es95_range_pct": 0.307,
+        "annual_vol_range_pct": 1.26
       },
       "stress": {
         "status": "OK",
-        "worst_scenario_return_pct": -19.256,
-        "avg_scenario_return_pct": -13.108,
-        "best_scenario_return_pct": -9.307,
+        "worst_scenario_return_pct": -19.218,
+        "avg_scenario_return_pct": -13.084,
+        "best_scenario_return_pct": -9.294,
         "scenario_returns": {
           "rate_hike_2022_like": {
-            "return_pct": -19.256,
+            "return_pct": -19.218,
             "top_contributors": [
               {
                 "ticker": "USMV",
                 "bucket": "us_equity",
-                "weight_pct": 11.681,
+                "weight_pct": 11.656,
                 "shock_pct": -22.0,
-                "contribution_pct": -2.57
+                "contribution_pct": -2.564
               },
               {
                 "ticker": "VOO",
                 "bucket": "us_equity",
-                "weight_pct": 9.443,
+                "weight_pct": 9.398,
                 "shock_pct": -22.0,
-                "contribution_pct": -2.077
+                "contribution_pct": -2.068
               },
               {
                 "ticker": "QQQ",
                 "bucket": "us_tech",
-                "weight_pct": 6.346,
+                "weight_pct": 6.34,
                 "shock_pct": -32.0,
-                "contribution_pct": -2.031
+                "contribution_pct": -2.029
               },
               {
                 "ticker": "IFRA",
                 "bucket": "infrastructure_theme",
-                "weight_pct": 8.284,
+                "weight_pct": 8.206,
                 "shock_pct": -24.0,
-                "contribution_pct": -1.988
+                "contribution_pct": -1.969
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 7.65,
+                "weight_pct": 7.625,
                 "shock_pct": -24.0,
-                "contribution_pct": -1.836
+                "contribution_pct": -1.83
               }
             ]
           },
           "crypto_crash": {
-            "return_pct": -9.307,
+            "return_pct": -9.294,
             "top_contributors": [
               {
                 "ticker": "BTC-USD",
                 "bucket": "crypto",
-                "weight_pct": 2.955,
+                "weight_pct": 2.94,
                 "shock_pct": -70.0,
-                "contribution_pct": -2.068
+                "contribution_pct": -2.058
               },
               {
                 "ticker": "ETH-USD",
                 "bucket": "crypto",
-                "weight_pct": 2.024,
+                "weight_pct": 2.04,
                 "shock_pct": -70.0,
-                "contribution_pct": -1.417
+                "contribution_pct": -1.428
               },
               {
                 "ticker": "USMV",
                 "bucket": "us_equity",
-                "weight_pct": 11.681,
+                "weight_pct": 11.656,
                 "shock_pct": -8.0,
-                "contribution_pct": -0.934
+                "contribution_pct": -0.932
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 7.65,
+                "weight_pct": 7.625,
                 "shock_pct": -10.0,
-                "contribution_pct": -0.765
+                "contribution_pct": -0.762
               },
               {
                 "ticker": "QQQ",
                 "bucket": "us_tech",
-                "weight_pct": 6.346,
+                "weight_pct": 6.34,
                 "shock_pct": -12.0,
-                "contribution_pct": -0.762
+                "contribution_pct": -0.761
               }
             ]
           },
           "taiwan_tech_correction": {
-            "return_pct": -10.687,
+            "return_pct": -10.677,
             "top_contributors": [
               {
                 "ticker": "2382",
                 "bucket": "taiwan_tech",
-                "weight_pct": 3.49,
+                "weight_pct": 3.516,
                 "shock_pct": -35.0,
-                "contribution_pct": -1.222
+                "contribution_pct": -1.231
               },
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 3.456,
+                "weight_pct": 3.478,
                 "shock_pct": -35.0,
-                "contribution_pct": -1.21
+                "contribution_pct": -1.217
               },
               {
                 "ticker": "USMV",
                 "bucket": "us_equity",
-                "weight_pct": 11.681,
+                "weight_pct": 11.656,
                 "shock_pct": -10.0,
-                "contribution_pct": -1.168
+                "contribution_pct": -1.166
               },
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 3.072,
+                "weight_pct": 3.053,
                 "shock_pct": -35.0,
-                "contribution_pct": -1.075
+                "contribution_pct": -1.069
               },
               {
                 "ticker": "QQQ",
                 "bucket": "us_tech",
-                "weight_pct": 6.346,
+                "weight_pct": 6.34,
                 "shock_pct": -15.0,
-                "contribution_pct": -0.952
+                "contribution_pct": -0.951
               }
             ]
           },
           "risk_off_usd_squeeze": {
-            "return_pct": -15.304,
+            "return_pct": -15.274,
             "top_contributors": [
               {
                 "ticker": "USMV",
                 "bucket": "us_equity",
-                "weight_pct": 11.681,
+                "weight_pct": 11.656,
                 "shock_pct": -18.0,
-                "contribution_pct": -2.103
+                "contribution_pct": -2.098
               },
               {
                 "ticker": "VOO",
                 "bucket": "us_equity",
-                "weight_pct": 9.443,
+                "weight_pct": 9.398,
                 "shock_pct": -18.0,
-                "contribution_pct": -1.7
+                "contribution_pct": -1.692
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 7.65,
+                "weight_pct": 7.625,
                 "shock_pct": -22.0,
-                "contribution_pct": -1.683
+                "contribution_pct": -1.677
               },
               {
                 "ticker": "VEA",
                 "bucket": "developed_ex_us",
-                "weight_pct": 7.833,
+                "weight_pct": 7.81,
                 "shock_pct": -20.0,
-                "contribution_pct": -1.567
+                "contribution_pct": -1.562
               },
               {
                 "ticker": "IFRA",
                 "bucket": "infrastructure_theme",
-                "weight_pct": 8.284,
+                "weight_pct": 8.206,
                 "shock_pct": -18.0,
-                "contribution_pct": -1.491
+                "contribution_pct": -1.477
               }
             ]
           },
           "gold_hedge_failure": {
-            "return_pct": -11.313,
+            "return_pct": -11.293,
             "top_contributors": [
               {
                 "ticker": "USMV",
                 "bucket": "us_equity",
-                "weight_pct": 11.681,
+                "weight_pct": 11.656,
                 "shock_pct": -12.0,
-                "contribution_pct": -1.402
+                "contribution_pct": -1.399
               },
               {
                 "ticker": "VOO",
                 "bucket": "us_equity",
-                "weight_pct": 9.443,
+                "weight_pct": 9.398,
                 "shock_pct": -12.0,
-                "contribution_pct": -1.133
+                "contribution_pct": -1.128
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 7.65,
+                "weight_pct": 7.625,
                 "shock_pct": -14.0,
-                "contribution_pct": -1.071
+                "contribution_pct": -1.067
               },
               {
                 "ticker": "QQQ",
                 "bucket": "us_tech",
-                "weight_pct": 6.346,
+                "weight_pct": 6.34,
                 "shock_pct": -16.0,
-                "contribution_pct": -1.015
+                "contribution_pct": -1.014
               },
               {
                 "ticker": "IFRA",
                 "bucket": "infrastructure_theme",
-                "weight_pct": 8.284,
+                "weight_pct": 8.206,
                 "shock_pct": -12.0,
-                "contribution_pct": -0.994
+                "contribution_pct": -0.985
               }
             ]
           },
           "theme_etf_liquidity_shock": {
-            "return_pct": -12.782,
+            "return_pct": -12.749,
             "top_contributors": [
               {
                 "ticker": "IFRA",
                 "bucket": "infrastructure_theme",
-                "weight_pct": 8.284,
+                "weight_pct": 8.206,
                 "shock_pct": -32.0,
-                "contribution_pct": -2.651
+                "contribution_pct": -2.626
               },
               {
                 "ticker": "USMV",
                 "bucket": "us_equity",
-                "weight_pct": 11.681,
+                "weight_pct": 11.656,
                 "shock_pct": -12.0,
-                "contribution_pct": -1.402
+                "contribution_pct": -1.399
               },
               {
                 "ticker": "PICK",
                 "bucket": "commodity_equity",
-                "weight_pct": 4.523,
+                "weight_pct": 4.531,
                 "shock_pct": -30.0,
-                "contribution_pct": -1.357
+                "contribution_pct": -1.359
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 7.65,
+                "weight_pct": 7.625,
                 "shock_pct": -16.0,
-                "contribution_pct": -1.224
+                "contribution_pct": -1.22
               },
               {
                 "ticker": "QQQ",
                 "bucket": "us_tech",
-                "weight_pct": 6.346,
+                "weight_pct": 6.34,
                 "shock_pct": -18.0,
-                "contribution_pct": -1.142
+                "contribution_pct": -1.141
               }
             ]
           }
@@ -708,8 +708,8 @@
       "constraint_flags": [],
       "decision": {
         "status": "candidate",
-        "score": 23.37,
-        "reason": "ES95 較目前改善 0.371 個百分點。；年化波動較目前降低 2.50 個百分點。；最差壓力情境較目前改善 6.08 個百分點。；跨樣本穩健性標記為穩定。；需要 26.61% 換手率。"
+        "score": 23.52,
+        "reason": "ES95 較目前改善 0.368 個百分點。；年化波動較目前降低 2.54 個百分點。；最差壓力情境較目前改善 6.13 個百分點。；跨樣本穩健性標記為穩定。；需要 26.45% 換手率。"
       }
     },
     {
@@ -719,319 +719,319 @@
       "type": "optimizer",
       "raw_status": "OK",
       "metrics": {
-        "annual_return_pct": 8.48,
-        "annual_vol_pct": 4.67,
-        "sharpe": 1.816,
-        "var95_pct": 0.378,
-        "es95_pct": 0.72,
-        "max_drawdown_pct": -3.0,
-        "worst_day_pct": -1.8,
-        "best_day_pct": 2.01,
-        "turnover_vs_current_pct": 79.94
+        "annual_return_pct": 8.46,
+        "annual_vol_pct": 4.65,
+        "sharpe": 1.822,
+        "var95_pct": 0.359,
+        "es95_pct": 0.707,
+        "max_drawdown_pct": -2.99,
+        "worst_day_pct": -1.81,
+        "best_day_pct": 2.02,
+        "turnover_vs_current_pct": 79.63
       },
       "exposure": {
-        "cash_pct": 90.626,
+        "cash_pct": 90.649,
         "gold_pct": 0.0,
-        "crypto_pct": 0.663,
-        "taiwan_pct": 5.994,
-        "other_pct": 2.717,
-        "max_single_weight_pct": 2.563,
-        "max_single_ticker": "2382"
+        "crypto_pct": 0.625,
+        "taiwan_pct": 5.861,
+        "other_pct": 2.866,
+        "max_single_weight_pct": 2.117,
+        "max_single_ticker": "00981A"
       },
       "top_weights": [
         {
           "ticker": "BOXX",
-          "weight_pct": 90.626,
-          "delta_vs_current_pct": 79.945
-        },
-        {
-          "ticker": "2382",
-          "weight_pct": 2.563,
-          "delta_vs_current_pct": -0.643
+          "weight_pct": 90.649,
+          "delta_vs_current_pct": 79.628
         },
         {
           "ticker": "00981A",
-          "weight_pct": 2.246,
-          "delta_vs_current_pct": -6.203
+          "weight_pct": 2.117,
+          "delta_vs_current_pct": -5.888
         },
         {
-          "ticker": "PICK",
-          "weight_pct": 2.014,
-          "delta_vs_current_pct": -1.591
+          "ticker": "2382",
+          "weight_pct": 2.105,
+          "delta_vs_current_pct": -1.182
         },
         {
           "ticker": "2317",
-          "weight_pct": 1.185,
-          "delta_vs_current_pct": -0.644
+          "weight_pct": 1.639,
+          "delta_vs_current_pct": -0.169
         },
         {
-          "ticker": "BTC-USD",
-          "weight_pct": 0.663,
-          "delta_vs_current_pct": -7.585
+          "ticker": "PICK",
+          "weight_pct": 1.519,
+          "delta_vs_current_pct": -2.056
         },
         {
           "ticker": "VEA",
-          "weight_pct": 0.565,
-          "delta_vs_current_pct": -3.779
+          "weight_pct": 1.12,
+          "delta_vs_current_pct": -3.223
         },
         {
-          "ticker": "QQQ",
-          "weight_pct": 0.075,
-          "delta_vs_current_pct": -12.479
+          "ticker": "BTC-USD",
+          "weight_pct": 0.625,
+          "delta_vs_current_pct": -7.888
+        },
+        {
+          "ticker": "VOO",
+          "weight_pct": 0.227,
+          "delta_vs_current_pct": -12.596
         }
       ],
       "robustness": {
         "status": "OK",
         "verdict": "穩定",
         "available_windows": 5,
-        "avg_pairwise_weight_turnover_pct": 4.98,
-        "max_asset_weight_range_pct": 5.26,
-        "es95_range_pct": 0.261,
-        "annual_vol_range_pct": 1.54
+        "avg_pairwise_weight_turnover_pct": 4.37,
+        "max_asset_weight_range_pct": 4.5,
+        "es95_range_pct": 0.246,
+        "annual_vol_range_pct": 1.55
       },
       "stress": {
         "status": "OK",
-        "worst_scenario_return_pct": -2.488,
-        "avg_scenario_return_pct": -1.907,
-        "best_scenario_return_pct": -1.278,
+        "worst_scenario_return_pct": -2.441,
+        "avg_scenario_return_pct": -1.864,
+        "best_scenario_return_pct": -1.242,
         "scenario_returns": {
           "rate_hike_2022_like": {
-            "return_pct": -2.335,
+            "return_pct": -2.32,
             "top_contributors": [
-              {
-                "ticker": "2382",
-                "bucket": "taiwan_tech",
-                "weight_pct": 2.563,
-                "shock_pct": -28.0,
-                "contribution_pct": -0.718
-              },
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 2.246,
+                "weight_pct": 2.117,
                 "shock_pct": -28.0,
-                "contribution_pct": -0.629
+                "contribution_pct": -0.593
               },
               {
-                "ticker": "BTC-USD",
-                "bucket": "crypto",
-                "weight_pct": 0.663,
-                "shock_pct": -55.0,
-                "contribution_pct": -0.365
+                "ticker": "2382",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.105,
+                "shock_pct": -28.0,
+                "contribution_pct": -0.589
               },
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 1.185,
+                "weight_pct": 1.639,
                 "shock_pct": -28.0,
-                "contribution_pct": -0.332
+                "contribution_pct": -0.459
+              },
+              {
+                "ticker": "BTC-USD",
+                "bucket": "crypto",
+                "weight_pct": 0.625,
+                "shock_pct": -55.0,
+                "contribution_pct": -0.344
               },
               {
                 "ticker": "PICK",
                 "bucket": "commodity_equity",
-                "weight_pct": 2.014,
+                "weight_pct": 1.519,
                 "shock_pct": -16.0,
-                "contribution_pct": -0.322
+                "contribution_pct": -0.243
               }
             ]
           },
           "crypto_crash": {
-            "return_pct": -1.278,
+            "return_pct": -1.242,
             "top_contributors": [
               {
                 "ticker": "BTC-USD",
                 "bucket": "crypto",
-                "weight_pct": 0.663,
+                "weight_pct": 0.625,
                 "shock_pct": -70.0,
-                "contribution_pct": -0.464
-              },
-              {
-                "ticker": "2382",
-                "bucket": "taiwan_tech",
-                "weight_pct": 2.563,
-                "shock_pct": -10.0,
-                "contribution_pct": -0.256
+                "contribution_pct": -0.437
               },
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 2.246,
+                "weight_pct": 2.117,
                 "shock_pct": -10.0,
-                "contribution_pct": -0.225
+                "contribution_pct": -0.212
               },
               {
-                "ticker": "PICK",
-                "bucket": "commodity_equity",
-                "weight_pct": 2.014,
-                "shock_pct": -8.0,
-                "contribution_pct": -0.161
+                "ticker": "2382",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.105,
+                "shock_pct": -10.0,
+                "contribution_pct": -0.21
               },
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 1.185,
+                "weight_pct": 1.639,
                 "shock_pct": -10.0,
-                "contribution_pct": -0.118
+                "contribution_pct": -0.164
+              },
+              {
+                "ticker": "PICK",
+                "bucket": "commodity_equity",
+                "weight_pct": 1.519,
+                "shock_pct": -8.0,
+                "contribution_pct": -0.122
               }
             ]
           },
           "taiwan_tech_correction": {
-            "return_pct": -2.488,
+            "return_pct": -2.441,
             "top_contributors": [
-              {
-                "ticker": "2382",
-                "bucket": "taiwan_tech",
-                "weight_pct": 2.563,
-                "shock_pct": -35.0,
-                "contribution_pct": -0.897
-              },
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 2.246,
+                "weight_pct": 2.117,
                 "shock_pct": -35.0,
-                "contribution_pct": -0.786
+                "contribution_pct": -0.741
+              },
+              {
+                "ticker": "2382",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.105,
+                "shock_pct": -35.0,
+                "contribution_pct": -0.737
               },
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 1.185,
+                "weight_pct": 1.639,
                 "shock_pct": -35.0,
-                "contribution_pct": -0.415
+                "contribution_pct": -0.574
               },
               {
                 "ticker": "BTC-USD",
                 "bucket": "crypto",
-                "weight_pct": 0.663,
+                "weight_pct": 0.625,
                 "shock_pct": -25.0,
-                "contribution_pct": -0.166
+                "contribution_pct": -0.156
               },
               {
                 "ticker": "PICK",
                 "bucket": "commodity_equity",
-                "weight_pct": 2.014,
+                "weight_pct": 1.519,
                 "shock_pct": -8.0,
-                "contribution_pct": -0.161
+                "contribution_pct": -0.122
               }
             ]
           },
           "risk_off_usd_squeeze": {
-            "return_pct": -2.128,
+            "return_pct": -2.108,
             "top_contributors": [
-              {
-                "ticker": "2382",
-                "bucket": "taiwan_tech",
-                "weight_pct": 2.563,
-                "shock_pct": -22.0,
-                "contribution_pct": -0.564
-              },
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 2.246,
+                "weight_pct": 2.117,
                 "shock_pct": -22.0,
-                "contribution_pct": -0.494
+                "contribution_pct": -0.466
               },
               {
-                "ticker": "PICK",
-                "bucket": "commodity_equity",
-                "weight_pct": 2.014,
-                "shock_pct": -20.0,
-                "contribution_pct": -0.403
-              },
-              {
-                "ticker": "BTC-USD",
-                "bucket": "crypto",
-                "weight_pct": 0.663,
-                "shock_pct": -40.0,
-                "contribution_pct": -0.265
+                "ticker": "2382",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.105,
+                "shock_pct": -22.0,
+                "contribution_pct": -0.463
               },
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 1.185,
+                "weight_pct": 1.639,
                 "shock_pct": -22.0,
-                "contribution_pct": -0.261
+                "contribution_pct": -0.361
+              },
+              {
+                "ticker": "PICK",
+                "bucket": "commodity_equity",
+                "weight_pct": 1.519,
+                "shock_pct": -20.0,
+                "contribution_pct": -0.304
+              },
+              {
+                "ticker": "BTC-USD",
+                "bucket": "crypto",
+                "weight_pct": 0.625,
+                "shock_pct": -40.0,
+                "contribution_pct": -0.25
               }
             ]
           },
           "gold_hedge_failure": {
-            "return_pct": -1.407,
+            "return_pct": -1.382,
             "top_contributors": [
-              {
-                "ticker": "2382",
-                "bucket": "taiwan_tech",
-                "weight_pct": 2.563,
-                "shock_pct": -14.0,
-                "contribution_pct": -0.359
-              },
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 2.246,
+                "weight_pct": 2.117,
                 "shock_pct": -14.0,
-                "contribution_pct": -0.314
+                "contribution_pct": -0.296
               },
               {
-                "ticker": "PICK",
-                "bucket": "commodity_equity",
-                "weight_pct": 2.014,
+                "ticker": "2382",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.105,
                 "shock_pct": -14.0,
-                "contribution_pct": -0.282
-              },
-              {
-                "ticker": "BTC-USD",
-                "bucket": "crypto",
-                "weight_pct": 0.663,
-                "shock_pct": -30.0,
-                "contribution_pct": -0.199
+                "contribution_pct": -0.295
               },
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 1.185,
+                "weight_pct": 1.639,
                 "shock_pct": -14.0,
-                "contribution_pct": -0.166
+                "contribution_pct": -0.229
+              },
+              {
+                "ticker": "PICK",
+                "bucket": "commodity_equity",
+                "weight_pct": 1.519,
+                "shock_pct": -14.0,
+                "contribution_pct": -0.213
+              },
+              {
+                "ticker": "BTC-USD",
+                "bucket": "crypto",
+                "weight_pct": 0.625,
+                "shock_pct": -30.0,
+                "contribution_pct": -0.187
               }
             ]
           },
           "theme_etf_liquidity_shock": {
-            "return_pct": -1.807,
+            "return_pct": -1.689,
             "top_contributors": [
               {
                 "ticker": "PICK",
                 "bucket": "commodity_equity",
-                "weight_pct": 2.014,
+                "weight_pct": 1.519,
                 "shock_pct": -30.0,
-                "contribution_pct": -0.604
-              },
-              {
-                "ticker": "2382",
-                "bucket": "taiwan_tech",
-                "weight_pct": 2.563,
-                "shock_pct": -16.0,
-                "contribution_pct": -0.41
+                "contribution_pct": -0.456
               },
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 2.246,
+                "weight_pct": 2.117,
                 "shock_pct": -16.0,
-                "contribution_pct": -0.359
+                "contribution_pct": -0.339
+              },
+              {
+                "ticker": "2382",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.105,
+                "shock_pct": -16.0,
+                "contribution_pct": -0.337
               },
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 1.185,
+                "weight_pct": 1.639,
                 "shock_pct": -16.0,
-                "contribution_pct": -0.19
+                "contribution_pct": -0.262
               },
               {
                 "ticker": "BTC-USD",
                 "bucket": "crypto",
-                "weight_pct": 0.663,
+                "weight_pct": 0.625,
                 "shock_pct": -25.0,
-                "contribution_pct": -0.166
+                "contribution_pct": -0.156
               }
             ]
           }
@@ -1041,18 +1041,18 @@
         {
           "level": "violation",
           "code": "turnover_extreme",
-          "message": "換手率 79.94% 過高，暫不適合作為候選調整。"
+          "message": "換手率 79.63% 過高，暫不適合作為候選調整。"
         },
         {
           "level": "violation",
           "code": "cash_too_high",
-          "message": "現金 / BOXX 權重 90.63% 過高，像是降風險而非可執行配置。"
+          "message": "現金 / BOXX 權重 90.65% 過高，像是降風險而非可執行配置。"
         }
       ],
       "decision": {
         "status": "reject",
-        "score": 4.58,
-        "reason": "ES95 較目前改善 1.155 個百分點。；年化波動較目前降低 7.17 個百分點。；最差壓力情境較目前改善 22.84 個百分點。；跨樣本穩健性標記為穩定。；需要 79.94% 換手率。"
+        "score": 5.3,
+        "reason": "ES95 較目前改善 1.187 個百分點。；年化波動較目前降低 7.32 個百分點。；最差壓力情境較目前改善 22.90 個百分點。；跨樣本穩健性標記為穩定。；需要 79.63% 換手率。"
       }
     },
     {
@@ -1062,885 +1062,199 @@
       "type": "optimizer",
       "raw_status": "OK",
       "metrics": {
-        "annual_return_pct": 8.57,
-        "annual_vol_pct": 4.67,
-        "sharpe": 1.836,
-        "var95_pct": 0.361,
-        "es95_pct": 0.719,
+        "annual_return_pct": 8.56,
+        "annual_vol_pct": 4.65,
+        "sharpe": 1.842,
+        "var95_pct": 0.358,
+        "es95_pct": 0.707,
         "max_drawdown_pct": -2.99,
         "worst_day_pct": -1.8,
         "best_day_pct": 2.02,
-        "turnover_vs_current_pct": 80.16
+        "turnover_vs_current_pct": 79.77
       },
       "exposure": {
-        "cash_pct": 90.845,
+        "cash_pct": 90.789,
         "gold_pct": 0.001,
-        "crypto_pct": 0.642,
-        "taiwan_pct": 5.828,
-        "other_pct": 2.685,
-        "max_single_weight_pct": 2.283,
+        "crypto_pct": 0.584,
+        "taiwan_pct": 5.848,
+        "other_pct": 2.778,
+        "max_single_weight_pct": 2.248,
         "max_single_ticker": "00981A"
       },
       "top_weights": [
         {
           "ticker": "BOXX",
-          "weight_pct": 90.845,
-          "delta_vs_current_pct": 80.163
+          "weight_pct": 90.789,
+          "delta_vs_current_pct": 79.769
         },
         {
           "ticker": "00981A",
-          "weight_pct": 2.283,
-          "delta_vs_current_pct": -6.165
+          "weight_pct": 2.248,
+          "delta_vs_current_pct": -5.757
         },
         {
           "ticker": "PICK",
-          "weight_pct": 2.176,
-          "delta_vs_current_pct": -1.43
+          "weight_pct": 2.165,
+          "delta_vs_current_pct": -1.409
         },
         {
           "ticker": "2382",
-          "weight_pct": 2.065,
-          "delta_vs_current_pct": -1.141
+          "weight_pct": 2.085,
+          "delta_vs_current_pct": -1.202
         },
         {
           "ticker": "2317",
-          "weight_pct": 1.48,
-          "delta_vs_current_pct": -0.349
+          "weight_pct": 1.515,
+          "delta_vs_current_pct": -0.293
         },
         {
           "ticker": "BTC-USD",
-          "weight_pct": 0.642,
-          "delta_vs_current_pct": -7.606
-        },
-        {
-          "ticker": "VEA",
-          "weight_pct": 0.324,
-          "delta_vs_current_pct": -4.019
+          "weight_pct": 0.584,
+          "delta_vs_current_pct": -7.929
         },
         {
           "ticker": "QQQ",
-          "weight_pct": 0.16,
-          "delta_vs_current_pct": -12.393
+          "weight_pct": 0.342,
+          "delta_vs_current_pct": -12.325
+        },
+        {
+          "ticker": "VEA",
+          "weight_pct": 0.253,
+          "delta_vs_current_pct": -4.09
         }
       ],
       "robustness": {
         "status": "OK",
         "verdict": "穩定",
         "available_windows": 5,
-        "avg_pairwise_weight_turnover_pct": 4.94,
-        "max_asset_weight_range_pct": 5.64,
-        "es95_range_pct": 0.259,
+        "avg_pairwise_weight_turnover_pct": 4.21,
+        "max_asset_weight_range_pct": 4.91,
+        "es95_range_pct": 0.247,
         "annual_vol_range_pct": 1.55
       },
       "stress": {
         "status": "OK",
-        "worst_scenario_return_pct": -2.427,
-        "avg_scenario_return_pct": -1.87,
-        "best_scenario_return_pct": -1.25,
+        "worst_scenario_return_pct": -2.439,
+        "avg_scenario_return_pct": -1.873,
+        "best_scenario_return_pct": -1.227,
         "scenario_returns": {
           "rate_hike_2022_like": {
-            "return_pct": -2.273,
+            "return_pct": -2.287,
             "top_contributors": [
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 2.283,
+                "weight_pct": 2.248,
                 "shock_pct": -28.0,
-                "contribution_pct": -0.639
+                "contribution_pct": -0.629
               },
               {
                 "ticker": "2382",
                 "bucket": "taiwan_tech",
-                "weight_pct": 2.065,
+                "weight_pct": 2.085,
                 "shock_pct": -28.0,
-                "contribution_pct": -0.578
+                "contribution_pct": -0.584
               },
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 1.48,
+                "weight_pct": 1.515,
                 "shock_pct": -28.0,
-                "contribution_pct": -0.414
-              },
-              {
-                "ticker": "BTC-USD",
-                "bucket": "crypto",
-                "weight_pct": 0.642,
-                "shock_pct": -55.0,
-                "contribution_pct": -0.353
+                "contribution_pct": -0.424
               },
               {
                 "ticker": "PICK",
                 "bucket": "commodity_equity",
-                "weight_pct": 2.176,
-                "shock_pct": -16.0,
-                "contribution_pct": -0.348
-              }
-            ]
-          },
-          "crypto_crash": {
-            "return_pct": -1.25,
-            "top_contributors": [
-              {
-                "ticker": "BTC-USD",
-                "bucket": "crypto",
-                "weight_pct": 0.642,
-                "shock_pct": -70.0,
-                "contribution_pct": -0.449
-              },
-              {
-                "ticker": "00981A",
-                "bucket": "taiwan_tech",
-                "weight_pct": 2.283,
-                "shock_pct": -10.0,
-                "contribution_pct": -0.228
-              },
-              {
-                "ticker": "2382",
-                "bucket": "taiwan_tech",
-                "weight_pct": 2.065,
-                "shock_pct": -10.0,
-                "contribution_pct": -0.206
-              },
-              {
-                "ticker": "PICK",
-                "bucket": "commodity_equity",
-                "weight_pct": 2.176,
-                "shock_pct": -8.0,
-                "contribution_pct": -0.174
-              },
-              {
-                "ticker": "2317",
-                "bucket": "taiwan_tech",
-                "weight_pct": 1.48,
-                "shock_pct": -10.0,
-                "contribution_pct": -0.148
-              }
-            ]
-          },
-          "taiwan_tech_correction": {
-            "return_pct": -2.427,
-            "top_contributors": [
-              {
-                "ticker": "00981A",
-                "bucket": "taiwan_tech",
-                "weight_pct": 2.283,
-                "shock_pct": -35.0,
-                "contribution_pct": -0.799
-              },
-              {
-                "ticker": "2382",
-                "bucket": "taiwan_tech",
-                "weight_pct": 2.065,
-                "shock_pct": -35.0,
-                "contribution_pct": -0.723
-              },
-              {
-                "ticker": "2317",
-                "bucket": "taiwan_tech",
-                "weight_pct": 1.48,
-                "shock_pct": -35.0,
-                "contribution_pct": -0.518
-              },
-              {
-                "ticker": "PICK",
-                "bucket": "commodity_equity",
-                "weight_pct": 2.176,
-                "shock_pct": -8.0,
-                "contribution_pct": -0.174
-              },
-              {
-                "ticker": "BTC-USD",
-                "bucket": "crypto",
-                "weight_pct": 0.642,
-                "shock_pct": -25.0,
-                "contribution_pct": -0.16
-              }
-            ]
-          },
-          "risk_off_usd_squeeze": {
-            "return_pct": -2.079,
-            "top_contributors": [
-              {
-                "ticker": "00981A",
-                "bucket": "taiwan_tech",
-                "weight_pct": 2.283,
-                "shock_pct": -22.0,
-                "contribution_pct": -0.502
-              },
-              {
-                "ticker": "2382",
-                "bucket": "taiwan_tech",
-                "weight_pct": 2.065,
-                "shock_pct": -22.0,
-                "contribution_pct": -0.454
-              },
-              {
-                "ticker": "PICK",
-                "bucket": "commodity_equity",
-                "weight_pct": 2.176,
-                "shock_pct": -20.0,
-                "contribution_pct": -0.435
-              },
-              {
-                "ticker": "2317",
-                "bucket": "taiwan_tech",
-                "weight_pct": 1.48,
-                "shock_pct": -22.0,
-                "contribution_pct": -0.326
-              },
-              {
-                "ticker": "BTC-USD",
-                "bucket": "crypto",
-                "weight_pct": 0.642,
-                "shock_pct": -40.0,
-                "contribution_pct": -0.257
-              }
-            ]
-          },
-          "gold_hedge_failure": {
-            "return_pct": -1.381,
-            "top_contributors": [
-              {
-                "ticker": "00981A",
-                "bucket": "taiwan_tech",
-                "weight_pct": 2.283,
-                "shock_pct": -14.0,
-                "contribution_pct": -0.32
-              },
-              {
-                "ticker": "PICK",
-                "bucket": "commodity_equity",
-                "weight_pct": 2.176,
-                "shock_pct": -14.0,
-                "contribution_pct": -0.305
-              },
-              {
-                "ticker": "2382",
-                "bucket": "taiwan_tech",
-                "weight_pct": 2.065,
-                "shock_pct": -14.0,
-                "contribution_pct": -0.289
-              },
-              {
-                "ticker": "2317",
-                "bucket": "taiwan_tech",
-                "weight_pct": 1.48,
-                "shock_pct": -14.0,
-                "contribution_pct": -0.207
-              },
-              {
-                "ticker": "BTC-USD",
-                "bucket": "crypto",
-                "weight_pct": 0.642,
-                "shock_pct": -30.0,
-                "contribution_pct": -0.193
-              }
-            ]
-          },
-          "theme_etf_liquidity_shock": {
-            "return_pct": -1.81,
-            "top_contributors": [
-              {
-                "ticker": "PICK",
-                "bucket": "commodity_equity",
-                "weight_pct": 2.176,
-                "shock_pct": -30.0,
-                "contribution_pct": -0.653
-              },
-              {
-                "ticker": "00981A",
-                "bucket": "taiwan_tech",
-                "weight_pct": 2.283,
-                "shock_pct": -16.0,
-                "contribution_pct": -0.365
-              },
-              {
-                "ticker": "2382",
-                "bucket": "taiwan_tech",
-                "weight_pct": 2.065,
-                "shock_pct": -16.0,
-                "contribution_pct": -0.33
-              },
-              {
-                "ticker": "2317",
-                "bucket": "taiwan_tech",
-                "weight_pct": 1.48,
-                "shock_pct": -16.0,
-                "contribution_pct": -0.237
-              },
-              {
-                "ticker": "BTC-USD",
-                "bucket": "crypto",
-                "weight_pct": 0.642,
-                "shock_pct": -25.0,
-                "contribution_pct": -0.16
-              }
-            ]
-          }
-        }
-      },
-      "constraint_flags": [
-        {
-          "level": "violation",
-          "code": "turnover_extreme",
-          "message": "換手率 80.16% 過高，暫不適合作為候選調整。"
-        },
-        {
-          "level": "violation",
-          "code": "cash_too_high",
-          "message": "現金 / BOXX 權重 90.84% 過高，像是降風險而非可執行配置。"
-        }
-      ],
-      "decision": {
-        "status": "reject",
-        "score": 4.61,
-        "reason": "ES95 較目前改善 1.156 個百分點。；年化波動較目前降低 7.17 個百分點。；最差壓力情境較目前改善 22.91 個百分點。；跨樣本穩健性標記為穩定。；需要 80.16% 換手率。"
-      }
-    },
-    {
-      "id": "skfolio_cvar_minimize",
-      "name": "skfolio cvar minimize",
-      "source": "skfolio/baseline",
-      "type": "optimizer",
-      "raw_status": "OK",
-      "metrics": {
-        "annual_return_pct": 9.49,
-        "annual_vol_pct": 4.77,
-        "sharpe": 1.991,
-        "var95_pct": 0.351,
-        "es95_pct": 0.709,
-        "max_drawdown_pct": -2.82,
-        "worst_day_pct": -1.85,
-        "best_day_pct": 2.01,
-        "turnover_vs_current_pct": 79.21
-      },
-      "exposure": {
-        "cash_pct": 86.794,
-        "gold_pct": 0.0,
-        "crypto_pct": 0.084,
-        "taiwan_pct": 6.893,
-        "other_pct": 6.229,
-        "max_single_weight_pct": 4.925,
-        "max_single_ticker": "2317"
-      },
-      "top_weights": [
-        {
-          "ticker": "BOXX",
-          "weight_pct": 86.794,
-          "delta_vs_current_pct": 76.113
-        },
-        {
-          "ticker": "2317",
-          "weight_pct": 4.925,
-          "delta_vs_current_pct": 3.096
-        },
-        {
-          "ticker": "IFRA",
-          "weight_pct": 3.594,
-          "delta_vs_current_pct": -0.186
-        },
-        {
-          "ticker": "00981A",
-          "weight_pct": 1.968,
-          "delta_vs_current_pct": -6.48
-        },
-        {
-          "ticker": "PICK",
-          "weight_pct": 1.754,
-          "delta_vs_current_pct": -1.852
-        },
-        {
-          "ticker": "VEA",
-          "weight_pct": 0.881,
-          "delta_vs_current_pct": -3.463
-        },
-        {
-          "ticker": "BTC-USD",
-          "weight_pct": 0.084,
-          "delta_vs_current_pct": -8.164
-        },
-        {
-          "ticker": "VOO",
-          "weight_pct": 0.0,
-          "delta_vs_current_pct": -12.84
-        }
-      ],
-      "robustness": {
-        "status": "OK",
-        "verdict": "可觀察",
-        "available_windows": 5,
-        "avg_pairwise_weight_turnover_pct": 11.31,
-        "max_asset_weight_range_pct": 17.94,
-        "es95_range_pct": 0.275,
-        "annual_vol_range_pct": 1.46
-      },
-      "stress": {
-        "status": "OK",
-        "worst_scenario_return_pct": -3.122,
-        "avg_scenario_return_pct": -2.458,
-        "best_scenario_return_pct": -1.238,
-        "scenario_returns": {
-          "rate_hike_2022_like": {
-            "return_pct": -3.122,
-            "top_contributors": [
-              {
-                "ticker": "2317",
-                "bucket": "taiwan_tech",
-                "weight_pct": 4.925,
-                "shock_pct": -28.0,
-                "contribution_pct": -1.379
-              },
-              {
-                "ticker": "IFRA",
-                "bucket": "infrastructure_theme",
-                "weight_pct": 3.594,
-                "shock_pct": -24.0,
-                "contribution_pct": -0.863
-              },
-              {
-                "ticker": "00981A",
-                "bucket": "taiwan_tech",
-                "weight_pct": 1.968,
-                "shock_pct": -28.0,
-                "contribution_pct": -0.551
-              },
-              {
-                "ticker": "PICK",
-                "bucket": "commodity_equity",
-                "weight_pct": 1.754,
-                "shock_pct": -16.0,
-                "contribution_pct": -0.281
-              },
-              {
-                "ticker": "VEA",
-                "bucket": "developed_ex_us",
-                "weight_pct": 0.881,
-                "shock_pct": -20.0,
-                "contribution_pct": -0.176
-              }
-            ]
-          },
-          "crypto_crash": {
-            "return_pct": -1.238,
-            "top_contributors": [
-              {
-                "ticker": "2317",
-                "bucket": "taiwan_tech",
-                "weight_pct": 4.925,
-                "shock_pct": -10.0,
-                "contribution_pct": -0.493
-              },
-              {
-                "ticker": "IFRA",
-                "bucket": "infrastructure_theme",
-                "weight_pct": 3.594,
-                "shock_pct": -8.0,
-                "contribution_pct": -0.288
-              },
-              {
-                "ticker": "00981A",
-                "bucket": "taiwan_tech",
-                "weight_pct": 1.968,
-                "shock_pct": -10.0,
-                "contribution_pct": -0.197
-              },
-              {
-                "ticker": "PICK",
-                "bucket": "commodity_equity",
-                "weight_pct": 1.754,
-                "shock_pct": -8.0,
-                "contribution_pct": -0.14
-              },
-              {
-                "ticker": "VEA",
-                "bucket": "developed_ex_us",
-                "weight_pct": 0.881,
-                "shock_pct": -7.0,
-                "contribution_pct": -0.062
-              }
-            ]
-          },
-          "taiwan_tech_correction": {
-            "return_pct": -3.004,
-            "top_contributors": [
-              {
-                "ticker": "2317",
-                "bucket": "taiwan_tech",
-                "weight_pct": 4.925,
-                "shock_pct": -35.0,
-                "contribution_pct": -1.724
-              },
-              {
-                "ticker": "00981A",
-                "bucket": "taiwan_tech",
-                "weight_pct": 1.968,
-                "shock_pct": -35.0,
-                "contribution_pct": -0.689
-              },
-              {
-                "ticker": "IFRA",
-                "bucket": "infrastructure_theme",
-                "weight_pct": 3.594,
-                "shock_pct": -10.0,
-                "contribution_pct": -0.359
-              },
-              {
-                "ticker": "PICK",
-                "bucket": "commodity_equity",
-                "weight_pct": 1.754,
-                "shock_pct": -8.0,
-                "contribution_pct": -0.14
-              },
-              {
-                "ticker": "VEA",
-                "bucket": "developed_ex_us",
-                "weight_pct": 0.881,
-                "shock_pct": -8.0,
-                "contribution_pct": -0.07
-              }
-            ]
-          },
-          "risk_off_usd_squeeze": {
-            "return_pct": -2.724,
-            "top_contributors": [
-              {
-                "ticker": "2317",
-                "bucket": "taiwan_tech",
-                "weight_pct": 4.925,
-                "shock_pct": -22.0,
-                "contribution_pct": -1.084
-              },
-              {
-                "ticker": "IFRA",
-                "bucket": "infrastructure_theme",
-                "weight_pct": 3.594,
-                "shock_pct": -18.0,
-                "contribution_pct": -0.647
-              },
-              {
-                "ticker": "00981A",
-                "bucket": "taiwan_tech",
-                "weight_pct": 1.968,
-                "shock_pct": -22.0,
-                "contribution_pct": -0.433
-              },
-              {
-                "ticker": "PICK",
-                "bucket": "commodity_equity",
-                "weight_pct": 1.754,
-                "shock_pct": -20.0,
-                "contribution_pct": -0.351
-              },
-              {
-                "ticker": "VEA",
-                "bucket": "developed_ex_us",
-                "weight_pct": 0.881,
-                "shock_pct": -20.0,
-                "contribution_pct": -0.176
-              }
-            ]
-          },
-          "gold_hedge_failure": {
-            "return_pct": -1.773,
-            "top_contributors": [
-              {
-                "ticker": "2317",
-                "bucket": "taiwan_tech",
-                "weight_pct": 4.925,
-                "shock_pct": -14.0,
-                "contribution_pct": -0.69
-              },
-              {
-                "ticker": "IFRA",
-                "bucket": "infrastructure_theme",
-                "weight_pct": 3.594,
-                "shock_pct": -12.0,
-                "contribution_pct": -0.431
-              },
-              {
-                "ticker": "00981A",
-                "bucket": "taiwan_tech",
-                "weight_pct": 1.968,
-                "shock_pct": -14.0,
-                "contribution_pct": -0.276
-              },
-              {
-                "ticker": "PICK",
-                "bucket": "commodity_equity",
-                "weight_pct": 1.754,
-                "shock_pct": -14.0,
-                "contribution_pct": -0.246
-              },
-              {
-                "ticker": "VEA",
-                "bucket": "developed_ex_us",
-                "weight_pct": 0.881,
-                "shock_pct": -12.0,
-                "contribution_pct": -0.106
-              }
-            ]
-          },
-          "theme_etf_liquidity_shock": {
-            "return_pct": -2.888,
-            "top_contributors": [
-              {
-                "ticker": "IFRA",
-                "bucket": "infrastructure_theme",
-                "weight_pct": 3.594,
-                "shock_pct": -32.0,
-                "contribution_pct": -1.15
-              },
-              {
-                "ticker": "2317",
-                "bucket": "taiwan_tech",
-                "weight_pct": 4.925,
-                "shock_pct": -16.0,
-                "contribution_pct": -0.788
-              },
-              {
-                "ticker": "PICK",
-                "bucket": "commodity_equity",
-                "weight_pct": 1.754,
-                "shock_pct": -30.0,
-                "contribution_pct": -0.526
-              },
-              {
-                "ticker": "00981A",
-                "bucket": "taiwan_tech",
-                "weight_pct": 1.968,
-                "shock_pct": -16.0,
-                "contribution_pct": -0.315
-              },
-              {
-                "ticker": "VEA",
-                "bucket": "developed_ex_us",
-                "weight_pct": 0.881,
-                "shock_pct": -10.0,
-                "contribution_pct": -0.088
-              }
-            ]
-          }
-        }
-      },
-      "constraint_flags": [
-        {
-          "level": "violation",
-          "code": "turnover_extreme",
-          "message": "換手率 79.21% 過高，暫不適合作為候選調整。"
-        },
-        {
-          "level": "violation",
-          "code": "cash_too_high",
-          "message": "現金 / BOXX 權重 86.79% 過高，像是降風險而非可執行配置。"
-        }
-      ],
-      "decision": {
-        "status": "reject",
-        "score": -3.34,
-        "reason": "ES95 較目前改善 1.166 個百分點。；年化波動較目前降低 7.07 個百分點。；最差壓力情境較目前改善 22.21 個百分點。；跨樣本穩健性僅為可觀察。；需要 79.21% 換手率。"
-      }
-    },
-    {
-      "id": "riskfolio_min_variance",
-      "name": "riskfolio min variance",
-      "source": "Riskfolio-Lib",
-      "type": "optimizer",
-      "raw_status": "OK",
-      "metrics": {
-        "annual_return_pct": 8.57,
-        "annual_vol_pct": 4.67,
-        "sharpe": 1.837,
-        "var95_pct": 0.361,
-        "es95_pct": 0.719,
-        "max_drawdown_pct": -2.99,
-        "worst_day_pct": -1.8,
-        "best_day_pct": 2.02,
-        "turnover_vs_current_pct": 80.15
-      },
-      "exposure": {
-        "cash_pct": 90.831,
-        "gold_pct": 0.0,
-        "crypto_pct": 0.638,
-        "taiwan_pct": 5.828,
-        "other_pct": 2.704,
-        "max_single_weight_pct": 2.282,
-        "max_single_ticker": "00981A"
-      },
-      "top_weights": [
-        {
-          "ticker": "BOXX",
-          "weight_pct": 90.831,
-          "delta_vs_current_pct": 80.15
-        },
-        {
-          "ticker": "00981A",
-          "weight_pct": 2.282,
-          "delta_vs_current_pct": -6.166
-        },
-        {
-          "ticker": "PICK",
-          "weight_pct": 2.163,
-          "delta_vs_current_pct": -1.443
-        },
-        {
-          "ticker": "2382",
-          "weight_pct": 2.068,
-          "delta_vs_current_pct": -1.138
-        },
-        {
-          "ticker": "2317",
-          "weight_pct": 1.478,
-          "delta_vs_current_pct": -0.351
-        },
-        {
-          "ticker": "BTC-USD",
-          "weight_pct": 0.638,
-          "delta_vs_current_pct": -7.61
-        },
-        {
-          "ticker": "VEA",
-          "weight_pct": 0.346,
-          "delta_vs_current_pct": -3.998
-        },
-        {
-          "ticker": "QQQ",
-          "weight_pct": 0.195,
-          "delta_vs_current_pct": -12.359
-        }
-      ],
-      "robustness": {
-        "status": "OK",
-        "verdict": "穩定",
-        "available_windows": 5,
-        "avg_pairwise_weight_turnover_pct": 4.95,
-        "max_asset_weight_range_pct": 5.64,
-        "es95_range_pct": 0.259,
-        "annual_vol_range_pct": 1.55
-      },
-      "stress": {
-        "status": "OK",
-        "worst_scenario_return_pct": -2.429,
-        "avg_scenario_return_pct": -1.872,
-        "best_scenario_return_pct": -1.25,
-        "scenario_returns": {
-          "rate_hike_2022_like": {
-            "return_pct": -2.279,
-            "top_contributors": [
-              {
-                "ticker": "00981A",
-                "bucket": "taiwan_tech",
-                "weight_pct": 2.282,
-                "shock_pct": -28.0,
-                "contribution_pct": -0.639
-              },
-              {
-                "ticker": "2382",
-                "bucket": "taiwan_tech",
-                "weight_pct": 2.068,
-                "shock_pct": -28.0,
-                "contribution_pct": -0.579
-              },
-              {
-                "ticker": "2317",
-                "bucket": "taiwan_tech",
-                "weight_pct": 1.478,
-                "shock_pct": -28.0,
-                "contribution_pct": -0.414
-              },
-              {
-                "ticker": "BTC-USD",
-                "bucket": "crypto",
-                "weight_pct": 0.638,
-                "shock_pct": -55.0,
-                "contribution_pct": -0.351
-              },
-              {
-                "ticker": "PICK",
-                "bucket": "commodity_equity",
-                "weight_pct": 2.163,
+                "weight_pct": 2.165,
                 "shock_pct": -16.0,
                 "contribution_pct": -0.346
+              },
+              {
+                "ticker": "BTC-USD",
+                "bucket": "crypto",
+                "weight_pct": 0.584,
+                "shock_pct": -55.0,
+                "contribution_pct": -0.321
               }
             ]
           },
           "crypto_crash": {
-            "return_pct": -1.25,
+            "return_pct": -1.227,
             "top_contributors": [
               {
                 "ticker": "BTC-USD",
                 "bucket": "crypto",
-                "weight_pct": 0.638,
+                "weight_pct": 0.584,
                 "shock_pct": -70.0,
-                "contribution_pct": -0.447
+                "contribution_pct": -0.409
               },
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 2.282,
+                "weight_pct": 2.248,
                 "shock_pct": -10.0,
-                "contribution_pct": -0.228
+                "contribution_pct": -0.225
               },
               {
                 "ticker": "2382",
                 "bucket": "taiwan_tech",
-                "weight_pct": 2.068,
+                "weight_pct": 2.085,
                 "shock_pct": -10.0,
-                "contribution_pct": -0.207
+                "contribution_pct": -0.209
               },
               {
                 "ticker": "PICK",
                 "bucket": "commodity_equity",
-                "weight_pct": 2.163,
+                "weight_pct": 2.165,
                 "shock_pct": -8.0,
                 "contribution_pct": -0.173
               },
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 1.478,
+                "weight_pct": 1.515,
                 "shock_pct": -10.0,
-                "contribution_pct": -0.148
+                "contribution_pct": -0.152
               }
             ]
           },
           "taiwan_tech_correction": {
-            "return_pct": -2.429,
+            "return_pct": -2.439,
             "top_contributors": [
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 2.282,
+                "weight_pct": 2.248,
                 "shock_pct": -35.0,
-                "contribution_pct": -0.799
+                "contribution_pct": -0.787
               },
               {
                 "ticker": "2382",
                 "bucket": "taiwan_tech",
-                "weight_pct": 2.068,
+                "weight_pct": 2.085,
                 "shock_pct": -35.0,
-                "contribution_pct": -0.724
+                "contribution_pct": -0.73
               },
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 1.478,
+                "weight_pct": 1.515,
                 "shock_pct": -35.0,
-                "contribution_pct": -0.517
+                "contribution_pct": -0.53
               },
               {
                 "ticker": "PICK",
                 "bucket": "commodity_equity",
-                "weight_pct": 2.163,
+                "weight_pct": 2.165,
                 "shock_pct": -8.0,
                 "contribution_pct": -0.173
               },
               {
                 "ticker": "BTC-USD",
                 "bucket": "crypto",
-                "weight_pct": 0.638,
+                "weight_pct": 0.584,
                 "shock_pct": -25.0,
-                "contribution_pct": -0.159
+                "contribution_pct": -0.146
               }
             ]
           },
@@ -1950,117 +1264,117 @@
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 2.282,
+                "weight_pct": 2.248,
                 "shock_pct": -22.0,
-                "contribution_pct": -0.502
+                "contribution_pct": -0.495
               },
               {
                 "ticker": "2382",
                 "bucket": "taiwan_tech",
-                "weight_pct": 2.068,
+                "weight_pct": 2.085,
                 "shock_pct": -22.0,
-                "contribution_pct": -0.455
+                "contribution_pct": -0.459
               },
               {
                 "ticker": "PICK",
                 "bucket": "commodity_equity",
-                "weight_pct": 2.163,
+                "weight_pct": 2.165,
                 "shock_pct": -20.0,
                 "contribution_pct": -0.433
               },
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 1.478,
+                "weight_pct": 1.515,
                 "shock_pct": -22.0,
-                "contribution_pct": -0.325
+                "contribution_pct": -0.333
               },
               {
                 "ticker": "BTC-USD",
                 "bucket": "crypto",
-                "weight_pct": 0.638,
+                "weight_pct": 0.584,
                 "shock_pct": -40.0,
-                "contribution_pct": -0.255
+                "contribution_pct": -0.234
               }
             ]
           },
           "gold_hedge_failure": {
-            "return_pct": -1.383,
+            "return_pct": -1.384,
             "top_contributors": [
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 2.282,
+                "weight_pct": 2.248,
                 "shock_pct": -14.0,
-                "contribution_pct": -0.319
+                "contribution_pct": -0.315
               },
               {
                 "ticker": "PICK",
                 "bucket": "commodity_equity",
-                "weight_pct": 2.163,
+                "weight_pct": 2.165,
                 "shock_pct": -14.0,
                 "contribution_pct": -0.303
               },
               {
                 "ticker": "2382",
                 "bucket": "taiwan_tech",
-                "weight_pct": 2.068,
+                "weight_pct": 2.085,
                 "shock_pct": -14.0,
-                "contribution_pct": -0.29
+                "contribution_pct": -0.292
               },
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 1.478,
+                "weight_pct": 1.515,
                 "shock_pct": -14.0,
-                "contribution_pct": -0.207
+                "contribution_pct": -0.212
               },
               {
                 "ticker": "BTC-USD",
                 "bucket": "crypto",
-                "weight_pct": 0.638,
+                "weight_pct": 0.584,
                 "shock_pct": -30.0,
-                "contribution_pct": -0.191
+                "contribution_pct": -0.175
               }
             ]
           },
           "theme_etf_liquidity_shock": {
-            "return_pct": -1.811,
+            "return_pct": -1.821,
             "top_contributors": [
               {
                 "ticker": "PICK",
                 "bucket": "commodity_equity",
-                "weight_pct": 2.163,
+                "weight_pct": 2.165,
                 "shock_pct": -30.0,
-                "contribution_pct": -0.649
+                "contribution_pct": -0.65
               },
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 2.282,
+                "weight_pct": 2.248,
                 "shock_pct": -16.0,
-                "contribution_pct": -0.365
+                "contribution_pct": -0.36
               },
               {
                 "ticker": "2382",
                 "bucket": "taiwan_tech",
-                "weight_pct": 2.068,
+                "weight_pct": 2.085,
                 "shock_pct": -16.0,
-                "contribution_pct": -0.331
+                "contribution_pct": -0.334
               },
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 1.478,
+                "weight_pct": 1.515,
                 "shock_pct": -16.0,
-                "contribution_pct": -0.236
+                "contribution_pct": -0.242
               },
               {
                 "ticker": "BTC-USD",
                 "bucket": "crypto",
-                "weight_pct": 0.638,
+                "weight_pct": 0.584,
                 "shock_pct": -25.0,
-                "contribution_pct": -0.159
+                "contribution_pct": -0.146
               }
             ]
           }
@@ -2070,18 +1384,704 @@
         {
           "level": "violation",
           "code": "turnover_extreme",
-          "message": "換手率 80.15% 過高，暫不適合作為候選調整。"
+          "message": "換手率 79.77% 過高，暫不適合作為候選調整。"
         },
         {
           "level": "violation",
           "code": "cash_too_high",
-          "message": "現金 / BOXX 權重 90.83% 過高，像是降風險而非可執行配置。"
+          "message": "現金 / BOXX 權重 90.79% 過高，像是降風險而非可執行配置。"
         }
       ],
       "decision": {
         "status": "reject",
-        "score": 4.61,
-        "reason": "ES95 較目前改善 1.156 個百分點。；年化波動較目前降低 7.17 個百分點。；最差壓力情境較目前改善 22.90 個百分點。；跨樣本穩健性標記為穩定。；需要 80.15% 換手率。"
+        "score": 5.3,
+        "reason": "ES95 較目前改善 1.187 個百分點。；年化波動較目前降低 7.32 個百分點。；最差壓力情境較目前改善 22.91 個百分點。；跨樣本穩健性標記為穩定。；需要 79.77% 換手率。"
+      }
+    },
+    {
+      "id": "skfolio_cvar_minimize",
+      "name": "skfolio cvar minimize",
+      "source": "skfolio/baseline",
+      "type": "optimizer",
+      "raw_status": "OK",
+      "metrics": {
+        "annual_return_pct": 9.37,
+        "annual_vol_pct": 4.75,
+        "sharpe": 1.972,
+        "var95_pct": 0.345,
+        "es95_pct": 0.697,
+        "max_drawdown_pct": -2.8,
+        "worst_day_pct": -1.85,
+        "best_day_pct": 2.01,
+        "turnover_vs_current_pct": 79.07
+      },
+      "exposure": {
+        "cash_pct": 86.92,
+        "gold_pct": 0.0,
+        "crypto_pct": 0.0,
+        "taiwan_pct": 7.114,
+        "other_pct": 5.966,
+        "max_single_weight_pct": 4.979,
+        "max_single_ticker": "2317"
+      },
+      "top_weights": [
+        {
+          "ticker": "BOXX",
+          "weight_pct": 86.92,
+          "delta_vs_current_pct": 75.9
+        },
+        {
+          "ticker": "2317",
+          "weight_pct": 4.979,
+          "delta_vs_current_pct": 3.171
+        },
+        {
+          "ticker": "IFRA",
+          "weight_pct": 3.164,
+          "delta_vs_current_pct": -0.509
+        },
+        {
+          "ticker": "00981A",
+          "weight_pct": 2.135,
+          "delta_vs_current_pct": -5.871
+        },
+        {
+          "ticker": "PICK",
+          "weight_pct": 1.626,
+          "delta_vs_current_pct": -1.949
+        },
+        {
+          "ticker": "VEA",
+          "weight_pct": 0.928,
+          "delta_vs_current_pct": -3.416
+        },
+        {
+          "ticker": "AVUV",
+          "weight_pct": 0.248,
+          "delta_vs_current_pct": -10.848
+        },
+        {
+          "ticker": "VOO",
+          "weight_pct": 0.0,
+          "delta_vs_current_pct": -12.822
+        }
+      ],
+      "robustness": {
+        "status": "OK",
+        "verdict": "可觀察",
+        "available_windows": 5,
+        "avg_pairwise_weight_turnover_pct": 9.95,
+        "max_asset_weight_range_pct": 16.27,
+        "es95_range_pct": 0.263,
+        "annual_vol_range_pct": 1.46
+      },
+      "stress": {
+        "status": "OK",
+        "worst_scenario_return_pct": -3.083,
+        "avg_scenario_return_pct": -2.421,
+        "best_scenario_return_pct": -1.184,
+        "scenario_returns": {
+          "rate_hike_2022_like": {
+            "return_pct": -3.083,
+            "top_contributors": [
+              {
+                "ticker": "2317",
+                "bucket": "taiwan_tech",
+                "weight_pct": 4.979,
+                "shock_pct": -28.0,
+                "contribution_pct": -1.394
+              },
+              {
+                "ticker": "IFRA",
+                "bucket": "infrastructure_theme",
+                "weight_pct": 3.164,
+                "shock_pct": -24.0,
+                "contribution_pct": -0.759
+              },
+              {
+                "ticker": "00981A",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.135,
+                "shock_pct": -28.0,
+                "contribution_pct": -0.598
+              },
+              {
+                "ticker": "PICK",
+                "bucket": "commodity_equity",
+                "weight_pct": 1.626,
+                "shock_pct": -16.0,
+                "contribution_pct": -0.26
+              },
+              {
+                "ticker": "VEA",
+                "bucket": "developed_ex_us",
+                "weight_pct": 0.928,
+                "shock_pct": -20.0,
+                "contribution_pct": -0.186
+              }
+            ]
+          },
+          "crypto_crash": {
+            "return_pct": -1.184,
+            "top_contributors": [
+              {
+                "ticker": "2317",
+                "bucket": "taiwan_tech",
+                "weight_pct": 4.979,
+                "shock_pct": -10.0,
+                "contribution_pct": -0.498
+              },
+              {
+                "ticker": "IFRA",
+                "bucket": "infrastructure_theme",
+                "weight_pct": 3.164,
+                "shock_pct": -8.0,
+                "contribution_pct": -0.253
+              },
+              {
+                "ticker": "00981A",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.135,
+                "shock_pct": -10.0,
+                "contribution_pct": -0.213
+              },
+              {
+                "ticker": "PICK",
+                "bucket": "commodity_equity",
+                "weight_pct": 1.626,
+                "shock_pct": -8.0,
+                "contribution_pct": -0.13
+              },
+              {
+                "ticker": "VEA",
+                "bucket": "developed_ex_us",
+                "weight_pct": 0.928,
+                "shock_pct": -7.0,
+                "contribution_pct": -0.065
+              }
+            ]
+          },
+          "taiwan_tech_correction": {
+            "return_pct": -3.04,
+            "top_contributors": [
+              {
+                "ticker": "2317",
+                "bucket": "taiwan_tech",
+                "weight_pct": 4.979,
+                "shock_pct": -35.0,
+                "contribution_pct": -1.743
+              },
+              {
+                "ticker": "00981A",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.135,
+                "shock_pct": -35.0,
+                "contribution_pct": -0.747
+              },
+              {
+                "ticker": "IFRA",
+                "bucket": "infrastructure_theme",
+                "weight_pct": 3.164,
+                "shock_pct": -10.0,
+                "contribution_pct": -0.316
+              },
+              {
+                "ticker": "PICK",
+                "bucket": "commodity_equity",
+                "weight_pct": 1.626,
+                "shock_pct": -8.0,
+                "contribution_pct": -0.13
+              },
+              {
+                "ticker": "VEA",
+                "bucket": "developed_ex_us",
+                "weight_pct": 0.928,
+                "shock_pct": -8.0,
+                "contribution_pct": -0.074
+              }
+            ]
+          },
+          "risk_off_usd_squeeze": {
+            "return_pct": -2.7,
+            "top_contributors": [
+              {
+                "ticker": "2317",
+                "bucket": "taiwan_tech",
+                "weight_pct": 4.979,
+                "shock_pct": -22.0,
+                "contribution_pct": -1.095
+              },
+              {
+                "ticker": "IFRA",
+                "bucket": "infrastructure_theme",
+                "weight_pct": 3.164,
+                "shock_pct": -18.0,
+                "contribution_pct": -0.57
+              },
+              {
+                "ticker": "00981A",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.135,
+                "shock_pct": -22.0,
+                "contribution_pct": -0.47
+              },
+              {
+                "ticker": "PICK",
+                "bucket": "commodity_equity",
+                "weight_pct": 1.626,
+                "shock_pct": -20.0,
+                "contribution_pct": -0.325
+              },
+              {
+                "ticker": "VEA",
+                "bucket": "developed_ex_us",
+                "weight_pct": 0.928,
+                "shock_pct": -20.0,
+                "contribution_pct": -0.186
+              }
+            ]
+          },
+          "gold_hedge_failure": {
+            "return_pct": -1.749,
+            "top_contributors": [
+              {
+                "ticker": "2317",
+                "bucket": "taiwan_tech",
+                "weight_pct": 4.979,
+                "shock_pct": -14.0,
+                "contribution_pct": -0.697
+              },
+              {
+                "ticker": "IFRA",
+                "bucket": "infrastructure_theme",
+                "weight_pct": 3.164,
+                "shock_pct": -12.0,
+                "contribution_pct": -0.38
+              },
+              {
+                "ticker": "00981A",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.135,
+                "shock_pct": -14.0,
+                "contribution_pct": -0.299
+              },
+              {
+                "ticker": "PICK",
+                "bucket": "commodity_equity",
+                "weight_pct": 1.626,
+                "shock_pct": -14.0,
+                "contribution_pct": -0.228
+              },
+              {
+                "ticker": "VEA",
+                "bucket": "developed_ex_us",
+                "weight_pct": 0.928,
+                "shock_pct": -12.0,
+                "contribution_pct": -0.111
+              }
+            ]
+          },
+          "theme_etf_liquidity_shock": {
+            "return_pct": -2.771,
+            "top_contributors": [
+              {
+                "ticker": "IFRA",
+                "bucket": "infrastructure_theme",
+                "weight_pct": 3.164,
+                "shock_pct": -32.0,
+                "contribution_pct": -1.012
+              },
+              {
+                "ticker": "2317",
+                "bucket": "taiwan_tech",
+                "weight_pct": 4.979,
+                "shock_pct": -16.0,
+                "contribution_pct": -0.797
+              },
+              {
+                "ticker": "PICK",
+                "bucket": "commodity_equity",
+                "weight_pct": 1.626,
+                "shock_pct": -30.0,
+                "contribution_pct": -0.488
+              },
+              {
+                "ticker": "00981A",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.135,
+                "shock_pct": -16.0,
+                "contribution_pct": -0.342
+              },
+              {
+                "ticker": "VEA",
+                "bucket": "developed_ex_us",
+                "weight_pct": 0.928,
+                "shock_pct": -10.0,
+                "contribution_pct": -0.093
+              }
+            ]
+          }
+        }
+      },
+      "constraint_flags": [
+        {
+          "level": "violation",
+          "code": "turnover_extreme",
+          "message": "換手率 79.07% 過高，暫不適合作為候選調整。"
+        },
+        {
+          "level": "violation",
+          "code": "cash_too_high",
+          "message": "現金 / BOXX 權重 86.92% 過高，像是降風險而非可執行配置。"
+        }
+      ],
+      "decision": {
+        "status": "reject",
+        "score": -2.95,
+        "reason": "ES95 較目前改善 1.197 個百分點。；年化波動較目前降低 7.22 個百分點。；最差壓力情境較目前改善 22.26 個百分點。；跨樣本穩健性僅為可觀察。；需要 79.07% 換手率。"
+      }
+    },
+    {
+      "id": "riskfolio_min_variance",
+      "name": "riskfolio min variance",
+      "source": "Riskfolio-Lib",
+      "type": "optimizer",
+      "raw_status": "OK",
+      "metrics": {
+        "annual_return_pct": 8.56,
+        "annual_vol_pct": 4.65,
+        "sharpe": 1.842,
+        "var95_pct": 0.358,
+        "es95_pct": 0.707,
+        "max_drawdown_pct": -2.99,
+        "worst_day_pct": -1.8,
+        "best_day_pct": 2.02,
+        "turnover_vs_current_pct": 79.76
+      },
+      "exposure": {
+        "cash_pct": 90.783,
+        "gold_pct": 0.0,
+        "crypto_pct": 0.578,
+        "taiwan_pct": 5.846,
+        "other_pct": 2.793,
+        "max_single_weight_pct": 2.244,
+        "max_single_ticker": "00981A"
+      },
+      "top_weights": [
+        {
+          "ticker": "BOXX",
+          "weight_pct": 90.783,
+          "delta_vs_current_pct": 79.763
+        },
+        {
+          "ticker": "00981A",
+          "weight_pct": 2.244,
+          "delta_vs_current_pct": -5.762
+        },
+        {
+          "ticker": "PICK",
+          "weight_pct": 2.158,
+          "delta_vs_current_pct": -1.416
+        },
+        {
+          "ticker": "2382",
+          "weight_pct": 2.086,
+          "delta_vs_current_pct": -1.201
+        },
+        {
+          "ticker": "2317",
+          "weight_pct": 1.516,
+          "delta_vs_current_pct": -0.293
+        },
+        {
+          "ticker": "BTC-USD",
+          "weight_pct": 0.578,
+          "delta_vs_current_pct": -7.935
+        },
+        {
+          "ticker": "QQQ",
+          "weight_pct": 0.402,
+          "delta_vs_current_pct": -12.265
+        },
+        {
+          "ticker": "VEA",
+          "weight_pct": 0.233,
+          "delta_vs_current_pct": -4.11
+        }
+      ],
+      "robustness": {
+        "status": "OK",
+        "verdict": "穩定",
+        "available_windows": 5,
+        "avg_pairwise_weight_turnover_pct": 4.22,
+        "max_asset_weight_range_pct": 4.91,
+        "es95_range_pct": 0.247,
+        "annual_vol_range_pct": 1.55
+      },
+      "stress": {
+        "status": "OK",
+        "worst_scenario_return_pct": -2.442,
+        "avg_scenario_return_pct": -1.876,
+        "best_scenario_return_pct": -1.226,
+        "scenario_returns": {
+          "rate_hike_2022_like": {
+            "return_pct": -2.294,
+            "top_contributors": [
+              {
+                "ticker": "00981A",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.244,
+                "shock_pct": -28.0,
+                "contribution_pct": -0.628
+              },
+              {
+                "ticker": "2382",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.086,
+                "shock_pct": -28.0,
+                "contribution_pct": -0.584
+              },
+              {
+                "ticker": "2317",
+                "bucket": "taiwan_tech",
+                "weight_pct": 1.516,
+                "shock_pct": -28.0,
+                "contribution_pct": -0.424
+              },
+              {
+                "ticker": "PICK",
+                "bucket": "commodity_equity",
+                "weight_pct": 2.158,
+                "shock_pct": -16.0,
+                "contribution_pct": -0.345
+              },
+              {
+                "ticker": "BTC-USD",
+                "bucket": "crypto",
+                "weight_pct": 0.578,
+                "shock_pct": -55.0,
+                "contribution_pct": -0.318
+              }
+            ]
+          },
+          "crypto_crash": {
+            "return_pct": -1.226,
+            "top_contributors": [
+              {
+                "ticker": "BTC-USD",
+                "bucket": "crypto",
+                "weight_pct": 0.578,
+                "shock_pct": -70.0,
+                "contribution_pct": -0.405
+              },
+              {
+                "ticker": "00981A",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.244,
+                "shock_pct": -10.0,
+                "contribution_pct": -0.224
+              },
+              {
+                "ticker": "2382",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.086,
+                "shock_pct": -10.0,
+                "contribution_pct": -0.209
+              },
+              {
+                "ticker": "PICK",
+                "bucket": "commodity_equity",
+                "weight_pct": 2.158,
+                "shock_pct": -8.0,
+                "contribution_pct": -0.173
+              },
+              {
+                "ticker": "2317",
+                "bucket": "taiwan_tech",
+                "weight_pct": 1.516,
+                "shock_pct": -10.0,
+                "contribution_pct": -0.152
+              }
+            ]
+          },
+          "taiwan_tech_correction": {
+            "return_pct": -2.442,
+            "top_contributors": [
+              {
+                "ticker": "00981A",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.244,
+                "shock_pct": -35.0,
+                "contribution_pct": -0.785
+              },
+              {
+                "ticker": "2382",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.086,
+                "shock_pct": -35.0,
+                "contribution_pct": -0.73
+              },
+              {
+                "ticker": "2317",
+                "bucket": "taiwan_tech",
+                "weight_pct": 1.516,
+                "shock_pct": -35.0,
+                "contribution_pct": -0.531
+              },
+              {
+                "ticker": "PICK",
+                "bucket": "commodity_equity",
+                "weight_pct": 2.158,
+                "shock_pct": -8.0,
+                "contribution_pct": -0.173
+              },
+              {
+                "ticker": "BTC-USD",
+                "bucket": "crypto",
+                "weight_pct": 0.578,
+                "shock_pct": -25.0,
+                "contribution_pct": -0.144
+              }
+            ]
+          },
+          "risk_off_usd_squeeze": {
+            "return_pct": -2.084,
+            "top_contributors": [
+              {
+                "ticker": "00981A",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.244,
+                "shock_pct": -22.0,
+                "contribution_pct": -0.494
+              },
+              {
+                "ticker": "2382",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.086,
+                "shock_pct": -22.0,
+                "contribution_pct": -0.459
+              },
+              {
+                "ticker": "PICK",
+                "bucket": "commodity_equity",
+                "weight_pct": 2.158,
+                "shock_pct": -20.0,
+                "contribution_pct": -0.432
+              },
+              {
+                "ticker": "2317",
+                "bucket": "taiwan_tech",
+                "weight_pct": 1.516,
+                "shock_pct": -22.0,
+                "contribution_pct": -0.334
+              },
+              {
+                "ticker": "BTC-USD",
+                "bucket": "crypto",
+                "weight_pct": 0.578,
+                "shock_pct": -40.0,
+                "contribution_pct": -0.231
+              }
+            ]
+          },
+          "gold_hedge_failure": {
+            "return_pct": -1.386,
+            "top_contributors": [
+              {
+                "ticker": "00981A",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.244,
+                "shock_pct": -14.0,
+                "contribution_pct": -0.314
+              },
+              {
+                "ticker": "PICK",
+                "bucket": "commodity_equity",
+                "weight_pct": 2.158,
+                "shock_pct": -14.0,
+                "contribution_pct": -0.302
+              },
+              {
+                "ticker": "2382",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.086,
+                "shock_pct": -14.0,
+                "contribution_pct": -0.292
+              },
+              {
+                "ticker": "2317",
+                "bucket": "taiwan_tech",
+                "weight_pct": 1.516,
+                "shock_pct": -14.0,
+                "contribution_pct": -0.212
+              },
+              {
+                "ticker": "BTC-USD",
+                "bucket": "crypto",
+                "weight_pct": 0.578,
+                "shock_pct": -30.0,
+                "contribution_pct": -0.173
+              }
+            ]
+          },
+          "theme_etf_liquidity_shock": {
+            "return_pct": -1.823,
+            "top_contributors": [
+              {
+                "ticker": "PICK",
+                "bucket": "commodity_equity",
+                "weight_pct": 2.158,
+                "shock_pct": -30.0,
+                "contribution_pct": -0.647
+              },
+              {
+                "ticker": "00981A",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.244,
+                "shock_pct": -16.0,
+                "contribution_pct": -0.359
+              },
+              {
+                "ticker": "2382",
+                "bucket": "taiwan_tech",
+                "weight_pct": 2.086,
+                "shock_pct": -16.0,
+                "contribution_pct": -0.334
+              },
+              {
+                "ticker": "2317",
+                "bucket": "taiwan_tech",
+                "weight_pct": 1.516,
+                "shock_pct": -16.0,
+                "contribution_pct": -0.243
+              },
+              {
+                "ticker": "BTC-USD",
+                "bucket": "crypto",
+                "weight_pct": 0.578,
+                "shock_pct": -25.0,
+                "contribution_pct": -0.144
+              }
+            ]
+          }
+        }
+      },
+      "constraint_flags": [
+        {
+          "level": "violation",
+          "code": "turnover_extreme",
+          "message": "換手率 79.76% 過高，暫不適合作為候選調整。"
+        },
+        {
+          "level": "violation",
+          "code": "cash_too_high",
+          "message": "現金 / BOXX 權重 90.78% 過高，像是降風險而非可執行配置。"
+        }
+      ],
+      "decision": {
+        "status": "reject",
+        "score": 5.3,
+        "reason": "ES95 較目前改善 1.187 個百分點。；年化波動較目前降低 7.32 個百分點。；最差壓力情境較目前改善 22.90 個百分點。；跨樣本穩健性標記為穩定。；需要 79.76% 換手率。"
       }
     },
     {
@@ -2091,319 +2091,319 @@
       "type": "optimizer",
       "raw_status": "OK",
       "metrics": {
-        "annual_return_pct": 9.49,
-        "annual_vol_pct": 4.77,
-        "sharpe": 1.991,
-        "var95_pct": 0.351,
-        "es95_pct": 0.709,
-        "max_drawdown_pct": -2.82,
+        "annual_return_pct": 9.37,
+        "annual_vol_pct": 4.75,
+        "sharpe": 1.972,
+        "var95_pct": 0.345,
+        "es95_pct": 0.697,
+        "max_drawdown_pct": -2.8,
         "worst_day_pct": -1.85,
         "best_day_pct": 2.01,
-        "turnover_vs_current_pct": 79.21
+        "turnover_vs_current_pct": 79.07
       },
       "exposure": {
-        "cash_pct": 86.794,
+        "cash_pct": 86.92,
         "gold_pct": 0.0,
-        "crypto_pct": 0.084,
-        "taiwan_pct": 6.893,
-        "other_pct": 6.229,
-        "max_single_weight_pct": 4.925,
+        "crypto_pct": 0.0,
+        "taiwan_pct": 7.114,
+        "other_pct": 5.966,
+        "max_single_weight_pct": 4.979,
         "max_single_ticker": "2317"
       },
       "top_weights": [
         {
           "ticker": "BOXX",
-          "weight_pct": 86.794,
-          "delta_vs_current_pct": 76.113
+          "weight_pct": 86.92,
+          "delta_vs_current_pct": 75.9
         },
         {
           "ticker": "2317",
-          "weight_pct": 4.925,
-          "delta_vs_current_pct": 3.096
+          "weight_pct": 4.979,
+          "delta_vs_current_pct": 3.171
         },
         {
           "ticker": "IFRA",
-          "weight_pct": 3.594,
-          "delta_vs_current_pct": -0.186
+          "weight_pct": 3.164,
+          "delta_vs_current_pct": -0.509
         },
         {
           "ticker": "00981A",
-          "weight_pct": 1.968,
-          "delta_vs_current_pct": -6.48
+          "weight_pct": 2.135,
+          "delta_vs_current_pct": -5.871
         },
         {
           "ticker": "PICK",
-          "weight_pct": 1.754,
-          "delta_vs_current_pct": -1.852
+          "weight_pct": 1.626,
+          "delta_vs_current_pct": -1.949
         },
         {
           "ticker": "VEA",
-          "weight_pct": 0.881,
-          "delta_vs_current_pct": -3.463
+          "weight_pct": 0.928,
+          "delta_vs_current_pct": -3.416
         },
         {
-          "ticker": "BTC-USD",
-          "weight_pct": 0.084,
-          "delta_vs_current_pct": -8.164
+          "ticker": "AVUV",
+          "weight_pct": 0.248,
+          "delta_vs_current_pct": -10.848
         },
         {
           "ticker": "VOO",
           "weight_pct": 0.0,
-          "delta_vs_current_pct": -12.84
+          "delta_vs_current_pct": -12.822
         }
       ],
       "robustness": {
         "status": "OK",
         "verdict": "可觀察",
         "available_windows": 5,
-        "avg_pairwise_weight_turnover_pct": 11.31,
-        "max_asset_weight_range_pct": 17.94,
-        "es95_range_pct": 0.275,
+        "avg_pairwise_weight_turnover_pct": 9.95,
+        "max_asset_weight_range_pct": 16.27,
+        "es95_range_pct": 0.263,
         "annual_vol_range_pct": 1.46
       },
       "stress": {
         "status": "OK",
-        "worst_scenario_return_pct": -3.122,
-        "avg_scenario_return_pct": -2.458,
-        "best_scenario_return_pct": -1.238,
+        "worst_scenario_return_pct": -3.083,
+        "avg_scenario_return_pct": -2.421,
+        "best_scenario_return_pct": -1.184,
         "scenario_returns": {
           "rate_hike_2022_like": {
-            "return_pct": -3.122,
+            "return_pct": -3.083,
             "top_contributors": [
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 4.925,
+                "weight_pct": 4.979,
                 "shock_pct": -28.0,
-                "contribution_pct": -1.379
+                "contribution_pct": -1.394
               },
               {
                 "ticker": "IFRA",
                 "bucket": "infrastructure_theme",
-                "weight_pct": 3.594,
+                "weight_pct": 3.164,
                 "shock_pct": -24.0,
-                "contribution_pct": -0.863
+                "contribution_pct": -0.759
               },
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 1.968,
+                "weight_pct": 2.135,
                 "shock_pct": -28.0,
-                "contribution_pct": -0.551
+                "contribution_pct": -0.598
               },
               {
                 "ticker": "PICK",
                 "bucket": "commodity_equity",
-                "weight_pct": 1.754,
+                "weight_pct": 1.626,
                 "shock_pct": -16.0,
-                "contribution_pct": -0.281
+                "contribution_pct": -0.26
               },
               {
                 "ticker": "VEA",
                 "bucket": "developed_ex_us",
-                "weight_pct": 0.881,
+                "weight_pct": 0.928,
                 "shock_pct": -20.0,
-                "contribution_pct": -0.176
+                "contribution_pct": -0.186
               }
             ]
           },
           "crypto_crash": {
-            "return_pct": -1.238,
+            "return_pct": -1.184,
             "top_contributors": [
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 4.925,
+                "weight_pct": 4.979,
                 "shock_pct": -10.0,
-                "contribution_pct": -0.493
+                "contribution_pct": -0.498
               },
               {
                 "ticker": "IFRA",
                 "bucket": "infrastructure_theme",
-                "weight_pct": 3.594,
+                "weight_pct": 3.164,
                 "shock_pct": -8.0,
-                "contribution_pct": -0.288
+                "contribution_pct": -0.253
               },
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 1.968,
+                "weight_pct": 2.135,
                 "shock_pct": -10.0,
-                "contribution_pct": -0.197
+                "contribution_pct": -0.213
               },
               {
                 "ticker": "PICK",
                 "bucket": "commodity_equity",
-                "weight_pct": 1.754,
+                "weight_pct": 1.626,
                 "shock_pct": -8.0,
-                "contribution_pct": -0.14
+                "contribution_pct": -0.13
               },
               {
                 "ticker": "VEA",
                 "bucket": "developed_ex_us",
-                "weight_pct": 0.881,
+                "weight_pct": 0.928,
                 "shock_pct": -7.0,
-                "contribution_pct": -0.062
+                "contribution_pct": -0.065
               }
             ]
           },
           "taiwan_tech_correction": {
-            "return_pct": -3.004,
+            "return_pct": -3.04,
             "top_contributors": [
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 4.925,
+                "weight_pct": 4.979,
                 "shock_pct": -35.0,
-                "contribution_pct": -1.724
+                "contribution_pct": -1.743
               },
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 1.968,
+                "weight_pct": 2.135,
                 "shock_pct": -35.0,
-                "contribution_pct": -0.689
+                "contribution_pct": -0.747
               },
               {
                 "ticker": "IFRA",
                 "bucket": "infrastructure_theme",
-                "weight_pct": 3.594,
+                "weight_pct": 3.164,
                 "shock_pct": -10.0,
-                "contribution_pct": -0.359
+                "contribution_pct": -0.316
               },
               {
                 "ticker": "PICK",
                 "bucket": "commodity_equity",
-                "weight_pct": 1.754,
+                "weight_pct": 1.626,
                 "shock_pct": -8.0,
-                "contribution_pct": -0.14
+                "contribution_pct": -0.13
               },
               {
                 "ticker": "VEA",
                 "bucket": "developed_ex_us",
-                "weight_pct": 0.881,
+                "weight_pct": 0.928,
                 "shock_pct": -8.0,
-                "contribution_pct": -0.07
+                "contribution_pct": -0.074
               }
             ]
           },
           "risk_off_usd_squeeze": {
-            "return_pct": -2.724,
+            "return_pct": -2.7,
             "top_contributors": [
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 4.925,
+                "weight_pct": 4.979,
                 "shock_pct": -22.0,
-                "contribution_pct": -1.084
+                "contribution_pct": -1.095
               },
               {
                 "ticker": "IFRA",
                 "bucket": "infrastructure_theme",
-                "weight_pct": 3.594,
+                "weight_pct": 3.164,
                 "shock_pct": -18.0,
-                "contribution_pct": -0.647
+                "contribution_pct": -0.57
               },
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 1.968,
+                "weight_pct": 2.135,
                 "shock_pct": -22.0,
-                "contribution_pct": -0.433
+                "contribution_pct": -0.47
               },
               {
                 "ticker": "PICK",
                 "bucket": "commodity_equity",
-                "weight_pct": 1.754,
+                "weight_pct": 1.626,
                 "shock_pct": -20.0,
-                "contribution_pct": -0.351
+                "contribution_pct": -0.325
               },
               {
                 "ticker": "VEA",
                 "bucket": "developed_ex_us",
-                "weight_pct": 0.881,
+                "weight_pct": 0.928,
                 "shock_pct": -20.0,
-                "contribution_pct": -0.176
+                "contribution_pct": -0.186
               }
             ]
           },
           "gold_hedge_failure": {
-            "return_pct": -1.773,
+            "return_pct": -1.749,
             "top_contributors": [
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 4.925,
+                "weight_pct": 4.979,
                 "shock_pct": -14.0,
-                "contribution_pct": -0.69
+                "contribution_pct": -0.697
               },
               {
                 "ticker": "IFRA",
                 "bucket": "infrastructure_theme",
-                "weight_pct": 3.594,
+                "weight_pct": 3.164,
                 "shock_pct": -12.0,
-                "contribution_pct": -0.431
+                "contribution_pct": -0.38
               },
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 1.968,
+                "weight_pct": 2.135,
                 "shock_pct": -14.0,
-                "contribution_pct": -0.276
+                "contribution_pct": -0.299
               },
               {
                 "ticker": "PICK",
                 "bucket": "commodity_equity",
-                "weight_pct": 1.754,
+                "weight_pct": 1.626,
                 "shock_pct": -14.0,
-                "contribution_pct": -0.246
+                "contribution_pct": -0.228
               },
               {
                 "ticker": "VEA",
                 "bucket": "developed_ex_us",
-                "weight_pct": 0.881,
+                "weight_pct": 0.928,
                 "shock_pct": -12.0,
-                "contribution_pct": -0.106
+                "contribution_pct": -0.111
               }
             ]
           },
           "theme_etf_liquidity_shock": {
-            "return_pct": -2.888,
+            "return_pct": -2.771,
             "top_contributors": [
               {
                 "ticker": "IFRA",
                 "bucket": "infrastructure_theme",
-                "weight_pct": 3.594,
+                "weight_pct": 3.164,
                 "shock_pct": -32.0,
-                "contribution_pct": -1.15
+                "contribution_pct": -1.012
               },
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 4.925,
+                "weight_pct": 4.979,
                 "shock_pct": -16.0,
-                "contribution_pct": -0.788
+                "contribution_pct": -0.797
               },
               {
                 "ticker": "PICK",
                 "bucket": "commodity_equity",
-                "weight_pct": 1.754,
+                "weight_pct": 1.626,
                 "shock_pct": -30.0,
-                "contribution_pct": -0.526
+                "contribution_pct": -0.488
               },
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 1.968,
+                "weight_pct": 2.135,
                 "shock_pct": -16.0,
-                "contribution_pct": -0.315
+                "contribution_pct": -0.342
               },
               {
                 "ticker": "VEA",
                 "bucket": "developed_ex_us",
-                "weight_pct": 0.881,
+                "weight_pct": 0.928,
                 "shock_pct": -10.0,
-                "contribution_pct": -0.088
+                "contribution_pct": -0.093
               }
             ]
           }
@@ -2413,18 +2413,18 @@
         {
           "level": "violation",
           "code": "turnover_extreme",
-          "message": "換手率 79.21% 過高，暫不適合作為候選調整。"
+          "message": "換手率 79.07% 過高，暫不適合作為候選調整。"
         },
         {
           "level": "violation",
           "code": "cash_too_high",
-          "message": "現金 / BOXX 權重 86.79% 過高，像是降風險而非可執行配置。"
+          "message": "現金 / BOXX 權重 86.92% 過高，像是降風險而非可執行配置。"
         }
       ],
       "decision": {
         "status": "reject",
-        "score": -3.34,
-        "reason": "ES95 較目前改善 1.166 個百分點。；年化波動較目前降低 7.07 個百分點。；最差壓力情境較目前改善 22.21 個百分點。；跨樣本穩健性僅為可觀察。；需要 79.21% 換手率。"
+        "score": -2.95,
+        "reason": "ES95 較目前改善 1.197 個百分點。；年化波動較目前降低 7.22 個百分點。；最差壓力情境較目前改善 22.26 個百分點。；跨樣本穩健性僅為可觀察。；需要 79.07% 換手率。"
       }
     },
     {
@@ -2434,319 +2434,319 @@
       "type": "optimizer",
       "raw_status": "OK",
       "metrics": {
-        "annual_return_pct": 12.12,
+        "annual_return_pct": 10.99,
         "annual_vol_pct": 8.18,
-        "sharpe": 1.482,
-        "var95_pct": 0.759,
+        "sharpe": 1.343,
+        "var95_pct": 0.822,
         "es95_pct": 1.337,
-        "max_drawdown_pct": -8.84,
-        "worst_day_pct": -2.41,
-        "best_day_pct": 2.45,
-        "turnover_vs_current_pct": 33.81
+        "max_drawdown_pct": -8.74,
+        "worst_day_pct": -2.38,
+        "best_day_pct": 2.42,
+        "turnover_vs_current_pct": 33.8
       },
       "exposure": {
-        "cash_pct": 33.337,
-        "gold_pct": 4.85,
-        "crypto_pct": 4.91,
-        "taiwan_pct": 13.085,
-        "other_pct": 43.819,
-        "max_single_weight_pct": 10.52,
+        "cash_pct": 34.211,
+        "gold_pct": 4.774,
+        "crypto_pct": 4.845,
+        "taiwan_pct": 13.049,
+        "other_pct": 43.122,
+        "max_single_weight_pct": 10.297,
         "max_single_ticker": "USMV"
       },
       "top_weights": [
         {
           "ticker": "BOXX",
-          "weight_pct": 33.337,
-          "delta_vs_current_pct": 22.655
+          "weight_pct": 34.211,
+          "delta_vs_current_pct": 23.191
         },
         {
           "ticker": "USMV",
-          "weight_pct": 10.52,
-          "delta_vs_current_pct": 1.261
+          "weight_pct": 10.297,
+          "delta_vs_current_pct": 1.051
         },
         {
           "ticker": "IFRA",
-          "weight_pct": 6.422,
-          "delta_vs_current_pct": 2.642
+          "weight_pct": 6.246,
+          "delta_vs_current_pct": 2.572
         },
         {
           "ticker": "AVUV",
-          "weight_pct": 6.183,
-          "delta_vs_current_pct": -5.163
+          "weight_pct": 6.053,
+          "delta_vs_current_pct": -5.043
         },
         {
           "ticker": "VOO",
-          "weight_pct": 5.662,
-          "delta_vs_current_pct": -7.179
+          "weight_pct": 5.609,
+          "delta_vs_current_pct": -7.214
         },
         {
           "ticker": "VEA",
-          "weight_pct": 5.048,
-          "delta_vs_current_pct": 0.704
+          "weight_pct": 5.009,
+          "delta_vs_current_pct": 0.666
         },
         {
           "ticker": "GLDM",
-          "weight_pct": 4.85,
-          "delta_vs_current_pct": 0.541
+          "weight_pct": 4.774,
+          "delta_vs_current_pct": 0.409
         },
         {
           "ticker": "2317",
-          "weight_pct": 4.814,
-          "delta_vs_current_pct": 2.985
+          "weight_pct": 4.766,
+          "delta_vs_current_pct": 2.958
         }
       ],
       "robustness": {
         "status": "OK",
         "verdict": "可觀察",
         "available_windows": 5,
-        "avg_pairwise_weight_turnover_pct": 13.12,
-        "max_asset_weight_range_pct": 22.47,
-        "es95_range_pct": 0.376,
-        "annual_vol_range_pct": 2.74
+        "avg_pairwise_weight_turnover_pct": 13.61,
+        "max_asset_weight_range_pct": 23.15,
+        "es95_range_pct": 0.354,
+        "annual_vol_range_pct": 2.81
       },
       "stress": {
         "status": "OK",
-        "worst_scenario_return_pct": -16.648,
-        "avg_scenario_return_pct": -11.461,
-        "best_scenario_return_pct": -8.297,
+        "worst_scenario_return_pct": -16.436,
+        "avg_scenario_return_pct": -11.318,
+        "best_scenario_return_pct": -8.192,
         "scenario_returns": {
           "rate_hike_2022_like": {
-            "return_pct": -16.648,
+            "return_pct": -16.436,
             "top_contributors": [
               {
                 "ticker": "USMV",
                 "bucket": "us_equity",
-                "weight_pct": 10.52,
+                "weight_pct": 10.297,
                 "shock_pct": -22.0,
-                "contribution_pct": -2.314
+                "contribution_pct": -2.265
               },
               {
                 "ticker": "BTC-USD",
                 "bucket": "crypto",
-                "weight_pct": 2.958,
+                "weight_pct": 2.894,
                 "shock_pct": -55.0,
-                "contribution_pct": -1.627
+                "contribution_pct": -1.592
               },
               {
                 "ticker": "IFRA",
                 "bucket": "infrastructure_theme",
-                "weight_pct": 6.422,
+                "weight_pct": 6.246,
                 "shock_pct": -24.0,
-                "contribution_pct": -1.541
+                "contribution_pct": -1.499
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 6.183,
+                "weight_pct": 6.053,
                 "shock_pct": -24.0,
-                "contribution_pct": -1.484
+                "contribution_pct": -1.453
               },
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 4.814,
+                "weight_pct": 4.766,
                 "shock_pct": -28.0,
-                "contribution_pct": -1.348
+                "contribution_pct": -1.334
               }
             ]
           },
           "crypto_crash": {
-            "return_pct": -8.297,
+            "return_pct": -8.192,
             "top_contributors": [
               {
                 "ticker": "BTC-USD",
                 "bucket": "crypto",
-                "weight_pct": 2.958,
+                "weight_pct": 2.894,
                 "shock_pct": -70.0,
-                "contribution_pct": -2.071
+                "contribution_pct": -2.026
               },
               {
                 "ticker": "ETH-USD",
                 "bucket": "crypto",
-                "weight_pct": 1.952,
+                "weight_pct": 1.951,
                 "shock_pct": -70.0,
                 "contribution_pct": -1.366
               },
               {
                 "ticker": "USMV",
                 "bucket": "us_equity",
-                "weight_pct": 10.52,
+                "weight_pct": 10.297,
                 "shock_pct": -8.0,
-                "contribution_pct": -0.842
+                "contribution_pct": -0.824
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 6.183,
+                "weight_pct": 6.053,
                 "shock_pct": -10.0,
-                "contribution_pct": -0.618
+                "contribution_pct": -0.605
               },
               {
                 "ticker": "IFRA",
                 "bucket": "infrastructure_theme",
-                "weight_pct": 6.422,
+                "weight_pct": 6.246,
                 "shock_pct": -8.0,
-                "contribution_pct": -0.514
+                "contribution_pct": -0.5
               }
             ]
           },
           "taiwan_tech_correction": {
-            "return_pct": -10.21,
+            "return_pct": -10.111,
             "top_contributors": [
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 4.814,
+                "weight_pct": 4.766,
                 "shock_pct": -35.0,
-                "contribution_pct": -1.685
+                "contribution_pct": -1.668
               },
               {
                 "ticker": "2382",
                 "bucket": "taiwan_tech",
-                "weight_pct": 4.553,
+                "weight_pct": 4.554,
                 "shock_pct": -35.0,
                 "contribution_pct": -1.594
               },
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 3.718,
+                "weight_pct": 3.729,
                 "shock_pct": -35.0,
-                "contribution_pct": -1.301
+                "contribution_pct": -1.305
               },
               {
                 "ticker": "USMV",
                 "bucket": "us_equity",
-                "weight_pct": 10.52,
+                "weight_pct": 10.297,
                 "shock_pct": -10.0,
-                "contribution_pct": -1.052
+                "contribution_pct": -1.03
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 6.183,
+                "weight_pct": 6.053,
                 "shock_pct": -12.0,
-                "contribution_pct": -0.742
+                "contribution_pct": -0.726
               }
             ]
           },
           "risk_off_usd_squeeze": {
-            "return_pct": -13.068,
+            "return_pct": -12.905,
             "top_contributors": [
               {
                 "ticker": "USMV",
                 "bucket": "us_equity",
-                "weight_pct": 10.52,
+                "weight_pct": 10.297,
                 "shock_pct": -18.0,
-                "contribution_pct": -1.894
+                "contribution_pct": -1.853
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 6.183,
+                "weight_pct": 6.053,
                 "shock_pct": -22.0,
-                "contribution_pct": -1.36
+                "contribution_pct": -1.332
               },
               {
                 "ticker": "BTC-USD",
                 "bucket": "crypto",
-                "weight_pct": 2.958,
+                "weight_pct": 2.894,
                 "shock_pct": -40.0,
-                "contribution_pct": -1.183
+                "contribution_pct": -1.158
               },
               {
                 "ticker": "IFRA",
                 "bucket": "infrastructure_theme",
-                "weight_pct": 6.422,
+                "weight_pct": 6.246,
                 "shock_pct": -18.0,
-                "contribution_pct": -1.156
+                "contribution_pct": -1.124
               },
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 4.814,
+                "weight_pct": 4.766,
                 "shock_pct": -22.0,
-                "contribution_pct": -1.059
+                "contribution_pct": -1.049
               }
             ]
           },
           "gold_hedge_failure": {
-            "return_pct": -9.792,
+            "return_pct": -9.666,
             "top_contributors": [
               {
                 "ticker": "USMV",
                 "bucket": "us_equity",
-                "weight_pct": 10.52,
+                "weight_pct": 10.297,
                 "shock_pct": -12.0,
-                "contribution_pct": -1.262
+                "contribution_pct": -1.236
               },
               {
                 "ticker": "BTC-USD",
                 "bucket": "crypto",
-                "weight_pct": 2.958,
+                "weight_pct": 2.894,
                 "shock_pct": -30.0,
-                "contribution_pct": -0.887
+                "contribution_pct": -0.868
               },
               {
                 "ticker": "GLDM",
                 "bucket": "gold",
-                "weight_pct": 4.85,
+                "weight_pct": 4.774,
                 "shock_pct": -18.0,
-                "contribution_pct": -0.873
+                "contribution_pct": -0.859
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 6.183,
+                "weight_pct": 6.053,
                 "shock_pct": -14.0,
-                "contribution_pct": -0.866
+                "contribution_pct": -0.847
               },
               {
                 "ticker": "IFRA",
                 "bucket": "infrastructure_theme",
-                "weight_pct": 6.422,
+                "weight_pct": 6.246,
                 "shock_pct": -12.0,
-                "contribution_pct": -0.771
+                "contribution_pct": -0.75
               }
             ]
           },
           "theme_etf_liquidity_shock": {
-            "return_pct": -10.748,
+            "return_pct": -10.599,
             "top_contributors": [
               {
                 "ticker": "IFRA",
                 "bucket": "infrastructure_theme",
-                "weight_pct": 6.422,
+                "weight_pct": 6.246,
                 "shock_pct": -32.0,
-                "contribution_pct": -2.055
+                "contribution_pct": -1.999
               },
               {
                 "ticker": "USMV",
                 "bucket": "us_equity",
-                "weight_pct": 10.52,
+                "weight_pct": 10.297,
                 "shock_pct": -12.0,
-                "contribution_pct": -1.262
+                "contribution_pct": -1.236
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 6.183,
+                "weight_pct": 6.053,
                 "shock_pct": -16.0,
-                "contribution_pct": -0.989
+                "contribution_pct": -0.968
               },
               {
                 "ticker": "PICK",
                 "bucket": "commodity_equity",
-                "weight_pct": 3.246,
+                "weight_pct": 3.226,
                 "shock_pct": -30.0,
-                "contribution_pct": -0.974
+                "contribution_pct": -0.968
               },
               {
                 "ticker": "2317",
                 "bucket": "taiwan_tech",
-                "weight_pct": 4.814,
+                "weight_pct": 4.766,
                 "shock_pct": -16.0,
-                "contribution_pct": -0.77
+                "contribution_pct": -0.763
               }
             ]
           }
@@ -2755,8 +2755,8 @@
       "constraint_flags": [],
       "decision": {
         "status": "candidate",
-        "score": 22.81,
-        "reason": "ES95 較目前改善 0.538 個百分點。；年化波動較目前降低 3.66 個百分點。；最差壓力情境較目前改善 8.68 個百分點。；跨樣本穩健性僅為可觀察。；需要 33.81% 換手率。"
+        "score": 23.98,
+        "reason": "ES95 較目前改善 0.557 個百分點。；年化波動較目前降低 3.79 個百分點。；最差壓力情境較目前改善 8.91 個百分點。；跨樣本穩健性僅為可觀察。；需要 33.80% 換手率。"
       }
     },
     {
@@ -2766,319 +2766,319 @@
       "type": "optimizer",
       "raw_status": "OK",
       "metrics": {
-        "annual_return_pct": 11.22,
-        "annual_vol_pct": 6.41,
-        "sharpe": 1.752,
-        "var95_pct": 0.602,
-        "es95_pct": 1.017,
-        "max_drawdown_pct": -5.06,
+        "annual_return_pct": 10.33,
+        "annual_vol_pct": 6.39,
+        "sharpe": 1.617,
+        "var95_pct": 0.599,
+        "es95_pct": 1.018,
+        "max_drawdown_pct": -4.98,
         "worst_day_pct": -2.29,
-        "best_day_pct": 1.79,
-        "turnover_vs_current_pct": 45.62
+        "best_day_pct": 1.75,
+        "turnover_vs_current_pct": 45.78
       },
       "exposure": {
-        "cash_pct": 48.151,
-        "gold_pct": 4.575,
-        "crypto_pct": 1.59,
-        "taiwan_pct": 4.553,
-        "other_pct": 41.131,
-        "max_single_weight_pct": 14.252,
+        "cash_pct": 48.943,
+        "gold_pct": 4.468,
+        "crypto_pct": 1.563,
+        "taiwan_pct": 4.556,
+        "other_pct": 40.47,
+        "max_single_weight_pct": 14.201,
         "max_single_ticker": "USMV"
       },
       "top_weights": [
         {
           "ticker": "BOXX",
-          "weight_pct": 48.151,
-          "delta_vs_current_pct": 37.47
+          "weight_pct": 48.943,
+          "delta_vs_current_pct": 37.923
         },
         {
           "ticker": "USMV",
-          "weight_pct": 14.252,
-          "delta_vs_current_pct": 4.994
+          "weight_pct": 14.201,
+          "delta_vs_current_pct": 4.956
         },
         {
           "ticker": "IFRA",
-          "weight_pct": 6.014,
-          "delta_vs_current_pct": 2.234
+          "weight_pct": 5.828,
+          "delta_vs_current_pct": 2.155
         },
         {
           "ticker": "VOO",
-          "weight_pct": 5.779,
-          "delta_vs_current_pct": -7.061
+          "weight_pct": 5.642,
+          "delta_vs_current_pct": -7.18
         },
         {
           "ticker": "AVUV",
-          "weight_pct": 5.129,
-          "delta_vs_current_pct": -6.217
+          "weight_pct": 5.032,
+          "delta_vs_current_pct": -6.064
         },
         {
           "ticker": "GLDM",
-          "weight_pct": 4.575,
-          "delta_vs_current_pct": 0.266
+          "weight_pct": 4.468,
+          "delta_vs_current_pct": 0.103
         },
         {
           "ticker": "VEA",
-          "weight_pct": 4.371,
-          "delta_vs_current_pct": 0.028
+          "weight_pct": 4.276,
+          "delta_vs_current_pct": -0.067
         },
         {
           "ticker": "QQQ",
-          "weight_pct": 2.609,
-          "delta_vs_current_pct": -9.944
+          "weight_pct": 2.568,
+          "delta_vs_current_pct": -10.099
         }
       ],
       "robustness": {
         "status": "OK",
         "verdict": "不穩定",
         "available_windows": 5,
-        "avg_pairwise_weight_turnover_pct": 19.58,
-        "max_asset_weight_range_pct": 32.35,
-        "es95_range_pct": 0.537,
-        "annual_vol_range_pct": 3.0
+        "avg_pairwise_weight_turnover_pct": 19.63,
+        "max_asset_weight_range_pct": 32.24,
+        "es95_range_pct": 0.536,
+        "annual_vol_range_pct": 2.99
       },
       "stress": {
         "status": "OK",
-        "worst_scenario_return_pct": -11.746,
-        "avg_scenario_return_pct": -7.788,
-        "best_scenario_return_pct": -4.839,
+        "worst_scenario_return_pct": -11.571,
+        "avg_scenario_return_pct": -7.674,
+        "best_scenario_return_pct": -4.769,
         "scenario_returns": {
           "rate_hike_2022_like": {
-            "return_pct": -11.746,
+            "return_pct": -11.571,
             "top_contributors": [
               {
                 "ticker": "USMV",
                 "bucket": "us_equity",
-                "weight_pct": 14.252,
+                "weight_pct": 14.201,
                 "shock_pct": -22.0,
-                "contribution_pct": -3.135
+                "contribution_pct": -3.124
               },
               {
                 "ticker": "IFRA",
                 "bucket": "infrastructure_theme",
-                "weight_pct": 6.014,
+                "weight_pct": 5.828,
                 "shock_pct": -24.0,
-                "contribution_pct": -1.443
+                "contribution_pct": -1.399
               },
               {
                 "ticker": "VOO",
                 "bucket": "us_equity",
-                "weight_pct": 5.779,
+                "weight_pct": 5.642,
                 "shock_pct": -22.0,
-                "contribution_pct": -1.271
+                "contribution_pct": -1.241
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 5.129,
+                "weight_pct": 5.032,
                 "shock_pct": -24.0,
-                "contribution_pct": -1.231
+                "contribution_pct": -1.208
               },
               {
                 "ticker": "VEA",
                 "bucket": "developed_ex_us",
-                "weight_pct": 4.371,
+                "weight_pct": 4.276,
                 "shock_pct": -20.0,
-                "contribution_pct": -0.874
+                "contribution_pct": -0.855
               }
             ]
           },
           "crypto_crash": {
-            "return_pct": -4.839,
+            "return_pct": -4.769,
             "top_contributors": [
               {
                 "ticker": "USMV",
                 "bucket": "us_equity",
-                "weight_pct": 14.252,
+                "weight_pct": 14.201,
                 "shock_pct": -8.0,
-                "contribution_pct": -1.14
+                "contribution_pct": -1.136
               },
               {
                 "ticker": "BTC-USD",
                 "bucket": "crypto",
-                "weight_pct": 1.082,
+                "weight_pct": 1.055,
                 "shock_pct": -70.0,
-                "contribution_pct": -0.757
+                "contribution_pct": -0.739
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 5.129,
+                "weight_pct": 5.032,
                 "shock_pct": -10.0,
-                "contribution_pct": -0.513
+                "contribution_pct": -0.503
               },
               {
                 "ticker": "IFRA",
                 "bucket": "infrastructure_theme",
-                "weight_pct": 6.014,
+                "weight_pct": 5.828,
                 "shock_pct": -8.0,
-                "contribution_pct": -0.481
+                "contribution_pct": -0.466
               },
               {
                 "ticker": "VOO",
                 "bucket": "us_equity",
-                "weight_pct": 5.779,
+                "weight_pct": 5.642,
                 "shock_pct": -8.0,
-                "contribution_pct": -0.462
+                "contribution_pct": -0.451
               }
             ]
           },
           "taiwan_tech_correction": {
-            "return_pct": -6.083,
+            "return_pct": -6.013,
             "top_contributors": [
               {
                 "ticker": "USMV",
                 "bucket": "us_equity",
-                "weight_pct": 14.252,
+                "weight_pct": 14.201,
                 "shock_pct": -10.0,
-                "contribution_pct": -1.425
+                "contribution_pct": -1.42
               },
               {
                 "ticker": "00981A",
                 "bucket": "taiwan_tech",
-                "weight_pct": 1.767,
+                "weight_pct": 1.74,
                 "shock_pct": -35.0,
-                "contribution_pct": -0.618
+                "contribution_pct": -0.609
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 5.129,
+                "weight_pct": 5.032,
                 "shock_pct": -12.0,
-                "contribution_pct": -0.615
+                "contribution_pct": -0.604
               },
               {
                 "ticker": "IFRA",
                 "bucket": "infrastructure_theme",
-                "weight_pct": 6.014,
+                "weight_pct": 5.828,
                 "shock_pct": -10.0,
-                "contribution_pct": -0.601
+                "contribution_pct": -0.583
               },
               {
                 "ticker": "VOO",
                 "bucket": "us_equity",
-                "weight_pct": 5.779,
+                "weight_pct": 5.642,
                 "shock_pct": -10.0,
-                "contribution_pct": -0.578
+                "contribution_pct": -0.564
               }
             ]
           },
           "risk_off_usd_squeeze": {
-            "return_pct": -9.239,
+            "return_pct": -9.107,
             "top_contributors": [
               {
                 "ticker": "USMV",
                 "bucket": "us_equity",
-                "weight_pct": 14.252,
+                "weight_pct": 14.201,
                 "shock_pct": -18.0,
-                "contribution_pct": -2.565
+                "contribution_pct": -2.556
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 5.129,
+                "weight_pct": 5.032,
                 "shock_pct": -22.0,
-                "contribution_pct": -1.128
+                "contribution_pct": -1.107
               },
               {
                 "ticker": "IFRA",
                 "bucket": "infrastructure_theme",
-                "weight_pct": 6.014,
+                "weight_pct": 5.828,
                 "shock_pct": -18.0,
-                "contribution_pct": -1.083
+                "contribution_pct": -1.049
               },
               {
                 "ticker": "VOO",
                 "bucket": "us_equity",
-                "weight_pct": 5.779,
+                "weight_pct": 5.642,
                 "shock_pct": -18.0,
-                "contribution_pct": -1.04
+                "contribution_pct": -1.016
               },
               {
                 "ticker": "VEA",
                 "bucket": "developed_ex_us",
-                "weight_pct": 4.371,
+                "weight_pct": 4.276,
                 "shock_pct": -20.0,
-                "contribution_pct": -0.874
+                "contribution_pct": -0.855
               }
             ]
           },
           "gold_hedge_failure": {
-            "return_pct": -7.11,
+            "return_pct": -7.0,
             "top_contributors": [
               {
                 "ticker": "USMV",
                 "bucket": "us_equity",
-                "weight_pct": 14.252,
+                "weight_pct": 14.201,
                 "shock_pct": -12.0,
-                "contribution_pct": -1.71
+                "contribution_pct": -1.704
               },
               {
                 "ticker": "GLDM",
                 "bucket": "gold",
-                "weight_pct": 4.575,
+                "weight_pct": 4.468,
                 "shock_pct": -18.0,
-                "contribution_pct": -0.824
-              },
-              {
-                "ticker": "IFRA",
-                "bucket": "infrastructure_theme",
-                "weight_pct": 6.014,
-                "shock_pct": -12.0,
-                "contribution_pct": -0.722
+                "contribution_pct": -0.804
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 5.129,
+                "weight_pct": 5.032,
                 "shock_pct": -14.0,
-                "contribution_pct": -0.718
+                "contribution_pct": -0.704
+              },
+              {
+                "ticker": "IFRA",
+                "bucket": "infrastructure_theme",
+                "weight_pct": 5.828,
+                "shock_pct": -12.0,
+                "contribution_pct": -0.699
               },
               {
                 "ticker": "VOO",
                 "bucket": "us_equity",
-                "weight_pct": 5.779,
+                "weight_pct": 5.642,
                 "shock_pct": -12.0,
-                "contribution_pct": -0.693
+                "contribution_pct": -0.677
               }
             ]
           },
           "theme_etf_liquidity_shock": {
-            "return_pct": -7.71,
+            "return_pct": -7.581,
             "top_contributors": [
               {
                 "ticker": "IFRA",
                 "bucket": "infrastructure_theme",
-                "weight_pct": 6.014,
+                "weight_pct": 5.828,
                 "shock_pct": -32.0,
-                "contribution_pct": -1.924
+                "contribution_pct": -1.865
               },
               {
                 "ticker": "USMV",
                 "bucket": "us_equity",
-                "weight_pct": 14.252,
+                "weight_pct": 14.201,
                 "shock_pct": -12.0,
-                "contribution_pct": -1.71
+                "contribution_pct": -1.704
               },
               {
                 "ticker": "AVUV",
                 "bucket": "us_small_value",
-                "weight_pct": 5.129,
+                "weight_pct": 5.032,
                 "shock_pct": -16.0,
-                "contribution_pct": -0.821
+                "contribution_pct": -0.805
               },
               {
                 "ticker": "VOO",
                 "bucket": "us_equity",
-                "weight_pct": 5.779,
+                "weight_pct": 5.642,
                 "shock_pct": -12.0,
-                "contribution_pct": -0.693
+                "contribution_pct": -0.677
               },
               {
                 "ticker": "QQQ",
                 "bucket": "us_tech",
-                "weight_pct": 2.609,
+                "weight_pct": 2.568,
                 "shock_pct": -18.0,
-                "contribution_pct": -0.47
+                "contribution_pct": -0.462
               }
             ]
           }
@@ -3088,18 +3088,18 @@
         {
           "level": "warning",
           "code": "turnover_high",
-          "message": "換手率 45.62% 偏高，需要摩擦成本與人工審查。"
+          "message": "換手率 45.78% 偏高，需要摩擦成本與人工審查。"
         },
         {
           "level": "warning",
           "code": "cash_high",
-          "message": "現金 / BOXX 權重 48.15% 偏高，需要確認是否符合現金下限與機會成本。"
+          "message": "現金 / BOXX 權重 48.94% 偏高，需要確認是否符合現金下限與機會成本。"
         }
       ],
       "decision": {
         "status": "watch",
-        "score": 5.81,
-        "reason": "ES95 較目前改善 0.858 個百分點。；年化波動較目前降低 5.43 個百分點。；最差壓力情境較目前改善 13.59 個百分點。；穩健性資料不足或不穩定。；需要 45.62% 換手率。"
+        "score": 6.87,
+        "reason": "ES95 較目前改善 0.876 個百分點。；年化波動較目前降低 5.58 個百分點。；最差壓力情境較目前改善 13.77 個百分點。；穩健性資料不足或不穩定。；需要 45.78% 換手率。"
       }
     }
   ],
@@ -3121,8 +3121,8 @@
       "riskfolio_cvar_minimize"
     ],
     "top_ranked": [
-      "inverse_vol_baseline",
       "riskfolio_risk_parity_mv",
+      "inverse_vol_baseline",
       "riskfolio_hrp_mv"
     ],
     "best_es95": "skfolio_cvar_minimize",

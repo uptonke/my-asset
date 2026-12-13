@@ -1,6 +1,6 @@
 # v10.5.1 Dual Target Blend Engine
 
-- Generated: `2026-12-07T09:26:45+00:00`
+- Generated: `2026-12-13T06:26:44+00:00`
 - Delegated draft status: **machine_delegated_draft_available**
 - Pool asset count: `15`
 - Selected asset count: `15`
@@ -20,7 +20,7 @@
 - Draft line count: `3`
 - Price-quality excluded lines: `0 `
 - Blockers: `0`
-- Warnings: `31`
+- Warnings: `30`
 - Trade signal enabled: `False`
 - Execution permission: `False`
 - Broker submission enabled: `False`

@@ -1,6 +1,6 @@
 # Risk Reduction Simulator v2.2
 
-Generated at: `2026-12-07T09:26:09+00:00`
+Generated at: `2026-12-13T06:26:06+00:00`
 
 ## Safety Boundary
 
@@ -22,18 +22,18 @@ Generated at: `2026-12-07T09:26:09+00:00`
 
 | Simulation | Verdict | Trim | Worst stress improvement | Avg stress improvement | ES proxy change | Vol proxy change | Score |
 |---|---|---:|---:|---:|---:|---:|---:|
-| `v2_2_trim_BTC_USD_100pct_to_BOXX` | `risk_reduction_candidate` | 8.248% | 4.552pp | 2.683pp | -0.178pp | -1.127pp | 11.275 |
-| `v2_2_trim_QQQ_100pct_to_BOXX` | `risk_reduction_candidate` | 12.553% | 4.042pp | 1.364pp | -0.195pp | -1.232pp | 8.998 |
-| `v2_2_trim_ETH_USD_100pct_to_BOXX` | `risk_reduction_candidate` | 4.664% | 2.574pp | 1.517pp | -0.054pp | -0.341pp | 6.16 |
-| `v2_2_trim_BTC_USD_50pct_to_BOXX` | `risk_reduction_candidate` | 4.124% | 2.276pp | 1.341pp | -0.134pp | -0.848pp | 5.844 |
-| `v2_2_trim_00981A_100pct_to_BOXX` | `risk_reduction_candidate` | 8.449% | 2.382pp | 1.059pp | -0.092pp | -0.58pp | 5.304 |
-| `v2_2_trim_QQQ_50pct_to_BOXX` | `risk_reduction_candidate` | 6.277% | 2.021pp | 0.682pp | -0.148pp | -0.937pp | 4.732 |
-| `v2_2_trim_ETH_USD_50pct_to_BOXX` | `risk_reduction_candidate` | 2.332% | 1.287pp | 0.758pp | -0.041pp | -0.261pp | 3.145 |
-| `v2_2_trim_BTC_USD_25pct_to_BOXX` | `risk_reduction_candidate` | 2.062% | 1.138pp | 0.671pp | -0.077pp | -0.489pp | 2.969 |
-| `v2_2_trim_00981A_50pct_to_BOXX` | `risk_reduction_candidate` | 4.224% | 1.191pp | 0.529pp | -0.071pp | -0.446pp | 2.765 |
-| `v2_2_trim_QQQ_25pct_to_BOXX` | `risk_reduction_candidate` | 3.138% | 1.01pp | 0.341pp | -0.086pp | -0.541pp | 2.418 |
-| `v2_2_trim_ETH_USD_25pct_to_BOXX` | `tradeoff_review` | 1.166% | 0.643pp | 0.379pp | -0.024pp | -0.152pp | 1.587 |
-| `v2_2_trim_00981A_25pct_to_BOXX` | `tradeoff_review` | 2.112% | 0.595pp | 0.264pp | -0.041pp | -0.261pp | 1.408 |
+| `v2_2_trim_BTC_USD_100pct_to_BOXX` | `risk_reduction_candidate` | 8.513% | 4.699pp | 2.769pp | -0.193pp | -1.217pp | 11.678 |
+| `v2_2_trim_QQQ_100pct_to_BOXX` | `risk_reduction_candidate` | 12.667% | 4.079pp | 1.376pp | -0.201pp | -1.268pp | 9.098 |
+| `v2_2_trim_ETH_USD_100pct_to_BOXX` | `risk_reduction_candidate` | 4.738% | 2.615pp | 1.541pp | -0.056pp | -0.355pp | 6.265 |
+| `v2_2_trim_BTC_USD_50pct_to_BOXX` | `risk_reduction_candidate` | 4.256% | 2.349pp | 1.384pp | -0.145pp | -0.915pp | 6.061 |
+| `v2_2_trim_00981A_100pct_to_BOXX` | `risk_reduction_candidate` | 8.006% | 2.257pp | 1.003pp | -0.083pp | -0.523pp | 5.006 |
+| `v2_2_trim_QQQ_50pct_to_BOXX` | `risk_reduction_candidate` | 6.333% | 2.039pp | 0.688pp | -0.153pp | -0.964pp | 4.788 |
+| `v2_2_trim_ETH_USD_50pct_to_BOXX` | `risk_reduction_candidate` | 2.369% | 1.307pp | 0.77pp | -0.043pp | -0.272pp | 3.2 |
+| `v2_2_trim_BTC_USD_25pct_to_BOXX` | `risk_reduction_candidate` | 2.128% | 1.175pp | 0.692pp | -0.083pp | -0.527pp | 3.081 |
+| `v2_2_trim_00981A_50pct_to_BOXX` | `risk_reduction_candidate` | 4.003% | 1.129pp | 0.501pp | -0.064pp | -0.403pp | 2.607 |
+| `v2_2_trim_QQQ_25pct_to_BOXX` | `risk_reduction_candidate` | 3.167% | 1.019pp | 0.343pp | -0.088pp | -0.557pp | 2.446 |
+| `v2_2_trim_ETH_USD_25pct_to_BOXX` | `tradeoff_review` | 1.185% | 0.654pp | 0.385pp | -0.025pp | -0.159pp | 1.617 |
+| `v2_2_trim_00981A_25pct_to_BOXX` | `tradeoff_review` | 2.002% | 0.564pp | 0.251pp | -0.037pp | -0.235pp | 1.327 |
 
 ## Method Notes
 
