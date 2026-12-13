@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "a30e2b4b6f77e0eade12e05bad30136ba2627994",
+  "baseline": "079da695383f1b16699aaa3f58bd156401848a1d",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -224,10 +224,33 @@
     },
     {
       "id": "AOS-020",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Offline proposed quant tool catalog, canonical metric parity, strict read-only proposal schema and default denial.",
+      "evidence": [
+        {
+          "target": "ba7dc1c8365516e1e55cfb893e91e4132fb44f8a",
+          "kind": "run",
+          "id": 49125244685
+        },
+        {
+          "target": "ba7dc1c8365516e1e55cfb893e91e4132fb44f8a",
+          "kind": "run",
+          "id": 49125244654
+        },
+        {
+          "target": "079da695383f1b16699aaa3f58bd156401848a1d",
+          "kind": "pr",
+          "id": 271
+        }
+      ],
+      "next": "PR 271 merged; canonical registry parity and proposal tests passed. No executable live tool bindings."
+    },
+    {
+      "id": "AOS-021",
+      "status": "PENDING",
+      "scope": "Synthetic receipt replay, manifest/availability binding and canonical evidence projection; Python/Node compatibility.",
       "evidence": [],
-      "next": "Review exact candidate CI and diff; no executable tool bindings. AOS 0.2.1 separately reviews adapters and source receipts."
+      "next": "Review exact candidate CI and diff. Authentic source retrieval, live owner isolation and recompute remain unverified; no production authority."
     }
   ],
   "known_issues": [
