@@ -40,6 +40,9 @@ jobs:
       - name: PRICE owner overlay regression
         run: node tests/test_price_live_v105.mjs
 
+      - name: PRICE demand regression
+        run: node tests/test_price_demand_v113.mjs
+
       - name: Run Validation Gate v4.6
         shell: bash
         run: |
