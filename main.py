@@ -1713,7 +1713,7 @@ try:
     sys_corr, corr_matrix = DEFAULT_MACRO["sys_corr"], {}
     current_shares, active_tickers = {}, []
     try:
-        response = supabase.table("portfolio_db").select("*").limit(1).execute()
+        response = supabase.table("portfolio_db").select("ledger_data").limit(1).execute()
         if response.data:
             db_record = response.data[0]
             for tx in db_record.get("ledger_data", []):
@@ -1990,7 +1990,7 @@ def get_optimal_weights(returns_df, stock_meta, min_wt=0.03, max_wt=0.20):
     return dict(zip(returns_df.columns, np.round(res.x, 4))) if res.success else dict(zip(returns_df.columns, np.round(np.array(num_assets * [1./num_assets]), 4)))
 
 try:
-    portfolio_resp = supabase.table("portfolio_db").select("*").limit(1).execute()
+    portfolio_resp = supabase.table("portfolio_db").select("ledger_data,stock_meta,settings,history_data,chaos_meta").limit(1).execute()
     if portfolio_resp.data:
         db_record = portfolio_resp.data[0]
         raw_stock_meta = db_record.get("stock_meta", {}) or {}
