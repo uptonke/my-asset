@@ -37,6 +37,9 @@ jobs:
       - name: Price sync synthetic regression
         run: node tests/test_price_sync_v100.mjs
 
+      - name: PRICE owner overlay regression
+        run: node tests/test_price_live_v105.mjs
+
       - name: Run Validation Gate v4.6
         shell: bash
         run: |
