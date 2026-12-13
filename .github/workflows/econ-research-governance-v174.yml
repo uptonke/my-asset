@@ -5,6 +5,7 @@ on:
       - 'scripts/econometrics_research_governance_v174*.py'
       - 'scripts/cost_walk_forward.py'
       - 'tests/test_econometrics_research_governance_v174*.py'
+      - 'tests/test_econometrics_research_governance_v1745.sql'
       - 'sql/econometrics_research_governance_v174*.sql'
       - '.github/workflows/econ-research-governance-v174.yml'
   workflow_dispatch:
@@ -20,3 +21,32 @@ jobs:
         with:
           python-version: '3.11.18'
       - run: python -m unittest discover -s tests -p 'test_econometrics_research_governance_v174*.py'
+  sql-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: test-only-password
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install disposable test roles and migrations
+        run: |
+          psql -v ON_ERROR_STOP=1 -c 'create role anon; create role authenticated; create role service_role;'
+          psql -v ON_ERROR_STOP=1 -f sql/econometrics_research_governance_v174.sql
+          psql -v ON_ERROR_STOP=1 -f sql/econometrics_research_governance_v1745.sql
+      - name: Verify digest, dedup, idempotence, conflict and privileges
+        run: psql -v ON_ERROR_STOP=1 -f tests/test_econometrics_research_governance_v1745.sql
