@@ -89,9 +89,15 @@ def connect_supabase():
         fail("SUPABASE_SECRET_KEY missing.")
     return create_client(SUPABASE_URL, SUPABASE_SECRET_KEY)
 
-def fetch_portfolio_row(client) -> Dict[str, Any]:
+def fetch_portfolio_row(client, *, ledger_history_only=False) -> Dict[str, Any]:
+    # Explicit opt-in for consumers whose complete source is ledger/history.
+    # Research consumers retain the existing full-row contract.
     try:
-        response = client.table(SUPABASE_TABLE).select("*").eq("id", int(PORTFOLIO_ROW_ID)).single().execute()
+        projection = "ledger_data,history_data" if ledger_history_only else "*"
+        response = client.table(SUPABASE_TABLE).select(projection).eq("id", int(PORTFOLIO_ROW_ID)).single().execute()
+        if ledger_history_only and (not isinstance(response.data, dict) or
+                                   any(k not in response.data for k in ("ledger_data", "history_data"))):
+            fail("Projected portfolio source incomplete.")
         if not response.data:
             fail(f"No row found in {SUPABASE_TABLE} where id={PORTFOLIO_ROW_ID}.")
         return response.data
