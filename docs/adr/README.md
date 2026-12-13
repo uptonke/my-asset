@@ -15,3 +15,4 @@ An ADR records a consequential decision and its rationale, not a release certifi
 ## Index
 
 - [ADR 0001: Repository development foundation](0001-development-foundation.md)
+- [ADR 0002: AOS architecture foundation (Proposed)](0002-aos-architecture-foundation.md)

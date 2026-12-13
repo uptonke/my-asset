@@ -27,3 +27,7 @@ Operational pipelines run through explicit workflows, deterministic Python/Node 
 Use the [Validation Gate](../../.github/workflows/validation-gate.yml.yml), [UI Acceptance](../../.github/workflows/ui-acceptance.yml) and module-specific CI to choose tests. Do not invoke operational workflows just to demonstrate code correctness. Some dispatch paths publish/commit data or require secrets. [Generated architecture audit](../../data/repo_architecture/repo_architecture_audit_summary.md) was refreshed on 2026-12-13 by run 49118740283; it is a snapshot, not a live inventory. Use the [DEV static inventory](../../scripts/dev_architecture_v110.py) for current tracked-file observations. [Technical debt map](../TECHNICAL_DEBT_MAP.md) is historical context.
 
 The root [update_stock_meta.py](../../update_stock_meta.py) differs from the script used by the stock metadata workflow; do not delete either until all callers are inventoried. Frontend source/runtime duplication is intentional. Existing public [backup pipeline](../../.github/workflows/weekly_backup.yml.yml) remains a separate approved policy; no changes authorized by this index.
+
+## Proposed AOS workstream
+
+[AOS 0.0.0 architecture foundation](../adr/0002-aos-architecture-foundation.md) and [dependency-ordered roadmap](AOS_ROADMAP.md) describe a separate research-only orchestration layer. No runtime entry point, operational permission or deployment is introduced. Existing AGENT and quantitative module entries remain authoritative.
