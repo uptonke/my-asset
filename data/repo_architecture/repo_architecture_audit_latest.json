@@ -1,6 +1,6 @@
 {
   "version": "v4.0",
-  "generated_at": "2026-06-07T13:45:56.733262+00:00",
+  "generated_at": "2026-12-13T14:01:04.372348+00:00",
   "scope": "repo_architecture_audit",
   "audit": {
     "referenced_runtime_files": [
@@ -13,8 +13,8 @@
       {
         "path": "assets/css/10-components.css",
         "exists": true,
-        "size_bytes": 6486,
-        "sha256": "dc2897d6bc548497891de6548904b271b0e7db8dfcc5457705a9bc3e0d5f34ce"
+        "size_bytes": 10343,
+        "sha256": "0b033fad31a8f84a060e72555620d7f40ad8142ccb5ea99671b626f79e8b0832"
       },
       {
         "path": "assets/css/20-dashboard.css",
@@ -59,6 +59,66 @@
         "sha256": "0d6b484333bab2fec0d79fb78b5b5942340a361a66046293e3254d4b3c7fc309"
       },
       {
+        "path": "assets/css/94-ui-consistency.css",
+        "exists": true,
+        "size_bytes": 12011,
+        "sha256": "1901f915aee961f875f234760b66ddb8c0951a907deaade82998d1d776f4b452"
+      },
+      {
+        "path": "assets/css/95-research-workspace.css",
+        "exists": true,
+        "size_bytes": 10964,
+        "sha256": "41a86055307ca9e42c6cefa26966c0f8711cd98d4820acf535a98c4340490719"
+      },
+      {
+        "path": "assets/css/96-terminal-redesign.css",
+        "exists": true,
+        "size_bytes": 60231,
+        "sha256": "28ebc03f2bad836ab1418f713152e6e8943af0a9add0787f935fa6d3bc7d45b5"
+      },
+      {
+        "path": "assets/css/97-risk-workspace.css",
+        "exists": true,
+        "size_bytes": 13470,
+        "sha256": "ee05b696a96f57ad4e1de86e242562b82d4af82d3f2481ad9f7ac77758a03f8e"
+      },
+      {
+        "path": "assets/css/98-port-overview.css",
+        "exists": true,
+        "size_bytes": 9596,
+        "sha256": "40ebee8ab7abc1508ea24010874a3018c6b3074d50d4fc62ed8a0e43da0d54b6"
+      },
+      {
+        "path": "assets/css/99-agent-workspace.css",
+        "exists": true,
+        "size_bytes": 4381,
+        "sha256": "57cbf489641f74e8e1e47e9ea5f8594356fe52a664e5266c6e0860e2b207729b"
+      },
+      {
+        "path": "assets/css/99-aloc-workspace.css",
+        "exists": true,
+        "size_bytes": 2832,
+        "sha256": "17986e9c859cf9ba5a78cb26fb50c1f29738e8f7671b071940eace4eb27a07c2"
+      },
+      {
+        "path": "assets/css/99-attr-workspace.css",
+        "exists": true,
+        "size_bytes": 2692,
+        "sha256": "e8e5b8356a8d9fcdc63d6cb65a256ff0a85389f48fa462fc0f7ca9559ddc1fdb"
+      },
+      {
+        "path": "assets/css/99-audt-workspace.css",
+        "exists": true,
+        "size_bytes": 12299,
+        "sha256": "8e4a659bfc3341a872fc1eb4afd0be56f7438065b681ad6a920de4035c5ad5c4"
+      },
+      {
+        "path": "assets/css/99-perf-workspace.css",
+        "exists": true,
+        "size_bytes": 1718,
+        "sha256": "5ea8961eea15c62b3bdce4d348f6e9c1658ba6964c8b9b322fb7f322caafe4fc"
+      },
+      {
         "path": "assets/css/tailwind-built.css",
         "exists": true,
         "size_bytes": 1950878,
@@ -67,14 +127,14 @@
       {
         "path": "assets/js/app.bundle.js",
         "exists": true,
-        "size_bytes": 210770,
-        "sha256": "719b086917e46bdd8b2e03488e8e17ef3cd68f2ab6c5f27a6d52e5edf83d3fba"
+        "size_bytes": 589727,
+        "sha256": "2fe1f02afa66e7faade68c080c1f42a294281d0cfd8a85ce8c945575b725ba78"
       },
       {
         "path": "assets/js/quant-main-display.js",
         "exists": true,
-        "size_bytes": 16932,
-        "sha256": "4fdec6f595989c1ab5b9d32a113c437ae0a56e51c1be027de4a9ca3023a49683"
+        "size_bytes": 20280,
+        "sha256": "e7c12c912e6b298105cb5e86b430c48916a04a0bce42fd0d0fd5e6d6db00e021"
       },
       {
         "path": "assets/js/terminal-ia-phase2.js",
@@ -92,36 +152,168 @@
     "missing_references": [],
     "workflow_files": [
       {
-        "path": ".github/workflows/daily_update.yml",
-        "size_bytes": 1432
+        "path": ".github/workflows/agent-reliability.yml",
+        "size_bytes": 6893
       },
       {
-        "path": ".github/workflows/dead-file-cleanup.yml.yml",
-        "size_bytes": 3879
+        "path": ".github/workflows/agent-static-baseline.yml",
+        "size_bytes": 1089
+      },
+      {
+        "path": ".github/workflows/agent-v200-final-acceptance.yml",
+        "size_bytes": 1772
+      },
+      {
+        "path": ".github/workflows/capture-private-nav.yml",
+        "size_bytes": 1605
+      },
+      {
+        "path": ".github/workflows/counterfactual-evidence-research.yml",
+        "size_bytes": 3069
+      },
+      {
+        "path": ".github/workflows/cro-decision-outcome-research.yml",
+        "size_bytes": 2008
+      },
+      {
+        "path": ".github/workflows/cro-sharpe-hac-research.yml",
+        "size_bytes": 1169
+      },
+      {
+        "path": ".github/workflows/cro-trade-observation-v185.yml",
+        "size_bytes": 2204
+      },
+      {
+        "path": ".github/workflows/cro-trade-research-v1856.yml",
+        "size_bytes": 2613
+      },
+      {
+        "path": ".github/workflows/daily_update.yml",
+        "size_bytes": 2579
+      },
+      {
+        "path": ".github/workflows/db-archive-maintenance.yml",
+        "size_bytes": 1283
+      },
+      {
+        "path": ".github/workflows/db-archive-pilot.yml",
+        "size_bytes": 2860
+      },
+      {
+        "path": ".github/workflows/db-digest-api-acceptance.yml",
+        "size_bytes": 884
+      },
+      {
+        "path": ".github/workflows/db-retention-source-acceptance.yml",
+        "size_bytes": 1112
+      },
+      {
+        "path": ".github/workflows/db-reviewed-release.yml",
+        "size_bytes": 1371
+      },
+      {
+        "path": ".github/workflows/db-shared-private-source-acceptance.yml",
+        "size_bytes": 1682
+      },
+      {
+        "path": ".github/workflows/econ-research-governance-v174.yml",
+        "size_bytes": 3236
+      },
+      {
+        "path": ".github/workflows/holdings-publish-safety.yml",
+        "size_bytes": 838
+      },
+      {
+        "path": ".github/workflows/mc-optimizer-cro-source-audit.yml",
+        "size_bytes": 940
+      },
+      {
+        "path": ".github/workflows/monte-carlo-acceptance.yml",
+        "size_bytes": 1814
+      },
+      {
+        "path": ".github/workflows/ops-cross-runner-witness.yml",
+        "size_bytes": 2312
       },
       {
         "path": ".github/workflows/optimizer-lab.yml.yml",
-        "size_bytes": 10021
+        "size_bytes": 16252
+      },
+      {
+        "path": ".github/workflows/private-agent-shadow-research.yml",
+        "size_bytes": 3428
+      },
+      {
+        "path": ".github/workflows/private-counterfactual-research.yml",
+        "size_bytes": 1145
       },
       {
         "path": ".github/workflows/repo-architecture-audit.yml.yml",
-        "size_bytes": 3140
+        "size_bytes": 4365
+      },
+      {
+        "path": ".github/workflows/research-performance-diagnostics.yml",
+        "size_bytes": 1196
+      },
+      {
+        "path": ".github/workflows/restore-supabase-backup.yml",
+        "size_bytes": 1320
+      },
+      {
+        "path": ".github/workflows/ui-acceptance.yml",
+        "size_bytes": 2146
+      },
+      {
+        "path": ".github/workflows/update-all-private-research.yml",
+        "size_bytes": 493
+      },
+      {
+        "path": ".github/workflows/update-financial-econometrics.yml",
+        "size_bytes": 496
+      },
+      {
+        "path": ".github/workflows/update-mc-optimizer-research.yml",
+        "size_bytes": 447
+      },
+      {
+        "path": ".github/workflows/update-monte-carlo-research.yml",
+        "size_bytes": 442
+      },
+      {
+        "path": ".github/workflows/update-private-performance-attribution.yml",
+        "size_bytes": 6493
+      },
+      {
+        "path": ".github/workflows/update_holdings.yml.yml",
+        "size_bytes": 5377
       },
       {
         "path": ".github/workflows/update_stock_meta.yml.yml",
-        "size_bytes": 1633
+        "size_bytes": 1715
+      },
+      {
+        "path": ".github/workflows/validate-performance-attribution.yml",
+        "size_bytes": 15057
+      },
+      {
+        "path": ".github/workflows/validate-quant-risk.yml",
+        "size_bytes": 4577
       },
       {
         "path": ".github/workflows/validation-gate.yml.yml",
-        "size_bytes": 2492
+        "size_bytes": 3755
+      },
+      {
+        "path": ".github/workflows/verify-private-report-readback-v137.yml",
+        "size_bytes": 1103
       },
       {
         "path": ".github/workflows/weekly_backup.yml.yml",
-        "size_bytes": 1264
+        "size_bytes": 1390
       },
       {
         "path": ".github/workflows/weekly_macro_update.yml.yml",
-        "size_bytes": 2208
+        "size_bytes": 2582
       }
     ],
     "root_workflow_like_files": [],
@@ -149,8 +341,8 @@
       "canonical_source_exists": true,
       "runtime_bundle": "assets/js/app.bundle.js",
       "runtime_bundle_exists": true,
-      "canonical_source_sha256": "719b086917e46bdd8b2e03488e8e17ef3cd68f2ab6c5f27a6d52e5edf83d3fba",
-      "runtime_bundle_sha256": "719b086917e46bdd8b2e03488e8e17ef3cd68f2ab6c5f27a6d52e5edf83d3fba",
+      "canonical_source_sha256": "2fe1f02afa66e7faade68c080c1f42a294281d0cfd8a85ce8c945575b725ba78",
+      "runtime_bundle_sha256": "2fe1f02afa66e7faade68c080c1f42a294281d0cfd8a85ce8c945575b725ba78",
       "runtime_matches_canonical_source": true,
       "legacy_fragments": [
         "assets/js/src/00-bootstrap-and-cro.js",
@@ -163,12 +355,12 @@
       ]
     },
     "counts": {
-      "total_files": 185,
+      "total_files": 1100,
       "root_js_files": 2,
       "assets_js_files": 18,
       "assets_js_src_files": 13,
-      "css_files": 11,
-      "workflow_files": 8,
+      "css_files": 21,
+      "workflow_files": 41,
       "optimizer_output_files": 31,
       "repo_architecture_output_files": 18
     },
@@ -176,15 +368,15 @@
       "optimizer": [
         {
           "path": "data/optimizer/action_audit_trail_latest.json",
-          "size_bytes": 95541
+          "size_bytes": 730722
         },
         {
           "path": "data/optimizer/action_audit_trail_summary.md",
-          "size_bytes": 10236
+          "size_bytes": 9856
         },
         {
           "path": "data/optimizer/black_litterman_sandbox_latest.json",
-          "size_bytes": 7876
+          "size_bytes": 7924
         },
         {
           "path": "data/optimizer/black_litterman_sandbox_summary.md",
@@ -192,55 +384,55 @@
         },
         {
           "path": "data/optimizer/constraint_aware_rebalance_latest.json",
-          "size_bytes": 41320
+          "size_bytes": 39950
         },
         {
           "path": "data/optimizer/constraint_aware_rebalance_summary.md",
-          "size_bytes": 3317
+          "size_bytes": 3344
         },
         {
           "path": "data/optimizer/decision_center_latest.json",
-          "size_bytes": 95149
+          "size_bytes": 95450
         },
         {
           "path": "data/optimizer/decision_center_summary.md",
-          "size_bytes": 3497
+          "size_bytes": 3550
         },
         {
           "path": "data/optimizer/expected_return_model_latest.json",
-          "size_bytes": 14440
+          "size_bytes": 14159
         },
         {
           "path": "data/optimizer/expected_return_model_summary.md",
-          "size_bytes": 2675
+          "size_bytes": 2597
         },
         {
           "path": "data/optimizer/human_approval_layer_latest.json",
-          "size_bytes": 44741
+          "size_bytes": 43294
         },
         {
           "path": "data/optimizer/human_approval_layer_summary.md",
-          "size_bytes": 5043
+          "size_bytes": 4828
         },
         {
           "path": "data/optimizer/model_governance_dashboard_latest.json",
-          "size_bytes": 6521
+          "size_bytes": 6306
         },
         {
           "path": "data/optimizer/model_governance_dashboard_summary.md",
-          "size_bytes": 2135
+          "size_bytes": 2030
         },
         {
           "path": "data/optimizer/optimizer_robustness_latest.json",
-          "size_bytes": 183826
+          "size_bytes": 216875
         },
         {
           "path": "data/optimizer/optimizer_robustness_summary.md",
-          "size_bytes": 1297
+          "size_bytes": 1275
         },
         {
           "path": "data/optimizer/optimizer_stress_latest.json",
-          "size_bytes": 67959
+          "size_bytes": 68228
         },
         {
           "path": "data/optimizer/optimizer_stress_summary.md",
@@ -248,27 +440,27 @@
         },
         {
           "path": "data/optimizer/rebalance_candidates_latest.json",
-          "size_bytes": 21205
+          "size_bytes": 20983
         },
         {
           "path": "data/optimizer/rebalance_candidates_summary.md",
-          "size_bytes": 2493
+          "size_bytes": 2571
         },
         {
           "path": "data/optimizer/regime_aware_optimizer_latest.json",
-          "size_bytes": 48247
+          "size_bytes": 39485
         },
         {
           "path": "data/optimizer/regime_aware_optimizer_summary.md",
-          "size_bytes": 4796
+          "size_bytes": 4864
         },
         {
           "path": "data/optimizer/risk_reduction_simulator_latest.json",
-          "size_bytes": 290374
+          "size_bytes": 290044
         },
         {
           "path": "data/optimizer/risk_reduction_simulator_summary.md",
-          "size_bytes": 2465
+          "size_bytes": 2478
         },
         {
           "path": "data/optimizer/riskfolio_dependency_status.json",
@@ -276,7 +468,7 @@
         },
         {
           "path": "data/optimizer/riskfolio_sandbox_latest.json",
-          "size_bytes": 29999
+          "size_bytes": 28766
         },
         {
           "path": "data/optimizer/riskfolio_sandbox_summary.md",
@@ -284,7 +476,7 @@
         },
         {
           "path": "data/optimizer/skfolio_sandbox_latest.json",
-          "size_bytes": 20756
+          "size_bytes": 34787
         },
         {
           "path": "data/optimizer/skfolio_sandbox_summary.md",
@@ -292,7 +484,7 @@
         },
         {
           "path": "data/optimizer/walk_forward_backtest_latest.json",
-          "size_bytes": 13436
+          "size_bytes": 2750909
         },
         {
           "path": "data/optimizer/walk_forward_backtest_summary.md",
@@ -326,11 +518,11 @@
         },
         {
           "path": "data/repo_architecture/dead_file_cleanup_plan_latest.json",
-          "size_bytes": 5849
+          "size_bytes": 5813
         },
         {
           "path": "data/repo_architecture/dead_file_cleanup_plan_summary.md",
-          "size_bytes": 3019
+          "size_bytes": 3033
         },
         {
           "path": "data/repo_architecture/frontend_build_status_latest.json",
@@ -350,11 +542,11 @@
         },
         {
           "path": "data/repo_architecture/repo_architecture_audit_latest.json",
-          "size_bytes": 18956
+          "size_bytes": 13024
         },
         {
           "path": "data/repo_architecture/repo_architecture_audit_summary.md",
-          "size_bytes": 2907
+          "size_bytes": 1638
         },
         {
           "path": "data/repo_architecture/ui_component_registry_latest.json",
@@ -366,11 +558,11 @@
         },
         {
           "path": "data/repo_architecture/validation_gate_latest.json",
-          "size_bytes": 8495
+          "size_bytes": 22372
         },
         {
           "path": "data/repo_architecture/validation_gate_summary.md",
-          "size_bytes": 403
+          "size_bytes": 405
         }
       ]
     },

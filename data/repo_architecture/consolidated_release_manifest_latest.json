@@ -1,6 +1,6 @@
 {
   "version": "v4.8",
-  "generated_at": "2026-06-07T13:45:56.789395+00:00",
+  "generated_at": "2026-12-13T14:01:04.479378+00:00",
   "status": "READY_FOR_REVIEW",
   "mode": "full_consolidated_release_manifest",
   "safe_mode": true,
@@ -10,7 +10,7 @@
     {
       "path": "index.html",
       "exists": true,
-      "bytes": 429403
+      "bytes": 1373850
     },
     {
       "path": "assets/css/tailwind-built.css",
@@ -20,12 +20,12 @@
     {
       "path": "assets/js/app.bundle.js",
       "exists": true,
-      "bytes": 210770
+      "bytes": 589727
     },
     {
       "path": "assets/js/quant-main-display.js",
       "exists": true,
-      "bytes": 16932
+      "bytes": 20280
     },
     {
       "path": "assets/js/terminal-ui-polish.js",
@@ -40,24 +40,24 @@
     {
       "path": "data/optimizer/decision_center_latest.json",
       "exists": true,
-      "bytes": 95149
+      "bytes": 95450
     },
     {
       "path": "data/optimizer/model_governance_dashboard_latest.json",
       "exists": true,
-      "bytes": 6521
+      "bytes": 6306
     },
     {
       "path": "data/repo_architecture/validation_gate_latest.json",
       "exists": true,
-      "bytes": 8495
+      "bytes": 22372
     }
   ],
   "source_of_truth": [
     {
       "path": "assets/js/src/app.bundle.source.js",
       "exists": true,
-      "bytes": 210770
+      "bytes": 589727
     },
     {
       "path": "scripts/build_frontend_bundle.py",
@@ -67,29 +67,29 @@
     {
       "path": "schemas/schema_registry.json",
       "exists": true,
-      "bytes": 5507
+      "bytes": 12968
     },
     {
       "path": "scripts/validate_repo_integrity.py",
       "exists": true,
-      "bytes": 16416
+      "bytes": 19259
     }
   ],
   "workflow_contract": [
     {
       "path": ".github/workflows/optimizer-lab.yml.yml",
       "exists": true,
-      "bytes": 10021
+      "bytes": 16252
     },
     {
       "path": ".github/workflows/validation-gate.yml.yml",
       "exists": true,
-      "bytes": 2492
+      "bytes": 3755
     },
     {
       "path": ".github/workflows/repo-architecture-audit.yml.yml",
       "exists": true,
-      "bytes": 3140
+      "bytes": 4365
     }
   ],
   "missing_required_for_release_review": [],
