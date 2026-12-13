@@ -60,6 +60,13 @@ class PlaceboTests(unittest.TestCase):
             self.assertTrue(all(c["holm_p"]>=c["nominal_p"] for c in h["candidate_results"]))
             self.assertTrue(all(c["within_horizon_maxT_p"]>=c["nominal_p"] for c in h["candidate_results"]))
             self.assertTrue(all(g["variants"]==12 for g in h["placebo_groups"]))
+    def test_no_label_access_in_transforms(self):
+        ds,x,y,ids=fixture()
+        real,rr,_,_=prepare(ds,x,ids)
+        a=transform(real,rr,ds,ids,"SYNTHETIC_NOISE",1)
+        y[-13]={}
+        b=transform(real,rr,ds,ids,"SYNTHETIC_NOISE",1)
+        self.assertEqual(array_hash(a),array_hash(b))
     def test_missing_outcomes_block_family(self):
         ds,x,y,_=fixture();y[-13]={}
         r=run(ds,x,y,training,10,source_identity="b"*64)

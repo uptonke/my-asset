@@ -237,10 +237,14 @@ def build(detail,panel_result):
     if panel_result.get("protocol")!="PURGED_EXPANDING_104" or tuple(SOURCE_FEATURES)!=FEATURES:
         return {"version":VERSION,**FLAGS,"inference_permission":False,"formal_confirmation":False,
                 "status":"BLOCKED","reason":"REQUIRES_EXTENDED_PANEL_AND_FIXED_FEATURES"}
-    _,dates,x,y,_=panel_inputs(detail["panel"],detail["cross_asset_summary"])
-    expected=dates[len(dates)-max(HORIZONS)-ORIGINS:len(dates)-max(HORIZONS)]
-    if [r["origin"] for r in panel_result["horizons"][0]["origins"]]!=expected:
+    try:
+        _,dates,x,y,_=panel_inputs(detail["panel"],detail["cross_asset_summary"])
+        expected=dates[len(dates)-max(HORIZONS)-ORIGINS:len(dates)-max(HORIZONS)]
+        if [r["origin"] for r in panel_result["horizons"][0]["origins"]]!=expected:
+            return {"version":VERSION,**FLAGS,"inference_permission":False,"formal_confirmation":False,
+                    "status":"BLOCKED","reason":"PANEL_ORIGIN_MISMATCH"}
+        return run(dates,x,y,training_rows,MIN_ENTITIES,
+                   source_identity=digest({"dates":dates,"features":x,"labels":y}))
+    except (ValueError,KeyError,TypeError,ArithmeticError,IndexError,np.linalg.LinAlgError):
         return {"version":VERSION,**FLAGS,"inference_permission":False,"formal_confirmation":False,
-                "status":"BLOCKED","reason":"PANEL_ORIGIN_MISMATCH"}
-    return run(dates,x,y,training_rows,MIN_ENTITIES,
-               source_identity=digest({"dates":dates,"features":x,"labels":y}))
+                "status":"BLOCKED","reason":"INVALID_SOURCE_OR_NUMERICAL_FAILURE"}
