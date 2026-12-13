@@ -1,9 +1,9 @@
 # v6.0 Alpha Validation Gate
 
-- Generated: `2026-12-13T11:37:59+00:00`
+- Generated: `2026-12-13T12:13:55+00:00`
 - Validation status: **watch_only_validation**
 - Gates: `6` pass / `1` watch / `0` fail
-- Further research rankings: `3`
+- Further research rankings: `2`
 - Trade signal enabled: `False`
 
 ## Gates

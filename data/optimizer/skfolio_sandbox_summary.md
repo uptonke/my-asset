@@ -8,7 +8,7 @@
 
 | Portfolio | Status | Ann Vol | VaR95 | ES95 | MDD | Turnover vs Current |
 |---|---:|---:|---:|---:|---:|---:|
-| current_weight | OK | 11.93% | 1.042% | 1.89% | -14.32% | 0.0% |
+| current_weight | OK | 11.93% | 1.041% | 1.89% | -14.32% | 0.0% |
 | inverse_vol_baseline | OK | 9.42% | 0.893% | 1.526% | -9.72% | 26.36% |
 | scipy_min_variance_fallback | OK | 4.64% | 0.359% | 0.707% | -2.99% | 79.62% |
 | skfolio_min_variance | OK | 4.64% | 0.357% | 0.707% | -2.99% | 79.75% |

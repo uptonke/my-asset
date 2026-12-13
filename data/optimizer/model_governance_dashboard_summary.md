@@ -1,6 +1,6 @@
 # Model Governance Dashboard v3.4
 
-Generated: `2026-12-13T11:37:50+00:00`
+Generated: `2026-12-13T12:13:43+00:00`
 
 ## Safety boundary
 

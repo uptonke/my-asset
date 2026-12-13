@@ -1,7 +1,7 @@
 {
   "version": "v2.4",
   "status": "OK",
-  "generated_at": "2026-12-13T11:37:33+00:00",
+  "generated_at": "2026-12-13T12:12:27+00:00",
   "mode": "human_approval_layer",
   "safe_mode": true,
   "safe_mode_note": "v2.4 Human Approval Layer 將 v2.3 約束感知草案轉成需要人工確認的審核票據；所有輸出都只是決策支援，不是交易指令，不自動下單，不寫入 Supabase，不修改正式持倉或正式權重。",
@@ -39,7 +39,7 @@
       "gate": "approved_candidate",
       "model_status": "constraint_pass_review_required",
       "constraint_status": "constraint_pass_candidate_review",
-      "turnover_vs_current_pct": 13.809,
+      "turnover_vs_current_pct": 13.805,
       "execution_permission": false,
       "not_trade_order": true,
       "requires_manual_approval": true,
@@ -71,57 +71,57 @@
       ],
       "constraint_flags": [],
       "raw_exposure": {
-        "cash_pct": 17.204,
-        "gold_pct": 4.373,
-        "crypto_pct": 9.034,
+        "cash_pct": 17.201,
+        "gold_pct": 4.374,
+        "crypto_pct": 9.032,
         "taiwan_pct": 11.475,
-        "other_pct": 57.914,
-        "max_single_weight_pct": 17.204,
+        "other_pct": 57.918,
+        "max_single_weight_pct": 17.201,
         "max_single_ticker": "BOXX"
       },
       "constraint_aware_exposure": {
-        "cash_pct": 17.204,
+        "cash_pct": 17.201,
         "gold_pct": 5.0,
-        "crypto_pct": 9.034,
+        "crypto_pct": 9.032,
         "taiwan_pct": 11.475,
-        "other_pct": 57.287,
-        "max_single_weight_pct": 17.204,
+        "other_pct": 57.292,
+        "max_single_weight_pct": 17.201,
         "max_single_ticker": "BOXX"
       },
       "top_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.041,
-          "constraint_aware_weight_pct": 17.204,
-          "delta_pct": 6.162,
+          "current_weight_pct": 11.042,
+          "constraint_aware_weight_pct": 17.201,
+          "delta_pct": 6.159,
           "direction": "UP"
         },
         {
           "ticker": "QQQ",
-          "current_weight_pct": 12.691,
-          "constraint_aware_weight_pct": 9.515,
+          "current_weight_pct": 12.692,
+          "constraint_aware_weight_pct": 9.516,
           "delta_pct": -3.176,
           "direction": "DOWN"
         },
         {
           "ticker": "BTC-USD",
-          "current_weight_pct": 8.381,
-          "constraint_aware_weight_pct": 5.662,
-          "delta_pct": -2.719,
+          "current_weight_pct": 8.387,
+          "constraint_aware_weight_pct": 5.665,
+          "delta_pct": -2.722,
           "direction": "DOWN"
         },
         {
           "ticker": "00981A",
-          "current_weight_pct": 8.021,
+          "current_weight_pct": 8.022,
           "constraint_aware_weight_pct": 5.537,
-          "delta_pct": -2.484,
+          "delta_pct": -2.485,
           "direction": "DOWN"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.847,
-          "constraint_aware_weight_pct": 10.495,
-          "delta_pct": -2.352,
+          "current_weight_pct": 12.848,
+          "constraint_aware_weight_pct": 10.497,
+          "delta_pct": -2.351,
           "direction": "DOWN"
         },
         {
@@ -140,8 +140,8 @@
         },
         {
           "ticker": "VEA",
-          "current_weight_pct": 4.351,
-          "constraint_aware_weight_pct": 6.08,
+          "current_weight_pct": 4.352,
+          "constraint_aware_weight_pct": 6.081,
           "delta_pct": 1.729,
           "direction": "UP"
         }
@@ -150,25 +150,25 @@
         {
           "action": "trim",
           "ticker": "VOO",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct_source_funding"
         },
         {
           "action": "add",
           "ticker": "BOXX",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct_source_funding"
         },
         {
           "action": "add",
           "ticker": "GLDM",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct"
         },
         {
           "action": "fund",
           "ticker": "BOXX",
-          "amount_pct": -0.627,
+          "amount_pct": -0.626,
           "reason": "soft_gold_target_pct"
         }
       ],
@@ -189,7 +189,7 @@
       "gate": "approved_candidate",
       "model_status": "pending_review",
       "constraint_status": "turnover_too_high_review_only",
-      "turnover_vs_current_pct": 16.528,
+      "turnover_vs_current_pct": 16.524,
       "execution_permission": false,
       "not_trade_order": true,
       "requires_manual_approval": true,
@@ -220,50 +220,50 @@
       ],
       "constraint_flags": [],
       "raw_exposure": {
-        "cash_pct": 22.71,
-        "gold_pct": 4.373,
-        "crypto_pct": 8.966,
-        "taiwan_pct": 13.088,
-        "other_pct": 50.863,
-        "max_single_weight_pct": 22.71,
+        "cash_pct": 22.706,
+        "gold_pct": 4.374,
+        "crypto_pct": 8.964,
+        "taiwan_pct": 13.089,
+        "other_pct": 50.867,
+        "max_single_weight_pct": 22.706,
         "max_single_ticker": "BOXX"
       },
       "constraint_aware_exposure": {
-        "cash_pct": 22.71,
+        "cash_pct": 22.706,
         "gold_pct": 5.0,
-        "crypto_pct": 8.966,
-        "taiwan_pct": 13.088,
-        "other_pct": 50.236,
-        "max_single_weight_pct": 22.71,
+        "crypto_pct": 8.964,
+        "taiwan_pct": 13.089,
+        "other_pct": 50.241,
+        "max_single_weight_pct": 22.706,
         "max_single_ticker": "BOXX"
       },
       "top_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.041,
-          "constraint_aware_weight_pct": 22.71,
-          "delta_pct": 11.668,
+          "current_weight_pct": 11.042,
+          "constraint_aware_weight_pct": 22.706,
+          "delta_pct": 11.664,
           "direction": "UP"
         },
         {
           "ticker": "QQQ",
-          "current_weight_pct": 12.691,
-          "constraint_aware_weight_pct": 8.691,
+          "current_weight_pct": 12.692,
+          "constraint_aware_weight_pct": 8.692,
           "delta_pct": -4.0,
           "direction": "DOWN"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.847,
-          "constraint_aware_weight_pct": 9.227,
+          "current_weight_pct": 12.848,
+          "constraint_aware_weight_pct": 9.228,
           "delta_pct": -3.62,
           "direction": "DOWN"
         },
         {
           "ticker": "BTC-USD",
-          "current_weight_pct": 8.381,
-          "constraint_aware_weight_pct": 5.639,
-          "delta_pct": -2.742,
+          "current_weight_pct": 8.387,
+          "constraint_aware_weight_pct": 5.642,
+          "delta_pct": -2.745,
           "direction": "DOWN"
         },
         {
@@ -275,8 +275,8 @@
         },
         {
           "ticker": "00981A",
-          "current_weight_pct": 8.021,
-          "constraint_aware_weight_pct": 5.875,
+          "current_weight_pct": 8.022,
+          "constraint_aware_weight_pct": 5.876,
           "delta_pct": -2.146,
           "direction": "DOWN"
         },
@@ -289,9 +289,9 @@
         },
         {
           "ticker": "ETH-USD",
-          "current_weight_pct": 4.702,
-          "constraint_aware_weight_pct": 3.327,
-          "delta_pct": -1.375,
+          "current_weight_pct": 4.693,
+          "constraint_aware_weight_pct": 3.322,
+          "delta_pct": -1.371,
           "direction": "DOWN"
         }
       ],
@@ -299,25 +299,25 @@
         {
           "action": "trim",
           "ticker": "USMV",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct_source_funding"
         },
         {
           "action": "add",
           "ticker": "BOXX",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct_source_funding"
         },
         {
           "action": "add",
           "ticker": "GLDM",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct"
         },
         {
           "action": "fund",
           "ticker": "BOXX",
-          "amount_pct": -0.627,
+          "amount_pct": -0.626,
           "reason": "soft_gold_target_pct"
         }
       ],
@@ -338,7 +338,7 @@
       "gate": "watch_review_only",
       "model_status": "pending_review",
       "constraint_status": "turnover_too_high_review_only",
-      "turnover_vs_current_pct": 11.403,
+      "turnover_vs_current_pct": 11.4,
       "execution_permission": false,
       "not_trade_order": true,
       "requires_manual_approval": true,
@@ -370,56 +370,56 @@
       ],
       "constraint_flags": [],
       "raw_exposure": {
-        "cash_pct": 20.046,
-        "gold_pct": 4.373,
-        "crypto_pct": 10.204,
-        "taiwan_pct": 11.088,
-        "other_pct": 54.289,
-        "max_single_weight_pct": 20.046,
+        "cash_pct": 20.044,
+        "gold_pct": 4.374,
+        "crypto_pct": 10.202,
+        "taiwan_pct": 11.089,
+        "other_pct": 54.291,
+        "max_single_weight_pct": 20.044,
         "max_single_ticker": "BOXX"
       },
       "constraint_aware_exposure": {
-        "cash_pct": 20.046,
+        "cash_pct": 20.044,
         "gold_pct": 5.0,
-        "crypto_pct": 10.204,
-        "taiwan_pct": 11.088,
-        "other_pct": 53.662,
-        "max_single_weight_pct": 20.046,
+        "crypto_pct": 10.202,
+        "taiwan_pct": 11.089,
+        "other_pct": 53.665,
+        "max_single_weight_pct": 20.044,
         "max_single_ticker": "BOXX"
       },
       "top_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.041,
-          "constraint_aware_weight_pct": 20.046,
-          "delta_pct": 9.004,
+          "current_weight_pct": 11.042,
+          "constraint_aware_weight_pct": 20.044,
+          "delta_pct": 9.002,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.847,
-          "constraint_aware_weight_pct": 10.419,
+          "current_weight_pct": 12.848,
+          "constraint_aware_weight_pct": 10.42,
           "delta_pct": -2.428,
           "direction": "DOWN"
         },
         {
           "ticker": "QQQ",
-          "current_weight_pct": 12.691,
-          "constraint_aware_weight_pct": 10.691,
+          "current_weight_pct": 12.692,
+          "constraint_aware_weight_pct": 10.692,
           "delta_pct": -2.0,
           "direction": "DOWN"
         },
         {
           "ticker": "BTC-USD",
-          "current_weight_pct": 8.381,
-          "constraint_aware_weight_pct": 6.55,
-          "delta_pct": -1.831,
+          "current_weight_pct": 8.387,
+          "constraint_aware_weight_pct": 6.555,
+          "delta_pct": -1.832,
           "direction": "DOWN"
         },
         {
           "ticker": "00981A",
-          "current_weight_pct": 8.021,
-          "constraint_aware_weight_pct": 6.451,
+          "current_weight_pct": 8.022,
+          "constraint_aware_weight_pct": 6.452,
           "delta_pct": -1.57,
           "direction": "DOWN"
         },
@@ -432,16 +432,16 @@
         },
         {
           "ticker": "USMV",
-          "current_weight_pct": 9.263,
+          "current_weight_pct": 9.264,
           "constraint_aware_weight_pct": 10.498,
-          "delta_pct": 1.235,
+          "delta_pct": 1.234,
           "direction": "UP"
         },
         {
           "ticker": "ETH-USD",
-          "current_weight_pct": 4.702,
-          "constraint_aware_weight_pct": 3.654,
-          "delta_pct": -1.048,
+          "current_weight_pct": 4.693,
+          "constraint_aware_weight_pct": 3.647,
+          "delta_pct": -1.046,
           "direction": "DOWN"
         }
       ],
@@ -449,25 +449,25 @@
         {
           "action": "trim",
           "ticker": "VOO",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct_source_funding"
         },
         {
           "action": "add",
           "ticker": "BOXX",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct_source_funding"
         },
         {
           "action": "add",
           "ticker": "GLDM",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct"
         },
         {
           "action": "fund",
           "ticker": "BOXX",
-          "amount_pct": -0.627,
+          "amount_pct": -0.626,
           "reason": "soft_gold_target_pct"
         }
       ],
@@ -488,7 +488,7 @@
       "gate": null,
       "model_status": "pending_review",
       "constraint_status": "turnover_too_high_review_only",
-      "turnover_vs_current_pct": 9.008,
+      "turnover_vs_current_pct": 9.013,
       "execution_permission": false,
       "not_trade_order": true,
       "requires_manual_approval": true,
@@ -521,41 +521,41 @@
       "constraint_flags": [],
       "raw_exposure": null,
       "constraint_aware_exposure": {
-        "cash_pct": 19.422,
+        "cash_pct": 19.429,
         "gold_pct": 5.0,
-        "crypto_pct": 4.702,
-        "taiwan_pct": 13.126,
-        "other_pct": 57.749,
-        "max_single_weight_pct": 19.422,
+        "crypto_pct": 4.693,
+        "taiwan_pct": 13.127,
+        "other_pct": 57.752,
+        "max_single_weight_pct": 19.429,
         "max_single_ticker": "BOXX"
       },
       "top_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.041,
-          "constraint_aware_weight_pct": 19.422,
-          "delta_pct": 8.381,
+          "current_weight_pct": 11.042,
+          "constraint_aware_weight_pct": 19.429,
+          "delta_pct": 8.387,
           "direction": "UP"
         },
         {
           "ticker": "BTC-USD",
-          "current_weight_pct": 8.381,
+          "current_weight_pct": 8.387,
           "constraint_aware_weight_pct": 0.0,
-          "delta_pct": -8.381,
+          "delta_pct": -8.387,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.373,
+          "current_weight_pct": 4.374,
           "constraint_aware_weight_pct": 5.0,
-          "delta_pct": 0.627,
+          "delta_pct": 0.626,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.847,
-          "constraint_aware_weight_pct": 12.22,
-          "delta_pct": -0.627,
+          "current_weight_pct": 12.848,
+          "constraint_aware_weight_pct": 12.222,
+          "delta_pct": -0.626,
           "direction": "DOWN"
         }
       ],
@@ -563,25 +563,25 @@
         {
           "action": "trim",
           "ticker": "VOO",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct_source_funding"
         },
         {
           "action": "add",
           "ticker": "BOXX",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct_source_funding"
         },
         {
           "action": "add",
           "ticker": "GLDM",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct"
         },
         {
           "action": "fund",
           "ticker": "BOXX",
-          "amount_pct": -0.627,
+          "amount_pct": -0.626,
           "reason": "soft_gold_target_pct"
         }
       ],
@@ -635,41 +635,41 @@
       "constraint_flags": [],
       "raw_exposure": null,
       "constraint_aware_exposure": {
-        "cash_pct": 23.732,
+        "cash_pct": 23.734,
         "gold_pct": 5.0,
-        "crypto_pct": 13.083,
-        "taiwan_pct": 13.126,
-        "other_pct": 45.058,
-        "max_single_weight_pct": 23.732,
+        "crypto_pct": 13.08,
+        "taiwan_pct": 13.127,
+        "other_pct": 45.06,
+        "max_single_weight_pct": 23.734,
         "max_single_ticker": "BOXX"
       },
       "top_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.041,
-          "constraint_aware_weight_pct": 23.732,
-          "delta_pct": 12.691,
+          "current_weight_pct": 11.042,
+          "constraint_aware_weight_pct": 23.734,
+          "delta_pct": 12.692,
           "direction": "UP"
         },
         {
           "ticker": "QQQ",
-          "current_weight_pct": 12.691,
+          "current_weight_pct": 12.692,
           "constraint_aware_weight_pct": 0.0,
-          "delta_pct": -12.691,
+          "delta_pct": -12.692,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.373,
+          "current_weight_pct": 4.374,
           "constraint_aware_weight_pct": 5.0,
-          "delta_pct": 0.627,
+          "delta_pct": 0.626,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.847,
-          "constraint_aware_weight_pct": 12.22,
-          "delta_pct": -0.627,
+          "current_weight_pct": 12.848,
+          "constraint_aware_weight_pct": 12.222,
+          "delta_pct": -0.626,
           "direction": "DOWN"
         }
       ],
@@ -677,25 +677,25 @@
         {
           "action": "trim",
           "ticker": "VOO",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct_source_funding"
         },
         {
           "action": "add",
           "ticker": "BOXX",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct_source_funding"
         },
         {
           "action": "add",
           "ticker": "GLDM",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct"
         },
         {
           "action": "fund",
           "ticker": "BOXX",
-          "amount_pct": -0.627,
+          "amount_pct": -0.626,
           "reason": "soft_gold_target_pct"
         }
       ],
@@ -716,7 +716,7 @@
       "gate": null,
       "model_status": "constraint_pass_review_required",
       "constraint_status": "constraint_pass_watch_only",
-      "turnover_vs_current_pct": 5.329,
+      "turnover_vs_current_pct": 5.319,
       "execution_permission": false,
       "not_trade_order": true,
       "requires_manual_approval": true,
@@ -749,41 +749,41 @@
       "constraint_flags": [],
       "raw_exposure": null,
       "constraint_aware_exposure": {
-        "cash_pct": 15.743,
+        "cash_pct": 15.735,
         "gold_pct": 5.0,
-        "crypto_pct": 8.381,
-        "taiwan_pct": 13.126,
-        "other_pct": 57.749,
-        "max_single_weight_pct": 15.743,
+        "crypto_pct": 8.387,
+        "taiwan_pct": 13.127,
+        "other_pct": 57.752,
+        "max_single_weight_pct": 15.735,
         "max_single_ticker": "BOXX"
       },
       "top_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.041,
-          "constraint_aware_weight_pct": 15.743,
-          "delta_pct": 4.702,
+          "current_weight_pct": 11.042,
+          "constraint_aware_weight_pct": 15.735,
+          "delta_pct": 4.693,
           "direction": "UP"
         },
         {
           "ticker": "ETH-USD",
-          "current_weight_pct": 4.702,
+          "current_weight_pct": 4.693,
           "constraint_aware_weight_pct": 0.0,
-          "delta_pct": -4.702,
+          "delta_pct": -4.693,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.373,
+          "current_weight_pct": 4.374,
           "constraint_aware_weight_pct": 5.0,
-          "delta_pct": 0.627,
+          "delta_pct": 0.626,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.847,
-          "constraint_aware_weight_pct": 12.22,
-          "delta_pct": -0.627,
+          "current_weight_pct": 12.848,
+          "constraint_aware_weight_pct": 12.222,
+          "delta_pct": -0.626,
           "direction": "DOWN"
         }
       ],
@@ -791,25 +791,25 @@
         {
           "action": "trim",
           "ticker": "VOO",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct_source_funding"
         },
         {
           "action": "add",
           "ticker": "BOXX",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct_source_funding"
         },
         {
           "action": "add",
           "ticker": "GLDM",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct"
         },
         {
           "action": "fund",
           "ticker": "BOXX",
-          "amount_pct": -0.627,
+          "amount_pct": -0.626,
           "reason": "soft_gold_target_pct"
         }
       ],
@@ -830,7 +830,7 @@
       "gate": null,
       "model_status": "constraint_pass_review_required",
       "constraint_status": "constraint_pass_watch_only",
-      "turnover_vs_current_pct": 4.818,
+      "turnover_vs_current_pct": 4.819,
       "execution_permission": false,
       "not_trade_order": true,
       "requires_manual_approval": true,
@@ -863,41 +863,41 @@
       "constraint_flags": [],
       "raw_exposure": null,
       "constraint_aware_exposure": {
-        "cash_pct": 15.232,
+        "cash_pct": 15.235,
         "gold_pct": 5.0,
-        "crypto_pct": 8.892,
-        "taiwan_pct": 13.126,
-        "other_pct": 57.749,
-        "max_single_weight_pct": 15.232,
+        "crypto_pct": 8.887,
+        "taiwan_pct": 13.127,
+        "other_pct": 57.752,
+        "max_single_weight_pct": 15.235,
         "max_single_ticker": "BOXX"
       },
       "top_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.041,
-          "constraint_aware_weight_pct": 15.232,
-          "delta_pct": 4.191,
+          "current_weight_pct": 11.042,
+          "constraint_aware_weight_pct": 15.235,
+          "delta_pct": 4.193,
           "direction": "UP"
         },
         {
           "ticker": "BTC-USD",
-          "current_weight_pct": 8.381,
-          "constraint_aware_weight_pct": 4.19,
-          "delta_pct": -4.191,
+          "current_weight_pct": 8.387,
+          "constraint_aware_weight_pct": 4.194,
+          "delta_pct": -4.193,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.373,
+          "current_weight_pct": 4.374,
           "constraint_aware_weight_pct": 5.0,
-          "delta_pct": 0.627,
+          "delta_pct": 0.626,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.847,
-          "constraint_aware_weight_pct": 12.22,
-          "delta_pct": -0.627,
+          "current_weight_pct": 12.848,
+          "constraint_aware_weight_pct": 12.222,
+          "delta_pct": -0.626,
           "direction": "DOWN"
         }
       ],
@@ -905,25 +905,25 @@
         {
           "action": "trim",
           "ticker": "VOO",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct_source_funding"
         },
         {
           "action": "add",
           "ticker": "BOXX",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct_source_funding"
         },
         {
           "action": "add",
           "ticker": "GLDM",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct"
         },
         {
           "action": "fund",
           "ticker": "BOXX",
-          "amount_pct": -0.627,
+          "amount_pct": -0.626,
           "reason": "soft_gold_target_pct"
         }
       ],
@@ -977,41 +977,41 @@
       "constraint_flags": [],
       "raw_exposure": null,
       "constraint_aware_exposure": {
-        "cash_pct": 19.062,
+        "cash_pct": 19.064,
         "gold_pct": 5.0,
-        "crypto_pct": 13.083,
+        "crypto_pct": 13.08,
         "taiwan_pct": 5.105,
-        "other_pct": 57.749,
-        "max_single_weight_pct": 19.062,
+        "other_pct": 57.752,
+        "max_single_weight_pct": 19.064,
         "max_single_ticker": "BOXX"
       },
       "top_adjustments": [
         {
           "ticker": "00981A",
-          "current_weight_pct": 8.021,
+          "current_weight_pct": 8.022,
           "constraint_aware_weight_pct": 0.0,
-          "delta_pct": -8.021,
+          "delta_pct": -8.022,
           "direction": "DOWN"
         },
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.041,
-          "constraint_aware_weight_pct": 19.062,
-          "delta_pct": 8.021,
+          "current_weight_pct": 11.042,
+          "constraint_aware_weight_pct": 19.064,
+          "delta_pct": 8.022,
           "direction": "UP"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.373,
+          "current_weight_pct": 4.374,
           "constraint_aware_weight_pct": 5.0,
-          "delta_pct": 0.627,
+          "delta_pct": 0.626,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.847,
-          "constraint_aware_weight_pct": 12.22,
-          "delta_pct": -0.627,
+          "current_weight_pct": 12.848,
+          "constraint_aware_weight_pct": 12.222,
+          "delta_pct": -0.626,
           "direction": "DOWN"
         }
       ],
@@ -1019,25 +1019,25 @@
         {
           "action": "trim",
           "ticker": "VOO",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct_source_funding"
         },
         {
           "action": "add",
           "ticker": "BOXX",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct_source_funding"
         },
         {
           "action": "add",
           "ticker": "GLDM",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct"
         },
         {
           "action": "fund",
           "ticker": "BOXX",
-          "amount_pct": -0.627,
+          "amount_pct": -0.626,
           "reason": "soft_gold_target_pct"
         }
       ],
@@ -1058,7 +1058,7 @@
       "gate": null,
       "model_status": "constraint_pass_review_required",
       "constraint_status": "constraint_pass_watch_only",
-      "turnover_vs_current_pct": 6.973,
+      "turnover_vs_current_pct": 6.972,
       "execution_permission": false,
       "not_trade_order": true,
       "requires_manual_approval": true,
@@ -1091,41 +1091,41 @@
       "constraint_flags": [],
       "raw_exposure": null,
       "constraint_aware_exposure": {
-        "cash_pct": 17.387,
+        "cash_pct": 17.388,
         "gold_pct": 5.0,
-        "crypto_pct": 13.083,
-        "taiwan_pct": 13.126,
-        "other_pct": 51.403,
-        "max_single_weight_pct": 17.387,
+        "crypto_pct": 13.08,
+        "taiwan_pct": 13.127,
+        "other_pct": 51.406,
+        "max_single_weight_pct": 17.388,
         "max_single_ticker": "BOXX"
       },
       "top_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.041,
-          "constraint_aware_weight_pct": 17.387,
+          "current_weight_pct": 11.042,
+          "constraint_aware_weight_pct": 17.388,
           "delta_pct": 6.346,
           "direction": "UP"
         },
         {
           "ticker": "QQQ",
-          "current_weight_pct": 12.691,
-          "constraint_aware_weight_pct": 6.345,
+          "current_weight_pct": 12.692,
+          "constraint_aware_weight_pct": 6.346,
           "delta_pct": -6.346,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.373,
+          "current_weight_pct": 4.374,
           "constraint_aware_weight_pct": 5.0,
-          "delta_pct": 0.627,
+          "delta_pct": 0.626,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.847,
-          "constraint_aware_weight_pct": 12.22,
-          "delta_pct": -0.627,
+          "current_weight_pct": 12.848,
+          "constraint_aware_weight_pct": 12.222,
+          "delta_pct": -0.626,
           "direction": "DOWN"
         }
       ],
@@ -1133,25 +1133,25 @@
         {
           "action": "trim",
           "ticker": "VOO",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct_source_funding"
         },
         {
           "action": "add",
           "ticker": "BOXX",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct_source_funding"
         },
         {
           "action": "add",
           "ticker": "GLDM",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct"
         },
         {
           "action": "fund",
           "ticker": "BOXX",
-          "amount_pct": -0.627,
+          "amount_pct": -0.626,
           "reason": "soft_gold_target_pct"
         }
       ],
@@ -1172,7 +1172,7 @@
       "gate": null,
       "model_status": "constraint_pass_review_required",
       "constraint_status": "constraint_pass_watch_only",
-      "turnover_vs_current_pct": 2.978,
+      "turnover_vs_current_pct": 2.972,
       "execution_permission": false,
       "not_trade_order": true,
       "requires_manual_approval": true,
@@ -1205,41 +1205,41 @@
       "constraint_flags": [],
       "raw_exposure": null,
       "constraint_aware_exposure": {
-        "cash_pct": 13.392,
+        "cash_pct": 13.388,
         "gold_pct": 5.0,
-        "crypto_pct": 10.732,
-        "taiwan_pct": 13.126,
-        "other_pct": 57.749,
-        "max_single_weight_pct": 13.392,
+        "crypto_pct": 10.734,
+        "taiwan_pct": 13.127,
+        "other_pct": 57.752,
+        "max_single_weight_pct": 13.388,
         "max_single_ticker": "BOXX"
       },
       "top_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.041,
-          "constraint_aware_weight_pct": 13.392,
-          "delta_pct": 2.351,
+          "current_weight_pct": 11.042,
+          "constraint_aware_weight_pct": 13.388,
+          "delta_pct": 2.346,
           "direction": "UP"
         },
         {
           "ticker": "ETH-USD",
-          "current_weight_pct": 4.702,
-          "constraint_aware_weight_pct": 2.351,
-          "delta_pct": -2.351,
+          "current_weight_pct": 4.693,
+          "constraint_aware_weight_pct": 2.347,
+          "delta_pct": -2.346,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.373,
+          "current_weight_pct": 4.374,
           "constraint_aware_weight_pct": 5.0,
-          "delta_pct": 0.627,
+          "delta_pct": 0.626,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.847,
-          "constraint_aware_weight_pct": 12.22,
-          "delta_pct": -0.627,
+          "current_weight_pct": 12.848,
+          "constraint_aware_weight_pct": 12.222,
+          "delta_pct": -0.626,
           "direction": "DOWN"
         }
       ],
@@ -1247,25 +1247,25 @@
         {
           "action": "trim",
           "ticker": "VOO",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct_source_funding"
         },
         {
           "action": "add",
           "ticker": "BOXX",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct_source_funding"
         },
         {
           "action": "add",
           "ticker": "GLDM",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct"
         },
         {
           "action": "fund",
           "ticker": "BOXX",
-          "amount_pct": -0.627,
+          "amount_pct": -0.626,
           "reason": "soft_gold_target_pct"
         }
       ],
@@ -1286,7 +1286,7 @@
       "gate": null,
       "model_status": "constraint_pass_review_required",
       "constraint_status": "constraint_pass_watch_only",
-      "turnover_vs_current_pct": 2.722,
+      "turnover_vs_current_pct": 2.723,
       "execution_permission": false,
       "not_trade_order": true,
       "requires_manual_approval": true,
@@ -1319,41 +1319,41 @@
       "constraint_flags": [],
       "raw_exposure": null,
       "constraint_aware_exposure": {
-        "cash_pct": 13.136,
+        "cash_pct": 13.139,
         "gold_pct": 5.0,
-        "crypto_pct": 10.988,
-        "taiwan_pct": 13.126,
-        "other_pct": 57.749,
-        "max_single_weight_pct": 13.136,
+        "crypto_pct": 10.983,
+        "taiwan_pct": 13.127,
+        "other_pct": 57.752,
+        "max_single_weight_pct": 13.139,
         "max_single_ticker": "BOXX"
       },
       "top_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.041,
-          "constraint_aware_weight_pct": 13.136,
-          "delta_pct": 2.095,
+          "current_weight_pct": 11.042,
+          "constraint_aware_weight_pct": 13.139,
+          "delta_pct": 2.097,
           "direction": "UP"
         },
         {
           "ticker": "BTC-USD",
-          "current_weight_pct": 8.381,
-          "constraint_aware_weight_pct": 6.286,
-          "delta_pct": -2.095,
+          "current_weight_pct": 8.387,
+          "constraint_aware_weight_pct": 6.29,
+          "delta_pct": -2.097,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.373,
+          "current_weight_pct": 4.374,
           "constraint_aware_weight_pct": 5.0,
-          "delta_pct": 0.627,
+          "delta_pct": 0.626,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.847,
-          "constraint_aware_weight_pct": 12.22,
-          "delta_pct": -0.627,
+          "current_weight_pct": 12.848,
+          "constraint_aware_weight_pct": 12.222,
+          "delta_pct": -0.626,
           "direction": "DOWN"
         }
       ],
@@ -1361,25 +1361,25 @@
         {
           "action": "trim",
           "ticker": "VOO",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct_source_funding"
         },
         {
           "action": "add",
           "ticker": "BOXX",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct_source_funding"
         },
         {
           "action": "add",
           "ticker": "GLDM",
-          "amount_pct": 0.627,
+          "amount_pct": 0.626,
           "reason": "soft_gold_target_pct"
         },
         {
           "action": "fund",
           "ticker": "BOXX",
-          "amount_pct": -0.627,
+          "amount_pct": -0.626,
           "reason": "soft_gold_target_pct"
         }
       ],

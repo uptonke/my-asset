@@ -1,22 +1,22 @@
 # v5.2 Rebalance Candidate Ranking
 
 - Status: **OK**
-- Generated at: `2026-12-13T11:37:59+00:00`
+- Generated at: `2026-12-13T12:13:55+00:00`
 - Candidate count: `11`
-- Further research count: `3`
-- Observe-only count: `8`
+- Further research count: `2`
+- Observe-only count: `9`
 - Excluded count: `0`
 
 ## Status counts
-- `further_research`: `3`
-- `observe_only`: `8`
+- `further_research`: `2`
+- `observe_only`: `9`
 
 ## Top ranked candidates
-- Rank 1: `v5_2_v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX` — `further_research` — score `1.259`
-- Rank 2: `v5_2_v2_3_from_v2_2_trim_BTC_USD_100pct_to_BOXX` — `further_research` — score `1.204`
-- Rank 3: `v5_2_v2_3_from_v2_2_trim_ETH_USD_50pct_to_BOXX` — `further_research` — score `1.0`
+- Rank 1: `v5_2_v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX` — `further_research` — score `1.26`
+- Rank 2: `v5_2_v2_3_from_v2_2_trim_BTC_USD_100pct_to_BOXX` — `further_research` — score `1.205`
+- Rank 3: `v5_2_v2_3_from_v2_2_trim_ETH_USD_50pct_to_BOXX` — `observe_only` — score `0.999`
 - Rank 4: `v5_2_v2_3_from_v2_2_trim_BTC_USD_25pct_to_BOXX` — `observe_only` — score `0.983`
-- Rank 5: `v5_2_v2_3_from_v2_2_trim_ETH_USD_100pct_to_BOXX` — `observe_only` — score `0.944`
+- Rank 5: `v5_2_v2_3_from_v2_2_trim_ETH_USD_100pct_to_BOXX` — `observe_only` — score `0.943`
 - Rank 6: `v5_2_v2_3_from_v2_2_trim_QQQ_50pct_to_BOXX` — `observe_only` — score `0.827`
 - Rank 7: `v5_2_v2_3_from_v2_2_trim_00981A_100pct_to_BOXX` — `observe_only` — score `0.594`
 - Rank 8: `v5_2_v2_3_v2_1_riskfolio_hrp_mv` — `observe_only` — score `0.407`

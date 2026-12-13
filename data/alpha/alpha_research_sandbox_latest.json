@@ -1,7 +1,7 @@
 {
   "version": "v5.1",
   "status": "OK",
-  "generated_at": "2026-12-13T11:37:59+00:00",
+  "generated_at": "2026-12-13T12:13:54+00:00",
   "mode": "alpha_research_sandbox",
   "safe_mode": true,
   "safe_mode_note": "v5.1 Alpha Research Sandbox 只建立研究用 alpha proxy ranking；不輸出買賣訊號、不做最大夏普、不自動調倉、不寫 Supabase。",
@@ -49,7 +49,7 @@
     {
       "ticker": "BOXX",
       "bucket": "cash",
-      "current_weight_pct": 11.042,
+      "current_weight_pct": 11.044,
       "feature_status": "price_return_features_available",
       "alpha_research_score": 0.473,
       "alpha_research_band": "neutral_research_prior",
@@ -77,7 +77,7 @@
     {
       "ticker": "USMV",
       "bucket": "us_equity",
-      "current_weight_pct": 9.264,
+      "current_weight_pct": 9.265,
       "feature_status": "price_return_features_available",
       "alpha_research_score": -0.138,
       "alpha_research_band": "neutral_research_prior",
@@ -161,7 +161,7 @@
     {
       "ticker": "VOO",
       "bucket": "us_equity",
-      "current_weight_pct": 12.848,
+      "current_weight_pct": 12.85,
       "feature_status": "price_return_features_available",
       "alpha_research_score": -0.761,
       "alpha_research_band": "neutral_research_prior",
@@ -189,7 +189,7 @@
     {
       "ticker": "AVUV",
       "bucket": "us_equity",
-      "current_weight_pct": 11.119,
+      "current_weight_pct": 11.12,
       "feature_status": "price_return_features_available",
       "alpha_research_score": -1.027,
       "alpha_research_band": "neutral_research_prior",
@@ -217,7 +217,7 @@
     {
       "ticker": "QQQ",
       "bucket": "us_tech",
-      "current_weight_pct": 12.693,
+      "current_weight_pct": 12.694,
       "feature_status": "price_return_features_available",
       "alpha_research_score": -1.271,
       "alpha_research_band": "negative_research_prior",
@@ -361,7 +361,7 @@
     {
       "ticker": "00981A",
       "bucket": "taiwan_tech",
-      "current_weight_pct": 8.022,
+      "current_weight_pct": 8.023,
       "feature_status": "price_return_features_available",
       "alpha_research_score": -3.021,
       "alpha_research_band": "negative_research_prior",
@@ -421,17 +421,17 @@
     {
       "ticker": "ETH-USD",
       "bucket": "crypto",
-      "current_weight_pct": 4.699,
+      "current_weight_pct": 4.688,
       "feature_status": "price_return_features_available",
-      "alpha_research_score": -3.35,
+      "alpha_research_score": -3.352,
       "alpha_research_band": "negative_research_prior",
       "research_disposition": "observe_only_risk_penalty",
       "confidence": 0.9,
       "score_components": {
         "feature_composite_score": -5.0,
-        "momentum_score": -1.56,
+        "momentum_score": -1.572,
         "trend_score": -2.0,
-        "volatility_penalty": -1.193,
+        "volatility_penalty": -1.192,
         "drawdown_penalty": -2.0,
         "bucket_prior_score": -1.98,
         "regime_adjustment_score": -0.9
@@ -450,7 +450,7 @@
     {
       "ticker": "BTC-USD",
       "bucket": "crypto",
-      "current_weight_pct": 8.376,
+      "current_weight_pct": 8.378,
       "feature_status": "price_return_features_available",
       "alpha_research_score": -3.412,
       "alpha_research_band": "negative_research_prior",

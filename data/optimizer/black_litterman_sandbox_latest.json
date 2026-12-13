@@ -1,8 +1,8 @@
 {
   "version": "v3.1",
-  "snapshot_id": "e67af925d85c9c064d295a9ae9a99159fb266ba9df57c498eed5b38fafe65cee",
+  "snapshot_id": "d835ee2953e0752b86bf9c5f664c2448da85c2601e587c7f44939fd3d1b4ac96",
   "status": "OK",
-  "generated_at": "2026-12-13T11:37:33+00:00",
+  "generated_at": "2026-12-13T12:12:27+00:00",
   "mode": "bayesian_black_litterman_sandbox",
   "safe_mode": true,
   "safe_mode_note": "v3.1 Bayesian / Black-Litterman Sandbox 使用 rules-based view engine，避免主觀 views 任意輸入；此版本是 posterior tilt proxy，不是正式 Black-Litterman 交易模型，不產生 BUY / SELL 指令，不自動交易，不寫入 Supabase，不修改正式持倉或正式權重。",
@@ -82,82 +82,82 @@
       "view_count": 4,
       "turnover_vs_prior_pct": 1.874,
       "prior_exposure": {
-        "cash": 11.041,
-        "gold": 4.373,
-        "crypto": 13.083,
-        "taiwan_tech": 13.126,
-        "us_tech": 12.691,
-        "theme_etf": 7.262,
-        "other": 38.422
+        "cash": 11.042,
+        "gold": 4.374,
+        "crypto": 13.08,
+        "taiwan_tech": 13.127,
+        "us_tech": 12.692,
+        "theme_etf": 7.263,
+        "other": 38.423
       },
       "posterior_exposure": {
         "cash": 12.678,
-        "gold": 4.611,
-        "crypto": 12.488,
-        "taiwan_tech": 13.126,
+        "gold": 4.612,
+        "crypto": 12.485,
+        "taiwan_tech": 13.127,
         "us_tech": 12.156,
-        "theme_etf": 7.262,
-        "other": 37.678
+        "theme_etf": 7.263,
+        "other": 37.679
       },
       "top_posterior_adjustments": [
         {
           "ticker": "BOXX",
-          "prior_weight_pct": 11.041,
+          "prior_weight_pct": 11.042,
           "posterior_weight_pct": 12.678,
           "delta_pct": 1.636,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "prior_weight_pct": 12.847,
+          "prior_weight_pct": 12.848,
           "posterior_weight_pct": 12.104,
           "delta_pct": -0.744,
           "direction": "DOWN"
         },
         {
           "ticker": "QQQ",
-          "prior_weight_pct": 12.691,
+          "prior_weight_pct": 12.692,
           "posterior_weight_pct": 12.156,
-          "delta_pct": -0.536,
+          "delta_pct": -0.535,
           "direction": "DOWN"
         },
         {
           "ticker": "BTC-USD",
-          "prior_weight_pct": 8.381,
-          "posterior_weight_pct": 8.0,
-          "delta_pct": -0.381,
+          "prior_weight_pct": 8.387,
+          "posterior_weight_pct": 8.005,
+          "delta_pct": -0.382,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "prior_weight_pct": 4.373,
-          "posterior_weight_pct": 4.611,
+          "prior_weight_pct": 4.374,
+          "posterior_weight_pct": 4.612,
           "delta_pct": 0.238,
           "direction": "UP"
         },
         {
           "ticker": "ETH-USD",
-          "prior_weight_pct": 4.702,
-          "posterior_weight_pct": 4.488,
-          "delta_pct": -0.214,
+          "prior_weight_pct": 4.693,
+          "posterior_weight_pct": 4.479,
+          "delta_pct": -0.213,
           "direction": "DOWN"
         }
       ],
       "posterior_weights_pct": {
-        "00981A": 8.021,
+        "00981A": 8.022,
         "2317": 1.812,
         "2382": 3.293,
         "AVUV": 11.118,
         "BOXX": 12.678,
-        "BTC-USD": 8.0,
-        "ETH-USD": 4.488,
-        "GLDM": 4.611,
+        "BTC-USD": 8.005,
+        "ETH-USD": 4.479,
+        "GLDM": 4.612,
         "IFRA": 3.681,
         "NVDA": 0.842,
-        "PICK": 3.581,
+        "PICK": 3.582,
         "QQQ": 12.156,
-        "USMV": 9.263,
-        "VEA": 4.351,
+        "USMV": 9.264,
+        "VEA": 4.352,
         "VOO": 12.104
       },
       "execution_permission": false,
@@ -171,37 +171,37 @@
       "posterior_method": "rules_based_bl_tilt_proxy_on_regime_draft",
       "view_count": 4,
       "turnover_vs_prior_pct": 1.071,
-      "turnover_vs_current_pct": 6.782,
+      "turnover_vs_current_pct": 6.777,
       "prior_exposure": {
-        "cash": 16.125,
+        "cash": 16.122,
         "gold": 5.0,
         "crypto": 8.0,
-        "taiwan_tech": 13.126,
-        "us_tech": 12.691,
-        "theme_etf": 7.262,
-        "other": 37.795
+        "taiwan_tech": 13.127,
+        "us_tech": 12.692,
+        "theme_etf": 7.263,
+        "other": 37.797
       },
       "posterior_exposure": {
-        "cash": 17.06,
+        "cash": 17.057,
         "gold": 5.136,
         "crypto": 7.66,
-        "taiwan_tech": 13.126,
-        "us_tech": 12.096,
-        "theme_etf": 7.262,
-        "other": 37.659
+        "taiwan_tech": 13.127,
+        "us_tech": 12.097,
+        "theme_etf": 7.263,
+        "other": 37.661
       },
       "top_posterior_adjustments": [
         {
           "ticker": "BOXX",
-          "prior_weight_pct": 16.125,
-          "posterior_weight_pct": 17.06,
+          "prior_weight_pct": 16.122,
+          "posterior_weight_pct": 17.057,
           "delta_pct": 0.935,
           "direction": "UP"
         },
         {
           "ticker": "QQQ",
-          "prior_weight_pct": 12.691,
-          "posterior_weight_pct": 12.096,
+          "prior_weight_pct": 12.692,
+          "posterior_weight_pct": 12.097,
           "delta_pct": -0.595,
           "direction": "DOWN"
         },
@@ -221,28 +221,28 @@
         },
         {
           "ticker": "VOO",
-          "prior_weight_pct": 12.22,
-          "posterior_weight_pct": 12.084,
+          "prior_weight_pct": 12.222,
+          "posterior_weight_pct": 12.086,
           "delta_pct": -0.136,
           "direction": "DOWN"
         }
       ],
       "posterior_weights_pct": {
-        "00981A": 8.021,
+        "00981A": 8.022,
         "2317": 1.812,
         "2382": 3.293,
         "AVUV": 11.118,
-        "BOXX": 17.06,
+        "BOXX": 17.057,
         "BTC-USD": 7.66,
         "ETH-USD": 0.0,
         "GLDM": 5.136,
         "IFRA": 3.681,
         "NVDA": 0.842,
-        "PICK": 3.581,
-        "QQQ": 12.096,
-        "USMV": 9.263,
-        "VEA": 4.351,
-        "VOO": 12.084
+        "PICK": 3.582,
+        "QQQ": 12.097,
+        "USMV": 9.264,
+        "VEA": 4.352,
+        "VOO": 12.086
       },
       "execution_permission": false,
       "not_trade_order": true,

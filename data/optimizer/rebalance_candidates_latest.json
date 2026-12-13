@@ -1,7 +1,7 @@
 {
   "version": "v2.1",
   "status": "OK",
-  "generated_at": "2026-12-13T11:37:33+00:00",
+  "generated_at": "2026-12-13T12:12:27+00:00",
   "mode": "rebalance_candidate_generator",
   "safe_mode": true,
   "safe_mode_note": "v2.1 只產生再平衡候選草案，不產生 BUY / SELL 指令，不寫入 Supabase，不修改正式持倉或正式權重；所有草案都需要人工確認。",
@@ -75,45 +75,45 @@
         "flags": []
       },
       "turnover_estimate": {
-        "full_model_turnover_pct": 26.361,
-        "proposed_candidate_turnover_pct": 12.532
+        "full_model_turnover_pct": 26.359,
+        "proposed_candidate_turnover_pct": 12.531
       },
       "material_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.041,
+          "current_weight_pct": 11.042,
           "model_target_weight_pct": 21.637,
-          "full_delta_pct": 10.596,
+          "full_delta_pct": 10.595,
           "proposed_delta_pct": 4.0,
-          "proposed_candidate_weight_pct": 15.041,
+          "proposed_candidate_weight_pct": 15.042,
           "direction": "UP",
           "is_material": true
         },
         {
           "ticker": "QQQ",
-          "current_weight_pct": 12.691,
+          "current_weight_pct": 12.692,
           "model_target_weight_pct": 6.34,
-          "full_delta_pct": -6.351,
+          "full_delta_pct": -6.352,
           "proposed_delta_pct": -3.176,
-          "proposed_candidate_weight_pct": 9.515,
+          "proposed_candidate_weight_pct": 9.516,
           "direction": "DOWN",
           "is_material": true
         },
         {
           "ticker": "BTC-USD",
-          "current_weight_pct": 8.381,
+          "current_weight_pct": 8.387,
           "model_target_weight_pct": 2.944,
-          "full_delta_pct": -5.437,
-          "proposed_delta_pct": -2.719,
-          "proposed_candidate_weight_pct": 5.662,
+          "full_delta_pct": -5.443,
+          "proposed_delta_pct": -2.722,
+          "proposed_candidate_weight_pct": 5.665,
           "direction": "DOWN",
           "is_material": true
         },
         {
           "ticker": "00981A",
-          "current_weight_pct": 8.021,
+          "current_weight_pct": 8.022,
           "model_target_weight_pct": 3.052,
-          "full_delta_pct": -4.969,
+          "full_delta_pct": -4.97,
           "proposed_delta_pct": -2.485,
           "proposed_candidate_weight_pct": 5.537,
           "direction": "DOWN",
@@ -141,39 +141,39 @@
         },
         {
           "ticker": "VEA",
-          "current_weight_pct": 4.351,
+          "current_weight_pct": 4.352,
           "model_target_weight_pct": 7.81,
-          "full_delta_pct": 3.459,
+          "full_delta_pct": 3.458,
           "proposed_delta_pct": 1.729,
-          "proposed_candidate_weight_pct": 6.08,
+          "proposed_candidate_weight_pct": 6.081,
           "direction": "UP",
           "is_material": true
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.847,
+          "current_weight_pct": 12.848,
           "model_target_weight_pct": 9.398,
-          "full_delta_pct": -3.449,
-          "proposed_delta_pct": -1.724,
-          "proposed_candidate_weight_pct": 11.122,
+          "full_delta_pct": -3.45,
+          "proposed_delta_pct": -1.725,
+          "proposed_candidate_weight_pct": 11.123,
           "direction": "DOWN",
           "is_material": true
         },
         {
           "ticker": "ETH-USD",
-          "current_weight_pct": 4.702,
+          "current_weight_pct": 4.693,
           "model_target_weight_pct": 2.041,
-          "full_delta_pct": -2.661,
-          "proposed_delta_pct": -1.331,
-          "proposed_candidate_weight_pct": 3.372,
+          "full_delta_pct": -2.652,
+          "proposed_delta_pct": -1.326,
+          "proposed_candidate_weight_pct": 3.367,
           "direction": "DOWN",
           "is_material": true
         },
         {
           "ticker": "USMV",
-          "current_weight_pct": 9.263,
+          "current_weight_pct": 9.264,
           "model_target_weight_pct": 11.655,
-          "full_delta_pct": 2.392,
+          "full_delta_pct": 2.391,
           "proposed_delta_pct": 1.196,
           "proposed_candidate_weight_pct": 10.459,
           "direction": "UP",
@@ -252,47 +252,47 @@
         "flags": []
       },
       "turnover_estimate": {
-        "full_model_turnover_pct": 33.725,
-        "proposed_candidate_turnover_pct": 12.936
+        "full_model_turnover_pct": 33.723,
+        "proposed_candidate_turnover_pct": 12.935
       },
       "material_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.041,
+          "current_weight_pct": 11.042,
           "model_target_weight_pct": 34.209,
-          "full_delta_pct": 23.168,
+          "full_delta_pct": 23.167,
           "proposed_delta_pct": 4.0,
-          "proposed_candidate_weight_pct": 15.041,
+          "proposed_candidate_weight_pct": 15.042,
           "direction": "UP",
           "is_material": true
         },
         {
           "ticker": "QQQ",
-          "current_weight_pct": 12.691,
+          "current_weight_pct": 12.692,
           "model_target_weight_pct": 4.154,
-          "full_delta_pct": -8.537,
+          "full_delta_pct": -8.538,
           "proposed_delta_pct": -4.0,
-          "proposed_candidate_weight_pct": 8.691,
+          "proposed_candidate_weight_pct": 8.692,
           "direction": "DOWN",
           "is_material": true
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.847,
+          "current_weight_pct": 12.848,
           "model_target_weight_pct": 5.608,
-          "full_delta_pct": -7.239,
-          "proposed_delta_pct": -3.619,
-          "proposed_candidate_weight_pct": 9.227,
+          "full_delta_pct": -7.24,
+          "proposed_delta_pct": -3.62,
+          "proposed_candidate_weight_pct": 9.228,
           "direction": "DOWN",
           "is_material": true
         },
         {
           "ticker": "BTC-USD",
-          "current_weight_pct": 8.381,
+          "current_weight_pct": 8.387,
           "model_target_weight_pct": 2.897,
-          "full_delta_pct": -5.484,
-          "proposed_delta_pct": -2.742,
-          "proposed_candidate_weight_pct": 5.639,
+          "full_delta_pct": -5.49,
+          "proposed_delta_pct": -2.745,
+          "proposed_candidate_weight_pct": 5.642,
           "direction": "DOWN",
           "is_material": true
         },
@@ -308,11 +308,11 @@
         },
         {
           "ticker": "00981A",
-          "current_weight_pct": 8.021,
+          "current_weight_pct": 8.022,
           "model_target_weight_pct": 3.729,
-          "full_delta_pct": -4.292,
-          "proposed_delta_pct": -2.146,
-          "proposed_candidate_weight_pct": 5.875,
+          "full_delta_pct": -4.293,
+          "proposed_delta_pct": -2.147,
+          "proposed_candidate_weight_pct": 5.876,
           "direction": "DOWN",
           "is_material": true
         },
@@ -328,11 +328,11 @@
         },
         {
           "ticker": "ETH-USD",
-          "current_weight_pct": 4.702,
+          "current_weight_pct": 4.693,
           "model_target_weight_pct": 1.952,
-          "full_delta_pct": -2.75,
-          "proposed_delta_pct": -1.375,
-          "proposed_candidate_weight_pct": 3.327,
+          "full_delta_pct": -2.741,
+          "proposed_delta_pct": -1.37,
+          "proposed_candidate_weight_pct": 3.322,
           "direction": "DOWN",
           "is_material": true
         },
@@ -368,9 +368,9 @@
         },
         {
           "ticker": "USMV",
-          "current_weight_pct": 9.263,
+          "current_weight_pct": 9.264,
           "model_target_weight_pct": 10.297,
-          "full_delta_pct": 1.034,
+          "full_delta_pct": 1.033,
           "proposed_delta_pct": 0.517,
           "proposed_candidate_weight_pct": 9.78,
           "direction": "UP",
@@ -406,7 +406,7 @@
       "source_decision": {
         "status": "watch",
         "score": 6.63,
-        "reason": "ES95 較目前改善 0.872 個百分點。；年化波動較目前降低 5.55 個百分點。；最差壓力情境較目前改善 13.72 個百分點。；穩健性資料不足或不穩定。；需要 45.72% 換手率。"
+        "reason": "ES95 較目前改善 0.872 個百分點。；年化波動較目前降低 5.55 個百分點。；最差壓力情境較目前改善 13.71 個百分點。；穩健性資料不足或不穩定。；需要 45.72% 換手率。"
       },
       "risk_snapshot": {
         "annual_vol_pct": 6.38,
@@ -442,57 +442,57 @@
         ]
       },
       "turnover_estimate": {
-        "full_model_turnover_pct": 45.719,
+        "full_model_turnover_pct": 45.718,
         "proposed_candidate_turnover_pct": 7.427
       },
       "material_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.041,
+          "current_weight_pct": 11.042,
           "model_target_weight_pct": 48.941,
-          "full_delta_pct": 37.9,
+          "full_delta_pct": 37.899,
           "proposed_delta_pct": 2.0,
-          "proposed_candidate_weight_pct": 13.041,
+          "proposed_candidate_weight_pct": 13.042,
           "direction": "UP",
           "is_material": true
         },
         {
           "ticker": "QQQ",
-          "current_weight_pct": 12.691,
+          "current_weight_pct": 12.692,
           "model_target_weight_pct": 2.568,
-          "full_delta_pct": -10.123,
+          "full_delta_pct": -10.124,
           "proposed_delta_pct": -2.0,
-          "proposed_candidate_weight_pct": 10.691,
+          "proposed_candidate_weight_pct": 10.692,
           "direction": "DOWN",
           "is_material": true
         },
         {
           "ticker": "BTC-USD",
-          "current_weight_pct": 8.381,
+          "current_weight_pct": 8.387,
           "model_target_weight_pct": 1.058,
-          "full_delta_pct": -7.323,
-          "proposed_delta_pct": -1.831,
-          "proposed_candidate_weight_pct": 6.55,
+          "full_delta_pct": -7.329,
+          "proposed_delta_pct": -1.832,
+          "proposed_candidate_weight_pct": 6.555,
           "direction": "DOWN",
           "is_material": true
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.847,
+          "current_weight_pct": 12.848,
           "model_target_weight_pct": 5.642,
-          "full_delta_pct": -7.205,
-          "proposed_delta_pct": -1.801,
+          "full_delta_pct": -7.206,
+          "proposed_delta_pct": -1.802,
           "proposed_candidate_weight_pct": 11.046,
           "direction": "DOWN",
           "is_material": true
         },
         {
           "ticker": "00981A",
-          "current_weight_pct": 8.021,
+          "current_weight_pct": 8.022,
           "model_target_weight_pct": 1.74,
-          "full_delta_pct": -6.281,
-          "proposed_delta_pct": -1.57,
-          "proposed_candidate_weight_pct": 6.451,
+          "full_delta_pct": -6.282,
+          "proposed_delta_pct": -1.571,
+          "proposed_candidate_weight_pct": 6.452,
           "direction": "DOWN",
           "is_material": true
         },
@@ -508,21 +508,21 @@
         },
         {
           "ticker": "USMV",
-          "current_weight_pct": 9.263,
+          "current_weight_pct": 9.264,
           "model_target_weight_pct": 14.201,
-          "full_delta_pct": 4.938,
-          "proposed_delta_pct": 1.235,
+          "full_delta_pct": 4.937,
+          "proposed_delta_pct": 1.234,
           "proposed_candidate_weight_pct": 10.498,
           "direction": "UP",
           "is_material": true
         },
         {
           "ticker": "ETH-USD",
-          "current_weight_pct": 4.702,
+          "current_weight_pct": 4.693,
           "model_target_weight_pct": 0.508,
-          "full_delta_pct": -4.194,
-          "proposed_delta_pct": -1.048,
-          "proposed_candidate_weight_pct": 3.654,
+          "full_delta_pct": -4.185,
+          "proposed_delta_pct": -1.046,
+          "proposed_candidate_weight_pct": 3.647,
           "direction": "DOWN",
           "is_material": true
         },
@@ -538,10 +538,10 @@
         },
         {
           "ticker": "PICK",
-          "current_weight_pct": 3.581,
+          "current_weight_pct": 3.582,
           "model_target_weight_pct": 1.439,
-          "full_delta_pct": -2.142,
-          "proposed_delta_pct": -0.535,
+          "full_delta_pct": -2.143,
+          "proposed_delta_pct": -0.536,
           "proposed_candidate_weight_pct": 3.046,
           "direction": "DOWN",
           "is_material": true
@@ -585,7 +585,7 @@
     {
       "id": "riskfolio_min_variance",
       "decision_status": "reject",
-      "reason": "ES95 較目前改善 1.183 個百分點。；年化波動較目前降低 7.29 個百分點。；最差壓力情境較目前改善 22.85 個百分點。；跨樣本穩健性標記為穩定。；需要 79.74% 換手率。"
+      "reason": "ES95 較目前改善 1.183 個百分點。；年化波動較目前降低 7.29 個百分點。；最差壓力情境較目前改善 22.84 個百分點。；跨樣本穩健性標記為穩定。；需要 79.74% 換手率。"
     },
     {
       "id": "riskfolio_cvar_minimize",

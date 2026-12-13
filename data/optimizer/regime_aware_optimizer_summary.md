@@ -1,6 +1,6 @@
 # Regime-Aware Optimizer v3.0
 
-Generated: `2026-12-13T11:37:33+00:00`
+Generated: `2026-12-13T12:12:27+00:00`
 
 ## Safety boundary
 
@@ -32,86 +32,86 @@ Generated: `2026-12-13T11:37:33+00:00`
 
 - Source: `v2_3_from_v2_2_trim_ETH_USD_100pct_to_BOXX`
 - Status: `regime_watch_review_required`
-- Turnover vs current: `5.71`%
-- Cash / Crypto / Taiwan tech: `16.125` / `8.0` / `13.126`%
+- Turnover vs current: `5.706`%
+- Cash / Crypto / Taiwan tech: `16.122` / `8.0` / `13.127`%
 - Reason codes: `regime_policy_applied, risk_off_liquidity_pressure, manual_approval_required, not_trade_order, regime_budget_adjusted`
 
 ### v3_0_v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX
 
 - Source: `v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX`
 - Status: `regime_watch_review_required`
-- Turnover vs current: `5.71`%
-- Cash / Crypto / Taiwan tech: `16.125` / `8.0` / `13.126`%
+- Turnover vs current: `5.706`%
+- Cash / Crypto / Taiwan tech: `16.122` / `8.0` / `13.127`%
 - Reason codes: `regime_policy_applied, risk_off_liquidity_pressure, manual_approval_required, not_trade_order, regime_budget_adjusted`
 
 ### v3_0_v2_3_from_v2_2_trim_ETH_USD_50pct_to_BOXX
 
 - Source: `v2_3_from_v2_2_trim_ETH_USD_50pct_to_BOXX`
 - Status: `regime_watch_review_required`
-- Turnover vs current: `5.71`%
-- Cash / Crypto / Taiwan tech: `16.125` / `8.0` / `13.126`%
+- Turnover vs current: `5.706`%
+- Cash / Crypto / Taiwan tech: `16.122` / `8.0` / `13.127`%
 - Reason codes: `regime_policy_applied, risk_off_liquidity_pressure, manual_approval_required, not_trade_order, regime_budget_adjusted`
 
 ### v3_0_v2_3_from_v2_2_trim_BTC_USD_25pct_to_BOXX
 
 - Source: `v2_3_from_v2_2_trim_BTC_USD_25pct_to_BOXX`
 - Status: `regime_watch_review_required`
-- Turnover vs current: `5.71`%
-- Cash / Crypto / Taiwan tech: `16.125` / `8.0` / `13.126`%
+- Turnover vs current: `5.706`%
+- Cash / Crypto / Taiwan tech: `16.122` / `8.0` / `13.127`%
 - Reason codes: `regime_policy_applied, risk_off_liquidity_pressure, manual_approval_required, not_trade_order, regime_budget_adjusted`
 
 ### v3_0_v2_3_from_v2_2_trim_BTC_USD_100pct_to_BOXX
 
 - Source: `v2_3_from_v2_2_trim_BTC_USD_100pct_to_BOXX`
 - Status: `regime_watch_review_required`
-- Turnover vs current: `9.008`%
-- Cash / Crypto / Taiwan tech: `19.423` / `4.702` / `13.126`%
+- Turnover vs current: `9.013`%
+- Cash / Crypto / Taiwan tech: `19.429` / `4.693` / `13.127`%
 - Reason codes: `regime_policy_applied, risk_off_liquidity_pressure, manual_approval_required, not_trade_order`
 
 ### v3_0_v2_3_from_v2_2_trim_QQQ_50pct_to_BOXX
 
 - Source: `v2_3_from_v2_2_trim_QQQ_50pct_to_BOXX`
 - Status: `regime_watch_high_turnover`
-- Turnover vs current: `12.057`%
-- Cash / Crypto / Taiwan tech: `22.471` / `8.0` / `13.126`%
+- Turnover vs current: `12.052`%
+- Cash / Crypto / Taiwan tech: `22.467` / `8.0` / `13.127`%
 - Reason codes: `regime_policy_applied, risk_off_liquidity_pressure, manual_approval_required, not_trade_order, regime_budget_adjusted, high_turnover_review_required`
 
 ### v3_0_v2_3_v2_1_riskfolio_hrp_mv
 
 - Source: `v2_3_v2_1_riskfolio_hrp_mv`
 - Status: `regime_watch_high_turnover`
-- Turnover vs current: `13.607`%
-- Cash / Crypto / Taiwan tech: `22.25` / `8.0` / `11.088`%
+- Turnover vs current: `13.602`%
+- Cash / Crypto / Taiwan tech: `22.246` / `8.0` / `11.089`%
 - Reason codes: `regime_policy_applied, risk_off_liquidity_pressure, manual_approval_required, not_trade_order, regime_budget_adjusted, high_turnover_review_required`
 
 ### v3_0_v2_3_from_v2_2_trim_00981A_100pct_to_BOXX
 
 - Source: `v2_3_from_v2_2_trim_00981A_100pct_to_BOXX`
 - Status: `regime_watch_high_turnover`
-- Turnover vs current: `13.732`%
-- Cash / Crypto / Taiwan tech: `24.146` / `8.0` / `5.105`%
+- Turnover vs current: `13.728`%
+- Cash / Crypto / Taiwan tech: `24.143` / `8.0` / `5.105`%
 - Reason codes: `regime_policy_applied, risk_off_liquidity_pressure, manual_approval_required, not_trade_order, regime_budget_adjusted, high_turnover_review_required`
 
 ### v3_0_v2_3_v2_1_inverse_vol_baseline
 
 - Source: `v2_3_v2_1_inverse_vol_baseline`
 - Status: `regime_watch_high_turnover`
-- Turnover vs current: `14.843`%
-- Cash / Crypto / Taiwan tech: `18.238` / `8.0` / `11.475`%
+- Turnover vs current: `14.837`%
+- Cash / Crypto / Taiwan tech: `18.233` / `8.0` / `11.475`%
 - Reason codes: `regime_policy_applied, risk_off_liquidity_pressure, manual_approval_required, not_trade_order, regime_budget_adjusted, high_turnover_review_required`
 
 ### v3_0_v2_3_v2_1_riskfolio_risk_parity_mv
 
 - Source: `v2_3_v2_1_riskfolio_risk_parity_mv`
 - Status: `regime_watch_high_turnover`
-- Turnover vs current: `17.494`%
-- Cash / Crypto / Taiwan tech: `23.676` / `8.0` / `13.088`%
+- Turnover vs current: `17.488`%
+- Cash / Crypto / Taiwan tech: `23.67` / `8.0` / `13.089`%
 - Reason codes: `regime_policy_applied, risk_off_liquidity_pressure, manual_approval_required, not_trade_order, regime_budget_adjusted, high_turnover_review_required`
 
 ### v3_0_v2_3_from_v2_2_trim_QQQ_100pct_to_BOXX
 
 - Source: `v2_3_from_v2_2_trim_QQQ_100pct_to_BOXX`
 - Status: `regime_watch_high_turnover`
-- Turnover vs current: `18.402`%
-- Cash / Crypto / Taiwan tech: `28.816` / `8.0` / `13.126`%
+- Turnover vs current: `18.397`%
+- Cash / Crypto / Taiwan tech: `28.813` / `8.0` / `13.127`%
 - Reason codes: `regime_policy_applied, risk_off_liquidity_pressure, manual_approval_required, not_trade_order, regime_budget_adjusted, high_turnover_review_required`

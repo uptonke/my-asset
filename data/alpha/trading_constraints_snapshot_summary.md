@@ -1,6 +1,6 @@
 # v8.1 Trading Constraints Snapshot
 
-- Generated: `2026-12-13T11:38:03+00:00`
+- Generated: `2026-12-13T12:14:01+00:00`
 - Portfolio source: `supabase_live`
 - Assets: `15`
 - Real-world price success: `15`

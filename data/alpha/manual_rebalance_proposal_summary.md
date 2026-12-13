@@ -1,6 +1,6 @@
 # v7.0 Manual Rebalance Proposal
 
-- Generated: `2026-12-13T11:38:00+00:00`
+- Generated: `2026-12-13T12:13:55+00:00`
 - Validation status: `watch_only_validation`
 - Proposal count: `11`
 - Manual research proposals: `0`

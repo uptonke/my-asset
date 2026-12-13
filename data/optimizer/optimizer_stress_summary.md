@@ -5,7 +5,7 @@
 
 | Candidate | Source | Worst scenario | Average scenario | Turnover vs current |
 |---|---:|---:|---:|---:|
-| current_weight | skfolio/baseline | -25.288% | -17.313% | 0.0% |
+| current_weight | skfolio/baseline | -25.287% | -17.312% | 0.0% |
 | inverse_vol_baseline | skfolio/baseline | -19.22% | -13.086% | 26.36% |
 | riskfolio_risk_parity_mv | Riskfolio-Lib | -16.438% | -11.32% | 33.72% |
 | riskfolio_hrp_mv | Riskfolio-Lib | -11.572% | -7.675% | 45.72% |

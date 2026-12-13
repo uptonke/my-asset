@@ -1,7 +1,7 @@
 # v5.0 Forecast Feature Store
 
 - Status: **OK**
-- Generated at: `2026-12-13T11:37:59+00:00`
+- Generated at: `2026-12-13T12:13:54+00:00`
 - Asset count: `15`
 - Feature-ready count: `15`
 - Fallback count: `0`
