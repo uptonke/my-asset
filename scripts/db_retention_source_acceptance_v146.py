@@ -8,8 +8,8 @@ from scripts.db_archive_maintenance_v140 import rpc, health_status
 from scripts.db_reviewed_release_v142 import verify_released_archive
 
 SOURCE_CHECKS = (
-    "source_seal_valid", "econ_research_boundary", "econ_panel_present",
-    "browser_projection_valid", "mc_research_boundary", "mc_binding_present",
+    "source_seal_valid", "source_chunk_coverage", "econ_manifest_boundary",
+    "mc_research_boundary", "mc_binding_present",
     "agent_telemetry_present", "released_source_absent",
 )
 
@@ -48,11 +48,20 @@ def accept(client, row_id, restore=False):
     print("DB_RETENTION_POLICY_PASS", state)
     if policy["unsealed"]:
         print("DB_UNSEALED_BATCHES_PROTECTED")
-    source = rpc(client, "db_source_acceptance_v146", args)
-    require(source["status"] == "CHECKED")
+    try:
+        source = rpc(client, "db_source_metadata_v146a", args)
+    except Exception as exc:
+        code = getattr(exc, "code", None)
+        print("DB_SOURCE_METADATA_RPC_BLOCKED", code if code in
+              ("57014", "42501", "PGRST202", "PGRST003") else "OTHER")
+        raise
+    require(source["status"] == "METADATA_CHECKED" and source["scope"] == "METADATA_ONLY")
     for name in SOURCE_CHECKS:
-        require(source.get(name) is True)
-    print("DB_SHARED_SOURCE_CONTRACT_PASS")
+        if source.get(name) is not True:
+            print("DB_SOURCE_METADATA_CHECK_FAILED", name)
+            raise ValueError("SOURCE_METADATA_CHECK_FAILED")
+    print("DB_SHARED_SOURCE_METADATA_PASS")
+    print("DB_FULL_SOURCE_BYTES_AND_BROWSER_PROJECTION_OPERATOR_SQL_REQUIRED")
     if restore:
         receipt = source["released_archive"]
         rid = str(uuid.UUID(receipt["report_id"]))
@@ -63,7 +72,7 @@ def accept(client, row_id, restore=False):
         print("DB_RELEASED_ARCHIVE_RESTORE_NOT_RUN")
     print("DB_NUMERICAL_AND_AGENT_RUNTIME_REPLAY_NOT_RUN")
     require(level != "CRITICAL")
-    return "DB_RETENTION_SOURCE_ACCEPTANCE_PASS"
+    return "DB_RETENTION_SOURCE_METADATA_ACCEPTANCE_PASS"
 
 
 def main():
