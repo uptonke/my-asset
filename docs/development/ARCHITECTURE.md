@@ -35,3 +35,5 @@ The root [update_stock_meta.py](../../update_stock_meta.py) differs from the scr
 [AOS 0.1.0 provider contract](AOS_PROVIDER_V010.md) defines the isolated offline Python seam; no production callers or live provider adapters are introduced.
 
 [AOS 0.1.1 Gemini replay adapter](AOS_GEMINI_V011.md) normalizes captured restricted gateway receipts offline; the existing gateway remains unchanged.
+
+[AOS 0.1.2 OpenAI and Anthropic adapters](AOS_EXTERNAL_V012.md) map documented wire shapes and captured responses offline; no new transport or production permissions.
