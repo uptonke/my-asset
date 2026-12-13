@@ -62,6 +62,22 @@ jobs:
           python scripts/dev_architecture_v110.py --check
           python -m unittest discover -s tests -p test_dev_architecture_v110.py
 
+      - name: AOS foundation full static inventory (offline)
+        if: ${{ github.event_name == 'pull_request' && github.head_ref == 'aos/v010-provider-contract' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          baseline=4fc513a0591a8708efe0c6990f0a0400122dea09
+          checkout_dir="$RUNNER_TEMP/aos-foundation-base"
+          git worktree add --detach "$checkout_dir" "$baseline"
+          trap 'git worktree remove --force "$checkout_dir"' EXIT
+          test "$(git -C "$checkout_dir" rev-parse HEAD)" = "$baseline"
+          python "$checkout_dir/scripts/dev_architecture_v110.py" > "$RUNNER_TEMP/aos-foundation-inventory.json"
+          python -c 'import json,sys; v=json.load(open(sys.argv[1])); assert v["head"]==sys.argv[2] and not v["tracked_cache"] and v["deletion_authorized"] is False; print("AOS_FOUNDATION_INVENTORY_OK", "head="+v["head"], "tracked="+str(v["tracked_files"]), "workflows="+str(v["workflow_count"]), "unparsed="+str(len(v["unparsed"])))' "$RUNNER_TEMP/aos-foundation-inventory.json" "$baseline"
+
+      - name: AOS provider contract (offline)
+        run: python -m unittest discover -s tests -p test_aos_provider_contract.py
+
       - name: Run Validation Gate v4.6
         shell: bash
         run: |

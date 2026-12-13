@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "11f25e90b8bb806514d4c784569363d7ab05a423",
+  "baseline": "4fc513a0591a8708efe0c6990f0a0400122dea09",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -114,10 +114,28 @@
     },
     {
       "id": "AOS-000",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Architecture foundation only; proposed ADR, reuse inventory and dependency-ordered roadmap.",
+      "evidence": [
+        {
+          "target": "3ddcd973f5721e076d478a75f3e03f1df204d443",
+          "kind": "run",
+          "id": 49121488819
+        },
+        {
+          "target": "4fc513a0591a8708efe0c6990f0a0400122dea09",
+          "kind": "pr",
+          "id": 266
+        }
+      ],
+      "next": "PR 266 merged; candidate CI verified. Full baseline inventory added as a separate offline gate in AOS 0.1.0; no production acceptance."
+    },
+    {
+      "id": "AOS-010",
+      "status": "PENDING",
+      "scope": "Offline provider-neutral contract, strict envelope validation, synthetic tests and baseline inventory CI.",
       "evidence": [],
-      "next": "Review exact candidate diff and Validation Gate; full offline inventory remains pending. Owner merge approval and separate AOS 0.1.0 authorization required."
+      "next": "Review full baseline inventory and exact candidate Validation Gate; owner merge approval required. Gemini adapter remains separate."
     }
   ],
   "known_issues": [
@@ -154,8 +172,8 @@
     {
       "id": "AOS-000-VERIFICATION",
       "status": "OPEN",
-      "summary": "Local checkout unavailable; static source inventory is partial. External source and methodology reviews are incomplete.",
-      "next": "Run full offline inventory and review candidate CI; verify external code, licenses and evaluation methodology before adoption."
+      "summary": "Local checkout unavailable; full baseline inventory pending CI. External source and methodology reviews remain incomplete.",
+      "next": "Review full baseline inventory in candidate CI; verify external code, license and methodology before any adoption."
     }
   ]
 }
