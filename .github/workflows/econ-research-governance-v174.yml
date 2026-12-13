@@ -9,6 +9,12 @@ on:
       - 'scripts/econometrics_pbo_v1710.py'
       - 'scripts/econometrics_calendar_alignment_v1712.py'
       - 'scripts/econometrics_trial_registry_v1713.py'
+      - 'scripts/econometrics_research_dashboard_v1711.py'
+      - 'assets/js/econ-research-dashboard-v1711.mjs'
+      - 'tests/test_econ_dashboard_v1711.mjs'
+      - 'sql/econometrics_research_dashboard_v1711.sql'
+      - 'tests/test_econometrics_dashboard_v1711.sql'
+      - 'tests/setup_econ_dashboard_v1711.sql'
       - 'sql/econometrics_trial_registry_v1713.sql'
       - 'tests/test_econometrics_trial_registry_v1713.sql'
       - 'scripts/cost_walk_forward.py'
@@ -30,6 +36,10 @@ jobs:
           python-version: '3.11.18'
       - run: pip install numpy==2.2.6
       - run: python -m unittest discover -s tests -p 'test_econometrics_research_governance_v17*.py'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tests/test_econ_dashboard_v1711.mjs
   sql-contract:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
@@ -59,7 +69,10 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f sql/econometrics_research_governance_v1745.sql
           psql -v ON_ERROR_STOP=1 -f sql/econometrics_prospective_v1520.sql
           psql -v ON_ERROR_STOP=1 -f sql/econometrics_trial_registry_v1713.sql
+          psql -v ON_ERROR_STOP=1 -f tests/setup_econ_dashboard_v1711.sql
+          psql -v ON_ERROR_STOP=1 -f sql/econometrics_research_dashboard_v1711.sql
       - name: Verify digest, dedup, idempotence, conflict and privileges
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/test_econometrics_research_governance_v1745.sql
           psql -v ON_ERROR_STOP=1 -f tests/test_econometrics_trial_registry_v1713.sql
+          psql -v ON_ERROR_STOP=1 -f tests/test_econometrics_dashboard_v1711.sql

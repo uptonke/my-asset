@@ -1997,6 +1997,64 @@
 <p class="mc-note">固定非重疊起點相位；缺失週不補登、不跨缺口檢定。所有分數僅研究用途，不按回測或前瞻分數自動選模。</p>
 </template></template><p v-else class="mc-note">尚無符合研究權限的私人前瞻報告。請先安裝 SQL、設定變數，再執行 Update Private Performance Attribution。</p>
 </div></details>
+<details id="econ-research-dashboard-v1711" class="production-diagnostic policy-console" @toggle="loadResearchDashboard($event)">
+<summary class="research-module-head"><span class="research-module-name">研究治理與穩健性<small>ECON 1.7 · Research Governance &amp; Robustness</small></span><span class="research-state">RESEARCH_ONLY</span></summary>
+<div class="research-module-body space-y-3">
+<div class="management-notice">所有數值來自已核證的伺服器研究快照；不重算、不交易、不晉級。正式統計推論仍受阻擋。</div>
+<div class="risk-econ-toolbar"><button type="button" class="terminal-secondary-button" :disabled="econResearchBusy" @click="loadResearchDashboard()">{{ econResearchBusy ? '核證中…' : '載入／更新研究快照' }}</button><span v-if="econResearchError" role="status">{{ econResearchError }}</span></div>
+<template v-if="econResearchDashboard">
+<template v-for="d in [econResearchDashboard]" :key="d.report_id">
+<div class="text-xs" data-testid="econ-research-source">封存時間 {{ d.recorded_at }}｜{{ d.summary.commit.slice(0,7) }}｜{{ d.report_id }}<br>快照 SHA-256 {{ d.summary_sha256.slice(0,12) }}…｜{{ econResearchCurrent ? '對應目前報告' : '獨立歷史研究快照；非目前報告' }}｜完整封存 {{ d.archive_status }}</div>
+<div class="risk-econ-metrics">
+<div><span>研究試驗紀錄</span><strong data-testid="econ-research-count">{{ d.summary.registry.count ?? '—' }}</strong><small>獨立試驗數未知</small></div>
+<div><span>前瞻研究資格</span><strong>{{ d.summary.forward.admission || '—' }}</strong><small>{{ d.summary.forward.week_counts?.ARCHIVED ?? 0 }}/{{ d.summary.forward.scheduled_archive_weeks ?? '—' }} 週</small></div>
+<div><span>主要條件式 PBO（1×成本）</span><strong data-testid="econ-research-pbo">{{ econResearchPct(d.summary.calendar.scenarios.find(x=>x.cost_multiplier===1)?.conditional_pbo) }}</strong><small>回溯代理，非未來失敗機率</small></div>
+<div><span>完整封存使用率</span><strong data-testid="econ-research-capacity">{{ econResearchPct(d.capacity.full_used_bytes/d.capacity.full_limit_bytes) }}</strong><small>{{ econResearchMb(d.capacity.full_used_bytes) }} / {{ econResearchMb(d.capacity.full_limit_bytes) }}</small></div>
+</div>
+<details class="risk-research-group" open><summary><span>1.7.11.1–2｜研究資格與統一試驗索引<small>完整搜尋紀錄尚未建立</small></span></summary><div class="risk-research-group-body">
+<div class="management-notice">歷史搜尋不完整；既有 Holdout 已使用。以下是匯出試驗數，包含失敗與部分完成，不是獨立試驗數。</div>
+<div v-for="f in d.summary.registry.families" :key="f.lane" class="policy-history-item text-xs"><strong>{{ f.lane }}｜{{ f.count }}｜{{ f.status }}</strong><div v-for="(n,k) in (f.status_counts || {})" :key="k">{{ k }}：{{ n }}</div></div>
+<p class="text-xs">DSR {{ d.summary.formal.dsr }}｜PBO {{ d.summary.formal.pbo }}｜RC / SPA {{ d.summary.formal.rc }}</p>
+</div></details>
+<details class="risk-research-group"><summary><span>1.7.11.3｜Reality Check / SPA / Placebo<small>回溯診斷；多重檢定修正</small></span></summary><div class="risk-research-group-body">
+<p class="text-xs">{{ d.summary.robustness.status }}｜{{ d.summary.robustness.reason || '固定候選家族與共同樣本' }}</p>
+<div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr><th>預測期</th><th>檢定</th><th>原始 p</th><th>Holm p</th></tr></thead><tbody><tr v-for="t in d.summary.robustness.tests" :key="t.horizon+'-'+t.test"><td>{{ t.horizon }}週</td><td>{{ t.test }}</td><td>{{ econResearchP(t.raw_p) }}</td><td>{{ econResearchP(t.holm_p) }}</td></tr></tbody></table></div>
+<p class="text-xs">Placebo：{{ d.summary.placebo.status }}。Circular shift 等負控制不是獨立前瞻模型，可能包含未來特徵。</p>
+<div v-for="h in d.summary.placebo.horizons" :key="h.horizon" class="policy-history-item text-xs"><strong>{{ h.horizon }}週｜共同起點 {{ h.common_origins ?? '—' }}｜REAL OOS R² {{ econResearchPct(h.real_r2) }}</strong><div>REAL Holm p {{ econResearchP(h.real_holm_p) }}｜家族 RC Holm p {{ econResearchP(h.joint_rc_holm_p) }}</div><div v-for="g in h.groups" :key="g.method">{{ g.method }}｜至少達 REAL {{ g.at_least_real }}/{{ g.variants }}｜優於 TRAIN_MEAN {{ g.beat_train_mean }}/{{ g.variants }}</div></div>
+</div></details>
+<details class="risk-research-group"><summary><span>1.7.11.4｜DSR / PBO<small>日曆對齊後的超額報酬代理</small></span></summary><div class="risk-research-group-body">
+<p class="text-xs">{{ d.summary.calendar.status }}｜短率 {{ d.summary.calendar.rate_status || '—' }}。隔夜拆款不是無信用風險利率；未核證同步 PIT。</p>
+<label class="policy-limit-row"><span>假設獨立試驗數（敏感度）</span><select v-model.number="econResearchN"><option v-for="n in [1,2,5,10,20,50,100]" :key="n" :value="n">{{ n }}</option></select></label>
+<div v-for="q in d.summary.calendar.scenarios" :key="q.cost_multiplier" class="policy-history-item text-xs">
+<strong>{{ q.cost_multiplier }}×成本｜{{ q.conditional_status }}</strong>
+<div>連續超額報酬 {{ q.longest_excess_weeks }}/{{ q.scheduled_weeks }} 週｜主要 PBO {{ econResearchPct(q.conditional_pbo) }}</div>
+<div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr><th>區塊</th><th>有效週</th><th>分割數</th><th>條件式 PBO</th></tr></thead><tbody><tr v-for="p in q.partitions" :key="p.blocks"><td>{{ p.blocks }}</td><td>{{ p.used_weeks ?? '—' }}</td><td>{{ p.valid_splits ?? '—' }}</td><td>{{ econResearchPct(p.conditional_pbo) }}</td></tr></tbody></table></div>
+<div v-for="g in q.dsr" :key="g.method">{{ g.method }}｜條件式 DSR {{ econResearchPct(g.grid.find(t=>t.assumed_independent_trials===econResearchN)?.conditional_dsr) }}</div>
+</div>
+<p class="text-xs">DSR 僅固定分布尺度1的假設敏感度，不是正式顯著性；PBO 分割並非獨立試驗。</p><div v-for="b in d.summary.calendar.formal_blockers" :key="b" class="text-xs">{{ b }}</div>
+</div></details>
+<details class="risk-research-group" open><summary><span>1.7.11.5｜前瞻研究監控<small>預先登錄固定樣本</small></span></summary><div class="risk-research-group-body">
+<template v-if="d.summary.forward.status==='REGISTERED'">
+<p class="text-xs">{{ d.summary.forward.protocol }}｜登錄 {{ d.summary.forward.registered_at }}｜{{ d.summary.forward.start }}–{{ d.summary.forward.end }}｜最後訊號 {{ d.summary.forward.last_signal }}</p>
+<p class="text-xs">審查截至 {{ d.summary.forward.as_of }}｜排除舊紀錄 {{ d.summary.forward.pre_registration_archive_count }}｜下一待收集 {{ d.summary.forward.next_pending || '—' }}</p>
+<progress class="w-full" :value="d.summary.forward.week_counts.ARCHIVED || 0" :max="d.summary.forward.scheduled_archive_weeks" aria-label="前瞻封存週進度"></progress>
+<div v-for="(n,k) in d.summary.forward.week_counts" :key="k" class="text-xs">{{ k }}：{{ n }}</div>
+<div v-for="h in d.summary.forward.horizons" :key="h.horizon" class="policy-history-item text-xs"><strong>{{ h.horizon }}週｜成熟 {{ h.counts.OBSERVED_PROXY || 0 }}/{{ h.scheduled }}</strong><progress class="w-full" :value="h.counts.OBSERVED_PROXY || 0" :max="h.scheduled" :aria-label="h.horizon+'週預測成熟度'"></progress><div v-for="(n,k) in h.counts" :key="k">{{ k }}：{{ n }}</div></div>
+<p v-if="d.summary.forward.missing_dates.length" class="text-xs">已逾期缺失 {{ d.summary.forward.missing_dates.join('、') }}</p>
+</template><p v-else class="text-xs">未取得可核證的前瞻協議：{{ d.summary.forward.reason || '—' }}</p>
+</div></details>
+<details class="risk-research-group" open><summary><span>1.7.11.6–7｜封存容量與證據一致性<small>獨立監控額度，不刪除既有證據</small></span></summary><div class="risk-research-group-body">
+<p class="text-xs">完整研究封存 {{ econResearchMb(d.capacity.full_used_bytes) }} / {{ econResearchMb(d.capacity.full_limit_bytes) }}｜{{ d.capacity.full_receipts }} 報告、{{ d.capacity.unique_blocks }} 唯一區塊</p>
+<progress class="w-full" :value="d.capacity.full_used_bytes" :max="d.capacity.full_limit_bytes" aria-label="完整封存容量"></progress>
+<p class="text-xs">本次完整封存實際新增 {{ econResearchMb(d.capacity.latest_full_new_bytes) }}｜索引編碼減量 {{ econResearchMb(d.capacity.index_encoded_saved_bytes) }}</p>
+<p class="text-xs">獨立監控 {{ econResearchMb(d.capacity.monitor_used_bytes) }} / {{ econResearchMb(d.capacity.monitor_limit_bytes) }}（邏輯容量）</p>
+<progress class="w-full" :value="d.capacity.monitor_used_bytes" :max="d.capacity.monitor_limit_bytes" aria-label="監控封存容量"></progress>
+<p v-if="d.capacity.latest_full_new_bytes>0" class="text-xs">依本次新增量等額估計，尚可容納 {{ Math.max(0,Math.floor((d.capacity.full_limit_bytes-d.capacity.full_used_bytes)/d.capacity.latest_full_new_bytes)) }} 次完整封存，非耗盡日期預測。</p>
+<p class="text-xs">完整封存狀態 {{ d.archive_status }}。若達上限，完整封存會阻擋；獨立監控不等於保存完整回測證據。前瞻原始資料與登錄協議另行保留。</p>
+</div></details>
+</template></template>
+<p v-else-if="!econResearchBusy && !econResearchError" class="text-xs">請載入私有研究治理快照。</p>
+</div></details>
 <details id="financial-econometrics-v11" class="production-diagnostic policy-console" @toggle="loadEconometricsDetail($event)">
 <summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0–1.6.10</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
 <div v-if="econDisplayReport?.panel" class="research-module-body space-y-3">
@@ -10687,7 +10745,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>

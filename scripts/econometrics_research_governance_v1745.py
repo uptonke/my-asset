@@ -270,10 +270,13 @@ def capture(client,detail,report_id,commit,*,extended=False,robustness=False,pla
             registry=extras["trial_registry"]
             print("ECON_TRIAL_REGISTRY_V1713",registry["status"],registry.get("reason") or (registry.get("forward") or {}).get("admission"),flush=True)
         if dashboard:
+            # Dashboard/compaction must not prevent a normal full archive.
             from econometrics_research_dashboard_v1711 import project,compact_registry
-            projection=project(v,extras)
+            try:projection=project(v,extras)
+            except Exception:print("ECON_DASHBOARD_V1711 PROJECTION_INVALID",flush=True)
             if trial_registry:
-                extras["trial_registry"],saved_bytes=compact_registry(v,extras)
+                try:extras["trial_registry"],saved_bytes=compact_registry(v,extras)
+                except Exception:print("ECON_DASHBOARD_V1711 COMPACTION_SKIPPED",flush=True)
         sections=split_sections(v,extras)
         refs,blocks=encode_sections(sections)
         if decode_sections(refs,blocks)!=sections:raise ValueError("ROUNDTRIP")
