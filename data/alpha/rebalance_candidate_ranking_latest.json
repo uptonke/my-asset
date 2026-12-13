@@ -1,7 +1,7 @@
 {
   "version": "v5.2",
   "status": "OK",
-  "generated_at": "2026-12-13T06:26:35+00:00",
+  "generated_at": "2026-12-13T11:37:59+00:00",
   "mode": "rebalance_candidate_ranking_engine",
   "safe_mode": true,
   "safe_mode_note": "v5.2 只做調倉研究候選排序；不輸出買賣訊號、不選最佳配置、不做最大夏普、不自動調倉、不寫 Supabase。",
@@ -72,13 +72,13 @@
       "not_sell_signal": true,
       "requires_manual_review": true,
       "research_only": true,
-      "turnover_vs_current_pct": 4.891,
-      "risk_reduction_score": 6.061,
-      "ranking_score": 1.265,
+      "turnover_vs_current_pct": 4.818,
+      "risk_reduction_score": 5.958,
+      "ranking_score": 1.259,
       "ranking_status": "further_research",
       "score_components": {
-        "risk_reduction_component": 1.515,
-        "alpha_alignment_component": 1.64,
+        "risk_reduction_component": 1.49,
+        "alpha_alignment_component": 1.65,
         "constraint_component": 1.0,
         "turnover_component": 1.5,
         "regime_component": 0.25,
@@ -88,85 +88,85 @@
       "alpha_alignment_top_contributors": [
         {
           "ticker": "BTC-USD",
-          "delta_pct": -4.262,
-          "alpha_research_score": -3.381,
-          "alignment_contribution": 14.41
+          "delta_pct": -4.186,
+          "alpha_research_score": -3.412,
+          "alignment_contribution": 14.283
         },
         {
           "ticker": "BOXX",
-          "delta_pct": 4.257,
-          "alpha_research_score": 0.476,
-          "alignment_contribution": 2.026
+          "delta_pct": 4.19,
+          "alpha_research_score": 0.473,
+          "alignment_contribution": 1.982
         },
         {
           "ticker": "GLDM",
-          "delta_pct": 0.635,
-          "alpha_research_score": -1.366,
-          "alignment_contribution": -0.867
+          "delta_pct": 0.626,
+          "alpha_research_score": -1.359,
+          "alignment_contribution": -0.851
         },
         {
           "ticker": "VOO",
-          "delta_pct": -0.634,
-          "alpha_research_score": -0.766,
-          "alignment_contribution": 0.486
+          "delta_pct": -0.628,
+          "alpha_research_score": -0.761,
+          "alignment_contribution": 0.478
         }
       ],
       "regime_overlay_status": "regime_watch_review_required",
       "constraint_aware_exposure": {
-        "cash_pct": 15.276,
+        "cash_pct": 15.232,
         "gold_pct": 5.0,
-        "crypto_pct": 8.995,
-        "taiwan_pct": 13.101,
-        "other_pct": 57.628,
-        "max_single_weight_pct": 15.276,
+        "crypto_pct": 8.892,
+        "taiwan_pct": 13.126,
+        "other_pct": 57.749,
+        "max_single_weight_pct": 15.232,
         "max_single_ticker": "BOXX"
       },
       "top_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.02,
-          "constraint_aware_weight_pct": 15.276,
-          "delta_pct": 4.256,
+          "current_weight_pct": 11.041,
+          "constraint_aware_weight_pct": 15.232,
+          "delta_pct": 4.191,
           "direction": "UP"
         },
         {
           "ticker": "BTC-USD",
-          "current_weight_pct": 8.513,
-          "constraint_aware_weight_pct": 4.257,
-          "delta_pct": -4.256,
+          "current_weight_pct": 8.381,
+          "constraint_aware_weight_pct": 4.19,
+          "delta_pct": -4.191,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.365,
+          "current_weight_pct": 4.373,
           "constraint_aware_weight_pct": 5.0,
-          "delta_pct": 0.635,
+          "delta_pct": 0.627,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.822,
-          "constraint_aware_weight_pct": 12.187,
-          "delta_pct": -0.635,
+          "current_weight_pct": 12.847,
+          "constraint_aware_weight_pct": 12.22,
+          "delta_pct": -0.627,
           "direction": "DOWN"
         }
       ],
       "weights_pct": {
-        "00981A": 8.006,
-        "2317": 1.808,
-        "2382": 3.287,
-        "AVUV": 11.096,
-        "BOXX": 15.276,
-        "BTC-USD": 4.257,
-        "ETH-USD": 4.738,
+        "00981A": 8.021,
+        "2317": 1.812,
+        "2382": 3.293,
+        "AVUV": 11.118,
+        "BOXX": 15.232,
+        "BTC-USD": 4.19,
+        "ETH-USD": 4.702,
         "GLDM": 5.0,
-        "IFRA": 3.673,
-        "NVDA": 0.841,
-        "PICK": 3.575,
-        "QQQ": 12.667,
-        "USMV": 9.246,
-        "VEA": 4.343,
-        "VOO": 12.187
+        "IFRA": 3.681,
+        "NVDA": 0.842,
+        "PICK": 3.581,
+        "QQQ": 12.691,
+        "USMV": 9.263,
+        "VEA": 4.351,
+        "VOO": 12.22
       },
       "reason_codes": [
         "constraint_pass",
@@ -190,13 +190,13 @@
       "not_sell_signal": true,
       "requires_manual_review": true,
       "research_only": true,
-      "turnover_vs_current_pct": 9.148,
-      "risk_reduction_score": 11.678,
-      "ranking_score": 1.22,
+      "turnover_vs_current_pct": 9.008,
+      "risk_reduction_score": 11.483,
+      "ranking_score": 1.204,
       "ranking_status": "further_research",
       "score_components": {
-        "risk_reduction_component": 2.92,
-        "alpha_alignment_component": 0.375,
+        "risk_reduction_component": 2.871,
+        "alpha_alignment_component": 0.373,
         "constraint_component": 1.0,
         "turnover_component": 0.5,
         "regime_component": 0.25,
@@ -206,79 +206,79 @@
       "alpha_alignment_top_contributors": [
         {
           "ticker": "BOXX",
-          "delta_pct": 8.514,
-          "alpha_research_score": 0.476,
-          "alignment_contribution": 4.053
+          "delta_pct": 8.38,
+          "alpha_research_score": 0.473,
+          "alignment_contribution": 3.964
         },
         {
           "ticker": "GLDM",
-          "delta_pct": 0.635,
-          "alpha_research_score": -1.366,
-          "alignment_contribution": -0.867
+          "delta_pct": 0.626,
+          "alpha_research_score": -1.359,
+          "alignment_contribution": -0.851
         },
         {
           "ticker": "VOO",
-          "delta_pct": -0.634,
-          "alpha_research_score": -0.766,
-          "alignment_contribution": 0.486
+          "delta_pct": -0.628,
+          "alpha_research_score": -0.761,
+          "alignment_contribution": 0.478
         }
       ],
       "regime_overlay_status": "regime_watch_review_required",
       "constraint_aware_exposure": {
-        "cash_pct": 19.533,
+        "cash_pct": 19.422,
         "gold_pct": 5.0,
-        "crypto_pct": 4.738,
-        "taiwan_pct": 13.101,
-        "other_pct": 57.628,
-        "max_single_weight_pct": 19.533,
+        "crypto_pct": 4.702,
+        "taiwan_pct": 13.126,
+        "other_pct": 57.749,
+        "max_single_weight_pct": 19.422,
         "max_single_ticker": "BOXX"
       },
       "top_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.02,
-          "constraint_aware_weight_pct": 19.533,
-          "delta_pct": 8.513,
+          "current_weight_pct": 11.041,
+          "constraint_aware_weight_pct": 19.422,
+          "delta_pct": 8.381,
           "direction": "UP"
         },
         {
           "ticker": "BTC-USD",
-          "current_weight_pct": 8.513,
+          "current_weight_pct": 8.381,
           "constraint_aware_weight_pct": 0.0,
-          "delta_pct": -8.513,
+          "delta_pct": -8.381,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.365,
+          "current_weight_pct": 4.373,
           "constraint_aware_weight_pct": 5.0,
-          "delta_pct": 0.635,
+          "delta_pct": 0.627,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.822,
-          "constraint_aware_weight_pct": 12.187,
-          "delta_pct": -0.635,
+          "current_weight_pct": 12.847,
+          "constraint_aware_weight_pct": 12.22,
+          "delta_pct": -0.627,
           "direction": "DOWN"
         }
       ],
       "weights_pct": {
-        "00981A": 8.006,
-        "2317": 1.808,
-        "2382": 3.287,
-        "AVUV": 11.096,
-        "BOXX": 19.533,
+        "00981A": 8.021,
+        "2317": 1.812,
+        "2382": 3.293,
+        "AVUV": 11.118,
+        "BOXX": 19.422,
         "BTC-USD": 0.0,
-        "ETH-USD": 4.738,
+        "ETH-USD": 4.702,
         "GLDM": 5.0,
-        "IFRA": 3.673,
-        "NVDA": 0.841,
-        "PICK": 3.575,
-        "QQQ": 12.667,
-        "USMV": 9.246,
-        "VEA": 4.343,
-        "VOO": 12.187
+        "IFRA": 3.681,
+        "NVDA": 0.842,
+        "PICK": 3.581,
+        "QQQ": 12.691,
+        "USMV": 9.263,
+        "VEA": 4.351,
+        "VOO": 12.22
       },
       "reason_codes": [
         "turnover_too_high_review_only",
@@ -302,13 +302,13 @@
       "not_sell_signal": true,
       "requires_manual_review": true,
       "research_only": true,
-      "turnover_vs_current_pct": 3.004,
-      "risk_reduction_score": 3.2,
-      "ranking_score": 0.999,
-      "ranking_status": "observe_only",
+      "turnover_vs_current_pct": 2.978,
+      "risk_reduction_score": 3.176,
+      "ranking_score": 1.0,
+      "ranking_status": "further_research",
       "score_components": {
-        "risk_reduction_component": 0.8,
-        "alpha_alignment_component": 1.435,
+        "risk_reduction_component": 0.794,
+        "alpha_alignment_component": 1.446,
         "constraint_component": 1.0,
         "turnover_component": 1.5,
         "regime_component": 0.25,
@@ -318,85 +318,85 @@
       "alpha_alignment_top_contributors": [
         {
           "ticker": "ETH-USD",
-          "delta_pct": -2.372,
-          "alpha_research_score": -3.323,
-          "alignment_contribution": 7.882
+          "delta_pct": -2.348,
+          "alpha_research_score": -3.35,
+          "alignment_contribution": 7.866
         },
         {
           "ticker": "BOXX",
-          "delta_pct": 2.37,
-          "alpha_research_score": 0.476,
-          "alignment_contribution": 1.128
+          "delta_pct": 2.35,
+          "alpha_research_score": 0.473,
+          "alignment_contribution": 1.112
         },
         {
           "ticker": "GLDM",
-          "delta_pct": 0.635,
-          "alpha_research_score": -1.366,
-          "alignment_contribution": -0.867
+          "delta_pct": 0.626,
+          "alpha_research_score": -1.359,
+          "alignment_contribution": -0.851
         },
         {
           "ticker": "VOO",
-          "delta_pct": -0.634,
-          "alpha_research_score": -0.766,
-          "alignment_contribution": 0.486
+          "delta_pct": -0.628,
+          "alpha_research_score": -0.761,
+          "alignment_contribution": 0.478
         }
       ],
       "regime_overlay_status": "regime_watch_review_required",
       "constraint_aware_exposure": {
-        "cash_pct": 13.389,
+        "cash_pct": 13.392,
         "gold_pct": 5.0,
-        "crypto_pct": 10.882,
-        "taiwan_pct": 13.101,
-        "other_pct": 57.628,
-        "max_single_weight_pct": 13.389,
+        "crypto_pct": 10.732,
+        "taiwan_pct": 13.126,
+        "other_pct": 57.749,
+        "max_single_weight_pct": 13.392,
         "max_single_ticker": "BOXX"
       },
       "top_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.02,
-          "constraint_aware_weight_pct": 13.389,
-          "delta_pct": 2.369,
+          "current_weight_pct": 11.041,
+          "constraint_aware_weight_pct": 13.392,
+          "delta_pct": 2.351,
           "direction": "UP"
         },
         {
           "ticker": "ETH-USD",
-          "current_weight_pct": 4.738,
-          "constraint_aware_weight_pct": 2.369,
-          "delta_pct": -2.369,
+          "current_weight_pct": 4.702,
+          "constraint_aware_weight_pct": 2.351,
+          "delta_pct": -2.351,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.365,
+          "current_weight_pct": 4.373,
           "constraint_aware_weight_pct": 5.0,
-          "delta_pct": 0.635,
+          "delta_pct": 0.627,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.822,
-          "constraint_aware_weight_pct": 12.187,
-          "delta_pct": -0.635,
+          "current_weight_pct": 12.847,
+          "constraint_aware_weight_pct": 12.22,
+          "delta_pct": -0.627,
           "direction": "DOWN"
         }
       ],
       "weights_pct": {
-        "00981A": 8.006,
-        "2317": 1.808,
-        "2382": 3.287,
-        "AVUV": 11.096,
-        "BOXX": 13.389,
-        "BTC-USD": 8.513,
-        "ETH-USD": 2.369,
+        "00981A": 8.021,
+        "2317": 1.812,
+        "2382": 3.293,
+        "AVUV": 11.118,
+        "BOXX": 13.392,
+        "BTC-USD": 8.381,
+        "ETH-USD": 2.351,
         "GLDM": 5.0,
-        "IFRA": 3.673,
-        "NVDA": 0.841,
-        "PICK": 3.575,
-        "QQQ": 12.667,
-        "USMV": 9.246,
-        "VEA": 4.343,
-        "VOO": 12.187
+        "IFRA": 3.681,
+        "NVDA": 0.842,
+        "PICK": 3.581,
+        "QQQ": 12.691,
+        "USMV": 9.263,
+        "VEA": 4.351,
+        "VOO": 12.22
       },
       "reason_codes": [
         "constraint_pass",
@@ -420,13 +420,13 @@
       "not_sell_signal": true,
       "requires_manual_review": true,
       "research_only": true,
-      "turnover_vs_current_pct": 2.763,
-      "risk_reduction_score": 3.081,
-      "ranking_score": 0.986,
+      "turnover_vs_current_pct": 2.722,
+      "risk_reduction_score": 3.029,
+      "ranking_score": 0.983,
       "ranking_status": "observe_only",
       "score_components": {
-        "risk_reduction_component": 0.77,
-        "alpha_alignment_component": 1.418,
+        "risk_reduction_component": 0.757,
+        "alpha_alignment_component": 1.425,
         "constraint_component": 1.0,
         "turnover_component": 1.5,
         "regime_component": 0.25,
@@ -436,85 +436,85 @@
       "alpha_alignment_top_contributors": [
         {
           "ticker": "BTC-USD",
-          "delta_pct": -2.134,
-          "alpha_research_score": -3.381,
-          "alignment_contribution": 7.215
+          "delta_pct": -2.09,
+          "alpha_research_score": -3.412,
+          "alignment_contribution": 7.131
         },
         {
           "ticker": "BOXX",
-          "delta_pct": 2.129,
-          "alpha_research_score": 0.476,
-          "alignment_contribution": 1.013
+          "delta_pct": 2.094,
+          "alpha_research_score": 0.473,
+          "alignment_contribution": 0.99
         },
         {
           "ticker": "GLDM",
-          "delta_pct": 0.635,
-          "alpha_research_score": -1.366,
-          "alignment_contribution": -0.867
+          "delta_pct": 0.626,
+          "alpha_research_score": -1.359,
+          "alignment_contribution": -0.851
         },
         {
           "ticker": "VOO",
-          "delta_pct": -0.634,
-          "alpha_research_score": -0.766,
-          "alignment_contribution": 0.486
+          "delta_pct": -0.628,
+          "alpha_research_score": -0.761,
+          "alignment_contribution": 0.478
         }
       ],
       "regime_overlay_status": "regime_watch_review_required",
       "constraint_aware_exposure": {
-        "cash_pct": 13.148,
+        "cash_pct": 13.136,
         "gold_pct": 5.0,
-        "crypto_pct": 11.123,
-        "taiwan_pct": 13.101,
-        "other_pct": 57.628,
-        "max_single_weight_pct": 13.148,
+        "crypto_pct": 10.988,
+        "taiwan_pct": 13.126,
+        "other_pct": 57.749,
+        "max_single_weight_pct": 13.136,
         "max_single_ticker": "BOXX"
       },
       "top_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.02,
-          "constraint_aware_weight_pct": 13.148,
-          "delta_pct": 2.128,
+          "current_weight_pct": 11.041,
+          "constraint_aware_weight_pct": 13.136,
+          "delta_pct": 2.095,
           "direction": "UP"
         },
         {
           "ticker": "BTC-USD",
-          "current_weight_pct": 8.513,
-          "constraint_aware_weight_pct": 6.385,
-          "delta_pct": -2.128,
+          "current_weight_pct": 8.381,
+          "constraint_aware_weight_pct": 6.286,
+          "delta_pct": -2.095,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.365,
+          "current_weight_pct": 4.373,
           "constraint_aware_weight_pct": 5.0,
-          "delta_pct": 0.635,
+          "delta_pct": 0.627,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.822,
-          "constraint_aware_weight_pct": 12.187,
-          "delta_pct": -0.635,
+          "current_weight_pct": 12.847,
+          "constraint_aware_weight_pct": 12.22,
+          "delta_pct": -0.627,
           "direction": "DOWN"
         }
       ],
       "weights_pct": {
-        "00981A": 8.006,
-        "2317": 1.808,
-        "2382": 3.287,
-        "AVUV": 11.096,
-        "BOXX": 13.148,
-        "BTC-USD": 6.385,
-        "ETH-USD": 4.738,
+        "00981A": 8.021,
+        "2317": 1.812,
+        "2382": 3.293,
+        "AVUV": 11.118,
+        "BOXX": 13.136,
+        "BTC-USD": 6.286,
+        "ETH-USD": 4.702,
         "GLDM": 5.0,
-        "IFRA": 3.673,
-        "NVDA": 0.841,
-        "PICK": 3.575,
-        "QQQ": 12.667,
-        "USMV": 9.246,
-        "VEA": 4.343,
-        "VOO": 12.187
+        "IFRA": 3.681,
+        "NVDA": 0.842,
+        "PICK": 3.581,
+        "QQQ": 12.691,
+        "USMV": 9.263,
+        "VEA": 4.351,
+        "VOO": 12.22
       },
       "reason_codes": [
         "constraint_pass",
@@ -538,13 +538,13 @@
       "not_sell_signal": true,
       "requires_manual_review": true,
       "research_only": true,
-      "turnover_vs_current_pct": 5.373,
-      "risk_reduction_score": 6.265,
-      "ranking_score": 0.948,
+      "turnover_vs_current_pct": 5.329,
+      "risk_reduction_score": 6.215,
+      "ranking_score": 0.944,
       "ranking_status": "observe_only",
       "score_components": {
-        "risk_reduction_component": 1.566,
-        "alpha_alignment_component": 0.312,
+        "risk_reduction_component": 1.554,
+        "alpha_alignment_component": 0.311,
         "constraint_component": 1.0,
         "turnover_component": 1.5,
         "regime_component": 0.25,
@@ -554,79 +554,79 @@
       "alpha_alignment_top_contributors": [
         {
           "ticker": "BOXX",
-          "delta_pct": 4.739,
-          "alpha_research_score": 0.476,
-          "alignment_contribution": 2.256
+          "delta_pct": 4.701,
+          "alpha_research_score": 0.473,
+          "alignment_contribution": 2.224
         },
         {
           "ticker": "GLDM",
-          "delta_pct": 0.635,
-          "alpha_research_score": -1.366,
-          "alignment_contribution": -0.867
+          "delta_pct": 0.626,
+          "alpha_research_score": -1.359,
+          "alignment_contribution": -0.851
         },
         {
           "ticker": "VOO",
-          "delta_pct": -0.634,
-          "alpha_research_score": -0.766,
-          "alignment_contribution": 0.486
+          "delta_pct": -0.628,
+          "alpha_research_score": -0.761,
+          "alignment_contribution": 0.478
         }
       ],
       "regime_overlay_status": "regime_watch_review_required",
       "constraint_aware_exposure": {
-        "cash_pct": 15.758,
+        "cash_pct": 15.743,
         "gold_pct": 5.0,
-        "crypto_pct": 8.513,
-        "taiwan_pct": 13.101,
-        "other_pct": 57.628,
-        "max_single_weight_pct": 15.758,
+        "crypto_pct": 8.381,
+        "taiwan_pct": 13.126,
+        "other_pct": 57.749,
+        "max_single_weight_pct": 15.743,
         "max_single_ticker": "BOXX"
       },
       "top_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.02,
-          "constraint_aware_weight_pct": 15.758,
-          "delta_pct": 4.738,
+          "current_weight_pct": 11.041,
+          "constraint_aware_weight_pct": 15.743,
+          "delta_pct": 4.702,
           "direction": "UP"
         },
         {
           "ticker": "ETH-USD",
-          "current_weight_pct": 4.738,
+          "current_weight_pct": 4.702,
           "constraint_aware_weight_pct": 0.0,
-          "delta_pct": -4.738,
+          "delta_pct": -4.702,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.365,
+          "current_weight_pct": 4.373,
           "constraint_aware_weight_pct": 5.0,
-          "delta_pct": 0.635,
+          "delta_pct": 0.627,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.822,
-          "constraint_aware_weight_pct": 12.187,
-          "delta_pct": -0.635,
+          "current_weight_pct": 12.847,
+          "constraint_aware_weight_pct": 12.22,
+          "delta_pct": -0.627,
           "direction": "DOWN"
         }
       ],
       "weights_pct": {
-        "00981A": 8.006,
-        "2317": 1.808,
-        "2382": 3.287,
-        "AVUV": 11.096,
-        "BOXX": 15.758,
-        "BTC-USD": 8.513,
+        "00981A": 8.021,
+        "2317": 1.812,
+        "2382": 3.293,
+        "AVUV": 11.118,
+        "BOXX": 15.743,
+        "BTC-USD": 8.381,
         "ETH-USD": 0.0,
         "GLDM": 5.0,
-        "IFRA": 3.673,
-        "NVDA": 0.841,
-        "PICK": 3.575,
-        "QQQ": 12.667,
-        "USMV": 9.246,
-        "VEA": 4.343,
-        "VOO": 12.187
+        "IFRA": 3.681,
+        "NVDA": 0.842,
+        "PICK": 3.581,
+        "QQQ": 12.691,
+        "USMV": 9.263,
+        "VEA": 4.351,
+        "VOO": 12.22
       },
       "reason_codes": [
         "constraint_pass",
@@ -650,13 +650,13 @@
       "not_sell_signal": true,
       "requires_manual_review": true,
       "research_only": true,
-      "turnover_vs_current_pct": 6.968,
-      "risk_reduction_score": 4.788,
+      "turnover_vs_current_pct": 6.973,
+      "risk_reduction_score": 4.8,
       "ranking_score": 0.827,
       "ranking_status": "observe_only",
       "score_components": {
-        "risk_reduction_component": 1.197,
-        "alpha_alignment_component": 0.771,
+        "risk_reduction_component": 1.2,
+        "alpha_alignment_component": 0.767,
         "constraint_component": 1.0,
         "turnover_component": 1.5,
         "regime_component": -1.0,
@@ -666,85 +666,85 @@
       "alpha_alignment_top_contributors": [
         {
           "ticker": "QQQ",
-          "delta_pct": -6.332,
-          "alpha_research_score": -1.281,
-          "alignment_contribution": 8.111
+          "delta_pct": -6.348,
+          "alpha_research_score": -1.271,
+          "alignment_contribution": 8.068
         },
         {
           "ticker": "BOXX",
-          "delta_pct": 6.334,
-          "alpha_research_score": 0.476,
-          "alignment_contribution": 3.015
+          "delta_pct": 6.345,
+          "alpha_research_score": 0.473,
+          "alignment_contribution": 3.001
         },
         {
           "ticker": "GLDM",
-          "delta_pct": 0.635,
-          "alpha_research_score": -1.366,
-          "alignment_contribution": -0.867
+          "delta_pct": 0.626,
+          "alpha_research_score": -1.359,
+          "alignment_contribution": -0.851
         },
         {
           "ticker": "VOO",
-          "delta_pct": -0.634,
-          "alpha_research_score": -0.766,
-          "alignment_contribution": 0.486
+          "delta_pct": -0.628,
+          "alpha_research_score": -0.761,
+          "alignment_contribution": 0.478
         }
       ],
       "regime_overlay_status": "regime_watch_high_turnover",
       "constraint_aware_exposure": {
-        "cash_pct": 17.353,
+        "cash_pct": 17.387,
         "gold_pct": 5.0,
-        "crypto_pct": 13.251,
-        "taiwan_pct": 13.101,
-        "other_pct": 51.295,
-        "max_single_weight_pct": 17.353,
+        "crypto_pct": 13.083,
+        "taiwan_pct": 13.126,
+        "other_pct": 51.403,
+        "max_single_weight_pct": 17.387,
         "max_single_ticker": "BOXX"
       },
       "top_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.02,
-          "constraint_aware_weight_pct": 17.353,
-          "delta_pct": 6.333,
+          "current_weight_pct": 11.041,
+          "constraint_aware_weight_pct": 17.387,
+          "delta_pct": 6.346,
           "direction": "UP"
         },
         {
           "ticker": "QQQ",
-          "current_weight_pct": 12.667,
-          "constraint_aware_weight_pct": 6.334,
-          "delta_pct": -6.333,
+          "current_weight_pct": 12.691,
+          "constraint_aware_weight_pct": 6.345,
+          "delta_pct": -6.346,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.365,
+          "current_weight_pct": 4.373,
           "constraint_aware_weight_pct": 5.0,
-          "delta_pct": 0.635,
+          "delta_pct": 0.627,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.822,
-          "constraint_aware_weight_pct": 12.187,
-          "delta_pct": -0.635,
+          "current_weight_pct": 12.847,
+          "constraint_aware_weight_pct": 12.22,
+          "delta_pct": -0.627,
           "direction": "DOWN"
         }
       ],
       "weights_pct": {
-        "00981A": 8.006,
-        "2317": 1.808,
-        "2382": 3.287,
-        "AVUV": 11.096,
-        "BOXX": 17.353,
-        "BTC-USD": 8.513,
-        "ETH-USD": 4.738,
+        "00981A": 8.021,
+        "2317": 1.812,
+        "2382": 3.293,
+        "AVUV": 11.118,
+        "BOXX": 17.387,
+        "BTC-USD": 8.381,
+        "ETH-USD": 4.702,
         "GLDM": 5.0,
-        "IFRA": 3.673,
-        "NVDA": 0.841,
-        "PICK": 3.575,
-        "QQQ": 6.334,
-        "USMV": 9.246,
-        "VEA": 4.343,
-        "VOO": 12.187
+        "IFRA": 3.681,
+        "NVDA": 0.842,
+        "PICK": 3.581,
+        "QQQ": 6.345,
+        "USMV": 9.263,
+        "VEA": 4.351,
+        "VOO": 12.22
       },
       "reason_codes": [
         "constraint_pass",
@@ -768,13 +768,13 @@
       "not_sell_signal": true,
       "requires_manual_review": true,
       "research_only": true,
-      "turnover_vs_current_pct": 8.641,
-      "risk_reduction_score": 5.006,
-      "ranking_score": 0.593,
+      "turnover_vs_current_pct": 8.648,
+      "risk_reduction_score": 5.017,
+      "ranking_score": 0.594,
       "ranking_status": "observe_only",
       "score_components": {
-        "risk_reduction_component": 1.252,
-        "alpha_alignment_component": 0.37,
+        "risk_reduction_component": 1.254,
+        "alpha_alignment_component": 0.369,
         "constraint_component": 1.0,
         "turnover_component": 0.5,
         "regime_component": -1.0,
@@ -784,79 +784,79 @@
       "alpha_alignment_top_contributors": [
         {
           "ticker": "BOXX",
-          "delta_pct": 8.007,
-          "alpha_research_score": 0.476,
-          "alignment_contribution": 3.811
+          "delta_pct": 8.02,
+          "alpha_research_score": 0.473,
+          "alignment_contribution": 3.793
         },
         {
           "ticker": "GLDM",
-          "delta_pct": 0.635,
-          "alpha_research_score": -1.366,
-          "alignment_contribution": -0.867
+          "delta_pct": 0.626,
+          "alpha_research_score": -1.359,
+          "alignment_contribution": -0.851
         },
         {
           "ticker": "VOO",
-          "delta_pct": -0.634,
-          "alpha_research_score": -0.766,
-          "alignment_contribution": 0.486
+          "delta_pct": -0.628,
+          "alpha_research_score": -0.761,
+          "alignment_contribution": 0.478
         }
       ],
       "regime_overlay_status": "regime_watch_high_turnover",
       "constraint_aware_exposure": {
-        "cash_pct": 19.026,
+        "cash_pct": 19.062,
         "gold_pct": 5.0,
-        "crypto_pct": 13.251,
-        "taiwan_pct": 5.095,
-        "other_pct": 57.628,
-        "max_single_weight_pct": 19.026,
+        "crypto_pct": 13.083,
+        "taiwan_pct": 5.105,
+        "other_pct": 57.749,
+        "max_single_weight_pct": 19.062,
         "max_single_ticker": "BOXX"
       },
       "top_adjustments": [
         {
           "ticker": "00981A",
-          "current_weight_pct": 8.006,
+          "current_weight_pct": 8.021,
           "constraint_aware_weight_pct": 0.0,
-          "delta_pct": -8.006,
+          "delta_pct": -8.021,
           "direction": "DOWN"
         },
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.02,
-          "constraint_aware_weight_pct": 19.026,
-          "delta_pct": 8.006,
+          "current_weight_pct": 11.041,
+          "constraint_aware_weight_pct": 19.062,
+          "delta_pct": 8.021,
           "direction": "UP"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.365,
+          "current_weight_pct": 4.373,
           "constraint_aware_weight_pct": 5.0,
-          "delta_pct": 0.635,
+          "delta_pct": 0.627,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.822,
-          "constraint_aware_weight_pct": 12.187,
-          "delta_pct": -0.635,
+          "current_weight_pct": 12.847,
+          "constraint_aware_weight_pct": 12.22,
+          "delta_pct": -0.627,
           "direction": "DOWN"
         }
       ],
       "weights_pct": {
         "00981A": 0.0,
-        "2317": 1.808,
-        "2382": 3.287,
-        "AVUV": 11.096,
-        "BOXX": 19.026,
-        "BTC-USD": 8.513,
-        "ETH-USD": 4.738,
+        "2317": 1.812,
+        "2382": 3.293,
+        "AVUV": 11.118,
+        "BOXX": 19.062,
+        "BTC-USD": 8.381,
+        "ETH-USD": 4.702,
         "GLDM": 5.0,
-        "IFRA": 3.673,
-        "NVDA": 0.841,
-        "PICK": 3.575,
-        "QQQ": 12.667,
-        "USMV": 9.246,
-        "VEA": 4.343,
-        "VOO": 12.187
+        "IFRA": 3.681,
+        "NVDA": 0.842,
+        "PICK": 3.581,
+        "QQQ": 12.691,
+        "USMV": 9.263,
+        "VEA": 4.351,
+        "VOO": 12.22
       },
       "reason_codes": [
         "turnover_too_high_review_only",
@@ -880,13 +880,13 @@
       "not_sell_signal": true,
       "requires_manual_review": true,
       "research_only": true,
-      "turnover_vs_current_pct": 11.433,
+      "turnover_vs_current_pct": 11.403,
       "risk_reduction_score": null,
       "ranking_score": 0.407,
       "ranking_status": "observe_only",
       "score_components": {
         "risk_reduction_component": 0.0,
-        "alpha_alignment_component": 1.129,
+        "alpha_alignment_component": 1.127,
         "constraint_component": 1.0,
         "turnover_component": 0.5,
         "regime_component": -1.0,
@@ -896,165 +896,165 @@
       "alpha_alignment_top_contributors": [
         {
           "ticker": "BTC-USD",
-          "delta_pct": -1.87,
-          "alpha_research_score": -3.381,
-          "alignment_contribution": 6.322
+          "delta_pct": -1.826,
+          "alpha_research_score": -3.412,
+          "alignment_contribution": 6.23
         },
         {
           "ticker": "00981A",
-          "delta_pct": -1.565,
+          "delta_pct": -1.571,
           "alpha_research_score": -3.021,
-          "alignment_contribution": 4.728
+          "alignment_contribution": 4.746
         },
         {
           "ticker": "BOXX",
-          "delta_pct": 9.021,
-          "alpha_research_score": 0.476,
-          "alignment_contribution": 4.294
+          "delta_pct": 9.004,
+          "alpha_research_score": 0.473,
+          "alignment_contribution": 4.259
         },
         {
           "ticker": "ETH-USD",
-          "delta_pct": -1.06,
-          "alpha_research_score": -3.323,
-          "alignment_contribution": 3.522
+          "delta_pct": -1.045,
+          "alpha_research_score": -3.35,
+          "alignment_contribution": 3.501
         },
         {
           "ticker": "QQQ",
-          "delta_pct": -1.999,
-          "alpha_research_score": -1.281,
-          "alignment_contribution": 2.561
+          "delta_pct": -2.002,
+          "alpha_research_score": -1.271,
+          "alignment_contribution": 2.545
         },
         {
           "ticker": "VOO",
           "delta_pct": -2.429,
-          "alpha_research_score": -0.766,
-          "alignment_contribution": 1.861
+          "alpha_research_score": -0.761,
+          "alignment_contribution": 1.848
         },
         {
           "ticker": "AVUV",
-          "delta_pct": -1.515,
-          "alpha_research_score": -1.032,
+          "delta_pct": -1.522,
+          "alpha_research_score": -1.027,
           "alignment_contribution": 1.563
         },
         {
           "ticker": "2382",
-          "delta_pct": -0.466,
-          "alpha_research_score": -2.71,
-          "alignment_contribution": 1.263
+          "delta_pct": -0.469,
+          "alpha_research_score": -2.696,
+          "alignment_contribution": 1.264
         }
       ],
       "regime_overlay_status": "regime_watch_high_turnover",
       "constraint_aware_exposure": {
-        "cash_pct": 20.04,
+        "cash_pct": 20.046,
         "gold_pct": 5.0,
-        "crypto_pct": 10.33,
-        "taiwan_pct": 11.069,
-        "other_pct": 53.561,
-        "max_single_weight_pct": 20.04,
+        "crypto_pct": 10.204,
+        "taiwan_pct": 11.088,
+        "other_pct": 53.662,
+        "max_single_weight_pct": 20.046,
         "max_single_ticker": "BOXX"
       },
       "top_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.02,
-          "constraint_aware_weight_pct": 20.04,
-          "delta_pct": 9.02,
+          "current_weight_pct": 11.041,
+          "constraint_aware_weight_pct": 20.046,
+          "delta_pct": 9.004,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.822,
-          "constraint_aware_weight_pct": 10.392,
-          "delta_pct": -2.43,
+          "current_weight_pct": 12.847,
+          "constraint_aware_weight_pct": 10.419,
+          "delta_pct": -2.428,
           "direction": "DOWN"
         },
         {
           "ticker": "QQQ",
-          "current_weight_pct": 12.667,
-          "constraint_aware_weight_pct": 10.667,
+          "current_weight_pct": 12.691,
+          "constraint_aware_weight_pct": 10.691,
           "delta_pct": -2.0,
           "direction": "DOWN"
         },
         {
           "ticker": "BTC-USD",
-          "current_weight_pct": 8.513,
-          "constraint_aware_weight_pct": 6.649,
-          "delta_pct": -1.864,
+          "current_weight_pct": 8.381,
+          "constraint_aware_weight_pct": 6.55,
+          "delta_pct": -1.831,
           "direction": "DOWN"
         },
         {
           "ticker": "00981A",
-          "current_weight_pct": 8.006,
-          "constraint_aware_weight_pct": 6.44,
-          "delta_pct": -1.566,
+          "current_weight_pct": 8.021,
+          "constraint_aware_weight_pct": 6.451,
+          "delta_pct": -1.57,
           "direction": "DOWN"
         },
         {
           "ticker": "AVUV",
-          "current_weight_pct": 11.096,
-          "constraint_aware_weight_pct": 9.58,
-          "delta_pct": -1.516,
+          "current_weight_pct": 11.118,
+          "constraint_aware_weight_pct": 9.597,
+          "delta_pct": -1.521,
           "direction": "DOWN"
         },
         {
           "ticker": "USMV",
-          "current_weight_pct": 9.246,
-          "constraint_aware_weight_pct": 10.485,
-          "delta_pct": 1.239,
+          "current_weight_pct": 9.263,
+          "constraint_aware_weight_pct": 10.498,
+          "delta_pct": 1.235,
           "direction": "UP"
         },
         {
           "ticker": "ETH-USD",
-          "current_weight_pct": 4.738,
-          "constraint_aware_weight_pct": 3.681,
-          "delta_pct": -1.057,
+          "current_weight_pct": 4.702,
+          "constraint_aware_weight_pct": 3.654,
+          "delta_pct": -1.048,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.365,
+          "current_weight_pct": 4.373,
           "constraint_aware_weight_pct": 5.0,
-          "delta_pct": 0.635,
+          "delta_pct": 0.627,
           "direction": "UP"
         },
         {
           "ticker": "IFRA",
-          "current_weight_pct": 3.673,
-          "constraint_aware_weight_pct": 4.212,
-          "delta_pct": 0.539,
+          "current_weight_pct": 3.681,
+          "constraint_aware_weight_pct": 4.218,
+          "delta_pct": 0.537,
           "direction": "UP"
         },
         {
           "ticker": "PICK",
-          "current_weight_pct": 3.575,
-          "constraint_aware_weight_pct": 3.041,
-          "delta_pct": -0.534,
+          "current_weight_pct": 3.581,
+          "constraint_aware_weight_pct": 3.046,
+          "delta_pct": -0.535,
           "direction": "DOWN"
         },
         {
           "ticker": "2382",
-          "current_weight_pct": 3.287,
-          "constraint_aware_weight_pct": 2.821,
-          "delta_pct": -0.466,
+          "current_weight_pct": 3.293,
+          "constraint_aware_weight_pct": 2.825,
+          "delta_pct": -0.468,
           "direction": "DOWN"
         }
       ],
       "weights_pct": {
-        "00981A": 6.44,
-        "2317": 1.808,
-        "2382": 2.821,
-        "AVUV": 9.58,
-        "BOXX": 20.04,
-        "BTC-USD": 6.649,
-        "ETH-USD": 3.681,
+        "00981A": 6.451,
+        "2317": 1.812,
+        "2382": 2.825,
+        "AVUV": 9.597,
+        "BOXX": 20.046,
+        "BTC-USD": 6.55,
+        "ETH-USD": 3.654,
         "GLDM": 5.0,
-        "IFRA": 4.212,
-        "NVDA": 0.841,
-        "PICK": 3.041,
-        "QQQ": 10.667,
-        "USMV": 10.485,
-        "VEA": 4.343,
-        "VOO": 10.392
+        "IFRA": 4.218,
+        "NVDA": 0.842,
+        "PICK": 3.046,
+        "QQQ": 10.691,
+        "USMV": 10.498,
+        "VEA": 4.351,
+        "VOO": 10.419
       },
       "reason_codes": [
         "turnover_too_high_review_only",
@@ -1078,13 +1078,13 @@
       "not_sell_signal": true,
       "requires_manual_review": true,
       "research_only": true,
-      "turnover_vs_current_pct": 13.858,
+      "turnover_vs_current_pct": 13.809,
       "risk_reduction_score": null,
-      "ranking_score": 0.331,
+      "ranking_score": 0.33,
       "ranking_status": "observe_only",
       "score_components": {
         "risk_reduction_component": 0.0,
-        "alpha_alignment_component": 0.825,
+        "alpha_alignment_component": 0.821,
         "constraint_component": 1.0,
         "turnover_component": 0.5,
         "regime_component": -1.0,
@@ -1094,172 +1094,172 @@
       "alpha_alignment_top_contributors": [
         {
           "ticker": "BTC-USD",
-          "delta_pct": -2.793,
-          "alpha_research_score": -3.381,
-          "alignment_contribution": 9.443
+          "delta_pct": -2.714,
+          "alpha_research_score": -3.412,
+          "alignment_contribution": 9.26
         },
         {
           "ticker": "00981A",
-          "delta_pct": -2.475,
+          "delta_pct": -2.485,
           "alpha_research_score": -3.021,
-          "alignment_contribution": 7.477
+          "alignment_contribution": 7.507
         },
         {
           "ticker": "ETH-USD",
-          "delta_pct": -1.352,
-          "alpha_research_score": -3.323,
-          "alignment_contribution": 4.493
+          "delta_pct": -1.327,
+          "alpha_research_score": -3.35,
+          "alignment_contribution": 4.445
         },
         {
           "ticker": "QQQ",
-          "delta_pct": -3.163,
-          "alpha_research_score": -1.281,
-          "alignment_contribution": 4.052
+          "delta_pct": -3.178,
+          "alpha_research_score": -1.271,
+          "alignment_contribution": 4.039
         },
         {
           "ticker": "NVDA",
-          "delta_pct": 1.0,
+          "delta_pct": 0.999,
           "alpha_research_score": -3.022,
-          "alignment_contribution": -3.022
+          "alignment_contribution": -3.019
         },
         {
           "ticker": "BOXX",
-          "delta_pct": 6.185,
-          "alpha_research_score": 0.476,
-          "alignment_contribution": 2.944
+          "delta_pct": 6.162,
+          "alpha_research_score": 0.473,
+          "alignment_contribution": 2.915
         },
         {
           "ticker": "2317",
-          "delta_pct": 0.835,
-          "alpha_research_score": -2.852,
-          "alignment_contribution": -2.381
+          "delta_pct": 0.833,
+          "alpha_research_score": -2.839,
+          "alignment_contribution": -2.365
         },
         {
-          "ticker": "VOO",
-          "delta_pct": -2.346,
-          "alpha_research_score": -0.766,
-          "alignment_contribution": 1.797
+          "ticker": "AVUV",
+          "delta_pct": -1.747,
+          "alpha_research_score": -1.027,
+          "alignment_contribution": 1.794
         }
       ],
       "regime_overlay_status": "regime_watch_high_turnover",
       "constraint_aware_exposure": {
         "cash_pct": 17.204,
         "gold_pct": 5.0,
-        "crypto_pct": 9.115,
-        "taiwan_pct": 11.46,
-        "other_pct": 57.221,
+        "crypto_pct": 9.034,
+        "taiwan_pct": 11.475,
+        "other_pct": 57.287,
         "max_single_weight_pct": 17.204,
         "max_single_ticker": "BOXX"
       },
       "top_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.02,
+          "current_weight_pct": 11.041,
           "constraint_aware_weight_pct": 17.204,
-          "delta_pct": 6.184,
+          "delta_pct": 6.162,
           "direction": "UP"
         },
         {
           "ticker": "QQQ",
-          "current_weight_pct": 12.667,
-          "constraint_aware_weight_pct": 9.503,
-          "delta_pct": -3.164,
+          "current_weight_pct": 12.691,
+          "constraint_aware_weight_pct": 9.515,
+          "delta_pct": -3.176,
           "direction": "DOWN"
         },
         {
           "ticker": "BTC-USD",
-          "current_weight_pct": 8.513,
-          "constraint_aware_weight_pct": 5.726,
-          "delta_pct": -2.787,
+          "current_weight_pct": 8.381,
+          "constraint_aware_weight_pct": 5.662,
+          "delta_pct": -2.719,
           "direction": "DOWN"
         },
         {
           "ticker": "00981A",
-          "current_weight_pct": 8.006,
-          "constraint_aware_weight_pct": 5.53,
-          "delta_pct": -2.476,
+          "current_weight_pct": 8.021,
+          "constraint_aware_weight_pct": 5.537,
+          "delta_pct": -2.484,
           "direction": "DOWN"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.822,
-          "constraint_aware_weight_pct": 10.475,
-          "delta_pct": -2.347,
+          "current_weight_pct": 12.847,
+          "constraint_aware_weight_pct": 10.495,
+          "delta_pct": -2.352,
           "direction": "DOWN"
         },
         {
           "ticker": "IFRA",
-          "current_weight_pct": 3.673,
-          "constraint_aware_weight_pct": 5.939,
-          "delta_pct": 2.266,
+          "current_weight_pct": 3.681,
+          "constraint_aware_weight_pct": 5.944,
+          "delta_pct": 2.263,
           "direction": "UP"
         },
         {
           "ticker": "AVUV",
-          "current_weight_pct": 11.096,
-          "constraint_aware_weight_pct": 9.361,
-          "delta_pct": -1.735,
+          "current_weight_pct": 11.118,
+          "constraint_aware_weight_pct": 9.372,
+          "delta_pct": -1.746,
           "direction": "DOWN"
         },
         {
           "ticker": "VEA",
-          "current_weight_pct": 4.343,
-          "constraint_aware_weight_pct": 6.076,
-          "delta_pct": 1.733,
+          "current_weight_pct": 4.351,
+          "constraint_aware_weight_pct": 6.08,
+          "delta_pct": 1.729,
           "direction": "UP"
         },
         {
           "ticker": "ETH-USD",
-          "current_weight_pct": 4.738,
-          "constraint_aware_weight_pct": 3.389,
-          "delta_pct": -1.349,
+          "current_weight_pct": 4.702,
+          "constraint_aware_weight_pct": 3.372,
+          "delta_pct": -1.33,
           "direction": "DOWN"
         },
         {
           "ticker": "USMV",
-          "current_weight_pct": 9.246,
-          "constraint_aware_weight_pct": 10.451,
-          "delta_pct": 1.205,
+          "current_weight_pct": 9.263,
+          "constraint_aware_weight_pct": 10.459,
+          "delta_pct": 1.196,
           "direction": "UP"
         },
         {
           "ticker": "NVDA",
-          "current_weight_pct": 0.841,
+          "current_weight_pct": 0.842,
           "constraint_aware_weight_pct": 1.841,
-          "delta_pct": 1.0,
+          "delta_pct": 0.999,
           "direction": "UP"
         },
         {
           "ticker": "2317",
-          "current_weight_pct": 1.808,
-          "constraint_aware_weight_pct": 2.643,
-          "delta_pct": 0.835,
+          "current_weight_pct": 1.812,
+          "constraint_aware_weight_pct": 2.645,
+          "delta_pct": 0.833,
           "direction": "UP"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.365,
+          "current_weight_pct": 4.373,
           "constraint_aware_weight_pct": 5.0,
-          "delta_pct": 0.635,
+          "delta_pct": 0.627,
           "direction": "UP"
         }
       ],
       "weights_pct": {
-        "00981A": 5.53,
-        "2317": 2.643,
-        "2382": 3.287,
-        "AVUV": 9.361,
+        "00981A": 5.537,
+        "2317": 2.645,
+        "2382": 3.293,
+        "AVUV": 9.372,
         "BOXX": 17.204,
-        "BTC-USD": 5.726,
-        "ETH-USD": 3.389,
+        "BTC-USD": 5.662,
+        "ETH-USD": 3.372,
         "GLDM": 5.0,
-        "IFRA": 5.939,
+        "IFRA": 5.944,
         "NVDA": 1.841,
-        "PICK": 3.575,
-        "QQQ": 9.503,
-        "USMV": 10.451,
-        "VEA": 6.076,
-        "VOO": 10.475
+        "PICK": 3.581,
+        "QQQ": 9.515,
+        "USMV": 10.459,
+        "VEA": 6.08,
+        "VOO": 10.495
       },
       "reason_codes": [
         "constraint_pass",
@@ -1283,13 +1283,13 @@
       "not_sell_signal": true,
       "requires_manual_review": true,
       "research_only": true,
-      "turnover_vs_current_pct": 13.302,
-      "risk_reduction_score": 9.098,
-      "ranking_score": -0.091,
+      "turnover_vs_current_pct": 13.318,
+      "risk_reduction_score": 9.12,
+      "ranking_score": -0.09,
       "ranking_status": "observe_only",
       "score_components": {
-        "risk_reduction_component": 2.275,
-        "alpha_alignment_component": 0.405,
+        "risk_reduction_component": 2.28,
+        "alpha_alignment_component": 0.404,
         "constraint_component": 1.0,
         "turnover_component": 0.5,
         "regime_component": -1.0,
@@ -1299,79 +1299,79 @@
       "alpha_alignment_top_contributors": [
         {
           "ticker": "BOXX",
-          "delta_pct": 12.668,
-          "alpha_research_score": 0.476,
-          "alignment_contribution": 6.03
+          "delta_pct": 12.69,
+          "alpha_research_score": 0.473,
+          "alignment_contribution": 6.002
         },
         {
           "ticker": "GLDM",
-          "delta_pct": 0.635,
-          "alpha_research_score": -1.366,
-          "alignment_contribution": -0.867
+          "delta_pct": 0.626,
+          "alpha_research_score": -1.359,
+          "alignment_contribution": -0.851
         },
         {
           "ticker": "VOO",
-          "delta_pct": -0.634,
-          "alpha_research_score": -0.766,
-          "alignment_contribution": 0.486
+          "delta_pct": -0.628,
+          "alpha_research_score": -0.761,
+          "alignment_contribution": 0.478
         }
       ],
       "regime_overlay_status": "regime_watch_high_turnover",
       "constraint_aware_exposure": {
-        "cash_pct": 23.687,
+        "cash_pct": 23.732,
         "gold_pct": 5.0,
-        "crypto_pct": 13.251,
-        "taiwan_pct": 13.101,
-        "other_pct": 44.961,
-        "max_single_weight_pct": 23.687,
+        "crypto_pct": 13.083,
+        "taiwan_pct": 13.126,
+        "other_pct": 45.058,
+        "max_single_weight_pct": 23.732,
         "max_single_ticker": "BOXX"
       },
       "top_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.02,
-          "constraint_aware_weight_pct": 23.687,
-          "delta_pct": 12.667,
+          "current_weight_pct": 11.041,
+          "constraint_aware_weight_pct": 23.732,
+          "delta_pct": 12.691,
           "direction": "UP"
         },
         {
           "ticker": "QQQ",
-          "current_weight_pct": 12.667,
+          "current_weight_pct": 12.691,
           "constraint_aware_weight_pct": 0.0,
-          "delta_pct": -12.667,
+          "delta_pct": -12.691,
           "direction": "DOWN"
         },
         {
           "ticker": "GLDM",
-          "current_weight_pct": 4.365,
+          "current_weight_pct": 4.373,
           "constraint_aware_weight_pct": 5.0,
-          "delta_pct": 0.635,
+          "delta_pct": 0.627,
           "direction": "UP"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.822,
-          "constraint_aware_weight_pct": 12.187,
-          "delta_pct": -0.635,
+          "current_weight_pct": 12.847,
+          "constraint_aware_weight_pct": 12.22,
+          "delta_pct": -0.627,
           "direction": "DOWN"
         }
       ],
       "weights_pct": {
-        "00981A": 8.006,
-        "2317": 1.808,
-        "2382": 3.287,
-        "AVUV": 11.096,
-        "BOXX": 23.687,
-        "BTC-USD": 8.513,
-        "ETH-USD": 4.738,
+        "00981A": 8.021,
+        "2317": 1.812,
+        "2382": 3.293,
+        "AVUV": 11.118,
+        "BOXX": 23.732,
+        "BTC-USD": 8.381,
+        "ETH-USD": 4.702,
         "GLDM": 5.0,
-        "IFRA": 3.673,
-        "NVDA": 0.841,
-        "PICK": 3.575,
+        "IFRA": 3.681,
+        "NVDA": 0.842,
+        "PICK": 3.581,
         "QQQ": 0.0,
-        "USMV": 9.246,
-        "VEA": 4.343,
-        "VOO": 12.187
+        "USMV": 9.263,
+        "VEA": 4.351,
+        "VOO": 12.22
       },
       "reason_codes": [
         "turnover_too_high_review_only",
@@ -1396,13 +1396,13 @@
       "not_sell_signal": true,
       "requires_manual_review": true,
       "research_only": true,
-      "turnover_vs_current_pct": 16.579,
+      "turnover_vs_current_pct": 16.528,
       "risk_reduction_score": null,
-      "ranking_score": -0.975,
+      "ranking_score": -0.976,
       "ranking_status": "observe_only",
       "score_components": {
         "risk_reduction_component": 0.0,
-        "alpha_alignment_component": 0.798,
+        "alpha_alignment_component": 0.794,
         "constraint_component": 1.0,
         "turnover_component": -1.5,
         "regime_component": -1.0,
@@ -1412,172 +1412,172 @@
       "alpha_alignment_top_contributors": [
         {
           "ticker": "BTC-USD",
-          "delta_pct": -2.815,
-          "alpha_research_score": -3.381,
-          "alignment_contribution": 9.518
+          "delta_pct": -2.737,
+          "alpha_research_score": -3.412,
+          "alignment_contribution": 9.339
         },
         {
           "ticker": "00981A",
-          "delta_pct": -2.138,
+          "delta_pct": -2.147,
           "alpha_research_score": -3.021,
-          "alignment_contribution": 6.459
+          "alignment_contribution": 6.486
         },
         {
           "ticker": "BOXX",
-          "delta_pct": 11.702,
-          "alpha_research_score": 0.476,
-          "alignment_contribution": 5.57
+          "delta_pct": 11.668,
+          "alpha_research_score": 0.473,
+          "alignment_contribution": 5.519
         },
         {
           "ticker": "QQQ",
-          "delta_pct": -3.999,
-          "alpha_research_score": -1.281,
-          "alignment_contribution": 5.123
+          "delta_pct": -4.002,
+          "alpha_research_score": -1.271,
+          "alignment_contribution": 5.087
         },
         {
           "ticker": "ETH-USD",
-          "delta_pct": -1.396,
-          "alpha_research_score": -3.323,
-          "alignment_contribution": 4.639
+          "delta_pct": -1.372,
+          "alpha_research_score": -3.35,
+          "alignment_contribution": 4.596
         },
         {
           "ticker": "2317",
-          "delta_pct": 1.479,
-          "alpha_research_score": -2.852,
-          "alignment_contribution": -4.218
+          "delta_pct": 1.477,
+          "alpha_research_score": -2.839,
+          "alignment_contribution": -4.193
         },
         {
           "ticker": "VOO",
-          "delta_pct": -3.606,
-          "alpha_research_score": -0.766,
-          "alignment_contribution": 2.762
+          "delta_pct": -3.621,
+          "alpha_research_score": -0.761,
+          "alignment_contribution": 2.756
         },
         {
           "ticker": "AVUV",
-          "delta_pct": -2.52,
-          "alpha_research_score": -1.032,
-          "alignment_contribution": 2.601
+          "delta_pct": -2.534,
+          "alpha_research_score": -1.027,
+          "alignment_contribution": 2.602
         }
       ],
       "regime_overlay_status": "regime_watch_high_turnover",
       "constraint_aware_exposure": {
-        "cash_pct": 22.721,
+        "cash_pct": 22.71,
         "gold_pct": 5.0,
-        "crypto_pct": 9.049,
-        "taiwan_pct": 13.075,
-        "other_pct": 50.155,
-        "max_single_weight_pct": 22.721,
+        "crypto_pct": 8.966,
+        "taiwan_pct": 13.088,
+        "other_pct": 50.236,
+        "max_single_weight_pct": 22.71,
         "max_single_ticker": "BOXX"
       },
       "top_adjustments": [
         {
           "ticker": "BOXX",
-          "current_weight_pct": 11.02,
-          "constraint_aware_weight_pct": 22.721,
-          "delta_pct": 11.701,
+          "current_weight_pct": 11.041,
+          "constraint_aware_weight_pct": 22.71,
+          "delta_pct": 11.668,
           "direction": "UP"
         },
         {
           "ticker": "QQQ",
-          "current_weight_pct": 12.667,
-          "constraint_aware_weight_pct": 8.667,
+          "current_weight_pct": 12.691,
+          "constraint_aware_weight_pct": 8.691,
           "delta_pct": -4.0,
           "direction": "DOWN"
         },
         {
           "ticker": "VOO",
-          "current_weight_pct": 12.822,
-          "constraint_aware_weight_pct": 9.215,
-          "delta_pct": -3.607,
+          "current_weight_pct": 12.847,
+          "constraint_aware_weight_pct": 9.227,
+          "delta_pct": -3.62,
           "direction": "DOWN"
         },
         {
           "ticker": "BTC-USD",
-          "current_weight_pct": 8.513,
-          "constraint_aware_weight_pct": 5.704,
-          "delta_pct": -2.809,
+          "current_weight_pct": 8.381,
+          "constraint_aware_weight_pct": 5.639,
+          "delta_pct": -2.742,
           "direction": "DOWN"
         },
         {
           "ticker": "AVUV",
-          "current_weight_pct": 11.096,
-          "constraint_aware_weight_pct": 8.575,
-          "delta_pct": -2.521,
+          "current_weight_pct": 11.118,
+          "constraint_aware_weight_pct": 8.585,
+          "delta_pct": -2.533,
           "direction": "DOWN"
         },
         {
           "ticker": "00981A",
-          "current_weight_pct": 8.006,
-          "constraint_aware_weight_pct": 5.867,
-          "delta_pct": -2.139,
+          "current_weight_pct": 8.021,
+          "constraint_aware_weight_pct": 5.875,
+          "delta_pct": -2.146,
           "direction": "DOWN"
         },
         {
           "ticker": "2317",
-          "current_weight_pct": 1.808,
-          "constraint_aware_weight_pct": 3.287,
-          "delta_pct": 1.479,
+          "current_weight_pct": 1.812,
+          "constraint_aware_weight_pct": 3.289,
+          "delta_pct": 1.477,
           "direction": "UP"
         },
         {
           "ticker": "ETH-USD",
-          "current_weight_pct": 4.738,
-          "constraint_aware_weight_pct": 3.345,
-          "delta_pct": -1.393,
+          "current_weight_pct": 4.702,
+          "constraint_aware_weight_pct": 3.327,
+          "delta_pct": -1.375,
           "direction": "DOWN"
         },
         {
           "ticker": "IFRA",
-          "current_weight_pct": 3.673,
-          "constraint_aware_weight_pct": 4.96,
-          "delta_pct": 1.287,
+          "current_weight_pct": 3.681,
+          "constraint_aware_weight_pct": 4.963,
+          "delta_pct": 1.282,
           "direction": "UP"
         },
         {
           "ticker": "NVDA",
-          "current_weight_pct": 0.841,
-          "constraint_aware_weight_pct": 1.684,
+          "current_weight_pct": 0.842,
+          "constraint_aware_weight_pct": 1.685,
           "delta_pct": 0.843,
           "direction": "UP"
         },
         {
-          "ticker": "GLDM",
-          "current_weight_pct": 4.365,
-          "constraint_aware_weight_pct": 5.0,
-          "delta_pct": 0.635,
+          "ticker": "2382",
+          "current_weight_pct": 3.293,
+          "constraint_aware_weight_pct": 3.924,
+          "delta_pct": 0.631,
           "direction": "UP"
         },
         {
-          "ticker": "2382",
-          "current_weight_pct": 3.287,
-          "constraint_aware_weight_pct": 3.921,
-          "delta_pct": 0.634,
+          "ticker": "GLDM",
+          "current_weight_pct": 4.373,
+          "constraint_aware_weight_pct": 5.0,
+          "delta_pct": 0.627,
           "direction": "UP"
         },
         {
           "ticker": "USMV",
-          "current_weight_pct": 9.246,
-          "constraint_aware_weight_pct": 9.136,
+          "current_weight_pct": 9.263,
+          "constraint_aware_weight_pct": 9.153,
           "delta_pct": -0.11,
           "direction": "DOWN"
         }
       ],
       "weights_pct": {
-        "00981A": 5.867,
-        "2317": 3.287,
-        "2382": 3.921,
-        "AVUV": 8.575,
-        "BOXX": 22.721,
-        "BTC-USD": 5.704,
-        "ETH-USD": 3.345,
+        "00981A": 5.875,
+        "2317": 3.289,
+        "2382": 3.924,
+        "AVUV": 8.585,
+        "BOXX": 22.71,
+        "BTC-USD": 5.639,
+        "ETH-USD": 3.327,
         "GLDM": 5.0,
-        "IFRA": 4.96,
-        "NVDA": 1.684,
-        "PICK": 3.575,
-        "QQQ": 8.667,
-        "USMV": 9.136,
-        "VEA": 4.343,
-        "VOO": 9.215
+        "IFRA": 4.963,
+        "NVDA": 1.685,
+        "PICK": 3.581,
+        "QQQ": 8.691,
+        "USMV": 9.153,
+        "VEA": 4.351,
+        "VOO": 9.227
       },
       "reason_codes": [
         "turnover_too_high_review_only",
@@ -1594,11 +1594,11 @@
   "summary": {
     "candidate_count": 11,
     "status_counts": {
-      "further_research": 2,
-      "observe_only": 9
+      "further_research": 3,
+      "observe_only": 8
     },
-    "further_research_count": 2,
-    "observe_only_count": 9,
+    "further_research_count": 3,
+    "observe_only_count": 8,
     "excluded_count": 0,
     "top_ranked_candidates": [
       "v5_2_v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX",
@@ -1609,7 +1609,8 @@
     ],
     "top_further_research": [
       "v5_2_v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX",
-      "v5_2_v2_3_from_v2_2_trim_BTC_USD_100pct_to_BOXX"
+      "v5_2_v2_3_from_v2_2_trim_BTC_USD_100pct_to_BOXX",
+      "v5_2_v2_3_from_v2_2_trim_ETH_USD_50pct_to_BOXX"
     ],
     "research_boundary": "調倉研究候選排序不是買入建議、不是賣出建議、不是最佳配置，也不是交易指令。"
   },

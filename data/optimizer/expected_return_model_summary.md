@@ -1,6 +1,6 @@
 # Expected Return Model v3.2
 
-Generated: `2026-12-13T06:26:07+00:00`
+Generated: `2026-12-13T11:37:33+00:00`
 
 ## Safety boundary
 

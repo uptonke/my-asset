@@ -1,6 +1,6 @@
 # Walk-forward Backtest v3.3
 
-Generated: `2026-12-13T06:26:20+00:00`
+Generated: `2026-12-13T11:37:44+00:00`
 
 ## Safety boundary
 
@@ -20,8 +20,8 @@ Generated: `2026-12-13T06:26:20+00:00`
 
 | Method | Folds | Avg ES95 | Avg Vol | Avg Turnover | Risk win rate | Decision |
 |---|---:|---:|---:|---:|---:|---|
-| `inverse_vol_baseline` | 20 | 0.0 | 0.0 | 27.054 | 0.0 | `watch_only_validation` |
-| `scipy_min_variance_fallback` | 20 | 0.0 | 0.0 | 77.993 | 0.0 | `watch_only_validation` |
+| `inverse_vol_baseline` | 20 | 0.0 | 0.0 | 26.973 | 0.0 | `watch_only_validation` |
+| `scipy_min_variance_fallback` | 20 | 0.0 | 0.0 | 77.959 | 0.0 | `watch_only_validation` |
 | `current_weight` | 20 | 0.0 | 0.0 | 0.0 | None | `baseline` |
 
 ## Warnings

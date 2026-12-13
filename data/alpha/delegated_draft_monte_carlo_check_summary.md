@@ -1,6 +1,6 @@
 # v10.5 Delegated Draft Monte Carlo Reference Check
 
-- Generated: `2026-12-13T06:26:44+00:00`
+- Generated: `2026-12-13T11:38:08+00:00`
 - Reference check status: **reference_available**
 - Delegated draft status: `machine_delegated_draft_available`
 - Draft line count: `3`

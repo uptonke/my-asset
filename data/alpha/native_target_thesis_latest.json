@@ -1,7 +1,7 @@
 {
   "version": "v10.5.3",
   "status": "thesis_available",
-  "generated_at": "2026-12-13T06:26:44+00:00",
+  "generated_at": "2026-12-13T11:38:08+00:00",
   "mode": "target_weight_origin_thesis_aggregation",
   "safe_mode": true,
   "research_only": true,
@@ -50,34 +50,34 @@
   "thesis_rows": [
     {
       "ticker": "00981A",
-      "current_weight_pct": 8.0166,
+      "current_weight_pct": 8.0164,
       "cloud_target_weight_pct": 20.0,
-      "v105_native_target_weight_pct": 8.5475,
+      "v105_native_target_weight_pct": 8.5512,
       "final_suggested_weight_pct": 11.1626,
-      "delta_weight_pct": 3.1461,
+      "delta_weight_pct": 3.1462,
       "direction": "UP",
-      "target_origin_thesis": "雲端%=20.0000% 高於目前 8.0166%（+11.9834pp），雲端 Daily Quant / stock_meta 來源支持加碼。 v10.5 原生權重=8.5475% 接近目前 8.0166%，Optimizer Lab 原生引擎偏向維持。 雙來源初始混合=50%×雲端%+50%×v10.5%=14.2737%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.5000，只採納部分 drift。 最終建議%=11.1626% 高於目前，形成加碼目標；差異 +3.1460pp。 v10.5% 原生來源：v5.1 alpha 分數偏負向（-3.021），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 7、delta -8.006pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
+      "target_origin_thesis": "雲端%=20.0000% 高於目前 8.0164%（+11.9836pp），雲端 Daily Quant / stock_meta 來源支持加碼。 v10.5 原生權重=8.5512% 接近目前 8.0164%，Optimizer Lab 原生引擎偏向維持。 雙來源初始混合=50%×雲端%+50%×v10.5%=14.2756%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.5000，只採納部分 drift。 最終建議%=11.1626% 高於目前，形成加碼目標；差異 +3.1462pp。 v10.5% 原生來源：v5.1 alpha 分數偏負向（-3.021），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 7、delta -8.021pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
       "target_origin_bullets": [
-        "雲端%=20.0000% 高於目前 8.0166%（+11.9834pp），雲端 Daily Quant / stock_meta 來源支持加碼。",
-        "v10.5 原生權重=8.5475% 接近目前 8.0166%，Optimizer Lab 原生引擎偏向維持。",
-        "雙來源初始混合=50%×雲端%+50%×v10.5%=14.2737%。",
+        "雲端%=20.0000% 高於目前 8.0164%（+11.9836pp），雲端 Daily Quant / stock_meta 來源支持加碼。",
+        "v10.5 原生權重=8.5512% 接近目前 8.0164%，Optimizer Lab 原生引擎偏向維持。",
+        "雙來源初始混合=50%×雲端%+50%×v10.5%=14.2756%。",
         "因雲端%與 v10.5%分歧，套用衝突縮放係數 0.5000，只採納部分 drift。",
-        "最終建議%=11.1626% 高於目前，形成加碼目標；差異 +3.1460pp。",
-        "v10.5% 原生來源：v5.1 alpha 分數偏負向（-3.021），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 7、delta -8.006pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
+        "最終建議%=11.1626% 高於目前，形成加碼目標；差異 +3.1462pp。",
+        "v10.5% 原生來源：v5.1 alpha 分數偏負向（-3.021），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 7、delta -8.021pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
       ],
       "v105_native_driver_bullets": [
         "v5.1 alpha 分數偏負向（-3.021），壓低 v10.5 原生權重",
-        "v5.2 候選排序多數指向減碼；代表案例 rank 7、delta -8.006pp",
+        "v5.2 候選排序多數指向減碼；代表案例 rank 7、delta -8.021pp",
         "Daily Quant / Monte Carlo 風險模式：high_tail_pressure"
       ],
-      "dual_blend_pre_conflict_pct": 14.2737,
-      "cloud_delta_vs_current_pct": 11.9834,
-      "native_delta_vs_current_pct": 0.5309,
-      "final_delta_vs_current_pct": 3.146,
+      "dual_blend_pre_conflict_pct": 14.2756,
+      "cloud_delta_vs_current_pct": 11.9836,
+      "native_delta_vs_current_pct": 0.5348,
+      "final_delta_vs_current_pct": 3.1462,
       "cloud_target_pressure": "increase",
       "v105_native_target_pressure": "near_current",
       "final_target_pressure": "increase",
-      "cloud_vs_native_gap_pct": 11.4525,
+      "cloud_vs_native_gap_pct": 11.4488,
       "cloud_direction_vs_current": "UP",
       "native_direction_vs_current": "UP",
       "final_direction_vs_current": "UP",
@@ -92,14 +92,14 @@
         "available": true,
         "best_rank": 7,
         "best_ranking_status": "observe_only",
-        "best_ranking_score": 0.593,
+        "best_ranking_score": 0.594,
         "matched_adjustments": [
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_00981A_100pct_to_BOXX",
             "rank": 7,
             "ranking_status": "observe_only",
-            "ranking_score": 0.593,
-            "delta_pct": -8.006,
+            "ranking_score": 0.594,
+            "delta_pct": -8.021,
             "direction": "DOWN",
             "reason_codes": [
               "turnover_too_high_review_only",
@@ -115,7 +115,7 @@
             "rank": 8,
             "ranking_status": "observe_only",
             "ranking_score": 0.407,
-            "delta_pct": -1.566,
+            "delta_pct": -1.57,
             "direction": "DOWN",
             "reason_codes": [
               "turnover_too_high_review_only",
@@ -130,8 +130,8 @@
             "ranking_id": "v5_2_v2_3_v2_1_inverse_vol_baseline",
             "rank": 9,
             "ranking_status": "observe_only",
-            "ranking_score": 0.331,
-            "delta_pct": -2.476,
+            "ranking_score": 0.33,
+            "delta_pct": -2.484,
             "direction": "DOWN",
             "reason_codes": [
               "constraint_pass",
@@ -147,23 +147,23 @@
           {
             "ranking_id": "v5_2_v2_3_v2_1_riskfolio_hrp_mv",
             "rank": 8,
-            "delta_pct": -1.565,
+            "delta_pct": -1.571,
             "alpha_research_score": -3.021,
-            "alignment_contribution": 4.728
+            "alignment_contribution": 4.746
           },
           {
             "ranking_id": "v5_2_v2_3_v2_1_inverse_vol_baseline",
             "rank": 9,
-            "delta_pct": -2.475,
+            "delta_pct": -2.485,
             "alpha_research_score": -3.021,
-            "alignment_contribution": 7.477
+            "alignment_contribution": 7.507
           },
           {
             "ranking_id": "v5_2_v2_3_v2_1_riskfolio_risk_parity_mv",
             "rank": 11,
-            "delta_pct": -2.138,
+            "delta_pct": -2.147,
             "alpha_research_score": -3.021,
-            "alignment_contribution": 6.459
+            "alignment_contribution": 6.486
           }
         ]
       },
@@ -188,38 +188,38 @@
         "conflict_adjustment_factor:0.5",
         "price_quality:holdings_snapshot"
       ],
-      "thesis_summary": "最終建議權重高於現有權重，形成加碼草案依據。 雲端目標 20.0% 與 v10.5 原生目標 8.5475% 以 50/50 形成雙來源基礎；分歧約 11.4525 個百分點。 雲端%與 v10.5%方向一致，訊號一致性較高。 v5.1 alpha research score 約 -3.021，研究分層為 negative_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
+      "thesis_summary": "最終建議權重高於現有權重，形成加碼草案依據。 雲端目標 20.0% 與 v10.5 原生目標 8.5512% 以 50/50 形成雙來源基礎；分歧約 11.4488 個百分點。 雲端%與 v10.5%方向一致，訊號一致性較高。 v5.1 alpha research score 約 -3.021，研究分層為 negative_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
     },
     {
       "ticker": "2317",
-      "current_weight_pct": 1.8109,
+      "current_weight_pct": 1.8108,
       "cloud_target_weight_pct": 20.0,
-      "v105_native_target_weight_pct": 1.9365,
-      "final_suggested_weight_pct": 4.1042,
+      "v105_native_target_weight_pct": 1.9379,
+      "final_suggested_weight_pct": 4.1041,
       "delta_weight_pct": 2.2933,
       "direction": "UP",
-      "target_origin_thesis": "雲端%=20.0000% 高於目前 1.8109%（+18.1891pp），雲端 Daily Quant / stock_meta 來源支持加碼。 v10.5 原生權重=1.9365% 接近目前 1.8109%，Optimizer Lab 原生引擎偏向維持。 雙來源初始混合=50%×雲端%+50%×v10.5%=10.9682%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.2500，只採納部分 drift。 最終建議%=4.1042% 高於目前，形成加碼目標；差異 +2.2933pp。 v10.5% 原生來源：v5.1 alpha 分數偏負向（-2.852），壓低 v10.5 原生權重；v5.2 候選排序多數指向加碼；代表案例 rank 9、delta 0.835pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
+      "target_origin_thesis": "雲端%=20.0000% 高於目前 1.8108%（+18.1892pp），雲端 Daily Quant / stock_meta 來源支持加碼。 v10.5 原生權重=1.9379% 接近目前 1.8108%，Optimizer Lab 原生引擎偏向維持。 雙來源初始混合=50%×雲端%+50%×v10.5%=10.9689%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.2500，只採納部分 drift。 最終建議%=4.1041% 高於目前，形成加碼目標；差異 +2.2933pp。 v10.5% 原生來源：v5.1 alpha 分數偏負向（-2.839），壓低 v10.5 原生權重；v5.2 候選排序多數指向加碼；代表案例 rank 9、delta 0.833pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
       "target_origin_bullets": [
-        "雲端%=20.0000% 高於目前 1.8109%（+18.1891pp），雲端 Daily Quant / stock_meta 來源支持加碼。",
-        "v10.5 原生權重=1.9365% 接近目前 1.8109%，Optimizer Lab 原生引擎偏向維持。",
-        "雙來源初始混合=50%×雲端%+50%×v10.5%=10.9682%。",
+        "雲端%=20.0000% 高於目前 1.8108%（+18.1892pp），雲端 Daily Quant / stock_meta 來源支持加碼。",
+        "v10.5 原生權重=1.9379% 接近目前 1.8108%，Optimizer Lab 原生引擎偏向維持。",
+        "雙來源初始混合=50%×雲端%+50%×v10.5%=10.9689%。",
         "因雲端%與 v10.5%分歧，套用衝突縮放係數 0.2500，只採納部分 drift。",
-        "最終建議%=4.1042% 高於目前，形成加碼目標；差異 +2.2933pp。",
-        "v10.5% 原生來源：v5.1 alpha 分數偏負向（-2.852），壓低 v10.5 原生權重；v5.2 候選排序多數指向加碼；代表案例 rank 9、delta 0.835pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
+        "最終建議%=4.1041% 高於目前，形成加碼目標；差異 +2.2933pp。",
+        "v10.5% 原生來源：v5.1 alpha 分數偏負向（-2.839），壓低 v10.5 原生權重；v5.2 候選排序多數指向加碼；代表案例 rank 9、delta 0.833pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
       ],
       "v105_native_driver_bullets": [
-        "v5.1 alpha 分數偏負向（-2.852），壓低 v10.5 原生權重",
-        "v5.2 候選排序多數指向加碼；代表案例 rank 9、delta 0.835pp",
+        "v5.1 alpha 分數偏負向（-2.839），壓低 v10.5 原生權重",
+        "v5.2 候選排序多數指向加碼；代表案例 rank 9、delta 0.833pp",
         "Daily Quant / Monte Carlo 風險模式：high_tail_pressure"
       ],
-      "dual_blend_pre_conflict_pct": 10.9682,
-      "cloud_delta_vs_current_pct": 18.1891,
-      "native_delta_vs_current_pct": 0.1256,
+      "dual_blend_pre_conflict_pct": 10.9689,
+      "cloud_delta_vs_current_pct": 18.1892,
+      "native_delta_vs_current_pct": 0.1271,
       "final_delta_vs_current_pct": 2.2933,
       "cloud_target_pressure": "increase",
       "v105_native_target_pressure": "near_current",
       "final_target_pressure": "increase",
-      "cloud_vs_native_gap_pct": 18.0635,
+      "cloud_vs_native_gap_pct": 18.0621,
       "cloud_direction_vs_current": "UP",
       "native_direction_vs_current": "UP",
       "final_direction_vs_current": "UP",
@@ -227,21 +227,21 @@
       "conflict_adjustment_factor": 0.25,
       "daily_quant_mc_multiplier": 1.0,
       "mc_fragile_node": false,
-      "alpha_research_score": -2.852,
+      "alpha_research_score": -2.839,
       "alpha_research_band": "negative_research_prior",
       "alpha_research_disposition": "observe_only_risk_penalty",
       "ranking_evidence": {
         "available": true,
         "best_rank": 11,
         "best_ranking_status": "observe_only",
-        "best_ranking_score": -0.975,
+        "best_ranking_score": -0.976,
         "matched_adjustments": [
           {
             "ranking_id": "v5_2_v2_3_v2_1_inverse_vol_baseline",
             "rank": 9,
             "ranking_status": "observe_only",
-            "ranking_score": 0.331,
-            "delta_pct": 0.835,
+            "ranking_score": 0.33,
+            "delta_pct": 0.833,
             "direction": "UP",
             "reason_codes": [
               "constraint_pass",
@@ -256,8 +256,8 @@
             "ranking_id": "v5_2_v2_3_v2_1_riskfolio_risk_parity_mv",
             "rank": 11,
             "ranking_status": "observe_only",
-            "ranking_score": -0.975,
-            "delta_pct": 1.479,
+            "ranking_score": -0.976,
+            "delta_pct": 1.477,
             "direction": "UP",
             "reason_codes": [
               "turnover_too_high_review_only",
@@ -273,16 +273,16 @@
           {
             "ranking_id": "v5_2_v2_3_v2_1_inverse_vol_baseline",
             "rank": 9,
-            "delta_pct": 0.835,
-            "alpha_research_score": -2.852,
-            "alignment_contribution": -2.381
+            "delta_pct": 0.833,
+            "alpha_research_score": -2.839,
+            "alignment_contribution": -2.365
           },
           {
             "ranking_id": "v5_2_v2_3_v2_1_riskfolio_risk_parity_mv",
             "rank": 11,
-            "delta_pct": 1.479,
-            "alpha_research_score": -2.852,
-            "alignment_contribution": -4.218
+            "delta_pct": 1.477,
+            "alpha_research_score": -2.839,
+            "alignment_contribution": -4.193
           }
         ]
       },
@@ -300,46 +300,46 @@
       "reason_codes": [
         "cloud_target_available",
         "v105_native_target_available",
-        "alpha_score:-2.852",
+        "alpha_score:-2.839",
         "alpha:observe_only_risk_penalty",
         "v5_2_ranking_evidence_available",
         "risk_mode:high_tail_pressure",
         "conflict_adjustment_factor:0.25",
         "price_quality:holdings_snapshot"
       ],
-      "thesis_summary": "最終建議權重高於現有權重，形成加碼草案依據。 雲端目標 20.0% 與 v10.5 原生目標 1.9365% 以 50/50 形成雙來源基礎；分歧約 18.0635 個百分點。 雲端%與 v10.5%方向一致，訊號一致性較高。 v5.1 alpha research score 約 -2.852，研究分層為 negative_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
+      "thesis_summary": "最終建議權重高於現有權重，形成加碼草案依據。 雲端目標 20.0% 與 v10.5 原生目標 1.9379% 以 50/50 形成雙來源基礎；分歧約 18.0621 個百分點。 雲端%與 v10.5%方向一致，訊號一致性較高。 v5.1 alpha research score 約 -2.839，研究分層為 negative_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
     },
     {
       "ticker": "VEA",
-      "current_weight_pct": 4.349,
+      "current_weight_pct": 4.3489,
       "cloud_target_weight_pct": 3.0,
-      "v105_native_target_weight_pct": 3.0439,
-      "final_suggested_weight_pct": 3.0314,
-      "delta_weight_pct": -1.3175,
+      "v105_native_target_weight_pct": 3.0453,
+      "final_suggested_weight_pct": 3.0316,
+      "delta_weight_pct": -1.3173,
       "direction": "DOWN",
-      "target_origin_thesis": "雲端%=3.0000% 低於目前 4.3490%（-1.3490pp），雲端 Daily Quant / stock_meta 來源支持減碼。 v10.5 原生權重=3.0439% 低於目前 4.3490%（-1.3051pp），Optimizer Lab 原生引擎支持減碼。 雙來源初始混合=50%×雲端%+50%×v10.5%=3.0219%。 最終建議%=3.0314% 低於目前，形成減碼目標；差異 -1.3176pp。 v10.5% 原生來源：v5.1 alpha 分數中性附近（-0.657，observe_only）；v5.2 候選排序多數指向加碼；代表案例 rank 9、delta 1.733pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure；該標的被 Monte Carlo / Daily Quant 標示為 fragile node，原生權重已受風險懲罰；Daily Quant / MC multiplier=0.630，代表風險調整已作用於 v10.5 原生權重。",
+      "target_origin_thesis": "雲端%=3.0000% 低於目前 4.3489%（-1.3489pp），雲端 Daily Quant / stock_meta 來源支持減碼。 v10.5 原生權重=3.0453% 低於目前 4.3489%（-1.3036pp），Optimizer Lab 原生引擎支持減碼。 雙來源初始混合=50%×雲端%+50%×v10.5%=3.0227%。 最終建議%=3.0316% 低於目前，形成減碼目標；差異 -1.3173pp。 v10.5% 原生來源：v5.1 alpha 分數中性附近（-0.653，observe_only）；v5.2 候選排序多數指向加碼；代表案例 rank 9、delta 1.729pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure；該標的被 Monte Carlo / Daily Quant 標示為 fragile node，原生權重已受風險懲罰；Daily Quant / MC multiplier=0.630，代表風險調整已作用於 v10.5 原生權重。",
       "target_origin_bullets": [
-        "雲端%=3.0000% 低於目前 4.3490%（-1.3490pp），雲端 Daily Quant / stock_meta 來源支持減碼。",
-        "v10.5 原生權重=3.0439% 低於目前 4.3490%（-1.3051pp），Optimizer Lab 原生引擎支持減碼。",
-        "雙來源初始混合=50%×雲端%+50%×v10.5%=3.0219%。",
-        "最終建議%=3.0314% 低於目前，形成減碼目標；差異 -1.3176pp。",
-        "v10.5% 原生來源：v5.1 alpha 分數中性附近（-0.657，observe_only）；v5.2 候選排序多數指向加碼；代表案例 rank 9、delta 1.733pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure；該標的被 Monte Carlo / Daily Quant 標示為 fragile node，原生權重已受風險懲罰；Daily Quant / MC multiplier=0.630，代表風險調整已作用於 v10.5 原生權重。"
+        "雲端%=3.0000% 低於目前 4.3489%（-1.3489pp），雲端 Daily Quant / stock_meta 來源支持減碼。",
+        "v10.5 原生權重=3.0453% 低於目前 4.3489%（-1.3036pp），Optimizer Lab 原生引擎支持減碼。",
+        "雙來源初始混合=50%×雲端%+50%×v10.5%=3.0227%。",
+        "最終建議%=3.0316% 低於目前，形成減碼目標；差異 -1.3173pp。",
+        "v10.5% 原生來源：v5.1 alpha 分數中性附近（-0.653，observe_only）；v5.2 候選排序多數指向加碼；代表案例 rank 9、delta 1.729pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure；該標的被 Monte Carlo / Daily Quant 標示為 fragile node，原生權重已受風險懲罰；Daily Quant / MC multiplier=0.630，代表風險調整已作用於 v10.5 原生權重。"
       ],
       "v105_native_driver_bullets": [
-        "v5.1 alpha 分數中性附近（-0.657，observe_only）",
-        "v5.2 候選排序多數指向加碼；代表案例 rank 9、delta 1.733pp",
+        "v5.1 alpha 分數中性附近（-0.653，observe_only）",
+        "v5.2 候選排序多數指向加碼；代表案例 rank 9、delta 1.729pp",
         "Daily Quant / Monte Carlo 風險模式：high_tail_pressure",
         "該標的被 Monte Carlo / Daily Quant 標示為 fragile node，原生權重已受風險懲罰",
         "Daily Quant / MC multiplier=0.630，代表風險調整已作用於 v10.5 原生權重"
       ],
-      "dual_blend_pre_conflict_pct": 3.0219,
-      "cloud_delta_vs_current_pct": -1.349,
-      "native_delta_vs_current_pct": -1.3051,
-      "final_delta_vs_current_pct": -1.3176,
+      "dual_blend_pre_conflict_pct": 3.0227,
+      "cloud_delta_vs_current_pct": -1.3489,
+      "native_delta_vs_current_pct": -1.3036,
+      "final_delta_vs_current_pct": -1.3173,
       "cloud_target_pressure": "decrease",
       "v105_native_target_pressure": "decrease",
       "final_target_pressure": "decrease",
-      "cloud_vs_native_gap_pct": 0.0439,
+      "cloud_vs_native_gap_pct": 0.0453,
       "cloud_direction_vs_current": "DOWN",
       "native_direction_vs_current": "DOWN",
       "final_direction_vs_current": "DOWN",
@@ -347,21 +347,21 @@
       "conflict_adjustment_factor": 1.0,
       "daily_quant_mc_multiplier": 0.63,
       "mc_fragile_node": true,
-      "alpha_research_score": -0.657,
+      "alpha_research_score": -0.653,
       "alpha_research_band": "neutral_research_prior",
       "alpha_research_disposition": "observe_only",
       "ranking_evidence": {
         "available": true,
         "best_rank": 9,
         "best_ranking_status": "observe_only",
-        "best_ranking_score": 0.331,
+        "best_ranking_score": 0.33,
         "matched_adjustments": [
           {
             "ranking_id": "v5_2_v2_3_v2_1_inverse_vol_baseline",
             "rank": 9,
             "ranking_status": "observe_only",
-            "ranking_score": 0.331,
-            "delta_pct": 1.733,
+            "ranking_score": 0.33,
+            "delta_pct": 1.729,
             "direction": "UP",
             "reason_codes": [
               "constraint_pass",
@@ -389,46 +389,46 @@
       "reason_codes": [
         "cloud_target_available",
         "v105_native_target_available",
-        "alpha_score:-0.657",
+        "alpha_score:-0.653",
         "alpha:observe_only",
         "v5_2_ranking_evidence_available",
         "risk_mode:high_tail_pressure",
         "monte_carlo_fragile_node_penalty",
         "price_quality:holdings_snapshot"
       ],
-      "thesis_summary": "最終建議權重低於現有權重，形成減碼草案依據。 雲端目標 3.0% 與 v10.5 原生目標 3.0439% 以 50/50 形成雙來源基礎；分歧約 0.0439 個百分點。 雲端%與 v10.5%方向一致，訊號一致性較高。 Monte Carlo / Daily Quant 風險參考標示為 fragile node，因此 v10.5 原生權重已受風險懲罰。 v5.1 alpha research score 約 -0.657，研究分層為 neutral_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
+      "thesis_summary": "最終建議權重低於現有權重，形成減碼草案依據。 雲端目標 3.0% 與 v10.5 原生目標 3.0453% 以 50/50 形成雙來源基礎；分歧約 0.0453 個百分點。 雲端%與 v10.5%方向一致，訊號一致性較高。 Monte Carlo / Daily Quant 風險參考標示為 fragile node，因此 v10.5 原生權重已受風險懲罰。 v5.1 alpha research score 約 -0.653，研究分層為 neutral_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
     },
     {
       "ticker": "BTC-USD",
-      "current_weight_pct": 8.4435,
+      "current_weight_pct": 8.4255,
       "cloud_target_weight_pct": 3.0,
-      "v105_native_target_weight_pct": 4.8269,
-      "final_suggested_weight_pct": 3.9318,
-      "delta_weight_pct": -4.5117,
+      "v105_native_target_weight_pct": 4.8018,
+      "final_suggested_weight_pct": 3.9183,
+      "delta_weight_pct": -4.5072,
       "direction": "DOWN",
-      "target_origin_thesis": "雲端%=3.0000% 低於目前 8.4435%（-5.4435pp），雲端 Daily Quant / stock_meta 來源支持減碼。 v10.5 原生權重=4.8269% 低於目前 8.4435%（-3.6166pp），Optimizer Lab 原生引擎支持減碼。 雙來源初始混合=50%×雲端%+50%×v10.5%=3.9135%。 最終建議%=3.9318% 低於目前，形成減碼目標；差異 -4.5117pp。 v10.5% 原生來源：v5.1 alpha 分數偏負向（-3.381），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 1、delta -4.256pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure；該標的被 Monte Carlo / Daily Quant 標示為 fragile node，原生權重已受風險懲罰；Daily Quant / MC multiplier=0.630，代表風險調整已作用於 v10.5 原生權重。",
+      "target_origin_thesis": "雲端%=3.0000% 低於目前 8.4255%（-5.4255pp），雲端 Daily Quant / stock_meta 來源支持減碼。 v10.5 原生權重=4.8018% 低於目前 8.4255%（-3.6237pp），Optimizer Lab 原生引擎支持減碼。 雙來源初始混合=50%×雲端%+50%×v10.5%=3.9009%。 最終建議%=3.9183% 低於目前，形成減碼目標；差異 -4.5072pp。 v10.5% 原生來源：v5.1 alpha 分數偏負向（-3.412），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 1、delta -4.191pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure；該標的被 Monte Carlo / Daily Quant 標示為 fragile node，原生權重已受風險懲罰；Daily Quant / MC multiplier=0.630，代表風險調整已作用於 v10.5 原生權重。",
       "target_origin_bullets": [
-        "雲端%=3.0000% 低於目前 8.4435%（-5.4435pp），雲端 Daily Quant / stock_meta 來源支持減碼。",
-        "v10.5 原生權重=4.8269% 低於目前 8.4435%（-3.6166pp），Optimizer Lab 原生引擎支持減碼。",
-        "雙來源初始混合=50%×雲端%+50%×v10.5%=3.9135%。",
-        "最終建議%=3.9318% 低於目前，形成減碼目標；差異 -4.5117pp。",
-        "v10.5% 原生來源：v5.1 alpha 分數偏負向（-3.381），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 1、delta -4.256pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure；該標的被 Monte Carlo / Daily Quant 標示為 fragile node，原生權重已受風險懲罰；Daily Quant / MC multiplier=0.630，代表風險調整已作用於 v10.5 原生權重。"
+        "雲端%=3.0000% 低於目前 8.4255%（-5.4255pp），雲端 Daily Quant / stock_meta 來源支持減碼。",
+        "v10.5 原生權重=4.8018% 低於目前 8.4255%（-3.6237pp），Optimizer Lab 原生引擎支持減碼。",
+        "雙來源初始混合=50%×雲端%+50%×v10.5%=3.9009%。",
+        "最終建議%=3.9183% 低於目前，形成減碼目標；差異 -4.5072pp。",
+        "v10.5% 原生來源：v5.1 alpha 分數偏負向（-3.412），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 1、delta -4.191pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure；該標的被 Monte Carlo / Daily Quant 標示為 fragile node，原生權重已受風險懲罰；Daily Quant / MC multiplier=0.630，代表風險調整已作用於 v10.5 原生權重。"
       ],
       "v105_native_driver_bullets": [
-        "v5.1 alpha 分數偏負向（-3.381），壓低 v10.5 原生權重",
-        "v5.2 候選排序多數指向減碼；代表案例 rank 1、delta -4.256pp",
+        "v5.1 alpha 分數偏負向（-3.412），壓低 v10.5 原生權重",
+        "v5.2 候選排序多數指向減碼；代表案例 rank 1、delta -4.191pp",
         "Daily Quant / Monte Carlo 風險模式：high_tail_pressure",
         "該標的被 Monte Carlo / Daily Quant 標示為 fragile node，原生權重已受風險懲罰",
         "Daily Quant / MC multiplier=0.630，代表風險調整已作用於 v10.5 原生權重"
       ],
-      "dual_blend_pre_conflict_pct": 3.9135,
-      "cloud_delta_vs_current_pct": -5.4435,
-      "native_delta_vs_current_pct": -3.6166,
-      "final_delta_vs_current_pct": -4.5117,
+      "dual_blend_pre_conflict_pct": 3.9009,
+      "cloud_delta_vs_current_pct": -5.4255,
+      "native_delta_vs_current_pct": -3.6237,
+      "final_delta_vs_current_pct": -4.5072,
       "cloud_target_pressure": "decrease",
       "v105_native_target_pressure": "decrease",
       "final_target_pressure": "decrease",
-      "cloud_vs_native_gap_pct": 1.8269,
+      "cloud_vs_native_gap_pct": 1.8018,
       "cloud_direction_vs_current": "DOWN",
       "native_direction_vs_current": "DOWN",
       "final_direction_vs_current": "DOWN",
@@ -436,21 +436,21 @@
       "conflict_adjustment_factor": 1.0,
       "daily_quant_mc_multiplier": 0.63,
       "mc_fragile_node": true,
-      "alpha_research_score": -3.381,
+      "alpha_research_score": -3.412,
       "alpha_research_band": "negative_research_prior",
       "alpha_research_disposition": "observe_only_risk_penalty",
       "ranking_evidence": {
         "available": true,
         "best_rank": 2,
         "best_ranking_status": "further_research",
-        "best_ranking_score": 1.22,
+        "best_ranking_score": 1.204,
         "matched_adjustments": [
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX",
             "rank": 1,
             "ranking_status": "further_research",
-            "ranking_score": 1.265,
-            "delta_pct": -4.256,
+            "ranking_score": 1.259,
+            "delta_pct": -4.191,
             "direction": "DOWN",
             "reason_codes": [
               "constraint_pass",
@@ -465,8 +465,8 @@
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_BTC_USD_100pct_to_BOXX",
             "rank": 2,
             "ranking_status": "further_research",
-            "ranking_score": 1.22,
-            "delta_pct": -8.513,
+            "ranking_score": 1.204,
+            "delta_pct": -8.381,
             "direction": "DOWN",
             "reason_codes": [
               "turnover_too_high_review_only",
@@ -481,8 +481,8 @@
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_BTC_USD_25pct_to_BOXX",
             "rank": 4,
             "ranking_status": "observe_only",
-            "ranking_score": 0.986,
-            "delta_pct": -2.128,
+            "ranking_score": 0.983,
+            "delta_pct": -2.095,
             "direction": "DOWN",
             "reason_codes": [
               "constraint_pass",
@@ -498,23 +498,23 @@
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX",
             "rank": 1,
-            "delta_pct": -4.262,
-            "alpha_research_score": -3.381,
-            "alignment_contribution": 14.41
+            "delta_pct": -4.186,
+            "alpha_research_score": -3.412,
+            "alignment_contribution": 14.283
           },
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_BTC_USD_25pct_to_BOXX",
             "rank": 4,
-            "delta_pct": -2.134,
-            "alpha_research_score": -3.381,
-            "alignment_contribution": 7.215
+            "delta_pct": -2.09,
+            "alpha_research_score": -3.412,
+            "alignment_contribution": 7.131
           },
           {
             "ranking_id": "v5_2_v2_3_v2_1_riskfolio_hrp_mv",
             "rank": 8,
-            "delta_pct": -1.87,
-            "alpha_research_score": -3.381,
-            "alignment_contribution": 6.322
+            "delta_pct": -1.826,
+            "alpha_research_score": -3.412,
+            "alignment_contribution": 6.23
           }
         ]
       },
@@ -532,47 +532,47 @@
       "reason_codes": [
         "cloud_target_available",
         "v105_native_target_available",
-        "alpha_score:-3.381",
+        "alpha_score:-3.412",
         "alpha:observe_only_risk_penalty",
         "v5_2_ranking_evidence_available",
         "risk_mode:high_tail_pressure",
         "monte_carlo_fragile_node_penalty",
         "price_quality:holdings_snapshot"
       ],
-      "thesis_summary": "最終建議權重低於現有權重，形成減碼草案依據。 雲端目標 3.0% 與 v10.5 原生目標 4.8269% 以 50/50 形成雙來源基礎；分歧約 1.8269 個百分點。 雲端%與 v10.5%方向一致，訊號一致性較高。 Monte Carlo / Daily Quant 風險參考標示為 fragile node，因此 v10.5 原生權重已受風險懲罰。 v5.1 alpha research score 約 -3.381，研究分層為 negative_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
+      "thesis_summary": "最終建議權重低於現有權重，形成減碼草案依據。 雲端目標 3.0% 與 v10.5 原生目標 4.8018% 以 50/50 形成雙來源基礎；分歧約 1.8018 個百分點。 雲端%與 v10.5%方向一致，訊號一致性較高。 Monte Carlo / Daily Quant 風險參考標示為 fragile node，因此 v10.5 原生權重已受風險懲罰。 v5.1 alpha research score 約 -3.412，研究分層為 negative_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
     },
     {
       "ticker": "QQQ",
-      "current_weight_pct": 12.6839,
+      "current_weight_pct": 12.6837,
       "cloud_target_weight_pct": 3.0,
-      "v105_native_target_weight_pct": 8.7832,
-      "final_suggested_weight_pct": 9.3153,
-      "delta_weight_pct": -3.3686,
+      "v105_native_target_weight_pct": 8.7885,
+      "final_suggested_weight_pct": 9.3152,
+      "delta_weight_pct": -3.3685,
       "direction": "DOWN",
-      "target_origin_thesis": "雲端%=3.0000% 低於目前 12.6839%（-9.6839pp），雲端 Daily Quant / stock_meta 來源支持減碼。 v10.5 原生權重=8.7832% 低於目前 12.6839%（-3.9007pp），Optimizer Lab 原生引擎支持減碼。 雙來源初始混合=50%×雲端%+50%×v10.5%=5.8916%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.5000，只採納部分 drift。 最終建議%=9.3153% 低於目前，形成減碼目標；差異 -3.3686pp。 v10.5% 原生來源：v5.1 alpha 分數偏負向（-1.281），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 6、delta -6.333pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure；該標的被 Monte Carlo / Daily Quant 標示為 fragile node，原生權重已受風險懲罰；Daily Quant / MC multiplier=0.630，代表風險調整已作用於 v10.5 原生權重。",
+      "target_origin_thesis": "雲端%=3.0000% 低於目前 12.6837%（-9.6837pp），雲端 Daily Quant / stock_meta 來源支持減碼。 v10.5 原生權重=8.7885% 低於目前 12.6837%（-3.8952pp），Optimizer Lab 原生引擎支持減碼。 雙來源初始混合=50%×雲端%+50%×v10.5%=5.8943%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.5000，只採納部分 drift。 最終建議%=9.3152% 低於目前，形成減碼目標；差異 -3.3685pp。 v10.5% 原生來源：v5.1 alpha 分數偏負向（-1.271），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 6、delta -6.346pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure；該標的被 Monte Carlo / Daily Quant 標示為 fragile node，原生權重已受風險懲罰；Daily Quant / MC multiplier=0.630，代表風險調整已作用於 v10.5 原生權重。",
       "target_origin_bullets": [
-        "雲端%=3.0000% 低於目前 12.6839%（-9.6839pp），雲端 Daily Quant / stock_meta 來源支持減碼。",
-        "v10.5 原生權重=8.7832% 低於目前 12.6839%（-3.9007pp），Optimizer Lab 原生引擎支持減碼。",
-        "雙來源初始混合=50%×雲端%+50%×v10.5%=5.8916%。",
+        "雲端%=3.0000% 低於目前 12.6837%（-9.6837pp），雲端 Daily Quant / stock_meta 來源支持減碼。",
+        "v10.5 原生權重=8.7885% 低於目前 12.6837%（-3.8952pp），Optimizer Lab 原生引擎支持減碼。",
+        "雙來源初始混合=50%×雲端%+50%×v10.5%=5.8943%。",
         "因雲端%與 v10.5%分歧，套用衝突縮放係數 0.5000，只採納部分 drift。",
-        "最終建議%=9.3153% 低於目前，形成減碼目標；差異 -3.3686pp。",
-        "v10.5% 原生來源：v5.1 alpha 分數偏負向（-1.281），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 6、delta -6.333pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure；該標的被 Monte Carlo / Daily Quant 標示為 fragile node，原生權重已受風險懲罰；Daily Quant / MC multiplier=0.630，代表風險調整已作用於 v10.5 原生權重。"
+        "最終建議%=9.3152% 低於目前，形成減碼目標；差異 -3.3685pp。",
+        "v10.5% 原生來源：v5.1 alpha 分數偏負向（-1.271），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 6、delta -6.346pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure；該標的被 Monte Carlo / Daily Quant 標示為 fragile node，原生權重已受風險懲罰；Daily Quant / MC multiplier=0.630，代表風險調整已作用於 v10.5 原生權重。"
       ],
       "v105_native_driver_bullets": [
-        "v5.1 alpha 分數偏負向（-1.281），壓低 v10.5 原生權重",
-        "v5.2 候選排序多數指向減碼；代表案例 rank 6、delta -6.333pp",
+        "v5.1 alpha 分數偏負向（-1.271），壓低 v10.5 原生權重",
+        "v5.2 候選排序多數指向減碼；代表案例 rank 6、delta -6.346pp",
         "Daily Quant / Monte Carlo 風險模式：high_tail_pressure",
         "該標的被 Monte Carlo / Daily Quant 標示為 fragile node，原生權重已受風險懲罰",
         "Daily Quant / MC multiplier=0.630，代表風險調整已作用於 v10.5 原生權重"
       ],
-      "dual_blend_pre_conflict_pct": 5.8916,
-      "cloud_delta_vs_current_pct": -9.6839,
-      "native_delta_vs_current_pct": -3.9007,
-      "final_delta_vs_current_pct": -3.3686,
+      "dual_blend_pre_conflict_pct": 5.8943,
+      "cloud_delta_vs_current_pct": -9.6837,
+      "native_delta_vs_current_pct": -3.8952,
+      "final_delta_vs_current_pct": -3.3685,
       "cloud_target_pressure": "decrease",
       "v105_native_target_pressure": "decrease",
       "final_target_pressure": "decrease",
-      "cloud_vs_native_gap_pct": 5.7832,
+      "cloud_vs_native_gap_pct": 5.7885,
       "cloud_direction_vs_current": "DOWN",
       "native_direction_vs_current": "DOWN",
       "final_direction_vs_current": "DOWN",
@@ -580,21 +580,21 @@
       "conflict_adjustment_factor": 0.5,
       "daily_quant_mc_multiplier": 0.63,
       "mc_fragile_node": true,
-      "alpha_research_score": -1.281,
+      "alpha_research_score": -1.271,
       "alpha_research_band": "negative_research_prior",
       "alpha_research_disposition": "negative_prior_observe",
       "ranking_evidence": {
         "available": true,
         "best_rank": 10,
         "best_ranking_status": "observe_only",
-        "best_ranking_score": -0.091,
+        "best_ranking_score": -0.09,
         "matched_adjustments": [
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_QQQ_50pct_to_BOXX",
             "rank": 6,
             "ranking_status": "observe_only",
             "ranking_score": 0.827,
-            "delta_pct": -6.333,
+            "delta_pct": -6.346,
             "direction": "DOWN",
             "reason_codes": [
               "constraint_pass",
@@ -625,8 +625,8 @@
             "ranking_id": "v5_2_v2_3_v2_1_inverse_vol_baseline",
             "rank": 9,
             "ranking_status": "observe_only",
-            "ranking_score": 0.331,
-            "delta_pct": -3.164,
+            "ranking_score": 0.33,
+            "delta_pct": -3.176,
             "direction": "DOWN",
             "reason_codes": [
               "constraint_pass",
@@ -642,23 +642,23 @@
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_QQQ_50pct_to_BOXX",
             "rank": 6,
-            "delta_pct": -6.332,
-            "alpha_research_score": -1.281,
-            "alignment_contribution": 8.111
+            "delta_pct": -6.348,
+            "alpha_research_score": -1.271,
+            "alignment_contribution": 8.068
           },
           {
             "ranking_id": "v5_2_v2_3_v2_1_riskfolio_hrp_mv",
             "rank": 8,
-            "delta_pct": -1.999,
-            "alpha_research_score": -1.281,
-            "alignment_contribution": 2.561
+            "delta_pct": -2.002,
+            "alpha_research_score": -1.271,
+            "alignment_contribution": 2.545
           },
           {
             "ranking_id": "v5_2_v2_3_v2_1_inverse_vol_baseline",
             "rank": 9,
-            "delta_pct": -3.163,
-            "alpha_research_score": -1.281,
-            "alignment_contribution": 4.052
+            "delta_pct": -3.178,
+            "alpha_research_score": -1.271,
+            "alignment_contribution": 4.039
           }
         ]
       },
@@ -676,7 +676,7 @@
       "reason_codes": [
         "cloud_target_available",
         "v105_native_target_available",
-        "alpha_score:-1.281",
+        "alpha_score:-1.271",
         "alpha:negative_prior_observe",
         "v5_2_ranking_evidence_available",
         "risk_mode:high_tail_pressure",
@@ -684,38 +684,38 @@
         "conflict_adjustment_factor:0.5",
         "price_quality:holdings_snapshot"
       ],
-      "thesis_summary": "最終建議權重低於現有權重，形成減碼草案依據。 雲端目標 3.0% 與 v10.5 原生目標 8.7832% 以 50/50 形成雙來源基礎；分歧約 5.7832 個百分點。 雲端%與 v10.5%方向一致，訊號一致性較高。 Monte Carlo / Daily Quant 風險參考標示為 fragile node，因此 v10.5 原生權重已受風險懲罰。 v5.1 alpha research score 約 -1.281，研究分層為 negative_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
+      "thesis_summary": "最終建議權重低於現有權重，形成減碼草案依據。 雲端目標 3.0% 與 v10.5 原生目標 8.7885% 以 50/50 形成雙來源基礎；分歧約 5.7885 個百分點。 雲端%與 v10.5%方向一致，訊號一致性較高。 Monte Carlo / Daily Quant 風險參考標示為 fragile node，因此 v10.5 原生權重已受風險懲罰。 v5.1 alpha research score 約 -1.271，研究分層為 negative_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
     },
     {
       "ticker": "AVUV",
-      "current_weight_pct": 11.1113,
+      "current_weight_pct": 11.1111,
       "cloud_target_weight_pct": 20.0,
-      "v105_native_target_weight_pct": 12.2653,
-      "final_suggested_weight_pct": 13.6461,
-      "delta_weight_pct": 2.5348,
+      "v105_native_target_weight_pct": 12.2719,
+      "final_suggested_weight_pct": 13.6465,
+      "delta_weight_pct": 2.5354,
       "direction": "UP",
-      "target_origin_thesis": "雲端%=20.0000% 高於目前 11.1113%（+8.8887pp），雲端 Daily Quant / stock_meta 來源支持加碼。 v10.5 原生權重=12.2653% 高於目前 11.1113%（+1.1540pp），Optimizer Lab 原生引擎支持加碼。 雙來源初始混合=50%×雲端%+50%×v10.5%=16.1326%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.5000，只採納部分 drift。 最終建議%=13.6461% 高於目前，形成加碼目標；差異 +2.5348pp。 v10.5% 原生來源：v5.1 alpha 分數偏負向（-1.032），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 8、delta -1.516pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
+      "target_origin_thesis": "雲端%=20.0000% 高於目前 11.1111%（+8.8889pp），雲端 Daily Quant / stock_meta 來源支持加碼。 v10.5 原生權重=12.2719% 高於目前 11.1111%（+1.1608pp），Optimizer Lab 原生引擎支持加碼。 雙來源初始混合=50%×雲端%+50%×v10.5%=16.1360%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.5000，只採納部分 drift。 最終建議%=13.6465% 高於目前，形成加碼目標；差異 +2.5354pp。 v10.5% 原生來源：v5.1 alpha 分數偏負向（-1.027），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 8、delta -1.521pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
       "target_origin_bullets": [
-        "雲端%=20.0000% 高於目前 11.1113%（+8.8887pp），雲端 Daily Quant / stock_meta 來源支持加碼。",
-        "v10.5 原生權重=12.2653% 高於目前 11.1113%（+1.1540pp），Optimizer Lab 原生引擎支持加碼。",
-        "雙來源初始混合=50%×雲端%+50%×v10.5%=16.1326%。",
+        "雲端%=20.0000% 高於目前 11.1111%（+8.8889pp），雲端 Daily Quant / stock_meta 來源支持加碼。",
+        "v10.5 原生權重=12.2719% 高於目前 11.1111%（+1.1608pp），Optimizer Lab 原生引擎支持加碼。",
+        "雙來源初始混合=50%×雲端%+50%×v10.5%=16.1360%。",
         "因雲端%與 v10.5%分歧，套用衝突縮放係數 0.5000，只採納部分 drift。",
-        "最終建議%=13.6461% 高於目前，形成加碼目標；差異 +2.5348pp。",
-        "v10.5% 原生來源：v5.1 alpha 分數偏負向（-1.032），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 8、delta -1.516pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
+        "最終建議%=13.6465% 高於目前，形成加碼目標；差異 +2.5354pp。",
+        "v10.5% 原生來源：v5.1 alpha 分數偏負向（-1.027），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 8、delta -1.521pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
       ],
       "v105_native_driver_bullets": [
-        "v5.1 alpha 分數偏負向（-1.032），壓低 v10.5 原生權重",
-        "v5.2 候選排序多數指向減碼；代表案例 rank 8、delta -1.516pp",
+        "v5.1 alpha 分數偏負向（-1.027），壓低 v10.5 原生權重",
+        "v5.2 候選排序多數指向減碼；代表案例 rank 8、delta -1.521pp",
         "Daily Quant / Monte Carlo 風險模式：high_tail_pressure"
       ],
-      "dual_blend_pre_conflict_pct": 16.1326,
-      "cloud_delta_vs_current_pct": 8.8887,
-      "native_delta_vs_current_pct": 1.154,
-      "final_delta_vs_current_pct": 2.5348,
+      "dual_blend_pre_conflict_pct": 16.136,
+      "cloud_delta_vs_current_pct": 8.8889,
+      "native_delta_vs_current_pct": 1.1608,
+      "final_delta_vs_current_pct": 2.5354,
       "cloud_target_pressure": "increase",
       "v105_native_target_pressure": "increase",
       "final_target_pressure": "increase",
-      "cloud_vs_native_gap_pct": 7.7347,
+      "cloud_vs_native_gap_pct": 7.7281,
       "cloud_direction_vs_current": "UP",
       "native_direction_vs_current": "UP",
       "final_direction_vs_current": "UP",
@@ -723,21 +723,21 @@
       "conflict_adjustment_factor": 0.5,
       "daily_quant_mc_multiplier": 1.0,
       "mc_fragile_node": false,
-      "alpha_research_score": -1.032,
+      "alpha_research_score": -1.027,
       "alpha_research_band": "neutral_research_prior",
       "alpha_research_disposition": "observe_only",
       "ranking_evidence": {
         "available": true,
         "best_rank": 11,
         "best_ranking_status": "observe_only",
-        "best_ranking_score": -0.975,
+        "best_ranking_score": -0.976,
         "matched_adjustments": [
           {
             "ranking_id": "v5_2_v2_3_v2_1_riskfolio_hrp_mv",
             "rank": 8,
             "ranking_status": "observe_only",
             "ranking_score": 0.407,
-            "delta_pct": -1.516,
+            "delta_pct": -1.521,
             "direction": "DOWN",
             "reason_codes": [
               "turnover_too_high_review_only",
@@ -752,8 +752,8 @@
             "ranking_id": "v5_2_v2_3_v2_1_inverse_vol_baseline",
             "rank": 9,
             "ranking_status": "observe_only",
-            "ranking_score": 0.331,
-            "delta_pct": -1.735,
+            "ranking_score": 0.33,
+            "delta_pct": -1.746,
             "direction": "DOWN",
             "reason_codes": [
               "constraint_pass",
@@ -768,8 +768,8 @@
             "ranking_id": "v5_2_v2_3_v2_1_riskfolio_risk_parity_mv",
             "rank": 11,
             "ranking_status": "observe_only",
-            "ranking_score": -0.975,
-            "delta_pct": -2.521,
+            "ranking_score": -0.976,
+            "delta_pct": -2.533,
             "direction": "DOWN",
             "reason_codes": [
               "turnover_too_high_review_only",
@@ -785,16 +785,23 @@
           {
             "ranking_id": "v5_2_v2_3_v2_1_riskfolio_hrp_mv",
             "rank": 8,
-            "delta_pct": -1.515,
-            "alpha_research_score": -1.032,
+            "delta_pct": -1.522,
+            "alpha_research_score": -1.027,
             "alignment_contribution": 1.563
+          },
+          {
+            "ranking_id": "v5_2_v2_3_v2_1_inverse_vol_baseline",
+            "rank": 9,
+            "delta_pct": -1.747,
+            "alpha_research_score": -1.027,
+            "alignment_contribution": 1.794
           },
           {
             "ranking_id": "v5_2_v2_3_v2_1_riskfolio_risk_parity_mv",
             "rank": 11,
-            "delta_pct": -2.52,
-            "alpha_research_score": -1.032,
-            "alignment_contribution": 2.601
+            "delta_pct": -2.534,
+            "alpha_research_score": -1.027,
+            "alignment_contribution": 2.602
           }
         ]
       },
@@ -812,44 +819,44 @@
       "reason_codes": [
         "cloud_target_available",
         "v105_native_target_available",
-        "alpha_score:-1.032",
+        "alpha_score:-1.027",
         "alpha:observe_only",
         "v5_2_ranking_evidence_available",
         "risk_mode:high_tail_pressure",
         "conflict_adjustment_factor:0.5",
         "price_quality:holdings_snapshot"
       ],
-      "thesis_summary": "最終建議權重高於現有權重，形成加碼草案依據。 雲端目標 20.0% 與 v10.5 原生目標 12.2653% 以 50/50 形成雙來源基礎；分歧約 7.7347 個百分點。 雲端%與 v10.5%方向一致，訊號一致性較高。 v5.1 alpha research score 約 -1.032，研究分層為 neutral_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
+      "thesis_summary": "最終建議權重高於現有權重，形成加碼草案依據。 雲端目標 20.0% 與 v10.5 原生目標 12.2719% 以 50/50 形成雙來源基礎；分歧約 7.7281 個百分點。 雲端%與 v10.5%方向一致，訊號一致性較高。 v5.1 alpha research score 約 -1.027，研究分層為 neutral_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
     },
     {
       "ticker": "NVDA",
       "current_weight_pct": 0.8417,
       "cloud_target_weight_pct": 3.0,
-      "v105_native_target_weight_pct": 0.8976,
+      "v105_native_target_weight_pct": 0.8978,
       "final_suggested_weight_pct": 1.9506,
       "delta_weight_pct": 1.1089,
       "direction": "UP",
-      "target_origin_thesis": "雲端%=3.0000% 高於目前 0.8417%（+2.1583pp），雲端 Daily Quant / stock_meta 來源支持加碼。 v10.5 原生權重=0.8976% 接近目前 0.8417%，Optimizer Lab 原生引擎偏向維持。 雙來源初始混合=50%×雲端%+50%×v10.5%=1.9488%。 最終建議%=1.9506% 高於目前，形成加碼目標；差異 +1.1089pp。 v10.5% 原生來源：v5.1 alpha 分數偏負向（-3.022），壓低 v10.5 原生權重；v5.2 候選排序多數指向加碼；代表案例 rank 9、delta 1.0pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
+      "target_origin_thesis": "雲端%=3.0000% 高於目前 0.8417%（+2.1583pp），雲端 Daily Quant / stock_meta 來源支持加碼。 v10.5 原生權重=0.8978% 接近目前 0.8417%，Optimizer Lab 原生引擎偏向維持。 雙來源初始混合=50%×雲端%+50%×v10.5%=1.9489%。 最終建議%=1.9506% 高於目前，形成加碼目標；差異 +1.1089pp。 v10.5% 原生來源：v5.1 alpha 分數偏負向（-3.022），壓低 v10.5 原生權重；v5.2 候選排序多數指向加碼；代表案例 rank 9、delta 0.999pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
       "target_origin_bullets": [
         "雲端%=3.0000% 高於目前 0.8417%（+2.1583pp），雲端 Daily Quant / stock_meta 來源支持加碼。",
-        "v10.5 原生權重=0.8976% 接近目前 0.8417%，Optimizer Lab 原生引擎偏向維持。",
-        "雙來源初始混合=50%×雲端%+50%×v10.5%=1.9488%。",
+        "v10.5 原生權重=0.8978% 接近目前 0.8417%，Optimizer Lab 原生引擎偏向維持。",
+        "雙來源初始混合=50%×雲端%+50%×v10.5%=1.9489%。",
         "最終建議%=1.9506% 高於目前，形成加碼目標；差異 +1.1089pp。",
-        "v10.5% 原生來源：v5.1 alpha 分數偏負向（-3.022），壓低 v10.5 原生權重；v5.2 候選排序多數指向加碼；代表案例 rank 9、delta 1.0pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
+        "v10.5% 原生來源：v5.1 alpha 分數偏負向（-3.022），壓低 v10.5 原生權重；v5.2 候選排序多數指向加碼；代表案例 rank 9、delta 0.999pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
       ],
       "v105_native_driver_bullets": [
         "v5.1 alpha 分數偏負向（-3.022），壓低 v10.5 原生權重",
-        "v5.2 候選排序多數指向加碼；代表案例 rank 9、delta 1.0pp",
+        "v5.2 候選排序多數指向加碼；代表案例 rank 9、delta 0.999pp",
         "Daily Quant / Monte Carlo 風險模式：high_tail_pressure"
       ],
-      "dual_blend_pre_conflict_pct": 1.9488,
+      "dual_blend_pre_conflict_pct": 1.9489,
       "cloud_delta_vs_current_pct": 2.1583,
-      "native_delta_vs_current_pct": 0.0559,
+      "native_delta_vs_current_pct": 0.0561,
       "final_delta_vs_current_pct": 1.1089,
       "cloud_target_pressure": "increase",
       "v105_native_target_pressure": "near_current",
       "final_target_pressure": "increase",
-      "cloud_vs_native_gap_pct": 2.1024,
+      "cloud_vs_native_gap_pct": 2.1022,
       "cloud_direction_vs_current": "UP",
       "native_direction_vs_current": "UP",
       "final_direction_vs_current": "UP",
@@ -864,14 +871,14 @@
         "available": true,
         "best_rank": 9,
         "best_ranking_status": "observe_only",
-        "best_ranking_score": 0.331,
+        "best_ranking_score": 0.33,
         "matched_adjustments": [
           {
             "ranking_id": "v5_2_v2_3_v2_1_inverse_vol_baseline",
             "rank": 9,
             "ranking_status": "observe_only",
-            "ranking_score": 0.331,
-            "delta_pct": 1.0,
+            "ranking_score": 0.33,
+            "delta_pct": 0.999,
             "direction": "UP",
             "reason_codes": [
               "constraint_pass",
@@ -886,7 +893,7 @@
             "ranking_id": "v5_2_v2_3_v2_1_riskfolio_risk_parity_mv",
             "rank": 11,
             "ranking_status": "observe_only",
-            "ranking_score": -0.975,
+            "ranking_score": -0.976,
             "delta_pct": 0.843,
             "direction": "UP",
             "reason_codes": [
@@ -903,9 +910,9 @@
           {
             "ranking_id": "v5_2_v2_3_v2_1_inverse_vol_baseline",
             "rank": 9,
-            "delta_pct": 1.0,
+            "delta_pct": 0.999,
             "alpha_research_score": -3.022,
-            "alignment_contribution": -3.022
+            "alignment_contribution": -3.019
           }
         ]
       },
@@ -929,38 +936,38 @@
         "risk_mode:high_tail_pressure",
         "price_quality:holdings_snapshot"
       ],
-      "thesis_summary": "最終建議權重高於現有權重，形成加碼草案依據。 雲端目標 3.0% 與 v10.5 原生目標 0.8976% 以 50/50 形成雙來源基礎；分歧約 2.1024 個百分點。 雲端%與 v10.5%方向一致，訊號一致性較高。 v5.1 alpha research score 約 -3.022，研究分層為 negative_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
+      "thesis_summary": "最終建議權重高於現有權重，形成加碼草案依據。 雲端目標 3.0% 與 v10.5 原生目標 0.8978% 以 50/50 形成雙來源基礎；分歧約 2.1022 個百分點。 雲端%與 v10.5%方向一致，訊號一致性較高。 v5.1 alpha research score 約 -3.022，研究分層為 negative_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
     },
     {
       "ticker": "VOO",
-      "current_weight_pct": 12.8395,
+      "current_weight_pct": 12.8393,
       "cloud_target_weight_pct": 3.0,
-      "v105_native_target_weight_pct": 14.0426,
-      "final_suggested_weight_pct": 12.8675,
-      "delta_weight_pct": 0.028,
+      "v105_native_target_weight_pct": 14.0525,
+      "final_suggested_weight_pct": 12.8659,
+      "delta_weight_pct": 0.0266,
       "direction": "UP",
-      "target_origin_thesis": "雲端%=3.0000% 低於目前 12.8395%（-9.8395pp），雲端 Daily Quant / stock_meta 來源支持減碼。 v10.5 原生權重=14.0426% 高於目前 12.8395%（+1.2031pp），Optimizer Lab 原生引擎支持加碼。 雙來源初始混合=50%×雲端%+50%×v10.5%=8.5213%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。 最終建議%=12.8675% 接近目前，目標權重依據偏向觀察或小幅調整。 v10.5% 原生來源：v5.1 alpha 分數偏負向（-0.766），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 1、delta -0.635pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
+      "target_origin_thesis": "雲端%=3.0000% 低於目前 12.8393%（-9.8393pp），雲端 Daily Quant / stock_meta 來源支持減碼。 v10.5 原生權重=14.0525% 高於目前 12.8393%（+1.2132pp），Optimizer Lab 原生引擎支持加碼。 雙來源初始混合=50%×雲端%+50%×v10.5%=8.5263%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。 最終建議%=12.8659% 接近目前，目標權重依據偏向觀察或小幅調整。 v10.5% 原生來源：v5.1 alpha 分數偏負向（-0.761），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 1、delta -0.627pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
       "target_origin_bullets": [
-        "雲端%=3.0000% 低於目前 12.8395%（-9.8395pp），雲端 Daily Quant / stock_meta 來源支持減碼。",
-        "v10.5 原生權重=14.0426% 高於目前 12.8395%（+1.2031pp），Optimizer Lab 原生引擎支持加碼。",
-        "雙來源初始混合=50%×雲端%+50%×v10.5%=8.5213%。",
+        "雲端%=3.0000% 低於目前 12.8393%（-9.8393pp），雲端 Daily Quant / stock_meta 來源支持減碼。",
+        "v10.5 原生權重=14.0525% 高於目前 12.8393%（+1.2132pp），Optimizer Lab 原生引擎支持加碼。",
+        "雙來源初始混合=50%×雲端%+50%×v10.5%=8.5263%。",
         "因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。",
-        "最終建議%=12.8675% 接近目前，目標權重依據偏向觀察或小幅調整。",
-        "v10.5% 原生來源：v5.1 alpha 分數偏負向（-0.766），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 1、delta -0.635pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
+        "最終建議%=12.8659% 接近目前，目標權重依據偏向觀察或小幅調整。",
+        "v10.5% 原生來源：v5.1 alpha 分數偏負向（-0.761），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 1、delta -0.627pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
       ],
       "v105_native_driver_bullets": [
-        "v5.1 alpha 分數偏負向（-0.766），壓低 v10.5 原生權重",
-        "v5.2 候選排序多數指向減碼；代表案例 rank 1、delta -0.635pp",
+        "v5.1 alpha 分數偏負向（-0.761），壓低 v10.5 原生權重",
+        "v5.2 候選排序多數指向減碼；代表案例 rank 1、delta -0.627pp",
         "Daily Quant / Monte Carlo 風險模式：high_tail_pressure"
       ],
-      "dual_blend_pre_conflict_pct": 8.5213,
-      "cloud_delta_vs_current_pct": -9.8395,
-      "native_delta_vs_current_pct": 1.2031,
-      "final_delta_vs_current_pct": 0.028,
+      "dual_blend_pre_conflict_pct": 8.5263,
+      "cloud_delta_vs_current_pct": -9.8393,
+      "native_delta_vs_current_pct": 1.2132,
+      "final_delta_vs_current_pct": 0.0266,
       "cloud_target_pressure": "decrease",
       "v105_native_target_pressure": "increase",
       "final_target_pressure": "near_current",
-      "cloud_vs_native_gap_pct": 11.0426,
+      "cloud_vs_native_gap_pct": 11.0525,
       "cloud_direction_vs_current": "DOWN",
       "native_direction_vs_current": "UP",
       "final_direction_vs_current": "NEUTRAL",
@@ -968,21 +975,21 @@
       "conflict_adjustment_factor": 0.0,
       "daily_quant_mc_multiplier": 1.0,
       "mc_fragile_node": false,
-      "alpha_research_score": -0.766,
+      "alpha_research_score": -0.761,
       "alpha_research_band": "neutral_research_prior",
       "alpha_research_disposition": "observe_only",
       "ranking_evidence": {
         "available": true,
         "best_rank": 11,
         "best_ranking_status": "observe_only",
-        "best_ranking_score": -0.975,
+        "best_ranking_score": -0.976,
         "matched_adjustments": [
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX",
             "rank": 1,
             "ranking_status": "further_research",
-            "ranking_score": 1.265,
-            "delta_pct": -0.635,
+            "ranking_score": 1.259,
+            "delta_pct": -0.627,
             "direction": "DOWN",
             "reason_codes": [
               "constraint_pass",
@@ -997,8 +1004,8 @@
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_BTC_USD_100pct_to_BOXX",
             "rank": 2,
             "ranking_status": "further_research",
-            "ranking_score": 1.22,
-            "delta_pct": -0.635,
+            "ranking_score": 1.204,
+            "delta_pct": -0.627,
             "direction": "DOWN",
             "reason_codes": [
               "turnover_too_high_review_only",
@@ -1012,9 +1019,9 @@
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_ETH_USD_50pct_to_BOXX",
             "rank": 3,
-            "ranking_status": "observe_only",
-            "ranking_score": 0.999,
-            "delta_pct": -0.635,
+            "ranking_status": "further_research",
+            "ranking_score": 1.0,
+            "delta_pct": -0.627,
             "direction": "DOWN",
             "reason_codes": [
               "constraint_pass",
@@ -1030,23 +1037,23 @@
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX",
             "rank": 1,
-            "delta_pct": -0.634,
-            "alpha_research_score": -0.766,
-            "alignment_contribution": 0.486
+            "delta_pct": -0.628,
+            "alpha_research_score": -0.761,
+            "alignment_contribution": 0.478
           },
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_BTC_USD_100pct_to_BOXX",
             "rank": 2,
-            "delta_pct": -0.634,
-            "alpha_research_score": -0.766,
-            "alignment_contribution": 0.486
+            "delta_pct": -0.628,
+            "alpha_research_score": -0.761,
+            "alignment_contribution": 0.478
           },
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_ETH_USD_50pct_to_BOXX",
             "rank": 3,
-            "delta_pct": -0.634,
-            "alpha_research_score": -0.766,
-            "alignment_contribution": 0.486
+            "delta_pct": -0.628,
+            "alpha_research_score": -0.761,
+            "alignment_contribution": 0.478
           }
         ]
       },
@@ -1064,7 +1071,7 @@
       "reason_codes": [
         "cloud_target_available",
         "v105_native_target_available",
-        "alpha_score:-0.766",
+        "alpha_score:-0.761",
         "alpha:observe_only",
         "v5_2_ranking_evidence_available",
         "risk_mode:high_tail_pressure",
@@ -1072,38 +1079,38 @@
         "conflict_adjustment_factor:0.0",
         "price_quality:holdings_snapshot"
       ],
-      "thesis_summary": "最終建議權重接近現有權重，偏向不動或僅小幅調整。 雲端目標 3.0% 與 v10.5 原生目標 14.0426% 以 50/50 形成雙來源基礎；分歧約 11.0426 個百分點。 雲端%與 v10.5%方向相反或明顯分歧，已啟用衝突縮放或警示，不視為高一致性訊號。 v5.1 alpha research score 約 -0.766，研究分層為 neutral_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
+      "thesis_summary": "最終建議權重接近現有權重，偏向不動或僅小幅調整。 雲端目標 3.0% 與 v10.5 原生目標 14.0525% 以 50/50 形成雙來源基礎；分歧約 11.0525 個百分點。 雲端%與 v10.5%方向相反或明顯分歧，已啟用衝突縮放或警示，不視為高一致性訊號。 v5.1 alpha research score 約 -0.761，研究分層為 neutral_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
     },
     {
       "ticker": "BOXX",
-      "current_weight_pct": 11.0349,
+      "current_weight_pct": 11.0348,
       "cloud_target_weight_pct": 7.0,
-      "v105_native_target_weight_pct": 13.8043,
-      "final_suggested_weight_pct": 11.0589,
-      "delta_weight_pct": 0.024,
+      "v105_native_target_weight_pct": 13.7889,
+      "final_suggested_weight_pct": 11.0576,
+      "delta_weight_pct": 0.0229,
       "direction": "UP",
-      "target_origin_thesis": "雲端%=7.0000% 低於目前 11.0349%（-4.0349pp），雲端 Daily Quant / stock_meta 來源支持減碼。 v10.5 原生權重=13.8043% 高於目前 11.0349%（+2.7694pp），Optimizer Lab 原生引擎支持加碼。 雙來源初始混合=50%×雲端%+50%×v10.5%=10.4021%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。 最終建議%=11.0589% 接近目前，目標權重依據偏向觀察或小幅調整。 v10.5% 原生來源：v5.1 alpha 分數中性附近（0.476，observe_only）；v5.2 候選排序多數指向加碼；代表案例 rank 1、delta 4.256pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
+      "target_origin_thesis": "雲端%=7.0000% 低於目前 11.0348%（-4.0348pp），雲端 Daily Quant / stock_meta 來源支持減碼。 v10.5 原生權重=13.7889% 高於目前 11.0348%（+2.7541pp），Optimizer Lab 原生引擎支持加碼。 雙來源初始混合=50%×雲端%+50%×v10.5%=10.3944%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。 最終建議%=11.0576% 接近目前，目標權重依據偏向觀察或小幅調整。 v10.5% 原生來源：v5.1 alpha 分數中性附近（0.473，observe_only）；v5.2 候選排序多數指向加碼；代表案例 rank 1、delta 4.191pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
       "target_origin_bullets": [
-        "雲端%=7.0000% 低於目前 11.0349%（-4.0349pp），雲端 Daily Quant / stock_meta 來源支持減碼。",
-        "v10.5 原生權重=13.8043% 高於目前 11.0349%（+2.7694pp），Optimizer Lab 原生引擎支持加碼。",
-        "雙來源初始混合=50%×雲端%+50%×v10.5%=10.4021%。",
+        "雲端%=7.0000% 低於目前 11.0348%（-4.0348pp），雲端 Daily Quant / stock_meta 來源支持減碼。",
+        "v10.5 原生權重=13.7889% 高於目前 11.0348%（+2.7541pp），Optimizer Lab 原生引擎支持加碼。",
+        "雙來源初始混合=50%×雲端%+50%×v10.5%=10.3944%。",
         "因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。",
-        "最終建議%=11.0589% 接近目前，目標權重依據偏向觀察或小幅調整。",
-        "v10.5% 原生來源：v5.1 alpha 分數中性附近（0.476，observe_only）；v5.2 候選排序多數指向加碼；代表案例 rank 1、delta 4.256pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
+        "最終建議%=11.0576% 接近目前，目標權重依據偏向觀察或小幅調整。",
+        "v10.5% 原生來源：v5.1 alpha 分數中性附近（0.473，observe_only）；v5.2 候選排序多數指向加碼；代表案例 rank 1、delta 4.191pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
       ],
       "v105_native_driver_bullets": [
-        "v5.1 alpha 分數中性附近（0.476，observe_only）",
-        "v5.2 候選排序多數指向加碼；代表案例 rank 1、delta 4.256pp",
+        "v5.1 alpha 分數中性附近（0.473，observe_only）",
+        "v5.2 候選排序多數指向加碼；代表案例 rank 1、delta 4.191pp",
         "Daily Quant / Monte Carlo 風險模式：high_tail_pressure"
       ],
-      "dual_blend_pre_conflict_pct": 10.4021,
-      "cloud_delta_vs_current_pct": -4.0349,
-      "native_delta_vs_current_pct": 2.7694,
-      "final_delta_vs_current_pct": 0.024,
+      "dual_blend_pre_conflict_pct": 10.3944,
+      "cloud_delta_vs_current_pct": -4.0348,
+      "native_delta_vs_current_pct": 2.7541,
+      "final_delta_vs_current_pct": 0.0228,
       "cloud_target_pressure": "decrease",
       "v105_native_target_pressure": "increase",
       "final_target_pressure": "near_current",
-      "cloud_vs_native_gap_pct": 6.8043,
+      "cloud_vs_native_gap_pct": 6.7889,
       "cloud_direction_vs_current": "DOWN",
       "native_direction_vs_current": "UP",
       "final_direction_vs_current": "NEUTRAL",
@@ -1111,21 +1118,21 @@
       "conflict_adjustment_factor": 0.0,
       "daily_quant_mc_multiplier": 1.0,
       "mc_fragile_node": false,
-      "alpha_research_score": 0.476,
+      "alpha_research_score": 0.473,
       "alpha_research_band": "neutral_research_prior",
       "alpha_research_disposition": "observe_only",
       "ranking_evidence": {
         "available": true,
         "best_rank": 10,
         "best_ranking_status": "observe_only",
-        "best_ranking_score": -0.091,
+        "best_ranking_score": -0.09,
         "matched_adjustments": [
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX",
             "rank": 1,
             "ranking_status": "further_research",
-            "ranking_score": 1.265,
-            "delta_pct": 4.256,
+            "ranking_score": 1.259,
+            "delta_pct": 4.191,
             "direction": "UP",
             "reason_codes": [
               "constraint_pass",
@@ -1140,8 +1147,8 @@
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_BTC_USD_100pct_to_BOXX",
             "rank": 2,
             "ranking_status": "further_research",
-            "ranking_score": 1.22,
-            "delta_pct": 8.513,
+            "ranking_score": 1.204,
+            "delta_pct": 8.381,
             "direction": "UP",
             "reason_codes": [
               "turnover_too_high_review_only",
@@ -1155,9 +1162,9 @@
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_ETH_USD_50pct_to_BOXX",
             "rank": 3,
-            "ranking_status": "observe_only",
-            "ranking_score": 0.999,
-            "delta_pct": 2.369,
+            "ranking_status": "further_research",
+            "ranking_score": 1.0,
+            "delta_pct": 2.351,
             "direction": "UP",
             "reason_codes": [
               "constraint_pass",
@@ -1173,23 +1180,23 @@
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX",
             "rank": 1,
-            "delta_pct": 4.257,
-            "alpha_research_score": 0.476,
-            "alignment_contribution": 2.026
+            "delta_pct": 4.19,
+            "alpha_research_score": 0.473,
+            "alignment_contribution": 1.982
           },
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_BTC_USD_100pct_to_BOXX",
             "rank": 2,
-            "delta_pct": 8.514,
-            "alpha_research_score": 0.476,
-            "alignment_contribution": 4.053
+            "delta_pct": 8.38,
+            "alpha_research_score": 0.473,
+            "alignment_contribution": 3.964
           },
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_ETH_USD_50pct_to_BOXX",
             "rank": 3,
-            "delta_pct": 2.37,
-            "alpha_research_score": 0.476,
-            "alignment_contribution": 1.128
+            "delta_pct": 2.35,
+            "alpha_research_score": 0.473,
+            "alignment_contribution": 1.112
           }
         ]
       },
@@ -1207,7 +1214,7 @@
       "reason_codes": [
         "cloud_target_available",
         "v105_native_target_available",
-        "alpha_score:0.476",
+        "alpha_score:0.473",
         "alpha:observe_only",
         "v5_2_ranking_evidence_available",
         "risk_mode:high_tail_pressure",
@@ -1215,38 +1222,38 @@
         "conflict_adjustment_factor:0.0",
         "price_quality:holdings_snapshot"
       ],
-      "thesis_summary": "最終建議權重接近現有權重，偏向不動或僅小幅調整。 雲端目標 7.0% 與 v10.5 原生目標 13.8043% 以 50/50 形成雙來源基礎；分歧約 6.8043 個百分點。 雲端%與 v10.5%方向相反或明顯分歧，已啟用衝突縮放或警示，不視為高一致性訊號。 v5.1 alpha research score 約 0.476，研究分層為 neutral_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
+      "thesis_summary": "最終建議權重接近現有權重，偏向不動或僅小幅調整。 雲端目標 7.0% 與 v10.5 原生目標 13.7889% 以 50/50 形成雙來源基礎；分歧約 6.7889 個百分點。 雲端%與 v10.5%方向相反或明顯分歧，已啟用衝突縮放或警示，不視為高一致性訊號。 v5.1 alpha research score 約 0.473，研究分層為 neutral_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
     },
     {
       "ticker": "USMV",
-      "current_weight_pct": 9.258,
+      "current_weight_pct": 9.2578,
       "cloud_target_weight_pct": 3.0,
-      "v105_native_target_weight_pct": 10.3766,
-      "final_suggested_weight_pct": 9.2781,
-      "delta_weight_pct": 0.0201,
+      "v105_native_target_weight_pct": 10.3807,
+      "final_suggested_weight_pct": 9.277,
+      "delta_weight_pct": 0.0192,
       "direction": "UP",
-      "target_origin_thesis": "雲端%=3.0000% 低於目前 9.2580%（-6.2580pp），雲端 Daily Quant / stock_meta 來源支持減碼。 v10.5 原生權重=10.3766% 高於目前 9.2580%（+1.1186pp），Optimizer Lab 原生引擎支持加碼。 雙來源初始混合=50%×雲端%+50%×v10.5%=6.6883%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。 最終建議%=9.2781% 接近目前，目標權重依據偏向觀察或小幅調整。 v10.5% 原生來源：v5.1 alpha 分數中性附近（-0.137，observe_only）；v5.2 候選排序多數指向加碼；代表案例 rank 8、delta 1.239pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
+      "target_origin_thesis": "雲端%=3.0000% 低於目前 9.2578%（-6.2578pp），雲端 Daily Quant / stock_meta 來源支持減碼。 v10.5 原生權重=10.3807% 高於目前 9.2578%（+1.1229pp），Optimizer Lab 原生引擎支持加碼。 雙來源初始混合=50%×雲端%+50%×v10.5%=6.6903%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。 最終建議%=9.2770% 接近目前，目標權重依據偏向觀察或小幅調整。 v10.5% 原生來源：v5.1 alpha 分數中性附近（-0.138，observe_only）；v5.2 候選排序多數指向加碼；代表案例 rank 8、delta 1.235pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
       "target_origin_bullets": [
-        "雲端%=3.0000% 低於目前 9.2580%（-6.2580pp），雲端 Daily Quant / stock_meta 來源支持減碼。",
-        "v10.5 原生權重=10.3766% 高於目前 9.2580%（+1.1186pp），Optimizer Lab 原生引擎支持加碼。",
-        "雙來源初始混合=50%×雲端%+50%×v10.5%=6.6883%。",
+        "雲端%=3.0000% 低於目前 9.2578%（-6.2578pp），雲端 Daily Quant / stock_meta 來源支持減碼。",
+        "v10.5 原生權重=10.3807% 高於目前 9.2578%（+1.1229pp），Optimizer Lab 原生引擎支持加碼。",
+        "雙來源初始混合=50%×雲端%+50%×v10.5%=6.6903%。",
         "因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。",
-        "最終建議%=9.2781% 接近目前，目標權重依據偏向觀察或小幅調整。",
-        "v10.5% 原生來源：v5.1 alpha 分數中性附近（-0.137，observe_only）；v5.2 候選排序多數指向加碼；代表案例 rank 8、delta 1.239pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
+        "最終建議%=9.2770% 接近目前，目標權重依據偏向觀察或小幅調整。",
+        "v10.5% 原生來源：v5.1 alpha 分數中性附近（-0.138，observe_only）；v5.2 候選排序多數指向加碼；代表案例 rank 8、delta 1.235pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
       ],
       "v105_native_driver_bullets": [
-        "v5.1 alpha 分數中性附近（-0.137，observe_only）",
-        "v5.2 候選排序多數指向加碼；代表案例 rank 8、delta 1.239pp",
+        "v5.1 alpha 分數中性附近（-0.138，observe_only）",
+        "v5.2 候選排序多數指向加碼；代表案例 rank 8、delta 1.235pp",
         "Daily Quant / Monte Carlo 風險模式：high_tail_pressure"
       ],
-      "dual_blend_pre_conflict_pct": 6.6883,
-      "cloud_delta_vs_current_pct": -6.258,
-      "native_delta_vs_current_pct": 1.1186,
-      "final_delta_vs_current_pct": 0.0201,
+      "dual_blend_pre_conflict_pct": 6.6903,
+      "cloud_delta_vs_current_pct": -6.2578,
+      "native_delta_vs_current_pct": 1.1229,
+      "final_delta_vs_current_pct": 0.0192,
       "cloud_target_pressure": "decrease",
       "v105_native_target_pressure": "increase",
       "final_target_pressure": "near_current",
-      "cloud_vs_native_gap_pct": 7.3766,
+      "cloud_vs_native_gap_pct": 7.3807,
       "cloud_direction_vs_current": "DOWN",
       "native_direction_vs_current": "UP",
       "final_direction_vs_current": "NEUTRAL",
@@ -1254,7 +1261,7 @@
       "conflict_adjustment_factor": 0.0,
       "daily_quant_mc_multiplier": 1.0,
       "mc_fragile_node": false,
-      "alpha_research_score": -0.137,
+      "alpha_research_score": -0.138,
       "alpha_research_band": "neutral_research_prior",
       "alpha_research_disposition": "observe_only",
       "ranking_evidence": {
@@ -1268,7 +1275,7 @@
             "rank": 8,
             "ranking_status": "observe_only",
             "ranking_score": 0.407,
-            "delta_pct": 1.239,
+            "delta_pct": 1.235,
             "direction": "UP",
             "reason_codes": [
               "turnover_too_high_review_only",
@@ -1283,8 +1290,8 @@
             "ranking_id": "v5_2_v2_3_v2_1_inverse_vol_baseline",
             "rank": 9,
             "ranking_status": "observe_only",
-            "ranking_score": 0.331,
-            "delta_pct": 1.205,
+            "ranking_score": 0.33,
+            "delta_pct": 1.196,
             "direction": "UP",
             "reason_codes": [
               "constraint_pass",
@@ -1299,7 +1306,7 @@
             "ranking_id": "v5_2_v2_3_v2_1_riskfolio_risk_parity_mv",
             "rank": 11,
             "ranking_status": "observe_only",
-            "ranking_score": -0.975,
+            "ranking_score": -0.976,
             "delta_pct": -0.11,
             "direction": "DOWN",
             "reason_codes": [
@@ -1328,7 +1335,7 @@
       "reason_codes": [
         "cloud_target_available",
         "v105_native_target_available",
-        "alpha_score:-0.137",
+        "alpha_score:-0.138",
         "alpha:observe_only",
         "v5_2_ranking_evidence_available",
         "risk_mode:high_tail_pressure",
@@ -1336,38 +1343,38 @@
         "conflict_adjustment_factor:0.0",
         "price_quality:holdings_snapshot"
       ],
-      "thesis_summary": "最終建議權重接近現有權重，偏向不動或僅小幅調整。 雲端目標 3.0% 與 v10.5 原生目標 10.3766% 以 50/50 形成雙來源基礎；分歧約 7.3766 個百分點。 雲端%與 v10.5%方向相反或明顯分歧，已啟用衝突縮放或警示，不視為高一致性訊號。 v5.1 alpha research score 約 -0.137，研究分層為 neutral_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
+      "thesis_summary": "最終建議權重接近現有權重，偏向不動或僅小幅調整。 雲端目標 3.0% 與 v10.5 原生目標 10.3807% 以 50/50 形成雙來源基礎；分歧約 7.3807 個百分點。 雲端%與 v10.5%方向相反或明顯分歧，已啟用衝突縮放或警示，不視為高一致性訊號。 v5.1 alpha research score 約 -0.138，研究分層為 neutral_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
     },
     {
       "ticker": "ETH-USD",
-      "current_weight_pct": 4.6907,
+      "current_weight_pct": 4.7101,
       "cloud_target_weight_pct": 3.0,
-      "v105_native_target_weight_pct": 4.991,
-      "final_suggested_weight_pct": 4.7009,
-      "delta_weight_pct": 0.0102,
+      "v105_native_target_weight_pct": 4.9917,
+      "final_suggested_weight_pct": 4.7199,
+      "delta_weight_pct": 0.0098,
       "direction": "UP",
-      "target_origin_thesis": "雲端%=3.0000% 低於目前 4.6907%（-1.6907pp），雲端 Daily Quant / stock_meta 來源支持減碼。 v10.5 原生權重=4.9910% 接近目前 4.6907%，Optimizer Lab 原生引擎偏向維持。 雙來源初始混合=50%×雲端%+50%×v10.5%=3.9955%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。 最終建議%=4.7009% 接近目前，目標權重依據偏向觀察或小幅調整。 v10.5% 原生來源：v5.1 alpha 分數偏負向（-3.323），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 3、delta -2.369pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
+      "target_origin_thesis": "雲端%=3.0000% 低於目前 4.7101%（-1.7101pp），雲端 Daily Quant / stock_meta 來源支持減碼。 v10.5 原生權重=4.9917% 接近目前 4.7101%，Optimizer Lab 原生引擎偏向維持。 雙來源初始混合=50%×雲端%+50%×v10.5%=3.9958%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。 最終建議%=4.7199% 接近目前，目標權重依據偏向觀察或小幅調整。 v10.5% 原生來源：v5.1 alpha 分數偏負向（-3.350），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 3、delta -2.351pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
       "target_origin_bullets": [
-        "雲端%=3.0000% 低於目前 4.6907%（-1.6907pp），雲端 Daily Quant / stock_meta 來源支持減碼。",
-        "v10.5 原生權重=4.9910% 接近目前 4.6907%，Optimizer Lab 原生引擎偏向維持。",
-        "雙來源初始混合=50%×雲端%+50%×v10.5%=3.9955%。",
+        "雲端%=3.0000% 低於目前 4.7101%（-1.7101pp），雲端 Daily Quant / stock_meta 來源支持減碼。",
+        "v10.5 原生權重=4.9917% 接近目前 4.7101%，Optimizer Lab 原生引擎偏向維持。",
+        "雙來源初始混合=50%×雲端%+50%×v10.5%=3.9958%。",
         "因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。",
-        "最終建議%=4.7009% 接近目前，目標權重依據偏向觀察或小幅調整。",
-        "v10.5% 原生來源：v5.1 alpha 分數偏負向（-3.323），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 3、delta -2.369pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
+        "最終建議%=4.7199% 接近目前，目標權重依據偏向觀察或小幅調整。",
+        "v10.5% 原生來源：v5.1 alpha 分數偏負向（-3.350），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 3、delta -2.351pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
       ],
       "v105_native_driver_bullets": [
-        "v5.1 alpha 分數偏負向（-3.323），壓低 v10.5 原生權重",
-        "v5.2 候選排序多數指向減碼；代表案例 rank 3、delta -2.369pp",
+        "v5.1 alpha 分數偏負向（-3.350），壓低 v10.5 原生權重",
+        "v5.2 候選排序多數指向減碼；代表案例 rank 3、delta -2.351pp",
         "Daily Quant / Monte Carlo 風險模式：high_tail_pressure"
       ],
-      "dual_blend_pre_conflict_pct": 3.9955,
-      "cloud_delta_vs_current_pct": -1.6907,
-      "native_delta_vs_current_pct": 0.3003,
-      "final_delta_vs_current_pct": 0.0102,
+      "dual_blend_pre_conflict_pct": 3.9958,
+      "cloud_delta_vs_current_pct": -1.7101,
+      "native_delta_vs_current_pct": 0.2816,
+      "final_delta_vs_current_pct": 0.0098,
       "cloud_target_pressure": "decrease",
       "v105_native_target_pressure": "near_current",
       "final_target_pressure": "near_current",
-      "cloud_vs_native_gap_pct": 1.991,
+      "cloud_vs_native_gap_pct": 1.9917,
       "cloud_direction_vs_current": "DOWN",
       "native_direction_vs_current": "UP",
       "final_direction_vs_current": "NEUTRAL",
@@ -1375,21 +1382,21 @@
       "conflict_adjustment_factor": 0.0,
       "daily_quant_mc_multiplier": 1.0,
       "mc_fragile_node": false,
-      "alpha_research_score": -3.323,
+      "alpha_research_score": -3.35,
       "alpha_research_band": "negative_research_prior",
       "alpha_research_disposition": "observe_only_risk_penalty",
       "ranking_evidence": {
         "available": true,
         "best_rank": 5,
         "best_ranking_status": "observe_only",
-        "best_ranking_score": 0.948,
+        "best_ranking_score": 0.944,
         "matched_adjustments": [
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_ETH_USD_50pct_to_BOXX",
             "rank": 3,
-            "ranking_status": "observe_only",
-            "ranking_score": 0.999,
-            "delta_pct": -2.369,
+            "ranking_status": "further_research",
+            "ranking_score": 1.0,
+            "delta_pct": -2.351,
             "direction": "DOWN",
             "reason_codes": [
               "constraint_pass",
@@ -1404,8 +1411,8 @@
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_ETH_USD_100pct_to_BOXX",
             "rank": 5,
             "ranking_status": "observe_only",
-            "ranking_score": 0.948,
-            "delta_pct": -4.738,
+            "ranking_score": 0.944,
+            "delta_pct": -4.702,
             "direction": "DOWN",
             "reason_codes": [
               "constraint_pass",
@@ -1421,7 +1428,7 @@
             "rank": 8,
             "ranking_status": "observe_only",
             "ranking_score": 0.407,
-            "delta_pct": -1.057,
+            "delta_pct": -1.048,
             "direction": "DOWN",
             "reason_codes": [
               "turnover_too_high_review_only",
@@ -1437,23 +1444,23 @@
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_ETH_USD_50pct_to_BOXX",
             "rank": 3,
-            "delta_pct": -2.372,
-            "alpha_research_score": -3.323,
-            "alignment_contribution": 7.882
+            "delta_pct": -2.348,
+            "alpha_research_score": -3.35,
+            "alignment_contribution": 7.866
           },
           {
             "ranking_id": "v5_2_v2_3_v2_1_riskfolio_hrp_mv",
             "rank": 8,
-            "delta_pct": -1.06,
-            "alpha_research_score": -3.323,
-            "alignment_contribution": 3.522
+            "delta_pct": -1.045,
+            "alpha_research_score": -3.35,
+            "alignment_contribution": 3.501
           },
           {
             "ranking_id": "v5_2_v2_3_v2_1_inverse_vol_baseline",
             "rank": 9,
-            "delta_pct": -1.352,
-            "alpha_research_score": -3.323,
-            "alignment_contribution": 4.493
+            "delta_pct": -1.327,
+            "alpha_research_score": -3.35,
+            "alignment_contribution": 4.445
           }
         ]
       },
@@ -1471,7 +1478,7 @@
       "reason_codes": [
         "cloud_target_available",
         "v105_native_target_available",
-        "alpha_score:-3.323",
+        "alpha_score:-3.35",
         "alpha:observe_only_risk_penalty",
         "v5_2_ranking_evidence_available",
         "risk_mode:high_tail_pressure",
@@ -1479,38 +1486,38 @@
         "conflict_adjustment_factor:0.0",
         "price_quality:holdings_snapshot"
       ],
-      "thesis_summary": "最終建議權重接近現有權重，偏向不動或僅小幅調整。 雲端目標 3.0% 與 v10.5 原生目標 4.991% 以 50/50 形成雙來源基礎；分歧約 1.991 個百分點。 雲端%與 v10.5%方向相反或明顯分歧，已啟用衝突縮放或警示，不視為高一致性訊號。 v5.1 alpha research score 約 -3.323，研究分層為 negative_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
+      "thesis_summary": "最終建議權重接近現有權重，偏向不動或僅小幅調整。 雲端目標 3.0% 與 v10.5 原生目標 4.9917% 以 50/50 形成雙來源基礎；分歧約 1.9917 個百分點。 雲端%與 v10.5%方向相反或明顯分歧，已啟用衝突縮放或警示，不視為高一致性訊號。 v5.1 alpha research score 約 -3.35，研究分層為 negative_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
     },
     {
       "ticker": "GLDM",
-      "current_weight_pct": 4.3709,
+      "current_weight_pct": 4.3708,
       "cloud_target_weight_pct": 3.0,
-      "v105_native_target_weight_pct": 4.9924,
-      "final_suggested_weight_pct": 4.3804,
-      "delta_weight_pct": 0.0095,
+      "v105_native_target_weight_pct": 4.9925,
+      "final_suggested_weight_pct": 4.3798,
+      "delta_weight_pct": 0.009,
       "direction": "UP",
-      "target_origin_thesis": "雲端%=3.0000% 低於目前 4.3709%（-1.3709pp），雲端 Daily Quant / stock_meta 來源支持減碼。 v10.5 原生權重=4.9924% 接近目前 4.3709%，Optimizer Lab 原生引擎偏向維持。 雙來源初始混合=50%×雲端%+50%×v10.5%=3.9962%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。 最終建議%=4.3804% 接近目前，目標權重依據偏向觀察或小幅調整。 v10.5% 原生來源：v5.1 alpha 分數偏負向（-1.366），壓低 v10.5 原生權重；v5.2 候選排序多數指向加碼；代表案例 rank 1、delta 0.635pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
+      "target_origin_thesis": "雲端%=3.0000% 低於目前 4.3708%（-1.3708pp），雲端 Daily Quant / stock_meta 來源支持減碼。 v10.5 原生權重=4.9925% 接近目前 4.3708%，Optimizer Lab 原生引擎偏向維持。 雙來源初始混合=50%×雲端%+50%×v10.5%=3.9962%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。 最終建議%=4.3798% 接近目前，目標權重依據偏向觀察或小幅調整。 v10.5% 原生來源：v5.1 alpha 分數偏負向（-1.359），壓低 v10.5 原生權重；v5.2 候選排序多數指向加碼；代表案例 rank 1、delta 0.627pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
       "target_origin_bullets": [
-        "雲端%=3.0000% 低於目前 4.3709%（-1.3709pp），雲端 Daily Quant / stock_meta 來源支持減碼。",
-        "v10.5 原生權重=4.9924% 接近目前 4.3709%，Optimizer Lab 原生引擎偏向維持。",
+        "雲端%=3.0000% 低於目前 4.3708%（-1.3708pp），雲端 Daily Quant / stock_meta 來源支持減碼。",
+        "v10.5 原生權重=4.9925% 接近目前 4.3708%，Optimizer Lab 原生引擎偏向維持。",
         "雙來源初始混合=50%×雲端%+50%×v10.5%=3.9962%。",
         "因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。",
-        "最終建議%=4.3804% 接近目前，目標權重依據偏向觀察或小幅調整。",
-        "v10.5% 原生來源：v5.1 alpha 分數偏負向（-1.366），壓低 v10.5 原生權重；v5.2 候選排序多數指向加碼；代表案例 rank 1、delta 0.635pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
+        "最終建議%=4.3798% 接近目前，目標權重依據偏向觀察或小幅調整。",
+        "v10.5% 原生來源：v5.1 alpha 分數偏負向（-1.359），壓低 v10.5 原生權重；v5.2 候選排序多數指向加碼；代表案例 rank 1、delta 0.627pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
       ],
       "v105_native_driver_bullets": [
-        "v5.1 alpha 分數偏負向（-1.366），壓低 v10.5 原生權重",
-        "v5.2 候選排序多數指向加碼；代表案例 rank 1、delta 0.635pp",
+        "v5.1 alpha 分數偏負向（-1.359），壓低 v10.5 原生權重",
+        "v5.2 候選排序多數指向加碼；代表案例 rank 1、delta 0.627pp",
         "Daily Quant / Monte Carlo 風險模式：high_tail_pressure"
       ],
       "dual_blend_pre_conflict_pct": 3.9962,
-      "cloud_delta_vs_current_pct": -1.3709,
-      "native_delta_vs_current_pct": 0.6215,
-      "final_delta_vs_current_pct": 0.0095,
+      "cloud_delta_vs_current_pct": -1.3708,
+      "native_delta_vs_current_pct": 0.6217,
+      "final_delta_vs_current_pct": 0.009,
       "cloud_target_pressure": "decrease",
       "v105_native_target_pressure": "near_current",
       "final_target_pressure": "near_current",
-      "cloud_vs_native_gap_pct": 1.9924,
+      "cloud_vs_native_gap_pct": 1.9925,
       "cloud_direction_vs_current": "DOWN",
       "native_direction_vs_current": "UP",
       "final_direction_vs_current": "NEUTRAL",
@@ -1518,21 +1525,21 @@
       "conflict_adjustment_factor": 0.0,
       "daily_quant_mc_multiplier": 1.0,
       "mc_fragile_node": false,
-      "alpha_research_score": -1.366,
+      "alpha_research_score": -1.359,
       "alpha_research_band": "negative_research_prior",
       "alpha_research_disposition": "observe_only_risk_penalty",
       "ranking_evidence": {
         "available": true,
         "best_rank": 1,
         "best_ranking_status": "further_research",
-        "best_ranking_score": 1.265,
+        "best_ranking_score": 1.259,
         "matched_adjustments": [
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX",
             "rank": 1,
             "ranking_status": "further_research",
-            "ranking_score": 1.265,
-            "delta_pct": 0.635,
+            "ranking_score": 1.259,
+            "delta_pct": 0.627,
             "direction": "UP",
             "reason_codes": [
               "constraint_pass",
@@ -1547,8 +1554,8 @@
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_BTC_USD_100pct_to_BOXX",
             "rank": 2,
             "ranking_status": "further_research",
-            "ranking_score": 1.22,
-            "delta_pct": 0.635,
+            "ranking_score": 1.204,
+            "delta_pct": 0.627,
             "direction": "UP",
             "reason_codes": [
               "turnover_too_high_review_only",
@@ -1562,9 +1569,9 @@
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_ETH_USD_50pct_to_BOXX",
             "rank": 3,
-            "ranking_status": "observe_only",
-            "ranking_score": 0.999,
-            "delta_pct": 0.635,
+            "ranking_status": "further_research",
+            "ranking_score": 1.0,
+            "delta_pct": 0.627,
             "direction": "UP",
             "reason_codes": [
               "constraint_pass",
@@ -1580,23 +1587,23 @@
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_BTC_USD_50pct_to_BOXX",
             "rank": 1,
-            "delta_pct": 0.635,
-            "alpha_research_score": -1.366,
-            "alignment_contribution": -0.867
+            "delta_pct": 0.626,
+            "alpha_research_score": -1.359,
+            "alignment_contribution": -0.851
           },
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_BTC_USD_100pct_to_BOXX",
             "rank": 2,
-            "delta_pct": 0.635,
-            "alpha_research_score": -1.366,
-            "alignment_contribution": -0.867
+            "delta_pct": 0.626,
+            "alpha_research_score": -1.359,
+            "alignment_contribution": -0.851
           },
           {
             "ranking_id": "v5_2_v2_3_from_v2_2_trim_ETH_USD_50pct_to_BOXX",
             "rank": 3,
-            "delta_pct": 0.635,
-            "alpha_research_score": -1.366,
-            "alignment_contribution": -0.867
+            "delta_pct": 0.626,
+            "alpha_research_score": -1.359,
+            "alignment_contribution": -0.851
           }
         ]
       },
@@ -1614,7 +1621,7 @@
       "reason_codes": [
         "cloud_target_available",
         "v105_native_target_available",
-        "alpha_score:-1.366",
+        "alpha_score:-1.359",
         "alpha:observe_only_risk_penalty",
         "v5_2_ranking_evidence_available",
         "risk_mode:high_tail_pressure",
@@ -1622,38 +1629,38 @@
         "conflict_adjustment_factor:0.0",
         "price_quality:holdings_snapshot"
       ],
-      "thesis_summary": "最終建議權重接近現有權重，偏向不動或僅小幅調整。 雲端目標 3.0% 與 v10.5 原生目標 4.9924% 以 50/50 形成雙來源基礎；分歧約 1.9924 個百分點。 雲端%與 v10.5%方向相反或明顯分歧，已啟用衝突縮放或警示，不視為高一致性訊號。 v5.1 alpha research score 約 -1.366，研究分層為 negative_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
+      "thesis_summary": "最終建議權重接近現有權重，偏向不動或僅小幅調整。 雲端目標 3.0% 與 v10.5 原生目標 4.9925% 以 50/50 形成雙來源基礎；分歧約 1.9925 個百分點。 雲端%與 v10.5%方向相反或明顯分歧，已啟用衝突縮放或警示，不視為高一致性訊號。 v5.1 alpha research score 約 -1.359，研究分層為 negative_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
     },
     {
       "ticker": "IFRA",
-      "current_weight_pct": 3.6784,
+      "current_weight_pct": 3.6783,
       "cloud_target_weight_pct": 3.0,
-      "v105_native_target_weight_pct": 4.0845,
-      "final_suggested_weight_pct": 3.6864,
-      "delta_weight_pct": 0.008,
+      "v105_native_target_weight_pct": 4.0867,
+      "final_suggested_weight_pct": 3.6859,
+      "delta_weight_pct": 0.0076,
       "direction": "UP",
-      "target_origin_thesis": "雲端%=3.0000% 接近目前 3.6784%，雲端來源不支持大幅調整。 v10.5 原生權重=4.0845% 接近目前 3.6784%，Optimizer Lab 原生引擎偏向維持。 雙來源初始混合=50%×雲端%+50%×v10.5%=3.5423%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。 最終建議%=3.6864% 接近目前，目標權重依據偏向觀察或小幅調整。 v10.5% 原生來源：v5.1 alpha 分數中性附近（-0.684，observe_only）；v5.2 候選排序多數指向加碼；代表案例 rank 8、delta 0.539pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
+      "target_origin_thesis": "雲端%=3.0000% 接近目前 3.6783%，雲端來源不支持大幅調整。 v10.5 原生權重=4.0867% 接近目前 3.6783%，Optimizer Lab 原生引擎偏向維持。 雙來源初始混合=50%×雲端%+50%×v10.5%=3.5434%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。 最終建議%=3.6859% 接近目前，目標權重依據偏向觀察或小幅調整。 v10.5% 原生來源：v5.1 alpha 分數中性附近（-0.683，observe_only）；v5.2 候選排序多數指向加碼；代表案例 rank 8、delta 0.537pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
       "target_origin_bullets": [
-        "雲端%=3.0000% 接近目前 3.6784%，雲端來源不支持大幅調整。",
-        "v10.5 原生權重=4.0845% 接近目前 3.6784%，Optimizer Lab 原生引擎偏向維持。",
-        "雙來源初始混合=50%×雲端%+50%×v10.5%=3.5423%。",
+        "雲端%=3.0000% 接近目前 3.6783%，雲端來源不支持大幅調整。",
+        "v10.5 原生權重=4.0867% 接近目前 3.6783%，Optimizer Lab 原生引擎偏向維持。",
+        "雙來源初始混合=50%×雲端%+50%×v10.5%=3.5434%。",
         "因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。",
-        "最終建議%=3.6864% 接近目前，目標權重依據偏向觀察或小幅調整。",
-        "v10.5% 原生來源：v5.1 alpha 分數中性附近（-0.684，observe_only）；v5.2 候選排序多數指向加碼；代表案例 rank 8、delta 0.539pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
+        "最終建議%=3.6859% 接近目前，目標權重依據偏向觀察或小幅調整。",
+        "v10.5% 原生來源：v5.1 alpha 分數中性附近（-0.683，observe_only）；v5.2 候選排序多數指向加碼；代表案例 rank 8、delta 0.537pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
       ],
       "v105_native_driver_bullets": [
-        "v5.1 alpha 分數中性附近（-0.684，observe_only）",
-        "v5.2 候選排序多數指向加碼；代表案例 rank 8、delta 0.539pp",
+        "v5.1 alpha 分數中性附近（-0.683，observe_only）",
+        "v5.2 候選排序多數指向加碼；代表案例 rank 8、delta 0.537pp",
         "Daily Quant / Monte Carlo 風險模式：high_tail_pressure"
       ],
-      "dual_blend_pre_conflict_pct": 3.5423,
-      "cloud_delta_vs_current_pct": -0.6784,
-      "native_delta_vs_current_pct": 0.4061,
-      "final_delta_vs_current_pct": 0.008,
+      "dual_blend_pre_conflict_pct": 3.5434,
+      "cloud_delta_vs_current_pct": -0.6783,
+      "native_delta_vs_current_pct": 0.4084,
+      "final_delta_vs_current_pct": 0.0076,
       "cloud_target_pressure": "near_current",
       "v105_native_target_pressure": "near_current",
       "final_target_pressure": "near_current",
-      "cloud_vs_native_gap_pct": 1.0845,
+      "cloud_vs_native_gap_pct": 1.0867,
       "cloud_direction_vs_current": "DOWN",
       "native_direction_vs_current": "UP",
       "final_direction_vs_current": "NEUTRAL",
@@ -1661,21 +1668,21 @@
       "conflict_adjustment_factor": 0.0,
       "daily_quant_mc_multiplier": 1.0,
       "mc_fragile_node": false,
-      "alpha_research_score": -0.684,
+      "alpha_research_score": -0.683,
       "alpha_research_band": "neutral_research_prior",
       "alpha_research_disposition": "observe_only",
       "ranking_evidence": {
         "available": true,
         "best_rank": 9,
         "best_ranking_status": "observe_only",
-        "best_ranking_score": 0.331,
+        "best_ranking_score": 0.33,
         "matched_adjustments": [
           {
             "ranking_id": "v5_2_v2_3_v2_1_riskfolio_hrp_mv",
             "rank": 8,
             "ranking_status": "observe_only",
             "ranking_score": 0.407,
-            "delta_pct": 0.539,
+            "delta_pct": 0.537,
             "direction": "UP",
             "reason_codes": [
               "turnover_too_high_review_only",
@@ -1690,8 +1697,8 @@
             "ranking_id": "v5_2_v2_3_v2_1_inverse_vol_baseline",
             "rank": 9,
             "ranking_status": "observe_only",
-            "ranking_score": 0.331,
-            "delta_pct": 2.266,
+            "ranking_score": 0.33,
+            "delta_pct": 2.263,
             "direction": "UP",
             "reason_codes": [
               "constraint_pass",
@@ -1706,8 +1713,8 @@
             "ranking_id": "v5_2_v2_3_v2_1_riskfolio_risk_parity_mv",
             "rank": 11,
             "ranking_status": "observe_only",
-            "ranking_score": -0.975,
-            "delta_pct": 1.287,
+            "ranking_score": -0.976,
+            "delta_pct": 1.282,
             "direction": "UP",
             "reason_codes": [
               "turnover_too_high_review_only",
@@ -1735,7 +1742,7 @@
       "reason_codes": [
         "cloud_target_available",
         "v105_native_target_available",
-        "alpha_score:-0.684",
+        "alpha_score:-0.683",
         "alpha:observe_only",
         "v5_2_ranking_evidence_available",
         "risk_mode:high_tail_pressure",
@@ -1743,38 +1750,38 @@
         "conflict_adjustment_factor:0.0",
         "price_quality:holdings_snapshot"
       ],
-      "thesis_summary": "最終建議權重接近現有權重，偏向不動或僅小幅調整。 雲端目標 3.0% 與 v10.5 原生目標 4.0845% 以 50/50 形成雙來源基礎；分歧約 1.0845 個百分點。 雲端%與 v10.5%方向相反或明顯分歧，已啟用衝突縮放或警示，不視為高一致性訊號。 v5.1 alpha research score 約 -0.684，研究分層為 neutral_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
+      "thesis_summary": "最終建議權重接近現有權重，偏向不動或僅小幅調整。 雲端目標 3.0% 與 v10.5 原生目標 4.0867% 以 50/50 形成雙來源基礎；分歧約 1.0867 個百分點。 雲端%與 v10.5%方向相反或明顯分歧，已啟用衝突縮放或警示，不視為高一致性訊號。 v5.1 alpha research score 約 -0.683，研究分層為 neutral_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
     },
     {
       "ticker": "PICK",
-      "current_weight_pct": 3.5794,
+      "current_weight_pct": 3.5793,
       "cloud_target_weight_pct": 3.0,
-      "v105_native_target_weight_pct": 3.879,
-      "final_suggested_weight_pct": 3.5871,
-      "delta_weight_pct": 0.0077,
+      "v105_native_target_weight_pct": 3.8813,
+      "final_suggested_weight_pct": 3.5867,
+      "delta_weight_pct": 0.0074,
       "direction": "UP",
-      "target_origin_thesis": "雲端%=3.0000% 接近目前 3.5794%，雲端來源不支持大幅調整。 v10.5 原生權重=3.8790% 接近目前 3.5794%，Optimizer Lab 原生引擎偏向維持。 雙來源初始混合=50%×雲端%+50%×v10.5%=3.4395%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。 最終建議%=3.5871% 接近目前，目標權重依據偏向觀察或小幅調整。 v10.5% 原生來源：v5.1 alpha 分數偏負向（-2.099），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 8、delta -0.534pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
+      "target_origin_thesis": "雲端%=3.0000% 接近目前 3.5793%，雲端來源不支持大幅調整。 v10.5 原生權重=3.8813% 接近目前 3.5793%，Optimizer Lab 原生引擎偏向維持。 雙來源初始混合=50%×雲端%+50%×v10.5%=3.4406%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。 最終建議%=3.5867% 接近目前，目標權重依據偏向觀察或小幅調整。 v10.5% 原生來源：v5.1 alpha 分數偏負向（-2.086），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 8、delta -0.535pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
       "target_origin_bullets": [
-        "雲端%=3.0000% 接近目前 3.5794%，雲端來源不支持大幅調整。",
-        "v10.5 原生權重=3.8790% 接近目前 3.5794%，Optimizer Lab 原生引擎偏向維持。",
-        "雙來源初始混合=50%×雲端%+50%×v10.5%=3.4395%。",
+        "雲端%=3.0000% 接近目前 3.5793%，雲端來源不支持大幅調整。",
+        "v10.5 原生權重=3.8813% 接近目前 3.5793%，Optimizer Lab 原生引擎偏向維持。",
+        "雙來源初始混合=50%×雲端%+50%×v10.5%=3.4406%。",
         "因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。",
-        "最終建議%=3.5871% 接近目前，目標權重依據偏向觀察或小幅調整。",
-        "v10.5% 原生來源：v5.1 alpha 分數偏負向（-2.099），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 8、delta -0.534pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
+        "最終建議%=3.5867% 接近目前，目標權重依據偏向觀察或小幅調整。",
+        "v10.5% 原生來源：v5.1 alpha 分數偏負向（-2.086），壓低 v10.5 原生權重；v5.2 候選排序多數指向減碼；代表案例 rank 8、delta -0.535pp；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
       ],
       "v105_native_driver_bullets": [
-        "v5.1 alpha 分數偏負向（-2.099），壓低 v10.5 原生權重",
-        "v5.2 候選排序多數指向減碼；代表案例 rank 8、delta -0.534pp",
+        "v5.1 alpha 分數偏負向（-2.086），壓低 v10.5 原生權重",
+        "v5.2 候選排序多數指向減碼；代表案例 rank 8、delta -0.535pp",
         "Daily Quant / Monte Carlo 風險模式：high_tail_pressure"
       ],
-      "dual_blend_pre_conflict_pct": 3.4395,
-      "cloud_delta_vs_current_pct": -0.5794,
-      "native_delta_vs_current_pct": 0.2996,
-      "final_delta_vs_current_pct": 0.0077,
+      "dual_blend_pre_conflict_pct": 3.4406,
+      "cloud_delta_vs_current_pct": -0.5793,
+      "native_delta_vs_current_pct": 0.302,
+      "final_delta_vs_current_pct": 0.0074,
       "cloud_target_pressure": "near_current",
       "v105_native_target_pressure": "near_current",
       "final_target_pressure": "near_current",
-      "cloud_vs_native_gap_pct": 0.879,
+      "cloud_vs_native_gap_pct": 0.8813,
       "cloud_direction_vs_current": "DOWN",
       "native_direction_vs_current": "UP",
       "final_direction_vs_current": "NEUTRAL",
@@ -1782,7 +1789,7 @@
       "conflict_adjustment_factor": 0.0,
       "daily_quant_mc_multiplier": 1.0,
       "mc_fragile_node": false,
-      "alpha_research_score": -2.099,
+      "alpha_research_score": -2.086,
       "alpha_research_band": "negative_research_prior",
       "alpha_research_disposition": "observe_only_risk_penalty",
       "ranking_evidence": {
@@ -1796,7 +1803,7 @@
             "rank": 8,
             "ranking_status": "observe_only",
             "ranking_score": 0.407,
-            "delta_pct": -0.534,
+            "delta_pct": -0.535,
             "direction": "DOWN",
             "reason_codes": [
               "turnover_too_high_review_only",
@@ -1824,7 +1831,7 @@
       "reason_codes": [
         "cloud_target_available",
         "v105_native_target_available",
-        "alpha_score:-2.099",
+        "alpha_score:-2.086",
         "alpha:observe_only_risk_penalty",
         "v5_2_ranking_evidence_available",
         "risk_mode:high_tail_pressure",
@@ -1832,38 +1839,38 @@
         "conflict_adjustment_factor:0.0",
         "price_quality:holdings_snapshot"
       ],
-      "thesis_summary": "最終建議權重接近現有權重，偏向不動或僅小幅調整。 雲端目標 3.0% 與 v10.5 原生目標 3.879% 以 50/50 形成雙來源基礎；分歧約 0.879 個百分點。 雲端%與 v10.5%方向相反或明顯分歧，已啟用衝突縮放或警示，不視為高一致性訊號。 v5.1 alpha research score 約 -2.099，研究分層為 negative_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
+      "thesis_summary": "最終建議權重接近現有權重，偏向不動或僅小幅調整。 雲端目標 3.0% 與 v10.5 原生目標 3.8813% 以 50/50 形成雙來源基礎；分歧約 0.8813 個百分點。 雲端%與 v10.5%方向相反或明顯分歧，已啟用衝突縮放或警示，不視為高一致性訊號。 v5.1 alpha research score 約 -2.086，研究分層為 negative_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
     },
     {
       "ticker": "2382",
       "current_weight_pct": 3.2914,
       "cloud_target_weight_pct": 3.0,
-      "v105_native_target_weight_pct": 3.5288,
-      "final_suggested_weight_pct": 3.2986,
-      "delta_weight_pct": 0.0072,
+      "v105_native_target_weight_pct": 3.5311,
+      "final_suggested_weight_pct": 3.2982,
+      "delta_weight_pct": 0.0068,
       "direction": "UP",
-      "target_origin_thesis": "雲端%=3.0000% 接近目前 3.2914%，雲端來源不支持大幅調整。 v10.5 原生權重=3.5288% 接近目前 3.2914%，Optimizer Lab 原生引擎偏向維持。 雙來源初始混合=50%×雲端%+50%×v10.5%=3.2644%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。 最終建議%=3.2986% 接近目前，目標權重依據偏向觀察或小幅調整。 v10.5% 原生來源：v5.1 alpha 分數偏負向（-2.710），壓低 v10.5 原生權重；v5.2 候選排序有相關證據但方向不單一；代表案例 rank 8；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
+      "target_origin_thesis": "雲端%=3.0000% 接近目前 3.2914%，雲端來源不支持大幅調整。 v10.5 原生權重=3.5311% 接近目前 3.2914%，Optimizer Lab 原生引擎偏向維持。 雙來源初始混合=50%×雲端%+50%×v10.5%=3.2656%。 因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。 最終建議%=3.2982% 接近目前，目標權重依據偏向觀察或小幅調整。 v10.5% 原生來源：v5.1 alpha 分數偏負向（-2.696），壓低 v10.5 原生權重；v5.2 候選排序有相關證據但方向不單一；代表案例 rank 8；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。",
       "target_origin_bullets": [
         "雲端%=3.0000% 接近目前 3.2914%，雲端來源不支持大幅調整。",
-        "v10.5 原生權重=3.5288% 接近目前 3.2914%，Optimizer Lab 原生引擎偏向維持。",
-        "雙來源初始混合=50%×雲端%+50%×v10.5%=3.2644%。",
+        "v10.5 原生權重=3.5311% 接近目前 3.2914%，Optimizer Lab 原生引擎偏向維持。",
+        "雙來源初始混合=50%×雲端%+50%×v10.5%=3.2656%。",
         "因雲端%與 v10.5%分歧，套用衝突縮放係數 0.0000，只採納部分 drift。",
-        "最終建議%=3.2986% 接近目前，目標權重依據偏向觀察或小幅調整。",
-        "v10.5% 原生來源：v5.1 alpha 分數偏負向（-2.710），壓低 v10.5 原生權重；v5.2 候選排序有相關證據但方向不單一；代表案例 rank 8；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
+        "最終建議%=3.2982% 接近目前，目標權重依據偏向觀察或小幅調整。",
+        "v10.5% 原生來源：v5.1 alpha 分數偏負向（-2.696），壓低 v10.5 原生權重；v5.2 候選排序有相關證據但方向不單一；代表案例 rank 8；Daily Quant / Monte Carlo 風險模式：high_tail_pressure。"
       ],
       "v105_native_driver_bullets": [
-        "v5.1 alpha 分數偏負向（-2.710），壓低 v10.5 原生權重",
+        "v5.1 alpha 分數偏負向（-2.696），壓低 v10.5 原生權重",
         "v5.2 候選排序有相關證據但方向不單一；代表案例 rank 8",
         "Daily Quant / Monte Carlo 風險模式：high_tail_pressure"
       ],
-      "dual_blend_pre_conflict_pct": 3.2644,
+      "dual_blend_pre_conflict_pct": 3.2656,
       "cloud_delta_vs_current_pct": -0.2914,
-      "native_delta_vs_current_pct": 0.2374,
-      "final_delta_vs_current_pct": 0.0072,
+      "native_delta_vs_current_pct": 0.2397,
+      "final_delta_vs_current_pct": 0.0068,
       "cloud_target_pressure": "near_current",
       "v105_native_target_pressure": "near_current",
       "final_target_pressure": "near_current",
-      "cloud_vs_native_gap_pct": 0.5288,
+      "cloud_vs_native_gap_pct": 0.5311,
       "cloud_direction_vs_current": "DOWN",
       "native_direction_vs_current": "UP",
       "final_direction_vs_current": "NEUTRAL",
@@ -1871,21 +1878,21 @@
       "conflict_adjustment_factor": 0.0,
       "daily_quant_mc_multiplier": 1.0,
       "mc_fragile_node": false,
-      "alpha_research_score": -2.71,
+      "alpha_research_score": -2.696,
       "alpha_research_band": "negative_research_prior",
       "alpha_research_disposition": "observe_only_risk_penalty",
       "ranking_evidence": {
         "available": true,
         "best_rank": 11,
         "best_ranking_status": "observe_only",
-        "best_ranking_score": -0.975,
+        "best_ranking_score": -0.976,
         "matched_adjustments": [
           {
             "ranking_id": "v5_2_v2_3_v2_1_riskfolio_hrp_mv",
             "rank": 8,
             "ranking_status": "observe_only",
             "ranking_score": 0.407,
-            "delta_pct": -0.466,
+            "delta_pct": -0.468,
             "direction": "DOWN",
             "reason_codes": [
               "turnover_too_high_review_only",
@@ -1900,8 +1907,8 @@
             "ranking_id": "v5_2_v2_3_v2_1_riskfolio_risk_parity_mv",
             "rank": 11,
             "ranking_status": "observe_only",
-            "ranking_score": -0.975,
-            "delta_pct": 0.634,
+            "ranking_score": -0.976,
+            "delta_pct": 0.631,
             "direction": "UP",
             "reason_codes": [
               "turnover_too_high_review_only",
@@ -1917,9 +1924,9 @@
           {
             "ranking_id": "v5_2_v2_3_v2_1_riskfolio_hrp_mv",
             "rank": 8,
-            "delta_pct": -0.466,
-            "alpha_research_score": -2.71,
-            "alignment_contribution": 1.263
+            "delta_pct": -0.469,
+            "alpha_research_score": -2.696,
+            "alignment_contribution": 1.264
           }
         ]
       },
@@ -1937,7 +1944,7 @@
       "reason_codes": [
         "cloud_target_available",
         "v105_native_target_available",
-        "alpha_score:-2.71",
+        "alpha_score:-2.696",
         "alpha:observe_only_risk_penalty",
         "v5_2_ranking_evidence_available",
         "risk_mode:high_tail_pressure",
@@ -1945,7 +1952,7 @@
         "conflict_adjustment_factor:0.0",
         "price_quality:holdings_snapshot"
       ],
-      "thesis_summary": "最終建議權重接近現有權重，偏向不動或僅小幅調整。 雲端目標 3.0% 與 v10.5 原生目標 3.5288% 以 50/50 形成雙來源基礎；分歧約 0.5288 個百分點。 雲端%與 v10.5%方向相反或明顯分歧，已啟用衝突縮放或警示，不視為高一致性訊號。 v5.1 alpha research score 約 -2.71，研究分層為 negative_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
+      "thesis_summary": "最終建議權重接近現有權重，偏向不動或僅小幅調整。 雲端目標 3.0% 與 v10.5 原生目標 3.5311% 以 50/50 形成雙來源基礎；分歧約 0.5311 個百分點。 雲端%與 v10.5%方向相反或明顯分歧，已啟用衝突縮放或警示，不視為高一致性訊號。 v5.1 alpha research score 約 -2.696，研究分層為 negative_research_prior。 v5.2 candidate ranking 或 alpha alignment 中有該標的相關調整證據。 交易 sizing 價格來源為 holdings_snapshot，provider=holdings_current_price_snapshot。"
     }
   ],
   "safety_boundary": [

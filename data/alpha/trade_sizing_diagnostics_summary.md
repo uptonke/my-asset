@@ -1,12 +1,12 @@
 # v9.3 Gate Failure & Trade Sizing Diagnostics
 
-- Generated: `2026-12-13T06:26:39+00:00`
+- Generated: `2026-12-13T11:38:04+00:00`
 - Diagnostic status: **blocked**
 - Blockers: `8`
 - Watch items: `2`
 - Formal pass status: `blocked`
 - Alpha validation: `watch_only_validation`
-- Further research candidates: `2`
+- Further research candidates: `3`
 - Cash balance available: `False` / `None` (missing_cash_balance)
 - All prices real-world: `True`
 - Formal draft count: `0`
