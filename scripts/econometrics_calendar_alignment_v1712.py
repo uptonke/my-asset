@@ -23,6 +23,7 @@ MAX_RATE_AGE=14
 MARK_POLICY="FRIDAY_LOCAL_CLOSE_LABEL_SATURDAY_0800_TAIPEI_PROXY"
 # Official full closure ranges, separate from the shared calendar module.
 CLOSURES=(
+ ("2024-02-06","2024-02-14","https://www.cna.com.tw/news/afe/202312270183.aspx"),
  ("2025-01-23","2025-02-02","https://eshop.twse.com.tw/zh/news/detail/8a82e9e69471d3e8019495d573f70017"),
  ("2026-02-12","2026-02-22","https://eshop.twse.com.tw/zh/news/detail/8a82e9e69c3aecea019c513b97850026"),
 )
@@ -284,6 +285,7 @@ def revalidate(source,aligned):
             raise ValueError("ALIGNED_SOURCE_IDENTITY")
         if tuple(s["cost_multiplier"] for s in aligned["scenarios"])!=COSTS:raise ValueError("COST_ALIGNMENT")
         from econometrics_pbo_v1710 import cscv,PARTITIONS,PRIMARY
+        template=None
         for s in aligned["scenarios"]:
             rows=s["weekly_rows"]
             if tuple(s["candidate_names"])!=NAMES or s["legacy_period_reconciliation"]!="PASS":raise ValueError("PATH_IDENTITY")
@@ -301,6 +303,9 @@ def revalidate(source,aligned):
                     if ex is None or len(ex)!=len(NAMES) or not all(number(v) and v>-1 for v in ex) or not np.allclose(ex,np.asarray(ret)-rate["weekly_proxy_return"],atol=1e-13,rtol=0):
                         raise ValueError("EXCESS_IDENTITY")
                 elif ex is not None:raise ValueError("EXCESS_WITHOUT_SOURCE")
+            identity=[(r["friday"],r["start_friday"],r["rate"],r["net_returns"] is None) for r in rows]
+            if template is None:template=identity
+            elif identity!=template:raise ValueError("COST_WEEK_ALIGNMENT")
             net=contiguous(rows,"net_returns");excess=contiguous(rows,"excess_return_proxy")
             best=max(excess,key=len,default=[])
             r={"cost_multiplier":s["cost_multiplier"],"scheduled_weeks":len(rows),

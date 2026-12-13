@@ -73,4 +73,30 @@ class CalendarTests(unittest.TestCase):
         self.assertEqual(r["scenarios"][0]["longest_excess_weeks"],5)
         aligned["scenarios"][0]["weekly_rows"][0]["excess_return_proxy"]=[.03]*5
         self.assertEqual(revalidate(source,aligned)["status"],"BLOCKED")
+    def test_full_conditional_revalidation(self):
+        source=fixture(110)
+        start=date(2023,1,6)
+        a=np.random.default_rng(812).normal(.001,.018,(104,5))
+        rows=[]
+        for i,ret in enumerate(a):
+            p=start+timedelta(weeks=i);d=p+timedelta(days=7)
+            rate={"rate_date":(p-timedelta(days=1)).isoformat(),"age_days":1,
+                  "annual_percent":1.,"weekly_proxy_return":.01*7/365}
+            rows.append({"friday":d.isoformat(),"start_friday":p.isoformat(),"rate":rate,
+                         "net_returns":ret.tolist(),"excess_return_proxy":(ret-rate["weekly_proxy_return"]).tolist()})
+        aligned={"status":"RESEARCH_ONLY","version":VERSION,"source_input_sha256":source["source_input_sha256"],
+                 "inference_permission":False,"rate":{},"scenarios":[{"cost_multiplier":c,"candidate_names":list(NAMES),
+                  "legacy_period_reconciliation":"PASS","weekly_rows":[dict(r) for r in rows]} for c in COSTS]}
+        r=revalidate(source,aligned)
+        self.assertEqual(r["status"],"READINESS_DIAGNOSTIC")
+        self.assertIsNone(r["formal_dsr"]);self.assertIsNone(r["formal_pbo"])
+        for q in r["scenarios"]:
+            self.assertEqual(q["longest_excess_weeks"],104)
+            self.assertEqual(len(q["conditional_dsr_grid"]),5)
+            self.assertEqual([p["planned_splits"] for p in q["partition_summaries"]],[20,70,252,924])
+            self.assertIsNotNone(q["conditional_pbo"])
+            self.assertTrue(all("splits" not in p for p in q["partition_summaries"]))
+        aligned["scenarios"][1]["weekly_rows"][0].update(net_returns=None,excess_return_proxy=None)
+        self.assertEqual(revalidate(source,aligned)["status"],"BLOCKED")
+
 if __name__=="__main__":unittest.main()
