@@ -191,7 +191,7 @@ def build(prices=None,config=None,opt=None,*,calendar_alignment=False):
                 from econometrics_calendar_alignment_v1712 import build_alignment,fetch_rates,raw_dict
                 if raw is None:out["calendar_alignment_v1712"]={"status":"BLOCKED","reason":"RAW_SOURCE_REQUIRED"}
                 else:
-                    meta,rates=fetch_rates()
+                    meta,rates=fetch_rates(out["scenarios"][0]["start"],out["scenarios"][0]["end"])
                     raw_rows={k:raw_dict(v) for k,v in raw.items()}
                     common_rows={str(d.date()):{k:float(v) for k,v in row.items()} for d,row in prices.iterrows()}
                     out["calendar_alignment_v1712"]=build_alignment(out,raw_rows,common_rows,meta,rates)

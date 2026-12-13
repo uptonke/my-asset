@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from econometrics_calendar_alignment_v1712 import (parse_rates,rate_at,mark,gap_audit,build_alignment,replay,
-    revalidate,contiguous,VERSION,RATE_NAME,NAMES,COSTS,digest)
+    revalidate,contiguous,VERSION,RATE_NAME,NAMES,COSTS,digest,fetch_rates,parse_html_rates,RATE_URL,DAILY_RATE_URL,HTML_RATE_URL,coverage)
 from test_econometrics_research_governance_v179 import fixture
 
 class CalendarTests(unittest.TestCase):
@@ -67,6 +67,8 @@ class CalendarTests(unittest.TestCase):
         aligned={"status":"RESEARCH_ONLY","version":VERSION,"source_input_sha256":source["source_input_sha256"],
                  "inference_permission":False,"rate":{},"scenarios":[{"cost_multiplier":c,"candidate_names":list(NAMES),
                   "legacy_period_reconciliation":"PASS","weekly_rows":[dict(r) for r in rows]} for c in COSTS]}
+        observations={z["rate"]["rate_date"]:z["rate"]["annual_percent"] for z in rows}
+        aligned.update(rate_observations=observations,rate_observations_sha256=digest(observations))
         r=revalidate(source,aligned)
         self.assertEqual(r["status"],"READINESS_DIAGNOSTIC")
         self.assertIsNone(r["formal_dsr"]);self.assertIsNone(r["formal_pbo"])
@@ -87,6 +89,8 @@ class CalendarTests(unittest.TestCase):
         aligned={"status":"RESEARCH_ONLY","version":VERSION,"source_input_sha256":source["source_input_sha256"],
                  "inference_permission":False,"rate":{},"scenarios":[{"cost_multiplier":c,"candidate_names":list(NAMES),
                   "legacy_period_reconciliation":"PASS","weekly_rows":[dict(r) for r in rows]} for c in COSTS]}
+        observations={z["rate"]["rate_date"]:z["rate"]["annual_percent"] for z in rows}
+        aligned.update(rate_observations=observations,rate_observations_sha256=digest(observations))
         r=revalidate(source,aligned)
         self.assertEqual(r["status"],"READINESS_DIAGNOSTIC")
         self.assertIsNone(r["formal_dsr"]);self.assertIsNone(r["formal_pbo"])
@@ -96,7 +100,67 @@ class CalendarTests(unittest.TestCase):
             self.assertEqual([p["planned_splits"] for p in q["partition_summaries"]],[20,70,252,924])
             self.assertIsNotNone(q["conditional_pbo"])
             self.assertTrue(all("splits" not in p for p in q["partition_summaries"]))
+            # Exact PBO split denominator and an independent PSR formula check.
+            primary=next(p for p in q["partition_summaries"] if p["blocks"]==8)
+            self.assertAlmostEqual(q["conditional_pbo"]*70,round(q["conditional_pbo"]*70))
+            self.assertEqual(primary["valid_splits"],70)
+            from statistics import NormalDist
+            w=np.array([z["excess_return_proxy"][0] for z in rows])
+            sr=w.mean()/w.std(ddof=1);z=(w-w.mean())/w.std(ddof=0)
+            skew=np.mean(z**3);kurt=np.mean(z**4)
+            n1=q["conditional_dsr_grid"][0]["sensitivity"][0]
+            expected=NormalDist().cdf(sr*np.sqrt(len(w)-1)/np.sqrt(1-skew*sr+(kurt-1)*sr**2/4))
+            self.assertAlmostEqual(n1["conditional_dsr"],expected,places=12)
+        # A valid-looking earlier rate is not enough: must match archived latest prior.
+        aligned["scenarios"][0]["weekly_rows"][0]["rate"]=dict(rows[0]["rate"],annual_percent=2.)
+        self.assertEqual(revalidate(source,aligned)["status"],"BLOCKED")
+        aligned["scenarios"][0]["weekly_rows"][0]["rate"]=rows[0]["rate"]
         aligned["scenarios"][1]["weekly_rows"][0].update(net_returns=None,excess_return_proxy=None)
         self.assertEqual(revalidate(source,aligned)["status"],"BLOCKED")
+
+    def test_official_fx_only_on_missing_date(self):
+        v,meta=mark({},"FX_USDTWD","2025-04-18",lambda a,d:d)
+        self.assertEqual(v,32.608)
+        self.assertEqual(meta["status"],"OFFICIAL_SAME_DATE_FX")
+        self.assertEqual(meta["evidence"]["date"],"2025-04-18")
+        self.assertEqual(mark({"2025-04-18":32.7},"FX_USDTWD","2025-04-18",lambda a,d:d)[0],32.7)
+        self.assertIsNone(mark({"2025-04-18":32.608},"FX_USDTWD","2025-04-25",lambda a,d:d)[0])
+        self.assertIsNone(mark({"2025-04-18":0.},"FX_USDTWD","2025-04-18",lambda a,d:d)[0])
+    def test_rate_fallback_and_coverage(self):
+        calls=[]
+        def download(url):
+            calls.append(url)
+            if url==RATE_URL:raise ValueError("RATE_HTTP_503")
+            if url==DAILY_RATE_URL:return "日期,利率(%)\n2025/04/03,0.8\n2025/04/10,0.81\n2025/04/17,0.82\n".encode()
+            raise AssertionError("unexpected fallback")
+        meta,rates=fetch_rates("2025-04-04","2025-04-25",download=download)
+        self.assertEqual(calls,[RATE_URL,DAILY_RATE_URL])
+        self.assertEqual(meta["source"],DAILY_RATE_URL)
+        self.assertEqual(meta["covered_intervals"],3)
+        self.assertEqual(meta["attempts"][0]["reason"],"RATE_HTTP_503")
+        self.assertEqual(rate_at(rates,"2025-04-18")["annual_percent"],.82)
+    def test_html_fallback_and_no_splice(self):
+        def page(rows):
+            return ("<table><tr><th>標題(顯示資料日期)</th><th>利率</th></tr>"+
+                    "".join("<tr><td>"+d+"</td><td>"+v+"</td></tr>" for d,v in rows)+"</table>").encode()
+        def download(url):
+            if url==RATE_URL:return ("日,"+RATE_NAME+"\n2025/04/03,0.7\n").encode()
+            if url==DAILY_RATE_URL:raise ValueError("RATE_HEADER")
+            if url==HTML_RATE_URL.format(page=1):return page([("2025/04/17","0.82"),("2025/04/10","0.81")])
+            if url==HTML_RATE_URL.format(page=2):return page([("2025/04/03","0.80")])
+            raise AssertionError("unexpected page")
+        meta,rates=fetch_rates("2025-04-04","2025-04-25",download=download)
+        self.assertEqual(meta["source"],HTML_RATE_URL)
+        self.assertEqual(len(meta["page_hashes"]),2)
+        self.assertEqual(rates["2025-04-03"],.8)
+        self.assertEqual(meta["covered_intervals"],3)
+        with self.assertRaises(ValueError):parse_html_rates(b"<table><tr><td>2025/04/03</td><td>.8</td></tr></table>")
+    def test_rate_unavailable_is_not_zero(self):
+        def download(url):raise ValueError("RATE_HTTP_404")
+        meta,rates=fetch_rates("2025-04-04","2025-04-25",download=download)
+        self.assertEqual(meta["status"],"SOURCE_UNAVAILABLE_OR_SCHEMA_MISMATCH")
+        self.assertEqual(len(meta["attempts"]),3)
+        self.assertEqual(rates,{})
+        self.assertIsNone(rate_at(rates,"2025-04-11"))
 
 if __name__=="__main__":unittest.main()

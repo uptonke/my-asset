@@ -14,12 +14,18 @@ import numpy as np
 from econometrics_research_governance_v174 import FLAGS,digest
 from econometrics_dsr_v179 import NAMES,COSTS,MIN_WEEKS,trial_audit,conditional_grid,moments
 
-VERSION="ECON_1.7.12.1-1.7.12.7"
+VERSION="ECON_1.7.12.1-1.7.12.11"
 RATE_URL="https://www.cbc.gov.tw/public/data/OpenData/%E7%B6%93%E7%A0%94%E8%99%95/EG37D01.csv"
 RATE_META="https://data.gov.tw/dataset/10808"
 RATE_NAME="隔夜-加權平均-原始值(%)"
 RATE_BASIS="TWD_INTERBANK_OVERNIGHT_RATE_PROXY_NOT_RISK_FREE"
 MAX_RATE_AGE=14
+# Explicit, source-verified missing mark, NOT a holiday carry or generic fill.
+FX_OFFICIAL={"2025-04-18":{"value":32.608,"source":"https://www.cbc.gov.tw/tw/cp-2151-188471-bc29b-1.html",
+             "basis":"CBC_TAIPEI_INTERBANK_CLOSE_TWD_PER_USD","date":"2025-04-18"}}
+DAILY_RATE_URL="https://www.cbc.gov.tw/public/data/OpenData/WebF2.csv"
+DAILY_RATE_META="https://data.gov.tw/dataset/6023"
+HTML_RATE_URL="https://www.cbc.gov.tw/tw/lp-641-1-{page}-20.html"
 MARK_POLICY="FRIDAY_LOCAL_CLOSE_LABEL_SATURDAY_0800_TAIPEI_PROXY"
 # Official full closure ranges, separate from the shared calendar module.
 CLOSURES=(
@@ -53,6 +59,10 @@ def mark(series,ticker,day,resolver=expected):
     if (ticker in ("BTC-USD","FX_USDTWD") and age!=0) or age>14:
         return None,{"required":d,"age_days":age,"status":"MARK_POLICY_BLOCK"}
     v=series.get(d)
+    if ticker=="FX_USDTWD" and d==day and d not in series and d in FX_OFFICIAL:
+        evidence=FX_OFFICIAL[d]
+        return evidence["value"],{"required":d,"age_days":0,"status":"OFFICIAL_SAME_DATE_FX",
+                                  "evidence":dict(evidence)}
     if not number(v) or v<=0:
         return None,{"required":d,"age_days":age,"status":"MISSING_EXPECTED_MARK"}
     return v,{"required":d,"age_days":age,"status":"EXACT_MARK" if age==0 else "CALENDAR_CARRY"}
@@ -67,7 +77,7 @@ def parse_rate_date(v):
     if y<1911:y+=1911
     return date(y,mo,d).isoformat()
 
-def parse_rates(raw):
+def parse_rates(raw,*,daily=False):
     if not isinstance(raw,bytes) or not 0<len(raw)<=8_000_000:raise ValueError("RATE_SIZE")
     decoded=None
     for enc in ("utf-8-sig","cp950"):
@@ -80,9 +90,14 @@ def parse_rates(raw):
     header=None
     for i,row in enumerate(rows[:15]):
         fields=[norm(x) for x in row]
-        if "日" in fields and RATE_NAME in fields:
-            if fields.count("日")!=1 or fields.count(RATE_NAME)!=1:raise ValueError("RATE_HEADER")
-            header=(i,fields.index("日"),fields.index(RATE_NAME));break
+        # Explicit schema alternatives for dataset 6023, not positional guesses.
+        dnames=("日期","Date","標題(顯示資料日期)") if daily else ("日",)
+        rnames=("利率","利率(%)","利率[%]","Interestrate[%]","Interestrate(%)") if daily else (RATE_NAME,)
+        di=[j for j,x in enumerate(fields) if x in dnames]
+        ri=[j for j,x in enumerate(fields) if x in rnames]
+        if di and ri:
+            if len(di)!=1 or len(ri)!=1:raise ValueError("RATE_HEADER")
+            header=(i,di[0],ri[0]);break
     if header is None:raise ValueError("RATE_HEADER")
     i,di,ri=header;rates={};seen=set();missing=0
     for row in rows[i+1:]:
@@ -91,29 +106,126 @@ def parse_rates(raw):
         d=parse_rate_date(row[di]);s=row[ri].strip()
         if d in seen:raise ValueError("RATE_DUPLICATE")
         seen.add(d)
-        if s in ("","-","--","…","NA","N/A"):missing+=1;continue
+        if s in ("","-","--","－","…","NA","N/A"):missing+=1;continue
         v=float(s)
         if not math.isfinite(v) or not 0<=v<=25:raise ValueError("RATE_DOMAIN")
         rates[d]=v
     if not rates:raise ValueError("RATE_EMPTY")
-    return {"status":"AVAILABLE","source":RATE_URL,"metadata":RATE_META,
+    return {"status":"AVAILABLE","source":DAILY_RATE_URL if daily else RATE_URL,"metadata":DAILY_RATE_META if daily else RATE_META,
             "basis":RATE_BASIS,"raw_sha256":hashlib.sha256(raw).hexdigest(),
             "first":min(rates),"last":max(rates),"observations":len(rates),"missing_observations":missing},rates
 
-def fetch_rates():
-    try:
-        import requests
-        with requests.get(RATE_URL,timeout=(10,45),stream=True,allow_redirects=False) as r:
-            r.raise_for_status()
-            if r.status_code!=200:raise ValueError("RATE_HTTP")
+def fetch_bytes(url,*,limit=8_000_000):
+    """Bounded official HTTPS only, allow at most two same-host redirects."""
+    import requests
+    from urllib.parse import urljoin,urlsplit
+    for _ in range(3):
+        parts=urlsplit(url)
+        if parts.scheme!="https" or parts.netloc!="www.cbc.gov.tw":raise ValueError("RATE_REDIRECT_POLICY")
+        with requests.get(url,timeout=(5,15),stream=True,allow_redirects=False,
+                          headers={"User-Agent":"PortfolioResearch/1.0","Accept":"text/csv,text/html,*/*"}) as r:
+            if r.status_code in (301,302,303,307,308):
+                url=urljoin(url,r.headers.get("Location",""));continue
+            if r.status_code!=200:raise ValueError("RATE_HTTP_"+str(r.status_code))
             raw=bytearray()
             for chunk in r.iter_content(65536):
                 raw.extend(chunk)
-                if len(raw)>8_000_000:raise ValueError("RATE_SIZE")
-        return parse_rates(bytes(raw))
-    except Exception:
-        return {"status":"SOURCE_UNAVAILABLE_OR_SCHEMA_MISMATCH","source":RATE_URL,"metadata":RATE_META,
-                "basis":RATE_BASIS},{}
+                if len(raw)>limit:raise ValueError("RATE_SIZE")
+            return bytes(raw)
+    raise ValueError("RATE_REDIRECT_LIMIT")
+
+def parse_html_rates(raw):
+    from html.parser import HTMLParser
+    class Tables(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True);self.tables=[];self.table=None;self.row=None;self.cell=None
+        def handle_starttag(self,tag,attrs):
+            if tag=="table":self.table=[];self.row=None;self.cell=None
+            elif tag=="tr" and self.table is not None:self.row=[]
+            elif tag in ("th","td") and self.row is not None:self.cell=[]
+        def handle_data(self,data):
+            if self.cell is not None:self.cell.append(data)
+        def handle_endtag(self,tag):
+            if tag in ("th","td") and self.cell is not None:
+                self.row.append("".join(self.cell).strip());self.cell=None
+            elif tag=="tr" and self.row is not None:
+                self.table.append(self.row);self.row=None
+            elif tag=="table" and self.table is not None:
+                self.tables.append(self.table);self.table=None
+    p=Tables();p.feed(raw.decode("utf-8-sig"))
+    found=[]
+    norm=lambda t:re.sub(r"\s+","",t).replace("（","(").replace("）",")")
+    for table in p.tables:
+        for i,row in enumerate(table):
+            cols=[norm(x) for x in row]
+            if "標題(顯示資料日期)" in cols and "利率" in cols:
+                found.append((table[i+1:],cols.index("標題(顯示資料日期)"),cols.index("利率")))
+    if len(found)!=1:raise ValueError("RATE_HTML_HEADER")
+    rows,di,ri=found[0];out={}
+    for row in rows:
+        if len(row)<=max(di,ri):raise ValueError("RATE_HTML_ROW")
+        d=parse_rate_date(row[di]);v=float(row[ri])
+        if d in out or not 0<=v<=25 or not math.isfinite(v):raise ValueError("RATE_HTML_DOMAIN")
+        out[d]=v
+    if not out or list(out)!=sorted(out,reverse=True):raise ValueError("RATE_HTML_ORDER")
+    return out
+
+def required_starts(first,last):
+    d=iso(first);d+=timedelta(days=(4-d.weekday())%7)
+    out=[]
+    while d+timedelta(days=7)<=iso(last):
+        out.append(d.isoformat());d+=timedelta(days=7)
+    return out
+
+def coverage(rates,starts):
+    return sum(rate_at(rates,d) is not None for d in starts)
+
+def fetch_rates(first,last,*,download=fetch_bytes):
+    """Fixed priority, coverage-only selection; never splice different series."""
+    import time
+    starts=required_starts(first,last)
+    attempts=[];best=None
+    def accept(meta,rates):
+        nonlocal best
+        n=coverage(rates,starts)
+        attempts.append({"source":meta["source"],"status":"AVAILABLE","covered":n,"scheduled":len(starts)})
+        if best is None or n>best[0]:best=(n,meta,rates)
+        return n==len(starts) and bool(starts)
+    def failed(url,exc):
+        # Never expose a response body, traceback, credentials or arbitrary text.
+        code=str(exc)
+        if not re.fullmatch(r"RATE_[A-Z0-9_]+",code):code=type(exc).__name__
+        attempts.append({"source":url,"status":"FAILED","reason":code})
+    for url,daily in ((RATE_URL,False),(DAILY_RATE_URL,True)):
+        try:
+            meta,rates=parse_rates(download(url),daily=daily)
+            if accept(meta,rates):break
+        except Exception as exc:failed(url,exc)
+    else:
+        # Official historical daily page fallback. Strict descending pages,
+        # no overlapping rows, bounded page/time budget.
+        rates={};pages=[];deadline=time.monotonic()+150
+        try:
+            for page in range(1,81):
+                if time.monotonic()>deadline:raise ValueError("RATE_HTML_TIME_LIMIT")
+                url=HTML_RATE_URL.format(page=page)
+                raw=download(url);part=parse_html_rates(raw)
+                if rates and max(part)>=min(rates):raise ValueError("RATE_HTML_PAGE_OVERLAP")
+                rates.update(part)
+                pages.append({"page":page,"sha256":hashlib.sha256(raw).hexdigest()})
+                if coverage(rates,starts)==len(starts) or (starts and min(rates)<=(iso(starts[0])-timedelta(days=MAX_RATE_AGE)).isoformat()):break
+            if not rates:raise ValueError("RATE_EMPTY")
+            accept({"status":"AVAILABLE","source":HTML_RATE_URL,"metadata":DAILY_RATE_META,
+                    "basis":RATE_BASIS,"raw_sha256":digest(pages),"page_hashes":pages,
+                    "first":min(rates),"last":max(rates),"observations":len(rates)},rates)
+        except Exception as exc:failed(HTML_RATE_URL,exc)
+    if best is None:
+        return {"status":"SOURCE_UNAVAILABLE_OR_SCHEMA_MISMATCH","source":RATE_URL,
+                "metadata":RATE_META,"basis":RATE_BASIS,"attempts":attempts,
+                "scheduled_intervals":len(starts),"covered_intervals":0},{}
+    n,meta,rates=best
+    return {**meta,"status":"AVAILABLE" if n==len(starts) else "PARTIAL_COVERAGE",
+            "attempts":attempts,"scheduled_intervals":len(starts),"covered_intervals":n},rates
 
 def rate_at(rates,start):
     # Strictly earlier observation, no future rates. This is a historical
@@ -207,7 +319,7 @@ def build_alignment(source,raw,common,rate_meta,rates,*,resolver=expected):
          "source_basis":"CURRENT_VINTAGE_DATE_LABELS_NOT_PIT","formal_risk_free_certified":False,
          "scenarios":[],"reason":None,"notes":["Same original strategy weights, trade dates and fees; no refitting or price fills on expected open sessions.",
           "Separate Friday local-close valuation proxy; 08:00 Taipei is a labeling convention, FX provider daily close timestamp not certified.",
-          "Carry exchange closes only on calendar-closed dates, maximum 14 days; FX and BTC require exact Friday labels.",
+          "Carry exchange closes only on calendar-closed dates, maximum 14 days; FX/BTC exact Friday marks. Only the documented same-date CBC FX fallback is permitted.",
           "CBC overnight unsecured interbank rate is a short-rate proxy, not a sovereign risk-free return; use strictly prior observation, simple ACT/365 for seven days.",
           "No price interpolation, no missing-return zero, no formal DSR/PBO permission."]}
     try:
@@ -242,11 +354,25 @@ def build_alignment(source,raw,common,rate_meta,rates,*,resolver=expected):
             d+=timedelta(days=7)
         out["valuation_audit"]=audit
         days=list(marks)
+        # Preserve all dated rate observations in the eligible window so
+        # latest-prior selection can be independently reconstructed.
+        starts=days[:-1]
+        if starts:
+            lo=(iso(starts[0])-timedelta(days=MAX_RATE_AGE)).isoformat()
+            rate_rows={d:v for d,v in sorted(rates.items()) if lo<=d<starts[-1]}
+        else:rate_rows={}
+        out["rate_observations"]=rate_rows
+        out["rate_observations_sha256"]=digest(rate_rows)
+        out["coverage_audit"]={"scheduled_marks":len(days),
+             "valid_marks":sum(p is not None for p in marks.values()),
+             "official_fx_marks":[r["friday"] for r in audit if r["marks"]["FX_USDTWD"]["status"]=="OFFICIAL_SAME_DATE_FX"],
+             "scheduled_intervals":len(starts),"covered_rate_intervals":coverage(rate_rows,starts)}
+
         for s in source["scenarios"]:
             nav=replay(s,common,marks,assets)
             rows=[]
             for i in range(1,len(days)):
-                r=rate_at(rates,days[i-1]);a,b=nav[i-1:i+1]
+                r=rate_at(rate_rows,days[i-1]);a,b=nav[i-1:i+1]
                 ret=(np.asarray(b)/np.asarray(a)-1).tolist() if a is not None and b is not None else None
                 if ret is not None and (not all(number(v) and v>-1 for v in ret)):raise ValueError("RETURN_DOMAIN")
                 excess=[v-r["weekly_proxy_return"] for v in ret] if ret is not None and r is not None else None
@@ -284,6 +410,9 @@ def revalidate(source,aligned):
         if aligned["version"]!=VERSION or aligned["source_input_sha256"]!=source["source_input_sha256"] or aligned["inference_permission"] is not False:
             raise ValueError("ALIGNED_SOURCE_IDENTITY")
         if tuple(s["cost_multiplier"] for s in aligned["scenarios"])!=COSTS:raise ValueError("COST_ALIGNMENT")
+        rates=aligned["rate_observations"]
+        if not isinstance(rates,dict) or digest(rates)!=aligned["rate_observations_sha256"] or any(iso(d).isoformat()!=d or not number(v) or not 0<=v<=25 for d,v in rates.items()):
+            raise ValueError("RATE_OBSERVATION_IDENTITY")
         from econometrics_pbo_v1710 import cscv,PARTITIONS,PRIMARY
         template=None
         for s in aligned["scenarios"]:
@@ -294,6 +423,7 @@ def revalidate(source,aligned):
                 if d.weekday()!=4 or d-p!=timedelta(days=7) or (i and rows[i-1]["friday"]!=r["start_friday"]):
                     raise ValueError("WEEK_IDENTITY")
                 ret,ex,rate=r["net_returns"],r["excess_return_proxy"],r["rate"]
+                if rate!=rate_at(rates,r["start_friday"]):raise ValueError("LATEST_PRIOR_RATE_IDENTITY")
                 if ret is not None and (len(ret)!=len(NAMES) or not all(number(v) and v>-1 for v in ret)):raise ValueError("NET_RETURN")
                 if rate is not None:
                     age=(p-iso(rate["rate_date"])).days;v=rate["annual_percent"]
@@ -334,7 +464,8 @@ def revalidate(source,aligned):
                         summary["failed_split_count"]=len(p.get("failed_splits",[]))
                         r["partition_summaries"].append(summary)
                         if b==PRIMARY:r["conditional_pbo"]=p["conditional_pbo"]
-                    r["conditional_status"]="RETROSPECTIVE_PROXY_DIAGNOSTIC"
+                    r["conditional_status"]=("RETROSPECTIVE_PROXY_DIAGNOSTIC" if r["conditional_dsr_grid"] and r["conditional_pbo"] is not None
+                                             else "PARTIAL_OR_BLOCKED_NUMERICAL_DIAGNOSTIC")
             out["scenarios"].append(r)
         return {**out,"status":"READINESS_DIAGNOSTIC","reason":None,"rate":aligned["rate"],
                 "aligned_sha256":digest(aligned),"alignment":aligned,
