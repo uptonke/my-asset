@@ -45,13 +45,12 @@ class ReviewTests(unittest.TestCase):
 
     @patch("scripts.db_reviewed_release_v142.current_manifest", return_value=CURRENT)
     @patch("scripts.db_reviewed_release_v142.reverify_and_register", return_value="b" * 64)
-    @patch("scripts.db_reviewed_release_v142.archive")
+    @patch("scripts.db_reviewed_release_v142.verify_released_archive")
     @patch("scripts.db_reviewed_release_v142.rpc")
     def test_release_checks_exact_count_and_storage(self, rpc, archive, reverify, current):
         rpc.side_effect = [TARGET, NO_REFS, 2, None]
-        archive.return_value = {"status": "RESTORE_BYTES_VERIFIED", "raw_bytes": 20}
         self.assertEqual(review(self.client, 1, "release", CONFIRM), "REVIEWED_RELEASE_PASS")
-        archive.assert_called_once_with(self.client, 1, RID, "verify")
+        archive.assert_called_once_with(self.client, 1, RID, "b" * 64, "a" * 64, 20)
         self.assertEqual(current.call_count, 3)
 
     @patch("scripts.db_reviewed_release_v142.current_manifest", return_value=CURRENT)
