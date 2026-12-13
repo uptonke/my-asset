@@ -288,6 +288,20 @@ def build(parent,detail,*,n_sims=20000,horizon=13,seed=42,backtesting=False,orig
     return out
 
 
+def validate_private_parent(row,parse_inputs):
+    """Same source freshness gate for standalone and shared acceptance."""
+    parent=row.get("performance_attribution")
+    require(isinstance(parent,dict),"PRIVATE_PARENT_MISSING")
+    try:
+        nav,tx,_=parse_inputs(row)
+    except Exception as exc:
+        raise Blocked("PRIVATE_SOURCE_PARSE_FAILED") from exc
+    require(parent.get("nav_as_of")==str(max(nav).date()) and
+            parent.get("ledger_count")==len(tx) and parent.get("history_count")==len(nav),
+            "PARENT_SNAPSHOT_STALE")
+    return parent
+
+
 def load_private():
     """Read existing authenticated manifest and hash-verified chunks; no writes."""
     if not os.getenv("SUPABASE_SECRET_KEY") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
@@ -305,15 +319,7 @@ def load_private():
         row=q.fetch_portfolio_row(client)
     except (Exception,SystemExit) as exc:
         raise Blocked("PRIVATE_ROW_READ_FAILED") from exc
-    parent=row.get("performance_attribution")
-    require(isinstance(parent,dict),"PRIVATE_PARENT_MISSING")
-    try:
-        nav,tx,_=parse_inputs(row)
-    except Exception as exc:
-        raise Blocked("PRIVATE_SOURCE_PARSE_FAILED") from exc
-    require(parent.get("nav_as_of")==str(max(nav).date()) and
-            parent.get("ledger_count")==len(tx) and parent.get("history_count")==len(nav),
-            "PARENT_SNAPSHOT_STALE")
+    parent=validate_private_parent(row,parse_inputs)
     try:
         detail=read_prior_econometrics(client,row,int(q.PORTFOLIO_ROW_ID))
     except (Exception,SystemExit) as exc:
