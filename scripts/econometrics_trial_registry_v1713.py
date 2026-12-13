@@ -26,7 +26,7 @@ TAIPEI=timezone(timedelta(hours=8))
 ROOT=Path(__file__).resolve().parents[1]
 CODE_FILES=("scripts/econometrics_prospective.py","scripts/econometrics_panel.py",
             "scripts/econometrics_panel_oos.py","scripts/econometrics_panel_factor.py",
-            "scripts/econometrics_research_governance_v1745.py","scripts/econometrics_trial_registry_v1713.py")
+            "scripts/econometrics_trial_registry_v1713.py")
 
 def sha(s):return isinstance(s,str) and re.fullmatch(r"[a-f0-9]{64}",s) is not None
 def day(s):
@@ -41,7 +41,13 @@ def stamp(s):
 def boundary(d):return datetime.combine(day(d),time(23,59,59),TAIPEI)
 def deadline(d):return boundary(d)+timedelta(days=1)
 def code_hash():
-    return digest({p:hashlib.sha256((ROOT/p).read_bytes()).hexdigest() for p in CODE_FILES})
+    # Bind the loss implementation, not unrelated future archive UI changes.
+    import inspect
+    from econometrics_research_governance_v1745 import prospective_losses,loss_row,compound,diagnostics,effective_n,finite,plus
+    parts={p:hashlib.sha256((ROOT/p).read_bytes()).hexdigest() for p in CODE_FILES}
+    for fn in (prospective_losses,loss_row,compound,diagnostics,effective_n,finite,plus):
+        parts["v1745:"+fn.__name__]=hashlib.sha256(inspect.getsource(fn).encode()).hexdigest()
+    return digest(parts)
 
 def spec(freeze_sha,implementation_sha):
     if not sha(freeze_sha) or not sha(implementation_sha):raise ValueError("PROTOCOL_HASH")

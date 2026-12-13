@@ -266,6 +266,8 @@ def capture(client,detail,report_id,commit,*,extended=False,robustness=False,pla
         if trial_registry:
             from econometrics_trial_registry_v1713 import collect
             extras["trial_registry"]=collect(client,v,extras)
+            registry=extras["trial_registry"]
+            print("ECON_TRIAL_REGISTRY_V1713",registry["status"],registry.get("reason") or (registry.get("forward") or {}).get("admission"),flush=True)
         sections=split_sections(v,extras)
         refs,blocks=encode_sections(sections)
         if decode_sections(refs,blocks)!=sections:raise ValueError("ROUNDTRIP")
