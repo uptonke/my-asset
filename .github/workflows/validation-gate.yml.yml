@@ -43,6 +43,9 @@ jobs:
       - name: PRICE demand regression
         run: node tests/test_price_demand_v113.mjs
 
+      - name: DEV financial TDD mutation witnesses (offline)
+        run: node tests/test_dev_financial_tdd.mjs
+
       - name: Run Validation Gate v4.6
         shell: bash
         run: |
