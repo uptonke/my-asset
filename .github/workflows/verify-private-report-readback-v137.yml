@@ -1,0 +1,35 @@
+name: Verify Private Report Readback
+on:
+  workflow_dispatch:
+    inputs:
+      report_id:
+        description: 'Exact active report UUID from the interrupted publication'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      EXPECTED_REPORT_ID: ${{ inputs.report_id }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      SUPABASE_TABLE: portfolio_db
+      PORTFOLIO_ROW_ID: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11.18'
+      - run: pip install -r requirements.txt
+      - name: Verify selected active report without publishing
+        run: python scripts/verify_private_report_readback_v137.py
