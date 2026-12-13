@@ -959,13 +959,37 @@ def readback_chunks(client,row_id,report_id,parts,detail,*,budget=None):
         actual.append(body)
     verify_report_readback({"financial_econometrics":detail},'{"financial_econometrics":'+''.join(actual)+'}')
 
+def readback_chunk_digests(client,row_id,report_id,parts,detail,*,budget):
+    """Verify exact stored bytes by server-computed SHA-256, without downloading bodies."""
+    if not 1<=len(parts)<=MAX_CHUNKS:
+        raise RuntimeError("Digest readback invalid part count")
+    for i,expected in enumerate(parts):
+        data=expected.encode("utf-8")
+        if not 0<len(data)<=CHUNK_BYTES:
+            raise RuntimeError("Digest readback invalid part size")
+        result=budget.read(lambda:client.rpc("verify_econometrics_chunk_digest_v133b",
+            {"p_row_id":row_id,"p_report_id":report_id,"p_part_no":i}).execute().data,
+            "CHUNK_DIGEST_READ_RETRY")
+        if (not isinstance(result,dict) or set(result)!={"part_no","bytes","sha256"}
+                or type(result["part_no"]) is not int or result["part_no"]!=i
+                or type(result["bytes"]) is not int or result["bytes"]!=len(data)
+                or result["sha256"]!=hashlib.sha256(data).hexdigest()):
+            print("PERFORMANCE_ATTRIBUTION_CHUNK_DIGEST_MISMATCH",i+1,flush=True)
+            raise RuntimeError("Chunk digest readback differs")
+    verify_report_readback({"financial_econometrics":detail},'{"financial_econometrics":'+''.join(parts)+'}')
+
+
 def verify_published_readback(client,table,row_id,report_id,summary,parts,detail):
     budget=ReadbackRetryBudget()
     try:
         with publish_stage("READBACK_VERIFY"):
             verify_report_readback(summary,read_parent_retry(client,table,row_id,budget))
         with publish_stage("DETAIL_READBACK_VERIFY"):
-            readback_chunks(client,row_id,report_id,parts,detail,budget=budget)
+            if os.getenv("DB_CHUNK_DIGEST_READBACK_ENABLED","false").lower()=="true":
+                readback_chunk_digests(client,row_id,report_id,parts,detail,budget=budget)
+                print("DB_CHUNK_DIGEST_READBACK_PASS",flush=True)
+            else:
+                readback_chunks(client,row_id,report_id,parts,detail,budget=budget)
             verify_report_readback(summary,read_parent_retry(client,table,row_id,budget))
     except Exception as exc:
         print("PUB_V137_PUBLISHED_READBACK_INCOMPLETE",
