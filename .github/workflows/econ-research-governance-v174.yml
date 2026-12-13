@@ -1,0 +1,21 @@
+name: ECON Research Governance v174 CI
+on:
+  pull_request:
+    paths:
+      - 'scripts/econometrics_research_governance_v174.py'
+      - 'tests/test_econometrics_research_governance_v174.py'
+      - 'sql/econometrics_research_governance_v174.sql'
+      - '.github/workflows/econ-research-governance-v174.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11.18'
+      - run: python -m unittest discover -s tests -p test_econometrics_research_governance_v174.py
