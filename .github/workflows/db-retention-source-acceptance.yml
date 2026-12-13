@@ -1,0 +1,35 @@
+name: DB Retention Source Acceptance
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [metadata, restore]
+        default: metadata
+permissions:
+  contents: read
+concurrency:
+  group: private-performance-attribution
+  cancel-in-progress: false
+jobs:
+  acceptance:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11.18'
+      - name: Synthetic DB acceptance
+        run: python -m unittest discover -s tests -p 'test_db_*.py'
+      - run: pip install -r requirements.txt
+      - name: Read-only production source audit
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MODE: ${{ inputs.mode }}
+        run: python -m scripts.db_retention_source_acceptance_v146 --row-id 1 --mode "$MODE"
