@@ -12,7 +12,7 @@ assert(decl.includes('autoPriceEpoch'));
 assert(code.includes('refreshPriceAuto'));
 const ref=value=>({value});
 const computed=fn=>({get value(){return fn();}});
-let calls=0, uid='owner', resolveRpc=null, pending=false, authListener=null;
+let demandCalls=0, calls=0, uid='owner', resolveRpc=null, pending=false, authListener=null;
 const sheet='https://docs.google.com/spreadsheets/d/synthetic/edit';
 const hash=createHash('sha256').update(sheet).digest('hex');
 const makePacket=()=>({version:'PRICE_V105',source_sha256:hash,source_time_verified:false,
@@ -26,20 +26,21 @@ const sandbox=vm.createContext({
  setInterval:()=>1,clearInterval:()=>{},
  isLoggedIn:ref(true),cloudHydrated:ref(true),isDbSyncing:ref(false),cloudWriteBaseline:{uid:'owner'},
  sheetUrl:ref(sheet),holdingsFlat:ref([{ticker:'00981A.TW'},{ticker:'QQQ'}]),priceMap:ref({'00981A.TW':16,QQQ:450}),
- supabase:{auth:{getSession:async()=>({data:{session:uid?{user:{id:uid}}:null}}),
+ supabase:{auth:{getSession:async()=>({data:{session:uid?{user:{id:uid},access_token:'synthetic.jwt.token'}:null}}),
  onAuthStateChange:fn=>{authListener=fn;return {data:{subscription:{unsubscribe(){}}}};}},
+ functions:{invoke:async(name,opts)=>{assert.equal(name,'price-demand-v113');assert.equal(opts.headers.Authorization,'Bearer synthetic.jwt.token');demandCalls++;return {data:{status:'PRICE_DEMAND_CACHED'}};}},
  rpc:async name=>{assert.equal(name,'price_read_v105');calls++;if(pending)return await new Promise(r=>{resolveRpc=r});return {data:packet};}}
 });
 const run=code=>vm.runInContext(code,sandbox);
 run(decl+code);
 mounts.forEach(fn=>fn());
 assert.equal(run('effectivePriceMap.value.QQQ'),450);
-assert.equal(calls,0);
+assert.equal(calls,0);assert.equal(demandCalls,0);
 await run('autoPriceEnabled.value=true;refreshPriceAuto()');
 assert.equal(run('effectivePriceMap.value.QQQ'),500);
 assert.equal(run('effectivePriceMap.value["00981A.TW"]'),22);
 assert.equal(run('priceMap.value.QQQ'),450);
-assert.equal(calls,1);
+assert.equal(calls,1);assert.equal(demandCalls,1);
 await run('refreshPriceAuto()');
 assert.equal(calls,1);
 run('holdingsFlat.value.push({ticker:"UNKNOWN"})');
@@ -62,7 +63,7 @@ run('autoPriceLastAttempt=0');
 const job=run('refreshPriceAuto()');
 for(let i=0;i<30&&!resolveRpc;i++)await new Promise(r=>setImmediate(r));
 assert(resolveRpc);
-const before=calls;await run('refreshPriceAuto()');assert.equal(calls,before);
+const before=calls, beforeDemand=demandCalls;await run('refreshPriceAuto()');assert.equal(calls,before);assert.equal(demandCalls,beforeDemand);
 authListener('SIGNED_OUT',null);uid=null;
 resolveRpc({data:packet});await job;
 assert.equal(run('autoPriceEnabled.value'),false);
@@ -70,7 +71,7 @@ assert.equal(run('autoPriceSnapshot.value'),null);
 assert.equal(run('effectivePriceMap.value.QQQ'),450);
 pending=false;uid='other';
 run('autoPriceEnabled.value=true;autoPriceLastAttempt=0');
-await run('refreshPriceAuto()');assert.equal(calls,before);
+await run('refreshPriceAuto()');assert.equal(calls,before);assert.equal(demandCalls,beforeDemand);
 assert.equal(run('effectivePriceMap.value.QQQ'),450);
 unmounts.forEach(fn=>fn());
 assert(source.includes('const rawPrice = effectivePriceMap.value[h.ticker]'));
