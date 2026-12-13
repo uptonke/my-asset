@@ -71,7 +71,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_performance_attribution.py
       - run: python -m unittest discover -s tests -p test_performance_ops_v108.py
       - run: python -m unittest discover -s tests -p test_econometrics_v11.py
-      - run: python -m unittest discover -s tests -p 'test_econometrics_research_governance_v174*.py'
+      - run: python -m unittest discover -s tests -p 'test_econometrics_research_governance_v17*.py'
       - run: python -m unittest discover -s tests -p 'test_monte_carlo_*.py'
       - run: python -m unittest discover -s tests -p test_historical_brinson.py
       - run: python -m unittest discover -s tests -p test_coverage_v23.py
@@ -98,6 +98,7 @@ jobs:
           ECON_RESEARCH_GOVERNANCE_ENABLED: ${{ vars.ECON_RESEARCH_GOVERNANCE_ENABLED || 'false' }}
           ECON_RESEARCH_GOVERNANCE_V1745_ENABLED: ${{ vars.ECON_RESEARCH_GOVERNANCE_V1745_ENABLED || 'false' }}
           ECON_RESEARCH_EXTENDED_ENABLED: ${{ vars.ECON_RESEARCH_EXTENDED_ENABLED || 'false' }}
+          ECON_RESEARCH_ROBUSTNESS_V177_ENABLED: ${{ vars.ECON_RESEARCH_ROBUSTNESS_V177_ENABLED || 'false' }}
           PUB_V135_ENABLED: ${{ vars.PUB_V135_ENABLED || 'false' }}
           DB_CHUNK_DIGEST_READBACK_ENABLED: ${{ vars.DB_CHUNK_DIGEST_READBACK_ENABLED || 'false' }}
           MC_PROSPECTIVE_ENABLED: ${{ (github.workflow == 'Update Private Performance Attribution' || inputs.mode == 'ALL' || inputs.mode == 'ECON') && vars.MC_PROSPECTIVE_ENABLED || 'false' }}
