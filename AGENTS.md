@@ -53,3 +53,9 @@ Use the [verification protocol](docs/development/VERIFICATION_PROTOCOL.md) and [
 - PR, merge, release or deployment: [release governance](.agents/skills/release-governance/SKILL.md).
 
 Follow [SECURITY.md](SECURITY.md) and [DEV 1.0.7](docs/development/DEV_V107.md). These do not authorize live actions or replace module-specific gates.
+
+## Task-specific skills (DEV 1.0.8–1.0.9)
+
+- Session resume, handoff or meaningful milestone: [development memory](.agents/skills/development-memory/SKILL.md).
+
+Read [handoff](docs/development/HANDOFF.json) and [memory protocol](docs/development/DEVELOPMENT_MEMORY.md). Recheck actual evidence and current main. Maintain [Skills Registry](.agents/skills/registry.json) when adding/removing skills; CI checks structural consistency, not automatic client compliance.

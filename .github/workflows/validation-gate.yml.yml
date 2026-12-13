@@ -52,6 +52,11 @@ jobs:
       - name: DEV report publication boundary (offline)
         run: python -m unittest discover -s tests -p test_dev_report_publish_v107.py
 
+      - name: DEV governance and handoff checks (offline)
+        run: |
+          python scripts/dev_governance_v109.py
+          python -m unittest discover -s tests -p test_dev_governance_v109.py
+
       - name: Run Validation Gate v4.6
         shell: bash
         run: |
