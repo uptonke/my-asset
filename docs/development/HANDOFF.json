@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "baseline": "c1cc0891fd7e8ac9532dcd94baf7f3105f5811ba",
+  "workstreams": [
+    {
+      "id": "DEV-107",
+      "status": "PRODUCTION_PASS",
+      "scope": "Report publication only",
+      "evidence": [
+        {
+          "target": "b60062c689a6e1d669cce7712130e7b442038c01",
+          "kind": "run",
+          "id": 49118605607
+        },
+        {
+          "target": "a7cc1b6c8e0e5fae403b0c9a01b40f92fe5b6907",
+          "kind": "run",
+          "id": 49118740283
+        }
+      ],
+      "next": "Preserve read-only calculation and exact report publication allowlists."
+    },
+    {
+      "id": "DEV-108-109",
+      "status": "PLANNED",
+      "scope": "Development memory and skill enforcement",
+      "evidence": [],
+      "next": "Review candidate diff and new CI before recording acceptance."
+    },
+    {
+      "id": "DEV-110",
+      "status": "PLANNED",
+      "scope": "Architecture and technical debt",
+      "evidence": [],
+      "next": "Inventory dependencies and tracked cache files; avoid bulk refactors."
+    }
+  ],
+  "known_issues": [
+    {
+      "id": "DEV-STALE-PUBLISH",
+      "status": "UNVERIFIED",
+      "summary": "Real stale-main publication rejection has not been exercised.",
+      "next": "Use disposable tests; do not force a production race."
+    },
+    {
+      "id": "DEV-CLIENT-LOAD",
+      "status": "OPEN",
+      "summary": "Repository skills may not be loaded automatically by every client.",
+      "next": "Read AGENTS.md and applicable skill explicitly."
+    },
+    {
+      "id": "DEV-ARCH-CACHE",
+      "status": "OPEN",
+      "summary": "Tracked Python cache cleanup remains separate work.",
+      "next": "Review during DEV 1.0.10."
+    }
+  ]
+}
