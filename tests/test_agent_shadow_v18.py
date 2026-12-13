@@ -635,7 +635,7 @@ class ReleaseGateRC2Tests(unittest.TestCase):
              "GITHUB_RUN_ID":"12","GITHUB_RUN_ATTEMPT":"1","GITHUB_EVENT_NAME":"workflow_run",
              "AGENT_SHADOW_DRY_RUN":"true","AGENT_SHADOW_REFRESH_SOURCES":"false",
              "SUPABASE_URL":"https://example.invalid","SUPABASE_SERVICE_ROLE_KEY":"test-only"}
-        with patch.dict(os.environ,env,clear=True),patch("supabase.create_client",return_value=client), \
+        with patch.dict(os.environ,env,clear=True),patch.dict(sys.modules,{"supabase":SimpleNamespace(create_client=Mock(return_value=client))}), \
              patch("agent_evidence_autonomous_guard_v1910.slot",return_value="2026-12-12"), \
              patch("agent_evidence_autonomous_guard_v1910.claim_slot",return_value=False), \
              patch.object(telemetry.subprocess,"run") as worker:
