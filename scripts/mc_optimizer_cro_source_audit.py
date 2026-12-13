@@ -69,6 +69,11 @@ def main():
     except Exception:
         print("MC_ALLOC_CRO_SOURCE_AUDIT BLOCKED",stage)
         return 1
+    return audit_loaded(client,parent,detail)
+
+
+def audit_loaded(client,parent,detail):
+    """Run all existing read-only audit lanes on an already verified source."""
     failed=False
     try:
         safe=verify_cro(parent,detail)
