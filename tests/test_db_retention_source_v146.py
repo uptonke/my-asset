@@ -34,16 +34,26 @@ class RetentionSourceTests(unittest.TestCase):
     def test_metadata_mode_does_not_download(self, health, rpc, restore):
         rpc.side_effect = [dict(unknown_size_objects=0, storage_bytes=100),
                            policy(), [{}],
-                           dict(status="CHECKED", **dict.fromkeys(SOURCE_CHECKS, True))]
-        self.assertEqual(accept(object(), 1), "DB_RETENTION_SOURCE_ACCEPTANCE_PASS")
+                           dict(status="METADATA_CHECKED", scope="METADATA_ONLY", **dict.fromkeys(SOURCE_CHECKS, True))]
+        self.assertEqual(accept(object(), 1), "DB_RETENTION_SOURCE_METADATA_ACCEPTANCE_PASS")
         restore.assert_not_called()
+        self.assertEqual(rpc.call_args.args[1], "db_source_metadata_v146a")
 
     @patch("scripts.db_retention_source_acceptance_v146.rpc")
     @patch("scripts.db_retention_source_acceptance_v146.health_status", return_value="WATCH")
     def test_missing_source_boundary_fails(self, health, rpc):
-        source = dict(status="CHECKED", **dict.fromkeys(SOURCE_CHECKS, True))
+        source = dict(status="METADATA_CHECKED", scope="METADATA_ONLY", **dict.fromkeys(SOURCE_CHECKS, True))
         source["mc_research_boundary"] = False
         rpc.side_effect = [dict(unknown_size_objects=0, storage_bytes=100), policy(), [{}], source]
+        with self.assertRaises(ValueError):
+            accept(object(), 1)
+
+    @patch("scripts.db_retention_source_acceptance_v146.rpc")
+    @patch("scripts.db_retention_source_acceptance_v146.health_status", return_value="WATCH")
+    def test_full_sql_status_not_accepted_as_metadata(self, health, rpc):
+        rpc.side_effect = [dict(unknown_size_objects=0, storage_bytes=100),
+                           policy(), [{}], dict(status="CHECKED", scope="METADATA_ONLY",
+                           **dict.fromkeys(SOURCE_CHECKS, True))]
         with self.assertRaises(ValueError):
             accept(object(), 1)
 
