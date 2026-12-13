@@ -37,3 +37,5 @@ The root [update_stock_meta.py](../../update_stock_meta.py) differs from the scr
 [AOS 0.1.1 Gemini replay adapter](AOS_GEMINI_V011.md) normalizes captured restricted gateway receipts offline; the existing gateway remains unchanged.
 
 [AOS 0.1.2 OpenAI and Anthropic adapters](AOS_EXTERNAL_V012.md) map documented wire shapes and captured responses offline; no new transport or production permissions.
+
+[AOS 0.1.3 provider governance and benchmark](AOS_PROVIDER_GOVERNANCE_V013.md) adds offline budget simulation and frozen public synthetic scoring; no live authorization or provider ranking.

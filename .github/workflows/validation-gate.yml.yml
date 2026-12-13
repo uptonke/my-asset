@@ -87,6 +87,9 @@ jobs:
       - name: AOS OpenAI and Anthropic adapters (offline)
         run: python -m unittest discover -s tests -p test_aos_external_adapters.py
 
+      - name: AOS provider governance and synthetic benchmark (offline)
+        run: python -m unittest discover -s tests -p test_aos_provider_governance.py
+
       - name: Run Validation Gate v4.6
         shell: bash
         run: |

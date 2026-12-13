@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "a0d7f0c3f9eff4075b712b286934a33490758854",
+  "baseline": "1d00d832361fc224593d47837a1e1f03a529de1f",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -178,10 +178,33 @@
     },
     {
       "id": "AOS-012",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Offline OpenAI Responses and Anthropic Messages payload and captured response adapters with synthetic regressions.",
+      "evidence": [
+        {
+          "target": "00c2a308c45338e56da4b626125a942b2d1c8ed3",
+          "kind": "run",
+          "id": 49123225353
+        },
+        {
+          "target": "00c2a308c45338e56da4b626125a942b2d1c8ed3",
+          "kind": "run",
+          "id": 49123225276
+        },
+        {
+          "target": "1d00d832361fc224593d47837a1e1f03a529de1f",
+          "kind": "pr",
+          "id": 269
+        }
+      ],
+      "next": "PR 269 merged; both external adapters passed synthetic regression. No live provider transport."
+    },
+    {
+      "id": "AOS-013",
+      "status": "PENDING",
+      "scope": "Offline exact model allowlist, budget reservation simulation, frozen public synthetic benchmark and metrics.",
       "evidence": [],
-      "next": "Review exact candidate CI and diff; no provider spending or live credentials. Owner merge approval required."
+      "next": "Review exact candidate CI and diff. Live transport, durable budgets, real pricing and blind evaluation remain separate; owner merge approval required."
     }
   ],
   "known_issues": [
