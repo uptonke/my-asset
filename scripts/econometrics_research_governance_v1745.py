@@ -238,7 +238,7 @@ def decode_sections(refs,blocks):
         if canonical(out[key])!=raw:raise ValueError("BLOCK_CANONICAL")
     return out
 
-def capture(client,detail,report_id,commit,*,extended=False,robustness=False,placebo=False,dsr=False,pbo=False,calendar_alignment=False):
+def capture(client,detail,report_id,commit,*,extended=False,robustness=False,placebo=False,dsr=False,pbo=False,calendar_alignment=False,trial_registry=False):
     try:
         from econometrics_panel_oos import MODELS,HORIZONS
         from econometrics_prospective_economic import _validate_evidence
@@ -263,6 +263,9 @@ def capture(client,detail,report_id,commit,*,extended=False,robustness=False,pla
             from econometrics_calendar_alignment_v1712 import revalidate
             aligned=extras["optimizer"].pop("calendar_alignment_v1712",None)
             extras["calendar_alignment"]=revalidate(extras["optimizer"],aligned)
+        if trial_registry:
+            from econometrics_trial_registry_v1713 import collect
+            extras["trial_registry"]=collect(client,v,extras)
         sections=split_sections(v,extras)
         refs,blocks=encode_sections(sections)
         if decode_sections(refs,blocks)!=sections:raise ValueError("ROUNDTRIP")
@@ -285,6 +288,9 @@ def capture(client,detail,report_id,commit,*,extended=False,robustness=False,pla
         if calendar_alignment:
             manifest.update(calendar_alignment_status=extras["calendar_alignment"]["status"],
                             calendar_alignment_sha256=digest(extras["calendar_alignment"]))
+        if trial_registry:
+            manifest.update(trial_registry_status=extras["trial_registry"]["status"],
+                            trial_registry_sha256=digest(extras["trial_registry"]))
         raw=canonical(manifest).decode("utf-8");sha=sha_text(raw)
         ans=client.rpc("archive_econ_research_v1745",{"p_report_id":report_id,"p_manifest":raw,"p_sha256":sha,"p_blocks":blocks}).execute().data
         if not isinstance(ans,dict) or ans.get("status") not in ("ARCHIVED","ALREADY_ARCHIVED") or ans.get("report_id")!=report_id or ans.get("manifest_sha256")!=sha:

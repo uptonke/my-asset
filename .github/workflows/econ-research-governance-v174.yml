@@ -8,6 +8,9 @@ on:
       - 'scripts/econometrics_dsr_v179.py'
       - 'scripts/econometrics_pbo_v1710.py'
       - 'scripts/econometrics_calendar_alignment_v1712.py'
+      - 'scripts/econometrics_trial_registry_v1713.py'
+      - 'sql/econometrics_trial_registry_v1713.sql'
+      - 'tests/test_econometrics_trial_registry_v1713.sql'
       - 'scripts/cost_walk_forward.py'
       - 'tests/test_econometrics_research_governance_v17*.py'
       - 'tests/test_econometrics_research_governance_v1745.sql'
@@ -54,5 +57,9 @@ jobs:
           psql -v ON_ERROR_STOP=1 -c 'create role anon; create role authenticated; create role service_role;'
           psql -v ON_ERROR_STOP=1 -f sql/econometrics_research_governance_v174.sql
           psql -v ON_ERROR_STOP=1 -f sql/econometrics_research_governance_v1745.sql
+          psql -v ON_ERROR_STOP=1 -f sql/econometrics_prospective_v1520.sql
+          psql -v ON_ERROR_STOP=1 -f sql/econometrics_trial_registry_v1713.sql
       - name: Verify digest, dedup, idempotence, conflict and privileges
-        run: psql -v ON_ERROR_STOP=1 -f tests/test_econometrics_research_governance_v1745.sql
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/test_econometrics_research_governance_v1745.sql
+          psql -v ON_ERROR_STOP=1 -f tests/test_econometrics_trial_registry_v1713.sql
