@@ -1265,7 +1265,8 @@ def main():
                 robustness=os.getenv("ECON_RESEARCH_ROBUSTNESS_V177_ENABLED","false").lower()=="true",
                 placebo=os.getenv("ECON_RESEARCH_PLACEBO_V178_ENABLED","false").lower()=="true",
                 dsr=os.getenv("ECON_RESEARCH_DSR_V179_ENABLED","false").lower()=="true",
-                pbo=os.getenv("ECON_RESEARCH_PBO_V1710_ENABLED","false").lower()=="true")
+                pbo=os.getenv("ECON_RESEARCH_PBO_V1710_ENABLED","false").lower()=="true",
+                calendar_alignment=os.getenv("ECON_RESEARCH_CALENDAR_V1712_ENABLED","false").lower()=="true")
             print("ECON_RESEARCH_GOVERNANCE_V1745",archive_status_v1745,flush=True)
         else:
             from econometrics_research_governance_v174 import capture as capture_research_governance

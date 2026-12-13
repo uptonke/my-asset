@@ -311,7 +311,7 @@ def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     result = build()
     from cost_walk_forward import build as build_cost_walk_forward
-    result["cost_aware_v3"] = build_cost_walk_forward()
+    result["cost_aware_v3"] = build_cost_walk_forward(calendar_alignment=os.getenv("ECON_RESEARCH_CALENDAR_V1712_ENABLED","false").lower()=="true")
     JSON_OUT.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     MD_OUT.write_text(write_md(result), encoding="utf-8")
     print(f"Wrote {JSON_OUT}")
