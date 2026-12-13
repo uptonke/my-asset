@@ -90,6 +90,11 @@ jobs:
       - name: AOS provider governance and synthetic benchmark (offline)
         run: python -m unittest discover -s tests -p test_aos_provider_governance.py
 
+      - name: AOS quant tool registry and canonical parity (offline)
+        run: |
+          node tests/test_aos_quant_registry_parity.mjs
+          python -m unittest discover -s tests -p test_aos_quant_tool_registry.py
+
       - name: Run Validation Gate v4.6
         shell: bash
         run: |

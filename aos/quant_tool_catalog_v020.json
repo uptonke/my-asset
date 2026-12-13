@@ -1,0 +1,641 @@
+{
+  "version": "AOS_QUANT_REGISTRY_V020",
+  "canonical_registry": {
+    "path": "assets/js/agent-evidence-v190.mjs",
+    "version": "AGENT_EVIDENCE_V190GH",
+    "reviewed_commit": "a30e2b4b6f77e0eade12e05bad30136ba2627994"
+  },
+  "tools": [
+    {
+      "name": "get_portfolio_snapshot",
+      "description": "Read captured NAV, cash and holdings summary evidence.",
+      "modules": [
+        "PORT",
+        "HOLD"
+      ],
+      "state": "PROPOSED_RECEIPT_READ",
+      "source": {
+        "path": "scripts/agent_evidence_sources_v190.py",
+        "entry": "build_inputs",
+        "reviewed_commit": "a30e2b4b6f77e0eade12e05bad30136ba2627994"
+      },
+      "metrics": [
+        {
+          "id": "HOLD_COUNT",
+          "module": "HOLD",
+          "unit": "",
+          "version": "RECORDED_AUTOMATED_RECONCILED",
+          "basis": "CAPTURED_NAV",
+          "quality": "ANCHOR_RECONCILED",
+          "family": "CAPITAL_SNAPSHOT"
+        },
+        {
+          "id": "HOLD_MAX_WEIGHT",
+          "module": "HOLD",
+          "unit": "%",
+          "version": "RECORDED_AUTOMATED_RECONCILED",
+          "basis": "CAPTURED_NAV",
+          "quality": "ANCHOR_RECONCILED",
+          "family": "CAPITAL_SNAPSHOT"
+        },
+        {
+          "id": "PORT_CASH",
+          "module": "PORT",
+          "unit": "TWD",
+          "version": "RECORDED_AUTOMATED_RECONCILED",
+          "basis": "CAPTURED_NAV",
+          "quality": "ANCHOR_RECONCILED",
+          "family": "CAPITAL_SNAPSHOT"
+        },
+        {
+          "id": "PORT_NAV",
+          "module": "PORT",
+          "unit": "TWD",
+          "version": "RECORDED_AUTOMATED_RECONCILED",
+          "basis": "CAPTURED_NAV",
+          "quality": "ANCHOR_RECONCILED",
+          "family": "CAPITAL_SNAPSHOT"
+        }
+      ]
+    },
+    {
+      "name": "analyze_performance",
+      "description": "Read certified contiguous NAV panel performance evidence.",
+      "modules": [
+        "PERF"
+      ],
+      "state": "PROPOSED_RECEIPT_READ",
+      "source": {
+        "path": "scripts/agent_evidence_sources_v190.py",
+        "entry": "build_inputs",
+        "reviewed_commit": "a30e2b4b6f77e0eade12e05bad30136ba2627994"
+      },
+      "metrics": [
+        {
+          "id": "EFF_PSR",
+          "module": "PERF",
+          "unit": "%",
+          "version": "CRO_SERVER_V183_RECOMPUTED",
+          "basis": "CERTIFIED_CONTIGUOUS_NAV_PANEL",
+          "quality": "RECOMPUTED_RESEARCH",
+          "family": "PERFORMANCE_PANEL"
+        },
+        {
+          "id": "EFF_SHARPE",
+          "module": "PERF",
+          "unit": "",
+          "version": "CRO_SERVER_V183_RECOMPUTED",
+          "basis": "CERTIFIED_CONTIGUOUS_NAV_PANEL",
+          "quality": "RECOMPUTED_RESEARCH",
+          "family": "PERFORMANCE_PANEL"
+        },
+        {
+          "id": "EFF_SORTINO",
+          "module": "PERF",
+          "unit": "",
+          "version": "CRO_SERVER_V183_RECOMPUTED",
+          "basis": "CERTIFIED_CONTIGUOUS_NAV_PANEL",
+          "quality": "RECOMPUTED_RESEARCH",
+          "family": "PERFORMANCE_PANEL"
+        },
+        {
+          "id": "RET_DIETZ",
+          "module": "PERF",
+          "unit": "%",
+          "version": "CRO_SERVER_V183_RECOMPUTED",
+          "basis": "CERTIFIED_CONTIGUOUS_NAV_PANEL",
+          "quality": "RECOMPUTED_RESEARCH",
+          "family": "PERFORMANCE_PANEL"
+        },
+        {
+          "id": "RET_MWR",
+          "module": "PERF",
+          "unit": "%",
+          "version": "CRO_SERVER_V183_RECOMPUTED",
+          "basis": "CERTIFIED_CONTIGUOUS_NAV_PANEL",
+          "quality": "RECOMPUTED_RESEARCH",
+          "family": "PERFORMANCE_PANEL"
+        }
+      ]
+    },
+    {
+      "name": "attribute_returns",
+      "description": "Read distinct NAV bridge and Brinson attribution evidence; do not combine units.",
+      "modules": [
+        "ATTR"
+      ],
+      "state": "PROPOSED_RECEIPT_READ",
+      "source": {
+        "path": "scripts/agent_evidence_sources_v190.py",
+        "entry": "build_inputs",
+        "reviewed_commit": "a30e2b4b6f77e0eade12e05bad30136ba2627994"
+      },
+      "metrics": [
+        {
+          "id": "ATTR_ACTUAL_PNL",
+          "module": "ATTR",
+          "unit": "TWD",
+          "version": "NAV_CHANGE_V476_EXACT_7D",
+          "basis": "RECORDED_NAV_LEGACY_MARKS_7D",
+          "quality": "REPORT_BOUND_RESEARCH",
+          "family": "NAV_BRIDGE"
+        },
+        {
+          "id": "ATTR_BF_ALLOC",
+          "module": "ATTR",
+          "unit": "pp",
+          "version": "BF_CAPTURED_PRICE_7D",
+          "basis": "CAPTURED_PRICE_BENCHMARK_7D",
+          "quality": "REPORT_BOUND_RESEARCH",
+          "family": "BRINSON"
+        },
+        {
+          "id": "ATTR_BF_INTERACTION",
+          "module": "ATTR",
+          "unit": "pp",
+          "version": "BF_CAPTURED_PRICE_7D",
+          "basis": "CAPTURED_PRICE_BENCHMARK_7D",
+          "quality": "REPORT_BOUND_RESEARCH",
+          "family": "BRINSON"
+        },
+        {
+          "id": "ATTR_BF_SELECT",
+          "module": "ATTR",
+          "unit": "pp",
+          "version": "BF_CAPTURED_PRICE_7D",
+          "basis": "CAPTURED_PRICE_BENCHMARK_7D",
+          "quality": "REPORT_BOUND_RESEARCH",
+          "family": "BRINSON"
+        },
+        {
+          "id": "ATTR_NAV_CHANGE",
+          "module": "ATTR",
+          "unit": "TWD",
+          "version": "NAV_CHANGE_V476_EXACT_7D",
+          "basis": "RECORDED_NAV_LEGACY_MARKS_7D",
+          "quality": "REPORT_BOUND_RESEARCH",
+          "family": "NAV_BRIDGE"
+        },
+        {
+          "id": "ATTR_UNEXPLAINED",
+          "module": "ATTR",
+          "unit": "TWD",
+          "version": "NAV_CHANGE_V476_EXACT_7D",
+          "basis": "RECORDED_NAV_LEGACY_MARKS_7D",
+          "quality": "REPORT_BOUND_RESEARCH",
+          "family": "NAV_BRIDGE"
+        }
+      ]
+    },
+    {
+      "name": "estimate_risk",
+      "description": "Read source-bound risk and tail proxy evidence; no new simulation.",
+      "modules": [
+        "RISK",
+        "RCTL"
+      ],
+      "state": "PROPOSED_RECEIPT_READ",
+      "source": {
+        "path": "scripts/agent_evidence_sources_v190.py",
+        "entry": "build_inputs",
+        "reviewed_commit": "a30e2b4b6f77e0eade12e05bad30136ba2627994"
+      },
+      "metrics": [
+        {
+          "id": "CRISIS_CORR",
+          "module": "RCTL",
+          "unit": "",
+          "version": "CRO_RISK_RECEIPT_V1",
+          "basis": "CURRENT_WEIGHT_MARKET_PROXY",
+          "quality": "RECEIPTED_PROXY",
+          "family": "CRISIS"
+        },
+        {
+          "id": "DOWNSIDE_BETA",
+          "module": "RCTL",
+          "unit": "",
+          "version": "CRO_RISK_RECEIPT_V1",
+          "basis": "CURRENT_WEIGHT_MARKET_PROXY",
+          "quality": "RECEIPTED_PROXY",
+          "family": "CRISIS"
+        },
+        {
+          "id": "EFF_VOL",
+          "module": "RISK",
+          "unit": "%",
+          "version": "CRO_SERVER_V183_RECOMPUTED",
+          "basis": "CERTIFIED_CONTIGUOUS_NAV_PANEL",
+          "quality": "RECOMPUTED_RESEARCH",
+          "family": "PERFORMANCE_PANEL"
+        },
+        {
+          "id": "EVT_ES",
+          "module": "RCTL",
+          "unit": "%",
+          "version": "CRO_RISK_RECEIPT_V1",
+          "basis": "CURRENT_WEIGHT_EVT_PROXY",
+          "quality": "RECEIPTED_PROXY",
+          "family": "EVT"
+        },
+        {
+          "id": "EVT_XI",
+          "module": "RCTL",
+          "unit": "",
+          "version": "CRO_RISK_RECEIPT_V1",
+          "basis": "CURRENT_WEIGHT_EVT_PROXY",
+          "quality": "RECEIPTED_PROXY",
+          "family": "EVT"
+        },
+        {
+          "id": "RISK_APPROVED_IR",
+          "module": "RISK",
+          "unit": "",
+          "version": "ACTIVE_RISK_V43_APPROVED_FULL",
+          "basis": "APPROVED_ACTIVE_RISK_FULL",
+          "quality": "REPORT_BOUND_RESEARCH",
+          "family": "ACTIVE_RISK"
+        },
+        {
+          "id": "RISK_APPROVED_TE",
+          "module": "RISK",
+          "unit": "%",
+          "version": "ACTIVE_RISK_V43_APPROVED_FULL",
+          "basis": "APPROVED_ACTIVE_RISK_FULL",
+          "quality": "REPORT_BOUND_RESEARCH",
+          "family": "ACTIVE_RISK"
+        },
+        {
+          "id": "TAIL_HES",
+          "module": "RCTL",
+          "unit": "%",
+          "version": "CRO_RISK_RECEIPT_V1",
+          "basis": "HISTORICAL_PROXY",
+          "quality": "RECEIPTED_PROXY",
+          "family": "HISTORICAL_TAIL"
+        },
+        {
+          "id": "XRAY_PC1",
+          "module": "RISK",
+          "unit": "%",
+          "version": "CRO_RISK_RECEIPT_V1",
+          "basis": "HOLDINGS_EX_CASH",
+          "quality": "RECEIPTED_PROXY",
+          "family": "XRAY"
+        },
+        {
+          "id": "XRAY_USD",
+          "module": "RISK",
+          "unit": "%",
+          "version": "CRO_RISK_RECEIPT_V1",
+          "basis": "HOLDINGS_EX_CASH",
+          "quality": "RECEIPTED_PROXY",
+          "family": "XRAY"
+        }
+      ]
+    },
+    {
+      "name": "inspect_econometric_models",
+      "description": "Read ECON coverage, model counts and common adjusted alpha evidence; not forecast or inference admission.",
+      "modules": [
+        "ECON"
+      ],
+      "state": "PROPOSED_RECEIPT_READ",
+      "source": {
+        "path": "scripts/agent_evidence_sources_v190.py",
+        "entry": "build_inputs",
+        "reviewed_commit": "a30e2b4b6f77e0eade12e05bad30136ba2627994"
+      },
+      "metrics": [
+        {
+          "id": "ECON_BALANCED_WEEKS",
+          "module": "ECON",
+          "unit": "",
+          "version": "ECON_PANEL_COVERAGE",
+          "basis": "CURRENT_VINTAGE_ECON_PANEL",
+          "quality": "DESCRIPTIVE_RESEARCH",
+          "family": "ECON_COVERAGE"
+        },
+        {
+          "id": "ECON_PANEL_ASSETS",
+          "module": "ECON",
+          "unit": "",
+          "version": "ECON_PANEL_COVERAGE",
+          "basis": "CURRENT_VINTAGE_ECON_PANEL",
+          "quality": "DESCRIPTIVE_RESEARCH",
+          "family": "ECON_COVERAGE"
+        },
+        {
+          "id": "ECON_TS_RESEARCH_SERIES",
+          "module": "ECON",
+          "unit": "",
+          "version": "ECON_MODEL_COVERAGE",
+          "basis": "CURRENT_VINTAGE_MODEL_COUNTS",
+          "quality": "DESCRIPTIVE_RESEARCH",
+          "family": "ECON_MODEL_COVERAGE"
+        },
+        {
+          "id": "ECON_VOL_RESEARCH_SERIES",
+          "module": "ECON",
+          "unit": "",
+          "version": "ECON_MODEL_COVERAGE",
+          "basis": "CURRENT_VINTAGE_MODEL_COUNTS",
+          "quality": "DESCRIPTIVE_RESEARCH",
+          "family": "ECON_MODEL_COVERAGE"
+        },
+        {
+          "id": "SPY_ADJ_ALPHA",
+          "module": "ECON",
+          "unit": "%",
+          "version": "CRO_COMMON_ALPHA_V183",
+          "basis": "COMMON_WEEKLY_ADJUSTED_BENCHMARKS",
+          "quality": "RECOMPUTED_RESEARCH",
+          "family": "COMMON_ALPHA"
+        },
+        {
+          "id": "TW50_ADJ_ALPHA",
+          "module": "ECON",
+          "unit": "%",
+          "version": "CRO_COMMON_ALPHA_V183",
+          "basis": "COMMON_WEEKLY_ADJUSTED_BENCHMARKS",
+          "quality": "RECOMPUTED_RESEARCH",
+          "family": "COMMON_ALPHA"
+        }
+      ]
+    },
+    {
+      "name": "compare_allocations",
+      "description": "Read optimizer input match and replayed current proxy evidence, not allocation approval.",
+      "modules": [
+        "OPT"
+      ],
+      "state": "PROPOSED_RECEIPT_READ",
+      "source": {
+        "path": "scripts/agent_evidence_research_v190.py",
+        "entry": "econ_and_opt",
+        "reviewed_commit": "a30e2b4b6f77e0eade12e05bad30136ba2627994"
+      },
+      "metrics": [
+        {
+          "id": "OPT_BOUND_SAMPLE_WEEKS",
+          "module": "OPT",
+          "unit": "",
+          "version": "MC_OPT_INPUT_MATCH",
+          "basis": "MC_OPT_INPUT_SAMPLE",
+          "quality": "SOURCE_MATCH_ONLY",
+          "family": "OPT_SOURCE"
+        },
+        {
+          "id": "OPT_CURRENT_T_ES95",
+          "module": "OPT",
+          "unit": "%",
+          "version": "MC_OPT_13W_STUDENT_T_LOSS",
+          "basis": "MC_OPT_13W_CURRENT_VINTAGE_LOSS",
+          "quality": "REPLAYED_PROXY",
+          "family": "OPT_REPLAY"
+        },
+        {
+          "id": "OPT_CURRENT_T_MEDIAN",
+          "module": "OPT",
+          "unit": "%",
+          "version": "MC_OPT_13W_STUDENT_T_RETURN",
+          "basis": "MC_OPT_13W_CURRENT_VINTAGE_RETURN",
+          "quality": "REPLAYED_PROXY",
+          "family": "OPT_REPLAY"
+        },
+        {
+          "id": "OPT_REPLAY_CANDIDATE_COUNT",
+          "module": "OPT",
+          "unit": "",
+          "version": "MC_OPT_PENALTY_REPLAY",
+          "basis": "MC_OPT_13W_CURRENT_VINTAGE",
+          "quality": "REPLAYED_PROXY",
+          "family": "OPT_REPLAY"
+        }
+      ]
+    },
+    {
+      "name": "check_policy",
+      "description": "Read captured policy screening; not formal compliance certification.",
+      "modules": [
+        "MON",
+        "ALOC"
+      ],
+      "state": "PROPOSED_RECEIPT_READ",
+      "source": {
+        "path": "scripts/agent_evidence_sources_v190.py",
+        "entry": "build_inputs",
+        "reviewed_commit": "a30e2b4b6f77e0eade12e05bad30136ba2627994"
+      },
+      "metrics": [
+        {
+          "id": "ALOC_BAND_BREACH_COUNT",
+          "module": "ALOC",
+          "unit": "",
+          "version": "POLICY_MONITOR_V44",
+          "basis": "CAPTURED_POLICY_SCREEN",
+          "quality": "REPORT_BOUND_RESEARCH",
+          "family": "POLICY_SCREEN"
+        },
+        {
+          "id": "ALOC_LIMIT_BREACH_COUNT",
+          "module": "ALOC",
+          "unit": "",
+          "version": "POLICY_MONITOR_V44",
+          "basis": "CAPTURED_POLICY_SCREEN",
+          "quality": "REPORT_BOUND_RESEARCH",
+          "family": "POLICY_SCREEN"
+        },
+        {
+          "id": "ALOC_LIMIT_UNKNOWN_COUNT",
+          "module": "ALOC",
+          "unit": "",
+          "version": "POLICY_MONITOR_V44",
+          "basis": "CAPTURED_POLICY_SCREEN",
+          "quality": "REPORT_BOUND_RESEARCH",
+          "family": "POLICY_SCREEN"
+        },
+        {
+          "id": "MON_POLICY_DISTANCE",
+          "module": "MON",
+          "unit": "%",
+          "version": "POLICY_MONITOR_V44",
+          "basis": "CAPTURED_POLICY_SCREEN",
+          "quality": "REPORT_BOUND_RESEARCH",
+          "family": "POLICY_SCREEN"
+        }
+      ]
+    },
+    {
+      "name": "audit_evidence",
+      "description": "Read legacy audit case and fingerprint review counts; no remediation.",
+      "modules": [
+        "AUDT"
+      ],
+      "state": "PROPOSED_RECEIPT_READ",
+      "source": {
+        "path": "scripts/agent_evidence_research_v190.py",
+        "entry": "policy_audit",
+        "reviewed_commit": "a30e2b4b6f77e0eade12e05bad30136ba2627994"
+      },
+      "metrics": [
+        {
+          "id": "AUDT_FINGERPRINT_REVIEW_COUNT",
+          "module": "AUDT",
+          "unit": "",
+          "version": "AUDT_CAPTURE_V4917",
+          "basis": "CAPTURE_FINGERPRINT_REVIEW",
+          "quality": "REPORT_BOUND_RESEARCH",
+          "family": "AUDIT_CAPTURE"
+        },
+        {
+          "id": "AUDT_OPEN_CASE_COUNT",
+          "module": "AUDT",
+          "unit": "",
+          "version": "AUDT_CLOSEOUT_V4918",
+          "basis": "LEGACY_OPEN_RESEARCH_CASES",
+          "quality": "REPORT_BOUND_RESEARCH",
+          "family": "AUDIT_CASES"
+        },
+        {
+          "id": "AUDT_RESEARCH_RECONCILED_COUNT",
+          "module": "AUDT",
+          "unit": "",
+          "version": "AUDT_CLOSEOUT_V4918",
+          "basis": "LEGACY_OPEN_RESEARCH_CASES",
+          "quality": "REPORT_BOUND_RESEARCH",
+          "family": "AUDIT_CASES"
+        }
+      ]
+    },
+    {
+      "name": "get_market_context",
+      "description": "Read descriptive pre-capture market compass evidence; no fresh fetch.",
+      "modules": [
+        "MKT"
+      ],
+      "state": "PROPOSED_RECEIPT_READ",
+      "source": {
+        "path": "scripts/agent_evidence_research_v190.py",
+        "entry": "market",
+        "reviewed_commit": "a30e2b4b6f77e0eade12e05bad30136ba2627994"
+      },
+      "metrics": [
+        {
+          "id": "MKT_COMPASS_SCORE",
+          "module": "MKT",
+          "unit": "score",
+          "version": "MARKET_COMPASS_V3",
+          "basis": "MARKET_COMPASS_PRE_CAPTURE",
+          "quality": "DESCRIPTIVE_RESEARCH",
+          "family": "MARKET_COMPASS"
+        },
+        {
+          "id": "MKT_CREDIT_SCORE",
+          "module": "MKT",
+          "unit": "score",
+          "version": "MARKET_COMPASS_V3",
+          "basis": "MARKET_COMPASS_PRE_CAPTURE",
+          "quality": "DESCRIPTIVE_RESEARCH",
+          "family": "MARKET_COMPASS"
+        },
+        {
+          "id": "MKT_TREND_SCORE",
+          "module": "MKT",
+          "unit": "score",
+          "version": "MARKET_COMPASS_V3",
+          "basis": "MARKET_COMPASS_PRE_CAPTURE",
+          "quality": "DESCRIPTIVE_RESEARCH",
+          "family": "MARKET_COMPASS"
+        }
+      ]
+    },
+    {
+      "name": "get_research_history",
+      "description": "Read historical research counts as of capture; not performance certification.",
+      "modules": [
+        "AGENT"
+      ],
+      "state": "PROPOSED_RECEIPT_READ",
+      "source": {
+        "path": "scripts/agent_evidence_research_v190.py",
+        "entry": "history",
+        "reviewed_commit": "a30e2b4b6f77e0eade12e05bad30136ba2627994"
+      },
+      "metrics": [
+        {
+          "id": "AGENT_HUMAN_CF13_COUNT",
+          "module": "AGENT",
+          "unit": "",
+          "version": "ARCHIVED_PROXY_OUTCOME_ASOF",
+          "basis": "HUMAN_ARCHIVED_PROXY_COUNTS",
+          "quality": "DESCRIPTIVE_RESEARCH",
+          "family": "HUMAN_OUTCOMES"
+        },
+        {
+          "id": "AGENT_HUMAN_CF4_COUNT",
+          "module": "AGENT",
+          "unit": "",
+          "version": "ARCHIVED_PROXY_OUTCOME_ASOF",
+          "basis": "HUMAN_ARCHIVED_PROXY_COUNTS",
+          "quality": "DESCRIPTIVE_RESEARCH",
+          "family": "HUMAN_OUTCOMES"
+        },
+        {
+          "id": "AGENT_HUMAN_DECISION_COUNT",
+          "module": "AGENT",
+          "unit": "",
+          "version": "HUMAN_DECISION_ASOF",
+          "basis": "HUMAN_LOG_PRE_CAPTURE",
+          "quality": "DESCRIPTIVE_RESEARCH",
+          "family": "HUMAN_LOG"
+        },
+        {
+          "id": "AGENT_SHADOW_CF13_COUNT",
+          "module": "AGENT",
+          "unit": "",
+          "version": "ARCHIVED_PROXY_OUTCOME_ASOF",
+          "basis": "SHADOW_ARCHIVED_PROXY_COUNTS",
+          "quality": "DESCRIPTIVE_RESEARCH",
+          "family": "SHADOW_OUTCOMES"
+        },
+        {
+          "id": "AGENT_SHADOW_CF4_COUNT",
+          "module": "AGENT",
+          "unit": "",
+          "version": "ARCHIVED_PROXY_OUTCOME_ASOF",
+          "basis": "SHADOW_ARCHIVED_PROXY_COUNTS",
+          "quality": "DESCRIPTIVE_RESEARCH",
+          "family": "SHADOW_OUTCOMES"
+        }
+      ]
+    },
+    {
+      "name": "simulate_scenarios",
+      "description": "Candidate for separately governed scenario adapter; no runtime binding.",
+      "modules": [
+        "MC"
+      ],
+      "state": "UNBOUND",
+      "source": {
+        "path": "scripts/monte_carlo_research.py",
+        "entry": "simulate",
+        "reviewed_commit": "a30e2b4b6f77e0eade12e05bad30136ba2627994"
+      },
+      "metrics": []
+    },
+    {
+      "name": "check_statistical_eligibility",
+      "description": "Candidate for prospective eligibility review; no protocol changes.",
+      "modules": [
+        "ECON"
+      ],
+      "state": "UNBOUND",
+      "source": {
+        "path": "scripts/econometrics_trial_registry_v1713.py",
+        "entry": "audit_forward",
+        "reviewed_commit": "a30e2b4b6f77e0eade12e05bad30136ba2627994"
+      },
+      "metrics": []
+    }
+  ]
+}
