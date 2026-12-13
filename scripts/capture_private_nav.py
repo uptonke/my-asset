@@ -161,7 +161,7 @@ def main():
     client=q.connect_supabase()
     CAPTURE_CLIENT=client
     CAPTURE_DATE=str(now.astimezone(TAIPEI).date())
-    row=q.fetch_portfolio_row(client)
+    row=q.fetch_portfolio_row(client, ledger_history_only=True)
     CAPTURE_STAGE='LEDGER_VALIDATION_ERROR'
     parsed=inputs(row,now)
     if parsed is None:
