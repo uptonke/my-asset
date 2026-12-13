@@ -8,6 +8,12 @@ on:
         options: [strict, source]
         default: strict
         required: true
+      source_check:
+        description: 'full legacy; compare RPC with legacy; digest after parity acceptance'
+        type: choice
+        options: [full, compare, digest]
+        default: full
+        required: true
 permissions:
   contents: read
 concurrency:
@@ -25,6 +31,7 @@ jobs:
       SUPABASE_TABLE: portfolio_db
       PORTFOLIO_ROW_ID: '1'
       DB_SHARED_ACCEPTANCE_MODE: ${{ inputs.mode }}
+      DB_SHARED_SOURCE_CHECK: ${{ inputs.source_check }}
       PYTHONPATH: '.:scripts'
       OPENBLAS_NUM_THREADS: '1'
       OMP_NUM_THREADS: '1'
