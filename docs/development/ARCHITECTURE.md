@@ -31,3 +31,5 @@ The root [update_stock_meta.py](../../update_stock_meta.py) differs from the scr
 ## Proposed AOS workstream
 
 [AOS 0.0.0 architecture foundation](../adr/0002-aos-architecture-foundation.md) and [dependency-ordered roadmap](AOS_ROADMAP.md) describe a separate research-only orchestration layer. No runtime entry point, operational permission or deployment is introduced. Existing AGENT and quantitative module entries remain authoritative.
+
+[AOS 0.1.0 provider contract](AOS_PROVIDER_V010.md) defines the isolated offline Python seam; no production callers or live provider adapters are introduced.
