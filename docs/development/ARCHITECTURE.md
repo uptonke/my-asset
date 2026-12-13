@@ -43,3 +43,5 @@ The root [update_stock_meta.py](../../update_stock_meta.py) differs from the scr
 [AOS 0.2.0 quant tool registry](AOS_QUANT_REGISTRY_V020.md) describes offline read-only proposals and canonical evidence metadata; no executable tools.
 
 [AOS 0.2.1 quantitative tool adapters](AOS_QUANT_ADAPTERS_V021.md) replay synthetic manifest-bound evidence through canonical AGENT validation; no live retrieval or recomputation.
+
+[AOS 0.2.2–0.3.1 safe calling and plan admission](AOS_SAFE_PLANNING_V031.md) adds fixed synthetic dispatch, restricted DAG plans and offline budget validation; no DAG execution or live permissions.

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "079da695383f1b16699aaa3f58bd156401848a1d",
+  "baseline": "8cf13be853692a734dff6526f1f3a6c312700f89",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -247,10 +247,47 @@
     },
     {
       "id": "AOS-021",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Synthetic receipt replay, manifest/availability binding and canonical evidence projection; Python/Node compatibility.",
+      "evidence": [
+        {
+          "target": "227aa245ba03c1fbc4fc9e4d6fff9559e6e554ed",
+          "kind": "run",
+          "id": 49125825109
+        },
+        {
+          "target": "227aa245ba03c1fbc4fc9e4d6fff9559e6e554ed",
+          "kind": "run",
+          "id": 49125825188
+        },
+        {
+          "target": "8cf13be853692a734dff6526f1f3a6c312700f89",
+          "kind": "pr",
+          "id": 272
+        }
+      ],
+      "next": "PR 272 merged; canonical replay and Python/Node synthetic compatibility passed. Live retrieval and recompute unverified."
+    },
+    {
+      "id": "AOS-022",
+      "status": "PENDING",
+      "scope": "Fixed synthetic function dispatcher, strict input/output, budget and local receipts.",
       "evidence": [],
-      "next": "Review exact candidate CI and diff. Authentic source retrieval, live owner isolation and recompute remain unverified; no production authority."
+      "next": "Review exact candidate CI and diff; no live permissions or durable quotas."
+    },
+    {
+      "id": "AOS-030",
+      "status": "PENDING",
+      "scope": "Restricted JSON DAG with literal typed tool args, dependencies and required evidence.",
+      "evidence": [],
+      "next": "Review exact candidate CI; no execution or generated code."
+    },
+    {
+      "id": "AOS-031",
+      "status": "PENDING",
+      "scope": "Plan admission, deterministic ordering, evidence coverage and offline resource budget.",
+      "evidence": [],
+      "next": "Review exact candidate CI; future executor must revalidate admission, reserve resources and enforce completion."
     }
   ],
   "known_issues": [
