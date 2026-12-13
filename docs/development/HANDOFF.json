@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "c1cc0891fd7e8ac9532dcd94baf7f3105f5811ba",
+  "baseline": "acc9edf483fb46ddcd6702366cb453e806a1507c",
   "workstreams": [
     {
       "id": "DEV-107",
@@ -22,17 +22,28 @@
     },
     {
       "id": "DEV-108-109",
-      "status": "PLANNED",
+      "status": "CI_PASS",
       "scope": "Development memory and skill enforcement",
-      "evidence": [],
-      "next": "Review candidate diff and new CI before recording acceptance."
+      "evidence": [
+        {
+          "target": "33b42773294c7019d3f57a0b3e9d304c4760216d",
+          "kind": "run",
+          "id": 49119132806
+        },
+        {
+          "target": "33b42773294c7019d3f57a0b3e9d304c4760216d",
+          "kind": "run",
+          "id": 49119132832
+        }
+      ],
+      "next": "Merged in PR 263; maintain public-safe records and explicitly read relevant skills."
     },
     {
       "id": "DEV-110",
       "status": "PLANNED",
       "scope": "Architecture and technical debt",
       "evidence": [],
-      "next": "Inventory dependencies and tracked cache files; avoid bulk refactors."
+      "next": "Review candidate architecture inventory, cache guard and final DEV regression before release."
     }
   ],
   "known_issues": [
@@ -52,7 +63,7 @@
       "id": "DEV-ARCH-CACHE",
       "status": "OPEN",
       "summary": "Tracked Python cache cleanup remains separate work.",
-      "next": "Review during DEV 1.0.10."
+      "next": "Verify candidate removes tracked caches and CI rejects their reintroduction."
     }
   ]
 }

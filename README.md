@@ -15,6 +15,8 @@ Portfolio accounting, market data, performance attribution, risk and research da
 - [Security policy](SECURITY.md)
 - [Development memory and handoff](docs/development/DEVELOPMENT_MEMORY.md)
 - [Skill enforcement](docs/development/DEV_V108_V109.md)
+- [Architecture and technical debt](docs/development/DEV_V110.md)
+- [DEV 1.0 release checklist](docs/development/DEV_V100_RELEASE.md)
 
 ## Repository layout
 
@@ -43,6 +45,8 @@ node tests/test_dev_verification_v106.mjs
 python -m unittest discover -s tests -p test_dev_report_publish_v107.py
 python scripts/dev_governance_v109.py
 python -m unittest discover -s tests -p test_dev_governance_v109.py
+python scripts/dev_architecture_v110.py --check
+python -m unittest discover -s tests -p test_dev_architecture_v110.py
 ```
 
 The integrity validator writes local generated audit output; review the diff and do not commit unrelated generated changes. Use the relevant workflow's dependency versions and test commands for module-specific testing. See [UI acceptance setup](tests/ui/README.md). Do not run all operational scripts blindly: some publish data, call providers or write to Supabase.
