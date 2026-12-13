@@ -46,6 +46,9 @@ jobs:
       - name: DEV financial TDD mutation witnesses (offline)
         run: node tests/test_dev_financial_tdd.mjs
 
+      - name: DEV layered verification regressions (offline)
+        run: node tests/test_dev_verification_v106.mjs
+
       - name: Run Validation Gate v4.6
         shell: bash
         run: |

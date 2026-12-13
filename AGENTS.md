@@ -38,3 +38,11 @@ See [frontend source policy](docs/FRONTEND_SOURCE_OF_TRUTH.md), [split manifest]
 - Research, backtests or statistical claims: [financial research validation](.agents/skills/financial-research-validation/SKILL.md).
 
 Read the applicable skill explicitly if your client does not load it. The [DEV scope and limitations](docs/development/DEV_V103_V104.md) distinguish documentation from automated checks.
+
+## Task-specific skills (DEV 1.0.5–1.0.6)
+
+- Bugs, failed CI or unexpected values: [systematic debugging](.agents/skills/systematic-debugging/SKILL.md).
+- Before claiming completion: [verification before completion](.agents/skills/verification-before-completion/SKILL.md).
+- Before recommending merge: [code review](.agents/skills/code-review/SKILL.md).
+
+Use the [verification protocol](docs/development/VERIFICATION_PROTOCOL.md) and [case template](docs/development/DEBUG_CASE_TEMPLATE.md); existing module-specific gates remain authoritative.
