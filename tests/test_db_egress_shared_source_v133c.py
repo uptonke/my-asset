@@ -26,10 +26,10 @@ class SharedPrivateSourceTests(unittest.TestCase):
         self.cro = Mock(return_value=0)
         self.current = Mock(return_value=deepcopy(self.row))
 
-    def run_gate(self, mode="strict"):
+    def run_gate(self, mode="strict", source_recheck=None):
         return mod.run_shared(self.client, self.row, read_detail=self.read,
                               validate_parent=self.validate, mc_build=self.mc,
-                              cro_audit=self.cro, read_current=self.current, mode=mode)
+                              cro_audit=self.cro, read_current=self.current, mode=mode, source_recheck=source_recheck)
 
     def test_one_read_two_audits(self):
         self.assertEqual(self.run_gate(), 0)
@@ -106,6 +106,18 @@ class SharedPrivateSourceTests(unittest.TestCase):
         self.read.assert_not_called()
         self.mc.assert_not_called()
         self.cro.assert_not_called()
+
+    def test_light_recheck_does_not_fetch_full_row(self):
+        check=Mock(return_value=True)
+        self.assertEqual(self.run_gate(source_recheck=check),0)
+        check.assert_called_once_with(self.client,self.row)
+        self.current.assert_not_called()
+
+    def test_light_mismatch_never_falls_back(self):
+        check=Mock(return_value=False)
+        with self.assertRaisesRegex(ValueError,"SHARED_SOURCE_CHANGED"):
+            self.run_gate(source_recheck=check)
+        self.current.assert_not_called()
 
     def test_mismatched_parent_blocks(self):
         self.read.return_value = ({"report_id": "different"}, self.detail)
