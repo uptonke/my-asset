@@ -1,0 +1,17 @@
+# Architecture decision records
+
+An ADR records a consequential decision and its rationale, not a release certificate. Add an incrementing record; keep prior records intact and mark supersession explicitly in the new record. Record owner approval only when evidenced; proposed decisions must remain proposed. No private financial inputs, credentials or raw private logs.
+
+## Template
+
+- Title / date / status: Proposed, Accepted, Rejected or Superseded
+- Context and affected modules / reference commit
+- Decision and alternatives (including no change)
+- Constraints, costs and downside risks
+- Verification evidence and outstanding gaps
+- Rollback or reversal; owner authorization if applicable
+- Supersedes / superseded by (if applicable)
+
+## Index
+
+- [ADR 0001: Repository development foundation](0001-development-foundation.md)
