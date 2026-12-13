@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "b531c0ca44f435fc874a612d413b9ece75278b27",
+  "baseline": "a0d7f0c3f9eff4075b712b286934a33490758854",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -155,10 +155,33 @@
     },
     {
       "id": "AOS-011",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Offline Gemini gateway replay normalization, audit binding, compatibility fixtures and tests.",
+      "evidence": [
+        {
+          "target": "f12e42943d9b87cfdb4ebde864f5c3022dcead10",
+          "kind": "run",
+          "id": 49122754670
+        },
+        {
+          "target": "f12e42943d9b87cfdb4ebde864f5c3022dcead10",
+          "kind": "run",
+          "id": 49122754628
+        },
+        {
+          "target": "a0d7f0c3f9eff4075b712b286934a33490758854",
+          "kind": "pr",
+          "id": 268
+        }
+      ],
+      "next": "PR 268 merged; Gemini and legacy gateway offline tests passed. No live transport or provider authority."
+    },
+    {
+      "id": "AOS-012",
+      "status": "PENDING",
+      "scope": "Offline OpenAI Responses and Anthropic Messages payload and captured response adapters with synthetic regressions.",
       "evidence": [],
-      "next": "Review exact candidate CI and diff; no live transport or deployment. Owner merge approval required."
+      "next": "Review exact candidate CI and diff; no provider spending or live credentials. Owner merge approval required."
     }
   ],
   "known_issues": [
