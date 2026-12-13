@@ -78,6 +78,12 @@ jobs:
       - name: AOS provider contract (offline)
         run: python -m unittest discover -s tests -p test_aos_provider_contract.py
 
+      - name: AOS Gemini adapter and legacy proxy compatibility (offline)
+        run: |
+          node tests/test_cro_gemini_proxy_v1805.mjs
+          node tests/test_cro_inference_audit_v1812.mjs
+          python -m unittest discover -s tests -p test_aos_gemini_adapter.py
+
       - name: Run Validation Gate v4.6
         shell: bash
         run: |
