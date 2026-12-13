@@ -1232,6 +1232,11 @@ def main():
         if sealed:finalize_sealed_report(client,q.SUPABASE_TABLE,row_id,row,summary)
         else:finalize_chunked_report(client,q.SUPABASE_TABLE,row_id,row,summary)
     verify_published_readback(client,q.SUPABASE_TABLE,row_id,report_id,summary,parts,detail)
+    # Independent research archive is optional; do not alter the published report.
+    if not reuse and os.getenv("ECON_RESEARCH_GOVERNANCE_ENABLED","false").lower()=="true":
+        from econometrics_research_governance_v174 import capture as capture_research_governance
+        archive_status_v174=capture_research_governance(client,detail,report_id,report.get("commit_sha",""))
+        print("ECON_RESEARCH_GOVERNANCE_V174",archive_status_v174,flush=True)
     # Cleanup is best-effort, separately serialized with stage/finalize.
     # Never make a verified report fail just because cleanup was unavailable.
     try:
