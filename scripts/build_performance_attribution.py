@@ -1267,7 +1267,8 @@ def main():
                 dsr=os.getenv("ECON_RESEARCH_DSR_V179_ENABLED","false").lower()=="true",
                 pbo=os.getenv("ECON_RESEARCH_PBO_V1710_ENABLED","false").lower()=="true",
                 calendar_alignment=os.getenv("ECON_RESEARCH_CALENDAR_V1712_ENABLED","false").lower()=="true",
-                trial_registry=os.getenv("ECON_RESEARCH_REGISTRY_V1713_ENABLED","false").lower()=="true")
+                trial_registry=os.getenv("ECON_RESEARCH_REGISTRY_V1713_ENABLED","false").lower()=="true",
+                dashboard=os.getenv("ECON_RESEARCH_DASHBOARD_V1711_ENABLED","false").lower()=="true")
             print("ECON_RESEARCH_GOVERNANCE_V1745",archive_status_v1745,flush=True)
         else:
             from econometrics_research_governance_v174 import capture as capture_research_governance
