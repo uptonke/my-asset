@@ -599,4 +599,48 @@ class AutonomousFaultInjectionV1912(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError,"AUTOMATIC_DRY_ONLY"):
                         guard_mode(event,mode,refresh)
 
+class ReleaseGateRC2Tests(unittest.TestCase):
+    def test_attestation_fail_closed_and_no_release_authority(self):
+        from agent_release_gate_v200_rc2 import evaluate,GATES
+        from copy import deepcopy
+        sha="a"*40
+        m={"version":"AGENT_2.0.0_RC2","commit":sha,"research_only":True,
+           **{k:False for k in ("execution_permission","ranking_permission","ledger_write_permission","pit_permission","provider_permission")},
+           "gates":{k:{"status":"PASS","reference":"reviewed test evidence","reviewed":True} for k in GATES}}
+        report=evaluate(m,sha)
+        self.assertEqual(report["status"],"READY_FOR_MANUAL_REVIEW")
+        self.assertFalse(report["release_authorized"])
+        for gate in GATES:
+            for change,expected in (({"reference":""},"PENDING"),({"reviewed":False},"PENDING"),({"status":"FAIL"},"BLOCKED")):
+                bad=deepcopy(m);bad["gates"][gate].update(change)
+                self.assertEqual(evaluate(bad,sha)["status"],expected)
+        with self.assertRaisesRegex(ValueError,"COMMIT_MISMATCH"):
+            evaluate(m,"b"*40)
+        for key in ("execution_permission","ranking_permission","ledger_write_permission","pit_permission","provider_permission"):
+            with self.assertRaisesRegex(ValueError,"PERMISSION_MISMATCH"):
+                evaluate({**m,key:True},sha)
+    def test_saved_provider_read_failure_is_not_a_provider_call(self):
+        from agent_evidence_decision_quality_v198 import gemini_saved
+        client=Mock()
+        client.table.side_effect=ConnectionError("unavailable")
+        self.assertEqual(gemini_saved(client,"owner",{"nav_date":"2026-12-12"}),{"status":"READ_UNCONFIRMED"})
+        self.assertEqual(client.table.call_count,1)
+    def test_duplicate_event_stops_before_worker(self):
+        import agent_research_telemetry_v1861 as telemetry
+        from unittest.mock import MagicMock
+        client=MagicMock()
+        client.table.return_value.select.return_value.eq.return_value=client.table.return_value.select.return_value
+        client.table.return_value.select.return_value.limit.return_value.execute.return_value.data=[]
+        env={"CRO_COUNTERFACTUAL_OWNER_UID":"11111111-1111-4111-8111-111111111111",
+             "GITHUB_RUN_ID":"12","GITHUB_RUN_ATTEMPT":"1","GITHUB_EVENT_NAME":"workflow_run",
+             "AGENT_SHADOW_DRY_RUN":"true","AGENT_SHADOW_REFRESH_SOURCES":"false",
+             "SUPABASE_URL":"https://example.invalid","SUPABASE_SERVICE_ROLE_KEY":"test-only"}
+        with patch.dict(os.environ,env,clear=True),patch.dict(sys.modules,{"supabase":SimpleNamespace(create_client=Mock(return_value=client))}), \
+             patch("agent_evidence_autonomous_guard_v1910.slot",return_value="2026-12-12"), \
+             patch("agent_evidence_autonomous_guard_v1910.claim_slot",return_value=False), \
+             patch.object(telemetry.subprocess,"run") as worker:
+            self.assertEqual(telemetry.main("SHADOW"),0)
+            worker.assert_not_called()
+            client.table.return_value.insert.assert_not_called()
+
 if __name__=="__main__":unittest.main()
