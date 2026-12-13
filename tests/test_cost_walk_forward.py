@@ -20,7 +20,11 @@ class CostWalkForwardTests(unittest.TestCase):
         cols=[x["ticker"] for x in config["universe"]]
         rng=np.random.default_rng(4)
         prices=pd.DataFrame(100*np.cumprod(1+rng.normal(.0002,.01,(105,len(cols))),axis=0),columns=cols,index=pd.bdate_range("2024-01-01",periods=105))
-        out=simulate(prices,config,opt,1.)
+        out=simulate(prices,config,opt,1.,include_period_matrix=True)
+        matrix=out['period_matrix']
+        self.assertEqual(len(matrix['dates']),out['aggregate']['buy_hold']['observations'])
+        for i,name in enumerate(matrix['candidate_names']):
+            self.assertAlmostEqual((np.prod(1+np.array(matrix['net_returns'])[:,i])-1)*100,out['aggregate'][name]['net_return_pct'],places=9)
         self.assertGreaterEqual(len(out["folds"]),2)
         for m,a in out["aggregate"].items():
             self.assertLessEqual(a["net_return_pct"],a["gross_return_pct"]+1e-8)
