@@ -578,4 +578,25 @@ class SystemSafetyAcceptanceV1912(unittest.TestCase):
             claim_slot(client,"owner",{"run_id":"12","run_attempt":1},"workflow_run",self.week)
         table.insert.assert_not_called()
 
+class AutonomousFaultInjectionV1912(unittest.TestCase):
+    def test_claim_conflict_and_insert_failure_propagate_without_retry(self):
+        from agent_evidence_autonomous_guard_v1910 import claim_slot
+        for error in (RuntimeError("unique_violation"),TimeoutError("database unavailable")):
+            with self.subTest(error=type(error).__name__):
+                client=Mock()
+                table=client.table.return_value
+                table.select.return_value.eq.return_value.eq.return_value.limit.return_value.execute.return_value.data=[]
+                insert=table.insert.return_value.execute
+                insert.side_effect=error
+                with self.assertRaises(type(error)):
+                    claim_slot(client,"owner",{"run_id":"12","run_attempt":1},"workflow_run","2026-12-12")
+                self.assertEqual(insert.call_count,1)
+    def test_auto_events_reject_live_or_refresh_before_worker(self):
+        from agent_evidence_autonomous_guard_v1910 import guard_mode
+        for event in ("schedule","workflow_run"):
+            for mode,refresh in (("LIVE",False),("LIVE",True),("DRY_RUN",True)):
+                with self.subTest(event=event,mode=mode,refresh=refresh):
+                    with self.assertRaisesRegex(ValueError,"AUTOMATIC_DRY_ONLY"):
+                        guard_mode(event,mode,refresh)
+
 if __name__=="__main__":unittest.main()

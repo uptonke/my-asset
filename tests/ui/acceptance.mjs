@@ -590,6 +590,32 @@ try{
            const guard=agent.locator('#agent-autonomous-guard-v1910');
            await guard.waitFor({state:'visible'});
            assert.match(await guard.innerText(),/研究模組完整/);
+           const center=agent.locator('#agent-research-center-v1911');
+           await center.waitFor({state:'visible'});
+           assert.match(await center.innerText(),/COMPLETE_RESEARCH_RECEIPT/);
+           assert.match(await center.innerText(),/情境觀察不是 AI 投資績效/);
+           assert.match(await center.innerText(),/設定狀態未確認/);
+           assert.equal(await center.locator('a[href^="#agent-"]').count(),5);
+           for(const link of await center.locator('a[href^="#agent-"]').all()){
+            const href=await link.getAttribute('href');
+            assert.equal(await agent.locator(href).count(),1);
+           }
+           assert.ok(await center.evaluate(el=>el.scrollWidth<=el.clientWidth+2),'research center overflow');
+           assert.equal(await page.evaluate(()=>window.__uiAgentWrites||0),0,'research overview must not write');
+           const negative=await page.evaluate(async receipt=>{
+            const {decorateReceipt}=await import('/assets/js/agent-cro-selection-v191.mjs');
+            const reject=mutate=>{const r=structuredClone(receipt);mutate(r);return decorateReceipt(r).guard_display?.status;};
+            return [
+             reject(r=>r.autonomous_guard_v1910.provider_permission=true),
+             reject(r=>r.autonomous_guard_v1910.execution_permission=true),
+             reject(r=>r.autonomous_guard_v1910.run_id='999'),
+             reject(r=>r.autonomous_guard_v1910.slot_date='2026-01-03'),
+             reject(r=>r.autonomous_guard_v1910.module_states.PROSPECTIVE=false),
+             reject(r=>r.decision_quality_v198.run_id='999'),
+             reject(r=>r.autonomous_guard_v1910.automatic_retry_permission=true)
+            ];
+           },JSON.parse(JSON.stringify(fixtureReceipt)));
+           assert.deepEqual(negative,Array(7).fill('RECEIPT_VALIDATION_FAILED'));
            assert.match(await panel.locator('#agent-prospective-v199').innerText(),/2026-02-22/);
            const checks=await page.evaluate(async receipt=>{
             const {decorateReceipt}=await import('/assets/js/agent-cro-selection-v191.mjs');
