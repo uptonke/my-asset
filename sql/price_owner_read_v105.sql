@@ -30,7 +30,7 @@ using (
  and fetched_at<=statement_timestamp()
  and fetched_at>=statement_timestamp()-interval '15 minutes'
  and exists(select 1 from public.portfolio_db p where p.id=1
-   and source_sha256=encode(sha256(convert_to(p.settings->>'sheetUrl','UTF8')),'hex'))
+   and price_snapshot_v100.source_sha256=encode(sha256(convert_to(p.settings->>'sheetUrl','UTF8')),'hex'))
 );
 create function public.price_read_v105()
 returns jsonb language sql stable security invoker set search_path='' set statement_timeout='5s' as $$
