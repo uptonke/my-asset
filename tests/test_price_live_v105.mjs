@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {webcrypto,createHash} from 'node:crypto';
+import vm from 'node:vm';
+
+const source=readFileSync(new URL('../assets/js/src/app.bundle.source.js',import.meta.url),'utf8');
+const runtime=readFileSync(new URL('../assets/js/app.bundle.js',import.meta.url),'utf8');
+assert.equal(source,runtime);
+const decl=source.slice(source.indexOf('const autoPriceEnabled=ref(false)'),source.indexOf('const stockMeta = ref({});'));
+const code=source.slice(source.indexOf('// BEGIN PRICE V105 pure validation'),source.indexOf('const groupedHoldings = computed(() => {'));
+assert(decl.includes('autoPriceEpoch'));
+assert(code.includes('refreshPriceAuto'));
+const ref=value=>({value});
+const computed=fn=>({get value(){return fn();}});
+let calls=0, uid='owner', resolveRpc=null, pending=false, authListener=null;
+const sheet='https://docs.google.com/spreadsheets/d/synthetic/edit';
+const hash=createHash('sha256').update(sheet).digest('hex');
+const makePacket=()=>({version:'PRICE_V105',source_sha256:hash,source_time_verified:false,
+ fetched_at:new Date(Date.now()-1000).toISOString(),quote_count:2,prices:{'00981A':22,QQQ:500}});
+let packet=makePacket();
+const mounts=[],unmounts=[];
+const sandbox=vm.createContext({
+ ref,computed,watch:()=>{},nextTick:()=>{},onMounted:fn=>mounts.push(fn),onUnmounted:fn=>unmounts.push(fn),
+ Date,TextEncoder,crypto:webcrypto,console,updateCharts:()=>{},
+ document:{visibilityState:'visible',addEventListener:()=>{},removeEventListener:()=>{}},
+ setInterval:()=>1,clearInterval:()=>{},
+ isLoggedIn:ref(true),cloudHydrated:ref(true),isDbSyncing:ref(false),cloudWriteBaseline:{uid:'owner'},
+ sheetUrl:ref(sheet),holdingsFlat:ref([{ticker:'00981A.TW'},{ticker:'QQQ'}]),priceMap:ref({'00981A.TW':16,QQQ:450}),
+ supabase:{auth:{getSession:async()=>({data:{session:uid?{user:{id:uid}}:null}}),
+ onAuthStateChange:fn=>{authListener=fn;return {data:{subscription:{unsubscribe(){}}}};}},
+ rpc:async name=>{assert.equal(name,'price_read_v105');calls++;if(pending)return await new Promise(r=>{resolveRpc=r});return {data:packet};}}
+});
+const run=code=>vm.runInContext(code,sandbox);
+run(decl+code);
+mounts.forEach(fn=>fn());
+assert.equal(run('effectivePriceMap.value.QQQ'),450);
+assert.equal(calls,0);
+await run('autoPriceEnabled.value=true;refreshPriceAuto()');
+assert.equal(run('effectivePriceMap.value.QQQ'),500);
+assert.equal(run('effectivePriceMap.value["00981A.TW"]'),22);
+assert.equal(run('priceMap.value.QQQ'),450);
+assert.equal(calls,1);
+await run('refreshPriceAuto()');
+assert.equal(calls,1);
+run('holdingsFlat.value.push({ticker:"UNKNOWN"})');
+assert.equal(run('effectivePriceMap.value.QQQ'),450);
+run('holdingsFlat.value.pop()');
+run('autoPriceClock.value=Date.now()+901000');
+assert.equal(run('effectivePriceMap.value.QQQ'),450);
+run('autoPriceClock.value=Date.now();autoPriceLastAttempt=0');
+sandbox.document.visibilityState='hidden';
+await run('refreshPriceAuto()');assert.equal(calls,1);
+sandbox.document.visibilityState='visible';
+packet={...makePacket(),source_sha256:'b'.repeat(64)};
+await run('refreshPriceAuto()');assert.equal(calls,2);
+assert.equal(run('effectivePriceMap.value.QQQ'),450);
+packet={...makePacket(),prices:{'00981A':22,QQQ:-1}};
+run('autoPriceLastAttempt=0');await run('refreshPriceAuto()');
+assert.equal(run('autoPriceSnapshot.value'),null);
+packet=makePacket();pending=true;
+run('autoPriceLastAttempt=0');
+const job=run('refreshPriceAuto()');
+for(let i=0;i<30&&!resolveRpc;i++)await new Promise(r=>setImmediate(r));
+assert(resolveRpc);
+const before=calls;await run('refreshPriceAuto()');assert.equal(calls,before);
+authListener('SIGNED_OUT',null);uid=null;
+resolveRpc({data:packet});await job;
+assert.equal(run('autoPriceEnabled.value'),false);
+assert.equal(run('autoPriceSnapshot.value'),null);
+assert.equal(run('effectivePriceMap.value.QQQ'),450);
+pending=false;uid='other';
+run('autoPriceEnabled.value=true;autoPriceLastAttempt=0');
+await run('refreshPriceAuto()');assert.equal(calls,before);
+assert.equal(run('effectivePriceMap.value.QQQ'),450);
+unmounts.forEach(fn=>fn());
+assert(source.includes('const rawPrice = effectivePriceMap.value[h.ticker]'));
+assert(source.includes('priceMap:effectivePriceMap.value,cash:cashBalance.value'));
+assert(source.includes('priceMap:priceMap.value,liquidityBufferRatio:liquidityBufferRatio.value'));
+assert(source.includes('if(stock.manualPrice) { stopPriceAuto(); priceMap.value'));
+console.log('PRICE_V105_OVERLAY_REGRESSION_PASS');
