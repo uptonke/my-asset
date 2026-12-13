@@ -129,7 +129,7 @@ do $v1912_privileges$ declare t text; p text; begin
 end $v1912_privileges$;
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
-do $ begin if (select count(*) from public.agent_research_telemetry_v1861)<>2 then raise exception 'owner cannot read';end if;end $;
+do $owner_receipt$ begin if (select count(*) from public.agent_research_telemetry_v1861)<>2 then raise exception 'owner cannot read';end if;end $owner_receipt$;
 do $v1912_owner$ begin
  if (select count(*) from public.agent_auto_slot_claim_v1910)<>1 then raise exception 'owner cannot read own slot';end if;
  begin
