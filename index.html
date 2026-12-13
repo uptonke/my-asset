@@ -90,6 +90,10 @@
             </div>
 
             <div class="terminal-toolbar">
+    <button @click="togglePriceAuto" :aria-pressed="autoPriceEnabled" class="tool-btn tool-btn-blue" :title="autoPriceLabel">
+        <i class="fas fa-clock"></i>
+        <span>自動報價 {{ autoPriceEnabled ? 'ON' : 'OFF' }}</span>
+    </button>
     <button @click="fetchPrices" class="tool-btn tool-btn-blue">
         <i class="fas fa-sync-alt" :class="{'fa-spin': isUpdating}"></i>
         <span>更新</span>
@@ -192,7 +196,7 @@
             <section v-show="currentTab === 'summary'" class="terminal-overview-page terminal-page">
                 <div class="terminal-page-heading"><div><p class="terminal-eyebrow">PORT &lt;GO&gt; / PORTFOLIO MONITOR</p><h2>投資組合總覽</h2><p>即時估值、歷史績效與主要風險</p></div><button type="button" class="terminal-secondary-button" @click="goToTab('monitor')">即時監控 <i class="fas fa-arrow-right" aria-hidden="true"></i></button></div>
                 <section class="terminal-hero" aria-label="即時帳本估值">
-                    <div class="terminal-hero-primary"><span>即時總資產淨值 · TWD</span><strong>NT$ {{ formatNumber(totalPortfolioNav) }}</strong><small>目前帳本與庫存估值，非歷史 NAV 快照</small></div>
+                    <div class="terminal-hero-primary"><span>即時總資產淨值 · TWD</span><strong>NT$ {{ formatNumber(totalPortfolioNav) }}</strong><small>目前帳本與庫存估值，非歷史 NAV 快照 · {{ autoPriceLabel }}</small></div>
                     <div class="terminal-hero-stat"><span>閒置現金</span><strong :class="isCashNegative ? 'text-red-400' : ''">NT$ {{ formatNumber(cashBalance) }}</strong><small>{{ isCashNegative ? '餘額為負，請檢查 Ledger' : isCashTooHigh ? '比例大於 50%，請確認出金' : '帳本結算' }}</small></div>
                     <div class="terminal-hero-stat"><span>股票市值</span><strong>NT$ {{ formatNumber(totalStockValueTwd) }}</strong><small>持倉成本 NT$ {{ formatNumber(totalStockCostTwd) }}</small></div>
                     <div class="terminal-hero-stat"><span>股票未實現損益</span><strong :class="totalStockUnrealizedPL >= 0 ? 'text-red-400' : 'text-green-400'">{{ totalStockUnrealizedPL >= 0 ? '+' : '' }}{{ formatNumber(totalStockUnrealizedPL) }}</strong><small>股票報酬率 {{ totalStockReturnRate }}%</small></div>
@@ -3532,6 +3536,7 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span v-if="autoPriceEnabled" class="px-2.5 py-1 rounded-lg border border-white/10 text-gray-300">{{ autoPriceLabel }}</span>
         <span v-if="lastUpdate" class="px-2.5 py-1 rounded-lg border border-emerald-500/20 bg-emerald-500/10 text-emerald-400">
             更新於 {{ lastUpdate }}
         </span>
@@ -10682,7 +10687,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
