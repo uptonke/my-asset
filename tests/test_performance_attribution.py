@@ -676,6 +676,120 @@ class ConcurrentPublicationTests(unittest.TestCase):
         self.assertEqual(client.rpc.call_count,3)
 
 
+
+class ReadbackRecoveryV137Tests(unittest.TestCase):
+    class APIError(Exception):
+        def __init__(self,code,message="PRIVATE_RESPONSE_BODY"):
+            super().__init__(message)
+            self.code=code
+            self.message=message
+
+    def fixture(self,size=300):
+        from build_performance_attribution import prepare_chunked_report
+        from unittest.mock import MagicMock
+        rid="11111111-1111-4111-8111-111111111111"
+        detail={"version":"test","status":"RESEARCH_ONLY","research_only":True,
+                "execution_permission":False,"text":"x"*size,"n":0.1}
+        parent={"report_id":rid,"execution_permission":False,"generated_at":"test",
+                "financial_econometrics":detail}
+        summary,detail,parts=prepare_chunked_report(parent,rid)
+        client=MagicMock()
+        return rid,summary,detail,parts,client
+
+    def test_gateway_classification_and_retry_limits(self):
+        from unittest.mock import Mock,patch
+        from build_performance_attribution import ReadbackRetryBudget,transient_readback_error,transient_publish_error
+        error=self.APIError
+        self.assertTrue(transient_readback_error(error("525")))
+        self.assertFalse(transient_publish_error(error("525")))
+        for code in ("526","401","403","22023","PGRST116",""):
+            self.assertFalse(transient_readback_error(error(code)))
+        self.assertFalse(transient_readback_error(error("57014","canceling statement due to user request")))
+        self.assertTrue(transient_readback_error(error("57014","canceling statement due to statement timeout")))
+        with patch("build_performance_attribution.time.sleep"):
+            op=Mock(side_effect=[error("525"),error("520"),"ok"])
+            budget=ReadbackRetryBudget()
+            self.assertEqual(budget.read(op,"CHUNK_READ_RETRY"),"ok")
+            self.assertEqual(op.call_count,3)
+            self.assertEqual(budget.remaining,6)
+            for _ in range(6):
+                op=Mock(side_effect=[error("525"),"ok"])
+                self.assertEqual(budget.read(op,"CHUNK_READ_RETRY"),"ok")
+            op=Mock(side_effect=error("525"))
+            with self.assertRaises(self.APIError):budget.read(op,"CHUNK_READ_RETRY")
+            self.assertEqual(op.call_count,1)
+            op=Mock(side_effect=error("525"))
+            with self.assertRaises(self.APIError):ReadbackRetryBudget().read(op,"CHUNK_READ_RETRY")
+            self.assertEqual(op.call_count,3)
+            op=Mock(side_effect=error("526"))
+            with self.assertRaises(self.APIError):ReadbackRetryBudget().read(op,"CHUNK_READ_RETRY")
+            self.assertEqual(op.call_count,1)
+
+    def test_large_exact_readback_recovers_same_chunk(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from build_performance_attribution import verify_published_readback
+        rid,summary,detail,parts,client=self.fixture(40_080_000)
+        self.assertEqual(len(parts),41)
+        self.assertGreater(summary["financial_econometrics"]["detail_bytes"],40_000_000)
+        raw=json.dumps(summary)
+        calls=[SimpleNamespace(data=x) for x in parts]
+        calls.insert(17,self.APIError("525"))
+        client.rpc.return_value.execute.side_effect=calls
+        with patch("build_performance_attribution.fetch_parent_text",return_value=raw),patch("build_performance_attribution.time.sleep"):
+            verify_published_readback(client,"portfolio_db",1,rid,summary,parts,detail)
+        self.assertEqual(client.rpc.call_count,42)
+        self.assertEqual(client.rpc.call_args_list[17],client.rpc.call_args_list[18])
+        self.assertEqual(client.rpc.call_args_list[17].args[1]["p_part_no"],17)
+        self.assertTrue(all(c.args[0]=="verify_econometrics_chunk_v133" for c in client.rpc.call_args_list))
+
+    def test_exact_mismatch_never_retries(self):
+        from types import SimpleNamespace
+        from build_performance_attribution import readback_chunks
+        rid,summary,detail,parts,client=self.fixture()
+        client.rpc.return_value.execute.return_value=SimpleNamespace(data=parts[0]+" ")
+        with self.assertRaises(RuntimeError):readback_chunks(client,1,rid,parts,detail)
+        self.assertEqual(client.rpc.call_count,1)
+
+    def test_recovery_exact_manifest_and_stable_parent(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from verify_private_report_readback_v137 import recover
+        rid,summary,detail,parts,client=self.fixture()
+        raw=json.dumps(summary)
+        client.rpc.return_value.execute.side_effect=[self.APIError("525")]+[SimpleNamespace(data=x) for x in parts]
+        with patch("build_performance_attribution.fetch_parent_text",return_value=raw),patch("build_performance_attribution.time.sleep"):
+            result=recover(client,"portfolio_db",1,rid)
+        self.assertEqual(result,{"chunks":len(parts),"bytes":summary["financial_econometrics"]["detail_bytes"]})
+        self.assertTrue(all(c.args[0]=="verify_econometrics_chunk_v133" for c in client.rpc.call_args_list))
+        self.assertEqual(client.rpc.call_args_list[0],client.rpc.call_args_list[1])
+        self.assertEqual(client.method_calls[0][0],"rpc")
+
+    def test_recovery_rejects_replaced_parent_missing_or_corrupt_bytes(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from verify_private_report_readback_v137 import recover
+        rid,summary,detail,parts,client=self.fixture()
+        raw=json.dumps(summary)
+        with patch("build_performance_attribution.fetch_parent_text",return_value=raw):
+            with self.assertRaisesRegex(ValueError,"RECOVERY_PARENT_ID_OR_PERMISSION"):
+                recover(client,"portfolio_db",1,"22222222-2222-4222-8222-222222222222")
+        self.assertEqual(client.rpc.call_count,0)
+        for body,reason in ((None,"RECOVERY_CHUNK_MISSING"),(parts[0].replace('"n":0.1','"n":0.2'),"RECOVERY_DIGEST_MISMATCH")):
+            client.reset_mock()
+            client.rpc.return_value.execute.side_effect=None
+            client.rpc.return_value.execute.return_value=SimpleNamespace(data=body)
+            with patch("build_performance_attribution.fetch_parent_text",return_value=raw):
+                with self.assertRaisesRegex(ValueError,reason):recover(client,"portfolio_db",1,rid)
+            self.assertEqual(client.rpc.call_count,1)
+        client.reset_mock()
+        client.rpc.return_value.execute.side_effect=[SimpleNamespace(data=x) for x in parts]
+        with patch("build_performance_attribution.fetch_parent_text",side_effect=[raw,json.dumps({**summary,"generated_at":"new"})]):
+            with self.assertRaisesRegex(ValueError,"RECOVERY_PARENT_CHANGED"):recover(client,"portfolio_db",1,rid)
+        self.assertEqual(client.rpc.call_count,len(parts))
+
+
+
 class NavChangeTests(unittest.TestCase):
     def setUp(self):
         self.a,self.b,self.c=pd.to_datetime(["2026-11-07","2026-11-28","2026-12-05"])

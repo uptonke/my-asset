@@ -631,7 +631,7 @@ def safe_failure(stage, exc):
     code=getattr(exc,"code",None)
     safe_code=code if isinstance(code,str) and re.fullmatch(r"(?:[45][0-9]{2}|[0-9A-Z]{5}|PGRST[0-9]{3})",code) else "-"
     # Map exact known cancellation messages to fixed labels; never print message text.
-    category=("GATEWAY_OR_TRANSPORT" if transient_publish_error(exc) else
+    category=("GATEWAY_OR_TRANSPORT" if transient_publish_error(exc) or safe_code=="525" else
               "DATABASE_REJECTED" if safe_code!="-" else "UNCLASSIFIED")
     cancellation="-"
     if safe_code=="57014":
@@ -913,15 +913,65 @@ def finalize_sealed_report(client,table,row_id,row,summary):
         return
 
 
-def readback_chunks(client,row_id,report_id,parts,detail):
+# PUB 1.3.7: retries are confined to idempotent reads; never retry a
+# successful-but-invalid response, republish, or disable TLS verification.
+def transient_readback_error(exc):
+    code=str(getattr(exc,"code","") or "")
+    if code in ("408","429","500","502","503","504","520","522","524","525","PGRST000","PGRST001","PGRST002","PGRST003"):
+        return True
+    if code=="57014":
+        return getattr(exc,"message",None)=="canceling statement due to statement timeout"
+    return type(exc).__name__ in ("ReadTimeout","ConnectTimeout","ConnectError","ReadError","RemoteProtocolError") and code in ("","None","-")
+
+class ReadbackRetryBudget:
+    """Two retries per call and eight extra requests across one verification."""
+    def __init__(self):
+        self.remaining=8
+
+    def read(self,operation,stage):
+        for attempt in range(3):
+            try:
+                return operation()
+            except Exception as exc:
+                if not transient_readback_error(exc) or attempt==2 or self.remaining<=0:
+                    raise
+                self.remaining-=1
+                safe_failure(stage,exc)
+                print("PUB_V137_READ_RETRY",stage,"attempt="+str(attempt+1),
+                      "remaining="+str(self.remaining),flush=True)
+                time.sleep(2**attempt)
+
+def read_chunk(client,row_id,report_id,i,budget):
+    return budget.read(lambda:client.rpc("verify_econometrics_chunk_v133",
+        {"p_row_id":row_id,"p_report_id":report_id,"p_part_no":i}).execute().data,"CHUNK_READ_RETRY")
+
+def read_parent_retry(client,table,row_id,budget):
+    return budget.read(lambda:fetch_parent_text(client,table,row_id),"PARENT_READ_RETRY")
+
+def readback_chunks(client,row_id,report_id,parts,detail,*,budget=None):
+    budget=budget if budget is not None else ReadbackRetryBudget()
     actual=[]
     for i,expected in enumerate(parts):
-        body=client.rpc("verify_econometrics_chunk_v133",{"p_row_id":row_id,"p_report_id":report_id,"p_part_no":i}).execute().data
+        body=read_chunk(client,row_id,report_id,i,budget)
         if not isinstance(body,str) or body!=expected:
             print("PERFORMANCE_ATTRIBUTION_CHUNK_MISMATCH",i+1,flush=True)
             raise RuntimeError("Chunk readback differs")
         actual.append(body)
     verify_report_readback({"financial_econometrics":detail},'{"financial_econometrics":'+''.join(actual)+'}')
+
+def verify_published_readback(client,table,row_id,report_id,summary,parts,detail):
+    budget=ReadbackRetryBudget()
+    try:
+        with publish_stage("READBACK_VERIFY"):
+            verify_report_readback(summary,read_parent_retry(client,table,row_id,budget))
+        with publish_stage("DETAIL_READBACK_VERIFY"):
+            readback_chunks(client,row_id,report_id,parts,detail,budget=budget)
+            verify_report_readback(summary,read_parent_retry(client,table,row_id,budget))
+    except Exception as exc:
+        print("PUB_V137_PUBLISHED_READBACK_INCOMPLETE",
+              "TRANSPORT" if transient_readback_error(exc) else "INTEGRITY_OR_UNAVAILABLE",
+              "DO_NOT_AUTOMATICALLY_REPUBLISH",flush=True)
+        raise
 
 def read_prior_econometrics(client,row,row_id,*,strict=False):
     """Read only the current authenticated private manifest; never cache in Actions."""
@@ -939,8 +989,9 @@ def read_prior_econometrics(client,row,row_id,*,strict=False):
         parts=[]
         total=0
         digest=hashlib.sha256()
+        budget=ReadbackRetryBudget()
         for i in range(n):
-            body=client.rpc("verify_econometrics_chunk_v133",{"p_row_id":row_id,"p_report_id":rid,"p_part_no":i}).execute().data
+            body=read_chunk(client,row_id,rid,i,budget)
             if not isinstance(body,str):return unavailable("OPS_READ_CHUNK_MISSING")
             data=body.encode("utf-8");total+=len(data)
             if total>size or total>MAX_DETAIL_BYTES:return unavailable("OPS_READ_SIZE_MISMATCH")
@@ -1180,12 +1231,7 @@ def main():
     with publish_stage("PUBLISH_RPC"):
         if sealed:finalize_sealed_report(client,q.SUPABASE_TABLE,row_id,row,summary)
         else:finalize_chunked_report(client,q.SUPABASE_TABLE,row_id,row,summary)
-    with publish_stage("READBACK_VERIFY"):
-        verify_report_readback(summary,fetch_parent_text(client,q.SUPABASE_TABLE,row_id))
-    with publish_stage("DETAIL_READBACK_VERIFY"):
-        readback_chunks(client,row_id,report_id,parts,detail)
-        # Check the parent again after the last chunk read to detect replacement.
-        verify_report_readback(summary,fetch_parent_text(client,q.SUPABASE_TABLE,row_id))
+    verify_published_readback(client,q.SUPABASE_TABLE,row_id,report_id,summary,parts,detail)
     # Cleanup is best-effort, separately serialized with stage/finalize.
     # Never make a verified report fail just because cleanup was unavailable.
     try:
