@@ -22,10 +22,21 @@ const state={isLoggedIn:{value:true},cloudHydrated:{value:true},isDbSyncing:{val
  from:()=>({select:()=>({eq:()=>({single:()=>{calls++;return pending;}})})})}};
 const api=vm.runInNewContext(part+';({refreshMcOptReport,invalidateMcOptReportRead})',state);
 const a=api.refreshMcOptReport(),b=api.refreshMcOptReport();
-await Promise.resolve();await Promise.resolve();
+// VM-realm async functions may assimilate host promises across multiple microtasks.
+// Wait for the real request boundary, with a finite number of event-loop turns.
+for(let i=0;i<20&&calls===0;i++)await new Promise(r=>setImmediate(r));
 assert.equal(calls,1);
 api.invalidateMcOptReportRead();
 resolve({data:{performance_attribution:{version:'v1.0'}}});
 await Promise.all([a,b]);
+assert.equal(state.performanceAttribution.value,null);
+// A subsequent refresh still reads afresh and successfully publishes its result.
+await api.refreshMcOptReport();
+assert.equal(calls,2);
+assert.equal(state.performanceAttribution.value.version,'v1.0');
+// Mismatched account must fail closed before touching the portfolio endpoint.
+state.cloudWriteBaseline.uid='other';
+await api.refreshMcOptReport();
+assert.equal(calls,2);
 assert.equal(state.performanceAttribution.value,null);
 console.log('DB_BROWSER_SINGLEFLIGHT_PASS');
