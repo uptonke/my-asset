@@ -8,7 +8,7 @@ do $$ begin
  -- Usage is not authority to grant usage. Refuse before creating roles or objects.
  if not pg_catalog.has_schema_privilege(current_user,'public','USAGE WITH GRANT OPTION')
  then raise exception 'AOS public schema USAGE grant option required' using errcode='42501'; end if;
-end $;
+end $$;
 alter table public.aos_gemini_probe_v110b add column review_permit_sha256 text not null
  check(review_permit_sha256 ~ '^[0-9a-f]{64}$' and review_permit_sha256<>repeat('0',64));
 alter table public.aos_gemini_probe_v110b add column execution_db_sha256 text not null
@@ -221,7 +221,7 @@ do $$ begin
 end $$;
 -- Verify required effective permissions, not merely successful GRANT statements.
 -- Any missing prerequisite aborts the transaction before COMMIT.
-do $ begin
+do $$ begin
  if not pg_catalog.has_schema_privilege('aos_probe_executor_v110b5','public','USAGE')
  or not pg_catalog.has_schema_privilege('aos_probe_executor_v110b5','aos_probe_private_v110b5','USAGE')
  or not pg_catalog.has_table_privilege('aos_probe_executor_v110b5','public.aos_gemini_probe_v110b','SELECT')
@@ -241,6 +241,6 @@ do $ begin
      'aos_probe_private_v110b5.finish(uuid,uuid,jsonb,jsonb)']) as f(sig)
      where not pg_catalog.has_function_privilege('service_role',f.sig,'EXECUTE'))
  then raise exception 'AOS required effective privilege missing' using errcode='42501'; end if;
-end $;
+end $$;
 commit;
 notify pgrst,'reload schema';
