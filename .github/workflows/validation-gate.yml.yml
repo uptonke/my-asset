@@ -136,6 +136,9 @@ jobs:
       - name: AOS Gemini cost gate and disabled runtime diagnostics (offline)
         run: node tests/test_aos_gemini_cost_runtime_v110b3.mjs
 
+      - name: AOS Gemini pre-send admission and billing reconciliation (offline)
+        run: node tests/test_aos_gemini_presend_billing_v110b4.mjs
+
       - name: AOS Gemini planner gateway and contract parity (offline)
         run: |
           node tests/test_aos_gemini_planner_v110b.mjs

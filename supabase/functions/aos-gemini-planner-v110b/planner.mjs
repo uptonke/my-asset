@@ -84,7 +84,7 @@ function validApproval(a,p,model,owner,id){
  &&integer(a.input_rate,10000000000)&&a.input_rate>0&&integer(a.output_rate,10000000000)&&a.output_rate>0
  &&integer(a.reserved_micros,100000)&&a.reserved_micros>0&&BigInt(a.reserved_micros)===(BigInt(a.input_upper)*BigInt(a.input_rate)+BigInt(a.output_upper)*BigInt(a.output_rate)+999999n)/1000000n;
 }
-export function createPlannerGateway(env,fetcher=fetch){
+export function createPlannerGateway(env,fetcher=fetch,authorizeProbe=async()=>null){
  return async req=>{
   if(req.method!=='POST')return err('METHOD',405);
   if(req.headers.has('origin'))return err('SERVER_ONLY',403);
@@ -106,8 +106,19 @@ export function createPlannerGateway(env,fetcher=fetch){
    if(!exact(b,['action','approval_id','payload_sha256'])||b.action!=='probe'||typeof b.approval_id!=='string'||!UUID.test(b.approval_id)||b.payload_sha256!==p.payload_sha256)return err('REQUEST_REJECTED',400);
    const key=env('GEMINI_API_KEY');
    if(env('AOS_GEMINI_ENABLED')!=='true'||typeof key!=='string'||key.length<1||key.length>512||!/^[\x21-\x7e]+$/.test(key)||p.wire.includes(key))return err('DISABLED',503);
+   // Admission must precede the atomic claim; no caller-controlled card/rates.
+   const scope={model,owner,id:b.approval_id,prepared:p};
+   const admitted=await authorizeProbe(scope);
+   if(!validApproval(admitted,p,model,owner,b.approval_id))return err('COST_GATE_BLOCKED',503);
    const a=await rpc('aos_gemini_claim_v110b',{p_owner:owner,p_approval:b.approval_id,p_model:model,p_payload:p.payload_sha256});
    if(!validApproval(a,p,model,owner,b.approval_id))return err('APPROVAL_UNAVAILABLE',409);
+   // Recheck independently approved fields, including exact rate card and expiry.
+   // A mismatched or stale claimed slot stays consumed; never release or retry.
+   const binding=v=>canonical({...v,expires_at:Date.parse(v.expires_at)});
+   const fresh=await authorizeProbe(scope);
+   if(!validApproval(fresh,p,model,owner,b.approval_id)||binding(admitted)!==binding(a)||binding(fresh)!==binding(a)||
+      env('AOS_GEMINI_ENABLED')!=='true'||env('AOS_GEMINI_MODEL')!==model||env('AGENT_OWNER_UID')!==owner||
+      env('GEMINI_API_KEY')!==key)return err('CLAIM_BINDING_BLOCKED',409);
    // Claim committed by DB before network, no retries/release on uncertainty.
    let r={status:'TRANSPORT_UNCERTAIN',usage:emptyUsage(),served_model:null,plan:null,plan_sha256:null};
    let http=null,attempted=false,latency=null;
