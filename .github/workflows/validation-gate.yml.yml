@@ -130,6 +130,9 @@ jobs:
           python -c 'import json,sys; v=json.load(open(sys.argv[1])); assert v["head"]==sys.argv[2] and not v["tracked_cache"] and v["deletion_authorized"] is False; print("AOS_V100_INVENTORY_OK", "head="+v["head"], "tracked="+str(v["tracked_files"]), "workflows="+str(v["workflow_count"]), "unparsed="+str(len(v["unparsed"])))' "$RUNNER_TEMP/aos-v100-inventory.json" "$(git rev-parse HEAD)"
           python scripts/aos_preview_rollback_v100.py --base 991af8b7fb3c4fccdb7e713a3409222a041f965b --head "$AOS_HEAD"
 
+      - name: AOS public provider probe transport mocks (offline)
+        run: python -m unittest discover -s tests -p test_aos_provider_probe_v110a.py
+
       - name: Run Validation Gate v4.6
         shell: bash
         run: |

@@ -1,0 +1,15 @@
+# AOS 1.x integration roadmap
+
+This extension is separate from the original 35 ordered milestones. Owner direction: prioritize real integration before multi-agent, not blanket authorization for paid calls, secrets, data egress, deployment or migrations. V100 release gate stays unchanged and pending independent review. No later version admitted by a passing mock test.
+
+| Stage | Scope | Required acceptance |
+| --- | --- | --- |
+| 1.1.0a | Public single-provider probe transport candidate | Mock TLS and policy tests; explicit no real calls |
+| 1.1.0b | Controlled live provider acceptance | Exact model/pricing/account limits, separate owner spend approval, independent review, actual response and billing readback, no private data |
+| 1.2.0 | Verified financial data | Existing source identity and private report readback, real owner/role scope, PIT availability, units/samples, explicit data minimization and egress review |
+| 1.3.0 | Private research persistence | Separate storage approval, authenticated RLS/role isolation, atomic claims/budgets, retention, backup/recovery, exact readback; no financial ledger write |
+| 1.4.0 | Portfolio Terminal UI | Canonical source/runtime parity, owner-only route, browser verification, traces/cost/missingness, no secret/browser provider key |
+| 1.5.0 | Real single-agent benchmark | Frozen independent blind task families, matched information and costs vs RULE and existing AGENT, all failures, measured uncertainty, no ranking promotion |
+| 1.6.0 | Production research-only acceptance | Security/role audit, live E2E, failure and rollback, owner approval; explicit no execution or promotion |
+
+Prefer one reviewed provider first; other providers only when justified by measured value and cost. Keep actual financial facts in deterministic engines wherever possible, expose only approved minimum derived evidence when necessary. No real model comparison until genuinely matched observations; no production or investment efficacy claims from fixture trials. Multi-Agent remains blocked until actual incremental value and new scope decision. No automatic tags or changes to existing AGENT/ECON/DB policies.
