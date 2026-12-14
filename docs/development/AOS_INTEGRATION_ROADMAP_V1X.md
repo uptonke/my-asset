@@ -13,3 +13,5 @@ This extension is separate from the original 35 ordered milestones. Owner direct
 | 1.6.0 | Production research-only acceptance | Security/role audit, live E2E, failure and rollback, owner approval; explicit no execution or promotion |
 
 Prefer one reviewed provider first; other providers only when justified by measured value and cost. Keep actual financial facts in deterministic engines wherever possible, expose only approved minimum derived evidence when necessary. No real model comparison until genuinely matched observations; no production or investment efficacy claims from fixture trials. Multi-Agent remains blocked until actual incremental value and new scope decision. No automatic tags or changes to existing AGENT/ECON/DB policies.
+
+Gemini-first selection: use separate AOS public planner gateway and existing server secret mechanism; retain OpenAI/Anthropic offline adapters. Actual 1.1.0b acceptance remains pending disposable DB checks, independent review, deployment and bounded one-shot paid approval, receipt and billing readback.

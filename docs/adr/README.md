@@ -20,3 +20,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0003 — Isolated synthetic workflow state](0003-aos-synthetic-workflow-state.md) (proposed)
 
 - [ADR 0004 — Separate public live-provider probe from financial data](0004-aos-public-provider-probe.md) (proposed)
+
+- [ADR 0005 — Gemini-first isolated planner gateway](0005-aos-gemini-first-gateway.md) (proposed)

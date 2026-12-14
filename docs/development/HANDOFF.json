@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "28c44fde11112d9e55d49e9c84757c77528d0bd8",
+  "baseline": "c82af6215e7162f6fbcbbfd69dd51dff56ba1f53",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -523,10 +523,33 @@
     },
     {
       "id": "AOS-110A",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Manually gated fixed public planner probe transport, exact request binding, one-shot local reservation and mock tests.",
+      "evidence": [
+        {
+          "target": "08d9b77b9393d464e3392b2892eff47e33a532c2",
+          "kind": "run",
+          "id": 49196877704
+        },
+        {
+          "target": "08d9b77b9393d464e3392b2892eff47e33a532c2",
+          "kind": "run",
+          "id": 49196877724
+        },
+        {
+          "target": "c82af6215e7162f6fbcbbfd69dd51dff56ba1f53",
+          "kind": "pr",
+          "id": 280
+        }
+      ],
+      "next": "PR 280 merged; public provider probe mock tests passed. Gemini first selected; external providers remain disabled."
+    },
+    {
+      "id": "AOS-110B",
+      "status": "PENDING",
+      "scope": "Gemini-first fixed public planner gateway, V010/V031 adapter and separate proposed one-shot SQL approval/usage ledger.",
       "evidence": [],
-      "next": "Review exact candidate CI and independent security review. No paid call, model selection or credentials; actual 1.1 live acceptance remains pending."
+      "next": "Review exact CI, disposable DB roles/concurrency and independent review. Separate deployment and one-shot paid approval, private receipt and billing readback pending."
     }
   ],
   "known_issues": [
