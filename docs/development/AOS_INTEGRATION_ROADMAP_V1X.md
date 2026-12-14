@@ -17,3 +17,5 @@ Prefer one reviewed provider first; other providers only when justified by measu
 Gemini-first selection: use separate AOS public planner gateway and existing server secret mechanism; retain OpenAI/Anthropic offline adapters. Actual 1.1.0b acceptance remains pending disposable DB checks, independent review, deployment and bounded one-shot paid approval, receipt and billing readback.
 
 V110B subgates: 1.1.0b.1 disposable PostgreSQL; 1.1.0b.2 separately authorized disabled SQL/Edge deploy; 1.1.0b.3 authorized single public Gemini smoke; 1.1.0b.4 usage/receipt and billing readback. Proposed V140 model management: owner-approved model/rate/version and budget UI with server-only key; no automatic fallback.
+
+V110B2 independent review received and reconciled to exact target; see [findings and gate status](AOS_GEMINI_INDEPENDENT_REVIEW_V110B2.md). PG16/17 disposable acceptance PASS. Disabled deployment CONDITIONAL_GO only; current config and separate authorization required. H-01/M-02 block b.3, production acceptance incomplete, live/private data NO_GO.
