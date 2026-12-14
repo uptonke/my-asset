@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "266281c02b1f232fafafdacf9f293a6e8f21f1a4",
+  "baseline": "cfa36d1608eca23997f82c7185e66ba5023d64ae",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -808,16 +808,31 @@
     },
     {
       "id": "AOS-110B71",
-      "status": "IMPLEMENTED",
+      "status": "CI_PASS",
       "scope": "Billing number lexeme validation before digest and migration grant-option/effective privilege assertions, with isolated negative regression fixtures.",
       "evidence": [
         {
           "target": "635197b99569036f8a4e4597b50f6fcabb40faac",
           "kind": "pr",
           "id": 293
+        },
+        {
+          "target": "3b590071c1ee891559766c5ab977199b7938ff37",
+          "kind": "run",
+          "id": 49252691513
+        },
+        {
+          "target": "3b590071c1ee891559766c5ab977199b7938ff37",
+          "kind": "run",
+          "id": 49252691495
+        },
+        {
+          "target": "cfa36d1608eca23997f82c7185e66ba5023d64ae",
+          "kind": "pr",
+          "id": 295
         }
       ],
-      "next": "B71 candidate CI and changed-scope review pending. No migration, deployment or provider calls; actual hosted roles, runtime, restore registry and billing still require evidence."
+      "next": "PR 295 merged, CI and PG16/17 negative tests PASS. Hosted catalog/source and grant option rechecked; managed exposure/actor, owner runtime and external controls pending. No migration/spend."
     }
   ],
   "known_issues": [
