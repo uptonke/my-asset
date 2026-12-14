@@ -20,6 +20,20 @@ const EVIDENCE=[...B51_FIELDS.filter(k=>k!=='adjustments_usd_micros'),'positive_
 const hold=(reason,extras={})=>({version:VERSION,status:'PENDING',reason,estimated_usage_usd_micros:null,reported_billed_usd_micros:null,variance_usd_micros:null,over_reservation:null,usage_compliance:'UNKNOWN',project_window_billed_usd_micros:null,receipt_authenticated:false,billing_settled:false,execution_permission:false,...extras});
 const usageShape=u=>exact(u,USAGE)&&USAGE.every(k=>u[k]===null||uint(u[k],2147483647))&&(u.cached_input_tokens===null||(u.input_tokens!==null&&u.cached_input_tokens<=u.input_tokens));
 const usageKnown=u=>usageShape(u)&&['input_tokens','output_tokens','reasoning_tokens','total_tokens'].every(k=>u[k]!==null)&&u.total_tokens===u.input_tokens+u.output_tokens+u.reasoning_tokens;
+// Validate the original number lexemes before any binary64 conversion or digest.
+// Every numeric field in these billing envelopes is an integer (including
+// nested usage and historical signed adjustments). Keep string escapes opaque.
+// The shared strictJSON parser still enforces grammar, depth and unique keys.
+function canonicalBillingNumbers(text){
+ if(typeof text!=='string'||text.length>16384)throw Error('BILLING_JSON');
+ const tokens=/[ \r\n\t]+|[{}\[\],:]|"(?:[^"\\\u0000-\u001f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"|true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
+ while(tokens.lastIndex<text.length){
+  const m=tokens.exec(text);if(!m)throw Error('BILLING_JSON');
+  const t=m[0];
+  if(/^-?\d/.test(t)&&(!/^(?:0|-?[1-9]\d*)$/.test(t)||t.length>17||!Number.isSafeInteger(Number(t))))return false;
+ }
+ return true;
+}
 // Inputs are separately retained private evidence. The caller must verify
 // actual provider attribution and independent DB readback. Equality/hashes
 // alone cannot establish provenance, so all outputs stay unsettled.
@@ -54,7 +68,10 @@ export async function reconcileBilling({receiptJson,readbackJson,expectedReceipt
  const estimate=known?Number((BigInt(r.usage.input_tokens)*BigInt(expected.input_rate)+BigInt(r.usage.output_tokens+r.usage.reasoning_tokens)*BigInt(expected.output_rate)+999999n)/1000000n):null;
  const extras={estimated_usage_usd_micros:estimate,usage_compliance:!r.network_attempted?'NO_ATTEMPT':inBounds?'WITHIN_REPORTED_BOUNDS':'UNKNOWN_OR_OUT_OF_BOUNDS'};
  if(!hash(reviewedBillingSha256)||typeof billingJson!=='string')return hold(!r.network_attempted?'NO_NETWORK_ATTEMPT_UNRECONCILED':!inBounds?'USAGE_UNKNOWN_OR_OUT_OF_BOUNDS':'BILLING_UNAVAILABLE',extras);
- let b;try{b=strictJSON(billingJson,16384);}catch{return hold('BILLING_INVALID',extras);}
+ let b;try{
+  if(!canonicalBillingNumbers(billingJson))return hold('BILLING_BINDING_MISMATCH',extras);
+  b=strictJSON(billingJson,16384);
+ }catch{return hold('BILLING_INVALID',extras);}
  // Preserve historical envelopes as pending, never reinterpret them as new cost evidence.
  const historical=(b?.version===HISTORICAL&&(exact(b,HISTORICAL_FIELDS)||exact(b,HISTORICAL_FIELDS.slice(0,-2))))||
    (b?.version===HISTORICAL_B51&&exact(b,B51_FIELDS));

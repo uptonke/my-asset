@@ -64,6 +64,20 @@ const mixedSha=await sha(canonical(mixed)),mixedAttr={...attribution,billing_sha
 const mixedArgs={...args,billingJson:JSON.stringify(mixed),reviewedBillingSha256:mixedSha,attributionJson:JSON.stringify(mixedAttr),reviewedAttributionSha256:await sha(canonical(mixedAttr))};
 const mixedResult=await reconcileBillingV110B5(mixedArgs);assert.equal(mixedResult.status,'OVER_RESERVATION_REVIEW');assert.equal(mixedResult.gross_exposure_usd_micros,'6200');assert.equal(mixedResult.billing_settled,false);
 assert.equal((await reconcileBillingV110B5({...mixedArgs,attributionJson:JSON.stringify(attribution),reviewedAttributionSha256:await sha(canonical(attribution))})).reason,'ATTRIBUTION_EVIDENCE_PENDING');
+// The same signed permit, sidecar and reviewed attribution digest cannot
+// authorize a noncanonical raw numeric lexeme that rounds to the old value.
+const rawBound=JSON.stringify(mixed);
+for(const [key,original,raw] of [
+ ['gross_usd_micros','6000','6000.0000000000000000001'],
+ ['positive_adjustments_usd_micros','200','2e2'],
+ ['negative_adjustments_usd_micros','200','200.0000000000000000001']
+]){
+ const altered=rawBound.replace('"'+key+'":'+original,'"'+key+'":'+raw);
+ assert.notEqual(altered,rawBound);
+ assert.equal(await sha(canonical(JSON.parse(altered))),mixedSha);
+ const out=await reconcileBillingV110B5({...mixedArgs,billingJson:altered});
+ assert.equal(out.reason,'BILLING_BINDING_MISMATCH');assert.equal(out.billing_settled,false);
+}
 const stall=new ReadableStream({pull(){return new Promise(()=>{});}}),slow=createBoundGateway(k=>({SUPABASE_URL:url,SUPABASE_SERVICE_ROLE_KEY:'fixture-service',SUPABASE_ANON_KEY:'fixture-anon',AGENT_OWNER_UID:owner,AOS_GEMINI_MODEL:MODEL,AOS_GEMINI_ENABLED:'false'})[k],()=>{throw Error('NO_NETWORK');},{inboundDeadlineMs:10});
 const timeout=await slow(new Request(url,{method:'POST',body:stall,duplex:'half'}));assert.equal(timeout.status,400);
 if(process.argv[2]==='emit-bound')process.stdout.write(JSON.stringify({prepared:p,packet:r,stored:side.evidence,db_sha256:permit.execution_db_sha256,served_model:card.served_model}));

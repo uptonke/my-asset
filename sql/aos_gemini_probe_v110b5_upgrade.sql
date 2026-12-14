@@ -5,6 +5,9 @@ set local createrole_self_grant='';
 lock table public.aos_gemini_probe_v110b in access exclusive mode;
 do $$ begin
  if exists(select 1 from public.aos_gemini_probe_v110b) then raise exception 'AOS upgrade requires empty slot'; end if;
+ -- Usage is not authority to grant usage. Refuse before creating roles or objects.
+ if not pg_catalog.has_schema_privilege(current_user,'public','USAGE WITH GRANT OPTION')
+ then raise exception 'AOS public schema USAGE grant option required' using errcode='42501'; end if;
 end $$;
 alter table public.aos_gemini_probe_v110b add column review_permit_sha256 text not null
  check(review_permit_sha256 ~ '^[0-9a-f]{64}$' and review_permit_sha256<>repeat('0',64));
@@ -215,6 +218,29 @@ do $$ begin
  or has_function_privilege('service_role','public.aos_gemini_claim_v110b(uuid,uuid,text,text)','EXECUTE')
  or has_function_privilege('service_role','public.aos_gemini_finish_v110b(uuid,uuid,jsonb)','EXECUTE')
  then raise exception 'AOS effective privilege mismatch'; end if;
+end $$;
+-- Verify required effective permissions, not merely successful GRANT statements.
+-- Any missing prerequisite aborts the transaction before COMMIT.
+do $$ begin
+ if not pg_catalog.has_schema_privilege('aos_probe_executor_v110b5','public','USAGE')
+ or not pg_catalog.has_schema_privilege('aos_probe_executor_v110b5','aos_probe_private_v110b5','USAGE')
+ or not pg_catalog.has_table_privilege('aos_probe_executor_v110b5','public.aos_gemini_probe_v110b','SELECT')
+ or exists(select 1 from pg_catalog.unnest(array['state','claimed_at','recorded_at','receipt']) as c(col)
+     where not pg_catalog.has_column_privilege('aos_probe_executor_v110b5','public.aos_gemini_probe_v110b',c.col,'UPDATE'))
+ or not pg_catalog.has_table_privilege('aos_probe_executor_v110b5','aos_probe_private_v110b5.execution_boundary','SELECT')
+ or not pg_catalog.has_table_privilege('aos_probe_executor_v110b5','aos_probe_private_v110b5.revoked_permits','SELECT')
+ or not pg_catalog.has_table_privilege('aos_probe_executor_v110b5','aos_probe_private_v110b5.receipt_evidence','INSERT')
+ or not pg_catalog.has_function_privilege('aos_probe_executor_v110b5','public.aos_gemini_finish_v110b(uuid,uuid,jsonb)','EXECUTE')
+ or not pg_catalog.has_schema_privilege('service_role','public','USAGE')
+ or not pg_catalog.has_schema_privilege('service_role','aos_probe_private_v110b5','USAGE')
+ or not pg_catalog.has_table_privilege('service_role','public.aos_gemini_probe_v110b','SELECT')
+ or exists(select 1 from pg_catalog.unnest(array[
+     'public.aos_gemini_claim_v110b5(jsonb)','public.aos_gemini_confirm_v110b5(jsonb)',
+     'public.aos_gemini_finish_v110b5(uuid,uuid,jsonb,jsonb)',
+     'aos_probe_private_v110b5.claim(jsonb)','aos_probe_private_v110b5.confirm(jsonb)',
+     'aos_probe_private_v110b5.finish(uuid,uuid,jsonb,jsonb)']) as f(sig)
+     where not pg_catalog.has_function_privilege('service_role',f.sig,'EXECUTE'))
+ then raise exception 'AOS required effective privilege missing' using errcode='42501'; end if;
 end $$;
 commit;
 notify pgrst,'reload schema';
