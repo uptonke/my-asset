@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "ac17d55258e7fc7e84c1ae2f0380bd9a5d706e78",
+  "baseline": "42ec29066f5d956f3747b7684c9c8e094bacfecf",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -635,7 +635,7 @@
     },
     {
       "id": "AOS-110B3",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Combined pre-send admission, disabled diagnostics and offline cost review candidate; original PR 287 CI passed; no live authorization.",
       "evidence": [
         {
@@ -662,16 +662,54 @@
           "target": "ac17d55258e7fc7e84c1ae2f0380bd9a5d706e78",
           "kind": "pr",
           "id": 287
+        },
+        {
+          "target": "27093c71efbcda3b44661c3fb539c3069d20f8c8",
+          "kind": "run",
+          "id": 49220940170
+        },
+        {
+          "target": "27093c71efbcda3b44661c3fb539c3069d20f8c8",
+          "kind": "run",
+          "id": 49220940166
+        },
+        {
+          "target": "42ec29066f5d956f3747b7684c9c8e094bacfecf",
+          "kind": "pr",
+          "id": 288
         }
       ],
-      "next": "Candidate CI and scoped review, separate disabled deployment/runtime acceptance, verified provider rates/bounds/account and one-shot spend approval. Live NO_GO."
+      "next": "Merged PR 288 CI passed; two independent changed-scope reviews identified live/billing blockers. See b.5 remediation; no live authority."
     },
     {
       "id": "AOS-110B4",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Offline receipt/readback and request-attributed billing evidence reconciliation; no actual billing settlement.",
+      "evidence": [
+        {
+          "target": "27093c71efbcda3b44661c3fb539c3069d20f8c8",
+          "kind": "run",
+          "id": 49220940170
+        },
+        {
+          "target": "27093c71efbcda3b44661c3fb539c3069d20f8c8",
+          "kind": "run",
+          "id": 49220940166
+        },
+        {
+          "target": "42ec29066f5d956f3747b7684c9c8e094bacfecf",
+          "kind": "pr",
+          "id": 288
+        }
+      ],
+      "next": "Merged PR 288 CI passed; two independent changed-scope reviews identified live/billing blockers. See b.5 remediation; no live authority."
+    },
+    {
+      "id": "AOS-110B5",
+      "status": "PENDING",
+      "scope": "Audit remediation candidate: signed permit, bound SQL claim, private executor, receipt sidecar, billing anomaly checks and diagnostic hardening.",
       "evidence": [],
-      "next": "Run candidate CI; real provider receipt and independently attributed invoice/usage required after separately authorized probe. Unknown stays unknown."
+      "next": "Candidate CI and changed-scope review; separately authorize disabled deployment or SQL upgrade. Provider evidence and trust root absent, live/billing NO_GO."
     }
   ],
   "known_issues": [

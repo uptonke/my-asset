@@ -22,3 +22,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0004 — Separate public live-provider probe from financial data](0004-aos-public-provider-probe.md) (proposed)
 
 - [ADR 0005 — Gemini-first isolated planner gateway](0005-aos-gemini-first-gateway.md) (proposed)
+
+- [ADR 0006 — AOS signed one-shot permit and restricted database executor](0006-aos-signed-permit-and-executor.md) (proposed)

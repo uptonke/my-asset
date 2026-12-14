@@ -1,0 +1,9 @@
+# ADR 0006 — AOS signed one-shot permit and restricted database executor
+
+Date: 2026-12-14. Status: Proposed (implementation candidate, not deployment authorization).
+
+Context: independent changed-scope review of 42ec29066f5d956f3747b7684c9c8e094bacfecf identifies incomplete provider/price binding, irreversible claim mismatch and direct service-role writes. See [remediation](../development/AOS_GEMINI_AUDIT_REMEDIATION_V110B5.md).
+
+Decision: default disabled-only entrypoint, separate bound candidate; externally signed permit with source-pinned review public key (unset), dedicated AOS provider secret, full immutable row compare at claim, private restricted executor and atomic private receipt sidecar. Preserve old public synthetic contract/receipt for historical evidence. No signing key or actual rates in repo. Alternatives: retain env-only checks (not independent), pre-claim SELECT alone (race), unrestricted service-role UPDATE (receipt bypass). Added operational complexity of a role/schema and permit lifecycle is justified only for controlled provider admission; if provider exposure cannot be bounded, keep disabled and do not provision.
+
+Constraints: empty slot migration only, no reuse, no automatic provider spend or settlement, no private financial data. Actual managed database role policy, source/SQL readback, trusted reviewer provisioning and exact account/model/billing evidence required. Independent changed-scope review and separate owner authorizations. Rollback before deployment by reverting; after upgrade disable, preserve records and separately review privilege/schema changes. No changes to AGENT.

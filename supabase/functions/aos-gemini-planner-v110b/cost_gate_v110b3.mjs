@@ -7,7 +7,7 @@ const exact=(o,keys)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.k
 const canonical=v=>Array.isArray(v)?'['+v.map(canonical).join(',')+']':v!==null&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}':JSON.stringify(v);
 const boundedInt=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 const time=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString()===s?Date.parse(s):NaN;
-const hash=s=>typeof s==='string'&&SHA.test(s);
+const hash=s=>typeof s==='string'&&SHA.test(s)&&s!=='0'.repeat(64);
 const CARD_KEYS=['version','model','served_model','endpoint','currency','tier','pricing_url','pricing_snapshot_sha256','bounds_evidence_sha256','account_evidence_sha256','observed_at','expires_at','request_sha256','payload_sha256','input_upper','output_upper','input_rate','output_rate','input_covers_schema_and_overhead','output_covers_thinking_and_overhead','all_request_charges_covered','account_limits_reviewed'];
 const off=reason=>({version:VERSION,status:'BLOCKED',reason,reserved_assumed_usd_micros:null,approval_template:null,live_call_allowed:false,billing_settled:false,provider_hard_cap_verified:false});
 export function estimateMicros(input,output,inputRate,outputRate){
@@ -17,7 +17,7 @@ export function estimateMicros(input,output,inputRate,outputRate){
 // Trusted operator supplies an independently reviewed digest, not a value from
 // the untrusted card itself. Hash proves binding, not provider attestation.
 // The evidence hashes reference separately retained, reviewed source material.
-export async function assessCost({model,cardJson,reviewedCardSha256,now,maxMicros}={}){
+export async function assessCost({model,cardJson,reviewedCardSha256,now,maxMicros,prepareRequest=prepare}={}){
  if(!MODELS.includes(model)||!boundedInt(now,0,8640000000000000)||!boundedInt(maxMicros,1,100000)||!hash(reviewedCardSha256))return off('MISSING_REVIEW_OR_BUDGET');
  let c;try{c=strictJSON(cardJson,16384);}catch{return off('RATE_CARD_INVALID');}
  if(!exact(c,CARD_KEYS)||c.version!==VERSION||c.model!==model||typeof c.served_model!=='string'||!ID.test(c.served_model)||
@@ -27,7 +27,7 @@ export async function assessCost({model,cardJson,reviewedCardSha256,now,maxMicro
  if(await sha(canonical(c))!==reviewedCardSha256)return off('RATE_CARD_DIGEST_MISMATCH');
  const observed=time(c.observed_at),expiry=time(c.expires_at);
  if(!Number.isFinite(observed)||!Number.isFinite(expiry)||observed>now||expiry<=now||expiry-observed>86400000)return off('RATE_CARD_STALE_OR_FUTURE');
- const p=await prepare(model);
+ const p=await prepareRequest(model);
  if(c.request_sha256!==p.request_sha256||c.payload_sha256!==p.payload_sha256)return off('REQUEST_BINDING_MISMATCH');
  if(c.input_covers_schema_and_overhead!==true||c.output_covers_thinking_and_overhead!==true||c.all_request_charges_covered!==true||c.account_limits_reviewed!==true)return off('PROVIDER_EXPOSURE_UNVERIFIED');
  let micros;try{micros=estimateMicros(c.input_upper,c.output_upper,c.input_rate,c.output_rate);}catch{return off('COST_BOUNDS');}

@@ -209,9 +209,47 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon,aut
     uncertain["receipt_sha256"]=hashlib.sha256(json.dumps(uncertain,sort_keys=True,separators=(",",":")).encode()).hexdigest()
     require(d.run(d.finish(uncertain),role="service_role")=="t","uncertain receipt")
     require(d.run(d.claim(payload=receipt["payload_sha256"]),role="service_role")=="DENIED","uncertain retry")
-    d.run("DROP TABLE "+TABLE+"; DROP FUNCTION "+CLAIM+"(uuid,uuid,text,text); DROP FUNCTION "+FINISH+"(uuid,uuid,jsonb); DROP FUNCTION public.aos_gemini_transition_guard_v110b1();")
-    require(d.run("SELECT count(*) FROM pg_catalog.pg_tables WHERE schemaname='public';")=="0","cleanup")
     print("AOS_V110B1_DISPOSABLE_POSTGRES_PASS")
+    # B.5 proposed migration, only after all legacy regressions and with an empty disposable slot.
+    d.run("DELETE FROM "+TABLE+";")
+    d.file(Path("sql/aos_gemini_probe_v110b5_upgrade.sql"))
+    require(d.run("SELECT count(*) FROM "+TABLE+";")=="0","b5 migration seeded a slot")
+    d.run(d.insert().replace("reserved_micros)","reserved_micros,review_permit_sha256)").replace(",6144);",",6144,'"+("d"*64)+"');"))
+    expected=json.loads(d.run("SELECT (to_jsonb(t)-array['slot','state','claimed_at','recorded_at','receipt'])::text FROM "+TABLE+" t;"))
+    def bound_claim(x):
+        return "SELECT coalesce(public.aos_gemini_claim_v110b5("+lit(json.dumps(x))+"::jsonb)::text,'DENIED');"
+    def confirm(x):
+        return "SELECT public.aos_gemini_confirm_v110b5("+lit(json.dumps(x))+"::jsonb);"
+    for role in ("anon","authenticated"):
+        d.run(bound_claim(expected),role=role,denied="42501")
+        d.run(confirm(expected),role=role,denied="42501")
+    d.run(d.claim(),role="service_role",denied="42501")
+    d.run(d.finish({}),role="service_role",denied="42501")
+    d.run("UPDATE "+TABLE+" SET state='CLAIMED',claimed_at=clock_timestamp();",role="service_role",denied="42501")
+    d.run("SELECT * FROM aos_probe_private_v110b5.receipt_evidence;",role="service_role",denied="42501")
+    for field,value in (("input_rate",2000000),("expected_served_model","other"),("review_permit_sha256","e"*64),("rate_card_sha256","f"*64),("reserved_micros",1)):
+        bad=deepcopy(expected);bad[field]=value
+        require(d.run(bound_claim(bad),role="service_role")=="DENIED","b5 mismatch "+field)
+        require(d.run("SELECT state FROM "+TABLE+";")=="APPROVED","slot burned")
+    require(d.run("SELECT public.aos_gemini_claim_v110b5(NULL) IS NULL;",role="service_role")=="t","no-op claim")
+    require(d.run("SELECT public.aos_gemini_finish_v110b5(NULL,NULL,NULL,NULL);",role="service_role")=="f","no-op finish")
+    d.race(bound_claim(expected),first="json",second="DENIED",label="bound-claim")
+    require(d.run(confirm(expected),role="service_role")=="t","bound confirm")
+    d.run("INSERT INTO aos_probe_private_v110b5.revoked_permits(permit_sha256) VALUES ("+lit(expected["review_permit_sha256"])+");")
+    require(d.run(confirm(expected),role="service_role")=="f","revocation readback")
+    blocked=deepcopy(receipt)
+    blocked.update(payload_sha256=PAYLOAD,status="PRE_SEND_BLOCKED",network_attempted=False,http_status=None,latency_ms=None,served_model=None,plan_sha256=None,usage={k:None for k in receipt["usage"]})
+    blocked.pop("receipt_sha256")
+    blocked["receipt_sha256"]=hashlib.sha256(json.dumps(blocked,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+    evidence={"version":"AOS_RECEIPT_EVIDENCE_V110B5","receipt_sha256":blocked["receipt_sha256"],"review_permit_sha256":expected["review_permit_sha256"],"project_ref_sha256":"a"*64,"credential_version":"fixture","deployment_source_sha256":"b"*64,"approved_cap_micros":10000,"provider_response_id_sha256":None,"service_tier":None,"tool_prompt_tokens":None,"evidence_sha256":"c"*64}
+    def finish_bound(e):
+        return "SELECT public.aos_gemini_finish_v110b5("+",".join(lit(x) for x in (OWNER,APPROVAL))+","+lit(json.dumps(blocked))+"::jsonb,"+lit(json.dumps(e))+"::jsonb);"
+    require(d.run(finish_bound({**evidence,"review_permit_sha256":"e"*64}),role="service_role")=="f","sidecar mismatch")
+    d.race(finish_bound(evidence),first="t",second="f",label="bound-finish")
+    require(json.loads(d.run("SELECT evidence::text FROM aos_probe_private_v110b5.receipt_evidence;"))==evidence,"sidecar readback")
+    require(d.run("SELECT state FROM "+TABLE+";")=="RECORDED","bound receipt state")
+    print("AOS_V110B5_ATOMIC_BOUND_ROLE_REVOCATION_PASS")
+    # No cleanup needed: CI database container is disposable.
 
 
 if __name__=="__main__":

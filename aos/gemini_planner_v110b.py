@@ -37,7 +37,7 @@ def build_payload(request):
                                 "responseJsonSchema":deepcopy(request["output_schema"])}}
 
 
-def prepare_public(model):
+def prepare_public(model, *, thinking_low=False):
     c,_ = _fixed_context()
     args = {"tool_version":TOOL_VERSION,"anchor_date":c.anchor_date,"decision_at":c.decision_at,
             "source_manifest_sha256":c.expected_sha256,"metric_ids":["PORT_NAV"]}
@@ -53,13 +53,16 @@ def prepare_public(model):
                "messages":[{"role":"system","content":system},{"role":"user","content":user}],
                "output_schema":schema,"tools":[],"max_output_tokens":MAX_OUTPUT_TOKENS}
     payload = build_payload(request)
+    if thinking_low:
+        require(model == "gemini-3.8-flash", "GEMINI_THINKING_MODEL")
+        payload["generationConfig"]["thinkingConfig"] = {"thinkingLevel":"low"}
     wire = json.dumps(payload,sort_keys=True,separators=(",",":"),ensure_ascii=False)
     return {"request":request,"request_sha256":digest(request),"payload_sha256":sha256(wire.encode()).hexdigest(),"wire":wire}
 
 
 def validate_public_receipt(model, packet, *, expected_approval_id, expected_served_model,
                             expected_receipt_sha256, expected_input_upper,
-                            expected_output_upper, expected_reserved_micros):
+                            expected_output_upper, expected_reserved_micros, thinking_low=False):
     """Only completed public plan. Caller independently reads the stored receipt.
 
     Receipt digest equality is integrity, not proof that readback was performed.
@@ -69,7 +72,7 @@ def validate_public_receipt(model, packet, *, expected_approval_id, expected_ser
             and uint(expected_output_upper,32768) and expected_output_upper>=MAX_OUTPUT_TOKENS
             and uint(expected_reserved_micros,100000) and expected_reserved_micros>0,
             "GEMINI_APPROVED_BUDGET")
-    p = prepare_public(model)
+    p = prepare_public(model, thinking_low=thinking_low)
     require(exact(packet,"receipt plan") and type(packet["receipt"]) is dict,"GEMINI_GATEWAY_FIELDS")
     r = deepcopy(packet["receipt"])
     h = r.pop("receipt_sha256",None)

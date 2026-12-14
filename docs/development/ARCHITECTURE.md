@@ -69,3 +69,5 @@ The root [update_stock_meta.py](../../update_stock_meta.py) differs from the scr
 [AOS V110B3 offline cost and disabled runtime diagnostic candidate](AOS_GEMINI_COST_RUNTIME_V110B3.md): canonical rate-card binding and conservative reservation, proposed owner-only no-op RPC acceptance; existing production gateway unchanged, no live authority.
 
 [AOS V110B3–B4 combined candidate](AOS_GEMINI_PRESEND_BILLING_V110B4.md) adds server-side pre/post-claim admission and offline receipt/billing reconciliation; disabled diagnostics retained. No new live authority.
+
+[AOS V110B5 audit remediation candidate](AOS_GEMINI_AUDIT_REMEDIATION_V110B5.md): signed review permit, restricted atomic claim, private evidence sidecar, billing anomaly checks and diagnostic-only default. No live authority.

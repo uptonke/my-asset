@@ -23,3 +23,5 @@ V110B2 independent review received and reconciled to exact target; see [findings
 V110B3 offline cost/runtime candidate: see [contract and evidence limitations](AOS_GEMINI_COST_RUNTIME_V110B3.md). No actual rate selected, no deployment or paid authorization; H-01/M-02 remain open until exact provider evidence and integrated pre-send enforcement are independently reviewed.
 
 V110B3b–B4 implementation consolidated into [one candidate](AOS_GEMINI_PRESEND_BILLING_V110B4.md). CI, scoped review, disabled runtime deployment and acceptance, actual provider evidence, separately approved paid attempt and independent billing settlement remain sequential gates.
+
+V110B5 [audit remediation](AOS_GEMINI_AUDIT_REMEDIATION_V110B5.md) supersedes proposed b3/b4 live entrypoint. Keep actual provider/billing and production acceptance separately blocked.
