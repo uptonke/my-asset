@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "ef5ca28ca39b630588975f78f91a19f48697ebe7",
+  "baseline": "28eabf766723a8fc71a18d18b06528a33b278086",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -408,24 +408,79 @@
     },
     {
       "id": "AOS-040",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Public synthetic financial reference tasks, family split and fail-closed score.",
-      "evidence": [],
-      "next": "Review exact candidate CI; blind and real financial evaluation pending."
+      "evidence": [
+        {
+          "target": "cb25a65c42af02ad14b8a65d6657baef801a3047",
+          "kind": "run",
+          "id": 49192600574
+        },
+        {
+          "target": "cb25a65c42af02ad14b8a65d6657baef801a3047",
+          "kind": "run",
+          "id": 49192601618
+        },
+        {
+          "target": "28eabf766723a8fc71a18d18b06528a33b278086",
+          "kind": "pr",
+          "id": 276
+        }
+      ],
+      "next": "PR 276 merged; public synthetic benchmark and matched evaluation tests passed. Real comparative performance unmeasured."
     },
     {
       "id": "AOS-041",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Matched architecture/model-label slots, paired contrasts and descriptive repeat/family diagnostics.",
-      "evidence": [],
-      "next": "Review exact candidate CI; actual runner/model ablation not measured."
+      "evidence": [
+        {
+          "target": "cb25a65c42af02ad14b8a65d6657baef801a3047",
+          "kind": "run",
+          "id": 49192600574
+        },
+        {
+          "target": "cb25a65c42af02ad14b8a65d6657baef801a3047",
+          "kind": "run",
+          "id": 49192601618
+        },
+        {
+          "target": "28eabf766723a8fc71a18d18b06528a33b278086",
+          "kind": "pr",
+          "id": 276
+        }
+      ],
+      "next": "PR 276 merged; public synthetic benchmark and matched evaluation tests passed. Real comparative performance unmeasured."
     },
     {
       "id": "AOS-042",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "All-slot cost/usage/latency coverage and gated synthetic descriptive Pareto frontier.",
+      "evidence": [
+        {
+          "target": "cb25a65c42af02ad14b8a65d6657baef801a3047",
+          "kind": "run",
+          "id": 49192600574
+        },
+        {
+          "target": "cb25a65c42af02ad14b8a65d6657baef801a3047",
+          "kind": "run",
+          "id": 49192601618
+        },
+        {
+          "target": "28eabf766723a8fc71a18d18b06528a33b278086",
+          "kind": "pr",
+          "id": 276
+        }
+      ],
+      "next": "PR 276 merged; public synthetic benchmark and matched evaluation tests passed. Real comparative performance unmeasured."
+    },
+    {
+      "id": "AOS-050",
+      "status": "PENDING",
+      "scope": "Single synthetic research agent: captured planner, validated DAG, bounded runtime/replan and receipt-bound deterministic report.",
       "evidence": [],
-      "next": "Review exact candidate CI; real billing, independent observations and selection not authorized."
+      "next": "Review exact candidate CI and end-to-end fixture evidence. Separate 1.0 release evaluation; no live source, provider or production authorization."
     }
   ],
   "known_issues": [
