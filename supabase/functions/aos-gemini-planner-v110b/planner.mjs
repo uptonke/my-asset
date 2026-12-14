@@ -5,6 +5,8 @@ const SHA=/^[0-9a-f]{64}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MODEL=/^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/;
 const TOKENS=512,MAX=262144;
+const TIER=Object.freeze({standard:'STANDARD',STANDARD:'STANDARD',flex:'FLEX',FLEX:'FLEX',priority:'PRIORITY',PRIORITY:'PRIORITY',unspecified:'UNSPECIFIED',UNSPECIFIED:'UNSPECIFIED'});
+export const normalizeServiceTier=v=>typeof v==='string'&&Object.hasOwn(TIER,v)?TIER[v]:null;
 const NAV='get_portfolio_snapshot',MISSION='fixture-public-probe';
 const exact=(v,keys)=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const integer=(n,max=2147483647)=>Number.isInteger(n)&&n>=0&&n<=max;
@@ -23,7 +25,7 @@ export async function prepare(model,{thinkingLow=false}={}){
  const schema=obj({version:en('AOS_DYNAMIC_PLAN_V030'),plan_id:en(MISSION),steps:arr(obj({id:{type:'string'},tool:en(NAV),arguments:obj({tool_version:en(args.tool_version),anchor_date:en(args.anchor_date),decision_at:en(args.decision_at),source_manifest_sha256:en(args.source_manifest_sha256),metric_ids:arr(en('PORT_NAV'))}),depends_on:arr({type:'string'})})),completion:en('ALL_STEPS_ALL_METRICS_CANDIDATE')});
  const request={contract:'AOS_PROVIDER_V010',request_id:'fixture-gemini-probe',model:{provider:'gemini',id:model,version:null},messages:[{role:'system',content:system},{role:'user',content:user}],output_schema:schema,tools:[],max_output_tokens:TOKENS};
  const payload={systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:user}]}],generationConfig:{candidateCount:1,maxOutputTokens:TOKENS,responseMimeType:'application/json',responseJsonSchema:schema}};
- if(thinkingLow){assert(model==='gemini-3.8-flash');payload.generationConfig.thinkingConfig={thinkingLevel:'low'};}
+ if(thinkingLow){assert(model==='gemini-3.8-flash');payload.generationConfig.thinkingConfig={thinkingLevel:'LOW'};}
  const wire=canonical(payload);
  return {request,args,wire,payload_sha256:await sha(wire),request_sha256:await sha(canonical(request))};
 }
@@ -106,29 +108,39 @@ export function createPlannerGateway(env,fetcher=fetch,authorizeProbe=async()=>n
    if(user.id!==owner)return err('FORBIDDEN',403);
    let b;try{b=strictJSON(await boundedText(req,2048,options.inboundDeadlineMs??5000),2048);}catch{return err('REQUEST_REJECTED',400);}
    const p=await prepareRequest(model);
-   if(exact(b,['action'])&&b.action==='prepare')return json({version:VERSION,mode:'PUBLIC_SYNTHETIC_ONLY',model,request_sha256:p.request_sha256,payload_sha256:p.payload_sha256,max_output_tokens:TOKENS,enabled:env('AOS_GEMINI_ENABLED')==='true'});
+   if(exact(b,['action'])&&b.action==='prepare')return json({version:VERSION,mode:'PUBLIC_SYNTHETIC_ONLY',model,request_sha256:p.request_sha256,payload_sha256:p.payload_sha256,max_output_tokens:TOKENS,enabled:!bound&&env('AOS_GEMINI_ENABLED')==='true',...(bound?{configured_enabled:env('AOS_GEMINI_ENABLED')==='true',mode_detail:'BOUND_PROBE_CANDIDATE',live_call_allowed:false}:{})});
    if(!exact(b,['action','approval_id','payload_sha256'])||b.action!=='probe'||typeof b.approval_id!=='string'||!UUID.test(b.approval_id)||b.payload_sha256!==p.payload_sha256)return err('REQUEST_REJECTED',400);
    const key=env(keyName);
    if(env('AOS_GEMINI_ENABLED')!=='true'||typeof key!=='string'||key.length<1||key.length>512||!/^[\x21-\x7e]+$/.test(key)||p.wire.includes(key))return err('DISABLED',503);
    // Admission must precede the atomic claim; no caller-controlled card/rates.
    const scope={model,owner,id:b.approval_id,prepared:p};
+   const config=bound?options.configurationSnapshot?.():null;
    const review=await authorizeProbe(scope),admitted=bound?review?.approval:review;
    if(!validApproval(admitted,p,model,owner,b.approval_id)||(bound&&(!review.context||!SHA.test(review.context.review_permit_sha256))))return err('COST_GATE_BLOCKED',503);
-   const expected=bound?{...admitted,review_permit_sha256:review.context.review_permit_sha256}:null;
+   const expected=bound?{...admitted,review_permit_sha256:review.context.review_permit_sha256,execution_db_sha256:review.context.execution_db_sha256}:null;
    const a=bound?await rpc('aos_gemini_claim_v110b5',{p_expected:expected}):
       await rpc('aos_gemini_claim_v110b',{p_owner:owner,p_approval:b.approval_id,p_model:model,p_payload:p.payload_sha256});
    if(!validApproval(a,p,model,owner,b.approval_id))return err('APPROVAL_UNAVAILABLE',409);
    const binding=v=>canonical({...v,expires_at:Date.parse(v.expires_at)});
    if(binding(admitted)!==binding(a))return err('CLAIM_BINDING_BLOCKED',409);
-   const freshReview=await authorizeProbe(scope),fresh=bound?freshReview?.approval:freshReview;
-   let blocked=!validApproval(fresh,p,model,owner,b.approval_id)||binding(fresh)!==binding(a)||
-      (bound&&canonical(freshReview?.context)!==canonical(review.context))||
-      env('AOS_GEMINI_ENABLED')!=='true'||env('AOS_GEMINI_MODEL')!==model||env('AGENT_OWNER_UID')!==owner||env(keyName)!==key;
-   if(bound&&!blocked){
-    // Latest DB revocation check: requests already sent cannot be recalled.
-    blocked=(await rpc('aos_gemini_confirm_v110b5',{p_expected:expected}))!==true;
-    const last=await authorizeProbe(scope);
-    blocked=blocked||canonical(last)!==canonical(review)||env(keyName)!==key||env('AOS_GEMINI_ENABLED')!=='true';
+   let blocked=true;
+   try{
+    const freshReview=await authorizeProbe(scope),fresh=bound?freshReview?.approval:freshReview;
+    blocked=!validApproval(fresh,p,model,owner,b.approval_id)||binding(fresh)!==binding(a)||
+       (bound&&canonical(freshReview?.context)!==canonical(review.context))||
+       env('AOS_GEMINI_ENABLED')!=='true'||env('AOS_GEMINI_MODEL')!==model||env('AGENT_OWNER_UID')!==owner||env(keyName)!==key;
+    if(bound&&!blocked){
+     // Last async authorization operation: database confirmation. An
+     // already dispatched request cannot be recalled by revocation.
+     blocked=(await rpc('aos_gemini_confirm_v110b5',{p_expected:expected}))!==true;
+     blocked=blocked||!config||canonical(options.configurationSnapshot?.())!==canonical(config)||
+      env('SUPABASE_URL')!==url||env(keyName)!==key||env('AOS_GEMINI_ENABLED')!=='true';
+    }
+   }catch{
+    if(!bound)throw Error('CLAIM_RECHECK_FAILED');
+    // Exact claim returned and no dispatch occurred. Try one terminal
+    // receipt write; on failure preserve CLAIMED, never reset/retry.
+    blocked=true;
    }
    if(blocked&&!bound)return err('CLAIM_BINDING_BLOCKED',409);
    // Claim committed by DB before network, no retries/release on uncertainty.
@@ -147,7 +159,7 @@ export function createPlannerGateway(env,fetcher=fetch,authorizeProbe=async()=>n
       if(bound){
        const u=body?.usageMetadata??{},tier=u.serviceTier??null,id=body?.responseId;
        provider={provider_response_id_sha256:typeof id==='string'&&id.length>0&&id.length<=512?await sha(id):null,
-        service_tier:typeof tier==='string'&&/^[A-Z][A-Z0-9_]{0,31}$/.test(tier)?tier:null,
+        service_tier:normalizeServiceTier(tier),
         tool_prompt_tokens:integer(u.toolUsePromptTokenCount)?u.toolUsePromptTokenCount:null};
       }
       r={...observe(body,p,a)};
@@ -164,7 +176,7 @@ export function createPlannerGateway(env,fetcher=fetch,authorizeProbe=async()=>n
    const receipt={version:VERSION,mode:'PUBLIC_SYNTHETIC_ONLY',approval_id:b.approval_id,model,request_sha256:p.request_sha256,payload_sha256:p.payload_sha256,...safe,network_attempted:attempted,http_status:http,latency_ms:latency,reserved_assumed_usd_micros:a.reserved_micros,actual_billed_usd_micros:null,billing_settled:false,source_verified:false,execution_permission:false,ledger_write_permission:false,model_promotion_enabled:false};
    receipt.receipt_sha256=await sha(canonical(receipt));
    // Never persist raw provider body or plan. Return plan only after durable receipt.
-   const evidence=bound?{version:'AOS_RECEIPT_EVIDENCE_V110B5',receipt_sha256:receipt.receipt_sha256,...review.context,...provider}:null;
+   const evidence=bound?{version:'AOS_RECEIPT_EVIDENCE_V110B51',receipt_sha256:receipt.receipt_sha256,...review.context,...provider}:null;
    if(bound)evidence.evidence_sha256=await sha(canonical(evidence));
    const recorded=bound?await rpc('aos_gemini_finish_v110b5',{p_owner:owner,p_approval:b.approval_id,p_receipt:receipt,p_evidence:evidence}):
       await rpc('aos_gemini_finish_v110b',{p_owner:owner,p_approval:b.approval_id,p_receipt:receipt});

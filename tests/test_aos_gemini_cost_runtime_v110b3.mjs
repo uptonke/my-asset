@@ -39,6 +39,7 @@ const fixture=({enabled='false',user=owner,slot=[],claim=null,finish=false,restS
 };
 let f=fixture(),r=await f.invoke();assert.equal(r.status,200);assert.deepEqual(await r.json(),{version:'AOS_RUNTIME_ACCEPTANCE_V110B3',owner_authenticated:true,enabled:false,service_table_read:true,claim_rpc_no_match:true,finish_rpc_no_match:true,empty_slot:true,provider_call_allowed:false});assert.equal(f.calls.length,5);
 f=fixture();r=await f.invoke({action:'prepare'});assert.equal(r.status,200);assert.equal((await r.json()).payload_sha256,p.payload_sha256);assert.equal(f.calls.length,1);
+f=fixture({enabled:'true'});r=await f.invoke({action:'prepare'});const prepared=await r.json();assert.equal(prepared.enabled,false);assert.equal(prepared.configured_enabled,true);assert.equal(prepared.mode_detail,'DIAGNOSTIC_ONLY');assert.equal(prepared.live_call_allowed,false);
 f=fixture();r=await f.invoke({action:'probe',approval_id:owner,payload_sha256:p.payload_sha256});assert.equal(r.status,503);assert.equal((await r.json()).code,'DISABLED');assert.equal(f.calls.length,1);
 for(const [opts,status,count] of [[{enabled:'true'},503,1],[{enabled:''},503,1],[{user:'other-user'},403,1],[{slot:[{slot:true}]},409,2],[{claim:{}},503,3],[{finish:true},503,4],[{restStatus:403},503,2]]){
  f=fixture(opts);r=await f.invoke();assert.equal(r.status,status);assert.equal(f.calls.length,count);

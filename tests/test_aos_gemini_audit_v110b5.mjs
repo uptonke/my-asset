@@ -8,27 +8,27 @@ import {reconcileBillingV110B5} from '../supabase/functions/aos-gemini-planner-v
 import {VERSION as BILL} from '../supabase/functions/aos-gemini-planner-v110b/billing_review_v110b4.mjs';
 const owner='00000000-0000-4000-8000-000000000001',id='00000000-0000-4000-8000-000000000002',url='https://fixture.supabase.co',apiKey='fixture-dedicated-audio-key';
 const p=await prepareV110B5(MODEL),old=await prepare(MODEL);
-assert.equal(JSON.parse(p.wire).generationConfig.thinkingConfig.thinkingLevel,'low');assert.notEqual(p.payload_sha256,old.payload_sha256);
+assert.equal(JSON.parse(p.wire).generationConfig.thinkingConfig.thinkingLevel,'LOW');assert.notEqual(p.payload_sha256,old.payload_sha256);
 const pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']),reviewJwk=await crypto.subtle.exportKey('jwk',pair.publicKey);
 const sign=async t=>[...new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},pair.privateKey,new TextEncoder().encode(canonical(t))))].map(v=>v.toString(16).padStart(2,'0')).join('');
 const now=Date.now(),iso=x=>new Date(x).toISOString();
 const card={version:COST,model:MODEL,served_model:'fixture-served',endpoint:'https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',currency:'USD',tier:'STANDARD_PAID',pricing_url:'https://ai.google.dev/gemini-api/docs/pricing',pricing_snapshot_sha256:'a'.repeat(64),bounds_evidence_sha256:'b'.repeat(64),account_evidence_sha256:'c'.repeat(64),observed_at:iso(now-2000),expires_at:iso(now+600000),request_sha256:p.request_sha256,payload_sha256:p.payload_sha256,input_upper:4096,output_upper:1024,input_rate:1000000,output_rate:2000000,input_covers_schema_and_overhead:true,output_covers_thinking_and_overhead:true,all_request_charges_covered:true,account_limits_reviewed:true};
-const permit={version:VERSION,approval_id:id,owner_id:owner,model:MODEL,served_model:card.served_model,tier:'STANDARD_PAID',rate_card_sha256:await sha(canonical(card)),request_sha256:p.request_sha256,payload_sha256:p.payload_sha256,project_ref_sha256:'d'.repeat(64),credential_version:'fixture-v1',key_sha256:await sha(apiKey),deployment_source_sha256:'e'.repeat(64),price_effective_from:iso(now-3600000),price_effective_until:iso(now+3600000),valid_until:card.expires_at,max_cost_micros:10000};
+const permit={version:VERSION,approval_id:id,owner_id:owner,model:MODEL,served_model:card.served_model,tier:'STANDARD_PAID',rate_card_sha256:await sha(canonical(card)),request_sha256:p.request_sha256,payload_sha256:p.payload_sha256,project_ref_sha256:'d'.repeat(64),execution_db_sha256:await sha(url),credential_version:'fixture-v1',key_sha256:await sha(apiKey),deployment_source_sha256:'e'.repeat(64),price_effective_from:iso(now-3600000),price_effective_until:iso(now+3600000),valid_until:card.expires_at,max_cost_micros:10000};
 const sig=await sign(permit),verify=async(t=permit,c=card,s=sig)=>verifyReviewPermit({permitJson:JSON.stringify(t),signatureHex:s,reviewJwk,cardJson:JSON.stringify(c),now,prepared:p});
 const admitted=await verify();assert.ok(admitted);assert.equal(admitted.approval.reserved_micros,6144);
 for(const t of [{...permit,price_effective_until:iso(now+1)},{...permit,project_ref_sha256:'0'.repeat(64)},{...permit,valid_until:iso(now-1)}])assert.equal(await verify(t,card,await sign(t)),null);
 assert.equal(await verify({...permit,max_cost_micros:9000}),null);
 const zero={...card,account_evidence_sha256:'0'.repeat(64)};assert.equal((await assessCost({model:MODEL,cardJson:JSON.stringify(zero),reviewedCardSha256:await sha(canonical(zero)),now,maxMicros:10000,prepareRequest:prepareV110B5})).reason,'RATE_CARD_INVALID');
-const expected={...admitted.approval,review_permit_sha256:admitted.context.review_permit_sha256};
+const expected={...admitted.approval,review_permit_sha256:admitted.context.review_permit_sha256,execution_db_sha256:permit.execution_db_sha256};
 const plan={version:'AOS_DYNAMIC_PLAN_V030',plan_id:'fixture-public-probe',steps:[{id:'nav',tool:'get_portfolio_snapshot',arguments:p.args,depends_on:[]}],completion:'ALL_STEPS_ALL_METRICS_CANDIDATE'};
-function fixture({enabled='true',key=apiKey,mismatch=false,revoke=false,withTrust=true,tool=0,tier='STANDARD'}={}){
- const env={SUPABASE_URL:url,SUPABASE_ANON_KEY:'fixture-anon',SUPABASE_SERVICE_ROLE_KEY:'fixture-service',AGENT_OWNER_UID:owner,AOS_GEMINI_MODEL:MODEL,AOS_GEMINI_ENABLED:enabled,AOS_GEMINI_APPROVED_PROBE_ID:id,AOS_GEMINI_APPROVED_OWNER_UID:owner,AOS_GEMINI_MAX_COST_MICROS:'10000',AOS_GEMINI_RATE_CARD_JSON:JSON.stringify(card),AOS_GEMINI_REVIEWED_RATE_CARD_SHA256:permit.rate_card_sha256,AOS_GEMINI_REVIEW_PERMIT_JSON:JSON.stringify(permit),AOS_GEMINI_REVIEW_SIGNATURE_HEX:sig,AOS_GEMINI_PROJECT_REF_SHA256:permit.project_ref_sha256,AOS_GEMINI_CREDENTIAL_VERSION:permit.credential_version,AOS_GEMINI_DEPLOYMENT_SOURCE_SHA256:permit.deployment_source_sha256,AOS_GEMINI_API_KEY:key};
+function fixture({enabled='true',key=apiKey,mismatch=false,revoke=false,withTrust=true,tool=0,tier='standard',confirmError=false,dbUrl=url}={}){
+ const env={SUPABASE_URL:dbUrl,SUPABASE_ANON_KEY:'fixture-anon',SUPABASE_SERVICE_ROLE_KEY:'fixture-service',AGENT_OWNER_UID:owner,AOS_GEMINI_MODEL:MODEL,AOS_GEMINI_ENABLED:enabled,AOS_GEMINI_APPROVED_PROBE_ID:id,AOS_GEMINI_APPROVED_OWNER_UID:owner,AOS_GEMINI_MAX_COST_MICROS:'10000',AOS_GEMINI_RATE_CARD_JSON:JSON.stringify(card),AOS_GEMINI_REVIEWED_RATE_CARD_SHA256:permit.rate_card_sha256,AOS_GEMINI_REVIEW_PERMIT_JSON:JSON.stringify(permit),AOS_GEMINI_REVIEW_SIGNATURE_HEX:sig,AOS_GEMINI_PROJECT_REF_SHA256:permit.project_ref_sha256,AOS_GEMINI_CREDENTIAL_VERSION:permit.credential_version,AOS_GEMINI_DEPLOYMENT_SOURCE_SHA256:permit.deployment_source_sha256,AOS_GEMINI_API_KEY:key};
  const calls=[];let state='APPROVED',stored=null,claimedAt=null,recordedAt=null;
  const fetcher=async(u,o)=>{
   calls.push(u);assert.equal(o.redirect,'error');
-  if(u===url+'/auth/v1/user')return Response.json({id:owner});
+  if(u===dbUrl+'/auth/v1/user')return Response.json({id:owner});
   if(u.endsWith('/aos_gemini_claim_v110b5')){const x=JSON.parse(o.body).p_expected;if(x===null)return Response.json(null);assert.deepEqual(x,expected);if(mismatch||state!=='APPROVED')return Response.json(null);state='CLAIMED';claimedAt=new Date().toISOString();return Response.json(admitted.approval);}
-  if(u.endsWith('/aos_gemini_confirm_v110b5'))return Response.json(!revoke&&state==='CLAIMED');
+  if(u.endsWith('/aos_gemini_confirm_v110b5'))return confirmError?Response.json({error:'fixture'},{status:503}):Response.json(!revoke&&state==='CLAIMED');
   if(u.endsWith('/aos_gemini_finish_v110b5')){const x=JSON.parse(o.body);if(x.p_receipt===null)return Response.json(false);assert.equal(state,'CLAIMED');state='RECORDED';stored=x;recordedAt=new Date().toISOString();return Response.json(true);}
   if(u===url+'/rest/v1/aos_gemini_probe_v110b?select=slot&limit=1')return Response.json([]);
   if(u==='https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent'){assert.equal(state,'CLAIMED');assert.equal(o.headers['x-goog-api-key'],apiKey);assert.equal(o.body,p.wire);return Response.json({responseId:'fixture-response',modelVersion:card.served_model,candidates:[{finishReason:'STOP',content:{role:'model',parts:[{text:JSON.stringify(plan)}]}}],usageMetadata:{promptTokenCount:100,candidatesTokenCount:50,thoughtsTokenCount:10,totalTokenCount:160,toolUsePromptTokenCount:tool,serviceTier:tier}});}
@@ -39,11 +39,12 @@ function fixture({enabled='true',key=apiKey,mismatch=false,revoke=false,withTrus
  const invoke=(body={action:'probe',approval_id:id,payload_sha256:p.payload_sha256})=>handler(new Request(url,{method:'POST',headers:{authorization:'Bearer fixture-owner'},body:JSON.stringify(body)}));
  return {invoke,calls,state:()=>state,stored:()=>stored,times:()=>({claimed_at:claimedAt,recorded_at:recordedAt}),providerCalls:()=>calls.filter(x=>x.includes('googleapis.com'))};
 }
-for(const o of [{withTrust:false},{key:'fixture-wrong-key'}]){const f=fixture(o);assert.equal((await f.invoke()).status,503);assert.equal(f.state(),'APPROVED');assert.equal(f.calls.length,1);}
+for(const o of [{withTrust:false},{key:'fixture-wrong-key'},{dbUrl:'https://other-fixture.supabase.co'}]){const f=fixture(o);assert.equal((await f.invoke()).status,503);assert.equal(f.state(),'APPROVED');assert.equal(f.calls.length,1);}
 let f=fixture({mismatch:true});assert.equal((await f.invoke()).status,409);assert.equal(f.state(),'APPROVED');assert.equal(f.providerCalls().length,0);
-f=fixture({revoke:true});assert.equal((await f.invoke()).status,409);assert.equal(f.state(),'RECORDED');assert.equal(f.stored().p_receipt.status,'PRE_SEND_BLOCKED');assert.equal(f.providerCalls().length,0);
+for(const opts of [{revoke:true},{confirmError:true}]){f=fixture(opts);assert.equal((await f.invoke()).status,409);assert.equal(f.state(),'RECORDED');assert.equal(f.stored().p_receipt.status,'PRE_SEND_BLOCKED');assert.equal(f.providerCalls().length,0);}
 f=fixture({enabled:'false'});assert.equal((await f.invoke({action:'runtime_acceptance'})).status,200);assert.equal(f.providerCalls().length,0);assert.equal(f.calls.length,5);
-f=fixture({tier:'PRIORITY'});let r=await (await f.invoke()).json();assert.equal(r.receipt.status,'ACCOUNTING_UNKNOWN');assert.equal(r.plan,null);
+for(const opts of [{tier:'priority'},{tier:'flex'},{tier:'unspecified'},{tier:null},{tool:null}]){f=fixture(opts);const out=await (await f.invoke()).json();assert.equal(out.receipt.status,'ACCOUNTING_UNKNOWN');assert.equal(out.plan,null);}
+let r;
 f=fixture();r=await (await f.invoke()).json();assert.equal(r.receipt.status,'PUBLIC_PLAN_VALIDATED');assert.equal(r.evidence.provider_response_id_sha256,await sha('fixture-response'));assert.equal(r.evidence.service_tier,'STANDARD');assert.equal(f.providerCalls().length,1);assert.equal((await f.invoke()).status,409);assert.equal(f.providerCalls().length,1);
 const times=f.times(),row={...expected,state:'RECORDED',...times,receipt:r.receipt},side={approval_id:id,recorded_at:times.recorded_at,evidence:r.evidence},later=now+3*86400000;
 const args={rowJson:JSON.stringify(row),sidecarJson:JSON.stringify(side),packetJson:JSON.stringify(r),expectedEvidenceSha256:r.evidence.evidence_sha256,permitJson:JSON.stringify(permit),signatureHex:sig,cardJson:JSON.stringify(card),now:later,reviewJwk};
@@ -55,4 +56,5 @@ assert.equal((await reconcileBillingV110B5({...args,billingJson:JSON.stringify(b
 assert.equal((await reconcileBillingV110B5({...args,billingJson:JSON.stringify(b),reviewedBillingSha256:billingSha,attributionJson:JSON.stringify(attribution),reviewedAttributionSha256:await sha(canonical(attribution))})).status,'BILLING_EXCEEDS_USAGE_CEILING');
 const stall=new ReadableStream({pull(){return new Promise(()=>{});}}),slow=createBoundGateway(k=>({SUPABASE_URL:url,SUPABASE_SERVICE_ROLE_KEY:'fixture-service',SUPABASE_ANON_KEY:'fixture-anon',AGENT_OWNER_UID:owner,AOS_GEMINI_MODEL:MODEL,AOS_GEMINI_ENABLED:'false'})[k],()=>{throw Error('NO_NETWORK');},{inboundDeadlineMs:10});
 const timeout=await slow(new Request(url,{method:'POST',body:stall,duplex:'half'}));assert.equal(timeout.status,400);
-console.log('AOS_V110B5_AUDIT_REGRESSIONS_PASS');
+if(process.argv[2]==='emit-bound')process.stdout.write(JSON.stringify({prepared:p,packet:r,stored:side.evidence,db_sha256:permit.execution_db_sha256,served_model:card.served_model}));
+else console.log('AOS_V110B5_AUDIT_REGRESSIONS_PASS');
