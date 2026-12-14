@@ -47,3 +47,5 @@ The root [update_stock_meta.py](../../update_stock_meta.py) differs from the scr
 [AOS 0.2.2–0.3.1 safe calling and plan admission](AOS_SAFE_PLANNING_V031.md) adds fixed synthetic dispatch, restricted DAG plans and offline budget validation; no DAG execution or live permissions.
 
 [AOS 0.3.2–0.3.4 synthetic workflow runtime](AOS_RUNTIME_V034.md) adds bounded local DAG replay, disposable SQLite checkpoints and controlled alternative plans; no live authority.
+
+[AOS 0.4.0–0.4.2 financial benchmark](AOS_FINANCIAL_BENCHMARK_V042.md) defines public synthetic reference tasks, matched scoring and cost coverage; no real architecture ranking.

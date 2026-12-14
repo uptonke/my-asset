@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "10dfbf9b0c2577c83552952a7bf7dc9aabb01cf3",
+  "baseline": "ef5ca28ca39b630588975f78f91a19f48697ebe7",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -339,24 +339,93 @@
     },
     {
       "id": "AOS-032",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Bounded synthetic DAG waves, dependency failure, cancellation and typed results.",
-      "evidence": [],
-      "next": "Review exact candidate CI; no live executor or OS sandbox."
+      "evidence": [
+        {
+          "target": "5c97f0594d179e504b29d0b6c4813911b33e60b7",
+          "kind": "run",
+          "id": 49190986495
+        },
+        {
+          "target": "5c97f0594d179e504b29d0b6c4813911b33e60b7",
+          "kind": "run",
+          "id": 49190986369
+        },
+        {
+          "target": "ef5ca28ca39b630588975f78f91a19f48697ebe7",
+          "kind": "pr",
+          "id": 275
+        }
+      ],
+      "next": "PR 275 merged; synthetic DAG runtime, SQLite checkpoint and bounded replan tests passed. Production persistence unverified."
     },
     {
       "id": "AOS-033",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Disposable local SQLite atomic claims, checkpoints, resume and bounded synthetic history.",
-      "evidence": [],
-      "next": "Review exact candidate CI; production storage and owner isolation require separate approval."
+      "evidence": [
+        {
+          "target": "5c97f0594d179e504b29d0b6c4813911b33e60b7",
+          "kind": "run",
+          "id": 49190986495
+        },
+        {
+          "target": "5c97f0594d179e504b29d0b6c4813911b33e60b7",
+          "kind": "run",
+          "id": 49190986369
+        },
+        {
+          "target": "ef5ca28ca39b630588975f78f91a19f48697ebe7",
+          "kind": "pr",
+          "id": 275
+        }
+      ],
+      "next": "PR 275 merged; synthetic DAG runtime, SQLite checkpoint and bounded replan tests passed. Production persistence unverified."
     },
     {
       "id": "AOS-034",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Caller-supplied bounded revisions, exact successful cache reuse and cumulative resource checks.",
+      "evidence": [
+        {
+          "target": "5c97f0594d179e504b29d0b6c4813911b33e60b7",
+          "kind": "run",
+          "id": 49190986495
+        },
+        {
+          "target": "5c97f0594d179e504b29d0b6c4813911b33e60b7",
+          "kind": "run",
+          "id": 49190986369
+        },
+        {
+          "target": "ef5ca28ca39b630588975f78f91a19f48697ebe7",
+          "kind": "pr",
+          "id": 275
+        }
+      ],
+      "next": "PR 275 merged; synthetic DAG runtime, SQLite checkpoint and bounded replan tests passed. Production persistence unverified."
+    },
+    {
+      "id": "AOS-040",
+      "status": "PENDING",
+      "scope": "Public synthetic financial reference tasks, family split and fail-closed score.",
       "evidence": [],
-      "next": "Review exact candidate CI; no automatic model replan or real financial evidence."
+      "next": "Review exact candidate CI; blind and real financial evaluation pending."
+    },
+    {
+      "id": "AOS-041",
+      "status": "PENDING",
+      "scope": "Matched architecture/model-label slots, paired contrasts and descriptive repeat/family diagnostics.",
+      "evidence": [],
+      "next": "Review exact candidate CI; actual runner/model ablation not measured."
+    },
+    {
+      "id": "AOS-042",
+      "status": "PENDING",
+      "scope": "All-slot cost/usage/latency coverage and gated synthetic descriptive Pareto frontier.",
+      "evidence": [],
+      "next": "Review exact candidate CI; real billing, independent observations and selection not authorized."
     }
   ],
   "known_issues": [
