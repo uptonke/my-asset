@@ -12,3 +12,5 @@ Install canonical SQL without seeded approval; RLS and actual role denial under 
 
 ## Model management and next stages
 AOS_GEMINI_MODEL is server configuration, not a credential. Existing allowed model change generally need not change key or code, but exact model approval, rate/version and compatibility required; consumed approval cannot be reset/reused. Propose owner-only model management in V140 with reviewed allowlist, budget, audit history, server-side key, no automatic fallback. 1.1.0b.2 requires independent review, real DB acceptance and separate production SQL/Edge deploy approval (disabled); 1.1.0b.3 exact provider pricing/account and separately approved single public request; 1.1.0b.4 receipt and actual billing readback. No 1.2 private data admission until accepted. No change to V100 release or AGENT/ECON. Revert before deployment; after deployment disable AOS and preserve receipt, no destructive live rollback.
+
+Post-merge evidence and next acceptance: [V110B2](AOS_GEMINI_DEPLOYMENT_V110B2.md). The original PostgreSQL 16 CI passed; no production deployment.
