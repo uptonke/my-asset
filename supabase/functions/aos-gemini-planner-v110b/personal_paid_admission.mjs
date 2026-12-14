@@ -27,6 +27,9 @@ export async function verifyPersonalPermit({permitJson,signatureHex,cardJson,pin
   const encoded=canonical(t),key=await crypto.subtle.importKey('jwk',pins.reviewJwk,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
   if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,Uint8Array.from(signatureHex.match(/../g),x=>parseInt(x,16)),new TextEncoder().encode(encoded)))return null;
   const c=await assessPersonalCost({model:t.model,cardJson,reviewedCardSha256:t.rate_card_sha256,now,maxMicros:t.max_cost_micros});
+  const evidence=strictIntegerEnvelope(cardJson);
+  // Full signed validity must lie within already observed price evidence.
+  if(!(start>=instant(evidence.observed_at)&&start>=instant(evidence.price_effective_from)&&end<=instant(evidence.price_effective_until)))return null;
   if(c.status!=='ESTIMATE_REVIEW_CANDIDATE_ONLY'||c.approval_template.expected_served_model!==t.served_model||c.approval_template.expires_at!==t.valid_until||prepared?.request_sha256!==t.request_sha256||prepared?.payload_sha256!==t.payload_sha256||c.approval_template.payload_sha256!==t.payload_sha256)return null;
   // Existing SQL exact context remains unchanged. The signed digest binds
   // the entire new version, risk, budget and registry fields to that record.

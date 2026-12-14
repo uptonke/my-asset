@@ -6,9 +6,9 @@ import {assessPersonalCost,COST_VERSION,PROFILE} from '../supabase/functions/aos
 import {verifyPersonalPermit,PERMIT_VERSION,riskDigest,registryIdentity,reviewFingerprint} from '../supabase/functions/aos-gemini-planner-v110b/personal_paid_admission.mjs';
 import {createPersonalPaidGateway} from '../supabase/functions/aos-gemini-planner-v110b/personal_paid_gateway.mjs';
 import {canonical as wire,signMessage,verifyMessage} from '../supabase/functions/aos-gemini-planner-v110b/registry_protocol.mjs';
-import {assessCost} from '../supabase/functions/aos-gemini-planner-v110b/cost_gate_v110b3.mjs';
+import {assessCost,strictIntegerEnvelope} from '../supabase/functions/aos-gemini-planner-v110b/cost_gate_v110b3.mjs';
 import {reconcilePersonalPaidReadback,reconcileBillingV110B5} from '../supabase/functions/aos-gemini-planner-v110b/billing_review_v110b5.mjs';
-import {VERSION as BILL} from '../supabase/functions/aos-gemini-planner-v110b/billing_review_v110b4.mjs';
+import {VERSION as BILL,reconcilePersonalEstimatedBilling} from '../supabase/functions/aos-gemini-planner-v110b/billing_review_v110b4.mjs';
 const owner='00000000-0000-4000-8000-000000000001',id='00000000-0000-4000-8000-000000000002',url='https://fixture.supabase.co',key='fixture-provider-key',secret='c'.repeat(64);
 const gen='a'.repeat(64),endpoint='https://fixture-registry.fixture.workers.dev/v1/consume',provider='https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent';
 const p=await prepareV110B5(MODEL),now=Date.now(),iso=n=>new Date(n).toISOString();
@@ -31,27 +31,36 @@ for(const patch of [{provider_hard_cap_verified:true},{all_request_charges_cover
 assert.equal(await verify({...permit,max_cost_micros:9000}),null);
 assert.equal(await verify(permit,card,sig,{...pins,reviewJwk:await crypto.subtle.exportKey('jwk',pair.privateKey)}),null);
 assert.equal(await verifyPersonalPermit({permitJson:JSON.stringify(permit).replace('"max_cost_micros":10000','"max_cost_micros":1e4'),signatureHex:sig,cardJson:JSON.stringify(card),pins,now,prepared:p}),null);
+// Synthetic price transition and exact 15-minute boundaries.
+const transition=Date.parse('2027-01-01T00:00:00.000Z');
+for(const [offset,observedOffset,issuedOffset,expiryOffset,expectedOK] of [[-1,-900001,-900000,0,true],[-1,-900001,-900000,1,false],[0,0,-1,899999,false],[0,0,0,900000,true],[1,0,0,900000,true],[1,1,0,900000,false],[1,0,0,900001,false]]){
+ const newPrice=offset>=0;
+ const c={...card,observed_at:iso(transition+observedOffset),expires_at:iso(transition+expiryOffset),price_effective_from:iso(newPrice?transition:transition-86400000),price_effective_until:iso(newPrice?transition+86400000:transition)};
+ const t={...permit,rate_card_sha256:await sha(canonical(c)),issued_at:iso(transition+issuedOffset),valid_until:c.expires_at};
+ const checked=await verifyPersonalPermit({permitJson:JSON.stringify(t),signatureHex:await sign(t),cardJson:JSON.stringify(c),pins,now:transition+offset,prepared:p});
+ assert.equal(!!checked,expectedOK);
+}
 const plan={version:'AOS_DYNAMIC_PLAN_V030',plan_id:'fixture-public-probe',steps:[{id:'nav',tool:'get_portfolio_snapshot',arguments:p.args,depends_on:[]}],completion:'ALL_STEPS_ALL_METRICS_CANDIDATE'};
 const expected={...v.approval,review_permit_sha256:v.context.review_permit_sha256,execution_db_sha256:v.context.execution_db_sha256};
 function authority(){return {used:false,calls:0};}
-function fixture({a=authority(),pin=pins,overrides={},nonowner=false,loss=false,confirm=false,finish=false,drift=false,revoked=false,usageExcess=false,invalidEcho=false}={}){
+function fixture({a=authority(),pin=pins,overrides={},nonowner=false,loss=false,confirm=false,finish=false,drift=false,revoked=false,usageExcess=false,invalidEcho=false,authDrift=false,confirmDrift=false,revokeAfterBurn=false,quarantineAfterBurn=false,missingTier=false,missingTool=false,missingResponse=false,providerTier='standard'}={}){
  const env={SUPABASE_URL:url,SUPABASE_ANON_KEY:'fixture-anon',SUPABASE_SERVICE_ROLE_KEY:'fixture-service',AGENT_OWNER_UID:owner,AOS_GEMINI_MODEL:MODEL,AOS_GEMINI_ENABLED:'true',AOS_GEMINI_PROFILE:PROFILE,AOS_GEMINI_PILOT_APPROVAL_STATE:'FIRST_PILOT_APPROVED',AOS_GEMINI_APPROVED_PROBE_ID:id,AOS_GEMINI_APPROVED_OWNER_UID:owner,AOS_GEMINI_MAX_COST_MICROS:'10000',AOS_GEMINI_RATE_CARD_JSON:JSON.stringify(card),AOS_GEMINI_REVIEWED_RATE_CARD_SHA256:permit.rate_card_sha256,AOS_GEMINI_REVIEW_PERMIT_JSON:JSON.stringify(permit),AOS_GEMINI_REVIEW_SIGNATURE_HEX:sig,AOS_GEMINI_PROJECT_REF_SHA256:permit.project_ref_sha256,AOS_GEMINI_CREDENTIAL_VERSION:permit.credential_version,AOS_GEMINI_DEPLOYMENT_SOURCE_SHA256:permit.deployment_source_sha256,AOS_GEMINI_API_KEY:key,AOS_REGISTRY_CONSUMER_KEY:secret,AOS_REGISTRY_CREDENTIAL_VERSION:permit.registry_credential_version,...overrides};
- let state='APPROVED',stored=null,pc=0,claims=0;const calls=[];
+ let state='APPROVED',stored=null,pc=0,claims=0,sqlRevoked=false,registryQuarantined=false;const calls=[];
  const fetcher=async(u,o)=>{
   calls.push(u);assert.equal(o.redirect,'error');
-  if(u===url+'/auth/v1/user')return Response.json({id:nonowner?id:owner});
+  if(u===url+'/auth/v1/user'){if(authDrift)env.SUPABASE_SERVICE_ROLE_KEY='fixture-rotated-service';return Response.json({id:nonowner?id:owner});}
   if(u.endsWith('/aos_gemini_claim_v110b5')){claims++;assert.deepEqual(JSON.parse(o.body).p_expected,expected);if(state!=='APPROVED')return Response.json(null);state='CLAIMED';return Response.json(v.approval);}
   if(u===endpoint){
    a.calls++;const q=JSON.parse(o.body);assert.equal(await verifyMessage(secret,'REQUEST','/v1/consume',o.body,o.headers['x-aos-signature']),true);
    assert.equal(q.approval_id,id);assert.equal(q.permit_sha256,v.context.review_permit_sha256);assert.equal(q.payload_sha256,p.payload_sha256);assert.equal(q.execution_db_sha256,permit.execution_db_sha256);assert.equal(q.generation_sha256,gen);assert.equal(q.expires_at,card.expires_at);
    if(a.used||revoked)return Response.json({code:'BLOCKED'},{status:409});
-   a.used=true;if(loss)throw Error('synthetic lost acknowledgement');if(drift)env.AOS_REGISTRY_CONSUMER_KEY='d'.repeat(64);
+   a.used=true;if(revokeAfterBurn)sqlRevoked=true;if(quarantineAfterBurn)registryQuarantined=true;if(loss)throw Error('synthetic lost acknowledgement');if(drift)env.AOS_REGISTRY_CONSUMER_KEY='d'.repeat(64);
    const raw=wire({...q,nonce:invalidEcho?id:q.nonce,status:'CONSUMED'});
    return new Response(raw,{headers:{'content-type':'application/json','x-aos-signature':await signMessage(secret,'RESPONSE','/v1/consume',raw)}});
   }
-  if(u.endsWith('/aos_gemini_confirm_v110b5'))return Response.json(!confirm);
+  if(u.endsWith('/aos_gemini_confirm_v110b5')){assert.equal(a.used,true);if(confirmDrift)env.AOS_GEMINI_ENABLED='false';return Response.json(!confirm&&!sqlRevoked);}
   if(u.endsWith('/aos_gemini_finish_v110b5')){if(finish)return Response.json(false);stored=JSON.parse(o.body);state='RECORDED';return Response.json(true);}
-  if(u===provider){pc++;assert.equal(o.body,p.wire);assert.equal(o.headers['x-goog-api-key'],key);const n=usageExcess?5000:100;return Response.json({responseId:'fixture-response',modelVersion:card.served_model,candidates:[{finishReason:'STOP',content:{role:'model',parts:[{text:JSON.stringify(plan)}]}}],usageMetadata:{promptTokenCount:n,candidatesTokenCount:50,thoughtsTokenCount:10,totalTokenCount:n+60,toolUsePromptTokenCount:0,serviceTier:'standard'}});}
+  if(u===provider){pc++;assert.equal(o.body,p.wire);assert.equal(o.headers['x-goog-api-key'],key);const n=usageExcess?5000:100;return Response.json({...(!missingResponse?{responseId:'fixture-response'}:{}),modelVersion:card.served_model,candidates:[{finishReason:'STOP',content:{role:'model',parts:[{text:JSON.stringify(plan)}]}}],usageMetadata:{promptTokenCount:n,candidatesTokenCount:50,thoughtsTokenCount:10,totalTokenCount:n+60,...(!missingTool?{toolUsePromptTokenCount:0}:{}),...(!missingTier?{serviceTier:providerTier}:{})}});}
   throw Error('UNEXPECTED_NETWORK');
  };
  const handler=createPersonalPaidGateway(k=>env[k],fetcher,pin===null?{}:{pins:pin});
@@ -64,7 +73,15 @@ const anonymous=fixture();assert.equal((await anonymous.invoke(null)).status,401
 const f=fixture(),r=await (await f.invoke()).json();assert.equal(r.receipt.status,'PUBLIC_PLAN_VALIDATED');assert.equal(r.receipt.actual_billed_usd_micros,null);assert.equal(r.receipt.billing_settled,false);assert.equal(r.evidence.version,'AOS_RECEIPT_EVIDENCE_V110B51');assert.equal(r.evidence.review_permit_sha256,v.context.review_permit_sha256);assert.equal((await f.invoke()).status,409);assert.equal(f.counts().pc,1);
 assert.ok(f.calls.indexOf(endpoint)>f.calls.findIndex(x=>x.endsWith('/aos_gemini_claim_v110b5')));assert.ok(f.calls.indexOf(endpoint)<f.calls.findIndex(x=>x.endsWith('/aos_gemini_confirm_v110b5')));
 const shared=authority(),left=fixture({a:shared}),right=fixture({a:shared});assert.deepEqual((await Promise.all([left.invoke(),right.invoke()])).map(x=>x.status).sort(),[200,409]);assert.equal(left.counts().pc+right.counts().pc,1);const restored=fixture({a:shared});assert.equal((await restored.invoke()).status,409);assert.equal(restored.counts().pc,0);
-for(const o of [{loss:true},{confirm:true},{drift:true},{revoked:true},{invalidEcho:true}]){const x=fixture(o);assert.equal((await x.invoke()).status,409);assert.equal(x.counts().pc,0);assert.equal(x.stored().p_receipt.status,'PRE_SEND_BLOCKED');}
+for(const o of [{loss:true},{confirm:true},{drift:true},{revoked:true},{invalidEcho:true},{revokeAfterBurn:true,quarantineAfterBurn:true},{confirmDrift:true}]){const x=fixture(o);assert.equal((await x.invoke()).status,409);assert.equal(x.counts().pc,0);assert.equal(x.stored().p_receipt.status,'PRE_SEND_BLOCKED');}
+const early=fixture({authDrift:true});assert.equal((await early.invoke()).status,503);assert.deepEqual(early.counts(),{pc:0,claims:0});
+// Registry-only quarantine after a signed burn ACK is insufficient.
+const quarantineOnly=fixture({quarantineAfterBurn:true});assert.equal((await quarantineOnly.invoke()).status,200);assert.equal(quarantineOnly.counts().pc,1);
+console.log('AOS_PERSONAL_PAID_SQL_REVOCATION_BOUNDARY_WITNESS');
+for(const options of [{missingTier:true},{missingTool:true},{missingResponse:true},{providerTier:'priority'},{providerTier:'flex'}]){
+ const x=fixture(options),out=await (await x.invoke()).json();
+ assert.equal(out.receipt.status,'ACCOUNTING_UNKNOWN');assert.equal(out.plan,null);assert.equal(out.receipt.actual_billed_usd_micros,null);assert.equal(out.receipt.billing_settled,false);assert.equal(x.counts().pc,1);
+}
 const a=authority(),lost=fixture({a,loss:true});assert.equal((await lost.invoke()).status,409);const after=fixture({a});assert.equal((await after.invoke()).status,409);assert.equal(after.counts().pc,0);
 const bad=fixture({finish:true});assert.equal((await bad.invoke()).status,503);assert.equal(bad.counts().pc,1);assert.equal((await bad.invoke()).status,409);assert.equal(bad.counts().pc,1);
 const over=fixture({usageExcess:true});const o=await (await over.invoke()).json();assert.equal(o.receipt.status,'ACCOUNTING_LIMIT_EXCEEDED');assert.equal(o.plan,null);
@@ -82,6 +99,19 @@ async function reviewInvoice(b){
  const billingSha=await sha(canonical(b)),attribution={version:'AOS_BILLING_ATTRIBUTION_V110B51',billing_sha256:billingSha,evidence_sha256:r.evidence.evidence_sha256,approval_id:id,project_ref_sha256:permit.project_ref_sha256,execution_db_sha256:permit.execution_db_sha256,credential_version:permit.credential_version,provider_response_id_sha256:r.evidence.provider_response_id_sha256,service_tier:'STANDARD'};
  return reconcilePersonalPaidReadback({...billingArgs,billingJson:JSON.stringify(b),reviewedBillingSha256:billingSha,attributionJson:JSON.stringify(attribution),reviewedAttributionSha256:await sha(canonical(attribution))});
 }
+const rawBill=await reconcilePersonalEstimatedBilling({receiptJson:JSON.stringify(r.receipt),readbackJson:JSON.stringify(r.receipt),expectedReceiptSha256:r.receipt.receipt_sha256,approvalJson:JSON.stringify(v.approval),cardJson:JSON.stringify(card),reviewedCardSha256:permit.rate_card_sha256,claimedAt:iso(now),now:later,billingJson:JSON.stringify(invoice),reviewedBillingSha256:await sha(canonical(invoice)),approvedMaxMicros:10000,prepareRequest:prepareV110B5});
+assert.equal(rawBill.status,'ESTIMATE_CLASSIFICATION_CANDIDATE');assert.equal(rawBill.version,'AOS_PERSONAL_PAID_ESTIMATE_CLASSIFICATION_V1');assert.equal(rawBill.full_readback_reviewed,false);assert.equal(rawBill.next_pilot_allowed,false);
+assert.equal((await reconcilePersonalPaidReadback({...billingArgs,billingJson:JSON.stringify(invoice),reviewedBillingSha256:await sha(canonical(invoice))})).reason,'ATTRIBUTION_EVIDENCE_PENDING');
+for(const [field,needle,replacement] of [['rowJson','"reserved_micros":6144','"reserved_micros":6144.00000000000000001'],['sidecarJson','"approved_cap_micros":10000','"approved_cap_micros":1e4'],['packetJson','"input_tokens":100','"input_tokens":100.0']]){
+ assert.ok(billingArgs[field].includes(needle));
+ const out=await reconcilePersonalPaidReadback({...billingArgs,[field]:billingArgs[field].replace(needle,replacement)});
+ assert.equal(out.reason,'EVIDENCE_INVALID');assert.equal(out.billing_settled,false);
+}
+assert.equal(strictIntegerEnvelope('{"n":9007199254740991}').n,Number.MAX_SAFE_INTEGER);
+for(const n of ['9007199254740992','-0','1.0','1e0'])assert.throws(()=>strictIntegerEnvelope('{"n":'+n+'}'));
+const utcRow={...row,claimed_at:iso(now).replace('Z','+00:00'),recorded_at:row.recorded_at.replace('Z','+00:00')};
+const utcSide={...side,recorded_at:utcRow.recorded_at};
+assert.equal((await reconcilePersonalPaidReadback({...billingArgs,rowJson:JSON.stringify(utcRow),sidecarJson:JSON.stringify(utcSide)})).reason,'BILLING_UNAVAILABLE');
 let bill=await reviewInvoice(invoice);assert.equal(bill.status,'RECONCILIATION_REVIEW_CANDIDATE');assert.equal(bill.estimated_usage_usd_micros,220);assert.equal(bill.billing_settled,false);assert.equal(bill.next_pilot_allowed,false);assert.equal(bill.provider_hard_cap_verified,false);
 bill=await reviewInvoice({...invoice,billed_usd_micros:6000,gross_usd_micros:6000});assert.equal(bill.status,'BILLING_EXCEEDS_USAGE_ESTIMATE');
 bill=await reviewInvoice({...invoice,billed_usd_micros:100,gross_usd_micros:7000,credits_usd_micros:6900});assert.equal(bill.status,'OVER_RESERVATION_REVIEW');assert.equal(bill.gross_exposure_usd_micros,'7000');assert.equal(bill.billing_settled,false);

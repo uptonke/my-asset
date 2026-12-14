@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "51e44b121dd57cbbd6a02e5a5127213ff17284a2",
+  "baseline": "10167a0d98c3fc8e1385592871829c11cf0e6129",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -957,7 +957,7 @@
     },
     {
       "id": "AOS-PERSONAL-PAID",
-      "status": "IMPLEMENTED",
+      "status": "CI_PASS",
       "scope": "Separate estimate-only first-pilot permit, signed risk/budget/registry identity, null-pinned authenticated gateway and legacy SQL digest binding; synthetic negative regressions.",
       "evidence": [
         {
@@ -969,9 +969,37 @@
           "target": "51e44b121dd57cbbd6a02e5a5127213ff17284a2",
           "kind": "pr",
           "id": 305
+        },
+        {
+          "target": "70da0aefb53d6a3e7cad5268fe903ca5574405bb",
+          "kind": "run",
+          "id": 49289562681
+        },
+        {
+          "target": "70da0aefb53d6a3e7cad5268fe903ca5574405bb",
+          "kind": "run",
+          "id": 49289562642
+        },
+        {
+          "target": "10167a0d98c3fc8e1385592871829c11cf0e6129",
+          "kind": "pr",
+          "id": 306
         }
       ],
-      "next": "Candidate CI/review pending. Offline billing/readback adapter included; actual pins, isolated project, keys, hosted tests, disable/revoke and exact pilot authorization remain pending."
+      "next": "PR306 independent audit: 2 HIGH, 3 MEDIUM, 1 LOW. Final remediation candidate; paid pilot NO_GO until changed-scope review, hosted controls and actual provider evidence."
+    },
+    {
+      "id": "AOS-PAID-FINAL-AUDIT",
+      "status": "IMPLEMENTED",
+      "scope": "PP-01 through PP-06 remediation: explicit SQL revocation point, provider missing-field negatives, separate billing classification, price window, early snapshot and exact readback integers.",
+      "evidence": [
+        {
+          "target": "10167a0d98c3fc8e1385592871829c11cf0e6129",
+          "kind": "pr",
+          "id": 306
+        }
+      ],
+      "next": "CI and changed-scope review pending; PP-01 operational drill and PP-02 actual provider evidence unresolved. No new cloud service, SQL migration, spend or deployment."
     }
   ],
   "known_issues": [
