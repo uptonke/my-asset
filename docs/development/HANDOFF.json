@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "66ff88ce45252c934adad0fb006da585e6ed0d82",
+  "baseline": "6f06e596e6527cba462d1ea3b7aa72ce7504237b",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -860,9 +860,32 @@
           "target": "66ff88ce45252c934adad0fb006da585e6ed0d82",
           "kind": "pr",
           "id": 298
+        },
+        {
+          "target": "a8ac33f485c131203af2cb54cd6ee3997b22fb55",
+          "kind": "run",
+          "id": 49268534123
+        },
+        {
+          "target": "6f06e596e6527cba462d1ea3b7aa72ce7504237b",
+          "kind": "pr",
+          "id": 299
         }
       ],
-      "next": "Owner diagnostics checkpoint merged. Collect exact provider account/rate/bounds evidence first; proposed external atomic burn registry and independent pinned trust root require design/implementation and review. No paid admission."
+      "next": "Live admission plan merged. Offline consumption seam, strict permit/rate-card validation and synthetic restore/concurrency tests proposed; no actual registry, pin, full-charge bound or paid admission."
+    },
+    {
+      "id": "AOS-LIVE-ADMISSION",
+      "status": "IMPLEMENTED",
+      "scope": "Default-deny external consumption seam at bound pre-send gate; public-only P-256 trust and exact integer rate/permit parsing; synthetic independent-history tests.",
+      "evidence": [
+        {
+          "target": "6f06e596e6527cba462d1ea3b7aa72ce7504237b",
+          "kind": "pr",
+          "id": 299
+        }
+      ],
+      "next": "Candidate CI pending. External adapter/registry selection, real generation and trust provisioning, provider account/bounds and independent admission review remain blocked/pending."
     }
   ],
   "known_issues": [
