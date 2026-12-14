@@ -142,6 +142,8 @@ jobs:
       - name: AOS Gemini b.5 audit regression (offline)
         run: node tests/test_aos_gemini_audit_v110b5.mjs
 
+      - name: AOS external registry persistent SQLite and auth fixture (offline)
+        run: node tests/test_aos_cloudflare_registry.mjs
       - name: AOS Gemini planner gateway and contract parity (offline)
         run: |
           node tests/test_aos_gemini_planner_v110b.mjs
