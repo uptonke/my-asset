@@ -90,3 +90,7 @@ PR 303 original docs head c0dac63d788039c69a8502c87c7d508817335041 Validation Ga
 ## Independent witness and trust integration design
 
 PR 303 merged and local workerd evidence retained. See [independent witness design](AOS_INDEPENDENT_WITNESS_DESIGN.md) for conditional separate WORM selection, dual authority ordering, signed generation/identity and deployment binding, and negative/hosted acceptance. No new runtime or provisioning; R-04 and R-01 remain blocked/pending.
+
+## Proposed personal paid manual profile — 2026-12-14
+
+See [personal paid research admission policy](AOS_PERSONAL_PAID_ADMISSION_POLICY.md). Paid API is the intended direction. New narrow manual profile proposed with explicit estimated reservation and dual-restore residual risk; strict R-01/R-04 remain unresolved and existing executable gates unchanged. No WORM provisioning, live admission or spend approved. Prior stronger policy retained for strict/higher-assurance use.
