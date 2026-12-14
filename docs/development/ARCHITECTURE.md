@@ -49,3 +49,5 @@ The root [update_stock_meta.py](../../update_stock_meta.py) differs from the scr
 [AOS 0.3.2–0.3.4 synthetic workflow runtime](AOS_RUNTIME_V034.md) adds bounded local DAG replay, disposable SQLite checkpoints and controlled alternative plans; no live authority.
 
 [AOS 0.4.0–0.4.2 financial benchmark](AOS_FINANCIAL_BENCHMARK_V042.md) defines public synthetic reference tasks, matched scoring and cost coverage; no real architecture ranking.
+
+[AOS 0.5.0 single synthetic research agent](AOS_SINGLE_AGENT_V050.md) integrates captured planner, validated DAG and evidence-bound report; no live model or production storage.
