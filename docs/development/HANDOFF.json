@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "839e082f83a5f8013a0a82b096b3d2ac47508824",
+  "baseline": "66ff88ce45252c934adad0fb006da585e6ed0d82",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -850,9 +850,19 @@
           "target": "839e082f83a5f8013a0a82b096b3d2ac47508824",
           "kind": "pr",
           "id": 297
+        },
+        {
+          "target": "057e1419fec2b54ba62d18848b04f25883cb835c",
+          "kind": "run",
+          "id": 49266445107
+        },
+        {
+          "target": "66ff88ce45252c934adad0fb006da585e6ed0d82",
+          "kind": "pr",
+          "id": 298
         }
       ],
-      "next": "Hosted v3 owner prepare, DISABLED, no-match RPCs, unauthenticated rejection and readback verified. Strict anonymous/non-owner tests pending; provider bounds, restore registry and live review block paid admission."
+      "next": "Owner diagnostics checkpoint merged. Collect exact provider account/rate/bounds evidence first; proposed external atomic burn registry and independent pinned trust root require design/implementation and review. No paid admission."
     }
   ],
   "known_issues": [
