@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "843ca29a36603b7bc1b3fc973c8e226912f57269",
+  "baseline": "6bed7733e076faf856ef0515d48059046833f176",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -931,9 +931,19 @@
           "target": "843ca29a36603b7bc1b3fc973c8e226912f57269",
           "kind": "pr",
           "id": 302
+        },
+        {
+          "target": "350512580b5169cadf7afba5f5c48d38ac09ed65",
+          "kind": "run",
+          "id": 49283520174
+        },
+        {
+          "target": "6bed7733e076faf856ef0515d48059046833f176",
+          "kind": "pr",
+          "id": 303
         }
       ],
-      "next": "Owner observed disabled deployment, no public routes, local workerd HMAC/DO 10/10 PASS. Hosted source/runtime and independent self-restore control pending; provider NO_GO."
+      "next": "Local workerd 10/10 and disabled route checkpoint merged. Proposed independent WORM witness design; provider bound, actual witness/transport, trust pin and hosted acceptance pending."
     }
   ],
   "known_issues": [
