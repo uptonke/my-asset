@@ -22,3 +22,7 @@ See [review reconciliation](AOS_GEMINI_INDEPENDENT_REVIEW_V110B2.md). Exact revi
 ## Deployment checkpoint
 
 See [actual installation and readback](AOS_GEMINI_DEPLOYMENT_CHECKPOINT_V110B2.md). SQL and Edge v1 installed and read back; owner prepare, denial and PostgREST checks remain pending. Production acceptance NOT_COMPLETE. No provider call or approval row.
+
+## Owner runtime checkpoint
+
+See the latest [runtime checkpoint](AOS_GEMINI_DEPLOYMENT_CHECKPOINT_V110B2.md#owner-runtime-checkpoint--2026-12-14). Owner prepare and HTTP denial statuses observed; catalog/source readback refreshed. Exact disabled error body, valid non-owner session denial and service-role PostgREST positive evidence remain pending; production acceptance NOT_COMPLETE. No live probe.

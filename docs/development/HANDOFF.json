@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "f269a0344d4f4467c7e18ba8b7896e44545dfd62",
+  "baseline": "b5792a1d04915097630c70d696ac7b39e8579087",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -593,7 +593,7 @@
     {
       "id": "AOS-110B2",
       "status": "PENDING",
-      "scope": "Disabled-only SQL and Edge installation performed; production acceptance pending runtime owner/denial and PostgREST checks.",
+      "scope": "Disabled SQL and Edge deployed; owner runtime prepare and HTTP denial statuses observed; remaining endpoint evidence pending.",
       "evidence": [
         {
           "target": "63a1b25ebf3c8d0959c7ab085a866008284dfb35",
@@ -619,9 +619,19 @@
           "target": "f269a0344d4f4467c7e18ba8b7896e44545dfd62",
           "kind": "pr",
           "id": 284
+        },
+        {
+          "target": "7fe97120eea5278699db846cb9a82a16512cf0db",
+          "kind": "run",
+          "id": 49212678177
+        },
+        {
+          "target": "b5792a1d04915097630c70d696ac7b39e8579087",
+          "kind": "pr",
+          "id": 285
         }
       ],
-      "next": "Exact reviewed SQL and Edge v1 installed; metadata and source readback passed, empty slot. Owner prepare, denial and PostgREST pending. H-01/M-02 block live probe."
+      "next": "Owner prepare/hash and HTTP 401/403/503 checks observed; empty slot. Exact denial body, non-owner session and service-role PostgREST positive evidence pending. No live probe."
     }
   ],
   "known_issues": [
