@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "default_disabled": {
+    "entrypoint": "index.ts",
+    "files": [
+      "index.ts",
+      "planner.mjs",
+      "runtime_acceptance_v110b3.mjs"
+    ],
+    "sql": "sql/aos_gemini_probe_v110b.sql",
+    "verify_jwt": true,
+    "provider_authorized": false
+  },
+  "bound_candidate": {
+    "entrypoint": "probe_index_v110b5.ts",
+    "files": [
+      "probe_index_v110b5.ts",
+      "bound_gateway_v110b5.mjs",
+      "review_permit_v110b5.mjs",
+      "cost_gate_v110b3.mjs",
+      "planner.mjs",
+      "runtime_acceptance_v110b3.mjs"
+    ],
+    "sql_upgrade": "sql/aos_gemini_probe_v110b5_upgrade.sql",
+    "verify_jwt": true,
+    "provider_authorized": false
+  },
+  "offline_only": [
+    "billing_review_v110b4.mjs",
+    "billing_review_v110b5.mjs"
+  ],
+  "historical_not_default": [
+    "runtime_index_v110b3.ts",
+    "probe_admission_v110b3.mjs"
+  ]
+}

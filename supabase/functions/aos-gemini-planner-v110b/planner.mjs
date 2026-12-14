@@ -14,7 +14,7 @@ export async function sha(text){return [...new Uint8Array(await crypto.subtle.di
 const en=(...values)=>({type:'string',enum:values});
 const arr=items=>({type:'array',items});
 const obj=properties=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
-export async function prepare(model){
+export async function prepare(model,{thinkingLow=false}={}){
  assert(MODELS.includes(model));
  const manifest={version:'AOS_SYNTHETIC_MANIFEST_V021',mode:'SYNTHETIC_ONLY',owner_scope:'fixture-public-probe',anchor:'2026-12-05',captured_at:'2026-12-10T00:00:00Z',registry:{PORT_NAV:{id:'PORT_NAV',value:110,unit:'TWD'}},provenance:{PORT_NAV:{as_of:'2026-12-05',generated_at:'2026-12-06T00:00:00Z',source_version:'RECORDED_AUTOMATED_RECONCILED',source_sha256:'a'.repeat(64)}},available_at:{PORT_NAV:'2026-12-06T01:00:00Z'}};
  const args={tool_version:'AOS_QUANT_TOOL_V020',anchor_date:manifest.anchor,decision_at:'2026-12-11T00:00:00Z',source_manifest_sha256:await sha(JSON.stringify(manifest)),metric_ids:['PORT_NAV']};
@@ -23,6 +23,7 @@ export async function prepare(model){
  const schema=obj({version:en('AOS_DYNAMIC_PLAN_V030'),plan_id:en(MISSION),steps:arr(obj({id:{type:'string'},tool:en(NAV),arguments:obj({tool_version:en(args.tool_version),anchor_date:en(args.anchor_date),decision_at:en(args.decision_at),source_manifest_sha256:en(args.source_manifest_sha256),metric_ids:arr(en('PORT_NAV'))}),depends_on:arr({type:'string'})})),completion:en('ALL_STEPS_ALL_METRICS_CANDIDATE')});
  const request={contract:'AOS_PROVIDER_V010',request_id:'fixture-gemini-probe',model:{provider:'gemini',id:model,version:null},messages:[{role:'system',content:system},{role:'user',content:user}],output_schema:schema,tools:[],max_output_tokens:TOKENS};
  const payload={systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:user}]}],generationConfig:{candidateCount:1,maxOutputTokens:TOKENS,responseMimeType:'application/json',responseJsonSchema:schema}};
+ if(thinkingLow){assert(model==='gemini-3.8-flash');payload.generationConfig.thinkingConfig={thinkingLevel:'low'};}
  const wire=canonical(payload);
  return {request,args,wire,payload_sha256:await sha(wire),request_sha256:await sha(canonical(request))};
 }
@@ -68,11 +69,12 @@ function observe(body,p,approval){
  result.status='PUBLIC_PLAN_VALIDATED';result.plan=plan;
  return result;
 }
-async function boundedText(response,max=MAX){
+export async function boundedText(response,max=MAX,deadlineMs=15000){
  const reader=response.body?.getReader();assert(reader);
  const decoder=new TextDecoder('utf-8',{fatal:true});let n=0,text='';
- try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;assert(n<=max);text+=decoder.decode(value,{stream:true});}return text+decoder.decode();}
- finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+ let timer;const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('BODY_DEADLINE')),deadlineMs);});
+ try{while(true){const {done,value}=await Promise.race([reader.read(),deadline]);if(done)break;n+=value.byteLength;assert(n<=max);text+=decoder.decode(value,{stream:true});}return text+decoder.decode();}
+ finally{clearTimeout(timer);void reader.cancel().catch(()=>{});reader.releaseLock();}
 }
 const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
 const err=(code,status)=>json({code},status);
@@ -84,7 +86,9 @@ function validApproval(a,p,model,owner,id){
  &&integer(a.input_rate,10000000000)&&a.input_rate>0&&integer(a.output_rate,10000000000)&&a.output_rate>0
  &&integer(a.reserved_micros,100000)&&a.reserved_micros>0&&BigInt(a.reserved_micros)===(BigInt(a.input_upper)*BigInt(a.input_rate)+BigInt(a.output_upper)*BigInt(a.output_rate)+999999n)/1000000n;
 }
-export function createPlannerGateway(env,fetcher=fetch,authorizeProbe=async()=>null){
+export function createPlannerGateway(env,fetcher=fetch,authorizeProbe=async()=>null,options={}){
+ const bound=options.bound===true,prepareRequest=options.prepareRequest??prepare;
+ const keyName=bound?'AOS_GEMINI_API_KEY':'GEMINI_API_KEY';
  return async req=>{
   if(req.method!=='POST')return err('METHOD',405);
   if(req.headers.has('origin'))return err('SERVER_ONLY',403);
@@ -100,35 +104,58 @@ export function createPlannerGateway(env,fetcher=fetch,authorizeProbe=async()=>n
    if(!auth.ok)return err('NOT_AUTHENTICATED',401);
    const user=strictJSON(await boundedText(auth,16384),16384);
    if(user.id!==owner)return err('FORBIDDEN',403);
-   let b;try{b=strictJSON(await boundedText(req,2048),2048);}catch{return err('REQUEST_REJECTED',400);}
-   const p=await prepare(model);
+   let b;try{b=strictJSON(await boundedText(req,2048,options.inboundDeadlineMs??5000),2048);}catch{return err('REQUEST_REJECTED',400);}
+   const p=await prepareRequest(model);
    if(exact(b,['action'])&&b.action==='prepare')return json({version:VERSION,mode:'PUBLIC_SYNTHETIC_ONLY',model,request_sha256:p.request_sha256,payload_sha256:p.payload_sha256,max_output_tokens:TOKENS,enabled:env('AOS_GEMINI_ENABLED')==='true'});
    if(!exact(b,['action','approval_id','payload_sha256'])||b.action!=='probe'||typeof b.approval_id!=='string'||!UUID.test(b.approval_id)||b.payload_sha256!==p.payload_sha256)return err('REQUEST_REJECTED',400);
-   const key=env('GEMINI_API_KEY');
+   const key=env(keyName);
    if(env('AOS_GEMINI_ENABLED')!=='true'||typeof key!=='string'||key.length<1||key.length>512||!/^[\x21-\x7e]+$/.test(key)||p.wire.includes(key))return err('DISABLED',503);
    // Admission must precede the atomic claim; no caller-controlled card/rates.
    const scope={model,owner,id:b.approval_id,prepared:p};
-   const admitted=await authorizeProbe(scope);
-   if(!validApproval(admitted,p,model,owner,b.approval_id))return err('COST_GATE_BLOCKED',503);
-   const a=await rpc('aos_gemini_claim_v110b',{p_owner:owner,p_approval:b.approval_id,p_model:model,p_payload:p.payload_sha256});
+   const review=await authorizeProbe(scope),admitted=bound?review?.approval:review;
+   if(!validApproval(admitted,p,model,owner,b.approval_id)||(bound&&(!review.context||!SHA.test(review.context.review_permit_sha256))))return err('COST_GATE_BLOCKED',503);
+   const expected=bound?{...admitted,review_permit_sha256:review.context.review_permit_sha256}:null;
+   const a=bound?await rpc('aos_gemini_claim_v110b5',{p_expected:expected}):
+      await rpc('aos_gemini_claim_v110b',{p_owner:owner,p_approval:b.approval_id,p_model:model,p_payload:p.payload_sha256});
    if(!validApproval(a,p,model,owner,b.approval_id))return err('APPROVAL_UNAVAILABLE',409);
-   // Recheck independently approved fields, including exact rate card and expiry.
-   // A mismatched or stale claimed slot stays consumed; never release or retry.
    const binding=v=>canonical({...v,expires_at:Date.parse(v.expires_at)});
-   const fresh=await authorizeProbe(scope);
-   if(!validApproval(fresh,p,model,owner,b.approval_id)||binding(admitted)!==binding(a)||binding(fresh)!==binding(a)||
-      env('AOS_GEMINI_ENABLED')!=='true'||env('AOS_GEMINI_MODEL')!==model||env('AGENT_OWNER_UID')!==owner||
-      env('GEMINI_API_KEY')!==key)return err('CLAIM_BINDING_BLOCKED',409);
+   if(binding(admitted)!==binding(a))return err('CLAIM_BINDING_BLOCKED',409);
+   const freshReview=await authorizeProbe(scope),fresh=bound?freshReview?.approval:freshReview;
+   let blocked=!validApproval(fresh,p,model,owner,b.approval_id)||binding(fresh)!==binding(a)||
+      (bound&&canonical(freshReview?.context)!==canonical(review.context))||
+      env('AOS_GEMINI_ENABLED')!=='true'||env('AOS_GEMINI_MODEL')!==model||env('AGENT_OWNER_UID')!==owner||env(keyName)!==key;
+   if(bound&&!blocked){
+    // Latest DB revocation check: requests already sent cannot be recalled.
+    blocked=(await rpc('aos_gemini_confirm_v110b5',{p_expected:expected}))!==true;
+    const last=await authorizeProbe(scope);
+    blocked=blocked||canonical(last)!==canonical(review)||env(keyName)!==key||env('AOS_GEMINI_ENABLED')!=='true';
+   }
+   if(blocked&&!bound)return err('CLAIM_BINDING_BLOCKED',409);
    // Claim committed by DB before network, no retries/release on uncertainty.
    let r={status:'TRANSPORT_UNCERTAIN',usage:emptyUsage(),served_model:null,plan:null,plan_sha256:null};
    let http=null,attempted=false,latency=null;
-   if(Date.now()>=Date.parse(a.expires_at))r.status='APPROVAL_EXPIRED';
+   let provider={provider_response_id_sha256:null,service_tier:null,tool_prompt_tokens:null};
+   if(blocked)r.status='PRE_SEND_BLOCKED';
+   else if(Date.now()>=Date.parse(a.expires_at))r.status='APPROVAL_EXPIRED';
    else{
     attempted=true;const start=performance.now();
     try{
      const response=await request('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:p.wire});
      http=response.status;
-     if(response.status===200){r={...observe(strictJSON(await boundedText(response)),p,a)};if(r.plan!==null)r.plan_sha256=await sha(canonical(r.plan));}
+     if(response.status===200){
+      const body=strictJSON(await boundedText(response));
+      if(bound){
+       const u=body?.usageMetadata??{},tier=u.serviceTier??null,id=body?.responseId;
+       provider={provider_response_id_sha256:typeof id==='string'&&id.length>0&&id.length<=512?await sha(id):null,
+        service_tier:typeof tier==='string'&&/^[A-Z][A-Z0-9_]{0,31}$/.test(tier)?tier:null,
+        tool_prompt_tokens:integer(u.toolUsePromptTokenCount)?u.toolUsePromptTokenCount:null};
+      }
+      r={...observe(body,p,a)};
+      if(bound&&r.status==='PUBLIC_PLAN_VALIDATED'&&(!provider.provider_response_id_sha256||provider.service_tier!=='STANDARD'||provider.tool_prompt_tokens!==0)){
+       r={...r,status:'ACCOUNTING_UNKNOWN',plan:null,plan_sha256:null};
+      }
+      if(r.plan!==null)r.plan_sha256=await sha(canonical(r.plan));
+     }
      else{r.status='PROVIDER_ERROR';await response.body?.cancel().catch(()=>{});}
     }catch{r={status:'TRANSPORT_UNCERTAIN',usage:emptyUsage(),served_model:null,plan:null,plan_sha256:null};}
     latency=Math.max(0,Math.round(performance.now()-start));
@@ -137,9 +164,13 @@ export function createPlannerGateway(env,fetcher=fetch,authorizeProbe=async()=>n
    const receipt={version:VERSION,mode:'PUBLIC_SYNTHETIC_ONLY',approval_id:b.approval_id,model,request_sha256:p.request_sha256,payload_sha256:p.payload_sha256,...safe,network_attempted:attempted,http_status:http,latency_ms:latency,reserved_assumed_usd_micros:a.reserved_micros,actual_billed_usd_micros:null,billing_settled:false,source_verified:false,execution_permission:false,ledger_write_permission:false,model_promotion_enabled:false};
    receipt.receipt_sha256=await sha(canonical(receipt));
    // Never persist raw provider body or plan. Return plan only after durable receipt.
-   const recorded=await rpc('aos_gemini_finish_v110b',{p_owner:owner,p_approval:b.approval_id,p_receipt:receipt});
+   const evidence=bound?{version:'AOS_RECEIPT_EVIDENCE_V110B5',receipt_sha256:receipt.receipt_sha256,...review.context,...provider}:null;
+   if(bound)evidence.evidence_sha256=await sha(canonical(evidence));
+   const recorded=bound?await rpc('aos_gemini_finish_v110b5',{p_owner:owner,p_approval:b.approval_id,p_receipt:receipt,p_evidence:evidence}):
+      await rpc('aos_gemini_finish_v110b',{p_owner:owner,p_approval:b.approval_id,p_receipt:receipt});
    if(recorded!==true)return err('RECEIPT_UNAVAILABLE',503);
-   return json({receipt,plan});
+   if(blocked)return err('CLAIM_BINDING_BLOCKED',409);
+   return json(bound?{receipt,plan,evidence}:{receipt,plan});
   }catch{return err('GATEWAY_BLOCKED',503);}
  };
 }

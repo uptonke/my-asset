@@ -139,6 +139,9 @@ jobs:
       - name: AOS Gemini pre-send admission and billing reconciliation (offline)
         run: node tests/test_aos_gemini_presend_billing_v110b4.mjs
 
+      - name: AOS Gemini b.5 audit regression (offline)
+        run: node tests/test_aos_gemini_audit_v110b5.mjs
+
       - name: AOS Gemini planner gateway and contract parity (offline)
         run: |
           node tests/test_aos_gemini_planner_v110b.mjs
