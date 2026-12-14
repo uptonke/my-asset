@@ -117,6 +117,8 @@ export function createPlannerGateway(env,fetcher=fetch,authorizeProbe=async()=>n
    const config=bound?options.configurationSnapshot?.():null;
    const review=await authorizeProbe(scope),admitted=bound?review?.approval:review;
    if(!validApproval(admitted,p,model,owner,b.approval_id)||(bound&&(!review.context||!SHA.test(review.context.review_permit_sha256))))return err('COST_GATE_BLOCKED',503);
+   // No bound claim without a configured independent consumption capability.
+   if(bound&&typeof options.consumePermit!=='function')return err('COST_GATE_BLOCKED',503);
    const expected=bound?{...admitted,review_permit_sha256:review.context.review_permit_sha256,execution_db_sha256:review.context.execution_db_sha256}:null;
    const a=bound?await rpc('aos_gemini_claim_v110b5',{p_expected:expected}):
       await rpc('aos_gemini_claim_v110b',{p_owner:owner,p_approval:b.approval_id,p_model:model,p_payload:p.payload_sha256});
@@ -129,6 +131,12 @@ export function createPlannerGateway(env,fetcher=fetch,authorizeProbe=async()=>n
     blocked=!validApproval(fresh,p,model,owner,b.approval_id)||binding(fresh)!==binding(a)||
        (bound&&canonical(freshReview?.context)!==canonical(review.context))||
        env('AOS_GEMINI_ENABLED')!=='true'||env('AOS_GEMINI_MODEL')!==model||env('AGENT_OWNER_UID')!==owner||env(keyName)!==key;
+    if(bound&&!blocked){
+     // Irreversibly burn this permit outside the restored DB before final
+     // confirmation. Denial/uncertainty takes the existing blocked receipt path.
+     blocked=!config||canonical(options.configurationSnapshot?.())!==canonical(config)||
+      (await options.consumePermit({approval:a,context:review.context}))!==true;
+    }
     if(bound&&!blocked){
      // Last async authorization operation: database confirmation. An
      // already dispatched request cannot be recalled by revocation.

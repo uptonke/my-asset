@@ -14,12 +14,24 @@ export function estimateMicros(input,output,inputRate,outputRate){
  if(!boundedInt(input,1,32768)||!boundedInt(output,512,32768)||!boundedInt(inputRate,1,10000000000)||!boundedInt(outputRate,1,10000000000))throw Error('COST_BOUNDS');
  return Number((BigInt(input)*BigInt(inputRate)+BigInt(output)*BigInt(outputRate)+999999n)/1000000n);
 }
+// All numbers in the rate card and signed permit are exact safe integers.
+// Reject raw rounding aliases before the shared parser converts to binary64.
+export function strictIntegerEnvelope(text){
+ if(typeof text!=='string'||text.length>16384)throw Error('INTEGER_ENVELOPE');
+ const tokens=/[ \r\n\t]+|[{}\[\],:]|"(?:[^"\\\u0000-\u001f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"|true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
+ while(tokens.lastIndex<text.length){
+  const m=tokens.exec(text);if(!m)throw Error('INTEGER_ENVELOPE');
+  const t=m[0];
+  if(/^-?\d/.test(t)&&(!/^(?:0|-?[1-9]\d*)$/.test(t)||t.length>17||!Number.isSafeInteger(Number(t))))throw Error('INTEGER_ENVELOPE');
+ }
+ return strictJSON(text,16384);
+}
 // Trusted operator supplies an independently reviewed digest, not a value from
 // the untrusted card itself. Hash proves binding, not provider attestation.
 // The evidence hashes reference separately retained, reviewed source material.
 export async function assessCost({model,cardJson,reviewedCardSha256,now,maxMicros,prepareRequest=prepare}={}){
  if(!MODELS.includes(model)||!boundedInt(now,0,8640000000000000)||!boundedInt(maxMicros,1,100000)||!hash(reviewedCardSha256))return off('MISSING_REVIEW_OR_BUDGET');
- let c;try{c=strictJSON(cardJson,16384);}catch{return off('RATE_CARD_INVALID');}
+ let c;try{c=strictIntegerEnvelope(cardJson);}catch{return off('RATE_CARD_INVALID');}
  if(!exact(c,CARD_KEYS)||c.version!==VERSION||c.model!==model||typeof c.served_model!=='string'||!ID.test(c.served_model)||
     c.endpoint!=='https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent'||
     c.currency!=='USD'||c.tier!=='STANDARD_PAID'||c.pricing_url!=='https://ai.google.dev/gemini-api/docs/pricing'||

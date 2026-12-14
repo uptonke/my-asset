@@ -1,8 +1,8 @@
 // V110B5 independently signed, single-use review permit. No default key,
 // prices, account evidence or authority. Pin a real public key only in a
 // separately reviewed source change. Private signing key must remain external.
-import {prepare,sha,strictJSON} from './planner.mjs';
-import {assessCost} from './cost_gate_v110b3.mjs';
+import {prepare,sha} from './planner.mjs';
+import {assessCost,strictIntegerEnvelope} from './cost_gate_v110b3.mjs';
 export const PINNED_REVIEW_JWK=null;
 export const VERSION='AOS_REVIEW_PERMIT_V110B51';
 export const MODEL='gemini-3.8-flash';
@@ -16,9 +16,13 @@ const fields=['version','approval_id','owner_id','model','served_model','tier','
 const settings=['SUPABASE_URL','SUPABASE_ANON_KEY','SUPABASE_SERVICE_ROLE_KEY','AOS_GEMINI_ENABLED','AOS_GEMINI_MODEL','AGENT_OWNER_UID','AOS_GEMINI_APPROVED_PROBE_ID','AOS_GEMINI_APPROVED_OWNER_UID','AOS_GEMINI_MAX_COST_MICROS','AOS_GEMINI_RATE_CARD_JSON','AOS_GEMINI_REVIEWED_RATE_CARD_SHA256','AOS_GEMINI_REVIEW_PERMIT_JSON','AOS_GEMINI_REVIEW_SIGNATURE_HEX','AOS_GEMINI_PROJECT_REF_SHA256','AOS_GEMINI_CREDENTIAL_VERSION','AOS_GEMINI_DEPLOYMENT_SOURCE_SHA256','AOS_GEMINI_API_KEY'];
 export const snapshotReviewConfig=env=>settings.map(k=>env(k)??null);
 export async function verifyReviewPermit({permitJson,signatureHex,reviewJwk,cardJson,now,prepared}={}){
- if(!reviewJwk||!Number.isSafeInteger(now)||typeof signatureHex!=='string'||!/^[0-9a-f]{128}$/.test(signatureHex))return null;
+ if(!reviewJwk||reviewJwk.kty!=='EC'||reviewJwk.crv!=='P-256'||Object.hasOwn(reviewJwk,'d')||
+    typeof reviewJwk.x!=='string'||!(/^[A-Za-z0-9_-]{43}$/).test(reviewJwk.x)||
+    typeof reviewJwk.y!=='string'||!(/^[A-Za-z0-9_-]{43}$/).test(reviewJwk.y)||
+    (reviewJwk.key_ops!==undefined&&(!Array.isArray(reviewJwk.key_ops)||reviewJwk.key_ops.length!==1||reviewJwk.key_ops[0]!=='verify'))||
+    !Number.isSafeInteger(now)||typeof signatureHex!=='string'||!/^[0-9a-f]{128}$/.test(signatureHex))return null;
  try{
-  const t=strictJSON(permitJson,16384);
+  const t=strictIntegerEnvelope(permitJson);
   if(!exact(t,fields)||t.version!==VERSION||t.model!==MODEL||t.tier!=='STANDARD_PAID'||!uuid(t.approval_id)||!uuid(t.owner_id)||
      typeof t.credential_version!=='string'||!/^[A-Za-z0-9._-]{1,64}$/.test(t.credential_version)||
      ![t.rate_card_sha256,t.request_sha256,t.payload_sha256,t.project_ref_sha256,t.execution_db_sha256,t.key_sha256,t.deployment_source_sha256].every(digestOK)||
@@ -28,7 +32,7 @@ export async function verifyReviewPermit({permitJson,signatureHex,reviewJwk,card
   const key=await crypto.subtle.importKey('jwk',reviewJwk,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
   const encoded=canonical(t),sig=Uint8Array.from(signatureHex.match(/../g),x=>parseInt(x,16));
   if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,sig,new TextEncoder().encode(encoded)))return null;
-  const card=strictJSON(cardJson,16384);
+  const card=strictIntegerEnvelope(cardJson);
   const c=await assessCost({model:t.model,cardJson,reviewedCardSha256:t.rate_card_sha256,now,maxMicros:t.max_cost_micros,prepareRequest:prepareV110B5});
   if(c.status!=='REVIEW_CANDIDATE_ONLY'||card.served_model!==t.served_model||
      instant(card.observed_at)<start||instant(card.expires_at)>expires||instant(card.expires_at)>end||
