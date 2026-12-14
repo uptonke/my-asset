@@ -7,6 +7,8 @@ import {verifyPersonalPermit,PERMIT_VERSION,riskDigest,registryIdentity,reviewFi
 import {createPersonalPaidGateway} from '../supabase/functions/aos-gemini-planner-v110b/personal_paid_gateway.mjs';
 import {canonical as wire,signMessage,verifyMessage} from '../supabase/functions/aos-gemini-planner-v110b/registry_protocol.mjs';
 import {assessCost} from '../supabase/functions/aos-gemini-planner-v110b/cost_gate_v110b3.mjs';
+import {reconcilePersonalPaidReadback,reconcileBillingV110B5} from '../supabase/functions/aos-gemini-planner-v110b/billing_review_v110b5.mjs';
+import {VERSION as BILL} from '../supabase/functions/aos-gemini-planner-v110b/billing_review_v110b4.mjs';
 const owner='00000000-0000-4000-8000-000000000001',id='00000000-0000-4000-8000-000000000002',url='https://fixture.supabase.co',key='fixture-provider-key',secret='c'.repeat(64);
 const gen='a'.repeat(64),endpoint='https://fixture-registry.fixture.workers.dev/v1/consume',provider='https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent';
 const p=await prepareV110B5(MODEL),now=Date.now(),iso=n=>new Date(n).toISOString();
@@ -68,4 +70,20 @@ const bad=fixture({finish:true});assert.equal((await bad.invoke()).status,503);a
 const over=fixture({usageExcess:true});const o=await (await over.invoke()).json();assert.equal(o.receipt.status,'ACCOUNTING_LIMIT_EXCEEDED');assert.equal(o.plan,null);
 // Deliberately show residual: replacing BOTH synthetic stores permits replay.
 const both=fixture({a:authority()});assert.equal((await both.invoke()).status,200);assert.equal(both.counts().pc+f.counts().pc,2);console.log('AOS_PERSONAL_PAID_DUAL_RESTORE_RESIDUAL_WITNESS');
+
+const later=now+3*86400000,row={...expected,state:'RECORDED',claimed_at:iso(now),recorded_at:iso(now+1000),receipt:r.receipt},side={approval_id:id,recorded_at:row.recorded_at,evidence:r.evidence};
+const packet={version:'AOS_PERSONAL_PAID_READBACK_V1',profile:PROFILE,review_permit_sha256:v.context.review_permit_sha256,receipt:r.receipt,evidence:r.evidence};
+const billingArgs={rowJson:JSON.stringify(row),sidecarJson:JSON.stringify(side),packetJson:JSON.stringify(packet),expectedEvidenceSha256:r.evidence.evidence_sha256,permitJson:JSON.stringify(permit),signatureHex:sig,cardJson:JSON.stringify(card),now:later,pins};
+assert.equal((await reconcilePersonalPaidReadback(billingArgs)).reason,'BILLING_UNAVAILABLE');
+assert.equal((await reconcilePersonalPaidReadback({...billingArgs,packetJson:JSON.stringify(r)})).reason,'PERSONAL_PACKET_INVALID');
+assert.equal((await reconcileBillingV110B5({...billingArgs,reviewJwk})).reason,'PERMIT_READBACK_MISMATCH');
+const invoice={version:BILL,scope:'INDEPENDENT_REQUEST_ATTRIBUTION',approval_id:id,receipt_sha256:r.receipt.receipt_sha256,request_sha256:p.request_sha256,payload_sha256:p.payload_sha256,rate_card_sha256:permit.rate_card_sha256,served_model:card.served_model,currency:'USD',billed_usd_micros:220,gross_usd_micros:220,credits_usd_micros:0,positive_adjustments_usd_micros:0,negative_adjustments_usd_micros:0,adjustment_evidence_sha256:'d'.repeat(64),sku_evidence_sha256:'a'.repeat(64),pricing_basis_sha256:'b'.repeat(64),zero_reason_evidence_sha256:null,usage:r.receipt.usage,usage_source_sha256:'a'.repeat(64),billing_source_sha256:'b'.repeat(64),attribution_evidence_sha256:'c'.repeat(64),observed_at:iso(later-1000),finality:'PERIOD_CLOSED',finality_evidence_sha256:'d'.repeat(64)};
+async function reviewInvoice(b){
+ const billingSha=await sha(canonical(b)),attribution={version:'AOS_BILLING_ATTRIBUTION_V110B51',billing_sha256:billingSha,evidence_sha256:r.evidence.evidence_sha256,approval_id:id,project_ref_sha256:permit.project_ref_sha256,execution_db_sha256:permit.execution_db_sha256,credential_version:permit.credential_version,provider_response_id_sha256:r.evidence.provider_response_id_sha256,service_tier:'STANDARD'};
+ return reconcilePersonalPaidReadback({...billingArgs,billingJson:JSON.stringify(b),reviewedBillingSha256:billingSha,attributionJson:JSON.stringify(attribution),reviewedAttributionSha256:await sha(canonical(attribution))});
+}
+let bill=await reviewInvoice(invoice);assert.equal(bill.status,'RECONCILIATION_REVIEW_CANDIDATE');assert.equal(bill.estimated_usage_usd_micros,220);assert.equal(bill.billing_settled,false);assert.equal(bill.next_pilot_allowed,false);assert.equal(bill.provider_hard_cap_verified,false);
+bill=await reviewInvoice({...invoice,billed_usd_micros:6000,gross_usd_micros:6000});assert.equal(bill.status,'BILLING_EXCEEDS_USAGE_ESTIMATE');
+bill=await reviewInvoice({...invoice,billed_usd_micros:100,gross_usd_micros:7000,credits_usd_micros:6900});assert.equal(bill.status,'OVER_RESERVATION_REVIEW');assert.equal(bill.gross_exposure_usd_micros,'7000');assert.equal(bill.billing_settled,false);
+bill=await reviewInvoice({...invoice,scope:'DEDICATED_PROJECT_WINDOW'});assert.equal(bill.reason,'PROJECT_WINDOW_REVIEW_ONLY');assert.equal(bill.reported_billed_usd_micros,null);
 console.log('AOS_PERSONAL_PAID_CANDIDATE_PASS');
