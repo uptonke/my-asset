@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "c18b941bf450d9b2c68562d05522b3f436d79f0e",
+  "baseline": "635197b99569036f8a4e4597b50f6fcabb40faac",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -500,8 +500,8 @@
     },
     {
       "id": "AOS-100",
-      "status": "CI_PASS",
-      "scope": "Offline Research Preview candidate: static fixture report, release gate, inventory and isolated revert rehearsal.",
+      "status": "INTEGRATION_PASS",
+      "scope": "Published Offline Research Preview at exact PR 278 merge target; seven gates pass, public synthetic replay only.",
       "evidence": [
         {
           "target": "eadbc8bde3562748b502ed28d5c843cc3022750b",
@@ -519,7 +519,7 @@
           "id": 278
         }
       ],
-      "next": "Exact PR 278 target/tree and six gates rechecked. Independent review packet in b.6 closeout; seventh gate and separate exact-target release authorization pending."
+      "next": "aos-v1.0.0 published and exact tag readback verified 2026-12-14. Preserve target; no live provider, private data, deployment or multi-agent admission."
     },
     {
       "id": "AOS-110A",
@@ -776,20 +776,35 @@
           "id": 292
         }
       ],
-      "next": "PR 292 merged, CI PASS. Review A received (conditional diagnostic); Review B and owner runtime pending. Hosted preflight partial; no SQL/spend/tag."
+      "next": "PR 292 merged, CI PASS. Review A conditional diagnostic; Review B PASS and V100 published. Owner runtime and hosted preflight still pending; no SQL/spend."
     },
     {
       "id": "AOS-110B7",
-      "status": "IMPLEMENTED",
+      "status": "CI_PASS",
       "scope": "Versioned split adjustment billing, conservative SQL catalog preflight, bound diagnostic-only candidate, restore/revocation governance and read-job dependency pins.",
       "evidence": [
         {
           "target": "c18b941bf450d9b2c68562d05522b3f436d79f0e",
           "kind": "pr",
           "id": 292
+        },
+        {
+          "target": "f61e7e232e5afdd72047ca0656c93950a6506ef1",
+          "kind": "run",
+          "id": 49247169694
+        },
+        {
+          "target": "f61e7e232e5afdd72047ca0656c93950a6506ef1",
+          "kind": "run",
+          "id": 49247169600
+        },
+        {
+          "target": "635197b99569036f8a4e4597b50f6fcabb40faac",
+          "kind": "pr",
+          "id": 293
         }
       ],
-      "next": "Candidate CI and independent review pending; no deployment or migration. Actual provider cost, hosted role/exposure and restore controls require separate evidence."
+      "next": "PR 293 merged; exact head CI and PG16/17 PASS, merge tree identical. Independent B7 review, owner runtime, managed SQL, restore controls and actual provider/billing evidence pending."
     }
   ],
   "known_issues": [
