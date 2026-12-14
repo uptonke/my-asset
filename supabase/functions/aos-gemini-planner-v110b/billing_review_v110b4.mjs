@@ -2,6 +2,7 @@
 // Never infers a per-request charge from a shared-project aggregate.
 import {prepare,sha,strictJSON,VERSION as RECEIPT_VERSION} from './planner.mjs';
 import {assessCost} from './cost_gate_v110b3.mjs';
+import {assessPersonalCost,PROFILE} from './personal_paid_cost.mjs';
 export const VERSION='AOS_GEMINI_BILLING_EVIDENCE_V110B7';
 const HISTORICAL_B51='AOS_GEMINI_BILLING_EVIDENCE_V110B51';
 const HISTORICAL='AOS_GEMINI_BILLING_REVIEW_V110B4';
@@ -37,8 +38,8 @@ function canonicalBillingNumbers(text){
 // Inputs are separately retained private evidence. The caller must verify
 // actual provider attribution and independent DB readback. Equality/hashes
 // alone cannot establish provenance, so all outputs stay unsettled.
-export async function reconcileBilling({receiptJson,readbackJson,expectedReceiptSha256,approvalJson,
- cardJson,reviewedCardSha256,claimedAt,now,billingJson,reviewedBillingSha256,approvedMaxMicros=100000,prepareRequest=prepare}={}){
+async function reconcileCore({receiptJson,readbackJson,expectedReceiptSha256,approvalJson,
+ cardJson,reviewedCardSha256,claimedAt,now,billingJson,reviewedBillingSha256,approvedMaxMicros=100000,prepareRequest=prepare}={},personal=false){
  if(!uint(now,8640000000000000)||!hash(expectedReceiptSha256))return hold('MISSING_READBACK');
  let r,db,a;try{r=strictJSON(receiptJson,16384);db=strictJSON(readbackJson,16384);a=strictJSON(approvalJson,16384);}catch{return hold('EVIDENCE_INVALID');}
  if(!exact(r,RECEIPT)||canonical(r)!==canonical(db)||r.receipt_sha256!==expectedReceiptSha256)return hold('RECEIPT_READBACK_MISMATCH');
@@ -56,8 +57,8 @@ export async function reconcileBilling({receiptJson,readbackJson,expectedReceipt
  let p;try{p=await prepareRequest(r.model);}catch{return hold('MODEL_INVALID');}
  if(p.request_sha256!==r.request_sha256||p.payload_sha256!==r.payload_sha256)return hold('REQUEST_BINDING_MISMATCH');
  const ct=instant(claimedAt);if(!Number.isFinite(ct)||ct>now)return hold('CLAIM_TIME_INVALID');
- const c=await assessCost({model:r.model,cardJson,reviewedCardSha256,now:ct,maxMicros:approvedMaxMicros,prepareRequest});
- if(c.status!=='REVIEW_CANDIDATE_ONLY'||!a||typeof a!=='object')return hold('RATE_EVIDENCE_INVALID');
+ const c=await (personal?assessPersonalCost:assessCost)({model:r.model,cardJson,reviewedCardSha256,now:ct,maxMicros:approvedMaxMicros,prepareRequest});
+ if(c.status!==(personal?'ESTIMATE_REVIEW_CANDIDATE_ONLY':'REVIEW_CANDIDATE_ONLY')||!a||typeof a!=='object')return hold('RATE_EVIDENCE_INVALID');
  const expected=c.approval_template;
  if(!exact(a,[...Object.keys(expected),'approval_id','owner_id'])||!uuid(a.owner_id)||a.approval_id!==r.approval_id||
     Object.keys(expected).some(k=>k==='expires_at'?Date.parse(a[k])!==Date.parse(expected[k]):a[k]!==expected[k])||
@@ -103,4 +104,13 @@ export async function reconcileBilling({receiptJson,readbackJson,expectedReceipt
  if(estimate!==null&&estimate>0&&b.billed_usd_micros===0&&!hash(b.zero_reason_evidence_sha256))return hold('ZERO_CHARGE_EVIDENCE_PENDING',amounts);
  // 48h is a minimum review lag, not a proof of finality; never auto-settle.
  return {...result,status:'RECONCILIATION_REVIEW_CANDIDATE'};
+}
+
+// Separate fixed entrypoints. Callers cannot override the strict assessor.
+export function reconcileBilling(args={}){return reconcileCore(args,false);}
+export async function reconcilePersonalEstimatedBilling(args={}){
+ const r=await reconcileCore(args,true);
+ return {...r,version:'AOS_PERSONAL_PAID_BILLING_REVIEW_V1',profile:PROFILE,provider_hard_cap_verified:false,all_request_charges_covered:false,
+  usage_compliance:r.usage_compliance==='WITHIN_REPORTED_BOUNDS'?'WITHIN_REPORTED_ESTIMATE':r.usage_compliance==='UNKNOWN_OR_OUT_OF_BOUNDS'?'UNKNOWN_OR_OUTSIDE_ESTIMATE':r.usage_compliance,
+  status:r.status==='BILLING_EXCEEDS_USAGE_CEILING'?'BILLING_EXCEEDS_USAGE_ESTIMATE':r.status};
 }

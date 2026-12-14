@@ -144,6 +144,8 @@ jobs:
 
       - name: AOS external registry persistent SQLite and auth fixture (offline)
         run: node tests/test_aos_cloudflare_registry.mjs
+      - name: AOS personal paid first-pilot admission (offline)
+        run: node tests/test_aos_personal_paid_candidate.mjs
       - name: AOS Gemini planner gateway and contract parity (offline)
         run: |
           node tests/test_aos_gemini_planner_v110b.mjs

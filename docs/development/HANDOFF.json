@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "3fa69d5ad838ff57845aeaa8790a46a2e87dffde",
+  "baseline": "51e44b121dd57cbbd6a02e5a5127213ff17284a2",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -954,6 +954,24 @@
         }
       ],
       "next": "WORM design merged; proposed narrow personal paid probe policy retains DO and defers WORM. Dual restore residual remains known; hosted runtime, trust and paid admission pending."
+    },
+    {
+      "id": "AOS-PERSONAL-PAID",
+      "status": "IMPLEMENTED",
+      "scope": "Separate estimate-only first-pilot permit, signed risk/budget/registry identity, null-pinned authenticated gateway and legacy SQL digest binding; synthetic negative regressions.",
+      "evidence": [
+        {
+          "target": "7fee5a7dd341726b5bfa8596aca58ba9bd339ea0",
+          "kind": "run",
+          "id": 49287404323
+        },
+        {
+          "target": "51e44b121dd57cbbd6a02e5a5127213ff17284a2",
+          "kind": "pr",
+          "id": 305
+        }
+      ],
+      "next": "Candidate CI/review pending. Offline billing/readback adapter included; actual pins, isolated project, keys, hosted tests, disable/revoke and exact pilot authorization remain pending."
     }
   ],
   "known_issues": [

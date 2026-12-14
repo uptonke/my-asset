@@ -45,5 +45,26 @@
     "sql_upgrade": "sql/aos_gemini_probe_v110b5_upgrade.sql",
     "verify_jwt": true,
     "provider_authorized": false
+  },
+  "personal_paid_candidate": {
+    "entrypoint": "personal_paid_index.ts",
+    "files": [
+      "personal_paid_index.ts",
+      "personal_paid_gateway.mjs",
+      "personal_paid_admission.mjs",
+      "personal_paid_cost.mjs",
+      "planner.mjs",
+      "review_permit_v110b5.mjs",
+      "cost_gate_v110b3.mjs",
+      "diagnostic_gateway_v110b7.mjs",
+      "runtime_acceptance_v110b3.mjs",
+      "permit_consumption.mjs",
+      "registry_http_adapter.mjs",
+      "registry_protocol.mjs"
+    ],
+    "sql_upgrade": "sql/aos_gemini_probe_v110b5_upgrade.sql",
+    "verify_jwt": true,
+    "provider_authorized": false,
+    "profile": "PERSONAL_PAID_MANUAL_PROBE"
   }
 }
