@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "044c2a8b33d73290a61c5cccbe0944703ed75473",
+  "baseline": "78b77b912b0ed73cd122951615f59f9ced5ac31d",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -893,9 +893,32 @@
           "target": "044c2a8b33d73290a61c5cccbe0944703ed75473",
           "kind": "pr",
           "id": 300
+        },
+        {
+          "target": "265885c0934cb173ca8af2bf15ac9f6622e1bc9c",
+          "kind": "run",
+          "id": 49271212710
+        },
+        {
+          "target": "78b77b912b0ed73cd122951615f59f9ced5ac31d",
+          "kind": "pr",
+          "id": 301
         }
       ],
-      "next": "Offline CI PASS; Cloudflare Free SQLite Durable Object proposed for external registry. No service created. Independent history, authenticated adapter, restore drill, trust and provider bounds still required."
+      "next": "Registry selection merged; candidate Worker, authenticated adapter and real SQLite fixture proposed. Cloudflare runtime, independent rollback control, trust, account bounds and deployment pending."
+    },
+    {
+      "id": "AOS-REGISTRY",
+      "status": "IMPLEMENTED",
+      "scope": "Disabled Worker and SQLite Durable Object candidate, segregated HMAC roles, fixed-route adapter, persistent local tests and explicit self-restore residual witness.",
+      "evidence": [
+        {
+          "target": "78b77b912b0ed73cd122951615f59f9ced5ac31d",
+          "kind": "pr",
+          "id": 301
+        }
+      ],
+      "next": "Candidate CI pending; no actual Cloudflare runtime, account, endpoint, key or independent history. Keep provider NO_GO until all admission gates pass."
     }
   ],
   "known_issues": [
