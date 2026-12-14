@@ -27,3 +27,5 @@ Official docs retrieved via public pages: https://ai.google.dev/gemini-api/docs/
 ## Tests and acceptance
 
 Existing legacy Node/Python regression and PG16/17 actual lock races remain; new Node tests cover signed permit, bad signature/key/price period, zero evidence, no trust root, bound mismatch, revoke after claim, sidecar, estimate/actual anomaly, diagnostic and inbound deadline. Disposable PG upgrade only after legacy tests, with full row compare, actual bound claim/finish races, effective role denial, revocation and evidence readback. These are synthetic/disposable evidence, not live. Local RED/GREEN not executed by implementer; external reviewers reproduced original defects; candidate CI pending. No production deployment/migration, account creation, credential read/change, provider request, billing ingestion, financial data admission or release. H-01/H-02 remain BLOCK_LIVE_PROBE, billing NO_GO, M-04 pending. Scope-specific independent review required before any separate deployment decision.
+
+Follow-up exact-target review and remediation: [V110B51](AOS_GEMINI_AUDIT_REMEDIATION_V110B51.md). Original candidate remains historical; not deployed.

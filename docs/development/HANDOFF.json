@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "42ec29066f5d956f3747b7684c9c8e094bacfecf",
+  "baseline": "23beacee1a06fda64659b933169312582fd8e399",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -706,10 +706,33 @@
     },
     {
       "id": "AOS-110B5",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Audit remediation candidate: signed permit, bound SQL claim, private executor, receipt sidecar, billing anomaly checks and diagnostic hardening.",
+      "evidence": [
+        {
+          "target": "bf8a568041a1fc30c50cc639d17c22abf23a830b",
+          "kind": "run",
+          "id": 49227084582
+        },
+        {
+          "target": "bf8a568041a1fc30c50cc639d17c22abf23a830b",
+          "kind": "run",
+          "id": 49227084538
+        },
+        {
+          "target": "23beacee1a06fda64659b933169312582fd8e399",
+          "kind": "pr",
+          "id": 289
+        }
+      ],
+      "next": "PR 289 merged, CI passed. Independent review FAIL for live/SQL/billing; disabled conditional. Eight follow-up findings addressed in b.5.1 candidate."
+    },
+    {
+      "id": "AOS-110B51",
+      "status": "PENDING",
+      "scope": "Eight scoped audit fixes: REST and packet compatibility, restricted migrator, DB binding, failure receipts, billing schema and diagnostics.",
       "evidence": [],
-      "next": "Candidate CI and changed-scope review; separately authorize disabled deployment or SQL upgrade. Provider evidence and trust root absent, live/billing NO_GO."
+      "next": "Verify targeted CI and exact deployment/SQL. Hosted actor, true provider costs, trust root, runtime and billing evidence remain pending; no live authority."
     }
   ],
   "known_issues": [

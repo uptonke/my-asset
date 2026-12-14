@@ -25,3 +25,5 @@ V110B3 offline cost/runtime candidate: see [contract and evidence limitations](A
 V110B3b–B4 implementation consolidated into [one candidate](AOS_GEMINI_PRESEND_BILLING_V110B4.md). CI, scoped review, disabled runtime deployment and acceptance, actual provider evidence, separately approved paid attempt and independent billing settlement remain sequential gates.
 
 V110B5 [audit remediation](AOS_GEMINI_AUDIT_REMEDIATION_V110B5.md) supersedes proposed b3/b4 live entrypoint. Keep actual provider/billing and production acceptance separately blocked.
+
+V110B51 [targeted audit remediation](AOS_GEMINI_AUDIT_REMEDIATION_V110B51.md) addresses eight findings without expanding scope; external runtime, provider and billing gates remain separate.
