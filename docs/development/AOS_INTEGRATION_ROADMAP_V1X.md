@@ -27,3 +27,5 @@ V110B3b–B4 implementation consolidated into [one candidate](AOS_GEMINI_PRESEND
 V110B5 [audit remediation](AOS_GEMINI_AUDIT_REMEDIATION_V110B5.md) supersedes proposed b3/b4 live entrypoint. Keep actual provider/billing and production acceptance separately blocked.
 
 V110B51 [targeted audit remediation](AOS_GEMINI_AUDIT_REMEDIATION_V110B51.md) addresses eight findings without expanding scope; external runtime, provider and billing gates remain separate.
+
+V110B6 [diagnostic closeout and offline preview review preparation](AOS_ACCEPTANCE_CLOSEOUT_V110B6.md): fresh bounded source/catalog readback, partial hosted SQL preflight, proposed non-PowerShell route and two separate external review targets. Owner runtime deferred, no exception; no new live authority or 1.2 admission.

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "17680f9686b99d580cf84c7965aea52ed90c8344",
+  "baseline": "3a7f9fed05f1daa00bd4107fa9e466866c255407",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -519,7 +519,7 @@
           "id": 278
         }
       ],
-      "next": "Merged PR 278; six of seven preview gates supported. Independent review and exact-target owner release approval pending; no tag or live authorization."
+      "next": "Exact PR 278 target/tree and six gates rechecked. Independent review packet in b.6 closeout; seventh gate and separate exact-target release authorization pending."
     },
     {
       "id": "AOS-110A",
@@ -748,7 +748,25 @@
           "id": 290
         }
       ],
-      "next": "Merged PR 290; CI and restricted PG16/17 passed. Diagnostic-only Edge v2 deployed and source readback exact; owner runtime and hosted SQL preflight pending."
+      "next": "PR 290 CI passed; v2 source, JWT and eight metadata flags rechecked. Owner runtime deferred; hosted actor/catalog preflight partial. No SQL or live provider authority."
+    },
+    {
+      "id": "AOS-110B6",
+      "status": "PENDING",
+      "scope": "Read-only diagnostic closeout, managed SQL preflight, proposed browser-assisted acceptance and two exact-target external review packages.",
+      "evidence": [
+        {
+          "target": "3a7f9fed05f1daa00bd4107fa9e466866c255407",
+          "kind": "pr",
+          "id": 291
+        },
+        {
+          "target": "0e8a30e8b06a674794086fddae2fe8cad02c9156",
+          "kind": "run",
+          "id": 49234617484
+        }
+      ],
+      "next": "Review docs-only candidate CI; obtain separate B51 and V100 reviews. Runtime remains pending; no SQL, spend, tag, or 1.2 admission."
     }
   ],
   "known_issues": [
