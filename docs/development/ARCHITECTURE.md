@@ -57,3 +57,5 @@ The root [update_stock_meta.py](../../update_stock_meta.py) differs from the scr
 [AOS 1.1.0a public provider probe](AOS_PROVIDER_PROBE_V110A.md) adds a manually gated transport candidate for public synthetic planning; no live acceptance or production caller.
 
 [AOS 1.1.0b Gemini planner gateway](AOS_GEMINI_PLANNER_V110B.md) proposes a separate owner-gated public one-shot endpoint and SQL approval/usage ledger; no deployment or paid acceptance.
+
+[AOS 1.1.0b.1 PostgreSQL acceptance](AOS_GEMINI_POSTGRES_V110B1.md) adds disposable real-role and row-lock tests and strengthens the proposed install; no live deployment.

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "c82af6215e7162f6fbcbbfd69dd51dff56ba1f53",
+  "baseline": "e9bd9f1943a72f832bd88ed8d414de735933cb7f",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -546,10 +546,33 @@
     },
     {
       "id": "AOS-110B",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Gemini-first fixed public planner gateway, V010/V031 adapter and separate proposed one-shot SQL approval/usage ledger.",
+      "evidence": [
+        {
+          "target": "364e9387b54849191591987fad9e7cb5a7e3b9e9",
+          "kind": "run",
+          "id": 49198263403
+        },
+        {
+          "target": "364e9387b54849191591987fad9e7cb5a7e3b9e9",
+          "kind": "run",
+          "id": 49198263314
+        },
+        {
+          "target": "e9bd9f1943a72f832bd88ed8d414de735933cb7f",
+          "kind": "pr",
+          "id": 281
+        }
+      ],
+      "next": "PR 281 merged; gateway mock and V010/V031 parity passed. Real database, deployment, actual provider and billing remain pending."
+    },
+    {
+      "id": "AOS-110B1",
+      "status": "PENDING",
+      "scope": "Disposable PostgreSQL 16 CI, row-lock claim/finish races, roles, model/expiry/budget, readback, monotonic state and receipt hardening.",
       "evidence": [],
-      "next": "Review exact CI, disposable DB roles/concurrency and independent review. Separate deployment and one-shot paid approval, private receipt and billing readback pending."
+      "next": "Review exact CI and isolated DB evidence; independent security review, separate deployment and live provider/billing acceptance pending."
     }
   ],
   "known_issues": [

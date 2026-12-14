@@ -1,0 +1,209 @@
+"""Real PostgreSQL 16 integration tests on a fresh disposable CI database."""
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
+from pathlib import Path
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import time
+
+ROOT=Path(__file__).resolve().parents[1]
+DB="aos_v110b1_disposable"
+TABLE="public.aos_gemini_probe_v110b"
+OWNER="00000000-0000-4000-8000-000000000001"
+APPROVAL="00000000-0000-4000-8000-000000000002"
+OTHER="00000000-0000-4000-8000-000000000003"
+MODEL="gemini-2.5-flash"
+NEW_MODEL="gemini-3.8-flash"
+CLAIM="public.aos_gemini_claim_v110b"
+FINISH="public.aos_gemini_finish_v110b"
+PAYLOAD="a"*64
+
+
+def require(ok,message):
+    if not ok:
+        raise AssertionError(message)
+
+
+def lit(x):
+    return "'"+str(x).replace("'","''")+"'"
+
+
+class DBTest:
+    def __init__(self,port):
+        require(1<=port<=65535,"invalid port")
+        self.env={"PATH":os.environ["PATH"],"PGPASSWORD":"test-only",
+                  "PGCONNECT_TIMEOUT":"5","LC_ALL":"C"}
+        self.cmd=["psql","-X","-q","-A","-t","-v","ON_ERROR_STOP=1",
+                  "-h","127.0.0.1","-p",str(port),"-U","postgres","-d",DB]
+
+    def run(self,sql,*,role=None,denied=None,app="aos-test"):
+        require(role in (None,"anon","authenticated","service_role"),"role")
+        command="SET statement_timeout='15s';\n"
+        if role:
+            command+="SET ROLE "+role+";\n"
+        r=subprocess.run(self.cmd,input="\\set VERBOSITY verbose\n"+command+sql+"\n",
+                         env={**self.env,"PGAPPNAME":app},text=True,
+                         capture_output=True,timeout=25)
+        if denied:
+            require(r.returncode!=0 and denied in r.stderr,"expected SQLSTATE "+denied)
+            return ""
+        require(r.returncode==0,"psql failure: "+r.stderr[-1600:])
+        return r.stdout.strip()
+
+    def file(self,path):
+        r=subprocess.run(self.cmd+["-f",str(ROOT/path)],env=self.env,
+                         text=True,capture_output=True,timeout=30)
+        require(r.returncode==0,"SQL fixture failed: "+r.stderr[-1600:])
+
+    def insert(self,*,model=MODEL,expiry="1 hour",reserve=6144,payload=PAYLOAD):
+        vals=[APPROVAL,OWNER,model,model,payload,"b"*64]
+        return ("INSERT INTO "+TABLE+" (approval_id,owner_id,model,expected_served_model,"
+                "payload_sha256,rate_card_sha256,expires_at,input_upper,output_upper,input_rate,output_rate,reserved_micros) VALUES ("
+                +",".join(lit(x) for x in vals)+",clock_timestamp()+interval "+lit(expiry)
+                +",4096,1024,1000000,2000000,"+str(reserve)+");")
+
+    def seed(self,**kw):
+        # Admin reset ONLY in disposable tests between independent fixtures.
+        self.run("DELETE FROM "+TABLE+";")
+        self.run(self.insert(**kw))
+
+    def claim(self,owner=OWNER,model=MODEL,payload=PAYLOAD,approval=APPROVAL):
+        return "SELECT coalesce("+CLAIM+"("+",".join(lit(x) for x in (owner,approval,model,payload))+")::text,'DENIED');"
+
+    def finish(self,receipt,owner=OWNER):
+        return "SELECT "+FINISH+"("+",".join(lit(x) for x in (owner,APPROVAL,json.dumps(receipt,separators=(",",":"))))+"::jsonb);"
+
+    def race(self,sql,*,first,second,label):
+        # Witness actual row-lock contention, not simply two sequential calls.
+        p=subprocess.Popen(self.cmd,env={**self.env,"PGAPPNAME":"aos-holder"},
+                           stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+                           text=True,bufsize=1)
+        worker=ThreadPoolExecutor(max_workers=1)
+        try:
+            p.stdin.write("SET statement_timeout='15s'; SET ROLE service_role; BEGIN;\n"+sql+"\n\\echo AOS_HELD\n")
+            p.stdin.flush()
+            line=p.stdout.readline().strip()
+            require(line==first if first=="t" else line!="DENIED" and bool(json.loads(line)),label+" first")
+            require(p.stdout.readline().strip()=="AOS_HELD",label+" holder")
+            future=worker.submit(self.run,sql,role="service_role",app="aos-contender")
+            deadline=time.monotonic()+8
+            while time.monotonic()<deadline:
+                if self.run("SELECT count(*) FROM pg_stat_activity WHERE application_name='aos-contender' AND wait_event_type='Lock';")=="1":
+                    break
+                require(not future.done(),label+" no lock contention")
+                time.sleep(.05)
+            else:
+                raise AssertionError(label+" lock not witnessed")
+            p.stdin.write("COMMIT;\n\\q\n")
+            p.stdin.flush()
+            require(p.wait(timeout=5)==0,label+" commit")
+            require(future.result(timeout=10)==second,label+" second")
+        finally:
+            if p.poll() is None:
+                p.kill()
+                p.wait(timeout=5)
+            worker.shutdown(wait=True,cancel_futures=True)
+            for stream in (p.stdin,p.stdout,p.stderr):
+                if stream:
+                    stream.close()
+        print("AOS_V110B1_REAL_LOCK_RACE_PASS",label)
+
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--port",type=int,required=True)
+    args=p.parse_args()
+    require(os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("AOS_DISPOSABLE_DB")=="1","CI disposable guard")
+    d=DBTest(args.port)
+    require(d.run("SELECT current_database()||':'||(current_setting('server_version_num')::int/10000)::text;")==DB+":16","database/version")
+    require(d.run("SELECT count(*) FROM pg_catalog.pg_tables WHERE schemaname='public';")=="0","database not empty")
+    require(d.run("SELECT count(*) FROM pg_roles WHERE rolname IN ('anon','authenticated','service_role');")=="0","roles already present")
+    d.run("""CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN BYPASSRLS;
+GRANT USAGE ON SCHEMA public TO anon,authenticated,service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon,authenticated,service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon,authenticated,service_role;""")
+    d.file(Path("sql/aos_gemini_probe_v110b.sql"))
+    require(d.run("SELECT count(*) FROM "+TABLE+";")=="0","unexpected approval")
+    require(d.run("SELECT relrowsecurity FROM pg_class WHERE oid='"+TABLE+"'::regclass;")=="t","RLS")
+    d.file(Path("tests/sql/aos_gemini_probe_v110b_disposable.sql"))
+    require(d.run("SELECT count(*) FROM "+TABLE+";")=="0","fixture rollback")
+    d.seed()
+    for role in ("anon","authenticated"):
+        for sql in ("SELECT * FROM "+TABLE+";",d.claim(),d.finish({}),
+                    "UPDATE "+TABLE+" SET state='CLAIMED';",d.insert(),"DELETE FROM "+TABLE+";"):
+            d.run(sql,role=role,denied="42501")
+    for sql in (d.insert(),"DELETE FROM "+TABLE+";","UPDATE "+TABLE+" SET reserved_micros=1;",
+                "UPDATE "+TABLE+" SET model="+lit(NEW_MODEL)+";"):
+        d.run(sql,role="service_role",denied="42501")
+    d.run(d.insert(),denied="23505")
+    for sql in (d.claim(owner=OTHER),d.claim(model=NEW_MODEL),d.claim(payload="c"*64),d.claim(approval=OTHER)):
+        require(d.run(sql,role="service_role")=="DENIED","claim identity mismatch")
+    for expiry in ("-1 second","25 hours"):
+        d.seed(expiry=expiry)
+        require(d.run(d.claim(),role="service_role")=="DENIED","expiry")
+    d.run("DELETE FROM "+TABLE+";")
+    for reserve in (0,6143,100001):
+        d.run(d.insert(reserve=reserve),denied="23514")
+    d.seed(model=NEW_MODEL)
+    require(d.run(d.claim(model=MODEL),role="service_role")=="DENIED","old model admitted")
+    require(json.loads(d.run(d.claim(model=NEW_MODEL),role="service_role"))["model"]==NEW_MODEL,"new model denied")
+    require(d.run(d.claim(model=NEW_MODEL),role="service_role")=="DENIED","approval reuse")
+    print("AOS_V110B1_ROLE_MODEL_BUDGET_PASS")
+    d.seed()
+    d.run("BEGIN;\n"+d.claim()+"\nROLLBACK;",role="service_role")
+    require(d.run("SELECT state FROM "+TABLE+";")=="APPROVED","rollback")
+    d.race(d.claim(),first="json",second="DENIED",label="claim")
+    require(d.run("SELECT state FROM "+TABLE+";")=="CLAIMED","claim state")
+    d.run("UPDATE "+TABLE+" SET state='APPROVED',claimed_at=NULL;",role="service_role",denied="23514")
+    require(d.run(d.claim(),role="service_role")=="DENIED","interrupted claim reused")
+    # Actual gateway-produced receipt, but Auth/RPC/provider in Node fixture mocked.
+    raw=subprocess.check_output(["node",str(ROOT/"tests/aos_gemini_planner_fixture_v110b.mjs"),"emit"],text=True,timeout=20)
+    fixture=json.loads(raw)
+    receipt=fixture["packet"]["receipt"]
+    require(receipt==fixture["stored"] and receipt["status"]=="PUBLIC_PLAN_VALIDATED","fixture receipt")
+    d.seed(payload=receipt["payload_sha256"])
+    require(d.run(d.finish(receipt),role="service_role")=="f","finish before claim")
+    require(json.loads(d.run(d.claim(payload=receipt["payload_sha256"]),role="service_role"))["reserved_micros"]==6144,"reserve")
+    for field,value in (("execution_permission",True),("billing_settled",True),("actual_billed_usd_micros",0),
+                        ("served_model","different"),("reserved_assumed_usd_micros",1),
+                        ("raw_body","fixture"),("http_status",{"bad":"nested"})):
+        bad=deepcopy(receipt);bad[field]=value
+        require(d.run(d.finish(bad),role="service_role")=="f","invalid receipt "+field)
+    for field,value in (("input_tokens",4097),("output_tokens",513),("reasoning_tokens",2000),
+                        ("total_tokens",0),("input_tokens",None),("cached_input_tokens",101),
+                        ("input_tokens",{"bad":"nested"})):
+        bad=deepcopy(receipt);bad["usage"][field]=value
+        if field in ("input_tokens","output_tokens","reasoning_tokens") and type(value) is int:
+            bad["usage"]["total_tokens"]=sum(bad["usage"][k] for k in ("input_tokens","output_tokens","reasoning_tokens"))
+        require(d.run(d.finish(bad),role="service_role")=="f","invalid usage "+field)
+    require(d.run(d.finish(receipt,owner=OTHER),role="service_role")=="f","wrong owner finish")
+    d.race(d.finish(receipt),first="t",second="f",label="finish")
+    stored=json.loads(d.run("SELECT receipt::text FROM "+TABLE+" WHERE state='RECORDED';",role="service_role"))
+    require(stored==receipt,"independent session readback")
+    h=stored.pop("receipt_sha256")
+    require(hashlib.sha256(json.dumps(stored,sort_keys=True,separators=(",",":"),ensure_ascii=False).encode()).hexdigest()==h,"digest")
+    require(stored["actual_billed_usd_micros"] is None and stored["billing_settled"] is False,"billing")
+    d.run("UPDATE "+TABLE+" SET state='APPROVED',claimed_at=NULL,recorded_at=NULL,receipt=NULL;",role="service_role",denied="23514")
+    d.run("UPDATE "+TABLE+" SET receipt='{}'::jsonb;",role="service_role",denied="23514")
+    require(d.run(d.finish(receipt),role="service_role")=="f","terminal finish reused")
+    print("AOS_V110B1_RECEIPT_READBACK_PASS")
+    d.seed(payload=receipt["payload_sha256"])
+    d.run(d.claim(payload=receipt["payload_sha256"]),role="service_role")
+    uncertain=deepcopy(receipt)
+    uncertain.update(status="TRANSPORT_UNCERTAIN",served_model=None,plan_sha256=None,http_status=None,
+                     usage={k:None for k in receipt["usage"]})
+    uncertain.pop("receipt_sha256")
+    uncertain["receipt_sha256"]=hashlib.sha256(json.dumps(uncertain,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+    require(d.run(d.finish(uncertain),role="service_role")=="t","uncertain receipt")
+    require(d.run(d.claim(payload=receipt["payload_sha256"]),role="service_role")=="DENIED","uncertain retry")
+    d.run("DROP TABLE "+TABLE+"; DROP FUNCTION "+CLAIM+"(uuid,uuid,text,text); DROP FUNCTION "+FINISH+"(uuid,uuid,jsonb); DROP FUNCTION public.aos_gemini_transition_guard_v110b1();")
+    require(d.run("SELECT count(*) FROM pg_catalog.pg_tables WHERE schemaname='public';")=="0","cleanup")
+    print("AOS_V110B1_DISPOSABLE_POSTGRES_PASS")
+
+
+if __name__=="__main__":
+    main()
