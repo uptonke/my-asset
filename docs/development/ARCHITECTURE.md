@@ -61,3 +61,5 @@ The root [update_stock_meta.py](../../update_stock_meta.py) differs from the scr
 [AOS 1.1.0b.1 PostgreSQL acceptance](AOS_GEMINI_POSTGRES_V110B1.md) adds disposable real-role and row-lock tests and strengthens the proposed install; no live deployment.
 
 [AOS 1.1.0b.2 deployment preflight](AOS_GEMINI_DEPLOYMENT_V110B2.md) adds PostgreSQL 17 parity and a read-only post-install metadata gate. No deployment or paid call.
+
+[AOS 1.1.0b.2 independent review reconciliation](AOS_GEMINI_INDEPENDENT_REVIEW_V110B2.md) records the exact reviewed target, all findings and conditional disabled-only eligibility; production acceptance and live use remain unadmitted.

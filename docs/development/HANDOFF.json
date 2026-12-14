@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "e560252a06f68bed8b210f1e40766f2c415a9df6",
+  "baseline": "bfaa52a2ad0f53e6bbfeb4fc8fa5524ab702f101",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -594,8 +594,24 @@
       "id": "AOS-110B2",
       "status": "PENDING",
       "scope": "Deployment preflight, PostgreSQL 16/17 parity and read-only post-install metadata gate. No production changes.",
-      "evidence": [],
-      "next": "Review both CI lanes and independent review. Confirm disabled config and separately authorize exact production SQL/Edge deploy; no provider call."
+      "evidence": [
+        {
+          "target": "63a1b25ebf3c8d0959c7ab085a866008284dfb35",
+          "kind": "run",
+          "id": 49206838712
+        },
+        {
+          "target": "63a1b25ebf3c8d0959c7ab085a866008284dfb35",
+          "kind": "run",
+          "id": 49206838755
+        },
+        {
+          "target": "bfaa52a2ad0f53e6bbfeb4fc8fa5524ab702f101",
+          "kind": "pr",
+          "id": 283
+        }
+      ],
+      "next": "PR 283 merged; PG16/17 integration PASS; independent review accepted at exact target, CONDITIONAL_GO disabled only. Verify config before deployment. H-01/M-02 block live probe."
     }
   ],
   "known_issues": [
