@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "78b77b912b0ed73cd122951615f59f9ced5ac31d",
+  "baseline": "843ca29a36603b7bc1b3fc973c8e226912f57269",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -909,16 +909,31 @@
     },
     {
       "id": "AOS-REGISTRY",
-      "status": "IMPLEMENTED",
+      "status": "CI_PASS",
       "scope": "Disabled Worker and SQLite Durable Object candidate, segregated HMAC roles, fixed-route adapter, persistent local tests and explicit self-restore residual witness.",
       "evidence": [
         {
           "target": "78b77b912b0ed73cd122951615f59f9ced5ac31d",
           "kind": "pr",
           "id": 301
+        },
+        {
+          "target": "d4feec4a98cc257dbe8e31e3e6c0810d23002fc8",
+          "kind": "run",
+          "id": 49272304867
+        },
+        {
+          "target": "d4feec4a98cc257dbe8e31e3e6c0810d23002fc8",
+          "kind": "run",
+          "id": 49272304904
+        },
+        {
+          "target": "843ca29a36603b7bc1b3fc973c8e226912f57269",
+          "kind": "pr",
+          "id": 302
         }
       ],
-      "next": "Candidate CI pending; no actual Cloudflare runtime, account, endpoint, key or independent history. Keep provider NO_GO until all admission gates pass."
+      "next": "Owner CLI reports disabled Cloudflare upload and matching 100% version readback. Route/source/runtime verification and independent rollback control pending; no live provider admission."
     }
   ],
   "known_issues": [
