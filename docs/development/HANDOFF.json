@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "6f06e596e6527cba462d1ea3b7aa72ce7504237b",
+  "baseline": "044c2a8b33d73290a61c5cccbe0944703ed75473",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -866,7 +866,7 @@
     },
     {
       "id": "AOS-LIVE-ADMISSION",
-      "status": "IMPLEMENTED",
+      "status": "CI_PASS",
       "scope": "Default-deny external consumption seam at bound pre-send gate; public-only P-256 trust and exact integer rate/permit parsing; synthetic independent-history tests.",
       "evidence": [
         {
@@ -878,9 +878,24 @@
           "target": "6f06e596e6527cba462d1ea3b7aa72ce7504237b",
           "kind": "pr",
           "id": 299
+        },
+        {
+          "target": "3f34d8d11a86bd7a656683a30dd8f7bb72e39c27",
+          "kind": "run",
+          "id": 49270231875
+        },
+        {
+          "target": "3f34d8d11a86bd7a656683a30dd8f7bb72e39c27",
+          "kind": "run",
+          "id": 49270231944
+        },
+        {
+          "target": "044c2a8b33d73290a61c5cccbe0944703ed75473",
+          "kind": "pr",
+          "id": 300
         }
       ],
-      "next": "Candidate CI pending. External adapter/registry selection, real generation and trust provisioning, provider account/bounds and independent admission review remain blocked/pending."
+      "next": "Offline CI PASS; Cloudflare Free SQLite Durable Object proposed for external registry. No service created. Independent history, authenticated adapter, restore drill, trust and provider bounds still required."
     }
   ],
   "known_issues": [
