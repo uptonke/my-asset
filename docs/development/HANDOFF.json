@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "10167a0d98c3fc8e1385592871829c11cf0e6129",
+  "baseline": "b22a205e052ef432f47a16238bdc0183f2f40c0d",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -990,16 +990,31 @@
     },
     {
       "id": "AOS-PAID-FINAL-AUDIT",
-      "status": "IMPLEMENTED",
+      "status": "CI_PASS",
       "scope": "PP-01 through PP-06 remediation: explicit SQL revocation point, provider missing-field negatives, separate billing classification, price window, early snapshot and exact readback integers.",
       "evidence": [
         {
           "target": "10167a0d98c3fc8e1385592871829c11cf0e6129",
           "kind": "pr",
           "id": 306
+        },
+        {
+          "target": "2f4b9a7717df2a90410a7fca2565104a11ad33d7",
+          "kind": "run",
+          "id": 49297033608
+        },
+        {
+          "target": "2f4b9a7717df2a90410a7fca2565104a11ad33d7",
+          "kind": "run",
+          "id": 49297033527
+        },
+        {
+          "target": "b22a205e052ef432f47a16238bdc0183f2f40c0d",
+          "kind": "pr",
+          "id": 307
         }
       ],
-      "next": "CI and changed-scope review pending; PP-01 operational drill and PP-02 actual provider evidence unresolved. No new cloud service, SQL migration, spend or deployment."
+      "next": "Targeted self-review recorded; owner permits no second external remediation review for this pilot only. PP-01 hosted stop, PP-02 provider evidence, pins and exact authorization pending."
     }
   ],
   "known_issues": [
