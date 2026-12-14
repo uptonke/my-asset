@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "bfaa52a2ad0f53e6bbfeb4fc8fa5524ab702f101",
+  "baseline": "f269a0344d4f4467c7e18ba8b7896e44545dfd62",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -593,7 +593,7 @@
     {
       "id": "AOS-110B2",
       "status": "PENDING",
-      "scope": "Deployment preflight, PostgreSQL 16/17 parity and read-only post-install metadata gate. No production changes.",
+      "scope": "Disabled-only SQL and Edge installation performed; production acceptance pending runtime owner/denial and PostgREST checks.",
       "evidence": [
         {
           "target": "63a1b25ebf3c8d0959c7ab085a866008284dfb35",
@@ -609,9 +609,19 @@
           "target": "bfaa52a2ad0f53e6bbfeb4fc8fa5524ab702f101",
           "kind": "pr",
           "id": 283
+        },
+        {
+          "target": "562eaa22c35f923938bc2a9c0489f29c97327843",
+          "kind": "run",
+          "id": 49209552351
+        },
+        {
+          "target": "f269a0344d4f4467c7e18ba8b7896e44545dfd62",
+          "kind": "pr",
+          "id": 284
         }
       ],
-      "next": "PR 283 merged; PG16/17 integration PASS; independent review accepted at exact target, CONDITIONAL_GO disabled only. Verify config before deployment. H-01/M-02 block live probe."
+      "next": "Exact reviewed SQL and Edge v1 installed; metadata and source readback passed, empty slot. Owner prepare, denial and PostgREST pending. H-01/M-02 block live probe."
     }
   ],
   "known_issues": [

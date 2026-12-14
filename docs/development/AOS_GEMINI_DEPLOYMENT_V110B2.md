@@ -18,3 +18,7 @@ Rollback: keep AOS disabled, do not remove consumed receipts, do not change lega
 ## Independent review evidence — 2026-12-14
 
 See [review reconciliation](AOS_GEMINI_INDEPENDENT_REVIEW_V110B2.md). Exact reviewed main bfaa52a2ad0f53e6bbfeb4fc8fa5524ab702f101; independent review accepted from owner-supplied handoff, PASS_WITH_CONDITIONS, not a GitHub review approval or production acceptance. PR 283 PG16/17 passed; no separate merge-run claim. H-01/M-02 block paid probe, M-04 requires additional production catalog and endpoint checks; all eight findings retained. The previously pending independent review is satisfied for unchanged reviewed source, not a full security audit. Keep current disabled/model confirmation and separate operation authorization as prerequisites. Production acceptance NOT_COMPLETE; live Gemini and real financial data NO_GO. No code/config changes or production deployment in this reconciliation.
+
+## Deployment checkpoint
+
+See [actual installation and readback](AOS_GEMINI_DEPLOYMENT_CHECKPOINT_V110B2.md). SQL and Edge v1 installed and read back; owner prepare, denial and PostgREST checks remain pending. Production acceptance NOT_COMPLETE. No provider call or approval row.
