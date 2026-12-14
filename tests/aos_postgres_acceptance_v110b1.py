@@ -1,4 +1,4 @@
-"""Real PostgreSQL 16 integration tests on a fresh disposable CI database."""
+"""Real PostgreSQL 16/17 integration tests on a fresh disposable CI database."""
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from pathlib import Path
@@ -117,8 +117,11 @@ def main():
     p.add_argument("--port",type=int,required=True)
     args=p.parse_args()
     require(os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("AOS_DISPOSABLE_DB")=="1","CI disposable guard")
+    major=os.environ.get("AOS_EXPECTED_PG_MAJOR")
+    require(major in ("16","17"),"expected PostgreSQL major")
     d=DBTest(args.port)
-    require(d.run("SELECT current_database()||':'||(current_setting('server_version_num')::int/10000)::text;")==DB+":16","database/version")
+    require(d.run("SELECT current_database()||':'||(current_setting('server_version_num')::int/10000)::text;")==DB+":"+major,"database/version")
+    print("AOS_V110B2_POSTGRES_MAJOR",major)
     require(d.run("SELECT count(*) FROM pg_catalog.pg_tables WHERE schemaname='public';")=="0","database not empty")
     require(d.run("SELECT count(*) FROM pg_roles WHERE rolname IN ('anon','authenticated','service_role');")=="0","roles already present")
     d.run("""CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN;
@@ -128,6 +131,12 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon,authentica
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon,authenticated,service_role;""")
     d.file(Path("sql/aos_gemini_probe_v110b.sql"))
     require(d.run("SELECT count(*) FROM "+TABLE+";")=="0","unexpected approval")
+    metadata=json.loads(d.run((ROOT/"tests/sql/aos_gemini_probe_v110b2_readback.sql").read_text(encoding="utf-8")))
+    require(set(metadata)=={"server_major","empty_slot","rls_enabled","unprivileged_table_denied",
+                           "service_table_limited","rpc_access_limited","invoker_and_search_path",
+                           "guard_enabled","guard_not_callable"},"metadata shape")
+    require(metadata.pop("server_major")==int(major) and all(x is True for x in metadata.values()),"deployment metadata")
+    print("AOS_V110B2_METADATA_READBACK_PASS",major)
     require(d.run("SELECT relrowsecurity FROM pg_class WHERE oid='"+TABLE+"'::regclass;")=="t","RLS")
     d.file(Path("tests/sql/aos_gemini_probe_v110b_disposable.sql"))
     require(d.run("SELECT count(*) FROM "+TABLE+";")=="0","fixture rollback")

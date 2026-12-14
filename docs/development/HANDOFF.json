@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "e9bd9f1943a72f832bd88ed8d414de735933cb7f",
+  "baseline": "e560252a06f68bed8b210f1e40766f2c415a9df6",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -569,10 +569,33 @@
     },
     {
       "id": "AOS-110B1",
-      "status": "PENDING",
+      "status": "INTEGRATION_PASS",
       "scope": "Disposable PostgreSQL 16 CI, row-lock claim/finish races, roles, model/expiry/budget, readback, monotonic state and receipt hardening.",
+      "evidence": [
+        {
+          "target": "b561cfd58d655356c37f9b88d25b6460c013f6a7",
+          "kind": "run",
+          "id": 49206211213
+        },
+        {
+          "target": "b561cfd58d655356c37f9b88d25b6460c013f6a7",
+          "kind": "run",
+          "id": 49206211200
+        },
+        {
+          "target": "e560252a06f68bed8b210f1e40766f2c415a9df6",
+          "kind": "pr",
+          "id": 282
+        }
+      ],
+      "next": "Merged PR 282; real PostgreSQL 16 role, claim/finish lock and receipt readback tests passed. PostgreSQL 17 and production remain separate."
+    },
+    {
+      "id": "AOS-110B2",
+      "status": "PENDING",
+      "scope": "Deployment preflight, PostgreSQL 16/17 parity and read-only post-install metadata gate. No production changes.",
       "evidence": [],
-      "next": "Review exact CI and isolated DB evidence; independent security review, separate deployment and live provider/billing acceptance pending."
+      "next": "Review both CI lanes and independent review. Confirm disabled config and separately authorize exact production SQL/Edge deploy; no provider call."
     }
   ],
   "known_issues": [

@@ -168,9 +168,13 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: [16, 17]
     services:
       postgres:
-        image: postgres:16
+        image: postgres:${{ matrix.pg }}
         env:
           POSTGRES_PASSWORD: test-only
           POSTGRES_DB: aos_v110b1_disposable
@@ -194,6 +198,7 @@ jobs:
       - name: AOS real disposable PostgreSQL roles, lock races and receipt readback
         env:
           AOS_DISPOSABLE_DB: "1"
+          AOS_EXPECTED_PG_MAJOR: ${{ matrix.pg }}
           AOS_TEST_PORT: ${{ job.services.postgres.ports[5432] }}
         run: python tests/aos_postgres_acceptance_v110b1.py --port "$AOS_TEST_PORT"
 
