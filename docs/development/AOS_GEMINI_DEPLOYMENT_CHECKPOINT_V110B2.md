@@ -27,3 +27,20 @@
 Next: using legitimate local owner session, POST prepare and confirm enabled=false, allowed configured model and exact digests; test unauthenticated/unauthorized and disabled denial without provider invocation; independently verify AOS PostgREST access boundary and empty slot. Do not expose session tokens or secrets. If runtime evidence missing or mismatched, keep disabled and stop. No retry or reset; do not remove records or alter AGENT. H-01/M-02 require canonical price/version/token and worst-case cost/provider controls before b.3 and separate one-shot spending authorization. M-03 receipt/billing reconciliation remains b.4. M-01 trusted service role boundary and L-01/L-02/L-03 hardening remain unchanged. M-04 partially evidenced by actual catalog/source readback, not closed until endpoint checks. No V100 release or later scope approval.
 
 This checkpoint records observed operations in a docs-only PR; no code/config changes or independent review rerun. Private deployment evidence was inspected through connected tools; public GitHub CI links alone cannot independently prove production state. HANDOFF remains PENDING until all required checks complete.
+
+## Owner runtime checkpoint — 2026-12-14
+
+Inspected main b5792a1d04915097630c70d696ac7b39e8579087; PR 285 merged, [Validation Gate 49212678177](https://github.com/uptonke/my-asset/actions/runs/49212678177) passed at candidate 7fe97120eea5278699db846cb9a82a16512cf0db. Diff from independent review target remains documentation only. Owner supplied local PowerShell test results for legitimate password authentication and real production HTTP requests; these are owner-observed evidence, not independently replayed calls or signed receipts. No account information, session credentials or raw logs published.
+
+| Check | Observed result |
+| --- | --- |
+| Owner authentication and prepare | Success; expected version/mode/model, max_output_tokens=512, enabled=false |
+| Request and payload digests | Both matched independent recalculation from the reviewed public synthetic construction |
+| Anonymous Gateway POST prepare | HTTP 401 |
+| Anonymous table GET (limit=0) | HTTP 401 |
+| Authenticated owner role table GET (limit=0) | HTTP 403 |
+| Disabled probe with random nonexistent approval ID, after disabled prepare | HTTP 503 |
+| Fresh production catalog readback | Eight boolean checks true, major 17, empty slot |
+| Fresh Edge metadata and source readback | v1 ACTIVE, verify_jwt=true, both files identical |
+
+The 503 status is consistent with disabled denial; exact response code DISABLED was not captured and generic 503 is not conclusive branch evidence. No valid approval seeded, no authorized provider call; empty slot confirmed after tests. Anonymous/authenticated table denial proves observed HTTP denial only, not positive service-role RPC reachability. No live non-owner valid-session rejection test, positive service-role PostgREST test, or exact disabled error body evidence. These remain pending; no secret exposure, new account or permission expansion to force verification. Prior PG16/17 disposable and reviewed-source controls remain valid. M-04 substantially evidenced but not fully closed. Production acceptance NOT_COMPLETE; live Gemini and real data NO_GO. H-01/M-02 remain paid-probe blockers. Next development may prepare offline cost/rate/token controls and a narrowly scoped server-side acceptance method; no change to production enable flag or approval row without separate authorization. No repeated manual owner tests needed unless relevant source/config changes or missing targeted evidence is collected. No release or additional provider authority.
