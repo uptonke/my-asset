@@ -55,3 +55,5 @@ The root [update_stock_meta.py](../../update_stock_meta.py) differs from the scr
 [AOS 1.0.0 offline preview candidate](AOS_V100_RELEASE.md) adds a fixed local report, acceptance gate and isolated rollback rehearsal. No production deployment or automatic release.
 
 [AOS 1.1.0a public provider probe](AOS_PROVIDER_PROBE_V110A.md) adds a manually gated transport candidate for public synthetic planning; no live acceptance or production caller.
+
+[AOS 1.1.0b Gemini planner gateway](AOS_GEMINI_PLANNER_V110B.md) proposes a separate owner-gated public one-shot endpoint and SQL approval/usage ledger; no deployment or paid acceptance.
