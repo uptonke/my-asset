@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "1c9975068087a0afb8f95c57c21d71eb76030755",
+  "baseline": "ac17d55258e7fc7e84c1ae2f0380bd9a5d706e78",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -636,7 +636,7 @@
     {
       "id": "AOS-110B3",
       "status": "PENDING",
-      "scope": "Offline canonical rate card/cost evaluator and disabled-only runtime diagnostic candidate; no deployment, real rates, live authorization or provider calls.",
+      "scope": "Combined pre-send admission, disabled diagnostics and offline cost review candidate; original PR 287 CI passed; no live authorization.",
       "evidence": [
         {
           "target": "2abf142a220c8d845e734703d4c59ff883253775",
@@ -647,9 +647,31 @@
           "target": "1c9975068087a0afb8f95c57c21d71eb76030755",
           "kind": "pr",
           "id": 286
+        },
+        {
+          "target": "9ae6a3035b389fb6542f53c3dd82c80477ffb103",
+          "kind": "run",
+          "id": 49220152877
+        },
+        {
+          "target": "9ae6a3035b389fb6542f53c3dd82c80477ffb103",
+          "kind": "run",
+          "id": 49220152977
+        },
+        {
+          "target": "ac17d55258e7fc7e84c1ae2f0380bd9a5d706e78",
+          "kind": "pr",
+          "id": 287
         }
       ],
-      "next": "Run candidate CI and scoped review. Verify exact provider evidence and integrate pre-send gate. Separately authorize diagnostic deployment; live probe NO_GO."
+      "next": "Candidate CI and scoped review, separate disabled deployment/runtime acceptance, verified provider rates/bounds/account and one-shot spend approval. Live NO_GO."
+    },
+    {
+      "id": "AOS-110B4",
+      "status": "PENDING",
+      "scope": "Offline receipt/readback and request-attributed billing evidence reconciliation; no actual billing settlement.",
+      "evidence": [],
+      "next": "Run candidate CI; real provider receipt and independently attributed invoice/usage required after separately authorized probe. Unknown stays unknown."
     }
   ],
   "known_issues": [

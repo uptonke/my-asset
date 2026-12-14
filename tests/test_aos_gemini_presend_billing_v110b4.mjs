@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {fixture,APPROVAL} from './aos_gemini_planner_fixture_v110b.mjs';
+import {sha} from '../supabase/functions/aos-gemini-planner-v110b/planner.mjs';
+import {reconcileBilling,VERSION} from '../supabase/functions/aos-gemini-planner-v110b/billing_review_v110b4.mjs';
+const canonical=v=>Array.isArray(v)?'['+v.map(canonical).join(',')+']':v!==null&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}':JSON.stringify(v);
+for(const options of [{noAdmission:true},{env:{AOS_GEMINI_APPROVED_PROBE_ID:'00000000-0000-4000-8000-000000000099'}},{env:{AOS_GEMINI_APPROVED_OWNER_UID:''}},{env:{AOS_GEMINI_REVIEWED_RATE_CARD_SHA256:''}},{env:{AOS_GEMINI_MAX_COST_MICROS:'6143'}},{env:{AOS_GEMINI_MAX_COST_MICROS:'1e5'}},{env:{AOS_GEMINI_RATE_CARD_JSON:'{}'}}]){
+ const f=await fixture(options),r=await f.invoke();assert.equal(r.status,503);assert.equal((await r.json()).code,'COST_GATE_BLOCKED');assert.equal(f.calls.length,1);assert.equal(f.providerCalls().length,0);
+}
+// Valid-but-different arithmetic/rates/model/digest/expiry, and configuration drift after claim.
+for(const options of [{approval:{input_rate:2000000,reserved_micros:10240}},{approval:{rate_card_sha256:'d'.repeat(64)}},{approval:{expected_served_model:'other'}},{approval:{expires_at:new Date(Date.now()+300000).toISOString()}},{afterClaimEnv:{AOS_GEMINI_ENABLED:'false'}},{afterClaimEnv:{AOS_GEMINI_MODEL:'gemini-3.8-flash'}},{afterClaimEnv:{AOS_GEMINI_APPROVED_PROBE_ID:''}},{afterClaimEnv:{GEMINI_API_KEY:'new-key'}}]){
+ const f=await fixture(options),r=await f.invoke();assert.equal(r.status,409);assert.equal((await r.json()).code,'CLAIM_BINDING_BLOCKED');assert.equal(f.providerCalls().length,0);assert.equal(f.stored(),null);
+}
+const f=await fixture(),res=await f.invoke();assert.equal(res.status,200);const {receipt:r}=await res.json();
+const claimedAt=new Date().toISOString(),now=Date.now()+1000;
+const args={receiptJson:JSON.stringify(r),readbackJson:JSON.stringify(f.stored()),expectedReceiptSha256:r.receipt_sha256,approvalJson:JSON.stringify(f.approval),cardJson:JSON.stringify(f.card),reviewedCardSha256:f.approval.rate_card_sha256,claimedAt,now};
+const pending=await reconcileBilling(args);assert.equal(pending.reason,'BILLING_UNAVAILABLE');assert.equal(pending.estimated_usage_usd_micros,220);assert.equal(pending.reported_billed_usd_micros,null);assert.equal(pending.billing_settled,false);
+assert.equal((await reconcileBilling({...args,readbackJson:'{}'})).reason,'RECEIPT_READBACK_MISMATCH');
+assert.equal((await reconcileBilling({...args,expectedReceiptSha256:'d'.repeat(64)})).reason,'RECEIPT_READBACK_MISMATCH');
+assert.equal((await reconcileBilling({...args,approvalJson:JSON.stringify({...f.approval,input_rate:1})})).reason,'APPROVAL_BINDING_MISMATCH');
+const b={version:VERSION,scope:'INDEPENDENT_REQUEST_ATTRIBUTION',approval_id:APPROVAL,receipt_sha256:r.receipt_sha256,request_sha256:r.request_sha256,payload_sha256:r.payload_sha256,rate_card_sha256:f.approval.rate_card_sha256,served_model:r.served_model,currency:'USD',billed_usd_micros:200,usage:r.usage,usage_source_sha256:'a'.repeat(64),billing_source_sha256:'b'.repeat(64),attribution_evidence_sha256:'c'.repeat(64),observed_at:claimedAt};
+const check=async(x=b,overrides={})=>reconcileBilling({...args,billingJson:JSON.stringify(x),reviewedBillingSha256:await sha(canonical(x)),...overrides});
+let result=await check();assert.equal(result.status,'RECONCILIATION_REVIEW_CANDIDATE');assert.equal(result.variance_usd_micros,-20);assert.equal(result.reported_billed_usd_micros,200);assert.equal(result.billing_settled,false);assert.equal(result.receipt_authenticated,false);
+result=await check({...b,billed_usd_micros:7000});assert.equal(result.status,'OVER_RESERVATION_REVIEW');assert.equal(result.over_reservation,true);
+for(const x of [{...b,scope:'PROJECT_AGGREGATE'},{...b,currency:'TWD'},{...b,usage:{...b.usage,total_tokens:0}},{...b,billed_usd_micros:-1},{...b,observed_at:new Date(now+1000).toISOString()}])assert.equal((await check(x)).reason,'BILLING_BINDING_MISMATCH');
+assert.equal((await check(b,{reviewedBillingSha256:'d'.repeat(64)})).reason,'BILLING_BINDING_MISMATCH');
+const missing=await fixture({response:{...f.response,usageMetadata:{promptTokenCount:100,candidatesTokenCount:50,totalTokenCount:150}}});const mr=await (await missing.invoke()).json();
+assert.equal((await reconcileBilling({...args,receiptJson:JSON.stringify(mr.receipt),readbackJson:JSON.stringify(missing.stored()),expectedReceiptSha256:mr.receipt.receipt_sha256,approvalJson:JSON.stringify(missing.approval),cardJson:JSON.stringify(missing.card),reviewedCardSha256:missing.approval.rate_card_sha256,claimedAt:new Date().toISOString(),now:Date.now()+1000})).reason,'USAGE_UNKNOWN_OR_OUT_OF_BOUNDS');
+console.log('AOS_V110B3_B4_PRESEND_BILLING_MOCK_PASS');

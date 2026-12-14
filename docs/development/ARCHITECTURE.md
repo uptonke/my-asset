@@ -67,3 +67,5 @@ The root [update_stock_meta.py](../../update_stock_meta.py) differs from the scr
 [AOS V110B2 deployment checkpoint](AOS_GEMINI_DEPLOYMENT_CHECKPOINT_V110B2.md) records actual disabled-only SQL/Edge installation and catalog/source readback; runtime acceptance pending, live provider NO_GO.
 
 [AOS V110B3 offline cost and disabled runtime diagnostic candidate](AOS_GEMINI_COST_RUNTIME_V110B3.md): canonical rate-card binding and conservative reservation, proposed owner-only no-op RPC acceptance; existing production gateway unchanged, no live authority.
+
+[AOS V110B3–B4 combined candidate](AOS_GEMINI_PRESEND_BILLING_V110B4.md) adds server-side pre/post-claim admission and offline receipt/billing reconciliation; disabled diagnostics retained. No new live authority.
