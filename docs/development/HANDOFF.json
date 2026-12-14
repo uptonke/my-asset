@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "cfa36d1608eca23997f82c7185e66ba5023d64ae",
+  "baseline": "e5bebc47f88a2ec627e48b24b7e5dfe83b4da713",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -830,9 +830,19 @@
           "target": "cfa36d1608eca23997f82c7185e66ba5023d64ae",
           "kind": "pr",
           "id": 295
+        },
+        {
+          "target": "c37422df2c419ae37372f01896e52511f3ad4b93",
+          "kind": "run",
+          "id": 49254241332
+        },
+        {
+          "target": "e5bebc47f88a2ec627e48b24b7e5dfe83b4da713",
+          "kind": "pr",
+          "id": 296
         }
       ],
-      "next": "PR 295 merged, CI and PG16/17 negative tests PASS. Hosted catalog/source and grant option rechecked; managed exposure/actor, owner runtime and external controls pending. No migration/spend."
+      "next": "Authorized SQL upgrade and diagnostic v3 deployed; 23 catalog checks, 9 SQL bodies, 4 source files and 6 post-deploy checks pass. Private API exposure recheck and owner runtime pending; no live provider."
     }
   ],
   "known_issues": [
