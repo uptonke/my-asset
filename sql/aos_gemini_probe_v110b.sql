@@ -51,8 +51,9 @@ $fn$;
 create function public.aos_gemini_finish_v110b(p_owner uuid,p_approval uuid,p_receipt jsonb)
 returns boolean language plpgsql security invoker set search_path='' as $fn$
 begin
- if p_receipt is null or jsonb_typeof(p_receipt)<>'object' or octet_length(p_receipt::text)>8192
-  or p_receipt->>'version' is distinct from 'AOS_GEMINI_PLANNER_V110B'
+ if p_receipt is null or jsonb_typeof(p_receipt)<>'object' or octet_length(p_receipt::text)>8192 then return false; end if;
+ if jsonb_typeof(p_receipt->'usage') is distinct from 'object' then return false; end if;
+ if p_receipt->>'version' is distinct from 'AOS_GEMINI_PLANNER_V110B'
   or p_receipt->>'mode' is distinct from 'PUBLIC_SYNTHETIC_ONLY'
   or p_receipt->>'approval_id' is distinct from p_approval::text
   or p_receipt->'billing_settled' is distinct from 'false'::jsonb
@@ -65,48 +66,17 @@ begin
   or not (p_receipt ?& array['version','mode','approval_id','model','request_sha256','payload_sha256','status','usage','served_model','plan_sha256','network_attempted','http_status','latency_ms','reserved_assumed_usd_micros','actual_billed_usd_micros','billing_settled','source_verified','execution_permission','ledger_write_permission','model_promotion_enabled','receipt_sha256'])
   or (select count(*) from pg_catalog.jsonb_object_keys(p_receipt))<>21
   or coalesce(p_receipt->>'status','') not in ('TRANSPORT_UNCERTAIN','APPROVAL_EXPIRED','PROVIDER_ERROR','RESPONSE_BLOCKED','MODEL_MISMATCH','ACCOUNTING_UNKNOWN','ACCOUNTING_LIMIT_EXCEEDED','PROVIDER_REFUSAL','PROVIDER_INCOMPLETE','PLAN_REJECTED','PUBLIC_PLAN_VALIDATED')
-  or jsonb_typeof(p_receipt->'usage') is distinct from 'object'
   or not ((p_receipt->'usage') ?& array['input_tokens','output_tokens','reasoning_tokens','cached_input_tokens','total_tokens'])
   or (select count(*) from pg_catalog.jsonb_object_keys(p_receipt->'usage'))<>5
-  or coalesce(p_receipt->>'request_sha256','') !~ '^[0-9a-f]{64}
+  or coalesce(p_receipt->>'request_sha256','') !~ '^[0-9a-f]{64}$'
+  or (p_receipt->>'status'='PUBLIC_PLAN_VALIDATED' and coalesce(p_receipt->>'plan_sha256','') !~ '^[0-9a-f]{64}$')
+  or (p_receipt->>'status'<>'PUBLIC_PLAN_VALIDATED' and p_receipt->'plan_sha256' is distinct from 'null'::jsonb)
  then return false; end if;
  update public.aos_gemini_probe_v110b set state='RECORDED',recorded_at=pg_catalog.clock_timestamp(),receipt=p_receipt
  where slot and state='CLAIMED' and owner_id=p_owner and approval_id=p_approval
   and model=p_receipt->>'model' and payload_sha256=p_receipt->>'payload_sha256'
   and to_jsonb(reserved_micros)=p_receipt->'reserved_assumed_usd_micros'
   and (p_receipt->>'status'<>'PUBLIC_PLAN_VALIDATED' or expected_served_model=p_receipt->>'served_model');
- return found;
-end;
-$fn$;
-revoke all on function public.aos_gemini_claim_v110b(uuid,uuid,text,text) from public,anon,authenticated;
-revoke all on function public.aos_gemini_finish_v110b(uuid,uuid,jsonb) from public,anon,authenticated;
-grant execute on function public.aos_gemini_claim_v110b(uuid,uuid,text,text) to service_role;
-grant execute on function public.aos_gemini_finish_v110b(uuid,uuid,jsonb) to service_role;
-commit;
-notify pgrst,'reload schema';
-
-  or (p_receipt->>'status'='PUBLIC_PLAN_VALIDATED' and coalesce(p_receipt->>'plan_sha256','') !~ '^[0-9a-f]{64}
- then return false; end if;
- update public.aos_gemini_probe_v110b set state='RECORDED',recorded_at=pg_catalog.clock_timestamp(),receipt=p_receipt
- where slot and state='CLAIMED' and owner_id=p_owner and approval_id=p_approval
-  and model=p_receipt->>'model' and payload_sha256=p_receipt->>'payload_sha256'
-  and to_jsonb(reserved_micros)=p_receipt->'reserved_assumed_usd_micros';
- return found;
-end;
-$fn$;
-revoke all on function public.aos_gemini_claim_v110b(uuid,uuid,text,text) from public,anon,authenticated;
-revoke all on function public.aos_gemini_finish_v110b(uuid,uuid,jsonb) from public,anon,authenticated;
-grant execute on function public.aos_gemini_claim_v110b(uuid,uuid,text,text) to service_role;
-grant execute on function public.aos_gemini_finish_v110b(uuid,uuid,jsonb) to service_role;
-commit;
-notify pgrst,'reload schema';
-)
-  or (p_receipt->>'status'<>'PUBLIC_PLAN_VALIDATED' and p_receipt->'plan_sha256' is distinct from 'null'::jsonb)
- then return false; end if;
- update public.aos_gemini_probe_v110b set state='RECORDED',recorded_at=pg_catalog.clock_timestamp(),receipt=p_receipt
- where slot and state='CLAIMED' and owner_id=p_owner and approval_id=p_approval
-  and model=p_receipt->>'model' and payload_sha256=p_receipt->>'payload_sha256'
-  and to_jsonb(reserved_micros)=p_receipt->'reserved_assumed_usd_micros';
  return found;
 end;
 $fn$;

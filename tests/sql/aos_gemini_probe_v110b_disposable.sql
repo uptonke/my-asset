@@ -30,6 +30,6 @@ begin
  if not public.aos_gemini_finish_v110b('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002',r) then raise exception 'valid fixture finish rejected'; end if;
  if public.aos_gemini_finish_v110b('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002',r) then raise exception 'duplicate finish'; end if;
  if not exists(select 1 from public.aos_gemini_probe_v110b where state='RECORDED' and receipt=r) then raise exception 'readback mismatch'; end if;
-end $;
+end $$;
 reset role;
 rollback;
