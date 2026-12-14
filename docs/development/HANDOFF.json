@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "991af8b7fb3c4fccdb7e713a3409222a041f965b",
+  "baseline": "3421e27dcb36e87825c434b64b66bb3deb615753",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -500,10 +500,26 @@
     },
     {
       "id": "AOS-100",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Offline Research Preview candidate: static fixture report, release gate, inventory and isolated revert rehearsal.",
-      "evidence": [],
-      "next": "Review exact CI, independent review and exact merge target; owner release approval separate. Stop and evaluate live source/model gaps before multi-agent."
+      "evidence": [
+        {
+          "target": "eadbc8bde3562748b502ed28d5c843cc3022750b",
+          "kind": "run",
+          "id": 49195410288
+        },
+        {
+          "target": "eadbc8bde3562748b502ed28d5c843cc3022750b",
+          "kind": "run",
+          "id": 49195410287
+        },
+        {
+          "target": "3421e27dcb36e87825c434b64b66bb3deb615753",
+          "kind": "pr",
+          "id": 278
+        }
+      ],
+      "next": "Merged PR 278; six of seven preview gates supported. Independent review and exact-target owner release approval pending; no tag or live authorization."
     }
   ],
   "known_issues": [
