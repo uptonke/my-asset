@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "23beacee1a06fda64659b933169312582fd8e399",
+  "baseline": "17680f9686b99d580cf84c7965aea52ed90c8344",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -631,7 +631,7 @@
           "id": 285
         }
       ],
-      "next": "PR 286 merged; owner prepare and 401/403/503 observed. Exact disabled body, valid non-owner and positive service-role HTTP pending. No live probe."
+      "next": "Historical v1 owner prepare and HTTP denial observed. Diagnostic-only v2 deployed; exact source and metadata verified. New owner runtime, denial body and valid non-owner checks pending."
     },
     {
       "id": "AOS-110B3",
@@ -729,10 +729,26 @@
     },
     {
       "id": "AOS-110B51",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Eight scoped audit fixes: REST and packet compatibility, restricted migrator, DB binding, failure receipts, billing schema and diagnostics.",
-      "evidence": [],
-      "next": "Verify targeted CI and exact deployment/SQL. Hosted actor, true provider costs, trust root, runtime and billing evidence remain pending; no live authority."
+      "evidence": [
+        {
+          "target": "3fe5f09d30641f42365222a8920021c3e2950752",
+          "kind": "run",
+          "id": 49231842324
+        },
+        {
+          "target": "3fe5f09d30641f42365222a8920021c3e2950752",
+          "kind": "run",
+          "id": 49231842340
+        },
+        {
+          "target": "17680f9686b99d580cf84c7965aea52ed90c8344",
+          "kind": "pr",
+          "id": 290
+        }
+      ],
+      "next": "Merged PR 290; CI and restricted PG16/17 passed. Diagnostic-only Edge v2 deployed and source readback exact; owner runtime and hosted SQL preflight pending."
     }
   ],
   "known_issues": [
