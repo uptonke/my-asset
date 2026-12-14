@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "3421e27dcb36e87825c434b64b66bb3deb615753",
+  "baseline": "28c44fde11112d9e55d49e9c84757c77528d0bd8",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -520,6 +520,13 @@
         }
       ],
       "next": "Merged PR 278; six of seven preview gates supported. Independent review and exact-target owner release approval pending; no tag or live authorization."
+    },
+    {
+      "id": "AOS-110A",
+      "status": "PENDING",
+      "scope": "Manually gated fixed public planner probe transport, exact request binding, one-shot local reservation and mock tests.",
+      "evidence": [],
+      "next": "Review exact candidate CI and independent security review. No paid call, model selection or credentials; actual 1.1 live acceptance remains pending."
     }
   ],
   "known_issues": [

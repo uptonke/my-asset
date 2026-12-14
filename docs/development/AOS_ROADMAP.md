@@ -86,3 +86,5 @@ Freeze evaluation before testing: matched inputs and resource budgets, held-out 
 - No behavior change; characterization/RED, live provider, integration, production, database, deployment and financial maturity tests not applicable to this document change. Do not trigger operational workflows. No frontend source/runtime changes.
 - Local checkout unavailable (GitHub DNS failure); repository scripts not executed locally. Static tree and selected source/contract/workflow inspection via connector, not exhaustive dependency or security audit. External source and methodological review remains incomplete; defer reuse. Candidate CI and owner approval pending. Self-review only; independent review recommended.
 - No deployment, migration, credentials, paid API, scheduler, tag or financial data change. Revert documentation commit via PR if rejected.
+
+See the [1.x integration roadmap](AOS_INTEGRATION_ROADMAP_V1X.md) for the owner-directed prerequisite milestones before Multi-Agent. Preserve the original roadmap ordinals and V100 release requirements.

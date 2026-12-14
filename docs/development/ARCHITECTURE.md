@@ -53,3 +53,5 @@ The root [update_stock_meta.py](../../update_stock_meta.py) differs from the scr
 [AOS 0.5.0 single synthetic research agent](AOS_SINGLE_AGENT_V050.md) integrates captured planner, validated DAG and evidence-bound report; no live model or production storage.
 
 [AOS 1.0.0 offline preview candidate](AOS_V100_RELEASE.md) adds a fixed local report, acceptance gate and isolated rollback rehearsal. No production deployment or automatic release.
+
+[AOS 1.1.0a public provider probe](AOS_PROVIDER_PROBE_V110A.md) adds a manually gated transport candidate for public synthetic planning; no live acceptance or production caller.

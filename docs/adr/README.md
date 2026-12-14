@@ -18,3 +18,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0002: AOS architecture foundation (Proposed)](0002-aos-architecture-foundation.md)
 
 - [ADR 0003 — Isolated synthetic workflow state](0003-aos-synthetic-workflow-state.md) (proposed)
+
+- [ADR 0004 — Separate public live-provider probe from financial data](0004-aos-public-provider-probe.md) (proposed)
