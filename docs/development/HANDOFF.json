@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "e5bebc47f88a2ec627e48b24b7e5dfe83b4da713",
+  "baseline": "839e082f83a5f8013a0a82b096b3d2ac47508824",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -840,9 +840,19 @@
           "target": "e5bebc47f88a2ec627e48b24b7e5dfe83b4da713",
           "kind": "pr",
           "id": 296
+        },
+        {
+          "target": "5f672759a457d3fa9b3d8714604fc9004a5af60b",
+          "kind": "run",
+          "id": 49257634214
+        },
+        {
+          "target": "839e082f83a5f8013a0a82b096b3d2ac47508824",
+          "kind": "pr",
+          "id": 297
         }
       ],
-      "next": "Authorized SQL upgrade and diagnostic v3 deployed; 23 catalog checks, 9 SQL bodies, 4 source files and 6 post-deploy checks pass. Private API exposure recheck and owner runtime pending; no live provider."
+      "next": "Hosted v3 owner prepare, DISABLED, no-match RPCs, unauthenticated rejection and readback verified. Strict anonymous/non-owner tests pending; provider bounds, restore registry and live review block paid admission."
     }
   ],
   "known_issues": [
