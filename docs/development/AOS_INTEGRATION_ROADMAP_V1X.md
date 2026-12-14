@@ -1,6 +1,6 @@
 # AOS 1.x integration roadmap
 
-This extension is separate from the original 35 ordered milestones. Owner direction: prioritize real integration before multi-agent, not blanket authorization for paid calls, secrets, data egress, deployment or migrations. V100 release gate stays unchanged and pending independent review. No later version admitted by a passing mock test.
+This extension is separate from the original 35 ordered milestones. Owner direction: prioritize real integration before multi-agent, not blanket authorization for paid calls, secrets, data egress, deployment or migrations. V100 release gate stays unchanged; see the published preview checkpoint below. No later version admitted by a passing mock test.
 
 | Stage | Scope | Required acceptance |
 | --- | --- | --- |
@@ -31,3 +31,5 @@ V110B51 [targeted audit remediation](AOS_GEMINI_AUDIT_REMEDIATION_V110B51.md) ad
 V110B6 [diagnostic closeout and offline preview review preparation](AOS_ACCEPTANCE_CLOSEOUT_V110B6.md): fresh bounded source/catalog readback, partial hosted SQL preflight, proposed non-PowerShell route and two separate external review targets. Owner runtime deferred, no exception; no new live authority or 1.2 admission.
 
 V110B7 [billing integrity and operational hardening](AOS_GEMINI_HARDENING_V110B7.md): independent B51 report reconciled, split adjustment evidence, catalog preflight, proposed post-upgrade diagnostic-only entrypoint and pinned validation dependencies. No live authorization; V100 independent gate unchanged.
+
+V100 [published preview checkpoint](AOS_V100_RELEASE.md#published-preview-checkpoint--2026-12-14): seven fixed gates PASS, owner-approved exact target tag readback verified. B7 merged with CI PASS, independent B7 review and all live gates remain pending. No 1.2 admission.
