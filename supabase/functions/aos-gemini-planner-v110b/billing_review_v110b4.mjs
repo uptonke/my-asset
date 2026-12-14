@@ -1,7 +1,7 @@
 // Inert receipt and invoice evidence reconciliation. No writes, keys or HTTP.
 // Never infers a per-request charge from a shared-project aggregate.
 import {prepare,sha,strictJSON,VERSION as RECEIPT_VERSION} from './planner.mjs';
-import {assessCost} from './cost_gate_v110b3.mjs';
+import {assessCost,strictIntegerEnvelope} from './cost_gate_v110b3.mjs';
 import {assessPersonalCost,PROFILE} from './personal_paid_cost.mjs';
 export const VERSION='AOS_GEMINI_BILLING_EVIDENCE_V110B7';
 const HISTORICAL_B51='AOS_GEMINI_BILLING_EVIDENCE_V110B51';
@@ -41,7 +41,7 @@ function canonicalBillingNumbers(text){
 async function reconcileCore({receiptJson,readbackJson,expectedReceiptSha256,approvalJson,
  cardJson,reviewedCardSha256,claimedAt,now,billingJson,reviewedBillingSha256,approvedMaxMicros=100000,prepareRequest=prepare}={},personal=false){
  if(!uint(now,8640000000000000)||!hash(expectedReceiptSha256))return hold('MISSING_READBACK');
- let r,db,a;try{r=strictJSON(receiptJson,16384);db=strictJSON(readbackJson,16384);a=strictJSON(approvalJson,16384);}catch{return hold('EVIDENCE_INVALID');}
+ let r,db,a;try{r=strictIntegerEnvelope(receiptJson);db=strictIntegerEnvelope(readbackJson);a=strictIntegerEnvelope(approvalJson);}catch{return hold('EVIDENCE_INVALID');}
  if(!exact(r,RECEIPT)||canonical(r)!==canonical(db)||r.receipt_sha256!==expectedReceiptSha256)return hold('RECEIPT_READBACK_MISMATCH');
  const {receipt_sha256,...body}=r;
  if(await sha(canonical(body))!==receipt_sha256||r.version!==RECEIPT_VERSION||r.mode!=='PUBLIC_SYNTHETIC_ONLY'||
@@ -110,7 +110,7 @@ async function reconcileCore({receiptJson,readbackJson,expectedReceiptSha256,app
 export function reconcileBilling(args={}){return reconcileCore(args,false);}
 export async function reconcilePersonalEstimatedBilling(args={}){
  const r=await reconcileCore(args,true);
- return {...r,version:'AOS_PERSONAL_PAID_BILLING_REVIEW_V1',profile:PROFILE,provider_hard_cap_verified:false,all_request_charges_covered:false,
+ return {...r,version:'AOS_PERSONAL_PAID_ESTIMATE_CLASSIFICATION_V1',profile:PROFILE,provider_hard_cap_verified:false,all_request_charges_covered:false,full_readback_reviewed:false,next_pilot_allowed:false,
   usage_compliance:r.usage_compliance==='WITHIN_REPORTED_BOUNDS'?'WITHIN_REPORTED_ESTIMATE':r.usage_compliance==='UNKNOWN_OR_OUT_OF_BOUNDS'?'UNKNOWN_OR_OUTSIDE_ESTIMATE':r.usage_compliance,
-  status:r.status==='BILLING_EXCEEDS_USAGE_CEILING'?'BILLING_EXCEEDS_USAGE_ESTIMATE':r.status};
+  status:r.status==='RECONCILIATION_REVIEW_CANDIDATE'?'ESTIMATE_CLASSIFICATION_CANDIDATE':r.status==='BILLING_EXCEEDS_USAGE_CEILING'?'BILLING_EXCEEDS_USAGE_ESTIMATE':r.status};
 }

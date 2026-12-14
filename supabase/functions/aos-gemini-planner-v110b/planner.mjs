@@ -94,6 +94,9 @@ export function createPlannerGateway(env,fetcher=fetch,authorizeProbe=async()=>n
  return async req=>{
   if(req.method!=='POST')return err('METHOD',405);
   if(req.headers.has('origin'))return err('SERVER_ONLY',403);
+  // Capture before any credential read or Auth I/O, not after authentication.
+  const config=bound?options.configurationSnapshot?.():null;
+  const stable=()=>!bound||!!config&&canonical(options.configurationSnapshot?.())===canonical(config);
   const url=env('SUPABASE_URL'),anon=env('SUPABASE_ANON_KEY'),service=env('SUPABASE_SERVICE_ROLE_KEY'),owner=env('AGENT_OWNER_UID'),model=env('AOS_GEMINI_MODEL');
   if(!url||!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)||!anon||!service||!UUID.test(owner??'')||!MODELS.includes(model))return err('NOT_CONFIGURED',503);
   const token=req.headers.get('authorization');
@@ -114,8 +117,9 @@ export function createPlannerGateway(env,fetcher=fetch,authorizeProbe=async()=>n
    if(env('AOS_GEMINI_ENABLED')!=='true'||typeof key!=='string'||key.length<1||key.length>512||!/^[\x21-\x7e]+$/.test(key)||p.wire.includes(key))return err('DISABLED',503);
    // Admission must precede the atomic claim; no caller-controlled card/rates.
    const scope={model,owner,id:b.approval_id,prepared:p};
-   const config=bound?options.configurationSnapshot?.():null;
+   if(!stable())return err('CONFIGURATION_DRIFT',503);
    const review=await authorizeProbe(scope),admitted=bound?review?.approval:review;
+   if(!stable())return err('CONFIGURATION_DRIFT',503);
    if(!validApproval(admitted,p,model,owner,b.approval_id)||(bound&&(!review.context||!SHA.test(review.context.review_permit_sha256))))return err('COST_GATE_BLOCKED',503);
    // No bound claim without a configured independent consumption capability.
    if(bound&&typeof options.consumePermit!=='function')return err('COST_GATE_BLOCKED',503);
@@ -138,8 +142,10 @@ export function createPlannerGateway(env,fetcher=fetch,authorizeProbe=async()=>n
       (await options.consumePermit({approval:a,context:review.context}))!==true;
     }
     if(bound&&!blocked){
-     // Last async authorization operation: database confirmation. An
-     // already dispatched request cannot be recalled by revocation.
+     // Final SQL confirmation is the revocation observation point. A
+     // committed SQL revocation visible to this check denies dispatch.
+     // Registry quarantine alone cannot retract an earlier consume ACK.
+     // Revocation after this observation cannot guarantee cancellation.
      blocked=(await rpc('aos_gemini_confirm_v110b5',{p_expected:expected}))!==true;
      blocked=blocked||!config||canonical(options.configurationSnapshot?.())!==canonical(config)||
       env('SUPABASE_URL')!==url||env(keyName)!==key||env('AOS_GEMINI_ENABLED')!=='true';

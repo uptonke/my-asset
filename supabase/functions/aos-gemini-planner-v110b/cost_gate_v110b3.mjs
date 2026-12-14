@@ -16,15 +16,15 @@ export function estimateMicros(input,output,inputRate,outputRate){
 }
 // All numbers in the rate card and signed permit are exact safe integers.
 // Reject raw rounding aliases before the shared parser converts to binary64.
-export function strictIntegerEnvelope(text){
- if(typeof text!=='string'||text.length>16384)throw Error('INTEGER_ENVELOPE');
+export function strictIntegerEnvelope(text,max=16384){
+ if(!Number.isSafeInteger(max)||max<1||max>32768||typeof text!=='string'||text.length>max)throw Error('INTEGER_ENVELOPE');
  const tokens=/[ \r\n\t]+|[{}\[\],:]|"(?:[^"\\\u0000-\u001f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"|true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
  while(tokens.lastIndex<text.length){
   const m=tokens.exec(text);if(!m)throw Error('INTEGER_ENVELOPE');
   const t=m[0];
   if(/^-?\d/.test(t)&&(!/^(?:0|-?[1-9]\d*)$/.test(t)||t.length>17||!Number.isSafeInteger(Number(t))))throw Error('INTEGER_ENVELOPE');
  }
- return strictJSON(text,16384);
+ return strictJSON(text,max);
 }
 // Trusted operator supplies an independently reviewed digest, not a value from
 // the untrusted card itself. Hash proves binding, not provider attestation.
