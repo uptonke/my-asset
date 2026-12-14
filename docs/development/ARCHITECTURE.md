@@ -63,3 +63,5 @@ The root [update_stock_meta.py](../../update_stock_meta.py) differs from the scr
 [AOS 1.1.0b.2 deployment preflight](AOS_GEMINI_DEPLOYMENT_V110B2.md) adds PostgreSQL 17 parity and a read-only post-install metadata gate. No deployment or paid call.
 
 [AOS 1.1.0b.2 independent review reconciliation](AOS_GEMINI_INDEPENDENT_REVIEW_V110B2.md) records the exact reviewed target, all findings and conditional disabled-only eligibility; production acceptance and live use remain unadmitted.
+
+[AOS V110B2 deployment checkpoint](AOS_GEMINI_DEPLOYMENT_CHECKPOINT_V110B2.md) records actual disabled-only SQL/Edge installation and catalog/source readback; runtime acceptance pending, live provider NO_GO.
