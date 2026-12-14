@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "b5792a1d04915097630c70d696ac7b39e8579087",
+  "baseline": "1c9975068087a0afb8f95c57c21d71eb76030755",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -631,7 +631,25 @@
           "id": 285
         }
       ],
-      "next": "Owner prepare/hash and HTTP 401/403/503 checks observed; empty slot. Exact denial body, non-owner session and service-role PostgREST positive evidence pending. No live probe."
+      "next": "PR 286 merged; owner prepare and 401/403/503 observed. Exact disabled body, valid non-owner and positive service-role HTTP pending. No live probe."
+    },
+    {
+      "id": "AOS-110B3",
+      "status": "PENDING",
+      "scope": "Offline canonical rate card/cost evaluator and disabled-only runtime diagnostic candidate; no deployment, real rates, live authorization or provider calls.",
+      "evidence": [
+        {
+          "target": "2abf142a220c8d845e734703d4c59ff883253775",
+          "kind": "run",
+          "id": 49219189632
+        },
+        {
+          "target": "1c9975068087a0afb8f95c57c21d71eb76030755",
+          "kind": "pr",
+          "id": 286
+        }
+      ],
+      "next": "Run candidate CI and scoped review. Verify exact provider evidence and integrate pre-send gate. Separately authorize diagnostic deployment; live probe NO_GO."
     }
   ],
   "known_issues": [

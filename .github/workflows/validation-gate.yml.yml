@@ -133,6 +133,9 @@ jobs:
       - name: AOS public provider probe transport mocks (offline)
         run: python -m unittest discover -s tests -p test_aos_provider_probe_v110a.py
 
+      - name: AOS Gemini cost gate and disabled runtime diagnostics (offline)
+        run: node tests/test_aos_gemini_cost_runtime_v110b3.mjs
+
       - name: AOS Gemini planner gateway and contract parity (offline)
         run: |
           node tests/test_aos_gemini_planner_v110b.mjs
