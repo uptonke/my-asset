@@ -104,6 +104,9 @@ jobs:
       - name: AOS safe function calling and dynamic plan admission (offline)
         run: python -m unittest discover -s tests -p test_aos_safe_planning.py
 
+      - name: AOS synthetic DAG runtime and checkpoint fault tests (offline)
+        run: python -m unittest discover -s tests -p test_aos_workflow_runtime.py
+
       - name: Run Validation Gate v4.6
         shell: bash
         run: |
