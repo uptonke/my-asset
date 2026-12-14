@@ -32,5 +32,17 @@
   "historical_not_default": [
     "runtime_index_v110b3.ts",
     "probe_admission_v110b3.mjs"
-  ]
+  ],
+  "bound_diagnostic_candidate": {
+    "entrypoint": "diagnostic_index_v110b7.ts",
+    "files": [
+      "diagnostic_index_v110b7.ts",
+      "diagnostic_gateway_v110b7.mjs",
+      "planner.mjs",
+      "runtime_acceptance_v110b3.mjs"
+    ],
+    "sql_upgrade": "sql/aos_gemini_probe_v110b5_upgrade.sql",
+    "verify_jwt": true,
+    "provider_authorized": false
+  }
 }
