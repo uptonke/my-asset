@@ -47,7 +47,7 @@ def _arguments(context, ids):
 
 
 def _mission(mission_id, context, policy, required_evidence, provider, max_revisions, max_parallel):
-    require(type(mission_id) is str and re.fullmatch(r"fixture-[a-z0-9-]{1,48}", mission_id)
+    require(type(mission_id) is str and re.fullmatch(r"fixture-[a-z0-9-]{1,24}", mission_id)
             and type(context) is ReplayContext and type(policy) is Policy
             and type(provider) is str and provider in PROVIDERS and uint(max_revisions, 2)
             and type(max_parallel) is int and 1 <= max_parallel <= 4,

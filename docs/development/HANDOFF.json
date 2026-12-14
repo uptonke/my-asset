@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "28eabf766723a8fc71a18d18b06528a33b278086",
+  "baseline": "991af8b7fb3c4fccdb7e713a3409222a041f965b",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -477,10 +477,33 @@
     },
     {
       "id": "AOS-050",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Single synthetic research agent: captured planner, validated DAG, bounded runtime/replan and receipt-bound deterministic report.",
+      "evidence": [
+        {
+          "target": "035badbdb1ba1633c098abfca86a9d1c32a4d68c",
+          "kind": "run",
+          "id": 49194570389
+        },
+        {
+          "target": "035badbdb1ba1633c098abfca86a9d1c32a4d68c",
+          "kind": "run",
+          "id": 49194570380
+        },
+        {
+          "target": "991af8b7fb3c4fccdb7e713a3409222a041f965b",
+          "kind": "pr",
+          "id": 277
+        }
+      ],
+      "next": "PR 277 merged; single synthetic agent integration passed. No live source/model or production persistence."
+    },
+    {
+      "id": "AOS-100",
+      "status": "PENDING",
+      "scope": "Offline Research Preview candidate: static fixture report, release gate, inventory and isolated revert rehearsal.",
       "evidence": [],
-      "next": "Review exact candidate CI and end-to-end fixture evidence. Separate 1.0 release evaluation; no live source, provider or production authorization."
+      "next": "Review exact CI, independent review and exact merge target; owner release approval separate. Stop and evaluate live source/model gaps before multi-agent."
     }
   ],
   "known_issues": [

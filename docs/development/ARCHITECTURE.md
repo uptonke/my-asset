@@ -51,3 +51,5 @@ The root [update_stock_meta.py](../../update_stock_meta.py) differs from the scr
 [AOS 0.4.0–0.4.2 financial benchmark](AOS_FINANCIAL_BENCHMARK_V042.md) defines public synthetic reference tasks, matched scoring and cost coverage; no real architecture ranking.
 
 [AOS 0.5.0 single synthetic research agent](AOS_SINGLE_AGENT_V050.md) integrates captured planner, validated DAG and evidence-bound report; no live model or production storage.
+
+[AOS 1.0.0 offline preview candidate](AOS_V100_RELEASE.md) adds a fixed local report, acceptance gate and isolated rollback rehearsal. No production deployment or automatic release.
