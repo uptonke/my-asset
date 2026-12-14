@@ -73,3 +73,5 @@ The root [update_stock_meta.py](../../update_stock_meta.py) differs from the scr
 [AOS V110B5 audit remediation candidate](AOS_GEMINI_AUDIT_REMEDIATION_V110B5.md): signed review permit, restricted atomic claim, private evidence sidecar, billing anomaly checks and diagnostic-only default. No live authority.
 
 [AOS V110B51 targeted audit remediation](AOS_GEMINI_AUDIT_REMEDIATION_V110B51.md): REST and bound packet compatibility, execution DB identity, restricted migration and billing evidence. No production authority.
+
+[AOS V110B7 billing and operational hardening](AOS_GEMINI_HARDENING_V110B7.md): versioned offline billing evidence, conservative preflight and separate post-upgrade diagnostic candidate. Current deployment and financial research unchanged.

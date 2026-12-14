@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {prepare,sha} from '../supabase/functions/aos-gemini-planner-v110b/planner.mjs';
 import {VERSION,assessCost,estimateMicros} from '../supabase/functions/aos-gemini-planner-v110b/cost_gate_v110b3.mjs';
 import {createRuntimeAcceptanceGateway} from '../supabase/functions/aos-gemini-planner-v110b/runtime_acceptance_v110b3.mjs';
+import {createBoundDiagnosticGateway} from '../supabase/functions/aos-gemini-planner-v110b/diagnostic_gateway_v110b7.mjs';
 const model='gemini-3.8-flash',p=await prepare(model),now=Date.parse('2026-12-14T10:00:00.000Z');
 const canonical=v=>Array.isArray(v)?'['+v.map(canonical).join(',')+']':v!==null&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}':JSON.stringify(v);
 const card={version:VERSION,model,served_model:'fixture-version',endpoint:'https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',currency:'USD',tier:'STANDARD_PAID',pricing_url:'https://ai.google.dev/gemini-api/docs/pricing',pricing_snapshot_sha256:'a'.repeat(64),bounds_evidence_sha256:'b'.repeat(64),account_evidence_sha256:'c'.repeat(64),observed_at:'2026-12-14T09:00:00.000Z',expires_at:'2026-12-14T11:00:00.000Z',request_sha256:p.request_sha256,payload_sha256:p.payload_sha256,input_upper:4096,output_upper:1024,input_rate:1000000,output_rate:2000000,input_covers_schema_and_overhead:true,output_covers_thinking_and_overhead:true,all_request_charges_covered:true,account_limits_reviewed:true};
@@ -21,17 +22,19 @@ assert.equal((await check(card,{reviewedCardSha256:null})).reason,'MISSING_REVIE
 assert.equal((await check(card,{cardJson:'{"version":"x","version":"y"}'})).reason,'RATE_CARD_INVALID');
 assert.equal((await check({...card,unexpected:'x'})).reason,'RATE_CARD_INVALID');
 const url='https://fixture.supabase.co',owner='00000000-0000-4000-8000-000000000001';
-const fixture=({enabled='false',user=owner,slot=[],claim=null,finish=false,restStatus=200}={})=>{
+const fixture=({enabled='false',user=owner,slot=[],claim=null,finish=false,restStatus=200,bound=false}={})=>{
  const calls=[],env={SUPABASE_URL:url,SUPABASE_ANON_KEY:'fixture-anon',SUPABASE_SERVICE_ROLE_KEY:'fixture-service',AGENT_OWNER_UID:owner,AOS_GEMINI_MODEL:model,AOS_GEMINI_ENABLED:enabled};
- const handler=createRuntimeAcceptanceGateway(k=>{assert.notEqual(k,'GEMINI_API_KEY');return env[k];},async(u,o)=>{
+ const handler=(bound?createBoundDiagnosticGateway:createRuntimeAcceptanceGateway)(k=>{assert.ok(!['GEMINI_API_KEY','AOS_GEMINI_API_KEY'].includes(k));return env[k];},async(u,o)=>{
   calls.push([u,o.method??'GET',o.body??null]);assert.equal(o.redirect,'error');assert.ok(o.signal);
   if(u===url+'/auth/v1/user')return Response.json({id:user});
   assert.equal(o.headers.Authorization,'Bearer fixture-service');
   assert.equal(o.headers.apikey,'fixture-service');
   if(restStatus!==200)return Response.json({code:'FAIL'},{status:restStatus});
   if(u===url+'/rest/v1/aos_gemini_probe_v110b?select=slot&limit=1')return Response.json(slot);
-  if(u===url+'/rest/v1/rpc/aos_gemini_claim_v110b'){assert.deepEqual(JSON.parse(o.body),{p_owner:null,p_approval:null,p_model:'__aos_diagnostic_never_allowed__',p_payload:'invalid'});return Response.json(claim);}
-  if(u===url+'/rest/v1/rpc/aos_gemini_finish_v110b'){assert.deepEqual(JSON.parse(o.body),{p_owner:null,p_approval:null,p_receipt:null});return Response.json(finish);}
+  if(bound&&u===url+'/rest/v1/rpc/aos_gemini_claim_v110b5'){assert.deepEqual(JSON.parse(o.body),{p_expected:null});return Response.json(claim);}
+  if(bound&&u===url+'/rest/v1/rpc/aos_gemini_finish_v110b5'){assert.deepEqual(JSON.parse(o.body),{p_owner:null,p_approval:null,p_receipt:null,p_evidence:null});return Response.json(finish);}
+  if(!bound&&u===url+'/rest/v1/rpc/aos_gemini_claim_v110b'){assert.deepEqual(JSON.parse(o.body),{p_owner:null,p_approval:null,p_model:'__aos_diagnostic_never_allowed__',p_payload:'invalid'});return Response.json(claim);}
+  if(!bound&&u===url+'/rest/v1/rpc/aos_gemini_finish_v110b'){assert.deepEqual(JSON.parse(o.body),{p_owner:null,p_approval:null,p_receipt:null});return Response.json(finish);}
   throw Error('UNEXPECTED_NETWORK');
  });
  const invoke=(body={action:'runtime_acceptance'},headers={})=>handler(new Request(url,{method:'POST',headers:{authorization:'Bearer fixture-owner',...headers},body:JSON.stringify(body)}));
@@ -47,4 +50,13 @@ for(const [opts,status,count] of [[{enabled:'true'},503,1],[{enabled:''},503,1],
 f=fixture();r=await f.invoke({action:'runtime_acceptance'},{origin:'https://fixture.invalid'});assert.equal(r.status,403);assert.equal(f.calls.length,0);
 f=fixture();r=await f.invoke({action:'runtime_acceptance'},{authorization:'Bearer fixture-service'});assert.equal(r.status,401);assert.equal(f.calls.length,0);
 f=fixture();r=await f.invoke({action:'runtime_acceptance',url:'https://evil.invalid'});assert.equal(r.status,400);assert.equal(f.calls.length,1);
+f=fixture({bound:true});r=await f.invoke();assert.equal(r.status,200);assert.equal((await r.json()).provider_call_allowed,false);assert.equal(f.calls.length,5);
+for(const flag of ['true','', 'FALSE',undefined]){
+ f=fixture({bound:true,enabled:flag===undefined?null:flag});r=await f.invoke({action:'prepare'});assert.equal(r.status,200);assert.equal((await r.json()).live_call_allowed,false);
+ r=await f.invoke();assert.equal(r.status,503);assert.equal((await r.json()).code,'DIAGNOSTIC_REQUIRES_DISABLED');assert.equal(f.calls.length,2);
+}
+f=fixture({bound:true});r=await f.invoke({action:'probe',approval_id:owner,payload_sha256:p.payload_sha256});assert.equal(r.status,503);assert.equal((await r.json()).code,'DISABLED');assert.equal(f.calls.length,1);
+f=fixture({bound:true,slot:[{slot:true}]});r=await f.invoke();assert.equal(r.status,409);assert.equal(f.calls.length,2);
+f=fixture({bound:true,restStatus:403});r=await f.invoke();assert.equal(r.status,503);assert.equal(f.calls.length,2);
 console.log('AOS_V110B3_COST_AND_RUNTIME_MOCK_PASS');
+console.log('AOS_V110B7_BOUND_DIAGNOSTIC_MOCK_PASS');

@@ -222,7 +222,26 @@ ALTER FUNCTION public.aos_gemini_claim_v110b(uuid,uuid,text,text) OWNER TO aos_m
 ALTER FUNCTION public.aos_gemini_finish_v110b(uuid,uuid,jsonb) OWNER TO aos_migrator_fixture;
 ALTER FUNCTION public.aos_gemini_transition_guard_v110b1() OWNER TO aos_migrator_fixture;""")
     require(d.run("SET SESSION AUTHORIZATION aos_migrator_fixture; SELECT rolsuper::text||':'||rolcreaterole::text FROM pg_roles WHERE rolname=current_user; RESET SESSION AUTHORIZATION;")=="false:true","restricted migration actor")
+    preflight=(ROOT/"tests/sql/aos_gemini_probe_v110b7_preflight.sql").read_text(encoding="utf-8")
+    def catalog():
+        return json.loads(d.run("SET SESSION AUTHORIZATION aos_migrator_fixture;\n"+preflight+"\nRESET SESSION AUTHORIZATION;"))
+    pf=catalog()
+    for key in ("actor_non_superuser_createrole","actor_database_create","actor_public_create",
+                "actor_direct_table_owner","actor_direct_routine_owner","empty_slot","executor_absent",
+                "private_schema_absent","bound_columns_absent","bound_wrappers_absent"):
+        require(pf[key] is True,"preflight "+key)
+    require(pf["managed_exposure_verified"] is None and pf["future_migration_actor_verified"] is None
+            and pf["migration_authorized"] is False,"preflight fabricated permission")
+    wrong_actor=json.loads(d.run(preflight))
+    require(wrong_actor["actor_non_superuser_createrole"] is False and wrong_actor["actor_direct_table_owner"] is False,"preflight wrong actor")
+    d.seed()
+    require(catalog()["empty_slot"] is False,"preflight occupied slot")
+    d.run("DELETE FROM "+TABLE+";")
     d.run("SET SESSION AUTHORIZATION aos_migrator_fixture;\n"+(ROOT/"sql/aos_gemini_probe_v110b5_upgrade.sql").read_text(encoding="utf-8")+"\nRESET SESSION AUTHORIZATION;")
+    after=catalog()
+    for key in ("executor_absent","private_schema_absent","bound_columns_absent","bound_wrappers_absent"):
+        require(after[key] is False,"preflight detects upgrade "+key)
+    print("AOS_V110B7_CATALOG_PREFLIGHT_PASS")
     require(d.run("SELECT pg_has_role('aos_migrator_fixture','aos_probe_executor_v110b5','SET')::text;")=="false","temporary SET grant not removed")
     require(d.run("SELECT count(*) FROM aos_probe_private_v110b5.execution_boundary;")=="0","boundary seeded")
     print("AOS_V110B51_RESTRICTED_MIGRATOR_PASS")

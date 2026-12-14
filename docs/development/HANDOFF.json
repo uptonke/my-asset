@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "3a7f9fed05f1daa00bd4107fa9e466866c255407",
+  "baseline": "c18b941bf450d9b2c68562d05522b3f436d79f0e",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -748,11 +748,11 @@
           "id": 290
         }
       ],
-      "next": "PR 290 CI passed; v2 source, JWT and eight metadata flags rechecked. Owner runtime deferred; hosted actor/catalog preflight partial. No SQL or live provider authority."
+      "next": "Exact-target independent report received; diagnostic conditional, SQL/runtime pending, provider/billing/private data NO_GO. R-01 through R-05 tracked in B7."
     },
     {
       "id": "AOS-110B6",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Read-only diagnostic closeout, managed SQL preflight, proposed browser-assisted acceptance and two exact-target external review packages.",
       "evidence": [
         {
@@ -764,9 +764,32 @@
           "target": "0e8a30e8b06a674794086fddae2fe8cad02c9156",
           "kind": "run",
           "id": 49234617484
+        },
+        {
+          "target": "2f8707e37e148250220ff03cb91aa10371ff0691",
+          "kind": "run",
+          "id": 49242949560
+        },
+        {
+          "target": "c18b941bf450d9b2c68562d05522b3f436d79f0e",
+          "kind": "pr",
+          "id": 292
         }
       ],
-      "next": "Review docs-only candidate CI; obtain separate B51 and V100 reviews. Runtime remains pending; no SQL, spend, tag, or 1.2 admission."
+      "next": "PR 292 merged, CI PASS. Review A received (conditional diagnostic); Review B and owner runtime pending. Hosted preflight partial; no SQL/spend/tag."
+    },
+    {
+      "id": "AOS-110B7",
+      "status": "IMPLEMENTED",
+      "scope": "Versioned split adjustment billing, conservative SQL catalog preflight, bound diagnostic-only candidate, restore/revocation governance and read-job dependency pins.",
+      "evidence": [
+        {
+          "target": "c18b941bf450d9b2c68562d05522b3f436d79f0e",
+          "kind": "pr",
+          "id": 292
+        }
+      ],
+      "next": "Candidate CI and independent review pending; no deployment or migration. Actual provider cost, hosted role/exposure and restore controls require separate evidence."
     }
   ],
   "known_issues": [
