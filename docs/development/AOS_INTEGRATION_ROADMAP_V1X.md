@@ -33,3 +33,5 @@ V110B6 [diagnostic closeout and offline preview review preparation](AOS_ACCEPTAN
 V110B7 [billing integrity and operational hardening](AOS_GEMINI_HARDENING_V110B7.md): independent B51 report reconciled, split adjustment evidence, catalog preflight, proposed post-upgrade diagnostic-only entrypoint and pinned validation dependencies. No live authorization; V100 independent gate unchanged.
 
 V100 [published preview checkpoint](AOS_V100_RELEASE.md#published-preview-checkpoint--2026-12-14): seven fixed gates PASS, owner-approved exact target tag readback verified. B7 merged with CI PASS, independent B7 review and all live gates remain pending. No 1.2 admission.
+
+V110B71 [precision and migration privilege remediation](AOS_GEMINI_HARDENING_V110B7.md#b71--precision-and-migration-privilege-remediation): raw billing integer lexemes, grant-option preflight, transaction privilege assertions and disposable negative tests. No deployment or live authority.

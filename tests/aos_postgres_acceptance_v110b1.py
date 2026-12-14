@@ -227,7 +227,7 @@ ALTER FUNCTION public.aos_gemini_transition_guard_v110b1() OWNER TO aos_migrator
         return json.loads(d.run("SET SESSION AUTHORIZATION aos_migrator_fixture;\n"+preflight+"\nRESET SESSION AUTHORIZATION;"))
     pf=catalog()
     for key in ("actor_non_superuser_createrole","actor_database_create","actor_public_create",
-                "actor_direct_table_owner","actor_direct_routine_owner","empty_slot","executor_absent",
+                "actor_public_usage_grant_option","actor_direct_table_owner","actor_direct_routine_owner","empty_slot","executor_absent",
                 "private_schema_absent","bound_columns_absent","bound_wrappers_absent"):
         require(pf[key] is True,"preflight "+key)
     require(pf["managed_exposure_verified"] is None and pf["future_migration_actor_verified"] is None
@@ -237,7 +237,32 @@ ALTER FUNCTION public.aos_gemini_transition_guard_v110b1() OWNER TO aos_migrator
     d.seed()
     require(catalog()["empty_slot"] is False,"preflight occupied slot")
     d.run("DELETE FROM "+TABLE+";")
-    d.run("SET SESSION AUTHORIZATION aos_migrator_fixture;\n"+(ROOT/"sql/aos_gemini_probe_v110b5_upgrade.sql").read_text(encoding="utf-8")+"\nRESET SESSION AUTHORIZATION;")
+    upgrade=(ROOT/"sql/aos_gemini_probe_v110b5_upgrade.sql").read_text(encoding="utf-8")
+    def migrate(source,**kw):
+        return d.run("SET SESSION AUTHORIZATION aos_migrator_fixture;\n"+source+"\nRESET SESSION AUTHORIZATION;",**kw)
+    def assert_legacy_intact():
+        snapshot=catalog()
+        for key in ("empty_slot","executor_absent","private_schema_absent","bound_columns_absent","bound_wrappers_absent"):
+            require(snapshot[key] is True,"failed upgrade rollback "+key)
+        require(d.run("SELECT has_function_privilege('service_role','public.aos_gemini_claim_v110b(uuid,uuid,text,text)','EXECUTE')::text;")=="true","legacy claim privilege changed")
+        require(d.run("SELECT has_column_privilege('service_role','public.aos_gemini_probe_v110b','state','UPDATE')::text;")=="true","legacy update privilege changed")
+    # B7-M02: usable schema but no power to delegate USAGE. Fail before DDL.
+    d.run("REVOKE GRANT OPTION FOR USAGE ON SCHEMA public FROM aos_migrator_fixture;")
+    pf=catalog()
+    require(pf["actor_public_create"] is True and pf["actor_public_usage_grant_option"] is False,"missing grant option fixture")
+    migrate(upgrade,denied="AOS public schema USAGE grant option required")
+    assert_legacy_intact()
+    d.run("GRANT USAGE ON SCHEMA public TO aos_migrator_fixture WITH GRANT OPTION;")
+    require(catalog()["actor_public_usage_grant_option"] is True,"grant option restored")
+    # Fault-inject a missing necessary privilege at the final assertion boundary.
+    # This fixture-only mutation must roll back every preceding upgrade change.
+    marker="-- Verify required effective permissions, not merely successful GRANT statements."
+    require(upgrade.count(marker)==1,"postcondition injection marker")
+    faulty=upgrade.replace(marker,"REVOKE SELECT ON aos_probe_private_v110b5.execution_boundary FROM aos_probe_executor_v110b5;\n"+marker)
+    migrate(faulty,denied="AOS required effective privilege missing")
+    assert_legacy_intact()
+    print("AOS_V110B71_MIGRATION_PRIVILEGE_NEGATIVE_PASS")
+    migrate(upgrade)
     after=catalog()
     for key in ("executor_absent","private_schema_absent","bound_columns_absent","bound_wrappers_absent"):
         require(after[key] is False,"preflight detects upgrade "+key)

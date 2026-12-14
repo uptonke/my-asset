@@ -6,6 +6,7 @@ select jsonb_build_object(
  'actor_non_superuser_createrole',(select not rolsuper and rolcreaterole from pg_roles where rolname=current_user),
  'actor_database_create',has_database_privilege(current_user,current_database(),'CREATE'),
  'actor_public_create',has_schema_privilege(current_user,'public','USAGE') and has_schema_privilege(current_user,'public','CREATE'),
+ 'actor_public_usage_grant_option',has_schema_privilege(current_user,'public','USAGE WITH GRANT OPTION'),
  'actor_direct_table_owner',(select relowner=(select oid from pg_roles where rolname=current_user) from pg_class where oid='public.aos_gemini_probe_v110b'::regclass),
  'actor_direct_routine_owner',(select count(*)=3 and bool_and(proowner=(select oid from pg_roles where rolname=current_user)) from pg_proc where oid in ('public.aos_gemini_claim_v110b(uuid,uuid,text,text)'::regprocedure,'public.aos_gemini_finish_v110b(uuid,uuid,jsonb)'::regprocedure,'public.aos_gemini_transition_guard_v110b1()'::regprocedure)),
  'empty_slot',not exists(select 1 from public.aos_gemini_probe_v110b),
