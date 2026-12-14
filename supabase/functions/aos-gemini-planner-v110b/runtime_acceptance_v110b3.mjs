@@ -19,8 +19,8 @@ export function createRuntimeAcceptanceGateway(env,fetcher=fetch,options={}){
   try{
    const auth=await handler(new Request(url,{method:'POST',headers:{authorization:req.headers.get('authorization')??''},body:'{"action":"prepare"}'}));
    if(!auth.ok)return auth;
-   if(exact(b,['action'])&&b.action==='prepare')return auth;
    const p=strictJSON(await bounded(auth,16384),16384);
+   if(exact(b,['action'])&&b.action==='prepare')return json({...p,enabled:false,configured_enabled:env('AOS_GEMINI_ENABLED')==='true',mode_detail:'DIAGNOSTIC_ONLY',live_call_allowed:false});
    if(env('AOS_GEMINI_ENABLED')!=='false'||p.enabled!==false)return err('DIAGNOSTIC_REQUIRES_DISABLED',503);
    if(exact(b,['action','approval_id','payload_sha256'])&&b.action==='probe'&&b.payload_sha256===p.payload_sha256&&typeof b.approval_id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(b.approval_id))return err('DISABLED',503);
    if(!exact(b,['action'])||b.action!=='runtime_acceptance')return err('REQUEST_REJECTED',400);

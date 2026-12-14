@@ -55,7 +55,7 @@ def prepare_public(model, *, thinking_low=False):
     payload = build_payload(request)
     if thinking_low:
         require(model == "gemini-3.8-flash", "GEMINI_THINKING_MODEL")
-        payload["generationConfig"]["thinkingConfig"] = {"thinkingLevel":"low"}
+        payload["generationConfig"]["thinkingConfig"] = {"thinkingLevel":"LOW"}
     wire = json.dumps(payload,sort_keys=True,separators=(",",":"),ensure_ascii=False)
     return {"request":request,"request_sha256":digest(request),"payload_sha256":sha256(wire.encode()).hexdigest(),"wire":wire}
 
@@ -110,3 +110,31 @@ def validate_public_receipt(model, packet, *, expected_approval_id, expected_ser
     admission=validate_plan(json.dumps(packet["plan"]),context=c,policy=policy,required_evidence=REQUIRED)
     return {"response":response,"admission":admission,"receipt_sha256":h,
             "receipt_authenticated":False,"source_verified":False,"execution_permission":False}
+
+
+def validate_bound_public_packet(model, packet, *, expected_evidence, expected_evidence_sha256,
+                                 expected_execution_db_sha256, **receipt_expectations):
+    """V110B51 packet with independently retrieved sidecar and context.
+    Hash equality is integrity, not attestation; no execution authority.
+    """
+    require(exact(packet,"receipt plan evidence") and type(packet["receipt"]) is dict
+            and type(expected_evidence) is dict and packet["evidence"]==expected_evidence,
+            "GEMINI_BOUND_PACKET")
+    e=deepcopy(expected_evidence)
+    h=e.pop("evidence_sha256",None)
+    require(exact(e,"version receipt_sha256 review_permit_sha256 project_ref_sha256 execution_db_sha256 credential_version deployment_source_sha256 approved_cap_micros provider_response_id_sha256 service_tier tool_prompt_tokens")
+            and e["version"]=="AOS_RECEIPT_EVIDENCE_V110B51"
+            and all(type(e[k]) is str and SHA.fullmatch(e[k]) and e[k]!="0"*64
+                    for k in ("receipt_sha256","review_permit_sha256","project_ref_sha256","execution_db_sha256","deployment_source_sha256","provider_response_id_sha256"))
+            and type(expected_evidence_sha256) is str and SHA.fullmatch(expected_evidence_sha256)
+            and h==expected_evidence_sha256==digest(e)
+            and e["receipt_sha256"]==packet["receipt"].get("receipt_sha256")
+            and e["execution_db_sha256"]==expected_execution_db_sha256
+            and type(e["credential_version"]) is str and re.fullmatch(r"[A-Za-z0-9._-]{1,64}",e["credential_version"])
+            and uint(e["approved_cap_micros"],100000)
+            and e["approved_cap_micros"]>=receipt_expectations["expected_reserved_micros"]
+            and e["service_tier"]=="STANDARD" and type(e["tool_prompt_tokens"]) is int and e["tool_prompt_tokens"]==0,
+            "GEMINI_BOUND_EVIDENCE")
+    result=validate_public_receipt(model,{"receipt":packet["receipt"],"plan":packet["plan"]},
+                                  thinking_low=True,**receipt_expectations)
+    return {**result,"evidence_sha256":h,"evidence_authenticated":False}

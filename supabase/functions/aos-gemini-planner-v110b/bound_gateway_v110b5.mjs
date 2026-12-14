@@ -2,9 +2,9 @@
 // Default pinned review key is null; even flag=true cannot authorize a probe.
 import {createPlannerGateway} from './planner.mjs';
 import {createRuntimeAcceptanceGateway} from './runtime_acceptance_v110b3.mjs';
-import {createReviewedAdmission,prepareV110B5,PINNED_REVIEW_JWK} from './review_permit_v110b5.mjs';
+import {createReviewedAdmission,prepareV110B5,PINNED_REVIEW_JWK,snapshotReviewConfig} from './review_permit_v110b5.mjs';
 export function createBoundGateway(env,fetcher=fetch,{reviewJwk=PINNED_REVIEW_JWK,inboundDeadlineMs=5000}={}){
- const options={bound:true,prepareRequest:prepareV110B5,inboundDeadlineMs};
+ const options={bound:true,prepareRequest:prepareV110B5,inboundDeadlineMs,configurationSnapshot:()=>snapshotReviewConfig(env)};
  const probe=createPlannerGateway(env,fetcher,createReviewedAdmission(env,{reviewJwk}),options);
  const diagnostic=createRuntimeAcceptanceGateway(env,fetcher,options);
  return req=>env('AOS_GEMINI_ENABLED')==='false'?diagnostic(req):probe(req);

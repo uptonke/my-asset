@@ -4,7 +4,7 @@
 import {prepare,sha,strictJSON} from './planner.mjs';
 import {assessCost} from './cost_gate_v110b3.mjs';
 export const PINNED_REVIEW_JWK=null;
-export const VERSION='AOS_REVIEW_PERMIT_V110B5';
+export const VERSION='AOS_REVIEW_PERMIT_V110B51';
 export const MODEL='gemini-3.8-flash';
 export const prepareV110B5=model=>prepare(model,{thinkingLow:true});
 const exact=(o,ks)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===ks.length&&ks.every(k=>Object.hasOwn(o,k));
@@ -12,15 +12,16 @@ export const canonical=v=>Array.isArray(v)?'['+v.map(canonical).join(',')+']':v!
 export const digestOK=s=>typeof s==='string'&&/^[0-9a-f]{64}$/.test(s)&&s!=='0'.repeat(64);
 const uuid=s=>typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(s);
 const instant=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString()===s?Date.parse(s):NaN;
-const fields=['version','approval_id','owner_id','model','served_model','tier','rate_card_sha256','request_sha256','payload_sha256','project_ref_sha256','credential_version','key_sha256','deployment_source_sha256','price_effective_from','price_effective_until','valid_until','max_cost_micros'];
-const settings=['AOS_GEMINI_ENABLED','AOS_GEMINI_MODEL','AGENT_OWNER_UID','AOS_GEMINI_APPROVED_PROBE_ID','AOS_GEMINI_APPROVED_OWNER_UID','AOS_GEMINI_MAX_COST_MICROS','AOS_GEMINI_RATE_CARD_JSON','AOS_GEMINI_REVIEWED_RATE_CARD_SHA256','AOS_GEMINI_REVIEW_PERMIT_JSON','AOS_GEMINI_REVIEW_SIGNATURE_HEX','AOS_GEMINI_PROJECT_REF_SHA256','AOS_GEMINI_CREDENTIAL_VERSION','AOS_GEMINI_DEPLOYMENT_SOURCE_SHA256','AOS_GEMINI_API_KEY'];
+const fields=['version','approval_id','owner_id','model','served_model','tier','rate_card_sha256','request_sha256','payload_sha256','project_ref_sha256','execution_db_sha256','credential_version','key_sha256','deployment_source_sha256','price_effective_from','price_effective_until','valid_until','max_cost_micros'];
+const settings=['SUPABASE_URL','SUPABASE_ANON_KEY','SUPABASE_SERVICE_ROLE_KEY','AOS_GEMINI_ENABLED','AOS_GEMINI_MODEL','AGENT_OWNER_UID','AOS_GEMINI_APPROVED_PROBE_ID','AOS_GEMINI_APPROVED_OWNER_UID','AOS_GEMINI_MAX_COST_MICROS','AOS_GEMINI_RATE_CARD_JSON','AOS_GEMINI_REVIEWED_RATE_CARD_SHA256','AOS_GEMINI_REVIEW_PERMIT_JSON','AOS_GEMINI_REVIEW_SIGNATURE_HEX','AOS_GEMINI_PROJECT_REF_SHA256','AOS_GEMINI_CREDENTIAL_VERSION','AOS_GEMINI_DEPLOYMENT_SOURCE_SHA256','AOS_GEMINI_API_KEY'];
+export const snapshotReviewConfig=env=>settings.map(k=>env(k)??null);
 export async function verifyReviewPermit({permitJson,signatureHex,reviewJwk,cardJson,now,prepared}={}){
  if(!reviewJwk||!Number.isSafeInteger(now)||typeof signatureHex!=='string'||!/^[0-9a-f]{128}$/.test(signatureHex))return null;
  try{
   const t=strictJSON(permitJson,16384);
   if(!exact(t,fields)||t.version!==VERSION||t.model!==MODEL||t.tier!=='STANDARD_PAID'||!uuid(t.approval_id)||!uuid(t.owner_id)||
      typeof t.credential_version!=='string'||!/^[A-Za-z0-9._-]{1,64}$/.test(t.credential_version)||
-     ![t.rate_card_sha256,t.request_sha256,t.payload_sha256,t.project_ref_sha256,t.key_sha256,t.deployment_source_sha256].every(digestOK)||
+     ![t.rate_card_sha256,t.request_sha256,t.payload_sha256,t.project_ref_sha256,t.execution_db_sha256,t.key_sha256,t.deployment_source_sha256].every(digestOK)||
      !Number.isSafeInteger(t.max_cost_micros)||t.max_cost_micros<1||t.max_cost_micros>100000)return null;
   const start=instant(t.price_effective_from),end=instant(t.price_effective_until),expires=instant(t.valid_until);
   if(![start,end,expires].every(Number.isFinite)||start>now||now>=expires||expires>end||expires-now>86400000)return null;
@@ -34,7 +35,7 @@ export async function verifyReviewPermit({permitJson,signatureHex,reviewJwk,card
      prepared?.request_sha256!==t.request_sha256||prepared?.payload_sha256!==t.payload_sha256||
      card.request_sha256!==t.request_sha256||card.payload_sha256!==t.payload_sha256)return null;
   return {permit:t,approval:{...c.approval_template,approval_id:t.approval_id,owner_id:t.owner_id},context:{
-   review_permit_sha256:await sha(encoded),project_ref_sha256:t.project_ref_sha256,credential_version:t.credential_version,
+   review_permit_sha256:await sha(encoded),project_ref_sha256:t.project_ref_sha256,execution_db_sha256:t.execution_db_sha256,credential_version:t.credential_version,
    deployment_source_sha256:t.deployment_source_sha256,approved_cap_micros:t.max_cost_micros}};
  }catch{return null;}
 }
@@ -52,7 +53,8 @@ export function createReviewedAdmission(env,{reviewJwk=PINNED_REVIEW_JWK,clock=D
   if(t.approval_id!==id||t.owner_id!==owner||t.rate_card_sha256!==s.AOS_GEMINI_REVIEWED_RATE_CARD_SHA256||
      String(t.max_cost_micros)!==s.AOS_GEMINI_MAX_COST_MICROS||t.project_ref_sha256!==s.AOS_GEMINI_PROJECT_REF_SHA256||
      t.credential_version!==s.AOS_GEMINI_CREDENTIAL_VERSION||t.deployment_source_sha256!==s.AOS_GEMINI_DEPLOYMENT_SOURCE_SHA256||
-     t.key_sha256!==await sha(s.AOS_GEMINI_API_KEY)||clock()>=Date.parse(v.approval.expires_at)||
+     typeof s.SUPABASE_URL!=='string'||!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(s.SUPABASE_URL)||
+     t.execution_db_sha256!==await sha(s.SUPABASE_URL)||t.key_sha256!==await sha(s.AOS_GEMINI_API_KEY)||clock()>=Date.parse(v.approval.expires_at)||
      settings.some(k=>env(k)!==s[k]))return null;
   return {approval:v.approval,context:v.context};
  };

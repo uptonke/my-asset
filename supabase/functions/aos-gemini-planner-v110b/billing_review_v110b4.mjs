@@ -2,7 +2,8 @@
 // Never infers a per-request charge from a shared-project aggregate.
 import {prepare,sha,strictJSON,VERSION as RECEIPT_VERSION} from './planner.mjs';
 import {assessCost} from './cost_gate_v110b3.mjs';
-export const VERSION='AOS_GEMINI_BILLING_REVIEW_V110B4';
+export const VERSION='AOS_GEMINI_BILLING_EVIDENCE_V110B51';
+const HISTORICAL='AOS_GEMINI_BILLING_REVIEW_V110B4';
 const canonical=v=>Array.isArray(v)?'['+v.map(canonical).join(',')+']':v!==null&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}':JSON.stringify(v);
 const exact=(o,ks)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===ks.length&&ks.every(k=>Object.hasOwn(o,k));
 const hash=s=>typeof s==='string'&&/^[0-9a-f]{64}$/.test(s)&&s!=='0'.repeat(64);
@@ -12,7 +13,8 @@ const instant=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{
 const USAGE=['input_tokens','output_tokens','reasoning_tokens','cached_input_tokens','total_tokens'];
 const RECEIPT=['version','mode','approval_id','model','request_sha256','payload_sha256','status','usage','served_model','plan_sha256','network_attempted','http_status','latency_ms','reserved_assumed_usd_micros','actual_billed_usd_micros','billing_settled','source_verified','execution_permission','ledger_write_permission','model_promotion_enabled','receipt_sha256'];
 const STATUSES=['TRANSPORT_UNCERTAIN','PRE_SEND_BLOCKED','APPROVAL_EXPIRED','PROVIDER_ERROR','RESPONSE_BLOCKED','MODEL_MISMATCH','ACCOUNTING_UNKNOWN','ACCOUNTING_LIMIT_EXCEEDED','PROVIDER_REFUSAL','PROVIDER_INCOMPLETE','PLAN_REJECTED','PUBLIC_PLAN_VALIDATED'];
-const EVIDENCE=['version','scope','approval_id','receipt_sha256','request_sha256','payload_sha256','rate_card_sha256','served_model','currency','billed_usd_micros','usage','usage_source_sha256','billing_source_sha256','attribution_evidence_sha256','observed_at','finality','finality_evidence_sha256'];
+const HISTORICAL_FIELDS=['version','scope','approval_id','receipt_sha256','request_sha256','payload_sha256','rate_card_sha256','served_model','currency','billed_usd_micros','usage','usage_source_sha256','billing_source_sha256','attribution_evidence_sha256','observed_at','finality','finality_evidence_sha256'];
+const EVIDENCE=[...HISTORICAL_FIELDS,'gross_usd_micros','credits_usd_micros','adjustments_usd_micros','sku_evidence_sha256','pricing_basis_sha256','zero_reason_evidence_sha256'];
 const hold=(reason,extras={})=>({version:VERSION,status:'PENDING',reason,estimated_usage_usd_micros:null,reported_billed_usd_micros:null,variance_usd_micros:null,over_reservation:null,usage_compliance:'UNKNOWN',project_window_billed_usd_micros:null,receipt_authenticated:false,billing_settled:false,execution_permission:false,...extras});
 const usageShape=u=>exact(u,USAGE)&&USAGE.every(k=>u[k]===null||uint(u[k],2147483647))&&(u.cached_input_tokens===null||(u.input_tokens!==null&&u.cached_input_tokens<=u.input_tokens));
 const usageKnown=u=>usageShape(u)&&['input_tokens','output_tokens','reasoning_tokens','total_tokens'].every(k=>u[k]!==null)&&u.total_tokens===u.input_tokens+u.output_tokens+u.reasoning_tokens;
@@ -33,7 +35,7 @@ export async function reconcileBilling({receiptJson,readbackJson,expectedReceipt
     (r.status==='PUBLIC_PLAN_VALIDATED'?!hash(r.plan_sha256):r.plan_sha256!==null)||
     r.actual_billed_usd_micros!==null||!['billing_settled','source_verified','execution_permission','ledger_write_permission','model_promotion_enabled'].every(k=>r[k]===false))return hold('RECEIPT_INVALID');
  const noSend=['APPROVAL_EXPIRED','PRE_SEND_BLOCKED'].includes(r.status);
- if(noSend?(r.network_attempted||r.http_status!==null||r.latency_ms!==null):
+ if(noSend?(r.network_attempted||r.http_status!==null||r.latency_ms!==null||r.served_model!==null||Object.values(r.usage).some(v=>v!==null)):
     (!r.network_attempted||r.latency_ms===null||(r.status==='PROVIDER_ERROR'?(r.http_status===null||r.http_status===200):(r.status!=='TRANSPORT_UNCERTAIN'&&r.http_status!==200))))return hold('RECEIPT_STATE_CONTRADICTION');
  let p;try{p=await prepareRequest(r.model);}catch{return hold('MODEL_INVALID');}
  if(p.request_sha256!==r.request_sha256||p.payload_sha256!==r.payload_sha256)return hold('REQUEST_BINDING_MISMATCH');
@@ -51,26 +53,33 @@ export async function reconcileBilling({receiptJson,readbackJson,expectedReceipt
  const extras={estimated_usage_usd_micros:estimate,usage_compliance:!r.network_attempted?'NO_ATTEMPT':inBounds?'WITHIN_REPORTED_BOUNDS':'UNKNOWN_OR_OUT_OF_BOUNDS'};
  if(!hash(reviewedBillingSha256)||typeof billingJson!=='string')return hold(!r.network_attempted?'NO_NETWORK_ATTEMPT_UNRECONCILED':!inBounds?'USAGE_UNKNOWN_OR_OUT_OF_BOUNDS':'BILLING_UNAVAILABLE',extras);
  let b;try{b=strictJSON(billingJson,16384);}catch{return hold('BILLING_INVALID',extras);}
+ // Preserve historical envelopes as pending, never reinterpret them as new cost evidence.
+ const historical=b?.version===HISTORICAL&&(exact(b,HISTORICAL_FIELDS)||exact(b,HISTORICAL_FIELDS.slice(0,-2)));
+ if(historical&&await sha(canonical(b))===reviewedBillingSha256&&b.approval_id===r.approval_id&&b.receipt_sha256===receipt_sha256&&b.request_sha256===r.request_sha256&&b.payload_sha256===r.payload_sha256&&b.rate_card_sha256===reviewedCardSha256)return hold('HISTORICAL_BILLING_EVIDENCE_PENDING',extras);
  if(!exact(b,EVIDENCE)||await sha(canonical(b))!==reviewedBillingSha256||b.version!==VERSION||
     !['INDEPENDENT_REQUEST_ATTRIBUTION','DEDICATED_PROJECT_WINDOW'].includes(b.scope)||b.currency!=='USD'||b.approval_id!==r.approval_id||
     b.receipt_sha256!==receipt_sha256||b.request_sha256!==r.request_sha256||b.payload_sha256!==r.payload_sha256||
     b.rate_card_sha256!==reviewedCardSha256||b.served_model!==r.served_model||
-    !uint(b.billed_usd_micros)||!(b.usage===null||usageKnown(b.usage))||
+    !uint(b.billed_usd_micros)||!uint(b.gross_usd_micros)||!uint(b.credits_usd_micros)||!Number.isSafeInteger(b.adjustments_usd_micros)||
+    BigInt(b.gross_usd_micros)-BigInt(b.credits_usd_micros)+BigInt(b.adjustments_usd_micros)!==BigInt(b.billed_usd_micros)||
+    !hash(b.sku_evidence_sha256)||!hash(b.pricing_basis_sha256)||!(b.zero_reason_evidence_sha256===null||hash(b.zero_reason_evidence_sha256))||!(b.usage===null||usageKnown(b.usage))||
     ![b.usage_source_sha256,b.billing_source_sha256,b.attribution_evidence_sha256].every(hash)||
     !Number.isFinite(instant(b.observed_at))||instant(b.observed_at)<ct||instant(b.observed_at)>now||
     !['PROVISIONAL','PERIOD_CLOSED'].includes(b.finality)||(b.finality==='PERIOD_CLOSED'?!hash(b.finality_evidence_sha256):b.finality_evidence_sha256!==null))return hold('BILLING_BINDING_MISMATCH',extras);
  // Project-window amounts are not request charges. Even a closed window
  // cannot supply request attribution without independent evidence.
  if(b.scope==='DEDICATED_PROJECT_WINDOW')return hold('PROJECT_WINDOW_REVIEW_ONLY',{...extras,project_window_billed_usd_micros:b.billed_usd_micros});
- const amounts={...extras,reported_billed_usd_micros:b.billed_usd_micros,variance_usd_micros:estimate===null?null:b.billed_usd_micros-estimate,over_reservation:b.billed_usd_micros>expected.reserved_micros};
+ const exposure=BigInt(b.gross_usd_micros)+BigInt(Math.max(0,b.adjustments_usd_micros));
+ const amounts={...extras,reported_billed_usd_micros:b.billed_usd_micros,gross_usd_micros:b.gross_usd_micros,credits_usd_micros:b.credits_usd_micros,adjustments_usd_micros:b.adjustments_usd_micros,variance_usd_micros:estimate===null?null:b.billed_usd_micros-estimate,over_reservation:exposure>BigInt(expected.reserved_micros)};
  const result=hold(null,amounts);
  // Independent attributed excess is flagged even when usage is missing,
  // mismatched or over the approved bound, and before billing finality.
  if(amounts.over_reservation)return {...result,status:'OVER_RESERVATION_REVIEW'};
- if(estimate!==null&&b.billed_usd_micros>estimate)return {...result,status:'BILLING_EXCEEDS_USAGE_CEILING'};
+ if(estimate!==null&&exposure>BigInt(estimate))return {...result,status:'BILLING_EXCEEDS_USAGE_CEILING'};
  if(!r.network_attempted)return hold('NO_NETWORK_ATTEMPT_UNRECONCILED',amounts);
  if(!inBounds||!usageKnown(b.usage)||canonical(b.usage)!==canonical(r.usage))return hold('USAGE_EVIDENCE_UNRECONCILED',amounts);
  if(b.finality!=='PERIOD_CLOSED'||instant(b.observed_at)<ct+172800000)return hold('BILLING_FINALITY_PENDING',amounts);
+ if(estimate!==null&&estimate>0&&b.billed_usd_micros===0&&!hash(b.zero_reason_evidence_sha256))return hold('ZERO_CHARGE_EVIDENCE_PENDING',amounts);
  // 48h is a minimum review lag, not a proof of finality; never auto-settle.
  return {...result,status:'RECONCILIATION_REVIEW_CANDIDATE'};
 }

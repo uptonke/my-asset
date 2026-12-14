@@ -6,7 +6,7 @@ import subprocess
 import unittest
 from aos.provider_contract import ContractError
 from aos.safe_function_calling import digest
-from aos.gemini_planner_v110b import prepare_public, validate_public_receipt, build_payload
+from aos.gemini_planner_v110b import prepare_public, validate_public_receipt, build_payload, validate_bound_public_packet
 
 MODEL="gemini-2.5-flash"
 APPROVAL="00000000-0000-4000-8000-000000000002"
@@ -62,6 +62,22 @@ class GeminiPlannerTests(unittest.TestCase):
         r=p["receipt"];r["plan_sha256"]=digest(p["plan"]);r.pop("receipt_sha256")
         r["receipt_sha256"]=digest(r)
         with self.assertRaises(ContractError):self.check(p,expected_receipt_sha256=r["receipt_sha256"])
+
+    def test_bound_gateway_packet_and_wire(self):
+        root=Path(__file__).resolve().parents[1]
+        x=json.loads(subprocess.check_output(["node",str(root/"tests/test_aos_gemini_audit_v110b5.mjs"),"emit-bound"],text=True,timeout=25))
+        p=prepare_public("gemini-3.8-flash",thinking_low=True)
+        for k in ("request","request_sha256","payload_sha256","wire"):
+            self.assertEqual(p[k],x["prepared"][k])
+        args=dict(expected_evidence=x["stored"],expected_evidence_sha256=x["stored"]["evidence_sha256"],
+                  expected_execution_db_sha256=x["db_sha256"],expected_approval_id=APPROVAL,
+                  expected_served_model=x["served_model"],expected_receipt_sha256=x["packet"]["receipt"]["receipt_sha256"],
+                  expected_input_upper=4096,expected_output_upper=1024,expected_reserved_micros=6144)
+        result=validate_bound_public_packet("gemini-3.8-flash",x["packet"],**args)
+        self.assertFalse(result["execution_permission"])
+        self.assertFalse(result["evidence_authenticated"])
+        with self.assertRaises(ContractError):
+            validate_bound_public_packet("gemini-3.8-flash",x["packet"],**{**args,"expected_execution_db_sha256":"f"*64})
 
     def test_no_generic_live_tools(self):
         r=prepare_public(MODEL)["request"]

@@ -5,28 +5,29 @@ import {sha,strictJSON} from './planner.mjs';
 import {canonical,digestOK,prepareV110B5,verifyReviewPermit,PINNED_REVIEW_JWK} from './review_permit_v110b5.mjs';
 import {reconcileBilling} from './billing_review_v110b4.mjs';
 const hold=reason=>({status:'PENDING',reason,billing_settled:false,receipt_authenticated:false,execution_permission:false});
-const keys=['version','receipt_sha256','review_permit_sha256','project_ref_sha256','credential_version','deployment_source_sha256','approved_cap_micros','provider_response_id_sha256','service_tier','tool_prompt_tokens','evidence_sha256'];
+const keys=['version','receipt_sha256','review_permit_sha256','project_ref_sha256','execution_db_sha256','credential_version','deployment_source_sha256','approved_cap_micros','provider_response_id_sha256','service_tier','tool_prompt_tokens','evidence_sha256'];
 export async function reconcileBillingV110B5({rowJson,sidecarJson,packetJson,expectedEvidenceSha256,permitJson,signatureHex,cardJson,now,billingJson,reviewedBillingSha256,attributionJson,reviewedAttributionSha256,reviewJwk=PINNED_REVIEW_JWK}={}){
  try{
   const row=strictJSON(rowJson,32768),side=strictJSON(sidecarJson,16384),packet=strictJSON(packetJson,32768);
   const e=side.evidence,r=row.receipt;
   if(row.state!=='RECORDED'||row.approval_id!==side.approval_id||Date.parse(row.recorded_at)!==Date.parse(side.recorded_at)||Date.parse(row.recorded_at)<Date.parse(row.claimed_at)||
      !Number.isFinite(Date.parse(row.recorded_at))||Date.parse(row.recorded_at)>now||!e||Object.keys(e).length!==keys.length||!keys.every(k=>Object.hasOwn(e,k))||
-     e.version!=='AOS_RECEIPT_EVIDENCE_V110B5'||!digestOK(expectedEvidenceSha256)||e.evidence_sha256!==expectedEvidenceSha256||
+     e.version!=='AOS_RECEIPT_EVIDENCE_V110B51'||!digestOK(expectedEvidenceSha256)||e.evidence_sha256!==expectedEvidenceSha256||
      canonical(e)!==canonical(packet.evidence)||canonical(r)!==canonical(packet.receipt)||e.receipt_sha256!==r.receipt_sha256)return hold('INDEPENDENT_READBACK_MISMATCH');
+  if(['PRE_SEND_BLOCKED','APPROVAL_EXPIRED'].includes(r.status)&&[e.provider_response_id_sha256,e.service_tier,e.tool_prompt_tokens].some(v=>v!==null))return hold('RECEIPT_STATE_CONTRADICTION');
   const {evidence_sha256,...body}=e;
   if(await sha(canonical(body))!==evidence_sha256)return hold('EVIDENCE_HASH_MISMATCH');
   const p=await prepareV110B5(row.model);
   const v=await verifyReviewPermit({permitJson,signatureHex,reviewJwk,cardJson,now:Date.parse(row.claimed_at),prepared:p});
-  if(!v||row.review_permit_sha256!==v.context.review_permit_sha256||Object.keys(v.context).some(k=>v.context[k]!==e[k])||
+  if(!v||row.review_permit_sha256!==v.context.review_permit_sha256||row.execution_db_sha256!==v.context.execution_db_sha256||Object.keys(v.context).some(k=>v.context[k]!==e[k])||
     Object.keys(v.approval).some(k=>k==='expires_at'?Date.parse(row[k])!==Date.parse(v.approval[k]):row[k]!==v.approval[k]))return hold('PERMIT_READBACK_MISMATCH');
   // A separately reviewed attribution envelope binds the provider evidence
   // to this exact DB sidecar, project, tier and (when available) response ID.
   let attributed=false;
   if(typeof billingJson==='string'&&digestOK(reviewedBillingSha256)&&digestOK(reviewedAttributionSha256)){
    const x=strictJSON(attributionJson,16384);
-   const expected={version:'AOS_BILLING_ATTRIBUTION_V110B5',billing_sha256:reviewedBillingSha256,evidence_sha256,approval_id:row.approval_id,
-    project_ref_sha256:e.project_ref_sha256,credential_version:e.credential_version,provider_response_id_sha256:e.provider_response_id_sha256,service_tier:e.service_tier};
+   const expected={version:'AOS_BILLING_ATTRIBUTION_V110B51',billing_sha256:reviewedBillingSha256,evidence_sha256,approval_id:row.approval_id,
+    project_ref_sha256:e.project_ref_sha256,execution_db_sha256:e.execution_db_sha256,credential_version:e.credential_version,provider_response_id_sha256:e.provider_response_id_sha256,service_tier:e.service_tier};
    attributed=canonical(x)===canonical(expected)&&await sha(canonical(x))===reviewedAttributionSha256;
   }
   if(!attributed&&billingJson!==undefined)return hold('ATTRIBUTION_EVIDENCE_PENDING');
