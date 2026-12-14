@@ -45,3 +45,5 @@ The root [update_stock_meta.py](../../update_stock_meta.py) differs from the scr
 [AOS 0.2.1 quantitative tool adapters](AOS_QUANT_ADAPTERS_V021.md) replay synthetic manifest-bound evidence through canonical AGENT validation; no live retrieval or recomputation.
 
 [AOS 0.2.2–0.3.1 safe calling and plan admission](AOS_SAFE_PLANNING_V031.md) adds fixed synthetic dispatch, restricted DAG plans and offline budget validation; no DAG execution or live permissions.
+
+[AOS 0.3.2–0.3.4 synthetic workflow runtime](AOS_RUNTIME_V034.md) adds bounded local DAG replay, disposable SQLite checkpoints and controlled alternative plans; no live authority.

@@ -70,6 +70,8 @@ Numbers below are roadmap ordinals, not GitHub PR numbers. Every subsequent PR r
 
 Implementation grouping note: roadmap ordinals 08–10 (AOS 0.2.2, 0.3.0, 0.3.1) may be reviewed together as one offline safe-call and planning milestone; separate version scopes and acceptance checks remain. Ordinals are not a count of actual PRs. Later executor, persistence and live/release gates remain separate.
 
+Implementation grouping note: roadmap ordinals 11–13 may share one synthetic runtime PR. Local disposable ledger is not the separate production persistence approval; live and release gates remain separate.
+
 ## Candidate tools and evaluation
 
 Proposed (not existing APIs): get_portfolio_snapshot, analyze_performance, attribute_returns, estimate_risk, inspect_econometric_models, simulate_scenarios, compare_allocations, check_policy, audit_evidence, get_market_context, get_research_history, check_statistical_eligibility. Register only after exact source, owner/permissions, parameter and output validation, version, time/sample/currency/units, missingness, cache freshness and cost contracts. No arbitrary SQL or shell.

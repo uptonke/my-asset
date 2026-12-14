@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "baseline": "8cf13be853692a734dff6526f1f3a6c312700f89",
+  "baseline": "10dfbf9b0c2577c83552952a7bf7dc9aabb01cf3",
   "workstreams": [
     {
       "id": "DEV-101-102",
@@ -270,24 +270,93 @@
     },
     {
       "id": "AOS-022",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Fixed synthetic function dispatcher, strict input/output, budget and local receipts.",
-      "evidence": [],
-      "next": "Review exact candidate CI and diff; no live permissions or durable quotas."
+      "evidence": [
+        {
+          "target": "7ebc233f4a18a791765a70e85764b2770f1ec3bf",
+          "kind": "run",
+          "id": 49126639974
+        },
+        {
+          "target": "7ebc233f4a18a791765a70e85764b2770f1ec3bf",
+          "kind": "run",
+          "id": 49126639981
+        },
+        {
+          "target": "10dfbf9b0c2577c83552952a7bf7dc9aabb01cf3",
+          "kind": "pr",
+          "id": 274
+        }
+      ],
+      "next": "PR 274 merged; safe synthetic dispatch and plan admission tests passed. No live permission."
     },
     {
       "id": "AOS-030",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Restricted JSON DAG with literal typed tool args, dependencies and required evidence.",
-      "evidence": [],
-      "next": "Review exact candidate CI; no execution or generated code."
+      "evidence": [
+        {
+          "target": "7ebc233f4a18a791765a70e85764b2770f1ec3bf",
+          "kind": "run",
+          "id": 49126639974
+        },
+        {
+          "target": "7ebc233f4a18a791765a70e85764b2770f1ec3bf",
+          "kind": "run",
+          "id": 49126639981
+        },
+        {
+          "target": "10dfbf9b0c2577c83552952a7bf7dc9aabb01cf3",
+          "kind": "pr",
+          "id": 274
+        }
+      ],
+      "next": "PR 274 merged; safe synthetic dispatch and plan admission tests passed. No live permission."
     },
     {
       "id": "AOS-031",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Plan admission, deterministic ordering, evidence coverage and offline resource budget.",
+      "evidence": [
+        {
+          "target": "7ebc233f4a18a791765a70e85764b2770f1ec3bf",
+          "kind": "run",
+          "id": 49126639974
+        },
+        {
+          "target": "7ebc233f4a18a791765a70e85764b2770f1ec3bf",
+          "kind": "run",
+          "id": 49126639981
+        },
+        {
+          "target": "10dfbf9b0c2577c83552952a7bf7dc9aabb01cf3",
+          "kind": "pr",
+          "id": 274
+        }
+      ],
+      "next": "PR 274 merged; safe synthetic dispatch and plan admission tests passed. No live permission."
+    },
+    {
+      "id": "AOS-032",
+      "status": "PENDING",
+      "scope": "Bounded synthetic DAG waves, dependency failure, cancellation and typed results.",
       "evidence": [],
-      "next": "Review exact candidate CI; future executor must revalidate admission, reserve resources and enforce completion."
+      "next": "Review exact candidate CI; no live executor or OS sandbox."
+    },
+    {
+      "id": "AOS-033",
+      "status": "PENDING",
+      "scope": "Disposable local SQLite atomic claims, checkpoints, resume and bounded synthetic history.",
+      "evidence": [],
+      "next": "Review exact candidate CI; production storage and owner isolation require separate approval."
+    },
+    {
+      "id": "AOS-034",
+      "status": "PENDING",
+      "scope": "Caller-supplied bounded revisions, exact successful cache reuse and cumulative resource checks.",
+      "evidence": [],
+      "next": "Review exact candidate CI; no automatic model replan or real financial evidence."
     }
   ],
   "known_issues": [
