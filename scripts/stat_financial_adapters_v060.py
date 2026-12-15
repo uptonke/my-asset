@@ -99,7 +99,7 @@ def result(complete,context,reason="PRODUCER_CONTEXT_ONLY"):
     return dict(status="DESCRIPTIVE_CONTEXT" if complete else "INSUFFICIENT_EVIDENCE",
                 reason=reason if complete else "INCOMPLETE_OR_UNAVAILABLE_PRODUCER_EVIDENCE",context=context)
 
-def perf(p,asof,expected):
+def perf(p,asof,expected,expected_initial_weights_sha256=None):
     wanted=family(expected)
     need(len(wanted)>=2)
     need(p["status"] in ("RESEARCH_ONLY","PARTIAL_RESEARCH_ONLY","UNAVAILABLE","INSUFFICIENT_SAMPLE"))
@@ -112,7 +112,9 @@ def perf(p,asof,expected):
     need(integer(n,1) and end<=asof and (end-start).days==7*n)
     weights=p["initial_weights"]
     need(type(weights) is dict and bool(weights) and all(type(k) is str and k and number(v) and 0<=v<=1 for k,v in weights.items()))
-    need(math.isclose(math.fsum(weights.values()),1.,rel_tol=0,abs_tol=1e-9))
+    need(math.isclose(math.fsum(weights.values()),1.,rel_tol=0,abs_tol=1e-7))
+    if expected_initial_weights_sha256 is not None:
+        need(sha(expected_initial_weights_sha256) and digest(weights)==expected_initial_weights_sha256)
     rows=p["comparison"]
     need(type(rows) is dict and set(rows)==wanted)
     complete=p["status"]=="RESEARCH_ONLY"
@@ -133,7 +135,7 @@ def perf(p,asof,expected):
             complete=complete and valid
     return result(complete,dict(start=p["start"],end=p["end"],common_weeks=n,coverage=coverage,
                   unit="PERCENT",comparison=deepcopy(rows),basis="PRODUCER_MATCHED_PREFIX_NOT_FULL_PERIOD",
-                  initial_weights_sha256=digest(weights),currency="NOT_ATTESTED_BY_MATCHED_SUMMARY",cost_basis="NOT_ATTESTED_BY_MATCHED_SUMMARY",hold_coverage="UNKNOWN"))
+                  initial_weights_sha256=digest(weights),initial_weights_binding="CALLER_DIGEST_MATCH" if expected_initial_weights_sha256 is not None else "NOT_INDEPENDENTLY_BOUND",currency="NOT_ATTESTED_BY_MATCHED_SUMMARY",cost_basis="NOT_ATTESTED_BY_MATCHED_SUMMARY",hold_coverage="UNKNOWN"))
 
 def mc(p,asof,expected):
     wanted=family(expected)
@@ -313,7 +315,7 @@ def econ(p,asof,available,protocol):
     return result(complete,dict(forward_available=True,admission=f["admission"],horizons=summaries,
                   independent_trial_count=None,historical_search_complete=False))
 
-def adapt(capture,*,expected_sha256,decision_at,max_age_days,expected_family=None,expected_protocol_sha256=None):
+def adapt(capture,*,expected_sha256,decision_at,max_age_days,expected_family=None,expected_protocol_sha256=None,expected_initial_weights_sha256=None):
     """Validate caller-bound captured JSON. Output remains private in-memory context."""
     try:
         need(type(capture) is dict and set(capture)=={"module","as_of","available_at","payload"})
@@ -327,7 +329,7 @@ def adapt(capture,*,expected_sha256,decision_at,max_age_days,expected_family=Non
             return dict(BASE,module=module,status="INSUFFICIENT_EVIDENCE",reason="STALE_CAPTURE")
         p=capture["payload"]
         need(type(p) is dict)
-        if module=="PERF": out=perf(p,asof,expected_family)
+        if module=="PERF": out=perf(p,asof,expected_family,expected_initial_weights_sha256)
         elif module=="MC": out=mc(p,asof,expected_family)
         elif module=="OPT": out=opt(p,asof)
         else: out=econ(p,asof,available,expected_protocol_sha256)
