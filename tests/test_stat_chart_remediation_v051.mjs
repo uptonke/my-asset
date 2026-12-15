@@ -14,8 +14,8 @@ function exercise(source, overrides={}) {
     const chart = () => ({data:{labels:[],datasets:[]},options:{scales:{x:{},y:{}}},update(){}});
     const charts = {hist:chart(),fire:chart(),sml:chart(),cml:chart(),rolling:chart()};
     const items = [
-        {ticker:'HIGH',beta:-1,stdDev:70,annualizedReturnRate:80},
-        {ticker:'ZERO',beta:0,stdDev:0,annualizedReturnRate:0},
+        {ticker:'HIGH',beta:-1,stdDev:70,annualizedReturnRate:80,chartBetaAvailable:true,chartStdAvailable:true},
+        {ticker:'ZERO',beta:0,stdDev:0,annualizedReturnRate:0,chartBetaAvailable:true,chartStdAvailable:true},
         {ticker:'MISSING',beta:null,stdDev:'',annualizedReturnRate:null},
         {ticker:'FALLBACK',beta:1,stdDev:20,annualizedReturnRate:5,chartBetaAvailable:false,chartStdAvailable:false}
     ];
@@ -25,7 +25,7 @@ function exercise(source, overrides={}) {
         {date:'2030-12-31',assets:'0',cost:0}
     ];
     const returns = Array.from({length:14},(_,i)=>({date:weeklyDate(i),dailyReturn:i===0?null:0})).reverse();
-    const input = {items,history,returns,rf:2,rm:8,sm:30,...overrides};
+    const input = {items,history,returns,rf:2,rm:8,sm:30,sampleN:13,...overrides};
     const prefix = `
         let chartUpdateFrame=0,chartResizeTimer1=0,chartResizeTimer2=0;
         const chartAlloc=null, chartDetrend=null, chartExcess=null;
@@ -33,7 +33,7 @@ function exercise(source, overrides={}) {
         const displayHistory={value:input.history}, navOverlayMode={value:'both'};
         const fireTargets={value:[{year:2030,amount:200}]};
         const groupedHoldings={value:{test:{items:input.items}}};
-        const portfolioStats={value:{beta:-0.5}}, stats={value:{annRet:80,annVol:70,psrSampleN:13}};
+        const portfolioStats={value:{beta:-0.5}}, stats={value:{annRet:80,annVol:70,psrSampleN:input.sampleN}};
         const totalStockValueTwd={value:100};
         const chartMarketInputs={value:{rf:input.rf,rm:input.rm,sm:input.sm}};
         const riskParams={value:{rf:input.rf,rm:input.rm,sm:input.sm}};
@@ -64,7 +64,9 @@ const cases = [
     ['SML keeps negative beta and 80 percent, omits invalid and fallback',()=>{
         const c=exercise(source);
         assert.deepEqual(c.sml.data.datasets[0].data.map(p=>[p.x,p.y]),[[-1,80],[0,0]]);
-        assert.deepEqual(c.sml.data.datasets[1].data.map(p=>[p.x,p.y]),[[-0.5,80]]);
+        assert.deepEqual(c.sml.data.datasets[1].data,[]); // mixed verified/fallback beta cannot attest portfolio beta
+        const allKnown=exercise(source,{items:[{ticker:'HIGH',beta:-1,stdDev:70,annualizedReturnRate:80,chartBetaAvailable:true,chartStdAvailable:true}]});
+        assert.deepEqual(allKnown.sml.data.datasets[1].data.map(p=>[p.x,p.y]),[[-0.5,80]]);
         assert.equal(c.sml.data.datasets[2].data[0].x,-1);
     }],
     ['CML keeps 70 percent vol and 80 percent return',()=>{
@@ -121,6 +123,13 @@ const cases = [
             assert.equal(c.rolling.data.datasets[1].data.at(-1)!==null,days===7);
             if(days===7) assert.ok(c.rolling.options.plugins.tooltip.callbacks.label({dataset:c.rolling.data.datasets[1],raw:2,dataIndex:1}).includes('%'));
         }
+    }],
+    ['M06 missing portfolio sample and raw macro zeros',()=>{
+        const c=exercise(source,{sampleN:0,rf:0,rm:0,sm:0});
+        assert.deepEqual(c.sml.data.datasets[1].data,[]);
+        assert.deepEqual(c.cml.data.datasets[1].data,[]);
+        assert.ok(c.sml.data.datasets[2].data.every(p=>p.y===0));
+        assert.deepEqual(c.cml.data.datasets[2].data,[]);
     }],
     ['axes not hard clipped',()=>{
         const s=source.slice(source.indexOf('chartSML = new Chart('),source.indexOf('const rollingCtx ='));
