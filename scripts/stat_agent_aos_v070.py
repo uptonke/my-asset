@@ -66,6 +66,20 @@ def agent_context(capture,*,expected_sha256,decision_at,max_age_days,claim="AGEN
         need(type(q["gemini"]) is dict and q["trial_key"]==quality_sha({"commit":q["commit"],"input":packet,"gemini_run":q["gemini"].get("run_id")}))
         detail=capture["governed_detail"]
         need(type(detail) is dict and detail["nav_date"]==q["nav_date"])
+        # V194 produces one Saturday per period. Reject ambiguous captures before
+        # canonical V199 can collapse duplicate dates, even for equal returns.
+        lanes=detail["health"].get("nav_research_lanes")
+        if lanes is not None:
+            need(type(lanes) is dict)
+            panel=lanes.get("rows")
+            if panel is not None:
+                need(type(panel) is list)
+                panel_dates=set()
+                for row in panel:
+                    need(type(row) is list and len(row)>=2)
+                    mark=day(row[0])
+                    need(mark.weekday()==5 and mark<=nav and mark not in panel_dates)
+                    panel_dates.add(mark)
         gemini=q["gemini"]
         if gemini["status"]=="MATCHED_LEGACY_INPUT":
             need(set(gemini)=={"status","run_id","model","audit_request_id","selection","source_hash"})
