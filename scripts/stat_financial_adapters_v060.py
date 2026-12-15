@@ -184,6 +184,21 @@ def econ(p,asof,available,protocol):
     hs=f["horizons"]
     need(type(hs) is list and len(hs)==3 and {x["horizon"] for x in hs}=={1,4,12})
     first=date(2026,12,19)
+    archive=f["weeks"]
+    need(type(archive) is list and len(archive)==60 and type(f["scheduled_archive_weeks"]) is int and f["scheduled_archive_weeks"]==60)
+    archive_status={}
+    from datetime import time
+    for i,w in enumerate(archive):
+        d=first+timedelta(weeks=i)
+        deadline=datetime.combine(d,time(23,59,59),taipei)+timedelta(days=1)
+        need(day(w["origin"])==d and w["phase"]==("SIGNAL" if i<48 else "FOLLOWUP"))
+        state=w["status"]
+        if state=="ARCHIVED":
+            need(sha(w["source_payload_sha256"]) and stamp(w["recorded_at"])<=t and d<=asof)
+        else:
+            need(state==("MISSING_FINAL" if t>=deadline else "PENDING"))
+            need(w["source_payload_sha256"] is None and w["recorded_at"] is None)
+        archive_status[d]=state
     summaries=[]
     complete=True
     for h in hs:
@@ -199,6 +214,11 @@ def econ(p,asof,available,protocol):
             status=row["status"]
             need(type(status) is str and status in ECON_STATUSES)
             counts[status]+=1
+            needed=[archive_status[origin+timedelta(weeks=j)] for j in range(n+1)]
+            expected=("MISSING_SIGNAL_FINAL" if needed[0]=="MISSING_FINAL" else
+                      "MISSING_OUTCOME_FINAL" if "MISSING_FINAL" in needed[1:] else
+                      "PENDING" if any(x!="ARCHIVED" for x in needed) else None)
+            need(status==expected if expected else status in ("OBSERVED_PROXY","INSUFFICIENT_COMMON_ASSETS_FINAL"))
             if status=="OBSERVED_PROXY":
                 loss=row["losses"]
                 need(target<=asof and integer(row["asset_count"],10) and type(loss) is list and len(loss)==5 and all(number(x) and x>=0 for x in loss))
@@ -211,7 +231,12 @@ def econ(p,asof,available,protocol):
     need(type(f["full_followup_elapsed"]) is bool)
     need(f["admission"] in ("BLOCKED_MISSING_MATURE_EVIDENCE","DATA_COMPLETE_RESEARCH_ONLY","COLLECTING"))
     # Coverage context, not independent registry/archival verification.
-    complete=complete and f["full_followup_elapsed"] and f["admission"]=="DATA_COMPLETE_RESEARCH_ONLY" and asof>first+timedelta(weeks=59)
+    elapsed=t>=datetime.combine(first+timedelta(weeks=59),time(23,59,59),taipei)+timedelta(days=1)
+    need(f["full_followup_elapsed"]==elapsed)
+    failed="MISSING_FINAL" in archive_status.values() or any(any(k.endswith("_FINAL") for k in h["counts"]) for h in summaries)
+    expected_admission=("BLOCKED_MISSING_MATURE_EVIDENCE" if failed else "DATA_COMPLETE_RESEARCH_ONLY" if complete and elapsed and all(x=="ARCHIVED" for x in archive_status.values()) else "COLLECTING")
+    need(f["admission"]==expected_admission)
+    complete=expected_admission=="DATA_COMPLETE_RESEARCH_ONLY"
     return result(complete,dict(forward_available=True,admission=f["admission"],horizons=summaries,
                   independent_trial_count=None,historical_search_complete=False))
 
