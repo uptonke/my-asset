@@ -51,7 +51,7 @@ def econ():
         horizons.append(dict(horizon=h,scheduled=48,counts={"PENDING":48},origins=rows))
     return capture("ECON",dict(version="ECON_1.7.13.1-1.7.13.7",status="READINESS_DIAGNOSTIC",
         inference_permission=False,formal_confirmation=False,forward=dict(
-        registration={"protocol_sha256":SHA},as_of=AVAILABLE,horizons=horizons,admission="COLLECTING",
+        registration={"protocol_sha256":SHA},as_of="2027-01-01T12:00:00Z",horizons=horizons,admission="COLLECTING",
         complete_loss_family=False,full_followup_elapsed=False,inference_permission=False)))
 
 class AdapterTests(unittest.TestCase):
