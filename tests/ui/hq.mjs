@@ -169,6 +169,9 @@ async function walkThrough() {
   await page.click('#pause');
   await rendered(page, (await count(page)) + 2);
   await page.click('#pause');
+  await page.mouse.click(662, 666);
+  assert.equal(await page.innerText('#heading'), 'Reception & common area');
+  await page.click('#close');
   await page.click('#floor');
   assert.equal(await page.locator('#rooms button').count(), 10);
   await page.click('#rooms [data-id="ops"]');
@@ -209,6 +212,7 @@ async function walkThrough() {
   await page.click('#right');
   await page.click('#plus');
   assert.equal(await page.innerText('#zoom'), '120%');
+  assert.equal(await page.isVisible('#tips'), false);
   await page.mouse.move(510, 500);
   await page.mouse.wheel(0, 100);
   await page.waitForFunction(() => document.querySelector('#zoom').textContent !== '120%');
@@ -220,6 +224,7 @@ async function walkThrough() {
   assert.ok(!priorPan.equals(await cameraPixels()), 'drag should change the camera');
   await page.click('#reset');
   assert.equal(await page.innerText('#zoom'), '100%');
+  assert.equal(await page.isVisible('#tips'), true);
   const reset = await cameraPixels();
   if (!normal.equals(reset)) {
     fs.writeFileSync(path.join(output, 'normal.png'), normal);
