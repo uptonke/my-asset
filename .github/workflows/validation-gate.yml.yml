@@ -99,6 +99,9 @@ jobs:
       - name: STAT AGENT and AOS evidence governance (offline)
         run: python -m unittest discover -s tests -p test_stat_agent_aos_v070.py
 
+      - name: STAT adversarial statistics (offline)
+        run: python -m unittest discover -s tests -p test_stat_adversarial_v080.py
+
       - name: AOS provider contract (offline)
         run: python -m unittest discover -s tests -p test_aos_provider_contract.py
 
