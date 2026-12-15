@@ -1115,10 +1115,38 @@
     },
     {
       "id": "STAT-051",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Chart display gaps, actual scatter coordinates, CML geometry, rolling coverage and undefined Sharpe; synthetic regression and canonical parity.",
+      "evidence": [
+        {
+          "target": "866212ca6be99ce9739886ef403feefdc1adbf4b",
+          "kind": "run",
+          "id": 49484358280
+        },
+        {
+          "target": "866212ca6be99ce9739886ef403feefdc1adbf4b",
+          "kind": "run",
+          "id": 49484358261
+        },
+        {
+          "target": "866212ca6be99ce9739886ef403feefdc1adbf4b",
+          "kind": "run",
+          "id": 49484358203
+        },
+        {
+          "target": "70107a9a4f69dbace75a9d10c97b88ed9bf78ca3",
+          "kind": "pr",
+          "id": 314
+        }
+      ],
+      "next": "PR 314 merged; all nine CI workflows passed, including builder, Node and general synthetic browser. Chart-specific/manual live evidence pending."
+    },
+    {
+      "id": "STAT-060",
+      "status": "PENDING",
+      "scope": "Offline captured PERF, ECON, MC and OPT producer report adapters; original metrics and frozen protocols unchanged.",
       "evidence": [],
-      "next": "Eight isolated JS cases red then green. Required builder, Node, UI and PERF CI pending; verify chart rendering and upstream semantics before V060."
+      "next": "Nine synthetic fixture tests added; exact candidate CI, producer-generated fixture parity and independent review pending. No live caller; next V070 after review."
     }
   ],
   "known_issues": [
