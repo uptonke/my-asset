@@ -157,6 +157,12 @@ class GovernanceTests(unittest.TestCase):
         a["workstreams"].append(c["workstreams"].pop(0))
         with self.assertRaisesRegex(ValueError,"HANDOFF_ARCHIVE_MIGRATION_CHANGED"):
             validate_preservation(old,prior_archive,c,a)
+        # A later already-promoted row can move unchanged relative to the PR
+        # base even if it was pending at the original migration checkpoint.
+        promoted=copy.deepcopy(old)
+        promoted["workstreams"][0].update(status="CI_PASS",evidence=[ref])
+        validate_preservation(old,prior_archive,c,a,strict_migration=False)
+        validate_preservation(promoted,prior_archive,c,a)
 
     def test_active_cap_preserved(self):
         row = self.handoff["workstreams"][0]

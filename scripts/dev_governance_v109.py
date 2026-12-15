@@ -141,7 +141,7 @@ def validate_handoff_rows(h, ids):
                     refs.add(ref)
 
 
-def validate_preservation(old, old_archive, current, current_archive):
+def validate_preservation(old, old_archive, current, current_archive, *, strict_migration=True):
     """Compare structurally validated snapshots; archived rows are immutable."""
     require(current["version"] == 2, "HANDOFF_DOWNGRADE")
     active = {r["id"]: r for r in current["workstreams"]}
@@ -150,12 +150,12 @@ def validate_preservation(old, old_archive, current, current_archive):
     for row in old["workstreams"]:
         key = row["id"]
         require(key in active or key in archived, "HANDOFF_RECORD_REMOVED")
-        if key in archived:
+        if key in archived and strict_migration:
             require(row["status"] in POSITIVE and archived[key] == row,
                     "HANDOFF_ARCHIVE_MIGRATION_CHANGED")
-        else:
-            require(all(ref in active[key]["evidence"] for ref in row["evidence"]),
-                    "HANDOFF_EVIDENCE_REMOVED")
+        retained = archived[key] if key in archived else active[key]
+        require(all(ref in retained["evidence"] for ref in row["evidence"]),
+                "HANDOFF_EVIDENCE_REMOVED")
     for row in old_archive["workstreams"]:
         require(archived.get(row["id"]) == row, "HANDOFF_ARCHIVE_CHANGED")
     require(all(row["id"] in issues for row in old["known_issues"]),
@@ -178,19 +178,19 @@ def git_snapshot(root, sha):
 
 def validate_git_preservation(root=ROOT):
     """Offline CI check: pinned migration baseline plus actual PR base."""
-    bases = {MIGRATION_BASE}
+    bases = {MIGRATION_BASE: False}
     if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
         with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
             event = json.load(f)
         require(event["pull_request"]["base"]["ref"] == "main", "INVALID_PR_BASE")
-        bases.add(event["pull_request"]["base"]["sha"])
+        bases[event["pull_request"]["base"]["sha"]] = True
     elif os.environ.get("GITHUB_ACTIONS") == "true":
         require(os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch",
                 "UNSUPPORTED_GOVERNANCE_EVENT")
     current, archive = load(root, ACTIVE), load(root, ARCHIVE)
-    for base in sorted(bases):
+    for base, strict in sorted(bases.items()):
         old, old_archive = git_snapshot(root, base)
-        validate_preservation(old, old_archive, current, archive)
+        validate_preservation(old, old_archive, current, archive, strict_migration=strict)
     return len(bases)
 
 
