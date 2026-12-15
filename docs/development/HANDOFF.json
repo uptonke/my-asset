@@ -1225,16 +1225,51 @@
     },
     {
       "id": "STAT-091",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Independent audit remediation across 16 findings: metric, evidence, financial adapters, chart diagnostics and developer checks.",
       "evidence": [
         {
-          "target": "9df276847199bab9ef2ac83d1197926b3996c064",
+          "target": "f91d403cb1f5f8115e262da75eb4130eaa1069ca",
           "kind": "run",
-          "id": 49523988819
+          "id": 49527301583
+        },
+        {
+          "target": "f91d403cb1f5f8115e262da75eb4130eaa1069ca",
+          "kind": "run",
+          "id": 49527301577
+        },
+        {
+          "target": "f91d403cb1f5f8115e262da75eb4130eaa1069ca",
+          "kind": "run",
+          "id": 49527301757
+        },
+        {
+          "target": "339669a0cf7e08fd6d49d78f90e44f2b4644780c",
+          "kind": "pr",
+          "id": 319
         }
       ],
-      "next": "Initial CI failed V070 window count projection; corrected consumer and added focused regressions (4 isolated methods PASS). New full CI and independent recheck pending; release NO_GO."
+      "next": "PR 319 merged; all nine workflows passed. Independent V092 found 12 closed, four partial and one new LOW; release remains NO_GO."
+    },
+    {
+      "id": "STAT-092",
+      "status": "BLOCKED",
+      "scope": "Independent re-audit of PR319 merged target: H02 HIGH and M02/M03/M06 partial plus R01 LOW.",
+      "evidence": [
+        {
+          "target": "339669a0cf7e08fd6d49d78f90e44f2b4644780c",
+          "kind": "pr",
+          "id": 319
+        }
+      ],
+      "next": "Independent report NO_GO. H02 time and panel integrity require remediation; remaining chart and basis dispositions must be reviewed."
+    },
+    {
+      "id": "STAT-093",
+      "status": "PENDING",
+      "scope": "Targeted AGENT timing, raw NAV, unverified comparison basis, chart inputs and FIRE TWD tooltip remediation.",
+      "evidence": [],
+      "next": "15 chart cases passed in isolated JS; focused Python timing witnesses passed. Full CI, real synthetic browser and independent V094 recheck pending."
     }
   ],
   "known_issues": [
