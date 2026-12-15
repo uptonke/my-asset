@@ -2236,7 +2236,12 @@ ${JSON.stringify(croCompact(candidates))}
 
         const riskParams = ref({ rf: 1.5, beta: 1.0, rm: 10.0, sm: 15.0 });
         // Chart-only raw macro inputs; leave existing risk calculation defaults unchanged.
-        const chartMarketInputs=ref({rf:null,rm:null,sm:null});
+        const chartMarketInputs=ref({rf:null,rm:null,sm:null,sources:{rf:'unavailable',rm:'unavailable',sm:'unavailable'}});
+        function statChartManualInput(key,value){
+            if(!['rf','rm','sm'].includes(key))return;
+            const n=statChartNumber(value);
+            chartMarketInputs.value={...chartMarketInputs.value,[key]:n,sources:{...chartMarketInputs.value.sources,[key]:n===null?'unavailable':'manual'}};
+        }
         const quantStartDate = ref('');
         const dataFrequency = ref('Weekly');
         const snapshotDate = ref(new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
@@ -2266,6 +2271,7 @@ ${JSON.stringify(croCompact(candidates))}
         });
 
         async function loadDataFromCloud() {
+            chartMarketInputs.value={rf:null,rm:null,sm:null,sources:{rf:'unavailable',rm:'unavailable',sm:'unavailable'}};
             cloudWriteEpoch++;
             cloudWriteBaseline=null;
             cloudWriteQueued=false;
@@ -2319,7 +2325,8 @@ ${JSON.stringify(croCompact(candidates))}
         else macroRegime.value = 'Normal';
     }
 
-                        chartMarketInputs.value={rf:statChartNumber(macroData.market_rf),rm:statChartNumber(macroData.market_rm),sm:statChartNumber(macroData.market_sm)};
+                        const chartRaw={rf:statChartNumber(macroData.market_rf),rm:statChartNumber(macroData.market_rm),sm:statChartNumber(macroData.market_sm)};
+                        chartMarketInputs.value={...chartRaw,sources:Object.fromEntries(Object.entries(chartRaw).map(([k,v])=>[k,v===null?'unavailable':'macro snapshot']))};
                         if (macroData.market_rf) riskParams.value.rf = macroData.market_rf;
                         if (macroData.market_rm) riskParams.value.rm = macroData.market_rm;
                         if (macroData.market_sm) riskParams.value.sm = macroData.market_sm;
@@ -7909,6 +7916,10 @@ if (cmlCtx && !chartCML) {
             const line=[{x:lo,y:rf+lo*slope,name:kind},{x:hi,y:rf+hi*slope,name:kind}];
             return line.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))?line:[];
         }
+        function statChartMarketBasis(kind,params){
+            const keys=kind==='CML'?['rf','rm','sm']:['rf','rm'];
+            return keys.map(k=>k.toUpperCase()+'='+ (params[k]===null?'—':params[k]+'%')+' ('+(params.sources?.[k]??'reported')+')').join(' · ');
+        }
         function statChartSubtitle(chart,text) {
             chart.options.plugins ||= {};
             chart.options.plugins.subtitle = {display:true,text:text.split(' · '),color:'#94a3b8',padding:{bottom:8},font:{size:11}};
@@ -8137,7 +8148,7 @@ chartFire.update();
                 {label:'Portfolio',data:portfolio?[portfolio]:[],backgroundColor:'#f43f5e',borderColor:'#ffffff',borderWidth:2,pointRadius:8,pointHoverRadius:10,pointStyle:'circle'},
                 {type:'line',label:'SML',data:reference,borderColor:'#fbbf24',pointRadius:0,tension:0}
             ];
-            statChartSubtitle(chartSML, '資產 '+points.length+' / '+items.length+' · 組合 '+(portfolio?'有值':'無值')+' · 參考線 '+(reference.length?'可用':'不可用'));
+            statChartSubtitle(chartSML, '資產 '+points.length+' / '+items.length+' · 組合 '+(portfolio?'估計':'不可用')+' · 參考線 '+(reference.length?'情境':'不可用')+' · '+statChartMarketBasis('SML',chartMarketInputs.value)+' · 基準一致性未核證');
             chartSML.update();
         }
 
@@ -8151,7 +8162,7 @@ chartFire.update();
                 {label:'Portfolio',data:portfolio?[portfolio]:[],backgroundColor:'#f43f5e',borderColor:'#ffffff',borderWidth:2,pointRadius:8,pointHoverRadius:10,pointStyle:'circle'},
                 {type:'line',label:'CML',data:reference,borderColor:'#34d399',pointRadius:0,tension:0}
             ];
-            statChartSubtitle(chartCML, '資產 '+points.length+' / '+items.length+' · 組合 '+(portfolio?'有值':'無值')+' · 參考線 '+(reference.length?'可用':'不可用'));
+            statChartSubtitle(chartCML, '資產 '+points.length+' / '+items.length+' · 組合 '+(portfolio?'估計':'不可用')+' · 參考線 '+(reference.length?'情境':'不可用')+' · '+statChartMarketBasis('CML',chartMarketInputs.value)+' · 基準一致性未核證');
             chartCML.update();
         }
 
@@ -9095,7 +9106,7 @@ chartFire.update();
             }, 120);
         });
 
-        watch([exchangeRate, sheetUrl, riskParams, quantStartDate, dataFrequency, fireTargets, correlationMatrix], () => updateCharts(), { deep: true });
+        watch([exchangeRate, sheetUrl, riskParams, chartMarketInputs, quantStartDate, dataFrequency, fireTargets, correlationMatrix], () => updateCharts(), { deep: true });
         watch(chaosMeta, () => updateCharts(), { deep: true });
         watch([displayHistory, transactions], () => updateCharts(), { deep: true });
         watch(liquidityBufferRatio, async (newVal, oldVal) => {
@@ -10133,7 +10144,7 @@ chartFire.update();
             policyMinDate, policyDisplayStatus, policyBuckets, policyLimitFields, policyConsole, policyBusy, policyError, policyNotice, policyDraft, policyPreview, policyConfirmed, policyHistory, policyTotal, policyValidation, policyLoad, policyNewDraft, policyCopyResearch, policyPrepare, policyApprove,
             transactions, groupedHoldings, filteredGroupedHoldings, categoryTotals, riskTotals, portfolioStats,
             totalStockValueTwd, totalStockCostTwd, totalStockUnrealizedPL, totalStockReturnRate,
-            reversedTransactions, txForm, historyForm, riskParams, stats, exchangeRate,
+            reversedTransactions, txForm, historyForm, riskParams, statChartManualInput, stats, exchangeRate,
             holdingsSearch, holdingsView, holdingsSort, filteredHoldingsCount, holdingsAlertCount, holdingsVisibleStats,
             txFlowMode, txIntent, txTypeOptions, setTxIntent, ledgerDraftPreview,
             sheetUrl, addTransaction, addHistoryRecord, autoPriceEnabled, autoPriceLabel, togglePriceAuto,
