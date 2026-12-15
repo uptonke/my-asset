@@ -159,6 +159,21 @@ class StatAgentAosTests(unittest.TestCase):
         self.assertEqual(bounds["coverage"]["B"]["missing"],1)
         self.assertFalse(bounds["statistical_inference"])
 
+    def test_window_count_explicit_top_level_projection(self):
+        from unittest.mock import patch
+        from test_stat_sensitivity_v040 import fixture, ASOF, run
+        p,obs=fixture()
+        ref=run(p,obs)
+        for w in ref["windows"].values():
+            for k in ("planned_pairs","complete_pairs"):
+                if k in w["coverage"]:
+                    w[k]=w["coverage"].pop(k)
+        with patch("scripts.stat_agent_aos_v070.windows",return_value=ref):
+            out=stat_claim("WINDOW_SENSITIVITY",p,digest(p),obs,expected_as_of=ASOF,
+                           expected_observations_sha256=digest(obs))
+        self.assertEqual(out["status"],"DESCRIPTIVE_CONTEXT")
+        self.assertEqual(out["window_family"]["FULL"]["complete_pairs"],4)
+
     def test_window_count_contract_conflicts_fail_closed(self):
         from unittest.mock import patch
         from test_stat_sensitivity_v040 import fixture, ASOF, run
