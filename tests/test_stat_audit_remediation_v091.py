@@ -43,6 +43,16 @@ class AuditRegressions(unittest.TestCase):
         f["trial_definitions"]=[]
         self.assertEqual(run(c,expected_protocol_sha256=protocol)["status"],"INCOMPATIBLE")
 
+    def test_h06_trial_identity_mutations(self):
+        for change in ("duplicate","wrong_id","wrong_parameter"):
+            c=econ();f=c["payload"]["forward"];trials=f["trial_definitions"]
+            if change=="duplicate": trials[-1]=copy.deepcopy(trials[0])
+            if change=="wrong_id": trials[0]["trial_id"]="0"*64
+            if change=="wrong_parameter":
+                spec=trials[0]["specification"];spec["parameter_sha256"]="c"*64
+                trials[0]["trial_id"]=digest(spec)
+            self.assertEqual(run(c,expected_protocol_sha256=f["registration"]["protocol_sha256"])["status"],"INCOMPATIBLE")
+
     def test_h01_governed_universe(self):
         c=agent_fixture();q=c["quality"];p=q["input"]
         focus=["ALOC_LIMIT_BREACH_COUNT","AUDT_OPEN_CASE_COUNT","OPT_CURRENT_T_ES95"]
@@ -65,6 +75,19 @@ class AuditRegressions(unittest.TestCase):
         q["pairs"].append(dict(left="RULE_V3",right="GEMINI",basis="EXACT_LEGACY_INPUT",overlap=1))
         self.assertEqual(arun(c)["status"],"INCOMPATIBLE")
 
+    def test_h02_canonical_saved_gemini(self):
+        c=agent_fixture();old=c["quality"];detail=c["governed_detail"]
+        receipt=dict(status="MATCHED_LEGACY_INPUT",run_id="00000000-0000-4000-8000-000000000001",
+                     audit_request_id="00000000-0000-4000-8000-000000000002",model="synthetic-model",source_hash="c"*64,
+                     selection=dict(contract="CRO_EVIDENCE_SELECTION_V120",focus_ids=["RET_DIETZ"],decision_draft="REVIEW_ONLY",scenario_draft="NONE"))
+        identity=dict(run_id=old["run_id"],run_attempt=old["run_attempt"])
+        q=quality(detail,identity,old["input"],receipt,old["commit"])
+        self.assertIsNotNone(q)
+        c.update(quality=q,prospective=prospective(detail,q,[],STAMP,identity))
+        self.assertTrue(arun(c)["quality"]["gemini_same_input_reported"])
+        c["quality"]["gemini"]["audit_request_id"]="invalid"
+        self.assertEqual(arun(c)["status"],"INCOMPATIBLE")
+
     def test_h02_mature_observation(self):
         from agent_evidence_decision_quality_v198 import sha
         c=agent_fixture();old=c["prospective"];q=c["quality"];detail=c["governed_detail"]
@@ -84,6 +107,13 @@ class AuditRegressions(unittest.TestCase):
     def test_m03_negative_weights(self):
         c=perf();c["payload"]["initial_weights"]={"synthetic":-8}
         self.assertEqual(run(c,expected_family=["a","b"])["status"],"INCOMPATIBLE")
+
+    def test_m03_weight_identity(self):
+        c=perf();h=digest(c["payload"]["initial_weights"])
+        x=run(c,expected_family=["a","b"],expected_initial_weights_sha256=h)
+        self.assertEqual(x["context"]["initial_weights_binding"],"CALLER_DIGEST_MATCH")
+        self.assertEqual(x["context"]["hold_coverage"],"UNKNOWN")
+        self.assertEqual(run(c,expected_family=["a","b"],expected_initial_weights_sha256="0"*64)["status"],"INCOMPATIBLE")
 
     def test_m04_fact_context(self):
         p,o=paired()
