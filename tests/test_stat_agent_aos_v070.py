@@ -110,6 +110,33 @@ class StatAgentAosTests(unittest.TestCase):
         self.assertNotIn("models",str(out))
         self.assertFalse(out["execution_permission"])
 
+    def test_stat_reversal_reuses_canonical_engine(self):
+        from test_stat_comparison_v020 import fixture, ASOF
+        p,obs=fixture()
+        args=dict(expected_as_of=ASOF,expected_observations_sha256=digest(obs))
+        out=stat_claim("AGGREGATION_DIRECTION",p,digest(p),obs,**args)
+        self.assertEqual(out["diagnostic"],"DESCRIPTIVE_REVERSAL")
+        self.assertEqual(out["raw_delta_b_minus_a"],"-53/120")
+        self.assertEqual(out["standardized_delta_b_minus_a"],"3/40")
+        self.assertFalse(out["ranking_permission"])
+        obs.pop()
+        self.assertEqual(stat_claim("AGGREGATION_DIRECTION",p,digest(p),obs,**args)["status"],"INCOMPATIBLE")
+        args["expected_observations_sha256"]=digest(obs)
+        self.assertEqual(stat_claim("AGGREGATION_DIRECTION",p,digest(p),obs,**args)["status"],"BLOCKED")
+
+    def test_stat_window_and_missing_bounds(self):
+        from test_stat_sensitivity_v040 import fixture, ASOF
+        p,obs=fixture()
+        def call(claim,window=None):
+            return stat_claim(claim,p,digest(p),obs,expected_as_of=ASOF,
+                              expected_observations_sha256=digest(obs),window=window)
+        self.assertEqual(call("WINDOW_SENSITIVITY")["diagnostic"],"DIRECTION_CHANGES")
+        self.assertEqual(call("DISTRIBUTION","FULL")["distribution"]["median"],"2/1")
+        obs.pop()
+        self.assertEqual(call("WINDOW_SENSITIVITY")["status"],"BLOCKED")
+        self.assertEqual(call("DISTRIBUTION","FULL")["status"],"BLOCKED")
+        self.assertEqual(call("MISSINGNESS_BOUNDS","FULL")["bounds"],{"lower":"-1/1","upper":"4/1"})
+
     def test_claim_rejects_unknown_without_evidence(self):
         for claim in ("CAUSAL","SIGNIFICANT","TRADE","MODEL_SUPERIOR",None):
             self.assertEqual(stat_claim(claim,None,None,None,expected_as_of=None)["status"],"BLOCKED")
