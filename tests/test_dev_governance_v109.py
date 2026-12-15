@@ -97,6 +97,28 @@ class GovernanceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "DUPLICATE_JSON_KEY"):
             validate(self.root)
 
+    def test_archive_required_and_cross_file_duplicate(self):
+        self.handoff["version"] = 2
+        self.reject("INVALID_FILE")
+        archive = {"version": 1, "baseline": "b"*40, "workstreams": [], "known_issues": []}
+        row = dict(self.handoff["workstreams"][0], status="CI_PASS",
+                   evidence=[{"target": "b"*40, "kind": "run", "id": 123}])
+        archive["workstreams"] = [row]
+        path = "docs/development/HANDOFF_ARCHIVE.json"
+        self.write(path, json.dumps(archive))
+        self.reject("INVALID_HANDOFF_ROW")
+        row["id"] = "DEV-ARCHIVED"
+        self.write(path, json.dumps(archive))
+        self.assertEqual(validate(self.root), (1, 1, 1))
+        row["status"] = "PENDING"
+        self.write(path, json.dumps(archive))
+        self.reject("ARCHIVE_UNRESOLVED_WORKSTREAM")
+
+    def test_active_cap_preserved(self):
+        row = self.handoff["workstreams"][0]
+        self.handoff["workstreams"] = [dict(row, id=f"DEV-{i}") for i in range(51)]
+        self.reject("INVALID_ROWS:workstreams")
+
     def test_symlink_skill(self):
         p = self.root / self.path
         p.unlink()
