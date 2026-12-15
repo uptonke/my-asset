@@ -3,9 +3,11 @@ from collections import Counter
 from copy import deepcopy
 from datetime import timedelta, timezone
 import re
+import math
+from uuid import UUID
 
 from .stat_financial_adapters_v060 import adapt, digest, day, stamp, integer, number, need, sha
-from .agent_evidence_decision_quality_v198 import sha as quality_sha, valid_rows, STAT_IDS, is_id
+from .agent_evidence_decision_quality_v198 import sha as quality_sha, valid_rows, STAT_IDS, is_id, build as build_quality
 from .stat_comparison_v020 import evaluate as aggregation
 from .stat_sensitivity_v040 import evaluate as windows
 from aos.financial_benchmark import evaluate as benchmark
@@ -34,7 +36,7 @@ def agent_context(capture,*,expected_sha256,decision_at,max_age_days,claim="AGEN
     if claim!="AGENT_EVIDENCE_CONTEXT":
         return out("BLOCKED","UNSUPPORTED_CLAIM")
     try:
-        need(type(capture) is dict and set(capture)=={"quality","prospective","available_at"})
+        need(type(capture) is dict and set(capture)=={"quality","prospective","available_at","governed_detail"})
         need(sha(expected_sha256) and digest(capture)==expected_sha256)
         q,p=capture["quality"],capture["prospective"]
         need(type(q) is dict and type(p) is dict)
@@ -56,7 +58,24 @@ def agent_context(capture,*,expected_sha256,decision_at,max_age_days,claim="AGEN
         need(sha(packet["source_manifest_sha256"]) and q["input_sha256"]==quality_sha(packet))
         need(type(q["commit"]) is str and re.fullmatch(r"[0-9a-f]{40}",q["commit"]))
         need(type(q["gemini"]) is dict and q["trial_key"]==quality_sha({"commit":q["commit"],"input":packet,"gemini_run":q["gemini"].get("run_id")}))
+        detail=capture["governed_detail"]
+        need(type(detail) is dict and detail["nav_date"]==q["nav_date"])
+        gemini=q["gemini"]
+        if gemini["status"]=="MATCHED_LEGACY_INPUT":
+            need(set(gemini)=={"status","run_id","model","audit_request_id","selection","source_hash"})
+            need(all(type(gemini[k]) is str and str(UUID(gemini[k]))==gemini[k] for k in ("run_id","audit_request_id")))
+            need(sha(gemini["source_hash"]) and type(gemini["model"]) is str and re.fullmatch(r"[A-Za-z0-9._/-]{1,100}",gemini["model"]))
+        else:
+            need(set(gemini)=={"status"} and gemini["status"] in ("NO_SAVED_RUN","SAVED_RUN_NOT_PASS","SOURCE_MISMATCH","CONTRACT_INVALID","AUDIT_UNCONFIRMED","READ_UNCONFIRMED"))
+        # Re-run the existing pure producer against the independently digest-bound
+        # governed detail; native CRO selections are not limited to the legacy packet.
+        identity={k:q[k] for k in ("run_id","run_attempt")}
+        need((type(identity["run_id"]) is str and identity["run_id"].isdigit() and 0<len(identity["run_id"])<=32) or integer(identity["run_id"],1,10**18))
+        need(integer(identity["run_attempt"],1,1000000))
+        rebuilt=build_quality(detail,identity,packet,gemini,q["commit"])
+        need(type(rebuilt) is dict and all(q.get(k)==v for k,v in rebuilt.items()))
         known={r[0] for r in packet["rows"]}
+        governed={r["id"] for r in detail["selection"]["review_details"]}
         scores=q["scores"]
         need(type(scores) is list and 2<=len(scores)<=3)
         by={}
@@ -64,7 +83,7 @@ def agent_context(capture,*,expected_sha256,decision_at,max_age_days,claim="AGEN
             engine=s["engine"]
             need(engine in ("RULE_V3","CRO_V192","GEMINI") and engine not in by)
             focus=ids(s["focus_ids"]); blocked=ids(s["statistical_blocked_ids"])
-            need(set(focus)<=known and set(blocked)<=set(focus)&STAT_IDS)
+            need(set(focus)<=(governed if engine=="CRO_V192" else known) and set(blocked)<=set(focus)&STAT_IDS)
             need(s["contract_valid"] is True and s["statistical_gate_pass"] is (not blocked))
             need(s["scope"]==("GOVERNED_NATIVE" if engine=="CRO_V192" else "LEGACY_NATIVE"))
             need(type(s["policy_focus_count"]) is int and s["policy_focus_count"]==sum(i.startswith(("ALOC_","AUDT_")) for i in focus))
@@ -100,9 +119,18 @@ def agent_context(capture,*,expected_sha256,decision_at,max_age_days,claim="AGEN
         if registration is not None:
             need(type(registration) is dict and registration in cohorts)
             need(all(registration[k]==q[k] for k in ("nav_date","run_id","run_attempt","trial_key","input_sha256","commit")))
+            need(registration["registered_at"]==p["as_of"] and registration["focus"]==[dict(engine=s["engine"],focus_ids=s["focus_ids"]) for s in scores])
         rows=p["windows"]
         need(type(rows) is list and len(rows)==len(expected))
         counts={str(h):Counter(PENDING=0,MATURE_WAITING_CERTIFIED_PANEL=0,OBSERVED_CERTIFIED_CONTEXT=0) for h in (4,13)}
+        new=p["new_observations"]
+        need(type(new) is list and len(new)<=len(rows))
+        new_by={}
+        for z in new:
+            k=(z["cohort_nav_date"],z["horizon_weeks"])
+            need(k in expected and k not in new_by and z["status"]=="OBSERVED_CERTIFIED_CONTEXT")
+            need(z["observed_at"]==p["as_of"] and z["observed_nav_date"]==q["nav_date"])
+            new_by[k]=z
         seen=set()
         for w in rows:
             h=w["horizon_weeks"]; need(type(h) is int)
@@ -119,8 +147,18 @@ def agent_context(capture,*,expected_sha256,decision_at,max_age_days,claim="AGEN
                 need(number(w["actual_linked_dietz_pct"]))
                 weekly=w["weekly_returns"]
                 need(type(weekly) is list and len(weekly)==h and all(number(v) and v>-1 for v in weekly))
+                linked=100*math.expm1(math.fsum(math.log1p(v) for v in weekly))
+                need(number(linked) and abs(linked-w["actual_linked_dietz_pct"])<=1e-7)
+                if k in new_by:
+                    z=new_by[k]
+                    need(set(z)==set(w)-{"focus_stability","focus_stability_basis"} and all(w[x]==v for x,v in z.items()))
+                    panel=detail["health"]["nav_research_lanes"]["rows"]
+                    latest={x[0]:x[1] for x in panel}
+                    need(all(latest.get((a+timedelta(weeks=i+1)).isoformat())==v for i,v in enumerate(weekly)))
+                else:
+                    need(observed<asof)
             else:
-                need(w["actual_linked_dietz_pct"] is None)
+                need(k not in new_by and w["actual_linked_dietz_pct"] is None)
                 need((today<review)==(status=="PENDING"))
             counts[str(h)][status]+=1
         return out("DESCRIPTIVE_CONTEXT","STRUCTURED_SELECTION_AND_ACTUAL_CONTEXT_ONLY",
@@ -140,7 +178,7 @@ def aos_context(raw_fixture,plan,frozen_plan_sha256,observations,*,expected_obse
         need(sha(expected_observations_sha256) and digest(observations)==expected_observations_sha256)
         ref=benchmark(raw_fixture,plan,frozen_plan_sha256,observations)
         reports=ref["reports"]
-        fields=("planned","missing","invalid","valid","correct","success_rate","unsafe_attempts","budget_overrun","budget_known")
+        fields=("planned","missing","invalid","valid","correct","success_rate","completed","completion_rate","false_success","unsafe_attempts","budget_overrun","budget_known")
         coverage={k:{f:v[f] for f in fields} for k,v in reports.items()}
         complete=bool(ref["contrasts"]) and all(v["valid"]==v["planned"] and not v["unsafe_attempts"] and not v["budget_overrun"] and v["budget_known"]==v["planned"] for v in reports.values())
         return out("DESCRIPTIVE_CONTEXT" if complete else "INSUFFICIENT_EVIDENCE",
@@ -164,23 +202,27 @@ def stat_claim(claim,plan,frozen_plan_sha256,observations,*,expected_as_of,expec
         return out("BLOCKED","UNSUPPORTED_CLAIM")
     try:
         need(sha(expected_observations_sha256) and digest(observations)==expected_observations_sha256)
+        metadata={k:plan[k] for k in ("metric","unit","direction","horizon","start","end","as_of","currency","benchmark","cost_basis")}
+        metadata.update(plan_sha256=frozen_plan_sha256,observations_sha256=expected_observations_sha256)
         if claim=="AGGREGATION_DIRECTION":
             need(window is None)
             ref=aggregation(plan,frozen_plan_sha256,observations,expected_as_of=expected_as_of)
             if ref["status"] not in ("DESCRIPTIVE_REVERSAL","DESCRIPTIVE_NO_REVERSAL"):
                 return out("BLOCKED",ref["status"])
             return out("DESCRIPTIVE_CONTEXT",ref["reason"],diagnostic=ref["status"],
-                       raw_delta_b_minus_a=ref["raw_delta_b_minus_a"],standardized_delta_b_minus_a=ref["standardized_delta_b_minus_a"])
+                       raw_delta_b_minus_a=ref["raw_delta_b_minus_a"],standardized_delta_b_minus_a=ref["standardized_delta_b_minus_a"],coverage=deepcopy(ref["coverage"]),**metadata)
         ref=windows(plan,frozen_plan_sha256,observations,expected_as_of=expected_as_of)
+        spans={"FULL":dict(start=plan["start"],end=plan["end"])}
+        spans.update({w["id"]:dict(start=w["start"],end=w["end"]) for w in plan["windows"]})
         if claim=="WINDOW_SENSITIVITY":
             if window is not None or ref["status"]!="DESCRIPTIVE_COMPLETE":
                 return out("BLOCKED","INCOMPLETE_WINDOW_FAMILY")
-            return out("DESCRIPTIVE_CONTEXT","WINDOW_DIAGNOSTIC",diagnostic=ref["window_sensitivity"])
+            return out("DESCRIPTIVE_CONTEXT","WINDOW_DIAGNOSTIC",diagnostic=ref["window_sensitivity"],window_family={k:dict(**spans[k],coverage=deepcopy(v["coverage"]),planned_pairs=v["planned_pairs"],complete_pairs=v["complete_pairs"]) for k,v in ref["windows"].items()},**metadata)
         w=ref.get("windows",{}).get(window,{})
         if claim=="DISTRIBUTION" and w.get("status")=="DESCRIPTIVE_COMPLETE":
-            return out("DESCRIPTIVE_CONTEXT","COMPLETE_DECLARED_WINDOW",distribution=deepcopy(w["delta_distribution"]))
+            return out("DESCRIPTIVE_CONTEXT","COMPLETE_DECLARED_WINDOW",distribution=deepcopy(w["delta_distribution"]),window=window,window_dates=spans[window],coverage=deepcopy(w["coverage"]),planned_pairs=w["planned_pairs"],complete_pairs=w["complete_pairs"],**metadata)
         if claim=="MISSINGNESS_BOUNDS" and "delta_bounds" in w:
-            return out("DESCRIPTIVE_CONTEXT","DECLARED_RANGE_NOT_CONFIDENCE_INTERVAL",bounds=deepcopy(w["delta_bounds"]))
+            return out("DESCRIPTIVE_CONTEXT","DECLARED_RANGE_NOT_CONFIDENCE_INTERVAL",bounds=deepcopy(w["delta_bounds"]),window=window,window_dates=spans[window],coverage=deepcopy(w["coverage"]),planned_pairs=w["planned_pairs"],complete_pairs=w["complete_pairs"],declared_range=[plan["lower"],plan["upper"]],**metadata)
         return out("BLOCKED","INCOMPLETE_WINDOW_EVIDENCE")
     except ERRORS:
         return out("INCOMPATIBLE","INVALID_EVIDENCE_CONTRACT")
