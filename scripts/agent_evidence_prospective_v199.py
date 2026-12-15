@@ -2,7 +2,6 @@
 from datetime import datetime,date,timedelta,timezone
 from zoneinfo import ZoneInfo
 import math
-from agent_evidence_decision_quality_v198 import sha
 VERSION="CRO_PROSPECTIVE_V199"
 TAIPEI=ZoneInfo("Asia/Taipei")
 HORIZONS=(4,13)
