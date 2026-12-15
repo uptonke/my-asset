@@ -10,6 +10,7 @@ const root=path.resolve(process.env.UI_ROOT||'.'), out=path.resolve(process.env.
 fs.mkdirSync(out,{recursive:true});
 const deps=path.join(process.env.UI_DEPS,'node_modules');
 const hasEcon=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-econometrics"');
+const hasStat093=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('aria-label="圖表情境 rf"');
 const hasResearchDashboard=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="econ-research-dashboard-v1711"');
 const hasAgent=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-agent"');
 const hasAgentTabs=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('agent1711');
@@ -207,7 +208,7 @@ const mock=`window.supabase={createClient(){const seed=${JSON.stringify(seed)};r
  window.__uiAgentReads=window.__uiAgentReads||{};window.__uiAgentReads[table]=(window.__uiAgentReads[table]||0)+1;
  return {select(){return this},eq(){return this},order(){return this},limit:async()=>({data:[],error:null}),insert(){window.__uiAgentWrites=(window.__uiAgentWrites||0)+1;throw Error('Unexpected research write')}};
  }return {
- select(){return this},eq(){return this},single:async()=>({data:{...seed,settings:{...seed.settings,...JSON.parse(localStorage.getItem('ui-mock-settings')||'{}')}},error:null}),
+ select(){return this},eq(){return this},single:async()=>({data:{...seed,...(sessionStorage.getItem('ui-mock-stat-market')==='zero'?{macro_meta:{market_rf:0,market_rm:0,market_sm:0}}:{}),settings:{...seed.settings,...JSON.parse(localStorage.getItem('ui-mock-settings')||'{}')}},error:null}),
  update(row){if(row.settings)localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {eq(){return this},select(){return this},single:async()=>({data:{id:1},error:null})}},
  upsert:async row=>{localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {error:null}}}},
  rpc:async name=>{if(name==='get_econ_dashboard_v1711'){window.__uiEconDashboardRequests=(window.__uiEconDashboardRequests||0)+1;const d=${JSON.stringify(researchEnvelope)};if(window.__uiEconDashboardTamper)d.summary_sha256='0'.repeat(64);return {data:d,error:null}}if(name==='get_econometrics_detail_v132')window.__uiEconRequests=(window.__uiEconRequests||0)+1;return {data:null,error:{message:'Synthetic RPC unavailable: '+name}}}
@@ -733,6 +734,46 @@ try{
    await page.reload();
    await page.getByText('系統初始化中（Supabase 同步中）...',{exact:true}).waitFor({state:'hidden'});
    for(const [id,value] of [['terminal-fx','33.25'],['terminal-buffer','7'],['terminal-sheet','https://docs.google.com/spreadsheets/d/synthetic-test/edit']])assert.equal(await page.locator('#'+id).inputValue(),value);
+  }
+  if(hasStat093){
+   // Run after existing screenshots/settings checks; base has no separate
+   // scenario controls. The fixture never accesses live services.
+   const scenario=k=>page.getByRole('spinbutton',{name:'圖表情境 '+k,exact:true});
+   const model=k=>page.getByRole('spinbutton',{name:'模型參數 '+k,exact:true});
+   async function openMarket(){
+    await page.getByText('系統初始化中（Supabase 同步中）...',{exact:true}).waitFor({state:'hidden'});
+    await selectTab('advanced','MKT');
+    await scenario('rf').waitFor({state:'visible'});
+   }
+   await openMarket();
+   for(const k of ['rf','rm','sm'])assert.equal(await scenario(k).inputValue(),'');
+   await page.evaluate(()=>sessionStorage.setItem('ui-mock-stat-market','zero'));
+   await page.reload();await openMarket();
+   for(const k of ['rf','rm','sm'])assert.equal(await scenario(k).inputValue(),'0');
+   assert.equal(await model('rf').inputValue(),'1.5');
+   assert.equal(await model('rm').inputValue(),'10');
+   assert.equal(await model('sm').inputValue(),'15');
+   await page.waitForFunction(()=>{
+    const s=window.Chart?.getChart(document.getElementById('smlChart'))?.data.datasets[2]?.data;
+    const c=window.Chart?.getChart(document.getElementById('cmlChart'))?.data.datasets[2]?.data;
+    return s?.length===2&&s.every(p=>p.y===0)&&c?.length===0;
+   });
+   await scenario('rf').fill('2.5');
+   assert.equal(await model('rf').inputValue(),'1.5');
+   await page.waitForFunction(()=>{
+    const p=window.Chart?.getChart(document.getElementById('smlChart'))?.data.datasets[2]?.data;
+    return p?.length===2&&p[0].y===2.5;
+   });
+   await scenario('rf').fill('');
+   assert.equal(await scenario('rf').inputValue(),'');
+   await page.waitForFunction(()=>window.Chart?.getChart(document.getElementById('smlChart'))?.data.datasets[2]?.data?.length===0);
+   await page.reload();await openMarket();
+   assert.equal(await scenario('rf').inputValue(),'0','reload resets manual clear to current macro');
+   await page.evaluate(()=>sessionStorage.removeItem('ui-mock-stat-market'));
+   await page.reload();await openMarket();
+   for(const k of ['rf','rm','sm'])assert.equal(await scenario(k).inputValue(),'');
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'STAT scenario control overflow');
+   console.log('STAT V093 real Vue controls / synthetic macro hydration passed: '+label);
   }
   await context.close();
  }
