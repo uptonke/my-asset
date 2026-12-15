@@ -1,10 +1,10 @@
 name: UI Acceptance
 on:
   pull_request:
-    paths: ['index.html', 'assets/**', 'tests/ui/**', '.github/workflows/ui-acceptance.yml', 'package*.json']
+    paths: ['index.html', 'hq.html', 'scripts/build_hq_assets.py', 'tests/test_hq_v010.mjs', 'assets/**', 'tests/ui/**', '.github/workflows/ui-acceptance.yml', 'package*.json']
   push:
     branches: [main]
-    paths: ['index.html', 'assets/**', 'tests/ui/**', '.github/workflows/ui-acceptance.yml', 'package*.json']
+    paths: ['index.html', 'hq.html', 'scripts/build_hq_assets.py', 'tests/test_hq_v010.mjs', 'assets/**', 'tests/ui/**', '.github/workflows/ui-acceptance.yml', 'package*.json']
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,6 +43,12 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/ui-base" "$BASE_SHA"
           UI_ROOT="$RUNNER_TEMP/ui-base" UI_OUTPUT=ui-results/base node tests/ui/acceptance.mjs
           node tests/ui/compare.mjs ui-results/base ui-results/head ui-results/diff
+      - name: HQ synthetic office and isolated browser checks
+        env:
+          UI_OUTPUT: ui-results/hq
+        run: |
+          node --test tests/test_hq_v010.mjs
+          node tests/ui/hq.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

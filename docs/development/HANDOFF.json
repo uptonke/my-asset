@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "baseline": "927f17d20c1f011712f7bfeb7bb37bd0913f8ebe",
+  "baseline": "94ace2cfd9714204c96dc659a810fb9d4d874ee8",
   "workstreams": [
     {
       "id": "DEV-100-RELEASE",
@@ -1178,6 +1178,13 @@
         }
       ],
       "next": "PR 320 merged; nine workflows passed. V094 independently closed original findings and FIRE regression; two new MEDIUM findings require V095."
+    },
+    {
+      "id": "HQ-010",
+      "status": "IMPLEMENTED",
+      "scope": "Standalone synthetic office at hq.html. Local Three.js, 17 roles, ten areas, status fallback and browser tests. No live AOS, financial data or provider links.",
+      "evidence": [],
+      "next": "Review HQ_V010.md, candidate CI and screenshots. Benchmark on i5-12600KF and RTX 4060 at 2560 x 1440 with an extended session. Live integration requires separate approval."
     },
     {
       "id": "STAT-094",
