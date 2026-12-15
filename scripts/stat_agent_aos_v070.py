@@ -179,7 +179,7 @@ def aos_context(raw_fixture,plan,frozen_plan_sha256,observations,*,expected_obse
         guard_json(observations)
         need(sha(expected_observations_sha256) and digest(observations)==expected_observations_sha256)
         guard_json(plan)
-        need(type(raw_fixture) is bytes and len(raw_fixture)<=1024*1024)
+        need(type(raw_fixture) is str and len(raw_fixture)<=262144)
         ref=benchmark(raw_fixture,plan,frozen_plan_sha256,observations)
         reports=ref["reports"]
         fields=("planned","missing","invalid","valid","correct","success_rate","completed","completion_rate","false_success","unsafe_attempts","budget_overrun","budget_known")
