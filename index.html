@@ -4095,15 +4095,15 @@
                         <div class="flex flex-col gap-3">
                             <div class="flex justify-between items-center text-xs">
                                 <span class="text-gray-400">無風險利率 (Rf):</span>
-                                <input v-model.number="riskParams.rf" class="w-16 bg-slate-800 text-center border rounded border-slate-600 text-white" step="0.1"> %
+                                <input v-model.number="riskParams.rf" @input="statChartManualInput('rf',$event.target.value)" class="w-16 bg-slate-800 text-center border rounded border-slate-600 text-white" step="0.1"> %
                             </div>
                             <div class="flex justify-between items-center text-xs">
                                 <span class="text-gray-400">市場預期報酬 (Rm):</span>
-                                <input v-model.number="riskParams.rm" class="w-16 bg-slate-800 text-center border rounded border-slate-600 text-white" step="0.1"> %
+                                <input v-model.number="riskParams.rm" @input="statChartManualInput('rm',$event.target.value)" class="w-16 bg-slate-800 text-center border rounded border-slate-600 text-white" step="0.1"> %
                             </div>
                             <div class="flex justify-between items-center text-xs">
                                 <span class="text-gray-400">市場標準差 (σm):</span>
-                                <input v-model.number="riskParams.sm" class="w-16 bg-slate-800 text-center border rounded border-slate-600 text-white" step="0.1"> %
+                                <input v-model.number="riskParams.sm" @input="statChartManualInput('sm',$event.target.value)" class="w-16 bg-slate-800 text-center border rounded border-slate-600 text-white" step="0.1"> %
                             </div>
                             <button @click="updateCharts" class="btn-purple text-xs py-1 rounded w-full mt-1">更新圖表</button>
                         </div>
@@ -4242,11 +4242,11 @@
                             </div>
                             <div class="flex flex-col w-20">
                                 <label class="text-[10px] text-gray-400 font-bold mb-1">Rf (%)</label>
-                                <input v-model.number="riskParams.rf" type="number" step="0.1" class="bg-gray-800 text-white border border-gray-600 text-xs rounded px-2 py-1 text-center focus:border-yellow-500 outline-none">
+                                <input v-model.number="riskParams.rf" @input="statChartManualInput('rf',$event.target.value)" type="number" step="0.1" class="bg-gray-800 text-white border border-gray-600 text-xs rounded px-2 py-1 text-center focus:border-yellow-500 outline-none">
                             </div>
                             <div class="flex flex-col w-20">
                                 <label class="text-[10px] text-gray-400 font-bold mb-1">Rm (%)</label>
-                                <input v-model.number="riskParams.rm" type="number" step="0.1" class="bg-gray-800 text-white border border-gray-600 text-xs rounded px-2 py-1 text-center focus:border-yellow-500 outline-none">
+                                <input v-model.number="riskParams.rm" @input="statChartManualInput('rm',$event.target.value)" type="number" step="0.1" class="bg-gray-800 text-white border border-gray-600 text-xs rounded px-2 py-1 text-center focus:border-yellow-500 outline-none">
                             </div>
                         </div>
                     </div>
@@ -8242,7 +8242,7 @@
         <i class="fas fa-history text-blue-400"></i>
         Rolling 13 觀測窗
     </h4>
-    <p class="panel-subtitle">13 筆觀測窗；沿用既有 52 期年化假設，非固定日曆期間。Tooltip 顯示有效樣本數，少於兩筆或 Sharpe 無定義時留空；部分樣本結果僅供診斷。</p>
+    <p class="panel-subtitle">13 期連續週報酬（14 個有效週估值日期）；僅完整週頻窗口採 52 期年化。Tooltip 顯示樣本與頻率；缺值或非週頻不繪製，近零波動的 Sharpe 留空。參考利率取有效 macro 或手動輸入。</p>
 </div>
                     <div class="flex-1 relative"><canvas id="rollingChart" aria-label="滾動 Sharpe 與年化波動率；部分樣本及無定義值需留意"></canvas></div>
                 </div>
@@ -10745,7 +10745,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat051"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat091"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
