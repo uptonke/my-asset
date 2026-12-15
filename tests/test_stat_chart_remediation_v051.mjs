@@ -83,6 +83,18 @@ const cases = [
         assert.deepEqual(c.rolling.data.datasets[1].data,[0,0]);
         assert.deepEqual(c.rolling.data.datasets[0].sampleCounts,[12,13]);
     }],
+    ['H07 constant and roundoff-scale returns never generate extreme Sharpe',()=>{
+        for(const values of [Array(13).fill(.01),Array.from({length:13},(_,i)=>100*1.01**(i+1)/(100*1.01**i)-1)]){
+            const returns=values.map((dailyReturn,i)=>({date:'w'+i,dailyReturn})).reverse();
+            const c=exercise(source,{returns});
+            assert.deepEqual(c.rolling.data.datasets[0].data,[null]);
+            assert.deepEqual(c.rolling.data.datasets[1].data,[0]);
+        }
+        const returns=Array.from({length:13},(_,i)=>({date:'w'+i,dailyReturn:.01+(i%2)*1e-8})).reverse();
+        const c=exercise(source,{returns});
+        assert.ok(Number.isFinite(c.rolling.data.datasets[0].data[0]));
+        assert.ok(c.rolling.data.datasets[1].data[0]>0);
+    }],
     ['rolling insufficient rows retain date with gap',()=>{
         const returns=Array.from({length:13},(_,i)=>({date:'w'+i,dailyReturn:i===0?0:null})).reverse();
         const c=exercise(source,{returns});
