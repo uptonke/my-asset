@@ -1189,10 +1189,33 @@
     },
     {
       "id": "STAT-080",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Adversarial statistical tests, V060 domain/time guards and four canonical producer report boundary fixtures.",
+      "evidence": [
+        {
+          "target": "9da2259eca0df4028d227386162f16d4d7cf52fe",
+          "kind": "run",
+          "id": 49488952176
+        },
+        {
+          "target": "9da2259eca0df4028d227386162f16d4d7cf52fe",
+          "kind": "run",
+          "id": 49488952191
+        },
+        {
+          "target": "10d9c71a8d4c481b502f9715bfb2b3228a05e093",
+          "kind": "pr",
+          "id": 317
+        }
+      ],
+      "next": "PR 317 merged; adversarial and producer-boundary steps passed. OPT replay injected; no live private readback. Independent review pending."
+    },
+    {
+      "id": "STAT-090",
+      "status": "PENDING",
+      "scope": "Independent review assignment for STAT PRs 310–317, pinned merged target, required tests and separate release boundaries.",
       "evidence": [],
-      "next": "Local V020/V040 17 original tests and 66 adversarial subcases passed. Full candidate CI and independent review pending; OPT replay injected, private acceptance pending."
+      "next": "Obtain actual independent report, reconcile findings and verify exact remediation target before offline release. No production authority."
     }
   ],
   "known_issues": [
