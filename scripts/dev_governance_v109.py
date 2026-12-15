@@ -89,9 +89,25 @@ def validate_registry(root):
 def validate_handoff(root):
     h = load(root, "docs/development/HANDOFF.json")
     require(exact(h, "version baseline workstreams known_issues")
-            and type(h["version"]) is int and h["version"] == 1
+            and type(h["version"]) is int and h["version"] in (1, 2)
             and matches(SHA, h["baseline"]), "INVALID_HANDOFF")
     ids = set()
+    active_counts = (len(h["workstreams"]) if isinstance(h["workstreams"], list) else 0,
+                     len(h["known_issues"]) if isinstance(h["known_issues"], list) else 0)
+    validate_handoff_rows(h, ids)
+    if h["version"] == 2:
+        archive = load(root, "docs/development/HANDOFF_ARCHIVE.json")
+        require(exact(archive, "version baseline workstreams known_issues")
+                and type(archive["version"]) is int and archive["version"] == 1
+                and matches(SHA, archive["baseline"])
+                and archive["known_issues"] == [], "INVALID_HANDOFF_ARCHIVE")
+        validate_handoff_rows(archive, ids)
+        require(all(row["status"] in POSITIVE for row in archive["workstreams"]),
+                "ARCHIVE_UNRESOLVED_WORKSTREAM")
+    return active_counts
+
+
+def validate_handoff_rows(h, ids):
     for key, fields, statuses, text_key in (
         ("workstreams", "id status scope evidence next", STATUS, "scope"),
         ("known_issues", "id status summary next", {"OPEN", "UNVERIFIED", "RESOLVED"}, "summary"),
@@ -116,7 +132,6 @@ def validate_handoff(root):
                     ref = (r["target"], r["kind"], r["id"])
                     require(ref not in refs, "DUPLICATE_EVIDENCE")
                     refs.add(ref)
-    return len(h["workstreams"]), len(h["known_issues"])
 
 
 def validate(root=ROOT):

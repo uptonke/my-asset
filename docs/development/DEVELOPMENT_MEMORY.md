@@ -10,7 +10,7 @@ The [handoff](HANDOFF.json) is a bounded public-safe snapshot maintained via rev
 
 ## Structured record
 
-Version 1: baseline is the inspected 40-character commit; workstreams have id, status, scope, evidence and next; known issues have id, status, summary and next. Evidence is limited to target SHA and public GitHub run/PR numeric ID, not free-form URLs or private payloads. A positive status requires at least one reference, but existence, correctness and scope of those references must be reviewed independently. A past positive status describes that target only, not later main. No automatic global memory learning.
+Version 1 (legacy) and version 2 (active snapshot with required archive): baseline is the inspected 40-character commit; workstreams have id, status, scope, evidence and next; known issues have id, status, summary and next. Evidence is limited to target SHA and public GitHub run/PR numeric ID, not free-form URLs or private payloads. A positive status requires at least one reference, but existence, correctness and scope of those references must be reviewed independently. A past positive status describes that target only, not later main. No automatic global memory learning.
 
 Text fields are intentionally short and must contain only public-safe engineering summaries. CI checks shape, limits, uniqueness, basic obvious credential patterns and positive-status evidence presence, not all possible sensitive content. Review remains necessary. Never store secrets, private financial data or full conversations here.
 
@@ -19,3 +19,7 @@ Text fields are intentionally short and must contain only public-safe engineerin
 [Registry](../../.agents/skills/registry.json) enumerates all project SKILL.md files. Each must have matching frontmatter name, nonempty description and an explicit AGENTS.md link. The offline checker verifies these rules, handoff schema and bounded text, with negative controls. It does not guarantee client loading, semantic adherence, evidence authenticity or branch protection.
 
 Run `python scripts/dev_governance_v109.py` and `python -m unittest discover -s tests -p test_dev_governance_v109.py` from root. Existing Validation Gate runs both without adding a workflow or changing publication privileges.
+
+## Bounded archive (version 2)
+
+Read [HANDOFF_ARCHIVE.json](HANDOFF_ARCHIVE.json) when historical workstream context is relevant. Move only reviewed completed milestones with positive target-bound evidence; preserve every original row unchanged, including its status, scope, evidence and next action. Keep unresolved work and all known issues in the active snapshot. The archive uses version 1 row format, no known issues, and its own baseline. Both files retain the existing 50-row and 64 KiB bounds, evidence and public-text checks; IDs must be unique across both. A missing archive fails validation for version 2. Archive capacity is finite; a future reviewed partition scheme is required before it fills. No automatic promotion or archival of pending work.

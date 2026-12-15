@@ -18,7 +18,7 @@ MC_MODELS=frozenset(("NORMAL_SAMPLE","NORMAL_SHRINK","STUDENT_T_SHRINK","JUMP_ST
 ECON_STATUSES=("PENDING","MISSING_SIGNAL_FINAL","MISSING_OUTCOME_FINAL","INSUFFICIENT_COMMON_ASSETS_FINAL","OBSERVED_PROXY")
 BASE=dict(version="STAT_V060",research_only=True,source_authenticated=False,
           pooling_permission=False,inference_permission=False,causal_attribution=False,
-          promotion_authorized=False,execution_permission=False)
+          promotion_authorized=False,execution_permission=False,cross_basis_comparison_permission=False)
 
 class Invalid(ValueError):
     pass
@@ -135,7 +135,7 @@ def perf(p,asof,expected,expected_initial_weights_sha256=None):
             complete=complete and valid
     return result(complete,dict(start=p["start"],end=p["end"],common_weeks=n,coverage=coverage,
                   unit="PERCENT",comparison=deepcopy(rows),basis="PRODUCER_MATCHED_PREFIX_NOT_FULL_PERIOD",
-                  initial_weights_sha256=digest(weights),initial_weights_binding="CALLER_DIGEST_MATCH" if expected_initial_weights_sha256 is not None else "NOT_INDEPENDENTLY_BOUND",currency="NOT_ATTESTED_BY_MATCHED_SUMMARY",cost_basis="NOT_ATTESTED_BY_MATCHED_SUMMARY",hold_coverage="UNKNOWN"))
+                  initial_weights_sha256=digest(weights),initial_weights_binding="CALLER_DIGEST_MATCH" if expected_initial_weights_sha256 is not None else "NOT_INDEPENDENTLY_BOUND",currency="NOT_ATTESTED_BY_MATCHED_SUMMARY",cost_basis="NOT_ATTESTED_BY_MATCHED_SUMMARY",hold_coverage="UNKNOWN",comparison_basis_status="UNVERIFIED_PRODUCER_CONTEXT_ONLY"))
 
 def mc(p,asof,expected):
     wanted=family(expected)

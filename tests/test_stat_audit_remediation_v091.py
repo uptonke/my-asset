@@ -104,6 +104,97 @@ class AuditRegressions(unittest.TestCase):
         w["actual_linked_dietz_pct"]=-999
         self.assertEqual(arun(c,decision_at=now)["status"],"INCOMPATIBLE")
 
+    def prospective_capture(self, now, nav, panel=None, history=None, run_id=2):
+        """Use canonical V198/V199 with actual dates, no live data or receipt retrieval."""
+        c=agent_fixture()
+        old=copy.deepcopy(c["prospective"])
+        q=c["quality"]; detail=c["governed_detail"]
+        detail["nav_date"]=nav
+        packet=copy.deepcopy(q["input"]); packet["nav_date"]=nav
+        if panel is not None:
+            detail["health"]["nav_research_lanes"]={"rows":panel}
+        identity=dict(run_id=run_id,run_attempt=1)
+        q=quality(detail,identity,packet,q["gemini"],q["commit"])
+        prior=[dict(run_id=1,run_attempt=1,finished_at=STAMP,prospective_v199=old)]
+        p=prospective(detail,q,prior+(history or []),now,identity)
+        return dict(quality=q,prospective=p,available_at=now,governed_detail=detail)
+
+    def test_v093_h02_historical_future_nav_rejected(self):
+        panel=[[d,.01] for d in ("2026-12-26","2027-01-02","2027-01-09","2027-01-16")]
+        now="2027-01-31T12:00:00+08:00"
+        c=self.prospective_capture(now,"2027-01-30",panel)
+        p=c["prospective"]
+        w=next(x for x in p["windows"] if x["status"]=="OBSERVED_CERTIFIED_CONTEXT")
+        p["new_observations"]=[]
+        w["observed_at"]="2027-01-24T12:00:00+08:00"
+        self.assertEqual(arun(c,decision_at=now)["status"],"INCOMPATIBLE")
+
+    def test_v093_h02_waiting_cannot_hide_complete_panel(self):
+        from datetime import date,timedelta
+        for h,now,nav in ((4,"2027-01-24T00:00:00+08:00","2027-01-23"),
+                          (13,"2027-03-28T00:00:00+08:00","2027-03-27")):
+            panel=[[(date(2026,12,19)+timedelta(weeks=i)).isoformat(),.01] for i in range(1,h+1)]
+            c=self.prospective_capture(now,nav,panel)
+            self.assertEqual(arun(c,decision_at=now)["status"],"DESCRIPTIVE_CONTEXT")
+            p=c["prospective"]
+            w=next(x for x in p["windows"] if x["cohort_nav_date"]=="2026-12-12" and x["horizon_weeks"]==h)
+            self.assertEqual(w["status"],"OBSERVED_CERTIFIED_CONTEXT")
+            p["new_observations"]=[z for z in p["new_observations"] if not (z["cohort_nav_date"]==w["cohort_nav_date"] and z["horizon_weeks"]==h)]
+            w.update(status="MATURE_WAITING_CERTIFIED_PANEL",actual_linked_dietz_pct=None)
+            for key in ("observed_at","observed_nav_date","weekly_returns"):
+                w.pop(key)
+            self.assertEqual(arun(c,decision_at=now)["status"],"INCOMPATIBLE")
+            incomplete=self.prospective_capture(now,nav,panel[:-1])
+            out=arun(incomplete,decision_at=now)
+            self.assertEqual(out["status"],"DESCRIPTIVE_CONTEXT")
+            self.assertEqual(out["prospective"]["horizons"][str(h)]["MATURE_WAITING_CERTIFIED_PANEL"],1)
+
+    def test_v093_h02_legitimate_waiting_and_sealed_history(self):
+        panel=[[d,.01] for d in ("2026-12-26","2027-01-02","2027-01-09","2027-01-16")]
+        boundary="2027-01-24T00:00:00+08:00"
+        for incomplete in (None,panel[:-1]):
+            c=self.prospective_capture(boundary,"2027-01-23",incomplete)
+            x=arun(c,decision_at=boundary)
+            self.assertEqual(x["status"],"DESCRIPTIVE_CONTEXT")
+            self.assertEqual(x["prospective"]["horizons"]["4"]["MATURE_WAITING_CERTIFIED_PANEL"],1)
+            self.assertEqual(x["prospective"]["horizons"]["13"]["PENDING"],2)
+        # An authentic synthetic producer history: later panel need not retain old rows.
+        first=self.prospective_capture(boundary,"2027-01-23",panel)
+        hist=[dict(run_id=2,run_attempt=1,finished_at=boundary,prospective_v199=first["prospective"])]
+        now="2027-01-31T12:00:00+08:00"
+        c=self.prospective_capture(now,"2027-01-30",None,hist,run_id=3)
+        x=arun(c,decision_at=now)
+        self.assertEqual(x["status"],"DESCRIPTIVE_CONTEXT")
+        self.assertEqual(x["prospective"]["horizons"]["4"]["OBSERVED_CERTIFIED_CONTEXT"],1)
+        self.assertFalse(x["source_authenticated"])
+
+    def test_v093_h02_same_day_nav_historical_boundary(self):
+        panel=[[d,.01] for d in ("2026-12-26","2027-01-02","2027-01-09","2027-01-16")]
+        first_stamp="2027-01-30T12:00:00+08:00"
+        first=self.prospective_capture(first_stamp,"2027-01-30",panel)
+        self.assertEqual(arun(first,decision_at=first_stamp)["status"],"DESCRIPTIVE_CONTEXT")
+        hist=[dict(run_id=2,run_attempt=1,finished_at=first_stamp,prospective_v199=first["prospective"])]
+        now="2027-02-06T12:00:00+08:00"
+        c=self.prospective_capture(now,"2027-02-06",None,hist,run_id=3)
+        self.assertEqual(arun(c,decision_at=now)["prospective"]["horizons"]["4"]["OBSERVED_CERTIFIED_CONTEXT"],1)
+
+    def test_v093_m03_unknown_basis_explicitly_blocks_comparison(self):
+        c=perf()
+        x=run(c,expected_family=["a","b"],expected_initial_weights_sha256=digest(c["payload"]["initial_weights"]))
+        self.assertEqual(x["status"],"DESCRIPTIVE_CONTEXT")
+        self.assertEqual(x["context"]["comparison"],c["payload"]["comparison"])
+        self.assertEqual(x["context"]["comparison_basis_status"],"UNVERIFIED_PRODUCER_CONTEXT_ONLY")
+        self.assertFalse(x["cross_basis_comparison_permission"])
+        # A caller-provided extension cannot manufacture verified lane or cost authority.
+        c["payload"].update(currency="TWD",cost_basis="NET",hold_coverage=1,comparison_basis_status="VERIFIED",cross_basis_comparison_permission=True)
+        x=run(c,expected_family=["a","b"])
+        self.assertFalse(x["cross_basis_comparison_permission"])
+        self.assertEqual(x["context"]["currency"],"NOT_ATTESTED_BY_MATCHED_SUMMARY")
+        from scripts.stat_agent_aos_v070 import financial_context
+        x=financial_context(c,expected_family=["a","b"],expected_sha256=digest(c),
+                            decision_at="2027-01-03T00:00:00Z",max_age_days=7)
+        self.assertFalse(x["cross_basis_comparison_permission"])
+
     def test_m03_negative_weights(self):
         c=perf();c["payload"]["initial_weights"]={"synthetic":-8}
         self.assertEqual(run(c,expected_family=["a","b"])["status"],"INCOMPATIBLE")

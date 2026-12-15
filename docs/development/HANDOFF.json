@@ -1,110 +1,7 @@
 {
-  "version": 1,
+  "version": 2,
   "baseline": "927f17d20c1f011712f7bfeb7bb37bd0913f8ebe",
   "workstreams": [
-    {
-      "id": "DEV-101-102",
-      "status": "CI_PASS",
-      "scope": "Development foundation",
-      "evidence": [
-        {
-          "target": "9e5e9763ec4d32ea7c9ce6990af6a3aef41d8032",
-          "kind": "run",
-          "id": 49117141090
-        }
-      ],
-      "next": "Merged in PR 259; preserve validated developer governance."
-    },
-    {
-      "id": "DEV-103-104",
-      "status": "CI_PASS",
-      "scope": "Requirements and financial TDD",
-      "evidence": [
-        {
-          "target": "49fa1b9b9577bdf61f43ab1c0b57660410d1d0f9",
-          "kind": "run",
-          "id": 49117593140
-        },
-        {
-          "target": "49fa1b9b9577bdf61f43ab1c0b57660410d1d0f9",
-          "kind": "run",
-          "id": 49117593232
-        }
-      ],
-      "next": "Merged in PR 260; preserve validated developer governance."
-    },
-    {
-      "id": "DEV-105-106",
-      "status": "CI_PASS",
-      "scope": "Debugging and layered verification",
-      "evidence": [
-        {
-          "target": "675a86d0ee382923556e90cda251e5a1b1a1085c",
-          "kind": "run",
-          "id": 49118003601
-        },
-        {
-          "target": "675a86d0ee382923556e90cda251e5a1b1a1085c",
-          "kind": "run",
-          "id": 49118003620
-        }
-      ],
-      "next": "Merged in PR 261; preserve validated developer governance."
-    },
-    {
-      "id": "DEV-107",
-      "status": "PRODUCTION_PASS",
-      "scope": "Report publication only",
-      "evidence": [
-        {
-          "target": "b60062c689a6e1d669cce7712130e7b442038c01",
-          "kind": "run",
-          "id": 49118605607
-        },
-        {
-          "target": "a7cc1b6c8e0e5fae403b0c9a01b40f92fe5b6907",
-          "kind": "run",
-          "id": 49118740283
-        }
-      ],
-      "next": "Preserve read-only calculation and exact report publication allowlists."
-    },
-    {
-      "id": "DEV-108-109",
-      "status": "CI_PASS",
-      "scope": "Development memory and skill enforcement",
-      "evidence": [
-        {
-          "target": "33b42773294c7019d3f57a0b3e9d304c4760216d",
-          "kind": "run",
-          "id": 49119132806
-        },
-        {
-          "target": "33b42773294c7019d3f57a0b3e9d304c4760216d",
-          "kind": "run",
-          "id": 49119132832
-        }
-      ],
-      "next": "Merged in PR 263; maintain public-safe records and explicitly read relevant skills."
-    },
-    {
-      "id": "DEV-110",
-      "status": "CI_PASS",
-      "scope": "Architecture and technical debt",
-      "evidence": [
-        {
-          "target": "33cf5584e20119f075a8894ad095f7230cfd9f79",
-          "kind": "run",
-          "id": 49119625582
-        },
-        {
-          "target": "33cf5584e20119f075a8894ad095f7230cfd9f79",
-          "kind": "run",
-          "id": 49119625584
-        }
-      ],
-      "next": "Merged in PR 264; retain both metadata scripts and canonical JS mirror; use static inventory for review only."
-    },
     {
       "id": "DEV-100-RELEASE",
       "status": "PENDING",
@@ -1225,16 +1122,51 @@
     },
     {
       "id": "STAT-091",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Independent audit remediation across 16 findings: metric, evidence, financial adapters, chart diagnostics and developer checks.",
       "evidence": [
         {
-          "target": "9df276847199bab9ef2ac83d1197926b3996c064",
+          "target": "f91d403cb1f5f8115e262da75eb4130eaa1069ca",
           "kind": "run",
-          "id": 49523988819
+          "id": 49527301583
+        },
+        {
+          "target": "f91d403cb1f5f8115e262da75eb4130eaa1069ca",
+          "kind": "run",
+          "id": 49527301577
+        },
+        {
+          "target": "f91d403cb1f5f8115e262da75eb4130eaa1069ca",
+          "kind": "run",
+          "id": 49527301757
+        },
+        {
+          "target": "339669a0cf7e08fd6d49d78f90e44f2b4644780c",
+          "kind": "pr",
+          "id": 319
         }
       ],
-      "next": "Initial CI failed V070 window count projection; corrected consumer and added focused regressions (4 isolated methods PASS). New full CI and independent recheck pending; release NO_GO."
+      "next": "PR 319 merged; all nine workflows passed. Independent V092 found 12 closed, four partial and one new LOW; release remains NO_GO."
+    },
+    {
+      "id": "STAT-092",
+      "status": "BLOCKED",
+      "scope": "Independent re-audit of PR319 merged target: H02 HIGH and M02/M03/M06 partial plus R01 LOW.",
+      "evidence": [
+        {
+          "target": "339669a0cf7e08fd6d49d78f90e44f2b4644780c",
+          "kind": "pr",
+          "id": 319
+        }
+      ],
+      "next": "Independent report NO_GO. H02 time and panel integrity require remediation; remaining chart and basis dispositions must be reviewed."
+    },
+    {
+      "id": "STAT-093",
+      "status": "PENDING",
+      "scope": "Targeted AGENT timing, raw NAV, unverified comparison basis, chart inputs and FIRE TWD tooltip remediation.",
+      "evidence": [],
+      "next": "15 chart cases passed in isolated JS; focused Python timing witnesses passed. Full CI, real synthetic browser and independent V094 recheck pending."
     }
   ],
   "known_issues": [

@@ -2236,11 +2236,9 @@ ${JSON.stringify(croCompact(candidates))}
 
         const riskParams = ref({ rf: 1.5, beta: 1.0, rm: 10.0, sm: 15.0 });
         // Chart-only raw macro inputs; leave existing risk calculation defaults unchanged.
-        const chartMarketInputs=ref({rf:null,rm:null,sm:null,sources:{rf:'unavailable',rm:'unavailable',sm:'unavailable'}});
+        const chartMarketInputs=ref(statChartMarketSnapshot(null));
         function statChartManualInput(key,value){
-            if(!['rf','rm','sm'].includes(key))return;
-            const n=statChartNumber(value);
-            chartMarketInputs.value={...chartMarketInputs.value,[key]:n,sources:{...chartMarketInputs.value.sources,[key]:n===null?'unavailable':'manual'}};
+            chartMarketInputs.value=statChartEditMarket(chartMarketInputs.value,key,value);
         }
         const quantStartDate = ref('');
         const dataFrequency = ref('Weekly');
@@ -2271,7 +2269,7 @@ ${JSON.stringify(croCompact(candidates))}
         });
 
         async function loadDataFromCloud() {
-            chartMarketInputs.value={rf:null,rm:null,sm:null,sources:{rf:'unavailable',rm:'unavailable',sm:'unavailable'}};
+            chartMarketInputs.value=statChartMarketSnapshot(null);
             cloudWriteEpoch++;
             cloudWriteBaseline=null;
             cloudWriteQueued=false;
@@ -2325,8 +2323,7 @@ ${JSON.stringify(croCompact(candidates))}
         else macroRegime.value = 'Normal';
     }
 
-                        const chartRaw={rf:statChartNumber(macroData.market_rf),rm:statChartNumber(macroData.market_rm),sm:statChartNumber(macroData.market_sm)};
-                        chartMarketInputs.value={...chartRaw,sources:Object.fromEntries(Object.entries(chartRaw).map(([k,v])=>[k,v===null?'unavailable':'macro snapshot']))};
+                        chartMarketInputs.value=statChartMarketSnapshot(macroData);
                         if (macroData.market_rf) riskParams.value.rf = macroData.market_rf;
                         if (macroData.market_rm) riskParams.value.rm = macroData.market_rm;
                         if (macroData.market_sm) riskParams.value.sm = macroData.market_sm;
@@ -7889,6 +7886,15 @@ if (cmlCtx && !chartCML) {
             const n = Number(value);
             return Number.isFinite(n) ? n : null;
         }
+        function statChartMarketSnapshot(macro) {
+            const values={rf:statChartNumber(macro?.market_rf),rm:statChartNumber(macro?.market_rm),sm:statChartNumber(macro?.market_sm)};
+            return {...values,sources:Object.fromEntries(Object.entries(values).map(([k,v])=>[k,v===null?'unavailable':'macro snapshot']))};
+        }
+        function statChartEditMarket(current,key,value) {
+            if(!['rf','rm','sm'].includes(key))return current;
+            const n=statChartNumber(value);
+            return {...current,[key]:n,sources:{...current.sources,[key]:n===null?'unavailable':'manual'}};
+        }
         function statChartDate(value) {
             if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;
             const ts=Date.parse(value+'T00:00:00Z');
@@ -8134,7 +8140,11 @@ chartFire.data.datasets = [
     }
 ];
 statChartSubtitle(chartFire, '實際觀測年份 '+actualData.filter(v=>v!==null).length+' / '+labels.length+' · 取有效年度末筆 · 缺值不連線');
-chartFire.options.plugins.tooltip={callbacks:{label:ctx=>ctx.dataset.label+': '+(ctx.raw??'—')+(ctx.dataset.observationDates?' · '+(ctx.dataset.observationDates[ctx.dataIndex]??'無有效日期'):'')}};
+chartFire.options.plugins.tooltip={callbacks:{label:ctx=>{
+    const n=statChartNumber(ctx.raw);
+    const amount=n===null?'—':'NT$ '+new Intl.NumberFormat('zh-TW').format(n);
+    return ctx.dataset.label+': '+amount+(ctx.dataset.observationDates?' · '+(ctx.dataset.observationDates[ctx.dataIndex]??'無有效日期'):'');
+}}};
 chartFire.update();
         }
 
@@ -8175,7 +8185,18 @@ chartFire.update();
             const cadenceOK=[];
 
             for (let i = 12; i < h.length; i++) {
-                const windowData = h.slice(i - 12, i + 1).map(item => item.dailyReturn).filter(v => typeof v==='number' && Number.isFinite(v) && v>-1);
+                // Eligibility is chart-only: a finite producer return is not
+                // evidence that both underlying NAV marks were available.
+                const windowData=[];
+                for(let j=i-12;j<=i;j++){
+                    if(j<1)continue;
+                    const start=statChartNumber(h[j-1].assets),end=statChartNumber(h[j].assets);
+                    const v=h[j].dailyReturn;
+                    // Zero ending NAV is a real mark (e.g. full withdrawal);
+                    // zero starting NAV cannot support a Dietz return.
+                    if(start!==null&&start>0&&end!==null&&end>=0&&typeof v==='number'&&Number.isFinite(v)&&v>-1)
+                        windowData.push(v);
+                }
                 rollingLabels.push(h[i].date);
                 sampleCounts.push(windowData.length);
                 // Thirteen returns require fourteen consecutive weekly valuation dates.
@@ -8220,7 +8241,7 @@ chartFire.update();
                     tension: 0.2
                 }
             ];
-            statChartSubtitle(chartRolling, '13 期連續週報酬 · 有效 '+sampleCounts.filter((n,i)=>n===13&&cadenceOK[i]).length+' / '+sampleCounts.length+' · 52 期年化 · 近零波動 Sharpe 留空');
+            statChartSubtitle(chartRolling, '13 期連續週報酬 · 有效 '+sampleCounts.filter((n,i)=>n===13&&cadenceOK[i]).length+' / '+sampleCounts.length+' · 52 期年化 · NAV 缺值及無有效起始淨值留空 · 近零波動 Sharpe 留空');
             chartRolling.options.plugins.tooltip = {callbacks:{label:ctx=>ctx.dataset.label+': '+(ctx.raw??'—')+(ctx.raw!==null&&ctx.dataset.label==='Rolling Volatility'?'%':'')+' · n='+ctx.dataset.sampleCounts[ctx.dataIndex]+'/13 · '+(ctx.dataset.cadenceOK[ctx.dataIndex]?'連續週頻':'週頻未確認')}};
             chartRolling.update();
         }
@@ -10144,7 +10165,7 @@ chartFire.update();
             policyMinDate, policyDisplayStatus, policyBuckets, policyLimitFields, policyConsole, policyBusy, policyError, policyNotice, policyDraft, policyPreview, policyConfirmed, policyHistory, policyTotal, policyValidation, policyLoad, policyNewDraft, policyCopyResearch, policyPrepare, policyApprove,
             transactions, groupedHoldings, filteredGroupedHoldings, categoryTotals, riskTotals, portfolioStats,
             totalStockValueTwd, totalStockCostTwd, totalStockUnrealizedPL, totalStockReturnRate,
-            reversedTransactions, txForm, historyForm, riskParams, statChartManualInput, stats, exchangeRate,
+            reversedTransactions, txForm, historyForm, riskParams, chartMarketInputs, statChartManualInput, stats, exchangeRate,
             holdingsSearch, holdingsView, holdingsSort, filteredHoldingsCount, holdingsAlertCount, holdingsVisibleStats,
             txFlowMode, txIntent, txTypeOptions, setTxIntent, ledgerDraftPreview,
             sheetUrl, addTransaction, addHistoryRecord, autoPriceEnabled, autoPriceLabel, togglePriceAuto,
