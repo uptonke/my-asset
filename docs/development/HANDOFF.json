@@ -1163,10 +1163,41 @@
     },
     {
       "id": "STAT-093",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Targeted AGENT timing, raw NAV, unverified comparison basis, chart inputs and FIRE TWD tooltip remediation.",
+      "evidence": [
+        {
+          "target": "ab47133b44868da9c49a2fc1ed5b6d29b65ddd9f",
+          "kind": "run",
+          "id": 49580300431
+        },
+        {
+          "target": "94ace2cfd9714204c96dc659a810fb9d4d874ee8",
+          "kind": "pr",
+          "id": 320
+        }
+      ],
+      "next": "PR 320 merged; nine workflows passed. V094 independently closed original findings and FIRE regression; two new MEDIUM findings require V095."
+    },
+    {
+      "id": "STAT-094",
+      "status": "BLOCKED",
+      "scope": "Independent final re-audit: original 16 findings and FIRE regression closed; F01 and F02 MEDIUM remain.",
+      "evidence": [
+        {
+          "target": "94ace2cfd9714204c96dc659a810fb9d4d874ee8",
+          "kind": "pr",
+          "id": 320
+        }
+      ],
+      "next": "Offline CONDITIONAL_GO only after unique weekly inputs and handoff retention gates are verified. No production or inference authority."
+    },
+    {
+      "id": "STAT-095",
+      "status": "PENDING",
+      "scope": "Reject ambiguous weekly panel inputs at STAT V070 and enforce V2 handoff retention against migration and actual PR base.",
       "evidence": [],
-      "next": "15 chart cases passed in isolated JS; focused Python timing witnesses passed. Full CI, real synthetic browser and independent V094 recheck pending."
+      "next": "Full CI and independent V096 scoped verification required before offline release."
     }
   ],
   "known_issues": [

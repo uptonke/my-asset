@@ -178,6 +178,25 @@ class AuditRegressions(unittest.TestCase):
         c=self.prospective_capture(now,"2027-02-06",None,hist,run_id=3)
         self.assertEqual(arun(c,decision_at=now)["prospective"]["horizons"]["4"]["OBSERVED_CERTIFIED_CONTEXT"],1)
 
+    def test_v095_f01_unique_weekly_panel(self):
+        dates=("2026-12-26","2027-01-02","2027-01-09","2027-01-16")
+        panel=[[d,.01] for d in dates]
+        now="2027-01-24T00:00:00+08:00"
+        good=self.prospective_capture(now,"2027-01-23",panel)
+        self.assertAlmostEqual(good["prospective"]["new_observations"][0]["actual_linked_dietz_pct"],4.060401)
+        self.assertEqual(arun(good,decision_at=now)["status"],"DESCRIPTIVE_CONTEXT")
+        # Producer still computes last-row-wins for a contradictory capture;
+        # STAT must refuse both orderings and identical duplicate observations.
+        for bad in (panel+[[dates[0],.50]], [[dates[0],.50]]+panel,
+                    panel+[[dates[0],.01]], panel+[["2027-01-17",.01]],
+                    panel+[["2027-01-30",.01]]):
+            with self.subTest(panel=bad):
+                c=self.prospective_capture(now,"2027-01-23",bad)
+                self.assertEqual(arun(c,decision_at=now)["status"],"INCOMPATIBLE")
+        # Legitimate missing week remains waiting rather than incompatible.
+        c=self.prospective_capture(now,"2027-01-23",panel[:-1])
+        self.assertEqual(arun(c,decision_at=now)["prospective"]["horizons"]["4"]["MATURE_WAITING_CERTIFIED_PANEL"],1)
+
     def test_v093_m03_unknown_basis_explicitly_blocks_comparison(self):
         c=perf()
         x=run(c,expected_family=["a","b"],expected_initial_weights_sha256=digest(c["payload"]["initial_weights"]))

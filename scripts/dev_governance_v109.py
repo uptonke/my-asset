@@ -2,10 +2,16 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# First merged V2 snapshot; required minimum retention baseline, not authority.
+MIGRATION_BASE = "94ace2cfd9714204c96dc659a810fb9d4d874ee8"
+ACTIVE = "docs/development/HANDOFF.json"
+ARCHIVE = "docs/development/HANDOFF_ARCHIVE.json"
 NAME = re.compile(r"[a-z][a-z0-9-]{0,63}")
 ID = re.compile(r"[A-Z][A-Z0-9-]{0,63}")
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -86,17 +92,18 @@ def validate_registry(root):
     return len(paths)
 
 
-def validate_handoff(root):
-    h = load(root, "docs/development/HANDOFF.json")
+def validate_handoff(root, *, allow_legacy=False):
+    h = load(root, ACTIVE)
     require(exact(h, "version baseline workstreams known_issues")
             and type(h["version"]) is int and h["version"] in (1, 2)
             and matches(SHA, h["baseline"]), "INVALID_HANDOFF")
+    require(h["version"] == 2 or allow_legacy, "HANDOFF_DOWNGRADE")
     ids = set()
     active_counts = (len(h["workstreams"]) if isinstance(h["workstreams"], list) else 0,
                      len(h["known_issues"]) if isinstance(h["known_issues"], list) else 0)
     validate_handoff_rows(h, ids)
     if h["version"] == 2:
-        archive = load(root, "docs/development/HANDOFF_ARCHIVE.json")
+        archive = load(root, ARCHIVE)
         require(exact(archive, "version baseline workstreams known_issues")
                 and type(archive["version"]) is int and archive["version"] == 1
                 and matches(SHA, archive["baseline"])
@@ -134,19 +141,73 @@ def validate_handoff_rows(h, ids):
                     refs.add(ref)
 
 
-def validate(root=ROOT):
+def validate_preservation(old, old_archive, current, current_archive):
+    """Compare structurally validated snapshots; archived rows are immutable."""
+    require(current["version"] == 2, "HANDOFF_DOWNGRADE")
+    active = {r["id"]: r for r in current["workstreams"]}
+    archived = {r["id"]: r for r in current_archive["workstreams"]}
+    issues = {r["id"] for r in current["known_issues"]}
+    for row in old["workstreams"]:
+        key = row["id"]
+        require(key in active or key in archived, "HANDOFF_RECORD_REMOVED")
+        if key in archived:
+            require(row["status"] in POSITIVE and archived[key] == row,
+                    "HANDOFF_ARCHIVE_MIGRATION_CHANGED")
+        else:
+            require(all(ref in active[key]["evidence"] for ref in row["evidence"]),
+                    "HANDOFF_EVIDENCE_REMOVED")
+    for row in old_archive["workstreams"]:
+        require(archived.get(row["id"]) == row, "HANDOFF_ARCHIVE_CHANGED")
+    require(all(row["id"] in issues for row in old["known_issues"]),
+            "HANDOFF_ISSUE_REMOVED")
+
+
+def git_snapshot(root, sha):
+    require(matches(SHA, sha), "INVALID_BASE_SHA")
+    subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"],
+                   cwd=root, check=True, capture_output=True)
+    def at(path):
+        raw = subprocess.run(["git", "show", f"{sha}:{path}"], cwd=root,
+                             check=True, capture_output=True).stdout
+        require(len(raw) <= 65536, "BASE_FILE_TOO_LARGE")
+        return json.loads(raw)
+    old = at(ACTIVE)
+    require(old["version"] == 2, "BASE_HANDOFF_VERSION")
+    return old, at(ARCHIVE)
+
+
+def validate_git_preservation(root=ROOT):
+    """Offline CI check: pinned migration baseline plus actual PR base."""
+    bases = {MIGRATION_BASE}
+    if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
+        with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
+            event = json.load(f)
+        require(event["pull_request"]["base"]["ref"] == "main", "INVALID_PR_BASE")
+        bases.add(event["pull_request"]["base"]["sha"])
+    elif os.environ.get("GITHUB_ACTIONS") == "true":
+        require(os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch",
+                "UNSUPPORTED_GOVERNANCE_EVENT")
+    current, archive = load(root, ACTIVE), load(root, ARCHIVE)
+    for base in sorted(bases):
+        old, old_archive = git_snapshot(root, base)
+        validate_preservation(old, old_archive, current, archive)
+    return len(bases)
+
+
+def validate(root=ROOT, *, allow_legacy=False):
     root = Path(root).resolve(strict=True)
-    return validate_registry(root), *validate_handoff(root)
+    return validate_registry(root), *validate_handoff(root, allow_legacy=allow_legacy)
 
 
 def main():
     try:
         skills, workstreams, issues = validate()
-    except (ValueError, OSError, TypeError) as exc:
+        bases = validate_git_preservation()
+    except (ValueError, OSError, TypeError, KeyError, subprocess.CalledProcessError) as exc:
         # Do not print arbitrary source text or exception values from malformed inputs.
         print("DEV_GOVERNANCE_BLOCKED", type(exc).__name__)
         return 1
-    print(f"DEV_GOVERNANCE_OK skills={skills} workstreams={workstreams} issues={issues}")
+    print(f"DEV_GOVERNANCE_OK skills={skills} workstreams={workstreams} issues={issues} preservation_bases={bases}")
     return 0
 
 
