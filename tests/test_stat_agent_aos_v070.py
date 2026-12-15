@@ -26,7 +26,7 @@ def agent_fixture():
              "health":{"cro_review_preview":{"legacy_focus":["RET_DIETZ"],"review_focus":["RET_DIETZ"]}}}
     q=quality(detail,identity,packet,{"status":"NO_SAVED_RUN"},"b"*40)
     p=prospective(detail,q,[],STAMP,identity)
-    return {"quality":q,"prospective":p,"available_at":STAMP}
+    return {"quality":q,"prospective":p,"available_at":STAMP,"governed_detail":detail}
 
 def arun(c,**kw):
     args=dict(expected_sha256=digest(c),decision_at=DECISION,max_age_days=7)
