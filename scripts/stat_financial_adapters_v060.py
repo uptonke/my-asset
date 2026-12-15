@@ -92,6 +92,7 @@ def perf(p,asof,expected):
         need(type(rows[k]) is dict and set(rows[k])==set(METHODS))
         for v in rows[k].values():
             valid=fields(v,PERF_FIELDS)
+            need(v["net_return_pct"] is None or v["net_return_pct"]>=-100)
             need(v["annualized_vol_pct"] is None or v["annualized_vol_pct"]>=0)
             need(v["max_drawdown_pct"] is None or -100<=v["max_drawdown_pct"]<=0)
             complete=complete and valid
@@ -123,6 +124,8 @@ def mc(p,asof,expected):
         for level,q in tail.items():
             need(fields(q,("var_loss","es_loss","expected_tail_count")))
             need(math.isclose(q["expected_tail_count"],n*(1-float(level)),rel_tol=1e-12,abs_tol=1e-9))
+            # Positive simulated wealth bounds losses above by one; permit numerical roundoff only.
+            need(q["var_loss"]<=1+1e-12 and q["es_loss"]<=1+1e-12)
             # Empirical inverted-CDF VaR can differ at discrete boundaries; do not impose ES ordering.
         for key,ks in (("terminal_return_quantiles",("0.05","0.5","0.95")),("max_drawdown_quantiles",("0.5","0.95","0.99"))):
             q=v[key]
@@ -159,6 +162,7 @@ def opt(p,asof):
         m=v["metrics"]
         if m is not None:
             fields(m,OPT_FIELDS)
+            need(m["net_cumulative"] is None or m["net_cumulative"]>=-1)
             need(m["max_drawdown_weekly"] is None or 0<=m["max_drawdown_weekly"]<=1)
             need(all(m[x] is None or m[x]>=0 for x in ("annualized_vol","total_turnover","cost_initial_nav")))
             # Undefined Sharpe is valid context, not zero and not a comparison.
@@ -179,9 +183,21 @@ def econ(p,asof,available,protocol):
         return result(False,{"forward_available":False})
     f=p["forward"]
     need(p["status"]=="READINESS_DIAGNOSTIC" and f["inference_permission"] is False)
-    need(f["registration"]["protocol_sha256"]==protocol)
+    reg=f["registration"]
+    need(reg["protocol_sha256"]==protocol)
+    spec=reg["spec"]
+    need(type(spec) is dict and sha(spec["freeze_sha256"]) and sha(spec["implementation_sha256"]))
+    # Exact ASCII-only spec mirrors the immutable V1713 producer contract.
+    expected_spec={"protocol":"ECON_PANEL_FORWARD_48_V1","start":"2026-12-19","signal_weeks":48,"followup_weeks":12,
+                   "models":["ZERO","TRAIN_MEAN","POOLED_OLS","ENTITY_FE","FAMA_MACBETH"],"horizons":[1,4,12],
+                   "baseline":"TRAIN_MEAN","loss":"MSE","min_assets":10,"missing_policy":"NO_BACKFILL_NO_FAVORABLE_SUBSET",
+                   "freeze_sha256":spec["freeze_sha256"],"implementation_sha256":spec["implementation_sha256"],
+                   "research_only":True,"inference_permission":False}
+    need(digest(spec)==digest(expected_spec)==protocol)
     t=stamp(f["as_of"])
     taipei=timezone(timedelta(hours=8))
+    registered=stamp(reg["registered_at"])
+    need(registered<datetime(2026,12,19,tzinfo=taipei) and registered<=t)
     need(t<=available and t.astimezone(taipei).date()==asof)
     hs=f["horizons"]
     need(type(hs) is list and len(hs)==3 and {x["horizon"] for x in hs}=={1,4,12})
@@ -192,11 +208,13 @@ def econ(p,asof,available,protocol):
     from datetime import time
     for i,w in enumerate(archive):
         d=first+timedelta(weeks=i)
-        deadline=datetime.combine(d,time(23,59,59),taipei)+timedelta(days=1)
+        boundary=datetime.combine(d,time(23,59,59),taipei)
+        deadline=boundary+timedelta(days=1)
         need(day(w["origin"])==d and w["phase"]==("SIGNAL" if i<48 else "FOLLOWUP"))
         state=w["status"]
         if state=="ARCHIVED":
-            need(sha(w["source_payload_sha256"]) and stamp(w["recorded_at"])<=t and d<=asof)
+            recorded=stamp(w["recorded_at"])
+            need(sha(w["source_payload_sha256"]) and registered<recorded<=t and boundary<=recorded<deadline and d<=asof)
         else:
             need(state==("MISSING_FINAL" if t>=deadline else "PENDING"))
             need(w["source_payload_sha256"] is None and w["recorded_at"] is None)
