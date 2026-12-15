@@ -27,6 +27,10 @@ def ids(x):
     need(type(x) is list and len(x)<=62 and all(is_id(i) for i in x) and len(set(x))==len(x))
     return x
 
+def run_identity(run_id,attempt):
+    return ((type(run_id) is str and run_id.isascii() and run_id.isdigit() and 0<len(run_id)<=32) or integer(run_id,1,10**18)) and integer(attempt,1,1000000)
+
+
 def no_authority(p):
     need(p["research_only"] is True)
     need(all(p[k] is False for k in ("ranking_permission","execution_permission","ledger_write_permission","pit_permission")))
@@ -71,8 +75,7 @@ def agent_context(capture,*,expected_sha256,decision_at,max_age_days,claim="AGEN
         # Re-run the existing pure producer against the independently digest-bound
         # governed detail; native CRO selections are not limited to the legacy packet.
         identity={k:q[k] for k in ("run_id","run_attempt")}
-        need((type(identity["run_id"]) is str and identity["run_id"].isdigit() and 0<len(identity["run_id"])<=32) or integer(identity["run_id"],1,10**18))
-        need(integer(identity["run_attempt"],1,1000000))
+        need(run_identity(identity["run_id"],identity["run_attempt"]) and type(p['run_id']) is type(q['run_id']) and type(p['run_attempt']) is int)
         rebuilt=build_quality(detail,identity,packet,gemini,q["commit"])
         need(type(rebuilt) is dict and all(q.get(k)==v for k,v in rebuilt.items()))
         known={r[0] for r in packet["rows"]}
@@ -111,6 +114,14 @@ def agent_context(capture,*,expected_sha256,decision_at,max_age_days,claim="AGEN
         for c in cohorts:
             d=day(c["nav_date"]); registered=stamp(c["registered_at"]); rd=registered.astimezone(TAIPEI).date()
             need(today-timedelta(weeks=26)<=d<=nav and d.weekday()==5 and (rd-d).days in (0,1) and registered<=asof)
+            need(run_identity(c['run_id'],c['run_attempt']) and sha(c['trial_key']) and sha(c['input_sha256']))
+            need(type(c['commit']) is str and re.fullmatch(r'[0-9a-f]{40}',c['commit']))
+            focus_rows=c['focus'];need(type(focus_rows) is list and 2<=len(focus_rows)<=3)
+            engines=set()
+            for fr in focus_rows:
+                need(type(fr) is dict and set(fr)=={'engine','focus_ids'} and fr['engine'] in ('RULE_V3','CRO_V192','GEMINI') and fr['engine'] not in engines)
+                engines.add(fr['engine']);ids(fr['focus_ids'])
+            need({'RULE_V3','CRO_V192'}<=engines)
             anchor=rd+timedelta(days=(5-rd.weekday())%7 or 7)
             for h in (4,13):
                 k=(c["nav_date"],h); need(k not in expected)
@@ -139,6 +150,7 @@ def agent_context(capture,*,expected_sha256,decision_at,max_age_days,claim="AGEN
             need(k in expected and k not in seen)
             seen.add(k)
             c,a,e,review=expected[k]
+            need(run_identity(w['cohort_run_id'],w['cohort_attempt']) and type(w['cohort_run_id']) is type(c['run_id']))
             need(w["cohort_run_id"]==c["run_id"] and w["cohort_attempt"]==c["run_attempt"])
             need(day(w["anchor_date"])==a and day(w["end_date"])==e and day(w["earliest_review"])==review)
             status=w["status"]; need(status in counts[str(h)])
