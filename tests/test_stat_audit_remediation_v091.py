@@ -144,6 +144,10 @@ class AuditRegressions(unittest.TestCase):
             for key in ("observed_at","observed_nav_date","weekly_returns"):
                 w.pop(key)
             self.assertEqual(arun(c,decision_at=now)["status"],"INCOMPATIBLE")
+            incomplete=self.prospective_capture(now,nav,panel[:-1])
+            out=arun(incomplete,decision_at=now)
+            self.assertEqual(out["status"],"DESCRIPTIVE_CONTEXT")
+            self.assertEqual(out["prospective"]["horizons"][str(h)]["MATURE_WAITING_CERTIFIED_PANEL"],1)
 
     def test_v093_h02_legitimate_waiting_and_sealed_history(self):
         panel=[[d,.01] for d in ("2026-12-26","2027-01-02","2027-01-09","2027-01-16")]
@@ -163,6 +167,16 @@ class AuditRegressions(unittest.TestCase):
         self.assertEqual(x["status"],"DESCRIPTIVE_CONTEXT")
         self.assertEqual(x["prospective"]["horizons"]["4"]["OBSERVED_CERTIFIED_CONTEXT"],1)
         self.assertFalse(x["source_authenticated"])
+
+    def test_v093_h02_same_day_nav_historical_boundary(self):
+        panel=[[d,.01] for d in ("2026-12-26","2027-01-02","2027-01-09","2027-01-16")]
+        first_stamp="2027-01-30T12:00:00+08:00"
+        first=self.prospective_capture(first_stamp,"2027-01-30",panel)
+        self.assertEqual(arun(first,decision_at=first_stamp)["status"],"DESCRIPTIVE_CONTEXT")
+        hist=[dict(run_id=2,run_attempt=1,finished_at=first_stamp,prospective_v199=first["prospective"])]
+        now="2027-02-06T12:00:00+08:00"
+        c=self.prospective_capture(now,"2027-02-06",None,hist,run_id=3)
+        self.assertEqual(arun(c,decision_at=now)["prospective"]["horizons"]["4"]["OBSERVED_CERTIFIED_CONTEXT"],1)
 
     def test_v093_m03_unknown_basis_explicitly_blocks_comparison(self):
         c=perf()
