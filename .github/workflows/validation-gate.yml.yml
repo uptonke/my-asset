@@ -93,6 +93,9 @@ jobs:
           git diff --exit-code -- assets/js/app.bundle.js
           node tests/test_stat_chart_remediation_v051.mjs
 
+      - name: STAT financial receipt adapters (offline)
+        run: python -m unittest discover -s tests -p test_stat_financial_adapters_v060.py
+
       - name: AOS provider contract (offline)
         run: python -m unittest discover -s tests -p test_aos_provider_contract.py
 
