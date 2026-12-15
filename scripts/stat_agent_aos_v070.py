@@ -212,6 +212,32 @@ def financial_context(capture,**binding):
     except ERRORS:
         return out("INCOMPATIBLE","INVALID_EVIDENCE_CONTRACT")
 
+def window_coverage(report):
+    """Project producer counts without defaulting missing evidence to zero.
+
+    Accept the V040 coverage counts and explicit top-level counts only when
+    they agree if both are present. Preserve the original coverage metadata.
+    """
+    coverage=report["coverage"]
+    need(type(coverage) is dict)
+    counts={}
+    for key in ("planned_pairs","complete_pairs"):
+        copies=[row[key] for row in (coverage,report) if key in row]
+        need(bool(copies) and all(integer(v,0,5000) for v in copies))
+        need(all(v==copies[0] for v in copies))
+        counts[key]=copies[0]
+    n,c=counts["planned_pairs"],counts["complete_pairs"]
+    observed=[]
+    for arm in ("A","B"):
+        arm_counts=coverage[arm]
+        need(type(arm_counts) is dict and set(arm_counts)=={"observed","failed","held","abstained","excluded","missing"})
+        need(all(integer(v,0,n) for v in arm_counts.values()) and sum(arm_counts.values())==n)
+        observed.append(arm_counts["observed"])
+    need(max(0,sum(observed)-n)<=c<=min(observed))
+    need(report["status"]!="DESCRIPTIVE_COMPLETE" or c==n)
+    return dict(coverage=deepcopy(coverage),**counts)
+
+
 def stat_claim(claim,plan,frozen_plan_sha256,observations,*,expected_as_of,expected_observations_sha256=None,window=None):
     """Recompute a narrow typed STAT fact, not a natural-language truth classifier."""
     if claim not in ("AGGREGATION_DIRECTION","WINDOW_SENSITIVITY","DISTRIBUTION","MISSINGNESS_BOUNDS"):
@@ -235,12 +261,12 @@ def stat_claim(claim,plan,frozen_plan_sha256,observations,*,expected_as_of,expec
         if claim=="WINDOW_SENSITIVITY":
             if window is not None or ref["status"]!="DESCRIPTIVE_COMPLETE":
                 return out("BLOCKED","INCOMPLETE_WINDOW_FAMILY")
-            return out("DESCRIPTIVE_CONTEXT","WINDOW_DIAGNOSTIC",diagnostic=ref["window_sensitivity"],window_family={k:dict(**spans[k],coverage=deepcopy(v["coverage"]),planned_pairs=v["planned_pairs"],complete_pairs=v["complete_pairs"]) for k,v in ref["windows"].items()},**metadata)
+            return out("DESCRIPTIVE_CONTEXT","WINDOW_DIAGNOSTIC",diagnostic=ref["window_sensitivity"],window_family={k:dict(**spans[k],**window_coverage(v)) for k,v in ref["windows"].items()},**metadata)
         w=ref.get("windows",{}).get(window,{})
         if claim=="DISTRIBUTION" and w.get("status")=="DESCRIPTIVE_COMPLETE":
-            return out("DESCRIPTIVE_CONTEXT","COMPLETE_DECLARED_WINDOW",distribution=deepcopy(w["delta_distribution"]),window=window,window_dates=spans[window],coverage=deepcopy(w["coverage"]),planned_pairs=w["planned_pairs"],complete_pairs=w["complete_pairs"],**metadata)
+            return out("DESCRIPTIVE_CONTEXT","COMPLETE_DECLARED_WINDOW",distribution=deepcopy(w["delta_distribution"]),window=window,window_dates=spans[window],**window_coverage(w),**metadata)
         if claim=="MISSINGNESS_BOUNDS" and "delta_bounds" in w:
-            return out("DESCRIPTIVE_CONTEXT","DECLARED_RANGE_NOT_CONFIDENCE_INTERVAL",bounds=deepcopy(w["delta_bounds"]),window=window,window_dates=spans[window],coverage=deepcopy(w["coverage"]),planned_pairs=w["planned_pairs"],complete_pairs=w["complete_pairs"],declared_range=[plan["lower"],plan["upper"]],**metadata)
+            return out("DESCRIPTIVE_CONTEXT","DECLARED_RANGE_NOT_CONFIDENCE_INTERVAL",bounds=deepcopy(w["delta_bounds"]),window=window,window_dates=spans[window],declared_range=[plan["lower"],plan["upper"]],**window_coverage(w),**metadata)
         return out("BLOCKED","INCOMPLETE_WINDOW_EVIDENCE")
     except ERRORS:
         return out("INCOMPATIBLE","INVALID_EVIDENCE_CONTRACT")
