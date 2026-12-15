@@ -1069,10 +1069,33 @@
     },
     {
       "id": "STAT-030-040",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Offline paired window coverage, descriptive distributions, finite-range missingness bounds and enumerated claim guard.",
+      "evidence": [
+        {
+          "target": "6fafbb32b7a42ec6940a12acd90cb7c7bfc32a95",
+          "kind": "run",
+          "id": 49482320189
+        },
+        {
+          "target": "6fafbb32b7a42ec6940a12acd90cb7c7bfc32a95",
+          "kind": "run",
+          "id": 49482319491
+        },
+        {
+          "target": "8d392115c475df9750c2b3d61fe803f483cca7be",
+          "kind": "pr",
+          "id": 312
+        }
+      ],
+      "next": "PR 312 merged; applicable CI passed. No live adapter or inference authorization."
+    },
+    {
+      "id": "STAT-050-AUDIT",
+      "status": "PENDING",
+      "scope": "Scoped chart source audit, seven known signatures and six offline tests; no runtime remediation.",
       "evidence": [],
-      "next": "17 local STAT methods and missing-bound mutation witness passed; exact candidate CI and independent review pending. Next audit chart consumers for V050."
+      "next": "Review candidate CI and diff. Remediate chart geometry and missing-value rendering using canonical build and browser evidence before V060."
     }
   ],
   "known_issues": [
