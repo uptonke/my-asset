@@ -77,7 +77,8 @@ def perf(p,asof,expected):
     start,end=day(p["start"]),day(p["end"])
     need(integer(n,1) and end<=asof and (end-start).days==7*n)
     weights=p["initial_weights"]
-    need(type(weights) is dict and bool(weights) and all(type(k) is str and k and number(v) for k,v in weights.items()))
+    need(type(weights) is dict and bool(weights) and all(type(k) is str and k and number(v) and 0<=v<=1 for k,v in weights.items()))
+    need(math.isclose(math.fsum(weights.values()),1.,rel_tol=0,abs_tol=1e-9))
     rows=p["comparison"]
     need(type(rows) is dict and set(rows)==wanted)
     complete=p["status"]=="RESEARCH_ONLY"
@@ -97,7 +98,8 @@ def perf(p,asof,expected):
             need(v["max_drawdown_pct"] is None or -100<=v["max_drawdown_pct"]<=0)
             complete=complete and valid
     return result(complete,dict(start=p["start"],end=p["end"],common_weeks=n,coverage=coverage,
-                  unit="PERCENT",comparison=deepcopy(rows),basis="PRODUCER_MATCHED_PREFIX_NOT_FULL_PERIOD"))
+                  unit="PERCENT",comparison=deepcopy(rows),basis="PRODUCER_MATCHED_PREFIX_NOT_FULL_PERIOD",
+                  initial_weights_sha256=digest(weights),currency="NOT_ATTESTED_BY_MATCHED_SUMMARY",cost_basis="NOT_ATTESTED_BY_MATCHED_SUMMARY",hold_coverage="UNKNOWN"))
 
 def mc(p,asof,expected):
     wanted=family(expected)
@@ -126,7 +128,11 @@ def mc(p,asof,expected):
             need(math.isclose(q["expected_tail_count"],n*(1-float(level)),rel_tol=1e-12,abs_tol=1e-9))
             # Positive simulated wealth bounds losses above by one; permit numerical roundoff only.
             need(q["var_loss"]<=1+1e-12 and q["es_loss"]<=1+1e-12)
-            # Empirical inverted-CDF VaR can differ at discrete boundaries; do not impose ES ordering.
+            # Inverted-CDF VaR and fractional upper-tail ES share the same ordered loss sample.
+            need(q['es_loss']>=q['var_loss']-1e-12*max(1,abs(q['var_loss']),abs(q['es_loss'])))
+        for field in ('var_loss','es_loss'):
+            seq=[tail[level][field] for level in ('0.95','0.975','0.99')]
+            need(all(b>=a-1e-12*max(1,abs(a),abs(b)) for a,b in zip(seq,seq[1:])))
         for key,ks in (("terminal_return_quantiles",("0.05","0.5","0.95")),("max_drawdown_quantiles",("0.5","0.95","0.99"))):
             q=v[key]
             need(fields(q,ks))
@@ -194,6 +200,19 @@ def econ(p,asof,available,protocol):
                    "freeze_sha256":spec["freeze_sha256"],"implementation_sha256":spec["implementation_sha256"],
                    "research_only":True,"inference_permission":False}
     need(digest(spec)==digest(expected_spec)==protocol)
+    trials=f["trial_definitions"]
+    need(type(trials) is list and len(trials)==15)
+    seen=set(); parameters={}
+    for trial in trials:
+        need(type(trial) is dict and set(trial)=={"trial_id","specification"})
+        ident=trial["specification"]
+        need(type(ident) is dict and set(ident)=={"protocol_sha256","model","horizon","parameter_sha256"})
+        model,h=ident["model"],ident["horizon"]
+        need(model in expected_spec["models"] and type(h) is int and h in (1,4,12))
+        need(ident["protocol_sha256"]==protocol and sha(ident["parameter_sha256"]) and trial["trial_id"]==digest(ident))
+        need((model,h) not in seen)
+        seen.add((model,h))
+        need(parameters.setdefault(model,ident["parameter_sha256"])==ident["parameter_sha256"])
     t=stamp(f["as_of"])
     taipei=timezone(timedelta(hours=8))
     registered=stamp(reg["registered_at"])
