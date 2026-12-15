@@ -1,0 +1,108 @@
+"""Regression witnesses for independent STAT audit H01–H06, M03–M05 and L02."""
+import copy
+import unittest
+from test_stat_comparison_v020 import fixture as binary, bind as bind_binary, run as compare
+from test_stat_sensitivity_v040 import fixture as paired, bind as bind_paired, run as windows, ASOF
+from test_stat_financial_adapters_v060 import mc, econ, perf, run
+from test_stat_agent_aos_v070 import agent_fixture, arun, quality, prospective, STAMP, brun, plan, observation
+from scripts.stat_agent_aos_v070 import stat_claim
+from scripts.stat_financial_adapters_v060 import digest
+
+class AuditRegressions(unittest.TestCase):
+    def test_h03_failure_direction_and_all_failed(self):
+        p,o=binary()
+        p.update(direction="lower",failure_policy="FAILED_AS_ZERO",metric="synthetic_adverse_v1")
+        self.assertEqual(compare(*bind_binary(p,o))["status"],"INCOMPATIBLE")
+        p,o=binary()
+        p["failure_policy"]="FAILED_AS_ZERO"
+        for row in o:
+            if row["id"].startswith("B:"):
+                row.update(status="FAILED",value=None)
+        self.assertEqual(compare(*bind_binary(p,o))["status"],"INSUFFICIENT_EVIDENCE")
+
+    def test_h04_non_arithmetic_metric_identity(self):
+        for name in ("SHARPE_RATIO","TWR","VAR","unknown"):
+            p,o=binary();p["metric"]=name
+            self.assertEqual(compare(*bind_binary(p,o))["status"],"NOT_APPLICABLE")
+        for name in ("COMPOUNDED_RETURN","XIRR","ES","unknown"):
+            p,o=paired();p["metric"]=name
+            self.assertEqual(windows(*bind_paired(p,o))["status"],"NOT_APPLICABLE")
+
+    def test_h05_tail_order(self):
+        for field in ("es_loss","var_loss"):
+            c=mc()
+            c["payload"]["models"]["NORMAL_SAMPLE"]["tail"]["0.95"][field]=.9
+            self.assertEqual(run(c,expected_family=["NORMAL_SAMPLE"])["status"],"INCOMPATIBLE")
+        c=mc()
+        for q in c["payload"]["models"]["NORMAL_SAMPLE"]["tail"].values():
+            q.update(var_loss=-.05,es_loss=-.03)
+        self.assertEqual(run(c,expected_family=["NORMAL_SAMPLE"])["status"],"DESCRIPTIVE_CONTEXT")
+
+    def test_h06_missing_trial_family(self):
+        c=econ();f=c["payload"]["forward"];protocol=f["registration"]["protocol_sha256"]
+        f["trial_definitions"]=[]
+        self.assertEqual(run(c,expected_protocol_sha256=protocol)["status"],"INCOMPATIBLE")
+
+    def test_h01_governed_universe(self):
+        c=agent_fixture();q=c["quality"];p=q["input"]
+        focus=["ALOC_LIMIT_BREACH_COUNT","AUDT_OPEN_CASE_COUNT","OPT_CURRENT_T_ES95"]
+        detail=copy.deepcopy(c["governed_detail"])
+        detail["selection"]["review_details"]=[dict(id=i) for i in focus]
+        detail["health"]["cro_review_preview"]["review_focus"]=focus
+        identity={"run_id":q["run_id"],"run_attempt":q["run_attempt"]}
+        q=quality(detail,identity,p,q["gemini"],q["commit"])
+        v=prospective(detail,q,[],STAMP,identity)
+        c=dict(quality=q,prospective=v,available_at=STAMP,governed_detail=detail)
+        self.assertEqual(arun(c)["status"],"DESCRIPTIVE_CONTEXT")
+        detail["selection"]["review_details"].pop()
+        self.assertEqual(arun(c)["status"],"INCOMPATIBLE")
+
+    def test_h02_invalid_gemini_receipt(self):
+        c=agent_fixture();q=c["quality"]
+        q["gemini"]={"status":"MATCHED_LEGACY_INPUT","selection":{"focus_ids":["RET_DIETZ"]}}
+        q["scores"].append(dict(engine="GEMINI",scope="LEGACY_NATIVE",focus_ids=["RET_DIETZ"],
+                          contract_valid=True,statistical_blocked_ids=[],statistical_gate_pass=True,policy_focus_count=0))
+        q["pairs"].append(dict(left="RULE_V3",right="GEMINI",basis="EXACT_LEGACY_INPUT",overlap=1))
+        self.assertEqual(arun(c)["status"],"INCOMPATIBLE")
+
+    def test_h02_mature_observation(self):
+        from agent_evidence_decision_quality_v198 import sha
+        c=agent_fixture();old=c["prospective"];q=c["quality"];detail=c["governed_detail"]
+        now="2027-01-31T12:00:00+08:00";nav="2027-01-30"
+        detail["nav_date"]=q["nav_date"]=q["input"]["nav_date"]=nav
+        q["run_id"]=2;q["input_sha256"]=sha(q["input"])
+        q["trial_key"]=sha(dict(commit=q["commit"],input=q["input"],gemini_run=None))
+        detail["health"]["nav_research_lanes"]={"rows":[[d,.01] for d in ("2026-12-26","2027-01-02","2027-01-09","2027-01-16")]}
+        p=prospective(detail,q,[dict(run_id=1,run_attempt=1,finished_at=STAMP,prospective_v199=old)],now,dict(run_id=2,run_attempt=1))
+        c.update(prospective=p,available_at=now)
+        w=next(x for x in p["windows"] if x["status"]=="OBSERVED_CERTIFIED_CONTEXT")
+        self.assertAlmostEqual(w["actual_linked_dietz_pct"],4.060401)
+        self.assertEqual(arun(c,decision_at=now)["status"],"DESCRIPTIVE_CONTEXT")
+        w["actual_linked_dietz_pct"]=-999
+        self.assertEqual(arun(c,decision_at=now)["status"],"INCOMPATIBLE")
+
+    def test_m03_negative_weights(self):
+        c=perf();c["payload"]["initial_weights"]={"synthetic":-8}
+        self.assertEqual(run(c,expected_family=["a","b"])["status"],"INCOMPATIBLE")
+
+    def test_m04_fact_context(self):
+        p,o=paired()
+        x=stat_claim("DISTRIBUTION",p,digest(p),o,expected_as_of=ASOF,expected_observations_sha256=digest(o),window="FULL")
+        self.assertEqual(x["metric"],p["metric"])
+        self.assertEqual(x["unit"],p["unit"])
+        self.assertEqual(x["window"],"FULL")
+        self.assertEqual(x["plan_sha256"],digest(p))
+        self.assertEqual(x["coverage"]["A"]["observed"],4)
+
+    def test_m05_large_extension(self):
+        c=mc();c["payload"]["unused_note"]="x"*1000000
+        self.assertEqual(run(c,expected_family=["NORMAL_SAMPLE"])["status"],"INCOMPATIBLE")
+
+    def test_l02_completion_counts(self):
+        p=plan(("SINGLE_LLM","FIXED_TOOLS"),repeats=1)
+        o=[observation(s) for s in p["slots"]]
+        x=brun(p,o)
+        self.assertEqual(x["coverage"]["SINGLE_LLM"]["completed"],7)
+
+if __name__=="__main__":
+    unittest.main()
