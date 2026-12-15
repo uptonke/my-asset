@@ -1227,8 +1227,14 @@
       "id": "STAT-091",
       "status": "PENDING",
       "scope": "Independent audit remediation across 16 findings: metric, evidence, financial adapters, chart diagnostics and developer checks.",
-      "evidence": [],
-      "next": "Chart stub cases 12/12 passed in isolated JS; Python, actual builder, UI CI and independent recheck pending. No live authorization; release NO_GO."
+      "evidence": [
+        {
+          "target": "9df276847199bab9ef2ac83d1197926b3996c064",
+          "kind": "run",
+          "id": 49523988819
+        }
+      ],
+      "next": "Initial CI failed V070 window count projection; corrected consumer and added focused regressions (4 isolated methods PASS). New full CI and independent recheck pending; release NO_GO."
     }
   ],
   "known_issues": [
