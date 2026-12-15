@@ -17,7 +17,7 @@ from aos.provider_contract import ContractError
 BASE=dict(version="STAT_V070",research_only=True,source_authenticated=False,
           statistical_inference=False,causal_attribution=False,ranking_permission=False,
           promotion_authorized=False,execution_permission=False,ledger_write_permission=False,
-          provider_call_authorized=False,pit_permission=False,release_authorized=False)
+          provider_call_authorized=False,pit_permission=False,release_authorized=False,cross_basis_comparison_permission=False)
 TAIPEI=timezone(timedelta(hours=8))
 ERRORS=(ContractError,ValueError,TypeError,KeyError,OverflowError,AttributeError,RecursionError,IndexError)
 
@@ -216,7 +216,7 @@ def financial_context(capture,**binding):
     """Expose only validated V060 status; not a new calculation or metric tool."""
     try:
         ref=adapt(capture,**binding)
-        return out(ref["status"],ref["reason"],module=ref.get("module"),cross_basis_comparison_permission=False)
+        return out(ref["status"],ref["reason"],module=ref.get("module"))
     except ERRORS:
         return out("INCOMPATIBLE","INVALID_EVIDENCE_CONTRACT")
 
