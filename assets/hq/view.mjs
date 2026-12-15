@@ -1,0 +1,220 @@
+import * as T from './vendor/three.module.min.js';
+import { backdrop } from './backdrop.mjs';
+import { kit } from './kit.mjs';
+import { interior } from './interior.mjs';
+import { characters } from './people.mjs';
+import { rooms } from './office.mjs';
+
+const presets = { High: [1, 2048], Medium: [0.8, 1024], Low: [0.6, 0] };
+const defaultAngle = 0.43;
+const clamp = T.MathUtils.clamp;
+const cos = Math.cos,
+  sin = Math.sin;
+const vector = new T.Vector3();
+
+export function createView(canvas, context, controls) {
+  const renderer = new T.WebGLRenderer({ canvas, context, antialias: true, alpha: true });
+  const scene = new T.Scene();
+  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 128);
+  const light = new T.DirectionalLight(0xffecd6, 2.4);
+  light.position.set(-7, 14, -3);
+  Object.assign(light.shadow.camera, { left: -18, right: 18, top: 17, bottom: -17, far: 60 });
+  light.shadow.camera.updateProjectionMatrix();
+  light.shadow.bias = -0.00033;
+  light.shadow.normalBias = 0.022;
+  light.shadow.radius = 3;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  scene.add(light, new T.HemisphereLight(0xfffaff, 0xe0deff, 1.52));
+  const fill = new T.DirectionalLight(0xdbeaff, 0.78);
+  fill.position.set(6, 4, 7);
+  scene.add(fill);
+
+  const model = kit(scene);
+  let people;
+  const picked = new T.Mesh(
+    new T.RingGeometry(0.595, 0.679, 40),
+    new T.MeshBasicMaterial({ color: 0x2867ff, depthTest: false, transparent: true, opacity: 0.93 })
+  );
+  picked.rotation.x = -Math.PI / 2;
+  picked.renderOrder = 4;
+  scene.add(picked);
+  const outline = new T.LineLoop(
+    new T.BufferGeometry().setFromPoints(
+      [
+        [-0.5, 0, -0.5],
+        [0.5, 0, -0.5],
+        [0.5, 0, 0.5],
+        [-0.5, 0, 0.5],
+      ].map((v) => new T.Vector3(...v))
+    ),
+    new T.LineBasicMaterial({ color: 0x1f62eb, depthTest: false, transparent: true })
+  );
+  outline.renderOrder = 4;
+  scene.add(outline);
+  for (const mesh of [picked, outline]) mesh.layers.set(1);
+  scene.traverse((obj) => {
+    if (obj.isLight) obj.layers.enable(1);
+  });
+  const background = backdrop(renderer, scene, camera);
+  let disposed = false;
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    background.dispose();
+    model.dispose();
+    for (const m of [picked, outline]) {
+      m.geometry.dispose();
+      m.material.dispose();
+    }
+    light.shadow.dispose();
+    renderer.dispose();
+    scene.clear();
+  }
+  try {
+    interior(model);
+    people = characters(model);
+    model.bake();
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+
+  let width,
+    height,
+    scale,
+    angle = defaultAngle,
+    target = angle,
+    zoom = 1,
+    centerX = 0,
+    centerZ = 0;
+  let quality = 'High',
+    resolution = 1;
+  const hits = [];
+  function resize() {
+    background.invalidate();
+    width = Math.max(1, canvas.clientWidth);
+    height = Math.max(1, canvas.clientHeight);
+    const ratio = Math.min(devicePixelRatio, 1.5) * presets[quality][0] * resolution;
+    renderer.setPixelRatio(Math.min(ratio, 4096 / Math.max(width, height)));
+    renderer.setSize(width, height, false);
+  }
+  function configure(q, r) {
+    const size = presets[q][1];
+    if (light.shadow.mapSize.width !== size) {
+      light.shadow.dispose();
+      light.shadow.map = null;
+      light.shadow.mapSize.set(size, size);
+    }
+    quality = q;
+    resolution = r;
+    renderer.shadowMap.enabled = light.castShadow = !!size;
+    renderer.shadowMap.needsUpdate = true;
+    resize();
+  }
+  function project(x, y, z) {
+    vector.set(x, y, z).project(camera);
+    return { x: ((1 + vector.x) * width) / 2, y: ((1 - vector.y) * height) / 2 };
+  }
+  function onFloor(x, y) {
+    const { elevation } = camera.userData;
+    const dx = (x - width / 2) / scale;
+    const dz = (y - height / 2) / scale / sin(elevation) - camera.userData.lift / Math.tan(elevation);
+    return { x: centerX + dx * cos(angle) + dz * sin(angle), z: centerZ - dx * sin(angle) + dz * cos(angle) };
+  }
+  function pick(x, y) {
+    for (const hit of hits) {
+      if (Math.hypot((hit.x - x) / Math.max(13, 0.54 * scale), (hit.y - y) / Math.max(17, scale * 0.91)) < 1)
+        return { kind: 'agent', id: hit.id };
+    }
+    const p = onFloor(x, y);
+    const room = rooms.find((r) => p.x >= r.x0 && p.x <= r.x1 && p.z >= r.z0 && p.z <= r.z1);
+    return room ? { kind: 'room', id: room.id } : null;
+  }
+  function pan(dx, dy) {
+    const { elevation } = camera.userData;
+    const x = dx / scale,
+      z = dy / scale / sin(elevation);
+    centerX = clamp(centerX - x * cos(angle) - z * sin(angle), -14, 14);
+    centerZ = clamp(centerZ + x * sin(angle) - z * cos(angle), -8, 8);
+  }
+  function move(action, n, x = width / 2, y = height / 2) {
+    if (action === 'reset') {
+      centerX = centerZ = 0;
+      zoom = 1;
+      target = defaultAngle + Math.PI * 2 * Math.round((angle - defaultAngle) / (Math.PI * 2));
+    }
+    if (action === 'rotate') target += n;
+    if (action === 'zoom') {
+      const next = clamp(zoom * n, 0.6, 3.8);
+      pan((x - width / 2) * (zoom / next - 1), (y - height / 2) * (zoom / next - 1));
+      zoom = next;
+    }
+    if (action === 'pan') pan(x, y);
+    controls.zoom.textContent = Math.round(100 * zoom) + '%';
+  }
+
+  function draw(t, frame, selection, dt, reduced) {
+    angle += (target - angle) * (reduced ? 1 : 1 - Math.exp(-Math.max(dt, 1 / 120) * 13));
+    if (Math.abs(target - angle) < 0.001) angle = target;
+    const elevation = clamp(0.65 - (width / height - 1.64) * 0.18, 0.56, 0.7);
+    camera.userData.elevation = elevation;
+    const sx = Math.abs(sin(angle)),
+      cz = Math.abs(cos(angle));
+    const w = 28.5 * cz + 16.5 * sx;
+    const d = 28.5 * sx + 16.5 * cz;
+    const lift = 1.02;
+    scale =
+      zoom *
+      Math.min(
+        Math.max(1, width - 54) / (w + 1.5),
+        Math.max(1, height - 91) / (d * sin(elevation) + 3.95 * cos(elevation))
+      );
+    camera.userData.lift = lift;
+    camera.position.set(
+      centerX + 52 * sin(angle) * cos(elevation),
+      lift + 52 * sin(elevation),
+      centerZ + 52 * cos(angle) * cos(elevation)
+    );
+    camera.lookAt(centerX, lift, centerZ);
+    Object.assign(camera, {
+      left: -width / 2 / scale,
+      right: width / 2 / scale,
+      top: height / 2 / scale,
+      bottom: -height / 2 / scale,
+    });
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+    people.animate(t, frame);
+    hits.length = 0;
+    people.actors.forEach(({ root }, id) => {
+      const { x, z } = root.position;
+      const { route } = frame.agents[id];
+      hits.push({ ...project(x, route ? 1.35 : 1.08, z), id });
+    });
+    hits.sort((a, b) => b.y - a.y);
+    picked.visible = selection?.kind === 'agent';
+    if (picked.visible) picked.position.copy(people.actors[selection.id].root.position).y = 0.14;
+    outline.visible = selection?.kind === 'room';
+    if (outline.visible) {
+      const r = rooms.find((r) => r.id === selection.id);
+      outline.position.set((r.x0 + r.x1) / 2, 0.155, (r.z0 + r.z1) / 2);
+      outline.scale.set(r.x1 - r.x0 - 0.22, 1, r.z1 - r.z0 - 0.22);
+    }
+    controls.labels(project, hits, scale);
+    const cached = background.render();
+    const { render, memory } = renderer.info;
+    return {
+      calls: render.calls,
+      triangles: render.triangles,
+      staticCalls: cached.calls,
+      staticTriangles: cached.triangles,
+      geometries: memory.geometries,
+      textures: memory.textures,
+      width: canvas.width,
+      height: canvas.height,
+      moving: angle !== target,
+    };
+  }
+  return { draw, move, pick, configure, resize, dispose };
+}

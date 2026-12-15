@@ -1,0 +1,314 @@
+// Standalone Chromium gate. Fulfil an allowlist from disk, deny and report all other requests.
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import { setTimeout as delay } from 'node:timers/promises';
+const require = createRequire(path.resolve(process.env.UI_DEPS, 'package.json'));
+const { chromium } = require('playwright');
+const { PNG } = require('pngjs');
+const output = path.resolve(process.env.UI_OUTPUT || 'ui-results/hq');
+fs.mkdirSync(output, { recursive: true });
+const origin = 'http://localhost:4175',
+  url = origin + '/hq.html';
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+const failures = [];
+const desktop = { width: 1440, height: 900 };
+async function open(viewport = desktop, config = {}) {
+  const page = await browser.newPage({ viewport, serviceWorkers: 'block', ...config });
+  page.setDefaultTimeout(45000);
+  const files = [];
+  page.on('pageerror', (e) => failures.push(String(e)));
+  page.on('console', (m) => {
+    if (m.type() === 'error') failures.push(m.text().slice(0, 160));
+  });
+  page.on('websocket', () => failures.push('Unexpected websocket'));
+  await page.route('**/*', (route) => {
+    const request = route.request(),
+      uri = new URL(request.url());
+    const name = uri.pathname;
+    if (
+      uri.origin !== origin ||
+      request.method() !== 'GET' ||
+      !(name === '/hq.html' || /^\/assets\/hq\/(vendor\/)?[\w.-]+\.(js|mjs|css|woff2)$/.test(name))
+    ) {
+      failures.push('Unexpected ' + request.resourceType() + ' request');
+      return route.abort();
+    }
+    files.push(name);
+    return route.fulfill({
+      path: path.resolve('.' + name),
+      ...(/\.m?js$/.test(name) ? { contentType: 'text/javascript' } : {}),
+    });
+  });
+  return { page, files };
+}
+const screenshot = (page, name) => page.screenshot({ path: path.join(output, name + '.png') });
+const count = (page) => page.evaluate(() => +document.querySelector('canvas').dataset.frames);
+const rendered = (page, n = 0) =>
+  page.waitForFunction((min) => +document.querySelector('canvas').dataset.frames > min, n);
+async function stable(page) {
+  await delay(400);
+  const start = await count(page);
+  await delay(700);
+  assert.equal(await count(page), start, 'render loop should be suspended');
+}
+const readStats = (page) =>
+  page.evaluate(() =>
+    Object.fromEntries(
+      [...document.querySelectorAll('#stats dt')].map((dt) => [dt.textContent, dt.nextElementSibling.textContent])
+    )
+  );
+async function benchmark() {
+  // Exact buffer is separate from acceptance at the target viewport with header.
+  const { page } = await open({ width: 2560, height: 1440 });
+  await page.goto(url);
+  await rendered(page, 4);
+  await page.click('#settings');
+  for (const [height, quality] of [
+    [1440, 'High'],
+    [1520, 'High'],
+    [1440, 'Medium'],
+    [1440, 'Low'],
+  ]) {
+    await page.setViewportSize({ width: 2560, height });
+    await page.selectOption('#quality', quality);
+    await rendered(page, (await count(page)) + 3);
+    const result = await page.evaluate(async () => {
+      const times = [];
+      const step = (now) =>
+        new Promise((resolve) =>
+          requestAnimationFrame((t) => {
+            if (now) times.push(t - now);
+            resolve(t);
+          })
+        );
+      let t = await step();
+      while (times.length < 24) t = await step(t);
+      const mean = times.reduce((s, n) => s + n, 0) / times.length;
+      const gl = document.querySelector('canvas').getContext('webgl2');
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      return {
+        renderer: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unknown',
+        samples: times.length,
+        meanMs: +mean.toFixed(1),
+        fps: +(1000 / mean).toFixed(2),
+        p95Ms: +times.sort((a, b) => a - b)[22].toFixed(1),
+      };
+    });
+    console.log(JSON.stringify({ height, quality, ...result, stats: await readStats(page) }));
+  }
+  await page.close();
+}
+async function walkThrough() {
+  const { page, files } = await open();
+  await page.addInitScript(() => {
+    const proto = WebGL2RenderingContext.prototype;
+    window.freed = {};
+    for (const name of ['deleteBuffer', 'deleteTexture', 'deleteProgram', 'deleteFramebuffer']) {
+      const original = proto[name];
+      proto[name] = function (...args) {
+        window.freed[name] = (window.freed[name] || 0) + 1;
+        return original.apply(this, args);
+      };
+    }
+  });
+  await page.goto(url);
+  await rendered(page, 2);
+  assert(files.includes('/assets/hq/vendor/three.module.min.js'));
+  const canvas = page.locator('#office3d');
+  const first = await screenshot(page, 'office');
+  const png = PNG.sync.read(first);
+  // Dark furniture/agents, varied room colours and the centre of the cutaway.
+  let dark = 0;
+  for (let y = 240; y < 680; y++)
+    for (let x = 330; x < 1070; x++) {
+      if (png.data[(y * png.width + x) * 4] < 80) dark++;
+    }
+  assert.ok(dark > 6000, 'office should be visible');
+  const before = await canvas.screenshot();
+  await rendered(page, (await count(page)) + 2);
+  assert.ok(!before.equals(await canvas.screenshot()), 'moving office should change between frames');
+  await page.click('#pause');
+  await stable(page);
+  console.log('Running scene, animation and render-on-demand pause passed');
+  // A seated chairman at the default desktop camera, not an HTML hit target.
+  await page.mouse.move(423, 244);
+  assert.match(await page.innerText('#tooltip'), /Ada Chen/);
+  await page.mouse.click(423, 244);
+  await page.waitForSelector('#detail progress');
+  const profile = await page.innerText('#detail');
+  for (const label of ['Ada Chen', 'Chairman', 'quarterly research agenda', 'Floor 01', 'SIMULATED'])
+    assert.ok(profile.includes(label), label);
+  assert.equal(await page.locator('#detail .timeline .row').count(), 4);
+  const progress = await page.locator('progress').getAttribute('value');
+  await page.mouse.move(10, 30);
+  await screenshot(page, 'agent');
+  await page.click('#speed [value="4"]');
+  await page.click('#pause');
+  await page.waitForFunction((start) => document.querySelector('progress').getAttribute('value') !== start, progress);
+  await page.click('#pause');
+  await page.keyboard.press('Escape');
+  await page.click('.pin[data-id="meeting"]');
+  assert.equal(await page.innerText('#heading'), 'Executive meeting room');
+  assert.equal(await page.locator('#detail .row').count(), 3);
+  await page.click('#close');
+  await page.focus('#agents');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#detail .row').count(), 17);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.innerText('#heading'), 'Agent profile');
+  await page.click('#back');
+  assert.equal(await page.innerText('#heading'), 'Agents');
+  await page.click('#activity');
+  assert.equal(await page.locator('#detail .row').count(), 40);
+  await page.click('#close');
+  // A stale timeline used to dereference selection.kind after closing and resuming.
+  await page.click('#pause');
+  await rendered(page, (await count(page)) + 2);
+  await page.click('#pause');
+  await page.mouse.click(662, 666);
+  assert.equal(await page.innerText('#heading'), 'Reception & common area');
+  await page.click('#close');
+  await page.click('#floor');
+  assert.equal(await page.locator('#rooms button').count(), 10);
+  await page.click('#rooms [data-id="ops"]');
+  assert.equal(await page.locator('#detail .row').count(), 2);
+  await page.click('#close');
+  console.log('Agent picking, progress, roster, department shortcuts, timeline and keyboard passed');
+  await page.click('#settings');
+  for (const [quality, width] of [
+    ['Medium', 1152],
+    ['High', 1440],
+    ['Low', 864],
+  ]) {
+    await page.selectOption('#quality', quality);
+    await page.waitForFunction((w) => document.querySelector('canvas').width === w, width);
+  }
+  const budget = await readStats(page);
+  assert.ok(
+    parseInt(budget['Triangles'].replaceAll(',', '')) + parseInt(budget['Cached office'].replaceAll(',', '')) < 300000
+  );
+  assert.ok(Number(budget['Draw calls']) < 100);
+  await page.selectOption('#resolution', '.5');
+  await page.waitForFunction(() => document.querySelector('canvas').width === 432);
+  await page.check('#reduced');
+  await page.uncheck('#showLabels');
+  assert.equal(await page.isVisible('#labels'), false);
+  await page.click('#close');
+  async function cameraPixels() {
+    // Match focus and pointer state so the floating controls compare identically.
+    await page.mouse.move(10, 30);
+    await canvas.focus();
+    await delay(220);
+    return canvas.screenshot();
+  }
+  const normal = await cameraPixels();
+  await page.focus('canvas');
+  await page.keyboard.press('q');
+  assert.ok(!normal.equals(await cameraPixels()), 'rotation should change the camera');
+  await page.click('#right');
+  await page.click('#plus');
+  assert.equal(await page.innerText('#zoom'), '120%');
+  assert.equal(await page.isVisible('#tips'), false);
+  await page.mouse.move(510, 500);
+  await page.mouse.wheel(0, 100);
+  await page.waitForFunction(() => document.querySelector('#zoom').textContent !== '120%');
+  const priorPan = await cameraPixels();
+  await page.mouse.move(510, 500);
+  await page.mouse.down();
+  await page.mouse.move(601, 542, { steps: 4 });
+  await page.mouse.up();
+  assert.ok(!priorPan.equals(await cameraPixels()), 'drag should change the camera');
+  await page.click('#reset');
+  assert.equal(await page.innerText('#zoom'), '100%');
+  assert.equal(await page.isVisible('#tips'), true);
+  const reset = await cameraPixels();
+  if (!normal.equals(reset)) {
+    fs.writeFileSync(path.join(output, 'normal.png'), normal);
+    fs.writeFileSync(path.join(output, 'reset.png'), reset);
+  }
+  assert.ok(normal.equals(reset), 'reset restores the original camera');
+  await page.setViewportSize({ width: 1200, height: 760 });
+  await page.waitForFunction(() => document.querySelector('canvas').width === 360);
+  console.log('Camera, scale, quality and resize passed');
+  await page.click('#pause');
+  await rendered(page, (await count(page)) + 1);
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await stable(page);
+  const current = await count(page);
+  await page.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await rendered(page, current);
+  await page.evaluate(() => {
+    window.lose = document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context');
+    window.lose.loseContext();
+  });
+  await page.waitForSelector('#directory');
+  assert.match(await page.innerText('#directory'), /context lost/i);
+  await page.evaluate(() => window.lose.restoreContext());
+  await page.waitForSelector('canvas[data-renderer=webgl]');
+  await rendered(page, await count(page));
+  const freed = await page.evaluate(() => {
+    window.freed = {};
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+    return window.freed;
+  });
+  for (const name of ['deleteBuffer', 'deleteTexture', 'deleteProgram', 'deleteFramebuffer'])
+    assert.ok(freed[name] > 0, name);
+  await stable(page);
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await page.waitForSelector('canvas[data-renderer=webgl]');
+  assert.equal(await page.locator('.pin').count(), 8);
+  console.log('Injected visibility, WebGL loss/restore and page-cache lifecycle passed', freed);
+  await page.close();
+}
+async function status() {
+  for (const mobile of [false, true]) {
+    const { page, files } = await open(mobile ? { width: 390, height: 844 } : desktop, { reducedMotion: 'reduce' });
+    if (!mobile)
+      await page.addInitScript(() => {
+        HTMLCanvasElement.prototype.getContext = () => null;
+      });
+    await page.goto(url);
+    await page.waitForSelector('#directory');
+    assert.equal(await page.locator('#directory .row').count(), 17);
+    assert.equal(await page.locator('#directory section').count(), 10);
+    assert.equal(await page.getByLabel('Resume simulation').count(), 1);
+    assert.equal(
+      files.some((p) => /three\.|view\.mjs/.test(p)),
+      false
+    );
+    assert.equal(await page.evaluate(() => document.body.scrollWidth > innerWidth), false);
+    if (mobile) await screenshot(page, 'compact');
+    await page.locator('#directory .row').first().click();
+    assert.equal(await page.innerText('#heading'), 'Agent profile');
+    await page.click('#close');
+    await page.click('#activity');
+    await page.click('#close');
+    await page.click('#pause');
+    await page.click('#speed [value="4"]');
+    await page.waitForFunction(() => document.querySelector('#time').textContent !== '09:15');
+    await page.close();
+  }
+  console.log('Reduced motion, WebGL unavailable and mobile directory passed');
+}
+try {
+  console.log('Chromium', browser.version());
+  if (process.argv.includes('--benchmark')) await benchmark();
+  else {
+    await status();
+    await walkThrough();
+  }
+  assert.deepEqual(failures, []);
+  console.log('No unexpected requests, sockets, page errors or console errors');
+} finally {
+  await browser.close();
+}

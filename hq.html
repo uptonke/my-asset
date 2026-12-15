@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>AOS Headquarters · Simulated research office</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="assets/hq/hq.css" />
+    <script type="module" src="assets/hq/main.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="38" height="40" viewBox="0 0 38 40" fill="none" aria-hidden="true">
+          <path d="M19 1 36 10 19 19 2 10Z" fill="#76a8ff" />
+          <path d="M2 12.5 18 21v17L2 29.5Z" fill="#346df3" />
+          <path d="M20 21 36 12.5v17L20 38Z" fill="#2047c9" />
+          <path d="M10 6 27 15v7" stroke="white" stroke-width="2.2" />
+        </svg>
+        <h1>AOS Headquarters</h1>
+        <span class="version">v0.1.0</span>
+      </div>
+      <nav aria-label="Office views">
+        <button id="office" data-icon="cube" aria-pressed="true">Office</button>
+        <button id="agents" data-icon="people">Agents <span id="count"></span></button>
+        <button id="activity" data-icon="activity">Activity</button>
+      </nav>
+      <div class="options">
+        <span
+          class="badge"
+          title="All people, tasks and events are simulated. No AI or financial services are connected."
+          >Simulated</span
+        >
+        <button id="settings" data-icon="gear" aria-label="Settings" title="Settings and diagnostics"></button>
+        <button id="full" data-icon="expand" aria-label="Fullscreen" title="Fullscreen"></button>
+      </div>
+    </header>
+    <main id="stage">
+      <canvas
+        id="office3d"
+        tabindex="0"
+        aria-label="3D office. Arrow keys to pan, Q and E to rotate, plus and minus to zoom, R to reset. Use Agents or Floor 01 for keyboard selection."
+      ></canvas>
+      <div id="labels"></div>
+      <div id="tooltip" hidden></div>
+      <div id="notice" role="status">Preparing the office…</div>
+      <section id="directory" hidden aria-label="Office status"></section>
+      <button class="float" id="floor" data-icon="layers" aria-expanded="false">
+        Floor 01 <span data-icon="down"></span>
+      </button>
+      <div id="rooms" class="float" hidden></div>
+      <button class="float" id="tags" data-icon="tag" aria-pressed="true">Labels</button>
+      <div class="float cluster" id="simulation">
+        <div id="clock">
+          <span data-icon="sun"></span>
+          <div><small id="day">Day 01</small><strong id="time">09:15</strong></div>
+        </div>
+        <i></i>
+        <button
+          id="pause"
+          class="primary"
+          aria-label="Pause simulation"
+          data-icon="pause"
+          title="Pause simulation"
+        ></button>
+        <div id="speed" role="group" aria-label="Simulation speed">
+          <button aria-pressed="true" value="1">1×</button>
+          <button aria-pressed="false" value="2">2×</button>
+          <button aria-pressed="false" value="4">4×</button>
+        </div>
+      </div>
+      <div id="tips">
+        <span data-icon="move">Drag to pan</span><span data-icon="mouse">Scroll to zoom</span
+        ><span data-icon="pointer">Click to inspect</span>
+      </div>
+      <div class="float cluster" id="camera">
+        <button data-icon="left" aria-label="Rotate left" title="Rotate left (Q)" id="left"></button>
+        <button data-icon="right" aria-label="Rotate right" title="Rotate right (E)" id="right"></button>
+        <i></i>
+        <button data-icon="minus" aria-label="Zoom out" title="Zoom out (−)" id="minus"></button>
+        <output id="zoom">100%</output>
+        <button data-icon="plus" aria-label="Zoom in" title="Zoom in (+)" id="plus"></button>
+        <i></i>
+        <button data-icon="reset" aria-label="Reset camera" title="Reset camera (R)" id="reset"></button>
+      </div>
+      <aside id="panel" class="float" aria-label="Office inspector" hidden>
+        <div class="panel-head">
+          <button id="back" aria-label="Back" data-icon="back"></button>
+          <h2 id="heading" tabindex="-1"></h2>
+          <button id="close" aria-label="Close panel" data-icon="close"></button>
+        </div>
+        <div id="detail"></div>
+        <div id="preferences" hidden>
+          <h3>Graphics</h3>
+          <label
+            >Quality<select id="quality">
+              <option>High</option>
+              <option>Medium</option>
+              <option>Low</option>
+            </select></label
+          >
+          <label
+            >Resolution scale<select id="resolution">
+              <option value="1">100%</option>
+              <option value=".85">85%</option>
+              <option value=".7">70%</option>
+              <option value=".5">50%</option>
+            </select></label
+          >
+          <label>Reduce motion<input type="checkbox" id="reduced" /></label>
+          <label>Show room labels<input type="checkbox" id="showLabels" checked /></label>
+          <h3>Performance</h3>
+          <dl id="stats"></dl>
+          <p id="instructions">
+            Use Q / E to rotate, arrow keys to pan, + / − to zoom and R to reset with the office focused.
+          </p>
+          <button id="retry" hidden data-icon="cube">Try 3D view</button>
+          <p>All people, tasks and events are fictional. No providers or accounts are connected.</p>
+        </div>
+      </aside>
+    </main>
+    <noscript>Enable JavaScript to explore the simulated office.</noscript>
+  </body>
+</html>
