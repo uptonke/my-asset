@@ -138,12 +138,53 @@ class StatAgentAosTests(unittest.TestCase):
         def call(claim,window=None):
             return stat_claim(claim,p,digest(p),obs,expected_as_of=ASOF,
                               expected_observations_sha256=digest(obs),window=window)
-        self.assertEqual(call("WINDOW_SENSITIVITY")["diagnostic"],"DIRECTION_CHANGES")
-        self.assertEqual(call("DISTRIBUTION","FULL")["distribution"]["median"],"2/1")
+        family=call("WINDOW_SENSITIVITY")
+        self.assertEqual(family["status"],"DESCRIPTIVE_CONTEXT")
+        self.assertEqual(family["diagnostic"],"DIRECTION_CHANGES")
+        for name,n in (("FULL",4),("early",2),("late",2)):
+            w=family["window_family"][name]
+            self.assertEqual((w["planned_pairs"],w["complete_pairs"]),(n,n))
+            self.assertEqual(w["coverage"]["A"]["observed"],n)
+        full=call("DISTRIBUTION","FULL")
+        self.assertEqual(full["distribution"]["median"],"2/1")
+        self.assertEqual((full["planned_pairs"],full["complete_pairs"]),(4,4))
+        self.assertEqual(full["unit"],"score_ticks")
         obs.pop()
         self.assertEqual(call("WINDOW_SENSITIVITY")["status"],"BLOCKED")
         self.assertEqual(call("DISTRIBUTION","FULL")["status"],"BLOCKED")
-        self.assertEqual(call("MISSINGNESS_BOUNDS","FULL")["bounds"],{"lower":"-1/1","upper":"4/1"})
+        bounds=call("MISSINGNESS_BOUNDS","FULL")
+        self.assertEqual(bounds["status"],"DESCRIPTIVE_CONTEXT")
+        self.assertEqual(bounds["bounds"],{"lower":"-1/1","upper":"4/1"})
+        self.assertEqual((bounds["planned_pairs"],bounds["complete_pairs"]),(4,3))
+        self.assertEqual(bounds["coverage"]["B"]["missing"],1)
+        self.assertFalse(bounds["statistical_inference"])
+
+    def test_window_count_contract_conflicts_fail_closed(self):
+        from unittest.mock import patch
+        from test_stat_sensitivity_v040 import fixture, ASOF, run
+        p,obs=fixture()
+        ref=run(p,obs)
+        # The projection must not invent counts or accept conflicting copies.
+        for change in ("missing","conflict","boolean","impossible"):
+            bad=copy.deepcopy(ref)
+            w=bad["windows"]["FULL"]
+            if change=="missing":
+                w.pop("complete_pairs",None)
+                w["coverage"].pop("complete_pairs",None)
+            if change=="conflict":
+                w["coverage"]["planned_pairs"]=4
+                w["planned_pairs"]=5
+            if change=="boolean":
+                w["coverage"]["complete_pairs"]=True
+                w["complete_pairs"]=True
+            if change=="impossible":
+                w["coverage"]["complete_pairs"]=5
+                w["complete_pairs"]=5
+            with self.subTest(change=change), patch("scripts.stat_agent_aos_v070.windows",return_value=bad):
+                out=stat_claim("DISTRIBUTION",p,digest(p),obs,expected_as_of=ASOF,
+                               expected_observations_sha256=digest(obs),window="FULL")
+                self.assertEqual(out["status"],"INCOMPATIBLE")
+                self.assertNotIn("distribution",out)
 
     def test_claim_rejects_unknown_without_evidence(self):
         for claim in ("CAUSAL","SIGNIFICANT","TRADE","MODEL_SUPERIOR",None):
