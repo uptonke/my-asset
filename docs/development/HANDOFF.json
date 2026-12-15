@@ -1092,10 +1092,33 @@
     },
     {
       "id": "STAT-050-AUDIT",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Scoped chart source audit, seven known signatures and six offline tests; no runtime remediation.",
+      "evidence": [
+        {
+          "target": "b2a78852db01a7e6a4204078321415c8c4ebd9d2",
+          "kind": "run",
+          "id": 49483052626
+        },
+        {
+          "target": "b2a78852db01a7e6a4204078321415c8c4ebd9d2",
+          "kind": "run",
+          "id": 49483052704
+        },
+        {
+          "target": "19eaf7d22d03222c3ee51b8eafb9fd528e0181d0",
+          "kind": "pr",
+          "id": 313
+        }
+      ],
+      "next": "PR 313 merged, applicable CI passed. Source audit findings addressed by V051 candidate; browser acceptance pending."
+    },
+    {
+      "id": "STAT-051",
+      "status": "PENDING",
+      "scope": "Chart display gaps, actual scatter coordinates, CML geometry, rolling coverage and undefined Sharpe; synthetic regression and canonical parity.",
       "evidence": [],
-      "next": "Review candidate CI and diff. Remediate chart geometry and missing-value rendering using canonical build and browser evidence before V060."
+      "next": "Eight isolated JS cases red then green. Required builder, Node, UI and PERF CI pending; verify chart rendering and upstream semantics before V060."
     }
   ],
   "known_issues": [

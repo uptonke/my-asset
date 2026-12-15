@@ -2778,6 +2778,8 @@ ${JSON.stringify(croCompact(candidates))}
                     // Preserve valid zero values, but do not turn null/blank into zero.
                     beta: betaValue,
                     stdDev: stdValue,
+                    chartBetaAvailable: statChartNumber(betaRaw)!==null,
+                    chartStdAvailable: statChartNumber(stdRaw)!==null && statChartNumber(stdRaw)>=0,
                     betaBenchmark: meta.beta_benchmark || meta.benchmark || '',
                     betaMethod: meta.beta_method || '',
                     liquidityScore,
@@ -7820,24 +7822,17 @@ if (smlCtx && !chartSML) {
             maintainAspectRatio: false,
             scales: {
                 x: {
-                    title: { display: true, text: 'Beta (β)' },
-                    min: 0,
-                    max: 2
+                    title: { display: true, text: 'Beta (β)' }
                 },
                 y: {
-                    title: { display: true, text: 'Annualized Return (%)' },
-                    min: -20,
-                    max: 60
+                    title: { display: true, text: 'Annualized Return (%)' }
                 }
             },
             plugins: {
                 tooltip: {
                     callbacks: {
                         label: (ctx) => {
-                            const rawY = ctx.raw?.rawY ?? ctx.raw?.y ?? 0;
-                            const capped = ctx.raw?.y ?? 0;
-                            const suffix = rawY !== capped ? ` (顯示封頂: ${capped.toFixed(2)}%)` : '';
-                            return `${ctx.raw.name}: (${ctx.raw.x.toFixed(2)}, 原始 ${rawY.toFixed(2)}%)${suffix}`;
+                            return `${ctx.raw.name}: β ${ctx.raw.x.toFixed(2)}, ${ctx.raw.y.toFixed(2)}%`;
                         }
                     }
                 }
@@ -7855,29 +7850,17 @@ if (cmlCtx && !chartCML) {
             maintainAspectRatio: false,
             scales: {
                 x: {
-    title: { display: true, text: 'StdDev (σ%)' },
-    min: 0,
-    max: 40
+    title: { display: true, text: 'StdDev (σ%)' }
 },
                 y: {
-                    title: { display: true, text: 'Annualized Return (%)' },
-                    min: -20,
-                    max: 60
+                    title: { display: true, text: 'Annualized Return (%)' }
                 }
             },
             plugins: {
                 tooltip: {
                     callbacks: {
                         label: (ctx) => {
-    const rawX = ctx.raw?.rawX ?? ctx.raw?.x ?? 0;
-    const rawY = ctx.raw?.rawY ?? ctx.raw?.y ?? 0;
-    const cappedX = ctx.raw?.x ?? 0;
-    const cappedY = ctx.raw?.y ?? 0;
-
-    const xSuffix = rawX !== cappedX ? ` (波動顯示封頂: ${cappedX.toFixed(2)}%)` : '';
-    const ySuffix = rawY !== cappedY ? ` (報酬顯示封頂: ${cappedY.toFixed(2)}%)` : '';
-
-    return `${ctx.raw.name}: 原始 (${rawX.toFixed(2)}%, ${rawY.toFixed(2)}%)${xSuffix}${ySuffix}`;
+    return `${ctx.raw.name}: σ ${ctx.raw.x.toFixed(2)}%, ${ctx.raw.y.toFixed(2)}%`;
 }
                     }
                 }
@@ -7890,17 +7873,30 @@ if (cmlCtx && !chartCML) {
             if(fireCtx && !chartFire) { chartFire = new Chart(fireCtx, { type: 'line', data: { labels: [], datasets: [] }, options: { responsive: true, maintainAspectRatio: false, scales: { x: { title: {display:true, text:'年份'} }, y: { title: {display:true, text:'總淨值 (TWD)'}, beginAtZero: true } }, plugins: { tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: NT$ ${new Intl.NumberFormat('zh-TW').format(ctx.raw)}` } }, legend: { labels: { color: '#e2e8f0' } } } } }); }
         }
 
+        function statChartNumber(value) {
+            if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim() ||
+                !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value.trim()))) return null;
+            const n = Number(value);
+            return Number.isFinite(n) ? n : null;
+        }
+        function statChartPoint(x,y,name,available=true,nonnegativeX=false) {
+            x=statChartNumber(x); y=statChartNumber(y);
+            return available && x!==null && y!==null && (!nonnegativeX || x>=0) ? {x,y,name} : null;
+        }
+        function statChartReference(kind,rf,rm,sm,points) {
+            rf=statChartNumber(rf); rm=statChartNumber(rm); sm=statChartNumber(sm);
+            if(rf===null || rm===null || (kind==='CML' && (sm===null || sm<=0))) return [];
+            const lo=kind==='SML'?Math.min(0,...points.map(p=>p.x)):0;
+            const hi=Math.max(kind==='SML'?2:2*sm,...points.map(p=>p.x));
+            const slope=kind==='SML'?rm-rf:(rm-rf)/sm;
+            const line=[{x:lo,y:rf+lo*slope,name:kind},{x:hi,y:rf+hi*slope,name:kind}];
+            return line.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))?line:[];
+        }
+        function statChartSubtitle(chart,text) {
+            chart.options.plugins ||= {};
+            chart.options.plugins.subtitle = {display:true,text:text.split(' · '),color:'#94a3b8',padding:{bottom:8},font:{size:11}};
+        }
         function updateCharts() {
-            function capPlotReturn(val) {
-    const n = parseFloat(val);
-    if (isNaN(n)) return 0;
-    return Math.max(-20, Math.min(n, 60));
-    }
-    function capPlotStdDev(val) {
-    const n = parseFloat(val);
-    if (isNaN(n)) return 0;
-    return Math.max(0, Math.min(n, 40));
-}
     if (chartUpdateFrame) cancelAnimationFrame(chartUpdateFrame);
     if (chartResizeTimer1) clearTimeout(chartResizeTimer1);
     if (chartResizeTimer2) clearTimeout(chartResizeTimer2);
@@ -7919,13 +7915,14 @@ if (cmlCtx && !chartCML) {
         if (chartHist) {
             const history = displayHistory.value || [];
             const sorted = [...history]
-                .filter((row) => Number.isFinite(navTrendParseDate(row?.date)) && Number.isFinite(Number(row?.assets)))
+                .filter((row) => Number.isFinite(navTrendParseDate(row?.date)))
                 .sort((a, b) => navTrendParseDate(a.date) - navTrendParseDate(b.date));
             chartHist.data.labels = sorted.map((h) => h.date);
 
             const navDataset = {
                 label: 'Raw NAV',
-                data: sorted.map((h) => Number(h.assets)),
+                data: sorted.map((h) => statChartNumber(h.assets)),
+                spanGaps: false,
                 borderColor: '#ffab40',
                 fill: true,
                 backgroundColor: 'rgba(255,171,64,0.08)',
@@ -7934,7 +7931,8 @@ if (cmlCtx && !chartCML) {
             };
             const costDataset = {
                 label: 'Cost',
-                data: sorted.map((h) => Number(h.cost)),
+                data: sorted.map((h) => statChartNumber(h.cost)),
+                spanGaps: false,
                 borderColor: '#bfbfbf',
                 borderDash: [5, 5],
                 tension: 0.1,
@@ -7953,7 +7951,8 @@ if (cmlCtx && !chartCML) {
             });
             const drawdownDataset = {
                 label: 'Dietz Drawdown',
-                data: sorted.map((h) => drawdownByTs.get(navTrendParseDate(h.date)) ?? null),
+                data: sorted.map((h) => statChartNumber(h.assets)===null ? null : (drawdownByTs.get(navTrendParseDate(h.date)) ?? null)),
+                spanGaps: false,
                 borderColor: '#73c8ff',
                 backgroundColor: 'rgba(115,200,255,0.08)',
                 borderDash: [4, 4],
@@ -7978,6 +7977,7 @@ if (cmlCtx && !chartCML) {
                     display: navOverlayMode.value !== 'drawdown',
                     position: 'left',
                     beginAtZero: false,
+                    title: { display: navOverlayMode.value !== 'drawdown', text: 'TWD' },
                     ticks: { callback: (value) => Number(value).toLocaleString('zh-TW') }
                 },
                 y1: {
@@ -7990,6 +7990,7 @@ if (cmlCtx && !chartCML) {
                     title: { display: navOverlayMode.value !== 'nav', text: 'Dietz Drawdown' }
                 }
             };
+            statChartSubtitle(chartHist, 'NAV 缺值 '+navDataset.data.filter(v=>v===null).length+' / '+sorted.length+' · 成本缺值 '+costDataset.data.filter(v=>v===null).length+' / '+sorted.length);
             chartHist.update();
         }
 
@@ -8075,13 +8076,13 @@ if (cmlCtx && !chartCML) {
                 if (y === startYear && history.filter(h => h.date.startsWith(startYear.toString())).length > 0) {
                     const yearHistory = history.filter(h => h.date.startsWith(startYear.toString()));
                     lastKnownAsset = yearHistory[yearHistory.length - 1].assets;
-                    return lastKnownAsset;
+                    return statChartNumber(lastKnownAsset);
                 }
                 if (y <= currentYear) {
                     const yearHistory = history.filter(h => h.date.startsWith(y.toString()));
                     if (yearHistory.length > 0) {
                         lastKnownAsset = yearHistory[yearHistory.length - 1].assets;
-                        return lastKnownAsset;
+                        return statChartNumber(lastKnownAsset);
                     }
                     return null;
                 }
@@ -8109,155 +8110,66 @@ chartFire.data.datasets = [
         borderColor: '#fbbf24',
         backgroundColor: 'rgba(251,191,36,0.15)',
         tension: 0.25,
-        spanGaps: true,
+        spanGaps: false,
         borderWidth: 3,
         pointRadius: 3,
         pointHoverRadius: 4,
         fill: false
     }
 ];
+statChartSubtitle(chartFire, '實際觀測年份 '+actualData.filter(v=>v!==null).length+' / '+labels.length+' · 缺值不連線');
 chartFire.update();
         }
 
         if (chartSML) {
-    const points = [];
-    for (const cat in groupedHoldings.value) {
-        groupedHoldings.value[cat].items.forEach(item => {
-            const rawY = parseFloat(item.annualizedReturnRate) || 0;
-            points.push({
-                x: parseFloat(item.beta) || 0,
-                y: capPlotReturn(rawY),
-                rawY,
-                name: item.ticker
-            });
-        });
-    }
-
-    const rf = parseFloat(riskParams.value.rf) || 0;
-    const rm = parseFloat(riskParams.value.rm) || 0;
-
-    const portfolioSmlPoint = {
-    x: parseFloat(portfolioStats.value.beta) || 0,
-    y: capPlotReturn(parseFloat(stats.value.annRet) || 0),
-    rawY: parseFloat(stats.value.annRet) || 0,
-    name: 'Portfolio'
-};
-
-chartSML.data.datasets = [
-    {
-        label: 'Assets',
-        data: points,
-        backgroundColor: '#60a5fa',
-        pointRadius: 4,
-        pointHoverRadius: 5
-    },
-    {
-        label: 'Portfolio',
-        data: [portfolioSmlPoint],
-        backgroundColor: '#f43f5e',
-        borderColor: '#ffffff',
-        borderWidth: 2,
-        pointRadius: 8,
-        pointHoverRadius: 10,
-        pointStyle: 'circle'
-    },
-    {
-        type: 'line',
-        label: 'SML',
-        data: [
-            { x: 0, y: rf },
-            { x: 2, y: rf + 2 * (rm - rf) }
-        ],
-        borderColor: '#fbbf24',
-        pointRadius: 0,
-        tension: 0
-    }
-];
-
-    chartSML.update();
-}
+            const items = Object.values(groupedHoldings.value).flatMap(group=>group.items);
+            const points = items.map(item=>statChartPoint(item.beta,item.annualizedReturnRate,item.ticker,item.chartBetaAvailable!==false,false)).filter(Boolean);
+            const portfolio = statChartPoint(portfolioStats.value.beta,stats.value.annRet,'Portfolio',true,false);
+            const reference = statChartReference('SML',riskParams.value.rf,riskParams.value.rm,riskParams.value.sm,[...points,...(portfolio?[portfolio]:[])]);
+            chartSML.data.datasets = [
+                {label:'Assets',data:points,backgroundColor:'#60a5fa',pointRadius:4,pointHoverRadius:5},
+                {label:'Portfolio',data:portfolio?[portfolio]:[],backgroundColor:'#f43f5e',borderColor:'#ffffff',borderWidth:2,pointRadius:8,pointHoverRadius:10,pointStyle:'circle'},
+                {type:'line',label:'SML',data:reference,borderColor:'#fbbf24',pointRadius:0,tension:0}
+            ];
+            statChartSubtitle(chartSML, '資產 '+points.length+' / '+items.length+' · 組合 '+(portfolio?'有值':'無值')+' · 參考線 '+(reference.length?'可用':'不可用'));
+            chartSML.update();
+        }
 
         if (chartCML) {
-    const points = [];
-    for (const cat in groupedHoldings.value) {
-        groupedHoldings.value[cat].items.forEach(item => {
-            const rawY = parseFloat(item.annualizedReturnRate) || 0;
-            points.push({
-    x: capPlotStdDev(parseFloat(item.stdDev) || 0),
-    rawX: parseFloat(item.stdDev) || 0,
-    y: capPlotReturn(rawY),
-    rawY,
-    name: item.ticker
-});
-        });
-    }
-
-    const rf = parseFloat(riskParams.value.rf) || 0;
-    const rm = parseFloat(riskParams.value.rm) || 0;
-    const sm = parseFloat(riskParams.value.sm) || 15;
-
-    const portfolioCmlPoint = {
-    x: capPlotStdDev(parseFloat(stats.value.annVol) || 0),
-    rawX: parseFloat(stats.value.annVol) || 0,
-    y: capPlotReturn(parseFloat(stats.value.annRet) || 0),
-    rawY: parseFloat(stats.value.annRet) || 0,
-    name: 'Portfolio'
-};
-
-chartCML.data.datasets = [
-    {
-        label: 'Assets',
-        data: points,
-        backgroundColor: '#a78bfa',
-        pointRadius: 4,
-        pointHoverRadius: 5
-    },
-    {
-        label: 'Portfolio',
-        data: [portfolioCmlPoint],
-        backgroundColor: '#f43f5e',
-        borderColor: '#ffffff',
-        borderWidth: 2,
-        pointRadius: 8,
-        pointHoverRadius: 10,
-        pointStyle: 'circle'
-    },
-    {
-        type: 'line',
-        label: 'CML',
-        data: [
-            { x: 0, y: rf },
-            { x: Math.min(sm * 2, 40), y: rf + 2 * (rm - rf) }
-        ],
-        borderColor: '#34d399',
-        pointRadius: 0,
-        tension: 0
-    }
-];
-
-    chartCML.update();
-}
+            const items = Object.values(groupedHoldings.value).flatMap(group=>group.items);
+            const points = items.map(item=>statChartPoint(item.stdDev,item.annualizedReturnRate,item.ticker,item.chartStdAvailable!==false,true)).filter(Boolean);
+            const portfolio = statChartPoint(stats.value.annVol,stats.value.annRet,'Portfolio',true,true);
+            const reference = statChartReference('CML',riskParams.value.rf,riskParams.value.rm,riskParams.value.sm,[...points,...(portfolio?[portfolio]:[])]);
+            chartCML.data.datasets = [
+                {label:'Assets',data:points,backgroundColor:'#a78bfa',pointRadius:4,pointHoverRadius:5},
+                {label:'Portfolio',data:portfolio?[portfolio]:[],backgroundColor:'#f43f5e',borderColor:'#ffffff',borderWidth:2,pointRadius:8,pointHoverRadius:10,pointStyle:'circle'},
+                {type:'line',label:'CML',data:reference,borderColor:'#34d399',pointRadius:0,tension:0}
+            ];
+            statChartSubtitle(chartCML, '資產 '+points.length+' / '+items.length+' · 組合 '+(portfolio?'有值':'無值')+' · 參考線 '+(reference.length?'可用':'不可用'));
+            chartCML.update();
+        }
 
         if (chartRolling) {
             const h = [...enrichedHistory.value].reverse();
             const rollingLabels = [];
             const sharpeSeries = [];
             const volSeries = [];
+            const sampleCounts = [];
 
             for (let i = 12; i < h.length; i++) {
-                const windowData = h.slice(i - 12, i + 1).map(item => item.dailyReturn).filter(v => v !== null);
-                if (windowData.length < 2) continue;
+                const windowData = h.slice(i - 12, i + 1).map(item => item.dailyReturn).filter(v => typeof v==='number' && Number.isFinite(v));
+                rollingLabels.push(h[i].date);
+                sampleCounts.push(windowData.length);
+                if (windowData.length < 2) { sharpeSeries.push(null); volSeries.push(null); continue; }
 
                 const avg = windowData.reduce((a, b) => a + b, 0) / windowData.length;
                 const std = Math.sqrt(windowData.reduce((a, b) => a + Math.pow(b - avg, 2), 0) / (windowData.length - 1));
                 const annVol = std * Math.sqrt(52);
                 const annRet = Math.pow(windowData.reduce((a, r) => a * (1 + r), 1), 52 / windowData.length) - 1;
-                const rf = (parseFloat(riskParams.value.rf) || 0) / 100;
-                const sharpe = annVol > 0 ? (annRet - rf) / annVol : 0;
-
-                rollingLabels.push(h[i].date);
-                sharpeSeries.push(parseFloat(sharpe.toFixed(2)));
-                volSeries.push(parseFloat((annVol * 100).toFixed(2)));
+                const rf = statChartNumber(riskParams.value.rf);
+                const sharpe = annVol > 0 && rf!==null ? (annRet - rf/100) / annVol : null;
+                sharpeSeries.push(Number.isFinite(sharpe)?Number(sharpe.toFixed(2)):null);
+                volSeries.push(Number.isFinite(annVol*100)?Number((annVol*100).toFixed(2)):null);
             }
 
             chartRolling.data.labels = rollingLabels;
@@ -8265,6 +8177,8 @@ chartCML.data.datasets = [
                 {
                     label: 'Rolling Sharpe',
                     data: sharpeSeries,
+                    sampleCounts,
+                    spanGaps: false,
                     borderColor: '#60a5fa',
                     backgroundColor: 'rgba(96,165,250,0.12)',
                     yAxisID: 'y',
@@ -8273,12 +8187,16 @@ chartCML.data.datasets = [
                 {
                     label: 'Rolling Volatility',
                     data: volSeries,
+                    sampleCounts,
+                    spanGaps: false,
                     borderColor: '#f59e0b',
                     backgroundColor: 'rgba(245,158,11,0.12)',
                     yAxisID: 'y1',
                     tension: 0.2
                 }
             ];
+            statChartSubtitle(chartRolling, '13 筆觀測窗 · 完整 '+sampleCounts.filter(n=>n===13).length+' / '+sampleCounts.length+' · 無定義 Sharpe 留空');
+            chartRolling.options.plugins.tooltip = {callbacks:{label:ctx=>ctx.dataset.label+': '+(ctx.raw??'—')+' · n='+ctx.dataset.sampleCounts[ctx.dataIndex]+'/13'}};
             chartRolling.update();
         }
 
