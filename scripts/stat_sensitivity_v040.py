@@ -10,6 +10,7 @@ VERSION = 'STAT_V040'
 MAX_PAIRS = 5000
 MAX_WINDOWS = 32
 MAX_ABS = 10**12
+METRICS = {'synthetic_score': 'higher', 'synthetic_loss_v1': 'lower'}
 PLAN_KEYS = 'version metric kind unit direction currency benchmark cost_basis horizon source cohort frozen_at start end as_of lower upper min_pairs windows pairs'
 ROW_KEYS = 'pair_id arm source status value outcome_at available_at plan_sha256'
 STATUSES = ('OBSERVED','FAILED','HELD','ABSTAINED','EXCLUDED')
@@ -100,6 +101,10 @@ def evaluate(plan, frozen_plan_sha256, observations, *, expected_as_of):
         need(type(frozen_plan_sha256) is str and actual==frozen_plan_sha256, 'PLAN_DIGEST')
         if plan['kind']!='bounded_arithmetic':
             return result('NOT_APPLICABLE','UNSUPPORTED_METRIC_KIND')
+        if plan['metric'] not in METRICS:
+            return result('NOT_APPLICABLE','UNREGISTERED_METRIC')
+        need(plan['unit']=='score_ticks' and plan['direction']==METRICS[plan['metric']], 'METRIC_SEMANTICS')
+        need(all(plan[k]=='NONE' for k in ('currency','benchmark','cost_basis')), 'METRIC_BASIS')
         need(type(observations) is list and len(observations)<=2*MAX_PAIRS, 'OBSERVATIONS')
         observed = {}
         for r in observations:

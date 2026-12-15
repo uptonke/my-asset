@@ -27,6 +27,40 @@ def need(condition):
     if not condition:
         raise Invalid("INVALID_CAPTURE_OR_CONTRACT")
 
+def guard_json(value):
+    """Bound JSON work before canonical serialization. Conservative encoded-size estimate."""
+    stack=[(value,0)]
+    nodes=0; budget=0
+    while stack:
+        v,depth=stack.pop()
+        nodes+=1
+        need(nodes<=300000 and depth<=24)
+        t=type(v)
+        if t is str:
+            need(len(v)<=65536)
+            budget+=12*len(v)+2  # upper bound on ASCII escaping, including surrogate pairs
+        elif t is dict:
+            need(len(v)<=20000 and nodes+len(stack)+2*len(v)<=300000)
+            budget+=2+2*len(v)
+            for k,x in v.items():
+                need(type(k) is str)
+                stack.append((k,depth+1)); stack.append((x,depth+1))
+        elif t is list:
+            need(len(v)<=20000 and nodes+len(stack)+len(v)<=300000)
+            budget+=2+len(v)
+            stack.extend((x,depth+1) for x in v)
+        elif t is int:
+            need(v.bit_length()<=256)
+            budget+=80
+        elif t is float:
+            need(math.isfinite(v))
+            budget+=32
+        else:
+            need(v is None or t is bool)
+            budget+=5
+        need(budget<=32*1024*1024)
+
+
 def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode()).hexdigest()
 
@@ -65,7 +99,7 @@ def result(complete,context,reason="PRODUCER_CONTEXT_ONLY"):
     return dict(status="DESCRIPTIVE_CONTEXT" if complete else "INSUFFICIENT_EVIDENCE",
                 reason=reason if complete else "INCOMPLETE_OR_UNAVAILABLE_PRODUCER_EVIDENCE",context=context)
 
-def perf(p,asof,expected):
+def perf(p,asof,expected,expected_initial_weights_sha256=None):
     wanted=family(expected)
     need(len(wanted)>=2)
     need(p["status"] in ("RESEARCH_ONLY","PARTIAL_RESEARCH_ONLY","UNAVAILABLE","INSUFFICIENT_SAMPLE"))
@@ -77,7 +111,10 @@ def perf(p,asof,expected):
     start,end=day(p["start"]),day(p["end"])
     need(integer(n,1) and end<=asof and (end-start).days==7*n)
     weights=p["initial_weights"]
-    need(type(weights) is dict and bool(weights) and all(type(k) is str and k and number(v) for k,v in weights.items()))
+    need(type(weights) is dict and bool(weights) and all(type(k) is str and k and number(v) and 0<=v<=1 for k,v in weights.items()))
+    need(math.isclose(math.fsum(weights.values()),1.,rel_tol=0,abs_tol=1e-7))
+    if expected_initial_weights_sha256 is not None:
+        need(sha(expected_initial_weights_sha256) and digest(weights)==expected_initial_weights_sha256)
     rows=p["comparison"]
     need(type(rows) is dict and set(rows)==wanted)
     complete=p["status"]=="RESEARCH_ONLY"
@@ -97,7 +134,8 @@ def perf(p,asof,expected):
             need(v["max_drawdown_pct"] is None or -100<=v["max_drawdown_pct"]<=0)
             complete=complete and valid
     return result(complete,dict(start=p["start"],end=p["end"],common_weeks=n,coverage=coverage,
-                  unit="PERCENT",comparison=deepcopy(rows),basis="PRODUCER_MATCHED_PREFIX_NOT_FULL_PERIOD"))
+                  unit="PERCENT",comparison=deepcopy(rows),basis="PRODUCER_MATCHED_PREFIX_NOT_FULL_PERIOD",
+                  initial_weights_sha256=digest(weights),initial_weights_binding="CALLER_DIGEST_MATCH" if expected_initial_weights_sha256 is not None else "NOT_INDEPENDENTLY_BOUND",currency="NOT_ATTESTED_BY_MATCHED_SUMMARY",cost_basis="NOT_ATTESTED_BY_MATCHED_SUMMARY",hold_coverage="UNKNOWN"))
 
 def mc(p,asof,expected):
     wanted=family(expected)
@@ -126,7 +164,11 @@ def mc(p,asof,expected):
             need(math.isclose(q["expected_tail_count"],n*(1-float(level)),rel_tol=1e-12,abs_tol=1e-9))
             # Positive simulated wealth bounds losses above by one; permit numerical roundoff only.
             need(q["var_loss"]<=1+1e-12 and q["es_loss"]<=1+1e-12)
-            # Empirical inverted-CDF VaR can differ at discrete boundaries; do not impose ES ordering.
+            # Inverted-CDF VaR and fractional upper-tail ES share the same ordered loss sample.
+            need(q['es_loss']>=q['var_loss']-1e-12*max(1,abs(q['var_loss']),abs(q['es_loss'])))
+        for field in ('var_loss','es_loss'):
+            seq=[tail[level][field] for level in ('0.95','0.975','0.99')]
+            need(all(b>=a-1e-12*max(1,abs(a),abs(b)) for a,b in zip(seq,seq[1:])))
         for key,ks in (("terminal_return_quantiles",("0.05","0.5","0.95")),("max_drawdown_quantiles",("0.5","0.95","0.99"))):
             q=v[key]
             need(fields(q,ks))
@@ -194,6 +236,19 @@ def econ(p,asof,available,protocol):
                    "freeze_sha256":spec["freeze_sha256"],"implementation_sha256":spec["implementation_sha256"],
                    "research_only":True,"inference_permission":False}
     need(digest(spec)==digest(expected_spec)==protocol)
+    trials=f["trial_definitions"]
+    need(type(trials) is list and len(trials)==15)
+    seen=set(); parameters={}
+    for trial in trials:
+        need(type(trial) is dict and set(trial)=={"trial_id","specification"})
+        ident=trial["specification"]
+        need(type(ident) is dict and set(ident)=={"protocol_sha256","model","horizon","parameter_sha256"})
+        model,h=ident["model"],ident["horizon"]
+        need(model in expected_spec["models"] and type(h) is int and h in (1,4,12))
+        need(ident["protocol_sha256"]==protocol and sha(ident["parameter_sha256"]) and trial["trial_id"]==digest(ident))
+        need((model,h) not in seen)
+        seen.add((model,h))
+        need(parameters.setdefault(model,ident["parameter_sha256"])==ident["parameter_sha256"])
     t=stamp(f["as_of"])
     taipei=timezone(timedelta(hours=8))
     registered=stamp(reg["registered_at"])
@@ -260,12 +315,13 @@ def econ(p,asof,available,protocol):
     return result(complete,dict(forward_available=True,admission=f["admission"],horizons=summaries,
                   independent_trial_count=None,historical_search_complete=False))
 
-def adapt(capture,*,expected_sha256,decision_at,max_age_days,expected_family=None,expected_protocol_sha256=None):
+def adapt(capture,*,expected_sha256,decision_at,max_age_days,expected_family=None,expected_protocol_sha256=None,expected_initial_weights_sha256=None):
     """Validate caller-bound captured JSON. Output remains private in-memory context."""
     try:
         need(type(capture) is dict and set(capture)=={"module","as_of","available_at","payload"})
         module=capture["module"]
         need(type(module) is str and module in ("PERF","MC","OPT","ECON"))
+        guard_json(capture)
         need(sha(expected_sha256) and digest(capture)==expected_sha256)
         asof,available,decision=day(capture["as_of"]),stamp(capture["available_at"]),stamp(decision_at)
         need(integer(max_age_days,1,366) and asof<=available.astimezone(timezone(timedelta(hours=8))).date() and available<=decision)
@@ -273,7 +329,7 @@ def adapt(capture,*,expected_sha256,decision_at,max_age_days,expected_family=Non
             return dict(BASE,module=module,status="INSUFFICIENT_EVIDENCE",reason="STALE_CAPTURE")
         p=capture["payload"]
         need(type(p) is dict)
-        if module=="PERF": out=perf(p,asof,expected_family)
+        if module=="PERF": out=perf(p,asof,expected_family,expected_initial_weights_sha256)
         elif module=="MC": out=mc(p,asof,expected_family)
         elif module=="OPT": out=opt(p,asof)
         else: out=econ(p,asof,available,expected_protocol_sha256)

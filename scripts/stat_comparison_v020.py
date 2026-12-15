@@ -9,6 +9,9 @@ import re
 VERSION = 'STAT_V020'
 MAX_SLOTS = 10000
 MAX_GROUPS = 32
+# Explicit versioned synthetic metric registry; no real financial metric is admitted.
+METRICS = {'synthetic_success_v1': ('higher', {'BLOCK','FAILED_AS_ZERO'}),
+           'synthetic_adverse_v1': ('lower', {'BLOCK'})}
 PLAN_KEYS = 'version metric kind unit direction currency benchmark cost_basis horizon source cohort grouping frozen_at start end as_of failure_policy excluded weights slots'
 OBS_KEYS = 'id source status value outcome_at available_at plan_sha256'
 
@@ -94,11 +97,17 @@ def evaluate(plan, frozen_plan_sha256, observations, *, expected_as_of):
         need(actual == frozen_plan_sha256, 'PLAN_DIGEST_MISMATCH')
         if plan['kind'] != 'binary_count':
             return result('NOT_APPLICABLE', 'UNSUPPORTED_METRIC_KIND')
+        if plan['metric'] not in METRICS:
+            return result('NOT_APPLICABLE', 'UNREGISTERED_METRIC')
+        direction, policies = METRICS[plan['metric']]
         need(plan['unit'] == 'fraction', 'UNIT')
+        need(plan['direction']==direction and plan['failure_policy'] in policies, 'METRIC_POLICY')
+        need(all(plan[k]=='NONE' for k in ('currency','benchmark','cost_basis')), 'METRIC_BASIS')
         need(type(observations) is list and len(observations) <= MAX_SLOTS, 'OBSERVATIONS')
         counts = {(a,g): [0,0] for a in ('A','B') for g in w}
         coverage = Counter(observed=0, failed=0, held=0, abstained=0, missing=0)
         seen = set()
+        observed_arms = Counter()
         for row in observations:
             need(exact(row, OBS_KEYS) and token(row['id']) and row['id'] in ids and row['id'] not in seen, 'OBSERVATION_ID')
             need(row['source'] == plan['source'] and row['plan_sha256'] == actual, 'OBSERVATION_BINDING')
@@ -108,6 +117,7 @@ def evaluate(plan, frozen_plan_sha256, observations, *, expected_as_of):
             need(type(status) is str and status in ('OBSERVED','FAILED','HELD','ABSTAINED'), 'OBSERVATION_STATUS')
             need((type(value) is int and value in (0,1)) if status == 'OBSERVED' else value is None, 'OBSERVATION_VALUE')
             seen.add(row['id']); coverage[status.lower()] += 1
+            if status=='OBSERVED': observed_arms[ids[row['id']][0]]+=1
             if status == 'OBSERVED' or (status == 'FAILED' and plan['failure_policy'] == 'FAILED_AS_ZERO'):
                 c = counts[ids[row['id']]]
                 c[0] += value if status == 'OBSERVED' else 0
@@ -116,6 +126,8 @@ def evaluate(plan, frozen_plan_sha256, observations, *, expected_as_of):
         cov = dict(coverage, planned=len(ids), excluded=dict(plan['excluded']), scored=sum(c[1] for c in counts.values()))
         if cov['scored'] != len(ids) or any(plan['excluded'].values()):
             return result('INSUFFICIENT_EVIDENCE', 'INCOMPLETE_COHORT', coverage=cov)
+        if not all(observed_arms[a]>0 for a in ('A','B')):
+            return result('INSUFFICIENT_EVIDENCE', 'NO_OBSERVED_ARM_SUPPORT', coverage=cov)
         if any(c[1] == 0 for c in counts.values()):
             return result('INSUFFICIENT_EVIDENCE', 'NO_COMMON_GROUP_SUPPORT', coverage=cov)
         groups, pooled, standard = {}, {}, {}

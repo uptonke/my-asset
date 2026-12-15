@@ -55,6 +55,11 @@ class ChartAuditTests(unittest.TestCase):
         modified = FIXTURE.replace('if (chartHist) {', 'if (chartHist) {\nif (chartHist) {')
         self.assertEqual(rows(modified)['NAV_NULL_COERCION']['status'], 'UNREVIEWED')
 
+    def test_l01_helper_substring_not_coercion(self):
+        modified=FIXTURE.replace('Number(h.cost)','statChartNumber(h.cost)')
+        self.assertEqual(rows(modified)['COST_NULL_COERCION']['status'],'PATTERN_NOT_FOUND_REVIEW_REQUIRED')
+        self.assertEqual(rows(FIXTURE)['COST_NULL_COERCION']['status'],'PATTERN_DETECTED')
+
     def test_invalid_type(self):
         with self.assertRaises(TypeError):
             audit(None)

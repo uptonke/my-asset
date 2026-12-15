@@ -13,7 +13,6 @@ from typing import Any, Dict, List
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT_DIR = ROOT / "data" / "repo_architecture"
-OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def utc_now() -> str:
@@ -73,6 +72,7 @@ def node_check(path: Path) -> Dict[str, Any]:
 
 
 def write_status(status: Dict[str, Any]) -> None:
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
     (OUT_DIR / "frontend_build_status_latest.json").write_text(json.dumps(status, ensure_ascii=False, indent=2), encoding="utf-8")
     lines = [
         "# v4.2 Frontend Build Pipeline",
@@ -98,6 +98,7 @@ def write_status(status: Dict[str, Any]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="v4.2 frontend bundle build/check pipeline")
     parser.add_argument("--check", action="store_true", help="Validate that runtime bundle matches canonical source without writing.")
+    parser.add_argument("--write-status", action="store_true", help="Explicitly write status reports even in check mode.")
     parser.add_argument("--skip-node-check", action="store_true", help="Skip node --check syntax validation.")
     args = parser.parse_args()
 
@@ -168,9 +169,10 @@ def main() -> None:
             "Legacy fragments are not authoritative in v4.1/v4.2 unless explicitly selected later.",
         ],
     }
-    write_status(status)
-    print("Wrote data/repo_architecture/frontend_build_status_latest.json")
-    print("Wrote data/repo_architecture/frontend_build_status_summary.md")
+    if not args.check or args.write_status:
+        write_status(status)
+        print("Wrote data/repo_architecture/frontend_build_status_latest.json")
+        print("Wrote data/repo_architecture/frontend_build_status_summary.md")
     print(f"Status: {status_value}")
     print(f"Runtime matches source: {status['runtime_matches_source']}")
 

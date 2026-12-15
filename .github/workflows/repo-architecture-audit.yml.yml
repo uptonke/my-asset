@@ -47,7 +47,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python scripts/build_frontend_bundle.py --check
+          python scripts/build_frontend_bundle.py --check --write-status
           node --check assets/js/app.bundle.js
           node --check assets/js/quant-main-display.js
           node --check assets/js/terminal-ui-polish.js

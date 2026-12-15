@@ -102,6 +102,9 @@ jobs:
       - name: STAT adversarial statistics (offline)
         run: python -m unittest discover -s tests -p test_stat_adversarial_v080.py
 
+      - name: STAT independent audit remediation (offline)
+        run: python -m unittest discover -s tests -p test_stat_audit_remediation_v091.py
+
       - name: AOS provider contract (offline)
         run: python -m unittest discover -s tests -p test_aos_provider_contract.py
 

@@ -105,7 +105,7 @@ class StatComparisonTests(unittest.TestCase):
 
     def test_lower_direction_and_zero_weight(self):
         p,o=fixture(((1,2),(0,2),(2,2),(1,2)))
-        p['direction']='lower'; p['weights']={'up':[0,1],'down':[1,1]}
+        p['metric']='synthetic_adverse_v1'; p['direction']='lower'; p['weights']={'up':[0,1],'down':[1,1]}
         x=run(*bind(p,o)); self.assertEqual(x['preferred_raw_arm'],'A'); self.assertEqual(x['preferred_standardized_arm'],'A')
 
 
