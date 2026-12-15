@@ -81,6 +81,11 @@ jobs:
       - name: STAT paired window sensitivity and descriptive claims (offline)
         run: python -m unittest discover -s tests -p test_stat_sensitivity_v040.py
 
+      - name: STAT scoped chart integrity source audit (offline)
+        run: |
+          python -m unittest discover -s tests -p test_stat_chart_audit_v050.py
+          python scripts/stat_chart_audit_v050.py
+
       - name: AOS provider contract (offline)
         run: python -m unittest discover -s tests -p test_aos_provider_contract.py
 
