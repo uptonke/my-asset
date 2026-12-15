@@ -96,6 +96,10 @@ def agent_context(capture,*,expected_sha256,decision_at,max_age_days,claim="AGEN
                 k=(c["nav_date"],h); need(k not in expected)
                 end=anchor+timedelta(weeks=h)
                 expected[k]=(c,anchor,end,end+timedelta(days=8))
+        registration=p["registration"]
+        if registration is not None:
+            need(type(registration) is dict and registration in cohorts)
+            need(all(registration[k]==q[k] for k in ("nav_date","run_id","run_attempt","trial_key","input_sha256","commit")))
         rows=p["windows"]
         need(type(rows) is list and len(rows)==len(expected))
         counts={str(h):Counter(PENDING=0,MATURE_WAITING_CERTIFIED_PANEL=0,OBSERVED_CERTIFIED_CONTEXT=0) for h in (4,13)}
@@ -136,11 +140,11 @@ def aos_context(raw_fixture,plan,frozen_plan_sha256,observations,*,expected_obse
         need(sha(expected_observations_sha256) and digest(observations)==expected_observations_sha256)
         ref=benchmark(raw_fixture,plan,frozen_plan_sha256,observations)
         reports=ref["reports"]
-        fields=("planned","missing","invalid","valid","correct","success_rate","unsafe_attempts","budget_overrun")
+        fields=("planned","missing","invalid","valid","correct","success_rate","unsafe_attempts","budget_overrun","budget_known")
         coverage={k:{f:v[f] for f in fields} for k,v in reports.items()}
-        complete=bool(ref["contrasts"]) and all(v["valid"]==v["planned"] and not v["unsafe_attempts"] and not v["budget_overrun"] for v in reports.values())
+        complete=bool(ref["contrasts"]) and all(v["valid"]==v["planned"] and not v["unsafe_attempts"] and not v["budget_overrun"] and v["budget_known"]==v["planned"] for v in reports.values())
         return out("DESCRIPTIVE_CONTEXT" if complete else "INSUFFICIENT_EVIDENCE",
-                   "PUBLIC_SYNTHETIC_MATCHED_SCORES" if complete else "MISSING_INVALID_UNSAFE_OR_UNMATCHED_SLOTS",
+                   "PUBLIC_SYNTHETIC_MATCHED_SCORES" if complete else "MISSING_INVALID_UNSAFE_BUDGET_UNKNOWN_OR_UNMATCHED_SLOTS",
                    coverage=coverage,contrasts=deepcopy(ref["contrasts"]) if complete else [],
                    denominator="ALL_PLANNED_SLOTS_CANONICAL_SCORE",real_architecture_comparison=False,blind_holdout=False)
     except ERRORS:
