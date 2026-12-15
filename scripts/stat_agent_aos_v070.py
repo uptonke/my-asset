@@ -176,6 +176,7 @@ def aos_context(raw_fixture,plan,frozen_plan_sha256,observations,*,expected_obse
     if claim!="SYNTHETIC_MATCHED_CONTEXT":
         return out("BLOCKED","UNSUPPORTED_CLAIM")
     try:
+        guard_json(observations)
         need(sha(expected_observations_sha256) and digest(observations)==expected_observations_sha256)
         guard_json(plan)
         need(type(raw_fixture) is bytes and len(raw_fixture)<=1024*1024)
@@ -204,6 +205,7 @@ def stat_claim(claim,plan,frozen_plan_sha256,observations,*,expected_as_of,expec
     if claim not in ("AGGREGATION_DIRECTION","WINDOW_SENSITIVITY","DISTRIBUTION","MISSINGNESS_BOUNDS"):
         return out("BLOCKED","UNSUPPORTED_CLAIM")
     try:
+        guard_json(observations)
         need(sha(expected_observations_sha256) and digest(observations)==expected_observations_sha256)
         guard_json(plan)
         metadata={k:plan[k] for k in ("metric","unit","direction","horizon","start","end","as_of","currency","benchmark","cost_basis")}
