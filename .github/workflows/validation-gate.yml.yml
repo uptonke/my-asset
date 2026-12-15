@@ -78,6 +78,9 @@ jobs:
       - name: STAT binary comparison and aggregation reversal (offline)
         run: python -m unittest discover -s tests -p test_stat_comparison_v020.py
 
+      - name: STAT paired window sensitivity and descriptive claims (offline)
+        run: python -m unittest discover -s tests -p test_stat_sensitivity_v040.py
+
       - name: AOS provider contract (offline)
         run: python -m unittest discover -s tests -p test_aos_provider_contract.py
 

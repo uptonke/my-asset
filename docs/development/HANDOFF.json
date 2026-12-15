@@ -1046,10 +1046,33 @@
     },
     {
       "id": "STAT-010-020",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Offline binary comparison, exact strict reversal and synthetic negative tests; no runtime adapter.",
+      "evidence": [
+        {
+          "target": "491c80438ab991fbd3b82a80802f61962a64bb7f",
+          "kind": "run",
+          "id": 49481467025
+        },
+        {
+          "target": "491c80438ab991fbd3b82a80802f61962a64bb7f",
+          "kind": "run",
+          "id": 49481467153
+        },
+        {
+          "target": "2be8bbc6d7035fc871a3877d9d0946419e303ad4",
+          "kind": "pr",
+          "id": 311
+        }
+      ],
+      "next": "PR 311 merged; applicable CI passed. Source authentication and live integration remain out of scope."
+    },
+    {
+      "id": "STAT-030-040",
+      "status": "PENDING",
+      "scope": "Offline paired window coverage, descriptive distributions, finite-range missingness bounds and enumerated claim guard.",
       "evidence": [],
-      "next": "Local 8 tests and mutation witness verified; review exact candidate CI and diff before merge. Source authentication and matched cohort inference remain out of scope."
+      "next": "17 local STAT methods and missing-bound mutation witness passed; exact candidate CI and independent review pending. Next audit chart consumers for V050."
     }
   ],
   "known_issues": [
