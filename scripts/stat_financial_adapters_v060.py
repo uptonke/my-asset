@@ -76,6 +76,8 @@ def perf(p,asof,expected):
     n=p["evaluation_weeks"]
     start,end=day(p["start"]),day(p["end"])
     need(integer(n,1) and end<=asof and (end-start).days==7*n)
+    weights=p["initial_weights"]
+    need(type(weights) is dict and bool(weights) and all(type(k) is str and k and number(v) for k,v in weights.items()))
     rows=p["comparison"]
     need(type(rows) is dict and set(rows)==wanted)
     complete=p["status"]=="RESEARCH_ONLY"
