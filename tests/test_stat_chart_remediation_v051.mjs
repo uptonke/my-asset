@@ -56,7 +56,7 @@ function producerReturns(source,history,flows){
     return new Function('history','flows',`
         const transactions={value:flows},filteredHistory={value:history};
         const computed=f=>({value:f()});
-        `+source.slice(a,b+'        });'.length)+'\\nreturn enrichedHistory.value;')(history,flows);
+        `+source.slice(a,b+'        });'.length)+'\nreturn enrichedHistory.value;')(history,flows);
 }
 
 const cases = [
@@ -105,7 +105,7 @@ const cases = [
     ['V093 M06 snapshot, manual clear, reload and distinct input bindings',()=>{
         const a=source.indexOf('function statChartNumber(');
         const b=source.indexOf('function statChartDate(',a);
-        const make=new Function(source.slice(a,b)+'\\nreturn {snapshot:statChartMarketSnapshot,edit:statChartEditMarket};')();
+        const make=new Function(source.slice(a,b)+'\nreturn {snapshot:statChartMarketSnapshot,edit:statChartEditMarket};')();
         const base=make.snapshot({market_rf:0,market_rm:0,market_sm:0});
         assert.deepEqual([base.rf,base.rm,base.sm],[0,0,0]);
         assert.deepEqual(base.sources,{rf:'macro snapshot',rm:'macro snapshot',sm:'macro snapshot'});
