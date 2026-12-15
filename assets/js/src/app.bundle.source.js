@@ -7894,7 +7894,7 @@ if (cmlCtx && !chartCML) {
         }
         function statChartSubtitle(chart,text) {
             chart.options.plugins ||= {};
-            chart.options.plugins.subtitle = {display:true,text,color:'#94a3b8',padding:{bottom:8},font:{size:11}};
+            chart.options.plugins.subtitle = {display:true,text:text.split(' · '),color:'#94a3b8',padding:{bottom:8},font:{size:11}};
         }
         function updateCharts() {
     if (chartUpdateFrame) cancelAnimationFrame(chartUpdateFrame);
