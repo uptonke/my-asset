@@ -1166,10 +1166,33 @@
     },
     {
       "id": "STAT-070",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Offline AGENT and AOS evidence sidecar, canonical benchmark reuse, typed STAT claim and V060 context projection.",
+      "evidence": [
+        {
+          "target": "a777e77eb86deff633b64c3a2a0c8b34e1f570bd",
+          "kind": "run",
+          "id": 49487372245
+        },
+        {
+          "target": "a777e77eb86deff633b64c3a2a0c8b34e1f570bd",
+          "kind": "run",
+          "id": 49487372357
+        },
+        {
+          "target": "e37282a787496eb054eec2386ab0210f4e8b9ff8",
+          "kind": "pr",
+          "id": 316
+        }
+      ],
+      "next": "PR 316 merged; both workflows and STAT evidence governance step passed. No operational caller or private acceptance."
+    },
+    {
+      "id": "STAT-080",
+      "status": "PENDING",
+      "scope": "Adversarial statistical tests, V060 domain/time guards and four canonical producer report boundary fixtures.",
       "evidence": [],
-      "next": "Twelve synthetic tests added; exact CI, independent review and real integration pending. V080 to cover adversarial cases and producer-generated V060 fixtures."
+      "next": "Local V020/V040 17 original tests and 66 adversarial subcases passed. Full candidate CI and independent review pending; OPT replay injected, private acceptance pending."
     }
   ],
   "known_issues": [

@@ -6,6 +6,11 @@ DATE = "2027-01-01"
 AVAILABLE = "2027-01-02T00:00:00Z"
 DECISION = "2027-01-03T00:00:00Z"
 SHA = "a"*64
+ECON_SPEC = {"protocol":"ECON_PANEL_FORWARD_48_V1","start":"2026-12-19","signal_weeks":48,"followup_weeks":12,
+             "models":["ZERO","TRAIN_MEAN","POOLED_OLS","ENTITY_FE","FAMA_MACBETH"],"horizons":[1,4,12],
+             "baseline":"TRAIN_MEAN","loss":"MSE","min_assets":10,"missing_policy":"NO_BACKFILL_NO_FAVORABLE_SUBSET",
+             "freeze_sha256":SHA,"implementation_sha256":"b"*64,"research_only":True,"inference_permission":False}
+ECON_SHA = digest(ECON_SPEC)
 
 def capture(module, payload):
     return dict(module=module, as_of=DATE, available_at=AVAILABLE, payload=payload)
@@ -52,7 +57,7 @@ def econ():
     archive=[dict(origin=(first+timedelta(weeks=i)).isoformat(),phase="SIGNAL" if i<48 else "FOLLOWUP",status="MISSING_FINAL" if i<2 else "PENDING",source_payload_sha256=None,recorded_at=None) for i in range(60)]
     return capture("ECON",dict(version="ECON_1.7.13.1-1.7.13.7",status="READINESS_DIAGNOSTIC",
         inference_permission=False,formal_confirmation=False,forward=dict(
-        registration={"protocol_sha256":SHA},as_of="2027-01-01T12:00:00Z",horizons=horizons,weeks=archive,scheduled_archive_weeks=60,admission="BLOCKED_MISSING_MATURE_EVIDENCE",
+        registration={"protocol_sha256":ECON_SHA,"spec":copy.deepcopy(ECON_SPEC),"registered_at":"2026-12-13T12:00:00Z"},as_of="2027-01-01T12:00:00Z",horizons=horizons,weeks=archive,scheduled_archive_weeks=60,admission="BLOCKED_MISSING_MATURE_EVIDENCE",
         complete_loss_family=False,full_followup_elapsed=False,inference_permission=False)))
 
 class AdapterTests(unittest.TestCase):
@@ -103,19 +108,19 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(run(c)["status"],"INCOMPATIBLE")
 
     def test_econ_pending_and_counts(self):
-        c=econ();out=run(c,expected_protocol_sha256=SHA)
+        c=econ();out=run(c,expected_protocol_sha256=ECON_SHA)
         self.assertEqual(out["status"],"INSUFFICIENT_EVIDENCE")
         self.assertEqual(out["context"]["horizons"][0]["counts"],{"PENDING":46,"MISSING_SIGNAL_FINAL":2})
         self.assertNotIn("origins",out["context"]["horizons"][0])
         c["payload"]["forward"]["horizons"][0]["counts"]={"PENDING":47}
-        self.assertEqual(run(c,expected_protocol_sha256=SHA)["status"],"INCOMPATIBLE")
+        self.assertEqual(run(c,expected_protocol_sha256=ECON_SHA)["status"],"INCOMPATIBLE")
 
     def test_econ_archive_and_protocol(self):
         c=econ(); self.assertEqual(run(c,expected_protocol_sha256="b"*64)["status"],"INCOMPATIBLE")
         c["payload"]["forward"]["weeks"][0]["status"]="PENDING"
-        self.assertEqual(run(c,expected_protocol_sha256=SHA)["status"],"INCOMPATIBLE")
+        self.assertEqual(run(c,expected_protocol_sha256=ECON_SHA)["status"],"INCOMPATIBLE")
         c=econ(); c["payload"]["forward"]["weeks"].pop()
-        self.assertEqual(run(c,expected_protocol_sha256=SHA)["status"],"INCOMPATIBLE")
+        self.assertEqual(run(c,expected_protocol_sha256=ECON_SHA)["status"],"INCOMPATIBLE")
 
     def test_binding_and_staleness(self):
         c=mc()
