@@ -132,7 +132,7 @@ class StatSensitivityTests(unittest.TestCase):
     def test_zero_and_lower_direction(self):
         p,rows=fixture()
         for r in rows: r['value']=0
-        p['direction']='lower'
+        p['metric']='synthetic_loss_v1'; p['direction']='lower'
         out=run(*bind(p,rows))
         self.assertEqual(out['window_sensitivity'],'NO_DIRECTION_CHANGE')
         self.assertEqual(out['windows']['FULL']['preferred_mean_arm'],'TIE')
