@@ -8,6 +8,7 @@ from uuid import UUID
 
 from .stat_financial_adapters_v060 import adapt, digest, day, stamp, integer, number, need, sha, guard_json
 from .agent_evidence_decision_quality_v198 import sha as quality_sha, valid_rows, STAT_IDS, is_id, build as build_quality
+from .agent_evidence_prospective_v199 import observe as observe_prospective
 from .stat_comparison_v020 import evaluate as aggregation
 from .stat_sensitivity_v040 import evaluate as windows
 from aos.financial_benchmark import evaluate as benchmark
@@ -18,7 +19,7 @@ BASE=dict(version="STAT_V070",research_only=True,source_authenticated=False,
           promotion_authorized=False,execution_permission=False,ledger_write_permission=False,
           provider_call_authorized=False,pit_permission=False,release_authorized=False)
 TAIPEI=timezone(timedelta(hours=8))
-ERRORS=(ContractError,ValueError,TypeError,KeyError,OverflowError,AttributeError,RecursionError)
+ERRORS=(ContractError,ValueError,TypeError,KeyError,OverflowError,AttributeError,RecursionError,IndexError)
 
 def out(status,reason,**extra):
     return dict(BASE,status=status,reason=reason,**extra)
@@ -156,7 +157,8 @@ def agent_context(capture,*,expected_sha256,decision_at,max_age_days,claim="AGEN
             status=w["status"]; need(status in counts[str(h)])
             if status=="OBSERVED_CERTIFIED_CONTEXT":
                 observed=stamp(w["observed_at"])
-                need(review<=observed.astimezone(TAIPEI).date() and observed<=asof and e<=day(w["observed_nav_date"])<=nav)
+                observed_day=observed.astimezone(TAIPEI).date()
+                need(review<=observed_day and observed<=asof and e<=day(w["observed_nav_date"])<=min(nav,observed_day))
                 need(number(w["actual_linked_dietz_pct"]))
                 weekly=w["weekly_returns"]
                 need(type(weekly) is list and len(weekly)==h and all(number(v) and v>-1 for v in weekly))
@@ -165,14 +167,20 @@ def agent_context(capture,*,expected_sha256,decision_at,max_age_days,claim="AGEN
                 if k in new_by:
                     z=new_by[k]
                     need(set(z)==set(w)-{"focus_stability","focus_stability_basis"} and all(w[x]==v for x,v in z.items()))
-                    panel=detail["health"]["nav_research_lanes"]["rows"]
-                    latest={x[0]:x[1] for x in panel}
-                    need(all(latest.get((a+timedelta(weeks=i+1)).isoformat())==v for i,v in enumerate(weekly)))
+                    canonical=observe_prospective(c,h,detail,p["as_of"])
+                    need(canonical["status"]=="OBSERVED_CERTIFIED_CONTEXT")
+                    need(all(z[key]==value for key,value in canonical.items() if key!="actual_linked_dietz_pct"))
+                    need(abs(z["actual_linked_dietz_pct"]-canonical["actual_linked_dietz_pct"])<=1e-7)
                 else:
                     need(observed<asof)
             else:
                 need(k not in new_by and w["actual_linked_dietz_pct"] is None)
                 need((today<review)==(status=="PENDING"))
+                need(not any(key in w for key in ("observed_at","observed_nav_date","weekly_returns")))
+                # A current unsealed window must agree with the canonical panel
+                # evaluator; a valid historical seal is never recomputed here.
+                canonical=observe_prospective(c,h,detail,p["as_of"])
+                need(canonical["status"]==status)
             counts[str(h)][status]+=1
         return out("DESCRIPTIVE_CONTEXT","STRUCTURED_SELECTION_AND_ACTUAL_CONTEXT_ONLY",
                    quality=dict(engine_count=len(by),blocked_selection_counts={k:len(v["statistical_blocked_ids"]) for k,v in by.items()},
@@ -208,7 +216,7 @@ def financial_context(capture,**binding):
     """Expose only validated V060 status; not a new calculation or metric tool."""
     try:
         ref=adapt(capture,**binding)
-        return out(ref["status"],ref["reason"],module=ref.get("module"))
+        return out(ref["status"],ref["reason"],module=ref.get("module"),cross_basis_comparison_permission=False)
     except ERRORS:
         return out("INCOMPATIBLE","INVALID_EVIDENCE_CONTRACT")
 
