@@ -1212,10 +1212,23 @@
     },
     {
       "id": "STAT-090",
-      "status": "PENDING",
+      "status": "BLOCKED",
       "scope": "Independent review assignment for STAT PRs 310–317, pinned merged target, required tests and separate release boundaries.",
+      "evidence": [
+        {
+          "target": "fe908f55cc35efd960fe4db3550e5dfa2441711f",
+          "kind": "pr",
+          "id": 318
+        }
+      ],
+      "next": "Independent report received for 10d9c71; 7 HIGH, 6 MEDIUM, 3 LOW, offline release NO_GO. Remediation candidate V091; independent recheck required."
+    },
+    {
+      "id": "STAT-091",
+      "status": "PENDING",
+      "scope": "Independent audit remediation across 16 findings: metric, evidence, financial adapters, chart diagnostics and developer checks.",
       "evidence": [],
-      "next": "Obtain actual independent report, reconcile findings and verify exact remediation target before offline release. No production authority."
+      "next": "Chart stub cases 12/12 passed in isolated JS; Python, actual builder, UI CI and independent recheck pending. No live authorization; release NO_GO."
     }
   ],
   "known_issues": [
