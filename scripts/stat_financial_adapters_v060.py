@@ -27,6 +27,40 @@ def need(condition):
     if not condition:
         raise Invalid("INVALID_CAPTURE_OR_CONTRACT")
 
+def guard_json(value):
+    """Bound JSON work before canonical serialization. Conservative encoded-size estimate."""
+    stack=[(value,0)]
+    nodes=0; budget=0
+    while stack:
+        v,depth=stack.pop()
+        nodes+=1
+        need(nodes<=300000 and depth<=24)
+        t=type(v)
+        if t is str:
+            need(len(v)<=65536)
+            budget+=12*len(v)+2  # upper bound on ASCII escaping, including surrogate pairs
+        elif t is dict:
+            need(len(v)<=20000 and nodes+len(stack)+2*len(v)<=300000)
+            budget+=2+2*len(v)
+            for k,x in v.items():
+                need(type(k) is str)
+                stack.append((k,depth+1)); stack.append((x,depth+1))
+        elif t is list:
+            need(len(v)<=20000 and nodes+len(stack)+len(v)<=300000)
+            budget+=2+len(v)
+            stack.extend((x,depth+1) for x in v)
+        elif t is int:
+            need(v.bit_length()<=256)
+            budget+=80
+        elif t is float:
+            need(math.isfinite(v))
+            budget+=32
+        else:
+            need(v is None or t is bool)
+            budget+=5
+        need(budget<=32*1024*1024)
+
+
 def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode()).hexdigest()
 
@@ -285,6 +319,7 @@ def adapt(capture,*,expected_sha256,decision_at,max_age_days,expected_family=Non
         need(type(capture) is dict and set(capture)=={"module","as_of","available_at","payload"})
         module=capture["module"]
         need(type(module) is str and module in ("PERF","MC","OPT","ECON"))
+        guard_json(capture)
         need(sha(expected_sha256) and digest(capture)==expected_sha256)
         asof,available,decision=day(capture["as_of"]),stamp(capture["available_at"]),stamp(decision_at)
         need(integer(max_age_days,1,366) and asof<=available.astimezone(timezone(timedelta(hours=8))).date() and available<=decision)
