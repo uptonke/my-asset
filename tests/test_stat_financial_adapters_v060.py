@@ -21,7 +21,7 @@ def perf():
                      evaluation_weeks=2, planned_weeks=2, excluded_after_common_weeks=0,
                      stop_reason=None) for k in ("a","b")}
     return capture("PERF",dict(status="RESEARCH_ONLY",start="2026-12-18",end=DATE,
-                 evaluation_weeks=2,branches=branches,
+                 evaluation_weeks=2,branches=branches,initial_weights={"synthetic":1.0},
                  comparison={k:{m:dict(row) for m in METHODS} for k in branches}))
 
 def mc():
