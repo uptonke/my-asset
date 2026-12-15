@@ -2235,6 +2235,8 @@ ${JSON.stringify(croCompact(candidates))}
         ]);
 
         const riskParams = ref({ rf: 1.5, beta: 1.0, rm: 10.0, sm: 15.0 });
+        // Chart-only raw macro inputs; leave existing risk calculation defaults unchanged.
+        const chartMarketInputs=ref({rf:null,rm:null,sm:null});
         const quantStartDate = ref('');
         const dataFrequency = ref('Weekly');
         const snapshotDate = ref(new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
@@ -2317,6 +2319,7 @@ ${JSON.stringify(croCompact(candidates))}
         else macroRegime.value = 'Normal';
     }
 
+                        chartMarketInputs.value={rf:statChartNumber(macroData.market_rf),rm:statChartNumber(macroData.market_rm),sm:statChartNumber(macroData.market_sm)};
                         if (macroData.market_rf) riskParams.value.rf = macroData.market_rf;
                         if (macroData.market_rm) riskParams.value.rm = macroData.market_rm;
                         if (macroData.market_sm) riskParams.value.sm = macroData.market_sm;
@@ -7879,6 +7882,20 @@ if (cmlCtx && !chartCML) {
             const n = Number(value);
             return Number.isFinite(n) ? n : null;
         }
+        function statChartDate(value) {
+            if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;
+            const ts=Date.parse(value+'T00:00:00Z');
+            return Number.isFinite(ts)&&new Date(ts).toISOString().slice(0,10)===value?ts:null;
+        }
+        function statChartHistory(rows) {
+            const by=new Map(),duplicate=new Set();
+            for(const row of rows||[]){
+                const ts=statChartDate(row?.date);
+                if(ts===null)continue;
+                if(by.has(ts))duplicate.add(ts);else by.set(ts,row);
+            }
+            return [...by.entries()].filter(([ts])=>!duplicate.has(ts)).sort((a,b)=>a[0]-b[0]).map(([,row])=>row);
+        }
         function statChartPoint(x,y,name,available=true,nonnegativeX=false) {
             x=statChartNumber(x); y=statChartNumber(y);
             return available && x!==null && y!==null && (!nonnegativeX || x>=0) ? {x,y,name} : null;
@@ -7914,9 +7931,8 @@ if (cmlCtx && !chartCML) {
 
         if (chartHist) {
             const history = displayHistory.value || [];
-            const sorted = [...history]
-                .filter((row) => Number.isFinite(navTrendParseDate(row?.date)))
-                .sort((a, b) => navTrendParseDate(a.date) - navTrendParseDate(b.date));
+            const sorted = statChartHistory(history);
+            const rejectedDates=history.length-sorted.length;
             chartHist.data.labels = sorted.map((h) => h.date);
 
             const navDataset = {
@@ -7939,7 +7955,7 @@ if (cmlCtx && !chartCML) {
                 yAxisID: 'y'
             };
 
-            const twrPoints = navTrendTwrIndexPoints();
+            const twrPoints = rejectedDates?[]:navTrendTwrIndexPoints();
             const drawdownByTs = new Map();
             let peakIndex = -Infinity;
             twrPoints.forEach((point) => {
@@ -7972,6 +7988,7 @@ if (cmlCtx && !chartCML) {
             }
 
             chartHist.options.scales = {
+                x: {type:'category',title:{display:true,text:'等距觀測（非日曆時間）'}},
                 y: {
                     type: 'linear',
                     display: navOverlayMode.value !== 'drawdown',
@@ -7990,7 +8007,7 @@ if (cmlCtx && !chartCML) {
                     title: { display: navOverlayMode.value !== 'nav', text: 'Dietz Drawdown' }
                 }
             };
-            statChartSubtitle(chartHist, 'NAV 缺值 '+navDataset.data.filter(v=>v===null).length+' / '+sorted.length+' · 成本缺值 '+costDataset.data.filter(v=>v===null).length+' / '+sorted.length);
+            statChartSubtitle(chartHist, 'NAV 缺值 '+navDataset.data.filter(v=>v===null).length+' / '+sorted.length+' · 成本缺值 '+costDataset.data.filter(v=>v===null).length+' / '+sorted.length+' · 無效或重複日期 '+rejectedDates+(rejectedDates?'（回撤停用）':''));
             chartHist.update();
         }
 
@@ -8069,25 +8086,12 @@ if (cmlCtx && !chartCML) {
                 return t ? t.amount : null;
             });
 
-            const history = displayHistory.value;
-            let lastKnownAsset = 0;
+            const history = statChartHistory(displayHistory.value);
+            const latestByYear=new Map();
+            for(const row of history)latestByYear.set(Number(row.date.slice(0,4)),row);
             const currentYear = new Date().getFullYear();
-            const actualData = labels.map(y => {
-                if (y === startYear && history.filter(h => h.date.startsWith(startYear.toString())).length > 0) {
-                    const yearHistory = history.filter(h => h.date.startsWith(startYear.toString()));
-                    lastKnownAsset = yearHistory[yearHistory.length - 1].assets;
-                    return statChartNumber(lastKnownAsset);
-                }
-                if (y <= currentYear) {
-                    const yearHistory = history.filter(h => h.date.startsWith(y.toString()));
-                    if (yearHistory.length > 0) {
-                        lastKnownAsset = yearHistory[yearHistory.length - 1].assets;
-                        return statChartNumber(lastKnownAsset);
-                    }
-                    return null;
-                }
-                return null;
-            });
+            const actualDates=labels.map(y=>y<=currentYear?(latestByYear.get(y)?.date??null):null);
+            const actualData=labels.map((y,i)=>actualDates[i]===null?null:statChartNumber(latestByYear.get(y).assets));
 
             chartFire.data.labels = labels;
 chartFire.data.datasets = [
@@ -8107,6 +8111,7 @@ chartFire.data.datasets = [
     {
         label: '實際淨值',
         data: actualData,
+        observationDates:actualDates,
         borderColor: '#fbbf24',
         backgroundColor: 'rgba(251,191,36,0.15)',
         tension: 0.25,
@@ -8117,15 +8122,16 @@ chartFire.data.datasets = [
         fill: false
     }
 ];
-statChartSubtitle(chartFire, '實際觀測年份 '+actualData.filter(v=>v!==null).length+' / '+labels.length+' · 缺值不連線');
+statChartSubtitle(chartFire, '實際觀測年份 '+actualData.filter(v=>v!==null).length+' / '+labels.length+' · 取有效年度末筆 · 缺值不連線');
+chartFire.options.plugins.tooltip={callbacks:{label:ctx=>ctx.dataset.label+': '+(ctx.raw??'—')+(ctx.dataset.observationDates?' · '+(ctx.dataset.observationDates[ctx.dataIndex]??'無有效日期'):'')}};
 chartFire.update();
         }
 
         if (chartSML) {
             const items = Object.values(groupedHoldings.value).flatMap(group=>group.items);
             const points = items.map(item=>statChartPoint(item.beta,item.annualizedReturnRate,item.ticker,item.chartBetaAvailable!==false,false)).filter(Boolean);
-            const portfolio = statChartPoint(portfolioStats.value.beta,stats.value.annRet,'Portfolio',true,false);
-            const reference = statChartReference('SML',riskParams.value.rf,riskParams.value.rm,riskParams.value.sm,[...points,...(portfolio?[portfolio]:[])]);
+            const portfolio = statChartPoint(portfolioStats.value.beta,stats.value.annRet,'Portfolio',stats.value.psrSampleN>0&&totalStockValueTwd.value>0&&items.length>0&&items.every(item=>item.chartBetaAvailable===true),false);
+            const reference = statChartReference('SML',chartMarketInputs.value.rf,chartMarketInputs.value.rm,chartMarketInputs.value.sm,[...points,...(portfolio?[portfolio]:[])]);
             chartSML.data.datasets = [
                 {label:'Assets',data:points,backgroundColor:'#60a5fa',pointRadius:4,pointHoverRadius:5},
                 {label:'Portfolio',data:portfolio?[portfolio]:[],backgroundColor:'#f43f5e',borderColor:'#ffffff',borderWidth:2,pointRadius:8,pointHoverRadius:10,pointStyle:'circle'},
@@ -8138,8 +8144,8 @@ chartFire.update();
         if (chartCML) {
             const items = Object.values(groupedHoldings.value).flatMap(group=>group.items);
             const points = items.map(item=>statChartPoint(item.stdDev,item.annualizedReturnRate,item.ticker,item.chartStdAvailable!==false,true)).filter(Boolean);
-            const portfolio = statChartPoint(stats.value.annVol,stats.value.annRet,'Portfolio',true,true);
-            const reference = statChartReference('CML',riskParams.value.rf,riskParams.value.rm,riskParams.value.sm,[...points,...(portfolio?[portfolio]:[])]);
+            const portfolio = statChartPoint(stats.value.annVol,stats.value.annRet,'Portfolio',stats.value.psrSampleN>0,true);
+            const reference = statChartReference('CML',chartMarketInputs.value.rf,chartMarketInputs.value.rm,chartMarketInputs.value.sm,[...points,...(portfolio?[portfolio]:[])]);
             chartCML.data.datasets = [
                 {label:'Assets',data:points,backgroundColor:'#a78bfa',pointRadius:4,pointHoverRadius:5},
                 {label:'Portfolio',data:portfolio?[portfolio]:[],backgroundColor:'#f43f5e',borderColor:'#ffffff',borderWidth:2,pointRadius:8,pointHoverRadius:10,pointStyle:'circle'},
@@ -8155,21 +8161,29 @@ chartFire.update();
             const sharpeSeries = [];
             const volSeries = [];
             const sampleCounts = [];
+            const cadenceOK=[];
 
             for (let i = 12; i < h.length; i++) {
-                const windowData = h.slice(i - 12, i + 1).map(item => item.dailyReturn).filter(v => typeof v==='number' && Number.isFinite(v));
+                const windowData = h.slice(i - 12, i + 1).map(item => item.dailyReturn).filter(v => typeof v==='number' && Number.isFinite(v) && v>-1);
                 rollingLabels.push(h[i].date);
                 sampleCounts.push(windowData.length);
-                if (windowData.length < 2) { sharpeSeries.push(null); volSeries.push(null); continue; }
-
-                const avg = windowData.reduce((a, b) => a + b, 0) / windowData.length;
-                const std = Math.sqrt(windowData.reduce((a, b) => a + Math.pow(b - avg, 2), 0) / (windowData.length - 1));
-                const annVol = std * Math.sqrt(52);
-                const annRet = Math.pow(windowData.reduce((a, r) => a * (1 + r), 1), 52 / windowData.length) - 1;
-                const rf = statChartNumber(riskParams.value.rf);
+                // Thirteen returns require fourteen consecutive weekly valuation dates.
+                const dates=h.slice(Math.max(0,i-13),i+1).map(item=>statChartDate(item.date));
+                const weekly=dates.length===14&&dates.every((d,j)=>d!==null&&(j===0||d-dates[j-1]===7*86400000));
+                cadenceOK.push(weekly);
+                if (!weekly || windowData.length!==13) { sharpeSeries.push(null); volSeries.push(null); continue; }
+                // Center on first return to avoid cancellation for equal nonzero observations.
+                const centered=windowData.map(v=>v-windowData[0]);
+                const mean=centered.reduce((a,b)=>a+b,0)/centered.length;
+                const std=Math.sqrt(centered.reduce((a,b)=>a+(b-mean)**2,0)/(centered.length-1));
+                // A conservative display-only roundoff floor for simple returns derived from NAV ratios.
+                const floor=64*Number.EPSILON*Math.max(1,...windowData.map(Math.abs));
+                const annVol = std<=floor?0:std*Math.sqrt(52);
+                const annRet = Math.expm1(windowData.reduce((a,r)=>a+Math.log1p(r),0)*52/windowData.length);
+                const rf = statChartNumber(chartMarketInputs.value.rf);
                 const sharpe = annVol > 0 && rf!==null ? (annRet - rf/100) / annVol : null;
-                sharpeSeries.push(Number.isFinite(sharpe)?Number(sharpe.toFixed(2)):null);
-                volSeries.push(Number.isFinite(annVol*100)?Number((annVol*100).toFixed(2)):null);
+                sharpeSeries.push(Number.isFinite(sharpe)?Number(sharpe.toPrecision(6)):null);
+                volSeries.push(Number.isFinite(annVol*100)?Number((annVol*100).toPrecision(6)):null);
             }
 
             chartRolling.data.labels = rollingLabels;
@@ -8177,7 +8191,7 @@ chartFire.update();
                 {
                     label: 'Rolling Sharpe',
                     data: sharpeSeries,
-                    sampleCounts,
+                    sampleCounts,cadenceOK,
                     spanGaps: false,
                     borderColor: '#60a5fa',
                     backgroundColor: 'rgba(96,165,250,0.12)',
@@ -8187,7 +8201,7 @@ chartFire.update();
                 {
                     label: 'Rolling Volatility',
                     data: volSeries,
-                    sampleCounts,
+                    sampleCounts,cadenceOK,
                     spanGaps: false,
                     borderColor: '#f59e0b',
                     backgroundColor: 'rgba(245,158,11,0.12)',
@@ -8195,8 +8209,8 @@ chartFire.update();
                     tension: 0.2
                 }
             ];
-            statChartSubtitle(chartRolling, '13 筆觀測窗 · 完整 '+sampleCounts.filter(n=>n===13).length+' / '+sampleCounts.length+' · 無定義 Sharpe 留空');
-            chartRolling.options.plugins.tooltip = {callbacks:{label:ctx=>ctx.dataset.label+': '+(ctx.raw??'—')+' · n='+ctx.dataset.sampleCounts[ctx.dataIndex]+'/13'}};
+            statChartSubtitle(chartRolling, '13 期連續週報酬 · 有效 '+sampleCounts.filter((n,i)=>n===13&&cadenceOK[i]).length+' / '+sampleCounts.length+' · 52 期年化 · 近零波動 Sharpe 留空');
+            chartRolling.options.plugins.tooltip = {callbacks:{label:ctx=>ctx.dataset.label+': '+(ctx.raw??'—')+(ctx.raw!==null&&ctx.dataset.label==='Rolling Volatility'?'%':'')+' · n='+ctx.dataset.sampleCounts[ctx.dataIndex]+'/13 · '+(ctx.dataset.cadenceOK[ctx.dataIndex]?'連續週頻':'週頻未確認')}};
             chartRolling.update();
         }
 
