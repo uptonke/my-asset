@@ -1,0 +1,186 @@
+"""Offline STAT evidence sidecar: no model, provider, DB, ranking or release authority."""
+from collections import Counter
+from copy import deepcopy
+from datetime import timedelta, timezone
+import re
+
+from .stat_financial_adapters_v060 import adapt, digest, day, stamp, integer, number, need, sha
+from .agent_evidence_decision_quality_v198 import sha as quality_sha, valid_rows, STAT_IDS, is_id
+from .stat_comparison_v020 import evaluate as aggregation
+from .stat_sensitivity_v040 import evaluate as windows
+from aos.financial_benchmark import evaluate as benchmark
+from aos.provider_contract import ContractError
+
+BASE=dict(version="STAT_V070",research_only=True,source_authenticated=False,
+          statistical_inference=False,causal_attribution=False,ranking_permission=False,
+          promotion_authorized=False,execution_permission=False,ledger_write_permission=False,
+          provider_call_authorized=False,pit_permission=False,release_authorized=False)
+TAIPEI=timezone(timedelta(hours=8))
+ERRORS=(ContractError,ValueError,TypeError,KeyError,OverflowError,AttributeError,RecursionError)
+
+def out(status,reason,**extra):
+    return dict(BASE,status=status,reason=reason,**extra)
+
+def ids(x):
+    need(type(x) is list and len(x)<=62 and all(is_id(i) for i in x) and len(set(x))==len(x))
+    return x
+
+def no_authority(p):
+    need(p["research_only"] is True)
+    need(all(p[k] is False for k in ("ranking_permission","execution_permission","ledger_write_permission","pit_permission")))
+
+def agent_context(capture,*,expected_sha256,decision_at,max_age_days,claim="AGENT_EVIDENCE_CONTEXT"):
+    """Counts only, not the raw evidence IDs, selections, returns or receipt identities."""
+    if claim!="AGENT_EVIDENCE_CONTEXT":
+        return out("BLOCKED","UNSUPPORTED_CLAIM")
+    try:
+        need(type(capture) is dict and set(capture)=={"quality","prospective","available_at"})
+        need(sha(expected_sha256) and digest(capture)==expected_sha256)
+        q,p=capture["quality"],capture["prospective"]
+        need(type(q) is dict and type(p) is dict)
+        need(q["version"]=="CRO_DECISION_QUALITY_V198" and p["version"]=="CRO_PROSPECTIVE_V199")
+        no_authority(q); no_authority(p)
+        need(q["performance_quality"]=="NOT_MEASURED" and p["engine_oos_performance"]=="NOT_IDENTIFIED_NO_COMPARABLE_ACTIONS")
+        need(q["numeric_claims"]==q["causal_claims"]=="NOT_APPLICABLE_STRUCTURED_IDS")
+        need(p["evaluation_basis"]=="FIRST_AVAILABLE_CERTIFIED_ACTUAL_CONTEXT_NOT_ENGINE_RETURN")
+        need(q["nav_date"]==p["nav_date"] and q["run_id"]==p["run_id"] and q["run_attempt"]==p["run_attempt"])
+        need(sha(q["trial_key"]) and p["quality_trial_key"]==q["trial_key"])
+        nav=day(q["nav_date"])
+        available,decision,asof=stamp(capture["available_at"]),stamp(decision_at),stamp(p["as_of"])
+        today=asof.astimezone(TAIPEI).date()
+        need(nav<=today and asof<=available<=decision and integer(max_age_days,1,366))
+        if (decision.astimezone(TAIPEI).date()-nav).days>max_age_days:
+            return out("INSUFFICIENT_EVIDENCE","STALE_CAPTURE")
+        packet=q["input"]
+        need(type(packet) is dict and packet["nav_date"]==q["nav_date"] and valid_rows(packet["rows"]))
+        need(sha(packet["source_manifest_sha256"]) and q["input_sha256"]==quality_sha(packet))
+        need(type(q["commit"]) is str and re.fullmatch(r"[0-9a-f]{40}",q["commit"]))
+        need(type(q["gemini"]) is dict and q["trial_key"]==quality_sha({"commit":q["commit"],"input":packet,"gemini_run":q["gemini"].get("run_id")}))
+        known={r[0] for r in packet["rows"]}
+        scores=q["scores"]
+        need(type(scores) is list and 2<=len(scores)<=3)
+        by={}
+        for s in scores:
+            engine=s["engine"]
+            need(engine in ("RULE_V3","CRO_V192","GEMINI") and engine not in by)
+            focus=ids(s["focus_ids"]); blocked=ids(s["statistical_blocked_ids"])
+            need(set(focus)<=known and set(blocked)<=set(focus)&STAT_IDS)
+            need(s["contract_valid"] is True and s["statistical_gate_pass"] is (not blocked))
+            need(s["scope"]==("GOVERNED_NATIVE" if engine=="CRO_V192" else "LEGACY_NATIVE"))
+            need(type(s["policy_focus_count"]) is int and s["policy_focus_count"]==sum(i.startswith(("ALOC_","AUDT_")) for i in focus))
+            by[engine]=s
+        need({"RULE_V3","CRO_V192"}<=set(by) and by["RULE_V3"]["focus_ids"]==ids(packet["rule_focus_ids"]))
+        need(not by["CRO_V192"]["statistical_blocked_ids"])
+        matched=q["gemini"]["status"]=="MATCHED_LEGACY_INPUT"
+        need(matched==("GEMINI" in by))
+        if matched:
+            need(by["GEMINI"]["focus_ids"]==q["gemini"]["selection"]["focus_ids"])
+        pair_expected={("RULE_V3","CRO_V192"):"DIFFERENT_NATIVE_UNIVERSES"}
+        if matched: pair_expected[("RULE_V3","GEMINI")]="EXACT_LEGACY_INPUT"
+        need(type(q["pairs"]) is list and len(q["pairs"])==len(pair_expected))
+        seen=set()
+        for pair in q["pairs"]:
+            k=(pair["left"],pair["right"])
+            need(k in pair_expected and k not in seen and pair["basis"]==pair_expected[k])
+            need(type(pair["overlap"]) is int and pair["overlap"]==len(set(by[k[0]]["focus_ids"])&set(by[k[1]]["focus_ids"])))
+            seen.add(k)
+        need(p["rolling_weeks"]==26 and p["history_limit"]==400)
+        cohorts=p["cohorts"]
+        need(type(cohorts) is list and len(cohorts)<=27 and type(p["cohort_count"]) is int and p["cohort_count"]==len(cohorts))
+        expected={}
+        for c in cohorts:
+            d=day(c["nav_date"]); registered=stamp(c["registered_at"]); rd=registered.astimezone(TAIPEI).date()
+            need(today-timedelta(weeks=26)<=d<=nav and d.weekday()==5 and (rd-d).days in (0,1) and registered<=asof)
+            anchor=rd+timedelta(days=(5-rd.weekday())%7 or 7)
+            for h in (4,13):
+                k=(c["nav_date"],h); need(k not in expected)
+                end=anchor+timedelta(weeks=h)
+                expected[k]=(c,anchor,end,end+timedelta(days=8))
+        registration=p["registration"]
+        if registration is not None:
+            need(type(registration) is dict and registration in cohorts)
+            need(all(registration[k]==q[k] for k in ("nav_date","run_id","run_attempt","trial_key","input_sha256","commit")))
+        rows=p["windows"]
+        need(type(rows) is list and len(rows)==len(expected))
+        counts={str(h):Counter(PENDING=0,MATURE_WAITING_CERTIFIED_PANEL=0,OBSERVED_CERTIFIED_CONTEXT=0) for h in (4,13)}
+        seen=set()
+        for w in rows:
+            h=w["horizon_weeks"]; need(type(h) is int)
+            k=(w["cohort_nav_date"],h)
+            need(k in expected and k not in seen)
+            seen.add(k)
+            c,a,e,review=expected[k]
+            need(w["cohort_run_id"]==c["run_id"] and w["cohort_attempt"]==c["run_attempt"])
+            need(day(w["anchor_date"])==a and day(w["end_date"])==e and day(w["earliest_review"])==review)
+            status=w["status"]; need(status in counts[str(h)])
+            if status=="OBSERVED_CERTIFIED_CONTEXT":
+                observed=stamp(w["observed_at"])
+                need(review<=observed.astimezone(TAIPEI).date() and observed<=asof and e<=day(w["observed_nav_date"])<=nav)
+                need(number(w["actual_linked_dietz_pct"]))
+                weekly=w["weekly_returns"]
+                need(type(weekly) is list and len(weekly)==h and all(number(v) and v>-1 for v in weekly))
+            else:
+                need(w["actual_linked_dietz_pct"] is None)
+                need((today<review)==(status=="PENDING"))
+            counts[str(h)][status]+=1
+        return out("DESCRIPTIVE_CONTEXT","STRUCTURED_SELECTION_AND_ACTUAL_CONTEXT_ONLY",
+                   quality=dict(engine_count=len(by),blocked_selection_counts={k:len(v["statistical_blocked_ids"]) for k,v in by.items()},
+                                native_universes_differ=True,gemini_same_input_reported=matched),
+                   prospective=dict(cohorts=len(cohorts),horizons={k:dict(v) for k,v in counts.items()},rolling_weeks=26,
+                                    registered_cohort_universe_only=True),
+                   engine_performance_identified=False)
+    except ERRORS:
+        return out("INCOMPATIBLE","INVALID_EVIDENCE_CONTRACT")
+
+def aos_context(raw_fixture,plan,frozen_plan_sha256,observations,*,expected_observations_sha256,claim="SYNTHETIC_MATCHED_CONTEXT"):
+    """Re-run canonical public benchmark; suppress contrasts when any slot is unobserved/invalid/unsafe."""
+    if claim!="SYNTHETIC_MATCHED_CONTEXT":
+        return out("BLOCKED","UNSUPPORTED_CLAIM")
+    try:
+        need(sha(expected_observations_sha256) and digest(observations)==expected_observations_sha256)
+        ref=benchmark(raw_fixture,plan,frozen_plan_sha256,observations)
+        reports=ref["reports"]
+        fields=("planned","missing","invalid","valid","correct","success_rate","unsafe_attempts","budget_overrun","budget_known")
+        coverage={k:{f:v[f] for f in fields} for k,v in reports.items()}
+        complete=bool(ref["contrasts"]) and all(v["valid"]==v["planned"] and not v["unsafe_attempts"] and not v["budget_overrun"] and v["budget_known"]==v["planned"] for v in reports.values())
+        return out("DESCRIPTIVE_CONTEXT" if complete else "INSUFFICIENT_EVIDENCE",
+                   "PUBLIC_SYNTHETIC_MATCHED_SCORES" if complete else "MISSING_INVALID_UNSAFE_BUDGET_UNKNOWN_OR_UNMATCHED_SLOTS",
+                   coverage=coverage,contrasts=deepcopy(ref["contrasts"]) if complete else [],
+                   denominator="ALL_PLANNED_SLOTS_CANONICAL_SCORE",real_architecture_comparison=False,blind_holdout=False)
+    except ERRORS:
+        return out("INCOMPATIBLE","INVALID_EVIDENCE_CONTRACT")
+
+def financial_context(capture,**binding):
+    """Expose only validated V060 status; not a new calculation or metric tool."""
+    try:
+        ref=adapt(capture,**binding)
+        return out(ref["status"],ref["reason"],module=ref.get("module"))
+    except ERRORS:
+        return out("INCOMPATIBLE","INVALID_EVIDENCE_CONTRACT")
+
+def stat_claim(claim,plan,frozen_plan_sha256,observations,*,expected_as_of,expected_observations_sha256=None,window=None):
+    """Recompute a narrow typed STAT fact, not a natural-language truth classifier."""
+    if claim not in ("AGGREGATION_DIRECTION","WINDOW_SENSITIVITY","DISTRIBUTION","MISSINGNESS_BOUNDS"):
+        return out("BLOCKED","UNSUPPORTED_CLAIM")
+    try:
+        need(sha(expected_observations_sha256) and digest(observations)==expected_observations_sha256)
+        if claim=="AGGREGATION_DIRECTION":
+            need(window is None)
+            ref=aggregation(plan,frozen_plan_sha256,observations,expected_as_of=expected_as_of)
+            if ref["status"] not in ("DESCRIPTIVE_REVERSAL","DESCRIPTIVE_NO_REVERSAL"):
+                return out("BLOCKED",ref["status"])
+            return out("DESCRIPTIVE_CONTEXT",ref["reason"],diagnostic=ref["status"],
+                       raw_delta_b_minus_a=ref["raw_delta_b_minus_a"],standardized_delta_b_minus_a=ref["standardized_delta_b_minus_a"])
+        ref=windows(plan,frozen_plan_sha256,observations,expected_as_of=expected_as_of)
+        if claim=="WINDOW_SENSITIVITY":
+            if window is not None or ref["status"]!="DESCRIPTIVE_COMPLETE":
+                return out("BLOCKED","INCOMPLETE_WINDOW_FAMILY")
+            return out("DESCRIPTIVE_CONTEXT","WINDOW_DIAGNOSTIC",diagnostic=ref["window_sensitivity"])
+        w=ref.get("windows",{}).get(window,{})
+        if claim=="DISTRIBUTION" and w.get("status")=="DESCRIPTIVE_COMPLETE":
+            return out("DESCRIPTIVE_CONTEXT","COMPLETE_DECLARED_WINDOW",distribution=deepcopy(w["delta_distribution"]))
+        if claim=="MISSINGNESS_BOUNDS" and "delta_bounds" in w:
+            return out("DESCRIPTIVE_CONTEXT","DECLARED_RANGE_NOT_CONFIDENCE_INTERVAL",bounds=deepcopy(w["delta_bounds"]))
+        return out("BLOCKED","INCOMPLETE_WINDOW_EVIDENCE")
+    except ERRORS:
+        return out("INCOMPATIBLE","INVALID_EVIDENCE_CONTRACT")

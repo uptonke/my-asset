@@ -96,6 +96,9 @@ jobs:
       - name: STAT financial receipt adapters (offline)
         run: python -m unittest discover -s tests -p test_stat_financial_adapters_v060.py
 
+      - name: STAT AGENT and AOS evidence governance (offline)
+        run: python -m unittest discover -s tests -p test_stat_agent_aos_v070.py
+
       - name: AOS provider contract (offline)
         run: python -m unittest discover -s tests -p test_aos_provider_contract.py
 
