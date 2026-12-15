@@ -914,7 +914,7 @@
         </div>
 
         <div class="mt-5 rounded-2xl border border-white/10 bg-black/10 p-3 md:p-4 min-h-[300px] md:h-72">
-            <canvas id="fireChart"></canvas>
+            <canvas id="fireChart" aria-label="FIRE 目標與實際淨值；實際缺值不連線"></canvas>
         </div>
     </div>
 </div>
@@ -1196,7 +1196,7 @@
 </div>
                             </div>
                             <div class="relative nav-chart-stage min-h-[460px] xl:min-h-[560px]">
-                                <canvas id="historyChart"></canvas>
+                                <canvas id="historyChart" aria-label="歷史淨值與成本（TWD）；回撤為百分比，缺值不連線"></canvas>
                                 <div v-if="(displayHistory || []).length < 2" class="absolute inset-0 flex items-center justify-center text-gray-500 text-xs bg-gray-900/50 rounded-lg">
                                     <p>需要更多歷史數據</p>
                                 </div>
@@ -4184,9 +4184,9 @@
         <i class="fas fa-arrow-trend-up text-blue-400"></i>
         證券市場線 (SML)
     </h4>
-    <p class="panel-subtitle">比較 Beta 與報酬的相對位置</p>
+    <p class="panel-subtitle">比較 Beta 與報酬；自適應座標軸。資產缺少 Beta 原始值時不畫點；上游報酬仍有既有年化規則及上限，組合含既有估計。</p>
 </div>
-                        <div class="flex-1 relative"><canvas id="smlChart"></canvas></div>
+                        <div class="flex-1 relative"><canvas id="smlChart" aria-label="證券市場線；Beta 與年化報酬百分比"></canvas></div>
                     </div>
                     <div class="glass chart-card p-5 md:p-6 flex flex-col">
                         <div class="mb-4">
@@ -4194,9 +4194,9 @@
         <i class="fas fa-wave-square text-purple-400"></i>
         資本市場線 (CML)
     </h4>
-    <p class="panel-subtitle">比較波動度與報酬的效率關係</p>
+    <p class="panel-subtitle">比較波動度與報酬；自適應座標軸。資產缺少波動原始值時不畫點；上游報酬仍有既有年化規則及上限，組合含既有估計。</p>
 </div>
-                        <div class="flex-1 relative"><canvas id="cmlChart"></canvas></div>
+                        <div class="flex-1 relative"><canvas id="cmlChart" aria-label="資本市場線；波動率與年化報酬百分比"></canvas></div>
                     </div>
                 </div>
 
@@ -8240,11 +8240,11 @@
                     <div class="mb-4">
     <h4 class="panel-title">
         <i class="fas fa-history text-blue-400"></i>
-        Rolling 12-Period
+        Rolling 13 觀測窗
     </h4>
-    <p class="panel-subtitle">追蹤 Sharpe 與波動度的滾動變化</p>
+    <p class="panel-subtitle">13 筆觀測窗；沿用既有 52 期年化假設，非固定日曆期間。Tooltip 顯示有效樣本數，少於兩筆或 Sharpe 無定義時留空；部分樣本結果僅供診斷。</p>
 </div>
-                    <div class="flex-1 relative"><canvas id="rollingChart"></canvas></div>
+                    <div class="flex-1 relative"><canvas id="rollingChart" aria-label="滾動 Sharpe 與年化波動率；部分樣本及無定義值需留意"></canvas></div>
                 </div>
 
 
@@ -10745,7 +10745,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat051"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
