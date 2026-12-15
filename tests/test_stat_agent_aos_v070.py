@@ -102,6 +102,14 @@ class StatAgentAosTests(unittest.TestCase):
         self.assertEqual(brun(p,obs)["status"],"INSUFFICIENT_EVIDENCE")
         self.assertEqual(brun(p,obs,claim="CAUSAL")["status"],"BLOCKED")
 
+    def test_aos_unknown_budget_blocks_contrasts(self):
+        p=plan(("SINGLE_LLM","FIXED_TOOLS"),repeats=1)
+        obs=[observation(s) for s in p["slots"]]
+        obs[0]["accounting"]["billing_uncertain"]=True
+        out=brun(p,obs)
+        self.assertEqual(out["status"],"INSUFFICIENT_EVIDENCE")
+        self.assertEqual(out["contrasts"],[])
+
     def test_financial_wrapper(self):
         from test_stat_financial_adapters_v060 import mc, DECISION as CUT
         c=mc()
