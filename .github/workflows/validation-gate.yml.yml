@@ -86,6 +86,13 @@ jobs:
           python -m unittest discover -s tests -p test_stat_chart_audit_v050.py
           python scripts/stat_chart_audit_v050.py
 
+      - name: STAT chart remediation and canonical build (offline)
+        run: |
+          python scripts/build_frontend_bundle.py --check
+          python scripts/build_frontend_bundle.py
+          git diff --exit-code -- assets/js/app.bundle.js
+          node tests/test_stat_chart_remediation_v051.mjs
+
       - name: AOS provider contract (offline)
         run: python -m unittest discover -s tests -p test_aos_provider_contract.py
 
