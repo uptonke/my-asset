@@ -47,11 +47,12 @@ def econ():
     for h in (1,4,12):
         rows=[dict(origin=(first+timedelta(weeks=i)).isoformat(),
                    target=(first+timedelta(weeks=i+h)).isoformat(),
-                   status="PENDING",asset_count=0,losses=None) for i in range(48)]
-        horizons.append(dict(horizon=h,scheduled=48,counts={"PENDING":48},origins=rows))
+                   status="MISSING_SIGNAL_FINAL" if i<2 else "PENDING",asset_count=0,losses=None) for i in range(48)]
+        horizons.append(dict(horizon=h,scheduled=48,counts={"PENDING":46,"MISSING_SIGNAL_FINAL":2},origins=rows))
+    archive=[dict(origin=(first+timedelta(weeks=i)).isoformat(),phase="SIGNAL" if i<48 else "FOLLOWUP",status="MISSING_FINAL" if i<2 else "PENDING",source_payload_sha256=None,recorded_at=None) for i in range(60)]
     return capture("ECON",dict(version="ECON_1.7.13.1-1.7.13.7",status="READINESS_DIAGNOSTIC",
         inference_permission=False,formal_confirmation=False,forward=dict(
-        registration={"protocol_sha256":SHA},as_of="2027-01-01T12:00:00Z",horizons=horizons,admission="COLLECTING",
+        registration={"protocol_sha256":SHA},as_of="2027-01-01T12:00:00Z",horizons=horizons,weeks=archive,scheduled_archive_weeks=60,admission="BLOCKED_MISSING_MATURE_EVIDENCE",
         complete_loss_family=False,full_followup_elapsed=False,inference_permission=False)))
 
 class AdapterTests(unittest.TestCase):
@@ -104,9 +105,16 @@ class AdapterTests(unittest.TestCase):
     def test_econ_pending_and_counts(self):
         c=econ();out=run(c,expected_protocol_sha256=SHA)
         self.assertEqual(out["status"],"INSUFFICIENT_EVIDENCE")
-        self.assertEqual(out["context"]["horizons"][0]["counts"],{"PENDING":48})
+        self.assertEqual(out["context"]["horizons"][0]["counts"],{"PENDING":46,"MISSING_SIGNAL_FINAL":2})
         self.assertNotIn("origins",out["context"]["horizons"][0])
         c["payload"]["forward"]["horizons"][0]["counts"]={"PENDING":47}
+        self.assertEqual(run(c,expected_protocol_sha256=SHA)["status"],"INCOMPATIBLE")
+
+    def test_econ_archive_and_protocol(self):
+        c=econ(); self.assertEqual(run(c,expected_protocol_sha256="b"*64)["status"],"INCOMPATIBLE")
+        c["payload"]["forward"]["weeks"][0]["status"]="PENDING"
+        self.assertEqual(run(c,expected_protocol_sha256=SHA)["status"],"INCOMPATIBLE")
+        c=econ(); c["payload"]["forward"]["weeks"].pop()
         self.assertEqual(run(c,expected_protocol_sha256=SHA)["status"],"INCOMPATIBLE")
 
     def test_binding_and_staleness(self):
