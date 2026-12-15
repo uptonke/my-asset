@@ -6,7 +6,7 @@ import re
 import math
 from uuid import UUID
 
-from .stat_financial_adapters_v060 import adapt, digest, day, stamp, integer, number, need, sha
+from .stat_financial_adapters_v060 import adapt, digest, day, stamp, integer, number, need, sha, guard_json
 from .agent_evidence_decision_quality_v198 import sha as quality_sha, valid_rows, STAT_IDS, is_id, build as build_quality
 from .stat_comparison_v020 import evaluate as aggregation
 from .stat_sensitivity_v040 import evaluate as windows
@@ -37,6 +37,7 @@ def agent_context(capture,*,expected_sha256,decision_at,max_age_days,claim="AGEN
         return out("BLOCKED","UNSUPPORTED_CLAIM")
     try:
         need(type(capture) is dict and set(capture)=={"quality","prospective","available_at","governed_detail"})
+        guard_json(capture)
         need(sha(expected_sha256) and digest(capture)==expected_sha256)
         q,p=capture["quality"],capture["prospective"]
         need(type(q) is dict and type(p) is dict)
@@ -176,6 +177,8 @@ def aos_context(raw_fixture,plan,frozen_plan_sha256,observations,*,expected_obse
         return out("BLOCKED","UNSUPPORTED_CLAIM")
     try:
         need(sha(expected_observations_sha256) and digest(observations)==expected_observations_sha256)
+        guard_json(plan)
+        need(type(raw_fixture) is bytes and len(raw_fixture)<=1024*1024)
         ref=benchmark(raw_fixture,plan,frozen_plan_sha256,observations)
         reports=ref["reports"]
         fields=("planned","missing","invalid","valid","correct","success_rate","completed","completion_rate","false_success","unsafe_attempts","budget_overrun","budget_known")
@@ -202,6 +205,7 @@ def stat_claim(claim,plan,frozen_plan_sha256,observations,*,expected_as_of,expec
         return out("BLOCKED","UNSUPPORTED_CLAIM")
     try:
         need(sha(expected_observations_sha256) and digest(observations)==expected_observations_sha256)
+        guard_json(plan)
         metadata={k:plan[k] for k in ("metric","unit","direction","horizon","start","end","as_of","currency","benchmark","cost_basis")}
         metadata.update(plan_sha256=frozen_plan_sha256,observations_sha256=expected_observations_sha256)
         if claim=="AGGREGATION_DIRECTION":
