@@ -98,6 +98,27 @@ class AuditRegressions(unittest.TestCase):
         c=mc();c["payload"]["unused_note"]="x"*1000000
         self.assertEqual(run(c,expected_family=["NORMAL_SAMPLE"])["status"],"INCOMPATIBLE")
 
+    def test_l03_check_does_not_write_status(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        import subprocess,sys,shutil
+        with TemporaryDirectory() as d:
+            root=Path(d); (root/"scripts").mkdir()
+            script=root/"scripts/build_frontend_bundle.py"
+            shutil.copyfile(Path(__file__).resolve().parents[1]/"scripts/build_frontend_bundle.py",script)
+            (root/"assets/js/src").mkdir(parents=True)
+            for file in ("assets/js/src/app.bundle.source.js","assets/js/app.bundle.js"):
+                (root/file).write_text("const sample=1;\\n")
+            args=[sys.executable,str(script),"--check","--skip-node-check"]
+            subprocess.run(args,check=True,capture_output=True)
+            self.assertFalse((root/"data").exists())
+            subprocess.run(args+["--write-status"],check=True,capture_output=True)
+            self.assertTrue((root/"data/repo_architecture/frontend_build_status_latest.json").is_file())
+            (root/"assets/js/app.bundle.js").write_text("const sample=2;\\n")
+            bad=subprocess.run(args,capture_output=True)
+            self.assertNotEqual(bad.returncode,0)
+            self.assertEqual((root/"assets/js/app.bundle.js").read_text(),"const sample=2;\\n")
+
     def test_l02_completion_counts(self):
         p=plan(("SINGLE_LLM","FIXED_TOOLS"),repeats=1)
         o=[observation(s) for s in p["slots"]]
