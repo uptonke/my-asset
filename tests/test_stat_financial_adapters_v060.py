@@ -55,9 +55,14 @@ def econ():
                    status="MISSING_SIGNAL_FINAL" if i<2 else "PENDING",asset_count=0,losses=None) for i in range(48)]
         horizons.append(dict(horizon=h,scheduled=48,counts={"PENDING":46,"MISSING_SIGNAL_FINAL":2},origins=rows))
     archive=[dict(origin=(first+timedelta(weeks=i)).isoformat(),phase="SIGNAL" if i<48 else "FOLLOWUP",status="MISSING_FINAL" if i<2 else "PENDING",source_payload_sha256=None,recorded_at=None) for i in range(60)]
+    definitions=[]
+    for h in (1,4,12):
+        for name in ECON_SPEC["models"]:
+            spec=dict(protocol_sha256=ECON_SHA,model=name,horizon=h,parameter_sha256=digest(name))
+            definitions.append(dict(trial_id=digest(spec),specification=spec))
     return capture("ECON",dict(version="ECON_1.7.13.1-1.7.13.7",status="READINESS_DIAGNOSTIC",
         inference_permission=False,formal_confirmation=False,forward=dict(
-        registration={"protocol_sha256":ECON_SHA,"spec":copy.deepcopy(ECON_SPEC),"registered_at":"2026-12-13T12:00:00Z"},as_of="2027-01-01T12:00:00Z",horizons=horizons,weeks=archive,scheduled_archive_weeks=60,admission="BLOCKED_MISSING_MATURE_EVIDENCE",
+        registration={"protocol_sha256":ECON_SHA,"spec":copy.deepcopy(ECON_SPEC),"registered_at":"2026-12-13T12:00:00Z"},as_of="2027-01-01T12:00:00Z",horizons=horizons,trial_definitions=definitions,weeks=archive,scheduled_archive_weeks=60,admission="BLOCKED_MISSING_MATURE_EVIDENCE",
         complete_loss_family=False,full_followup_elapsed=False,inference_permission=False)))
 
 class AdapterTests(unittest.TestCase):
