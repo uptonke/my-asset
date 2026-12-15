@@ -1143,10 +1143,33 @@
     },
     {
       "id": "STAT-060",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "Offline captured PERF, ECON, MC and OPT producer report adapters; original metrics and frozen protocols unchanged.",
+      "evidence": [
+        {
+          "target": "c2f0f9025ca6734c37356b8a74081a695f359b29",
+          "kind": "run",
+          "id": 49485914815
+        },
+        {
+          "target": "c2f0f9025ca6734c37356b8a74081a695f359b29",
+          "kind": "run",
+          "id": 49485914252
+        },
+        {
+          "target": "8dbff65ba644ed4bc3febefefbf4ecd4e144e0a7",
+          "kind": "pr",
+          "id": 315
+        }
+      ],
+      "next": "PR 315 merged; both workflows and adapter test step passed. Canonical producer-generated fixtures and private readback still pending."
+    },
+    {
+      "id": "STAT-070",
+      "status": "PENDING",
+      "scope": "Offline AGENT and AOS evidence sidecar, canonical benchmark reuse, typed STAT claim and V060 context projection.",
       "evidence": [],
-      "next": "Nine synthetic fixture tests added; exact candidate CI, producer-generated fixture parity and independent review pending. No live caller; next V070 after review."
+      "next": "Twelve synthetic tests added; exact CI, independent review and real integration pending. V080 to cover adversarial cases and producer-generated V060 fixtures."
     }
   ],
   "known_issues": [
