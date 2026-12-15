@@ -75,3 +75,7 @@ The root [update_stock_meta.py](../../update_stock_meta.py) differs from the scr
 [AOS V110B51 targeted audit remediation](AOS_GEMINI_AUDIT_REMEDIATION_V110B51.md): REST and bound packet compatibility, execution DB identity, restricted migration and billing evidence. No production authority.
 
 [AOS V110B7 billing and operational hardening](AOS_GEMINI_HARDENING_V110B7.md): versioned offline billing evidence, conservative preflight and separate post-upgrade diagnostic candidate. Current deployment and financial research unchanged.
+
+## Proposed STAT workstream
+
+[STAT 0.0.0](STAT_V000.md) and [ADR 0007](../adr/0007-statistical-integrity.md) record a scoped reuse inventory and a proposed offline diagnostic boundary. No new runtime entry point, metric authority, data store or operational permission. Existing module contracts remain authoritative.
