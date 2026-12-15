@@ -1,6 +1,7 @@
 """Scoped, read-only chart source audit. Literal signatures, not a JS parser."""
 from pathlib import Path
 import json
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = 'assets/js/src/app.bundle.source.js'
@@ -39,7 +40,12 @@ def audit(source):
             if left >= 0 and right > left:
                 # Ambiguous duplicate start anchors require manual inspection.
                 if source.find(first, left + len(first), right) < 0:
-                    hits = [source.find(p, left, right) for p in patterns]
+                    # Do not match Number(...) inside a larger identifier such as statChartNumber.
+                    region=source[left:right]
+                    hits=[]
+                    for p in patterns:
+                        match=re.search(r'(?<![\w$])'+re.escape(p),region)
+                        hits.append(left+match.start() if match else -1)
                     row['status'] = 'PATTERN_DETECTED' if all(i >= 0 for i in hits) else 'PATTERN_NOT_FOUND_REVIEW_REQUIRED'
                     row['lines'] = [source.count('\n', 0, i) + 1 for i in hits if i >= 0]
         rows.append(row)
