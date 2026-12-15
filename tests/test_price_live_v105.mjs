@@ -13,6 +13,7 @@ assert(code.includes('refreshPriceAuto'));
 const ref=value=>({value});
 const computed=fn=>({get value(){return fn();}});
 let demandCalls=0, calls=0, uid='owner', resolveRpc=null, pending=false, authListener=null;
+let signalRpcEntered;
 const sheet='https://docs.google.com/spreadsheets/d/synthetic/edit';
 const hash=createHash('sha256').update(sheet).digest('hex');
 const makePacket=()=>({version:'PRICE_V105',source_sha256:hash,source_time_verified:false,
@@ -29,7 +30,7 @@ const sandbox=vm.createContext({
  supabase:{auth:{getSession:async()=>({data:{session:uid?{user:{id:uid},access_token:'synthetic.jwt.token'}:null}}),
  onAuthStateChange:fn=>{authListener=fn;return {data:{subscription:{unsubscribe(){}}}};}},
  functions:{invoke:async(name,opts)=>{assert.equal(name,'price-demand-v113');assert.equal(opts.headers.Authorization,'Bearer synthetic.jwt.token');demandCalls++;return {data:{status:'PRICE_DEMAND_CACHED'}};}},
- rpc:async name=>{assert.equal(name,'price_read_v105');calls++;if(pending)return await new Promise(r=>{resolveRpc=r});return {data:packet};}}
+ rpc:async name=>{assert.equal(name,'price_read_v105');calls++;if(pending)return await new Promise(r=>{resolveRpc=r;signalRpcEntered();});return {data:packet};}}
 });
 const run=code=>vm.runInContext(code,sandbox);
 run(decl+code);
@@ -60,8 +61,18 @@ run('autoPriceLastAttempt=0');await run('refreshPriceAuto()');
 assert.equal(run('autoPriceSnapshot.value'),null);
 packet=makePacket();pending=true;
 run('autoPriceLastAttempt=0');
+// Wait for the mock RPC entry, not a fixed number of event-loop turns.
+// Real Web Crypto digest completion is asynchronous and may be delayed.
+const rpcEntered=new Promise(resolve=>{signalRpcEntered=resolve;});
 const job=run('refreshPriceAuto()');
-for(let i=0;i<30&&!resolveRpc;i++)await new Promise(r=>setImmediate(r));
+let timer;
+try {
+    await Promise.race([
+        rpcEntered,
+        job.then(()=>{throw Error('PRICE RPC completed before pending entry');}),
+        new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('PRICE RPC entry timeout')),5000);})
+    ]);
+} finally {clearTimeout(timer);}
 assert(resolveRpc);
 const before=calls, beforeDemand=demandCalls;await run('refreshPriceAuto()');assert.equal(calls,before);assert.equal(demandCalls,beforeDemand);
 authListener('SIGNED_OUT',null);uid=null;
