@@ -104,6 +104,70 @@
         }
       ],
       "next": "Merged in PR 264; retain both metadata scripts and canonical JS mirror; use static inventory for review only."
+    },
+    {
+      "id": "STAT-000",
+      "status": "CI_PASS",
+      "scope": "Documentation-only statistical integrity foundation, scoped reuse inventory, proposed ADR and dependency-ordered roadmap.",
+      "evidence": [
+        {
+          "target": "9cd248d3b11cd895d082b7cdb87b53ebfd7a26cb",
+          "kind": "run",
+          "id": 49461694867
+        },
+        {
+          "target": "517b17464bd0143059f45f6d8a477659b1e4004b",
+          "kind": "pr",
+          "id": 310
+        }
+      ],
+      "next": "PR 310 merged; candidate Validation Gate and disposable PostgreSQL jobs passed. Offline V020 candidate follows; no live integration."
+    },
+    {
+      "id": "STAT-010-020",
+      "status": "CI_PASS",
+      "scope": "Offline binary comparison, exact strict reversal and synthetic negative tests; no runtime adapter.",
+      "evidence": [
+        {
+          "target": "491c80438ab991fbd3b82a80802f61962a64bb7f",
+          "kind": "run",
+          "id": 49481467025
+        },
+        {
+          "target": "491c80438ab991fbd3b82a80802f61962a64bb7f",
+          "kind": "run",
+          "id": 49481467153
+        },
+        {
+          "target": "2be8bbc6d7035fc871a3877d9d0946419e303ad4",
+          "kind": "pr",
+          "id": 311
+        }
+      ],
+      "next": "PR 311 merged; applicable CI passed. Source authentication and live integration remain out of scope."
+    },
+    {
+      "id": "STAT-030-040",
+      "status": "CI_PASS",
+      "scope": "Offline paired window coverage, descriptive distributions, finite-range missingness bounds and enumerated claim guard.",
+      "evidence": [
+        {
+          "target": "6fafbb32b7a42ec6940a12acd90cb7c7bfc32a95",
+          "kind": "run",
+          "id": 49482320189
+        },
+        {
+          "target": "6fafbb32b7a42ec6940a12acd90cb7c7bfc32a95",
+          "kind": "run",
+          "id": 49482319491
+        },
+        {
+          "target": "8d392115c475df9750c2b3d61fe803f483cca7be",
+          "kind": "pr",
+          "id": 312
+        }
+      ],
+      "next": "PR 312 merged; applicable CI passed. No live adapter or inference authorization."
     }
   ],
   "known_issues": []
