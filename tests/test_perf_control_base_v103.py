@@ -38,4 +38,16 @@ class ControllerBase(unittest.TestCase):
         workflow=(root/".github/workflows/update-private-performance-attribution.yml").read_text()
         self.assertIn("PERF_CONTROL_REQUEST: ${{ inputs.perf_control_request || '' }}",workflow)
 
+    def test_workflow_pins_effective_controller_base(self):
+        workflow=(Path(__file__).resolve().parents[1]/".github/workflows/update-private-performance-attribution.yml").read_text()
+        for key,value in {**FIXED,**dict.fromkeys(DISABLED,"false")}.items():
+            with self.subTest(key=key):
+                line=next(l.strip() for l in workflow.splitlines() if l.strip().startswith(key+":"))
+                self.assertTrue(line.startswith(key+": ${{ inputs.perf_control_request && '"+value+"' || ("),line)
+        self.assertIn("FINMIND_TOKEN: ${{ !inputs.perf_control_request && secrets.FINMIND_TOKEN || '' }}",workflow)
+        self.assertIn("PERF_CONTROL_REQUEST: ${{ inputs.perf_control_request || '' }}",workflow)
+        # GitHub expressions use nonempty strings (including 'false') as truthy.
+        # These assertions inspect actual YAML; they do not execute GitHub expressions.
+        self.assertNotIn("PERF_CONTROL_GITHUB_DISPATCH_TOKEN:",workflow)
+
 if __name__=="__main__":unittest.main()
