@@ -189,6 +189,10 @@ nav .icon {
   font-weight: 650;
   text-decoration: none;
 }
+.terminal small {
+  font-weight: 500;
+  font-size: 11px;
+}
 .terminal:hover {
   background: #dce8ff;
 }
@@ -365,6 +369,11 @@ button.float:hover {
 #floor {
   top: var(--pad);
   left: var(--pad);
+}
+#viewMode {
+  left: calc(var(--pad) + 126px);
+  top: var(--pad);
+  color: var(--blue);
 }
 #floor .icon:first-child {
   color: #4265bd;
@@ -545,6 +554,44 @@ h2 {
 #detail,
 #preferences {
   padding: 17px 19px;
+}
+#diagnostics {
+  border-block: 1px solid var(--edge);
+  padding: 12px 0;
+  margin-top: 12px;
+}
+#diagnostics summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+#diagnostics dl {
+  margin-top: 12px;
+}
+#modeHint,
+.guide {
+  margin-top: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: #365281;
+  background: #f0f5ff;
+}
+#retry:not([hidden]) + #modeHint {
+  margin-top: 10px;
+}
+.filters {
+  display: flex;
+  gap: 8px;
+}
+.filters input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  padding: 9px;
+  border-radius: 8px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  border: 1px solid #b3c4d9;
 }
 #preferences label,
 .line {
@@ -850,8 +897,11 @@ time {
   font-variant-numeric: tabular-nums;
 }
 #directory {
-  height: 100%;
-  padding: 85px var(--pad) 124px;
+  position: absolute;
+  inset: calc(var(--pad) + 54px) 0 calc(var(--pad) + 71px);
+  padding: 6px var(--pad);
+  scroll-padding-block: 10px;
+  overscroll-behavior: contain;
   overflow: auto;
 }
 #directory h2,
@@ -868,9 +918,25 @@ time {
 .grid section {
   background: white;
   border-radius: 14px;
-  padding: 13px 18px;
+  padding: 5px 18px 10px;
+}
+.grid .room small {
+  margin-left: auto;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.grid .room .icon:last-child {
+  width: 15px;
+  color: var(--muted);
 }
 .grid .room {
+  width: 100%;
+  min-height: 46px;
+  justify-content: start;
+  border-bottom: 1px solid #ebeff5;
+  border-radius: 0;
   color: var(--room);
   padding: 0;
   white-space: normal;
@@ -884,6 +950,14 @@ time {
   :root {
     --pad: 30px;
     --bar: 80px;
+  }
+}
+@media (min-width: 1081px) and (max-width: 1200px) {
+  nav .icon {
+    display: none;
+  }
+  nav button {
+    padding: 0 10px;
   }
 }
 @media (max-width: 1120px) {
@@ -954,6 +1028,31 @@ time {
   }
 }
 @media (max-width: 680px) {
+  #panel:has(#preferences:not([hidden])) {
+    width: min(344px, calc(100% - 2 * var(--pad)));
+    max-height: min(74%, calc(100% - 88px));
+  }
+  #preferences {
+    padding: 14px;
+  }
+  #preferences label {
+    margin-bottom: 3px;
+  }
+  #retention {
+    margin-bottom: 0;
+  }
+  .pin {
+    font-size: 12px;
+    padding: 6px;
+    min-height: 32px;
+  }
+  .pin .icon {
+    width: 13px;
+    height: 13px;
+  }
+  #tags .icon {
+    display: none;
+  }
   #camera {
     bottom: calc(var(--pad) + 59px);
   }
@@ -1016,6 +1115,41 @@ time {
   }
 }
 @media (max-width: 420px) {
+  button.float {
+    padding: 0 8px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  #viewMode {
+    left: calc(var(--pad) + 99px);
+  }
+  .terminal {
+    gap: 2px;
+    padding: 0 5px;
+    flex-direction: column;
+    line-height: 1.15;
+    justify-content: center;
+  }
+  .terminal small {
+    font-size: 10px;
+  }
+  .badge {
+    font-size: 10px;
+    padding: 5px;
+  }
+  .badge:before {
+    display: none;
+  }
+  .filters {
+    gap: 5px;
+  }
+  .filters select {
+    min-width: 92px;
+    padding: 6px;
+  }
+  .pin .icon {
+    display: none;
+  }
   nav button .icon {
     display: none;
   }

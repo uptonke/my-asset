@@ -5,15 +5,16 @@ import { interior } from './interior.mjs';
 import { characters } from './people.mjs';
 import { rooms } from './office.mjs';
 
-const presets = { High: [1, 2048], Medium: [0.8, 1024], Low: [0.6, 0] };
-const defaultAngle = 0.43;
+const presets = { Auto: [1, 1024], High: [1, 2048], Medium: [0.8, 1024], Low: [0.6, 0] };
+const wideAngle = 0.43,
+  portraitAngle = 1.43;
 const clamp = T.MathUtils.clamp;
 const cos = Math.cos,
   sin = Math.sin;
 const vector = new T.Vector3();
 
 export function createView(canvas, context, controls) {
-  const renderer = new T.WebGLRenderer({ canvas, context, antialias: true, alpha: true });
+  const renderer = new T.WebGLRenderer({ canvas, context, antialias: false, alpha: true });
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 128);
   const light = new T.DirectionalLight(0xffecd6, 2.4);
@@ -83,21 +84,30 @@ export function createView(canvas, context, controls) {
   let width,
     height,
     scale,
+    dirty = true,
+    portrait = false,
+    defaultAngle = wideAngle,
     angle = defaultAngle,
     target = angle,
     zoom = 1,
     centerX = 0,
     centerZ = 0;
-  let quality = 'High',
+  let quality,
     resolution = 1;
-  const hits = [];
+  const hits = people.actors.map((_, id) => ({ id })),
+    byId = [...hits];
   function resize() {
+    dirty = true;
     background.invalidate();
     width = Math.max(1, canvas.clientWidth);
     height = Math.max(1, canvas.clientHeight);
-    const ratio = Math.min(devicePixelRatio, 1.5) * presets[quality][0] * resolution;
-    renderer.setPixelRatio(Math.min(ratio, 4096 / Math.max(width, height)));
-    renderer.setSize(width, height, false);
+    portrait = width < height * 0.84;
+    const nextAngle = portrait ? portraitAngle : wideAngle;
+    angle += nextAngle - defaultAngle;
+    target += nextAngle - defaultAngle;
+    defaultAngle = nextAngle;
+    const ratio = Math.min(devicePixelRatio, quality === 'Auto' ? 1.25 : 1.5) * presets[quality][0] * resolution;
+    renderer.setDrawingBufferSize(width, height, Math.min(ratio, 4096 / Math.max(width, height)));
   }
   function configure(q, r) {
     const size = presets[q][1];
@@ -106,10 +116,10 @@ export function createView(canvas, context, controls) {
       light.shadow.map = null;
       light.shadow.mapSize.set(size, size);
     }
+    if (quality !== q) renderer.shadowMap.needsUpdate = true;
     quality = q;
     resolution = r;
     renderer.shadowMap.enabled = light.castShadow = !!size;
-    renderer.shadowMap.needsUpdate = true;
     resize();
   }
   function project(x, y, z) {
@@ -133,12 +143,15 @@ export function createView(canvas, context, controls) {
   }
   function pan(dx, dy) {
     const { elevation } = camera.userData;
-    const x = dx / scale,
-      z = dy / scale / sin(elevation);
+    const unit = camera.userData.unit * zoom;
+    if (!unit) return;
+    const x = dx / unit,
+      z = dy / unit / sin(elevation);
     centerX = clamp(centerX - x * cos(angle) - z * sin(angle), -14, 14);
     centerZ = clamp(centerZ + x * sin(angle) - z * cos(angle), -8, 8);
   }
   function move(action, n, x = width / 2, y = height / 2) {
+    dirty = true;
     if (action === 'reset') {
       centerX = centerZ = 0;
       zoom = 1;
@@ -151,25 +164,27 @@ export function createView(canvas, context, controls) {
       zoom = next;
     }
     if (action === 'pan') pan(x, y);
-    controls.zoom.textContent = Math.round(100 * zoom) + '%';
+    if (action === 'reset' || action === 'zoom') controls.zoom.textContent = Math.round(100 * zoom) + '%';
   }
 
-  function draw(t, frame, selection, dt, reduced) {
+  function updateCamera(dt, reduced) {
     angle += (target - angle) * (reduced ? 1 : 1 - Math.exp(-Math.max(dt, 1 / 120) * 13));
     if (Math.abs(target - angle) < 0.001) angle = target;
-    const elevation = clamp(0.65 - (width / height - 1.64) * 0.18, 0.56, 0.7);
+    const elevation = portrait ? 0.91 : clamp(0.65 - (width / height - 1.64) * 0.18, 0.56, 0.7);
     camera.userData.elevation = elevation;
     const sx = Math.abs(sin(angle)),
       cz = Math.abs(cos(angle));
     const w = 28.5 * cz + 16.5 * sx;
     const d = 28.5 * sx + 16.5 * cz;
-    const lift = 1.02;
-    scale =
-      zoom *
-      Math.min(
-        Math.max(1, width - 54) / (w + 1.5),
-        Math.max(1, height - 91) / (d * sin(elevation) + 3.95 * cos(elevation))
-      );
+    // Turn the long axis up the screen, keeping the two rows of mobile controls clear.
+    camera.userData.unit = Math.min(
+      Math.max(1, width - (portrait ? 20 : 54)) / (w + (portrait ? 0.4 : 1.5)),
+      Math.max(1, height - (width <= 680 ? 210 : 91)) / (d * sin(elevation) + 3.95 * cos(elevation))
+    );
+    scale = zoom * camera.userData.unit;
+    // Preserve close-up detail and the manual high preset. At this distance a face is <36 pixels wide.
+    model.actorDetail(quality !== 'High' && scale * renderer.getPixelRatio() < 45);
+    const lift = portrait ? 1.02 - 30 / (scale * cos(elevation)) : 1.02;
     camera.userData.lift = lift;
     camera.position.set(
       centerX + 52 * sin(angle) * cos(elevation),
@@ -185,12 +200,17 @@ export function createView(canvas, context, controls) {
     });
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
+  }
+  function draw(t, frame, selection, dt, reduced) {
+    const cameraChanged = dirty || angle !== target;
+    if (cameraChanged) updateCamera(dt, reduced);
+    dirty = false;
     people.animate(t, frame, reduced);
-    hits.length = 0;
     people.actors.forEach(({ root }, id) => {
-      const { x, z } = root.position;
       const { route } = frame.agents[id];
-      hits.push({ ...project(x, route ? 1.35 : 1.08, z), id });
+      if (!cameraChanged && !route) return;
+      const { x, z } = root.position;
+      Object.assign(byId[id], project(x, route ? 1.35 : 1.08, z));
     });
     hits.sort((a, b) => b.y - a.y);
     picked.visible = selection?.kind === 'agent';
@@ -201,7 +221,7 @@ export function createView(canvas, context, controls) {
       outline.position.set((r.x0 + r.x1) / 2, 0.155, (r.z0 + r.z1) / 2);
       outline.scale.set(r.x1 - r.x0 - 0.22, 1, r.z1 - r.z0 - 0.22);
     }
-    controls.labels(project, hits, scale);
+    controls.labels(project, byId, scale, width, height, portrait, cameraChanged);
     const cached = background.render();
     const { render, memory } = renderer.info;
     return {

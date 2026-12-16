@@ -37,6 +37,10 @@ export function kit(scene) {
     pole: new T.CylinderGeometry(0.5, 0.5, 1, 7),
     plane: new T.PlaneGeometry(),
   };
+  const distant = {
+    ball: new T.SphereGeometry(0.5, 7, 5),
+    oval: new T.SphereGeometry(0.5, 10, 7),
+  };
   const materials = new Map();
   const textures = new Set();
   const batch = new Map();
@@ -140,6 +144,11 @@ export function kit(scene) {
     fixed.clear();
     batch.clear();
   }
+  function actorDetail(small) {
+    for (const { mesh, type } of moving) {
+      mesh.geometry = (small && distant[type]) || shapes[type];
+    }
+  }
   function update() {
     live.updateMatrixWorld(true);
     moving.forEach(upload);
@@ -149,6 +158,7 @@ export function kit(scene) {
       if (m.isInstancedMesh) m.dispose();
     });
     Object.values(shapes).forEach((g) => g.dispose());
+    Object.values(distant).forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());
   }
@@ -160,6 +170,7 @@ export function kit(scene) {
     shadow,
     part,
     bake,
+    actorDetail,
     update,
     dispose,
     ...Object.fromEntries(

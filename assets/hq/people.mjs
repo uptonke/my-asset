@@ -78,6 +78,14 @@ export function characters(k) {
       pad(shin, black, 0, -0.442, 0.059, 0.259, 0.189, 0.418);
       return { s, shoulder, elbow, thigh, shin };
     });
+    // Rigid clothing, hair and accessories follow their joint. Only the eyes
+    // and mouth change their own local transforms among the mesh parts.
+    root.traverse((part) => {
+      if (!part.children.length && part !== mouth && !eyes.includes(part)) {
+        part.updateMatrix();
+        part.matrixAutoUpdate = false;
+      }
+    });
     return { root, body, torso, head, limbs, eyes, mouth };
   });
   const animate = (t, frame, reduced) => {

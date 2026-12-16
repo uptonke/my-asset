@@ -139,9 +139,8 @@ export function inspector(invalidate, read, decide) {
   for (const r of rooms) {
     const num = staff.filter((a) => a.room === r.id).length;
     const entry = roomButton(r, '', r.name);
-    entry.append(node('span', '', num));
+    entry.append(node('span', '', '編制 ' + num + ' 人'));
     menu.append(entry);
-    if (['ops', 'reception'].includes(r.id)) continue;
     const pin = roomButton(r, 'pin', r.label);
     pin.tabIndex = -1;
     pin.title = r.name;
@@ -220,6 +219,37 @@ export function inspector(invalidate, read, decide) {
     if (kind === 'agent') show({ kind, id: Number(id) });
     else show({ kind, id });
   });
+  function filters(selection) {
+    const bar = node('div', 'filters');
+    const query = node('input');
+    query.type = 'search';
+    query.maxLength = 60;
+    query.placeholder = '搜尋姓名、職稱或任務';
+    query.setAttribute('aria-label', query.placeholder);
+    query.value = selection.query ?? '';
+    const status = node('select');
+    status.setAttribute('aria-label', selection.kind === 'agents' ? '成員狀態' : '事件發生時的狀態');
+    status.add(new Option('全部狀態', ''));
+    for (const [state, title] of Object.entries(stateName)) status.add(new Option(title, state));
+    status.value = selection.status ?? '';
+    query.oninput = status.onchange = () => {
+      selection.query = query.value;
+      selection.status = status.value;
+      changeKey = null;
+      refresh(read());
+    };
+    bar.append(query, status);
+    return bar;
+  }
+  function matches(entry) {
+    if (selected.status && selected.status !== entry.state) return false;
+    if (!selected.query) return true;
+    const a = staff[entry.id];
+    return [a.name, a.role, entry.task, stateName[entry.state], eventTitle(entry)]
+      .join(' ')
+      .toLowerCase()
+      .includes(selected.query.trim().toLowerCase());
+  }
   function show(next, back = false) {
     if (!selected && next) restore = menu.hidden ? document.activeElement : el('floor');
     toggleMenu(false);
@@ -232,6 +262,7 @@ export function inspector(invalidate, read, decide) {
     for (const { pin, r } of pins) pin.classList.toggle('selected', kind === 'room' && next.id === r.id);
     el('tooltip').hidden = true;
     panel.hidden = !next;
+    el('preferences').hidden = kind !== 'settings';
     invalidate();
     if (!next) {
       detail.replaceChildren();
@@ -242,7 +273,6 @@ export function inspector(invalidate, read, decide) {
       return;
     }
     el('back').hidden = !prior;
-    el('preferences').hidden = kind !== 'settings';
     detail.hidden = kind === 'settings';
     detail.replaceChildren();
     panel.scrollTop = 0;
@@ -257,10 +287,11 @@ export function inspector(invalidate, read, decide) {
       settings: '設定',
     };
     el('heading').textContent = heading[kind];
-    if (kind === 'agents') detail.append(roster(frame.agents));
+    if (kind === 'agents' || kind === 'activity')
+      detail.append(filters(next), node('h3', 'summary'), node('div', kind === 'agents' ? 'members' : 'timeline'));
     if (kind === 'room') {
       const agents = frame.agents.filter((a) => a.room === room.id);
-      detail.append(node('h3', '', agents.length + ' 位模擬成員'), roster(agents));
+      detail.append(node('h3', 'summary'), roster(agents));
     }
     if (kind === 'agent') {
       const a = frame.agents[next.id];
@@ -294,9 +325,6 @@ export function inspector(invalidate, read, decide) {
         roomButton(home, 'link', '查看部門')
       );
     }
-    if (kind === 'activity') {
-      detail.append(node('h3', '', '模擬活動紀錄'), node('div', 'timeline'));
-    }
     changeKey = null;
     refresh(frame);
     el('heading').focus({ preventScroll: true });
@@ -313,8 +341,41 @@ export function inspector(invalidate, read, decide) {
       }
     }
     if (!selected) return;
+    if (selected.kind === 'room') {
+      const members = frame.agents.filter((a) => a.room === selected.id);
+      const count = (status) => members.filter((a) => a.state === status).length;
+      const summary =
+        '編制 ' +
+        members.length +
+        ' 人 · 已完成 ' +
+        count('Completed') +
+        ' · 待核准 ' +
+        count('Awaiting approval') +
+        ' · 受阻 ' +
+        count('Blocked');
+      if (summary !== changeKey) detail.querySelector('.summary').textContent = changeKey = summary;
+      return;
+    }
+    if (selected.kind === 'agents') {
+      const members = frame.agents.filter(matches);
+      const key = members.map((a) => a.id).join(',');
+      if (changeKey === key) return;
+      changeKey = key;
+      const list = detail.querySelector('.members');
+      const focused = list.querySelector('button:focus')?.dataset.id;
+      detail.querySelector('.summary').textContent = members.length
+        ? '符合條件的成員 ' + members.length + ' 人'
+        : '找不到符合條件的成員';
+      list.replaceChildren(roster(members));
+      if (focused)
+        (list.querySelector('[data-id="' + focused + '"]') ?? detail.querySelector('input')).focus({
+          preventScroll: true,
+        });
+      return;
+    }
     if (selected.kind === 'pending') {
-      const key = pending.map((a) => a.id).join(',');
+      const blocked = frame.agents.filter((a) => a.state === 'Blocked');
+      const key = pending.map((a) => a.id).join(',') + '/' + blocked.map((a) => a.id).join(',');
       if (key === changeKey) return;
       changeKey = key;
       const focused = detail.querySelector('button:focus')?.dataset.id;
@@ -323,10 +384,12 @@ export function inspector(invalidate, read, decide) {
         list.append(action('row', 'agent', a.id, avatar(a), info(a.name + ' · ' + a.role, a.task), icon('next')));
       }
       detail.replaceChildren(
+        node('p', 'guide', '選一項模擬任務，依驗收重點核准或退回。遇到受阻的任務，可協助成員排除障礙。'),
         node('h3', '', pending.length ? pending.length + ' 項模擬任務待核准' : '目前沒有待核准的任務'),
         list
       );
-      if (focused) list.querySelector('[data-id="' + focused + '"]')?.focus({ preventScroll: true });
+      if (blocked.length) detail.append(node('h3', '', blocked.length + ' 項受阻 · 選取成員查看原因'), roster(blocked));
+      if (focused) detail.querySelector('[data-id="' + focused + '"]')?.focus({ preventScroll: true });
       return;
     }
     const t = detail.querySelector('.timeline');
@@ -360,58 +423,106 @@ export function inspector(invalidate, read, decide) {
     const key = events[0].at + '-' + events[0].serial + '-' + events[0].id;
     if (key !== changeKey && !t.contains(document.activeElement)) {
       changeKey = key;
-      t.replaceChildren(rows(events, a));
+      const visible = a ? events : events.filter(matches);
+      if (!a)
+        detail.querySelector('.summary').textContent = visible.length
+          ? '最近 ' + events.length + ' 筆動態中符合 ' + visible.length + ' 筆'
+          : '找不到符合條件的動態';
+      t.replaceChildren(rows(visible, a));
     }
   }
   function directory(message) {
     const grid = node('div', 'grid');
     for (const room of rooms) {
       const tile = node('section');
-      tile.append(roomButton(room, 'room', room.name), roster(read().agents.filter((a) => a.room === room.id)));
+      const members = read().agents.filter((a) => a.room === room.id);
+      const heading = roomButton(room, 'room', room.name);
+      heading.append(node('small', '', '編制 ' + members.length + ' 人'), icon('next'));
+      tile.append(heading, roster(members));
       grid.append(tile);
     }
-    el('directory').replaceChildren(node('h2', '', '辦公室概況'), node('p', '', message), grid);
+    const directory = el('directory');
+    directory.replaceChildren(node('h2', '', '辦公室概況'));
+    if (message) directory.append(node('p', '', message));
+    directory.append(node('p', '', '選取部門或成員查看任務。前往「待核准」練習審核與排除障礙。'), grid);
   }
-  function labels(project, hits, scale) {
-    if (el('labels').hidden) return;
+  let lastFrame, used;
+  function labels(project, hits, scale, width, height, portrait, cameraChanged) {
+    if (el('labels').hidden) {
+      used = null;
+      return;
+    }
     const frame = read();
-    const used = [];
-    for (const { r, pin } of pins) {
-      const front = r.z0 > 0;
-      const x = (r.x0 + r.x1) / 2 + (front ? 0.3 : 0),
-        z = front ? r.z0 + 0.68 : r.z0 + 0.48;
-      const p = project(x, front ? 1.64 : 3.49, z);
-      const near = used.some((o) => Math.abs(o.x - p.x) < 113 && Math.abs(o.y - p.y) < 37);
-      pin.hidden =
-        near ||
-        hits.some(
-          (h) =>
-            !staff[h.id].route && Math.abs(h.x - p.x) < 54 && Math.abs(h.y - scale * 0.39 - p.y + 15) < scale * 0.37
-        );
-      if (!pin.hidden) {
-        used.push(p);
-        pin.style.transform = 'translate(' + Math.round(p.x) + 'px,' + Math.round(p.y) + 'px)';
+    if (!cameraChanged && used && lastFrame === frame) return;
+    lastFrame = frame;
+    // Pins use the same dimensions as the CSS breakpoints, with space for their pointers.
+    const half = width <= 420 ? 33 : width <= 680 ? 42 : width <= 1080 ? 43 : width >= 1750 ? 60 : 54;
+    const top = width <= 1080 ? 95 : 111,
+      bottom = height - (width <= 680 ? 136 : 101);
+    const inside = (x, y) => x >= 0 && x <= width && y > 0 && y < height;
+    if (cameraChanged || !used) {
+      used = [];
+      for (const { r, pin } of pins) {
+        const front = r.z0 > 0;
+        const x = portrait && r.id !== 'ops' ? r.x0 + (r.x1 - r.x0) * 0.19 : (r.x0 + r.x1) / 2 + (front ? 0.3 : 0);
+        const z = portrait || r.id === 'ops' ? (r.z0 + r.z1) / 2 : r.z0 + (front ? 0.68 : 0.48);
+        const p = project(x, portrait ? 2.8 : front || r.id === 'ops' ? 1.64 : 3.49, z);
+        const px = Math.round(Math.max(half + 5, Math.min(width - half - 5, p.x)));
+        let best;
+        if (inside(p.x, p.y)) {
+          // Choose the nearest clear position. Keep the title visible if every option covers a person.
+          for (const offset of [0, -20, 20, -40, 40, -60, 60]) {
+            const py = Math.round(p.y + offset);
+            if (py < top || py > bottom || used.some((o) => Math.abs(o.x - px) < 2 * half && Math.abs(o.y - py) < 40))
+              continue;
+            best ??= { x: px, y: py };
+            if (
+              !hits.some(
+                (h) =>
+                  !staff[h.id].route &&
+                  Math.abs(h.x - px) < half &&
+                  Math.abs(h.y - scale * 0.39 - py + 15) < scale * 0.37 + 10
+              )
+            ) {
+              best = { x: px, y: py };
+              break;
+            }
+          }
+        }
+        if (pin.hidden !== !best) pin.hidden = !best;
+        if (best) {
+          used.push(best);
+          const transform = 'translate(' + best.x + 'px, ' + best.y + 'px)';
+          if (pin.style.transform !== transform) pin.style.transform = transform;
+        }
       }
     }
-    // Only a few exceptional states need badges at room scale.
     let visible = 0;
     for (const b of signals) {
       const a = frame.agents[b.dataset.id];
       const symbol = { 'Awaiting approval': 'clock', Blocked: 'blocked', Completed: 'check' }[a.state];
-      b.hidden = true;
-      if (!symbol || visible >= 4 || scale < 25) continue;
-      const h = hits.find((h) => h.id === a.id);
+      const h = hits[a.id];
       const x = h.x + scale * 0.48,
         y = h.y - scale * 0.72;
-      if (used.some((p) => Math.abs(p.x - x) < 66 && Math.abs(p.y - y) < 33)) continue;
+      const hide =
+        !symbol ||
+        visible >= 4 ||
+        scale < 25 ||
+        x < 18 ||
+        x > width - 18 ||
+        y < top ||
+        y > bottom ||
+        used.some((p) => Math.abs(p.x - x) < half + 15 && Math.abs(p.y - y - 14) < 33);
+      if (b.hidden !== hide) b.hidden = hide;
+      if (hide) continue;
       if (b.dataset.state !== a.state) {
         b.dataset.state = a.state;
         b.replaceChildren(icon(symbol));
         b.title = a.name + ' · ' + stateName[a.state];
         b.setAttribute('aria-label', b.title);
       }
-      b.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
-      b.hidden = false;
+      const transform = 'translate(' + Math.round(x) + 'px, ' + Math.round(y) + 'px)';
+      if (b.style.transform !== transform) b.style.transform = transform;
       visible++;
     }
   }
@@ -421,6 +532,7 @@ export function inspector(invalidate, read, decide) {
   el('back').onclick = () => show(prior, true);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (e.target.type === 'search' && e.target.value) return;
       if (!menu.hidden) {
         toggleMenu(false);
         el('floor').focus();
