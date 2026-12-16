@@ -189,3 +189,31 @@ direct({**p3,'perf_publication_v103':{'run_id':5,'attempt':1,'head_sha':head,'re
 db.run("SET ROLE perf_recovery_observer_v103; DELETE FROM public.perf_publisher_recovery_events_v103;",denied='42501')
 require(db.run('SELECT count(*) FROM public.perf_publisher_recovery_events_v103;')=='1','recovery history preserved')
 print('PERF_V103_STRICT_FENCE_RECOVERY_PASS')
+
+# V110 strict admission: ordinary publishers and control reservation exclude one another.
+db.run((root/'sql/perf_publisher_admission_v110.sql').read_text())
+req4='12345678-1234-1234-1234-123456789ac1'
+db.run("UPDATE public.perf_report_control_v102 SET finished_at=clock_timestamp()-interval '11 minutes';")
+reserve4=f"SELECT public.perf_report_transition_v102('reserve','{req4}');"
+db.run(reserve4,role='service_role',denied='P0001') # run 6 owns the publisher lock
+require(recover(run=6),'terminal recovery of synthetic run 6')
+require(json.loads(db.run(reserve4,role='service_role'))['admitted'] is True,'controller reserves free publisher')
+require(not call('claim',7),'ordinary publisher cannot bypass reserved controller')
+def claim_v110(request=req4,run=8,attempt=1,sha=head,created='clock_timestamp()',observed='clock_timestamp()',role='service_role',denied=None):
+ return db.run(f"SELECT public.perf_claim_controller_v110('{request}',{run},{attempt},'{sha}',{created},{observed});",role=role,denied=denied)=='t'
+for role in ('anon','authenticated'):claim_v110(role=role,denied='42501')
+controller_claim(request=req4,run=8,denied='42501')
+require(not claim_v110(request=req3),'wrong reserved request')
+require(not claim_v110(created="clock_timestamp()-interval '1 day'"),'stale GitHub creation')
+require(not claim_v110(observed="clock_timestamp()+interval '1 day'"),'future observation')
+require(db.run("SELECT state FROM public.perf_report_control_v102;")=='RESERVED','denial leaves reservation unchanged')
+require(claim_v110(),'controller claims before gateway tracks')
+require(db.run("SELECT state FROM public.perf_report_control_v102;")=='TRACKED','atomic observation and claim')
+require(not claim_v110(),'duplicate claim blocked')
+require(not call('claim',7),'ordinary claim blocked during tracked controller')
+require(not call('release',8),'no receipt cannot release')
+require(recover(run=8),'observer can recover terminal worker')
+require(not call('claim',7),'tracked reservation remains until terminal observation')
+db.run(f"SELECT public.perf_report_transition_v102('observe','{req4}',8,1,'{head}',clock_timestamp(),'failure',NULL);",role='service_role')
+require(call('claim',7),'ordinary publisher admitted after terminal observation')
+print('PERF_V110_MUTUAL_ADMISSION_PASS')
