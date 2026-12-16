@@ -67,9 +67,9 @@ body::before {display:none!important}
 .terminal-overview-page {display:flex;flex-direction:column;gap:16px}
 .terminal-overview-page>.terminal-page-heading {order:0}
 .terminal-overview-page>.terminal-hero {order:1}
-.terminal-overview-page>.nav-change-overview {order:2}
-.terminal-overview-page>.terminal-shortcuts {order:3}
-.terminal-overview-page>.management-overview {order:4}
+.terminal-overview-page>.terminal-shortcuts {order:2}
+.terminal-overview-page>.management-overview {order:3}
+.terminal-overview-page>.nav-change-overview {order:4}
 .terminal-overview-page>#market-intelligence-summary-panel-v2 {order:5}
 .terminal-page-heading {display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .terminal-page-heading h2 {font-size:28px!important;font-weight:650!important;letter-spacing:-.035em!important;line-height:1.2!important;color:#d9ad57;margin:4px 0}
@@ -695,3 +695,12 @@ html,body,#app.terminal-bbg {font-size:13px!important}
 #app.terminal-bbg .fire-stage-fields input[aria-label="FIRE 年份"] {width:76px!important;min-width:76px}
 #app.terminal-bbg .nav-change-waterfall .nav-change-chart-scroll {align-self:stretch;width:100%;height:auto;max-height:none;overflow-x:auto;overflow-y:hidden}
 #app.terminal-bbg .nav-change-waterfall .nav-change-chart-scroll svg {display:block;width:100%!important;max-width:100%!important;height:auto!important;max-height:none!important;aspect-ratio:auto!important;overflow:visible}
+
+/* UI 1.1.0: source order matches visual and keyboard reading order. */
+.ia-priority-nav {display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+#app .ia-priority-nav button {max-width:100%;white-space:normal}
+#app :is(#portfolio-overview,#port-nav-change,#attr-trade-explorer,#synthetic-risk-engine-v03,#mc-optimizer-research-v205,#optimizer-decision-summary,#mon-decision-center,#mon-alert-center,#mon-governance-evidence,#ledger-wizard,#ledger-records) {scroll-margin-top:calc(var(--app-header-height, 70px) + 16px)}
+#app .ia-holdings-diagnostics {min-width:0;border:1px solid #334156;padding:10px 12px}
+#app .ia-holdings-diagnostics>summary {cursor:pointer;color:#d9ad57;font-weight:600;padding:8px 0}
+#app .ia-holdings-diagnostics #quant-meta-inline-panel-v10 {margin:8px 0 0}
+#app :is(#portfolio-overview,#port-nav-change,#attr-trade-explorer,#synthetic-risk-engine-v03,#mon-decision-center,#mon-alert-center,#mon-governance-evidence,#ledger-wizard,#ledger-records):focus-visible {outline:2px solid #d9ad57;outline-offset:2px}

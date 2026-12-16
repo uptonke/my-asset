@@ -100,11 +100,11 @@
   function ensureQuantPanel() {
     let p = document.getElementById(Q_PANEL_ID);
     if (p) return p;
-    const anchor = $(".holdings-terminal-view");
+    const anchor = document.getElementById("holdings-quant-details");
     if (!anchor) return null;
     p = document.createElement("div");
     p.id = Q_PANEL_ID;
-    anchor.insertBefore(p, anchor.firstChild);
+    anchor.appendChild(p);
     return p;
   }
 

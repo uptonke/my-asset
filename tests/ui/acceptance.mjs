@@ -18,6 +18,7 @@ const hasAgentTabs=fs.readFileSync(path.join(root,'index.html'),'utf8').includes
 if(!process.env.UI_ROOT)assert.ok(hasEcon,'Candidate must contain ECON workspace');
 const hasCloseout=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="audt-closeout"');
 const hasCompactAudit=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('audt-compact-kpis');
+const hasIa=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="port-nav-change"');
 const hasUiReadiness=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('data-portfolio-readiness');
 const hasNavPolish=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('class="nav-change-mobile"');
 const hasNavCloseout=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('UI v4.7.9.8</span>');
@@ -351,17 +352,18 @@ try{
    assert.equal(overflow,null,label+' '+code+' document overflow '+JSON.stringify(overflow));
    if(code==='PORT'&&hasNavPolish){
     const card=page.locator('.nav-change-overview');
-    assert.equal(await card.evaluate(el=>el.previousElementSibling?.matches('.terminal-hero')),true);
+    assert.equal(await card.evaluate(el=>el.previousElementSibling?.matches(document.getElementById('port-nav-change')?'#portfolio-overview':'.terminal-hero')),true);
     assert.match(await card.innerText(),/−250/);
     if(hasNavCloseout){
       const layout=await card.evaluate(el=>{
-        const hero=el.previousElementSibling,shortcuts=el.nextElementSibling,history=shortcuts?.nextElementSibling;
+        const hero=document.querySelector('.terminal-overview-page>.terminal-hero'),shortcuts=document.querySelector('.terminal-overview-page>.terminal-shortcuts'),history=document.getElementById('portfolio-overview');
         const box=n=>{const r=n.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height};};
         const cards=[...el.querySelectorAll('.nav-change-overview-grid > .ws-card')].map(n=>{const c=getComputedStyle(n);return {border:c.borderTopWidth,style:c.borderTopStyle,background:c.backgroundColor,top:box(n).top};});
         return {hero:box(hero),nav:box(el),shortcuts:box(shortcuts),history:box(history),cards};
       });
       assert.ok(layout.hero.height>0&&layout.hero.bottom<=layout.nav.top+1,label+' NAV must appear below hero '+JSON.stringify(layout));
-      assert.ok(layout.nav.bottom<=layout.shortcuts.top+1&&layout.shortcuts.bottom<=layout.history.top+1,label+' overview visual order');
+      if(hasIa)assert.ok(layout.hero.bottom<=layout.shortcuts.top+1&&layout.shortcuts.bottom<=layout.history.top+1&&layout.history.bottom<=layout.nav.top+1,label+' overview result-first visual order');
+      else assert.ok(layout.nav.bottom<=layout.shortcuts.top+1&&layout.shortcuts.bottom<=layout.history.top+1,label+' overview visual order');
       assert.equal(layout.cards.length,2);
       for(const c of layout.cards){assert.equal(c.border,'1px');assert.equal(c.style,'solid');assert.equal(c.background,'rgb(17, 27, 43)');}
       if(label==='mobile')assert.ok(layout.cards[0].top<layout.cards[1].top,'mobile stacked attribution cards');
@@ -369,6 +371,7 @@ try{
     }
    }
    if(code==='PERF'){
+    if(hasIa){assert.equal(await page.getByRole('navigation',{name:'績效快速導覽'}).count(),1);assert.ok(await page.getByRole('navigation',{name:'績效快速導覽'}).evaluate(el=>Boolean(el.compareDocumentPosition(document.getElementById('perf-nav-change'))&Node.DOCUMENT_POSITION_FOLLOWING)));}
     if(hasPerfControl){await page.getByRole('button',{name:'生成私人績效報告',exact:true}).waitFor({state:'visible'});assert.equal(await page.locator('#perf-report-control a').getAttribute('href'),'https://github.com/uptonke/my-asset/actions/workflows/update-private-performance-attribution.yml');if(hasUiReadiness){await page.waitForFunction(()=>[...document.querySelectorAll('#perf-report-control button')].length===3&&[...document.querySelectorAll('#perf-report-control button')].every(b=>!b.disabled));assert.match(await page.locator('#perf-control-readiness').innerText(),/伺服器確認/);}}
     const period=page.locator('#perf-pnl-period');
     assert.equal(await period.inputValue(),'1W');
@@ -415,10 +418,12 @@ try{
     assert.match(await row.innerText(),/ABOVE_MAX/);
    }
    if(code==='ATTR'){
+    if(hasIa){const before=await page.locator('#attr-period').count()?await page.locator('#attr-period').inputValue():null;await page.getByRole('button',{name:'直達逐筆交易證據',exact:true}).click();assert.equal(await page.locator('#attr-trade-explorer').evaluate(el=>document.activeElement===el),true);assert.match(await page.locator('#attr-trade-explorer').innerText(),/獨立於期間/);if(before!==null)assert.equal(await page.locator('#attr-period').inputValue(),before);}
     assert.match(await page.locator('.attr-bridge-lanes').innerText(),/INCOMPLETE_SPLIT/);
     assert.match(await page.locator('.attr-bridge-lanes').innerText(),/2\.000/);
    }
    if(code==='AUDT'){
+    if(hasIa)assert.ok(await page.locator('#audt-priority-worklist').evaluate(el=>Boolean(el.compareDocumentPosition(document.getElementById('audt-legacy-detail'))&Node.DOCUMENT_POSITION_FOLLOWING)));
     if(hasCompactAudit){
       assert.equal(await page.locator('.audt-compact-kpis > .ws-card').count(),6);
       assert.equal(await page.locator('#research-quality .ws-overview > .audt-kpis').count(),0);
@@ -713,6 +718,7 @@ try{
    await draft.fill('');
    if(hasAgentTabs)await agent.locator('[data-agent-section="review"]').click();
    await page.evaluate(()=>window.scrollTo(0,0));
+   if(hasIa)assert.ok(await agent.locator('#agent-priority-evidence').evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector('#research-agent .agent-unified'))&Node.DOCUMENT_POSITION_FOLLOWING)));
    await page.screenshot({path:path.join(out,label+'-AGENT.png'),animations:'disabled'});
    // The legacy details stays available for RCTL but restore its initial collapsed state.
    await selectTab('analytics:risk','RCTL');
@@ -727,6 +733,14 @@ try{
    assert.ok(routes.includes(route),'known route '+route);
    await sections.nth(routes.indexOf(route)).waitFor({state:'visible'});
    assert.equal(await page.locator('.terminal-content > section:visible').count(),1);
+   if(hasIa){
+    if(code==='MON'){await page.getByRole('button',{name:'警報明細',exact:true}).click();assert.equal(await page.locator('#mon-alert-center').evaluate(el=>document.activeElement===el),true);}
+    if(code==='HOLD'){const details=page.locator('#holdings-quant-details');await details.locator('#quant-meta-inline-panel-v10').waitFor({state:'attached',timeout:20000});assert.equal(await details.evaluate(el=>el.open),false);assert.ok(await details.evaluate(el=>el.previousElementSibling.matches('.holdings-terminal-shell')));await details.locator('summary').click();assert.equal(await details.evaluate(el=>el.open),true);await details.locator('summary').click();}
+    if(code==='RCTL'||code==='OPT'){assert.ok(await page.locator('#synthetic-risk-engine-v03').evaluate(el=>Boolean(el.compareDocumentPosition(document.getElementById('mc-optimizer-research-v205'))&Node.DOCUMENT_POSITION_FOLLOWING)));assert.ok(source.indexOf('id="optimizer-decision-summary"')<source.indexOf('① 目標權重、來源依據與人工票據'));}
+    if(code==='LEDG'){assert.equal(await page.locator('#ledger-initial-guidance').isVisible(),true);assert.equal(await page.getByRole('button',{name:'確認送出',exact:true}).isDisabled(),true);await page.getByRole('button',{name:'查閱流水帳',exact:true}).click();assert.equal(await page.locator('#ledger-records').evaluate(el=>document.activeElement===el),true);}
+   }
+   await page.evaluate(()=>window.scrollTo(0,0));
+   await page.screenshot({path:path.join(out,label+'-'+code+'.png'),animations:'disabled'});
   }
   if(label==='desktop'){
    // Exercise each real change event and wait for its debounced cloud write before
