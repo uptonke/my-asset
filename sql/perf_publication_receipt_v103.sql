@@ -94,4 +94,25 @@ BEGIN
  IF has_function_privilege('anon',f,'EXECUTE') OR has_function_privilege('authenticated',f,'EXECUTE')
  OR EXISTS(SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE p.oid=f AND a.grantee NOT IN(p.proowner,(SELECT oid FROM pg_roles WHERE rolname='service_role'))) THEN RAISE EXCEPTION 'receipt verifier ACL drift'; END IF;
 END $verify_acl$;
+-- Serialize active-report verification and the success transition.
+-- Same control -> portfolio lock ordering as receipt recording.
+CREATE FUNCTION public.perf_complete_publication_v103(p_request uuid,p_run bigint,p_attempt integer,p_head text,p_observed timestamptz)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $complete$
+BEGIN
+ PERFORM 1 FROM public.perf_report_control_v102 WHERE singleton FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'PERF reservation unavailable'; END IF;
+ PERFORM 1 FROM public.portfolio_db WHERE id=1 FOR UPDATE;
+ IF NOT FOUND OR public.perf_verify_publication_v103(p_request,p_run,p_attempt,p_head) IS DISTINCT FROM true THEN
+  RAISE EXCEPTION 'PERF publication unconfirmed';
+ END IF;
+ RETURN public.perf_report_transition_v102('observe',p_request,p_run,p_attempt,p_head,p_observed,'success',NULL);
+END $complete$;
+REVOKE ALL ON FUNCTION public.perf_complete_publication_v103(uuid,bigint,integer,text,timestamptz) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.perf_complete_publication_v103(uuid,bigint,integer,text,timestamptz) TO service_role;
+DO $complete_acl$
+DECLARE f regprocedure:='public.perf_complete_publication_v103(uuid,bigint,integer,text,timestamptz)'::regprocedure;
+BEGIN
+ IF has_function_privilege('anon',f,'EXECUTE') OR has_function_privilege('authenticated',f,'EXECUTE')
+ OR EXISTS(SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE p.oid=f AND a.grantee NOT IN(p.proowner,(SELECT oid FROM pg_roles WHERE rolname='service_role'))) THEN RAISE EXCEPTION 'completion ACL drift'; END IF;
+END $complete_acl$;
 COMMIT;
