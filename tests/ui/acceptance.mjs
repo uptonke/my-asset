@@ -23,6 +23,7 @@ const hasIa=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="p
 const hasUiReadiness=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('data-portfolio-readiness');
 const hasNavPolish=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('class="nav-change-mobile"');
 const hasVisual130=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('100-ui-visual-system.css?v=ui-v130');
+const hasVisual140=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('101-ui-workspace-refinement.css?v=ui-v140');
 const hasNavCloseout=hasVisual130||fs.readFileSync(path.join(root,'index.html'),'utf8').includes('UI v4.7.9.8</span>');
 const origin='http://localhost:4173';
 const hasDetail=fs.existsSync(path.join(root,'assets/js/agent-cro-selection-v191.mjs'));
@@ -326,7 +327,8 @@ try{
    assert.match(await hero.locator('.terminal-hero-primary strong').innerText(),/^NT\$\s*0(?:\.0+)?$/,'loaded empty ledger is a genuine zero');
   }
   const uiVersion=await page.locator('.terminal-ui-version').innerText();
-  if(hasVisual130)assert.equal(uiVersion,'UI 1.3.0');
+  if(hasVisual140)assert.equal(uiVersion,'UI 1.4.0');
+  else if(hasVisual130)assert.equal(uiVersion,'UI 1.3.0');
   else if(hasNavCloseout)assert.equal(uiVersion,'UI v4.7.9.8');
   else if(hasNavPolish)assert.equal(uiVersion,'UI v4.7.9');
   else assert.match(uiVersion,/^UI v4\.6\./);
@@ -404,6 +406,17 @@ try{
       const chart=panel.locator(label==='mobile'?'.nav-change-mobile':'.nav-change-desktop');
       await chart.waitFor({state:'visible'});
       if(hasPerfControl&&label!=='mobile'){const svg=chart.locator('svg');const bounds=await svg.boundingBox(),parent=await chart.boundingBox();assert.ok(bounds&&parent&&bounds.width>=parent.width*.95&&bounds.height>100,'waterfall uses full width and visible height');}
+      if(hasVisual140){
+        if(label==='mobile'){
+          const axis=chart.locator('.nav-change-mobile-axis');
+          assert.equal(await axis.evaluate(el=>getComputedStyle(el).color),'rgb(185, 200, 218)');
+        }else{
+          const grid=chart.locator('.nav-change-gridline').first();
+          assert.equal(await grid.evaluate(el=>getComputedStyle(el).stroke),'rgb(51, 65, 85)');
+          const tick=chart.locator('svg g>text[text-anchor="end"]').first();
+          assert.equal(await tick.evaluate(el=>getComputedStyle(el).fill),'rgb(185, 200, 218)');
+        }
+      }
       assert.equal(await panel.locator('.nav-change-kpis > .ws-card').count(),4);
       assert.equal(await panel.locator('.nav-change-kpis').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),label==='mobile'?2:4);
       assert.equal(await panel.locator(label==='mobile'?'.nav-change-desktop':'.nav-change-mobile').isVisible(),false);
@@ -434,6 +447,10 @@ try{
     const row=page.locator('.aloc-comparison tbody tr').first();
     assert.match(await row.innerText(),/-2\.00%/);
     assert.match(await row.innerText(),/ABOVE_MAX/);
+    if(hasVisual140){
+      const tick=page.locator('.aloc-comparison .ui-axis span').first();
+      assert.equal(await tick.evaluate(el=>getComputedStyle(el).color),'rgb(185, 200, 218)');
+    }
    }
    if(code==='ATTR'){
     if(hasIa){const before=await page.locator('#attr-period').count()?await page.locator('#attr-period').inputValue():null;await page.getByRole('button',{name:'直達逐筆交易證據',exact:true}).click();assert.equal(await page.locator('#attr-trade-explorer').evaluate(el=>document.activeElement===el),true);assert.match(await page.locator('#attr-trade-explorer').innerText(),/獨立於期間/);if(before!==null)assert.equal(await page.locator('#attr-period').inputValue(),before);}

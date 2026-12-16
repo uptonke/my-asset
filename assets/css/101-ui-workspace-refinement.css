@@ -1,0 +1,52 @@
+/* UI 1.4.0 — local workspace refinement. Presentation only.
+   Keep chart coordinates, series/zero/status colors, table geometry and
+   responsive layouts unchanged. Scope neutral annotations, never status text. */
+#app.terminal-bbg .terminal-research-page .management-group-head>div>span {
+  color:var(--visual-muted);line-height:1.5;
+}
+#app.terminal-bbg .terminal-main .research-module-name>small {
+  color:var(--visual-muted);line-height:1.5;
+}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-head p,
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-note {
+  color:var(--visual-muted);line-height:1.6;
+}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-card {
+  border-color:var(--visual-border);border-radius:var(--visual-radius);
+}
+#app.terminal-bbg :is(#research-performance,#research-allocation,#research-decision,#research-quality) .ws-card>strong {
+  font-variant-numeric:tabular-nums;
+}
+#app.terminal-bbg .terminal-main .ui-axis span {
+  color:var(--visual-muted);font-variant-numeric:tabular-nums;
+}
+#app.terminal-bbg .terminal-main .ui-axis::before {border-top-color:var(--visual-border)}
+/* PORT: neutral chart titles and explanatory copy; signed figures retain styles. */
+#app.terminal-bbg #portfolio-overview .port-chart h4 {color:var(--visual-text)}
+#app.terminal-bbg #portfolio-overview :is(.port-note,.port-block-head p,.port-chart-axis small) {
+  color:var(--visual-muted);
+}
+/* PERF: only numeric tick labels and grid; retain bar and annotation semantics. */
+#app.terminal-bbg #research-performance .nav-change-chart-scroll svg g>text[text-anchor="end"] {
+  fill:var(--visual-muted);
+}
+#app.terminal-bbg #research-performance .nav-change-gridline {stroke:var(--visual-border)}
+#app.terminal-bbg #research-performance .nav-change-mobile-axis {color:var(--visual-muted)}
+/* RISK/ECON/MC/OPT: retain source warnings, sample lanes and chart swatches. */
+#app.terminal-bbg :is(#research-risk,#research-econometrics) .risk-contribution-chart {
+  border-color:var(--visual-border);border-radius:var(--visual-radius);
+}
+#app.terminal-bbg :is(#research-risk,#research-econometrics) :is(.risk-chart-head p,.risk-chart-note,.risk-scope-label) {
+  color:var(--visual-muted);
+}
+#app.terminal-bbg .mc-dashboard :is(.mc-note,.mc-chart-axis) {color:var(--visual-muted)}
+#app.terminal-bbg .mc-dashboard .mc-chart-axis {font-variant-numeric:tabular-nums}
+#app.terminal-bbg #research-allocation .aloc-code,
+#app.terminal-bbg #research-decision .attr-code {color:var(--visual-muted)}
+#app.terminal-bbg #research-quality .audt-closeout-note {color:var(--visual-muted)}
+/* AGENT: neutral labels only; preserve admission states and existing controls. */
+#app.terminal-bbg #research-agent .agent-kpi {
+  border-color:var(--visual-border);border-radius:var(--visual-radius);
+}
+#app.terminal-bbg #research-agent .agent-kpi>span {color:var(--visual-muted)}
+#app.terminal-bbg #research-agent .agent-timeline {font-variant-numeric:tabular-nums}

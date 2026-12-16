@@ -145,7 +145,7 @@ a.deepEqual(perfFilterRows(null,'','pnl'),[]);
 
     def test_terminal_ui_consistency_v467(self):
         self.assertIsNotNone(self.dom.find("link", href="assets/css/94-ui-consistency.css?v=ui469"))
-        self.assertEqual(self.dom.find("span", class_="terminal-ui-version").string, "UI 1.3.0")
+        self.assertEqual(self.dom.find("span", class_="terminal-ui-version").string, "UI 1.4.0")
         for name in ("perf", "aloc", "attr", "audt"):
             local_css = (ROOT / f"assets/css/99-{name}-workspace.css").read_text(encoding="utf-8")
             self.assertNotIn(".ws-overview {display:grid;gap:10px", local_css)
@@ -337,7 +337,7 @@ a.deepEqual(terminalAxis(null,1),[]);
 
     def test_visual_system_v130(self):
         links = self.dom.find_all("link", rel="stylesheet")
-        self.assertEqual(links[-1]["href"], "assets/css/100-ui-visual-system.css?v=ui-v130")
+        self.assertEqual(links[-2]["href"], "assets/css/100-ui-visual-system.css?v=ui-v130")
         style = (ROOT / "assets/css/100-ui-visual-system.css").read_text(encoding="utf-8")
         for token in ("--visual-muted:#b9c8da", "--visual-border:#334155",
                       ".terminal-nav-button.is-current", ".port-chart-gridline",
@@ -349,6 +349,19 @@ a.deepEqual(terminalAxis(null,1),[]);
         self.assertIn("Chart.defaults.color = '#b9c8da'", bundle)
         self.assertIn("Chart.defaults.font.size = 12", bundle)
         self.assertIn("perf-control-v100-ci1-ui-v130", self.html)
+
+    def test_workspace_refinement_v140(self):
+        links = self.dom.find_all("link", rel="stylesheet")
+        self.assertEqual(links[-1]["href"], "assets/css/101-ui-workspace-refinement.css?v=ui-v140")
+        style = (ROOT / "assets/css/101-ui-workspace-refinement.css").read_text(encoding="utf-8")
+        for token in (".port-chart h4", ".nav-change-gridline", ".nav-change-mobile-axis",
+                      ".risk-chart-note", ".mc-chart-axis", ".aloc-code", ".attr-code",
+                      ".audt-closeout-note", ".agent-kpi>span", ".ui-axis span"):
+            self.assertIn(token, style)
+        for forbidden in ("display:none", "overflow:hidden", "stroke-width:", "grid-template-columns:",
+                          ".nav-change-fill-", ".risk-chart-negative", ".port-chart-line",
+                          ".mc-var-swatch", ".mc-es-swatch", ".aloc-outside", ".agent-delta-up"):
+            self.assertNotIn(forbidden, style)
 
     def test_responsive_keyboard_and_holdings_v120(self):
         main = self.dom.find(id="terminal-main")
