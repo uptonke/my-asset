@@ -18,6 +18,7 @@ const hasAgentTabs=fs.readFileSync(path.join(root,'index.html'),'utf8').includes
 if(!process.env.UI_ROOT)assert.ok(hasEcon,'Candidate must contain ECON workspace');
 const hasCloseout=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="audt-closeout"');
 const hasCompactAudit=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('audt-compact-kpis');
+const hasResponsive=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="terminal-skip-main"');
 const hasIa=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="port-nav-change"');
 const hasUiReadiness=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('data-portfolio-readiness');
 const hasNavPolish=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('class="nav-change-mobile"');
@@ -818,6 +819,50 @@ try{
    for(const k of ['rf','rm','sm'])assert.equal(await scenario(k).inputValue(),'');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'STAT scenario control overflow');
    console.log('STAT V093 real Vue controls / synthetic macro hydration passed: '+label);
+  }
+  if(hasResponsive && label==='desktop'){
+   const extra=path.join(out,'responsive');fs.mkdirSync(extra,{recursive:true});
+   const allRoutes=[['summary','PORT'],['holdings','HOLD'],['monitor','MON'],['ledger','LEDG'],['performance','PERF'],['decision-attribution','ATTR'],['risk-attribution','RISK'],['analytics:risk','RCTL'],['advanced','MKT'],['econometrics','ECON'],['analytics:optimizer','OPT'],['agent','AGENT'],['allocation-policy','ALOC'],['governance','AUDT']];
+   for(const [vw,vh] of [[1920,1080],[2560,1440],[1024,768],[768,1024],[430,932],[320,700]]){
+    await page.setViewportSize({width:vw,height:vh});
+    const routes=vw>=1800?allRoutes:allRoutes.filter(x=>['PORT','HOLD','LEDG','PERF'].includes(x[1]));
+    for(const [tab,code] of routes){
+     if(vw<1024)await page.locator('#terminal-mobile-view').selectOption(tab);else await selectTab(tab,code);
+     await page.locator('.terminal-content > section:visible').waitFor({state:'visible'});
+     await page.evaluate(async()=>{window.scrollTo(0,0);await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
+     const size=await page.evaluate(()=>({viewport:window.innerWidth,document:document.documentElement.scrollWidth}));
+     assert.ok(size.document<=size.viewport+2,vw+' '+code+' horizontal document overflow '+JSON.stringify(size));
+     if(code==='PORT'){
+      const skip=page.locator('#terminal-skip-main');await skip.focus();await skip.press('Enter');
+      assert.equal(await page.locator('#terminal-main').evaluate(el=>document.activeElement===el),true,'keyboard skip target');
+      await page.evaluate(()=>window.scrollTo(0,0));
+     }
+     if(code==='LEDG'){
+      const columns=await page.locator('.ledger-responsive-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
+      assert.equal(columns,vw>=1600?3:vw>=768?2:1,'ledger columns');
+      assert.equal(await page.getByRole('button',{name:'確認送出',exact:true}).isDisabled(),true,'ledger submit remains guarded');
+     }
+     if(code==='HOLD'&&vw<768)assert.equal(await page.locator('#holdings-empty-mobile').isVisible(),true,'mobile empty holdings state');
+     if(code==='HOLD'&&vw>=1024){
+      const body=page.locator('#holdingsBodyScroll');await body.focus();
+      assert.equal(await body.evaluate(el=>document.activeElement===el),true,'holdings keyboard scroll focus');
+      const empty=page.locator('#holdings-empty-desktop');
+      assert.equal(await empty.isVisible(),true,'empty synthetic ledger has explicit body row');
+      const dimensions=await body.evaluate(el=>({client:el.clientWidth,scroll:el.scrollWidth,height:el.clientHeight,table:el.querySelector('table').getBoundingClientRect().width,header:document.querySelector('#holdingsHeaderScroll table').getBoundingClientRect().width}));
+      assert.ok(dimensions.height>0&&dimensions.scroll>dimensions.client,vw+' wide financial table remains scrollable '+JSON.stringify(dimensions));
+      assert.ok(Math.abs(dimensions.table-dimensions.header)<=1,vw+' aligned header/body width '+JSON.stringify(dimensions));
+      await body.evaluate(el=>{el.scrollLeft=200;});
+      await page.waitForFunction(()=>{const b=document.getElementById('holdingsBodyScroll'),h=document.getElementById('holdingsHeaderScroll');return b.scrollLeft>0&&Math.abs(b.scrollLeft-h.scrollLeft)<=1;});
+      assert.equal(await page.locator('.holdings-fake-header-anchor').evaluate(el=>getComputedStyle(el).position),'sticky');
+      await body.evaluate(el=>{el.scrollLeft=0;});
+      await page.waitForFunction(()=>document.getElementById('holdingsHeaderScroll').scrollLeft===0);
+     }
+     await page.evaluate(()=>{document.activeElement?.blur();window.scrollTo(0,0);});
+     await page.screenshot({path:path.join(extra,vw+'x'+vh+'-'+code+'.png'),animations:'disabled'});
+    }
+   }
+   await page.setViewportSize({width,height});
+   console.log('UI 1.2.0 responsive matrix: synthetic desktop, tablet and phone routes checked');
   }
   if(hasUiReadiness){
    for(const mode of ['missing','fail']){

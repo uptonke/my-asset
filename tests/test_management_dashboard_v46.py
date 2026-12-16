@@ -326,7 +326,7 @@ a.deepEqual(terminalAxis(null,1),[]);
         # Cache-busting version tracks the current dashboard release.
         links = self.dom.find_all("link", href=lambda h: bool(h and h.split("?", 1)[0] == "assets/css/96-terminal-redesign.css"))
         self.assertEqual(len(links), 1)
-        self.assertEqual(links[0]["href"], "assets/css/96-terminal-redesign.css?v=ui-ia-v110")
+        self.assertEqual(links[0]["href"], "assets/css/96-terminal-redesign.css?v=ui-responsive-v120-ci1")
         self.assertIn("stylesheet", links[0].get("rel", []))
         for token in (".terminal-sidebar", ".terminal-mobile-nav", ".terminal-hero",
                       "grid-template-columns:var(--workbench-sidebar) minmax(0,1fr)",
@@ -334,6 +334,30 @@ a.deepEqual(terminalAxis(null,1),[]);
             self.assertIn(token, self.css)
         self.assertNotIn("user-scalable=no", self.dom.find("meta", attrs={"name":"viewport"})["content"])
         self.assertIsNotNone(self.dom.find("label", attrs={"for":"terminal-mobile-view"}))
+
+    def test_responsive_keyboard_and_holdings_v120(self):
+        main = self.dom.find(id="terminal-main")
+        self.assertEqual(main["tabindex"], "-1")
+        skip = self.dom.find(id="terminal-skip-main")
+        self.assertEqual(skip["href"], "#terminal-main")
+        self.assertIn(".focus({preventScroll:true})", skip["@click.prevent"])
+        body = self.dom.find(id="holdingsBodyScroll")
+        head = self.dom.find(id="holdingsHeaderScroll")
+        self.assertEqual(body["tabindex"], "0")
+        self.assertEqual(body["role"], "region")
+        self.assertEqual(body["@scroll"], "syncHoldingsHeaderScroll")
+        self.assertEqual([x["style"] for x in body.find_all("col")], [x["style"] for x in head.find_all("col")])
+        self.assertEqual(len(head.find_all("th", scope="col")), 23)
+        empty = body.find(id="holdings-empty-desktop")
+        self.assertEqual(empty["v-if"], "holdingsVisibleStats.visible===0")
+        self.assertEqual(empty.find("td")["colspan"], "23")
+        self.assertIn("!cloudHydrated", str(empty))
+        self.assertEqual(self.dom.find(id="holdings-empty-mobile")["v-if"], "holdingsVisibleStats.visible===0")
+        self.assertEqual(self.dom.find(id="ledger-table-scroll")["tabindex"], "0")
+        grid = self.dom.select_one(".ledger-responsive-grid")
+        self.assertEqual([x.get("id") for x in grid.find_all("div", recursive=False)], ["ledger-wizard", "ledger-sop", "ledger-records"])
+        for token in ("table-layout:fixed;width:2954px", ".holdings-fake-header-anchor {position:sticky", "@media(min-width:1600px)", "@media(min-width:1800px)", ".terminal-skip-link:focus"):
+            self.assertIn(token, self.css)
 
     def test_bloomberg_terminal_theme(self):
         shell = self.dom.find(id="app")

@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="assets/css/95-research-workspace.css?v=management-v46">
 <link rel="stylesheet" href="assets/css/94-ui-consistency.css?v=ui469">
 <link rel="stylesheet" href="assets/css/99-aloc-workspace.css?v=aloc-v463a-ui467">
-<link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=ui-ia-v110">
+<link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=ui-responsive-v120-ci1">
 <link rel="stylesheet" href="assets/css/99-attr-workspace.css?v=attr-v464a-ui467">
 <link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610">
 <link rel="stylesheet" href="assets/css/99-audt-workspace.css?v=audt-ui4918-compact">
@@ -71,6 +71,7 @@
         <p class="text-lg font-bold tracking-widest animate-pulse">系統初始化中（Supabase 同步中）...</p>
     </div>
 
+    <a v-if="isLoggedIn" id="terminal-skip-main" class="terminal-skip-link" href="#terminal-main" @click.prevent="$event.currentTarget.ownerDocument.getElementById('terminal-main').focus({preventScroll:true}); $event.currentTarget.ownerDocument.getElementById('terminal-main').scrollIntoView({block:'start'})">跳至主要內容</a>
     <header class="portfolio-management-header terminal-topbar sticky top-0 z-50">
     <div class="terminal-topbar-main">
         <div class="terminal-topbar-inner">
@@ -192,7 +193,7 @@
       </nav>
     </aside>
 
-    <main class="terminal-main" id="terminal-main">
+    <main class="terminal-main" id="terminal-main" tabindex="-1">
         <div class="terminal-content">
 
             <!-- ===== Summary Tab ===== -->
@@ -536,7 +537,7 @@
                     <div class="text-[11px] text-gray-500">決策中心內嵌配置圖</div>
                 </div>
                 <div class="relative min-h-[320px] md:min-h-[380px]">
-                    <canvas id="allocationChart"></canvas>
+                    <canvas id="allocationChart" role="img" aria-label="目前資產配置"></canvas>
                 </div>
             </div>
         </div>
@@ -1083,7 +1084,7 @@
                             平均相關性: <span :class="sysCorr > 0.7 ? 'text-red-400' : 'text-green-400'">{{ sysCorr.toFixed(2) }}</span>
                         </div>
                     </div>
-                    <div class="flex-1 relative mt-2"><canvas id="corrChart"></canvas></div>
+                    <div class="flex-1 relative mt-2"><canvas id="corrChart" role="img" aria-label="資產相關性矩陣"></canvas></div>
                 </div>
 
 
@@ -1250,7 +1251,7 @@
                             </div>
 
                             <div class="relative min-h-[280px] md:min-h-[340px] rounded-2xl border border-white/5 bg-black/10 p-2 md:p-3">
-                                <canvas id="twrDetrendChart"></canvas>
+                                <canvas id="twrDetrendChart" role="img" aria-label="歷史報酬去趨勢圖"></canvas>
                                 <div v-if="!twrDetrendSummary?.available" class="absolute inset-0 flex items-center justify-center text-gray-500 text-xs bg-gray-900/40 rounded-2xl">
                                     <p>需要約 12 個月以上的 Modified Dietz 歷史才能建立去趨勢序列</p>
                                 </div>
@@ -1295,7 +1296,7 @@
                             </div>
 
                             <div class="relative min-h-[280px] md:min-h-[340px] rounded-2xl border border-white/5 bg-black/10 p-2 md:p-3">
-                                <canvas id="rollingExcessChart"></canvas>
+                                <canvas id="rollingExcessChart" role="img" aria-label="滾動超額報酬"></canvas>
                                 <div v-if="!rollingExcessSummary?.available" class="absolute inset-0 flex items-center justify-center text-gray-500 text-xs bg-gray-900/40 rounded-2xl">
                                     <p>{{ rollingExcessSummary?.statusLabel || "等待同來源且完整12M資料" }}</p>
                                 </div>
@@ -3676,29 +3677,29 @@
 
                 <thead class="bg-[#111827]/95 backdrop-blur-md border-b border-white/10 shadow-sm">
                     <tr>
-                        <th class="pl-4">代號</th>
-                        <th>風險</th>
-                        <th class="text-center w-16" title="Beta 係數">Beta (β)</th>
-                        <th class="text-center w-16" title="年化標準差">SD (σ%)</th>
-                        <th class="text-right">持有股數</th>
-                        <th class="px-1.5 py-2 text-right">均價(TWD)</th>
-                        <th class="px-1.5 py-2 text-right">現價(TWD)</th>
-                        <th class="px-1.5 py-2 text-right text-gray-400">成本(TWD)</th>
-                        <th class="px-1.5 py-2 text-right text-white">現值(TWD)</th>
-                        <th class="px-1.5 py-2 text-right text-yellow-300">未實現損益</th>
-                        <th class="px-1.5 py-2 text-center text-indigo-300" title="RSI & MACD">技術訊號</th>
-                        <th class="px-1.5 py-2 text-right text-gray-300">累積報酬</th>
-                        <th class="px-1.5 py-2 text-right text-purple-300" title="資金加權年化報酬率">年化 (CAGR)</th>
-                        <th class="px-1.5 py-2 text-right">現有權重%</th>
-                        <th class="px-1.5 py-2 text-right text-blue-300" title="雲端紀律運算權重 (Python)">雲端%</th>
-                        <th class="px-1.5 py-2 text-right text-purple-400" title="MC理論極限權重">MC%</th>
-                        <th class="px-1.5 py-2 text-right text-yellow-400 font-bold" title="50%雲端 + 50%MC">綜合目標%</th>
-                        <th class="px-1.5 py-2 text-right" title="與綜合目標的偏離度">落差 (Drift)</th>
-                        <th class="px-1.5 py-2 text-center">交易狀態</th>
-                        <th class="px-1.5 py-2 text-center">決策權</th>
-                        <th class="px-1.5 py-2 text-left">動作理由</th>
-                        <th class="px-1.5 py-2 text-right text-cyan-300 whitespace-nowrap" title="流動性脆弱度">流動性脆弱度</th>
-                        <th class="px-1.5 py-2 text-right text-red-300 whitespace-nowrap" title="恐慌傳染度">風險傳染敏感度</th>
+                        <th scope="col" class="pl-4">代號</th>
+                        <th scope="col">風險</th>
+                        <th scope="col" class="text-center w-16" title="Beta 係數">Beta (β)</th>
+                        <th scope="col" class="text-center w-16" title="年化標準差">SD (σ%)</th>
+                        <th scope="col" class="text-right">持有股數</th>
+                        <th scope="col" class="px-1.5 py-2 text-right">均價(TWD)</th>
+                        <th scope="col" class="px-1.5 py-2 text-right">現價(TWD)</th>
+                        <th scope="col" class="px-1.5 py-2 text-right text-gray-400">成本(TWD)</th>
+                        <th scope="col" class="px-1.5 py-2 text-right text-white">現值(TWD)</th>
+                        <th scope="col" class="px-1.5 py-2 text-right text-yellow-300">未實現損益</th>
+                        <th scope="col" class="px-1.5 py-2 text-center text-indigo-300" title="RSI & MACD">技術訊號</th>
+                        <th scope="col" class="px-1.5 py-2 text-right text-gray-300">累積報酬</th>
+                        <th scope="col" class="px-1.5 py-2 text-right text-purple-300" title="資金加權年化報酬率">年化 (CAGR)</th>
+                        <th scope="col" class="px-1.5 py-2 text-right">現有權重%</th>
+                        <th scope="col" class="px-1.5 py-2 text-right text-blue-300" title="雲端紀律運算權重 (Python)">雲端%</th>
+                        <th scope="col" class="px-1.5 py-2 text-right text-purple-400" title="MC理論極限權重">MC%</th>
+                        <th scope="col" class="px-1.5 py-2 text-right text-yellow-400 font-bold" title="50%雲端 + 50%MC">綜合目標%</th>
+                        <th scope="col" class="px-1.5 py-2 text-right" title="與綜合目標的偏離度">落差 (Drift)</th>
+                        <th scope="col" class="px-1.5 py-2 text-center">交易狀態</th>
+                        <th scope="col" class="px-1.5 py-2 text-center">決策權</th>
+                        <th scope="col" class="px-1.5 py-2 text-left">動作理由</th>
+                        <th scope="col" class="px-1.5 py-2 text-right text-cyan-300 whitespace-nowrap" title="流動性脆弱度">流動性脆弱度</th>
+                        <th scope="col" class="px-1.5 py-2 text-right text-red-300 whitespace-nowrap" title="恐慌傳染度">風險傳染敏感度</th>
                     </tr>
                 </thead>
             </table>
@@ -3706,8 +3707,8 @@
     </div>
 </div>
     <!-- 真表身：保留水平捲動 -->
-    <div id="holdingsBodyScroll" @scroll="syncHoldingsHeaderScroll" class="w-full overflow-x-auto rounded-b-2xl">
-        <table class="w-max min-w-full text-left whitespace-nowrap excel-table text-[13px] md:text-[14px] holdings-body-table bloomberg-table bloomberg-table-body">
+    <div id="holdingsBodyScroll" role="region" aria-label="庫存明細；可水平捲動" tabindex="0" @scroll="syncHoldingsHeaderScroll" class="w-full overflow-x-auto rounded-b-2xl">
+        <table aria-label="持倉金融數據" class="w-max min-w-full text-left whitespace-nowrap excel-table text-[13px] md:text-[14px] holdings-body-table bloomberg-table bloomberg-table-body">
             <colgroup>
     <col style="width: 140px;">   <!-- 代號 -->
     <col style="width: 114px;">   <!-- 風險 -->
@@ -3735,6 +3736,7 @@
 </colgroup>
 
             <tbody class="text-[13px]">
+                <tr v-if="holdingsVisibleStats.visible===0" id="holdings-empty-desktop"><td colspan="23" class="p-3 text-left text-gray-400"><span class="holdings-empty-message">{{ !cloudHydrated ? '雲端帳本尚未確認，暫無持倉可顯示。' : holdingsVisibleStats.total>0 ? '無符合目前篩選條件的持倉。' : '目前無持倉可顯示。' }}</span></td></tr>
                 <template v-for="(group, catName) in filteredHoldingsGroups" :key="catName">
                     <tr class="group-header">
                         <td colspan="23" class="py-3 border-y border-white/10 bg-white/[0.04]">
@@ -3858,6 +3860,7 @@
 </div>
 
                         <div class="md:hidden space-y-4 pb-4 px-2">
+                            <p v-if="holdingsVisibleStats.visible===0" id="holdings-empty-mobile" class="p-3 text-gray-400">{{ !cloudHydrated ? '雲端帳本尚未確認，暫無持倉可顯示。' : holdingsVisibleStats.total>0 ? '無符合目前篩選條件的持倉。' : '目前無持倉可顯示。' }}</p>
                             <template v-for="(group, catName) in filteredHoldingsGroups" :key="'mob-'+catName">
                                 <div class="sticky top-0 z-10 bg-[#1e293b]/95 backdrop-blur-md px-3 py-2 flex flex-col gap-1 rounded-lg border border-gray-700 shadow-lg mt-4">
     <div class="flex justify-between items-center">
@@ -10150,7 +10153,7 @@
             <!-- ===== Ledger Tab / 記帳 ===== -->
 <section v-show="currentTab === 'ledger'" class="terminal-page space-y-4">
 <nav class="ws-nav ia-priority-nav" aria-label="記帳工作區導覽"><button type="button" class="terminal-secondary-button" @click="$event.currentTarget.ownerDocument.getElementById('ledger-wizard').focus({preventScroll:true}); $event.currentTarget.ownerDocument.getElementById('ledger-wizard').scrollIntoView({block:'start'})">新增交易</button><button type="button" class="terminal-secondary-button" @click="$event.currentTarget.ownerDocument.getElementById('ledger-records').focus({preventScroll:true}); $event.currentTarget.ownerDocument.getElementById('ledger-records').scrollIntoView({block:'start'})">查閱流水帳</button></nav>
-<div class="flex flex-col md:flex-row gap-6">
+<div class="ledger-responsive-grid">
 
 <!-- 🔴 左側面板：新增交易 -->
 <div id="ledger-wizard" tabindex="-1" class="w-full md:w-96 glass p-5 rounded-xl h-fit space-y-4 border border-purple-500/20 bg-purple-500/5">
@@ -10297,7 +10300,7 @@
 </div>
 
                  <!-- 🟡 中間面板：記帳 SOP -->
-<div class="w-full md:w-80 glass p-5 rounded-xl h-fit space-y-4 md:sticky md:top-24 self-start border border-cyan-500/20 bg-cyan-500/5">
+<div id="ledger-sop" class="w-full glass p-5 rounded-xl h-fit space-y-4 self-start border border-cyan-500/20 bg-cyan-500/5">
     <div class="border-b border-white/10 pb-3">
         <div class="flex items-center gap-2 mb-2">
             <div class="w-9 h-9 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center">
@@ -10370,7 +10373,7 @@
                     <div class="p-4 bg-gray-800/50 border-b border-gray-700">
                         <h3 class="font-bold text-white">交易流水帳 (TWD)</h3>
                     </div>
-                    <div class="overflow-x-auto p-2 md:p-0">
+                    <div id="ledger-table-scroll" role="region" aria-label="交易流水帳；可水平捲動" tabindex="0" class="overflow-x-auto p-2 md:p-0">
                         <table class="w-full text-left">
                             <thead class="bg-[#0f172a] text-xs text-gray-400 uppercase font-semibold border-b border-gray-700">
                                 <tr><th class="p-3">日期</th><th class="p-3">類別</th><th class="p-3">名稱</th><th class="p-3 text-right">現金流 (TWD)</th><th class="p-3"></th></tr>
@@ -10566,7 +10569,7 @@
 
                     <div class="flex-1 flex flex-col md:flex-row gap-4 overflow-hidden">
                         <div class="flex-1 bg-gray-900 rounded-xl relative p-2 md:p-4 border border-gray-700 min-h-[40vh] md:min-h-0">
-                            <canvas id="mcChart"></canvas>
+                            <canvas id="mcChart" role="img" aria-label="蒙地卡羅配置研究圖"></canvas>
                         </div>
                         <div class="w-full md:w-72 bg-gray-800/50 rounded-xl p-4 overflow-y-auto border border-gray-700 h-[35vh] md:h-auto">
                             <h4 class="text-yellow-400 font-bold mb-3 text-sm flex items-center gap-2 sticky top-0 bg-gray-800 pb-2 z-10">
