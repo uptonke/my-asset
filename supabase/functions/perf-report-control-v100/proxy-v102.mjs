@@ -51,10 +51,11 @@ export function createPerfControlV102(env,fetcher=fetch,makeId=()=>crypto.random
    if(v.run_id&&v.run_id!==runId)throw Error('RUN_MISMATCH');
    const terminal=run.status==='completed';
    if(terminal?!outcomes.has(run.conclusion):!active.has(run.status)||run.conclusion!=null)throw Error('STATUS');
-   // A successful Actions job is not proof of the exact active report.
-   // Until authenticated request-bound receipt readback is integrated, V103
-   // must not report successful publication or release its reservation.
-   if(isolated&&terminal&&run.conclusion==='success')throw Error('PUBLICATION_UNCONFIRMED');
+   // Success requires the private receipt to match the currently active report.
+   if(isolated&&terminal&&run.conclusion==='success'){
+    const proof=await fetcher(url+'/rest/v1/rpc/perf_verify_publication_v103',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{apikey:key,Authorization:'Bearer '+key,'content-type':'application/json'},body:JSON.stringify({p_request:v.request_id,p_run:runId,p_attempt:run.run_attempt,p_head:run.head_sha})});
+    if(!proof.ok||await proof.json()!==true)throw Error('PUBLICATION_UNCONFIRMED');
+   }
    const updated=await rpc('observe',v.request_id,runId,run.run_attempt,run.head_sha,run.updated_at,terminal?run.conclusion:null);
    return {v:updated,state:terminal?'COMPLETED':run.status==='in_progress'?'RUNNING':'QUEUED'};
   }
