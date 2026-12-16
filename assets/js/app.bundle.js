@@ -2298,6 +2298,7 @@ ${JSON.stringify(croCompact(candidates))}
         const autoPriceEnabled=ref(false), autoPriceSnapshot=ref(null), autoPriceClock=ref(Date.now());
         const autoPriceState=ref('IDLE');
         let autoPriceEpoch=0, autoPriceFlight=null, autoPriceLastAttempt=0, autoPriceTimer=null, autoPriceAuthSub=null;
+        let autoPriceSessionUid=null, autoPriceLastManualAttempt=0;
 
         const stockMeta = ref({});
 
@@ -2618,12 +2619,13 @@ ${JSON.stringify(croCompact(candidates))}
         });
 
         // BEGIN PRICE V105 pure validation
+        const PRICE_SNAPSHOT_MAX_AGE_MS=135*60*1000; // PRICE V120: 120-minute schedule + 15-minute grace
         function validatePriceSnapshotV105(packet, sourceHash, now) {
             if(!packet||packet.version!=='PRICE_V105'||packet.source_time_verified!==false||
                 typeof packet.source_sha256!=='string'||packet.source_sha256!==sourceHash||
                 !/^[a-f0-9]{64}$/.test(sourceHash)||typeof packet.fetched_at!=='string')return null;
             const fetched=Date.parse(packet.fetched_at), prices=packet.prices;
-            if(!Number.isFinite(fetched)||fetched>now||now-fetched>900000||
+            if(!Number.isFinite(fetched)||fetched>now||now-fetched>PRICE_SNAPSHOT_MAX_AGE_MS||
                 !prices||typeof prices!=='object'||Array.isArray(prices))return null;
             const entries=Object.entries(prices);
             if(!Number.isInteger(packet.quote_count)||entries.length!==packet.quote_count||
@@ -2633,7 +2635,7 @@ ${JSON.stringify(croCompact(candidates))}
             return {fetched,prices:Object.fromEntries(entries)};
         }
         function completePriceOverlayV105(snapshot, holdings, saved, now) {
-            if(!snapshot||now<snapshot.fetched||now-snapshot.fetched>900000||!holdings.length)return null;
+            if(!snapshot||now<snapshot.fetched||now-snapshot.fetched>PRICE_SNAPSHOT_MAX_AGE_MS||!holdings.length)return null;
             const marks={...saved};
             for(const h of holdings){
                 const ticker=String(h.ticker||'').trim().toUpperCase();
@@ -2646,16 +2648,16 @@ ${JSON.stringify(croCompact(candidates))}
         // END PRICE V105 pure validation
         const autoPriceFresh=computed(()=>{
             const p=autoPriceSnapshot.value,t=autoPriceClock.value;
-            return !!p&&t>=p.fetched&&t-p.fetched<=900000;
+            return !!p&&t>=p.fetched&&t-p.fetched<=PRICE_SNAPSHOT_MAX_AGE_MS;
         });
         const autoPriceOverlay=computed(()=>autoPriceEnabled.value&&isLoggedIn.value&&cloudHydrated.value&&autoPriceFresh.value?
-            completePriceOverlayV105(autoPriceSnapshot.value,holdingsFlat.value,priceMap.value,autoPriceSnapshot.value.fetched):null);
+            completePriceOverlayV105(autoPriceSnapshot.value,holdingsFlat.value,priceMap.value,autoPriceClock.value):null);
         const effectivePriceMap=computed(()=>autoPriceOverlay.value||priceMap.value);
         const autoPriceLabel=computed(()=>{
-            if(!autoPriceEnabled.value)return '自動報價：關閉';
-            if(autoPriceOverlay.value)return 'Sheet 同步 '+new Date(autoPriceSnapshot.value.fetched).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour12:false})+'（非交易所報價時間）';
+            if(!autoPriceEnabled.value)return '報價顯示 OFF · 後端排程設定每 120 分鐘（非健康證據）';
+            if(autoPriceOverlay.value)return 'Sheet 同步 '+new Date(autoPriceSnapshot.value.fetched).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false})+'（非交易所報價時間） · 後端排程設定每 120 分鐘';
             if(autoPriceState.value==='LOADING')return '讀取自動報價中 · 使用儲存價格';
-            return '自動報價未確認／過期／缺漏 · 使用儲存價格';
+            return '自動報價未確認／過期／缺漏 · 使用儲存價格 · 後端排程設定每 120 分鐘';
         });
         function clearPriceSnapshot(){
             autoPriceEpoch++;autoPriceFlight=null;autoPriceLastAttempt=0;
@@ -2664,11 +2666,21 @@ ${JSON.stringify(croCompact(candidates))}
         function stopPriceAuto(){
             autoPriceEnabled.value=false;clearPriceSnapshot();
         }
-        async function refreshPriceAuto(){
+        function syncPriceAutoContext(){
+            clearPriceSnapshot();
+            if(!isLoggedIn.value){autoPriceSessionUid=null;autoPriceLastManualAttempt=0;autoPriceEnabled.value=false;return;}
+            if(!cloudHydrated.value||!cloudWriteBaseline?.uid)return;
+            if(autoPriceSessionUid!==cloudWriteBaseline.uid){
+                autoPriceSessionUid=cloudWriteBaseline.uid;autoPriceLastManualAttempt=0;autoPriceEnabled.value=true;
+            }
+        }
+        async function refreshPriceAuto(manual=false){
             const now=Date.now();autoPriceClock.value=now;
             if(!autoPriceEnabled.value||!isLoggedIn.value||!cloudHydrated.value||isDbSyncing.value||
                 !cloudWriteBaseline?.uid||document.visibilityState!=='visible'||autoPriceFlight||
-                (autoPriceLastAttempt&&now-autoPriceLastAttempt<300000))return;
+                (manual?(autoPriceLastManualAttempt&&now-autoPriceLastManualAttempt<300000):
+                    (autoPriceLastAttempt&&now-autoPriceLastAttempt<300000)))return;
+            if(manual)autoPriceLastManualAttempt=now;
             const epoch=autoPriceEpoch,uid=cloudWriteBaseline.uid,source=sheetUrl.value,flight={};
             autoPriceFlight=flight;autoPriceLastAttempt=now;autoPriceState.value='LOADING';
             const current=()=>epoch===autoPriceEpoch&&autoPriceEnabled.value&&isLoggedIn.value&&
@@ -2680,13 +2692,17 @@ ${JSON.stringify(croCompact(candidates))}
                 const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(source));
                 const hash=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
                 if(!current()||document.visibilityState!=='visible')return;
-                const demand=await supabase.functions.invoke('price-demand-v113',{
-                    body:{},headers:{Authorization:'Bearer '+before.data.session.access_token}});
-                if(!current()||document.visibilityState!=='visible')return;
-                if(demand.error||!['PRICE_DEMAND_PUBLISHED','PRICE_DEMAND_CACHED','PRICE_DEMAND_THROTTLED'].includes(demand.data?.status))throw Error('PRICE_DEMAND');
+                // Scheduled mode reads only. Provider invocation is reserved for an explicit owner action.
+                if(manual){
+                    const demand=await supabase.functions.invoke('price-demand-v113',{
+                        body:{},headers:{Authorization:'Bearer '+before.data.session.access_token}});
+                    if(!current()||document.visibilityState!=='visible')return;
+                    if(demand.error||!['PRICE_DEMAND_PUBLISHED','PRICE_DEMAND_CACHED','PRICE_DEMAND_THROTTLED'].includes(demand.data?.status))throw Error('PRICE_DEMAND');
+                }
                 const result=await supabase.rpc('price_read_v105');
                 const after=await supabase.auth.getSession();
-                if(!current()||after.error||after.data?.session?.user?.id!==uid||result.error)throw Error('PRICE_READ');
+                if(!current()||document.visibilityState!=='visible')return;
+                if(after.error||after.data?.session?.user?.id!==uid||result.error)throw Error('PRICE_READ');
                 const packet=validatePriceSnapshotV105(result.data,hash,Date.now());
                 if(!packet)throw Error('PRICE_PACKET');
                 autoPriceClock.value=Date.now();
@@ -2706,14 +2722,19 @@ ${JSON.stringify(croCompact(candidates))}
             autoPriceClock.value=Date.now();
             if(document.visibilityState==='visible')void refreshPriceAuto();
         }
-        watch([isLoggedIn,cloudHydrated,sheetUrl],()=>stopPriceAuto(),{flush:'sync'});
+        function syncPriceNow(){void refreshPriceAuto(true);}
+        watch([isLoggedIn,cloudHydrated,sheetUrl],syncPriceAutoContext,{flush:'sync'});
+        watch(isDbSyncing,syncing=>{if(!syncing)void refreshPriceAuto();});
         watch(autoPriceOverlay,()=>nextTick(()=>updateCharts()));
         onMounted(()=>{
+            syncPriceAutoContext();
             autoPriceTimer=setInterval(priceVisibility,30000);
             document.addEventListener('visibilitychange',priceVisibility);
             if(typeof supabase.auth.onAuthStateChange==='function'){
                 const sub=supabase.auth.onAuthStateChange((event,session)=>{
-                    if(event==='SIGNED_OUT'||(cloudWriteBaseline?.uid&&session?.user?.id!==cloudWriteBaseline.uid))stopPriceAuto();
+                    if(event==='SIGNED_OUT'||(cloudWriteBaseline?.uid&&session?.user?.id!==cloudWriteBaseline.uid)){
+                        autoPriceSessionUid=null;autoPriceLastManualAttempt=0;stopPriceAuto();
+                    }
                 });
                 autoPriceAuthSub=sub.data?.subscription||null;
             }
@@ -10216,7 +10237,7 @@ chartFire.update();
             reversedTransactions, txForm, historyForm, riskParams, chartMarketInputs, statChartManualInput, perfControlBusy, perfControlActive, perfControlStatus, perfReportRequest, perfReportRead, stats, exchangeRate,
             holdingsSearch, holdingsView, holdingsSort, filteredHoldingsCount, holdingsAlertCount, holdingsVisibleStats,
             txFlowMode, txIntent, txTypeOptions, setTxIntent, ledgerDraftPreview,
-            sheetUrl, addTransaction, addHistoryRecord, autoPriceEnabled, autoPriceLabel, togglePriceAuto,
+            sheetUrl, addTransaction, addHistoryRecord, autoPriceEnabled, autoPriceLabel, togglePriceAuto, syncPriceNow,
             removeTransaction, removeHistoryByDate, croProtectedNav, manualUpdate, updateMeta, fetchPrices,
             exportAll, exportHoldingsCsv, exportPortfolioPdf, exportAiPortfolioJson, exportAuditGovernanceJson, importData, getTypeColor, getCategoryColorCode, formatNumber, formatQuantity, formatCurrency, formatPercent,
             lastUpdate, displayHistory, enrichedHistory, quantStartDate, dataFrequency,

@@ -28,3 +28,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0007 — Statistical integrity as a diagnostic boundary](0007-statistical-integrity.md) (proposed)
 
 - [ADR 0008 — Standalone synthetic headquarters](0008-hq-presentation.md) (proposed)
+
+- [ADR 0009 — Scheduled price snapshot and browser display](0009-price-background-sync.md) (proposed)

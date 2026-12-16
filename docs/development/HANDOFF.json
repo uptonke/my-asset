@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "baseline": "7f229f5d359db82cc3e487597cdf676d6f7a651b",
+  "baseline": "a1cddf488e16352ef1cfea85e6f1f41637f50ea7",
   "workstreams": [
     {
       "id": "DEV-100-RELEASE",
@@ -1194,6 +1194,13 @@
       "scope": "Owner-only fixed BASE report dispatch candidate, persistent admission, status/readback UI and scoped MKT/FIRE/NAV layout fixes.",
       "evidence": [],
       "next": "Require synthetic UI, Node and PG16/17 CI, independent security review and separate deployment/secret approval. No production dispatch or financial formula changes."
+    },
+    {
+      "id": "PRICE-120",
+      "status": "PENDING",
+      "scope": "Scheduled 120-minute snapshot display candidate; 135-minute owner read window, session default display, read-only polling and explicit demand refresh.",
+      "evidence": [],
+      "next": "Require candidate CI, bundle builder parity, owner/non-owner and age boundary SQL tests, separate migration approval and real signed-in/closed-browser acceptance. No schedule change."
     }
   ],
   "known_issues": [

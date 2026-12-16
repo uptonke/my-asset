@@ -17,7 +17,7 @@ Applies to work in this repository. Read the [architecture index](docs/developme
 - Avoid look-ahead, survivorship and selection bias; preserve point-in-time availability, frozen baselines, cash flows, costs and turnover assumptions. Separate in-sample, out-of-sample, prospective and diagnostic results.
 - Preserve [ECON preregistration](docs/ECON_PROSPECTIVE_REGISTRY_V1713.md): no backdating, mutation of frozen protocol or silent fingerprint changes. A complete data cohort does not imply formal inference or model promotion.
 - Preserve [AGENT release boundaries](docs/AGENT_V2_RELEASE_GATE.md) and the [conditional decision](docs/AGENT_V200_CONDITIONAL_RELEASE.md). Research-only outputs grant no new trade, ledger write, policy, provider or promotion permission. Accepted exceptions are scoped, not strict PASS.
-- Respect existing [DB source identity](docs/db-source-identity-v134.md), [publication](docs/PRIVATE_REPORT_PUBLISH_V135.md), [PRICE owner and throttle policy](docs/price-demand-only-v113.md), and [approval boundary](docs/EXECUTION_READY_DRAFT_BOUNDARY.md). Do not broaden permissions or replace fail-closed checks with prompts.
+- Respect existing [DB source identity](docs/db-source-identity-v134.md), [publication](docs/PRIVATE_REPORT_PUBLISH_V135.md), [PRICE owner and throttle policy](docs/price-demand-only-v113.md) and [PRICE 1.2.0 scheduled display candidate](docs/price-background-sync-v120.md), and [approval boundary](docs/EXECUTION_READY_DRAFT_BOUNDARY.md). Do not broaden permissions or replace fail-closed checks with prompts.
 
 ## Safety and evidence
 
