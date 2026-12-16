@@ -45,6 +45,7 @@ source='b'*64
 digest='c'*64
 parent={'report_id':rid,'commit_sha':head,'perf_publication_v103':{'run_id':loser,'attempt':1,'head_sha':head,'request_id':None},'production_diagnostics':{'source_fingerprint':source},'financial_econometrics':{'report_id':rid,'detail_sha256':digest}}
 db.run("INSERT INTO public.portfolio_db VALUES(1,'"+json.dumps(parent)+"'::jsonb);")
+db.run((Path(__file__).resolve().parents[1]/'sql/perf_report_control_v102.sql').read_text())
 db.run((Path(__file__).resolve().parents[1]/'sql/perf_publication_receipt_v103.sql').read_text())
 def receipt(run=loser,attempt=1,sha=head,request=None,report=rid,fp=source,detail=digest,role='service_role',denied=None):
  vals=[str(run),str(attempt),"'"+sha+"'",'NULL' if request is None else "'"+request+"'","'"+report+"'","'"+fp+"'","'"+detail+"'"]
@@ -66,3 +67,27 @@ receipt(denied='23505')
 db.run('DELETE FROM public.perf_publication_receipt_v103;',role='service_role',denied='42501')
 require(db.run('SELECT count(*) FROM public.perf_publication_receipt_v103;')=='1','append-only evidence')
 print('PERF_V103_PUBLICATION_RECEIPT_PRIMITIVE_PASS')
+
+# Real durable request binding in the disposable database.
+require(call('release',loser),'release ordinary publication')
+require(call('claim',3),'controller candidate claim')
+req='12345678-1234-1234-1234-123456789abd'
+rid2='12345678-1234-1234-1234-123456789abe'
+db.run(f"SELECT public.perf_report_transition_v102('reserve','{req}');",role='service_role')
+db.run(f"SELECT public.perf_report_transition_v102('observe','{req}',3,1,'{head}',clock_timestamp(),NULL,NULL);",role='service_role')
+parent['report_id']=rid2
+parent['financial_econometrics']['report_id']=rid2
+parent['perf_publication_v103']={'run_id':3,'attempt':1,'head_sha':head,'request_id':req}
+db.run("UPDATE public.portfolio_db SET performance_attribution='"+json.dumps(parent)+"'::jsonb;")
+def verified(request=req,run=3,attempt=1,role='service_role',denied=None):
+ return db.run(f"SELECT public.perf_verify_publication_v103('{request}',{run},{attempt},'{head}');",role=role,denied=denied)=='t'
+require(not verified(),'no receipt yet')
+require(not receipt(run=3,request=rid,report=rid2),'wrong request')
+require(receipt(run=3,request=req,report=rid2),'tracked request receipt')
+require(verified(),'current exact request report')
+require(not verified(request=rid),'other request')
+require(not verified(attempt=2),'other attempt')
+for role in ('anon','authenticated'):verified(role=role,denied='42501')
+db.run("UPDATE public.portfolio_db SET performance_attribution=jsonb_set(performance_attribution,'{financial_econometrics,detail_sha256}',to_jsonb('wrong'::text));")
+require(not verified(),'replacement or tampering invalidates readback')
+print('PERF_V103_REQUEST_BOUND_READBACK_PASS')
