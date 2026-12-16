@@ -57,6 +57,21 @@ export async function collectIncumbentEvidence({page,selectTab,out,root,guestMoc
   evidence.observations.agent.start_button_disabled=await page.getByRole('button',{name:'開始整合研究',exact:true}).isDisabled();
   await page.evaluate(()=>window.scrollTo(0,0));
   await capture('AGENT-settled');
+  // Separate witness on the original empty fixture after the screenshot matrix.
+  // Do not change the original capture timing or suppress any visual diff.
+  await page.setViewportSize({width:2560,height:1440});
+  await selectTab('advanced','MKT');
+  await page.waitForFunction(()=>['smlChart','cmlChart'].every(id=>{
+   const chart=window.Chart?.getChart?.(id);
+   return chart?.legend?.legendItems?.length>0&&chart.scales?.x?.ticks?.length>0&&chart.scales?.y?.ticks?.length>0&&chart.canvas.getBoundingClientRect().width>0;
+  }),null,{timeout:15000});
+  evidence.observations.mkt_settled=await page.evaluate(()=>['smlChart','cmlChart'].map(id=>{
+   const chart=window.Chart.getChart(id);
+   return {id,datasets:chart.data.datasets.map(d=>({label:d.label,points:d.data.length})),x_ticks:chart.scales.x.ticks.length,y_ticks:chart.scales.y.ticks.length,legend:chart.legend.legendItems.map(d=>d.text)};
+  }));
+  await page.locator('#smlChart').scrollIntoViewIfNeeded();
+  await capture('MKT-settled');
+  await page.setViewportSize({width:1920,height:1080});
   // Guest page uses the same intercepted application assets, with a denied synthetic auth mock.
   const guest=await page.context().newPage();
   try{
