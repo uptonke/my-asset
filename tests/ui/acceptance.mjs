@@ -22,7 +22,8 @@ const hasResponsive=fs.readFileSync(path.join(root,'index.html'),'utf8').include
 const hasIa=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="port-nav-change"');
 const hasUiReadiness=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('data-portfolio-readiness');
 const hasNavPolish=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('class="nav-change-mobile"');
-const hasNavCloseout=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('UI v4.7.9.8</span>');
+const hasVisual130=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('100-ui-visual-system.css?v=ui-v130');
+const hasNavCloseout=hasVisual130||fs.readFileSync(path.join(root,'index.html'),'utf8').includes('UI v4.7.9.8</span>');
 const origin='http://localhost:4173';
 const hasDetail=fs.existsSync(path.join(root,'assets/js/agent-cro-selection-v191.mjs'));
 const hasStatGovernance=fs.existsSync(path.join(root,'assets/js/agent-statistical-governance-v192.mjs'));
@@ -351,6 +352,21 @@ try{
      }).slice(0,12).map(el=>({tag:el.tagName,id:el.id,className:String(el.className).slice(0,130),right:Math.round(el.getBoundingClientRect().right)}))};
    });
    assert.equal(overflow,null,label+' '+code+' document overflow '+JSON.stringify(overflow));
+   if(code==='PORT'&&hasVisual130){
+    const theme=await page.locator('#app').evaluate(el=>{
+     const style=getComputedStyle(el);
+     const hero=el.querySelector('.terminal-hero-primary');
+     const selected=el.querySelector('.terminal-nav-button.is-current');
+     return {canvas:style.backgroundColor,hero:getComputedStyle(hero).backgroundColor,
+      heroRadius:getComputedStyle(hero).borderTopLeftRadius,
+      selectedColor:getComputedStyle(selected).color,selectedShadow:getComputedStyle(selected).boxShadow};
+    });
+    assert.equal(theme.canvas,'rgb(11, 18, 32)');
+    assert.equal(theme.hero,'rgb(17, 27, 43)');
+    assert.equal(theme.heroRadius,'8px');
+    assert.equal(theme.selectedColor,'rgb(217, 173, 87)');
+    assert.notEqual(theme.selectedShadow,'none');
+   }
    if(code==='PORT'&&hasNavPolish){
     const card=page.locator('.nav-change-overview');
     assert.equal(await card.evaluate(el=>el.previousElementSibling?.matches(document.getElementById('port-nav-change')?'#portfolio-overview':'.terminal-hero')),true);
@@ -791,6 +807,11 @@ try{
     }
    }
    await openMarket();
+   if(hasVisual130){
+    await page.waitForFunction(()=>window.Chart?.getChart(document.getElementById('smlChart')));
+    const theme=await page.evaluate(()=>({color:window.Chart.defaults.color,border:window.Chart.defaults.borderColor,size:window.Chart.defaults.font.size}));
+    assert.deepEqual(theme,{color:'#b9c8da',border:'#334155',size:12});
+   }
    for(const k of ['rf','rm','sm'])assert.equal(await scenario(k).inputValue(),'');
    await page.evaluate(()=>sessionStorage.setItem('ui-mock-stat-market','zero'));
    await page.reload();await openMarket();

@@ -145,7 +145,7 @@ a.deepEqual(perfFilterRows(null,'','pnl'),[]);
 
     def test_terminal_ui_consistency_v467(self):
         self.assertIsNotNone(self.dom.find("link", href="assets/css/94-ui-consistency.css?v=ui469"))
-        self.assertEqual(self.dom.find("span", class_="terminal-ui-version").string, "UI v4.7.9.8")
+        self.assertEqual(self.dom.find("span", class_="terminal-ui-version").string, "UI 1.3.0")
         for name in ("perf", "aloc", "attr", "audt"):
             local_css = (ROOT / f"assets/css/99-{name}-workspace.css").read_text(encoding="utf-8")
             self.assertNotIn(".ws-overview {display:grid;gap:10px", local_css)
@@ -335,6 +335,21 @@ a.deepEqual(terminalAxis(null,1),[]);
         self.assertNotIn("user-scalable=no", self.dom.find("meta", attrs={"name":"viewport"})["content"])
         self.assertIsNotNone(self.dom.find("label", attrs={"for":"terminal-mobile-view"}))
 
+    def test_visual_system_v130(self):
+        links = self.dom.find_all("link", rel="stylesheet")
+        self.assertEqual(links[-1]["href"], "assets/css/100-ui-visual-system.css?v=ui-v130")
+        style = (ROOT / "assets/css/100-ui-visual-system.css").read_text(encoding="utf-8")
+        for token in ("--visual-muted:#b9c8da", "--visual-border:#334155",
+                      ".terminal-nav-button.is-current", ".port-chart-gridline",
+                      "prefers-reduced-motion:reduce", "font-variant-numeric:tabular-nums"):
+            self.assertIn(token, style)
+        self.assertNotIn("display:none", style)
+        self.assertNotIn("overflow:hidden", style)
+        bundle = (ROOT / "assets/js/app.bundle.js").read_text(encoding="utf-8")
+        self.assertIn("Chart.defaults.color = '#b9c8da'", bundle)
+        self.assertIn("Chart.defaults.font.size = 12", bundle)
+        self.assertIn("perf-control-v100-ci1-ui-v130", self.html)
+
     def test_responsive_keyboard_and_holdings_v120(self):
         main = self.dom.find(id="terminal-main")
         self.assertEqual(main["tabindex"], "-1")
@@ -397,7 +412,7 @@ a.deepEqual(terminalAxis(null,1),[]);
         self.assertIn('v-if="econDisplayReport?.panel"', self.html)
         self.assertIn('v-model.number="econDiagnosticLag"', self.html)
         self.assertIn('econForecastChart(r,m)', self.html)
-        self.assertIn("Chart.defaults.borderColor = '#383838'", bundle)
+        self.assertIn("Chart.defaults.borderColor = '#334155'", bundle)
         self.assertIn("borderColor: '#ffab40'", bundle)
 
     def test_dashboard_width_containment_without_clipping(self):

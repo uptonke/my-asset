@@ -1,0 +1,58 @@
+/* UI 1.3.0 — institutional visual language; loaded after workspace styles.
+   No geometry, data series, chart domains, status mapping or permission changes. */
+#app.terminal-bbg {
+  --visual-canvas:#0b1220;
+  --visual-surface:#111b2b;
+  --visual-raised:#182538;
+  --visual-border:#334155;
+  --visual-text:#e8edf5;
+  --visual-muted:#b9c8da;
+  --visual-accent:#d9ad57;
+  --visual-radius:8px;
+  --dashboard-radius:var(--visual-radius);
+}
+#app.terminal-bbg {background:var(--visual-canvas)!important}
+#app.terminal-bbg>.terminal-topbar,
+#app.terminal-bbg>.terminal-sidebar {background:var(--visual-surface)!important;border-color:var(--visual-border)}
+#app.terminal-bbg .terminal-page-heading h2,
+#app.terminal-bbg .terminal-research-page .management-group-head h3 {color:var(--visual-text)!important}
+#app.terminal-bbg .terminal-page-heading p,
+#app.terminal-bbg .terminal-report-source,
+#app.terminal-bbg .panel-subtitle {color:var(--visual-muted)!important}
+#app.terminal-bbg .terminal-page-heading,
+#app.terminal-bbg .terminal-research-page .management-group-head {border-bottom-color:var(--visual-border)}
+/* Selection uses an inset marker as well as text color; no layout shift. */
+#app.terminal-bbg .terminal-nav-button.is-current {
+  background:var(--visual-raised)!important;color:var(--visual-accent)!important;
+  box-shadow:inset 3px 0 0 var(--visual-accent)!important;
+}
+#app.terminal-bbg .terminal-nav-button.is-current :is(i,.terminal-function-code,small) {color:var(--visual-accent)!important}
+#app.terminal-bbg .terminal-nav-button:not(.is-current):hover {background:var(--visual-raised)!important}
+#app.terminal-bbg .terminal-ui-version {color:var(--visual-muted);border-color:var(--visual-border)}
+/* Flat, restrained overview and chart surfaces. Existing signed-value and
+   warning classes are deliberately left alone. */
+#app.terminal-bbg :is(.terminal-hero-primary,.terminal-hero-stat) {
+  background:var(--visual-surface);border-color:var(--visual-border);border-radius:var(--visual-radius)!important;
+}
+#app.terminal-bbg .terminal-hero-primary {border-top:2px solid var(--visual-accent)}
+#app.terminal-bbg .terminal-hero :is(.terminal-hero-primary,.terminal-hero-stat)>small {color:var(--visual-muted)}
+#app.terminal-bbg .terminal-hero strong,
+#app.terminal-bbg .management-metrics .research-metric>strong {font-variant-numeric:tabular-nums;letter-spacing:-.015em}
+#app.terminal-bbg .management-metrics>a {background:var(--visual-surface)!important;border-color:var(--visual-border)!important;border-radius:var(--visual-radius)!important}
+#app.terminal-bbg .management-metrics>a:hover {background:var(--visual-raised)!important}
+#app.terminal-bbg .terminal-main :is(.glass,.panel-card,.chart-card,.quant-card) {background-image:none!important}
+#app.terminal-bbg .terminal-main .chart-card {border-color:var(--visual-border)!important}
+#app.terminal-bbg .terminal-main .chart-card .panel-title {color:var(--visual-text)!important}
+#app.terminal-bbg .terminal-main .chart-card canvas {max-width:100%}
+#app.terminal-bbg .terminal-main .chart-card .panel-subtitle {color:var(--visual-muted)!important}
+#app.terminal-bbg #portfolio-overview .port-axis-text {fill:var(--visual-muted);font-variant-numeric:tabular-nums}
+#app.terminal-bbg #portfolio-overview .port-chart-gridline {stroke:var(--visual-border)}
+/* Zero-line, data-series colors, widths, point coordinates and units unchanged. */
+#app.terminal-bbg .terminal-main table :is(th,td) {font-variant-numeric:tabular-nums}
+#app.terminal-bbg .terminal-main table th {border-bottom-color:var(--visual-border)!important}
+#app.terminal-bbg .terminal-main :is(button,a,summary,input,select):focus-visible {
+  outline:2px solid var(--visual-accent)!important;outline-offset:2px;
+}
+@media(prefers-reduced-motion:reduce) {
+  #app.terminal-bbg :is(.terminal-nav-button,.terminal-shortcuts button,.tool-btn,.research-module-head) {transition:none!important;animation:none!important}
+}
