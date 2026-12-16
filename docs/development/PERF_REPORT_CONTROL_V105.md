@@ -1,0 +1,18 @@
+# PERF Report Control 1.0.5 — Disabled Runtime Acceptance
+Status: offline acceptance candidate, production runtime PENDING, live dispatch NO_GO.
+Baseline: merged PR 336, c5b73daa29a4baa0d8a5a83545961278651fcb8f; tested PR head c6a4bfe58e2f96de55e0b119cfe39208a90b97a0 has identical Git tree eedb2f85690e8236183c91f6d0af0026e55d3c6b. Prior CI: 49742060436 Validation (PG16/17 strict fence/recovery markers verified), 49742060353 Agent, 49742060517 OPS, 49742060530 PERF. Post-merge workflow evidence absent at inspection. V104 independent review deferred by owner, not PASS or waived for activation.
+
+## Non-goals
+No active dispatch, production SQL installation, new GitHub credentials, environment enable flag, provider spend, scheduler changes or model/financial behavior changes. No independent audit claim. Do not install V103 strict fencing solely to test the disabled Edge entry; the current publisher coordination flag is false.
+
+## Read-only preflight (2026-12-16)
+Production portfolio project: management function inventory contains no perf-report-control-v100. Catalog SELECT confirms portfolio_db exists but V100/V102 control, V103 claim/receipt/recovery and parent fence are absent. No private rows or secrets read. No HTTP invocation, deployment or schema mutation performed. This is a verified absence, not a failed or passed deployed-runtime test. No production state changes are necessary for offline tests.
+
+## Acceptance gates
+1. CI: exact canonical index.ts imported with Node 24 type stripping, synthetic Deno registration, outbound-fetch tripwire, environment-access tripwire. Assert disabled POST for start/status/reconcile (no auth and synthetic auth), malformed/override input and concurrent requests; bounded CORS/method responses; zero environment reads and zero outbound calls. Existing lifecycle, BASE, PG16/17, publisher recovery and frontend tests remain required. This is a runtime harness, not an actual Deno server or deployed function. New CI pending.
+2. Separately authorized disabled Edge deployment only: pin reviewed source SHA, package all three canonical entry/import files, keep hard gate closed, verify JWT gateway enabled, use existing deployment identity without provisioning dispatch tokens or installing SQL. Capture returned version and source parity; no secrets in evidence. If source parity unavailable, gate PENDING.
+3. After deployment identity verified, owner-session status/start/reconcile negative checks must return disabled without dispatch; unauthenticated access denied by gateway, wrong origin denied by function, OPTIONS only expected CORS. Do not attempt start on an unverified deployment. Verify no control dispatch run in the test window and no new controller DB objects; redact private evidence. Owner browser login/logout, disabled generate button, no claim of exact readback for unrelated reports. If any evidence absent, PENDING.
+4. Verify existing report schedule/config and source/financial behavior unchanged without manually starting production publishing or paid probes for acceptance. Do not claim production behavior solely from offline checks.
+
+## Decision and rollback
+No deployment authorization inferred from approval to develop V105. Separate authorization and a known deployment rollback plan required before installing even the disabled Edge. If disabled acceptance fails, keep source/UI gates closed and investigate; do not enable or migrate to fix a disabled endpoint. Restore reviewed previous Edge artifact if one existed; otherwise separately authorize removal of only this new endpoint. Preserve all evidence. V104 review must still precede production activation. V105 can pass disabled-runtime checks without proving H02–H04 production closure.
