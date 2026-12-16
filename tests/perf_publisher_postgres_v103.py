@@ -1,5 +1,5 @@
 """Disposable PostgreSQL test for the isolated V103 coordination primitive."""
-import argparse, os, json
+import argparse, os, json, hashlib
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from aos_postgres_acceptance_v110b1 import DBTest, require, DB
@@ -112,3 +112,63 @@ db.run("UPDATE public.portfolio_db SET performance_attribution=NULL;")
 complete(denied='P0001')
 print('PERF_V103_ATOMIC_COMPLETION_PASS')
 
+
+# Strict migration is tested against actual V133/V135 functions, not mocks.
+require(call('release',3),'release previous test claim')
+db.run("ALTER TABLE public.portfolio_db ADD COLUMN ledger_data jsonb, ADD COLUMN history_data jsonb, ADD COLUMN attribution_benchmark_policy jsonb; CREATE SCHEMA attribution_detail_private; GRANT USAGE ON SCHEMA attribution_detail_private TO service_role,authenticated; CREATE TABLE attribution_detail_private.econometrics_latest(row_id bigint,report_id uuid,detail jsonb);")
+root=Path(__file__).resolve().parents[1]
+for name in ('attribution_report_chunked_v133.sql','attribution_report_sealed_v135.sql'):
+ db.run((root/'sql'/name).read_text())
+# Age terminal record before installing strict success guard; disposable fixture only.
+db.run("UPDATE public.perf_report_control_v102 SET finished_at=clock_timestamp()-interval '11 minutes';")
+db.run((root/'sql/perf_publisher_enforcement_v103.sql').read_text())
+legacy="SELECT public.finalize_econometrics_report_v133(1,NULL,NULL,NULL,NULL,'{}'::jsonb);"
+db.run(legacy,role='service_role',denied='42501')
+db.run("UPDATE public.portfolio_db SET performance_attribution='{}'::jsonb;",role='service_role',denied='P0001')
+# Existing null invalidation and ordinary field writes are unaffected.
+db.run("UPDATE public.portfolio_db SET performance_attribution=NULL,ledger_data='[]'::jsonb;",role='service_role')
+req3='12345678-1234-1234-1234-123456789abf'
+rid3='12345678-1234-1234-1234-123456789ac0'
+db.run(f"SELECT public.perf_report_transition_v102('reserve','{req3}');",role='service_role')
+db.run(f"SELECT public.perf_report_transition_v102('observe','{req3}',4,1,'{head}',clock_timestamp(),NULL,NULL);",role='service_role')
+old_success=f"SELECT public.perf_report_transition_v102('observe','{req3}',4,1,'{head}',clock_timestamp(),'success',NULL);"
+db.run(old_success,role='service_role',denied='P0001')
+require(controller_claim(request=req3,run=4),'strict controller claim')
+raw=json.dumps({'version':'synthetic','status':'RESEARCH_ONLY','research_only':True,'execution_permission':False},separators=(',',':'))
+digest3=hashlib.sha256(raw.encode()).hexdigest()
+manifest={'storage':'SPLIT_V1','detail_format':'CHUNKED_JSON_V1','report_id':rid3,'part_count':1,'detail_bytes':len(raw.encode()),'detail_sha256':digest3,'version':'synthetic','status':'RESEARCH_ONLY','research_only':True,'execution_permission':False}
+p3={'generated_at':'synthetic-1','report_id':rid3,'commit_sha':head,'production_diagnostics':{'source_fingerprint':source},'financial_econometrics':manifest,'perf_publication_v103':{'run_id':4,'attempt':1,'head_sha':head,'request_id':req3}}
+def direct(parent,denied=None):
+ return db.run("UPDATE public.portfolio_db SET performance_attribution='"+json.dumps(parent)+"'::jsonb;",role='service_role',denied=denied)
+direct(p3,denied='P0001') # No seal.
+require(db.run(f"SELECT public.stage_econometrics_chunk_v133(1,'{rid3}',0,'{raw}','{digest3}');",role='service_role')=='t','actual stage')
+require(db.run("SELECT public.seal_econometrics_report_v135(1,'"+json.dumps(manifest)+"'::jsonb);",role='service_role')=='t','actual seal')
+wrong={**p3,'perf_publication_v103':{**p3['perf_publication_v103'],'attempt':2}}
+direct(wrong,denied='P0001')
+require(db.run("SELECT public.finalize_econometrics_report_v135(1,'[]'::jsonb,NULL,NULL,NULL,'"+json.dumps(p3)+"'::jsonb);",role='service_role')=='t','actual sealed publisher allowed')
+db.run(old_success,role='service_role',denied='P0001')
+require(receipt(run=4,request=req3,report=rid3,detail=digest3),'strict receipt')
+require(json.loads(db.run(old_success,role='service_role'))['outcome']=='success','legacy status cannot skip active receipt')
+require(call('release',4),'normal claim release')
+direct({**p3,'generated_at':'stale-after-release'},denied='P0001')
+db.run("UPDATE public.portfolio_db SET performance_attribution=NULL;",role='service_role')
+# Recovery is a distinct, restricted observer permission; no timeout unlock.
+db.run('CREATE ROLE perf_recovery_observer_v103 NOLOGIN NOSUPERUSER NOBYPASSRLS;')
+db.run((root/'sql/perf_publisher_recovery_v103.sql').read_text())
+require(call('claim',5),'interrupted publisher fixture')
+def recover(run=5,attempt=1,sha=head,status='failure',stamp='clock_timestamp()',role='perf_recovery_observer_v103',denied=None):
+ return db.run(f"SET ROLE {role}; SELECT public.perf_recover_publisher_v103({run},{attempt},'{sha}','{status}',{stamp});",denied=denied)=='t'
+for role in ('anon','authenticated','service_role'):recover(role=role,denied='42501')
+require(not recover(status='in_progress'),'nonterminal evidence rejected')
+require(not recover(attempt=2),'different attempt rejected')
+require(not recover(stamp="clock_timestamp()-interval '1 day'"),'stale evidence rejected')
+require(not recover(stamp="clock_timestamp()+interval '1 day'"),'future evidence rejected')
+require(not call('claim',6),'failed evidence does not unlock')
+require(recover(),'exact terminal recovery')
+require(not recover(),'no recovery replay')
+require(not call('claim',5),'old execution cannot claim again')
+require(call('claim',6),'next publisher can acquire')
+direct({**p3,'perf_publication_v103':{'run_id':5,'attempt':1,'head_sha':head,'request_id':None}},denied='P0001')
+db.run("SET ROLE perf_recovery_observer_v103; DELETE FROM public.perf_publisher_recovery_events_v103;",denied='42501')
+require(db.run('SELECT count(*) FROM public.perf_publisher_recovery_events_v103;')=='1','recovery history preserved')
+print('PERF_V103_STRICT_FENCE_RECOVERY_PASS')
