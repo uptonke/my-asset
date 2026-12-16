@@ -30,3 +30,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0008 — Standalone synthetic headquarters](0008-hq-presentation.md) (proposed)
 
 - [ADR 0009 — Scheduled price snapshot and browser display](0009-price-background-sync.md) (proposed)
+
+- [ADR 0010 — PERF recovery and disabled admission](0010-perf-recovery-disabled-admission.md) (proposed)

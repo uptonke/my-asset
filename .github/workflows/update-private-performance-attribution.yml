@@ -1,9 +1,17 @@
 name: Update Private Performance Attribution
+# Opaque dispatch correlation only. No changes to existing job inputs or execution modes.
+run-name: ${{ inputs.perf_control_request && format('PERF control {0}', inputs.perf_control_request) || '' }}
 on:
   schedule:
     # Sunday 08:30 Taipei; opt-in only, before the next equity week.
     - cron: '30 0 * * 0'
   workflow_dispatch:
+    inputs:
+      perf_control_request:
+        description: 'Reserved correlation UUID (controller only; not a secret or authorization)'
+        type: string
+        required: false
+        default: ''
   workflow_call:
     inputs:
       mode:

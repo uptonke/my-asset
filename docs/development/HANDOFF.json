@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "baseline": "a1cddf488e16352ef1cfea85e6f1f41637f50ea7",
+  "baseline": "b9c0fcf37574b37b115315cfb9125757d5b4b20b",
   "workstreams": [
     {
       "id": "DEV-100-RELEASE",
@@ -1190,10 +1190,26 @@
     },
     {
       "id": "PERF-CONTROL-100",
-      "status": "PENDING",
+      "status": "BLOCKED",
       "scope": "Owner-only fixed BASE report dispatch candidate, persistent admission, status/readback UI and scoped MKT/FIRE/NAV layout fixes.",
-      "evidence": [],
-      "next": "Require synthetic UI, Node and PG16/17 CI, independent security review and separate deployment/secret approval. No production dispatch or financial formula changes."
+      "evidence": [
+        {
+          "target": "a1cddf488e16352ef1cfea85e6f1f41637f50ea7",
+          "kind": "pr",
+          "id": 324
+        },
+        {
+          "target": "83c7a74e70fefaf23a24d0bec0dee2b72801f07d",
+          "kind": "run",
+          "id": 49685263500
+        },
+        {
+          "target": "83c7a74e70fefaf23a24d0bec0dee2b72801f07d",
+          "kind": "run",
+          "id": 49685263464
+        }
+      ],
+      "next": "V101 independent audit: live NO_GO, H01-H04, M01-M05, L01-L02. V102 offline recovery/lifecycle candidate; H02-H04 and deployment review remain. Dispatch hard-disabled; no live changes."
     },
     {
       "id": "PRICE-120",
