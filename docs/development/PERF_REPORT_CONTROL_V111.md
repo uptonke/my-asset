@@ -11,3 +11,6 @@ Retain existing correlated archive suppression and ordinary flow defaults; add r
 
 ## Verification
 New disposable PG16/17 fixture covers direct parent denial with a seal, stale CAS, separated roles, committed/verified state, invalidation, no-op denial, exact idempotency, source mismatch, replacement and receipt-bound release. New Python BASE negative tests. No local RED/GREEN run performed; exact new CI pending. F02/F05/F06/F07 and independent re-review remain open; F03 upstream fix needs integration verification. No production changes.
+
+## CI dependency correction
+Head 5581727a17c458d2b8350b93ab010c046977a33b: Validation Gate 49796401794 validate job 153416889208 failed with ModuleNotFoundError: pandas in the newly added F04 runtime test. Both disposable PG jobs 153416888532 / 153416889242 succeeded and emitted PERF_V111_CANONICAL_PUBLICATION_PASS. Move the exact runtime test to the existing performance-attribution suite with pinned financial dependencies, retain the static BASE mapping test in the lightweight gate, and ensure helper changes trigger the dependency-equipped suite. No assertions removed; no production change. Fresh CI required.
