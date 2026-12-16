@@ -1653,15 +1653,15 @@ ${JSON.stringify(croCompact(candidates))}
             mcOptReportFlight=null;
             mcOptReportReadStatus.value='私人報告已失效或需重新讀取';
         }
-        async function refreshMcOptReport(){
+        async function refreshMcOptReport(expected=null){
             if(!isLoggedIn.value||!cloudHydrated.value||isDbSyncing.value)return;
-            if(mcOptReportFlight)return mcOptReportFlight;
-            const flight=readMcOptReportOnce();
+            if(mcOptReportFlight)return expected?undefined:mcOptReportFlight;
+            const flight=readMcOptReportOnce(expected);
             mcOptReportFlight=flight;
             try{return await flight;}
             finally{if(mcOptReportFlight===flight)mcOptReportFlight=null;}
         }
-        async function readMcOptReportOnce(){
+        async function readMcOptReportOnce(expected=null){
             const epoch=++mcOptReportReadEpoch;
             mcOptReportReadStatus.value='讀取私人報告中…';
             const valid=()=>epoch===mcOptReportReadEpoch&&isLoggedIn.value&&cloudHydrated.value&&!isDbSyncing.value;
@@ -1673,9 +1673,13 @@ ${JSON.stringify(croCompact(candidates))}
                 if(!valid())return;
                 if(result.error||after.error||after.data?.session?.user?.id!==uid)throw Error('READ');
                 const p=result.data?.performance_attribution;
+                if(expected&&(cloudWriteBaseline?.uid!==uid||perfDirty()||!perfReadbackMatches(p,expected))){
+                    mcOptReportReadStatus.value='目前報告與已核證的發布身分不符；未確認精確讀回。';
+                    return {read:false,present:false,exact:false};
+                }
                 performanceAttribution.value=p?.version==='v1.0'?p:null;
                 mcOptReportReadStatus.value=performanceAttribution.value?'已讀取私人報告':'目前無有效私人報告';
-                return {read:true,present:!!performanceAttribution.value};
+                return {read:true,present:!!performanceAttribution.value,exact:!!expected};
             }catch(e){
                 if(valid()){
                     performanceAttribution.value=null;
@@ -1691,6 +1695,24 @@ ${JSON.stringify(croCompact(candidates))}
         const perfDispatchAuthorized=false;
         const perfControlBusy=ref(false),perfControlActive=ref(false),perfControlStatus=ref('正式派送未授權；尚未查詢進度');
         let perfEpoch=0,perfTimer=null,perfDeadline=0,perfCompletedRun=null,perfPendingRead=null,perfUid=null,perfAuthSub=null,perfRevoked=false;
+        function perfPublicationProof(data){
+            const p=data?.publication_proof;
+            const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x);
+            const hex=(x,n)=>typeof x==='string'&&x.length===n&&/^[0-9a-f]+$/.test(x);
+            if(!p||Object.keys(p).length!==7||!uuid(p.request_id)||!uuid(p.report_id)||
+                p.request_id!==data.request_id||p.run_id!==data.run_id||p.attempt!==data.attempt||
+                !Number.isSafeInteger(p.run_id)||p.run_id<=0||!Number.isSafeInteger(p.attempt)||p.attempt<=0||
+                !hex(p.head_sha,40)||!hex(p.source_fingerprint,64)||!hex(p.detail_sha256,64))return null;
+            return Object.freeze({...p});
+        }
+        function perfReadbackMatches(parent,proof){
+            const b=parent?.perf_publication_v103,m=parent?.financial_econometrics;
+            return parent?.version==='v1.0'&&!!b&&!!m&&b.request_id===proof.request_id&&b.run_id===proof.run_id&&
+                b.attempt===proof.attempt&&b.head_sha===proof.head_sha&&parent.commit_sha===proof.head_sha&&
+                parent.report_id===proof.report_id&&m.report_id===proof.report_id&&m.detail_sha256===proof.detail_sha256&&
+                parent.production_diagnostics?.source_fingerprint===proof.source_fingerprint&&m.storage==='SPLIT_V1'&&
+                m.detail_format==='CHUNKED_JSON_V1'&&m.research_only===true&&m.execution_permission===false;
+        }
         function stopPerfControl(){if(perfTimer!==null)clearTimeout(perfTimer);perfTimer=null;}
         function resetPerfControl(revoke=false){
             perfEpoch++;stopPerfControl();perfControlBusy.value=false;perfControlActive.value=false;perfDeadline=0;
@@ -1743,19 +1765,26 @@ ${JSON.stringify(croCompact(candidates))}
                 perfControlStatus.value=labels[data.state]||'狀態未確認，請查看 GitHub';
                 perfControlActive.value=['RESERVED','TRACKED','QUEUED','RUNNING','EXTERNAL_ACTIVE'].includes(data.state);
                 if(data.state==='COMPLETED'&&data.outcome==='success'&&Number.isSafeInteger(data.run_id)&&Number.isSafeInteger(data.attempt)){
-                    const key=data.run_id+':'+data.attempt;
-                    if(perfCompletedRun!==key){
-                        perfPendingRead=key;
-                        perfControlStatus.value='Workflow 成功；目前報告待讀取（未驗證與該次執行相同）。';
-                        if(!perfDirty()){
-                            const result=await refreshMcOptReport();
+                    const proof=perfPublicationProof(data);
+                    const key=proof?JSON.stringify(proof):null;
+                    perfPendingRead=key||'UNCONFIRMED';
+                    perfControlStatus.value='Workflow 成功；目前報告待讀取（尚未核證發布身分）。';
+                    if(!proof){
+                        perfControlStatus.value='Workflow 成功；缺少有效發布憑證，未確認精確讀回。';
+                    }else if(!perfDirty()){
+                        if(perfCompletedRun!==key||!perfReadbackMatches(performanceAttribution.value,proof)){
+                            const result=await refreshMcOptReport(proof);
                             if(!valid()||cloudWriteBaseline?.uid!==uid)return;
-                            if(result?.read&&!perfDirty()){
+                            if(result?.read&&result.exact===true&&result.present&&!perfDirty()&&perfReadbackMatches(performanceAttribution.value,proof)){
                                 perfCompletedRun=key;perfPendingRead=null;
-                                perfControlStatus.value='Workflow 成功；'+mcOptReportReadStatus.value+'（未驗證與該次執行相同）。';
+                                perfControlStatus.value='Workflow 成功；已核對本次發布報告摘要身分。';
+                            }else{
+                                perfControlStatus.value='Workflow 成功；報告摘要身分尚未確認，請重新查詢。';
                             }
+                        }else{
+                            perfPendingRead=null;perfControlStatus.value='Workflow 成功；目前顯示的報告摘要身分與本次發布一致。';
                         }
-                    }else{perfPendingRead=null;perfControlStatus.value='Workflow 成功；已查詢目前報告，非該次精確讀回。';}
+                    }
                 }else{
                     perfPendingRead=null;
                     if(data.state==='COMPLETED')perfControlStatus.value='Workflow 未成功；未宣稱報告發布成功。';
