@@ -22,7 +22,7 @@ async function body(req){
  if(v.action==='reconcile'&&Object.keys(v).length===2&&id(v.run_id))return v;
  throw Error('BODY');
 }
-export function createPerfControlV102(env,fetcher=fetch,makeId=()=>crypto.randomUUID(),{offlineDispatchFixture=false,now=()=>Date.now(),transportVersion=102}={}){
+export function createPerfControlV102(env,fetcher=fetch,makeId=()=>crypto.randomUUID(),{offlineDispatchFixture=false,now=()=>Date.now(),transportVersion=102,exactReadback=false}={}){
  return async req=>{
   if(req.headers.get('origin')&&req.headers.get('origin')!==origin)return reply('FORBIDDEN',403);
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
@@ -40,13 +40,17 @@ export function createPerfControlV102(env,fetcher=fetch,makeId=()=>crypto.random
   const rpc=async(action,request=null,run=null,attempt=null,head=null,observed=null,outcome=null,rejection=null)=>{
    const complete=isolated&&action==='observe'&&outcome==='success';
    const args={p_request:request,p_run:run,p_attempt:attempt,p_head:head,p_observed:observed};
-   const res=await fetcher(url+'/rest/v1/rpc/'+(complete?'perf_complete_publication_v103':'perf_report_transition_v102'),{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{apikey:key,Authorization:'Bearer '+key,'content-type':'application/json'},body:JSON.stringify(complete?args:{...args,p_action:action,p_outcome:outcome,p_rejection:rejection})});
+   const res=await fetcher(url+'/rest/v1/rpc/'+(complete?(exactReadback?'perf_complete_publication_v110':'perf_complete_publication_v103'):'perf_report_transition_v102'),{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{apikey:key,Authorization:'Bearer '+key,'content-type':'application/json'},body:JSON.stringify(complete?args:{...args,p_action:action,p_outcome:outcome,p_rejection:rejection})});
    if(!res.ok)throw Error('RPC');const v=await res.json();
    if(!['IDLE','RESERVED','TRACKED','COMPLETED','REJECTED'].includes(v?.state)||(v.state!=='IDLE'&&(!uuid.test(v.request_id||'')||!stamp(v.reserved_at)))||(['TRACKED','COMPLETED'].includes(v.state)&&(!id(v.run_id)||!id(v.attempt)||!sha.test(v.head_sha||'')||!stamp(v.observed_at)))||(v.state==='COMPLETED'&&!outcomes.has(v.outcome)))throw Error('RPC_SHAPE');
+   if(exactReadback&&complete){
+    const p=v.publication_proof;
+    if(v.state!=='COMPLETED'||v.outcome!=='success'||v.request_id!==request||v.run_id!==run||v.attempt!==attempt||v.head_sha!==head||!p||Object.keys(p).length!==7||p.request_id!==request||p.run_id!==run||p.attempt!==attempt||p.head_sha!==head||!uuid.test(p.report_id||'')||!([p.source_fingerprint,p.detail_sha256].every(x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x))))throw Error('PUBLICATION_PROOF');
+   }
    return v;
   };
   const gh=(url,opts={})=>fetcher(url,{...opts,redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2026-03-10','Content-Type':'application/json'}});
-  const snapshot=(v,state=v.state,admitted=false)=>reply(state,200,{admitted,request_id:v.request_id||null,run_id:v.run_id||null,attempt:v.attempt||null,outcome:v.outcome||null,observed_at:v.observed_at||null,finished_at:v.finished_at||null});
+  const snapshot=(v,state=v.state,admitted=false)=>reply(state,200,{admitted,request_id:v.request_id||null,run_id:v.run_id||null,attempt:v.attempt||null,outcome:v.outcome||null,observed_at:v.observed_at||null,finished_at:v.finished_at||null,...(exactReadback&&state==='COMPLETED'&&v.outcome==='success'?{publication_proof:v.publication_proof}:{})});
   async function observe(v,runId){
    const res=await (isolated?isolated.observe(runId):gh(root+'/runs/'+runId));if(!res.ok)throw Error('STATUS');const run=await res.json();
    if(run.id!==runId||run.head_branch!=='main'||run.path?.split('@')[0]!==path||run.event!=='workflow_dispatch'||(isolated?!isolated.matchesActor(run):run.actor?.id!==actor)||run.display_title!==title(v.request_id)||!id(run.run_attempt)||!sha.test(run.head_sha||'')||!stamp(run.created_at)||!stamp(run.updated_at)||Date.parse(run.created_at)<Date.parse(v.reserved_at)-5000||Date.parse(run.updated_at)<Date.parse(run.created_at)||Date.parse(run.updated_at)>now()+5000)throw Error('RUN_MISMATCH');
@@ -100,4 +104,9 @@ export function createPerfControlV102(env,fetcher=fetch,makeId=()=>crypto.random
 // Force separate credentials; historical V102 remains only for regression fixtures.
 export function createPerfControlV103(env,fetcher=fetch,makeId=()=>crypto.randomUUID(),options={}){
  return createPerfControlV102(env,fetcher,makeId,{...options,transportVersion:103});
+}
+
+// V110 exact proof is only consumed by the authenticated owner, never the public or a log.
+export function createPerfControlV110(env,fetcher=fetch,makeId=()=>crypto.randomUUID(),options={}){
+ return createPerfControlV102(env,fetcher,makeId,{...options,transportVersion:103,exactReadback:true});
 }
