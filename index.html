@@ -38,6 +38,12 @@
 <link rel="stylesheet" href="assets/css/100-ui-visual-system.css?v=ui-v130">
 <link rel="stylesheet" href="assets/css/101-ui-workspace-refinement.css?v=ui-v140">
 <link rel="icon" href="data:,">
+    <style>
+        .terminal-toolbar .terminal-hq {box-sizing:border-box;text-decoration:none}
+        @media (max-width:389px), (min-width:1024px) and (max-width:1151px) {
+            .terminal-hq .terminal-hq-label {display:none}
+        }
+    </style>
 </head>
 <body class="min-h-screen flex flex-col text-sm bg-[#0f172a]">
 
@@ -93,6 +99,9 @@
             </div>
 
             <div class="terminal-toolbar">
+    <a class="tool-btn tool-btn-blue terminal-hq" href="./hq.html" aria-label="HQ 研究總部" title="進入 AOS Headquarters v0.2.0（模擬辦公室）">
+        <span>HQ<span class="terminal-hq-label"> 研究總部</span></span>
+    </a>
     <button @click="togglePriceAuto" :aria-pressed="autoPriceEnabled" class="tool-btn tool-btn-blue" :title="autoPriceLabel">
         <i class="fas fa-clock"></i>
         <span>報價顯示 {{ autoPriceEnabled ? 'ON' : 'OFF' }}</span>

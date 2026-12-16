@@ -28,9 +28,10 @@ export function characters(k) {
     pole(torso, skin, 0, 0.73, 0, 0.26, 0.23, 0.26);
     oval(head, skin, 0, 0.018, 0, 0.791, 0.797, 0.75);
     // Eyes, ears, eyebrows, nose and smile.
+    const eyes = [];
     for (const s of [-1, 1]) {
       ball(head, skin, 0.367 * s, -0.048, 0.018, 0.145, 0.184, 0.128);
-      ball(head, black, 0.143 * s, -0.025, 0.342, 0.055, 0.085, 0.04);
+      eyes.push(ball(head, black, 0.143 * s, -0.025, 0.342, 0.055, 0.085, 0.04));
       pad(head, hair, 0.147 * s, 0.067, 0.341, 0.114, 0.027, 0.025).rotation.z = s * 0.08;
       if (style === 'spec') {
         const lens = group(head, 0.15 * s, -0.02, 0.37, s * 0.29);
@@ -42,7 +43,7 @@ export function characters(k) {
     }
     if (style === 'spec') box(head, navy, 0, -0.014, 0.391, 0.1, 0.019, 0.022);
     ball(head, skin, 0, -0.074, 0.36, 0.081, 0.075, 0.063);
-    box(head, 0x773e37, 0, -0.162, 0.337, 0.1, 0.018, 0.021);
+    const mouth = box(head, 0x773e37, 0, -0.162, 0.337, 0.1, 0.018, 0.021);
     oval(head, hair, 0, 0.126, -0.086, 0.87, 0.763, 0.745);
     ball(head, hair, -0.107, 0.268, 0.145, 0.63, 0.292, 0.486).rotation.z = 0.29;
     ball(head, hair, 0.236, 0.239, 0.124, 0.363, 0.32, 0.461).rotation.z = -0.48;
@@ -77,18 +78,24 @@ export function characters(k) {
       pad(shin, black, 0, -0.442, 0.059, 0.259, 0.189, 0.418);
       return { s, shoulder, elbow, thigh, shin };
     });
-    return { root, body, torso, head, limbs };
+    return { root, body, torso, head, limbs, eyes, mouth };
   });
-  const animate = (t, frame) => {
-    actors.forEach(({ root, body, torso, head, limbs }, i) => {
+  const animate = (t, frame, reduced) => {
+    actors.forEach(({ root, body, torso, head, limbs, eyes, mouth }, i) => {
       const a = frame.agents[i];
       const walking = a.state === 'Walking',
         busy = ['Working', 'Researching'].includes(a.state);
       const talk = a.state === 'Attending meeting';
       const beat = t * 2 + i * 52;
       const step = Math.sin(5.35 * t + i);
+      // Stagger the blinks. Reduced-motion poses must never get stuck mid-blink.
+      const blink = (t + i * 1.53) % (3.4 + (i % 5) * 0.26);
+      const closed = !reduced && blink < 0.18 ? Math.sin((Math.PI * blink) / 0.18) : 0;
+      for (const eye of eyes) eye.scale.y = 0.085 - 0.072 * closed;
+      mouth.scale.y = talk && !reduced ? 0.018 + 0.025 * Math.max(0, Math.sin(6 * beat)) : 0.018;
       if (a.route) {
-        const p = position(a, t);
+        // Coordinators stop in their own lane to handle assigned work.
+        const p = a.revision ? a : position(a, t);
         root.position.x = p.x;
         root.rotation.y = p.yaw;
         body.position.y = walking ? 0.976 + 0.046 * Math.abs(step) : 0.963;
@@ -97,6 +104,12 @@ export function characters(k) {
       torso.rotation.x = (busy ? 0.112 : 0.015) + 0.018 * Math.sin(beat);
       head.rotation.y = Math.sin(0.37 * beat) * (busy ? 0.14 : talk ? 0.52 : 0.34);
       head.rotation.x = (busy ? 0.12 : 0) + Math.sin(beat) * (talk ? 0.082 : 0.034);
+      // A short nod on approval and a thoughtful tilt while waiting for help.
+      const since = t - a.recent[0].at;
+      if (!reduced && a.recent[0].kind === 'approve' && since >= 0 && since < 1.4)
+        head.rotation.x += 0.28 * Math.sin((Math.PI * since) / 1.4) ** 2;
+      head.rotation.z = a.state === 'Blocked' ? 0.16 + 0.045 * Math.sin(beat) : 0;
+      if (a.state === 'Awaiting approval') head.rotation.x -= 0.12;
       for (const { s, shoulder, elbow, thigh, shin } of limbs) {
         if (a.route) {
           const swing = walking ? step * s : 0;
