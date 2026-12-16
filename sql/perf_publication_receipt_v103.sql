@@ -50,6 +50,24 @@ BEGIN
  OR EXISTS(SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE p.oid=f AND a.grantee NOT IN(p.proowner,(SELECT oid FROM pg_roles WHERE rolname='service_role')))
  OR has_table_privilege('service_role',t,'UPDATE,DELETE,TRUNCATE') THEN RAISE EXCEPTION 'receipt ACL drift'; END IF;
 END $guard$;
+-- Controller claims require an exact observed reservation in the same transaction.
+CREATE FUNCTION public.perf_claim_controller_v103(p_request uuid,p_run bigint,p_attempt integer,p_head text)
+RETURNS boolean LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $
+BEGIN
+ PERFORM 1 FROM public.perf_publisher_claim_v103 WHERE singleton FOR UPDATE;
+ PERFORM 1 FROM public.perf_report_control_v102
+ WHERE singleton AND state='TRACKED' AND request_id=p_request AND run_id=p_run AND attempt=p_attempt AND head_sha=p_head FOR UPDATE;
+ IF NOT FOUND THEN RETURN false; END IF;
+ RETURN public.perf_publisher_transition_v103('claim',p_run,p_attempt,p_head);
+END $;
+REVOKE ALL ON FUNCTION public.perf_claim_controller_v103(uuid,bigint,integer,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.perf_claim_controller_v103(uuid,bigint,integer,text) TO service_role;
+DO $claim_acl$
+DECLARE f regprocedure:='public.perf_claim_controller_v103(uuid,bigint,integer,text)'::regprocedure;
+BEGIN
+ IF has_function_privilege('anon',f,'EXECUTE') OR has_function_privilege('authenticated',f,'EXECUTE')
+ OR EXISTS(SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE p.oid=f AND a.grantee NOT IN(p.proowner,(SELECT oid FROM pg_roles WHERE rolname='service_role'))) THEN RAISE EXCEPTION 'controller claim ACL drift'; END IF;
+END $claim_acl$;
 -- Current active receipt check; never returns private report payload or digest.
 CREATE FUNCTION public.perf_verify_publication_v103(p_request uuid,p_run bigint,p_attempt integer,p_head text)
 RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog,public AS $
