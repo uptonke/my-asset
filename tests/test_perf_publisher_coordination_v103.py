@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from perf_publisher_coordination_v103 import publisher_claim, identity, bind_report, record_verified_publication, require_publisher_claim
+from perf_publisher_coordination_v103 import publisher_claim, identity, bind_report, record_verified_publication, require_publisher_claim, mark_clean_exit
 
 class ClaimTests(unittest.TestCase):
     def setUp(self):
@@ -46,7 +46,7 @@ class ClaimTests(unittest.TestCase):
         root=Path(__file__).resolve().parents[1]
         tail=(root/"scripts/build_performance_attribution.py").read_text().split('if __name__=="__main__":',1)[1]
         self.assertLess(tail.index("guard_controller(os.environ)"),tail.index("with publisher_claim("))
-        self.assertIn("with publisher_claim(os.environ,connect_for_claim,checked_head):\n            run_with_cas_rebuild(",tail)
+        self.assertIn("with publisher_claim(os.environ,connect_for_claim,checked_head):\n            result=run_with_cas_rebuild(",tail)
 
     def test_seal_required(self):
         with self.assertRaisesRegex(ValueError,"REQUIRES_SEAL"):
@@ -151,3 +151,27 @@ class ClaimTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,"RUN_TIME"):
             with publisher_claim(env,self.connect,self.head,read_run=reader):self.fail("executed")
         self.assertEqual(self.calls,[])
+
+    def test_clean_noop_only_after_successful_exit(self):
+        env={**self.env,"PERF_PUBLISHER_STRICT_V110":"true","OPS_MODE":"LEGACY","ATTRIBUTION_IF_STALE":"true"}
+        with publisher_claim(env,self.connect,self.head):
+            mark_clean_exit(env,"FRESH_SKIP")
+            self.assertEqual(len(self.calls),1)
+        self.assertEqual(self.calls[-1],("perf_release_noop_v110",{"p_run":42,"p_attempt":1,"p_head":self.head(),"p_reason":"FRESH_SKIP"}))
+        self.calls.clear()
+        with self.assertRaisesRegex(RuntimeError,"synthetic"):
+            with publisher_claim(env,self.connect,self.head):
+                mark_clean_exit(env,"FRESH_SKIP")
+                raise RuntimeError("synthetic")
+        self.assertEqual(len(self.calls),1)
+        self.calls.clear()
+        with self.assertRaisesRegex(RuntimeError,"NOOP_MODE"):
+            with publisher_claim(env,self.connect,self.head):
+                mark_clean_exit(env,"DIAGNOSTICS_ONLY")
+        self.assertEqual(len(self.calls),1)
+        env={**env,"OPS_MODE":"DIAGNOSTICS"}
+        with self.assertRaisesRegex(RuntimeError,"NOOP_RELEASE_UNCONFIRMED"):
+            with publisher_claim(env,self.connect,self.head):
+                mark_clean_exit(env,"DIAGNOSTICS_ONLY")
+                self.result=None
+        self.assertEqual(self.calls[-1][0],"perf_release_noop_v110")
