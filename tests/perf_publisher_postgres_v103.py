@@ -335,3 +335,52 @@ db.run("UPDATE public.portfolio_db SET performance_attribution=NULL;",role='serv
 require(db.run("SELECT count(*) FROM public.perf_publication_commits_v111;")=='2','invalidation preserves commit evidence')
 require(db.run("SELECT count(*) FROM public.perf_publication_permit_v111;")=='0','no orphan permit')
 print('PERF_V111_CANONICAL_PUBLICATION_PASS')
+
+# V112 reconciliation: separately authorized observer and approver; no timeout unlock.
+db.run("CREATE ROLE perf_reconcile_approver_v112 NOLOGIN NOSUPERUSER NOBYPASSRLS;")
+db.run((root/'sql/perf_reconciliation_v112.sql').read_text())
+req6='12345678-1234-1234-1234-123456789ac5'
+req7='12345678-1234-1234-1234-123456789ac6'
+prop='12345678-1234-1234-1234-123456789ad1'
+prop2='12345678-1234-1234-1234-123456789ad2'
+prop3='12345678-1234-1234-1234-123456789ad3'
+ev='e'*64
+db.run("UPDATE public.perf_report_control_v102 SET finished_at=clock_timestamp()-interval '11 minutes';")
+def reserve112(request):
+ return json.loads(db.run(f"SELECT public.perf_report_transition_v102('reserve','{request}');",role='service_role'))['admitted']
+require(reserve112(req6),'reserve orphan')
+def propose112(proposal=prop,request=req6,kind='RETIRE_UNOBSERVED',args="NULL,NULL,NULL,NULL,NULL",role='perf_recovery_observer_v103',denied=None):
+ return db.run(f"SET ROLE {role}; SELECT public.perf_propose_reconcile_v112('{proposal}','{request}','{kind}','{ev}',{args});",denied=denied)=='t'
+def approve112(proposal=prop,request=req6,evidence=ev,role='perf_reconcile_approver_v112',denied=None):
+ return db.run(f"SET ROLE {role}; SELECT public.perf_approve_reconcile_v112('{proposal}','{request}','{evidence}');",denied=denied)=='t'
+require(not propose112(),'recent orphan not eligible')
+db.run("UPDATE public.perf_report_control_v102 SET reserved_at=clock_timestamp()-interval '11 minutes';")
+require(not call('claim',15),'age alone cannot unlock')
+for role in ('anon','authenticated','service_role','perf_reconcile_approver_v112'):propose112(role=role,denied='42501')
+for role in ('anon','authenticated','service_role','perf_recovery_observer_v103'):approve112(role=role,denied='42501')
+require(propose112(),'observer submits exact snapshot')
+require(not approve112(evidence='d'*64),'wrong evidence')
+require(not call('claim',15),'proposal alone cannot unlock')
+require(approve112(),'separate approval retires orphan')
+require(not approve112(),'replay denied')
+require(db.run("SELECT state FROM public.perf_report_control_v102;")=='IDLE','retired without synthetic rejection')
+require(not claim_v110(request=req6,run=15),'late worker cannot claim retired request')
+db.run(f"SELECT public.perf_report_transition_v102('observe','{req6}',15,1,'{head}',clock_timestamp(),NULL,NULL);",role='service_role',denied='P0001')
+require(not reserve112(req6),'retired request cannot be reused')
+db.run(f"SELECT public.perf_report_transition_v102('reserve','{req7}');",role='service_role',denied='P0001')
+db.run("UPDATE public.perf_reconcile_resolutions_v112 SET resolved_at=clock_timestamp()-interval '11 minutes';")
+require(reserve112(req7),'new request after cooldown')
+# A late run between proposal and approval must invalidate the snapshot.
+db.run("UPDATE public.perf_report_control_v102 SET reserved_at=clock_timestamp()-interval '11 minutes';")
+require(propose112(proposal=prop2,request=req7),'orphan proposal before late observation')
+db.run(f"SELECT public.perf_report_transition_v102('observe','{req7}',16,1,'{head}',clock_timestamp(),NULL,NULL);",role='service_role')
+require(not approve112(proposal=prop2,request=req7),'late run invalidates proposal')
+require(not call('claim',17),'tracked orphan still blocks ordinary publisher')
+require(propose112(proposal=prop3,request=req7,kind='CLOSE_TERMINAL_NO_CLAIM',args=f"16,1,'{head}','failure',clock_timestamp()"),'exact terminal without claim')
+require(approve112(proposal=prop3,request=req7),'close tracked request without claim')
+require(db.run("SELECT state||':'||outcome FROM public.perf_report_control_v102;")=='COMPLETED:failure','terminal outcome preserved')
+require(db.run("SELECT count(*) FROM public.perf_reconcile_resolutions_v112;")=='2','immutable resolution history')
+db.run("DELETE FROM public.perf_reconcile_resolutions_v112;",role='service_role',denied='42501')
+require(call('claim',17),'ordinary publisher available after terminal reconciliation')
+require(recover_v110(run=17),'ordinary recovery unaffected')
+print('PERF_V112_DUAL_RECONCILIATION_PASS')
