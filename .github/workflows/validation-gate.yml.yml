@@ -50,6 +50,7 @@ jobs:
           node tests/test_perf_report_lifecycle_v102.mjs
           node --test tests/test_perf_dispatch_contract_v103.mjs
           node --test tests/test_perf_dispatch_transport_v103.mjs
+          node --test tests/test_perf_disabled_runtime_v105.mjs
           python -m unittest discover -s tests -p test_perf_control_base_v103.py
           python -m unittest discover -s tests -p test_perf_publisher_coordination_v103.py
           python -m unittest discover -s tests -p test_perf_publisher_recovery_v103.py
