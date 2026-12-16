@@ -1,0 +1,19 @@
+# UI 2.0.0 RC1 — Final acceptance candidate (not a release)
+
+## Verified entry baseline
+Main 373be1c7a06f90455f4a922eec81582ec6f38e5b; PR #331 merged. Its head fb83b4dcd3507dbbcea3f550abb7d7427c3de404 passed all seven PR workflows: UI 49709293290, Validation 49709293253, Quant 49709293281, Agent 49709293273, PERF 49709293335, CRO Trade Decision 49709293248, CRO Trade Observation 49709293328. UI job 153125576403 passed candidate and base browser acceptance, financial semantics/source parity, HQ and artifact upload; log explicitly reports 44 responsive comparisons. Artifact 16957908579 exists; screenshots themselves have not been visually inspected. Post-merge runs 49709800572, 49709800560, 49709800672 and 49709800479 were in progress at initial inspection. HANDOFF.json is at capacity; no existing evidence is removed.
+
+## Implementation and non-goals
+Freeze V140 presentation for final acceptance; update visible label to UI 2.0.0 RC1 (not stable). No new financial behavior, model, CSS redesign, provider, permissions, SQL, migration, deployment or workflow dispatch. Add exact RC version and responsive viewport/route assertions while retaining previous version cases and all prior gates. Existing UI comparator now validates actual PNG dimensions against expected matrix names, records SHA-256 for both screenshot sets and diff, binds actual candidate/base checkout and GitHub run/attempt, rejects missing matrix on supported base, and distinguishes historical unavailable baseline. A local result is explicitly unbound. Hashes are evidence of file identity, not independent authentication or visual quality. No percentage threshold or automatic release authorization.
+
+## Final gates — all require exact target and reviewed evidence
+| Gate | Required evidence | Initial status |
+| --- | --- | --- |
+| CI | UI Acceptance including candidate/base financial semantics and source parity, responsive evidence, HQ; Validation Gate, PERF, Quant, Agent and other triggered required checks | PENDING on RC |
+| Synthetic integration | 44 expected comparisons, exact dimensions and receipt hashes, actual CI checkout binding; all 14 wide routes, four priority compact routes, missing/failure fixtures and guarded operations | PENDING on RC |
+| Human visual review | Inspect actual base/head/diff artifacts across 44 pairs, including all 14 wide routes, open relevant chart/detail/scroll controls; record per-route findings and close blocking defects | PENDING |
+| Signed-in production read-only | After authorized merge/deployment, confirm exact deployed revision, read-only 14-route walkthrough at desktop and priority phone widths, populated HOLD sticky/header sync, report/source dates and nonzero-vs-missing states; no financial mutations or provider calls | PENDING |
+| Accessibility and remaining scope | Keyboard focus/reading order, contrast, zoom, physical device and screen reader on critical paths; record actual limitations, no WCAG certification | PENDING |
+| Owner release authorization | Separate exact-target approval after review; no automatic stable tag, production operation or exception | PENDING |
+
+Use the existing DEV verification protocol; missing, stale, skipped or unreviewed evidence is not PASS. A PR merge SHA may differ from its tested head; verify the actual tested checkout and post-merge revision separately. Do not upload private screenshots, credentials or portfolio rows to public artifacts. Keep signed-in observations private, only sanitized status references in reviewed handoff. Resolve visual defects with scoped follow-up on the same workstream rather than inventing a release. No local full browser or artifact visual inspection available in this connector session. Self-review only. Rollback: revert scoped PR, no data changes. No release has been authorized.

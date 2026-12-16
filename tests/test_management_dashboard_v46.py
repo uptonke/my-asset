@@ -145,7 +145,7 @@ a.deepEqual(perfFilterRows(null,'','pnl'),[]);
 
     def test_terminal_ui_consistency_v467(self):
         self.assertIsNotNone(self.dom.find("link", href="assets/css/94-ui-consistency.css?v=ui469"))
-        self.assertEqual(self.dom.find("span", class_="terminal-ui-version").string, "UI 1.4.0")
+        self.assertEqual(self.dom.find("span", class_="terminal-ui-version").string, "UI 2.0.0 RC1")
         for name in ("perf", "aloc", "attr", "audt"):
             local_css = (ROOT / f"assets/css/99-{name}-workspace.css").read_text(encoding="utf-8")
             self.assertNotIn(".ws-overview {display:grid;gap:10px", local_css)

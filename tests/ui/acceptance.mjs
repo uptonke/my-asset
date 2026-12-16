@@ -24,6 +24,7 @@ const hasUiReadiness=fs.readFileSync(path.join(root,'index.html'),'utf8').includ
 const hasNavPolish=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('class="nav-change-mobile"');
 const hasVisual130=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('100-ui-visual-system.css?v=ui-v130');
 const hasVisual140=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('101-ui-workspace-refinement.css?v=ui-v140');
+const hasFinal200=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('UI 2.0.0 RC1</span>');
 const hasNavCloseout=hasVisual130||fs.readFileSync(path.join(root,'index.html'),'utf8').includes('UI v4.7.9.8</span>');
 const origin='http://localhost:4173';
 const hasDetail=fs.existsSync(path.join(root,'assets/js/agent-cro-selection-v191.mjs'));
@@ -327,7 +328,8 @@ try{
    assert.match(await hero.locator('.terminal-hero-primary strong').innerText(),/^NT\$\s*0(?:\.0+)?$/,'loaded empty ledger is a genuine zero');
   }
   const uiVersion=await page.locator('.terminal-ui-version').innerText();
-  if(hasVisual140)assert.equal(uiVersion,'UI 1.4.0');
+  if(hasFinal200)assert.equal(uiVersion,'UI 2.0.0 RC1');
+  else if(hasVisual140)assert.equal(uiVersion,'UI 1.4.0');
   else if(hasVisual130)assert.equal(uiVersion,'UI 1.3.0');
   else if(hasNavCloseout)assert.equal(uiVersion,'UI v4.7.9.8');
   else if(hasNavPolish)assert.equal(uiVersion,'UI v4.7.9');
@@ -866,10 +868,16 @@ try{
     await page.setViewportSize({width:vw,height:vh});
     const routes=vw>=1800?allRoutes:allRoutes.filter(x=>['PORT','HOLD','LEDG','PERF'].includes(x[1]));
     for(const [tab,code] of routes){
-     if(vw<1024)await page.locator('#terminal-mobile-view').selectOption(tab);else await selectTab(tab,code);
+     if(vw<1024){
+      const mobileNav=page.locator('#terminal-mobile-view');
+      await mobileNav.selectOption(tab);
+      assert.equal(await mobileNav.inputValue(),tab,vw+' '+code+' selected mobile route');
+     }else await selectTab(tab,code);
      await page.locator('.terminal-content > section:visible').waitFor({state:'visible'});
      await page.evaluate(async()=>{window.scrollTo(0,0);await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
-     const size=await page.evaluate(()=>({viewport:window.innerWidth,document:document.documentElement.scrollWidth}));
+     const size=await page.evaluate(()=>({viewport:window.innerWidth,height:window.innerHeight,document:document.documentElement.scrollWidth}));
+     assert.equal(size.viewport,vw,vw+' '+code+' viewport width');
+     assert.equal(size.height,vh,vw+' '+code+' viewport height');
      assert.ok(size.document<=size.viewport+2,vw+' '+code+' horizontal document overflow '+JSON.stringify(size));
      if(code==='PORT'){
       const skip=page.locator('#terminal-skip-main');await skip.focus();await skip.press('Enter');

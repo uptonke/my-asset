@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
+import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 const {PNG}=createRequire(path.join(process.env.UI_DEPS,'package.json'))('pngjs');
 const [base,head,out]=process.argv.slice(2);
 fs.mkdirSync(out,{recursive:true});
@@ -39,22 +41,55 @@ console.log(JSON.stringify(results,null,2)); // visual review, not an arbitrary 
  const wide=['1920x1080','2560x1440'].flatMap(v=>routes.map(c=>v+'-'+c+'.png'));
  const compact=['1024x768','768x1024','430x932','320x700'].flatMap(v=>['PORT','HOLD','LEDG','PERF'].map(c=>v+'-'+c+'.png'));
  const expected=[...wide,...compact].sort();
+ const digest=file=>createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+ function inspectImage(dir,name){
+  const [width,height]=name.split('-')[0].split('x').map(Number);
+  const file=path.join(dir,name), bytes=fs.readFileSync(file), image=PNG.sync.read(bytes);
+  if(image.width!==width||image.height!==height)throw Error('Incorrect responsive image dimensions '+name+' actual '+image.width+'x'+image.height);
+  return {width,height,sha256:createHash('sha256').update(bytes).digest('hex')};
+ }
+ // The Actions checkout may be a synthetic PR merge. Record its actual identity,
+ // not an assumed PR head. No local invocation can impersonate CI evidence.
+ const ci=process.env.GITHUB_ACTIONS==='true';
+ const gitSha=(cwd,rev='HEAD')=>{
+  const sha=execFileSync('git',['rev-parse','--verify',rev],{cwd,encoding:'utf8'}).trim();
+  if(!/^[0-9a-f]{40}$/.test(sha))throw Error('Invalid Git identity');
+  return sha;
+ };
+ let identity={candidate_checkout:null,base_checkout:null,run_id:null,run_attempt:null};
+ let baseRequiresMatrix=false;
+ if(ci){
+  const baseRoot=path.join(process.env.RUNNER_TEMP,'ui-base');
+  const candidate=gitSha(process.cwd()), baseline=gitSha(baseRoot);
+  if(candidate!==process.env.GITHUB_SHA||baseline!==gitSha(process.cwd(),process.env.BASE_SHA+'^{commit}'))throw Error('UI evidence checkout identity mismatch');
+  if(!/^\\d+$/.test(process.env.GITHUB_RUN_ID||'')||!/^\\d+$/.test(process.env.GITHUB_RUN_ATTEMPT||''))throw Error('Missing CI run identity');
+  identity={candidate_checkout:candidate,base_checkout:baseline,run_id:process.env.GITHUB_RUN_ID,run_attempt:process.env.GITHUB_RUN_ATTEMPT};
+  baseRequiresMatrix=fs.readFileSync(path.join(baseRoot,'index.html'),'utf8').includes('id="terminal-skip-main"');
+ }
+ const receipt={schema:'ui-responsive-evidence-v200',...identity,environment:ci?'GITHUB_ACTIONS':'LOCAL_UNBOUND',visual_review:'PENDING',production_acceptance:'PENDING',release_authorized:false};
  function verifyMatrix(dir){
   const actual=fs.readdirSync(dir).filter(x=>x.endsWith('.png')).sort();
   if(JSON.stringify(actual)!==JSON.stringify(expected))throw Error('Responsive matrix mismatch '+dir+' expected '+expected.length+' got '+actual.length+' missing '+expected.filter(n=>!actual.includes(n)).join(',')+' extra '+actual.filter(n=>!expected.includes(n)).join(','));
  }
  if(!fs.existsSync(responsiveHead))throw Error('Missing candidate responsive matrix');
  verifyMatrix(responsiveHead);
+ const candidateImages=Object.fromEntries(expected.map(name=>[name,inspectImage(responsiveHead,name)]));
  fs.mkdirSync(responsiveOut,{recursive:true});
  if(fs.existsSync(responsiveBase)){
   verifyMatrix(responsiveBase);
+  const pairs=[];
   const matrix=expected.map(name=>{
+   const baseline=inspectImage(responsiveBase,name);
    const item=compareImage(responsiveBase,responsiveHead,responsiveOut,name);
+   pairs.push({name,base:baseline,candidate:candidateImages[name],diff_sha256:digest(path.join(responsiveOut,name)),changed_pixels:item.changed_pixels});
    return item;
   });
+  fs.writeFileSync(path.join(responsiveOut,'evidence.json'),JSON.stringify({...receipt,status:'COMPARED',count:pairs.length,pairs},null,2));
   fs.writeFileSync(path.join(responsiveOut,'summary.json'),JSON.stringify({status:'COMPARED',count:matrix.length,results:matrix},null,2));
   console.log('Responsive matrix compared: '+matrix.length+' screenshots; visual review required');
  }else{
+  if(baseRequiresMatrix)throw Error('Missing responsive matrix from a baseline that supports it');
+  fs.writeFileSync(path.join(responsiveOut,'evidence.json'),JSON.stringify({...receipt,status:'BASE_MATRIX_UNAVAILABLE',candidate_count:expected.length,candidate_images:candidateImages},null,2));
   // The manual workflow may use a historical baseline predating V120.
   // Never describe this as a comparison or invent base images.
   fs.writeFileSync(path.join(responsiveOut,'summary.json'),JSON.stringify({status:'BASE_MATRIX_UNAVAILABLE',candidate_count:expected.length,results:[]},null,2));
