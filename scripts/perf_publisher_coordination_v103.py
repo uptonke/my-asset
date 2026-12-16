@@ -4,6 +4,19 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 
 _controller_claim=ContextVar('perf_controller_claim_v103',default=None)
+_active_claim=ContextVar('perf_active_claim_v110',default=None)
+
+def require_publisher_claim(env):
+    flag=env.get('PERF_PUBLISHER_COORDINATION_V103','false')
+    required=env.get('PERF_PUBLISHER_STRICT_V110','false')
+    if required not in ('true','false') or flag not in ('true','false'):
+        raise ValueError('PERF_COORDINATION_FLAG')
+    if required=='true' and flag!='true':
+        raise RuntimeError('PERF_STRICT_COORDINATION_REQUIRED')
+    if flag=='true':
+        args=identity(env,env.get('GITHUB_SHA'))
+        if _active_claim.get()!=(env.get('PERF_CONTROL_REQUEST','') or None,args):
+            raise RuntimeError('PERF_ACTIVE_CLAIM_REQUIRED')
 
 def identity(env, checked_head):
     if env.get("GITHUB_ACTIONS") != "true" or env.get("GITHUB_REF") != "refs/heads/main":
@@ -57,6 +70,13 @@ def request_binding(env,args):
 @contextmanager
 def publisher_claim(env, connect, checked_head,*,read_run=fetch_run):
     flag=env.get("PERF_PUBLISHER_COORDINATION_V103","false")
+    required=env.get("PERF_PUBLISHER_STRICT_V110","false")
+    if required not in ("true","false"):
+        raise ValueError("PERF_COORDINATION_FLAG")
+    if required=="true" and flag!="true":
+        raise RuntimeError("PERF_STRICT_COORDINATION_REQUIRED")
+    if _active_claim.get() is not None:
+        raise RuntimeError("PERF_NESTED_CLAIM")
     if flag=="false":
         if env.get("PERF_CONTROL_REQUEST",""):
             raise RuntimeError("PERF_CONTROLLER_REQUIRES_COORDINATION")
@@ -80,14 +100,18 @@ def publisher_claim(env, connect, checked_head,*,read_run=fetch_run):
     else:
         transition("claim")
     ctx=_controller_claim.set((req,args) if req else None)
+    active=_active_claim.set((req,args))
     # Do not release on failed or interrupted work, or retry ambiguous writes.
     try:
         yield
         transition("release")
     finally:
+        _active_claim.reset(active)
         _controller_claim.reset(ctx)
 
 def bind_report(env, report):
+    # All coordinated publishers, not just controller requests, need the acquired context.
+    require_publisher_claim(env)
     if env.get("PERF_PUBLISHER_COORDINATION_V103","false")!="true":
         return
     args=identity(env,report.get("commit_sha"))
@@ -95,6 +119,7 @@ def bind_report(env, report):
     report["perf_publication_v103"]={"run_id":args["p_run"],"attempt":args["p_attempt"],"head_sha":args["p_head"],"request_id":req}
 
 def record_verified_publication(env,client,summary):
+    require_publisher_claim(env)
     if env.get("PERF_PUBLISHER_COORDINATION_V103","false")!="true":
         return
     args=identity(env,summary.get("commit_sha"))
