@@ -54,4 +54,29 @@ class ControllerBase(unittest.TestCase):
         self.assertIn("PERF_CONTROL_GITHUB_OWNER_ACTOR_ID: ${{ inputs.perf_control_request && vars.PERF_CONTROL_GITHUB_OWNER_ACTOR_ID || '' }}",workflow)
 
 
+class ControllerArchiveBoundary(unittest.TestCase):
+    def test_correlated_archive_write_denial_before_rpc(self):
+        from unittest.mock import patch, Mock
+        import pandas as pd
+        from econometrics_vintage_archive import archive_status
+        from econometrics_prospective import capture_status, validate_status
+        from econometrics_panel import decision
+        client=Mock()
+        client.rpc.side_effect=AssertionError("unauthorized archive RPC")
+        origin="2026-12-12"
+        report={"status":"RESEARCH_ONLY","panel":{"timestamps":[origin],"observed_at":(decision(origin)+pd.Timedelta(minutes=5)).isoformat()},"cross_asset_summary":{}}
+        with patch("econometrics_vintage_archive.archive_payload",side_effect=AssertionError("unexpected archive build")):
+            self.assertEqual(archive_status(report,client,allow_write=False)["status"],"NOT_ATTEMPTED")
+        with patch("econometrics_prospective.read_records",return_value=[]), patch("econometrics_prospective.freeze",side_effect=AssertionError("unexpected fit")):
+            status=capture_status(report,client,allow_write=False)
+            self.assertEqual(status["status"],"CAPTURE_NOT_AUTHORIZED")
+            self.assertTrue(validate_status(status))
+        client.rpc.assert_not_called()
+
+    def test_canonical_correlated_archive_mapping(self):
+        source=(Path(__file__).resolve().parents[1]/"scripts/build_performance_attribution.py").read_text()
+        self.assertIn('allow_archive_write=not bool(os.environ.get("PERF_CONTROL_REQUEST",""))',source)
+        self.assertIn("archive_status(econ,client,allow_write=allow_archive_write)",source)
+        self.assertIn("capture_status(econ,client,allow_write=allow_archive_write)",source)
+
 if __name__=="__main__":unittest.main()

@@ -71,7 +71,12 @@ BEGIN
  ph:=encode(sha256(convert_to(p_report::text,'UTF8')),'hex');
  sh:=encode(sha256(convert_to(jsonb_build_array(p_ledger,p_history,p_policy)::text,'UTF8')),'hex');
  SELECT * INTO j FROM public.perf_publication_commits_v111 WHERE run_id=c.owner_run AND attempt=c.owner_attempt;
- IF FOUND AND (j.parent_sha256 IS DISTINCT FROM ph OR j.source_sha256 IS DISTINCT FROM sh OR j.report_id IS DISTINCT FROM rid OR j.request_id IS DISTINCT FROM req) THEN RETURN false; END IF;
+ IF FOUND THEN
+  IF j.parent_sha256 IS DISTINCT FROM ph OR j.source_sha256 IS DISTINCT FROM sh OR j.report_id IS DISTINCT FROM rid OR j.request_id IS DISTINCT FROM req THEN RETURN false; END IF;
+  -- A committed report may be acknowledged, never resurrected after invalidation or replacement.
+  SELECT performance_attribution INTO STRICT parent FROM public.portfolio_db WHERE id=1 FOR UPDATE;
+  IF parent IS DISTINCT FROM p_report THEN RETURN false; END IF;
+ END IF;
  -- Permit and V135 CAS are in one transaction. V135 also reassembles the actual detail digest.
  INSERT INTO public.perf_publication_permit_v111 VALUES(txid_current(),ph);
  IF public.finalize_econometrics_report_v135(p_row_id,p_ledger,p_history,p_policy,p_previous_generated_at,p_report) IS DISTINCT FROM true THEN
@@ -109,6 +114,21 @@ BEGIN
 END $verify$;
 REVOKE ALL ON FUNCTION public.perf_verify_committed_v111(bigint,integer,text) FROM PUBLIC,anon,authenticated,service_role,perf_recovery_observer_v103,perf_publication_writer_v111,perf_publication_verifier_v111;
 GRANT EXECUTE ON FUNCTION public.perf_verify_committed_v111(bigint,integer,text) TO perf_publication_verifier_v111;
+-- Historical proof is separate from current report availability. Metadata only.
+CREATE FUNCTION public.perf_publication_state_v111(p_run bigint,p_attempt integer,p_head text)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $state$
+DECLARE j public.perf_publication_commits_v111%ROWTYPE; checked boolean; current_parent boolean;
+BEGIN
+ SELECT * INTO j FROM public.perf_publication_commits_v111 WHERE run_id=p_run AND attempt=p_attempt AND head_sha=p_head;
+ IF NOT FOUND THEN RETURN jsonb_build_object('state','NO_COMMIT','current_parent_matches',false); END IF;
+ SELECT EXISTS(SELECT 1 FROM public.perf_publication_readbacks_v111 WHERE run_id=p_run AND attempt=p_attempt) INTO checked;
+ SELECT EXISTS(SELECT 1 FROM public.portfolio_db WHERE id=1
+ AND encode(sha256(convert_to(performance_attribution::text,'UTF8')),'hex')=j.parent_sha256
+ AND encode(sha256(convert_to(jsonb_build_array(ledger_data::jsonb,history_data::jsonb,attribution_benchmark_policy)::text,'UTF8')),'hex')=j.source_sha256) INTO current_parent;
+ RETURN jsonb_build_object('state',CASE WHEN checked THEN 'VERIFIED' ELSE 'COMMITTED_UNVERIFIED' END,'current_parent_matches',current_parent);
+END $state$;
+REVOKE ALL ON FUNCTION public.perf_publication_state_v111(bigint,integer,text) FROM PUBLIC,anon,authenticated,service_role,perf_recovery_observer_v103,perf_publication_writer_v111,perf_publication_verifier_v111;
+GRANT EXECUTE ON FUNCTION public.perf_publication_state_v111(bigint,integer,text) TO service_role,perf_recovery_observer_v103;
 -- Prevent a committed but later invalidated report from being misclassified as a clean no-op.
 CREATE FUNCTION public.perf_noop_commit_guard_v111() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $noop$

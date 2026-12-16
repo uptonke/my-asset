@@ -299,8 +299,26 @@ require(db.run("SELECT count(*) FROM public.perf_publication_commits_v111;")=='0
 require(finalize111(),'canonical exact CAS')
 require(db.run("SELECT count(*) FROM public.perf_publication_commits_v111;")=='1','durable commit evidence')
 require(db.run("SELECT count(*) FROM public.perf_publication_readbacks_v111;")=='0','committed is not verified')
-require(not call('release',13),'no verification cannot release')
-def verify111(run=13,role='perf_publication_verifier_v111',denied=None):
+def state111(run=13):
+ return json.loads(db.run(f"SELECT public.perf_publication_state_v111({run},1,'{head}');",role='service_role'))
+require(state111()=={'state':'COMMITTED_UNVERIFIED','current_parent_matches':True},'durable unverified state')
+require(state111(12)['state']=='NO_COMMIT','no unrelated evidence')
+require(finalize111(),'exact idempotent finalize')
+db.run("UPDATE public.portfolio_db SET performance_attribution=NULL;",role='service_role')
+require(not finalize111(),'committed report cannot be resurrected')
+db.run(f"SELECT public.perf_release_noop_v110(13,1,'{head}','FRESH_SKIP');",role='service_role',denied='P0001')
+require(state111()=={'state':'COMMITTED_UNVERIFIED','current_parent_matches':False},'invalidation preserves unverified commit')
+require(recover_v110(run=13),'explicit terminal recovery of invalidated commit')
+require(call('claim',14),'next publisher can acquire')
+rid14='12345678-1234-1234-1234-123456789ac4'
+m14={**m13,'report_id':rid14}
+p14={**p13,'generated_at':'synthetic-14','report_id':rid14,'financial_econometrics':m14,'perf_publication_v103':{'run_id':14,'attempt':1,'head_sha':head,'request_id':None}}
+require(db.run(f"SELECT public.stage_econometrics_chunk_v133(1,'{rid14}',0,'{raw}','{digest3}');",role='service_role')=='t','stage replacement')
+require(db.run("SELECT public.seal_econometrics_report_v135(1,'"+json.dumps(m14)+"'::jsonb);",role='service_role')=='t','seal replacement')
+require(db.run(f"SET ROLE perf_publication_writer_v111; SELECT public.perf_finalize_publication_v111(1,'[]'::jsonb,NULL,NULL,NULL,'{json.dumps(p14)}'::jsonb);")=='t','replacement canonical CAS')
+
+require(not call('release',14),'no verification cannot release')
+def verify111(run=14,role='perf_publication_verifier_v111',denied=None):
  return db.run(f"SET ROLE {role}; SELECT public.perf_verify_committed_v111({run},1,'{head}');",denied=denied)=='t'
 for role in ('anon','authenticated','service_role','perf_publication_writer_v111'):verify111(role=role,denied='42501')
 require(not verify111(run=12),'foreign run denied')
@@ -310,9 +328,10 @@ require(not verify111(),'changed source blocks readback')
 db.run("UPDATE public.portfolio_db SET ledger_data='[]'::jsonb;",role='service_role')
 require(verify111(),'separate verifier recomputes actual full detail')
 require(verify111(),'idempotent verifier receipt')
-require(call('release',13),'verified claim release')
+require(state111(14)=={'state':'VERIFIED','current_parent_matches':True},'durable verified state')
+require(call('release',14),'verified claim release')
 db.run("DELETE FROM public.perf_publication_readbacks_v111;",role='service_role',denied='42501')
 db.run("UPDATE public.portfolio_db SET performance_attribution=NULL;",role='service_role')
-require(db.run("SELECT count(*) FROM public.perf_publication_commits_v111;")=='1','invalidation preserves commit evidence')
+require(db.run("SELECT count(*) FROM public.perf_publication_commits_v111;")=='2','invalidation preserves commit evidence')
 require(db.run("SELECT count(*) FROM public.perf_publication_permit_v111;")=='0','no orphan permit')
 print('PERF_V111_CANONICAL_PUBLICATION_PASS')
