@@ -93,6 +93,10 @@ jobs:
       - name: Publish private report only
         env:
           PERF_CONTROL_REQUEST: ${{ inputs.perf_control_request || '' }}
+          # Dedicated runner read-only credential; never forward the dispatch credential.
+          PERF_CONTROL_GITHUB_READ_TOKEN: ${{ inputs.perf_control_request && vars.PERF_PUBLISHER_STRICT_V110 == 'true' && secrets.PERF_CONTROL_RUN_READ_TOKEN || '' }}
+          PERF_CONTROL_GITHUB_ACTOR_ID: ${{ inputs.perf_control_request && vars.PERF_CONTROL_GITHUB_ACTOR_ID || '' }}
+          PERF_CONTROL_GITHUB_OWNER_ACTOR_ID: ${{ inputs.perf_control_request && vars.PERF_CONTROL_GITHUB_OWNER_ACTOR_ID || '' }}
           # All nine callers share this switch; strict DB migration and activation require separate approval.
           PERF_PUBLISHER_STRICT_V110: ${{ vars.PERF_PUBLISHER_STRICT_V110 || 'false' }}
           PERF_PUBLISHER_COORDINATION_V103: ${{ vars.PERF_PUBLISHER_STRICT_V110 || 'false' }}
