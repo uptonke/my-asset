@@ -747,7 +747,12 @@ try{
     await page.getByText('系統初始化中（Supabase 同步中）...',{exact:true}).waitFor({state:'hidden'});
     await selectTab('advanced','MKT');
     await scenario('rf').waitFor({state:'visible'});
-    if(hasPerfControl){const a=await scenario('rf').boundingBox(),b=await model('rf').boundingBox();assert.ok(a&&b&&Math.abs(a.y-b.y)<4&&b.x>a.x,'scenario and model controls must be side by side');}
+    if(hasPerfControl){
+     for(const k of ['rf','rm','sm']){
+      const a=await scenario(k).boundingBox(),b=await model(k).boundingBox();
+      assert.ok(a&&b&&Math.abs(a.y-b.y)<4&&b.x>=a.x+a.width-1,`scenario and model controls must be side by side (${label}/${k}): ${JSON.stringify({a,b})}`);
+     }
+    }
    }
    await openMarket();
    for(const k of ['rf','rm','sm'])assert.equal(await scenario(k).inputValue(),'');

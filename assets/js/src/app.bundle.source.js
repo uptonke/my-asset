@@ -1730,7 +1730,7 @@ ${JSON.stringify(croCompact(candidates))}
             }
         }
         watch(isLoggedIn,logged=>{if(!logged){perfEpoch++;stopPerfControl();perfControlBusy.value=false;perfControlActive.value=false;perfControlStatus.value='尚未查詢生成進度';perfDeadline=0;perfCompletedRun=null;}},{flush:'sync'});
-        onUnmounted(()=>{perfEpoch++;stopPerfControl();});
+        if(typeof onUnmounted==='function')onUnmounted(()=>{perfEpoch++;stopPerfControl();});
         const mcOptBrowserAudit=ref(null),mcOptBrowserBusy=ref(false);
         let mcOptBrowserEpoch=0;
         watch([performanceAttribution,autonomousHealth,isLoggedIn],()=>{
