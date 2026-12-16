@@ -1,26 +1,26 @@
 import assert from 'node:assert/strict';
-import {createPerfControlV102,createPerfControlV103} from '../supabase/functions/perf-report-control-v100/proxy-v102.mjs';
+import {createPerfControlV102,createPerfControlV103,createPerfControlV110} from '../supabase/functions/perf-report-control-v100/proxy-v102.mjs';
 const owner='00000000-0000-4000-8000-000000000001',rid='00000000-0000-4000-8000-000000000002',head='a'.repeat(40);
 const t=Date.parse('2026-12-16T00:00:00Z'),iso=n=>new Date(n).toISOString();
 const response=(v,status=200)=>new Response(JSON.stringify(v),{status});
 function fixture(version=102){
  let s={state:'IDLE'},clock=t,run={id:123,head_branch:'main',path:'.github/workflows/update-private-performance-attribution.yml',event:'workflow_dispatch',actor:{id:9},triggering_actor:{id:9},display_title:'PERF control '+rid,run_attempt:1,head_sha:head,created_at:iso(t),updated_at:iso(t),status:'queued',conclusion:null};
  const f={posts:0,calls:0,auth:{id:owner,is_anonymous:false},dispatch:'ambiguous',duplicates:false,incomplete:false,failObserve:false,env:{PERF_REPORT_CONTROL_ENABLED:'true',SUPABASE_URL:'https://synthetic.supabase.co',SUPABASE_ANON_KEY:'anon-fixture',SUPABASE_SERVICE_ROLE_KEY:'service-fixture',AGENT_OWNER_UID:owner,PERF_CONTROL_GITHUB_TOKEN:'token-fixture',PERF_CONTROL_GITHUB_ACTOR_ID:'9'}};
- if(version===103)Object.assign(f.env,{PERF_CONTROL_GITHUB_READ_TOKEN:'read-fixture',PERF_CONTROL_GITHUB_DISPATCH_TOKEN:'dispatch-fixture',PERF_CONTROL_GITHUB_OWNER_ACTOR_ID:'10'});
+ if(version>=103)Object.assign(f.env,{PERF_CONTROL_GITHUB_READ_TOKEN:'read-fixture',PERF_CONTROL_GITHUB_DISPATCH_TOKEN:'dispatch-fixture',PERF_CONTROL_GITHUB_OWNER_ACTOR_ID:'10'});
  f.clock=n=>{clock=n;};f.run=run;f.state=()=>s;
  const fetcher=async(url,opt)=>{
   f.calls++;
-  if(version===103&&url.startsWith('https://api.github.com/'))assert.equal(opt.headers.Authorization,'Bearer '+(url.endsWith('/dispatches')?'dispatch-fixture':'read-fixture'));
+  if(version>=103&&url.startsWith('https://api.github.com/'))assert.equal(opt.headers.Authorization,'Bearer '+(url.endsWith('/dispatches')?'dispatch-fixture':'read-fixture'));
   if(url.endsWith('/auth/v1/user'))return response(f.auth);
   if(url.endsWith('/perf_verify_publication_v103'))throw Error('separate proof RPC prohibited');
-  const complete=url.endsWith('/perf_complete_publication_v103');
+  const complete=url.endsWith('/perf_complete_publication_v103')||url.endsWith('/perf_complete_publication_v110');
   if(complete||url.endsWith('/perf_report_transition_v102')){
    const p=JSON.parse(opt.body);let admitted=false;
    if(complete){
     assert.deepEqual(p,{p_request:rid,p_run:123,p_attempt:run.run_attempt,p_head:head,p_observed:run.updated_at});
     if(f.publicationVerified!==true)return response({},409);
     p.p_action='observe';p.p_outcome='success';
-   }else if(version===103&&p.p_outcome==='success')throw Error('non-atomic success forbidden');
+   }else if(version>=103&&p.p_outcome==='success')throw Error('non-atomic success forbidden');
    if(p.p_action==='reserve'&&s.state==='IDLE'){s={state:'RESERVED',request_id:p.p_request,reserved_at:iso(clock)};admitted=true;}
    if(p.p_action==='observe'){
     if(f.failObserve)return response({},503);
@@ -28,7 +28,7 @@ function fixture(version=102){
     s={...s,state:p.p_outcome?'COMPLETED':'TRACKED',run_id:p.p_run,attempt:p.p_attempt,head_sha:p.p_head,observed_at:p.p_observed,outcome:p.p_outcome,finished_at:p.p_outcome?p.p_observed:null};
    }
    if(p.p_action==='reject')s={...s,state:'REJECTED',finished_at:iso(clock),rejection:p.p_rejection};
-   return response({...s,admitted});
+   return response({...s,admitted,...(complete&&version===110&&f.proof!==null?{publication_proof:f.proof||{request_id:rid,run_id:123,attempt:run.run_attempt,head_sha:head,report_id:'00000000-0000-4000-8000-000000000003',source_fingerprint:'b'.repeat(64),detail_sha256:'c'.repeat(64)}}:{})});
   }
   if(url.endsWith('/dispatches')){
    f.posts++;assert.deepEqual(JSON.parse(opt.body),{ref:'main',inputs:{perf_control_request:rid}});
@@ -46,7 +46,7 @@ function fixture(version=102){
   if(url.endsWith('/runs/123'))return response(run);
   throw Error('unexpected route');
  };
- const factory=version===103?createPerfControlV103:createPerfControlV102;
+ const factory=version===110?createPerfControlV110:version===103?createPerfControlV103:createPerfControlV102;
  f.handler=()=>factory(k=>f.env[k],fetcher,()=>rid,{offlineDispatchFixture:true,now:()=>clock});
  f.disabled=factory(k=>f.env[k],fetcher,()=>rid);
  return f;
@@ -98,3 +98,14 @@ assert.equal(f.state().state,'TRACKED');assert.equal(f.posts,1);
 f.publicationVerified=true;assert.equal((await (await call(h,'status')).json()).outcome,'success');
 f.publicationVerified=false;assert.equal((await call(h,'status')).status,502);
 console.log('PERF_V103_GATEWAY_TRANSPORT_INTEGRATION_PASS');
+
+f=fixture(110);h=f.handler();f.dispatch='ok';
+assert.equal((await call(f.disabled,'start')).status,503);
+await call(h,'start');f.run.status='completed';f.run.conclusion='success';f.run.updated_at=iso(t+1000);f.clock(t+1000);f.publicationVerified=true;
+f.proof=null;assert.equal((await call(h,'status')).status,502);
+f.proof={request_id:rid,run_id:123,attempt:2,head_sha:head,report_id:owner,source_fingerprint:'b'.repeat(64),detail_sha256:'c'.repeat(64)};
+assert.equal((await call(h,'status')).status,502);
+delete f.proof;const exact=await (await call(h,'status')).json();
+assert.equal(exact.state,'COMPLETED');assert.equal(exact.publication_proof.request_id,rid);assert.equal(exact.publication_proof.attempt,1);
+assert.equal(f.posts,1);
+console.log('PERF_V110_GATEWAY_PROOF_PASS');
