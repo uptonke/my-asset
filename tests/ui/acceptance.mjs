@@ -11,6 +11,7 @@ fs.mkdirSync(out,{recursive:true});
 const deps=path.join(process.env.UI_DEPS,'node_modules');
 const hasEcon=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-econometrics"');
 const hasPerfControl=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="perf-report-control"');
+const hasPerf102=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('!perfDispatchAuthorized');
 const hasStat093=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('aria-label="圖表情境 rf"');
 const hasResearchDashboard=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="econ-research-dashboard-v1711"');
 const hasAgent=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-agent"');
@@ -394,7 +395,7 @@ try{
    }
    if(code==='PERF'){
     if(hasIa){assert.equal(await page.getByRole('navigation',{name:'績效快速導覽'}).count(),1);assert.ok(await page.getByRole('navigation',{name:'績效快速導覽'}).evaluate(el=>Boolean(el.compareDocumentPosition(document.getElementById('perf-nav-change'))&Node.DOCUMENT_POSITION_FOLLOWING)));}
-    if(hasPerfControl){await page.getByRole('button',{name:'生成私人績效報告',exact:true}).waitFor({state:'visible'});assert.equal(await page.locator('#perf-report-control a').getAttribute('href'),'https://github.com/uptonke/my-asset/actions/workflows/update-private-performance-attribution.yml');if(hasUiReadiness){await page.waitForFunction(()=>[...document.querySelectorAll('#perf-report-control button')].length===3&&[...document.querySelectorAll('#perf-report-control button')].every(b=>!b.disabled));assert.match(await page.locator('#perf-control-readiness').innerText(),/伺服器確認/);}}
+    if(hasPerfControl){await page.getByRole('button',{name:'生成私人績效報告',exact:true}).waitFor({state:'visible'});assert.equal(await page.locator('#perf-report-control a').getAttribute('href'),'https://github.com/uptonke/my-asset/actions/workflows/update-private-performance-attribution.yml');if(hasUiReadiness){await page.waitForFunction(blocked=>{const b=[...document.querySelectorAll('#perf-report-control button')];return b.length===3&&b[0].disabled===blocked&&b.slice(1).every(x=>!x.disabled);},hasPerf102);assert.match(await page.locator('#perf-control-readiness').innerText(),hasPerf102?/正式派送未授權/:/伺服器確認/);}}
     const period=page.locator('#perf-pnl-period');
     assert.equal(await period.inputValue(),'1W');
     assert.match(await page.locator('.perf-kpis').innerText(),/2\.50%/);

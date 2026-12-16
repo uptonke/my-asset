@@ -102,7 +102,9 @@ class OpsTests(unittest.TestCase):
         s=(root/"update-private-performance-attribution.yml").read_text()
         self.assertIn("group: private-performance-attribution",s)
         self.assertIn("workflow_call:",s)
-        self.assertIn("workflow_dispatch:\n  workflow_call:",s)
+        self.assertIn("workflow_dispatch:\n    inputs:\n      perf_control_request:",s)
+        self.assertIn("  workflow_call:",s)
+        self.assertIn("format('PERF control {0}', inputs.perf_control_request)",s)
 
     def test_exact_provenance_fields_and_safe_diagnostics(self):
         from unittest.mock import patch
