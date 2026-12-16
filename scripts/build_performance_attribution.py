@@ -1298,7 +1298,18 @@ def main():
 if __name__=="__main__":
     try:
         from econometrics_runtime import session_from_env
-        run_with_cas_rebuild(main,session_from_env,os.getenv("OPS_MODE","LEGACY"))
+        from perf_control_base_v103 import guard_controller
+        from perf_publisher_coordination_v103 import publisher_claim
+        guard_controller(os.environ)
+        def connect_for_claim():
+            if not os.getenv("SUPABASE_SECRET_KEY") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
+                os.environ["SUPABASE_SECRET_KEY"]=os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+            import update_stock_meta as q
+            return q.connect_supabase()
+        def checked_head():
+            return subprocess.check_output(["git","rev-parse","HEAD"],cwd=Path(__file__).resolve().parent.parent,text=True,timeout=5).strip()
+        with publisher_claim(os.environ,connect_for_claim,checked_head):
+            run_with_cas_rebuild(main,session_from_env,os.getenv("OPS_MODE","LEGACY"))
     except Exception:
         print("PERFORMANCE_ATTRIBUTION_BLOCKED: source, validation or database error; check migrations and credentials")
         raise SystemExit(1)
