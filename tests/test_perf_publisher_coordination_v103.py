@@ -136,3 +136,18 @@ class ClaimTests(unittest.TestCase):
     def test_main_checks_claim_before_connection(self):
         source=(Path(__file__).resolve().parents[1]/"scripts/build_performance_attribution.py").read_text().split("def main():",1)[1]
         self.assertLess(source.index("require_publisher_claim(os.environ)"),source.index("q.connect_supabase()"))
+
+    def test_strict_controller_uses_atomic_admission_and_verified_times(self):
+        from perf_control_base_v103 import FIXED,DISABLED
+        req="12345678-1234-1234-1234-123456789abd"
+        env={**self.env,**FIXED,**dict.fromkeys(DISABLED,"false"),"PERF_PUBLISHER_STRICT_V110":"true","GITHUB_EVENT_NAME":"workflow_dispatch","PERF_CONTROL_REQUEST":req,"PERF_CONTROL_GITHUB_READ_TOKEN":"synthetic-read","PERF_CONTROL_GITHUB_ACTOR_ID":"9","PERF_CONTROL_GITHUB_OWNER_ACTOR_ID":"10"}
+        run={"id":42,"run_attempt":1,"head_sha":self.head(),"head_branch":"main","event":"workflow_dispatch","status":"in_progress","conclusion":None,"display_title":"PERF control "+req,"path":".github/workflows/update-private-performance-attribution.yml","actor":{"id":9},"triggering_actor":{"id":9},"created_at":"2020-01-01T00:00:00Z","updated_at":"2020-01-01T00:01:00Z"}
+        reader=lambda token,run_id:run
+        with publisher_claim(env,self.connect,self.head,read_run=reader):
+            require_publisher_claim(env)
+            self.assertEqual(self.calls[0],("perf_claim_controller_v110",{"p_run":42,"p_attempt":1,"p_head":self.head(),"p_request":req,"p_created":run["created_at"],"p_observed":run["updated_at"]}))
+        self.calls.clear()
+        run["updated_at"]="2020-01-01T00:00:00+08:00"
+        with self.assertRaisesRegex(RuntimeError,"RUN_TIME"):
+            with publisher_claim(env,self.connect,self.head,read_run=reader):self.fail("executed")
+        self.assertEqual(self.calls,[])
