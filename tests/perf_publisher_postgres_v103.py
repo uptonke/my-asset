@@ -277,3 +277,42 @@ require(not recover_v110(),'replay denied')
 require(call('claim',12),'subsequent ordinary publisher admitted')
 require(recover_v110(run=12),'ordinary recovery remains supported')
 print('PERF_V110_ATOMIC_RECOVERY_PASS')
+
+# V111: canonical finalize only, and committed != verified. Roles have no direct table access.
+db.run("CREATE ROLE perf_publication_writer_v111 NOLOGIN NOSUPERUSER NOBYPASSRLS; CREATE ROLE perf_publication_verifier_v111 NOLOGIN NOSUPERUSER NOBYPASSRLS;")
+db.run((root/'sql/perf_publication_integrity_v111.sql').read_text())
+require(call('claim',13),'V111 ordinary claim')
+rid13='12345678-1234-1234-1234-123456789ac3'
+m13={**manifest,'report_id':rid13}
+p13={**p3,'generated_at':'synthetic-13','report_id':rid13,'financial_econometrics':m13,'perf_publication_v103':{'run_id':13,'attempt':1,'head_sha':head,'request_id':None}}
+require(db.run(f"SELECT public.stage_econometrics_chunk_v133(1,'{rid13}',0,'{raw}','{digest3}');",role='service_role')=='t','restricted stage still works')
+require(db.run("SELECT public.seal_econometrics_report_v135(1,'"+json.dumps(m13)+"'::jsonb);",role='service_role')=='t','restricted seal still works')
+direct(p13,denied='P0001')
+db.run("SELECT public.finalize_econometrics_report_v135(1,NULL,NULL,NULL,NULL,'{}');",role='service_role',denied='42501')
+receipt(run=13,report=rid13,detail=digest3,denied='42501')
+def finalize111(report=p13,ledger="'[]'::jsonb",role='perf_publication_writer_v111',denied=None):
+ return db.run(f"SET ROLE {role}; SELECT public.perf_finalize_publication_v111(1,{ledger},NULL,NULL,'synthetic-1','{json.dumps(report)}'::jsonb);",denied=denied)=='t'
+# The prior report in this fixture was run 10, with generated_at synthetic-1.
+for role in ('anon','authenticated','service_role','perf_publication_verifier_v111'):finalize111(role=role,denied='42501')
+require(not finalize111(ledger="'[1]'::jsonb"),'stale source CAS refused')
+require(db.run("SELECT count(*) FROM public.perf_publication_commits_v111;")=='0','failed CAS no committed journal')
+require(finalize111(),'canonical exact CAS')
+require(db.run("SELECT count(*) FROM public.perf_publication_commits_v111;")=='1','durable commit evidence')
+require(db.run("SELECT count(*) FROM public.perf_publication_readbacks_v111;")=='0','committed is not verified')
+require(not call('release',13),'no verification cannot release')
+def verify111(run=13,role='perf_publication_verifier_v111',denied=None):
+ return db.run(f"SET ROLE {role}; SELECT public.perf_verify_committed_v111({run},1,'{head}');",denied=denied)=='t'
+for role in ('anon','authenticated','service_role','perf_publication_writer_v111'):verify111(role=role,denied='42501')
+require(not verify111(run=12),'foreign run denied')
+# Exact source identity also checked after commit; no receipt if data changed.
+db.run("UPDATE public.portfolio_db SET ledger_data='[1]'::jsonb;",role='service_role')
+require(not verify111(),'changed source blocks readback')
+db.run("UPDATE public.portfolio_db SET ledger_data='[]'::jsonb;",role='service_role')
+require(verify111(),'separate verifier recomputes actual full detail')
+require(verify111(),'idempotent verifier receipt')
+require(call('release',13),'verified claim release')
+db.run("DELETE FROM public.perf_publication_readbacks_v111;",role='service_role',denied='42501')
+db.run("UPDATE public.portfolio_db SET performance_attribution=NULL;",role='service_role')
+require(db.run("SELECT count(*) FROM public.perf_publication_commits_v111;")=='1','invalidation preserves commit evidence')
+require(db.run("SELECT count(*) FROM public.perf_publication_permit_v111;")=='0','no orphan permit')
+print('PERF_V111_CANONICAL_PUBLICATION_PASS')
