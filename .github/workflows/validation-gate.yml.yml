@@ -44,6 +44,10 @@ jobs:
         run: node tests/test_price_demand_v113.mjs
       - name: PERF report control synthetic admission
         run: node tests/test_perf_report_control_v100.mjs
+      - name: PERF V102 recovery and browser lifecycle witnesses
+        run: |
+          node tests/test_perf_report_control_v102.mjs
+          node tests/test_perf_report_lifecycle_v102.mjs
 
       - name: DEV financial TDD mutation witnesses (offline)
         run: node tests/test_dev_financial_tdd.mjs
@@ -255,6 +259,11 @@ jobs:
           AOS_DISPOSABLE_DB: "1"
           AOS_TEST_PORT: ${{ job.services.postgres.ports[5432] }}
         run: python tests/perf_report_control_postgres_v100.py --port "$AOS_TEST_PORT"
+      - name: PERF V102 disposable migration and attempt recovery
+        env:
+          AOS_DISPOSABLE_DB: "1"
+          AOS_TEST_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: python tests/perf_report_control_postgres_v102.py --port "$AOS_TEST_PORT"
 
   publish:
     needs: validate

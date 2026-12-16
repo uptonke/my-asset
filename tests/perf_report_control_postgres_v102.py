@@ -20,6 +20,11 @@ db.run('DROP TABLE public.perf_report_control_v102;')
 db.run("CREATE ROLE perf_v102_extra NOLOGIN; ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO perf_v102_extra;")
 db.run(sql,denied='P0001')
 db.run("ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE SELECT ON TABLES FROM perf_v102_extra; DROP ROLE perf_v102_extra;")
+db.run('GRANT service_role TO authenticated;')
+try:
+ db.run(sql,denied='P0001')
+finally:
+ db.run('REVOKE service_role FROM authenticated;')
 db.run(sql)
 f='public.perf_report_transition_v102';table='public.perf_report_control_v102';events='public.perf_report_events_v102'
 def call(action,request=None,run=None,attempt=None,head=None,observed=None,outcome=None,rejection=None,role='service_role'):
