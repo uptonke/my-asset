@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="assets/css/95-research-workspace.css?v=management-v46">
 <link rel="stylesheet" href="assets/css/94-ui-consistency.css?v=ui469">
 <link rel="stylesheet" href="assets/css/99-aloc-workspace.css?v=aloc-v463a-ui467">
-<link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=ui-responsive-v120">
+<link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=ui-responsive-v120-ci1">
 <link rel="stylesheet" href="assets/css/99-attr-workspace.css?v=attr-v464a-ui467">
 <link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610">
 <link rel="stylesheet" href="assets/css/99-audt-workspace.css?v=audt-ui4918-compact">
@@ -3736,6 +3736,7 @@
 </colgroup>
 
             <tbody class="text-[13px]">
+                <tr v-if="holdingsVisibleStats.visible===0" id="holdings-empty-desktop"><td colspan="23" class="p-3 text-left text-gray-400"><span class="holdings-empty-message">{{ !cloudHydrated ? '雲端帳本尚未確認，暫無持倉可顯示。' : holdingsVisibleStats.total>0 ? '無符合目前篩選條件的持倉。' : '目前無持倉可顯示。' }}</span></td></tr>
                 <template v-for="(group, catName) in filteredHoldingsGroups" :key="catName">
                     <tr class="group-header">
                         <td colspan="23" class="py-3 border-y border-white/10 bg-white/[0.04]">
@@ -3859,6 +3860,7 @@
 </div>
 
                         <div class="md:hidden space-y-4 pb-4 px-2">
+                            <p v-if="holdingsVisibleStats.visible===0" id="holdings-empty-mobile" class="p-3 text-gray-400">{{ !cloudHydrated ? '雲端帳本尚未確認，暫無持倉可顯示。' : holdingsVisibleStats.total>0 ? '無符合目前篩選條件的持倉。' : '目前無持倉可顯示。' }}</p>
                             <template v-for="(group, catName) in filteredHoldingsGroups" :key="'mob-'+catName">
                                 <div class="sticky top-0 z-10 bg-[#1e293b]/95 backdrop-blur-md px-3 py-2 flex flex-col gap-1 rounded-lg border border-gray-700 shadow-lg mt-4">
     <div class="flex justify-between items-center">

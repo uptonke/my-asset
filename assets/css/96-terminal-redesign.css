@@ -746,3 +746,7 @@ html,body,#app.terminal-bbg {font-size:13px!important}
  #app .holdings-exec-toolbar :is(button,select) {min-height:44px}
  #app .terminal-page-heading {flex-wrap:wrap}
 }
+
+/* Empty holdings still need a measurable scrollable table body. */
+#app .holdings-terminal-view #holdings-empty-desktop td {position:static;white-space:normal;box-shadow:none}
+#app .holdings-terminal-view .holdings-empty-message {display:inline-block;position:sticky;left:12px;max-width:220px;white-space:normal}

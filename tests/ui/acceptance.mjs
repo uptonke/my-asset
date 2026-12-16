@@ -842,10 +842,15 @@ try{
       assert.equal(columns,vw>=1600?3:vw>=768?2:1,'ledger columns');
       assert.equal(await page.getByRole('button',{name:'確認送出',exact:true}).isDisabled(),true,'ledger submit remains guarded');
      }
+     if(code==='HOLD'&&vw<768)assert.equal(await page.locator('#holdings-empty-mobile').isVisible(),true,'mobile empty holdings state');
      if(code==='HOLD'&&vw>=1024){
       const body=page.locator('#holdingsBodyScroll');await body.focus();
       assert.equal(await body.evaluate(el=>document.activeElement===el),true,'holdings keyboard scroll focus');
-      assert.ok(await body.evaluate(el=>el.scrollWidth>el.clientWidth),'wide financial table remains scrollable');
+      const empty=page.locator('#holdings-empty-desktop');
+      assert.equal(await empty.isVisible(),true,'empty synthetic ledger has explicit body row');
+      const dimensions=await body.evaluate(el=>({client:el.clientWidth,scroll:el.scrollWidth,height:el.clientHeight,table:el.querySelector('table').getBoundingClientRect().width,header:document.querySelector('#holdingsHeaderScroll table').getBoundingClientRect().width}));
+      assert.ok(dimensions.height>0&&dimensions.scroll>dimensions.client,vw+' wide financial table remains scrollable '+JSON.stringify(dimensions));
+      assert.ok(Math.abs(dimensions.table-dimensions.header)<=1,vw+' aligned header/body width '+JSON.stringify(dimensions));
       await body.evaluate(el=>{el.scrollLeft=200;});
       await page.waitForFunction(()=>{const b=document.getElementById('holdingsBodyScroll'),h=document.getElementById('holdingsHeaderScroll');return b.scrollLeft>0&&Math.abs(b.scrollLeft-h.scrollLeft)<=1;});
       assert.equal(await page.locator('.holdings-fake-header-anchor').evaluate(el=>getComputedStyle(el).position),'sticky');
