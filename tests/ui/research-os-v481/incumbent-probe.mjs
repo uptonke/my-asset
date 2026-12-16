@@ -10,7 +10,7 @@ export async function collectIncumbentEvidence({page,selectTab,out,root,guestMoc
  const captures=[];
  async function capture(name,p=page){
   const file=path.join(dir,name+'.png');await p.screenshot({path:file,animations:'disabled'});
-  captures.push({name:path.basename(file),sha256:createHash('sha256').update(fs.readFileSync(file)).digest('hex')});
+  captures.push({name:path.basename(file),viewport:p.viewportSize(),sha256:createHash('sha256').update(fs.readFileSync(file)).digest('hex')});
  }
  const snapshot=()=>page.evaluate(()=>({...window.__uiAuditCalls}));
  const evidence={schema:'research-os-v481-incumbent-observations-v1',checkout:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),run_id:process.env.GITHUB_RUN_ID||null,attempt:process.env.GITHUB_RUN_ATTEMPT||null,fixture:'existing empty-ledger and synthetic report fixture; not matched to prototype',viewport:[1920,1080],production_acceptance:false,release_authorized:false,observations:{},tasks:[],captures};
@@ -47,6 +47,7 @@ export async function collectIncumbentEvidence({page,selectTab,out,root,guestMoc
   evidence.observations.report={readiness:await page.locator('#perf-control-readiness').innerText(),source:await page.locator('#research-performance .terminal-report-source').innerText(),dispatch_disabled:true};
   evidence.tasks.push({id:'report-readiness',status:'INCUMBENT_ONLY',actions:['read existing readiness and source'],dispatch_clicked:false,matched_prototype:false});
   evidence.observations.perf=await page.evaluate(()=>({signed:[...document.querySelectorAll('#research-performance .port-positive,#research-performance .port-negative')].filter(e=>e.getClientRects().length).map(e=>({text:e.textContent.trim(),color:getComputedStyle(e).color})),axis:[...document.querySelectorAll('#perf-nav-change .nav-change-chart-scroll svg g>text[text-anchor=end]')].map(e=>({font:getComputedStyle(e).fontSize,fill:getComputedStyle(e).fill,scale:e.getScreenCTM()?.a??null})),canvas:[...document.querySelectorAll('canvas')].map(e=>({id:e.id,role:e.getAttribute('role'),name:e.getAttribute('aria-label'),fallback:e.textContent.trim(),visible:!!e.getClientRects().length}))}));
+  await control.scrollIntoViewIfNeeded();
   await capture('PERF-readiness');
   await selectTab('agent','AGENT');
   const reading=page.getByText('正在讀取研究紀錄…',{exact:true});
@@ -54,6 +55,7 @@ export async function collectIncumbentEvidence({page,selectTab,out,root,guestMoc
   await reading.waitFor({state:'hidden'});
   evidence.observations.agent.settled=true;
   evidence.observations.agent.start_button_disabled=await page.getByRole('button',{name:'開始整合研究',exact:true}).isDisabled();
+  await page.evaluate(()=>window.scrollTo(0,0));
   await capture('AGENT-settled');
   // Guest page uses the same intercepted application assets, with a denied synthetic auth mock.
   const guest=await page.context().newPage();

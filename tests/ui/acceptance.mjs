@@ -923,6 +923,10 @@ try{
    const guestMock=mock.replace("getSession:async()=>({data:{session:{user:{id:'synthetic-ui'}}},error:null})","getSession:async()=>({data:{session:null},error:null})").replace("getUser:async()=>({data:{user:{id:'synthetic-ui'}},error:null})","getUser:async()=>({data:{user:null},error:null}),signInWithPassword:async()=>({error:{message:'Synthetic denied'}})");
    assert.ok(guestMock.includes("message:'Synthetic denied'")&&guestMock.includes('session:null'));
    await collectIncumbentEvidence({page,selectTab,out,root,guestMock});
+   if(fs.existsSync(path.join(root,'tests/ui/research-os-v481/populated-probe.mjs'))){
+    const {collectPopulatedEvidence}=await import(path.join(root,'tests/ui/research-os-v481/populated-probe.mjs'));
+    await collectPopulatedEvidence({context:page.context(),out,root,seed,mock});
+   }
   }
   if(hasUiReadiness){
    for(const mode of ['missing','fail']){
