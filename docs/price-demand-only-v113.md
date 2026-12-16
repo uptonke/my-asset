@@ -1,5 +1,7 @@
 # PRICE 1.1.3 — browser demand-only sync
 
+Historical operating policy; see [PRICE 1.2.0 candidate](price-background-sync-v120.md). Supersession requires reviewed rollout.
+
 Selected operating policy: no background schedule once cutover is accepted.
 Only a signed-in owner with automatic quotes enabled and a visible page
 requests a refresh. The existing UI switch remains off on a new page load
