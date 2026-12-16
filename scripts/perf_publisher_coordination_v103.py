@@ -13,6 +13,8 @@ def require_publisher_claim(env):
         raise ValueError('PERF_COORDINATION_FLAG')
     if required=='true' and flag!='true':
         raise RuntimeError('PERF_STRICT_COORDINATION_REQUIRED')
+    if _active_claim.get() is not None and flag!='true':
+        raise RuntimeError('PERF_ACTIVE_CLAIM_REQUIRED')
     if flag=='true':
         args=identity(env,env.get('GITHUB_SHA'))
         if _active_claim.get()!=(env.get('PERF_CONTROL_REQUEST','') or None,args):
@@ -57,6 +59,17 @@ def verify_controller_run(env,args,read_run):
         v=run.get(k)
         if not isinstance(v,dict) or type(v.get("id")) is not int or v["id"]!=actor:
             raise RuntimeError("PERF_CONTROLLER_ACTOR_MISMATCH")
+    if env.get("PERF_PUBLISHER_STRICT_V110")=="true":
+        from datetime import datetime, timezone
+        times=[]
+        for field in ("created_at","updated_at"):
+            value=run.get(field)
+            if not isinstance(value,str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z",value):
+                raise RuntimeError("PERF_CONTROLLER_RUN_TIME")
+            times.append(datetime.fromisoformat(value.replace("Z","+00:00")))
+        if times[0]>times[1] or (times[1]-datetime.now(timezone.utc)).total_seconds()>5:
+            raise RuntimeError("PERF_CONTROLLER_RUN_TIME")
+        return req,run["created_at"],run["updated_at"]
     return req
 
 def request_binding(env,args):
@@ -87,14 +100,18 @@ def publisher_claim(env, connect, checked_head,*,read_run=fetch_run):
     if env.get("PUB_V135_ENABLED")!="true":
         raise ValueError("PERF_COORDINATION_REQUIRES_SEAL")
     args=identity(env,checked_head())
-    req=verify_controller_run(env,args,read_run) if env.get('PERF_CONTROL_REQUEST','') else None
+    witness=verify_controller_run(env,args,read_run) if env.get('PERF_CONTROL_REQUEST','') else None
+    req=witness[0] if required=="true" and witness else witness
     client=connect()
     def transition(action):
         response=client.rpc("perf_publisher_transition_v103",{"p_action":action,**args}).execute()
         if response.data is not True:
             raise RuntimeError("PERF_COORDINATION_"+action.upper()+"_UNCONFIRMED")
     if req:
-        result=client.rpc("perf_claim_controller_v103",{**args,"p_request":req}).execute()
+        if required=="true":
+            result=client.rpc("perf_claim_controller_v110",{**args,"p_request":req,"p_created":witness[1],"p_observed":witness[2]}).execute()
+        else:
+            result=client.rpc("perf_claim_controller_v103",{**args,"p_request":req}).execute()
         if result.data is not True:
             raise RuntimeError("PERF_CONTROLLER_CLAIM_UNCONFIRMED")
     else:
