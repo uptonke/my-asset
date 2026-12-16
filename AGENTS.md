@@ -65,3 +65,7 @@ Read [handoff](docs/development/HANDOFF.json), [historical archive](docs/develop
 - Architecture review, dependency inventory or technical debt: [architecture review](.agents/skills/architecture-review/SKILL.md).
 
 Use [technical debt review](docs/development/TECHNICAL_DEBT_V110.md) and the offline inventory; never infer deletion permission from static observations.
+
+## Financial Research OS design workstream (proposed)
+
+- Frontend redesign or analytical workspace changes: [financial UI design](.agents/skills/financial-ui-design/SKILL.md). Read [DESIGN.md](DESIGN.md) and the [Research OS checkpoint](docs/development/UI_RESEARCH_OS_HANDOFF.md). These are proposed migration requirements; existing module contracts, UI 2.0 RC1 acceptance and operational boundaries remain authoritative. No third-party design runtime is installed.
