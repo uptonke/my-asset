@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
-import {createPerfControlV102} from '../supabase/functions/perf-report-control-v100/proxy-v102.mjs';
+import {createPerfControlV102,createPerfControlV103} from '../supabase/functions/perf-report-control-v100/proxy-v102.mjs';
 const owner='00000000-0000-4000-8000-000000000001',rid='00000000-0000-4000-8000-000000000002',head='a'.repeat(40);
 const t=Date.parse('2026-12-16T00:00:00Z'),iso=n=>new Date(n).toISOString();
 const response=(v,status=200)=>new Response(JSON.stringify(v),{status});
-function fixture(){
- let s={state:'IDLE'},clock=t,run={id:123,head_branch:'main',path:'.github/workflows/update-private-performance-attribution.yml',event:'workflow_dispatch',actor:{id:9},display_title:'PERF control '+rid,run_attempt:1,head_sha:head,created_at:iso(t),updated_at:iso(t),status:'queued',conclusion:null};
+function fixture(version=102){
+ let s={state:'IDLE'},clock=t,run={id:123,head_branch:'main',path:'.github/workflows/update-private-performance-attribution.yml',event:'workflow_dispatch',actor:{id:9},triggering_actor:{id:9},display_title:'PERF control '+rid,run_attempt:1,head_sha:head,created_at:iso(t),updated_at:iso(t),status:'queued',conclusion:null};
  const f={posts:0,calls:0,auth:{id:owner,is_anonymous:false},dispatch:'ambiguous',duplicates:false,incomplete:false,failObserve:false,env:{PERF_REPORT_CONTROL_ENABLED:'true',SUPABASE_URL:'https://synthetic.supabase.co',SUPABASE_ANON_KEY:'anon-fixture',SUPABASE_SERVICE_ROLE_KEY:'service-fixture',AGENT_OWNER_UID:owner,PERF_CONTROL_GITHUB_TOKEN:'token-fixture',PERF_CONTROL_GITHUB_ACTOR_ID:'9'}};
+ if(version===103)Object.assign(f.env,{PERF_CONTROL_GITHUB_READ_TOKEN:'read-fixture',PERF_CONTROL_GITHUB_DISPATCH_TOKEN:'dispatch-fixture',PERF_CONTROL_GITHUB_OWNER_ACTOR_ID:'10'});
  f.clock=n=>{clock=n;};f.run=run;f.state=()=>s;
  const fetcher=async(url,opt)=>{
   f.calls++;
+  if(version===103&&url.startsWith('https://api.github.com/'))assert.equal(opt.headers.Authorization,'Bearer '+(url.endsWith('/dispatches')?'dispatch-fixture':'read-fixture'));
   if(url.endsWith('/auth/v1/user'))return response(f.auth);
   if(url.endsWith('/perf_report_transition_v102')){
    const p=JSON.parse(opt.body);let admitted=false;
@@ -37,8 +39,9 @@ function fixture(){
   if(url.endsWith('/runs/123'))return response(run);
   throw Error('unexpected route');
  };
- f.handler=()=>createPerfControlV102(k=>f.env[k],fetcher,()=>rid,{offlineDispatchFixture:true,now:()=>clock});
- f.disabled=createPerfControlV102(k=>f.env[k],fetcher,()=>rid);
+ const factory=version===103?createPerfControlV103:createPerfControlV102;
+ f.handler=()=>factory(k=>f.env[k],fetcher,()=>rid,{offlineDispatchFixture:true,now:()=>clock});
+ f.disabled=factory(k=>f.env[k],fetcher,()=>rid);
  return f;
 }
 const call=(handler,action,extra={},mime='application/json')=>handler(new Request('https://synthetic.invalid',{method:'POST',headers:{authorization:'Bearer a.b.c',origin:'https://uptonke.github.io','content-type':mime},body:JSON.stringify({action,...extra})}));
@@ -76,3 +79,10 @@ f.run.run_attempt=2;assert.equal((await (await call(h,'start')).json()).state,'C
 f=fixture();f.dispatch='reject';h=f.handler();assert.equal((await (await call(h,'start')).json()).state,'REJECTED');
 assert.equal((await (await call(h,'start')).json()).state,'COOLDOWN');assert.equal(f.posts,1);
 console.log('PERF_V102_RECOVERY_SYNTHETIC_PASS');
+
+f=fixture(103);h=f.handler();assert.equal((await call(f.disabled,'start')).status,503);assert.equal(f.calls,0);
+f.env.PERF_CONTROL_GITHUB_DISPATCH_TOKEN='read-fixture';assert.equal((await call(h,'start')).status,503);assert.equal(f.calls,0);
+f.env.PERF_CONTROL_GITHUB_DISPATCH_TOKEN='dispatch-fixture';f.dispatch='ok';f.run.triggering_actor.id=10;
+assert.equal((await call(h,'start')).status,502);assert.equal(f.posts,1);assert.equal(f.state().state,'RESERVED');
+f.run.triggering_actor.id=9;assert.equal((await (await call(h,'reconcile',{run_id:123})).json()).state,'QUEUED');assert.equal(f.posts,1);
+console.log('PERF_V103_GATEWAY_TRANSPORT_INTEGRATION_PASS');
