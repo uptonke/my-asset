@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from perf_publisher_coordination_v103 import publisher_claim, identity, bind_report, record_verified_publication
+from perf_publisher_coordination_v103 import publisher_claim, identity, bind_report, record_verified_publication, require_publisher_claim
 
 class ClaimTests(unittest.TestCase):
     def setUp(self):
@@ -56,23 +56,29 @@ class ClaimTests(unittest.TestCase):
         rid="12345678-1234-1234-1234-123456789abc"
         report={"commit_sha":self.head(),"report_id":rid,"production_diagnostics":{"source_fingerprint":"b"*64},"financial_econometrics":{"report_id":rid,"detail_sha256":"c"*64}}
         bind_report({},report);self.assertNotIn("perf_publication_v103",report)
-        bind_report(self.env,report)
-        record_verified_publication(self.env,self,report)
-        name,args=self.calls[-1]
-        self.assertEqual(name,"perf_record_publication_v103")
-        self.assertEqual(args,{"p_run":42,"p_attempt":1,"p_head":self.head(),"p_request":None,"p_report":rid,"p_source":"b"*64,"p_detail":"c"*64})
-        report["perf_publication_v103"]["attempt"]=2
-        with self.assertRaisesRegex(RuntimeError,"RECEIPT_IDENTITY"):
+        with self.assertRaisesRegex(RuntimeError,"ACTIVE_CLAIM_REQUIRED"):
+            bind_report(self.env,report)
+        with publisher_claim(self.env,self.connect,self.head):
+            bind_report(self.env,report)
             record_verified_publication(self.env,self,report)
-        self.assertEqual(len(self.calls),1)
+            name,args=self.calls[-1]
+            self.assertEqual(name,"perf_record_publication_v103")
+            self.assertEqual(args,{"p_run":42,"p_attempt":1,"p_head":self.head(),"p_request":None,"p_report":rid,"p_source":"b"*64,"p_detail":"c"*64})
+            report["perf_publication_v103"]["attempt"]=2
+            with self.assertRaisesRegex(RuntimeError,"RECEIPT_IDENTITY"):
+                record_verified_publication(self.env,self,report)
+            self.assertEqual(len(self.calls),2)
+        with self.assertRaisesRegex(RuntimeError,"ACTIVE_CLAIM_REQUIRED"):
+            record_verified_publication(self.env,self,report)
     def test_receipt_rejects_request_and_mismatch(self):
         report={"commit_sha":self.head(),"report_id":"12345678-1234-1234-1234-123456789abc","production_diagnostics":{"source_fingerprint":"b"*64},"financial_econometrics":{"report_id":"wrong","detail_sha256":"c"*64}}
-        with self.assertRaisesRegex(RuntimeError,"CONTROLLER_CLAIM_UNVERIFIED"):
+        with self.assertRaisesRegex(RuntimeError,"ACTIVE_CLAIM_REQUIRED"):
             bind_report({**self.env,"PERF_CONTROL_REQUEST":"synthetic"},report)
-        bind_report(self.env,report)
-        with self.assertRaisesRegex(RuntimeError,"RECEIPT_MANIFEST"):
-            record_verified_publication(self.env,self,report)
-        self.assertEqual(self.calls,[])
+        with publisher_claim(self.env,self.connect,self.head):
+            bind_report(self.env,report)
+            with self.assertRaisesRegex(RuntimeError,"RECEIPT_MANIFEST"):
+                record_verified_publication(self.env,self,report)
+            self.assertEqual(len(self.calls),1)
     def test_receipt_after_readback_in_canonical_source(self):
         root=Path(__file__).resolve().parents[1]
         main=(root/"scripts/build_performance_attribution.py").read_text().split("def main():",1)[1]
@@ -101,8 +107,32 @@ class ClaimTests(unittest.TestCase):
             record_verified_publication(env,self,report)
             self.assertEqual(self.calls[-1][1]["p_request"],req)
         self.assertEqual(self.calls[-1][1]["p_action"],"release")
-        with self.assertRaisesRegex(RuntimeError,"CLAIM_UNVERIFIED"):
+        with self.assertRaisesRegex(RuntimeError,"ACTIVE_CLAIM_REQUIRED"):
             bind_report(env,report)
     def test_controller_does_not_bypass_disabled_coordination(self):
         with self.assertRaisesRegex(RuntimeError,"REQUIRES_COORDINATION"):
             with publisher_claim({"PERF_CONTROL_REQUEST":"synthetic"},self.connect,self.head):self.fail("executed")
+
+    def test_strict_mode_cannot_fall_through(self):
+        env={**self.env,"PERF_PUBLISHER_STRICT_V110":"true"}
+        for flag in ("false","invalid"):
+            invalid={**env,"PERF_PUBLISHER_COORDINATION_V103":flag}
+            with self.assertRaises((ValueError,RuntimeError)):
+                with publisher_claim(invalid,self.connect,self.head):self.fail("executed")
+            with self.assertRaises((ValueError,RuntimeError)):
+                require_publisher_claim(invalid)
+        self.assertEqual(self.calls,[])
+        with self.assertRaisesRegex(RuntimeError,"ACTIVE_CLAIM_REQUIRED"):
+            require_publisher_claim(env)
+        with publisher_claim(env,self.connect,self.head):
+            require_publisher_claim(env)
+            with self.assertRaisesRegex(RuntimeError,"ACTIVE_CLAIM_REQUIRED"):
+                require_publisher_claim({**env,"GITHUB_RUN_ATTEMPT":"2"})
+            with self.assertRaisesRegex(RuntimeError,"NESTED_CLAIM"):
+                with publisher_claim(env,self.connect,self.head):self.fail("nested")
+        with self.assertRaisesRegex(RuntimeError,"ACTIVE_CLAIM_REQUIRED"):
+            require_publisher_claim(env)
+        self.assertEqual([x[1]["p_action"] for x in self.calls],["claim","release"])
+    def test_main_checks_claim_before_connection(self):
+        source=(Path(__file__).resolve().parents[1]/"scripts/build_performance_attribution.py").read_text().split("def main():",1)[1]
+        self.assertLess(source.index("require_publisher_claim(os.environ)"),source.index("q.connect_supabase()"))
