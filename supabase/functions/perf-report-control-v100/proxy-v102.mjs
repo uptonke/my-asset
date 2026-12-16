@@ -51,6 +51,10 @@ export function createPerfControlV102(env,fetcher=fetch,makeId=()=>crypto.random
    if(v.run_id&&v.run_id!==runId)throw Error('RUN_MISMATCH');
    const terminal=run.status==='completed';
    if(terminal?!outcomes.has(run.conclusion):!active.has(run.status)||run.conclusion!=null)throw Error('STATUS');
+   // A successful Actions job is not proof of the exact active report.
+   // Until authenticated request-bound receipt readback is integrated, V103
+   // must not report successful publication or release its reservation.
+   if(isolated&&terminal&&run.conclusion==='success')throw Error('PUBLICATION_UNCONFIRMED');
    const updated=await rpc('observe',v.request_id,runId,run.run_attempt,run.head_sha,run.updated_at,terminal?run.conclusion:null);
    return {v:updated,state:terminal?'COMPLETED':run.status==='in_progress'?'RUNNING':'QUEUED'};
   }
