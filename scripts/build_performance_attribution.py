@@ -1035,6 +1035,8 @@ def read_prior_econometrics(client,row,row_id,*,strict=False):
 def main():
     from perf_control_base_v103 import guard_controller
     guard_controller(os.environ)
+    from perf_publisher_coordination_v103 import require_publisher_claim
+    require_publisher_claim(os.environ)
     if not os.getenv("SUPABASE_SECRET_KEY") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
         os.environ["SUPABASE_SECRET_KEY"]=os.environ["SUPABASE_SERVICE_ROLE_KEY"]
     import update_stock_meta as q
