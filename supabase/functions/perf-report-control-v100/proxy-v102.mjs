@@ -1,4 +1,5 @@
-// V102 offline candidate. The deployed entry deliberately cannot enable dispatch.
+// Historical V102 fixture and V103 isolated transport candidate. Source gate remains closed.
+import {createOfflineTransport} from './dispatch-transport-v103.mjs';
 const origin='https://uptonke.github.io',root='https://api.github.com/repos/uptonke/my-asset/actions';
 const path='.github/workflows/update-private-performance-attribution.yml',workflow=root+'/workflows/update-private-performance-attribution.yml';
 const headers={'content-type':'application/json','cache-control':'no-store','access-control-allow-origin':origin,'access-control-allow-headers':'authorization, apikey, content-type, x-client-info','access-control-allow-methods':'POST, OPTIONS','vary':'Origin'};
@@ -21,7 +22,7 @@ async function body(req){
  if(v.action==='reconcile'&&Object.keys(v).length===2&&id(v.run_id))return v;
  throw Error('BODY');
 }
-export function createPerfControlV102(env,fetcher=fetch,makeId=()=>crypto.randomUUID(),{offlineDispatchFixture=false,now=()=>Date.now()}={}){
+export function createPerfControlV102(env,fetcher=fetch,makeId=()=>crypto.randomUUID(),{offlineDispatchFixture=false,now=()=>Date.now(),transportVersion=102}={}){
  return async req=>{
   if(req.headers.get('origin')&&req.headers.get('origin')!==origin)return reply('FORBIDDEN',403);
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
@@ -31,7 +32,11 @@ export function createPerfControlV102(env,fetcher=fetch,makeId=()=>crypto.random
   const auth=req.headers.get('authorization')||'';
   if(!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(auth)||auth.length>8192)return reply('UNAUTHORIZED',401);
   const url=env('SUPABASE_URL'),anon=env('SUPABASE_ANON_KEY'),key=env('SUPABASE_SERVICE_ROLE_KEY'),owner=env('AGENT_OWNER_UID'),token=env('PERF_CONTROL_GITHUB_TOKEN'),actor=Number(env('PERF_CONTROL_GITHUB_ACTOR_ID'));
-  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url||'')||!anon||!key||anon===key||!uuid.test(owner||'')||!token||!id(actor))return reply('DISABLED',503);
+  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url||'')||!anon||!key||anon===key||!uuid.test(owner||'')||!id(actor))return reply('DISABLED',503);
+  let isolated=null;
+  if(transportVersion===103){
+   try{isolated=createOfflineTransport({readToken:env('PERF_CONTROL_GITHUB_READ_TOKEN'),dispatchToken:env('PERF_CONTROL_GITHUB_DISPATCH_TOKEN'),dispatchActor:actor,ownerActor:Number(env('PERF_CONTROL_GITHUB_OWNER_ACTOR_ID')),fetcher});}catch{return reply('DISABLED',503);}
+  }else if(transportVersion!==102||!token)return reply('DISABLED',503);
   const rpc=async(action,request=null,run=null,attempt=null,head=null,observed=null,outcome=null,rejection=null)=>{
    const res=await fetcher(url+'/rest/v1/rpc/perf_report_transition_v102',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{apikey:key,Authorization:'Bearer '+key,'content-type':'application/json'},body:JSON.stringify({p_action:action,p_request:request,p_run:run,p_attempt:attempt,p_head:head,p_observed:observed,p_outcome:outcome,p_rejection:rejection})});
    if(!res.ok)throw Error('RPC');const v=await res.json();
@@ -41,8 +46,8 @@ export function createPerfControlV102(env,fetcher=fetch,makeId=()=>crypto.random
   const gh=(url,opts={})=>fetcher(url,{...opts,redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2026-03-10','Content-Type':'application/json'}});
   const snapshot=(v,state=v.state,admitted=false)=>reply(state,200,{admitted,request_id:v.request_id||null,run_id:v.run_id||null,attempt:v.attempt||null,outcome:v.outcome||null,observed_at:v.observed_at||null,finished_at:v.finished_at||null});
   async function observe(v,runId){
-   const res=await gh(root+'/runs/'+runId);if(!res.ok)throw Error('STATUS');const run=await res.json();
-   if(run.id!==runId||run.head_branch!=='main'||run.path?.split('@')[0]!==path||run.event!=='workflow_dispatch'||run.actor?.id!==actor||run.display_title!==title(v.request_id)||!id(run.run_attempt)||!sha.test(run.head_sha||'')||!stamp(run.created_at)||!stamp(run.updated_at)||Date.parse(run.created_at)<Date.parse(v.reserved_at)-5000||Date.parse(run.updated_at)<Date.parse(run.created_at)||Date.parse(run.updated_at)>now()+5000)throw Error('RUN_MISMATCH');
+   const res=await (isolated?isolated.observe(runId):gh(root+'/runs/'+runId));if(!res.ok)throw Error('STATUS');const run=await res.json();
+   if(run.id!==runId||run.head_branch!=='main'||run.path?.split('@')[0]!==path||run.event!=='workflow_dispatch'||(isolated?!isolated.matchesActor(run):run.actor?.id!==actor)||run.display_title!==title(v.request_id)||!id(run.run_attempt)||!sha.test(run.head_sha||'')||!stamp(run.created_at)||!stamp(run.updated_at)||Date.parse(run.created_at)<Date.parse(v.reserved_at)-5000||Date.parse(run.updated_at)<Date.parse(run.created_at)||Date.parse(run.updated_at)>now()+5000)throw Error('RUN_MISMATCH');
    if(v.run_id&&v.run_id!==runId)throw Error('RUN_MISMATCH');
    const terminal=run.status==='completed';
    if(terminal?!outcomes.has(run.conclusion):!active.has(run.status)||run.conclusion!=null)throw Error('STATUS');
@@ -60,7 +65,7 @@ export function createPerfControlV102(env,fetcher=fetch,makeId=()=>crypto.random
     // Exact title is a public, non-secret correlation label, not authorization.
     // Refuse incomplete listings and ambiguous matches rather than guessing a run.
     const since=new Date(Date.parse(v.reserved_at)-5000).toISOString().replace(/\.\d{3}Z$/,'Z');
-    const listing=await gh(workflow+'/runs?branch=main&event=workflow_dispatch&per_page=100&created='+encodeURIComponent('>='+since));
+    const listing=await (isolated?isolated.listRuns(since):gh(workflow+'/runs?branch=main&event=workflow_dispatch&per_page=100&created='+encodeURIComponent('>='+since)));
     if(!listing.ok)throw Error('RECONCILE_LIST');
     const l=await listing.json();
     if(!Array.isArray(l.workflow_runs)||!Number.isSafeInteger(l.total_count)||l.total_count!==l.workflow_runs.length||l.total_count>100)throw Error('RECONCILE_INCOMPLETE');
@@ -74,17 +79,22 @@ export function createPerfControlV102(env,fetcher=fetch,makeId=()=>crypto.random
    }
    if(input.action==='status'||v.state==='RESERVED')return snapshot(v);
    if(['COMPLETED','REJECTED'].includes(v.state)&&(!stamp(v.finished_at)||now()-Date.parse(v.finished_at)<600000))return snapshot(v,'COOLDOWN');
-   const list=await gh(workflow+'/runs?branch=main&per_page=30');if(!list.ok)throw Error('STATUS');
+   const list=await (isolated?isolated.listRuns():gh(workflow+'/runs?branch=main&per_page=30'));if(!list.ok)throw Error('STATUS');
    const runs=(await list.json()).workflow_runs;if(!Array.isArray(runs)||runs.some(x=>!x||typeof x.status!=='string'))throw Error('STATUS');
    if(runs.some(x=>active.has(x.status)))return snapshot(v,'EXTERNAL_ACTIVE');
    const request=makeId();if(!uuid.test(request))throw Error('ID');const claim=await rpc('reserve',request);
    if(claim.admitted!==true||claim.state!=='RESERVED'||claim.request_id!==request)return snapshot(claim,claim.state==='COMPLETED'||claim.state==='REJECTED'?'COOLDOWN':claim.state);
    // One POST, no retry. Correlation is an opaque, non-secret random request UUID.
-   const dispatch=await gh(workflow+'/dispatches',{method:'POST',body:JSON.stringify({ref:'main',inputs:{perf_control_request:request}})});
+   const dispatch=await (isolated?isolated.dispatch(request):gh(workflow+'/dispatches',{method:'POST',body:JSON.stringify({ref:'main',inputs:{perf_control_request:request}})}));
    if([401,403,404].includes(dispatch.status))return snapshot(await rpc('reject',request,null,null,null,null,null,dispatch.status),'REJECTED',false);
    if(dispatch.status!==200)return snapshot(claim,'RESERVED',true);
    const result=await dispatch.json();if(!id(result.workflow_run_id))return snapshot(claim,'RESERVED',true);
    const found=await observe(claim,result.workflow_run_id);return snapshot(found.v,found.state,true);
   }catch{return reply('UNCONFIRMED',502);}
  };
+}
+
+// Force separate credentials; historical V102 remains only for regression fixtures.
+export function createPerfControlV103(env,fetcher=fetch,makeId=()=>crypto.randomUUID(),options={}){
+ return createPerfControlV102(env,fetcher,makeId,{...options,transportVersion:103});
 }
