@@ -156,6 +156,11 @@ db.run("UPDATE public.portfolio_db SET performance_attribution=NULL;",role='serv
 db.run('CREATE ROLE perf_recovery_observer_v103 NOLOGIN NOSUPERUSER NOBYPASSRLS;')
 db.run((root/'sql/perf_publisher_recovery_v103.sql').read_text())
 require(call('claim',5),'interrupted publisher fixture')
+require(not call('release',5),'legacy release without receipt cannot unlock')
+db.run("UPDATE public.perf_publisher_claim_v103 SET owner_run=NULL,owner_attempt=NULL,owner_head=NULL;",role='service_role',denied='42501')
+db.run("UPDATE public.perf_report_control_v102 SET state='IDLE';",role='service_role',denied='42501')
+db.run("INSERT INTO public.perf_publication_receipt_v103(run_id,attempt,head_sha,report_id,source_fingerprint,detail_sha256) VALUES(5,1,'"+head+"','"+rid+"','"+source+"','"+digest+"');",role='service_role',denied='42501')
+
 def recover(run=5,attempt=1,sha=head,status='failure',stamp='clock_timestamp()',role='perf_recovery_observer_v103',denied=None):
  return db.run(f"SET ROLE {role}; SELECT public.perf_recover_publisher_v103({run},{attempt},'{sha}','{status}',{stamp});",denied=denied)=='t'
 for role in ('anon','authenticated','service_role'):recover(role=role,denied='42501')
