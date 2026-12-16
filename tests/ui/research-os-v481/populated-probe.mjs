@@ -115,12 +115,26 @@ export async function collectPopulatedEvidence({context,out,root,seed,mock}){
   evidence.holding={ticker:'SYN-H02',columns,cells,weight_basis:'stock market value 730000, not portfolio NAV',weight_display_decimals:1,other_weight_witness:{ticker:'SYN-H01',market_value_twd:numeric(otherCells[8]),displayed_weight:otherCells[13].trim()},source_note:'Original prototype fixture differed; separate derived counterpart matches displayed values only, not per-holding source action.'};
   const startCalls=await readCalls(),startRequests=requests.length,startScroll=await scroll(),startTrace=(await readTrace()).length;
   const routeTrace=(await readTrace()).slice(beforeHoldRoute);
-  await body.focus();await body.press('ArrowRight');
-  await body.evaluate(e=>{e.scrollLeft=1200;});
-  await p.waitForFunction(()=>document.getElementById('holdingsBodyScroll').scrollLeft>0&&Math.abs(document.getElementById('holdingsBodyScroll').scrollLeft-document.getElementById('holdingsHeaderScroll').scrollLeft)<=1);
+  const pairedScroll=()=>p.evaluate(()=>{const b=document.getElementById('holdingsBodyScroll'),h=document.getElementById('holdingsHeaderScroll');return {body:b.scrollLeft,header:h.scrollLeft,bodyMax:b.scrollWidth-b.clientWidth,headerMax:h.scrollWidth-h.clientWidth,keyboardEnd:window.__uiProbeKeyboardScrollEnd??null};});
+  const waitPaired=async(phase,target)=>{try{await p.waitForFunction(({phase,target})=>{const b=document.getElementById('holdingsBodyScroll'),h=document.getElementById('holdingsHeaderScroll');if(phase==='keyboard')return window.__uiProbeKeyboardScrollEnd===true&&b.scrollLeft>0&&Math.abs(b.scrollLeft-h.scrollLeft)<=1;return target===0?b.scrollLeft===0&&h.scrollLeft===0:b.scrollLeft>0&&Math.abs(b.scrollLeft-target)<=1&&Math.abs(b.scrollLeft-h.scrollLeft)<=1;},{phase,target});}catch(error){throw new Error('HOLD '+phase+' scroll synchronization: '+JSON.stringify(await pairedScroll()),{cause:error});}};
+  await body.focus();
+  assert.equal(await body.evaluate(e=>document.activeElement===e),true,'HOLD scroll region keyboard focus');
+  await body.evaluate(e=>e.scrollTo({left:0,behavior:'instant'}));
+  await waitPaired('start',0);
+  // Wait for the native keyboard animation to finish before issuing the unrelated
+  // deterministic inspect/reset commands. The header is never written by the test.
+  await body.evaluate(e=>{window.__uiProbeKeyboardScrollEnd=false;e.addEventListener('scrollend',()=>{window.__uiProbeKeyboardScrollEnd=e.scrollLeft>0;},{once:true});});
+  await body.press('ArrowRight');
+  await waitPaired('keyboard',null);
+  const keyboardScroll=await pairedScroll();
+  const inspectTarget=await body.evaluate(e=>{const target=Math.min(1200,e.scrollWidth-e.clientWidth);e.scrollTo({left:target,behavior:'instant'});return target;});
+  assert.ok(inspectTarget>0,'HOLD horizontal overflow exists');
+  await waitPaired('inspect',inspectTarget);
+  const inspectScroll=await pairedScroll();
   await shot('HOLD-populated-context');
-  await body.evaluate(e=>{e.scrollLeft=0;});
-  await p.waitForFunction(()=>document.getElementById('holdingsHeaderScroll').scrollLeft===0);
+  await body.evaluate(e=>e.scrollTo({left:0,behavior:'instant'}));
+  await waitPaired('return',0);
+  evidence.holding_scroll_witness={keyboard:keyboardScroll,inspect:inspectScroll,returned:await pairedScroll()};
   tasks.push({id:'holding-visible-context',status:'INCUMBENT_ONLY',starting_scroll:startScroll,ending_scroll:await scroll(),steps:['focus and inspect known row','scroll to governance and rationale columns','return to table start'],note:'Existing desktop row exposes inline decision/rationale, not the prototype source modal. No equivalent per-holding evidence action verified; no step-count superiority claim.',mock_calls_before:startCalls,mock_calls_after:await readCalls(),requests_during_task:requests.slice(startRequests),route_trace:routeTrace,inspection_trace:(await readTrace()).slice(startTrace)});
   await shot('HOLD-populated-return');
   const idleStart=(await readTrace()).length;await p.waitForTimeout(250);
