@@ -30,13 +30,14 @@ def archive_payload(panel):
     if not payload["rows"] or len(data)>MAX_BYTES:raise ValueError("Archive empty or too large")
     return payload,hashlib.sha256(data).hexdigest()
 
-def archive_status(report,client):
+def archive_status(report,client,*,allow_write=True):
     """Call only after a complete research report was built.
     Optional SQL installation is the activation switch. No writes otherwise.
     Do not print payload or DB exception details.
     """
     base={"version":"1.0.3","status":"NOT_ENABLED","execution_permission":False,
           "historical_universe_certified":False,"historical_pit_training_rows":0}
+    if allow_write is not True:return {**base,"status":"NOT_ATTEMPTED","reason":"CONTROLLER_CAPTURE_NOT_AUTHORIZED"}
     if not isinstance(report,dict) or report.get("status")!="RESEARCH_ONLY" or not report.get("panel"):return {**base,"status":"INSUFFICIENT_DATA"}
     try:
         payload,digest=archive_payload(report["panel"])
