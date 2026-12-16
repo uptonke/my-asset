@@ -219,3 +219,28 @@ require(not call('claim',7),'tracked reservation remains until terminal observat
 db.run(f"SELECT public.perf_report_transition_v102('observe','{req4}',8,1,'{head}',clock_timestamp(),'failure',NULL);",role='service_role')
 require(call('claim',7),'ordinary publisher admitted after terminal observation')
 print('PERF_V110_MUTUAL_ADMISSION_PASS')
+
+# V110 normal no-publication exits are distinct from recovery and receipt release.
+db.run((root/'sql/perf_publisher_noop_v110.sql').read_text())
+def noop(run=7,attempt=1,sha=head,reason='FRESH_SKIP',role='service_role',denied=None):
+ return db.run(f"SELECT public.perf_release_noop_v110({run},{attempt},'{sha}','{reason}');",role=role,denied=denied)=='t'
+for role in ('anon','authenticated'):noop(role=role,denied='42501')
+db.run("SET ROLE perf_recovery_observer_v103; SELECT public.perf_release_noop_v110(7,1,'"+head+"','FRESH_SKIP');",denied='42501')
+require(not noop(run=8),'wrong owner')
+require(not noop(attempt=2),'wrong attempt')
+require(not noop(reason='timeout'),'unknown reason')
+require(not call('release',7),'ordinary release still requires receipt')
+require(noop(),'explicit fresh skip releases exact claim')
+require(not noop(),'replay denied')
+require(not call('claim',7),'same execution cannot reacquire')
+require(call('claim',9),'next ordinary publisher can acquire')
+require(noop(run=9,reason='DIAGNOSTICS_ONLY'),'diagnostics clean exit')
+require(db.run("SELECT count(*) FROM public.perf_publisher_noop_events_v110;")=='2','separate noop journal')
+db.run("SELECT * FROM public.perf_publisher_noop_events_v110;",role='service_role',denied='42501')
+db.run("DELETE FROM public.perf_publisher_noop_events_v110;",role='service_role',denied='42501')
+require(call('claim',10),'new publication attempt')
+bound={**p3,'perf_publication_v103':{'run_id':10,'attempt':1,'head_sha':head,'request_id':None}}
+direct(bound)
+require(not noop(run=10),'active parent bound to run cannot claim no publication')
+require(recover(run=10),'only separate terminal recovery can clear ambiguous run')
+print('PERF_V110_NOOP_RELEASE_PASS')
