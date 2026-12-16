@@ -60,3 +60,34 @@ f.setRead({read:true,present:true,exact:true});await f.api.perfReportRequest('st
 assert.match(f.api.perfControlStatus.value,/已核對本次發布報告摘要身分/);
 console.log('PERF_V102_LIFECYCLE_SYNTHETIC_PASS');
 console.log('PERF_V110_BROWSER_PROOF_LIFECYCLE_PASS');
+
+// Exercise the actual canonical readback function rather than the lifecycle mock.
+const readStart=source.indexOf('const performanceAttribution = ref(null);');
+assert.ok(readStart>=0&&readStart<start);
+function readerFixture(initial=parent(proof)){
+ const ref=value=>({value});let row=initial,hold=false,resolveRead,reads=0,uid='owner';
+ const f={dirty:false};
+ const ctx=vm.createContext({ref,isLoggedIn:ref(true),cloudHydrated:ref(true),isDbSyncing:ref(false),cloudWriteBaseline:{uid:'owner'},cloudWriteQueued:false,cloudWriteInFlight:false,
+ cloudWriteSnapshot:()=>({}),cloudWritePlan:()=>f.dirty?{ledger_data:[]}:Object.create(null),
+ watch:()=>{},supabase:{auth:{getSession:async()=>({data:{session:{user:{id:uid}}}})},
+ from:table=>{assert.equal(table,'portfolio_db');return {select:field=>{assert.equal(field,'performance_attribution');return {eq:(k,v)=>{assert.equal(k,'id');assert.equal(v,1);return {single:()=>{reads++;const result={data:{performance_attribution:row}};return hold?new Promise(resolve=>{resolveRead=()=>resolve(result);}):Promise.resolve(result);}};}};}};}}});
+ const api=vm.runInContext(source.slice(readStart,end)+'\n({refreshMcOptReport,perfReadbackMatches,performanceAttribution,invalidateMcOptReportRead})',ctx);
+ return Object.assign(f,{api,setRow:v=>{row=v;},hold:()=>{hold=true;},release:()=>{hold=false;resolveRead();},revoke:()=>{uid='other';api.invalidateMcOptReportRead();},reads:()=>reads});
+}
+let rf=readerFixture();
+assert.equal((await rf.api.refreshMcOptReport(proof)).exact,true);
+for(const mutate of [
+ p=>p.report_id='wrong',p=>p.perf_publication_v103.attempt=2,p=>p.commit_sha='d'.repeat(40),
+ p=>p.production_diagnostics.source_fingerprint='d'.repeat(64),p=>p.financial_econometrics.detail_sha256='d'.repeat(64),
+ p=>p.financial_econometrics.report_id='wrong',p=>p.financial_econometrics.execution_permission=true]){
+ const p=parent(proof);mutate(p);rf=readerFixture(p);const result=await rf.api.refreshMcOptReport(proof);
+ assert.equal(result?.exact,false);assert.equal(rf.api.performanceAttribution.value,null);
+}
+rf=readerFixture(null);assert.equal((await rf.api.refreshMcOptReport(proof)).read,false);
+rf=readerFixture();rf.dirty=true;assert.equal((await rf.api.refreshMcOptReport(proof)).read,false);
+rf=readerFixture();rf.hold();const ordinary=rf.api.refreshMcOptReport();for(let i=0;i<8;i++)await Promise.resolve();
+assert.equal(rf.reads(),1);assert.equal(await rf.api.refreshMcOptReport(proof),undefined);rf.release();await ordinary;
+assert.equal((await rf.api.refreshMcOptReport(proof)).exact,true);assert.equal(rf.reads(),2);
+rf=readerFixture();rf.hold();const stale=rf.api.refreshMcOptReport(proof);for(let i=0;i<8;i++)await Promise.resolve();
+rf.revoke();rf.release();assert.equal(await stale,undefined);assert.equal(rf.api.performanceAttribution.value,null);
+console.log('PERF_V110_CANONICAL_READBACK_PASS');
