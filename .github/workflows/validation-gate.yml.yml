@@ -49,6 +49,7 @@ jobs:
           node tests/test_perf_report_control_v102.mjs
           node tests/test_perf_report_lifecycle_v102.mjs
           node --test tests/test_perf_dispatch_contract_v103.mjs
+          node --test tests/test_perf_dispatch_transport_v103.mjs
 
       - name: DEV financial TDD mutation witnesses (offline)
         run: node tests/test_dev_financial_tdd.mjs
