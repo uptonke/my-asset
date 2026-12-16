@@ -1207,9 +1207,29 @@
           "target": "83c7a74e70fefaf23a24d0bec0dee2b72801f07d",
           "kind": "run",
           "id": 49685263464
+        },
+        {
+          "target": "6c21ff13047a95f24324c41a24751b1054a496c2",
+          "kind": "pr",
+          "id": 334
+        },
+        {
+          "target": "93d667fbe1523e11b2d352757fdbb77eb5936cf4",
+          "kind": "pr",
+          "id": 335
+        },
+        {
+          "target": "c434dc6d24dcf0f657f2a314cae8399df373b637",
+          "kind": "run",
+          "id": 49735091018
+        },
+        {
+          "target": "c434dc6d24dcf0f657f2a314cae8399df373b637",
+          "kind": "run",
+          "id": 49735090934
         }
       ],
-      "next": "V101 independent audit: live NO_GO, H01-H04, M01-M05, L01-L02. V102 offline recovery/lifecycle candidate; H02-H04 and deployment review remain. Dispatch hard-disabled; no live changes."
+      "next": "V103 partial foundations merged in PR334/335; two triggered workflows on PR335 succeeded. Durable claim primitive and exact comparator not integrated. Separate transport/actor fixture candidate pending CI; H02-H04 remain open, live NO_GO. No deployment."
     },
     {
       "id": "PRICE-120",
