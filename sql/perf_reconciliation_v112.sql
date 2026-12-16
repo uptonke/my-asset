@@ -59,6 +59,9 @@ BEGIN
  SELECT * INTO p FROM public.perf_reconcile_proposals_v112 WHERE proposal_id=p_proposal AND request_id=p_request AND evidence_sha256=p_evidence;
  IF NOT FOUND OR c.owner_run IS NOT NULL OR v.request_id IS DISTINCT FROM p_request OR to_jsonb(v) IS DISTINCT FROM p.snapshot
  OR p.proposed_at<clock_timestamp()-interval '10 minutes' OR EXISTS(SELECT 1 FROM public.perf_reconcile_resolutions_v112 WHERE request_id=p_request) THEN RETURN false; END IF;
+ IF p.kind='CLOSE_TERMINAL_NO_CLAIM' AND p.terminal_status='success' THEN
+  PERFORM 1 FROM public.portfolio_db WHERE id=1 FOR UPDATE;
+ END IF;
  IF p.kind='CLOSE_TERMINAL_NO_CLAIM' AND p.terminal_status<>'success' THEN
   PERFORM public.perf_report_transition_v102('observe',v.request_id,v.run_id,v.attempt,v.head_sha,p.terminal_at,p.terminal_status,NULL);
   result:='TERMINAL_RECORDED';

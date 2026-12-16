@@ -384,3 +384,16 @@ db.run("DELETE FROM public.perf_reconcile_resolutions_v112;",role='service_role'
 require(call('claim',17),'ordinary publisher available after terminal reconciliation')
 require(recover_v110(run=17),'ordinary recovery unaffected')
 print('PERF_V112_DUAL_RECONCILIATION_PASS')
+
+# GitHub success alone is not publication proof; explicit retirement records uncertainty.
+req8='12345678-1234-1234-1234-123456789ac7'
+prop4='12345678-1234-1234-1234-123456789ad4'
+db.run("UPDATE public.perf_reconcile_resolutions_v112 SET resolved_at=clock_timestamp()-interval '11 minutes'; UPDATE public.perf_report_control_v102 SET finished_at=clock_timestamp()-interval '11 minutes';")
+require(reserve112(req8),'reserve next request')
+db.run(f"SELECT public.perf_report_transition_v102('observe','{req8}',18,1,'{head}',clock_timestamp(),NULL,NULL);",role='service_role')
+require(propose112(proposal=prop4,request=req8,kind='CLOSE_TERMINAL_NO_CLAIM',args=f"18,1,'{head}','success',clock_timestamp()"),'success terminal witness without receipt')
+require(approve112(proposal=prop4,request=req8),'explicit unconfirmed retirement')
+require(db.run(f"SELECT resolution FROM public.perf_reconcile_resolutions_v112 WHERE request_id='{req8}';")=='TERMINAL_PUBLICATION_UNCONFIRMED','no fabricated success')
+require(db.run("SELECT state FROM public.perf_report_control_v102;")=='IDLE','unconfirmed publication not marked completed')
+require(not claim_v110(request=req8,run=18),'retired tracked run cannot claim')
+print('PERF_V112_UNCONFIRMED_TERMINAL_PASS')

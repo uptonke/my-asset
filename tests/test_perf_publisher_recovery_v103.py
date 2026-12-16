@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"scripts"))
-from perf_publisher_recovery_v103 import WORKFLOW_PATHS, terminal_witness, recover_explicitly, recover_v110
+from perf_publisher_recovery_v103 import WORKFLOW_PATHS, terminal_witness, recover_explicitly, recover_v110, propose_retirement_v112, propose_terminal_v112
 
 class RecoveryTests(unittest.TestCase):
     def setUp(self):
@@ -82,3 +82,30 @@ class RecoveryTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,"NOT_APPROVED"):
             recover_v110(self.claim,"synthetic-read",self,approved=False,read_attempt=lambda *args:self.fail("read"),now=self.now)
         self.assertEqual(self.calls,[])
+
+    def test_v112_retirement_proposes_only_complete_zero_match(self):
+        req="12345678-1234-1234-1234-123456789abc";proposal="12345678-1234-1234-1234-123456789abd"
+        def submit(listing,approved=True):
+            return propose_retirement_v112(req,proposal,"2026-12-15T23:00:00Z","synthetic-read",self,approved=approved,read_listing=lambda *args:listing,now=self.now)
+        for listing in ({"total_count":101,"workflow_runs":[]},{"total_count":1,"workflow_runs":[]},{"total_count":1,"workflow_runs":[{"id":42,"display_title":"PERF control "+req}]}):
+            with self.assertRaises(RuntimeError):submit(listing)
+        with self.assertRaisesRegex(RuntimeError,"NOT_APPROVED"):submit({},False)
+        self.assertEqual(self.calls,[])
+        proof=submit({"total_count":0,"workflow_runs":[]})
+        self.assertEqual(self.calls[0][0],"perf_propose_reconcile_v112")
+        self.assertEqual(self.calls[0][1]["p_evidence"],proof["evidence_sha256"])
+        self.assertEqual(self.calls[0][1]["p_kind"],"RETIRE_UNOBSERVED")
+        self.assertEqual(len(self.calls),1)
+    def test_v112_terminal_proposal_requires_correlated_attempt(self):
+        req="12345678-1234-1234-1234-123456789abc";proposal="12345678-1234-1234-1234-123456789abd"
+        self.run.update(display_title="PERF control "+req,actor={"id":9},triggering_actor={"id":9})
+        def submit():
+            return propose_terminal_v112(req,proposal,self.claim,"synthetic-read",self,approved=True,dispatch_actor=9,read_attempt=lambda *args:self.run,now=self.now)
+        self.run["triggering_actor"]={"id":10}
+        with self.assertRaisesRegex(RuntimeError,"RUN_MISMATCH"):submit()
+        self.assertEqual(self.calls,[])
+        self.run["triggering_actor"]={"id":9}
+        proof=submit()
+        self.assertEqual(self.calls[0][0],"perf_propose_reconcile_v112")
+        self.assertEqual(self.calls[0][1]["p_attempt"],2)
+        self.assertEqual(self.calls[0][1]["p_evidence"],proof["evidence_sha256"])
