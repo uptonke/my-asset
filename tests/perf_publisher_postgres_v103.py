@@ -70,11 +70,18 @@ print('PERF_V103_PUBLICATION_RECEIPT_PRIMITIVE_PASS')
 
 # Real durable request binding in the disposable database.
 require(call('release',loser),'release ordinary publication')
-require(call('claim',3),'controller candidate claim')
 req='12345678-1234-1234-1234-123456789abd'
 rid2='12345678-1234-1234-1234-123456789abe'
 db.run(f"SELECT public.perf_report_transition_v102('reserve','{req}');",role='service_role')
 db.run(f"SELECT public.perf_report_transition_v102('observe','{req}',3,1,'{head}',clock_timestamp(),NULL,NULL);",role='service_role')
+def controller_claim(request=req,run=3,attempt=1,role='service_role',denied=None):
+ return db.run(f"SELECT public.perf_claim_controller_v103('{request}',{run},{attempt},'{head}');",role=role,denied=denied)=='t'
+for role in ('anon','authenticated'):controller_claim(role=role,denied='42501')
+require(not controller_claim(request=rid),'wrong request cannot acquire')
+require(not controller_claim(attempt=2),'wrong attempt cannot acquire')
+require(controller_claim(),'atomic exact controller claim')
+require(not controller_claim(),'duplicate controller claim')
+
 parent['report_id']=rid2
 parent['financial_econometrics']['report_id']=rid2
 parent['perf_publication_v103']={'run_id':3,'attempt':1,'head_sha':head,'request_id':req}
