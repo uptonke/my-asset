@@ -4,6 +4,11 @@ import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 const {PNG}=createRequire(path.join(process.env.UI_DEPS,'package.json'))('pngjs');
+// Regression witness: run IDs and attempts are nonempty ASCII decimal strings.
+const isRunIdentity=value=>typeof value==='string'&&value.length>0&&!/[^0-9]/.test(value);
+for(const [value,expected] of [['49710148868',true],['1',true],['',false],[String.fromCharCode(92)+'d',false],['1x',false],['1'+String.fromCharCode(10),false],[' 1',false],[undefined,false]]){
+ if(isRunIdentity(value)!==expected)throw Error('CI identity validation regression');
+}
 const [base,head,out]=process.argv.slice(2);
 fs.mkdirSync(out,{recursive:true});
 const results=[];
@@ -62,7 +67,7 @@ console.log(JSON.stringify(results,null,2)); // visual review, not an arbitrary 
   const baseRoot=path.join(process.env.RUNNER_TEMP,'ui-base');
   const candidate=gitSha(process.cwd()), baseline=gitSha(baseRoot);
   if(candidate!==process.env.GITHUB_SHA||baseline!==gitSha(process.cwd(),process.env.BASE_SHA+'^{commit}'))throw Error('UI evidence checkout identity mismatch');
-  if(!/^\\d+$/.test(process.env.GITHUB_RUN_ID||'')||!/^\\d+$/.test(process.env.GITHUB_RUN_ATTEMPT||''))throw Error('Missing CI run identity');
+  if(!isRunIdentity(process.env.GITHUB_RUN_ID)||!isRunIdentity(process.env.GITHUB_RUN_ATTEMPT))throw Error('Missing CI run identity');
   identity={candidate_checkout:candidate,base_checkout:baseline,run_id:process.env.GITHUB_RUN_ID,run_attempt:process.env.GITHUB_RUN_ATTEMPT};
   baseRequiresMatrix=fs.readFileSync(path.join(baseRoot,'index.html'),'utf8').includes('id="terminal-skip-main"');
  }
