@@ -34,6 +34,8 @@ def restricted_call(env,kind,statement,parameters,*,connect=None):
                 for group in _GROUPS:
                     cur.execute("SELECT pg_catalog.pg_has_role(session_user,%s,'MEMBER')",(group,))
                     if cur.fetchone()!= (group==role,):raise RuntimeError("PERF_IAM_MEMBERSHIP")
+                cur.execute("SELECT pg_catalog.has_table_privilege(session_user,'public.portfolio_db','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER')")
+                if cur.fetchone()!=(False,):raise RuntimeError("PERF_IAM_DIRECT_PRIVILEGE")
                 # Roles are constants, not caller input.
                 cur.execute("SET LOCAL ROLE "+role)
                 cur.execute("SELECT current_user,session_user,pg_catalog.has_table_privilege(current_user,'public.portfolio_db','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER')")

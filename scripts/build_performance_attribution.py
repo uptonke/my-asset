@@ -1261,8 +1261,10 @@ def main():
     if sealed:
         with publish_stage("SEAL_DETAIL"):
             seal_chunked_report(client,row_id,summary)
+    from perf_publication_iam_v113 import iam_enabled, finalize_v113
     with publish_stage("PUBLISH_RPC"):
-        if sealed:finalize_sealed_report(client,q.SUPABASE_TABLE,row_id,row,summary)
+        if iam_enabled(os.environ):finalize_v113(os.environ,row_id,row,summary)
+        elif sealed:finalize_sealed_report(client,q.SUPABASE_TABLE,row_id,row,summary)
         else:finalize_chunked_report(client,q.SUPABASE_TABLE,row_id,row,summary)
     verify_published_readback(client,q.SUPABASE_TABLE,row_id,report_id,summary,parts,detail)
     from perf_publisher_coordination_v103 import record_verified_publication
@@ -1301,7 +1303,10 @@ def main():
         else:
             abandon_current_reuse(runtime)
             if runtime.incremental:runtime.incremental_status="NO_RESEARCH_REPORT_PUBLISHED"
-    print("PERFORMANCE_ATTRIBUTION_OK",report["nav_as_of"],len(report["pnl"]),report["factor"]["status"])
+    if iam_enabled(os.environ):
+        print("PERFORMANCE_ATTRIBUTION_COMMITTED_UNVERIFIED",flush=True)
+    else:
+        print("PERFORMANCE_ATTRIBUTION_OK",report["nav_as_of"],len(report["pnl"]),report["factor"]["status"])
 
 
 if __name__=="__main__":

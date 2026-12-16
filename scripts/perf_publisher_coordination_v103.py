@@ -6,6 +6,7 @@ from contextvars import ContextVar
 _controller_claim=ContextVar('perf_controller_claim_v103',default=None)
 _active_claim=ContextVar('perf_active_claim_v110',default=None)
 _noop=ContextVar('perf_noop_v110',default=None)
+_deferred=ContextVar('perf_deferred_v113',default=False)
 
 def mark_clean_exit(env, reason):
     if env.get('PERF_PUBLISHER_STRICT_V110','false')!='true' or reason is None:
@@ -97,6 +98,10 @@ def request_binding(env,args):
 
 @contextmanager
 def publisher_claim(env, connect, checked_head,*,read_run=fetch_run):
+    from perf_publication_iam_v113 import iam_enabled
+    iam=iam_enabled(env)
+    if iam and (not env.get("PERF_WRITER_DSN_V113") or not env.get("PERF_DB_CA_FILE_V113") or env.get("PERF_VERIFIER_DSN_V113")):
+        raise RuntimeError("PERF_IAM_WRITER_CONFIG")
     flag=env.get("PERF_PUBLISHER_COORDINATION_V103","false")
     required=env.get("PERF_PUBLISHER_STRICT_V110","false")
     if required not in ("true","false"):
@@ -134,6 +139,7 @@ def publisher_claim(env, connect, checked_head,*,read_run=fetch_run):
     ctx=_controller_claim.set((req,args) if req else None)
     active=_active_claim.set((req,args))
     noop=_noop.set(None)
+    deferred=_deferred.set(False)
     # Do not release on failed or interrupted work, or retry ambiguous writes.
     try:
         yield
@@ -141,9 +147,14 @@ def publisher_claim(env, connect, checked_head,*,read_run=fetch_run):
             response=client.rpc('perf_release_noop_v110',{**args,'p_reason':_noop.get()}).execute()
             if response.data is not True:
                 raise RuntimeError('PERF_NOOP_RELEASE_UNCONFIRMED')
+        elif iam:
+            if not _deferred.get():raise RuntimeError("PERF_IAM_COMMIT_UNCONFIRMED")
+            # Terminal verifier is a separate executor. Do not release or claim success here.
+            print("PERF_V113_COMMITTED_AWAITING_INDEPENDENT_VERIFIER",flush=True)
         else:
             transition("release")
     finally:
+        _deferred.reset(deferred)
         _noop.reset(noop)
         _active_claim.reset(active)
         _controller_claim.reset(ctx)
@@ -174,6 +185,13 @@ def record_verified_publication(env,client,summary):
         raise RuntimeError("PERF_RECEIPT_MANIFEST")
     if not isinstance(report,str) or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",report):
         raise RuntimeError("PERF_RECEIPT_REPORT")
+    from perf_publication_iam_v113 import iam_enabled
+    if iam_enabled(env):
+        state=client.rpc("perf_publication_state_v111",args).execute().data
+        if state!={"state":"COMMITTED_UNVERIFIED","current_parent_matches":True}:
+            raise RuntimeError("PERF_IAM_COMMIT_UNCONFIRMED")
+        _deferred.set(True)
+        return
     res=client.rpc("perf_record_publication_v103",{**args,"p_request":req,"p_report":report,"p_source":source,"p_detail":detail}).execute()
     if res.data is not True:
         raise RuntimeError("PERF_RECEIPT_UNCONFIRMED")
