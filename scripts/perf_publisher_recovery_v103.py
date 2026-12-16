@@ -50,3 +50,22 @@ def recover_explicitly(claim, token, restricted_client, *, approved, read_run=fe
     if res.data is not True:
         raise RuntimeError("PERF_RECOVERY_UNCONFIRMED")
     return True
+
+def fetch_attempt(token,run,attempt):
+    """Read the exact historical attempt, never a newer rerun."""
+    import requests
+    url=f"https://api.github.com/repos/uptonke/my-asset/actions/runs/{run}/attempts/{attempt}"
+    res=requests.get(url,headers={"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2026-03-10"},timeout=15,allow_redirects=False)
+    if res.status_code!=200:
+        raise RuntimeError("PERF_RECOVERY_ATTEMPT_UNCONFIRMED")
+    return res.json()
+
+def recover_v110(claim, token, restricted_client, *, approved, read_attempt=fetch_attempt, now=None):
+    """Explicit recovery with a pre-provisioned observer; no legacy fallback."""
+    if approved is not True:
+        raise RuntimeError("PERF_RECOVERY_NOT_APPROVED")
+    args=terminal_witness(claim,token,lambda t,r:read_attempt(t,r,claim["attempt"]),now=now)
+    res=restricted_client.rpc("perf_recover_publisher_v110",args).execute()
+    if res.data is not True:
+        raise RuntimeError("PERF_RECOVERY_UNCONFIRMED")
+    return True
