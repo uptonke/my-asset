@@ -276,10 +276,29 @@ a.deepEqual(terminalAxis(null,1),[]);
         summary = self.dom.select_one(".terminal-overview-page")
         hero = summary.select_one(".terminal-hero")
         nav = summary.select_one(".nav-change-overview")
-        self.assertEqual(hero.find_next_sibling(), nav)
+        # UI 1.1.0 deliberately prioritizes historical results before NAV change.
+        shortcuts = summary.select_one(".terminal-shortcuts")
+        history = summary.find(id="portfolio-overview")
+        self.assertIsNotNone(shortcuts)
+        self.assertIsNotNone(history)
+        self.assertEqual(nav.get("id"), "port-nav-change")
+        self.assertIs(hero.find_next_sibling(), shortcuts)
+        self.assertIs(shortcuts.find_next_sibling(), history)
+        self.assertIs(history.find_next_sibling(), nav)
+        for element in (hero, shortcuts, history, nav):
+            self.assertIs(element.parent, summary)
         self.assertIn(".terminal-overview-page>.terminal-hero {order:1}", self.css)
-        self.assertIn(".terminal-overview-page>.nav-change-overview {order:2}", self.css)
-        self.assertIn(".terminal-overview-page>.terminal-shortcuts {order:3}", self.css)
+        self.assertIn(".terminal-overview-page>.terminal-shortcuts {order:2}", self.css)
+        self.assertIn(".terminal-overview-page>.management-overview {order:3}", self.css)
+        self.assertIn(".terminal-overview-page>.nav-change-overview {order:4}", self.css)
+        for target in (history, nav):
+            self.assertEqual(target.get("tabindex"), "-1")
+            self.assertEqual(len(self.dom.find_all(id=target["id"])), 1)
+            button = next(
+                (b for b in summary.select(".terminal-page-heading button") if "getElementById('" + target["id"] + "')" in b.get("@click", "")), None)
+            self.assertIsNotNone(button)
+            self.assertIn(".focus({preventScroll:true})", button["@click"])
+            self.assertIn(".scrollIntoView({block:'start'})", button["@click"])
         self.assertIn(".nav-change-overview-grid>.ws-card {box-sizing:border-box", self.css)
         self.assertIn("navResidualMoney(navLiveWindow.components_twd?.unexplained_twd)", str(nav))
         self.assertEqual(len(nav.select(".nav-change-overview-grid article")), 2)
@@ -307,7 +326,7 @@ a.deepEqual(terminalAxis(null,1),[]);
         # Cache-busting version tracks the current dashboard release.
         links = self.dom.find_all("link", href=lambda h: bool(h and h.split("?", 1)[0] == "assets/css/96-terminal-redesign.css"))
         self.assertEqual(len(links), 1)
-        self.assertEqual(links[0]["href"], "assets/css/96-terminal-redesign.css?v=perf-report-control-v100-ci1")
+        self.assertEqual(links[0]["href"], "assets/css/96-terminal-redesign.css?v=ui-ia-v110")
         self.assertIn("stylesheet", links[0].get("rel", []))
         for token in (".terminal-sidebar", ".terminal-mobile-nav", ".terminal-hero",
                       "grid-template-columns:var(--workbench-sidebar) minmax(0,1fr)",
