@@ -397,3 +397,33 @@ require(db.run(f"SELECT resolution FROM public.perf_reconcile_resolutions_v112 W
 require(db.run("SELECT state FROM public.perf_report_control_v102;")=='IDLE','unconfirmed publication not marked completed')
 require(not claim_v110(request=req8,run=18),'retired tracked run cannot claim')
 print('PERF_V112_UNCONFIRMED_TERMINAL_PASS')
+
+# V113 installation freezes new admissions, but not the completion of existing exact claims.
+db.run((root/'sql/perf_deployment_iam_v113.sql').read_text())
+require(db.run("SELECT frozen FROM public.perf_deployment_state_v113;")=='t','default frozen')
+db.run(f"SELECT public.perf_publisher_transition_v103('claim',19,1,'{head}');",role='service_role',denied='P0001')
+db.run("UPDATE public.perf_reconcile_resolutions_v112 SET resolved_at=clock_timestamp()-interval '11 minutes';")
+req9='12345678-1234-1234-1234-123456789ac8'
+db.run(f"SELECT public.perf_report_transition_v102('reserve','{req9}');",role='service_role',denied='P0001')
+db.run("UPDATE public.perf_deployment_state_v113 SET frozen=false;",role='service_role',denied='42501')
+db.run("UPDATE public.perf_deployment_state_v113 SET frozen=false;") # disposable fixture only
+require(call('claim',19),'ordinary claim after reviewed thaw')
+rid19='12345678-1234-1234-1234-123456789ac9'
+m19={**m13,'report_id':rid19}
+p19={**p13,'generated_at':'synthetic-19','report_id':rid19,'financial_econometrics':m19,'perf_publication_v103':{'run_id':19,'attempt':1,'head_sha':head,'request_id':None}}
+require(db.run(f"SELECT public.stage_econometrics_chunk_v133(1,'{rid19}',0,'{raw}','{digest3}');",role='service_role')=='t','stage')
+require(db.run("SELECT public.seal_econometrics_report_v135(1,'"+json.dumps(m19)+"'::jsonb);",role='service_role')=='t','seal')
+require(db.run(f"SET ROLE perf_publication_writer_v111; SELECT public.perf_finalize_publication_v111(1,'[]'::jsonb,NULL,NULL,NULL,'{json.dumps(p19)}'::jsonb);")=='t','restricted writer')
+require(not call('release',19),'cannot release unverified commit')
+db.run("UPDATE public.perf_deployment_state_v113 SET frozen=true;")
+def verify113(role='perf_publication_verifier_v111',run=19,stamp="clock_timestamp()",denied=None):
+ return db.run(f"SET ROLE {role}; SELECT public.perf_verify_release_v113({run},1,'{head}',{stamp});",denied=denied)=='t'
+for role in ('anon','authenticated','service_role','perf_publication_writer_v111','perf_recovery_observer_v103','perf_reconcile_approver_v112'):
+ verify113(role=role,denied='42501')
+verify111(run=19,denied='42501')
+require(not verify113(stamp="clock_timestamp()-interval '1 day'"),'stale terminal witness')
+require(verify113(),'independent verify and release while frozen')
+require(not verify113(),'replay denied')
+require(state111(19)['state']=='VERIFIED','durable verified journal')
+require(db.run("SELECT owner_run IS NULL FROM public.perf_publisher_claim_v103;")=='t','released')
+print('PERF_V113_FROZEN_IAM_PASS')
