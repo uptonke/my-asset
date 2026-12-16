@@ -1642,6 +1642,9 @@ ${JSON.stringify(croCompact(candidates))}
         const loginError = ref('');
         const isAuthenticating = ref(false);
         const cloudHydrated = ref(false);
+        // Presentation only: a loaded row is not proof of a present ledger.
+        const overviewLedgerAvailable = ref(false);
+        const overviewValuationState = computed(() => !isAppReady.value ? 'loading' : !isLoggedIn.value || !cloudHydrated.value ? 'unavailable' : !overviewLedgerAvailable.value ? 'missing' : 'ready');
         const performanceAttribution = ref(null);
         const mcOptReportReadStatus=ref('尚未重新讀取私人報告');
         let mcOptReportReadEpoch=0,mcOptReportFlight=null;
@@ -2326,6 +2329,7 @@ ${JSON.stringify(croCompact(candidates))}
             invalidateMcOptReportRead();
             performanceAttribution.value = null;
             cloudHydrated.value = false;
+            overviewLedgerAvailable.value = false;
             cloudBaselineHadPortfolioData.value = false;
             isDbSyncing.value = true;
 
@@ -2344,6 +2348,7 @@ ${JSON.stringify(croCompact(candidates))}
                 if (!data) throw new Error('portfolio_db id=1 not found.');
 
                 {
+                    overviewLedgerAvailable.value = Array.isArray(data.ledger_data);
                     transactions.value = data.ledger_data || [];
                     realHistoryData.value = data.history_data || [];
                     stockMeta.value = data.stock_meta || {};
@@ -10242,7 +10247,7 @@ chartFire.update();
             exportAll, exportHoldingsCsv, exportPortfolioPdf, exportAiPortfolioJson, exportAuditGovernanceJson, importData, getTypeColor, getCategoryColorCode, formatNumber, formatQuantity, formatCurrency, formatPercent,
             lastUpdate, displayHistory, enrichedHistory, quantStartDate, dataFrequency,
             snapshotToHistory, snapshotDate, isDbSyncing, navCaptureBusy, navCaptureStatus, navCaptureRun, navCaptureStage, checkNavCapture,
-            isAppReady, showMCModal, mcOptimal, openMonteCarlo, aiInsights, isAiExpanded, quantDays,
+            isAppReady, cloudHydrated, overviewValuationState, showMCModal, mcOptimal, openMonteCarlo, aiInsights, isAiExpanded, quantDays,
             fireTargets, activeFireStageIndex, activeFireTarget, isLoggedIn, loginEmail, loginPassword, loginError,
             isAuthenticating, handleLogin, handleLogout, checkAuth, fireProgress,
             updateCharts, addFireTarget, macroRegime, enableBlackSwan, mcRisk, blViews, mcAvailableAssets, addBlView, enableInflation,

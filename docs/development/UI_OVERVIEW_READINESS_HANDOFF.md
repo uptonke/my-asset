@@ -1,0 +1,8 @@
+# Overview readiness and PERF control — candidate handoff
+
+Base: `8e81ec28f271394c94da21646199aedc8a06d68d`. Scope: first, bounded phase of the 2026-12-16 full-site UX audit, not a complete redesign. Canonical source and generated runtime receive identical content; the connector cannot execute the Python builder or browser locally. Require CI source parity, syntax, financial and synthetic browser gates. No CI pass, production deployment, or real report dispatch claimed. The active HANDOFF.json already has 50 workstreams (capacity 50); preserve all existing rows, record this checkpoint here and in the PR rather than deleting evidence.
+
+- Overview: loading, unavailable, missing ledger, ready; empty confirmed ledger is distinct from missing. Existing financial computations and valuation freshness assumptions remain unchanged. Cached unconfirmed amounts are not shown as current overview hero values.
+- PERF: expose existing cloudHydrated ref to template. Match status button to existing handler guard; distinguish disabled reasons, unqueried request and currently read report. Backend authorization, RPC, dispatch and financial code untouched. An enabled button is not proof of server deployment/permission. Do not invoke generation during testing.
+- Candidate tests: delayed read, empty ledger, missing ledger, read error and existing PERF button readiness at existing desktop/mobile sizes. RED and GREEN browser execution pending. Retain current base/candidate visual comparisons.
+- Remaining: broader per-source freshness and data integrity, all-site loading states, layout prioritization, responsive/accessibility audits and separately authorized production acceptance. Roll back by reverting this scoped commit, not by changing stored financial data.

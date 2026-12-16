@@ -18,6 +18,7 @@ const hasAgentTabs=fs.readFileSync(path.join(root,'index.html'),'utf8').includes
 if(!process.env.UI_ROOT)assert.ok(hasEcon,'Candidate must contain ECON workspace');
 const hasCloseout=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="audt-closeout"');
 const hasCompactAudit=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('audt-compact-kpis');
+const hasUiReadiness=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('data-portfolio-readiness');
 const hasNavPolish=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('class="nav-change-mobile"');
 const hasNavCloseout=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('UI v4.7.9.8</span>');
 const origin='http://localhost:4173';
@@ -209,7 +210,7 @@ const mock=`window.supabase={createClient(){const seed=${JSON.stringify(seed)};r
  window.__uiAgentReads=window.__uiAgentReads||{};window.__uiAgentReads[table]=(window.__uiAgentReads[table]||0)+1;
  return {select(){return this},eq(){return this},order(){return this},limit:async()=>({data:[],error:null}),insert(){window.__uiAgentWrites=(window.__uiAgentWrites||0)+1;throw Error('Unexpected research write')}};
  }return {
- select(){return this},eq(){return this},single:async()=>({data:{...seed,...(sessionStorage.getItem('ui-mock-stat-market')==='zero'?{macro_meta:{market_rf:0,market_rm:0,market_sm:0}}:{}),settings:{...seed.settings,...JSON.parse(localStorage.getItem('ui-mock-settings')||'{}')}},error:null}),
+ select(){return this},eq(){return this},single:async()=>{if(window.__uiHoldPortfolio){await new Promise(resolve=>window.__uiReleasePortfolio=resolve);window.__uiHoldPortfolio=false;}const mode=sessionStorage.getItem('ui-mock-portfolio-read');if(mode==='fail')return {data:null,error:{message:'Synthetic cloud read failure'}};return {data:{...seed,...(mode==='missing'?{ledger_data:null}:{}),...(sessionStorage.getItem('ui-mock-stat-market')==='zero'?{macro_meta:{market_rf:0,market_rm:0,market_sm:0}}:{}),settings:{...seed.settings,...JSON.parse(localStorage.getItem('ui-mock-settings')||'{}')}},error:null};},
  update(row){if(row.settings)localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {eq(){return this},select(){return this},single:async()=>({data:{id:1},error:null})}},
  upsert:async row=>{localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {error:null}}}},
  rpc:async name=>{if(name==='get_econ_dashboard_v1711'){window.__uiEconDashboardRequests=(window.__uiEconDashboardRequests||0)+1;const d=${JSON.stringify(researchEnvelope)};if(window.__uiEconDashboardTamper)d.summary_sha256='0'.repeat(64);return {data:d,error:null}}if(name==='get_econometrics_detail_v132')window.__uiEconRequests=(window.__uiEconRequests||0)+1;return {data:null,error:{message:'Synthetic RPC unavailable: '+name}}}
@@ -239,7 +240,15 @@ try{
    if(url.hostname==='cdnjs.cloudflare.com'&&url.pathname.endsWith('.css'))return route.fulfill({contentType:'text/css',body:''});
    return route.abort('blockedbyclient'); // never contact actual accounts or APIs
   });
+  if(hasUiReadiness)await page.addInitScript(()=>{if(!sessionStorage.getItem('ui-readiness-initialized')){sessionStorage.setItem('ui-readiness-initialized','1');window.__uiHoldPortfolio=true;}});
   await page.goto(origin);
+  if(hasUiReadiness){
+   await page.waitForFunction(()=>typeof window.__uiReleasePortfolio==='function');
+   const hero=page.locator('.terminal-hero[data-portfolio-readiness="loading"]');
+   await hero.waitFor({state:'attached'});
+   assert.deepEqual((await hero.locator('strong').allTextContents()).map(x=>x.trim()),['—','—','—','—'],'pending cloud read is not zero');
+   await page.evaluate(()=>window.__uiReleasePortfolio());
+  }
   if(fs.existsSync(path.join(root,'assets/js/agent-evidence-v190.mjs')) && fs.existsSync(path.join(root,'scripts/agent_evidence_worker_v190.mjs'))){
    const anchor='2026-01-10',now='2026-01-11T00:00:00Z';
    const p={as_of:anchor,generated_at:'2026-01-10T12:00:00Z',source_version:'RECORDED_AUTOMATED_RECONCILED',source_sha256:'a'.repeat(64)};
@@ -308,6 +317,11 @@ try{
   }
   await page.locator('#terminal-fx').waitFor({state:'visible'});
   await page.getByText('系統初始化中（Supabase 同步中）...',{exact:true}).waitFor({state:'hidden'});
+  if(hasUiReadiness){
+   const hero=page.locator('.terminal-hero[data-portfolio-readiness="ready"]');
+   await hero.waitFor({state:'visible'});
+   assert.match(await hero.locator('.terminal-hero-primary strong').innerText(),/^NT\$\s*0(?:\.0+)?$/,'loaded empty ledger is a genuine zero');
+  }
   const uiVersion=await page.locator('.terminal-ui-version').innerText();
   if(hasNavCloseout)assert.equal(uiVersion,'UI v4.7.9.8');
   else if(hasNavPolish)assert.equal(uiVersion,'UI v4.7.9');
@@ -355,7 +369,7 @@ try{
     }
    }
    if(code==='PERF'){
-    if(hasPerfControl){await page.getByRole('button',{name:'生成私人績效報告',exact:true}).waitFor({state:'visible'});assert.equal(await page.locator('#perf-report-control a').getAttribute('href'),'https://github.com/uptonke/my-asset/actions/workflows/update-private-performance-attribution.yml');}
+    if(hasPerfControl){await page.getByRole('button',{name:'生成私人績效報告',exact:true}).waitFor({state:'visible'});assert.equal(await page.locator('#perf-report-control a').getAttribute('href'),'https://github.com/uptonke/my-asset/actions/workflows/update-private-performance-attribution.yml');if(hasUiReadiness){await page.waitForFunction(()=>[...document.querySelectorAll('#perf-report-control button')].length===3&&[...document.querySelectorAll('#perf-report-control button')].every(b=>!b.disabled));assert.match(await page.locator('#perf-control-readiness').innerText(),/伺服器確認/);}}
     const period=page.locator('#perf-pnl-period');
     assert.equal(await period.inputValue(),'1W');
     assert.match(await page.locator('.perf-kpis').innerText(),/2\.50%/);
@@ -790,6 +804,25 @@ try{
    for(const k of ['rf','rm','sm'])assert.equal(await scenario(k).inputValue(),'');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'STAT scenario control overflow');
    console.log('STAT V093 real Vue controls / synthetic macro hydration passed: '+label);
+  }
+  if(hasUiReadiness){
+   for(const mode of ['missing','fail']){
+    await page.evaluate(m=>sessionStorage.setItem('ui-mock-portfolio-read',m),mode);
+    await page.reload();
+    await page.getByText('系統初始化中（Supabase 同步中）...',{exact:true}).waitFor({state:'hidden'});
+    await selectTab('summary','PORT');
+    const state=mode==='missing'?'missing':'unavailable';
+    const hero=page.locator('.terminal-hero[data-portfolio-readiness="'+state+'"]');
+    await hero.waitFor({state:'visible'});
+    assert.deepEqual((await hero.locator('strong').allTextContents()).map(x=>x.trim()),['—','—','—','—'],mode+' must not display a false zero');
+    if(mode==='fail'){
+     assert.match(await page.locator('#portfolio-overview .management-notice').first().innerText(),/無法判定私人報告/);
+     await selectTab('performance','PERF');
+     assert.deepEqual(await page.locator('#perf-report-control button').evaluateAll(bs=>bs.map(b=>b.disabled)),[true,true,true]);
+     assert.match(await page.locator('#perf-control-readiness').innerText(),/不可用/);
+    }
+   }
+   console.log('Overview readiness and report control synthetic states: '+label);
   }
   await context.close();
  }
