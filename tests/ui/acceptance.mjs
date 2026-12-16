@@ -326,7 +326,8 @@ try{
    assert.match(await hero.locator('.terminal-hero-primary strong').innerText(),/^NT\$\s*0(?:\.0+)?$/,'loaded empty ledger is a genuine zero');
   }
   const uiVersion=await page.locator('.terminal-ui-version').innerText();
-  if(hasNavCloseout)assert.equal(uiVersion,'UI v4.7.9.8');
+  if(hasVisual130)assert.equal(uiVersion,'UI 1.3.0');
+  else if(hasNavCloseout)assert.equal(uiVersion,'UI v4.7.9.8');
   else if(hasNavPolish)assert.equal(uiVersion,'UI v4.7.9');
   else assert.match(uiVersion,/^UI v4\.6\./);
   const nav=[['summary','#portfolio-overview','PORT'],['performance','#research-performance','PERF'],['risk-attribution','#research-risk','RISK'],['allocation-policy','#research-allocation','ALOC'],['decision-attribution','#research-decision','ATTR'],['governance','#research-quality','AUDT']];
