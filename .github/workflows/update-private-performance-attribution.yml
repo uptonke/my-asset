@@ -93,6 +93,8 @@ jobs:
       - name: Publish private report only
         env:
           PERF_CONTROL_REQUEST: ${{ inputs.perf_control_request || '' }}
+          # Candidate only; no production activation or migration authorized.
+          PERF_PUBLISHER_COORDINATION_V103: 'false'
           # Explicit wrapper calls rebuild their own lane. Existing automated callers
           # retain the original refresh-if-stale behavior and prospective switches.
           OPS_MODE: ${{ inputs.mode || (github.event_name == 'workflow_dispatch' && github.workflow == 'Update Private Performance Attribution' && 'BASE') || 'LEGACY' }}
