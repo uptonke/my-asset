@@ -70,10 +70,12 @@ async function benchmark() {
     [1520, 'High'],
     [1440, 'Medium'],
     [1440, 'Low'],
+    [1440, 'Auto'],
   ]) {
     await page.setViewportSize({ width: 2560, height });
     await page.selectOption('#quality', quality);
     await rendered(page, (await count(page)) + 3);
+    if (quality === 'Auto') await delay(13000);
     const result = await page.evaluate(async () => {
       const times = [];
       const step = (now) =>
@@ -126,9 +128,25 @@ async function walkThrough() {
       if (png.data[(y * png.width + x) * 4] < 80) dark++;
     }
   assert.ok(dark > 6000, 'office should be visible');
+  await page.evaluate(() => {
+    window.pinWrites = 0;
+    const observer = new MutationObserver((entries) => {
+      window.pinWrites += entries.length;
+    });
+    for (const pin of document.querySelectorAll('.pin')) observer.observe(pin, { attributes: true });
+    window.pinObserver = observer;
+  });
   const before = await canvas.screenshot();
   await rendered(page, (await count(page)) + 2);
   assert.ok(!before.equals(await canvas.screenshot()), 'moving office should change between frames');
+  assert.equal(
+    await page.evaluate(() => {
+      window.pinObserver.disconnect();
+      return window.pinWrites;
+    }),
+    0,
+    'still camera never rewrites pins'
+  );
   await page.click('#pause');
   await stable(page);
   console.log('Running scene, animation and render-on-demand pause passed');
@@ -156,12 +174,18 @@ async function walkThrough() {
   await page.focus('#agents');
   await page.keyboard.press('Enter');
   assert.equal(await page.locator('#detail .row').count(), 17);
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab'); // close
+  await page.keyboard.press('Tab'); // search
+  assert.equal(await page.locator('input[type=search]:focus').count(), 1);
+  await page.keyboard.type('Kai');
+  assert.equal(await page.locator('#detail .row').count(), 1);
+  await page.keyboard.press('Tab'); // state filter
+  await page.keyboard.press('Tab'); // first result
   await page.keyboard.press('Enter');
   assert.equal(await page.innerText('#heading'), '成員資料');
   await page.click('#back');
   assert.equal(await page.innerText('#heading'), '總部成員');
+  assert.equal(await page.inputValue('input[type=search]'), 'Kai');
   await page.click('#activity');
   assert.equal(await page.locator('#detail .row').count(), 40);
   await page.click('#close');
@@ -180,6 +204,7 @@ async function walkThrough() {
   console.log('Agent picking, progress, roster, department shortcuts, timeline and keyboard passed');
   await decisions(page, '3d');
   await page.click('#settings');
+  assert.equal((await readStats(page))['畫面更新率'], '已暫停');
   for (const [quality, width] of [
     ['Medium', 1152],
     ['High', 1440],
@@ -267,7 +292,7 @@ async function walkThrough() {
   await stable(page);
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
   await page.waitForSelector('canvas[data-renderer=webgl]');
-  assert.equal(await page.locator('.pin').count(), 8);
+  assert.equal(await page.locator('.pin').count(), 10);
   console.log('Injected visibility, WebGL loss/restore and page-cache lifecycle passed', freed);
   await page.close();
 }
@@ -343,6 +368,149 @@ async function decisions(page, mode) {
   console.log('Traditional Chinese approval queue, return, approval, blocker, assignment and timeline passed', mode);
 }
 
+async function portraitControls() {
+  const { page } = await open({ width: 540, height: 1096 }, { reducedMotion: 'reduce', hasTouch: true });
+  await page.goto(url);
+  await page.waitForSelector('#directory');
+  const rooms = await page.locator('#directory .room').all();
+  assert.equal(rooms.length, 10);
+  await screenshot(page, 'directory');
+  for (const room of rooms) {
+    const title = await room.evaluate((b) => b.innerText.split('編制')[0].trim());
+    const { width, height } = await room.boundingBox();
+    assert.ok(width > 450 && height >= 44);
+    await room.tap({ position: { x: width - 12, y: height / 2 } });
+    assert.equal(await page.innerText('#heading'), title);
+    assert.match(await page.innerText('.summary'), /編制 . 人 · 已完成 . · 待核准 . · 受阻 ./);
+    await page.click('#close');
+  }
+  assert.ok(
+    await page.evaluate(() => {
+      const rect = (id) => document.getElementById(id).getBoundingClientRect();
+      return (
+        document.getElementById('directory').scrollTop > 0 &&
+        rect('directory').top > rect('floor').bottom &&
+        rect('directory').bottom < rect('simulation').top
+      );
+    })
+  );
+  await page.click('#pending');
+  assert.ok(await page.isVisible('#detail [data-id="11"]'));
+  assert.match(await page.innerText('.guide'), /核准或退回/);
+  await page.click('#agents');
+  await page.selectOption('.filters select', 'Blocked');
+  assert.ok(await page.isVisible('#detail [data-id="11"]'));
+  assert.equal(await page.locator('#detail .state:not([data-state="Blocked"])').count(), 0);
+  await page.fill('.filters input', '訪客');
+  assert.equal(await page.locator('#detail .row').count(), 1);
+  await screenshot(page, 'filter');
+  await page.click('#activity');
+  await page.fill('.filters input', 'Liv Smith');
+  await page.selectOption('.filters select', 'Blocked');
+  assert.match(await page.innerText('.timeline'), /Liv Smith · 受阻/);
+  await page.fill('.filters input', 'no such member');
+  assert.match(await page.innerText('#detail'), /找不到/);
+  await page.click('#settings');
+  assert.ok(await page.isDisabled('#quality'));
+  assert.match(await page.innerText('#modeHint'), /切換至 3D/);
+  assert.ok((await page.locator('#panel').boundingBox()).height < 650);
+  await page.click('#retry');
+  await rendered(page);
+  await page.mouse.move(2, 2);
+  await screenshot(page, 'portrait');
+  const checkPins = async () => {
+    const pins = await page
+      .locator('.pin:visible')
+      .evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().toJSON()));
+    assert.equal(pins.length, 10);
+    const { width } = page.viewportSize();
+    const bottom = (await page.locator('#camera').boundingBox()).y;
+    for (const p of pins) {
+      assert.ok(p.left >= 0 && p.right <= width && p.bottom < bottom);
+      assert.ok(
+        !pins.some((q) => q !== p && q.left < p.right && q.right > p.left && q.top < p.bottom && q.bottom > p.top)
+      );
+    }
+  };
+  await checkPins();
+  await page.tap('.pin[data-id=risk]');
+  assert.equal(await page.innerText('#heading'), '風險管理部');
+  await page.click('#close');
+  await page.click('#plus');
+  await page.keyboard.press('r');
+  assert.equal(await page.innerText('#zoom'), '100%');
+  await page.click('#agents');
+  await page.focus('.filters input');
+  await page.keyboard.type('r+e');
+  assert.equal(await page.inputValue('.filters input'), 'r+e');
+  assert.equal(await page.innerText('#zoom'), '100%');
+  await page.click('#close');
+  await page.focus('canvas');
+  await page.keyboard.press('Space');
+  assert.equal(await page.getByLabel('暫停模擬').count(), 1);
+  await page.keyboard.press('Space');
+  const client = await page.context().newCDPSession(page);
+  const touch = (type, xs) =>
+    client.send('Input.dispatchTouchEvent', { type, touchPoints: xs.map((x, id) => ({ x, y: 580, id })) });
+  await touch('touchStart', [215, 325]);
+  await touch('touchMove', [170, 370]);
+  await touch('touchEnd', []);
+  assert.ok(parseInt(await page.innerText('#zoom')) > 140);
+  assert.equal(await page.isVisible('#panel'), false);
+  await page.click('#reset');
+  await page.click('#speed [value="2"]');
+  await page.click('#settings');
+  await page.selectOption('#quality', 'Low');
+  await page.selectOption('#resolution', '.85');
+  await page.uncheck('#showLabels');
+  await page.uncheck('#reduced');
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('hq.display.v1').includes('r+e')), false);
+  await page.reload();
+  await rendered(page);
+  assert.equal(await page.innerText('#speed [aria-pressed=true]'), '2×');
+  assert.equal(await page.inputValue('#quality'), 'Low');
+  assert.equal(await page.inputValue('#resolution'), '.85');
+  assert.equal(await page.isChecked('#reduced'), false);
+  assert.equal(await page.isVisible('#labels'), false);
+  await page.click('#tags');
+  for (const width of [320, 390]) {
+    const current = await count(page);
+    await page.setViewportSize({ width, height: width === 320 ? 700 : 844 });
+    await page.waitForFunction((w) => document.querySelector('canvas').width === Math.floor(w * 0.6 * 0.85), width);
+    await rendered(page, current);
+    await checkPins();
+  }
+  await page.click('#viewMode');
+  await page.waitForSelector('#directory');
+  await page.reload();
+  await page.waitForSelector('#directory');
+  assert.equal(await page.locator('canvas').getAttribute('data-renderer'), 'status');
+  for (const width of [320, 375, 390, 421, 540, 1081, 1121, 1152, 1200, 1201, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.ok(
+      await page.evaluate(() => {
+        const rect = (s) => document.querySelector(s).getBoundingClientRect();
+        const nav = rect('nav'),
+          tools = rect('.options');
+        return (
+          tools.right <= innerWidth &&
+          nav.left >= 0 &&
+          (tools.bottom <= nav.top || tools.left >= nav.right) &&
+          rect('.brand').right <= tools.left
+        );
+      }),
+      'header controls overlap at ' + width
+    );
+  }
+  await page.evaluate(() => sessionStorage.setItem('hq.display.v1', '{'));
+  await page.setViewportSize({ width: 540, height: 1096 });
+  await page.reload();
+  await page.waitForSelector('#directory');
+  assert.equal(await page.innerText('#speed [aria-pressed=true]'), '1×');
+  await page.close();
+  console.log('Portrait labels, department targets, search, filters, preferences, shortcuts and pinch passed');
+}
+
 async function storageFallback() {
   const { page } = await open({ width: 375, height: 800 }, { reducedMotion: 'reduce' });
   await page.addInitScript(() => {
@@ -408,6 +576,7 @@ try {
   console.log('Chromium', browser.version());
   if (process.argv.includes('--benchmark')) await benchmark();
   else {
+    await portraitControls();
     await storageFallback();
     await status();
     await walkThrough();

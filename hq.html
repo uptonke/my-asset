@@ -7,7 +7,7 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
     />
-    <title>AOS 研究總部 · 模擬辦公室 v0.2.0</title>
+    <title>AOS 研究總部 · 模擬辦公室 v0.2.1</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="assets/hq/hq.css" />
     <script type="module" src="assets/hq/main.mjs"></script>
@@ -22,7 +22,7 @@
           <path d="M10 6 27 15v7" stroke="white" stroke-width="2.2" />
         </svg>
         <h1>AOS 研究總部</h1>
-        <span class="version">v0.2.0</span>
+        <span class="version">v0.2.1</span>
       </div>
       <nav aria-label="總部導覽">
         <button id="office" data-icon="cube" aria-pressed="true">辦公室</button>
@@ -32,7 +32,9 @@
       </nav>
       <div class="options">
         <span class="badge" title="所有成員、任務與決定均為模擬，未連接 AI 或金融服務。">模擬中</span>
-        <a class="terminal" data-icon="chart" href="./index.html" title="返回 Portfolio Terminal">投資終端機</a>
+        <a class="terminal" data-icon="chart" href="./index.html" title="返回獨立的投資終端機，需登入"
+          >投資終端機<small>需登入</small></a
+        >
         <button id="settings" data-icon="gear" aria-label="設定" title="設定與效能診斷"></button>
         <button id="full" data-icon="expand" aria-label="全螢幕" title="全螢幕"></button>
       </div>
@@ -41,7 +43,7 @@
       <canvas
         id="office3d"
         tabindex="0"
-        aria-label="3D 辦公室。方向鍵平移，Q 和 E 旋轉，加減鍵縮放，R 重設視角。可用鍵盤從成員或樓層選取對象。"
+        aria-label="3D 辦公室。方向鍵平移，Q 和 E 旋轉，加減鍵縮放，R 重設視角，空白鍵暫停或繼續。可用鍵盤從成員或樓層選取對象。"
       ></canvas>
       <div id="labels"></div>
       <div id="tooltip" hidden></div>
@@ -50,6 +52,7 @@
       <button class="float" id="floor" data-icon="layers" aria-expanded="false">
         第 1 層 <span data-icon="down"></span>
       </button>
+      <button class="float" id="viewMode" hidden>切換至 3D</button>
       <div id="rooms" class="float" hidden></div>
       <button class="float" id="tags" data-icon="tag" aria-pressed="true">部門標籤</button>
       <div class="float cluster" id="simulation">
@@ -87,9 +90,11 @@
         </div>
         <div id="detail"></div>
         <div id="preferences" hidden>
-          <h3>畫面設定</h3>
+          <button id="retry" hidden data-icon="cube">開啟 3D 檢視</button>
+          <p id="modeHint">切換至 3D 後可調整畫質、解析度與部門標籤。</p>
           <label
             >畫質<select id="quality">
+              <option value="Auto">自動調整</option>
               <option value="High">高</option>
               <option value="Medium">中</option>
               <option value="Low">低</option>
@@ -105,12 +110,13 @@
           >
           <label>減少動態效果<input type="checkbox" id="reduced" /></label>
           <label>顯示部門標籤<input type="checkbox" id="showLabels" checked /></label>
-          <h3>效能診斷</h3>
-          <dl id="stats"></dl>
-          <p id="instructions">選取辦公室畫面後，按 Q 或 E 旋轉，方向鍵平移，＋ 或 − 縮放，R 重設視角。</p>
-          <button id="retry" hidden data-icon="cube">開啟 3D 檢視</button>
-          <p>成員、任務與核准紀錄均為模擬，未連接真實帳戶或外部服務。</p>
-          <p id="retention">模擬進度僅保留在本分頁，關閉分頁後清除。</p>
+          <details id="diagnostics">
+            <summary>效能診斷</summary>
+            <dl id="stats"></dl>
+          </details>
+          <p id="instructions">雙指或＋／− 縮放，Q／E 旋轉，R 重設。選取畫布後可用方向鍵平移、空白鍵暫停或繼續。</p>
+          <p>僅供練習審核與指派任務，與投資終端機分開運作，未連接真實帳戶。</p>
+          <p id="retention">偏好與模擬進度僅保留在本分頁。</p>
         </div>
       </aside>
     </main>
