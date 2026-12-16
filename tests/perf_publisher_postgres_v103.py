@@ -427,3 +427,39 @@ require(not verify113(),'replay denied')
 require(state111(19)['state']=='VERIFIED','durable verified journal')
 require(db.run("SELECT owner_run IS NULL FROM public.perf_publisher_claim_v103;")=='t','released')
 print('PERF_V113_FROZEN_IAM_PASS')
+
+# Rehearse fresh installation atomically, independent of incremental fixture order.
+# Existing roles are cluster-wide disposable fixture roles. No production access.
+db.run("CREATE DATABASE perf_v113_rollout_disposable;")
+db.cmd[-1]='perf_v113_rollout_disposable'
+require(db.run('SELECT current_database();')=='perf_v113_rollout_disposable','wrong rollout database')
+db.run("CREATE TABLE public.portfolio_db(id bigint PRIMARY KEY, ledger_data jsonb,history_data jsonb,attribution_benchmark_policy jsonb,performance_attribution jsonb); GRANT SELECT,UPDATE ON public.portfolio_db TO service_role; INSERT INTO public.portfolio_db VALUES(1,'[]',NULL,NULL,'{\"generated_at\":\"legacy\"}'); CREATE SCHEMA attribution_detail_private; GRANT USAGE ON SCHEMA attribution_detail_private TO service_role,authenticated; CREATE TABLE attribution_detail_private.econometrics_latest(row_id bigint,report_id uuid,detail jsonb);")
+for name in ('attribution_report_chunked_v133.sql','attribution_report_sealed_v135.sql'):
+ db.run((root/'sql'/name).read_text())
+import sys
+sys.path.insert(0,str(root/'scripts'))
+from perf_deployment_plan_v113 import reviewed_stack
+plan=reviewed_stack(root)
+require(len(plan['manifest'])==13,'exact stack inventory')
+baseline_sql="""SELECT jsonb_build_object(
+ 'perf_relations',(SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relname LIKE 'perf_%'),
+ 'perf_functions',(SELECT count(*) FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname LIKE 'perf_%'),
+ 'legacy_finalize',has_function_privilege('service_role','public.finalize_econometrics_report_v135(bigint,jsonb,jsonb,jsonb,text,jsonb)','EXECUTE'),
+ 'raw_chunks',has_table_privilege('service_role','attribution_detail_private.econometrics_chunks','INSERT'),
+ 'parent',(SELECT encode(sha256(convert_to(performance_attribution::text,'UTF8')),'hex') FROM public.portfolio_db WHERE id=1));"""
+before=db.run(baseline_sql)
+db.run("BEGIN;\n"+plan['body']+"\nSELECT 1/0;\nCOMMIT;",denied='22012')
+require(db.run(baseline_sql)==before,'late migration fault rolls back schema, ACL and parent')
+db.run("BEGIN;\n"+plan['body']+"\nROLLBACK;")
+require(db.run(baseline_sql)==before,'explicit rollback restores prior state')
+# Real legacy sealed finalize remains functional after rollback.
+require(db.run(f"SELECT public.stage_econometrics_chunk_v133(1,'{rid19}',0,'{raw}','{digest3}');",role='service_role')=='t','legacy stage after rollback')
+require(db.run("SELECT public.seal_econometrics_report_v135(1,'"+json.dumps(m19)+"'::jsonb);",role='service_role')=='t','legacy seal after rollback')
+require(db.run("SELECT public.finalize_econometrics_report_v135(1,'[]',NULL,NULL,'legacy','"+json.dumps(p19)+"'::jsonb);",role='service_role')=='t','legacy finalize after rollback')
+parent_before=db.run("SELECT encode(sha256(convert_to(performance_attribution::text,'UTF8')),'hex') FROM public.portfolio_db WHERE id=1;")
+db.run("BEGIN;\n"+plan['body']+"\nCOMMIT;")
+require(db.run("SELECT frozen FROM public.perf_deployment_state_v113;")=='t','atomic install defaults frozen')
+require(db.run("SELECT encode(sha256(convert_to(performance_attribution::text,'UTF8')),'hex') FROM public.portfolio_db WHERE id=1;")==parent_before,'migration preserves existing parent')
+db.run(f"SELECT public.perf_publisher_transition_v103('claim',20,1,'{head}');",role='service_role',denied='P0001')
+db.run("SELECT public.finalize_econometrics_report_v135(1,NULL,NULL,NULL,NULL,'{}');",role='service_role',denied='42501')
+print('PERF_V113_ATOMIC_INSTALL_ROLLBACK_PASS')

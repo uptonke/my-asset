@@ -78,3 +78,18 @@ class IAMTests(unittest.TestCase):
         run["conclusion"]="success"
         self.assertTrue(verify_terminal_v113(env,claim,"synthetic-read",approved=True,read_attempt=read,now=now,connect=conn))
         self.assertIn("perf_verify_release_v113",cur.execute.call_args.args[0])
+
+    def test_all_reusable_callers_have_explicit_writer_only_mapping(self):
+        from perf_publisher_recovery_v103 import WORKFLOW_PATHS
+        root=Path(__file__).resolve().parents[1]
+        canonical=".github/workflows/update-private-performance-attribution.yml"
+        for rel in WORKFLOW_PATHS-{canonical}:
+            block=(root/rel).read_text().split("uses: ./.github/workflows/update-private-performance-attribution.yml",1)[1]
+            self.assertIn("PERF_WRITER_DSN_V113: ${{ secrets.PERF_WRITER_DSN_V113 }}",block)
+            self.assertIn("PERF_DB_CA_PEM_V113: ${{ secrets.PERF_DB_CA_PEM_V113 }}",block)
+            self.assertNotIn("secrets: inherit",block)
+            self.assertNotIn("PERF_VERIFIER_DSN_V113",block)
+        source=(root/canonical).read_text()
+        self.assertIn("github.ref == 'refs/heads/main' && vars.PERF_PUBLICATION_IAM_V113 == 'true' && vars.PERF_PUBLISHER_STRICT_V110 == 'true' && secrets.PERF_WRITER_DSN_V113",source)
+        self.assertNotIn("PERF_VERIFIER_DSN_V113",source)
+        self.assertNotIn("perf_verify_release_v113",source)
