@@ -1054,7 +1054,7 @@ def main():
         reason = refresh_reason(row)
         if reason is None:
             print("PERFORMANCE_ATTRIBUTION_SKIPPED current report is fresh")
-            return
+            return "FRESH_SKIP"
         print("PERFORMANCE_ATTRIBUTION_REFRESH", reason)
     from econometrics_runtime import CURRENT,timed,commit_reuse,abandon_current_reuse
     runtime=CURRENT.get()
@@ -1083,7 +1083,7 @@ def main():
             print("OPS_DIAGNOSTICS_ECON_BLOCKED_NO_PUBLICATION",flush=True)
             raise RuntimeError("OPS_DIAGNOSTICS_ECON_BLOCKED")
         print("OPS_DIAGNOSTICS_COMPLETE_NO_PUBLICATION",flush=True)
-        return
+        return "DIAGNOSTICS_ONLY"
     updated=set()
     verified_retained=set()
     # Archive is optional; installation of the private service-only RPC
@@ -1306,7 +1306,7 @@ if __name__=="__main__":
     try:
         from econometrics_runtime import session_from_env
         from perf_control_base_v103 import guard_controller
-        from perf_publisher_coordination_v103 import publisher_claim
+        from perf_publisher_coordination_v103 import publisher_claim, mark_clean_exit
         guard_controller(os.environ)
         def connect_for_claim():
             if not os.getenv("SUPABASE_SECRET_KEY") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
@@ -1316,7 +1316,8 @@ if __name__=="__main__":
         def checked_head():
             return subprocess.check_output(["git","rev-parse","HEAD"],cwd=Path(__file__).resolve().parent.parent,text=True,timeout=5).strip()
         with publisher_claim(os.environ,connect_for_claim,checked_head):
-            run_with_cas_rebuild(main,session_from_env,os.getenv("OPS_MODE","LEGACY"))
+            result=run_with_cas_rebuild(main,session_from_env,os.getenv("OPS_MODE","LEGACY"))
+            mark_clean_exit(os.environ,result)
     except Exception:
         print("PERFORMANCE_ATTRIBUTION_BLOCKED: source, validation or database error; check migrations and credentials")
         raise SystemExit(1)
