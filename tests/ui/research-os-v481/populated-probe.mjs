@@ -88,9 +88,19 @@ export async function collectPopulatedEvidence({context,out,root,seed,mock}){
   assert.equal(numeric(cells[8]),310000);
   assert.equal(numeric(cells[9]),-10000);
   assert.ok(Math.abs(numeric(cells[11])+3.13)<=0.011,'signed return, two-decimal display');
-  assert.ok(Math.abs(numeric(cells[13])-42.47)<=0.011,'stock-only denominator, not NAV weight');
-  evidence.holding={ticker:'SYN-H02',columns:await p.locator('#holdingsHeaderScroll th').allTextContents(),cells,weight_basis:'stock market value 730000, not portfolio NAV',source_note:'Prototype fixture uses a different holding value/weight context and synthetic source detail; not matched financial evidence.'};
-  assert.equal(evidence.holding.columns.length,23);
+  // The incumbent formatPercent displays one decimal, unlike the return cell.
+  // Independently calculated: 310000/730000=42.46575...%, 420000/730000=57.53424...%.
+  // Exact rendered strings reject both a NAV denominator (31.0%, 42.0%) and precision drift.
+  const columns=await p.locator('#holdingsHeaderScroll th').allTextContents();
+  assert.equal(columns.length,23);
+  assert.equal(columns[13].trim(),'現有權重%');
+  assert.equal(cells[13].trim(),'42.5%','SYN-H02 stock-only denominator, one-decimal display');
+  const otherRow=body.locator('tbody tr').filter({has:p.locator('td').filter({hasText:/^\s*SYN-H01\s*$/})});
+  const otherCells=await otherRow.locator('td').allTextContents();
+  assert.equal(otherCells.length,23);
+  assert.equal(numeric(otherCells[8]),420000);
+  assert.equal(otherCells[13].trim(),'57.5%','SYN-H01 stock-only denominator, one-decimal display');
+  evidence.holding={ticker:'SYN-H02',columns,cells,weight_basis:'stock market value 730000, not portfolio NAV',weight_display_decimals:1,other_weight_witness:{ticker:'SYN-H01',market_value_twd:numeric(otherCells[8]),displayed_weight:otherCells[13].trim()},source_note:'Prototype fixture uses a different holding value/weight context and synthetic source detail; not matched financial evidence.'};
   const startCalls=await readCalls(),startRequests=requests.length,startScroll=await scroll();
   await body.focus();await body.press('ArrowRight');
   await body.evaluate(e=>{e.scrollLeft=1200;});
