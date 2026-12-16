@@ -85,4 +85,7 @@ f.env.PERF_CONTROL_GITHUB_DISPATCH_TOKEN='read-fixture';assert.equal((await call
 f.env.PERF_CONTROL_GITHUB_DISPATCH_TOKEN='dispatch-fixture';f.dispatch='ok';f.run.triggering_actor.id=10;
 assert.equal((await call(h,'start')).status,502);assert.equal(f.posts,1);assert.equal(f.state().state,'RESERVED');
 f.run.triggering_actor.id=9;assert.equal((await (await call(h,'reconcile',{run_id:123})).json()).state,'QUEUED');assert.equal(f.posts,1);
+f.run.status='completed';f.run.conclusion='success';f.run.updated_at=iso(t+1000);f.clock(t+1000);
+assert.equal((await call(h,'status')).status,502);
+assert.equal(f.state().state,'TRACKED');assert.equal(f.posts,1);
 console.log('PERF_V103_GATEWAY_TRANSPORT_INTEGRATION_PASS');
