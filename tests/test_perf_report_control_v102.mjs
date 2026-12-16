@@ -12,12 +12,15 @@ function fixture(version=102){
   f.calls++;
   if(version===103&&url.startsWith('https://api.github.com/'))assert.equal(opt.headers.Authorization,'Bearer '+(url.endsWith('/dispatches')?'dispatch-fixture':'read-fixture'));
   if(url.endsWith('/auth/v1/user'))return response(f.auth);
-  if(url.endsWith('/perf_verify_publication_v103')){
-   assert.deepEqual(JSON.parse(opt.body),{p_request:rid,p_run:123,p_attempt:run.run_attempt,p_head:head});
-   return response(f.publicationVerified===true);
-  }
-  if(url.endsWith('/perf_report_transition_v102')){
+  if(url.endsWith('/perf_verify_publication_v103'))throw Error('separate proof RPC prohibited');
+  const complete=url.endsWith('/perf_complete_publication_v103');
+  if(complete||url.endsWith('/perf_report_transition_v102')){
    const p=JSON.parse(opt.body);let admitted=false;
+   if(complete){
+    assert.deepEqual(p,{p_request:rid,p_run:123,p_attempt:run.run_attempt,p_head:head,p_observed:run.updated_at});
+    if(f.publicationVerified!==true)return response({},409);
+    p.p_action='observe';p.p_outcome='success';
+   }else if(version===103&&p.p_outcome==='success')throw Error('non-atomic success forbidden');
    if(p.p_action==='reserve'&&s.state==='IDLE'){s={state:'RESERVED',request_id:p.p_request,reserved_at:iso(clock)};admitted=true;}
    if(p.p_action==='observe'){
     if(f.failObserve)return response({},503);
