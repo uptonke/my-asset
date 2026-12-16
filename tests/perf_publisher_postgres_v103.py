@@ -244,3 +244,24 @@ direct(bound)
 require(not noop(run=10),'active parent bound to run cannot claim no publication')
 require(recover(run=10),'only separate terminal recovery can clear ambiguous run')
 print('PERF_V110_NOOP_RELEASE_PASS')
+
+# Terminal recovery updates a tracked request and its lock atomically.
+db.run((root/'sql/perf_publisher_recovery_v110.sql').read_text())
+req5='12345678-1234-1234-1234-123456789ac2'
+db.run("UPDATE public.perf_report_control_v102 SET finished_at=clock_timestamp()-interval '11 minutes';")
+db.run(f"SELECT public.perf_report_transition_v102('reserve','{req5}');",role='service_role')
+require(claim_v110(request=req5,run=11),'new tracked controller')
+def recover_v110(run=11,attempt=1,sha=head,status='failure',stamp='clock_timestamp()',role='perf_recovery_observer_v103',denied=None):
+ return db.run(f"SET ROLE {role}; SELECT public.perf_recover_publisher_v110({run},{attempt},'{sha}','{status}',{stamp});",denied=denied)=='t'
+for role in ('anon','authenticated','service_role'):recover_v110(role=role,denied='42501')
+recover(run=11,denied='42501')
+require(not recover_v110(status='success'),'success without exact receipt remains blocked')
+require(not recover_v110(attempt=2),'wrong terminal attempt')
+require(not recover_v110(stamp="clock_timestamp()-interval '1 day'"),'stale evidence')
+require(db.run("SELECT state FROM public.perf_report_control_v102;")=='TRACKED','unverified evidence preserves request')
+require(recover_v110(),'exact failed terminal recovery')
+require(db.run("SELECT state||':'||outcome FROM public.perf_report_control_v102;")=='COMPLETED:failure','terminal state synchronized')
+require(not recover_v110(),'replay denied')
+require(call('claim',12),'subsequent ordinary publisher admitted')
+require(recover_v110(run=12),'ordinary recovery remains supported')
+print('PERF_V110_ATOMIC_RECOVERY_PASS')
