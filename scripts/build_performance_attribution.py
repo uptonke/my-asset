@@ -1089,12 +1089,14 @@ def main():
     # Archive is optional; installation of the private service-only RPC
     # explicitly activates it. Failure never blocks the existing report.
     econ=report.get("financial_econometrics",{})
+    # A correlated BASE may publish the report, not append optional research vintages.
+    allow_archive_write=not bool(os.environ.get("PERF_CONTROL_REQUEST",""))
     if not reuse and econ.get("status")=="RESEARCH_ONLY":
         from econometrics_vintage_archive import archive_status
         from econometrics_pit_audit import read_audit
         from econometrics_report import validate_report
         with publish_stage("ARCHIVE_VINTAGE"):
-            econ["vintage_archive"]=archive_status(econ,client)
+            econ["vintage_archive"]=archive_status(econ,client,allow_write=allow_archive_write)
             econ["phases"]["1.0.3"]=econ["vintage_archive"]["status"]
             econ["summary_markdown"]+="\n\n- Private vintage archive: "+econ["vintage_archive"]["status"]
         with publish_stage("PIT_EVIDENCE_AUDIT"):
@@ -1102,7 +1104,7 @@ def main():
             econ["summary_markdown"]+="\n- Historical PIT evidence audit: "+econ["pit_evidence_audit"]["audit_status"]+" (certification remains blocked)"
         from econometrics_prospective import capture_status
         with publish_stage("PROSPECTIVE_ARCHIVE"):
-            econ["prospective"]=capture_status(econ,client)
+            econ["prospective"]=capture_status(econ,client,allow_write=allow_archive_write)
             econ["phases"]["1.5.20"]=econ["prospective"]["status"]
             econ["summary_markdown"]+="\n- Prospective archive: "+econ["prospective"]["status"]
         from econometrics_prospective_economic import collect as collect_prospective_economic
