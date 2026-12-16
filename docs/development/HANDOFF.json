@@ -1187,6 +1187,13 @@
       "scope": "Documentation-only release finalization; immutable audited target and bounded research-only release gate.",
       "evidence": [],
       "next": "Require actual finalization PR CI and merge, explicit owner tag approval for 7f229f5, verify absent tag, publish and read back stat-v1.0.0."
+    },
+    {
+      "id": "PERF-CONTROL-100",
+      "status": "PENDING",
+      "scope": "Owner-only fixed BASE report dispatch candidate, persistent admission, status/readback UI and scoped MKT/FIRE/NAV layout fixes.",
+      "evidence": [],
+      "next": "Require synthetic UI, Node and PG16/17 CI, independent security review and separate deployment/secret approval. No production dispatch or financial formula changes."
     }
   ],
   "known_issues": [

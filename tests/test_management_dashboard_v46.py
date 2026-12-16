@@ -307,7 +307,7 @@ a.deepEqual(terminalAxis(null,1),[]);
         # Cache-busting version tracks the current dashboard release.
         links = self.dom.find_all("link", href=lambda h: bool(h and h.split("?", 1)[0] == "assets/css/96-terminal-redesign.css"))
         self.assertEqual(len(links), 1)
-        self.assertEqual(links[0]["href"], "assets/css/96-terminal-redesign.css?v=readable-dashboard-2-nav4798")
+        self.assertEqual(links[0]["href"], "assets/css/96-terminal-redesign.css?v=perf-report-control-v100-ci1")
         self.assertIn("stylesheet", links[0].get("rel", []))
         for token in (".terminal-sidebar", ".terminal-mobile-nav", ".terminal-hero",
                       "grid-template-columns:var(--workbench-sidebar) minmax(0,1fr)",

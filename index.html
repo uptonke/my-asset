@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="assets/css/95-research-workspace.css?v=management-v46">
 <link rel="stylesheet" href="assets/css/94-ui-consistency.css?v=ui469">
 <link rel="stylesheet" href="assets/css/99-aloc-workspace.css?v=aloc-v463a-ui467">
-<link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=readable-dashboard-2-nav4798">
+<link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=perf-report-control-v100-ci1">
 <link rel="stylesheet" href="assets/css/99-attr-workspace.css?v=attr-v464a-ui467">
 <link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610">
 <link rel="stylesheet" href="assets/css/99-audt-workspace.css?v=audt-ui4918-compact">
@@ -854,7 +854,7 @@
 
             <div class="flex flex-wrap gap-2 items-stretch">
                 <div v-for="(stage, index) in fireTargets" :key="index"
-                     class="relative min-w-[120px] bg-black/20 border rounded-xl p-3 transition-all duration-300 group"
+                     class="fire-stage-fields relative min-w-[120px] bg-black/20 border rounded-xl p-3 transition-all duration-300 group"
                      :class="activeFireStageIndex === index ? 'border-red-500 bg-red-900/20 shadow-[0_0_12px_rgba(239,68,68,0.18)]' : 'border-white/10 hover:border-red-400/40'">
 
                     <button @click="fireTargets.splice(index, 1)"
@@ -866,11 +866,11 @@
                     <div class="text-[10px] text-gray-400 font-bold mb-2">FIRE 階段</div>
 
                     <div class="flex items-center gap-1 text-[11px] text-gray-300 mb-2">
-                        <input v-model.number="stage.age" type="number"
+                        <input v-model.number="stage.age" type="number" aria-label="FIRE 年齡"
                                class="w-8 bg-transparent text-white text-center border-b border-gray-600 focus:border-red-400 outline-none"
                                placeholder="年齡"> 歲
                         <span class="text-gray-500">/</span>
-                        <input v-model.number="stage.year" type="number"
+                        <input v-model.number="stage.year" type="number" aria-label="FIRE 年份"
                                class="w-12 bg-transparent text-white text-center border-b border-gray-600 focus:border-red-400 outline-none"
                                placeholder="年份">
                     </div>
@@ -1087,6 +1087,7 @@
                         <section id="research-performance" v-show="currentTab === 'performance'" class="terminal-page research-group management-group terminal-research-page" aria-label="績效與基準">
                             <div class="research-group-head management-group-head"><div><h3>績效與基準</h3><span>Performance · 實際損益、報酬衡量與基準歸因</span></div><button type="button" class="management-back" @click="goToTab('summary')">返回總覽</button></div>
 
+                            <div class="perf-report-control" id="perf-report-control" v-if="isLoggedIn"><div class="perf-report-actions"><button type="button" class="management-back" :disabled="perfControlBusy || perfControlActive || !cloudHydrated || isDbSyncing" @click="perfReportRequest('start')">生成私人績效報告</button><button type="button" class="management-back" :disabled="perfControlBusy" @click="perfReportRequest('status')">查詢生成進度</button><button type="button" class="management-back" :disabled="perfControlBusy || !cloudHydrated || isDbSyncing" @click="perfReportRead()">重新讀取報告</button><a href="https://github.com/uptonke/my-asset/actions/workflows/update-private-performance-attribution.yml" target="_blank" rel="noopener noreferrer">GitHub Workflow</a></div><p role="status" class="ws-note">{{ perfControlStatus }}</p><p class="ws-note">BASE：沿用 PERF / ECON 發布流程；不啟動額外 ALL 研究。若控制服務未啟用，請使用 GitHub。未知結果勿重送。</p></div>
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 基礎資料生成 <time :datetime="performanceAttribution?.ops_metadata?.base_generated_at || performanceAttribution?.generated_at || null">{{ riskTaipeiTime(performanceAttribution?.ops_metadata?.base_generated_at || performanceAttribution?.generated_at) }}</time></div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div><section id="perf-nav-change" class="ws-block nav-change-panel" aria-label="NAV 變動歸因">
     <div class="ws-head"><div><h3>總資產變動歸因</h3><p>NAV Change Attribution · 金額 TWD · 不等於投資報酬率</p></div><span class="ws-version">PERF v4.7.9.8</span></div>
@@ -4048,8 +4049,8 @@
             <!-- ===== Advanced Tab / 分析 ===== -->
             <section v-show="currentTab === 'advanced'" class="flex flex-col space-y-6 animate-fade-in">
 
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div class="glass p-5 rounded-2xl flex flex-col justify-center">
+                <div class="mkt-stat-grid grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="glass p-5 rounded-2xl flex flex-col">
                         <h4 class="text-white font-bold mb-3 border-l-4 border-blue-500 pl-3">1. 風險屬性分佈</h4>
                         <div class="space-y-3">
                              <div>
@@ -4069,7 +4070,7 @@
                          </div>
                     </div>
 
-                    <div class="glass p-5 rounded-2xl flex flex-col justify-center">
+                    <div class="glass p-5 rounded-2xl flex flex-col">
                         <h4 class="text-white font-bold mb-3 border-l-4 border-yellow-500 pl-3">2. 投資組合體質 (Weighted)</h4>
                         <div class="grid grid-cols-2 gap-4 text-center">
                             <div class="quant-card border-yellow-500/30">
@@ -4085,26 +4086,26 @@
                         </div>
                     </div>
 
-                    <div class="glass p-5 rounded-2xl flex flex-col justify-center">
+                    <div class="glass p-5 rounded-2xl flex flex-col">
                         <h4 class="text-white font-bold mb-3 border-l-4 border-purple-500 pl-3 flex items-center gap-2">
                             3. 市場參數 (SML/CML)
                         </h4>
                         <p class="text-[10px] text-gray-400 mb-2">圖表情境與既有模型分開；重新載入時情境以有效 macro 重設，缺值留空。手動情境僅本次載入有效。</p>
                         <div class="flex flex-col gap-3">
-                            <div class="grid grid-cols-[1fr_4.5rem_4.5rem] gap-2 text-[10px] text-gray-400 text-center">
+                            <div class="mkt-stat-parameter-row mkt-stat-parameter-head gap-2 text-[10px] text-gray-400 text-center">
                                 <span></span><span>圖表情境 %</span><span>模型參數 %</span>
                             </div>
-                            <div class="grid grid-cols-[1fr_4.5rem_4.5rem] items-center gap-2 text-xs">
+                            <div class="mkt-stat-parameter-row items-center gap-2 text-xs">
                                 <span class="text-gray-400">無風險利率 (Rf)</span>
                                 <input type="number" :value="chartMarketInputs.rf ?? ''" @input="statChartManualInput('rf',$event.target.value)" :title="chartMarketInputs.sources.rf" aria-label="圖表情境 rf" placeholder="—" step="0.1" class="w-full min-w-0 bg-slate-800 text-center border rounded border-slate-600 text-white">
                                 <input type="number" v-model.number="riskParams.rf" aria-label="模型參數 rf" step="0.1" class="w-full min-w-0 bg-slate-800 text-center border rounded border-slate-600 text-white">
                             </div>
-                            <div class="grid grid-cols-[1fr_4.5rem_4.5rem] items-center gap-2 text-xs">
+                            <div class="mkt-stat-parameter-row items-center gap-2 text-xs">
                                 <span class="text-gray-400">市場預期報酬 (Rm)</span>
                                 <input type="number" :value="chartMarketInputs.rm ?? ''" @input="statChartManualInput('rm',$event.target.value)" :title="chartMarketInputs.sources.rm" aria-label="圖表情境 rm" placeholder="—" step="0.1" class="w-full min-w-0 bg-slate-800 text-center border rounded border-slate-600 text-white">
                                 <input type="number" v-model.number="riskParams.rm" aria-label="模型參數 rm" step="0.1" class="w-full min-w-0 bg-slate-800 text-center border rounded border-slate-600 text-white">
                             </div>
-                            <div class="grid grid-cols-[1fr_4.5rem_4.5rem] items-center gap-2 text-xs">
+                            <div class="mkt-stat-parameter-row items-center gap-2 text-xs">
                                 <span class="text-gray-400">市場標準差 (σm)</span>
                                 <input type="number" :value="chartMarketInputs.sm ?? ''" @input="statChartManualInput('sm',$event.target.value)" :title="chartMarketInputs.sources.sm" aria-label="圖表情境 sm" placeholder="—" step="0.1" class="w-full min-w-0 bg-slate-800 text-center border rounded border-slate-600 text-white">
                                 <input type="number" v-model.number="riskParams.sm" aria-label="模型參數 sm" step="0.1" class="w-full min-w-0 bg-slate-800 text-center border rounded border-slate-600 text-white">
@@ -10749,7 +10750,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1"></script>
 <script src="assets/js/quant-main-display.js?v=optimizer-zh-runtime-fix-1"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>

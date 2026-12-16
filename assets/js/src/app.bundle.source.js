@@ -1683,6 +1683,54 @@ ${JSON.stringify(croCompact(candidates))}
             }
         }
         watch(isLoggedIn,logged=>{if(!logged){invalidateMcOptReportRead();performanceAttribution.value=null;}},{flush:'sync'});
+        // Fixed owner-only control; status polling never dispatches.
+        const perfControlBusy=ref(false),perfControlActive=ref(false),perfControlStatus=ref('尚未查詢生成進度');
+        let perfEpoch=0,perfTimer=null,perfDeadline=0,perfCompletedRun=null;
+        function stopPerfControl(){if(perfTimer!==null)clearTimeout(perfTimer);perfTimer=null;}
+        async function perfReportRead(){
+            if(perfControlBusy.value)return;
+            const epoch=perfEpoch;perfControlBusy.value=true;
+            try{await refreshMcOptReport();if(epoch===perfEpoch)perfControlStatus.value=mcOptReportReadStatus.value;}
+            finally{if(epoch===perfEpoch)perfControlBusy.value=false;}
+        }
+        async function perfReportRequest(action){
+            if(perfControlBusy.value||!isLoggedIn.value||!cloudHydrated.value||isDbSyncing.value)return;
+            if(action==='start'&&(perfControlActive.value||cloudWriteQueued||cloudWriteInFlight)){
+                perfControlStatus.value='已有請求或資料尚在同步，請先查詢進度。';return;
+            }
+            const epoch=perfEpoch;
+            const valid=()=>epoch===perfEpoch&&isLoggedIn.value&&cloudHydrated.value;
+            stopPerfControl();perfControlBusy.value=true;
+            if(!perfDeadline||action==='start')perfDeadline=Date.now()+50*60*1000;
+            try{
+                const first=await supabase.auth.getSession(),session=first.data?.session;
+                if(first.error||!session?.access_token||session.user?.id!==cloudWriteBaseline?.uid||!valid())throw Error('AUTH');
+                const {data,error}=await supabase.functions.invoke('perf-report-control-v100',{body:{action},headers:{Authorization:'Bearer '+session.access_token}});
+                const after=await supabase.auth.getSession();
+                if(!valid()||after.error||after.data?.session?.user?.id!==session.user.id)return;
+                if(error||!data||typeof data.state!=='string')throw Error('CONTROL');
+                const labels={IDLE:'尚無網站生成請求',RESERVED:'已保留請求；尚未取得確切執行編號，勿重送',TRACKED:'已接受請求，等待執行',QUEUED:'排隊中',RUNNING:'報告運算／發布／讀回驗證中',COMPLETED:'Workflow 已完成',EXTERNAL_ACTIVE:'已有報告 Workflow 執行中，請查看 GitHub',COOLDOWN:'報告剛完成，暫不接受重複請求'};
+                perfControlStatus.value=labels[data.state]||'狀態未確認，請查看 GitHub';
+                perfControlActive.value=['RESERVED','TRACKED','QUEUED','RUNNING','EXTERNAL_ACTIVE'].includes(data.state);
+                if(data.state==='COMPLETED'){
+                    if(data.outcome==='success'&&Number.isSafeInteger(data.run_id)&&data.run_id!==perfCompletedRun){
+                        await refreshMcOptReport();
+                        if(!valid())return;
+                        perfCompletedRun=data.run_id;
+                        perfControlStatus.value='Workflow 成功；'+mcOptReportReadStatus.value+'（目前有效報告，不保證仍為該次生成）';
+                    }else perfControlStatus.value='Workflow 已結束：'+(data.outcome==='success'?'成功，請讀取目前報告':'未成功，請查看 GitHub；未宣稱發布成功');
+                }
+            }catch{
+                if(valid()){perfControlStatus.value='控制服務未啟用或結果未確認；請查詢進度／GitHub，勿重送。';if(action==='start')perfControlActive.value=true;}
+            }finally{
+                if(epoch===perfEpoch){
+                    perfControlBusy.value=false;
+                    if(valid()&&perfControlActive.value&&Date.now()<perfDeadline)perfTimer=setTimeout(()=>{void perfReportRequest('status');},30000);
+                }
+            }
+        }
+        watch(isLoggedIn,logged=>{if(!logged){perfEpoch++;stopPerfControl();perfControlBusy.value=false;perfControlActive.value=false;perfControlStatus.value='尚未查詢生成進度';perfDeadline=0;perfCompletedRun=null;}},{flush:'sync'});
+        if(typeof onUnmounted==='function')onUnmounted(()=>{perfEpoch++;stopPerfControl();});
         const mcOptBrowserAudit=ref(null),mcOptBrowserBusy=ref(false);
         let mcOptBrowserEpoch=0;
         watch([performanceAttribution,autonomousHealth,isLoggedIn],()=>{
@@ -7928,7 +7976,7 @@ if (cmlCtx && !chartCML) {
         }
         function statChartSubtitle(chart,text) {
             chart.options.plugins ||= {};
-            chart.options.plugins.subtitle = {display:true,text:text.split(' · '),color:'#94a3b8',padding:{bottom:8},font:{size:11}};
+            chart.options.plugins.subtitle = {display:true,text:text.split(' · ').reduce((lines,part,i)=>{if(i%2===0)lines.push(part);else lines[lines.length-1]+=' · '+part;return lines;},[]),color:'#94a3b8',padding:{bottom:8},font:{size:11}};
         }
         function updateCharts() {
     if (chartUpdateFrame) cancelAnimationFrame(chartUpdateFrame);
@@ -10165,7 +10213,7 @@ chartFire.update();
             policyMinDate, policyDisplayStatus, policyBuckets, policyLimitFields, policyConsole, policyBusy, policyError, policyNotice, policyDraft, policyPreview, policyConfirmed, policyHistory, policyTotal, policyValidation, policyLoad, policyNewDraft, policyCopyResearch, policyPrepare, policyApprove,
             transactions, groupedHoldings, filteredGroupedHoldings, categoryTotals, riskTotals, portfolioStats,
             totalStockValueTwd, totalStockCostTwd, totalStockUnrealizedPL, totalStockReturnRate,
-            reversedTransactions, txForm, historyForm, riskParams, chartMarketInputs, statChartManualInput, stats, exchangeRate,
+            reversedTransactions, txForm, historyForm, riskParams, chartMarketInputs, statChartManualInput, perfControlBusy, perfControlActive, perfControlStatus, perfReportRequest, perfReportRead, stats, exchangeRate,
             holdingsSearch, holdingsView, holdingsSort, filteredHoldingsCount, holdingsAlertCount, holdingsVisibleStats,
             txFlowMode, txIntent, txTypeOptions, setTxIntent, ledgerDraftPreview,
             sheetUrl, addTransaction, addHistoryRecord, autoPriceEnabled, autoPriceLabel, togglePriceAuto,
