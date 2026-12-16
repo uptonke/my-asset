@@ -7822,7 +7822,9 @@ function resizeAllCharts() {
 }
 
         function initCharts() {
-            Chart.defaults.color = '#b5b5b5'; Chart.defaults.borderColor = '#383838'; Chart.defaults.font.size = 11;
+            // UI 1.3.0: presentation defaults only; explicit per-chart semantic styles win.
+            Chart.defaults.color = '#b9c8da'; Chart.defaults.borderColor = '#334155'; Chart.defaults.font.size = 12;
+            Chart.defaults.font.family = 'system-ui, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
             const allocCtx = document.getElementById('allocationChart'); if(allocCtx && !chartAlloc) chartAlloc = new Chart(allocCtx, { type: 'doughnut', data: { labels: [], datasets: [{data:[]}] }, options: { responsive: true, maintainAspectRatio: false } });
             const histCtx = document.getElementById('historyChart'); if(histCtx && !chartHist) chartHist = new Chart(histCtx, { type: 'line', data: { labels: [], datasets: [{data:[]},{data:[]}] }, options: { responsive: true, maintainAspectRatio: false } });
             const detrendCtx = document.getElementById('twrDetrendChart');
