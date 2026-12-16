@@ -54,4 +54,10 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(wrappers,WORKFLOW_PATHS-{canonical})
         self.assertEqual(direct,{canonical})
         source=(ROOT/canonical).read_text()
-        self.assertIn("PERF_PUBLISHER_COORDINATION_V103: 'false'",source)
+        switch="${{ vars.PERF_PUBLISHER_STRICT_V110 || 'false' }}"
+        self.assertIn("PERF_PUBLISHER_STRICT_V110: "+switch,source)
+        self.assertIn("PERF_PUBLISHER_COORDINATION_V103: "+switch,source)
+        for rel in wrappers:
+            wrapper=(ROOT/rel).read_text()
+            self.assertNotIn("PERF_PUBLISHER_COORDINATION_V103:",wrapper)
+            self.assertNotIn("PERF_PUBLISHER_STRICT_V110:",wrapper)
