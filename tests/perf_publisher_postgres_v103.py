@@ -149,9 +149,21 @@ require(db.run("SELECT public.finalize_econometrics_report_v135(1,'[]'::jsonb,NU
 db.run(old_success,role='service_role',denied='P0001')
 require(receipt(run=4,request=req3,report=rid3,detail=digest3),'strict receipt')
 require(json.loads(db.run(old_success,role='service_role'))['outcome']=='success','legacy status cannot skip active receipt')
+# V110 returns the same receipt in the transaction that verifies the active parent.
+db.run((root/'sql/perf_publication_proof_v110.sql').read_text())
+def proof(request=req3,run=4,attempt=1,sha=head,role='service_role',denied=None):
+ return db.run(f"SELECT public.perf_complete_publication_v110('{request}',{run},{attempt},'{sha}',clock_timestamp());",role=role,denied=denied)
+for role in ('anon','authenticated'):proof(role=role,denied='42501')
+proof(request=req,denied='P0001')
+proof(attempt=2,denied='P0001')
+proof(sha='d'*40,denied='P0001')
+v110=json.loads(proof())
+require(v110['state']=='COMPLETED' and v110['publication_proof']=={'request_id':req3,'run_id':4,'attempt':1,'head_sha':head,'report_id':rid3,'source_fingerprint':source,'detail_sha256':digest3},'exact owner readback projection')
+print('PERF_V110_ATOMIC_PROOF_PASS')
 require(call('release',4),'normal claim release')
 direct({**p3,'generated_at':'stale-after-release'},denied='P0001')
 db.run("UPDATE public.portfolio_db SET performance_attribution=NULL;",role='service_role')
+proof(denied='P0001')
 # Recovery is a distinct, restricted observer permission; no timeout unlock.
 db.run('CREATE ROLE perf_recovery_observer_v103 NOLOGIN NOSUPERUSER NOBYPASSRLS;')
 db.run((root/'sql/perf_publisher_recovery_v103.sql').read_text())
