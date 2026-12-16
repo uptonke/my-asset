@@ -1,0 +1,57 @@
+import sys
+import unittest
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from types import SimpleNamespace
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/"scripts"))
+from perf_publisher_recovery_v103 import WORKFLOW_PATHS, terminal_witness, recover_explicitly
+
+class RecoveryTests(unittest.TestCase):
+    def setUp(self):
+        self.claim={"run_id":42,"attempt":2,"head_sha":"a"*40}
+        self.run={"id":42,"run_attempt":2,"head_sha":"a"*40,"head_branch":"main","path":".github/workflows/update-private-performance-attribution.yml","event":"workflow_dispatch","status":"completed","conclusion":"failure","updated_at":"2026-12-16T00:00:00Z"}
+        self.now=datetime(2026,12,16,0,1,tzinfo=timezone.utc)
+        self.calls=[]
+        self.result=True
+    def reader(self,token,run):
+        self.assertEqual((token,run),("synthetic-read",42))
+        return self.run
+    def rpc(self,name,args):
+        self.calls.append((name,args))
+        return self
+    def execute(self):return SimpleNamespace(data=self.result)
+    def recover(self,approved=True):
+        return recover_explicitly(self.claim,"synthetic-read",self,approved=approved,read_run=self.reader,now=self.now)
+    def test_exact_terminal_witness_and_single_write(self):
+        self.assertTrue(self.recover())
+        self.assertEqual(self.calls,[("perf_recover_publisher_v103",{"p_run":42,"p_attempt":2,"p_head":"a"*40,"p_terminal":"failure","p_terminal_at":"2026-12-16T00:00:00Z"})])
+    def test_no_automatic_recovery(self):
+        with self.assertRaisesRegex(RuntimeError,"NOT_APPROVED"):self.recover(False)
+        self.assertEqual(self.calls,[])
+    def test_wrong_run_attempt_branch_path_status_or_time(self):
+        for k,v in {"id":43,"run_attempt":3,"head_sha":"b"*40,"head_branch":"other","path":".github/workflows/unrelated.yml","event":"pull_request","status":"in_progress","conclusion":None,"updated_at":"2026-12-17T00:00:00Z"}.items():
+            with self.subTest(k=k):
+                old=self.run[k];self.run[k]=v
+                with self.assertRaises(RuntimeError):self.recover()
+                self.run[k]=old
+        self.assertEqual(self.calls,[])
+    def test_ambiguous_write_not_retried(self):
+        self.result=None
+        with self.assertRaisesRegex(RuntimeError,"UNCONFIRMED"):self.recover()
+        self.assertEqual(len(self.calls),1)
+    def test_tracked_workflow_entrypoints(self):
+        canonical=".github/workflows/update-private-performance-attribution.yml"
+        wrappers=set()
+        direct=set()
+        for p in (ROOT/".github/workflows").iterdir():
+            if p.suffix not in (".yml",".yaml"):continue
+            source=p.read_text()
+            rel=p.relative_to(ROOT).as_posix()
+            if re.search(r"(?m)^\s*uses:\s*\./\.github/workflows/update-private-performance-attribution\.yml\s*(?:#.*)?$",source):wrappers.add(rel)
+            if re.search(r"(?m)^\s*(?:run:\s*)?python(?:3)?\s+scripts/build_performance_attribution\.py(?:\s|$)",source):direct.add(rel)
+        self.assertEqual(wrappers,WORKFLOW_PATHS-{canonical})
+        self.assertEqual(direct,{canonical})
+        source=(ROOT/canonical).read_text()
+        self.assertIn("PERF_PUBLISHER_COORDINATION_V103: 'false'",source)
