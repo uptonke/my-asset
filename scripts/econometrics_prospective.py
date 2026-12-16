@@ -113,7 +113,7 @@ def scores(records):
                                   "oos_r2":float(1-mse[k]/mse[1]) if mse is not None and mse[1]>0 else None} for k,n in enumerate(MODELS)]})
     return result
 
-def capture_status(report,client):
+def capture_status(report,client,*,allow_write=True):
     base=blank()
     try:
         records=read_records(client)
@@ -121,6 +121,7 @@ def capture_status(report,client):
         status="WAITING_FOR_FRESH_WEEK"
         if origin>=START and decision(origin)<=obs<decision(origin)+pd.Timedelta(days=1):
             if any(r["origin"]==origin for r in records):status="WEEK_ALREADY_ARCHIVED"
+            elif allow_write is not True:status="CAPTURE_NOT_AUTHORIZED"
             else:
                 f=records[0]["freeze"] if records else freeze(panel,report["cross_asset_summary"])
                 v=payload(panel,f) if f is not None else None
