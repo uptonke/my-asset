@@ -12,6 +12,10 @@ function fixture(version=102){
   f.calls++;
   if(version===103&&url.startsWith('https://api.github.com/'))assert.equal(opt.headers.Authorization,'Bearer '+(url.endsWith('/dispatches')?'dispatch-fixture':'read-fixture'));
   if(url.endsWith('/auth/v1/user'))return response(f.auth);
+  if(url.endsWith('/perf_verify_publication_v103')){
+   assert.deepEqual(JSON.parse(opt.body),{p_request:rid,p_run:123,p_attempt:run.run_attempt,p_head:head});
+   return response(f.publicationVerified===true);
+  }
   if(url.endsWith('/perf_report_transition_v102')){
    const p=JSON.parse(opt.body);let admitted=false;
    if(p.p_action==='reserve'&&s.state==='IDLE'){s={state:'RESERVED',request_id:p.p_request,reserved_at:iso(clock)};admitted=true;}
@@ -88,4 +92,6 @@ f.run.triggering_actor.id=9;assert.equal((await (await call(h,'reconcile',{run_i
 f.run.status='completed';f.run.conclusion='success';f.run.updated_at=iso(t+1000);f.clock(t+1000);
 assert.equal((await call(h,'status')).status,502);
 assert.equal(f.state().state,'TRACKED');assert.equal(f.posts,1);
+f.publicationVerified=true;assert.equal((await (await call(h,'status')).json()).outcome,'success');
+f.publicationVerified=false;assert.equal((await call(h,'status')).status,502);
 console.log('PERF_V103_GATEWAY_TRANSPORT_INTEGRATION_PASS');
