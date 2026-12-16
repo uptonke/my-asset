@@ -1,10 +1,10 @@
 name: UI Acceptance
 on:
   pull_request:
-    paths: ['index.html', 'hq.html', 'scripts/build_hq_assets.py', 'tests/test_hq_v010.mjs', 'assets/**', 'tests/ui/**', '.github/workflows/ui-acceptance.yml', 'package*.json']
+    paths: ['index.html', 'hq.html', 'scripts/build_hq_assets.py', 'tests/test_hq_v0*.mjs', 'assets/**', 'tests/ui/**', '.github/workflows/ui-acceptance.yml', 'package*.json']
   push:
     branches: [main]
-    paths: ['index.html', 'hq.html', 'scripts/build_hq_assets.py', 'tests/test_hq_v010.mjs', 'assets/**', 'tests/ui/**', '.github/workflows/ui-acceptance.yml', 'package*.json']
+    paths: ['index.html', 'hq.html', 'scripts/build_hq_assets.py', 'tests/test_hq_v0*.mjs', 'assets/**', 'tests/ui/**', '.github/workflows/ui-acceptance.yml', 'package*.json']
   workflow_dispatch:
 permissions:
   contents: read
@@ -47,7 +47,7 @@ jobs:
         env:
           UI_OUTPUT: ui-results/hq
         run: |
-          node --test tests/test_hq_v010.mjs
+          node --test tests/test_hq_v0*.mjs
           node tests/ui/hq.mjs
       - uses: actions/upload-artifact@v4
         if: always()

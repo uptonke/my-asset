@@ -185,7 +185,7 @@ export function createView(canvas, context, controls) {
     });
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
-    people.animate(t, frame);
+    people.animate(t, frame, reduced);
     hits.length = 0;
     people.actors.forEach(({ root }, id) => {
       const { x, z } = root.position;

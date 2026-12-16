@@ -15,7 +15,10 @@
   --bar: 72px;
   font:
     14px Inter,
-    Arial,
+    'PingFang TC',
+    'Microsoft JhengHei',
+    'Noto Sans CJK TC',
+    'Noto Sans TC',
     sans-serif;
   color: var(--ink);
 }
@@ -133,7 +136,7 @@ header {
 }
 h1 {
   font-size: 20px;
-  letter-spacing: -0.048em;
+  letter-spacing: -0.02em;
   font-weight: 730;
 }
 .version {
@@ -159,7 +162,8 @@ nav button {
 nav .icon {
   stroke-width: 2;
 }
-#count {
+#count,
+#pendingCount {
   font-size: 11px;
   line-height: 18px;
   background: #eaf0f7;
@@ -167,6 +171,26 @@ nav .icon {
   border-radius: 6px;
   padding: 0 5px;
   font-weight: 660;
+}
+#pendingCount {
+  background: #fff0ce;
+  color: #8a5100;
+}
+.terminal {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  gap: 6px;
+  padding: 0 11px;
+  border-radius: 9px;
+  background: var(--pale);
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.terminal:hover {
+  background: #dce8ff;
 }
 .options {
   gap: 5px;
@@ -183,7 +207,7 @@ nav .icon {
   padding: 7px 11px;
   background: #e5f8ef;
   border-radius: 24px;
-  margin-right: 16px;
+  margin-right: 6px;
 }
 .badge:before,
 .state:before {
@@ -492,7 +516,7 @@ button.float:hover {
   right: var(--pad);
   top: var(--pad);
   max-height: calc(100% - 120px);
-  width: min(360px, calc(100% - 2 * var(--pad)));
+  width: min(372px, calc(100% - 2 * var(--pad)));
   overflow: auto;
   overscroll-behavior: contain;
   border-radius: 19px;
@@ -520,7 +544,7 @@ h2 {
 }
 #detail,
 #preferences {
-  padding: 19px;
+  padding: 17px 19px;
 }
 #preferences label,
 .line {
@@ -544,12 +568,12 @@ input[type='checkbox'] {
   accent-color: var(--blue);
 }
 h3 {
-  font-size: 11px;
-  letter-spacing: 0.085em;
-  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  line-height: 1.55;
   color: #63738b;
   font-weight: 690;
-  margin: 22px 0 11px;
+  margin: 16px 0 7px;
 }
 h3:first-child {
   margin-top: 0;
@@ -608,8 +632,8 @@ p {
   flex: none;
 }
 .identity .avatar {
-  width: 55px;
-  height: 55px;
+  width: 48px;
+  height: 48px;
   font-size: 18px;
 }
 .identity {
@@ -618,6 +642,7 @@ p {
 .row-info {
   flex: 1;
   flex-direction: column;
+  overflow-wrap: anywhere;
   align-items: flex-start;
   gap: 3px;
 }
@@ -632,6 +657,7 @@ p {
   font-weight: 480;
   font-size: 12px;
   color: var(--muted);
+  line-height: 1.5;
 }
 .identity b {
   font-size: 17px;
@@ -644,7 +670,7 @@ p {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.35;
   color: #435876;
   font-weight: 560;
@@ -674,7 +700,8 @@ p {
   max-width: 175px;
 }
 .line {
-  margin: 8px 0 2px;
+  margin: 5px 0;
+  min-height: 24px;
 }
 progress {
   width: 100%;
@@ -695,6 +722,126 @@ progress::-webkit-progress-value {
 }
 progress::-moz-progress-bar {
   background: #356dea;
+}
+.assignment {
+  margin: 16px 0 12px;
+  padding: 13px 15px 16px;
+  background: #f5f8fd;
+  border-radius: 13px;
+  border: 1px solid #e4ecf6;
+}
+.assignment h3 {
+  color: #536985;
+  margin-bottom: 5px;
+}
+.task {
+  font-size: 16px;
+}
+.check {
+  font-size: 12px;
+  color: #526783;
+  margin: 5px 0 9px;
+}
+.percent {
+  font-variant-numeric: tabular-nums;
+}
+.blocker,
+.feedback {
+  padding: 9px 11px;
+  margin: 10px 0 0;
+  border-radius: 8px;
+  color: #196249;
+  background: #e4f7ef;
+}
+.blocker {
+  color: #9b391d;
+  background: #fff0e8;
+}
+.feedback:empty,
+.blocker:empty {
+  display: none;
+}
+.commands {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.commands button {
+  flex: 1;
+  font-size: 13px;
+  min-height: 39px;
+  padding: 0 10px;
+  gap: 5px;
+}
+.commands .icon {
+  height: 17px;
+  width: 17px;
+  stroke-width: 2.2;
+}
+.confirm {
+  background: var(--blue);
+  color: #fff;
+}
+.confirm:hover {
+  background: #194bc9;
+  color: #fff;
+}
+.return {
+  color: #aa4329;
+  background: #ffede7;
+}
+.return:hover {
+  background: #ffded3;
+  color: #9d361b;
+}
+.link:hover {
+  color: #1749bf;
+  background: #dbe8ff;
+}
+.choices {
+  border: 0;
+  padding: 0;
+  margin: 16px 0 0;
+  min-width: 0;
+}
+.choices legend {
+  font-weight: 650;
+}
+.choices p {
+  margin: 4px 0;
+}
+.choices label {
+  gap: 8px;
+  min-height: 40px;
+  cursor: pointer;
+  padding: 9px;
+  margin: 8px 0;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.choices label:has(:checked) {
+  border-color: #5989e9;
+  background: #f0f6ff;
+}
+.choices input {
+  margin: 0 2px;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--blue);
+}
+.timeline .row {
+  min-height: 47px;
+  padding: 4px 8px;
+}
+.timeline .row-info b {
+  font-size: 13px;
+}
+.timeline + .link {
+  margin-top: 8px;
+}
+.queue .row {
+  min-height: 68px;
 }
 time {
   font-size: 12px;
@@ -754,7 +901,7 @@ time {
     padding: 0 10px;
   }
 }
-@media (max-width: 940px) {
+@media (max-width: 1080px) {
   :root {
     --bar: 112px;
     --pad: 13px;
@@ -781,6 +928,12 @@ time {
   }
   .options:before {
     margin: 0 4px;
+  }
+  #panel {
+    max-height: calc(100% - 88px);
+  }
+  .panel-head {
+    padding: 8px 11px;
   }
   .pin {
     font-size: 10px;
@@ -839,6 +992,68 @@ time {
   }
   .row-info b {
     font-size: 13px;
+  }
+  .terminal {
+    font-size: 12px;
+    min-height: 36px;
+    margin: 0 4px;
+    padding: 0 8px;
+  }
+  .terminal .icon {
+    display: none;
+  }
+  .commands button {
+    min-height: 44px;
+  }
+  #detail {
+    padding: 15px;
+  }
+  .assignment {
+    padding: 11px 12px 14px;
+  }
+  nav button {
+    padding: 0 7px;
+  }
+}
+@media (max-width: 420px) {
+  nav button .icon {
+    display: none;
+  }
+  nav button {
+    padding: 0 10px;
+    min-height: 44px;
+  }
+  header {
+    padding: 10px;
+  }
+  .brand {
+    gap: 5px;
+  }
+}
+@media (max-width: 360px) {
+  .brand svg,
+  .commands .icon {
+    display: none;
+  }
+  nav {
+    gap: 2px;
+  }
+  nav button {
+    padding: 0 6px;
+  }
+  #simulation {
+    gap: 2px;
+  }
+  #detail {
+    padding: 12px;
+  }
+  .identity .avatar {
+    width: 40px;
+    height: 40px;
+    font-size: 15px;
+  }
+  .commands button {
+    padding: 0 6px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

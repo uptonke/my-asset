@@ -32,3 +32,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0009 — Scheduled price snapshot and browser display](0009-price-background-sync.md) (proposed)
 
 - [ADR 0010 — PERF recovery and disabled admission](0010-perf-recovery-disabled-admission.md) (proposed)
+
+- [ADR 0011 — 分頁內的總部模擬決策](0011-hq-local-decisions.md) (proposed)

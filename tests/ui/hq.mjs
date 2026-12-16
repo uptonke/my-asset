@@ -138,7 +138,7 @@ async function walkThrough() {
   await page.mouse.click(423, 244);
   await page.waitForSelector('#detail progress');
   const profile = await page.innerText('#detail');
-  for (const label of ['Ada Chen', 'Chairman', 'quarterly research agenda', 'Floor 01', 'SIMULATED'])
+  for (const label of ['Ada Chen', '董事長', '季度研究議程', '第 1 層', '模擬'])
     assert.ok(profile.includes(label), label);
   assert.equal(await page.locator('#detail .timeline .row').count(), 4);
   const progress = await page.locator('progress').getAttribute('value');
@@ -150,7 +150,7 @@ async function walkThrough() {
   await page.click('#pause');
   await page.keyboard.press('Escape');
   await page.click('.pin[data-id="meeting"]');
-  assert.equal(await page.innerText('#heading'), 'Executive meeting room');
+  assert.equal(await page.innerText('#heading'), '主管會議室');
   assert.equal(await page.locator('#detail .row').count(), 3);
   await page.click('#close');
   await page.focus('#agents');
@@ -159,9 +159,9 @@ async function walkThrough() {
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
-  assert.equal(await page.innerText('#heading'), 'Agent profile');
+  assert.equal(await page.innerText('#heading'), '成員資料');
   await page.click('#back');
-  assert.equal(await page.innerText('#heading'), 'Agents');
+  assert.equal(await page.innerText('#heading'), '總部成員');
   await page.click('#activity');
   assert.equal(await page.locator('#detail .row').count(), 40);
   await page.click('#close');
@@ -170,7 +170,7 @@ async function walkThrough() {
   await rendered(page, (await count(page)) + 2);
   await page.click('#pause');
   await page.mouse.click(662, 666);
-  assert.equal(await page.innerText('#heading'), 'Reception & common area');
+  assert.equal(await page.innerText('#heading'), '接待與公共區');
   await page.click('#close');
   await page.click('#floor');
   assert.equal(await page.locator('#rooms button').count(), 10);
@@ -178,6 +178,7 @@ async function walkThrough() {
   assert.equal(await page.locator('#detail .row').count(), 2);
   await page.click('#close');
   console.log('Agent picking, progress, roster, department shortcuts, timeline and keyboard passed');
+  await decisions(page, '3d');
   await page.click('#settings');
   for (const [quality, width] of [
     ['Medium', 1152],
@@ -189,9 +190,9 @@ async function walkThrough() {
   }
   const budget = await readStats(page);
   assert.ok(
-    parseInt(budget['Triangles'].replaceAll(',', '')) + parseInt(budget['Cached office'].replaceAll(',', '')) < 300000
+    parseInt(budget['三角形數量'].replaceAll(',', '')) + parseInt(budget['辦公室快取'].replaceAll(',', '')) < 300000
   );
-  assert.ok(Number(budget['Draw calls']) < 100);
+  assert.ok(Number(budget['繪圖呼叫次數']) < 100);
   await page.selectOption('#resolution', '.5');
   await page.waitForFunction(() => document.querySelector('canvas').width === 432);
   await page.check('#reduced');
@@ -252,7 +253,7 @@ async function walkThrough() {
     window.lose.loseContext();
   });
   await page.waitForSelector('#directory');
-  assert.match(await page.innerText('#directory'), /context lost/i);
+  assert.match(await page.innerText('#directory'), /WebGL 連線中斷/);
   await page.evaluate(() => window.lose.restoreContext());
   await page.waitForSelector('canvas[data-renderer=webgl]');
   await rendered(page, await count(page));
@@ -270,6 +271,98 @@ async function walkThrough() {
   console.log('Injected visibility, WebGL loss/restore and page-cache lifecycle passed', freed);
   await page.close();
 }
+async function decisions(page, mode) {
+  const command = (name) => page.locator('[data-command="' + name + '"]').click();
+  const agent = (id) => page.locator('#detail [data-id="' + id + '"]').click();
+  const status = () => page.innerText('#detail .state');
+  assert.equal(await page.evaluate(() => document.documentElement.lang), 'zh-Hant-TW');
+  await page.click('#pending');
+  assert.ok((await page.locator('.queue .row').count()) >= 2);
+  await agent(13);
+  assert.equal(await status(), '待核准');
+  assert.match(await page.innerText('#detail'), /軟體工程師/);
+  await page.mouse.move(5, 5);
+  await screenshot(page, 'pending-' + mode);
+  if (mode === 'mobile') {
+    const bottom = async (selector) => page.locator(selector).evaluate((n) => n.getBoundingClientRect().bottom);
+    assert.ok((await bottom('#detail > .link')) <= (await bottom('#panel')));
+    for (const width of [320, 375, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const outside = await page.evaluate(() =>
+        ['header', 'nav', '.options', '#simulation', '#panel', '.commands'].filter((selector) => {
+          const element = document.querySelector(selector);
+          const rect = element.getBoundingClientRect();
+          return rect.left < 0 || rect.right > innerWidth || element.scrollWidth > element.clientWidth + 1;
+        })
+      );
+      assert.deepEqual(outside, []);
+    }
+  }
+  await command('return');
+  await page.keyboard.press('Escape');
+  assert.equal(await status(), '待核准');
+  assert.ok(await page.locator('[data-command="return"]:focus').count());
+  await command('return');
+  await page.check('.choices input[value="1"]');
+  await command('commit');
+  assert.equal(await status(), '執行中');
+  assert.match(await page.innerText('.timeline'), /釐清不一致的內容/);
+  await command('submit');
+  assert.equal(await status(), '待核准');
+  await command('approve');
+  assert.equal(await status(), '已完成');
+  assert.equal(await page.innerText('.percent'), '100%');
+  assert.equal(await page.locator('[data-command="approve"]').count(), 0);
+  await page.click('#back');
+  assert.equal(await page.locator('.queue [data-id="13"]').count(), 0);
+  await page.click('#agents');
+  await agent(11);
+  assert.equal(await status(), '受阻');
+  assert.match(await page.innerText('.blocker'), /訪客/);
+  await command('resolve');
+  assert.equal(await status(), '執行中');
+  await command('assign');
+  await command('cancel');
+  assert.match(await page.innerText('.task'), /訪客/);
+  await command('assign');
+  await page.check('.choices input[value="1"]');
+  await page.mouse.move(5, 5);
+  await screenshot(page, 'assign-' + mode);
+  await command('commit');
+  assert.match(await page.innerText('.task'), /會議室/);
+  assert.equal(await page.innerText('.percent'), '0%');
+  assert.equal(
+    await page.evaluate(
+      () => document.querySelector('#panel').scrollWidth > document.querySelector('#panel').clientWidth
+    ),
+    false
+  );
+  await page.click('#activity');
+  assert.match(await page.locator('.timeline .row').first().innerText(), /Liv Smith · 已指派/);
+  await page.click('#close');
+  console.log('Traditional Chinese approval queue, return, approval, blocker, assignment and timeline passed', mode);
+}
+
+async function storageFallback() {
+  const { page } = await open({ width: 375, height: 800 }, { reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'sessionStorage', {
+      get() {
+        throw new DOMException('Blocked', 'SecurityError');
+      },
+    });
+  });
+  await page.goto(url);
+  await page.click('#pending');
+  await page.click('#detail [data-id="13"]');
+  await page.click('[data-command="approve"]');
+  assert.equal(await page.innerText('#detail .state'), '已完成');
+  await page.click('#settings');
+  assert.match(await page.innerText('#retention'), /停用暫存/);
+  await page.close();
+  console.log('Tab storage denial leaves an operational in-memory office');
+}
+
 async function status() {
   for (const mobile of [false, true]) {
     const { page, files } = await open(mobile ? { width: 390, height: 844 } : desktop, { reducedMotion: 'reduce' });
@@ -281,7 +374,7 @@ async function status() {
     await page.waitForSelector('#directory');
     assert.equal(await page.locator('#directory .row').count(), 17);
     assert.equal(await page.locator('#directory section').count(), 10);
-    assert.equal(await page.getByLabel('Resume simulation').count(), 1);
+    assert.equal(await page.getByLabel('繼續模擬').count(), 1);
     assert.equal(
       files.some((p) => /three\.|view\.mjs/.test(p)),
       false
@@ -289,13 +382,24 @@ async function status() {
     assert.equal(await page.evaluate(() => document.body.scrollWidth > innerWidth), false);
     if (mobile) await screenshot(page, 'compact');
     await page.locator('#directory .row').first().click();
-    assert.equal(await page.innerText('#heading'), 'Agent profile');
+    assert.equal(await page.innerText('#heading'), '成員資料');
     await page.click('#close');
     await page.click('#activity');
     await page.click('#close');
+    await decisions(page, mobile ? 'mobile' : 'fallback');
     await page.click('#pause');
     await page.click('#speed [value="4"]');
     await page.waitForFunction(() => document.querySelector('#time').textContent !== '09:15');
+    if (mobile) {
+      await page.click('#agents');
+      await page.click('#detail [data-id="11"]');
+      await page.waitForFunction(() => document.querySelector('#detail .state').textContent === '待核准');
+      assert.match(await page.innerText('.task'), /會議室/);
+      await page.reload();
+      await page.click('#pending');
+      await page.click('#detail [data-id="11"]');
+      assert.match(await page.innerText('.task'), /會議室/);
+    }
     await page.close();
   }
   console.log('Reduced motion, WebGL unavailable and mobile directory passed');
@@ -304,6 +408,7 @@ try {
   console.log('Chromium', browser.version());
   if (process.argv.includes('--benchmark')) await benchmark();
   else {
+    await storageFallback();
     await status();
     await walkThrough();
   }
