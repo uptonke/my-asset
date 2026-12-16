@@ -749,8 +749,15 @@ try{
     await scenario('rf').waitFor({state:'visible'});
     if(hasPerfControl){
      for(const k of ['rf','rm','sm']){
-      const a=await scenario(k).boundingBox(),b=await model(k).boundingBox();
-      assert.ok(a&&b&&Math.abs(a.y-b.y)<4&&b.x>=a.x+a.width-1,`scenario and model controls must be side by side (${label}/${k}): ${JSON.stringify({a,b})}`);
+      // Measure both controls in one layout snapshot: viewport-relative boxes
+      // from separate protocol calls can differ when scroll anchoring moves the page.
+      const layout=await page.evaluate(key=>{
+       const a=document.querySelector('[aria-label="圖表情境 '+key+'"]'),b=document.querySelector('[aria-label="模型參數 '+key+'"]');
+       if(!a||!b)return null;
+       const rect=el=>{const {x,y,width,height}=el.getBoundingClientRect();return {x,y,width,height};};
+       return {a:rect(a),b:rect(b),sameParent:a.parentElement===b.parentElement,rows:[getComputedStyle(a).gridRowStart,getComputedStyle(b).gridRowStart],scrollY:window.scrollY};
+      },k);
+      assert.ok(layout&&layout.sameParent&&layout.rows[0]===layout.rows[1]&&layout.a.width>0&&layout.b.width>0&&layout.a.height>0&&layout.b.height>0&&Math.abs(layout.a.y-layout.b.y)<4&&layout.b.x>=layout.a.x+layout.a.width-1,`scenario and model controls must be side by side (${label}/${k}): ${JSON.stringify(layout)}`);
      }
     }
    }
