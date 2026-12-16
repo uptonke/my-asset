@@ -193,6 +193,8 @@ print('PERF_V103_STRICT_FENCE_RECOVERY_PASS')
 # V110 strict admission: ordinary publishers and control reservation exclude one another.
 db.run((root/'sql/perf_publisher_admission_v110.sql').read_text())
 req4='12345678-1234-1234-1234-123456789ac1'
+# Synthetic later failed attempt; the prior successful active parent was invalidated.
+db.run(f"SELECT public.perf_report_transition_v102('observe','{req3}',4,2,'{head}',clock_timestamp(),'failure',NULL);",role='service_role')
 db.run("UPDATE public.perf_report_control_v102 SET finished_at=clock_timestamp()-interval '11 minutes';")
 reserve4=f"SELECT public.perf_report_transition_v102('reserve','{req4}');"
 db.run(reserve4,role='service_role',denied='P0001') # run 6 owns the publisher lock
