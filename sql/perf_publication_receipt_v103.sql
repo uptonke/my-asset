@@ -52,14 +52,14 @@ BEGIN
 END $guard$;
 -- Controller claims require an exact observed reservation in the same transaction.
 CREATE FUNCTION public.perf_claim_controller_v103(p_request uuid,p_run bigint,p_attempt integer,p_head text)
-RETURNS boolean LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $
+RETURNS boolean LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
 BEGIN
  PERFORM 1 FROM public.perf_publisher_claim_v103 WHERE singleton FOR UPDATE;
  PERFORM 1 FROM public.perf_report_control_v102
  WHERE singleton AND state='TRACKED' AND request_id=p_request AND run_id=p_run AND attempt=p_attempt AND head_sha=p_head FOR UPDATE;
  IF NOT FOUND THEN RETURN false; END IF;
  RETURN public.perf_publisher_transition_v103('claim',p_run,p_attempt,p_head);
-END $;
+END $$;
 REVOKE ALL ON FUNCTION public.perf_claim_controller_v103(uuid,bigint,integer,text) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.perf_claim_controller_v103(uuid,bigint,integer,text) TO service_role;
 DO $claim_acl$
@@ -70,7 +70,7 @@ BEGIN
 END $claim_acl$;
 -- Current active receipt check; never returns private report payload or digest.
 CREATE FUNCTION public.perf_verify_publication_v103(p_request uuid,p_run bigint,p_attempt integer,p_head text)
-RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog,public AS $
+RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog,public AS $$
  SELECT EXISTS(
   SELECT 1 FROM public.perf_publication_receipt_v103 r
   JOIN public.perf_report_control_v102 c ON c.singleton AND c.request_id=r.request_id
@@ -85,7 +85,7 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog,
    AND p.performance_attribution#>>'{financial_econometrics,report_id}'=r.report_id::text
    AND p.performance_attribution#>>'{financial_econometrics,detail_sha256}'=r.detail_sha256
  );
-$;
+$$;
 REVOKE ALL ON FUNCTION public.perf_verify_publication_v103(uuid,bigint,integer,text) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.perf_verify_publication_v103(uuid,bigint,integer,text) TO service_role;
 DO $verify_acl$
