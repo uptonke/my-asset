@@ -10,6 +10,7 @@ const root=path.resolve(process.env.UI_ROOT||'.'), out=path.resolve(process.env.
 fs.mkdirSync(out,{recursive:true});
 const deps=path.join(process.env.UI_DEPS,'node_modules');
 const hasEcon=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-econometrics"');
+const hasPerfControl=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="perf-report-control"');
 const hasStat093=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('aria-label="圖表情境 rf"');
 const hasResearchDashboard=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="econ-research-dashboard-v1711"');
 const hasAgent=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-agent"');
@@ -354,6 +355,7 @@ try{
     }
    }
    if(code==='PERF'){
+    if(hasPerfControl){await page.getByRole('button',{name:'生成私人績效報告',exact:true}).waitFor({state:'visible'});assert.equal(await page.locator('#perf-report-control a').getAttribute('href'),'https://github.com/uptonke/my-asset/actions/workflows/update-private-performance-attribution.yml');}
     const period=page.locator('#perf-pnl-period');
     assert.equal(await period.inputValue(),'1W');
     assert.match(await page.locator('.perf-kpis').innerText(),/2\.50%/);
@@ -366,6 +368,7 @@ try{
       await panel.locator('.nav-change-kpis').waitFor({state:'visible'});
       const chart=panel.locator(label==='mobile'?'.nav-change-mobile':'.nav-change-desktop');
       await chart.waitFor({state:'visible'});
+      if(hasPerfControl&&label!=='mobile'){const svg=chart.locator('svg');const bounds=await svg.boundingBox(),parent=await chart.boundingBox();assert.ok(bounds&&parent&&bounds.width>=parent.width*.95&&bounds.height>100,'waterfall uses full width and visible height');}
       assert.equal(await panel.locator('.nav-change-kpis > .ws-card').count(),4);
       assert.equal(await panel.locator('.nav-change-kpis').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),label==='mobile'?2:4);
       assert.equal(await panel.locator(label==='mobile'?'.nav-change-desktop':'.nav-change-mobile').isVisible(),false);
@@ -744,6 +747,7 @@ try{
     await page.getByText('系統初始化中（Supabase 同步中）...',{exact:true}).waitFor({state:'hidden'});
     await selectTab('advanced','MKT');
     await scenario('rf').waitFor({state:'visible'});
+    if(hasPerfControl){const a=await scenario('rf').boundingBox(),b=await model('rf').boundingBox();assert.ok(a&&b&&Math.abs(a.y-b.y)<4&&b.x>a.x,'scenario and model controls must be side by side');}
    }
    await openMarket();
    for(const k of ['rf','rm','sm'])assert.equal(await scenario(k).inputValue(),'');
