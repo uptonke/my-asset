@@ -234,7 +234,7 @@ try{
    if(url.origin===origin){
     const p=decodeURIComponent(url.pathname);
     if(p.startsWith('/data/'))return route.fulfill({json:{}});
-    if(p==='/'||p==='/index.html'||p.startsWith('/assets/')||p.startsWith('/scripts/')){
+    if(p==='/'||p==='/index.html'||p==='/hq.html'||p.startsWith('/assets/')||p.startsWith('/scripts/')){
      const file=path.resolve(root,'.'+(p==='/'?'/index.html':p));
      if(file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});
     }
@@ -881,6 +881,12 @@ try{
      assert.equal(size.height,vh,vw+' '+code+' viewport height');
      assert.ok(size.document<=size.viewport+2,vw+' '+code+' horizontal document overflow '+JSON.stringify(size));
      if(code==='PORT'){
+      if(!process.env.UI_ROOT){
+       const hq=page.getByRole('link',{name:'HQ 研究總部'});
+       assert.equal((await hq.innerText()).trim(),vw===320||vw===1024?'HQ':'HQ 研究總部');
+       const box=await hq.boundingBox();
+       assert.ok(box.x>=0 && box.x+box.width<=vw && box.y>=0 && box.y+box.height<=vh, 'HQ switch visible at '+vw);
+      }
       const skip=page.locator('#terminal-skip-main');await skip.focus();await skip.press('Enter');
       assert.equal(await page.locator('#terminal-main').evaluate(el=>document.activeElement===el),true,'keyboard skip target');
       await page.evaluate(()=>window.scrollTo(0,0));
@@ -930,6 +936,25 @@ try{
     }
    }
    console.log('Overview readiness and report control synthetic states: '+label);
+  }
+  if(!process.env.UI_ROOT){
+   const toHQ=page.getByRole('link',{name:'HQ 研究總部'});
+   assert.ok(await toHQ.isVisible());
+   assert.equal((await toHQ.boundingBox()).height,(await page.locator('.terminal-toolbar .tool-btn-red').boundingBox()).height);
+   assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.includes('/assets/hq/'))),false);
+   await toHQ.click();
+   await page.waitForURL(origin+'/hq.html');
+   await page.click('#pending');
+   await page.click('#detail [data-id="13"]');
+   await page.click('[data-command="approve"]');
+   assert.equal(await page.innerText('#detail .state'),'已完成');
+   await page.getByRole('link',{name:'投資終端機'}).click();
+   await page.waitForURL(origin+'/index.html');
+   await toHQ.click();
+   await page.click('#agents');
+   await page.click('#detail [data-id="13"]');
+   assert.equal(await page.innerText('#detail .state'),'已完成');
+   console.log('Terminal → HQ → Terminal → HQ with simulated decision retained: '+label);
   }
   await context.close();
  }

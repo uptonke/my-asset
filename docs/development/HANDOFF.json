@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "baseline": "b9c0fcf37574b37b115315cfb9125757d5b4b20b",
+  "baseline": "6c21ff13047a95f24324c41a24751b1054a496c2",
   "workstreams": [
     {
       "id": "DEV-100-RELEASE",
@@ -1117,10 +1117,31 @@
     },
     {
       "id": "HQ-010",
-      "status": "IMPLEMENTED",
+      "status": "CI_PASS",
       "scope": "Standalone synthetic office at hq.html. Local Three.js, 17 roles, ten areas, status fallback and browser tests. No live AOS, financial data or provider links.",
-      "evidence": [],
-      "next": "Review HQ_V010.md, candidate CI and screenshots. Benchmark on i5-12600KF and RTX 4060 at 2560 x 1440 with an extended session. Live integration requires separate approval."
+      "evidence": [
+        {
+          "target": "983a1d14e6282cb068180617230800f59bf785bc",
+          "kind": "run",
+          "id": 49673615714
+        },
+        {
+          "target": "983a1d14e6282cb068180617230800f59bf785bc",
+          "kind": "run",
+          "id": 49673615768
+        },
+        {
+          "target": "983a1d14e6282cb068180617230800f59bf785bc",
+          "kind": "run",
+          "id": 49673615785
+        },
+        {
+          "target": "fb9b8784de2ecb6ad7141176eceaa5449cfb11d8",
+          "kind": "pr",
+          "id": 321
+        }
+      ],
+      "next": "PR 321 merged. Evidence above covers HQ 0.1.0 only. See HQ_V020.md for the separate Terminal links, Traditional Chinese and local workflow candidate. Review exact CI and benchmark on RTX 4060. Live integration requires separate approval."
     },
     {
       "id": "STAT-094",
