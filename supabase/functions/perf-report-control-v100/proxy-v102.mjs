@@ -1,0 +1,81 @@
+// V102 offline candidate. The deployed entry deliberately cannot enable dispatch.
+const origin='https://uptonke.github.io',root='https://api.github.com/repos/uptonke/my-asset/actions';
+const path='.github/workflows/update-private-performance-attribution.yml',workflow=root+'/workflows/update-private-performance-attribution.yml';
+const headers={'content-type':'application/json','cache-control':'no-store','access-control-allow-origin':origin,'access-control-allow-headers':'authorization, apikey, content-type, x-client-info','access-control-allow-methods':'POST, OPTIONS','vary':'Origin'};
+const reply=(state,status=200,extra={})=>new Response(JSON.stringify({state,...extra}),{status,headers});
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,sha=/^[0-9a-f]{40}$/;
+const id=x=>Number.isSafeInteger(x)&&x>0, stamp=x=>typeof x==='string'&&Number.isFinite(Date.parse(x));
+const outcomes=new Set(['success','failure','cancelled','timed_out','skipped','neutral','stale','action_required','startup_failure']);
+const active=new Set(['queued','in_progress','waiting','pending','requested']);
+const title=x=>'PERF control '+x;
+async function body(req){
+ if(!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers.get('content-type')||''))throw Error('BODY');
+ const reader=req.body?.getReader();if(!reader)throw Error('BODY');
+ let n=0,parts=[];
+ try{for(;;){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>256){await reader.cancel();throw Error('BODY');}parts.push(value);}}
+ finally{reader.releaseLock();}
+ const b=new Uint8Array(n);let offset=0;for(const p of parts){b.set(p,offset);offset+=p.byteLength;}
+ const v=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(b));
+ if(!v||typeof v!=='object'||Array.isArray(v))throw Error('BODY');
+ if(['start','status'].includes(v.action)&&Object.keys(v).length===1)return v;
+ if(v.action==='reconcile'&&Object.keys(v).length===2&&id(v.run_id))return v;
+ throw Error('BODY');
+}
+export function createPerfControlV102(env,fetcher=fetch,makeId=()=>crypto.randomUUID(),{offlineDispatchFixture=false,now=()=>Date.now()}={}){
+ return async req=>{
+  if(req.headers.get('origin')&&req.headers.get('origin')!==origin)return reply('FORBIDDEN',403);
+  if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
+  if(req.method!=='POST')return reply('METHOD',405);
+  // Explicit source gate: only isolated test fixtures enable this path.
+  if(!offlineDispatchFixture||env('PERF_REPORT_CONTROL_ENABLED')!=='true')return reply('DISABLED',503);
+  const auth=req.headers.get('authorization')||'';
+  if(!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(auth)||auth.length>8192)return reply('UNAUTHORIZED',401);
+  const url=env('SUPABASE_URL'),anon=env('SUPABASE_ANON_KEY'),key=env('SUPABASE_SERVICE_ROLE_KEY'),owner=env('AGENT_OWNER_UID'),token=env('PERF_CONTROL_GITHUB_TOKEN'),actor=Number(env('PERF_CONTROL_GITHUB_ACTOR_ID'));
+  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url||'')||!anon||!key||anon===key||!uuid.test(owner||'')||!token||!id(actor))return reply('DISABLED',503);
+  const rpc=async(action,request=null,run=null,attempt=null,head=null,observed=null,outcome=null,rejection=null)=>{
+   const res=await fetcher(url+'/rest/v1/rpc/perf_report_transition_v102',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{apikey:key,Authorization:'Bearer '+key,'content-type':'application/json'},body:JSON.stringify({p_action:action,p_request:request,p_run:run,p_attempt:attempt,p_head:head,p_observed:observed,p_outcome:outcome,p_rejection:rejection})});
+   if(!res.ok)throw Error('RPC');const v=await res.json();
+   if(!['IDLE','RESERVED','TRACKED','COMPLETED','REJECTED'].includes(v?.state)||(v.state!=='IDLE'&&(!uuid.test(v.request_id||'')||!stamp(v.reserved_at)))||(['TRACKED','COMPLETED'].includes(v.state)&&(!id(v.run_id)||!id(v.attempt)||!sha.test(v.head_sha||'')||!stamp(v.observed_at)))||(v.state==='COMPLETED'&&!outcomes.has(v.outcome)))throw Error('RPC_SHAPE');
+   return v;
+  };
+  const gh=(url,opts={})=>fetcher(url,{...opts,redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2026-03-10','Content-Type':'application/json'}});
+  const snapshot=(v,state=v.state,admitted=false)=>reply(state,200,{admitted,request_id:v.request_id||null,run_id:v.run_id||null,attempt:v.attempt||null,outcome:v.outcome||null,observed_at:v.observed_at||null,finished_at:v.finished_at||null});
+  async function observe(v,runId){
+   const res=await gh(root+'/runs/'+runId);if(!res.ok)throw Error('STATUS');const run=await res.json();
+   if(run.id!==runId||run.head_branch!=='main'||run.path?.split('@')[0]!==path||run.event!=='workflow_dispatch'||run.actor?.id!==actor||run.display_title!==title(v.request_id)||!id(run.run_attempt)||!sha.test(run.head_sha||'')||!stamp(run.created_at)||!stamp(run.updated_at)||Date.parse(run.created_at)<Date.parse(v.reserved_at)-5000||Date.parse(run.updated_at)<Date.parse(run.created_at)||Date.parse(run.updated_at)>now()+5000)throw Error('RUN_MISMATCH');
+   if(v.run_id&&v.run_id!==runId)throw Error('RUN_MISMATCH');
+   const terminal=run.status==='completed';
+   if(terminal?!outcomes.has(run.conclusion):!active.has(run.status)||run.conclusion!=null)throw Error('STATUS');
+   const updated=await rpc('observe',v.request_id,runId,run.run_attempt,run.head_sha,run.updated_at,terminal?run.conclusion:null);
+   return {v:updated,state:terminal?'COMPLETED':run.status==='in_progress'?'RUNNING':'QUEUED'};
+  }
+  try{
+   const user=await fetcher(url+'/auth/v1/user',{redirect:'error',headers:{apikey:anon,Authorization:auth},signal:AbortSignal.timeout(5000)});
+   if(!user.ok)return reply('UNAUTHORIZED',401);const u=await user.json();
+   if(u?.id!==owner||u.is_anonymous!==false)return reply('FORBIDDEN',403);
+   let input;try{input=await body(req)}catch{return reply('INVALID',400);}
+   let v=await rpc('get');
+   if(input.action==='reconcile'){
+    if(v.state!=='RESERVED')return reply('NOT_RESERVED',409);
+    const found=await observe(v,input.run_id);return snapshot(found.v,found.state);
+   }
+   if(v.state==='TRACKED'||v.state==='COMPLETED'){
+    const found=await observe(v,v.run_id);v=found.v;
+    if(input.action==='status'||found.state!=='COMPLETED')return snapshot(v,found.state);
+   }
+   if(input.action==='status'||v.state==='RESERVED')return snapshot(v);
+   if(['COMPLETED','REJECTED'].includes(v.state)&&(!stamp(v.finished_at)||now()-Date.parse(v.finished_at)<600000))return snapshot(v,'COOLDOWN');
+   const list=await gh(workflow+'/runs?branch=main&per_page=30');if(!list.ok)throw Error('STATUS');
+   const runs=(await list.json()).workflow_runs;if(!Array.isArray(runs)||runs.some(x=>!x||typeof x.status!=='string'))throw Error('STATUS');
+   if(runs.some(x=>active.has(x.status)))return snapshot(v,'EXTERNAL_ACTIVE');
+   const request=makeId();if(!uuid.test(request))throw Error('ID');const claim=await rpc('reserve',request);
+   if(claim.admitted!==true||claim.state!=='RESERVED'||claim.request_id!==request)return snapshot(claim,claim.state==='COMPLETED'||claim.state==='REJECTED'?'COOLDOWN':claim.state);
+   // One POST, no retry. Correlation is an opaque, non-secret random request UUID.
+   const dispatch=await gh(workflow+'/dispatches',{method:'POST',body:JSON.stringify({ref:'main',inputs:{perf_control_request:request}})});
+   if([401,403,404].includes(dispatch.status))return snapshot(await rpc('reject',request,null,null,null,null,null,dispatch.status),'REJECTED',true);
+   if(dispatch.status!==200)return snapshot(claim,'RESERVED',true);
+   const result=await dispatch.json();if(!id(result.workflow_run_id))return snapshot(claim,'RESERVED',true);
+   const found=await observe(claim,result.workflow_run_id);return snapshot(found.v,found.state,true);
+  }catch{return reply('UNCONFIRMED',502);}
+ };
+}
