@@ -20,8 +20,12 @@ BEGIN
  OR p_source IS NULL OR p_source !~ '^[0-9a-f]{64}$' OR p_detail IS NULL OR p_detail !~ '^[0-9a-f]{64}$' THEN RETURN false; END IF;
  SELECT * INTO STRICT c FROM public.perf_publisher_claim_v103 WHERE singleton FOR UPDATE;
  IF c.owner_run IS DISTINCT FROM p_run OR c.owner_attempt IS DISTINCT FROM p_attempt OR c.owner_head IS DISTINCT FROM p_head THEN RETURN false; END IF;
- -- Controller requests stay disabled in this candidate: a public UUID alone is not authority.
- IF p_request IS NOT NULL THEN RETURN false; END IF;
+ -- A public UUID is not authority: bind to the durable observed reservation.
+ IF p_request IS NOT NULL THEN
+  PERFORM 1 FROM public.perf_report_control_v102
+   WHERE singleton AND state='TRACKED' AND request_id=p_request AND run_id=p_run AND attempt=p_attempt AND head_sha=p_head FOR UPDATE;
+  IF NOT FOUND THEN RETURN false; END IF;
+ END IF;
  SELECT performance_attribution INTO STRICT parent FROM public.portfolio_db WHERE id=1 FOR UPDATE;
  expected:=jsonb_build_object('run_id',p_run,'attempt',p_attempt,'head_sha',p_head,'request_id',p_request);
  IF parent->'perf_publication_v103' IS DISTINCT FROM expected
@@ -46,4 +50,30 @@ BEGIN
  OR EXISTS(SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE p.oid=f AND a.grantee NOT IN(p.proowner,(SELECT oid FROM pg_roles WHERE rolname='service_role')))
  OR has_table_privilege('service_role',t,'UPDATE,DELETE,TRUNCATE') THEN RAISE EXCEPTION 'receipt ACL drift'; END IF;
 END $guard$;
+-- Current active receipt check; never returns private report payload or digest.
+CREATE FUNCTION public.perf_verify_publication_v103(p_request uuid,p_run bigint,p_attempt integer,p_head text)
+RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog,public AS $
+ SELECT EXISTS(
+  SELECT 1 FROM public.perf_publication_receipt_v103 r
+  JOIN public.perf_report_control_v102 c ON c.singleton AND c.request_id=r.request_id
+  JOIN public.portfolio_db p ON p.id=1
+  WHERE r.request_id=p_request AND r.run_id=p_run AND r.attempt=p_attempt AND r.head_sha=p_head
+   AND c.run_id=r.run_id AND c.attempt=r.attempt AND c.head_sha=r.head_sha
+   AND c.state IN ('TRACKED','COMPLETED')
+   AND p.performance_attribution->'perf_publication_v103'=jsonb_build_object('run_id',r.run_id,'attempt',r.attempt,'head_sha',r.head_sha,'request_id',r.request_id)
+   AND p.performance_attribution->>'report_id'=r.report_id::text
+   AND p.performance_attribution->>'commit_sha'=r.head_sha
+   AND p.performance_attribution#>>'{production_diagnostics,source_fingerprint}'=r.source_fingerprint
+   AND p.performance_attribution#>>'{financial_econometrics,report_id}'=r.report_id::text
+   AND p.performance_attribution#>>'{financial_econometrics,detail_sha256}'=r.detail_sha256
+ );
+$;
+REVOKE ALL ON FUNCTION public.perf_verify_publication_v103(uuid,bigint,integer,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.perf_verify_publication_v103(uuid,bigint,integer,text) TO service_role;
+DO $verify_acl$
+DECLARE f regprocedure:='public.perf_verify_publication_v103(uuid,bigint,integer,text)'::regprocedure;
+BEGIN
+ IF has_function_privilege('anon',f,'EXECUTE') OR has_function_privilege('authenticated',f,'EXECUTE')
+ OR EXISTS(SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE p.oid=f AND a.grantee NOT IN(p.proowner,(SELECT oid FROM pg_roles WHERE rolname='service_role'))) THEN RAISE EXCEPTION 'receipt verifier ACL drift'; END IF;
+END $verify_acl$;
 COMMIT;
