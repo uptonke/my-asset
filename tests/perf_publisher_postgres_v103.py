@@ -1,5 +1,5 @@
 """Disposable PostgreSQL test for the isolated V103 coordination primitive."""
-import argparse, os
+import argparse, os, json
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from aos_postgres_acceptance_v110b1 import DBTest, require, DB
@@ -37,3 +37,32 @@ require(call('release',winner,2),'exact attempt release')
 require(call('claim',loser),'other publisher after release')
 db.run('DELETE FROM public.perf_publisher_history_v103;',role='service_role',denied='42501')
 print('PERF_V103_COORDINATION_PRIMITIVE_PASS')
+
+# Disposable synthetic active report, never a production portfolio row.
+db.run("CREATE TABLE public.portfolio_db(id bigint PRIMARY KEY, performance_attribution jsonb); GRANT SELECT,UPDATE ON public.portfolio_db TO service_role;")
+rid='12345678-1234-1234-1234-123456789abc'
+source='b'*64
+digest='c'*64
+parent={'report_id':rid,'commit_sha':head,'perf_publication_v103':{'run_id':loser,'attempt':1,'head_sha':head,'request_id':None},'production_diagnostics':{'source_fingerprint':source},'financial_econometrics':{'report_id':rid,'detail_sha256':digest}}
+db.run("INSERT INTO public.portfolio_db VALUES(1,'"+json.dumps(parent)+"'::jsonb);")
+db.run((Path(__file__).resolve().parents[1]/'sql/perf_publication_receipt_v103.sql').read_text())
+def receipt(run=loser,attempt=1,sha=head,request=None,report=rid,fp=source,detail=digest,role='service_role',denied=None):
+ vals=[str(run),str(attempt),"'"+sha+"'",'NULL' if request is None else "'"+request+"'","'"+report+"'","'"+fp+"'","'"+detail+"'"]
+ return db.run("SELECT public.perf_record_publication_v103("+",".join(vals)+");",role=role,denied=denied)=='t'
+for role in ('anon','authenticated'):
+ receipt(role=role,denied='42501')
+ db.run('SELECT * FROM public.perf_publication_receipt_v103;',role=role,denied='42501')
+require(not receipt(run=winner),'foreign claim')
+require(not receipt(attempt=2),'wrong attempt')
+require(not receipt(sha='d'*40),'wrong head')
+require(not receipt(request=rid),'unadmitted request')
+require(not receipt(fp='d'*64),'source mismatch')
+require(not receipt(detail='d'*64),'detail mismatch')
+db.run("UPDATE public.portfolio_db SET performance_attribution=jsonb_set(performance_attribution,'{report_id}',to_jsonb('wrong'::text));")
+require(not receipt(),'active report replacement')
+db.run("UPDATE public.portfolio_db SET performance_attribution='"+json.dumps(parent)+"'::jsonb;")
+require(receipt(),'exact active receipt')
+receipt(denied='23505')
+db.run('DELETE FROM public.perf_publication_receipt_v103;',role='service_role',denied='42501')
+require(db.run('SELECT count(*) FROM public.perf_publication_receipt_v103;')=='1','append-only evidence')
+print('PERF_V103_PUBLICATION_RECEIPT_PRIMITIVE_PASS')
