@@ -38,7 +38,9 @@ export function createPerfControlV102(env,fetcher=fetch,makeId=()=>crypto.random
    try{isolated=createOfflineTransport({readToken:env('PERF_CONTROL_GITHUB_READ_TOKEN'),dispatchToken:env('PERF_CONTROL_GITHUB_DISPATCH_TOKEN'),dispatchActor:actor,ownerActor:Number(env('PERF_CONTROL_GITHUB_OWNER_ACTOR_ID')),fetcher});}catch{return reply('DISABLED',503);}
   }else if(transportVersion!==102||!token)return reply('DISABLED',503);
   const rpc=async(action,request=null,run=null,attempt=null,head=null,observed=null,outcome=null,rejection=null)=>{
-   const res=await fetcher(url+'/rest/v1/rpc/perf_report_transition_v102',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{apikey:key,Authorization:'Bearer '+key,'content-type':'application/json'},body:JSON.stringify({p_action:action,p_request:request,p_run:run,p_attempt:attempt,p_head:head,p_observed:observed,p_outcome:outcome,p_rejection:rejection})});
+   const complete=isolated&&action==='observe'&&outcome==='success';
+   const args={p_request:request,p_run:run,p_attempt:attempt,p_head:head,p_observed:observed};
+   const res=await fetcher(url+'/rest/v1/rpc/'+(complete?'perf_complete_publication_v103':'perf_report_transition_v102'),{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{apikey:key,Authorization:'Bearer '+key,'content-type':'application/json'},body:JSON.stringify(complete?args:{...args,p_action:action,p_outcome:outcome,p_rejection:rejection})});
    if(!res.ok)throw Error('RPC');const v=await res.json();
    if(!['IDLE','RESERVED','TRACKED','COMPLETED','REJECTED'].includes(v?.state)||(v.state!=='IDLE'&&(!uuid.test(v.request_id||'')||!stamp(v.reserved_at)))||(['TRACKED','COMPLETED'].includes(v.state)&&(!id(v.run_id)||!id(v.attempt)||!sha.test(v.head_sha||'')||!stamp(v.observed_at)))||(v.state==='COMPLETED'&&!outcomes.has(v.outcome)))throw Error('RPC_SHAPE');
    return v;
@@ -51,11 +53,7 @@ export function createPerfControlV102(env,fetcher=fetch,makeId=()=>crypto.random
    if(v.run_id&&v.run_id!==runId)throw Error('RUN_MISMATCH');
    const terminal=run.status==='completed';
    if(terminal?!outcomes.has(run.conclusion):!active.has(run.status)||run.conclusion!=null)throw Error('STATUS');
-   // Success requires the private receipt to match the currently active report.
-   if(isolated&&terminal&&run.conclusion==='success'){
-    const proof=await fetcher(url+'/rest/v1/rpc/perf_verify_publication_v103',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{apikey:key,Authorization:'Bearer '+key,'content-type':'application/json'},body:JSON.stringify({p_request:v.request_id,p_run:runId,p_attempt:run.run_attempt,p_head:run.head_sha})});
-    if(!proof.ok||await proof.json()!==true)throw Error('PUBLICATION_UNCONFIRMED');
-   }
+   // V103 successful observation verifies and completes inside a single DB transaction.
    const updated=await rpc('observe',v.request_id,runId,run.run_attempt,run.head_sha,run.updated_at,terminal?run.conclusion:null);
    return {v:updated,state:terminal?'COMPLETED':run.status==='in_progress'?'RUNNING':'QUEUED'};
   }
