@@ -704,3 +704,45 @@ html,body,#app.terminal-bbg {font-size:13px!important}
 #app .ia-holdings-diagnostics>summary {cursor:pointer;color:#d9ad57;font-weight:600;padding:8px 0}
 #app .ia-holdings-diagnostics #quant-meta-inline-panel-v10 {margin:8px 0 0}
 #app :is(#portfolio-overview,#port-nav-change,#attr-trade-explorer,#synthetic-risk-engine-v03,#mon-decision-center,#mon-alert-center,#mon-governance-evidence,#ledger-wizard,#ledger-records):focus-visible {outline:2px solid #d9ad57;outline-offset:2px}
+
+/* UI 1.2.0 — responsive layout and keyboard access; no financial semantics. */
+#app .terminal-skip-link {position:fixed;top:8px;left:12px;z-index:1100;transform:translateY(-200%);padding:10px 16px;background:#172235;color:#f1d08b;border:2px solid #d9ad57;border-radius:6px}
+#app .terminal-skip-link:focus {transform:none}
+#app :is(#terminal-main,#holdingsBodyScroll,#ledger-table-scroll):focus-visible {outline:2px solid #d9ad57;outline-offset:-2px}
+#app #terminal-main {scroll-margin-top:calc(var(--app-header-height,70px) + 12px)}
+#app .ledger-responsive-grid {display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start;min-width:0}
+#app .ledger-responsive-grid>:is(#ledger-wizard,#ledger-sop,#ledger-records) {width:auto;min-width:0;max-width:100%;box-sizing:border-box}
+#app #ledger-table-scroll {min-width:0;max-width:100%;box-sizing:border-box;overflow-x:auto}
+#app #ledger-table-scroll table {min-width:560px}
+#app .holdings-terminal-view :is(#holdingsBodyScroll,#holdingsHeaderScroll) {max-width:100%;min-width:0;box-sizing:border-box}
+#app .holdings-terminal-view :is(.bloomberg-table-header,.holdings-body-table) {table-layout:fixed;width:2954px;min-width:100%;max-width:none}
+#app .holdings-terminal-view .holdings-body-table td:nth-child(21) {white-space:normal;overflow-wrap:anywhere}
+#app .holdings-terminal-view .holdings-body-table :is(input,select) {max-width:100%;box-sizing:border-box}
+#app .holdings-terminal-view .holdings-exec-toolbar select {max-width:100%}
+#app .terminal-main :is(.chart-card,.nav-chart-stage) {min-width:0;box-sizing:border-box}
+@media(min-width:768px) {
+ #app .ledger-responsive-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app #ledger-records {grid-column:1/-1}
+}
+@media(min-width:1024px) {
+ #app .holdings-terminal-view .holdings-terminal-shell {overflow:visible!important}
+ #app .holdings-terminal-view .holdings-fake-header-anchor {position:sticky;top:var(--app-header-height,70px);height:auto;z-index:40}
+ #app .holdings-terminal-view .holdings-fake-header {position:relative;top:auto!important}
+}
+@media(min-width:1600px) {
+ #app .ledger-responsive-grid {grid-template-columns:minmax(300px,360px) minmax(260px,300px) minmax(0,1fr)}
+ #app #ledger-records {grid-column:auto}
+ #app #ledger-sop {position:sticky;top:calc(var(--app-header-height,70px) + 16px)}
+}
+@media(min-width:1800px) {
+ #app.terminal-bbg>.terminal-main {padding-inline:clamp(24px,2vw,48px)}
+ #app.terminal-bbg .terminal-main .nav-chart-stage {min-height:clamp(460px,44vh,650px)}
+}
+@media(max-width:767px) {
+ #app .terminal-main .nav-trend-card {min-height:360px!important}
+ #app .terminal-main .nav-chart-stage {min-height:280px}
+ #app #terminal-main {scroll-margin-top:72px}
+ #app .ia-priority-nav button {min-height:44px}
+ #app .holdings-exec-toolbar :is(button,select) {min-height:44px}
+ #app .terminal-page-heading {flex-wrap:wrap}
+}
