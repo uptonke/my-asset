@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"scripts"))
-from perf_publisher_recovery_v103 import WORKFLOW_PATHS, terminal_witness, recover_explicitly
+from perf_publisher_recovery_v103 import WORKFLOW_PATHS, terminal_witness, recover_explicitly, recover_v110
 
 class RecoveryTests(unittest.TestCase):
     def setUp(self):
@@ -61,3 +61,24 @@ class RecoveryTests(unittest.TestCase):
             wrapper=(ROOT/rel).read_text()
             self.assertNotIn("PERF_PUBLISHER_COORDINATION_V103:",wrapper)
             self.assertNotIn("PERF_PUBLISHER_STRICT_V110:",wrapper)
+
+    def test_v110_recovery_reads_exact_attempt_and_single_atomic_rpc(self):
+        def reader(token,run,attempt):
+            self.assertEqual((token,run,attempt),("synthetic-read",42,2))
+            return self.run
+        self.assertTrue(recover_v110(self.claim,"synthetic-read",self,approved=True,read_attempt=reader,now=self.now))
+        self.assertEqual(self.calls,[("perf_recover_publisher_v110",{"p_run":42,"p_attempt":2,"p_head":"a"*40,"p_terminal":"failure","p_terminal_at":"2026-12-16T00:00:00Z"})])
+        self.calls.clear()
+        self.run["run_attempt"]=3
+        with self.assertRaisesRegex(RuntimeError,"TERMINAL_UNCONFIRMED"):
+            recover_v110(self.claim,"synthetic-read",self,approved=True,read_attempt=reader,now=self.now)
+        self.assertEqual(self.calls,[])
+        self.run["run_attempt"]=2
+        self.result=None
+        with self.assertRaisesRegex(RuntimeError,"UNCONFIRMED"):
+            recover_v110(self.claim,"synthetic-read",self,approved=True,read_attempt=reader,now=self.now)
+        self.assertEqual(len(self.calls),1)
+    def test_v110_no_approval_means_no_read_or_write(self):
+        with self.assertRaisesRegex(RuntimeError,"NOT_APPROVED"):
+            recover_v110(self.claim,"synthetic-read",self,approved=False,read_attempt=lambda *args:self.fail("read"),now=self.now)
+        self.assertEqual(self.calls,[])
