@@ -72,4 +72,43 @@ END $success_guard$;
 REVOKE ALL ON FUNCTION public.perf_guard_success_v103() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER perf_guard_success_v103 BEFORE INSERT OR UPDATE ON public.perf_report_control_v102
 FOR EACH ROW EXECUTE FUNCTION public.perf_guard_success_v103();
+-- Remove raw mutation grants in strict mode; keep only reviewed narrow RPCs.
+-- The ordinary release path needs a persisted receipt. A no-publication or
+-- interrupted run must be recovered by the independent terminal observer.
+CREATE OR REPLACE FUNCTION public.perf_publisher_transition_v103(p_action text,p_run bigint,p_attempt integer,p_head text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $strict_claim$
+DECLARE c public.perf_publisher_claim_v103%ROWTYPE;
+BEGIN
+ IF p_run IS NULL OR p_run<=0 OR p_attempt IS NULL OR p_attempt<=0 OR p_head IS NULL OR p_head !~ '^[0-9a-f]{40}$' THEN RAISE EXCEPTION 'invalid publisher identity'; END IF;
+ SELECT * INTO STRICT c FROM public.perf_publisher_claim_v103 WHERE singleton FOR UPDATE;
+ IF p_action='claim' THEN
+  IF c.owner_run IS NOT NULL OR EXISTS(SELECT 1 FROM public.perf_publisher_history_v103 WHERE run_id=p_run AND (attempt>=p_attempt OR head_sha<>p_head)) THEN RETURN false; END IF;
+  INSERT INTO public.perf_publisher_history_v103(run_id,attempt,head_sha) VALUES(p_run,p_attempt,p_head);
+  UPDATE public.perf_publisher_claim_v103 SET owner_run=p_run,owner_attempt=p_attempt,owner_head=p_head WHERE singleton;
+  RETURN true;
+ ELSIF p_action='release' THEN
+  IF c.owner_run IS DISTINCT FROM p_run OR c.owner_attempt IS DISTINCT FROM p_attempt OR c.owner_head IS DISTINCT FROM p_head
+   OR NOT EXISTS(SELECT 1 FROM public.perf_publication_receipt_v103 WHERE run_id=p_run AND attempt=p_attempt AND head_sha=p_head) THEN RETURN false; END IF;
+  UPDATE public.perf_publisher_claim_v103 SET owner_run=NULL,owner_attempt=NULL,owner_head=NULL WHERE singleton;
+  RETURN true;
+ END IF;
+ RAISE EXCEPTION 'invalid publisher action';
+END $strict_claim$;
+ALTER FUNCTION public.perf_claim_controller_v103(uuid,bigint,integer,text) SECURITY DEFINER;
+ALTER FUNCTION public.perf_claim_controller_v103(uuid,bigint,integer,text) SET search_path TO pg_catalog;
+ALTER FUNCTION public.perf_record_publication_v103(bigint,integer,text,uuid,uuid,text,text) SECURITY DEFINER;
+ALTER FUNCTION public.perf_record_publication_v103(bigint,integer,text,uuid,uuid,text,text) SET search_path TO pg_catalog;
+ALTER FUNCTION public.perf_report_transition_v102(text,uuid,bigint,integer,text,timestamptz,text,integer) SECURITY DEFINER;
+ALTER FUNCTION public.perf_report_transition_v102(text,uuid,bigint,integer,text,timestamptz,text,integer) SET search_path TO pg_catalog;
+ALTER FUNCTION public.perf_complete_publication_v103(uuid,bigint,integer,text,timestamptz) SECURITY DEFINER;
+ALTER FUNCTION public.perf_complete_publication_v103(uuid,bigint,integer,text,timestamptz) SET search_path TO pg_catalog;
+REVOKE UPDATE ON public.perf_publisher_claim_v103,public.perf_report_control_v102 FROM service_role;
+REVOKE INSERT ON public.perf_publisher_history_v103,public.perf_publication_receipt_v103,public.perf_report_events_v102 FROM service_role;
+DO $mutation_acl$
+DECLARE t regclass;
+BEGIN
+ FOREACH t IN ARRAY ARRAY['public.perf_publisher_claim_v103'::regclass,'public.perf_report_control_v102'::regclass,'public.perf_publisher_history_v103'::regclass,'public.perf_publication_receipt_v103'::regclass,'public.perf_report_events_v102'::regclass] LOOP
+  IF has_table_privilege('service_role',t,'INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER') THEN RAISE EXCEPTION 'PERF strict mutation ACL drift'; END IF;
+ END LOOP;
+END $mutation_acl$;
 COMMIT;
