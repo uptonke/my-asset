@@ -167,6 +167,18 @@ proof(denied='P0001')
 # Recovery is a distinct, restricted observer permission; no timeout unlock.
 db.run('CREATE ROLE perf_recovery_observer_v103 NOLOGIN NOSUPERUSER NOBYPASSRLS;')
 db.run((root/'sql/perf_publisher_recovery_v103.sql').read_text())
+# F03: historical success remains immutable after legitimate parent invalidation.
+db.run((root/'sql/perf_completed_history_v111.sql').read_text())
+def historical(request=req3,run=4,attempt=1,sha=head,role='service_role',denied=None):
+ return db.run(f"SELECT public.perf_read_completed_v111('{request}',{run},{attempt},'{sha}',clock_timestamp());",role=role,denied=denied)
+for role in ('anon','authenticated'):historical(role=role,denied='42501')
+historical(request=req,denied='P0001')
+historical(attempt=2,denied='P0001')
+v111=json.loads(historical())
+require(v111['state']=='COMPLETED' and v111['outcome']=='success' and v111['publication_state']=='SUPERSEDED_OR_INVALIDATED' and 'publication_proof' not in v111,'historical success without current proof')
+require(db.run("SELECT outcome FROM public.perf_report_control_v102;")=='success','historical status does not mutate terminal evidence')
+print('PERF_V111_HISTORICAL_PROOF_PASS')
+
 require(call('claim',5),'interrupted publisher fixture')
 require(not call('release',5),'legacy release without receipt cannot unlock')
 db.run("UPDATE public.perf_publisher_claim_v103 SET owner_run=NULL,owner_attempt=NULL,owner_head=NULL;",role='service_role',denied='42501')
