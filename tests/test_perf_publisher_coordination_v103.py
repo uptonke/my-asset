@@ -67,7 +67,7 @@ class ClaimTests(unittest.TestCase):
         self.assertEqual(len(self.calls),1)
     def test_receipt_rejects_request_and_mismatch(self):
         report={"commit_sha":self.head(),"report_id":"12345678-1234-1234-1234-123456789abc","production_diagnostics":{"source_fingerprint":"b"*64},"financial_econometrics":{"report_id":"wrong","detail_sha256":"c"*64}}
-        with self.assertRaisesRegex(RuntimeError,"CONTROLLER_DISABLED"):
+        with self.assertRaisesRegex(RuntimeError,"CONTROLLER_CLAIM_UNVERIFIED"):
             bind_report({**self.env,"PERF_CONTROL_REQUEST":"synthetic"},report)
         bind_report(self.env,report)
         with self.assertRaisesRegex(RuntimeError,"RECEIPT_MANIFEST"):
@@ -78,3 +78,31 @@ class ClaimTests(unittest.TestCase):
         main=(root/"scripts/build_performance_attribution.py").read_text().split("def main():",1)[1]
         self.assertLess(main.index("bind_report(os.environ,report)"),main.index("summary,detail,parts=prepare_chunked_report"))
         self.assertLess(main.index("verify_published_readback(client,q.SUPABASE_TABLE"),main.index("record_verified_publication(os.environ,client,summary)"))
+
+    def test_controller_candidate_binds_authenticated_run_and_receipt(self):
+        from perf_control_base_v103 import FIXED,DISABLED
+        req="12345678-1234-1234-1234-123456789abd"
+        rid="12345678-1234-1234-1234-123456789abc"
+        env={**self.env,**FIXED,**dict.fromkeys(DISABLED,"false"),"GITHUB_EVENT_NAME":"workflow_dispatch","PERF_CONTROL_REQUEST":req,"PERF_CONTROL_GITHUB_READ_TOKEN":"synthetic-read","PERF_CONTROL_GITHUB_ACTOR_ID":"9","PERF_CONTROL_GITHUB_OWNER_ACTOR_ID":"10"}
+        run={"id":42,"run_attempt":1,"head_sha":self.head(),"head_branch":"main","event":"workflow_dispatch","status":"in_progress","conclusion":None,"display_title":"PERF control "+req,"path":".github/workflows/update-private-performance-attribution.yml","actor":{"id":9},"triggering_actor":{"id":9}}
+        def reader(token,run_id):
+            self.assertEqual((token,run_id),("synthetic-read",42))
+            return run
+        report={"commit_sha":self.head(),"report_id":rid,"production_diagnostics":{"source_fingerprint":"b"*64},"financial_econometrics":{"report_id":rid,"detail_sha256":"c"*64}}
+        run["triggering_actor"]["id"]=10
+        with self.assertRaisesRegex(RuntimeError,"ACTOR_MISMATCH"):
+            with publisher_claim(env,self.connect,self.head,read_run=reader):self.fail("executed")
+        self.assertEqual(self.calls,[])
+        run["triggering_actor"]["id"]=9
+        with publisher_claim(env,self.connect,self.head,read_run=reader):
+            self.assertEqual(self.calls[0][0],"perf_claim_controller_v103")
+            bind_report(env,report)
+            self.assertEqual(report["perf_publication_v103"]["request_id"],req)
+            record_verified_publication(env,self,report)
+            self.assertEqual(self.calls[-1][1]["p_request"],req)
+        self.assertEqual(self.calls[-1][1]["p_action"],"release")
+        with self.assertRaisesRegex(RuntimeError,"CLAIM_UNVERIFIED"):
+            bind_report(env,report)
+    def test_controller_does_not_bypass_disabled_coordination(self):
+        with self.assertRaisesRegex(RuntimeError,"REQUIRES_COORDINATION"):
+            with publisher_claim({"PERF_CONTROL_REQUEST":"synthetic"},self.connect,self.head):self.fail("executed")
