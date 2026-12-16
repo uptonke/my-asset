@@ -1241,6 +1241,9 @@ def main():
             meta["base_commit_sha"]=(old.get("ops_metadata") or {}).get("base_commit_sha",old.get("commit_sha")) if reuse else commit_sha.lower()
             for key,entry in meta["modules"].items():
                 if entry["state"]=="UPDATED":entry["commit_sha"]=commit_sha.lower()
+        from perf_publisher_coordination_v103 import bind_report
+        report.pop('perf_publication_v103',None) # Never carry an older publication binding.
+        bind_report(os.environ,report)
         summary,detail,parts=prepare_chunked_report(report,report_id)
         for label,obj in (("FULL",report),("SUMMARY",summary),("DETAIL",detail)):
             encoded=json.dumps(obj,allow_nan=False,ensure_ascii=False,separators=(",",":")).encode("utf-8")
@@ -1258,6 +1261,8 @@ def main():
         if sealed:finalize_sealed_report(client,q.SUPABASE_TABLE,row_id,row,summary)
         else:finalize_chunked_report(client,q.SUPABASE_TABLE,row_id,row,summary)
     verify_published_readback(client,q.SUPABASE_TABLE,row_id,report_id,summary,parts,detail)
+    from perf_publisher_coordination_v103 import record_verified_publication
+    record_verified_publication(os.environ,client,summary)
     # Independent research archive is optional; do not alter the published report.
     if not reuse and os.getenv("ECON_RESEARCH_GOVERNANCE_ENABLED","false").lower()=="true":
         if os.getenv("ECON_RESEARCH_GOVERNANCE_V1745_ENABLED","false").lower()=="true":
