@@ -5,6 +5,21 @@ from contextvars import ContextVar
 
 _controller_claim=ContextVar('perf_controller_claim_v103',default=None)
 _active_claim=ContextVar('perf_active_claim_v110',default=None)
+_noop=ContextVar('perf_noop_v110',default=None)
+
+def mark_clean_exit(env, reason):
+    if env.get('PERF_PUBLISHER_STRICT_V110','false')!='true' or reason is None:
+        return
+    require_publisher_claim(env)
+    if env.get('PERF_CONTROL_REQUEST') or reason not in ('FRESH_SKIP','DIAGNOSTICS_ONLY'):
+        raise RuntimeError('PERF_NOOP_NOT_ALLOWED')
+    if reason=='DIAGNOSTICS_ONLY' and env.get('OPS_MODE')!='DIAGNOSTICS':
+        raise RuntimeError('PERF_NOOP_MODE')
+    if reason=='FRESH_SKIP' and (env.get('ATTRIBUTION_IF_STALE','false').lower()!='true' or env.get('OPS_MODE') in ('MC','MC_OPT')):
+        raise RuntimeError('PERF_NOOP_MODE')
+    if _noop.get() is not None:
+        raise RuntimeError('PERF_NOOP_DUPLICATE')
+    _noop.set(reason)
 
 def require_publisher_claim(env):
     flag=env.get('PERF_PUBLISHER_COORDINATION_V103','false')
@@ -118,11 +133,18 @@ def publisher_claim(env, connect, checked_head,*,read_run=fetch_run):
         transition("claim")
     ctx=_controller_claim.set((req,args) if req else None)
     active=_active_claim.set((req,args))
+    noop=_noop.set(None)
     # Do not release on failed or interrupted work, or retry ambiguous writes.
     try:
         yield
-        transition("release")
+        if _noop.get() is not None:
+            response=client.rpc('perf_release_noop_v110',{**args,'p_reason':_noop.get()}).execute()
+            if response.data is not True:
+                raise RuntimeError('PERF_NOOP_RELEASE_UNCONFIRMED')
+        else:
+            transition("release")
     finally:
+        _noop.reset(noop)
         _active_claim.reset(active)
         _controller_claim.reset(ctx)
 
