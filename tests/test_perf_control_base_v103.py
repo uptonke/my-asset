@@ -49,5 +49,9 @@ class ControllerBase(unittest.TestCase):
         # GitHub expressions use nonempty strings (including 'false') as truthy.
         # These assertions inspect actual YAML; they do not execute GitHub expressions.
         self.assertNotIn("PERF_CONTROL_GITHUB_DISPATCH_TOKEN:",workflow)
+        self.assertIn("PERF_CONTROL_GITHUB_READ_TOKEN: ${{ inputs.perf_control_request && vars.PERF_PUBLISHER_STRICT_V110 == 'true' && secrets.PERF_CONTROL_RUN_READ_TOKEN || '' }}",workflow)
+        self.assertIn("PERF_CONTROL_GITHUB_ACTOR_ID: ${{ inputs.perf_control_request && vars.PERF_CONTROL_GITHUB_ACTOR_ID || '' }}",workflow)
+        self.assertIn("PERF_CONTROL_GITHUB_OWNER_ACTOR_ID: ${{ inputs.perf_control_request && vars.PERF_CONTROL_GITHUB_OWNER_ACTOR_ID || '' }}",workflow)
+
 
 if __name__=="__main__":unittest.main()
