@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createPerfControlV102,createPerfControlV103,createPerfControlV110,createPerfControlV111} from '../supabase/functions/perf-report-control-v100/proxy-v102.mjs';
+import {createPerfControlV102,createPerfControlV103,createPerfControlV110,createPerfControlV111,createPerfControlV112} from '../supabase/functions/perf-report-control-v100/proxy-v102.mjs';
 const owner='00000000-0000-4000-8000-000000000001',rid='00000000-0000-4000-8000-000000000002',head='a'.repeat(40);
 const t=Date.parse('2026-12-16T00:00:00Z'),iso=n=>new Date(n).toISOString();
 const response=(v,status=200)=>new Response(JSON.stringify(v),{status});
@@ -28,7 +28,7 @@ function fixture(version=102){
     if(f.publicationVerified!==true)return response({},409);
     p.p_action='observe';p.p_outcome='success';
    }else if(version>=103&&p.p_outcome==='success')throw Error('non-atomic success forbidden');
-   if(p.p_action==='reserve'&&(s.state==='IDLE'||(version===111&&s.state==='COMPLETED'&&clock-Date.parse(s.finished_at)>=600000&&p.p_request!==s.request_id))){s={state:'RESERVED',request_id:p.p_request,reserved_at:iso(clock)};admitted=true;}
+   if(p.p_action==='reserve'&&(s.state==='IDLE'||(version>=111&&s.state==='COMPLETED'&&clock-Date.parse(s.finished_at)>=600000&&p.p_request!==s.request_id))){s={state:'RESERVED',request_id:p.p_request,reserved_at:iso(clock)};admitted=true;}
    if(p.p_action==='observe'){
     if(f.failObserve)return response({},503);
     if(s.request_id!==p.p_request||(s.run_id&&s.run_id!==p.p_run)||(s.attempt&&p.p_attempt<s.attempt))return response({},409);
@@ -46,14 +46,21 @@ function fixture(version=102){
    return f.dispatch==='ambiguous'?new Response(null,{status:204}):response({workflow_run_id:123});
   }
   if(url.includes('/runs?')){
+   if(url.includes('status=')){
+    const status=new URL(url).searchParams.get('status');
+    assert.ok(url.startsWith('https://api.github.com/repos/uptonke/my-asset/actions/runs?branch=main&'));
+    if(f.activeError===status)return response({},429);
+    if(f.activeIncomplete===status)return response({total_count:2,workflow_runs:[]});
+    return response(f.activeStatus===status?{total_count:31,workflow_runs:[{id:888,status}]}:{total_count:0,workflow_runs:[]});
+   }
    if(!url.includes('created='))return response({workflow_runs:[]});
-   const runs=f.duplicates?[run,{...run,id:124}]:[run];
+   const runs=f.noRun?[]:f.duplicates?[run,{...run,id:124}]:[run];
    return response({workflow_runs:runs,total_count:f.incomplete?101:runs.length});
   }
   if(url.endsWith('/runs/123'))return response(run);
   throw Error('unexpected route');
  };
- const factory=version===111?createPerfControlV111:version===110?createPerfControlV110:version===103?createPerfControlV103:createPerfControlV102;
+ const factory=version===112?createPerfControlV112:version===111?createPerfControlV111:version===110?createPerfControlV110:version===103?createPerfControlV103:createPerfControlV102;
  f.handler=()=>factory(k=>f.env[k],fetcher,()=>f.nextId||rid,{offlineDispatchFixture:true,now:()=>clock});
  f.disabled=factory(k=>f.env[k],fetcher,()=>rid);
  return f;
@@ -130,3 +137,17 @@ f.historyError=false;f.dispatch='ambiguous';
 const next=await (await call(h,'start')).json();assert.equal(next.state,'RESERVED');assert.equal(next.request_id,f.nextId);assert.equal(f.posts,2);
 await call(h,'start');assert.equal(f.posts,2);
 console.log('PERF_V111_HISTORICAL_ADMISSION_PASS');
+
+// F07 repo-wide status-filtered preflight, F02 absent run is NOT proof of no dispatch.
+for(const status of ['queued','in_progress','waiting','pending','requested']){
+ f=fixture(112);f.activeStatus=status;h=f.handler();
+ assert.equal((await (await call(h,'start')).json()).state,'EXTERNAL_ACTIVE');assert.equal(f.posts,0);
+}
+for(const kind of ['activeError','activeIncomplete']){
+ f=fixture(112);f[kind]='pending';h=f.handler();assert.equal((await call(h,'start')).status,502);assert.equal(f.posts,0);
+}
+f=fixture(112);f.dispatch='throw';f.noRun=true;h=f.handler();assert.equal((await call(h,'start')).status,502);assert.equal(f.state().state,'RESERVED');
+assert.equal((await call(h,'reconcile',{run_id:123})).status,502);assert.equal(f.posts,1);
+assert.equal((await (await call(h,'start')).json()).state,'RESERVED');assert.equal(f.posts,1);
+f.noRun=false;assert.equal((await (await call(h,'reconcile',{run_id:123})).json()).state,'QUEUED');assert.equal(f.posts,1);
+console.log('PERF_V112_QUEUE_AND_LATE_RUN_PASS');

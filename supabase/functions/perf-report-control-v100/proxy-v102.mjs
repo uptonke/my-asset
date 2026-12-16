@@ -22,7 +22,7 @@ async function body(req){
  if(v.action==='reconcile'&&Object.keys(v).length===2&&id(v.run_id))return v;
  throw Error('BODY');
 }
-export function createPerfControlV102(env,fetcher=fetch,makeId=()=>crypto.randomUUID(),{offlineDispatchFixture=false,now=()=>Date.now(),transportVersion=102,exactReadback=false,historicalReadback=false}={}){
+export function createPerfControlV102(env,fetcher=fetch,makeId=()=>crypto.randomUUID(),{offlineDispatchFixture=false,now=()=>Date.now(),transportVersion=102,exactReadback=false,historicalReadback=false,repositoryPreflight=false}={}){
  return async req=>{
   if(req.headers.get('origin')&&req.headers.get('origin')!==origin)return reply('FORBIDDEN',403);
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
@@ -94,9 +94,14 @@ export function createPerfControlV102(env,fetcher=fetch,makeId=()=>crypto.random
    }
    if(input.action==='status'||v.state==='RESERVED')return snapshot(v);
    if(['COMPLETED','REJECTED'].includes(v.state)&&(!stamp(v.finished_at)||now()-Date.parse(v.finished_at)<600000))return snapshot(v,'COOLDOWN');
+   if(repositoryPreflight){
+    if(!isolated)throw Error('TRANSPORT');
+    if(await isolated.repositoryActive())return snapshot(v,'EXTERNAL_ACTIVE');
+   }else{
    const list=await (isolated?isolated.listRuns():gh(workflow+'/runs?branch=main&per_page=30'));if(!list.ok)throw Error('STATUS');
    const runs=(await list.json()).workflow_runs;if(!Array.isArray(runs)||runs.some(x=>!x||typeof x.status!=='string'))throw Error('STATUS');
    if(runs.some(x=>active.has(x.status)))return snapshot(v,'EXTERNAL_ACTIVE');
+   }
    const request=makeId();if(!uuid.test(request))throw Error('ID');const claim=await rpc('reserve',request);
    if(claim.admitted!==true||claim.state!=='RESERVED'||claim.request_id!==request)return snapshot(claim,claim.state==='COMPLETED'||claim.state==='REJECTED'?'COOLDOWN':claim.state);
    // One POST, no retry. Correlation is an opaque, non-secret random request UUID.
@@ -121,4 +126,8 @@ export function createPerfControlV110(env,fetcher=fetch,makeId=()=>crypto.random
 
 export function createPerfControlV111(env,fetcher=fetch,makeId=()=>crypto.randomUUID(),options={}){
  return createPerfControlV102(env,fetcher,makeId,{...options,transportVersion:103,exactReadback:true,historicalReadback:true});
+}
+
+export function createPerfControlV112(env,fetcher=fetch,makeId=()=>crypto.randomUUID(),options={}){
+ return createPerfControlV102(env,fetcher,makeId,{...options,transportVersion:103,exactReadback:true,historicalReadback:true,repositoryPreflight:true});
 }
