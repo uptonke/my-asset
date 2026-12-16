@@ -1033,6 +1033,8 @@ def read_prior_econometrics(client,row,row_id,*,strict=False):
         return None
 
 def main():
+    from perf_control_base_v103 import guard_controller
+    guard_controller(os.environ)
     if not os.getenv("SUPABASE_SECRET_KEY") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
         os.environ["SUPABASE_SECRET_KEY"]=os.environ["SUPABASE_SERVICE_ROLE_KEY"]
     import update_stock_meta as q
@@ -1239,6 +1241,9 @@ def main():
             meta["base_commit_sha"]=(old.get("ops_metadata") or {}).get("base_commit_sha",old.get("commit_sha")) if reuse else commit_sha.lower()
             for key,entry in meta["modules"].items():
                 if entry["state"]=="UPDATED":entry["commit_sha"]=commit_sha.lower()
+        from perf_publisher_coordination_v103 import bind_report
+        report.pop('perf_publication_v103',None) # Never carry an older publication binding.
+        bind_report(os.environ,report)
         summary,detail,parts=prepare_chunked_report(report,report_id)
         for label,obj in (("FULL",report),("SUMMARY",summary),("DETAIL",detail)):
             encoded=json.dumps(obj,allow_nan=False,ensure_ascii=False,separators=(",",":")).encode("utf-8")
@@ -1256,6 +1261,8 @@ def main():
         if sealed:finalize_sealed_report(client,q.SUPABASE_TABLE,row_id,row,summary)
         else:finalize_chunked_report(client,q.SUPABASE_TABLE,row_id,row,summary)
     verify_published_readback(client,q.SUPABASE_TABLE,row_id,report_id,summary,parts,detail)
+    from perf_publisher_coordination_v103 import record_verified_publication
+    record_verified_publication(os.environ,client,summary)
     # Independent research archive is optional; do not alter the published report.
     if not reuse and os.getenv("ECON_RESEARCH_GOVERNANCE_ENABLED","false").lower()=="true":
         if os.getenv("ECON_RESEARCH_GOVERNANCE_V1745_ENABLED","false").lower()=="true":
@@ -1296,7 +1303,18 @@ def main():
 if __name__=="__main__":
     try:
         from econometrics_runtime import session_from_env
-        run_with_cas_rebuild(main,session_from_env,os.getenv("OPS_MODE","LEGACY"))
+        from perf_control_base_v103 import guard_controller
+        from perf_publisher_coordination_v103 import publisher_claim
+        guard_controller(os.environ)
+        def connect_for_claim():
+            if not os.getenv("SUPABASE_SECRET_KEY") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
+                os.environ["SUPABASE_SECRET_KEY"]=os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+            import update_stock_meta as q
+            return q.connect_supabase()
+        def checked_head():
+            return subprocess.check_output(["git","rev-parse","HEAD"],cwd=Path(__file__).resolve().parent.parent,text=True,timeout=5).strip()
+        with publisher_claim(os.environ,connect_for_claim,checked_head):
+            run_with_cas_rebuild(main,session_from_env,os.getenv("OPS_MODE","LEGACY"))
     except Exception:
         print("PERFORMANCE_ATTRIBUTION_BLOCKED: source, validation or database error; check migrations and credentials")
         raise SystemExit(1)

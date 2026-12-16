@@ -34,3 +34,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0010 — PERF recovery and disabled admission](0010-perf-recovery-disabled-admission.md) (proposed)
 
 - [ADR 0011 — 分頁內的總部模擬決策](0011-hq-local-decisions.md) (proposed)
+
+- [ADR 0012 — PERF strict publication fence and terminal recovery](0012-perf-strict-publication-fence.md) (proposed)
