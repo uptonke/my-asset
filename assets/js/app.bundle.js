@@ -1719,6 +1719,7 @@ ${JSON.stringify(croCompact(candidates))}
         async function perfReportRequest(action,automatic=false){
             if(!['start','status'].includes(action)||perfRevoked||!isLoggedIn.value||!cloudHydrated.value)return;
             if(action==='start'&&!perfDispatchAuthorized){perfControlStatus.value='正式派送未授權，請勿重送。';return;}
+            if(automatic&&Date.now()>=perfDeadline){perfControlStatus.value+='；自動查詢已停止，請手動查詢進度。';return;}
             if(perfControlBusy.value){if(automatic)perfSchedule();return;}
             if(action==='start'&&(perfControlActive.value||perfPendingRead||perfDirty())){
                 perfControlStatus.value='已有請求、待讀取或未核證的本機變更；請先核對。';return;

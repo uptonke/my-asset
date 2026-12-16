@@ -57,6 +57,15 @@ export function createPerfControlV102(env,fetcher=fetch,makeId=()=>crypto.random
    let v=await rpc('get');
    if(input.action==='reconcile'){
     if(v.state!=='RESERVED')return reply('NOT_RESERVED',409);
+    // Exact title is a public, non-secret correlation label, not authorization.
+    // Refuse incomplete listings and ambiguous matches rather than guessing a run.
+    const since=new Date(Date.parse(v.reserved_at)-5000).toISOString().replace(/\.\d{3}Z$/,'Z');
+    const listing=await gh(workflow+'/runs?branch=main&event=workflow_dispatch&per_page=100&created='+encodeURIComponent('>='+since));
+    if(!listing.ok)throw Error('RECONCILE_LIST');
+    const l=await listing.json();
+    if(!Array.isArray(l.workflow_runs)||!Number.isSafeInteger(l.total_count)||l.total_count!==l.workflow_runs.length||l.total_count>100)throw Error('RECONCILE_INCOMPLETE');
+    const matches=l.workflow_runs.filter(x=>x?.display_title===title(v.request_id));
+    if(matches.length!==1||matches[0].id!==input.run_id)throw Error('RECONCILE_AMBIGUOUS');
     const found=await observe(v,input.run_id);return snapshot(found.v,found.state);
    }
    if(v.state==='TRACKED'||v.state==='COMPLETED'){
@@ -72,7 +81,7 @@ export function createPerfControlV102(env,fetcher=fetch,makeId=()=>crypto.random
    if(claim.admitted!==true||claim.state!=='RESERVED'||claim.request_id!==request)return snapshot(claim,claim.state==='COMPLETED'||claim.state==='REJECTED'?'COOLDOWN':claim.state);
    // One POST, no retry. Correlation is an opaque, non-secret random request UUID.
    const dispatch=await gh(workflow+'/dispatches',{method:'POST',body:JSON.stringify({ref:'main',inputs:{perf_control_request:request}})});
-   if([401,403,404].includes(dispatch.status))return snapshot(await rpc('reject',request,null,null,null,null,null,dispatch.status),'REJECTED',true);
+   if([401,403,404].includes(dispatch.status))return snapshot(await rpc('reject',request,null,null,null,null,null,dispatch.status),'REJECTED',false);
    if(dispatch.status!==200)return snapshot(claim,'RESERVED',true);
    const result=await dispatch.json();if(!id(result.workflow_run_id))return snapshot(claim,'RESERVED',true);
    const found=await observe(claim,result.workflow_run_id);return snapshot(found.v,found.state,true);
