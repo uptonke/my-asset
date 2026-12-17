@@ -14,7 +14,7 @@ export function surfaces({ paint }) {
         dy = wood ? 44 : 128;
       for (let y = 0; y < h; y += dy) {
         for (let x = wood ? -random() * dx : 0; x < w; x += dx) {
-          c.fillStyle = wood ? '#f3d4ae' : '#ecf1f3';
+          c.fillStyle = wood ? '#c69c78' : '#e3e4df';
           c.fillRect(x, y, dx - 1, dy - 1);
           c.fillStyle = 'rgba(122,76,46,' + random() * (wood ? 0.15 : 0.042) + ')';
           c.fillRect(x, y, dx - 1, dy - 1);
@@ -38,7 +38,40 @@ export function surfaces({ paint }) {
       rect(0, 0, 512, 288, main);
       rect(0, 0, 512, 30, '#ffffff20');
       for (let i = 0; i < 3; i++) rect(15 + 15 * i, 10, 8, 8, accent);
-      rect(80, 11, 120, 6, '#b8ddff');
+      c.font = 'bold 18px sans-serif';
+      c.fillStyle = '#cfebff';
+      c.fillText('SIM  /  ' + mode.toUpperCase(), 80, 22);
+      if (mode === 'matrix') {
+        for (let i = 0; i < 11; i++)
+          for (let j = 0; j < 6; j++)
+            rect(
+              13 + i * 45,
+              46 + j * 39,
+              40,
+              34,
+              ['#335176', '#44789a', '#5ca9be', '#ffd48c', '#819ab1'][Math.floor(random() * 5)]
+            );
+        return;
+      }
+      if (mode === 'atlas') {
+        // Stylised dot continents. No geography or market feed is queried.
+        for (const [cx, cy, rx, ry] of [
+          [94, 103, 65, 36],
+          [122, 126, 33, 38],
+          [154, 198, 26, 52],
+          [244, 100, 24, 26],
+          [266, 164, 39, 52],
+          [356, 108, 92, 46],
+          [364, 144, 24, 35],
+          [421, 204, 35, 21],
+        ]) {
+          for (let x = 0; x < 500; x += 9)
+            for (let y = 45; y < 275; y += 9)
+              if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1 && random() > 0.08)
+                rect(x, y, 6, 6, random() > 0.85 ? '#ffd993' : accent);
+        }
+        return;
+      }
       if (mode === 'code') {
         for (let i = 0; i < 14; i++) {
           let x = 42 + Math.floor(random() * 5) * 19;
@@ -81,6 +114,19 @@ export function surfaces({ paint }) {
     });
   }
 
+  const carpet = paint(1024, 768, (c, w, h) => {
+    for (let y = 0; y < h; y += 48)
+      for (let x = 0; x < w; x += 48) {
+        c.fillStyle = ['#8799a7', '#8c9fac', '#92a2ad', '#90a2b0'][Math.floor(random() * 4)];
+        c.fillRect(x, y, 48, 48);
+        const across = (x + y) % 96 === 0;
+        for (let i = 0; i < 48; i += 3) {
+          c.fillStyle = random() > 0.48 ? '#ffffff12' : '#31445e16';
+          c.fillRect(x + (across ? 0 : i), y + (across ? i : 0), across ? 48 : 1, across ? 1 : 48);
+        }
+      }
+  });
+  carpet.userData.floor = true;
   const brand = paint(600, 200, (c, w, h) => {
     c.font = 'bold 148px Arial,sans-serif';
     c.fillStyle = '#f9ffff';
@@ -105,14 +151,21 @@ export function surfaces({ paint }) {
       c.fill();
     }
   });
-  const window = paint(64, 256, (c, w, h) => {
+  const window = paint(256, 256, (c, w, h) => {
     const grad = c.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, '#96cff2');
     grad.addColorStop(0.72, '#e5f8ff');
     grad.addColorStop(1, '#bdcee4');
     c.fillStyle = grad;
     c.fillRect(0, 0, w, h);
-    c.fillStyle = '#ffffff45';
+    for (let i = 0; i < 9; i++) {
+      const top = 110 + random() * 91;
+      c.fillStyle = i % 2 ? '#b3ccdf' : '#c8dae4';
+      c.fillRect(i * 29, top, 32, h - top);
+      c.fillStyle = '#e5f2ff';
+      for (let row = top + 7; row < h; row += 12) c.fillRect(i * 29 + 3, row, 22, 3);
+    }
+    c.fillStyle = '#ffffff55';
     c.transform(1, 0, -0.32, 1, 0, 0);
     c.fillRect(52, 0, 18, h);
     c.fillRect(75, 0, 7, h);
@@ -126,6 +179,9 @@ export function surfaces({ paint }) {
   return {
     wood: flooring(true),
     tile: flooring(false),
+    carpet,
+    atlas: screen('#182f49', '#86c7dc', 'atlas'),
+    matrix: screen('#122d4c', '#ffcc7b', 'matrix'),
     brand,
     poster,
     window,

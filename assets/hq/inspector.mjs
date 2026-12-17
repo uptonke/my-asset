@@ -147,6 +147,8 @@ export function inspector(invalidate, read, decide) {
     el('labels').append(pin);
     pins.push({ r, pin });
   }
+  // Keep the long shared lane flexible after allocating the desk labels.
+  pins.sort((a, b) => Number(a.r.id === 'ops') - Number(b.r.id === 'ops'));
   const signals = staff
     .filter((a) => !a.route)
     .map((a) => {
@@ -463,29 +465,39 @@ export function inspector(invalidate, read, decide) {
     if (cameraChanged || !used) {
       used = [];
       for (const { r, pin } of pins) {
-        const front = r.z0 > 0;
-        const x = portrait && r.id !== 'ops' ? r.x0 + (r.x1 - r.x0) * 0.19 : (r.x0 + r.x1) / 2 + (front ? 0.3 : 0);
-        const z = portrait || r.id === 'ops' ? (r.z0 + r.z1) / 2 : r.z0 + (front ? 0.68 : 0.48);
-        const p = project(x, portrait ? 2.8 : front || r.id === 'ops' ? 1.64 : 3.49, z);
-        const px = Math.round(Math.max(half + 5, Math.min(width - half - 5, p.x)));
+        const suite = r.z0 === -10;
+        const x =
+          r.id === 'reception' ? -9 : portrait && r.id !== 'ops' ? r.x0 + (r.x1 - r.x0) * 0.18 : (r.x0 + r.x1) / 2;
+        const z = portrait || r.id === 'ops' ? (r.z0 + r.z1) / 2 : r.z0 + 0.5;
+        const p = project(x, portrait ? 2.1 : suite ? 3.49 : 1.6, z);
         let best;
         if (inside(p.x, p.y)) {
-          // Choose the nearest clear position. Keep the title visible if every option covers a person.
-          for (const offset of [0, -20, 20, -40, 40, -60, 60]) {
-            const py = Math.round(p.y + offset);
-            if (py < top || py > bottom || used.some((o) => Math.abs(o.x - px) < 2 * half && Math.abs(o.y - py) < 40))
-              continue;
-            best ??= { x: px, y: py };
-            if (
-              !hits.some(
+          // Search close to the anchor first. A lateral shift can fit an aisle
+          // label between the two desk rows on a narrow portrait screen.
+          let cost = Infinity;
+          for (const dx of [0, -20, 20, -40, 40]) {
+            const px = Math.round(Math.max(half + 5, Math.min(width - half - 5, p.x + dx)));
+            for (const dy of [0, -20, 20, -40, 40, -60, 60, -80, 80]) {
+              const py = Math.round(p.y + dy);
+              const distance = dx * dx + dy * dy;
+              if (
+                distance >= cost ||
+                py < top ||
+                py > bottom ||
+                used.some((o) => Math.abs(o.x - px) < 2 * half && Math.abs(o.y - py) < 38)
+              )
+                continue;
+              const coversFace = hits.some(
                 (h) =>
                   !staff[h.id].route &&
                   Math.abs(h.x - px) < half &&
                   Math.abs(h.y - scale * 0.39 - py + 15) < scale * 0.37 + 10
-              )
-            ) {
-              best = { x: px, y: py };
-              break;
+              );
+              const score = distance + (coversFace ? 3600 : 0);
+              if (score < cost) {
+                cost = score;
+                best = { x: px, y: py };
+              }
             }
           }
         }

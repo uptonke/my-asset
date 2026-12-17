@@ -7,7 +7,7 @@ import { rooms } from './office.mjs';
 
 const presets = { Auto: [1, 1024], High: [1, 2048], Medium: [0.8, 1024], Low: [0.6, 0] };
 const wideAngle = 0.43,
-  portraitAngle = 1.43;
+  portraitAngle = 1.5;
 const clamp = T.MathUtils.clamp;
 const cos = Math.cos,
   sin = Math.sin;
@@ -148,7 +148,7 @@ export function createView(canvas, context, controls) {
     const x = dx / unit,
       z = dy / unit / sin(elevation);
     centerX = clamp(centerX - x * cos(angle) - z * sin(angle), -14, 14);
-    centerZ = clamp(centerZ + x * sin(angle) - z * cos(angle), -8, 8);
+    centerZ = clamp(centerZ + x * sin(angle) - z * cos(angle), -10, 10);
   }
   function move(action, n, x = width / 2, y = height / 2) {
     dirty = true;
@@ -170,12 +170,12 @@ export function createView(canvas, context, controls) {
   function updateCamera(dt, reduced) {
     angle += (target - angle) * (reduced ? 1 : 1 - Math.exp(-Math.max(dt, 1 / 120) * 13));
     if (Math.abs(target - angle) < 0.001) angle = target;
-    const elevation = portrait ? 0.91 : clamp(0.65 - (width / height - 1.64) * 0.18, 0.56, 0.7);
+    const elevation = portrait ? 1.01 : clamp(0.65 - (width / height - 1.64) * 0.18, 0.56, 0.7);
     camera.userData.elevation = elevation;
     const sx = Math.abs(sin(angle)),
       cz = Math.abs(cos(angle));
-    const w = 28.5 * cz + 16.5 * sx;
-    const d = 28.5 * sx + 16.5 * cz;
+    const w = 28.5 * cz + 20.5 * sx;
+    const d = 28.5 * sx + 20.5 * cz;
     // Turn the long axis up the screen, keeping the two rows of mobile controls clear.
     camera.userData.unit = Math.min(
       Math.max(1, width - (portrait ? 20 : 54)) / (w + (portrait ? 0.4 : 1.5)),
