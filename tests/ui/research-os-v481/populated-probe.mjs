@@ -167,4 +167,7 @@ export async function collectPopulatedEvidence({context,out,root,seed,mock}){
   console.log('Research OS populated incumbent characterization recorded');
  }finally{await p.close();}
  await collectMatchedPrototype({context,root,out,fixture,incumbent:evidence});
+ // Separate opt-in shell receipt; old matrix and matched prototype actions remain intact.
+ const {collectResearchShellEvidence}=await import('../research-os-v482/shell-probe.mjs');
+ await collectResearchShellEvidence({context,root,out,populatedMock,incumbent:evidence});
 }
