@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
+import {collectMatchedPrototype} from './matched-prototype.mjs';
 
 export async function collectPopulatedEvidence({context,out,root,seed,mock}){
  const dir=path.join(out,'research-os-v481-populated');fs.mkdirSync(dir,{recursive:true});
@@ -30,6 +31,7 @@ export async function collectPopulatedEvidence({context,out,root,seed,mock}){
  const edits=[
   ['const seed='+JSON.stringify(seed)+';','const seed='+JSON.stringify(fixture)+';'],
   ["settings:{...seed.settings,...JSON.parse(localStorage.getItem('ui-mock-settings')||'{}')}","settings:{...seed.settings}"],
+  ['select(){return this},eq(){return this},single:async()=>{if(window.__uiHoldPortfolio)','select(fields){(window.__uiProbeTrace||=[]).push({op:"portfolio_select",projection:typeof fields==="string"&&/^[a-zA-Z0-9_, *]+$/.test(fields)?fields:"OTHER",caller:String(new Error().stack||"").split("\\n").filter(x=>x.includes("app.bundle.js")).slice(0,3)});return this},eq(){return this},single:async()=>{(window.__uiProbeTrace||=[]).push({op:"portfolio_single"});if(window.__uiHoldPortfolio)'],
   ['update(row){if(row.settings)','update(row){window.__uiProbeWrites=(window.__uiProbeWrites||0)+1;throw Error("Synthetic populated probe denies writes");if(row.settings)'],
   ['upsert:async row=>{localStorage','upsert:async row=>{window.__uiProbeWrites=(window.__uiProbeWrites||0)+1;throw Error("Synthetic populated probe denies writes");localStorage']
  ];
@@ -37,9 +39,10 @@ export async function collectPopulatedEvidence({context,out,root,seed,mock}){
  for(const [old,neu] of edits){assert.equal(populatedMock.split(old).length,2,'mock contract changed');populatedMock=populatedMock.replace(old,neu);}
  const p=await context.newPage();
  const errors=[],requests=[],captures=[],tasks=[];
- const evidence={schema:'research-os-v481-populated-incumbent-v1',checkout:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),run_id:process.env.GITHUB_RUN_ID||null,attempt:process.env.GITHUB_RUN_ATTEMPT||null,fixture_sha256:createHash('sha256').update(JSON.stringify(fixture)).digest('hex'),scope:'incumbent characterization; same fixture to be reused in migrated workspaces',prototype_comparison:'NOT_COMPARABLE_FULL_FIXTURE_AND_EVIDENCE_SEMANTICS',production_acceptance:false,release_authorized:false,captures,tasks};
+ const evidence={schema:'research-os-v481-populated-incumbent-v1',checkout:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),run_id:process.env.GITHUB_RUN_ID||null,attempt:process.env.GITHUB_RUN_ATTEMPT||null,fixture_sha256:createHash('sha256').update(JSON.stringify(fixture)).digest('hex'),scope:'incumbent characterization; same fixture to be reused in migrated workspaces',prototype_comparison:'MATCHED_SAME_FIXTURE_SUBSET_REQUIRES_SEPARATE_RECEIPT_FULL_TASKS_NOT_EQUIVALENT',production_acceptance:false,release_authorized:false,captures,tasks};
  if(process.env.GITHUB_ACTIONS==='true')assert.equal(evidence.checkout,process.env.GITHUB_SHA);
  const readCalls=()=>p.evaluate(()=>({...window.__uiAuditCalls}));
+ const readTrace=()=>p.evaluate(()=>[...(window.__uiProbeTrace||[])]);
  const scroll=()=>p.evaluate(()=>({documentY:window.scrollY,holdingsX:document.getElementById('holdingsBodyScroll')?.scrollLeft??null}));
  const numeric=t=>Number(t.replace(/NT\$|[,\s%]/g,'').replace('−','-'));
  const shot=async name=>{const file=path.join(dir,name+'.png');await p.screenshot({path:file,animations:'disabled'});captures.push({name:path.basename(file),viewport:p.viewportSize(),sha256:createHash('sha256').update(fs.readFileSync(file)).digest('hex')});};
@@ -68,6 +71,14 @@ export async function collectPopulatedEvidence({context,out,root,seed,mock}){
   assert.equal(await charts.count(),3);
   await slider.focus();await slider.press('Home');
   let first=await readouts();assert.equal(first.length,3);assert.ok(first.every(x=>x.includes('2026-04-30')));
+  const allObservations=[];
+  for(let index=0;index<fixture.history_data.length;index++){
+   if(index)await slider.press('ArrowRight');
+   const date=fixture.history_data[index].date;
+   const points=await port.locator('.port-point-readout span').allTextContents();
+   assert.deepEqual(points,[date,date,date]);
+   allObservations.push({date,values:(await port.locator('.port-point-readout strong').allTextContents()).map(x=>x.trim())});
+  }
   await slider.press('End');
   let last=await readouts();assert.ok(last.every(x=>x.includes('2026-06-30')));
   const dd=port.locator('.port-chart-dd .port-dd-kpis strong');
@@ -76,8 +87,9 @@ export async function collectPopulatedEvidence({context,out,root,seed,mock}){
   assert.equal(await dd.nth(1).innerText(),fullMax,'display crop must not reset high-water mark');
   await slider.focus();await slider.press('Home');
   assert.ok((await readouts()).every(x=>x.includes('2026-06-01')));
-  evidence.port={first,last,cropped_first:await readouts(),full_history_max_drawdown:fullMax,axes:await port.locator('.port-axis-text').evaluateAll(es=>es.map(e=>({text:e.textContent,font:getComputedStyle(e).fontSize,screen_scale:e.getScreenCTM()?.a??null})))};
+  evidence.port={first,last,all_observations:allObservations,cropped_first:await readouts(),full_history_max_drawdown:fullMax,axes:await port.locator('.port-axis-text').evaluateAll(es=>es.map(e=>({text:e.textContent,font:getComputedStyle(e).fontSize,screen_scale:e.getScreenCTM()?.a??null})))};
   await port.locator('.port-history').scrollIntoViewIfNeeded();await shot('PORT-populated');
+  const beforeHoldRoute=(await readTrace()).length;
   await route('HOLD');
   const body=p.locator('#holdingsBodyScroll');
   const row=body.locator('tbody tr').filter({has:p.locator('td').filter({hasText:/^\s*SYN-H02\s*$/})});
@@ -100,16 +112,33 @@ export async function collectPopulatedEvidence({context,out,root,seed,mock}){
   assert.equal(otherCells.length,23);
   assert.equal(numeric(otherCells[8]),420000);
   assert.equal(otherCells[13].trim(),'57.5%','SYN-H01 stock-only denominator, one-decimal display');
-  evidence.holding={ticker:'SYN-H02',columns,cells,weight_basis:'stock market value 730000, not portfolio NAV',weight_display_decimals:1,other_weight_witness:{ticker:'SYN-H01',market_value_twd:numeric(otherCells[8]),displayed_weight:otherCells[13].trim()},source_note:'Prototype fixture uses a different holding value/weight context and synthetic source detail; not matched financial evidence.'};
-  const startCalls=await readCalls(),startRequests=requests.length,startScroll=await scroll();
-  await body.focus();await body.press('ArrowRight');
-  await body.evaluate(e=>{e.scrollLeft=1200;});
-  await p.waitForFunction(()=>Math.abs(document.getElementById('holdingsBodyScroll').scrollLeft-document.getElementById('holdingsHeaderScroll').scrollLeft)<=1);
+  evidence.holding={ticker:'SYN-H02',columns,cells,weight_basis:'stock market value 730000, not portfolio NAV',weight_display_decimals:1,other_weight_witness:{ticker:'SYN-H01',market_value_twd:numeric(otherCells[8]),displayed_weight:otherCells[13].trim()},source_note:'Original prototype fixture differed; separate derived counterpart matches displayed values only, not per-holding source action.'};
+  const startCalls=await readCalls(),startRequests=requests.length,startScroll=await scroll(),startTrace=(await readTrace()).length;
+  const routeTrace=(await readTrace()).slice(beforeHoldRoute);
+  const pairedScroll=()=>p.evaluate(()=>{const b=document.getElementById('holdingsBodyScroll'),h=document.getElementById('holdingsHeaderScroll');return {body:b.scrollLeft,header:h.scrollLeft,bodyMax:b.scrollWidth-b.clientWidth,headerMax:h.scrollWidth-h.clientWidth,keyboardEnd:window.__uiProbeKeyboardScrollEnd??null};});
+  const waitPaired=async(phase,target)=>{try{await p.waitForFunction(({phase,target})=>{const b=document.getElementById('holdingsBodyScroll'),h=document.getElementById('holdingsHeaderScroll');if(phase==='keyboard')return window.__uiProbeKeyboardScrollEnd===true&&b.scrollLeft>0&&Math.abs(b.scrollLeft-h.scrollLeft)<=1;return target===0?b.scrollLeft===0&&h.scrollLeft===0:b.scrollLeft>0&&Math.abs(b.scrollLeft-target)<=1&&Math.abs(b.scrollLeft-h.scrollLeft)<=1;},{phase,target});}catch(error){throw new Error('HOLD '+phase+' scroll synchronization: '+JSON.stringify(await pairedScroll()),{cause:error});}};
+  await body.focus();
+  assert.equal(await body.evaluate(e=>document.activeElement===e),true,'HOLD scroll region keyboard focus');
+  await body.evaluate(e=>e.scrollTo({left:0,behavior:'instant'}));
+  await waitPaired('start',0);
+  // Wait for the native keyboard animation to finish before issuing the unrelated
+  // deterministic inspect/reset commands. The header is never written by the test.
+  await body.evaluate(e=>{window.__uiProbeKeyboardScrollEnd=false;e.addEventListener('scrollend',()=>{window.__uiProbeKeyboardScrollEnd=e.scrollLeft>0;},{once:true});});
+  await body.press('ArrowRight');
+  await waitPaired('keyboard',null);
+  const keyboardScroll=await pairedScroll();
+  const inspectTarget=await body.evaluate(e=>{const target=Math.min(1200,e.scrollWidth-e.clientWidth);e.scrollTo({left:target,behavior:'instant'});return target;});
+  assert.ok(inspectTarget>0,'HOLD horizontal overflow exists');
+  await waitPaired('inspect',inspectTarget);
+  const inspectScroll=await pairedScroll();
   await shot('HOLD-populated-context');
-  await body.evaluate(e=>{e.scrollLeft=0;});
-  await p.waitForFunction(()=>document.getElementById('holdingsHeaderScroll').scrollLeft===0);
-  tasks.push({id:'holding-visible-context',status:'INCUMBENT_ONLY',starting_scroll:startScroll,ending_scroll:await scroll(),steps:['focus and inspect known row','scroll to governance and rationale columns','return to table start'],note:'Existing desktop row exposes inline decision/rationale, not the prototype source modal. No equivalent per-holding evidence action verified; no step-count superiority claim.',mock_calls_before:startCalls,mock_calls_after:await readCalls(),requests_during_task:requests.slice(startRequests)});
+  await body.evaluate(e=>e.scrollTo({left:0,behavior:'instant'}));
+  await waitPaired('return',0);
+  evidence.holding_scroll_witness={keyboard:keyboardScroll,inspect:inspectScroll,returned:await pairedScroll()};
+  tasks.push({id:'holding-visible-context',status:'INCUMBENT_ONLY',starting_scroll:startScroll,ending_scroll:await scroll(),steps:['focus and inspect known row','scroll to governance and rationale columns','return to table start'],note:'Existing desktop row exposes inline decision/rationale, not the prototype source modal. No equivalent per-holding evidence action verified; no step-count superiority claim.',mock_calls_before:startCalls,mock_calls_after:await readCalls(),requests_during_task:requests.slice(startRequests),route_trace:routeTrace,inspection_trace:(await readTrace()).slice(startTrace)});
   await shot('HOLD-populated-return');
+  const idleStart=(await readTrace()).length;await p.waitForTimeout(250);
+  evidence.holding_idle_observation={duration_ms:250,trace:(await readTrace()).slice(idleStart),note:'short no-action witness, not proof of absence of periodic work'};
   await route('PERF');
   const control=p.locator('#perf-report-control');
   await control.waitFor({state:'visible'});
@@ -122,13 +151,20 @@ export async function collectPopulatedEvidence({context,out,root,seed,mock}){
    assert.equal(await p.locator('#terminal-mobile-view').inputValue(),'holdings');
    const ticker=p.locator('.holdings-terminal-view').getByText('SYN-H02',{exact:true}).filter({visible:true});
    await ticker.first().waitFor({state:'visible'});
+   const card=ticker.first().locator('xpath=ancestor::div[contains(@class,"cursor-pointer")][1]');
+   await card.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
+   const bounds=await card.boundingBox(),cardText=await card.innerText();
+   assert.ok(bounds&&bounds.y>=0&&bounds.y+bounds.height<=height+1,'complete populated card in viewport '+width+': '+JSON.stringify(bounds));
+   assert.ok(cardText.includes('310,000')&&cardText.includes('42.5%'),'matching mobile holding value/weight');
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2));
    await shot('HOLD-'+width);
+   (evidence.mobile_cards??=[]).push({width,height,bounds,document_scroll:await p.evaluate(()=>window.scrollY),ticker:'SYN-H02',value_and_weight_visible:true});
   }
   assert.equal(await p.evaluate(()=>window.__uiProbeWrites||0),0,'no attempted mock ledger/settings write');
   assert.deepEqual(errors,[],'populated probe page errors');
-  evidence.request_categories=requests;evidence.mock_calls=await readCalls();evidence.status='INCUMBENT_CHARACTERIZATION_ONLY';
+  evidence.request_categories=requests;evidence.mock_calls=await readCalls();evidence.portfolio_read_trace=await readTrace();evidence.status='INCUMBENT_CHARACTERIZATION_ONLY';
   fs.writeFileSync(path.join(dir,'evidence.json'),JSON.stringify(evidence,null,2));
-  console.log('Research OS populated incumbent characterization recorded; no production or matched prototype acceptance');
+  console.log('Research OS populated incumbent characterization recorded');
  }finally{await p.close();}
+ await collectMatchedPrototype({context,root,out,fixture,incumbent:evidence});
 }
