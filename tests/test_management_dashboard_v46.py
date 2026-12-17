@@ -337,7 +337,7 @@ a.deepEqual(terminalAxis(null,1),[]);
 
     def test_visual_system_v130(self):
         links = self.dom.find_all("link", rel="stylesheet")
-        self.assertEqual(links[-2]["href"], "assets/css/100-ui-visual-system.css?v=ui-v130")
+        self.assertEqual(links[-3]["href"], "assets/css/100-ui-visual-system.css?v=ui-v130")
         style = (ROOT / "assets/css/100-ui-visual-system.css").read_text(encoding="utf-8")
         for token in ("--visual-muted:#b9c8da", "--visual-border:#334155",
                       ".terminal-nav-button.is-current", ".port-chart-gridline",
@@ -352,7 +352,7 @@ a.deepEqual(terminalAxis(null,1),[]);
 
     def test_workspace_refinement_v140(self):
         links = self.dom.find_all("link", rel="stylesheet")
-        self.assertEqual(links[-1]["href"], "assets/css/101-ui-workspace-refinement.css?v=ui-v140")
+        self.assertEqual(links[-2]["href"], "assets/css/101-ui-workspace-refinement.css?v=ui-v140")
         style = (ROOT / "assets/css/101-ui-workspace-refinement.css").read_text(encoding="utf-8")
         for token in (".port-chart h4", ".nav-change-gridline", ".nav-change-mobile-axis",
                       ".risk-chart-note", ".mc-chart-axis", ".aloc-code", ".attr-code",
@@ -362,6 +362,24 @@ a.deepEqual(terminalAxis(null,1),[]);
                           ".nav-change-fill-", ".risk-chart-negative", ".port-chart-line",
                           ".mc-var-swatch", ".mc-es-swatch", ".aloc-outside", ".agent-delta-up"):
             self.assertNotIn(forbidden, style)
+
+    def test_research_os_shell_v482_stylesheet_order(self):
+        links = [link["href"] for link in self.dom.find_all("link", rel="stylesheet")]
+        expected = [
+            "assets/css/100-ui-visual-system.css?v=ui-v130",
+            "assets/css/101-ui-workspace-refinement.css?v=ui-v140",
+            "assets/css/102-research-os-shell.css?v=ui-v482",
+        ]
+        self.assertEqual(links[-3:], expected)
+        for href in expected:
+            self.assertEqual(links.count(href), 1)
+        style = (ROOT / "assets/css/102-research-os-shell.css").read_text(encoding="utf-8")
+        self.assertIn(".terminal-main.ros-active", style)
+        self.assertIn(".terminal-sidebar.ros-active", style)
+        self.assertIn(".ros-mode-toggle", style)
+        self.assertNotIn("Chart.defaults", style)
+        # Existing UI versions and financial/authorization controls remain covered
+        # by the original tests; only the intentional style-layer order changed.
 
     def test_responsive_keyboard_and_holdings_v120(self):
         main = self.dom.find(id="terminal-main")

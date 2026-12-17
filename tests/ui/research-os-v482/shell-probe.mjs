@@ -20,12 +20,18 @@ export async function collectResearchShellEvidence({context,root,out,populatedMo
  const routeTable=[
   ['PORT','summary','#portfolio-overview'],['HOLD','holdings','.holdings-terminal-view'],['MON','monitor','.management-live-heading'],['LEDG','ledger','#ledger-wizard'],
   ['PERF','performance','#research-performance'],['ATTR','decision-attribution','#research-decision'],['ALOC','allocation-policy','#research-allocation'],['RISK','risk-attribution','#research-risk'],
-  ['RCTL','analytics:risk','.analytics-command-toolbar'],['MKT','advanced','.mkt-stat-grid'],['ECON','econometrics','#research-econometrics'],['OPT','analytics:optimizer','#optimizer-decision-summary'],['AGENT','agent','#research-agent'],['AUDT','governance','#research-quality']
+  ['RCTL','analytics:risk','.analytics-command-toolbar'],['MKT','advanced','.mkt-stat-grid'],['ECON','econometrics','#research-econometrics'],['OPT','analytics:optimizer','#synthetic-risk-engine-v03'],['AGENT','agent','#research-agent'],['AUDT','governance','#research-quality']
  ];
  const active=async(code,key,selector)=>{
   assert.equal(await routeNav(code).getAttribute('aria-current'),'page',code+' exact route');
   await p.locator(selector).waitFor({state:'visible'});
   if(key.startsWith('analytics:'))assert.match(await p.locator('.analytics-command-toolbar h3').innerText(),key.endsWith('optimizer')?/最佳化實驗室/:/風險管理/);
+  if(code==='OPT'){
+   // This exact populated ledger fixture has no syntheticRiskMeta. The original
+   // conditional decision summary must not appear or invent an available risk result.
+   assert.equal(await p.locator('#optimizer-decision-summary').count(),0,'OPT missing synthetic risk must not mount decision summary');
+   await p.locator('#synthetic-risk-engine-v03').getByText('尚未產生 synthetic risk。',{exact:false}).waitFor({state:'visible'});
+  }
   assert.equal(await p.locator('.terminal-content > section:visible').count(),1,code+' one mounted visible workspace');
  };
  const paletteRoute=async(code,key,selector)=>{
