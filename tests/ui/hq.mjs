@@ -375,6 +375,31 @@ async function decisions(page, mode) {
   console.log('Traditional Chinese approval queue, return, approval, blocker, assignment and timeline passed', mode);
 }
 
+async function delayedNavigation() {
+  const { page } = await open({ width: 390, height: 844 }, { reducedMotion: 'reduce' });
+  let release;
+  const ready = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/assets/hq/main.mjs', async (route) => {
+    await ready;
+    await route.fallback();
+  });
+  await page.goto(url, { waitUntil: 'commit' });
+  await page.locator('#agents').waitFor({ state: 'visible' });
+  const disabled = await page.locator('nav button').evaluateAll((buttons) => buttons.map((b) => b.disabled));
+  const firstClick = page.click('#agents');
+  await delay(150);
+  release();
+  await firstClick;
+  await page.waitForLoadState('load');
+  assert.equal(await page.locator('#detail [data-id="13"]').count(), 1, 'first member click must open the roster');
+  assert.deepEqual(disabled, [true, true, true, true]);
+  assert.equal(await page.locator('nav button:disabled').count(), 0);
+  await page.close();
+  console.log('Navigation waits for module listeners under delayed loading');
+}
+
 async function portraitControls() {
   const { page } = await open({ width: 540, height: 1096 }, { reducedMotion: 'reduce', hasTouch: true });
   await page.goto(url);
@@ -583,6 +608,7 @@ try {
   console.log('Chromium', browser.version());
   if (process.argv.includes('--benchmark')) await benchmark();
   else {
+    await delayedNavigation();
     await portraitControls();
     await storageFallback();
     await status();

@@ -507,5 +507,8 @@ canvas.onlostpointercapture = canvas.onpointercancel = (e) => {
     canvas.classList.remove('drag');
   }
 };
+// Navigation can paint before the deferred module graph has loaded. Enable
+// it once the inspector has handlers, independently of the WebGL imports.
+for (const button of document.querySelectorAll('nav button')) button.disabled = false;
 updatePause();
 start();
