@@ -151,9 +151,9 @@ async function walkThrough() {
   await stable(page);
   console.log('Running scene, animation and render-on-demand pause passed');
   // A seated chairman at the default desktop camera, not an HTML hit target.
-  await page.mouse.move(423, 244);
+  await page.mouse.move(502, 228);
   assert.match(await page.innerText('#tooltip'), /Ada Chen/);
-  await page.mouse.click(423, 244);
+  await page.mouse.click(502, 228);
   await page.waitForSelector('#detail progress');
   const profile = await page.innerText('#detail');
   for (const label of ['Ada Chen', '董事長', '季度研究議程', '第 1 層', '模擬'])
@@ -193,7 +193,7 @@ async function walkThrough() {
   await page.click('#pause');
   await rendered(page, (await count(page)) + 2);
   await page.click('#pause');
-  await page.mouse.click(662, 666);
+  await page.mouse.click(426, 627);
   assert.equal(await page.innerText('#heading'), '接待與公共區');
   await page.click('#close');
   await page.click('#floor');
@@ -473,9 +473,9 @@ async function portraitControls() {
   assert.equal(await page.isChecked('#reduced'), false);
   assert.equal(await page.isVisible('#labels'), false);
   await page.click('#tags');
-  for (const width of [320, 390]) {
+  for (const width of [320, 390, 430]) {
     const current = await count(page);
-    await page.setViewportSize({ width, height: width === 320 ? 700 : 844 });
+    await page.setViewportSize({ width, height: width === 320 ? 700 : width === 430 ? 932 : 844 });
     await page.waitForFunction((w) => document.querySelector('canvas').width === Math.floor(w * 0.6 * 0.85), width);
     await rendered(page, current);
     await checkPins();
