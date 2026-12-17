@@ -1,0 +1,73 @@
+/* UI 4.8.2 shell only. Old workspaces and semantic financial styles are deliberately
+   untouched. The default mode differs only by the discoverable opt-in button. */
+#app.terminal-bbg .ros-mode-toggle {
+  color:#c7d9f8;background:#19283c;border:1px solid #516986;border-radius:4px;
+  padding:3px 8px;min-height:27px;font-size:11px;font-weight:600;white-space:normal;
+}
+#app.terminal-bbg .ros-mode-toggle[aria-pressed="true"] {color:#0d1117;background:#9cbef5;border-color:#9cbef5}
+#app.terminal-bbg:has(>.terminal-main.ros-active) {background:#0d1117!important}
+#app.terminal-bbg>.terminal-topbar.ros-active {background:#171c24!important;border-color:#303640!important}
+#app.terminal-bbg>.terminal-sidebar.ros-active {background:#0f141c;border-color:#303640!important}
+#app.terminal-bbg>.terminal-sidebar.ros-active .terminal-nav-button.is-current {background:#253956!important;border-color:#6a8bc0!important;color:#e3ecfa!important}
+#app.terminal-bbg>.terminal-sidebar.ros-active .terminal-nav-button.is-current :is(span,small) {color:#e3ecfa!important}
+#app.terminal-bbg>.terminal-sidebar.ros-active .terminal-nav-label {color:#a9b5c6!important}
+#app.terminal-bbg>.terminal-main.ros-active {
+  --ros-canvas:#0d1117;--ros-panel:#0f141c;--ros-toolbar:#171c24;--ros-divider:#303640;--ros-text:#d6dce6;--ros-muted:#a9b5c6;--ros-accent:#9cbef5;
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"bar" "inspector" "tray" "content";align-content:start;align-items:start;gap:10px;
+  background:var(--ros-canvas);padding:10px 12px 28px;
+}
+#app.terminal-bbg>.terminal-main.ros-active>.terminal-content {grid-area:content;min-height:0;max-width:none;min-width:0}
+#app.terminal-bbg .ros-workbar {
+  grid-area:bar;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px;
+  min-width:0;background:var(--ros-toolbar);border:1px solid var(--ros-divider);color:var(--ros-text);
+}
+#app.terminal-bbg .ros-workspace-name {display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+#app.terminal-bbg .ros-workspace-name strong {font-size:14px;color:var(--ros-text)}
+#app.terminal-bbg .ros-workspace-name span,.ros-active .ros-note {font-size:12px;color:var(--ros-muted);line-height:1.5}
+#app.terminal-bbg .ros-workbar-actions {display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+#app.terminal-bbg .ros-button {
+  border:1px solid #526177;background:#19212d;color:var(--ros-text);border-radius:4px;
+  min-height:36px;padding:6px 10px;font-size:12px;line-height:1.3;max-width:100%;
+}
+#app.terminal-bbg .ros-button:hover,#app.terminal-bbg .ros-button[aria-pressed="true"],#app.terminal-bbg .ros-button[aria-expanded="true"] {background:#253956;color:#e3ecfa;border-color:var(--ros-accent)}
+#app.terminal-bbg .ros-button kbd {color:var(--ros-muted);font-size:10px;margin-inline-start:4px}
+#app.terminal-bbg .ros-inspector,#app.terminal-bbg .ros-tray {
+  min-width:0;padding:12px;border:1px solid var(--ros-divider);background:var(--ros-panel);color:var(--ros-text);overflow-wrap:anywhere;
+}
+#app.terminal-bbg .ros-inspector {grid-area:inspector}
+#app.terminal-bbg .ros-tray {grid-area:tray}
+#app.terminal-bbg .ros-panel-header {display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:10px}
+#app.terminal-bbg .ros-panel-header h2 {font-size:14px;font-weight:650;color:var(--ros-text);margin:0}
+#app.terminal-bbg .ros-inspector dl {display:grid;gap:4px;font-size:12px;line-height:1.5}
+#app.terminal-bbg .ros-inspector dt {color:var(--ros-muted);margin-top:6px}
+#app.terminal-bbg .ros-inspector dd {margin:0;color:var(--ros-text)}
+#app.terminal-bbg .ros-palette[open] {
+  position:fixed;inset:0;margin:auto;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);
+  padding:16px;overflow:auto;border:1px solid #526177;background:#171c24;color:#d6dce6;
+  border-radius:8px;box-shadow:0 18px 55px #0009;z-index:1001;
+}
+#app.terminal-bbg .ros-palette:not([open]) {display:none}
+#app.terminal-bbg .ros-palette::backdrop {background:#05080caa}
+#app.terminal-bbg .ros-palette label {display:block;margin:8px 0;color:var(--ros-muted);font-size:12px}
+#app.terminal-bbg .ros-palette input {width:100%;min-height:40px;background:#0d1117;color:#d6dce6;border:1px solid #526177;padding:9px 10px;border-radius:4px}
+#app.terminal-bbg .ros-search-results {display:grid;gap:4px;margin-top:8px}
+#app.terminal-bbg .ros-search-results button {
+  min-height:40px;display:grid;grid-template-columns:58px minmax(0,1fr) auto;align-items:center;gap:8px;text-align:left;
+  background:#0f141c;color:var(--ros-text);padding:8px;border:1px solid var(--ros-divider);border-radius:4px;overflow-wrap:anywhere;
+}
+#app.terminal-bbg .ros-route-code {color:var(--ros-accent);font-size:12px;font-variant-numeric:tabular-nums}
+#app.terminal-bbg .ros-search-results button small {font-size:11px;color:var(--ros-muted)}
+#app.terminal-bbg .ros-search-results button[aria-current="page"],#app.terminal-bbg .ros-search-results button:hover {background:#253956;border-color:var(--ros-accent)}
+#app.terminal-bbg .ros-active :is(.ros-button,.ros-search-results button,.ros-palette input):focus-visible,#app.terminal-bbg .ros-mode-toggle:focus-visible {outline:2px solid #9cbef5!important;outline-offset:2px}
+@media (min-width:1800px) {
+  #app.terminal-bbg>.terminal-main.ros-active.ros-split {
+    grid-template-columns:minmax(0,1fr) 264px;grid-template-areas:"bar bar" "content inspector" "tray tray";
+  }
+}
+@media (max-width:600px) {
+  #app.terminal-bbg>.terminal-main.ros-active {padding:10px 8px 28px}
+  #app.terminal-bbg .ros-button {min-height:40px}
+  #app.terminal-bbg .ros-button kbd {display:none}
+  #app.terminal-bbg .ros-search-results button {grid-template-columns:48px minmax(0,1fr)}
+  #app.terminal-bbg .ros-search-results button small {grid-column:2}
+}
