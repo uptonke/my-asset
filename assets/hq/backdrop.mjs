@@ -10,10 +10,10 @@ export function backdrop(renderer, scene, camera) {
     magFilter: T.NearestFilter,
   });
   const base = new T.Mesh(
-    new T.PlaneGeometry(2, 2),
+    new T.BoxGeometry(),
     new T.ShaderMaterial({
       uniforms: { colors: { value: target.texture }, depths: { value: target.depthTexture } },
-      vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+      vertexShader: 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader: `
       uniform sampler2D colors;
       uniform sampler2D depths;
@@ -41,6 +41,18 @@ export function backdrop(renderer, scene, camera) {
     renderer.getDrawingBufferSize(size);
     current.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     if (stale || !current.equals(previous)) {
+      // Rasterize the cached colour/depth only over the projected office.
+      // Include the plinth shadow and a margin for multisampled edge pixels.
+      // All static instances are baked before the first frame.
+      if (!geometry) {
+        const bounds = new T.Box3();
+        for (const mesh of scene.children) {
+          if (mesh.isInstancedMesh && mesh.layers.isEnabled(0)) bounds.expandByObject(mesh);
+        }
+        bounds.expandByScalar(0.2);
+        bounds.getSize(base.scale);
+        bounds.getCenter(base.position);
+      }
       stale = false;
       previous.copy(current);
       camera.layers.set(0);

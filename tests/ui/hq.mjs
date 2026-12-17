@@ -300,12 +300,14 @@ async function decisions(page, mode) {
   const command = (name) => page.locator('[data-command="' + name + '"]').click();
   const agent = (id) => page.locator('#detail [data-id="' + id + '"]').click();
   const status = () => page.innerText('#detail .state');
+  const cue = () => page.innerText('#detail .task-action');
   assert.equal(await page.evaluate(() => document.documentElement.lang), 'zh-Hant-TW');
   await page.click('#pending');
   assert.ok((await page.locator('.queue .row').count()) >= 2);
   await agent(13);
   assert.equal(await status(), '待核准');
   assert.match(await page.innerText('#detail'), /軟體工程師/);
+  assert.equal(await cue(), '等待決定');
   await page.mouse.move(5, 5);
   await screenshot(page, 'pending-' + mode);
   if (mode === 'mobile') {
@@ -332,9 +334,12 @@ async function decisions(page, mode) {
   await command('commit');
   assert.equal(await status(), '執行中');
   assert.match(await page.innerText('.timeline'), /釐清不一致的內容/);
+  assert.equal(await cue(), '修正內容');
   await command('submit');
+  assert.equal(await cue(), '等待決定');
   assert.equal(await status(), '待核准');
   await command('approve');
+  assert.equal(await cue(), '核准結案');
   assert.equal(await status(), '已完成');
   assert.equal(await page.innerText('.percent'), '100%');
   assert.equal(await page.locator('[data-command="approve"]').count(), 0);
@@ -345,6 +350,7 @@ async function decisions(page, mode) {
   assert.equal(await status(), '受阻');
   assert.match(await page.innerText('.blocker'), /訪客/);
   await command('resolve');
+  assert.equal(await cue(), '核對補件');
   assert.equal(await status(), '執行中');
   await command('assign');
   await command('cancel');
@@ -355,6 +361,7 @@ async function decisions(page, mode) {
   await screenshot(page, 'assign-' + mode);
   await command('commit');
   assert.match(await page.innerText('.task'), /會議室/);
+  assert.equal(await cue(), '閱讀任務');
   assert.equal(await page.innerText('.percent'), '0%');
   assert.equal(
     await page.evaluate(

@@ -422,7 +422,9 @@ export function position(a, t) {
   const distance =
     seconds < 1 ? seconds ** 2 / 2 : seconds < 15 ? seconds - 0.5 : 15 - Math.max(0, 16 - seconds) ** 2 / 2;
   const turn = Math.max(0, Math.min(1, seconds - 20));
-  return { x: dir * (distance / 15 - 0.5) * 21, z: a.z, yaw: dir * right * Math.cos(Math.PI * turn) };
+  // Normalized speed is the slope of the eased distance above.
+  const stride = Math.max(0, Math.min(1, seconds, 16 - seconds));
+  return { x: dir * (distance / 15 - 0.5) * 21, z: a.z, yaw: dir * right * Math.cos(Math.PI * turn), stride };
 }
 
 export const stateName = Object.freeze({
@@ -490,9 +492,12 @@ export function sample(person, t) {
     i = (i + seq.length - 1) % seq.length;
     at -= seq[i][1];
   }
+  const { x, z, yaw } = position(person, t);
   return Object.freeze({
     ...person,
-    ...position(person, t),
+    x,
+    z,
+    yaw,
     state,
     progress,
     job: 0,

@@ -1,3 +1,4 @@
+import { activity, speaker } from './activity.mjs';
 import { icon } from './icons.mjs';
 import { rooms, staff, clock, stateName } from './office.mjs';
 import { actions, reasons } from './workflow.mjs';
@@ -304,7 +305,7 @@ export function inspector(invalidate, read, decide) {
       progress.max = 100;
       progress.setAttribute('aria-label', '模擬任務進度');
       identity.append(avatar(a), info(a.name, a.role + ' · ' + home.name + ' · 第 1 層'));
-      line.append(state(a), node('b', 'percent'));
+      line.append(state(a), node('span', 'task-action'), node('b', 'percent'));
       const feedback = node('p', 'feedback');
       feedback.setAttribute('role', 'status');
       feedback.tabIndex = -1;
@@ -418,6 +419,9 @@ export function inspector(invalidate, read, decide) {
             });
         }
       }
+      const cue = assignment.querySelector('.task-action');
+      const [label] = activity(a, speaker(frame));
+      if (cue.textContent !== label) cue.textContent = label;
       detail.querySelector('progress').value = a.progress;
       detail.querySelector('.percent').textContent = a.progress + '%';
     }
