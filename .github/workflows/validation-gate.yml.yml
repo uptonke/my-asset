@@ -155,6 +155,9 @@ jobs:
       - name: AOS single research agent integration (offline)
         run: python -m unittest discover -s tests -p test_aos_single_research_agent.py
 
+      - name: AOS CIO and CRO research coordination (offline)
+        run: python -m unittest discover -s tests -p test_aos_dual_research_agent.py
+
       - name: AOS offline preview and release gate regression (offline)
         run: |
           python -m unittest discover -s tests -p test_aos_preview_v100.py
