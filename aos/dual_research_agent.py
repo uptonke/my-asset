@@ -94,6 +94,7 @@ def run_dual_research(mission_id, *, context, budget, cio, cro):
                 "status": result["status"], "reason": result["reason"],
                 "report_sha256": result["report_sha256"],
                 "planner_receipts": result["planner_receipts"],
+                "resources_reserved": result["resources_reserved"],
                 "evidence": result["evidence"] if complete else [],
             }
             for role, result in reports.items()

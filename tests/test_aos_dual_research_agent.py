@@ -103,6 +103,7 @@ class DualResearchTests(unittest.TestCase):
         def report(value):
             return {"status": "COMPLETE_SYNTHETIC_RESEARCH", "reason": None,
                     "report_sha256": "a"*64, "planner_receipts": [],
+                    "resources_reserved": None,
                     "evidence": [{"tool": NAV, "row": {"id": "PORT_NAV", "value": value}}]}
 
         with patch("aos.dual_research_agent.run_research", side_effect=(report(110), report(111))):
