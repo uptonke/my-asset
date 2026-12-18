@@ -300,12 +300,14 @@ async function decisions(page, mode) {
   const command = (name) => page.locator('[data-command="' + name + '"]').click();
   const agent = (id) => page.locator('#detail [data-id="' + id + '"]').click();
   const status = () => page.innerText('#detail .state');
+  const cue = () => page.innerText('#detail .task-action');
   assert.equal(await page.evaluate(() => document.documentElement.lang), 'zh-Hant-TW');
   await page.click('#pending');
   assert.ok((await page.locator('.queue .row').count()) >= 2);
   await agent(13);
   assert.equal(await status(), '待核准');
   assert.match(await page.innerText('#detail'), /軟體工程師/);
+  assert.equal(await cue(), '等待決定');
   await page.mouse.move(5, 5);
   await screenshot(page, 'pending-' + mode);
   if (mode === 'mobile') {
@@ -332,9 +334,12 @@ async function decisions(page, mode) {
   await command('commit');
   assert.equal(await status(), '執行中');
   assert.match(await page.innerText('.timeline'), /釐清不一致的內容/);
+  assert.equal(await cue(), '修正內容');
   await command('submit');
+  assert.equal(await cue(), '等待決定');
   assert.equal(await status(), '待核准');
   await command('approve');
+  assert.equal(await cue(), '核准結案');
   assert.equal(await status(), '已完成');
   assert.equal(await page.innerText('.percent'), '100%');
   assert.equal(await page.locator('[data-command="approve"]').count(), 0);
@@ -345,6 +350,7 @@ async function decisions(page, mode) {
   assert.equal(await status(), '受阻');
   assert.match(await page.innerText('.blocker'), /訪客/);
   await command('resolve');
+  assert.equal(await cue(), '核對補件');
   assert.equal(await status(), '執行中');
   await command('assign');
   await command('cancel');
@@ -355,6 +361,7 @@ async function decisions(page, mode) {
   await screenshot(page, 'assign-' + mode);
   await command('commit');
   assert.match(await page.innerText('.task'), /會議室/);
+  assert.equal(await cue(), '閱讀任務');
   assert.equal(await page.innerText('.percent'), '0%');
   assert.equal(
     await page.evaluate(
@@ -366,6 +373,31 @@ async function decisions(page, mode) {
   assert.match(await page.locator('.timeline .row').first().innerText(), /Liv Smith · 已指派/);
   await page.click('#close');
   console.log('Traditional Chinese approval queue, return, approval, blocker, assignment and timeline passed', mode);
+}
+
+async function delayedNavigation() {
+  const { page } = await open({ width: 390, height: 844 }, { reducedMotion: 'reduce' });
+  let release;
+  const ready = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/assets/hq/main.mjs', async (route) => {
+    await ready;
+    await route.fallback();
+  });
+  await page.goto(url, { waitUntil: 'commit' });
+  await page.locator('#agents').waitFor({ state: 'visible' });
+  const disabled = await page.locator('nav button').evaluateAll((buttons) => buttons.map((b) => b.disabled));
+  const firstClick = page.click('#agents');
+  await delay(150);
+  release();
+  await firstClick;
+  await page.waitForLoadState('load');
+  assert.equal(await page.locator('#detail [data-id="13"]').count(), 1, 'first member click must open the roster');
+  assert.deepEqual(disabled, [true, true, true, true]);
+  assert.equal(await page.locator('nav button:disabled').count(), 0);
+  await page.close();
+  console.log('Navigation waits for module listeners under delayed loading');
 }
 
 async function portraitControls() {
@@ -576,6 +608,7 @@ try {
   console.log('Chromium', browser.version());
   if (process.argv.includes('--benchmark')) await benchmark();
   else {
+    await delayedNavigation();
     await portraitControls();
     await storageFallback();
     await status();

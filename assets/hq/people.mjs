@@ -1,3 +1,4 @@
+import { activity, speaker } from './activity.mjs';
 import { group } from './kit.mjs';
 import { staff, position } from './office.mjs';
 
@@ -88,53 +89,104 @@ export function characters(k) {
     });
     return { root, body, torso, head, limbs, eyes, mouth };
   });
-  const animate = (t, frame, reduced) => {
-    actors.forEach(({ root, body, torso, head, limbs, eyes, mouth }, i) => {
+  // Simulation time drives travel and task milestones. Small motions use
+  // visible, unpaused seconds so 4x work never implies 4x typing or blinking.
+  let time = 0;
+  function animate(t, frame, reduced, dt) {
+    const elapsed = Math.min(dt, 0.12);
+    time += elapsed;
+    const lead = speaker(frame);
+    actors.forEach((actor, i) => {
+      const { root, body, torso, head, limbs, eyes, mouth } = actor;
       const a = frame.agents[i];
-      const walking = a.state === 'Walking',
-        busy = ['Working', 'Researching'].includes(a.state);
-      const talk = a.state === 'Attending meeting';
-      const beat = t * 2 + i * 52;
-      const step = Math.sin(5.35 * t + i);
-      // Stagger the blinks. Reduced-motion poses must never get stuck mid-blink.
-      const blink = (t + i * 1.53) % (3.4 + (i % 5) * 0.26);
-      const closed = !reduced && blink < 0.18 ? Math.sin((Math.PI * blink) / 0.18) : 0;
+      const [, cue] = activity(a, lead);
+      const first = actor.revision === undefined;
+      const submitted = a.state === 'Awaiting approval' && actor.state !== a.state;
+      actor.state = a.state;
+      if (actor.revision !== a.revision || submitted) {
+        actor.revision = a.revision;
+        actor.started = time;
+        // A restored checkpoint is a still state, not a new command.
+        actor.command = first ? undefined : submitted ? 'submit' : a.recent[0].kind;
+      }
+      if (reduced) actor.command = undefined;
+      const age = time - actor.started;
+      const pulse = age < 1.4 ? Math.sin((pi * age) / 1.4) ** 2 : 0;
+      const response = (kind) => (actor.command === kind ? pulse : 0);
+      const blend = reduced || first || (!dt && actor.cue !== cue) ? 1 : 1 - Math.exp(-elapsed * 10);
+      actor.cue = cue;
+      const ease = (from, to) => from + (to - from) * blend;
+      const phase = time * (1.65 + (i % 5) * 0.13) + i * 2.4;
+      const breath = reduced ? 0 : Math.sin(phase);
+      const blink = (time + i * 1.53) % (3.4 + (i % 5) * 0.26);
+      const closed = !reduced && blink < 0.18 ? Math.sin((pi * blink) / 0.18) : 0;
       for (const eye of eyes) eye.scale.y = 0.085 - 0.072 * closed;
-      mouth.scale.y = talk && !reduced ? 0.018 + 0.025 * Math.max(0, Math.sin(6 * beat)) : 0.018;
+      const talk = cue === 'talk';
+      const listen = cue === 'listen';
+      const typing = cue === 'type';
+      const checking = cue === 'check';
+      const scanning = cue === 'scan';
+      const focused = typing || checking || scanning || cue === 'read';
+      // Listeners turn towards the speaker in their own seat coordinates.
+      const look = listen ? Math.atan2((lead.x - a.x) * Math.cos(a.yaw), Math.abs(lead.z - a.z)) : 0;
+      const gaze = reduced ? 0 : Math.tanh(2 * Math.sin(phase * 0.44));
+      const lift = response('submit') + response('assign');
+      mouth.scale.y = talk && !reduced ? 0.018 + 0.025 * Math.max(0, Math.sin(6 * phase)) : 0.018;
+      torso.rotation.x = ease(torso.rotation.x, (focused ? 0.115 : 0.012) + 0.013 * breath - 0.14 * lift);
+      head.rotation.y = ease(
+        head.rotation.y,
+        listen ? 0.48 * look : gaze * (scanning ? 0.42 : talk ? 0.38 : 0.08) + 0.42 * response('assign')
+      );
+      head.rotation.x = ease(
+        head.rotation.x,
+        (focused ? 0.14 : 0) +
+          (talk ? 0.08 : 0.02) * breath +
+          0.38 * response('approve') +
+          0.24 * response('resolve') -
+          0.19 * lift
+      );
+      head.rotation.z = ease(head.rotation.z, (a.state === 'Blocked' ? 0.18 : 0) - 0.24 * response('return'));
+
+      let stride = 0,
+        step = 0,
+        bend = 0;
       if (a.route) {
-        // Coordinators stop in their own lane to handle assigned work.
         const p = a.revision ? a : position(a, t);
         root.position.x = p.x;
         root.rotation.y = p.yaw;
-        body.position.y = walking ? 0.976 + 0.046 * Math.abs(step) : 0.963;
+        // Follow actual displacement even between UI samples. Ease to planted
+        // feet at each stop, and keep the assigned coordinator in place.
+        if (!a.revision && !reduced) stride = p.stride;
+        const angle = (p.x * pi) / 0.74 + i;
+        step = stride * Math.sin(angle);
+        bend = stride * Math.cos(angle) * Math.sign(p.yaw);
+        body.position.y = 0.963 + 0.038 * Math.abs(step);
+        body.rotation.y = 0.08 * step;
       }
-      body.rotation.y = walking ? 0.091 * step : 0;
-      torso.rotation.x = (busy ? 0.112 : 0.015) + 0.018 * Math.sin(beat);
-      head.rotation.y = Math.sin(0.37 * beat) * (busy ? 0.14 : talk ? 0.52 : 0.34);
-      head.rotation.x = (busy ? 0.12 : 0) + Math.sin(beat) * (talk ? 0.082 : 0.034);
-      // A short nod on approval and a thoughtful tilt while waiting for help.
-      const since = t - a.recent[0].at;
-      if (!reduced && a.recent[0].kind === 'approve' && since >= 0 && since < 1.4)
-        head.rotation.x += 0.28 * Math.sin((Math.PI * since) / 1.4) ** 2;
-      head.rotation.z = a.state === 'Blocked' ? 0.16 + 0.045 * Math.sin(beat) : 0;
-      if (a.state === 'Awaiting approval') head.rotation.x -= 0.12;
+      // Pause between bursts of input. Reviewers point briefly rather than
+      // raising a hand continuously during an entire review.
+      const burst = reduced ? 0 : Math.max(0, Math.min(1, 0.7 + Math.sin(phase * 0.71)));
+      const tap = typing ? 0.104 * burst * Math.sin(11 * time + i) : 0;
+      const gesture =
+        (talk ? 0.78 : checking ? 0.44 : 0) * (0.45 + 0.55 * breath) +
+        0.77 * response('submit') +
+        0.55 * response('resolve');
       for (const { s, shoulder, elbow, thigh, shin } of limbs) {
+        const reach = s === 1 ? gesture : 0;
         if (a.route) {
-          const swing = walking ? step * s : 0;
-          thigh.rotation.x = 0.54 * swing;
-          shin.rotation.x = Math.max(0, -s * Math.cos(5.35 * t + i) * 0.51) * (walking ? 1 : 0);
-          shoulder.rotation.x = -0.43 * swing - 0.1;
-          elbow.rotation.x = -0.24;
+          thigh.rotation.x = 0.54 * step * s;
+          shin.rotation.x = Math.max(0, -s * bend * 0.51);
+          shoulder.rotation.x = -0.43 * step * s - 0.1 - 0.28 * reach;
+          elbow.rotation.x = ease(elbow.rotation.x, (focused ? -1.2 : -0.24) - reach);
         } else {
           thigh.rotation.x = -1.4;
           shin.rotation.x = 1.24;
-          const gesture = (talk || a.state === 'Reviewing') && s === 1 ? 0.5 + 0.5 * Math.sin(beat) : 0;
-          shoulder.rotation.x = -0.45 - 0.23 * gesture;
-          elbow.rotation.set(-1.02 - 0.99 * gesture + (busy ? s * 0.088 * Math.sin(11 * t + i) : 0), -s * 0.32, 0);
+          shoulder.rotation.x = ease(shoulder.rotation.x, (focused ? -0.45 : -0.26) - 0.26 * reach);
+          elbow.rotation.set(ease(elbow.rotation.x, -1.02 - reach + s * tap), -s * 0.32, 0);
         }
       }
     });
     k.update();
-  };
+  }
   return { animate, actors };
 }

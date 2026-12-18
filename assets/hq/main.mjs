@@ -169,7 +169,7 @@ function tick(now) {
   const first = !stats;
   if (view) {
     try {
-      stats = view.draw(reduced ? Math.floor(seconds / 5) * 5 : seconds, frame, ui.selection, dt, reduced);
+      stats = view.draw(reduced ? Math.floor(seconds / 5) * 5 : seconds, frame, ui.selection, dt, reduced, paused);
       canvas.dataset.frames = ++draws;
     } catch {
       fallback('3D 畫面已停止，可在清單中繼續操作模擬任務。');
@@ -507,5 +507,8 @@ canvas.onlostpointercapture = canvas.onpointercancel = (e) => {
     canvas.classList.remove('drag');
   }
 };
+// Navigation can paint before the deferred module graph has loaded. Enable
+// it once the inspector has handlers, independently of the WebGL imports.
+for (const button of document.querySelectorAll('nav button')) button.disabled = false;
 updatePause();
 start();

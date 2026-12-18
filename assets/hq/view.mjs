@@ -201,11 +201,11 @@ export function createView(canvas, context, controls) {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
   }
-  function draw(t, frame, selection, dt, reduced) {
+  function draw(t, frame, selection, dt, reduced, paused) {
     const cameraChanged = dirty || angle !== target;
     if (cameraChanged) updateCamera(dt, reduced);
     dirty = false;
-    people.animate(t, frame, reduced);
+    people.animate(t, frame, reduced, paused || reduced ? 0 : dt);
     people.actors.forEach(({ root }, id) => {
       const { route } = frame.agents[id];
       if (!cameraChanged && !route) return;
