@@ -37,6 +37,7 @@
 <link rel="stylesheet" href="assets/css/99-agent-workspace.css?v=agent1864">
 <link rel="stylesheet" href="assets/css/100-ui-visual-system.css?v=ui-v130">
 <link rel="stylesheet" href="assets/css/101-ui-workspace-refinement.css?v=ui-v140">
+<link rel="stylesheet" href="assets/css/102-research-os-shell.css?v=ui-v482">
 <link rel="icon" href="data:,">
     <style>
         .terminal-toolbar .terminal-hq {box-sizing:border-box;text-decoration:none}
@@ -80,7 +81,7 @@
     </div>
 
     <a v-if="isLoggedIn" id="terminal-skip-main" class="terminal-skip-link" href="#terminal-main" @click.prevent="$event.currentTarget.ownerDocument.getElementById('terminal-main').focus({preventScroll:true}); $event.currentTarget.ownerDocument.getElementById('terminal-main').scrollIntoView({block:'start'})">跳至主要內容</a>
-    <header class="portfolio-management-header terminal-topbar sticky top-0 z-50">
+    <header class="portfolio-management-header terminal-topbar sticky top-0 z-50" :class="{'ros-active':rosActive}">
     <div class="terminal-topbar-main">
         <div class="terminal-topbar-inner">
 
@@ -92,6 +93,7 @@
                     <div class="flex items-center gap-2 flex-wrap">
                         <h1 class="terminal-brand-name">Portfolio Terminal</h1>
                         <span class="terminal-version" title="前端支援 1.0–1.6.10；正式模型仍受治理限制">Econometrics 1.6.10</span><span class="terminal-ui-version" title="介面設計系統版本，不代表模型版本或研究晉級">UI 2.0.0 RC1</span>
+                        <button v-if="rosAllowed" id="ros-mode-toggle" class="ros-mode-toggle" type="button" :aria-pressed="rosActive" @click="toggleResearchOsMode">{{ rosActive ? '切回舊版' : 'Research OS 預覽' }}</button>
                         <i v-if="isDbSyncing" class="fas fa-cloud-upload-alt animate-bounce text-blue-400 text-sm" title="雲端同步中"></i>
                     </div>
                     <p class="terminal-brand-subtitle">PORTFOLIO MANAGEMENT · TWD</p>
@@ -172,7 +174,7 @@
     </div>
 
 </header>
-    <aside class="terminal-sidebar" aria-label="工作台導覽">
+    <aside class="terminal-sidebar" :class="{'ros-active':rosActive}" aria-label="工作台導覽">
       <div class="terminal-mobile-nav">
         <label for="terminal-mobile-view">工作台頁面</label>
         <select id="terminal-mobile-view" :value="currentTab==='analytics' ? 'analytics:'+analyticsViewMode : currentTab" @change="if ($event.target.value.startsWith('analytics:')) { analyticsViewMode=$event.target.value.split(':')[1]; goToTab('analytics'); } else { goToTab($event.target.value); }">
@@ -204,7 +206,42 @@
       </nav>
     </aside>
 
-    <main class="terminal-main" id="terminal-main" tabindex="-1">
+    <main class="terminal-main" id="terminal-main" tabindex="-1" :class="{'ros-active':rosActive,'ros-split':rosActive && rosLayout==='split' && rosInspector}">
+        <div v-if="rosActive" class="ros-workbar" aria-label="Research OS 工作台">
+            <div class="ros-workspace-name">
+                <strong>{{ rosCurrent ? rosCurrent[3]+' / '+rosCurrent[0] : '目前工作區' }}</strong>
+                <span>Research OS 4.8.2 候選 · 內容仍使用原版</span>
+            </div>
+            <div class="ros-workbar-actions">
+                <button id="ros-palette-toggle" type="button" class="ros-button" aria-haspopup="dialog" aria-controls="ros-palette" @click="openResearchPalette">搜尋頁面 <kbd>Ctrl / ⌘ K</kbd></button>
+                <button id="ros-layout-single" type="button" class="ros-button" :aria-pressed="rosLayout==='single'" @click="setResearchLayout('single')">單欄</button>
+                <button id="ros-layout-split" type="button" class="ros-button" :aria-pressed="rosLayout==='split'" @click="setResearchLayout('split')">寬螢幕分欄</button>
+                <button id="ros-inspector-toggle" type="button" class="ros-button" :aria-expanded="rosInspector" aria-controls="ros-inspector" @click="toggleResearchInspector">檢視器</button>
+                <button id="ros-tray-toggle" type="button" class="ros-button" :aria-expanded="rosTray" aria-controls="ros-tray" @click="toggleResearchTray">證據區</button>
+            </div>
+        </div>
+        <dialog v-if="rosActive" id="ros-palette" class="ros-palette" aria-labelledby="ros-palette-heading" @close="onResearchPaletteClosed" @keydown="onResearchPaletteKey">
+            <div class="ros-panel-header"><h2 id="ros-palette-heading">前往工作區</h2><button class="ros-button" type="button" @click="closeResearchPalette()">關閉</button></div>
+            <label for="ros-search-query">搜尋頁面名稱、代碼或分類</label>
+            <input id="ros-search-query" v-model="rosQuery" type="search" autocomplete="off" maxlength="100" placeholder="例如 HOLD、績效、風險">
+            <p class="ros-note" role="status">{{ rosResults.length ? rosResults.length+' 個頁面' : '找不到符合的頁面' }}</p>
+            <div class="ros-search-results">
+                <button v-for="row in rosResults" :key="row[1]" :data-ros-route="row[1]" :aria-current="rosCurrent && rosCurrent[1]===row[1] ? 'page' : null" type="button" @click="chooseResearchRoute(row[1])">
+                    <span class="ros-route-code">{{ row[0] }}</span><strong>{{ row[2] }}</strong><small>{{ row[3] }}</small>
+                </button>
+            </div>
+        </dialog>
+        <aside v-if="rosActive" v-show="rosInspector" id="ros-inspector" class="ros-inspector" aria-labelledby="ros-inspector-heading" @keydown.esc.stop="closeResearchInspector">
+            <div class="ros-panel-header"><h2 id="ros-inspector-heading">工作區檢視器</h2><button type="button" class="ros-button" @click="closeResearchInspector">關閉</button></div>
+            <dl><dt>目前頁面</dt><dd>{{ rosCurrent ? rosCurrent[0]+' · '+rosCurrent[2] : '未識別' }}</dd>
+            <dt>資料來源</dt><dd>原有工作區</dd>
+            <dt>證據</dt><dd>尚未整合逐筆證據；請使用原頁面的詳細資料。</dd></dl>
+        </aside>
+        <section v-if="rosActive" v-show="rosTray" id="ros-tray" class="ros-tray" aria-labelledby="ros-tray-heading" @keydown.esc.stop="closeResearchTray">
+            <div class="ros-panel-header"><h2 id="ros-tray-heading">證據區</h2><button type="button" class="ros-button" @click="closeResearchTray">關閉</button></div>
+            <p class="ros-note">此階段未載入額外證據。所有報告、核證與研究狀態仍在原有頁面。</p>
+        </section>
+
         <div class="terminal-content">
 
             <!-- ===== Summary Tab ===== -->
@@ -10778,7 +10815,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482"></script>
 <script src="assets/js/quant-main-display.js?v=ui-ia-v110"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>

@@ -9859,6 +9859,119 @@ chartFire.update();
             try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (err) {}
         };
 
+        // BEGIN UI 4.8.2 shell
+        // Session-only presentation state. The existing app, navigation, auth and
+        // financial handlers remain authoritative; this allowlist cannot execute operations.
+        const rosRoutes = Object.freeze([
+            ['PORT','summary','總覽 Overview','投資組合'],
+            ['HOLD','holdings','持倉 Holdings','投資組合'],
+            ['MON','monitor','即時監控 Live monitor','投資組合'],
+            ['LEDG','ledger','交易與記帳 Ledger','投資組合'],
+            ['PERF','performance','績效分析 Performance','績效'],
+            ['ATTR','decision-attribution','決策歸因 Decision','績效'],
+            ['ALOC','allocation-policy','配置與政策 Allocation','績效'],
+            ['RISK','risk-attribution','風險歸因 Risk attribution','風險'],
+            ['RCTL','analytics:risk','風險管理 Risk tools','風險'],
+            ['MKT','advanced','市場分析 Analysis','市場與研究'],
+            ['ECON','econometrics','金融計量 Econometrics','市場與研究'],
+            ['OPT','analytics:optimizer','投組最佳化 Optimizer','市場與研究'],
+            ['AGENT','agent','AI 決策研究 AGENT','研究治理'],
+            ['AUDT','governance','稽核與治理 Governance','研究治理']
+        ].map(row => Object.freeze(row)));
+        const rosAllowed = computed(() => isLoggedIn.value && isAppReady.value);
+        const rosMode = ref('legacy');
+        const rosLayout = ref('single'), rosInspector = ref(false), rosTray = ref(false);
+        const rosQuery = ref('');
+        const rosActive = computed(() => rosAllowed.value && rosMode.value === 'research');
+        const rosRouteKey = computed(() => currentTab.value === 'analytics' ? 'analytics:'+analyticsViewMode.value : currentTab.value);
+        const rosCurrent = computed(() => rosRoutes.find(row => row[1] === rosRouteKey.value) || null);
+        const rosResults = computed(() => {
+            const query = rosQuery.value.trim().toLocaleLowerCase();
+            return rosRoutes.filter(row => !query || row.some(field => field.toLocaleLowerCase().includes(query)));
+        });
+        let rosPaletteTrigger = null, rosRestorePaletteFocus = true;
+        const rosFocus = id => nextTick(() => document.getElementById(id)?.focus({preventScroll:true}));
+        function closeResearchPalette(restore = true) {
+            rosRestorePaletteFocus = restore;
+            const dialog = document.getElementById('ros-palette');
+            if (dialog?.open) dialog.close();
+        }
+        function onResearchPaletteClosed() {
+            const returnTo = rosPaletteTrigger;
+            const restore = rosRestorePaletteFocus;
+            rosPaletteTrigger = null; rosRestorePaletteFocus = true; rosQuery.value = '';
+            if (restore && rosActive.value && returnTo?.isConnected) nextTick(() => returnTo.focus({preventScroll:true}));
+        }
+        function setResearchOsMode(value) {
+            const next = value === 'research' && rosAllowed.value ? 'research' : 'legacy';
+            if (next === rosMode.value) return;
+            closeResearchPalette(false);
+            rosLayout.value = 'single'; rosInspector.value = false; rosTray.value = false; rosQuery.value = '';
+            rosMode.value = next;
+        }
+        function toggleResearchOsMode() {
+            setResearchOsMode(rosActive.value ? 'legacy' : 'research');
+        }
+        watch(rosAllowed, allowed => { if (!allowed) setResearchOsMode('legacy'); }, {flush:'sync'});
+        function setResearchLayout(value) {
+            if (!rosActive.value) return;
+            rosLayout.value = value === 'split' ? 'split' : 'single';
+            rosInspector.value = rosLayout.value === 'split';
+        }
+        function toggleResearchInspector() {
+            if (rosActive.value) rosInspector.value = !rosInspector.value;
+        }
+        function toggleResearchTray() {
+            if (rosActive.value) rosTray.value = !rosTray.value;
+        }
+        function closeResearchInspector() {rosInspector.value = false; rosFocus('ros-inspector-toggle');}
+        function closeResearchTray() {rosTray.value = false; rosFocus('ros-tray-toggle');}
+        function openResearchPalette() {
+            if (!rosActive.value) return;
+            const dialog = document.getElementById('ros-palette');
+            if (!dialog || dialog.open || document.querySelector('dialog[open]')) return;
+            rosPaletteTrigger = document.activeElement;
+            rosRestorePaletteFocus = true; rosQuery.value = '';
+            dialog.showModal();
+            rosFocus('ros-search-query');
+        }
+        function chooseResearchRoute(key) {
+            if (!rosActive.value || !rosRoutes.some(row => row[1] === key)) return;
+            closeResearchPalette(false);
+            if (key !== rosRouteKey.value) {
+                if (key.startsWith('analytics:')) {
+                    analyticsViewMode.value = key.split(':')[1];
+                    goToTab('analytics');
+                } else goToTab(key);
+            }
+            rosFocus('terminal-main');
+        }
+        function onResearchPaletteKey(event) {
+            if (!['ArrowDown','ArrowUp','Enter'].includes(event.key) || event.isComposing) return;
+            const dialog = document.getElementById('ros-palette');
+            const input = document.getElementById('ros-search-query');
+            const results = Array.from(dialog?.querySelectorAll('[data-ros-route]') || []);
+            if (event.key === 'Enter') {
+                if (event.target === input && results[0]) {event.preventDefault(); chooseResearchRoute(results[0].dataset.rosRoute);}
+                return;
+            }
+            if (event.target !== input && !results.includes(event.target)) return;
+            event.preventDefault();
+            const index = results.indexOf(event.target);
+            if (event.key === 'ArrowDown') results[Math.min(index+1,results.length-1)]?.focus();
+            else if (index <= 0) input?.focus();
+            else results[index-1]?.focus();
+        }
+        function researchShellShortcut(event) {
+            if (!rosActive.value || event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.shiftKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
+            if (event.target?.closest?.('input,textarea,select,[contenteditable],dialog,[role="dialog"]') || document.querySelector('dialog[open]')) return;
+            event.preventDefault(); openResearchPalette();
+        }
+        onMounted(() => document.addEventListener('keydown', researchShellShortcut));
+        onUnmounted(() => document.removeEventListener('keydown', researchShellShortcut));
+        // END UI 4.8.2 shell
+
+
         const flattenHoldingRows = (useFiltered = false) => {
             const groups = useFiltered ? (filteredHoldingsGroups.value || {}) : (groupedHoldings?.value || {});
             const rows = [];
@@ -10284,6 +10397,7 @@ chartFire.update();
         return {
             filteredHoldingsGroups, holdingsVisibleStats, analyticsViewMode, holdingsActionFilter, holdingsViewOptions, holdingsActionSummary, goToTab, historyIntegrityRisk, historyIntegrityBadge, alertCenterItems, alertCenterSections, tradeBufferBasePct, tradeBufferPresets, tradeBufferProfile, applyTradeBuffer, nudgeTradeBuffer, rebalanceCockpitRows, rebalanceCockpitBuckets, tradeBufferSummary, rebalancePostTradeEstimate, txPreview,
             currentTab, showHistoryModal, isUpdating,
+            rosAllowed, rosMode, rosActive, rosLayout, rosInspector, rosTray, rosQuery, rosCurrent, rosResults, toggleResearchOsMode, setResearchLayout, toggleResearchInspector, toggleResearchTray, closeResearchInspector, closeResearchTray, openResearchPalette, closeResearchPalette, onResearchPaletteClosed, chooseResearchRoute, onResearchPaletteKey,
             policyMinDate, policyDisplayStatus, policyBuckets, policyLimitFields, policyConsole, policyBusy, policyError, policyNotice, policyDraft, policyPreview, policyConfirmed, policyHistory, policyTotal, policyValidation, policyLoad, policyNewDraft, policyCopyResearch, policyPrepare, policyApprove,
             transactions, groupedHoldings, filteredGroupedHoldings, categoryTotals, riskTotals, portfolioStats,
             totalStockValueTwd, totalStockCostTwd, totalStockUnrealizedPL, totalStockReturnRate,
