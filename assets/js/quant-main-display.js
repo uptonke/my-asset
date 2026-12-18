@@ -240,7 +240,11 @@
       if (tries >= 20) clearInterval(timer);
     }, 800);
     document.addEventListener("click", () => setTimeout(() => render(false), 250), true);
-    document.addEventListener("change", () => setTimeout(() => render(true), 300), true);
+    document.addEventListener("change", (event) => {
+      // Command search is local navigation. Committing the query must not refresh market data.
+      if (event.target.closest("#ros-palette")) return;
+      setTimeout(() => render(true), 300);
+    }, true);
     setInterval(() => render(true), 120000);
   }
 
