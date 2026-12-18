@@ -1,0 +1,82 @@
+# AOS 研究執行與評測交接
+
+## 已完成與目前狀態
+
+| 項目 | 狀態 |
+|---|---|
+| AOS 1.0.0 | 已發布離線研究預覽。既有單 Agent 執行器可驗證計畫、時間點資料、工具預算與證據回執。 |
+| CIO／CRO 雙 Agent | 離線原型。兩個角色使用同一份合成快照，各自執行已核對的規劃回應，共用呼叫預算。任一角色缺少必要證據或共用證據衝突時，整份報告停止出具數值。 |
+| 單／雙 Agent 對照 | 兩組使用同題、同資料與相同預算上限，每組最多 2 次工具呼叫。六個合成案例均符合預期，各回答 2 題、停止出具數值 4 題。這組題目可驗證流程行為，研究品質的差異仍待比較。 |
+| 公開監控簡報、JSONL 與 HQ 接入 | 契約已整理，執行器、讀取器與第一位 LIVE 成員接入待做。 |
+
+離線評測實際呼叫本機證據重播工具，付費模型呼叫次數為 0。無效計畫案例中，單 Agent 實際執行 0 次工具；雙 Agent 的 CIO 執行 1 次 NAV 查詢，CRO 執行 0 次，最後仍停止出具數值。實際執行次數由本機執行器追蹤確認。評測輸出的 `tool_calls_reserved` 表示受理的工具預留量。
+
+**已知問題**　目前逐角色驗證並執行，後續角色的計畫若被拒，先前查詢可能已完成。後續修正採兩份計畫先通過預檢，再啟動工具。回歸條件為任一計畫無效時實際工具執行 0 次，兩份有效計畫仍能完成。
+
+來源：[離線預覽](AOS_V100_RELEASE.md) · [單 Agent](AOS_SINGLE_AGENT_V050.md) · [雙 Agent](../../aos/dual_research_agent.py) · [對照評測](../../aos/dual_benchmark.py)
+
+## 分支與驗證
+
+原始分支 `feat/aos-dual-agent-offline` 的基底是 `6b5414d52fcc53421b2acba46cbddbe3b30bc4c5`。交付分支 `feat/aos-dual-agent-handoff` 以 `684fc0e0ddc2391bef57ac59500050dff7b03bb4` 為固定基底，兩個基底相差 7 個主分支提交。交付分支最終 SHA 由 PR 說明或外部交付 manifest 提供。
+
+| 內容 | 原始提交 | 重套後提交 |
+|---|---|---|
+| CIO／CRO 原型 | `48ff9c05b4daaef5e6ec229a3a087e39be130bf0` | `3f7e046986879da94ff6c757c9ba2a9f200dbe7c` |
+| 對照評測 | `f2ead4982fb323834338e5dd7a15a8963d6d5598` | `20dc4710234e5fed1dc3f0b3f6cf7c331c38aea0` |
+
+在重套後提交 `20dc4710234e5fed1dc3f0b3f6cf7c331c38aea0` 本機重跑，149 項 AOS Python 測試、以下兩組 Node.js 回歸及評測命令皆成功。這是本機證據，接手者可從儲存庫根目錄重跑。PR 的 CI 結論另見 GitHub 檢查。
+
+```sh
+python3 -m unittest discover -s tests -p 'test_aos_*.py'
+node tests/test_aos_quant_adapters_v021.mjs
+node tests/test_aos_release_gate_v100.mjs
+python3 -m aos.dual_benchmark
+```
+
+## Gemini 正式環境與驗收界線
+
+2026-12-14 正式 Supabase 已套用經審查的 SQL，遷移紀錄為 `aos_gemini_probe_v110b71_upgrade`。Edge `aos-gemini-planner-v110b` 的 diagnostic-only v3 已部署，JWT 驗證開啟。持有人後續在 Dashboard 讀回 `enabled=false`、`configured_enabled=false`、`live_call_allowed=false`。保留診斷入口與停用旗標。禁止重跑遷移、retag V100，或用舊 gateway 回復升級後的環境。已安裝的 SQL 或權限若需回復，須另經審查與授權。 [V110B7 正式變更](AOS_GEMINI_HARDENING_V110B7.md#hosted-sql-upgrade-and-diagnostic-only-deployment--2026-12-14)
+
+| 日期與來源 | 判定與範圍 |
+|---|---|
+| 2026-12-14，PR 292 的文件開頭 | `Diagnostic PASS_WITH_CONDITIONS only`。審查對象為 PR 290 的 merge `17680f9686b99d580cf84c7965aea52ed90c8344`。 |
+| 2026-12-14，PR 293，B.7.1 | `Offline/diagnostic CONDITIONAL_GO`。 |
+| 2026-12-14，Owner runtime acceptance checkpoint | `bounded owner diagnostic runtime PASS for observed cases`。證據來自持有人 Dashboard 操作的去識別化結果，仍待獨立 HTTP 重放。嚴格無憑證匿名測試與有效非持有人 JWT 拒絕仍為 `PENDING`。 |
+
+整體正式環境與供應商准入維持 `PENDING/NO_GO`。付費 provider、billing settlement 與 private data 各自維持 `NO_GO`。 [V110B7 分項判定](AOS_GEMINI_HARDENING_V110B7.md)
+
+## 下一個交付與 HQ 事件契約
+
+先交付一個可手動觸發的公開監控任務，產出公開簡報、來源回應及 JSONL。先測試紀錄讀取和回放，再接入 HQ 的第一位 LIVE 成員。核准狀態等執行端產出可驗證的核准事件後接入。以下是待實作契約。
+
+### AOS_RUN_EVENT_V1
+
+每行是單一 UTF-8 JSON 物件。共同欄位每筆必備。表內的事件欄位按事件類型必備，值可空的情況見各列。
+
+| 欄位 | 規則 |
+|---|---|
+| `schema_version`、`run_id`、`seq` | 版本為 `AOS_RUN_EVENT_V1`。每次執行有獨立 ID，同一 run 的序號由 1 起連續遞增。 |
+| `task_id`、`mode`、`occurred_at` | 任務 ID、`REPLAY` 或 `PUBLIC_FETCH`、UTC RFC 3339 時間。公開資料擷取使用 `PUBLIC_FETCH`，付費模型准入沿用 `live_call_allowed`。 |
+| `event_type` | `RUN_STARTED`、`SOURCE_CHECKED`、`RUN_COMPLETED`、`RUN_FAILED`。 |
+| `SOURCE_CHECKED` | `source_id`、`url`、`market_date`、`checked_at`、`status`、`response_ref`、`response_sha256`、`reason_code`。`market_date` 是 `Asia/Taipei` 的 `YYYY-MM-DD`。`checked_at` 為 UTC RFC 3339。`status` 為 `PUBLISHED`、`NO_PUBLICATION` 或 `UNAVAILABLE`。 |
+| `RUN_COMPLETED` | `report_ref`、`report_sha256`、`source_seq`。來源序號指同一 run 的 `SOURCE_CHECKED`。簡報記載相同的 `run_id` 與 `response_sha256`。 |
+| `RUN_FAILED` | `reason_code`。若來源不可用，沿用該來源原因碼。 |
+
+各檔案以原始位元組計算小寫十六進位 SHA-256。完整來源回應即使格式無效也要保存並取摘要。未收到完整回應時只將 `response_ref` 與 `response_sha256` 填 `null`。休市使用已保存的官方日曆或公告位元組。引用使用交付目錄內的相對路徑，讀取器拒絕越界路徑。可信執行端另存完整 JSONL 的摘要，回放時同時比對該摘要及附件摘要。摘要證明位元組一致，報告的生成邏輯透過重播測試驗證。
+
+| 狀態或情境 | `reason_code` | 結果 |
+|---|---|---|
+| `PUBLISHED`，資料通過驗證 | `null` | 簡報成功寫入後記 `RUN_COMPLETED`。 |
+| `NO_PUBLICATION`，官方證據確認休市或無排定發布 | `MARKET_CLOSED`／`NO_SCHEDULED_PUBLICATION` | 產出附證據的無新發布簡報後可記 `RUN_COMPLETED`。 |
+| `UNAVAILABLE` | `SOURCE_TIMEOUT`／`SOURCE_HTTP_ERROR`／`SOURCE_TRANSPORT_ERROR`／`SOURCE_FORMAT_INVALID`／`SOURCE_DATE_MISMATCH`／`EXPECTED_PUBLICATION_MISSING`／`CALENDAR_UNVERIFIED` | 正常終止時記 `RUN_FAILED`。格式無法驗證歸入 `SOURCE_FORMAT_INVALID`。 |
+| 來源可用，簡報生成或寫入失敗 | `REPORT_GENERATION_FAILED`／`REPORT_WRITE_FAILED` | 記 `RUN_FAILED`。 |
+| 回放已停止的執行紀錄，但只有開始或末行截斷 | `TERMINAL_EVENT_MISSING` | 讀取器推導 `INTERRUPTED`。 |
+| 回放時結構、順序、摘要或附件核對失敗 | `EVENT_LOG_INVALID`／`DIGEST_MISMATCH`／`ARTIFACT_MISSING` | 查驗失敗，畫面標示資料不可驗證。 |
+
+首筆事件為 `RUN_STARTED`。此單一來源任務每次至多一筆 `SOURCE_CHECKED` 與一筆終止事件，終止後不得追加事件。觀測中的未結束 run 顯示執行中，回放已停止的 run 才能推導 `INTERRUPTED`。HQ 接入前覆蓋正常完成、休市、格式錯誤、逾時、截斷、未知版本及附件被替換等案例。
+
+## 試跑、成本與後續評測
+
+1. **固定樣本回放**驗證可重現性。**公開資料管線試跑**連續 14 個曆日，於 `Asia/Taipei` 18:00 擷取臺灣證券交易所當日指數資料。首日前固定日期、來源、欄位、官方交易日曆與合格規則。以實際開市日數 N 為分母，至少達到向上取整的 0.8 × N。10 個開市日須 8 次，9 個須 8 次。開市日漏跑或資料無法驗證均計入分母。休市另記無新發布及官方依據。額外介入最多 2 天、維護最多 60 分鐘。這是小樣本的資料管線運作檢查。 [臺灣證券交易所開休市日期](https://www.twse.com.tw/zh/trading/holiday.html)
+2. **真實模型路徑需重新試跑**。先通過供應商准入並取得費用授權，再凍結模型版本、各類 token 上限、官方公開單價及生效日、匯率來源與日期。各類 token 上限乘以對應單價後加總並換匯，推導單次上限，再依核准的嘗試次數與新增基礎設施費鎖定總預算。納入限流、逾時與輸出格式錯誤，實際費用計入失敗及重跑。
+3. **雙 Agent 研究效益仍待評測**。使用有鑑別力的題目，在同資料與預算下比較單、雙 Agent 的證據品質、風險發現及成本。現有離線回歸與資料管線試跑分別保留其證據範圍。
