@@ -856,7 +856,8 @@ class ControllerArchiveRuntimeBoundary(unittest.TestCase):
         from unittest.mock import patch, Mock
         import pandas as pd
         from econometrics_vintage_archive import archive_status
-        from econometrics_prospective import capture_status, validate_status
+        from econometrics_prospective import validate_status
+        from econometrics_prospective_controller import capture_status
         from econometrics_panel import decision
         client=Mock()
         client.rpc.side_effect=AssertionError("unauthorized archive RPC")

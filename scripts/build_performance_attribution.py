@@ -1102,7 +1102,7 @@ def main():
         with publish_stage("PIT_EVIDENCE_AUDIT"):
             econ["pit_evidence_audit"]=read_audit(econ["panel"],client)
             econ["summary_markdown"]+="\n- Historical PIT evidence audit: "+econ["pit_evidence_audit"]["audit_status"]+" (certification remains blocked)"
-        from econometrics_prospective import capture_status
+        from econometrics_prospective_controller import capture_status
         with publish_stage("PROSPECTIVE_ARCHIVE"):
             econ["prospective"]=capture_status(econ,client,allow_write=allow_archive_write)
             econ["phases"]["1.5.20"]=econ["prospective"]["status"]
