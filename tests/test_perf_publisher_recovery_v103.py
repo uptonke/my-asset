@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"scripts"))
-from perf_publisher_recovery_v103 import WORKFLOW_PATHS, terminal_witness, recover_explicitly
+from perf_publisher_recovery_v103 import WORKFLOW_PATHS, terminal_witness, recover_explicitly, recover_v110, propose_retirement_v112, propose_terminal_v112
 
 class RecoveryTests(unittest.TestCase):
     def setUp(self):
@@ -54,4 +54,58 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(wrappers,WORKFLOW_PATHS-{canonical})
         self.assertEqual(direct,{canonical})
         source=(ROOT/canonical).read_text()
-        self.assertIn("PERF_PUBLISHER_COORDINATION_V103: 'false'",source)
+        switch="${{ vars.PERF_PUBLISHER_STRICT_V110 || 'false' }}"
+        self.assertIn("PERF_PUBLISHER_STRICT_V110: "+switch,source)
+        self.assertIn("PERF_PUBLISHER_COORDINATION_V103: "+switch,source)
+        for rel in wrappers:
+            wrapper=(ROOT/rel).read_text()
+            self.assertNotIn("PERF_PUBLISHER_COORDINATION_V103:",wrapper)
+            self.assertNotIn("PERF_PUBLISHER_STRICT_V110:",wrapper)
+
+    def test_v110_recovery_reads_exact_attempt_and_single_atomic_rpc(self):
+        def reader(token,run,attempt):
+            self.assertEqual((token,run,attempt),("synthetic-read",42,2))
+            return self.run
+        self.assertTrue(recover_v110(self.claim,"synthetic-read",self,approved=True,read_attempt=reader,now=self.now))
+        self.assertEqual(self.calls,[("perf_recover_publisher_v110",{"p_run":42,"p_attempt":2,"p_head":"a"*40,"p_terminal":"failure","p_terminal_at":"2026-12-16T00:00:00Z"})])
+        self.calls.clear()
+        self.run["run_attempt"]=3
+        with self.assertRaisesRegex(RuntimeError,"TERMINAL_UNCONFIRMED"):
+            recover_v110(self.claim,"synthetic-read",self,approved=True,read_attempt=reader,now=self.now)
+        self.assertEqual(self.calls,[])
+        self.run["run_attempt"]=2
+        self.result=None
+        with self.assertRaisesRegex(RuntimeError,"UNCONFIRMED"):
+            recover_v110(self.claim,"synthetic-read",self,approved=True,read_attempt=reader,now=self.now)
+        self.assertEqual(len(self.calls),1)
+    def test_v110_no_approval_means_no_read_or_write(self):
+        with self.assertRaisesRegex(RuntimeError,"NOT_APPROVED"):
+            recover_v110(self.claim,"synthetic-read",self,approved=False,read_attempt=lambda *args:self.fail("read"),now=self.now)
+        self.assertEqual(self.calls,[])
+
+    def test_v112_retirement_proposes_only_complete_zero_match(self):
+        req="12345678-1234-1234-1234-123456789abc";proposal="12345678-1234-1234-1234-123456789abd"
+        def submit(listing,approved=True):
+            return propose_retirement_v112(req,proposal,"2026-12-15T23:00:00Z","synthetic-read",self,approved=approved,read_listing=lambda *args:listing,now=self.now)
+        for listing in ({"total_count":101,"workflow_runs":[]},{"total_count":1,"workflow_runs":[]},{"total_count":1,"workflow_runs":[{"id":42,"display_title":"PERF control "+req}]}):
+            with self.assertRaises(RuntimeError):submit(listing)
+        with self.assertRaisesRegex(RuntimeError,"NOT_APPROVED"):submit({},False)
+        self.assertEqual(self.calls,[])
+        proof=submit({"total_count":0,"workflow_runs":[]})
+        self.assertEqual(self.calls[0][0],"perf_propose_reconcile_v112")
+        self.assertEqual(self.calls[0][1]["p_evidence"],proof["evidence_sha256"])
+        self.assertEqual(self.calls[0][1]["p_kind"],"RETIRE_UNOBSERVED")
+        self.assertEqual(len(self.calls),1)
+    def test_v112_terminal_proposal_requires_correlated_attempt(self):
+        req="12345678-1234-1234-1234-123456789abc";proposal="12345678-1234-1234-1234-123456789abd"
+        self.run.update(display_title="PERF control "+req,actor={"id":9},triggering_actor={"id":9})
+        def submit():
+            return propose_terminal_v112(req,proposal,self.claim,"synthetic-read",self,approved=True,dispatch_actor=9,read_attempt=lambda *args:self.run,now=self.now)
+        self.run["triggering_actor"]={"id":10}
+        with self.assertRaisesRegex(RuntimeError,"RUN_MISMATCH"):submit()
+        self.assertEqual(self.calls,[])
+        self.run["triggering_actor"]={"id":9}
+        proof=submit()
+        self.assertEqual(self.calls[0][0],"perf_propose_reconcile_v112")
+        self.assertEqual(self.calls[0][1]["p_attempt"],2)
+        self.assertEqual(self.calls[0][1]["p_evidence"],proof["evidence_sha256"])

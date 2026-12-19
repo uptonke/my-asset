@@ -3,6 +3,9 @@ on:
   push:
     paths:
       - 'scripts/build_performance_attribution.py'
+      - 'scripts/econometrics_vintage_archive.py'
+      - 'scripts/econometrics_prospective.py'
+      - 'tests/test_perf_control_base_v103.py'
       - 'scripts/performance_ops_v108.py'
       - 'tests/test_performance_ops_v108.py'
       - '.github/workflows/update-private-performance-attribution.yml'
@@ -131,6 +134,9 @@ on:
       - 'tests/test_management_dashboard_v46.py'
       - '.github/workflows/validate-performance-attribution.yml'
       - 'scripts/build_performance_attribution.py'
+      - 'scripts/econometrics_vintage_archive.py'
+      - 'scripts/econometrics_prospective.py'
+      - 'tests/test_perf_control_base_v103.py'
       - 'scripts/performance_ops_v108.py'
       - 'tests/test_performance_ops_v108.py'
       - '.github/workflows/update-private-performance-attribution.yml'

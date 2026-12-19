@@ -38,4 +38,27 @@ class ControllerBase(unittest.TestCase):
         workflow=(root/".github/workflows/update-private-performance-attribution.yml").read_text()
         self.assertIn("PERF_CONTROL_REQUEST: ${{ inputs.perf_control_request || '' }}",workflow)
 
+    def test_workflow_pins_effective_controller_base(self):
+        workflow=(Path(__file__).resolve().parents[1]/".github/workflows/update-private-performance-attribution.yml").read_text()
+        for key,value in {**FIXED,**dict.fromkeys(DISABLED,"false")}.items():
+            with self.subTest(key=key):
+                line=next(l.strip() for l in workflow.splitlines() if l.strip().startswith(key+":"))
+                self.assertTrue(line.startswith(key+": ${{ inputs.perf_control_request && '"+value+"' || ("),line)
+        self.assertIn("FINMIND_TOKEN: ${{ !inputs.perf_control_request && secrets.FINMIND_TOKEN || '' }}",workflow)
+        self.assertIn("PERF_CONTROL_REQUEST: ${{ inputs.perf_control_request || '' }}",workflow)
+        # GitHub expressions use nonempty strings (including 'false') as truthy.
+        # These assertions inspect actual YAML; they do not execute GitHub expressions.
+        self.assertNotIn("PERF_CONTROL_GITHUB_DISPATCH_TOKEN:",workflow)
+        self.assertIn("PERF_CONTROL_GITHUB_READ_TOKEN: ${{ inputs.perf_control_request && vars.PERF_PUBLISHER_STRICT_V110 == 'true' && secrets.PERF_CONTROL_RUN_READ_TOKEN || '' }}",workflow)
+        self.assertIn("PERF_CONTROL_GITHUB_ACTOR_ID: ${{ inputs.perf_control_request && vars.PERF_CONTROL_GITHUB_ACTOR_ID || '' }}",workflow)
+        self.assertIn("PERF_CONTROL_GITHUB_OWNER_ACTOR_ID: ${{ inputs.perf_control_request && vars.PERF_CONTROL_GITHUB_OWNER_ACTOR_ID || '' }}",workflow)
+
+
+class ControllerArchiveBoundary(unittest.TestCase):
+    def test_canonical_correlated_archive_mapping(self):
+        source=(Path(__file__).resolve().parents[1]/"scripts/build_performance_attribution.py").read_text()
+        self.assertIn('allow_archive_write=not bool(os.environ.get("PERF_CONTROL_REQUEST",""))',source)
+        self.assertIn("archive_status(econ,client,allow_write=allow_archive_write)",source)
+        self.assertIn("capture_status(econ,client,allow_write=allow_archive_write)",source)
+
 if __name__=="__main__":unittest.main()
