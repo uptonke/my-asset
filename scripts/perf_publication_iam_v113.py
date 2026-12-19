@@ -18,7 +18,7 @@ def iam_enabled(env):
         raise RuntimeError("PERF_IAM_REQUIRES_STRICT")
     return v=="true"
 
-def restricted_call(env,kind,statement,parameters,*,connect=None):
+def restricted_call(env,kind,statement,parameters,*,connect=None,decode=None):
     login,role,secret=_ROLES[kind]
     dsn=env.get(secret,"")
     ca=env.get("PERF_DB_CA_FILE_V113","")
@@ -41,8 +41,13 @@ def restricted_call(env,kind,statement,parameters,*,connect=None):
                 cur.execute("SELECT current_user,session_user,pg_catalog.has_table_privilege(current_user,'public.portfolio_db','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER')")
                 if cur.fetchone()!=(role,login,False):raise RuntimeError("PERF_IAM_EFFECTIVE_ROLE")
                 cur.execute(statement,parameters)
-                if cur.fetchone()!=(True,):raise RuntimeError("PERF_IAM_RPC_DENIED")
-        return True
+                row=cur.fetchone()
+                if decode is None:
+                    if row!=(True,):raise RuntimeError("PERF_IAM_RPC_DENIED")
+                    result=True
+                else:
+                    result=decode(row)
+        return result
     except Exception:
         # Connection exceptions can contain credentials or SQL payload. Do not propagate them.
         raise RuntimeError("PERF_IAM_CALL_UNCONFIRMED") from None

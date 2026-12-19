@@ -20,6 +20,7 @@ MIGRATIONS=(
     "perf_publication_integrity_v111.sql",
     "perf_reconciliation_v112.sql",
     "perf_deployment_iam_v113.sql",
+    "perf_verifier_remediation_v115.sql",
 )
 def reviewed_stack(root):
     chunks=[];manifest={}

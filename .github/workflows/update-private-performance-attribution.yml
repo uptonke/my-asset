@@ -112,6 +112,7 @@ jobs:
           PERF_PUBLISHER_STRICT_V110: ${{ vars.PERF_PUBLISHER_STRICT_V110 || 'false' }}
           PERF_PUBLISHER_COORDINATION_V103: ${{ vars.PERF_PUBLISHER_STRICT_V110 || 'false' }}
           PERF_PUBLICATION_IAM_V113: ${{ vars.PERF_PUBLICATION_IAM_V113 || 'false' }}
+          PERF_VERIFIER_EXECUTOR_V115: ${{ vars.PERF_VERIFIER_EXECUTOR_V115 || 'false' }}
           PERF_WRITER_DSN_V113: ${{ github.ref == 'refs/heads/main' && vars.PERF_PUBLICATION_IAM_V113 == 'true' && vars.PERF_PUBLISHER_STRICT_V110 == 'true' && secrets.PERF_WRITER_DSN_V113 || '' }}
           PERF_DB_CA_FILE_V113: ${{ runner.temp }}/perf-db-ca-v113.pem
           # Explicit wrapper calls rebuild their own lane. Existing automated callers

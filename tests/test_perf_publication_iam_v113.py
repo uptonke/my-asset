@@ -10,7 +10,7 @@ from perf_publisher_coordination_v103 import publisher_claim, bind_report, recor
 
 class IAMTests(unittest.TestCase):
     def setUp(self):
-        self.env={"PERF_PUBLICATION_IAM_V113":"true","PERF_PUBLISHER_STRICT_V110":"true","PERF_PUBLISHER_COORDINATION_V103":"true","PUB_V135_ENABLED":"true","PERF_WRITER_DSN_V113":"synthetic-dsn","PERF_DB_CA_FILE_V113":"synthetic-ca","GITHUB_ACTIONS":"true","GITHUB_REF":"refs/heads/main","GITHUB_SHA":"a"*40,"GITHUB_RUN_ID":"42","GITHUB_RUN_ATTEMPT":"1"}
+        self.env={"PERF_VERIFIER_EXECUTOR_V115":"true","PERF_PUBLICATION_IAM_V113":"true","PERF_PUBLISHER_STRICT_V110":"true","PERF_PUBLISHER_COORDINATION_V103":"true","PUB_V135_ENABLED":"true","PERF_WRITER_DSN_V113":"synthetic-dsn","PERF_DB_CA_FILE_V113":"synthetic-ca","GITHUB_ACTIONS":"true","GITHUB_REF":"refs/heads/main","GITHUB_SHA":"a"*40,"GITHUB_RUN_ID":"42","GITHUB_RUN_ATTEMPT":"1"}
         self.calls=[]
     def test_default_disabled_and_strict_flag(self):
         self.assertFalse(iam_enabled({}))
@@ -56,6 +56,8 @@ class IAMTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,"COMMIT_UNCONFIRMED"):
             with publisher_claim(self.env,lambda:client,lambda:"a"*40):pass
         self.assertEqual(len(self.calls),1)
+        with self.assertRaisesRegex(RuntimeError,"VERIFIER_EXECUTOR_REQUIRED"):
+            with publisher_claim({**self.env,"PERF_VERIFIER_EXECUTOR_V115":"false"},lambda:self.fail("connected"),lambda:"a"*40):pass
         with self.assertRaisesRegex(RuntimeError,"WRITER_CONFIG"):
             with publisher_claim({**self.env,"PERF_VERIFIER_DSN_V113":"forbidden"},lambda:self.fail("connected"),lambda:"a"*40):pass
     def test_verifier_requires_separate_executor_and_terminal_success(self):

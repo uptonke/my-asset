@@ -55,6 +55,7 @@ jobs:
           python -m unittest discover -s tests -p test_perf_publisher_coordination_v103.py
           python -m unittest discover -s tests -p test_perf_publisher_recovery_v103.py
           python -m unittest discover -s tests -p test_perf_publication_iam_v113.py
+          python -m unittest discover -s tests -p test_perf_verifier_v115.py
 
       - name: DEV financial TDD mutation witnesses (offline)
         run: node tests/test_dev_financial_tdd.mjs

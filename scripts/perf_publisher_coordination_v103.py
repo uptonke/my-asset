@@ -100,6 +100,8 @@ def request_binding(env,args):
 def publisher_claim(env, connect, checked_head,*,read_run=fetch_run):
     from perf_publication_iam_v113 import iam_enabled
     iam=iam_enabled(env)
+    if iam and env.get("PERF_VERIFIER_EXECUTOR_V115")!="true":
+        raise RuntimeError("PERF_IAM_VERIFIER_EXECUTOR_REQUIRED")
     if iam and (not env.get("PERF_WRITER_DSN_V113") or not env.get("PERF_DB_CA_FILE_V113") or env.get("PERF_VERIFIER_DSN_V113")):
         raise RuntimeError("PERF_IAM_WRITER_CONFIG")
     flag=env.get("PERF_PUBLISHER_COORDINATION_V103","false")

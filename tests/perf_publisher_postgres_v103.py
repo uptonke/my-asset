@@ -407,6 +407,7 @@ req9='12345678-1234-1234-1234-123456789ac8'
 db.run(f"SELECT public.perf_report_transition_v102('reserve','{req9}');",role='service_role',denied='P0001')
 db.run("UPDATE public.perf_deployment_state_v113 SET frozen=false;",role='service_role',denied='42501')
 db.run("UPDATE public.perf_deployment_state_v113 SET frozen=false;") # disposable fixture only
+db.run((root/'sql/perf_verifier_remediation_v115.sql').read_text())
 require(call('claim',19),'ordinary claim after reviewed thaw')
 rid19='12345678-1234-1234-1234-123456789ac9'
 m19={**m13,'report_id':rid19}
@@ -415,6 +416,16 @@ require(db.run(f"SELECT public.stage_econometrics_chunk_v133(1,'{rid19}',0,'{raw
 require(db.run("SELECT public.seal_econometrics_report_v135(1,'"+json.dumps(m19)+"'::jsonb);",role='service_role')=='t','seal')
 require(db.run(f"SET ROLE perf_publication_writer_v111; SELECT public.perf_finalize_publication_v111(1,'[]'::jsonb,NULL,NULL,NULL,'{json.dumps(p19)}'::jsonb);")=='t','restricted writer')
 require(not call('release',19),'cannot release unverified commit')
+# N01/N03: discover only the exact pending commit, and retain a successful current
+# commit until the separated verifier takes it. No observer/forwarding credential.
+def pending115(role='perf_publication_verifier_v111',denied=None):
+ return db.run(f"SET ROLE {role}; SELECT public.perf_pending_verification_v115();",denied=denied)
+for role in ('anon','authenticated','service_role','perf_publication_writer_v111','perf_recovery_observer_v103','perf_reconcile_approver_v112'):
+ pending115(role,denied='42501')
+require(json.loads(pending115())=={'run_id':19,'attempt':1,'head_sha':head},'exact pending discovery')
+require(not recover_v110(run=19,status='success'),'observer cannot discard verifiable commit')
+require(not call('claim',21),'unverified commit still blocks subsequent ordinary publication')
+
 db.run("UPDATE public.perf_deployment_state_v113 SET frozen=true;")
 def verify113(role='perf_publication_verifier_v111',run=19,stamp="clock_timestamp()",denied=None):
  return db.run(f"SET ROLE {role}; SELECT public.perf_verify_release_v113({run},1,'{head}',{stamp});",denied=denied)=='t'
@@ -427,6 +438,38 @@ require(not verify113(),'replay denied')
 require(state111(19)['state']=='VERIFIED','durable verified journal')
 require(db.run("SELECT owner_run IS NULL FROM public.perf_publisher_claim_v103;")=='t','released')
 print('PERF_V113_FROZEN_IAM_PASS')
+require(pending115()=='','no pending commit after independent release')
+db.run("UPDATE public.perf_deployment_state_v113 SET frozen=false;")
+def publish115(run,prior,request=None):
+ rid=f'12345678-1234-1234-1234-12345678b{run:03d}'
+ m={**m19,'report_id':rid}
+ report={**p19,'generated_at':f'synthetic-{run}','report_id':rid,'financial_econometrics':m,'perf_publication_v103':{'run_id':run,'attempt':1,'head_sha':head,'request_id':request}}
+ require(db.run(f"SELECT public.stage_econometrics_chunk_v133(1,'{rid}',0,'{raw}','{digest3}');",role='service_role')=='t','stage next')
+ require(db.run("SELECT public.seal_econometrics_report_v135(1,'"+json.dumps(m)+"'::jsonb);",role='service_role')=='t','seal next')
+ require(db.run(f"SET ROLE perf_publication_writer_v111; SELECT public.perf_finalize_publication_v111(1,'[]'::jsonb,NULL,NULL,{prior},'{json.dumps(report)}'::jsonb);")=='t','finalize next')
+ return report
+require(call('claim',21),'next ordinary publisher after independent verifier')
+publish115(21,"'synthetic-19'")
+require(verify113(run=21),'second independent verification')
+require(call('claim',22),'next ordinary publisher after second verification')
+publish115(22,"'synthetic-21'")
+require(recover_v110(run=22,status='failure'),'real failed terminal can be retired explicitly')
+require(state111(22)['state']=='TERMINAL_UNVERIFIED','retired commit is not verified or retryable')
+require(not verify113(run=22),'retired commit cannot issue false receipt')
+# N02: actual controller proof requires full current source hash, not metadata alone.
+req10='12345678-1234-1234-1234-123456789ac9'
+db.run("UPDATE public.perf_reconcile_resolutions_v112 SET resolved_at=clock_timestamp()-interval '11 minutes';")
+require(reserve112(req10),'reserve V115 controller')
+require(claim_v110(request=req10,run=23),'exact controller claim')
+publish115(23,"'synthetic-22'",req10)
+require(verify113(run=23),'controller verified with new proof path')
+require(json.loads(historical(request=req10,run=23))['publication_state']=='ACTIVE','full verified current proof')
+db.run("UPDATE public.portfolio_db SET ledger_data='[1]'::jsonb;",role='service_role')
+h=json.loads(historical(request=req10,run=23))
+require(h['state']=='COMPLETED' and h['outcome']=='success' and h['publication_state']=='SUPERSEDED_OR_INVALIDATED' and 'publication_proof' not in h,'source drift suppresses current proof without rewriting success')
+require(state111(23)['state']=='VERIFIED','historical verification survives source drift')
+print('PERF_V115_VERIFIER_CONTINUITY_AND_CURRENT_PROOF_PASS')
+
 
 # Rehearse fresh installation atomically, independent of incremental fixture order.
 # Existing roles are cluster-wide disposable fixture roles. No production access.
@@ -440,7 +483,7 @@ import sys
 sys.path.insert(0,str(root/'scripts'))
 from perf_deployment_plan_v113 import reviewed_stack
 plan=reviewed_stack(root)
-require(len(plan['manifest'])==13,'exact stack inventory')
+require(len(plan['manifest'])==14,'exact stack inventory')
 baseline_sql="""SELECT jsonb_build_object(
  'perf_relations',(SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relname LIKE 'perf_%'),
  'perf_functions',(SELECT count(*) FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname LIKE 'perf_%'),
