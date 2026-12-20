@@ -1,0 +1,190 @@
+import json
+from hashlib import sha256
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from aos import public_monitor as monitor
+from aos.public_monitor_reader import inspect_run, VerificationError
+
+
+class PublicMonitorTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+
+    def run_sample(self, name="published", **overrides):
+        source, day, response = monitor.sample(name)
+        return monitor.record(self.root, source, day, **{"body": response, **overrides})
+
+    def events(self, run):
+        return [json.loads(line) for line in (run / "events.jsonl").read_bytes().splitlines()]
+
+    def write_log(self, run, data):
+        (run / "events.jsonl").write_bytes(data)
+        return sha256(data).hexdigest()
+
+    def test_publication_rebuild_and_fresh_run_ids(self):
+        run, pin = self.run_sample()
+        another, _ = self.run_sample()
+        self.assertNotEqual(run, another)
+        self.assertEqual(inspect_run(run, pin)["status"], "COMPLETED")
+        start, source, done = self.events(run)
+        self.assertEqual(start["mode"], "REPLAY")
+        self.assertEqual(source["status"], "PUBLISHED")
+        self.assertEqual(done["source_seq"], 2)
+        self.assertEqual((run / source["response_ref"]).read_bytes(), monitor.sample("published")[2])
+        report = (run / done["report_ref"]).read_text()
+        for expected in ("22,832.06", "點", "2025-01-02", start["run_id"], source["response_sha256"]):
+            self.assertIn(expected, report)
+
+    def test_calendar_evidence(self):
+        run, pin = self.run_sample("closed")
+        self.assertEqual(inspect_run(run, pin)["reason_code"], "MARKET_CLOSED")
+        self.assertEqual(self.events(run)[1]["status"], "NO_PUBLICATION")
+        self.assertIn("中華民國開國紀念日", (run / "brief.md").read_text())
+
+    def test_failures_preserve_complete_bodies(self):
+        for raw, error, expected in [(None, "SOURCE_TIMEOUT", "SOURCE_TIMEOUT"),
+                                     (b'invalid', None, "SOURCE_FORMAT_INVALID"),
+                                     (b'', None, "SOURCE_FORMAT_INVALID"),
+                                     (b'error', "SOURCE_HTTP_ERROR", "SOURCE_HTTP_ERROR")]:
+            with self.subTest(expected=expected):
+                run, pin = self.run_sample(body=raw, error=error)
+                self.assertEqual(inspect_run(run, pin), {"status": "FAILED", "reason_code": expected})
+                source = self.events(run)[1]
+                self.assertEqual(source["status"], "UNAVAILABLE")
+                if raw is None:
+                    self.assertIsNone(source["response_ref"])
+                    self.assertIsNone(source["response_sha256"])
+                else:
+                    self.assertEqual((run / source["response_ref"]).read_bytes(), raw)
+                    self.assertEqual(source["response_sha256"], sha256(raw).hexdigest())
+                self.assertFalse((run / "brief.md").exists())
+
+    def test_interruption_requires_trusted_prefix_and_stopped_producer(self):
+        run, original = self.run_sample()
+        lines = (run / "events.jsonl").read_bytes().splitlines(keepends=True)
+        for data in (lines[0], b''.join(lines[:2]), b''.join(lines)[:-8]):
+            pin = self.write_log(run, data)
+            with self.assertRaisesRegex(VerificationError, "DIGEST_MISMATCH"):
+                inspect_run(run, original)
+            self.assertEqual(inspect_run(run, pin, stopped=False)["status"], "RUNNING")
+            self.assertEqual(inspect_run(run, pin),
+                             {"status": "INTERRUPTED", "reason_code": "TERMINAL_EVENT_MISSING"})
+
+    def test_replaced_and_missing_artifacts(self):
+        for name in ("response.json", "brief.md"):
+            run, pin = self.run_sample()
+            artifact = run / name
+            artifact.write_bytes(b"replacement")
+            with self.assertRaisesRegex(VerificationError, "DIGEST_MISMATCH"):
+                inspect_run(run, pin)
+            artifact.unlink()
+            with self.assertRaisesRegex(VerificationError, "ARTIFACT_MISSING"):
+                inspect_run(run, pin)
+
+    def encoded(self, events):
+        return b''.join((json.dumps(event) + "\n").encode() for event in events)
+
+    def test_structure_sequence_identity_and_unknown_version(self):
+        run, _ = self.run_sample()
+        original = self.events(run)
+        for index, key, value in [(0, "schema_version", "V2"), (0, "seq", True),
+                                  (1, "run_id", "different"), (1, "seq", 1),
+                                  (2, "source_seq", 1), (1, "checked_at", "yesterday"),
+                                  (1, "reason_code", "MARKET_CLOSED"),
+                                  (2, "event_type", "SOURCE_CHECKED")]:
+            with self.subTest(key=key):
+                events = [dict(event) for event in original]
+                events[index][key] = value
+                pin = self.write_log(run, self.encoded(events))
+                with self.assertRaisesRegex(VerificationError, "EVENT_LOG_INVALID"):
+                    inspect_run(run, pin)
+        for extra in (self.encoded(original[:1]), b'{"bad":wat', b'\n'):
+            pin = self.write_log(run, self.encoded(original) + extra)
+            with self.assertRaisesRegex(VerificationError, "EVENT_LOG_INVALID"):
+                inspect_run(run, pin)
+        for line in (b'{"bad":wat', b'{"bad":', b'{"bad":\n'):
+            data = self.encoded(original[:1]) + line
+            pin = self.write_log(run, data)
+            if line == b'{"bad":':
+                self.assertEqual(inspect_run(run, pin)["status"], "INTERRUPTED")
+            else:
+                with self.assertRaisesRegex(VerificationError, "EVENT_LOG_INVALID"):
+                    inspect_run(run, pin)
+
+    def test_public_fetch_record_can_be_read_offline(self):
+        source, _, raw = monitor.sample("published")
+
+        def fixed_response(url):
+            self.assertEqual(url, monitor.URLS[source])
+            return 200, raw
+
+        run, pin = monitor.record_public_fetch(self.root, "published", fixed_response)
+        self.assertEqual({event["mode"] for event in self.events(run)}, {"PUBLIC_FETCH"})
+        self.assertEqual(inspect_run(run, pin)["status"], "COMPLETED")
+
+        def timeout(url):
+            raise TimeoutError()
+
+        run, pin = monitor.record_public_fetch(self.root, "published", timeout)
+        self.assertEqual(inspect_run(run, pin), {"status": "FAILED", "reason_code": "SOURCE_TIMEOUT"})
+
+    def test_bounded_refs_and_report_rebuild(self):
+        run, _ = self.run_sample()
+        events = self.events(run)
+        outside = self.root / "outside"
+        outside.write_bytes((run / "response.json").read_bytes())
+        (run / "alias").symlink_to(outside)
+        for ref in ("../outside", str(outside), "alias"):
+            events[1]["response_ref"] = ref
+            pin = self.write_log(run, self.encoded(events))
+            with self.assertRaisesRegex(VerificationError, "EVENT_LOG_INVALID"):
+                inspect_run(run, pin)
+        events[1]["response_ref"] = "response.json"
+        wrong = b"unrelated report"
+        (run / "brief.md").write_bytes(wrong)
+        events[2]["report_sha256"] = sha256(wrong).hexdigest()
+        pin = self.write_log(run, self.encoded(events))
+        with self.assertRaisesRegex(VerificationError, "DIGEST_MISMATCH"):
+            inspect_run(run, pin)
+
+    def test_report_failure_codes(self):
+        with patch.object(monitor, "render_brief", side_effect=ValueError()):
+            run, pin = self.run_sample()
+        self.assertEqual(inspect_run(run, pin)["reason_code"], "REPORT_GENERATION_FAILED")
+        write = Path.write_bytes
+
+        def fail_brief(path, data):
+            if path.name == "brief.md":
+                raise OSError()
+            return write(path, data)
+
+        with patch.object(Path, "write_bytes", fail_brief):
+            run, pin = self.run_sample()
+        self.assertEqual(inspect_run(run, pin)["reason_code"], "REPORT_WRITE_FAILED")
+
+    def test_no_observation_is_never_assumed_to_be_a_holiday(self):
+        for sample, day, reason in [
+            ("published", "2024-01-02", "SOURCE_DATE_MISMATCH"),
+            ("published", "2025-01-01", "EXPECTED_PUBLICATION_MISSING"),
+            ("closed", "2025-01-02", "CALENDAR_UNVERIFIED"),
+            ("closed", "2025-01-23", "NO_SCHEDULED_PUBLICATION"),
+        ]:
+            source, _, body = monitor.sample(sample)
+            run, pin = monitor.record(self.root, source, day, body=body)
+            self.assertEqual(inspect_run(run, pin)["reason_code"], reason)
+
+    def test_producer_stopped_after_start_retains_checkpoint(self):
+        def interrupted(url):
+            raise KeyboardInterrupt()
+
+        with self.assertRaises(KeyboardInterrupt):
+            monitor.record_public_fetch(self.root, "published", interrupted)
+        pin_file, = (self.root / "pins").glob("*.sha256")
+        run = self.root / pin_file.stem
+        self.assertEqual([e["event_type"] for e in self.events(run)], ["RUN_STARTED"])
+        self.assertEqual(inspect_run(run, pin_file.read_text().strip())["status"], "INTERRUPTED")

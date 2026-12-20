@@ -163,6 +163,9 @@ jobs:
       - name: AOS matched single and dual research benchmark (offline)
         run: python -m unittest discover -s tests -p test_aos_dual_benchmark.py
 
+      - name: AOS public monitor and artifact replay (offline)
+        run: python -m unittest discover -s tests -p test_aos_public_monitor.py
+
       - name: AOS offline preview and release gate regression (offline)
         run: |
           python -m unittest discover -s tests -p test_aos_preview_v100.py

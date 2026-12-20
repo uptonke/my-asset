@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from aos.dual_research_agent import RoleReplay, run_dual_research
 from aos.provider_contract import ContractError
-from aos.safe_function_calling import Policy, digest
+from aos.safe_function_calling import Policy, _worker, digest
 from aos.single_research_agent import build_planner_request
 from test_aos_safe_planning import NAV, PLAN_VERSION, args, fixture
 from test_aos_single_research_agent import capture
@@ -34,7 +34,7 @@ class DualResearchTests(unittest.TestCase):
         self.cro = self.role("cro", RISK, METRIC, "anthropic")
         self.budget = Policy((NAV, RISK), 2, 2, 20000, 2 * self.context.manifest_bytes)
 
-    def role(self, name, tool, metric, provider):
+    def role(self, name, tool, metric, provider, *, invalid=False):
         mission = "fixture-pair-" + name
         policy = Policy((tool,), 1, 1, 10000, self.context.manifest_bytes)
         required = ((tool, metric),)
@@ -42,7 +42,7 @@ class DualResearchTests(unittest.TestCase):
                                         required_evidence=required, provider=provider)
         plan = {"version": PLAN_VERSION, "plan_id": mission,
                 "completion": "ALL_STEPS_ALL_METRICS_CANDIDATE",
-                "steps": [{"id": "evidence", "tool": tool,
+                "steps": [{"id": "evidence", "tool": "unknown" if invalid else tool,
                            "arguments": args(self.context, (metric,)), "depends_on": []}]}
         recorded = capture(request, plan)
         return RoleReplay(policy, required, provider, recorded, digest(recorded))
@@ -75,6 +75,19 @@ class DualResearchTests(unittest.TestCase):
         self.assertEqual(report["status"], "ABSTAIN")
         self.assertEqual(report["roles"]["CIO"]["evidence"], [])
         self.assertEqual(report["roles"]["CRO"]["reason"], "PLANNER_REJECTED")
+
+    def test_both_plans_admitted_before_first_worker(self):
+        for role in ("cio", "cro", None):
+            with self.subTest(role=role), patch("aos.safe_function_calling._worker",
+                                                wraps=_worker) as worker:
+                changes = {}
+                if role:
+                    replay = getattr(self, role)
+                    changes[role] = self.role(role, *replay.required_evidence[0],
+                                              replay.provider, invalid=True)
+                result = self.run_pair(**changes)
+                self.assertEqual(worker.call_count, 0 if role else 2)
+                self.assertEqual(result["status"], "ABSTAIN" if role else "COMPLETE_SYNTHETIC_RESEARCH")
 
     def test_role_requires_risk_evidence_and_valid_capture_digest(self):
         with patch("aos.dual_research_agent.run_research") as execute:

@@ -162,6 +162,20 @@ def _replay(request, c, expected):
     return response, receipt
 
 
+def _prepare_plan(request, capture, expected, context, policy, required, receipts):
+    """Normalize a capture and admit its plan without starting any worker."""
+    response, receipt = _replay(request, capture, expected)
+    receipts.append(receipt)
+    if response["status"] != "OK":
+        return None, "PLANNER_" + response["status"]
+    require(response["served_model"] == request["model"], "AGENT_MODEL_MISMATCH")
+    n = response["usage"]["output_tokens"]
+    require(n is None or n <= MAX_PLAN_TOKENS, "AGENT_OUTPUT_BUDGET")
+    plan = json.dumps(response["output"]["value"], allow_nan=False)
+    validate_plan(plan, context=context, policy=policy, required_evidence=required)
+    return plan, None
+
+
 def _project(snapshot, revision, required, context):
     """No model-generated numbers or prose. Every emitted row is receipt-bound."""
     require(snapshot["status"] == "COMPLETE" and snapshot["completion_satisfied"] is True
@@ -219,16 +233,10 @@ def run_research(mission_id, *, context, policy, required_evidence, provider,
                 request = build_planner_request(mission_id, context=context, policy=policy,
                           required_evidence=required_evidence, provider=provider,
                           max_revisions=max_revisions, max_parallel=max_parallel, prior=prior)
-                response, receipt = _replay(request, c, expected)
-                receipts.append(receipt)
-                if response["status"] != "OK":
-                    reason = "PLANNER_" + response["status"]
+                plan, reason = _prepare_plan(request, c, expected, context, policy,
+                                             required_evidence, receipts)
+                if reason:
                     break
-                require(response["served_model"] == request["model"], "AGENT_MODEL_MISMATCH")
-                n = response["usage"]["output_tokens"]
-                require(n is None or n <= MAX_PLAN_TOKENS, "AGENT_OUTPUT_BUDGET")
-                plan = json.dumps(response["output"]["value"], allow_nan=False)
-                validate_plan(plan, context=context, policy=policy, required_evidence=required_evidence)
             except ContractError:
                 reason = "PLANNER_REJECTED"
                 break
