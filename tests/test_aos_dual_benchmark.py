@@ -26,5 +26,5 @@ class DualBenchmarkTests(unittest.TestCase):
         self.assertEqual(rows["late_risk"]["single"]["values"], {})
         self.assertEqual(rows["late_risk"]["dual"]["values"], {})
         self.assertEqual(rows["invalid_plan"]["single"]["tool_calls_reserved"], 0)
-        self.assertEqual(rows["invalid_plan"]["dual"]["tool_calls_reserved"], 1)
+        self.assertEqual(rows["invalid_plan"]["dual"]["tool_calls_reserved"], 0)
         self.assertEqual(report.pop("report_sha256"), digest(report))

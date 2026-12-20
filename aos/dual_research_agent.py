@@ -3,8 +3,9 @@ from copy import deepcopy
 from dataclasses import dataclass
 import re
 
+from .provider_contract import ContractError
 from .safe_function_calling import Policy, ReplayContext, check_resources, digest, require
-from .single_research_agent import _check_capture, build_planner_request, run_research
+from .single_research_agent import _check_capture, _prepare_plan, build_planner_request, run_research
 
 VERSION = "AOS_DUAL_RESEARCH_V1"
 ROLE_TOOLS = {
@@ -29,12 +30,12 @@ def _role_inputs(mission_id, role, context, replay):
     require(set(replay.policy.approved_names) <= set(ROLE_TOOLS[role]), "DUAL_ROLE_SCOPE")
     kwargs = dict(context=context, policy=replay.policy,
                   required_evidence=replay.required_evidence, provider=replay.provider)
-    build_planner_request(mission_id, **kwargs)
+    request = build_planner_request(mission_id, **kwargs)
     if role == "CRO":
         require(any(tool == "estimate_risk" for tool, _ in replay.required_evidence),
                 "DUAL_ROLE_SCOPE")
     _check_capture(replay.capture, replay.capture_sha256)
-    return kwargs
+    return request, kwargs
 
 
 def _evidence_by_metric(report):
@@ -53,7 +54,7 @@ def run_dual_research(mission_id, *, context, budget, cio, cro):
     inputs = {}
     for role, replay in replays.items():
         role_id = f"{mission_id}-{role.lower()}"
-        inputs[role] = role_id, _role_inputs(role_id, role, context, replay)
+        inputs[role] = _role_inputs(role_id, role, context, replay)
         require(set(replay.policy.approved_names) <= set(budget.approved_names), "DUAL_BUDGET_SCOPE")
 
     policies = [replay.policy for replay in replays.values()]
@@ -67,10 +68,26 @@ def run_dual_research(mission_id, *, context, budget, cio, cro):
     check_resources(reserved, budget)
 
     reports = {}
-    for role, (role_id, kwargs) in inputs.items():
+    for role, (request, _) in inputs.items():
         replay = replays[role]
-        reports[role] = run_research(role_id, **kwargs, captures=(replay.capture,),
-                                     expected_capture_sha256=(replay.capture_sha256,))
+        receipts = []
+        try:
+            _, reason = _prepare_plan(request, replay.capture, replay.capture_sha256,
+                                      context, replay.policy, replay.required_evidence, receipts)
+        except ContractError:
+            reason = "PLANNER_REJECTED"
+        reports[role] = {"status": "ABSTAIN", "reason": reason, "planner_receipts": receipts,
+                         "resources_reserved": None, "evidence": []}
+    if any(r["reason"] for r in reports.values()):
+        for r in reports.values():
+            r["reason"] = r["reason"] or "PEER_PLAN_REJECTED"
+            r["report_sha256"] = digest(r)
+    else:
+        for role, (_, kwargs) in inputs.items():
+            replay = replays[role]
+            reports[role] = run_research(f"{mission_id}-{role.lower()}", **kwargs,
+                                         captures=(replay.capture,),
+                                         expected_capture_sha256=(replay.capture_sha256,))
 
     complete = all(r["status"] == "COMPLETE_SYNTHETIC_RESEARCH" for r in reports.values())
     reason = None if complete else "ROLE_INCOMPLETE"

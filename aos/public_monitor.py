@@ -1,0 +1,218 @@
+"""Manual, offline TWSE monitoring from frozen public response bytes."""
+import argparse
+from datetime import date, datetime, timezone
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import sys
+from uuid import uuid4
+
+from .provider_contract import parse_json
+
+VERSION = "AOS_RUN_EVENT_V1"
+TASK = "twse-daily-index"
+INDEX = "TWSE_FMTQIK"
+CALENDAR = "TWSE_HOLIDAY_SCHEDULE"
+URLS = {
+    INDEX: "https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?date=20250102&response=json",
+    CALENDAR: "https://www.twse.com.tw/rwd/zh/holidaySchedule/holidaySchedule?response=json&date=20250101",
+}
+SAMPLES = {
+    "published": (INDEX, "2025-01-02", "index.json",
+                  "291a9146b3c1c9c53ad42180a9536ab01d8678348bfe8adffc386fe9945054c9"),
+    "closed": (CALENDAR, "2025-01-01", "calendar.json",
+               "5c85396aa2c0bf45add08a257aa6343aac2d48f9d6bb54da17c7f88fefcb71f8"),
+}
+TRANSPORT = {"SOURCE_TIMEOUT", "SOURCE_HTTP_ERROR", "SOURCE_TRANSPORT_ERROR"}
+
+
+def checksum(raw):
+    return sha256(raw).hexdigest()
+
+
+def sample(name):
+    source, day, filename, pin = SAMPLES[name]
+    body = (Path(__file__).resolve().parents[1] / "fixtures/aos_public_monitor" / filename).read_bytes()
+    if checksum(body) != pin:
+        raise ValueError("DIGEST_MISMATCH")
+    return source, day, body
+
+
+def classify(source, day, body, error=None):
+    """Interpret only the dated TAIEX row or the explicit official closure."""
+    if error is not None:
+        if error not in TRANSPORT:
+            raise ValueError("unknown transport error")
+        return "UNAVAILABLE", error, None
+    if body is None:
+        raise ValueError("missing transport outcome")
+    target = date.fromisoformat(day)
+    try:
+        doc = parse_json(body.decode("utf-8"))
+        if not isinstance(doc, dict) or doc.get("stat", "").lower() != "ok":
+            raise ValueError()
+        fields, data = doc["fields"], doc["data"]
+        expected = (["日期", "名稱", "說明"] if source == CALENDAR else
+                    ["日期", "成交股數", "成交金額", "成交筆數", "發行量加權股價指數", "漲跌點數"])
+        if fields != expected or not isinstance(data, list) or not all(
+            isinstance(row, list) and len(row) == len(fields) and all(isinstance(v, str) for v in row)
+            for row in data
+        ):
+            raise ValueError()
+        if not re.fullmatch(r"[0-9]{8}", doc["date"]):
+            raise ValueError()
+        response_day = datetime.strptime(doc["date"], "%Y%m%d").date()
+        if response_day.year != target.year or (source == INDEX and response_day.month != target.month):
+            return "UNAVAILABLE", "SOURCE_DATE_MISMATCH", None
+        key = day if source == CALENDAR else f"{target.year - 1911}/{target:%m/%d}"
+        rows = [row for row in data if row[0] == key]
+        if len(rows) > 1:
+            raise ValueError()
+        if source == CALENDAR:
+            # Opening/last-trading dates are also calendar rows. Require explicit
+            # closure or settlement-only language for the selected date.
+            if (day.endswith("-01-01") and rows and rows[0][1:] ==
+                    ["中華民國開國紀念日", "依規定放假1日。"]):
+                return "NO_PUBLICATION", "MARKET_CLOSED", "中華民國開國紀念日，依證交所日曆休市。"
+            if rows and rows[0][1].rstrip("。") == "市場無交易，僅辦理結算交割作業":
+                return "NO_PUBLICATION", "NO_SCHEDULED_PUBLICATION", "僅辦理結算交割，當日無交易指數發布。"
+            return "UNAVAILABLE", "CALENDAR_UNVERIFIED", None
+        if not rows:
+            return "UNAVAILABLE", "EXPECTED_PUBLICATION_MISSING", None
+        level = rows[0][4]
+        if not re.fullmatch(r"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\.[0-9]{2}", level):
+            raise ValueError()
+        return "PUBLISHED", None, f"發行量加權股價指數收盤為 **{level} 點**。"
+    except (KeyError, AttributeError, ValueError, TypeError):
+        return "UNAVAILABLE", "SOURCE_FORMAT_INVALID", None
+
+
+def render_brief(event, finding):
+    return (f"# 臺股公開市場監控簡報\n\n"
+            f"市場日期（Asia/Taipei）：{event['market_date']}\n\n{finding}\n\n"
+            f"來源：臺灣證券交易所 [{event['source_id']}]({event['url']})\n\n"
+            f"run_id：`{event['run_id']}`\n\n"
+            f"response_sha256：`{event['response_sha256']}`\n").encode()
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+
+
+def record(root, source, day, *, body, error=None):
+    """Replay already captured bytes without contacting the source."""
+    return _record(root, source, day, "REPLAY", lambda: (body, error))
+
+
+def record_public_fetch(root, name, fetch):
+    """Record one PUBLIC_FETCH through a supplied transport for a fixed source.
+
+    fetch(url) returns (HTTP status, complete response bytes), or raises
+    TimeoutError / OSError before a complete body arrives. No default network
+    transport or scheduler is installed by this offline task.
+    """
+    source, day, _, _ = SAMPLES[name]
+
+    def receive():
+        try:
+            status, raw = fetch(URLS[source])
+        except TimeoutError:
+            return None, "SOURCE_TIMEOUT"
+        except OSError:
+            return None, "SOURCE_TRANSPORT_ERROR"
+        if type(status) is not int or not 100 <= status <= 599 or not isinstance(raw, bytes):
+            raise ValueError("invalid transport result")
+        return raw, None if 200 <= status < 300 else "SOURCE_HTTP_ERROR"
+
+    return _record(root, source, day, "PUBLIC_FETCH", receive)
+
+
+def _record(root, source, day, mode, receive):
+    """Write the start before reading, and publish an external digest after each flush."""
+    url = URLS[source]
+    if date.fromisoformat(day).isoformat() != day:
+        raise ValueError("invalid market date")
+    run_id = str(uuid4())
+    run = root / run_id
+    run.mkdir(parents=True)
+    pins = root / "pins"
+    pins.mkdir(exist_ok=True)
+    pin_file = pins / (run_id + ".sha256")
+    log_hash = sha256()
+    seq = 0
+
+    def emit(kind, **fields):
+        nonlocal seq
+        seq += 1
+        event = dict(schema_version=VERSION, run_id=run_id, seq=seq, task_id=TASK,
+                     mode=mode, occurred_at=now(), event_type=kind, **fields)
+        line = (json.dumps(event, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
+        log.write(line)
+        log.flush()
+        os.fsync(log.fileno())
+        log_hash.update(line)
+        pending = pin_file.with_suffix(".tmp")
+        pending.write_text(log_hash.hexdigest() + "\n", encoding="ascii")
+        pending.replace(pin_file)
+        return event
+
+    with (run / "events.jsonl").open("xb") as log:
+        emit("RUN_STARTED")
+        body, error = receive()
+        status, reason, finding = classify(source, day, body, error)
+        response_ref = response_sha = None
+        if body is not None:
+            response_ref, response_sha = "response.json", checksum(body)
+            (run / response_ref).write_bytes(body)
+        event = emit("SOURCE_CHECKED", source_id=source, url=url, market_date=day,
+                     checked_at=now(), status=status, reason_code=reason,
+                     response_ref=response_ref, response_sha256=response_sha)
+        if status == "UNAVAILABLE":
+            emit("RUN_FAILED", reason_code=reason)
+        else:
+            try:
+                report = render_brief(event, finding)
+            except Exception:
+                emit("RUN_FAILED", reason_code="REPORT_GENERATION_FAILED")
+            else:
+                try:
+                    (run / "brief.md").write_bytes(report)
+                except OSError:
+                    emit("RUN_FAILED", reason_code="REPORT_WRITE_FAILED")
+                else:
+                    emit("RUN_COMPLETED", report_ref="brief.md", report_sha256=checksum(report),
+                         source_seq=event["seq"])
+    return run, log_hash.hexdigest()
+
+
+def main():
+    from .public_monitor_reader import inspect_run
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    actions = parser.add_subparsers(dest="action", required=True)
+    run = actions.add_parser("run")
+    run.add_argument("sample", choices=SAMPLES)
+    run.add_argument("output", type=Path)
+    verify = actions.add_parser("verify")
+    verify.add_argument("directory", type=Path)
+    verify.add_argument("expected_log_sha256", help="digest from the trusted producer")
+    verify.add_argument("--observing", action="store_true", help="producer may still be running")
+    args = parser.parse_args()
+    try:
+        if args.action == "run":
+            source, day, body = sample(args.sample)
+            path, pin = record(args.output, source, day, body=body)
+            result = {**inspect_run(path, pin), "directory": str(path), "events_sha256": pin}
+        else:
+            result = inspect_run(args.directory, args.expected_log_sha256, stopped=not args.observing)
+    except (OSError, ValueError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(json.dumps(result, ensure_ascii=False))
+    return 0 if result["status"] == "COMPLETED" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -106,7 +106,7 @@ def _score(report, roles, reference):
         resources = role["resources_reserved"]
         if resources is not None:
             reserved += resources["calls"]
-        elif not (role["reason"] == "NO_PLANNER_CAPTURE"
+        elif not (role["reason"] in ("NO_PLANNER_CAPTURE", "PEER_PLAN_REJECTED")
                   or (role["reason"] or "").startswith("PLANNER_")):
             reserved = None
             break
