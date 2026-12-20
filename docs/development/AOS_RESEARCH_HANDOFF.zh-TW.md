@@ -109,3 +109,15 @@ python3 -m aos.public_monitor verify \
 `verify` 預設查驗已停止的 run；生產者可能仍在執行時加 `--observing`。有可信摘要的未完成事件前綴分別回報 `INTERRUPTED` 或 `RUNNING`。交付後遭截短而與原摘要不符時一律回報 `DIGEST_MISMATCH`。若執行器在寫入 JSONL 與更新獨立摘要之間中斷，需由可信端確認停止並封存實際前綴，查驗端不可自行重設摘要。命令結束碼 0 表示成功完成（含有依據的休市），1 表示已查驗的失敗或尚無終止事件，2 表示查驗失敗。
 
 驗收包括上文四個基線命令及 `python3 -m unittest discover -s tests -p test_aos_public_monitor.py`。後續工作為分支審查、另行規劃 14 日公開資料試跑、HQ 接入與雙 Agent 研究品質評測。此變更只影響離線執行器與驗證；若需回退程式，可 revert 此分支的變更提交並保留已交付的執行紀錄。
+
+## 研究稽核 Agent（離線原型）
+
+從 repo 根目錄執行 `python3 -m aos.research_auditor`，每行輸出一個合成案例的稽核結果。加上 `--case zero_risk` 可查看追蹤誤差為零的案例。CLI 在本機建立原報告與摘要。若已持有報告，呼叫 `audit(report, context=context, expected_sha256=pin)` 時，由可信執行端另行提供原始 ReplayContext 與報告摘要。
+
+本段只支援 fixture-benchmark 的 CIO 淨值（TWD）與 CRO 核准追蹤誤差（%）。稽核使用固定規劃與同一份時間點快照，各角色另有一次離線工具查詢預算。原本單雙 Agent 評測的成本和結果另行計算。
+
+- `REPRODUCED` 表示兩份證據及回執皆與重播一致，包含數值、單位、來源、時間與角色報告摘要。
+- `ABSTENTION_RECORDED` 表示原報告停止出具數值，且兩角色的證據清單均為空。此路徑僅檢查停止狀態與披露範圍，停止原因的合理性仍待另評。
+- `BLOCKED` 表示輸入、權限、證據或重播有異常。檢查 reason 與 roles_attempted，保留原報告。兩角色全數通過後才輸出回執摘要。
+
+重播沿用既有工具與計算來源，能檢出報告與重播的差異，兩者共用的計算錯誤仍可能重現。研究品質、統計有效性和正式多 Agent 准入各自待驗證。此原型只使用合成資料，無外部模型呼叫。
