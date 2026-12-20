@@ -313,8 +313,39 @@ async function walkThrough() {
   console.log('Injected visibility, WebGL loss/restore and page-cache lifecycle passed', freed);
   await page.close();
 }
+async function checkFloorAlerts(page) {
+  // Compare with the complete 2D roster, independent of the 3D label budget.
+  const issues = await page.evaluate(() => {
+    const errors = [];
+    const active = document.querySelector('#floor');
+    for (const [state, cls, total, label] of [
+      ['Awaiting approval', 'approval', 'pendingCount', '待核准'],
+      ['Blocked', 'blockage', 'blockedCount', '受阻'],
+    ]) {
+      let sum = 0;
+      for (const option of document.querySelectorAll('.floor-options button')) {
+        const id = option.dataset.id;
+        const n = document.querySelectorAll(`#directory-floor-${id} + .grid [data-state="${state}"]`).length;
+        sum += n;
+        const buttons = option.getAttribute('aria-pressed') === 'true' ? [option, active] : [option];
+        for (const button of buttons) {
+          const badge = button.querySelector('.' + cls);
+          if (n ? badge?.textContent !== label + ' ' + n : badge) errors.push([id, label, n]);
+          if (n && !button.getAttribute('aria-label').includes(id + 'F ' + label + ' ' + n + ' 件'))
+            errors.push([id, label, 'aria']);
+        }
+      }
+      if (sum !== Number(document.getElementById(total).textContent)) errors.push([state, sum]);
+    }
+    return errors;
+  });
+  assert.deepEqual(issues, []);
+}
 async function decisions(page, mode) {
-  const command = (name) => page.locator('[data-command="' + name + '"]').click();
+  const command = async (name) => {
+    await page.locator('[data-command="' + name + '"]').click();
+    if (mode !== '3d' && ['commit', 'approve', 'resolve', 'submit'].includes(name)) await checkFloorAlerts(page);
+  };
   const agent = (id) => page.locator('#detail [data-id="' + id + '"]').click();
   const status = () => page.innerText('#detail .state');
   const cue = () => page.innerText('#detail .task-action');
@@ -421,10 +452,11 @@ async function portraitControls() {
   const { page } = await open({ width: 540, height: 1096 }, { reducedMotion: 'reduce', hasTouch: true });
   await page.goto(url);
   await page.waitForSelector('#directory');
-  assert.equal(await page.locator('#directory .room').count(), 4);
+  assert.equal(await page.locator('#directory .room').count(), 10);
   await page.tap('#floor');
   await page.tap('#rooms [data-kind="floor"][data-id="2"]');
-  const rooms = await page.locator('#directory .room').all();
+  assert.ok(await page.locator('#directory').evaluate((d) => d.scrollTop > 0));
+  const rooms = await page.locator('#directory-floor-2 + .grid .room').all();
   assert.equal(rooms.length, 6);
 
   for (const room of rooms) {
@@ -599,8 +631,10 @@ async function status() {
       });
     await page.goto(url);
     await page.waitForSelector('#directory');
-    assert.equal(await page.locator('#directory .row').count(), 8);
-    assert.equal(await page.locator('#directory section').count(), 4);
+    assert.equal(await page.locator('#directory .row').count(), 17);
+    assert.equal(await page.locator('#directory section').count(), 10);
+    assert.deepEqual(await page.locator('#directory h2').allTextContents(), ['1F 接待與協作', '2F 研究與治理']);
+    await checkFloorAlerts(page);
     assert.equal(await page.getByLabel('繼續模擬').count(), 1);
     assert.equal(
       files.some((p) => /three\.|view\.mjs/.test(p)),

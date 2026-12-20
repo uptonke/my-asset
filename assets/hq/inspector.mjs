@@ -1,6 +1,6 @@
 import { activity, speaker } from './activity.mjs';
 import { icon } from './icons.mjs';
-import { floors, floorOf, rooms, staff, clock, stateName } from './office.mjs';
+import { floors, floorOf, floorQueues, rooms, staff, clock, stateName } from './office.mjs';
 import { actions, reasons } from './workflow.mjs';
 
 export const el = (id) => document.getElementById(id);
@@ -140,11 +140,34 @@ export function inspector(invalidate, read, decide) {
     detail = el('detail'),
     menu = el('rooms');
   let currentFloor = floors[0];
-  let directoryMessage, lastFrame, used;
+  let lastFrame, used;
   const options = node('div', 'floor-options');
   options.setAttribute('role', 'group');
   options.setAttribute('aria-label', '選擇樓層');
-  for (const floor of floors) options.append(action('', 'floor', floor.id, floor.name));
+  for (const floor of floors)
+    options.append(action('', 'floor', floor.id, floor.name, node('span', 'floor-alerts')));
+  function updateAlerts(queues) {
+    function render(button, floor) {
+      const { pending, blocked } = queues.get(floor);
+      const key = [floor.id, pending.length, blocked.length].join('/');
+      if (button.dataset.counts === key) return;
+      button.dataset.counts = key;
+      const badges = button.querySelector('.floor-alerts');
+      badges.replaceChildren();
+      const label = [floor.name];
+      for (const [title, count, cls] of [
+        ['待核准', pending.length, 'approval'],
+        ['受阻', blocked.length, 'blockage'],
+      ]) {
+        if (!count) continue;
+        badges.append(node('b', cls, title + ' ' + count));
+        label.push(floor.id + 'F ' + title + ' ' + count + ' 件');
+      }
+      button.setAttribute('aria-label', label.join('，'));
+    }
+    render(el('floor'), currentFloor);
+    floors.forEach((floor, i) => render(options.children[i], floor));
+  }
   menu.append(options);
   const pins = [];
   for (const roomId of floors.flatMap((floor) => floor.rooms)) {
@@ -173,6 +196,7 @@ export function inspector(invalidate, read, decide) {
     });
   function updateFloorMenu() {
     el('floorName').textContent = currentFloor.name;
+    updateAlerts(floorQueues(read().agents));
     for (const button of options.children)
       button.setAttribute('aria-pressed', Number(button.dataset.id) === currentFloor.id);
     for (const { r, entry, pin } of pins) {
@@ -181,13 +205,15 @@ export function inspector(invalidate, read, decide) {
     }
   }
   updateFloorMenu();
-  function switchFloor(floor) {
+  refresh(read());
+  function switchFloor(floor, locate = false) {
+    if (!el('directory').hidden && (locate || floor !== currentFloor))
+      el('directory-floor-' + floor.id)?.scrollIntoView({ block: 'start' });
     if (floor === currentFloor) return;
     currentFloor = floor;
     used = null;
     updateFloorMenu();
     for (const signal of signals) signal.hidden = true;
-    if (!el('directory').hidden) directory(directoryMessage);
   }
   function toggleMenu(open) {
     menu.hidden = !open;
@@ -252,7 +278,7 @@ export function inspector(invalidate, read, decide) {
     if (!b) return;
     const { kind, id } = b.dataset;
     if (kind === 'floor') {
-      switchFloor(floors.find((floor) => floor.id === Number(id)));
+      switchFloor(floors.find((floor) => floor.id === Number(id)), true);
       show(null);
       el('floor').focus();
     } else if (kind === 'agent') show({ kind, id: Number(id) });
@@ -371,9 +397,19 @@ export function inspector(invalidate, read, decide) {
     el('heading').focus({ preventScroll: true });
   }
   function refresh(frame) {
-    const pending = frame.agents.filter((a) => a.state === 'Awaiting approval');
+    const queues = floorQueues(frame.agents);
+    updateAlerts(queues);
+    const pending = floors.flatMap((floor) => queues.get(floor).pending);
+    const blocked = floors.flatMap((floor) => queues.get(floor).blocked);
     const counter = el('pendingCount');
-    if (counter.textContent !== String(pending.length)) counter.textContent = pending.length;
+    const warning = el('blockedCount');
+    if (counter.textContent !== String(pending.length) || warning.textContent !== String(blocked.length)) {
+      counter.textContent = pending.length;
+      warning.textContent = blocked.length;
+      warning.hidden = !blocked.length;
+      warning.title = '受阻 ' + blocked.length + ' 件';
+      el('pending').setAttribute('aria-label', '待核准 ' + pending.length + ' 件，' + warning.title);
+    }
     for (const label of stage.querySelectorAll('[data-person]')) {
       const a = frame.agents[label.dataset.person];
       if (label.dataset.state !== a.state) {
@@ -415,7 +451,6 @@ export function inspector(invalidate, read, decide) {
       return;
     }
     if (selected.kind === 'pending') {
-      const blocked = frame.agents.filter((a) => a.state === 'Blocked');
       const key = pending.map((a) => a.id).join(',') + '/' + blocked.map((a) => a.id).join(',');
       if (key === changeKey) return;
       changeKey = key;
@@ -476,22 +511,28 @@ export function inspector(invalidate, read, decide) {
     }
   }
   function directory(message) {
-    directoryMessage = message;
-    const grid = node('div', 'grid');
-    for (const id of currentFloor.rooms) {
-      const room = rooms.find((r) => r.id === id);
-      const tile = node('section');
-      const members = read().agents.filter((a) => a.room === room.id);
-      const heading = roomButton(room, 'room', room.name);
-      heading.append(node('small', '', '編制 ' + members.length + ' 人'), icon('next'));
-      tile.append(heading, roster(members));
-      grid.append(tile);
-    }
     const directory = el('directory');
-    directory.scrollTop = 0;
-    directory.replaceChildren(node('h2', '', currentFloor.name));
+    const { agents } = read();
+    directory.replaceChildren();
     if (message) directory.append(node('p', '', message));
-    directory.append(node('p', '', '選取部門或成員查看任務。前往「待核准」練習審核與排除障礙。'), grid);
+    directory.append(node('p', '', '選取部門或成員查看任務。前往「待核准」練習審核與排除障礙。'));
+    for (const floor of floors) {
+      const title = node('h2', '', floor.name);
+      title.id = 'directory-floor-' + floor.id;
+      const grid = node('div', 'grid');
+      for (const id of floor.rooms) {
+        const room = rooms.find((r) => r.id === id);
+        const tile = node('section');
+        const members = agents.filter((a) => a.room === id);
+        const heading = roomButton(room, 'room', room.name);
+        heading.append(node('small', '', '編制 ' + members.length + ' 人'), icon('next'));
+        tile.append(heading, roster(members));
+        grid.append(tile);
+      }
+      directory.append(title, grid);
+    }
+    directory.scrollTop = 0;
+    if (currentFloor !== floors[0]) switchFloor(currentFloor, true);
   }
   function labels(project, hits, scale, width, height, portrait, cameraChanged) {
     if (el('labels').hidden) {

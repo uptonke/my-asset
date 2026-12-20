@@ -163,6 +163,7 @@ nav .icon {
   stroke-width: 2;
 }
 #count,
+#blockedCount,
 #pendingCount {
   font-size: 11px;
   line-height: 18px;
@@ -172,7 +173,16 @@ nav .icon {
   padding: 0 5px;
   font-weight: 660;
 }
-#pendingCount {
+#blockedCount,
+.blockage {
+  background: #ffe6e2;
+  color: #9c301c;
+}
+#blockedCount::before {
+  content: '受阻 ';
+}
+#pendingCount,
+.approval {
   background: #fff0ce;
   color: #8a5100;
 }
@@ -420,16 +430,32 @@ button.float:hover {
   text-align: left;
   min-height: 40px;
 }
-#rooms .floor-options {
+.floor-title {
+  display: grid;
+  justify-items: center;
+  line-height: 17px;
+}
+.floor-alerts {
   display: flex;
+  gap: 4px;
+}
+.floor-alerts b {
+  border-radius: 5px;
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+#rooms .floor-options {
+  display: grid;
   gap: 3px;
   padding-bottom: 6px;
   border-bottom: 1px solid var(--edge);
   margin-bottom: 4px;
 }
 #rooms .floor-options button {
-  justify-content: center;
-  padding: 0 3px;
+  justify-content: space-between;
+  padding: 0 7px;
 }
 #rooms .floor-options [aria-pressed='true'] {
   background: #e8f0ff;
@@ -1259,4 +1285,28 @@ time {
 .signal:hover {
   color: white;
   outline: 2px solid #346bed;
+}
+
+@media (max-width: 360px), (min-width: 421px) and (max-width: 480px), (min-width: 1081px) and (max-width: 1300px) {
+  #blockedCount::before {
+    content: '! ';
+  }
+  #pending {
+    gap: 3px;
+  }
+}
+@media (max-width: 480px) {
+  nav button {
+    padding-inline: 6px;
+  }
+  #floor > .icon,
+  #floor > span:last-child,
+  #tags:after {
+    display: none;
+  }
+  .floor-tools button,
+  button#tags {
+    padding-inline: 6px;
+    font-size: 12px;
+  }
 }

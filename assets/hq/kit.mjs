@@ -93,8 +93,6 @@ export function kit(scene) {
   }
 
   function part(type, parent, tint, x, y, z, w, h, d, surface = 'solid') {
-    const node = group(parent, x, y, z);
-    node.scale.set(w, h, d);
     let root = parent;
     // Separate the static and animated batches so switching floors needs no rebuild.
     let floorId;
@@ -102,6 +100,11 @@ export function kit(scene) {
       if (root.parent === live || root.parent === fixed) floorId = root.userData.floorId;
       root = root.parent;
     }
+    if (floorId == null) {
+      throw new Error(`Missing floorId for ${type} under ${parent.name || parent.type + '#' + parent.id} at (${x}, ${y}, ${z})`);
+    }
+    const node = group(parent, x, y, z);
+    node.scale.set(w, h, d);
     const mat = material(surface);
     const key = [root.id, mat.id, type, floorId].join('-');
     if (!batch.has(key)) batch.set(key, { nodes: [], colors: [], root, mat, type, floorId });

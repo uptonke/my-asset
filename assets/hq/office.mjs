@@ -24,6 +24,20 @@ export const floors = frozen([
 ]);
 export const floorOf = (roomId) => floors.find((floor) => floor.rooms.includes(roomId));
 
+// Shared landing reserved for the future lift on both floors, in metres.
+export const liftLanding = Object.freeze({ x: -6.1, z: 1.15 });
+
+// Count the full simulation queue, including people whose 3D signals are hidden.
+export function floorQueues(agents) {
+  const queues = new Map(floors.map((floor) => [floor, { pending: [], blocked: [] }]));
+  for (const a of agents) {
+    const queue = queues.get(floorOf(a.room));
+    if (a.state === 'Awaiting approval') queue.pending.push(a);
+    if (a.state === 'Blocked') queue.blocked.push(a);
+  }
+  return queues;
+}
+
 export const rooms = frozen(
   [
     // id, map label, full name, colour, pictogram, bounds
