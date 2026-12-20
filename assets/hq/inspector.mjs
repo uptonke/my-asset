@@ -510,7 +510,7 @@ export function inspector(invalidate, read, decide) {
       used = [];
       for (const { r, pin } of pins) {
         if (!currentFloor.rooms.includes(r.id)) continue;
-        const suite = r.z0 === -10;
+        const suite = r.z0 === -currentFloor.depth / 2;
         const x =
           r.id === 'reception' ? -9 : portrait && r.id !== 'ops' ? r.x0 + (r.x1 - r.x0) * 0.18 : (r.x0 + r.x1) / 2;
         const z = portrait || r.id === 'ops' ? (r.z0 + r.z1) / 2 : r.z0 + 0.5;

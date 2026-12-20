@@ -150,14 +150,18 @@ async function walkThrough() {
   await page.click('#pause');
   await stable(page);
   console.log('Running scene, animation and render-on-demand pause passed');
+  await page.click('#plus');
+  assert.equal(await page.innerText('#zoom'), '120%');
   await page.click('#floor');
   await page.click('#rooms [data-kind="floor"][data-id="2"]');
   assert.match(await page.innerText('#floor'), /2F 研究與治理/);
   await page.waitForSelector('.pin[data-id="chair"]:visible');
+  assert.equal(await page.innerText('#zoom'), '100%');
+  assert.equal(await page.locator('.pin[data-id="meeting"]:visible').count(), 0);
   // A seated chairman at the default desktop camera, not an HTML hit target.
-  await page.mouse.move(502, 228);
+  await page.mouse.move(220, 435);
   assert.match(await page.innerText('#tooltip'), /Ada Chen/);
-  await page.mouse.click(502, 228);
+  await page.mouse.click(220, 435);
   await page.waitForSelector('#detail progress');
   const profile = await page.innerText('#detail');
   for (const label of ['Ada Chen', '董事長', '季度研究議程', '2F 研究與治理', '模擬'])
@@ -204,7 +208,7 @@ async function walkThrough() {
   await page.click('#pause');
   await rendered(page, (await count(page)) + 2);
   await page.click('#pause');
-  await page.mouse.click(426, 627);
+  await page.mouse.click(459, 573);
   assert.equal(await page.innerText('#heading'), '接待與公共區');
   await page.click('#close');
   await page.click('#floor');
@@ -320,7 +324,7 @@ async function decisions(page, mode) {
   assert.match(await page.innerText('#detail'), /軟體工程師/);
   assert.equal(await cue(), '等待決定');
   await page.mouse.move(5, 5);
-  await screenshot(page, 'pending-' + mode);
+  if (mode === '3d') await screenshot(page, 'pending');
   if (mode === 'mobile') {
     const bottom = async (selector) => page.locator(selector).evaluate((n) => n.getBoundingClientRect().bottom);
     assert.ok((await bottom('#detail > .link')) <= (await bottom('#panel')));
@@ -369,7 +373,7 @@ async function decisions(page, mode) {
   await command('assign');
   await page.check('.choices input[value="1"]');
   await page.mouse.move(5, 5);
-  await screenshot(page, 'assign-' + mode);
+  if (mode === 'mobile') await screenshot(page, 'assign');
   await command('commit');
   assert.match(await page.innerText('.task'), /會議室/);
   assert.equal(await cue(), '閱讀任務');
@@ -420,7 +424,7 @@ async function portraitControls() {
   await page.tap('#rooms [data-kind="floor"][data-id="2"]');
   const rooms = await page.locator('#directory .room').all();
   assert.equal(rooms.length, 6);
-  await screenshot(page, 'directory');
+
   for (const room of rooms) {
     const title = await room.evaluate((b) => b.innerText.split('編制')[0].trim());
     const { width, height } = await room.boundingBox();
@@ -449,7 +453,7 @@ async function portraitControls() {
   assert.equal(await page.locator('#detail .state:not([data-state="Blocked"])').count(), 0);
   await page.fill('.filters input', '訪客');
   assert.equal(await page.locator('#detail .row').count(), 1);
-  await screenshot(page, 'filter');
+
   await page.click('#activity');
   await page.fill('.filters input', 'Liv Smith');
   await page.selectOption('.filters select', 'Blocked');
@@ -466,6 +470,7 @@ async function portraitControls() {
   assert.ok(await page.isDisabled('#quality'));
   assert.match(await page.innerText('#modeHint'), /切換至 3D/);
   assert.ok((await page.locator('#panel').boundingBox()).height < 650);
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.click('#retry');
   await rendered(page);
   await page.mouse.move(2, 2);

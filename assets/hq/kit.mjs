@@ -45,6 +45,7 @@ export function kit(scene) {
   const textures = new Set();
   const batch = new Map();
   const moving = [];
+  const floorMeshes = [];
   const fixed = group(),
     live = group();
   const color = new T.Color();
@@ -95,10 +96,10 @@ export function kit(scene) {
     const node = group(parent, x, y, z);
     node.scale.set(w, h, d);
     let root = parent;
-    // Separate the instanced actor batches so switching floors needs no rebuild.
+    // Separate the static and animated batches so switching floors needs no rebuild.
     let floorId;
     while (root.parent) {
-      if (root.parent === live) floorId = root.userData.floorId;
+      if (root.parent === live || root.parent === fixed) floorId = root.userData.floorId;
       root = root.parent;
     }
     const mat = material(surface);
@@ -143,6 +144,7 @@ export function kit(scene) {
       }
       for (let i = 0; i < nodes.length; i++) mesh.setColorAt(i, color.setHex(colors[i]));
       upload(item);
+      floorMeshes.push({ mesh, floorId: item.floorId });
       scene.add(mesh);
     }
     // Static transforms can be reclaimed after baking.
@@ -155,7 +157,7 @@ export function kit(scene) {
     }
   }
   function showFloor(id) {
-    for (const item of moving) item.mesh.visible = item.floorId === id;
+    for (const item of floorMeshes) item.mesh.visible = item.floorId === id;
   }
   function update() {
     live.updateMatrixWorld(true);
