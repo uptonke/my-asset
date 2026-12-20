@@ -168,6 +168,11 @@ jobs:
           python -m unittest discover -s tests -p test_aos_research_auditor.py
           python -m aos.research_auditor
 
+      - name: AOS multi-agent routing, audit and conflicts (offline)
+        run: |
+          python -m unittest discover -s tests -p test_aos_orchestrator.py
+          python -m aos.orchestrator screen --min-nav-twd 110 --max-tracking-error-pct 4
+
       - name: AOS public monitor and artifact replay (offline)
         run: python -m unittest discover -s tests -p test_aos_public_monitor.py
 

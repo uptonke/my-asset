@@ -121,3 +121,23 @@ python3 -m aos.public_monitor verify \
 - `BLOCKED` 表示輸入、權限、證據或重播有異常。檢查 reason 與 roles_attempted，保留原報告。兩角色全數通過後才輸出回執摘要。
 
 重播沿用既有工具與計算來源，能檢出報告與重播的差異，兩者共用的計算錯誤仍可能重現。研究品質、統計有效性和正式多 Agent 准入各自待驗證。此原型只使用合成資料，無外部模型呼叫。
+
+## 三角色任務協調器（離線原型）
+
+以 #352 的研究稽核程式為基礎。可在 repo 根目錄用下列命令選擇任務。
+
+```sh
+python3 -m aos.orchestrator nav
+python3 -m aos.orchestrator risk --case zero_risk
+python3 -m aos.orchestrator joint
+python3 -m aos.orchestrator screen --min-nav-twd 110 --max-tracking-error-pct 4
+python3 -m aos.orchestrator screen --min-nav-twd 110 --max-tracking-error-pct 3
+```
+
+- `nav` 由 CIO 取淨值（TWD），`risk` 由 CRO 取核准追蹤誤差（%）。稽核角色依同一時間點的快照重播指定查詢，合計最多 2 次工具執行。
+- `joint` 分派兩項查詢，兩份計畫預檢後才開放執行。稽核再逐項重播並比對證據與回執，合計最多 4 次。先檢查工具範圍、呼叫數、列數、工作時間和快照位元組總預算。`reserved_limits` 為預留上限。
+- `screen` 加入呼叫者明定的兩項研究門檻。CIO 判斷淨值是否達下限，CRO 判斷追蹤誤差是否在上限內，等於門檻算符合。4 代表 4%。範例合成淨值為 110 TWD、追蹤誤差為 4%，最後一例會因風險超標而轉人工判讀。例子只示範條件分歧，門檻由呼叫者提供。
+
+符合全部條件才輸出 `COMPLETE` 和查驗過的數值。判斷相反時，`NEEDS_REVIEW` 保留各角色的條件與判斷供人工查閱。兩項均未達標為 `CRITERIA_UNMET`。原研究未完成為 `ABSTAIN`，稽核或證據衝突為 `BLOCKED`。以上四種未完成情形均扣留數值並回傳結束碼 1；參數錯誤為 2。人工判讀只是一個報告狀態。
+
+Validation Gate 執行全部六個合成案例及分派、預算、衝突、回執測試。這個原型的角色意見由固定規則產生，稽核沿用相同計算工具。研究效果和正式多 Agent 准入仍待評估。回退時可 revert 協調器提交，保留 #352 稽核入口。
