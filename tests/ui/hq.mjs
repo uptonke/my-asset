@@ -152,11 +152,13 @@ async function walkThrough() {
   console.log('Running scene, animation and render-on-demand pause passed');
   await page.click('#plus');
   assert.equal(await page.innerText('#zoom'), '120%');
+  assert.equal(await page.isVisible('#tips'), false);
   await page.click('#floor');
   await page.click('#rooms [data-kind="floor"][data-id="2"]');
   assert.match(await page.innerText('#floor'), /2F 研究與治理/);
   await page.waitForSelector('.pin[data-id="chair"]:visible');
   assert.equal(await page.innerText('#zoom'), '100%');
+  assert.equal(await page.isVisible('#tips'), true, 'switching floors restores camera hints');
   assert.equal(await page.locator('.pin[data-id="meeting"]:visible').count(), 0);
   // A seated chairman at the default desktop camera, not an HTML hit target.
   await page.mouse.move(220, 435);

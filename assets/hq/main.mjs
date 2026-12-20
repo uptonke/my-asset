@@ -242,7 +242,7 @@ async function start() {
     const { createView } = await import('./view.mjs');
     if (token !== epoch || !active()) return;
     mode(true);
-    view = createView(canvas, gl, { labels: ui.labels, zoom: el('zoom') });
+    view = createView(canvas, gl, { labels: ui.labels, zoom: el('zoom'), tips: el('tips') });
     el('zoom').textContent = '100%';
     configure();
   } catch {
@@ -376,8 +376,6 @@ document.addEventListener('fullscreenchange', () => {
 });
 
 function move(...args) {
-  // Keep the control hints off the furniture in closer camera views.
-  el('tips').hidden = !view || args[0] !== 'reset';
   view?.move(...args);
   wake();
 }

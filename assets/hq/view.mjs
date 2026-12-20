@@ -166,6 +166,8 @@ export function createView(canvas, context, controls) {
   }
   function move(action, n, x = width / 2, y = height / 2) {
     dirty = true;
+    // Manual and floor-change resets restore the same camera controls.
+    controls.tips.hidden = action !== 'reset';
     if (action === 'reset') {
       centerX = centerZ = 0;
       zoom = 1;
