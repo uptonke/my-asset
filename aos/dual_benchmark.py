@@ -121,6 +121,25 @@ def _score(report, roles, reference):
             "report_sha256": report["report_sha256"]}
 
 
+def benchmark_pair(case):
+    """Return the original, unscored report and its independently built context."""
+    context = _context(case)
+    budget = Policy((NAV[0], RISK[0]), 2, 2, 2*CALL_TIMEOUT_MS, 2*context.manifest_bytes)
+    return context, _run_pair(case, context, budget, "fixture-benchmark")
+
+
+def benchmark_role(role, context, invalid_plan=False):
+    item = {"CIO": NAV, "CRO": RISK}[role]
+    policy = Policy((item[0],), 1, 1, CALL_TIMEOUT_MS, context.manifest_bytes)
+    return _role(f"fixture-benchmark-{role.lower()}", context, policy, (item,), invalid_plan)
+
+
+def _run_pair(case, context, budget, mission):
+    return run_dual_research(mission, context=context, budget=budget,
+                             cio=benchmark_role("CIO", context, case.invalid_plan),
+                             cro=benchmark_role("CRO", context, case.invalid_plan))
+
+
 def evaluate():
     """Run both arms on every predeclared case, retaining all abstentions."""
     rows = []
@@ -132,11 +151,7 @@ def evaluate():
         a = run_research(mission, context=context, policy=budget, required_evidence=single.required_evidence,
                          provider=single.provider, captures=(single.capture,),
                          expected_capture_sha256=(single.capture_sha256,))
-        cio, cro = (_role(f"{mission}-{role}", context,
-                          Policy((item[0],), 1, 1, CALL_TIMEOUT_MS, context.manifest_bytes),
-                          (item,), case.invalid_plan)
-                    for role, item in (("cio", NAV), ("cro", RISK)))
-        b = run_dual_research(mission, context=context, budget=budget, cio=cio, cro=cro)
+        b = _run_pair(case, context, budget, mission)
         reference = {NAV[1]: {"value": 110, "unit": "TWD"},
                      RISK[1]: {"value": case.tracking_error, "unit": "%"}} if case.expected_answer else {}
         rows.append({"case": case.name, "manifest_sha256": context.expected_sha256,
