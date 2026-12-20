@@ -169,7 +169,8 @@ function tick(now) {
   const first = !stats;
   if (view) {
     try {
-      stats = view.draw(reduced ? Math.floor(seconds / 5) * 5 : seconds, frame, ui.selection, dt, reduced, paused);
+      const sceneTime = reduced ? Math.floor(seconds / 5) * 5 : seconds;
+      stats = view.draw(sceneTime, frame, ui.selection, dt, reduced, paused, ui.floor);
       canvas.dataset.frames = ++draws;
     } catch {
       fallback('3D 畫面已停止，可在清單中繼續操作模擬任務。');
@@ -241,7 +242,7 @@ async function start() {
     const { createView } = await import('./view.mjs');
     if (token !== epoch || !active()) return;
     mode(true);
-    view = createView(canvas, gl, { labels: ui.labels, zoom: el('zoom') });
+    view = createView(canvas, gl, { labels: ui.labels, zoom: el('zoom'), tips: el('tips') });
     el('zoom').textContent = '100%';
     configure();
   } catch {
@@ -375,8 +376,6 @@ document.addEventListener('fullscreenchange', () => {
 });
 
 function move(...args) {
-  // Keep the control hints off the furniture in closer camera views.
-  el('tips').hidden = !view || args[0] !== 'reset';
   view?.move(...args);
   wake();
 }

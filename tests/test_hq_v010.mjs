@@ -14,7 +14,7 @@ test('HQ is opt-in, with no eager dashboard asset or outbound connection permiss
   }
 });
 
-test('one floor contains ten distinct areas with synthetic occupants', async () => {
+test('two floors contain ten distinct areas with synthetic occupants', async () => {
   const { rooms, staff, snapshot } = await office();
   assert.equal(new Set(rooms.map((r) => r.id)).size, 10);
   assert.equal(new Set(staff.map((a) => a.id)).size, 17);

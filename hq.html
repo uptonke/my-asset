@@ -7,7 +7,7 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
     />
-    <title>AOS 研究總部 · 模擬辦公室 v0.2.3</title>
+    <title>AOS 研究總部 · 模擬辦公室 v0.2.4</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="assets/hq/hq.css" />
     <script type="module" src="assets/hq/main.mjs"></script>
@@ -22,7 +22,7 @@
           <path d="M10 6 27 15v7" stroke="white" stroke-width="2.2" />
         </svg>
         <h1>AOS 研究總部</h1>
-        <span class="version">v0.2.3</span>
+        <span class="version">v0.2.4</span>
       </div>
       <nav aria-label="總部導覽">
         <button disabled id="office" data-icon="cube" aria-pressed="true">辦公室</button>
@@ -49,10 +49,12 @@
       <div id="tooltip" hidden></div>
       <div id="notice" role="status">正在準備辦公室…</div>
       <section id="directory" hidden aria-label="辦公室概況"></section>
-      <button class="float" id="floor" data-icon="layers" aria-expanded="false">
-        第 1 層 <span data-icon="down"></span>
-      </button>
-      <button class="float" id="viewMode" hidden>切換至 3D</button>
+      <div class="floor-tools">
+        <button class="float" id="floor" data-icon="layers" aria-controls="rooms" aria-expanded="false">
+          <span id="floorName"></span><span data-icon="down"></span>
+        </button>
+        <button class="float" id="viewMode" hidden>切換至 3D</button>
+      </div>
       <div id="rooms" class="float" hidden></div>
       <button class="float" id="tags" data-icon="tag" aria-pressed="true">部門標籤</button>
       <div class="float cluster" id="simulation">

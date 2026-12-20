@@ -1,6 +1,6 @@
 import { activity, speaker } from './activity.mjs';
 import { icon } from './icons.mjs';
-import { rooms, staff, clock, stateName } from './office.mjs';
+import { floors, floorOf, rooms, staff, clock, stateName } from './office.mjs';
 import { actions, reasons } from './workflow.mjs';
 
 export const el = (id) => document.getElementById(id);
@@ -48,7 +48,10 @@ function state(a) {
 }
 function roster(agents) {
   const list = node('div', 'list');
-  for (const a of agents) list.append(action('row', 'agent', a.id, avatar(a), info(a.name, a.role), state(a)));
+  for (const a of agents) {
+    const role = a.role + ' · ' + floorOf(a.room).id + 'F';
+    list.append(action('row', 'agent', a.id, avatar(a), info(a.name, role), state(a)));
+  }
   return list;
 }
 const eventTitle = (event) =>
@@ -136,8 +139,16 @@ export function inspector(invalidate, read, decide) {
     panel = el('panel'),
     detail = el('detail'),
     menu = el('rooms');
+  let currentFloor = floors[0];
+  let directoryMessage, lastFrame, used;
+  const options = node('div', 'floor-options');
+  options.setAttribute('role', 'group');
+  options.setAttribute('aria-label', '選擇樓層');
+  for (const floor of floors) options.append(action('', 'floor', floor.id, floor.name));
+  menu.append(options);
   const pins = [];
-  for (const r of rooms) {
+  for (const roomId of floors.flatMap((floor) => floor.rooms)) {
+    const r = rooms.find((room) => room.id === roomId);
     const num = staff.filter((a) => a.room === r.id).length;
     const entry = roomButton(r, '', r.name);
     entry.append(node('span', '', '編制 ' + num + ' 人'));
@@ -146,7 +157,7 @@ export function inspector(invalidate, read, decide) {
     pin.tabIndex = -1;
     pin.title = r.name;
     el('labels').append(pin);
-    pins.push({ r, pin });
+    pins.push({ r, pin, entry });
   }
   // Keep the long shared lane flexible after allocating the desk labels.
   pins.sort((a, b) => Number(a.r.id === 'ops') - Number(b.r.id === 'ops'));
@@ -160,6 +171,24 @@ export function inspector(invalidate, read, decide) {
       el('labels').append(signal);
       return signal;
     });
+  function updateFloorMenu() {
+    el('floorName').textContent = currentFloor.name;
+    for (const button of options.children)
+      button.setAttribute('aria-pressed', Number(button.dataset.id) === currentFloor.id);
+    for (const { r, entry, pin } of pins) {
+      entry.hidden = !currentFloor.rooms.includes(r.id);
+      pin.hidden = true;
+    }
+  }
+  updateFloorMenu();
+  function switchFloor(floor) {
+    if (floor === currentFloor) return;
+    currentFloor = floor;
+    used = null;
+    updateFloorMenu();
+    for (const signal of signals) signal.hidden = true;
+    if (!el('directory').hidden) directory(directoryMessage);
+  }
   function toggleMenu(open) {
     menu.hidden = !open;
     el('floor').setAttribute('aria-expanded', open);
@@ -210,7 +239,10 @@ export function inspector(invalidate, read, decide) {
   });
   el('floor').onclick = () => {
     toggleMenu(menu.hidden);
-    if (!menu.hidden) menu.firstChild.focus();
+    if (!menu.hidden) {
+      menu.scrollTop = 0;
+      options.querySelector('[aria-pressed=true]').focus();
+    }
   };
   document.addEventListener('pointerdown', (e) => {
     if (!e.target.closest('#floor,#rooms')) toggleMenu(false);
@@ -219,7 +251,11 @@ export function inspector(invalidate, read, decide) {
     const b = e.target.closest('[data-kind]');
     if (!b) return;
     const { kind, id } = b.dataset;
-    if (kind === 'agent') show({ kind, id: Number(id) });
+    if (kind === 'floor') {
+      switchFloor(floors.find((floor) => floor.id === Number(id)));
+      show(null);
+      el('floor').focus();
+    } else if (kind === 'agent') show({ kind, id: Number(id) });
     else show({ kind, id });
   });
   function filters(selection) {
@@ -227,7 +263,7 @@ export function inspector(invalidate, read, decide) {
     const query = node('input');
     query.type = 'search';
     query.maxLength = 60;
-    query.placeholder = '搜尋姓名、職稱或任務';
+    query.placeholder = '搜尋姓名、樓層、職稱或任務';
     query.setAttribute('aria-label', query.placeholder);
     query.value = selection.query ?? '';
     const status = node('select');
@@ -248,13 +284,15 @@ export function inspector(invalidate, read, decide) {
     if (selected.status && selected.status !== entry.state) return false;
     if (!selected.query) return true;
     const a = staff[entry.id];
-    return [a.name, a.role, entry.task, stateName[entry.state], eventTitle(entry)]
+    return [a.name, a.role, floorOf(a.room).name, entry.task, stateName[entry.state], eventTitle(entry)]
       .join(' ')
       .toLowerCase()
       .includes(selected.query.trim().toLowerCase());
   }
   function show(next, back = false) {
     if (!selected && next) restore = menu.hidden ? document.activeElement : el('floor');
+    if (next?.kind === 'agent') switchFloor(floorOf(staff[next.id].room));
+    if (next?.kind === 'room') switchFloor(floorOf(next.id));
     toggleMenu(false);
     prior = !back && next?.kind === 'agent' && selected?.kind !== 'agent' ? selected : null;
     selected = next;
@@ -304,7 +342,7 @@ export function inspector(invalidate, read, decide) {
         progress = node('progress');
       progress.max = 100;
       progress.setAttribute('aria-label', '模擬任務進度');
-      identity.append(avatar(a), info(a.name, a.role + ' · ' + home.name + ' · 第 1 層'));
+      identity.append(avatar(a), info(a.name, a.role + ' · ' + home.name + ' · ' + currentFloor.name));
       line.append(state(a), node('span', 'task-action'), node('b', 'percent'));
       const feedback = node('p', 'feedback');
       feedback.setAttribute('role', 'status');
@@ -438,8 +476,10 @@ export function inspector(invalidate, read, decide) {
     }
   }
   function directory(message) {
+    directoryMessage = message;
     const grid = node('div', 'grid');
-    for (const room of rooms) {
+    for (const id of currentFloor.rooms) {
+      const room = rooms.find((r) => r.id === id);
       const tile = node('section');
       const members = read().agents.filter((a) => a.room === room.id);
       const heading = roomButton(room, 'room', room.name);
@@ -448,11 +488,11 @@ export function inspector(invalidate, read, decide) {
       grid.append(tile);
     }
     const directory = el('directory');
-    directory.replaceChildren(node('h2', '', '辦公室概況'));
+    directory.scrollTop = 0;
+    directory.replaceChildren(node('h2', '', currentFloor.name));
     if (message) directory.append(node('p', '', message));
     directory.append(node('p', '', '選取部門或成員查看任務。前往「待核准」練習審核與排除障礙。'), grid);
   }
-  let lastFrame, used;
   function labels(project, hits, scale, width, height, portrait, cameraChanged) {
     if (el('labels').hidden) {
       used = null;
@@ -469,7 +509,8 @@ export function inspector(invalidate, read, decide) {
     if (cameraChanged || !used) {
       used = [];
       for (const { r, pin } of pins) {
-        const suite = r.z0 === -10;
+        if (!currentFloor.rooms.includes(r.id)) continue;
+        const suite = r.z0 === -currentFloor.depth / 2;
         const x =
           r.id === 'reception' ? -9 : portrait && r.id !== 'ops' ? r.x0 + (r.x1 - r.x0) * 0.18 : (r.x0 + r.x1) / 2;
         const z = portrait || r.id === 'ops' ? (r.z0 + r.z1) / 2 : r.z0 + 0.5;
@@ -493,6 +534,7 @@ export function inspector(invalidate, read, decide) {
                 continue;
               const coversFace = hits.some(
                 (h) =>
+                  currentFloor.rooms.includes(staff[h.id].room) &&
                   !staff[h.id].route &&
                   Math.abs(h.x - px) < half &&
                   Math.abs(h.y - scale * 0.39 - py + 15) < scale * 0.37 + 10
@@ -516,6 +558,7 @@ export function inspector(invalidate, read, decide) {
     let visible = 0;
     for (const b of signals) {
       const a = frame.agents[b.dataset.id];
+      if (!currentFloor.rooms.includes(a.room)) continue;
       const symbol = { 'Awaiting approval': 'clock', Blocked: 'blocked', Completed: 'check' }[a.state];
       const h = hits[a.id];
       const x = h.x + scale * 0.48,
@@ -560,6 +603,9 @@ export function inspector(invalidate, read, decide) {
     show,
     labels,
     directory,
+    get floor() {
+      return currentFloor;
+    },
     get selection() {
       return selected;
     },

@@ -1,6 +1,6 @@
 import { group } from './kit.mjs';
 import { surfaces } from './surfaces.mjs';
-import { staff } from './office.mjs';
+import { floors, staff } from './office.mjs';
 
 const white = 0xf8fbff,
   trim = 0xc9d6df,
@@ -13,22 +13,22 @@ const oak = 0xc7976b,
   teal = 0x316479;
 const right = Math.PI / 2;
 export function interior(k) {
-  const { fixed: f, box, pad, ball, drum, pot, pole, shadow, plane } = k;
   const art = surfaces(k);
-  // Model plinth and contact shadow. Separate upper lip, reveal and foundation.
   art.shadow.userData.base = true;
-  plane(f, art.shadow, 0.24, -0.76, 0.24, 33.4, 25.8, true);
-  box(f, ink, 0, -0.43, 0, 28.25, 0.28, 20.25);
-  box(f, white, 0, -0.22, 0, 28.46, 0.33, 20.46);
-  box(f, trim, 0, -0.06, 0, 28.25, 0.09, 20.25);
-  plane(f, art.carpet, 0, 0, -2.5, 28, 15, true);
-  plane(f, art.tile, 0, 0, 7.5, 28, 5, true);
-  plane(f, art.wood, -10.25, 0.009, -7.875, 7.5, 4.25, true);
-  plane(f, art.wood, 10.55, 0.009, 7.5, 6.9, 5, true);
-  // A woven runner connects the two service stations without partitions.
-  box(f, 0x526b80, 0, 0.008, -0.75, 28, 0.012, 2.5);
-  for (const z of [-1.88, 0.38]) box(f, 0xb3c3cc, 0, 0.017, z, 28, 0.005, 0.04);
-  for (const x of [-5, 5]) box(f, 0xced7db, x, 0.01, -3.86, 0.035, 0.012, 3.55);
+  for (const floor of floors) buildFloor(k, floor, art);
+}
+
+function buildFloor(k, floor, art) {
+  const { box, pad, ball, drum, pot, pole, shadow, plane } = k;
+  const { width, depth } = floor;
+  const f = group(k.fixed);
+  f.userData.floorId = floor.id;
+  const side = group(f, -width / 2, 0, 0, right);
+  plane(f, art.shadow, 0.24, -0.76, 0.24, width + 5.4, depth + 5.8, true);
+  box(f, ink, 0, -0.43, 0, width + 0.25, 0.28, depth + 0.25);
+  box(f, white, 0, -0.22, 0, width + 0.46, 0.33, depth + 0.46);
+  box(f, trim, 0, -0.06, 0, width + 0.25, 0.09, depth + 0.25);
+  box(f, white, width / 2, 0.13, 0, 0.18, 0.26, depth);
 
   function wall(parent, x, z, w, height = 3.2) {
     box(parent, 0xe4e9ed, x, height / 2, z, w, height, 0.2);
@@ -61,30 +61,6 @@ export function interior(k) {
     for (let j = 0; j <= pieces; j++)
       box(g, 0x65788a, length * (j / pieces - 0.5), height * 0.5, 0, 0.056, height, 0.087);
   }
-  windows(f, -10.25, -10, 7.5, 5);
-  windows(f, -4.92, -10, 3.16, 2);
-  wall(f, -1, -10, 4.68);
-  windows(f, 2.92, -10, 3.16, 2);
-  windows(f, 9.25, -10, 9.5, 6);
-  const side = group(f, -14, 0, 0, right);
-  wall(side, 7.88, 0, 4.24);
-  windows(side, 2.66, 0, 6.2, 4);
-  wall(side, -2.78, 0, 4.68);
-  windows(side, -7.56, 0, 4.88, 3);
-  for (const x of [-6.5, 4.5]) glass(x, -7.875, 4.25, right, 2.54);
-  // Gaps between sections are suite entrances. Lower rails expose seated faces.
-  for (const [x, w] of [
-    [-11.05, 5.9],
-    [-1, 8.1],
-    [10, 8],
-  ])
-    glass(x, -5.75, w, 0, 1.72);
-  for (const x of [-8.2, -5.15, 3.15, 5.9]) {
-    box(f, ink, x, 0.91, -5.75, 0.09, 1.82, 0.1);
-    box(f, white, x, 0.96, -5.64, 0.045, 0.48, 0.05);
-  }
-  for (const x of [-11.95, 3.45]) box(f, white, x, 0.095, 10, x < 0 ? 4.1 : 21.1, 0.19, 0.16);
-  for (const z of [-5.95, 5.2]) box(f, white, 14, 0.13, z, 0.18, 0.26, z < 0 ? 8.1 : 9.6);
 
   function tree(parent, x, z, s = 1, y = 0) {
     const g = group(parent, x, y, z);
@@ -248,28 +224,6 @@ export function interior(k) {
     tree(f, x - 0.15, z + 0.11, 0.22, 0.65);
   }
 
-  // The seated cast and their furniture share the same local axes.
-  for (const a of staff) if (!['reception', 'ops', 'meeting'].includes(a.room)) station(a);
-  bookcase(side, 7.86, 0.41, 2.65, 1.62);
-  tree(f, -7.42, -9.12, 1.15);
-  sofa(f, -7.55, -7.41, -right, 1.49, 0xad6137);
-  lamp(f, -12.9, -9.25);
-
-  // Boardroom, slatted presentation wall and cable trough.
-  for (let i = 0; i < 24; i++) box(f, walnut, -3.24 + i * 0.193, 1.62, -9.85, 0.12, 3.16, 0.12);
-  tv(-1, -9.71, 3.38, art.big);
-  shadow(f, -1, 0.034, -7.86, 9, 3.57);
-  for (const x of [-3.6, 1.6]) box(f, ink, x, 0.43, -7.86, 0.28, 0.84, 1.16);
-  pad(f, oak, -1, 0.86, -7.86, 7.05, 0.15, 1.36);
-  box(f, walnut, -1, 0.94, -7.86, 5.8, 0.02, 0.22);
-  for (const x of [-3.98, -2.7, -1, 0.7, 1.98]) {
-    chair(f, x, -8.8, 0, teal);
-    chair(f, x, -6.92, Math.PI, teal);
-    papers(f, x, -8.14, 0.94);
-    mug(f, x + 0.29, -7.6, 0.94);
-  }
-  for (const x of [-5.67, 3.65]) tree(f, x, -9.17, 0.92);
-
   function cabinets(x, z, count, yaw = 0) {
     const g = group(f, x, 0, z, yaw);
     const w = count * 0.68;
@@ -283,118 +237,186 @@ export function interior(k) {
       }
     }
   }
-  cabinets(11.72, -9.41, 5);
-  books(f, 10.36, 1.1, -9.29, 9);
-  tree(f, 12.86, -9.39, 0.43, 1.1);
-  bookcase(f, 5.08, -8.26, 2.58, 2.16, right);
-  tree(f, 13.29, -6.59, 1.06);
 
-  // Analyst islands share a central spine, with meeting points between desks.
-  for (const x of [-12.92, -4.52, 4.42]) {
-    tree(f, x, -4.82, 0.88);
-    cabinets(x, -3.28, 2, right);
-    papers(f, x, -3.24, 1.1);
+  // Desks follow the seat coordinates used by animation and hit testing.
+  for (const a of staff) {
+    if (floor.rooms.includes(a.room) && !['reception', 'ops', 'meeting'].includes(a.room)) station(a);
   }
-  // Suspended display on posts, above the risk desks.
-  const board = group(f, 12.33, 0, -5.37, -0.17);
-  for (const x of [-0.87, 0.87]) box(board, ink, x, 0.61, 0, 0.08, 1.22, 0.08);
-  box(board, dark, 0, 1.94, 0, 2.76, 1.56, 0.09);
-  plane(board, art.matrix, 0, 1.94, 0.053, 2.64, 1.45);
-  const outer = group(board, 0, 1.94, -0.053, Math.PI);
-  plane(outer, art.risk, 0, 0, 0, 2.64, 1.45);
-  tree(f, 13.19, -3.03, 0.97);
-  // Service stations bookend the original two walking lanes.
-  for (const sign of [-1, 1]) {
-    const g = group(f, 13.32 * sign, 0, -0.75, -sign * right);
-    cabinets(13.32 * sign, -0.75, 3, -sign * right);
-    pad(g, white, 0.28, 1.44, 0, 1.04, 0.69, 0.65);
-    box(g, ink, 0.28, 1.49, 0.34, 0.87, 0.13, 0.06);
-    box(g, white, 0.28, 1.43, 0.45, 0.67, 0.025, 0.23);
-    box(g, steel, 0.28, 1.8, 0, 0.81, 0.08, 0.5);
-    papers(g, -0.56, 0, 1.1);
-  }
+  if (floor.id === 1) collaboration();
+  else research();
 
-  // Macro map, guest workstation, shared file store and engineering racks.
-  const map = group(side, -2.68, 1.92, 0.15);
-  box(map, ink, 0, 0, 0, 3.57, 2.02, 0.08);
-  plane(map, art.atlas, 0, 0, 0.05, 3.45, 1.9);
-  cabinets(-13.44, 2.68, 5, right);
-  station({ x: -5.58, z: 2.79, yaw: -right, room: 'macro', id: 1 });
-  cabinets(-1.58, 1.26, 4);
-  books(f, -2.68, 1.1, 1.27, 8);
-  tree(f, -0.6, 1.3, 0.43, 1.1);
-  bookcase(f, 1.58, 1.26, 2.52, 1.08);
-  tree(f, 2.8, 4.22, 0.96);
-  for (const x of [11.09, 12.05, 13.01]) {
-    box(f, ink, x, 1.05, 1.68, 0.92, 2.1, 0.96);
-    for (let j = 0; j < 8; j++) {
-      const y = 0.24 + j * 0.225;
-      box(f, dark, x, y, 2.178, 0.82, 0.186, 0.06);
-      box(f, j % 3 ? 0x66ded8 : 0xffbc6c, x - 0.24, y, 2.217, 0.16, 0.04, 0.025, 'lit');
-      box(f, steel, x + 0.16, y, 2.217, 0.3, 0.038, 0.025);
+  function collaboration() {
+    plane(f, art.carpet, 0, 0, -3.25, width, 7.5, true);
+    plane(f, art.tile, 0, 0, 3.75, width, 6.5, true);
+    plane(f, art.wood, 9.1, 0.009, 3.75, 7.8, 6.5, true);
+    box(f, 0x526b80, 0, 0.008, -0.75, width, 0.012, 2.5);
+    for (const z of [-1.88, 0.38]) box(f, 0xb3c3cc, 0, 0.017, z, width, 0.005, 0.04);
+    windows(side, 2.5, 0, 9, 6);
+    wall(side, -4.5, 0, 5);
+    windows(f, -10.92, -7, 4.16, 3);
+    wall(f, -6.5, -7, 4.68);
+    windows(f, -2.08, -7, 4.16, 3);
+    windows(f, 6.5, -7, 13, 8);
+    glass(0, -4.5, 5, right, 2.54);
+    for (const sign of [-1, 1]) glass(sign * 7.4, -2, 11.2);
+    box(f, white, -11.75, 0.095, 7, 2.5, 0.19, 0.16);
+    box(f, white, 3.25, 0.095, 7, 19.5, 0.19, 0.16);
+
+    // Boardroom with a slatted presentation wall.
+    for (let i = 0; i < 24; i++) box(f, walnut, -8.74 + i * 0.193, 1.62, -6.85, 0.12, 3.16, 0.12);
+    tv(-6.5, -6.71, 3.38, art.big);
+    shadow(f, -6.5, 0.034, -4.86, 9, 3.57);
+    for (const x of [-9.1, -3.9]) box(f, ink, x, 0.43, -4.86, 0.28, 0.84, 1.16);
+    pad(f, oak, -6.5, 0.86, -4.86, 7.05, 0.15, 1.36);
+    box(f, walnut, -6.5, 0.94, -4.86, 5.8, 0.02, 0.22);
+    for (const x of [-9.48, -8.2, -6.5, -4.8, -3.52]) {
+      chair(f, x, -5.8, 0, teal);
+      chair(f, x, -3.92, Math.PI, teal);
+      papers(f, x, -5.14, 0.94);
+      mug(f, x + 0.29, -4.6, 0.94);
     }
-  }
-  tree(f, 13.05, 4.23, 1.13);
-  // Stone welcome desk on the entry axis, fluted wood face, inset lettering.
-  const front = group(f, -9, 0, 7.47);
-  chair(front, 0, -0.99, 0);
-  shadow(front, 0, 0.042, 0, 6.4, 2.12);
-  pad(front, walnut, 0, 0.55, 0, 4.32, 1.07, 1.08);
-  for (let i = 0; i < 34; i++) box(front, oak, -1.98 + i * 0.12, 0.56, 0.55, 0.06, 1, 0.07);
-  pad(front, white, 0, 1.1, 0, 4.52, 0.16, 1.24);
-  box(front, ink, 0, 0.61, 0.612, 2.22, 0.76, 0.09);
-  plane(front, art.brand, 0, 0.61, 0.666, 1.74, 0.58);
-  monitor(front, 0, 0.05, art.chart, 0.79, 1.18);
-  papers(front, 1.52, 0, 1.18);
-  tree(front, -1.65, 0, 0.4, 1.18);
-  for (const x of [-11.96, -6.06]) tree(f, x, 7.51, 1.15);
-  box(f, steel, -8.45, 0.014, 9.38, 2.78, 0.024, 1.04);
-  for (let j = 0; j < 9; j++) box(f, trim, -8.45, 0.03, 9 + j * 0.094, 2.5, 0.01, 0.017);
-  artwork(side, -6.85, 1.8, 0.17, 1.48);
-  bookcase(side, -8.73, 0.41, 1.85, 1.08);
+    for (const x of [-11.17, -1.85]) tree(f, x, -6.17, 0.92);
 
-  // Waiting lounge.
-  pad(f, 0xb7c9d0, 0.2, 0.032, 7.56, 8.62, 0.05, 4.12);
-  for (const sign of [-1, 1]) {
-    sofa(f, 0.2 + sign * 3.41, 7.54, -sign * right, 2.82, teal);
-    sofa(f, 0.2 + sign * 1.31, 6.12, 0, 1.42, 0xad663e);
-    coffeeTable(0.2 + sign * 1.06, 7.92);
-  }
-  tree(f, -4.54, 5.9, 1.08);
-  lamp(f, 4.37, 6.19);
-
-  // Pantry with fridge, walnut cabinetry, espresso machine and microwave.
-  const bar = group(f, 10.37, 0, 5.7);
-  box(bar, ink, 0, 0.51, 0, 5.24, 1.02, 1);
-  for (let i = 0; i < 6; i++) {
-    const x = -2.16 + i * 0.865;
-    box(bar, oak, x, 0.54, 0.51, 0.838, 0.9, 0.05);
-    box(bar, ink, x + 0.27, 0.77, 0.55, 0.03, 0.21, 0.05);
-  }
-  box(bar, white, 0, 1.08, 0, 5.34, 0.12, 1.09);
-  box(bar, steel, 0, 1.48, -0.48, 5.32, 0.68, 0.09);
-  box(bar, trim, 1.62, 1.49, 0.01, 1.24, 0.68, 0.71);
-  box(bar, ink, 1.49, 1.5, 0.38, 0.86, 0.48, 0.06);
-  for (const y of [1.4, 1.58]) box(bar, dark, 2.05, y, 0.38, 0.1, 0.08, 0.055);
-  pad(bar, ink, -1.71, 1.58, 0, 0.86, 0.89, 0.59);
-  box(bar, steel, -1.71, 1.48, 0.3, 0.66, 0.41, 0.055);
-  for (const x of [-1.71, -0.98, -0.66]) mug(bar, x, 0.36, 1.14);
-  tree(bar, 0.29, 0, 0.38, 1.14);
-  box(bar, steel, -3.46, 1.14, 0, 1.24, 2.27, 1.12);
-  for (const [y, h] of [
-    [0.79, 1.51],
-    [1.94, 0.69],
-  ]) {
-    box(bar, 0xd5dde2, -3.46, y, 0.58, 1.22, h, 0.08);
-    box(bar, ink, -3.91, y, 0.656, 0.05, h * 0.52, 0.07);
-  }
-  for (const x of [8.44, 11.61]) {
-    coffeeTable(x, 8.3);
+    // Engineering library and server racks.
+    bookcase(f, 0.52, -5.23, 2.64, 2.16, right);
+    cabinets(2.6, -6.4, 3);
+    books(f, 2, 1.1, -6.4, 7);
+    for (const x of [10.09, 11.05, 12.01]) {
+      box(f, ink, x, 1.05, -5.62, 0.92, 2.1, 0.96);
+      for (let j = 0; j < 8; j++) {
+        const y = 0.24 + j * 0.225;
+        box(f, dark, x, y, -5.122, 0.82, 0.186, 0.06);
+        box(f, j % 3 ? 0x66ded8 : 0xffbc6c, x - 0.24, y, -5.083, 0.16, 0.04, 0.025, 'lit');
+        box(f, steel, x + 0.16, y, -5.083, 0.3, 0.038, 0.025);
+      }
+    }
+    tree(f, 12.05, -3.07, 1.13);
+    // Service stations bookend the original two walking lanes.
     for (const sign of [-1, 1]) {
-      const px = x + sign * 0.94;
-      pole(f, ink, px, 0.25, 8.3, 0.15, 0.5, 0.15);
-      drum(f, steel, px, 0.07, 8.3, 0.54, 0.08, 0.54);
-      drum(f, teal, px, 0.51, 8.3, 0.66, 0.15, 0.66);
+      const g = group(f, 12.32 * sign, 0, -0.75, -sign * right);
+      cabinets(12.32 * sign, -0.75, 3, -sign * right);
+      pad(g, white, 0.28, 1.44, 0, 1.04, 0.69, 0.65);
+      box(g, ink, 0.28, 1.49, 0.34, 0.87, 0.13, 0.06);
+      box(g, white, 0.28, 1.43, 0.45, 0.67, 0.025, 0.23);
+      box(g, steel, 0.28, 1.8, 0, 0.81, 0.08, 0.5);
+      papers(g, -0.56, 0, 1.1);
     }
+
+    // Stone welcome desk on the entry axis, fluted wood face, inset lettering.
+    const front = group(f, -9, 0, 4.07);
+    chair(front, 0, -0.99, 0);
+    shadow(front, 0, 0.042, 0, 6.4, 2.12);
+    pad(front, walnut, 0, 0.55, 0, 4.32, 1.07, 1.08);
+    for (let i = 0; i < 34; i++) box(front, oak, -1.98 + i * 0.12, 0.56, 0.55, 0.06, 1, 0.07);
+    pad(front, white, 0, 1.1, 0, 4.52, 0.16, 1.24);
+    box(front, ink, 0, 0.61, 0.612, 2.22, 0.76, 0.09);
+    plane(front, art.brand, 0, 0.61, 0.666, 1.74, 0.58);
+    monitor(front, 0, 0.05, art.chart, 0.79, 1.18);
+    papers(front, 1.52, 0, 1.18);
+    tree(front, -1.65, 0, 0.4, 1.18);
+    for (const x of [-11.96, -6.06]) tree(f, x, 4.11, 1.15);
+    box(f, steel, -8.45, 0.014, 5.98, 2.78, 0.024, 1.04);
+    for (let j = 0; j < 9; j++) box(f, trim, -8.45, 0.03, 5.6 + j * 0.094, 2.5, 0.01, 0.017);
+    artwork(side, -3.45, 1.8, 0.17, 1.48);
+    bookcase(side, -5.33, 0.41, 1.85, 1.08);
+
+    // Waiting lounge.
+    pad(f, 0xb7c9d0, 0.2, 0.032, 4.16, 8.62, 0.05, 4.12);
+    for (const sign of [-1, 1]) {
+      sofa(f, 0.2 + sign * 3.41, 4.14, -sign * right, 2.82, teal);
+      sofa(f, 0.2 + sign * 1.31, 2.72, 0, 1.42, 0xad663e);
+      coffeeTable(0.2 + sign * 1.06, 4.52);
+    }
+    tree(f, -4.54, 2.5, 1.08);
+    lamp(f, 4.37, 2.79);
+
+    // Pantry with fridge, walnut cabinetry, espresso machine and microwave.
+    const bar = group(f, 9.65, 0, 2.3);
+    box(bar, ink, 0, 0.51, 0, 5.24, 1.02, 1);
+    for (let i = 0; i < 6; i++) {
+      const x = -2.16 + i * 0.865;
+      box(bar, oak, x, 0.54, 0.51, 0.838, 0.9, 0.05);
+      box(bar, ink, x + 0.27, 0.77, 0.55, 0.03, 0.21, 0.05);
+    }
+    box(bar, white, 0, 1.08, 0, 5.34, 0.12, 1.09);
+    box(bar, steel, 0, 1.48, -0.48, 5.32, 0.68, 0.09);
+    box(bar, trim, 1.62, 1.49, 0.01, 1.24, 0.68, 0.71);
+    box(bar, ink, 1.49, 1.5, 0.38, 0.86, 0.48, 0.06);
+    for (const y of [1.4, 1.58]) box(bar, dark, 2.05, y, 0.38, 0.1, 0.08, 0.055);
+    pad(bar, ink, -1.71, 1.58, 0, 0.86, 0.89, 0.59);
+    box(bar, steel, -1.71, 1.48, 0.3, 0.66, 0.41, 0.055);
+    for (const x of [-1.71, -0.98, -0.66]) mug(bar, x, 0.36, 1.14);
+    tree(bar, 0.29, 0, 0.38, 1.14);
+    box(bar, steel, -3.46, 1.14, 0, 1.24, 2.27, 1.12);
+    for (const [y, h] of [
+      [0.79, 1.51],
+      [1.94, 0.69],
+    ]) {
+      box(bar, 0xd5dde2, -3.46, y, 0.58, 1.22, h, 0.08);
+      box(bar, ink, -3.91, y, 0.656, 0.05, h * 0.52, 0.07);
+    }
+    for (const x of [8.44, 11.61]) {
+      coffeeTable(x, 4.9);
+      for (const sign of [-1, 1]) {
+        const px = x + sign * 0.94;
+        pole(f, ink, px, 0.25, 4.9, 0.15, 0.5, 0.15);
+        drum(f, steel, px, 0.07, 4.9, 0.54, 0.08, 0.54);
+        drum(f, teal, px, 0.51, 4.9, 0.66, 0.15, 0.66);
+      }
+    }
+  }
+
+  function research() {
+    plane(f, art.carpet, 0, 0, 0, width, depth, true);
+    plane(f, art.wood, -10.25, 0.009, -3.25, 7.5, 5.5, true);
+    plane(f, art.wood, 9.25, 0.009, -3.25, 9.5, 5.5, true);
+    wall(side, 3.25, 0, 5.5);
+    windows(side, -2.75, 0, 6.5, 4);
+    windows(f, -10.25, -6, 7.5, 5);
+    windows(f, -4.92, -6, 3.16, 2);
+    wall(f, -1, -6, 4.68);
+    windows(f, 2.92, -6, 3.16, 2);
+    windows(f, 9.25, -6, 9.5, 6);
+    for (const x of [-6.5, 4.5]) glass(x, -3.25, 5.5, right, 2.54);
+    glass(-11.05, -0.5, 5.9);
+    glass(-1, -0.5, 8.1);
+    glass(10, -0.5, 8);
+    for (const x of [-5, 5]) box(f, 0xced7db, x, 0.01, 2.75, 0.035, 0.012, 6.5);
+
+    bookcase(side, 3.41, 0.41, 2.65, 1.62);
+    tree(f, -7.42, -4.67, 1.15);
+    sofa(f, -7.55, -2.96, -right, 1.49, 0xad6137);
+    lamp(f, -12.9, -4.8);
+    const map = group(f, -1, 1.92, -5.84);
+    box(map, ink, 0, 0, 0, 3.57, 2.02, 0.08);
+    plane(map, art.atlas, 0, 0, 0.05, 3.45, 1.9);
+    station({ x: 0.42, z: -3.1, yaw: -right, room: 'macro', id: 1 });
+    cabinets(-5.81, -3.8, 4, right);
+    tree(f, 3.61, -5.13, 1.12);
+    cabinets(11.72, -4.96, 5);
+    books(f, 10.36, 1.1, -4.84, 9);
+    tree(f, 12.86, -4.94, 0.43, 1.1);
+    bookcase(f, 5.08, -3.81, 2.58, 2.16, right);
+    tree(f, 13.29, -2.14, 1.06);
+
+    for (const x of [-9.14, 0, 9.21]) {
+      cabinets(x, 5.38, 5, Math.PI);
+      books(f, x - 1.2, 1.1, 5.38, 8);
+      tree(f, x + 1.16, 5.38, 0.4, 1.1);
+    }
+    // Analyst islands share a central spine, with meeting points between desks.
+    for (const x of [-12.92, -4.52, 4.42]) {
+      tree(f, x, 1.46, 0.88);
+      cabinets(x, 3, 2, right);
+      papers(f, x, 3.04, 1.1);
+    }
+    // Suspended display on posts, above the risk desks.
+    const board = group(f, 12.33, 0, 0.91, -0.17);
+    for (const x of [-0.87, 0.87]) box(board, ink, x, 0.61, 0, 0.08, 1.22, 0.08);
+    box(board, dark, 0, 1.94, 0, 2.76, 1.56, 0.09);
+    plane(board, art.matrix, 0, 1.94, 0.053, 2.64, 1.45);
+    const outer = group(board, 0, 1.94, -0.053, Math.PI);
+    plane(outer, art.risk, 0, 0, 0, 2.64, 1.45);
+    tree(f, 13.19, 3.25, 0.97);
   }
 }
