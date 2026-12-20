@@ -1,4 +1,5 @@
 import { clock, rooms, stateName } from './office.mjs';
+import { life } from './life.mjs';
 import { simulation } from './workflow.mjs';
 import { inspector, el } from './inspector.mjs';
 import { preferences, frameMeter, nextScale } from './display.mjs';
@@ -9,7 +10,7 @@ const canvas = el('office3d'),
   stage = el('stage');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const narrow = matchMedia('(max-width: 680px)');
-const checkpoint = 'hq.simulation.v0.2.0';
+const checkpoint = 'hq.simulation.v0.2.4';
 function unavailable() {
   el('retention').textContent = '瀏覽器已停用暫存，離開本頁後會重設偏好與模擬進度。';
 }
@@ -34,7 +35,7 @@ function remember(changes) {
 }
 function resume() {
   try {
-    const saved = sessionStorage.getItem(checkpoint);
+    const saved = sessionStorage.getItem(checkpoint) ?? sessionStorage.getItem('hq.simulation.v0.2.0');
     return saved ? simulation(saved) : null;
   } catch {
     unavailable();
@@ -42,6 +43,11 @@ function resume() {
   }
 }
 let office = resume() ?? simulation();
+let world = life(office.start);
+function readFrame(t) {
+  const sample = office.read(t);
+  return { ...sample, scene: world.advance(t, sample) };
+}
 function save() {
   try {
     sessionStorage.setItem(checkpoint, office.save(seconds));
@@ -51,7 +57,7 @@ function save() {
 }
 function decide(agent, kind, choice) {
   if (!office.act(seconds, agent, kind, choice)) return false;
-  frame = office.read(seconds);
+  frame = readFrame(seconds);
   save();
   wake();
   return true;
@@ -59,7 +65,7 @@ function decide(agent, kind, choice) {
 let paused = motion.matches,
   speed = 1,
   seconds = office.start,
-  frame = office.read(seconds),
+  frame = readFrame(seconds),
   sampleTime = -1;
 let view,
   loading = false,
@@ -159,13 +165,14 @@ function tick(now) {
   const sampled = Math.floor(seconds * 4);
   if (sampled !== sampleTime) {
     sampleTime = sampled;
-    frame = office.read(seconds);
+    frame = readFrame(seconds);
     const current = clock(seconds);
     const day = '第 ' + Number(current.day) + ' 天';
     if (el('day').textContent !== day) el('day').textContent = day;
     if (el('time').textContent !== current.time) el('time').textContent = current.time;
     ui.refresh(frame);
-  }
+  } else world.advance(seconds, frame);
+  stage.classList.toggle('night', frame.scene.night);
   const first = !stats;
   if (view) {
     try {
@@ -283,7 +290,8 @@ window.addEventListener('pageshow', (e) => {
     if (restored) {
       office = restored;
       seconds = restored.start;
-      frame = office.read(seconds);
+      world = life(seconds);
+      frame = readFrame(seconds);
       sampleTime = -1;
       ui.show(null);
     }
@@ -313,6 +321,16 @@ el('viewMode').onclick = el('retry').onclick = () => {
 el('quality').onchange = el('resolution').onchange = () => {
   remember({ quality: el('quality').value, resolution: el('resolution').value });
   configure();
+};
+el('jumpTime').onclick = () => {
+  // Only jump forwards, preserving the monotonic checkpoint clock.
+  const target = frame.scene.night ? 0 : 3150;
+  seconds += (target - (seconds % 8640) + 8640) % 8640;
+  world = life(seconds);
+  frame = readFrame(seconds);
+  sampleTime = -1;
+  save();
+  wake();
 };
 el('reduced').onchange = () => {
   remember({ reduced: el('reduced').checked });

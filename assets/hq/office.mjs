@@ -24,7 +24,7 @@ export const floors = frozen([
 ]);
 export const floorOf = (roomId) => floors.find((floor) => floor.rooms.includes(roomId));
 
-// Shared landing reserved for the future lift on both floors, in metres.
+// Shared landing for the lift on both floors, in metres.
 export const liftLanding = Object.freeze({ x: -6.1, z: 1.15 });
 
 // Count the full simulation queue, including people whose 3D signals are hidden.
@@ -73,9 +73,9 @@ const shifts = {
     ['Idle', 6, 0],
   ],
   meeting: [
-    ['Attending meeting', 42, 0],
+    ['Working', 42, 0],
     ['Reviewing', 17, 55],
-    ['Attending meeting', 22, 75],
+    ['Researching', 22, 75],
     ['Completed', 8, 100],
   ],
   route: [
@@ -120,9 +120,9 @@ export const staff = frozen(
         ['規劃跨部門專案時程', '標出里程碑、相依工作與負責人'],
       ],
       null,
-      -8.2,
-      -5.8,
-      0,
+      -11.95,
+      -5.9,
+      right,
       'meeting',
       18,
       0x337786,
@@ -140,9 +140,9 @@ export const staff = frozen(
         ['安排同儕審查', '列出審查人與利益衝突迴避方式'],
       ],
       null,
-      -6.5,
-      -3.92,
-      Math.PI,
+      -11.95,
+      -4.5,
+      right,
       'meeting',
       21,
       0xe78639,
@@ -160,9 +160,9 @@ export const staff = frozen(
         ['整理會前研究摘要', '附上每項論點的參考來源'],
       ],
       null,
-      -4.8,
-      -5.8,
-      0,
+      -11.95,
+      -3.1,
+      right,
       'meeting',
       8,
       0x7354bd,
@@ -311,24 +311,24 @@ export const staff = frozen(
       'bun',
     ],
     [
-      'Liv Smith',
-      'reception',
-      '行政協調員',
+      'Elle Reed',
+      'eng',
+      '資安稽核員',
       [
-        ['核對來賓名單並製作訪客證', '核對訪客姓名、接待人與到訪時段'],
-        ['安排會議室與接待時段', '確認座位數與預約時段沒有衝突'],
-        ['準備新進同仁報到資料', '核對識別證與座位分配表'],
+        ['核對部門權限異動紀錄', '確認申請人、核准人與授權範圍'],
+        ['查核到期的臨時權限', '列出逾期項目與撤銷紀錄'],
+        ['檢查稽核日誌遮罩', '確認敏感欄位均已遮蔽'],
       ],
-      ['訪客名單缺少接待人，暫停製證', '補齊接待人資料'],
-      -9,
-      3.08,
-      0,
+      ['權限異動單缺少覆核紀錄', '補附覆核紀錄'],
+      8.32,
+      -4.42,
+      -right,
       'review',
-      54,
-      0x2c6cc0,
-      0xf4ae7c,
-      0x874331,
-      'bob',
+      57,
+      0xbe5e48,
+      0xefad7e,
+      0x71392a,
+      'puff',
     ],
     [
       'Ravi Sen',
@@ -371,24 +371,24 @@ export const staff = frozen(
       'phones',
     ],
     [
-      'Elle Reed',
-      'eng',
-      '資安稽核員',
+      'Sofia Diaz',
+      'ops',
+      '營運專員',
       [
-        ['核對部門權限異動紀錄', '確認申請人、核准人與授權範圍'],
-        ['查核到期的臨時權限', '列出逾期項目與撤銷紀錄'],
-        ['檢查稽核日誌遮罩', '確認敏感欄位均已遮蔽'],
+        ['巡查共用設備並登記耗材', '核對各站耗材與補給數量'],
+        ['分發會議室設備檢查表', '確認各會議室的簽收紀錄'],
+        ['收回部門資產盤點表', '核對設備標籤與填表日期'],
       ],
-      ['權限異動單缺少覆核紀錄', '補附覆核紀錄'],
-      8.32,
-      -4.42,
-      -right,
-      'review',
-      57,
-      0xbe5e48,
-      0xefad7e,
-      0x71392a,
-      'puff',
+      null,
+      0,
+      -0.22,
+      0,
+      'route',
+      25,
+      0xe99a29,
+      0xe4a577,
+      0x66352c,
+      'bun',
     ],
     [
       'Max Cole',
@@ -409,26 +409,6 @@ export const staff = frozen(
       0x80432f,
       0x211a24,
       'curl',
-    ],
-    [
-      'Sofia Diaz',
-      'ops',
-      '營運專員',
-      [
-        ['巡查共用設備並登記耗材', '核對各站耗材與補給數量'],
-        ['分發會議室設備檢查表', '確認各會議室的簽收紀錄'],
-        ['收回部門資產盤點表', '核對設備標籤與填表日期'],
-      ],
-      null,
-      0,
-      -0.22,
-      0,
-      'route',
-      25,
-      0xe99a29,
-      0xe4a577,
-      0x66352c,
-      'bun',
     ],
   ].map(([name, room, role, catalog, block, x, z, yaw, routine, phase, jacket, skin, hair, style], id) => ({
     id,
@@ -491,7 +471,7 @@ const preparation = {
 function routineNote(person, state) {
   switch (state) {
     case 'Researching':
-      return preparation[person.role];
+      return preparation[person.role] ?? person.jobs[0].check;
     case 'Blocked':
       return person.block.reason;
     case 'Reviewing':
@@ -507,8 +487,23 @@ function routineNote(person, state) {
   }
 }
 
+export const meetings = frozen([
+  { name: '總經晨會', start: 90, duration: 84, members: Object.freeze([1, 2, 3]) },
+  { name: '風控檢討', start: 2070, duration: 96, members: Object.freeze([1, 2, 3]) },
+]);
+export const scheduled = (t) => meetings.find((m) => t % 8640 >= m.start && t % 8640 < m.start + m.duration);
 export function sample(person, t) {
-  const seq = shifts[person.routine];
+  const session = scheduled(t);
+  const attending = session?.members.includes(person.id);
+  // Offset the work/rest rhythm without changing held approvals or walking lanes.
+  const seq =
+    person.routine === 'meeting'
+      ? shifts.meeting.map(([state, duration, progress], i) => [
+          state,
+          duration + ((person.id * 7 + i * 3) % 5) - 2,
+          progress,
+        ])
+      : shifts[person.routine];
   const length = seq.reduce((n, step) => n + step[1], 0);
   // A pending decision or a missing prerequisite must never resolve on the clock.
   const hold = seq.findIndex(([state]) => state === 'Awaiting approval' || state === 'Blocked');
@@ -530,14 +525,25 @@ export function sample(person, t) {
     i = (i + seq.length - 1) % seq.length;
     at -= seq[i][1];
   }
+  if (attending) {
+    recent.unshift({
+      id: person.id,
+      at: t - (t % 8640) + session.start,
+      state: 'Attending meeting',
+      task: person.task,
+      note: session.name,
+      serial: 0,
+    });
+    recent.length = 4;
+  }
   const { x, z, yaw } = position(person, t);
   return Object.freeze({
     ...person,
     x,
     z,
     yaw,
-    state,
-    progress,
+    state: attending ? 'Attending meeting' : state,
+    progress: attending ? Math.floor((100 * ((t % 8640) - session.start)) / session.duration) : progress,
     job: 0,
     revision: 0,
     recent: frozen(recent),

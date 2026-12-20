@@ -1,3 +1,4 @@
+import { ambient } from './life.mjs';
 import { activity, speaker } from './activity.mjs';
 import { group } from './kit.mjs';
 import { staff, position, floorOf } from './office.mjs';
@@ -9,14 +10,14 @@ const pi = Math.PI;
 
 export function characters(k) {
   const { live, pad, ball, oval, pole, box, shadow } = k;
-  const actors = staff.map((a) => {
+  const actors = [...staff, ...ambient.slice(0, 3)].map((a) => {
     const { skin, hair, style, jacket, route } = a;
     const root = group(live, a.x, 0, a.z, a.yaw);
-    root.userData.floorId = floorOf(a.room).id;
+    root.userData.floorId = a.floorId ?? floorOf(a.room).id;
     const body = group(root, 0, route ? 0.95 : 0.62, 0);
     const torso = group(body);
     const head = group(torso, 0, 0.98, 0.045);
-    if (route) shadow(root, 0, 0.019, 0, 1.33, 1);
+    shadow(root, 0, 0.039, 0, 1.33, 1);
     // Tailored jackets with lapels, shirts and a lanyard on the coordinators.
     pad(torso, jacket, 0, 0.35, 0, 0.62, 0.71, 0.412);
     pad(torso, white, 0, 0.508, 0.203, 0.179, 0.328, 0.031);
@@ -80,6 +81,28 @@ export function characters(k) {
       pad(shin, black, 0, -0.442, 0.059, 0.259, 0.189, 0.418);
       return { s, shoulder, elbow, thigh, shin };
     });
+    if (a.kind === 'guard') {
+      pole(head, navy, 0, 0.36, 0, 0.96, 0.21, 0.95);
+      pad(head, navy, 0, 0.29, 0.4, 0.72, 0.06, 0.37);
+      box(torso, 0xffc356, 0.17, 0.48, 0.218, 0.12, 0.16, 0.035);
+    }
+    const mop = group(root, 0.47, 0, 0.43);
+    if (a.kind === 'cleaner') {
+      pole(mop, 0xd4dae5, 0, 0.9, 0, 0.07, 1.73, 0.07);
+      pad(mop, 0x44959c, 0, 0.09, 0, 0.72, 0.13, 0.29);
+      pad(torso, 0xffec88, 0, 0.27, 0.21, 0.6, 0.075, 0.04);
+    }
+    const folder = group(root, 0, 1.23, 0.37);
+    if (a.kind === 'reception') {
+      pad(torso, 0xfa7857, 0, 0.64, 0.21, 0.34, 0.105, 0.11);
+      pad(folder, 0xf7b963, 0, 0, 0, 0.58, 0.44, 0.07);
+      box(folder, white, 0.13, 0.1, 0.04, 0.21, 0.09, 0.02);
+    }
+    const marker = group(root, 0, 2.6, 0),
+      bubble = group(root, 0, 2.65, 0);
+    box(marker, 0xffb329, 0, 0, 0, 0.23, 0.23, 0.23, 'lit').rotation.z = pi / 4;
+    pad(bubble, white, 0, 0, 0, 0.84, 0.39, 0.12);
+    for (const x of [-0.2, 0, 0.2]) ball(bubble, navy, x, 0, 0.07, 0.09, 0.09, 0.09);
     // Rigid clothing, hair and accessories follow their joint. Only the eyes
     // and mouth change their own local transforms among the mesh parts.
     root.traverse((part) => {
@@ -88,19 +111,48 @@ export function characters(k) {
         part.matrixAutoUpdate = false;
       }
     });
-    return { root, body, torso, head, limbs, eyes, mouth };
+    return { root, body, torso, head, limbs, eyes, mouth, marker, bubble, mop, folder };
   });
   // Simulation time drives travel and task milestones. Small motions use
   // visible, unpaused seconds so 4x work never implies 4x typing or blinking.
+  const cat = group(live, -3.18, 0.8, 4.25);
+  cat.userData.floorId = 1;
+  const ginger = 0xd77c37;
+  oval(cat, ginger, 0, 0, 0, 0.53, 0.45, 0.91);
+  ball(cat, ginger, 0.09, 0.12, 0.31, 0.45, 0.42, 0.42);
+  for (const side of [-1, 1]) {
+    box(cat, ginger, 0.09 + side * 0.14, 0.31, 0.31, 0.13, 0.15, 0.11).rotation.z = side * 0.42;
+    box(cat, navy, 0.09 + side * 0.08, 0.14, 0.5, 0.065, 0.02, 0.02);
+  }
+  oval(cat, 0xf7d89c, 0.23, -0.08, 0, 0.14, 0.16, 0.69);
   let time = 0;
-  function animate(t, frame, reduced, dt) {
+  function animate(t, frame, reduced, dt, scene, angle = 0) {
+    if (k.conferenceScreen) k.conferenceScreen.visible = scene.lit;
+    if (k.screens) for (const [id, screen] of k.screens) screen.visible = scene.people[id].active;
+    cat.rotation.z = reduced ? 0 : (scene?.extras[3].roll ?? 0) * 1.5;
     const elapsed = Math.min(dt, 0.12);
     time += elapsed;
     const lead = speaker(frame);
     actors.forEach((actor, i) => {
       const { root, body, torso, head, limbs, eyes, mouth } = actor;
-      const a = frame.agents[i];
-      const [, cue] = activity(a, lead);
+      const npc = ambient[i - staff.length];
+      const p = npc ? scene?.extras[i - staff.length] : scene?.people[i];
+      const a = frame.agents[i] ?? { state: 'Idle', revision: 0, recent: [{}] };
+      if (p) {
+        root.userData.floorId = p.floorId;
+        root.position.set(p.x, 0, p.z);
+        root.rotation.y = p.yaw;
+        actor.bubble.rotation.y = angle - p.yaw;
+      }
+      if (npc?.kind === 'reception') actor.folder.scale.setScalar(p?.active ? 1 : 0);
+      actor.marker.scale.setScalar(p?.marker && !p.chat ? 1 : 0);
+      actor.bubble.scale.setScalar(p?.chat ? 1 : 0);
+      const standing = p ? !p.sitting : a.route;
+      let cue = activity(a, lead)[1];
+      if (p?.walking) cue = 'walk';
+      else if (p?.chat && a.state !== 'Attending meeting') cue = 'talk';
+      else if (npc?.kind === 'reception' && p?.sitting) cue = 'check';
+      else if (p?.active && p.sitting) cue = 'type';
       const first = actor.revision === undefined;
       const submitted = a.state === 'Awaiting approval' && actor.state !== a.state;
       actor.state = a.state;
@@ -118,6 +170,7 @@ export function characters(k) {
       actor.cue = cue;
       const ease = (from, to) => from + (to - from) * blend;
       const phase = time * (1.65 + (i % 5) * 0.13) + i * 2.4;
+      if (npc?.kind === 'cleaner') actor.mop.position.z = 0.46 + (reduced ? 0 : Math.sin(phase * 2) * 0.23);
       const breath = reduced ? 0 : Math.sin(phase);
       const blink = (time + i * 1.53) % (3.4 + (i % 5) * 0.26);
       const closed = !reduced && blink < 0.18 ? Math.sin((pi * blink) / 0.18) : 0;
@@ -129,11 +182,18 @@ export function characters(k) {
       const scanning = cue === 'scan';
       const focused = typing || checking || scanning || cue === 'read';
       // Listeners turn towards the speaker in their own seat coordinates.
-      const look = listen ? Math.atan2((lead.x - a.x) * Math.cos(a.yaw), Math.abs(lead.z - a.z)) : 0;
+      const presenter = scene?.people[lead?.id] ?? lead;
+      const listener = p ?? a;
+      const look = listen
+        ? Math.atan2((presenter.x - listener.x) * Math.cos(listener.yaw), Math.abs(presenter.z - listener.z))
+        : 0;
       const gaze = reduced ? 0 : Math.tanh(2 * Math.sin(phase * 0.44));
       const lift = response('submit') + response('assign');
       mouth.scale.y = talk && !reduced ? 0.018 + 0.025 * Math.max(0, Math.sin(6 * phase)) : 0.018;
-      torso.rotation.x = ease(torso.rotation.x, (focused ? 0.115 : 0.012) + 0.013 * breath - 0.14 * lift);
+      torso.rotation.x = ease(
+        torso.rotation.x,
+        (focused ? 0.115 : 0.012) + 0.013 * breath - 0.14 * lift - (p?.relax ? 0.21 : 0)
+      );
       head.rotation.y = ease(
         head.rotation.y,
         listen ? 0.48 * look : gaze * (scanning ? 0.42 : talk ? 0.38 : 0.08) + 0.42 * response('assign')
@@ -151,7 +211,14 @@ export function characters(k) {
       let stride = 0,
         step = 0,
         bend = 0;
-      if (a.route) {
+      if (p) {
+        stride = !reduced && p.walking ? 1 : 0;
+        const cycle = ((p.distance ?? p.x) * pi) / 0.74;
+        step = stride * Math.sin(cycle);
+        bend = stride * Math.cos(cycle);
+        body.position.y = ease(body.position.y, standing ? 0.963 + 0.038 * Math.abs(step) : 0.62);
+        body.rotation.y = 0.08 * step;
+      } else if (a.route) {
         const p = a.revision ? a : position(a, t);
         root.position.x = p.x;
         root.rotation.y = p.yaw;
@@ -167,14 +234,16 @@ export function characters(k) {
       // Pause between bursts of input. Reviewers point briefly rather than
       // raising a hand continuously during an entire review.
       const burst = reduced ? 0 : Math.max(0, Math.min(1, 0.7 + Math.sin(phase * 0.71)));
-      const tap = typing ? 0.104 * burst * Math.sin(11 * time + i) : 0;
+      const tap = typing ? 0.104 * burst * Math.sin((p?.active ? 17 : 11) * time + i) : 0;
       const gesture =
+        (npc?.kind === 'cleaner' ? 0.38 : 0) +
         (talk ? 0.78 : checking ? 0.44 : 0) * (0.45 + 0.55 * breath) +
         0.77 * response('submit') +
         0.55 * response('resolve');
       for (const { s, shoulder, elbow, thigh, shin } of limbs) {
         const reach = s === 1 ? gesture : 0;
-        if (a.route) {
+        if (standing) {
+          elbow.rotation.y = 0;
           thigh.rotation.x = 0.54 * step * s;
           shin.rotation.x = Math.max(0, -s * bend * 0.51);
           shoulder.rotation.x = -0.43 * step * s - 0.1 - 0.28 * reach;

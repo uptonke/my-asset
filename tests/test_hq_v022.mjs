@@ -4,7 +4,7 @@ import { floors, floorOf, liftLanding, rooms, staff } from '../assets/hq/office.
 
 test('each floor is tiled exactly once and has its own camera and roster', () => {
   assert.deepEqual(floors.flatMap((f) => f.rooms).sort(), rooms.map((r) => r.id).sort());
-  assert.deepEqual(floors.map((f) => staff.filter((a) => floorOf(a.room) === f).length), [8, 9]);
+  assert.deepEqual(floors.map((f) => staff.filter((a) => floorOf(a.room) === f).length), [7, 9]);
   assert.notEqual(floors[0].angle, floors[1].angle);
   assert.notEqual(floors[0].portraitAngle, floors[1].portraitAngle);
   for (const floor of floors) {

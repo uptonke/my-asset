@@ -184,11 +184,12 @@ async function walkThrough() {
   await page.click('#close');
   await page.click('.pin[data-id="meeting"]');
   assert.equal(await page.innerText('#heading'), '主管會議室');
+  assert.equal(await page.innerText('.meeting-name'), '目前沒有會議');
   assert.equal(await page.locator('#detail .row').count(), 3);
   await page.click('#close');
   await page.focus('#agents');
   await page.keyboard.press('Enter');
-  assert.equal(await page.locator('#detail .row').count(), 17);
+  assert.equal(await page.locator('#detail .row').count(), 16);
   await page.keyboard.press('Tab'); // close
   await page.keyboard.press('Tab'); // search
   assert.equal(await page.locator('input[type=search]:focus').count(), 1);
@@ -396,20 +397,20 @@ async function decisions(page, mode) {
   await page.click('#agents');
   await agent(11);
   assert.equal(await status(), '受阻');
-  assert.match(await page.innerText('.blocker'), /訪客/);
+  assert.match(await page.innerText('.blocker'), /權限/);
   await command('resolve');
   assert.equal(await cue(), '核對補件');
   assert.equal(await status(), '執行中');
   await command('assign');
   await command('cancel');
-  assert.match(await page.innerText('.task'), /訪客/);
+  assert.match(await page.innerText('.task'), /權限/);
   await command('assign');
   await page.check('.choices input[value="1"]');
   await page.mouse.move(5, 5);
   if (mode === 'mobile') await screenshot(page, 'assign');
   await command('commit');
-  assert.match(await page.innerText('.task'), /會議室/);
-  assert.equal(await cue(), '閱讀任務');
+  assert.match(await page.innerText('.task'), /臨時權限/);
+  assert.equal(await cue(), '閱讀任務 · 接到任務');
   assert.equal(await page.innerText('.percent'), '0%');
   assert.equal(
     await page.evaluate(
@@ -418,7 +419,7 @@ async function decisions(page, mode) {
     false
   );
   await page.click('#activity');
-  assert.match(await page.locator('.timeline .row').first().innerText(), /Liv Smith · 已指派/);
+  assert.match(await page.locator('.timeline .row').first().innerText(), /Elle Reed · 已指派/);
   await page.click('#close');
   console.log('Traditional Chinese approval queue, return, approval, blocker, assignment and timeline passed', mode);
 }
@@ -485,13 +486,13 @@ async function portraitControls() {
   await page.selectOption('.filters select', 'Blocked');
   assert.ok(await page.isVisible('#detail [data-id="11"]'));
   assert.equal(await page.locator('#detail .state:not([data-state="Blocked"])').count(), 0);
-  await page.fill('.filters input', '訪客');
+  await page.fill('.filters input', '權限');
   assert.equal(await page.locator('#detail .row').count(), 1);
 
   await page.click('#activity');
-  await page.fill('.filters input', 'Liv Smith');
+  await page.fill('.filters input', 'Elle Reed');
   await page.selectOption('.filters select', 'Blocked');
-  assert.match(await page.innerText('.timeline'), /Liv Smith · 受阻/);
+  assert.match(await page.innerText('.timeline'), /Elle Reed · 受阻/);
   await page.locator('.timeline [data-id="11"]').first().click();
   assert.match(await page.innerText('#floor'), /1F 接待與協作/);
   await page.click('#back');
@@ -618,6 +619,13 @@ async function storageFallback() {
   assert.equal(await page.innerText('#detail .state'), '已完成');
   await page.click('#settings');
   assert.match(await page.innerText('#retention'), /停用暫存/);
+  await page.click('#diagnostics summary');
+  await page.click('#jumpTime');
+  await page.waitForSelector('#stage.night');
+  assert.equal(await page.innerText('#time'), '18:00');
+  await page.click('#jumpTime');
+  await page.waitForSelector('#stage:not(.night)');
+  assert.equal(await page.innerText('#time'), '09:15');
   await page.close();
   console.log('Tab storage denial leaves an operational in-memory office');
 }
@@ -631,10 +639,11 @@ async function status() {
       });
     await page.goto(url);
     await page.waitForSelector('#directory');
-    assert.equal(await page.locator('#directory .row').count(), 17);
+    assert.equal(await page.locator('#directory .row').count(), 16);
     assert.equal(await page.locator('#directory section').count(), 10);
     assert.deepEqual(await page.locator('#directory h2').allTextContents(), ['1F 接待與協作', '2F 研究與治理']);
     await checkFloorAlerts(page);
+    assert.ok(!(await page.innerText('#directory')).includes('Liv Smith'));
     assert.equal(await page.getByLabel('繼續模擬').count(), 1);
     assert.equal(
       files.some((p) => /three\.|view\.mjs/.test(p)),
@@ -655,11 +664,11 @@ async function status() {
       await page.click('#agents');
       await page.click('#detail [data-id="11"]');
       await page.waitForFunction(() => document.querySelector('#detail .state').textContent === '待核准');
-      assert.match(await page.innerText('.task'), /會議室/);
+      assert.match(await page.innerText('.task'), /臨時權限/);
       await page.reload();
       await page.click('#pending');
       await page.click('#detail [data-id="11"]');
-      assert.match(await page.innerText('.task'), /會議室/);
+      assert.match(await page.innerText('.task'), /臨時權限/);
     }
     await page.close();
   }

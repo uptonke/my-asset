@@ -3,7 +3,7 @@ import { backdrop } from './backdrop.mjs';
 import { kit } from './kit.mjs';
 import { interior } from './interior.mjs';
 import { characters } from './people.mjs';
-import { floors, rooms } from './office.mjs';
+import { floors, rooms, staff } from './office.mjs';
 
 const presets = { Auto: [1, 1024], High: [1, 2048], Medium: [0.8, 1024], Low: [0.6, 0] };
 const clamp = T.MathUtils.clamp;
@@ -25,6 +25,9 @@ export function createView(canvas, context, controls) {
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
   scene.add(light, new T.HemisphereLight(0xfffaff, 0xe0deff, 1.52));
+  const roomLight = new T.PointLight(0xffe1ab, 0, 7);
+  roomLight.position.set(-6.5, 3.6, -4.7);
+  scene.add(roomLight);
   const fill = new T.DirectionalLight(0xdbeaff, 0.78);
   fill.position.set(6, 4, 7);
   scene.add(fill);
@@ -92,8 +95,9 @@ export function createView(canvas, context, controls) {
     centerZ = 0;
   let quality,
     resolution = 1;
-  const byId = people.actors.map((_, id) => ({ id }));
-  let floor, hits = [];
+  const byId = people.actors.slice(0, staff.length).map((_, id) => ({ id }));
+  let floor,
+    hits = [];
   function homeAngle(level = floors[0]) {
     return portrait ? level.portraitAngle : level.angle;
   }
@@ -104,7 +108,7 @@ export function createView(canvas, context, controls) {
     background.invalidate();
     renderer.shadowMap.needsUpdate = true;
     angle = defaultAngle = homeAngle(floor);
-    hits = byId.filter(({ id }) => people.actors[id].root.userData.floorId === floor.id);
+
     move('reset');
   }
   function resize() {
@@ -222,16 +226,25 @@ export function createView(canvas, context, controls) {
     const cameraChanged = dirty || angle !== target;
     if (cameraChanged) updateCamera(dt, reduced);
     dirty = false;
-    people.animate(t, frame, reduced, paused || reduced ? 0 : dt);
-    for (const hit of hits) {
-      const { id } = hit;
-      const { route } = frame.agents[id];
-      if (!cameraChanged && !route) continue;
-      const { x, z } = people.actors[id].root.position;
-      Object.assign(hit, project(x, route ? 1.35 : 1.08, z));
+    if (scene.userData.night !== frame.scene.night || scene.userData.lit !== frame.scene.lit) {
+      scene.userData.night = frame.scene.night;
+      scene.userData.lit = frame.scene.lit;
+      light.intensity = frame.scene.night ? 0.72 : 2.4;
+      fill.color.setHex(frame.scene.night ? 0x759fea : 0xdbeaff);
+      background.invalidate();
+    }
+    roomLight.intensity = floor.id === 1 && frame.scene.lit ? 12 : 0;
+    people.animate(t, frame, reduced, paused || reduced ? 0 : dt, frame.scene, angle);
+    hits = [];
+    for (const hit of byId) {
+      const p = frame.scene.people[hit.id];
+      hit.visible = p.floorId === floor.id;
+      if (!hit.visible) continue;
+      Object.assign(hit, project(p.x, p.sitting ? 1.08 : 1.35, p.z));
+      hits.push(hit);
     }
     hits.sort((a, b) => b.y - a.y);
-    picked.visible = selection?.kind === 'agent';
+    picked.visible = selection?.kind === 'agent' && byId[selection.id].visible;
     if (picked.visible) picked.position.copy(people.actors[selection.id].root.position).y = 0.14;
     outline.visible = selection?.kind === 'room';
     if (outline.visible) {

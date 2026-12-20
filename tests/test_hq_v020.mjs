@@ -6,7 +6,7 @@ import { staff, rooms, snapshot } from '../assets/hq/office.mjs';
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const workflows = () => import('../assets/hq/workflow.mjs');
 const kai = staff.find((a) => a.name === 'Kai Wong').id;
-const liv = staff.find((a) => a.name === 'Liv Smith').id;
+const elle = staff.find((a) => a.name === 'Elle Reed').id;
 
 test('HQ and Terminal have relative links in both headers with no session or query forwarding', () => {
   for (const [page, destination] of [
@@ -31,17 +31,17 @@ test('each job offers three distinct role-specific assignments and a review crit
       titles.add(job.title);
     }
   }
-  assert.equal(titles.size, 51);
+  assert.equal(titles.size, 48);
   assert.match(staff[kai].task, /測試/);
-  assert.match(staff[liv].task, /訪客/);
+  assert.match(staff[elle].task, /權限/);
 });
 
 test('pending decisions and blocked work cannot time out into completion', () => {
   for (const t of [0, 15, 3600, 86400]) {
     const { agents } = snapshot(t);
     assert.equal(agents[kai].state, 'Awaiting approval');
-    assert.equal(agents[liv].state, 'Blocked');
-    assert.match(agents[liv].recent[0].note, /訪客/);
+    assert.equal(agents[elle].state, 'Blocked');
+    assert.match(agents[elle].recent[0].note, /權限/);
     assert.ok(agents[kai].progress < 100);
   }
 });
@@ -92,8 +92,8 @@ test('blocked work can resume, invalid commands, stale actors and catalog indice
   const sim = simulation();
   const initial = sim.read(0);
   for (const [id, cmd, arg] of [
-    [liv, 'approve'],
-    [liv, 'return', 0],
+    [elle, 'approve'],
+    [elle, 'return', 0],
     [kai, 'resolve'],
     [kai, 'return', -1],
     [kai, 'return'],
@@ -105,9 +105,9 @@ test('blocked work can resume, invalid commands, stale actors and catalog indice
     assert.equal(sim.act(0, initial.agents[id], cmd, arg), false);
   }
   assert.deepEqual(sim.read(0), initial);
-  assert.ok(sim.act(0, initial.agents[liv], 'resolve'));
-  assert.equal(sim.read(0).agents[liv].state, 'Working');
-  assert.equal(sim.read(30).agents[liv].state, 'Awaiting approval');
+  assert.ok(sim.act(0, initial.agents[elle], 'resolve'));
+  assert.equal(sim.read(0).agents[elle].state, 'Working');
+  assert.equal(sim.read(30).agents[elle].state, 'Awaiting approval');
 });
 
 test('tab resume keeps fixture IDs only and rejects corrupt, unbounded or impossible data', async () => {

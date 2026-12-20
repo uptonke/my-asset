@@ -95,13 +95,18 @@ export function kit(scene) {
   function part(type, parent, tint, x, y, z, w, h, d, surface = 'solid') {
     let root = parent;
     // Separate the static and animated batches so switching floors needs no rebuild.
-    let floorId;
+    let floorId, owner;
     while (root.parent) {
-      if (root.parent === live || root.parent === fixed) floorId = root.userData.floorId;
+      if (root.parent === live || root.parent === fixed) {
+        owner = root;
+        floorId = root.userData.floorId;
+      }
       root = root.parent;
     }
     if (floorId == null) {
-      throw new Error(`Missing floorId for ${type} under ${parent.name || parent.type + '#' + parent.id} at (${x}, ${y}, ${z})`);
+      throw new Error(
+        `Missing floorId for ${type} under ${parent.name || parent.type + '#' + parent.id} at (${x}, ${y}, ${z})`
+      );
     }
     const node = group(parent, x, y, z);
     node.scale.set(w, h, d);
@@ -109,6 +114,7 @@ export function kit(scene) {
     const key = [root.id, mat.id, type, floorId].join('-');
     if (!batch.has(key)) batch.set(key, { nodes: [], colors: [], root, mat, type, floorId });
     const list = batch.get(key);
+    if (root === live) node.userData.owner = owner;
     list.nodes.push(node);
     list.colors.push(tint);
     return node;
@@ -159,12 +165,36 @@ export function kit(scene) {
       mesh.geometry = (small && distant[type]) || shapes[type];
     }
   }
+  let activeFloor;
   function showFloor(id) {
+    activeFloor = id;
     for (const item of floorMeshes) item.mesh.visible = item.floorId === id;
   }
   function update() {
     live.updateMatrixWorld(true);
-    for (const item of moving) if (item.mesh.visible) upload(item);
+    // A travelling actor keeps its original buffers. Compact each live batch
+    // by current floor so riders and off-floor actors submit no triangles.
+    for (const { mesh, nodes, colors } of moving) {
+      let count = 0,
+        changed = false;
+      mesh.userData.sources ??= [];
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        const owner = n.userData.owner;
+        if (owner.userData.floorId !== activeFloor || !owner.visible) continue;
+        mesh.setMatrixAt(count, n.matrixWorld);
+        if (mesh.userData.sources[count] !== i) {
+          mesh.userData.sources[count] = i;
+          mesh.setColorAt(count, color.setHex(colors[i]));
+          changed = true;
+        }
+        count++;
+      }
+      mesh.count = count;
+      mesh.visible = count > 0;
+      if (count) mesh.instanceMatrix.needsUpdate = true;
+      if (changed) mesh.instanceColor.needsUpdate = true;
+    }
   }
   function dispose() {
     scene.traverse((m) => {

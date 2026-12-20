@@ -144,8 +144,7 @@ export function inspector(invalidate, read, decide) {
   const options = node('div', 'floor-options');
   options.setAttribute('role', 'group');
   options.setAttribute('aria-label', '選擇樓層');
-  for (const floor of floors)
-    options.append(action('', 'floor', floor.id, floor.name, node('span', 'floor-alerts')));
+  for (const floor of floors) options.append(action('', 'floor', floor.id, floor.name, node('span', 'floor-alerts')));
   function updateAlerts(queues) {
     function render(button, floor) {
       const { pending, blocked } = queues.get(floor);
@@ -278,7 +277,10 @@ export function inspector(invalidate, read, decide) {
     if (!b) return;
     const { kind, id } = b.dataset;
     if (kind === 'floor') {
-      switchFloor(floors.find((floor) => floor.id === Number(id)), true);
+      switchFloor(
+        floors.find((floor) => floor.id === Number(id)),
+        true
+      );
       show(null);
       el('floor').focus();
     } else if (kind === 'agent') show({ kind, id: Number(id) });
@@ -317,7 +319,11 @@ export function inspector(invalidate, read, decide) {
   }
   function show(next, back = false) {
     if (!selected && next) restore = menu.hidden ? document.activeElement : el('floor');
-    if (next?.kind === 'agent') switchFloor(floorOf(staff[next.id].room));
+    if (next?.kind === 'agent') {
+      const physical = read().scene.people[next.id].floorId;
+      const home = floorOf(staff[next.id].room);
+      switchFloor(el('directory').hidden ? (floors.find((f) => f.id === physical) ?? home) : home);
+    }
     if (next?.kind === 'room') switchFloor(floorOf(next.id));
     toggleMenu(false);
     prior = !back && next?.kind === 'agent' && selected?.kind !== 'agent' ? selected : null;
@@ -358,6 +364,7 @@ export function inspector(invalidate, read, decide) {
       detail.append(filters(next), node('h3', 'summary'), node('div', kind === 'agents' ? 'members' : 'timeline'));
     if (kind === 'room') {
       const agents = frame.agents.filter((a) => a.room === room.id);
+      if (room.id === 'meeting') detail.append(node('p', 'meeting-name'));
       detail.append(node('h3', 'summary'), roster(agents));
     }
     if (kind === 'agent') {
@@ -368,7 +375,7 @@ export function inspector(invalidate, read, decide) {
         progress = node('progress');
       progress.max = 100;
       progress.setAttribute('aria-label', '模擬任務進度');
-      identity.append(avatar(a), info(a.name, a.role + ' · ' + home.name + ' · ' + currentFloor.name));
+      identity.append(avatar(a), info(a.name, a.role + ' · ' + home.name + ' · ' + floorOf(a.room).name));
       line.append(state(a), node('span', 'task-action'), node('b', 'percent'));
       const feedback = node('p', 'feedback');
       feedback.setAttribute('role', 'status');
@@ -419,6 +426,11 @@ export function inspector(invalidate, read, decide) {
     }
     if (!selected) return;
     if (selected.kind === 'room') {
+      if (selected.id === 'meeting') {
+        const name = frame.scene.meeting || '目前沒有會議';
+        const status = detail.querySelector('.meeting-name');
+        if (status.textContent !== name) status.textContent = name;
+      }
       const members = frame.agents.filter((a) => a.room === selected.id);
       const count = (status) => members.filter((a) => a.state === status).length;
       const summary =
@@ -494,7 +506,10 @@ export function inspector(invalidate, read, decide) {
       }
       const cue = assignment.querySelector('.task-action');
       const [label] = activity(a, speaker(frame));
-      if (cue.textContent !== label) cue.textContent = label;
+      const p = frame.scene.people[a.id];
+      const location = p.floorId && p.floorId !== floorOf(a.room).id ? ' · ' + p.floorId + 'F' : '';
+      const text = label + (p.label ? ' · ' + p.label : '') + location;
+      if (cue.textContent !== text) cue.textContent = text;
       detail.querySelector('progress').value = a.progress;
       detail.querySelector('.percent').textContent = a.progress + '%';
     }
@@ -540,7 +555,7 @@ export function inspector(invalidate, read, decide) {
       return;
     }
     const frame = read();
-    if (!cameraChanged && used && lastFrame === frame) return;
+    if (!cameraChanged && used && lastFrame === frame && !frame.scene.people.some((p) => p.marker || p.ride)) return;
     lastFrame = frame;
     // Pins use the same dimensions as the CSS breakpoints, with space for their pointers.
     const half = width <= 420 ? 33 : width <= 680 ? 42 : width <= 1080 ? 43 : width >= 1750 ? 60 : 54;
@@ -575,7 +590,7 @@ export function inspector(invalidate, read, decide) {
                 continue;
               const coversFace = hits.some(
                 (h) =>
-                  currentFloor.rooms.includes(staff[h.id].room) &&
+                  h.visible &&
                   !staff[h.id].route &&
                   Math.abs(h.x - px) < half &&
                   Math.abs(h.y - scale * 0.39 - py + 15) < scale * 0.37 + 10
@@ -599,7 +614,10 @@ export function inspector(invalidate, read, decide) {
     let visible = 0;
     for (const b of signals) {
       const a = frame.agents[b.dataset.id];
-      if (!currentFloor.rooms.includes(a.room)) continue;
+      if (!hits[a.id].visible) {
+        if (!b.hidden) b.hidden = true;
+        continue;
+      }
       const symbol = { 'Awaiting approval': 'clock', Blocked: 'blocked', Completed: 'check' }[a.state];
       const h = hits[a.id];
       const x = h.x + scale * 0.48,

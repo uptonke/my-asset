@@ -1,3 +1,4 @@
+import { liftDoor } from './routes.mjs';
 import { group } from './kit.mjs';
 import { surfaces } from './surfaces.mjs';
 import { floors, staff } from './office.mjs';
@@ -23,6 +24,13 @@ function buildFloor(k, floor, art) {
   const { width, depth } = floor;
   const f = group(k.fixed);
   f.userData.floorId = floor.id;
+  const lift = group(f, liftDoor.x, 0, liftDoor.z, -right);
+  box(lift, ink, 0, 1.28, 0, 1.53, 2.56, 0.16);
+  for (const sign of [-1, 1]) {
+    box(lift, trim, sign * 0.327, 1.1, 0.09, 0.63, 2.2, 0.06);
+    box(lift, steel, sign * 0.327, 1.1, -0.09, 0.63, 2.2, 0.06);
+  }
+  for (let i = 0; i < floor.id; i++) box(lift, 0x5af6c7, i * 0.16, 2.37, 0, 0.1, 0.1, 0.19, 'lit');
   const side = group(f, -width / 2, 0, 0, right);
   plane(f, art.shadow, 0.24, -0.76, 0.24, width + 5.4, depth + 5.8, true);
   box(f, ink, 0, -0.43, 0, width + 0.25, 0.28, depth + 0.25);
@@ -128,11 +136,6 @@ function buildFloor(k, floor, art) {
     box(parent, white, x, y, z, w + 0.14, w * 1.25 + 0.14, 0.1);
     plane(parent, art.poster, x, y, z + 0.056, w, w * 1.25);
   }
-  function tv(x, z, w, map) {
-    box(f, dark, x, 1.88, z, w + 0.14, w * 0.55 + 0.14, 0.095);
-    plane(f, map, x, 1.88, z + 0.056, w, w * 0.55);
-    box(f, 0x56708b, x, 0.99, z + 0.06, w * 0.34, 0.072, 0.096);
-  }
   function chair(parent, x, z, yaw, c = ink) {
     const g = group(parent, x, 0, z, yaw);
     shadow(g, 0, 0.054, 0, 1.36, 1.42);
@@ -173,7 +176,13 @@ function buildFloor(k, floor, art) {
     const g = group(f, a.x, 0, a.z, a.yaw);
     const chief = a.room === 'chair';
     const triple = ['quant', 'cio', 'risk'].includes(a.room);
-    const w = chief ? 3.17 : triple ? 2.98 : 2.62;
+    const w = a.room === 'meeting' ? 1.28 : chief ? 3.17 : triple ? 2.98 : 2.62;
+    if (k.live && staff[a.id] === a) {
+      const lamp = group(k.live, a.x, 0, a.z, a.yaw);
+      lamp.userData.floorId = floor.id;
+      box(lamp, 0x7deaff, 0, 1.405, 1.26, 0.78, 0.42, 0.03, 'lit');
+      (k.screens ??= new Map()).set(a.id, lamp);
+    }
     chair(g, 0, 0, 0, chief ? 0x693c2d : ink);
     shadow(g, 0, 0.043, 1.03, w * 1.56, 2.18);
     for (const sign of [-1, 1]) {
@@ -240,7 +249,7 @@ function buildFloor(k, floor, art) {
 
   // Desks follow the seat coordinates used by animation and hit testing.
   for (const a of staff) {
-    if (floor.rooms.includes(a.room) && !['reception', 'ops', 'meeting'].includes(a.room)) station(a);
+    if (floor.rooms.includes(a.room) && !['reception', 'ops'].includes(a.room)) station(a);
   }
   if (floor.id === 1) collaboration();
   else research();
@@ -258,13 +267,21 @@ function buildFloor(k, floor, art) {
     windows(f, -2.08, -7, 4.16, 3);
     windows(f, 6.5, -7, 13, 8);
     glass(0, -4.5, 5, right, 2.54);
-    for (const sign of [-1, 1]) glass(sign * 7.4, -2, 11.2);
+    glass(-6.1, -2, 8.8);
+    glass(7.4, -2, 11.2);
     box(f, white, -11.75, 0.095, 7, 2.5, 0.19, 0.16);
     box(f, white, 3.25, 0.095, 7, 19.5, 0.19, 0.16);
 
     // Boardroom with a slatted presentation wall.
     for (let i = 0; i < 24; i++) box(f, walnut, -8.74 + i * 0.193, 1.62, -6.85, 0.12, 3.16, 0.12);
-    tv(-6.5, -6.71, 3.38, art.big);
+    box(f, dark, -6.5, 1.88, -6.71, 3.52, 2, 0.095);
+    if (k.live) {
+      const screen = group(k.live);
+      screen.userData.floorId = 1;
+      plane(screen, art.big, -6.5, 1.88, -6.65, 3.38, 1.86);
+      box(screen, 0xffe5ae, -6.5, 3, -6.65, 4.3, 0.08, 0.12, 'lit');
+      k.conferenceScreen = screen;
+    }
     shadow(f, -6.5, 0.034, -4.86, 9, 3.57);
     for (const x of [-9.1, -3.9]) box(f, ink, x, 0.43, -4.86, 0.28, 0.84, 1.16);
     pad(f, oak, -6.5, 0.86, -4.86, 7.05, 0.15, 1.36);
@@ -275,7 +292,7 @@ function buildFloor(k, floor, art) {
       papers(f, x, -5.14, 0.94);
       mug(f, x + 0.29, -4.6, 0.94);
     }
-    for (const x of [-11.17, -1.85]) tree(f, x, -6.17, 0.92);
+    tree(f, -1.85, -6.17, 0.92);
 
     // Engineering library and server racks.
     bookcase(f, 0.52, -5.23, 2.64, 2.16, right);
