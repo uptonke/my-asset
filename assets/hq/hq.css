@@ -366,13 +366,18 @@ button.float {
 button.float:hover {
   background: #f6f9ff;
 }
-#floor {
+.floor-tools {
+  position: absolute;
+  display: flex;
+  gap: 8px;
+  z-index: 2;
   top: var(--pad);
   left: var(--pad);
 }
+.floor-tools button {
+  position: static;
+}
 #viewMode {
-  left: calc(var(--pad) + 126px);
-  top: var(--pad);
   color: var(--blue);
 }
 #floor .icon:first-child {
@@ -414,6 +419,21 @@ button.float:hover {
   white-space: normal;
   text-align: left;
   min-height: 40px;
+}
+#rooms .floor-options {
+  display: flex;
+  gap: 3px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--edge);
+  margin-bottom: 4px;
+}
+#rooms .floor-options button {
+  justify-content: center;
+  padding: 0 3px;
+}
+#rooms .floor-options [aria-pressed='true'] {
+  background: #e8f0ff;
+  color: var(--blue);
 }
 #rooms button .icon {
   color: var(--room);
@@ -1125,8 +1145,13 @@ time {
     font-size: 12px;
     gap: 4px;
   }
-  #viewMode {
-    left: calc(var(--pad) + 99px);
+  #floor > .icon,
+  #tags:after {
+    display: none;
+  }
+  #tags[aria-pressed='true'] {
+    background: #e8f0ff;
+    color: var(--blue);
   }
   .terminal {
     gap: 2px;

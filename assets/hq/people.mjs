@@ -1,6 +1,6 @@
 import { activity, speaker } from './activity.mjs';
 import { group } from './kit.mjs';
-import { staff, position } from './office.mjs';
+import { staff, position, floorOf } from './office.mjs';
 
 const navy = 0x253144,
   black = 0x1d2032,
@@ -12,6 +12,7 @@ export function characters(k) {
   const actors = staff.map((a) => {
     const { skin, hair, style, jacket, route } = a;
     const root = group(live, a.x, 0, a.z, a.yaw);
+    root.userData.floorId = floorOf(a.room).id;
     const body = group(root, 0, route ? 0.95 : 0.62, 0);
     const torso = group(body);
     const head = group(torso, 0, 0.98, 0.045);

@@ -95,10 +95,15 @@ export function kit(scene) {
     const node = group(parent, x, y, z);
     node.scale.set(w, h, d);
     let root = parent;
-    while (root.parent) root = root.parent;
+    // Separate the instanced actor batches so switching floors needs no rebuild.
+    let floorId;
+    while (root.parent) {
+      if (root.parent === live) floorId = root.userData.floorId;
+      root = root.parent;
+    }
     const mat = material(surface);
-    const key = [root.id, mat.id, type].join('-');
-    if (!batch.has(key)) batch.set(key, { nodes: [], colors: [], root, mat, type });
+    const key = [root.id, mat.id, type, floorId].join('-');
+    if (!batch.has(key)) batch.set(key, { nodes: [], colors: [], root, mat, type, floorId });
     const list = batch.get(key);
     list.nodes.push(node);
     list.colors.push(tint);
@@ -149,9 +154,12 @@ export function kit(scene) {
       mesh.geometry = (small && distant[type]) || shapes[type];
     }
   }
+  function showFloor(id) {
+    for (const item of moving) item.mesh.visible = item.floorId === id;
+  }
   function update() {
     live.updateMatrixWorld(true);
-    moving.forEach(upload);
+    for (const item of moving) if (item.mesh.visible) upload(item);
   }
   function dispose() {
     scene.traverse((m) => {
@@ -171,6 +179,7 @@ export function kit(scene) {
     part,
     bake,
     actorDetail,
+    showFloor,
     update,
     dispose,
     ...Object.fromEntries(

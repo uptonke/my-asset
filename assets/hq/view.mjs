@@ -94,8 +94,15 @@ export function createView(canvas, context, controls) {
     centerZ = 0;
   let quality,
     resolution = 1;
-  const hits = people.actors.map((_, id) => ({ id })),
-    byId = [...hits];
+  const byId = people.actors.map((_, id) => ({ id }));
+  let floor, hits = [];
+  function showFloor(next) {
+    if (floor === next) return;
+    floor = next;
+    model.showFloor(floor.id);
+    hits = byId.filter(({ id }) => people.actors[id].root.userData.floorId === floor.id);
+    move('reset');
+  }
   function resize() {
     dirty = true;
     background.invalidate();
@@ -133,12 +140,15 @@ export function createView(canvas, context, controls) {
     return { x: centerX + dx * cos(angle) + dz * sin(angle), z: centerZ - dx * sin(angle) + dz * cos(angle) };
   }
   function pick(x, y) {
+    if (!floor) return null;
     for (const hit of hits) {
       if (Math.hypot((hit.x - x) / Math.max(13, 0.54 * scale), (hit.y - y) / Math.max(17, scale * 0.91)) < 1)
         return { kind: 'agent', id: hit.id };
     }
     const p = onFloor(x, y);
-    const room = rooms.find((r) => p.x >= r.x0 && p.x <= r.x1 && p.z >= r.z0 && p.z <= r.z1);
+    const room = rooms.find(
+      (r) => floor.rooms.includes(r.id) && p.x >= r.x0 && p.x <= r.x1 && p.z >= r.z0 && p.z <= r.z1
+    );
     return room ? { kind: 'room', id: room.id } : null;
   }
   function pan(dx, dy) {
@@ -201,17 +211,19 @@ export function createView(canvas, context, controls) {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
   }
-  function draw(t, frame, selection, dt, reduced, paused) {
+  function draw(t, frame, selection, dt, reduced, paused, currentFloor) {
+    showFloor(currentFloor);
     const cameraChanged = dirty || angle !== target;
     if (cameraChanged) updateCamera(dt, reduced);
     dirty = false;
     people.animate(t, frame, reduced, paused || reduced ? 0 : dt);
-    people.actors.forEach(({ root }, id) => {
+    for (const hit of hits) {
+      const { id } = hit;
       const { route } = frame.agents[id];
-      if (!cameraChanged && !route) return;
-      const { x, z } = root.position;
-      Object.assign(byId[id], project(x, route ? 1.35 : 1.08, z));
-    });
+      if (!cameraChanged && !route) continue;
+      const { x, z } = people.actors[id].root.position;
+      Object.assign(hit, project(x, route ? 1.35 : 1.08, z));
+    }
     hits.sort((a, b) => b.y - a.y);
     picked.visible = selection?.kind === 'agent';
     if (picked.visible) picked.position.copy(people.actors[selection.id].root.position).y = 0.14;

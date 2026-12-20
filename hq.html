@@ -49,10 +49,12 @@
       <div id="tooltip" hidden></div>
       <div id="notice" role="status">正在準備辦公室…</div>
       <section id="directory" hidden aria-label="辦公室概況"></section>
-      <button class="float" id="floor" data-icon="layers" aria-expanded="false">
-        第 1 層 <span data-icon="down"></span>
-      </button>
-      <button class="float" id="viewMode" hidden>切換至 3D</button>
+      <div class="floor-tools">
+        <button class="float" id="floor" data-icon="layers" aria-controls="rooms" aria-expanded="false">
+          <span id="floorName"></span><span data-icon="down"></span>
+        </button>
+        <button class="float" id="viewMode" hidden>切換至 3D</button>
+      </div>
       <div id="rooms" class="float" hidden></div>
       <button class="float" id="tags" data-icon="tag" aria-pressed="true">部門標籤</button>
       <div class="float cluster" id="simulation">

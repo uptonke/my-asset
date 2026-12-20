@@ -1,5 +1,11 @@
 // Floor coordinates are metres. The clock is local simulated time, never wall time.
 const frozen = (rows) => Object.freeze(rows.map((row) => Object.freeze(row)));
+export const floors = frozen([
+  { id: 1, name: '1F 接待與協作', rooms: Object.freeze(['reception', 'meeting', 'ops', 'eng']) },
+  { id: 2, name: '2F 研究與治理', rooms: Object.freeze(['cio', 'quant', 'macro', 'risk', 'audit', 'chair']) },
+]);
+export const floorOf = (roomId) => floors.find((floor) => floor.rooms.includes(roomId));
+
 export const rooms = frozen(
   [
     // id, map label, full name, colour, pictogram, bounds
