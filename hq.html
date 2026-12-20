@@ -27,7 +27,7 @@
       <nav aria-label="總部導覽">
         <button disabled id="office" data-icon="cube" aria-pressed="true">辦公室</button>
         <button disabled id="agents" data-icon="people">成員 <span id="count"></span></button>
-        <button disabled id="pending" data-icon="checklist">待核准 <span id="pendingCount"></span></button>
+        <button disabled id="pending" data-icon="checklist">待核准 <span id="pendingCount"></span><span id="blockedCount" hidden></span></button>
         <button disabled id="activity" data-icon="activity">動態</button>
       </nav>
       <div class="options">
@@ -51,7 +51,7 @@
       <section id="directory" hidden aria-label="辦公室概況"></section>
       <div class="floor-tools">
         <button class="float" id="floor" data-icon="layers" aria-controls="rooms" aria-expanded="false">
-          <span id="floorName"></span><span data-icon="down"></span>
+          <span class="floor-title"><span id="floorName"></span><span class="floor-alerts"></span></span><span data-icon="down"></span>
         </button>
         <button class="float" id="viewMode" hidden>切換至 3D</button>
       </div>
@@ -114,6 +114,7 @@
           <label>顯示部門標籤<input type="checkbox" id="showLabels" checked /></label>
           <details id="diagnostics">
             <summary>效能診斷</summary>
+            <button id="jumpTime">模擬時間跳轉（日間／夜間）</button>
             <dl id="stats"></dl>
           </details>
           <p id="instructions">雙指或＋／− 縮放，Q／E 旋轉，R 重設。選取畫布後可用方向鍵平移、空白鍵暫停或繼續。</p>

@@ -17,9 +17,9 @@ test('HQ is opt-in, with no eager dashboard asset or outbound connection permiss
 test('two floors contain ten distinct areas with synthetic occupants', async () => {
   const { rooms, staff, snapshot } = await office();
   assert.equal(new Set(rooms.map((r) => r.id)).size, 10);
-  assert.equal(new Set(staff.map((a) => a.id)).size, 17);
+  assert.equal(new Set(staff.map((a) => a.id)).size, 16);
   for (const r of rooms) {
-    assert.ok(staff.some((person) => person.room === r.id));
+    assert.equal(staff.some((person) => person.room === r.id), r.id !== 'reception');
     for (const a of snapshot(0).agents.filter((a) => a.room === r.id)) {
       assert.ok(a.x > r.x0 && a.x < r.x1 && a.z > r.z0 && a.z < r.z1, a.name);
     }

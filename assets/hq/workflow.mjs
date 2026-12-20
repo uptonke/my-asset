@@ -26,6 +26,9 @@ function validCommand(person, cmd) {
   return ['approve', 'assign', 'submit'].includes(cmd.kind);
 }
 
+// Allow time for an inter-floor conversation before automatic review.
+export const assignmentDuration = (id, serial) => 38 + ((id * 17 + serial * 13) % 6);
+
 function project(person, record, t) {
   if (!record) return sample(person, t);
   const { history, stopped } = record;
@@ -49,7 +52,7 @@ function project(person, record, t) {
       progress = 98;
     } else {
       const newTask = kind === 'assign';
-      const duration = newTask ? 16 : 8;
+      const duration = newTask ? (cmd.legacy ? 16 : assignmentDuration(person.id, serial)) : 8;
       const start = newTask ? 0 : 60;
       add(
         'Working',
@@ -77,6 +80,8 @@ function project(person, record, t) {
     progress,
     task: recent[0].task,
     job: last.job,
+    assigned: record.assigned,
+    assignmentId: record.assignmentId,
     revision: last.serial,
     recent: Object.freeze(recent.slice(0, 4)),
   });
@@ -87,11 +92,16 @@ function project(person, record, t) {
 function restore(text) {
   if (!text || text.length > 32768) return;
   try {
-    const { seconds, records } = JSON.parse(text);
-    if (!validTime(seconds) || !Array.isArray(records) || records.length > staff.length) return;
+    const { seconds, records, roster } = JSON.parse(text);
+    if (roster !== undefined && roster !== 2) return;
+    if (!validTime(seconds) || !Array.isArray(records) || records.length > (roster ? staff.length : 17)) return;
     const byId = new Map();
     let serial = 0;
-    for (const { id, stopped, history } of records) {
+    for (const { id: old, stopped, history, assigned, assignmentId } of records) {
+      // Liv left the employee roster. Elle and Sofia now occupy the open slots.
+      if (!roster && old === 11) continue;
+      const id = !roster && old === 14 ? 11 : !roster && old === 16 ? 14 : old;
+      if (assigned !== undefined && (!validTime(assigned) || assigned > seconds)) return;
       if (
         !inRange(staff, id) ||
         byId.has(id) ||
@@ -106,11 +116,26 @@ function restore(text) {
       for (const cmd of history) {
         if (!validCommand(staff[id], cmd) || cmd.at < prev.at || cmd.at > seconds || cmd.serial <= prev.serial) return;
         const { kind, job, at, serial: n } = cmd;
-        clean.push({ kind, job, at, serial: n, reason: kind === 'return' ? cmd.reason : undefined });
+        clean.push({
+          kind,
+          job,
+          at,
+          serial: n,
+          legacy: (kind === 'assign' && (!roster || cmd.legacy === true)) || undefined,
+          reason: kind === 'return' ? cmd.reason : undefined,
+        });
         serial = Math.max(serial, n);
         prev = cmd;
       }
-      byId.set(id, { id, stopped, history: clean });
+      byId.set(id, {
+        id,
+        stopped,
+        history: clean,
+        assignmentId:
+          clean.findLast((c) => c.kind === 'assign')?.serial ??
+          (Number.isSafeInteger(assignmentId) ? assignmentId : undefined),
+        assigned: clean.findLast((c) => c.kind === 'assign')?.at ?? assigned,
+      });
     }
     return { seconds, byId, serial };
   } catch {
@@ -144,13 +169,19 @@ export function simulation(saved) {
       if (!validCommand(person, cmd)) return false;
       const last = byId.get(id);
       const history = [...(last?.history ?? []), cmd].slice(-4);
-      byId.set(id, { id, stopped: last?.stopped ?? t, history });
+      byId.set(id, {
+        id,
+        stopped: last?.stopped ?? t,
+        history,
+        assignmentId: kind === 'assign' ? cmd.serial : last?.assignmentId,
+        assigned: kind === 'assign' ? t : last?.assigned,
+      });
       serial++;
       latest = t;
       return true;
     },
     save(seconds) {
-      return JSON.stringify({ seconds, records: [...byId.values()] });
+      return JSON.stringify({ roster: 2, seconds, records: [...byId.values()] });
     },
   };
 }

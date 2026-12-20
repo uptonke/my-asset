@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { floors, floorOf, rooms, staff } from '../assets/hq/office.mjs';
+import { floors, floorOf, liftLanding, rooms, staff } from '../assets/hq/office.mjs';
 
 test('each floor is tiled exactly once and has its own camera and roster', () => {
   assert.deepEqual(floors.flatMap((f) => f.rooms).sort(), rooms.map((r) => r.id).sort());
-  assert.deepEqual(floors.map((f) => staff.filter((a) => floorOf(a.room) === f).length), [8, 9]);
+  assert.deepEqual(floors.map((f) => staff.filter((a) => floorOf(a.room) === f).length), [7, 9]);
   assert.notEqual(floors[0].angle, floors[1].angle);
   assert.notEqual(floors[0].portraitAngle, floors[1].portraitAngle);
   for (const floor of floors) {
@@ -22,7 +22,10 @@ test('each floor is tiled exactly once and has its own camera and roster', () =>
 });
 test('paired desks face each other and leave both walking lanes clear', () => {
   for (const room of ['cio', 'quant', 'risk', 'eng']) {
-    const [a, b] = staff.filter((p) => p.room === room);
+    // Roster order follows employee IDs, not left-to-right seat position.
+    const pair = staff.filter((p) => p.room === room).sort((a, b) => a.x - b.x);
+    assert.equal(pair.length, 2, room);
+    const [a, b] = pair;
     assert.equal(a.z, b.z);
     assert.equal(a.yaw, Math.PI / 2);
     assert.equal(b.yaw, -Math.PI / 2);
@@ -34,14 +37,25 @@ test('paired desks face each other and leave both walking lanes clear', () => {
 
 // Run the real furniture placement, replacing texture drawing and GPU batches
 // with unit boxes transformed by each part's complete parent chain.
-test('built furniture clears the swept volume of both walking routes', async () => {
+test('built furniture clears walking routes, patrols and both lift landings', async () => {
   const { Box3, Group, Object3D, Vector3 } = await import('../assets/hq/vendor/three.module.min.js');
   const { interior } = await import('../assets/hq/interior.mjs');
   const fixed = new Group();
   const bounds = new Box3(new Vector3(-0.5, -0.5, -0.5), new Vector3(0.5, 0.5, 0.5));
-  const lanes = staff
-    .filter((a) => a.route)
-    .map(({ z }) => new Box3(new Vector3(-11, 0.08, z - 0.48), new Vector3(11, 2.6, z + 0.48)));
+  const corridor = (x0, z0, x1 = x0, z1 = z0) =>
+    new Box3(new Vector3(x0 - 0.5, 0.08, z0 - 0.48), new Vector3(x1 + 0.5, 2.6, z1 + 0.48));
+  const landing = corridor(liftLanding.x, liftLanding.z);
+  const routes = new Map(floors.map((floor) => [floor.id, [landing]]));
+  for (const walker of staff.filter((a) => a.route))
+    routes.get(floorOf(walker.room).id).push(corridor(-10.5, walker.z, 10.5, walker.z));
+  // Synthetic patrol from the upper landing into the research aisle.
+  const patrol = corridor(liftLanding.x, liftLanding.z, liftLanding.x, 4.5);
+  routes.get(2).push(patrol);
+  function assertClear(id, boxes) {
+    for (const lane of routes.get(id))
+      for (const box of boxes)
+        if (lane.intersectsBox(box)) assert.fail(`${id}F obstruction: ${JSON.stringify(box)}`);
+  }
   const parts = [];
   function add(parent, color, x, y, z, w, h, d) {
     const obj = new Object3D();
@@ -72,10 +86,13 @@ test('built furniture clears the swept volume of both walking routes', async () 
     const furniture = parts.filter((part) => local.has(part));
     assert.ok(furniture.length > 100);
     assert.ok(furniture.some((part) => part.scale.x === floor.width + 0.46 && part.scale.z === floor.depth + 0.46));
-    if (floor !== floorOf('ops')) continue;
-    for (const part of furniture) {
-      const b = bounds.clone().applyMatrix4(part.matrixWorld);
-      for (const lane of lanes) assert.ok(!lane.intersectsBox(b), JSON.stringify(b));
+    const boxes = furniture.map((part) => bounds.clone().applyMatrix4(part.matrixWorld));
+    assertClear(floor.id, boxes);
+    assert.throws(() => assertClear(floor.id, [...boxes, landing]), /obstruction/);
+    if (floor.id === 2) {
+      const cabinet = corridor(liftLanding.x, 4);
+      assert.ok(!cabinet.intersectsBox(landing));
+      assert.throws(() => assertClear(floor.id, [...boxes, cabinet]), /2F obstruction/);
     }
   }
 });

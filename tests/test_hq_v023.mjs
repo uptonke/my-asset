@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { characters } from '../assets/hq/people.mjs';
 import { group } from '../assets/hq/kit.mjs';
-import { simulation } from '../assets/hq/workflow.mjs';
+import { assignmentDuration, simulation } from '../assets/hq/workflow.mjs';
 
 // Drive the real joints with transform nodes only. No GPU or texture fixtures.
 function stage() {
@@ -45,8 +45,7 @@ test('a coordinator plants both feet at the end of the aisle, even with a stale 
   scene.animate(11, sim.read(10.9), false, 1 / 30);
   const a = scene.actors[15];
   assert.equal(a.root.position.x, 10.5);
-  for (const leg of a.limbs)
-    assert.ok(Math.abs(leg.thigh.rotation.x) < 1e-6 && Math.abs(leg.shin.rotation.x) < 1e-6);
+  for (const leg of a.limbs) assert.ok(Math.abs(leg.thigh.rotation.x) < 1e-6 && Math.abs(leg.shin.rotation.x) < 1e-6);
 });
 test('reduced motion holds a neutral face and steady hands between task changes', () => {
   const sim = simulation(),
@@ -69,21 +68,26 @@ test('one presenter at a time, listeners turn to the speaker and a solo attendee
   const { activity, speaker } = await import('../assets/hq/activity.mjs');
   const sim = simulation(),
     scene = stage();
-  let frame = sim.read(0);
+  let frame = sim.read(110);
   const lead = speaker(frame);
-  scene.animate(0, frame, false, 0);
+  const { life } = await import('../assets/hq/life.mjs');
+  const world = life(90);
+  const room = world.advance(110, frame);
+  assert.ok(room.lit);
+  scene.animate(110, frame, false, 0, room);
   assert.equal(frame.agents.filter((a) => activity(a, lead)[1] === 'talk').length, 1);
   for (const a of frame.agents.filter((a) => a.room === 'meeting' && a !== lead)) {
     assert.equal(activity(a, lead)[1], 'listen');
     const actor = scene.actors[a.id];
-    assert.ok(actor.head.rotation.y * (lead.x - a.x) * Math.cos(a.yaw) > 0);
+    const listener = room.people[a.id];
+    assert.ok(actor.head.rotation.y * (room.people[lead.id].x - listener.x) * Math.cos(listener.yaw) > 0);
     assert.equal(actor.mouth.scale.y, 0.018);
   }
-  assert.ok(sim.act(0, lead, 'assign', 1));
-  frame = sim.read(0);
+  assert.ok(sim.act(110, lead, 'assign', 1));
+  frame = sim.read(110);
   assert.notEqual(speaker(frame).id, lead.id);
-  assert.ok(sim.act(0, speaker(frame), 'assign', 1));
-  frame = sim.read(0);
+  assert.ok(sim.act(110, speaker(frame), 'assign', 1));
+  frame = sim.read(110);
   assert.equal(speaker(frame), undefined);
   assert.equal(
     activity(
@@ -124,10 +128,11 @@ test('automatic submission gestures once and then waits for the owner', () => {
   const sim = simulation(),
     scene = stage();
   assert.ok(sim.act(0, sim.read(0).agents[13], 'assign', 1));
-  scene.animate(21, sim.read(21), false, 0);
-  for (let i = 0; i <= 24; i++) scene.animate(22 + i / 30, sim.read(22 + i / 30), false, 1 / 30);
+  const due = assignmentDuration(13, 1) + 6;
+  scene.animate(due - 1, sim.read(due - 1), false, 0);
+  for (let i = 0; i <= 24; i++) scene.animate(due + i / 30, sim.read(due + i / 30), false, 1 / 30);
   assert.ok(scene.actors[13].limbs[1].elbow.rotation.x < -1.55);
-  for (let i = 25; i <= 90; i++) scene.animate(22 + i / 30, sim.read(22 + i / 30), false, 1 / 30);
+  for (let i = 25; i <= 90; i++) scene.animate(due + i / 30, sim.read(due + i / 30), false, 1 / 30);
   assert.ok(scene.actors[13].limbs[1].elbow.rotation.x > -1.1);
-  assert.equal(sim.read(25).agents[13].state, 'Awaiting approval');
+  assert.equal(sim.read(due + 3).agents[13].state, 'Awaiting approval');
 });

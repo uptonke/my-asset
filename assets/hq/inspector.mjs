@@ -1,6 +1,6 @@
 import { activity, speaker } from './activity.mjs';
 import { icon } from './icons.mjs';
-import { floors, floorOf, rooms, staff, clock, stateName } from './office.mjs';
+import { floors, floorOf, floorQueues, rooms, staff, clock, stateName } from './office.mjs';
 import { actions, reasons } from './workflow.mjs';
 
 export const el = (id) => document.getElementById(id);
@@ -140,11 +140,33 @@ export function inspector(invalidate, read, decide) {
     detail = el('detail'),
     menu = el('rooms');
   let currentFloor = floors[0];
-  let directoryMessage, lastFrame, used;
+  let lastFrame, used;
   const options = node('div', 'floor-options');
   options.setAttribute('role', 'group');
   options.setAttribute('aria-label', '選擇樓層');
-  for (const floor of floors) options.append(action('', 'floor', floor.id, floor.name));
+  for (const floor of floors) options.append(action('', 'floor', floor.id, floor.name, node('span', 'floor-alerts')));
+  function updateAlerts(queues) {
+    function render(button, floor) {
+      const { pending, blocked } = queues.get(floor);
+      const key = [floor.id, pending.length, blocked.length].join('/');
+      if (button.dataset.counts === key) return;
+      button.dataset.counts = key;
+      const badges = button.querySelector('.floor-alerts');
+      badges.replaceChildren();
+      const label = [floor.name];
+      for (const [title, count, cls] of [
+        ['待核准', pending.length, 'approval'],
+        ['受阻', blocked.length, 'blockage'],
+      ]) {
+        if (!count) continue;
+        badges.append(node('b', cls, title + ' ' + count));
+        label.push(floor.id + 'F ' + title + ' ' + count + ' 件');
+      }
+      button.setAttribute('aria-label', label.join('，'));
+    }
+    render(el('floor'), currentFloor);
+    floors.forEach((floor, i) => render(options.children[i], floor));
+  }
   menu.append(options);
   const pins = [];
   for (const roomId of floors.flatMap((floor) => floor.rooms)) {
@@ -173,6 +195,7 @@ export function inspector(invalidate, read, decide) {
     });
   function updateFloorMenu() {
     el('floorName').textContent = currentFloor.name;
+    updateAlerts(floorQueues(read().agents));
     for (const button of options.children)
       button.setAttribute('aria-pressed', Number(button.dataset.id) === currentFloor.id);
     for (const { r, entry, pin } of pins) {
@@ -181,13 +204,15 @@ export function inspector(invalidate, read, decide) {
     }
   }
   updateFloorMenu();
-  function switchFloor(floor) {
+  refresh(read());
+  function switchFloor(floor, locate = false) {
+    if (!el('directory').hidden && (locate || floor !== currentFloor))
+      el('directory-floor-' + floor.id)?.scrollIntoView({ block: 'start' });
     if (floor === currentFloor) return;
     currentFloor = floor;
     used = null;
     updateFloorMenu();
     for (const signal of signals) signal.hidden = true;
-    if (!el('directory').hidden) directory(directoryMessage);
   }
   function toggleMenu(open) {
     menu.hidden = !open;
@@ -252,7 +277,10 @@ export function inspector(invalidate, read, decide) {
     if (!b) return;
     const { kind, id } = b.dataset;
     if (kind === 'floor') {
-      switchFloor(floors.find((floor) => floor.id === Number(id)));
+      switchFloor(
+        floors.find((floor) => floor.id === Number(id)),
+        true
+      );
       show(null);
       el('floor').focus();
     } else if (kind === 'agent') show({ kind, id: Number(id) });
@@ -291,7 +319,11 @@ export function inspector(invalidate, read, decide) {
   }
   function show(next, back = false) {
     if (!selected && next) restore = menu.hidden ? document.activeElement : el('floor');
-    if (next?.kind === 'agent') switchFloor(floorOf(staff[next.id].room));
+    if (next?.kind === 'agent') {
+      const physical = read().scene.people[next.id].floorId;
+      const home = floorOf(staff[next.id].room);
+      switchFloor(el('directory').hidden ? (floors.find((f) => f.id === physical) ?? home) : home);
+    }
     if (next?.kind === 'room') switchFloor(floorOf(next.id));
     toggleMenu(false);
     prior = !back && next?.kind === 'agent' && selected?.kind !== 'agent' ? selected : null;
@@ -332,6 +364,7 @@ export function inspector(invalidate, read, decide) {
       detail.append(filters(next), node('h3', 'summary'), node('div', kind === 'agents' ? 'members' : 'timeline'));
     if (kind === 'room') {
       const agents = frame.agents.filter((a) => a.room === room.id);
+      if (room.id === 'meeting') detail.append(node('p', 'meeting-name'));
       detail.append(node('h3', 'summary'), roster(agents));
     }
     if (kind === 'agent') {
@@ -342,7 +375,7 @@ export function inspector(invalidate, read, decide) {
         progress = node('progress');
       progress.max = 100;
       progress.setAttribute('aria-label', '模擬任務進度');
-      identity.append(avatar(a), info(a.name, a.role + ' · ' + home.name + ' · ' + currentFloor.name));
+      identity.append(avatar(a), info(a.name, a.role + ' · ' + home.name + ' · ' + floorOf(a.room).name));
       line.append(state(a), node('span', 'task-action'), node('b', 'percent'));
       const feedback = node('p', 'feedback');
       feedback.setAttribute('role', 'status');
@@ -371,9 +404,19 @@ export function inspector(invalidate, read, decide) {
     el('heading').focus({ preventScroll: true });
   }
   function refresh(frame) {
-    const pending = frame.agents.filter((a) => a.state === 'Awaiting approval');
+    const queues = floorQueues(frame.agents);
+    updateAlerts(queues);
+    const pending = floors.flatMap((floor) => queues.get(floor).pending);
+    const blocked = floors.flatMap((floor) => queues.get(floor).blocked);
     const counter = el('pendingCount');
-    if (counter.textContent !== String(pending.length)) counter.textContent = pending.length;
+    const warning = el('blockedCount');
+    if (counter.textContent !== String(pending.length) || warning.textContent !== String(blocked.length)) {
+      counter.textContent = pending.length;
+      warning.textContent = blocked.length;
+      warning.hidden = !blocked.length;
+      warning.title = '受阻 ' + blocked.length + ' 件';
+      el('pending').setAttribute('aria-label', '待核准 ' + pending.length + ' 件，' + warning.title);
+    }
     for (const label of stage.querySelectorAll('[data-person]')) {
       const a = frame.agents[label.dataset.person];
       if (label.dataset.state !== a.state) {
@@ -383,6 +426,11 @@ export function inspector(invalidate, read, decide) {
     }
     if (!selected) return;
     if (selected.kind === 'room') {
+      if (selected.id === 'meeting') {
+        const name = frame.scene.meeting || '目前沒有會議';
+        const status = detail.querySelector('.meeting-name');
+        if (status.textContent !== name) status.textContent = name;
+      }
       const members = frame.agents.filter((a) => a.room === selected.id);
       const count = (status) => members.filter((a) => a.state === status).length;
       const summary =
@@ -415,7 +463,6 @@ export function inspector(invalidate, read, decide) {
       return;
     }
     if (selected.kind === 'pending') {
-      const blocked = frame.agents.filter((a) => a.state === 'Blocked');
       const key = pending.map((a) => a.id).join(',') + '/' + blocked.map((a) => a.id).join(',');
       if (key === changeKey) return;
       changeKey = key;
@@ -459,7 +506,10 @@ export function inspector(invalidate, read, decide) {
       }
       const cue = assignment.querySelector('.task-action');
       const [label] = activity(a, speaker(frame));
-      if (cue.textContent !== label) cue.textContent = label;
+      const p = frame.scene.people[a.id];
+      const location = p.floorId && p.floorId !== floorOf(a.room).id ? ' · ' + p.floorId + 'F' : '';
+      const text = label + (p.label ? ' · ' + p.label : '') + location;
+      if (cue.textContent !== text) cue.textContent = text;
       detail.querySelector('progress').value = a.progress;
       detail.querySelector('.percent').textContent = a.progress + '%';
     }
@@ -476,22 +526,28 @@ export function inspector(invalidate, read, decide) {
     }
   }
   function directory(message) {
-    directoryMessage = message;
-    const grid = node('div', 'grid');
-    for (const id of currentFloor.rooms) {
-      const room = rooms.find((r) => r.id === id);
-      const tile = node('section');
-      const members = read().agents.filter((a) => a.room === room.id);
-      const heading = roomButton(room, 'room', room.name);
-      heading.append(node('small', '', '編制 ' + members.length + ' 人'), icon('next'));
-      tile.append(heading, roster(members));
-      grid.append(tile);
-    }
     const directory = el('directory');
-    directory.scrollTop = 0;
-    directory.replaceChildren(node('h2', '', currentFloor.name));
+    const { agents } = read();
+    directory.replaceChildren();
     if (message) directory.append(node('p', '', message));
-    directory.append(node('p', '', '選取部門或成員查看任務。前往「待核准」練習審核與排除障礙。'), grid);
+    directory.append(node('p', '', '選取部門或成員查看任務。前往「待核准」練習審核與排除障礙。'));
+    for (const floor of floors) {
+      const title = node('h2', '', floor.name);
+      title.id = 'directory-floor-' + floor.id;
+      const grid = node('div', 'grid');
+      for (const id of floor.rooms) {
+        const room = rooms.find((r) => r.id === id);
+        const tile = node('section');
+        const members = agents.filter((a) => a.room === id);
+        const heading = roomButton(room, 'room', room.name);
+        heading.append(node('small', '', '編制 ' + members.length + ' 人'), icon('next'));
+        tile.append(heading, roster(members));
+        grid.append(tile);
+      }
+      directory.append(title, grid);
+    }
+    directory.scrollTop = 0;
+    if (currentFloor !== floors[0]) switchFloor(currentFloor, true);
   }
   function labels(project, hits, scale, width, height, portrait, cameraChanged) {
     if (el('labels').hidden) {
@@ -499,7 +555,7 @@ export function inspector(invalidate, read, decide) {
       return;
     }
     const frame = read();
-    if (!cameraChanged && used && lastFrame === frame) return;
+    if (!cameraChanged && used && lastFrame === frame && !frame.scene.people.some((p) => p.marker || p.ride)) return;
     lastFrame = frame;
     // Pins use the same dimensions as the CSS breakpoints, with space for their pointers.
     const half = width <= 420 ? 33 : width <= 680 ? 42 : width <= 1080 ? 43 : width >= 1750 ? 60 : 54;
@@ -534,7 +590,7 @@ export function inspector(invalidate, read, decide) {
                 continue;
               const coversFace = hits.some(
                 (h) =>
-                  currentFloor.rooms.includes(staff[h.id].room) &&
+                  h.visible &&
                   !staff[h.id].route &&
                   Math.abs(h.x - px) < half &&
                   Math.abs(h.y - scale * 0.39 - py + 15) < scale * 0.37 + 10
@@ -558,7 +614,10 @@ export function inspector(invalidate, read, decide) {
     let visible = 0;
     for (const b of signals) {
       const a = frame.agents[b.dataset.id];
-      if (!currentFloor.rooms.includes(a.room)) continue;
+      if (!hits[a.id].visible) {
+        if (!b.hidden) b.hidden = true;
+        continue;
+      }
       const symbol = { 'Awaiting approval': 'clock', Blocked: 'blocked', Completed: 'check' }[a.state];
       const h = hits[a.id];
       const x = h.x + scale * 0.48,
