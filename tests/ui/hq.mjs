@@ -582,13 +582,16 @@ async function portraitControls() {
     assert.ok(
       await page.evaluate(() => {
         const rect = (s) => document.querySelector(s).getBoundingClientRect();
-        const nav = rect('nav'),
+        const brand = rect('.brand'),
+          nav = rect('nav'),
           tools = rect('.options');
         return (
           tools.right <= innerWidth &&
           nav.left >= 0 &&
+          nav.right <= innerWidth &&
+          (brand.bottom <= nav.top || brand.right <= nav.left) &&
           (tools.bottom <= nav.top || tools.left >= nav.right) &&
-          rect('.brand').right <= tools.left
+          brand.right <= tools.left
         );
       }),
       'header controls overlap at ' + width

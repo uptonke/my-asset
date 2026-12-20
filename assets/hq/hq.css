@@ -150,9 +150,6 @@ h1 {
 }
 nav {
   gap: 5px;
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
 }
 nav button {
   padding: 0 15px;
@@ -1003,6 +1000,20 @@ time {
     --bar: 80px;
   }
 }
+/* Keep navigation centered when possible, reserving room for both side groups. */
+@media (min-width: 1081px) {
+  header {
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) max-content minmax(max-content, 1fr);
+    column-gap: 12px;
+  }
+  .brand {
+    justify-self: start;
+  }
+  .options {
+    justify-self: end;
+  }
+}
 @media (min-width: 1081px) and (max-width: 1200px) {
   nav .icon {
     display: none;
@@ -1037,6 +1048,9 @@ time {
     padding: 11px 14px;
   }
   nav {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
     bottom: 10px;
   }
   h1 {
