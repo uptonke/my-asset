@@ -22,7 +22,10 @@ test('each floor is tiled exactly once and has its own camera and roster', () =>
 });
 test('paired desks face each other and leave both walking lanes clear', () => {
   for (const room of ['cio', 'quant', 'risk', 'eng']) {
-    const [a, b] = staff.filter((p) => p.room === room);
+    // Roster order follows employee IDs, not left-to-right seat position.
+    const pair = staff.filter((p) => p.room === room).sort((a, b) => a.x - b.x);
+    assert.equal(pair.length, 2, room);
+    const [a, b] = pair;
     assert.equal(a.z, b.z);
     assert.equal(a.yaw, Math.PI / 2);
     assert.equal(b.yaw, -Math.PI / 2);
