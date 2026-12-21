@@ -1,12 +1,16 @@
 """Standalone research audit of the offline CIO/CRO benchmark."""
 import argparse
+from datetime import date, timedelta
+import math
 import json
 
-from .dual_benchmark import CASES, benchmark_pair, benchmark_role
+from .dual_benchmark import CASES, _role, benchmark_pair, benchmark_role
 from .dual_research_agent import VERSION as DUAL_VERSION
+from .independent_financial import (REQUIRED, WEEKS, financial_context, financial_panel,
+                                    recompute_financial)
 from .independent_te import check_tracking_error, fixture_panel
 from .provider_contract import ContractError, parse_json
-from .safe_function_calling import CALL_TIMEOUT_MS, SHA, digest, exact, require
+from .safe_function_calling import CALL_TIMEOUT_MS, SHA, Policy, digest, exact, require
 from .single_research_agent import run_research
 
 COMPLETE = "COMPLETE_SYNTHETIC_RESEARCH"
@@ -100,11 +104,62 @@ def audit(report, *, context, expected_sha256, panel=None):
     return result
 
 
+def audit_financial(context, panel):
+    """Compare all four governed claims against a separately pinned custody panel."""
+    result = dict(version="AOS_FINANCIAL_AUDIT_V1", mode="SYNTHETIC_ONLY",
+                  manifest_sha256=context.expected_sha256, status="BLOCKED", reason=None,
+                  research_only=True, execution_permission=False, ledger_write_permission=False,
+                  source_verified=False, formal_inference_permission=False,
+                  actual_provider_calls=0, actual_provider_spend_usd_micros=0, verified={})
+    try:
+        expected = recompute_financial(panel, context)
+        result["panel_sha256"] = panel.expected_sha256
+        names = tuple(dict.fromkeys(tool for tool, _ in REQUIRED))
+        calls = len(REQUIRED)
+        budget = Policy(names, calls, calls, calls * CALL_TIMEOUT_MS, calls * context.manifest_bytes)
+        mission = "fixture-financial-audit"
+        plan = _role(mission, context, budget, REQUIRED)
+        report = run_research(mission, context=context, policy=budget, required_evidence=REQUIRED,
+                              provider=plan.provider, captures=(plan.capture,),
+                              expected_capture_sha256=(plan.capture_sha256,))
+        result["research_sha256"] = report["report_sha256"]
+        require(report["status"] == COMPLETE, report["reason"] or "FINANCIAL_INCOMPLETE")
+        start = (date.fromisoformat(context.anchor_date) - timedelta(weeks=WEEKS)).isoformat()
+        verified = {}
+        for item in report["evidence"]:
+            row = item["row"]
+            metric, source = row["id"], row["source"]
+            require(source["source_sha256"] != panel.expected_sha256, "FINANCIAL_SOURCE_REUSED")
+            if metric != "PORT_NAV":
+                require(source["sample_start"] == start and source["sample_end"] == context.anchor_date
+                        and source["sample_weeks"] == source["statistical_n"] == WEEKS,
+                        "FINANCIAL_SAMPLE_MISMATCH")
+            require(expected[metric] is not None, "SHARPE_UNDEFINED")
+            tolerance = 0.01 if metric == "PORT_NAV" else 1e-9
+            require(math.isclose(row["value"], expected[metric], rel_tol=0, abs_tol=tolerance),
+                    "INDEPENDENT_" + metric + "_CONFLICT")
+            verified[metric] = row["value"]
+        require(verified.keys() == expected.keys(), "FINANCIAL_INCOMPLETE")
+        result.update(status="MATCHED", verified=verified, sample_weeks=WEEKS,
+                      receipt_sha256=[item["receipt_sha256"] for item in report["evidence"]])
+    except ContractError as error:
+        result["reason"] = str(error)
+    result["audit_sha256"] = digest(result)
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", choices=[case.name for case in CASES])
     parser.add_argument("--independent-te", action="store_true")
+    parser.add_argument("--financial", action="store_true", help="audit NAV, Dietz, volatility and Sharpe")
     args = parser.parse_args()
+    if args.financial:
+        if args.case or args.independent_te:
+            parser.error("--financial uses its own 52-week sample")
+        result = audit_financial(financial_context(), financial_panel())
+        print(json.dumps(result, indent=2, allow_nan=False))
+        return 0 if result["status"] == "MATCHED" else 1
     failed = False
     for case in CASES:
         if args.case and args.case != case.name:

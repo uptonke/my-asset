@@ -173,3 +173,18 @@ python3 -m aos.multi_benchmark --independent-te
 [固定週資料](../../fixtures/aos_independent_te) 使用獨立列出的合成投資組合與基準報酬。正常與共用錯誤題都讀 standard.json，零值題讀 flat.json。兩份資料各有 26 個連續週六結束的週期，最後一週截至 2026-12-05。對應 [v4.3 完整樣本](../../scripts/performance_active_risk.py) 的計算，逐週以投資組合報酬百分比減基準報酬百分比，取樣本標準差（分母 n−1）乘 √52，結果單位為 %。逐週輸入與報告均使用未四捨五入的資料，允許 10⁻⁹ 個百分點的浮點差。衝突時回報 INDEPENDENT_TE_CONFLICT，扣留數值與篩選結論。
 
 [本機逐題結果](../../examples/aos_multi_benchmark/independent-te.json) 中，三 Agent 組符合 10/10 題預期。共用來源錯把 4% 記為 9% 時，單、雙 Agent 仍照錄，新增重算的三 Agent 組攔截 1/1。三組執行工具分別為 18、18、30 次。週報酬資料只提供給三 Agent 組，另有本機讀檔與重算成本。此實驗只衡量固定樣本上額外證據的效用，無法證明真實資料供應者的獨立性。若兩份輸入同時出錯且相互吻合，仍可能漏判。原有基線可獨立重跑，回退可 revert 本次提交。
+
+## 52 週財務稽核
+
+基底為 #359 合併提交 `4323977fa8f80e02397f1eb4cd4889afb78421a5`。執行 `python3 -m aos.research_auditor --financial` 會從既有工具讀取四項合成主張，並以另存摘要的[持倉、週淨值和現金流](../../fixtures/aos_financial/weekly.json)重算。Python 入口為 `audit_financial(context, panel)`，使用可信執行端提供的 ReplayContext 和 FinancialPanel。四項都通過才發布 verified 與工具回執。衝突、缺項、未定義或來源未通過檢查時回傳 BLOCKED 並扣留整組數值。
+
+| 指標 | 查核口徑 | 合成樣本 |
+|---|---|---:|
+| PORT_NAV | 期末持倉數量乘台幣單價加現金，另與最後一筆週淨值對帳，容差 0.01 TWD | 110 TWD |
+| RET_DIETZ | 每週 Modified Dietz 連乘，年化指數 365.25 / 364，依 CRO 的百分比精度取兩位小數 | 10.04% |
+| EFF_VOL | 52 筆週報酬的樣本標準差乘 √52，轉為百分比 | 10% |
+| EFF_SHARPE | 此樣本年無風險利率固定 0%，週平均超額報酬除以週樣本標準差再乘 √52。零波動時未定義 | 1 |
+
+樣本涵蓋 2025-12-06 至 2026-12-05 共 53 個週六。外部現金流歸入左開右閉的週期，依剩餘日數加權。首週第 3 天存入 7，報酬為 (113 − 96 − 7) / (96 + 7 × 4/7) = 10%。次週末提領 3，該週及其後各週報酬為零。百分比與比率比較容差為 10⁻⁹，僅吸收浮點誤差。定義依據為 [CRO 計算核心](../../scripts/cro_shared_core_v183.mjs)及[伺服器轉接器](../../scripts/cro_server_adapter_v183.mjs)。
+
+此入口獨立於先前 26 週追蹤誤差案例。兩套資料都是離線合成樣本。Validation Gate 執行全部日期、金額、現金流、虧損、零波動、來源及各指標的負向案例。可 revert 本次提交回退，無資料遷移。

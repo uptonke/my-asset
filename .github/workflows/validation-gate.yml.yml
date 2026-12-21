@@ -179,6 +179,11 @@ jobs:
       - name: AOS independent weekly tracking error (full offline comparison)
         run: python -m unittest discover -s tests -p test_aos_independent_te.py
 
+      - name: AOS independent financial audit (full 52-week sample)
+        run: |
+          python -m unittest discover -s tests -p test_aos_financial_audit.py
+          python -m aos.research_auditor --financial
+
       - name: AOS public monitor and artifact replay (offline)
         run: python -m unittest discover -s tests -p test_aos_public_monitor.py
 
