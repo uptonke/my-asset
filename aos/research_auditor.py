@@ -4,6 +4,7 @@ import json
 
 from .dual_benchmark import CASES, benchmark_pair, benchmark_role
 from .dual_research_agent import VERSION as DUAL_VERSION
+from .independent_te import check_tracking_error, fixture_panel
 from .provider_contract import ContractError, parse_json
 from .safe_function_calling import CALL_TIMEOUT_MS, SHA, digest, exact, require
 from .single_research_agent import run_research
@@ -68,7 +69,7 @@ def _check_role(name, claimed, context):
     return observed["receipt_sha256"]
 
 
-def audit(report, *, context, expected_sha256):
+def audit(report, *, context, expected_sha256, panel=None):
     """Check an independently pinned report. Abstentions get a disclosure check only."""
     result = dict(version="AOS_RESEARCH_AUDIT_V1", mode="SYNTHETIC_ONLY",
                   status="BLOCKED", reason=None, manifest_sha256=context.expected_sha256,
@@ -87,6 +88,9 @@ def audit(report, *, context, expected_sha256):
             for name in ROLES:
                 result["roles_attempted"].append(name)
                 receipts[name] = _check_role(name, snapshot["roles"][name], context)
+            if panel is not None:
+                risk = snapshot["roles"]["CRO"]["evidence"][0]["row"]
+                result["independent_te"] = check_tracking_error(panel, context, risk)
             result.update(status="REPRODUCED", replay_receipts=receipts)
     except ContractError as error:
         result["reason"] = str(error)
@@ -99,13 +103,15 @@ def audit(report, *, context, expected_sha256):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", choices=[case.name for case in CASES])
+    parser.add_argument("--independent-te", action="store_true")
     args = parser.parse_args()
     failed = False
     for case in CASES:
         if args.case and args.case != case.name:
             continue
         context, report = benchmark_pair(case)
-        result = audit(report, context=context, expected_sha256=report["report_sha256"])
+        panel = fixture_panel(flat=case.name == "zero_risk") if args.independent_te else None
+        result = audit(report, context=context, expected_sha256=report["report_sha256"], panel=panel)
         print(json.dumps({"case": case.name, "audit": result}, sort_keys=True))
         expected = "REPRODUCED" if case.expected_answer else "ABSTENTION_RECORDED"
         failed |= result["status"] != expected

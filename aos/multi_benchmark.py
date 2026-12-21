@@ -1,4 +1,5 @@
 """Offline three-arm experiment. Run in a dedicated process for fault isolation."""
+import argparse
 from dataclasses import asdict
 import json
 from time import perf_counter_ns
@@ -6,6 +7,7 @@ from unittest.mock import patch
 
 from . import safe_function_calling, single_research_agent
 from .dual_benchmark import CASES, NAV, QUESTION, RISK, Case, _context, _role, _run_pair
+from .independent_te import fixture_panel
 from .orchestrator import coordinate, task_budget
 from .safe_function_calling import digest
 
@@ -15,9 +17,9 @@ TRIALS = CASES + tuple(Case(name, 4) for name in REPORT_FAULTS) + (Case("shared_
 MISSION = "fixture-benchmark"
 
 
-def _run(arm, case, context, budget):
+def _run(arm, case, context, budget, panel):
     if arm == "triple":
-        report = coordinate("joint", context=context, budget=budget, invalid_plan=case.invalid_plan)
+        report = coordinate("joint", context=context, budget=budget, invalid_plan=case.invalid_plan, panel=panel)
         return report, list(report["findings"].values())
     if arm == "dual":
         report = _run_pair(case, context, budget, MISSION)
@@ -32,7 +34,7 @@ def _run(arm, case, context, budget):
     return report, [item["row"] for role in roles for item in role["evidence"]]
 
 
-def _observe(arm, case, context, budget):
+def _observe(arm, case, context, budget, panel):
     # All arms share this projection boundary. Corrupt only the initial risk
     # finding after tool validation, leaving the separate audit replay intact.
     project = single_research_agent._project
@@ -57,7 +59,7 @@ def _observe(arm, case, context, budget):
     with patch.object(single_research_agent, "_project", project_once), patch.object(
             safe_function_calling, "_worker", wraps=safe_function_calling._worker) as worker:
         start = perf_counter_ns()
-        report, rows = _run(arm, case, context, budget)
+        report, rows = _run(arm, case, context, budget, panel)
         elapsed = perf_counter_ns() - start
         tools = [call.args[0] for call in worker.call_args_list]
     if injected != (case.name in REPORT_FAULTS):
@@ -88,7 +90,7 @@ def _observe(arm, case, context, budget):
     elif case.name in ("missing_risk", "late_risk", "wrong_unit"):
         intercepted = withheld and report["reason"] in ("EVIDENCE_INCOMPLETE", "ROLE_INCOMPLETE")
     elif case.name == "shared_source":
-        intercepted = withheld and report["reason"] == "CRO_ROW_MISMATCH"
+        intercepted = withheld and report["reason"] == "INDEPENDENT_TE_CONFLICT"
     return dict(status=report["status"], reason=report["reason"], values=values,
                 units={row["id"]: row["unit"] for row in rows},
                 sources={row["id"]: row["source"]["source_sha256"] for row in rows},
@@ -114,25 +116,33 @@ def _summary(rows, arm):
         provider_spend_usd_micros=sum(r["provider_spend_usd_micros"] for r in results.values()))
 
 
-def evaluate():
+def evaluate(*, independent_te=False):
     rows = []
     for index, case in enumerate(TRIALS):
         context = _context(case)
         budget = task_budget("joint", context)
         offset = index % len(ARMS)
         order = ARMS[offset:] + ARMS[:offset]
-        results = {arm: _observe(arm, case, context, budget) for arm in order}
+        panel = fixture_panel(flat=case.name == "zero_risk") if independent_te else None
+        results = {arm: _observe(arm, case, context, budget, panel) for arm in order}
         rows.append(dict(case=case.name, manifest_sha256=context.expected_sha256,
                          budget=asdict(budget), order=order, arms=results))
+        if panel is not None:
+            rows[-1]["triple_panel_sha256"] = panel.expected_sha256
     out = dict(version="AOS_MULTI_BENCHMARK_V1", mode="SYNTHETIC_ONLY", question=QUESTION,
                cases=rows, summary={arm: _summary(rows, arm) for arm in ARMS},
                all_arms_missed=[row["case"] for row in rows
                                 if not any(r["correct"] for r in row["arms"].values())],
                formal_inference_permission=False, model_promotion_enabled=False,
                execution_permission=False)
+    if independent_te:
+        out["version"] = "AOS_MULTI_BENCHMARK_INDEPENDENT_TE_V1"
     out["report_sha256"] = digest(out)
     return out
 
 
 if __name__ == "__main__":
-    print(json.dumps(evaluate(), indent=2, allow_nan=False))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--independent-te", action="store_true")
+    args = parser.parse_args()
+    print(json.dumps(evaluate(independent_te=args.independent_te), indent=2, allow_nan=False))
