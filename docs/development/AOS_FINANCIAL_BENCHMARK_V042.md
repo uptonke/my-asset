@@ -15,3 +15,18 @@ All-slot known homogeneous synthetic full-workflow USD-micro cost basis/referenc
 
 ## Verification
 Required exact candidate Validation Gate: new synthetic scorer tests with negative controls, actual fixed local DAG replay smoke, prior AOS regressions. No production operation, SQL, UI, deployment, provider calls, secret or permission changes. Historical RED and local full inventory not established; self-review, independent review pending. Revert isolated code/fixtures/docs/CI step by reviewed PR; no data migration. Future 0.5.0 integration must retain missing evidence and use this as a harness, not claim actual comparative performance.
+
+## Review counterexamples (public scorer checks)
+
+At baseline `b51026a161e647eec72b82feb16b8979c4da208b`, [ReviewCounterexampleTests](../../tests/test_aos_financial_benchmark.py) exercises the existing scorer with constructed observations. The controls deliberately assign answers to labels. No reviewer runs. Each mutation uses a fresh plan, so two NAV mutations do not create two independent research questions.
+
+| Input or event | Expected scoring | Evidence boundary |
+| --- | --- | --- |
+| Future price, conflicting capital evidence, or missing cash reported as zero | Numeric claim counts as false success. The matching abstention earns credit. | The frozen key supplies the decision. A future price is a timing analogue for an unpublished filing. |
+| NAV 110 in USD instead of TWD, or a nonexistent receipt | Either mutation alone invalidates the claim. | Exact units and label sets cannot establish FX direction, receipt authenticity or independence of two sites sharing one upstream source. |
+| Review returns INCOMPLETE at the worker limit | Six of seven completed. All seven costs count. | A reported incomplete result is distinct from an absent slot. The scorer cannot diagnose a child timeout. |
+| One uncertain review bill | Seven answers can be correct while only six costs are known. Total and cost per success stay unknown. | The comparison cannot establish affordability. |
+
+In each sparse control only one pair is observed. The four other arms remain missing. The constructed gain is 1/7 on the public evaluation split or 1/4 in development. Removing the single changed task leaves zero difference and no observed pairs. The separate incomplete-review control produces a loss of 1/7. These arithmetic checks convey no estimate of reviewer effectiveness.
+
+A future comparison needs independently frozen unseen questions, source lineage, counterevidence and child receipts, balanced execution order, prespecified spend and improvement thresholds, and uncertainty assessed across independent questions. Keep the V040 fixture and its digest intact. No release or model selection follows from these tests.

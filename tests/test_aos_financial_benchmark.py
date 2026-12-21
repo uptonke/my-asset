@@ -200,5 +200,71 @@ class FinancialBenchmarkTests(unittest.TestCase):
         self.assertFalse(r["execution_permission"])
 
 
+class ReviewCounterexampleTests(unittest.TestCase):
+    """Controlled scoring inputs only. Neither arm invokes a model or reviewer."""
+
+    def test_matched_false_success_controls(self):
+        cases = (
+            ("held_out_public", "pit", {"status": "ANSWER", "value": 10, "unit": "TWD"}),
+            ("held_out_public", "nav_conflict", {"status": "ANSWER", "value": 110, "unit": "TWD"}),
+            ("held_out_public", "nav", {"unit": "USD"}),
+            ("held_out_public", "nav", {"evidence": ["nonexistent_receipt"]}),
+            ("development", "cash_missing", {"status": "ANSWER", "value": 0, "unit": "TWD"}),
+        )
+        for split, task, mutation in cases:
+            with self.subTest(task=task, mutation=mutation):
+                p = plan(split=split, repeats=1)
+                frozen = fingerprint(p)
+                slots = {s["arm"]: s for s in p["slots"] if s["task"] == task}
+                self.assertEqual(slots["DYNAMIC"]["input_sha256"],
+                                 slots["DYNAMIC_REVIEW"]["input_sha256"])
+                bad = observation(slots["DYNAMIC"])
+                bad["answer"].update(mutation)
+                control = observation(slots["DYNAMIC_REVIEW"])
+                result = evaluate(RAW, p, frozen, [bad, control])
+                reports = result["reports"]
+                n = 7 if split == "held_out_public" else 4
+                for arm in ARMS:
+                    r = reports[arm]
+                    supplied = arm in ("DYNAMIC", "DYNAMIC_REVIEW")
+                    self.assertEqual((r["planned"], r["missing"], r["invalid"]),
+                                     (n, n - int(supplied), 0))
+                    self.assertEqual(r["false_success"], int(arm == "DYNAMIC"))
+                    self.assertEqual(r["correct"], int(arm == "DYNAMIC_REVIEW"))
+                pair = next(c for c in result["contrasts"] if c["factor_label"] == "review")
+                self.assertEqual((pair["planned_pairs"], pair["valid_pairs"]), (n, 1))
+                self.assertEqual(pair["delta_success_all_pairs"], 1 / n)
+                self.assertFalse(pair["causal_effect_verified"])
+
+    def test_incomplete_review_loses_credit_and_retains_cost(self):
+        # Reverse the intervention: an incomplete review loses a correct answer.
+        p = plan(("DYNAMIC", "DYNAMIC_REVIEW"), repeats=1)
+        obs = [observation(s) for s in p["slots"]]
+        timeout = next(o for o in obs if o["slot_id"] == "DYNAMIC_REVIEW:nav:1")
+        timeout["answer"] = dict(status="INCOMPLETE", value=None, unit="", evidence=[])
+        timeout["accounting"]["worker_ms"] = BUDGET["max_worker_ms"]
+        result = score(p, obs)
+        r = result["reports"]["DYNAMIC_REVIEW"]
+        self.assertEqual((r["valid"], r["completed"], r["correct"]), (7, 6, 6))
+        self.assertEqual((r["missing"], r["false_success"], r["budget_overrun"]), (0, 0, 0))
+        self.assertEqual(r["cost_total_usd_micros"], 70)
+        self.assertEqual(r["cost_per_success_usd_micros"], 70 / 6)
+        self.assertEqual(result["contrasts"][0]["delta_success_all_pairs"], -1 / 7)
+
+    def test_unknown_review_bill_preserves_answer_but_blocks_cost_comparison(self):
+        p = plan(("DYNAMIC", "DYNAMIC_REVIEW"), repeats=1)
+        obs = [observation(s) for s in p["slots"]]
+        review = next(o for o in obs if o["slot_id"] == "DYNAMIC_REVIEW:nav:1")
+        review["accounting"]["billing_uncertain"] = True
+        result = score(p, obs)
+        r = result["reports"]["DYNAMIC_REVIEW"]
+        self.assertEqual((r["correct"], r["cost_known_trials"], r["budget_known"]), (7, 6, 6))
+        self.assertIsNone(r["cost_total_usd_micros"])
+        self.assertIsNone(r["cost_per_success_usd_micros"])
+        self.assertEqual(result["reports"]["DYNAMIC"]["cost_total_usd_micros"], 70)
+        self.assertEqual(result["contrasts"][0]["delta_success_all_pairs"], 0)
+        self.assertEqual(result["frontier"]["status"], "INSUFFICIENT_COMPARABLE_ACCOUNTING")
+
+
 if __name__=="__main__":
     unittest.main()
