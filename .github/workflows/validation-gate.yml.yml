@@ -173,6 +173,9 @@ jobs:
           python -m unittest discover -s tests -p test_aos_orchestrator.py
           python -m aos.orchestrator screen --min-nav-twd 110 --max-tracking-error-pct 4
 
+      - name: AOS matched single, dual and audited research (all offline cases)
+        run: python -m unittest discover -s tests -p test_aos_multi_benchmark.py
+
       - name: AOS public monitor and artifact replay (offline)
         run: python -m unittest discover -s tests -p test_aos_public_monitor.py
 
