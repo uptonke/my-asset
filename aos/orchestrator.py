@@ -6,6 +6,7 @@ import math
 
 from .dual_benchmark import CASES, NAV, RISK, _context, benchmark_role
 from .dual_research_agent import run_dual_research
+from .independent_te import check_tracking_error, fixture_panel
 from .provider_contract import ContractError
 from .research_auditor import COMPLETE, audit, _check_role
 from .safe_function_calling import (CALL_TIMEOUT_MS, Policy, ReplayContext,
@@ -48,7 +49,7 @@ def _reserve(task, context, budget, criteria):
     return reserved
 
 
-def _single(name, context, replay):
+def _single(name, context, replay, panel):
     report = run_research(f"fixture-benchmark-{name.lower()}", context=context,
                           policy=replay.policy, required_evidence=replay.required_evidence,
                           provider=replay.provider, captures=(replay.capture,),
@@ -57,9 +58,12 @@ def _single(name, context, replay):
         return report, {"status": "ABSTENTION_RECORDED", "replay_receipts": {}}
     try:
         receipt = _check_role(name, report, context)
+        review = {"status": "REPRODUCED", "replay_receipts": {name: receipt}}
+        if panel is not None:
+            review["independent_te"] = check_tracking_error(panel, context, report["evidence"][0]["row"])
     except ContractError as error:
         return report, {"status": "BLOCKED", "reason": str(error), "replay_receipts": {}}
-    return report, {"status": "REPRODUCED", "replay_receipts": {name: receipt}}
+    return report, review
 
 
 def _screen(rows, criteria):
@@ -74,20 +78,21 @@ def _screen(rows, criteria):
     return "COMPLETE", None, opinions
 
 
-def coordinate(task, *, context, budget, criteria=None, invalid_plan=False):
+def coordinate(task, *, context, budget, criteria=None, invalid_plan=False, panel=None):
     """Reserve the entire workflow up front and release only fully replayed findings."""
     reserved = _reserve(task, context, budget, criteria)
     names = TASKS[task]
     require(type(invalid_plan) is bool and (not invalid_plan or "CRO" in names), "TASK_PLAN")
+    require(panel is None or "CRO" in names, "TE_TASK_SCOPE")
     plans = {name: benchmark_role(name, context, invalid_plan) for name in names}
     if len(names) == 2:
         report = run_dual_research("fixture-benchmark", context=context, budget=budget,
                                    cio=plans["CIO"], cro=plans["CRO"])
-        review = audit(report, context=context, expected_sha256=report["report_sha256"])
+        review = audit(report, context=context, expected_sha256=report["report_sha256"], panel=panel)
         roles = report["roles"]
     else:
         name = names[0]
-        report, review = _single(name, context, plans[name])
+        report, review = _single(name, context, plans[name], panel)
         roles = {name: report}
 
     result = dict(version="AOS_ORCHESTRATOR_V1", mode="SYNTHETIC_ONLY", task=task,
@@ -129,6 +134,7 @@ def main():
     parser.add_argument("--case", choices=[case.name for case in CASES], default="complete")
     parser.add_argument("--min-nav-twd", type=float)
     parser.add_argument("--max-tracking-error-pct", type=float)
+    parser.add_argument("--independent-te", action="store_true")
     args = parser.parse_args()
     case = next(case for case in CASES if case.name == args.case)
     context = _context(case)
@@ -137,7 +143,8 @@ def main():
         criteria = Criteria(args.min_nav_twd, args.max_tracking_error_pct)
     try:
         result = coordinate(args.task, context=context, budget=task_budget(args.task, context),
-                            criteria=criteria, invalid_plan=case.invalid_plan)
+                            criteria=criteria, invalid_plan=case.invalid_plan,
+                            panel=fixture_panel(flat=case.name == "zero_risk") if args.independent_te else None)
     except ContractError as error:
         parser.error(str(error))
     print(json.dumps(result, indent=2, allow_nan=False))
