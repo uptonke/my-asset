@@ -44,3 +44,36 @@ class FinancialBenchmarkTests(unittest.TestCase):
                 self.assertEqual(count, 4 if arm == "triple" else 0)
         copy = dict(self.report)
         self.assertEqual(copy.pop("report_sha256"), digest(copy))
+
+
+class MatchedEvidenceTests(unittest.TestCase):
+    def test_full_comparison_with_same_panel(self):
+        from aos.independent_financial import financial_panel
+
+        report = evaluate(matched=True)
+        self.assertEqual(report["version"], "AOS_MATCHED_FINANCIAL_BENCHMARK_V1")
+        self.assertEqual(len(report["cases"]), 17)
+        for case in report["cases"]:
+            for arm, result in case["arms"].items():
+                with self.subTest(case=case["case"], arm=arm):
+                    self.assertEqual(result["panel_sha256"], financial_panel().expected_sha256)
+                    self.assertEqual(result["manifest_sha256"], case["manifest_sha256"])
+                    self.assertEqual(result["worker_calls"], 8 if arm == "triple" else 4)
+                    self.assertEqual(result["provider_calls"], 0)
+                    self.assertEqual(result["recomputed"], arm != "triple" or case["fault"] in ("clean", "shared"))
+                    observation = dict(result)
+                    self.assertEqual(observation.pop("report_sha256"), digest(observation))
+                    if case["fault"] == "clean":
+                        self.assertTrue(result["supported"])
+                    elif arm == "triple" or case["fault"] in ("shared", "value"):
+                        self.assertTrue(result["intercepted"])
+                        self.assertEqual(result["values"], {})
+                    else:
+                        self.assertTrue(result["numbers_correct"])
+                        self.assertFalse(result["correct"])
+                        self.assertEqual(len(result["values"]), 4)
+        for arm, totals in report["summary"].items():
+            extra = 4 if arm == "triple" else 0
+            self.assertEqual(totals["intercepted"], dict(shared=4, value=4, unit=extra, source=extra))
+            self.assertEqual(totals["correct"], 9 + 2 * extra)
+        self.assertEqual(report.pop("report_sha256"), digest(report))

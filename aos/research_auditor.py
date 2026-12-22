@@ -143,6 +143,26 @@ def _standalone_evidence(context):
                         expected_capture_sha256=(plan.capture_sha256,))
 
 
+def compare_financial(evidence, context, panel, expected):
+    start = (date.fromisoformat(context.anchor_date) - timedelta(weeks=WEEKS)).isoformat()
+    verified = {}
+    for item in evidence:
+        row = item["row"]
+        metric, source = row["id"], row["source"]
+        require(source["source_sha256"] != panel.expected_sha256, "FINANCIAL_SOURCE_REUSED")
+        if metric != "PORT_NAV":
+            require(source["sample_start"] == start and source["sample_end"] == context.anchor_date
+                    and source["sample_weeks"] == source["statistical_n"] == WEEKS,
+                    "FINANCIAL_SAMPLE_MISMATCH")
+        require(expected[metric] is not None, "SHARPE_UNDEFINED")
+        tolerance = 0.01 if metric == "PORT_NAV" else 1e-9
+        require(math.isclose(row["value"], expected[metric], rel_tol=0, abs_tol=tolerance),
+                "INDEPENDENT_" + metric + "_CONFLICT")
+        verified[metric] = row["value"]
+    require(verified.keys() == expected.keys(), "FINANCIAL_INCOMPLETE")
+    return verified
+
+
 def audit_financial(context, panel, *, submission=None):
     """Verify a complete dual submission or run the standalone four-claim fixture."""
     result = dict(version="AOS_FINANCIAL_AUDIT_V1", mode="SYNTHETIC_ONLY",
@@ -171,22 +191,7 @@ def audit_financial(context, panel, *, submission=None):
             result["research_sha256"] = report["report_sha256"]
             require(report["status"] == COMPLETE, report["reason"] or "FINANCIAL_INCOMPLETE")
             evidence = report["evidence"]
-        start = (date.fromisoformat(context.anchor_date) - timedelta(weeks=WEEKS)).isoformat()
-        verified = {}
-        for item in evidence:
-            row = item["row"]
-            metric, source = row["id"], row["source"]
-            require(source["source_sha256"] != panel.expected_sha256, "FINANCIAL_SOURCE_REUSED")
-            if metric != "PORT_NAV":
-                require(source["sample_start"] == start and source["sample_end"] == context.anchor_date
-                        and source["sample_weeks"] == source["statistical_n"] == WEEKS,
-                        "FINANCIAL_SAMPLE_MISMATCH")
-            require(expected[metric] is not None, "SHARPE_UNDEFINED")
-            tolerance = 0.01 if metric == "PORT_NAV" else 1e-9
-            require(math.isclose(row["value"], expected[metric], rel_tol=0, abs_tol=tolerance),
-                    "INDEPENDENT_" + metric + "_CONFLICT")
-            verified[metric] = row["value"]
-        require(verified.keys() == expected.keys(), "FINANCIAL_INCOMPLETE")
+        verified = compare_financial(evidence, context, panel, expected)
         result.update(status="MATCHED", verified=verified, sample_weeks=WEEKS,
                       receipt_sha256=[item["receipt_sha256"] for item in evidence])
     except ContractError as error:
