@@ -656,10 +656,20 @@ a.equal(audtCountDelta({...reg,current:{n:null}},'n'),'—');
         self.assertIn('v-model.number="econDiagnosticLag"', str(econ))
         self.assertIn("參考樣本晚於研究週", str(econ))
         self.assertIsNotNone(econ.find(id="econ-lifecycle").find("table", class_="risk-data-table"))
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610-lab1"))
         css = (ROOT / "assets/css/97-risk-workspace.css").read_text(encoding="utf-8")
         self.assertIn("@media(max-width:600px)", css)
         self.assertNotIn("overflow-x:hidden", css)
+
+    def test_estimator_workspace(self):
+        lab = self.dom.find(id="financial-econometrics-v11").find("section", class_="econ-lab")
+        self.assertIsNotNone(lab)
+        self.assertEqual(lab.find("template")["v-if"], "labData && labView")
+        self.assertEqual([node["v-model"] for node in lab.find_all("select")],
+                         ["labIntercept", "labAsset", "labSquared", "labShock"])
+        self.assertIn("本期尚無可用", str(lab))
+        self.assertIn("Hansen J", str(lab))
+        self.assertIn("Johansen", str(lab))
 
     def test_risk_polish_scope_and_chart(self):
         risk = self.dom.find(id="research-risk")

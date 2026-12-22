@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="assets/css/99-aloc-workspace.css?v=aloc-v463a-ui467">
 <link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=ui-responsive-v120-ci1">
 <link rel="stylesheet" href="assets/css/99-attr-workspace.css?v=attr-v464a-ui467">
-<link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610">
+<link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610-lab1">
 <link rel="stylesheet" href="assets/css/99-audt-workspace.css?v=audt-ui4918-compact">
 <link rel="stylesheet" href="assets/css/98-port-overview.css?v=port-v4621a">
 <link rel="stylesheet" href="assets/css/99-perf-workspace.css?v=perf-v466-ui467">
@@ -2115,6 +2115,67 @@
 <div v-if="econDisplayReport?.panel" class="research-module-body space-y-3">
 <template v-for="e in [econDisplayReport]" :key="e.version">
 <div class="management-notice">RESEARCH_ONLY｜供應商歷史版本未核證；無正式歷史可投資全集。禁止預測模型晉級、交易訊號及 Optimizer 使用。</div>
+<section class="econ-lab" aria-label="計量工具">
+<header><h4>計量工具</h4><span>研究限定 · TWD 週資料</span></header>
+<template v-if="labData && labView">
+<p>{{ labData.start }} 至 {{ labData.end }} · {{ labData.n }} 週 · 當期報告預先計算，切換設定不會重新估計。</p>
+<div class="lab-switch" role="group" aria-label="研究類型">
+<button v-for="(name,i) in ['因子定價','時間序列診斷','多變量分析']" :key="name" type="button" :aria-pressed="labTab===i" @click="labTab=i">{{ name }}</button>
+</div>
+<div v-if="labTab===0" class="lab-body">
+<label>橫斷面截距 <select v-model="labIntercept"><option :value="0">不含截距</option><option :value="1">含截距</option></select></label>
+<p>全球股票為單一市場因子。台股、黃金、加密資產與市場均扣除現金基準報酬。現金代理含匯率風險，非無風險利率。</p>
+<template v-if="labView.m?.status==='OK'">
+<div class="lab-metrics">
+<div>兩階段週溢酬<strong>{{ labPct(labView.m.premium[labIntercept]) }}</strong></div>
+<div>原始標準誤<strong>{{ labPct(labView.m.raw_se[labIntercept]) }}</strong></div>
+<div>Shanken 標準誤<strong>{{ labPct(labView.m.se[labIntercept]) }}</strong></div>
+<div>修正後 t 值<strong>{{ labNum(labView.m.t_stat[labIntercept],2) }}</strong></div>
+</div>
+</template>
+<p v-else>兩階段估計無法使用。請檢查五組基準是否完整及曝險是否可識別。</p>
+<p v-if="labData.gmm?.status==='OK'">GMM 週溢酬 {{ labPct(labData.gmm.premium[0]) }} · HAC 4 期 · Hansen J {{ labNum(labData.gmm.j) }} · df {{ labData.gmm.df }} · p {{ labP(labData.gmm.p_value) }}。{{ labData.gmm.p_value < 0.05 ? '在 5% 水準拒絕定價限制。' : '在 5% 水準未拒絕定價限制。' }}</p>
+<p v-else>GMM 缺少完整基準或無法識別，暫無檢定結果。</p>
+</div>
+<div v-else-if="labTab===1" class="lab-body">
+<div class="lab-switch">
+<label>基準 <select v-model="labAsset"><option v-for="(name,i) in labNames" :value="i">{{ name }}</option></select></label>
+<label>自相關序列 <select v-model="labSquared"><option :value="0">週報酬</option><option :value="1">平方週報酬</option></select></label>
+</div>
+<template v-if="labView.tests?.status==='OK'">
+<div class="lab-metrics">
+<div>週報酬 · 5% 水準<strong>{{ labView.decision }}</strong></div>
+<div>ADF p 值<strong>{{ labP(labView.tests.adf.p_value) }}</strong></div>
+<div>KPSS p 值<strong>{{ labView.tests.kpss.table_bound ? (labView.tests.kpss.p_value===0.1?'≥':'≤') : '' }}{{ labP(labView.tests.kpss.p_value) }}</strong></div>
+</div>
+<p>含常數項 · ADF 檢驗單根，AIC 選 {{ labView.tests.adf.lag }} 期 · KPSS 檢驗平穩性，頻寬 {{ labView.tests.kpss.lag }}。下圖 Ljung–Box 採 Holm 校正。</p>
+</template>
+<p v-else>平穩性檢定無法使用，請檢查該基準的週報酬。</p>
+</div>
+<div v-else class="lab-body">
+<label>衝擊方向 <select v-model="labShock"><option :value="0">全球股票 → 台灣股票</option><option :value="1">台灣股票 → 全球股票</option></select></label>
+<p v-if="labData.var?.status==='OK'">週報酬 VAR({{ labData.var.lag }}) · BIC · {{ labData.var.stable?'穩定':'不穩定，停止脈衝反應推論' }} · 殘差白噪音 p {{ labP(labData.var.whiteness.p_value) }}</p>
+<p v-else>週報酬 VAR 無法估計。</p>
+<template v-if="labData.vecm?.trace">
+<p>調整價格對數 · Johansen 無常數、無趨勢 · 水準落後 {{ labData.vecm.lag }} 期 · Trace 秩 {{ labData.vecm.rank }} · 最大特徵值秩 {{ labData.vecm.max_eigen.rank }}</p>
+<p v-if="labData.vecm.status==='OK'">VECM 調整係數 α（全球、台灣）{{ labNum(labData.vecm.alpha[0][0]) }}、{{ labNum(labData.vecm.alpha[1][0]) }} · 共整合向量 β（1，{{ labNum(labData.vecm.beta[1][0]) }}）</p>
+<p v-else>{{ labData.vecm.rank===0?'未檢出共整合，建議檢查差分 VAR。':'滿秩，建議檢查水準 VAR。' }}</p>
+<p v-if="labData.vecm.warnings.length">注意：整合階數證據不足或秩檢定不一致，請審慎解讀。</p>
+</template>
+<p v-else>Johansen／VECM 缺少有效的價格水準或無法估計。</p>
+<p v-if="labData.irf?.status==='OK'">IRF · Cholesky 固定全球在前、台灣在後 · 一個標準差衝擊 · 有效抽樣 {{ labData.irf.valid }} / 1,000。順序會影響結果，無法證明因果。</p>
+</div>
+<div v-if="labView.rows.length" class="lab-chart" :key="labView.title+labSquared+labAsset">
+<h5>{{ labView.title }} · {{ labView.unit }}</h5>
+<div v-for="row in labView.rows" :key="row.label" class="lab-row">
+<span>{{ row.label }}</span><span class="lab-track" aria-hidden="true"><i :style="row.style"></i></span><b>{{ row.display }}</b>
+<small v-if="row.note">{{ row.note }}</small>
+</div>
+</div>
+<p v-else>目前設定沒有可繪製的結果。</p>
+</template>
+<p v-else role="status">本期尚無可用的計量結果。請在新版完整私人報告產生後重新載入，至少需要 52 週面板。</p>
+</section>
 <div class="risk-econ-overview">
 <div class="risk-econ-metrics">
 <div><span>資料面板</span><strong>{{ e.panel.coverage.asset_count }} 資產</strong><small>{{ e.panel.coverage.timestamps }} 週｜NAV {{ e.panel.nav_as_of || '—' }}</small></div>
@@ -10815,7 +10876,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1"></script>
 <script src="assets/js/quant-main-display.js?v=ui-ia-v110"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
