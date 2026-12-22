@@ -5,7 +5,7 @@ import math
 import json
 
 from .dual_benchmark import CASES, _role, benchmark_pair, benchmark_role
-from .dual_research_agent import VERSION as DUAL_VERSION
+from .dual_research_agent import VERSION as DUAL_VERSION, run_dual_research
 from .independent_financial import (REQUIRED, WEEKS, financial_context, financial_panel,
                                     recompute_financial)
 from .independent_te import check_tracking_error, fixture_panel
@@ -17,7 +17,14 @@ COMPLETE = "COMPLETE_SYNTHETIC_RESEARCH"
 ROLES = ("CIO", "CRO")
 
 
-def _preflight(report, context, pin):
+FINANCIAL_MISSION = "fixture-financial"
+FINANCIAL_ASSIGNMENTS = {
+    "CIO": tuple(pair for pair in REQUIRED if pair[0] != "estimate_risk"),
+    "CRO": tuple(pair for pair in REQUIRED if pair[0] == "estimate_risk"),
+}
+
+
+def _preflight(report, context, pin, *, financial=False):
     require(exact(report, "version mode mission_id manifest_sha256 anchor_date decision_at "
                   "status reason reserved_limits roles actual_provider_calls "
                   "actual_provider_spend_usd_micros research_only source_verified "
@@ -25,7 +32,7 @@ def _preflight(report, context, pin):
     body = report.copy()
     require(body.pop("report_sha256") == pin == digest(body), "REPORT_DIGEST_MISMATCH")
     require(report["version"] == DUAL_VERSION and report["mode"] == "SYNTHETIC_ONLY"
-            and report["mission_id"] == "fixture-benchmark"
+            and report["mission_id"] == (FINANCIAL_MISSION if financial else "fixture-benchmark")
             and report["manifest_sha256"] == context.expected_sha256
             and report["anchor_date"] == context.anchor_date
             and report["decision_at"] == context.decision_at, "CONTEXT_MISMATCH")
@@ -33,8 +40,9 @@ def _preflight(report, context, pin):
             and report["source_verified"] is False
             and all(type(report[key]) is int and report[key] == 0 for key in
                     ("actual_provider_calls", "actual_provider_spend_usd_micros")), "AUTHORITY_MISMATCH")
-    limits = dict(calls=2, rows=2, worker_ms_reserved=2 * CALL_TIMEOUT_MS,
-                  manifest_bytes_reserved=2 * context.manifest_bytes, provider_usd_micros=0)
+    calls = len(REQUIRED) if financial else 2
+    limits = dict(calls=calls, rows=calls, worker_ms_reserved=calls * CALL_TIMEOUT_MS,
+                  manifest_bytes_reserved=calls * context.manifest_bytes, provider_usd_micros=0)
     require(digest(report["reserved_limits"]) == digest(limits), "BUDGET_MISMATCH")
     require(exact(report["roles"], "CIO CRO"), "ROLE_SCOPE")
     for role in report["roles"].values():
@@ -50,9 +58,10 @@ def _preflight(report, context, pin):
                 and any(r["status"] == "ABSTAIN" for r in report["roles"].values()), "STATUS_MISMATCH")
         return
     require(report["status"] == COMPLETE and report["reason"] is None, "STATUS_MISMATCH")
-    for role in report["roles"].values():
+    for name, role in report["roles"].items():
+        count = len(FINANCIAL_ASSIGNMENTS[name]) if financial else 1
         require(role["status"] == COMPLETE and role["reason"] is None
-                and len(role["evidence"]) == 1 and isinstance(role["evidence"][0], dict),
+                and len(role["evidence"]) == count and all(isinstance(item, dict) for item in role["evidence"]),
                 "ROLE_INCOMPLETE")
 
 
@@ -104,29 +113,67 @@ def audit(report, *, context, expected_sha256, panel=None):
     return result
 
 
-def audit_financial(context, panel):
-    """Compare all four governed claims against a separately pinned custody panel."""
+def financial_policy(context, required=REQUIRED, *, rounds=1):
+    tools = tuple(dict.fromkeys(tool for tool, _ in required))
+    calls = len(required) * rounds
+    return Policy(tools, calls, calls, calls * CALL_TIMEOUT_MS, calls * context.manifest_bytes)
+
+
+def financial_role(name, context, invalid_plan=False):
+    required = FINANCIAL_ASSIGNMENTS[name]
+    return _role(f"{FINANCIAL_MISSION}-{name.lower()}", context,
+                 financial_policy(context, required), required, invalid_plan)
+
+
+def _submitted_evidence(submission, context):
+    # Rebuild both plans from trusted assignments, never from the submitted captures.
+    replay = run_dual_research(FINANCIAL_MISSION, context=context, budget=financial_policy(context),
+                               cio=financial_role("CIO", context), cro=financial_role("CRO", context))
+    require(replay["status"] == COMPLETE, "FINANCIAL_REPLAY_INCOMPLETE")
+    require(digest(submission) == digest(replay), "FINANCIAL_SUBMISSION_MISMATCH")
+    return [item for name in ROLES for item in submission["roles"][name]["evidence"]]
+
+
+def _standalone_evidence(context):
+    budget = financial_policy(context)
+    mission = "fixture-financial-audit"
+    plan = _role(mission, context, budget, REQUIRED)
+    return run_research(mission, context=context, policy=budget, required_evidence=REQUIRED,
+                        provider=plan.provider, captures=(plan.capture,),
+                        expected_capture_sha256=(plan.capture_sha256,))
+
+
+def audit_financial(context, panel, *, submission=None):
+    """Verify a complete dual submission or run the standalone four-claim fixture."""
     result = dict(version="AOS_FINANCIAL_AUDIT_V1", mode="SYNTHETIC_ONLY",
                   manifest_sha256=context.expected_sha256, status="BLOCKED", reason=None,
                   research_only=True, execution_permission=False, ledger_write_permission=False,
                   source_verified=False, formal_inference_permission=False,
                   actual_provider_calls=0, actual_provider_spend_usd_micros=0, verified={})
     try:
+        if submission is not None:
+            require(isinstance(submission, dict) and isinstance(submission.get("report_sha256"), str)
+                    and SHA.fullmatch(submission["report_sha256"]), "INVALID_PIN")
+            submission = parse_json(json.dumps(submission, allow_nan=False))
+            result["target_sha256"] = submission["report_sha256"]
+            _preflight(submission, context, result["target_sha256"], financial=True)
+            if submission["status"] == "ABSTAIN":
+                result["status"] = "ABSTENTION_RECORDED"
+                result["audit_sha256"] = digest(result)
+                return result
+            evidence = _submitted_evidence(submission, context)
+            if panel is None:
+                panel = financial_panel()
         expected = recompute_financial(panel, context)
         result["panel_sha256"] = panel.expected_sha256
-        names = tuple(dict.fromkeys(tool for tool, _ in REQUIRED))
-        calls = len(REQUIRED)
-        budget = Policy(names, calls, calls, calls * CALL_TIMEOUT_MS, calls * context.manifest_bytes)
-        mission = "fixture-financial-audit"
-        plan = _role(mission, context, budget, REQUIRED)
-        report = run_research(mission, context=context, policy=budget, required_evidence=REQUIRED,
-                              provider=plan.provider, captures=(plan.capture,),
-                              expected_capture_sha256=(plan.capture_sha256,))
-        result["research_sha256"] = report["report_sha256"]
-        require(report["status"] == COMPLETE, report["reason"] or "FINANCIAL_INCOMPLETE")
+        if submission is None:
+            report = _standalone_evidence(context)
+            result["research_sha256"] = report["report_sha256"]
+            require(report["status"] == COMPLETE, report["reason"] or "FINANCIAL_INCOMPLETE")
+            evidence = report["evidence"]
         start = (date.fromisoformat(context.anchor_date) - timedelta(weeks=WEEKS)).isoformat()
         verified = {}
-        for item in report["evidence"]:
+        for item in evidence:
             row = item["row"]
             metric, source = row["id"], row["source"]
             require(source["source_sha256"] != panel.expected_sha256, "FINANCIAL_SOURCE_REUSED")
@@ -141,9 +188,11 @@ def audit_financial(context, panel):
             verified[metric] = row["value"]
         require(verified.keys() == expected.keys(), "FINANCIAL_INCOMPLETE")
         result.update(status="MATCHED", verified=verified, sample_weeks=WEEKS,
-                      receipt_sha256=[item["receipt_sha256"] for item in report["evidence"]])
+                      receipt_sha256=[item["receipt_sha256"] for item in evidence])
     except ContractError as error:
         result["reason"] = str(error)
+    except (TypeError, ValueError, RecursionError):
+        result["reason"] = "REPORT_SCHEMA"
     result["audit_sha256"] = digest(result)
     return result
 

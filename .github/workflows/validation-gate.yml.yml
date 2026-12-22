@@ -182,6 +182,8 @@ jobs:
       - name: AOS independent financial audit (full 52-week sample)
         run: |
           python -m unittest discover -s tests -p test_aos_financial_audit.py
+          python -m unittest discover -s tests -p test_aos_orchestrated_financial.py
+          python -m aos.orchestrator financial
           python -m aos.research_auditor --financial
 
       - name: AOS public monitor and artifact replay (offline)

@@ -188,3 +188,18 @@ python3 -m aos.multi_benchmark --independent-te
 樣本涵蓋 2025-12-06 至 2026-12-05 共 53 個週六。外部現金流歸入左開右閉的週期，依剩餘日數加權。首週第 3 天存入 7，報酬為 (113 − 96 − 7) / (96 + 7 × 4/7) = 10%。次週末提領 3，該週及其後各週報酬為零。百分比與比率比較容差為 10⁻⁹，僅吸收浮點誤差。定義依據為 [CRO 計算核心](../../scripts/cro_shared_core_v183.mjs)及[伺服器轉接器](../../scripts/cro_server_adapter_v183.mjs)。
 
 此入口獨立於先前 26 週追蹤誤差案例。兩套資料都是離線合成樣本。Validation Gate 執行全部日期、金額、現金流、虧損、零波動、來源及各指標的負向案例。可 revert 本次提交回退，無資料遷移。
+
+### 協調器自動稽核四項財務指標
+
+從 repo 根目錄執行 `python3 -m aos.orchestrator financial`。Python 入口使用
+`context = financial_context()` 和 `coordinate("financial", context=context, budget=task_budget("financial", context))`。
+此任務保留原有工具權限。CIO 以快照與績效工具提交 PORT_NAV、RET_DIETZ、EFF_SHARPE，CRO 以風險工具提交 EFF_VOL。
+兩份計畫都通過預檢才執行。預留 4 次查詢和 4 次稽核回放，任一計畫遭拒即 ABSTAIN，工具執行 0 次。
+
+稽核 Agent 依固定分工重建計畫，逐份核對包含工具回執的完整聯合報告，再用上述 52 週資料重算。
+預設讀取固定樣本，可信呼叫端可傳入另行固定摘要的 FinancialPanel。
+成功時 `audit.target_sha256` 必須等於 `research_sha256`，`audit.status` 為 MATCHED，
+`findings` 依指標 ID 列出四筆含單位及來源的結果。提交被替換、資料不合或任一指標衝突時，
+回傳 BLOCKED 並扣留整組數值。資料仍為合成樣本，無外部模型或交易權限。
+既有 joint、screen 與 26 週追蹤誤差案例維持原口徑。Validation Gate 全量執行
+`test_aos_financial_audit.py` 和 `test_aos_orchestrated_financial.py`。回退可 revert 本次提交，無需資料遷移。
