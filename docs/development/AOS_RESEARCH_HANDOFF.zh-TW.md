@@ -215,3 +215,15 @@ python3 -m aos.multi_benchmark --independent-te
 | CIO、CRO、稽核 | 1/1 | 4/4 | 12/12 | 136 |
 
 只有第三組回放提交並取得獨立 52 週資料，結果衡量整套稽核流程。這 17 題是固定故障案例，無法估計實際錯誤發生率。耗時隨執行環境變動，重播時比較逐題判定、報告摘要與工具次數。Validation Gate 全量執行 test_aos_multi_financial_benchmark.py。可 revert 本次提交回退，無資料遷移。
+
+### 三組使用相同獨立財務資料
+
+執行 `python3 -m aos.multi_financial_benchmark --matched` 可重跑[逐題結果](../../examples/aos_multi_benchmark/matched-financial.json)。省略旗標保留 #365 基線。三組使用同一主資料、工具上限及 52 週樣本。單、雙 Agent 在評測中加入相同的數值重算與樣本核對。三 Agent 組先回放提交，12 題在回放時即攔截，剩餘 5 題進入重算。每題以 recomputed 記錄是否重算，upstream_report_sha256 保留上游報告摘要。
+
+| 組別 | 主資料錯值 | 提交錯值 | 單位錯誤 | 來源摘要錯誤 | 工具呼叫 |
+|---|---:|---:|---:|---:|---:|
+| 單 Agent 加重算 | 4/4 | 4/4 | 0/4 | 0/4 | 68 |
+| 雙 Agent 加重算 | 4/4 | 4/4 | 0/4 | 0/4 | 68 |
+| 三 Agent 含回放 | 4/4 | 4/4 | 4/4 | 4/4 | 136 |
+
+三組均通過正常題。與 #365 比較，獨立重算讓前兩組各多攔截 8 題。完整提交回放還能識別數值正確但單位或來源摘要遭替換的 8 題。此差異來自受測流程，無法單獨歸因於 Agent 人數。本機重算不計入工具呼叫。Validation Gate 透過 test_aos_multi_financial_benchmark.py 執行兩組完整矩陣。可 revert 本次提交回退，無資料遷移。
