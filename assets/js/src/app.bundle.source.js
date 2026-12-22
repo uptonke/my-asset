@@ -1866,6 +1866,47 @@ ${JSON.stringify(croCompact(candidates))}
             if (parent.storage !== 'SPLIT_V1') return parent;
             return econDetail.value?.reportId === parent.report_id ? econDetail.value.data : null;
         });
+        // Private estimator workspace. Select only precomputed, same-vintage results.
+        const labTab = ref(0), labIntercept = ref(0), labAsset = ref(0), labSquared = ref(0), labShock = ref(0);
+        const labNames = ['全球股票','台灣股票'];
+        const labNum = (x, digits=4) => Number.isFinite(x) ? x.toFixed(digits) : '—';
+        const labPct = x => Number.isFinite(x) ? labNum(100*x,3)+'%' : '—';
+        const labP = x => Number.isFinite(x) && x<0.0001 ? '<0.0001' : labNum(x);
+        const labData = computed(() => {
+            const report = econDisplayReport.value, w = report?.estimator_workspace;
+            return report?.status==='RESEARCH_ONLY' && report.research_only===true && report.execution_permission===false &&
+                w?.version===1 && w.research_only===true && w.execution_permission===false &&
+                w.status==='OK' && w.end===report.panel?.timestamps?.at(-1) ? w : null;
+        });
+        const labView = computed(() => {
+            const w=labData.value;
+            if (!w) return null;
+            const s=w.series?.[labAsset.value], dep=s?.dependence?.[labSquared.value];
+            const m=w.two_pass?.[labIntercept.value], ir=w.irf, shock=labShock.value, response=1-shock;
+            const rows=[];
+            let title='', unit='';
+            if (labTab.value===0 && w.gmm?.status==='OK') {
+                title='GMM 定價誤差'; unit='週報酬';
+                ['台灣股票','黃金','加密資產'].forEach((label,i)=>rows.push({label,value:w.gmm.pricing_error[i]}));
+            } else if (labTab.value===1 && dep?.status==='OK') {
+                title='自相關 ACF'; unit='係數';
+                dep.acf.forEach((a,i)=>rows.push({label:a.lag+' 週',value:a.coefficient,
+                    note:'PACF '+labNum(dep.pacf[i].coefficient)+' · Ljung–Box 校正 p '+labP(dep.ljung_box[i].p_value_holm)}));
+            } else if (labTab.value===2 && ir?.status==='OK') {
+                title=labNames[shock]+'衝擊 → '+labNames[response]+'反應'; unit='週報酬';
+                const ci=ir.intervals?.orthogonal;
+                ir.orthogonal.forEach((a,i)=>rows.push({label:'第 '+i+' 週',value:a[response][shock],
+                    note:ci ? '95% 區間 '+labPct(ci.low[i][response][shock])+' 至 '+labPct(ci.high[i][response][shock]) : '有效抽樣不足 95%，不列區間'}));
+            }
+            const scale=labTab.value===1 ? 1 : Math.max(0,...rows.map(r=>Number.isFinite(r.value)?Math.abs(r.value):0));
+            for (const row of rows) {
+                const width=scale && Number.isFinite(row.value) ? 50*Math.abs(row.value)/scale : 0;
+                row.style={left:(row.value<0?50-width:50)+'%',width:width+'%'};
+                row.display=labTab.value===1?labNum(row.value):labPct(row.value);
+            }
+            return {m,tests:s?.tests,rows,title,unit,decision:({STATIONARY:'支持平穩',NONSTATIONARY:'支持非平穩',CONFLICT:'檢定結論衝突',INCONCLUSIVE:'證據不足'})[s?.tests?.decision]};
+        });
+        // End private estimator workspace
         watch([performanceAttribution,isLoggedIn], ([next,logged],[previous,wasLogged]) => {
             if(logged&&wasLogged&&sameEconManifest(next?.financial_econometrics,previous?.financial_econometrics))return;
             ++econRequestEpoch;
@@ -10443,7 +10484,7 @@ chartFire.update();
             isAuthenticating, handleLogin, handleLogout, checkAuth, fireProgress,
             updateCharts, addFireTarget, macroRegime, enableBlackSwan, mcRisk, blViews, mcAvailableAssets, addBlView, enableInflation,
             generateAutoViews, runMonteCarlo, stressTestResults,
-            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, econSelectedAsset, econDiagnosticLag, econForecastChart, econDisplayReport, econDetailBusy, econDetailError, loadEconometricsDetail, econResearchDashboard, econResearchBusy, econResearchError, econResearchN, econResearchCurrent, econResearchPct, econResearchMb, econResearchP, loadResearchDashboard, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
+            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, econSelectedAsset, econDiagnosticLag, econForecastChart, labTab, labIntercept, labAsset, labSquared, labShock, labNames, labNum, labPct, labP, labData, labView, econDisplayReport, econDetailBusy, econDetailError, loadEconometricsDetail, econResearchDashboard, econResearchBusy, econResearchError, econResearchN, econResearchCurrent, econResearchPct, econResearchMb, econResearchP, loadResearchDashboard, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
             attrPeriod, attrPeriodOptions, attrEffectivePeriod, attrCash, attrTrade, attrTickerFilter, attrSideFilter, attrStatusFilter, attrSort, attrAllEvents, attrSides, attrStatuses, attrVisibleEvents,
             audtGroupSnapshots, audtStatusTone, audtReasonLabel, audtCountDelta, audtSnapshotFilter, audtPriorityFilter, audtSnapshotRows, audtSnapshotStatuses, audtSnapshotGroups, audtFindings, audtFindingGroups, audtPriorities, audtSeverityMax,
             perfScale, perfBar, perfFixed, perfTickerFilter, perfTickerSort, perfVisibleRows,

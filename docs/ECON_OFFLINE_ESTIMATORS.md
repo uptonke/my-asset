@@ -1,6 +1,12 @@
 # Offline ECON estimators
 
-Base `cf052c02de3a4f8f187dea2ad7f69e469425a689`. These are retrospective research functions. No report producer, prospective protocol, trading policy, storage, scheduled task or deployment depends on this package. Keep it outside the production report's top-level source signature. Rollback consists of reverting the package, fixtures, tests, documentation and CI step together.
+## Private report integration
+
+Open 金融計量 → 金融計量研究 → 計量工具. The private report builder attaches an optional estimator_workspace v1 to the authenticated ECON detail on a full rebuild. Older reports need a new full build. MC-only refreshes reuse the original vintage. No new RPC, browser computation of estimates, public data file, trading authority or change to the frozen panel protocol is involved.
+
+The projection uses the last 104 Saturday anchors (minimum 52), preserving gaps. Pricing subtracts the configured cash proxy from global equity and each of Taiwan equity, gold and crypto. The TWD cash proxy includes FX risk. The intercept setting affects only the second pass. Diagnostics and VAR use weekly TWD total-return proxies. Johansen uses log adjusted prices converted to TWD. Changing the direction of a shock retains global equity first in the Cholesky ordering. Missing series block dependent calculations independently.
+
+Rollback the UI and producer change together. Existing clients ignore the optional field. The estimator library remains usable offline.
 
 ## Using the synthetic panel
 

@@ -98,3 +98,32 @@
  :is(#research-risk,#research-econometrics) .risk-chart-row {grid-template-columns:70px minmax(0,1fr) 65px;gap:5px}
  :is(#research-risk,#research-econometrics) .risk-chart-scale {margin-left:75px;margin-right:70px}
 }
+
+/* Private ECON estimator workspace */
+#research-econometrics .econ-lab {
+  --lab-line:var(--terminal-border,#344359);
+  display:grid; grid-template-columns:minmax(0,1fr); gap:14px; padding:16px;
+  background:#101a2a; color:#e8edf5; border:1px solid var(--lab-line);
+  border-radius:10px; font-variant-numeric:tabular-nums; line-height:1.6;
+}
+.econ-lab header,.econ-lab .lab-switch {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.econ-lab header {justify-content:space-between}
+.econ-lab header span,.econ-lab p,.econ-lab small {font-size:13px;color:#b6c6da;margin:0}
+.econ-lab h4,.econ-lab h5 {margin:0;font-size:16px;font-weight:650}
+.econ-lab button,.econ-lab select {background:#19283b;border:1px solid #43536b;border-radius:6px;color:#e8edf5;padding:6px 10px;min-height:40px;font-size:14px}
+.econ-lab button[aria-pressed=true] {background:#183e47;border-color:#5edacc;color:#acf9ed}
+.econ-lab :is(button,select):focus-visible {outline:2px solid #ffcc76;outline-offset:2px}
+.econ-lab .lab-body {display:grid;gap:10px;font-size:14px}
+.econ-lab .lab-metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:1px;background:var(--lab-line)}
+.econ-lab .lab-metrics>div {background:#172537;padding:10px;color:#bdd0e4;font-size:13px}
+.econ-lab strong {display:block;color:#f3f7fc;font-size:18px}
+.econ-lab .lab-row {display:grid;align-items:center;grid-template-columns:6em minmax(30px,1fr) 6em;gap:8px;padding:7px 0;border-bottom:1px solid var(--lab-line);font-size:13px}
+.econ-lab .lab-row b {text-align:right}
+.econ-lab .lab-track {position:relative;height:18px;background:linear-gradient(90deg,transparent calc(50% - 1px),#9dacbd 50%,transparent calc(50% + 1px))}
+.econ-lab .lab-track i {position:absolute;background:#60d1c2;top:4px;height:10px}
+.econ-lab .lab-row small {grid-column:1/-1}
+@media (max-width:560px) {
+  #research-econometrics .econ-lab {padding:10px}
+  .econ-lab .lab-switch button {flex:1;padding:4px;font-size:13px}
+  .econ-lab .lab-row {grid-template-columns:5em minmax(12px,1fr) 5.5em}
+}

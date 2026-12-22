@@ -219,3 +219,46 @@ class Offline(unittest.TestCase):
         ]
         q = 600 * 602 * sum(r * r / (600 - h) for h, r in enumerate(rho, 1))
         self.assertAlmostEqual(residual["ljung_box"][2]["p_value"], chi2.sf(q, 4))
+
+    def test_private_workspace(self):
+        from offline_econ.workspace import project
+
+        dates = (
+            pd.date_range("2020-01-04", periods=104, freq="W-SAT")
+            .strftime("%Y-%m-%d")
+            .tolist()
+        )
+        names = ["global_equity", "taiwan_equity", "cash", "gold", "crypto"]
+        panel = {
+            "research_only": True,
+            "execution_permission": False,
+            "timestamps": dates,
+            "columns": [
+                "timestamp",
+                "asset_id",
+                "twd_total_return_proxy",
+                "adjusted_price",
+                "fx_rate",
+            ],
+            "rows": [],
+        }
+        for key, col in zip(names, ["f", "r1", "w", "r2", "r3"]):
+            values = self.data[col].iloc[:104].to_numpy()
+            if key == "cash":
+                values = values / 10000
+            price = 100 * np.cumprod(1 + values)
+            panel["rows"].extend(
+                [date, "benchmark:" + key, v, p, 1]
+                for date, v, p in zip(dates, values, price)
+            )
+        result = project(panel)
+        json.dumps(result, allow_nan=False)
+        self.assertEqual(result["end"], dates[-1])
+        self.assertEqual(result["gmm"]["df"], 2)
+        self.assertEqual(result["irf"]["status"], "OK")
+        self.assertEqual(result["series"][0]["tests"]["status"], "OK")
+        self.assertEqual(len(result["two_pass"]), 2)
+        panel["rows"][-1][2] = None
+        self.assertEqual(project(panel)["gmm"]["status"], "UNAVAILABLE")
+        panel["execution_permission"] = True
+        self.assertEqual(project(panel)["status"], "UNAVAILABLE")
