@@ -70,7 +70,7 @@ def _role(mission, context, policy, required, invalid_plan=False):
     for index, (tool, metric) in enumerate(required):
         steps.append({
             "id": f"evidence-{index}",
-            "tool": "unauthorized_tool" if invalid_plan and (tool, metric) == RISK else tool,
+            "tool": "unauthorized_tool" if invalid_plan and tool == RISK[0] else tool,
             "arguments": {"tool_version": TOOL_VERSION, "anchor_date": context.anchor_date,
                           "decision_at": context.decision_at,
                           "source_manifest_sha256": context.expected_sha256,
