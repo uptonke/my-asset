@@ -183,6 +183,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -p test_aos_financial_audit.py
           python -m unittest discover -s tests -p test_aos_orchestrated_financial.py
+          python -m unittest discover -s tests -p test_aos_multi_financial_benchmark.py
           python -m aos.orchestrator financial
           python -m aos.research_auditor --financial
 

@@ -203,3 +203,15 @@ python3 -m aos.multi_benchmark --independent-te
 回傳 BLOCKED 並扣留整組數值。資料仍為合成樣本，無外部模型或交易權限。
 既有 joint、screen 與 26 週追蹤誤差案例維持原口徑。Validation Gate 全量執行
 `test_aos_financial_audit.py` 和 `test_aos_orchestrated_financial.py`。回退可 revert 本次提交，無需資料遷移。
+
+### 四項財務指標的三組對照評測
+
+執行 `python3 -m aos.multi_financial_benchmark` 可重跑[逐題結果](../../examples/aos_multi_benchmark/financial.json)。每題輪替執行順序，三組共用主資料與 8 次工具上限。正常題要求四個數值、單位、來源摘要及資料日期全部符合。另對每個指標分別改錯主資料、提交數值、單位或來源摘要。提交錯誤僅注入首次輸出。攔截須符合預期原因且扣留全部數值。
+
+| 離線組別 | 正常題 | 主資料錯誤攔截 | 提交錯誤攔截 | 工具次數 |
+|---|---:|---:|---:|---:|
+| 單 Agent | 1/1 | 0/4 | 0/12 | 68 |
+| CIO、CRO | 1/1 | 0/4 | 0/12 | 68 |
+| CIO、CRO、稽核 | 1/1 | 4/4 | 12/12 | 136 |
+
+只有第三組回放提交並取得獨立 52 週資料，結果衡量整套稽核流程。這 17 題是固定故障案例，無法估計實際錯誤發生率。耗時隨執行環境變動，重播時比較逐題判定、報告摘要與工具次數。Validation Gate 全量執行 test_aos_multi_financial_benchmark.py。可 revert 本次提交回退，無資料遷移。
