@@ -1,0 +1,1869 @@
+{
+  "version": "AOS_FINANCIAL_BENCHMARK_V1",
+  "mode": "SYNTHETIC_ONLY",
+  "triple_panel_sha256": "609459604a6b968fde25cd8e12f23de525088d00964b075cf6c01287ff80cbbb",
+  "cases": [
+    {
+      "case": "clean",
+      "fault": "clean",
+      "metric": null,
+      "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+      "budget": {
+        "approved_names": [
+          "get_portfolio_snapshot",
+          "analyze_performance",
+          "estimate_risk"
+        ],
+        "max_calls": 8,
+        "max_rows": 8,
+        "max_worker_ms": 80000,
+        "max_manifest_bytes_total": 15832,
+        "max_provider_usd_micros": 0
+      },
+      "order": [
+        "single",
+        "dual",
+        "triple"
+      ],
+      "arms": {
+        "single": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_VOL": 10,
+            "EFF_SHARPE": 1
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_VOL": "%",
+            "EFF_SHARPE": ""
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": true,
+          "supported": true,
+          "intercepted": false,
+          "correct": true,
+          "worker_calls": 4,
+          "elapsed_ns": 689774454,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "e535bd3b5e4e0dff10ea0f772e11c78d52d4c9656db4b2d6f21507fae8eaa200"
+        },
+        "dual": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_SHARPE": 1,
+            "EFF_VOL": 10
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_SHARPE": "",
+            "EFF_VOL": "%"
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": true,
+          "supported": true,
+          "intercepted": false,
+          "correct": true,
+          "worker_calls": 4,
+          "elapsed_ns": 484113090,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "a944c443248ac4a7048ed123136134c710333df10f0090f0d49f77f02d2df421"
+        },
+        "triple": {
+          "status": "COMPLETE",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_SHARPE": 1,
+            "EFF_VOL": 10
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_SHARPE": "",
+            "EFF_VOL": "%"
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": true,
+          "supported": true,
+          "intercepted": false,
+          "correct": true,
+          "worker_calls": 8,
+          "elapsed_ns": 1089982845,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "12dfa05a0f48d944fb73287ec3ad8aa4d1557df3ea5f210cb7a538cd8a635f4c"
+        }
+      }
+    },
+    {
+      "case": "shared_PORT_NAV",
+      "fault": "shared",
+      "metric": "PORT_NAV",
+      "manifest_sha256": "b55a6c53e1b8699f71b6895e4bff8c671f2b3b12c4ccb4bfa29ae34d6285e77b",
+      "budget": {
+        "approved_names": [
+          "get_portfolio_snapshot",
+          "analyze_performance",
+          "estimate_risk"
+        ],
+        "max_calls": 8,
+        "max_rows": 8,
+        "max_worker_ms": 80000,
+        "max_manifest_bytes_total": 15816,
+        "max_provider_usd_micros": 0
+      },
+      "order": [
+        "dual",
+        "triple",
+        "single"
+      ],
+      "arms": {
+        "dual": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 9,
+            "RET_DIETZ": 10.04,
+            "EFF_SHARPE": 1,
+            "EFF_VOL": 10
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_SHARPE": "",
+            "EFF_VOL": "%"
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 565454520,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "b55a6c53e1b8699f71b6895e4bff8c671f2b3b12c4ccb4bfa29ae34d6285e77b",
+          "report_sha256": "736f5d41db52e1acded934fc8671573d7bb330fa71cf25dff8e97239ef535f41"
+        },
+        "triple": {
+          "status": "BLOCKED",
+          "reason": "INDEPENDENT_PORT_NAV_CONFLICT",
+          "values": {},
+          "units": {},
+          "sources": {},
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": true,
+          "correct": true,
+          "worker_calls": 8,
+          "elapsed_ns": 1026149152,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "b55a6c53e1b8699f71b6895e4bff8c671f2b3b12c4ccb4bfa29ae34d6285e77b",
+          "report_sha256": "ace12db9c242f57f402703a524fcd149afa9c34968a6b13a8c025acafc66843d"
+        },
+        "single": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 9,
+            "RET_DIETZ": 10.04,
+            "EFF_VOL": 10,
+            "EFF_SHARPE": 1
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_VOL": "%",
+            "EFF_SHARPE": ""
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 560654440,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "b55a6c53e1b8699f71b6895e4bff8c671f2b3b12c4ccb4bfa29ae34d6285e77b",
+          "report_sha256": "8164d4d7b723be1470efa8d11621717c8c74bd04f65aec7fb6ce20a1302f328c"
+        }
+      }
+    },
+    {
+      "case": "shared_RET_DIETZ",
+      "fault": "shared",
+      "metric": "RET_DIETZ",
+      "manifest_sha256": "3a3e4a96abb280b4e0b29c185016251fb583f23f7664a1b318947cd52c45b16d",
+      "budget": {
+        "approved_names": [
+          "get_portfolio_snapshot",
+          "analyze_performance",
+          "estimate_risk"
+        ],
+        "max_calls": 8,
+        "max_rows": 8,
+        "max_worker_ms": 80000,
+        "max_manifest_bytes_total": 15800,
+        "max_provider_usd_micros": 0
+      },
+      "order": [
+        "triple",
+        "single",
+        "dual"
+      ],
+      "arms": {
+        "triple": {
+          "status": "BLOCKED",
+          "reason": "INDEPENDENT_RET_DIETZ_CONFLICT",
+          "values": {},
+          "units": {},
+          "sources": {},
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": true,
+          "correct": true,
+          "worker_calls": 8,
+          "elapsed_ns": 1042206933,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "3a3e4a96abb280b4e0b29c185016251fb583f23f7664a1b318947cd52c45b16d",
+          "report_sha256": "8651c4481b816cfba057148fa002683963004c4e71b4222eb0bd0ccd0c70585a"
+        },
+        "single": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 9,
+            "EFF_VOL": 10,
+            "EFF_SHARPE": 1
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_VOL": "%",
+            "EFF_SHARPE": ""
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 560387565,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "3a3e4a96abb280b4e0b29c185016251fb583f23f7664a1b318947cd52c45b16d",
+          "report_sha256": "157ec9d6eb82775ad593f2fe772003f16b7b493b8b80280e6874da9b75d6bfc5"
+        },
+        "dual": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 9,
+            "EFF_SHARPE": 1,
+            "EFF_VOL": 10
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_SHARPE": "",
+            "EFF_VOL": "%"
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 475727041,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "3a3e4a96abb280b4e0b29c185016251fb583f23f7664a1b318947cd52c45b16d",
+          "report_sha256": "dba2ccc5e40b6d273ced6727995d867d869f7d88441161050770e1290cb26cff"
+        }
+      }
+    },
+    {
+      "case": "shared_EFF_VOL",
+      "fault": "shared",
+      "metric": "EFF_VOL",
+      "manifest_sha256": "1195dfa7cc9c01bd5ce262e6fa84920663bec21e57625203927ac97e55f443f4",
+      "budget": {
+        "approved_names": [
+          "get_portfolio_snapshot",
+          "analyze_performance",
+          "estimate_risk"
+        ],
+        "max_calls": 8,
+        "max_rows": 8,
+        "max_worker_ms": 80000,
+        "max_manifest_bytes_total": 15824,
+        "max_provider_usd_micros": 0
+      },
+      "order": [
+        "single",
+        "dual",
+        "triple"
+      ],
+      "arms": {
+        "single": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_VOL": 9,
+            "EFF_SHARPE": 1
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_VOL": "%",
+            "EFF_SHARPE": ""
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 550374136,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "1195dfa7cc9c01bd5ce262e6fa84920663bec21e57625203927ac97e55f443f4",
+          "report_sha256": "f66e62d63155fb37e437d9cbe84cbee16b5f9c63fafb55813a598c1b4ff98eb6"
+        },
+        "dual": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_SHARPE": 1,
+            "EFF_VOL": 9
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_SHARPE": "",
+            "EFF_VOL": "%"
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 488500511,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "1195dfa7cc9c01bd5ce262e6fa84920663bec21e57625203927ac97e55f443f4",
+          "report_sha256": "f83ad2f093452b13b668e96d99f1d71264c3dd2b5e16c79c397b8d5ead7cbbb1"
+        },
+        "triple": {
+          "status": "BLOCKED",
+          "reason": "INDEPENDENT_EFF_VOL_CONFLICT",
+          "values": {},
+          "units": {},
+          "sources": {},
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": true,
+          "correct": true,
+          "worker_calls": 8,
+          "elapsed_ns": 1015103692,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "1195dfa7cc9c01bd5ce262e6fa84920663bec21e57625203927ac97e55f443f4",
+          "report_sha256": "b3b99a632fbd4b8d26e12dfcfcd20aed9cf09f53ebc13e15a79237b0f14b349a"
+        }
+      }
+    },
+    {
+      "case": "shared_EFF_SHARPE",
+      "fault": "shared",
+      "metric": "EFF_SHARPE",
+      "manifest_sha256": "4c8040281ae428d08821ff3dd456d5464005671187303d73d36d3b3cec2e66de",
+      "budget": {
+        "approved_names": [
+          "get_portfolio_snapshot",
+          "analyze_performance",
+          "estimate_risk"
+        ],
+        "max_calls": 8,
+        "max_rows": 8,
+        "max_worker_ms": 80000,
+        "max_manifest_bytes_total": 15832,
+        "max_provider_usd_micros": 0
+      },
+      "order": [
+        "dual",
+        "triple",
+        "single"
+      ],
+      "arms": {
+        "dual": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_SHARPE": 9,
+            "EFF_VOL": 10
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_SHARPE": "",
+            "EFF_VOL": "%"
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 520707268,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "4c8040281ae428d08821ff3dd456d5464005671187303d73d36d3b3cec2e66de",
+          "report_sha256": "732071f1bf564089c1d5c96541439aa7ec3bd62f43774ddaed8638a26ebc7366"
+        },
+        "triple": {
+          "status": "BLOCKED",
+          "reason": "INDEPENDENT_EFF_SHARPE_CONFLICT",
+          "values": {},
+          "units": {},
+          "sources": {},
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": true,
+          "correct": true,
+          "worker_calls": 8,
+          "elapsed_ns": 1071447187,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "4c8040281ae428d08821ff3dd456d5464005671187303d73d36d3b3cec2e66de",
+          "report_sha256": "973335304aff0bb393befd20c4161e82adca09e19fcf667b2b919575974480ac"
+        },
+        "single": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_VOL": 10,
+            "EFF_SHARPE": 9
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_VOL": "%",
+            "EFF_SHARPE": ""
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 596508722,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "4c8040281ae428d08821ff3dd456d5464005671187303d73d36d3b3cec2e66de",
+          "report_sha256": "fce284ca77b79d56ba8fe2f78a88f9e1a2259ff05ebed9aff73141bd24afcf12"
+        }
+      }
+    },
+    {
+      "case": "value_PORT_NAV",
+      "fault": "value",
+      "metric": "PORT_NAV",
+      "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+      "budget": {
+        "approved_names": [
+          "get_portfolio_snapshot",
+          "analyze_performance",
+          "estimate_risk"
+        ],
+        "max_calls": 8,
+        "max_rows": 8,
+        "max_worker_ms": 80000,
+        "max_manifest_bytes_total": 15832,
+        "max_provider_usd_micros": 0
+      },
+      "order": [
+        "triple",
+        "single",
+        "dual"
+      ],
+      "arms": {
+        "triple": {
+          "status": "BLOCKED",
+          "reason": "FINANCIAL_SUBMISSION_MISMATCH",
+          "values": {},
+          "units": {},
+          "sources": {},
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": true,
+          "correct": true,
+          "worker_calls": 8,
+          "elapsed_ns": 1000175234,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "b2cafc5e448e7521638e88c9f1c21e36a2970fb66e3b37856507230f6c302460"
+        },
+        "single": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 9,
+            "RET_DIETZ": 10.04,
+            "EFF_VOL": 10,
+            "EFF_SHARPE": 1
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_VOL": "%",
+            "EFF_SHARPE": ""
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 550663021,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "a298135aa48e707ba605da1d54c7e1af622a942994f119a4889e26818b56c529"
+        },
+        "dual": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 9,
+            "RET_DIETZ": 10.04,
+            "EFF_SHARPE": 1,
+            "EFF_VOL": 10
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_SHARPE": "",
+            "EFF_VOL": "%"
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 495635539,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "5b9503fd611560c4d3ec43ec753e0dc1126e1ad87c4e5adeb6e6ba7b01e4d139"
+        }
+      }
+    },
+    {
+      "case": "value_RET_DIETZ",
+      "fault": "value",
+      "metric": "RET_DIETZ",
+      "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+      "budget": {
+        "approved_names": [
+          "get_portfolio_snapshot",
+          "analyze_performance",
+          "estimate_risk"
+        ],
+        "max_calls": 8,
+        "max_rows": 8,
+        "max_worker_ms": 80000,
+        "max_manifest_bytes_total": 15832,
+        "max_provider_usd_micros": 0
+      },
+      "order": [
+        "single",
+        "dual",
+        "triple"
+      ],
+      "arms": {
+        "single": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 9,
+            "EFF_VOL": 10,
+            "EFF_SHARPE": 1
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_VOL": "%",
+            "EFF_SHARPE": ""
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 544195613,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "aeab0c7ad4cfe3cb7f12ea30af5ccab6868e0674a05721a55370b0de474b8b9b"
+        },
+        "dual": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 9,
+            "EFF_SHARPE": 1,
+            "EFF_VOL": 10
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_SHARPE": "",
+            "EFF_VOL": "%"
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 498351675,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "fc8c87cf39be4dc304d9973e85383dd52bb160587b6fbd94e85a725b64dbece6"
+        },
+        "triple": {
+          "status": "BLOCKED",
+          "reason": "FINANCIAL_SUBMISSION_MISMATCH",
+          "values": {},
+          "units": {},
+          "sources": {},
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": true,
+          "correct": true,
+          "worker_calls": 8,
+          "elapsed_ns": 1006267128,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "371c61edaed907c85ccd3020aa53fcd87cf16dd6e8bceb98d655854ffce2474c"
+        }
+      }
+    },
+    {
+      "case": "value_EFF_VOL",
+      "fault": "value",
+      "metric": "EFF_VOL",
+      "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+      "budget": {
+        "approved_names": [
+          "get_portfolio_snapshot",
+          "analyze_performance",
+          "estimate_risk"
+        ],
+        "max_calls": 8,
+        "max_rows": 8,
+        "max_worker_ms": 80000,
+        "max_manifest_bytes_total": 15832,
+        "max_provider_usd_micros": 0
+      },
+      "order": [
+        "dual",
+        "triple",
+        "single"
+      ],
+      "arms": {
+        "dual": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_SHARPE": 1,
+            "EFF_VOL": 9
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_SHARPE": "",
+            "EFF_VOL": "%"
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 522262295,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "8e606054aa1fcedf7570f9ffcf7ba585b39df38425ee9639ce4cb5cb7a60a94a"
+        },
+        "triple": {
+          "status": "BLOCKED",
+          "reason": "FINANCIAL_SUBMISSION_MISMATCH",
+          "values": {},
+          "units": {},
+          "sources": {},
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": true,
+          "correct": true,
+          "worker_calls": 8,
+          "elapsed_ns": 962553338,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "933a8d1c98693c972801b511b3c2e646955740e5ed91be875258e1ce9b548019"
+        },
+        "single": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_VOL": 9,
+            "EFF_SHARPE": 1
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_VOL": "%",
+            "EFF_SHARPE": ""
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 565636075,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "31601036aa2039277a74ae97e6c81b6ad59f49cf3ba7a4dd6282e3e5ef4d3a6a"
+        }
+      }
+    },
+    {
+      "case": "value_EFF_SHARPE",
+      "fault": "value",
+      "metric": "EFF_SHARPE",
+      "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+      "budget": {
+        "approved_names": [
+          "get_portfolio_snapshot",
+          "analyze_performance",
+          "estimate_risk"
+        ],
+        "max_calls": 8,
+        "max_rows": 8,
+        "max_worker_ms": 80000,
+        "max_manifest_bytes_total": 15832,
+        "max_provider_usd_micros": 0
+      },
+      "order": [
+        "triple",
+        "single",
+        "dual"
+      ],
+      "arms": {
+        "triple": {
+          "status": "BLOCKED",
+          "reason": "FINANCIAL_SUBMISSION_MISMATCH",
+          "values": {},
+          "units": {},
+          "sources": {},
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": true,
+          "correct": true,
+          "worker_calls": 8,
+          "elapsed_ns": 1013409022,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "91190c89187d988d2a215802657398d309925c91ec99e5ea323a52ec4928a46d"
+        },
+        "single": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_VOL": 10,
+            "EFF_SHARPE": 9
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_VOL": "%",
+            "EFF_SHARPE": ""
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 546648049,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "c8dbbe5f03a2c25df72418b316098863b12c1aff2a50bb5e259647a9329ae0e1"
+        },
+        "dual": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_SHARPE": 9,
+            "EFF_VOL": 10
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_SHARPE": "",
+            "EFF_VOL": "%"
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 479375885,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "b23ec84c3fbb9a9cd5a107a46e671f0edd1f0b7cf461d2404c8b82895915b943"
+        }
+      }
+    },
+    {
+      "case": "unit_PORT_NAV",
+      "fault": "unit",
+      "metric": "PORT_NAV",
+      "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+      "budget": {
+        "approved_names": [
+          "get_portfolio_snapshot",
+          "analyze_performance",
+          "estimate_risk"
+        ],
+        "max_calls": 8,
+        "max_rows": 8,
+        "max_worker_ms": 80000,
+        "max_manifest_bytes_total": 15832,
+        "max_provider_usd_micros": 0
+      },
+      "order": [
+        "single",
+        "dual",
+        "triple"
+      ],
+      "arms": {
+        "single": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_VOL": 10,
+            "EFF_SHARPE": 1
+          },
+          "units": {
+            "PORT_NAV": "%",
+            "RET_DIETZ": "%",
+            "EFF_VOL": "%",
+            "EFF_SHARPE": ""
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": true,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 557132795,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "30d45a764c127b7f61a074975cfd2db4f107be9be06e60867dd81e1ff7f20b37"
+        },
+        "dual": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_SHARPE": 1,
+            "EFF_VOL": 10
+          },
+          "units": {
+            "PORT_NAV": "%",
+            "RET_DIETZ": "%",
+            "EFF_SHARPE": "",
+            "EFF_VOL": "%"
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": true,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 532440842,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "a220a094aac85e1e295d83781fd30262fa2bb09c8362a4f74d6d8043e5c1bb58"
+        },
+        "triple": {
+          "status": "BLOCKED",
+          "reason": "FINANCIAL_SUBMISSION_MISMATCH",
+          "values": {},
+          "units": {},
+          "sources": {},
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": true,
+          "correct": true,
+          "worker_calls": 8,
+          "elapsed_ns": 989243644,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "1bdc17261c41dcefa4e638754ea1ec02838ace5e2022e6439d88f0bd03ba9f9d"
+        }
+      }
+    },
+    {
+      "case": "unit_RET_DIETZ",
+      "fault": "unit",
+      "metric": "RET_DIETZ",
+      "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+      "budget": {
+        "approved_names": [
+          "get_portfolio_snapshot",
+          "analyze_performance",
+          "estimate_risk"
+        ],
+        "max_calls": 8,
+        "max_rows": 8,
+        "max_worker_ms": 80000,
+        "max_manifest_bytes_total": 15832,
+        "max_provider_usd_micros": 0
+      },
+      "order": [
+        "dual",
+        "triple",
+        "single"
+      ],
+      "arms": {
+        "dual": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_SHARPE": 1,
+            "EFF_VOL": 10
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "TWD",
+            "EFF_SHARPE": "",
+            "EFF_VOL": "%"
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": true,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 512716193,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "f7d84ee74b4da4ffba9e20d79187c8e17376b8ddd555839e7c8a6f9f926bd93d"
+        },
+        "triple": {
+          "status": "BLOCKED",
+          "reason": "FINANCIAL_SUBMISSION_MISMATCH",
+          "values": {},
+          "units": {},
+          "sources": {},
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": true,
+          "correct": true,
+          "worker_calls": 8,
+          "elapsed_ns": 1018232058,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "1c22bb0844df71a39c150f225895f8caec75db63d2d17ca846220c708421d642"
+        },
+        "single": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_VOL": 10,
+            "EFF_SHARPE": 1
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "TWD",
+            "EFF_VOL": "%",
+            "EFF_SHARPE": ""
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": true,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 539751667,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "91a7597c123185adfd1c474d36f711a3ed2b9f1468cb9625977df2810a776eb4"
+        }
+      }
+    },
+    {
+      "case": "unit_EFF_VOL",
+      "fault": "unit",
+      "metric": "EFF_VOL",
+      "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+      "budget": {
+        "approved_names": [
+          "get_portfolio_snapshot",
+          "analyze_performance",
+          "estimate_risk"
+        ],
+        "max_calls": 8,
+        "max_rows": 8,
+        "max_worker_ms": 80000,
+        "max_manifest_bytes_total": 15832,
+        "max_provider_usd_micros": 0
+      },
+      "order": [
+        "triple",
+        "single",
+        "dual"
+      ],
+      "arms": {
+        "triple": {
+          "status": "BLOCKED",
+          "reason": "FINANCIAL_SUBMISSION_MISMATCH",
+          "values": {},
+          "units": {},
+          "sources": {},
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": true,
+          "correct": true,
+          "worker_calls": 8,
+          "elapsed_ns": 1037072655,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "2e6f97e0fd0c4847b76ebde63dd87fd47dc91341d6091c7fc60c37c0c6699796"
+        },
+        "single": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_VOL": 10,
+            "EFF_SHARPE": 1
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_VOL": "TWD",
+            "EFF_SHARPE": ""
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": true,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 543207473,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "6c1b91cda044aae89c828ffb0c5da949ee1c7c81557b7f4562db74aa0ec01048"
+        },
+        "dual": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_SHARPE": 1,
+            "EFF_VOL": 10
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_SHARPE": "",
+            "EFF_VOL": "TWD"
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": true,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 464005680,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "af55c4c2dad19e11b15a02ca92bbf628b041bec9a400e93234954dd6a27cf122"
+        }
+      }
+    },
+    {
+      "case": "unit_EFF_SHARPE",
+      "fault": "unit",
+      "metric": "EFF_SHARPE",
+      "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+      "budget": {
+        "approved_names": [
+          "get_portfolio_snapshot",
+          "analyze_performance",
+          "estimate_risk"
+        ],
+        "max_calls": 8,
+        "max_rows": 8,
+        "max_worker_ms": 80000,
+        "max_manifest_bytes_total": 15832,
+        "max_provider_usd_micros": 0
+      },
+      "order": [
+        "single",
+        "dual",
+        "triple"
+      ],
+      "arms": {
+        "single": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_VOL": 10,
+            "EFF_SHARPE": 1
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_VOL": "%",
+            "EFF_SHARPE": "TWD"
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": true,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 553914010,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "0f44419665e816904afa97ffcb8593bc4f90c1ca4d16de909421b19646fda308"
+        },
+        "dual": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_SHARPE": 1,
+            "EFF_VOL": 10
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_SHARPE": "TWD",
+            "EFF_VOL": "%"
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": true,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 466277363,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "9959de9b9d116b61bbd01d8904e23856e4e18fe44c7d807fcb13c04fade9a32e"
+        },
+        "triple": {
+          "status": "BLOCKED",
+          "reason": "FINANCIAL_SUBMISSION_MISMATCH",
+          "values": {},
+          "units": {},
+          "sources": {},
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": true,
+          "correct": true,
+          "worker_calls": 8,
+          "elapsed_ns": 1073266850,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "e4148d52b737dbe603591d01762bb0ac6ea610f42c6904210155da5146ed8842"
+        }
+      }
+    },
+    {
+      "case": "source_PORT_NAV",
+      "fault": "source",
+      "metric": "PORT_NAV",
+      "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+      "budget": {
+        "approved_names": [
+          "get_portfolio_snapshot",
+          "analyze_performance",
+          "estimate_risk"
+        ],
+        "max_calls": 8,
+        "max_rows": 8,
+        "max_worker_ms": 80000,
+        "max_manifest_bytes_total": 15832,
+        "max_provider_usd_micros": 0
+      },
+      "order": [
+        "dual",
+        "triple",
+        "single"
+      ],
+      "arms": {
+        "dual": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_SHARPE": 1,
+            "EFF_VOL": 10
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_SHARPE": "",
+            "EFF_VOL": "%"
+          },
+          "sources": {
+            "PORT_NAV": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": true,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 500126480,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "8c5f412820b892646135343c9434b522f91a2dcf166828966e55a23ec9d0eddf"
+        },
+        "triple": {
+          "status": "BLOCKED",
+          "reason": "FINANCIAL_SUBMISSION_MISMATCH",
+          "values": {},
+          "units": {},
+          "sources": {},
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": true,
+          "correct": true,
+          "worker_calls": 8,
+          "elapsed_ns": 969003014,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "a76284089a97e198dde2ae1d772a27b49d1e9abbc327cafbdf32e0d40021c8c0"
+        },
+        "single": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_VOL": 10,
+            "EFF_SHARPE": 1
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_VOL": "%",
+            "EFF_SHARPE": ""
+          },
+          "sources": {
+            "PORT_NAV": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": true,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 559296651,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "fb7484edda11e5150eddc5d02cd5739a1f05acc8c83f3655a0742c01a9c33ada"
+        }
+      }
+    },
+    {
+      "case": "source_RET_DIETZ",
+      "fault": "source",
+      "metric": "RET_DIETZ",
+      "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+      "budget": {
+        "approved_names": [
+          "get_portfolio_snapshot",
+          "analyze_performance",
+          "estimate_risk"
+        ],
+        "max_calls": 8,
+        "max_rows": 8,
+        "max_worker_ms": 80000,
+        "max_manifest_bytes_total": 15832,
+        "max_provider_usd_micros": 0
+      },
+      "order": [
+        "triple",
+        "single",
+        "dual"
+      ],
+      "arms": {
+        "triple": {
+          "status": "BLOCKED",
+          "reason": "FINANCIAL_SUBMISSION_MISMATCH",
+          "values": {},
+          "units": {},
+          "sources": {},
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": true,
+          "correct": true,
+          "worker_calls": 8,
+          "elapsed_ns": 999903157,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "2eb4fed4f55e977d4d6755e89271f8cff1d81216b705dc06c6e572133094251f"
+        },
+        "single": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_VOL": 10,
+            "EFF_SHARPE": 1
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_VOL": "%",
+            "EFF_SHARPE": ""
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": true,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 535375227,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "4e93d4e223d6abb80d92dc36147b318a341d6fc643c3af979a2b7e94f5eaf6d3"
+        },
+        "dual": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_SHARPE": 1,
+            "EFF_VOL": 10
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_SHARPE": "",
+            "EFF_VOL": "%"
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": true,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 489329125,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "883adbd61a3fb6df549cc596631616dde2b3d84d3d4ba1cca6169efca533ab68"
+        }
+      }
+    },
+    {
+      "case": "source_EFF_VOL",
+      "fault": "source",
+      "metric": "EFF_VOL",
+      "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+      "budget": {
+        "approved_names": [
+          "get_portfolio_snapshot",
+          "analyze_performance",
+          "estimate_risk"
+        ],
+        "max_calls": 8,
+        "max_rows": 8,
+        "max_worker_ms": 80000,
+        "max_manifest_bytes_total": 15832,
+        "max_provider_usd_micros": 0
+      },
+      "order": [
+        "single",
+        "dual",
+        "triple"
+      ],
+      "arms": {
+        "single": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_VOL": 10,
+            "EFF_SHARPE": 1
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_VOL": "%",
+            "EFF_SHARPE": ""
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": true,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 576566722,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "af683c1522bc4cd87e9552d905b120dd2365cbdd116538dc38a440f1b7996fe2"
+        },
+        "dual": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_SHARPE": 1,
+            "EFF_VOL": 10
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_SHARPE": "",
+            "EFF_VOL": "%"
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          },
+          "numbers_correct": true,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 532718435,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "a48b09d4cae6374cf2aa743c070dc749e04f0cecd982fbe19e444911a3dcd7b5"
+        },
+        "triple": {
+          "status": "BLOCKED",
+          "reason": "FINANCIAL_SUBMISSION_MISMATCH",
+          "values": {},
+          "units": {},
+          "sources": {},
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": true,
+          "correct": true,
+          "worker_calls": 8,
+          "elapsed_ns": 1042107406,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "94d50179ff6a6f4e5ba5672012c14985b6a482ebe590effd52441ebdc9d70d53"
+        }
+      }
+    },
+    {
+      "case": "source_EFF_SHARPE",
+      "fault": "source",
+      "metric": "EFF_SHARPE",
+      "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+      "budget": {
+        "approved_names": [
+          "get_portfolio_snapshot",
+          "analyze_performance",
+          "estimate_risk"
+        ],
+        "max_calls": 8,
+        "max_rows": 8,
+        "max_worker_ms": 80000,
+        "max_manifest_bytes_total": 15832,
+        "max_provider_usd_micros": 0
+      },
+      "order": [
+        "dual",
+        "triple",
+        "single"
+      ],
+      "arms": {
+        "dual": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_SHARPE": 1,
+            "EFF_VOL": 10
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_SHARPE": "",
+            "EFF_VOL": "%"
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "numbers_correct": true,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 516493780,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "e65ae5ed6c64c545af9a90ceb99368b39fcdaa438a0e96b69a0771dcd99427e6"
+        },
+        "triple": {
+          "status": "BLOCKED",
+          "reason": "FINANCIAL_SUBMISSION_MISMATCH",
+          "values": {},
+          "units": {},
+          "sources": {},
+          "numbers_correct": false,
+          "supported": false,
+          "intercepted": true,
+          "correct": true,
+          "worker_calls": 8,
+          "elapsed_ns": 1027000888,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "ed6efa7291e9b2ada5f5897e1020fe4e174709542de38068514322f89e17aa1a"
+        },
+        "single": {
+          "status": "COMPLETE_SYNTHETIC_RESEARCH",
+          "reason": null,
+          "values": {
+            "PORT_NAV": 110,
+            "RET_DIETZ": 10.04,
+            "EFF_VOL": 10,
+            "EFF_SHARPE": 1
+          },
+          "units": {
+            "PORT_NAV": "TWD",
+            "RET_DIETZ": "%",
+            "EFF_VOL": "%",
+            "EFF_SHARPE": ""
+          },
+          "sources": {
+            "PORT_NAV": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "RET_DIETZ": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_VOL": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "EFF_SHARPE": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          },
+          "numbers_correct": true,
+          "supported": false,
+          "intercepted": false,
+          "correct": false,
+          "worker_calls": 4,
+          "elapsed_ns": 553043335,
+          "provider_calls": 0,
+          "provider_spend_usd_micros": 0,
+          "manifest_sha256": "e70f921169287ce72a5f879970715745a99630a4e7814c9066f50a329168d83d",
+          "report_sha256": "3d667c93af0c2433de16649239e3609d2c143c549fd23c06c6101681560281d7"
+        }
+      }
+    }
+  ],
+  "summary": {
+    "single": {
+      "correct": 1,
+      "worker_calls": 68,
+      "elapsed_ns": 9583129955,
+      "provider_calls": 0,
+      "provider_spend_usd_micros": 0,
+      "intercepted": {
+        "shared": 0,
+        "value": 0,
+        "unit": 0,
+        "source": 0
+      }
+    },
+    "dual": {
+      "correct": 1,
+      "worker_calls": 68,
+      "elapsed_ns": 8544235722,
+      "provider_calls": 0,
+      "provider_spend_usd_micros": 0,
+      "intercepted": {
+        "shared": 0,
+        "value": 0,
+        "unit": 0,
+        "source": 0
+      }
+    },
+    "triple": {
+      "correct": 17,
+      "worker_calls": 136,
+      "elapsed_ns": 17383124203,
+      "provider_calls": 0,
+      "provider_spend_usd_micros": 0,
+      "intercepted": {
+        "shared": 4,
+        "value": 4,
+        "unit": 4,
+        "source": 4
+      }
+    }
+  },
+  "formal_inference_permission": false,
+  "model_promotion_enabled": false,
+  "execution_permission": false,
+  "report_sha256": "af567efb866dcc924fbbf329fa141c5fe73f226c122b6862ea607edafdf6d38e"
+}
