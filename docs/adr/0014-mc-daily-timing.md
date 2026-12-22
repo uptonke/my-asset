@@ -53,13 +53,15 @@ exclusions may make this infeasible. Measure before freezing any policy.
 
 | Gate | Evidence required | Status |
 | --- | --- | --- |
-| Chronology | Cross-midnight, both DST transitions, missing zones, each inverted pair, exact deadline and horizon | Offline guard and fixtures added, CI pending |
-| Calendar and availability | Holiday vs missing, FX, crypto weekends, duplicate and stale marks, future perturbation invariance | Pending |
-| Financial identities | Independent TWD conversion, cash and fixed-weight loss examples, missing exposure rejection | Pending |
-| Feasibility | Full coverage audit, vendor receipt precision and storage budget | Unmeasured |
+| Chronology | Cross-midnight, both DST transitions, missing zones, each inverted pair, exact Taipei 07:30/08:00 window and scoring boundary independence | Offline guards and synthetic fixtures in `scripts/monte_carlo_daily_timing.py` and `tests/test_monte_carlo_daily_timing.py`; Phase 1 PR #356 CI run `50719053103` passed |
+| Calendar and availability | Holiday vs missing, early close, closure overrides, FX, crypto weekends, duplicate/stale/revised marks, future perturbation invariance | Offline stdlib contract and synthetic fixtures in `scripts/monte_carlo_daily_contract.py` and `tests/test_monte_carlo_daily_contract.py`; pending CI run on updated commit |
+| Financial identities | Independent TWD conversion (`F` = TWD per local unit, `F=1` for TWD), cash=0, fixed-weight loss sign, corporate-action basis match, missing exposure rejection | Offline functions and hand-calculated fixtures in `scripts/monte_carlo_daily_contract.py` and `tests/test_monte_carlo_daily_contract.py`; pending CI run on updated commit |
+| Coverage and feasibility | 730-day / 500-complete-day non-bridged audit ledger, real vendor receipt precision, live `exchange_calendars` parity and storage budget | Offline audit implemented (synthetic equity 730-day non-bridged window demonstrates `BLOCKED_INSUFFICIENT_COVERAGE`, crypto 24x7 demonstrates `FEASIBLE`); real vendor data, live calendar parity and storage cost remain unmeasured |
 
-The guard checks supplied instants only. No producer integration, daily model,
-protocol registration, weekly changes, migration, deployment or scheduler change.
-Next review cutoff and coverage with the owner before implementing remaining
-gates. Run full synthetic MC acceptance in CI. Private evidence remains
-unverified. Roll back by reverting this isolated change without touching archives.
+These offline modules remain `RESEARCH_ONLY`, stdlib-only and disconnected from live producers.
+No daily VaR/ES or GARCH-FHS model, protocol registration, weekly MC 2.6.16 / 2.7.12 changes,
+SQL migration, deployment, runtime bundle or scheduler change is included.
+Next: run full synthetic MC acceptance in CI on this branch, review the non-bridged equity
+coverage result and vendor timestamped quote feasibility with the owner before any live capture
+or daily model work. Private evidence remains unverified. Roll back by reverting these isolated
+commits without touching archives.
