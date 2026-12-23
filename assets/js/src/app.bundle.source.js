@@ -9966,11 +9966,12 @@ chartFire.update();
             const query = rosQuery.value.trim().toLocaleLowerCase();
             return rosRoutes.filter(row => !query || row.some(field => field.toLocaleLowerCase().includes(query)));
         });
-        const rosMigratedRoutes = Object.freeze(['summary','holdings','monitor','ledger']);
+        const rosMigratedRoutes = Object.freeze(['summary','holdings','monitor','ledger','performance','decision-attribution','allocation-policy','risk-attribution','analytics:risk']);
         const rosIsMigrated = computed(() => Boolean(rosCurrent.value && rosMigratedRoutes.includes(rosCurrent.value[1])));
         // Read-only inspector projection over already-loaded authorized state; no fetches or recalculation.
         const rosInspectorSummary = computed(() => {
             const key = rosCurrent.value?.[1];
+            const report = performanceAttribution.value;
             if (key === 'summary') {
                 const state = overviewValuationState.value;
                 const charts = portOverviewHistory.value?.charts || [];
@@ -9978,7 +9979,7 @@ chartFire.update();
                 const rows = [
                     { label: '即時 NAV · TWD', value: state === 'ready' ? 'NT$ ' + formatNumber(totalPortfolioNav.value) : '未就緒（' + state + '）', note: '帳本即時估值，非歷史快照' },
                     { label: '歷史圖表期間', value: portChartRange.value, note: '僅裁切顯示，不重設起點或回撤高點' },
-                    { label: '私人報告 NAV 截至', value: performanceAttribution.value?.nav_as_of || '—', note: '獨立於帳本歷史' }
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—', note: '獨立於帳本歷史' }
                 ];
                 if (obs) {
                     rows.splice(1, 0,
@@ -10003,7 +10004,7 @@ chartFire.update();
                 return [
                     { label: '估值口徑', value: '即時庫存與帳本估值', note: '非歷史 NAV 快照' },
                     { label: '持倉警示檔數', value: String(holdingsAlertCount.value ?? 0) },
-                    { label: '私人報告 NAV 截至', value: performanceAttribution.value?.nav_as_of || '—' }
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—' }
                 ];
             }
             if (key === 'ledger') {
@@ -10011,6 +10012,52 @@ chartFire.update();
                     { label: '帳本筆數', value: String((transactions.value || []).length) },
                     { label: '現金流色系', value: '青藍流入 · 琥珀流出', note: '與市場漲跌色系分離' },
                     { label: '寫入保護', value: '保留既有驗證與授權', note: '模式切換不遺失草稿' }
+                ];
+            }
+            if (key === 'performance') {
+                const win = performancePnlWindow.value;
+                return [
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—', note: '已發布快照，非即時估值' },
+                    { label: '正式派送權限', value: perfDispatchAuthorized ? '已授權' : '未授權（僅讀既有報告）', note: '請求不等於發布' },
+                    { label: '新請求狀態', value: perfControlStatus.value || '—' },
+                    { label: '實際損益期間', value: performanceAttributionPeriod.value || '—', note: `${win?.start || '—'} ～ ${win?.end || '—'}` }
+                ];
+            }
+            if (key === 'decision-attribution') {
+                const da = report?.decision_attribution;
+                return [
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—' },
+                    { label: '歸因期間', value: attrEffectivePeriod.value || '—', note: 'NAV 橋接採報告同週樣本' },
+                    { label: '模組狀態', value: `NAV ${da?.nav_bridge?.status || '—'} · 資金流 ${da?.cash_flow?.status || '—'} · 交易 ${da?.trading?.status || '—'}` },
+                    { label: '研究邊界', value: '不推論因果或交易 Alpha', note: '批准與未批准研究基準獨立' }
+                ];
+            }
+            if (key === 'allocation-policy') {
+                const mon = report?.portfolio_policy_monitoring;
+                return [
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—' },
+                    { label: '批准配置政策', value: mon?.active_policy ? '已啟用' : '尚無適用批准政策', note: '未批准不將研究權重作正式目標' },
+                    { label: '尺度提醒', value: '資本與 Euler 風險獨立', note: '保留負值與 >100% 數值' },
+                    { label: '政策治理', value: '僅新增未來版本', note: '基準與配置獨立批准' }
+                ];
+            }
+            if (key === 'risk-attribution') {
+                const r52 = report?.portfolio_risk?.risk_windows?.['52'];
+                const appStatus = report?.active_risk_attribution?.approved?.full?.status || '無可用基準';
+                const illStatus = report?.active_risk_attribution?.illustrative?.full?.status || '無可用基準';
+                return [
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—' },
+                    { label: '固定 52 週風險窗', value: r52?.status || '—', note: r52 ? `n=${r52.observations ?? r52.available ?? '—'} · ${r52.start || '—'} ～ ${r52.end || '—'}` : '不足時保留缺值，不替換窗口' },
+                    { label: '主動風險基準狀態', value: `批准 ${appStatus} · 研究 ${illStatus}`, note: '各自獨立，最低 26 週' },
+                    { label: '研究邊界', value: '歷史研究估計 · 非即時預測', note: '保留負值與 >100% 貢獻' }
+                ];
+            }
+            if (key === 'analytics:risk') {
+                const meta = syntheticRiskMeta.value;
+                return [
+                    { label: '分析子模式', value: '風險管理（RCTL）' },
+                    { label: 'Synthetic Risk', value: meta ? (meta.status || '已載入') : '尚未產生 synthetic risk', note: '獨立於私人報告' },
+                    { label: '操作邊界', value: '不自動重算或執行模型' }
                 ];
             }
             return null;
