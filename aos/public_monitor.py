@@ -54,6 +54,63 @@ def sample(name):
     return source, day, body
 
 
+_CALENDAR_OPEN_OR_CONFLICT = re.compile(
+    r"開始交易|最後交易|補行交易|恢復交易|正常交易|照常交易|特殊開市|照常開市|開市|"
+    r"取消放假|取消休市|改為交易|不放假|不休市"
+)
+_CALENDAR_OFFICIAL_CLOSURE = re.compile(
+    r"依規定(?:於.+?)?(?:放假|補假)|調整放假|不交易亦不交割"
+)
+_CALENDAR_SETTLEMENT_ONLY = "市場無交易，僅辦理結算交割作業"
+
+
+def _classify_calendar(doc, data, day, target):
+    if "queryYear" in doc:
+        query_year = doc["queryYear"]
+        if type(query_year) is not int or query_year != target.year:
+            return "UNAVAILABLE", "SOURCE_DATE_MISMATCH", None
+    if "total" in doc:
+        total = doc["total"]
+        if type(total) is not int or total != len(data):
+            raise ValueError()
+    for row in data:
+        if date.fromisoformat(row[0]).isoformat() != row[0]:
+            raise ValueError()
+    rows = [row for row in data if row[0] == day]
+    if len(rows) > 1:
+        raise ValueError()
+    if rows:
+        name, note = rows[0][1].strip(), rows[0][2].strip()
+        if _CALENDAR_OPEN_OR_CONFLICT.search(name) or _CALENDAR_OPEN_OR_CONFLICT.search(note):
+            return "UNAVAILABLE", "CALENDAR_UNVERIFIED", None
+        if name.rstrip("。") == _CALENDAR_SETTLEMENT_ONLY:
+            return "NO_PUBLICATION", "NO_SCHEDULED_PUBLICATION", "僅辦理結算交割，當日無交易指數發布。"
+        # Preserve byte-exact historical finding for the pinned 2025-01-01 sample.
+        if day.endswith("-01-01") and name == "中華民國開國紀念日" and note == "依規定放假1日。":
+            return "NO_PUBLICATION", "MARKET_CLOSED", "中華民國開國紀念日，依證交所日曆休市。"
+        if name and _CALENDAR_OFFICIAL_CLOSURE.search(note):
+            return "NO_PUBLICATION", "MARKET_CLOSED", f"{name}，依證交所日曆休市。"
+        return "UNAVAILABLE", "CALENDAR_UNVERIFIED", None
+    # Regular weekend: closed only with a non-empty official schedule for this year
+    # and without any cross-row note suggesting trading or ambiguous status.
+    if data and target.weekday() >= 5:
+        mention = re.compile(
+            rf"(?:{re.escape(day)}|(?<!\d)0?{target.month}月0?{target.day}日(?!\d))"
+        )
+        for row in data:
+            note = row[2].strip()
+            if mention.search(note):
+                if _CALENDAR_OPEN_OR_CONFLICT.search(note) or "不交易亦不交割" not in note:
+                    return "UNAVAILABLE", "CALENDAR_UNVERIFIED", None
+        weekday_zh = "六" if target.weekday() == 5 else "日"
+        return (
+            "NO_PUBLICATION",
+            "MARKET_CLOSED",
+            f"{day} 為例假日（星期{weekday_zh}），依證交所 {target.year} 年開休市日程未列特殊交易日，無交易指數發布。",
+        )
+    return "UNAVAILABLE", "CALENDAR_UNVERIFIED", None
+
+
 def classify(source, day, body, error=None):
     """Interpret only the dated TAIEX row or the explicit official closure."""
     if error is not None:
@@ -80,19 +137,12 @@ def classify(source, day, body, error=None):
         response_day = datetime.strptime(doc["date"], "%Y%m%d").date()
         if response_day.year != target.year or (source == INDEX and response_day.month != target.month):
             return "UNAVAILABLE", "SOURCE_DATE_MISMATCH", None
-        key = day if source == CALENDAR else f"{target.year - 1911}/{target:%m/%d}"
+        if source == CALENDAR:
+            return _classify_calendar(doc, data, day, target)
+        key = f"{target.year - 1911}/{target:%m/%d}"
         rows = [row for row in data if row[0] == key]
         if len(rows) > 1:
             raise ValueError()
-        if source == CALENDAR:
-            # Opening/last-trading dates are also calendar rows. Require explicit
-            # closure or settlement-only language for the selected date.
-            if (day.endswith("-01-01") and rows and rows[0][1:] ==
-                    ["中華民國開國紀念日", "依規定放假1日。"]):
-                return "NO_PUBLICATION", "MARKET_CLOSED", "中華民國開國紀念日，依證交所日曆休市。"
-            if rows and rows[0][1].rstrip("。") == "市場無交易，僅辦理結算交割作業":
-                return "NO_PUBLICATION", "NO_SCHEDULED_PUBLICATION", "僅辦理結算交割，當日無交易指數發布。"
-            return "UNAVAILABLE", "CALENDAR_UNVERIFIED", None
         if not rows:
             return "UNAVAILABLE", "EXPECTED_PUBLICATION_MISSING", None
         level = rows[0][4]

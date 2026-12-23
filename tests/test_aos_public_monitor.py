@@ -285,3 +285,155 @@ class PublicMonthTests(unittest.TestCase):
                     rows[i][5] = "0.00"
                     with self.assertRaisesRegex(ValueError, "CHANGE_MISMATCH"):
                         trading_days(rows)
+
+
+class CalendarHardeningTests(unittest.TestCase):
+    def setUp(self):
+        self.fixture_doc = json.loads(monitor.sample("closed")[2])
+
+    def classify_doc(self, day, doc):
+        return monitor.classify(monitor.CALENDAR, day, json.dumps(doc, ensure_ascii=False).encode("utf-8"))
+
+    def test_all_2025_official_holidays_classified_closed_and_trading_boundaries_unverified(self):
+        closed_days = [
+            "2025-01-01", "2025-01-27", "2025-01-28", "2025-01-29", "2025-01-30", "2025-01-31",
+            "2025-02-28", "2025-04-03", "2025-04-04", "2025-05-01", "2025-05-30", "2025-05-31",
+            "2025-09-28", "2025-09-29", "2025-10-06", "2025-10-10", "2025-10-24", "2025-10-25",
+            "2025-12-25",
+        ]
+        for day in closed_days:
+            with self.subTest(closed=day):
+                status, reason, finding = self.classify_doc(day, self.fixture_doc)
+                self.assertEqual((status, reason), ("NO_PUBLICATION", "MARKET_CLOSED"))
+                self.assertTrue(finding)
+        # Preserve byte-exact historical finding for 2025-01-01 replay compatibility.
+        self.assertEqual(
+            self.classify_doc("2025-01-01", self.fixture_doc)[2],
+            "中華民國開國紀念日，依證交所日曆休市。",
+        )
+        for day in ("2025-01-23", "2025-01-24"):
+            with self.subTest(settlement_only=day):
+                self.assertEqual(
+                    self.classify_doc(day, self.fixture_doc)[:2],
+                    ("NO_PUBLICATION", "NO_SCHEDULED_PUBLICATION"),
+                )
+        for day in ("2025-01-02", "2025-01-22", "2025-02-03"):
+            with self.subTest(trading_boundary=day):
+                self.assertEqual(
+                    self.classify_doc(day, self.fixture_doc),
+                    ("UNAVAILABLE", "CALENDAR_UNVERIFIED", None),
+                )
+
+    def test_weekends_and_makeup_saturday_rules(self):
+        # Regular weekend in a non-empty official calendar.
+        for day in ("2025-01-04", "2025-01-05", "2025-02-08"):
+            with self.subTest(weekend=day):
+                status, reason, finding = self.classify_doc(day, self.fixture_doc)
+                self.assertEqual((status, reason), ("NO_PUBLICATION", "MARKET_CLOSED"))
+                self.assertTrue(finding)
+        # Cross-row mention of a make-up trading Saturday must fail closed.
+        for note in ("於2月8日（星期六）補行交易。", "於2月8日（星期六）補行上班。"):
+            with self.subTest(makeup_note=note):
+                doc = json.loads(json.dumps(self.fixture_doc))
+                doc["data"][5][2] = note
+                self.assertEqual(
+                    self.classify_doc("2025-02-08", doc),
+                    ("UNAVAILABLE", "CALENDAR_UNVERIFIED", None),
+                )
+        # Empty calendar must never assume a weekend is closed.
+        empty = dict(self.fixture_doc, data=[], total=0)
+        self.assertEqual(
+            self.classify_doc("2025-01-04", empty),
+            ("UNAVAILABLE", "CALENDAR_UNVERIFIED", None),
+        )
+        # Weekday with no row must never be assumed closed.
+        for day in ("2025-01-03", "2025-12-31"):
+            with self.subTest(weekday_absent=day):
+                self.assertEqual(
+                    self.classify_doc(day, self.fixture_doc),
+                    ("UNAVAILABLE", "CALENDAR_UNVERIFIED", None),
+                )
+
+    def test_special_open_contradictions_and_ambiguous_rows_fail_closed(self):
+        cases = [
+            ("2025-06-07", "特殊開市", "特殊開市正常交易。"),
+            ("2025-06-09", "颱風休市", "取消休市，照常交易。"),
+            ("2025-06-10", "待公告", "視情況決定。"),
+            ("2025-02-08", "補行上班日", "依規定補行上班。"),
+            ("2025-06-11", "市場無交易，僅辦理結算交割作業", "恢復正常交易。"),
+            ("2025-06-12", "臨時休市", ""),
+        ]
+        for day, name, note in cases:
+            with self.subTest(day=day, name=name):
+                doc = dict(
+                    stat="ok", date="20250101", queryYear=2025, total=1,
+                    fields=["日期", "名稱", "說明"],
+                    data=[[day, name, note]],
+                )
+                self.assertEqual(
+                    self.classify_doc(day, doc),
+                    ("UNAVAILABLE", "CALENDAR_UNVERIFIED", None),
+                )
+
+    def test_cross_year_query_year_total_and_malformed_row_dates(self):
+        # Cross-year boundary mismatch via date or queryYear.
+        self.assertEqual(
+            self.classify_doc("2026-12-31", self.fixture_doc),
+            ("UNAVAILABLE", "SOURCE_DATE_MISMATCH", None),
+        )
+        self.assertEqual(
+            self.classify_doc("2027-01-01", self.fixture_doc),
+            ("UNAVAILABLE", "SOURCE_DATE_MISMATCH", None),
+        )
+        wrong_query_year = dict(self.fixture_doc, queryYear=2026)
+        self.assertEqual(
+            self.classify_doc("2025-01-01", wrong_query_year),
+            ("UNAVAILABLE", "SOURCE_DATE_MISMATCH", None),
+        )
+        # Valid 2027 New Year calendar classifies 2027-01-01 closed and 2026-12-31 mismatched.
+        doc_2027 = dict(
+            stat="ok", date="20270101", queryYear=2027, total=1,
+            fields=["日期", "名稱", "說明"],
+            data=[["2027-01-01", "中華民國開國紀念日", "依規定放假1日。"]],
+        )
+        self.assertEqual(
+            self.classify_doc("2027-01-01", doc_2027)[:2],
+            ("NO_PUBLICATION", "MARKET_CLOSED"),
+        )
+        self.assertEqual(
+            self.classify_doc("2026-12-31", doc_2027),
+            ("UNAVAILABLE", "SOURCE_DATE_MISMATCH", None),
+        )
+        # Mismatched total or malformed calendar row date must fail format validation.
+        bad_total = dict(self.fixture_doc, total=99)
+        self.assertEqual(
+            self.classify_doc("2025-01-01", bad_total),
+            ("UNAVAILABLE", "SOURCE_FORMAT_INVALID", None),
+        )
+        bad_row_date = dict(self.fixture_doc)
+        bad_row_date["data"] = [list(r) for r in self.fixture_doc["data"]]
+        bad_row_date["data"][0][0] = "2025/01/01"
+        self.assertEqual(
+            self.classify_doc("2025-01-01", bad_row_date),
+            ("UNAVAILABLE", "SOURCE_FORMAT_INVALID", None),
+        )
+
+    def test_calendar_replay_and_reader_verify_weekend_and_holiday(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            body = monitor.sample("closed")[2]
+            for day in ("2025-01-04", "2025-05-30", "2025-02-08"):
+                with self.subTest(day=day):
+                    run, pin = monitor.record(root, monitor.CALENDAR, day, body=body)
+                    self.assertEqual(inspect_run(run, pin), {"status": "COMPLETED", "reason_code": "MARKET_CLOSED"})
+            run, pin = monitor.record(root, monitor.CALENDAR, "2025-01-03", body=body)
+            self.assertEqual(inspect_run(run, pin), {"status": "FAILED", "reason_code": "CALENDAR_UNVERIFIED"})
+
+    def test_existing_pinned_examples_remain_verifiable(self):
+        examples = Path(__file__).resolve().parents[1] / "examples/aos_public_monitor"
+        for pin_file in sorted((examples / "pins").glob("*.sha256")):
+            run_dir = examples / pin_file.stem
+            expected = pin_file.read_text(encoding="ascii").strip()
+            with self.subTest(run_id=pin_file.stem):
+                self.assertEqual(inspect_run(run_dir, expected)["status"], "COMPLETED")
+
