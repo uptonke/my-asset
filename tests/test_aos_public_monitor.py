@@ -188,3 +188,49 @@ class PublicMonitorTests(unittest.TestCase):
         run = self.root / pin_file.stem
         self.assertEqual([e["event_type"] for e in self.events(run)], ["RUN_STARTED"])
         self.assertEqual(inspect_run(run, pin_file.read_text().strip())["status"], "INTERRUPTED")
+
+
+class PublicMonthTests(unittest.TestCase):
+    def test_month_replay_and_reverification(self):
+        from aos.public_month import replay, verify
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "month"
+            pin = replay(root)
+            result = verify(root, pin)
+            self.assertEqual(result, {"mode": "REPLAY", "published": 15, "closed": 1,
+                                      "settlement_only": 2, "changes_checked": 14})
+            index = json.loads((root / "runs.json").read_bytes())
+            self.assertEqual(len({entry["run_id"] for entry in index}), 18)
+            with self.assertRaises(ValueError):
+                verify(root, "0" * 64)
+            manifest = root / "runs.json"
+            original = manifest.read_bytes()
+            index[1]["run_id"] = index[2]["run_id"]
+            index[1]["events_sha256"] = index[2]["events_sha256"]
+            changed = json.dumps(index).encode()
+            manifest.write_bytes(changed)
+            with self.assertRaisesRegex(ValueError, "MONTH_SOURCE_MISMATCH"):
+                verify(root, monitor.checksum(changed))
+            manifest.write_bytes(original)
+            brief = root / index[-1]["run_id"] / "brief.md"
+            brief.write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                verify(root, pin)
+
+    def test_every_date_and_change(self):
+        from aos.public_month import trading_days
+        data = json.loads(monitor.sample("published")[2])["data"]
+        for i in range(len(data)):
+            with self.subTest(index=i):
+                with self.assertRaises(ValueError):
+                    trading_days(data[:i] + data[i + 1:])
+                for column in (0, 4, 5):
+                    rows = [row.copy() for row in data]
+                    rows[i][column] = "invalid"
+                    with self.assertRaises(ValueError):
+                        trading_days(rows)
+                if i:
+                    rows = [row.copy() for row in data]
+                    rows[i][5] = "0.00"
+                    with self.assertRaisesRegex(ValueError, "CHANGE_MISMATCH"):
+                        trading_days(rows)
