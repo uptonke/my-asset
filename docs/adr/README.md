@@ -40,3 +40,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0013 — Reversible Research OS shell](0013-research-os-shell.md) (proposed)
 
 - [ADR 0014 — Daily risk input availability](0014-mc-daily-timing.md) (proposed)
+
+- [ADR 0015 — Daily training coverage policy and span-stratified evaluation](0015-mc-daily-coverage-policy.md) (proposed)
