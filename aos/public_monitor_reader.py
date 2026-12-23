@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 
 from .provider_contract import parse_json
-from .public_monitor import TASK, TRANSPORT, URLS, VERSION, checksum, classify, render_brief
+from .public_monitor import TASK, TRANSPORT, URLS, VERSION, checksum, classify, render_brief, source_url
 
 
 class VerificationError(ValueError):
@@ -63,8 +63,10 @@ def cut_json_object(line):
 
 def source_finding(root, event):
     source = event["source_id"]
-    require(source in URLS and event["url"] == URLS[source])
     day = event["market_date"]
+    require(source in URLS)
+    expected_url = source_url(source, day) if event["mode"] == "PUBLIC_FETCH" else URLS[source]
+    require(event["url"] == expected_url)
     require(date.fromisoformat(day).isoformat() == day)
     require(timestamp(event["checked_at"]) <= timestamp(event["occurred_at"]))
     ref, pin, reason = event["response_ref"], event["response_sha256"], event["reason_code"]

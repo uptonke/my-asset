@@ -133,6 +133,57 @@ class PublicMonitorTests(unittest.TestCase):
         run, pin = monitor.record_public_fetch(self.root, "published", timeout)
         self.assertEqual(inspect_run(run, pin), {"status": "FAILED", "reason_code": "SOURCE_TIMEOUT"})
 
+    def test_dated_public_fetch_and_offline_verification(self):
+        for source, sample, day, query, reason in [
+            (monitor.INDEX, "published", "2025-01-22", "20250122", None),
+            (monitor.CALENDAR, "closed", "2025-01-23", "20250101", "NO_SCHEDULED_PUBLICATION"),
+            (monitor.INDEX, "published", "2025-01-23", "20250123", "EXPECTED_PUBLICATION_MISSING"),
+        ]:
+            with self.subTest(day=day, source=source):
+                raw = monitor.sample(sample)[2]
+                run, pin = monitor.fetch_day(self.root, source, day, lambda url: (200, raw))
+                events = self.events(run)
+                self.assertEqual(events[1]["market_date"], day)
+                self.assertIn("date=" + query, events[1]["url"])
+                self.assertEqual(inspect_run(run, pin)["reason_code"], reason)
+                events[1]["url"] += "&date=20250102"
+                pin = self.write_log(run, self.encoded(events))
+                with self.assertRaises(VerificationError):
+                    inspect_run(run, pin)
+
+    def test_fetch_rejects_invalid_inputs_before_transport(self):
+        with patch.object(monitor, "download") as transport:
+            for source, day in [(monitor.INDEX, "20250102"), ("other", "2025-01-02"),
+                                (monitor.INDEX, "9999-01-01"), (monitor.INDEX, "2025-02-29")]:
+                with self.assertRaises(ValueError):
+                    monitor.fetch_day(self.root, source, day)
+            transport.assert_not_called()
+
+    def test_transport_limits_and_http_failure(self):
+        from io import BytesIO
+        from urllib.error import HTTPError, URLError
+
+        url = monitor.URLS[monitor.INDEX]
+        with patch.object(monitor, "build_opener") as opener:
+            request = opener.return_value.open
+            for failure, reason in [(URLError(TimeoutError()), "SOURCE_TIMEOUT"),
+                                    (HTTPError(url, 302, "redirect", {}, BytesIO(b"redirect")),
+                                     "SOURCE_HTTP_ERROR")]:
+                request.side_effect = failure
+                run, pin = monitor.fetch_day(self.root, monitor.INDEX, "2025-01-02")
+                self.assertEqual(inspect_run(run, pin)["reason_code"], reason)
+            self.assertEqual((run / "response.json").read_bytes(), b"redirect")
+            request.side_effect = None
+            response = request.return_value.__enter__.return_value
+            for status, length, body in [(200, "100", b"partial"), (206, "3", b"abc"),
+                                         (200, None, b"x" * (monitor.MAX_JSON_BYTES + 1))]:
+                response.status = status
+                response.headers = {} if length is None else {"Content-Length": length}
+                response.read.return_value = body
+                run, pin = monitor.fetch_day(self.root, monitor.INDEX, "2025-01-02")
+                self.assertEqual(inspect_run(run, pin)["reason_code"], "SOURCE_TRANSPORT_ERROR")
+                self.assertFalse((run / "response.json").exists())
+
     def test_bounded_refs_and_report_rebuild(self):
         run, _ = self.run_sample()
         events = self.events(run)
