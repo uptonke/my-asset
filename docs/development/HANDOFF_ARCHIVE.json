@@ -168,6 +168,93 @@
         }
       ],
       "next": "PR 312 merged; applicable CI passed. No live adapter or inference authorization."
+    },
+    {
+      "id": "AOS-000",
+      "status": "CI_PASS",
+      "scope": "Architecture foundation only; proposed ADR, reuse inventory and dependency-ordered roadmap.",
+      "evidence": [
+        {
+          "target": "3ddcd973f5721e076d478a75f3e03f1df204d443",
+          "kind": "run",
+          "id": 49121488819
+        },
+        {
+          "target": "4fc513a0591a8708efe0c6990f0a0400122dea09",
+          "kind": "pr",
+          "id": 266
+        }
+      ],
+      "next": "PR 266 merged; full static baseline inventory step passed in run 49121983002. External review remains pending."
+    },
+    {
+      "id": "AOS-010",
+      "status": "CI_PASS",
+      "scope": "Offline provider-neutral contract, strict envelope validation, synthetic tests and baseline inventory CI.",
+      "evidence": [
+        {
+          "target": "dc343185a63040482271ef18a782299d929410fa",
+          "kind": "run",
+          "id": 49121983002
+        },
+        {
+          "target": "dc343185a63040482271ef18a782299d929410fa",
+          "kind": "run",
+          "id": 49121983004
+        },
+        {
+          "target": "b531c0ca44f435fc874a612d413b9ece75278b27",
+          "kind": "pr",
+          "id": 267
+        }
+      ],
+      "next": "PR 267 merged; full baseline inventory and contract tests passed. Preserve offline contract and unknown accounting."
+    },
+    {
+      "id": "AOS-011",
+      "status": "CI_PASS",
+      "scope": "Offline Gemini gateway replay normalization, audit binding, compatibility fixtures and tests.",
+      "evidence": [
+        {
+          "target": "f12e42943d9b87cfdb4ebde864f5c3022dcead10",
+          "kind": "run",
+          "id": 49122754670
+        },
+        {
+          "target": "f12e42943d9b87cfdb4ebde864f5c3022dcead10",
+          "kind": "run",
+          "id": 49122754628
+        },
+        {
+          "target": "a0d7f0c3f9eff4075b712b286934a33490758854",
+          "kind": "pr",
+          "id": 268
+        }
+      ],
+      "next": "PR 268 merged; Gemini and legacy gateway offline tests passed. No live transport or provider authority."
+    },
+    {
+      "id": "AOS-012",
+      "status": "CI_PASS",
+      "scope": "Offline OpenAI Responses and Anthropic Messages payload and captured response adapters with synthetic regressions.",
+      "evidence": [
+        {
+          "target": "00c2a308c45338e56da4b626125a942b2d1c8ed3",
+          "kind": "run",
+          "id": 49123225353
+        },
+        {
+          "target": "00c2a308c45338e56da4b626125a942b2d1c8ed3",
+          "kind": "run",
+          "id": 49123225276
+        },
+        {
+          "target": "1d00d832361fc224593d47837a1e1f03a529de1f",
+          "kind": "pr",
+          "id": 269
+        }
+      ],
+      "next": "PR 269 merged; both external adapters passed synthetic regression. No live provider transport."
     }
   ],
   "known_issues": []

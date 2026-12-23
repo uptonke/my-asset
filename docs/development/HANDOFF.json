@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "baseline": "6c21ff13047a95f24324c41a24751b1054a496c2",
+  "baseline": "cce89765cf863544fd22e101becd121e02cb9f67",
   "workstreams": [
     {
       "id": "DEV-100-RELEASE",
@@ -8,93 +8,6 @@
       "scope": "DEV 1.0 release finalization",
       "evidence": [],
       "next": "Review finalization PR and exact final merged target; publish immutable dev-v1.0.0 only after owner approval."
-    },
-    {
-      "id": "AOS-000",
-      "status": "CI_PASS",
-      "scope": "Architecture foundation only; proposed ADR, reuse inventory and dependency-ordered roadmap.",
-      "evidence": [
-        {
-          "target": "3ddcd973f5721e076d478a75f3e03f1df204d443",
-          "kind": "run",
-          "id": 49121488819
-        },
-        {
-          "target": "4fc513a0591a8708efe0c6990f0a0400122dea09",
-          "kind": "pr",
-          "id": 266
-        }
-      ],
-      "next": "PR 266 merged; full static baseline inventory step passed in run 49121983002. External review remains pending."
-    },
-    {
-      "id": "AOS-010",
-      "status": "CI_PASS",
-      "scope": "Offline provider-neutral contract, strict envelope validation, synthetic tests and baseline inventory CI.",
-      "evidence": [
-        {
-          "target": "dc343185a63040482271ef18a782299d929410fa",
-          "kind": "run",
-          "id": 49121983002
-        },
-        {
-          "target": "dc343185a63040482271ef18a782299d929410fa",
-          "kind": "run",
-          "id": 49121983004
-        },
-        {
-          "target": "b531c0ca44f435fc874a612d413b9ece75278b27",
-          "kind": "pr",
-          "id": 267
-        }
-      ],
-      "next": "PR 267 merged; full baseline inventory and contract tests passed. Preserve offline contract and unknown accounting."
-    },
-    {
-      "id": "AOS-011",
-      "status": "CI_PASS",
-      "scope": "Offline Gemini gateway replay normalization, audit binding, compatibility fixtures and tests.",
-      "evidence": [
-        {
-          "target": "f12e42943d9b87cfdb4ebde864f5c3022dcead10",
-          "kind": "run",
-          "id": 49122754670
-        },
-        {
-          "target": "f12e42943d9b87cfdb4ebde864f5c3022dcead10",
-          "kind": "run",
-          "id": 49122754628
-        },
-        {
-          "target": "a0d7f0c3f9eff4075b712b286934a33490758854",
-          "kind": "pr",
-          "id": 268
-        }
-      ],
-      "next": "PR 268 merged; Gemini and legacy gateway offline tests passed. No live transport or provider authority."
-    },
-    {
-      "id": "AOS-012",
-      "status": "CI_PASS",
-      "scope": "Offline OpenAI Responses and Anthropic Messages payload and captured response adapters with synthetic regressions.",
-      "evidence": [
-        {
-          "target": "00c2a308c45338e56da4b626125a942b2d1c8ed3",
-          "kind": "run",
-          "id": 49123225353
-        },
-        {
-          "target": "00c2a308c45338e56da4b626125a942b2d1c8ed3",
-          "kind": "run",
-          "id": 49123225276
-        },
-        {
-          "target": "1d00d832361fc224593d47837a1e1f03a529de1f",
-          "kind": "pr",
-          "id": 269
-        }
-      ],
-      "next": "PR 269 merged; both external adapters passed synthetic regression. No live provider transport."
     },
     {
       "id": "AOS-013",
@@ -1273,6 +1186,122 @@
       "scope": "Scheduled 120-minute snapshot display candidate; 135-minute owner read window, session default display, read-only polling and explicit demand refresh.",
       "evidence": [],
       "next": "Require candidate CI, bundle builder parity, owner/non-owner and age boundary SQL tests, separate migration approval and real signed-in/closed-browser acceptance. No schedule change."
+    },
+    {
+      "id": "AOS-OFFLINE-RESEARCH",
+      "status": "CI_PASS",
+      "scope": "Offline dual/triple research agents, auditor, orchestrator, 26w TE and 52w financial independent recompute, and PR 366 matched benchmark.",
+      "evidence": [
+        {
+          "target": "7ef64730a5d59c1b360fe8b6d3c383c9366c5425",
+          "kind": "pr",
+          "id": 349
+        },
+        {
+          "target": "622c88aa6c6c8a4b17aa986b7805c14f9af882ac",
+          "kind": "pr",
+          "id": 352
+        },
+        {
+          "target": "d75b2ce18b16f30451c0d07649bdaed70ff90130",
+          "kind": "pr",
+          "id": 353
+        },
+        {
+          "target": "09dddc5f48cd0996eedc6fdddd9af05c862529ef",
+          "kind": "pr",
+          "id": 357
+        },
+        {
+          "target": "4323977fa8f80e02397f1eb4cd4889afb78421a5",
+          "kind": "pr",
+          "id": 359
+        },
+        {
+          "target": "e517a6458960e567fc77c33d4ee4704ed80bd8c6",
+          "kind": "pr",
+          "id": 360
+        },
+        {
+          "target": "cf052c02de3a4f8f187dea2ad7f69e469425a689",
+          "kind": "pr",
+          "id": 362
+        },
+        {
+          "target": "481deab76dcffede7b0925ea60e0eb3d4c6152b9",
+          "kind": "pr",
+          "id": 365
+        },
+        {
+          "target": "686f77454f73eb22ed309618880f3dbf51282b85",
+          "kind": "pr",
+          "id": 366
+        },
+        {
+          "target": "d804f5236dc87f1b2c87d0d482d692bcaa9e259e",
+          "kind": "run",
+          "id": 51065621965
+        }
+      ],
+      "next": "PR 366 merged; CI passed. Synthetic replay only; no live provider, spend or private financial data authority."
+    },
+    {
+      "id": "AOS-PUBLIC-MONITOR",
+      "status": "CI_PASS",
+      "scope": "AOS_RUN_EVENT_V1 replay, 18-date TWSE January snapshot verification, and manual dated TWSE public fetch with offline readback.",
+      "evidence": [
+        {
+          "target": "47ab14828ea7776ca3b4afea5d5211d730cbd715",
+          "kind": "pr",
+          "id": 351
+        },
+        {
+          "target": "dc01c59ff62094150253c3b8fa12c853480304ee",
+          "kind": "pr",
+          "id": 367
+        },
+        {
+          "target": "5e9a88402196cacef8fee0383e2cbe525443cb17",
+          "kind": "pr",
+          "id": 368
+        },
+        {
+          "target": "440e33e89c535c3159ad99a289e853e7be78cb57",
+          "kind": "run",
+          "id": 51260252128
+        }
+      ],
+      "next": "PR 368 merged; harden TWSE official calendar rules in separate PR-B before the 14-day public data pipeline pilot."
+    },
+    {
+      "id": "HQ-024",
+      "status": "CI_PASS",
+      "scope": "Standalone two-floor synthetic headquarters: 16 staff, 10 areas, elevator navigation, floor queues and connect-src none CSP.",
+      "evidence": [
+        {
+          "target": "279861f6b6321f52b4a03a6dd82afd4e3ad018a7",
+          "kind": "pr",
+          "id": 354
+        },
+        {
+          "target": "b51026a161e647eec72b82feb16b8979c4da208b",
+          "kind": "pr",
+          "id": 355
+        },
+        {
+          "target": "b97128bad2b87387c2bdb7fc14b8d451c66532b1",
+          "kind": "run",
+          "id": 50642367642
+        }
+      ],
+      "next": "PR 355 merged; Liv moved to reception leaving 16 staff. Keep isolated from live AOS until AOS_RUN_EVENT_V1 reader verified."
+    },
+    {
+      "id": "AOS-SKILL-FIRST-BOUNDARIES",
+      "status": "PENDING",
+      "scope": "ADR 0016 Option B incremental Skill-first boundaries, DEV vs runtime skill separation, AOS_SKILL_RECEIPT_V1 draft and pilot separation.",
+      "evidence": [],
+      "next": "Review PR-A (docs) and PR-B (TWSE calendar); keep ROLE_TOOLS and TASKS baseline until PR-C and PR-D pass offline checks."
     }
   ],
   "known_issues": [
