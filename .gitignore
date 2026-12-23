@@ -29,3 +29,15 @@ Thumbs.db
 
 # Encrypted backup files remain local unless deliberately exported
 *.enc
+
+# Local virtual environments and debug / key artifacts
+.venv/
+venv/
+*.sqlite
+*.sqlite3
+*.db
+*.pem
+*.key
+*.p12
+*.pfx
+*.har
