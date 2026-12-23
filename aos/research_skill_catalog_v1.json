@@ -1,0 +1,144 @@
+{
+  "version": "AOS_SKILL_CATALOG_V1",
+  "mode": "OFFLINE_READ_ONLY",
+  "execution_permission": false,
+  "ledger_write_permission": false,
+  "live_call_authorized": false,
+  "remote_loading_allowed": false,
+  "skills": [
+    {
+      "skill_id": "portfolio_snapshot_check",
+      "version": "1.0.0",
+      "description": "Read and verify point-in-time portfolio NAV snapshot evidence without altering canonical values.",
+      "owner": "aos-research",
+      "permitted_roles": [
+        "CIO",
+        "CRO",
+        "AUDITOR",
+        "SINGLE"
+      ],
+      "allowed_tools": [
+        "get_portfolio_snapshot"
+      ],
+      "depends_on": [],
+      "input_schema_ref": "aos/quant_tool_catalog_v020.json",
+      "output_schema_ref": "aos/quant_tool_catalog_v020.json",
+      "data_classification": "SYNTHETIC",
+      "required_evidence": [
+        [
+          "get_portfolio_snapshot",
+          "PORT_NAV"
+        ]
+      ],
+      "resource_limits": {
+        "max_calls": 1,
+        "max_rows": 4,
+        "max_worker_ms": 10000,
+        "max_provider_usd_micros": 0
+      },
+      "prompt_template_sha256": null,
+      "digest": "6ff8a04d796f4b5cf062abf26e1a43105f33264505d015a791e44707e0f5d52c"
+    },
+    {
+      "skill_id": "tracking_error_recompute_26w",
+      "version": "1.0.0",
+      "description": "Recompute 26-week annualized active tracking error from an independent weekly return panel.",
+      "owner": "aos-research",
+      "permitted_roles": [
+        "CRO",
+        "AUDITOR"
+      ],
+      "allowed_tools": [
+        "estimate_risk"
+      ],
+      "depends_on": [],
+      "input_schema_ref": "aos/independent_te.py",
+      "output_schema_ref": "aos/independent_te.py",
+      "data_classification": "SYNTHETIC",
+      "required_evidence": [
+        [
+          "estimate_risk",
+          "RISK_APPROVED_TE"
+        ]
+      ],
+      "resource_limits": {
+        "max_calls": 1,
+        "max_rows": 1,
+        "max_worker_ms": 10000,
+        "max_provider_usd_micros": 0
+      },
+      "prompt_template_sha256": null,
+      "digest": "874b20b4995f18fa87184aabff6fd2f0b2c33ddecf2e4664040e632924582987"
+    },
+    {
+      "skill_id": "financial_recompute_52w",
+      "version": "1.0.0",
+      "description": "Recompute 52-week NAV, Modified Dietz return, volatility, and Sharpe ratio against an independent weekly panel.",
+      "owner": "aos-research",
+      "permitted_roles": [
+        "AUDITOR",
+        "SINGLE"
+      ],
+      "allowed_tools": [
+        "get_portfolio_snapshot",
+        "analyze_performance",
+        "estimate_risk"
+      ],
+      "depends_on": [
+        "portfolio_snapshot_check"
+      ],
+      "input_schema_ref": "aos/independent_financial.py",
+      "output_schema_ref": "aos/independent_financial.py",
+      "data_classification": "SYNTHETIC",
+      "required_evidence": [
+        [
+          "get_portfolio_snapshot",
+          "PORT_NAV"
+        ],
+        [
+          "analyze_performance",
+          "RET_DIETZ"
+        ],
+        [
+          "estimate_risk",
+          "EFF_VOL"
+        ],
+        [
+          "analyze_performance",
+          "EFF_SHARPE"
+        ]
+      ],
+      "resource_limits": {
+        "max_calls": 4,
+        "max_rows": 4,
+        "max_worker_ms": 40000,
+        "max_provider_usd_micros": 0
+      },
+      "prompt_template_sha256": null,
+      "digest": "7b2ba519b244ac46752c188804d54f1a7a3586f7bec4f50dbf686511df3d358e"
+    },
+    {
+      "skill_id": "twse_public_monitor_brief",
+      "version": "1.0.0",
+      "description": "Classify official TWSE daily index or holiday calendar bytes and render an AOS_RUN_EVENT_V1 verified brief.",
+      "owner": "aos-public-monitor",
+      "permitted_roles": [
+        "PUBLIC_MONITOR"
+      ],
+      "allowed_tools": [],
+      "depends_on": [],
+      "input_schema_ref": "aos/public_monitor.py",
+      "output_schema_ref": "aos/public_monitor.py",
+      "data_classification": "PUBLIC",
+      "required_evidence": [],
+      "resource_limits": {
+        "max_calls": 0,
+        "max_rows": 0,
+        "max_worker_ms": 15000,
+        "max_provider_usd_micros": 0
+      },
+      "prompt_template_sha256": null,
+      "digest": "47be889dc1f331f04a7bc49628690d673e77e0244df2f8bbeaf8b320414e5007"
+    }
+  ]
+}
