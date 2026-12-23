@@ -16,9 +16,9 @@ export function verifyV484Source(root) {
   assert.equal(sheets.length, 24, 'UI 4.8.4 must not add extra stylesheet layers');
   assert.ok(sheets.at(-3).includes('100-ui-visual-system.css'));
   assert.ok(sheets.at(-2).includes('101-ui-workspace-refinement.css'));
-  assert.ok(sheets.at(-1).includes('102-research-os-shell.css?v=ui-v484'));
+  assert.ok(sheets.at(-1).includes('102-research-os-shell.css?v=ui-v485'));
 
-  // All 9 migrated routes present in rosMigratedRoutes and covered in rosInspectorSummary.
+  // All 9 routes migrated through 4.8.4 remain present in rosMigratedRoutes and covered in rosInspectorSummary.
   const expectedRoutes = [
     'summary', 'holdings', 'monitor', 'ledger',
     'performance', 'decision-attribution', 'allocation-policy', 'risk-attribution', 'analytics:risk'
@@ -26,7 +26,9 @@ export function verifyV484Source(root) {
   const m = src.match(/const rosMigratedRoutes = Object\.freeze\((\[[^\]]+\])\);/);
   assert.ok(m, 'rosMigratedRoutes must exist');
   const actualRoutes = Function(`"use strict"; return (${m[1]});`)();
-  assert.deepEqual(actualRoutes, expectedRoutes);
+  for (const key of expectedRoutes) {
+    assert.ok(actualRoutes.includes(key), `rosMigratedRoutes must keep ${key}`);
+  }
 
   const inspBlock = src.match(/const rosInspectorSummary = computed\(\(\) => \{([\s\S]*?)\n        \}\);/);
   assert.ok(inspBlock, 'rosInspectorSummary block must exist');
@@ -34,15 +36,16 @@ export function verifyV484Source(root) {
   for (const key of expectedRoutes) {
     assert.ok(insp.includes(`key === '${key}'`), `rosInspectorSummary must handle ${key}`);
   }
-  assert.doesNotMatch(insp, /\b(fetch|supabase|localStorage|sessionStorage|perfReportRequest|perfReportRead)\s*[.(]/,
+  assert.doesNotMatch(insp, /\b(fetch|supabase|localStorage|sessionStorage|perfReportRequest|perfReportRead|loadEconometricsDetail)\s*[.(]/,
     'rosInspectorSummary must remain strictly read-only');
-  assert.ok(html.includes("rosIsMigrated ? 'Research OS 4.8.4 候選"));
+  assert.ok(html.includes("rosIsMigrated ? 'Research OS 4.8.5 候選"));
 
   // Every selector in UI 4.8.4 CSS block must be scoped to .ros-active and preserve semantic/chart colors.
   const marker = '/* === UI 4.8.4:';
   const idx = css.indexOf(marker);
   assert.ok(idx >= 0, '102-research-os-shell.css must include UI 4.8.4 block');
-  const section = css.slice(idx);
+  const nextMarker = css.indexOf('/* === UI 4.8.5:', idx + marker.length);
+  const section = nextMarker >= 0 ? css.slice(idx, nextMarker) : css.slice(idx);
   const stripped = section.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media[^{]*\{/g, '');
   const selectors = [...stripped.matchAll(/([^{}]+)\{/g)].map((x) => x[1].trim()).filter(Boolean);
   assert.ok(selectors.length >= 6, 'expected scoped UI 4.8.4 CSS rules');
