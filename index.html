@@ -37,7 +37,7 @@
 <link rel="stylesheet" href="assets/css/99-agent-workspace.css?v=agent1864">
 <link rel="stylesheet" href="assets/css/100-ui-visual-system.css?v=ui-v130">
 <link rel="stylesheet" href="assets/css/101-ui-workspace-refinement.css?v=ui-v140">
-<link rel="stylesheet" href="assets/css/102-research-os-shell.css?v=ui-v482">
+<link rel="stylesheet" href="assets/css/102-research-os-shell.css?v=ui-v483">
 <link rel="icon" href="data:,">
     <style>
         .terminal-toolbar .terminal-hq {box-sizing:border-box;text-decoration:none}
@@ -210,7 +210,7 @@
         <div v-if="rosActive" class="ros-workbar" aria-label="Research OS 工作台">
             <div class="ros-workspace-name">
                 <strong>{{ rosCurrent ? rosCurrent[3]+' / '+rosCurrent[0] : '目前工作區' }}</strong>
-                <span>Research OS 4.8.2 候選 · 內容仍使用原版</span>
+                <span>{{ rosIsMigrated ? 'Research OS 4.8.3 候選 · 已套用 Graphite 與檢視器連動' : 'Research OS 4.8.2 候選 · 內容仍使用原版' }}</span>
             </div>
             <div class="ros-workbar-actions">
                 <button id="ros-palette-toggle" type="button" class="ros-button" aria-haspopup="dialog" aria-controls="ros-palette" @click="openResearchPalette">搜尋頁面 <kbd>Ctrl / ⌘ K</kbd></button>
@@ -234,8 +234,13 @@
         <aside v-if="rosActive" v-show="rosInspector" id="ros-inspector" class="ros-inspector" aria-labelledby="ros-inspector-heading" @keydown.esc.stop="closeResearchInspector">
             <div class="ros-panel-header"><h2 id="ros-inspector-heading">工作區檢視器</h2><button type="button" class="ros-button" @click="closeResearchInspector">關閉</button></div>
             <dl><dt>目前頁面</dt><dd>{{ rosCurrent ? rosCurrent[0]+' · '+rosCurrent[2] : '未識別' }}</dd>
-            <dt>資料來源</dt><dd>原有工作區</dd>
-            <dt>證據</dt><dd>尚未整合逐筆證據；請使用原頁面的詳細資料。</dd></dl>
+            <template v-if="rosInspectorSummary">
+                <template v-for="row in rosInspectorSummary" :key="row.label"><dt>{{ row.label }}</dt><dd>{{ row.value }}<small v-if="row.note">{{ row.note }}</small></dd></template>
+            </template>
+            <template v-else>
+                <dt>資料來源</dt><dd>原有工作區</dd>
+                <dt>證據</dt><dd>尚未整合逐筆證據；請使用原頁面的詳細資料。</dd>
+            </template></dl>
         </aside>
         <section v-if="rosActive" v-show="rosTray" id="ros-tray" class="ros-tray" aria-labelledby="ros-tray-heading" @keydown.esc.stop="closeResearchTray">
             <div class="ros-panel-header"><h2 id="ros-tray-heading">證據區</h2><button type="button" class="ros-button" @click="closeResearchTray">關閉</button></div>
@@ -10481,6 +10486,7 @@
                  <div id="ledger-records" tabindex="-1" class="flex-1 glass rounded-xl overflow-hidden flex flex-col">
                     <div class="p-4 bg-gray-800/50 border-b border-gray-700">
                         <h3 class="font-bold text-white">交易流水帳 (TWD)</h3>
+                        <small v-if="rosActive" class="ros-cf-legend">青藍＝現金流入 · 琥珀＝現金流出（與市場漲跌色系分離）</small>
                     </div>
                     <div id="ledger-table-scroll" role="region" aria-label="交易流水帳；可水平捲動" tabindex="0" class="overflow-x-auto p-2 md:p-0">
                         <table class="w-full text-left">
@@ -10876,7 +10882,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1"></script>
 <script src="assets/js/quant-main-display.js?v=ui-ia-v110"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
