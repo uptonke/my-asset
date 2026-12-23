@@ -1,4 +1,4 @@
-"""Offline VAR, recursive responses and no-deterministic-term cointegration."""
+"""Offline VAR, recursive responses and cointegration."""
 
 import numpy as np
 import pandas as pd
@@ -122,8 +122,10 @@ def impulse_response(data, *, order, lag="bic", horizon=20, draws=1000, seed=42)
     return out
 
 
-def _rank(data, lag):
-    p = _select(data, lag, "n").k_ar
+def _rank(data, lag, deterministic):
+    require(deterministic in ("n", "co"), "INVALID_DETERMINISTIC")
+    constant = deterministic == "co"
+    p = _select(data, lag, "c" if constant else "n").k_ar
     x = sample(data)
     k = x.shape[1]
     require(k <= 12, "NO_CRITICAL_VALUES")
@@ -132,8 +134,11 @@ def _rank(data, lag):
     # Explicit alignment also handles p=1 (no short-run regressors).
     levels = x[p - 1 : -1]
     changes = dx[p - 1 :]
-    if p > 1:
-        z = np.hstack([dx[p - 1 - i : -i] for i in range(1, p)])
+    regressors = [dx[p - 1 - i : -i] for i in range(1, p)]
+    if constant:
+        regressors.append(np.ones((len(changes), 1)))
+    if regressors:
+        z = np.hstack(regressors)
         q = np.linalg.qr(full(z))[0]
         changes = changes - q @ (q.T @ changes)
         levels = levels - q @ (q.T @ levels)
@@ -144,7 +149,7 @@ def _rank(data, lag):
     trace = maximum[::-1].cumsum()[::-1]
 
     def test(stat, table):
-        cv = np.array([table(k - i, -1) for i in range(k)])
+        cv = np.array([table(k - i, 0 if constant else -1) for i in range(k)])
         rank = next((i for i in range(k) if stat[i] <= cv[i, 1]), k)
         return {"statistic": stat, "critical_values": cv, "rank": rank}
 
@@ -171,7 +176,7 @@ def _rank(data, lag):
             notes.append(f"{col}: I(1) evidence is incomplete or conflicting.")
     return {
         "lag": p,
-        "deterministic": "n",
+        "deterministic": deterministic,
         "rank": tr["rank"],
         "eigenvalues": eig,
         "trace": tr,
@@ -182,13 +187,13 @@ def _rank(data, lag):
 
 
 @research
-def johansen_rank(data, *, lag="bic"):
-    return _rank(data, lag)
+def johansen_rank(data, *, lag="bic", deterministic="n"):
+    return _rank(data, lag, deterministic)
 
 
 @research
-def fit_vecm(data, *, lag="bic"):
-    out = _rank(data, lag)
+def fit_vecm(data, *, lag="bic", deterministic="n"):
+    out = _rank(data, lag, deterministic)
     rank = out["rank"]
     if rank in (0, data.shape[1]):
         return dict(
@@ -197,7 +202,7 @@ def fit_vecm(data, *, lag="bic"):
             reason="USE_DIFFERENCED_VAR" if not rank else "USE_LEVEL_VAR",
         )
     fit = VECM(
-        sample(data), k_ar_diff=out["lag"] - 1, coint_rank=rank, deterministic="n"
+        sample(data), k_ar_diff=out["lag"] - 1, coint_rank=rank, deterministic=deterministic
     ).fit()
     return dict(
         **out, alpha=fit.alpha, beta=fit.beta, gamma=fit.gamma, whiteness=_white(fit)

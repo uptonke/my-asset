@@ -2157,7 +2157,8 @@
 <p v-if="labData.var?.status==='OK'">週報酬 VAR({{ labData.var.lag }}) · BIC · {{ labData.var.stable?'穩定':'不穩定，停止脈衝反應推論' }} · 殘差白噪音 p {{ labP(labData.var.whiteness.p_value) }}</p>
 <p v-else>週報酬 VAR 無法估計。</p>
 <template v-if="labData.vecm?.trace">
-<p>調整價格對數 · Johansen 無常數、無趨勢 · 水準落後 {{ labData.vecm.lag }} 期 · Trace 秩 {{ labData.vecm.rank }} · 最大特徵值秩 {{ labData.vecm.max_eigen.rank }}</p>
+<p>調整價格對數 · Johansen {{ labData.vecm.deterministic==='co'?'不受限常數（共整合式外）、無趨勢':'舊規格：無常數、無趨勢' }} · 水準落後 {{ labData.vecm.lag }} 期 · Trace 秩 {{ labData.vecm.rank }} · 最大特徵值秩 {{ labData.vecm.max_eigen.rank }}</p>
+<p v-if="labData.vecm.deterministic==='co' && labData.baseline?.status==='OK'">同樣本舊規格（無常數、落後 {{ labData.baseline.lag }} 期）Trace 秩 {{ labData.baseline.rank }}。{{ labData.baseline.rank===labData.vecm.rank?'新舊規格判定一致。':'規格變更後判定不同，結論對模型設定敏感。' }}</p>
 <p v-if="labData.vecm.status==='OK'">VECM 調整係數 α（全球、台灣）{{ labNum(labData.vecm.alpha[0][0]) }}、{{ labNum(labData.vecm.alpha[1][0]) }} · 共整合向量 β（1，{{ labNum(labData.vecm.beta[1][0]) }}）</p>
 <p v-else>{{ labData.vecm.rank===0?'未檢出共整合，建議檢查差分 VAR。':'滿秩，建議檢查水準 VAR。' }}</p>
 <p v-if="labData.vecm.warnings.length">注意：整合階數證據不足或秩檢定不一致，請審慎解讀。</p>

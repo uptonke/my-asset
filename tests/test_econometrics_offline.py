@@ -255,6 +255,8 @@ class Offline(unittest.TestCase):
         json.dumps(result, allow_nan=False)
         self.assertEqual(result["end"], dates[-1])
         self.assertEqual(result["gmm"]["df"], 2)
+        self.assertEqual(result["vecm"]["deterministic"], "co")
+        self.assertIn("rank", result["baseline"])
         self.assertEqual(result["irf"]["status"], "OK")
         self.assertEqual(result["series"][0]["tests"]["status"], "OK")
         self.assertEqual(len(result["two_pass"]), 2)
@@ -262,3 +264,13 @@ class Offline(unittest.TestCase):
         self.assertEqual(project(panel)["gmm"]["status"], "UNAVAILABLE")
         panel["execution_permission"] = True
         self.assertEqual(project(panel)["status"], "UNAVAILABLE")
+
+    def test_unrestricted_constant(self):
+        result = self.ok(fit_vecm(self.levels, lag=2, deterministic="co"))
+        self.assertEqual(result["rank"], 1)
+        actual = np.r_[result["trace"]["statistic"], result["max_eigen"]["statistic"],
+                       np.ravel(result["beta"]), np.ravel(result["alpha"])]
+        np.testing.assert_allclose(actual, np.loadtxt(ROOT / "johansen_co.csv"), rtol=1e-8, atol=1e-10)
+        shifted = self.ok(johansen_rank(self.levels + [10, -5], lag=2, deterministic="co"))
+        np.testing.assert_allclose(shifted["trace"]["statistic"], actual[:2])
+        self.assertEqual(result["trace"]["critical_values"][0][1], 15.4943)

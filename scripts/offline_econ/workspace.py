@@ -10,6 +10,7 @@ from . import (
     fit_var,
     fit_vecm,
     impulse_response,
+    johansen_rank,
     test_stationarity,
 )
 from .econometrics_offline import require
@@ -79,7 +80,8 @@ def project(panel):
                 ],
             }
         )
-    vec = fit_vecm(levels)
+    vec = fit_vecm(levels, deterministic="co")
+    baseline = johansen_rank(levels)
     return {
         **out,
         "status": "OK",
@@ -109,8 +111,9 @@ def project(panel):
         ],
         "series": series,
         "var": compact(fit_var(pair), "stable", "lag", "whiteness", "coefs"),
+        "baseline": compact(baseline, "rank", "lag"),
         "vecm": compact(
-            vec, "lag", "trace", "max_eigen", "rank", "alpha", "beta", "warnings"
+            vec, "deterministic", "lag", "trace", "max_eigen", "rank", "alpha", "beta", "warnings"
         ),
         "irf": compact(
             impulse_response(pair, order=PAIR),
