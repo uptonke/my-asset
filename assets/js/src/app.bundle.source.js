@@ -9966,7 +9966,7 @@ chartFire.update();
             const query = rosQuery.value.trim().toLocaleLowerCase();
             return rosRoutes.filter(row => !query || row.some(field => field.toLocaleLowerCase().includes(query)));
         });
-        const rosMigratedRoutes = Object.freeze(['summary','holdings','monitor','ledger','performance','decision-attribution','allocation-policy','risk-attribution','analytics:risk']);
+        const rosMigratedRoutes = Object.freeze(['summary','holdings','monitor','ledger','performance','decision-attribution','allocation-policy','risk-attribution','analytics:risk','advanced','econometrics','analytics:optimizer']);
         const rosIsMigrated = computed(() => Boolean(rosCurrent.value && rosMigratedRoutes.includes(rosCurrent.value[1])));
         // Read-only inspector projection over already-loaded authorized state; no fetches or recalculation.
         const rosInspectorSummary = computed(() => {
@@ -10058,6 +10058,35 @@ chartFire.update();
                     { label: '分析子模式', value: '風險管理（RCTL）' },
                     { label: 'Synthetic Risk', value: meta ? (meta.status || '已載入') : '尚未產生 synthetic risk', note: '獨立於私人報告' },
                     { label: '操作邊界', value: '不自動重算或執行模型' }
+                ];
+            }
+            if (key === 'advanced') {
+                const rt = riskTotals.value || {};
+                return [
+                    { label: '估值口徑', value: '即時風險屬性與因子檢視', note: '非歷史 NAV 或模型預測' },
+                    { label: '高風險資產 (High)', value: 'NT$ ' + formatNumber(rt.High || 0) },
+                    { label: '低風險資產 (Low)', value: 'NT$ ' + formatNumber(rt.Low || 0) },
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—' }
+                ];
+            }
+            if (key === 'econometrics') {
+                const mc = report?.monte_carlo_research;
+                const detailState = econDetailBusy.value ? '讀取中' : econDetailError.value ? '讀取失敗' : econDisplayReport.value ? '已載入' : '未展開／尚未載入';
+                return [
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—', note: 'RESEARCH_ONLY' },
+                    { label: '蒙地卡羅研究', value: mc?.status || '待更新報告', note: `${mc?.version || 'MC 2.7.11c'} · 獨立於 ECON 細部` },
+                    { label: 'ECON 細部報告', value: detailState, note: '檢視器不觸發額外讀取' },
+                    { label: '研究邊界', value: '凍結協定不變；無交易授權' }
+                ];
+            }
+            if (key === 'analytics:optimizer') {
+                const opt = report?.mc_optimizer_research;
+                const prosp = report?.mc_optimizer_prospective;
+                return [
+                    { label: '分析子模式', value: '投組最佳化（OPT）' },
+                    { label: 'MC Optimizer 2.0', value: opt?.status || '待生成', note: `${opt?.version || 'MC OPT 2.0.9i'} · 樣本內候選，非核准配置` },
+                    { label: '配置前瞻驗證', value: prosp?.status || '未啟用／待更新', note: '凍結權重單次持有實驗，非實際 NAV' },
+                    { label: '研究邊界', value: '不傳送權重至 CRO／交易' }
                 ];
             }
             return null;
