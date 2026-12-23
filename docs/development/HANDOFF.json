@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "baseline": "cce89765cf863544fd22e101becd121e02cb9f67",
+  "baseline": "eab1aab77316e52a4e9b3a5a3b14b266abbfa445",
   "workstreams": [
     {
       "id": "DEV-100-RELEASE",
@@ -1298,10 +1298,46 @@
     },
     {
       "id": "AOS-SKILL-FIRST-BOUNDARIES",
-      "status": "PENDING",
-      "scope": "ADR 0016 Option B incremental Skill-first boundaries, DEV vs runtime skill separation, AOS_SKILL_RECEIPT_V1 draft and pilot separation.",
-      "evidence": [],
-      "next": "Review PR-A (docs) and PR-B (TWSE calendar); keep ROLE_TOOLS and TASKS baseline until PR-C and PR-D pass offline checks."
+      "status": "CI_PASS",
+      "scope": "ADR 0016, TWSE calendar hardening, Skill Catalog V1, Phase C/D eval, and TWSE 14-day pilot Day-1 protocol merged in PRs 374-379.",
+      "evidence": [
+        {
+          "target": "87b5fed3bad8f3646b4dee399e4acc5b2b04ccec",
+          "kind": "pr",
+          "id": 374
+        },
+        {
+          "target": "9bbb1ed48cd567c357c266ca31ab47b26e2469e5",
+          "kind": "pr",
+          "id": 375
+        },
+        {
+          "target": "d6f4ec02a75c61a9ac3e1f4e4b33dedc9a812e11",
+          "kind": "pr",
+          "id": 376
+        },
+        {
+          "target": "36f6fac85c254627365036655d799baae4f181d4",
+          "kind": "pr",
+          "id": 378
+        },
+        {
+          "target": "b746024ec373275a163f64e81f9d72002362294d",
+          "kind": "pr",
+          "id": 379
+        },
+        {
+          "target": "5cb0cfc85d6cc6439eaaf07e4af1dd68e405a3d8",
+          "kind": "run",
+          "id": 51284912073
+        },
+        {
+          "target": "5265b63bc5462ac752a7b8156a3a86875a0ce6a4",
+          "kind": "run",
+          "id": 51285187739
+        }
+      ],
+      "next": "PR-E adds opt-in aos.skill_runtime wrapper with verified AOS_SKILL_RECEIPT_V1 sidecars. Keep ROLE_TOOLS and TASKS baseline untouched; no live provider authority."
     }
   ],
   "known_issues": [
