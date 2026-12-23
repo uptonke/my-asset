@@ -437,3 +437,34 @@ class CalendarHardeningTests(unittest.TestCase):
             with self.subTest(run_id=pin_file.stem):
                 self.assertEqual(inspect_run(run_dir, expected)["status"], "COMPLETED")
 
+    def test_official_2026_and_2027_calendars_and_pilot_window(self):
+        fixtures = Path(__file__).resolve().parents[1] / "fixtures/aos_public_monitor"
+        cal_2026 = (fixtures / "twse_calendar_2026.json").read_bytes()
+        cal_2027 = (fixtures / "twse_calendar_2027.json").read_bytes()
+        for raw in (cal_2026, cal_2027):
+            doc = json.loads(raw.decode("utf-8"))
+            for day, name, _note in doc["data"]:
+                with self.subTest(day=day, name=name):
+                    status, reason, _ = monitor.classify(monitor.CALENDAR, day, raw)
+                    if "開始交易" in name or "最後交易" in name:
+                        self.assertEqual((status, reason), ("UNAVAILABLE", "CALENDAR_UNVERIFIED"))
+                    elif "僅辦理結算交割" in name:
+                        self.assertEqual((status, reason), ("NO_PUBLICATION", "NO_SCHEDULED_PUBLICATION"))
+                    else:
+                        self.assertEqual((status, reason), ("NO_PUBLICATION", "MARKET_CLOSED"))
+        # Verify the 14-day pilot closed days (2026-12-23 through 2027-01-05).
+        for day, raw in (
+            ("2026-12-25", cal_2026),
+            ("2026-12-26", cal_2026),
+            ("2026-12-27", cal_2026),
+            ("2027-01-01", cal_2027),
+            ("2027-01-02", cal_2027),
+            ("2027-01-03", cal_2027),
+        ):
+            with self.subTest(pilot_closed=day):
+                self.assertEqual(
+                    monitor.classify(monitor.CALENDAR, day, raw)[:2],
+                    ("NO_PUBLICATION", "MARKET_CLOSED"),
+                )
+
+
