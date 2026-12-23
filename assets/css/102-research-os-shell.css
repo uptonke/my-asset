@@ -134,3 +134,32 @@
   #app.terminal-bbg>.terminal-main.ros-active {gap:8px;padding:8px 8px 24px}
 }
 
+/* === UI 4.8.4: PERF / ATTR / ALOC / RISK / RCTL (opt-in .ros-active only) === */
+#app.terminal-bbg .ros-active :is(#research-performance,#research-decision,#research-allocation,#research-risk) {
+  background:var(--ros-panel)!important;border-color:var(--ros-divider)!important;
+}
+#app.terminal-bbg .ros-active :is(#research-performance,#research-decision,#research-allocation,#research-risk) :is(.ws-overview,.ws-block,.ws-card,.risk-overview,.risk-kpi,.risk-baseline,#perf-report-control,#policy-console-v47) {
+  background:var(--ros-panel)!important;border-color:var(--ros-divider)!important;box-shadow:none!important;
+}
+#app.terminal-bbg .ros-active :is(#research-performance,#research-decision,#research-allocation,#research-risk) :is(.ws-version,.management-version,.risk-scope-label) {
+  color:var(--ros-accent)!important;border-color:#445a79!important;background:#162232!important;
+}
+#app.terminal-bbg .ros-active :is(#research-performance,#research-decision,#research-allocation,#research-risk) .ws-nav button,
+#app.terminal-bbg .ros-active #research-risk .risk-shortcuts a {
+  border-color:var(--ros-divider)!important;background:var(--ros-toolbar)!important;color:var(--ros-text)!important;
+}
+#app.terminal-bbg .ros-active :is(#research-performance,#research-decision,#research-allocation,#research-risk) .ws-nav button:hover,
+#app.terminal-bbg .ros-active #research-risk .risk-shortcuts a:hover {
+  border-color:var(--ros-accent)!important;color:var(--ros-accent)!important;
+}
+#app.terminal-bbg .ros-active :is(#research-performance,#research-decision,#research-allocation,#research-risk) .ws-table thead th {
+  background:var(--ros-toolbar)!important;color:var(--ros-muted)!important;border-color:var(--ros-divider)!important;
+}
+#app.terminal-bbg .ros-active :is(#research-performance,#research-decision,#research-allocation,#research-risk) .ws-table tbody td {
+  border-color:var(--ros-divider)!important;
+}
+#app.terminal-bbg .ros-active .analytics-command-toolbar {
+  background:var(--ros-toolbar)!important;border-color:var(--ros-divider)!important;box-shadow:none!important;
+}
+
+
