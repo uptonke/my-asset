@@ -1,13 +1,24 @@
 {
   "version": 2,
-  "baseline": "eab1aab77316e52a4e9b3a5a3b14b266abbfa445",
+  "baseline": "b4c0e65636df38d41a678364a4500c801a5cc31c",
   "workstreams": [
     {
       "id": "DEV-100-RELEASE",
-      "status": "PENDING",
+      "status": "CI_PASS",
       "scope": "DEV 1.0 release finalization",
-      "evidence": [],
-      "next": "Review finalization PR and exact final merged target; publish immutable dev-v1.0.0 only after owner approval."
+      "evidence": [
+        {
+          "target": "6653b96ae97254e22f4e4088b562f6d44342b2ea",
+          "kind": "run",
+          "id": 49120036293
+        },
+        {
+          "target": "11f25e90b8bb806514d4c784569363d7ab05a423",
+          "kind": "pr",
+          "id": 265
+        }
+      ],
+      "next": "PR 265 merged and dev-v1.0.0 release published 2026-12-13 at 11f25e90. Reconciled against GitHub tag/release readback; preserve immutable tag."
     },
     {
       "id": "AOS-013",
