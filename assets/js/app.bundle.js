@@ -9966,6 +9966,55 @@ chartFire.update();
             const query = rosQuery.value.trim().toLocaleLowerCase();
             return rosRoutes.filter(row => !query || row.some(field => field.toLocaleLowerCase().includes(query)));
         });
+        const rosMigratedRoutes = Object.freeze(['summary','holdings','monitor','ledger']);
+        const rosIsMigrated = computed(() => Boolean(rosCurrent.value && rosMigratedRoutes.includes(rosCurrent.value[1])));
+        // Read-only inspector projection over already-loaded authorized state; no fetches or recalculation.
+        const rosInspectorSummary = computed(() => {
+            const key = rosCurrent.value?.[1];
+            if (key === 'summary') {
+                const state = overviewValuationState.value;
+                const charts = portOverviewHistory.value?.charts || [];
+                const obs = portChartPoint(charts[0], portChartCursor.value);
+                const rows = [
+                    { label: '即時 NAV · TWD', value: state === 'ready' ? 'NT$ ' + formatNumber(totalPortfolioNav.value) : '未就緒（' + state + '）', note: '帳本即時估值，非歷史快照' },
+                    { label: '歷史圖表期間', value: portChartRange.value, note: '僅裁切顯示，不重設起點或回撤高點' },
+                    { label: '私人報告 NAV 截至', value: performanceAttribution.value?.nav_as_of || '—', note: '獨立於帳本歷史' }
+                ];
+                if (obs) {
+                    rows.splice(1, 0,
+                        { label: '選取觀測日期', value: obs.date, note: '與共用滑桿同步' },
+                        ...charts.map(c => ({ label: c.label, value: portChartPoint(c, portChartCursor.value)?.value ?? '缺值' }))
+                    );
+                } else {
+                    rows.splice(1, 0, { label: '選取觀測日期', value: '無有效曲線／樣本不足' });
+                }
+                return rows;
+            }
+            if (key === 'holdings') {
+                const sortOpt = holdingsSortOptions.find(o => o.value === holdingsSort.value);
+                return [
+                    { label: '顯示 / 總檔數', value: `${holdingsVisibleStats.value.visible} / ${holdingsVisibleStats.value.total}` },
+                    { label: '目前排序', value: sortOpt ? sortOpt.label : (holdingsSort.value || '—') },
+                    { label: '權重分母', value: '證券市值（不含現金）', note: '與總資產 NAV 分母不同' },
+                    { label: '警示檔數', value: String(holdingsAlertCount.value ?? 0) }
+                ];
+            }
+            if (key === 'monitor') {
+                return [
+                    { label: '估值口徑', value: '即時庫存與帳本估值', note: '非歷史 NAV 快照' },
+                    { label: '持倉警示檔數', value: String(holdingsAlertCount.value ?? 0) },
+                    { label: '私人報告 NAV 截至', value: performanceAttribution.value?.nav_as_of || '—' }
+                ];
+            }
+            if (key === 'ledger') {
+                return [
+                    { label: '帳本筆數', value: String((transactions.value || []).length) },
+                    { label: '現金流色系', value: '青藍流入 · 琥珀流出', note: '與市場漲跌色系分離' },
+                    { label: '寫入保護', value: '保留既有驗證與授權', note: '模式切換不遺失草稿' }
+                ];
+            }
+            return null;
+        });
         let rosPaletteTrigger = null, rosRestorePaletteFocus = true;
         const rosFocus = id => nextTick(() => document.getElementById(id)?.focus({preventScroll:true}));
         function closeResearchPalette(restore = true) {
@@ -10474,7 +10523,7 @@ chartFire.update();
         return {
             filteredHoldingsGroups, holdingsVisibleStats, analyticsViewMode, holdingsActionFilter, holdingsViewOptions, holdingsSortOptions, holdingsActionSummary, goToTab, historyIntegrityRisk, historyIntegrityBadge, alertCenterItems, alertCenterSections, tradeBufferBasePct, tradeBufferPresets, tradeBufferProfile, applyTradeBuffer, nudgeTradeBuffer, rebalanceCockpitRows, rebalanceCockpitBuckets, tradeBufferSummary, rebalancePostTradeEstimate, txPreview,
             currentTab, showHistoryModal, isUpdating,
-            rosAllowed, rosMode, rosActive, rosLayout, rosInspector, rosTray, rosQuery, rosCurrent, rosResults, toggleResearchOsMode, setResearchLayout, toggleResearchInspector, toggleResearchTray, closeResearchInspector, closeResearchTray, openResearchPalette, closeResearchPalette, onResearchPaletteClosed, chooseResearchRoute, onResearchPaletteKey,
+            rosAllowed, rosMode, rosActive, rosLayout, rosInspector, rosTray, rosQuery, rosCurrent, rosResults, rosIsMigrated, rosInspectorSummary, toggleResearchOsMode, setResearchLayout, toggleResearchInspector, toggleResearchTray, closeResearchInspector, closeResearchTray, openResearchPalette, closeResearchPalette, onResearchPaletteClosed, chooseResearchRoute, onResearchPaletteKey,
             policyMinDate, policyDisplayStatus, policyBuckets, policyLimitFields, policyConsole, policyBusy, policyError, policyNotice, policyDraft, policyPreview, policyConfirmed, policyHistory, policyTotal, policyValidation, policyLoad, policyNewDraft, policyCopyResearch, policyPrepare, policyApprove,
             transactions, groupedHoldings, filteredGroupedHoldings, categoryTotals, riskTotals, portfolioStats,
             totalStockValueTwd, totalStockCostTwd, totalStockUnrealizedPL, totalStockReturnRate,
