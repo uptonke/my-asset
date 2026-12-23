@@ -9915,6 +9915,13 @@ chartFire.update();
             { value: 'overweight', label: '過重' },
             { value: 'drift', label: 'Drift' }
         ];
+        const holdingsSortOptions = Object.freeze([
+            { value: 'value_desc', label: '市值高到低' },
+            { value: 'weight_desc', label: '證券權重高到低' },
+            { value: 'pl_desc', label: '未實現損益高到低' },
+            { value: 'return_desc', label: '累積報酬高到低' },
+            { value: 'drift_desc', label: '偏移幅度大到小' }
+        ]);
 
         const goToTab = (tab) => {
             if (!tab) return;
@@ -10465,7 +10472,7 @@ chartFire.update();
         });
 
         return {
-            filteredHoldingsGroups, holdingsVisibleStats, analyticsViewMode, holdingsActionFilter, holdingsViewOptions, holdingsActionSummary, goToTab, historyIntegrityRisk, historyIntegrityBadge, alertCenterItems, alertCenterSections, tradeBufferBasePct, tradeBufferPresets, tradeBufferProfile, applyTradeBuffer, nudgeTradeBuffer, rebalanceCockpitRows, rebalanceCockpitBuckets, tradeBufferSummary, rebalancePostTradeEstimate, txPreview,
+            filteredHoldingsGroups, holdingsVisibleStats, analyticsViewMode, holdingsActionFilter, holdingsViewOptions, holdingsSortOptions, holdingsActionSummary, goToTab, historyIntegrityRisk, historyIntegrityBadge, alertCenterItems, alertCenterSections, tradeBufferBasePct, tradeBufferPresets, tradeBufferProfile, applyTradeBuffer, nudgeTradeBuffer, rebalanceCockpitRows, rebalanceCockpitBuckets, tradeBufferSummary, rebalancePostTradeEstimate, txPreview,
             currentTab, showHistoryModal, isUpdating,
             rosAllowed, rosMode, rosActive, rosLayout, rosInspector, rosTray, rosQuery, rosCurrent, rosResults, toggleResearchOsMode, setResearchLayout, toggleResearchInspector, toggleResearchTray, closeResearchInspector, closeResearchTray, openResearchPalette, closeResearchPalette, onResearchPaletteClosed, chooseResearchRoute, onResearchPaletteKey,
             policyMinDate, policyDisplayStatus, policyBuckets, policyLimitFields, policyConsole, policyBusy, policyError, policyNotice, policyDraft, policyPreview, policyConfirmed, policyHistory, policyTotal, policyValidation, policyLoad, policyNewDraft, policyCopyResearch, policyPrepare, policyApprove,
