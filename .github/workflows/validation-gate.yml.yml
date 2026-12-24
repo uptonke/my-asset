@@ -247,6 +247,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_agent_forecast_registry.py'
           python -m unittest discover -s tests -p 'test_agent_forecast_attribution.py'
+          python -m unittest discover -s tests -p 'test_agent_stat_integration.py'
 
       - name: Run Validation Gate v4.6
         shell: bash

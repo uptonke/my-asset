@@ -1053,9 +1053,14 @@
           "target": "caa86b66520216026ed5cb6cb0d1392d98207267",
           "kind": "pr",
           "id": 391
+        },
+        {
+          "target": "8e14e1a8fbc6f7a4985c68f0f4898b45a885acfd",
+          "kind": "pr",
+          "id": 394
         }
       ],
-      "next": "PR 391 merged; CI passed. Proposed ADR 0018 defines forecast.v1 to calibration.v1 handoff; PR 393 merged separately; real evaluation remains pending."
+      "next": "PR 391 and PR 394 merged; CI passed. ADR 0018 accepted; STAT calibration.v1 is formal probability scorer. No live data or ranking authority."
     },
     {
       "id": "STAT-PROBABILITY-CALIBRATION",
@@ -1078,7 +1083,14 @@
           "id": 393
         }
       ],
-      "next": "PR 393 merged; Validation Gate and Validate Performance Attribution CI passed. Independent review, real data and prospective collection remain pending; research-only."
+      "next": "PR 393 merged; CI passed. Feature expansion paused after AGENT-STAT-INTEGRATION hardening; independent review and real data remain pending; research-only."
+    },
+    {
+      "id": "AGENT-STAT-INTEGRATION",
+      "status": "IMPLEMENTED",
+      "scope": "Accepted ADR 0018 offline integration: cross-module forecast.v1 to calibration.v1 regression suite, STAT scoring authority metadata, research-only boundaries.",
+      "evidence": [],
+      "next": "Verify PR Validation Gate CI, then run independent AGENT+STAT review. Pause STAT feature expansion; live data and prospective collection require authorization."
     },
     {
       "id": "MC-INNOVATION-DIAGNOSTICS",
