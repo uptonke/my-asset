@@ -71,3 +71,148 @@
   #app.terminal-bbg .ros-search-results button {grid-template-columns:48px minmax(0,1fr)}
   #app.terminal-bbg .ros-search-results button small {grid-column:2}
 }
+
+/* === UI 4.8.3: PORT / HOLD / MON / LEDG (opt-in .ros-active only) === */
+#app.terminal-bbg .ros-active .ros-inspector dd small {display:block;font-size:11px;color:var(--ros-muted);margin-top:2px;line-height:1.4}
+#app.terminal-bbg .ros-active .terminal-page-heading .terminal-eyebrow {color:var(--ros-accent)!important}
+#app.terminal-bbg .ros-active .terminal-hero {
+  background:var(--ros-panel)!important;border-color:var(--ros-divider)!important;
+  box-shadow:none!important;
+}
+#app.terminal-bbg .ros-active .terminal-hero-primary {border-color:var(--ros-divider)!important;background:#121923!important}
+#app.terminal-bbg .ros-active .terminal-hero-primary>span {color:var(--ros-accent)!important}
+#app.terminal-bbg .ros-active .terminal-hero-stat {border-color:var(--ros-divider)!important;background:var(--ros-panel)!important}
+#app.terminal-bbg .ros-active .terminal-shortcuts button {
+  background:var(--ros-panel)!important;border-color:var(--ros-divider)!important;
+}
+#app.terminal-bbg .ros-active .terminal-shortcuts button:hover {
+  border-color:var(--ros-accent)!important;background:#192434!important;
+}
+#app.terminal-bbg .ros-active #portfolio-overview {
+  background:var(--ros-panel)!important;border-color:var(--ros-divider)!important;
+}
+#app.terminal-bbg .ros-active #portfolio-overview .management-version {
+  color:var(--ros-accent)!important;border-color:#445a79!important;background:#162232!important;
+}
+#app.terminal-bbg .ros-active #portfolio-overview .port-chart-range button[aria-pressed="true"] {
+  border-color:var(--ros-accent)!important;color:#0d1117!important;background:var(--ros-accent)!important;
+}
+#app.terminal-bbg .ros-active #portfolio-overview .port-detail-link {color:var(--ros-accent)!important}
+#app.terminal-bbg .ros-active .holdings-terminal-view {
+  background:var(--ros-panel)!important;border-color:var(--ros-divider)!important;
+}
+#app.terminal-bbg .ros-active .holdings-terminal-view .terminal-badge,
+#app.terminal-bbg .ros-active .holdings-terminal-view .ws-version {
+  color:var(--ros-accent)!important;border-color:#445a79!important;background:#162232!important;
+}
+#app.terminal-bbg .ros-active #holdingsBodyScroll table thead th {
+  background:var(--ros-toolbar)!important;color:var(--ros-muted)!important;border-color:var(--ros-divider)!important;
+}
+#app.terminal-bbg .ros-active #holdingsBodyScroll table tbody td {
+  padding-top:8px!important;padding-bottom:8px!important;border-color:var(--ros-divider)!important;
+}
+#app.terminal-bbg .ros-active .management-live-heading small {color:var(--ros-muted)!important}
+#app.terminal-bbg .ros-active #ledger-wizard,
+#app.terminal-bbg .ros-active #ledger-records {
+  background:var(--ros-panel)!important;border-color:var(--ros-divider)!important;box-shadow:none!important;
+}
+/* F01 semantic separation: LEDG cash-flow direction uses teal-blue (inflow) and muted amber (outflow),
+   distinct from Taiwan market gain/loss red/green in HOLD/PORT. Signs and numeric values are unchanged. */
+#app.terminal-bbg .ros-active #ledger-records .ros-cf-legend {
+  display:block;font-size:11px;font-weight:400;color:var(--ros-muted);margin-top:3px;line-height:1.4;
+}
+#app.terminal-bbg .ros-active #ledger-records tbody td.font-mono.text-green-400,
+#app.terminal-bbg .ros-active #ledger-records tbody td.font-bold.text-green-400 {color:#7dd3fc!important}
+#app.terminal-bbg .ros-active #ledger-records tbody td.font-mono.text-red-400,
+#app.terminal-bbg .ros-active #ledger-records tbody td.font-bold.text-red-400 {color:#e2b678!important}
+@media (max-width:600px) {
+  #app.terminal-bbg .ros-active .ros-workbar {padding:7px 8px;gap:6px}
+  #app.terminal-bbg .ros-active .ros-workspace-name strong {font-size:12px}
+  #app.terminal-bbg .ros-active .ros-workspace-name span {font-size:11px;line-height:1.3}
+  #app.terminal-bbg .ros-active .ros-workbar-actions {gap:4px;width:100%}
+  #app.terminal-bbg .ros-active .ros-workbar-actions .ros-button {min-height:34px;padding:4px 8px;font-size:11px;flex:1 1 auto}
+  #app.terminal-bbg>.terminal-main.ros-active {gap:8px;padding:8px 8px 24px}
+}
+
+/* === UI 4.8.4: PERF / ATTR / ALOC / RISK / RCTL (opt-in .ros-active only) === */
+#app.terminal-bbg .ros-active :is(#research-performance,#research-decision,#research-allocation,#research-risk) {
+  background:var(--ros-panel)!important;border-color:var(--ros-divider)!important;
+}
+#app.terminal-bbg .ros-active :is(#research-performance,#research-decision,#research-allocation,#research-risk) :is(.ws-overview,.ws-block,.ws-card,.risk-overview,.risk-kpi,.risk-baseline,#perf-report-control,#policy-console-v47) {
+  background:var(--ros-panel)!important;border-color:var(--ros-divider)!important;box-shadow:none!important;
+}
+#app.terminal-bbg .ros-active :is(#research-performance,#research-decision,#research-allocation,#research-risk) :is(.ws-version,.management-version,.risk-scope-label) {
+  color:var(--ros-accent)!important;border-color:#445a79!important;background:#162232!important;
+}
+#app.terminal-bbg .ros-active :is(#research-performance,#research-decision,#research-allocation,#research-risk) .ws-nav button,
+#app.terminal-bbg .ros-active #research-risk .risk-shortcuts a {
+  border-color:var(--ros-divider)!important;background:var(--ros-toolbar)!important;color:var(--ros-text)!important;
+}
+#app.terminal-bbg .ros-active :is(#research-performance,#research-decision,#research-allocation,#research-risk) .ws-nav button:hover,
+#app.terminal-bbg .ros-active #research-risk .risk-shortcuts a:hover {
+  border-color:var(--ros-accent)!important;color:var(--ros-accent)!important;
+}
+#app.terminal-bbg .ros-active :is(#research-performance,#research-decision,#research-allocation,#research-risk) .ws-table thead th {
+  background:var(--ros-toolbar)!important;color:var(--ros-muted)!important;border-color:var(--ros-divider)!important;
+}
+#app.terminal-bbg .ros-active :is(#research-performance,#research-decision,#research-allocation,#research-risk) .ws-table tbody td {
+  border-color:var(--ros-divider)!important;
+}
+#app.terminal-bbg .ros-active .analytics-command-toolbar {
+  background:var(--ros-toolbar)!important;border-color:var(--ros-divider)!important;box-shadow:none!important;
+}
+
+/* === UI 4.8.5: MKT / ECON / OPT (opt-in .ros-active only) === */
+#app.terminal-bbg .ros-active .mkt-stat-grid>.glass,
+#app.terminal-bbg .ros-active #research-econometrics,
+#app.terminal-bbg .ros-active :is(#monte-carlo-research-v249,#financial-econometrics-v11,#mc-optimizer-research-v205,#mc-alloc-prospective-v208,#synthetic-risk-engine-v03) {
+  background:var(--ros-panel)!important;border-color:var(--ros-divider)!important;box-shadow:none!important;
+}
+#app.terminal-bbg .ros-active :is(#monte-carlo-research-v249,#financial-econometrics-v11,#mc-optimizer-research-v205,#mc-alloc-prospective-v208)>summary .research-module-name {
+  color:var(--ros-text)!important;
+}
+#app.terminal-bbg .ros-active :is(#monte-carlo-research-v249,#financial-econometrics-v11,#mc-optimizer-research-v205,#mc-alloc-prospective-v208)>summary .research-state {
+  color:var(--ros-accent)!important;border-color:#445a79!important;background:#162232!important;
+}
+#app.terminal-bbg .ros-active #research-econometrics .research-group-head h3,
+#app.terminal-bbg .ros-active #research-econometrics .research-group-head span {
+  color:var(--ros-text)!important;
+}
+#app.terminal-bbg .ros-active #synthetic-risk-engine-v03 h3,
+#app.terminal-bbg .ros-active #synthetic-risk-engine-v03 h4 {
+  color:var(--ros-text)!important;
+}
+
+/* === UI 4.8.6: AGENT / AUDT + ECON accordions (opt-in .ros-active only) === */
+#app.terminal-bbg .ros-active :is(#mc-dcc-prospective-v2712,#econ-research-dashboard-v1711) {
+  background:var(--ros-panel)!important;border-color:var(--ros-divider)!important;box-shadow:none!important;
+}
+#app.terminal-bbg .ros-active :is(#mc-dcc-prospective-v2712,#econ-research-dashboard-v1711)>summary .research-module-name {
+  color:var(--ros-text)!important;
+}
+#app.terminal-bbg .ros-active :is(#mc-dcc-prospective-v2712,#econ-research-dashboard-v1711)>summary .research-state {
+  color:var(--ros-accent)!important;border-color:#445a79!important;background:#162232!important;
+}
+#app.terminal-bbg .ros-active #research-quality,
+#app.terminal-bbg .ros-active #research-quality :is(.ws-block,.ws-card,.audt-closeout) {
+  background:var(--ros-panel)!important;border-color:var(--ros-divider)!important;box-shadow:none!important;
+}
+#app.terminal-bbg .ros-active #research-quality .ws-table thead th {
+  background:var(--ros-toolbar)!important;color:var(--ros-muted)!important;border-color:var(--ros-divider)!important;
+}
+#app.terminal-bbg .ros-active #research-quality .ws-table tbody td {
+  border-color:var(--ros-divider)!important;
+}
+#app.terminal-bbg .ros-active #research-agent .cro-diagnosis-shell {
+  background:var(--ros-panel)!important;border-color:var(--ros-divider)!important;box-shadow:none!important;
+}
+#app.terminal-bbg .ros-active #research-agent .agent-nav button {
+  background:var(--ros-toolbar)!important;border-color:var(--ros-divider)!important;color:var(--ros-text)!important;
+}
+#app.terminal-bbg .ros-active #research-agent .agent-nav button[aria-pressed="true"] {
+  background:#253956!important;border-color:var(--ros-accent)!important;color:#e3ecfa!important;
+}
+
+
+
+

@@ -1222,6 +1222,13 @@ def main():
     if reuse and "mc_optimizer_research" in updated:
         from mc_optimizer_governance import governance
         report["mc_optimizer_research"]["governance"]=governance(report["mc_optimizer_research"],report.get("mc_optimizer_prospective"))
+    if not reuse and econ.get("status")=="RESEARCH_ONLY":
+        # Only attach to the authenticated detail after core research validation.
+        try:
+            from offline_econ.workspace import project
+            econ["estimator_workspace"]=project(econ["panel"])
+        except Exception:
+            econ["estimator_workspace"]={"version":1,"status":"UNAVAILABLE","research_only":True,"execution_permission":False}
     # For reuse, the original base time remains separately visible and controls freshness.
     # Never return an old skipped module as if it was calculated on a rebuilt market panel.
     stamp=datetime.now(timezone.utc).isoformat()

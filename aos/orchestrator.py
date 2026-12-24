@@ -6,14 +6,17 @@ import math
 
 from .dual_benchmark import CASES, NAV, RISK, _context, benchmark_role
 from .dual_research_agent import run_dual_research
+from .independent_financial import financial_context
+from .independent_te import check_tracking_error, fixture_panel
 from .provider_contract import ContractError
-from .research_auditor import COMPLETE, audit, _check_role
+from .research_auditor import (COMPLETE, FINANCIAL_ASSIGNMENTS, FINANCIAL_MISSION, audit,
+                               audit_financial, _check_role, financial_policy, financial_role)
 from .safe_function_calling import (CALL_TIMEOUT_MS, Policy, ReplayContext,
                                     check_resources, digest, require)
 from .single_research_agent import run_research
 
 TASKS = {"nav": ("CIO",), "risk": ("CRO",), "joint": ("CIO", "CRO"),
-         "screen": ("CIO", "CRO")}
+         "screen": ("CIO", "CRO"), "financial": ("CIO", "CRO")}
 METRICS = {"CIO": NAV, "CRO": RISK}
 
 
@@ -26,6 +29,8 @@ class Criteria:
 
 def task_budget(task, context):
     require(type(task) is str and task in TASKS and type(context) is ReplayContext, "TASK_SCOPE")
+    if task == "financial":
+        return financial_policy(context, rounds=2)
     tools = tuple(METRICS[name][0] for name in TASKS[task])
     calls = 2 * len(tools)  # one primary query and one audit replay per role
     return Policy(tools, calls, calls, calls * CALL_TIMEOUT_MS, calls * context.manifest_bytes)
@@ -48,7 +53,7 @@ def _reserve(task, context, budget, criteria):
     return reserved
 
 
-def _single(name, context, replay):
+def _single(name, context, replay, panel):
     report = run_research(f"fixture-benchmark-{name.lower()}", context=context,
                           policy=replay.policy, required_evidence=replay.required_evidence,
                           provider=replay.provider, captures=(replay.capture,),
@@ -57,9 +62,12 @@ def _single(name, context, replay):
         return report, {"status": "ABSTENTION_RECORDED", "replay_receipts": {}}
     try:
         receipt = _check_role(name, report, context)
+        review = {"status": "REPRODUCED", "replay_receipts": {name: receipt}}
+        if panel is not None:
+            review["independent_te"] = check_tracking_error(panel, context, report["evidence"][0]["row"])
     except ContractError as error:
         return report, {"status": "BLOCKED", "reason": str(error), "replay_receipts": {}}
-    return report, {"status": "REPRODUCED", "replay_receipts": {name: receipt}}
+    return report, review
 
 
 def _screen(rows, criteria):
@@ -74,26 +82,36 @@ def _screen(rows, criteria):
     return "COMPLETE", None, opinions
 
 
-def coordinate(task, *, context, budget, criteria=None, invalid_plan=False):
+def coordinate(task, *, context, budget, criteria=None, invalid_plan=False, panel=None):
     """Reserve the entire workflow up front and release only fully replayed findings."""
     reserved = _reserve(task, context, budget, criteria)
     names = TASKS[task]
     require(type(invalid_plan) is bool and (not invalid_plan or "CRO" in names), "TASK_PLAN")
-    plans = {name: benchmark_role(name, context, invalid_plan) for name in names}
+    require(panel is None or "CRO" in names, "TE_TASK_SCOPE")
     if len(names) == 2:
-        report = run_dual_research("fixture-benchmark", context=context, budget=budget,
-                                   cio=plans["CIO"], cro=plans["CRO"])
-        review = audit(report, context=context, expected_sha256=report["report_sha256"])
+        if task == "financial":
+            report = run_dual_research(FINANCIAL_MISSION, context=context, budget=budget,
+                                       cio=financial_role("CIO", context),
+                                       cro=financial_role("CRO", context, invalid_plan))
+            review = audit_financial(context, panel, submission=report)
+        else:
+            report = run_dual_research("fixture-benchmark", context=context, budget=budget,
+                                       cio=benchmark_role("CIO", context),
+                                       cro=benchmark_role("CRO", context, invalid_plan))
+            review = audit(report, context=context, expected_sha256=report["report_sha256"], panel=panel)
         roles = report["roles"]
     else:
         name = names[0]
-        report, review = _single(name, context, plans[name])
+        report, review = _single(name, context, benchmark_role(name, context, invalid_plan), panel)
         roles = {name: report}
 
+    assignments = {name: METRICS[name][1] for name in names}
+    if task == "financial":
+        assignments = {name: [metric for _, metric in FINANCIAL_ASSIGNMENTS[name]] for name in names}
     result = dict(version="AOS_ORCHESTRATOR_V1", mode="SYNTHETIC_ONLY", task=task,
                   manifest_sha256=context.expected_sha256, anchor_date=context.anchor_date,
                   decision_at=context.decision_at, criteria=asdict(criteria) if criteria else None,
-                  assignments={name: METRICS[name][1] for name in names},
+                  assignments=assignments,
                   role_status={name: {"status": role["status"], "reason": role["reason"]}
                                for name, role in roles.items()},
                   reserved_limits=reserved, research_sha256=report["report_sha256"],
@@ -107,6 +125,15 @@ def coordinate(task, *, context, budget, criteria=None, invalid_plan=False):
         result.update(status="BLOCKED", reason=review["reason"])
     elif report["status"] != COMPLETE:
         result.update(status="ABSTAIN", reason=report["reason"])
+    elif task == "financial":
+        items = [item for name in names for item in roles[name]["evidence"]]
+        rows = {item["row"]["id"]: item["row"] for item in items}
+        if (review["status"] == "MATCHED" and review.get("target_sha256") == report["report_sha256"]
+                and review.get("receipt_sha256") == [item["receipt_sha256"] for item in items]
+                and review.get("verified") == {key: row["value"] for key, row in rows.items()}):
+            result.update(status="COMPLETE", reason=None, findings=rows)
+        else:
+            result.update(status="BLOCKED", reason="AUDIT_INCOMPLETE", audit={"status": "BLOCKED"})
     elif (review["status"] != "REPRODUCED"
           or review.get("replay_receipts") != {
               name: roles[name]["evidence"][0]["receipt_sha256"] for name in names
@@ -129,15 +156,19 @@ def main():
     parser.add_argument("--case", choices=[case.name for case in CASES], default="complete")
     parser.add_argument("--min-nav-twd", type=float)
     parser.add_argument("--max-tracking-error-pct", type=float)
+    parser.add_argument("--independent-te", action="store_true")
     args = parser.parse_args()
     case = next(case for case in CASES if case.name == args.case)
-    context = _context(case)
+    if args.task == "financial" and (args.case != "complete" or args.independent_te):
+        parser.error("financial uses its own 52-week case and mandatory independent panel")
+    context = financial_context() if args.task == "financial" else _context(case)
     criteria = None
     if args.min_nav_twd is not None or args.max_tracking_error_pct is not None:
         criteria = Criteria(args.min_nav_twd, args.max_tracking_error_pct)
     try:
         result = coordinate(args.task, context=context, budget=task_budget(args.task, context),
-                            criteria=criteria, invalid_plan=case.invalid_plan)
+                            criteria=criteria, invalid_plan=case.invalid_plan,
+                            panel=fixture_panel(flat=case.name == "zero_risk") if args.independent_te else None)
     except ContractError as error:
         parser.error(str(error))
     print(json.dumps(result, indent=2, allow_nan=False))

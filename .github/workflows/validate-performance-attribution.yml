@@ -40,10 +40,13 @@ on:
       - 'scripts/performance_decision_attribution.py'
       - 'scripts/performance_production_diagnostics.py'
       - 'scripts/econometrics_*.py'
+      - 'scripts/offline_econ/**'
       - 'config/econometrics_diagnostics.json'
       - 'sql/econometrics_market_vintages_v103.sql'
       - 'tests/test_econometrics_archive_v103.sql'
       - 'tests/test_econometrics_v11.py'
+      - 'tests/test_econometrics_offline.py'
+      - 'tests/fixtures/econ/**'
       - 'schemas/econometrics/**'
       - 'tests/test_production_diagnostics_v48.py'
       - 'tests/test_decision_attribution_v45.py'
@@ -234,6 +237,7 @@ jobs:
         run: python -m unittest discover -s tests -p test_stat_producer_boundary_v080.py
       - run: python -m unittest discover -s tests -p test_performance_ops_v108.py
       - run: python -m unittest discover -s tests -p test_econometrics_v11.py
+      - run: python -m unittest discover -s tests -p test_econometrics_offline.py
       - run: python -m unittest discover -s tests -p test_historical_brinson.py
       - run: python -m unittest discover -s tests -p test_coverage_v23.py
       - run: python -m unittest discover -s tests -p test_market_recovery_v231.py

@@ -6,6 +6,7 @@ Copy only sanitized, non-sensitive fields into a public issue or PR. Store priva
 - Base and candidate commit; environment; affected module:
 - Symptom, expected/actual result (units, dates, status), run/attempt:
 - Minimal reproduction and outcome; known-good comparison:
+- Bisect range, skipped commits (`exit 125`), and verified culprit SHA (if used):
 - Boundary trace (source -> calculation -> storage/readback -> UI):
 - Hypothesis, discriminating test, result, root-cause confidence:
 - Minimal correction and negative regression witness:

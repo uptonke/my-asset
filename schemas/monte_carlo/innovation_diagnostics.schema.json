@@ -1,0 +1,248 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MC Innovation Distribution Diagnostics (RESEARCH_ONLY)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "status",
+    "research_only",
+    "execution_permission",
+    "trade_signal_enabled",
+    "promotion_authorized",
+    "as_of",
+    "source_identity",
+    "conditional_spec",
+    "sample",
+    "moments",
+    "residual_dependence",
+    "qq_grid_probs",
+    "empirical_qq",
+    "candidates"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "MC_INNOVATION_DIAGNOSTICS_V1"
+    },
+    "status": {
+      "enum": ["RESEARCH_ONLY", "PARTIAL_RESEARCH", "BLOCKED"]
+    },
+    "research_only": {
+      "const": true
+    },
+    "execution_permission": {
+      "const": false
+    },
+    "trade_signal_enabled": {
+      "const": false
+    },
+    "promotion_authorized": {
+      "const": false
+    },
+    "as_of": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "source_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "series_id",
+        "frequency",
+        "currency",
+        "return_basis",
+        "input_sha256",
+        "pit_certified"
+      ],
+      "properties": {
+        "series_id": { "type": "string", "minLength": 1 },
+        "frequency": { "enum": ["daily", "weekly"] },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "return_basis": { "type": "string", "minLength": 1 },
+        "input_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "pit_certified": { "type": "boolean" }
+      }
+    },
+    "conditional_spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mean_model", "variance_model", "burn_in", "variance_params"],
+      "properties": {
+        "mean_model": { "type": "string", "minLength": 1 },
+        "variance_model": { "type": "string", "minLength": 1 },
+        "burn_in": { "type": "integer", "minimum": 0 },
+        "variance_params": { "type": "object" }
+      }
+    },
+    "sample": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["train_start", "train_end", "n_raw", "n_residuals", "n_missing_excluded"],
+      "properties": {
+        "train_start": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "train_end": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "n_raw": { "type": "integer", "minimum": 0 },
+        "n_residuals": { "type": "integer", "minimum": 0 },
+        "n_missing_excluded": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "moments": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["mean", "sd", "skewness", "excess_kurtosis", "min", "max"],
+      "properties": {
+        "mean": { "type": "number" },
+        "sd": { "type": "number", "minimum": 0 },
+        "skewness": { "type": ["number", "null"] },
+        "excess_kurtosis": { "type": ["number", "null"] },
+        "min": { "type": "number" },
+        "max": { "type": "number" }
+      }
+    },
+    "residual_dependence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "lags",
+        "model_df",
+        "lb_z",
+        "lb_z_sq",
+        "arch_lm",
+        "iid_assumption_warning"
+      ],
+      "properties": {
+        "status": { "enum": ["RESEARCH_ONLY", "INSUFFICIENT_SAMPLE", "DIAGNOSTIC_FAILED"] },
+        "lags": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
+        "model_df": { "type": "integer", "minimum": 0 },
+        "lb_z": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["lag", "df", "statistic", "p_value"],
+            "properties": {
+              "lag": { "type": "integer", "minimum": 1 },
+              "df": { "type": "integer" },
+              "statistic": { "type": ["number", "null"] },
+              "p_value": { "type": ["number", "null"] }
+            }
+          }
+        },
+        "lb_z_sq": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["lag", "df", "statistic", "p_value"],
+            "properties": {
+              "lag": { "type": "integer", "minimum": 1 },
+              "df": { "type": "integer" },
+              "statistic": { "type": ["number", "null"] },
+              "p_value": { "type": ["number", "null"] }
+            }
+          }
+        },
+        "arch_lm": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["lag", "statistic", "p_value"],
+            "properties": {
+              "lag": { "type": "integer", "minimum": 1 },
+              "statistic": { "type": ["number", "null"] },
+              "p_value": { "type": ["number", "null"] }
+            }
+          }
+        },
+        "iid_assumption_warning": { "type": "boolean" },
+        "warning_reasons": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "qq_grid_probs": {
+      "type": "array",
+      "items": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 }
+    },
+    "empirical_qq": {
+      "type": ["array", "null"],
+      "items": { "type": "number" }
+    },
+    "reason": {
+      "type": ["string", "null"]
+    },
+    "candidates": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "family",
+          "fit_status",
+          "failure_code",
+          "converged",
+          "parameterization",
+          "params",
+          "param_count",
+          "unit_variance_verified",
+          "likelihood_comparable",
+          "log_likelihood",
+          "aic",
+          "bic",
+          "gof",
+          "qq_theoretical",
+          "tail_quantiles"
+        ],
+        "properties": {
+          "family": {
+            "enum": ["NORMAL", "STUDENT_T", "SKEWED_T", "GED", "EMPIRICAL", "GPD_TAIL"]
+          },
+          "fit_status": {
+            "enum": ["FIT_OK", "FIT_FAILED", "INSUFFICIENT_SAMPLE", "UNSUPPORTED_DOMAIN"]
+          },
+          "failure_code": { "type": ["string", "null"] },
+          "converged": { "type": ["boolean", "null"] },
+          "parameterization": { "type": "string", "minLength": 1 },
+          "params": { "type": ["object", "null"] },
+          "param_count": { "type": "integer", "minimum": 0 },
+          "unit_variance_verified": { "type": "boolean" },
+          "likelihood_comparable": { "type": "boolean" },
+          "log_likelihood": { "type": ["number", "null"] },
+          "aic": { "type": ["number", "null"] },
+          "bic": { "type": ["number", "null"] },
+          "gof": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "calibration_mode",
+              "ks_stat",
+              "ks_p",
+              "ad_stat",
+              "ad_p",
+              "bootstrap_reps",
+              "bootstrap_seed"
+            ],
+            "properties": {
+              "calibration_mode": {
+                "enum": ["DESCRIPTIVE_ONLY", "PARAMETRIC_BOOTSTRAP_CALIBRATED", "NOT_APPLICABLE"]
+              },
+              "ks_stat": { "type": ["number", "null"] },
+              "ks_p": { "type": ["number", "null"] },
+              "ad_stat": { "type": ["number", "null"] },
+              "ad_p": { "type": ["number", "null"] },
+              "bootstrap_reps": { "type": "integer", "minimum": 0 },
+              "bootstrap_seed": { "type": ["integer", "null"] }
+            }
+          },
+          "qq_theoretical": {
+            "type": ["array", "null"],
+            "items": { "type": "number" }
+          },
+          "tail_quantiles": {
+            "type": ["object", "null"]
+          }
+        }
+      }
+    }
+  }
+}

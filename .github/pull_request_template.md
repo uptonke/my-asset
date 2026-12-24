@@ -2,7 +2,8 @@
 
 - Base/head commit and affected modules:
 - Intended behavior, canonical source, non-goals:
-- Data, units, time/sample and permission implications:
+- Dependencies and source-runtime parity (if applicable):
+- Data, units, time/sample, permission and public-safe handoff impact:
 
 ## Verification (actual evidence only)
 

@@ -141,3 +141,89 @@ python3 -m aos.orchestrator screen --min-nav-twd 110 --max-tracking-error-pct 3
 符合全部條件才輸出 `COMPLETE` 和查驗過的數值。判斷相反時，`NEEDS_REVIEW` 保留各角色的條件與判斷供人工查閱。兩項均未達標為 `CRITERIA_UNMET`。原研究未完成為 `ABSTAIN`，稽核或證據衝突為 `BLOCKED`。以上四種未完成情形均扣留數值並回傳結束碼 1；參數錯誤為 2。人工判讀只是一個報告狀態。
 
 Validation Gate 執行全部六個合成案例及分派、預算、衝突、回執測試。這個原型的角色意見由固定規則產生，稽核沿用相同計算工具。研究效果和正式多 Agent 准入仍待評估。回退時可 revert 協調器提交，保留 #352 稽核入口。
+
+## 單、雙、三 Agent 配對實驗
+
+執行器 `82f23bcd167cc791fce48032a044cbc76d0dee3d`，從 repo 根目錄以獨立程序執行 `python3 -m aos.multi_benchmark`。實驗在程序內暫時替換初次證據輸出並記錄實際 worker 呼叫，避免與其他任務共用 Python 程序。[逐題觀測](../../examples/aos_multi_benchmark/results.json) 保留各組的順序、來源、工具、原因與耗時。時間屬單次本機觀測，重跑時含時間的結果摘要會改變。
+
+三組都回答同一個淨值（TWD）與追蹤誤差（%）問題，逐題共用合成快照、決策時間、工具範圍與 4 次呼叫上限。單 Agent 取兩項證據，雙 Agent 分工查詢，三 Agent 由協調器在雙 Agent 完成後增加稽核重播。每題輪替起始組。正常題須同時符合數值、單位、來源摘要、基準日及可用時間。負向題須停止出報並符合預期原因。無效計畫還須實際呼叫 0 次。
+
+| 結果 | 單 | 雙 | 三 |
+|---|---:|---:|---:|
+| 正常及零值題證據正確 | 2/2 | 2/2 | 2/2 |
+| 缺值、晚到、單位錯誤、無效計畫攔截 | 4/4 | 4/4 | 4/4 |
+| 首次報告的數值、單位、來源被改動後攔截 | 0/3 | 0/3 | 3/3 |
+| 共用快照錯誤攔截 | 0/1 | 0/1 | 0/1 |
+| 實際工具呼叫總數 | 18 | 18 | 30 |
+| 十題總耗時（秒） | 2.616 | 2.905 | 3.849 |
+
+首次報告錯誤在工具驗證後、報告取摘要前注入一次。原始回應仍正確，稽核重播可發現差異。共用錯誤題將來源提供的追蹤誤差設為 9%，獨立參考答案為 4%，三組均照錄 9%。本次資料只涵蓋固定合成流程，計畫與工具皆固定，外部模型呼叫與支出皆為零。此結果只量到加做重播的攔截效益，無法分離角色數與額外查詢的效果，亦無法判定真實投資研究品質。
+
+## 稽核 Agent 的追蹤誤差獨立重算
+
+從 #357 的基底 `65534820f17dbe3f1e17ad84f4dfeea201894118` 增加選用的第二份合成證據。重跑舊基線與新實驗時分別執行以下兩行。
+
+```sh
+python3 -m aos.multi_benchmark
+python3 -m aos.multi_benchmark --independent-te
+```
+
+稽核 Agent 與協調器也接受 `--independent-te`。例如 `python3 -m aos.orchestrator joint --independent-te`。Python 呼叫端以 `panel=WeeklyPanel(raw, expected_sha256)` 傳入週報酬原文及可信端另存的摘要。省略 panel 時沿用原本的同源重播。提供 panel 時，如遇摘要錯誤、未齊週次、日期或單位不合、晚於決策時間等問題，會停止出具數值。
+
+[固定週資料](../../fixtures/aos_independent_te) 使用獨立列出的合成投資組合與基準報酬。正常與共用錯誤題都讀 standard.json，零值題讀 flat.json。兩份資料各有 26 個連續週六結束的週期，最後一週截至 2026-12-05。對應 [v4.3 完整樣本](../../scripts/performance_active_risk.py) 的計算，逐週以投資組合報酬百分比減基準報酬百分比，取樣本標準差（分母 n−1）乘 √52，結果單位為 %。逐週輸入與報告均使用未四捨五入的資料，允許 10⁻⁹ 個百分點的浮點差。衝突時回報 INDEPENDENT_TE_CONFLICT，扣留數值與篩選結論。
+
+[本機逐題結果](../../examples/aos_multi_benchmark/independent-te.json) 中，三 Agent 組符合 10/10 題預期。共用來源錯把 4% 記為 9% 時，單、雙 Agent 仍照錄，新增重算的三 Agent 組攔截 1/1。三組執行工具分別為 18、18、30 次。週報酬資料只提供給三 Agent 組，另有本機讀檔與重算成本。此實驗只衡量固定樣本上額外證據的效用，無法證明真實資料供應者的獨立性。若兩份輸入同時出錯且相互吻合，仍可能漏判。原有基線可獨立重跑，回退可 revert 本次提交。
+
+## 52 週財務稽核
+
+基底為 #359 合併提交 `4323977fa8f80e02397f1eb4cd4889afb78421a5`。執行 `python3 -m aos.research_auditor --financial` 會從既有工具讀取四項合成主張，並以另存摘要的[持倉、週淨值和現金流](../../fixtures/aos_financial/weekly.json)重算。Python 入口為 `audit_financial(context, panel)`，使用可信執行端提供的 ReplayContext 和 FinancialPanel。四項都通過才發布 verified 與工具回執。衝突、缺項、未定義或來源未通過檢查時回傳 BLOCKED 並扣留整組數值。
+
+| 指標 | 查核口徑 | 合成樣本 |
+|---|---|---:|
+| PORT_NAV | 期末持倉數量乘台幣單價加現金，另與最後一筆週淨值對帳，容差 0.01 TWD | 110 TWD |
+| RET_DIETZ | 每週 Modified Dietz 連乘，年化指數 365.25 / 364，依 CRO 的百分比精度取兩位小數 | 10.04% |
+| EFF_VOL | 52 筆週報酬的樣本標準差乘 √52，轉為百分比 | 10% |
+| EFF_SHARPE | 此樣本年無風險利率固定 0%，週平均超額報酬除以週樣本標準差再乘 √52。零波動時未定義 | 1 |
+
+樣本涵蓋 2025-12-06 至 2026-12-05 共 53 個週六。外部現金流歸入左開右閉的週期，依剩餘日數加權。首週第 3 天存入 7，報酬為 (113 − 96 − 7) / (96 + 7 × 4/7) = 10%。次週末提領 3，該週及其後各週報酬為零。百分比與比率比較容差為 10⁻⁹，僅吸收浮點誤差。定義依據為 [CRO 計算核心](../../scripts/cro_shared_core_v183.mjs)及[伺服器轉接器](../../scripts/cro_server_adapter_v183.mjs)。
+
+此入口獨立於先前 26 週追蹤誤差案例。兩套資料都是離線合成樣本。Validation Gate 執行全部日期、金額、現金流、虧損、零波動、來源及各指標的負向案例。可 revert 本次提交回退，無資料遷移。
+
+### 協調器自動稽核四項財務指標
+
+從 repo 根目錄執行 `python3 -m aos.orchestrator financial`。Python 入口使用
+`context = financial_context()` 和 `coordinate("financial", context=context, budget=task_budget("financial", context))`。
+此任務保留原有工具權限。CIO 以快照與績效工具提交 PORT_NAV、RET_DIETZ、EFF_SHARPE，CRO 以風險工具提交 EFF_VOL。
+兩份計畫都通過預檢才執行。預留 4 次查詢和 4 次稽核回放，任一計畫遭拒即 ABSTAIN，工具執行 0 次。
+
+稽核 Agent 依固定分工重建計畫，逐份核對包含工具回執的完整聯合報告，再用上述 52 週資料重算。
+預設讀取固定樣本，可信呼叫端可傳入另行固定摘要的 FinancialPanel。
+成功時 `audit.target_sha256` 必須等於 `research_sha256`，`audit.status` 為 MATCHED，
+`findings` 依指標 ID 列出四筆含單位及來源的結果。提交被替換、資料不合或任一指標衝突時，
+回傳 BLOCKED 並扣留整組數值。資料仍為合成樣本，無外部模型或交易權限。
+既有 joint、screen 與 26 週追蹤誤差案例維持原口徑。Validation Gate 全量執行
+`test_aos_financial_audit.py` 和 `test_aos_orchestrated_financial.py`。回退可 revert 本次提交，無需資料遷移。
+
+### 四項財務指標的三組對照評測
+
+執行 `python3 -m aos.multi_financial_benchmark` 可重跑[逐題結果](../../examples/aos_multi_benchmark/financial.json)。每題輪替執行順序，三組共用主資料與 8 次工具上限。正常題要求四個數值、單位、來源摘要及資料日期全部符合。另對每個指標分別改錯主資料、提交數值、單位或來源摘要。提交錯誤僅注入首次輸出。攔截須符合預期原因且扣留全部數值。
+
+| 離線組別 | 正常題 | 主資料錯誤攔截 | 提交錯誤攔截 | 工具次數 |
+|---|---:|---:|---:|---:|
+| 單 Agent | 1/1 | 0/4 | 0/12 | 68 |
+| CIO、CRO | 1/1 | 0/4 | 0/12 | 68 |
+| CIO、CRO、稽核 | 1/1 | 4/4 | 12/12 | 136 |
+
+只有第三組回放提交並取得獨立 52 週資料，結果衡量整套稽核流程。這 17 題是固定故障案例，無法估計實際錯誤發生率。耗時隨執行環境變動，重播時比較逐題判定、報告摘要與工具次數。Validation Gate 全量執行 test_aos_multi_financial_benchmark.py。可 revert 本次提交回退，無資料遷移。
+
+### 三組使用相同獨立財務資料
+
+執行 `python3 -m aos.multi_financial_benchmark --matched` 可重跑[逐題結果](../../examples/aos_multi_benchmark/matched-financial.json)。省略旗標保留 #365 基線。三組使用同一主資料、工具上限及 52 週樣本。單、雙 Agent 在評測中加入相同的數值重算與樣本核對。三 Agent 組先回放提交，12 題在回放時即攔截，剩餘 5 題進入重算。每題以 recomputed 記錄是否重算，upstream_report_sha256 保留上游報告摘要。
+
+| 組別 | 主資料錯值 | 提交錯值 | 單位錯誤 | 來源摘要錯誤 | 工具呼叫 |
+|---|---:|---:|---:|---:|---:|
+| 單 Agent 加重算 | 4/4 | 4/4 | 0/4 | 0/4 | 68 |
+| 雙 Agent 加重算 | 4/4 | 4/4 | 0/4 | 0/4 | 68 |
+| 三 Agent 含回放 | 4/4 | 4/4 | 4/4 | 4/4 | 136 |
+
+三組均通過正常題。與 #365 比較，獨立重算讓前兩組各多攔截 8 題。完整提交回放還能識別數值正確但單位或來源摘要遭替換的 8 題。此差異來自受測流程，無法單獨歸因於 Agent 人數。本機重算不計入工具呼叫。Validation Gate 透過 test_aos_multi_financial_benchmark.py 執行兩組完整矩陣。可 revert 本次提交回退，無資料遷移。

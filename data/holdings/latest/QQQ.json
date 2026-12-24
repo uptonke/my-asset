@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "fund": "QQQ",
-  "as_of": "2026-12-17",
-  "fetched_at": "2026-12-18T18:14:25Z",
+  "as_of": "2026-12-22",
+  "fetched_at": "2026-12-23T19:39:13Z",
   "source": "Invesco official DNG holdings API",
   "source_quality": "OFFICIAL_DAILY",
   "source_url": "https://dng-api.invesco.com/cache/v1/accounts/en_US/shareclasses/QQQ/holdings/fund?idType=ticker&interval=monthly&productType=ETF",
   "lookthrough_mode": "EQUITY_LOOKTHROUGH",
   "coverage_pct": 100.0,
-  "equity_coverage_pct": 99.8546,
+  "equity_coverage_pct": 99.8584,
   "stale_days": 1,
   "holdings_count": 105,
   "reported_holdings_count": 106,
@@ -24,21 +24,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.08073639,
-      "shares": 114769162.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "67066G104",
-      "ticker": "NVDA",
-      "name": "NVIDIA Corp",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0559757,
-      "shares": 189523252.0
+      "weight": 0.07570106,
+      "shares": 104322196.0
     },
     {
       "id_type": "CUSIP",
@@ -50,8 +37,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.05488338,
-      "shares": 58394746.0
+      "weight": 0.05197846,
+      "shares": 53310438.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "67066G104",
+      "ticker": "NVDA",
+      "name": "NVIDIA Corp",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.04969639,
+      "shares": 173006713.0
     },
     {
       "id_type": "CUSIP",
@@ -63,60 +63,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0470916,
-      "shares": 84823953.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "595112103",
-      "ticker": "MU",
-      "name": "Micron Technology Inc",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.04511443,
-      "shares": 24519309.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "007903107",
-      "ticker": "AMD",
-      "name": "Advanced Micro Devices Inc",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.03846593,
-      "shares": 35441280.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "30303M102",
-      "ticker": "META",
-      "name": "Meta Platforms Inc",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0352452,
-      "shares": 23384262.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "88160R101",
-      "ticker": "TSLA",
-      "name": "Tesla Inc",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0332432,
-      "shares": 41311933.0
+      "weight": 0.04499595,
+      "shares": 77624294.0
     },
     {
       "id_type": "CUSIP",
@@ -128,8 +76,47 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.03114885,
-      "shares": 37413802.0
+      "weight": 0.04239591,
+      "shares": 51209786.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "30303M102",
+      "ticker": "META",
+      "name": "Meta Platforms Inc",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.03694817,
+      "shares": 23756061.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "595112103",
+      "ticker": "MU",
+      "name": "Micron Technology Inc",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0358376,
+      "shares": 21795257.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "88160R101",
+      "ticker": "TSLA",
+      "name": "Tesla Inc",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.03533062,
+      "shares": 42403759.0
     },
     {
       "id_type": "CUSIP",
@@ -141,21 +128,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.03037562,
-      "shares": 93133704.0
+      "weight": 0.03485462,
+      "shares": 109112185.0
     },
     {
       "id_type": "CUSIP",
-      "id": "02079K305",
-      "ticker": "GOOGL",
-      "name": "Alphabet Inc Class A",
+      "id": "007903107",
+      "ticker": "AMD",
+      "name": "Advanced Micro Devices Inc",
       "exchange": null,
       "country": null,
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.02764231,
-      "shares": 46146165.0
+      "weight": 0.03470422,
+      "shares": 34341582.0
     },
     {
       "id_type": "CUSIP",
@@ -167,8 +154,34 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.02719585,
-      "shares": 105582261.0
+      "weight": 0.03028507,
+      "shares": 115732928.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "03703U107",
+      "ticker": "ANT",
+      "name": "Anthropic PBC",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.02628949,
+      "shares": 89761823.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "02079K305",
+      "ticker": "GOOGL",
+      "name": "Alphabet Inc Class A",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.02603608,
+      "shares": 42268195.0
     },
     {
       "id_type": "CUSIP",
@@ -180,8 +193,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.02560537,
-      "shares": 43464624.0
+      "weight": 0.02433785,
+      "shares": 40049974.0
     },
     {
       "id_type": "CUSIP",
@@ -193,21 +206,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.02292956,
-      "shares": 85569166.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "22160K105",
-      "ticker": "COST",
-      "name": "Costco Wholesale Corp",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0210094,
-      "shares": 9628007.0
+      "weight": 0.02270202,
+      "shares": 81803356.0
     },
     {
       "id_type": "CUSIP",
@@ -219,8 +219,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.02082188,
-      "shares": 49948924.0
+      "weight": 0.02092285,
+      "shares": 47862705.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "22160K105",
+      "ticker": "COST",
+      "name": "Costco Wholesale Corp",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.02046709,
+      "shares": 9194656.0
     },
     {
       "id_type": "CUSIP",
@@ -232,8 +245,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.01764422,
-      "shares": 17693804.0
+      "weight": 0.0178391,
+      "shares": 17035238.0
     },
     {
       "id_type": "CUSIP",
@@ -245,8 +258,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.01430292,
-      "shares": 114076600.0
+      "weight": 0.01332525,
+      "shares": 110282953.0
     },
     {
       "id_type": "CUSIP",
@@ -258,60 +271,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.01234156,
-      "shares": 19826750.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "038222105",
-      "ticker": "AMAT",
-      "name": "Applied Materials Inc",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.01204049,
-      "shares": 17229117.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "031162100",
-      "ticker": "AMGN",
-      "name": "Amgen Inc",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.01185403,
-      "shares": 11737224.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "64110L106",
-      "ticker": "NFLX",
-      "name": "Netflix Inc",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.01169995,
-      "shares": 90399793.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "512807306",
-      "ticker": "LRCX",
-      "name": "Lam Research Corp",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.01162557,
-      "shares": 27166386.0
+      "weight": 0.0117571,
+      "shares": 18960167.0
     },
     {
       "id_type": "CUSIP",
@@ -323,8 +284,47 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.01146931,
-      "shares": 22229786.0
+      "weight": 0.01151561,
+      "shares": 21384237.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "64110L106",
+      "ticker": "NFLX",
+      "name": "Netflix Inc",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.01144088,
+      "shares": 85203722.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "031162100",
+      "ticker": "AMGN",
+      "name": "Amgen Inc",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.01113512,
+      "shares": 11223581.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "038222105",
+      "ticker": "AMAT",
+      "name": "Applied Materials Inc",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.01049375,
+      "shares": 16466657.0
     },
     {
       "id_type": "CUSIP",
@@ -336,8 +336,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.01054208,
-      "shares": 10007936.0
+      "weight": 0.01017112,
+      "shares": 9525706.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "512807306",
+      "ticker": "LRCX",
+      "name": "Lam Research Corp",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.00993572,
+      "shares": 25919526.0
     },
     {
       "id_type": "CUSIP",
@@ -349,21 +362,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00935606,
-      "shares": 26238257.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "482480100",
-      "ticker": "KLAC",
-      "name": "KLA Corp",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.009184,
-      "shares": 28365345.0
+      "weight": 0.00937686,
+      "shares": 25074732.0
     },
     {
       "id_type": "CUSIP",
@@ -375,8 +375,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0089508,
-      "shares": 26919629.0
+      "weight": 0.00887813,
+      "shares": 25736259.0
     },
     {
       "id_type": "CUSIP",
@@ -388,34 +388,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00874696,
-      "shares": 29631990.0
+      "weight": 0.00855222,
+      "shares": 28602116.0
     },
     {
       "id_type": "CUSIP",
-      "id": "747525103",
-      "ticker": "QCOM",
-      "name": "QUALCOMM Inc",
+      "id": "482480100",
+      "ticker": "KLAC",
+      "name": "KLA Corp",
       "exchange": null,
       "country": null,
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00819764,
-      "shares": 22800745.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "032654105",
-      "ticker": "ADI",
-      "name": "Analog Devices Inc",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0081933,
-      "shares": 10520008.0
+      "weight": 0.00794952,
+      "shares": 27035661.0
     },
     {
       "id_type": "CUSIP",
@@ -427,47 +414,34 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00779818,
-      "shares": 23287873.0
+      "weight": 0.00789403,
+      "shares": 21979252.0
     },
     {
       "id_type": "CUSIP",
-      "id": "573874104",
-      "ticker": "MRVL",
-      "name": "Marvell Technology Inc",
+      "id": "747525103",
+      "ticker": "QCOM",
+      "name": "QUALCOMM Inc",
       "exchange": null,
       "country": null,
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00719809,
-      "shares": 19037631.0
+      "weight": 0.00763175,
+      "shares": 22201838.0
     },
     {
       "id_type": "CUSIP",
-      "id": "46120E602",
-      "ticker": "ISRG",
-      "name": "Intuitive Surgical Inc",
+      "id": "032654105",
+      "ticker": "ADI",
+      "name": "Analog Devices Inc",
       "exchange": null,
       "country": null,
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00673287,
-      "shares": 7669702.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "G7997R103",
-      "ticker": "STX",
-      "name": "Seagate Technology Holdings PLC",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.00664189,
-      "shares": 4920494.0
+      "weight": 0.00758777,
+      "shares": 10015238.0
     },
     {
       "id_type": "CUSIP",
@@ -479,34 +453,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00636596,
-      "shares": 6609516.0
+      "weight": 0.00660857,
+      "shares": 6250914.0
     },
     {
       "id_type": "CUSIP",
-      "id": "958102105",
-      "ticker": "WDC",
-      "name": "Western Digital Corp",
+      "id": "46120E602",
+      "ticker": "ISRG",
+      "name": "Intuitive Surgical Inc",
       "exchange": null,
       "country": null,
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00636562,
-      "shares": 7827414.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "92532F100",
-      "ticker": "VRTX",
-      "name": "Vertex Pharmaceuticals Inc",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.00622159,
-      "shares": 5502686.0
+      "weight": 0.00659742,
+      "shares": 7192641.0
     },
     {
       "id_type": "CUSIP",
@@ -518,8 +479,60 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00611802,
-      "shares": 15929062.0
+      "weight": 0.00637199,
+      "shares": 15244772.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "573874104",
+      "ticker": "MRVL",
+      "name": "Marvell Technology Inc",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.00625217,
+      "shares": 18217705.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "G7997R103",
+      "ticker": "STX",
+      "name": "Seagate Technology Holdings PLC",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.00596026,
+      "shares": 4763247.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "958102105",
+      "ticker": "WDC",
+      "name": "Western Digital Corp",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.00580044,
+      "shares": 7766974.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "92532F100",
+      "ticker": "VRTX",
+      "name": "Vertex Pharmaceuticals Inc",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.00578351,
+      "shares": 5260751.0
     },
     {
       "id_type": "CUSIP",
@@ -531,8 +544,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00609843,
-      "shares": 2041108.0
+      "weight": 0.00547195,
+      "shares": 1907765.0
     },
     {
       "id_type": "CUSIP",
@@ -544,8 +557,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00569201,
-      "shares": 8624617.0
+      "weight": 0.00547069,
+      "shares": 8191014.0
     },
     {
       "id_type": "CUSIP",
@@ -557,21 +570,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00544354,
-      "shares": 24749583.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "80004C200",
-      "ticker": "SNDK",
-      "name": "Sandisk Corp",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.00525421,
-      "shares": 25430244.0
+      "weight": 0.00526334,
+      "shares": 23656367.0
     },
     {
       "id_type": "CUSIP",
@@ -583,21 +583,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00518837,
-      "shares": 16312582.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "571903202",
-      "ticker": "MAR",
-      "name": "Marriott International Inc/MD",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.00483314,
-      "shares": 5661285.0
+      "weight": 0.00502519,
+      "shares": 15431343.0
     },
     {
       "id_type": "CUSIP",
@@ -609,8 +596,34 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0048102,
-      "shares": 2195723.0
+      "weight": 0.0046246,
+      "shares": 2108778.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "571903202",
+      "ticker": "MAR",
+      "name": "Marriott International Inc/MD",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.00455426,
+      "shares": 5343057.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "80004C200",
+      "ticker": "SNDK",
+      "name": "Sandisk Corp",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.00445849,
+      "shares": 24304829.0
     },
     {
       "id_type": "CUSIP",
@@ -622,8 +635,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00448954,
-      "shares": 8667454.0
+      "weight": 0.0044471,
+      "shares": 8395631.0
     },
     {
       "id_type": "CUSIP",
@@ -635,21 +648,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00441196,
-      "shares": 7692080.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "871607107",
-      "ticker": "SNPS",
-      "name": "Synopsys Inc",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.00422297,
-      "shares": 4160468.0
+      "weight": 0.00433722,
+      "shares": 7295661.0
     },
     {
       "id_type": "CUSIP",
@@ -661,34 +661,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00419945,
-      "shares": 76836436.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "172908105",
-      "ticker": "CTAS",
-      "name": "Cintas Corp",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.00419032,
-      "shares": 8687756.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "127387108",
-      "ticker": "CDNS",
-      "name": "Cadence Design Systems Inc",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.00412186,
-      "shares": 5978835.0
+      "weight": 0.00420455,
+      "shares": 73485214.0
     },
     {
       "id_type": "CUSIP",
@@ -700,8 +674,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00406221,
-      "shares": 40217519.0
+      "weight": 0.00393814,
+      "shares": 38249374.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "172908105",
+      "ticker": "CTAS",
+      "name": "Cintas Corp",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.00392637,
+      "shares": 8239067.0
     },
     {
       "id_type": "CUSIP",
@@ -713,8 +700,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00398119,
-      "shares": 42465418.0
+      "weight": 0.00384192,
+      "shares": 40617161.0
     },
     {
       "id_type": "CUSIP",
@@ -726,8 +713,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00390234,
-      "shares": 9468130.0
+      "weight": 0.00363945,
+      "shares": 9153961.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "871607107",
+      "ticker": "SNPS",
+      "name": "Synopsys Inc",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.00356601,
+      "shares": 3976337.0
     },
     {
       "id_type": "CUSIP",
@@ -739,8 +739,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00373872,
-      "shares": 8629800.0
+      "weight": 0.00353262,
+      "shares": 8075657.0
     },
     {
       "id_type": "CUSIP",
@@ -752,8 +752,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00371309,
-      "shares": 27708759.0
+      "weight": 0.00349669,
+      "shares": 26265360.0
     },
     {
       "id_type": "CUSIP",
@@ -765,34 +765,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00355611,
-      "shares": 9108065.0
+      "weight": 0.00345544,
+      "shares": 8809771.0
     },
     {
       "id_type": "CUSIP",
-      "id": "609839105",
-      "ticker": "MPWR",
-      "name": "Monolithic Power Systems Inc",
+      "id": "43300A203",
+      "ticker": "HLT",
+      "name": "Hilton Worldwide Holdings Inc",
       "exchange": null,
       "country": null,
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00351594,
-      "shares": 1066903.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "461202103",
-      "ticker": "INTU",
-      "name": "Intuit Inc",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0034823,
-      "shares": 5938540.0
+      "weight": 0.00344445,
+      "shares": 4616829.0
     },
     {
       "id_type": "CUSIP",
@@ -804,21 +791,47 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00340419,
-      "shares": 1100640.0
+      "weight": 0.00337233,
+      "shares": 1051927.0
     },
     {
       "id_type": "CUSIP",
-      "id": "67103H107",
-      "ticker": "ORLY",
-      "name": "O'Reilly Automotive Inc",
+      "id": "127387108",
+      "ticker": "CDNS",
+      "name": "Cadence Design Systems Inc",
       "exchange": null,
       "country": null,
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00327351,
-      "shares": 17562660.0
+      "weight": 0.00335916,
+      "shares": 5693194.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "37045V100",
+      "ticker": "GM",
+      "name": "General Motors Co",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.00332086,
+      "shares": 17503128.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "461202103",
+      "ticker": "INTU",
+      "name": "Intuit Inc",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0032292,
+      "shares": 5466824.0
     },
     {
       "id_type": "CUSIP",
@@ -830,8 +843,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00325577,
-      "shares": 6880826.0
+      "weight": 0.0032054,
+      "shares": 6584988.0
     },
     {
       "id_type": "CUSIP",
@@ -843,34 +856,34 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0032298,
-      "shares": 8881267.0
+      "weight": 0.0031765,
+      "shares": 8548711.0
     },
     {
       "id_type": "CUSIP",
-      "id": "N6596X109",
-      "ticker": "NXPI",
-      "name": "NXP Semiconductors NV",
+      "id": "67103H107",
+      "ticker": "ORLY",
+      "name": "O'Reilly Automotive Inc",
       "exchange": null,
       "country": null,
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00320734,
-      "shares": 5474533.0
+      "weight": 0.00311611,
+      "shares": 16642011.0
     },
     {
       "id_type": "CUSIP",
-      "id": "23804L103",
-      "ticker": "DDOG",
-      "name": "Datadog Inc",
+      "id": "609839105",
+      "ticker": "MPWR",
+      "name": "Monolithic Power Systems Inc",
       "exchange": null,
       "country": null,
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00313099,
-      "shares": 7270842.0
+      "weight": 0.00304916,
+      "shares": 1011907.0
     },
     {
       "id_type": "CUSIP",
@@ -882,8 +895,34 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00312457,
-      "shares": 11818937.0
+      "weight": 0.0029961,
+      "shares": 11298580.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "N6596X109",
+      "ticker": "NXPI",
+      "name": "NXP Semiconductors NV",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.00295685,
+      "shares": 5229942.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "23804L103",
+      "ticker": "DDOG",
+      "name": "Datadog Inc",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.00292123,
+      "shares": 6998912.0
     },
     {
       "id_type": "CUSIP",
@@ -895,34 +934,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00296055,
-      "shares": 6964217.0
+      "weight": 0.00275822,
+      "shares": 6656005.0
     },
     {
       "id_type": "CUSIP",
-      "id": "55024U109",
-      "ticker": "LITE",
-      "name": "Lumentum Holdings Inc",
+      "id": "494368103",
+      "ticker": "KMB",
+      "name": "Kimberly-Clark Corp",
       "exchange": null,
       "country": null,
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00291473,
-      "shares": 1947404.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "311900104",
-      "ticker": "FAST",
-      "name": "Fastenal Co",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.00276366,
-      "shares": 24912359.0
+      "weight": 0.00273784,
+      "shares": 12733382.0
     },
     {
       "id_type": "CUSIP",
@@ -934,8 +960,34 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00267768,
-      "shares": 14500830.0
+      "weight": 0.00263036,
+      "shares": 13859082.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "311900104",
+      "ticker": "FAST",
+      "name": "Fastenal Co",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.00259063,
+      "shares": 23805800.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "55024U109",
+      "ticker": "LITE",
+      "name": "Lumentum Holdings Inc",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.00253053,
+      "shares": 1881971.0
     },
     {
       "id_type": "CUSIP",
@@ -947,8 +999,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00258731,
-      "shares": 1710352.0
+      "weight": 0.00251795,
+      "shares": 1634762.0
     },
     {
       "id_type": "CUSIP",
@@ -960,8 +1012,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00252514,
-      "shares": 11427450.0
+      "weight": 0.00248391,
+      "shares": 10924659.0
     },
     {
       "id_type": "CUSIP",
@@ -973,21 +1025,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00248743,
-      "shares": 6878364.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "G25839104",
-      "ticker": "CCEP",
-      "name": "Coca-Cola Europacific Partners PLC",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0023619,
-      "shares": 9444767.0
+      "weight": 0.00237192,
+      "shares": 6578215.0
     },
     {
       "id_type": "CUSIP",
@@ -999,8 +1038,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00225077,
-      "shares": 13560929.0
+      "weight": 0.00223347,
+      "shares": 13318494.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "G25839104",
+      "ticker": "CCEP",
+      "name": "Coca-Cola Europacific Partners PLC",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0021587,
+      "shares": 8827422.0
     },
     {
       "id_type": "CUSIP",
@@ -1012,34 +1064,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00216597,
-      "shares": 6079382.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "70450Y103",
-      "ticker": "PYPL",
-      "name": "PayPal Holdings Inc",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.00216122,
-      "shares": 18572185.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "052769106",
-      "ticker": "ADSK",
-      "name": "Autodesk Inc",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0021219,
-      "shares": 4537430.0
+      "weight": 0.00212974,
+      "shares": 5792560.0
     },
     {
       "id_type": "CUSIP",
@@ -1051,21 +1077,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00210945,
-      "shares": 21551077.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "30161N101",
-      "ticker": "EXC",
-      "name": "Exelon Corp",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.00207559,
-      "shares": 22410396.0
+      "weight": 0.00209048,
+      "shares": 20605766.0
     },
     {
       "id_type": "CUSIP",
@@ -1077,8 +1090,47 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00207243,
-      "shares": 29543729.0
+      "weight": 0.00205236,
+      "shares": 29441701.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "70450Y103",
+      "ticker": "PYPL",
+      "name": "PayPal Holdings Inc",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.00204208,
+      "shares": 17235645.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "052769106",
+      "ticker": "ADSK",
+      "name": "Autodesk Inc",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.00201842,
+      "shares": 4315869.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "30161N101",
+      "ticker": "EXC",
+      "name": "Exelon Corp",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.00199008,
+      "shares": 21473466.0
     },
     {
       "id_type": "CUSIP",
@@ -1090,8 +1142,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00204662,
-      "shares": 2147155.0
+      "weight": 0.00197701,
+      "shares": 2054940.0
     },
     {
       "id_type": "CUSIP",
@@ -1103,34 +1155,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00203535,
-      "shares": 15838753.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "04626A103",
-      "ticker": "ALAB",
-      "name": "Astera Labs Inc",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.00191673,
-      "shares": 3766395.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "880770102",
-      "ticker": "TER",
-      "name": "Teradyne Inc",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.00185362,
-      "shares": 3394185.0
+      "weight": 0.00197509,
+      "shares": 15137826.0
     },
     {
       "id_type": "CUSIP",
@@ -1142,8 +1168,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00178507,
-      "shares": 4059382.0
+      "weight": 0.00175126,
+      "shares": 3884564.0
     },
     {
       "id_type": "CUSIP",
@@ -1155,21 +1181,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00178201,
-      "shares": 7721941.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "NQH7",
-      "ticker": "NQH7",
-      "name": "CME E-Mini NASDAQ 100 Index Future",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "derivative",
-      "sector": null,
-      "weight": 0.00174072,
-      "shares": 1470.0
+      "weight": 0.00171842,
+      "shares": 7386371.0
     },
     {
       "id_type": "CUSIP",
@@ -1181,47 +1194,34 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00173728,
-      "shares": 8180457.8531
+      "weight": 0.00170977,
+      "shares": 7993797.8531
     },
     {
       "id_type": "CUSIP",
-      "id": "679580100",
-      "ticker": "ODFL",
-      "name": "Old Dominion Freight Line Inc",
+      "id": "04626A103",
+      "ticker": "ALAB",
+      "name": "Astera Labs Inc",
       "exchange": null,
       "country": null,
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00161535,
-      "shares": 4501749.0
+      "weight": 0.00160546,
+      "shares": 3626616.0
     },
     {
       "id_type": "CUSIP",
-      "id": "36266G107",
-      "ticker": "GEHC",
-      "name": "GE HealthCare Technologies Inc",
+      "id": "58507V107",
+      "ticker": "MDLN",
+      "name": "Medline Inc",
       "exchange": null,
       "country": null,
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00161017,
-      "shares": 9806194.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "595017104",
-      "ticker": "MCHP",
-      "name": "Microchip Technology Inc",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.00160447,
-      "shares": 11788790.0
+      "weight": 0.00160132,
+      "shares": 18231589.0
     },
     {
       "id_type": "CUSIP",
@@ -1233,8 +1233,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00157818,
-      "shares": 12995280.0
+      "weight": 0.00156699,
+      "shares": 13114043.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "36266G107",
+      "ticker": "GEHC",
+      "name": "GE HealthCare Technologies Inc",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.00156549,
+      "shares": 9381579.0
     },
     {
       "id_type": "CUSIP",
@@ -1246,8 +1259,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00156512,
-      "shares": 1764024.0
+      "weight": 0.00155082,
+      "shares": 1689683.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "880770102",
+      "ticker": "TER",
+      "name": "Teradyne Inc",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.00154118,
+      "shares": 3239492.0
     },
     {
       "id_type": "CUSIP",
@@ -1259,34 +1285,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00147962,
-      "shares": 4255199.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "217204106",
-      "ticker": "CPRT",
-      "name": "Copart Inc",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0014009,
-      "shares": 20099510.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "252131107",
-      "ticker": "DXCM",
-      "name": "Dexcom Inc",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.00139377,
-      "shares": 8192541.0
+      "weight": 0.00141372,
+      "shares": 4025380.0
     },
     {
       "id_type": "CUSIP",
@@ -1298,47 +1298,21 @@
       "currency": "USD",
       "asset_class": "cash",
       "sector": null,
-      "weight": 0.00129157,
-      "shares": 603551474.84
+      "weight": 0.00137533,
+      "shares": 647325446.69
     },
     {
       "id_type": "CUSIP",
-      "id": "N97284108",
-      "ticker": "NBIS",
-      "name": "Nebius Group NV",
+      "id": "217204106",
+      "ticker": "CPRT",
+      "name": "Copart Inc",
       "exchange": null,
       "country": null,
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00113422,
-      "shares": 5179031.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "21873S108",
-      "ticker": "CRWV",
-      "name": "CoreWeave Inc",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.00110077,
-      "shares": 9966848.0
-    },
-    {
-      "id_type": "CUSIP",
-      "id": "02043Q107",
-      "ticker": "ALNY",
-      "name": "Alnylam Pharmaceuticals Inc",
-      "exchange": null,
-      "country": null,
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.00106483,
-      "shares": 2906176.0
+      "weight": 0.00137138,
+      "shares": 19221766.0
     },
     {
       "id_type": "CUSIP",
@@ -1350,8 +1324,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.00099607,
-      "shares": 7916034.0
+      "weight": 0.00109202,
+      "shares": 8356072.0
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "N97284108",
+      "ticker": "NBIS",
+      "name": "Nebius Group NV",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.00106466,
+      "shares": 5386485.0
     },
     {
       "id_type": "CUSIP",
@@ -1363,8 +1350,21 @@
       "currency": "USD",
       "asset_class": "cash",
       "sector": null,
-      "weight": 0.00016265,
-      "shares": 76005519.41
+      "weight": 4.024e-05,
+      "shares": 18941683.16
+    },
+    {
+      "id_type": "CUSIP",
+      "id": "NQH7",
+      "ticker": "NQH7",
+      "name": "CME E-Mini NASDAQ 100 Index Future",
+      "exchange": null,
+      "country": null,
+      "currency": "USD",
+      "asset_class": "derivative",
+      "sector": null,
+      "weight": 1.182e-05,
+      "shares": 10.0
     },
     {
       "id_type": "CUSIP",
@@ -1376,8 +1376,8 @@
       "currency": "USD",
       "asset_class": "cash",
       "sector": null,
-      "weight": -0.00174072,
-      "shares": -1470.0
+      "weight": -1.182e-05,
+      "shares": -10.0
     }
   ]
 }

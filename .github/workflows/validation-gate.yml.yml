@@ -76,6 +76,9 @@ jobs:
           python scripts/dev_architecture_v110.py --check
           python -m unittest discover -s tests -p test_dev_architecture_v110.py
 
+      - name: DEV Git workflow and bisect regressions (offline)
+        run: python -m unittest discover -s tests -p test_dev_git_workflow.py
+
       - name: AOS foundation full static inventory (offline)
         if: ${{ github.event_name == 'pull_request' && github.head_ref == 'aos/v010-provider-contract' }}
         shell: bash
@@ -173,8 +176,31 @@ jobs:
           python -m unittest discover -s tests -p test_aos_orchestrator.py
           python -m aos.orchestrator screen --min-nav-twd 110 --max-tracking-error-pct 4
 
+      - name: AOS matched single, dual and audited research (all offline cases)
+        run: python -m unittest discover -s tests -p test_aos_multi_benchmark.py
+
+      - name: AOS independent weekly tracking error (full offline comparison)
+        run: python -m unittest discover -s tests -p test_aos_independent_te.py
+
+      - name: AOS independent financial audit (full 52-week sample)
+        run: |
+          python -m unittest discover -s tests -p test_aos_financial_audit.py
+          python -m unittest discover -s tests -p test_aos_orchestrated_financial.py
+          python -m unittest discover -s tests -p test_aos_multi_financial_benchmark.py
+          python -m aos.orchestrator financial
+          python -m aos.research_auditor --financial
+
       - name: AOS public monitor and artifact replay (offline)
         run: python -m unittest discover -s tests -p test_aos_public_monitor.py
+
+      - name: AOS research skill catalog and receipt contract (offline)
+        run: python -m unittest discover -s tests -p test_aos_research_skill_registry.py
+
+      - name: AOS Skill-first Phase C/D matched evaluation and isolation (offline)
+        run: python -m unittest discover -s tests -p test_aos_skill_first_eval.py
+
+      - name: AOS opt-in Skill-first runtime wrapper and sidecar (offline)
+        run: python -m unittest discover -s tests -p test_aos_skill_runtime.py
 
       - name: AOS offline preview and release gate regression (offline)
         run: |

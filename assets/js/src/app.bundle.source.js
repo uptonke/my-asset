@@ -1866,6 +1866,47 @@ ${JSON.stringify(croCompact(candidates))}
             if (parent.storage !== 'SPLIT_V1') return parent;
             return econDetail.value?.reportId === parent.report_id ? econDetail.value.data : null;
         });
+        // Private estimator workspace. Select only precomputed, same-vintage results.
+        const labTab = ref(0), labIntercept = ref(0), labAsset = ref(0), labSquared = ref(0), labShock = ref(0);
+        const labNames = ['全球股票','台灣股票'];
+        const labNum = (x, digits=4) => Number.isFinite(x) ? x.toFixed(digits) : '—';
+        const labPct = x => Number.isFinite(x) ? labNum(100*x,3)+'%' : '—';
+        const labP = x => Number.isFinite(x) && x<0.0001 ? '<0.0001' : labNum(x);
+        const labData = computed(() => {
+            const report = econDisplayReport.value, w = report?.estimator_workspace;
+            return report?.status==='RESEARCH_ONLY' && report.research_only===true && report.execution_permission===false &&
+                w?.version===1 && w.research_only===true && w.execution_permission===false &&
+                w.status==='OK' && w.end===report.panel?.timestamps?.at(-1) ? w : null;
+        });
+        const labView = computed(() => {
+            const w=labData.value;
+            if (!w) return null;
+            const s=w.series?.[labAsset.value], dep=s?.dependence?.[labSquared.value];
+            const m=w.two_pass?.[labIntercept.value], ir=w.irf, shock=labShock.value, response=1-shock;
+            const rows=[];
+            let title='', unit='';
+            if (labTab.value===0 && w.gmm?.status==='OK') {
+                title='GMM 定價誤差'; unit='週報酬';
+                ['台灣股票','黃金','加密資產'].forEach((label,i)=>rows.push({label,value:w.gmm.pricing_error[i]}));
+            } else if (labTab.value===1 && dep?.status==='OK') {
+                title='自相關 ACF'; unit='係數';
+                dep.acf.forEach((a,i)=>rows.push({label:a.lag+' 週',value:a.coefficient,
+                    note:'PACF '+labNum(dep.pacf[i].coefficient)+' · Ljung–Box 校正 p '+labP(dep.ljung_box[i].p_value_holm)}));
+            } else if (labTab.value===2 && ir?.status==='OK') {
+                title=labNames[shock]+'衝擊 → '+labNames[response]+'反應'; unit='週報酬';
+                const ci=ir.intervals?.orthogonal;
+                ir.orthogonal.forEach((a,i)=>rows.push({label:'第 '+i+' 週',value:a[response][shock],
+                    note:ci ? '95% 區間 '+labPct(ci.low[i][response][shock])+' 至 '+labPct(ci.high[i][response][shock]) : '有效抽樣不足 95%，不列區間'}));
+            }
+            const scale=labTab.value===1 ? 1 : Math.max(0,...rows.map(r=>Number.isFinite(r.value)?Math.abs(r.value):0));
+            for (const row of rows) {
+                const width=scale && Number.isFinite(row.value) ? 50*Math.abs(row.value)/scale : 0;
+                row.style={left:(row.value<0?50-width:50)+'%',width:width+'%'};
+                row.display=labTab.value===1?labNum(row.value):labPct(row.value);
+            }
+            return {m,tests:s?.tests,rows,title,unit,decision:({STATIONARY:'支持平穩',NONSTATIONARY:'支持非平穩',CONFLICT:'檢定結論衝突',INCONCLUSIVE:'證據不足'})[s?.tests?.decision]};
+        });
+        // End private estimator workspace
         watch([performanceAttribution,isLoggedIn], ([next,logged],[previous,wasLogged]) => {
             if(logged&&wasLogged&&sameEconManifest(next?.financial_econometrics,previous?.financial_econometrics))return;
             ++econRequestEpoch;
@@ -9874,6 +9915,13 @@ chartFire.update();
             { value: 'overweight', label: '過重' },
             { value: 'drift', label: 'Drift' }
         ];
+        const holdingsSortOptions = Object.freeze([
+            { value: 'value_desc', label: '市值高到低' },
+            { value: 'weight_desc', label: '證券權重高到低' },
+            { value: 'pl_desc', label: '未實現損益高到低' },
+            { value: 'return_desc', label: '累積報酬高到低' },
+            { value: 'drift_desc', label: '偏移幅度大到小' }
+        ]);
 
         const goToTab = (tab) => {
             if (!tab) return;
@@ -9917,6 +9965,151 @@ chartFire.update();
         const rosResults = computed(() => {
             const query = rosQuery.value.trim().toLocaleLowerCase();
             return rosRoutes.filter(row => !query || row.some(field => field.toLocaleLowerCase().includes(query)));
+        });
+        const rosMigratedRoutes = Object.freeze(['summary','holdings','monitor','ledger','performance','decision-attribution','allocation-policy','risk-attribution','analytics:risk','advanced','econometrics','analytics:optimizer','agent','governance']);
+        const rosIsMigrated = computed(() => Boolean(rosCurrent.value && rosMigratedRoutes.includes(rosCurrent.value[1])));
+        // Read-only inspector projection over already-loaded authorized state; no fetches or recalculation.
+        const rosInspectorSummary = computed(() => {
+            const key = rosCurrent.value?.[1];
+            const report = performanceAttribution.value;
+            if (key === 'summary') {
+                const state = overviewValuationState.value;
+                const charts = portOverviewHistory.value?.charts || [];
+                const obs = portChartPoint(charts[0], portChartCursor.value);
+                const rows = [
+                    { label: '即時 NAV · TWD', value: state === 'ready' ? 'NT$ ' + formatNumber(totalPortfolioNav.value) : '未就緒（' + state + '）', note: '帳本即時估值，非歷史快照' },
+                    { label: '歷史圖表期間', value: portChartRange.value, note: '僅裁切顯示，不重設起點或回撤高點' },
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—', note: '獨立於帳本歷史' }
+                ];
+                if (obs) {
+                    rows.splice(1, 0,
+                        { label: '選取觀測日期', value: obs.date, note: '與共用滑桿同步' },
+                        ...charts.map(c => ({ label: c.label, value: portChartPoint(c, portChartCursor.value)?.value ?? '缺值' }))
+                    );
+                } else {
+                    rows.splice(1, 0, { label: '選取觀測日期', value: '無有效曲線／樣本不足' });
+                }
+                return rows;
+            }
+            if (key === 'holdings') {
+                const sortOpt = holdingsSortOptions.find(o => o.value === holdingsSort.value);
+                return [
+                    { label: '顯示 / 總檔數', value: `${holdingsVisibleStats.value.visible} / ${holdingsVisibleStats.value.total}` },
+                    { label: '目前排序', value: sortOpt ? sortOpt.label : (holdingsSort.value || '—') },
+                    { label: '權重分母', value: '證券市值（不含現金）', note: '與總資產 NAV 分母不同' },
+                    { label: '警示檔數', value: String(holdingsAlertCount.value ?? 0) }
+                ];
+            }
+            if (key === 'monitor') {
+                return [
+                    { label: '估值口徑', value: '即時庫存與帳本估值', note: '非歷史 NAV 快照' },
+                    { label: '持倉警示檔數', value: String(holdingsAlertCount.value ?? 0) },
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—' }
+                ];
+            }
+            if (key === 'ledger') {
+                return [
+                    { label: '帳本筆數', value: String((transactions.value || []).length) },
+                    { label: '現金流色系', value: '青藍流入 · 琥珀流出', note: '與市場漲跌色系分離' },
+                    { label: '寫入保護', value: '保留既有驗證與授權', note: '模式切換不遺失草稿' }
+                ];
+            }
+            if (key === 'performance') {
+                const win = performancePnlWindow.value;
+                return [
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—', note: '已發布快照，非即時估值' },
+                    { label: '正式派送權限', value: perfDispatchAuthorized ? '已授權' : '未授權（僅讀既有報告）', note: '請求不等於發布' },
+                    { label: '新請求狀態', value: perfControlStatus.value || '—' },
+                    { label: '實際損益期間', value: performanceAttributionPeriod.value || '—', note: `${win?.start || '—'} ～ ${win?.end || '—'}` }
+                ];
+            }
+            if (key === 'decision-attribution') {
+                const da = report?.decision_attribution;
+                return [
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—' },
+                    { label: '歸因期間', value: attrEffectivePeriod.value || '—', note: 'NAV 橋接採報告同週樣本' },
+                    { label: '模組狀態', value: `NAV ${da?.nav_bridge?.status || '—'} · 資金流 ${da?.cash_flow?.status || '—'} · 交易 ${da?.trading?.status || '—'}` },
+                    { label: '研究邊界', value: '不推論因果或交易 Alpha', note: '批准與未批准研究基準獨立' }
+                ];
+            }
+            if (key === 'allocation-policy') {
+                const mon = report?.portfolio_policy_monitoring;
+                return [
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—' },
+                    { label: '批准配置政策', value: mon?.active_policy ? '已啟用' : '尚無適用批准政策', note: '未批准不將研究權重作正式目標' },
+                    { label: '尺度提醒', value: '資本與 Euler 風險獨立', note: '保留負值與 >100% 數值' },
+                    { label: '政策治理', value: '僅新增未來版本', note: '基準與配置獨立批准' }
+                ];
+            }
+            if (key === 'risk-attribution') {
+                const r52 = report?.portfolio_risk?.risk_windows?.['52'];
+                const appStatus = report?.active_risk_attribution?.approved?.full?.status || '無可用基準';
+                const illStatus = report?.active_risk_attribution?.illustrative?.full?.status || '無可用基準';
+                return [
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—' },
+                    { label: '固定 52 週風險窗', value: r52?.status || '—', note: r52 ? `n=${r52.observations ?? r52.available ?? '—'} · ${r52.start || '—'} ～ ${r52.end || '—'}` : '不足時保留缺值，不替換窗口' },
+                    { label: '主動風險基準狀態', value: `批准 ${appStatus} · 研究 ${illStatus}`, note: '各自獨立，最低 26 週' },
+                    { label: '研究邊界', value: '歷史研究估計 · 非即時預測', note: '保留負值與 >100% 貢獻' }
+                ];
+            }
+            if (key === 'analytics:risk') {
+                const meta = syntheticRiskMeta.value;
+                return [
+                    { label: '分析子模式', value: '風險管理（RCTL）' },
+                    { label: 'Synthetic Risk', value: meta ? (meta.status || '已載入') : '尚未產生 synthetic risk', note: '獨立於私人報告' },
+                    { label: '操作邊界', value: '不自動重算或執行模型' }
+                ];
+            }
+            if (key === 'advanced') {
+                const rt = riskTotals.value || {};
+                return [
+                    { label: '估值口徑', value: '即時風險屬性與因子檢視', note: '非歷史 NAV 或模型預測' },
+                    { label: '高風險資產 (High)', value: 'NT$ ' + formatNumber(rt.High || 0) },
+                    { label: '低風險資產 (Low)', value: 'NT$ ' + formatNumber(rt.Low || 0) },
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—' }
+                ];
+            }
+            if (key === 'econometrics') {
+                const mc = report?.monte_carlo_research;
+                const detailState = econDetailBusy.value ? '讀取中' : econDetailError.value ? '讀取失敗' : econDisplayReport.value ? '已載入' : '未展開／尚未載入';
+                return [
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—', note: 'RESEARCH_ONLY' },
+                    { label: '蒙地卡羅研究', value: mc?.status || '待更新報告', note: `${mc?.version || 'MC 2.7.11c'} · 獨立於 ECON 細部` },
+                    { label: 'ECON 細部報告', value: detailState, note: '檢視器不觸發額外讀取' },
+                    { label: '研究邊界', value: '凍結協定不變；無交易授權' }
+                ];
+            }
+            if (key === 'analytics:optimizer') {
+                const opt = report?.mc_optimizer_research;
+                const prosp = report?.mc_optimizer_prospective;
+                return [
+                    { label: '分析子模式', value: '投組最佳化（OPT）' },
+                    { label: 'MC Optimizer 2.0', value: opt?.status || '待生成', note: `${opt?.version || 'MC OPT 2.0.9i'} · 樣本內候選，非核准配置` },
+                    { label: '配置前瞻驗證', value: prosp?.status || '未啟用／待更新', note: '凍結權重單次持有實驗，非實際 NAV' },
+                    { label: '研究邊界', value: '不傳送權重至 CRO／交易' }
+                ];
+            }
+            if (key === 'agent') {
+                const sec = agentSections.find(s => s.id === agentSection.value);
+                const snapState = agentReading.value ? '讀取中' : croInsight.value ? '已載入快照' : '尚無紀錄';
+                return [
+                    { label: '目前區段', value: sec ? sec.label : (agentSection.value || '—') },
+                    { label: '解讀紀錄狀態', value: snapState, note: '檢視器不觸發讀取或寫入' },
+                    { label: '研究與隔離邊界', value: 'RESEARCH_ONLY · 非交易指令', note: 'AOS 與 HQ 獨立隔離' }
+                ];
+            }
+            if (key === 'governance') {
+                const audit = report?.actual_portfolio_audit;
+                const findings = audtFindings.value;
+                const countText = findings === null ? '—' : `P0 ${findings.filter(f => f?.priority === 'P0').length} / P1 ${findings.filter(f => f?.priority === 'P1').length}（共 ${findings.length}）`;
+                return [
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—' },
+                    { label: '稽核狀態', value: audit?.status || '—', note: '數學核對不等於券商對帳' },
+                    { label: '待審原始筆數', value: countText, note: '非獨立問題數' },
+                    { label: '治理邊界', value: '僅供稽核與證據追蹤', note: '不授核准或交易權' }
+                ];
+            }
+            return null;
         });
         let rosPaletteTrigger = null, rosRestorePaletteFocus = true;
         const rosFocus = id => nextTick(() => document.getElementById(id)?.focus({preventScroll:true}));
@@ -10424,9 +10617,9 @@ chartFire.update();
         });
 
         return {
-            filteredHoldingsGroups, holdingsVisibleStats, analyticsViewMode, holdingsActionFilter, holdingsViewOptions, holdingsActionSummary, goToTab, historyIntegrityRisk, historyIntegrityBadge, alertCenterItems, alertCenterSections, tradeBufferBasePct, tradeBufferPresets, tradeBufferProfile, applyTradeBuffer, nudgeTradeBuffer, rebalanceCockpitRows, rebalanceCockpitBuckets, tradeBufferSummary, rebalancePostTradeEstimate, txPreview,
+            filteredHoldingsGroups, holdingsVisibleStats, analyticsViewMode, holdingsActionFilter, holdingsViewOptions, holdingsSortOptions, holdingsActionSummary, goToTab, historyIntegrityRisk, historyIntegrityBadge, alertCenterItems, alertCenterSections, tradeBufferBasePct, tradeBufferPresets, tradeBufferProfile, applyTradeBuffer, nudgeTradeBuffer, rebalanceCockpitRows, rebalanceCockpitBuckets, tradeBufferSummary, rebalancePostTradeEstimate, txPreview,
             currentTab, showHistoryModal, isUpdating,
-            rosAllowed, rosMode, rosActive, rosLayout, rosInspector, rosTray, rosQuery, rosCurrent, rosResults, toggleResearchOsMode, setResearchLayout, toggleResearchInspector, toggleResearchTray, closeResearchInspector, closeResearchTray, openResearchPalette, closeResearchPalette, onResearchPaletteClosed, chooseResearchRoute, onResearchPaletteKey,
+            rosAllowed, rosMode, rosActive, rosLayout, rosInspector, rosTray, rosQuery, rosCurrent, rosResults, rosIsMigrated, rosInspectorSummary, toggleResearchOsMode, setResearchLayout, toggleResearchInspector, toggleResearchTray, closeResearchInspector, closeResearchTray, openResearchPalette, closeResearchPalette, onResearchPaletteClosed, chooseResearchRoute, onResearchPaletteKey,
             policyMinDate, policyDisplayStatus, policyBuckets, policyLimitFields, policyConsole, policyBusy, policyError, policyNotice, policyDraft, policyPreview, policyConfirmed, policyHistory, policyTotal, policyValidation, policyLoad, policyNewDraft, policyCopyResearch, policyPrepare, policyApprove,
             transactions, groupedHoldings, filteredGroupedHoldings, categoryTotals, riskTotals, portfolioStats,
             totalStockValueTwd, totalStockCostTwd, totalStockUnrealizedPL, totalStockReturnRate,
@@ -10443,7 +10636,7 @@ chartFire.update();
             isAuthenticating, handleLogin, handleLogout, checkAuth, fireProgress,
             updateCharts, addFireTarget, macroRegime, enableBlackSwan, mcRisk, blViews, mcAvailableAssets, addBlView, enableInflation,
             generateAutoViews, runMonteCarlo, stressTestResults,
-            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, econSelectedAsset, econDiagnosticLag, econForecastChart, econDisplayReport, econDetailBusy, econDetailError, loadEconometricsDetail, econResearchDashboard, econResearchBusy, econResearchError, econResearchN, econResearchCurrent, econResearchPct, econResearchMb, econResearchP, loadResearchDashboard, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
+            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, econSelectedAsset, econDiagnosticLag, econForecastChart, labTab, labIntercept, labAsset, labSquared, labShock, labNames, labNum, labPct, labP, labData, labView, econDisplayReport, econDetailBusy, econDetailError, loadEconometricsDetail, econResearchDashboard, econResearchBusy, econResearchError, econResearchN, econResearchCurrent, econResearchPct, econResearchMb, econResearchP, loadResearchDashboard, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
             attrPeriod, attrPeriodOptions, attrEffectivePeriod, attrCash, attrTrade, attrTickerFilter, attrSideFilter, attrStatusFilter, attrSort, attrAllEvents, attrSides, attrStatuses, attrVisibleEvents,
             audtGroupSnapshots, audtStatusTone, audtReasonLabel, audtCountDelta, audtSnapshotFilter, audtPriorityFilter, audtSnapshotRows, audtSnapshotStatuses, audtSnapshotGroups, audtFindings, audtFindingGroups, audtPriorities, audtSeverityMax,
             perfScale, perfBar, perfFixed, perfTickerFilter, perfTickerSort, perfVisibleRows,
