@@ -547,6 +547,8 @@ def evaluate_attribution(
         },
         "forecast_error": {
             "basis": "PROBABILITY_SCORING_ALL_RESOLVED_FORECASTS_INCL_REJECT",
+            "scoring_authority": "STAT_CALIBRATION_V1",
+            "stat_input_requirement": "FULL_FORECAST_V1_JSONL",
             "n_scored": n_scored,
             "n_excluded_rows": len(spec["weights"]) - n_scored,
             "mean_brier": mean_brier,
