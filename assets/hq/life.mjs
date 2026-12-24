@@ -1,0 +1,255 @@
+import { staff, floorOf, position, scheduled } from './office.mjs';
+import { point, travel } from './routes.mjs';
+
+// Catalog order matches the three tasks of each employee. The room comes from
+// the partner fixture, never from the current physical floor of a visitor.
+export const partners = [
+  [1, 4, 2],
+  [0, 2, 13],
+  [4, 8, 12],
+  [1, 10, 2],
+  [5, 1, 6],
+  [4, 12, 4],
+  [7, 12, 8],
+  [6, 10, 6],
+  [12, 9, 4],
+  [8, 13, 11],
+  [4, 7, 9],
+  [13, 12, 13],
+  [8, 9, 11],
+  [11, 9, 11],
+  [13, 3, 11],
+  [3, 2, 12],
+];
+const home = (a) => point(floorOf(a.room).id, a.x, a.z, a.yaw);
+const seats = staff.map(home);
+const deskSide = (id) => {
+  const a = staff[id];
+  if (a.room === 'meeting') return point(1, -11.9, a.z + 0.64, Math.PI);
+  if (a.route) return point(1, id === 15 ? -8 : 8, -0.8);
+  if (id === 0 || id === 12) return point(2, a.x, -1.6, Math.PI);
+  return point(seats[id].floorId, a.x, a.z + (a.z < 0 ? 1.7 : -1.95), a.z < 0 ? Math.PI : 0);
+};
+const conference = (i) =>
+  i < 10
+    ? point(1, [-9.48, -8.2, -6.5, -4.8, -3.52][i % 5], i < 5 ? -3.92 : -5.8, i < 5 ? Math.PI : 0)
+    : point(1, -9.7 + (i - 10) * 1.2, -2.68, Math.PI);
+const lobby = point(1, -9, 3.08);
+const pantry = point(1, 6.5, 3.6, Math.PI);
+export const ambient = [
+  { ...lobby, name: 'Liv Smith', kind: 'reception', jacket: 0x008780, skin: 0xf3bd96, hair: 0x482733, style: 'bun' },
+  { ...point(2, -6, 3), name: '警衛', kind: 'guard', jacket: 0x202f50, skin: 0xc98b60, hair: 0x231c19, style: 'part' },
+  {
+    ...point(1, 10, 0.5),
+    name: '工友',
+    kind: 'cleaner',
+    jacket: 0xf39b31,
+    skin: 0xedb484,
+    hair: 0x584331,
+    style: 'curl',
+  },
+  { ...point(1, -3.18, 4.3), name: '辦公室貓', kind: 'cat' },
+];
+const random = (id, slot) => {
+  let n = Math.imul(id + 301, 2654435761) ^ Math.imul(slot + 11, 1597334677);
+  n = Math.imul(n ^ (n >>> 16), 2246822507);
+  return ((n ^ (n >>> 13)) >>> 0) / 4294967296;
+};
+export function signals(agents, t) {
+  const manual = agents.filter((a) => a.assigned != null);
+  const queue = manual.filter((a) => a.state === 'Awaiting approval');
+  const latest = manual.sort((a, b) => b.assigned - a.assigned || b.assignmentId - a.assignmentId)[0];
+  return {
+    dataStatus: 'sim',
+    pendingCount: queue.length,
+    oldestPendingAge: Math.max(0, ...queue.map((a) => (t - a.recent[0].at) / 6)),
+    newTaskId: latest ? latest.id + '@' + latest.assigned + '@' + latest.assignmentId : null,
+    failedDesk: null,
+  };
+}
+export function onDuty(previous, { pendingCount, oldestPendingAge }) {
+  return oldestPendingAge >= 30 || pendingCount >= 5 || (previous && pendingCount > 3);
+}
+const nightAt = (t) => (555 + t / 6) % 1440 >= 1080 || (555 + t / 6) % 1440 < 420;
+const make = (g) => ({ ...g, walking: false, sitting: true });
+const approval = (i) =>
+  i < 2
+    ? point(2, -7.5 + 0.68 * i, -0.96, Math.PI)
+    : i < 9
+      ? point(2, -7.5 - (i - 2) * 0.78, 0.12, Math.PI)
+      : point(2, -6.66 + (i - 9) * 0.84, 0.14, Math.PI);
+const patrol = [point(2, -6, 4.5), point(2, 3.5, 0.5), point(2, 6.5, 4.5), point(2, -7, 0.5)];
+
+export function life(start = 0) {
+  const people = seats.map(make);
+  const extras = ambient.map((a) => ({ ...make(a), speed: 1.55 }));
+  const [liv, guard, cleaner, cat] = extras;
+  const endpoints = staff.map((a) => deskSide(a.id));
+  let lastAgents;
+  let tick = Math.floor(start * 30),
+    lastDelivery = -Infinity,
+    delivery,
+    greeted,
+    duty = false;
+  const scene = { people, extras, night: nightAt(start), meeting: '', lit: false };
+  function step(t, agents, dt) {
+    const status = signals(agents, t);
+    scene.night = nightAt(t);
+    duty = onDuty(duty, status);
+    const sessions = new Map();
+    const occupied = new Set();
+    function reserve(id, name, preferred) {
+      if (sessions.has(id)) return;
+      let index = preferred;
+      if (occupied.has(index)) {
+        index = 0;
+        while (occupied.has(index)) index++;
+      }
+      occupied.add(index);
+      sessions.set(id, { name, seat: conference(index) });
+    }
+    const queue = agents
+      .filter((a) => a.assigned != null && a.state === 'Awaiting approval')
+      .sort((a, b) => a.recent[0].at - b.recent[0].at || a.id - b.id);
+    const fixed = scheduled(t);
+    if (fixed)
+      for (const id of fixed.members) {
+        if (!agents[id].revision) reserve(id, fixed.name, id);
+      }
+    for (const a of agents) {
+      const p = people[a.id];
+      if (a.assigned == null || a.recent[0].kind !== 'assign') continue;
+      const age = t - a.assigned;
+      const other = partners[a.id][a.job];
+      const same = staff[other].room === a.room;
+      const room = !same && a.job === 2;
+      const end = (room ? 25 : 20) + random(a.id, a.revision) * 3;
+      if (age < 1.2 || age >= end) continue;
+      const name = a.task + ' · 跨部門討論';
+      if (room) {
+        const index = occupied.size % 5;
+        reserve(a.id, name, index);
+        if ((agents[other].assigned == null || agents[other].state === 'Completed') && !sessions.has(other))
+          reserve(other, name, index + 5);
+      } else if (p.revision !== a.revision || p.arrived == null || t - p.arrived < 3) {
+        sessions.set(a.id, { seat: endpoints[other], other });
+      }
+    }
+    scene.meeting = '';
+    scene.lit = false;
+    for (const a of agents) {
+      const id = a.id,
+        p = people[id],
+        session = sessions.get(id),
+        event = a.recent[0];
+      const manual = a.assigned != null,
+        done = a.state === 'Completed';
+      const base = a.route && a.revision ? home(a) : seats[id];
+      let goal = base;
+      p.marker = manual && !done;
+      p.chat = false;
+      p.active = false;
+      p.relax = false;
+      if (a.route && !a.revision && !session) {
+        const pos = position(a, t);
+        Object.assign(p, pos, { walking: pos.stride > 0, sitting: false });
+        continue;
+      }
+      if (p.revision !== a.revision) {
+        p.revision = a.revision;
+        p.arrived = null;
+        p.restAt = null;
+      }
+      const receiving = manual && event.kind === 'assign' && t - a.assigned < 1.2;
+      if (manual && a.state === 'Awaiting approval') goal = approval(queue.indexOf(a));
+      else if (session) goal = session.seat;
+      else if (manual && done && p.restAt != null && id % 4 === 1 && t - p.restAt > 2 && t - p.restAt < 18)
+        goal = point(1, 4.9, 4.3, -Math.PI / 2);
+      const reached = travel(p, goal, dt);
+      p.sitting = !!reached && !receiving && (goal === base ? !a.route : !!session?.name);
+      if (session && goal === session.seat && reached) {
+        p.arrived ??= t;
+        p.chat = true;
+        if (session.name) {
+          scene.meeting = session.name;
+          scene.lit = true;
+        }
+      }
+      if (goal === base && reached && manual && done) {
+        p.restAt ??= t;
+        p.relax = t - p.restAt < 2;
+      }
+      p.active = !!(p.marker && reached && goal === base && !receiving);
+      p.label = p.ride
+        ? '搭乘中'
+        : receiving
+          ? '接到任務'
+          : p.chat
+            ? '討論中'
+            : p.walking
+              ? '移動中'
+              : p.relax
+                ? '短暫休息'
+                : '';
+    }
+    for (const [id, session] of sessions) {
+      if (session.other == null || !people[id].chat) continue;
+      const peer = people[session.other];
+      if (
+        peer.sitting &&
+        peer.floorId === people[id].floorId &&
+        Math.hypot(people[id].x - peer.x, people[id].z - peer.z) < 3
+      ) {
+        peer.chat = true;
+        peer.yaw = Math.atan2(people[id].x - peer.x, people[id].z - peer.z);
+      }
+    }
+
+    if (status.newTaskId !== greeted) {
+      greeted = status.newTaskId;
+      if (greeted && !delivery && t - lastDelivery > 24) {
+        const [id, at] = greeted.split('@').map(Number);
+        if (t - at < 2) {
+          delivery = endpoints[id];
+          lastDelivery = t;
+        }
+      }
+    }
+    const slot = Math.floor(t / 120);
+    const breakTime = t % 120 > 93 && random(18, slot) < 0.35;
+    const welcome = t - lastDelivery < 1.4;
+    const stop = welcome ? lobby : (delivery ?? (breakTime ? pantry : lobby));
+    const reached = travel(liv, stop, dt);
+    liv.sitting = !!reached && stop === lobby && !welcome;
+    liv.chat = welcome;
+    liv.active = !!delivery;
+    if (delivery && reached && stop === delivery) delivery = null;
+    // A seeded dwell between patrols avoids a metronomic back-and-forth.
+    const beat = Math.floor(t / 32);
+    if (guard.beat !== beat && t % 32 >= random(21, beat) * 8) {
+      guard.beat = beat;
+      guard.stop = patrol[Math.floor(random(17, beat) * patrol.length)];
+    }
+    const checkpoint = duty ? point(2, -8.4, -1.5, Math.PI / 2) : (guard.stop ?? patrol[0]);
+    travel(guard, checkpoint, dt);
+    guard.sitting = false;
+    const shift = Math.floor(t / 180),
+      cycle = Math.floor(t / (scene.night ? 16 : 46));
+    const sweep =
+      shift % 2 ? point(2, random(19, cycle) < 0.5 ? -6 : 6, 4.6) : point(1, random(19, cycle) < 0.5 ? -9 : 9, 0.4);
+    travel(cleaner, sweep, dt);
+    cleaner.sitting = false;
+    const nap = Math.floor(t / 60);
+    cat.roll = t % 60 < 2 && random(20, nap) < 0.45 ? Math.sin((Math.PI * (t % 60)) / 2) : 0;
+  }
+  return {
+    scene,
+    advance(t, frame) {
+      const target = Math.floor(t * 30);
+      if (target === tick && lastAgents !== frame.agents) step(t, frame.agents, 0);
+      while (tick < target) step(++tick / 30, frame.agents, 1 / 30);
+      lastAgents = frame.agents;
+      return scene;
+    },
+  };
+}

@@ -1,9 +1,17 @@
 name: Update Private Performance Attribution
+# Opaque dispatch correlation only. No changes to existing job inputs or execution modes.
+run-name: ${{ inputs.perf_control_request && format('PERF control {0}', inputs.perf_control_request) || '' }}
 on:
   schedule:
     # Sunday 08:30 Taipei; opt-in only, before the next equity week.
     - cron: '30 0 * * 0'
   workflow_dispatch:
+    inputs:
+      perf_control_request:
+        description: 'Reserved correlation UUID (controller only; not a secret or authorization)'
+        type: string
+        required: false
+        default: ''
   workflow_call:
     inputs:
       mode:
@@ -32,6 +40,10 @@ on:
       SUPABASE_SERVICE_ROLE_KEY:
         required: false
       FINMIND_TOKEN:
+        required: false
+      PERF_WRITER_DSN_V113:
+        required: false
+      PERF_DB_CA_PEM_V113:
         required: false
 permissions:
   contents: read
@@ -82,35 +94,54 @@ jobs:
       - run: python -m unittest discover -s tests -p test_portfolio_risk_v34.py
       - run: python -m unittest discover -s tests -p test_currency_rebalance_v36.py
       - run: python -m unittest discover -s tests -p test_lookthrough_oos_v39.py
+      - name: Prepare restricted writer driver and CA (opt-in)
+        if: github.ref == 'refs/heads/main' && vars.PERF_PUBLICATION_IAM_V113 == 'true' && vars.PERF_PUBLISHER_STRICT_V110 == 'true'
+        env:
+          PERF_DB_CA_PEM_V113: ${{ secrets.PERF_DB_CA_PEM_V113 }}
+        run: |
+          python -m pip install 'psycopg[binary]==3.3.10'
+          python -c 'import os,pathlib; p=pathlib.Path(os.environ["RUNNER_TEMP"])/"perf-db-ca-v113.pem"; v=os.environ["PERF_DB_CA_PEM_V113"]; assert v.startswith("-----BEGIN CERTIFICATE-----"); p.write_text(v); p.chmod(0o600)'
       - name: Publish private report only
         env:
+          PERF_CONTROL_REQUEST: ${{ inputs.perf_control_request || '' }}
+          # Dedicated runner read-only credential; never forward the dispatch credential.
+          PERF_CONTROL_GITHUB_READ_TOKEN: ${{ inputs.perf_control_request && vars.PERF_PUBLISHER_STRICT_V110 == 'true' && secrets.PERF_CONTROL_RUN_READ_TOKEN || '' }}
+          PERF_CONTROL_GITHUB_ACTOR_ID: ${{ inputs.perf_control_request && vars.PERF_CONTROL_GITHUB_ACTOR_ID || '' }}
+          PERF_CONTROL_GITHUB_OWNER_ACTOR_ID: ${{ inputs.perf_control_request && vars.PERF_CONTROL_GITHUB_OWNER_ACTOR_ID || '' }}
+          # All nine callers share this switch; strict DB migration and activation require separate approval.
+          PERF_PUBLISHER_STRICT_V110: ${{ vars.PERF_PUBLISHER_STRICT_V110 || 'false' }}
+          PERF_PUBLISHER_COORDINATION_V103: ${{ vars.PERF_PUBLISHER_STRICT_V110 || 'false' }}
+          PERF_PUBLICATION_IAM_V113: ${{ vars.PERF_PUBLICATION_IAM_V113 || 'false' }}
+          PERF_VERIFIER_EXECUTOR_V115: ${{ vars.PERF_VERIFIER_EXECUTOR_V115 || 'false' }}
+          PERF_WRITER_DSN_V113: ${{ github.ref == 'refs/heads/main' && vars.PERF_PUBLICATION_IAM_V113 == 'true' && vars.PERF_PUBLISHER_STRICT_V110 == 'true' && secrets.PERF_WRITER_DSN_V113 || '' }}
+          PERF_DB_CA_FILE_V113: ${{ runner.temp }}/perf-db-ca-v113.pem
           # Explicit wrapper calls rebuild their own lane. Existing automated callers
           # retain the original refresh-if-stale behavior and prospective switches.
-          OPS_MODE: ${{ inputs.mode || (github.event_name == 'workflow_dispatch' && github.workflow == 'Update Private Performance Attribution' && 'BASE') || 'LEGACY' }}
-          ATTRIBUTION_IF_STALE: ${{ github.workflow == 'Update Private Performance Attribution' && 'false' || (inputs.mode && inputs.mode != 'LEGACY' && 'false') || 'true' }}
-          ECON_PROFILE_MODE: ${{ inputs.profile_mode || 'NORMAL' }}
-          ECON_WORKERS: ${{ inputs.workers || '2' }}
-          ECON_FIT_CACHE: ${{ inputs.cache || 'true' }}
-          ECON_INCREMENTAL: ${{ inputs.incremental || 'false' }}
-          AGENT_MC_REFERENCE_ENABLED: ${{ vars.AGENT_SHADOW_ENABLED || 'false' }}
-          MC_PRIVATE_REPORT_ENABLED: ${{ inputs.mode == 'ALL' && 'true' || 'false' }}
-          MC_OPTIMIZER_RESEARCH_ENABLED: ${{ inputs.mode == 'ALL' && 'true' || 'false' }}
-          ECON_RESEARCH_GOVERNANCE_ENABLED: ${{ vars.ECON_RESEARCH_GOVERNANCE_ENABLED || 'false' }}
-          ECON_RESEARCH_GOVERNANCE_V1745_ENABLED: ${{ vars.ECON_RESEARCH_GOVERNANCE_V1745_ENABLED || 'false' }}
-          ECON_RESEARCH_EXTENDED_ENABLED: ${{ vars.ECON_RESEARCH_EXTENDED_ENABLED || 'false' }}
-          ECON_RESEARCH_ROBUSTNESS_V177_ENABLED: ${{ vars.ECON_RESEARCH_ROBUSTNESS_V177_ENABLED || 'false' }}
-          ECON_RESEARCH_PLACEBO_V178_ENABLED: ${{ vars.ECON_RESEARCH_PLACEBO_V178_ENABLED || 'false' }}
-          ECON_RESEARCH_DSR_V179_ENABLED: ${{ vars.ECON_RESEARCH_DSR_V179_ENABLED || 'false' }}
-          ECON_RESEARCH_PBO_V1710_ENABLED: ${{ vars.ECON_RESEARCH_PBO_V1710_ENABLED || 'false' }}
-          ECON_RESEARCH_CALENDAR_V1712_ENABLED: ${{ vars.ECON_RESEARCH_CALENDAR_V1712_ENABLED || 'false' }}
-          ECON_RESEARCH_REGISTRY_V1713_ENABLED: ${{ vars.ECON_RESEARCH_REGISTRY_V1713_ENABLED || 'false' }}
-          ECON_RESEARCH_DASHBOARD_V1711_ENABLED: ${{ vars.ECON_RESEARCH_DASHBOARD_V1711_ENABLED || 'false' }}
-          PUB_V135_ENABLED: ${{ vars.PUB_V135_ENABLED || 'false' }}
-          DB_CHUNK_DIGEST_READBACK_ENABLED: ${{ vars.DB_CHUNK_DIGEST_READBACK_ENABLED || 'false' }}
-          MC_PROSPECTIVE_ENABLED: ${{ (github.workflow == 'Update Private Performance Attribution' || inputs.mode == 'ALL' || inputs.mode == 'ECON') && vars.MC_PROSPECTIVE_ENABLED || 'false' }}
-          MC_DCC_PROSPECTIVE_ENABLED: ${{ vars.MC_DCC_PROSPECTIVE_ENABLED || 'false' }}
-          MC_ALLOC_PROSPECTIVE_ENABLED: ${{ vars.MC_ALLOC_PROSPECTIVE_ENABLED || 'false' }}
-          MC_OPT_INDEPENDENT_ADJUSTED_ENABLED: ${{ github.event_name == 'workflow_dispatch' && (inputs.mode == 'ECON' || inputs.mode == 'ALL' || github.workflow == 'Update Private Performance Attribution') && vars.MC_OPT_INDEPENDENT_ADJUSTED_ENABLED == 'true' && 'true' || 'false' }}
-          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
-          MC_ORIGIN_BUDGET: ${{ inputs.origin_budget || '104' }}
+          OPS_MODE: ${{ inputs.perf_control_request && 'BASE' || (inputs.mode || (github.event_name == 'workflow_dispatch' && github.workflow == 'Update Private Performance Attribution' && 'BASE') || 'LEGACY') }}
+          ATTRIBUTION_IF_STALE: ${{ inputs.perf_control_request && 'false' || (github.workflow == 'Update Private Performance Attribution' && 'false' || (inputs.mode && inputs.mode != 'LEGACY' && 'false') || 'true') }}
+          ECON_PROFILE_MODE: ${{ inputs.perf_control_request && 'NORMAL' || (inputs.profile_mode || 'NORMAL') }}
+          ECON_WORKERS: ${{ inputs.perf_control_request && '2' || (inputs.workers || '2') }}
+          ECON_FIT_CACHE: ${{ inputs.perf_control_request && 'true' || (inputs.cache || 'true') }}
+          ECON_INCREMENTAL: ${{ inputs.perf_control_request && 'false' || (inputs.incremental || 'false') }}
+          AGENT_MC_REFERENCE_ENABLED: ${{ inputs.perf_control_request && 'false' || (vars.AGENT_SHADOW_ENABLED || 'false') }}
+          MC_PRIVATE_REPORT_ENABLED: ${{ inputs.perf_control_request && 'false' || (inputs.mode == 'ALL' && 'true' || 'false') }}
+          MC_OPTIMIZER_RESEARCH_ENABLED: ${{ inputs.perf_control_request && 'false' || (inputs.mode == 'ALL' && 'true' || 'false') }}
+          ECON_RESEARCH_GOVERNANCE_ENABLED: ${{ inputs.perf_control_request && 'false' || (vars.ECON_RESEARCH_GOVERNANCE_ENABLED || 'false') }}
+          ECON_RESEARCH_GOVERNANCE_V1745_ENABLED: ${{ inputs.perf_control_request && 'false' || (vars.ECON_RESEARCH_GOVERNANCE_V1745_ENABLED || 'false') }}
+          ECON_RESEARCH_EXTENDED_ENABLED: ${{ inputs.perf_control_request && 'false' || (vars.ECON_RESEARCH_EXTENDED_ENABLED || 'false') }}
+          ECON_RESEARCH_ROBUSTNESS_V177_ENABLED: ${{ inputs.perf_control_request && 'false' || (vars.ECON_RESEARCH_ROBUSTNESS_V177_ENABLED || 'false') }}
+          ECON_RESEARCH_PLACEBO_V178_ENABLED: ${{ inputs.perf_control_request && 'false' || (vars.ECON_RESEARCH_PLACEBO_V178_ENABLED || 'false') }}
+          ECON_RESEARCH_DSR_V179_ENABLED: ${{ inputs.perf_control_request && 'false' || (vars.ECON_RESEARCH_DSR_V179_ENABLED || 'false') }}
+          ECON_RESEARCH_PBO_V1710_ENABLED: ${{ inputs.perf_control_request && 'false' || (vars.ECON_RESEARCH_PBO_V1710_ENABLED || 'false') }}
+          ECON_RESEARCH_CALENDAR_V1712_ENABLED: ${{ inputs.perf_control_request && 'false' || (vars.ECON_RESEARCH_CALENDAR_V1712_ENABLED || 'false') }}
+          ECON_RESEARCH_REGISTRY_V1713_ENABLED: ${{ inputs.perf_control_request && 'false' || (vars.ECON_RESEARCH_REGISTRY_V1713_ENABLED || 'false') }}
+          ECON_RESEARCH_DASHBOARD_V1711_ENABLED: ${{ inputs.perf_control_request && 'false' || (vars.ECON_RESEARCH_DASHBOARD_V1711_ENABLED || 'false') }}
+          PUB_V135_ENABLED: ${{ inputs.perf_control_request && 'true' || (vars.PUB_V135_ENABLED || 'false') }}
+          DB_CHUNK_DIGEST_READBACK_ENABLED: ${{ inputs.perf_control_request && 'false' || (vars.DB_CHUNK_DIGEST_READBACK_ENABLED || 'false') }}
+          MC_PROSPECTIVE_ENABLED: ${{ inputs.perf_control_request && 'false' || ((github.workflow == 'Update Private Performance Attribution' || inputs.mode == 'ALL' || inputs.mode == 'ECON') && vars.MC_PROSPECTIVE_ENABLED || 'false') }}
+          MC_DCC_PROSPECTIVE_ENABLED: ${{ inputs.perf_control_request && 'false' || (vars.MC_DCC_PROSPECTIVE_ENABLED || 'false') }}
+          MC_ALLOC_PROSPECTIVE_ENABLED: ${{ inputs.perf_control_request && 'false' || (vars.MC_ALLOC_PROSPECTIVE_ENABLED || 'false') }}
+          MC_OPT_INDEPENDENT_ADJUSTED_ENABLED: ${{ inputs.perf_control_request && 'false' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'ECON' || inputs.mode == 'ALL' || github.workflow == 'Update Private Performance Attribution') && vars.MC_OPT_INDEPENDENT_ADJUSTED_ENABLED == 'true' && 'true' || 'false') }}
+          FINMIND_TOKEN: ${{ !inputs.perf_control_request && secrets.FINMIND_TOKEN || '' }}
+          MC_ORIGIN_BUDGET: ${{ inputs.perf_control_request && '104' || (inputs.origin_budget || '104') }}
         run: python scripts/build_performance_attribution.py

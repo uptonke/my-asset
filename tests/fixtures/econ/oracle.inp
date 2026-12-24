@@ -1,0 +1,65 @@
+set echo off
+open sample.csv --quiet
+setobs 1 1 --time-series
+adf 2 x --c --quiet
+scalar ad = $test
+kpss 4 x --quiet
+scalar kp = $test
+johansen 1 a b --nc
+matrix jt = $test
+print jt
+vecm 1 1 a b --nc
+matrix be = $jbeta
+matrix al = $jalpha
+var 1 x y
+matrix va = $coeff
+matrix sig = $sigma
+# gretl uses ML denominator. Rescale to residual df for statsmodels.
+matrix P = cholesky(sig*399/396)
+matrix A = va[2:3,]'
+matrix ir = P | A*P | A*A*P
+matrix R = {r1,r2,r3}
+matrix F = {f}
+scalar T = rows(R)
+matrix Z = ones(T,1) ~ F
+matrix coeffs = Z \ R
+matrix B = coeffs[2,]'
+matrix prem = (B \ R')'
+scalar cval = mean(prem)^2 / var(F)
+scalar corrected = ((1+cval)*var(prem)-cval*var(F))/T
+# Solve the two GMM objectives with a Gauss-Newton update.
+matrix theta = B | (mean(prem)-mean(F)) | mean(F)
+matrix W = I(7)
+loop step=1..2
+ loop iter=1..200
+    matrix bet = theta[1:3]
+    matrix shifted = F + theta[4]
+    matrix E = R - shifted*bet'
+    matrix M = E[,1] .* Z ~ E[,2] .* Z ~ E[,3] .* Z ~ (F-theta[5])
+    matrix g = meanc(M)'
+    matrix D = zeros(7,5)
+    D[1:6,1:3] = -I(3) ** (Z'*shifted/T)
+    D[1:6,4] = -bet ** meanc(Z)'
+    D[7,5] = -1
+    matrix change = (D'W*D) \ (D'W*g)
+    if maxc(abs(change)) < 1.0e-12
+       break
+    endif
+    theta -= change
+ endloop
+ if iter >= 200
+    funcerr "No convergence"
+ endif
+ if step == 1
+    matrix S = M'M/T
+    loop h=1..4
+       matrix C = M[h+1:T,]'*M[1:T-h,]/T
+       S += (1-h/5)*(C+C')
+    endloop
+    W = invpd(S)
+ endif
+endloop
+scalar Jstat = T*g'W*g
+matrix golden = {ad;kp} | vec(jt) | be | al | vec(va) | vec(ir) | B | mean(prem) | corrected | theta | Jstat
+print golden
+mwrite(golden, "golden.csv")

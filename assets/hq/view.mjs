@@ -3,17 +3,16 @@ import { backdrop } from './backdrop.mjs';
 import { kit } from './kit.mjs';
 import { interior } from './interior.mjs';
 import { characters } from './people.mjs';
-import { rooms } from './office.mjs';
+import { floors, rooms, staff } from './office.mjs';
 
-const presets = { High: [1, 2048], Medium: [0.8, 1024], Low: [0.6, 0] };
-const defaultAngle = 0.43;
+const presets = { Auto: [1, 1024], High: [1, 2048], Medium: [0.8, 1024], Low: [0.6, 0] };
 const clamp = T.MathUtils.clamp;
 const cos = Math.cos,
   sin = Math.sin;
 const vector = new T.Vector3();
 
 export function createView(canvas, context, controls) {
-  const renderer = new T.WebGLRenderer({ canvas, context, antialias: true, alpha: true });
+  const renderer = new T.WebGLRenderer({ canvas, context, antialias: false, alpha: true });
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 128);
   const light = new T.DirectionalLight(0xffecd6, 2.4);
@@ -26,6 +25,9 @@ export function createView(canvas, context, controls) {
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
   scene.add(light, new T.HemisphereLight(0xfffaff, 0xe0deff, 1.52));
+  const roomLight = new T.PointLight(0xffe1ab, 0, 7);
+  roomLight.position.set(-6.5, 3.6, -4.7);
+  scene.add(roomLight);
   const fill = new T.DirectionalLight(0xdbeaff, 0.78);
   fill.position.set(6, 4, 7);
   scene.add(fill);
@@ -83,21 +85,44 @@ export function createView(canvas, context, controls) {
   let width,
     height,
     scale,
+    dirty = true,
+    portrait = false,
+    defaultAngle = floors[0].angle,
     angle = defaultAngle,
     target = angle,
     zoom = 1,
     centerX = 0,
     centerZ = 0;
-  let quality = 'High',
+  let quality,
     resolution = 1;
-  const hits = [];
+  const byId = people.actors.slice(0, staff.length).map((_, id) => ({ id }));
+  let floor,
+    hits = [];
+  function homeAngle(level = floors[0]) {
+    return portrait ? level.portraitAngle : level.angle;
+  }
+  function showFloor(next) {
+    if (floor === next) return;
+    floor = next;
+    model.showFloor(floor.id);
+    background.invalidate();
+    renderer.shadowMap.needsUpdate = true;
+    angle = defaultAngle = homeAngle(floor);
+
+    move('reset');
+  }
   function resize() {
+    dirty = true;
     background.invalidate();
     width = Math.max(1, canvas.clientWidth);
     height = Math.max(1, canvas.clientHeight);
-    const ratio = Math.min(devicePixelRatio, 1.5) * presets[quality][0] * resolution;
-    renderer.setPixelRatio(Math.min(ratio, 4096 / Math.max(width, height)));
-    renderer.setSize(width, height, false);
+    portrait = width < height * 0.84;
+    const nextAngle = homeAngle(floor);
+    angle += nextAngle - defaultAngle;
+    target += nextAngle - defaultAngle;
+    defaultAngle = nextAngle;
+    const ratio = Math.min(devicePixelRatio, quality === 'Auto' ? 1.25 : 1.5) * presets[quality][0] * resolution;
+    renderer.setDrawingBufferSize(width, height, Math.min(ratio, 4096 / Math.max(width, height)));
   }
   function configure(q, r) {
     const size = presets[q][1];
@@ -106,10 +131,10 @@ export function createView(canvas, context, controls) {
       light.shadow.map = null;
       light.shadow.mapSize.set(size, size);
     }
+    if (quality !== q) renderer.shadowMap.needsUpdate = true;
     quality = q;
     resolution = r;
     renderer.shadowMap.enabled = light.castShadow = !!size;
-    renderer.shadowMap.needsUpdate = true;
     resize();
   }
   function project(x, y, z) {
@@ -123,22 +148,30 @@ export function createView(canvas, context, controls) {
     return { x: centerX + dx * cos(angle) + dz * sin(angle), z: centerZ - dx * sin(angle) + dz * cos(angle) };
   }
   function pick(x, y) {
+    if (!floor) return null;
     for (const hit of hits) {
       if (Math.hypot((hit.x - x) / Math.max(13, 0.54 * scale), (hit.y - y) / Math.max(17, scale * 0.91)) < 1)
         return { kind: 'agent', id: hit.id };
     }
     const p = onFloor(x, y);
-    const room = rooms.find((r) => p.x >= r.x0 && p.x <= r.x1 && p.z >= r.z0 && p.z <= r.z1);
+    const room = rooms.find(
+      (r) => floor.rooms.includes(r.id) && p.x >= r.x0 && p.x <= r.x1 && p.z >= r.z0 && p.z <= r.z1
+    );
     return room ? { kind: 'room', id: room.id } : null;
   }
   function pan(dx, dy) {
     const { elevation } = camera.userData;
-    const x = dx / scale,
-      z = dy / scale / sin(elevation);
-    centerX = clamp(centerX - x * cos(angle) - z * sin(angle), -14, 14);
-    centerZ = clamp(centerZ + x * sin(angle) - z * cos(angle), -8, 8);
+    const unit = camera.userData.unit * zoom;
+    if (!unit) return;
+    const x = dx / unit,
+      z = dy / unit / sin(elevation);
+    centerX = clamp(centerX - x * cos(angle) - z * sin(angle), -floor.width / 2, floor.width / 2);
+    centerZ = clamp(centerZ + x * sin(angle) - z * cos(angle), -floor.depth / 2, floor.depth / 2);
   }
   function move(action, n, x = width / 2, y = height / 2) {
+    dirty = true;
+    // Manual and floor-change resets restore the same camera controls.
+    controls.tips.hidden = action !== 'reset';
     if (action === 'reset') {
       centerX = centerZ = 0;
       zoom = 1;
@@ -151,25 +184,27 @@ export function createView(canvas, context, controls) {
       zoom = next;
     }
     if (action === 'pan') pan(x, y);
-    controls.zoom.textContent = Math.round(100 * zoom) + '%';
+    if (action === 'reset' || action === 'zoom') controls.zoom.textContent = Math.round(100 * zoom) + '%';
   }
 
-  function draw(t, frame, selection, dt, reduced) {
+  function updateCamera(dt, reduced) {
     angle += (target - angle) * (reduced ? 1 : 1 - Math.exp(-Math.max(dt, 1 / 120) * 13));
     if (Math.abs(target - angle) < 0.001) angle = target;
-    const elevation = clamp(0.65 - (width / height - 1.64) * 0.18, 0.56, 0.7);
+    const elevation = portrait ? 1.01 : floor.elevation;
     camera.userData.elevation = elevation;
     const sx = Math.abs(sin(angle)),
       cz = Math.abs(cos(angle));
-    const w = 28.5 * cz + 16.5 * sx;
-    const d = 28.5 * sx + 16.5 * cz;
-    const lift = 1.02;
-    scale =
-      zoom *
-      Math.min(
-        Math.max(1, width - 54) / (w + 1.5),
-        Math.max(1, height - 91) / (d * sin(elevation) + 3.95 * cos(elevation))
-      );
+    const w = (floor.width + 0.5) * cz + (floor.depth + 0.5) * sx;
+    const d = (floor.width + 0.5) * sx + (floor.depth + 0.5) * cz;
+    // Turn the long axis up the screen, keeping the two rows of mobile controls clear.
+    camera.userData.unit = Math.min(
+      Math.max(1, width - (portrait ? 20 : 54)) / (w + (portrait ? 0.4 : 1.5)),
+      Math.max(1, height - (width <= 680 ? 210 : 91)) / (d * sin(elevation) + 3.95 * cos(elevation))
+    );
+    scale = zoom * camera.userData.unit;
+    // Preserve close-up detail and the manual high preset. At this distance a face is <36 pixels wide.
+    model.actorDetail(quality !== 'High' && scale * renderer.getPixelRatio() < 45);
+    const lift = portrait ? 1.02 - 30 / (scale * cos(elevation)) : 1.02;
     camera.userData.lift = lift;
     camera.position.set(
       centerX + 52 * sin(angle) * cos(elevation),
@@ -185,15 +220,31 @@ export function createView(canvas, context, controls) {
     });
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
-    people.animate(t, frame);
-    hits.length = 0;
-    people.actors.forEach(({ root }, id) => {
-      const { x, z } = root.position;
-      const { route } = frame.agents[id];
-      hits.push({ ...project(x, route ? 1.35 : 1.08, z), id });
-    });
+  }
+  function draw(t, frame, selection, dt, reduced, paused, currentFloor) {
+    showFloor(currentFloor);
+    const cameraChanged = dirty || angle !== target;
+    if (cameraChanged) updateCamera(dt, reduced);
+    dirty = false;
+    if (scene.userData.night !== frame.scene.night || scene.userData.lit !== frame.scene.lit) {
+      scene.userData.night = frame.scene.night;
+      scene.userData.lit = frame.scene.lit;
+      light.intensity = frame.scene.night ? 0.72 : 2.4;
+      fill.color.setHex(frame.scene.night ? 0x759fea : 0xdbeaff);
+      background.invalidate();
+    }
+    roomLight.intensity = floor.id === 1 && frame.scene.lit ? 12 : 0;
+    people.animate(t, frame, reduced, paused || reduced ? 0 : dt, frame.scene, angle);
+    hits = [];
+    for (const hit of byId) {
+      const p = frame.scene.people[hit.id];
+      hit.visible = p.floorId === floor.id;
+      if (!hit.visible) continue;
+      Object.assign(hit, project(p.x, p.sitting ? 1.08 : 1.35, p.z));
+      hits.push(hit);
+    }
     hits.sort((a, b) => b.y - a.y);
-    picked.visible = selection?.kind === 'agent';
+    picked.visible = selection?.kind === 'agent' && byId[selection.id].visible;
     if (picked.visible) picked.position.copy(people.actors[selection.id].root.position).y = 0.14;
     outline.visible = selection?.kind === 'room';
     if (outline.visible) {
@@ -201,7 +252,7 @@ export function createView(canvas, context, controls) {
       outline.position.set((r.x0 + r.x1) / 2, 0.155, (r.z0 + r.z1) / 2);
       outline.scale.set(r.x1 - r.x0 - 0.22, 1, r.z1 - r.z0 - 0.22);
     }
-    controls.labels(project, hits, scale);
+    controls.labels(project, byId, scale, width, height, portrait, cameraChanged);
     const cached = background.render();
     const { render, memory } = renderer.info;
     return {

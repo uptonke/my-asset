@@ -43,4 +43,10 @@ jobs:
     needs: capture
     if: github.ref == 'refs/heads/main' && needs.capture.result == 'success'
     uses: ./.github/workflows/update-private-performance-attribution.yml
-    secrets: inherit
+    secrets:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+      PERF_WRITER_DSN_V113: ${{ secrets.PERF_WRITER_DSN_V113 }}
+      PERF_DB_CA_PEM_V113: ${{ secrets.PERF_DB_CA_PEM_V113 }}

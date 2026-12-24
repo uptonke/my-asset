@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MC Innovation OFAT Walk-Forward Comparison (RESEARCH_ONLY)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "status",
+    "research_only",
+    "execution_permission",
+    "trade_signal_enabled",
+    "promotion_authorized",
+    "winner_selected",
+    "protocol_sha256",
+    "frequency",
+    "horizon_steps",
+    "currency",
+    "loss_convention",
+    "baseline_model",
+    "comparator_axis",
+    "conditional_dynamics_id",
+    "dependence_spec",
+    "levels",
+    "n_sims",
+    "seed_lineage",
+    "paired_crn",
+    "pit_certified",
+    "planned_origins",
+    "matched_origins",
+    "excluded_origins_by_reason",
+    "per_model_completion",
+    "strata"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "MC_INNOVATION_WALKFORWARD_V1"
+    },
+    "status": {
+      "enum": ["RESEARCH_ONLY", "PARTIAL_RESEARCH", "INCONCLUSIVE", "BLOCKED"]
+    },
+    "research_only": { "const": true },
+    "execution_permission": { "const": false },
+    "trade_signal_enabled": { "const": false },
+    "promotion_authorized": { "const": false },
+    "winner_selected": { "const": false },
+    "protocol_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "frequency": {
+      "enum": ["daily", "weekly"]
+    },
+    "horizon_steps": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "loss_convention": {
+      "const": "POSITIVE_FRACTIONAL_LOSS"
+    },
+    "baseline_model": {
+      "type": "string",
+      "minLength": 1
+    },
+    "comparator_axis": {
+      "const": "INNOVATION_DISTRIBUTION_ONLY"
+    },
+    "conditional_dynamics_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dependence_spec": {
+      "type": "string",
+      "minLength": 1
+    },
+    "levels": {
+      "type": "array",
+      "items": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 }
+    },
+    "n_sims": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "seed_lineage": {
+      "type": "object",
+      "required": ["base_seed", "scheme"],
+      "properties": {
+        "base_seed": { "type": ["integer", "null"] },
+        "scheme": { "type": "string", "minLength": 1 }
+      }
+    },
+    "paired_crn": { "type": "boolean" },
+    "pit_certified": { "type": "boolean" },
+    "planned_origins": { "type": "integer", "minimum": 0 },
+    "matched_origins": { "type": "integer", "minimum": 0 },
+    "excluded_origins_by_reason": {
+      "type": "object",
+      "additionalProperties": { "type": "integer", "minimum": 0 }
+    },
+    "per_model_completion": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["valid", "failed", "completion_rate", "failure_reasons"],
+        "properties": {
+          "valid": { "type": "integer", "minimum": 0 },
+          "failed": { "type": "integer", "minimum": 0 },
+          "completion_rate": { "type": ["number", "null"] },
+          "failure_reasons": {
+            "type": "object",
+            "additionalProperties": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "strata": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["planned_origins", "matched_origins", "contiguous", "status", "models"],
+        "properties": {
+          "planned_origins": { "type": "integer", "minimum": 0 },
+          "matched_origins": { "type": "integer", "minimum": 0 },
+          "contiguous": { "type": "boolean" },
+          "status": {
+            "enum": ["DESCRIPTIVE_ONLY", "INSUFFICIENT_SCORE_SAMPLE", "INCONCLUSIVE", "BLOCKED"]
+          },
+          "models": { "type": "object" }
+        }
+      }
+    },
+    "mcs": {
+      "type": ["array", "null"],
+      "items": { "type": "object" }
+    },
+    "reason": { "type": ["string", "null"] },
+    "notes": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "folds": {
+      "type": "array",
+      "items": { "type": "object" }
+    }
+  }
+}

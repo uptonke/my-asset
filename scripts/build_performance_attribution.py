@@ -1033,6 +1033,10 @@ def read_prior_econometrics(client,row,row_id,*,strict=False):
         return None
 
 def main():
+    from perf_control_base_v103 import guard_controller
+    guard_controller(os.environ)
+    from perf_publisher_coordination_v103 import require_publisher_claim
+    require_publisher_claim(os.environ)
     if not os.getenv("SUPABASE_SECRET_KEY") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
         os.environ["SUPABASE_SECRET_KEY"]=os.environ["SUPABASE_SERVICE_ROLE_KEY"]
     import update_stock_meta as q
@@ -1050,7 +1054,7 @@ def main():
         reason = refresh_reason(row)
         if reason is None:
             print("PERFORMANCE_ATTRIBUTION_SKIPPED current report is fresh")
-            return
+            return "FRESH_SKIP"
         print("PERFORMANCE_ATTRIBUTION_REFRESH", reason)
     from econometrics_runtime import CURRENT,timed,commit_reuse,abandon_current_reuse
     runtime=CURRENT.get()
@@ -1079,26 +1083,28 @@ def main():
             print("OPS_DIAGNOSTICS_ECON_BLOCKED_NO_PUBLICATION",flush=True)
             raise RuntimeError("OPS_DIAGNOSTICS_ECON_BLOCKED")
         print("OPS_DIAGNOSTICS_COMPLETE_NO_PUBLICATION",flush=True)
-        return
+        return "DIAGNOSTICS_ONLY"
     updated=set()
     verified_retained=set()
     # Archive is optional; installation of the private service-only RPC
     # explicitly activates it. Failure never blocks the existing report.
     econ=report.get("financial_econometrics",{})
+    # A correlated BASE may publish the report, not append optional research vintages.
+    allow_archive_write=not bool(os.environ.get("PERF_CONTROL_REQUEST",""))
     if not reuse and econ.get("status")=="RESEARCH_ONLY":
         from econometrics_vintage_archive import archive_status
         from econometrics_pit_audit import read_audit
         from econometrics_report import validate_report
         with publish_stage("ARCHIVE_VINTAGE"):
-            econ["vintage_archive"]=archive_status(econ,client)
+            econ["vintage_archive"]=archive_status(econ,client,allow_write=allow_archive_write)
             econ["phases"]["1.0.3"]=econ["vintage_archive"]["status"]
             econ["summary_markdown"]+="\n\n- Private vintage archive: "+econ["vintage_archive"]["status"]
         with publish_stage("PIT_EVIDENCE_AUDIT"):
             econ["pit_evidence_audit"]=read_audit(econ["panel"],client)
             econ["summary_markdown"]+="\n- Historical PIT evidence audit: "+econ["pit_evidence_audit"]["audit_status"]+" (certification remains blocked)"
-        from econometrics_prospective import capture_status
+        from econometrics_prospective_controller import capture_status
         with publish_stage("PROSPECTIVE_ARCHIVE"):
-            econ["prospective"]=capture_status(econ,client)
+            econ["prospective"]=capture_status(econ,client,allow_write=allow_archive_write)
             econ["phases"]["1.5.20"]=econ["prospective"]["status"]
             econ["summary_markdown"]+="\n- Prospective archive: "+econ["prospective"]["status"]
         from econometrics_prospective_economic import collect as collect_prospective_economic
@@ -1216,6 +1222,13 @@ def main():
     if reuse and "mc_optimizer_research" in updated:
         from mc_optimizer_governance import governance
         report["mc_optimizer_research"]["governance"]=governance(report["mc_optimizer_research"],report.get("mc_optimizer_prospective"))
+    if not reuse and econ.get("status")=="RESEARCH_ONLY":
+        # Only attach to the authenticated detail after core research validation.
+        try:
+            from offline_econ.workspace import project
+            econ["estimator_workspace"]=project(econ["panel"])
+        except Exception:
+            econ["estimator_workspace"]={"version":1,"status":"UNAVAILABLE","research_only":True,"execution_permission":False}
     # For reuse, the original base time remains separately visible and controls freshness.
     # Never return an old skipped module as if it was calculated on a rebuilt market panel.
     stamp=datetime.now(timezone.utc).isoformat()
@@ -1239,6 +1252,9 @@ def main():
             meta["base_commit_sha"]=(old.get("ops_metadata") or {}).get("base_commit_sha",old.get("commit_sha")) if reuse else commit_sha.lower()
             for key,entry in meta["modules"].items():
                 if entry["state"]=="UPDATED":entry["commit_sha"]=commit_sha.lower()
+        from perf_publisher_coordination_v103 import bind_report
+        report.pop('perf_publication_v103',None) # Never carry an older publication binding.
+        bind_report(os.environ,report)
         summary,detail,parts=prepare_chunked_report(report,report_id)
         for label,obj in (("FULL",report),("SUMMARY",summary),("DETAIL",detail)):
             encoded=json.dumps(obj,allow_nan=False,ensure_ascii=False,separators=(",",":")).encode("utf-8")
@@ -1252,10 +1268,14 @@ def main():
     if sealed:
         with publish_stage("SEAL_DETAIL"):
             seal_chunked_report(client,row_id,summary)
+    from perf_publication_iam_v113 import iam_enabled, finalize_v113
     with publish_stage("PUBLISH_RPC"):
-        if sealed:finalize_sealed_report(client,q.SUPABASE_TABLE,row_id,row,summary)
+        if iam_enabled(os.environ):finalize_v113(os.environ,row_id,row,summary)
+        elif sealed:finalize_sealed_report(client,q.SUPABASE_TABLE,row_id,row,summary)
         else:finalize_chunked_report(client,q.SUPABASE_TABLE,row_id,row,summary)
     verify_published_readback(client,q.SUPABASE_TABLE,row_id,report_id,summary,parts,detail)
+    from perf_publisher_coordination_v103 import record_verified_publication
+    record_verified_publication(os.environ,client,summary)
     # Independent research archive is optional; do not alter the published report.
     if not reuse and os.getenv("ECON_RESEARCH_GOVERNANCE_ENABLED","false").lower()=="true":
         if os.getenv("ECON_RESEARCH_GOVERNANCE_V1745_ENABLED","false").lower()=="true":
@@ -1290,13 +1310,28 @@ def main():
         else:
             abandon_current_reuse(runtime)
             if runtime.incremental:runtime.incremental_status="NO_RESEARCH_REPORT_PUBLISHED"
-    print("PERFORMANCE_ATTRIBUTION_OK",report["nav_as_of"],len(report["pnl"]),report["factor"]["status"])
+    if iam_enabled(os.environ):
+        print("PERFORMANCE_ATTRIBUTION_COMMITTED_UNVERIFIED",flush=True)
+    else:
+        print("PERFORMANCE_ATTRIBUTION_OK",report["nav_as_of"],len(report["pnl"]),report["factor"]["status"])
 
 
 if __name__=="__main__":
     try:
         from econometrics_runtime import session_from_env
-        run_with_cas_rebuild(main,session_from_env,os.getenv("OPS_MODE","LEGACY"))
+        from perf_control_base_v103 import guard_controller
+        from perf_publisher_coordination_v103 import publisher_claim, mark_clean_exit
+        guard_controller(os.environ)
+        def connect_for_claim():
+            if not os.getenv("SUPABASE_SECRET_KEY") and os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
+                os.environ["SUPABASE_SECRET_KEY"]=os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+            import update_stock_meta as q
+            return q.connect_supabase()
+        def checked_head():
+            return subprocess.check_output(["git","rev-parse","HEAD"],cwd=Path(__file__).resolve().parent.parent,text=True,timeout=5).strip()
+        with publisher_claim(os.environ,connect_for_claim,checked_head):
+            result=run_with_cas_rebuild(main,session_from_env,os.getenv("OPS_MODE","LEGACY"))
+            mark_clean_exit(os.environ,result)
     except Exception:
         print("PERFORMANCE_ATTRIBUTION_BLOCKED: source, validation or database error; check migrations and credentials")
         raise SystemExit(1)

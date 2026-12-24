@@ -44,6 +44,18 @@ jobs:
         run: node tests/test_price_demand_v113.mjs
       - name: PERF report control synthetic admission
         run: node tests/test_perf_report_control_v100.mjs
+      - name: PERF V102 recovery and browser lifecycle witnesses
+        run: |
+          node tests/test_perf_report_control_v102.mjs
+          node tests/test_perf_report_lifecycle_v102.mjs
+          node --test tests/test_perf_dispatch_contract_v103.mjs
+          node --test tests/test_perf_dispatch_transport_v103.mjs
+          node --test tests/test_perf_disabled_runtime_v105.mjs
+          python -m unittest discover -s tests -p test_perf_control_base_v103.py
+          python -m unittest discover -s tests -p test_perf_publisher_coordination_v103.py
+          python -m unittest discover -s tests -p test_perf_publisher_recovery_v103.py
+          python -m unittest discover -s tests -p test_perf_publication_iam_v113.py
+          python -m unittest discover -s tests -p test_perf_verifier_v115.py
 
       - name: DEV financial TDD mutation witnesses (offline)
         run: node tests/test_dev_financial_tdd.mjs
@@ -63,6 +75,9 @@ jobs:
         run: |
           python scripts/dev_architecture_v110.py --check
           python -m unittest discover -s tests -p test_dev_architecture_v110.py
+
+      - name: DEV Git workflow and bisect regressions (offline)
+        run: python -m unittest discover -s tests -p test_dev_git_workflow.py
 
       - name: AOS foundation full static inventory (offline)
         if: ${{ github.event_name == 'pull_request' && github.head_ref == 'aos/v010-provider-contract' }}
@@ -144,6 +159,48 @@ jobs:
 
       - name: AOS single research agent integration (offline)
         run: python -m unittest discover -s tests -p test_aos_single_research_agent.py
+
+      - name: AOS CIO and CRO research coordination (offline)
+        run: python -m unittest discover -s tests -p test_aos_dual_research_agent.py
+
+      - name: AOS matched single and dual research benchmark (offline)
+        run: python -m unittest discover -s tests -p test_aos_dual_benchmark.py
+
+      - name: AOS research auditor (all offline cases)
+        run: |
+          python -m unittest discover -s tests -p test_aos_research_auditor.py
+          python -m aos.research_auditor
+
+      - name: AOS multi-agent routing, audit and conflicts (offline)
+        run: |
+          python -m unittest discover -s tests -p test_aos_orchestrator.py
+          python -m aos.orchestrator screen --min-nav-twd 110 --max-tracking-error-pct 4
+
+      - name: AOS matched single, dual and audited research (all offline cases)
+        run: python -m unittest discover -s tests -p test_aos_multi_benchmark.py
+
+      - name: AOS independent weekly tracking error (full offline comparison)
+        run: python -m unittest discover -s tests -p test_aos_independent_te.py
+
+      - name: AOS independent financial audit (full 52-week sample)
+        run: |
+          python -m unittest discover -s tests -p test_aos_financial_audit.py
+          python -m unittest discover -s tests -p test_aos_orchestrated_financial.py
+          python -m unittest discover -s tests -p test_aos_multi_financial_benchmark.py
+          python -m aos.orchestrator financial
+          python -m aos.research_auditor --financial
+
+      - name: AOS public monitor and artifact replay (offline)
+        run: python -m unittest discover -s tests -p test_aos_public_monitor.py
+
+      - name: AOS research skill catalog and receipt contract (offline)
+        run: python -m unittest discover -s tests -p test_aos_research_skill_registry.py
+
+      - name: AOS Skill-first Phase C/D matched evaluation and isolation (offline)
+        run: python -m unittest discover -s tests -p test_aos_skill_first_eval.py
+
+      - name: AOS opt-in Skill-first runtime wrapper and sidecar (offline)
+        run: python -m unittest discover -s tests -p test_aos_skill_runtime.py
 
       - name: AOS offline preview and release gate regression (offline)
         run: |
@@ -255,6 +312,16 @@ jobs:
           AOS_DISPOSABLE_DB: "1"
           AOS_TEST_PORT: ${{ job.services.postgres.ports[5432] }}
         run: python tests/perf_report_control_postgres_v100.py --port "$AOS_TEST_PORT"
+      - name: PERF V102 disposable migration and attempt recovery
+        env:
+          AOS_DISPOSABLE_DB: "1"
+          AOS_TEST_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: python tests/perf_report_control_postgres_v102.py --port "$AOS_TEST_PORT"
+      - name: PERF V103 disposable publisher coordination
+        env:
+          AOS_DISPOSABLE_DB: "1"
+          AOS_TEST_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: python tests/perf_publisher_postgres_v103.py --port "$AOS_TEST_PORT"
 
   publish:
     needs: validate

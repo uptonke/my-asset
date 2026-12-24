@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-Hant-TW">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -7,7 +7,7 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
     />
-    <title>AOS Headquarters · Simulated research office</title>
+    <title>AOS 研究總部 · 模擬辦公室 v0.2.4</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="assets/hq/hq.css" />
     <script type="module" src="assets/hq/main.mjs"></script>
@@ -21,108 +21,108 @@
           <path d="M20 21 36 12.5v17L20 38Z" fill="#2047c9" />
           <path d="M10 6 27 15v7" stroke="white" stroke-width="2.2" />
         </svg>
-        <h1>AOS Headquarters</h1>
-        <span class="version">v0.1.0</span>
+        <h1>AOS 研究總部</h1>
+        <span class="version">v0.2.4</span>
       </div>
-      <nav aria-label="Office views">
-        <button id="office" data-icon="cube" aria-pressed="true">Office</button>
-        <button id="agents" data-icon="people">Agents <span id="count"></span></button>
-        <button id="activity" data-icon="activity">Activity</button>
+      <nav aria-label="總部導覽">
+        <button disabled id="office" data-icon="cube" aria-pressed="true">辦公室</button>
+        <button disabled id="agents" data-icon="people">成員 <span id="count"></span></button>
+        <button disabled id="pending" data-icon="checklist">待核准 <span id="pendingCount"></span><span id="blockedCount" hidden></span></button>
+        <button disabled id="activity" data-icon="activity">動態</button>
       </nav>
       <div class="options">
-        <span
-          class="badge"
-          title="All people, tasks and events are simulated. No AI or financial services are connected."
-          >Simulated</span
+        <span class="badge" title="所有成員、任務與決定均為模擬，未連接 AI 或金融服務。">模擬中</span>
+        <a class="terminal" data-icon="chart" href="./index.html" title="返回獨立的投資終端機，需登入"
+          >投資終端機<small>需登入</small></a
         >
-        <button id="settings" data-icon="gear" aria-label="Settings" title="Settings and diagnostics"></button>
-        <button id="full" data-icon="expand" aria-label="Fullscreen" title="Fullscreen"></button>
+        <button id="settings" data-icon="gear" aria-label="設定" title="設定與效能診斷"></button>
+        <button id="full" data-icon="expand" aria-label="全螢幕" title="全螢幕"></button>
       </div>
     </header>
     <main id="stage">
       <canvas
         id="office3d"
         tabindex="0"
-        aria-label="3D office. Arrow keys to pan, Q and E to rotate, plus and minus to zoom, R to reset. Use Agents or Floor 01 for keyboard selection."
+        aria-label="3D 辦公室。方向鍵平移，Q 和 E 旋轉，加減鍵縮放，R 重設視角，空白鍵暫停或繼續。可用鍵盤從成員或樓層選取對象。"
       ></canvas>
       <div id="labels"></div>
       <div id="tooltip" hidden></div>
-      <div id="notice" role="status">Preparing the office…</div>
-      <section id="directory" hidden aria-label="Office status"></section>
-      <button class="float" id="floor" data-icon="layers" aria-expanded="false">
-        Floor 01 <span data-icon="down"></span>
-      </button>
+      <div id="notice" role="status">正在準備辦公室…</div>
+      <section id="directory" hidden aria-label="辦公室概況"></section>
+      <div class="floor-tools">
+        <button class="float" id="floor" data-icon="layers" aria-controls="rooms" aria-expanded="false">
+          <span class="floor-title"><span id="floorName"></span><span class="floor-alerts"></span></span><span data-icon="down"></span>
+        </button>
+        <button class="float" id="viewMode" hidden>切換至 3D</button>
+      </div>
       <div id="rooms" class="float" hidden></div>
-      <button class="float" id="tags" data-icon="tag" aria-pressed="true">Labels</button>
+      <button class="float" id="tags" data-icon="tag" aria-pressed="true">部門標籤</button>
       <div class="float cluster" id="simulation">
         <div id="clock">
           <span data-icon="sun"></span>
-          <div><small id="day">Day 01</small><strong id="time">09:15</strong></div>
+          <div><small id="day">第 1 天</small><strong id="time">09:15</strong></div>
         </div>
         <i></i>
-        <button
-          id="pause"
-          class="primary"
-          aria-label="Pause simulation"
-          data-icon="pause"
-          title="Pause simulation"
-        ></button>
-        <div id="speed" role="group" aria-label="Simulation speed">
+        <button id="pause" class="primary" aria-label="暫停模擬" data-icon="pause" title="暫停模擬"></button>
+        <div id="speed" role="group" aria-label="模擬速度">
           <button aria-pressed="true" value="1">1×</button>
           <button aria-pressed="false" value="2">2×</button>
           <button aria-pressed="false" value="4">4×</button>
         </div>
       </div>
       <div id="tips">
-        <span data-icon="move">Drag to pan</span><span data-icon="mouse">Scroll to zoom</span
-        ><span data-icon="pointer">Click to inspect</span>
+        <span data-icon="move">拖曳平移</span><span data-icon="mouse">滾輪縮放</span
+        ><span data-icon="pointer">點選查看詳情</span>
       </div>
       <div class="float cluster" id="camera">
-        <button data-icon="left" aria-label="Rotate left" title="Rotate left (Q)" id="left"></button>
-        <button data-icon="right" aria-label="Rotate right" title="Rotate right (E)" id="right"></button>
+        <button data-icon="left" aria-label="向左旋轉" title="向左旋轉 (Q)" id="left"></button>
+        <button data-icon="right" aria-label="向右旋轉" title="向右旋轉 (E)" id="right"></button>
         <i></i>
-        <button data-icon="minus" aria-label="Zoom out" title="Zoom out (−)" id="minus"></button>
+        <button data-icon="minus" aria-label="縮小" title="縮小 (−)" id="minus"></button>
         <output id="zoom">100%</output>
-        <button data-icon="plus" aria-label="Zoom in" title="Zoom in (+)" id="plus"></button>
+        <button data-icon="plus" aria-label="放大" title="放大 (+)" id="plus"></button>
         <i></i>
-        <button data-icon="reset" aria-label="Reset camera" title="Reset camera (R)" id="reset"></button>
+        <button data-icon="reset" aria-label="重設視角" title="重設視角 (R)" id="reset"></button>
       </div>
-      <aside id="panel" class="float" aria-label="Office inspector" hidden>
+      <aside id="panel" class="float" aria-label="辦公室詳情" hidden>
         <div class="panel-head">
-          <button id="back" aria-label="Back" data-icon="back"></button>
+          <button id="back" aria-label="返回" data-icon="back"></button>
           <h2 id="heading" tabindex="-1"></h2>
-          <button id="close" aria-label="Close panel" data-icon="close"></button>
+          <button id="close" aria-label="關閉面板" data-icon="close"></button>
         </div>
         <div id="detail"></div>
         <div id="preferences" hidden>
-          <h3>Graphics</h3>
+          <button id="retry" hidden data-icon="cube">開啟 3D 檢視</button>
+          <p id="modeHint">切換至 3D 後可調整畫質、解析度與部門標籤。</p>
           <label
-            >Quality<select id="quality">
-              <option>High</option>
-              <option>Medium</option>
-              <option>Low</option>
+            >畫質<select id="quality">
+              <option value="Auto">自動調整</option>
+              <option value="High">高</option>
+              <option value="Medium">中</option>
+              <option value="Low">低</option>
             </select></label
           >
           <label
-            >Resolution scale<select id="resolution">
+            >解析度比例<select id="resolution">
               <option value="1">100%</option>
               <option value=".85">85%</option>
               <option value=".7">70%</option>
               <option value=".5">50%</option>
             </select></label
           >
-          <label>Reduce motion<input type="checkbox" id="reduced" /></label>
-          <label>Show room labels<input type="checkbox" id="showLabels" checked /></label>
-          <h3>Performance</h3>
-          <dl id="stats"></dl>
-          <p id="instructions">
-            Use Q / E to rotate, arrow keys to pan, + / − to zoom and R to reset with the office focused.
-          </p>
-          <button id="retry" hidden data-icon="cube">Try 3D view</button>
-          <p>All people, tasks and events are fictional. No providers or accounts are connected.</p>
+          <label>減少動態效果<input type="checkbox" id="reduced" /></label>
+          <label>顯示部門標籤<input type="checkbox" id="showLabels" checked /></label>
+          <details id="diagnostics">
+            <summary>效能診斷</summary>
+            <button id="jumpTime">模擬時間跳轉（日間／夜間）</button>
+            <dl id="stats"></dl>
+          </details>
+          <p id="instructions">雙指或＋／− 縮放，Q／E 旋轉，R 重設。選取畫布後可用方向鍵平移、空白鍵暫停或繼續。</p>
+          <p>僅供練習審核與指派任務，與投資終端機分開運作，未連接真實帳戶。</p>
+          <p id="retention">偏好與模擬進度僅保留在本分頁。</p>
         </div>
       </aside>
     </main>
-    <noscript>Enable JavaScript to explore the simulated office.</noscript>
+    <noscript>請啟用 JavaScript 以瀏覽模擬辦公室。</noscript>
   </body>
 </html>

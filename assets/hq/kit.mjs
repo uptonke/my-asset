@@ -37,10 +37,15 @@ export function kit(scene) {
     pole: new T.CylinderGeometry(0.5, 0.5, 1, 7),
     plane: new T.PlaneGeometry(),
   };
+  const distant = {
+    ball: new T.SphereGeometry(0.5, 7, 5),
+    oval: new T.SphereGeometry(0.5, 10, 7),
+  };
   const materials = new Map();
   const textures = new Set();
   const batch = new Map();
   const moving = [];
+  const floorMeshes = [];
   const fixed = group(),
     live = group();
   const color = new T.Color();
@@ -88,14 +93,28 @@ export function kit(scene) {
   }
 
   function part(type, parent, tint, x, y, z, w, h, d, surface = 'solid') {
+    let root = parent;
+    // Separate the static and animated batches so switching floors needs no rebuild.
+    let floorId, owner;
+    while (root.parent) {
+      if (root.parent === live || root.parent === fixed) {
+        owner = root;
+        floorId = root.userData.floorId;
+      }
+      root = root.parent;
+    }
+    if (floorId == null) {
+      throw new Error(
+        `Missing floorId for ${type} under ${parent.name || parent.type + '#' + parent.id} at (${x}, ${y}, ${z})`
+      );
+    }
     const node = group(parent, x, y, z);
     node.scale.set(w, h, d);
-    let root = parent;
-    while (root.parent) root = root.parent;
     const mat = material(surface);
-    const key = [root.id, mat.id, type].join('-');
-    if (!batch.has(key)) batch.set(key, { nodes: [], colors: [], root, mat, type });
+    const key = [root.id, mat.id, type, floorId].join('-');
+    if (!batch.has(key)) batch.set(key, { nodes: [], colors: [], root, mat, type, floorId });
     const list = batch.get(key);
+    if (root === live) node.userData.owner = owner;
     list.nodes.push(node);
     list.colors.push(tint);
     return node;
@@ -134,21 +153,55 @@ export function kit(scene) {
       }
       for (let i = 0; i < nodes.length; i++) mesh.setColorAt(i, color.setHex(colors[i]));
       upload(item);
+      floorMeshes.push({ mesh, floorId: item.floorId });
       scene.add(mesh);
     }
     // Static transforms can be reclaimed after baking.
     fixed.clear();
     batch.clear();
   }
+  function actorDetail(small) {
+    for (const { mesh, type } of moving) {
+      mesh.geometry = (small && distant[type]) || shapes[type];
+    }
+  }
+  let activeFloor;
+  function showFloor(id) {
+    activeFloor = id;
+    for (const item of floorMeshes) item.mesh.visible = item.floorId === id;
+  }
   function update() {
     live.updateMatrixWorld(true);
-    moving.forEach(upload);
+    // A travelling actor keeps its original buffers. Compact each live batch
+    // by current floor so riders and off-floor actors submit no triangles.
+    for (const { mesh, nodes, colors } of moving) {
+      let count = 0,
+        changed = false;
+      mesh.userData.sources ??= [];
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        const owner = n.userData.owner;
+        if (owner.userData.floorId !== activeFloor || !owner.visible) continue;
+        mesh.setMatrixAt(count, n.matrixWorld);
+        if (mesh.userData.sources[count] !== i) {
+          mesh.userData.sources[count] = i;
+          mesh.setColorAt(count, color.setHex(colors[i]));
+          changed = true;
+        }
+        count++;
+      }
+      mesh.count = count;
+      mesh.visible = count > 0;
+      if (count) mesh.instanceMatrix.needsUpdate = true;
+      if (changed) mesh.instanceColor.needsUpdate = true;
+    }
   }
   function dispose() {
     scene.traverse((m) => {
       if (m.isInstancedMesh) m.dispose();
     });
     Object.values(shapes).forEach((g) => g.dispose());
+    Object.values(distant).forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((t) => t.dispose());
   }
@@ -160,6 +213,8 @@ export function kit(scene) {
     shadow,
     part,
     bake,
+    actorDetail,
+    showFloor,
     update,
     dispose,
     ...Object.fromEntries(

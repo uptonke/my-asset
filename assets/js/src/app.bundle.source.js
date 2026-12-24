@@ -1642,6 +1642,9 @@ ${JSON.stringify(croCompact(candidates))}
         const loginError = ref('');
         const isAuthenticating = ref(false);
         const cloudHydrated = ref(false);
+        // Presentation only: a loaded row is not proof of a present ledger.
+        const overviewLedgerAvailable = ref(false);
+        const overviewValuationState = computed(() => !isAppReady.value ? 'loading' : !isLoggedIn.value || !cloudHydrated.value ? 'unavailable' : !overviewLedgerAvailable.value ? 'missing' : 'ready');
         const performanceAttribution = ref(null);
         const mcOptReportReadStatus=ref('尚未重新讀取私人報告');
         let mcOptReportReadEpoch=0,mcOptReportFlight=null;
@@ -1650,15 +1653,15 @@ ${JSON.stringify(croCompact(candidates))}
             mcOptReportFlight=null;
             mcOptReportReadStatus.value='私人報告已失效或需重新讀取';
         }
-        async function refreshMcOptReport(){
+        async function refreshMcOptReport(expected=null){
             if(!isLoggedIn.value||!cloudHydrated.value||isDbSyncing.value)return;
-            if(mcOptReportFlight)return mcOptReportFlight;
-            const flight=readMcOptReportOnce();
+            if(mcOptReportFlight)return expected?undefined:mcOptReportFlight;
+            const flight=readMcOptReportOnce(expected);
             mcOptReportFlight=flight;
             try{return await flight;}
             finally{if(mcOptReportFlight===flight)mcOptReportFlight=null;}
         }
-        async function readMcOptReportOnce(){
+        async function readMcOptReportOnce(expected=null){
             const epoch=++mcOptReportReadEpoch;
             mcOptReportReadStatus.value='讀取私人報告中…';
             const valid=()=>epoch===mcOptReportReadEpoch&&isLoggedIn.value&&cloudHydrated.value&&!isDbSyncing.value;
@@ -1670,8 +1673,13 @@ ${JSON.stringify(croCompact(candidates))}
                 if(!valid())return;
                 if(result.error||after.error||after.data?.session?.user?.id!==uid)throw Error('READ');
                 const p=result.data?.performance_attribution;
+                if(expected&&(cloudWriteBaseline?.uid!==uid||perfDirty()||!perfReadbackMatches(p,expected))){
+                    mcOptReportReadStatus.value='目前報告與已核證的發布身分不符；未確認精確讀回。';
+                    return {read:false,present:false,exact:false};
+                }
                 performanceAttribution.value=p?.version==='v1.0'?p:null;
                 mcOptReportReadStatus.value=performanceAttribution.value?'已讀取私人報告':'目前無有效私人報告';
+                return {read:true,present:!!performanceAttribution.value,exact:!!expected};
             }catch(e){
                 if(valid()){
                     performanceAttribution.value=null;
@@ -1683,54 +1691,123 @@ ${JSON.stringify(croCompact(candidates))}
             }
         }
         watch(isLoggedIn,logged=>{if(!logged){invalidateMcOptReportRead();performanceAttribution.value=null;}},{flush:'sync'});
-        // Fixed owner-only control; status polling never dispatches.
-        const perfControlBusy=ref(false),perfControlActive=ref(false),perfControlStatus=ref('尚未查詢生成進度');
-        let perfEpoch=0,perfTimer=null,perfDeadline=0,perfCompletedRun=null;
-        function stopPerfControl(){if(perfTimer!==null)clearTimeout(perfTimer);perfTimer=null;}
-        async function perfReportRead(){
-            if(perfControlBusy.value)return;
-            const epoch=perfEpoch;perfControlBusy.value=true;
-            try{await refreshMcOptReport();if(epoch===perfEpoch)perfControlStatus.value=mcOptReportReadStatus.value;}
-            finally{if(epoch===perfEpoch)perfControlBusy.value=false;}
+        // V102: operational admission remains disabled pending architecture review.
+        const perfDispatchAuthorized=false;
+        const perfControlBusy=ref(false),perfControlActive=ref(false),perfControlStatus=ref('正式派送未授權；尚未查詢進度');
+        let perfEpoch=0,perfTimer=null,perfDeadline=0,perfCompletedRun=null,perfPendingRead=null,perfUid=null,perfAuthSub=null,perfRevoked=false;
+        function perfPublicationProof(data){
+            const p=data?.publication_proof;
+            const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x);
+            const hex=(x,n)=>typeof x==='string'&&x.length===n&&/^[0-9a-f]+$/.test(x);
+            if(!p||Object.keys(p).length!==7||!uuid(p.request_id)||!uuid(p.report_id)||
+                p.request_id!==data.request_id||p.run_id!==data.run_id||p.attempt!==data.attempt||
+                !Number.isSafeInteger(p.run_id)||p.run_id<=0||!Number.isSafeInteger(p.attempt)||p.attempt<=0||
+                !hex(p.head_sha,40)||!hex(p.source_fingerprint,64)||!hex(p.detail_sha256,64))return null;
+            return Object.freeze({...p});
         }
-        async function perfReportRequest(action){
-            if(perfControlBusy.value||!isLoggedIn.value||!cloudHydrated.value||isDbSyncing.value)return;
-            if(action==='start'&&(perfControlActive.value||cloudWriteQueued||cloudWriteInFlight)){
-                perfControlStatus.value='已有請求或資料尚在同步，請先查詢進度。';return;
+        function perfReadbackMatches(parent,proof){
+            const b=parent?.perf_publication_v103,m=parent?.financial_econometrics;
+            return parent?.version==='v1.0'&&!!b&&!!m&&b.request_id===proof.request_id&&b.run_id===proof.run_id&&
+                b.attempt===proof.attempt&&b.head_sha===proof.head_sha&&parent.commit_sha===proof.head_sha&&
+                parent.report_id===proof.report_id&&m.report_id===proof.report_id&&m.detail_sha256===proof.detail_sha256&&
+                parent.production_diagnostics?.source_fingerprint===proof.source_fingerprint&&m.storage==='SPLIT_V1'&&
+                m.detail_format==='CHUNKED_JSON_V1'&&m.research_only===true&&m.execution_permission===false;
+        }
+        function stopPerfControl(){if(perfTimer!==null)clearTimeout(perfTimer);perfTimer=null;}
+        function resetPerfControl(revoke=false){
+            perfEpoch++;stopPerfControl();perfControlBusy.value=false;perfControlActive.value=false;perfDeadline=0;
+            perfCompletedRun=null;perfPendingRead=null;perfUid=null;perfRevoked=revoke;
+            perfControlStatus.value='正式派送未授權；尚未查詢進度';
+        }
+        function perfDirty(){
+            return !cloudWriteBaseline||isDbSyncing.value||cloudWriteQueued||cloudWriteInFlight||
+                Object.keys(cloudWritePlan(cloudWriteSnapshot(),cloudWriteBaseline)).length>0;
+        }
+        function perfSchedule(){
+            stopPerfControl();
+            if(perfRevoked||!isLoggedIn.value||!cloudHydrated.value||(!perfControlActive.value&&!perfPendingRead))return;
+            if(Date.now()>=perfDeadline){perfControlStatus.value+='；自動查詢已停止，請手動查詢進度。';return;}
+            perfTimer=setTimeout(()=>{perfTimer=null;void perfReportRequest('status',true);},30000);
+        }
+        async function perfReportRead(){
+            if(perfControlBusy.value||perfRevoked||!isLoggedIn.value||!cloudHydrated.value||isDbSyncing.value)return;
+            const epoch=perfEpoch;perfControlBusy.value=true;
+            try{
+                const result=await refreshMcOptReport();
+                if(epoch!==perfEpoch)return;
+                perfControlStatus.value=result?.read?mcOptReportReadStatus.value:'目前報告未完成讀取，請稍後重查。';
+            }finally{if(epoch===perfEpoch){perfControlBusy.value=false;perfSchedule();}}
+        }
+        async function perfReportRequest(action,automatic=false){
+            if(!['start','status'].includes(action)||perfRevoked||!isLoggedIn.value||!cloudHydrated.value)return;
+            if(action==='start'&&!perfDispatchAuthorized){perfControlStatus.value='正式派送未授權，請勿重送。';return;}
+            if(automatic&&Date.now()>=perfDeadline){perfControlStatus.value+='；自動查詢已停止，請手動查詢進度。';return;}
+            if(perfControlBusy.value){if(automatic)perfSchedule();return;}
+            if(action==='start'&&(perfControlActive.value||perfPendingRead||perfDirty())){
+                perfControlStatus.value='已有請求、待讀取或未核證的本機變更；請先核對。';return;
             }
             const epoch=perfEpoch;
-            const valid=()=>epoch===perfEpoch&&isLoggedIn.value&&cloudHydrated.value;
+            const valid=()=>epoch===perfEpoch&&!perfRevoked&&isLoggedIn.value&&cloudHydrated.value;
             stopPerfControl();perfControlBusy.value=true;
-            if(!perfDeadline||action==='start')perfDeadline=Date.now()+50*60*1000;
+            if(!automatic||!perfDeadline)perfDeadline=Date.now()+50*60*1000;
             try{
-                const first=await supabase.auth.getSession(),session=first.data?.session;
-                if(first.error||!session?.access_token||session.user?.id!==cloudWriteBaseline?.uid||!valid())throw Error('AUTH');
+                const first=await supabase.auth.getSession(),session=first.data?.session,uid=session?.user?.id;
+                if(first.error||!session?.access_token||!uid||uid!==cloudWriteBaseline?.uid||!valid())throw Error('AUTH');
+                if(perfUid&&perfUid!==uid){resetPerfControl(true);return;}
+                perfUid=uid;
+                if(action==='start'&&perfDirty()){perfControlStatus.value='資料尚未核證同步；未送出請求。';return;}
                 const {data,error}=await supabase.functions.invoke('perf-report-control-v100',{body:{action},headers:{Authorization:'Bearer '+session.access_token}});
                 const after=await supabase.auth.getSession();
-                if(!valid()||after.error||after.data?.session?.user?.id!==session.user.id)return;
+                if(!valid())return;
+                if(after.error||after.data?.session?.user?.id!==uid||cloudWriteBaseline?.uid!==uid){resetPerfControl(true);return;}
                 if(error||!data||typeof data.state!=='string')throw Error('CONTROL');
-                const labels={IDLE:'尚無網站生成請求',RESERVED:'已保留請求；尚未取得確切執行編號，勿重送',TRACKED:'已接受請求，等待執行',QUEUED:'排隊中',RUNNING:'報告運算／發布／讀回驗證中',COMPLETED:'Workflow 已完成',EXTERNAL_ACTIVE:'已有報告 Workflow 執行中，請查看 GitHub',COOLDOWN:'報告剛完成，暫不接受重複請求'};
+                const labels={IDLE:'尚無網站生成請求',RESERVED:'派送尚未確認；需核對原請求，勿重送',TRACKED:'已接受請求',QUEUED:'排隊中',RUNNING:'報告工作流執行中',COMPLETED:'Workflow 已完成',REJECTED:'GitHub 已拒絕本次請求',EXTERNAL_ACTIVE:'已有其他工作流執行中，本次未受理',COOLDOWN:'冷卻期內，本次未受理'};
                 perfControlStatus.value=labels[data.state]||'狀態未確認，請查看 GitHub';
                 perfControlActive.value=['RESERVED','TRACKED','QUEUED','RUNNING','EXTERNAL_ACTIVE'].includes(data.state);
-                if(data.state==='COMPLETED'){
-                    if(data.outcome==='success'&&Number.isSafeInteger(data.run_id)&&data.run_id!==perfCompletedRun){
-                        await refreshMcOptReport();
-                        if(!valid())return;
-                        perfCompletedRun=data.run_id;
-                        perfControlStatus.value='Workflow 成功；'+mcOptReportReadStatus.value+'（目前有效報告，不保證仍為該次生成）';
-                    }else perfControlStatus.value='Workflow 已結束：'+(data.outcome==='success'?'成功，請讀取目前報告':'未成功，請查看 GitHub；未宣稱發布成功');
+                if(data.state==='COMPLETED'&&data.outcome==='success'&&Number.isSafeInteger(data.run_id)&&Number.isSafeInteger(data.attempt)){
+                    const proof=perfPublicationProof(data);
+                    const key=proof?JSON.stringify(proof):null;
+                    perfPendingRead=key||'UNCONFIRMED';
+                    perfControlStatus.value='Workflow 成功；目前報告待讀取（尚未核證發布身分）。';
+                    if(!proof){
+                        perfControlStatus.value='Workflow 成功；缺少有效發布憑證，未確認精確讀回。';
+                    }else if(!perfDirty()){
+                        if(perfCompletedRun!==key||!perfReadbackMatches(performanceAttribution.value,proof)){
+                            const result=await refreshMcOptReport(proof);
+                            if(!valid()||cloudWriteBaseline?.uid!==uid)return;
+                            if(result?.read&&result.exact===true&&result.present&&!perfDirty()&&perfReadbackMatches(performanceAttribution.value,proof)){
+                                perfCompletedRun=key;perfPendingRead=null;
+                                perfControlStatus.value='Workflow 成功；已核對本次發布報告摘要身分。';
+                            }else{
+                                perfControlStatus.value='Workflow 成功；報告摘要身分尚未確認，請重新查詢。';
+                            }
+                        }else{
+                            perfPendingRead=null;perfControlStatus.value='Workflow 成功；目前顯示的報告摘要身分與本次發布一致。';
+                        }
+                    }
+                }else{
+                    perfPendingRead=null;
+                    if(data.state==='COMPLETED')perfControlStatus.value='Workflow 未成功；未宣稱報告發布成功。';
                 }
             }catch{
-                if(valid()){perfControlStatus.value='控制服務未啟用或結果未確認；請查詢進度／GitHub，勿重送。';if(action==='start')perfControlActive.value=true;}
+                if(valid()){perfControlStatus.value='控制服務停用或結果未確認；請核對原請求，勿重送。';if(action==='start')perfControlActive.value=true;}
             }finally{
-                if(epoch===perfEpoch){
-                    perfControlBusy.value=false;
-                    if(valid()&&perfControlActive.value&&Date.now()<perfDeadline)perfTimer=setTimeout(()=>{void perfReportRequest('status');},30000);
-                }
+                if(epoch===perfEpoch){perfControlBusy.value=false;if(valid())perfSchedule();}
             }
         }
-        watch(isLoggedIn,logged=>{if(!logged){perfEpoch++;stopPerfControl();perfControlBusy.value=false;perfControlActive.value=false;perfControlStatus.value='尚未查詢生成進度';perfDeadline=0;perfCompletedRun=null;}},{flush:'sync'});
-        if(typeof onUnmounted==='function')onUnmounted(()=>{perfEpoch++;stopPerfControl();});
+        watch(isLoggedIn,logged=>{if(!logged)resetPerfControl(true);},{flush:'sync'});
+        watch(cloudHydrated,ready=>{if(!ready){resetPerfControl(true);invalidateMcOptReportRead();}else{resetPerfControl(false);}},{flush:'sync'});
+        if(typeof onMounted==='function')onMounted(()=>{
+            if(typeof supabase.auth.onAuthStateChange==='function'){
+                const sub=supabase.auth.onAuthStateChange((event,session)=>{
+                    if(event==='SIGNED_OUT'||(perfUid&&session?.user?.id!==perfUid)||(cloudWriteBaseline?.uid&&session?.user?.id!==cloudWriteBaseline.uid)){
+                        resetPerfControl(true);invalidateMcOptReportRead();performanceAttribution.value=null;
+                    }
+                });
+                perfAuthSub=sub.data?.subscription||null;
+            }
+        });
+        if(typeof onUnmounted==='function')onUnmounted(()=>{resetPerfControl(true);perfAuthSub?.unsubscribe();});
         const mcOptBrowserAudit=ref(null),mcOptBrowserBusy=ref(false);
         let mcOptBrowserEpoch=0;
         watch([performanceAttribution,autonomousHealth,isLoggedIn],()=>{
@@ -1789,6 +1866,47 @@ ${JSON.stringify(croCompact(candidates))}
             if (parent.storage !== 'SPLIT_V1') return parent;
             return econDetail.value?.reportId === parent.report_id ? econDetail.value.data : null;
         });
+        // Private estimator workspace. Select only precomputed, same-vintage results.
+        const labTab = ref(0), labIntercept = ref(0), labAsset = ref(0), labSquared = ref(0), labShock = ref(0);
+        const labNames = ['全球股票','台灣股票'];
+        const labNum = (x, digits=4) => Number.isFinite(x) ? x.toFixed(digits) : '—';
+        const labPct = x => Number.isFinite(x) ? labNum(100*x,3)+'%' : '—';
+        const labP = x => Number.isFinite(x) && x<0.0001 ? '<0.0001' : labNum(x);
+        const labData = computed(() => {
+            const report = econDisplayReport.value, w = report?.estimator_workspace;
+            return report?.status==='RESEARCH_ONLY' && report.research_only===true && report.execution_permission===false &&
+                w?.version===1 && w.research_only===true && w.execution_permission===false &&
+                w.status==='OK' && w.end===report.panel?.timestamps?.at(-1) ? w : null;
+        });
+        const labView = computed(() => {
+            const w=labData.value;
+            if (!w) return null;
+            const s=w.series?.[labAsset.value], dep=s?.dependence?.[labSquared.value];
+            const m=w.two_pass?.[labIntercept.value], ir=w.irf, shock=labShock.value, response=1-shock;
+            const rows=[];
+            let title='', unit='';
+            if (labTab.value===0 && w.gmm?.status==='OK') {
+                title='GMM 定價誤差'; unit='週報酬';
+                ['台灣股票','黃金','加密資產'].forEach((label,i)=>rows.push({label,value:w.gmm.pricing_error[i]}));
+            } else if (labTab.value===1 && dep?.status==='OK') {
+                title='自相關 ACF'; unit='係數';
+                dep.acf.forEach((a,i)=>rows.push({label:a.lag+' 週',value:a.coefficient,
+                    note:'PACF '+labNum(dep.pacf[i].coefficient)+' · Ljung–Box 校正 p '+labP(dep.ljung_box[i].p_value_holm)}));
+            } else if (labTab.value===2 && ir?.status==='OK') {
+                title=labNames[shock]+'衝擊 → '+labNames[response]+'反應'; unit='週報酬';
+                const ci=ir.intervals?.orthogonal;
+                ir.orthogonal.forEach((a,i)=>rows.push({label:'第 '+i+' 週',value:a[response][shock],
+                    note:ci ? '95% 區間 '+labPct(ci.low[i][response][shock])+' 至 '+labPct(ci.high[i][response][shock]) : '有效抽樣不足 95%，不列區間'}));
+            }
+            const scale=labTab.value===1 ? 1 : Math.max(0,...rows.map(r=>Number.isFinite(r.value)?Math.abs(r.value):0));
+            for (const row of rows) {
+                const width=scale && Number.isFinite(row.value) ? 50*Math.abs(row.value)/scale : 0;
+                row.style={left:(row.value<0?50-width:50)+'%',width:width+'%'};
+                row.display=labTab.value===1?labNum(row.value):labPct(row.value);
+            }
+            return {m,tests:s?.tests,rows,title,unit,decision:({STATIONARY:'支持平穩',NONSTATIONARY:'支持非平穩',CONFLICT:'檢定結論衝突',INCONCLUSIVE:'證據不足'})[s?.tests?.decision]};
+        });
+        // End private estimator workspace
         watch([performanceAttribution,isLoggedIn], ([next,logged],[previous,wasLogged]) => {
             if(logged&&wasLogged&&sameEconManifest(next?.financial_econometrics,previous?.financial_econometrics))return;
             ++econRequestEpoch;
@@ -2250,6 +2368,7 @@ ${JSON.stringify(croCompact(candidates))}
         };
 
         const handleLogout = async () => {
+            resetPerfControl(true);
             stopPriceAuto();
             if(croRun)croRun.abort();
             invalidateMcOptReportRead();
@@ -2326,6 +2445,7 @@ ${JSON.stringify(croCompact(candidates))}
             invalidateMcOptReportRead();
             performanceAttribution.value = null;
             cloudHydrated.value = false;
+            overviewLedgerAvailable.value = false;
             cloudBaselineHadPortfolioData.value = false;
             isDbSyncing.value = true;
 
@@ -2344,6 +2464,7 @@ ${JSON.stringify(croCompact(candidates))}
                 if (!data) throw new Error('portfolio_db id=1 not found.');
 
                 {
+                    overviewLedgerAvailable.value = Array.isArray(data.ledger_data);
                     transactions.value = data.ledger_data || [];
                     realHistoryData.value = data.history_data || [];
                     stockMeta.value = data.stock_meta || {};
@@ -7817,7 +7938,9 @@ function resizeAllCharts() {
 }
 
         function initCharts() {
-            Chart.defaults.color = '#b5b5b5'; Chart.defaults.borderColor = '#383838'; Chart.defaults.font.size = 11;
+            // UI 1.3.0: presentation defaults only; explicit per-chart semantic styles win.
+            Chart.defaults.color = '#b9c8da'; Chart.defaults.borderColor = '#334155'; Chart.defaults.font.size = 12;
+            Chart.defaults.font.family = 'system-ui, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
             const allocCtx = document.getElementById('allocationChart'); if(allocCtx && !chartAlloc) chartAlloc = new Chart(allocCtx, { type: 'doughnut', data: { labels: [], datasets: [{data:[]}] }, options: { responsive: true, maintainAspectRatio: false } });
             const histCtx = document.getElementById('historyChart'); if(histCtx && !chartHist) chartHist = new Chart(histCtx, { type: 'line', data: { labels: [], datasets: [{data:[]},{data:[]}] }, options: { responsive: true, maintainAspectRatio: false } });
             const detrendCtx = document.getElementById('twrDetrendChart');
@@ -9792,6 +9915,13 @@ chartFire.update();
             { value: 'overweight', label: '過重' },
             { value: 'drift', label: 'Drift' }
         ];
+        const holdingsSortOptions = Object.freeze([
+            { value: 'value_desc', label: '市值高到低' },
+            { value: 'weight_desc', label: '證券權重高到低' },
+            { value: 'pl_desc', label: '未實現損益高到低' },
+            { value: 'return_desc', label: '累積報酬高到低' },
+            { value: 'drift_desc', label: '偏移幅度大到小' }
+        ]);
 
         const goToTab = (tab) => {
             if (!tab) return;
@@ -9805,6 +9935,264 @@ chartFire.update();
             });
             try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (err) {}
         };
+
+        // BEGIN UI 4.8.2 shell
+        // Session-only presentation state. The existing app, navigation, auth and
+        // financial handlers remain authoritative; this allowlist cannot execute operations.
+        const rosRoutes = Object.freeze([
+            ['PORT','summary','總覽 Overview','投資組合'],
+            ['HOLD','holdings','持倉 Holdings','投資組合'],
+            ['MON','monitor','即時監控 Live monitor','投資組合'],
+            ['LEDG','ledger','交易與記帳 Ledger','投資組合'],
+            ['PERF','performance','績效分析 Performance','績效'],
+            ['ATTR','decision-attribution','決策歸因 Decision','績效'],
+            ['ALOC','allocation-policy','配置與政策 Allocation','績效'],
+            ['RISK','risk-attribution','風險歸因 Risk attribution','風險'],
+            ['RCTL','analytics:risk','風險管理 Risk tools','風險'],
+            ['MKT','advanced','市場分析 Analysis','市場與研究'],
+            ['ECON','econometrics','金融計量 Econometrics','市場與研究'],
+            ['OPT','analytics:optimizer','投組最佳化 Optimizer','市場與研究'],
+            ['AGENT','agent','AI 決策研究 AGENT','研究治理'],
+            ['AUDT','governance','稽核與治理 Governance','研究治理']
+        ].map(row => Object.freeze(row)));
+        const rosAllowed = computed(() => isLoggedIn.value && isAppReady.value);
+        const rosMode = ref('legacy');
+        const rosLayout = ref('single'), rosInspector = ref(false), rosTray = ref(false);
+        const rosQuery = ref('');
+        const rosActive = computed(() => rosAllowed.value && rosMode.value === 'research');
+        const rosRouteKey = computed(() => currentTab.value === 'analytics' ? 'analytics:'+analyticsViewMode.value : currentTab.value);
+        const rosCurrent = computed(() => rosRoutes.find(row => row[1] === rosRouteKey.value) || null);
+        const rosResults = computed(() => {
+            const query = rosQuery.value.trim().toLocaleLowerCase();
+            return rosRoutes.filter(row => !query || row.some(field => field.toLocaleLowerCase().includes(query)));
+        });
+        const rosMigratedRoutes = Object.freeze(['summary','holdings','monitor','ledger','performance','decision-attribution','allocation-policy','risk-attribution','analytics:risk','advanced','econometrics','analytics:optimizer','agent','governance']);
+        const rosIsMigrated = computed(() => Boolean(rosCurrent.value && rosMigratedRoutes.includes(rosCurrent.value[1])));
+        // Read-only inspector projection over already-loaded authorized state; no fetches or recalculation.
+        const rosInspectorSummary = computed(() => {
+            const key = rosCurrent.value?.[1];
+            const report = performanceAttribution.value;
+            if (key === 'summary') {
+                const state = overviewValuationState.value;
+                const charts = portOverviewHistory.value?.charts || [];
+                const obs = portChartPoint(charts[0], portChartCursor.value);
+                const rows = [
+                    { label: '即時 NAV · TWD', value: state === 'ready' ? 'NT$ ' + formatNumber(totalPortfolioNav.value) : '未就緒（' + state + '）', note: '帳本即時估值，非歷史快照' },
+                    { label: '歷史圖表期間', value: portChartRange.value, note: '僅裁切顯示，不重設起點或回撤高點' },
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—', note: '獨立於帳本歷史' }
+                ];
+                if (obs) {
+                    rows.splice(1, 0,
+                        { label: '選取觀測日期', value: obs.date, note: '與共用滑桿同步' },
+                        ...charts.map(c => ({ label: c.label, value: portChartPoint(c, portChartCursor.value)?.value ?? '缺值' }))
+                    );
+                } else {
+                    rows.splice(1, 0, { label: '選取觀測日期', value: '無有效曲線／樣本不足' });
+                }
+                return rows;
+            }
+            if (key === 'holdings') {
+                const sortOpt = holdingsSortOptions.find(o => o.value === holdingsSort.value);
+                return [
+                    { label: '顯示 / 總檔數', value: `${holdingsVisibleStats.value.visible} / ${holdingsVisibleStats.value.total}` },
+                    { label: '目前排序', value: sortOpt ? sortOpt.label : (holdingsSort.value || '—') },
+                    { label: '權重分母', value: '證券市值（不含現金）', note: '與總資產 NAV 分母不同' },
+                    { label: '警示檔數', value: String(holdingsAlertCount.value ?? 0) }
+                ];
+            }
+            if (key === 'monitor') {
+                return [
+                    { label: '估值口徑', value: '即時庫存與帳本估值', note: '非歷史 NAV 快照' },
+                    { label: '持倉警示檔數', value: String(holdingsAlertCount.value ?? 0) },
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—' }
+                ];
+            }
+            if (key === 'ledger') {
+                return [
+                    { label: '帳本筆數', value: String((transactions.value || []).length) },
+                    { label: '現金流色系', value: '青藍流入 · 琥珀流出', note: '與市場漲跌色系分離' },
+                    { label: '寫入保護', value: '保留既有驗證與授權', note: '模式切換不遺失草稿' }
+                ];
+            }
+            if (key === 'performance') {
+                const win = performancePnlWindow.value;
+                return [
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—', note: '已發布快照，非即時估值' },
+                    { label: '正式派送權限', value: perfDispatchAuthorized ? '已授權' : '未授權（僅讀既有報告）', note: '請求不等於發布' },
+                    { label: '新請求狀態', value: perfControlStatus.value || '—' },
+                    { label: '實際損益期間', value: performanceAttributionPeriod.value || '—', note: `${win?.start || '—'} ～ ${win?.end || '—'}` }
+                ];
+            }
+            if (key === 'decision-attribution') {
+                const da = report?.decision_attribution;
+                return [
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—' },
+                    { label: '歸因期間', value: attrEffectivePeriod.value || '—', note: 'NAV 橋接採報告同週樣本' },
+                    { label: '模組狀態', value: `NAV ${da?.nav_bridge?.status || '—'} · 資金流 ${da?.cash_flow?.status || '—'} · 交易 ${da?.trading?.status || '—'}` },
+                    { label: '研究邊界', value: '不推論因果或交易 Alpha', note: '批准與未批准研究基準獨立' }
+                ];
+            }
+            if (key === 'allocation-policy') {
+                const mon = report?.portfolio_policy_monitoring;
+                return [
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—' },
+                    { label: '批准配置政策', value: mon?.active_policy ? '已啟用' : '尚無適用批准政策', note: '未批准不將研究權重作正式目標' },
+                    { label: '尺度提醒', value: '資本與 Euler 風險獨立', note: '保留負值與 >100% 數值' },
+                    { label: '政策治理', value: '僅新增未來版本', note: '基準與配置獨立批准' }
+                ];
+            }
+            if (key === 'risk-attribution') {
+                const r52 = report?.portfolio_risk?.risk_windows?.['52'];
+                const appStatus = report?.active_risk_attribution?.approved?.full?.status || '無可用基準';
+                const illStatus = report?.active_risk_attribution?.illustrative?.full?.status || '無可用基準';
+                return [
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—' },
+                    { label: '固定 52 週風險窗', value: r52?.status || '—', note: r52 ? `n=${r52.observations ?? r52.available ?? '—'} · ${r52.start || '—'} ～ ${r52.end || '—'}` : '不足時保留缺值，不替換窗口' },
+                    { label: '主動風險基準狀態', value: `批准 ${appStatus} · 研究 ${illStatus}`, note: '各自獨立，最低 26 週' },
+                    { label: '研究邊界', value: '歷史研究估計 · 非即時預測', note: '保留負值與 >100% 貢獻' }
+                ];
+            }
+            if (key === 'analytics:risk') {
+                const meta = syntheticRiskMeta.value;
+                return [
+                    { label: '分析子模式', value: '風險管理（RCTL）' },
+                    { label: 'Synthetic Risk', value: meta ? (meta.status || '已載入') : '尚未產生 synthetic risk', note: '獨立於私人報告' },
+                    { label: '操作邊界', value: '不自動重算或執行模型' }
+                ];
+            }
+            if (key === 'advanced') {
+                const rt = riskTotals.value || {};
+                return [
+                    { label: '估值口徑', value: '即時風險屬性與因子檢視', note: '非歷史 NAV 或模型預測' },
+                    { label: '高風險資產 (High)', value: 'NT$ ' + formatNumber(rt.High || 0) },
+                    { label: '低風險資產 (Low)', value: 'NT$ ' + formatNumber(rt.Low || 0) },
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—' }
+                ];
+            }
+            if (key === 'econometrics') {
+                const mc = report?.monte_carlo_research;
+                const detailState = econDetailBusy.value ? '讀取中' : econDetailError.value ? '讀取失敗' : econDisplayReport.value ? '已載入' : '未展開／尚未載入';
+                return [
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—', note: 'RESEARCH_ONLY' },
+                    { label: '蒙地卡羅研究', value: mc?.status || '待更新報告', note: `${mc?.version || 'MC 2.7.11c'} · 獨立於 ECON 細部` },
+                    { label: 'ECON 細部報告', value: detailState, note: '檢視器不觸發額外讀取' },
+                    { label: '研究邊界', value: '凍結協定不變；無交易授權' }
+                ];
+            }
+            if (key === 'analytics:optimizer') {
+                const opt = report?.mc_optimizer_research;
+                const prosp = report?.mc_optimizer_prospective;
+                return [
+                    { label: '分析子模式', value: '投組最佳化（OPT）' },
+                    { label: 'MC Optimizer 2.0', value: opt?.status || '待生成', note: `${opt?.version || 'MC OPT 2.0.9i'} · 樣本內候選，非核准配置` },
+                    { label: '配置前瞻驗證', value: prosp?.status || '未啟用／待更新', note: '凍結權重單次持有實驗，非實際 NAV' },
+                    { label: '研究邊界', value: '不傳送權重至 CRO／交易' }
+                ];
+            }
+            if (key === 'agent') {
+                const sec = agentSections.find(s => s.id === agentSection.value);
+                const snapState = agentReading.value ? '讀取中' : croInsight.value ? '已載入快照' : '尚無紀錄';
+                return [
+                    { label: '目前區段', value: sec ? sec.label : (agentSection.value || '—') },
+                    { label: '解讀紀錄狀態', value: snapState, note: '檢視器不觸發讀取或寫入' },
+                    { label: '研究與隔離邊界', value: 'RESEARCH_ONLY · 非交易指令', note: 'AOS 與 HQ 獨立隔離' }
+                ];
+            }
+            if (key === 'governance') {
+                const audit = report?.actual_portfolio_audit;
+                const findings = audtFindings.value;
+                const countText = findings === null ? '—' : `P0 ${findings.filter(f => f?.priority === 'P0').length} / P1 ${findings.filter(f => f?.priority === 'P1').length}（共 ${findings.length}）`;
+                return [
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—' },
+                    { label: '稽核狀態', value: audit?.status || '—', note: '數學核對不等於券商對帳' },
+                    { label: '待審原始筆數', value: countText, note: '非獨立問題數' },
+                    { label: '治理邊界', value: '僅供稽核與證據追蹤', note: '不授核准或交易權' }
+                ];
+            }
+            return null;
+        });
+        let rosPaletteTrigger = null, rosRestorePaletteFocus = true;
+        const rosFocus = id => nextTick(() => document.getElementById(id)?.focus({preventScroll:true}));
+        function closeResearchPalette(restore = true) {
+            rosRestorePaletteFocus = restore;
+            const dialog = document.getElementById('ros-palette');
+            if (dialog?.open) dialog.close();
+        }
+        function onResearchPaletteClosed() {
+            const returnTo = rosPaletteTrigger;
+            const restore = rosRestorePaletteFocus;
+            rosPaletteTrigger = null; rosRestorePaletteFocus = true; rosQuery.value = '';
+            if (restore && rosActive.value && returnTo?.isConnected) nextTick(() => returnTo.focus({preventScroll:true}));
+        }
+        function setResearchOsMode(value) {
+            const next = value === 'research' && rosAllowed.value ? 'research' : 'legacy';
+            if (next === rosMode.value) return;
+            closeResearchPalette(false);
+            rosLayout.value = 'single'; rosInspector.value = false; rosTray.value = false; rosQuery.value = '';
+            rosMode.value = next;
+        }
+        function toggleResearchOsMode() {
+            setResearchOsMode(rosActive.value ? 'legacy' : 'research');
+        }
+        watch(rosAllowed, allowed => { if (!allowed) setResearchOsMode('legacy'); }, {flush:'sync'});
+        function setResearchLayout(value) {
+            if (!rosActive.value) return;
+            rosLayout.value = value === 'split' ? 'split' : 'single';
+            rosInspector.value = rosLayout.value === 'split';
+        }
+        function toggleResearchInspector() {
+            if (rosActive.value) rosInspector.value = !rosInspector.value;
+        }
+        function toggleResearchTray() {
+            if (rosActive.value) rosTray.value = !rosTray.value;
+        }
+        function closeResearchInspector() {rosInspector.value = false; rosFocus('ros-inspector-toggle');}
+        function closeResearchTray() {rosTray.value = false; rosFocus('ros-tray-toggle');}
+        function openResearchPalette() {
+            if (!rosActive.value) return;
+            const dialog = document.getElementById('ros-palette');
+            if (!dialog || dialog.open || document.querySelector('dialog[open]')) return;
+            rosPaletteTrigger = document.activeElement;
+            rosRestorePaletteFocus = true; rosQuery.value = '';
+            dialog.showModal();
+            rosFocus('ros-search-query');
+        }
+        function chooseResearchRoute(key) {
+            if (!rosActive.value || !rosRoutes.some(row => row[1] === key)) return;
+            closeResearchPalette(false);
+            if (key !== rosRouteKey.value) {
+                if (key.startsWith('analytics:')) {
+                    analyticsViewMode.value = key.split(':')[1];
+                    goToTab('analytics');
+                } else goToTab(key);
+            }
+            rosFocus('terminal-main');
+        }
+        function onResearchPaletteKey(event) {
+            if (!['ArrowDown','ArrowUp','Enter'].includes(event.key) || event.isComposing) return;
+            const dialog = document.getElementById('ros-palette');
+            const input = document.getElementById('ros-search-query');
+            const results = Array.from(dialog?.querySelectorAll('[data-ros-route]') || []);
+            if (event.key === 'Enter') {
+                if (event.target === input && results[0]) {event.preventDefault(); chooseResearchRoute(results[0].dataset.rosRoute);}
+                return;
+            }
+            if (event.target !== input && !results.includes(event.target)) return;
+            event.preventDefault();
+            const index = results.indexOf(event.target);
+            if (event.key === 'ArrowDown') results[Math.min(index+1,results.length-1)]?.focus();
+            else if (index <= 0) input?.focus();
+            else results[index-1]?.focus();
+        }
+        function researchShellShortcut(event) {
+            if (!rosActive.value || event.defaultPrevented || event.repeat || event.isComposing || event.altKey || event.shiftKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
+            if (event.target?.closest?.('input,textarea,select,[contenteditable],dialog,[role="dialog"]') || document.querySelector('dialog[open]')) return;
+            event.preventDefault(); openResearchPalette();
+        }
+        onMounted(() => document.addEventListener('keydown', researchShellShortcut));
+        onUnmounted(() => document.removeEventListener('keydown', researchShellShortcut));
+        // END UI 4.8.2 shell
+
 
         const flattenHoldingRows = (useFiltered = false) => {
             const groups = useFiltered ? (filteredHoldingsGroups.value || {}) : (groupedHoldings?.value || {});
@@ -10229,12 +10617,13 @@ chartFire.update();
         });
 
         return {
-            filteredHoldingsGroups, holdingsVisibleStats, analyticsViewMode, holdingsActionFilter, holdingsViewOptions, holdingsActionSummary, goToTab, historyIntegrityRisk, historyIntegrityBadge, alertCenterItems, alertCenterSections, tradeBufferBasePct, tradeBufferPresets, tradeBufferProfile, applyTradeBuffer, nudgeTradeBuffer, rebalanceCockpitRows, rebalanceCockpitBuckets, tradeBufferSummary, rebalancePostTradeEstimate, txPreview,
+            filteredHoldingsGroups, holdingsVisibleStats, analyticsViewMode, holdingsActionFilter, holdingsViewOptions, holdingsSortOptions, holdingsActionSummary, goToTab, historyIntegrityRisk, historyIntegrityBadge, alertCenterItems, alertCenterSections, tradeBufferBasePct, tradeBufferPresets, tradeBufferProfile, applyTradeBuffer, nudgeTradeBuffer, rebalanceCockpitRows, rebalanceCockpitBuckets, tradeBufferSummary, rebalancePostTradeEstimate, txPreview,
             currentTab, showHistoryModal, isUpdating,
+            rosAllowed, rosMode, rosActive, rosLayout, rosInspector, rosTray, rosQuery, rosCurrent, rosResults, rosIsMigrated, rosInspectorSummary, toggleResearchOsMode, setResearchLayout, toggleResearchInspector, toggleResearchTray, closeResearchInspector, closeResearchTray, openResearchPalette, closeResearchPalette, onResearchPaletteClosed, chooseResearchRoute, onResearchPaletteKey,
             policyMinDate, policyDisplayStatus, policyBuckets, policyLimitFields, policyConsole, policyBusy, policyError, policyNotice, policyDraft, policyPreview, policyConfirmed, policyHistory, policyTotal, policyValidation, policyLoad, policyNewDraft, policyCopyResearch, policyPrepare, policyApprove,
             transactions, groupedHoldings, filteredGroupedHoldings, categoryTotals, riskTotals, portfolioStats,
             totalStockValueTwd, totalStockCostTwd, totalStockUnrealizedPL, totalStockReturnRate,
-            reversedTransactions, txForm, historyForm, riskParams, chartMarketInputs, statChartManualInput, perfControlBusy, perfControlActive, perfControlStatus, perfReportRequest, perfReportRead, stats, exchangeRate,
+            reversedTransactions, txForm, historyForm, riskParams, chartMarketInputs, statChartManualInput, perfDispatchAuthorized, perfControlBusy, perfControlActive, perfControlStatus, perfReportRequest, perfReportRead, stats, exchangeRate,
             holdingsSearch, holdingsView, holdingsSort, filteredHoldingsCount, holdingsAlertCount, holdingsVisibleStats,
             txFlowMode, txIntent, txTypeOptions, setTxIntent, ledgerDraftPreview,
             sheetUrl, addTransaction, addHistoryRecord, autoPriceEnabled, autoPriceLabel, togglePriceAuto, syncPriceNow,
@@ -10242,12 +10631,12 @@ chartFire.update();
             exportAll, exportHoldingsCsv, exportPortfolioPdf, exportAiPortfolioJson, exportAuditGovernanceJson, importData, getTypeColor, getCategoryColorCode, formatNumber, formatQuantity, formatCurrency, formatPercent,
             lastUpdate, displayHistory, enrichedHistory, quantStartDate, dataFrequency,
             snapshotToHistory, snapshotDate, isDbSyncing, navCaptureBusy, navCaptureStatus, navCaptureRun, navCaptureStage, checkNavCapture,
-            isAppReady, showMCModal, mcOptimal, openMonteCarlo, aiInsights, isAiExpanded, quantDays,
+            isAppReady, cloudHydrated, overviewValuationState, showMCModal, mcOptimal, openMonteCarlo, aiInsights, isAiExpanded, quantDays,
             fireTargets, activeFireStageIndex, activeFireTarget, isLoggedIn, loginEmail, loginPassword, loginError,
             isAuthenticating, handleLogin, handleLogout, checkAuth, fireProgress,
             updateCharts, addFireTarget, macroRegime, enableBlackSwan, mcRisk, blViews, mcAvailableAssets, addBlView, enableInflation,
             generateAutoViews, runMonteCarlo, stressTestResults,
-            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, econSelectedAsset, econDiagnosticLag, econForecastChart, econDisplayReport, econDetailBusy, econDetailError, loadEconometricsDetail, econResearchDashboard, econResearchBusy, econResearchError, econResearchN, econResearchCurrent, econResearchPct, econResearchMb, econResearchP, loadResearchDashboard, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
+            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, econSelectedAsset, econDiagnosticLag, econForecastChart, labTab, labIntercept, labAsset, labSquared, labShock, labNames, labNum, labPct, labP, labData, labView, econDisplayReport, econDetailBusy, econDetailError, loadEconometricsDetail, econResearchDashboard, econResearchBusy, econResearchError, econResearchN, econResearchCurrent, econResearchPct, econResearchMb, econResearchP, loadResearchDashboard, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
             attrPeriod, attrPeriodOptions, attrEffectivePeriod, attrCash, attrTrade, attrTickerFilter, attrSideFilter, attrStatusFilter, attrSort, attrAllEvents, attrSides, attrStatuses, attrVisibleEvents,
             audtGroupSnapshots, audtStatusTone, audtReasonLabel, audtCountDelta, audtSnapshotFilter, audtPriorityFilter, audtSnapshotRows, audtSnapshotStatuses, audtSnapshotGroups, audtFindings, audtFindingGroups, audtPriorities, audtSeverityMax,
             perfScale, perfBar, perfFixed, perfTickerFilter, perfTickerSort, perfVisibleRows,

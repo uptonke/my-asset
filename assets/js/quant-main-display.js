@@ -100,11 +100,11 @@
   function ensureQuantPanel() {
     let p = document.getElementById(Q_PANEL_ID);
     if (p) return p;
-    const anchor = $(".holdings-terminal-view");
+    const anchor = document.getElementById("holdings-quant-details");
     if (!anchor) return null;
     p = document.createElement("div");
     p.id = Q_PANEL_ID;
-    anchor.insertBefore(p, anchor.firstChild);
+    anchor.appendChild(p);
     return p;
   }
 
@@ -240,7 +240,11 @@
       if (tries >= 20) clearInterval(timer);
     }, 800);
     document.addEventListener("click", () => setTimeout(() => render(false), 250), true);
-    document.addEventListener("change", () => setTimeout(() => render(true), 300), true);
+    document.addEventListener("change", (event) => {
+      // Command search is local navigation. Committing the query must not refresh market data.
+      if (event.target.closest("#ros-palette")) return;
+      setTimeout(() => render(true), 300);
+    }, true);
     setInterval(() => render(true), 120000);
   }
 

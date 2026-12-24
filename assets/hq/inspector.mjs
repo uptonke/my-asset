@@ -1,5 +1,7 @@
+import { activity, speaker } from './activity.mjs';
 import { icon } from './icons.mjs';
-import { rooms, staff, clock } from './office.mjs';
+import { floors, floorOf, floorQueues, rooms, staff, clock, stateName } from './office.mjs';
+import { actions, reasons } from './workflow.mjs';
 
 export const el = (id) => document.getElementById(id);
 const node = (tag, cls = '', text = '') => {
@@ -39,34 +41,35 @@ function info(title, sub) {
   return text;
 }
 function state(a) {
-  const label = node('span', 'state', a.state);
+  const label = node('span', 'state', stateName[a.state]);
   label.dataset.state = a.state;
   label.dataset.person = a.id;
   return label;
 }
 function roster(agents) {
   const list = node('div', 'list');
-  for (const a of agents) list.append(action('row', 'agent', a.id, avatar(a), info(a.name, a.role), state(a)));
+  for (const a of agents) {
+    const role = a.role + ' · ' + floorOf(a.room).id + 'F';
+    list.append(action('row', 'agent', a.id, avatar(a), info(a.name, role), state(a)));
+  }
   return list;
 }
-const activityText = {
-  Idle: 'Waiting for the next assignment',
-  Working: 'Started a new draft',
-  Walking: 'Carrying notes between departments',
-  Researching: 'Comparing sample inputs',
-  'Attending meeting': 'Joined the team discussion',
-  Reviewing: 'Checking the draft against the brief',
-  'Awaiting approval': 'Queued a simulated review',
-  Completed: 'Finished this round of the exercise',
-  Blocked: 'Waiting for a missing sample',
-};
+const eventTitle = (event) =>
+  ({
+    approve: '已核准',
+    return: '退回修改',
+    assign: '已指派',
+    resolve: '已排除障礙',
+    submit: '已送審',
+  })[event.kind] || stateName[event.state];
+
 function rows(events, personal) {
   const list = node('div', 'list');
   for (const e of events) {
     const a = staff[e.id];
     const stamp = node('time', '', clock(e.at).time);
-    const title = personal ? e.state : a.name;
-    const sub = personal ? activityText[e.state] : e.state + ' · ' + a.task;
+    const title = personal ? eventTitle(e) : a.name + ' · ' + eventTitle(e);
+    const sub = personal ? (['assign', 'approve'].includes(e.kind) ? e.task : e.note) : e.task;
     if (!personal) list.append(action('row', 'agent', a.id, stamp, info(title, sub), icon('next')));
     else {
       const row = node('div', 'row');
@@ -77,7 +80,57 @@ function rows(events, personal) {
   return list;
 }
 
-export function inspector(invalidate, read) {
+function taskButton(kind, label, symbol, cls = '') {
+  const control = node('button', cls);
+  control.dataset.command = kind;
+  if (symbol) control.append(icon(symbol));
+  control.append(label);
+  return control;
+}
+
+function taskControls(a) {
+  const buttons = node('div', 'commands');
+  for (const kind of actions(a)) {
+    const [title, symbol, cls] = {
+      approve: ['核准', 'check', 'confirm'],
+      return: ['退回', 'left', 'return'],
+      assign: ['指派任務', 'plus', 'link'],
+      resolve: [a.block?.remedy, 'check', 'confirm'],
+      submit: ['送交核准', 'checklist', 'confirm'],
+    }[kind];
+    buttons.append(taskButton(kind, title, symbol, cls));
+  }
+  return buttons;
+}
+
+function choose(a, kind) {
+  const assign = kind === 'assign';
+  const editor = node('fieldset', 'choices');
+  editor.dataset.edit = kind;
+  editor.append(node('legend', '', assign ? '指派任務給 ' + a.name : '選擇退回原因'));
+  if (assign && a.state !== 'Completed') editor.append(node('p', '', '確認後會替換目前的模擬任務。'));
+  const options = assign ? a.jobs : reasons;
+  options.forEach((option, index) => {
+    if (assign && index === a.job) return;
+    const item = node('label');
+    const input = node('input');
+    input.type = 'radio';
+    input.name = 'choice';
+    input.value = index;
+    input.checked = !editor.querySelector('input');
+    item.append(input, assign ? info(option.title, option.check) : option);
+    editor.append(item);
+  });
+  const buttons = node('div', 'commands');
+  buttons.append(
+    taskButton('commit', assign ? '確認指派' : '確認退回', null, assign ? 'confirm' : 'return'),
+    taskButton('cancel', '取消')
+  );
+  editor.append(buttons);
+  return editor;
+}
+
+export function inspector(invalidate, read, decide) {
   let selected = null,
     prior = null,
     restore = null,
@@ -86,19 +139,50 @@ export function inspector(invalidate, read) {
     panel = el('panel'),
     detail = el('detail'),
     menu = el('rooms');
+  let currentFloor = floors[0];
+  let lastFrame, used;
+  const options = node('div', 'floor-options');
+  options.setAttribute('role', 'group');
+  options.setAttribute('aria-label', '選擇樓層');
+  for (const floor of floors) options.append(action('', 'floor', floor.id, floor.name, node('span', 'floor-alerts')));
+  function updateAlerts(queues) {
+    function render(button, floor) {
+      const { pending, blocked } = queues.get(floor);
+      const key = [floor.id, pending.length, blocked.length].join('/');
+      if (button.dataset.counts === key) return;
+      button.dataset.counts = key;
+      const badges = button.querySelector('.floor-alerts');
+      badges.replaceChildren();
+      const label = [floor.name];
+      for (const [title, count, cls] of [
+        ['待核准', pending.length, 'approval'],
+        ['受阻', blocked.length, 'blockage'],
+      ]) {
+        if (!count) continue;
+        badges.append(node('b', cls, title + ' ' + count));
+        label.push(floor.id + 'F ' + title + ' ' + count + ' 件');
+      }
+      button.setAttribute('aria-label', label.join('，'));
+    }
+    render(el('floor'), currentFloor);
+    floors.forEach((floor, i) => render(options.children[i], floor));
+  }
+  menu.append(options);
   const pins = [];
-  for (const r of rooms) {
+  for (const roomId of floors.flatMap((floor) => floor.rooms)) {
+    const r = rooms.find((room) => room.id === roomId);
     const num = staff.filter((a) => a.room === r.id).length;
     const entry = roomButton(r, '', r.name);
-    entry.append(node('span', '', num));
+    entry.append(node('span', '', '編制 ' + num + ' 人'));
     menu.append(entry);
-    if (['ops', 'reception'].includes(r.id)) continue;
     const pin = roomButton(r, 'pin', r.label);
     pin.tabIndex = -1;
     pin.title = r.name;
     el('labels').append(pin);
-    pins.push({ r, pin });
+    pins.push({ r, pin, entry });
   }
+  // Keep the long shared lane flexible after allocating the desk labels.
+  pins.sort((a, b) => Number(a.r.id === 'ops') - Number(b.r.id === 'ops'));
   const signals = staff
     .filter((a) => !a.route)
     .map((a) => {
@@ -109,14 +193,81 @@ export function inspector(invalidate, read) {
       el('labels').append(signal);
       return signal;
     });
+  function updateFloorMenu() {
+    el('floorName').textContent = currentFloor.name;
+    updateAlerts(floorQueues(read().agents));
+    for (const button of options.children)
+      button.setAttribute('aria-pressed', Number(button.dataset.id) === currentFloor.id);
+    for (const { r, entry, pin } of pins) {
+      entry.hidden = !currentFloor.rooms.includes(r.id);
+      pin.hidden = true;
+    }
+  }
+  updateFloorMenu();
+  refresh(read());
+  function switchFloor(floor, locate = false) {
+    if (!el('directory').hidden && (locate || floor !== currentFloor))
+      el('directory-floor-' + floor.id)?.scrollIntoView({ block: 'start' });
+    if (floor === currentFloor) return;
+    currentFloor = floor;
+    used = null;
+    updateFloorMenu();
+    for (const signal of signals) signal.hidden = true;
+  }
   function toggleMenu(open) {
     menu.hidden = !open;
     el('floor').setAttribute('aria-expanded', open);
   }
   el('count').textContent = staff.length;
+  function edit(kind) {
+    const a = read().agents[selected.id];
+    const controls = detail.querySelector('.controls');
+    detail.querySelector('.feedback').textContent = '';
+    controls.replaceChildren(choose(a, kind));
+    controls.querySelector('input').focus();
+  }
+  function cancel() {
+    const editor = detail.querySelector('.choices');
+    if (!editor) return false;
+    const a = read().agents[selected.id];
+    const buttons = taskControls(a);
+    editor.replaceWith(buttons);
+    buttons.querySelector('[data-command="' + editor.dataset.edit + '"]').focus();
+    return true;
+  }
+  detail.addEventListener('click', (e) => {
+    const control = e.target.closest('[data-command]');
+    if (!control || selected?.kind !== 'agent') return;
+    let kind = control.dataset.command;
+    if (kind === 'cancel') return cancel();
+    if (kind === 'assign' || kind === 'return') return edit(kind);
+    const a = read().agents[selected.id];
+    let choice;
+    if (kind === 'commit') {
+      kind = detail.querySelector('.choices').dataset.edit;
+      choice = Number(detail.querySelector('input:checked').value);
+    }
+    const ok = decide(a, kind, choice);
+    const message = {
+      approve: '已核准，任務結案。',
+      return: '已退回修改，完成後會再次送審。',
+      assign: '已指派給 ' + a.name + '，完成後會自動送審。',
+      submit: '已送審，等待核准或退回。',
+      resolve: '已排除障礙，完成後會自動送審。',
+    }[kind];
+    const feedback = detail.querySelector('.feedback');
+    feedback.textContent = ok ? message : '任務狀態已變更，請重新確認。';
+    detail.querySelector('.controls').replaceChildren();
+    refresh(read());
+    feedback.focus({ preventScroll: true });
+    feedback.scrollIntoView({ block: 'nearest' });
+  });
   el('floor').onclick = () => {
     toggleMenu(menu.hidden);
-    if (!menu.hidden) menu.firstChild.focus();
+    if (!menu.hidden) {
+      menu.scrollTop = 0;
+      options.querySelector('[aria-pressed=true]').focus();
+    }
   };
   document.addEventListener('pointerdown', (e) => {
     if (!e.target.closest('#floor,#rooms')) toggleMenu(false);
@@ -125,21 +276,66 @@ export function inspector(invalidate, read) {
     const b = e.target.closest('[data-kind]');
     if (!b) return;
     const { kind, id } = b.dataset;
-    if (kind === 'agent') show({ kind, id: Number(id) });
+    if (kind === 'floor') {
+      switchFloor(
+        floors.find((floor) => floor.id === Number(id)),
+        true
+      );
+      show(null);
+      el('floor').focus();
+    } else if (kind === 'agent') show({ kind, id: Number(id) });
     else show({ kind, id });
   });
+  function filters(selection) {
+    const bar = node('div', 'filters');
+    const query = node('input');
+    query.type = 'search';
+    query.maxLength = 60;
+    query.placeholder = '搜尋姓名、樓層、職稱或任務';
+    query.setAttribute('aria-label', query.placeholder);
+    query.value = selection.query ?? '';
+    const status = node('select');
+    status.setAttribute('aria-label', selection.kind === 'agents' ? '成員狀態' : '事件發生時的狀態');
+    status.add(new Option('全部狀態', ''));
+    for (const [state, title] of Object.entries(stateName)) status.add(new Option(title, state));
+    status.value = selection.status ?? '';
+    query.oninput = status.onchange = () => {
+      selection.query = query.value;
+      selection.status = status.value;
+      changeKey = null;
+      refresh(read());
+    };
+    bar.append(query, status);
+    return bar;
+  }
+  function matches(entry) {
+    if (selected.status && selected.status !== entry.state) return false;
+    if (!selected.query) return true;
+    const a = staff[entry.id];
+    return [a.name, a.role, floorOf(a.room).name, entry.task, stateName[entry.state], eventTitle(entry)]
+      .join(' ')
+      .toLowerCase()
+      .includes(selected.query.trim().toLowerCase());
+  }
   function show(next, back = false) {
     if (!selected && next) restore = menu.hidden ? document.activeElement : el('floor');
+    if (next?.kind === 'agent') {
+      const physical = read().scene.people[next.id].floorId;
+      const home = floorOf(staff[next.id].room);
+      switchFloor(el('directory').hidden ? (floors.find((f) => f.id === physical) ?? home) : home);
+    }
+    if (next?.kind === 'room') switchFloor(floorOf(next.id));
     toggleMenu(false);
     prior = !back && next?.kind === 'agent' && selected?.kind !== 'agent' ? selected : null;
     selected = next;
     const kind = next?.kind;
-    for (const id of ['office', 'agents', 'activity', 'settings']) {
+    for (const id of ['office', 'agents', 'pending', 'activity', 'settings']) {
       el(id).setAttribute('aria-pressed', id === 'office' ? !next || kind === 'room' || kind === 'agent' : id === kind);
     }
     for (const { pin, r } of pins) pin.classList.toggle('selected', kind === 'room' && next.id === r.id);
     el('tooltip').hidden = true;
     panel.hidden = !next;
+    el('preferences').hidden = kind !== 'settings';
     invalidate();
     if (!next) {
       detail.replaceChildren();
@@ -150,27 +346,26 @@ export function inspector(invalidate, read) {
       return;
     }
     el('back').hidden = !prior;
-    el('preferences').hidden = kind !== 'settings';
     detail.hidden = kind === 'settings';
     detail.replaceChildren();
     panel.scrollTop = 0;
     const frame = read();
     const room = rooms.find((r) => r.id === next.id);
     const heading = {
-      agents: 'Agents',
-      activity: 'Office activity',
+      agents: '總部成員',
+      pending: '待核准任務',
+      activity: '辦公室動態',
       room: room?.name,
-      agent: 'Agent profile',
-      settings: 'Settings',
+      agent: '成員資料',
+      settings: '設定',
     };
     el('heading').textContent = heading[kind];
-    if (kind === 'agents') detail.append(roster(frame.agents));
+    if (kind === 'agents' || kind === 'activity')
+      detail.append(filters(next), node('h3', 'summary'), node('div', kind === 'agents' ? 'members' : 'timeline'));
     if (kind === 'room') {
       const agents = frame.agents.filter((a) => a.room === room.id);
-      detail.append(
-        node('h3', '', agents.length + ' simulated ' + (agents.length === 1 ? 'agent' : 'agents')),
-        roster(agents)
-      );
+      if (room.id === 'meeting') detail.append(node('p', 'meeting-name'));
+      detail.append(node('h3', 'summary'), roster(agents));
     }
     if (kind === 'agent') {
       const a = frame.agents[next.id];
@@ -179,108 +374,287 @@ export function inspector(invalidate, read) {
         line = node('div', 'line'),
         progress = node('progress');
       progress.max = 100;
-      progress.setAttribute('aria-label', 'Simulated task progress');
-      identity.append(avatar(a), info(a.name, a.role));
-      line.append(state(a), node('b', 'percent'));
-      detail.append(
-        identity,
-        node('p', '', home.name + ' · Floor 01'),
-        node('h3', '', 'Simulated assignment'),
-        node('div', 'task', a.task),
+      progress.setAttribute('aria-label', '模擬任務進度');
+      identity.append(avatar(a), info(a.name, a.role + ' · ' + home.name + ' · ' + floorOf(a.room).name));
+      line.append(state(a), node('span', 'task-action'), node('b', 'percent'));
+      const feedback = node('p', 'feedback');
+      feedback.setAttribute('role', 'status');
+      feedback.tabIndex = -1;
+      const task = node('section', 'assignment');
+      task.append(
+        node('h3', '', '模擬任務'),
+        node('div', 'task'),
+        node('p', 'check'),
         line,
         progress,
-        node('h3', '', 'Recent simulated activity'),
-        node('div', 'timeline'),
-        roomButton(home, 'link', 'View department')
+        node('p', 'blocker')
       );
-    }
-    if (kind === 'activity') {
-      detail.append(node('h3', '', 'Simulated timeline'), node('div', 'timeline'));
+      detail.append(
+        identity,
+        task,
+        node('div', 'controls'),
+        feedback,
+        node('h3', '', '近期模擬動態'),
+        node('div', 'timeline'),
+        roomButton(home, 'link', '查看部門')
+      );
     }
     changeKey = null;
     refresh(frame);
     el('heading').focus({ preventScroll: true });
   }
   function refresh(frame) {
+    const queues = floorQueues(frame.agents);
+    updateAlerts(queues);
+    const pending = floors.flatMap((floor) => queues.get(floor).pending);
+    const blocked = floors.flatMap((floor) => queues.get(floor).blocked);
+    const counter = el('pendingCount');
+    const warning = el('blockedCount');
+    if (counter.textContent !== String(pending.length) || warning.textContent !== String(blocked.length)) {
+      counter.textContent = pending.length;
+      warning.textContent = blocked.length;
+      warning.hidden = !blocked.length;
+      warning.title = '受阻 ' + blocked.length + ' 件';
+      el('pending').setAttribute('aria-label', '待核准 ' + pending.length + ' 件，' + warning.title);
+    }
     for (const label of stage.querySelectorAll('[data-person]')) {
       const a = frame.agents[label.dataset.person];
-      if (label.dataset.state !== a.state) label.textContent = label.dataset.state = a.state;
+      if (label.dataset.state !== a.state) {
+        label.dataset.state = a.state;
+        label.textContent = stateName[a.state];
+      }
     }
     if (!selected) return;
+    if (selected.kind === 'room') {
+      if (selected.id === 'meeting') {
+        const name = frame.scene.meeting || '目前沒有會議';
+        const status = detail.querySelector('.meeting-name');
+        if (status.textContent !== name) status.textContent = name;
+      }
+      const members = frame.agents.filter((a) => a.room === selected.id);
+      const count = (status) => members.filter((a) => a.state === status).length;
+      const summary =
+        '編制 ' +
+        members.length +
+        ' 人 · 已完成 ' +
+        count('Completed') +
+        ' · 待核准 ' +
+        count('Awaiting approval') +
+        ' · 受阻 ' +
+        count('Blocked');
+      if (summary !== changeKey) detail.querySelector('.summary').textContent = changeKey = summary;
+      return;
+    }
+    if (selected.kind === 'agents') {
+      const members = frame.agents.filter(matches);
+      const key = members.map((a) => a.id).join(',');
+      if (changeKey === key) return;
+      changeKey = key;
+      const list = detail.querySelector('.members');
+      const focused = list.querySelector('button:focus')?.dataset.id;
+      detail.querySelector('.summary').textContent = members.length
+        ? '符合條件的成員 ' + members.length + ' 人'
+        : '找不到符合條件的成員';
+      list.replaceChildren(roster(members));
+      if (focused)
+        (list.querySelector('[data-id="' + focused + '"]') ?? detail.querySelector('input')).focus({
+          preventScroll: true,
+        });
+      return;
+    }
+    if (selected.kind === 'pending') {
+      const key = pending.map((a) => a.id).join(',') + '/' + blocked.map((a) => a.id).join(',');
+      if (key === changeKey) return;
+      changeKey = key;
+      const focused = detail.querySelector('button:focus')?.dataset.id;
+      const list = node('div', 'list queue');
+      for (const a of pending) {
+        list.append(action('row', 'agent', a.id, avatar(a), info(a.name + ' · ' + a.role, a.task), icon('next')));
+      }
+      detail.replaceChildren(
+        node('p', 'guide', '選一項模擬任務，依驗收重點核准或退回。遇到受阻的任務，可協助成員排除障礙。'),
+        node('h3', '', pending.length ? pending.length + ' 項模擬任務待核准' : '目前沒有待核准的任務'),
+        list
+      );
+      if (blocked.length) detail.append(node('h3', '', blocked.length + ' 項受阻 · 選取成員查看原因'), roster(blocked));
+      if (focused) detail.querySelector('[data-id="' + focused + '"]')?.focus({ preventScroll: true });
+      return;
+    }
     const t = detail.querySelector('.timeline');
     if (!t) return;
     const a = selected.kind === 'agent' && frame.agents[selected.id];
     if (a) {
+      const assignment = detail.querySelector('.assignment');
+      const controls = detail.querySelector('.controls');
+      const key = a.state + '-' + a.revision;
+      if (assignment.dataset.key !== key || !controls.childElementCount) {
+        assignment.dataset.key = key;
+        assignment.dataset.status = a.state;
+        assignment.querySelector('.task').textContent = a.task;
+        assignment.querySelector('.check').textContent = '驗收重點 · ' + a.jobs[a.job].check;
+        assignment.querySelector('.blocker').textContent = a.state === 'Blocked' ? a.block.reason : '';
+        const feedback = detail.querySelector('.feedback');
+        if (controls.childElementCount) feedback.textContent = '';
+        if (!controls.querySelector('.choices')) {
+          const focused = controls.querySelector('button:focus')?.dataset.command;
+          controls.replaceChildren(taskControls(a));
+          if (focused)
+            (controls.querySelector('[data-command="' + focused + '"]') || controls.querySelector('button')).focus({
+              preventScroll: true,
+            });
+        }
+      }
+      const cue = assignment.querySelector('.task-action');
+      const [label] = activity(a, speaker(frame));
+      const p = frame.scene.people[a.id];
+      const location = p.floorId && p.floorId !== floorOf(a.room).id ? ' · ' + p.floorId + 'F' : '';
+      const text = label + (p.label ? ' · ' + p.label : '') + location;
+      if (cue.textContent !== text) cue.textContent = text;
       detail.querySelector('progress').value = a.progress;
       detail.querySelector('.percent').textContent = a.progress + '%';
     }
     const events = a ? a.recent : frame.events;
-    if (events[0].at !== changeKey && !t.contains(document.activeElement)) {
-      changeKey = events[0].at;
-      t.replaceChildren(rows(events, a));
+    const key = events[0].at + '-' + events[0].serial + '-' + events[0].id;
+    if (key !== changeKey && !t.contains(document.activeElement)) {
+      changeKey = key;
+      const visible = a ? events : events.filter(matches);
+      if (!a)
+        detail.querySelector('.summary').textContent = visible.length
+          ? '最近 ' + events.length + ' 筆動態中符合 ' + visible.length + ' 筆'
+          : '找不到符合條件的動態';
+      t.replaceChildren(rows(visible, a));
     }
   }
   function directory(message) {
-    const grid = node('div', 'grid');
-    for (const room of rooms) {
-      const tile = node('section');
-      tile.append(roomButton(room, 'room', room.name), roster(read().agents.filter((a) => a.room === room.id)));
-      grid.append(tile);
+    const directory = el('directory');
+    const { agents } = read();
+    directory.replaceChildren();
+    if (message) directory.append(node('p', '', message));
+    directory.append(node('p', '', '選取部門或成員查看任務。前往「待核准」練習審核與排除障礙。'));
+    for (const floor of floors) {
+      const title = node('h2', '', floor.name);
+      title.id = 'directory-floor-' + floor.id;
+      const grid = node('div', 'grid');
+      for (const id of floor.rooms) {
+        const room = rooms.find((r) => r.id === id);
+        const tile = node('section');
+        const members = agents.filter((a) => a.room === id);
+        const heading = roomButton(room, 'room', room.name);
+        heading.append(node('small', '', '編制 ' + members.length + ' 人'), icon('next'));
+        tile.append(heading, roster(members));
+        grid.append(tile);
+      }
+      directory.append(title, grid);
     }
-    el('directory').replaceChildren(node('h2', '', 'Office status'), node('p', '', message), grid);
+    directory.scrollTop = 0;
+    if (currentFloor !== floors[0]) switchFloor(currentFloor, true);
   }
-  function labels(project, hits, scale) {
-    if (el('labels').hidden) return;
+  function labels(project, hits, scale, width, height, portrait, cameraChanged) {
+    if (el('labels').hidden) {
+      used = null;
+      return;
+    }
     const frame = read();
-    const used = [];
-    for (const { r, pin } of pins) {
-      const front = r.z0 > 0;
-      const x = (r.x0 + r.x1) / 2 + (front ? 0.3 : 0),
-        z = front ? r.z0 + 0.68 : r.z0 + 0.48;
-      const p = project(x, front ? 1.64 : 3.49, z);
-      const near = used.some((o) => Math.abs(o.x - p.x) < 113 && Math.abs(o.y - p.y) < 37);
-      pin.hidden =
-        near ||
-        hits.some(
-          (h) =>
-            !staff[h.id].route && Math.abs(h.x - p.x) < 54 && Math.abs(h.y - scale * 0.39 - p.y + 15) < scale * 0.37
-        );
-      if (!pin.hidden) {
-        used.push(p);
-        pin.style.transform = 'translate(' + Math.round(p.x) + 'px,' + Math.round(p.y) + 'px)';
+    if (!cameraChanged && used && lastFrame === frame && !frame.scene.people.some((p) => p.marker || p.ride)) return;
+    lastFrame = frame;
+    // Pins use the same dimensions as the CSS breakpoints, with space for their pointers.
+    const half = width <= 420 ? 33 : width <= 680 ? 42 : width <= 1080 ? 43 : width >= 1750 ? 60 : 54;
+    const top = width <= 1080 ? 95 : 111,
+      bottom = height - (width <= 680 ? 136 : 101);
+    const inside = (x, y) => x >= 0 && x <= width && y > 0 && y < height;
+    if (cameraChanged || !used) {
+      used = [];
+      for (const { r, pin } of pins) {
+        if (!currentFloor.rooms.includes(r.id)) continue;
+        const suite = r.z0 === -currentFloor.depth / 2;
+        const x =
+          r.id === 'reception' ? -9 : portrait && r.id !== 'ops' ? r.x0 + (r.x1 - r.x0) * 0.18 : (r.x0 + r.x1) / 2;
+        const z = portrait || r.id === 'ops' ? (r.z0 + r.z1) / 2 : r.z0 + 0.5;
+        const p = project(x, portrait ? 2.1 : suite ? 3.49 : 1.6, z);
+        let best;
+        if (inside(p.x, p.y)) {
+          // Search close to the anchor first. A lateral shift can fit an aisle
+          // label between the two desk rows on a narrow portrait screen.
+          let cost = Infinity;
+          for (const dx of [0, -20, 20, -40, 40]) {
+            const px = Math.round(Math.max(half + 5, Math.min(width - half - 5, p.x + dx)));
+            for (const dy of [0, -20, 20, -40, 40, -60, 60, -80, 80]) {
+              const py = Math.round(p.y + dy);
+              const distance = dx * dx + dy * dy;
+              if (
+                distance >= cost ||
+                py < top ||
+                py > bottom ||
+                used.some((o) => Math.abs(o.x - px) < 2 * half && Math.abs(o.y - py) < 38)
+              )
+                continue;
+              const coversFace = hits.some(
+                (h) =>
+                  h.visible &&
+                  !staff[h.id].route &&
+                  Math.abs(h.x - px) < half &&
+                  Math.abs(h.y - scale * 0.39 - py + 15) < scale * 0.37 + 10
+              );
+              const score = distance + (coversFace ? 3600 : 0);
+              if (score < cost) {
+                cost = score;
+                best = { x: px, y: py };
+              }
+            }
+          }
+        }
+        if (pin.hidden !== !best) pin.hidden = !best;
+        if (best) {
+          used.push(best);
+          const transform = 'translate(' + best.x + 'px, ' + best.y + 'px)';
+          if (pin.style.transform !== transform) pin.style.transform = transform;
+        }
       }
     }
-    // Only a few exceptional states need badges at room scale.
     let visible = 0;
     for (const b of signals) {
       const a = frame.agents[b.dataset.id];
+      if (!hits[a.id].visible) {
+        if (!b.hidden) b.hidden = true;
+        continue;
+      }
       const symbol = { 'Awaiting approval': 'clock', Blocked: 'blocked', Completed: 'check' }[a.state];
-      b.hidden = true;
-      if (!symbol || visible >= 4 || scale < 25) continue;
-      const h = hits.find((h) => h.id === a.id);
+      const h = hits[a.id];
       const x = h.x + scale * 0.48,
         y = h.y - scale * 0.72;
-      if (used.some((p) => Math.abs(p.x - x) < 66 && Math.abs(p.y - y) < 33)) continue;
+      const hide =
+        !symbol ||
+        visible >= 4 ||
+        scale < 25 ||
+        x < 18 ||
+        x > width - 18 ||
+        y < top ||
+        y > bottom ||
+        used.some((p) => Math.abs(p.x - x) < half + 15 && Math.abs(p.y - y - 14) < 33);
+      if (b.hidden !== hide) b.hidden = hide;
+      if (hide) continue;
       if (b.dataset.state !== a.state) {
         b.dataset.state = a.state;
         b.replaceChildren(icon(symbol));
-        b.title = a.name + ' · ' + a.state;
+        b.title = a.name + ' · ' + stateName[a.state];
+        b.setAttribute('aria-label', b.title);
       }
-      b.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
-      b.hidden = false;
+      const transform = 'translate(' + Math.round(x) + 'px, ' + Math.round(y) + 'px)';
+      if (b.style.transform !== transform) b.style.transform = transform;
       visible++;
     }
   }
-  for (const kind of ['agents', 'activity', 'settings'])
+  for (const kind of ['agents', 'pending', 'activity', 'settings'])
     el(kind).onclick = () => show(selected?.kind === kind ? null : { kind });
   el('office').onclick = el('close').onclick = () => show(null);
   el('back').onclick = () => show(prior, true);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (e.target.type === 'search' && e.target.value) return;
       if (!menu.hidden) {
         toggleMenu(false);
         el('floor').focus();
-      } else if (selected) show(null);
+      } else if (selected && !cancel()) show(null);
     }
   });
   return {
@@ -288,6 +662,9 @@ export function inspector(invalidate, read) {
     show,
     labels,
     directory,
+    get floor() {
+      return currentFloor;
+    },
     get selection() {
       return selected;
     },

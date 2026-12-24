@@ -6,7 +6,7 @@ Applies to work in this repository. Read the [architecture index](docs/developme
 
 1. Inspect the current main SHA, relevant files, existing tests and open work. Identify canonical source, workflow entry, expected outputs and ownership; do not infer deployment state from filenames.
 2. For material changes, record intent, non-goals, assumptions, affected interfaces, acceptance evidence and rollback. Resolve ambiguities from repository evidence first; ask the owner only for unresolved consequential decisions. Routine small fixes need proportionate planning.
-3. Use an isolated branch from a verified base. Do not push directly to main or merge without owner authorization. Preserve unrelated concurrent work; no force pushes or history rewrites.
+3. Use an isolated branch from a verified base. Do not push directly to main or merge without owner authorization. Preserve unrelated concurrent work; no force pushes or history rewrites. See [Git workflow & regression debugging](docs/development/DEV_GIT_WORKFLOW.md) for deliberate staging, optional local worktrees, offline bisect and safe revert rules.
 4. For behavior changes, reproduce the problem or add a failing test before implementing where feasible; use synthetic fixtures. If a RED run is unavailable, explicitly report the gap. Keep changes minimal; avoid unrelated refactors.
 5. Verify the changed paths, actual diff and relevant tests. For frontend changes edit the canonical source, regenerate the runtime using the existing builder, and check parity. Legacy fragments are not authoritative.
 6. Report exact commit, checks actually run, failures, missing evidence, migration/deployment requirements and rollback. A green CI run is not automatically production acceptance. Do not claim success based solely on generated reports or an agent's assertion.
@@ -65,3 +65,7 @@ Read [handoff](docs/development/HANDOFF.json), [historical archive](docs/develop
 - Architecture review, dependency inventory or technical debt: [architecture review](.agents/skills/architecture-review/SKILL.md).
 
 Use [technical debt review](docs/development/TECHNICAL_DEBT_V110.md) and the offline inventory; never infer deletion permission from static observations.
+
+## Financial Research OS design workstream (proposed)
+
+- Frontend redesign or analytical workspace changes: [financial UI design](.agents/skills/financial-ui-design/SKILL.md). Read [DESIGN.md](DESIGN.md) and the [Research OS checkpoint](docs/development/UI_RESEARCH_OS_HANDOFF.md). These are proposed migration requirements; existing module contracts, UI 2.0 RC1 acceptance and operational boundaries remain authoritative. No third-party design runtime is installed.

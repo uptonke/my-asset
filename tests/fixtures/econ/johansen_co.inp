@@ -1,0 +1,8 @@
+set echo off
+open sample.csv --quiet
+setobs 1 1 --time-series
+johansen 2 a b
+matrix tests = $test
+vecm 2 1 a b
+matrix result = vec(tests) | $jbeta | $jalpha
+mwrite(result, "johansen_co.csv")

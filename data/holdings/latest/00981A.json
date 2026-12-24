@@ -1,30 +1,30 @@
 {
   "schema_version": 1,
   "fund": "00981A",
-  "as_of": "2026-12-11",
-  "fetched_at": "2026-12-12T06:39:32Z",
+  "as_of": "2026-12-23",
+  "fetched_at": "2026-12-23T19:39:21Z",
   "source": "ETFinfo public holdings snapshot fallback",
   "source_quality": "THIRD_PARTY_FALLBACK",
   "source_url": "https://www.etfinfo.tw/etf/00981A/holdings",
   "lookthrough_mode": "EQUITY_LOOKTHROUGH",
-  "coverage_pct": 98.58,
-  "equity_coverage_pct": 93.91,
-  "stale_days": 1,
-  "holdings_count": 51,
-  "reported_holdings_count": 51,
+  "coverage_pct": 97.08,
+  "equity_coverage_pct": 92.03,
+  "stale_days": 0,
+  "holdings_count": 53,
+  "reported_holdings_count": 53,
   "fallback_reason": "Issuer daily PCF is not directly integrated; ETFinfo public snapshot is used as a transparent fallback.",
   "holdings": [
     {
       "id_type": "TICKER",
-      "id": "TX:2026-12:B",
-      "ticker": "TX:2026-12:B",
+      "id": "TX:2027-01:B",
+      "ticker": "TX:2027-01:B",
       "name": "台指期貨",
       "exchange": null,
       "country": "Taiwan",
       "currency": "TWD",
       "asset_class": "derivative",
       "sector": null,
-      "weight": 0.0467,
+      "weight": 0.0505,
       "shares": 1533.0
     },
     {
@@ -37,7 +37,7 @@
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.1694,
+      "weight": 0.1839,
       "shares": 20216000.0
     },
     {
@@ -50,21 +50,8 @@
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0824,
-      "shares": 5673000.0
-    },
-    {
-      "id_type": "TICKER",
-      "id": "2383",
-      "ticker": "2383",
-      "name": "台光電",
-      "exchange": null,
-      "country": "Taiwan",
-      "currency": "TWD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0813,
-      "shares": 5432000.0
+      "weight": 0.0741,
+      "shares": 4793000.0
     },
     {
       "id_type": "TICKER",
@@ -76,8 +63,21 @@
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0736,
+      "weight": 0.072,
       "shares": 7732000.0
+    },
+    {
+      "id_type": "TICKER",
+      "id": "2383",
+      "ticker": "2383",
+      "name": "台光電",
+      "exchange": null,
+      "country": "Taiwan",
+      "currency": "TWD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0675,
+      "shares": 4959000.0
     },
     {
       "id_type": "TICKER",
@@ -89,7 +89,7 @@
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.056,
+      "weight": 0.06,
       "shares": 27417000.0
     },
     {
@@ -103,20 +103,7 @@
       "asset_class": "equity",
       "sector": null,
       "weight": 0.0535,
-      "shares": 8363000.0
-    },
-    {
-      "id_type": "TICKER",
-      "id": "3037",
-      "ticker": "3037",
-      "name": "欣興",
-      "exchange": null,
-      "country": "Taiwan",
-      "currency": "TWD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0525,
-      "shares": 20843000.0
+      "shares": 8132000.0
     },
     {
       "id_type": "TICKER",
@@ -128,8 +115,21 @@
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0519,
-      "shares": 2639000.0
+      "weight": 0.0531,
+      "shares": 2689000.0
+    },
+    {
+      "id_type": "TICKER",
+      "id": "3037",
+      "ticker": "3037",
+      "name": "欣興",
+      "exchange": null,
+      "country": "Taiwan",
+      "currency": "TWD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0488,
+      "shares": 20843000.0
     },
     {
       "id_type": "TICKER",
@@ -141,21 +141,8 @@
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0467,
+      "weight": 0.0368,
       "shares": 2813000.0
-    },
-    {
-      "id_type": "TICKER",
-      "id": "2327",
-      "ticker": "2327",
-      "name": "國巨*",
-      "exchange": null,
-      "country": "Taiwan",
-      "currency": "TWD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0324,
-      "shares": 23519000.0
     },
     {
       "id_type": "TICKER",
@@ -167,7 +154,7 @@
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0323,
+      "weight": 0.0353,
       "shares": 8106000.0
     },
     {
@@ -180,8 +167,34 @@
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0302,
-      "shares": 1224000.0
+      "weight": 0.0342,
+      "shares": 1288000.0
+    },
+    {
+      "id_type": "TICKER",
+      "id": "2327",
+      "ticker": "2327",
+      "name": "國巨*",
+      "exchange": null,
+      "country": "Taiwan",
+      "currency": "TWD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.033,
+      "shares": 23519000.0
+    },
+    {
+      "id_type": "TICKER",
+      "id": "6669",
+      "ticker": "6669",
+      "name": "緯穎",
+      "exchange": null,
+      "country": "Taiwan",
+      "currency": "TWD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0265,
+      "shares": 3897561.0
     },
     {
       "id_type": "TICKER",
@@ -193,7 +206,7 @@
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0249,
+      "weight": 0.0238,
       "shares": 9220000.0
     },
     {
@@ -206,21 +219,8 @@
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0245,
+      "weight": 0.0229,
       "shares": 4539848.0
-    },
-    {
-      "id_type": "TICKER",
-      "id": "2303",
-      "ticker": "2303",
-      "name": "聯電",
-      "exchange": null,
-      "country": "Taiwan",
-      "currency": "TWD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.021,
-      "shares": 60392000.0
     },
     {
       "id_type": "TICKER",
@@ -232,34 +232,21 @@
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0183,
+      "weight": 0.0165,
       "shares": 7342000.0
     },
     {
       "id_type": "TICKER",
-      "id": "6805",
-      "ticker": "6805",
-      "name": "富世達",
+      "id": "2303",
+      "ticker": "2303",
+      "name": "聯電",
       "exchange": null,
       "country": "Taiwan",
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.011,
-      "shares": 1877000.0
-    },
-    {
-      "id_type": "TICKER",
-      "id": "3189",
-      "ticker": "3189",
-      "name": "景碩",
-      "exchange": null,
-      "country": "Taiwan",
-      "currency": "TWD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.011,
-      "shares": 6155000.0
+      "weight": 0.0159,
+      "shares": 44024000.0
     },
     {
       "id_type": "TICKER",
@@ -271,34 +258,21 @@
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0092,
+      "weight": 0.0097,
       "shares": 206900.0
     },
     {
       "id_type": "TICKER",
-      "id": "6669",
-      "ticker": "6669",
-      "name": "緯穎",
+      "id": "6805",
+      "ticker": "6805",
+      "name": "富世達",
       "exchange": null,
       "country": "Taiwan",
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0092,
-      "shares": 1582561.0
-    },
-    {
-      "id_type": "TICKER",
-      "id": "3231",
-      "ticker": "3231",
-      "name": "緯創",
-      "exchange": null,
-      "country": "Taiwan",
-      "currency": "TWD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0089,
-      "shares": 14258000.0
+      "weight": 0.0093,
+      "shares": 1877000.0
     },
     {
       "id_type": "TICKER",
@@ -310,86 +284,8 @@
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0054,
+      "weight": 0.0057,
       "shares": 7956450.0
-    },
-    {
-      "id_type": "TICKER",
-      "id": "8996",
-      "ticker": "8996",
-      "name": "高力",
-      "exchange": null,
-      "country": "Taiwan",
-      "currency": "TWD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.005,
-      "shares": 981000.0
-    },
-    {
-      "id_type": "TICKER",
-      "id": "6510",
-      "ticker": "6510",
-      "name": "精測",
-      "exchange": null,
-      "country": "Taiwan",
-      "currency": "TWD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0043,
-      "shares": 482000.0
-    },
-    {
-      "id_type": "TICKER",
-      "id": "2317",
-      "ticker": "2317",
-      "name": "鴻海",
-      "exchange": null,
-      "country": "Taiwan",
-      "currency": "TWD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.004,
-      "shares": 4637000.0
-    },
-    {
-      "id_type": "TICKER",
-      "id": "3264",
-      "ticker": "3264",
-      "name": "欣銓",
-      "exchange": null,
-      "country": "Taiwan",
-      "currency": "TWD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0031,
-      "shares": 5027000.0
-    },
-    {
-      "id_type": "TICKER",
-      "id": "6271",
-      "ticker": "6271",
-      "name": "同欣電",
-      "exchange": null,
-      "country": "Taiwan",
-      "currency": "TWD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0029,
-      "shares": 3510000.0
-    },
-    {
-      "id_type": "TICKER",
-      "id": "2891",
-      "ticker": "2891",
-      "name": "中信金",
-      "exchange": null,
-      "country": "Taiwan",
-      "currency": "TWD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0022,
-      "shares": 9355000.0
     },
     {
       "id_type": "TICKER",
@@ -401,8 +297,60 @@
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0022,
-      "shares": 372000.0
+      "weight": 0.0052,
+      "shares": 667000.0
+    },
+    {
+      "id_type": "TICKER",
+      "id": "8996",
+      "ticker": "8996",
+      "name": "高力",
+      "exchange": null,
+      "country": "Taiwan",
+      "currency": "TWD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0049,
+      "shares": 981000.0
+    },
+    {
+      "id_type": "TICKER",
+      "id": "2317",
+      "ticker": "2317",
+      "name": "鴻海",
+      "exchange": null,
+      "country": "Taiwan",
+      "currency": "TWD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0045,
+      "shares": 4637000.0
+    },
+    {
+      "id_type": "TICKER",
+      "id": "6271",
+      "ticker": "6271",
+      "name": "同欣電",
+      "exchange": null,
+      "country": "Taiwan",
+      "currency": "TWD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0036,
+      "shares": 4010000.0
+    },
+    {
+      "id_type": "TICKER",
+      "id": "6510",
+      "ticker": "6510",
+      "name": "精測",
+      "exchange": null,
+      "country": "Taiwan",
+      "currency": "TWD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0036,
+      "shares": 482000.0
     },
     {
       "id_type": "TICKER",
@@ -414,8 +362,34 @@
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0021,
-      "shares": 11951000.0
+      "weight": 0.0034,
+      "shares": 16951000.0
+    },
+    {
+      "id_type": "TICKER",
+      "id": "2891",
+      "ticker": "2891",
+      "name": "中信金",
+      "exchange": null,
+      "country": "Taiwan",
+      "currency": "TWD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0023,
+      "shares": 9355000.0
+    },
+    {
+      "id_type": "TICKER",
+      "id": "3264",
+      "ticker": "3264",
+      "name": "欣銓",
+      "exchange": null,
+      "country": "Taiwan",
+      "currency": "TWD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0019,
+      "shares": 3114000.0
     },
     {
       "id_type": "TICKER",
@@ -427,21 +401,8 @@
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0016,
+      "weight": 0.0017,
       "shares": 2332000.0
-    },
-    {
-      "id_type": "TICKER",
-      "id": "4979",
-      "ticker": "4979",
-      "name": "華星光",
-      "exchange": null,
-      "country": "Taiwan",
-      "currency": "TWD",
-      "asset_class": "equity",
-      "sector": null,
-      "weight": 0.0012,
-      "shares": 957000.0
     },
     {
       "id_type": "TICKER",
@@ -453,8 +414,21 @@
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0012,
+      "weight": 0.0013,
       "shares": 3921000.0
+    },
+    {
+      "id_type": "TICKER",
+      "id": "1590",
+      "ticker": "1590",
+      "name": "亞德客-KY",
+      "exchange": null,
+      "country": "Taiwan",
+      "currency": "TWD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0009,
+      "shares": 208000.0
     },
     {
       "id_type": "TICKER",
@@ -466,21 +440,34 @@
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0009,
+      "weight": 0.0008,
       "shares": 69000.0
     },
     {
       "id_type": "TICKER",
-      "id": "8358",
-      "ticker": "8358",
-      "name": "金居",
+      "id": "2049",
+      "ticker": "2049",
+      "name": "上銀",
       "exchange": null,
       "country": "Taiwan",
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
-      "weight": 0.0007,
-      "shares": 654000.0
+      "weight": 0.0006,
+      "shares": 350000.0
+    },
+    {
+      "id_type": "TICKER",
+      "id": "4979",
+      "ticker": "4979",
+      "name": "華星光",
+      "exchange": null,
+      "country": "Taiwan",
+      "currency": "TWD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0005,
+      "shares": 444000.0
     },
     {
       "id_type": "TICKER",
@@ -497,16 +484,16 @@
     },
     {
       "id_type": "TICKER",
-      "id": "6187",
-      "ticker": "6187",
-      "name": "萬潤",
+      "id": "3596",
+      "ticker": "3596",
+      "name": "智易",
       "exchange": null,
       "country": "Taiwan",
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
       "weight": 0.0004,
-      "shares": 121000.0
+      "shares": 400000.0
     },
     {
       "id_type": "TICKER",
@@ -536,16 +523,42 @@
     },
     {
       "id_type": "TICKER",
-      "id": "1590",
-      "ticker": "1590",
-      "name": "亞德客-KY",
+      "id": "6187",
+      "ticker": "6187",
+      "name": "萬潤",
       "exchange": null,
       "country": "Taiwan",
       "currency": "TWD",
       "asset_class": "equity",
       "sector": null,
       "weight": 0.0003,
-      "shares": 78000.0
+      "shares": 121000.0
+    },
+    {
+      "id_type": "TICKER",
+      "id": "1319",
+      "ticker": "1319",
+      "name": "東陽",
+      "exchange": null,
+      "country": "Taiwan",
+      "currency": "TWD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0003,
+      "shares": 800000.0
+    },
+    {
+      "id_type": "TICKER",
+      "id": "2455",
+      "ticker": "2455",
+      "name": "全新",
+      "exchange": null,
+      "country": "Taiwan",
+      "currency": "TWD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0002,
+      "shares": 200000.0
     },
     {
       "id_type": "TICKER",
@@ -617,6 +630,19 @@
       "id": "2637",
       "ticker": "2637",
       "name": "慧洋-KY",
+      "exchange": null,
+      "country": "Taiwan",
+      "currency": "TWD",
+      "asset_class": "equity",
+      "sector": null,
+      "weight": 0.0,
+      "shares": 1000.0
+    },
+    {
+      "id_type": "TICKER",
+      "id": "3231",
+      "ticker": "3231",
+      "name": "緯創",
       "exchange": null,
       "country": "Taiwan",
       "currency": "TWD",

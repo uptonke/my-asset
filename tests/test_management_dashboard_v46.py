@@ -145,7 +145,7 @@ a.deepEqual(perfFilterRows(null,'','pnl'),[]);
 
     def test_terminal_ui_consistency_v467(self):
         self.assertIsNotNone(self.dom.find("link", href="assets/css/94-ui-consistency.css?v=ui469"))
-        self.assertEqual(self.dom.find("span", class_="terminal-ui-version").string, "UI v4.7.9.8")
+        self.assertEqual(self.dom.find("span", class_="terminal-ui-version").string, "UI 2.0.0 RC1")
         for name in ("perf", "aloc", "attr", "audt"):
             local_css = (ROOT / f"assets/css/99-{name}-workspace.css").read_text(encoding="utf-8")
             self.assertNotIn(".ws-overview {display:grid;gap:10px", local_css)
@@ -276,10 +276,29 @@ a.deepEqual(terminalAxis(null,1),[]);
         summary = self.dom.select_one(".terminal-overview-page")
         hero = summary.select_one(".terminal-hero")
         nav = summary.select_one(".nav-change-overview")
-        self.assertEqual(hero.find_next_sibling(), nav)
+        # UI 1.1.0 deliberately prioritizes historical results before NAV change.
+        shortcuts = summary.select_one(".terminal-shortcuts")
+        history = summary.find(id="portfolio-overview")
+        self.assertIsNotNone(shortcuts)
+        self.assertIsNotNone(history)
+        self.assertEqual(nav.get("id"), "port-nav-change")
+        self.assertIs(hero.find_next_sibling(), shortcuts)
+        self.assertIs(shortcuts.find_next_sibling(), history)
+        self.assertIs(history.find_next_sibling(), nav)
+        for element in (hero, shortcuts, history, nav):
+            self.assertIs(element.parent, summary)
         self.assertIn(".terminal-overview-page>.terminal-hero {order:1}", self.css)
-        self.assertIn(".terminal-overview-page>.nav-change-overview {order:2}", self.css)
-        self.assertIn(".terminal-overview-page>.terminal-shortcuts {order:3}", self.css)
+        self.assertIn(".terminal-overview-page>.terminal-shortcuts {order:2}", self.css)
+        self.assertIn(".terminal-overview-page>.management-overview {order:3}", self.css)
+        self.assertIn(".terminal-overview-page>.nav-change-overview {order:4}", self.css)
+        for target in (history, nav):
+            self.assertEqual(target.get("tabindex"), "-1")
+            self.assertEqual(len(self.dom.find_all(id=target["id"])), 1)
+            button = next(
+                (b for b in summary.select(".terminal-page-heading button") if "getElementById('" + target["id"] + "')" in b.get("@click", "")), None)
+            self.assertIsNotNone(button)
+            self.assertIn(".focus({preventScroll:true})", button["@click"])
+            self.assertIn(".scrollIntoView({block:'start'})", button["@click"])
         self.assertIn(".nav-change-overview-grid>.ws-card {box-sizing:border-box", self.css)
         self.assertIn("navResidualMoney(navLiveWindow.components_twd?.unexplained_twd)", str(nav))
         self.assertEqual(len(nav.select(".nav-change-overview-grid article")), 2)
@@ -307,7 +326,7 @@ a.deepEqual(terminalAxis(null,1),[]);
         # Cache-busting version tracks the current dashboard release.
         links = self.dom.find_all("link", href=lambda h: bool(h and h.split("?", 1)[0] == "assets/css/96-terminal-redesign.css"))
         self.assertEqual(len(links), 1)
-        self.assertEqual(links[0]["href"], "assets/css/96-terminal-redesign.css?v=perf-report-control-v100-ci1")
+        self.assertEqual(links[0]["href"], "assets/css/96-terminal-redesign.css?v=ui-responsive-v120-ci1")
         self.assertIn("stylesheet", links[0].get("rel", []))
         for token in (".terminal-sidebar", ".terminal-mobile-nav", ".terminal-hero",
                       "grid-template-columns:var(--workbench-sidebar) minmax(0,1fr)",
@@ -315,6 +334,76 @@ a.deepEqual(terminalAxis(null,1),[]);
             self.assertIn(token, self.css)
         self.assertNotIn("user-scalable=no", self.dom.find("meta", attrs={"name":"viewport"})["content"])
         self.assertIsNotNone(self.dom.find("label", attrs={"for":"terminal-mobile-view"}))
+
+    def test_visual_system_v130(self):
+        links = self.dom.find_all("link", rel="stylesheet")
+        self.assertEqual(links[-3]["href"], "assets/css/100-ui-visual-system.css?v=ui-v130")
+        style = (ROOT / "assets/css/100-ui-visual-system.css").read_text(encoding="utf-8")
+        for token in ("--visual-muted:#b9c8da", "--visual-border:#334155",
+                      ".terminal-nav-button.is-current", ".port-chart-gridline",
+                      "prefers-reduced-motion:reduce", "font-variant-numeric:tabular-nums"):
+            self.assertIn(token, style)
+        self.assertNotIn("display:none", style)
+        self.assertNotIn("overflow:hidden", style)
+        bundle = (ROOT / "assets/js/app.bundle.js").read_text(encoding="utf-8")
+        self.assertIn("Chart.defaults.color = '#b9c8da'", bundle)
+        self.assertIn("Chart.defaults.font.size = 12", bundle)
+        self.assertIn("perf-control-v100-ci1-ui-v130", self.html)
+
+    def test_workspace_refinement_v140(self):
+        links = self.dom.find_all("link", rel="stylesheet")
+        self.assertEqual(links[-2]["href"], "assets/css/101-ui-workspace-refinement.css?v=ui-v140")
+        style = (ROOT / "assets/css/101-ui-workspace-refinement.css").read_text(encoding="utf-8")
+        for token in (".port-chart h4", ".nav-change-gridline", ".nav-change-mobile-axis",
+                      ".risk-chart-note", ".mc-chart-axis", ".aloc-code", ".attr-code",
+                      ".audt-closeout-note", ".agent-kpi>span", ".ui-axis span"):
+            self.assertIn(token, style)
+        for forbidden in ("display:none", "overflow:hidden", "stroke-width:", "grid-template-columns:",
+                          ".nav-change-fill-", ".risk-chart-negative", ".port-chart-line",
+                          ".mc-var-swatch", ".mc-es-swatch", ".aloc-outside", ".agent-delta-up"):
+            self.assertNotIn(forbidden, style)
+
+    def test_research_os_shell_v482_stylesheet_order(self):
+        links = [link["href"] for link in self.dom.find_all("link", rel="stylesheet")]
+        expected = [
+            "assets/css/100-ui-visual-system.css?v=ui-v130",
+            "assets/css/101-ui-workspace-refinement.css?v=ui-v140",
+            "assets/css/102-research-os-shell.css?v=ui-v486",
+        ]
+        self.assertEqual(links[-3:], expected)
+        for href in expected:
+            self.assertEqual(links.count(href), 1)
+        style = (ROOT / "assets/css/102-research-os-shell.css").read_text(encoding="utf-8")
+        self.assertIn(".terminal-main.ros-active", style)
+        self.assertIn(".terminal-sidebar.ros-active", style)
+        self.assertIn(".ros-mode-toggle", style)
+        self.assertNotIn("Chart.defaults", style)
+        # Existing UI versions and financial/authorization controls remain covered
+        # by the original tests; only the intentional style-layer order changed.
+
+    def test_responsive_keyboard_and_holdings_v120(self):
+        main = self.dom.find(id="terminal-main")
+        self.assertEqual(main["tabindex"], "-1")
+        skip = self.dom.find(id="terminal-skip-main")
+        self.assertEqual(skip["href"], "#terminal-main")
+        self.assertIn(".focus({preventScroll:true})", skip["@click.prevent"])
+        body = self.dom.find(id="holdingsBodyScroll")
+        head = self.dom.find(id="holdingsHeaderScroll")
+        self.assertEqual(body["tabindex"], "0")
+        self.assertEqual(body["role"], "region")
+        self.assertEqual(body["@scroll"], "syncHoldingsHeaderScroll")
+        self.assertEqual([x["style"] for x in body.find_all("col")], [x["style"] for x in head.find_all("col")])
+        self.assertEqual(len(head.find_all("th", scope="col")), 23)
+        empty = body.find(id="holdings-empty-desktop")
+        self.assertEqual(empty["v-if"], "holdingsVisibleStats.visible===0")
+        self.assertEqual(empty.find("td")["colspan"], "23")
+        self.assertIn("!cloudHydrated", str(empty))
+        self.assertEqual(self.dom.find(id="holdings-empty-mobile")["v-if"], "holdingsVisibleStats.visible===0")
+        self.assertEqual(self.dom.find(id="ledger-table-scroll")["tabindex"], "0")
+        grid = self.dom.select_one(".ledger-responsive-grid")
+        self.assertEqual([x.get("id") for x in grid.find_all("div", recursive=False)], ["ledger-wizard", "ledger-sop", "ledger-records"])
+        for token in ("table-layout:fixed;width:2954px", ".holdings-fake-header-anchor {position:sticky", "@media(min-width:1600px)", "@media(min-width:1800px)", ".terminal-skip-link:focus"):
+            self.assertIn(token, self.css)
 
     def test_bloomberg_terminal_theme(self):
         shell = self.dom.find(id="app")
@@ -354,7 +443,7 @@ a.deepEqual(terminalAxis(null,1),[]);
         self.assertIn('v-if="econDisplayReport?.panel"', self.html)
         self.assertIn('v-model.number="econDiagnosticLag"', self.html)
         self.assertIn('econForecastChart(r,m)', self.html)
-        self.assertIn("Chart.defaults.borderColor = '#383838'", bundle)
+        self.assertIn("Chart.defaults.borderColor = '#334155'", bundle)
         self.assertIn("borderColor: '#ffab40'", bundle)
 
     def test_dashboard_width_containment_without_clipping(self):
@@ -567,10 +656,20 @@ a.equal(audtCountDelta({...reg,current:{n:null}},'n'),'—');
         self.assertIn('v-model.number="econDiagnosticLag"', str(econ))
         self.assertIn("參考樣本晚於研究週", str(econ))
         self.assertIsNotNone(econ.find(id="econ-lifecycle").find("table", class_="risk-data-table"))
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610-lab1"))
         css = (ROOT / "assets/css/97-risk-workspace.css").read_text(encoding="utf-8")
         self.assertIn("@media(max-width:600px)", css)
         self.assertNotIn("overflow-x:hidden", css)
+
+    def test_estimator_workspace(self):
+        lab = self.dom.find(id="financial-econometrics-v11").find("section", class_="econ-lab")
+        self.assertIsNotNone(lab)
+        self.assertEqual(lab.find("template")["v-if"], "labData && labView")
+        self.assertEqual([node["v-model"] for node in lab.find_all("select")],
+                         ["labIntercept", "labAsset", "labSquared", "labShock"])
+        self.assertIn("本期尚無可用", str(lab))
+        self.assertIn("Hansen J", str(lab))
+        self.assertIn("Johansen", str(lab))
 
     def test_risk_polish_scope_and_chart(self):
         risk = self.dom.find(id="research-risk")

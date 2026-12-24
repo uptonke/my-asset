@@ -850,4 +850,25 @@ class NavChangeTests(unittest.TestCase):
         p["rows"][0]["price_twd"]+=1.
         with self.assertRaises(ValueError):summarize(p,c)
 
+# V111 runtime archive boundary needs the pinned financial Python dependencies.
+class ControllerArchiveRuntimeBoundary(unittest.TestCase):
+    def test_correlated_archive_write_denial_before_rpc(self):
+        from unittest.mock import patch, Mock
+        import pandas as pd
+        from econometrics_vintage_archive import archive_status
+        from econometrics_prospective import validate_status
+        from econometrics_prospective_controller import capture_status
+        from econometrics_panel import decision
+        client=Mock()
+        client.rpc.side_effect=AssertionError("unauthorized archive RPC")
+        origin="2026-12-12"
+        report={"status":"RESEARCH_ONLY","panel":{"timestamps":[origin],"observed_at":(decision(origin)+pd.Timedelta(minutes=5)).isoformat()},"cross_asset_summary":{}}
+        with patch("econometrics_vintage_archive.archive_payload",side_effect=AssertionError("unexpected archive build")):
+            self.assertEqual(archive_status(report,client,allow_write=False)["status"],"NOT_ATTEMPTED")
+        with patch("econometrics_prospective.read_records",return_value=[]), patch("econometrics_prospective.freeze",side_effect=AssertionError("unexpected fit")):
+            status=capture_status(report,client,allow_write=False)
+            self.assertEqual(status["status"],"CAPTURE_NOT_AUTHORIZED")
+            self.assertTrue(validate_status(status))
+        client.rpc.assert_not_called()
+
 if __name__=="__main__":unittest.main()

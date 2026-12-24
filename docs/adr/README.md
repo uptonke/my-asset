@@ -30,3 +30,17 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0008 — Standalone synthetic headquarters](0008-hq-presentation.md) (proposed)
 
 - [ADR 0009 — Scheduled price snapshot and browser display](0009-price-background-sync.md) (proposed)
+
+- [ADR 0010 — PERF recovery and disabled admission](0010-perf-recovery-disabled-admission.md) (proposed)
+
+- [ADR 0011 — 分頁內的總部模擬決策](0011-hq-local-decisions.md) (proposed)
+
+- [ADR 0012 — PERF strict publication fence and terminal recovery](0012-perf-strict-publication-fence.md) (proposed)
+
+- [ADR 0013 — Reversible Research OS shell](0013-research-os-shell.md) (proposed)
+
+- [ADR 0014 — Daily risk input availability](0014-mc-daily-timing.md) (proposed)
+
+- [ADR 0015 — Daily training coverage policy and span-stratified evaluation](0015-mc-daily-coverage-policy.md) (proposed)
+
+- [ADR 0016 — AOS incremental Skill-first boundaries and versioned Skill Receipt contract](0016-aos-skill-first-boundaries.md) (proposed)

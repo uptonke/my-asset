@@ -11,6 +11,7 @@ fs.mkdirSync(out,{recursive:true});
 const deps=path.join(process.env.UI_DEPS,'node_modules');
 const hasEcon=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-econometrics"');
 const hasPerfControl=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="perf-report-control"');
+const hasPerf102=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('!perfDispatchAuthorized');
 const hasStat093=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('aria-label="圖表情境 rf"');
 const hasResearchDashboard=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="econ-research-dashboard-v1711"');
 const hasAgent=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-agent"');
@@ -18,8 +19,14 @@ const hasAgentTabs=fs.readFileSync(path.join(root,'index.html'),'utf8').includes
 if(!process.env.UI_ROOT)assert.ok(hasEcon,'Candidate must contain ECON workspace');
 const hasCloseout=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="audt-closeout"');
 const hasCompactAudit=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('audt-compact-kpis');
+const hasResponsive=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="terminal-skip-main"');
+const hasIa=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="port-nav-change"');
+const hasUiReadiness=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('data-portfolio-readiness');
 const hasNavPolish=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('class="nav-change-mobile"');
-const hasNavCloseout=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('UI v4.7.9.8</span>');
+const hasVisual130=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('100-ui-visual-system.css?v=ui-v130');
+const hasVisual140=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('101-ui-workspace-refinement.css?v=ui-v140');
+const hasFinal200=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('UI 2.0.0 RC1</span>');
+const hasNavCloseout=hasVisual130||fs.readFileSync(path.join(root,'index.html'),'utf8').includes('UI v4.7.9.8</span>');
 const origin='http://localhost:4173';
 const hasDetail=fs.existsSync(path.join(root,'assets/js/agent-cro-selection-v191.mjs'));
 const hasStatGovernance=fs.existsSync(path.join(root,'assets/js/agent-statistical-governance-v192.mjs'));
@@ -202,17 +209,17 @@ const researchRaw=JSON.stringify(researchSummary);
 const researchEnvelope={report_id:researchId,recorded_at:'2026-12-13T13:00:00Z',summary_text:researchRaw,summary_sha256:createHash('sha256').update(researchRaw).digest('hex'),archive_status:'ARCHIVED',receipt_bytes:Buffer.byteLength(researchRaw)+512,capacity:{full_limit_bytes:64000000,full_used_bytes:16000000,block_bytes:14000000,receipt_bytes:1000000,legacy_bytes:1000000,unique_blocks:10,full_receipts:2,latest_full_new_bytes:500000,index_encoded_saved_bytes:400000,monitor_limit_bytes:8000000,monitor_used_before_bytes:0,monitor_receipts_before:0}};
 const mock=`window.supabase={createClient(){const seed=${JSON.stringify(seed)};return {
  auth:{getSession:async()=>({data:{session:{user:{id:'synthetic-ui'}}},error:null}),getUser:async()=>({data:{user:{id:'synthetic-ui'}},error:null}),signOut:async()=>({error:null})},
- from(table){if(table==='agent_research_telemetry_v1861'&&${hasDetail}){
+ from(table){window.__uiAuditCalls=window.__uiAuditCalls||{};const auditKey='table:'+table;window.__uiAuditCalls[auditKey]=(window.__uiAuditCalls[auditKey]||0)+1;if(table==='agent_research_telemetry_v1861'&&${hasDetail}){
  let mode=null;return {select(){return this},eq(k,v){if(k==='mode')mode=v;return this},order(){return this},limit:async()=>({data:mode==='DRY_RUN'?[${JSON.stringify(fixtureReceipt)}]:[],error:null})};
  }if(table!=='portfolio_db'){
  if(!['cro_review_history_v140','cro_decision_log_v160','cro_ledger_link_v164','cro_counterfactual_registry_v172'].includes(table))throw Error('Unexpected mock table '+table);
  window.__uiAgentReads=window.__uiAgentReads||{};window.__uiAgentReads[table]=(window.__uiAgentReads[table]||0)+1;
  return {select(){return this},eq(){return this},order(){return this},limit:async()=>({data:[],error:null}),insert(){window.__uiAgentWrites=(window.__uiAgentWrites||0)+1;throw Error('Unexpected research write')}};
  }return {
- select(){return this},eq(){return this},single:async()=>({data:{...seed,...(sessionStorage.getItem('ui-mock-stat-market')==='zero'?{macro_meta:{market_rf:0,market_rm:0,market_sm:0}}:{}),settings:{...seed.settings,...JSON.parse(localStorage.getItem('ui-mock-settings')||'{}')}},error:null}),
+ select(){return this},eq(){return this},single:async()=>{if(window.__uiHoldPortfolio){await new Promise(resolve=>window.__uiReleasePortfolio=resolve);window.__uiHoldPortfolio=false;}const mode=sessionStorage.getItem('ui-mock-portfolio-read');if(mode==='fail')return {data:null,error:{message:'Synthetic cloud read failure'}};return {data:{...seed,...(mode==='missing'?{ledger_data:null}:{}),...(sessionStorage.getItem('ui-mock-stat-market')==='zero'?{macro_meta:{market_rf:0,market_rm:0,market_sm:0}}:{}),settings:{...seed.settings,...JSON.parse(localStorage.getItem('ui-mock-settings')||'{}')}},error:null};},
  update(row){if(row.settings)localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {eq(){return this},select(){return this},single:async()=>({data:{id:1},error:null})}},
  upsert:async row=>{localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {error:null}}}},
- rpc:async name=>{if(name==='get_econ_dashboard_v1711'){window.__uiEconDashboardRequests=(window.__uiEconDashboardRequests||0)+1;const d=${JSON.stringify(researchEnvelope)};if(window.__uiEconDashboardTamper)d.summary_sha256='0'.repeat(64);return {data:d,error:null}}if(name==='get_econometrics_detail_v132')window.__uiEconRequests=(window.__uiEconRequests||0)+1;return {data:null,error:{message:'Synthetic RPC unavailable: '+name}}}
+ rpc:async name=>{window.__uiAuditCalls=window.__uiAuditCalls||{};const auditKey='rpc:'+name;window.__uiAuditCalls[auditKey]=(window.__uiAuditCalls[auditKey]||0)+1;if(name==='get_econ_dashboard_v1711'){window.__uiEconDashboardRequests=(window.__uiEconDashboardRequests||0)+1;const d=${JSON.stringify(researchEnvelope)};if(window.__uiEconDashboardTamper)d.summary_sha256='0'.repeat(64);return {data:d,error:null}}if(name==='get_econometrics_detail_v132')window.__uiEconRequests=(window.__uiEconRequests||0)+1;return {data:null,error:{message:'Synthetic RPC unavailable: '+name}}}
  }}};`;
 const browser=await chromium.launch({headless:true});
 const errors=[];
@@ -227,7 +234,7 @@ try{
    if(url.origin===origin){
     const p=decodeURIComponent(url.pathname);
     if(p.startsWith('/data/'))return route.fulfill({json:{}});
-    if(p==='/'||p==='/index.html'||p.startsWith('/assets/')||p.startsWith('/scripts/')){
+    if(p==='/'||p==='/index.html'||p==='/hq.html'||p.startsWith('/assets/')||p.startsWith('/scripts/')){
      const file=path.resolve(root,'.'+(p==='/'?'/index.html':p));
      if(file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});
     }
@@ -239,7 +246,15 @@ try{
    if(url.hostname==='cdnjs.cloudflare.com'&&url.pathname.endsWith('.css'))return route.fulfill({contentType:'text/css',body:''});
    return route.abort('blockedbyclient'); // never contact actual accounts or APIs
   });
+  if(hasUiReadiness)await page.addInitScript(()=>{if(!sessionStorage.getItem('ui-readiness-initialized')){sessionStorage.setItem('ui-readiness-initialized','1');window.__uiHoldPortfolio=true;}});
   await page.goto(origin);
+  if(hasUiReadiness){
+   await page.waitForFunction(()=>typeof window.__uiReleasePortfolio==='function');
+   const hero=page.locator('.terminal-hero[data-portfolio-readiness="loading"]');
+   await hero.waitFor({state:'attached'});
+   assert.deepEqual((await hero.locator('strong').allTextContents()).map(x=>x.trim()),['—','—','—','—'],'pending cloud read is not zero');
+   await page.evaluate(()=>window.__uiReleasePortfolio());
+  }
   if(fs.existsSync(path.join(root,'assets/js/agent-evidence-v190.mjs')) && fs.existsSync(path.join(root,'scripts/agent_evidence_worker_v190.mjs'))){
    const anchor='2026-01-10',now='2026-01-11T00:00:00Z';
    const p={as_of:anchor,generated_at:'2026-01-10T12:00:00Z',source_version:'RECORDED_AUTOMATED_RECONCILED',source_sha256:'a'.repeat(64)};
@@ -308,8 +323,16 @@ try{
   }
   await page.locator('#terminal-fx').waitFor({state:'visible'});
   await page.getByText('系統初始化中（Supabase 同步中）...',{exact:true}).waitFor({state:'hidden'});
+  if(hasUiReadiness){
+   const hero=page.locator('.terminal-hero[data-portfolio-readiness="ready"]');
+   await hero.waitFor({state:'visible'});
+   assert.match(await hero.locator('.terminal-hero-primary strong').innerText(),/^NT\$\s*0(?:\.0+)?$/,'loaded empty ledger is a genuine zero');
+  }
   const uiVersion=await page.locator('.terminal-ui-version').innerText();
-  if(hasNavCloseout)assert.equal(uiVersion,'UI v4.7.9.8');
+  if(hasFinal200)assert.equal(uiVersion,'UI 2.0.0 RC1');
+  else if(hasVisual140)assert.equal(uiVersion,'UI 1.4.0');
+  else if(hasVisual130)assert.equal(uiVersion,'UI 1.3.0');
+  else if(hasNavCloseout)assert.equal(uiVersion,'UI v4.7.9.8');
   else if(hasNavPolish)assert.equal(uiVersion,'UI v4.7.9');
   else assert.match(uiVersion,/^UI v4\.6\./);
   const nav=[['summary','#portfolio-overview','PORT'],['performance','#research-performance','PERF'],['risk-attribution','#research-risk','RISK'],['allocation-policy','#research-allocation','ALOC'],['decision-attribution','#research-decision','ATTR'],['governance','#research-quality','AUDT']];
@@ -335,19 +358,35 @@ try{
      }).slice(0,12).map(el=>({tag:el.tagName,id:el.id,className:String(el.className).slice(0,130),right:Math.round(el.getBoundingClientRect().right)}))};
    });
    assert.equal(overflow,null,label+' '+code+' document overflow '+JSON.stringify(overflow));
+   if(code==='PORT'&&hasVisual130){
+    const theme=await page.locator('#app').evaluate(el=>{
+     const style=getComputedStyle(el);
+     const hero=el.querySelector('.terminal-hero-primary');
+     const selected=el.querySelector('.terminal-nav-button.is-current');
+     return {canvas:style.backgroundColor,hero:getComputedStyle(hero).backgroundColor,
+      heroRadius:getComputedStyle(hero).borderTopLeftRadius,
+      selectedColor:getComputedStyle(selected).color,selectedShadow:getComputedStyle(selected).boxShadow};
+    });
+    assert.equal(theme.canvas,'rgb(11, 18, 32)');
+    assert.equal(theme.hero,'rgb(17, 27, 43)');
+    assert.equal(theme.heroRadius,'8px');
+    assert.equal(theme.selectedColor,'rgb(217, 173, 87)');
+    assert.notEqual(theme.selectedShadow,'none');
+   }
    if(code==='PORT'&&hasNavPolish){
     const card=page.locator('.nav-change-overview');
-    assert.equal(await card.evaluate(el=>el.previousElementSibling?.matches('.terminal-hero')),true);
+    assert.equal(await card.evaluate(el=>el.previousElementSibling?.matches(document.getElementById('port-nav-change')?'#portfolio-overview':'.terminal-hero')),true);
     assert.match(await card.innerText(),/−250/);
     if(hasNavCloseout){
       const layout=await card.evaluate(el=>{
-        const hero=el.previousElementSibling,shortcuts=el.nextElementSibling,history=shortcuts?.nextElementSibling;
+        const hero=document.querySelector('.terminal-overview-page>.terminal-hero'),shortcuts=document.querySelector('.terminal-overview-page>.terminal-shortcuts'),history=document.getElementById('portfolio-overview');
         const box=n=>{const r=n.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height};};
         const cards=[...el.querySelectorAll('.nav-change-overview-grid > .ws-card')].map(n=>{const c=getComputedStyle(n);return {border:c.borderTopWidth,style:c.borderTopStyle,background:c.backgroundColor,top:box(n).top};});
         return {hero:box(hero),nav:box(el),shortcuts:box(shortcuts),history:box(history),cards};
       });
       assert.ok(layout.hero.height>0&&layout.hero.bottom<=layout.nav.top+1,label+' NAV must appear below hero '+JSON.stringify(layout));
-      assert.ok(layout.nav.bottom<=layout.shortcuts.top+1&&layout.shortcuts.bottom<=layout.history.top+1,label+' overview visual order');
+      if(hasIa)assert.ok(layout.hero.bottom<=layout.shortcuts.top+1&&layout.shortcuts.bottom<=layout.history.top+1&&layout.history.bottom<=layout.nav.top+1,label+' overview result-first visual order');
+      else assert.ok(layout.nav.bottom<=layout.shortcuts.top+1&&layout.shortcuts.bottom<=layout.history.top+1,label+' overview visual order');
       assert.equal(layout.cards.length,2);
       for(const c of layout.cards){assert.equal(c.border,'1px');assert.equal(c.style,'solid');assert.equal(c.background,'rgb(17, 27, 43)');}
       if(label==='mobile')assert.ok(layout.cards[0].top<layout.cards[1].top,'mobile stacked attribution cards');
@@ -355,7 +394,8 @@ try{
     }
    }
    if(code==='PERF'){
-    if(hasPerfControl){await page.getByRole('button',{name:'生成私人績效報告',exact:true}).waitFor({state:'visible'});assert.equal(await page.locator('#perf-report-control a').getAttribute('href'),'https://github.com/uptonke/my-asset/actions/workflows/update-private-performance-attribution.yml');}
+    if(hasIa){assert.equal(await page.getByRole('navigation',{name:'績效快速導覽'}).count(),1);assert.ok(await page.getByRole('navigation',{name:'績效快速導覽'}).evaluate(el=>Boolean(el.compareDocumentPosition(document.getElementById('perf-nav-change'))&Node.DOCUMENT_POSITION_FOLLOWING)));}
+    if(hasPerfControl){await page.getByRole('button',{name:'生成私人績效報告',exact:true}).waitFor({state:'visible'});assert.equal(await page.locator('#perf-report-control a').getAttribute('href'),'https://github.com/uptonke/my-asset/actions/workflows/update-private-performance-attribution.yml');if(hasUiReadiness){await page.waitForFunction(blocked=>{const b=[...document.querySelectorAll('#perf-report-control button')];return b.length===3&&b[0].disabled===blocked&&b.slice(1).every(x=>!x.disabled);},hasPerf102);assert.match(await page.locator('#perf-control-readiness').innerText(),hasPerf102?/正式派送未授權/:/伺服器確認/);}}
     const period=page.locator('#perf-pnl-period');
     assert.equal(await period.inputValue(),'1W');
     assert.match(await page.locator('.perf-kpis').innerText(),/2\.50%/);
@@ -369,6 +409,17 @@ try{
       const chart=panel.locator(label==='mobile'?'.nav-change-mobile':'.nav-change-desktop');
       await chart.waitFor({state:'visible'});
       if(hasPerfControl&&label!=='mobile'){const svg=chart.locator('svg');const bounds=await svg.boundingBox(),parent=await chart.boundingBox();assert.ok(bounds&&parent&&bounds.width>=parent.width*.95&&bounds.height>100,'waterfall uses full width and visible height');}
+      if(hasVisual140){
+        if(label==='mobile'){
+          const axis=chart.locator('.nav-change-mobile-axis');
+          assert.equal(await axis.evaluate(el=>getComputedStyle(el).color),'rgb(185, 200, 218)');
+        }else{
+          const grid=chart.locator('.nav-change-gridline').first();
+          assert.equal(await grid.evaluate(el=>getComputedStyle(el).stroke),'rgb(51, 65, 85)');
+          const tick=chart.locator('svg g>text[text-anchor="end"]').first();
+          assert.equal(await tick.evaluate(el=>getComputedStyle(el).fill),'rgb(185, 200, 218)');
+        }
+      }
       assert.equal(await panel.locator('.nav-change-kpis > .ws-card').count(),4);
       assert.equal(await panel.locator('.nav-change-kpis').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),label==='mobile'?2:4);
       assert.equal(await panel.locator(label==='mobile'?'.nav-change-desktop':'.nav-change-mobile').isVisible(),false);
@@ -399,12 +450,18 @@ try{
     const row=page.locator('.aloc-comparison tbody tr').first();
     assert.match(await row.innerText(),/-2\.00%/);
     assert.match(await row.innerText(),/ABOVE_MAX/);
+    if(hasVisual140){
+      const tick=page.locator('.aloc-comparison .ui-axis span').first();
+      assert.equal(await tick.evaluate(el=>getComputedStyle(el).color),'rgb(185, 200, 218)');
+    }
    }
    if(code==='ATTR'){
+    if(hasIa){const before=await page.locator('#attr-period').count()?await page.locator('#attr-period').inputValue():null;await page.getByRole('button',{name:'直達逐筆交易證據',exact:true}).click();assert.equal(await page.locator('#attr-trade-explorer').evaluate(el=>document.activeElement===el),true);assert.match(await page.locator('#attr-trade-explorer').innerText(),/獨立於期間/);if(before!==null)assert.equal(await page.locator('#attr-period').inputValue(),before);}
     assert.match(await page.locator('.attr-bridge-lanes').innerText(),/INCOMPLETE_SPLIT/);
     assert.match(await page.locator('.attr-bridge-lanes').innerText(),/2\.000/);
    }
    if(code==='AUDT'){
+    if(hasIa)assert.ok(await page.locator('#audt-priority-worklist').evaluate(el=>Boolean(el.compareDocumentPosition(document.getElementById('audt-legacy-detail'))&Node.DOCUMENT_POSITION_FOLLOWING)));
     if(hasCompactAudit){
       assert.equal(await page.locator('.audt-compact-kpis > .ws-card').count(),6);
       assert.equal(await page.locator('#research-quality .ws-overview > .audt-kpis').count(),0);
@@ -699,6 +756,7 @@ try{
    await draft.fill('');
    if(hasAgentTabs)await agent.locator('[data-agent-section="review"]').click();
    await page.evaluate(()=>window.scrollTo(0,0));
+   if(hasIa)assert.ok(await agent.locator('#agent-priority-evidence').evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector('#research-agent .agent-unified'))&Node.DOCUMENT_POSITION_FOLLOWING)));
    await page.screenshot({path:path.join(out,label+'-AGENT.png'),animations:'disabled'});
    // The legacy details stays available for RCTL but restore its initial collapsed state.
    await selectTab('analytics:risk','RCTL');
@@ -713,6 +771,14 @@ try{
    assert.ok(routes.includes(route),'known route '+route);
    await sections.nth(routes.indexOf(route)).waitFor({state:'visible'});
    assert.equal(await page.locator('.terminal-content > section:visible').count(),1);
+   if(hasIa){
+    if(code==='MON'){await page.getByRole('button',{name:'警報明細',exact:true}).click();assert.equal(await page.locator('#mon-alert-center').evaluate(el=>document.activeElement===el),true);}
+    if(code==='HOLD'){const details=page.locator('#holdings-quant-details');await details.locator('#quant-meta-inline-panel-v10').waitFor({state:'attached',timeout:20000});assert.equal(await details.evaluate(el=>el.open),false);assert.ok(await details.evaluate(el=>el.previousElementSibling.matches('.holdings-terminal-shell')));await details.locator('summary').click();assert.equal(await details.evaluate(el=>el.open),true);await details.locator('summary').click();}
+    if(code==='RCTL'||code==='OPT'){assert.ok(await page.locator('#synthetic-risk-engine-v03').evaluate(el=>Boolean(el.compareDocumentPosition(document.getElementById('mc-optimizer-research-v205'))&Node.DOCUMENT_POSITION_FOLLOWING)));assert.ok(source.indexOf('id="optimizer-decision-summary"')<source.indexOf('① 目標權重、來源依據與人工票據'));}
+    if(code==='LEDG'){assert.equal(await page.locator('#ledger-initial-guidance').isVisible(),true);assert.equal(await page.getByRole('button',{name:'確認送出',exact:true}).isDisabled(),true);await page.getByRole('button',{name:'查閱流水帳',exact:true}).click();assert.equal(await page.locator('#ledger-records').evaluate(el=>document.activeElement===el),true);}
+   }
+   await page.evaluate(()=>window.scrollTo(0,0));
+   await page.screenshot({path:path.join(out,label+'-'+code+'.png'),animations:'disabled'});
   }
   if(label==='desktop'){
    // Exercise each real change event and wait for its debounced cloud write before
@@ -762,6 +828,11 @@ try{
     }
    }
    await openMarket();
+   if(hasVisual130){
+    await page.waitForFunction(()=>window.Chart?.getChart(document.getElementById('smlChart')));
+    const theme=await page.evaluate(()=>({color:window.Chart.defaults.color,border:window.Chart.defaults.borderColor,size:window.Chart.defaults.font.size}));
+    assert.deepEqual(theme,{color:'#b9c8da',border:'#334155',size:12});
+   }
    for(const k of ['rf','rm','sm'])assert.equal(await scenario(k).inputValue(),'');
    await page.evaluate(()=>sessionStorage.setItem('ui-mock-stat-market','zero'));
    await page.reload();await openMarket();
@@ -790,6 +861,110 @@ try{
    for(const k of ['rf','rm','sm'])assert.equal(await scenario(k).inputValue(),'');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'STAT scenario control overflow');
    console.log('STAT V093 real Vue controls / synthetic macro hydration passed: '+label);
+  }
+  if(hasResponsive && label==='desktop'){
+   const extra=path.join(out,'responsive');fs.mkdirSync(extra,{recursive:true});
+   const allRoutes=[['summary','PORT'],['holdings','HOLD'],['monitor','MON'],['ledger','LEDG'],['performance','PERF'],['decision-attribution','ATTR'],['risk-attribution','RISK'],['analytics:risk','RCTL'],['advanced','MKT'],['econometrics','ECON'],['analytics:optimizer','OPT'],['agent','AGENT'],['allocation-policy','ALOC'],['governance','AUDT']];
+   for(const [vw,vh] of [[1920,1080],[2560,1440],[1024,768],[768,1024],[430,932],[320,700]]){
+    await page.setViewportSize({width:vw,height:vh});
+    const routes=vw>=1800?allRoutes:allRoutes.filter(x=>['PORT','HOLD','LEDG','PERF'].includes(x[1]));
+    for(const [tab,code] of routes){
+     if(vw<1024){
+      const mobileNav=page.locator('#terminal-mobile-view');
+      await mobileNav.selectOption(tab);
+      assert.equal(await mobileNav.inputValue(),tab,vw+' '+code+' selected mobile route');
+     }else await selectTab(tab,code);
+     await page.locator('.terminal-content > section:visible').waitFor({state:'visible'});
+     await page.evaluate(async()=>{window.scrollTo(0,0);await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
+     const size=await page.evaluate(()=>({viewport:window.innerWidth,height:window.innerHeight,document:document.documentElement.scrollWidth}));
+     assert.equal(size.viewport,vw,vw+' '+code+' viewport width');
+     assert.equal(size.height,vh,vw+' '+code+' viewport height');
+     assert.ok(size.document<=size.viewport+2,vw+' '+code+' horizontal document overflow '+JSON.stringify(size));
+     if(code==='PORT'){
+      if(!process.env.UI_ROOT){
+       const hq=page.getByRole('link',{name:'HQ 研究總部'});
+       assert.equal((await hq.innerText()).trim(),vw===320||vw===1024?'HQ':'HQ 研究總部');
+       const box=await hq.boundingBox();
+       assert.ok(box.x>=0 && box.x+box.width<=vw && box.y>=0 && box.y+box.height<=vh, 'HQ switch visible at '+vw);
+      }
+      const skip=page.locator('#terminal-skip-main');await skip.focus();await skip.press('Enter');
+      assert.equal(await page.locator('#terminal-main').evaluate(el=>document.activeElement===el),true,'keyboard skip target');
+      await page.evaluate(()=>window.scrollTo(0,0));
+     }
+     if(code==='LEDG'){
+      const columns=await page.locator('.ledger-responsive-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
+      assert.equal(columns,vw>=1600?3:vw>=768?2:1,'ledger columns');
+      assert.equal(await page.getByRole('button',{name:'確認送出',exact:true}).isDisabled(),true,'ledger submit remains guarded');
+     }
+     if(code==='HOLD'&&vw<768)assert.equal(await page.locator('#holdings-empty-mobile').isVisible(),true,'mobile empty holdings state');
+     if(code==='HOLD'&&vw>=1024){
+      const body=page.locator('#holdingsBodyScroll');await body.focus();
+      assert.equal(await body.evaluate(el=>document.activeElement===el),true,'holdings keyboard scroll focus');
+      const empty=page.locator('#holdings-empty-desktop');
+      assert.equal(await empty.isVisible(),true,'empty synthetic ledger has explicit body row');
+      const dimensions=await body.evaluate(el=>({client:el.clientWidth,scroll:el.scrollWidth,height:el.clientHeight,table:el.querySelector('table').getBoundingClientRect().width,header:document.querySelector('#holdingsHeaderScroll table').getBoundingClientRect().width}));
+      assert.ok(dimensions.height>0&&dimensions.scroll>dimensions.client,vw+' wide financial table remains scrollable '+JSON.stringify(dimensions));
+      assert.ok(Math.abs(dimensions.table-dimensions.header)<=1,vw+' aligned header/body width '+JSON.stringify(dimensions));
+      await body.evaluate(el=>{el.scrollLeft=200;});
+      await page.waitForFunction(()=>{const b=document.getElementById('holdingsBodyScroll'),h=document.getElementById('holdingsHeaderScroll');return b.scrollLeft>0&&Math.abs(b.scrollLeft-h.scrollLeft)<=1;});
+      assert.equal(await page.locator('.holdings-fake-header-anchor').evaluate(el=>getComputedStyle(el).position),'sticky');
+      await body.evaluate(el=>{el.scrollLeft=0;});
+      await page.waitForFunction(()=>document.getElementById('holdingsHeaderScroll').scrollLeft===0);
+     }
+     await page.evaluate(()=>{document.activeElement?.blur();window.scrollTo(0,0);});
+     await page.screenshot({path:path.join(extra,vw+'x'+vh+'-'+code+'.png'),animations:'disabled'});
+    }
+   }
+   await page.setViewportSize({width,height});
+   console.log('UI 1.2.0 responsive matrix: synthetic desktop, tablet and phone routes checked');
+  }
+  if(label==='desktop'&&!process.env.UI_ROOT&&fs.existsSync(path.join(root,'tests/ui/research-os-v481/incumbent-probe.mjs'))){
+   const {collectIncumbentEvidence}=await import(path.join(root,'tests/ui/research-os-v481/incumbent-probe.mjs'));
+   const guestMock=mock.replace("getSession:async()=>({data:{session:{user:{id:'synthetic-ui'}}},error:null})","getSession:async()=>({data:{session:null},error:null})").replace("getUser:async()=>({data:{user:{id:'synthetic-ui'}},error:null})","getUser:async()=>({data:{user:null},error:null}),signInWithPassword:async()=>({error:{message:'Synthetic denied'}})");
+   assert.ok(guestMock.includes("message:'Synthetic denied'")&&guestMock.includes('session:null'));
+   await collectIncumbentEvidence({page,selectTab,out,root,guestMock});
+   if(fs.existsSync(path.join(root,'tests/ui/research-os-v481/populated-probe.mjs'))){
+    const {collectPopulatedEvidence}=await import(path.join(root,'tests/ui/research-os-v481/populated-probe.mjs'));
+    await collectPopulatedEvidence({context:page.context(),out,root,seed,mock});
+   }
+  }
+  if(hasUiReadiness){
+   for(const mode of ['missing','fail']){
+    await page.evaluate(m=>sessionStorage.setItem('ui-mock-portfolio-read',m),mode);
+    await page.reload();
+    await page.getByText('系統初始化中（Supabase 同步中）...',{exact:true}).waitFor({state:'hidden'});
+    await selectTab('summary','PORT');
+    const state=mode==='missing'?'missing':'unavailable';
+    const hero=page.locator('.terminal-hero[data-portfolio-readiness="'+state+'"]');
+    await hero.waitFor({state:'visible'});
+    assert.deepEqual((await hero.locator('strong').allTextContents()).map(x=>x.trim()),['—','—','—','—'],mode+' must not display a false zero');
+    if(mode==='fail'){
+     assert.match(await page.locator('#portfolio-overview .management-notice').first().innerText(),/無法判定私人報告/);
+     await selectTab('performance','PERF');
+     assert.deepEqual(await page.locator('#perf-report-control button').evaluateAll(bs=>bs.map(b=>b.disabled)),[true,true,true]);
+     assert.match(await page.locator('#perf-control-readiness').innerText(),/不可用/);
+    }
+   }
+   console.log('Overview readiness and report control synthetic states: '+label);
+  }
+  if(!process.env.UI_ROOT){
+   const toHQ=page.getByRole('link',{name:'HQ 研究總部'});
+   assert.ok(await toHQ.isVisible());
+   assert.equal((await toHQ.boundingBox()).height,(await page.locator('.terminal-toolbar .tool-btn-red').boundingBox()).height);
+   assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.includes('/assets/hq/'))),false);
+   await toHQ.click();
+   await page.waitForURL(origin+'/hq.html');
+   await page.click('#pending');
+   await page.click('#detail [data-id="13"]');
+   await page.click('[data-command="approve"]');
+   assert.equal(await page.innerText('#detail .state'),'已完成');
+   await page.getByRole('link',{name:'投資終端機'}).click();
+   await page.waitForURL(origin+'/index.html');
+   await toHQ.click();
+   await page.click('#agents');
+   await page.click('#detail [data-id="13"]');
+   assert.equal(await page.innerText('#detail .state'),'已完成');
+   console.log('Terminal → HQ → Terminal → HQ with simulated decision retained: '+label);
   }
   await context.close();
  }

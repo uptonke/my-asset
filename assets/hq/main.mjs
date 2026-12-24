@@ -1,5 +1,8 @@
-import { snapshot, clock, rooms } from './office.mjs';
+import { clock, rooms, stateName } from './office.mjs';
+import { life } from './life.mjs';
+import { simulation } from './workflow.mjs';
 import { inspector, el } from './inspector.mjs';
+import { preferences, frameMeter, nextScale } from './display.mjs';
 import { icon } from './icons.mjs';
 
 for (const e of document.querySelectorAll('[data-icon]')) e.prepend(icon(e.dataset.icon));
@@ -7,48 +10,125 @@ const canvas = el('office3d'),
   stage = el('stage');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const narrow = matchMedia('(max-width: 680px)');
+const checkpoint = 'hq.simulation.v0.2.4';
+function unavailable() {
+  el('retention').textContent = '瀏覽器已停用暫存，離開本頁後會重設偏好與模擬進度。';
+}
+const displayKey = 'hq.display.v1';
+function loadPreferences() {
+  try {
+    const raw = sessionStorage.getItem(displayKey);
+    if (raw && raw.length <= 256) return preferences(JSON.parse(raw));
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) unavailable();
+  }
+  return {};
+}
+let prefs = loadPreferences();
+function remember(changes) {
+  prefs = preferences({ ...prefs, ...changes });
+  try {
+    sessionStorage.setItem(displayKey, JSON.stringify(prefs));
+  } catch {
+    unavailable();
+  }
+}
+function resume() {
+  try {
+    const saved = sessionStorage.getItem(checkpoint) ?? sessionStorage.getItem('hq.simulation.v0.2.0');
+    return saved ? simulation(saved) : null;
+  } catch {
+    unavailable();
+    return null;
+  }
+}
+let office = resume() ?? simulation();
+let world = life(office.start);
+function readFrame(t) {
+  const sample = office.read(t);
+  return { ...sample, scene: world.advance(t, sample) };
+}
+function save() {
+  try {
+    sessionStorage.setItem(checkpoint, office.save(seconds));
+  } catch {
+    unavailable();
+  }
+}
+function decide(agent, kind, choice) {
+  if (!office.act(seconds, agent, kind, choice)) return false;
+  frame = readFrame(seconds);
+  save();
+  wake();
+  return true;
+}
 let paused = motion.matches,
   speed = 1,
-  seconds = 0,
-  frame = snapshot(0),
+  seconds = office.start,
+  frame = readFrame(seconds),
   sampleTime = -1;
 let view,
   loading = false,
   pageActive = true,
   epoch = 0,
-  lost = false,
-  force = false;
+  lost = false;
 let raf = 0,
   timer = 0,
   last = 0,
-  frames = 0,
-  period = 0,
+  sample = frameMeter(),
+  scale = 1,
+  slowSamples = 0,
   frameTime = 0,
   stats,
   draws = 0;
-const ui = inspector(wake, () => frame);
-el('reduced').checked = motion.matches;
+const ui = inspector(
+  () => {
+    wake();
+    diagnostics();
+  },
+  () => frame,
+  decide
+);
+function applyPreferences() {
+  speed = prefs.speed ?? 1;
+  for (const b of el('speed').children) b.setAttribute('aria-pressed', Number(b.value) === speed);
+  el('quality').value = prefs.quality ?? 'Auto';
+  el('resolution').value = prefs.resolution ?? '1';
+  el('reduced').checked = prefs.reduced ?? motion.matches;
+  el('showLabels').checked = prefs.labels ?? true;
+  el('tags').setAttribute('aria-pressed', el('showLabels').checked);
+}
+applyPreferences();
+el('diagnostics').open = !narrow.matches;
+el('diagnostics').ontoggle = diagnostics;
 const active = () => pageActive && !document.hidden;
 
 function diagnostics() {
-  if (el('preferences').hidden) return;
+  if (el('preferences').hidden || !el('diagnostics').open) return;
   const load = performance.getEntriesByType('resource').filter((r) => r.name.includes('/assets/hq/'));
   const bytes = load.reduce((n, r) => n + r.encodedBodySize, 0);
   const live = stats && !paused && !el('reduced').checked && frameTime;
   const memory = performance.memory?.usedJSHeapSize;
   const items = {
-    Renderer: view ? 'WebGL 2' : 'Status view',
-    'Drawing buffer': stats ? stats.width + ' × ' + stats.height : '—',
-    'Frame rate': live ? (1000 / frameTime).toFixed(1) + ' FPS' : paused ? 'Paused' : 'On demand',
-    'Frame interval': live ? frameTime.toFixed(1) + ' ms' : '—',
-    'Draw calls': stats?.calls ?? '—',
-    'Cached office': stats
-      ? stats.staticTriangles.toLocaleString('en-US') + ' tris / ' + stats.staticCalls + ' calls'
+    繪圖模式: view ? 'WebGL 2' : '清單檢視',
+    繪圖緩衝區: stats ? stats.width + ' × ' + stats.height : '—',
+    畫面更新率: live
+      ? (1000 / frameTime).toFixed(1) + ' FPS'
+      : paused
+        ? '已暫停'
+        : view && !el('reduced').checked
+          ? '暖機中'
+          : '按需繪製',
+    自動畫質比例: view && el('quality').value === 'Auto' ? Math.round(scale * 100) + '%' : '—',
+    畫面間隔: live ? frameTime.toFixed(1) + ' ms' : '—',
+    繪圖呼叫次數: stats?.calls ?? '—',
+    辦公室快取: stats
+      ? stats.staticTriangles.toLocaleString('zh-TW') + ' 個三角形 / ' + stats.staticCalls + ' 次繪製'
       : '—',
-    Triangles: stats?.triangles.toLocaleString('en-US') ?? '—',
-    'Geometries / textures': stats ? stats.geometries + ' / ' + stats.textures : '—',
-    'Local resources': load.length + ' · ' + Math.round(bytes / 1024) + ' KiB',
-    'JS heap (approx.)': memory ? Math.round(memory / 1048576) + ' MiB' : 'Unavailable',
+    三角形數量: stats?.triangles.toLocaleString('zh-TW') ?? '—',
+    '幾何體 / 紋理': stats ? stats.geometries + ' / ' + stats.textures : '—',
+    本機資源: load.length + ' · ' + Math.round(bytes / 1024) + ' KiB',
+    'JS 記憶體估計用量': memory ? Math.round(memory / 1048576) + ' MiB' : '無法取得',
   };
   const rows = [];
   for (const [key, value] of Object.entries(items)) {
@@ -60,10 +140,15 @@ function diagnostics() {
   }
   el('stats').replaceChildren(...rows);
 }
+function resetMeter() {
+  sample = frameMeter();
+  frameTime = slowSamples = 0;
+}
 function stop() {
   cancelAnimationFrame(raf);
   clearTimeout(timer);
-  raf = timer = last = frames = period = frameTime = 0;
+  raf = timer = last = 0;
+  resetMeter();
 }
 function wake() {
   if (!active() || raf) return;
@@ -80,27 +165,34 @@ function tick(now) {
   const sampled = Math.floor(seconds * 4);
   if (sampled !== sampleTime) {
     sampleTime = sampled;
-    frame = snapshot(seconds);
+    frame = readFrame(seconds);
     const current = clock(seconds);
-    el('day').textContent = 'Day ' + current.day;
-    el('time').textContent = current.time;
+    const day = '第 ' + Number(current.day) + ' 天';
+    if (el('day').textContent !== day) el('day').textContent = day;
+    if (el('time').textContent !== current.time) el('time').textContent = current.time;
     ui.refresh(frame);
-  }
+  } else world.advance(seconds, frame);
+  stage.classList.toggle('night', frame.scene.night);
+  const first = !stats;
   if (view) {
     try {
-      stats = view.draw(reduced ? Math.floor(seconds / 5) * 5 : seconds, frame, ui.selection, dt, reduced);
+      const sceneTime = reduced ? Math.floor(seconds / 5) * 5 : seconds;
+      stats = view.draw(sceneTime, frame, ui.selection, dt, reduced, paused, ui.floor);
       canvas.dataset.frames = ++draws;
     } catch {
-      fallback('The 3D scene stopped. You can continue in the simulated office directory.');
+      fallback('3D 畫面已停止，可在清單中繼續操作模擬任務。');
     }
   }
-  if (!period || now - period >= 1000 || !frameTime || paused) {
-    if (period && frames && now > period) frameTime = (now - period) / frames;
-    period = now;
-    frames = 0;
-    diagnostics();
-  }
-  frames++;
+  if (!paused && view && !reduced) {
+    const ms = sample(now);
+    if (ms) {
+      frameTime = ms;
+      const next = nextScale(scale, ms);
+      slowSamples = next < scale && !stats.moving ? slowSamples + 1 : 0;
+      if (el('quality').value === 'Auto' && slowSamples >= 2) configure(next);
+    }
+    if (ms || first) diagnostics();
+  } else diagnostics();
   if (stats?.moving || (!paused && view && !reduced)) wake();
   else if (!paused) timer = setTimeout(wake, 500);
 }
@@ -108,6 +200,8 @@ function tick(now) {
 function release() {
   epoch++;
   loading = false;
+  resetMeter();
+  cancelDrag();
   view?.dispose();
   view = null;
   stats = null;
@@ -118,7 +212,14 @@ function mode(three) {
   for (const id of ['quality', 'resolution', 'showLabels']) el(id).disabled = !three;
   el('labels').hidden = !three || !el('showLabels').checked;
   el('directory').hidden = three;
+  el('viewMode').hidden = lost;
+  el('viewMode').textContent = three ? '切換至 2D' : '切換至 3D';
   el('retry').hidden = three || lost;
+  el('modeHint').textContent = lost
+    ? '正在等候 3D 繪圖環境恢復。'
+    : three
+      ? '自動畫質會在持續掉幀時降低解析度。重新選取自動可恢復原始比例。'
+      : '切換至 3D 後可調整畫質、解析度與部門標籤。';
   el('notice').hidden = el('tooltip').hidden = true;
   el('instructions').hidden = !three;
   canvas.dataset.renderer = three ? 'webgl' : 'status';
@@ -129,27 +230,30 @@ function fallback(message) {
   ui.directory(message);
   wake();
 }
-function configure() {
-  view?.configure(el('quality').value, Number(el('resolution').value));
+function configure(factor = 1) {
+  scale = factor;
+  resetMeter();
+  stats = null;
+  view?.configure(el('quality').value, Number(el('resolution').value) * scale);
   wake();
 }
 async function start() {
   if (!active() || loading || view || lost) return;
-  if (narrow.matches && !force)
-    return fallback('Compact view · Select any simulated agent or department. You can try 3D in Settings.');
+  if (prefs.mode === '2d' || (!prefs.mode && narrow.matches)) return fallback();
   const token = ++epoch;
   loading = true;
   try {
-    const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'high-performance' });
-    if (!gl) return fallback('WebGL 2 is unavailable. Explore the simulated office by department.');
+    // The office cache already uses 4x MSAA. Avoid multisampling the entire composite every frame.
+    const gl = canvas.getContext('webgl2', { alpha: true, antialias: false, powerPreference: 'high-performance' });
+    if (!gl) return fallback('無法使用 WebGL 2，可從清單選取部門或成員。');
     const { createView } = await import('./view.mjs');
     if (token !== epoch || !active()) return;
     mode(true);
-    view = createView(canvas, gl, { labels: ui.labels, zoom: el('zoom') });
+    view = createView(canvas, gl, { labels: ui.labels, zoom: el('zoom'), tips: el('tips') });
     el('zoom').textContent = '100%';
     configure();
   } catch {
-    if (token === epoch) fallback('3D could not start. Explore the simulated office by department.');
+    if (token === epoch) fallback('無法啟動 3D 檢視，可從清單選取部門或成員。');
   } finally {
     if (token === epoch) loading = false;
   }
@@ -157,7 +261,7 @@ async function start() {
 canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault();
   lost = true;
-  fallback('WebGL context lost. Office activity continues here while graphics recover.');
+  fallback('WebGL 連線中斷，畫面恢復前可使用清單繼續操作。');
 });
 canvas.addEventListener('webglcontextrestored', () => {
   lost = false;
@@ -172,36 +276,70 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 window.addEventListener('pagehide', () => {
+  save();
   pageActive = false;
   stop();
   release();
 });
 window.addEventListener('pageshow', (e) => {
   if (e.persisted) {
+    // Another HQ document in this tab may have advanced since this page was cached.
+    prefs = loadPreferences();
+    applyPreferences();
+    const restored = resume();
+    if (restored) {
+      office = restored;
+      seconds = restored.start;
+      world = life(seconds);
+      frame = readFrame(seconds);
+      sampleTime = -1;
+      ui.show(null);
+    }
     pageActive = true;
     start();
     wake();
   }
 });
 new ResizeObserver(() => {
+  resetMeter();
+  stats = null;
   view?.resize();
   wake();
 }).observe(stage);
 narrow.addEventListener('change', () => {
-  force = false;
-  if (narrow.matches) fallback('Compact view · All activity is simulated.');
+  if (prefs.mode) return;
+  if (narrow.matches) fallback();
   else start();
 });
-el('retry').onclick = () => {
-  force = true;
-  start();
+el('viewMode').onclick = el('retry').onclick = () => {
+  if (loading || lost) return;
+  ui.show(null);
+  remember({ mode: view ? '2d' : '3d' });
+  if (view) fallback();
+  else start();
 };
-el('quality').onchange = el('resolution').onchange = configure;
+el('quality').onchange = el('resolution').onchange = () => {
+  remember({ quality: el('quality').value, resolution: el('resolution').value });
+  configure();
+};
+el('jumpTime').onclick = () => {
+  // Only jump forwards, preserving the monotonic checkpoint clock.
+  const target = frame.scene.night ? 0 : 3150;
+  seconds += (target - (seconds % 8640) + 8640) % 8640;
+  world = life(seconds);
+  frame = readFrame(seconds);
+  sampleTime = -1;
+  save();
+  wake();
+};
 el('reduced').onchange = () => {
+  remember({ reduced: el('reduced').checked });
   stop();
+  diagnostics();
   wake();
 };
 motion.addEventListener('change', () => {
+  remember({ reduced: undefined });
   el('reduced').checked = motion.matches;
   if (motion.matches) paused = true;
   updatePause();
@@ -209,12 +347,13 @@ motion.addEventListener('change', () => {
 function updatePause() {
   const btn = el('pause');
   btn.replaceChildren(icon(paused ? 'play' : 'pause'));
-  btn.title = (paused ? 'Resume' : 'Pause') + ' simulation';
+  btn.title = paused ? '繼續模擬' : '暫停模擬';
   btn.setAttribute('aria-label', btn.title);
   const badge = document.querySelector('.badge');
-  badge.textContent = paused ? 'Simulated · Paused' : 'Simulated';
+  badge.textContent = paused ? '模擬暫停' : '模擬中';
   badge.classList.toggle('paused', paused);
   stop();
+  diagnostics();
   wake();
 }
 el('pause').onclick = () => {
@@ -224,9 +363,11 @@ el('pause').onclick = () => {
 el('speed').onclick = (e) => {
   if (!e.target.value) return;
   speed = Number(e.target.value);
+  remember({ speed });
   for (const b of el('speed').children) b.setAttribute('aria-pressed', e.target === b);
 };
 function tags() {
+  remember({ labels: el('showLabels').checked });
   el('tags').setAttribute('aria-pressed', el('showLabels').checked);
   el('labels').hidden = !view || !el('showLabels').checked;
   wake();
@@ -242,19 +383,17 @@ el('full').onclick = async () => {
     if (document.fullscreenElement) await document.exitFullscreen();
     else await document.documentElement.requestFullscreen();
   } catch {
-    el('full').title = 'Fullscreen is unavailable in this browser';
+    el('full').title = '此瀏覽器無法使用全螢幕模式';
   }
 };
 document.addEventListener('fullscreenchange', () => {
   const b = el('full');
   b.replaceChildren(icon(document.fullscreenElement ? 'shrink' : 'expand'));
-  b.title = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+  b.title = document.fullscreenElement ? '退出全螢幕' : '全螢幕';
   b.setAttribute('aria-label', b.title);
 });
 
 function move(...args) {
-  // Keep the control hints off the furniture in closer camera views.
-  el('tips').hidden = !view || args[0] !== 'reset';
   view?.move(...args);
   wake();
 }
@@ -266,7 +405,24 @@ const commands = {
   reset: ['reset'],
 };
 for (const [id, args] of Object.entries(commands)) el(id).onclick = () => move(...args);
-canvas.onkeydown = (e) => {
+document.addEventListener('keydown', (e) => {
+  if (
+    e.defaultPrevented ||
+    e.isComposing ||
+    e.metaKey ||
+    e.ctrlKey ||
+    e.altKey ||
+    e.target.isContentEditable ||
+    e.target.closest('input,select,textarea')
+  )
+    return;
+  const stageFocus = e.target === canvas || e.target === document.body;
+  if (e.key === ' ' && stageFocus) {
+    e.preventDefault();
+    if (!e.repeat) el('pause').click();
+    return;
+  }
+  if (!view || (e.key.startsWith('Arrow') && !stageFocus)) return;
   const keys = {
     q: commands.left,
     e: commands.right,
@@ -280,28 +436,53 @@ canvas.onkeydown = (e) => {
     arrowright: ['pan', 0, -42, 0],
   };
   const args = keys[e.key.toLowerCase()];
-  if (args && !e.metaKey && !e.ctrlKey && !e.altKey) {
+  if (args) {
     e.preventDefault();
     move(...args);
   }
-};
+});
 canvas.onwheel = (e) => {
   e.preventDefault();
   move('zoom', Math.exp(-Math.sign(e.deltaY) * 0.093), e.offsetX, e.offsetY);
 };
 let drag;
+const pointers = new Map();
+function cancelDrag() {
+  pointers.clear();
+  drag = null;
+  canvas.classList.remove('drag');
+}
+function pinch() {
+  const [a, b] = pointers.values();
+  return { distance: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)), x: (b.x + a.x) / 2, y: (b.y + a.y) / 2 };
+}
 canvas.onpointerdown = (e) => {
-  if (!e.isPrimary) return;
+  if (pointers.size >= 2) return;
   canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+  if (pointers.size === 2) {
+    drag = null;
+    return;
+  }
   drag = { x: e.offsetX, y: e.offsetY, distance: 0, rotate: e.button === 2 || e.shiftKey };
   el('tooltip').hidden = true;
 };
 canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.onpointermove = (e) => {
-  if (!view || !e.isPrimary) return;
+  if (!view) return;
+  if (pointers.size === 2 && pointers.has(e.pointerId)) {
+    const prev = pinch();
+    pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+    const next = pinch();
+    move('zoom', next.distance / prev.distance, prev.x, prev.y);
+    move('pan', 0, next.x - prev.x, next.y - prev.y);
+    return;
+  }
+  if (!e.isPrimary || (pointers.size && !drag)) return;
   const x = e.offsetX,
     y = e.offsetY;
   if (drag) {
+    pointers.set(e.pointerId, { x, y });
     const dx = x - drag.x,
       dy = y - drag.y;
     drag.distance += Math.hypot(dx, dy);
@@ -323,7 +504,7 @@ canvas.onpointermove = (e) => {
     tip.textContent = agent ? agent.name : rooms.find((r) => r.id === hit.id).name;
     if (agent) {
       const status = document.createElement('span');
-      status.textContent = agent.state;
+      status.textContent = stateName[agent.state];
       tip.append(status);
     }
     tip.style.transform =
@@ -334,11 +515,17 @@ canvas.onpointerleave = () => {
   el('tooltip').hidden = true;
 };
 canvas.onpointerup = (e) => {
-  if (drag && drag.distance <= 4 && !drag.rotate && view) ui.show(view.pick(e.offsetX, e.offsetY));
+  if (drag && pointers.has(e.pointerId) && drag.distance <= 4 && !drag.rotate && view)
+    ui.show(view.pick(e.offsetX, e.offsetY));
 };
-canvas.onlostpointercapture = () => {
-  drag = null;
-  canvas.classList.remove('drag');
+canvas.onlostpointercapture = canvas.onpointercancel = (e) => {
+  if (pointers.delete(e.pointerId)) {
+    drag = null;
+    canvas.classList.remove('drag');
+  }
 };
+// Navigation can paint before the deferred module graph has loaded. Enable
+// it once the inspector has handlers, independently of the WebGL imports.
+for (const button of document.querySelectorAll('nav button')) button.disabled = false;
 updatePause();
 start();
