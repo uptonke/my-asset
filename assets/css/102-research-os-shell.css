@@ -183,5 +183,36 @@
   color:var(--ros-text)!important;
 }
 
+/* === UI 4.8.6: AGENT / AUDT + ECON accordions (opt-in .ros-active only) === */
+#app.terminal-bbg .ros-active :is(#mc-dcc-prospective-v2712,#econ-research-dashboard-v1711) {
+  background:var(--ros-panel)!important;border-color:var(--ros-divider)!important;box-shadow:none!important;
+}
+#app.terminal-bbg .ros-active :is(#mc-dcc-prospective-v2712,#econ-research-dashboard-v1711)>summary .research-module-name {
+  color:var(--ros-text)!important;
+}
+#app.terminal-bbg .ros-active :is(#mc-dcc-prospective-v2712,#econ-research-dashboard-v1711)>summary .research-state {
+  color:var(--ros-accent)!important;border-color:#445a79!important;background:#162232!important;
+}
+#app.terminal-bbg .ros-active #research-quality,
+#app.terminal-bbg .ros-active #research-quality :is(.ws-block,.ws-card,.audt-closeout) {
+  background:var(--ros-panel)!important;border-color:var(--ros-divider)!important;box-shadow:none!important;
+}
+#app.terminal-bbg .ros-active #research-quality .ws-table thead th {
+  background:var(--ros-toolbar)!important;color:var(--ros-muted)!important;border-color:var(--ros-divider)!important;
+}
+#app.terminal-bbg .ros-active #research-quality .ws-table tbody td {
+  border-color:var(--ros-divider)!important;
+}
+#app.terminal-bbg .ros-active #research-agent .cro-diagnosis-shell {
+  background:var(--ros-panel)!important;border-color:var(--ros-divider)!important;box-shadow:none!important;
+}
+#app.terminal-bbg .ros-active #research-agent .agent-nav button {
+  background:var(--ros-toolbar)!important;border-color:var(--ros-divider)!important;color:var(--ros-text)!important;
+}
+#app.terminal-bbg .ros-active #research-agent .agent-nav button[aria-pressed="true"] {
+  background:#253956!important;border-color:var(--ros-accent)!important;color:#e3ecfa!important;
+}
+
+
 
 
