@@ -1,18 +1,18 @@
-# ADR 0017 — AGENT forecast.v1 / forecast.attribution.v1 to STAT calibration.v1 handoff boundary
+# ADR 0018 — AGENT forecast.v1 / forecast.attribution.v1 to STAT calibration.v1 handoff boundary
 
 - **Date:** 2026-12-24 (Asia/Taipei)
 - **Status:** Proposed (cross-module offline contract boundary; no live collection, model ranking, promotion, execution, ledger write, or deployment authority)
-- **Base commit (`origin/main`):** `caa86b66520216026ed5cb6cb0d1392d98207267` (PR #391; post-PR #389 `10dc113db66b2e9eb5498b9380e2bb42e5cd2cf2`)
+- **Base commit (`origin/main`):** `b1feba359ab2aab68cc0096b564374fc521e576c` (PR #396; post-PR #393 `a7dbe8c80ab1eb9d4f705186333892792aca72fb`, PR #391 `caa86b66520216026ed5cb6cb0d1392d98207267`, PR #389 `10dc113db66b2e9eb5498b9380e2bb42e5cd2cf2`)
 - **Affected modules:**
   - Producer (merged, offline): `scripts/agent_forecast_registry.py` (`forecast.v1`), `scripts/agent_forecast_attribution.py` (`forecast.attribution.v1`), `tests/fixtures/agent_forecast_registry_v1.jsonl`, `tests/fixtures/agent_forecast_p1_attribution_v1.json`
-  - Consumer (open PR #393, not yet merged or CI-verified): `feat/stat-probability-calibration` (`0ca81fa86e49bbf37bfdf746f7a200472c79fb07`, `calibration.v1`)
-- **Supersedes / Superseded by:** None (extends [ADR 0007](0007-statistical-integrity.md); preserves [AGENT 2.0 conditional release](../AGENT_V200_CONDITIONAL_RELEASE.md) and [AGENT release gate](../AGENT_V2_RELEASE_GATE.md))
+  - Consumer (merged via PR #393, offline): `scripts/stat_probability_calibration.py` (`calibration.v1`), `tests/test_stat_probability_calibration.py`
+- **Supersedes / Superseded by:** None (extends [ADR 0007](0007-statistical-integrity.md); preserves [AGENT 2.0 conditional release](../AGENT_V200_CONDITIONAL_RELEASE.md) and [AGENT release gate](../AGENT_V2_RELEASE_GATE.md); renumbered from draft 0017 because [ADR 0017](0017-dev-partitioned-handoff-archive.md) merged first via PR #396)
 
 ## Context
 
 `AGENT` P0 (`forecast.v1`, PR #389) and P1 (`forecast.attribution.v1`, PR #391) establish a deterministic, offline, append-only flow from frozen candidate universe registration through settlement, `as_of` replay, and matched selected-vs-unselected attribution.
 
-Downstream probability scoring and calibration diagnostics (`calibration.v1`) belong to the separate `STAT` workstream (currently proposed in open PR #393, branched from earlier commit `cee6b12104a43149dd18a30c7b8593c94313c55c`, with zero CI runs observed as of 2026-12-24 and potential conflicts on `.github/workflows/validation-gate.yml.yml` and `docs/development/HANDOFF.json`).
+Downstream probability scoring and calibration diagnostics (`calibration.v1`) belong to the separate `STAT` workstream (merged via PR #393 at `a7dbe8c80ab1eb9d4f705186333892792aca72fb`, CI runs `51489643242` and `51489643236` attempt 1 `SUCCESS`).
 
 Without an explicit cross-module boundary, consumer code could diverge from producer semantics—for example, by imputing `0.5` for abstentions, dropping rejected forecasts from scoring, treating missing/delisted returns as zero, or coupling counterfactual attribution back into `PERF` ledgers or `AGENT` release gates.
 
@@ -42,17 +42,17 @@ Establish a **one-way, immutable, digest-bound offline handoff** between `AGENT`
 ## Constraints, costs and downside risks
 
 - Pure offline Python stdlib contract only; no runtime service, database migration, scheduler, provider call, or frontend bundle impact.
-- PR #393 currently branches from `cee6b12104a43149dd18a30c7b8593c94313c55c` and uses the `forecast.v1` JSONL format directly; rebasing/conflict resolution and CI execution remain separate work requiring owner direction on that branch.
+- PR #393 consumes the `forecast.v1` JSONL format directly; keeping producer and consumer changes strictly schema-versioned avoids silent divergence.
 - Passing synthetic fixture parity cannot establish real-world statistical power, calibration accuracy, or investment performance.
 
 ## Verification evidence and outstanding gaps
 
-- **Merged producer evidence:**
+- **Merged producer and consumer evidence:**
   - PR #389 (`636b95f506ef8506d876ad0820077e1ce375574c` → merged `10dc113db66b2e9eb5498b9380e2bb42e5cd2cf2`): Validation Gate run `51487261560` attempt 1 `SUCCESS`; Validate Performance Attribution run `51487261459` attempt 1 `SUCCESS`.
   - PR #391 (`aad121bb3588b76d62b211b8801281d4578f9477` → merged `caa86b66520216026ed5cb6cb0d1392d98207267`): Validation Gate run `51488497758` attempt 1 `SUCCESS`; Validate Performance Attribution run `51488497751` attempt 1 `SUCCESS`.
-- **Observed cross-PR parity note (read-only reference):** PR #393 body reports testing against PR #389's synthetic fixture (`tests/fixtures/agent_forecast_registry_v1.jsonl`, `protocol_hash=5bb1b215af5e84c78468192ea496212fabbdb1b2ff008a60370c9b4a5e1de1a5`) with matching `SYN_MODEL_A` `brier=0.125`, `resolved_scorable=2`, `rejected_scorable=1`, `unresolved=1`, `error=1`. This is a reported draft result, NOT yet CI-verified on `main`.
+  - PR #393 (`f99a30abe6b913d5b3ee0073305b2db86bfa8990` → merged `a7dbe8c80ab1eb9d4f705186333892792aca72fb`): Validation Gate run `51489643242` attempt 1 `SUCCESS`; Validate Performance Attribution run `51489643236` attempt 1 `SUCCESS`.
 - **Outstanding gaps:**
-  - PR #393 CI, conflict resolution onto `main`, and merge approval remain `PENDING`.
+  - End-to-end automated cross-module regression fixture pinning `agent_forecast_attribution.py` `calibration_handoff_rows` directly into `stat_probability_calibration.py` remains optional follow-up work.
   - Real/private data, multi-period rebalancing, formal prospective collection, and independent review remain `PENDING`.
   - Owner approval of this ADR itself remains `Proposed` until explicitly accepted.
 

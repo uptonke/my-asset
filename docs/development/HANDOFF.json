@@ -1054,7 +1054,30 @@
           "id": 391
         }
       ],
-      "next": "PR 391 merged; CI passed. Proposed ADR 0017 defines forecast.v1 to calibration.v1 handoff; PR 393 rebase/CI and any real evaluation remain separate."
+      "next": "PR 391 merged; CI passed. Proposed ADR 0018 defines forecast.v1 to calibration.v1 handoff; PR 393 merged separately; real evaluation remains pending."
+    },
+    {
+      "id": "STAT-PROBABILITY-CALIBRATION",
+      "status": "CI_PASS",
+      "scope": "Standalone offline calibration.v1 module for Brier, BSS, Log Loss, coverage, 10-bin reliability, ECE, slope, pre-cutoff baseline and separated abstention diagnostics.",
+      "evidence": [
+        {
+          "target": "f99a30abe6b913d5b3ee0073305b2db86bfa8990",
+          "kind": "run",
+          "id": 51489643242
+        },
+        {
+          "target": "f99a30abe6b913d5b3ee0073305b2db86bfa8990",
+          "kind": "run",
+          "id": 51489643236
+        },
+        {
+          "target": "a7dbe8c80ab1eb9d4f705186333892792aca72fb",
+          "kind": "pr",
+          "id": 393
+        }
+      ],
+      "next": "PR 393 merged; CI passed. Align contract checks per proposed ADR 0018; keep research-only with no live data or ranking authority."
     }
   ],
   "known_issues": [
