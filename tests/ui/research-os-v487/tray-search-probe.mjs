@@ -167,7 +167,30 @@ export async function collectResearchV487Evidence({context,root,out,populatedMoc
   assert.equal(await tray.isVisible(),false,'mode switch closes tray');
   await p.locator('#ros-tray-toggle').click();
   assert.equal(await tabEvidence.getAttribute('aria-selected'),'true','mode switch resets tray tab to evidence');
-  evidence.inspector={focusOnSelect:true,persistsAcrossHoldRoute:true,focusOnClear:true,trayInspectSelects:'SYN-H01',modeSwitchReset:true};
+  await tray.getByRole('button',{name:'關閉',exact:true}).click();
+  await tray.waitFor({state:'hidden'});
+
+  // Verify AUDT route inspector shows findings and remediation.open_by_priority side-by-side.
+  await p.locator('#ros-palette-toggle').click();
+  await dialog.waitFor({state:'visible'});
+  await query.fill('AUDT');await tick();
+  await dialog.locator('[data-ros-route="governance"]').click();
+  await dialog.waitFor({state:'hidden'});
+  await p.locator('#research-quality').waitFor({state:'visible'});
+  await p.locator('#ros-inspector-toggle').click();
+  await inspector.waitFor({state:'visible'});
+  const audtInspText=await inspector.innerText();
+  assert.ok(audtInspText.includes('原始 findings')&&audtInspText.includes('P0 0 / P1 0（共 0）'),'AUDT inspector must show raw findings');
+  assert.ok(audtInspText.includes('待辦案件（未結案）')&&audtInspText.includes('P0 1 / P1 0'),'AUDT inspector must show open remediation count');
+  const audtBox=await inspector.boundingBox();
+  assert.ok(audtBox&&audtBox.height<=480,'AUDT single-column inspector must stay compact: '+JSON.stringify(audtBox));
+  await overflow();
+  await shot('1920x1080-inspector-audt');
+  await p.locator('#ros-inspector-toggle').click();
+  await inspector.waitFor({state:'hidden'});
+  await p.locator('#ros-tray-toggle').click();
+
+  evidence.inspector={focusOnSelect:true,persistsAcrossHoldRoute:true,focusOnClear:true,trayInspectSelects:'SYN-H01',modeSwitchReset:true,audtSideBySide:true};
   evidence.requestParity={before,after,zeroAddedRequests:true,zeroWrites:true};
 
   // 5. Mobile 390x844 tray holdings scroll/overflow check.

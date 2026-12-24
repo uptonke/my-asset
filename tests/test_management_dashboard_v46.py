@@ -368,7 +368,7 @@ a.deepEqual(terminalAxis(null,1),[]);
         expected = [
             "assets/css/100-ui-visual-system.css?v=ui-v130",
             "assets/css/101-ui-workspace-refinement.css?v=ui-v140",
-            "assets/css/102-research-os-shell.css?v=ui-v488",
+            "assets/css/102-research-os-shell.css?v=ui-v489",
         ]
         self.assertEqual(links[-3:], expected)
         for href in expected:
