@@ -59,14 +59,14 @@
             </div>
             <form @submit.prevent="handleLogin" class="space-y-5">
                 <div>
-                    <label class="block text-xs text-gray-400 mb-1 uppercase font-bold">電子郵件</label>
-                    <input v-model="loginEmail" type="email" required class="w-full bg-[#1e293b] border border-slate-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-yellow-500 transition-colors">
+                    <label for="login-email" class="block text-xs text-gray-400 mb-1 uppercase font-bold">電子郵件</label>
+                    <input id="login-email" v-model="loginEmail" type="email" autocomplete="username" required class="w-full bg-[#1e293b] border border-slate-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-yellow-500 transition-colors">
                 </div>
                 <div>
-                    <label class="block text-xs text-gray-400 mb-1 uppercase font-bold">密碼</label>
-                    <input v-model="loginPassword" type="password" required class="w-full bg-[#1e293b] border border-slate-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-yellow-500 transition-colors">
+                    <label for="login-password" class="block text-xs text-gray-400 mb-1 uppercase font-bold">密碼</label>
+                    <input id="login-password" v-model="loginPassword" type="password" autocomplete="current-password" required class="w-full bg-[#1e293b] border border-slate-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-yellow-500 transition-colors">
                 </div>
-                <div v-if="loginError" class="text-xs text-red-400 text-center bg-red-400/10 py-2 rounded">{{ loginError }}</div>
+                <div v-if="loginError" id="login-error" role="alert" aria-live="assertive" class="text-xs text-red-400 text-center bg-red-400/10 py-2 rounded">{{ loginError }}</div>
                 <button type="submit" :disabled="isAuthenticating" class="w-full btn-gold text-black font-black py-3 rounded-xl mt-6 transition-colors tracking-wider flex justify-center items-center">
                     <i v-if="isAuthenticating" class="fas fa-spinner fa-spin mr-2"></i>
                     {{ isAuthenticating ? '驗證中...' : '登入' }}
@@ -1038,7 +1038,7 @@
         </div>
 
         <div class="mt-5 rounded-2xl border border-white/10 bg-black/10 p-3 md:p-4 min-h-[300px] md:h-72">
-            <canvas id="fireChart" aria-label="FIRE 目標與實際淨值；實際缺值不連線"></canvas>
+            <canvas id="fireChart" role="img" aria-label="FIRE 目標與實際淨值；實際缺值不連線"></canvas>
         </div>
     </div>
 </div>
@@ -1322,7 +1322,7 @@
 </div>
                             </div>
                             <div class="relative nav-chart-stage min-h-[460px] xl:min-h-[560px]">
-                                <canvas id="historyChart" aria-label="歷史淨值與成本（TWD）；回撤為百分比，缺值不連線"></canvas>
+                                <canvas id="historyChart" role="img" aria-label="歷史淨值與成本（TWD）；回撤為百分比，缺值不連線"></canvas>
                                 <div v-if="(displayHistory || []).length < 2" class="absolute inset-0 flex items-center justify-center text-gray-500 text-xs bg-gray-900/50 rounded-lg">
                                     <p>需要更多歷史數據</p>
                                 </div>
@@ -4382,7 +4382,7 @@
     </h4>
     <p class="panel-subtitle">比較 Beta 與報酬；自適應座標軸。資產缺少 Beta 原始值時不畫點；上游報酬仍有既有年化規則及上限，組合含既有估計。</p>
 </div>
-                        <div class="flex-1 relative"><canvas id="smlChart" aria-label="證券市場線；Beta 與年化報酬百分比"></canvas></div>
+                        <div class="flex-1 relative"><canvas id="smlChart" role="img" aria-label="證券市場線；Beta 與年化報酬百分比"></canvas></div>
                     </div>
                     <div class="glass chart-card p-5 md:p-6 flex flex-col">
                         <div class="mb-4">
@@ -4392,7 +4392,7 @@
     </h4>
     <p class="panel-subtitle">比較波動度與報酬；自適應座標軸。資產缺少波動原始值時不畫點；上游報酬仍有既有年化規則及上限，組合含既有估計。</p>
 </div>
-                        <div class="flex-1 relative"><canvas id="cmlChart" aria-label="資本市場線；波動率與年化報酬百分比"></canvas></div>
+                        <div class="flex-1 relative"><canvas id="cmlChart" role="img" aria-label="資本市場線；波動率與年化報酬百分比"></canvas></div>
                     </div>
                 </div>
 
@@ -8441,7 +8441,7 @@
     </h4>
     <p class="panel-subtitle">13 期連續週報酬（14 個有效週 NAV 估值）；僅完整週頻窗口採 52 期年化。每期起始 NAV 須大於零，期末 NAV 須有效且非負；真零與缺值分開。Tooltip 顯示有效樣本與頻率，缺值或非週頻留空，近零波動 Sharpe 留空。參考利率取圖表情境 Rf。</p>
 </div>
-                    <div class="flex-1 relative"><canvas id="rollingChart" aria-label="滾動 Sharpe 與年化波動率；部分樣本及無定義值需留意"></canvas></div>
+                    <div class="flex-1 relative"><canvas id="rollingChart" role="img" aria-label="滾動 Sharpe 與年化波動率；部分樣本及無定義值需留意"></canvas></div>
                 </div>
 
 
