@@ -9966,7 +9966,7 @@ chartFire.update();
             const query = rosQuery.value.trim().toLocaleLowerCase();
             return rosRoutes.filter(row => !query || row.some(field => field.toLocaleLowerCase().includes(query)));
         });
-        const rosMigratedRoutes = Object.freeze(['summary','holdings','monitor','ledger','performance','decision-attribution','allocation-policy','risk-attribution','analytics:risk','advanced','econometrics','analytics:optimizer']);
+        const rosMigratedRoutes = Object.freeze(['summary','holdings','monitor','ledger','performance','decision-attribution','allocation-policy','risk-attribution','analytics:risk','advanced','econometrics','analytics:optimizer','agent','governance']);
         const rosIsMigrated = computed(() => Boolean(rosCurrent.value && rosMigratedRoutes.includes(rosCurrent.value[1])));
         // Read-only inspector projection over already-loaded authorized state; no fetches or recalculation.
         const rosInspectorSummary = computed(() => {
@@ -10087,6 +10087,26 @@ chartFire.update();
                     { label: 'MC Optimizer 2.0', value: opt?.status || '待生成', note: `${opt?.version || 'MC OPT 2.0.9i'} · 樣本內候選，非核准配置` },
                     { label: '配置前瞻驗證', value: prosp?.status || '未啟用／待更新', note: '凍結權重單次持有實驗，非實際 NAV' },
                     { label: '研究邊界', value: '不傳送權重至 CRO／交易' }
+                ];
+            }
+            if (key === 'agent') {
+                const sec = agentSections.find(s => s.id === agentSection.value);
+                const snapState = agentReading.value ? '讀取中' : croInsight.value ? '已載入快照' : '尚無紀錄';
+                return [
+                    { label: '目前區段', value: sec ? sec.label : (agentSection.value || '—') },
+                    { label: '解讀紀錄狀態', value: snapState, note: '檢視器不觸發讀取或寫入' },
+                    { label: '研究與隔離邊界', value: 'RESEARCH_ONLY · 非交易指令', note: 'AOS 與 HQ 獨立隔離' }
+                ];
+            }
+            if (key === 'governance') {
+                const audit = report?.actual_portfolio_audit;
+                const findings = audtFindings.value;
+                const countText = findings === null ? '—' : `P0 ${findings.filter(f => f?.priority === 'P0').length} / P1 ${findings.filter(f => f?.priority === 'P1').length}（共 ${findings.length}）`;
+                return [
+                    { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—' },
+                    { label: '稽核狀態', value: audit?.status || '—', note: '數學核對不等於券商對帳' },
+                    { label: '待審原始筆數', value: countText, note: '非獨立問題數' },
+                    { label: '治理邊界', value: '僅供稽核與證據追蹤', note: '不授核准或交易權' }
                 ];
             }
             return null;

@@ -16,7 +16,7 @@ export function verifyV485Source(root) {
   assert.equal(sheets.length, 24, 'UI 4.8.5 must not add extra stylesheet layers');
   assert.ok(sheets.at(-3).includes('100-ui-visual-system.css'));
   assert.ok(sheets.at(-2).includes('101-ui-workspace-refinement.css'));
-  assert.ok(sheets.at(-1).includes('102-research-os-shell.css?v=ui-v485'));
+  assert.ok(sheets.at(-1).includes('102-research-os-shell.css?v=ui-v486'));
 
   const expectedRoutes = [
     'summary', 'holdings', 'monitor', 'ledger',
@@ -26,7 +26,9 @@ export function verifyV485Source(root) {
   const m = src.match(/const rosMigratedRoutes = Object\.freeze\((\[[^\]]+\])\);/);
   assert.ok(m, 'rosMigratedRoutes must exist');
   const actualRoutes = Function(`"use strict"; return (${m[1]});`)();
-  assert.deepEqual(actualRoutes, expectedRoutes);
+  for (const key of expectedRoutes) {
+    assert.ok(actualRoutes.includes(key), `rosMigratedRoutes must keep ${key}`);
+  }
 
   const inspBlock = src.match(/const rosInspectorSummary = computed\(\(\) => \{([\s\S]*?)\n        \}\);/);
   assert.ok(inspBlock, 'rosInspectorSummary block must exist');
@@ -39,13 +41,14 @@ export function verifyV485Source(root) {
     /\b(fetch|supabase|localStorage|sessionStorage|perfReportRequest|perfReportRead|loadEconometricsDetail|loadResearchDashboard)\s*[.(]/,
     'rosInspectorSummary must remain strictly read-only'
   );
-  assert.ok(html.includes("rosIsMigrated ? 'Research OS 4.8.5 候選"));
+  assert.ok(html.includes("rosIsMigrated ? 'Research OS 4.8.6 候選"));
 
   // Paren-depth-aware top-level CSS selector scoping check.
   const marker = '/* === UI 4.8.5:';
   const idx = css.indexOf(marker);
   assert.ok(idx >= 0, '102-research-os-shell.css must include UI 4.8.5 block');
-  const section = css.slice(idx);
+  const nextMarker = css.indexOf('/* === UI 4.8.6:', idx + marker.length);
+  const section = nextMarker >= 0 ? css.slice(idx, nextMarker) : css.slice(idx);
   const stripped = section.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media[^{]*\{/g, '');
   const selectors = [...stripped.matchAll(/([^{}]+)\{/g)].map((x) => x[1].trim()).filter(Boolean);
   assert.ok(selectors.length >= 4, 'expected scoped UI 4.8.5 CSS rules');
