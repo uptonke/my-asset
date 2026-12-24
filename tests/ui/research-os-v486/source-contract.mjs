@@ -16,7 +16,7 @@ export function verifyV486Source(root) {
   assert.equal(sheets.length, 24, 'UI 4.8.6 must not add extra stylesheet layers');
   assert.ok(sheets.at(-3).includes('100-ui-visual-system.css'));
   assert.ok(sheets.at(-2).includes('101-ui-workspace-refinement.css'));
-  assert.ok(sheets.at(-1).includes('102-research-os-shell.css?v=ui-v488'));
+  assert.ok(sheets.at(-1).includes('102-research-os-shell.css?v=ui-v489'));
 
   // 14/14 route coverage matches rosRoutes allowlist exactly.
   const rosRoutesBlock = src.match(/const rosRoutes = Object\.freeze\(\[([\s\S]*?)\]\.map/);
@@ -41,7 +41,7 @@ export function verifyV486Source(root) {
     /\b(fetch|supabase|localStorage|sessionStorage|perfReportRequest|perfReportRead|loadEconometricsDetail|loadResearchDashboard|agentRead|agentSave|dispatch)\s*[.(]/,
     'rosInspectorSummary must remain strictly read-only'
   );
-  assert.ok(html.includes("rosIsMigrated ? 'Research OS 4.8.8 候選"));
+  assert.ok(html.includes("rosIsMigrated ? 'Research OS 4.8.9 候選"));
 
   // Check UI 4.8.6 CSS scoping and preserved audit/agent severity tokens.
   const marker = '/* === UI 4.8.6:';
