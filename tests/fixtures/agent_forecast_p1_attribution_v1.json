@@ -1,0 +1,78 @@
+{
+  "conditional_payoff_forecasts": {
+    "FC_SYN_A_M1": {
+      "expected_return": 0.02,
+      "source": "SYN_CONDITIONAL_MODEL_V1"
+    },
+    "FC_SYN_B_M1": {
+      "expected_return": -0.01,
+      "source": "SYN_CONDITIONAL_MODEL_V1"
+    }
+  },
+  "contract": "forecast.attribution.v1",
+  "observations": [
+    {
+      "currency": "TWD",
+      "event_id": "EVT_SYN_A_POS",
+      "observed_at": "2026-12-08T07:00:00Z",
+      "source_hash": "417d5fa95e4ca9b688d42b241e01eb9ce39d9b5bf21ce23cb68008c6f45ccd0c",
+      "status": "VALUED",
+      "total_return": 0.03
+    },
+    {
+      "currency": "TWD",
+      "event_id": "EVT_SYN_B_FLAT",
+      "observed_at": "2026-12-08T07:00:00Z",
+      "source_hash": "09429cbf6e657bc529cccd88846e6b7e002c682913738925356dd8246932c215",
+      "status": "VALUED",
+      "total_return": 0.0
+    },
+    {
+      "currency": "TWD",
+      "event_id": "EVT_SYN_C_MISSING_QUOTE",
+      "observed_at": "2026-12-08T07:00:00Z",
+      "source_hash": "725103b6f84febab2f399b2b28bffcccf96cba33f35146e155196c91fc11c78b",
+      "status": "MISSING_QUOTE",
+      "total_return": null
+    }
+  ],
+  "perf_reference": {
+    "actual_capital": 100500.0,
+    "as_of": "2026-12-08T08:00:00Z",
+    "currency": "TWD",
+    "mutates_ledger": false,
+    "net_return": 0.005,
+    "read_only": true,
+    "source_id": "PERF_SYN_READONLY_V1"
+  },
+  "portfolio_spec": {
+    "cash_substitution_rule": {
+      "cash_asset_id": "BMK_SYN_CASH",
+      "cash_return": 0.0,
+      "mode": "RETAIN_CASH"
+    },
+    "contract": "forecast.attribution.v1",
+    "cost_model": {
+      "cash_cost_bps": 0.0,
+      "charge_entry": true,
+      "charge_exit": true,
+      "one_way_cost_bps": 10.0,
+      "type": "SYMMETRIC_ONE_WAY_BPS"
+    },
+    "currency": "TWD",
+    "cutoff": "2026-12-01T06:00:00Z",
+    "frozen_at": "2026-12-01T05:35:00Z",
+    "initial_capital": 100000.0,
+    "model_version": "SYN_MODEL_A",
+    "protocol_hash": "5bb1b215af5e84c78468192ea496212fabbdb1b2ff008a60370c9b4a5e1de1a5",
+    "rebalance_rule": "BUY_AND_HOLD_SINGLE_HORIZON",
+    "spec_hash": "b4d7c36344d9eb75bc7fb90dc7fe968ee6a03a94e248a4c277dd695fa28976db",
+    "spec_id": "ATTR_SPEC_SYN_V1",
+    "target_at": "2026-12-08T06:00:00Z",
+    "weights": {
+      "EVT_SYN_A_POS": 0.4,
+      "EVT_SYN_B_FLAT": 0.4,
+      "EVT_SYN_C_MISSING_QUOTE": 0.2
+    }
+  }
+}

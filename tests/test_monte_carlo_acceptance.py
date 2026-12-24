@@ -337,6 +337,52 @@ class AcceptanceTests(unittest.TestCase):
         self.assertEqual(out["status"],"RESEARCH_ONLY")
         self.assertEqual(set(out["simulation"]["models"]),set(mc.MODELS))
         self.assertFalse(out["execution_permission"])
+        # Default-off: opt-in innovation_diagnostics must not be present unless requested.
+        self.assertNotIn("innovation_diagnostics",out)
+
+    @patch("econometrics_panel.validate_panel")
+    @patch.object(mc,"garch_fit")
+    def test_innovation_diagnostics_opt_in_and_failure_isolation(self,fit,validator):
+        fit.return_value=(np.array([.0004,.0004]),np.array([.00002,.00002]),
+                          np.array([.08,.08]),np.array([.87,.87]),np.array([6.,8.]))
+        p,d=self.fixture()
+        sentinel={"status":"RESEARCH_ONLY","research_only":True,"execution_permission":False,
+                  "trade_signal_enabled":False,"promotion_authorized":False,"winner_selected":False}
+        with patch("monte_carlo_innovation_eval.build_private_panel_innovation_report",return_value=sentinel) as mock_fn:
+            out=gate.build(p,d,n_sims=1000,horizon=4,innovation_diagnostics=True)
+        mock_fn.assert_called_once()
+        self.assertEqual(out["status"],"RESEARCH_ONLY")
+        self.assertEqual(out["innovation_diagnostics"],sentinel)
+
+        # Failure in optional innovation diagnostics must never break or alter core acceptance status.
+        with patch("monte_carlo_innovation_eval.build_private_panel_innovation_report",side_effect=RuntimeError("SECRET_TICKER=XYZ")):
+            out_fail=gate.build(p,d,n_sims=1000,horizon=4,innovation_diagnostics=True)
+        self.assertEqual(out_fail["status"],"RESEARCH_ONLY")
+        self.assertEqual(out_fail["innovation_diagnostics"]["status"],"BLOCKED")
+        self.assertEqual(out_fail["innovation_diagnostics"]["reason"],"INNOVATION_DIAGNOSTICS_BUILD_FAILED")
+        self.assertNotIn("SECRET_TICKER",str(out_fail["innovation_diagnostics"]))
+
+    def test_cli_innovation_diagnostics_flag_preserves_allowlisted_stdout(self):
+        import json
+        import os
+        import stat
+        import tempfile
+
+        p,d=self.fixture()
+        with tempfile.TemporaryDirectory() as tmp:
+            out_path=Path(tmp)/"mc_out.json"
+            fake_result={"status":"RESEARCH_ONLY","innovation_diagnostics":{"status":"RESEARCH_ONLY"}}
+            with patch.object(gate,"load_private",return_value=(p,d)):
+                with patch.object(gate,"build",return_value=fake_result) as mock_build:
+                    with patch.object(sys,"argv",["mc","--innovation-diagnostics","--n-sims","1000","--output",str(out_path)]):
+                        buf=io.StringIO()
+                        with redirect_stdout(buf):
+                            rc=gate.main()
+            self.assertEqual(rc,0)
+            self.assertEqual(buf.getvalue(),"MC_ACCEPTANCE_COMPLETE\n")
+            mock_build.assert_called_once_with(p,d,n_sims=1000,backtesting=False,innovation_diagnostics=True)
+            self.assertEqual(stat.S_IMODE(os.stat(out_path).st_mode),0o600)
+            self.assertEqual(json.loads(out_path.read_text(encoding="utf-8")),fake_result)
 
 
 if __name__=="__main__":

@@ -9,11 +9,14 @@ RESEARCH_ONLY. Never selects a winner, promotes a model, or mutates production s
 """
 from __future__ import annotations
 
+import argparse
 from collections import Counter
+import csv
 from datetime import date
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -23,8 +26,11 @@ import numpy as np
 import monte_carlo_backtest as bt
 import monte_carlo_daily_garch_fhs as daily_fhs
 import monte_carlo_daily_span_eval as span_eval
+from monte_carlo_garch_benchmarks import conditional_variance
+import monte_carlo_innovation_diagnostics as diag
 import monte_carlo_innovation_models as innov
 import monte_carlo_model_risk as mr
+import monte_carlo_research as mc
 
 SCHEMA_VERSION = "MC_INNOVATION_WALKFORWARD_V1"
 ROOT = Path(__file__).resolve().parents[1]
@@ -499,3 +505,441 @@ def run_weekly_ofat_walkforward(
     if include_folds:
         out["folds"] = folds
     return out
+
+
+BUNDLE_SCHEMA_VERSION = "MC_INNOVATION_DIAGNOSTICS_BUNDLE_V1"
+
+
+def _write_private_json(path: str, payload: Mapping[str, Any]) -> None:
+    """Create a new mode-0600 JSON file; refuse to overwrite existing files."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, allow_nan=False)
+        f.write("\n")
+
+
+def _build_weekly_asset_diagnostics(
+    dates: Sequence[str],
+    returns: Any,
+    weights: Sequence[float],
+    asset_ids: Sequence[str],
+    *,
+    currency: str = "TWD",
+    return_basis: str = "TWD_TOTAL_RETURN_PROXY_UNCERTIFIED_PIT",
+    persistence_cap: float = 0.995,
+    calibrate_bootstrap: bool = False,
+    bootstrap_reps: int = 0,
+    bootstrap_seed: int | None = None,
+) -> tuple[dict[str, Any], str, str | None]:
+    """Fit shared constrained Normal GARCH(1,1) marginals and diagnose each asset's residuals."""
+    x, _, _ = mc.prepare(dates, returns, weights, dates[-1], minimum=mc.MIN_WEEKS)
+    mu = x.mean(axis=0)
+    y = x - mu
+    cache: dict[Any, Any] = {}
+    try:
+        (initial, omega, alpha, beta, _), ev = mc.benchmark_fit(
+            y, "GARCH_CONSTRAINED_NORMAL", cache=cache, persistence_cap=persistence_cap
+        )
+    except (mc.GarchFitFailure, ValueError, ArithmeticError, np.linalg.LinAlgError) as exc:
+        reason = "GARCH_MARGINAL_FIT_FAILED" if isinstance(exc, mc.GarchFitFailure) else str(exc)[:120]
+        return {}, "UNAVAILABLE", reason
+
+    out: dict[str, Any] = {}
+    for i, aid in enumerate(asset_ids):
+        vv, nxt = conditional_variance(y[:, i], omega[i], alpha[i], beta[i])
+        if not np.isclose(nxt, initial[i], rtol=1e-8, atol=1e-15):
+            return {}, "UNAVAILABLE", "MARGINAL_FILTER_MISMATCH"
+        z_raw = y[mc.BURN :, i] / np.sqrt(vv[mc.BURN :])
+        d_payload = diag.diagnose_innovations(
+            z_raw,
+            as_of=str(dates[-1]),
+            train_start=str(dates[0]),
+            train_end=str(dates[-1]),
+            n_raw=int(len(dates)),
+            source_identity={
+                "series_id": str(aid),
+                "frequency": "weekly",
+                "currency": currency,
+                "return_basis": return_basis,
+                "pit_certified": False,
+            },
+            conditional_spec={
+                "mean_model": "SAMPLE_LOG_MEAN",
+                "variance_model": f"GARCH_CONSTRAINED_NORMAL_CAP_{persistence_cap}",
+                "burn_in": int(mc.BURN),
+                "variance_params": {
+                    "omega": float(omega[i]),
+                    "alpha": float(alpha[i]),
+                    "beta": float(beta[i]),
+                    "persistence": float(alpha[i] + beta[i]),
+                    "at_cap": bool(ev[i]["at_cap"]),
+                },
+            },
+            calibrate_bootstrap=calibrate_bootstrap,
+            bootstrap_reps=bootstrap_reps if calibrate_bootstrap else 0,
+            bootstrap_seed=None if not calibrate_bootstrap else (42 if bootstrap_seed is None else int(bootstrap_seed)) + i * 1009,
+        )
+        validate_diagnostics_payload(d_payload)
+        out[str(aid)] = d_payload
+    all_ok = bool(out) and all(v["status"] == "RESEARCH_ONLY" for v in out.values())
+    status = "RESEARCH_ONLY" if all_ok else ("PARTIAL_RESEARCH" if any(v["status"] == "RESEARCH_ONLY" for v in out.values()) else "BLOCKED")
+    return out, status, None
+
+
+def build_private_panel_innovation_report(
+    panel: Mapping[str, Any],
+    inputs: Any,
+    *,
+    n_sims: int = 2000,
+    cap: int = bt.MAX_ORIGINS,
+    horizons: Sequence[int] = bt.HORIZONS,
+    base_seed: int = 25100,
+    currency: str = "TWD",
+    calibrate_bootstrap: bool = False,
+    bootstrap_reps: int = 0,
+    bootstrap_seed: int | None = None,
+) -> dict[str, Any]:
+    """Read-only long-history cohort innovation diagnostics + OFAT walk-forward bundle."""
+    ds, r, w, _, assets, excluded, frozen = bt.cohort(panel, inputs, mc.MIN_WEEKS)
+    out: dict[str, Any] = {
+        "schema_version": BUNDLE_SCHEMA_VERSION,
+        "status": "BLOCKED",
+        "research_only": True,
+        "execution_permission": False,
+        "trade_signal_enabled": False,
+        "promotion_authorized": False,
+        "winner_selected": False,
+        "cohort": {
+            "weeks": int(len(ds)),
+            "assets": int(len(assets)),
+            "invested_weight": float(sum(w)),
+            "frozen_weight": float(frozen),
+            "excluded_assets": list(excluded),
+        },
+        "asset_diagnostics_status": "UNAVAILABLE",
+        "asset_diagnostics_reason": None,
+        "asset_diagnostics": {},
+        "walkforward": {},
+        "reason": None,
+    }
+    if len(ds) < mc.MIN_WEEKS or not assets:
+        out["reason"] = "INSUFFICIENT_COHORT_HISTORY"
+        return out
+
+    ids = [str(a["asset_id"]) for a in assets]
+    asset_diag, diag_status, diag_reason = _build_weekly_asset_diagnostics(
+        ds,
+        r,
+        w,
+        ids,
+        currency=currency,
+        calibrate_bootstrap=calibrate_bootstrap,
+        bootstrap_reps=bootstrap_reps,
+        bootstrap_seed=bootstrap_seed,
+    )
+    out["asset_diagnostics"] = asset_diag
+    out["asset_diagnostics_status"] = diag_status
+    out["asset_diagnostics_reason"] = diag_reason
+
+    wf_out: dict[str, Any] = {}
+    for h in horizons:
+        if len(ds) < mc.MIN_WEEKS + h:
+            wf_out[str(h)] = {
+                "status": "BLOCKED",
+                "reason": "INSUFFICIENT_TRAIN_AND_TARGET",
+                "horizon_steps": int(h),
+            }
+            continue
+        wf = run_weekly_ofat_walkforward(
+            ds,
+            r,
+            w,
+            train_weeks=mc.MIN_WEEKS,
+            horizon_weeks=int(h),
+            n_sims=int(n_sims),
+            base_seed=int(base_seed),
+            cap=int(cap),
+            currency=currency,
+            research_innovation_candidates=True,
+        )
+        validate_walkforward_payload(wf)
+        wf_out[str(h)] = wf
+    out["walkforward"] = wf_out
+
+    wf_statuses = [v["status"] for v in wf_out.values()]
+    if diag_status == "RESEARCH_ONLY" and wf_statuses and all(s == "RESEARCH_ONLY" for s in wf_statuses):
+        out["status"] = "RESEARCH_ONLY"
+    elif diag_status in ("RESEARCH_ONLY", "PARTIAL_RESEARCH") or any(s in ("RESEARCH_ONLY", "PARTIAL_RESEARCH", "INCONCLUSIVE") for s in wf_statuses):
+        out["status"] = "PARTIAL_RESEARCH"
+    else:
+        out["status"] = "BLOCKED"
+        out["reason"] = diag_reason or "INNOVATION_EVAL_BLOCKED"
+    return out
+
+
+def _read_daily_csv(path: str) -> tuple[list[str], list[float], list[int] | None]:
+    dates: list[str] = []
+    returns: list[float] = []
+    spans: list[int] = []
+    has_span: bool | None = None
+    with open(path, "r", encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        if not reader.fieldnames or "date" not in reader.fieldnames or "return" not in reader.fieldnames:
+            raise ValueError("INVALID_DAILY_CSV_COLUMNS")
+        has_span = "calendar_span_days" in reader.fieldnames
+        for row in reader:
+            dates.append(str(row["date"]).strip())
+            returns.append(float(row["return"]))
+            if has_span:
+                spans.append(int(row["calendar_span_days"]))
+    return dates, returns, (spans if has_span else None)
+
+
+def _read_weekly_csv(path: str, asset_names: Sequence[str]) -> tuple[list[str], np.ndarray]:
+    dates: list[str] = []
+    rows: list[list[float]] = []
+    with open(path, "r", encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        if not reader.fieldnames or "date" not in reader.fieldnames:
+            raise ValueError("INVALID_WEEKLY_CSV_COLUMNS")
+        missing = [a for a in asset_names if a not in reader.fieldnames]
+        if missing:
+            raise ValueError("MISSING_ASSET_COLUMNS")
+        for row in reader:
+            dates.append(str(row["date"]).strip())
+            rows.append([float(row[a]) for a in asset_names])
+    if not dates:
+        raise ValueError("EMPTY_CSV")
+    return dates, np.asarray(rows, dtype=float)
+
+
+def build_local_daily_report(
+    dates: Sequence[str],
+    returns: Sequence[float],
+    *,
+    calendar_span_days: Sequence[int] | None = None,
+    min_train: int = 500,
+    window: int = 500,
+    models: Sequence[str] = innov.DAILY_MODELS,
+    currency: str = "TWD",
+    calibrate_bootstrap: bool = False,
+    bootstrap_reps: int = 0,
+    bootstrap_seed: int | None = None,
+    include_folds: bool = False,
+) -> dict[str, Any]:
+    """Build schema-validated offline daily diagnostics + OFAT walk-forward report."""
+    train = list(returns)[-window:]
+    train_start = str(dates[-len(train)])
+    train_end = str(dates[-1])
+    try:
+        gfit = daily_fhs.fit_garch11_qml(train)
+        d_payload = diag.diagnose_innovations(
+            gfit["standardized_residuals"],
+            as_of=train_end,
+            train_start=train_start,
+            train_end=train_end,
+            n_raw=len(train),
+            source_identity={
+                "series_id": "LOCAL_DAILY_PORTFOLIO",
+                "frequency": "daily",
+                "currency": currency,
+                "return_basis": "LOCAL_CSV_DECIMAL_RETURN",
+                "pit_certified": False,
+            },
+            conditional_spec={
+                "mean_model": "SAMPLE_MEAN",
+                "variance_model": "GARCH11_QML_VT",
+                "burn_in": int(gfit["burn"]),
+                "variance_params": {
+                    "omega": float(gfit["omega"]),
+                    "alpha": float(gfit["alpha"]),
+                    "beta": float(gfit["beta"]),
+                    "persistence": float(gfit["persistence"]),
+                    "at_cap": bool(gfit["at_cap"]),
+                },
+            },
+            calibrate_bootstrap=calibrate_bootstrap,
+            bootstrap_reps=bootstrap_reps if calibrate_bootstrap else 0,
+            bootstrap_seed=None if not calibrate_bootstrap else bootstrap_seed,
+        )
+        validate_diagnostics_payload(d_payload)
+    except ValueError as exc:
+        d_payload = {
+            "status": "BLOCKED",
+            "research_only": True,
+            "execution_permission": False,
+            "promotion_authorized": False,
+            "reason": str(exc)[:120],
+        }
+
+    wf = run_daily_ofat_walkforward(
+        dates,
+        returns,
+        calendar_span_days=calendar_span_days,
+        min_train=min_train,
+        window=window,
+        models=models,
+        currency=currency,
+        baseline_model="GARCH11_NORMAL" if "GARCH11_NORMAL" in models else models[0],
+        research_innovation_candidates=True,
+        include_folds=include_folds,
+    )
+    validate_walkforward_payload(wf)
+    status = "RESEARCH_ONLY" if d_payload["status"] == "RESEARCH_ONLY" and wf["status"] == "RESEARCH_ONLY" else "PARTIAL_RESEARCH"
+    return {
+        "schema_version": BUNDLE_SCHEMA_VERSION,
+        "mode": "daily",
+        "status": status,
+        "research_only": True,
+        "execution_permission": False,
+        "trade_signal_enabled": False,
+        "promotion_authorized": False,
+        "winner_selected": False,
+        "diagnostics": d_payload,
+        "walkforward": wf,
+    }
+
+
+def build_local_weekly_report(
+    dates: Sequence[str],
+    returns: Any,
+    weights: Sequence[float],
+    asset_names: Sequence[str],
+    *,
+    horizon_weeks: int = 1,
+    models: Sequence[str] = innov.WEEKLY_MODELS,
+    n_sims: int = 5000,
+    cap: int = bt.MAX_ORIGINS,
+    base_seed: int = 25100,
+    currency: str = "TWD",
+    calibrate_bootstrap: bool = False,
+    bootstrap_reps: int = 0,
+    bootstrap_seed: int | None = None,
+    include_folds: bool = False,
+) -> dict[str, Any]:
+    """Build schema-validated offline weekly diagnostics + OFAT walk-forward report."""
+    asset_diag, diag_status, diag_reason = _build_weekly_asset_diagnostics(
+        dates,
+        returns,
+        weights,
+        asset_names,
+        currency=currency,
+        return_basis="LOCAL_CSV_DECIMAL_RETURN",
+        calibrate_bootstrap=calibrate_bootstrap,
+        bootstrap_reps=bootstrap_reps,
+        bootstrap_seed=bootstrap_seed,
+    )
+    wf = run_weekly_ofat_walkforward(
+        dates,
+        returns,
+        weights,
+        train_weeks=mc.MIN_WEEKS,
+        horizon_weeks=horizon_weeks,
+        models=models,
+        n_sims=n_sims,
+        base_seed=base_seed,
+        cap=cap,
+        currency=currency,
+        baseline_model="GARCH_CONSTRAINED_NORMAL" if "GARCH_CONSTRAINED_NORMAL" in models else models[0],
+        research_innovation_candidates=True,
+        include_folds=include_folds,
+    )
+    validate_walkforward_payload(wf)
+    status = "RESEARCH_ONLY" if diag_status == "RESEARCH_ONLY" and wf["status"] == "RESEARCH_ONLY" else "PARTIAL_RESEARCH"
+    return {
+        "schema_version": BUNDLE_SCHEMA_VERSION,
+        "mode": "weekly",
+        "status": status,
+        "research_only": True,
+        "execution_permission": False,
+        "trade_signal_enabled": False,
+        "promotion_authorized": False,
+        "winner_selected": False,
+        "asset_diagnostics_status": diag_status,
+        "asset_diagnostics_reason": diag_reason,
+        "asset_diagnostics": asset_diag,
+        "walkforward": wf,
+    }
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Offline local CLI writing mode-0600 JSON; prints only non-sensitive status codes."""
+    p = argparse.ArgumentParser(description="Offline MC innovation distribution diagnostics and OFAT evaluation.")
+    p.add_argument("--mode", required=True, choices=("daily", "weekly"))
+    p.add_argument("--csv", required=True, help="Local CSV file (daily: date,return[,calendar_span_days]; weekly: date,<assets>)")
+    p.add_argument("--weights", help="JSON object of strictly positive asset weights (required for weekly mode)")
+    p.add_argument("--output", required=True, help="New local private JSON path (mode 0600; refuses overwrite)")
+    p.add_argument("--currency", default="TWD")
+    p.add_argument("--min-train", type=int, default=500)
+    p.add_argument("--window", type=int, default=500)
+    p.add_argument("--horizon", type=int, default=1, choices=bt.HORIZONS)
+    p.add_argument("--n-sims", type=int, default=5000)
+    p.add_argument("--cap", type=int, default=bt.MAX_ORIGINS)
+    p.add_argument("--seed", type=int, default=25100)
+    p.add_argument("--models", nargs="+", help="Explicit subset of models to evaluate")
+    p.add_argument("--calibrate-bootstrap", action="store_true")
+    p.add_argument("--bootstrap-reps", type=int, default=199)
+    p.add_argument("--bootstrap-seed", type=int, default=42)
+    p.add_argument("--include-folds", action="store_true")
+    args = p.parse_args(argv)
+
+    stage = "INPUT_READ_FAILED"
+    try:
+        if args.mode == "daily":
+            dates, returns, spans = _read_daily_csv(args.csv)
+            models = tuple(args.models) if args.models else innov.DAILY_MODELS
+            stage = "EVALUATION_FAILED"
+            report = build_local_daily_report(
+                dates,
+                returns,
+                calendar_span_days=spans,
+                min_train=args.min_train,
+                window=args.window,
+                models=models,
+                currency=args.currency,
+                calibrate_bootstrap=args.calibrate_bootstrap,
+                bootstrap_reps=args.bootstrap_reps,
+                bootstrap_seed=args.bootstrap_seed,
+                include_folds=args.include_folds,
+            )
+        else:
+            if not args.weights:
+                raise ValueError("MISSING_WEIGHTS")
+            weights_map = json.loads(args.weights)
+            if not isinstance(weights_map, dict) or not weights_map:
+                raise ValueError("INVALID_WEIGHTS")
+            asset_names = list(weights_map.keys())
+            weights = [float(weights_map[a]) for a in asset_names]
+            dates, mat = _read_weekly_csv(args.csv, asset_names)
+            models = tuple(args.models) if args.models else innov.WEEKLY_MODELS
+            stage = "EVALUATION_FAILED"
+            report = build_local_weekly_report(
+                dates,
+                mat,
+                weights,
+                asset_names,
+                horizon_weeks=args.horizon,
+                models=models,
+                n_sims=args.n_sims,
+                cap=args.cap,
+                base_seed=args.seed,
+                currency=args.currency,
+                calibrate_bootstrap=args.calibrate_bootstrap,
+                bootstrap_reps=args.bootstrap_reps,
+                bootstrap_seed=args.bootstrap_seed,
+                include_folds=args.include_folds,
+            )
+        stage = "OUTPUT_WRITE_FAILED"
+        _write_private_json(args.output, report)
+        print(f"MC_INNOVATION_EVAL_COMPLETE mode={args.mode} status={report['status']}", flush=True)
+        return 0
+    except FileExistsError:
+        print("MC_INNOVATION_EVAL_FAILED reason=OUTPUT_WRITE_FAILED", flush=True)
+        return 1
+    except Exception:
+        print(f"MC_INNOVATION_EVAL_FAILED reason={stage}", flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

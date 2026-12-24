@@ -1011,11 +1011,41 @@
       "next": "PR-E adds opt-in aos.skill_runtime wrapper with verified AOS_SKILL_RECEIPT_V1 sidecars. Keep ROLE_TOOLS and TASKS baseline untouched; no live provider authority."
     },
     {
+      "id": "AGENT-FORECAST-V1",
+      "status": "CI_PASS",
+      "scope": "P0 offline forecast.v1 registry, synthetic JSONL fixture and as-of replay tests; read-only research boundary, performance_quality=NOT_MEASURED, no live writes.",
+      "evidence": [
+        {
+          "target": "636b95f506ef8506d876ad0820077e1ce375574c",
+          "kind": "run",
+          "id": 51487261560
+        },
+        {
+          "target": "636b95f506ef8506d876ad0820077e1ce375574c",
+          "kind": "run",
+          "id": 51487261459
+        },
+        {
+          "target": "10dc113db66b2e9eb5498b9380e2bb42e5cd2cf2",
+          "kind": "pr",
+          "id": 389
+        }
+      ],
+      "next": "PR 389 merged; Validation Gate and Validate Performance Attribution CI passed. Proceed with P1 offline attribution; no live collection or ranking authority."
+    },
+    {
+      "id": "AGENT-FORECAST-P1",
+      "status": "IMPLEMENTED",
+      "scope": "P1 offline matched selected-vs-unselected portfolio comparison and 4-way separated attribution (forecast, conditional PnL, policy exclusion, read-only PERF ref).",
+      "evidence": [],
+      "next": "Verify PR Validation Gate CI; STAT_PROBABILITY_CALIBRATION handoff and real/prospective evaluation require separate scope and owner approval."
+    },
+    {
       "id": "STAT-PROBABILITY-CALIBRATION",
       "status": "IMPLEMENTED",
       "scope": "Standalone offline calibration.v1 module for Brier, BSS, Log Loss, coverage, 10-bin reliability, ECE, slope, pre-cutoff baseline and separated abstention diagnostics.",
       "evidence": [],
-      "next": "Verify PR Validation Gate CI run and independent review; keep research-only and align contract hash with PR 389 forecast.v1 once merged. No live data or ranking authority."
+      "next": "Verify PR Validation Gate CI run and independent review; keep research-only and align contract hash with merged PR 389 forecast.v1. No live data or ranking authority."
     }
   ],
   "known_issues": [
