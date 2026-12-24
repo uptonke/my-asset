@@ -16,7 +16,7 @@ export function verifyV487Source(root) {
   assert.equal(sheets.length, 24, 'UI 4.8.7 must not add extra stylesheet layers');
   assert.ok(sheets.at(-3).includes('100-ui-visual-system.css'));
   assert.ok(sheets.at(-2).includes('101-ui-workspace-refinement.css'));
-  assert.ok(sheets.at(-1).includes('102-research-os-shell.css?v=ui-v487'));
+  assert.ok(sheets.at(-1).includes('102-research-os-shell.css?v=ui-v488'));
 
   // Entire UI 4.8.2–4.8.7 shell controller must remain strictly read-only and session-only.
   const block = src.match(/\/\/ BEGIN UI 4\.8\.2 shell\n([\s\S]*?)\/\/ END UI 4\.8\.2 shell/);
@@ -55,7 +55,8 @@ export function verifyV487Source(root) {
   const marker = '/* === UI 4.8.7:';
   const idx = css.indexOf(marker);
   assert.ok(idx >= 0, '102-research-os-shell.css must include UI 4.8.7 block');
-  const section = css.slice(idx);
+  const nextMarker = css.indexOf('/* === UI 4.8.8:', idx + marker.length);
+  const section = nextMarker >= 0 ? css.slice(idx, nextMarker) : css.slice(idx);
   const stripped = section.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media[^{]*\{/g, '');
   const selectors = [...stripped.matchAll(/([^{}]+)\{/g)].map((x) => x[1].trim()).filter(Boolean);
   assert.ok(selectors.length >= 6, 'expected scoped UI 4.8.7 CSS rules');

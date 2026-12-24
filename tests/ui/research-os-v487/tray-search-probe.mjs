@@ -58,13 +58,18 @@ export async function collectResearchV487Evidence({context,root,out,populatedMoc
   const evidenceRows=await tray.locator('#ros-tray-panel tbody tr').count();
   assert.equal(evidenceRows,6,'evidence tab renders 6 read-only rows');
   const evidenceText=await tray.locator('#ros-tray-panel').innerText();
-  assert.ok(evidenceText.includes('PORT 即時估值')&&evidenceText.includes('1,000,000')&&evidenceText.includes('AUDT 稽核與待審筆數'));
+  assert.ok(evidenceText.includes('PORT 即時估值')&&evidenceText.includes('1,000,000')&&evidenceText.includes('AUDT 稽核與待辦案件'));
+  assert.ok(evidenceText.includes('findings P0 0 / P1 0（共 0）')&&evidenceText.includes('待辦案件 P0 1 / P1 0'),'AUDT-CHK must show findings and remediation.open_by_priority side-by-side');
   await overflow();
   await shot('1920x1080-tray-evidence');
 
-  await tabHoldings.click();await tick();
+  // Verify WAI-ARIA tablist keyboard navigation (ArrowRight/End/Home/ArrowLeft).
+  await tabEvidence.focus();
+  await p.keyboard.press('ArrowRight');
+  await p.waitForFunction(()=>document.activeElement===document.getElementById('ros-tray-tab-holdings'));
   assert.equal(await tabHoldings.getAttribute('aria-selected'),'true');
-  assert.equal(await tabEvidence.getAttribute('aria-selected'),'false');
+  assert.equal(await tabHoldings.getAttribute('tabindex'),'0');
+  assert.equal(await tabEvidence.getAttribute('tabindex'),'-1');
   const holdingRows=await tray.locator('#ros-tray-panel tbody tr').count();
   assert.equal(holdingRows,2,'holdings tab renders 2 populated rows');
   const holdingsText=await tray.locator('#ros-tray-panel').innerText();
@@ -74,8 +79,13 @@ export async function collectResearchV487Evidence({context,root,out,populatedMoc
   await overflow();
   await shot('1920x1080-tray-holdings');
 
-  await tabTasks.click();await tick();
+  await p.keyboard.press('End');
+  await p.waitForFunction(()=>document.activeElement===document.getElementById('ros-tray-tab-tasks'));
   assert.equal(await tabTasks.getAttribute('aria-selected'),'true');
+  await p.keyboard.press('Home');
+  await p.waitForFunction(()=>document.activeElement===document.getElementById('ros-tray-tab-evidence'));
+  await p.keyboard.press('ArrowLeft');
+  await p.waitForFunction(()=>document.activeElement===document.getElementById('ros-tray-tab-tasks'));
   const taskRows=await tray.locator('#ros-tray-panel tbody tr').count();
   assert.equal(taskRows,6,'tasks tab renders 6 governance rows');
   const tasksText=await tray.locator('#ros-tray-panel').innerText();
@@ -86,7 +96,7 @@ export async function collectResearchV487Evidence({context,root,out,populatedMoc
   // Close tray before palette search so screenshots highlight each surface cleanly.
   await tray.getByRole('button',{name:'關閉',exact:true}).click();
   await tray.waitFor({state:'hidden'});
-  evidence.tray={evidenceRows,holdingRows,taskRows,stockOnlyDenominatorNotice:true};
+  evidence.tray={evidenceRows,holdingRows,taskRows,stockOnlyDenominatorNotice:true,audtSideBySide:true,tablistKeyboardNav:true};
 
   // 2. Palette read-only holding search + keyboard ArrowDown/Enter selection.
   const dialog=p.locator('#ros-palette'),query=p.locator('#ros-search-query');
@@ -121,12 +131,14 @@ export async function collectResearchV487Evidence({context,root,out,populatedMoc
   await dialog.waitFor({state:'hidden'});
   evidence.palette={blankRoutes:14,blankHoldings:0,singleHoldingMatch:'SYN-H02',orderedTickers,keyboardSelected:'SYN-H02'};
 
-  // 3. Inspector selected-holding card + focus management + request parity before route navigation.
+  // 3. Inspector selected-holding card + compact single-column height + focus management + request parity.
   const inspector=p.locator('#ros-inspector'),card=inspector.locator('.ros-holding-card');
   await inspector.waitFor({state:'visible'});
   await card.waitFor({state:'visible'});
   const cardText=await card.innerText();
   assert.ok(cardText.includes('SYN-H02')&&cardText.includes('NT$ 310,000')&&cardText.includes('42.5%')&&cardText.includes('分母為證券市值（不含現金）'));
+  const inspectorBox=await inspector.boundingBox();
+  assert.ok(inspectorBox&&inspectorBox.height<=480,'single-column inspector must stay compact (<=480px at 1080p): '+JSON.stringify(inspectorBox));
   await p.waitForFunction(()=>document.activeElement===document.getElementById('ros-inspector-heading'));
   await overflow();
   await shot('1920x1080-inspector-holding');
