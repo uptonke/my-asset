@@ -9968,6 +9968,17 @@ chartFire.update();
         });
         const rosMigratedRoutes = Object.freeze(['summary','holdings','monitor','ledger','performance','decision-attribution','allocation-policy','risk-attribution','analytics:risk','advanced','econometrics','analytics:optimizer','agent','governance']);
         const rosIsMigrated = computed(() => Boolean(rosCurrent.value && rosMigratedRoutes.includes(rosCurrent.value[1])));
+        const rosFinite = v => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v))) ? Number(v) : null;
+        const rosAudtSummary = report => {
+            const audit = report?.actual_portfolio_audit;
+            const findings = audtFindings.value;
+            const findText = findings === null ? '—' : `P0 ${findings.filter(f => f?.priority === 'P0').length} / P1 ${findings.filter(f => f?.priority === 'P1').length}（共 ${findings.length}）`;
+            const open = audit?.remediation?.open_by_priority;
+            const remP0 = rosFinite(open?.P0);
+            const remP1 = rosFinite(open?.P1);
+            const remText = open ? `P0 ${remP0 ?? '—'} / P1 ${remP1 ?? '—'}` : '—';
+            return { audit, findText, remText, combined: `findings ${findText} · 待辦案件 ${remText}` };
+        };
         // Read-only inspector projection over already-loaded authorized state; no fetches or recalculation.
         const rosInspectorSummary = computed(() => {
             const key = rosCurrent.value?.[1];
@@ -10099,13 +10110,12 @@ chartFire.update();
                 ];
             }
             if (key === 'governance') {
-                const audit = report?.actual_portfolio_audit;
-                const findings = audtFindings.value;
-                const countText = findings === null ? '—' : `P0 ${findings.filter(f => f?.priority === 'P0').length} / P1 ${findings.filter(f => f?.priority === 'P1').length}（共 ${findings.length}）`;
+                const { audit, findText, remText } = rosAudtSummary(report);
                 return [
                     { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—' },
                     { label: '稽核狀態', value: audit?.status || '—', note: '數學核對不等於券商對帳' },
-                    { label: '待審原始筆數', value: countText, note: '非獨立問題數' },
+                    { label: '原始 findings', value: findText, note: '來自 actual_portfolio_audit.findings（非獨立問題數）' },
+                    { label: '待辦案件（未結案）', value: remText, note: '來自 remediation.open_by_priority' },
                     { label: '治理邊界', value: '僅供稽核與證據追蹤', note: '不授核准或交易權' }
                 ];
             }
@@ -10114,7 +10124,6 @@ chartFire.update();
         let rosPaletteTrigger = null, rosRestorePaletteFocus = true;
         const rosTrayTab = ref('evidence');
         const rosSelectedHolding = ref(null);
-        const rosFinite = v => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v))) ? Number(v) : null;
         const rosAllHoldings = computed(() => {
             const rows = [];
             Object.entries(groupedHoldings.value || {}).forEach(([catName, group]) => {
@@ -10156,7 +10165,7 @@ chartFire.update();
             const charts = portOverviewHistory.value?.charts || [];
             const obs = portChartPoint(charts[0], portChartCursor.value);
             const r52 = report?.portfolio_risk?.risk_windows?.['52'];
-            const findings = audtFindings.value;
+            const { audit, combined: audtCombined } = rosAudtSummary(report);
             const econState = econDetailBusy.value ? '讀取中' : econDetailError.value ? '讀取失敗' : econDisplayReport.value ? '已載入' : '未展開／尚未載入';
             return [
                 { id: 'PORT-LIVE', label: 'PORT 即時估值', source: '帳本即時估值', status: overviewValuationState.value === 'ready' ? 'NT$ ' + formatNumber(totalPortfolioNav.value) : '未就緒（' + overviewValuationState.value + '）', route: 'summary' },
@@ -10164,7 +10173,7 @@ chartFire.update();
                 { id: 'PERF-SNAP', label: 'PERF 私人報告快照', source: report?.nav_as_of ? '截至 ' + report.nav_as_of : '尚無有效報告', status: perfControlStatus.value || '—', route: 'performance' },
                 { id: 'RISK-52W', label: 'RISK 固定 52 週風險窗', source: r52 ? `${r52.start || '—'} ～ ${r52.end || '—'}` : '未提供', status: r52?.status || '—', route: 'risk-attribution' },
                 { id: 'ECON-DET', label: 'ECON 細部研究報告', source: '按展開讀取（不自動預抓）', status: econState, route: 'econometrics' },
-                { id: 'AUDT-CHK', label: 'AUDT 稽核與待審筆數', source: report?.actual_portfolio_audit?.status || '—', status: findings === null ? '—' : `P0 ${findings.filter(f => f?.priority === 'P0').length} / P1 ${findings.filter(f => f?.priority === 'P1').length}（共 ${findings.length}）`, route: 'governance' }
+                { id: 'AUDT-CHK', label: 'AUDT 稽核與待辦案件', source: audit?.status || '—', status: audtCombined, route: 'governance' }
             ];
         });
         const rosTaskRows = computed(() => {
@@ -10217,6 +10226,18 @@ chartFire.update();
         function setResearchTrayTab(tab) {
             if (!rosActive.value || !['evidence','holdings','tasks'].includes(tab)) return;
             rosTrayTab.value = tab;
+        }
+        function onResearchTrayTabKey(event) {
+            if (!rosActive.value || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+            const order = ['evidence','holdings','tasks'];
+            const idx = order.indexOf(rosTrayTab.value);
+            if (idx < 0) return;
+            event.preventDefault();
+            const next = event.key === 'Home' ? order[0]
+                : event.key === 'End' ? order[order.length - 1]
+                : order[(idx + (event.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length];
+            rosTrayTab.value = next;
+            rosFocus('ros-tray-tab-' + next);
         }
         function selectResearchHolding(ticker) {
             if (!rosActive.value || !ticker) return;
@@ -10713,7 +10734,7 @@ chartFire.update();
         return {
             filteredHoldingsGroups, holdingsVisibleStats, analyticsViewMode, holdingsActionFilter, holdingsViewOptions, holdingsSortOptions, holdingsActionSummary, goToTab, historyIntegrityRisk, historyIntegrityBadge, alertCenterItems, alertCenterSections, tradeBufferBasePct, tradeBufferPresets, tradeBufferProfile, applyTradeBuffer, nudgeTradeBuffer, rebalanceCockpitRows, rebalanceCockpitBuckets, tradeBufferSummary, rebalancePostTradeEstimate, txPreview,
             currentTab, showHistoryModal, isUpdating,
-            rosAllowed, rosMode, rosActive, rosLayout, rosInspector, rosTray, rosTrayTab, rosSelectedHolding, rosAllHoldings, rosHoldingResults, rosSelectedHoldingDetail, rosEvidenceRows, rosTaskRows, rosQuery, rosCurrent, rosResults, rosIsMigrated, rosInspectorSummary, toggleResearchOsMode, setResearchLayout, setResearchTrayTab, selectResearchHolding, clearResearchHolding, toggleResearchInspector, toggleResearchTray, closeResearchInspector, closeResearchTray, openResearchPalette, closeResearchPalette, onResearchPaletteClosed, chooseResearchRoute, onResearchPaletteKey,
+            rosAllowed, rosMode, rosActive, rosLayout, rosInspector, rosTray, rosTrayTab, rosSelectedHolding, rosAllHoldings, rosHoldingResults, rosSelectedHoldingDetail, rosEvidenceRows, rosTaskRows, rosQuery, rosCurrent, rosResults, rosIsMigrated, rosInspectorSummary, toggleResearchOsMode, setResearchLayout, setResearchTrayTab, onResearchTrayTabKey, selectResearchHolding, clearResearchHolding, toggleResearchInspector, toggleResearchTray, closeResearchInspector, closeResearchTray, openResearchPalette, closeResearchPalette, onResearchPaletteClosed, chooseResearchRoute, onResearchPaletteKey,
             policyMinDate, policyDisplayStatus, policyBuckets, policyLimitFields, policyConsole, policyBusy, policyError, policyNotice, policyDraft, policyPreview, policyConfirmed, policyHistory, policyTotal, policyValidation, policyLoad, policyNewDraft, policyCopyResearch, policyPrepare, policyApprove,
             transactions, groupedHoldings, filteredGroupedHoldings, categoryTotals, riskTotals, portfolioStats,
             totalStockValueTwd, totalStockCostTwd, totalStockUnrealizedPL, totalStockReturnRate,

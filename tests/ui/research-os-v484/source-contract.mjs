@@ -16,7 +16,7 @@ export function verifyV484Source(root) {
   assert.equal(sheets.length, 24, 'UI 4.8.4 must not add extra stylesheet layers');
   assert.ok(sheets.at(-3).includes('100-ui-visual-system.css'));
   assert.ok(sheets.at(-2).includes('101-ui-workspace-refinement.css'));
-  assert.ok(sheets.at(-1).includes('102-research-os-shell.css?v=ui-v487'));
+  assert.ok(sheets.at(-1).includes('102-research-os-shell.css?v=ui-v488'));
 
   // All 9 routes migrated through 4.8.4 remain present in rosMigratedRoutes and covered in rosInspectorSummary.
   const expectedRoutes = [
@@ -38,7 +38,7 @@ export function verifyV484Source(root) {
   }
   assert.doesNotMatch(insp, /\b(fetch|supabase|localStorage|sessionStorage|perfReportRequest|perfReportRead|loadEconometricsDetail)\s*[.(]/,
     'rosInspectorSummary must remain strictly read-only');
-  assert.ok(html.includes("rosIsMigrated ? 'Research OS 4.8.7 候選"));
+  assert.ok(html.includes("rosIsMigrated ? 'Research OS 4.8.8 候選"));
 
   // Every selector in UI 4.8.4 CSS block must be scoped to .ros-active and preserve semantic/chart colors.
   const marker = '/* === UI 4.8.4:';
