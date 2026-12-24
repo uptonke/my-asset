@@ -241,7 +241,9 @@ jobs:
           python -m unittest discover -s tests -p test_aos_gemini_planner_v110b.py
 
       - name: AGENT forecast.v1 registry and replay (offline)
-        run: python -m unittest discover -s tests -p 'test_agent_forecast_registry.py'
+        run: |
+          python -m unittest discover -s tests -p 'test_agent_forecast_registry.py'
+          python -m unittest discover -s tests -p 'test_agent_forecast_attribution.py'
 
       - name: Run Validation Gate v4.6
         shell: bash
