@@ -1,6 +1,7 @@
 {
-  "version": 2,
-  "baseline": "3b034b85e6f624af3196e6ae00bdd47a026396e6",
+  "version": 3,
+  "baseline": "b1feba359ab2aab68cc0096b564374fc521e576c",
+  "archive_index": "docs/development/HANDOFF_ARCHIVE_INDEX.json",
   "workstreams": [
     {
       "id": "AOS-110A",
@@ -1009,6 +1010,113 @@
         }
       ],
       "next": "PR-E adds opt-in aos.skill_runtime wrapper with verified AOS_SKILL_RECEIPT_V1 sidecars. Keep ROLE_TOOLS and TASKS baseline untouched; no live provider authority."
+    },
+    {
+      "id": "AGENT-FORECAST-V1",
+      "status": "CI_PASS",
+      "scope": "P0 offline forecast.v1 registry, synthetic JSONL fixture and as-of replay tests; read-only research boundary, performance_quality=NOT_MEASURED, no live writes.",
+      "evidence": [
+        {
+          "target": "636b95f506ef8506d876ad0820077e1ce375574c",
+          "kind": "run",
+          "id": 51487261560
+        },
+        {
+          "target": "636b95f506ef8506d876ad0820077e1ce375574c",
+          "kind": "run",
+          "id": 51487261459
+        },
+        {
+          "target": "10dc113db66b2e9eb5498b9380e2bb42e5cd2cf2",
+          "kind": "pr",
+          "id": 389
+        }
+      ],
+      "next": "PR 389 merged; Validation Gate and Validate Performance Attribution CI passed. Proceed with P1 offline attribution; no live collection or ranking authority."
+    },
+    {
+      "id": "AGENT-FORECAST-P1",
+      "status": "CI_PASS",
+      "scope": "P1 offline matched selected-vs-unselected portfolio comparison and 4-way separated attribution (forecast, conditional PnL, policy exclusion, read-only PERF ref).",
+      "evidence": [
+        {
+          "target": "aad121bb3588b76d62b211b8801281d4578f9477",
+          "kind": "run",
+          "id": 51488497758
+        },
+        {
+          "target": "aad121bb3588b76d62b211b8801281d4578f9477",
+          "kind": "run",
+          "id": 51488497751
+        },
+        {
+          "target": "caa86b66520216026ed5cb6cb0d1392d98207267",
+          "kind": "pr",
+          "id": 391
+        }
+      ],
+      "next": "PR 391 merged; CI passed. Proposed ADR 0018 defines forecast.v1 to calibration.v1 handoff; PR 393 merged separately; real evaluation remains pending."
+    },
+    {
+      "id": "STAT-PROBABILITY-CALIBRATION",
+      "status": "CI_PASS",
+      "scope": "Standalone offline calibration.v1 module for Brier, BSS, Log Loss, coverage, 10-bin reliability, ECE, slope, pre-cutoff baseline and separated abstention diagnostics.",
+      "evidence": [
+        {
+          "target": "f99a30abe6b913d5b3ee0073305b2db86bfa8990",
+          "kind": "run",
+          "id": 51489643242
+        },
+        {
+          "target": "f99a30abe6b913d5b3ee0073305b2db86bfa8990",
+          "kind": "run",
+          "id": 51489643236
+        },
+        {
+          "target": "a7dbe8c80ab1eb9d4f705186333892792aca72fb",
+          "kind": "pr",
+          "id": 393
+        }
+      ],
+      "next": "PR 393 merged; Validation Gate and Validate Performance Attribution CI passed. Independent review, real data and prospective collection remain pending; research-only."
+    },
+    {
+      "id": "MC-INNOVATION-DIAGNOSTICS",
+      "status": "CI_PASS",
+      "scope": "Offline RESEARCH_ONLY innovation diagnostics (LB/ARCH-LM, Normal/t/Skewed-t/GED/Empirical/GPD), OFAT comparators, schemas, mode-0600 CSV CLI, and default-off --innovation-diagnostics hook.",
+      "evidence": [
+        {
+          "target": "0bb92b30498eb84292fdb00f8a05bf619515307c",
+          "kind": "run",
+          "id": 51350396744
+        },
+        {
+          "target": "0bb92b30498eb84292fdb00f8a05bf619515307c",
+          "kind": "run",
+          "id": 51350396792
+        },
+        {
+          "target": "cf308222fb580f0d61235c8a145fc6d693e29db6",
+          "kind": "pr",
+          "id": 385
+        },
+        {
+          "target": "536e1fd86050613ced99b17d3fafe7d03bf9fafc",
+          "kind": "run",
+          "id": 51488029442
+        },
+        {
+          "target": "536e1fd86050613ced99b17d3fafe7d03bf9fafc",
+          "kind": "run",
+          "id": 51488029538
+        },
+        {
+          "target": "c367d262bd0aa96fa1d053e1e48411a542f1f536",
+          "kind": "pr",
+          "id": 390
+        }
+      ],
+      "next": "PRs 385/390 merged; post-merge MC runs 51484465992 & 51488449262 passed. Run local CLI/hook on real data before considering ADR 0015 scaling or UI integration. No distfit, SQL, or promotion."
     }
   ],
   "known_issues": [

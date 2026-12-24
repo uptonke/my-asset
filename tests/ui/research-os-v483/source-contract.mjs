@@ -16,7 +16,7 @@ export function verifyV483Source(root) {
   assert.equal(sheets.length, 24, 'UI 4.8.3 must not add extra stylesheet layers');
   assert.ok(sheets.at(-3).includes('100-ui-visual-system.css'));
   assert.ok(sheets.at(-2).includes('101-ui-workspace-refinement.css'));
-  assert.ok(sheets.at(-1).includes('102-research-os-shell.css?v=ui-v486'));
+  assert.ok(sheets.at(-1).includes('102-research-os-shell.css?v=ui-v487'));
 
   // Opt-in state and read-only inspector projection.
   assert.ok(src.includes("const rosMigratedRoutes = Object.freeze(['summary','holdings','monitor','ledger','performance','decision-attribution','allocation-policy','risk-attribution','analytics:risk','advanced','econometrics','analytics:optimizer','agent','governance']);"));
@@ -25,7 +25,7 @@ export function verifyV483Source(root) {
   assert.ok(/rosIsMigrated,\s*rosInspectorSummary/.test(src), 'rosIsMigrated and rosInspectorSummary must be exported');
 
   // Workbar mixed-mode disclosure and inspector binding.
-  assert.ok(html.includes("rosIsMigrated ? 'Research OS 4.8.6 候選"));
+  assert.ok(html.includes("rosIsMigrated ? 'Research OS 4.8.7 候選"));
   assert.ok(html.includes('v-if="rosInspectorSummary"'));
   assert.ok(html.includes('v-if="rosActive" class="ros-cf-legend"'));
 
