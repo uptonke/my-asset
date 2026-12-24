@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "fund": "IFRA",
-  "as_of": "2026-12-21",
-  "fetched_at": "2026-12-22T19:58:16Z",
+  "as_of": "2026-12-23",
+  "fetched_at": "2026-12-24T19:36:52Z",
   "source": "iShares official holdings CSV",
   "source_quality": "OFFICIAL_DAILY",
   "source_url": "https://www.ishares.com/us/products/294315/ishares-u-s-infrastructure-etf/latest-holdings.csv",
   "lookthrough_mode": "EQUITY_LOOKTHROUGH",
-  "coverage_pct": 100.09,
-  "equity_coverage_pct": 99.95,
+  "coverage_pct": 99.95,
+  "equity_coverage_pct": 99.8,
   "stale_days": 1,
   "holdings_count": 160,
   "reported_holdings_count": null,
@@ -24,7 +24,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Industrials",
-      "weight": 0.0408,
+      "weight": 0.0406,
       "shares": 293642.0
     },
     {
@@ -37,21 +37,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Industrials",
-      "weight": 0.04,
+      "weight": 0.0396,
       "shares": 252939.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:NEE",
-      "ticker": "NEE",
-      "name": "NEXTERA ENERGY",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Utilities",
-      "weight": 0.0387,
-      "shares": 1971874.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -63,8 +50,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Industrials",
-      "weight": 0.0385,
+      "weight": 0.0389,
       "shares": 570448.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:NEE",
+      "ticker": "NEE",
+      "name": "NEXTERA ENERGY",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Utilities",
+      "weight": 0.0388,
+      "shares": 1971874.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -76,7 +76,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Industrials",
-      "weight": 0.0359,
+      "weight": 0.0362,
       "shares": 3125225.0
     },
     {
@@ -102,7 +102,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Industrials",
-      "weight": 0.0292,
+      "weight": 0.0296,
       "shares": 380920.0
     },
     {
@@ -115,7 +115,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Industrials",
-      "weight": 0.0277,
+      "weight": 0.0279,
       "shares": 104587.0
     },
     {
@@ -128,7 +128,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Utilities",
-      "weight": 0.0276,
+      "weight": 0.0277,
       "shares": 921596.0
     },
     {
@@ -141,7 +141,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Utilities",
-      "weight": 0.0267,
+      "weight": 0.0264,
       "shares": 397587.0
     },
     {
@@ -154,7 +154,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Energy",
-      "weight": 0.0259,
+      "weight": 0.0256,
       "shares": 1471916.0
     },
     {
@@ -167,7 +167,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0241,
+      "weight": 0.0245,
       "shares": 379528.0
     },
     {
@@ -180,7 +180,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0234,
+      "weight": 0.0233,
       "shares": 1126530.0
     },
     {
@@ -206,7 +206,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Utilities",
-      "weight": 0.0191,
+      "weight": 0.019,
       "shares": 643807.0
     },
     {
@@ -232,8 +232,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Industrials",
-      "weight": 0.0171,
+      "weight": 0.0167,
       "shares": 58711.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:OKE",
+      "ticker": "OKE",
+      "name": "ONEOK",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Energy",
+      "weight": 0.0164,
+      "shares": 744667.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -247,19 +260,6 @@
       "sector": "Utilities",
       "weight": 0.0163,
       "shares": 1039560.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:OKE",
-      "ticker": "OKE",
-      "name": "ONEOK",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Energy",
-      "weight": 0.0162,
-      "shares": 744667.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -302,19 +302,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:VST",
-      "ticker": "VST",
-      "name": "VISTRA",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Utilities",
-      "weight": 0.0141,
-      "shares": 397830.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:ETR",
       "ticker": "ETR",
       "name": "ENTERGY",
@@ -328,6 +315,19 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:VST",
+      "ticker": "VST",
+      "name": "VISTRA",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Utilities",
+      "weight": 0.0139,
+      "shares": 397830.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:MLM",
       "ticker": "MLM",
       "name": "MARTIN MARIETTA MATERIALS",
@@ -336,7 +336,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0132,
+      "weight": 0.0134,
       "shares": 101041.0
     },
     {
@@ -349,21 +349,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Utilities",
-      "weight": 0.0127,
+      "weight": 0.0126,
       "shares": 1223764.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:EME",
-      "ticker": "EME",
-      "name": "EMCOR GROUP",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Industrials",
-      "weight": 0.0122,
-      "shares": 73787.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -380,6 +367,19 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:EME",
+      "ticker": "EME",
+      "name": "EMCOR GROUP",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Industrials",
+      "weight": 0.012,
+      "shares": 73787.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:ATI",
       "ticker": "ATI",
       "name": "ATI",
@@ -388,7 +388,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Industrials",
-      "weight": 0.0118,
+      "weight": 0.0119,
       "shares": 228146.0
     },
     {
@@ -401,7 +401,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0116,
+      "weight": 0.0118,
       "shares": 224995.0
     },
     {
@@ -440,21 +440,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Utilities",
-      "weight": 0.0091,
+      "weight": 0.009,
       "shares": 2591668.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:AWK",
-      "ticker": "AWK",
-      "name": "AMERICAN WATER WORKS",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Utilities",
-      "weight": 0.0085,
-      "shares": 235170.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -468,6 +455,32 @@
       "sector": "Utilities",
       "weight": 0.0085,
       "shares": 608880.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:AWK",
+      "ticker": "AWK",
+      "name": "AMERICAN WATER WORKS",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Utilities",
+      "weight": 0.0084,
+      "shares": 235170.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:AMRZ",
+      "ticker": "AMRZ",
+      "name": "AMRIZE AG",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0084,
+      "shares": 780388.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -492,21 +505,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0084,
+      "weight": 0.0083,
       "shares": 86128.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:AMRZ",
-      "ticker": "AMRZ",
-      "name": "AMRIZE AG",
+      "id": "NYSE:DTE",
+      "ticker": "DTE",
+      "name": "DTE ENERGY",
       "exchange": "NYSE",
       "country": "United States",
       "currency": "USD",
       "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0081,
-      "shares": 780388.0
+      "sector": "Utilities",
+      "weight": 0.0079,
+      "shares": 245291.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -520,19 +533,6 @@
       "sector": "Utilities",
       "weight": 0.0078,
       "shares": 200583.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:DTE",
-      "ticker": "DTE",
-      "name": "DTE ENERGY",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Utilities",
-      "weight": 0.0078,
-      "shares": 245291.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -622,7 +622,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Industrials",
-      "weight": 0.0068,
+      "weight": 0.0067,
       "shares": 195565.0
     },
     {
@@ -635,21 +635,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Industrials",
-      "weight": 0.0063,
-      "shares": 81958.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:NRG",
-      "ticker": "NRG",
-      "name": "NRG ENERGY",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Utilities",
       "weight": 0.0062,
-      "shares": 236969.0
+      "shares": 81958.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -676,6 +663,19 @@
       "sector": "Utilities",
       "weight": 0.0061,
       "shares": 369029.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:NRG",
+      "ticker": "NRG",
+      "name": "NRG ENERGY",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Utilities",
+      "weight": 0.0061,
+      "shares": 236969.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -739,21 +739,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Industrials",
-      "weight": 0.0049,
+      "weight": 0.0047,
       "shares": 107269.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:SOLS",
-      "ticker": "SOLS",
-      "name": "SOLSTICE ADVANCED MATERIALS INC",
-      "exchange": "NASDAQ",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0046,
-      "shares": 261831.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -783,6 +770,19 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "NASDAQ:SOLS",
+      "ticker": "SOLS",
+      "name": "SOLSTICE ADVANCED MATERIALS INC",
+      "exchange": "NASDAQ",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0044,
+      "shares": 261831.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:ACM",
       "ticker": "ACM",
       "name": "AECOM",
@@ -793,19 +793,6 @@
       "sector": "Industrials",
       "weight": 0.0042,
       "shares": 217158.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:STN",
-      "ticker": "STN",
-      "name": "STANTEC",
-      "exchange": "NYSE",
-      "country": "Canada",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Industrials",
-      "weight": 0.004,
-      "shares": 186456.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -822,16 +809,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:STRL",
-      "ticker": "STRL",
-      "name": "STERLING INFRASTRUCTURE",
-      "exchange": "NASDAQ",
-      "country": "United States",
+      "id": "NYSE:STN",
+      "ticker": "STN",
+      "name": "STANTEC",
+      "exchange": "NYSE",
+      "country": "Canada",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Industrials",
-      "weight": 0.0037,
-      "shares": 50525.0
+      "weight": 0.004,
+      "shares": 186456.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -861,6 +848,19 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "NASDAQ:STRL",
+      "ticker": "STRL",
+      "name": "STERLING INFRASTRUCTURE",
+      "exchange": "NASDAQ",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Industrials",
+      "weight": 0.0036,
+      "shares": 50525.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "NASDAQ:TTEK",
       "ticker": "TTEK",
       "name": "TETRA TECH",
@@ -874,19 +874,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:PNW",
-      "ticker": "PNW",
-      "name": "PINNACLE WEST",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Utilities",
-      "weight": 0.0034,
-      "shares": 143167.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:OSK",
       "ticker": "OSK",
       "name": "OSHKOSH CORP",
@@ -895,8 +882,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Industrials",
-      "weight": 0.0033,
+      "weight": 0.0034,
       "shares": 102669.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:PNW",
+      "ticker": "PNW",
+      "name": "PINNACLE WEST",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Utilities",
+      "weight": 0.0033,
+      "shares": 143167.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -908,7 +908,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Industrials",
-      "weight": 0.0032,
+      "weight": 0.0031,
       "shares": 116393.0
     },
     {
@@ -923,6 +923,19 @@
       "sector": "Industrials",
       "weight": 0.0031,
       "shares": 32049.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:CLF",
+      "ticker": "CLF",
+      "name": "CLEVELAND CLIFFS INC",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.003,
+      "shares": 956645.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -952,19 +965,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:HZN",
-      "ticker": "HZN",
-      "name": "BRIGHT HORIZON ENERGY CORP",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Utilities",
-      "weight": 0.0029,
-      "shares": 160154.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:OGE",
       "ticker": "OGE",
       "name": "OGE ENERGY CORP",
@@ -978,6 +978,19 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:HZN",
+      "ticker": "HZN",
+      "name": "BRIGHT HORIZON ENERGY CORP",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Utilities",
+      "weight": 0.0029,
+      "shares": 160154.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "NASDAQ:IESC",
       "ticker": "IESC",
       "name": "IES",
@@ -986,21 +999,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Industrials",
-      "weight": 0.0029,
+      "weight": 0.0028,
       "shares": 66006.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:CLF",
-      "ticker": "CLF",
-      "name": "CLEVELAND CLIFFS INC",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0029,
-      "shares": 956645.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1012,21 +1012,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Consumer Discretionary",
-      "weight": 0.0028,
+      "weight": 0.0027,
       "shares": 58516.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:FLR",
-      "ticker": "FLR",
-      "name": "FLUOR CORP",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Industrials",
-      "weight": 0.0026,
-      "shares": 212933.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1056,6 +1043,19 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:FLR",
+      "ticker": "FLR",
+      "name": "FLUOR CORP",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Industrials",
+      "weight": 0.0026,
+      "shares": 212933.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:EMN",
       "ticker": "EMN",
       "name": "EASTMAN CHEMICAL",
@@ -1077,7 +1077,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Industrials",
-      "weight": 0.0024,
+      "weight": 0.0023,
       "shares": 73570.0
     },
     {
@@ -1095,19 +1095,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:AGX",
-      "ticker": "AGX",
-      "name": "ARGAN",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Industrials",
-      "weight": 0.0021,
-      "shares": 22665.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:EXP",
       "ticker": "EXP",
       "name": "EAGLE MATERIALS INC",
@@ -1121,42 +1108,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:TPC",
-      "ticker": "TPC",
-      "name": "TUTOR PERINI",
+      "id": "NYSE:AGX",
+      "ticker": "AGX",
+      "name": "ARGAN",
       "exchange": "NYSE",
       "country": "United States",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Industrials",
       "weight": 0.002,
-      "shares": 81065.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:BLDR",
-      "ticker": "BLDR",
-      "name": "BUILDERS FIRSTSOURCE",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Industrials",
-      "weight": 0.002,
-      "shares": 174077.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:MYRG",
-      "ticker": "MYRG",
-      "name": "MYR GROUP INC",
-      "exchange": "NASDAQ",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Industrials",
-      "weight": 0.002,
-      "shares": 25986.0
+      "shares": 22665.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1168,7 +1129,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Industrials",
-      "weight": 0.0019,
+      "weight": 0.002,
       "shares": 167586.0
     },
     {
@@ -1181,21 +1142,47 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Energy",
-      "weight": 0.0019,
+      "weight": 0.002,
       "shares": 386932.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:ECG",
-      "ticker": "ECG",
-      "name": "EVERUS CONSTRUCTION GROUP",
+      "id": "NYSE:TPC",
+      "ticker": "TPC",
+      "name": "TUTOR PERINI",
       "exchange": "NYSE",
       "country": "United States",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Industrials",
       "weight": 0.0019,
-      "shares": 86321.0
+      "shares": 81065.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NASDAQ:MYRG",
+      "ticker": "MYRG",
+      "name": "MYR GROUP INC",
+      "exchange": "NASDAQ",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Industrials",
+      "weight": 0.0019,
+      "shares": 25986.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:BLDR",
+      "ticker": "BLDR",
+      "name": "BUILDERS FIRSTSOURCE",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Industrials",
+      "weight": 0.0019,
+      "shares": 174077.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1209,6 +1196,19 @@
       "sector": "Industrials",
       "weight": 0.0019,
       "shares": 116964.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:ECG",
+      "ticker": "ECG",
+      "name": "EVERUS CONSTRUCTION GROUP",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Industrials",
+      "weight": 0.0019,
+      "shares": 86321.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1246,7 +1246,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Utilities",
-      "weight": 0.0017,
+      "weight": 0.0016,
       "shares": 85196.0
     },
     {
@@ -1329,19 +1329,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:WFG",
-      "ticker": "WFG",
-      "name": "WEST FRASER TIMBER",
-      "exchange": "NYSE",
-      "country": "Canada",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0013,
-      "shares": 87265.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:AQN",
       "ticker": "AQN",
       "name": "ALGONQUIN POWER UTILITIES",
@@ -1352,6 +1339,19 @@
       "sector": "Utilities",
       "weight": 0.0013,
       "shares": 910814.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:WFG",
+      "ticker": "WFG",
+      "name": "WEST FRASER TIMBER",
+      "exchange": "NYSE",
+      "country": "Canada",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0013,
+      "shares": 87265.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1376,21 +1376,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0012,
-      "shares": 33892.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:KNTK",
-      "ticker": "KNTK",
-      "name": "KINETIK HOLDINGS CLASS A",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Energy",
       "weight": 0.0011,
-      "shares": 76183.0
+      "shares": 33892.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1404,6 +1391,19 @@
       "sector": "Utilities",
       "weight": 0.0011,
       "shares": 244662.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:KNTK",
+      "ticker": "KNTK",
+      "name": "KINETIK HOLDINGS CLASS A",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Energy",
+      "weight": 0.0011,
+      "shares": 76183.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1428,7 +1428,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Industrials",
-      "weight": 0.001,
+      "weight": 0.0009,
       "shares": 97681.0
     },
     {
@@ -1446,19 +1446,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "-:XTSLA",
-      "ticker": "XTSLA",
-      "name": "BLK CSH FND TREASURY SL AGENCY",
-      "exchange": "-",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "fixed_income",
-      "sector": "Cash and/or Derivatives",
-      "weight": 0.0009,
-      "shares": 3740085.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:CPK",
       "ticker": "CPK",
       "name": "CHESAPEAKE UTILITIES",
@@ -1469,6 +1456,19 @@
       "sector": "Utilities",
       "weight": 0.0009,
       "shares": 28491.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "-:USD",
+      "ticker": "USD",
+      "name": "USD CASH",
+      "exchange": "-",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "cash",
+      "sector": "Cash and/or Derivatives",
+      "weight": 0.0009,
+      "shares": 3772279.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1537,32 +1537,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:CENX",
-      "ticker": "CENX",
-      "name": "CENTURY ALUMINUM",
-      "exchange": "NASDAQ",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0008,
-      "shares": 115666.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:WLK",
-      "ticker": "WLK",
-      "name": "WESTLAKE CORP",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0008,
-      "shares": 56649.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:NGVT",
       "ticker": "NGVT",
       "name": "INGEVITY",
@@ -1571,8 +1545,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0007,
+      "weight": 0.0008,
       "shares": 56423.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NASDAQ:CENX",
+      "ticker": "CENX",
+      "name": "CENTURY ALUMINUM",
+      "exchange": "NASDAQ",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0007,
+      "shares": 115666.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1586,6 +1573,19 @@
       "sector": "Industrials",
       "weight": 0.0007,
       "shares": 56559.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:WLK",
+      "ticker": "WLK",
+      "name": "WESTLAKE CORP",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0007,
+      "shares": 56649.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1615,6 +1615,19 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "Nyse Mkt Llc:UUUU",
+      "ticker": "UUUU",
+      "name": "ENERGY FUELS",
+      "exchange": "Nyse Mkt Llc",
+      "country": "Canada",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Energy",
+      "weight": 0.0007,
+      "shares": 442677.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:OLN",
       "ticker": "OLN",
       "name": "OLIN CORP",
@@ -1625,19 +1638,6 @@
       "sector": "Materials",
       "weight": 0.0007,
       "shares": 192679.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "Nyse Mkt Llc:UUUU",
-      "ticker": "UUUU",
-      "name": "ENERGY FUELS",
-      "exchange": "Nyse Mkt Llc",
-      "country": "Canada",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Energy",
-      "weight": 0.0006,
-      "shares": 442677.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1680,6 +1680,19 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "-:XTSLA",
+      "ticker": "XTSLA",
+      "name": "BLK CSH FND TREASURY SL AGENCY",
+      "exchange": "-",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "fixed_income",
+      "sector": "Cash and/or Derivatives",
+      "weight": 0.0005,
+      "shares": 1965441.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "NASDAQ:USLM",
       "ticker": "USLM",
       "name": "UNITED STATES LIME AND MINERALS IN",
@@ -1688,7 +1701,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0005,
+      "weight": 0.0004,
       "shares": 18295.0
     },
     {
@@ -1703,19 +1716,6 @@
       "sector": "Materials",
       "weight": 0.0004,
       "shares": 177898.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "-:USD",
-      "ticker": "USD",
-      "name": "USD CASH",
-      "exchange": "-",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "cash",
-      "sector": "Cash and/or Derivatives",
-      "weight": 0.0004,
-      "shares": 1735833.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1766,7 +1766,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Consumer Discretionary",
-      "weight": 0.0004,
+      "weight": 0.0003,
       "shares": 41562.0
     },
     {
@@ -1810,19 +1810,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:ROCK",
-      "ticker": "ROCK",
-      "name": "GIBRALTAR INDUSTRIES",
-      "exchange": "NASDAQ",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Industrials",
-      "weight": 0.0003,
-      "shares": 48669.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NASDAQ:MSEX",
       "ticker": "MSEX",
       "name": "MIDDLESEX WATER",
@@ -1833,6 +1820,19 @@
       "sector": "Utilities",
       "weight": 0.0003,
       "shares": 22105.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NASDAQ:ROCK",
+      "ticker": "ROCK",
+      "name": "GIBRALTAR INDUSTRIES",
+      "exchange": "NASDAQ",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Industrials",
+      "weight": 0.0003,
+      "shares": 48669.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1875,19 +1875,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:LMB",
-      "ticker": "LMB",
-      "name": "LIMBACH HOLDINGS INC",
-      "exchange": "NASDAQ",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Industrials",
-      "weight": 0.0003,
-      "shares": 18220.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NASDAQ:KRNT",
       "ticker": "KRNT",
       "name": "KORNIT DIGITAL",
@@ -1898,6 +1885,19 @@
       "sector": "Industrials",
       "weight": 0.0002,
       "shares": 70110.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NASDAQ:LMB",
+      "ticker": "LMB",
+      "name": "LIMBACH HOLDINGS INC",
+      "exchange": "NASDAQ",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Industrials",
+      "weight": 0.0002,
+      "shares": 18220.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1953,19 +1953,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:ASPI",
-      "ticker": "ASPI",
-      "name": "ASP ISOTOPES",
-      "exchange": "NASDAQ",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0002,
-      "shares": 236892.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:IIIN",
       "ticker": "IIIN",
       "name": "INSTEEL INDUSTRIES INC",
@@ -1976,6 +1963,19 @@
       "sector": "Industrials",
       "weight": 0.0002,
       "shares": 29968.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NASDAQ:ASPI",
+      "ticker": "ASPI",
+      "name": "ASP ISOTOPES",
+      "exchange": "NASDAQ",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0002,
+      "shares": 236892.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2005,6 +2005,19 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:UAMY",
+      "ticker": "UAMY",
+      "name": "UNITED STATES ANTIMONY CORP",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Materials",
+      "weight": 0.0001,
+      "shares": 225380.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:ASIX",
       "ticker": "ASIX",
       "name": "ADVANSIX",
@@ -2031,32 +2044,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "-:WFFUT",
-      "ticker": "WFFUT",
-      "name": "CASH COLLATERAL USD WFFUT",
-      "exchange": "-",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "cash",
-      "sector": "Cash and/or Derivatives",
-      "weight": 0.0001,
-      "shares": 530000.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:UAMY",
-      "ticker": "UAMY",
-      "name": "UNITED STATES ANTIMONY CORP",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0001,
-      "shares": 225380.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:ORN",
       "ticker": "ORN",
       "name": "ORION GROUP INC",
@@ -2080,6 +2067,19 @@
       "sector": "Energy",
       "weight": 0.0001,
       "shares": 11207.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "-:WFFUT",
+      "ticker": "WFFUT",
+      "name": "CASH COLLATERAL USD WFFUT",
+      "exchange": "-",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "cash",
+      "sector": "Cash and/or Derivatives",
+      "weight": 0.0001,
+      "shares": 415000.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
