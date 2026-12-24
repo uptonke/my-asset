@@ -1035,10 +1035,26 @@
     },
     {
       "id": "AGENT-FORECAST-P1",
-      "status": "IMPLEMENTED",
+      "status": "CI_PASS",
       "scope": "P1 offline matched selected-vs-unselected portfolio comparison and 4-way separated attribution (forecast, conditional PnL, policy exclusion, read-only PERF ref).",
-      "evidence": [],
-      "next": "Verify PR Validation Gate CI; STAT_PROBABILITY_CALIBRATION handoff and real/prospective evaluation require separate scope and owner approval."
+      "evidence": [
+        {
+          "target": "aad121bb3588b76d62b211b8801281d4578f9477",
+          "kind": "run",
+          "id": 51488497758
+        },
+        {
+          "target": "aad121bb3588b76d62b211b8801281d4578f9477",
+          "kind": "run",
+          "id": 51488497751
+        },
+        {
+          "target": "caa86b66520216026ed5cb6cb0d1392d98207267",
+          "kind": "pr",
+          "id": 391
+        }
+      ],
+      "next": "PR 391 merged; CI passed. Proposed ADR 0018 defines forecast.v1 to calibration.v1 handoff; PR 393 merged separately; real evaluation remains pending."
     },
     {
       "id": "STAT-PROBABILITY-CALIBRATION",
