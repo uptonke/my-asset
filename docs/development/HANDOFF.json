@@ -1042,10 +1042,26 @@
     },
     {
       "id": "STAT-PROBABILITY-CALIBRATION",
-      "status": "IMPLEMENTED",
+      "status": "CI_PASS",
       "scope": "Standalone offline calibration.v1 module for Brier, BSS, Log Loss, coverage, 10-bin reliability, ECE, slope, pre-cutoff baseline and separated abstention diagnostics.",
-      "evidence": [],
-      "next": "Verify PR Validation Gate CI run and independent review; keep research-only and align contract hash with merged PR 389 forecast.v1. No live data or ranking authority."
+      "evidence": [
+        {
+          "target": "f99a30abe6b913d5b3ee0073305b2db86bfa8990",
+          "kind": "run",
+          "id": 51489643242
+        },
+        {
+          "target": "f99a30abe6b913d5b3ee0073305b2db86bfa8990",
+          "kind": "run",
+          "id": 51489643236
+        },
+        {
+          "target": "a7dbe8c80ab1eb9d4f705186333892792aca72fb",
+          "kind": "pr",
+          "id": 393
+        }
+      ],
+      "next": "PR 393 merged; Validation Gate and Validate Performance Attribution CI passed. Independent review, real data and prospective collection remain pending; research-only."
     },
     {
       "id": "MC-INNOVATION-DIAGNOSTICS",
