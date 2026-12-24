@@ -1009,6 +1009,13 @@
         }
       ],
       "next": "PR-E adds opt-in aos.skill_runtime wrapper with verified AOS_SKILL_RECEIPT_V1 sidecars. Keep ROLE_TOOLS and TASKS baseline untouched; no live provider authority."
+    },
+    {
+      "id": "AGENT-FORECAST-V1",
+      "status": "IMPLEMENTED",
+      "scope": "P0 offline forecast.v1 registry, synthetic JSONL fixture and as-of replay tests; read-only research boundary, performance_quality=NOT_MEASURED, no live writes.",
+      "evidence": [],
+      "next": "Verify PR Validation Gate CI; P1 unselected portfolio attribution and STAT_PROBABILITY_CALIBRATION handoff require separate scope and owner approval."
     }
   ],
   "known_issues": [
