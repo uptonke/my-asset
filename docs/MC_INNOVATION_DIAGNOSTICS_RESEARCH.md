@@ -23,8 +23,26 @@ This offline research extension addresses verified gaps identified against `main
 | `schemas/monte_carlo/innovation_diagnostics.schema.json` | Typed schema (`MC_INNOVATION_DIAGNOSTICS_V1`) enforcing `research_only=true`, `execution_permission=false`, `promotion_authorized=false`. |
 | `schemas/monte_carlo/innovation_walkforward.schema.json` | Typed schema (`MC_INNOVATION_WALKFORWARD_V1`) enforcing `winner_selected=false`, positive fractional loss convention, and explicit completion/exclusion accounting. |
 
+## CLI and read-only acceptance usage
+
+Both entry points default off, perform zero database writes, print only non-sensitive status codes to stdout, and write detailed JSON exclusively to a new mode-`0600` local file (refusing overwrite):
+
+```bash
+# Local CSV (zero network, zero Supabase)
+PYTHONPATH=.:scripts python scripts/monte_carlo_innovation_eval.py \
+  --mode daily --csv /private/daily_returns.csv --output /private/daily_innovation.json
+
+PYTHONPATH=.:scripts python scripts/monte_carlo_innovation_eval.py \
+  --mode weekly --csv /private/weekly_returns.csv \
+  --weights '{"A":0.55,"B":0.35}' --output /private/weekly_innovation.json
+
+# Opt-in read-only hook on existing private acceptance loader
+PYTHONPATH=.:scripts python scripts/monte_carlo_acceptance.py \
+  --innovation-diagnostics --output /private/mc_acceptance_innovations.json
+```
+
 ## Verification and rollback
 
-- Unit tests: `python -m unittest discover -s tests -p 'test_monte_carlo_innovation_*.py' -v` (automatically included in `.github/workflows/monte-carlo-acceptance.yml` via `test_monte_carlo_*.py`).
+- Unit tests: `python -m unittest discover -s tests -p 'test_monte_carlo_innovation_*.py' -v` and `tests/test_monte_carlo_acceptance.py` (automatically included in `.github/workflows/monte-carlo-acceptance.yml` via `test_monte_carlo_*.py`).
 - Offline synthetic correctness does **not** certify out-of-sample live performance, PIT vendor availability, statistical power, or model promotion eligibility.
-- **Rollback:** Keep `research_innovation_candidates=False` or revert the isolated `scripts/monte_carlo_innovation_*.py`, `schemas/monte_carlo/*.schema.json`, `tests/test_monte_carlo_innovation_*.py`, and this document without touching immutable baselines, frozen ECON 1.7.13 files, or prospective archives.
+- **Rollback:** Keep `research_innovation_candidates=False` / omit `--innovation-diagnostics`, or revert the isolated commits without touching immutable baselines, frozen ECON 1.7.13 files, or prospective archives.
