@@ -1009,6 +1009,13 @@
         }
       ],
       "next": "PR-E adds opt-in aos.skill_runtime wrapper with verified AOS_SKILL_RECEIPT_V1 sidecars. Keep ROLE_TOOLS and TASKS baseline untouched; no live provider authority."
+    },
+    {
+      "id": "STAT-PROBABILITY-CALIBRATION",
+      "status": "IMPLEMENTED",
+      "scope": "Standalone offline calibration.v1 module for Brier, BSS, Log Loss, coverage, 10-bin reliability, ECE, slope, pre-cutoff baseline and separated abstention diagnostics.",
+      "evidence": [],
+      "next": "Verify PR Validation Gate CI run and independent review; keep research-only and align contract hash with PR 389 forecast.v1 once merged. No live data or ranking authority."
     }
   ],
   "known_issues": [
