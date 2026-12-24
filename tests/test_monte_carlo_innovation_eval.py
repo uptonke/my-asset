@@ -229,5 +229,155 @@ class WeeklyOfatWalkForwardAndDiagnosticsSchemaTests(unittest.TestCase):
             ev.validate_diagnostics_payload(bad)
 
 
+class InnovationCliAndPrivateBundleTests(unittest.TestCase):
+    def test_daily_cli_writes_0600_schema_valid_json_and_refuses_overwrite(self):
+        import csv
+        import io
+        import json
+        import os
+        import stat
+        import tempfile
+        from contextlib import redirect_stdout
+
+        dates, returns, spans = _make_daily_weekday_series(n=180, seed=3401)
+        with tempfile.TemporaryDirectory() as tmp:
+            csv_path = Path(tmp) / "daily.csv"
+            out_path = Path(tmp) / "daily_out.json"
+            with csv_path.open("w", newline="", encoding="utf-8") as f:
+                w = csv.writer(f)
+                w.writerow(["date", "return", "calendar_span_days"])
+                for d, r, s in zip(dates, returns, spans):
+                    w.writerow([d, f"{r:.10f}", s])
+
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = ev.main([
+                    "--mode", "daily",
+                    "--csv", str(csv_path),
+                    "--output", str(out_path),
+                    "--min-train", "140",
+                    "--window", "140",
+                    "--models", "GARCH11_NORMAL", "GARCH11_T", "GARCH11_FHS",
+                ])
+            self.assertEqual(rc, 0)
+            self.assertIn("MC_INNOVATION_EVAL_COMPLETE mode=daily", buf.getvalue())
+            # Must not leak raw CSV values or dates to stdout
+            self.assertNotIn(dates[0], buf.getvalue())
+            mode = stat.S_IMODE(os.stat(out_path).st_mode)
+            self.assertEqual(mode, 0o600)
+
+            report = json.loads(out_path.read_text(encoding="utf-8"))
+            self.assertTrue(report["research_only"])
+            self.assertFalse(report["execution_permission"])
+            ev.validate_diagnostics_payload(report["diagnostics"])
+            ev.validate_walkforward_payload(report["walkforward"])
+            self.assertEqual(report["walkforward"]["planned_origins"], 40)
+
+            # Exclusive create must refuse to overwrite an existing file
+            buf2 = io.StringIO()
+            with redirect_stdout(buf2):
+                rc2 = ev.main([
+                    "--mode", "daily",
+                    "--csv", str(csv_path),
+                    "--output", str(out_path),
+                    "--min-train", "140",
+                    "--window", "140",
+                    "--models", "GARCH11_NORMAL", "GARCH11_T",
+                ])
+            self.assertEqual(rc2, 1)
+            self.assertEqual(buf2.getvalue().strip(), "MC_INNOVATION_EVAL_FAILED reason=OUTPUT_WRITE_FAILED")
+
+    def test_weekly_cli_writes_0600_schema_valid_json(self):
+        import csv
+        import io
+        import json
+        import os
+        import stat
+        import tempfile
+        from contextlib import redirect_stdout
+
+        dates, mat, weights = _make_weekly_series(n=112, seed=3402)
+        with tempfile.TemporaryDirectory() as tmp:
+            csv_path = Path(tmp) / "weekly.csv"
+            out_path = Path(tmp) / "weekly_out.json"
+            with csv_path.open("w", newline="", encoding="utf-8") as f:
+                w = csv.writer(f)
+                w.writerow(["date", "SYNTH_A", "SYNTH_B"])
+                for d, row in zip(dates, mat):
+                    w.writerow([d, f"{row[0]:.10f}", f"{row[1]:.10f}"])
+
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = ev.main([
+                    "--mode", "weekly",
+                    "--csv", str(csv_path),
+                    "--weights", json.dumps({"SYNTH_A": weights[0], "SYNTH_B": weights[1]}),
+                    "--output", str(out_path),
+                    "--horizon", "1",
+                    "--n-sims", "1500",
+                    "--seed", "25100",
+                    "--models", "GARCH_CONSTRAINED_NORMAL", "GARCH_CONSTRAINED_T_COPULA_GAUSS", "GARCH_CONSTRAINED_FHS_BLOCK",
+                ])
+            self.assertEqual(rc, 0)
+            self.assertIn("MC_INNOVATION_EVAL_COMPLETE mode=weekly", buf.getvalue())
+            self.assertNotIn("SYNTH_A", buf.getvalue())
+            self.assertEqual(stat.S_IMODE(os.stat(out_path).st_mode), 0o600)
+
+            report = json.loads(out_path.read_text(encoding="utf-8"))
+            self.assertTrue(report["research_only"])
+            self.assertFalse(report["execution_permission"])
+            self.assertEqual(set(report["asset_diagnostics"]), {"SYNTH_A", "SYNTH_B"})
+            for aid in ("SYNTH_A", "SYNTH_B"):
+                ev.validate_diagnostics_payload(report["asset_diagnostics"][aid])
+            ev.validate_walkforward_payload(report["walkforward"])
+            self.assertEqual(report["walkforward"]["planned_origins"], 8)
+
+    def test_private_panel_bundle_handles_sufficient_and_short_cohort(self):
+        dates, r, w = _make_weekly_series(n=112, seed=3403)
+        assets = [
+            {"asset_id": "asset:A:TWD", "ticker": "A", "kind": "asset", "identity_status": "VERIFIED_PROVIDER_ID", "currency": "TWD"},
+            {"asset_id": "asset:B:TWD", "ticker": "B", "kind": "asset", "identity_status": "VERIFIED_PROVIDER_ID", "currency": "TWD"},
+        ]
+        holdings = [
+            {"ticker": "A", "currency": "TWD", "bucket": "taiwan_equity", "weight": w[0], "market_value_twd": w[0] * 100.0},
+            {"ticker": "B", "currency": "TWD", "bucket": "taiwan_equity", "weight": w[1], "market_value_twd": w[1] * 100.0},
+        ]
+        panel = {
+            "timestamps": dates,
+            "observed_at": "2026-12-23T00:00:00Z",
+            "assets": assets,
+            "columns": ["asset_id", "timestamp", "twd_total_return_proxy"],
+            "rows": [[a["asset_id"], d, float(r[i, j])] for i, d in enumerate(dates) for j, a in enumerate(assets)],
+        }
+        inputs = (dates, r, w, holdings, assets, {"as_of": dates[-1]})
+        bundle = ev.build_private_panel_innovation_report(
+            panel,
+            inputs,
+            n_sims=1000,
+            cap=4,
+            horizons=(1,),
+        )
+        self.assertTrue(bundle["research_only"])
+        self.assertFalse(bundle["execution_permission"])
+        self.assertFalse(bundle["promotion_authorized"])
+        self.assertFalse(bundle["winner_selected"])
+        self.assertIn("asset:A:TWD", bundle["asset_diagnostics"])
+        self.assertIn("asset:B:TWD", bundle["asset_diagnostics"])
+        for aid, d_payload in bundle["asset_diagnostics"].items():
+            ev.validate_diagnostics_payload(d_payload)
+        ev.validate_walkforward_payload(bundle["walkforward"]["1"])
+
+        # Short cohort (<104 weeks) must return BLOCKED without fabricating forecasts
+        short_panel = {
+            **panel,
+            "timestamps": dates[-70:],
+            "rows": [row for row in panel["rows"] if row[1] in dates[-70:]],
+        }
+        short_inputs = (dates[-70:], r[-70:], w, holdings, assets, {"as_of": dates[-1]})
+        blocked = ev.build_private_panel_innovation_report(short_panel, short_inputs, n_sims=1000, cap=4, horizons=(1,))
+        self.assertEqual(blocked["status"], "BLOCKED")
+        self.assertEqual(blocked["reason"], "INSUFFICIENT_COHORT_HISTORY")
+
+
 if __name__ == "__main__":
     unittest.main()

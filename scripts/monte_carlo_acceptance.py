@@ -195,7 +195,7 @@ def risk_comparison_chart(simulation,conditional):
             "basis":"SAME_HORIZON_SCENARIO_ESTIMATES_NOT_MODEL_RANKING"}
 
 
-def build(parent,detail,*,n_sims=20000,horizon=13,seed=42,backtesting=False,origin_budget=104):
+def build(parent,detail,*,n_sims=20000,horizon=13,seed=42,backtesting=False,origin_budget=104,innovation_diagnostics=False):
     out={"version":VERSION,"status":"BLOCKED","research_only":True,
          "execution_permission":False,"trade_signal_enabled":False}
     out["parameters"]={"horizon_weeks":horizon,"simulation_count":n_sims,"seed":seed,
@@ -234,6 +234,16 @@ def build(parent,detail,*,n_sims=20000,horizon=13,seed=42,backtesting=False,orig
                 out["dcc_research"]={"version":"MC 2.7.11c","status":"BLOCKED",
                     "research_only":True,"execution_permission":False,
                     "reason":"DCC_BUILD_FAILED"}
+        if innovation_diagnostics:
+            try:
+                from monte_carlo_innovation_eval import build_private_panel_innovation_report
+                out["innovation_diagnostics"]=build_private_panel_innovation_report(
+                    panel,inputs,n_sims=min(n_sims,5000),cap=origin_budget)
+            except Exception:
+                out["innovation_diagnostics"]={"schema_version":"MC_INNOVATION_DIAGNOSTICS_BUNDLE_V1",
+                    "status":"BLOCKED","research_only":True,"execution_permission":False,
+                    "trade_signal_enabled":False,"promotion_authorized":False,
+                    "reason":"INNOVATION_DIAGNOSTICS_BUILD_FAILED"}
         if selected is None:
             raise Blocked("INSUFFICIENT_COMMON_HISTORY")
         dates,r,w,holdings,assets,ex=inputs
@@ -341,6 +351,7 @@ def main():
     p.add_argument("--output",help="local PRIVATE JSON file; never use public Actions artifact")
     p.add_argument("--n-sims",type=int,default=20000)
     p.add_argument("--backtesting",action="store_true",help="also compute retrospective research lanes")
+    p.add_argument("--innovation-diagnostics",action="store_true",help="also compute offline innovation diagnostics and OFAT walk-forward lanes (read-only)")
     a=p.parse_args()
     # Public Actions logs must contain no personal holdings, dates, metrics, or exceptions.
     stage="PRIVATE_LOAD_FAILED"
@@ -348,7 +359,7 @@ def main():
         with open(os.devnull,"w") as quiet, redirect_stdout(quiet), redirect_stderr(quiet):
             parent,detail=load_private()
             stage="SIMULATION_FAILED"
-            result=build(parent,detail,n_sims=a.n_sims,backtesting=a.backtesting)
+            result=build(parent,detail,n_sims=a.n_sims,backtesting=a.backtesting,innovation_diagnostics=a.innovation_diagnostics)
         if a.output:
             stage="PRIVATE_OUTPUT_FAILED"
             fd=os.open(a.output,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
