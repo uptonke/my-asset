@@ -170,4 +170,7 @@ export async function collectPopulatedEvidence({context,out,root,seed,mock}){
  // Separate opt-in shell receipt; old matrix and matched prototype actions remain intact.
  const {collectResearchShellEvidence}=await import('../research-os-v482/shell-probe.mjs');
  await collectResearchShellEvidence({context,root,out,populatedMock,incumbent:evidence});
+ // Dedicated UI 4.8.7 rendered probe (tray 3 tabs, holding search, inspector card, focus & reset).
+ const {collectResearchV487Evidence}=await import('../research-os-v487/tray-search-probe.mjs');
+ await collectResearchV487Evidence({context,root,out,populatedMock,emptyMock:mock,incumbent:evidence});
 }
