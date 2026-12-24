@@ -213,6 +213,37 @@
   background:#253956!important;border-color:var(--ros-accent)!important;color:#e3ecfa!important;
 }
 
+/* === UI 4.8.7: Cross-workspace tray, holding search & inspector card (opt-in .ros-active only) === */
+#app.terminal-bbg .ros-active .ros-tray-tabs {display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+#app.terminal-bbg .ros-active .ros-tray-tabs .ros-button[aria-selected="true"] {
+  background:#253956;color:#e3ecfa;border-color:var(--ros-accent);
+}
+#app.terminal-bbg .ros-active .ros-tray-scroll {overflow-x:auto;max-width:100%}
+#app.terminal-bbg .ros-active .ros-tray-table {
+  width:100%;border-collapse:collapse;font-size:12px;text-align:left;font-variant-numeric:tabular-nums;
+}
+#app.terminal-bbg .ros-active .ros-tray-table th,
+#app.terminal-bbg .ros-active .ros-tray-table td {
+  padding:7px 9px;border-bottom:1px solid var(--ros-divider);vertical-align:middle;white-space:nowrap;
+}
+#app.terminal-bbg .ros-active .ros-tray-table th {
+  color:var(--ros-muted);background:var(--ros-toolbar);font-weight:600;
+}
+#app.terminal-bbg .ros-active .ros-tray-table td.num,
+#app.terminal-bbg .ros-active .ros-tray-table th.num {text-align:right}
+#app.terminal-bbg .ros-active .ros-holding-card {
+  margin-top:12px;padding-top:10px;border-top:1px solid var(--ros-divider);
+}
+#app.terminal-bbg .ros-active .ros-holding-card-actions {display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#app.terminal-bbg .ros-active .ros-palette-subhead {
+  margin:10px 0 4px;font-size:11px;font-weight:600;color:var(--ros-muted);letter-spacing:.03em;
+}
+#app.terminal-bbg .ros-active .ros-tray-footer {
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;
+}
+#app.terminal-bbg .ros-active .ros-tray-table .ros-button {min-height:30px;padding:3px 8px;font-size:11px}
+
+
 
 
 

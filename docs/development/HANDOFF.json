@@ -1041,6 +1041,13 @@
       "next": "Verify PR Validation Gate CI; STAT_PROBABILITY_CALIBRATION handoff and real/prospective evaluation require separate scope and owner approval."
     },
     {
+      "id": "STAT-PROBABILITY-CALIBRATION",
+      "status": "IMPLEMENTED",
+      "scope": "Standalone offline calibration.v1 module for Brier, BSS, Log Loss, coverage, 10-bin reliability, ECE, slope, pre-cutoff baseline and separated abstention diagnostics.",
+      "evidence": [],
+      "next": "Verify PR Validation Gate CI run and independent review; keep research-only and align contract hash with merged PR 389 forecast.v1. No live data or ranking authority."
+    },
+    {
       "id": "MC-INNOVATION-DIAGNOSTICS",
       "status": "CI_PASS",
       "scope": "Offline RESEARCH_ONLY innovation diagnostics (LB/ARCH-LM, Normal/t/Skewed-t/GED/Empirical/GPD), OFAT comparators, schemas, mode-0600 CSV CLI, and default-off --innovation-diagnostics hook.",
