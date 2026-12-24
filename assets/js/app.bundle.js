@@ -10112,6 +10112,72 @@ chartFire.update();
             return null;
         });
         let rosPaletteTrigger = null, rosRestorePaletteFocus = true;
+        const rosTrayTab = ref('evidence');
+        const rosSelectedHolding = ref(null);
+        const rosFinite = v => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v))) ? Number(v) : null;
+        const rosAllHoldings = computed(() => {
+            const rows = [];
+            Object.entries(groupedHoldings.value || {}).forEach(([catName, group]) => {
+                const items = Array.isArray(group?.items) ? group.items : (Array.isArray(group) ? group : []);
+                items.forEach(stock => {
+                    if (stock && stock.ticker) {
+                        rows.push({
+                            ticker: String(stock.ticker),
+                            category: String(stock.categoryName || catName || '—'),
+                            marketValueTwd: rosFinite(stock.marketValueTwd),
+                            unrealizedPLTwd: rosFinite(stock.unrealizedPLTwd),
+                            totalWeight: rosFinite(stock.totalWeight),
+                            returnRate: rosFinite(stock.returnRate),
+                            isUSD: Boolean(stock.isUSD)
+                        });
+                    }
+                });
+            });
+            return rows.sort((a, b) => {
+                const av = a.marketValueTwd === null ? -Infinity : a.marketValueTwd;
+                const bv = b.marketValueTwd === null ? -Infinity : b.marketValueTwd;
+                return av === bv ? a.ticker.localeCompare(b.ticker) : bv - av;
+            });
+        });
+        const rosHoldingResults = computed(() => {
+            const query = rosQuery.value.trim().toLocaleLowerCase();
+            if (!query) return [];
+            return rosAllHoldings.value
+                .filter(h => h.ticker.toLocaleLowerCase().includes(query) || h.category.toLocaleLowerCase().includes(query))
+                .slice(0, 8);
+        });
+        const rosSelectedHoldingDetail = computed(() => {
+            const ticker = rosSelectedHolding.value;
+            if (!ticker) return null;
+            return rosAllHoldings.value.find(h => h.ticker === ticker) || null;
+        });
+        const rosEvidenceRows = computed(() => {
+            const report = performanceAttribution.value;
+            const charts = portOverviewHistory.value?.charts || [];
+            const obs = portChartPoint(charts[0], portChartCursor.value);
+            const r52 = report?.portfolio_risk?.risk_windows?.['52'];
+            const findings = audtFindings.value;
+            const econState = econDetailBusy.value ? '讀取中' : econDetailError.value ? '讀取失敗' : econDisplayReport.value ? '已載入' : '未展開／尚未載入';
+            return [
+                { id: 'PORT-LIVE', label: 'PORT 即時估值', source: '帳本即時估值', status: overviewValuationState.value === 'ready' ? 'NT$ ' + formatNumber(totalPortfolioNav.value) : '未就緒（' + overviewValuationState.value + '）', route: 'summary' },
+                { id: 'PORT-HIST', label: 'PORT 歷史觀測', source: '帳本歷史（獨立於私人報告）', status: obs ? `${obs.date} · 共 ${charts[0].count} 筆` : '無有效曲線／樣本不足', route: 'summary' },
+                { id: 'PERF-SNAP', label: 'PERF 私人報告快照', source: report?.nav_as_of ? '截至 ' + report.nav_as_of : '尚無有效報告', status: perfControlStatus.value || '—', route: 'performance' },
+                { id: 'RISK-52W', label: 'RISK 固定 52 週風險窗', source: r52 ? `${r52.start || '—'} ～ ${r52.end || '—'}` : '未提供', status: r52?.status || '—', route: 'risk-attribution' },
+                { id: 'ECON-DET', label: 'ECON 細部研究報告', source: '按展開讀取（不自動預抓）', status: econState, route: 'econometrics' },
+                { id: 'AUDT-CHK', label: 'AUDT 稽核與待審筆數', source: report?.actual_portfolio_audit?.status || '—', status: findings === null ? '—' : `P0 ${findings.filter(f => f?.priority === 'P0').length} / P1 ${findings.filter(f => f?.priority === 'P1').length}（共 ${findings.length}）`, route: 'governance' }
+            ];
+        });
+        const rosTaskRows = computed(() => {
+            const report = performanceAttribution.value;
+            return [
+                { id: 'PERF-DISP', label: '私人績效報告派送', status: perfDispatchAuthorized ? '已授權' : '未授權（僅讀既有報告）', boundary: '請求不等於發布' },
+                { id: 'AGENT-REC', label: 'AGENT 解讀紀錄', status: agentReading.value ? '讀取中' : croInsight.value ? '已載入快照' : '尚無紀錄', boundary: 'RESEARCH_ONLY · 與 AOS/HQ 隔離' },
+                { id: 'MC-249', label: '蒙地卡羅風險研究', status: report?.monte_carlo_research?.status || '待更新報告', boundary: 'RESEARCH_ONLY · 非正式預測' },
+                { id: 'OPT-205', label: 'MC Optimizer 2.0', status: report?.mc_optimizer_research?.status || '待生成', boundary: '樣本內候選，非核准配置' },
+                { id: 'DCC-2712', label: 'DCC 前瞻模型驗證', status: report?.monte_carlo_dcc_prospective?.status || '未啟用／待更新', boundary: '凍結協定，不可回填' },
+                { id: 'ECON-17', label: 'ECON 1.7 研究治理', status: econResearchBusy.value ? '讀取中' : econResearchError.value ? '讀取失敗' : econResearchDashboard.value ? '已載入' : '未展開／尚未載入', boundary: 'RESEARCH_ONLY' }
+            ];
+        });
         const rosFocus = id => nextTick(() => document.getElementById(id)?.focus({preventScroll:true}));
         function closeResearchPalette(restore = true) {
             rosRestorePaletteFocus = restore;
@@ -10129,16 +10195,40 @@ chartFire.update();
             if (next === rosMode.value) return;
             closeResearchPalette(false);
             rosLayout.value = 'single'; rosInspector.value = false; rosTray.value = false; rosQuery.value = '';
+            rosTrayTab.value = 'evidence'; rosSelectedHolding.value = null;
             rosMode.value = next;
         }
         function toggleResearchOsMode() {
             setResearchOsMode(rosActive.value ? 'legacy' : 'research');
         }
         watch(rosAllowed, allowed => { if (!allowed) setResearchOsMode('legacy'); }, {flush:'sync'});
+        // Stale-selection invalidation: clear selected holding when leaving mode or ticker disappears from loaded holdings.
+        watch([rosAllowed, rosActive, groupedHoldings], () => {
+            if (!rosAllowed.value || !rosActive.value) { rosSelectedHolding.value = null; return; }
+            if (rosSelectedHolding.value && !rosAllHoldings.value.some(h => h.ticker === rosSelectedHolding.value)) {
+                rosSelectedHolding.value = null;
+            }
+        });
         function setResearchLayout(value) {
             if (!rosActive.value) return;
             rosLayout.value = value === 'split' ? 'split' : 'single';
             rosInspector.value = rosLayout.value === 'split';
+        }
+        function setResearchTrayTab(tab) {
+            if (!rosActive.value || !['evidence','holdings','tasks'].includes(tab)) return;
+            rosTrayTab.value = tab;
+        }
+        function selectResearchHolding(ticker) {
+            if (!rosActive.value || !ticker) return;
+            if (!rosAllHoldings.value.some(h => h.ticker === ticker)) { rosSelectedHolding.value = null; return; }
+            closeResearchPalette(false);
+            rosSelectedHolding.value = ticker;
+            rosInspector.value = true;
+            rosFocus('ros-inspector-heading');
+        }
+        function clearResearchHolding() {
+            rosSelectedHolding.value = null;
+            rosFocus('ros-inspector-heading');
         }
         function toggleResearchInspector() {
             if (rosActive.value) rosInspector.value = !rosInspector.value;
@@ -10172,9 +10262,13 @@ chartFire.update();
             if (!['ArrowDown','ArrowUp','Enter'].includes(event.key) || event.isComposing) return;
             const dialog = document.getElementById('ros-palette');
             const input = document.getElementById('ros-search-query');
-            const results = Array.from(dialog?.querySelectorAll('[data-ros-route]') || []);
+            const results = Array.from(dialog?.querySelectorAll('[data-ros-route], [data-ros-holding]') || []);
             if (event.key === 'Enter') {
-                if (event.target === input && results[0]) {event.preventDefault(); chooseResearchRoute(results[0].dataset.rosRoute);}
+                if (event.target === input && results[0]) {
+                    event.preventDefault();
+                    if (results[0].dataset.rosRoute) chooseResearchRoute(results[0].dataset.rosRoute);
+                    else if (results[0].dataset.rosHolding) selectResearchHolding(results[0].dataset.rosHolding);
+                }
                 return;
             }
             if (event.target !== input && !results.includes(event.target)) return;
@@ -10619,7 +10713,7 @@ chartFire.update();
         return {
             filteredHoldingsGroups, holdingsVisibleStats, analyticsViewMode, holdingsActionFilter, holdingsViewOptions, holdingsSortOptions, holdingsActionSummary, goToTab, historyIntegrityRisk, historyIntegrityBadge, alertCenterItems, alertCenterSections, tradeBufferBasePct, tradeBufferPresets, tradeBufferProfile, applyTradeBuffer, nudgeTradeBuffer, rebalanceCockpitRows, rebalanceCockpitBuckets, tradeBufferSummary, rebalancePostTradeEstimate, txPreview,
             currentTab, showHistoryModal, isUpdating,
-            rosAllowed, rosMode, rosActive, rosLayout, rosInspector, rosTray, rosQuery, rosCurrent, rosResults, rosIsMigrated, rosInspectorSummary, toggleResearchOsMode, setResearchLayout, toggleResearchInspector, toggleResearchTray, closeResearchInspector, closeResearchTray, openResearchPalette, closeResearchPalette, onResearchPaletteClosed, chooseResearchRoute, onResearchPaletteKey,
+            rosAllowed, rosMode, rosActive, rosLayout, rosInspector, rosTray, rosTrayTab, rosSelectedHolding, rosAllHoldings, rosHoldingResults, rosSelectedHoldingDetail, rosEvidenceRows, rosTaskRows, rosQuery, rosCurrent, rosResults, rosIsMigrated, rosInspectorSummary, toggleResearchOsMode, setResearchLayout, setResearchTrayTab, selectResearchHolding, clearResearchHolding, toggleResearchInspector, toggleResearchTray, closeResearchInspector, closeResearchTray, openResearchPalette, closeResearchPalette, onResearchPaletteClosed, chooseResearchRoute, onResearchPaletteKey,
             policyMinDate, policyDisplayStatus, policyBuckets, policyLimitFields, policyConsole, policyBusy, policyError, policyNotice, policyDraft, policyPreview, policyConfirmed, policyHistory, policyTotal, policyValidation, policyLoad, policyNewDraft, policyCopyResearch, policyPrepare, policyApprove,
             transactions, groupedHoldings, filteredGroupedHoldings, categoryTotals, riskTotals, portfolioStats,
             totalStockValueTwd, totalStockCostTwd, totalStockUnrealizedPL, totalStockReturnRate,

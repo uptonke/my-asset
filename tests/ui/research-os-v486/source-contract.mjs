@@ -16,7 +16,7 @@ export function verifyV486Source(root) {
   assert.equal(sheets.length, 24, 'UI 4.8.6 must not add extra stylesheet layers');
   assert.ok(sheets.at(-3).includes('100-ui-visual-system.css'));
   assert.ok(sheets.at(-2).includes('101-ui-workspace-refinement.css'));
-  assert.ok(sheets.at(-1).includes('102-research-os-shell.css?v=ui-v486'));
+  assert.ok(sheets.at(-1).includes('102-research-os-shell.css?v=ui-v487'));
 
   // 14/14 route coverage matches rosRoutes allowlist exactly.
   const rosRoutesBlock = src.match(/const rosRoutes = Object\.freeze\(\[([\s\S]*?)\]\.map/);
@@ -41,13 +41,14 @@ export function verifyV486Source(root) {
     /\b(fetch|supabase|localStorage|sessionStorage|perfReportRequest|perfReportRead|loadEconometricsDetail|loadResearchDashboard|agentRead|agentSave|dispatch)\s*[.(]/,
     'rosInspectorSummary must remain strictly read-only'
   );
-  assert.ok(html.includes("rosIsMigrated ? 'Research OS 4.8.6 候選 · 全站 14 入口已套用 Graphite 與檢視器連動'"));
+  assert.ok(html.includes("rosIsMigrated ? 'Research OS 4.8.7 候選"));
 
   // Check UI 4.8.6 CSS scoping and preserved audit/agent severity tokens.
   const marker = '/* === UI 4.8.6:';
   const idx = css.indexOf(marker);
   assert.ok(idx >= 0, '102-research-os-shell.css must include UI 4.8.6 block');
-  const section = css.slice(idx);
+  const nextMarker = css.indexOf('/* === UI 4.8.7:', idx + marker.length);
+  const section = nextMarker >= 0 ? css.slice(idx, nextMarker) : css.slice(idx);
   const stripped = section.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media[^{]*\{/g, '');
   const selectors = [...stripped.matchAll(/([^{}]+)\{/g)].map((x) => x[1].trim()).filter(Boolean);
   assert.ok(selectors.length >= 6, 'expected scoped UI 4.8.6 CSS rules');

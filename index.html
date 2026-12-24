@@ -37,7 +37,7 @@
 <link rel="stylesheet" href="assets/css/99-agent-workspace.css?v=agent1864">
 <link rel="stylesheet" href="assets/css/100-ui-visual-system.css?v=ui-v130">
 <link rel="stylesheet" href="assets/css/101-ui-workspace-refinement.css?v=ui-v140">
-<link rel="stylesheet" href="assets/css/102-research-os-shell.css?v=ui-v486">
+<link rel="stylesheet" href="assets/css/102-research-os-shell.css?v=ui-v487">
 <link rel="icon" href="data:,">
     <style>
         .terminal-toolbar .terminal-hq {box-sizing:border-box;text-decoration:none}
@@ -210,7 +210,7 @@
         <div v-if="rosActive" class="ros-workbar" aria-label="Research OS 工作台">
             <div class="ros-workspace-name">
                 <strong>{{ rosCurrent ? rosCurrent[3]+' / '+rosCurrent[0] : '目前工作區' }}</strong>
-                <span>{{ rosIsMigrated ? 'Research OS 4.8.6 候選 · 全站 14 入口已套用 Graphite 與檢視器連動' : 'Research OS 4.8.2 候選 · 內容仍使用原版' }}</span>
+                <span>{{ rosIsMigrated ? 'Research OS 4.8.7 候選 · 跨工作區證據區與搜尋整合' : 'Research OS 4.8.2 候選 · 內容仍使用原版' }}</span>
             </div>
             <div class="ros-workbar-actions">
                 <button id="ros-palette-toggle" type="button" class="ros-button" aria-haspopup="dialog" aria-controls="ros-palette" @click="openResearchPalette">搜尋頁面 <kbd>Ctrl / ⌘ K</kbd></button>
@@ -221,18 +221,24 @@
             </div>
         </div>
         <dialog v-if="rosActive" id="ros-palette" class="ros-palette" aria-labelledby="ros-palette-heading" @close="onResearchPaletteClosed" @keydown="onResearchPaletteKey">
-            <div class="ros-panel-header"><h2 id="ros-palette-heading">前往工作區</h2><button class="ros-button" type="button" @click="closeResearchPalette()">關閉</button></div>
-            <label for="ros-search-query">搜尋頁面名稱、代碼或分類</label>
-            <input id="ros-search-query" v-model="rosQuery" type="search" autocomplete="off" maxlength="100" placeholder="例如 HOLD、績效、風險">
-            <p class="ros-note" role="status">{{ rosResults.length ? rosResults.length+' 個頁面' : '找不到符合的頁面' }}</p>
+            <div class="ros-panel-header"><h2 id="ros-palette-heading">前往工作區／檢視持倉</h2><button class="ros-button" type="button" @click="closeResearchPalette()">關閉</button></div>
+            <label for="ros-search-query">搜尋頁面名稱、代碼、分類或已載入持倉</label>
+            <input id="ros-search-query" v-model="rosQuery" type="search" autocomplete="off" maxlength="100" placeholder="例如 HOLD、績效、風險或持倉代號">
+            <p class="ros-note" role="status">{{ (rosResults.length || rosHoldingResults.length) ? (rosResults.length+' 個頁面'+(rosHoldingResults.length ? ' · '+rosHoldingResults.length+' 檔持倉' : '')) : '找不到符合的頁面或持倉' }}</p>
             <div class="ros-search-results">
                 <button v-for="row in rosResults" :key="row[1]" :data-ros-route="row[1]" :aria-current="rosCurrent && rosCurrent[1]===row[1] ? 'page' : null" type="button" @click="chooseResearchRoute(row[1])">
                     <span class="ros-route-code">{{ row[0] }}</span><strong>{{ row[2] }}</strong><small>{{ row[3] }}</small>
                 </button>
+                <template v-if="rosHoldingResults.length">
+                    <p class="ros-palette-subhead">已載入持倉（唯讀檢視）</p>
+                    <button v-for="h in rosHoldingResults" :key="'h-'+h.ticker" :data-ros-holding="h.ticker" type="button" @click="selectResearchHolding(h.ticker)">
+                        <span class="ros-route-code">HOLD</span><strong>{{ h.ticker }}</strong><small>{{ h.category }} · {{ h.totalWeight !== null ? formatPercent(h.totalWeight) : '缺值' }}</small>
+                    </button>
+                </template>
             </div>
         </dialog>
         <aside v-if="rosActive" v-show="rosInspector" id="ros-inspector" class="ros-inspector" aria-labelledby="ros-inspector-heading" @keydown.esc.stop="closeResearchInspector">
-            <div class="ros-panel-header"><h2 id="ros-inspector-heading">工作區檢視器</h2><button type="button" class="ros-button" @click="closeResearchInspector">關閉</button></div>
+            <div class="ros-panel-header"><h2 id="ros-inspector-heading" tabindex="-1">工作區檢視器</h2><button type="button" class="ros-button" @click="closeResearchInspector">關閉</button></div>
             <dl><dt>目前頁面</dt><dd>{{ rosCurrent ? rosCurrent[0]+' · '+rosCurrent[2] : '未識別' }}</dd>
             <template v-if="rosInspectorSummary">
                 <template v-for="row in rosInspectorSummary" :key="row.label"><dt>{{ row.label }}</dt><dd>{{ row.value }}<small v-if="row.note">{{ row.note }}</small></dd></template>
@@ -241,10 +247,70 @@
                 <dt>資料來源</dt><dd>原有工作區</dd>
                 <dt>證據</dt><dd>尚未整合逐筆證據；請使用原頁面的詳細資料。</dd>
             </template></dl>
+            <div v-if="rosSelectedHoldingDetail" class="ros-holding-card" aria-label="已選取持倉摘要">
+                <dl>
+                    <dt>已選取持倉</dt><dd>{{ rosSelectedHoldingDetail.ticker }}<small>{{ rosSelectedHoldingDetail.category }}</small></dd>
+                    <dt>市值 · TWD</dt><dd>{{ rosSelectedHoldingDetail.marketValueTwd !== null ? 'NT$ '+formatNumber(rosSelectedHoldingDetail.marketValueTwd) : '缺值' }}</dd>
+                    <dt>證券市值權重</dt><dd>{{ rosSelectedHoldingDetail.totalWeight !== null ? formatPercent(rosSelectedHoldingDetail.totalWeight) : '缺值' }}<small>分母為證券市值（不含現金）</small></dd>
+                    <dt>累積報酬</dt><dd>{{ rosSelectedHoldingDetail.returnRate !== null ? (rosSelectedHoldingDetail.returnRate > 0 ? '+' : '')+rosSelectedHoldingDetail.returnRate.toFixed(2)+'%' : '缺值' }}</dd>
+                </dl>
+                <div class="ros-holding-card-actions">
+                    <button type="button" class="ros-button" @click="chooseResearchRoute('holdings')">前往 HOLD</button>
+                    <button type="button" class="ros-button" @click="clearResearchHolding">清除選取</button>
+                </div>
+            </div>
         </aside>
         <section v-if="rosActive" v-show="rosTray" id="ros-tray" class="ros-tray" aria-labelledby="ros-tray-heading" @keydown.esc.stop="closeResearchTray">
             <div class="ros-panel-header"><h2 id="ros-tray-heading">證據區</h2><button type="button" class="ros-button" @click="closeResearchTray">關閉</button></div>
-            <p class="ros-note">此階段未載入額外證據。所有報告、核證與研究狀態仍在原有頁面。</p>
+            <div class="ros-tray-tabs" role="tablist" aria-label="證據區頁籤">
+                <button id="ros-tray-tab-evidence" type="button" role="tab" class="ros-button" :aria-selected="rosTrayTab==='evidence'" aria-controls="ros-tray-panel" @click="setResearchTrayTab('evidence')">證據摘要</button>
+                <button id="ros-tray-tab-holdings" type="button" role="tab" class="ros-button" :aria-selected="rosTrayTab==='holdings'" aria-controls="ros-tray-panel" @click="setResearchTrayTab('holdings')">持倉快照</button>
+                <button id="ros-tray-tab-tasks" type="button" role="tab" class="ros-button" :aria-selected="rosTrayTab==='tasks'" aria-controls="ros-tray-panel" @click="setResearchTrayTab('tasks')">研究狀態</button>
+            </div>
+            <div id="ros-tray-panel" role="tabpanel" :aria-labelledby="'ros-tray-tab-'+rosTrayTab">
+                <div v-if="rosTrayTab==='evidence'" class="ros-tray-scroll">
+                    <table class="ros-tray-table">
+                        <thead><tr><th>項目</th><th>來源／基準</th><th>目前狀態</th><th>入口</th></tr></thead>
+                        <tbody>
+                            <tr v-for="r in rosEvidenceRows" :key="r.id">
+                                <td>{{ r.label }}</td><td>{{ r.source }}</td><td>{{ r.status }}</td>
+                                <td><button type="button" class="ros-button" @click="chooseResearchRoute(r.route)">前往</button></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <template v-else-if="rosTrayTab==='holdings'">
+                    <p v-if="!rosAllHoldings.length" class="ros-note">目前無已載入持倉可顯示（不補零、不自動查詢）。</p>
+                    <div v-else class="ros-tray-scroll">
+                        <table class="ros-tray-table">
+                            <thead><tr><th>代號</th><th>分類</th><th class="num">市值 (TWD)</th><th class="num">證券權重</th><th class="num">累積報酬</th><th>操作</th></tr></thead>
+                            <tbody>
+                                <tr v-for="h in rosAllHoldings" :key="h.ticker">
+                                    <td>{{ h.ticker }}</td><td>{{ h.category }}</td>
+                                    <td class="num">{{ h.marketValueTwd !== null ? formatNumber(h.marketValueTwd) : '缺值' }}</td>
+                                    <td class="num">{{ h.totalWeight !== null ? formatPercent(h.totalWeight) : '缺值' }}</td>
+                                    <td class="num">{{ h.returnRate !== null ? (h.returnRate > 0 ? '+' : '')+h.returnRate.toFixed(2)+'%' : '缺值' }}</td>
+                                    <td><button type="button" class="ros-button" @click="selectResearchHolding(h.ticker)">檢視</button></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="ros-tray-footer">
+                        <small class="ros-note">權重分母為證券市值（不含現金）；僅讀取既有已載入持倉。</small>
+                        <button type="button" class="ros-button" @click="chooseResearchRoute('holdings')">前往持倉</button>
+                    </div>
+                </template>
+                <div v-else class="ros-tray-scroll">
+                    <table class="ros-tray-table">
+                        <thead><tr><th>研究／治理項目</th><th>目前狀態</th><th>邊界說明</th></tr></thead>
+                        <tbody>
+                            <tr v-for="t in rosTaskRows" :key="t.id">
+                                <td>{{ t.label }}</td><td>{{ t.status }}</td><td>{{ t.boundary }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </section>
 
         <div class="terminal-content">
@@ -10883,7 +10949,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1"></script>
 <script src="assets/js/quant-main-display.js?v=ui-ia-v110"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
