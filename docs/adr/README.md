@@ -44,3 +44,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0015 — Daily training coverage policy and span-stratified evaluation](0015-mc-daily-coverage-policy.md) (proposed)
 
 - [ADR 0016 — AOS incremental Skill-first boundaries and versioned Skill Receipt contract](0016-aos-skill-first-boundaries.md) (proposed)
+
+- [ADR 0017 — AGENT forecast.v1 / forecast.attribution.v1 to STAT calibration.v1 handoff boundary](0017-agent-forecast-calibration-handoff.md) (proposed)
