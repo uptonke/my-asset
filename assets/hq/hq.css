@@ -271,6 +271,19 @@ main:before {
 #stage.has-city:before {
   opacity: 0;
 }
+#stage.has-city #tips {
+  background: #ffffffe8;
+  box-shadow: var(--shadow);
+  border: 1px solid #bbcce270;
+  border-radius: 999px;
+  padding: 6px 14px;
+  bottom: calc(var(--pad) + 12px);
+}
+#stage.has-city.night #tips {
+  background: #172744e0;
+  border-color: #7ea3db55;
+  color: #e3edff;
+}
 #office3d,
 #labels {
   position: absolute;

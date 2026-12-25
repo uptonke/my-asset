@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { floors } from '../assets/hq/office.mjs';
-import { CITY_RADIUS, PLAZA_CLEARANCE, cityLayout } from '../assets/hq/city.mjs';
+import { CITY_FLOOR_Y, CITY_RADIUS, PLAZA_CLEARANCE, cityLayout } from '../assets/hq/city.mjs';
 
 function footprintsOverlap(ax, az, aw, ad, bx0, bz0, bx1, bz1) {
   return ax + aw / 2 > bx0 && ax - aw / 2 < bx1 && az + ad / 2 > bz0 && az - ad / 2 < bz1;
@@ -37,23 +37,28 @@ test('city layout is deterministic and keeps both HQ floor footprints plus plaza
   }
 });
 
-test('foreground sightlines stay low so HQ interiors remain unobstructed at default angles', () => {
+test('high-rise HQ keeps foreground rooftops below floor slab and Taipei 101 upper tiers visible above it', () => {
   const layout = cityLayout();
+  assert.ok(CITY_FLOOR_Y[2] < CITY_FLOOR_Y[1] && CITY_FLOOR_Y[1] <= -8);
   for (const floor of floors) {
     const a = floor.angle;
     const sa = Math.sin(a),
       ca = Math.cos(a);
+    const baseY = CITY_FLOOR_Y[floor.id];
     for (const b of layout.buildings) {
       // Coordinate along the vector pointing toward the camera (+depth into foreground).
       const towardCamera = b.x * sa + b.z * ca;
       const across = Math.abs(b.x * ca - b.z * sa);
       if (towardCamera > 0 && across < floor.width * 0.68) {
-        assert.ok(b.h <= 2.4, `floor ${floor.id} foreground building ${b.id} too tall (${b.h}m)`);
+        const topY = baseY + b.h;
+        assert.ok(topY <= -1.2, `floor ${floor.id} foreground building ${b.id} top too high (${topY}m)`);
       }
     }
     const t = layout.landmark101;
     const tTowardCamera = t.x * sa + t.z * ca;
     assert.ok(tTowardCamera < 0, `floor ${floor.id}: Taipei 101 must sit behind HQ`);
+    const minTipY = floor.id === 1 ? 2.0 : -1.0;
+    assert.ok(baseY + t.spireY + t.spireH > minTipY, `floor ${floor.id}: Taipei 101 spire should frame the skyline`);
   }
 });
 
