@@ -209,16 +209,16 @@ a.deepEqual(terminalAxis(null,1),[]);
         self.assertIsNotNone(settings)
         self.assertIsNone(settings.find_parent("details"))
         self.assertFalse(settings.has_attr("hidden"))
-        for field_id, key, input_type in (
-            ("terminal-fx", "exchangeRate", "number"),
-            ("terminal-buffer", "liquidityBufferRatio", "number"),
-            ("terminal-sheet", "sheetUrl", "url"),
+        for field_id, key, value_expr, input_type in (
+            ("terminal-fx", "exchangeRate", "effectiveExchangeRate", "number"),
+            ("terminal-buffer", "liquidityBufferRatio", "liquidityBufferRatio", "number"),
+            ("terminal-sheet", "sheetUrl", "sheetUrl", "url"),
         ):
             inputs = header.find_all("input", id=field_id)
             self.assertEqual(len(inputs), 1, field_id)
             field = settings.find("input", id=field_id)
             self.assertIsNotNone(field, field_id)
-            self.assertEqual(field[":value"], key)
+            self.assertEqual(field[":value"], value_expr)
             self.assertEqual(field["@change"], f"commitTerminalSetting('{key}', $event.target)")
             self.assertEqual(field["type"], input_type)
             self.assertIsNotNone(settings.find("label", attrs={"for": field_id}))
