@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.min.js';
 import { backdrop } from './backdrop.mjs';
-import { createCity } from './city.mjs';
+import { CITY_DEFAULT_FRAMING, createCity } from './city.mjs';
 import { kit } from './kit.mjs';
 import { interior } from './interior.mjs';
 import { characters } from './people.mjs';
@@ -97,12 +97,14 @@ export function createView(canvas, context, controls) {
     centerX = 0,
     centerZ = 0;
   let quality,
-    resolution = 1;
+    resolution = 1,
+    cityVisible = true;
   const byId = people.actors.slice(0, staff.length).map((_, id) => ({ id }));
   let floor,
     hits = [];
   function homeAngle(level = floors[0]) {
-    return portrait ? level.portraitAngle : level.angle;
+    if (portrait) return level.portraitAngle;
+    return cityVisible ? floors[0].angle : level.angle;
   }
   function showFloor(next) {
     if (floor === next) return;
@@ -178,7 +180,7 @@ export function createView(canvas, context, controls) {
     controls.tips.hidden = action !== 'reset';
     if (action === 'reset') {
       centerX = centerZ = 0;
-      zoom = 1;
+      zoom = cityVisible && !portrait ? CITY_DEFAULT_FRAMING.zoom : 1;
       target = defaultAngle + Math.PI * 2 * Math.round((angle - defaultAngle) / (Math.PI * 2));
     }
     if (action === 'rotate') target += n;
@@ -208,7 +210,11 @@ export function createView(canvas, context, controls) {
     scale = zoom * camera.userData.unit;
     // Preserve close-up detail and the manual high preset. At this distance a face is <36 pixels wide.
     model.actorDetail(quality !== 'High' && scale * renderer.getPixelRatio() < 45);
-    const lift = portrait ? 1.02 - 30 / (scale * cos(elevation)) : 1.02;
+    const cityBlend =
+      cityVisible && !portrait ? clamp((1 - zoom) / (1 - CITY_DEFAULT_FRAMING.zoom), 0, 1) : 0;
+    const lift = portrait
+      ? 1.02 - 30 / (scale * cos(elevation))
+      : 1.02 + (cityBlend * height * CITY_DEFAULT_FRAMING.offsetY) / (scale * cos(elevation));
     camera.userData.lift = lift;
     camera.position.set(
       centerX + 52 * sin(angle) * cos(elevation),
@@ -273,9 +279,12 @@ export function createView(canvas, context, controls) {
     };
   }
   function setCity(visible) {
-    city.setVisible(visible);
+    cityVisible = !!visible;
+    city.setVisible(cityVisible);
+    if (floor) defaultAngle = homeAngle(floor);
     background.invalidate();
-    dirty = true;
+    if (width && height) move('reset');
+    else dirty = true;
   }
   return { draw, move, pick, configure, resize, setCity, dispose };
 }

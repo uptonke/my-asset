@@ -30,7 +30,7 @@ async function open(viewport = desktop, config = {}) {
     if (
       uri.origin !== origin ||
       request.method() !== 'GET' ||
-      !(name === '/hq.html' || /^\/assets\/hq\/(vendor\/)?[\w.-]+\.(js|mjs|css|woff2)$/.test(name))
+      !(name === '/hq.html' || /^\/assets\/hq\/(vendor\/)?[\w.-]+\.(js|mjs|css|woff2|jpg)$/.test(name))
     ) {
       failures.push('Unexpected ' + request.resourceType() + ' request');
       return route.abort();

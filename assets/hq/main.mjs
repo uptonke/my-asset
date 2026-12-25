@@ -253,9 +253,8 @@ async function start() {
     if (token !== epoch || !active()) return;
     mode(true);
     view = createView(canvas, gl, { labels: ui.labels, zoom: el('zoom'), tips: el('tips') });
-    view.setCity(el('showCity').checked);
-    el('zoom').textContent = '100%';
     configure();
+    view.setCity(el('showCity').checked);
   } catch {
     if (token === epoch) fallback('無法啟動 3D 檢視，可從清單選取部門或成員。');
   } finally {

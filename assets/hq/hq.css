@@ -268,14 +268,19 @@ main:before {
   background-size: 122px 62px;
   background-position: center;
 }
-#stage.has-city {
-  background: linear-gradient(180deg, #76b0d6 0%, #a9cfe6 45%, #d6eaf3 100%);
-}
+#stage.has-city,
 #stage.has-city.night {
-  background: linear-gradient(180deg, #0f1d38 0%, #1d365c 55%, #2b4a73 100%);
+  background: #141f2e url('./taipei-cbd-bg.jpg') center center / cover no-repeat;
 }
 #stage.has-city:before {
   opacity: 0;
+  background-image: linear-gradient(180deg, rgba(10, 18, 36, 0.24) 0%, rgba(10, 18, 36, 0) 42%, rgba(10, 18, 36, 0.16) 100%);
+  background-size: 100% 100%;
+  transition: opacity 0.45s ease;
+}
+#stage.has-city.night:before {
+  opacity: 1;
+  background-image: linear-gradient(180deg, rgba(8, 17, 38, 0.72) 0%, rgba(16, 30, 58, 0.52) 52%, rgba(8, 16, 34, 0.72) 100%);
 }
 #stage.has-city #tips {
   background: #ffffffe8;
