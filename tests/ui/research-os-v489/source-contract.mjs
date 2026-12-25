@@ -18,8 +18,8 @@ export function verifyV489Freeze(root = path.resolve(path.dirname(fileURLToPath(
   const bundle = fs.readFileSync(path.join(root, 'assets/js/app.bundle.js'), 'utf8');
 
   assert.equal(src, bundle, 'freeze requires byte-identical canonical source and runtime bundle');
-  assert.ok(html.includes('assets/css/102-research-os-shell.css?v=ui-v489-r2'), 'freeze stylesheet pin ui-v489-r2 required');
-  assert.ok(html.includes("rosIsMigrated ? 'Research OS 4.8.9 候選 · 設計凍結與全路由回歸'"), 'freeze subtitle required');
+  assert.ok(html.includes('assets/css/102-research-os-shell.css?v=ui-v500'), 'UI 5.0.0 stylesheet pin ui-v500 required');
+  assert.ok(html.includes("rosIsMigrated ? 'Research OS 5.0.0'"), 'UI 5.0.0 workbar subtitle required');
 
   // Execute all stacked Research OS contracts (4.8.2–4.8.8).
   verifyShellSource(root);
@@ -42,9 +42,10 @@ export function verifyV489Freeze(root = path.resolve(path.dirname(fileURLToPath(
   assert.match(html, /<label\s+for="login-password"[^>]*>密碼<\/label>/);
   assert.match(html, /id="login-error"\s+role="alert"\s+aria-live="assertive"/);
 
-  // Legacy UI 2.0 RC1 remains default and labeled cleanly.
-  assert.ok(html.includes('UI 2.0.0 RC1</span>'), 'legacy UI 2.0.0 RC1 badge must remain unchanged');
-  assert.ok(src.includes("const rosMode = ref('legacy');"), 'fresh sessions must default to legacy mode');
+  // UI 5.0.0 badge promoted and Research OS is sole authenticated mode.
+  assert.ok(html.includes('UI 5.0.0</span>'), 'main badge must read UI 5.0.0');
+  assert.ok(!html.includes('id="ros-mode-toggle"'), 'legacy mode toggle must be removed in UI 5.0.0');
+  assert.ok(src.includes('const rosActive = computed(() => rosAllowed.value);'), 'rosActive must equal rosAllowed in UI 5.0.0 sole mode');
 
   return {
     sheets: 24,

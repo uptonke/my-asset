@@ -9956,10 +9956,9 @@ chartFire.update();
             ['AUDT','governance','稽核與治理 Governance','研究治理']
         ].map(row => Object.freeze(row)));
         const rosAllowed = computed(() => isLoggedIn.value && isAppReady.value);
-        const rosMode = ref('legacy');
         const rosLayout = ref('single'), rosInspector = ref(false), rosTray = ref(false);
         const rosQuery = ref('');
-        const rosActive = computed(() => rosAllowed.value && rosMode.value === 'research');
+        const rosActive = computed(() => rosAllowed.value);
         const rosRouteKey = computed(() => currentTab.value === 'analytics' ? 'analytics:'+analyticsViewMode.value : currentTab.value);
         const rosCurrent = computed(() => rosRoutes.find(row => row[1] === rosRouteKey.value) || null);
         const rosResults = computed(() => {
@@ -10215,18 +10214,12 @@ chartFire.update();
             rosPaletteTrigger = null; rosRestorePaletteFocus = true; rosQuery.value = '';
             if (restore && rosActive.value && returnTo?.isConnected) nextTick(() => returnTo.focus({preventScroll:true}));
         }
-        function setResearchOsMode(value) {
-            const next = value === 'research' && rosAllowed.value ? 'research' : 'legacy';
-            if (next === rosMode.value) return;
+        watch(rosAllowed, allowed => {
+            if (allowed) return;
             closeResearchPalette(false);
             rosLayout.value = 'single'; rosInspector.value = false; rosTray.value = false; rosQuery.value = '';
             rosTrayTab.value = 'evidence'; rosSelectedHolding.value = null;
-            rosMode.value = next;
-        }
-        function toggleResearchOsMode() {
-            setResearchOsMode(rosActive.value ? 'legacy' : 'research');
-        }
-        watch(rosAllowed, allowed => { if (!allowed) setResearchOsMode('legacy'); }, {flush:'sync'});
+        }, {flush:'sync'});
         // Stale-selection invalidation: clear selected holding when leaving mode or ticker disappears from loaded holdings.
         watch([rosAllowed, rosActive, groupedHoldings], () => {
             if (!rosAllowed.value || !rosActive.value) { rosSelectedHolding.value = null; return; }
@@ -10750,7 +10743,7 @@ chartFire.update();
         return {
             filteredHoldingsGroups, holdingsVisibleStats, analyticsViewMode, holdingsActionFilter, holdingsViewOptions, holdingsSortOptions, holdingsActionSummary, goToTab, historyIntegrityRisk, historyIntegrityBadge, alertCenterItems, alertCenterSections, tradeBufferBasePct, tradeBufferPresets, tradeBufferProfile, applyTradeBuffer, nudgeTradeBuffer, rebalanceCockpitRows, rebalanceCockpitBuckets, tradeBufferSummary, rebalancePostTradeEstimate, txPreview,
             currentTab, showHistoryModal, isUpdating,
-            rosAllowed, rosMode, rosActive, rosLayout, rosInspector, rosTray, rosTrayTab, rosSelectedHolding, rosAllHoldings, rosHoldingResults, rosHoldingMatchCount, rosSelectedHoldingDetail, rosEvidenceRows, rosTaskRows, rosQuery, rosCurrent, rosResults, rosIsMigrated, rosInspectorSummary, toggleResearchOsMode, setResearchLayout, setResearchTrayTab, onResearchTrayTabKey, selectResearchHolding, clearResearchHolding, toggleResearchInspector, toggleResearchTray, closeResearchInspector, closeResearchTray, openResearchPalette, closeResearchPalette, onResearchPaletteClosed, chooseResearchRoute, onResearchPaletteKey,
+            rosAllowed, rosActive, rosLayout, rosInspector, rosTray, rosTrayTab, rosSelectedHolding, rosAllHoldings, rosHoldingResults, rosHoldingMatchCount, rosSelectedHoldingDetail, rosEvidenceRows, rosTaskRows, rosQuery, rosCurrent, rosResults, rosIsMigrated, rosInspectorSummary, setResearchLayout, setResearchTrayTab, onResearchTrayTabKey, selectResearchHolding, clearResearchHolding, toggleResearchInspector, toggleResearchTray, closeResearchInspector, closeResearchTray, openResearchPalette, closeResearchPalette, onResearchPaletteClosed, chooseResearchRoute, onResearchPaletteKey,
             policyMinDate, policyDisplayStatus, policyBuckets, policyLimitFields, policyConsole, policyBusy, policyError, policyNotice, policyDraft, policyPreview, policyConfirmed, policyHistory, policyTotal, policyValidation, policyLoad, policyNewDraft, policyCopyResearch, policyPrepare, policyApprove,
             transactions, groupedHoldings, filteredGroupedHoldings, categoryTotals, riskTotals, portfolioStats,
             totalStockValueTwd, totalStockCostTwd, totalStockUnrealizedPL, totalStockReturnRate,

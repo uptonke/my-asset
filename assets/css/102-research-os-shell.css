@@ -1,10 +1,5 @@
-/* UI 4.8.2 shell only. Old workspaces and semantic financial styles are deliberately
-   untouched. The default mode differs only by the discoverable opt-in button. */
-#app.terminal-bbg .ros-mode-toggle {
-  color:#c7d9f8;background:#19283c;border:1px solid #516986;border-radius:4px;
-  padding:3px 8px;min-height:27px;font-size:11px;font-weight:600;white-space:normal;
-}
-#app.terminal-bbg .ros-mode-toggle[aria-pressed="true"] {color:#0d1117;background:#9cbef5;border-color:#9cbef5}
+/* UI 5.0.0 Research OS shell (sole authenticated workspace mode).
+   Semantic financial styles and read-only safety guards remain intact. */
 #app.terminal-bbg:has(>.terminal-main.ros-active) {background:#0d1117!important}
 #app.terminal-bbg>.terminal-topbar.ros-active {background:#171c24!important;border-color:#303640!important}
 #app.terminal-bbg>.terminal-sidebar.ros-active {background:#0f141c;border-color:#303640!important}
@@ -58,7 +53,7 @@
 #app.terminal-bbg .ros-route-code {color:var(--ros-accent);font-size:12px;font-variant-numeric:tabular-nums}
 #app.terminal-bbg .ros-search-results button small {font-size:11px;color:var(--ros-muted)}
 #app.terminal-bbg .ros-search-results button[aria-current="page"],#app.terminal-bbg .ros-search-results button:hover {background:#253956;border-color:var(--ros-accent)}
-#app.terminal-bbg .ros-active :is(.ros-button,.ros-search-results button,.ros-palette input):focus-visible,#app.terminal-bbg .ros-mode-toggle:focus-visible {outline:2px solid #9cbef5!important;outline-offset:2px}
+#app.terminal-bbg .ros-active :is(.ros-button,.ros-search-results button,.ros-palette input):focus-visible {outline:2px solid #9cbef5!important;outline-offset:2px}
 @media (min-width:1800px) {
   #app.terminal-bbg>.terminal-main.ros-active.ros-split {
     grid-template-columns:minmax(0,1fr) 264px;grid-template-areas:"bar bar" "content inspector" "tray tray";
@@ -270,6 +265,7 @@
   #app.terminal-bbg .ros-active .ros-tray-table .ros-button {min-height:36px;padding:4px 10px}
 }
 @media (prefers-reduced-motion:reduce) {
+  #app.terminal-bbg:has(>.terminal-main.ros-active),
   #app.terminal-bbg .ros-active,
   #app.terminal-bbg .ros-active * {
     transition-duration:0.01ms!important;animation-duration:0.01ms!important;scroll-behavior:auto!important;

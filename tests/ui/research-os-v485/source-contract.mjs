@@ -16,7 +16,7 @@ export function verifyV485Source(root) {
   assert.equal(sheets.length, 24, 'UI 4.8.5 must not add extra stylesheet layers');
   assert.ok(sheets.at(-3).includes('100-ui-visual-system.css'));
   assert.ok(sheets.at(-2).includes('101-ui-workspace-refinement.css'));
-  assert.ok(sheets.at(-1).includes('102-research-os-shell.css?v=ui-v489-r2'));
+  assert.ok(sheets.at(-1).includes('102-research-os-shell.css?v=ui-v500'));
 
   const expectedRoutes = [
     'summary', 'holdings', 'monitor', 'ledger',
@@ -41,7 +41,7 @@ export function verifyV485Source(root) {
     /\b(fetch|supabase|localStorage|sessionStorage|perfReportRequest|perfReportRead|loadEconometricsDetail|loadResearchDashboard)\s*[.(]/,
     'rosInspectorSummary must remain strictly read-only'
   );
-  assert.ok(html.includes("rosIsMigrated ? 'Research OS 4.8.9 候選"));
+  assert.ok(html.includes("rosIsMigrated ? 'Research OS 5.0.0'"));
 
   // Paren-depth-aware top-level CSS selector scoping check.
   const marker = '/* === UI 4.8.5:';

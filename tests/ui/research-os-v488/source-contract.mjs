@@ -16,7 +16,7 @@ export function verifyV488Source(root) {
   assert.equal(sheets.length, 24, 'UI 4.8.8 must not add extra stylesheet layers');
   assert.ok(sheets.at(-3).includes('100-ui-visual-system.css'));
   assert.ok(sheets.at(-2).includes('101-ui-workspace-refinement.css'));
-  assert.ok(sheets.at(-1).includes('102-research-os-shell.css?v=ui-v489-r2'));
+  assert.ok(sheets.at(-1).includes('102-research-os-shell.css?v=ui-v500'));
 
   // Shell controller remains strictly read-only.
   const block = src.match(/\/\/ BEGIN UI 4\.8\.2 shell\n([\s\S]*?)\/\/ END UI 4\.8\.2 shell/);
@@ -44,7 +44,7 @@ export function verifyV488Source(root) {
   assert.ok(html.includes(':tabindex="rosTrayTab===\'tasks\'?0:-1"'), 'tasks tab must use roving tabindex');
 
   // Subtitle updated.
-  assert.ok(html.includes("rosIsMigrated ? 'Research OS 4.8.9 候選"));
+  assert.ok(html.includes("rosIsMigrated ? 'Research OS 5.0.0'"));
 
   // Every selector in UI 4.8.8 CSS block must be scoped to .ros-active.
   const marker = '/* === UI 4.8.8:';

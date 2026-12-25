@@ -38,11 +38,11 @@ export async function collectResearchV487Evidence({context,root,out,populatedMoc
   const hero=p.locator('.terminal-hero[data-portfolio-readiness="ready"]');
   await hero.waitFor({state:'visible'});
   await p.waitForFunction(()=>document.querySelector('.terminal-hero-primary strong')?.textContent.includes('1,000,000'));
-  const toggle=p.locator('#ros-mode-toggle');
-  await toggle.click();
-  assert.equal(await toggle.getAttribute('aria-pressed'),'true');
+  assert.equal(await p.locator('#ros-mode-toggle').count(),0,'UI 5.0.0 sole mode has no toggle');
+  await p.locator('.ros-workbar').waitFor({state:'visible'});
+  await p.waitForFunction(()=>(window.__uiAuditCalls?.['table:portfolio_db']||0)>=2,null,{timeout:5000}).catch(()=>{});
   await tick();
-  await p.waitForTimeout(250);
+  await p.waitForTimeout(350);
   const before=await requestState();
 
   // 1. Cross-workspace #ros-tray 3 tabs.
@@ -165,12 +165,12 @@ export async function collectResearchV487Evidence({context,root,out,populatedMoc
   await card.waitFor({state:'visible'});
   assert.ok((await card.innerText()).includes('SYN-H01')&&(await card.innerText()).includes('57.5%'));
 
-  await toggle.click();assert.equal(await toggle.getAttribute('aria-pressed'),'false');
-  await toggle.click();assert.equal(await toggle.getAttribute('aria-pressed'),'true');
-  assert.equal(await card.count(),0,'mode switch clears selected holding');
-  assert.equal(await tray.isVisible(),false,'mode switch closes tray');
+  await p.reload();
+  await p.locator('.ros-workbar').waitFor({state:'visible'});
+  assert.equal(await card.count(),0,'reload clears selected holding');
+  assert.equal(await tray.isVisible(),false,'reload closes tray');
   await p.locator('#ros-tray-toggle').click();
-  assert.equal(await tabEvidence.getAttribute('aria-selected'),'true','mode switch resets tray tab to evidence');
+  assert.equal(await tabEvidence.getAttribute('aria-selected'),'true','reload resets tray tab to evidence');
   await tray.getByRole('button',{name:'關閉',exact:true}).click();
   await tray.waitFor({state:'hidden'});
 
@@ -231,7 +231,7 @@ export async function collectResearchV487Evidence({context,root,out,populatedMoc
    await emptyPage.route('**/*',async r=>{if(r.request().url().includes('@supabase/supabase-js@2'))return r.fulfill({contentType:'application/javascript',body:emptyMock});return r.fallback();});
    await emptyPage.goto('http://localhost:4173');
    await emptyPage.locator('.terminal-hero[data-portfolio-readiness="ready"]').waitFor({state:'visible'});
-   await emptyPage.locator('#ros-mode-toggle').click();
+   await emptyPage.locator('.ros-workbar').waitFor({state:'visible'});
    await emptyPage.locator('#ros-tray-toggle').click();
    await emptyPage.locator('#ros-tray-tab-holdings').click();
    await emptyPage.locator('#ros-tray-panel').getByText('目前無已載入持倉可顯示（不補零、不自動查詢）。',{exact:true}).waitFor({state:'visible'});
