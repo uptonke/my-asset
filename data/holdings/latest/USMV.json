@@ -1,16 +1,16 @@
 {
   "schema_version": 1,
   "fund": "USMV",
-  "as_of": "2026-12-23",
-  "fetched_at": "2026-12-24T19:37:00Z",
+  "as_of": "2026-12-24",
+  "fetched_at": "2026-12-25T19:23:54Z",
   "source": "iShares official holdings CSV",
   "source_quality": "OFFICIAL_DAILY",
   "source_url": "https://www.ishares.com/us/products/239695/ishares-msci-usa-minimum-volatility-etf/latest-holdings.csv",
   "lookthrough_mode": "EQUITY_LOOKTHROUGH",
-  "coverage_pct": 100.03,
-  "equity_coverage_pct": 99.87,
+  "coverage_pct": 100.0,
+  "equity_coverage_pct": 99.84,
   "stale_days": 1,
-  "holdings_count": 179,
+  "holdings_count": 180,
   "reported_holdings_count": null,
   "fallback_reason": null,
   "holdings": [
@@ -24,7 +24,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Information Technology",
-      "weight": 0.016,
+      "weight": 0.0161,
       "shares": 2942498.0
     },
     {
@@ -50,7 +50,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Real Estate",
-      "weight": 0.0157,
+      "weight": 0.0158,
       "shares": 1446497.0
     },
     {
@@ -63,7 +63,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Financials",
-      "weight": 0.0151,
+      "weight": 0.015,
       "shares": 622400.0
     },
     {
@@ -76,7 +76,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Energy",
-      "weight": 0.015,
+      "weight": 0.0149,
       "shares": 1737161.0
     },
     {
@@ -107,6 +107,19 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:MA",
+      "ticker": "MA",
+      "name": "MASTERCARD CLASS A",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Financials",
+      "weight": 0.0144,
+      "shares": 512572.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:CB",
       "ticker": "CB",
       "name": "CHUBB",
@@ -117,19 +130,6 @@
       "sector": "Financials",
       "weight": 0.0144,
       "shares": 963958.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:MA",
-      "ticker": "MA",
-      "name": "MASTERCARD CLASS A",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Financials",
-      "weight": 0.0143,
-      "shares": 512572.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -180,7 +180,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Health Care",
-      "weight": 0.0139,
+      "weight": 0.0138,
       "shares": 1307938.0
     },
     {
@@ -198,19 +198,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:XOM",
-      "ticker": "XOM",
-      "name": "EXXONMOBIL HOLDINGS CORP",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Energy",
-      "weight": 0.0138,
-      "shares": 2088627.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:SO",
       "ticker": "SO",
       "name": "SOUTHERN",
@@ -219,8 +206,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Utilities",
-      "weight": 0.0137,
+      "weight": 0.0138,
       "shares": 3555096.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:XOM",
+      "ticker": "XOM",
+      "name": "EXXONMOBIL HOLDINGS CORP",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Energy",
+      "weight": 0.0137,
+      "shares": 2088627.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -232,8 +232,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Health Care",
-      "weight": 0.0136,
+      "weight": 0.0135,
       "shares": 627875.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NASDAQ:MSFT",
+      "ticker": "MSFT",
+      "name": "MICROSOFT",
+      "exchange": "NASDAQ",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Information Technology",
+      "weight": 0.0135,
+      "shares": 703631.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -250,19 +263,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:MSFT",
-      "ticker": "MSFT",
-      "name": "MICROSOFT",
-      "exchange": "NASDAQ",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Information Technology",
-      "weight": 0.0134,
-      "shares": 703631.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:KO",
       "ticker": "KO",
       "name": "COCA-COLA",
@@ -271,7 +271,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Consumer Staples",
-      "weight": 0.0132,
+      "weight": 0.0131,
       "shares": 3405071.0
     },
     {
@@ -284,7 +284,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Utilities",
-      "weight": 0.0127,
+      "weight": 0.0128,
       "shares": 2643131.0
     },
     {
@@ -297,7 +297,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Information Technology",
-      "weight": 0.0127,
+      "weight": 0.0126,
       "shares": 3914661.0
     },
     {
@@ -310,7 +310,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Industrials",
-      "weight": 0.0124,
+      "weight": 0.0125,
       "shares": 1742464.0
     },
     {
@@ -323,7 +323,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Information Technology",
-      "weight": 0.0123,
+      "weight": 0.0124,
       "shares": 871911.0
     },
     {
@@ -349,7 +349,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Financials",
-      "weight": 0.0116,
+      "weight": 0.0117,
       "shares": 637236.0
     },
     {
@@ -388,7 +388,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Information Technology",
-      "weight": 0.0103,
+      "weight": 0.0104,
       "shares": 1146630.0
     },
     {
@@ -401,7 +401,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Information Technology",
-      "weight": 0.0101,
+      "weight": 0.01,
       "shares": 609703.0
     },
     {
@@ -419,19 +419,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:TDY",
-      "ticker": "TDY",
-      "name": "TELEDYNE TECHNOLOGIES",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Information Technology",
-      "weight": 0.0098,
-      "shares": 352738.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NASDAQ:CME",
       "ticker": "CME",
       "name": "CME GROUP CLASS A",
@@ -442,6 +429,32 @@
       "sector": "Financials",
       "weight": 0.0097,
       "shares": 732711.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:TDY",
+      "ticker": "TDY",
+      "name": "TELEDYNE TECHNOLOGIES",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Information Technology",
+      "weight": 0.0097,
+      "shares": 352738.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NASDAQ:FTNT",
+      "ticker": "FTNT",
+      "name": "FORTINET INC",
+      "exchange": "NASDAQ",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Information Technology",
+      "weight": 0.0096,
+      "shares": 1157032.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -458,29 +471,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:FTNT",
-      "ticker": "FTNT",
-      "name": "FORTINET INC",
+      "id": "NASDAQ:TMUS",
+      "ticker": "TMUS",
+      "name": "T MOBILE US INC",
       "exchange": "NASDAQ",
       "country": "United States",
       "currency": "USD",
       "asset_class": "equity",
-      "sector": "Information Technology",
+      "sector": "Communication",
       "weight": 0.0095,
-      "shares": 1157032.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:TJX",
-      "ticker": "TJX",
-      "name": "TJX",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Consumer Discretionary",
-      "weight": 0.0095,
-      "shares": 1644884.0
+      "shares": 1337760.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -492,21 +492,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Consumer Discretionary",
-      "weight": 0.0094,
+      "weight": 0.0095,
       "shares": 1376568.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:TMUS",
-      "ticker": "TMUS",
-      "name": "T MOBILE US INC",
-      "exchange": "NASDAQ",
+      "id": "NYSE:TJX",
+      "ticker": "TJX",
+      "name": "TJX",
+      "exchange": "NYSE",
       "country": "United States",
       "currency": "USD",
       "asset_class": "equity",
-      "sector": "Communication",
+      "sector": "Consumer Discretionary",
       "weight": 0.0094,
-      "shares": 1337760.0
+      "shares": 1644884.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -549,19 +549,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:BNY",
-      "ticker": "BNY",
-      "name": "BANK OF NEW YORK MELLON CORP",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Financials",
-      "weight": 0.0088,
-      "shares": 1497917.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:LLY",
       "ticker": "LLY",
       "name": "ELI LILLY",
@@ -570,8 +557,34 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Health Care",
-      "weight": 0.0087,
+      "weight": 0.0088,
       "shares": 158792.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:BNY",
+      "ticker": "BNY",
+      "name": "BANK OF NEW YORK MELLON CORP",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Financials",
+      "weight": 0.0087,
+      "shares": 1497917.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NASDAQ:VRSN",
+      "ticker": "VRSN",
+      "name": "VERISIGN",
+      "exchange": "NASDAQ",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Information Technology",
+      "weight": 0.0087,
+      "shares": 618430.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -588,19 +601,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:VRSN",
-      "ticker": "VRSN",
-      "name": "VERISIGN",
-      "exchange": "NASDAQ",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Information Technology",
-      "weight": 0.0086,
-      "shares": 618430.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NASDAQ:ADBE",
       "ticker": "ADBE",
       "name": "ADOBE INC",
@@ -609,21 +609,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Information Technology",
-      "weight": 0.0086,
+      "weight": 0.0087,
       "shares": 1010036.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:PLTR",
-      "ticker": "PLTR",
-      "name": "PALANTIR TECHNOLOGIES CLASS A",
-      "exchange": "NASDAQ",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Information Technology",
-      "weight": 0.0085,
-      "shares": 991362.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -637,6 +624,19 @@
       "sector": "Communication",
       "weight": 0.0085,
       "shares": 8507393.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NASDAQ:PLTR",
+      "ticker": "PLTR",
+      "name": "PALANTIR TECHNOLOGIES CLASS A",
+      "exchange": "NASDAQ",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Information Technology",
+      "weight": 0.0085,
+      "shares": 991362.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -661,7 +661,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Consumer Staples",
-      "weight": 0.0083,
+      "weight": 0.0084,
       "shares": 1437138.0
     },
     {
@@ -752,8 +752,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Information Technology",
-      "weight": 0.0071,
+      "weight": 0.0072,
       "shares": 1122364.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:AZO",
+      "ticker": "AZO",
+      "name": "AUTOZONE",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Consumer Discretionary",
+      "weight": 0.0072,
+      "shares": 57331.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -783,19 +796,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:AZO",
-      "ticker": "AZO",
-      "name": "AUTOZONE",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Consumer Discretionary",
-      "weight": 0.0071,
-      "shares": 57331.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NASDAQ:ORLY",
       "ticker": "ORLY",
       "name": "OREILLY AUTOMOTIVE INC",
@@ -809,19 +809,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:ADI",
-      "ticker": "ADI",
-      "name": "ANALOG DEVICES",
-      "exchange": "NASDAQ",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Information Technology",
-      "weight": 0.0068,
-      "shares": 452064.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NASDAQ:PTC",
       "ticker": "PTC",
       "name": "PTC",
@@ -832,6 +819,19 @@
       "sector": "Information Technology",
       "weight": 0.0067,
       "shares": 826639.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NASDAQ:ADI",
+      "ticker": "ADI",
+      "name": "ANALOG DEVICES",
+      "exchange": "NASDAQ",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Information Technology",
+      "weight": 0.0067,
+      "shares": 452064.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -869,7 +869,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Materials",
-      "weight": 0.0065,
+      "weight": 0.0064,
       "shares": 309179.0
     },
     {
@@ -908,7 +908,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Real Estate",
-      "weight": 0.0061,
+      "weight": 0.0062,
       "shares": 2513322.0
     },
     {
@@ -947,21 +947,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Information Technology",
-      "weight": 0.0059,
+      "weight": 0.0058,
       "shares": 1603536.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:MU",
-      "ticker": "MU",
-      "name": "MICRON TECHNOLOGY INC",
-      "exchange": "NASDAQ",
+      "id": "NYSE:NOW",
+      "ticker": "NOW",
+      "name": "SERVICENOW",
+      "exchange": "NYSE",
       "country": "United States",
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Information Technology",
-      "weight": 0.0058,
-      "shares": 181972.0
+      "weight": 0.0057,
+      "shares": 1725526.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -975,6 +975,19 @@
       "sector": "Information Technology",
       "weight": 0.0057,
       "shares": 348870.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NASDAQ:MU",
+      "ticker": "MU",
+      "name": "MICRON TECHNOLOGY INC",
+      "exchange": "NASDAQ",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Information Technology",
+      "weight": 0.0057,
+      "shares": 181972.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1004,19 +1017,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:NOW",
-      "ticker": "NOW",
-      "name": "SERVICENOW",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Information Technology",
-      "weight": 0.0056,
-      "shares": 1725526.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NASDAQ:FWONK",
       "ticker": "FWONK",
       "name": "LIBERTY MEDIA SERIES C",
@@ -1030,16 +1030,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:PM",
-      "ticker": "PM",
-      "name": "PHILIP MORRIS INTERNATIONAL",
+      "id": "NYSE:NOC",
+      "ticker": "NOC",
+      "name": "NORTHROP GRUMMAN CORP",
       "exchange": "NYSE",
       "country": "United States",
       "currency": "USD",
       "asset_class": "equity",
-      "sector": "Consumer Staples",
-      "weight": 0.0054,
-      "shares": 706105.0
+      "sector": "Industrials",
+      "weight": 0.0053,
+      "shares": 223820.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1051,8 +1051,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Consumer Staples",
-      "weight": 0.0054,
+      "weight": 0.0053,
       "shares": 1924320.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:PM",
+      "ticker": "PM",
+      "name": "PHILIP MORRIS INTERNATIONAL",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Consumer Staples",
+      "weight": 0.0053,
+      "shares": 706105.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1064,21 +1077,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Consumer Staples",
-      "weight": 0.0054,
+      "weight": 0.0053,
       "shares": 123753.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:NOC",
-      "ticker": "NOC",
-      "name": "NORTHROP GRUMMAN CORP",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Industrials",
-      "weight": 0.0054,
-      "shares": 223820.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1129,8 +1129,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Information Technology",
-      "weight": 0.0047,
+      "weight": 0.0048,
       "shares": 696713.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NASDAQ:INTU",
+      "ticker": "INTU",
+      "name": "INTUIT",
+      "exchange": "NASDAQ",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Information Technology",
+      "weight": 0.0047,
+      "shares": 402366.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1157,19 +1170,6 @@
       "sector": "Utilities",
       "weight": 0.0047,
       "shares": 896212.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:INTU",
-      "ticker": "INTU",
-      "name": "INTUIT",
-      "exchange": "NASDAQ",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Information Technology",
-      "weight": 0.0046,
-      "shares": 402366.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1212,19 +1212,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "Cboe BZX:CBOE",
-      "ticker": "CBOE",
-      "name": "CBOE GLOBAL MARKETS",
-      "exchange": "Cboe BZX",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Financials",
-      "weight": 0.0042,
-      "shares": 274811.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NASDAQ:INCY",
       "ticker": "INCY",
       "name": "INCYTE CORP",
@@ -1235,6 +1222,19 @@
       "sector": "Health Care",
       "weight": 0.0042,
       "shares": 894944.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "Cboe BZX:CBOE",
+      "ticker": "CBOE",
+      "name": "CBOE GLOBAL MARKETS",
+      "exchange": "Cboe BZX",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Financials",
+      "weight": 0.0042,
+      "shares": 274811.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1272,8 +1272,21 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Information Technology",
-      "weight": 0.004,
+      "weight": 0.0041,
       "shares": 1632995.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NASDAQ:WTW",
+      "ticker": "WTW",
+      "name": "WILLIS TOWERS WATSON",
+      "exchange": "NASDAQ",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Financials",
+      "weight": 0.004,
+      "shares": 271445.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1290,19 +1303,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:WTW",
-      "ticker": "WTW",
-      "name": "WILLIS TOWERS WATSON",
-      "exchange": "NASDAQ",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Financials",
-      "weight": 0.0039,
-      "shares": 271445.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NASDAQ:ALNY",
       "ticker": "ALNY",
       "name": "ALNYLAM PHARMACEUTICALS",
@@ -1311,34 +1311,8 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Health Care",
-      "weight": 0.0039,
+      "weight": 0.0038,
       "shares": 540221.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:AMAT",
-      "ticker": "AMAT",
-      "name": "APPLIED MATERIAL",
-      "exchange": "NASDAQ",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Information Technology",
-      "weight": 0.0037,
-      "shares": 296404.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:NEM",
-      "ticker": "NEM",
-      "name": "NEWMONT",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Materials",
-      "weight": 0.0037,
-      "shares": 828381.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1355,16 +1329,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:AMD",
-      "ticker": "AMD",
-      "name": "ADVANCED MICRO DEVICES",
-      "exchange": "NASDAQ",
+      "id": "NYSE:NEM",
+      "ticker": "NEM",
+      "name": "NEWMONT",
+      "exchange": "NYSE",
       "country": "United States",
       "currency": "USD",
       "asset_class": "equity",
-      "sector": "Information Technology",
+      "sector": "Materials",
       "weight": 0.0037,
-      "shares": 182099.0
+      "shares": 828381.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1378,6 +1352,32 @@
       "sector": "Energy",
       "weight": 0.0036,
       "shares": 597573.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NASDAQ:AMAT",
+      "ticker": "AMAT",
+      "name": "APPLIED MATERIAL",
+      "exchange": "NASDAQ",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Information Technology",
+      "weight": 0.0036,
+      "shares": 296404.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NASDAQ:AMD",
+      "ticker": "AMD",
+      "name": "ADVANCED MICRO DEVICES",
+      "exchange": "NASDAQ",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Information Technology",
+      "weight": 0.0036,
+      "shares": 182099.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1493,7 +1493,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Health Care",
-      "weight": 0.0027,
+      "weight": 0.0028,
       "shares": 130086.0
     },
     {
@@ -1511,6 +1511,19 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:AEE",
+      "ticker": "AEE",
+      "name": "AMEREN",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Utilities",
+      "weight": 0.0026,
+      "shares": 585182.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:KEYS",
       "ticker": "KEYS",
       "name": "KEYSIGHT TECHNOLOGIES",
@@ -1519,7 +1532,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Information Technology",
-      "weight": 0.0027,
+      "weight": 0.0026,
       "shares": 206470.0
     },
     {
@@ -1537,29 +1550,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:AEE",
-      "ticker": "AEE",
-      "name": "AMEREN",
+      "id": "NYSE:ROL",
+      "ticker": "ROL",
+      "name": "ROLLINS INC",
       "exchange": "NYSE",
       "country": "United States",
       "currency": "USD",
       "asset_class": "equity",
-      "sector": "Utilities",
+      "sector": "Industrials",
       "weight": 0.0026,
-      "shares": 585182.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:MPWR",
-      "ticker": "MPWR",
-      "name": "MONOLITHIC POWER SYSTEMS",
-      "exchange": "NASDAQ",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Information Technology",
-      "weight": 0.0026,
-      "shares": 43728.0
+      "shares": 1628546.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1576,16 +1576,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:ROL",
-      "ticker": "ROL",
-      "name": "ROLLINS INC",
-      "exchange": "NYSE",
+      "id": "NASDAQ:MPWR",
+      "ticker": "MPWR",
+      "name": "MONOLITHIC POWER SYSTEMS",
+      "exchange": "NASDAQ",
       "country": "United States",
       "currency": "USD",
       "asset_class": "equity",
-      "sector": "Industrials",
+      "sector": "Information Technology",
       "weight": 0.0026,
-      "shares": 1628546.0
+      "shares": 43728.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1628,19 +1628,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:CIEN",
-      "ticker": "CIEN",
-      "name": "CIENA",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Information Technology",
-      "weight": 0.002,
-      "shares": 177753.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:HSY",
       "ticker": "HSY",
       "name": "HERSHEY FOODS",
@@ -1664,6 +1651,19 @@
       "sector": "Information Technology",
       "weight": 0.002,
       "shares": 409345.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:CIEN",
+      "ticker": "CIEN",
+      "name": "CIENA",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Information Technology",
+      "weight": 0.0019,
+      "shares": 177753.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1766,7 +1766,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Information Technology",
-      "weight": 0.0016,
+      "weight": 0.0015,
       "shares": 104515.0
     },
     {
@@ -1797,16 +1797,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:Q",
-      "ticker": "Q",
-      "name": "QNITY ELECTRONICS",
+      "id": "NYSE:RTX",
+      "ticker": "RTX",
+      "name": "RTX",
       "exchange": "NYSE",
       "country": "United States",
       "currency": "USD",
       "asset_class": "equity",
-      "sector": "Information Technology",
+      "sector": "Industrials",
       "weight": 0.0014,
-      "shares": 311762.0
+      "shares": 160548.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1823,16 +1823,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:RTX",
-      "ticker": "RTX",
-      "name": "RTX",
+      "id": "NYSE:Q",
+      "ticker": "Q",
+      "name": "QNITY ELECTRONICS",
       "exchange": "NYSE",
       "country": "United States",
       "currency": "USD",
       "asset_class": "equity",
-      "sector": "Industrials",
+      "sector": "Information Technology",
       "weight": 0.0014,
-      "shares": 160548.0
+      "shares": 311762.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1844,7 +1844,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Health Care",
-      "weight": 0.0013,
+      "weight": 0.0014,
       "shares": 349277.0
     },
     {
@@ -1862,19 +1862,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:MRVL",
-      "ticker": "MRVL",
-      "name": "MARVELL TECHNOLOGY",
-      "exchange": "NASDAQ",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Information Technology",
-      "weight": 0.0013,
-      "shares": 189848.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:PSX",
       "ticker": "PSX",
       "name": "PHILLIPS 66",
@@ -1888,6 +1875,19 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
+      "id": "NASDAQ:MRVL",
+      "ticker": "MRVL",
+      "name": "MARVELL TECHNOLOGY",
+      "exchange": "NASDAQ",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Information Technology",
+      "weight": 0.0013,
+      "shares": 189848.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
       "id": "NASDAQ:NXPI",
       "ticker": "NXPI",
       "name": "NXP SEMICONDUCTORS NV",
@@ -1896,7 +1896,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Information Technology",
-      "weight": 0.0013,
+      "weight": 0.0012,
       "shares": 112902.0
     },
     {
@@ -1953,16 +1953,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:CAH",
-      "ticker": "CAH",
-      "name": "CARDINAL HEALTH",
+      "id": "NYSE:WRB",
+      "ticker": "WRB",
+      "name": "WR BERKLEY",
       "exchange": "NYSE",
       "country": "United States",
       "currency": "USD",
       "asset_class": "equity",
-      "sector": "Health Care",
+      "sector": "Financials",
       "weight": 0.001,
-      "shares": 90131.0
+      "shares": 336324.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -1979,16 +1979,16 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:WRB",
-      "ticker": "WRB",
-      "name": "WR BERKLEY",
+      "id": "NYSE:CAH",
+      "ticker": "CAH",
+      "name": "CARDINAL HEALTH",
       "exchange": "NYSE",
       "country": "United States",
       "currency": "USD",
       "asset_class": "equity",
-      "sector": "Financials",
+      "sector": "Health Care",
       "weight": 0.001,
-      "shares": 336324.0
+      "shares": 90131.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2026,7 +2026,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Health Care",
-      "weight": 0.001,
+      "weight": 0.0009,
       "shares": 22058.0
     },
     {
@@ -2053,7 +2053,7 @@
       "asset_class": "fixed_income",
       "sector": "Cash and/or Derivatives",
       "weight": 0.0009,
-      "shares": 21436947.0
+      "shares": 21601802.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2067,6 +2067,19 @@
       "sector": "Industrials",
       "weight": 0.0009,
       "shares": 66703.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NYSE:GWW",
+      "ticker": "GWW",
+      "name": "WW GRAINGER INC",
+      "exchange": "NYSE",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Industrials",
+      "weight": 0.0008,
+      "shares": 13890.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2096,19 +2109,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NYSE:GWW",
-      "ticker": "GWW",
-      "name": "WW GRAINGER INC",
-      "exchange": "NYSE",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Industrials",
-      "weight": 0.0008,
-      "shares": 13890.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NASDAQ:DDOG",
       "ticker": "DDOG",
       "name": "DATADOG INC CLASS A",
@@ -2122,19 +2122,6 @@
     },
     {
       "id_type": "EXCHANGE_TICKER",
-      "id": "NASDAQ:CRDO",
-      "ticker": "CRDO",
-      "name": "CREDO TECHNOLOGY GROUP HOLDING LTD",
-      "exchange": "NASDAQ",
-      "country": "United States",
-      "currency": "USD",
-      "asset_class": "equity",
-      "sector": "Information Technology",
-      "weight": 0.0008,
-      "shares": 187435.0
-    },
-    {
-      "id_type": "EXCHANGE_TICKER",
       "id": "NYSE:HD",
       "ticker": "HD",
       "name": "HOME DEPOT INC",
@@ -2145,6 +2132,19 @@
       "sector": "Consumer Discretionary",
       "weight": 0.0007,
       "shares": 53488.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "NASDAQ:CRDO",
+      "ticker": "CRDO",
+      "name": "CREDO TECHNOLOGY GROUP HOLDING LTD",
+      "exchange": "NASDAQ",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "equity",
+      "sector": "Information Technology",
+      "weight": 0.0007,
+      "shares": 187435.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2182,7 +2182,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Information Technology",
-      "weight": 0.0007,
+      "weight": 0.0006,
       "shares": 180672.0
     },
     {
@@ -2196,7 +2196,7 @@
       "asset_class": "cash",
       "sector": "Cash and/or Derivatives",
       "weight": 0.0006,
-      "shares": 14819822.0
+      "shares": 15690412.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2234,7 +2234,7 @@
       "currency": "USD",
       "asset_class": "equity",
       "sector": "Industrials",
-      "weight": 0.0006,
+      "weight": 0.0005,
       "shares": 217305.0
     },
     {
@@ -2313,7 +2313,20 @@
       "asset_class": "cash",
       "sector": "Cash and/or Derivatives",
       "weight": 0.0001,
-      "shares": 2380000.0
+      "shares": 2385000.0
+    },
+    {
+      "id_type": "EXCHANGE_TICKER",
+      "id": "-:ETD_USD",
+      "ticker": "ETD_USD",
+      "name": "ETD USD BALANCE WITH R93538",
+      "exchange": "-",
+      "country": "United States",
+      "currency": "USD",
+      "asset_class": "cash",
+      "sector": "Cash and/or Derivatives",
+      "weight": 0.0,
+      "shares": 318764.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2326,7 +2339,7 @@
       "asset_class": "derivative",
       "sector": "Cash and/or Derivatives",
       "weight": 0.0,
-      "shares": 333.0
+      "shares": 371.0
     },
     {
       "id_type": "EXCHANGE_TICKER",
@@ -2339,7 +2352,7 @@
       "asset_class": "derivative",
       "sector": "Cash and/or Derivatives",
       "weight": 0.0,
-      "shares": 56.0
+      "shares": 65.0
     }
   ]
 }
