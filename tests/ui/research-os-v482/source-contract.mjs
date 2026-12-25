@@ -19,7 +19,7 @@ export function verifyShellSource(rootDir=root){
  for(const id of ['ros-mode-toggle','ros-palette','ros-search-query','ros-inspector','ros-tray','terminal-main','terminal-mobile-view']){
   assert.equal(html.split('id="'+id+'"').length-1,1,id+' unique static mount');
  }
- assert.ok(html.includes('assets/css/102-research-os-shell.css?v=ui-v489'));
+ assert.ok(html.includes('assets/css/102-research-os-shell.css?v=ui-v489-r2'));
  assert.equal(js,fs.readFileSync(path.join(rootDir,'assets/js/app.bundle.js'),'utf8'),'canonical/runtime match');
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){verifyShellSource();console.log('Research OS scoped source contract passed');}

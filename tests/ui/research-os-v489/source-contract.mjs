@@ -18,7 +18,7 @@ export function verifyV489Freeze(root = path.resolve(path.dirname(fileURLToPath(
   const bundle = fs.readFileSync(path.join(root, 'assets/js/app.bundle.js'), 'utf8');
 
   assert.equal(src, bundle, 'freeze requires byte-identical canonical source and runtime bundle');
-  assert.ok(html.includes('assets/css/102-research-os-shell.css?v=ui-v489'), 'freeze stylesheet pin ui-v489 required');
+  assert.ok(html.includes('assets/css/102-research-os-shell.css?v=ui-v489-r2'), 'freeze stylesheet pin ui-v489-r2 required');
   assert.ok(html.includes("rosIsMigrated ? 'Research OS 4.8.9 候選 · 設計凍結與全路由回歸'"), 'freeze subtitle required');
 
   // Execute all stacked Research OS contracts (4.8.2–4.8.8).

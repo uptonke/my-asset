@@ -150,6 +150,10 @@ export async function collectResearchV487Evidence({context,root,out,populatedMoc
   await card.getByRole('button',{name:'前往 HOLD',exact:true}).click();
   await p.locator('.holdings-terminal-view').waitFor({state:'visible'});
   assert.equal(await card.isVisible(),true,'selected holding card persists across route change');
+  const holdInputWidths=await p.locator('#holdingsBodyScroll td input.w-12').evaluateAll(es=>es.map(e=>Math.round(e.getBoundingClientRect().width)));
+  assert.ok(holdInputWidths.length>=2&&holdInputWidths.every(w=>w>=76),'HOLD Beta/SD inputs must widen (>=76px) under .ros-active: '+JSON.stringify(holdInputWidths));
+  const holdTableParity=await p.evaluate(()=>{const b=document.querySelector('#holdingsBodyScroll table'),h=document.querySelector('#holdingsHeaderScroll table');return b&&h?Math.abs(b.getBoundingClientRect().width-h.getBoundingClientRect().width):null;});
+  assert.ok(holdTableParity!==null&&holdTableParity<=1,'HOLD table/header width must stay aligned: '+holdTableParity);
 
   await card.getByRole('button',{name:'清除選取',exact:true}).click();
   await card.waitFor({state:'hidden'});
@@ -170,13 +174,17 @@ export async function collectResearchV487Evidence({context,root,out,populatedMoc
   await tray.getByRole('button',{name:'關閉',exact:true}).click();
   await tray.waitFor({state:'hidden'});
 
-  // Verify AUDT route inspector shows findings and remediation.open_by_priority side-by-side.
+  // Verify AUDT route jump keeps landmark focus on #terminal-main with restrained top-edge indicator (no full-screen outline).
   await p.locator('#ros-palette-toggle').click();
   await dialog.waitFor({state:'visible'});
+  assert.ok((await dialog.innerText()).includes('工作區入口（導覽後焦點移至主區）'),'palette clarifies route focus lands on main');
   await query.fill('AUDT');await tick();
   await dialog.locator('[data-ros-route="governance"]').click();
   await dialog.waitFor({state:'hidden'});
   await p.locator('#research-quality').waitFor({state:'visible'});
+  await p.waitForFunction(()=>document.activeElement===document.getElementById('terminal-main'));
+  const mainFocusStyle=await p.locator('#terminal-main').evaluate(e=>{const s=getComputedStyle(e);return {outlineStyle:s.outlineStyle,boxShadow:s.boxShadow};});
+  assert.equal(mainFocusStyle.outlineStyle,'none','restrained #terminal-main focus must suppress full-screen outline');
   await p.locator('#ros-inspector-toggle').click();
   await inspector.waitFor({state:'visible'});
   const audtInspText=await inspector.innerText();
@@ -190,8 +198,24 @@ export async function collectResearchV487Evidence({context,root,out,populatedMoc
   await inspector.waitFor({state:'hidden'});
   await p.locator('#ros-tray-toggle').click();
 
-  evidence.inspector={focusOnSelect:true,persistsAcrossHoldRoute:true,focusOnClear:true,trayInspectSelects:'SYN-H01',modeSwitchReset:true,audtSideBySide:true};
+  evidence.inspector={focusOnSelect:true,persistsAcrossHoldRoute:true,focusOnClear:true,trayInspectSelects:'SYN-H01',modeSwitchReset:true,audtSideBySide:true,holdInputWidths,holdTableParity,mainFocusStyle};
   evidence.requestParity={before,after,zeroAddedRequests:true,zeroWrites:true};
+
+  // 4b. Zoom-equivalent CSS viewport overflow checks (1920px @ 125%/150%/200%) on PORT.
+  await p.locator('#ros-palette-toggle').click();
+  await dialog.waitFor({state:'visible'});
+  await query.fill('PORT');await tick();
+  await dialog.locator('[data-ros-route="summary"]').click();
+  await dialog.waitFor({state:'hidden'});
+  await p.locator('#portfolio-overview').waitFor({state:'visible'});
+  const zoomEquivalent=[];
+  for(const [w,h,label] of [[1536,864,'125pct'],[1280,720,'150pct'],[960,540,'200pct']]){
+   await p.setViewportSize({width:w,height:h});await tick();
+   await overflow();
+   zoomEquivalent.push({width:w,height:h,label,noOverflow:true});
+   if(label==='125pct'||label==='200pct')await shot(w+'x'+h+'-PORT');
+  }
+  evidence.zoomEquivalent=zoomEquivalent;
 
   // 5. Mobile 390x844 tray holdings scroll/overflow check.
   await p.setViewportSize({width:390,height:844});

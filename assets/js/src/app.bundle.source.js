@@ -10148,13 +10148,29 @@ chartFire.update();
                 return av === bv ? a.ticker.localeCompare(b.ticker) : bv - av;
             });
         });
-        const rosHoldingResults = computed(() => {
-            const query = rosQuery.value.trim().toLocaleLowerCase();
+        const rosHoldingMatchList = computed(() => {
+            const query = rosQuery.value.normalize('NFKC').trim().toLocaleLowerCase();
             if (!query) return [];
+            const rank = h => {
+                const t = h.ticker.toLocaleLowerCase();
+                if (t === query) return 0;
+                if (t.startsWith(query)) return 1;
+                if (t.includes(query)) return 2;
+                return h.category.toLocaleLowerCase().includes(query) ? 3 : -1;
+            };
             return rosAllHoldings.value
-                .filter(h => h.ticker.toLocaleLowerCase().includes(query) || h.category.toLocaleLowerCase().includes(query))
-                .slice(0, 8);
+                .map(h => ({ h, r: rank(h) }))
+                .filter(x => x.r >= 0)
+                .sort((a, b) => {
+                    if (a.r !== b.r) return a.r - b.r;
+                    const av = a.h.marketValueTwd === null ? -Infinity : a.h.marketValueTwd;
+                    const bv = b.h.marketValueTwd === null ? -Infinity : b.h.marketValueTwd;
+                    return av === bv ? a.h.ticker.localeCompare(b.h.ticker) : bv - av;
+                })
+                .map(x => x.h);
         });
+        const rosHoldingMatchCount = computed(() => rosHoldingMatchList.value.length);
+        const rosHoldingResults = computed(() => rosHoldingMatchList.value.slice(0, 12));
         const rosSelectedHoldingDetail = computed(() => {
             const ticker = rosSelectedHolding.value;
             if (!ticker) return null;
@@ -10734,7 +10750,7 @@ chartFire.update();
         return {
             filteredHoldingsGroups, holdingsVisibleStats, analyticsViewMode, holdingsActionFilter, holdingsViewOptions, holdingsSortOptions, holdingsActionSummary, goToTab, historyIntegrityRisk, historyIntegrityBadge, alertCenterItems, alertCenterSections, tradeBufferBasePct, tradeBufferPresets, tradeBufferProfile, applyTradeBuffer, nudgeTradeBuffer, rebalanceCockpitRows, rebalanceCockpitBuckets, tradeBufferSummary, rebalancePostTradeEstimate, txPreview,
             currentTab, showHistoryModal, isUpdating,
-            rosAllowed, rosMode, rosActive, rosLayout, rosInspector, rosTray, rosTrayTab, rosSelectedHolding, rosAllHoldings, rosHoldingResults, rosSelectedHoldingDetail, rosEvidenceRows, rosTaskRows, rosQuery, rosCurrent, rosResults, rosIsMigrated, rosInspectorSummary, toggleResearchOsMode, setResearchLayout, setResearchTrayTab, onResearchTrayTabKey, selectResearchHolding, clearResearchHolding, toggleResearchInspector, toggleResearchTray, closeResearchInspector, closeResearchTray, openResearchPalette, closeResearchPalette, onResearchPaletteClosed, chooseResearchRoute, onResearchPaletteKey,
+            rosAllowed, rosMode, rosActive, rosLayout, rosInspector, rosTray, rosTrayTab, rosSelectedHolding, rosAllHoldings, rosHoldingResults, rosHoldingMatchCount, rosSelectedHoldingDetail, rosEvidenceRows, rosTaskRows, rosQuery, rosCurrent, rosResults, rosIsMigrated, rosInspectorSummary, toggleResearchOsMode, setResearchLayout, setResearchTrayTab, onResearchTrayTabKey, selectResearchHolding, clearResearchHolding, toggleResearchInspector, toggleResearchTray, closeResearchInspector, closeResearchTray, openResearchPalette, closeResearchPalette, onResearchPaletteClosed, chooseResearchRoute, onResearchPaletteKey,
             policyMinDate, policyDisplayStatus, policyBuckets, policyLimitFields, policyConsole, policyBusy, policyError, policyNotice, policyDraft, policyPreview, policyConfirmed, policyHistory, policyTotal, policyValidation, policyLoad, policyNewDraft, policyCopyResearch, policyPrepare, policyApprove,
             transactions, groupedHoldings, filteredGroupedHoldings, categoryTotals, riskTotals, portfolioStats,
             totalStockValueTwd, totalStockCostTwd, totalStockUnrealizedPL, totalStockReturnRate,
