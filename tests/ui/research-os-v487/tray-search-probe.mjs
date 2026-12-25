@@ -40,8 +40,9 @@ export async function collectResearchV487Evidence({context,root,out,populatedMoc
   await p.waitForFunction(()=>document.querySelector('.terminal-hero-primary strong')?.textContent.includes('1,000,000'));
   assert.equal(await p.locator('#ros-mode-toggle').count(),0,'UI 5.0.0 sole mode has no toggle');
   await p.locator('.ros-workbar').waitFor({state:'visible'});
+  await p.waitForFunction(()=>(window.__uiAuditCalls?.['table:portfolio_db']||0)>=2,null,{timeout:5000}).catch(()=>{});
   await tick();
-  await p.waitForTimeout(250);
+  await p.waitForTimeout(350);
   const before=await requestState();
 
   // 1. Cross-workspace #ros-tray 3 tabs.
