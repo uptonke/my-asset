@@ -199,6 +199,9 @@ jobs:
       - name: AOS public monitor and artifact replay (offline)
         run: python -m unittest discover -s tests -p test_aos_public_monitor.py
 
+      - name: HQ AOS event replay and artifact verification (offline)
+        run: node --test tests/test_hq_aos_reader.mjs
+
       - name: AOS research skill catalog and receipt contract (offline)
         run: python -m unittest discover -s tests -p test_aos_research_skill_registry.py
 
