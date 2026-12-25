@@ -14,3 +14,12 @@ Base: `a1cddf488e16352ef1cfea85e6f1f41637f50ea7`. Owner-selected target: existin
 2. In disposable PostgreSQL verify owner/non-owner/anon, future/135-minute/expired/source-mismatch and grants before separately authorized production migration `sql/price_background_read_v120.sql`. Existing V105 policy is altered only in the age bound. No scheduler change.
 3. Separately review static frontend publication and migration ordering. Deploy SQL before relying on new client; old client continues enforcing 15 minutes, new client against old SQL safely falls back. Verify actual signed-in page opens ON, reads existing 15–135-minute snapshot, OFF/manual saved prices, session/source isolation, explicit refresh, no provider calls from page polling, and two consecutive scheduled publications while browser closed. Use redacted proof, no private payloads in public logs.
 4. Rollback: revert frontend candidate and restore same policy predicate with interval '15 minutes'; preserve snapshot, job, credentials and history. Scheduler remains active unless separately authorized. No production changes by this PR.
+
+## USD-TWD display overlay addendum (owner-approved)
+- Reuses existing `price_snapshot_v100.prices['USD-TWD']` (`^[A-Z0-9][A-Z0-9.:-]{0,31}$`; no SQL or Edge Function changes required).
+- Read-only `autoFxOverlay` / `effectiveExchangeRate` is active when `autoPriceEnabled`, authenticated, hydrated, snapshot fresh (0–135 minutes), and `USD-TWD` is finite within `[0.01, 1e9]`. Missing/invalid/expired/OFF falls back to stored `settings.exchangeRate` without blocking the stock-price overlay.
+- Applied to `#terminal-fx` display, `groupedHoldings`, `browserLiveMarks`, charts, and CSV/PDF/AI JSON exports. **Never** auto-persisted to `portfolio_db.settings.exchangeRate`, `localforage`, ledger, or history.
+- Manual edits in `#terminal-fx` call `stopPriceAuto()` and persist the new `exchangeRate` (even if equal to the prior stored value while an overlay was active).
+- Explicit legacy manual `fetchPrices()` updates `exchangeRate` from `USD-TWD` (`[0.01, 1e9]`) and calls `saveData()`, without adding `USD-TWD` into `priceMap`.
+- Existing `QUOTE_COVERAGE_SHRANK` guard still applies: once `USD-TWD` is published for a Sheet URL, removing it from that same Sheet blocks subsequent publications.
+

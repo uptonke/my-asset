@@ -2694,11 +2694,20 @@ ${JSON.stringify(croCompact(candidates))}
                     header: false,
                     complete: async (results) => {
                         let count = 0;
+                        let fxUpdated = false;
                         results.data.forEach(row => {
                             if (row.length >= 2) {
                                 const t = row[0]?.toString().toUpperCase().trim();
                                 const p = parseFloat(row[1]);
                                 if (t && !isNaN(p)) {
+                                   if (t === AUTO_FX_TICKER) {
+                                       if (Number.isFinite(p) && p >= 0.01 && p <= 1e9) {
+                                           exchangeRate.value = p;
+                                           fxUpdated = true;
+                                           count++;
+                                       }
+                                       return;
+                                   }
                                    priceMap.value[t] = p;
                                    if(t.includes(':')) { const parts = t.split(':'); if(parts.length > 1) priceMap.value[parts[1].trim()] = p; }
                                    count++;
@@ -2709,7 +2718,7 @@ ${JSON.stringify(croCompact(candidates))}
                         lastUpdate.value = new Date().toLocaleTimeString();
                         isUpdating.value = false;
                         nextTick(() => updateCharts());
-                        alert(`成功更新 ${count} 筆。`);
+                        alert(fxUpdated ? `成功更新 ${count} 筆（含 USD/TWD）。` : `成功更新 ${count} 筆。`);
                     }
                 });
             };
@@ -2741,6 +2750,7 @@ ${JSON.stringify(croCompact(candidates))}
 
         // BEGIN PRICE V105 pure validation
         const PRICE_SNAPSHOT_MAX_AGE_MS=135*60*1000; // PRICE V120: 120-minute schedule + 15-minute grace
+        const AUTO_FX_TICKER='USD-TWD';
         function validatePriceSnapshotV105(packet, sourceHash, now) {
             if(!packet||packet.version!=='PRICE_V105'||packet.source_time_verified!==false||
                 typeof packet.source_sha256!=='string'||packet.source_sha256!==sourceHash||
@@ -2766,6 +2776,12 @@ ${JSON.stringify(croCompact(candidates))}
             }
             return marks;
         }
+        function extractAutoFxV120(snapshot, now) {
+            if(!snapshot||now<snapshot.fetched||now-snapshot.fetched>PRICE_SNAPSHOT_MAX_AGE_MS||
+                !snapshot.prices||!Object.hasOwn(snapshot.prices,AUTO_FX_TICKER))return null;
+            const rate=snapshot.prices[AUTO_FX_TICKER];
+            return typeof rate==='number'&&Number.isFinite(rate)&&rate>=0.01&&rate<=1e9?rate:null;
+        }
         // END PRICE V105 pure validation
         const autoPriceFresh=computed(()=>{
             const p=autoPriceSnapshot.value,t=autoPriceClock.value;
@@ -2774,9 +2790,13 @@ ${JSON.stringify(croCompact(candidates))}
         const autoPriceOverlay=computed(()=>autoPriceEnabled.value&&isLoggedIn.value&&cloudHydrated.value&&autoPriceFresh.value?
             completePriceOverlayV105(autoPriceSnapshot.value,holdingsFlat.value,priceMap.value,autoPriceClock.value):null);
         const effectivePriceMap=computed(()=>autoPriceOverlay.value||priceMap.value);
+        const autoFxOverlay=computed(()=>autoPriceEnabled.value&&isLoggedIn.value&&cloudHydrated.value&&autoPriceFresh.value?
+            extractAutoFxV120(autoPriceSnapshot.value,autoPriceClock.value):null);
+        const effectiveExchangeRate=computed(()=>autoFxOverlay.value??exchangeRate.value);
         const autoPriceLabel=computed(()=>{
             if(!autoPriceEnabled.value)return '報價顯示 OFF · 後端排程設定每 120 分鐘（非健康證據）';
             if(autoPriceOverlay.value)return 'Sheet 同步 '+new Date(autoPriceSnapshot.value.fetched).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false})+'（非交易所報價時間） · 後端排程設定每 120 分鐘';
+            if(autoFxOverlay.value!==null)return 'USD/TWD Sheet 同步 '+new Date(autoPriceSnapshot.value.fetched).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false})+'（非交易所報價時間；股價使用儲存價格） · 後端排程設定每 120 分鐘';
             if(autoPriceState.value==='LOADING')return '讀取自動報價中 · 使用儲存價格';
             return '自動報價未確認／過期／缺漏 · 使用儲存價格 · 後端排程設定每 120 分鐘';
         });
@@ -2846,7 +2866,7 @@ ${JSON.stringify(croCompact(candidates))}
         function syncPriceNow(){void refreshPriceAuto(true);}
         watch([isLoggedIn,cloudHydrated,sheetUrl],syncPriceAutoContext,{flush:'sync'});
         watch(isDbSyncing,syncing=>{if(!syncing)void refreshPriceAuto();});
-        watch(autoPriceOverlay,()=>nextTick(()=>updateCharts()));
+        watch([autoPriceOverlay,autoFxOverlay],()=>nextTick(()=>updateCharts()));
         onMounted(()=>{
             syncPriceAutoContext();
             autoPriceTimer=setInterval(priceVisibility,30000);
@@ -2886,8 +2906,8 @@ ${JSON.stringify(croCompact(candidates))}
             holdingsFlat.value.forEach(h => {
                 const rawPrice = effectivePriceMap.value[h.ticker];
                 let isUSD = (h.category === '美股' || h.category === '加密貨幣');
-                let effectiveNativePrice = h.manualPrice || rawPrice || (h.totalCostTwd / h.shares / (isUSD ? exchangeRate.value : 1));
-                const currentPriceTwd = effectiveNativePrice * (isUSD ? exchangeRate.value : 1);
+                let effectiveNativePrice = h.manualPrice || rawPrice || (h.totalCostTwd / h.shares / (isUSD ? effectiveExchangeRate.value : 1));
+                const currentPriceTwd = effectiveNativePrice * (isUSD ? effectiveExchangeRate.value : 1);
                 let mvTwd = h.shares * currentPriceTwd;
 
                 grandTotal += mvTwd;
@@ -3199,7 +3219,7 @@ const navLiveWindow=computed(()=>{
     const m=navChangeModule.value;
     if(!m)return {status:'UNAVAILABLE',reason:navChangeLoadError.value?'MODULE_LOAD_FAILED':'MODULE_LOADING'};
     try{
-        const live=m.browserLiveMarks({groups:groupedHoldings.value,priceMap:effectivePriceMap.value,cash:cashBalance.value,fx:exchangeRate.value,nav:totalPortfolioNav.value,now:new Date()});
+        const live=m.browserLiveMarks({groups:groupedHoldings.value,priceMap:effectivePriceMap.value,cash:cashBalance.value,fx:effectiveExchangeRate.value,nav:totalPortfolioNav.value,now:new Date()});
         return m.liveNavChange({history:realHistoryData.value,ledger:transactions.value,live,hydrated:true});
     }catch{return {status:'UNAVAILABLE',reason:'INVALID_BROWSER_MARKS'};}
 });
@@ -5744,7 +5764,7 @@ if (backendTail && (
                     const marketValue = Number(item.marketValueTwd || 0);
                     const rowCategory = String(category || item.category || '');
                     const currentPriceTwd = Number(item.currentPriceTwd || 0);
-                    const fx = Number(exchangeRate.value || 0);
+                    const fx = Number(effectiveExchangeRate.value || 0);
                     const inferredNativeCurrency = (rowCategory === '美股' || rowCategory === '加密貨幣') ? 'USD' : 'TWD';
                     const fetchedPrice = Number(item.fetchedPrice);
                     const currentPriceNative = Number.isFinite(fetchedPrice) && fetchedPrice > 0
@@ -5936,7 +5956,7 @@ if (backendTail && (
                         native_currency: nativeCurrency,
                         current_price_native: currentPriceNative,
                         current_price_twd: portfolioAiFinite(row.currentPriceTwd),
-                        fx_to_twd: nativeCurrency === 'USD' ? portfolioAiFinite(exchangeRate.value) : (nativeCurrency === 'TWD' ? 1 : null),
+                        fx_to_twd: nativeCurrency === 'USD' ? portfolioAiFinite(effectiveExchangeRate.value) : (nativeCurrency === 'TWD' ? 1 : null),
                         average_cost_twd: portfolioAiFinite(row.avgCostTwd),
                         total_cost_twd: portfolioAiFinite(row.totalCostTwd),
                         market_value_twd: portfolioAiFinite(row.marketValueTwd),
@@ -6021,7 +6041,7 @@ if (backendTail && (
                     holdings_cost_twd: portfolioAiFinite(totalStockCostTwd.value),
                     unrealized_pl_twd: portfolioAiFinite(totalStockUnrealizedPL.value),
                     holdings_return_pct: portfolioAiFinite(totalStockReturnRate.value),
-                    usd_twd: portfolioAiFinite(exchangeRate.value),
+                    usd_twd: portfolioAiFinite(effectiveExchangeRate.value),
                     holding_count: holdings.length,
                 },
                 risk_summary: {
@@ -6121,7 +6141,7 @@ if (backendTail && (
 <style>
 @page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",sans-serif;color:#172033;margin:0;font-size:10px}h1{font-size:22px;margin:0 0 3px}.sub{color:#667085;margin-bottom:14px}.hint{padding:9px 12px;border:1px solid #d0d5dd;border-radius:8px;background:#f8fafc;margin-bottom:12px}.summary{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:14px}.card{border:1px solid #d8dee9;border-radius:8px;padding:9px}.k{font-size:8px;color:#667085;text-transform:uppercase}.v{font-size:14px;font-weight:750;margin-top:4px}.pos{color:#067647}.neg{color:#b42318}table{width:100%;border-collapse:collapse;table-layout:auto}th{font-size:8px;color:#475467;text-align:right;padding:6px 5px;border-bottom:2px solid #98a2b3;white-space:nowrap}td{padding:6px 5px;border-bottom:1px solid #e4e7ec;text-align:right;white-space:nowrap}th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}.ticker{font-weight:750}.num{font-variant-numeric:tabular-nums}.foot{margin-top:10px;color:#667085;font-size:8px;line-height:1.5}@media print{.hint{display:none}}
 </style></head><body>
-<h1>Portfolio Snapshot</h1><div class="sub">匯出時間：${portfolioReportEscape(generatedAt)} ｜ 持倉：${rows.length} ｜ USD/TWD：${fmt(exchangeRate.value, 2)}</div>
+<h1>Portfolio Snapshot</h1><div class="sub">匯出時間：${portfolioReportEscape(generatedAt)} ｜ 持倉：${rows.length} ｜ USD/TWD：${fmt(effectiveExchangeRate.value, 2)}</div>
 <div class="hint">列印視窗開啟後，選擇「另存為 PDF」即可下載 PDF 報告。</div>
 <div class="summary">
 <div class="card"><div class="k">NAV</div><div class="v">NT$ ${fmt(nav)}</div></div>
@@ -6511,13 +6531,21 @@ async function commitTerminalSetting(key, input) {
     if (!field) return;
     const value = parseTerminalSetting(key, input.value);
     if (value === null) {
-        input.value = String(field.value);
+        input.value = String(key === 'exchangeRate' ? effectiveExchangeRate.value : field.value);
         alert(key === 'exchangeRate' ? '匯率須至少為 0.01' :
             key === 'liquidityBufferRatio' ? '流動性緩衝須為 0–80 的整數' :
             '請輸入有效的 Google Sheets HTTPS 網址，或留空以清除。');
         return;
     }
     input.value = String(value);
+    if (key === 'exchangeRate') {
+        const hadAutoFx = autoFxOverlay.value !== null;
+        if (hadAutoFx) stopPriceAuto();
+        if (value === field.value && !hadAutoFx) return;
+        field.value = value;
+        await saveData();
+        return;
+    }
     if (value === field.value) return;
     if (key === 'liquidityBufferRatio') {
         await applyLiquidityBuffer(value);
@@ -9319,7 +9347,7 @@ chartFire.update();
             }, 120);
         });
 
-        watch([exchangeRate, sheetUrl, riskParams, chartMarketInputs, quantStartDate, dataFrequency, fireTargets, correlationMatrix], () => updateCharts(), { deep: true });
+        watch([exchangeRate, effectiveExchangeRate, sheetUrl, riskParams, chartMarketInputs, quantStartDate, dataFrequency, fireTargets, correlationMatrix], () => updateCharts(), { deep: true });
         watch(chaosMeta, () => updateCharts(), { deep: true });
         watch([displayHistory, transactions], () => updateCharts(), { deep: true });
         watch(liquidityBufferRatio, async (newVal, oldVal) => {
@@ -10747,7 +10775,7 @@ chartFire.update();
             policyMinDate, policyDisplayStatus, policyBuckets, policyLimitFields, policyConsole, policyBusy, policyError, policyNotice, policyDraft, policyPreview, policyConfirmed, policyHistory, policyTotal, policyValidation, policyLoad, policyNewDraft, policyCopyResearch, policyPrepare, policyApprove,
             transactions, groupedHoldings, filteredGroupedHoldings, categoryTotals, riskTotals, portfolioStats,
             totalStockValueTwd, totalStockCostTwd, totalStockUnrealizedPL, totalStockReturnRate,
-            reversedTransactions, txForm, historyForm, riskParams, chartMarketInputs, statChartManualInput, perfDispatchAuthorized, perfControlBusy, perfControlActive, perfControlStatus, perfReportRequest, perfReportRead, stats, exchangeRate,
+            reversedTransactions, txForm, historyForm, riskParams, chartMarketInputs, statChartManualInput, perfDispatchAuthorized, perfControlBusy, perfControlActive, perfControlStatus, perfReportRequest, perfReportRead, stats, exchangeRate, effectiveExchangeRate, autoFxOverlay,
             holdingsSearch, holdingsView, holdingsSort, filteredHoldingsCount, holdingsAlertCount, holdingsVisibleStats,
             txFlowMode, txIntent, txTypeOptions, setTxIntent, ledgerDraftPreview,
             sheetUrl, addTransaction, addHistoryRecord, autoPriceEnabled, autoPriceLabel, togglePriceAuto, syncPriceNow,
