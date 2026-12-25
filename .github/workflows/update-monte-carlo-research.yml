@@ -1,6 +1,12 @@
 name: Update Monte Carlo Research
 on:
   workflow_dispatch:
+    inputs:
+      innovation_diagnostics:
+        description: 'Include offline innovation diagnostics & OFAT walk-forward (private Supabase only)'
+        type: boolean
+        required: false
+        default: false
 permissions:
   contents: read
 jobs:
@@ -9,6 +15,7 @@ jobs:
     uses: ./.github/workflows/update-private-performance-attribution.yml
     with:
       mode: MC
+      innovation_diagnostics: ${{ inputs.innovation_diagnostics && 'true' || 'false' }}
     secrets:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
