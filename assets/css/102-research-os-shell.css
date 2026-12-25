@@ -265,6 +265,7 @@
   #app.terminal-bbg .ros-active .ros-tray-table .ros-button {min-height:36px;padding:4px 10px}
 }
 @media (prefers-reduced-motion:reduce) {
+  #app.terminal-bbg:has(>.terminal-main.ros-active),
   #app.terminal-bbg .ros-active,
   #app.terminal-bbg .ros-active * {
     transition-duration:0.01ms!important;animation-duration:0.01ms!important;scroll-behavior:auto!important;
