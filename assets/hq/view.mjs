@@ -15,7 +15,7 @@ const vector = new T.Vector3();
 export function createView(canvas, context, controls) {
   const renderer = new T.WebGLRenderer({ canvas, context, antialias: false, alpha: true });
   const scene = new T.Scene();
-  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 280);
+  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 380);
   const light = new T.DirectionalLight(0xffecd6, 2.4);
   light.position.set(-7, 14, -3);
   Object.assign(light.shadow.camera, { left: -18, right: 18, top: 17, bottom: -17, far: 60 });

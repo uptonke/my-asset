@@ -37,16 +37,37 @@ test('city layout is deterministic and keeps both HQ floor footprints plus plaza
   }
 });
 
-test('high-rise HQ keeps foreground rooftops below floor slab and Taipei 101 upper tiers visible above it', () => {
+test('80F HQ keeps foreground rooftops below floor slab and includes all Taipei landmarks', () => {
   const layout = cityLayout();
-  assert.ok(CITY_FLOOR_Y[2] < CITY_FLOOR_Y[1] && CITY_FLOOR_Y[1] <= -8);
+  assert.ok(CITY_FLOOR_Y[2] < CITY_FLOOR_Y[1] && CITY_FLOOR_Y[1] <= -20);
+  const ids = new Set(layout.buildings.map((b) => b.id));
+  for (const id of [
+    'nanshan',
+    'fubon-a25',
+    'sky-taipei',
+    'four-seasons',
+    'taozhu-base',
+    'sysmh',
+    'arena-base',
+    'twin-a',
+    'twin-b',
+    'lalaport',
+    'tsa-terminal',
+    'tsa-atc',
+    'grand-hotel',
+    'npm',
+    'bstp-a',
+    'bstp-b',
+  ]) {
+    assert.ok(ids.has(id), `missing landmark: ${id}`);
+  }
+  assert.ok(layout.river.length >= 4, 'Keelung River ribbon should be present');
   for (const floor of floors) {
     const a = floor.angle;
     const sa = Math.sin(a),
       ca = Math.cos(a);
     const baseY = CITY_FLOOR_Y[floor.id];
     for (const b of layout.buildings) {
-      // Coordinate along the vector pointing toward the camera (+depth into foreground).
       const towardCamera = b.x * sa + b.z * ca;
       const across = Math.abs(b.x * ca - b.z * sa);
       if (towardCamera > 0 && across < floor.width * 0.68) {
