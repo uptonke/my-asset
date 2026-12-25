@@ -1157,7 +1157,8 @@ def main():
             try:
                 from monte_carlo_acceptance import build as build_mc
                 with open(os.devnull,"w") as quiet, redirect_stdout(quiet), redirect_stderr(quiet):
-                    mc_report=build_mc(report,econ,backtesting=True,origin_budget=int(os.getenv('MC_ORIGIN_BUDGET','104')))
+                    mc_innovation=os.getenv("MC_INNOVATION_DIAGNOSTICS_ENABLED","false").lower()=="true"
+                    mc_report=build_mc(report,econ,backtesting=True,origin_budget=int(os.getenv('MC_ORIGIN_BUDGET','104')),innovation_diagnostics=mc_innovation)
                 report["monte_carlo_research"]=clean_json(mc_report)
                 print("MC_PRIVATE_REPORT_PREPARED",flush=True)
             except Exception:

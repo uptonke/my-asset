@@ -32,6 +32,9 @@ on:
       origin_budget:
         type: string
         default: '104'
+      innovation_diagnostics:
+        type: string
+        default: 'false'
     secrets:
       SUPABASE_URL:
         required: true
@@ -142,6 +145,7 @@ jobs:
           MC_DCC_PROSPECTIVE_ENABLED: ${{ inputs.perf_control_request && 'false' || (vars.MC_DCC_PROSPECTIVE_ENABLED || 'false') }}
           MC_ALLOC_PROSPECTIVE_ENABLED: ${{ inputs.perf_control_request && 'false' || (vars.MC_ALLOC_PROSPECTIVE_ENABLED || 'false') }}
           MC_OPT_INDEPENDENT_ADJUSTED_ENABLED: ${{ inputs.perf_control_request && 'false' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'ECON' || inputs.mode == 'ALL' || github.workflow == 'Update Private Performance Attribution') && vars.MC_OPT_INDEPENDENT_ADJUSTED_ENABLED == 'true' && 'true' || 'false') }}
+          MC_INNOVATION_DIAGNOSTICS_ENABLED: ${{ inputs.perf_control_request && 'false' || (inputs.innovation_diagnostics == 'true' && 'true' || 'false') }}
           FINMIND_TOKEN: ${{ !inputs.perf_control_request && secrets.FINMIND_TOKEN || '' }}
           MC_ORIGIN_BUDGET: ${{ inputs.perf_control_request && '104' || (inputs.origin_budget || '104') }}
         run: python scripts/build_performance_attribution.py

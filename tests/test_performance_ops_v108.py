@@ -144,5 +144,20 @@ class OpsTests(unittest.TestCase):
             self.assertEqual(reuse_failure_code(ctx.exception),code)
             self.assertIsNone(read_prior_econometrics(client,row,1))
 
+    def test_mc_innovation_diagnostics_workflow_opt_in(self):
+        root=Path(__file__).resolve().parents[1]
+        from perf_control_base_v103 import DISABLED
+        self.assertIn("MC_INNOVATION_DIAGNOSTICS_ENABLED",DISABLED)
+        wrapper=(root/".github/workflows/update-monte-carlo-research.yml").read_text()
+        self.assertIn("innovation_diagnostics:",wrapper)
+        self.assertIn("default: false",wrapper)
+        self.assertIn("innovation_diagnostics: ${{ inputs.innovation_diagnostics && 'true' || 'false' }}",wrapper)
+        canonical=(root/".github/workflows/update-private-performance-attribution.yml").read_text()
+        self.assertIn("innovation_diagnostics:\n        type: string\n        default: 'false'",canonical)
+        self.assertIn("MC_INNOVATION_DIAGNOSTICS_ENABLED: ${{ inputs.perf_control_request && 'false' || (inputs.innovation_diagnostics == 'true' && 'true' || 'false') }}",canonical)
+        builder=(root/"scripts/build_performance_attribution.py").read_text()
+        self.assertIn('os.getenv("MC_INNOVATION_DIAGNOSTICS_ENABLED","false").lower()=="true"',builder)
+        self.assertIn("innovation_diagnostics=mc_innovation",builder)
+
 if __name__=="__main__":
     unittest.main()
