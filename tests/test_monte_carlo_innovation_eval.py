@@ -363,6 +363,7 @@ class InnovationCliAndPrivateBundleTests(unittest.TestCase):
         self.assertFalse(bundle["winner_selected"])
         self.assertIn("asset:A:TWD", bundle["asset_diagnostics"])
         self.assertIn("asset:B:TWD", bundle["asset_diagnostics"])
+        self.assertEqual(bundle["asset_diagnostics_status"], "PARTIAL_RESEARCH")
         for aid, d_payload in bundle["asset_diagnostics"].items():
             ev.validate_diagnostics_payload(d_payload)
         ev.validate_walkforward_payload(bundle["walkforward"]["1"])
@@ -377,6 +378,27 @@ class InnovationCliAndPrivateBundleTests(unittest.TestCase):
         blocked = ev.build_private_panel_innovation_report(short_panel, short_inputs, n_sims=1000, cap=4, horizons=(1,))
         self.assertEqual(blocked["status"], "BLOCKED")
         self.assertEqual(blocked["reason"], "INSUFFICIENT_COHORT_HISTORY")
+
+    def test_weekly_asset_diagnostics_status_rollup(self):
+        from unittest import mock
+
+        dates, r, w = _make_weekly_series(n=112, seed=3404)
+        ids = ["asset:A:TWD", "asset:B:TWD"]
+        cases = [
+            (("RESEARCH_ONLY", "RESEARCH_ONLY"), "RESEARCH_ONLY"),
+            (("RESEARCH_ONLY", "PARTIAL_RESEARCH"), "PARTIAL_RESEARCH"),
+            (("PARTIAL_RESEARCH", "PARTIAL_RESEARCH"), "PARTIAL_RESEARCH"),
+            (("PARTIAL_RESEARCH", "BLOCKED"), "PARTIAL_RESEARCH"),
+            (("BLOCKED", "BLOCKED"), "BLOCKED"),
+        ]
+        for asset_statuses, expected in cases:
+            with self.subTest(asset_statuses=asset_statuses):
+                fake_payloads = [{"status": s} for s in asset_statuses]
+                with mock.patch.object(ev.diag, "diagnose_innovations", side_effect=fake_payloads), \
+                        mock.patch.object(ev, "validate_diagnostics_payload"):
+                    _, status, reason = ev._build_weekly_asset_diagnostics(dates, r, w, ids)
+                self.assertEqual(status, expected)
+                self.assertIsNone(reason)
 
 
 if __name__ == "__main__":
