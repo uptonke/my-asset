@@ -145,7 +145,7 @@ a.deepEqual(perfFilterRows(null,'','pnl'),[]);
 
     def test_terminal_ui_consistency_v467(self):
         self.assertIsNotNone(self.dom.find("link", href="assets/css/94-ui-consistency.css?v=ui469"))
-        self.assertEqual(self.dom.find("span", class_="terminal-ui-version").string, "UI 2.0.0 RC1")
+        self.assertEqual(self.dom.find("span", class_="terminal-ui-version").string, "UI 5.0.0")
         for name in ("perf", "aloc", "attr", "audt"):
             local_css = (ROOT / f"assets/css/99-{name}-workspace.css").read_text(encoding="utf-8")
             self.assertNotIn(".ws-overview {display:grid;gap:10px", local_css)
@@ -368,7 +368,7 @@ a.deepEqual(terminalAxis(null,1),[]);
         expected = [
             "assets/css/100-ui-visual-system.css?v=ui-v130",
             "assets/css/101-ui-workspace-refinement.css?v=ui-v140",
-            "assets/css/102-research-os-shell.css?v=ui-v489-r2",
+            "assets/css/102-research-os-shell.css?v=ui-v500",
         ]
         self.assertEqual(links[-3:], expected)
         for href in expected:
@@ -376,7 +376,7 @@ a.deepEqual(terminalAxis(null,1),[]);
         style = (ROOT / "assets/css/102-research-os-shell.css").read_text(encoding="utf-8")
         self.assertIn(".terminal-main.ros-active", style)
         self.assertIn(".terminal-sidebar.ros-active", style)
-        self.assertIn(".ros-mode-toggle", style)
+        self.assertNotIn(".ros-mode-toggle", style)
         self.assertNotIn("Chart.defaults", style)
         # Existing UI versions and financial/authorization controls remain covered
         # by the original tests; only the intentional style-layer order changed.

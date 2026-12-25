@@ -16,7 +16,7 @@ export function verifyV487Source(root) {
   assert.equal(sheets.length, 24, 'UI 4.8.7 must not add extra stylesheet layers');
   assert.ok(sheets.at(-3).includes('100-ui-visual-system.css'));
   assert.ok(sheets.at(-2).includes('101-ui-workspace-refinement.css'));
-  assert.ok(sheets.at(-1).includes('102-research-os-shell.css?v=ui-v489-r2'));
+  assert.ok(sheets.at(-1).includes('102-research-os-shell.css?v=ui-v500'));
 
   // Entire UI 4.8.2–4.8.7 shell controller must remain strictly read-only and session-only.
   const block = src.match(/\/\/ BEGIN UI 4\.8\.2 shell\n([\s\S]*?)\/\/ END UI 4\.8\.2 shell/);

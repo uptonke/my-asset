@@ -26,7 +26,8 @@ const hasNavPolish=fs.readFileSync(path.join(root,'index.html'),'utf8').includes
 const hasVisual130=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('100-ui-visual-system.css?v=ui-v130');
 const hasVisual140=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('101-ui-workspace-refinement.css?v=ui-v140');
 const hasFinal200=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('UI 2.0.0 RC1</span>');
-const hasNavCloseout=hasVisual130||fs.readFileSync(path.join(root,'index.html'),'utf8').includes('UI v4.7.9.8</span>');
+const hasUi500=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('UI 5.0.0</span>');
+const hasNavCloseout=hasUi500||hasVisual130||fs.readFileSync(path.join(root,'index.html'),'utf8').includes('UI v4.7.9.8</span>');
 const origin='http://localhost:4173';
 const hasDetail=fs.existsSync(path.join(root,'assets/js/agent-cro-selection-v191.mjs'));
 const hasStatGovernance=fs.existsSync(path.join(root,'assets/js/agent-statistical-governance-v192.mjs'));
@@ -329,7 +330,8 @@ try{
    assert.match(await hero.locator('.terminal-hero-primary strong').innerText(),/^NT\$\s*0(?:\.0+)?$/,'loaded empty ledger is a genuine zero');
   }
   const uiVersion=await page.locator('.terminal-ui-version').innerText();
-  if(hasFinal200)assert.equal(uiVersion,'UI 2.0.0 RC1');
+  if(hasUi500)assert.equal(uiVersion,'UI 5.0.0');
+  else if(hasFinal200)assert.equal(uiVersion,'UI 2.0.0 RC1');
   else if(hasVisual140)assert.equal(uiVersion,'UI 1.4.0');
   else if(hasVisual130)assert.equal(uiVersion,'UI 1.3.0');
   else if(hasNavCloseout)assert.equal(uiVersion,'UI v4.7.9.8');
@@ -367,10 +369,10 @@ try{
       heroRadius:getComputedStyle(hero).borderTopLeftRadius,
       selectedColor:getComputedStyle(selected).color,selectedShadow:getComputedStyle(selected).boxShadow};
     });
-    assert.equal(theme.canvas,'rgb(11, 18, 32)');
-    assert.equal(theme.hero,'rgb(17, 27, 43)');
+    assert.equal(theme.canvas,hasUi500?'rgb(13, 17, 23)':'rgb(11, 18, 32)');
+    assert.equal(theme.hero,hasUi500?'rgb(18, 25, 35)':'rgb(17, 27, 43)');
     assert.equal(theme.heroRadius,'8px');
-    assert.equal(theme.selectedColor,'rgb(217, 173, 87)');
+    assert.equal(theme.selectedColor,hasUi500?'rgb(227, 236, 250)':'rgb(217, 173, 87)');
     assert.notEqual(theme.selectedShadow,'none');
    }
    if(code==='PORT'&&hasNavPolish){

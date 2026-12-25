@@ -16,7 +16,7 @@ export async function collectResearchShellEvidence({context,root,out,populatedMo
  const requestState=async()=>({calls:await calls(),requests:requests.length,writes:await p.evaluate(()=>window.__uiProbeWrites||0)});
  const overflow=async()=>assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'research shell document overflow at '+JSON.stringify(p.viewportSize()));
  const routeNav=code=>p.locator('.terminal-nav-button').filter({has:p.locator('.terminal-function-code',{hasText:new RegExp('^'+code+'$')})});
- const dialog=p.locator('#ros-palette'),query=p.locator('#ros-search-query'),toggle=p.locator('#ros-mode-toggle');
+ const dialog=p.locator('#ros-palette'),query=p.locator('#ros-search-query');
  const routeTable=[
   ['PORT','summary','#portfolio-overview'],['HOLD','holdings','.holdings-terminal-view'],['MON','monitor','.management-live-heading'],['LEDG','ledger','#ledger-wizard'],
   ['PERF','performance','#research-performance'],['ATTR','decision-attribution','#research-decision'],['ALOC','allocation-policy','#research-allocation'],['RISK','risk-attribution','#research-risk'],
@@ -47,9 +47,8 @@ export async function collectResearchShellEvidence({context,root,out,populatedMo
   const hero=p.locator('.terminal-hero[data-portfolio-readiness="ready"]');
   await hero.waitFor({state:'visible'});
   await p.waitForFunction(()=>document.querySelector('.terminal-hero-primary strong')?.textContent.includes('1,000,000'));
-  await toggle.waitFor({state:'visible'});
-  assert.equal(await toggle.getAttribute('aria-pressed'),'false','fresh session defaults to legacy');
-  assert.equal(await p.locator('.ros-workbar').count(),0);
+  assert.equal(await p.locator('#ros-mode-toggle').count(),0,'UI 5.0.0 removes legacy toggle');
+  await p.locator('.ros-workbar').waitFor({state:'visible'});
   const values=()=>hero.locator('strong').allTextContents();
   const port=p.locator('#portfolio-overview'),slider=p.locator('#port-shared-slider');
   const readouts=()=>port.locator('.port-point-readout').allTextContents();
@@ -59,7 +58,6 @@ export async function collectResearchShellEvidence({context,root,out,populatedMo
   await p.evaluate(()=>{window.__rosSameNodes=[document.getElementById('terminal-main'),document.getElementById('port-shared-slider'),document.getElementById('terminal-fx')];});
   await p.waitForTimeout(350);
   const before=await requestState();
-  await toggle.click();assert.equal(await toggle.getAttribute('aria-pressed'),'true');
   await p.locator('#ros-inspector-toggle').click();await p.locator('#ros-inspector').waitFor({state:'visible'});
   assert.match(await p.locator('#ros-inspector').innerText(),/PORT/);
   await p.locator('#ros-layout-split').click();await tick();
@@ -80,12 +78,10 @@ export async function collectResearchShellEvidence({context,root,out,populatedMo
   await p.locator('#ros-palette-toggle').click();await query.fill('PORT');await query.press('Enter');await dialog.waitFor({state:'hidden'});
   await p.waitForFunction(()=>document.activeElement===document.getElementById('terminal-main'));
   assert.deepEqual(await values(),legacyValues);assert.deepEqual(await readouts(),legacyReadouts);
-  await toggle.click();assert.equal(await toggle.getAttribute('aria-pressed'),'false');
   assert.ok(await p.evaluate(()=>window.__rosSameNodes.every((e,i)=>e===[document.getElementById('terminal-main'),document.getElementById('port-shared-slider'),document.getElementById('terminal-fx')][i])));
   await tick();const after=await requestState();
-  assert.deepEqual(after,before,'layout, palette, same-route selection and fallback add no requests or mock calls');
-  evidence.layoutOnly={before,after,legacyValues,legacyReadouts,reversible:true,sameDomNodes:true};
-  await toggle.click();
+  assert.deepEqual(after,before,'layout, palette and same-route selection add no requests or mock calls');
+  evidence.layoutOnly={before,after,legacyValues,legacyReadouts,reversible:false,soleMode:true,sameDomNodes:true};
   for(const [code,key,selector] of routeTable){
    const begin=await requestState();
    await paletteRoute(code,key,selector);
@@ -99,14 +95,19 @@ export async function collectResearchShellEvidence({context,root,out,populatedMo
     const wizard=p.locator('#ledger-wizard');await wizard.getByRole('button',{name:'內部交易',exact:true}).click();
     const draft=wizard.getByPlaceholder('代號 / 名稱 (如 AAPL)');await draft.fill('SYN-DRAFT');
     const submit=p.getByRole('button',{name:'確認送出',exact:true});
-    assert.equal(await submit.isDisabled(),true);await toggle.click();
+    assert.equal(await submit.isDisabled(),true);
+    await p.locator('#ros-layout-split').click();await tick();
     assert.equal(await draft.inputValue(),'SYN-DRAFT');assert.equal(await submit.isDisabled(),true);
-    await toggle.click();assert.equal(await draft.inputValue(),'SYN-DRAFT');assert.equal(await submit.isDisabled(),true);
+    await p.locator('#ros-layout-single').click();await tick();
+    assert.equal(await draft.inputValue(),'SYN-DRAFT');assert.equal(await submit.isDisabled(),true);
     evidence.ledgerDraftRetained=true;
    }
    if(code==='PERF'){
-    const period=p.locator('#perf-pnl-period');await period.selectOption('1M');await toggle.click();
-    assert.equal(await period.inputValue(),'1M');await toggle.click();assert.equal(await period.inputValue(),'1M');
+    const period=p.locator('#perf-pnl-period');await period.selectOption('1M');
+    await p.locator('#ros-layout-split').click();await tick();
+    assert.equal(await period.inputValue(),'1M');
+    await p.locator('#ros-layout-single').click();await tick();
+    assert.equal(await period.inputValue(),'1M');
     const control=p.locator('#perf-report-control');assert.equal(await control.getByRole('button',{name:'生成私人績效報告',exact:true}).isDisabled(),true);
     assert.equal(await p.locator('#research-performance .terminal-report-source').innerText(),incumbent.report.source);
     evidence.perfPeriodRetained=true;
@@ -129,8 +130,8 @@ export async function collectResearchShellEvidence({context,root,out,populatedMo
    }
   }
   assert.equal(await p.evaluate(()=>window.__uiProbeWrites||0),0,'no write attempts before reload');
-  await p.reload();await toggle.waitFor({state:'visible'});assert.equal(await toggle.getAttribute('aria-pressed'),'false','refresh resets legacy');
-  assert.equal(await p.locator('.ros-workbar').count(),0);
+  await p.reload();await p.locator('.ros-workbar').waitFor({state:'visible'});
+  assert.equal(await p.locator('#ros-mode-toggle').count(),0,'no legacy toggle after reload');
   assert.equal(await p.evaluate(()=>window.__uiProbeWrites||0),0);
   assert.deepEqual(errors,[]);
   const guest=await context.newPage();
@@ -139,7 +140,7 @@ export async function collectResearchShellEvidence({context,root,out,populatedMo
    assert.ok(denied.includes("message:'Synthetic denied'")&&denied.includes('session:null'));
    await guest.route('**/*',async r=>{if(r.request().url().includes('@supabase/supabase-js@2'))return r.fulfill({contentType:'application/javascript',body:denied});return r.fallback();});
    await guest.goto('http://localhost:4173');await guest.getByRole('button',{name:'登入',exact:true}).waitFor({state:'visible'});
-   await guest.keyboard.press('Control+k');assert.equal(await guest.locator('#ros-mode-toggle,#ros-palette,.ros-workbar').count(),0,'no shell controls in guest');
+   await guest.keyboard.press('Control+k');assert.equal(await guest.locator('#ros-palette,.ros-workbar,#ros-inspector,#ros-tray').count(),0,'no shell controls in guest');
    evidence.guestNoAccess=true;
   }finally{await guest.close();}
   evidence.requests=requests;evidence.status='SYNTHETIC_SHELL_WITNESS_ONLY';

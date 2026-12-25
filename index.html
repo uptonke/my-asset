@@ -37,7 +37,7 @@
 <link rel="stylesheet" href="assets/css/99-agent-workspace.css?v=agent1864">
 <link rel="stylesheet" href="assets/css/100-ui-visual-system.css?v=ui-v130">
 <link rel="stylesheet" href="assets/css/101-ui-workspace-refinement.css?v=ui-v140">
-<link rel="stylesheet" href="assets/css/102-research-os-shell.css?v=ui-v489-r2">
+<link rel="stylesheet" href="assets/css/102-research-os-shell.css?v=ui-v500">
 <link rel="icon" href="data:,">
     <style>
         .terminal-toolbar .terminal-hq {box-sizing:border-box;text-decoration:none}
@@ -92,8 +92,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
                         <h1 class="terminal-brand-name">Portfolio Terminal</h1>
-                        <span class="terminal-version" title="前端支援 1.0–1.6.10；正式模型仍受治理限制">Econometrics 1.6.10</span><span class="terminal-ui-version" title="介面設計系統版本，不代表模型版本或研究晉級">UI 2.0.0 RC1</span>
-                        <button v-if="rosAllowed" id="ros-mode-toggle" class="ros-mode-toggle" type="button" :aria-pressed="rosActive" @click="toggleResearchOsMode">{{ rosActive ? '切回舊版' : 'Research OS 預覽' }}</button>
+                        <span class="terminal-version" title="前端支援 1.0–1.6.10；正式模型仍受治理限制">Econometrics 1.6.10</span><span class="terminal-ui-version" title="介面設計系統版本，不代表模型版本或研究晉級">UI 5.0.0</span>
                         <i v-if="isDbSyncing" class="fas fa-cloud-upload-alt animate-bounce text-blue-400 text-sm" title="雲端同步中"></i>
                     </div>
                     <p class="terminal-brand-subtitle">PORTFOLIO MANAGEMENT · TWD</p>
@@ -210,7 +209,7 @@
         <div v-if="rosActive" class="ros-workbar" aria-label="Research OS 工作台">
             <div class="ros-workspace-name">
                 <strong>{{ rosCurrent ? rosCurrent[3]+' / '+rosCurrent[0] : '目前工作區' }}</strong>
-                <span>{{ rosIsMigrated ? 'Research OS 4.8.9 候選 · 設計凍結與全路由回歸' : 'Research OS 4.8.2 候選 · 內容仍使用原版' }}</span>
+                <span>{{ rosIsMigrated ? 'Research OS 5.0.0' : 'Research OS 5.0.0 · 內容仍使用原版' }}</span>
             </div>
             <div class="ros-workbar-actions">
                 <button id="ros-palette-toggle" type="button" class="ros-button" aria-haspopup="dialog" aria-controls="ros-palette" @click="openResearchPalette">搜尋頁面 <kbd>Ctrl / ⌘ K</kbd></button>
@@ -10951,7 +10950,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1"></script>
 <script src="assets/js/quant-main-display.js?v=ui-ia-v110"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
