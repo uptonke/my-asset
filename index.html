@@ -1065,7 +1065,7 @@
 
                 <p class="text-sm leading-relaxed transition-colors"
                    :class="(aiInsights?.details || []).length > 0 ? 'text-indigo-100/90 group-hover:text-white' : 'text-gray-400'">
-                    <i v-if="(aiInsights?.details || []).length === 0" class="fas fa-spinner fa-spin mr-1"></i>
+                    <i v-if="aiInsights?.awaitingCloudAi" class="far fa-clock mr-1" aria-hidden="true"></i>
                     {{ aiInsights.summary }}
                 </p>
             </div>
@@ -9485,7 +9485,7 @@
                     </div>
                     <div v-if="isLoggedIn" v-show="agentSection!=='autonomous'" class="agent-unified rounded-xl border border-white/10 p-3 mt-3 min-w-0">
                         <div class="flex flex-wrap items-center justify-between gap-2"><div><strong class="text-white">一鍵整合研究 · 1.8 Preview</strong><p class="text-xs text-gray-400 mt-1">一次生成 CRO、提出受限研究草稿、讀取執行候選及觀察結果。保存決策與情境仍需人工確認。</p></div>
-                        <button id="agent-run-research" type="button" class="terminal-secondary-button" @click="runAgentResearch" :disabled="agentResearchBusy||agentReading||isCroThinking||croReviewHistoryBusy||croDecisionBusy||croAuditBusy||croCfBusy">{{ agentResearchBusy?'研究執行中…':'開始整合研究' }}</button></div>
+                        <button id="agent-run-research" type="button" class="terminal-secondary-button" @click="runAgentResearch" :disabled="agentResearchBusy||agentReading||isCroThinking||croReviewHistoryBusy||croDecisionBusy||croAuditBusy||croCfBusy">{{ agentResearchBusy ? '研究執行中…' + croElapsedLabel : '開始整合研究' }}</button></div>
                         <label class="block text-xs text-gray-300 mt-2">整合模式<select v-model="croMode" :disabled="agentResearchBusy||isCroThinking" class="input-dark w-full"><option value="RULE">規則模式（免費）</option><option value="AI">Gemini（一次分析；可能付費）</option></select></label>
                         <label v-if="croMode==='AI'" class="block text-xs text-gray-300 mt-2">模型（設定名稱，未保證可用）<select v-model="croModel" :disabled="agentResearchBusy||isCroThinking" class="input-dark w-full"><option>gemini-2.5-flash</option><option>gemini-3.8-flash</option><option>gemini-4-hydrogen</option><option>gemini-4-neon</option></select></label>
                         <div v-if="croMode==='AI'" class="rounded-lg border border-white/10 p-3 mt-3">
@@ -9579,7 +9579,7 @@
                         class="bg-blue-600 hover:bg-blue-500 disabled:opacity-70 disabled:cursor-not-allowed text-white font-bold py-2.5 px-4 rounded-xl shadow-[0_0_12px_rgba(37,99,235,0.35)] transition-all flex items-center gap-2">
                     <i v-if="isCroThinking" class="fas fa-spinner fa-spin"></i>
                     <i v-else class="fas fa-bolt text-yellow-300"></i>
-                    {{ isCroThinking ? (croSaving ? '核對儲存中...' : '運算中...') : '生成量化解讀' }}
+                    {{ isCroThinking ? (croSaving ? '核對儲存中...' : '運算中...') + (agentResearchBusy ? '' : croElapsedLabel) : '生成量化解讀' }}
                 </button>
                 <button v-if="isCroThinking && !croSaving" type="button" @click="cancelQuantInsight" class="terminal-secondary-button mt-2">取消分析</button>
                 <p v-if="croStatus" role="status" class="text-xs text-gray-400 mt-2 max-w-xs">{{ croStatus }}</p>
@@ -10938,8 +10938,14 @@
                                     </ul>
                                 </div>
                             </div>
+                            <div v-else-if="mcStatus === 'running'" class="text-xs text-gray-400 flex justify-center items-center h-32" role="status">
+                                計算 5000 種組合中...
+                            </div>
+                            <div v-else-if="mcStatus === 'error'" class="text-xs text-red-300 flex flex-col justify-center items-center gap-2 h-32 text-center px-3" role="alert">
+                                <span>{{ mcError || '運算未完成，請檢查參數後重試。' }}</span>
+                            </div>
                             <div v-else class="text-xs text-gray-500 flex justify-center items-center h-32">
-                                <i class="fas fa-spinner fa-spin mr-2"></i> 計算 5000 種組合中...
+                                尚未執行模擬。
                             </div>
                         </div>
                     </div>
@@ -10950,7 +10956,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1"></script>
 <script src="assets/js/quant-main-display.js?v=ui-ia-v110"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
