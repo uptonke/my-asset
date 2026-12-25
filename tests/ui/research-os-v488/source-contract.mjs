@@ -16,7 +16,7 @@ export function verifyV488Source(root) {
   assert.equal(sheets.length, 24, 'UI 4.8.8 must not add extra stylesheet layers');
   assert.ok(sheets.at(-3).includes('100-ui-visual-system.css'));
   assert.ok(sheets.at(-2).includes('101-ui-workspace-refinement.css'));
-  assert.ok(sheets.at(-1).includes('102-research-os-shell.css?v=ui-v489'));
+  assert.ok(sheets.at(-1).includes('102-research-os-shell.css?v=ui-v489-r2'));
 
   // Shell controller remains strictly read-only.
   const block = src.match(/\/\/ BEGIN UI 4\.8\.2 shell\n([\s\S]*?)\/\/ END UI 4\.8\.2 shell/);
@@ -50,7 +50,8 @@ export function verifyV488Source(root) {
   const marker = '/* === UI 4.8.8:';
   const idx = css.indexOf(marker);
   assert.ok(idx >= 0, '102-research-os-shell.css must include UI 4.8.8 block');
-  const section = css.slice(idx);
+  const nextMarker = css.indexOf('/* === UI 4.8.9 feedback fixes:', idx + marker.length);
+  const section = nextMarker >= 0 ? css.slice(idx, nextMarker) : css.slice(idx);
   assert.ok(section.includes('max-height:44vh'), 'single-column inspector must bound vertical height');
   assert.ok(section.includes('.port-axis-text {font-size:11px!important}'), 'F05 port axis 11px opt-in rule required');
   assert.ok(section.includes('.ui-axis span {font-size:11px!important}'), 'F05 ui-axis 11px opt-in rule required');

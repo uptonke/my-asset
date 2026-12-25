@@ -275,3 +275,12 @@
     transition-duration:0.01ms!important;animation-duration:0.01ms!important;scroll-behavior:auto!important;
   }
 }
+
+/* === UI 4.8.9 feedback fixes: restrained main landmark focus & wider HOLD Beta/SD inputs (opt-in .ros-active only) === */
+#app.terminal-bbg>.terminal-main.ros-active:focus-visible {
+  outline:none!important;box-shadow:inset 0 2px 0 0 var(--ros-accent);
+}
+#app.terminal-bbg .ros-active #holdingsBodyScroll td input.w-12 {
+  width:100%;max-width:88px;min-width:76px;
+}
+
