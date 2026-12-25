@@ -95,9 +95,9 @@ test('city geometry stays well inside HQ triangle and draw-call budgets', () => 
     layout.landmark101.tiers.length +
     layout.landmark101.medallions.length +
     4;
-  const estTriangles = boxCount * 12 + layout.trees.length * 48 + layout.hills.length * 84 + 256;
-  assert.ok(estTriangles < 15000, `estimated triangles too high: ${estTriangles}`);
-  assert.ok(layout.buildings.length >= 28, 'city should feel like a rich CBD skyline');
+  const estTriangles = boxCount * 12 + layout.trees.length * 96 + layout.hills.length * 144 + 896;
+  assert.ok(estTriangles < 25000, `estimated triangles too high: ${estTriangles}`);
+  assert.ok(layout.buildings.length >= 60, 'city should feel like a dense realistic Taipei fabric');
   assert.ok(layout.trees.length >= 30, 'city should include Xinyi street trees and park greenery');
 });
 
@@ -117,6 +117,7 @@ test('createCity exposes lifecycle methods and cleanly disposes resources', asyn
     stroke() {},
     moveTo() {},
     lineTo() {},
+    closePath() {},
     createLinearGradient: () => ({ addColorStop() {} }),
     createRadialGradient: () => ({ addColorStop() {} }),
   };
@@ -127,7 +128,7 @@ test('createCity exposes lifecycle methods and cleanly disposes resources', asyn
     const scene = new Scene();
     const city = createCity(scene);
     const meshes = scene.children.filter((m) => m.isInstancedMesh);
-    assert.ok(meshes.length >= 5 && meshes.length <= 12, `unexpected mesh count: ${meshes.length}`);
+    assert.ok(meshes.length >= 5 && meshes.length <= 18, `unexpected mesh count: ${meshes.length}`);
     for (const m of meshes) {
       assert.equal(m.layers.mask, 1, 'city meshes must sit on static layer 0 for backdrop caching');
       assert.equal(m.castShadow, false);

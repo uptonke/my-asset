@@ -183,7 +183,7 @@ export function createView(canvas, context, controls) {
     }
     if (action === 'rotate') target += n;
     if (action === 'zoom') {
-      const next = clamp(zoom * n, 0.6, 3.8);
+      const next = clamp(zoom * n, 0.42, 3.8);
       pan((x - width / 2) * (zoom / next - 1), (y - height / 2) * (zoom / next - 1));
       zoom = next;
     }
