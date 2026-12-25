@@ -582,7 +582,8 @@ def _build_weekly_asset_diagnostics(
         validate_diagnostics_payload(d_payload)
         out[str(aid)] = d_payload
     all_ok = bool(out) and all(v["status"] == "RESEARCH_ONLY" for v in out.values())
-    status = "RESEARCH_ONLY" if all_ok else ("PARTIAL_RESEARCH" if any(v["status"] == "RESEARCH_ONLY" for v in out.values()) else "BLOCKED")
+    any_ok = any(v["status"] in ("RESEARCH_ONLY", "PARTIAL_RESEARCH") for v in out.values())
+    status = "RESEARCH_ONLY" if all_ok else ("PARTIAL_RESEARCH" if any_ok else "BLOCKED")
     return out, status, None
 
 
