@@ -3,14 +3,22 @@ import { test } from 'node:test';
 import { preferences, frameMeter, nextScale } from '../assets/hq/display.mjs';
 
 test('display settings are bounded and never include search or task text', () => {
-  const settings = { mode: '3d', quality: 'Medium', resolution: '.7', speed: 4, labels: false, reduced: true };
+  const settings = {
+    mode: '3d',
+    quality: 'Medium',
+    resolution: '.7',
+    speed: 4,
+    labels: false,
+    reduced: true,
+    city: false,
+  };
   assert.deepEqual(preferences({ ...settings, query: 'example', bogus: 123 }), settings);
   for (const data of [
     null,
     false,
     123,
     [],
-    { mode: 'other', quality: 'constructor', resolution: 1, speed: 3, labels: 1, reduced: 'yes' },
+    { mode: 'other', quality: 'constructor', resolution: 1, speed: 3, labels: 1, reduced: 'yes', city: 'on' },
   ])
     assert.deepEqual(preferences(data), {});
 });

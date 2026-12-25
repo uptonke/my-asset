@@ -96,6 +96,8 @@ function applyPreferences() {
   el('resolution').value = prefs.resolution ?? '1';
   el('reduced').checked = prefs.reduced ?? motion.matches;
   el('showLabels').checked = prefs.labels ?? true;
+  el('showCity').checked = prefs.city ?? true;
+  stage.classList.toggle('has-city', el('showCity').checked);
   el('tags').setAttribute('aria-pressed', el('showLabels').checked);
 }
 applyPreferences();
@@ -209,8 +211,9 @@ function release() {
 }
 function mode(three) {
   for (const id of ['office3d', 'camera', 'tips', 'tags']) el(id).hidden = !three;
-  for (const id of ['quality', 'resolution', 'showLabels']) el(id).disabled = !three;
+  for (const id of ['quality', 'resolution', 'showLabels', 'showCity']) el(id).disabled = !three;
   el('labels').hidden = !three || !el('showLabels').checked;
+  stage.classList.toggle('has-city', three && el('showCity').checked);
   el('directory').hidden = three;
   el('viewMode').hidden = lost;
   el('viewMode').textContent = three ? '切換至 2D' : '切換至 3D';
@@ -250,6 +253,7 @@ async function start() {
     if (token !== epoch || !active()) return;
     mode(true);
     view = createView(canvas, gl, { labels: ui.labels, zoom: el('zoom'), tips: el('tips') });
+    view.setCity(el('showCity').checked);
     el('zoom').textContent = '100%';
     configure();
   } catch {
@@ -377,6 +381,13 @@ el('tags').onclick = () => {
   tags();
 };
 el('showLabels').onchange = tags;
+el('showCity').onchange = () => {
+  const show = el('showCity').checked;
+  remember({ city: show });
+  stage.classList.toggle('has-city', !!view && show);
+  view?.setCity(show);
+  wake();
+};
 el('full').hidden = !document.fullscreenEnabled;
 el('full').onclick = async () => {
   try {

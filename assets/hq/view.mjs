@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.min.js';
 import { backdrop } from './backdrop.mjs';
+import { createCity } from './city.mjs';
 import { kit } from './kit.mjs';
 import { interior } from './interior.mjs';
 import { characters } from './people.mjs';
@@ -14,7 +15,7 @@ const vector = new T.Vector3();
 export function createView(canvas, context, controls) {
   const renderer = new T.WebGLRenderer({ canvas, context, antialias: false, alpha: true });
   const scene = new T.Scene();
-  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 128);
+  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 280);
   const light = new T.DirectionalLight(0xffecd6, 2.4);
   light.position.set(-7, 14, -3);
   Object.assign(light.shadow.camera, { left: -18, right: 18, top: 17, bottom: -17, far: 60 });
@@ -59,11 +60,13 @@ export function createView(canvas, context, controls) {
     if (obj.isLight) obj.layers.enable(1);
   });
   const background = backdrop(renderer, scene, camera);
+  const city = createCity(scene);
   let disposed = false;
   function dispose() {
     if (disposed) return;
     disposed = true;
     background.dispose();
+    city.dispose();
     model.dispose();
     for (const m of [picked, outline]) {
       m.geometry.dispose();
@@ -105,6 +108,7 @@ export function createView(canvas, context, controls) {
     if (floor === next) return;
     floor = next;
     model.showFloor(floor.id);
+    city.setFloor(floor.id);
     background.invalidate();
     renderer.shadowMap.needsUpdate = true;
     angle = defaultAngle = homeAngle(floor);
@@ -231,6 +235,7 @@ export function createView(canvas, context, controls) {
       scene.userData.lit = frame.scene.lit;
       light.intensity = frame.scene.night ? 0.72 : 2.4;
       fill.color.setHex(frame.scene.night ? 0x759fea : 0xdbeaff);
+      city.setNight(frame.scene.night);
       background.invalidate();
     }
     roomLight.intensity = floor.id === 1 && frame.scene.lit ? 12 : 0;
@@ -267,5 +272,10 @@ export function createView(canvas, context, controls) {
       moving: angle !== target,
     };
   }
-  return { draw, move, pick, configure, resize, dispose };
+  function setCity(visible) {
+    city.setVisible(visible);
+    background.invalidate();
+    dirty = true;
+  }
+  return { draw, move, pick, configure, resize, setCity, dispose };
 }
