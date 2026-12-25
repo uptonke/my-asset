@@ -1,0 +1,36 @@
+name: PRICE 1.2.0 SQL Acceptance
+on:
+  pull_request:
+    paths:
+      - 'sql/price_background_read_v120.sql'
+      - 'sql/price_owner_read_v105.sql'
+      - 'sql/price_snapshot_v100.sql'
+      - 'tests/price_background_read_v120.sql'
+      - '.github/workflows/price-v120-sql-acceptance.yml'
+permissions:
+  contents: read
+jobs:
+  disposable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: synthetic_ci_only
+          POSTGRES_DB: price_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d price_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Run exact repository migrations and synthetic RLS assertions
+        env:
+          PGPASSWORD: synthetic_ci_only
+        run: psql -h 127.0.0.1 -U postgres -d price_test -v ON_ERROR_STOP=1 -f tests/price_background_read_v120.sql
