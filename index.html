@@ -2255,7 +2255,18 @@
 <p v-else>Johansen／VECM 缺少有效的價格水準或無法估計。</p>
 <p v-if="labData.irf?.status==='OK'">IRF · Cholesky 固定全球在前、台灣在後 · 一個標準差衝擊 · 有效抽樣 {{ labData.irf.valid }} / 1,000。順序會影響結果，無法證明因果。</p>
 </div>
-<div v-if="labView.rows.length" class="lab-chart" :key="labView.title+labSquared+labAsset">
+<p v-if="labTab===0 && labData.gmm?.status==='OK' && labView.m?.status==='OK'">兩階段法先估計各資產的市場曝險，再逐週做等權迴歸。GMM 同時估計曝險與溢酬，依矩條件的長期共變異數加權，因此兩者的週溢酬可能不同。{{ labIntercept ? '目前只有兩階段法含橫斷面截距，切換至「不含截距」可對齊設定。' : '兩者皆不含橫斷面截距。' }}</p>
+<div v-if="labTab===0 && labData.gmm?.status==='OK' && labView.m?.status==='OK' && labView.m.pricing_error" class="lab-chart">
+<h5>週溢酬與定價誤差</h5>
+<div class="research-table-scroll"><table class="risk-data-table" aria-label="兩階段與 GMM 週溢酬及定價誤差">
+<thead><tr><th scope="col">項目</th><th scope="col">兩階段</th><th scope="col">GMM</th></tr></thead>
+<tbody>
+<tr><th scope="row">市場週溢酬</th><td>{{ labPct(labView.m.premium[labIntercept]) }}</td><td>{{ labPct(labData.gmm.premium[0]) }}</td></tr>
+<tr v-for="(row,i) in labView.rows" :key="row.label"><th scope="row">{{ row.label }}誤差</th><td>{{ labPct(labView.m.pricing_error[i]) }}</td><td>{{ row.display }}</td></tr>
+</tbody></table></div>
+<p>定價誤差＝平均超額報酬減去模型估計報酬。正值表示模型低估，負值表示高估。單項誤差的大小無法判定該資產對溢酬差異的貢獻。</p>
+</div>
+<div v-else-if="labView.rows.length" class="lab-chart" :key="labView.title+labSquared+labAsset">
 <h5>{{ labView.title }} · {{ labView.unit }}</h5>
 <div v-for="row in labView.rows" :key="row.label" class="lab-row">
 <span>{{ row.label }}</span><span class="lab-track" aria-hidden="true"><i :style="row.style"></i></span><b>{{ row.display }}</b>
