@@ -183,7 +183,15 @@ function tick(now) {
     if (el('time').textContent !== current.time) el('time').textContent = current.time;
     ui.refresh(frame);
   } else world.advance(seconds, frame);
-  stage.classList.toggle('night', frame.scene.night);
+  const isNight = !!frame.scene.night;
+  if (stage.classList.contains('night') !== isNight) {
+    stage.classList.toggle('night', isNight);
+    const slot = el('clock').querySelector('[data-icon]');
+    if (slot) {
+      slot.dataset.icon = isNight ? 'moon' : 'sun';
+      slot.replaceChildren(icon(isNight ? 'moon' : 'sun'));
+    }
+  }
   const first = !stats;
   if (view) {
     try {
@@ -265,6 +273,7 @@ async function start() {
       labels: ui.labels,
       zoom: el('zoom'),
       tips: el('tips'),
+      stage,
       cityBg: el('cityBg'),
       rotateButtons: [el('left'), el('right')],
     });

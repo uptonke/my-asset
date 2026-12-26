@@ -83,6 +83,39 @@ export function createCity(scene) {
   deckMesh.computeBoundingSphere();
 
   const allMeshes = [deckMesh];
+  // Subtle architectural terrace bollard lights glowing warm amber at night (0 extra live draw calls).
+  const lightPositions = [
+    [-11.8, -0.02, -12.0],
+    [0, -0.02, -12.0],
+    [11.8, -0.02, -12.0],
+    [-11.8, -0.02, 12.0],
+    [0, -0.02, 12.0],
+    [11.8, -0.02, 12.0],
+    [-11.8, -0.02, -8.4],
+    [11.8, -0.02, -8.4],
+    [-11.8, -0.02, 8.4],
+    [11.8, -0.02, 8.4],
+  ];
+  const lampGeo = trackGeo(new T.BoxGeometry(0.46, 0.24, 0.46));
+  const lampMat = trackMat(new T.MeshBasicMaterial({ color: 0xffffff }));
+  const lampMesh = new T.InstancedMesh(lampGeo, lampMat, lightPositions.length);
+  lampMesh.layers.set(0);
+  lampMesh.castShadow = false;
+  lampMesh.receiveShadow = false;
+  lightPositions.forEach(([lx, ly, lz], i) => {
+    dummy.position.set(lx, ly, lz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    lampMesh.setMatrixAt(i, dummy.matrix);
+    lampMesh.setColorAt(i, color.setHex(0x8a959e));
+  });
+  lampMesh.instanceMatrix.needsUpdate = true;
+  lampMesh.instanceColor.needsUpdate = true;
+  lampMesh.computeBoundingBox();
+  lampMesh.computeBoundingSphere();
+  allMeshes.push(lampMesh);
+
   for (const m of allMeshes) {
     disposables.meshes.push(m);
     scene.add(m);
@@ -94,12 +127,15 @@ export function createCity(scene) {
   function applyColors() {
     parts.forEach((p, i) => deckMesh.setColorAt(i, color.setHex(currentNight ? p.night : p.day)));
     deckMesh.instanceColor.needsUpdate = true;
+    const lampHex = currentNight ? 0xffd578 : 0x8a959e;
+    lightPositions.forEach((_, i) => lampMesh.setColorAt(i, color.setHex(lampHex)));
+    lampMesh.instanceColor.needsUpdate = true;
   }
 
   return {
     setFloor() {
       // Terrace deck stays fixed to the skyscraper's exact 26.4×26.4m crown on both 1F and 2F.
-      deckMesh.visible = isVisible;
+      for (const m of allMeshes) m.visible = isVisible;
     },
     setNight(night) {
       if (currentNight === !!night) return;
