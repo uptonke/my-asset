@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 from aos.owner_grants import AGENTS, OwnerSession, serve
 from aos.orchestrator import coordinate_holdings
+from aos.risk_alerts import load_rules, risk_reminders
 
 HOST = "yrccanqxzrcoknzabifz.supabase.co"
 SOURCE = "/rest/v1/portfolio_db?id=eq.1&select=id,history_data,ledger_data"
@@ -63,7 +64,7 @@ def _weight(value):
     return "<0.01%" if 0 < value < .0001 else f"{value:.2%}"
 
 
-def holdings_report(snapshot):
+def holdings_report(snapshot, rules=None):
     result = coordinate_holdings(snapshot["value"])
     cio, cro = result["CIO"], result["CRO"]
     weights = cio["weights"]
@@ -77,6 +78,8 @@ def holdings_report(snapshot):
         "個人持倉研究報告",
         f"估值日 {snapshot['date']} · 行情截止 {snapshot['cutoff_date']} · 擷取 {captured:%Y-%m-%d %H:%M}（臺北）",
         f"資料來源 Portfolio Terminal（{snapshot['source']}）",
+        "",
+        *risk_reminders(result, rules),
         "",
         f"CIO｜{len(rows)} 檔持倉合計 TWD {_money(cio['total_twd'])}，不含現金。",
     ]
@@ -163,13 +166,21 @@ class TerminalSession(OwnerSession):
         requests = [(targets[role], dict(portfolio=self.portfolio, agent=role, purpose="research",
                                         field="positions")) for role in AGENTS]
 
-        def run():
-            report = holdings_report(self._fetch("positions"))
+        def display(text):
             try:
                 with open("/dev/tty", "w", encoding="utf-8") as terminal:
-                    terminal.write(report)
+                    terminal.write(text)
             except OSError:
                 raise ValueError("PRIVATE_TERMINAL_REQUIRED") from None
+
+        def run():
+            path = self.db.parent / f"{self.portfolio}.alerts.json"
+            try:
+                rules = load_rules(path)
+            except (OSError, ValueError):
+                display("風險提醒設定無效，請檢查設定檔內容與權限。本次未讀取持倉。\n")
+                raise ValueError("INVALID_ALERT_RULES") from None
+            display(holdings_report(self._fetch("positions"), rules))
 
         self.authorized_group(requests, "read", run)
 

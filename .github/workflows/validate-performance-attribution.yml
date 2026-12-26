@@ -25,6 +25,8 @@ on:
       - 'sql/nav_capture_diagnostics_v246.sql'
       - 'tests/test_automated_nav_v24.py'
       - 'aos/terminal_read.py'
+      - 'aos/risk_alerts.py'
+      - 'tests/test_aos_risk_alerts.py'
       - 'aos/owner_grants.py'
       - 'tests/test_aos_terminal_read.py'
       - 'sql/automated_nav_capture.sql'
@@ -163,6 +165,8 @@ on:
       - 'sql/nav_capture_diagnostics_v246.sql'
       - 'tests/test_automated_nav_v24.py'
       - 'aos/terminal_read.py'
+      - 'aos/risk_alerts.py'
+      - 'tests/test_aos_risk_alerts.py'
       - 'aos/owner_grants.py'
       - 'tests/test_aos_terminal_read.py'
       - 'sql/automated_nav_capture.sql'
@@ -249,6 +253,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_market_recovery_v231.py
       - run: python -m unittest discover -s tests -p test_automated_nav_v24.py
       - run: python -m unittest discover -s tests -p test_aos_terminal_read.py
+      - run: python -m unittest discover -s tests -p test_aos_risk_alerts.py
       - run: python -m unittest discover -s tests -p test_attribution_v27.py
       - run: python -m unittest discover -s tests -p test_benchmark_active_risk_v43.py
       - run: python -m unittest discover -s tests -p test_policy_alignment_v44.py

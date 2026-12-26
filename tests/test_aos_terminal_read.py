@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import mock_open, patch
 from uuid import uuid4
 
 from aos.owner_grants import OwnerSession, now
@@ -155,8 +155,6 @@ class TerminalReadTests(TestCase):
         return {g["agent"]: g["id"] for g in grants}
 
     def test_team_uses_one_snapshot_and_private_terminal_only(self):
-        from unittest.mock import mock_open
-
         targets = self.team()
         with patch("aos.terminal_read.datetime", wraps=datetime) as clock, \
                 patch("aos.terminal_read.open", mock_open()) as tty:
@@ -176,6 +174,51 @@ class TerminalReadTests(TestCase):
         self.assertNotIn("前三大", output)
         self.assertNotIn("1050", output)
         self.assertNotIn("market_value_twd", json.dumps(reply))
+
+    def test_risk_rules_reload_in_owner_directory_and_remain_private(self):
+        targets = self.team()
+        path = self.root / (self.service.portfolio + ".alerts.json")
+        path.touch(mode=0o600)
+        with patch("aos.terminal_read.datetime", wraps=datetime) as clock, \
+                patch("aos.terminal_read.open", mock_open()) as tty:
+            clock.now.return_value = self.clock
+            path.write_text('{"max_single_pct":60,"bands_pct":{"PRIVATE":[20,30]}}')
+            reply = self.command("analyze", targets=targets)
+            self.assertTrue(reply["ok"])
+            self.assertEqual(set(reply), {"id", "ok", "checked", "nonce", "grants", "analyzed", "terminal"})
+            self.assertNotIn("PRIVATE", json.dumps(reply))
+            output = tty().write.call_args.args[0]
+            self.assertIn("X 持倉占比 100%，高於上限 60%", output)
+            self.assertIn("PRIVATE 未出現在本次持倉", output)
+            self.assertLess(output.index("風險提醒"), output.index("CIO｜"))
+            path.write_text('{"max_single_pct":100}')
+            self.assertIn("本次未觸及", self._analysis_text(targets, tty))
+            path.unlink()
+            self.assertIn("未啟用", self._analysis_text(targets, tty))
+        self.assertEqual(len(self.paths), 6)
+
+    def _analysis_text(self, targets, tty):
+        self.assertTrue(self.command("analyze", targets=targets)["ok"])
+        return tty().write.call_args.args[0]
+
+    def test_invalid_rules_block_before_network_and_cannot_be_sent_by_hq(self):
+        targets = self.team()
+        self.assertFalse(self.command("analyze", targets=targets, rules={"max_single_pct":100})["ok"])
+        path = self.root / (self.service.portfolio + ".alerts.json")
+        path.touch(mode=0o600)
+        path.write_text('{"PRIVATE":-1}')
+        with patch("aos.terminal_read.open", mock_open()) as tty:
+            self.assertFalse(self.command("analyze", targets=targets)["ok"])
+            output = tty().write.call_args.args[0]
+            self.assertIn("提醒設定無效", output)
+            self.assertNotIn("PRIVATE", output)
+            path.write_text('{"max_single_pct":60}')
+            path.chmod(0o644)
+            self.assertFalse(self.command("analyze", targets=targets)["ok"])
+            path.unlink()
+            path.symlink_to(self.root / "missing")
+            self.assertFalse(self.command("analyze", targets=targets)["ok"])
+        self.http.request.assert_not_called()
 
     def test_each_team_grant_mandatory_before_any_fetch(self):
         targets = self.team()
