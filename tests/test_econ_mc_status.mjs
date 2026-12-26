@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 const source=readFileSync('assets/js/src/app.bundle.source.js','utf8');
 const start=source.indexOf('const mcResearchState = computed(');
 assert.ok(start>=0);
-const state=new Function('performanceAttribution','computed',source.slice(start,source.indexOf('const mcOptReportReadStatus',start))+'return mcResearchState;');
+const state=new Function('performanceAttribution','computed',source.slice(start,source.indexOf('const econSelectedAsset =',start))+'return mcResearchState;');
 const read=value=>state({value},get=>get());
 const mc={research_only:true,execution_permission:false,status:'RESEARCH_ONLY'};
 assert.equal(read(null).status,'尚無私人報告');

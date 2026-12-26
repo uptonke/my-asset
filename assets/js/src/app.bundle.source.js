@@ -1673,25 +1673,6 @@ ${JSON.stringify(croCompact(candidates))}
         const overviewLedgerAvailable = ref(false);
         const overviewValuationState = computed(() => !isAppReady.value ? 'loading' : !isLoggedIn.value || !cloudHydrated.value ? 'unavailable' : !overviewLedgerAvailable.value ? 'missing' : 'ready');
         const performanceAttribution = ref(null);
-        const mcResearchState = computed(() => {
-            const report = performanceAttribution.value;
-            if (!report) return { status: '尚無私人報告', note: '載入有效的私人報告後，才能確認蒙地卡羅研究狀態。' };
-            const mc = report.monte_carlo_research;
-            if (mc) {
-                if (mc.research_only !== true || mc.execution_permission !== false || !mc.status)
-                    return { status: '無法顯示', note: '研究資料未通過唯讀權限檢查。' };
-                if (mc.status === 'BLOCKED' && mc.reason === 'PRIVATE_RESEARCH_BUILD_FAILED')
-                    return { status: '報告產生失敗', note: '本期蒙地卡羅研究未能完成，請查看 Update Monte Carlo Research 的執行紀錄。' };
-                return { status: mc.status, note: '' };
-            }
-            const ops = report.ops_metadata;
-            const state = ops?.modules?.monte_carlo_research?.state;
-            if (state === 'STALE_NOT_ACTIVE' || state === 'STALE_RETENTION_SIZE_LIMIT')
-                return { status: '舊結果已失效', note: '舊結果不適用於目前的私人報告。本期尚未產生新的蒙地卡羅結果。' };
-            if (ops?.mode === 'BASE' || ops?.mode === 'ECON')
-                return { status: '本期未啟用', note: '這次更新未執行蒙地卡羅研究。可透過 Update Monte Carlo Research 另行產生結果。' };
-            return { status: '本期未包含', note: '這份私人報告沒有蒙地卡羅研究結果。' };
-        });
         const mcOptReportReadStatus=ref('尚未重新讀取私人報告');
         let mcOptReportReadEpoch=0,mcOptReportFlight=null;
         function invalidateMcOptReportRead(){
@@ -1872,6 +1853,25 @@ ${JSON.stringify(croCompact(candidates))}
             }finally{if(epoch===mcOptBrowserEpoch)mcOptBrowserBusy.value=false;}
         }
 
+        const mcResearchState = computed(() => {
+            const report = performanceAttribution.value;
+            if (!report) return { status: '尚無私人報告', note: '載入有效的私人報告後，才能確認蒙地卡羅研究狀態。' };
+            const mc = report.monte_carlo_research;
+            if (mc) {
+                if (mc.research_only !== true || mc.execution_permission !== false || !mc.status)
+                    return { status: '無法顯示', note: '研究資料未通過唯讀權限檢查。' };
+                if (mc.status === 'BLOCKED' && mc.reason === 'PRIVATE_RESEARCH_BUILD_FAILED')
+                    return { status: '報告產生失敗', note: '本期蒙地卡羅研究未能完成，請查看 Update Monte Carlo Research 的執行紀錄。' };
+                return { status: mc.status, note: '' };
+            }
+            const ops = report.ops_metadata;
+            const state = ops?.modules?.monte_carlo_research?.state;
+            if (state === 'STALE_NOT_ACTIVE' || state === 'STALE_RETENTION_SIZE_LIMIT')
+                return { status: '舊結果已失效', note: '舊結果不適用於目前的私人報告。本期尚未產生新的蒙地卡羅結果。' };
+            if (ops?.mode === 'BASE' || ops?.mode === 'ECON')
+                return { status: '本期未啟用', note: '這次更新未執行蒙地卡羅研究。可透過 Update Monte Carlo Research 另行產生結果。' };
+            return { status: '本期未包含', note: '這份私人報告沒有蒙地卡羅研究結果。' };
+        });
         const econSelectedAsset = ref('portfolio:recorded');
         const econDiagnosticLag = ref(12);
         function econForecastChart(row, candidate) {
