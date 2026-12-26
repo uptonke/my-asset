@@ -1139,7 +1139,14 @@
           "id": 414
         }
       ],
-      "next": "PR 414 merged; CI passed. Draft BAYES 0.2 protocol (BAYES_V020_PROTOCOL_DRAFT.md) awaits owner threshold sign-off before freeze/code; research-only."
+      "next": "PR 414 merged; CI passed. Draft BAYES 0.2 protocol merged in PR 415; frozen offline synthetic protocol & implementation in candidate PR."
+    },
+    {
+      "id": "BAYES-020",
+      "status": "IMPLEMENTED",
+      "scope": "Frozen offline synthetic BAYES 0.2 protocol and pure-stdlib binned Beta-Bernoulli calibration with PIT replay, overlap purge, bootstrap and stop rules.",
+      "evidence": [],
+      "next": "Verify PR Validation Gate CI. Synthetic-only; ECON registry untouched; real data, ranking, promotion and execution remain unauthorized."
     },
     {
       "id": "MC-INNOVATION-DIAGNOSTICS",
