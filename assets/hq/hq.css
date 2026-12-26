@@ -1776,3 +1776,84 @@ time {
   margin: 6px 0;
   color: var(--ink);
 }
+
+.offline-open {
+  width: 100%;
+  margin-top: 12px;
+  min-height: 42px;
+  background: var(--pale);
+  color: var(--blue);
+  font-size: 13px;
+}
+.offline-research {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.offline-research[aria-busy='true'] {
+  pointer-events: none;
+}
+.file-choice,
+.review-request {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+  margin-block: 10px;
+}
+.file-choice input {
+  width: 100%;
+  min-width: 0;
+}
+.file-choice input::file-selector-button {
+  background: var(--pale);
+  color: var(--blue);
+  border: 0;
+  border-radius: 8px;
+  padding: 10px;
+  cursor: pointer;
+}
+.command-row,
+.research-card {
+  border-top: 1px solid var(--edge);
+  padding-block: 12px;
+}
+.command-row {
+  color: #885002;
+  font-size: 13px;
+}
+.command-row a {
+  color: var(--blue);
+}
+.research-card summary {
+  cursor: pointer;
+  font-weight: 640;
+  line-height: 1.6;
+}
+.research-card small,
+.research-card time,
+.offline-research code {
+  display: block;
+  margin: 4px 0 4px 16px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.research-card[data-status='AWAITING_REVIEW'] small {
+  color: #885002;
+  font-weight: 650;
+}
+.offline-research code {
+  margin: 8px 0;
+  font-size: 11px;
+}
+.task-proof {
+  background: #f2f6fd;
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 13px;
+}
+.research-card ol {
+  padding-left: 20px;
+  color: #485d77;
+  line-height: 1.8;
+  font-size: 12px;
+}

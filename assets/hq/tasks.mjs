@@ -1,5 +1,6 @@
 import { monitorId } from './monitor.mjs';
 import { stateName } from './office.mjs';
+import { kinds, researchLink } from './research.mjs';
 import { reportReader } from './review.mjs';
 import { icon } from './icons.mjs';
 
@@ -37,7 +38,8 @@ const plans = [
   ['研究證據複核', '研究稽核', '逐項核對研究結論、證據來源與資料日期。'],
 ];
 
-function assignment(node, selection, drafts, open) {
+function assignment(node, selection, session, open) {
+  const { drafts } = session;
   const section = node('section', 'research-plan');
   const choices = node('select');
   choices.setAttribute('aria-label', '研究任務');
@@ -55,10 +57,11 @@ function assignment(node, selection, drafts, open) {
     owner.textContent = role;
     description.textContent = scope;
     note.hidden = !i;
-    submit.textContent = !i ? '前往授權與確認' : drafts.has(i) ? '已加入草稿' : '加入範例草稿';
-    submit.disabled = drafts.has(i);
+    submit.textContent = !i ? '前往授權與確認' : drafts.has(kinds[i - 1]) ? '已加入草稿' : '加入範例草稿';
+    submit.disabled = drafts.has(kinds[i - 1]);
     list.replaceChildren();
-    for (const id of drafts) {
+    for (const kind of drafts.keys()) {
+      const id = kinds.indexOf(kind) + 1;
       const [title, name] = plans[id];
       const row = node('div');
       const text = node('span', '', title);
@@ -66,7 +69,7 @@ function assignment(node, selection, drafts, open) {
       const remove = node('button', '', '移除');
       remove.setAttribute('aria-label', '移除' + title);
       remove.onclick = () => {
-        drafts.delete(id);
+        drafts.delete(kind);
         render();
         choices.focus();
       };
@@ -80,7 +83,7 @@ function assignment(node, selection, drafts, open) {
   };
   submit.onclick = () => {
     if (!choices.selectedIndex) return open({ kind: 'grants' });
-    drafts.add(choices.selectedIndex);
+    session.assign(kinds[choices.selectedIndex - 1]);
     render();
     choices.focus();
   };
@@ -89,7 +92,7 @@ function assignment(node, selection, drafts, open) {
   return section;
 }
 
-export function taskPanel(node, selection, drafts, open) {
+export function taskPanel(node, selection, session, open) {
   const panel = node('section', 'task-board');
   const switches = node('div', 'task-switch');
   const aos = node('button', '', 'AOS 任務');
@@ -108,7 +111,8 @@ export function taskPanel(node, selection, drafts, open) {
   const title = node('b');
   title.append('證交所公開市場監控', icon('next'));
   monitor.append(title, status, stage, time, run);
-  research.append(monitor, assignment(node, selection, drafts, open));
+  reader.article.append(researchLink(node, open));
+  research.append(monitor, researchLink(node, open), assignment(node, selection, session, open));
   const simulation = node('div', 'sim-tasks');
   simulation.dataset.source = 'sim';
   const filter = node('select');
