@@ -4,52 +4,6 @@
   "archive_index": "docs/development/HANDOFF_ARCHIVE_INDEX.json",
   "workstreams": [
     {
-      "id": "AOS-110A",
-      "status": "CI_PASS",
-      "scope": "Manually gated fixed public planner probe transport, exact request binding, one-shot local reservation and mock tests.",
-      "evidence": [
-        {
-          "target": "08d9b77b9393d464e3392b2892eff47e33a532c2",
-          "kind": "run",
-          "id": 49196877704
-        },
-        {
-          "target": "08d9b77b9393d464e3392b2892eff47e33a532c2",
-          "kind": "run",
-          "id": 49196877724
-        },
-        {
-          "target": "c82af6215e7162f6fbcbbfd69dd51dff56ba1f53",
-          "kind": "pr",
-          "id": 280
-        }
-      ],
-      "next": "PR 280 merged; public provider probe mock tests passed. Gemini first selected; external providers remain disabled."
-    },
-    {
-      "id": "AOS-110B",
-      "status": "CI_PASS",
-      "scope": "Gemini-first fixed public planner gateway, V010/V031 adapter and separate proposed one-shot SQL approval/usage ledger.",
-      "evidence": [
-        {
-          "target": "364e9387b54849191591987fad9e7cb5a7e3b9e9",
-          "kind": "run",
-          "id": 49198263403
-        },
-        {
-          "target": "364e9387b54849191591987fad9e7cb5a7e3b9e9",
-          "kind": "run",
-          "id": 49198263314
-        },
-        {
-          "target": "e9bd9f1943a72f832bd88ed8d414de735933cb7f",
-          "kind": "pr",
-          "id": 281
-        }
-      ],
-      "next": "PR 281 merged; gateway mock and V010/V031 parity passed. Real database, deployment, actual provider and billing remain pending."
-    },
-    {
       "id": "AOS-110B1",
       "status": "INTEGRATION_PASS",
       "scope": "Disposable PostgreSQL 16 CI, row-lock claim/finish races, roles, model/expiry/budget, readback, monotonic state and receipt hardening.",
@@ -114,237 +68,6 @@
         }
       ],
       "next": "Historical v1 owner prepare and HTTP denial observed. Diagnostic-only v2 deployed; exact source and metadata verified. New owner runtime, denial body and valid non-owner checks pending."
-    },
-    {
-      "id": "AOS-110B3",
-      "status": "CI_PASS",
-      "scope": "Combined pre-send admission, disabled diagnostics and offline cost review candidate; original PR 287 CI passed; no live authorization.",
-      "evidence": [
-        {
-          "target": "2abf142a220c8d845e734703d4c59ff883253775",
-          "kind": "run",
-          "id": 49219189632
-        },
-        {
-          "target": "1c9975068087a0afb8f95c57c21d71eb76030755",
-          "kind": "pr",
-          "id": 286
-        },
-        {
-          "target": "9ae6a3035b389fb6542f53c3dd82c80477ffb103",
-          "kind": "run",
-          "id": 49220152877
-        },
-        {
-          "target": "9ae6a3035b389fb6542f53c3dd82c80477ffb103",
-          "kind": "run",
-          "id": 49220152977
-        },
-        {
-          "target": "ac17d55258e7fc7e84c1ae2f0380bd9a5d706e78",
-          "kind": "pr",
-          "id": 287
-        },
-        {
-          "target": "27093c71efbcda3b44661c3fb539c3069d20f8c8",
-          "kind": "run",
-          "id": 49220940170
-        },
-        {
-          "target": "27093c71efbcda3b44661c3fb539c3069d20f8c8",
-          "kind": "run",
-          "id": 49220940166
-        },
-        {
-          "target": "42ec29066f5d956f3747b7684c9c8e094bacfecf",
-          "kind": "pr",
-          "id": 288
-        }
-      ],
-      "next": "Merged PR 288 CI passed; two independent changed-scope reviews identified live/billing blockers. See b.5 remediation; no live authority."
-    },
-    {
-      "id": "AOS-110B4",
-      "status": "CI_PASS",
-      "scope": "Offline receipt/readback and request-attributed billing evidence reconciliation; no actual billing settlement.",
-      "evidence": [
-        {
-          "target": "27093c71efbcda3b44661c3fb539c3069d20f8c8",
-          "kind": "run",
-          "id": 49220940170
-        },
-        {
-          "target": "27093c71efbcda3b44661c3fb539c3069d20f8c8",
-          "kind": "run",
-          "id": 49220940166
-        },
-        {
-          "target": "42ec29066f5d956f3747b7684c9c8e094bacfecf",
-          "kind": "pr",
-          "id": 288
-        }
-      ],
-      "next": "Merged PR 288 CI passed; two independent changed-scope reviews identified live/billing blockers. See b.5 remediation; no live authority."
-    },
-    {
-      "id": "AOS-110B5",
-      "status": "CI_PASS",
-      "scope": "Audit remediation candidate: signed permit, bound SQL claim, private executor, receipt sidecar, billing anomaly checks and diagnostic hardening.",
-      "evidence": [
-        {
-          "target": "bf8a568041a1fc30c50cc639d17c22abf23a830b",
-          "kind": "run",
-          "id": 49227084582
-        },
-        {
-          "target": "bf8a568041a1fc30c50cc639d17c22abf23a830b",
-          "kind": "run",
-          "id": 49227084538
-        },
-        {
-          "target": "23beacee1a06fda64659b933169312582fd8e399",
-          "kind": "pr",
-          "id": 289
-        }
-      ],
-      "next": "PR 289 merged, CI passed. Independent review FAIL for live/SQL/billing; disabled conditional. Eight follow-up findings addressed in b.5.1 candidate."
-    },
-    {
-      "id": "AOS-110B51",
-      "status": "CI_PASS",
-      "scope": "Eight scoped audit fixes: REST and packet compatibility, restricted migrator, DB binding, failure receipts, billing schema and diagnostics.",
-      "evidence": [
-        {
-          "target": "3fe5f09d30641f42365222a8920021c3e2950752",
-          "kind": "run",
-          "id": 49231842324
-        },
-        {
-          "target": "3fe5f09d30641f42365222a8920021c3e2950752",
-          "kind": "run",
-          "id": 49231842340
-        },
-        {
-          "target": "17680f9686b99d580cf84c7965aea52ed90c8344",
-          "kind": "pr",
-          "id": 290
-        }
-      ],
-      "next": "Exact-target independent report received; diagnostic conditional, SQL/runtime pending, provider/billing/private data NO_GO. R-01 through R-05 tracked in B7."
-    },
-    {
-      "id": "AOS-110B6",
-      "status": "CI_PASS",
-      "scope": "Read-only diagnostic closeout, managed SQL preflight, proposed browser-assisted acceptance and two exact-target external review packages.",
-      "evidence": [
-        {
-          "target": "3a7f9fed05f1daa00bd4107fa9e466866c255407",
-          "kind": "pr",
-          "id": 291
-        },
-        {
-          "target": "0e8a30e8b06a674794086fddae2fe8cad02c9156",
-          "kind": "run",
-          "id": 49234617484
-        },
-        {
-          "target": "2f8707e37e148250220ff03cb91aa10371ff0691",
-          "kind": "run",
-          "id": 49242949560
-        },
-        {
-          "target": "c18b941bf450d9b2c68562d05522b3f436d79f0e",
-          "kind": "pr",
-          "id": 292
-        }
-      ],
-      "next": "PR 292 merged, CI PASS. Review A conditional diagnostic; Review B PASS and V100 published. Owner runtime and hosted preflight still pending; no SQL/spend."
-    },
-    {
-      "id": "AOS-110B7",
-      "status": "CI_PASS",
-      "scope": "Versioned split adjustment billing, conservative SQL catalog preflight, bound diagnostic-only candidate, restore/revocation governance and read-job dependency pins.",
-      "evidence": [
-        {
-          "target": "c18b941bf450d9b2c68562d05522b3f436d79f0e",
-          "kind": "pr",
-          "id": 292
-        },
-        {
-          "target": "f61e7e232e5afdd72047ca0656c93950a6506ef1",
-          "kind": "run",
-          "id": 49247169694
-        },
-        {
-          "target": "f61e7e232e5afdd72047ca0656c93950a6506ef1",
-          "kind": "run",
-          "id": 49247169600
-        },
-        {
-          "target": "635197b99569036f8a4e4597b50f6fcabb40faac",
-          "kind": "pr",
-          "id": 293
-        }
-      ],
-      "next": "Independent exact-target review received: CONDITIONAL_GO offline/diagnostic. B7-M01 raw number rounding and B7-M02 grant-option/postcondition gap require B71; live gates remain blocked."
-    },
-    {
-      "id": "AOS-110B71",
-      "status": "CI_PASS",
-      "scope": "Billing number lexeme validation before digest and migration grant-option/effective privilege assertions, with isolated negative regression fixtures.",
-      "evidence": [
-        {
-          "target": "635197b99569036f8a4e4597b50f6fcabb40faac",
-          "kind": "pr",
-          "id": 293
-        },
-        {
-          "target": "3b590071c1ee891559766c5ab977199b7938ff37",
-          "kind": "run",
-          "id": 49252691513
-        },
-        {
-          "target": "3b590071c1ee891559766c5ab977199b7938ff37",
-          "kind": "run",
-          "id": 49252691495
-        },
-        {
-          "target": "cfa36d1608eca23997f82c7185e66ba5023d64ae",
-          "kind": "pr",
-          "id": 295
-        },
-        {
-          "target": "c37422df2c419ae37372f01896e52511f3ad4b93",
-          "kind": "run",
-          "id": 49254241332
-        },
-        {
-          "target": "e5bebc47f88a2ec627e48b24b7e5dfe83b4da713",
-          "kind": "pr",
-          "id": 296
-        },
-        {
-          "target": "5f672759a457d3fa9b3d8714604fc9004a5af60b",
-          "kind": "run",
-          "id": 49257634214
-        },
-        {
-          "target": "839e082f83a5f8013a0a82b096b3d2ac47508824",
-          "kind": "pr",
-          "id": 297
-        },
-        {
-          "target": "057e1419fec2b54ba62d18848b04f25883cb835c",
-          "kind": "run",
-          "id": 49266445107
-        },
-        {
-          "target": "66ff88ce45252c934adad0fb006da585e6ed0d82",
-          "kind": "pr",
-          "id": 298
-        }
-      ],
-      "next": "Live admission plan merged. Offline consumption seam, strict permit/rate-card validation and synthetic restore/concurrency tests proposed; no actual registry, pin, full-charge bound or paid admission."
     },
     {
       "id": "AOS-LIVE-ADMISSION",
@@ -509,126 +232,6 @@
       "next": "Scoped review checkpoint merged. Owner local P-256 self-test reported; public key pin candidate pending CI. Registry, dedicated provider evidence and exact pilot authorization still pending."
     },
     {
-      "id": "STAT-050-AUDIT",
-      "status": "CI_PASS",
-      "scope": "Scoped chart source audit, seven known signatures and six offline tests; no runtime remediation.",
-      "evidence": [
-        {
-          "target": "b2a78852db01a7e6a4204078321415c8c4ebd9d2",
-          "kind": "run",
-          "id": 49483052626
-        },
-        {
-          "target": "b2a78852db01a7e6a4204078321415c8c4ebd9d2",
-          "kind": "run",
-          "id": 49483052704
-        },
-        {
-          "target": "19eaf7d22d03222c3ee51b8eafb9fd528e0181d0",
-          "kind": "pr",
-          "id": 313
-        }
-      ],
-      "next": "PR 313 merged, applicable CI passed. Source audit findings addressed by V051 candidate; browser acceptance pending."
-    },
-    {
-      "id": "STAT-051",
-      "status": "CI_PASS",
-      "scope": "Chart display gaps, actual scatter coordinates, CML geometry, rolling coverage and undefined Sharpe; synthetic regression and canonical parity.",
-      "evidence": [
-        {
-          "target": "866212ca6be99ce9739886ef403feefdc1adbf4b",
-          "kind": "run",
-          "id": 49484358280
-        },
-        {
-          "target": "866212ca6be99ce9739886ef403feefdc1adbf4b",
-          "kind": "run",
-          "id": 49484358261
-        },
-        {
-          "target": "866212ca6be99ce9739886ef403feefdc1adbf4b",
-          "kind": "run",
-          "id": 49484358203
-        },
-        {
-          "target": "70107a9a4f69dbace75a9d10c97b88ed9bf78ca3",
-          "kind": "pr",
-          "id": 314
-        }
-      ],
-      "next": "PR 314 merged; all nine CI workflows passed, including builder, Node and general synthetic browser. Chart-specific/manual live evidence pending."
-    },
-    {
-      "id": "STAT-060",
-      "status": "CI_PASS",
-      "scope": "Offline captured PERF, ECON, MC and OPT producer report adapters; original metrics and frozen protocols unchanged.",
-      "evidence": [
-        {
-          "target": "c2f0f9025ca6734c37356b8a74081a695f359b29",
-          "kind": "run",
-          "id": 49485914815
-        },
-        {
-          "target": "c2f0f9025ca6734c37356b8a74081a695f359b29",
-          "kind": "run",
-          "id": 49485914252
-        },
-        {
-          "target": "8dbff65ba644ed4bc3febefefbf4ecd4e144e0a7",
-          "kind": "pr",
-          "id": 315
-        }
-      ],
-      "next": "PR 315 merged; both workflows and adapter test step passed. Canonical producer-generated fixtures and private readback still pending."
-    },
-    {
-      "id": "STAT-070",
-      "status": "CI_PASS",
-      "scope": "Offline AGENT and AOS evidence sidecar, canonical benchmark reuse, typed STAT claim and V060 context projection.",
-      "evidence": [
-        {
-          "target": "a777e77eb86deff633b64c3a2a0c8b34e1f570bd",
-          "kind": "run",
-          "id": 49487372245
-        },
-        {
-          "target": "a777e77eb86deff633b64c3a2a0c8b34e1f570bd",
-          "kind": "run",
-          "id": 49487372357
-        },
-        {
-          "target": "e37282a787496eb054eec2386ab0210f4e8b9ff8",
-          "kind": "pr",
-          "id": 316
-        }
-      ],
-      "next": "PR 316 merged; both workflows and STAT evidence governance step passed. No operational caller or private acceptance."
-    },
-    {
-      "id": "STAT-080",
-      "status": "CI_PASS",
-      "scope": "Adversarial statistical tests, V060 domain/time guards and four canonical producer report boundary fixtures.",
-      "evidence": [
-        {
-          "target": "9da2259eca0df4028d227386162f16d4d7cf52fe",
-          "kind": "run",
-          "id": 49488952176
-        },
-        {
-          "target": "9da2259eca0df4028d227386162f16d4d7cf52fe",
-          "kind": "run",
-          "id": 49488952191
-        },
-        {
-          "target": "10d9c71a8d4c481b502f9715bfb2b3228a05e093",
-          "kind": "pr",
-          "id": 317
-        }
-      ],
-      "next": "PR 317 merged; adversarial and producer-boundary steps passed. OPT replay injected; no live private readback. Independent review pending."
-    },
-    {
       "id": "STAT-090",
       "status": "BLOCKED",
       "scope": "Independent review assignment for STAT PRs 310–317, pinned merged target, required tests and separate release boundaries.",
@@ -642,34 +245,6 @@
       "next": "Independent report received for 10d9c71; 7 HIGH, 6 MEDIUM, 3 LOW, offline release NO_GO. Remediation candidate V091; independent recheck required."
     },
     {
-      "id": "STAT-091",
-      "status": "CI_PASS",
-      "scope": "Independent audit remediation across 16 findings: metric, evidence, financial adapters, chart diagnostics and developer checks.",
-      "evidence": [
-        {
-          "target": "f91d403cb1f5f8115e262da75eb4130eaa1069ca",
-          "kind": "run",
-          "id": 49527301583
-        },
-        {
-          "target": "f91d403cb1f5f8115e262da75eb4130eaa1069ca",
-          "kind": "run",
-          "id": 49527301577
-        },
-        {
-          "target": "f91d403cb1f5f8115e262da75eb4130eaa1069ca",
-          "kind": "run",
-          "id": 49527301757
-        },
-        {
-          "target": "339669a0cf7e08fd6d49d78f90e44f2b4644780c",
-          "kind": "pr",
-          "id": 319
-        }
-      ],
-      "next": "PR 319 merged; all nine workflows passed. Independent V092 found 12 closed, four partial and one new LOW; release remains NO_GO."
-    },
-    {
       "id": "STAT-092",
       "status": "BLOCKED",
       "scope": "Independent re-audit of PR319 merged target: H02 HIGH and M02/M03/M06 partial plus R01 LOW.",
@@ -681,24 +256,6 @@
         }
       ],
       "next": "Independent report NO_GO. H02 time and panel integrity require remediation; remaining chart and basis dispositions must be reviewed."
-    },
-    {
-      "id": "STAT-093",
-      "status": "CI_PASS",
-      "scope": "Targeted AGENT timing, raw NAV, unverified comparison basis, chart inputs and FIRE TWD tooltip remediation.",
-      "evidence": [
-        {
-          "target": "ab47133b44868da9c49a2fc1ed5b6d29b65ddd9f",
-          "kind": "run",
-          "id": 49580300431
-        },
-        {
-          "target": "94ace2cfd9714204c96dc659a810fb9d4d874ee8",
-          "kind": "pr",
-          "id": 320
-        }
-      ],
-      "next": "PR 320 merged; nine workflows passed. V094 independently closed original findings and FIRE regression; two new MEDIUM findings require V095."
     },
     {
       "id": "HQ-010",
@@ -1258,10 +815,26 @@
     },
     {
       "id": "BAYES-070-100",
-      "status": "IMPLEMENTED",
+      "status": "CI_PASS",
       "scope": "Unified offline STAT + BAYES 0.2/0.3/0.6 evaluator retaining failed trials, and BAYES 1.0 research report (conclusion: INSUFFICIENT_EVIDENCE, synthetic only).",
-      "evidence": [],
-      "next": "Verify PR Validation Gate CI. Human independent review, owner version approval (tag), and any real data remain PENDING/unauthorized."
+      "evidence": [
+        {
+          "target": "d669f54bbfdeff7a961d32124cbe1558b6f61f46",
+          "kind": "run",
+          "id": 51894592561
+        },
+        {
+          "target": "d669f54bbfdeff7a961d32124cbe1558b6f61f46",
+          "kind": "run",
+          "id": 51894592607
+        },
+        {
+          "target": "86f54f06ca51f840173914e75933b17f497e8b21",
+          "kind": "pr",
+          "id": 425
+        }
+      ],
+      "next": "PR 425 merged; CI passed (INSUFFICIENT_EVIDENCE, synthetic only). Human independent review, bayes-v1.0.0 tag, and real data remain PENDING/unauthorized."
     },
     {
       "id": "MC-INNOVATION-DIAGNOSTICS",
