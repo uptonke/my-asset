@@ -459,7 +459,7 @@ async function delayedNavigation() {
   await firstClick;
   await page.waitForLoadState('load');
   assert.equal(await page.locator('#detail [data-id="13"]').count(), 1, 'first member click must open the roster');
-  assert.deepEqual(disabled, [true, true, true, true]);
+  assert.deepEqual(disabled, [true, true, true, true, true]);
   assert.equal(await page.locator('nav button:disabled').count(), 0);
   await page.close();
   console.log('Navigation waits for module listeners under delayed loading');
@@ -649,6 +649,37 @@ async function storageFallback() {
   console.log('Tab storage denial leaves an operational in-memory office');
 }
 
+async function taskCenter(page, mobile) {
+  await page.click('#tasks');
+  assert.equal(await page.innerText('#heading'), '任務中心');
+  assert.equal(await page.getAttribute('.public-task', 'data-source'), 'unknown');
+  assert.equal(await page.locator('.public-task progress').count(), 0);
+  const plan = page.locator('.research-plan');
+  await plan.locator('.primary').click();
+  assert.equal(await page.innerText('.grant-status'), '授權狀態未知');
+  await page.click('#back');
+  await plan.locator('select').selectOption('2');
+  await plan.locator('.primary').click();
+  assert.match(await plan.innerText(), /CRO 風控長.*範例草稿 · 未送出/s);
+  assert.equal(await plan.locator('.primary').isDisabled(), true);
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  if (mobile) await screenshot(page, 'tasks-draft-mobile');
+  await page.click('.draft-list button');
+  await page.getByRole('button', { name: '模擬任務', exact: true }).click();
+  assert.equal(await page.locator('.sim-tasks progress').count(), 15);
+  assert.doesNotMatch(await page.innerText('.sim-tasks'), /Sofia Diaz/);
+  await page.selectOption('.sim-tasks select', 'assigned');
+  assert.match(await page.innerText('.sim-tasks'), /無符合任務/);
+  await page.selectOption('.sim-tasks select', 'Awaiting approval');
+  await page.click('.sim-tasks [data-id="13"]');
+  await page.click('[data-command="assign"]');
+  assert.match(await page.innerText('.choices'), /Kai Wong/);
+  await page.keyboard.press('Escape');
+  await page.click('#back');
+  assert.equal(await page.inputValue('.sim-tasks select'), 'Awaiting approval');
+  await page.click('#close');
+}
+
 async function monitorProjection(page, mobile) {
   const [idle, running, done] = JSON.parse(execFileSync('python3', ['-c',
     "import runpy; runpy.run_path('tests/hq_monitor_cases.py')"], { encoding: 'utf8' }));
@@ -668,6 +699,11 @@ async function monitorProjection(page, mobile) {
     await page.evaluate(data => { window.snapshot = data; }, running);
     await status.filter({ hasText: '真實執行中' }).waitFor({ timeout: 6000 });
     await screenshot(page, 'monitor-live');
+    await page.click('#tasks');
+    assert.equal(await page.getAttribute('.public-task', 'data-source'), 'live');
+    assert.match(await page.innerText('.public-task'), /真實執行中.*開始執行/s);
+    await screenshot(page, 'tasks-live-desktop');
+    await page.click('.public-task');
     await page.evaluate(data => { window.snapshot = data; }, done);
     await page.getByText('最近執行 · 已發布').waitFor({ timeout: 6000 });
   }
@@ -680,6 +716,10 @@ async function monitorProjection(page, mobile) {
   assert.match(await page.innerText('.monitor-result pre'), /22,832.06/);
   assert.ok(await page.locator('.monitor-panel').evaluate(el => el.scrollWidth <= el.clientWidth));
   if (mobile) await screenshot(page, 'monitor-replay-mobile');
+  await page.click('#tasks');
+  assert.equal(await page.getAttribute('.public-task', 'data-source'), 'stale');
+  assert.match(await page.innerText('.public-task'), /紀錄回放.*已發布/s);
+  await page.click('.public-task');
   await upload({ ...done, run: { ...done.run, brief: 'YmFk' } });
   await page.locator('.monitor-status', { hasText: '資料不可驗證' }).waitFor();
   assert.equal(await page.locator('.monitor-result pre').count(), 0);
@@ -785,6 +825,7 @@ async function status() {
     );
     assert.equal(await page.evaluate(() => document.body.scrollWidth > innerWidth), false);
     if (mobile) await screenshot(page, 'compact');
+    await taskCenter(page, mobile);
     await monitorProjection(page, mobile);
     await grantProjection(page, mobile);
     await page.locator('#directory .row').first().click();

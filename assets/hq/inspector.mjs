@@ -2,6 +2,7 @@ import { activity, speaker } from './activity.mjs';
 import { icon } from './icons.mjs';
 import { floors, floorOf, floorQueues, rooms, staff, clock, stateName } from './office.mjs';
 import { grantPanel } from './grants.mjs';
+import { runStage, taskPanel } from './tasks.mjs';
 import { monitorId } from './monitor.mjs';
 import { actions, reasons } from './workflow.mjs';
 
@@ -89,10 +90,8 @@ function monitorResult(panel, monitor) {
     result.append(node('p', '', live ? '本次連線尚無執行紀錄' : '尚無可查驗的執行結果'));
     return;
   }
-  const outcome = { FAILED: '執行失敗', INTERRUPTED: '執行中斷', RUNNING: '擷取中',
-    COMPLETED: run.sourceStatus === 'PUBLISHED' ? '已發布' :
-      run.reason === 'MARKET_CLOSED' ? '休市・無發布' : '僅交割・無發布' };
-  result.append(node('h3', '', '最近執行 · ' + outcome[run.status]),
+  const outcome = run.status === 'RUNNING' ? '擷取中' : runStage(run);
+  result.append(node('h3', '', '最近執行 · ' + outcome),
     node('p', '', '市場日期 ' + (run.marketDate ?? '—')),
     node('code', '', run.runId));
   if (run.status === 'FAILED') result.append(node('p', '', run.reason));
@@ -212,6 +211,8 @@ export function inspector(invalidate, read, decide, connection) {
     panel = el('panel'),
     detail = el('detail'),
     menu = el('rooms');
+  const drafts = new Set();
+  let board, lastLiveAt;
   let currentFloor = floors[0];
   let lastFrame, used;
   const options = node('div', 'floor-options');
@@ -404,10 +405,11 @@ export function inspector(invalidate, read, decide, connection) {
     if (next?.kind === 'room') switchFloor(floorOf(next.id));
     toggleMenu(false);
     prior = !back && next?.kind === 'agent' && selected?.kind !== 'agent' ? selected : null;
-    if (next?.kind === 'grants') prior = { kind: 'settings' };
+    if (next?.kind === 'grants') prior = selected?.kind === 'tasks' ? selected : { kind: 'settings' };
+    board = null;
     selected = next;
     const kind = next?.kind;
-    for (const id of ['office', 'agents', 'pending', 'activity', 'settings']) {
+    for (const id of ['office', 'agents', 'tasks', 'pending', 'activity', 'settings']) {
       el(id).setAttribute('aria-pressed', id === 'office' ? !next || kind === 'room' || kind === 'agent' : id === kind);
     }
     for (const { pin, r } of pins) pin.classList.toggle('selected', kind === 'room' && next.id === r.id);
@@ -431,6 +433,7 @@ export function inspector(invalidate, read, decide, connection) {
     const room = rooms.find((r) => r.id === next.id);
     const heading = {
       agents: '總部成員',
+      tasks: '任務中心',
       pending: '待核准任務',
       activity: '辦公室動態 · 模擬活動',
       room: room?.name,
@@ -439,6 +442,10 @@ export function inspector(invalidate, read, decide, connection) {
       grants: '私人資產授權',
     };
     el('heading').textContent = heading[kind];
+    if (kind === 'tasks') {
+      board = taskPanel(node, next, drafts, show);
+      detail.append(board.panel);
+    }
     if (kind === 'grants') detail.append(grantPanel(node));
     if (kind === 'agents' || kind === 'activity')
       detail.append(filters(next), node('h3', 'summary'), node('div', kind === 'agents' ? 'members' : 'timeline'));
@@ -511,7 +518,12 @@ export function inspector(invalidate, read, decide, connection) {
         if (a.monitor) label.dataset.live = String(a.monitor.live);
       }
     }
+    const monitor = frame.agents[monitorId].monitor;
+    if (monitor.live) lastLiveAt = monitor.at;
+    else if (lastLiveAt != null && (monitor.label !== '狀態未知' || Date.now() - lastLiveAt <= 15000))
+      lastLiveAt = undefined;
     if (!selected) return;
+    if (board) return board.update(frame.agents, lastLiveAt);
     if (selected.kind === 'agent' && selected.id === monitorId) {
       monitorResult(detail.querySelector('.monitor-panel'), frame.agents[monitorId].monitor);
       return;
@@ -741,7 +753,7 @@ export function inspector(invalidate, read, decide, connection) {
       visible++;
     }
   }
-  for (const kind of ['agents', 'pending', 'activity', 'settings'])
+  for (const kind of ['agents', 'tasks', 'pending', 'activity', 'settings'])
     el(kind).onclick = () => show(selected?.kind === kind ? null : { kind });
   el('privateGrants').onclick = () => show({ kind: 'grants' });
   el('office').onclick = el('close').onclick = () => show(null);

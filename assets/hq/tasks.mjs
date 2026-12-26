@@ -1,0 +1,189 @@
+import { monitorId } from './monitor.mjs';
+import { stateName } from './office.mjs';
+import { icon } from './icons.mjs';
+
+export function runStage(run) {
+  const stages = {
+    RUNNING: run.timeline.at(-1).type === 'SOURCE_CHECKED' ? '已查核來源' : '開始執行',
+    COMPLETED: run.sourceStatus === 'PUBLISHED' ? '已發布' :
+      run.reason === 'MARKET_CLOSED' ? '休市・無發布' : '僅交割・無發布',
+    FAILED: '執行失敗',
+    INTERRUPTED: '執行中斷',
+  };
+  return stages[run.status];
+}
+
+export function publicTask(monitor, lastLiveAt, now = Date.now()) {
+  const { live, run, label, at } = monitor;
+  const stamp = live ? at : lastLiveAt;
+  if ((live || label === '狀態未知') && stamp != null && now - stamp > 15000)
+    return { source: 'stale', label: '同步逾時 · 狀態未知', at: stamp };
+  if (!live && label !== '紀錄回放') return { source: 'unknown', label };
+  const task = { source: live ? 'live' : 'stale', label, at, stage: '尚無執行紀錄' };
+  if (!run) return task;
+  return { ...task, stage: runStage(run), runId: run.runId };
+}
+
+export function simulationTasks(agents, filter = '') {
+  return agents.filter(a => !a.monitor && (!filter || (filter === 'assigned' ? a.assigned != null : a.state === filter)))
+    .sort((a, b) => (b.assignmentId ?? 0) - (a.assignmentId ?? 0));
+}
+
+const plans = [
+  ['三位 Agent 分析持倉', 'CIO、CRO、研究稽核', '核對持倉權重與集中度，再由研究稽核重算。需連接持有人服務，確認後才會執行。結果只顯示在本機終端機。'],
+  ['投資組合研究報告', 'CIO 投資長', '整理配置重點、主要假設與待查證項目。'],
+  ['集中度風險檢視', 'CRO 風控長', '檢視集中度與風險來源，列出需追蹤的項目。'],
+  ['研究證據複核', '研究稽核', '逐項核對研究結論、證據來源與資料日期。'],
+];
+
+function assignment(node, selection, drafts, open) {
+  const section = node('section', 'research-plan');
+  const choices = node('select');
+  choices.setAttribute('aria-label', '研究任務');
+  plans.forEach(([title], i) => choices.add(new Option((i ? '範例 · ' : '') + title, i)));
+  choices.selectedIndex = selection.plan ?? 0;
+  const owner = node('strong');
+  const description = node('p');
+  const note = node('p', 'draft-note', '合成範例 · 僅保留在此頁面，不會送到 AOS 或讀取資產。');
+  const submit = node('button', 'primary');
+  const list = node('div', 'draft-list');
+  list.setAttribute('role', 'status');
+  function render() {
+    const i = choices.selectedIndex;
+    const [, role, scope] = plans[i];
+    owner.textContent = role;
+    description.textContent = scope;
+    note.hidden = !i;
+    submit.textContent = !i ? '前往授權與確認' : drafts.has(i) ? '已加入草稿' : '加入範例草稿';
+    submit.disabled = drafts.has(i);
+    list.replaceChildren();
+    for (const id of drafts) {
+      const [title, name] = plans[id];
+      const row = node('div');
+      const text = node('span', '', title);
+      text.append(node('small', '', name + ' · 範例草稿 · 未送出'));
+      const remove = node('button', '', '移除');
+      remove.setAttribute('aria-label', '移除' + title);
+      remove.onclick = () => {
+        drafts.delete(id);
+        render();
+        choices.focus();
+      };
+      row.append(text, remove);
+      list.append(row);
+    }
+  }
+  choices.onchange = () => {
+    selection.plan = choices.selectedIndex;
+    render();
+  };
+  submit.onclick = () => {
+    if (!choices.selectedIndex) return open({ kind: 'grants' });
+    drafts.add(choices.selectedIndex);
+    render();
+    choices.focus();
+  };
+  render();
+  section.append(node('h3', '', '指派研究任務'), choices, owner, description, note, submit, list);
+  return section;
+}
+
+export function taskPanel(node, selection, drafts, open) {
+  const panel = node('section', 'task-board');
+  const switches = node('div', 'task-switch');
+  const aos = node('button', '', 'AOS 任務');
+  const sim = node('button', '', '模擬任務');
+  switches.append(aos, sim);
+  const research = node('div');
+  const monitor = node('button', 'public-task');
+  monitor.onclick = () => open({ kind: 'agent', id: monitorId });
+  const status = node('strong');
+  status.setAttribute('role', 'status');
+  const stage = node('span');
+  const time = node('small');
+  const run = node('code');
+  const title = node('b');
+  title.append('證交所公開市場監控', icon('next'));
+  monitor.append(title, status, stage, time, run);
+  research.append(monitor, assignment(node, selection, drafts, open));
+  const simulation = node('div', 'sim-tasks');
+  simulation.dataset.source = 'sim';
+  const filter = node('select');
+  filter.setAttribute('aria-label', '模擬任務篩選');
+  filter.add(new Option('全部任務', ''));
+  filter.add(new Option('我指派的', 'assigned'));
+  for (const [state, label] of Object.entries(stateName)) filter.add(new Option(label, state));
+  filter.value = selection.filter ?? '';
+  const count = node('small');
+  const bar = node('div', 'line');
+  bar.append(count, filter);
+  const list = node('div', 'list');
+  simulation.append(bar, node('p', '', '選取任務可查看成員或改派模擬工作。'), list);
+  panel.append(switches, research, simulation);
+  let current, stamp, lastMonitor, key;
+  function update(agents, lastLiveAt) {
+    current = agents;
+    stamp = lastLiveAt;
+    if (!selection.sim) {
+      const a = agents[monitorId];
+      const task = publicTask(a.monitor, lastLiveAt);
+      if (lastMonitor === a.monitor && task.source === monitor.dataset.source) return;
+      lastMonitor = a.monitor;
+      monitor.dataset.source = task.source;
+      const label = (task.source === 'live' ? '● LIVE · ' : '◇ ') + task.label;
+      if (status.textContent !== label) status.textContent = label;
+      const prefix = task.runId && a.monitor.run.status !== 'RUNNING' ? ' · 最近執行 · ' : ' · ';
+      stage.textContent = a.name + (task.stage ? prefix + task.stage : '');
+      run.hidden = !task.runId;
+      run.textContent = task.runId ?? '';
+      time.textContent = task.at == null ? '查看連線與紀錄' :
+        (task.label === '紀錄回放' ? '紀錄' : '最後同步') + '（臺北）' +
+        new Date(task.at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
+      return;
+    }
+    const tasks = simulationTasks(agents, selection.filter);
+    const next = tasks.map(a => a.id + '/' + a.task).join('|');
+    if (key !== next) {
+      key = next;
+      count.textContent = tasks.length ? tasks.length + ' 項模擬任務' : '無符合任務';
+      const focus = list.querySelector(':focus')?.dataset.id;
+      list.replaceChildren();
+      for (const a of tasks) {
+        const row = node('button', 'row');
+        row.dataset.id = a.id;
+        row.onclick = () => open({ kind: 'agent', id: a.id });
+        const text = node('span', 'row-info');
+        const progress = node('progress');
+        progress.max = 100;
+        progress.setAttribute('aria-label', a.name + ' 模擬進度');
+        text.append(node('b', '', a.task), node('small'), progress);
+        row.append(text, icon('next'));
+        list.append(row);
+      }
+      if (focus) (list.querySelector('[data-id="' + focus + '"]') ?? filter).focus({ preventScroll: true });
+    }
+    tasks.forEach((a, i) => {
+      const text = list.children[i].firstElementChild;
+      const label = a.name + ' · ' + stateName[a.state] + ' · ' + a.progress + '%';
+      if (text.children[1].textContent === label) return;
+      text.children[1].textContent = label;
+      text.lastElementChild.value = a.progress;
+    });
+  }
+  function select(simulated) {
+    selection.sim = simulated;
+    sim.setAttribute('aria-pressed', simulated);
+    aos.setAttribute('aria-pressed', !simulated);
+    research.hidden = simulated;
+    simulation.hidden = !simulated;
+    if (current) update(current, stamp);
+  }
+  aos.onclick = () => select(false);
+  sim.onclick = () => select(true);
+  filter.onchange = () => {
+    selection.filter = filter.value;
+    update(current, stamp);
+  };
+  select(!!selection.sim);
+  return { panel, update };
+}
