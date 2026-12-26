@@ -1,5 +1,6 @@
 import { monitorId } from './monitor.mjs';
 import { stateName } from './office.mjs';
+import { reportReader } from './review.mjs';
 import { icon } from './icons.mjs';
 
 export function runStage(run) {
@@ -93,7 +94,9 @@ export function taskPanel(node, selection, drafts, open) {
   const switches = node('div', 'task-switch');
   const aos = node('button', '', 'AOS 任務');
   const sim = node('button', '', '模擬任務');
-  switches.append(aos, sim);
+  const reports = node('button', '', '研究成果');
+  const reader = reportReader(node, open);
+  switches.append(aos, reports, sim);
   const research = node('div');
   const monitor = node('button', 'public-task');
   monitor.onclick = () => open({ kind: 'agent', id: monitorId });
@@ -119,14 +122,15 @@ export function taskPanel(node, selection, drafts, open) {
   bar.append(count, filter);
   const list = node('div', 'list');
   simulation.append(bar, node('p', '', '選取任務可查看成員或改派模擬工作。'), list);
-  panel.append(switches, research, simulation);
+  panel.append(switches, research, reader.article, simulation);
   let current, stamp, lastMonitor, key;
   function update(agents, lastLiveAt) {
     current = agents;
     stamp = lastLiveAt;
-    if (!selection.sim) {
+    if (selection.tab !== 'sim') {
       const a = agents[monitorId];
       const task = publicTask(a.monitor, lastLiveAt);
+      if (selection.tab === 'reports') return reader.update(a.monitor, task);
       if (lastMonitor === a.monitor && task.source === monitor.dataset.source) return;
       lastMonitor = a.monitor;
       monitor.dataset.source = task.source;
@@ -170,20 +174,21 @@ export function taskPanel(node, selection, drafts, open) {
       text.lastElementChild.value = a.progress;
     });
   }
-  function select(simulated) {
-    selection.sim = simulated;
-    sim.setAttribute('aria-pressed', simulated);
-    aos.setAttribute('aria-pressed', !simulated);
-    research.hidden = simulated;
-    simulation.hidden = !simulated;
+  function select(tab) {
+    if (selection.tab === 'reports' && tab !== 'reports') reader.clear();
+    selection.tab = tab;
+    for (const [name, button, content] of tabs) {
+      button.setAttribute('aria-pressed', tab === name);
+      content.hidden = tab !== name;
+    }
     if (current) update(current, stamp);
   }
-  aos.onclick = () => select(false);
-  sim.onclick = () => select(true);
+  const tabs = [['aos', aos, research], ['reports', reports, reader.article], ['sim', sim, simulation]];
+  for (const [name, button] of tabs) button.onclick = () => select(name);
   filter.onchange = () => {
     selection.filter = filter.value;
     update(current, stamp);
   };
-  select(!!selection.sim);
+  select(selection.tab ?? 'aos');
   return { panel, update };
 }

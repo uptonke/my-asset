@@ -2,6 +2,7 @@ import { activity, speaker } from './activity.mjs';
 import { icon } from './icons.mjs';
 import { floors, floorOf, floorQueues, rooms, staff, clock, stateName } from './office.mjs';
 import { grantPanel } from './grants.mjs';
+import { eventLabels, reviewHistory } from './review.mjs';
 import { runStage, taskPanel } from './tasks.mjs';
 import { monitorId } from './monitor.mjs';
 import { actions, reasons } from './workflow.mjs';
@@ -96,8 +97,7 @@ function monitorResult(panel, monitor) {
     node('code', '', run.runId));
   if (run.status === 'FAILED') result.append(node('p', '', run.reason));
   const list = node('ol');
-  const labels = { RUN_STARTED: '開始執行', SOURCE_CHECKED: '查核來源', RUN_COMPLETED: '簡報完成', RUN_FAILED: '執行失敗' };
-  for (const item of run.timeline) list.append(node('li', '', labels[item.type] + ' · ' + item.at.slice(11, 19) + ' UTC'));
+  for (const item of run.timeline) list.append(node('li', '', eventLabels[item.type] + ' · ' + item.at.slice(11, 19) + ' UTC'));
   result.append(list);
   if (run.brief) {
     const details = node('details');
@@ -395,6 +395,93 @@ export function inspector(invalidate, read, decide, connection) {
       .toLowerCase()
       .includes(selected.query.trim().toLowerCase());
   }
+  function reviewCenter(next) {
+    const tabs = node('div', 'task-switch');
+    const feedback = node('p', 'feedback');
+    feedback.setAttribute('role', 'status');
+    feedback.tabIndex = -1;
+    const content = node('div', 'reviews');
+    next.section ??= 'queue';
+    for (const [name, label] of [['queue', '模擬待辦'], ['history', '審核紀錄'], ['aos', 'AOS 審核']]) {
+      const button = node('button', '', label);
+      button.setAttribute('aria-pressed', next.section === name);
+      button.onclick = () => {
+        next.section = name;
+        for (const tab of tabs.children) tab.setAttribute('aria-pressed', tab === button);
+        feedback.textContent = '';
+        refresh(read());
+      };
+      tabs.append(button);
+    }
+    detail.append(tabs, feedback, content);
+  }
+  function reviewItem(a) {
+    const item = node('section', 'review-item');
+    item.dataset.task = a.id + '-' + a.revision;
+    const editor = node('details');
+    const reason = node('select');
+    reason.setAttribute('aria-label', a.name + ' 退回原因');
+    reason.add(new Option('選擇退回原因', ''));
+    reasons.forEach((label, i) => reason.add(new Option(label, i)));
+    const buttons = node('div', 'commands');
+    const approve = node('button', 'confirm', '模擬核准');
+    const sendBack = node('button', 'return', '模擬退回');
+    sendBack.disabled = true;
+    reason.onchange = () => {
+      sendBack.disabled = !reason.value;
+      approve.disabled = !!reason.value;
+    };
+    function commit(kind, choice) {
+      const ok = decide(a, kind, choice);
+      const result = kind === 'approve' ? '已核准' : '已退回 · ' + reasons[choice];
+      const feedback = detail.querySelector('.feedback');
+      feedback.textContent = ok ? '模擬 · ' + a.name + ' · ' + result : '任務已變更，請重新確認。';
+      refresh(read());
+      feedback.focus();
+    }
+    approve.onclick = () => commit('approve');
+    sendBack.onclick = () => commit('return', Number(reason.value));
+    buttons.append(approve, sendBack);
+    editor.append(node('summary', '', '核對與決定'), node('p', '', '驗收重點 · ' + a.jobs[a.job].check), reason, buttons);
+    item.append(action('row', 'agent', a.id, avatar(a), info(a.name + ' · ' + a.role, a.task), icon('next')), editor);
+    return item;
+  }
+  function updateReviews(agents, pending, blocked) {
+    const content = detail.querySelector('.reviews');
+    const section = selected.section;
+    const history = section === 'history' ? reviewHistory(agents) : [];
+    const key = section + '/' + (section === 'history' ? history.map(e => e.serial).join(',') :
+      section === 'queue' ? [...pending, ...blocked].map(a => [a.id, a.state, a.revision].join(':')).join(',') : '');
+    if (changeKey === key) return;
+    changeKey = key;
+    const focused = content.querySelector(':focus');
+    const items = new Map([...content.querySelectorAll('.review-item')].map(item => [item.dataset.task, item]));
+    content.replaceChildren();
+    content.dataset.source = section === 'aos' ? 'unknown' : 'sim';
+    if (section === 'aos') {
+      content.append(node('strong', '', 'AOS 審核狀態未知'),
+        node('p', '', '尚未接入執行端的待審清單與決定回執。公開簡報僅供閱讀，模擬核准與退回不會送到 AOS。'));
+      return;
+    }
+    if (section === 'history') {
+      content.append(node('p', 'guide', '僅列出每位成員最近四筆模擬動態中的核准與退回。'));
+      if (!history.length) content.append(node('p', '', '近期沒有模擬審核紀錄。'));
+      for (const e of history) {
+        const stamp = clock(e.at);
+        const record = node('div', 'review-record');
+        record.append(node('time', '', '第 ' + stamp.day + ' 天 · ' + stamp.time),
+          info(staff[e.id].name + ' · ' + eventTitle(e), e.task), node('p', '', e.note));
+        content.append(record);
+      }
+      return;
+    }
+    const list = node('div', 'list queue');
+    for (const a of pending) list.append(items.get(a.id + '-' + a.revision) ?? reviewItem(a));
+    content.append(node('p', 'guide', '展開「核對與決定」可直接核准或退回模擬任務。點選成員查看詳情。'),
+      node('h3', '', pending.length ? pending.length + ' 項模擬任務待核准' : '目前沒有待核准的模擬任務'), list);
+    if (blocked.length) content.append(node('h3', '', blocked.length + ' 項受阻 · 選取成員查看原因'), roster(blocked));
+    if (focused?.isConnected) focused.focus({ preventScroll: true });
+  }
   function show(next, back = false) {
     if (!selected && next) restore = menu.hidden ? document.activeElement : el('floor');
     if (next?.kind === 'agent') {
@@ -434,7 +521,7 @@ export function inspector(invalidate, read, decide, connection) {
     const heading = {
       agents: '總部成員',
       tasks: '任務中心',
-      pending: '待核准任務',
+      pending: '核准與退回中心',
       activity: '辦公室動態 · 模擬活動',
       room: room?.name,
       agent: '成員資料',
@@ -442,6 +529,7 @@ export function inspector(invalidate, read, decide, connection) {
       grants: '私人資產授權',
     };
     el('heading').textContent = heading[kind];
+    if (kind === 'pending') reviewCenter(next);
     if (kind === 'tasks') {
       board = taskPanel(node, next, drafts, show);
       detail.append(board.panel);
@@ -565,24 +653,7 @@ export function inspector(invalidate, read, decide, connection) {
         });
       return;
     }
-    if (selected.kind === 'pending') {
-      const key = pending.map((a) => a.id).join(',') + '/' + blocked.map((a) => a.id).join(',');
-      if (key === changeKey) return;
-      changeKey = key;
-      const focused = detail.querySelector('button:focus')?.dataset.id;
-      const list = node('div', 'list queue');
-      for (const a of pending) {
-        list.append(action('row', 'agent', a.id, avatar(a), info(a.name + ' · ' + a.role, a.task), icon('next')));
-      }
-      detail.replaceChildren(
-        node('p', 'guide', '選一項模擬任務，依驗收重點核准或退回。遇到受阻的任務，可協助成員排除障礙。'),
-        node('h3', '', pending.length ? pending.length + ' 項模擬任務待核准' : '目前沒有待核准的任務'),
-        list
-      );
-      if (blocked.length) detail.append(node('h3', '', blocked.length + ' 項受阻 · 選取成員查看原因'), roster(blocked));
-      if (focused) detail.querySelector('[data-id="' + focused + '"]')?.focus({ preventScroll: true });
-      return;
-    }
+    if (selected.kind === 'pending') return updateReviews(frame.agents, pending, blocked);
     const t = detail.querySelector('.timeline');
     if (!t) return;
     const a = selected.kind === 'agent' && frame.agents[selected.id];
