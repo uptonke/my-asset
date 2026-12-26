@@ -160,7 +160,7 @@ export function characters(k) {
         actor.revision = a.revision;
         actor.started = time;
         // A restored checkpoint is a still state, not a new command.
-        actor.command = first ? undefined : submitted ? 'submit' : a.recent[0].kind;
+        actor.command = first || a.monitor ? undefined : submitted ? 'submit' : a.recent[0].kind;
       }
       if (reduced) actor.command = undefined;
       const age = time - actor.started;

@@ -1,6 +1,7 @@
 // Standalone Chromium gate. Fulfil an allowlist from disk, deny and report all other requests.
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -633,6 +634,43 @@ async function storageFallback() {
   console.log('Tab storage denial leaves an operational in-memory office');
 }
 
+async function monitorProjection(page, mobile) {
+  const [idle, running, done] = JSON.parse(execFileSync('python3', ['-c',
+    "import runpy; runpy.run_path('tests/hq_monitor_cases.py')"], { encoding: 'utf8' }));
+  if (!mobile) await page.evaluate(data => {
+    window.snapshot = data;
+    window.showOpenFilePicker = async () => [{
+      getFile: async () => new File([JSON.stringify({ ...window.snapshot, at: Date.now() - 10 })], 'hq.json'),
+    }];
+  }, idle);
+  await page.locator('#directory .row').filter({ hasText: 'Sofia Diaz' }).click();
+  const status = page.locator('.monitor-status');
+  assert.match(await status.innerText(), /狀態未知/);
+  assert.equal(await page.locator('#detail [data-command]').count(), 0);
+  if (!mobile) {
+    await page.getByText('連接本機監控', { exact: true }).click();
+    await status.filter({ hasText: '真實待命' }).waitFor({ timeout: 6000 });
+    await page.evaluate(data => { window.snapshot = data; }, running);
+    await status.filter({ hasText: '真實執行中' }).waitFor({ timeout: 6000 });
+    await screenshot(page, 'monitor-live');
+    await page.evaluate(data => { window.snapshot = data; }, done);
+    await page.getByText('最近執行 · 已發布').waitFor({ timeout: 6000 });
+  }
+  const upload = data => page.locator('.monitor-panel input').setInputFiles({
+    name: 'hq.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)),
+  });
+  await upload(done);
+  await page.locator('.monitor-status', { hasText: '紀錄回放' }).waitFor();
+  await page.click('.monitor-result summary');
+  assert.match(await page.innerText('.monitor-result pre'), /22,832.06/);
+  assert.ok(await page.locator('.monitor-panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  if (mobile) await screenshot(page, 'monitor-replay-mobile');
+  await upload({ ...done, run: { ...done.run, brief: 'YmFk' } });
+  await page.locator('.monitor-status', { hasText: '資料不可驗證' }).waitFor();
+  assert.equal(await page.locator('.monitor-result pre').count(), 0);
+  await page.click('#close');
+}
+
 async function status() {
   for (const mobile of [false, true]) {
     const { page, files } = await open(mobile ? { width: 390, height: 844 } : desktop, { reducedMotion: 'reduce' });
@@ -654,6 +692,7 @@ async function status() {
     );
     assert.equal(await page.evaluate(() => document.body.scrollWidth > innerWidth), false);
     if (mobile) await screenshot(page, 'compact');
+    await monitorProjection(page, mobile);
     await page.locator('#directory .row').first().click();
     assert.equal(await page.innerText('#heading'), '成員資料');
     await page.click('#close');

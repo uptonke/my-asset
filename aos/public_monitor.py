@@ -208,7 +208,7 @@ def download(url):
         raise OSError("invalid HTTP response") from error
 
 
-def fetch_day(root, source, day, fetch=None):
+def fetch_day(root, source, day, fetch=None, *, on_started=None):
     url = source_url(source, day)
     if date.fromisoformat(day) > datetime.now(ZoneInfo("Asia/Taipei")).date():
         raise ValueError("future market date")
@@ -226,10 +226,10 @@ def fetch_day(root, source, day, fetch=None):
             raise ValueError("invalid transport result")
         return raw, None if 200 <= status < 300 else "SOURCE_HTTP_ERROR"
 
-    return _record(root, source, day, "PUBLIC_FETCH", receive)
+    return _record(root, source, day, "PUBLIC_FETCH", receive, on_started)
 
 
-def _record(root, source, day, mode, receive):
+def _record(root, source, day, mode, receive, on_started=None):
     """Write the start before reading, and publish an external digest after each flush."""
     url = source_url(source, day) if mode == "PUBLIC_FETCH" else URLS[source]
     if date.fromisoformat(day).isoformat() != day:
@@ -260,6 +260,8 @@ def _record(root, source, day, mode, receive):
 
     with (run / "events.jsonl").open("xb") as log:
         emit("RUN_STARTED")
+        if on_started is not None:
+            on_started(run, log_hash.hexdigest())
         body, error = receive()
         status, reason, finding = classify(source, day, body, error)
         response_ref = response_sha = None

@@ -29,6 +29,7 @@ export function speaker(frame) {
 }
 
 export function activity(a, lead) {
+  if (a.monitor) return a.state === 'Working' ? cues.research : cues.idle;
   const command = a.recent[0].kind;
   switch (a.state) {
     case 'Walking':

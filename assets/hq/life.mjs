@@ -99,7 +99,7 @@ export function life(start = 0) {
     const sessions = new Map();
     const occupied = new Set();
     function reserve(id, name, preferred) {
-      if (sessions.has(id)) return;
+      if (agents[id].monitor || sessions.has(id)) return;
       let index = preferred;
       if (occupied.has(index)) {
         index = 0;
@@ -121,6 +121,7 @@ export function life(start = 0) {
       if (a.assigned == null || a.recent[0].kind !== 'assign') continue;
       const age = t - a.assigned;
       const other = partners[a.id][a.job];
+      if (agents[other].monitor) continue;
       const same = staff[other].room === a.room;
       const room = !same && a.job === 2;
       const end = (room ? 25 : 20) + random(a.id, a.revision) * 3;
@@ -150,6 +151,13 @@ export function life(start = 0) {
       p.chat = false;
       p.active = false;
       p.relax = false;
+      if (a.monitor) {
+        const working = a.state === 'Working';
+        Object.assign(p, point(1, 4.9, 4.3, -Math.PI / 2), {
+          walking: false, sitting: false, active: working, marker: working, label: a.monitor.label,
+        });
+        continue;
+      }
       if (a.route && !a.revision && !session) {
         const pos = position(a, t);
         Object.assign(p, pos, { walking: pos.stride > 0, sitting: false });
