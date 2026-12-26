@@ -8,10 +8,11 @@ import os
 from pathlib import Path
 import re
 import sys
-from uuid import UUID
+from tempfile import NamedTemporaryFile
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
-from aos.owner_grants import AGENTS, OwnerSession, serve
+from aos.owner_grants import AGENTS, OwnerSession, now, private, serve
 from aos.orchestrator import coordinate_holdings
 from aos.risk_alerts import load_rules, risk_reminders
 
@@ -64,8 +65,8 @@ def _weight(value):
     return "<0.01%" if 0 < value < .0001 else f"{value:.2%}"
 
 
-def holdings_report(snapshot, rules=None):
-    result = coordinate_holdings(snapshot["value"])
+def holdings_report(snapshot, rules=None, *, progress=None):
+    result = coordinate_holdings(snapshot["value"], progress=progress)
     cio, cro = result["CIO"], result["CRO"]
     weights = cio["weights"]
     losses = cro["loss_twd_1pct"]
@@ -126,6 +127,30 @@ class TerminalSession(OwnerSession):
         self.headers = {"apikey": key, "Authorization": "Bearer " + token}
         super().__init__(root, "pt-1-" + sha256(self.uid.encode()).hexdigest()[:24])
 
+        self.status = dict(version="AOS_DEPT_STATUS_V1", dept="research", stream=str(uuid4()), seq=0, run_id=None)
+        self._publish("STANDBY")
+
+    def _publish(self, phase=None):
+        private(self.channel)
+        stamp = now()
+        if phase == "PREPARING":
+            self.status["run_id"] = str(uuid4())
+        elif phase == "STANDBY":
+            self.status["run_id"] = None
+        if phase:
+            self.status.update(phase=phase, changed_at=stamp)
+        self.status.update(seq=self.status["seq"] + 1, updated_at=stamp)
+        with NamedTemporaryFile("w", dir=self.channel, delete=False) as pending:
+            json.dump(self.status, pending, separators=(",", ":"))
+        Path(pending.name).replace(self.channel / "dept.json")
+
+    def process(self):
+        super().process()
+        if now() - self.status["updated_at"] >= 3000:
+            with self.transaction() as db:
+                self.owner(db)
+                self._publish()
+
     def _get(self, path, limit):
         conn = HTTPSConnection(HOST, timeout=2)
         try:
@@ -180,9 +205,18 @@ class TerminalSession(OwnerSession):
             except (OSError, ValueError):
                 display("風險提醒設定無效，請檢查設定檔內容與權限。本次未讀取持倉。\n")
                 raise ValueError("INVALID_ALERT_RULES") from None
-            display(holdings_report(self._fetch("positions"), rules))
+            display(holdings_report(self._fetch("positions"), rules, progress=self._publish))
 
-        self.authorized_group(requests, "read", run)
+        def tracked():
+            self._publish("PREPARING")
+            try:
+                run()
+            except (ValueError, PermissionError):
+                self._publish("BLOCKED")
+                raise
+            self._publish("COMPLETE")
+
+        self.authorized_group(requests, "read", tracked)
 
     def reply(self, command):
         if command["action"] == "grant" and command["field"] not in SUPPORTED:
@@ -194,7 +228,10 @@ class TerminalSession(OwnerSession):
             self._analyze(targets)
             return dict(ok=True, grants=grants, terminal=list(SUPPORTED), analyzed=targets)
         if command["action"] != "verify":
-            return dict(super().reply(command), terminal=list(SUPPORTED))
+            reply = super().reply(command)
+            if command["action"] in ("revoke", "revoke_all"):
+                self._publish("STANDBY")
+            return dict(reply, terminal=list(SUPPORTED))
         keys = {"portfolio", "field", "purpose", "agent"}
         if set(command) != keys | {"action", "id", "target", "expires"} or not isinstance(command["target"], str):
             raise ValueError("INVALID_COMMAND")

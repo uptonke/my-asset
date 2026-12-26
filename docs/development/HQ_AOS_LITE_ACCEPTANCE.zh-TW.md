@@ -139,3 +139,34 @@ Validate Performance Attribution 完整執行 `python3 -m unittest discover -s t
 閘道只接受固定輸入，拒絕其他模型、任意提示詞和非持有人。AOS 依 AOS_PROVIDER_V010 和 AOS_PLAN_VALIDATOR_V031 複核計畫，實際工具執行次數為零。Lite 與 AGENT 共用供應商配額與帳單。AGENT 代理的每日及每月次數限制僅適用於該代理，Lite 無跨請求次數上限，重複操作可能重複計費。逾時或回應未通過驗證時，先查供應商用量。Lite 結果不能用於正式版付費驗收。
 
 離線回歸由 Validation Gate 執行 `node --test tests/test_aos_gemini_lite.mjs` 和 `python -m unittest discover -s tests -p test_aos_gemini_lite.py`。另須在授權部署後核對停用狀態、持有人與非持有人、模型版本及真實回應。無資料庫遷移。回退可 revert 本段提交，若已部署則單獨停用 Lite 函式，或在未設定專用金鑰時回復 v1。保留共用金鑰，以免中斷其他服務。
+
+## J　私人研究團隊 LIVE 狀態交接
+
+沿用 E 至 G 的本機持有人服務及授權流程。只有 TerminalSession 在已選取的 hq-owner 目錄原子更新 `dept.json`。這份本機快照不可上傳、存入 repo 或作為授權依據。Sofia 的 AOS_RUN_EVENT_V1 與 H 的模擬成果分開處理。
+
+HQ 在持有人服務連線驗證後，為每次連線建立一個讀取器。每秒依序取得最新 File，不重疊查詢。讀取失敗傳入 null，斷線時清除畫面及讀取器。以下函式由 HQ 畫面呼叫，畫面串接另由 HQ 負責。
+
+```js
+import { createDeptReader } from './aos-dept-status.mjs';
+
+const read = createDeptReader();
+async function refresh(directory) {
+  const file = await directory.getFileHandle('dept.json').then(handle => handle.getFile()).catch(() => null);
+  return read(file);
+}
+```
+
+AOS_DEPT_STATUS_V1 固定 dept 為 research。stream 是獨立隨機連線識別碼，seq 每次更新遞增。updated_at 與 changed_at 分別是更新與階段切換的 Unix 毫秒時間。待命每 3 秒更新。三份授權通過後才建立新的 run_id。重啟服務需重新連線。檔案為 UTF-8 緊湊 JSON，最多 1024 bytes。
+
+| phase | HQ 顯示 |
+| --- | --- |
+| STANDBY | 持有人服務待命，run_id 為 null，不能據此認定已授權 |
+| PREPARING | 正在準備資料，三位均未開始 |
+| CIO、CRO、AUDITOR | 僅 active 指定的 Noah、Aria 或 Ravi 顯示執行中 |
+| REPORTING | 複核已通過，正在產出本機報告 |
+| COMPLETE | 團隊待命，顯示最近完成時間 changed_at，正文留在終端機 |
+| BLOCKED | 本次受阻，不沿用舊成果，不揭露錯誤內容 |
+
+讀取器輸出 state、active 與已驗證欄位。首筆、缺檔、過期逾 15 秒、未來時間、格式錯誤或序號倒退時只回傳 UNKNOWN 與 active=null，立即清空舊狀態，禁止切回模擬。觀察到同一連線時間前進才可標示 LIVE。快速任務可直接看到終態，不補演動畫。撤銷後清除最近任務。此為本機確定性分析，未呼叫 Gemini。
+
+CI 執行完整持倉、協調器、風險提醒及財務回歸，另跑 `node --test tests/test_aos_dept_status.mjs`。回退時停止本機服務並 revert 本段提交，保留授權庫。無資料庫遷移。

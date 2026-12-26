@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createDeptReader } from '../assets/hq/aos-dept-status.mjs';
+
+const time = 1800000000000;
+const sample = { version: 'AOS_DEPT_STATUS_V1', dept: 'research', stream: crypto.randomUUID(),
+  seq: 1, updated_at: time, run_id: crypto.randomUUID(), phase: 'CIO', changed_at: time };
+const file = value => new Blob([JSON.stringify(value)]);
+
+test('requires advancement, projects one active role and expires even after completion', async () => {
+  const read = createDeptReader();
+  assert.equal((await read(file(sample), time)).state, 'UNKNOWN');
+  for (const [i, phase] of ['CIO', 'CRO', 'AUDITOR', 'REPORTING', 'COMPLETE'].entries()) {
+    const frame = { ...sample, seq: i + 2, phase, changed_at: time + i, updated_at: time + i + 1 };
+    const status = await read(file(frame), frame.updated_at);
+    assert.equal(status.active, i < 3 ? phase : null);
+    assert.equal(status.state, phase === 'COMPLETE' ? 'STANDBY' : 'RUNNING');
+    if (phase === 'COMPLETE') assert.equal((await read(file(frame), time + 16000)).state, 'UNKNOWN');
+  }
+});
+
+test('drops malformed, missing, future, foreign, regressed and private frames', async () => {
+  for (const bad of [null, new Blob(['{']), ...[{ seq: 1 }, { seq: 2, phase: 'CRO' },
+    { version: 'other' }, { stream: crypto.randomUUID() }, { portfolio: 'private' },
+    { phase: 'fake' }, { updated_at: time + 1000 }, { run_id: null }].map(change =>
+    file({ ...sample, seq: 3, updated_at: time + 2, ...change }))]) {
+    const read = createDeptReader();
+    await read(file(sample), time);
+    await read(file({ ...sample, seq: 2, updated_at: time + 1 }), time + 1);
+    assert.deepEqual(await read(bad, time + 2), { state: 'UNKNOWN', active: null });
+  }
+});
+
+test('real local service emits readable standby heartbeats without a portfolio read', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const raw = execFileSync('python3', ['-c', `
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from uuid import uuid4
+from aos.terminal_read import TerminalSession
+with TemporaryDirectory() as root:
+    session = TerminalSession(Path(root), str(uuid4()), 'sb_publishable_fixture', 'a.b.c')
+    path = session.channel / 'dept.json'
+    print(path.read_text())
+    from unittest.mock import patch
+    with patch('aos.terminal_read.now', return_value=session.status['updated_at'] + 3000):
+        session.process()
+    print(path.read_text())
+`], { encoding: 'utf8' });
+  const read = createDeptReader();
+  const frames = raw.trim().split('\n');
+  assert.equal((await read(new Blob([frames[0]]))).state, 'UNKNOWN');
+  assert.equal((await read(new Blob([frames[1]]), JSON.parse(frames[1]).updated_at)).state, 'STANDBY');
+});

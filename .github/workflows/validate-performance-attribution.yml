@@ -29,6 +29,8 @@ on:
       - 'tests/test_aos_risk_alerts.py'
       - 'aos/owner_grants.py'
       - 'tests/test_aos_terminal_read.py'
+      - 'assets/hq/aos-dept-status.mjs'
+      - 'tests/test_aos_dept_status.mjs'
       - 'sql/automated_nav_capture.sql'
       - 'sql/nav_verified_capture_v241.sql'
       - 'tests/test_nav_verified_capture_v241.sql'
@@ -169,6 +171,8 @@ on:
       - 'tests/test_aos_risk_alerts.py'
       - 'aos/owner_grants.py'
       - 'tests/test_aos_terminal_read.py'
+      - 'assets/hq/aos-dept-status.mjs'
+      - 'tests/test_aos_dept_status.mjs'
       - 'sql/automated_nav_capture.sql'
       - 'sql/nav_verified_capture_v241.sql'
       - 'tests/test_nav_verified_capture_v241.sql'
@@ -271,6 +275,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - run: node --test tests/test_aos_dept_status.mjs
       - run: node --check assets/js/app.bundle.js
       - run: node tests/test_pit_nav.mjs
       - run: node tests/test_nav_capture_dispatch_v241.mjs
