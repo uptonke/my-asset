@@ -64,3 +64,12 @@ CI 使用 `tests/test_hq_v025.mjs` 與 `tests/ui/hq.mjs` 驗證。回退可 reve
 5. 可依 C 逐項或全部撤銷。驗收時應確認已撤銷項目無法再驗證，重新授權後舊識別碼仍失效。按 Ctrl+C 停止服務。回退前撤銷、核對、停止程序並 revert，保留授權資料庫。
 
 CI 全量執行 Validate Performance Attribution（含 `python3 -m unittest discover -s tests -p test_aos_terminal_read.py`）、Validation Gate 與 UI Acceptance。讀取測試使用真實 NAV 產生器及驗證器，替代 HTTPS 和時鐘。HQ 桌面抽驗逾時後重查與撤銷，手機尺寸抽驗既有本機授權。
+
+## E　三位 Agent 的持倉分析
+
+1. 沿用 D 的持有人環境，執行 `PYTHONPATH=scripts python3 -m aos.terminal_read "$HOME/aos-owner"`，在私人終端機登入。不要開啟錄影、終端紀錄或螢幕分享。
+2. HQ → 設定 → 私人資產授權，連接本次工作階段。確認 CIO、CRO、研究稽核各有一份「持倉 · 個人研究」有效授權。按「三位 Agent 分析持倉」並確認。授權不完整時會列出缺少的成員。定期監控或其他欄位無法替代。
+3. 在啟動服務的終端機查看估值日、行情截止日、CIO 的持倉市值與權重、CRO 的集中度及研究稽核重算狀態。HQ 僅接收完成狀態與授權識別碼。終端機的回捲緩衝區可能保留已顯示的內容。
+4. 撤銷任一成員的授權後，不得再次執行。重授後須使用新的授權識別碼。若登入失效、資料不完整、空倉或重算不一致，應停止輸出。操作逾時後先核對終端機及授權狀態。
+
+依 [ADR 0022](../adr/0022-aos-holdings-analysis.md) 使用本機確定性計算，無模型呼叫。驗收依據為 Validation Gate 的 `test_aos_orchestrator.py`、`test_aos_owner_grants.py`，Validate Performance Attribution 的 `test_aos_terminal_read.py` 及 UI Acceptance 的 `tests/ui/hq.mjs`。合成案例無法代替登入及真實持倉驗收。回退時停止服務、保留授權庫並 revert 本段變更。

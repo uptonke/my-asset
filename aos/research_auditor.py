@@ -1,6 +1,7 @@
 """Standalone research audit of the offline CIO/CRO benchmark."""
 import argparse
 from datetime import date, timedelta
+from decimal import Decimal
 import math
 import json
 
@@ -200,6 +201,33 @@ def audit_financial(context, panel, *, submission=None):
         result["reason"] = "REPORT_SCHEMA"
     result["audit_sha256"] = digest(result)
     return result
+
+
+def audit_holdings(rows, cio, cro):
+    def matches(actual, expected):
+        return type(actual) in (int, float) and math.isclose(actual, float(expected), rel_tol=1e-12, abs_tol=0)
+
+    amounts = {}
+    currencies = {}
+    for row in rows:
+        amount = Decimal(str(row["market_value_twd"]))
+        amounts[row["ticker"]] = amount
+        currency = row["currency"]
+        currencies[currency] = currencies.get(currency, 0) + amount
+    total = sum(amounts.values())
+    require(exact(cio, "total_twd weights currency_weights") and matches(cio["total_twd"], total),
+            "HOLDINGS_TOTAL")
+    for field, values in (("weights", amounts), ("currency_weights", currencies)):
+        weights = cio[field]
+        require(type(weights) is dict and weights.keys() == values.keys() and
+                all(matches(weights[k], v / total) for k, v in values.items()), "HOLDINGS_WEIGHTS")
+    largest = max(amounts.values())
+    leader = min(k for k, v in amounts.items() if v == largest)
+    require(exact(cro, "largest top_three hhi") and cro["largest"] == leader and
+            matches(cro["top_three"], sum(sorted(amounts.values())[-3:]) / total) and
+            matches(cro["hhi"], sum(v * v for v in amounts.values()) / (total * total)),
+            "HOLDINGS_CONCENTRATION")
+    return "REPRODUCED"
 
 
 def main():

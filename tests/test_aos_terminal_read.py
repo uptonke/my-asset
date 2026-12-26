@@ -147,3 +147,53 @@ class TerminalReadTests(TestCase):
         self.assertFalse(failed["ok"])
         self.assertTrue((self.service.channel / "request.json").exists())
         self.assertNotIn("private", json.dumps(failed))
+
+    def team(self):
+        grants = []
+        for agent in ("CIO", "CRO", "AUDITOR"):
+            grants = self.command("grant", **{**self.scope, "agent": agent})["grants"]
+        return {g["agent"]: g["id"] for g in grants}
+
+    def test_team_uses_one_snapshot_and_private_terminal_only(self):
+        from unittest.mock import mock_open
+
+        targets = self.team()
+        with patch("aos.terminal_read.datetime", wraps=datetime) as clock, \
+                patch("aos.terminal_read.open", mock_open()) as tty:
+            clock.now.return_value = self.clock
+            reply = self.command("analyze", targets=targets)
+        self.assertTrue(reply["ok"])
+        self.assertEqual(reply["analyzed"], targets)
+        self.assertEqual(set(reply), {"id", "ok", "checked", "nonce", "grants", "analyzed", "terminal"})
+        self.assertEqual(self.paths, ["/auth/v1/user", "/rest/v1/portfolio_db?id=eq.1&select=id,history_data,ledger_data"])
+        tty.assert_called_once_with("/dev/tty", "w", encoding="utf-8")
+        output = tty().write.call_args.args[0]
+        for label in ("CIO", "CRO", "研究稽核", "550.00", "100.00%", "2026-07-10"):
+            self.assertIn(label, output)
+        self.assertNotIn("1050", output)
+        self.assertNotIn("market_value_twd", json.dumps(reply))
+
+    def test_each_team_grant_mandatory_before_any_fetch(self):
+        targets = self.team()
+        self.assertFalse(self.command("analyze", targets={**targets, "CRO": targets["CIO"]})["ok"])
+        for role in targets:
+            self.assertFalse(self.command("analyze", targets={k: v for k, v in targets.items() if k != role})["ok"])
+            self.command("revoke", target=targets[role])
+            self.assertFalse(self.command("analyze", targets=targets)["ok"])
+            renewed = self.team()
+            self.assertFalse(self.command("analyze", targets=targets)["ok"])
+            targets = renewed
+        for change in (dict(purpose="monitor"), dict(field="nav")):
+            scope = {**self.scope, **change}
+            grants = self.command("grant", **scope)["grants"]
+            wrong = next(g["id"] for g in grants if all(g[k] == v for k, v in scope.items()))
+            self.assertFalse(self.command("analyze", targets={**targets, "CIO": wrong})["ok"])
+        self.http.request.assert_not_called()
+
+    def test_unverified_team_read_never_opens_output(self):
+        targets = self.team()
+        self.user["id"] = str(uuid4())
+        with patch("aos.terminal_read.open") as tty:
+            self.assertFalse(self.command("analyze", targets=targets)["ok"])
+        tty.assert_not_called()
+        self.assertEqual(self.paths, ["/auth/v1/user"])

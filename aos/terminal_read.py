@@ -10,7 +10,8 @@ import re
 import sys
 from uuid import UUID
 
-from aos.owner_grants import OwnerSession, serve
+from aos.owner_grants import AGENTS, OwnerSession, serve
+from aos.orchestrator import coordinate_holdings
 
 HOST = "yrccanqxzrcoknzabifz.supabase.co"
 SOURCE = "/rest/v1/portfolio_db?id=eq.1&select=id,history_data,ledger_data"
@@ -51,6 +52,25 @@ def project(rows, field):
                 captured_at=verified["captured_at"], field=field, value=value)
 
 
+def holdings_report(snapshot):
+    result = coordinate_holdings(snapshot["value"])
+    cio, cro = result["CIO"], result["CRO"]
+    weights = cio["weights"]
+    lines = [
+        f"持倉分析 · 估值日 {snapshot['date']} · 行情截止 {snapshot['cutoff_date']}",
+        f"CIO · {len(weights)} 項持倉 · 合計 TWD {cio['total_twd']:,.2f}（不含現金）",
+    ]
+    for ticker in sorted(weights, key=lambda t: (-weights[t], t)):
+        lines.append(f"  {ticker}  {weights[ticker]:.2%}")
+    lines.append("計價幣別占比 · " + "、".join(f"{c} {w:.2%}" for c, w in cio["currency_weights"].items()))
+    lines.extend([
+        f"CRO · 最大持倉 {cro['largest']} {weights[cro['largest']]:.2%} · 前三大合計 {cro['top_three']:.2%}",
+        f"持倉集中度 HHI {cro['hhi']:.4f}（越接近 1 越集中）",
+        "研究稽核 · 同一快照全量重算一致，未另行查價。僅供研究。",
+    ])
+    return "\n".join(lines) + "\n"
+
+
 class TerminalSession(OwnerSession):
     terminal = True
 
@@ -80,23 +100,46 @@ class TerminalSession(OwnerSession):
         if field not in SUPPORTED:
             raise PermissionError("READ_DENIED")
 
-        def fetch():
-            try:
-                user = self._get("/auth/v1/user", 65536)
-                if user.get("id") != self.uid or user.get("role") != "authenticated" or user.get("is_anonymous") is not False:
-                    raise PermissionError("OWNER_REQUIRED")
-                return project(self._get(SOURCE, 16 * 1024 * 1024), field)
-            except PermissionError:
-                raise
-            except (HTTPException, OSError, ImportError, LookupError, AttributeError, TypeError, ValueError,
-                    StopIteration, ArithmeticError, RecursionError):
-                raise ValueError("SOURCE_UNVERIFIED") from None
+        return self.authorized(target, scope, "read", lambda: self._fetch(field))
 
-        return self.authorized(target, scope, "read", fetch)
+    def _fetch(self, field):
+        try:
+            user = self._get("/auth/v1/user", 65536)
+            if user.get("id") != self.uid or user.get("role") != "authenticated" or user.get("is_anonymous") is not False:
+                raise PermissionError("OWNER_REQUIRED")
+            return project(self._get(SOURCE, 16 * 1024 * 1024), field)
+        except PermissionError:
+            raise
+        except (HTTPException, OSError, ImportError, LookupError, AttributeError, TypeError, ValueError,
+                StopIteration, ArithmeticError, RecursionError):
+            raise ValueError("SOURCE_UNVERIFIED") from None
+
+    def _analyze(self, targets):
+        if type(targets) is not dict or set(targets) != set(AGENTS) or not all(
+                isinstance(v, str) for v in targets.values()):
+            raise PermissionError("TEAM_REQUIRED")
+        requests = [(targets[role], dict(portfolio=self.portfolio, agent=role, purpose="research",
+                                        field="positions")) for role in AGENTS]
+
+        def run():
+            report = holdings_report(self._fetch("positions"))
+            try:
+                with open("/dev/tty", "w", encoding="utf-8") as terminal:
+                    terminal.write(report)
+            except OSError:
+                raise ValueError("PRIVATE_TERMINAL_REQUIRED") from None
+
+        self.authorized_group(requests, "read", run)
 
     def reply(self, command):
         if command["action"] == "grant" and command["field"] not in SUPPORTED:
             raise PermissionError("UNSUPPORTED_FIELD")
+        if command["action"] == "analyze":
+            request = command.copy()
+            targets = request.pop("targets")
+            grants = self.apply(dict(request, action="list"))
+            self._analyze(targets)
+            return dict(ok=True, grants=grants, terminal=list(SUPPORTED), analyzed=targets)
         if command["action"] != "verify":
             return dict(super().reply(command), terminal=list(SUPPORTED))
         keys = {"portfolio", "field", "purpose", "agent"}

@@ -5,12 +5,12 @@ import json
 import math
 
 from .dual_benchmark import CASES, NAV, RISK, _context, benchmark_role
-from .dual_research_agent import run_dual_research
+from .dual_research_agent import cio_holdings, cro_holdings, run_dual_research
 from .independent_financial import financial_context
 from .independent_te import check_tracking_error, fixture_panel
 from .provider_contract import ContractError
 from .research_auditor import (COMPLETE, FINANCIAL_ASSIGNMENTS, FINANCIAL_MISSION, audit,
-                               audit_financial, _check_role, financial_policy, financial_role)
+                               audit_financial, audit_holdings, _check_role, financial_policy, financial_role)
 from .safe_function_calling import (CALL_TIMEOUT_MS, Policy, ReplayContext,
                                     check_resources, digest, require)
 from .single_research_agent import run_research
@@ -148,6 +148,25 @@ def coordinate(task, *, context, budget, criteria=None, invalid_plan=False, pane
             result["findings"] = rows
     result["report_sha256"] = digest(result)
     return result
+
+
+def coordinate_holdings(rows):
+    require(type(rows) is list and rows, "NO_POSITIONS")
+    seen = set()
+    for row in rows:
+        require(type(row) is dict and set(row) == {"ticker", "currency", "shares", "market_value_twd"},
+                "POSITION_SCHEMA")
+        ticker = row["ticker"]
+        require(type(ticker) is str and ticker.strip() and ticker.isprintable() and ticker not in seen
+                and row["currency"] in ("TWD", "USD"), "POSITION_IDENTITY")
+        seen.add(ticker)
+        for value in (row["market_value_twd"], row["shares"]):
+            require(type(value) in (float, int) and 0 < value < math.inf, "POSITION_VALUE")
+    cio = cio_holdings(rows)
+    cro = cro_holdings(rows)
+    audit_result = audit_holdings(rows, cio, cro)
+    require(audit_result == "REPRODUCED", "HOLDINGS_UNVERIFIED")
+    return {"CIO": cio, "CRO": cro, "AUDITOR": audit_result}
 
 
 def main():

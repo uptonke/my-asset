@@ -1,6 +1,7 @@
 """Coordinate a CIO and CRO on one point-in-time synthetic research snapshot."""
 from copy import deepcopy
 from dataclasses import dataclass
+import math
 import re
 
 from .provider_contract import ContractError
@@ -124,3 +125,19 @@ def run_dual_research(mission_id, *, context, budget, cio, cro):
     }
     report["report_sha256"] = digest(report)
     return report
+
+
+def cio_holdings(rows):
+    total = math.fsum(row["market_value_twd"] for row in rows)
+    weights = {row["ticker"]: row["market_value_twd"] / total for row in rows}
+    currencies = {c: math.fsum(weights[r["ticker"]] for r in rows if r["currency"] == c)
+                  for c in sorted({r["currency"] for r in rows})}
+    return dict(total_twd=total, weights=weights, currency_weights=currencies)
+
+
+def cro_holdings(rows):
+    ranked = sorted(rows, key=lambda r: (-r["market_value_twd"], r["ticker"]))
+    values = [r["market_value_twd"] for r in ranked]
+    total = math.fsum(values)
+    return dict(largest=ranked[0]["ticker"], top_three=math.fsum(values[:3]) / total,
+                hhi=math.fsum((v / total) ** 2 for v in values))
