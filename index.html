@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="assets/css/99-aloc-workspace.css?v=aloc-v463a-ui467">
 <link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=ui-responsive-v120-ci1">
 <link rel="stylesheet" href="assets/css/99-attr-workspace.css?v=attr-v464a-ui467">
-<link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610-lab1">
+<link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610-lab1-focus1">
 <link rel="stylesheet" href="assets/css/99-audt-workspace.css?v=audt-ui4918-compact">
 <link rel="stylesheet" href="assets/css/98-port-overview.css?v=port-v4621a">
 <link rel="stylesheet" href="assets/css/99-perf-workspace.css?v=perf-v466-ui467">
@@ -99,7 +99,8 @@
                 </div>
             </div>
 
-            <div class="terminal-toolbar">
+            <button v-if="currentTab==='econometrics'" type="button" class="terminal-secondary-button econ-controls-toggle" aria-controls="terminal-actions terminal-settings" :aria-expanded="econControlsOpen" @click="econControlsOpen=!econControlsOpen">操作與設定<span aria-hidden="true">{{ econControlsOpen ? ' −' : ' +' }}</span></button>
+            <div id="terminal-actions" class="terminal-toolbar" v-show="currentTab!=='econometrics' || econControlsOpen">
     <a class="tool-btn tool-btn-blue terminal-hq" href="./hq.html" aria-label="HQ 研究總部" title="進入 AOS 研究總部（模擬辦公室）">
         <span>HQ<span class="terminal-hq-label"> 研究總部</span></span>
     </a>
@@ -158,7 +159,7 @@
     </button>
 </div>
         </div>
-    <section class="terminal-settings-strip" aria-label="投組設定">
+    <section class="terminal-settings-strip" id="terminal-settings" aria-label="投組設定" v-show="currentTab!=='econometrics' || econControlsOpen">
         <label class="terminal-setting-field" for="terminal-fx"><span>USD/TWD</span>
             <input id="terminal-fx" :value="effectiveExchangeRate" :title="autoFxOverlay !== null ? '目前顯示 Sheet 同步 USD-TWD（未覆寫雲端手動設定）；手動修改後將關閉覆蓋並儲存' : '手動儲存的 USD/TWD 匯率'" @change="commitTerminalSetting('exchangeRate', $event.target)" type="number" min="0.01" step="any" inputmode="decimal">
         </label>
@@ -1853,6 +1854,10 @@
 
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 基礎資料生成 <time :datetime="performanceAttribution?.ops_metadata?.base_generated_at || performanceAttribution?.generated_at || null">{{ riskTaipeiTime(performanceAttribution?.ops_metadata?.base_generated_at || performanceAttribution?.generated_at) }}</time></div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
+                            <p v-if="performanceAttribution" class="terminal-report-source" role="status">
+                                <template v-if="labData?.gmm?.status==='OK' && Number.isFinite(labData.gmm.p_value)">因子定價 · {{ labData.n }} 週截至 {{ labData.end }} · Hansen J 檢定 p {{ labP(labData.gmm.p_value) }}，{{ labData.gmm.p_value < 0.05 ? '在 5% 水準拒絕定價限制' : '在 5% 水準未拒絕定價限制' }}。</template>
+                                <template v-else>{{ econDetailBusy ? econDetailProgress : econDetailError ? '計量明細讀取失敗，可在下方重試。' : econDisplayReport ? '本期無可用的因子定價檢定結果。' : '計量明細尚未載入。' }}</template>
+                            </p>
                         <details id="monte-carlo-research-v249" class="production-diagnostic policy-console mc-dashboard">
 <summary class="research-module-head"><span class="research-module-name">蒙地卡羅風險研究<small>{{ performanceAttribution?.monte_carlo_research?.version || 'Monte Carlo' }} · RESEARCH_ONLY</small></span><span class="research-state">{{ mcResearchState.status }}</span></summary>
 <div class="research-module-body mc-body" v-if="!mcResearchState.note && performanceAttribution?.monte_carlo_research?.research_only === true && performanceAttribution?.monte_carlo_research?.execution_permission === false">
@@ -10984,7 +10989,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1-shanken1-detail1-mcstate1"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1-shanken1-detail1-mcstate1-focus1"></script>
 <script src="assets/js/quant-main-display.js?v=ui-ia-v110"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
