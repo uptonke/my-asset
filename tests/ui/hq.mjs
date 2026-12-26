@@ -17,6 +17,10 @@ const origin = 'http://localhost:4175',
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
 const failures = [];
 const desktop = { width: 1440, height: 900 };
+function isRendererFile(pathname) {
+  const name = path.posix.basename(pathname);
+  return name === 'view.mjs' || name.startsWith('three.');
+}
 async function open(viewport = desktop, config = {}) {
   const page = await browser.newPage({ viewport, serviceWorkers: 'block', ...config });
   page.setDefaultTimeout(45000);
@@ -120,7 +124,9 @@ async function walkThrough() {
   });
   await page.goto(url);
   await rendered(page, 2);
-  assert(files.includes('/assets/hq/vendor/three.module.min.js'));
+  const renderer = files.filter(isRendererFile);
+  assert(renderer.includes('/assets/hq/view.mjs'));
+  assert(renderer.includes('/assets/hq/vendor/three.module.min.js'));
   const canvas = page.locator('#office3d');
   const first = await screenshot(page, 'office');
   const png = PNG.sync.read(first);
@@ -863,10 +869,8 @@ async function status() {
     await checkFloorAlerts(page);
     assert.ok(!(await page.innerText('#directory')).includes('Liv Smith'));
     assert.equal(await page.getByLabel('繼續模擬').count(), 1);
-    assert.equal(
-      files.some((p) => /three\.|view\.mjs/.test(p)),
-      false
-    );
+    assert(files.includes('/assets/hq/review.mjs'));
+    assert.deepEqual(files.filter(isRendererFile), []);
     assert.equal(await page.evaluate(() => document.body.scrollWidth > innerWidth), false);
     if (mobile) await screenshot(page, 'compact');
     await taskCenter(page, mobile);
