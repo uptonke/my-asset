@@ -159,7 +159,7 @@
     </button>
 </div>
         </div>
-    <section id="terminal-settings" class="terminal-settings-strip" aria-label="投組設定" v-show="currentTab!=='econometrics' || econControlsOpen">
+    <section class="terminal-settings-strip" id="terminal-settings" aria-label="投組設定" v-show="currentTab!=='econometrics' || econControlsOpen">
         <label class="terminal-setting-field" for="terminal-fx"><span>USD/TWD</span>
             <input id="terminal-fx" :value="effectiveExchangeRate" :title="autoFxOverlay !== null ? '目前顯示 Sheet 同步 USD-TWD（未覆寫雲端手動設定）；手動修改後將關閉覆蓋並儲存' : '手動儲存的 USD/TWD 匯率'" @change="commitTerminalSetting('exchangeRate', $event.target)" type="number" min="0.01" step="any" inputmode="decimal">
         </label>
