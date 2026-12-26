@@ -131,6 +131,9 @@ jobs:
       - name: BAYES 0.1 Beta-Bernoulli event rate (offline)
         run: python -m unittest discover -s tests -p test_bayes_event_rate.py
 
+      - name: BAYES 0.2 binned Bayesian calibration (offline)
+        run: python -m unittest discover -s tests -p test_bayes_binned_calibration.py
+
       - name: AOS provider contract (offline)
         run: python -m unittest discover -s tests -p test_aos_provider_contract.py
 
