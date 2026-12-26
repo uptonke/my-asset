@@ -126,7 +126,7 @@ Validate Performance Attribution 完整執行 `python3 -m unittest discover -s t
 
 ## I　Gemini Lite 真實模型接入
 
-[ADR 0024](../adr/0024-aos-gemini-lite.md) 的候選程式只讓持有人手動驗證一份公開合成 NAV 查詢計畫。CI 待驗，尚未部署或實測 Gemini。私人持倉、HQ 派工、排程、交易與寫入權限均維持原狀。
+[ADR 0024](../adr/0024-aos-gemini-lite.md) 的候選程式只讓持有人手動驗證一份公開合成 NAV 查詢計畫。已部署的 v1 使用專用金鑰。共用金鑰版須重新部署，真實模型回應待驗。私人持倉、HQ 派工、排程、交易與寫入權限均維持原狀。
 
 | 操作 | 預期結果 |
 | --- | --- |
@@ -134,8 +134,8 @@ Validate Performance Attribution 完整執行 `python3 -m unittest discover -s t
 | `python3 -m aos.gemini_lite --check` | 部署後透過 Supabase Auth 核對持有人，核對兩份摘要並顯示金鑰是否已設定。零次 Gemini 請求，無法驗證金鑰是否可用 |
 | `python3 -m aos.gemini_lite --generate` | 另行授權付費後才使用。每次最多送出一份固定請求至 gemini-3.8-flash，30 秒逾時，不重送。AOS 驗證成功顯示 PLAN_VALIDATED_OFFLINE、計畫摘要與 token 用量，未提供的用量與實際帳款保留 null |
 
-部署須另行授權，僅部署 `aos-gemini-lite` 並一併打包相鄰 planner 的模組依賴，保持 JWT 驗證開啟。沿用 Supabase 內建 URL、anon key 與既有 `AGENT_OWNER_UID`。模型只讀專用的 `AOS_LITE_GEMINI_KEY`，無金鑰時仍可驗證持有人並回報停用。遠端操作在本機設定 `SUPABASE_PUBLISHABLE_KEY`，於互動式終端機隱藏輸入持有人 access token。不要將 token 放在命令列、聊天或 CI。
+部署須另行授權，僅部署 `aos-gemini-lite` 並一併打包相鄰 planner 的模組依賴，保持 JWT 驗證開啟。沿用 Supabase 內建 URL、anon key 與既有 `AGENT_OWNER_UID`。Lite 只讀現有的 `GEMINI_API_KEY`，無須新增 Secret，無金鑰時仍可驗證持有人並回報停用。遠端操作在本機設定 `SUPABASE_PUBLISHABLE_KEY`，於互動式終端機隱藏輸入持有人 access token。不要將 token 放在命令列、聊天或 CI。
 
-閘道只接受固定輸入，拒絕其他模型、任意提示詞和非持有人。AOS 依 AOS_PROVIDER_V010 和 AOS_PLAN_VALIDATOR_V031 複核計畫，實際工具執行次數為零。Lite 無跨請求次數上限，重複操作可能重複計費。逾時或回應未通過驗證時，先查供應商用量。Lite 結果不能用於正式版付費驗收。
+閘道只接受固定輸入，拒絕其他模型、任意提示詞和非持有人。AOS 依 AOS_PROVIDER_V010 和 AOS_PLAN_VALIDATOR_V031 複核計畫，實際工具執行次數為零。Lite 與 AGENT 共用供應商配額與帳單。AGENT 代理的每日及每月次數限制僅適用於該代理，Lite 無跨請求次數上限，重複操作可能重複計費。逾時或回應未通過驗證時，先查供應商用量。Lite 結果不能用於正式版付費驗收。
 
-離線回歸由 Validation Gate 執行 `node --test tests/test_aos_gemini_lite.mjs` 和 `python -m unittest discover -s tests -p test_aos_gemini_lite.py`。另須在授權部署後核對停用狀態、持有人與非持有人、模型版本及真實回應。無資料庫遷移。回退可 revert 本段提交，若已部署則另行停用服務、移除專用 secret 並在供應商端撤銷金鑰。
+離線回歸由 Validation Gate 執行 `node --test tests/test_aos_gemini_lite.mjs` 和 `python -m unittest discover -s tests -p test_aos_gemini_lite.py`。另須在授權部署後核對停用狀態、持有人與非持有人、模型版本及真實回應。無資料庫遷移。回退可 revert 本段提交，若已部署則單獨停用 Lite 函式，或在未設定專用金鑰時回復 v1。保留共用金鑰，以免中斷其他服務。

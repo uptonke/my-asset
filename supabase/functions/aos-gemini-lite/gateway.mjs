@@ -78,7 +78,7 @@ export function createLiteGateway(env, fetcher = fetch) {
     } catch {
       return fail('INVALID_REQUEST', 400);
     }
-    const key = env('AOS_LITE_GEMINI_KEY');
+    const key = env('GEMINI_API_KEY');
     const enabled = typeof key === 'string' && /^[\x21-\x7e]{1,512}$/.test(key);
     try {
       const auth = await fetcher(url + '/auth/v1/user', {
@@ -96,7 +96,7 @@ export function createLiteGateway(env, fetcher = fetch) {
       request_sha256: prepared.request_sha256 };
     if (request.action === 'prepare') return json({ ...binding, enabled, provider_attempted: false });
     if (request.payload_sha256 !== prepared.payload_sha256) return fail('INVALID_REQUEST', 400);
-    if (!enabled || env('AOS_LITE_GEMINI_KEY') !== key || env('AGENT_OWNER_UID') !== owner || env('SUPABASE_URL') !== url)
+    if (!enabled || env('GEMINI_API_KEY') !== key || env('AGENT_OWNER_UID') !== owner || env('SUPABASE_URL') !== url)
       return fail('DISABLED', 503);
     try {
       const response = await fetcher(endpoint, {
