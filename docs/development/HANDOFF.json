@@ -1119,6 +1119,13 @@
       "next": "PR 412 merged; ADR 0019 lifts offline STAT pause (no live/ranking authority). AS-01/AS-02 fixes in candidate PR; AS-03..AS-07 tracked as follow-up."
     },
     {
+      "id": "BAYES-010",
+      "status": "IMPLEMENTED",
+      "scope": "Offline pure-stdlib Beta-Bernoulli base-rate estimator (scripts/bayes_event_rate.py) with synthetic tests, mutation witness, and STAT regression checks.",
+      "evidence": [],
+      "next": "Verify PR Validation Gate CI. Keep research-only; do not write forecast.v1 or alter STAT calibration.v1. Phase 0.2 requires frozen protocol and time replay."
+    },
+    {
       "id": "MC-INNOVATION-DIAGNOSTICS",
       "status": "CI_PASS",
       "scope": "Offline RESEARCH_ONLY innovation diagnostics (LB/ARCH-LM, Normal/t/Skewed-t/GED/Empirical/GPD), OFAT comparators, schemas, mode-0600 CSV CLI, and default-off --innovation-diagnostics hook.",

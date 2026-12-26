@@ -128,6 +128,9 @@ jobs:
       - name: STAT probability scoring and calibration (offline)
         run: python -m unittest discover -s tests -p test_stat_probability_calibration.py
 
+      - name: BAYES 0.1 Beta-Bernoulli event rate (offline)
+        run: python -m unittest discover -s tests -p test_bayes_event_rate.py
+
       - name: AOS provider contract (offline)
         run: python -m unittest discover -s tests -p test_aos_provider_contract.py
 
