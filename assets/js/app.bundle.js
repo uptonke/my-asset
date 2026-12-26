@@ -1897,7 +1897,7 @@ ${JSON.stringify(croCompact(candidates))}
         const labTab = ref(0), labIntercept = ref(0), labAsset = ref(0), labSquared = ref(0), labShock = ref(0);
         const labNames = ['全球股票','台灣股票'];
         const labNum = (x, digits=4) => Number.isFinite(x) ? x.toFixed(digits) : '—';
-        const labPct = x => Number.isFinite(x) ? labNum(100*x,3)+'%' : '—';
+        const labPct = (x,digits=3) => Number.isFinite(x) ? labNum(100*x,digits)+'%' : '—';
         const labP = x => Number.isFinite(x) && x<0.0001 ? '<0.0001' : labNum(x);
         const labData = computed(() => {
             const report = econDisplayReport.value, w = report?.estimator_workspace;
@@ -1931,7 +1931,15 @@ ${JSON.stringify(croCompact(candidates))}
                 row.style={left:(row.value<0?50-width:50)+'%',width:width+'%'};
                 row.display=labTab.value===1?labNum(row.value):labPct(row.value);
             }
-            return {m,tests:s?.tests,rows,title,unit,decision:({STATIONARY:'支持平穩',NONSTATIONARY:'支持非平穩',CONFLICT:'檢定結論衝突',INCONCLUSIVE:'證據不足'})[s?.tests?.decision]};
+            const raw=m?.raw_se?.[labIntercept.value], adjusted=m?.se?.[labIntercept.value];
+            let correction='';
+            if (Number.isFinite(raw) && Number.isFinite(adjusted)) {
+                const bp=(adjusted-raw)*10000;
+                correction=bp===0 ? '本期報告中，修正前後的標準誤相同。'
+                    : '修正後標準誤'+(bp>0?'增加':'減少')+Number(Math.abs(bp).toPrecision(4))+' 個基點。';
+                if (bp!==0 && labPct(raw,4)===labPct(adjusted,4)) correction+='差異小於顯示精度，四捨五入後相同。';
+            }
+            return {m,correction,tests:s?.tests,rows,title,unit,decision:({STATIONARY:'支持平穩',NONSTATIONARY:'支持非平穩',CONFLICT:'檢定結論衝突',INCONCLUSIVE:'證據不足'})[s?.tests?.decision]};
         });
         // End private estimator workspace
         watch([performanceAttribution,isLoggedIn], ([next,logged],[previous,wasLogged]) => {
