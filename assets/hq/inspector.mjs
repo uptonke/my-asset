@@ -2,6 +2,7 @@ import { activity, speaker } from './activity.mjs';
 import { icon } from './icons.mjs';
 import { floors, floorOf, floorQueues, rooms, staff, clock, stateName } from './office.mjs';
 import { grantPanel } from './grants.mjs';
+import { researchLink, researchPanel, taskSession } from './research.mjs';
 import { eventLabels, reviewHistory } from './review.mjs';
 import { runStage, taskPanel } from './tasks.mjs';
 import { monitorId } from './monitor.mjs';
@@ -211,7 +212,8 @@ export function inspector(invalidate, read, decide, connection) {
     panel = el('panel'),
     detail = el('detail'),
     menu = el('rooms');
-  const drafts = new Set();
+  const session = taskSession();
+  const research = researchPanel(node, session);
   let board, lastLiveAt;
   let currentFloor = floors[0];
   let lastFrame, used;
@@ -459,8 +461,8 @@ export function inspector(invalidate, read, decide, connection) {
     content.replaceChildren();
     content.dataset.source = section === 'aos' ? 'unknown' : 'sim';
     if (section === 'aos') {
-      content.append(node('strong', '', 'AOS 審核狀態未知'),
-        node('p', '', '尚未接入執行端的待審清單與決定回執。公開簡報僅供閱讀，模擬核准與退回不會送到 AOS。'));
+      content.append(node('strong', '', '真實 AOS 審核狀態未知'),
+        node('p', '', '尚未接入執行端的待審清單與決定回執。公開簡報僅供閱讀，模擬核准與退回不會送到 AOS。'), researchLink(node, show));
       return;
     }
     if (section === 'history') {
@@ -492,6 +494,7 @@ export function inspector(invalidate, read, decide, connection) {
     if (next?.kind === 'room') switchFloor(floorOf(next.id));
     toggleMenu(false);
     prior = !back && next?.kind === 'agent' && selected?.kind !== 'agent' ? selected : null;
+    if (next?.kind === 'research') prior = selected;
     if (next?.kind === 'grants') prior = selected?.kind === 'tasks' ? selected : { kind: 'settings' };
     board = null;
     selected = next;
@@ -521,6 +524,7 @@ export function inspector(invalidate, read, decide, connection) {
     const heading = {
       agents: '總部成員',
       tasks: '任務中心',
+      research: '模擬研究與審閱',
       pending: '核准與退回中心',
       activity: '辦公室動態 · 模擬活動',
       room: room?.name,
@@ -529,9 +533,13 @@ export function inspector(invalidate, read, decide, connection) {
       grants: '私人資產授權',
     };
     el('heading').textContent = heading[kind];
+    if (kind === 'research') {
+      if (!session.busy) research.render();
+      detail.append(research.panel);
+    }
     if (kind === 'pending') reviewCenter(next);
     if (kind === 'tasks') {
-      board = taskPanel(node, next, drafts, show);
+      board = taskPanel(node, next, session, show);
       detail.append(board.panel);
     }
     if (kind === 'grants') detail.append(grantPanel(node));

@@ -420,7 +420,10 @@ async function decisions(page, mode) {
   assert.match(await page.innerText('.reviews'), /Kai Wong · 已核准.*釐清不一致的內容/s);
   await page.getByRole('button', { name: 'AOS 審核' }).click();
   assert.match(await page.innerText('.reviews'), /審核狀態未知/);
-  assert.equal(await page.locator('.reviews button').count(), 0);
+  assert.equal(await page.locator('.reviews button:not(.offline-open)').count(), 0);
+  await page.click('.reviews .offline-open');
+  assert.equal(await page.getAttribute('.offline-research', 'data-source'), 'sim');
+  await page.click('#back');
   await page.click('#agents');
   await agent(11);
   assert.equal(await status(), '受阻');
@@ -681,6 +684,35 @@ async function storageFallback() {
   console.log('Tab storage denial leaves an operational in-memory office');
 }
 
+async function syntheticResearch(page, mobile) {
+  const samples = JSON.parse(execFileSync('python3', ['-m', 'aos.hq_task_contract'], { encoding: 'utf8' }));
+  await page.click('#tasks');
+  await page.click('.task-board .offline-open:visible');
+  const panel = page.locator('.offline-research');
+  const upload = (selector, data) => panel.locator(selector).setInputFiles({
+    name: 'samples.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)),
+  });
+  await upload(':scope > .file-choice input', samples);
+  const pending = panel.locator('[data-status="AWAITING_REVIEW"]');
+  await pending.locator('summary').first().click();
+  assert.equal(await panel.locator('.research-card').count(), 10);
+  assert.equal(await panel.locator('.review-request').count(), 1);
+  await pending.locator('.task-proof summary').click();
+  assert.match(await pending.innerText(), /缺少第二個獨立來源.*SYNTHETIC_HOLDINGS/s);
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  if (mobile) await screenshot(page, 'synthetic-evidence-mobile');
+  await pending.locator('select').selectOption('CHECK_METHOD');
+  await pending.locator('button').click();
+  await panel.locator('.command-row').waitFor();
+  assert.match(await panel.innerText(), /模擬草稿未送出/);
+  assert.equal(await pending.count(), 1);
+  if (!mobile) await screenshot(page, 'synthetic-request-desktop');
+  await upload('.command-row input', samples.returned);
+  await panel.getByText('模擬 · 資料不可驗證').waitFor();
+  assert.equal(await panel.locator('.research-card').count(), 0);
+  await page.click('#close');
+}
+
 async function taskCenter(page, mobile) {
   await page.click('#tasks');
   assert.equal(await page.innerText('#heading'), '任務中心');
@@ -874,6 +906,7 @@ async function status() {
     assert.equal(await page.evaluate(() => document.body.scrollWidth > innerWidth), false);
     if (mobile) await screenshot(page, 'compact');
     await taskCenter(page, mobile);
+    await syntheticResearch(page, mobile);
     await monitorProjection(page, mobile);
     await grantProjection(page, mobile);
     await page.locator('#directory .row').first().click();
