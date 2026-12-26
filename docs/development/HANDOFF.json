@@ -1083,14 +1083,30 @@
           "id": 393
         }
       ],
-      "next": "PR 393 merged; CI passed. Feature expansion paused after AGENT-STAT-INTEGRATION hardening; independent review and real data remain pending; research-only."
+      "next": "PR 393 merged; offline review CONDITIONAL_GO_OFFLINE_ONLY (AGENT_STAT_INDEPENDENT_REVIEW_202612.md). STAT expansion remains paused pending owner decision; real data unauthorized."
     },
     {
       "id": "AGENT-STAT-INTEGRATION",
-      "status": "IMPLEMENTED",
+      "status": "CI_PASS",
       "scope": "Accepted ADR 0018 offline integration: cross-module forecast.v1 to calibration.v1 regression suite, STAT scoring authority metadata, research-only boundaries.",
-      "evidence": [],
-      "next": "Verify PR Validation Gate CI, then run independent AGENT+STAT review. Pause STAT feature expansion; live data and prospective collection require authorization."
+      "evidence": [
+        {
+          "target": "480022f69224295c1dae9ea25338b48e11c10fbd",
+          "kind": "run",
+          "id": 51493750351
+        },
+        {
+          "target": "480022f69224295c1dae9ea25338b48e11c10fbd",
+          "kind": "run",
+          "id": 51493750324
+        },
+        {
+          "target": "607fb9bfdde6028b1772016c5f2c6089e4ed8d63",
+          "kind": "pr",
+          "id": 400
+        }
+      ],
+      "next": "Offline review CONDITIONAL_GO_OFFLINE_ONLY (0 BLOCKER/HIGH, 2 MEDIUM/5 LOW; see AGENT_STAT_INDEPENDENT_REVIEW_202612.md). STAT remains paused pending owner decision on fixes or BAYES 0.1."
     },
     {
       "id": "MC-INNOVATION-DIAGNOSTICS",
