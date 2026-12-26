@@ -1640,6 +1640,7 @@ ${JSON.stringify(croCompact(candidates))}
         }
 
         const currentTab = ref('summary');
+        const econControlsOpen = ref(false);
         const analyticsViewMode = ref('risk');
         const isAiExpanded = ref(false);
         const isHistoryExpanded = ref(false);
@@ -9423,7 +9424,9 @@ chartFire.update();
         resizeAllCharts();
     });
 });
+        watch(econControlsOpen, updateStickyHeaderOffsets, {flush:'post'});
         watch(currentTab, async () => {
+            econControlsOpen.value = false;
             await nextTick();
             updateStickyHeaderOffsets();
             updateCharts();
@@ -10873,7 +10876,7 @@ chartFire.update();
 
         return {
             filteredHoldingsGroups, holdingsVisibleStats, analyticsViewMode, holdingsActionFilter, holdingsViewOptions, holdingsSortOptions, holdingsActionSummary, goToTab, historyIntegrityRisk, historyIntegrityBadge, alertCenterItems, alertCenterSections, tradeBufferBasePct, tradeBufferPresets, tradeBufferProfile, applyTradeBuffer, nudgeTradeBuffer, rebalanceCockpitRows, rebalanceCockpitBuckets, tradeBufferSummary, rebalancePostTradeEstimate, txPreview,
-            currentTab, showHistoryModal, isUpdating,
+            currentTab, econControlsOpen, showHistoryModal, isUpdating,
             rosAllowed, rosActive, rosLayout, rosInspector, rosTray, rosTrayTab, rosSelectedHolding, rosAllHoldings, rosHoldingResults, rosHoldingMatchCount, rosSelectedHoldingDetail, rosEvidenceRows, rosTaskRows, rosQuery, rosCurrent, rosResults, rosIsMigrated, rosInspectorSummary, setResearchLayout, setResearchTrayTab, onResearchTrayTabKey, selectResearchHolding, clearResearchHolding, toggleResearchInspector, toggleResearchTray, closeResearchInspector, closeResearchTray, openResearchPalette, closeResearchPalette, onResearchPaletteClosed, chooseResearchRoute, onResearchPaletteKey,
             policyMinDate, policyDisplayStatus, policyBuckets, policyLimitFields, policyConsole, policyBusy, policyError, policyNotice, policyDraft, policyPreview, policyConfirmed, policyHistory, policyTotal, policyValidation, policyLoad, policyNewDraft, policyCopyResearch, policyPrepare, policyApprove,
             transactions, groupedHoldings, filteredGroupedHoldings, categoryTotals, riskTotals, portfolioStats,
