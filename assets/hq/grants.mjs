@@ -1,0 +1,165 @@
+const agents = { CIO: 'CIO 投資長', CRO: 'CRO 風控長', AUDITOR: '研究稽核' };
+const fields = {
+  positions: '持倉', cash: '現金', nav: '資產淨值', transactions: '交易紀錄',
+  returns: '損益與報酬率', allocation: '資產配置', risk: '風險指標',
+};
+const purposes = { research: '個人研究', monitor: '定期監控' };
+const states = { active: '持續有效', revoking: '撤銷中・已暫停', revoked: '已撤銷' };
+const stamp = value => new Date(value).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
+
+function check(ok) {
+  if (!ok) throw new Error('授權服務回覆無法驗證');
+}
+
+async function read(directory, name) {
+  const file = await (await directory.getFileHandle(name)).getFile();
+  check(file.size <= 65536);
+  return JSON.parse(await file.text());
+}
+
+async function request(directory, portfolio, action, args) {
+  const id = crypto.randomUUID();
+  const { nonce } = await read(directory, 'reply.json');
+  check(typeof nonce === 'string' && /^[a-f0-9-]{36}$/.test(nonce));
+  const expires = Date.now() + 6000;
+  const handle = await directory.getFileHandle('request.json', { create: true });
+  const output = await handle.createWritable();
+  await output.write(JSON.stringify({ id, nonce, expires, action, portfolio, ...args }));
+  await output.close();
+  while (Date.now() < expires) {
+    await new Promise(resolve => setTimeout(resolve, 250));
+    const result = await read(directory, 'reply.json');
+    if (result.id !== id) continue;
+    if (result.ok === false) throw new Error('服務拒絕操作，請確認持有人工作階段');
+    check(result.ok === true && result.nonce !== nonce && Number.isSafeInteger(result.checked) &&
+      Math.abs(Date.now() - result.checked) <= 6000 && Array.isArray(result.grants) && result.grants.length <= 42);
+    const ids = new Set();
+    for (const row of result.grants) {
+      check(row.portfolio === portfolio && Object.hasOwn(agents, row.agent) && Object.hasOwn(fields, row.field) &&
+        Object.hasOwn(purposes, row.purpose) && Object.hasOwn(states, row.status) &&
+        typeof row.id === 'string' && /^[a-f0-9-]{36}$/.test(row.id) && !ids.has(row.id) &&
+        Number.isSafeInteger(row.granted) && row.granted <= result.checked &&
+        (row.status === 'revoked' ? Number.isSafeInteger(row.revoked) &&
+          row.revoked >= row.granted && row.revoked <= result.checked : row.revoked === null));
+      ids.add(row.id);
+    }
+    if (action === 'revoke') check(result.grants.some(g => g.id === args.target && g.status === 'revoked'));
+    if (action === 'revoke_all') check(result.grants.every(g => g.status === 'revoked'));
+    if (action === 'grant') check(result.grants.some(g =>
+      g.status === 'active' && Object.entries(args).every(([k, v]) => g[k] === v)));
+    return result;
+  }
+  throw new Error('持有人服務未回覆，操作結果尚未確認');
+}
+
+export function grantPanel(node) {
+  const panel = node('section', 'grants');
+  let directory, portfolio, expiry;
+  const status = node('p', 'grant-status', '授權狀態未知');
+  status.setAttribute('role', 'status');
+  const content = node('div');
+  function button(text, handler, cls = '') {
+    const item = node('button', cls, text);
+    item.onclick = handler;
+    return item;
+  }
+  const connect = button('連接持有人服務', async () => {
+    try {
+      const folder = await window.showDirectoryPicker({ mode: 'readwrite' });
+      check(/^hq-owner-[a-z0-9_-]{8}$/.test(folder.name));
+      const owner = await read(folder, 'owner.json');
+      check(owner.version === 'HQ_OWNER_V1' && typeof owner.portfolio === 'string' &&
+        /^[A-Za-z0-9_-]{1,48}$/.test(owner.portfolio));
+      directory = folder;
+      portfolio = owner.portfolio;
+      await refresh();
+    } catch (error) {
+      if (error.name !== 'AbortError') unknown('無法連接，請確認授權目錄及檔案權限。');
+    }
+  }, 'grant-connect');
+  connect.disabled = !window.showDirectoryPicker;
+  panel.append(status, node('p', 'guide', '只允許本機研究讀取。禁止下單、寫入及傳送給外部模型。'),
+    connect, content, node('p', '', window.showDirectoryPicker ?
+      '請只選取持有人服務建立的專用目錄。HQ 會在其中送出查詢及授權操作。' :
+      '此瀏覽器不支援本機授權目錄。請改用支援目錄選取的桌面瀏覽器。'));
+
+  function unknown(message) {
+    clearTimeout(expiry);
+    status.textContent = '授權狀態未知';
+    content.replaceChildren(node('p', '', message));
+    if (directory) content.append(button('重試查詢', () => refresh(), 'link'));
+  }
+
+  async function refresh(action = 'list', args = {}) {
+    clearTimeout(expiry);
+    connect.disabled = true;
+    status.textContent = action.startsWith('revoke') ? '撤銷中・等待服務確認' : '正在核對授權';
+    content.replaceChildren();
+    try {
+      const result = await request(directory, portfolio, action, args);
+      if (!panel.isConnected) return;
+      display(result);
+      expiry = setTimeout(() => unknown('上次核對已逾時，請重新查詢。'), 60000);
+    } catch (error) {
+      unknown(error.name === 'Error' ? error.message : '無法核對服務回覆，請確認連線。');
+    } finally {
+      connect.disabled = false;
+    }
+  }
+
+  function select(title, options) {
+    const label = node('label', '', title);
+    const input = node('select');
+    for (const [key, text] of Object.entries(options)) input.add(new Option(text, key));
+    label.append(input);
+    content.append(label);
+    return input;
+  }
+
+  function display({ checked, grants }) {
+    const active = grants.filter(g => g.status === 'active');
+    const pending = grants.filter(g => g.status === 'revoking');
+    status.textContent = portfolio + ' · ' + active.length + ' 項有效授權';
+    content.append(node('p', 'grant-time', '最後核對（臺北） ' + stamp(checked)),
+      button('重新核對', () => refresh(), 'link'));
+    if (active.length || pending.length) {
+      content.append(button('全部撤銷', () => {
+        if (confirm('撤銷 ' + portfolio + ' 所有 Agent 的唯讀授權？')) refresh('revoke_all');
+      }, 'grant-danger'));
+    }
+    for (const [key, title] of Object.entries(agents)) {
+      const group = node('section', 'grant-group');
+      const entries = grants.filter(g => g.agent === key);
+      group.append(node('h3', '', title));
+      if (!entries.length) group.append(node('p', '', '未授權'));
+      for (const row of entries) {
+        const scope = fields[row.field] + ' · ' + purposes[row.purpose];
+        const item = node('div', 'grant-item');
+        item.dataset.status = row.status;
+        item.append(node('strong', '', scope), node('span', '', states[row.status]),
+          node('small', '', '授權 ' + stamp(row.granted)));
+        if (row.revoked !== null) item.append(node('small', '', '撤銷 ' + stamp(row.revoked)));
+        else {
+          const revoke = button(row.status === 'active' ? '撤銷' : '重試撤銷', () => {
+            if (confirm('撤銷 ' + portfolio + ' / ' + title + ' / ' + scope + '？'))
+              refresh('revoke', { target: row.id });
+          }, 'grant-danger');
+          revoke.setAttribute('aria-label', revoke.textContent + ' ' + title + ' ' + scope);
+          item.append(revoke);
+        }
+        group.append(item);
+      }
+      content.append(group);
+    }
+    content.append(node('h3', '', '新增唯讀授權'));
+    const agent = select('Agent', agents);
+    const field = select('資料欄位', fields);
+    const purpose = select('用途', purposes);
+    content.append(button('確認授權範圍', () => {
+      const scope = [portfolio, agents[agent.value], fields[field.value], purposes[purpose.value]].join(' / ');
+      if (confirm(scope + '\n允許持續唯讀，直到你撤銷為止？'))
+        refresh('grant', { portfolio, agent: agent.value, field: field.value, purpose: purpose.value });
+    }, 'grant-connect'));
+  }
+  return panel;
+}
