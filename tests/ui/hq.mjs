@@ -688,7 +688,13 @@ async function monitorProjection(page, mobile) {
 
 async function grantProjection(page, mobile) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hq-grants-'));
-  const service = spawn('python3', ['-m', 'aos.owner_grants', root, 'demo'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const args = mobile ? ['-m', 'aos.owner_grants', root, 'demo'] : ['-c', [
+    'from aos.terminal_read import TerminalSession, serve, Path, sys',
+    'from unittest.mock import patch',
+    'with patch("aos.terminal_read.HTTPSConnection", side_effect=TimeoutError):',
+    '    serve(TerminalSession(Path(sys.argv[1]), "00000000-0000-4000-8000-000000000001", "sb_publishable_fixture", "a.b.c"))',
+  ].join('\n'), root];
+  const service = spawn('python3', args, { stdio: ['ignore', 'pipe', 'inherit'] });
   const accept = dialog => dialog.accept();
   page.on('dialog', accept);
   try {
@@ -730,7 +736,13 @@ async function grantProjection(page, mobile) {
     await active.scrollIntoViewIfNeeded();
     await screenshot(page, mobile ? 'grants-mobile' : 'grants-desktop');
     if (mobile) await page.getByText('全部撤銷', { exact: true }).click();
-    else await active.locator('button').click();
+    else {
+      await active.locator('.grant-verify').click();
+      await page.getByText(/讀取未通過/).waitFor();
+      assert.equal(await page.getByText('本次唯讀驗證通過').count(), 0);
+      await page.getByText('重試查詢', { exact: true }).click();
+      await active.locator('.grant-danger').click();
+    }
     await page.locator('.grant-item[data-status="revoked"]').waitFor();
     assert.equal(await active.count(), 0);
     await page.click('#close');

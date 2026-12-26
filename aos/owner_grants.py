@@ -25,9 +25,13 @@ def private(path):
 
 
 class OwnerSession:
+    terminal = False
+
     def __init__(self, root, portfolio):
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,48}", portfolio):
             raise ValueError("PORTFOLIO_ALIAS")
+        if portfolio.startswith("pt-1-") and not self.terminal:
+            raise ValueError("RESERVED_PORTFOLIO")
         root = root.absolute()
         if root.resolve().is_relative_to(Path(__file__).resolve().parents[1]):
             raise ValueError("OUTSIDE_REPOSITORY_REQUIRED")
@@ -122,11 +126,15 @@ class OwnerSession:
             return [dict(row) for row in db.execute(
                 "SELECT * FROM grants WHERE portfolio=? ORDER BY agent,field,purpose", (self.portfolio,))]
 
+    def reply(self, command):
+        return dict(ok=True, grants=self.apply(command))
+
     def process(self):
         private(self.channel)
         path = self.channel / "request.json"
         if not path.is_file() or not path.stat().st_size:
             return
+        path = path.replace(self.channel / "processing.json")
         request_id = None
         try:
             if path.is_symlink() or path.stat().st_size > 1024:
@@ -137,7 +145,7 @@ class OwnerSession:
                 raise ValueError("STALE_REQUEST")
             if not isinstance(request_id, str) or not re.fullmatch("[0-9a-f-]{36}", request_id):
                 raise ValueError("INVALID_ID")
-            reply = dict(ok=True, grants=self.apply(command))
+            reply = self.reply(command)
         except (KeyError, TypeError, ValueError, PermissionError, sqlite3.Error):
             reply = dict(ok=False)
         path.unlink()
@@ -147,12 +155,7 @@ class OwnerSession:
         Path(pending.name).replace(self.channel / "reply.json")
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("directory", type=Path)
-    parser.add_argument("portfolio")
-    args = parser.parse_args()
-    session = OwnerSession(args.directory.absolute(), args.portfolio)
+def serve(session):
     print(session.channel, flush=True)
     try:
         while True:
@@ -160,3 +163,12 @@ if __name__ == "__main__":
             sleep(0.2)
     except KeyboardInterrupt:
         pass
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("portfolio")
+    args = parser.parse_args()
+    session = OwnerSession(args.directory.absolute(), args.portfolio)
+    serve(session)
