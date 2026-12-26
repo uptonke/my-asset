@@ -85,3 +85,37 @@ CI 全量執行 Validate Performance Attribution（含 `python3 -m unittest disc
 **合成示例**　若 A、B、C、D 市值依序為 5,000、3,000、1,500、500 元，前三大合計占 95%。HHI 為 0.365，相當於 2.74 檔等權持倉。若只有 A 下跌 1%，持倉市值將減少 50 元。若只有 D 下跌 1%，則減少 5 元。
 
 CI 由 Validation Gate 執行 `python3 -m unittest discover -s tests -p test_aos_orchestrator.py`，由 Validate Performance Attribution 執行 `python3 -m unittest discover -s tests -p test_aos_terminal_read.py` 及原有完整績效測試。驗收涵蓋單檔、並列、多幣別、順序、極小部位、篡改計算及輸出隔離。回退可停止服務並 revert 本段提交，保留 E 的授權與讀取流程。
+
+## G　個人持倉風險提醒
+
+每次在 HQ 按「三位 Agent 分析持倉」，本機服務核對全部授權並重讀提醒設定。只有 F 的全量重算通過後，私人終端機才會在報告開頭列出超出範圍及無法核對的項目。提醒只涵蓋當次快照。沒有背景排程、外部通知、雲端政策變更或交易操作。
+
+### 如何啟用
+
+在 D 使用的授權根目錄（例如 `$HOME/aos-owner`）建立 `<投資組合代號>.alerts.json`。以 HQ 顯示的完整 `pt-1-…` 代號替換檔名中的佔位字。設定檔與 grants.sqlite 同層，禁止放入 repo 或 HQ 共用的 hq-owner- 子目錄。使用持有人自己的 UTF-8 一般檔案，權限設為 `0600`。
+
+以下是合成測試範例，沒有預設門檻或建議配置。可只保留需要的規則，至少保留一項。
+
+```json
+{
+  "max_single_pct": 20,
+  "max_top_three_pct": 90,
+  "max_hhi": 0.3,
+  "max_loss_twd_1pct": 25,
+  "bands_pct": {"C": [10, 12], "D": [8, 12]}
+}
+```
+
+| 規則 | 單位與判讀 |
+| --- | --- |
+| max_single_pct | 逐檔檢查持倉權重上限，0 至 100，20 表示 20% |
+| max_top_three_pct | 最大三檔的合計權重上限，0 至 100，未滿三檔時計入全部 |
+| max_hhi | 持倉權重平方和上限，0 至 1 |
+| max_loss_twd_1pct | 各檔單獨下跌 1% 時的市值減少額上限，以非負新臺幣金額表示 |
+| bands_pct | 按報告上的標的代號指定配置區間，依序為下限與上限，0 至 100。未找到的代號列為無法核對 |
+
+個人研究的分母為不含現金的持倉總市值，與含現金的正式配置政策分開。所有判定使用顯示前的數值，與界線相等或相對差異在 1e-12 內均視為未越界。同一部位可同時觸發不同規則。以 F 的合成持倉代入範例，單檔占比及假設損失各觸發兩項，前三大與 HHI 各一項，C 高於上限、D 低於下限，合計八項。
+
+檔案不存在時顯示「未啟用」。格式錯誤、重複鍵、未知規則、符號連結或權限不符會在查詢持倉前停止。修正檔案後重新分析即可。將檔案移出該檔名可停用提醒。設定與結果均不寫入 HQ 回覆。
+
+Validate Performance Attribution 完整執行 `python3 -m unittest discover -s tests -p test_aos_risk_alerts.py` 與 `python3 -m unittest discover -s tests -p test_aos_terminal_read.py` 及既有財務回歸。回退可停止服務並 revert 本段提交，保留本機設定與授權庫。
