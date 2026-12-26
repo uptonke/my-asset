@@ -273,9 +273,15 @@ main:before {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: -1;
+  z-index: 0;
   background: #87b8d8 url('./taipei-cbd-bg.jpg') center center / cover no-repeat;
-  will-change: transform;
+}
+#cityBg:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 #cityBg:after {
   content: '';
@@ -289,6 +295,9 @@ main:before {
 #stage.has-city {
   background: #6ea2c4;
 }
+#stage.has-city:not(.portrait) #cityBg {
+  will-change: transform;
+}
 #stage.has-city #cityBg {
   display: block;
 }
@@ -301,24 +310,28 @@ main:before {
 #stage.has-city.night #cityBg:after {
   opacity: 1;
 }
-@media (max-aspect-ratio: 84/100) {
-  #stage.has-city {
-    background: linear-gradient(180deg, #a7cde4 0%, #6d8c98 30%, #445b68 58%, #2b3d48 100%);
-  }
-  #stage.has-city #cityBg {
-    top: 0;
-    bottom: auto;
-    height: auto;
-    aspect-ratio: 16 / 9;
-    background-size: 100% 100%;
-    background-position: center top;
-    background-color: transparent;
-    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 100%);
-    mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 100%);
-  }
-  #stage.has-city.night {
-    background: linear-gradient(180deg, #101f3a 0%, #1d3254 48%, #0e192c 100%);
-  }
+#stage.has-city.portrait {
+  background: linear-gradient(180deg, #a7cde4 0%, #5a7482 32%, #3f5563 60%, #2b3d48 100%);
+}
+#stage.has-city.portrait #cityBg {
+  top: 0;
+  bottom: auto;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background-size: cover;
+  background-position: center top;
+  background-color: transparent;
+}
+#stage.has-city.portrait #cityBg:before {
+  opacity: 1;
+  background: linear-gradient(180deg, rgba(90, 116, 130, 0) 0%, rgba(90, 116, 130, 0) 55%, rgba(82, 108, 122, 0.78) 84%, #5a7482 100%);
+  z-index: 1;
+}
+#stage.has-city.portrait.night {
+  background: linear-gradient(180deg, #101f3a 0%, #1c3154 34%, #152642 62%, #0e192c 100%);
+}
+#stage.has-city.portrait.night #cityBg:before {
+  background: linear-gradient(180deg, rgba(28, 49, 84, 0) 0%, rgba(28, 49, 84, 0) 55%, rgba(26, 46, 79, 0.82) 84%, #1c3154 100%);
 }
 #stage.has-city #tips {
   background: #ffffffe8;
@@ -339,6 +352,12 @@ main:before {
   inset: 0;
   width: 100%;
   height: 100%;
+}
+#office3d {
+  z-index: 0;
+}
+#labels {
+  z-index: 1;
 }
 #office3d {
   cursor: grab;
@@ -555,6 +574,10 @@ button.float:hover {
   height: 25px;
   color: #ed9c1c;
   fill: #ffd563;
+}
+#stage.night #clock .icon {
+  color: #5472c2;
+  fill: #b8cbff;
 }
 #clock small {
   display: block;

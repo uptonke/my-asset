@@ -106,6 +106,7 @@ export function createView(canvas, context, controls) {
   function syncRotateButtons() {
     const locked = isCityView();
     city.setVisible(locked);
+    if (controls.stage) controls.stage.classList.toggle('portrait', portrait);
     if (!controls.rotateButtons) return;
     for (const btn of controls.rotateButtons) {
       if (btn) btn.disabled = locked;
