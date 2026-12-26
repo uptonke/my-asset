@@ -134,6 +134,9 @@ jobs:
       - name: BAYES 0.2 binned Bayesian calibration (offline)
         run: python -m unittest discover -s tests -p test_bayes_binned_calibration.py
 
+      - name: BAYES 0.3 Bayesian Model Averaging (offline)
+        run: python -m unittest discover -s tests -p test_bayes_model_averaging.py
+
       - name: AOS provider contract (offline)
         run: python -m unittest discover -s tests -p test_aos_provider_contract.py
 
