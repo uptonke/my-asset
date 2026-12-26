@@ -1921,3 +1921,20 @@ time {
   min-height: 42px;
   margin-bottom: 10px;
 }
+.research-transfer {
+  position: absolute;
+  left: 24px;
+  top: -6px;
+  height: 12px;
+  transform-origin: -24px 50%;
+  background: linear-gradient(90deg, #14796588, #006753) center / 100% 3px no-repeat;
+  filter: drop-shadow(0 0 2px white);
+  pointer-events: none;
+}
+.research-transfer::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  border-block: 6px solid transparent;
+  border-left: 10px solid #006753;
+}

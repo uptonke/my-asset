@@ -265,6 +265,29 @@ export function inspector(invalidate, read, decide, connection, deptConnection) 
   }
   // Keep the long shared lane flexible after allocating the desk labels.
   pins.sort((a, b) => Number(a.r.id === 'ops') - Number(b.r.id === 'ops'));
+  const transfer = node('div', 'research-transfer');
+  transfer.hidden = true;
+  transfer.setAttribute('aria-hidden', 'true');
+  el('labels').prepend(transfer);
+  let lastHandoff;
+  function drawHandoff(handoff, hits, inside) {
+    const from = handoff && hits[handoff.from.id];
+    const to = handoff && hits[handoff.to.id];
+    const visible = from?.visible && to.visible && inside(from.x, from.y) && inside(to.x, to.y);
+    if (transfer.hidden === !!visible) transfer.hidden = !visible;
+    if (visible) {
+      const dx = to.x - from.x, dy = to.y - from.y;
+      const length = Math.hypot(dx, dy);
+      const transform = 'translate(' + Math.round(from.x) + 'px, ' + Math.round(from.y) + 'px) rotate(' +
+        Math.round(Math.atan2(dy, dx) * 180 / Math.PI) + 'deg)';
+      if (transfer.style.transform !== transform) transfer.style.transform = transform;
+      const width = Math.max(0, Math.round(length) - 48) + 'px';
+      if (transfer.style.width !== width) transfer.style.width = width;
+      if (handoff !== lastHandoff && !el('reduced').checked)
+        transfer.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0)' }], { duration: 480 });
+    }
+    lastHandoff = handoff;
+  }
   const signals = staff
     .filter((a) => !a.route || a.id === monitorId)
     .sort((a, b) => Number(b.id === monitorId) - Number(a.id === monitorId))
@@ -295,6 +318,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection) 
     currentFloor = floor;
     used = null;
     updateFloorMenu();
+    transfer.hidden = true;
     for (const signal of signals) signal.hidden = true;
   }
   function toggleMenu(open) {
@@ -785,6 +809,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection) 
     const top = width <= 1080 ? 95 : 111,
       bottom = height - (width <= 680 ? 136 : 101);
     const inside = (x, y) => x >= 0 && x <= width && y > 0 && y < height;
+    if (frame.department?.handoff || lastHandoff) drawHandoff(frame.department?.handoff, hits, inside);
     if (cameraChanged || !used) {
       used = [];
       for (const { r, pin } of pins) {
