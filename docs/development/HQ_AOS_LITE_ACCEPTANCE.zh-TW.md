@@ -73,3 +73,15 @@ CI 全量執行 Validate Performance Attribution（含 `python3 -m unittest disc
 4. 撤銷任一成員的授權後，不得再次執行。重授後須使用新的授權識別碼。若登入失效、資料不完整、空倉或重算不一致，應停止輸出。操作逾時後先核對終端機及授權狀態。
 
 依 [ADR 0022](../adr/0022-aos-holdings-analysis.md) 使用本機確定性計算，無模型呼叫。驗收依據為 Validation Gate 的 `test_aos_orchestrator.py`、`test_aos_owner_grants.py`，Validate Performance Attribution 的 `test_aos_terminal_read.py` 及 UI Acceptance 的 `tests/ui/hq.mjs`。合成案例無法代替登入及真實持倉驗收。回退時停止服務、保留授權庫並 revert 本段變更。
+
+## F　個人持倉研究報告
+
+沿用 E 的「三位 Agent 分析持倉」。同一次操作從同一份已驗證快照產生報告，不必另授現金、交易或 NAV 權限。只有啟動服務的私人終端機顯示報告。HQ 沿用原有完成狀態，不接收正文。未增加儲存、排程、模型呼叫或主動提醒。
+
+- **CIO** 列出來源、估值日、行情截止日、臺北擷取時間、最大持倉及各計價幣別的市值與占比。所有金額均為新臺幣，分母為不含現金的持倉市值。各市場實際報價日可能早於行情截止日。
+- **CRO** 用 HHI 的倒數表示相同集中度的等權持倉檔數。此數值只反映權重分布，未估計相關性。每列另試算只有該檔價格下跌 1%、匯率與其他價格固定時的市值減少額，列為正數。情境沒有發生機率，也不代表對未來報酬的估計。
+- **研究稽核** 以十進位逐檔重算，核對幣別加總、總市值平方除以各檔市值平方和，以及原市值減去原市值的 99%。沿用 ADR 0022 的相對容許誤差。核對通過後才格式化，正數小於顯示單位時以小於符號表示。
+
+**合成示例**　若 A、B、C、D 市值依序為 5,000、3,000、1,500、500 元，前三大合計占 95%。HHI 為 0.365，相當於 2.74 檔等權持倉。若只有 A 下跌 1%，持倉市值將減少 50 元。若只有 D 下跌 1%，則減少 5 元。
+
+CI 由 Validation Gate 執行 `python3 -m unittest discover -s tests -p test_aos_orchestrator.py`，由 Validate Performance Attribution 執行 `python3 -m unittest discover -s tests -p test_aos_terminal_read.py` 及原有完整績效測試。驗收涵蓋單檔、並列、多幣別、順序、極小部位、篡改計算及輸出隔離。回退可停止服務並 revert 本段提交，保留 E 的授權與讀取流程。

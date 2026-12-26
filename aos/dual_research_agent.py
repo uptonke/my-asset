@@ -130,14 +130,17 @@ def run_dual_research(mission_id, *, context, budget, cio, cro):
 def cio_holdings(rows):
     total = math.fsum(row["market_value_twd"] for row in rows)
     weights = {row["ticker"]: row["market_value_twd"] / total for row in rows}
-    currencies = {c: math.fsum(weights[r["ticker"]] for r in rows if r["currency"] == c)
-                  for c in sorted({r["currency"] for r in rows})}
-    return dict(total_twd=total, weights=weights, currency_weights=currencies)
+    currency_twd = {c: math.fsum(r["market_value_twd"] for r in rows if r["currency"] == c)
+                    for c in sorted({r["currency"] for r in rows})}
+    return dict(total_twd=total, weights=weights, currency_twd=currency_twd,
+                currency_weights={c: v / total for c, v in currency_twd.items()})
 
 
 def cro_holdings(rows):
     ranked = sorted(rows, key=lambda r: (-r["market_value_twd"], r["ticker"]))
     values = [r["market_value_twd"] for r in ranked]
     total = math.fsum(values)
+    hhi = math.fsum((v / total) ** 2 for v in values)
     return dict(largest=ranked[0]["ticker"], top_three=math.fsum(values[:3]) / total,
-                hhi=math.fsum((v / total) ** 2 for v in values))
+                hhi=hhi, effective_count=1 / hhi,
+                loss_twd_1pct={r["ticker"]: r["market_value_twd"] / 100 for r in ranked})

@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import sys
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from aos.owner_grants import AGENTS, OwnerSession, serve
 from aos.orchestrator import coordinate_holdings
@@ -52,21 +53,62 @@ def project(rows, field):
                 captured_at=verified["captured_at"], field=field, value=value)
 
 
+def _money(value):
+    return "<0.01" if 0 < value < .01 else f"{value:,.2f}"
+
+
+def _weight(value):
+    if .9999 < value < 1:
+        return ">99.99%"
+    return "<0.01%" if 0 < value < .0001 else f"{value:.2%}"
+
+
 def holdings_report(snapshot):
     result = coordinate_holdings(snapshot["value"])
     cio, cro = result["CIO"], result["CRO"]
     weights = cio["weights"]
+    losses = cro["loss_twd_1pct"]
+    rows = sorted(snapshot["value"], key=lambda r: (-r["market_value_twd"], r["ticker"]))
+    lead = cro["largest"]
+    leaders = [r["ticker"] for r in rows if r["market_value_twd"] == rows[0]["market_value_twd"]]
+    stamp = datetime.fromisoformat(snapshot["captured_at"].replace("Z", "+00:00"))
+    captured = stamp.astimezone(ZoneInfo("Asia/Taipei"))
     lines = [
-        f"持倉分析 · 估值日 {snapshot['date']} · 行情截止 {snapshot['cutoff_date']}",
-        f"CIO · {len(weights)} 項持倉 · 合計 TWD {cio['total_twd']:,.2f}（不含現金）",
+        "個人持倉研究報告",
+        f"估值日 {snapshot['date']} · 行情截止 {snapshot['cutoff_date']} · 擷取 {captured:%Y-%m-%d %H:%M}（臺北）",
+        f"資料來源 Portfolio Terminal（{snapshot['source']}）",
+        "",
+        f"CIO｜{len(rows)} 檔持倉合計 TWD {_money(cio['total_twd'])}，不含現金。",
     ]
-    for ticker in sorted(weights, key=lambda t: (-weights[t], t)):
-        lines.append(f"  {ticker}  {weights[ticker]:.2%}")
-    lines.append("計價幣別占比 · " + "、".join(f"{c} {w:.2%}" for c, w in cio["currency_weights"].items()))
+    if len(rows) == 1:
+        lines.append(f"全部持倉集中在 {lead}。")
+    elif len(leaders) > 1:
+        lines.append(f"{'、'.join(leaders)} 並列最大持倉，各占 {_weight(weights[lead])}。")
+    else:
+        lines.append(f"最大持倉為 {lead}，占持倉市值 {_weight(weights[lead])}。")
+    if len(rows) > 3:
+        top = "、".join(r["ticker"] for r in rows[:3])
+        lines.append(f"前三大持倉 {top} 合計占 {_weight(cro['top_three'])}。")
+    for currency, amount in sorted(cio["currency_twd"].items(), key=lambda item: (-item[1], item[0])):
+        lines.append(f"  {currency} 計價  {_weight(cio['currency_weights'][currency])}  TWD {_money(amount)}")
     lines.extend([
-        f"CRO · 最大持倉 {cro['largest']} {weights[cro['largest']]:.2%} · 前三大合計 {cro['top_three']:.2%}",
-        f"持倉集中度 HHI {cro['hhi']:.4f}（越接近 1 越集中）",
-        "研究稽核 · 同一快照全量重算一致，未另行查價。僅供研究。",
+        "計價幣別只反映報價單位，無法由此判定實際匯率曝險。",
+        "",
+        "CRO｜集中度與單檔跌幅情境",
+        f"持倉集中度 HHI 為 {cro['hhi']:.4f}，相當於 {cro['effective_count']:.2f} 檔等權持倉。",
+        f"假設只有 {lead} 下跌 1%，匯率及其他價格不變，持倉市值將減少 TWD {_money(losses[lead])}。",
+        "各列情境獨立計算，未估計發生機率或標的間的連動。",
+        "",
+        "標的  計價幣別  市值（TWD）  持倉占比  單檔下跌 1% 的減少額（TWD）",
+    ])
+    for row in rows:
+        ticker = row["ticker"]
+        lines.append(f"  {ticker}  {row['currency']}  {_money(row['market_value_twd'])}  "
+                     f"{_weight(weights[ticker])}  {_money(losses[ticker])}")
+    lines.extend([
+        "",
+        "研究稽核｜同一快照的市值、權重、集中度與各檔情境均重算一致，未另行查價。",
+        "本報告僅分析這次持倉，未評估歷史績效或提供交易指示。",
     ])
     return "\n".join(lines) + "\n"
 
