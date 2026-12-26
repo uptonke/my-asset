@@ -136,3 +136,28 @@ test('automatic submission gestures once and then waits for the owner', () => {
   assert.ok(scene.actors[13].limbs[1].elbow.rotation.x > -1.1);
   assert.equal(sim.read(due + 3).agents[13].state, 'Awaiting approval');
 });
+
+test('turns ease across the angle wrap, pause holds and floor changes refresh only visible poses', async () => {
+  const { life } = await import('../assets/hq/life.mjs');
+  const frame = simulation().read(0);
+  const scene = life().advance(0, frame);
+  const model = stage();
+  const actor = model.actors[13];
+  const p = scene.people[13];
+  p.yaw = Math.PI - 0.2;
+  model.animate(0, frame, false, 0, scene, 0, 1);
+  p.yaw = -Math.PI + 0.2;
+  model.animate(0, frame, false, 1 / 30, scene, 0, 1);
+  const turn = actor.root.rotation.y;
+  assert.ok(turn > Math.PI - 0.2 && turn < Math.PI + 0.2);
+  model.animate(0, frame, false, 0, scene, 0, 1);
+  assert.equal(actor.root.rotation.y, turn);
+  p.floorId = 2;
+  p.x += 1;
+  model.animate(0, frame, false, 1 / 30, scene, 0, 1);
+  assert.equal(actor.root.userData.floorId, 2);
+  assert.notEqual(actor.root.position.x, p.x);
+  model.animate(0, frame, true, 0, scene, 0, 2);
+  assert.equal(actor.root.position.x, p.x);
+  assert.equal(actor.root.rotation.y, p.yaw);
+});

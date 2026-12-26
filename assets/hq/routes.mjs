@@ -107,17 +107,77 @@ export function route(from, to) {
   throw new Error('No aisle connects ' + JSON.stringify([from, to]));
 }
 
-export function travel(p, goal, dt) {
-  p.walking = false;
+export function elevator() {
+  const waiting = [], riders = [];
+  let floor = 1, remaining = 0, doors = 0;
+  function cancel(p) {
+    const passenger = riders.indexOf(p);
+    if (passenger >= 0) riders.splice(passenger, 1);
+    const index = waiting.indexOf(p);
+    if (index >= 0) waiting.splice(index, 1);
+    p.queue = 0;
+  }
+  return {
+    cancel,
+    advance(dt) {
+      if (!dt) return;
+      if (remaining > 0) {
+        remaining -= dt;
+        if (remaining > 0) return;
+        remaining = 0;
+        floor = 3 - floor;
+        for (const [i, p] of riders.entries()) p.ride.remaining = i * 0.6;
+        doors = riders.length ? 1.2 : 0;
+        riders.length = 0;
+        return;
+      }
+      doors = Math.max(0, doors - dt);
+      if (doors > 0) return;
+      if (riders.length || (waiting.length && waiting[0].floorId !== floor)) remaining = rideSeconds;
+    },
+    target(p, goal) {
+      if (goal.floorId === p.floorId) {
+        if (p.queue) cancel(p);
+        return goal;
+      }
+      if (!p.queue) {
+        if (distance(p, liftLanding) > 1.6) return point(p.floorId, liftLanding.x, liftLanding.z);
+        waiting.push(p);
+      }
+      const index = waiting.indexOf(p);
+      let ahead = 0;
+      for (let i = 0; i < index; i++) if (waiting[i].floorId === p.floorId) ahead++;
+      p.queue = ahead + 1;
+      if (!index && floor === p.floorId && !remaining && (!doors || riders.length) && riders.length < 2)
+        return goal;
+      const col = ahead % 2, row = Math.floor(ahead / 2);
+      if (p.floorId === 1) return point(1, -7 - (ahead % 7) * 0.8, 1 + Math.floor(ahead / 7) * 0.8, Math.PI / 2);
+      if (row >= 4) return point(2, -5.3 + (ahead - 8) * 0.8, 4.6, -Math.PI / 2);
+      return point(2, -6.95 + col * 0.83, 2 + row * 0.8, Math.PI);
+    },
+    board(p) {
+      cancel(p);
+      riders.push(p);
+      p.ride.remaining = null;
+      doors = riders.length === 1 ? (waiting[0]?.floorId === floor ? 1.6 : 0.35) : 0;
+    },
+  };
+}
+
+export function travel(p, goal, dt, lift) {
+  if (dt) p.walking = false;
   if (p.ride) {
+    if (p.ride.remaining === null) return;
     p.ride.remaining -= dt;
-    if (p.ride.remaining > 0) return;
+    if (p.ride.remaining > 0 || !dt) return;
     p.floorId = p.ride.to;
     p.ride = null;
     p.destination = null;
     p.exiting = true;
     p.path = [liftLanding];
   }
+  const requested = goal;
+  if (lift && !p.exiting) goal = lift.target(p, goal);
   if (
     !p.exiting &&
     (!p.destination || p.destination.floorId !== goal.floorId || distance(p.destination, goal) > 0.001)
@@ -153,9 +213,75 @@ export function travel(p, goal, dt) {
   }
   if (p.floorId !== goal.floorId) {
     p.ride = { to: goal.floorId, remaining: rideSeconds };
+    lift?.board(p);
     p.floorId = null;
     return;
   }
   p.yaw = goal.yaw;
-  return true;
+  return requested === goal;
+}
+
+function shift(p, x, z) {
+  const cells = grid(p.floorId);
+  const i = Math.round((p.x + x) * 2), j = Math.round((p.z + z) * 2);
+  if (cells.has(key(i, j))) {
+    p.x += x;
+    p.z += z;
+    return true;
+  }
+  return false;
+}
+
+export function separate(people, dt) {
+  const decay = Math.exp(-dt * 6);
+  for (const p of people) {
+    if (!p.floorId || p.sitting || !(p.walking || p.queue || p.chat || p.relax || (!dt && p.offset))) {
+      if (p.offset) p.offset = null;
+      continue;
+    }
+    const offset = (p.offset ??= { x: 0, z: 0 });
+    offset.originX = p.x;
+    offset.originZ = p.z;
+    if (!dt) {
+      p.x += offset.x;
+      p.z += offset.z;
+    } else if (offset.x || offset.z) shift(p, offset.x * decay, offset.z * decay);
+  }
+  if (!dt) return;
+  for (let pass = 0; pass < 3; pass++) {
+    let moved = false;
+    for (let i = 0; i < people.length; i++) {
+      const a = people[i];
+      if (!a.floorId) continue;
+      for (let j = i + 1; j < people.length; j++) {
+        const b = people[j];
+        if (a.floorId !== b.floorId || (!a.offset && !b.offset)) continue;
+        const x = a.x - b.x, z = a.z - b.z;
+        if (Math.abs(x) > 1.15 || Math.abs(z) > 1.15) continue;
+        const d = Math.hypot(x, z);
+        if (d >= 1.15) continue;
+        const push = Math.max(0, 0.72 - d);
+        const side = pass === 0 && (a.walking || b.walking) ? Math.min(dt * 2, (1.15 - d) * 0.22) : 0;
+        if (!push && !side) continue;
+        const dx = d ? (x * push - z * side) / d : 0;
+        const dz = d ? (z * push + x * side) / d : push;
+        const share = a.offset && b.offset ? 0.5 : 1;
+        const first = a.offset && shift(a, dx * share, dz * share);
+        const second = b.offset && shift(b, -dx * (first ? share : 1), -dz * (first ? share : 1));
+        if (first && b.offset && !second) shift(a, dx * share, dz * share);
+        moved ||= first || second;
+      }
+    }
+    if (!moved) break;
+  }
+  for (const p of people) {
+    if (!p.offset) continue;
+    p.offset.x = p.x - p.offset.originX;
+    p.offset.z = p.z - p.offset.originZ;
+    if (Math.abs(p.offset.x) + Math.abs(p.offset.z) < 0.0001) {
+      p.x = p.offset.originX;
+      p.z = p.offset.originZ;
+      p.offset.x = p.offset.z = 0;
+    }
+  }
 }

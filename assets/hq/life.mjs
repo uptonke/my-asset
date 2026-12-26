@@ -1,5 +1,5 @@
 import { staff, floorOf, position, scheduled } from './office.mjs';
-import { point, travel } from './routes.mjs';
+import { elevator, point, separate, travel } from './routes.mjs';
 
 // Catalog order matches the three tasks of each employee. The room comes from
 // the partner fixture, never from the current physical floor of a visitor.
@@ -84,6 +84,8 @@ export function life(start = 0) {
   const people = seats.map(make);
   const extras = ambient.map((a) => ({ ...make(a), speed: 1.55 }));
   const [liv, guard, cleaner, cat] = extras;
+  const crowd = [...people, liv, guard, cleaner];
+  const lift = elevator();
   const endpoints = staff.map((a) => deskSide(a.id));
   let lastAgents;
   let tick = Math.floor(start * 30),
@@ -93,6 +95,12 @@ export function life(start = 0) {
     duty = false;
   const scene = { people, extras, night: nightAt(start), meeting: '', lit: false };
   function step(t, agents, dt) {
+    lift.advance(dt);
+    for (const p of crowd) {
+      if (!p.offset) continue;
+      p.x = p.offset.originX;
+      p.z = p.offset.originZ;
+    }
     const status = signals(agents, t);
     scene.night = nightAt(t);
     duty = onDuty(duty, status);
@@ -152,13 +160,20 @@ export function life(start = 0) {
       p.active = false;
       p.relax = false;
       if (a.monitor) {
+        if (p.queue || p.ride) lift.cancel(p);
+        p.offset = p.ride = p.destination = null;
+        p.exiting = false;
         const working = a.state === 'Working';
         Object.assign(p, point(1, 4.9, 4.3, -Math.PI / 2), {
           walking: false, sitting: false, active: working, marker: working, label: a.monitor.label,
         });
         continue;
       }
-      if (a.route && !a.revision && !session) {
+      if (a.route && !a.revision && !session && !p.ride && !p.exiting && p.floorId === 1) {
+        if (p.queue) lift.cancel(p);
+        p.destination = null;
+        p.distance = undefined;
+        p.label = '';
         const pos = position(a, t);
         Object.assign(p, pos, { walking: pos.stride > 0, sitting: false });
         continue;
@@ -173,7 +188,7 @@ export function life(start = 0) {
       else if (session) goal = session.seat;
       else if (manual && done && p.restAt != null && id % 4 === 1 && t - p.restAt > 2 && t - p.restAt < 18)
         goal = point(1, 4.9, 4.3, -Math.PI / 2);
-      const reached = travel(p, goal, dt);
+      const reached = travel(p, goal, dt, lift);
       p.sitting = !!reached && !receiving && (goal === base ? !a.route : !!session?.name);
       if (session && goal === session.seat && reached) {
         p.arrived ??= t;
@@ -199,6 +214,7 @@ export function life(start = 0) {
               : p.relax
                 ? '短暫休息'
                 : '';
+      if (p.queue) p.label = '候梯中 · 第 ' + p.queue + ' 位';
     }
     for (const [id, session] of sessions) {
       if (session.other == null || !people[id].chat) continue;
@@ -227,7 +243,7 @@ export function life(start = 0) {
     const breakTime = t % 120 > 93 && random(18, slot) < 0.35;
     const welcome = t - lastDelivery < 1.4;
     const stop = welcome ? lobby : (delivery ?? (breakTime ? pantry : lobby));
-    const reached = travel(liv, stop, dt);
+    const reached = travel(liv, stop, dt, lift);
     liv.sitting = !!reached && stop === lobby && !welcome;
     liv.chat = welcome;
     liv.active = !!delivery;
@@ -239,14 +255,15 @@ export function life(start = 0) {
       guard.stop = patrol[Math.floor(random(17, beat) * patrol.length)];
     }
     const checkpoint = duty ? point(2, -8.4, -1.5, Math.PI / 2) : (guard.stop ?? patrol[0]);
-    travel(guard, checkpoint, dt);
+    travel(guard, checkpoint, dt, lift);
     guard.sitting = false;
     const shift = Math.floor(t / 180),
       cycle = Math.floor(t / (scene.night ? 16 : 46));
     const sweep =
       shift % 2 ? point(2, random(19, cycle) < 0.5 ? -6 : 6, 4.6) : point(1, random(19, cycle) < 0.5 ? -9 : 9, 0.4);
-    travel(cleaner, sweep, dt);
+    travel(cleaner, sweep, dt, lift);
     cleaner.sitting = false;
+    separate(crowd, dt);
     const nap = Math.floor(t / 60);
     cat.roll = t % 60 < 2 && random(20, nap) < 0.45 ? Math.sin((Math.PI * (t % 60)) / 2) : 0;
   }
