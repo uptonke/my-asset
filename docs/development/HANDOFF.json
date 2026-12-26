@@ -1166,10 +1166,33 @@
     },
     {
       "id": "BAYES-030",
-      "status": "IMPLEMENTED",
+      "status": "CI_PASS",
       "scope": "Offline pure-stdlib exact Bernoulli BMA (posterior weights) separated from score-weighted forecast combination, with PIT replay on common events.",
+      "evidence": [
+        {
+          "target": "0d1430d3df23ec212b3c930d3a48f60955ee07f0",
+          "kind": "run",
+          "id": 51879727914
+        },
+        {
+          "target": "0d1430d3df23ec212b3c930d3a48f60955ee07f0",
+          "kind": "run",
+          "id": 51879727892
+        },
+        {
+          "target": "262ef91c180a8a7b69024f4fcb8c04c1b2accc4b",
+          "kind": "pr",
+          "id": 418
+        }
+      ],
+      "next": "PR 418 merged; CI passed. BAYES 0.4 forward-only regime & tail-event candidate in progress; real data remains unauthorized."
+    },
+    {
+      "id": "BAYES-040",
+      "status": "IMPLEMENTED",
+      "scope": "Offline pure-stdlib forward-only HMM regime filtering (no smoothing) and observable rare-tail probability estimator with insufficient-tail guards.",
       "evidence": [],
-      "next": "Verify PR Validation Gate CI. Research-only; no real data, ranking, promotion, execution or ECON registry changes."
+      "next": "Verify PR Validation Gate CI. Synthetic-only; ECON registry untouched; real data, ranking, promotion and execution remain unauthorized."
     },
     {
       "id": "MC-INNOVATION-DIAGNOSTICS",
