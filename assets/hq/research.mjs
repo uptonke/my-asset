@@ -6,12 +6,12 @@ const titles = {
   CONCENTRATION_REVIEW: 'CRO · 集中度風險檢視',
   EVIDENCE_REVIEW: '研究稽核 · 研究證據複核',
 };
-const states = {
+export const states = {
   ACCEPTED: '已受理', RUNNING: '執行中', AWAITING_REVIEW: '待審閱', APPROVED: '已核准', RETURNED: '已退回',
   FAILED: '失敗 · 處理錯誤', UNAVAILABLE: '來源不可用', PARTIAL: '部分完成 · 涵蓋不足',
   CANCELLED: '已取消', INTERRUPTED: '中斷 · 執行端停止',
 };
-const conclusions = {
+export const conclusions = {
   HOLDINGS_ONLY: '只涵蓋持倉，未包含現金',
   NO_LIMIT_CONFIGURED: '未設定集中度上限',
   SECOND_SOURCE_MISSING: '缺少第二個獨立來源',
@@ -33,6 +33,7 @@ export function taskSession() {
       this.invalid = true;
     },
     get history() { return history; },
+    reviewKind(id) { return bundles.get(id)?.assignment.task_kind; },
     assign(kind) {
       if (!drafts.has(kind)) drafts.set(kind, assignTask(kind));
       return drafts.get(kind);
@@ -93,13 +94,17 @@ export function researchPanel(node, session) {
   filter.add(new Option('全部模擬任務', 'all'));
   filter.add(new Option('只看待審閱', 'pending'));
   filter.add(new Option('已有審閱回執', 'receipt'));
-  filter.onchange = render;
+  const owner = node('select');
+  owner.setAttribute('aria-label', '模擬研究成員');
+  owner.add(new Option('全部成員', ''));
+  for (const kind of kinds) owner.add(new Option(titles[kind].split(' · ')[0], kind));
+  owner.onchange = filter.onchange = render;
 
   async function perform(work) {
     if (session.busy) return;
     session.busy = true;
     panel.setAttribute('aria-busy', 'true');
-    filter.disabled = true;
+    owner.disabled = filter.disabled = true;
     status.textContent = '模擬 · 查驗中';
     list.replaceChildren();
     try {
@@ -112,7 +117,7 @@ export function researchPanel(node, session) {
       list.replaceChildren();
     } finally {
       session.busy = false;
-      filter.disabled = false;
+      owner.disabled = filter.disabled = false;
       panel.removeAttribute('aria-busy');
     }
   }
@@ -192,8 +197,10 @@ export function researchPanel(node, session) {
     return card;
   }
   function render() {
-    commands.replaceChildren(...[...session.drafts.values(), ...session.reviews.values()].map(commandRow));
-    const history = session.history;
+    const history = session.history.filter(v => !owner.value || v.assignment.task_kind === owner.value);
+    const drafts = [...session.drafts.values()].filter(d => !owner.value || d.task_kind === owner.value);
+    const reviews = [...session.reviews.values()].filter(r => !owner.value || session.reviewKind(r.run_id) === owner.value);
+    commands.replaceChildren(...[...drafts, ...reviews].map(commandRow));
     const pending = history.filter(v => v.status === 'AWAITING_REVIEW');
     status.textContent = session.invalid ? '模擬 · 資料不可驗證' : '模擬 · 任務歷史 ' + history.length + ' 筆 · 待審 ' + pending.length + ' 筆';
     filter.hidden = !history.length;
@@ -203,6 +210,11 @@ export function researchPanel(node, session) {
     if (history.length && !visible.length) list.append(node('p', '', '沒有符合條件的模擬任務。'));
   }
   panel.append(status, node('p', '', '離線模擬。選取 AOS 範例或快照，依最後事件排序。草稿只留在本頁，請勿存入私人授權目錄。'),
-    picker('載入模擬任務 JSON'), commands, filter, list);
-  return { panel, render };
+    picker('載入模擬任務 JSON'), owner, commands, filter, list);
+  function show(kind) {
+    owner.value = kind ?? '';
+    filter.value = 'all';
+    if (!session.busy) render();
+  }
+  return { panel, show };
 }

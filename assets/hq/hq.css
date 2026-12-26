@@ -1857,3 +1857,50 @@ time {
   line-height: 1.8;
   font-size: 12px;
 }
+
+.research-team,
+.member-research [data-source='sim'] {
+  border-top: 1px solid var(--edge);
+  padding-top: 14px;
+  margin-top: 16px;
+}
+.research-team .row {
+  border-bottom: 1px solid #edf1f7;
+  color: var(--blue);
+}
+.member-research {
+  margin-top: 16px;
+  padding: 15px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: #f8faff;
+}
+.member-research h3 {
+  color: #365281;
+  margin-bottom: 6px;
+}
+.member-research strong {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.member-research p,
+.member-research small {
+  display: block;
+  margin: 6px 0;
+  color: #485d77;
+  line-height: 1.6;
+}
+.member-research .private-entry {
+  width: 100%;
+  white-space: normal;
+  margin-top: 6px;
+  min-height: 42px;
+  font-size: 13px;
+  color: white;
+  background: var(--blue);
+}
+.offline-research > select {
+  width: 100%;
+  margin-bottom: 8px;
+  min-height: 42px;
+}

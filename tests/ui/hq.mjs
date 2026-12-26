@@ -701,6 +701,21 @@ async function syntheticResearch(page, mobile) {
   assert.match(await pending.innerText(), /缺少第二個獨立來源.*SYNTHETIC_HOLDINGS/s);
   assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
   if (mobile) await screenshot(page, 'synthetic-evidence-mobile');
+  await page.click('#tasks');
+  await page.getByRole('button', { name: '研究成果', exact: true }).click();
+  assert.equal(await page.locator('.research-team button').count(), 3);
+  await page.locator('.research-team button').filter({ hasText: 'Ravi Sen' }).click();
+  assert.match(await page.innerText('.member-research'), /研究稽核.*缺少第二個獨立來源/s);
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await screenshot(page, mobile ? 'research-role-mobile' : 'research-role-desktop');
+  await page.click('.member-research .private-entry');
+  assert.match(await page.innerText('.grant-context'), /研究稽核/);
+  assert.equal(await page.innerText('.grant-status'), '授權狀態未知');
+  await page.click('#back');
+  await page.click('.member-research .offline-open');
+  assert.equal(await panel.locator('.research-card').count(), 3);
+  assert.doesNotMatch(await panel.innerText(), /CIO ·|CRO ·/);
+  await pending.locator('summary').first().click();
   await pending.locator('select').selectOption('CHECK_METHOD');
   await pending.locator('button').click();
   await panel.locator('.command-row').waitFor();
@@ -710,6 +725,14 @@ async function syntheticResearch(page, mobile) {
   await upload('.command-row input', samples.returned);
   await panel.getByText('模擬 · 資料不可驗證').waitFor();
   assert.equal(await panel.locator('.research-card').count(), 0);
+  await page.click('#back');
+  assert.doesNotMatch(await page.innerText('.member-research'), /缺少第二個獨立來源/);
+  await page.click('#agents');
+  const query = page.locator('.filters input');
+  await query.fill('CIO');
+  assert.match(await page.innerText('.members'), /Noah Kim/);
+  await query.fill('CRO');
+  assert.match(await page.innerText('.members'), /Aria Roy/);
   await page.click('#close');
 }
 

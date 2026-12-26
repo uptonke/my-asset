@@ -1,3 +1,4 @@
+import { teamLinks } from './team.mjs';
 import { monitorId } from './monitor.mjs';
 import { stateName } from './office.mjs';
 import { kinds, researchLink } from './research.mjs';
@@ -111,7 +112,7 @@ export function taskPanel(node, selection, session, open) {
   const title = node('b');
   title.append('證交所公開市場監控', icon('next'));
   monitor.append(title, status, stage, time, run);
-  reader.article.append(researchLink(node, open));
+  reader.article.append(researchLink(node, open), teamLinks(node, open));
   research.append(monitor, researchLink(node, open), assignment(node, selection, session, open));
   const simulation = node('div', 'sim-tasks');
   simulation.dataset.source = 'sim';
