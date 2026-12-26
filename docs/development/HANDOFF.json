@@ -1212,10 +1212,33 @@
     },
     {
       "id": "BAYES-050",
-      "status": "IMPLEMENTED",
+      "status": "CI_PASS",
       "scope": "Verified TabPFN 2026 audit (BAYES_V050_TABPFN_AUDIT.md), fail-closed admission gate, and pure-stdlib matched baseline comparison harness.",
+      "evidence": [
+        {
+          "target": "c5d60a1e14027b3750dabaef8a9b5c12a27d36fe",
+          "kind": "run",
+          "id": 51886800456
+        },
+        {
+          "target": "c5d60a1e14027b3750dabaef8a9b5c12a27d36fe",
+          "kind": "run",
+          "id": 51886800537
+        },
+        {
+          "target": "0602c7519448941ffb58886a8a6234e6786e581d",
+          "kind": "pr",
+          "id": 422
+        }
+      ],
+      "next": "PR 422 merged; CI passed. Keep tabpfn uninstalled and API blocked; BAYES 0.6 walk-forward candidate in progress."
+    },
+    {
+      "id": "BAYES-060",
+      "status": "IMPLEMENTED",
+      "scope": "Offline pure-stdlib fixed walk-forward (ROLLING/EXPANDING, refit_every), outer holdout separation, perturbation, prior sensitivity and drift checks.",
       "evidence": [],
-      "next": "Verify PR Validation Gate CI. Keep tabpfn uninstalled and auto-download/API blocked; BAYES 0.6 walk-forward requires separate authorization."
+      "next": "Verify PR Validation Gate CI. Synthetic-only; ECON registry untouched; BAYES 0.7/1.0 report & real data require separate approval."
     },
     {
       "id": "MC-INNOVATION-DIAGNOSTICS",
