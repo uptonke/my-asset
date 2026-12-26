@@ -52,3 +52,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0019 — Lift offline STAT feature-expansion pause](0019-lift-stat-expansion-pause.md) (accepted)
 
 - [ADR 0020 — Local owner grants for HQ](0020-hq-local-owner-grants.md) (proposed)
+
+- [ADR 0021 — Owner-scoped Portfolio Terminal reads](0021-aos-terminal-read.md) (proposed)

@@ -30,6 +30,7 @@ async function request(directory, portfolio, action, args) {
     await new Promise(resolve => setTimeout(resolve, 250));
     const result = await read(directory, 'reply.json');
     if (result.id !== id) continue;
+    if (result.ok === false && action === 'verify') throw new Error('讀取未通過，請核對登入、授權與最新自動估值。');
     if (result.ok === false) throw new Error('服務拒絕操作，請確認持有人工作階段');
     check(result.ok === true && result.nonce !== nonce && Number.isSafeInteger(result.checked) &&
       Math.abs(Date.now() - result.checked) <= 6000 && Array.isArray(result.grants) && result.grants.length <= 42);
@@ -43,6 +44,13 @@ async function request(directory, portfolio, action, args) {
           row.revoked >= row.granted && row.revoked <= result.checked : row.revoked === null));
       ids.add(row.id);
     }
+    if (result.terminal !== undefined)
+      check(Array.isArray(result.terminal) && result.terminal.every(f => ['positions', 'cash', 'nav', 'transactions'].includes(f)));
+    if (action === 'verify') {
+      check(result.verified === args.target && result.terminal?.includes(args.field) &&
+        result.grants.some(g => g.id === args.target && g.status === 'active' &&
+          g.agent === args.agent && g.field === args.field && g.purpose === args.purpose));
+    } else check(result.verified === undefined);
     if (action === 'revoke') check(result.grants.some(g => g.id === args.target && g.status === 'revoked'));
     if (action === 'revoke_all') check(result.grants.every(g => g.status === 'revoked'));
     if (action === 'grant') check(result.grants.some(g =>
@@ -94,6 +102,7 @@ export function grantPanel(node) {
     clearTimeout(expiry);
     connect.disabled = true;
     status.textContent = action.startsWith('revoke') ? '撤銷中・等待服務確認' : '正在核對授權';
+    if (action === 'verify') status.textContent = '正在核對持有人與估值資料';
     content.replaceChildren();
     try {
       const result = await request(directory, portfolio, action, args);
@@ -116,12 +125,14 @@ export function grantPanel(node) {
     return input;
   }
 
-  function display({ checked, grants }) {
+  function display({ checked, grants, terminal, verified }) {
     const active = grants.filter(g => g.status === 'active');
     const pending = grants.filter(g => g.status === 'revoking');
     status.textContent = portfolio + ' · ' + active.length + ' 項有效授權';
     content.append(node('p', 'grant-time', '最後核對（臺北） ' + stamp(checked)),
       button('重新核對', () => refresh(), 'link'));
+    if (terminal) content.append(node('p', 'grant-time',
+      'Portfolio Terminal · 本機查驗帳本與估值紀錄，僅將授權欄位交給讀取端。HQ 不顯示金額。'));
     if (active.length || pending.length) {
       content.append(button('全部撤銷', () => {
         if (confirm('撤銷 ' + portfolio + ' 所有 Agent 的唯讀授權？')) refresh('revoke_all');
@@ -146,6 +157,14 @@ export function grantPanel(node) {
           }, 'grant-danger');
           revoke.setAttribute('aria-label', revoke.textContent + ' ' + title + ' ' + scope);
           item.append(revoke);
+          if (row.status === 'active' && terminal?.includes(row.field)) {
+            const verify = button('驗證唯讀接入', () => {
+              refresh('verify', { target: row.id, agent: key, field: row.field, purpose: row.purpose });
+            }, 'link grant-verify');
+            verify.setAttribute('aria-label', '驗證唯讀接入 ' + title + ' ' + scope);
+            item.append(verify);
+            if (verified === row.id) item.append(node('span', '', '本次唯讀驗證通過'));
+          }
         }
         group.append(item);
       }
@@ -153,7 +172,7 @@ export function grantPanel(node) {
     }
     content.append(node('h3', '', '新增唯讀授權'));
     const agent = select('Agent', agents);
-    const field = select('資料欄位', fields);
+    const field = select('資料欄位', terminal ? Object.fromEntries(terminal.map(k => [k, fields[k]])) : fields);
     const purpose = select('用途', purposes);
     content.append(button('確認授權範圍', () => {
       const scope = [portfolio, agents[agent.value], fields[field.value], purposes[purpose.value]].join(' / ');
