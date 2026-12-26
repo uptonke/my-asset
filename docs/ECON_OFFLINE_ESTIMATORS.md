@@ -8,6 +8,12 @@ The projection uses the last 104 Saturday anchors (minimum 52), preserving gaps.
 
 Rollback the UI and producer change together. Existing clients ignore the optional field. The estimator library remains usable offline.
 
+## Global weekly alignment
+
+On a full rebuild the private workspace checks both endpoints of every displayed weekly return, including the preceding Saturday. The US session must match the XNYS calendar through Friday. The canonical FX observation must be dated Friday or up to four calendar days earlier. The primary TWD=X path normalizes UTC dates, while the fallback uses the provider timezone. Date labels cannot establish simultaneous closes or historical availability.
+
+Reconcile TWD returns against consecutive adjusted price × FX levels with absolute tolerance 1e-12 and relative tolerance 1e-10. Report failed weeks without deleting them. Different equity and FX dates can be legitimate around holidays. When all weeks reconcile, compare lag 1 and 4 ACF for USD, FX and TWD on identical dates. This comparison cannot identify causality. No change to panel construction, original Holm families or the frozen protocol.
+
 ## Using the synthetic panel
 
 Run Python from the repository root with `PYTHONPATH=scripts` and the existing project requirements.

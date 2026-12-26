@@ -2,6 +2,7 @@
 
 import numpy as np
 import pandas as pd
+from performance_calendar import benchmark_calendar, required_session
 
 from . import (
     diagnose_dependence,
@@ -21,6 +22,60 @@ PAIR = KEYS[:2]
 
 def compact(result, *fields):
     return {k: result[k] for k in ("status", "reason", *fields) if k in result}
+
+
+def global_alignment(assets, frame, grid):
+    key = "benchmark:global_equity"
+    asset = next((a for a in assets if a["asset_id"] == key), None)
+    if not asset or asset["currency"] != "USD":
+        return {"status": "UNAVAILABLE"}
+    symbol = asset["ticker"]
+    calendar = benchmark_calendar(
+        {"proxies": {"global_equity": symbol}}, "global_equity"
+    )
+    if calendar != "XNYS":
+        return {"status": "UNAVAILABLE"}
+    dates = grid.insert(0, grid[0] - pd.Timedelta(days=7))
+    rows = (
+        frame.loc[frame.asset_id == key]
+        .set_index("timestamp")
+        .reindex(dates.strftime("%Y-%m-%d"))
+    )
+    rows.index = dates
+    cutoff = dates - pd.Timedelta(days=1)
+    try:
+        expected = pd.DatetimeIndex([required_session(calendar, day) for day in cutoff])
+    except ValueError:
+        return {"status": "UNAVAILABLE"}
+    price_date = pd.to_datetime(rows.price_date, errors="coerce")
+    fx_date = pd.to_datetime(rows.fx_date, errors="coerce")
+    age = (cutoff - fx_date).dt.days
+    price = rows.adjusted_price.astype(float)
+    fx = rows.fx_rate.astype(float)
+    valid = (price_date == expected) & age.between(0, 4) & (price > 0) & (fx > 0)
+    twd = (price * fx).pct_change(fill_method=None)
+    matches = np.isclose(
+        twd, rows.twd_total_return_proxy.astype(float), rtol=1e-10, atol=1e-12
+    )
+    checked = (valid & valid.shift(fill_value=False) & matches).iloc[1:]
+    result = {
+        "symbol": symbol,
+        "verified": int(checked.sum()),
+        "status": "OK" if checked.all() else "CHECK",
+        "holiday_sessions": int(((expected < cutoff) & valid).sum()),
+        "different_dates": int(((price_date != fx_date) & valid).sum()),
+        "marks": len(dates),
+        "issues": checked.index[~checked].strftime("%Y-%m-%d").tolist(),
+    }
+    if checked.all():
+        for name, values in (("usd", price), ("fx", fx), ("twd", price * fx)):
+            diagnostics = diagnose_dependence(
+                values.pct_change(fill_method=None).iloc[1:], lags=[1, 4]
+            )
+            result[name + "_acf"] = [
+                r["coefficient"] for r in diagnostics.get("acf", [])
+            ]
+    return result
 
 
 def project(panel):
@@ -44,6 +99,7 @@ def project(panel):
     )
     columns = panel["columns"]
     data = pd.DataFrame(panel["rows"], columns=columns)
+    alignment = global_alignment(panel.get("assets", []), data, grid)
     data = data[data.timestamp.isin(dates)]
 
     def matrix(field):
@@ -110,6 +166,7 @@ def project(panel):
             for i in (False, True)
         ],
         "series": series,
+        "global_alignment": alignment,
         "var": compact(fit_var(pair), "stable", "lag", "whiteness", "coefs"),
         "baseline": compact(baseline, "rank", "lag"),
         "vecm": compact(
