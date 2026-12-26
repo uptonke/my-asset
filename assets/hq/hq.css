@@ -1400,3 +1400,82 @@ time {
   margin-block: 8px;
   color: var(--blue);
 }
+.monitor-panel {
+  margin: 18px 0;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: 16px;
+  background: #f7f9fd;
+  font-variant-numeric: tabular-nums;
+}
+.monitor-panel h3 {
+  margin: 0 0 10px;
+}
+.monitor-status {
+  display: inline-block;
+  color: #435876;
+  font-size: 16px;
+}
+.monitor-panel[data-live='true'] .monitor-status,
+.state[data-live='true'] {
+  color: #006753;
+}
+.state[data-live]::before {
+  display: none;
+}
+.signal[data-live] {
+  width: auto;
+  padding: 0 8px;
+  font-size: 11px;
+  border-radius: 14px;
+  background: #435876;
+}
+.signal[data-live='true'] {
+  background: #006753;
+}
+.monitor-sync,
+.monitor-panel code,
+.monitor-panel li {
+  color: #465e79;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.monitor-result {
+  padding: 14px 0;
+  border-block: 1px solid var(--edge);
+  margin-bottom: 12px;
+}
+.monitor-result p {
+  margin: 4px 0;
+}
+.monitor-result ol {
+  padding-left: 20px;
+  line-height: 1.85;
+}
+.monitor-result summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-weight: 600;
+}
+.monitor-result pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.monitor-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.monitor-buttons button {
+  font-size: 13px;
+  background: white;
+  border: 1px solid var(--edge);
+  padding: 0 10px;
+}
+.monitor-buttons button:first-child {
+  color: white;
+  background: var(--blue);
+}

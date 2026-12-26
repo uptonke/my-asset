@@ -1,5 +1,6 @@
 import { clock, rooms, stateName } from './office.mjs';
 import { life } from './life.mjs';
+import { monitorConnection, projectMonitor, unknown } from './monitor.mjs';
 import { simulation } from './workflow.mjs';
 import { inspector, el } from './inspector.mjs';
 import { preferences, frameMeter, nextScale } from './display.mjs';
@@ -42,10 +43,11 @@ function resume() {
     return null;
   }
 }
+let monitor = unknown;
 let office = resume() ?? simulation();
 let world = life(office.start);
 function readFrame(t) {
-  const sample = office.read(t);
+  const sample = projectMonitor(office.read(t), monitor);
   return { ...sample, scene: world.advance(t, sample) };
 }
 function save() {
@@ -56,7 +58,7 @@ function save() {
   }
 }
 function decide(agent, kind, choice) {
-  if (!office.act(seconds, agent, kind, choice)) return false;
+  if (agent.monitor || !office.act(seconds, agent, kind, choice)) return false;
   frame = readFrame(seconds);
   save();
   wake();
@@ -81,13 +83,20 @@ let raf = 0,
   frameTime = 0,
   stats,
   draws = 0;
+const connection = monitorConnection(next => {
+  monitor = next;
+  el('tooltip').hidden = true;
+  sampleTime = -1;
+  wake();
+});
 const ui = inspector(
   () => {
     wake();
     diagnostics();
   },
   () => frame,
-  decide
+  decide,
+  connection
 );
 function applyPreferences() {
   speed = prefs.speed ?? 1;
@@ -520,7 +529,7 @@ canvas.onpointermove = (e) => {
     tip.textContent = agent ? agent.name : rooms.find((r) => r.id === hit.id).name;
     if (agent) {
       const status = document.createElement('span');
-      status.textContent = stateName[agent.state];
+      status.textContent = agent.monitor ? agent.monitor.label : '模擬活動 · ' + stateName[agent.state];
       tip.append(status);
     }
     tip.style.transform =

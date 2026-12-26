@@ -1,6 +1,7 @@
 import { activity, speaker } from './activity.mjs';
 import { icon } from './icons.mjs';
 import { floors, floorOf, floorQueues, rooms, staff, clock, stateName } from './office.mjs';
+import { monitorId } from './monitor.mjs';
 import { actions, reasons } from './workflow.mjs';
 
 export const el = (id) => document.getElementById(id);
@@ -40,8 +41,79 @@ function info(title, sub) {
   text.append(node('b', '', title), node('small', '', sub));
   return text;
 }
+function monitorPanel(connection) {
+  const panel = node('section', 'monitor-panel');
+  const status = node('strong', 'monitor-status');
+  status.setAttribute('role', 'status');
+  const connect = node('button', '', '連接本機監控');
+  connect.hidden = !window.showOpenFilePicker;
+  connect.onclick = connection.connect;
+  const choose = node('button', '', '開啟紀錄回放');
+  const picker = node('input');
+  picker.type = 'file';
+  picker.accept = '.json';
+  picker.hidden = true;
+  picker.onchange = () => {
+    if (picker.files.length) connection.replay(picker.files[0]);
+    picker.value = '';
+  };
+  choose.onclick = () => picker.click();
+  const stop = node('button', '', '中斷連接');
+  stop.onclick = connection.stop;
+  const controls = node('div', 'monitor-buttons');
+  controls.append(connect, choose, picker, stop);
+  panel.append(node('h3', '', '證交所公開市場監控'), status, node('p', 'monitor-sync'),
+    node('div', 'monitor-result'), controls, node('p', 'guide', connect.hidden ?
+      '此瀏覽器支援紀錄回放。請選取可信執行端匯出的 hq.json。' :
+      '請選取本機 AOS 執行端的 hq.json。中斷連接只會停止 HQ 讀取。'));
+  return panel;
+}
+
+function monitorResult(panel, monitor) {
+  const { run, live, at, label } = monitor;
+  const status = panel.querySelector('.monitor-status');
+  const title = (live ? '● LIVE · ' : '◇ ') + label;
+  if (status.textContent !== title) status.textContent = title;
+  panel.dataset.live = String(live);
+  const stamp = at ? new Date(at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }) : '—';
+  const sync = panel.querySelector('.monitor-sync');
+  const text = (live ? '最後同步' : '紀錄時間') + '（臺北） ' + stamp;
+  if (sync.textContent !== text) sync.textContent = text;
+  const result = panel.querySelector('.monitor-result');
+  const key = run ? monitor.pin + run.status : label;
+  if (result.dataset.key === key) return;
+  result.dataset.key = key;
+  result.replaceChildren();
+  if (!run) {
+    result.append(node('p', '', live ? '本次連線尚無執行紀錄' : '尚無可查驗的執行結果'));
+    return;
+  }
+  const outcome = { FAILED: '執行失敗', INTERRUPTED: '執行中斷', RUNNING: '擷取中',
+    COMPLETED: run.sourceStatus === 'PUBLISHED' ? '已發布' :
+      run.reason === 'MARKET_CLOSED' ? '休市・無發布' : '僅交割・無發布' };
+  result.append(node('h3', '', '最近執行 · ' + outcome[run.status]),
+    node('p', '', '市場日期 ' + (run.marketDate ?? '—')),
+    node('code', '', run.runId));
+  if (run.status === 'FAILED') result.append(node('p', '', run.reason));
+  const list = node('ol');
+  const labels = { RUN_STARTED: '開始執行', SOURCE_CHECKED: '查核來源', RUN_COMPLETED: '簡報完成', RUN_FAILED: '執行失敗' };
+  for (const item of run.timeline) list.append(node('li', '', labels[item.type] + ' · ' + item.at.slice(11, 19) + ' UTC'));
+  result.append(list);
+  if (run.brief) {
+    const details = node('details');
+    details.append(node('summary', '', '查看已驗證簡報'), node('pre', '', run.brief));
+    result.append(details);
+  }
+}
+
+function stateText(a) {
+  if (!a.monitor) return stateName[a.state];
+  return (a.monitor.live ? '● LIVE ' : '◇ ') + a.monitor.label;
+}
+
 function state(a) {
-  const label = node('span', 'state', stateName[a.state]);
+  const label = node('span', 'state', stateText(a));
+  if (a.monitor) label.dataset.live = String(a.monitor.live);
   label.dataset.state = a.state;
   label.dataset.person = a.id;
   return label;
@@ -49,7 +121,7 @@ function state(a) {
 function roster(agents) {
   const list = node('div', 'list');
   for (const a of agents) {
-    const role = a.role + ' · ' + floorOf(a.room).id + 'F';
+    const role = (a.monitor ? '公開監控' : '模擬活動') + ' · ' + a.role + ' · ' + floorOf(a.room).id + 'F';
     list.append(action('row', 'agent', a.id, avatar(a), info(a.name, role), state(a)));
   }
   return list;
@@ -130,7 +202,7 @@ function choose(a, kind) {
   return editor;
 }
 
-export function inspector(invalidate, read, decide) {
+export function inspector(invalidate, read, decide, connection) {
   let selected = null,
     prior = null,
     restore = null,
@@ -184,7 +256,8 @@ export function inspector(invalidate, read, decide) {
   // Keep the long shared lane flexible after allocating the desk labels.
   pins.sort((a, b) => Number(a.r.id === 'ops') - Number(b.r.id === 'ops'));
   const signals = staff
-    .filter((a) => !a.route)
+    .filter((a) => !a.route || a.id === monitorId)
+    .sort((a, b) => Number(b.id === monitorId) - Number(a.id === monitorId))
     .map((a) => {
       const signal = action('signal', 'agent', a.id);
       signal.tabIndex = -1;
@@ -298,6 +371,9 @@ export function inspector(invalidate, read, decide) {
     status.setAttribute('aria-label', selection.kind === 'agents' ? '成員狀態' : '事件發生時的狀態');
     status.add(new Option('全部狀態', ''));
     for (const [state, title] of Object.entries(stateName)) status.add(new Option(title, state));
+    if (selection.kind === 'agents')
+      for (const label of ['真實待命', '真實執行中', '狀態未知', '紀錄回放', '資料不可驗證'])
+        status.add(new Option(label, label));
     status.value = selection.status ?? '';
     query.oninput = status.onchange = () => {
       selection.query = query.value;
@@ -309,10 +385,10 @@ export function inspector(invalidate, read, decide) {
     return bar;
   }
   function matches(entry) {
-    if (selected.status && selected.status !== entry.state) return false;
+    if (selected.status && selected.status !== (entry.monitor ? entry.monitor.label : entry.state)) return false;
     if (!selected.query) return true;
     const a = staff[entry.id];
-    return [a.name, a.role, floorOf(a.room).name, entry.task, stateName[entry.state], eventTitle(entry)]
+    return [a.name, a.role, floorOf(a.room).name, entry.task, entry.monitor?.label ?? stateName[entry.state], entry.monitor ? '公開監控' : eventTitle(entry)]
       .join(' ')
       .toLowerCase()
       .includes(selected.query.trim().toLowerCase());
@@ -354,7 +430,7 @@ export function inspector(invalidate, read, decide) {
     const heading = {
       agents: '總部成員',
       pending: '待核准任務',
-      activity: '辦公室動態',
+      activity: '辦公室動態 · 模擬活動',
       room: room?.name,
       agent: '成員資料',
       settings: '設定',
@@ -376,6 +452,12 @@ export function inspector(invalidate, read, decide) {
       progress.max = 100;
       progress.setAttribute('aria-label', '模擬任務進度');
       identity.append(avatar(a), info(a.name, a.role + ' · ' + home.name + ' · ' + floorOf(a.room).name));
+      if (a.monitor) {
+        detail.append(identity, monitorPanel(connection), roomButton(home, 'link', '查看部門'));
+        refresh(frame);
+        el('heading').focus({ preventScroll: true });
+        return;
+      }
       line.append(state(a), node('span', 'task-action'), node('b', 'percent'));
       const feedback = node('p', 'feedback');
       feedback.setAttribute('role', 'status');
@@ -419,12 +501,17 @@ export function inspector(invalidate, read, decide) {
     }
     for (const label of stage.querySelectorAll('[data-person]')) {
       const a = frame.agents[label.dataset.person];
-      if (label.dataset.state !== a.state) {
+      if (label.dataset.state !== a.state || (a.monitor && label.textContent !== stateText(a))) {
         label.dataset.state = a.state;
-        label.textContent = stateName[a.state];
+        label.textContent = stateText(a);
+        if (a.monitor) label.dataset.live = String(a.monitor.live);
       }
     }
     if (!selected) return;
+    if (selected.kind === 'agent' && selected.id === monitorId) {
+      monitorResult(detail.querySelector('.monitor-panel'), frame.agents[monitorId].monitor);
+      return;
+    }
     if (selected.kind === 'room') {
       if (selected.id === 'meeting') {
         const name = frame.scene.meeting || '目前沒有會議';
@@ -618,25 +705,31 @@ export function inspector(invalidate, read, decide) {
         if (!b.hidden) b.hidden = true;
         continue;
       }
-      const symbol = { 'Awaiting approval': 'clock', Blocked: 'blocked', Completed: 'check' }[a.state];
+      const symbol = a.monitor ? 'activity' : { 'Awaiting approval': 'clock', Blocked: 'blocked', Completed: 'check' }[a.state];
       const h = hits[a.id];
       const x = h.x + scale * 0.48,
         y = h.y - scale * 0.72;
+      const margin = a.monitor ? 61 : 18;
       const hide =
         !symbol ||
         visible >= 4 ||
         scale < 25 ||
-        x < 18 ||
-        x > width - 18 ||
+        x < margin ||
+        x > width - margin ||
         y < top ||
         y > bottom ||
         used.some((p) => Math.abs(p.x - x) < half + 15 && Math.abs(p.y - y - 14) < 33);
       if (b.hidden !== hide) b.hidden = hide;
       if (hide) continue;
-      if (b.dataset.state !== a.state) {
+      if (a.monitor && b.textContent !== stateText(a)) {
+        b.dataset.live = String(a.monitor.live);
+        b.textContent = stateText(a);
+        b.title = a.name + ' · ' + stateText(a);
+        b.setAttribute('aria-label', b.title);
+      } else if (!a.monitor && b.dataset.state !== a.state) {
         b.dataset.state = a.state;
         b.replaceChildren(icon(symbol));
-        b.title = a.name + ' · ' + stateName[a.state];
+        b.title = a.name + ' · 模擬活動 · ' + stateName[a.state];
         b.setAttribute('aria-label', b.title);
       }
       const transform = 'translate(' + Math.round(x) + 'px, ' + Math.round(y) + 'px)';
