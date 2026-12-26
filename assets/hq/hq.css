@@ -1479,3 +1479,89 @@ time {
   color: white;
   background: var(--blue);
 }
+#privateGrants {
+  width: 100%;
+  margin-bottom: 12px;
+}
+.grants {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.grants .grant-status {
+  margin-top: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+.grants button {
+  min-height: 42px;
+  font-size: 13px;
+}
+.grant-connect {
+  width: 100%;
+  background: var(--blue);
+  color: white;
+}
+.grant-connect:hover {
+  background: #1648c1;
+  color: white;
+}
+.grant-danger {
+  background: #fff0ed;
+  color: #a33125;
+  margin-left: 6px;
+}
+.grant-danger:hover {
+  background: #ffdfd8;
+  color: #86251d;
+}
+.grant-group {
+  margin-top: 14px;
+  border-bottom: 1px solid var(--edge);
+  padding: 0 0 10px;
+}
+.grant-group h3 {
+  color: var(--ink);
+  margin: 0;
+}
+.grant-group p,
+.grant-time,
+.grant-item small {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 6px 0;
+}
+.grant-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  font-size: 13px;
+  margin-top: 10px;
+}
+.grant-item span,
+.grant-item small {
+  grid-column: 1;
+  margin-bottom: 0;
+}
+.grant-item span {
+  color: #006753;
+  margin-top: 4px;
+}
+.grant-item[data-status='revoked'] span {
+  color: var(--muted);
+}
+.grant-item[data-status='revoking'] span {
+  color: #994400;
+}
+.grant-item button {
+  grid-area: 1 / 2 / 4 / 3;
+}
+.grants label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.grants select {
+  width: 62%;
+}

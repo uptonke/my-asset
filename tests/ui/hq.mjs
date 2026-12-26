@@ -1,7 +1,9 @@
 // Standalone Chromium gate. Fulfil an allowlist from disk, deny and report all other requests.
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import os from 'node:os';
+import { createInterface } from 'node:readline';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -684,6 +686,61 @@ async function monitorProjection(page, mobile) {
   await page.click('#close');
 }
 
+async function grantProjection(page, mobile) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hq-grants-'));
+  const service = spawn('python3', ['-m', 'aos.owner_grants', root, 'demo'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const accept = dialog => dialog.accept();
+  page.on('dialog', accept);
+  try {
+    const lines = createInterface({ input: service.stdout });
+    const { value: folder } = await lines[Symbol.asyncIterator]().next();
+    assert.equal(path.dirname(folder), root);
+    await page.exposeFunction('readGrantFile', name => {
+      assert.ok(['owner.json', 'reply.json'].includes(name));
+      return fs.readFileSync(path.join(folder, name), 'utf8');
+    });
+    await page.exposeFunction('writeGrantFile', text => {
+      const temp = path.join(folder, 'request.tmp');
+      fs.writeFileSync(temp, text);
+      fs.renameSync(temp, path.join(folder, 'request.json'));
+    });
+    await page.evaluate(name => {
+      window.showDirectoryPicker = async () => ({
+        name,
+        getFileHandle: async key => ({
+          getFile: async () => new File([await window.readGrantFile(key)], key),
+          createWritable: async () => {
+            let text;
+            return {
+              write: async data => { text = data; },
+              close: () => window.writeGrantFile(text),
+            };
+          },
+        }),
+      });
+    }, path.basename(folder));
+    await page.click('#settings');
+    await page.click('#privateGrants');
+    assert.equal(await page.innerText('.grant-status'), '授權狀態未知');
+    await page.click('.grants > .grant-connect');
+    await page.getByText('確認授權範圍', { exact: true }).click();
+    const active = page.locator('.grant-item[data-status="active"]');
+    await active.waitFor();
+    assert.match(await active.innerText(), /持倉 · 個人研究/);
+    await active.scrollIntoViewIfNeeded();
+    await screenshot(page, mobile ? 'grants-mobile' : 'grants-desktop');
+    if (mobile) await page.getByText('全部撤銷', { exact: true }).click();
+    else await active.locator('button').click();
+    await page.locator('.grant-item[data-status="revoked"]').waitFor();
+    assert.equal(await active.count(), 0);
+    await page.click('#close');
+  } finally {
+    page.off('dialog', accept);
+    service.kill();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
 async function status() {
   for (const mobile of [false, true]) {
     const { page, files } = await open(mobile ? { width: 390, height: 844 } : desktop, { reducedMotion: 'reduce' });
@@ -706,6 +763,7 @@ async function status() {
     assert.equal(await page.evaluate(() => document.body.scrollWidth > innerWidth), false);
     if (mobile) await screenshot(page, 'compact');
     await monitorProjection(page, mobile);
+    await grantProjection(page, mobile);
     await page.locator('#directory .row').first().click();
     assert.equal(await page.innerText('#heading'), '成員資料');
     await page.click('#close');

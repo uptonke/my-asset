@@ -1,6 +1,7 @@
 import { activity, speaker } from './activity.mjs';
 import { icon } from './icons.mjs';
 import { floors, floorOf, floorQueues, rooms, staff, clock, stateName } from './office.mjs';
+import { grantPanel } from './grants.mjs';
 import { monitorId } from './monitor.mjs';
 import { actions, reasons } from './workflow.mjs';
 
@@ -403,6 +404,7 @@ export function inspector(invalidate, read, decide, connection) {
     if (next?.kind === 'room') switchFloor(floorOf(next.id));
     toggleMenu(false);
     prior = !back && next?.kind === 'agent' && selected?.kind !== 'agent' ? selected : null;
+    if (next?.kind === 'grants') prior = { kind: 'settings' };
     selected = next;
     const kind = next?.kind;
     for (const id of ['office', 'agents', 'pending', 'activity', 'settings']) {
@@ -434,8 +436,10 @@ export function inspector(invalidate, read, decide, connection) {
       room: room?.name,
       agent: '成員資料',
       settings: '設定',
+      grants: '私人資產授權',
     };
     el('heading').textContent = heading[kind];
+    if (kind === 'grants') detail.append(grantPanel(node));
     if (kind === 'agents' || kind === 'activity')
       detail.append(filters(next), node('h3', 'summary'), node('div', kind === 'agents' ? 'members' : 'timeline'));
     if (kind === 'room') {
@@ -739,6 +743,7 @@ export function inspector(invalidate, read, decide, connection) {
   }
   for (const kind of ['agents', 'pending', 'activity', 'settings'])
     el(kind).onclick = () => show(selected?.kind === kind ? null : { kind });
+  el('privateGrants').onclick = () => show({ kind: 'grants' });
   el('office').onclick = el('close').onclick = () => show(null);
   el('back').onclick = () => show(prior, true);
   document.addEventListener('keydown', (e) => {
