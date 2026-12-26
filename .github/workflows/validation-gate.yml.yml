@@ -143,6 +143,9 @@ jobs:
       - name: BAYES 0.5 TabPFN gate and comparison harness (offline)
         run: python -m unittest discover -s tests -p test_bayes_tabpfn_challenger.py
 
+      - name: BAYES 0.6 walk-forward and robustness (offline)
+        run: python -m unittest discover -s tests -p test_bayes_walk_forward.py
+
       - name: AOS provider contract (offline)
         run: python -m unittest discover -s tests -p test_aos_provider_contract.py
 
