@@ -11,7 +11,7 @@ const generate = { action: 'generate', payload_sha256: prepared.payload_sha256 }
 
 async function invoke(options = {}) {
   const env = { SUPABASE_URL: url, SUPABASE_ANON_KEY: 'fixture-anon', AGENT_OWNER_UID: owner,
-    AOS_LITE_GEMINI_KEY: key, ...options.env };
+    GEMINI_API_KEY: key, ...options.env };
   const plan = { version: 'AOS_DYNAMIC_PLAN_V030', plan_id: 'fixture-public-probe',
     steps: [{ id: 'nav', tool: 'get_portfolio_snapshot', arguments: prepared.args, depends_on: [] }],
     completion: 'ALL_STEPS_ALL_METRICS_CANDIDATE' };
@@ -24,7 +24,7 @@ async function invoke(options = {}) {
   const gateway = createLiteGateway(name => env[name], async (endpoint, init) => {
     calls.push({ endpoint, init });
     if (endpoint === url + '/auth/v1/user') {
-      if (options.disable) delete env.AOS_LITE_GEMINI_KEY;
+      if (options.disable) delete env.GEMINI_API_KEY;
       return Response.json({ id: owner, role: 'authenticated', is_anonymous: false, ...options.user },
         { status: options.authStatus ?? 200 });
     }

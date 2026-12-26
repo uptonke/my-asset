@@ -5,7 +5,7 @@ import { invoke, generate, token, key, url, prepared, MODEL } from './aos_gemini
 test('owner prepare never contacts Gemini, including when disabled', async () => {
   for (const enabled of [true, false]) {
     const { status, packet, calls } = await invoke({ input: '{"action":"prepare"}',
-      env: { AOS_LITE_GEMINI_KEY: enabled ? key : undefined } });
+      env: { GEMINI_API_KEY: enabled ? key : undefined, AOS_LITE_GEMINI_KEY: 'unused' } });
     assert.equal(status, 200);
     assert.equal(packet.enabled, enabled);
     assert.equal(packet.payload_sha256, prepared.payload_sha256);
@@ -18,7 +18,7 @@ test('only the verified non-anonymous owner may submit the fixed request', async
     [{ method: 'GET' }, 405], [{ headers: { origin: url } }, 403], [{ headers: { Authorization: '' } }, 401],
     [{ authStatus: 401 }, 401], [{ user: { id: 'other' } }, 403], [{ user: { role: 'service_role' } }, 403],
     [{ user: { is_anonymous: true } }, 403], [{ user: { is_anonymous: undefined } }, 403],
-    [{ env: { AGENT_OWNER_UID: '' } }, 503], [{ env: { AOS_LITE_GEMINI_KEY: '', GEMINI_API_KEY: 'legacy' } }, 503],
+    [{ env: { AGENT_OWNER_UID: '' } }, 503], [{ env: { GEMINI_API_KEY: '', AOS_LITE_GEMINI_KEY: 'unused', AOS_GEMINI_API_KEY: 'unused' } }, 503],
     [{ disable: true }, 503], [{ env: { SUPABASE_URL: 'https://other.invalid' } }, 503],
     [{ input: '{}' }, 400], [{ input: '{"action":"prepare","action":"generate"}' }, 400],
     [{ input: JSON.stringify({ ...generate, prompt: 'private' }) }, 400],
@@ -30,7 +30,7 @@ test('only the verified non-anonymous owner may submit the fixed request', async
   }
 });
 
-test('one fixed wire request with isolated credentials and no raw provider output', async () => {
+test('one fixed wire request with separate owner and provider credentials and no raw provider output', async () => {
   const { packet, calls, status } = await invoke();
   assert.equal(status, 200);
   assert.equal(calls.length, 2);
