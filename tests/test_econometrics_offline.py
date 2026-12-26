@@ -274,3 +274,13 @@ class Offline(unittest.TestCase):
         shifted = self.ok(johansen_rank(self.levels + [10, -5], lag=2, deterministic="co"))
         np.testing.assert_allclose(shifted["trace"]["statistic"], actual[:2])
         self.assertEqual(result["trace"]["critical_values"][0][1], 15.4943)
+
+    def test_shanken_rounding(self):
+        factors = pd.Series([-0.01, 0.0, 0.01])
+        result = self.ok(shanken_covariance(2 * factors + 0.0001, factors))
+        raw, adjusted = result["raw_se"][0], result["se"][0]
+        self.assertAlmostEqual(raw**2, 0.0004 / 3, places=14)
+        self.assertAlmostEqual(adjusted**2, 0.00040003 / 3, places=14)
+        self.assertEqual(f"{raw:.3%}", f"{adjusted:.3%}")
+        self.assertEqual(f"{raw:.4%}", f"{adjusted:.4%}")
+        self.assertAlmostEqual((adjusted - raw) * 10000, 0.00433004583)
