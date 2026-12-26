@@ -1083,7 +1083,7 @@
           "id": 393
         }
       ],
-      "next": "PR 393 merged; offline review CONDITIONAL_GO_OFFLINE_ONLY (AGENT_STAT_INDEPENDENT_REVIEW_202612.md). STAT expansion remains paused pending owner decision; real data unauthorized."
+      "next": "PR 393 merged; ADR 0019 lifts offline STAT pause (2026-12-26) after PR 412 review. AS-01 fixed in candidate PR; live data/ranking still unauthorized."
     },
     {
       "id": "AGENT-STAT-INTEGRATION",
@@ -1104,9 +1104,19 @@
           "target": "607fb9bfdde6028b1772016c5f2c6089e4ed8d63",
           "kind": "pr",
           "id": 400
+        },
+        {
+          "target": "af768dca481d3471a297d5c79e4ccf0050e638eb",
+          "kind": "run",
+          "id": 51871453580
+        },
+        {
+          "target": "dabf034cc4f65277f0102cb1afa85bd4a0619725",
+          "kind": "pr",
+          "id": 412
         }
       ],
-      "next": "Offline review CONDITIONAL_GO_OFFLINE_ONLY (0 BLOCKER/HIGH, 2 MEDIUM/5 LOW; see AGENT_STAT_INDEPENDENT_REVIEW_202612.md). STAT remains paused pending owner decision on fixes or BAYES 0.1."
+      "next": "PR 412 merged; ADR 0019 lifts offline STAT pause (no live/ranking authority). AS-01/AS-02 fixes in candidate PR; AS-03..AS-07 tracked as follow-up."
     },
     {
       "id": "MC-INNOVATION-DIAGNOSTICS",

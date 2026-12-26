@@ -625,6 +625,79 @@ class TestStatProbabilityCalibration(unittest.TestCase):
             self.assertFalse(payload["ranking_permission"])
             self.assertFalse(payload["bss_is_value_of_information"])
 
+    def test_unmaterialized_universe_events_report_full_universe_coverage(self):
+        # AS-01: UNIVERSE declares 2 events x 2 models (4 slots), only EVT_1 materialized.
+        proto = "a" * 64
+        event_ids = ["EVT_1", "EVT_2"]
+        models = ["MODEL_A", "MODEL_B"]
+        uh = _universe_hash("UNIV_PARTIAL", proto, "2026-12-01T05:30:00Z", event_ids, models)
+        recs = [
+            {
+                "contract": "forecast.v1",
+                "record_type": "UNIVERSE",
+                "universe_id": "UNIV_PARTIAL",
+                "protocol_hash": proto,
+                "frozen_at": "2026-12-01T05:30:00Z",
+                "event_ids": event_ids,
+                "expected_model_versions": models,
+                "universe_hash": uh,
+            },
+            {
+                "contract": "forecast.v1",
+                "record_type": "EVENT",
+                "event_id": "EVT_1",
+                "universe_id": "UNIV_PARTIAL",
+                "asset_id": "SYN_1",
+                "event_definition": {
+                    "asset_id": "SYN_1",
+                    "metric": "total_return_index",
+                    "rule": "TOTAL_RETURN_GT_ZERO",
+                },
+                "currency": "TWD",
+                "calendar": "SYN_TRADING",
+                "cutoff": "2026-12-01T06:00:00Z",
+                "horizon": "5TD",
+                "target_at": "2026-12-08T06:00:00Z",
+                "source_id": "SYN_FEED_V1",
+                "protocol_hash": proto,
+            },
+        ]
+        _add_fc(recs, "FA1", "EVT_1", "MODEL_A", "FORECAST", 0.6)
+        _add_outcome(recs, "EVT_1", "RESOLVED", 1)
+
+        rep = self.mod.evaluate_forecast_v1_calibration(
+            recs,
+            as_of="2026-12-08T08:00:00Z",
+            baseline_spec={"method": "FIXED_CONSTANT", "p_ref": 0.5},
+        )
+        den = rep["denominators"]
+        self.assertEqual(den["coverage_basis"], "MATERIALIZED_EVENTS_ONLY")
+        self.assertEqual(den["unmaterialized_universe_event_count"], 1)
+        self.assertEqual(den["total_expected_count"], 2)
+        self.assertEqual(den["total_valid_forecast_count"], 1)
+        self.assertAlmostEqual(den["overall_coverage_rate"], 0.5, delta=TOL)
+        self.assertEqual(den["total_declared_slot_count"], 4)
+        self.assertEqual(den["unmaterialized_slot_count"], 2)
+        self.assertAlmostEqual(den["universe_coverage_rate"], 0.25, delta=TOL)
+        for m in models:
+            self.assertEqual(
+                rep["cohorts"][0]["models"][m]["denominators"]["coverage_basis"],
+                "MATERIALIZED_EVENTS_ONLY",
+            )
+
+        # All declared events unmaterialized: universe_coverage_rate is 0.0, overall_coverage_rate is None.
+        empty_rep = self.mod.evaluate_forecast_v1_calibration(
+            [recs[0]],
+            as_of="2026-12-08T08:00:00Z",
+            baseline_spec={"method": "FIXED_CONSTANT", "p_ref": 0.5},
+        )
+        eden = empty_rep["denominators"]
+        self.assertEqual(eden["total_expected_count"], 0)
+        self.assertIsNone(eden["overall_coverage_rate"])
+        self.assertEqual(eden["total_declared_slot_count"], 4)
+        self.assertEqual(eden["unmaterialized_slot_count"], 4)
+        self.assertAlmostEqual(eden["universe_coverage_rate"], 0.0, delta=TOL)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -256,6 +256,139 @@ class TestAgentForecastAttribution(unittest.TestCase):
             self.assertEqual(payload["contract"], "forecast.attribution.v1")
             self.assertIs(payload["ledger_mutated"], False)
 
+    def test_non_zero_threshold_rule_skips_hardcoded_gt_zero_check(self):
+        # AS-02: For a custom rule (e.g., TOTAL_RETURN_GT_2PCT), y=0 with total_return=+0.01 is valid.
+        proto = reg_mod.sha256_hex({"rule": "TOTAL_RETURN_GT_2PCT", "threshold": 0.02})
+        uh = reg_mod.compute_universe_hash(
+            universe_id="UNIV_CUSTOM_RULE",
+            protocol_hash=proto,
+            frozen_at="2026-12-01T05:30:00Z",
+            event_ids=["EVT_THR"],
+            expected_model_versions=["MODEL_X"],
+        )
+        records = [
+            {
+                "contract": "forecast.v1",
+                "record_type": "UNIVERSE",
+                "universe_id": "UNIV_CUSTOM_RULE",
+                "protocol_hash": proto,
+                "frozen_at": "2026-12-01T05:30:00Z",
+                "event_ids": ["EVT_THR"],
+                "expected_model_versions": ["MODEL_X"],
+                "universe_hash": uh,
+            },
+            {
+                "contract": "forecast.v1",
+                "record_type": "EVENT",
+                "event_id": "EVT_THR",
+                "universe_id": "UNIV_CUSTOM_RULE",
+                "asset_id": "SYN_THR",
+                "event_definition": {
+                    "asset_id": "SYN_THR",
+                    "metric": "total_return_index",
+                    "rule": "TOTAL_RETURN_GT_2PCT",
+                    "threshold": 0.02,
+                },
+                "currency": "TWD",
+                "calendar": "SYN_TRADING",
+                "cutoff": "2026-12-01T06:00:00Z",
+                "horizon": "5TD",
+                "target_at": "2026-12-08T06:00:00Z",
+                "source_id": "SYN_FEED",
+                "protocol_hash": proto,
+            },
+            {
+                "contract": "forecast.v1",
+                "record_type": "FORECAST",
+                "forecast_id": "FC_THR",
+                "event_id": "EVT_THR",
+                "model_version": "MODEL_X",
+                "input_hash": reg_mod.sha256_hex({"event": "EVT_THR"}),
+                "available_at": "2026-12-01T05:35:00Z",
+                "issued_at": "2026-12-01T05:40:00Z",
+                "status": "FORECAST",
+                "p": 0.4,
+                "reason_code": "OK",
+            },
+            {
+                "contract": "forecast.v1",
+                "record_type": "DECISION",
+                "decision_id": "DEC_THR",
+                "forecast_id": "FC_THR",
+                "policy_version": "POL_V1",
+                "action": "INCLUDE",
+                "reason_code": "WITHIN_LIMIT",
+                "decided_at": "2026-12-01T05:50:00Z",
+                "cost_model": "COST_ZERO",
+                "benchmark_id": "BMK_CASH",
+            },
+            {
+                "contract": "forecast.v1",
+                "record_type": "OUTCOME",
+                "event_id": "EVT_THR",
+                "outcome_version": 1,
+                "observed_at": "2026-12-08T07:00:00Z",
+                "source_hash": reg_mod.sha256_hex({"y": 0, "r": 0.01}),
+                "resolution": "RESOLVED",
+                "y": 0,
+                "reason_code": "SETTLED",
+                "base_index": 100.0,
+                "target_index": 101.0,
+            },
+        ]
+        reg = reg_mod.ForecastRegistry()
+        reg.ingest_all(records)
+        replay = reg.replay_as_of("2026-12-08T08:00:00Z")
+        spec = {
+            "contract": "forecast.attribution.v1",
+            "spec_id": "SPEC_CUSTOM_RULE",
+            "protocol_hash": proto,
+            "model_version": "MODEL_X",
+            "frozen_at": "2026-12-01T05:35:00Z",
+            "cutoff": "2026-12-01T06:00:00Z",
+            "target_at": "2026-12-08T06:00:00Z",
+            "initial_capital": 100000.0,
+            "currency": "TWD",
+            "rebalance_rule": "BUY_AND_HOLD_SINGLE_HORIZON",
+            "cost_model": {
+                "type": "SYMMETRIC_ONE_WAY_BPS",
+                "one_way_cost_bps": 0.0,
+                "charge_entry": False,
+                "charge_exit": False,
+                "cash_cost_bps": 0.0,
+            },
+            "cash_substitution_rule": {
+                "mode": "RETAIN_CASH",
+                "cash_asset_id": "BMK_CASH",
+                "cash_return": 0.0,
+            },
+            "weights": {"EVT_THR": 1.0},
+        }
+        spec["spec_hash"] = reg_mod.sha256_hex(spec)
+        obs = [{
+            "event_id": "EVT_THR",
+            "observed_at": "2026-12-08T07:00:00Z",
+            "status": "VALUED",
+            "total_return": 0.01,
+            "currency": "TWD",
+            "source_hash": reg_mod.sha256_hex({"y": 0, "r": 0.01}),
+        }]
+        res = self.mod.evaluate_attribution(replay, spec, obs)
+        self.assertEqual(res["forecast_error"]["n_scored"], 1)
+        self.assertAlmostEqual(res["forecast_error"]["mean_brier"], 0.16, places=12)
+        self.assertAlmostEqual(res["policy_exclusion_effect"]["selected_arm"]["gross_return"], 0.01, places=12)
+
+        # Negative control: TOTAL_RETURN_GT_ZERO must still reject y=0 with total_return=+0.01.
+        mut_replay = copy.deepcopy(replay)
+        for item in mut_replay["event_stream"]:
+            if item.get("record_type") == "EVENT" and item.get("event_id") == "EVT_THR":
+                item["event_definition"] = dict(item["event_definition"], rule="TOTAL_RETURN_GT_ZERO")
+        mut_replay["reproducible_digest"] = reg_mod.sha256_hex(
+            {k: v for k, v in mut_replay.items() if k != "reproducible_digest"}
+        )
+        with self.assertRaisesRegex(ValueError, "OBSERVATION_OUTCOME_MISMATCH"):
+            self.mod.evaluate_attribution(mut_replay, spec, obs)
+
 
 if __name__ == "__main__":
     unittest.main()
