@@ -157,6 +157,7 @@ def project(panel):
             compact(
                 fit_two_pass(assets, market, intercept=i),
                 "premium",
+                "pricing_error",
                 "raw_se",
                 "se",
                 "raw_t",
