@@ -1854,8 +1854,8 @@
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 基礎資料生成 <time :datetime="performanceAttribution?.ops_metadata?.base_generated_at || performanceAttribution?.generated_at || null">{{ riskTaipeiTime(performanceAttribution?.ops_metadata?.base_generated_at || performanceAttribution?.generated_at) }}</time></div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
                         <details id="monte-carlo-research-v249" class="production-diagnostic policy-console mc-dashboard">
-<summary class="research-module-head"><span class="research-module-name">蒙地卡羅風險研究<small>Monte Carlo · {{ performanceAttribution?.monte_carlo_research?.version || 'MC 2.7.11c' }} · RESEARCH_ONLY</small></span><span class="research-state">{{ performanceAttribution?.monte_carlo_research?.status || '待更新報告' }}</span></summary>
-<div class="research-module-body mc-body" v-if="performanceAttribution?.monte_carlo_research?.research_only === true && performanceAttribution?.monte_carlo_research?.execution_permission === false">
+<summary class="research-module-head"><span class="research-module-name">蒙地卡羅風險研究<small>{{ performanceAttribution?.monte_carlo_research?.version || 'Monte Carlo' }} · RESEARCH_ONLY</small></span><span class="research-state">{{ mcResearchState.status }}</span></summary>
+<div class="research-module-body mc-body" v-if="!mcResearchState.note && performanceAttribution?.monte_carlo_research?.research_only === true && performanceAttribution?.monte_carlo_research?.execution_permission === false">
 <template v-for="m in [performanceAttribution.monte_carlo_research]" :key="m.version">
 <p class="mc-note">固定持倉、TWD 報酬代理、零現金報酬。VaR / ES 為損失百分比，負值代表獲利分位。非正式 NAV 預測、非交易核准。</p>
 <div class="mc-kpis">
@@ -2098,7 +2098,7 @@
 <small v-if="r.results?.length">區塊保留集合一致：{{ r.stable_retained_set?'是':'否' }}；全數保留不等於模型同樣準確。</small></div>
 <details class="mc-method"><summary>阻擋研究 · {{ m.model_risk.mcs.filter(r=>r.status==='BLOCKED').length }} 組</summary>
 <div v-for="(r,i) in m.model_risk.mcs.filter(r=>r.status==='BLOCKED')" :key="i" class="mc-block-row"><strong>{{ r.group==='RELIABLE_10'?'十模型組':'邊界＋HS' }} · {{ r.horizon_weeks }}週 · {{ (100*r.level).toFixed(1) }}% · {{ r.score }}</strong><small>n={{ r.n }} / {{ r.minimum_n ?? '—' }} · 預期尾部 {{ r.expected_tail.toFixed(2) }} · 尚缺 {{ r.missing_n ?? '—' }}</small><small :title="r.reason">{{ r.reason==='INSUFFICIENT_SAMPLE_OR_EXPECTED_TAIL'?'樣本或預期尾部不足':r.reason }}</small></div></details></div></div>
-</template></div><p v-else class="mc-note">請手動執行 Update Private Performance Attribution 並啟用 monte_carlo_research；未授權或舊報告不顯示結果。</p>
+</template></div><p v-else class="mc-note">{{ mcResearchState.note }}</p>
 </details>
                         <details class="production-diagnostic policy-console mc-dashboard" v-if="performanceAttribution?.monte_carlo_prospective?.research_only === true && performanceAttribution?.monte_carlo_prospective?.execution_permission === false">
 <summary class="research-module-head"><span class="research-module-name">MC 前瞻驗證封存<small>MC 2.6.16 · {{ performanceAttribution.monte_carlo_prospective.status }}</small></span></summary>
@@ -10984,7 +10984,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1-shanken1-detail1"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1-shanken1-detail1-mcstate1"></script>
 <script src="assets/js/quant-main-display.js?v=ui-ia-v110"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>

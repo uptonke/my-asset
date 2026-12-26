@@ -1853,6 +1853,25 @@ ${JSON.stringify(croCompact(candidates))}
             }finally{if(epoch===mcOptBrowserEpoch)mcOptBrowserBusy.value=false;}
         }
 
+        const mcResearchState = computed(() => {
+            const report = performanceAttribution.value;
+            if (!report) return { status: '尚無私人報告', note: '載入有效的私人報告後，才能確認蒙地卡羅研究狀態。' };
+            const mc = report.monte_carlo_research;
+            if (mc) {
+                if (mc.research_only !== true || mc.execution_permission !== false || !mc.status)
+                    return { status: '無法顯示', note: '研究資料未通過唯讀權限檢查。' };
+                if (mc.status === 'BLOCKED' && mc.reason === 'PRIVATE_RESEARCH_BUILD_FAILED')
+                    return { status: '報告產生失敗', note: '本期蒙地卡羅研究未能完成，請查看 Update Monte Carlo Research 的執行紀錄。' };
+                return { status: mc.status, note: '' };
+            }
+            const ops = report.ops_metadata;
+            const state = ops?.modules?.monte_carlo_research?.state;
+            if (state === 'STALE_NOT_ACTIVE' || state === 'STALE_RETENTION_SIZE_LIMIT')
+                return { status: '舊結果已失效', note: '舊結果不適用於目前的私人報告。本期尚未產生新的蒙地卡羅結果。' };
+            if (ops?.mode === 'BASE' || ops?.mode === 'ECON')
+                return { status: '本期未啟用', note: '這次更新未執行蒙地卡羅研究。可透過 Update Monte Carlo Research 另行產生結果。' };
+            return { status: '本期未包含', note: '這份私人報告沒有蒙地卡羅研究結果。' };
+        });
         const econSelectedAsset = ref('portfolio:recorded');
         const econDiagnosticLag = ref(12);
         function econForecastChart(row, candidate) {
@@ -10196,7 +10215,7 @@ chartFire.update();
                 const detailState = econDetailBusy.value ? '讀取中' : econDetailError.value ? '讀取失敗' : econDisplayReport.value ? '已載入' : '未展開／尚未載入';
                 return [
                     { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—', note: 'RESEARCH_ONLY' },
-                    { label: '蒙地卡羅研究', value: mc?.status || '待更新報告', note: `${mc?.version || 'MC 2.7.11c'} · 獨立於 ECON 細部` },
+                    { label: '蒙地卡羅研究', value: mcResearchState.value.status, note: mcResearchState.value.note || `${mc?.version || 'MC'} · 獨立於 ECON 細部` },
                     { label: 'ECON 細部報告', value: detailState, note: '檢視器不觸發額外讀取' },
                     { label: '研究邊界', value: '凍結協定不變；無交易授權' }
                 ];
@@ -10308,7 +10327,7 @@ chartFire.update();
             return [
                 { id: 'PERF-DISP', label: '私人績效報告派送', status: perfDispatchAuthorized ? '已授權' : '未授權（僅讀既有報告）', boundary: '請求不等於發布' },
                 { id: 'AGENT-REC', label: 'AGENT 解讀紀錄', status: agentReading.value ? '讀取中' : croInsight.value ? '已載入快照' : '尚無紀錄', boundary: 'RESEARCH_ONLY · 與 AOS/HQ 隔離' },
-                { id: 'MC-249', label: '蒙地卡羅風險研究', status: report?.monte_carlo_research?.status || '待更新報告', boundary: 'RESEARCH_ONLY · 非正式預測' },
+                { id: 'MC-249', label: '蒙地卡羅風險研究', status: mcResearchState.value.status, boundary: 'RESEARCH_ONLY · 非正式預測' },
                 { id: 'OPT-205', label: 'MC Optimizer 2.0', status: report?.mc_optimizer_research?.status || '待生成', boundary: '樣本內候選，非核准配置' },
                 { id: 'DCC-2712', label: 'DCC 前瞻模型驗證', status: report?.monte_carlo_dcc_prospective?.status || '未啟用／待更新', boundary: '凍結協定，不可回填' },
                 { id: 'ECON-17', label: 'ECON 1.7 研究治理', status: econResearchBusy.value ? '讀取中' : econResearchError.value ? '讀取失敗' : econResearchDashboard.value ? '已載入' : '未展開／尚未載入', boundary: 'RESEARCH_ONLY' }
@@ -10872,7 +10891,7 @@ chartFire.update();
             isAuthenticating, handleLogin, handleLogout, checkAuth, fireProgress,
             updateCharts, addFireTarget, macroRegime, enableBlackSwan, mcRisk, blViews, mcAvailableAssets, addBlView, enableInflation,
             generateAutoViews, runMonteCarlo, stressTestResults,
-            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, econSelectedAsset, econDiagnosticLag, econForecastChart, labTab, labIntercept, labAsset, labSquared, labShock, labNames, labNum, labPct, labP, labData, labView, econDisplayReport, econDetailBusy, econDetailError, econDetailProgress, loadEconometricsDetail, econResearchDashboard, econResearchBusy, econResearchError, econResearchN, econResearchCurrent, econResearchPct, econResearchMb, econResearchP, loadResearchDashboard, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
+            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, mcResearchState, econSelectedAsset, econDiagnosticLag, econForecastChart, labTab, labIntercept, labAsset, labSquared, labShock, labNames, labNum, labPct, labP, labData, labView, econDisplayReport, econDetailBusy, econDetailError, econDetailProgress, loadEconometricsDetail, econResearchDashboard, econResearchBusy, econResearchError, econResearchN, econResearchCurrent, econResearchPct, econResearchMb, econResearchP, loadResearchDashboard, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
             attrPeriod, attrPeriodOptions, attrEffectivePeriod, attrCash, attrTrade, attrTickerFilter, attrSideFilter, attrStatusFilter, attrSort, attrAllEvents, attrSides, attrStatuses, attrVisibleEvents,
             audtGroupSnapshots, audtStatusTone, audtReasonLabel, audtCountDelta, audtSnapshotFilter, audtPriorityFilter, audtSnapshotRows, audtSnapshotStatuses, audtSnapshotGroups, audtFindings, audtFindingGroups, audtPriorities, audtSeverityMax,
             perfScale, perfBar, perfFixed, perfTickerFilter, perfTickerSort, perfVisibleRows,
