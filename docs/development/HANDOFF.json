@@ -1120,10 +1120,26 @@
     },
     {
       "id": "BAYES-010",
-      "status": "IMPLEMENTED",
+      "status": "CI_PASS",
       "scope": "Offline pure-stdlib Beta-Bernoulli base-rate estimator (scripts/bayes_event_rate.py) with synthetic tests, mutation witness, and STAT regression checks.",
-      "evidence": [],
-      "next": "Verify PR Validation Gate CI. Keep research-only; do not write forecast.v1 or alter STAT calibration.v1. Phase 0.2 requires frozen protocol and time replay."
+      "evidence": [
+        {
+          "target": "3e6368d042fb91c04b99a9996b08da767cfd39b0",
+          "kind": "run",
+          "id": 51874636034
+        },
+        {
+          "target": "3e6368d042fb91c04b99a9996b08da767cfd39b0",
+          "kind": "run",
+          "id": 51874636000
+        },
+        {
+          "target": "0024bec5b34aeea821dbb39bbe0b8e7a03330255",
+          "kind": "pr",
+          "id": 414
+        }
+      ],
+      "next": "PR 414 merged; CI passed. Draft BAYES 0.2 protocol (BAYES_V020_PROTOCOL_DRAFT.md) awaits owner threshold sign-off before freeze/code; research-only."
     },
     {
       "id": "MC-INNOVATION-DIAGNOSTICS",
