@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.min.js';
 import { backdrop } from './backdrop.mjs';
-import { CITY_DEFAULT_FRAMING, createCity } from './city.mjs';
+import { CITY_ROOF, createCity } from './city.mjs';
 import { kit } from './kit.mjs';
 import { interior } from './interior.mjs';
 import { characters } from './people.mjs';
@@ -102,9 +102,18 @@ export function createView(canvas, context, controls) {
   const byId = people.actors.slice(0, staff.length).map((_, id) => ({ id }));
   let floor,
     hits = [];
+  const isCityView = () => cityVisible && !portrait;
+  function syncRotateButtons() {
+    const locked = isCityView();
+    city.setVisible(locked);
+    if (!controls.rotateButtons) return;
+    for (const btn of controls.rotateButtons) {
+      if (btn) btn.disabled = locked;
+    }
+  }
   function homeAngle(level = floors[0]) {
     if (portrait) return level.portraitAngle;
-    return cityVisible ? floors[0].angle : level.angle;
+    return cityVisible ? CITY_ROOF.angle : level.angle;
   }
   function showFloor(next) {
     if (floor === next) return;
@@ -127,6 +136,7 @@ export function createView(canvas, context, controls) {
     angle += nextAngle - defaultAngle;
     target += nextAngle - defaultAngle;
     defaultAngle = nextAngle;
+    syncRotateButtons();
     const ratio = Math.min(devicePixelRatio, quality === 'Auto' ? 1.25 : 1.5) * presets[quality][0] * resolution;
     renderer.setDrawingBufferSize(width, height, Math.min(ratio, 4096 / Math.max(width, height)));
   }
@@ -169,10 +179,16 @@ export function createView(canvas, context, controls) {
     const { elevation } = camera.userData;
     const unit = camera.userData.unit * zoom;
     if (!unit) return;
+    if (isCityView() && zoom <= 1.001) {
+      centerX = centerZ = 0;
+      return;
+    }
     const x = dx / unit,
       z = dy / unit / sin(elevation);
-    centerX = clamp(centerX - x * cos(angle) - z * sin(angle), -floor.width / 2, floor.width / 2);
-    centerZ = clamp(centerZ + x * sin(angle) - z * cos(angle), -floor.depth / 2, floor.depth / 2);
+    const maxW = isCityView() ? (CITY_ROOF.deckW * 0.65 * (zoom - 1)) / zoom + 1.5 : floor.width / 2;
+    const maxD = isCityView() ? (CITY_ROOF.deckD * 0.65 * (zoom - 1)) / zoom + 1.5 : floor.depth / 2;
+    centerX = clamp(centerX - x * cos(angle) - z * sin(angle), -maxW, maxW);
+    centerZ = clamp(centerZ + x * sin(angle) - z * cos(angle), -maxD, maxD);
   }
   function move(action, n, x = width / 2, y = height / 2) {
     dirty = true;
@@ -180,13 +196,21 @@ export function createView(canvas, context, controls) {
     controls.tips.hidden = action !== 'reset';
     if (action === 'reset') {
       centerX = centerZ = 0;
-      zoom = cityVisible && !portrait ? CITY_DEFAULT_FRAMING.zoom : 1;
+      zoom = isCityView() ? CITY_ROOF.defaultZoom : 1;
       target = defaultAngle + Math.PI * 2 * Math.round((angle - defaultAngle) / (Math.PI * 2));
     }
-    if (action === 'rotate') target += n;
+    if (action === 'rotate') {
+      if (isCityView()) return;
+      target += n;
+    }
     if (action === 'zoom') {
-      const next = clamp(zoom * n, 0.42, 3.8);
-      pan((x - width / 2) * (zoom / next - 1), (y - height / 2) * (zoom / next - 1));
+      const minZ = isCityView() ? 1 : 0.42;
+      const next = clamp(zoom * n, minZ, 3.8);
+      if (isCityView() && next <= 1.001) {
+        centerX = centerZ = 0;
+      } else {
+        pan((x - width / 2) * (zoom / next - 1), (y - height / 2) * (zoom / next - 1));
+      }
       zoom = next;
     }
     if (action === 'pan') pan(x, y);
@@ -194,27 +218,45 @@ export function createView(canvas, context, controls) {
   }
 
   function updateCamera(dt, reduced) {
-    angle += (target - angle) * (reduced ? 1 : 1 - Math.exp(-Math.max(dt, 1 / 120) * 13));
-    if (Math.abs(target - angle) < 0.001) angle = target;
-    const elevation = portrait ? 1.01 : floor.elevation;
+    const locked = isCityView();
+    if (locked) {
+      angle = target = CITY_ROOF.angle;
+    } else {
+      angle += (target - angle) * (reduced ? 1 : 1 - Math.exp(-Math.max(dt, 1 / 120) * 13));
+      if (Math.abs(target - angle) < 0.001) angle = target;
+    }
+    const elevation = portrait ? 1.01 : locked ? CITY_ROOF.elevation : floor.elevation;
     camera.userData.elevation = elevation;
-    const sx = Math.abs(sin(angle)),
-      cz = Math.abs(cos(angle));
-    const w = (floor.width + 0.5) * cz + (floor.depth + 0.5) * sx;
-    const d = (floor.width + 0.5) * sx + (floor.depth + 0.5) * cz;
-    // Turn the long axis up the screen, keeping the two rows of mobile controls clear.
-    camera.userData.unit = Math.min(
-      Math.max(1, width - (portrait ? 20 : 54)) / (w + (portrait ? 0.4 : 1.5)),
-      Math.max(1, height - (width <= 680 ? 210 : 91)) / (d * sin(elevation) + 3.95 * cos(elevation))
-    );
-    scale = zoom * camera.userData.unit;
+    let lift;
+    let roofAnchorX = width / 2;
+    let roofAnchorY = height / 2;
+    if (locked) {
+      const baseImgScale = Math.max(width / CITY_ROOF.imgW, height / CITY_ROOF.imgH);
+      const imgDispW = CITY_ROOF.imgW * baseImgScale;
+      const imgDispH = CITY_ROOF.imgH * baseImgScale;
+      roofAnchorX = width / 2 + (CITY_ROOF.anchorX - 0.5) * imgDispW;
+      roofAnchorY = height / 2 + (CITY_ROOF.anchorY - 0.5) * imgDispH;
+      camera.userData.unit = CITY_ROOF.scalePerImgPx * imgDispW;
+      scale = zoom * camera.userData.unit;
+      // Keep world (0, -0.57, 0) anchored to the building rooftop center; gently recenter as user zooms in.
+      const recenter = clamp((zoom - 1) / 0.85, 0, 1);
+      const targetScreenY = roofAnchorY + (height / 2 - roofAnchorY) * recenter;
+      lift = -0.57 + (targetScreenY - height / 2) / (scale * cos(elevation));
+    } else {
+      const sx = Math.abs(sin(angle)),
+        cz = Math.abs(cos(angle));
+      const w = (floor.width + 0.5) * cz + (floor.depth + 0.5) * sx;
+      const d = (floor.width + 0.5) * sx + (floor.depth + 0.5) * cz;
+      // Turn the long axis up the screen, keeping the two rows of mobile controls clear.
+      camera.userData.unit = Math.min(
+        Math.max(1, width - (portrait ? 20 : 54)) / (w + (portrait ? 0.4 : 1.5)),
+        Math.max(1, height - (width <= 680 ? 210 : 91)) / (d * sin(elevation) + 3.95 * cos(elevation))
+      );
+      scale = zoom * camera.userData.unit;
+      lift = portrait ? 1.02 - 30 / (scale * cos(elevation)) : 1.02;
+    }
     // Preserve close-up detail and the manual high preset. At this distance a face is <36 pixels wide.
     model.actorDetail(quality !== 'High' && scale * renderer.getPixelRatio() < 45);
-    const cityBlend =
-      cityVisible && !portrait ? clamp((1 - zoom) / (1 - CITY_DEFAULT_FRAMING.zoom), 0, 1) : 0;
-    const lift = portrait
-      ? 1.02 - 30 / (scale * cos(elevation))
-      : 1.02 + (cityBlend * height * CITY_DEFAULT_FRAMING.offsetY) / (scale * cos(elevation));
     camera.userData.lift = lift;
     camera.position.set(
       centerX + 52 * sin(angle) * cos(elevation),
@@ -230,6 +272,18 @@ export function createView(canvas, context, controls) {
     });
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
+    if (controls.cityBg) {
+      if (locked) {
+        const pt0 = project(0, -0.57, 0);
+        const tx = pt0.x - roofAnchorX;
+        const ty = pt0.y - roofAnchorY;
+        controls.cityBg.style.transformOrigin = `${roofAnchorX.toFixed(2)}px ${roofAnchorY.toFixed(2)}px`;
+        controls.cityBg.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${zoom.toFixed(5)})`;
+      } else {
+        controls.cityBg.style.transform = '';
+        controls.cityBg.style.transformOrigin = '';
+      }
+    }
   }
   function draw(t, frame, selection, dt, reduced, paused, currentFloor) {
     showFloor(currentFloor);
@@ -282,6 +336,7 @@ export function createView(canvas, context, controls) {
     cityVisible = !!visible;
     city.setVisible(cityVisible);
     if (floor) defaultAngle = homeAngle(floor);
+    syncRotateButtons();
     background.invalidate();
     if (width && height) move('reset');
     else dirty = true;

@@ -252,7 +252,13 @@ async function start() {
     const { createView } = await import('./view.mjs');
     if (token !== epoch || !active()) return;
     mode(true);
-    view = createView(canvas, gl, { labels: ui.labels, zoom: el('zoom'), tips: el('tips') });
+    view = createView(canvas, gl, {
+      labels: ui.labels,
+      zoom: el('zoom'),
+      tips: el('tips'),
+      cityBg: el('cityBg'),
+      rotateButtons: [el('left'), el('right')],
+    });
     configure();
     view.setCity(el('showCity').checked);
   } catch {
