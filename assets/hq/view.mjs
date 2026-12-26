@@ -300,7 +300,7 @@ export function createView(canvas, context, controls) {
       background.invalidate();
     }
     roomLight.intensity = floor.id === 1 && frame.scene.lit ? 12 : 0;
-    people.animate(t, frame, reduced, paused || reduced ? 0 : dt, frame.scene, angle);
+    people.animate(t, frame, reduced, paused || reduced ? 0 : dt, frame.scene, angle, floor.id);
     hits = [];
     for (const hit of byId) {
       const p = frame.scene.people[hit.id];

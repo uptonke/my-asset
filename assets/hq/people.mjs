@@ -126,7 +126,7 @@ export function characters(k) {
   }
   oval(cat, 0xf7d89c, 0.23, -0.08, 0, 0.14, 0.16, 0.69);
   let time = 0;
-  function animate(t, frame, reduced, dt, scene, angle = 0) {
+  function animate(t, frame, reduced, dt, scene, angle = 0, floorId) {
     if (k.conferenceScreen) k.conferenceScreen.visible = scene.lit;
     if (k.screens) for (const [id, screen] of k.screens) screen.visible = scene.people[id].active;
     cat.rotation.z = reduced ? 0 : (scene?.extras[3].roll ?? 0) * 1.5;
@@ -140,9 +140,17 @@ export function characters(k) {
       const a = frame.agents[i] ?? { state: 'Idle', revision: 0, recent: [{}] };
       if (p) {
         root.userData.floorId = p.floorId;
+        if (floorId && p.floorId !== floorId) {
+          actor.revision = undefined;
+          return;
+        }
         root.position.set(p.x, 0, p.z);
-        root.rotation.y = p.yaw;
-        actor.bubble.rotation.y = angle - p.yaw;
+        const turn = p.yaw - root.rotation.y;
+        const snap = reduced || actor.revision === undefined;
+        root.rotation.y = snap
+          ? p.yaw
+          : root.rotation.y + Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-elapsed * 14));
+        actor.bubble.rotation.y = angle - root.rotation.y;
       }
       if (npc?.kind === 'reception') actor.folder.scale.setScalar(p?.active ? 1 : 0);
       actor.marker.scale.setScalar(p?.marker && !p.chat ? 1 : 0);
@@ -212,8 +220,10 @@ export function characters(k) {
         step = 0,
         bend = 0;
       if (p) {
-        stride = !reduced && p.walking ? 1 : 0;
-        const cycle = ((p.distance ?? p.x) * pi) / 0.74;
+        const pace = p.walking ? (p.destination ? 1 : (p.stride ?? 1)) : 0;
+        actor.stride = reduced ? 0 : ease(actor.stride ?? 0, pace);
+        stride = actor.stride;
+        const cycle = ((p.distance ?? p.x) * pi) / (0.71 + (i % 4) * 0.02) + i;
         step = stride * Math.sin(cycle);
         bend = stride * Math.cos(cycle);
         body.position.y = ease(body.position.y, standing ? 0.963 + 0.038 * Math.abs(step) : 0.62);
