@@ -220,7 +220,7 @@ const mock=`window.supabase={createClient(){const seed=${JSON.stringify(seed)};r
  select(){return this},eq(){return this},single:async()=>{if(window.__uiHoldPortfolio){await new Promise(resolve=>window.__uiReleasePortfolio=resolve);window.__uiHoldPortfolio=false;}const mode=sessionStorage.getItem('ui-mock-portfolio-read');if(mode==='fail')return {data:null,error:{message:'Synthetic cloud read failure'}};return {data:{...seed,...(mode==='missing'?{ledger_data:null}:{}),...(sessionStorage.getItem('ui-mock-stat-market')==='zero'?{macro_meta:{market_rf:0,market_rm:0,market_sm:0}}:{}),settings:{...seed.settings,...JSON.parse(localStorage.getItem('ui-mock-settings')||'{}')}},error:null};},
  update(row){if(row.settings)localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {eq(){return this},select(){return this},single:async()=>({data:{id:1},error:null})}},
  upsert:async row=>{localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {error:null}}}},
- rpc:async name=>{window.__uiAuditCalls=window.__uiAuditCalls||{};const auditKey='rpc:'+name;window.__uiAuditCalls[auditKey]=(window.__uiAuditCalls[auditKey]||0)+1;if(name==='get_econ_dashboard_v1711'){window.__uiEconDashboardRequests=(window.__uiEconDashboardRequests||0)+1;const d=${JSON.stringify(researchEnvelope)};if(window.__uiEconDashboardTamper)d.summary_sha256='0'.repeat(64);return {data:d,error:null}}if(name==='get_econometrics_detail_v132')window.__uiEconRequests=(window.__uiEconRequests||0)+1;return {data:null,error:{message:'Synthetic RPC unavailable: '+name}}}
+ rpc:name=>{window.__uiAuditCalls=window.__uiAuditCalls||{};const auditKey='rpc:'+name;window.__uiAuditCalls[auditKey]=(window.__uiAuditCalls[auditKey]||0)+1;if(name==='get_econ_dashboard_v1711'){window.__uiEconDashboardRequests=(window.__uiEconDashboardRequests||0)+1;const d=${JSON.stringify(researchEnvelope)};if(window.__uiEconDashboardTamper)d.summary_sha256='0'.repeat(64);return Promise.resolve({data:d,error:null})}if(name==='get_econometrics_detail_v132'){window.__uiEconRequests=(window.__uiEconRequests||0)+1;const req=Promise.resolve({data:null,status:504,error:{code:'57014'}});req.abortSignal=()=>req;return req;}return Promise.resolve({data:null,error:{message:'Synthetic RPC unavailable: '+name}})}
  }}};`;
 const browser=await chromium.launch({headless:true});
 const errors=[];
@@ -513,7 +513,7 @@ try{
    await selectTab('econometrics','ECON');
    await page.locator('#research-econometrics').waitFor({state:'visible'});
    await page.locator('#financial-econometrics-v11[open]').waitFor({state:'visible'});
-   await page.getByText('研究明細不可用；請重試或重新整理報告。',{exact:true}).waitFor({state:'visible'});
+   await page.getByText(process.env.UI_ROOT ? /研究明細不可用|HTTP 504/ : /HTTP 504 · 57014/).waitFor({state:'visible'});
    assert.equal(await page.evaluate(()=>window.__uiEconRequests||0),1,'one lazy request on entry');
    assert.equal(await page.locator('#research-risk #financial-econometrics-v11').count(),0);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'ECON document overflow');

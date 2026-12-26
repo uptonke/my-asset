@@ -34,6 +34,7 @@ jobs:
           node --check assets/js/app.bundle.js
           node tests/test_performance_semantics.mjs
           node tests/test_pit_nav.mjs
+          node tests/test_econ_detail.mjs
       - name: Candidate browser acceptance
         env:
           UI_OUTPUT: ui-results/head
