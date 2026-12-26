@@ -1189,10 +1189,33 @@
     },
     {
       "id": "BAYES-040",
-      "status": "IMPLEMENTED",
+      "status": "CI_PASS",
       "scope": "Offline pure-stdlib forward-only HMM regime filtering (no smoothing) and observable rare-tail probability estimator with insufficient-tail guards.",
+      "evidence": [
+        {
+          "target": "6e2d3f4e7bc166587e23487c6b2cfeeb43c9b6b9",
+          "kind": "run",
+          "id": 51886187616
+        },
+        {
+          "target": "6e2d3f4e7bc166587e23487c6b2cfeeb43c9b6b9",
+          "kind": "run",
+          "id": 51886187605
+        },
+        {
+          "target": "773be865960ab0b4f897ceac53068795dd29c3c3",
+          "kind": "pr",
+          "id": 421
+        }
+      ],
+      "next": "PR 421 merged; CI passed. BAYES 0.5 TabPFN audit/gate candidate in progress (no install, auto-download or paid API); real data unauthorized."
+    },
+    {
+      "id": "BAYES-050",
+      "status": "IMPLEMENTED",
+      "scope": "Verified TabPFN 2026 audit (BAYES_V050_TABPFN_AUDIT.md), fail-closed admission gate, and pure-stdlib matched baseline comparison harness.",
       "evidence": [],
-      "next": "Verify PR Validation Gate CI. Synthetic-only; ECON registry untouched; real data, ranking, promotion and execution remain unauthorized."
+      "next": "Verify PR Validation Gate CI. Keep tabpfn uninstalled and auto-download/API blocked; BAYES 0.6 walk-forward requires separate authorization."
     },
     {
       "id": "MC-INNOVATION-DIAGNOSTICS",
