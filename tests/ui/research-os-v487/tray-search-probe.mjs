@@ -58,7 +58,7 @@ export async function collectResearchV487Evidence({context,root,out,populatedMoc
   const evidenceRows=await tray.locator('#ros-tray-panel tbody tr').count();
   assert.equal(evidenceRows,6,'evidence tab renders 6 read-only rows');
   const evidenceText=await tray.locator('#ros-tray-panel').innerText();
-  assert.ok(evidenceText.includes('PORT 即時估值')&&evidenceText.includes('1,000,000')&&evidenceText.includes('AUDT 稽核與待辦案件'));
+  assert.ok(evidenceText.includes('PORT 目前估值')&&evidenceText.includes('1,000,000')&&evidenceText.includes('AUDT 稽核與待辦案件'));
   assert.ok(evidenceText.includes('findings P0 0 / P1 0（共 0）')&&evidenceText.includes('待辦案件 P0 1 / P1 0'),'AUDT-CHK must show findings and remediation.open_by_priority side-by-side');
   await overflow();
   await shot('1920x1080-tray-evidence');

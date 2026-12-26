@@ -63,6 +63,7 @@ export async function collectPopulatedEvidence({context,out,root,seed,mock}){
   const values=(await hero.locator('strong').allTextContents()).map(numeric);
   assert.deepEqual(values,[1000000,270000,730000,10000],'NAV, cash, market value and P/L stay distinct');
   evidence.valuation={nav_twd:values[0],cash_twd:values[1],stock_value_twd:values[2],stock_unrealized_pnl_twd:values[3]};
+  assert.match(await hero.locator('.port-price-context [role=status]').innerText(), /股價未同步 · 設定匯率/);
   const slider=p.locator('#port-shared-slider');
   await slider.waitFor({state:'visible'});
   const port=p.locator('#portfolio-overview');
@@ -84,6 +85,7 @@ export async function collectPopulatedEvidence({context,out,root,seed,mock}){
   const dd=port.locator('.port-chart-dd .port-dd-kpis strong');
   const fullMax=await dd.nth(1).innerText();assert.ok(Math.abs(numeric(fullMax)+16.67)<=0.01,'full-history drawdown fixture');
   await port.getByRole('button',{name:'1M',exact:true}).click();
+  assert.match(await port.locator('#port-range-scope').innerText(), /報酬自 2026-04-30 起算/);
   assert.equal(await dd.nth(1).innerText(),fullMax,'display crop must not reset high-water mark');
   await slider.focus();await slider.press('Home');
   assert.ok((await readouts()).every(x=>x.includes('2026-06-01')));
@@ -107,6 +109,8 @@ export async function collectPopulatedEvidence({context,out,root,seed,mock}){
   assert.equal(columns.length,23);
   assert.equal(columns[13].trim(),'現有權重%');
   assert.equal(cells[13].trim(),'42.5%','SYN-H02 stock-only denominator, one-decimal display');
+  const weight=await row.locator('.hold-weight-track i').evaluate(el=>parseFloat(el.style.width));
+  assert.ok(Math.abs(weight-42.46575)<0.001,'bar uses unrounded securities weight');
   const otherRow=body.locator('tbody tr').filter({has:p.locator('td').filter({hasText:/^\s*SYN-H01\s*$/})});
   const otherCells=await otherRow.locator('td').allTextContents();
   assert.equal(otherCells.length,23);

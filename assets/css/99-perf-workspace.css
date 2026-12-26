@@ -20,3 +20,16 @@
 @media(max-width:1000px){#app.terminal-bbg #research-performance .perf-kpis {grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){#app.terminal-bbg #research-performance .ws-two {grid-template-columns:minmax(0,1fr)} #app.terminal-bbg #research-performance .ws-overview {padding:10px}}
 @media(max-width:520px){#app.terminal-bbg #research-performance .perf-kpis {grid-template-columns:minmax(0,1fr)}}
+
+#app.terminal-bbg #research-performance #perf-benchmark-comparison .ws-bar .perf-active-bar {background:#62d2be}
+#app.terminal-bbg #perf-benchmark-comparison .perf-active-key {color:#62d2be}
+#perf-benchmark-comparison .perf-lanes .ws-card {container-type:inline-size}
+#perf-benchmark-comparison .perf-mobile-label {display:none}
+@container (max-width: 550px) {
+  #app.terminal-bbg #perf-benchmark-comparison .perf-benchmark {display:block;min-width:0;white-space:normal}
+  #perf-benchmark-comparison .perf-benchmark thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  #perf-benchmark-comparison .perf-benchmark :is(tbody,tr,td) {display:block}
+  #app.terminal-bbg #perf-benchmark-comparison .perf-benchmark td {padding:6px;overflow-wrap:anywhere}
+  #perf-benchmark-comparison .perf-benchmark td:first-child {background:#171f2a}
+  #perf-benchmark-comparison .perf-mobile-label {display:inline;float:left;color:#bfcee2}
+}
