@@ -76,6 +76,7 @@ def _make_observations():
             "y": 0,
             "currency": "TWD",
             "horizon": "5TD",
+            "calendar": "SYN_TRADING",
             "source_id": "SYN_FEED_V1",
         },
         {
@@ -90,6 +91,7 @@ def _make_observations():
             "y": 1,
             "currency": "TWD",
             "horizon": "5TD",
+            "calendar": "SYN_TRADING",
             "source_id": "SYN_FEED_V1",
         },
         {
@@ -104,6 +106,7 @@ def _make_observations():
             "y": 1,
             "currency": "TWD",
             "horizon": "5TD",
+            "calendar": "SYN_TRADING",
             "source_id": "SYN_FEED_V1",
         },
     ]
@@ -358,6 +361,35 @@ class TestBayesRegimeTail(unittest.TestCase):
             payload = json.loads(out1.read_text(encoding="utf-8"))
             self.assertIs(payload["smoothing_used"], False)
             self.assertEqual(payload["tail_evidence_status"], "INSUFFICIENT_TAIL_EVENTS")
+
+    def test_by04_rejects_calendar_mismatch_and_duplicate_cutoff(self):
+        spec = _default_event_spec()
+        model = _default_regime_model()
+        obs_bad_cal = _make_observations()
+        for row in obs_bad_cal:
+            row["calendar"] = "SYN_TRADING"
+        obs_bad_cal[0]["calendar"] = "NYSE_WRONG_CALENDAR"
+        with self.assertRaisesRegex(ValueError, "CALENDAR_MISMATCH"):
+            self.mod.evaluate_regime_tail(
+                obs_bad_cal, event_spec=spec, regime_model=model, as_of="2026-12-30T00:00:00Z"
+            )
+        # Missing calendar also rejected fail-closed.
+        obs_missing_cal = _make_observations()
+        del obs_missing_cal[0]["calendar"]
+        with self.assertRaisesRegex(ValueError, "CALENDAR_MISMATCH"):
+            self.mod.evaluate_regime_tail(
+                obs_missing_cal, event_spec=spec, regime_model=model, as_of="2026-12-30T00:00:00Z"
+            )
+        # Duplicate cutoff rejected to prevent ID-order-dependent dt=0 transitions.
+        obs_dup_cut = _make_observations()
+        for row in obs_dup_cut:
+            row["calendar"] = "SYN_TRADING"
+        obs_dup_cut[1]["cutoff"] = obs_dup_cut[0]["cutoff"]
+        obs_dup_cut[1]["signal_available_at"] = obs_dup_cut[0]["signal_available_at"]
+        with self.assertRaisesRegex(ValueError, "DUPLICATE_CUTOFF_TIMESTAMP"):
+            self.mod.evaluate_regime_tail(
+                obs_dup_cut, event_spec=spec, regime_model=model, as_of="2026-12-30T00:00:00Z"
+            )
 
 
 if __name__ == "__main__":

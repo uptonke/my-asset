@@ -252,6 +252,7 @@ def evaluate_regime_tail(
         raise ValueError("OBSERVATIONS_INVALID")
 
     seen_ids: set[str] = set()
+    seen_cutoffs = set()
     parsed: List[Dict[str, Any]] = []
     for row in observations:
         if not isinstance(row, dict):
@@ -265,10 +266,15 @@ def evaluate_regime_tail(
             raise ValueError("CURRENCY_MISMATCH")
         if row.get("horizon") != spec["horizon"]:
             raise ValueError("HORIZON_MISMATCH")
+        if row.get("calendar") != spec["calendar"]:
+            raise ValueError("CALENDAR_MISMATCH")
         if row.get("source_id") != spec["source_id"]:
             raise ValueError("SOURCE_ID_MISMATCH")
 
         cutoff_dt, cutoff_iso = _parse_iso_utc(row.get("cutoff"), "cutoff")
+        if cutoff_dt in seen_cutoffs:
+            raise ValueError("DUPLICATE_CUTOFF_TIMESTAMP")
+        seen_cutoffs.add(cutoff_dt)
         target_dt, target_iso = _parse_iso_utc(row.get("target_at"), "target_at")
         sig_avail_dt, sig_avail_iso = _parse_iso_utc(row.get("signal_available_at"), "signal_available_at")
         if not (cutoff_dt < target_dt):
