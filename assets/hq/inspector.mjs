@@ -1,3 +1,4 @@
+import { memberResearch, team } from './team.mjs';
 import { activity, speaker } from './activity.mjs';
 import { icon } from './icons.mjs';
 import { floors, floorOf, floorQueues, rooms, staff, clock, stateName } from './office.mjs';
@@ -392,7 +393,8 @@ export function inspector(invalidate, read, decide, connection) {
     if (selected.status && selected.status !== (entry.monitor ? entry.monitor.label : entry.state)) return false;
     if (!selected.query) return true;
     const a = staff[entry.id];
-    return [a.name, a.role, floorOf(a.room).name, entry.task, entry.monitor?.label ?? stateName[entry.state], entry.monitor ? '公開監控' : eventTitle(entry)]
+    const role = team.find(r => r.member.id === a.id);
+    return [a.name, a.role, role?.label, floorOf(a.room).name, entry.task, entry.monitor?.label ?? stateName[entry.state], entry.monitor ? '公開監控' : eventTitle(entry)]
       .join(' ')
       .toLowerCase()
       .includes(selected.query.trim().toLowerCase());
@@ -493,9 +495,10 @@ export function inspector(invalidate, read, decide, connection) {
     }
     if (next?.kind === 'room') switchFloor(floorOf(next.id));
     toggleMenu(false);
-    prior = !back && next?.kind === 'agent' && selected?.kind !== 'agent' ? selected : null;
+    if (!back && next?.kind === 'agent' && selected?.kind !== 'agent') next.origin = selected;
+    prior = next?.origin ?? null;
     if (next?.kind === 'research') prior = selected;
-    if (next?.kind === 'grants') prior = selected?.kind === 'tasks' ? selected : { kind: 'settings' };
+    if (next?.kind === 'grants') prior = next.role || selected?.kind === 'tasks' ? selected : { kind: 'settings' };
     board = null;
     selected = next;
     const kind = next?.kind;
@@ -534,7 +537,7 @@ export function inspector(invalidate, read, decide, connection) {
     };
     el('heading').textContent = heading[kind];
     if (kind === 'research') {
-      if (!session.busy) research.render();
+      research.show(next.role?.kind);
       detail.append(research.panel);
     }
     if (kind === 'pending') reviewCenter(next);
@@ -542,7 +545,11 @@ export function inspector(invalidate, read, decide, connection) {
       board = taskPanel(node, next, session, show);
       detail.append(board.panel);
     }
-    if (kind === 'grants') detail.append(grantPanel(node));
+    if (kind === 'grants') {
+      if (next.role) detail.append(node('p', 'guide grant-context', next.role.member.name + ' · ' + next.role.label +
+        '。請在共用授權面板核對成員、持倉與個人研究用途。開啟此頁不會授權或執行分析。'));
+      detail.append(grantPanel(node));
+    }
     if (kind === 'agents' || kind === 'activity')
       detail.append(filters(next), node('h3', 'summary'), node('div', kind === 'agents' ? 'members' : 'timeline'));
     if (kind === 'room') {
@@ -578,8 +585,10 @@ export function inspector(invalidate, read, decide, connection) {
         progress,
         node('p', 'blocker')
       );
+      detail.append(identity);
+      const role = team.find(r => r.member.id === a.id);
+      if (role) detail.append(memberResearch(node, role, session, show));
       detail.append(
-        identity,
         task,
         node('div', 'controls'),
         feedback,
