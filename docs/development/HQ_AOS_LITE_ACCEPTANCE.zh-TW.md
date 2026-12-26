@@ -119,3 +119,7 @@ CI 由 Validation Gate 執行 `python3 -m unittest discover -s tests -p test_aos
 檔案不存在時顯示「未啟用」。格式錯誤、重複鍵、未知規則、符號連結或權限不符會在查詢持倉前停止。修正檔案後重新分析即可。將檔案移出該檔名可停用提醒。設定與結果均不寫入 HQ 回覆。
 
 Validate Performance Attribution 完整執行 `python3 -m unittest discover -s tests -p test_aos_risk_alerts.py` 與 `python3 -m unittest discover -s tests -p test_aos_terminal_read.py` 及既有財務回歸。回退可停止服務並 revert 本段提交，保留本機設定與授權庫。
+
+## H　任務、成果與審閱契約
+
+[HQ 0.3.1 串接文件與驗收案例](AOS_HQ_TASK_CONTRACT_V1.zh-TW.md)提供三種合成任務、進度、成果與證據查驗、核准或退回回執及歷史回放。只限模擬。Sofia 沿用 AOS_RUN_EVENT_V1，私人持倉仍走 E 至 G 的持有人服務。真實派工、持有人核准及 HQ 畫面串接尚未啟用。
