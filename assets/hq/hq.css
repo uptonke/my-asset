@@ -1595,7 +1595,7 @@ time {
 
 .task-switch {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: 3px;
   margin-bottom: 14px;
   border-radius: 11px;
@@ -1677,4 +1677,102 @@ time {
     padding-inline: 4px;
     min-height: 44px;
   }
+}
+.task-switch button {
+  padding-inline: 2px;
+  min-height: 42px;
+  font-size: 13px;
+}
+.research-reader {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.research-reader .report-source {
+  font-size: 12px;
+  color: #006753;
+}
+.research-reader[data-source='stale'] .report-source {
+  color: #8a5100;
+}
+.research-reader h3 {
+  font-size: 18px;
+  margin: 6px 0;
+  color: var(--ink);
+  letter-spacing: 0;
+}
+.research-reader .report-stamp {
+  margin-top: 0;
+  font-size: 12px;
+}
+.research-reader .report-body {
+  padding: 14px;
+  background: #f1f6ff;
+  border-left: 3px solid var(--blue);
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+.research-reader details,
+.review-item,
+.review-record {
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 6px;
+}
+.research-reader summary,
+.review-item summary {
+  padding-block: 11px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 620;
+  color: var(--blue);
+}
+.research-reader pre {
+  font: inherit;
+  white-space: pre-wrap;
+  line-height: 1.7;
+}
+.report-evidence h3,
+.research-reader code,
+.research-reader .private-note {
+  font-size: 12px;
+}
+.report-evidence ol {
+  margin: 0 0 14px;
+  padding-left: 22px;
+  color: #425e82;
+}
+.report-evidence time {
+  display: block;
+  margin: 4px 0 10px;
+}
+.research-reader .link {
+  margin-top: 14px;
+}
+.review-item details {
+  margin: 0 8px;
+}
+.review-item details[open] {
+  padding: 0 10px 10px;
+  background: #f5f8fd;
+  border-radius: 10px;
+}
+.review-item p {
+  margin-top: 0;
+}
+.review-item select {
+  width: 100%;
+  min-height: 42px;
+  margin-bottom: 10px;
+  background: white;
+}
+.review-record {
+  padding-top: 13px;
+}
+.review-record .row-info {
+  margin-top: 4px;
+}
+.review-record p {
+  margin: 6px 0;
+  color: var(--ink);
 }

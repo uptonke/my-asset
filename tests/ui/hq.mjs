@@ -410,6 +410,11 @@ async function decisions(page, mode) {
   assert.equal(await page.locator('[data-command="approve"]').count(), 0);
   await page.click('#back');
   assert.equal(await page.locator('.queue [data-id="13"]').count(), 0);
+  await page.getByRole('button', { name: '審核紀錄' }).click();
+  assert.match(await page.innerText('.reviews'), /Kai Wong · 已核准.*釐清不一致的內容/s);
+  await page.getByRole('button', { name: 'AOS 審核' }).click();
+  assert.match(await page.innerText('.reviews'), /審核狀態未知/);
+  assert.equal(await page.locator('.reviews button').count(), 0);
   await page.click('#agents');
   await agent(11);
   assert.equal(await status(), '受阻');
@@ -636,6 +641,27 @@ async function storageFallback() {
   await page.click('#detail [data-id="13"]');
   await page.click('[data-command="approve"]');
   assert.equal(await page.innerText('#detail .state'), '已完成');
+  await page.click('[data-command="assign"]');
+  await page.click('[data-command="commit"]');
+  await page.click('[data-command="submit"]');
+  await page.click('#pending');
+  const item = page.locator('.review-item').filter({ hasText: 'Kai Wong' });
+  await item.locator('summary').click();
+  assert.ok(await item.locator('.return').isDisabled());
+  await item.locator('select').selectOption('0');
+  assert.ok(await item.locator('.confirm').isDisabled());
+  await item.locator('.return').click();
+  assert.match(await page.innerText('.feedback'), /模擬.*已退回.*補齊缺漏項目/);
+  await page.click('#agents');
+  await page.click('#detail [data-id="13"]');
+  await page.click('[data-command="submit"]');
+  await page.click('#pending');
+  await item.locator('summary').click();
+  await item.locator('.confirm').click();
+  assert.match(await page.innerText('.feedback'), /模擬.*已核准/);
+  await page.click('#agents');
+  await page.click('#detail [data-id="13"]');
+  assert.equal(await page.innerText('#detail .state'), '已完成');
   await page.click('#settings');
   assert.match(await page.innerText('#retention'), /停用暫存/);
   await page.click('#diagnostics summary');
@@ -706,6 +732,11 @@ async function monitorProjection(page, mobile) {
     await page.click('.public-task');
     await page.evaluate(data => { window.snapshot = data; }, done);
     await page.getByText('最近執行 · 已發布').waitFor({ timeout: 6000 });
+    await page.click('#tasks');
+    await page.getByRole('button', { name: '研究成果', exact: true }).click();
+    assert.equal(await page.getAttribute('.research-reader', 'data-source'), 'live');
+    await screenshot(page, 'report-live-desktop');
+    await page.click('.research-reader .link');
   }
   const upload = data => page.locator('.monitor-panel input').setInputFiles({
     name: 'hq.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)),
@@ -719,10 +750,23 @@ async function monitorProjection(page, mobile) {
   await page.click('#tasks');
   assert.equal(await page.getAttribute('.public-task', 'data-source'), 'stale');
   assert.match(await page.innerText('.public-task'), /紀錄回放.*已發布/s);
-  await page.click('.public-task');
+  const results = page.getByRole('button', { name: '研究成果', exact: true });
+  await results.click();
+  const reader = page.locator('.research-reader');
+  assert.match(await reader.innerText(), /紀錄回放.*2025-01-02.*22,832.06/s);
+  assert.equal(await reader.locator('a, [data-command]').count(), 0);
+  await reader.locator('.report-evidence summary').click();
+  assert.equal(await reader.locator('li').count(), 3);
+  assert.ok((await reader.innerText()).includes(done.run.pin));
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  if (mobile) await screenshot(page, 'report-evidence-mobile');
+  await reader.locator('.link').click();
   await upload({ ...done, run: { ...done.run, brief: 'YmFk' } });
   await page.locator('.monitor-status', { hasText: '資料不可驗證' }).waitFor();
   assert.equal(await page.locator('.monitor-result pre').count(), 0);
+  await page.click('#back');
+  assert.match(await reader.innerText(), /資料不可驗證/);
+  assert.equal(await reader.locator('.report-body, .report-evidence, pre').count(), 0);
   await page.click('#close');
 }
 
