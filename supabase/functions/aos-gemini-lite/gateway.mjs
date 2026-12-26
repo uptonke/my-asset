@@ -56,10 +56,9 @@ async function accept(response, prepared, binding) {
 }
 
 export function createLiteGateway(env, fetcher = fetch) {
-  return async req => {
+  async function handle(req) {
     if (req.method !== 'POST') return fail('POST_ONLY', 405);
-    if (req.headers.has('origin')) return fail('SERVER_ONLY', 403);
-    if (new URL(req.url).search || req.headers.get('content-type')?.split(';')[0].trim() !== 'application/json')
+    if (req.headers.get('content-type')?.split(';')[0].trim() !== 'application/json')
       return fail('INVALID_REQUEST', 400);
     const url = env('SUPABASE_URL'), anon = env('SUPABASE_ANON_KEY'), owner = env('AGENT_OWNER_UID');
     if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url ?? '') || !anon ||
@@ -108,5 +107,20 @@ export function createLiteGateway(env, fetcher = fetch) {
     } catch {
       return fail('PROVIDER_RESULT_UNVERIFIED', 502, true);
     }
+  }
+
+  return async req => {
+    if (new URL(req.url).search) return fail('INVALID_REQUEST', 400);
+    const origin = req.headers.get('origin');
+    if (origin === null) return handle(req);
+    if (origin !== 'https://uptonke.github.io') return fail('ORIGIN_DENIED', 403);
+    const response = req.method === 'OPTIONS' ? new Response(null, { status: 204 }) : await handle(req);
+    response.headers.set('Access-Control-Allow-Origin', origin);
+    response.headers.set('Vary', 'Origin');
+    if (req.method === 'OPTIONS') {
+      response.headers.set('Access-Control-Allow-Methods', 'POST');
+      response.headers.set('Access-Control-Allow-Headers', 'authorization, apikey, content-type');
+    }
+    return response;
   };
 }

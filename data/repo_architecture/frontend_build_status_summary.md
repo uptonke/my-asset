@@ -1,7 +1,7 @@
 # v4.2 Frontend Build Pipeline
 
-- Generated: `2026-12-26T15:48:19.734034+00:00`
-- Mode: `check`
+- Generated: `2026-12-26T23:33:24.195769+00:00`
+- Mode: `write`
 - Source: `assets/js/src/app.bundle.source.js`
 - Runtime bundle: `assets/js/app.bundle.js`
 - Status: `OK`

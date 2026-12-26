@@ -170,3 +170,13 @@ AOS_DEPT_STATUS_V1 固定 dept 為 research。stream 是獨立隨機連線識別
 讀取器輸出 state、active 與已驗證欄位。首筆、缺檔、過期逾 15 秒、未來時間、格式錯誤或序號倒退時只回傳 UNKNOWN 與 active=null，立即清空舊狀態，禁止切回模擬。觀察到同一連線時間前進才可標示 LIVE。快速任務可直接看到終態，不補演動畫。撤銷後清除最近任務。此為本機確定性分析，未呼叫 Gemini。
 
 CI 執行完整持倉、協調器、風險提醒及財務回歸，另跑 `node --test tests/test_aos_dept_status.mjs`。回退時停止本機服務並 revert 本段提交，保留授權庫。無資料庫遷移。
+
+### I 補充　Portfolio Terminal 手動驗收
+
+線上 v2 已使用共用金鑰，只接受無 Origin 的用戶端。瀏覽器版本需另行部署更新後的 `aos-gemini-lite` 並保持 JWT 驗證。無須變更 Secret 或資料庫。
+
+登入 Portfolio Terminal，開啟 AGENT → 量化解讀與歷史審查 → AOS Lite → Gemini 連線測試。服務先驗證持有人與固定公開請求的兩份摘要。取消、金鑰停用或核對失敗均不送出模型請求。確認後才送出一次，可能計費，與 AGENT 共用供應商額度，未套用 AGENT 代理的日、月限制。模型固定為 Gemini 3.8 Flash，與 CRO 選單無關。
+
+通過時顯示「連線成功」及供應商回報的總 token 數或「未回報用量」。網頁核對單步計畫及其摘要。未取得有效結果時先核對供應商用量，勿直接重送。登入權杖只用於呼叫既有 Supabase 專案，不需複製。結果不存檔，無持倉外傳或工具執行。正式付費驗收及 Python 計畫准入仍各自獨立。
+
+離線證據由 Validation Gate 與 UI Acceptance 使用合成回應檢查，真實驗收須在部署後由持有人確認並取得成功結果。回退可還原 v2 函式並 revert 本次介面變更，保留共用金鑰。

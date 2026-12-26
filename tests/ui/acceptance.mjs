@@ -15,6 +15,7 @@ const hasPerf102=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('
 const hasStat093=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('aria-label="圖表情境 rf"');
 const hasResearchDashboard=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="econ-research-dashboard-v1711"');
 const hasAgent=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-agent"');
+const hasLite=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="aos-lite-test"');
 const hasAgentTabs=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('agent1711');
 if(!process.env.UI_ROOT)assert.ok(hasEcon,'Candidate must contain ECON workspace');
 const hasCloseout=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="audt-closeout"');
@@ -209,7 +210,7 @@ const researchSummary={version:'ECON_DASHBOARD_V1711',status:'RESEARCH_ONLY',res
 const researchRaw=JSON.stringify(researchSummary);
 const researchEnvelope={report_id:researchId,recorded_at:'2026-12-13T13:00:00Z',summary_text:researchRaw,summary_sha256:createHash('sha256').update(researchRaw).digest('hex'),archive_status:'ARCHIVED',receipt_bytes:Buffer.byteLength(researchRaw)+512,capacity:{full_limit_bytes:64000000,full_used_bytes:16000000,block_bytes:14000000,receipt_bytes:1000000,legacy_bytes:1000000,unique_blocks:10,full_receipts:2,latest_full_new_bytes:500000,index_encoded_saved_bytes:400000,monitor_limit_bytes:8000000,monitor_used_before_bytes:0,monitor_receipts_before:0}};
 const mock=`window.supabase={createClient(){const seed=${JSON.stringify(seed)};return {
- auth:{getSession:async()=>({data:{session:{user:{id:'synthetic-ui'}}},error:null}),getUser:async()=>({data:{user:{id:'synthetic-ui'}},error:null}),signOut:async()=>({error:null})},
+ auth:{getSession:async()=>({data:{session:{user:{id:'synthetic-ui'},access_token:window.__uiLiteToken}},error:null}),getUser:async()=>({data:{user:{id:'synthetic-ui'}},error:null}),signOut:async()=>({error:null})},
  from(table){window.__uiAuditCalls=window.__uiAuditCalls||{};const auditKey='table:'+table;window.__uiAuditCalls[auditKey]=(window.__uiAuditCalls[auditKey]||0)+1;if(table==='agent_research_telemetry_v1861'&&${hasDetail}){
  let mode=null;return {select(){return this},eq(k,v){if(k==='mode')mode=v;return this},order(){return this},limit:async()=>({data:mode==='DRY_RUN'?[${JSON.stringify(fixtureReceipt)}]:[],error:null})};
  }if(table!=='portfolio_db'){
@@ -760,6 +761,32 @@ try{
    await page.evaluate(()=>window.scrollTo(0,0));
    if(hasIa)assert.ok(await agent.locator('#agent-priority-evidence').evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector('#research-agent .agent-unified'))&Node.DOCUMENT_POSITION_FOLLOWING)));
    await page.screenshot({path:path.join(out,label+'-AGENT.png'),animations:'disabled'});
+   if(hasLite){
+    const {invoke,token}=await import('../aos_gemini_lite_fixture.mjs');
+    const button=agent.locator('#aos-lite-test');
+    const endpoint='https://yrccanqxzrcoknzabifz.supabase.co/functions/v1/aos-gemini-lite';
+    const actions=[];
+    await page.route(endpoint,async route=>{
+     const req=route.request();
+     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{
+      'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'POST',
+      'Access-Control-Allow-Headers':'authorization, apikey, content-type'
+     }});
+     assert.equal(req.headers().authorization,token);
+     actions.push(req.postDataJSON().action);
+     const {packet,status}=await invoke({input:req.postData(),headers:{origin:'https://uptonke.github.io'}});
+     await route.fulfill({status,json:packet,headers:{'Access-Control-Allow-Origin':origin}});
+    });
+    await page.evaluate(value=>{window.__uiLiteToken=value;},token.slice(7));
+    page.once('dialog',dialog=>label==='desktop'?dialog.accept():dialog.dismiss());
+    await button.click();
+    const expected=label==='desktop'?'連線成功':'已取消';
+    await agent.locator('#aos-lite-status').filter({hasText:expected}).waitFor({state:'visible',timeout:5000});
+    assert.deepEqual(actions,label==='desktop'?['prepare','generate']:['prepare']);
+    assert.ok(await button.isEnabled());
+    await page.unroute(endpoint);
+    await page.evaluate(()=>{delete window.__uiLiteToken;});
+   }
    // The legacy details stays available for RCTL but restore its initial collapsed state.
    await selectTab('analytics:risk','RCTL');
    await page.getByText('④ 舊版量化統計與情境沙盒',{exact:true}).click();
@@ -922,7 +949,7 @@ try{
   }
   if(label==='desktop'&&!process.env.UI_ROOT&&fs.existsSync(path.join(root,'tests/ui/research-os-v481/incumbent-probe.mjs'))){
    const {collectIncumbentEvidence}=await import(path.join(root,'tests/ui/research-os-v481/incumbent-probe.mjs'));
-   const guestMock=mock.replace("getSession:async()=>({data:{session:{user:{id:'synthetic-ui'}}},error:null})","getSession:async()=>({data:{session:null},error:null})").replace("getUser:async()=>({data:{user:{id:'synthetic-ui'}},error:null})","getUser:async()=>({data:{user:null},error:null}),signInWithPassword:async()=>({error:{message:'Synthetic denied'}})");
+   const guestMock=mock.replace("getSession:async()=>({data:{session:{user:{id:'synthetic-ui'},access_token:window.__uiLiteToken}},error:null})","getSession:async()=>({data:{session:null},error:null})").replace("getUser:async()=>({data:{user:{id:'synthetic-ui'}},error:null})","getUser:async()=>({data:{user:null},error:null}),signInWithPassword:async()=>({error:{message:'Synthetic denied'}})");
    assert.ok(guestMock.includes("message:'Synthetic denied'")&&guestMock.includes('session:null'));
    await collectIncumbentEvidence({page,selectTab,out,root,guestMock});
    if(fs.existsSync(path.join(root,'tests/ui/research-os-v481/populated-probe.mjs'))){
