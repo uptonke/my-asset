@@ -1143,10 +1143,33 @@
     },
     {
       "id": "BAYES-020",
-      "status": "IMPLEMENTED",
+      "status": "CI_PASS",
       "scope": "Frozen offline synthetic BAYES 0.2 protocol and pure-stdlib binned Beta-Bernoulli calibration with PIT replay, overlap purge, bootstrap and stop rules.",
+      "evidence": [
+        {
+          "target": "ae77ab042b33783898dba4188eed1bd8dbbfdfd9",
+          "kind": "run",
+          "id": 51879027724
+        },
+        {
+          "target": "ae77ab042b33783898dba4188eed1bd8dbbfdfd9",
+          "kind": "run",
+          "id": 51879027679
+        },
+        {
+          "target": "642203b40b607c39b45263efc75696117948219b",
+          "kind": "pr",
+          "id": 416
+        }
+      ],
+      "next": "PR 416 merged; CI passed. Synthetic-only; ECON registry untouched; BAYES 0.3 BMA candidate in progress; real data remains unauthorized."
+    },
+    {
+      "id": "BAYES-030",
+      "status": "IMPLEMENTED",
+      "scope": "Offline pure-stdlib exact Bernoulli BMA (posterior weights) separated from score-weighted forecast combination, with PIT replay on common events.",
       "evidence": [],
-      "next": "Verify PR Validation Gate CI. Synthetic-only; ECON registry untouched; real data, ranking, promotion and execution remain unauthorized."
+      "next": "Verify PR Validation Gate CI. Research-only; no real data, ranking, promotion, execution or ECON registry changes."
     },
     {
       "id": "MC-INNOVATION-DIAGNOSTICS",
