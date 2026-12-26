@@ -284,3 +284,66 @@ class Offline(unittest.TestCase):
         self.assertEqual(f"{raw:.3%}", f"{adjusted:.3%}")
         self.assertEqual(f"{raw:.4%}", f"{adjusted:.4%}")
         self.assertAlmostEqual((adjusted - raw) * 10000, 0.00433004583)
+
+    def test_global_weekly_alignment(self):
+        from econometrics_panel import panel_mark
+        from offline_econ.workspace import global_alignment
+
+        grid = pd.date_range("2024-03-23", periods=53, freq="W-SAT")
+        sessions = grid - pd.Timedelta(days=1)
+        sessions = sessions.where(
+            sessions != pd.Timestamp("2024-03-29"), pd.Timestamp("2024-03-28")
+        )
+        prices = pd.Series(100 + np.arange(53) ** 2, index=sessions)
+        fx = pd.Series(31 + np.arange(53) % 3, index=grid - pd.Timedelta(days=1))
+        spec = {
+            "kind": "benchmark",
+            "bucket": "global_equity",
+            "ticker": "VT",
+            "currency": "USD",
+            "config": {"proxies": {"global_equity": "VT"}},
+        }
+
+        def mark(day):
+            return panel_mark(spec, {"fx": fx}, ({"global_equity": prices}, fx), day)
+
+        rows = pd.DataFrame([mark(day) for day in grid])
+        self.assertEqual(rows.price_date.iloc[1], "2024-03-28")
+        self.assertEqual(rows.fx_date.iloc[1], "2024-03-29")
+        rows["timestamp"] = grid.strftime("%Y-%m-%d")
+        rows["asset_id"] = "benchmark:global_equity"
+        rows["twd_total_return_proxy"] = (
+            rows.adjusted_price * rows.fx_rate
+        ).pct_change(fill_method=None)
+        assets = [dict(spec, asset_id="benchmark:global_equity")]
+        audit = global_alignment(assets, rows, grid[1:])
+        self.assertEqual(audit["status"], "OK")
+        self.assertEqual(audit["different_dates"], 1)
+        self.assertEqual(audit["holiday_sessions"], 1)
+        self.assertEqual(audit["verified"], 52)
+        for name, marks in (
+            ("fx", fx.values),
+            ("usd", prices.values),
+            ("twd", prices.values * fx.values),
+        ):
+            returns = np.diff(marks) / marks[:-1]
+            centered = returns - returns.mean()
+            expected = [
+                centered[h:] @ centered[:-h] / (centered @ centered) for h in (1, 4)
+            ]
+            np.testing.assert_allclose(
+                audit[name + "_acf"], expected, atol=1e-12, rtol=1e-10
+            )
+        for key, value in [
+            ("fx_date", "2024-03-30"),
+            ("fx_date", "2024-03-24"),
+            ("price_date", "2024-03-29"),
+            ("twd_total_return_proxy", 0.5),
+        ]:
+            changed = rows.copy()
+            changed.loc[1, key] = value
+            audit = global_alignment(assets, changed, grid[1:])
+            self.assertEqual(audit["status"], "CHECK")
+            self.assertLess(audit["verified"], 52)
+        prices.drop(sessions[2], inplace=True)
+        self.assertIsNone(mark(grid[2])["adjusted_price"])

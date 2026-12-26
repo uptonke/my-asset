@@ -2215,6 +2215,22 @@
 <label>基準 <select v-model="labAsset"><option v-for="(name,i) in labNames" :value="i">{{ name }}</option></select></label>
 <label>自相關序列 <select v-model="labSquared"><option :value="0">週報酬</option><option :value="1">平方週報酬</option></select></label>
 </div>
+<template v-if="labAsset===0">
+<p>全球股票以台北週六為週界，採週五或之前最近的美股交易日調整收盤價。休市依交易日曆回溯，應有報價缺漏時不補值。美元兌台幣取週五或之前最多 4 天的報價。</p>
+<template v-for="audit in [labData.global_alignment]">
+<template v-if="audit?.status==='OK' || audit?.status==='CHECK'">
+<p>{{ audit.symbol }} · 日期與台幣報酬核對通過 {{ audit.verified }} / {{ labData.n }} 週。含期初共 {{ audit.marks }} 個取價日，休市回溯 {{ audit.holiday_sessions }} 次，股匯日期不同 {{ audit.different_dates }} 次。</p>
+<p v-if="audit.status==='CHECK'">部分週次的日期、報價或報酬未通過核對，請先查核資料。週末日期：{{ audit.issues.join('、') }}</p>
+<template v-else-if="labSquared===0">
+<div class="lab-metrics">
+<div v-for="(coefficients,name) in {'美元報酬':audit.usd_acf,'匯率變動':audit.fx_acf,'台幣報酬':audit.twd_acf}" :key="name">{{ name }} · ACF 第 1 / 4 週<strong>{{ labNum(coefficients[0]) }} / {{ labNum(coefficients[1]) }}</strong></div>
+</div>
+</template>
+</template>
+<p v-else>本期報告沒有逐週核對結果。</p>
+</template>
+<p>股價採交易所當地日期，匯率主來源採 UTC 日期，備援採供應商當地日期。日期核對無法確認收盤時刻同步，負自相關本身不能證明週界錯置。</p>
+</template>
 <template v-if="labView.tests?.status==='OK'">
 <div class="lab-metrics">
 <div>週報酬 · 5% 水準<strong>{{ labView.decision }}</strong></div>
