@@ -1592,3 +1592,89 @@ time {
   grid-area: 4 / 1 / 5 / 3;
   justify-self: start;
 }
+
+.task-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  margin-bottom: 14px;
+  border-radius: 11px;
+  background: #f1f5fb;
+}
+.task-switch [aria-pressed='true'] {
+  background: white;
+  box-shadow: var(--shadow);
+}
+.public-task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  padding: 14px;
+  gap: 6px;
+  border: 1px solid var(--edge);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.public-task b,
+.draft-list > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--ink);
+  font-size: 14px;
+}
+.public-task[data-source='live'] strong {
+  color: #05705c;
+}
+.public-task[data-source='stale'] strong,
+.research-plan .draft-note {
+  color: #8a5100;
+}
+.public-task code {
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+.task-board small {
+  display: block;
+  font-size: 12px;
+  color: #53667f;
+}
+.research-plan {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 18px;
+}
+.research-plan h3,
+.research-plan p {
+  margin: 0;
+}
+.task-board select,
+.task-board button {
+  min-height: 42px;
+}
+.draft-list > div {
+  border-top: 1px solid var(--edge);
+  padding-block: 8px;
+  line-height: 1.6;
+}
+.sim-tasks progress {
+  height: 5px;
+  margin-top: 4px;
+}
+@media (min-width: 1201px) and (max-width: 1320px) {
+  nav button {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 520px) {
+  nav button .icon {
+    display: none;
+  }
+  nav button {
+    padding-inline: 4px;
+    min-height: 44px;
+  }
+}
