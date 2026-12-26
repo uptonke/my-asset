@@ -15,7 +15,8 @@ test('stylized Taipei diorama backdrop asset is local, compressed and wired via 
   const css = readFileSync(new URL('../assets/hq/hq.css', import.meta.url), 'utf8');
   assert.match(css, /#cityBg[\s\S]*url\('\.\/taipei-cbd-bg\.jpg'\)/);
   assert.match(css, /#stage\.has-city\.night #cityBg:after/);
-  assert.match(css, /background-size:\s*contain/);
+  assert.match(css, /aspect-ratio:\s*16\s*\/\s*9/);
+  assert.match(css, /mask-image:\s*linear-gradient/);
 
   assert.equal(CITY_ROOF.imgW, 1344);
   assert.equal(CITY_ROOF.imgH, 756);
