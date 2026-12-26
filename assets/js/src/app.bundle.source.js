@@ -1874,7 +1874,8 @@ ${JSON.stringify(croCompact(candidates))}
         const econDetail = ref(null);
         const econDetailBusy = ref(false);
         const econDetailError = ref('');
-        let econRequestEpoch = 0;
+        const econDetailProgress = ref('');
+        let econRequestEpoch = 0, econController = null;
         // Reuse only a newly confirmed, identical immutable chunked manifest.
         // Legacy/unsealed identity is not sufficient for cache reuse.
         function sameEconManifest(a,b){
@@ -1945,6 +1946,9 @@ ${JSON.stringify(croCompact(candidates))}
         watch([performanceAttribution,isLoggedIn], ([next,logged],[previous,wasLogged]) => {
             if(logged&&wasLogged&&sameEconManifest(next?.financial_econometrics,previous?.financial_econometrics))return;
             ++econRequestEpoch;
+            econController?.abort();
+            econController = null;
+            econDetailProgress.value = '';
             econDetail.value = null;
             econDetailBusy.value = false;
             econDetailError.value = '';
@@ -1958,26 +1962,52 @@ ${JSON.stringify(croCompact(candidates))}
             const epoch = ++econRequestEpoch;
             econDetailBusy.value = true;
             econDetailError.value = '';
+            const controller = new AbortController();
+            econController = controller;
+            const session = () => croBounded(()=>supabase.auth.getSession(),10000,controller.signal,'SESSION_TIMEOUT');
+            econDetailProgress.value = '正在確認登入狀態（最多 10 秒）…';
             try {
-                const first=await supabase.auth.getSession(),uid=first.data?.session?.user?.id;
-                if(first.error||!uid||uid!==cloudWriteBaseline?.uid)throw Error('AUTH');
+                const first=await session(),uid=first.data?.session?.user?.id;
+                if(first.error||!uid||uid!==cloudWriteBaseline?.uid)throw new CroError('AUTH');
                 if(epoch!==econRequestEpoch||!isLoggedIn.value)return;
-                const {data,error} = await supabase.rpc('get_econometrics_detail_v132',{
+                econDetailProgress.value = '正在讀取私人研究明細（最多 65 秒）…';
+                const {data,error,status} = await croBounded(signal=>supabase.rpc('get_econometrics_detail_v132',{
                     p_row_id:1,p_report_id:reportId
-                });
-                const after=await supabase.auth.getSession();
+                }).abortSignal(signal),65000,controller.signal,'DETAIL_TIMEOUT');
+                if (epoch !== econRequestEpoch) return;
+                if (error) {
+                    const http=Number.isInteger(status)&&status>=400&&status<=599 ? 'HTTP '+status : 'RPC';
+                    const code=/^(?:[0-9A-Z]{5}|PGRST[0-9]{3})$/.test(error.code) ? ' · '+error.code : '';
+                    const cause=status===401||status===403 ? '無法驗證存取權限，請重新登入。'
+                        : error.code==='57014'||status===504 ? '伺服器查詢逾時或已取消，請重試。'
+                        : status===0 ? '連線失敗，請檢查網路後重試。' : '明細請求失敗，請重試。';
+                    econDetailError.value = cause+'（'+http+code+'）';
+                    return;
+                }
+                econDetailProgress.value = '正在核對帳號與報告版本（最多 10 秒）…';
+                const after=await session();
                 if (epoch !== econRequestEpoch || !isLoggedIn.value ||
                     performanceAttribution.value?.financial_econometrics?.report_id !== reportId) return;
-                if (after.error||after.data?.session?.user?.id!==uid||uid!==cloudWriteBaseline?.uid||
-                    error || !data || data.version !== parent.version || data.status !== parent.status ||
+                if (after.error||after.data?.session?.user?.id!==uid||uid!==cloudWriteBaseline?.uid) throw new CroError('AUTH');
+                if (!data || data.version !== parent.version || data.status !== parent.status ||
                     data.research_only !== true || data.execution_permission !== false) {
-                    throw new Error('Detail unavailable or report version changed');
+                    econDetailError.value = '明細不存在或與目前報告不符，請重新整理報告。（REPORT_MISMATCH）';
+                    return;
                 }
                 econDetail.value = {reportId,data};
-            } catch (_) {
-                if (epoch === econRequestEpoch) econDetailError.value = '研究明細不可用；請重試或重新整理報告。';
+            } catch (error) {
+                if (epoch !== econRequestEpoch) return;
+                const code=error instanceof CroError ? error.code : 'NETWORK';
+                econDetailError.value = code==='AUTH' ? '登入狀態已變更，請重新登入。（AUTH）'
+                    : code==='SESSION_TIMEOUT' ? '登入驗證逾時，請重試。（SESSION_TIMEOUT）'
+                    : code==='DETAIL_TIMEOUT' ? '讀取明細超過 65 秒，已中止請求。請重試。（DETAIL_TIMEOUT）'
+                    : '連線失敗，請檢查網路後重試。（NETWORK）';
             } finally {
-                if (epoch === econRequestEpoch) econDetailBusy.value = false;
+                if (epoch === econRequestEpoch) {
+                    econController = null;
+                    econDetailProgress.value = '';
+                    econDetailBusy.value = false;
+                }
             }
         }
         // Independent private compact ECON receipt; do not merge into current report.
@@ -10842,7 +10872,7 @@ chartFire.update();
             isAuthenticating, handleLogin, handleLogout, checkAuth, fireProgress,
             updateCharts, addFireTarget, macroRegime, enableBlackSwan, mcRisk, blViews, mcAvailableAssets, addBlView, enableInflation,
             generateAutoViews, runMonteCarlo, stressTestResults,
-            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, econSelectedAsset, econDiagnosticLag, econForecastChart, labTab, labIntercept, labAsset, labSquared, labShock, labNames, labNum, labPct, labP, labData, labView, econDisplayReport, econDetailBusy, econDetailError, loadEconometricsDetail, econResearchDashboard, econResearchBusy, econResearchError, econResearchN, econResearchCurrent, econResearchPct, econResearchMb, econResearchP, loadResearchDashboard, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
+            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, econSelectedAsset, econDiagnosticLag, econForecastChart, labTab, labIntercept, labAsset, labSquared, labShock, labNames, labNum, labPct, labP, labData, labView, econDisplayReport, econDetailBusy, econDetailError, econDetailProgress, loadEconometricsDetail, econResearchDashboard, econResearchBusy, econResearchError, econResearchN, econResearchCurrent, econResearchPct, econResearchMb, econResearchP, loadResearchDashboard, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
             attrPeriod, attrPeriodOptions, attrEffectivePeriod, attrCash, attrTrade, attrTickerFilter, attrSideFilter, attrStatusFilter, attrSort, attrAllEvents, attrSides, attrStatuses, attrVisibleEvents,
             audtGroupSnapshots, audtStatusTone, audtReasonLabel, audtCountDelta, audtSnapshotFilter, audtPriorityFilter, audtSnapshotRows, audtSnapshotStatuses, audtSnapshotGroups, audtFindings, audtFindingGroups, audtPriorities, audtSeverityMax,
             perfScale, perfBar, perfFixed, perfTickerFilter, perfTickerSort, perfVisibleRows,

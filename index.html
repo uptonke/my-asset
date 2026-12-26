@@ -2961,7 +2961,7 @@
 </div></details>
 </template>
 </div><div v-else-if="performanceAttribution?.financial_econometrics?.storage==='SPLIT_V1' && !econDisplayReport" class="research-module-body space-y-3" role="status">
-<p class="text-xs">{{ econDetailBusy ? '正在載入私人研究明細…' : (econDetailError || '研究明細按需載入，首頁不下載。') }}</p>
+<p class="text-xs">{{ econDetailBusy ? econDetailProgress : (econDetailError || '研究明細按需載入，首頁不下載。') }}</p>
 <button type="button" class="terminal-secondary-button" :disabled="econDetailBusy" @click="loadEconometricsDetail()">載入／重試</button>
 </div><p v-else class="text-xs">{{ econDisplayReport?.reason || '請重新生成私人報告以載入計量研究。' }}</p>
 </details>
@@ -10957,7 +10957,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1-shanken1"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1-shanken1-detail1"></script>
 <script src="assets/js/quant-main-display.js?v=ui-ia-v110"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
