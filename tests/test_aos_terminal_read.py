@@ -7,7 +7,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from aos.owner_grants import OwnerSession, now
-from aos.terminal_read import TerminalSession
+from aos.terminal_read import TerminalSession, holdings_report
 import test_automated_nav_v24 as capture
 
 
@@ -170,6 +170,10 @@ class TerminalReadTests(TestCase):
         output = tty().write.call_args.args[0]
         for label in ("CIO", "CRO", "研究稽核", "550.00", "100.00%", "2026-07-10"):
             self.assertIn(label, output)
+        self.assertIn("個人持倉研究報告", output)
+        self.assertIn("全部持倉集中在 X", output)
+        self.assertIn("市值將減少 TWD 5.50", output)
+        self.assertNotIn("前三大", output)
         self.assertNotIn("1050", output)
         self.assertNotIn("market_value_twd", json.dumps(reply))
 
@@ -197,3 +201,34 @@ class TerminalReadTests(TestCase):
             self.assertFalse(self.command("analyze", targets=targets)["ok"])
         tty.assert_not_called()
         self.assertEqual(self.paths, ["/auth/v1/user"])
+
+
+class PersonalReportTests(TestCase):
+    def report(self, positions):
+        rows = [dict(ticker=t, currency=c, shares=1, market_value_twd=v) for t, c, v in positions]
+        return holdings_report(dict(source="portfolio_db/1", date="2026-07-11", cutoff_date="2026-07-10",
+                                    captured_at="2026-07-11T02:15:00Z", field="positions", value=rows))
+
+    def test_weighted_summary_and_all_positions_are_order_independent(self):
+        positions = [("D", "USD", 500), ("B", "USD", 3000), ("A", "TWD", 5000), ("C", "TWD", 1500)]
+        report = self.report(positions)
+        self.assertEqual(report, self.report(reversed(positions)))
+        for item in ("portfolio_db/1", "2026-07-11 10:15", "2026-07-10", "TWD 10,000.00",
+                     "A、B、C 合計占 95.00%", "相當於 2.74 檔等權持倉", "市值將減少 TWD 50.00",
+                     "USD 計價  35.00%  TWD 3,500.00", "TWD 計價  65.00%  TWD 6,500.00",
+                     "單檔下跌 1%", "匯率", "同一快照"):
+            self.assertIn(item, report)
+        for ticker, currency, amount, weight, loss in (
+            ("A", "TWD", "5,000.00", "50.00%", "50.00"), ("B", "USD", "3,000.00", "30.00%", "30.00"),
+            ("C", "TWD", "1,500.00", "15.00%", "15.00"), ("D", "USD", "500.00", "5.00%", "5.00"),
+        ):
+            self.assertIn(f"{ticker}  {currency}  {amount}  {weight}  {loss}", report)
+
+    def test_tied_leaders_and_small_amounts(self):
+        report = self.report([("B", "TWD", 100), ("A", "TWD", 100), ("C", "USD", .1)])
+        self.assertIn("A、B 並列最大持倉", report)
+        self.assertIn("C  USD  0.10  0.05%  <0.01", report)
+        tiny = self.report([("X", "USD", .01), ("Y", "TWD", 200)])
+        self.assertIn("X  USD  0.01  <0.01%  <0.01", tiny)
+        self.assertIn("Y  TWD  200.00  >99.99%  2.00", tiny)
+        self.assertNotIn("前三大", report)

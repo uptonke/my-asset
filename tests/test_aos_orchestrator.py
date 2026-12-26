@@ -110,14 +110,19 @@ class HoldingsTests(unittest.TestCase):
         self.assertEqual(cio["total_twd"], 100)
         self.assertEqual(cio["weights"], {"A": .5, "B": .3, "C": .15, "D": .05})
         self.assertEqual(cio["currency_weights"], {"TWD": .65, "USD": .35})
+        self.assertEqual(cio["currency_twd"], {"TWD": 65, "USD": 35})
+        self.assertEqual(cro["loss_twd_1pct"], {"A": .5, "B": .3, "C": .15, "D": .05})
+        self.assertAlmostEqual(cro["effective_count"], 200 / 73)
         self.assertEqual(cro["largest"], "A")
         self.assertAlmostEqual(cro["top_three"], .95)
         self.assertAlmostEqual(cro["hhi"], .365)
         self.assertEqual(report["AUDITOR"], "REPRODUCED")
-        for bad in (dict(total_twd=99), dict(weights={"A": .5}), dict(currency_weights={"USD": 1})):
+        for bad in (dict(total_twd=99), dict(weights={"A": .5}), dict(currency_weights={"USD": 1}),
+                    dict(currency_twd={"USD": 65, "TWD": 35})):
             with self.assertRaises(ContractError):
                 audit_holdings(self.rows, {**cio, **bad}, cro)
-        for bad in (dict(largest="B"), dict(top_three=.94), dict(hhi=.366)):
+        for bad in (dict(largest="B"), dict(top_three=.94), dict(hhi=.366), dict(effective_count=4),
+                    dict(loss_twd_1pct={**cro["loss_twd_1pct"], "D": .01})):
             with self.assertRaises(ContractError):
                 audit_holdings(self.rows, cio, {**cro, **bad})
 
@@ -133,4 +138,5 @@ class HoldingsTests(unittest.TestCase):
         self.assertEqual(tied["CRO"]["largest"], "A")
         self.assertEqual(tied["CRO"]["hhi"], .5)
         single = coordinate_holdings([first])
-        self.assertEqual(single["CRO"], dict(largest="B", top_three=1, hhi=1))
+        self.assertEqual(single["CRO"], dict(largest="B", top_three=1, hhi=1,
+                                             effective_count=1, loss_twd_1pct={"B": .3}))

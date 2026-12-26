@@ -215,18 +215,23 @@ def audit_holdings(rows, cio, cro):
         currency = row["currency"]
         currencies[currency] = currencies.get(currency, 0) + amount
     total = sum(amounts.values())
-    require(exact(cio, "total_twd weights currency_weights") and matches(cio["total_twd"], total),
+    require(exact(cio, "total_twd weights currency_weights currency_twd") and matches(cio["total_twd"], total),
             "HOLDINGS_TOTAL")
-    for field, values in (("weights", amounts), ("currency_weights", currencies)):
-        weights = cio[field]
-        require(type(weights) is dict and weights.keys() == values.keys() and
-                all(matches(weights[k], v / total) for k, v in values.items()), "HOLDINGS_WEIGHTS")
+    require(exact(cro, "largest top_three hhi effective_count loss_twd_1pct"), "HOLDINGS_RISK_FIELDS")
+    for error, actual, expected in (
+        ("HOLDINGS_WEIGHTS", cio["weights"], {k: v / total for k, v in amounts.items()}),
+        ("HOLDINGS_WEIGHTS", cio["currency_weights"], {k: v / total for k, v in currencies.items()}),
+        ("HOLDINGS_CURRENCY", cio["currency_twd"], currencies),
+        ("HOLDINGS_SCENARIO", cro["loss_twd_1pct"], {k: v - v * Decimal("0.99") for k, v in amounts.items()}),
+    ):
+        require(type(actual) is dict and actual.keys() == expected.keys() and
+                all(matches(actual[k], v) for k, v in expected.items()), error)
     largest = max(amounts.values())
     leader = min(k for k, v in amounts.items() if v == largest)
-    require(exact(cro, "largest top_three hhi") and cro["largest"] == leader and
-            matches(cro["top_three"], sum(sorted(amounts.values())[-3:]) / total) and
-            matches(cro["hhi"], sum(v * v for v in amounts.values()) / (total * total)),
-            "HOLDINGS_CONCENTRATION")
+    squares = sum(v * v for v in amounts.values())
+    require(cro["largest"] == leader and matches(cro["top_three"], sum(sorted(amounts.values())[-3:]) / total)
+            and matches(cro["hhi"], squares / (total * total))
+            and matches(cro["effective_count"], (total * total) / squares), "HOLDINGS_CONCENTRATION")
     return "REPRODUCED"
 
 
