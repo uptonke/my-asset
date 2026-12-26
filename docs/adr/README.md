@@ -60,3 +60,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0023 — Offline AOS task and review contract for HQ](0023-aos-hq-task-contract.md) (proposed)
 
 - [ADR 0024 — Manual Gemini Lite public planner](0024-aos-gemini-lite.md) (proposed)
+
+- [ADR 0025 — Local research team status for HQ](0025-aos-dept-status.md) (proposed)
