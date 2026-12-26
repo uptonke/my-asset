@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -72,9 +73,14 @@ LOCAL_MODEL_LIMITS: Dict[str, Dict[str, int]] = {
     "TabPFN-3.5-Fast": {"cpu_rows": 5000, "gpu_rows": 1000000, "features": 20000},
 }
 API_ONLY_MODELS = frozenset({"TabPFN-4", "TabPFN-4-Plus", "TabPFN-4-Thinking", "Thinking-TS"})
+ALLOWED_CHALLENGER_SOURCES = frozenset({"SYNTHETIC_MOCK_CHALLENGER", "OFFLINE_PRECOMPUTED_BASELINE"})
+SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
+WEIGHT_FILENAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.(safetensors|ckpt|pt)$")
+LICENSE_ID_RE = re.compile(r"^(TABPFN-(2|2\.5|2\.6|3|3\.5)-License-v[0-9.]+|Prior-Labs-License-v[0-9.]+)$")
 
 PROTOCOL_CORE: Dict[str, Any] = {
     "protocol_id": VERSION,
+    "revision": "2026-12-26-audit-hardening",
     "status": "DEFER_INSTALLATION_ADMISSION_GATE_ONLY",
     "audit_date_taipei": "2026-12-26",
     "auto_download_permitted": False,
@@ -83,6 +89,8 @@ PROTOCOL_CORE: Dict[str, Any] = {
     "dependency_added_to_root": False,
     "scaler_fit_scope": "TRAIN_WINDOW_ONLY",
     "real_data_authorized": False,
+    "enforces_feature_limit": True,
+    "binds_approval_to_version_and_sha": True,
 }
 PROTOCOL_HASH = sha256_hex(PROTOCOL_CORE)
 
@@ -112,6 +120,18 @@ def evaluate_tabpfn_admission(manifest: Dict[str, Any]) -> Dict[str, Any]:
     if manifest.get("hardware_verified") is not True:
         reasons.append("HARDWARE_NOT_VERIFIED")
 
+    pkg_ver = manifest.get("package_version")
+    if not isinstance(pkg_ver, str) or not SEMVER_RE.fullmatch(pkg_ver):
+        reasons.append("PACKAGE_VERSION_INVALID")
+
+    lic_id = manifest.get("license_id")
+    if not isinstance(lic_id, str) or not LICENSE_ID_RE.fullmatch(lic_id):
+        reasons.append("LICENSE_ID_UNVERIFIED")
+
+    weight_fn = manifest.get("weight_filename")
+    if not isinstance(weight_fn, str) or not WEIGHT_FILENAME_RE.fullmatch(weight_fn):
+        reasons.append("WEIGHT_FILENAME_INVALID")
+
     weight_sha = manifest.get("weight_sha256")
     if not isinstance(weight_sha, str) or not SHA256_RE.fullmatch(weight_sha):
         reasons.append("WEIGHT_SHA256_REQUIRED")
@@ -119,6 +139,12 @@ def evaluate_tabpfn_admission(manifest: Dict[str, Any]) -> Dict[str, Any]:
         reasons.append("WEIGHT_SOURCE_UNVERIFIED")
 
     model_ver = manifest.get("model_version")
+    if manifest.get("owner_explicit_approval") is True:
+        if manifest.get("approved_model_version") != model_ver:
+            reasons.append("APPROVAL_MODEL_MISMATCH")
+        if not isinstance(weight_sha, str) or manifest.get("approved_weight_sha256") != weight_sha:
+            reasons.append("APPROVAL_WEIGHT_SHA256_MISMATCH")
+
     if model_ver in API_ONLY_MODELS:
         reasons.append("MODEL_API_ONLY_NO_LOCAL_WEIGHTS")
     elif model_ver not in LOCAL_MODEL_LIMITS:
@@ -135,6 +161,12 @@ def evaluate_tabpfn_admission(manifest: Dict[str, Any]) -> Dict[str, Any]:
             reasons.append("GPU_SAMPLE_LIMIT_EXCEEDED")
         elif hw_mode not in ("CPU", "GPU"):
             reasons.append("HARDWARE_MODE_INVALID")
+
+        n_feats = manifest.get("sample_features")
+        if type(n_feats) is not int or n_feats < 1:
+            reasons.append("SAMPLE_FEATURES_INVALID")
+        elif n_feats > limits["features"]:
+            reasons.append("FEATURE_LIMIT_EXCEEDED")
 
     admitted = len(reasons) == 0
     return {
@@ -238,6 +270,8 @@ def compare_challenger_vs_simple_baselines(
     l2_lambda: float = 1.0,
 ) -> Dict[str, Any]:
     """Compare precomputed challenger predictions against simple baselines on identical windows."""
+    if challenger_source not in ALLOWED_CHALLENGER_SOURCES:
+        raise ValueError("CHALLENGER_SOURCE_INVALID")
     eval_dt, eval_iso = _parse_iso_utc(eval_cutoff, "eval_cutoff")
     as_of_dt, as_of_iso = _parse_iso_utc(as_of, "as_of")
     if baseline_p_fixed is not None:

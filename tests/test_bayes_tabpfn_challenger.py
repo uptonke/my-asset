@@ -44,7 +44,10 @@ def _approved_offline_manifest():
         "hardware_mode": "CPU",
         "hardware_verified": True,
         "sample_rows": 500,
+        "sample_features": 20,
         "owner_explicit_approval": True,
+        "approved_model_version": "TabPFN-3.5",
+        "approved_weight_sha256": "a" * 64,
     }
 
 
@@ -234,6 +237,47 @@ class TestBayesTabpfnChallenger(unittest.TestCase):
             payload = json.loads(out1.read_text(encoding="utf-8"))
             self.assertEqual(payload["admission"]["status"], "TABPFN_ADMISSION_BLOCKED")
             self.assertIs(payload["comparison"]["real_weights_executed"], False)
+
+    def test_by07_and_by11_feature_limit_approval_binding_and_challenger_source(self):
+        # Probe E1: feature ceiling enforced.
+        m_feat = _approved_offline_manifest()
+        m_feat["model_version"] = "TabPFNv2"
+        m_feat["approved_model_version"] = "TabPFNv2"
+        m_feat["license_id"] = "Prior-Labs-License-v1.0"
+        m_feat["sample_features"] = 999999
+        r_feat = self.mod.evaluate_tabpfn_admission(m_feat)
+        self.assertIs(r_feat["admitted"], False)
+        self.assertIn("FEATURE_LIMIT_EXCEEDED", r_feat["blocking_reasons"])
+
+        # Probe E4: unverified package_version, license_id, weight_filename, and approval binding mismatch.
+        m_bad = _approved_offline_manifest()
+        m_bad["package_version"] = "0.0.1-unverified"
+        m_bad["license_id"] = "COMMERCIAL_PROHIBITED"
+        m_bad["weight_filename"] = "evil.bin"
+        m_bad["approved_weight_sha256"] = "b" * 64
+        m_bad["approved_model_version"] = "TabPFN-3"
+        r_bad = self.mod.evaluate_tabpfn_admission(m_bad)
+        self.assertIs(r_bad["admitted"], False)
+        for reason in (
+            "PACKAGE_VERSION_INVALID",
+            "LICENSE_ID_UNVERIFIED",
+            "WEIGHT_FILENAME_INVALID",
+            "APPROVAL_WEIGHT_SHA256_MISMATCH",
+            "APPROVAL_MODEL_MISMATCH",
+        ):
+            self.assertIn(reason, r_bad["blocking_reasons"])
+
+        # Probe E3: BY-11 rejects unverified challenger_source string.
+        rows = _make_dataset()
+        with self.assertRaisesRegex(ValueError, "CHALLENGER_SOURCE_INVALID"):
+            self.mod.compare_challenger_vs_simple_baselines(
+                rows,
+                eval_cutoff="2026-12-08T00:00:00Z",
+                as_of="2026-12-20T00:00:00Z",
+                challenger_predictions={"E5": 0.5, "E6": 0.5},
+                challenger_source="REAL_TABPFN_WEIGHTS_VERIFIED",
+                baseline_p_fixed=0.5,
+            )
 
 
 if __name__ == "__main__":

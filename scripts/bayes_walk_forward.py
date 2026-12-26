@@ -168,6 +168,8 @@ def _compute_drift_diagnostics(
             "abs_mean_p_shift": None,
             "psi_basis": "PSI_SHARED_POSITIVE_SUPPORT",
             "psi_shared_support": None,
+            "shared_mass_fraction_dev": None,
+            "shared_mass_fraction_holdout": None,
             "support_mismatch": False,
             "zero_count_bins_excluded": 0,
         }
@@ -188,6 +190,8 @@ def _compute_drift_diagnostics(
 
     support_mismatch = False
     zero_excluded = 0
+    shared_dev = 0
+    shared_hold = 0
     psi_terms: List[float] = []
     for b in range(BIN_COUNT):
         cd = dev_counts[b]
@@ -199,6 +203,8 @@ def _compute_drift_diagnostics(
             support_mismatch = True
             zero_excluded += 1
             continue
+        shared_dev += cd
+        shared_hold += ch
         pd = cd / len(dev_rows)
         ph = ch / len(holdout_rows)
         psi_terms.append((ph - pd) * math.log(ph / pd))
@@ -225,6 +231,8 @@ def _compute_drift_diagnostics(
         "abs_mean_p_shift": abs_mp_shift,
         "psi_basis": "PSI_SHARED_POSITIVE_SUPPORT",
         "psi_shared_support": psi_val,
+        "shared_mass_fraction_dev": shared_dev / len(dev_rows),
+        "shared_mass_fraction_holdout": shared_hold / len(holdout_rows),
         "support_mismatch": support_mismatch,
         "zero_count_bins_excluded": zero_excluded,
     }
@@ -472,6 +480,7 @@ def evaluate_walk_forward_robustness(
             # 1. Prior sensitivity across sensitivity_kappas (never tunes on holdout).
             sens_rows: List[Dict[str, Any]] = []
             holdout_deltas: List[float] = []
+            dev_deltas: List[float] = []
             for sk in spec["sensitivity_kappas"]:
                 sr = _run_model_walk_forward(
                     group_events=group_events,
@@ -487,30 +496,33 @@ def evaluate_walk_forward_robustness(
                     baseline_p_fixed=baseline_p_fixed,
                     include_details=False,
                 )
+                dd = sr["dev_segment"]["delta_brier_vs_raw"]
                 hd = sr["outer_holdout"]["delta_brier_vs_raw"]
+                if dd is not None:
+                    dev_deltas.append(dd)
                 if hd is not None:
                     holdout_deltas.append(hd)
                 sens_rows.append({
                     "kappa": sk,
-                    "dev_delta_brier": sr["dev_segment"]["delta_brier_vs_raw"],
+                    "dev_delta_brier": dd,
                     "holdout_delta_brier": hd,
                 })
 
-            if len(holdout_deltas) >= 2:
-                d_range = max(holdout_deltas) - min(holdout_deltas)
-                all_neg = all(d < 0.0 for d in holdout_deltas)
-                all_pos = all(d > 0.0 for d in holdout_deltas)
-                all_zero = all(d == 0.0 for d in holdout_deltas)
-                sign_consistent = all_neg or all_pos or all_zero
-            else:
-                d_range = None
-                sign_consistent = None
+            def _sign_consistent(vals: List[float]) -> Optional[bool]:
+                if len(vals) < 2:
+                    return None
+                return all(d < 0.0 for d in vals) or all(d > 0.0 for d in vals) or all(d == 0.0 for d in vals)
+
+            d_range = (max(holdout_deltas) - min(holdout_deltas)) if len(holdout_deltas) >= 2 else None
+            sign_consistent = _sign_consistent(holdout_deltas)
+            dev_sign_consistent = _sign_consistent(dev_deltas)
 
             primary["prior_sensitivity"] = {
                 "primary_kappa": spec["primary_kappa"],
                 "rows": sens_rows,
                 "delta_brier_range": d_range,
                 "sign_consistent": sign_consistent,
+                "dev_sign_consistent": dev_sign_consistent,
                 "status": (
                     "PRIOR_SENSITIVE"
                     if sign_consistent is False
@@ -518,18 +530,17 @@ def evaluate_walk_forward_robustness(
                 ),
             }
 
-            # 2. Automatic future perturbation check: flip latest resolved event's outcome.
-            resolved_preds = primary["predictions"]
-            if len(resolved_preds) >= 2:
-                last_eid = resolved_preds[-1]["event_id"]
+            # 2. Automatic future perturbation checks: flip latest AND midpoint resolved event outcomes.
+            def _run_perturbation(target_idx: int) -> Dict[str, Any]:
+                target_eid = resolved_preds[target_idx]["event_id"]
                 pert_vers = copy.deepcopy(outcome_versions)
                 pert_eff = copy.deepcopy(effective_outcomes)
-                if last_eid in pert_vers and pert_vers[last_eid]:
-                    for v in pert_vers[last_eid]:
+                if target_eid in pert_vers and pert_vers[target_eid]:
+                    for v in pert_vers[target_eid]:
                         if v["resolution"] == "RESOLVED" and v["y"] in (0, 1):
                             v["y"] = 1 - v["y"]
-                if pert_eff[last_eid]["resolution"] == "RESOLVED" and pert_eff[last_eid]["y"] in (0, 1):
-                    pert_eff[last_eid]["y"] = 1 - pert_eff[last_eid]["y"]
+                if pert_eff[target_eid]["resolution"] == "RESOLVED" and pert_eff[target_eid]["y"] in (0, 1):
+                    pert_eff[target_eid]["y"] = 1 - pert_eff[target_eid]["y"]
                 pert_run = _run_model_walk_forward(
                     group_events=group_events,
                     event_times=event_times,
@@ -546,19 +557,35 @@ def evaluate_walk_forward_robustness(
                 )
                 diffs = [
                     abs(a["calibrated_p"] - b["calibrated_p"])
-                    for a, b in zip(resolved_preds[:-1], pert_run["predictions"][:-1])
+                    for a, b in zip(resolved_preds[:target_idx], pert_run["predictions"][:target_idx])
                 ]
                 max_diff = max(diffs) if diffs else 0.0
-                primary["future_perturbation_check"] = {
-                    "perturbed_event_id": last_eid,
+                return {
+                    "perturbed_event_id": target_eid,
                     "checked_prior_events": len(diffs),
                     "max_abs_diff": max_diff,
                     "status": "PASS_INVARIANT" if max_diff == 0.0 else "FAIL_LEAKAGE_DETECTED",
+                }
+
+            resolved_preds = primary["predictions"]
+            if len(resolved_preds) >= 2:
+                last_chk = _run_perturbation(len(resolved_preds) - 1)
+                mid_chk: Optional[Dict[str, Any]] = None
+                overall_status = last_chk["status"]
+                if len(resolved_preds) >= 3:
+                    mid_chk = _run_perturbation(len(resolved_preds) // 2)
+                    if mid_chk["status"] != "PASS_INVARIANT":
+                        overall_status = "FAIL_LEAKAGE_DETECTED"
+                primary["future_perturbation_check"] = {
+                    **last_chk,
+                    "status": overall_status,
+                    "midpoint_check": mid_chk,
                 }
             else:
                 primary["future_perturbation_check"] = {
                     "status": "SKIPPED_NO_FUTURE_LABEL",
                     "max_abs_diff": None,
+                    "midpoint_check": None,
                 }
 
             models_out[model] = primary

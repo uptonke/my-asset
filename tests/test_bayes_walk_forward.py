@@ -298,6 +298,26 @@ class TestBayesWalkForward(unittest.TestCase):
             self.assertEqual(payload["protocol_hash"], self.mod.PROTOCOL_HASH)
             self.assertIs(payload["random_split_used"], False)
 
+    def test_by09_shared_mass_fraction_dev_sensitivity_and_midpoint_perturbation(self):
+        recs, proto, holdout_start, as_of = _build_wf_stream(n_dev=6, n_holdout=4, shift_holdout_y=True)
+        rep = self.mod.evaluate_walk_forward_robustness(
+            recs, wf_spec=_wf_spec(holdout_start), as_of=as_of, expected_contract_hash=proto, baseline_p_fixed=0.5
+        )
+        m1 = rep["cohorts"][0]["models"]["MODEL_A"]
+        drift = m1["distribution_drift"]
+        self.assertIn("shared_mass_fraction_dev", drift)
+        self.assertIn("shared_mass_fraction_holdout", drift)
+        self.assertAlmostEqual(drift["shared_mass_fraction_dev"], 1.0, delta=1e-12)
+        self.assertAlmostEqual(drift["shared_mass_fraction_holdout"], 1.0, delta=1e-12)
+
+        sens = m1["prior_sensitivity"]
+        self.assertIn("dev_sign_consistent", sens)
+
+        pert = m1["future_perturbation_check"]
+        self.assertIn("midpoint_check", pert)
+        self.assertEqual(pert["midpoint_check"]["status"], "PASS_INVARIANT")
+        self.assertEqual(pert["midpoint_check"]["max_abs_diff"], 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()
