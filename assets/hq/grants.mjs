@@ -17,6 +17,11 @@ async function read(directory, name) {
   return JSON.parse(await file.text());
 }
 
+function researchTeam(grants) {
+  return Object.fromEntries(grants.filter(g => g.status === 'active' && g.field === 'positions' &&
+    g.purpose === 'research').map(g => [g.agent, g.id]));
+}
+
 async function request(directory, portfolio, action, args) {
   const id = crypto.randomUUID();
   const { nonce } = await read(directory, 'reply.json');
@@ -30,6 +35,8 @@ async function request(directory, portfolio, action, args) {
     await new Promise(resolve => setTimeout(resolve, 250));
     const result = await read(directory, 'reply.json');
     if (result.id !== id) continue;
+    if (result.ok === false && action === 'analyze')
+      throw new Error('分析未完成，請核對三位成員的授權、登入、估值及本機終端機。');
     if (result.ok === false && action === 'verify') throw new Error('讀取未通過，請核對登入、授權與最新自動估值。');
     if (result.ok === false) throw new Error('服務拒絕操作，請確認持有人工作階段');
     check(result.ok === true && result.nonce !== nonce && Number.isSafeInteger(result.checked) &&
@@ -46,6 +53,11 @@ async function request(directory, portfolio, action, args) {
     }
     if (result.terminal !== undefined)
       check(Array.isArray(result.terminal) && result.terminal.every(f => ['positions', 'cash', 'nav', 'transactions'].includes(f)));
+    if (action === 'analyze') {
+      const current = researchTeam(result.grants);
+      check(result.terminal?.includes('positions') && Object.keys(agents).every(role =>
+        current[role] && current[role] === args.targets[role] && result.analyzed?.[role] === current[role]));
+    } else check(result.analyzed === undefined);
     if (action === 'verify') {
       check(result.verified === args.target && result.terminal?.includes(args.field) &&
         result.grants.some(g => g.id === args.target && g.status === 'active' &&
@@ -102,6 +114,7 @@ export function grantPanel(node) {
     clearTimeout(expiry);
     connect.disabled = true;
     status.textContent = action.startsWith('revoke') ? '撤銷中・等待服務確認' : '正在核對授權';
+    if (action === 'analyze') status.textContent = '正在核對三份授權、分析持倉與重算結果';
     if (action === 'verify') status.textContent = '正在核對持有人與估值資料';
     content.replaceChildren();
     try {
@@ -125,7 +138,7 @@ export function grantPanel(node) {
     return input;
   }
 
-  function display({ checked, grants, terminal, verified }) {
+  function display({ checked, grants, terminal, verified, analyzed }) {
     const active = grants.filter(g => g.status === 'active');
     const pending = grants.filter(g => g.status === 'revoking');
     status.textContent = portfolio + ' · ' + active.length + ' 項有效授權';
@@ -137,6 +150,22 @@ export function grantPanel(node) {
       content.append(button('全部撤銷', () => {
         if (confirm('撤銷 ' + portfolio + ' 所有 Agent 的唯讀授權？')) refresh('revoke_all');
       }, 'grant-danger'));
+    }
+    if (terminal?.includes('positions')) {
+      const targets = researchTeam(grants);
+      const missing = Object.keys(agents).filter(key => !targets[key]).map(key => agents[key]);
+      const run = button('三位 Agent 分析持倉', () => {
+        if (confirm('以三位成員的個人研究授權讀取持倉？明細將顯示在本機終端機，請確認螢幕隱私。'))
+          refresh('analyze', { targets });
+      }, 'grant-connect grant-analyze');
+      run.disabled = missing.length > 0;
+      const note = missing.length ? '尚需授權「持倉 · 個人研究」給 ' + missing.join('、') :
+        'CIO 分析權重，CRO 檢視集中度，研究稽核逐項重算。結果只顯示在本機終端機。';
+      content.append(node('p', 'grant-time', note), run);
+      if (analyzed) {
+        status.textContent = '持倉分析與重算完成，請查看本機終端機。';
+        status.scrollIntoView({ block: 'nearest' });
+      }
     }
     for (const [key, title] of Object.entries(agents)) {
       const group = node('section', 'grant-group');

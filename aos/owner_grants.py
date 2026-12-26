@@ -68,16 +68,22 @@ class OwnerSession:
             db.close()
 
     def authorized(self, grant_id, scope, phase, execute):
+        return self.authorized_group([(grant_id, scope)], phase, execute)
+
+    def authorized_group(self, requests, phase, execute):
+        if type(requests) is not list or not requests:
+            raise PermissionError("READ_DENIED")
         with self.transaction() as db:
             self.owner(db)
-            row = db.execute("SELECT * FROM grants WHERE id=? AND portfolio=? AND status='active'",
-                             (grant_id, self.portfolio)).fetchone()
-            if not row or phase not in ("read", "schedule") or (phase == "schedule" and row["purpose"] != "monitor"):
-                raise PermissionError("READ_DENIED")
-            if scope != {
-                key: row[key] for key in ("portfolio", "agent", "field", "purpose")
-            }:
-                raise PermissionError("READ_DENIED")
+            for grant_id, scope in requests:
+                row = db.execute("SELECT * FROM grants WHERE id=? AND portfolio=? AND status='active'",
+                                 (grant_id, self.portfolio)).fetchone()
+                if not row or phase not in ("read", "schedule") or (phase == "schedule" and row["purpose"] != "monitor"):
+                    raise PermissionError("READ_DENIED")
+                if scope != {
+                    key: row[key] for key in ("portfolio", "agent", "field", "purpose")
+                }:
+                    raise PermissionError("READ_DENIED")
             return execute()
 
     def owner(self, db):

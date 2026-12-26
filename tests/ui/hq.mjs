@@ -741,10 +741,21 @@ async function grantProjection(page, mobile) {
       await page.getByText(/讀取未通過/).waitFor();
       assert.equal(await page.getByText('本次唯讀驗證通過').count(), 0);
       await page.getByText('重試查詢', { exact: true }).click();
-      await active.locator('.grant-danger').click();
+      await active.waitFor();
+      assert.ok(await page.isDisabled('.grant-analyze'));
+      for (const role of ['CRO', 'AUDITOR']) {
+        await page.locator('.grants select').first().selectOption(role);
+        await page.getByText('確認授權範圍', { exact: true }).click();
+        await page.locator('.grant-analyze').waitFor();
+      }
+      await page.click('.grant-analyze');
+      await page.getByText(/分析未完成/).waitFor();
+      await page.getByText('重試查詢', { exact: true }).click();
+      await active.first().locator('.grant-danger').click();
     }
     await page.locator('.grant-item[data-status="revoked"]').waitFor();
-    assert.equal(await active.count(), 0);
+    assert.equal(await active.count(), mobile ? 0 : 2);
+    if (!mobile) assert.ok(await page.isDisabled('.grant-analyze'));
     await page.click('#close');
   } finally {
     page.off('dialog', accept);

@@ -54,3 +54,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0020 — Local owner grants for HQ](0020-hq-local-owner-grants.md) (proposed)
 
 - [ADR 0021 — Owner-scoped Portfolio Terminal reads](0021-aos-terminal-read.md) (proposed)
+
+- [ADR 0022 — Three-role local holdings analysis](0022-aos-holdings-analysis.md) (proposed)

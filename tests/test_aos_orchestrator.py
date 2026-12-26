@@ -94,3 +94,43 @@ class OrchestratorTests(unittest.TestCase):
             result = coordinate("joint", context=self.context, budget=self.budget)
         self.assertEqual(result["reason"], "AUDIT_INCOMPLETE")
         self.assertEqual(result["findings"], {})
+
+
+class HoldingsTests(unittest.TestCase):
+    def setUp(self):
+        self.rows = [dict(ticker=t, currency=c, shares=1, market_value_twd=v)
+                     for t, c, v in (("B", "USD", 30), ("A", "TWD", 50), ("C", "TWD", 15), ("D", "USD", 5))]
+
+    def test_complete_portfolio_and_independent_recalculation(self):
+        from aos.orchestrator import coordinate_holdings
+        from aos.research_auditor import audit_holdings
+
+        report = coordinate_holdings(self.rows)
+        cio, cro = report["CIO"], report["CRO"]
+        self.assertEqual(cio["total_twd"], 100)
+        self.assertEqual(cio["weights"], {"A": .5, "B": .3, "C": .15, "D": .05})
+        self.assertEqual(cio["currency_weights"], {"TWD": .65, "USD": .35})
+        self.assertEqual(cro["largest"], "A")
+        self.assertAlmostEqual(cro["top_three"], .95)
+        self.assertAlmostEqual(cro["hhi"], .365)
+        self.assertEqual(report["AUDITOR"], "REPRODUCED")
+        for bad in (dict(total_twd=99), dict(weights={"A": .5}), dict(currency_weights={"USD": 1})):
+            with self.assertRaises(ContractError):
+                audit_holdings(self.rows, {**cio, **bad}, cro)
+        for bad in (dict(largest="B"), dict(top_three=.94), dict(hhi=.366)):
+            with self.assertRaises(ContractError):
+                audit_holdings(self.rows, cio, {**cro, **bad})
+
+    def test_unusable_positions_and_stable_tie(self):
+        from aos.orchestrator import coordinate_holdings
+
+        first = self.rows[0]
+        for rows in ([], [first, first], [{**first, "currency": "EUR"}], [{**first, "ticker": "X\nY"}],
+                     *[[{**first, "market_value_twd": v}] for v in (None, True, 0, -1, float("nan"), float("inf"))]):
+            with self.assertRaises(ContractError):
+                coordinate_holdings(rows)
+        tied = coordinate_holdings([first, {**first, "ticker": "A"}])
+        self.assertEqual(tied["CRO"]["largest"], "A")
+        self.assertEqual(tied["CRO"]["hhi"], .5)
+        single = coordinate_holdings([first])
+        self.assertEqual(single["CRO"], dict(largest="B", top_three=1, hhi=1))
