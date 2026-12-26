@@ -30,7 +30,7 @@ async function open(viewport = desktop, config = {}) {
     if (
       uri.origin !== origin ||
       request.method() !== 'GET' ||
-      !(name === '/hq.html' || /^\/assets\/hq\/(vendor\/)?[\w.-]+\.(js|mjs|css|woff2)$/.test(name))
+      !(name === '/hq.html' || /^\/assets\/hq\/(vendor\/)?[\w.-]+\.(js|mjs|css|woff2|jpg)$/.test(name))
     ) {
       failures.push('Unexpected ' + request.resourceType() + ' request');
       return route.abort();
@@ -150,6 +150,19 @@ async function walkThrough() {
   await page.click('#pause');
   await stable(page);
   console.log('Running scene, animation and render-on-demand pause passed');
+  assert.equal(await page.locator('#stage.has-city').count(), 1, 'city skyline backdrop should be enabled by default');
+  assert(files.includes('/assets/hq/taipei-cbd-bg.jpg'), 'local Taipei skyline photo should load under allowlist');
+  assert.equal(await page.innerText('#zoom'), '100%');
+  assert.equal(await page.locator('#left').isDisabled(), true, 'rotation stays locked to skyline perspective');
+  await page.click('#settings');
+  const beforeCityToggle = await count(page);
+  await page.uncheck('#showCity');
+  await page.click('#close');
+  await page.waitForSelector('#stage:not(.has-city)');
+  await rendered(page, beforeCityToggle);
+  assert.equal(await page.innerText('#zoom'), '100%');
+  assert.equal(await page.locator('#left').isDisabled(), false, 'rotation unlocks when skyline is disabled');
+  console.log('City skyline backdrop default and toggle off passed');
   await page.click('#plus');
   assert.equal(await page.innerText('#zoom'), '120%');
   assert.equal(await page.isVisible('#tips'), false);

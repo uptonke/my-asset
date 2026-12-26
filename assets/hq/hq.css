@@ -268,6 +268,71 @@ main:before {
   background-size: 122px 62px;
   background-position: center;
 }
+#cityBg {
+  display: none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: #87b8d8 url('./taipei-cbd-bg.jpg') center center / cover no-repeat;
+  will-change: transform;
+}
+#cityBg:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(10, 20, 44, 0.72) 0%, rgba(18, 34, 66, 0.50) 52%, rgba(8, 16, 36, 0.74) 100%);
+  transition: opacity 0.45s ease;
+}
+#stage.has-city {
+  background: #6ea2c4;
+}
+#stage.has-city #cityBg {
+  display: block;
+}
+#stage.has-city:before {
+  opacity: 0;
+}
+#stage.has-city.night {
+  background: #101e36;
+}
+#stage.has-city.night #cityBg:after {
+  opacity: 1;
+}
+@media (max-aspect-ratio: 84/100) {
+  #stage.has-city {
+    background: linear-gradient(180deg, #a7cde4 0%, #6d8c98 30%, #445b68 58%, #2b3d48 100%);
+  }
+  #stage.has-city #cityBg {
+    top: 0;
+    bottom: auto;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    background-size: 100% 100%;
+    background-position: center top;
+    background-color: transparent;
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 100%);
+  }
+  #stage.has-city.night {
+    background: linear-gradient(180deg, #101f3a 0%, #1d3254 48%, #0e192c 100%);
+  }
+}
+#stage.has-city #tips {
+  background: #ffffffe8;
+  box-shadow: var(--shadow);
+  border: 1px solid #bbcce270;
+  border-radius: 999px;
+  padding: 6px 14px;
+  bottom: calc(var(--pad) + 12px);
+}
+#stage.has-city.night #tips {
+  background: #172744e0;
+  border-color: #7ea3db55;
+  color: #e3edff;
+}
 #office3d,
 #labels {
   position: absolute;

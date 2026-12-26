@@ -5,6 +5,7 @@ const allowed = {
   resolution: ['1', '.85', '.7', '.5'],
   speed: [1, 2, 4],
   labels: [true, false],
+  city: [true, false],
   reduced: [true, false],
 };
 export function preferences(data) {
