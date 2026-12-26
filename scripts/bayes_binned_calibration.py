@@ -68,9 +68,11 @@ except ImportError:
         sha256_hex,
     )
 
-VERSION = "BAYES_V020_BINNED_CALIBRATION"
+VERSION = "BAYES_V021_BINNED_CALIBRATION"
 PROTOCOL_CORE: Dict[str, Any] = {
     "protocol_id": VERSION,
+    "supersedes": "BAYES_V020_BINNED_CALIBRATION",
+    "supersedes_hash": "92877a28534904576fd1e6e0401404090f0b9968423a4f91c63c4b70311d5e95",
     "status": "FROZEN_OFFLINE_SYNTHETIC",
     "frozen_date_taipei": "2026-12-26",
     "scope": "OFFLINE_SYNTHETIC_ONLY",
@@ -87,8 +89,11 @@ PROTOCOL_CORE: Dict[str, Any] = {
     "empty_bin_fallback": "FALLBACK_RAW_P_EMPTY_BIN",
     "min_improvement_delta_brier": -0.005,
     "min_effective_sample": 200,
+    "stop_checks_sensitivity_sign": True,
     "block_bootstrap": {
         "block_length_days": 5,
+        "block_basis": "OBSERVED_CUTOFF_DATE_INDEX",
+        "p_value_basis": "UNCENTERED_SIGN_TAIL_DESCRIPTIVE",
         "n_resamples": 2000,
         "seed": 20261226,
         "confidence_level": 0.95,
@@ -279,7 +284,8 @@ def _time_block_bootstrap(
     lo_idx = max(0, min(n_resamples - 1, int(math.floor((alpha / 2.0) * (n_resamples - 1)))))
     hi_idx = max(0, min(n_resamples - 1, int(math.ceil((1.0 - alpha / 2.0) * (n_resamples - 1)))))
 
-    # Centered bootstrap null diagnostic (descriptive only; statistical_inference=False)
+    # Uncentered percentile sign-tail diagnostic (descriptive only; statistical_inference=False).
+    # Blocks slice sorted unique observed cutoff dates by index, not calendar-day gaps.
     p_ge = sum(1 for v in draws if v >= 0.0) / n_resamples
     p_le = sum(1 for v in draws if v <= 0.0) / n_resamples
     p_two = min(1.0, 2.0 * min(p_ge, p_le))
@@ -288,6 +294,8 @@ def _time_block_bootstrap(
         "status": "DESCRIPTIVE_BOOTSTRAP_COMPLETE",
         "n_date_blocks": n_blocks,
         "block_length_days": block_length_days,
+        "block_basis": "OBSERVED_CUTOFF_DATE_INDEX",
+        "p_value_basis": "UNCENTERED_SIGN_TAIL_DESCRIPTIVE",
         "effective_block_length_days": eff_len,
         "n_resamples": n_resamples,
         "seed": seed,
@@ -630,6 +638,8 @@ def evaluate_binned_calibration(
         sens_list = [float(x) for x in PROTOCOL_CORE["sensitivity_kappas"]]
     else:
         sens_list = [_require_positive_finite_float(x, "sensitivity_kappa") for x in sensitivity_kappas]
+        if not sens_list:
+            raise ValueError("SENSITIVITY_KAPPAS_EMPTY")
     if baseline_p_fixed is not None:
         baseline_p_fixed = _require_prob(baseline_p_fixed, "baseline_p_fixed")
     if expected_contract_hash is not None:
@@ -741,6 +751,14 @@ def evaluate_binned_calibration(
             for row, adj in zip(sens_rows, adj_ps):
                 row["holm_bonferroni_p"] = adj
             primary_res["sensitivity"] = sens_rows
+            if any(
+                row["delta_brier_vs_raw"] is None or row["delta_brier_vs_raw"] >= 0.0
+                for row in sens_rows
+            ):
+                stop = primary_res["stop_evaluation"]
+                if "SENSITIVITY_SIGN_INCONSISTENT" not in stop["reasons"]:
+                    stop["reasons"].append("SENSITIVITY_SIGN_INCONSISTENT")
+                stop["decision"] = "RETAIN_RAW_P"
             models_out[model] = primary_res
 
         cohorts_out.append({

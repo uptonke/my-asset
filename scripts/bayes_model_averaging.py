@@ -491,11 +491,25 @@ def evaluate_bma_replay(
             })
 
         matched_ys = [row["y"] for row in predictions]
+        def_rows = [row for row in predictions if row["bma_p"] is not None]
+        def_ids = [row["event_id"] for row in def_rows]
+        def_ys = [row["y"] for row in def_rows]
+        common_defined_cmp = {
+            "bma": _score([row["bma_p"] for row in def_rows], def_ys),
+            "equal_weight": _score([row["equal_weight_p"] for row in def_rows], def_ys),
+            "score_combination": _score([row["score_combination_p"] for row in def_rows], def_ys),
+            "individual_models": {
+                m: _score([row["model_forecasts"][m] for row in def_rows], def_ys)
+                for m in models
+            },
+        }
         methods_out: Dict[str, Any] = {
             "bma": {
                 "weighting_semantics": "POSTERIOR_MODEL_PROBABILITY",
                 "is_posterior_model_probability": True,
                 "undefined_event_count": undefined_bma_count,
+                "matched_defined_event_count": len(def_rows),
+                "sample_mismatch_with_comparators": undefined_bma_count > 0,
                 "metrics": _score(bma_ps, bma_ys),
             },
             "equal_weight": {
@@ -528,6 +542,10 @@ def evaluate_bma_replay(
             },
             "matched_event_ids": matched_ids,
             "matched_event_count": len(matched_ids),
+            "matched_defined_bma_event_ids": def_ids,
+            "matched_defined_bma_event_count": len(def_ids),
+            "n_excluded_all_zero_likelihood": undefined_bma_count,
+            "common_defined_bma_comparison": common_defined_cmp,
             "excluded_events": excluded_events,
             "training_exclusions": dict(sorted(training_exclusions.items())),
             "methods": methods_out,

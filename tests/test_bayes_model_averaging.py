@@ -417,6 +417,55 @@ class TestBayesModelAveraging(unittest.TestCase):
             self.assertEqual(payload["protocol_hash"], self.mod.PROTOCOL_HASH)
             self.assertIs(payload["research_only"], True)
 
+    def test_by03_all_zero_likelihood_reports_matched_defined_subset(self):
+        # Probe C1: E1 (M1=0.0, y=1) kills M1; E2 (M2=1.0, y=0) kills M2; E3 has UNDEFINED_ALL_ZERO_LIKELIHOOD.
+        specs = [
+            {
+                "event_id": "E1",
+                "cutoff": "2026-12-01T06:00:00Z",
+                "target_at": "2026-12-08T06:00:00Z",
+                "observed_at": "2026-12-08T07:00:00Z",
+                "y": 1,
+                "forecasts": {"M1": ("FORECAST", 0.0), "M2": ("FORECAST", 0.5)},
+            },
+            {
+                "event_id": "E2",
+                "cutoff": "2026-12-10T06:00:00Z",
+                "target_at": "2026-12-17T06:00:00Z",
+                "observed_at": "2026-12-17T07:00:00Z",
+                "y": 0,
+                "forecasts": {"M1": ("FORECAST", 0.6), "M2": ("FORECAST", 1.0)},
+            },
+            {
+                "event_id": "E3",
+                "cutoff": "2026-12-20T06:00:00Z",
+                "target_at": "2026-12-27T06:00:00Z",
+                "observed_at": "2026-12-27T07:00:00Z",
+                "y": 1,
+                "forecasts": {"M1": ("FORECAST", 0.6), "M2": ("FORECAST", 0.7)},
+            },
+        ]
+        recs, proto = _make_bma_stream(specs)
+        rep = self.mod.evaluate_bma_replay(
+            recs,
+            as_of="2026-12-30T00:00:00Z",
+            model_priors={"M1": 0.5, "M2": 0.5},
+            expected_contract_hash=proto,
+            baseline_p_fixed=0.5,
+        )
+        c0 = rep["cohorts"][0]
+        self.assertEqual(c0["matched_event_count"], 3)
+        self.assertEqual(c0["n_excluded_all_zero_likelihood"], 1)
+        self.assertEqual(c0["matched_defined_bma_event_count"], 2)
+        self.assertIs(c0["methods"]["bma"]["sample_mismatch_with_comparators"], True)
+        self.assertEqual(c0["methods"]["bma"]["matched_defined_event_count"], 2)
+        cmp_def = c0["common_defined_bma_comparison"]
+        self.assertEqual(cmp_def["bma"]["n"], 2)
+        self.assertEqual(cmp_def["equal_weight"]["n"], 2)
+        self.assertEqual(cmp_def["score_combination"]["n"], 2)
+        self.assertEqual(cmp_def["individual_models"]["M1"]["n"], 2)
+        self.assertEqual(cmp_def["individual_models"]["M2"]["n"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

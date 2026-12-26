@@ -514,6 +514,56 @@ class TestBayesBinnedCalibration(unittest.TestCase):
             self.assertEqual(payload["protocol_hash"], self.mod.PROTOCOL_HASH)
             self.assertIs(payload["research_only"], True)
 
+    def test_by02_and_by08_sensitivity_sign_flip_stop_and_empty_kappas_rejected(self):
+        from datetime import datetime, timedelta, timezone
+
+        # BY-08: empty sensitivity_kappas rejected fail-closed.
+        recs, proto = _make_stream(specs=_three_sequential_events())
+        with self.assertRaisesRegex(ValueError, "SENSITIVITY_KAPPAS_EMPTY"):
+            self.mod.evaluate_binned_calibration(
+                recs,
+                as_of="2026-12-30T00:00:00Z",
+                kappa=2.0,
+                sensitivity_kappas=[],
+                expected_contract_hash=proto,
+                baseline_p_fixed=0.5,
+                bootstrap_resamples=50,
+            )
+
+        # BY-02: 205 non-overlapping events where kappa=2.0 beats raw_p but kappa=5000.0 flips sign.
+        start = datetime(2020, 1, 6, 6, 0, tzinfo=timezone.utc)
+        specs = []
+        for i in range(205):
+            c_dt = start + timedelta(days=7 * i)
+            t_dt = c_dt + timedelta(days=5)
+            o_dt = t_dt + timedelta(hours=1)
+            specs.append({
+                "event_id": f"E{i+1:03d}",
+                "cutoff": c_dt.isoformat().replace("+00:00", "Z"),
+                "target_at": t_dt.isoformat().replace("+00:00", "Z"),
+                "observed_at": o_dt.isoformat().replace("+00:00", "Z"),
+                "resolution": "RESOLVED",
+                "y": 1 if i % 4 == 0 else 0,
+                "forecasts": {"MODEL_A": ("FORECAST", 0.72)},
+            })
+        as_of205 = (start + timedelta(days=7 * 206)).isoformat().replace("+00:00", "Z")
+        recs205, proto205 = _make_stream(specs=specs, frozen_at="2019-12-01T00:00:00Z")
+        rep = self.mod.evaluate_binned_calibration(
+            recs205,
+            as_of=as_of205,
+            kappa=2.0,
+            sensitivity_kappas=[2.0, 50.0, 5000.0],
+            expected_contract_hash=proto205,
+            baseline_p_fixed=0.5,
+            bootstrap_resamples=200,
+        )
+        m1 = rep["cohorts"][0]["models"]["MODEL_A"]
+        self.assertEqual(m1["sample_regime"], "MEETS_MIN_BLOCKS")
+        self.assertEqual(m1["stop_evaluation"]["decision"], "RETAIN_RAW_P")
+        self.assertIn("SENSITIVITY_SIGN_INCONSISTENT", m1["stop_evaluation"]["reasons"])
+        self.assertEqual(m1["bootstrap"]["block_basis"], "OBSERVED_CUTOFF_DATE_INDEX")
+        self.assertEqual(m1["bootstrap"]["p_value_basis"], "UNCENTERED_SIGN_TAIL_DESCRIPTIVE")
+
 
 if __name__ == "__main__":
     unittest.main()
