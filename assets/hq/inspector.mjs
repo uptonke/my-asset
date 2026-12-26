@@ -1,3 +1,4 @@
+import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
 import { activity, speaker } from './activity.mjs';
 import { icon } from './icons.mjs';
@@ -120,10 +121,14 @@ function state(a) {
   label.dataset.person = a.id;
   return label;
 }
+function roleText(a) {
+  const source = a.department ? '私人研究' : a.monitor ? '公開監控' : '模擬活動';
+  return source + ' · ' + a.role + ' · ' + floorOf(a.room).id + 'F';
+}
 function roster(agents) {
   const list = node('div', 'list');
   for (const a of agents) {
-    const role = (a.monitor ? '公開監控' : '模擬活動') + ' · ' + a.role + ' · ' + floorOf(a.room).id + 'F';
+    const role = roleText(a);
     list.append(action('row', 'agent', a.id, avatar(a), info(a.name, role), state(a)));
   }
   return list;
@@ -204,7 +209,7 @@ function choose(a, kind) {
   return editor;
 }
 
-export function inspector(invalidate, read, decide, connection) {
+export function inspector(invalidate, read, decide, connection, deptConnection) {
   let selected = null,
     prior = null,
     restore = null,
@@ -394,7 +399,7 @@ export function inspector(invalidate, read, decide, connection) {
     if (!selected.query) return true;
     const a = staff[entry.id];
     const role = team.find(r => r.member.id === a.id);
-    return [a.name, a.role, role?.label, floorOf(a.room).name, entry.task, entry.monitor?.label ?? stateName[entry.state], entry.monitor ? '公開監控' : eventTitle(entry)]
+    return [a.name, a.role, role?.label, floorOf(a.room).name, entry.task, entry.monitor?.label ?? stateName[entry.state], entry.department ? '私人研究' : entry.monitor ? '公開監控' : eventTitle(entry)]
       .join(' ')
       .toLowerCase()
       .includes(selected.query.trim().toLowerCase());
@@ -548,7 +553,9 @@ export function inspector(invalidate, read, decide, connection) {
     if (kind === 'grants') {
       if (next.role) detail.append(node('p', 'guide grant-context', next.role.member.name + ' · ' + next.role.label +
         '。請在共用授權面板核對成員、持倉與個人研究用途。開啟此頁不會授權或執行分析。'));
-      detail.append(grantPanel(node));
+      const disconnect = node('button', 'link dept-disconnect', '中斷團隊狀態連線');
+      disconnect.onclick = deptConnection.stop;
+      detail.append(node('p', 'dept-status'), disconnect, grantPanel(node, deptConnection));
     }
     if (kind === 'agents' || kind === 'activity')
       detail.append(filters(next), node('h3', 'summary'), node('div', kind === 'agents' ? 'members' : 'timeline'));
@@ -566,6 +573,13 @@ export function inspector(invalidate, read, decide, connection) {
       progress.max = 100;
       progress.setAttribute('aria-label', '模擬任務進度');
       identity.append(avatar(a), info(a.name, a.role + ' · ' + home.name + ' · ' + floorOf(a.room).name));
+      if (a.department) {
+        detail.append(identity, state(a), memberResearch(node, team.find(r => r.member.id === a.id), session, show, true),
+          roomButton(home, 'link', '查看部門'));
+        refresh(frame);
+        el('heading').focus({ preventScroll: true });
+        return;
+      }
       if (a.monitor) {
         detail.append(identity, monitorPanel(connection), roomButton(home, 'link', '查看部門'));
         refresh(frame);
@@ -617,18 +631,36 @@ export function inspector(invalidate, read, decide, connection) {
     }
     for (const label of stage.querySelectorAll('[data-person]')) {
       const a = frame.agents[label.dataset.person];
+      if (a.department && !label.dataset.live) {
+        const role = label.closest('.row')?.querySelector('small');
+        if (role) role.textContent = roleText(a);
+      }
       if (label.dataset.state !== a.state || (a.monitor && label.textContent !== stateText(a))) {
         label.dataset.state = a.state;
         label.textContent = stateText(a);
         if (a.monitor) label.dataset.live = String(a.monitor.live);
       }
     }
+    for (const line of detail.querySelectorAll('.dept-status')) {
+      const message = departmentText(frame.department);
+      if (line.textContent !== message) line.textContent = message;
+      const live = String(!!frame.department && frame.department.state !== 'UNKNOWN');
+      if (line.dataset.live !== live) line.dataset.live = live;
+    }
+    for (const line of detail.querySelectorAll('.dept-member')) {
+      const a = frame.agents[line.dataset.member];
+      const message = a.department ? stateText(a) : '模擬活動';
+      if (line.textContent !== message) line.textContent = message;
+    }
+    const disconnect = detail.querySelector('.dept-disconnect');
+    if (disconnect && disconnect.hidden === deptConnection.connected) disconnect.hidden = !deptConnection.connected;
     const monitor = frame.agents[monitorId].monitor;
     if (monitor.live) lastLiveAt = monitor.at;
     else if (lastLiveAt != null && (monitor.label !== '狀態未知' || Date.now() - lastLiveAt <= 15000))
       lastLiveAt = undefined;
     if (!selected) return;
     if (board) return board.update(frame.agents, lastLiveAt);
+    if (selected.kind === 'agent' && frame.agents[selected.id].department) return;
     if (selected.kind === 'agent' && selected.id === monitorId) {
       monitorResult(detail.querySelector('.monitor-panel'), frame.agents[monitorId].monitor);
       return;

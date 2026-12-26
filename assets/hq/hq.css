@@ -1904,3 +1904,20 @@ time {
   margin-bottom: 8px;
   min-height: 42px;
 }
+.dept-status {
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: #edf2fa;
+  color: #485d77;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.dept-status[data-live='true'] {
+  color: #126250;
+  background: #e1f6ef;
+}
+.dept-disconnect {
+  min-height: 42px;
+  margin-bottom: 10px;
+}
