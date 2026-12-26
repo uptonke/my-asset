@@ -1235,10 +1235,33 @@
     },
     {
       "id": "BAYES-060",
-      "status": "IMPLEMENTED",
+      "status": "CI_PASS",
       "scope": "Offline pure-stdlib fixed walk-forward (ROLLING/EXPANDING, refit_every), outer holdout separation, perturbation, prior sensitivity and drift checks.",
+      "evidence": [
+        {
+          "target": "6411d762d9361392665f1c1c160e59cab0a0f260",
+          "kind": "run",
+          "id": 51893342756
+        },
+        {
+          "target": "6411d762d9361392665f1c1c160e59cab0a0f260",
+          "kind": "run",
+          "id": 51893342786
+        },
+        {
+          "target": "84725daf7b96c242fa75dba8a94894f4ca675e1a",
+          "kind": "pr",
+          "id": 424
+        }
+      ],
+      "next": "PR 424 merged; CI passed. BAYES 0.7/1.0 unified evaluation harness and offline research report in candidate PR."
+    },
+    {
+      "id": "BAYES-070-100",
+      "status": "IMPLEMENTED",
+      "scope": "Unified offline STAT + BAYES 0.2/0.3/0.6 evaluator retaining failed trials, and BAYES 1.0 research report (conclusion: INSUFFICIENT_EVIDENCE, synthetic only).",
       "evidence": [],
-      "next": "Verify PR Validation Gate CI. Synthetic-only; ECON registry untouched; BAYES 0.7/1.0 report & real data require separate approval."
+      "next": "Verify PR Validation Gate CI. Human independent review, owner version approval (tag), and any real data remain PENDING/unauthorized."
     },
     {
       "id": "MC-INNOVATION-DIAGNOSTICS",
