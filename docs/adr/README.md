@@ -56,3 +56,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0021 — Owner-scoped Portfolio Terminal reads](0021-aos-terminal-read.md) (proposed)
 
 - [ADR 0022 — Three-role local holdings analysis](0022-aos-holdings-analysis.md) (proposed)
+
+- [ADR 0023 — Offline AOS task and review contract for HQ](0023-aos-hq-task-contract.md) (proposed)

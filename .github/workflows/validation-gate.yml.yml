@@ -223,6 +223,11 @@ jobs:
       - name: HQ AOS event replay and artifact verification (offline)
         run: node --test tests/test_hq_aos_reader.mjs
 
+      - name: AOS and HQ synthetic task, result and review contracts
+        run: |
+          python -m unittest discover -s tests -p test_aos_hq_task_contract.py
+          node --test tests/test_hq_task_contract.mjs
+
       - name: AOS local owner grants and revocation (offline)
         run: python -m unittest discover -s tests -p test_aos_owner_grants.py
 
