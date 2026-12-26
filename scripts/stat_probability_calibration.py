@@ -1457,6 +1457,7 @@ def evaluate_forecast_v1_calibration(
                 "pending_count": pending_count,
                 "unresolved_count": unresolved_count,
                 "coverage_rate": coverage_rate,
+                "coverage_basis": "MATERIALIZED_EVENTS_ONLY",
             }
 
             if p_ref is None:
@@ -1633,6 +1634,19 @@ def evaluate_forecast_v1_calibration(
         for eid in uni["event_ids"]
     }
     unmaterialized_count = len(declared_event_ids - set(events.keys()))
+    declared_slots = {
+        (eid, model)
+        for uni in universes.values()
+        for eid in uni["event_ids"]
+        for model in uni["expected_model_versions"]
+    }
+    materialized_slots = {
+        (ev["event_id"], model)
+        for ev in events.values()
+        for model in universes[ev["universe_id"]]["expected_model_versions"]
+    }
+    total_declared_slots = len(declared_slots)
+    unmaterialized_slot_count = len(declared_slots - materialized_slots)
 
     overall_status = "DESCRIPTIVE_COMPLETE" if total_scorable > 0 else "INSUFFICIENT_EVIDENCE"
     return {
@@ -1650,10 +1664,14 @@ def evaluate_forecast_v1_calibration(
         "denominators": {
             "cohort_count": len(cohorts_out),
             "total_expected_count": total_expected,
+            "total_declared_slot_count": total_declared_slots,
             "total_valid_forecast_count": total_valid,
             "total_resolved_scorable_count": total_scorable,
             "unmaterialized_universe_event_count": unmaterialized_count,
+            "unmaterialized_slot_count": unmaterialized_slot_count,
+            "coverage_basis": "MATERIALIZED_EVENTS_ONLY",
             "overall_coverage_rate": (total_valid / total_expected) if total_expected > 0 else None,
+            "universe_coverage_rate": (total_valid / total_declared_slots) if total_declared_slots > 0 else None,
         },
         "cohorts": cohorts_out,
     }

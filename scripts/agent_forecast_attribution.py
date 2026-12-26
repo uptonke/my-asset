@@ -177,6 +177,7 @@ def _validate_observations(
     observations: List[Dict[str, Any]],
     spec: Dict[str, Any],
     events_by_id: Dict[str, Dict[str, Any]],
+    event_defs_by_id: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Dict[str, Any]]:
     if not isinstance(observations, list):
         raise ValueError("OBSERVATIONS_INVALID")
@@ -205,7 +206,12 @@ def _validate_observations(
                 raise ValueError("OBSERVATION_RETURN_INVALID")
             ret_val: Optional[float] = float(ret)
             outcome = events_by_id[eid]["outcome"]
-            if outcome["resolution"] == "RESOLVED":
+            ev_def = (event_defs_by_id or {}).get(eid, events_by_id[eid].get("event_definition"))
+            if (
+                outcome["resolution"] == "RESOLVED"
+                and isinstance(ev_def, dict)
+                and ev_def.get("rule") == "TOTAL_RETURN_GT_ZERO"
+            ):
                 if outcome["y"] == 1 and ret_val <= 0.0:
                     raise ValueError("OBSERVATION_OUTCOME_MISMATCH")
                 if outcome["y"] == 0 and ret_val > 0.0:
@@ -369,7 +375,12 @@ def evaluate_attribution(
     replay_digest = _verify_replay(replay)
     spec = _validate_portfolio_spec(portfolio_spec, replay)
     events_by_id = {ev["event_id"]: ev for ev in replay["events"]}
-    obs_by_event = _validate_observations(observations, spec, events_by_id)
+    event_defs_by_id = {
+        rec["event_id"]: rec.get("event_definition")
+        for rec in replay.get("event_stream", [])
+        if isinstance(rec, dict) and rec.get("record_type") == "EVENT" and "event_id" in rec
+    }
+    obs_by_event = _validate_observations(observations, spec, events_by_id, event_defs_by_id)
     cond_map = {} if conditional_payoff_forecasts is None else conditional_payoff_forecasts
     if not isinstance(cond_map, dict):
         raise ValueError("CONDITIONAL_PAYOFF_INVALID")

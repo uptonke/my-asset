@@ -48,3 +48,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0017 — DEV 1.1.0 partitioned handoff archive](0017-dev-partitioned-handoff-archive.md) (proposed)
 
 - [ADR 0018 — AGENT forecast.v1 / forecast.attribution.v1 to STAT calibration.v1 handoff boundary](0018-agent-forecast-calibration-handoff.md) (accepted)
+
+- [ADR 0019 — Lift offline STAT feature-expansion pause](0019-lift-stat-expansion-pause.md) (accepted)
