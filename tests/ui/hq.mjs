@@ -1021,6 +1021,34 @@ async function quantProjection(page, mobile) {
   await page.click('#close');
 }
 
+async function macroProjection(page, mobile) {
+  const at = Date.now();
+  const row = { version: 'AOS_MACRO_BRIEF_V1', at, date: new Date(at + 28800000).toISOString().slice(0, 10),
+    count: 2, headline: '合成國際事件', limited: true };
+  await page.click('#directory .room[data-id="macro"]');
+  const card = page.locator('.macro-panel');
+  const upload = data => card.locator('input').setInputFiles({
+    name: 'macro.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)),
+  });
+  if (mobile) await upload(row);
+  else {
+    await page.evaluate(data => {
+      window.showOpenFilePicker = async () => [{ getFile: async () => new File([JSON.stringify(data)], 'macro.json') }];
+    }, row);
+    await card.getByText('連接 macro.json').click();
+  }
+  await card.getByText((mobile ? '回放' : 'LIVE') + ' · 今日晨報 2 則').waitFor();
+  assert.match(await card.innerText(), /合成國際事件.*來源查核受限/);
+  assert.equal(await page.locator('.pin.macro-live').count(), mobile ? 0 : 1);
+  assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await screenshot(page, mobile ? 'macro-mobile' : 'macro-desktop');
+  await upload({ ...row, at: at - 86400000, date: new Date(at - 57600000).toISOString().slice(0, 10) });
+  await card.getByText(/尚無今日晨報/).waitFor();
+  assert.doesNotMatch(await card.innerText(), /合成國際事件/);
+  assert.equal(await page.locator('.pin.macro-live').count(), 0);
+  await page.click('#close');
+}
+
 async function status() {
   for (const mobile of [false, true]) {
     const { page, files } = await open(mobile ? { width: 390, height: 844 } : desktop, { reducedMotion: 'reduce' });
@@ -1040,6 +1068,7 @@ async function status() {
     assert.deepEqual(files.filter(isRendererFile), []);
     assert.equal(await page.evaluate(() => document.body.scrollWidth > innerWidth), false);
     if (mobile) await screenshot(page, 'compact');
+    await macroProjection(page, mobile);
     await taskCenter(page, mobile);
     await syntheticResearch(page, mobile);
     await monitorProjection(page, mobile);

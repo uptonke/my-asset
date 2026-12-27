@@ -413,6 +413,15 @@ main:before {
   height: 16px;
   stroke-width: 2.25;
 }
+.pin.macro-live {
+  box-shadow: 0 0 0 3px #2acfad, 0 0 16px #2acfad80;
+}
+.macro-panel input {
+  max-width: 100%;
+}
+.macro-panel p {
+  overflow-wrap: anywhere;
+}
 .pin.attention {
   box-shadow: 0 0 0 3px #f9bc49, 0 0 16px #f9bc4980;
 }
