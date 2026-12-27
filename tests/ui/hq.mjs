@@ -994,10 +994,27 @@ async function quantProjection(page, mobile) {
   assert.match(await page.innerText('#detail .summary'), /模擬活動/);
   assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
   if (!mobile) await screenshot(page, 'quant-desktop');
+  const directory = page.locator('#directory .room[data-id="quant"]');
+  const menu = page.locator('#rooms [data-id="quant"]');
+  assert.match(await directory.innerText(), /LIVE/);
+  assert.match(await menu.textContent(), /LIVE/);
+  await page.click('#tasks');
+  await page.getByRole('button', { name: '研究成果', exact: true }).click();
+  const entry = page.locator('.quant-entry');
+  assert.match(await entry.innerText(), /LIVE.*終端機已連線/);
+  await entry.click();
+  assert.equal(await page.innerText('#heading'), '量化研究部');
+  assert.match(await page.innerText('.quant-status'), /Monte Carlo.*受阻/);
+  await page.click('#back');
+  await entry.waitFor();
   await page.evaluate(() => {
     window.quantFixture.postMessage(null);
     window.quantFixture.close();
   });
+  await entry.filter({ hasText: '未連線或報告已過期' }).waitFor();
+  assert.doesNotMatch(await directory.innerText(), /LIVE/);
+  assert.doesNotMatch(await menu.textContent(), /LIVE/);
+  await entry.click();
   await page.locator('.quant-head[data-live="false"]').waitFor();
   assert.doesNotMatch(await page.innerText('.quant-status'), /ACF|Monte Carlo|LIVE/);
   if (mobile) await screenshot(page, 'quant-disconnected-mobile');
