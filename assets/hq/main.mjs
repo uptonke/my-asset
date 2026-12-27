@@ -104,7 +104,11 @@ const ui = inspector(
   () => frame,
   decide,
   connection,
-  deptConnection
+  deptConnection,
+  (level, person, inset) => {
+    view.locate(level, person, inset);
+    wake();
+  }
 );
 function applyPreferences() {
   speed = prefs.speed ?? 1;

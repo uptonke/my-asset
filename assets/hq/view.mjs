@@ -218,6 +218,19 @@ export function createView(canvas, context, controls) {
     if (action === 'reset' || action === 'zoom') controls.zoom.textContent = Math.round(100 * zoom) + '%';
   }
 
+  function projectPerson(person) {
+    return project(person.x, person.sitting ? 1.08 : 1.35, person.z);
+  }
+  function locate(level, person, inset) {
+    showFloor(level);
+    move('zoom', Math.max(1, (isCityView() ? 3 : 2) / zoom));
+    centerX = person.x;
+    centerZ = person.z;
+    updateCamera(0, true);
+    const hit = projectPerson(person);
+    pan(-inset / 2, height / 2 - hit.y);
+  }
+
   function updateCamera(dt, reduced) {
     const locked = isCityView();
     if (locked) {
@@ -306,7 +319,7 @@ export function createView(canvas, context, controls) {
       const p = frame.scene.people[hit.id];
       hit.visible = p.floorId === floor.id;
       if (!hit.visible) continue;
-      Object.assign(hit, project(p.x, p.sitting ? 1.08 : 1.35, p.z));
+      Object.assign(hit, projectPerson(p));
       hits.push(hit);
     }
     hits.sort((a, b) => b.y - a.y);
@@ -342,5 +355,5 @@ export function createView(canvas, context, controls) {
     if (width && height) move('reset');
     else dirty = true;
   }
-  return { draw, move, pick, configure, resize, setCity, dispose };
+  return { draw, move, locate, pick, configure, resize, setCity, dispose };
 }
