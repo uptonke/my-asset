@@ -159,3 +159,13 @@
     .weekly-modules button {display:grid;grid-template-columns:1fr 1fr;align-items:center;min-height:44px}
     .weekly-modules strong {margin:0;text-align:right}
 }
+
+.econ-lab .lab-series {margin:8px 0;padding-bottom:1px;font-variant-numeric:tabular-nums}
+.econ-lab .lab-series figcaption {font-size:14px;color:#e8edf5}
+.econ-lab .lab-plot {position:relative;height:clamp(150px,21vw,220px);margin:20px 14px 35px 76px;border-block:1px solid var(--lab-line)}
+.econ-lab .lab-plot svg {display:block;width:100%;height:100%;overflow:visible}
+.econ-lab .lab-plot :is(line,polyline) {vector-effect:non-scaling-stroke}
+.econ-lab .lab-plot span {position:absolute;font-size:12px;color:#c4d4e5}
+.econ-lab .lab-y {right:calc(100% + 7px);transform:translateY(-50%)}
+.econ-lab .lab-x {top:calc(100% + 5px);transform:translateX(-50%)}
+.econ-lab .lab-values summary {cursor:pointer;padding:10px 0;color:#a9d1ff}
