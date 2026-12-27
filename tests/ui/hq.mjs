@@ -1067,6 +1067,26 @@ async function macroProjection(page, mobile) {
   await page.click('#close');
 }
 
+async function cloudBrief(page) {
+  const key = 'morning-' + crypto.randomUUID();
+  await page.addInitScript(id => {
+    if (location.hash !== '#' + id) return;
+    const channel = new BroadcastChannel(id);
+    channel.onmessage = () => {
+      const at = Date.now();
+      channel.postMessage({ row: { version: 'AOS_MACRO_BRIEF_V1', date: new Date(at + 28800000).toISOString().slice(0, 10),
+        at, count: 1, headline: '雲端合成晨報', limited: true } });
+    };
+  }, key);
+  await page.goto(url + '?cloud#' + key);
+  const card = page.locator('.macro-panel');
+  await card.getByText(/雲端合成晨報/).waitFor();
+  assert.equal(new URL(page.url()).hash, '');
+  assert.equal(await card.getAttribute('data-live'), 'true');
+  await card.getByText('中斷晨報連線').click();
+  assert.doesNotMatch(await card.innerText(), /雲端合成晨報/);
+}
+
 async function status() {
   for (const mobile of [false, true]) {
     const { page, files } = await open(mobile ? { width: 390, height: 844 } : desktop, { reducedMotion: 'reduce' });
@@ -1074,6 +1094,7 @@ async function status() {
       await page.addInitScript(() => {
         HTMLCanvasElement.prototype.getContext = () => null;
       });
+    if (!mobile) await cloudBrief(page);
     await quantProjection(page, mobile);
     await page.waitForSelector('#directory');
     assert.equal(await page.locator('#directory .row').count(), 16);
