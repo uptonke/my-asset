@@ -705,6 +705,11 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       detail.append(filters(next), node('h3', 'summary'), node('div', kind === 'agents' ? 'members' : 'timeline'));
     if (kind === 'room') {
       const agents = frame.agents.filter((a) => a.room === room.id);
+      if (room.id === 'quant') {
+        const status = node('section', 'quant-status');
+        status.setAttribute('role', 'status');
+        detail.append(status);
+      }
       if (room.id === 'chair') {
         const inbox = node('button', 'link chair-inbox');
         inbox.onclick = () => show({ kind: 'pending', section: 'aos', origin: next });
@@ -832,6 +837,19 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       return;
     }
     if (selected.kind === 'room') {
+      if (selected.id === 'quant') {
+        const status = detail.querySelector('.quant-status');
+        const lines = frame.quant ?? ['未連線或報告已過期', '請從投資終端機的金融計量研究頁開啟 HQ。'];
+        const key = lines.join('|');
+        if (status.dataset.key !== key) {
+          status.dataset.key = key;
+          status.dataset.source = frame.quant ? 'live' : 'unknown';
+          const title = node('strong', 'quant-head', lines[0]);
+          title.dataset.live = String(!!frame.quant);
+          status.replaceChildren(title, ...lines.slice(1).map(text => node('p', '', text)));
+          if (frame.quant) status.append(node('small', '', '臺北時間 · 僅供研究。展開終端機計量明細可更新診斷。'));
+        }
+      }
       if (selected.id === 'chair') {
         const button = detail.querySelector('.chair-inbox');
         const label = inboxSummary(frame.department) + ' · 查看 AOS 審核';
@@ -841,7 +859,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       const members = frame.agents.filter((a) => a.room === selected.id);
       const count = (status) => members.filter((a) => a.state === status).length;
       const summary =
-        '編制 ' +
+        (selected.id === 'quant' ? '模擬活動 · ' : '') + '編制 ' +
         members.length +
         ' 人 · 已完成 ' +
         count('Completed') +

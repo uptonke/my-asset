@@ -1907,6 +1907,7 @@ time {
   margin-bottom: 8px;
   min-height: 42px;
 }
+.quant-head,
 .dept-status {
   padding: 9px 12px;
   border-radius: 9px;
@@ -1916,9 +1917,21 @@ time {
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
+.quant-head[data-live='true'],
 .dept-status[data-live='true'] {
   color: #126250;
   background: #e1f6ef;
+}
+.quant-status {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 18px;
+  font-size: 14px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.quant-status p {
+  margin: 0;
 }
 .dept-disconnect {
   min-height: 42px;
