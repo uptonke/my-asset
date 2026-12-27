@@ -50,6 +50,21 @@ export function projectTeam(sample, status) {
   return { ...sample, agents };
 }
 
+export async function readInbox(file, frame) {
+  if (!(file instanceof Blob) || file.size > 512 || !frame?.stream || frame.state === 'UNKNOWN') return null;
+  try {
+    const raw = await file.text();
+    const item = JSON.parse(raw);
+    const status = frame.phase === 'COMPLETE' ? 'AWAITING_REVIEW' : frame.phase === 'BLOCKED' ? 'BLOCKED' : 'EMPTY';
+    if (!item || JSON.stringify(item) !== raw || Object.keys(item).length !== 5 ||
+        item.version !== 'AOS_OWNER_INBOX_V1' || item.stream !== frame.stream ||
+        item.run_id !== frame.run_id || item.changed_at !== frame.changed_at || item.status !== status) return null;
+    return status;
+  } catch {
+    return null;
+  }
+}
+
 export function departmentConnection(update) {
   let current, poll, expiry;
   function stop() {
@@ -66,20 +81,22 @@ export function departmentConnection(update) {
     current = session;
     const read = createDeptReader();
     update(unknown);
-    async function refresh() {
-      let file = null;
+    async function snapshot(name) {
       try {
-        file = await (await directory.getFileHandle('dept.json')).getFile();
+        return await (await directory.getFileHandle(name)).getFile();
       } catch {
-        file = null;
+        return null;
       }
+    }
+    async function refresh() {
+      const status = await read(await snapshot('dept.json'));
       if (current !== session) return;
-      const status = await read(file);
+      const inbox = status.state === 'UNKNOWN' ? null : await readInbox(await snapshot('inbox.json'), status);
       if (current !== session) return;
       clearTimeout(expiry);
       const ttl = status.state === 'UNKNOWN' ? 0 : status.updated_at + 15001 - Date.now();
       if (ttl > 0) {
-        update(status);
+        update({ ...status, inbox });
         expiry = setTimeout(() => update(unknown), ttl);
       } else update(unknown);
       poll = setTimeout(refresh, 1000);

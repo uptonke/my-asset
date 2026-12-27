@@ -420,6 +420,7 @@ async function decisions(page, mode) {
   assert.match(await page.innerText('.reviews'), /Kai Wong · 已核准.*釐清不一致的內容/s);
   await page.getByRole('button', { name: 'AOS 審核' }).click();
   assert.match(await page.innerText('.reviews'), /審核狀態未知/);
+  if (page.viewportSize().width < 500) await screenshot(page, 'inbox-unknown-mobile');
   assert.equal(await page.locator('.reviews button:not(.offline-open)').count(), 0);
   await page.click('.reviews .offline-open');
   assert.equal(await page.getAttribute('.offline-research', 'data-source'), 'sim');
@@ -848,8 +849,12 @@ async function grantProjection(page, mobile) {
     assert.equal(path.dirname(folder), root);
     let fixture;
     await page.exposeFunction('readGrantFile', name => {
-      assert.ok(['owner.json', 'reply.json'].includes(name) || (!mobile && name === 'dept.json'));
+      assert.ok(['owner.json', 'reply.json'].includes(name) || (!mobile && ['dept.json', 'inbox.json'].includes(name)));
       if (fixture && name === 'dept.json') return JSON.stringify(fixture);
+      if (fixture && name === 'inbox.json') return JSON.stringify({
+        version: 'AOS_OWNER_INBOX_V1', stream: fixture.stream, run_id: fixture.run_id,
+        changed_at: fixture.changed_at, status: fixture.phase === 'COMPLETE' ? 'AWAITING_REVIEW' : 'EMPTY',
+      });
       return fs.readFileSync(path.join(folder, name), 'utf8');
     });
     await page.exposeFunction('writeGrantFile', text => {
@@ -900,6 +905,7 @@ async function grantProjection(page, mobile) {
       await page.click('.grant-analyze');
       await page.getByText(/分析未完成/).waitFor();
       await page.locator('.dept-status').filter({ hasText: '本次研究受阻' }).waitFor();
+      await page.locator('.pin.attention[data-id="chair"]').waitFor({ state: 'attached' });
       await page.getByText('重試查詢', { exact: true }).click();
       await active.first().locator('.grant-danger').click();
     }
@@ -909,6 +915,7 @@ async function grantProjection(page, mobile) {
     else {
       assert.ok(await page.isDisabled('.grant-analyze'));
       await standby.waitFor({ timeout: 8000 });
+      assert.equal(await page.locator('.pin.attention').count(), 0);
       fixture = JSON.parse(fs.readFileSync(path.join(folder, 'dept.json'), 'utf8'));
       fixture.run_id = crypto.randomUUID();
       for (const [phase, text] of [['CIO', 'Noah 正在分析'], ['CRO', 'Noah → Aria']]) {
@@ -917,6 +924,15 @@ async function grantProjection(page, mobile) {
         fixture.changed_at = fixture.updated_at = Date.now();
         await page.locator('.dept-status').filter({ hasText: text }).waitFor({ timeout: 8000 });
       }
+      fixture.phase = 'COMPLETE';
+      fixture.seq++;
+      fixture.changed_at = fixture.updated_at = Date.now();
+      await page.click('#pending');
+      await page.getByRole('button', { name: 'AOS 審核' }).click();
+      await page.locator('.reviews[data-source="live"]').filter({ hasText: '待閱 1 件 · 受阻 0 件' }).waitFor();
+      assert.equal(await page.locator('.reviews [data-command]').count(), 0);
+      await screenshot(page, 'inbox-desktop');
+      await page.locator('.reviews .link').filter({ hasText: '核對私人授權' }).click();
       await page.click('.dept-disconnect');
       await page.locator('#directory .row').filter({ hasText: 'Noah Kim' }).getByText(/狀態未知/).waitFor();
       assert.doesNotMatch(await page.innerText('.dept-status'), /→/);

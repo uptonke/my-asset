@@ -140,9 +140,16 @@ class TerminalSession(OwnerSession):
         if phase:
             self.status.update(phase=phase, changed_at=stamp)
         self.status.update(seq=self.status["seq"] + 1, updated_at=stamp)
+        if phase:
+            status = {"COMPLETE": "AWAITING_REVIEW", "BLOCKED": "BLOCKED"}.get(phase, "EMPTY")
+            self._snapshot("inbox.json", dict(version="AOS_OWNER_INBOX_V1", stream=self.status["stream"],
+                                             run_id=self.status["run_id"], changed_at=stamp, status=status))
+        self._snapshot("dept.json", self.status)
+
+    def _snapshot(self, name, data):
         with NamedTemporaryFile("w", dir=self.channel, delete=False) as pending:
-            json.dump(self.status, pending, separators=(",", ":"))
-        Path(pending.name).replace(self.channel / "dept.json")
+            json.dump(data, pending, separators=(",", ":"))
+        Path(pending.name).replace(self.channel / name)
 
     def process(self):
         super().process()

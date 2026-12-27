@@ -265,6 +265,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection) 
   }
   // Keep the long shared lane flexible after allocating the desk labels.
   pins.sort((a, b) => Number(a.r.id === 'ops') - Number(b.r.id === 'ops'));
+  const chair = pins.find(({ r }) => r.id === 'chair');
   const transfer = node('div', 'research-transfer');
   transfer.hidden = true;
   transfer.setAttribute('aria-hidden', 'true');
@@ -428,6 +429,13 @@ export function inspector(invalidate, read, decide, connection, deptConnection) 
       .toLowerCase()
       .includes(selected.query.trim().toLowerCase());
   }
+  function inboxSummary(department) {
+    if (!department?.inbox) return '真實 AOS 審核狀態未知';
+    const pending = Number(department.inbox === 'AWAITING_REVIEW');
+    const blocked = Number(department.inbox === 'BLOCKED');
+    return '本機研究 · 待閱 ' + pending + ' 件 · 受阻 ' + blocked + ' 件';
+  }
+
   function reviewCenter(next) {
     const tabs = node('div', 'task-switch');
     const feedback = node('p', 'feedback');
@@ -479,12 +487,13 @@ export function inspector(invalidate, read, decide, connection, deptConnection) 
     item.append(action('row', 'agent', a.id, avatar(a), info(a.name + ' · ' + a.role, a.task), icon('next')), editor);
     return item;
   }
-  function updateReviews(agents, pending, blocked) {
+  function updateReviews(agents, pending, blocked, department) {
     const content = detail.querySelector('.reviews');
     const section = selected.section;
     const history = section === 'history' ? reviewHistory(agents) : [];
     const key = section + '/' + (section === 'history' ? history.map(e => e.serial).join(',') :
-      section === 'queue' ? [...pending, ...blocked].map(a => [a.id, a.state, a.revision].join(':')).join(',') : '');
+      section === 'queue' ? [...pending, ...blocked].map(a => [a.id, a.state, a.revision].join(':')).join(',') :
+        [department?.inbox, department?.run_id, department?.phase, department?.changed_at].join(':'));
     if (changeKey === key) return;
     changeKey = key;
     const focused = content.querySelector(':focus');
@@ -492,8 +501,23 @@ export function inspector(invalidate, read, decide, connection, deptConnection) 
     content.replaceChildren();
     content.dataset.source = section === 'aos' ? 'unknown' : 'sim';
     if (section === 'aos') {
-      content.append(node('strong', '', '真實 AOS 審核狀態未知'),
-        node('p', '', '尚未接入執行端的待審清單與決定回執。公開簡報僅供閱讀，模擬核准與退回不會送到 AOS。'), researchLink(node, show));
+      const inbox = department?.inbox;
+      content.dataset.source = inbox ? 'live' : 'unknown';
+      content.append(node('strong', '', inboxSummary(department)));
+      if (!inbox) {
+        content.append(node('p', '', '請從設定連接本機持有人服務，確認待審清單已同步。'));
+      } else {
+        const item = node('div', 'review-record');
+        const stamp = new Date(department.changed_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
+        const message = inbox === 'AWAITING_REVIEW' ? '持倉報告待閱。請至本機終端機查看三位成員的研究與複核結果。' :
+          inbox === 'BLOCKED' ? '研究受阻，沒有可審閱的報告。請在本機檢查資料與授權。' :
+          department.state === 'RUNNING' ? '研究進行中，尚未送審。' : '本機服務待命。';
+        item.append(node('p', '', message), node('time', '', '狀態更新（臺北）' + stamp));
+        const grants = node('button', 'link', '核對私人授權');
+        grants.onclick = () => show({ kind: 'grants' });
+        content.append(item, grants);
+      }
+      content.append(node('p', 'guide', '只列本機本次連線的最新研究。此頁唯讀，模擬決定不會送到 AOS。'), researchLink(node, show));
       return;
     }
     if (section === 'history') {
@@ -527,7 +551,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection) 
     if (!back && next?.kind === 'agent' && selected?.kind !== 'agent') next.origin = selected;
     prior = next?.origin ?? null;
     if (next?.kind === 'research') prior = selected;
-    if (next?.kind === 'grants') prior = next.role || selected?.kind === 'tasks' ? selected : { kind: 'settings' };
+    if (next?.kind === 'grants') prior = next.role || selected?.kind === 'tasks' || selected?.kind === 'pending' ? selected : { kind: 'settings' };
     board = null;
     selected = next;
     const kind = next?.kind;
@@ -585,6 +609,11 @@ export function inspector(invalidate, read, decide, connection, deptConnection) 
       detail.append(filters(next), node('h3', 'summary'), node('div', kind === 'agents' ? 'members' : 'timeline'));
     if (kind === 'room') {
       const agents = frame.agents.filter((a) => a.room === room.id);
+      if (room.id === 'chair') {
+        const inbox = node('button', 'link chair-inbox');
+        inbox.onclick = () => show({ kind: 'pending', section: 'aos', origin: next });
+        detail.append(inbox);
+      }
       if (room.id === 'meeting') detail.append(node('p', 'meeting-name'));
       detail.append(node('h3', 'summary'), roster(agents));
     }
@@ -644,6 +673,14 @@ export function inspector(invalidate, read, decide, connection, deptConnection) 
     updateAlerts(queues);
     const pending = floors.flatMap((floor) => queues.get(floor).pending);
     const blocked = floors.flatMap((floor) => queues.get(floor).blocked);
+    const attention = ['AWAITING_REVIEW', 'BLOCKED'].includes(frame.department?.inbox);
+    if (chair.pin.classList.contains('attention') !== attention) chair.pin.classList.toggle('attention', attention);
+    const chairTitle = chair.r.name + ' · ' + inboxSummary(frame.department);
+    if (chair.pin.title !== chairTitle) {
+      chair.pin.title = chairTitle;
+      chair.pin.setAttribute('aria-label', chairTitle);
+      chair.entry.setAttribute('aria-label', chairTitle);
+    }
     const counter = el('pendingCount');
     const warning = el('blockedCount');
     if (counter.textContent !== String(pending.length) || warning.textContent !== String(blocked.length)) {
@@ -690,6 +727,11 @@ export function inspector(invalidate, read, decide, connection, deptConnection) 
       return;
     }
     if (selected.kind === 'room') {
+      if (selected.id === 'chair') {
+        const button = detail.querySelector('.chair-inbox');
+        const label = inboxSummary(frame.department) + ' · 查看 AOS 審核';
+        if (button.textContent !== label) button.textContent = label;
+      }
       if (selected.id === 'meeting') {
         const name = frame.scene.meeting || '目前沒有會議';
         const status = detail.querySelector('.meeting-name');
@@ -726,7 +768,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection) 
         });
       return;
     }
-    if (selected.kind === 'pending') return updateReviews(frame.agents, pending, blocked);
+    if (selected.kind === 'pending') return updateReviews(frame.agents, pending, blocked, frame.department);
     const t = detail.querySelector('.timeline');
     if (!t) return;
     const a = selected.kind === 'agent' && frame.agents[selected.id];
