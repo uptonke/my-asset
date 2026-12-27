@@ -1056,6 +1056,10 @@ async function macroProjection(page, mobile) {
     await card.getByText('連接 macro.json').click();
   }
   await card.getByText((mobile ? '回放' : 'LIVE') + ' · 今日晨報 2 則').waitFor();
+  const reveal = card.getByRole('button', { name: '查看晨報摘要' });
+  await reveal.waitFor();
+  assert.doesNotMatch(await card.innerText(), /合成國際事件/);
+  await reveal.click();
   assert.match(await card.innerText(), /合成國際事件.*來源查核受限/);
   assert.equal(await page.locator('.pin.macro-live').count(), mobile ? 0 : 1);
   assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth));
@@ -1069,8 +1073,12 @@ async function macroProjection(page, mobile) {
   assert.ok((await entry.innerText()).includes(mode + ' · 今日晨報 2 則'));
   assert.doesNotMatch(await entry.innerText(), /合成國際事件/);
   await entry.click();
+  assert.doesNotMatch(await card.innerText(), /合成國際事件/);
+  await reveal.click();
   await upload({ ...row, count: 0, headline: null });
   await card.getByText('回放 · 今日晨報 0 則').waitFor();
+  assert.equal(await reveal.getAttribute('aria-expanded'), 'false');
+  assert.doesNotMatch(await card.textContent(), /合成國際事件/);
   await page.click('#back');
   assert.match(await entry.innerText(), /回放 · 今日晨報 0 則/);
   await entry.click();
@@ -1101,7 +1109,21 @@ async function cloudBrief(page, mobile) {
   }, key);
   await page.goto(url + '?cloud#' + key);
   const card = page.locator('.macro-panel');
+  await card.getByText('已交付 · 今日晨報 1 則').waitFor();
+  assert.doesNotMatch(await card.innerText(), /雲端合成晨報/);
+  await card.getByRole('button', { name: '查看晨報摘要' }).click();
   await card.getByText(/雲端合成晨報/).waitFor();
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  assert.doesNotMatch(await card.innerText(), /雲端合成晨報/);
+  await card.getByRole('button', { name: '查看晨報摘要' }).click();
+  await card.getByRole('button', { name: '收起晨報摘要' }).click();
+  assert.doesNotMatch(await card.innerText(), /雲端合成晨報/);
+  await card.getByRole('button', { name: '查看晨報摘要' }).click();
   assert.equal(new URL(page.url()).hash, '');
   assert.equal(await card.getAttribute('data-live'), 'false');
   assert.match(await card.innerText(), /已交付/);
@@ -1111,6 +1133,9 @@ async function cloudBrief(page, mobile) {
     window.morningFixture.postMessage({ row: { version: 'AOS_MACRO_BRIEF_V1', date: new Date(at + 28800000).toISOString().slice(0, 10),
       at, count: 2, headline: '更新後的合成標題', limited: false } });
   });
+  await card.getByText('已交付 · 今日晨報 2 則').waitFor();
+  assert.doesNotMatch(await card.innerText(), /更新後的合成標題/);
+  await card.getByRole('button', { name: '查看晨報摘要' }).click();
   await card.getByText(/更新後的合成標題/).waitFor();
   assert.doesNotMatch(await card.innerText(), /雲端合成晨報|來源查核受限/);
   if (!mobile) await screenshot(page, 'muse-updated');
@@ -1123,7 +1148,8 @@ async function cloudBrief(page, mobile) {
   assert.doesNotMatch(await card.innerText(), /雲端合成晨報|LIVE/);
   if (mobile) await screenshot(page, 'muse-expired');
   await card.getByText('中斷晨報連線').click();
-  assert.doesNotMatch(await card.innerText(), /雲端合成晨報/);
+  assert.doesNotMatch(await card.textContent(), /雲端合成晨報/);
+  assert.equal(await card.locator('.brief-toggle').isVisible(), false);
 }
 
 async function status() {

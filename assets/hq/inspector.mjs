@@ -306,7 +306,19 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       board.morning.dataset.live = String(morning.live);
     }
   }
+  const briefToggle = node('button', 'brief-toggle');
+  const briefBody = node('div', 'brief-body');
+  briefBody.id = 'morning-summary';
+  briefToggle.setAttribute('aria-controls', briefBody.id);
+  function showBrief(visible) {
+    briefBody.hidden = !visible;
+    briefToggle.setAttribute('aria-expanded', String(visible));
+    briefToggle.textContent = visible ? '收起晨報摘要' : '查看晨報摘要';
+  }
+  briefToggle.onclick = () => showBrief(briefBody.hidden);
   const briefPanel = macroPanel(node, state => {
+    if (state.detail !== morning?.detail || state.label !== morning?.label) showBrief(false);
+    briefToggle.hidden = !state.detail;
     morning = state;
     updateMorning();
     macro.pin.classList.toggle('macro-live', state.live);
@@ -314,6 +326,12 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     macro.pin.setAttribute('aria-label', macro.pin.title);
     macro.entry.setAttribute('aria-label', macro.pin.title);
     if (selected?.id === 'macro' && panel.classList.contains('compact')) updateCompact(read());
+  });
+  const briefText = briefPanel.querySelector('p:not(.guide)');
+  briefText.before(briefToggle, briefBody);
+  briefBody.append(briefText);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) showBrief(false);
   });
   const chair = pins.find(({ r }) => r.id === 'chair');
   const quant = pins.find(({ r }) => r.id === 'quant');
@@ -642,7 +660,10 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     foldLabel.replaceChildren(node('b', '', name), node('small', '', status));
   }
   function setCompact(compact) {
-    if (compact) scrollBeforeFold = panel.scrollTop;
+    if (compact) {
+      if (selected.id === 'macro') showBrief(false);
+      scrollBeforeFold = panel.scrollTop;
+    }
     panel.classList.toggle('compact', compact);
     fold.setAttribute('aria-expanded', String(!compact));
     detail.hidden = compact;
@@ -681,6 +702,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   fold.onclick = () => setCompact(!panel.classList.contains('compact'));
   narrow.addEventListener('change', syncFold);
   function show(next, back = false) {
+    if (selected?.id === 'macro') showBrief(false);
     if (!selected && next) restore = menu.hidden ? document.activeElement : el('floor');
     if (next?.kind === 'agent') {
       const physical = read().scene.people[next.id].floorId;

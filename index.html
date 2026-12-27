@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="assets/css/99-aloc-workspace.css?v=aloc-v463a-ui467">
 <link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=ui-responsive-v120-ci1-weights1">
 <link rel="stylesheet" href="assets/css/99-attr-workspace.css?v=attr-v464a-ui467">
-<link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610-lab1-focus1-nav2">
+<link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610-lab1-focus1-nav2-weekly1">
 <link rel="stylesheet" href="assets/css/99-audt-workspace.css?v=audt-ui4918-compact">
 <link rel="stylesheet" href="assets/css/98-port-overview.css?v=port-context1">
 <link rel="stylesheet" href="assets/css/99-perf-workspace.css?v=perf-v466-ui467-active1">
@@ -351,6 +351,18 @@
         <span v-if="performanceAttribution">基礎資料生成 <time :datetime="performanceAttribution.ops_metadata?.base_generated_at || performanceAttribution.generated_at">{{ riskTaipeiTime(performanceAttribution.ops_metadata?.base_generated_at || performanceAttribution.generated_at) }}</time></span>
         <details v-if="performanceAttribution" class="port-version-detail"><summary>報告版本資訊</summary><p>引擎：{{ performanceAttribution.engine_version || '—' }}</p><p>報告格式：{{ performanceAttribution.version || '—' }} · 前端支援版本見頁首，不代表模型晉級</p></details>
     </div>
+    <section class="weekly-research" aria-labelledby="weekly-research-title" v-if="isAppReady && cloudHydrated">
+        <div class="weekly-heading">
+            <h3 id="weekly-research-title">本週研究狀態</h3>
+            <span>報告 NAV · TWD <strong>{{ weeklyResearch.nav === null ? '—' : formatNumber(weeklyResearch.nav) }}</strong></span>
+        </div>
+        <p role="status">{{ weeklyResearch.summary }}</p>
+        <div class="weekly-modules">
+            <button v-for="row in weeklyResearch.rows" :key="row.key" type="button" :data-tone="row.tone" @click="goToTab(row.key)">
+                <span>{{ row.label }}</span><strong>{{ row.text }}</strong>
+            </button>
+        </div>
+    </section>
     <details v-if="performanceAttribution?.ops_metadata" class="management-notice" id="ops-report-provenance">
 <summary>OPS 1.0.8｜更新紀錄與研究來源</summary>
 <p class="text-xs">基礎資料 {{ riskTaipeiTime(performanceAttribution.ops_metadata.base_generated_at) }} · 發布 {{ riskTaipeiTime(performanceAttribution.ops_metadata.published_at) }} · {{ performanceAttribution.ops_metadata.mode }} · {{ performanceAttribution.ops_metadata.base_reused?'重用已核證基礎資料':'重新生成基礎資料' }}</p>
@@ -11089,7 +11101,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1-shanken1-detail1-mcstate1-valuation1-focus1-lite1-holdstatus1-nav2-quant1-morning2"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1-shanken1-detail1-mcstate1-valuation1-focus1-lite1-holdstatus1-nav2-quant1-morning2-weekly1"></script>
 <script src="assets/js/quant-main-display.js?v=ui-ia-v110"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
