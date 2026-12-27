@@ -750,3 +750,8 @@ html,body,#app.terminal-bbg {font-size:13px!important}
 /* Empty holdings still need a measurable scrollable table body. */
 #app .holdings-terminal-view #holdings-empty-desktop td {position:static;white-space:normal;box-shadow:none}
 #app .holdings-terminal-view .holdings-empty-message {display:inline-block;position:sticky;left:12px;max-width:220px;white-space:normal}
+
+/* Fraction of securities market value. Marker follows the existing 20% flag. */
+#app.terminal-bbg .hold-weight-track {display:block;position:relative;height:5px;margin:5px 0;background:#314054;min-width:42px}
+#app.terminal-bbg .hold-weight-track i {display:block;height:100%;background:#9cbef5}
+#app.terminal-bbg .hold-weight-track::after {content:"";position:absolute;left:20%;top:-2px;bottom:-2px;border-left:1px solid #fff}

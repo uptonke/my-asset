@@ -118,7 +118,7 @@ class ManagementDashboardTests(unittest.TestCase):
         self.assertIsNotNone(overview.find("tr", attrs={"v-for": "(r,i) in perfVisibleRows"}))
         self.assertIsNotNone(node.find(id="perf-brinson"))
         self.assertIsNotNone(node.find(id="perf-captured"))
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-perf-workspace.css?v=perf-v466-ui467"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/99-perf-workspace.css?v=perf-v466-ui467-active1"))
         import shutil
         import subprocess
         nodejs = shutil.which("node")
@@ -126,10 +126,17 @@ class ManagementDashboardTests(unittest.TestCase):
             self.skipTest("Node required for PERF helper tests")
         bundle = (ROOT / "assets/js/app.bundle.js").read_text(encoding="utf-8")
         helper = bundle[bundle.index("function perfScale("):bundle.index("const perfTickerFilter=ref(")]
+        helper += bundle[bundle.index("function terminalAxis("):bundle.index("function performanceAmount(")]
         script = helper + r"""
 const a=require('node:assert/strict');
 a.equal(perfScale([null,-3,2]),3);
 a.equal(perfScale([]),.001);
+const domains=perfComparisonScale([{portfolio_return_pct:-2,benchmark_return_pct:1,active_return_pp:-3}]);
+a.equal(domains.returns,2);
+a.equal(domains.active,3);
+a.deepEqual(domains.ticks.map(t=>t.position),[0,50,100]);
+a.equal(perfComparisonScale([{active_return_pp:null}]).active,null);
+a.equal(perfComparisonScale([{active_return_pp:0}]).active,.001);
 a.deepEqual(perfBar(-3,3),{left:'0%',width:'50%'});
 a.deepEqual(perfBar(0,3),{left:'50%',width:'0%'});
 a.equal(perfBar(null,3),null);
@@ -326,7 +333,7 @@ a.deepEqual(terminalAxis(null,1),[]);
         # Cache-busting version tracks the current dashboard release.
         links = self.dom.find_all("link", href=lambda h: bool(h and h.split("?", 1)[0] == "assets/css/96-terminal-redesign.css"))
         self.assertEqual(len(links), 1)
-        self.assertEqual(links[0]["href"], "assets/css/96-terminal-redesign.css?v=ui-responsive-v120-ci1")
+        self.assertEqual(links[0]["href"], "assets/css/96-terminal-redesign.css?v=ui-responsive-v120-ci1-weights1")
         self.assertIn("stylesheet", links[0].get("rel", []))
         for token in (".terminal-sidebar", ".terminal-mobile-nav", ".terminal-hero",
                       "grid-template-columns:var(--workbench-sidebar) minmax(0,1fr)",
@@ -777,7 +784,7 @@ a.equal(audtCountDelta({...reg,current:{n:null}},'n'),'—');
         self.assertIn("獨立於上方私人報告期間", node.get_text())
         self.assertIn("非精確 TWR", node.get_text())
         self.assertIn("不同篩選口徑", node.get_text())
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/98-port-overview.css?v=port-v4621a"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/98-port-overview.css?v=port-context1"))
         css = (ROOT / "assets/css/98-port-overview.css").read_text(encoding="utf-8")
         self.assertIn("@media(max-width:640px)", css)
         self.assertNotIn("overflow-x:hidden", css)
@@ -850,6 +857,8 @@ const laterRows=laterDates.map((date,i)=>({date,assets:[1000,1200,800,1000][i]})
 const laterPoints=laterRows.map((r,i)=>({ts:navTrendParseDate(r.date),rawNav:r.assets,value:[100,120,80,100][i]}));
 const full=portOverviewSeries(laterRows,laterPoints);
 const recent=portOverviewSeries(laterRows,laterPoints,'1M');
+assert.equal(recent.linkedFrom,'2026-01-03');
+assert.equal(portOverviewSeries(rows,[]).linkedFrom,null);
 assert.equal(recent.charts[0].count,2);
 assert.equal(recent.charts[1].points[0].value,'-20.00%');
 assert.equal(recent.currentDrawdown,full.currentDrawdown);

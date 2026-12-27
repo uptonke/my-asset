@@ -2203,6 +2203,13 @@ ${JSON.stringify(croCompact(candidates))}
             const valid=(Array.isArray(values)?values:[]).filter(Number.isFinite);
             return Math.max(.001,...valid.map(Math.abs));
         }
+        // Each policy lane keeps its own return (%) and active (pp) domains.
+        function perfComparisonScale(segments) {
+            const returns = perfScale(segments.flatMap(s => [s.portfolio_return_pct, s.benchmark_return_pct]));
+            const active = segments.map(s => s.active_return_pp).filter(Number.isFinite);
+            const ticks = terminalAxis(-returns, returns, '%').filter(t => [0, 50, 100].includes(t.position));
+            return { returns, ticks, active: active.length ? perfScale(active) : null };
+        }
         function perfBar(value,scale) {
             if(!Number.isFinite(value)||!Number.isFinite(scale)||scale<=0)return null;
             return {left:(50+50*Math.min(0,value)/scale)+'%',width:(50*Math.abs(value)/scale)+'%'};
@@ -2924,6 +2931,12 @@ ${JSON.stringify(croCompact(candidates))}
         const autoFxOverlay=computed(()=>autoPriceEnabled.value&&isLoggedIn.value&&cloudHydrated.value&&autoPriceFresh.value?
             extractAutoFxV120(autoPriceSnapshot.value,autoPriceClock.value):null);
         const effectiveExchangeRate=computed(()=>autoFxOverlay.value??exchangeRate.value);
+        // Describe each overlay independently. Manual marks still take priority.
+        const overviewPriceSource = computed(() => {
+            const stocks = !autoPriceEnabled.value ? '股價自動同步關閉'
+                : autoPriceOverlay.value ? '股價已同步' : '股價未同步';
+            return stocks + ' · ' + (autoFxOverlay.value !== null ? '匯率已同步' : '設定匯率');
+        });
         const autoPriceLabel=computed(()=>{
             if(!autoPriceEnabled.value)return '報價顯示 OFF · 後端排程設定每 120 分鐘（非健康證據）';
             if(autoPriceOverlay.value)return 'Sheet 同步 '+new Date(autoPriceSnapshot.value.fetched).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false})+'（非交易所報價時間） · 後端排程設定每 120 分鐘';
@@ -3378,7 +3391,7 @@ function navWindowAvailable(w){return !!w&&w.status!=='UNAVAILABLE'&&Number.isFi
 function navOpen(period){navChangePeriod.value=period;goToTab('performance');}
 function navRefresh(){navRefreshTick.value++;}
 function navReason(w){
-    const reasons={CLOUD_NOT_HYDRATED:'請登入並完成雲端載入',MODULE_LOADING:'歸因模組載入中',MODULE_LOAD_FAILED:'模組載入失敗，請重新整理',PRIVATE_REPORT_REQUIRED:'請重新生成私人績效報告',CUSTOM_REPORT_REQUIRED:'自訂區間需要 v4.7.6 新報告',NO_ELIGIBLE_SNAPSHOT:'沒有符合期間的有效快照',LATEST_SNAPSHOT_NOT_AUTOMATED_PIT:'最新快照缺少自動估值與交易截止證據',CUSTOM_EXACT_SNAPSHOTS_REQUIRED:'請選擇兩個不同的有效快照日期',CUSTOM_INTERVAL_GAP:'自訂區間含缺漏或不可用子期間',CUSTOM_IDENTITY_FAILED:'自訂區間金額核對失敗'};
+    const reasons={MISSING_ENDPOINT:'缺少歷史快照或目前估值，無法比較。',CLOUD_NOT_HYDRATED:'請登入並完成雲端載入',MODULE_LOADING:'歸因模組載入中',MODULE_LOAD_FAILED:'模組載入失敗，請重新整理',PRIVATE_REPORT_REQUIRED:'請重新生成私人績效報告',CUSTOM_REPORT_REQUIRED:'自訂區間需要 v4.7.6 新報告',NO_ELIGIBLE_SNAPSHOT:'沒有符合期間的有效快照',LATEST_SNAPSHOT_NOT_AUTOMATED_PIT:'最新快照缺少自動估值與交易截止證據',CUSTOM_EXACT_SNAPSHOTS_REQUIRED:'請選擇兩個不同的有效快照日期',CUSTOM_INTERVAL_GAP:'自訂區間含缺漏或不可用子期間',CUSTOM_IDENTITY_FAILED:'自訂區間金額核對失敗'};
     return reasons[w?.reason]||w?.reason||'資料不可用';
 }
 
@@ -9802,7 +9815,7 @@ chartFire.update();
                     zeroY:zero?yAt(0):null,yTicks,xTicks,area,line,points:xy};
             };
             const money = x => 'NT$ '+x.toLocaleString('zh-TW',{maximumFractionDigits:0});
-            return {rejected, linkedAvailable:valid, requestedFrom:cutoff===null?null:day(cutoff),
+            return {rejected, linkedAvailable:valid, linkedFrom:valid?day(linked[0].ts):null, requestedFrom:cutoff===null?null:day(cutoff),
                 partial:cutoff!==null && rows.length>0 && rows[0].ts>cutoff,
                 currentDrawdown:valid?performancePct(linked[linked.length-1].dd):'—',
                 maxDrawdown:valid?performancePct(Math.min(...linked.map(p=>p.dd))):'—',
@@ -10165,7 +10178,7 @@ chartFire.update();
                 const charts = portOverviewHistory.value?.charts || [];
                 const obs = portChartPoint(charts[0], portChartCursor.value);
                 const rows = [
-                    { label: '即時 NAV · TWD', value: state === 'ready' ? 'NT$ ' + formatNumber(totalPortfolioNav.value) : '未就緒（' + state + '）', note: '帳本即時估值，非歷史快照' },
+                    { label: '目前資產估值 · TWD', value: state === 'ready' ? 'NT$ ' + formatNumber(totalPortfolioNav.value) : '未就緒（' + state + '）', note: state === 'ready' ? overviewPriceSource.value : '帳本估值尚未就緒' },
                     { label: '歷史圖表期間', value: portChartRange.value, note: '僅裁切顯示，不重設起點或回撤高點' },
                     { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—', note: '獨立於帳本歷史' }
                 ];
@@ -10361,7 +10374,7 @@ chartFire.update();
             const { audit, combined: audtCombined } = rosAudtSummary(report);
             const econState = econDetailBusy.value ? '讀取中' : econDetailError.value ? '讀取失敗' : econDisplayReport.value ? '已載入' : '未展開／尚未載入';
             return [
-                { id: 'PORT-LIVE', label: 'PORT 即時估值', source: '帳本即時估值', status: overviewValuationState.value === 'ready' ? 'NT$ ' + formatNumber(totalPortfolioNav.value) : '未就緒（' + overviewValuationState.value + '）', route: 'summary' },
+                { id: 'PORT-LIVE', label: 'PORT 目前估值', source: overviewValuationState.value === 'ready' ? overviewPriceSource.value : '帳本估值', status: overviewValuationState.value === 'ready' ? 'NT$ ' + formatNumber(totalPortfolioNav.value) : '未就緒（' + overviewValuationState.value + '）', route: 'summary' },
                 { id: 'PORT-HIST', label: 'PORT 歷史觀測', source: '帳本歷史（獨立於私人報告）', status: obs ? `${obs.date} · 共 ${charts[0].count} 筆` : '無有效曲線／樣本不足', route: 'summary' },
                 { id: 'PERF-SNAP', label: 'PERF 私人報告快照', source: report?.nav_as_of ? '截至 ' + report.nav_as_of : '尚無有效報告', status: perfControlStatus.value || '—', route: 'performance' },
                 { id: 'RISK-52W', label: 'RISK 固定 52 週風險窗', source: r52 ? `${r52.start || '—'} ～ ${r52.end || '—'}` : '未提供', status: r52?.status || '—', route: 'risk-attribution' },
@@ -10928,7 +10941,7 @@ chartFire.update();
             reversedTransactions, txForm, historyForm, riskParams, chartMarketInputs, statChartManualInput, perfDispatchAuthorized, perfControlBusy, perfControlActive, perfControlStatus, perfReportRequest, perfReportRead, stats, exchangeRate, effectiveExchangeRate, autoFxOverlay,
             holdingsSearch, holdingsView, holdingsSort, filteredHoldingsCount, holdingsAlertCount, holdingsVisibleStats,
             txFlowMode, txIntent, txTypeOptions, setTxIntent, ledgerDraftPreview,
-            sheetUrl, addTransaction, addHistoryRecord, autoPriceEnabled, autoPriceLabel, togglePriceAuto, syncPriceNow,
+            sheetUrl, addTransaction, addHistoryRecord, autoPriceEnabled, autoPriceLabel, overviewPriceSource, togglePriceAuto, syncPriceNow,
             removeTransaction, removeHistoryByDate, croProtectedNav, manualUpdate, updateMeta, fetchPrices,
             exportAll, exportHoldingsCsv, exportPortfolioPdf, exportAiPortfolioJson, exportAuditGovernanceJson, importData, getTypeColor, getCategoryColorCode, formatNumber, formatQuantity, formatCurrency, formatPercent,
             lastUpdate, displayHistory, enrichedHistory, quantStartDate, dataFrequency,
@@ -10941,7 +10954,7 @@ chartFire.update();
             expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, mcResearchState, econSelectedAsset, econDiagnosticLag, econForecastChart, labTab, labIntercept, labAsset, labSquared, labShock, labNames, labNum, labPct, labP, labData, labView, econDisplayReport, econDetailBusy, econDetailError, econDetailProgress, loadEconometricsDetail, econResearchDashboard, econResearchBusy, econResearchError, econResearchN, econResearchCurrent, econResearchPct, econResearchMb, econResearchP, loadResearchDashboard, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
             attrPeriod, attrPeriodOptions, attrEffectivePeriod, attrCash, attrTrade, attrTickerFilter, attrSideFilter, attrStatusFilter, attrSort, attrAllEvents, attrSides, attrStatuses, attrVisibleEvents,
             audtGroupSnapshots, audtStatusTone, audtReasonLabel, audtCountDelta, audtSnapshotFilter, audtPriorityFilter, audtSnapshotRows, audtSnapshotStatuses, audtSnapshotGroups, audtFindings, audtFindingGroups, audtPriorities, audtSeverityMax,
-            perfScale, perfBar, perfFixed, perfTickerFilter, perfTickerSort, perfVisibleRows,
+            perfScale, perfComparisonScale, perfBar, perfFixed, perfTickerFilter, perfTickerSort, perfVisibleRows,
             navChangePeriod,navChangePeriods,navCustomStart,navCustomEnd,navCustomDates,navRankSort,navRankFilter,navLiveWindow,navHistoricalWeek,navChangeWindow,navChangeChart,navChangeRows,navLiveTop,navWeekTop,navOrderedComponents,navMoney,navResidualMoney,navTone,navBucketLabel,navComponentLabel,navWindowAvailable,navOpen,navRefresh,navReason,
             terminalStatusLabel, terminalAxis,
             syncHoldingsHeaderScroll,
