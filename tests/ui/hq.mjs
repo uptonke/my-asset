@@ -846,8 +846,10 @@ async function grantProjection(page, mobile) {
     const lines = createInterface({ input: service.stdout });
     const { value: folder } = await lines[Symbol.asyncIterator]().next();
     assert.equal(path.dirname(folder), root);
+    let fixture;
     await page.exposeFunction('readGrantFile', name => {
-      assert.ok(['owner.json', 'reply.json'].includes(name));
+      assert.ok(['owner.json', 'reply.json'].includes(name) || (!mobile && name === 'dept.json'));
+      if (fixture && name === 'dept.json') return JSON.stringify(fixture);
       return fs.readFileSync(path.join(folder, name), 'utf8');
     });
     await page.exposeFunction('writeGrantFile', text => {
@@ -874,6 +876,8 @@ async function grantProjection(page, mobile) {
     await page.click('#privateGrants');
     assert.equal(await page.innerText('.grant-status'), '授權狀態未知');
     await page.click('.grants > .grant-connect');
+    const standby = page.locator('.dept-status').filter({ hasText: 'LIVE · 持有人服務待命' });
+    if (!mobile) await standby.waitFor({ timeout: 8000 });
     await page.getByText('確認授權範圍', { exact: true }).click();
     const active = page.locator('.grant-item[data-status="active"]');
     await active.waitFor();
@@ -895,12 +899,28 @@ async function grantProjection(page, mobile) {
       }
       await page.click('.grant-analyze');
       await page.getByText(/分析未完成/).waitFor();
+      await page.locator('.dept-status').filter({ hasText: '本次研究受阻' }).waitFor();
       await page.getByText('重試查詢', { exact: true }).click();
       await active.first().locator('.grant-danger').click();
     }
     await page.locator('.grant-item[data-status="revoked"]').waitFor();
     assert.equal(await active.count(), mobile ? 0 : 2);
-    if (!mobile) assert.ok(await page.isDisabled('.grant-analyze'));
+    if (mobile) assert.equal(await page.isVisible('.dept-disconnect'), false);
+    else {
+      assert.ok(await page.isDisabled('.grant-analyze'));
+      await standby.waitFor({ timeout: 8000 });
+      fixture = JSON.parse(fs.readFileSync(path.join(folder, 'dept.json'), 'utf8'));
+      fixture.run_id = crypto.randomUUID();
+      for (const [phase, text] of [['CIO', 'Noah 正在分析'], ['CRO', 'Noah → Aria']]) {
+        fixture.phase = phase;
+        fixture.seq++;
+        fixture.changed_at = fixture.updated_at = Date.now();
+        await page.locator('.dept-status').filter({ hasText: text }).waitFor({ timeout: 8000 });
+      }
+      await page.click('.dept-disconnect');
+      await page.locator('#directory .row').filter({ hasText: 'Noah Kim' }).getByText(/狀態未知/).waitFor();
+      assert.doesNotMatch(await page.innerText('.dept-status'), /→/);
+    }
     await page.click('#close');
   } finally {
     page.off('dialog', accept);
@@ -931,13 +951,13 @@ async function status() {
     await taskCenter(page, mobile);
     await syntheticResearch(page, mobile);
     await monitorProjection(page, mobile);
-    await grantProjection(page, mobile);
     await page.locator('#directory .row').first().click();
     assert.equal(await page.innerText('#heading'), '成員資料');
     await page.click('#close');
     await page.click('#activity');
     await page.click('#close');
     await decisions(page, mobile ? 'mobile' : 'fallback');
+    await grantProjection(page, mobile);
     await page.click('#pause');
     await page.click('#speed [value="4"]');
     await page.waitForFunction(() => document.querySelector('#time').textContent !== '09:15');

@@ -164,8 +164,8 @@ export function life(start = 0) {
         p.offset = p.ride = p.destination = null;
         p.exiting = false;
         const working = a.state === 'Working';
-        Object.assign(p, point(1, 4.9, 4.3, -Math.PI / 2), {
-          walking: false, sitting: false, active: working, marker: working, label: a.monitor.label,
+        Object.assign(p, a.department ? seats[id] : point(1, 4.9, 4.3, -Math.PI / 2), {
+          walking: false, sitting: !!a.department, active: working, marker: working, label: a.monitor.label,
         });
         continue;
       }

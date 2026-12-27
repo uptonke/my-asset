@@ -35,6 +35,7 @@ const sandbox=vm.createContext({
 });
 const run=code=>vm.runInContext(code,sandbox);
 run(decl+code);
+assert.equal(run('overviewPriceSource.value'),'股價自動同步關閉 · 設定匯率');
 assert.equal(run('autoPriceEnabled.value'),false);
 mounts.forEach(fn=>fn());
 assert.equal(run('autoPriceEnabled.value'),true); // first hydrated owner session
@@ -44,6 +45,7 @@ assert.equal(calls,0);assert.equal(demandCalls,0);
 await run('refreshPriceAuto()');
 assert.equal(run('effectivePriceMap.value.QQQ'),500);
 assert.equal(run('effectivePriceMap.value["00981A.TW"]'),22);
+assert.equal(run('overviewPriceSource.value'),'股價已同步 · 設定匯率');
 assert.equal(run('priceMap.value.QQQ'),450);
 assert.equal(run('effectiveExchangeRate.value'),32.5); // no USD-TWD in packet falls back to manual FX
 assert.equal(calls,1);assert.equal(demandCalls,0); // polling must not invoke provider
@@ -55,6 +57,7 @@ run('holdingsFlat.value.pop()');
 run('autoPriceClock.value=autoPriceSnapshot.value.fetched+8100000');
 assert.equal(run('effectivePriceMap.value.QQQ'),500);
 run('autoPriceClock.value=autoPriceSnapshot.value.fetched+8100001');
+assert.equal(run('overviewPriceSource.value'),'股價未同步 · 設定匯率');
 assert.equal(run('effectivePriceMap.value.QQQ'),450);
 run('autoPriceClock.value=Date.now();autoPriceLastAttempt=0');
 sandbox.document.visibilityState='hidden';
@@ -65,12 +68,15 @@ await run('refreshPriceAuto()');assert.equal(calls,2);assert.equal(demandCalls,0
 assert.equal(run('effectivePriceMap.value.QQQ'),500);
 assert.equal(run('effectiveExchangeRate.value'),31.85);
 assert.equal(run('exchangeRate.value'),32.5); // manual FX remains untouched
+assert.equal(run('overviewPriceSource.value'),'股價已同步 · 匯率已同步');
 run('holdingsFlat.value.push({ticker:"UNKNOWN"})');
 assert.equal(run('effectivePriceMap.value.QQQ'),450); // stock overlay stays fail-closed
 assert.equal(run('effectiveExchangeRate.value'),31.85); // FX overlay stays active if snapshot is fresh
 assert(run('autoPriceLabel.value').includes('USD/TWD Sheet 同步'));
+assert.equal(run('overviewPriceSource.value'),'股價未同步 · 匯率已同步');
 run('holdingsFlat.value.pop()');
 run('autoPriceClock.value=autoPriceSnapshot.value.fetched+8100001');
+assert.equal(run('overviewPriceSource.value'),'股價未同步 · 設定匯率');
 assert.equal(run('effectiveExchangeRate.value'),32.5);
 run('autoPriceClock.value=Date.now();autoPriceLastAttempt=0');
 packet={...makePacket(),quote_count:3,prices:{'00981A':22,QQQ:500,'USD-TWD':0.001}};
