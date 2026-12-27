@@ -1997,3 +1997,46 @@ time {
   padding-top: 9px;
   margin-top: 9px;
 }
+#foldPanel {
+  color: var(--blue);
+  min-height: 44px;
+  background: #edf3ff;
+  font-size: 13px;
+  gap: 4px;
+}
+#panel.compact {
+  top: calc(var(--pad) + 49px);
+  z-index: 3;
+  border-radius: 15px;
+}
+.compact .panel-head {
+  padding: 5px 7px;
+  border: 0;
+}
+.compact #foldPanel {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  text-align: left;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+}
+.compact #foldPanel .icon {
+  transform: rotate(180deg);
+  flex: none;
+}
+.compact #foldLabel {
+  min-width: 0;
+  line-height: 1.5;
+}
+.compact #foldLabel b,
+.compact #foldLabel small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #213855;
+}
+.compact #foldLabel small {
+  font-size: 12px;
+  color: #435c81;
+}

@@ -72,7 +72,8 @@ test('manual sharing binds a fresh channel to one authenticated Terminal session
   const parent = structuredClone(report);
   Object.assign(parent.financial_econometrics, { storage: 'SPLIT_V1', detail_format: 'CHUNKED_JSON_V1',
     detail_sha256: 'a'.repeat(64), detail_bytes: 500, part_count: 1 });
-  const setup = new Function('window', 'cloudWriteBaseline', 'parent', 'Date', `
+  t.mock.method(Date, 'now', () => now);
+  const setup = new Function('window', 'cloudWriteBaseline', 'parent', `
     const ref = value => ({ value }), watch = () => {}, onUnmounted = () => {};
     const performanceAttribution = ref(parent), isLoggedIn = ref(true), cloudHydrated = ref(true);
     const econDisplayReport = ref(null), labData = ref(null);
@@ -80,7 +81,7 @@ test('manual sharing binds a fresh channel to one authenticated Terminal session
     ${src.slice(src.indexOf('function quantSnapshot('), src.indexOf('const flattenHoldingRows ='))}
     return { shareQuant, stopQuantShare, quantSharing };
   `);
-  const session = setup(host, state, parent, { now: () => now });
+  const session = setup(host, state, parent);
   t.after(session.stopQuantShare);
   assert.equal(target, undefined);
   session.shareQuant();

@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="assets/css/99-aloc-workspace.css?v=aloc-v463a-ui467">
 <link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=ui-responsive-v120-ci1-weights1">
 <link rel="stylesheet" href="assets/css/99-attr-workspace.css?v=attr-v464a-ui467">
-<link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610-lab1-focus1">
+<link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610-lab1-focus1-nav2">
 <link rel="stylesheet" href="assets/css/99-audt-workspace.css?v=audt-ui4918-compact">
 <link rel="stylesheet" href="assets/css/98-port-overview.css?v=port-context1">
 <link rel="stylesheet" href="assets/css/99-perf-workspace.css?v=perf-v466-ui467-active1">
@@ -177,10 +177,10 @@
     <aside class="terminal-sidebar" :class="{'ros-active':rosActive}" aria-label="工作台導覽">
       <div class="terminal-mobile-nav">
         <label for="terminal-mobile-view">工作台頁面</label>
-        <select id="terminal-mobile-view" :value="currentTab==='analytics' ? 'analytics:'+analyticsViewMode : currentTab" @change="if ($event.target.value.startsWith('analytics:')) { analyticsViewMode=$event.target.value.split(':')[1]; goToTab('analytics'); } else { goToTab($event.target.value); }">
+        <select id="terminal-mobile-view" :value="currentTab==='analytics' ? 'analytics:'+analyticsViewMode : currentTab==='econometrics' ? econPage : currentTab" @change="if ($event.target.value.startsWith('analytics:')) { analyticsViewMode=$event.target.value.split(':')[1]; goToTab('analytics'); } else { goToTab($event.target.value); }">
           <optgroup label="投資組合"><option value="summary">總覽 Overview</option><option value="holdings">持倉 Holdings</option><option value="monitor">即時監控 Live monitor</option><option value="ledger">交易與記帳 Ledger</option></optgroup>
           <optgroup label="績效與風險"><option value="performance">績效分析 Performance</option><option value="decision-attribution">決策歸因 Decision</option><option value="risk-attribution">風險歸因 Risk attribution</option><option value="analytics:risk">風險管理 Risk tools</option></optgroup>
-          <optgroup label="研究與策略"><option value="advanced">市場分析 Analysis</option><option value="econometrics">金融計量 Econometrics</option><option value="analytics:optimizer">投組最佳化 Optimizer</option><option value="agent">AI 決策研究 AGENT</option></optgroup>
+          <optgroup label="研究與策略"><option value="advanced">市場分析 Analysis</option><option value="econometrics">金融計量 Econometrics</option><option v-for="(label, key) in econPages" :key="key" :value="key">{{ label }}</option><option value="analytics:optimizer">投組最佳化 Optimizer</option><option value="agent">AI 決策研究 AGENT</option></optgroup>
           <optgroup label="政策與治理"><option value="allocation-policy">配置與政策 Allocation</option><option value="governance">稽核與治理 Governance</option></optgroup>
         </select>
       </div>
@@ -197,7 +197,8 @@
         <button type="button" class="terminal-nav-button" @click="analyticsViewMode='risk'; goToTab('analytics')" :aria-current="currentTab==='analytics' && analyticsViewMode==='risk' ? 'page' : null" :class="{ 'is-current': currentTab==='analytics' && analyticsViewMode==='risk' }"><span class="terminal-function-code" aria-hidden="true">RCTL</span><span>風險管理<small>Risk tools</small></span></button>
         <div class="terminal-nav-label">研究與策略</div>
         <button type="button" class="terminal-nav-button" @click="goToTab('advanced')" :aria-current="currentTab==='advanced' ? 'page' : null" :class="{ 'is-current': currentTab==='advanced' }"><span class="terminal-function-code" aria-hidden="true">MKT</span><span>市場分析<small>Analysis</small></span></button>
-        <button type="button" class="terminal-nav-button" @click="goToTab('econometrics')" :aria-current="currentTab==='econometrics' ? 'page' : null" :class="{ 'is-current': currentTab==='econometrics' }"><span class="terminal-function-code" aria-hidden="true">ECON</span><span>金融計量<small>Econometrics</small></span></button>
+        <button type="button" class="terminal-nav-button" @click="goToTab('econometrics')" :aria-current="currentTab==='econometrics' && econPage==='econometrics' ? 'page' : null" :class="{ 'is-current': currentTab==='econometrics' && econPage==='econometrics' }"><span class="terminal-function-code" aria-hidden="true">ECON</span><span>金融計量<small>Econometrics</small></span></button>
+        <button type="button" class="econ-direct" v-for="(label, key) in econPages" :key="key" :data-econ-page="key" @click="goToTab(key)" :aria-current="currentTab==='econometrics' && econPage===key ? 'page' : null">{{ label }}</button>
         <button type="button" class="terminal-nav-button" @click="analyticsViewMode='optimizer'; goToTab('analytics')" :aria-current="currentTab==='analytics' && analyticsViewMode==='optimizer' ? 'page' : null" :class="{ 'is-current': currentTab==='analytics' && analyticsViewMode==='optimizer' }"><span class="terminal-function-code" aria-hidden="true">OPT</span><span>投組最佳化<small>Optimizer</small></span></button>
         <button type="button" class="terminal-nav-button" @click="goToTab('agent')" :aria-current="currentTab==='agent' ? 'page' : null" :class="{ 'is-current': currentTab==='agent' }"><span class="terminal-function-code" aria-hidden="true">AGENT</span><span>AI 決策研究<small>Decision research</small></span></button>
         <div class="terminal-nav-label">政策與治理</div>
@@ -1921,11 +1922,11 @@
                         </details>
                         </section>
                         <section id="research-econometrics" v-show="currentTab === 'econometrics'" class="terminal-page research-group management-group terminal-research-page" aria-label="金融計量研究">
-                            <div class="research-group-head management-group-head"><div><h3>金融計量研究</h3><span>ECON · Financial Econometrics 1.0–1.6.10 · RESEARCH_ONLY</span></div><button type="button" class="management-back" @click="goToTab('summary')">返回總覽</button></div>
+                            <div class="research-group-head management-group-head"><div><h3>{{ econPages[econPage] || '金融計量研究' }}</h3><span>ECON · Financial Econometrics 1.0–1.6.10 · RESEARCH_ONLY</span></div><button type="button" class="management-back" @click="goToTab('summary')">返回總覽</button></div>
 
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 基礎資料生成 <time :datetime="performanceAttribution?.ops_metadata?.base_generated_at || performanceAttribution?.generated_at || null">{{ riskTaipeiTime(performanceAttribution?.ops_metadata?.base_generated_at || performanceAttribution?.generated_at) }}</time></div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
-                            <p v-if="performanceAttribution" class="terminal-report-source" role="status">
+                            <p v-if="performanceAttribution && econPage==='econometrics'" class="terminal-report-source" role="status">
                                 <template v-if="labData?.gmm?.status==='OK' && Number.isFinite(labData.gmm.p_value)">因子定價 · {{ labData.n }} 週截至 {{ labData.end }} · Hansen J 檢定 p {{ labP(labData.gmm.p_value) }}，{{ labData.gmm.p_value < 0.05 ? '在 5% 水準拒絕定價限制' : '在 5% 水準未拒絕定價限制' }}。</template>
                                 <template v-else>{{ econDetailBusy ? econDetailProgress : econDetailError ? '計量明細讀取失敗，可在下方重試。' : econDisplayReport ? '本期無可用的因子定價檢定結果。' : '計量明細尚未載入。' }}</template>
                             </p>
@@ -1933,7 +1934,7 @@
                                 <button type="button" class="terminal-secondary-button" @click="shareQuant">{{ quantSharing ? '停止分享' : '開啟 HQ 量化研究部' }}</button>
                                 <span role="status">{{ quantNotice || '在新分頁分享模型狀態、診斷標記與時間。持倉和數值留在終端機。' }}</span>
                             </div>
-                        <details id="monte-carlo-research-v249" class="production-diagnostic policy-console mc-dashboard">
+                        <details id="monte-carlo-research-v249" v-if="currentTab==='econometrics' && econPage==='econ-mc'" :open="true" class="production-diagnostic policy-console mc-dashboard">
 <summary class="research-module-head"><span class="research-module-name">蒙地卡羅風險研究<small>{{ performanceAttribution?.monte_carlo_research?.version || 'Monte Carlo' }} · RESEARCH_ONLY</small></span><span class="research-state">{{ mcResearchState.status }}</span></summary>
 <div class="research-module-body mc-body" v-if="!mcResearchState.note && performanceAttribution?.monte_carlo_research?.research_only === true && performanceAttribution?.monte_carlo_research?.execution_permission === false">
 <template v-for="m in [performanceAttribution.monte_carlo_research]" :key="m.version">
@@ -2180,11 +2181,14 @@
 <div v-for="(r,i) in m.model_risk.mcs.filter(r=>r.status==='BLOCKED')" :key="i" class="mc-block-row"><strong>{{ r.group==='RELIABLE_10'?'十模型組':'邊界＋HS' }} · {{ r.horizon_weeks }}週 · {{ (100*r.level).toFixed(1) }}% · {{ r.score }}</strong><small>n={{ r.n }} / {{ r.minimum_n ?? '—' }} · 預期尾部 {{ r.expected_tail.toFixed(2) }} · 尚缺 {{ r.missing_n ?? '—' }}</small><small :title="r.reason">{{ r.reason==='INSUFFICIENT_SAMPLE_OR_EXPECTED_TAIL'?'樣本或預期尾部不足':r.reason }}</small></div></details></div></div>
 </template></div><p v-else class="mc-note">{{ mcResearchState.note }}</p>
 </details>
-                        <details class="production-diagnostic policy-console mc-dashboard" v-if="performanceAttribution?.monte_carlo_prospective?.research_only === true && performanceAttribution?.monte_carlo_prospective?.execution_permission === false">
+                        <template v-if="currentTab==='econometrics' && econPage==='econ-archive'">
+<details id="mc-prospective-archive" :open="true" class="production-diagnostic policy-console mc-dashboard" v-if="performanceAttribution?.monte_carlo_prospective?.research_only === true && performanceAttribution?.monte_carlo_prospective?.execution_permission === false">
 <summary class="research-module-head"><span class="research-module-name">MC 前瞻驗證封存<small>MC 2.6.16 · {{ performanceAttribution.monte_carlo_prospective.status }}</small></span></summary>
 <div class="research-module-body mc-body"><template v-for="p in [performanceAttribution.monte_carlo_prospective]" :key="p.protocol"><p class="mc-note">獨立於回溯運算上限；固定每個起點的持倉與預測，只接受新鮮週資料，不回填或覆寫。僅 Normal Shrink、Student-t Shrink、歷史模擬，非實際 NAV 績效。</p><div class="mc-meta"><span>已封存 {{ p.archived_weeks }} 週</span><span>{{ p.first_origin || '—' }} ～ {{ p.last_origin || '—' }}</span></div><p class="mc-note" v-if="p.status==='NOT_ENABLED' || p.status==='SCHEMA_NOT_INSTALLED'">須安裝私有 SQL 並啟用 MC_PROSPECTIVE_ENABLED，才會收集新預測。</p>
 <div v-for="r in p.scores || []" :key="r.horizon_weeks" class="mc-section"><h4>{{ r.horizon_weeks }}週 · {{ r.matched }} 筆成熟共同觀測</h4><div class="mc-meta">計畫成熟 {{ r.scheduled_matured_since_protocol_start }} · 未配對 {{ r.missing_matured_since_protocol_start }} · 已封存起點 {{ r.archived_origins }}</div><p class="mc-note">依目前門檻，95%／97.5%／99% 仍缺 {{ Math.max(0,100-r.matched) }}／{{ Math.max(0,200-r.matched) }}／{{ Math.max(0,500-r.matched) }} 筆；僅描述性累積，不自動執行 MCS。</p></div></template></div></details>
-<details id="mc-dcc-prospective-v2712" class="production-diagnostic policy-console mc-dashboard">
+<p v-else class="management-notice">目前沒有可顯示的 MC 前瞻封存資料。</p>
+</template>
+<details id="mc-dcc-prospective-v2712" v-if="currentTab==='econometrics' && econPage==='econ-dcc'" :open="true" class="production-diagnostic policy-console mc-dashboard">
 <summary class="research-module-head"><span class="research-module-name">DCC 前瞻模型驗證<small>MC 2.7.12 · RESEARCH_ONLY</small></span><span class="research-state">{{ performanceAttribution?.monte_carlo_dcc_prospective?.status || '未啟用／待更新報告' }}</span></summary>
 <div class="research-module-body mc-body">
 <p class="mc-note">獨立於回溯研究與 MC 2.6.16。三種收縮率 × CCC/DCC × Normal/T5，共 12 候選。每個起點固定權重與模型；提前一週，先模擬但不計入損益，再預測 1 或 13 週。非實際 NAV、非交易核准。</p>
@@ -2204,7 +2208,7 @@
 <p class="mc-note">固定非重疊起點相位；缺失週不補登、不跨缺口檢定。所有分數僅研究用途，不按回測或前瞻分數自動選模。</p>
 </template></template><p v-else class="mc-note">尚無符合研究權限的私人前瞻報告。請先安裝 SQL、設定變數，再執行 Update Private Performance Attribution。</p>
 </div></details>
-<details id="econ-research-dashboard-v1711" class="production-diagnostic policy-console" @toggle="loadResearchDashboard($event)">
+<details id="econ-research-dashboard-v1711" v-if="currentTab==='econometrics' && econPage==='econ-governance'" :open="true" class="production-diagnostic policy-console" @toggle="loadResearchDashboard($event)">
 <summary class="research-module-head"><span class="research-module-name">研究治理與穩健性<small>ECON 1.7 · Research Governance &amp; Robustness</small></span><span class="research-state">RESEARCH_ONLY</span></summary>
 <div class="research-module-body space-y-3">
 <div class="management-notice">所有數值來自已核證的伺服器研究快照；不重算、不交易、不晉級。正式統計推論仍受阻擋。</div>
@@ -2262,7 +2266,7 @@
 </template></template>
 <p v-else-if="!econResearchBusy && !econResearchError" class="text-xs">請載入私有研究治理快照。</p>
 </div></details>
-<details id="financial-econometrics-v11" class="production-diagnostic policy-console" @toggle="loadEconometricsDetail($event)">
+<details id="financial-econometrics-v11" v-if="currentTab==='econometrics' && econPage==='econometrics'" :open="true" class="production-diagnostic policy-console" @toggle="loadEconometricsDetail($event)">
 <summary class="research-module-head"><span class="research-module-name">金融計量研究<small>Financial Econometrics · 1.0–1.6.10</small></span><span class="research-state">{{ performanceAttribution?.financial_econometrics?.status || '待更新報告' }}</span></summary>
 <div v-if="econDisplayReport?.panel" class="research-module-body space-y-3">
 <template v-for="e in [econDisplayReport]" :key="e.version">
@@ -11082,7 +11086,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1-shanken1-detail1-mcstate1-valuation1-focus1-lite1-holdstatus1-quant1"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1-shanken1-detail1-mcstate1-valuation1-focus1-lite1-holdstatus1-nav2-quant1"></script>
 <script src="assets/js/quant-main-display.js?v=ui-ia-v110"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>

@@ -1675,6 +1675,13 @@ ${JSON.stringify(croCompact(candidates))}
         }
 
         const currentTab = ref('summary');
+        const econPages = Object.freeze({
+            'econ-mc': '蒙地卡羅研究',
+            'econ-archive': 'MC 前瞻封存',
+            'econ-dcc': 'DCC 前瞻驗證',
+            'econ-governance': '研究治理與穩健性'
+        });
+        const econPage = ref('econometrics');
         const econControlsOpen = ref(false);
         const analyticsViewMode = ref('risk');
         const isAiExpanded = ref(false);
@@ -10122,14 +10129,11 @@ chartFire.update();
 
         const goToTab = (tab) => {
             if (!tab) return;
-            currentTab.value = tab;
-            // ECON has its own route; retain authenticated, report-scoped lazy loading.
-            if (tab === 'econometrics') nextTick(() => {
-                if (currentTab.value !== 'econometrics') return;
-                const panel = document.getElementById('financial-econometrics-v11');
-                if (panel && !panel.open) panel.open = true;
-                else if (panel) loadEconometricsDetail();
-            });
+            if (tab === 'econometrics' || Object.hasOwn(econPages, tab)) {
+                econControlsOpen.value = false;
+                econPage.value = tab;
+                currentTab.value = 'econometrics';
+            } else currentTab.value = tab;
             try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (err) {}
         };
 
@@ -10477,7 +10481,7 @@ chartFire.update();
         function chooseResearchRoute(key) {
             if (!rosActive.value || !rosRoutes.some(row => row[1] === key)) return;
             closeResearchPalette(false);
-            if (key !== rosRouteKey.value) {
+            if (key !== rosRouteKey.value || (key === 'econometrics' && econPage.value !== key)) {
                 if (key.startsWith('analytics:')) {
                     analyticsViewMode.value = key.split(':')[1];
                     goToTab('analytics');
@@ -11043,7 +11047,7 @@ chartFire.update();
 
         return {
             filteredHoldingsGroups, holdingsVisibleStats, analyticsViewMode, holdingsActionFilter, holdingsViewOptions, holdingsSortOptions, holdingsActionSummary, holdPlanByTicker, goToTab, historyIntegrityRisk, historyIntegrityBadge, alertCenterItems, alertCenterSections, tradeBufferBasePct, tradeBufferPresets, tradeBufferProfile, applyTradeBuffer, nudgeTradeBuffer, rebalanceCockpitRows, rebalanceCockpitBuckets, tradeBufferSummary, rebalancePostTradeEstimate, txPreview,
-            currentTab, econControlsOpen, showHistoryModal, isUpdating,
+            currentTab, econPages, econPage, econControlsOpen, showHistoryModal, isUpdating,
             rosAllowed, rosActive, rosLayout, rosInspector, rosTray, rosTrayTab, rosSelectedHolding, rosAllHoldings, rosHoldingResults, rosHoldingMatchCount, rosSelectedHoldingDetail, rosEvidenceRows, rosTaskRows, rosQuery, rosCurrent, rosResults, rosIsMigrated, rosInspectorSummary, setResearchLayout, setResearchTrayTab, onResearchTrayTabKey, selectResearchHolding, clearResearchHolding, toggleResearchInspector, toggleResearchTray, closeResearchInspector, closeResearchTray, openResearchPalette, closeResearchPalette, onResearchPaletteClosed, chooseResearchRoute, onResearchPaletteKey,
             policyMinDate, policyDisplayStatus, policyBuckets, policyLimitFields, policyConsole, policyBusy, policyError, policyNotice, policyDraft, policyPreview, policyConfirmed, policyHistory, policyTotal, policyValidation, policyLoad, policyNewDraft, policyCopyResearch, policyPrepare, policyApprove,
             transactions, groupedHoldings, filteredGroupedHoldings, categoryTotals, riskTotals, portfolioStats,
