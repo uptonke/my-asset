@@ -28,12 +28,12 @@
 #portfolio-overview .port-chart svg {width:100%;height:112px;display:block;overflow:visible}
 #portfolio-overview .port-chart-axis {display:flex;justify-content:space-between;gap:4px}
 #portfolio-overview .port-chart-axis small {font-size:11px}
-#portfolio-overview .port-chart-line {stroke:#d9ad57;stroke-width:2;vector-effect:non-scaling-stroke}
-#portfolio-overview .port-chart-dot {fill:#d9ad57}
-#portfolio-overview .port-chart-ret .port-chart-line {stroke:#73c8ff}
-#portfolio-overview .port-chart-ret .port-chart-dot {fill:#73c8ff}
-#portfolio-overview .port-chart-dd .port-chart-line {stroke:#4ade80}
-#portfolio-overview .port-chart-dd .port-chart-dot {fill:#4ade80}
+#portfolio-overview .port-chart-line {stroke:#9cbef5;stroke-width:2;vector-effect:non-scaling-stroke}
+#portfolio-overview .port-chart-dot {fill:#9cbef5}
+#portfolio-overview .port-chart-ret .port-chart-line {stroke:#61d4c2}
+#portfolio-overview .port-chart-ret .port-chart-dot {fill:#61d4c2}
+#portfolio-overview .port-chart-dd .port-chart-line {stroke:#f3b960}
+#portfolio-overview .port-chart-dd .port-chart-dot {fill:#f3b960}
 #portfolio-overview .port-chart-zero {stroke:#526682;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
 #portfolio-overview .port-empty {min-height:80px;display:grid;place-items:center}
 #portfolio-overview .port-warning {font-size:12px;color:#e8b763}
@@ -84,7 +84,7 @@
 #app.terminal-bbg #portfolio-overview .port-dd-kpis>div {min-width:0}
 #app.terminal-bbg #portfolio-overview .port-chart-kpi strong {font-size:21px;line-height:1.25}
 #portfolio-overview .port-chart-hit {fill:transparent;pointer-events:all;cursor:crosshair;touch-action:pan-y}
-#portfolio-overview .port-dd-area {fill:#4ade80;fill-opacity:.09;stroke:none;pointer-events:none}
+#portfolio-overview .port-dd-area {fill:#f3b960;fill-opacity:.09;stroke:none;pointer-events:none}
 #portfolio-overview .port-chart-dot {stroke:none;pointer-events:none}
 #portfolio-overview .port-chart-zero {stroke-width:1;stroke:#64748b}
 #portfolio-overview .port-shared-timeline {display:grid;gap:3px;padding:8px 12px;border:1px solid #293548;border-radius:8px;min-width:0}
@@ -93,3 +93,27 @@
 #portfolio-overview .port-timeline-head strong {font-variant-numeric:tabular-nums}
 #portfolio-overview .port-shared-timeline .port-point-slider {margin:0}
 @media(max-width:640px) {#portfolio-overview .port-chart-kpi {min-height:48px} #portfolio-overview .port-shared-timeline .port-point-slider {height:36px}}
+
+/* Valuation and chart scope stay visible when details are collapsed. */
+.port-price-context {font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+.port-price-context [role=status] {color:#c4dcff;font-weight:600}
+.port-price-context summary {cursor:pointer;color:#afbed3;min-height:24px}
+.port-price-context small {display:block;margin-top:4px}
+.port-price-context summary:focus-visible,
+#portfolio-overview .port-chart-range button:focus-visible {outline:2px solid #9cbef5;outline-offset:2px}
+#portfolio-overview .port-range-context {display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 10px;font-size:12px}
+#portfolio-overview .port-range-context b {color:#b3d0fa}
+#port-nav-change .port-nav-figures {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px}
+#port-nav-change .port-nav-figures strong {display:block;overflow-wrap:anywhere}
+#app.terminal-bbg #port-nav-change .nav-change-mini {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1.25fr);align-items:center;
+}
+#app.terminal-bbg #port-nav-change .nav-change-mini>strong {text-align:right;overflow-wrap:anywhere;white-space:normal}
+#port-nav-change .port-pnl-track {position:relative;height:7px;background:#293648}
+#port-nav-change .port-pnl-track::before {content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid #bccadc}
+#port-nav-change .port-pnl-track i {position:absolute;height:100%;background:currentColor}
+@media(max-width:640px) {
+  #portfolio-overview .port-chart-range {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%}
+  #portfolio-overview .port-chart-range button {padding:4px 0;min-width:0;min-height:44px}
+  .port-price-context summary {padding:5px 0}
+}

@@ -28,12 +28,12 @@
 <link rel="stylesheet" href="assets/css/95-research-workspace.css?v=management-v46">
 <link rel="stylesheet" href="assets/css/94-ui-consistency.css?v=ui469">
 <link rel="stylesheet" href="assets/css/99-aloc-workspace.css?v=aloc-v463a-ui467">
-<link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=ui-responsive-v120-ci1">
+<link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=ui-responsive-v120-ci1-weights1">
 <link rel="stylesheet" href="assets/css/99-attr-workspace.css?v=attr-v464a-ui467">
 <link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610-lab1">
 <link rel="stylesheet" href="assets/css/99-audt-workspace.css?v=audt-ui4918-compact">
-<link rel="stylesheet" href="assets/css/98-port-overview.css?v=port-v4621a">
-<link rel="stylesheet" href="assets/css/99-perf-workspace.css?v=perf-v466-ui467">
+<link rel="stylesheet" href="assets/css/98-port-overview.css?v=port-context1">
+<link rel="stylesheet" href="assets/css/99-perf-workspace.css?v=perf-v466-ui467-active1">
 <link rel="stylesheet" href="assets/css/99-agent-workspace.css?v=agent1864">
 <link rel="stylesheet" href="assets/css/100-ui-visual-system.css?v=ui-v130">
 <link rel="stylesheet" href="assets/css/101-ui-workspace-refinement.css?v=ui-v140">
@@ -318,9 +318,17 @@
 
             <!-- ===== Summary Tab ===== -->
             <section v-show="currentTab === 'summary'" class="terminal-overview-page terminal-page">
-                <div class="terminal-page-heading"><div><p class="terminal-eyebrow">PORT &lt;GO&gt; / PORTFOLIO MONITOR</p><h2>投資組合總覽</h2><p>即時估值、歷史績效與主要風險</p></div><div class="ia-priority-nav"><button type="button" class="terminal-secondary-button" @click="$event.currentTarget.ownerDocument.getElementById('portfolio-overview').focus({preventScroll:true}); $event.currentTarget.ownerDocument.getElementById('portfolio-overview').scrollIntoView({block:'start'})">歷史績效與風險</button><button type="button" class="terminal-secondary-button" @click="$event.currentTarget.ownerDocument.getElementById('port-nav-change').focus({preventScroll:true}); $event.currentTarget.ownerDocument.getElementById('port-nav-change').scrollIntoView({block:'start'})">NAV 變動歸因</button><button type="button" class="terminal-secondary-button" @click="goToTab('monitor')">即時監控 <i class="fas fa-arrow-right" aria-hidden="true"></i></button></div></div>
-                <section class="terminal-hero" aria-label="即時帳本估值" :data-portfolio-readiness="overviewValuationState" :aria-busy="overviewValuationState==='loading'">
-                    <div class="terminal-hero-primary"><span>即時總資產淨值 · TWD</span><strong>{{ overviewValuationState==='ready' ? 'NT$ '+formatNumber(totalPortfolioNav) : '—' }}</strong><small role="status" v-if="overviewValuationState!=='ready'">{{ overviewValuationState==='loading' ? '正在載入雲端帳本…' : overviewValuationState==='missing' ? '雲端帳本缺少有效資料，無法估值。' : '雲端帳本讀取未完成，未確認快取不作即時估值。' }}</small><small v-else>目前帳本與庫存估值，非歷史 NAV 快照 · {{ autoPriceLabel }}</small></div>
+                <div class="terminal-page-heading"><div><p class="terminal-eyebrow">PORT &lt;GO&gt; / PORTFOLIO MONITOR</p><h2>投資組合總覽</h2><p>帳本估值、歷史績效與主要風險</p></div><div class="ia-priority-nav"><button type="button" class="terminal-secondary-button" @click="$event.currentTarget.ownerDocument.getElementById('portfolio-overview').focus({preventScroll:true}); $event.currentTarget.ownerDocument.getElementById('portfolio-overview').scrollIntoView({block:'start'})">歷史績效與風險</button><button type="button" class="terminal-secondary-button" @click="$event.currentTarget.ownerDocument.getElementById('port-nav-change').focus({preventScroll:true}); $event.currentTarget.ownerDocument.getElementById('port-nav-change').scrollIntoView({block:'start'})">NAV 變動歸因</button><button type="button" class="terminal-secondary-button" @click="goToTab('monitor')">即時監控 <i class="fas fa-arrow-right" aria-hidden="true"></i></button></div></div>
+                <section class="terminal-hero" aria-label="目前帳本估值" :data-portfolio-readiness="overviewValuationState" :aria-busy="overviewValuationState==='loading'">
+                    <div class="terminal-hero-primary"><span>目前資產估值 · TWD</span><strong>{{ overviewValuationState==='ready' ? 'NT$ '+formatNumber(totalPortfolioNav) : '—' }}</strong><small role="status" v-if="overviewValuationState!=='ready'">{{ overviewValuationState==='loading' ? '正在載入雲端帳本…' : overviewValuationState==='missing' ? '雲端帳本缺少有效資料，無法估值。' : '雲端帳本讀取未完成，未確認快取不作估值。' }}</small>
+                        <div v-else class="port-price-context">
+                            <div role="status">{{ overviewPriceSource }}</div>
+                            <details><summary>估值來源與時間</summary>
+                                <small>目前帳本與庫存估值，非歷史 NAV 快照。個別標的優先採用手動價格。未同步時使用儲存價格，缺價時依成本估算。</small>
+                                <small>{{ autoPriceLabel }}</small>
+                            </details>
+                        </div>
+                    </div>
                     <div class="terminal-hero-stat"><span>閒置現金</span><strong :class="overviewValuationState==='ready' &amp;&amp; isCashNegative ? 'text-red-400' : ''">{{ overviewValuationState==='ready' ? 'NT$ '+formatNumber(cashBalance) : '—' }}</strong><small>{{ overviewValuationState!=='ready' ? '帳本待確認' : isCashNegative ? '餘額為負，請檢查 Ledger' : isCashTooHigh ? '比例大於 50%，請確認出金' : '帳本結算' }}</small></div>
                     <div class="terminal-hero-stat"><span>股票市值</span><strong>{{ overviewValuationState==='ready' ? 'NT$ '+formatNumber(totalStockValueTwd) : '—' }}</strong><small>持倉成本 {{ overviewValuationState==='ready' ? 'NT$ '+formatNumber(totalStockCostTwd) : '—' }}</small></div>
                     <div class="terminal-hero-stat"><span>股票未實現損益</span><strong :class="overviewValuationState==='ready' ? (totalStockUnrealizedPL >= 0 ? 'text-red-400' : 'text-green-400') : ''">{{ overviewValuationState==='ready' ? (totalStockUnrealizedPL >= 0 ? '+' : '')+formatNumber(totalStockUnrealizedPL) : '—' }}</strong><small>股票報酬率 {{ overviewValuationState==='ready' ? totalStockReturnRate+'%' : '—' }}</small></div>
@@ -332,7 +340,7 @@
                     <button type="button" @click="goToTab('ledger')"><i class="fas fa-book" aria-hidden="true"></i> 交易流水帳 <span>記帳與核對</span></button>
                 </section>
                 <section id="portfolio-overview" tabindex="-1" class="management-overview research-overview port-executive" aria-label="投資管理總覽">
-    <div class="management-title"><div><h2>歷史績效與風險</h2><p>私人報告 · 不與上方即時估值混用</p></div><span class="management-version">PORT UI v4.6.2.1a</span></div>
+    <div class="management-title"><div><h2>歷史績效與風險</h2><p>私人報告 · 不與上方帳本估值混用</p></div><span class="management-version">PORT UI v4.6.2.1a</span></div>
     <div class="management-source port-report-source">
         <span>私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong></span>
         <span v-if="performanceAttribution">基礎資料生成 <time :datetime="performanceAttribution.ops_metadata?.base_generated_at || performanceAttribution.generated_at">{{ riskTaipeiTime(performanceAttribution.ops_metadata?.base_generated_at || performanceAttribution.generated_at) }}</time></span>
@@ -351,7 +359,7 @@
                     </template>
                     
     <div class="management-period port-period" v-if="performanceAttributionWindows.length">
-        <label for="management-period">實際損益期間</label>
+        <label for="management-period">報告損益期間</label>
         <select id="management-period" v-model="performanceAttributionPeriod"><option v-for="k in performanceAttributionWindows" :key="k" :value="k">{{ k==='SI'?'有效觀測期以來':k }}</option></select>
         <span>實際 {{ performancePnlWindow?.start || '—' }} ～ {{ performancePnlWindow?.end || '—' }} · {{ terminalStatusLabel(performancePnlWindow?.status) }}</span>
     </div>
@@ -362,8 +370,13 @@
     <section class="port-block port-history" aria-label="帳本歷史曲線">
         <div class="port-block-head"><div><h3>歷史曲線</h3><p>帳本 NAV 快照及既有 Dietz 連結序列 · 獨立於上方私人報告期間</p></div><a class="port-detail-link" href="#research-performance" @click.prevent="goToTab('performance')">完整績效 →</a></div>
         <div class="port-chart-controls">
-            <div class="port-chart-range" role="group" aria-label="歷史圖表期間">
+            <div class="port-chart-range" role="group" aria-label="歷史圖表期間" aria-describedby="port-range-scope">
                 <button type="button" v-for="range in portChartRanges" :key="range" :aria-pressed="portChartRange===range" @click="portChartRange=range; portChartCursor=null">{{ range }}</button>
+            </div>
+            <div class="port-range-context" id="port-range-scope" aria-live="polite" aria-atomic="true">
+                <b>僅縮放圖表</b>
+                <small v-if="portOverviewHistory.linkedFrom">報酬自 {{ portOverviewHistory.linkedFrom }} 起算 · 回撤沿用全歷史高點</small>
+                <small v-else>不影響報告損益期間</small>
             </div>
             <small v-if="portOverviewHistory.requestedFrom">目標起日 {{ portOverviewHistory.requestedFrom }}<span v-if="portOverviewHistory.partial"> · 歷史不足，僅顯示現有觀測</span></small>
             <small v-else>全部有效歷史</small>
@@ -423,28 +436,44 @@
             <a class="" href="#research-quality" @click.prevent="goToTab('governance')"><span>稽核狀態</span><strong :class="portStatusTone(performanceAttribution?.actual_portfolio_audit?.status)">{{ performanceAttribution?.actual_portfolio_audit?.status || '—' }}</strong><small>數學核對不等於券商對帳</small></a>
         </div>
     </section>
-    <p class="management-footnote">私人歷史報告與上方即時庫存估值不可直接混用；「—」代表未提供有效數值。研究估計不代表 Alpha、政策批准或交易指令。</p>
+    <p class="management-footnote">私人歷史報告與上方目前庫存估值不可直接混用；「—」代表未提供有效數值。研究估計不代表 Alpha、政策批准或交易指令。</p>
 </section>
                 <section id="port-nav-change" tabindex="-1" class="port-block nav-change-overview" aria-label="總資產變動歸因">
-        <div class="port-block-head"><div><h3>總資產變動歸因</h3><p>NAV Change Attribution · TWD · 歷史與即時分開</p></div><button type="button" class="port-detail-link" @click="navOpen('LIVE')">完整歸因 →</button></div>
+        <div class="port-block-head"><div><h3>總資產變動歸因</h3><p>TWD · 暫估與歷史分列，各欄長條按該欄最大損益絕對值縮放</p></div><button type="button" class="port-detail-link" @click="navOpen('LIVE')">完整歸因 →</button></div>
         <div class="nav-change-overview-grid">
             <article class="ws-card"><div class="nav-change-title"><strong>最近快照至今</strong><button type="button" class="port-detail-link" @click="navRefresh()">重新計算</button></div>
                 <small>{{ navLiveWindow.start || '—' }} ～ {{ navLiveWindow.end || '—' }} · {{ navLiveWindow.status }}</small>
                 <template v-if="navWindowAvailable(navLiveWindow)">
-                    <strong class="nav-change-amount" :class="navTone(navLiveWindow.nav_change_twd)">{{ navMoney(navLiveWindow.nav_change_twd) }}</strong>
-                    <small>扣除外部資金流 {{ navMoney(navLiveWindow.actual_pnl_twd) }} · 殘差 {{ navResidualMoney(navLiveWindow.components_twd?.unexplained_twd) }}</small>
-                    <div v-for="r in navLiveTop" :key="r.ticker" class="nav-change-mini"><span>{{ r.ticker }}</span><strong :class="navTone(r.pnl_twd)">{{ navMoney(r.pnl_twd) }}</strong></div>
+                    <div class="port-nav-figures">
+                        <div><small>淨值變動</small><strong class="nav-change-amount" :class="navTone(navLiveWindow.nav_change_twd)">{{ navMoney(navLiveWindow.nav_change_twd) }}</strong></div>
+                        <div><small>扣除外部資金流後損益</small><strong class="nav-change-amount" :class="navTone(navLiveWindow.actual_pnl_twd)">{{ navMoney(navLiveWindow.actual_pnl_twd) }}</strong></div>
+                    </div>
+                    <small>未解釋殘差 {{ navResidualMoney(navLiveWindow.components_twd?.unexplained_twd) }}</small>
+                    <small v-if="navLiveTop.length">標的損益 · 依絕對值取前 3 名</small>
+                    <div v-for="r in navLiveTop" :key="r.ticker" class="nav-change-mini">
+                        <span>{{ r.ticker }}</span>
+                        <div class="port-pnl-track" aria-hidden="true"><i :class="navTone(r.pnl_twd)" :style="perfBar(r.pnl_twd,perfScale(navLiveTop.map(row => row.pnl_twd)))"></i></div>
+                        <strong :class="navTone(r.pnl_twd)">{{ navMoney(r.pnl_twd) }}</strong>
+                    </div>
                     <small>估值時間 {{ riskTaipeiTime(navLiveWindow.evaluated_at) }}；非行情時間。行情／FX 新鮮度未核證。</small>
                 </template><p v-else class="ws-empty">{{ navReason(navLiveWindow) }}</p>
-                <button type="button" class="port-detail-link" @click="navOpen('LIVE')">即時暫估詳情 →</button>
+                <button type="button" class="port-detail-link" @click="navOpen('LIVE')">目前暫估詳情 →</button>
             </article>
             <article class="ws-card"><strong>最近一週 · 歷史快照</strong>
                 <small>{{ navHistoricalWeek.start || '—' }} ～ {{ navHistoricalWeek.end || '—' }} · {{ navHistoricalWeek.status }}</small>
                 <template v-if="navWindowAvailable(navHistoricalWeek)">
-                    <strong class="nav-change-amount" :class="navTone(navHistoricalWeek.nav_change_twd)">{{ navMoney(navHistoricalWeek.nav_change_twd) }}</strong>
-                    <small>扣除外部資金流 {{ navMoney(navHistoricalWeek.actual_pnl_twd) }} · 殘差 {{ navResidualMoney(navHistoricalWeek.components_twd?.unexplained_twd) }}</small>
-                    <div v-for="r in navWeekTop" :key="r.ticker" class="nav-change-mini"><span>{{ r.ticker }}</span><strong :class="navTone(r.pnl_twd)">{{ navMoney(r.pnl_twd) }}</strong></div>
-                    <small>按損益絕對值排序 · 歷史估值重建</small>
+                    <div class="port-nav-figures">
+                        <div><small>淨值變動</small><strong class="nav-change-amount" :class="navTone(navHistoricalWeek.nav_change_twd)">{{ navMoney(navHistoricalWeek.nav_change_twd) }}</strong></div>
+                        <div><small>扣除外部資金流後損益</small><strong class="nav-change-amount" :class="navTone(navHistoricalWeek.actual_pnl_twd)">{{ navMoney(navHistoricalWeek.actual_pnl_twd) }}</strong></div>
+                    </div>
+                    <small>未解釋殘差 {{ navResidualMoney(navHistoricalWeek.components_twd?.unexplained_twd) }}</small>
+                    <small v-if="navWeekTop.length">標的損益 · 依絕對值取前 3 名</small>
+                    <div v-for="r in navWeekTop" :key="r.ticker" class="nav-change-mini">
+                        <span>{{ r.ticker }}</span>
+                        <div class="port-pnl-track" aria-hidden="true"><i :class="navTone(r.pnl_twd)" :style="perfBar(r.pnl_twd,perfScale(navWeekTop.map(row => row.pnl_twd)))"></i></div>
+                        <strong :class="navTone(r.pnl_twd)">{{ navMoney(r.pnl_twd) }}</strong>
+                    </div>
+                    <small>歷史估值重建</small>
                 </template><p v-else class="ws-empty">{{ navReason(navHistoricalWeek) }}</p>
                 <button type="button" class="port-detail-link" @click="navOpen('1W')">歷史歸因詳情 →</button>
             </article>
@@ -1261,8 +1290,50 @@
 <div class="ws-card"><span>未解釋差額 · TWD</span><strong>{{ performanceAmount(performancePnlWindow?.unexplained_twd) }}</strong><small>保留殘差，不當作 Alpha</small></div>
 </div>
 <div id="perf-benchmark-comparison" class="ws-block"><h4>Portfolio vs. Benchmark · 同區間比較</h4><p class="ws-note">每列為報告已連結的獨立連續區段（TWD）；不跨缺口拼接、不重算基準、不把研究基準當批准政策。與上方損益選擇器獨立。</p>
-<div class="ws-legend"><span class="perf-legend-portfolio">藍：投組 Dietz</span><span class="perf-legend-benchmark">金：基準</span></div>
-<div class="ws-grid ws-two perf-lanes"><div v-for="lane in ['approved','illustrative']" :key="lane" class="ws-card"><span>{{ lane==='approved'?'批准政策基準':'未批准研究基準' }}</span><template v-for="r in [performanceAttribution?.benchmark_governance?.[lane]]" :key="lane"><small>{{ terminalStatusLabel(r?.status) }} · 有效 {{ r?.eligible_intervals ?? '—' }} / {{ r?.in_scope_intervals ?? '—' }} · 覆蓋 {{ riskUnsignedPct(r?.coverage_pct) }}</small><div v-if="r?.segments?.length" class="ws-scroll perf-scroll"><table class="ws-table perf-benchmark"><thead><tr><th>連續區段</th><th>投組 %<div class="ui-axis" aria-hidden="true"><span v-for="tick in terminalAxis(-perfScale(r.segments.flatMap(s=>[s.portfolio_return_pct,s.benchmark_return_pct])),perfScale(r.segments.flatMap(s=>[s.portfolio_return_pct,s.benchmark_return_pct])),'%')" :key="tick.position" :style="{left:tick.position+'%'}">{{ tick.label }}</span></div></th><th>基準 %<div class="ui-axis" aria-hidden="true"><span v-for="tick in terminalAxis(-perfScale(r.segments.flatMap(s=>[s.portfolio_return_pct,s.benchmark_return_pct])),perfScale(r.segments.flatMap(s=>[s.portfolio_return_pct,s.benchmark_return_pct])),'%')" :key="tick.position" :style="{left:tick.position+'%'}">{{ tick.label }}</span></div></th><th>主動 pp</th></tr></thead><tbody><tr v-for="(seg,i) in r.segments" :key="i"><td>{{ seg.start }} ～ {{ seg.end }}<small>{{ seg.intervals ?? '—' }} 期 · {{ (seg.policy_versions || []).join(' / ') || '—' }}</small></td><td>{{ perfFixed(seg.portfolio_return_pct,2,'%') }}<div v-if="Number.isFinite(seg.portfolio_return_pct)" class="ws-bar perf-signed" aria-hidden="true"><i class="perf-portfolio" :style="perfBar(seg.portfolio_return_pct,perfScale(r.segments.flatMap(s=>[s.portfolio_return_pct,s.benchmark_return_pct])))"></i></div></td><td>{{ perfFixed(seg.benchmark_return_pct,2,'%') }}<div v-if="Number.isFinite(seg.benchmark_return_pct)" class="ws-bar perf-signed" aria-hidden="true"><i class="ws-gold" :style="perfBar(seg.benchmark_return_pct,perfScale(r.segments.flatMap(s=>[s.portfolio_return_pct,s.benchmark_return_pct])))"></i></div></td><td>{{ perfFixed(seg.active_return_pp,3) }}</td></tr></tbody></table><small>本基準尺度 ±{{ perfScale(r.segments.flatMap(s=>[s.portfolio_return_pct,s.benchmark_return_pct])).toFixed(2) }}%；不同基準尺度獨立。</small></div><small v-else>尚無有效連續區段；不補零。</small></template></div></div>
+<div class="ws-legend"><span class="perf-legend-portfolio">藍：投組 Dietz</span><span class="perf-legend-benchmark">金：基準</span><span class="perf-active-key">青：主動報酬（百分點）</span></div>
+<div class="ws-grid ws-two perf-lanes">
+    <div v-for="lane in ['approved','illustrative']" :key="lane" class="ws-card">
+        <span>{{ lane==='approved'?'批准政策基準':'未批准研究基準' }}</span>
+        <template v-for="r in [performanceAttribution?.benchmark_governance?.[lane]]" :key="lane">
+            <small>{{ terminalStatusLabel(r?.status) }} · 有效 {{ r?.eligible_intervals ?? '—' }} / {{ r?.in_scope_intervals ?? '—' }} · 覆蓋 {{ riskUnsignedPct(r?.coverage_pct) }}</small>
+            <div v-if="r?.segments?.length" class="ws-scroll perf-scroll">
+                <template v-for="scale in [perfComparisonScale(r.segments)]" :key="lane">
+                    <table class="ws-table perf-benchmark">
+                        <thead><tr>
+                            <th scope="col">連續區段</th>
+                            <th v-for="label in ['投組 %','基準 %']" :key="label" scope="col">{{ label }}
+                                <div class="ui-axis" aria-hidden="true">
+                                    <span v-for="tick in scale.ticks" :key="tick.position" :style="{left:tick.position+'%'}">{{ tick.label }}</span>
+                                </div>
+                            </th>
+                            <th scope="col">主動 pp</th>
+                        </tr></thead>
+                        <tbody><tr v-for="(seg,i) in r.segments" :key="i">
+                            <td>{{ seg.start }} ～ {{ seg.end }}<small>{{ seg.intervals ?? '—' }} 期 · {{ (seg.policy_versions || []).join(' / ') || '—' }}</small></td>
+                            <td><span class="perf-mobile-label">投組</span>{{ perfFixed(seg.portfolio_return_pct,2,'%') }}
+                                <div v-if="Number.isFinite(seg.portfolio_return_pct)" class="ws-bar perf-signed" aria-hidden="true">
+                                    <i class="perf-portfolio" :style="perfBar(seg.portfolio_return_pct,scale.returns)"></i>
+                                </div>
+                            </td>
+                            <td><span class="perf-mobile-label">基準</span>{{ perfFixed(seg.benchmark_return_pct,2,'%') }}
+                                <div v-if="Number.isFinite(seg.benchmark_return_pct)" class="ws-bar perf-signed" aria-hidden="true">
+                                    <i class="ws-gold" :style="perfBar(seg.benchmark_return_pct,scale.returns)"></i>
+                                </div>
+                            </td>
+                            <td><span class="perf-mobile-label">主動 pp</span>{{ perfFixed(seg.active_return_pp,3) }}
+                                <div v-if="Number.isFinite(seg.active_return_pp)" class="ws-bar perf-signed" aria-hidden="true">
+                                    <i class="perf-active-bar" :style="perfBar(seg.active_return_pp,scale.active)"></i>
+                                </div>
+                            </td>
+                        </tr></tbody>
+                    </table>
+                    <small>投組與基準共用 ±{{ scale.returns.toFixed(3) }}%，不同基準尺度獨立。<template v-if="scale.active !== null">主動報酬另用 ±{{ scale.active.toFixed(3) }} pp，向右為領先、向左為落後。</template></small>
+                </template>
+            </div>
+            <small v-else>尚無有效連續區段；不補零。</small>
+        </template>
+    </div>
+</div>
 <div class="ws-nav"><button type="button" @click="$event.currentTarget.ownerDocument.getElementById('perf-benchmark').open=true; $event.currentTarget.ownerDocument.getElementById('perf-benchmark').scrollIntoView({block:'start'})">基準政策與逐期證據</button><button type="button" @click="$event.currentTarget.ownerDocument.getElementById('perf-total-return').open=true; $event.currentTarget.ownerDocument.getElementById('perf-total-return').scrollIntoView({block:'start'})">配息調整比較</button></div></div>
 <div id="perf-brinson-summary" class="ws-block"><h4>Brinson–Fachler · 最新連續區段（研究用）</h4><small>{{ performanceAttribution?.historical_brinson?.status || '—' }} · 歸因覆蓋 {{ riskUnsignedPct(performanceAttribution?.historical_brinson?.coverage_pct) }}</small><div v-if="performanceAttribution?.historical_brinson?.latest_segment" class="ws-grid ws-two"><div class="ws-card"><span>Carino 連結貢獻</span><small>{{ performanceAttribution?.historical_brinson?.latest_segment.start }} ～ {{ performanceAttribution?.historical_brinson?.latest_segment.end }} · {{ performanceAttribution?.historical_brinson?.latest_segment.period_count }} 期 · 核對誤差 {{ performanceAttribution?.historical_brinson?.latest_segment.identity_error_pp?.toExponential(2) ?? '—' }} pp</small><template v-if="performanceAttribution?.historical_brinson?.latest_segment.effects_pp &amp;&amp; Object.values(performanceAttribution?.historical_brinson?.latest_segment.effects_pp).some(Number.isFinite)"><div class="ws-scroll"><table class="ws-table perf-contributions"><thead><tr><th>成分</th><th>pp</th><th>負向 ← 0 → 正向</th></tr></thead><tbody><tr v-for="(v,k) in performanceAttribution?.historical_brinson?.latest_segment.effects_pp" :key="k"><td>{{ ({allocation:'配置',selection:'選擇',interaction:'交互',execution_other:'成交與其他現金流',nav_bridge:'NAV／方法差額',price_twd:'原幣價格',fx_twd:'匯率',interaction_twd:'價格×匯率',execution_vs_close_twd:'成交與收盤差',explicit_other_cashflow_twd:'其他帳載現金流',unallocated_pnl_twd:'已核算未拆解損益',unexplained_twd:'未解釋差額'})[k] || k }}</td><td>{{ perfFixed(v,3) }}</td><td><div v-if="Number.isFinite(v)" class="ws-bar perf-signed" aria-hidden="true"><i class="perf-effect" :style="perfBar(v,perfScale(Object.values(performanceAttribution?.historical_brinson?.latest_segment.effects_pp)))"></i></div></td></tr></tbody></table></div><small>對稱尺度 ±{{ perfScale(Object.values(performanceAttribution?.historical_brinson?.latest_segment.effects_pp)).toLocaleString('zh-TW',{maximumFractionDigits:3}) }} pp；缺值不畫。</small></template><p v-else class="ws-empty">未提供有效成分。</p></div><div class="ws-card"><span>同區間報酬與資產類別貢獻</span><small>投組 {{ perfFixed(performanceAttribution?.historical_brinson?.latest_segment.portfolio_return_pct,2,'%') }} · 基準 {{ perfFixed(performanceAttribution?.historical_brinson?.latest_segment.benchmark_return_pct,2,'%') }} · 主動 {{ perfFixed(performanceAttribution?.historical_brinson?.latest_segment.active_return_pp,3,' pp') }}</small><div class="ws-scroll"><table class="ws-table"><thead><tr><th>類別</th><th>配置 pp</th><th>選擇 pp</th><th>交互 pp</th></tr></thead><tbody><tr v-for="r in performanceAttribution?.historical_brinson?.latest_segment.rows || []" :key="r.bucket"><td>{{ zhText(r.bucket) }}</td><td v-for="k in ['allocation_pp','selection_pp','interaction_pp']" :key="k">{{ perfFixed(r[k],3) }}</td></tr></tbody></table></div><small>研究基準非批准政策；成分依報告原值，不合併其他口徑。</small></div></div><p v-else class="ws-empty">尚無有效歷史歸因區段。</p><div class="ws-nav"><button type="button" @click="$event.currentTarget.ownerDocument.getElementById('perf-brinson').open=true; $event.currentTarget.ownerDocument.getElementById('perf-brinson').scrollIntoView({block:'start'})">歷史歸因與排除區間</button><button type="button" @click="$event.currentTarget.ownerDocument.getElementById('perf-captured').open=true; $event.currentTarget.ownerDocument.getElementById('perf-captured').scrollIntoView({block:'start'})">已擷取快照歸因</button></div></div>
 <div id="perf-factor-summary" class="ws-block"><div class="ws-head"><h4>因子及原幣／匯率歸因</h4><div v-if="performanceFactorWindows.length" class="ws-controls"><label for="perf-factor-period">因子期間（獨立）</label><select id="perf-factor-period" v-model="performanceFactorPeriod"><option v-for="k in performanceFactorWindows" :key="k" :value="k">{{ k==='SI'?'有效觀測期以來':k }}</option></select></div></div><p class="ws-note">左：因子樣本內 Carino 報酬貢獻（pp）；右：實際損益拆解（TWD）。不同分母、不同區間，不互相加總。</p><div class="ws-grid ws-two"><div class="ws-card"><span>因子貢獻 · 樣本內</span><small>{{ performanceFactorWindow?.start || '—' }} ～ {{ performanceFactorWindow?.end || '—' }} · {{ performanceFactorWindow?.period_count ?? '—' }} 期 · {{ performanceAttribution?.factor?.status || '—' }} · 因子截至 {{ performanceAttribution?.factor?.end || '—' }}</small><small>連結報酬 {{ perfFixed(performanceFactorWindow?.total_return_pct,2,'%') }} · 核對誤差 {{ performanceFactorWindow?.reconciliation_error_pp?.toExponential(2) ?? '—' }} pp · 非因果或可交易 Alpha</small><template v-if="performanceFactorWindow?.contributions_pp &amp;&amp; Object.values(performanceFactorWindow?.contributions_pp).some(Number.isFinite)"><div class="ws-scroll"><table class="ws-table perf-contributions"><thead><tr><th>成分</th><th>pp</th><th>負向 ← 0 → 正向</th></tr></thead><tbody><tr v-for="(v,k) in performanceFactorWindow?.contributions_pp" :key="k"><td>{{ ({allocation:'配置',selection:'選擇',interaction:'交互',execution_other:'成交與其他現金流',nav_bridge:'NAV／方法差額',price_twd:'原幣價格',fx_twd:'匯率',interaction_twd:'價格×匯率',execution_vs_close_twd:'成交與收盤差',explicit_other_cashflow_twd:'其他帳載現金流',unallocated_pnl_twd:'已核算未拆解損益',unexplained_twd:'未解釋差額'})[k] || k }}</td><td>{{ perfFixed(v,3) }}</td><td><div v-if="Number.isFinite(v)" class="ws-bar perf-signed" aria-hidden="true"><i class="perf-effect" :style="perfBar(v,perfScale(Object.values(performanceFactorWindow?.contributions_pp)))"></i></div></td></tr></tbody></table></div><small>對稱尺度 ±{{ perfScale(Object.values(performanceFactorWindow?.contributions_pp)).toLocaleString('zh-TW',{maximumFractionDigits:3}) }} pp；缺值不畫。</small></template><p v-else class="ws-empty">未提供有效成分。</p></div><template v-if="performancePnlWindow"><div class="ws-card"><span>實際損益 · 價格與 FX</span><small>{{ performancePnlWindow.start }} ～ {{ performancePnlWindow.end }} · {{ performancePnlWindow.status }}</small><template v-if="({price_twd:performancePnlWindow.price_twd,fx_twd:performancePnlWindow.fx_twd,interaction_twd:performancePnlWindow.interaction_twd,execution_vs_close_twd:performancePnlWindow.execution_vs_close_twd,explicit_other_cashflow_twd:performancePnlWindow.explicit_other_cashflow_twd,unallocated_pnl_twd:performancePnlWindow.unallocated_pnl_twd,unexplained_twd:performancePnlWindow.unexplained_twd}) &amp;&amp; Object.values(({price_twd:performancePnlWindow.price_twd,fx_twd:performancePnlWindow.fx_twd,interaction_twd:performancePnlWindow.interaction_twd,execution_vs_close_twd:performancePnlWindow.execution_vs_close_twd,explicit_other_cashflow_twd:performancePnlWindow.explicit_other_cashflow_twd,unallocated_pnl_twd:performancePnlWindow.unallocated_pnl_twd,unexplained_twd:performancePnlWindow.unexplained_twd})).some(Number.isFinite)"><div class="ws-scroll"><table class="ws-table perf-contributions"><thead><tr><th>成分</th><th>TWD</th><th>負向 ← 0 → 正向</th></tr></thead><tbody><tr v-for="(v,k) in ({price_twd:performancePnlWindow.price_twd,fx_twd:performancePnlWindow.fx_twd,interaction_twd:performancePnlWindow.interaction_twd,execution_vs_close_twd:performancePnlWindow.execution_vs_close_twd,explicit_other_cashflow_twd:performancePnlWindow.explicit_other_cashflow_twd,unallocated_pnl_twd:performancePnlWindow.unallocated_pnl_twd,unexplained_twd:performancePnlWindow.unexplained_twd})" :key="k"><td>{{ ({allocation:'配置',selection:'選擇',interaction:'交互',execution_other:'成交與其他現金流',nav_bridge:'NAV／方法差額',price_twd:'原幣價格',fx_twd:'匯率',interaction_twd:'價格×匯率',execution_vs_close_twd:'成交與收盤差',explicit_other_cashflow_twd:'其他帳載現金流',unallocated_pnl_twd:'已核算未拆解損益',unexplained_twd:'未解釋差額'})[k] || k }}</td><td>{{ performanceAmount(v) }}</td><td><div v-if="Number.isFinite(v)" class="ws-bar perf-signed" aria-hidden="true"><i class="perf-effect" :style="perfBar(v,perfScale(Object.values(({price_twd:performancePnlWindow.price_twd,fx_twd:performancePnlWindow.fx_twd,interaction_twd:performancePnlWindow.interaction_twd,execution_vs_close_twd:performancePnlWindow.execution_vs_close_twd,explicit_other_cashflow_twd:performancePnlWindow.explicit_other_cashflow_twd,unallocated_pnl_twd:performancePnlWindow.unallocated_pnl_twd,unexplained_twd:performancePnlWindow.unexplained_twd}))))"></i></div></td></tr></tbody></table></div><small>對稱尺度 ±{{ perfScale(Object.values(({price_twd:performancePnlWindow.price_twd,fx_twd:performancePnlWindow.fx_twd,interaction_twd:performancePnlWindow.interaction_twd,execution_vs_close_twd:performancePnlWindow.execution_vs_close_twd,explicit_other_cashflow_twd:performancePnlWindow.explicit_other_cashflow_twd,unallocated_pnl_twd:performancePnlWindow.unallocated_pnl_twd,unexplained_twd:performancePnlWindow.unexplained_twd}))).toLocaleString('zh-TW',{maximumFractionDigits:3}) }} TWD；缺值不畫。</small></template><p v-else class="ws-empty">未提供有效成分。</p></div></template><div v-else class="ws-card">尚無選定損益期間資料。</div></div><div class="ws-nav"><button type="button" @click="$event.currentTarget.ownerDocument.getElementById('perf-factor').open=true; $event.currentTarget.ownerDocument.getElementById('perf-factor').scrollIntoView({block:'start'})">因子資料與模型診斷</button><button type="button" @click="$event.currentTarget.ownerDocument.getElementById('perf-rolling').open=true; $event.currentTarget.ownerDocument.getElementById('perf-rolling').scrollIntoView({block:'start'})">滾動因子研究</button></div></div>
@@ -3817,7 +3888,7 @@
             更新於 {{ lastUpdate }}
         </span>
         <span class="px-2.5 py-1 rounded-lg border border-red-500/20 bg-red-500/10 text-red-400 font-bold">
-            <i class="fas fa-exclamation-triangle mr-1"></i> 單一持倉 > 20%
+            <i class="fas fa-exclamation-triangle mr-1"></i> 單一持倉 > 證券市值的 20%（不含現金）
         </span>
     </div>
 </div>
@@ -4029,7 +4100,8 @@
 
                         <td class="text-right font-mono font-bold relative text-gray-300">
                             {{ formatPercent(stock.totalWeight) }}
-                            <i v-if="stock.isOverweight" class="fas fa-exclamation-triangle text-red-500 ml-1 animate-pulse" title="佔總資產 > 20%"></i>
+                            <i v-if="stock.isOverweight" class="fas fa-exclamation-triangle text-red-500 ml-1 animate-pulse" title="佔證券市值 > 20%（不含現金）"></i>
+                            <span v-if="totalStockValueTwd > 0 &amp;&amp; Number.isFinite(stock.totalWeight) &amp;&amp; stock.totalWeight >= 0 &amp;&amp; stock.totalWeight <= 1" class="hold-weight-track" aria-hidden="true"><i :style="{width:stock.totalWeight*100+'%'}"></i></span>
                         </td>
                         <td class="p-2 text-right font-mono text-blue-300 font-bold">
                             {{ stock.targetWeight ? stock.targetWeight.toFixed(1) + '%' : '-' }}
@@ -4123,8 +4195,9 @@
                                         <div class="flex justify-between items-center mt-2 pt-2 border-t border-gray-700/50">
                                             <div class="flex gap-3 text-xs">
                                                 <div class="flex flex-col">
-                                                    <span class="text-gray-500 text-[10px]">現有</span>
+                                                    <span class="text-gray-500 text-[10px]">證券權重</span>
                                                     <span class="font-mono font-bold text-gray-300">{{ formatPercent(stock.totalWeight) }}</span>
+                                                    <span v-if="totalStockValueTwd > 0 &amp;&amp; Number.isFinite(stock.totalWeight) &amp;&amp; stock.totalWeight >= 0 &amp;&amp; stock.totalWeight <= 1" class="hold-weight-track" aria-hidden="true"><i :style="{width:stock.totalWeight*100+'%'}"></i></span>
                                                 </div>
                                                 <div class="flex flex-col">
                                                     <span class="text-gray-500 text-[10px]">綜合目標</span>
@@ -10984,7 +11057,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1-shanken1-detail1-mcstate1"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1-shanken1-detail1-mcstate1-valuation1"></script>
 <script src="assets/js/quant-main-display.js?v=ui-ia-v110"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
