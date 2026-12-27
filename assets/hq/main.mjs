@@ -1,5 +1,5 @@
 import { clock, rooms, stateName } from './office.mjs';
-import { departmentConnection, projectTeam } from './department.mjs';
+import { departmentConnection, projectTeam, researchStep } from './department.mjs';
 import { life } from './life.mjs';
 import { monitorConnection, projectMonitor, unknown } from './monitor.mjs';
 import { simulation } from './workflow.mjs';
@@ -91,7 +91,7 @@ const connection = monitorConnection(next => {
   wake();
 });
 const deptConnection = departmentConnection(next => {
-  department = next;
+  department = researchStep(department, next);
   el('tooltip').hidden = true;
   sampleTime = -1;
   wake();

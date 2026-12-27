@@ -12,12 +12,25 @@ const phases = {
   BLOCKED: '本次研究受阻',
 };
 
+export function researchStep(previous, next) {
+  if (!next.active || !previous?.active || previous.stream !== next.stream || previous.run_id !== next.run_id)
+    return next;
+  if (previous.active === next.active) return { ...next, handoff: previous.handoff };
+  const index = team.findIndex(role => role.actor === next.active);
+  if (index < 1 || team[index - 1].actor !== previous.active) return next;
+  return { ...next, handoff: { from: team[index - 1].member, to: team[index].member } };
+}
+
 export function departmentText(status) {
   if (!status) return '尚未連接持有人服務';
   if (status.state === 'UNKNOWN') return '研究團隊 · 狀態未知';
   if (status.phase === 'COMPLETE') {
     const time = new Date(status.changed_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
     return 'LIVE · 團隊待命 · 最近完成（臺北）' + time + ' · 報告請至本機終端機查看';
+  }
+  if (status.handoff) {
+    const { from, to } = status.handoff;
+    return 'LIVE · ' + from.name.split(' ')[0] + ' → ' + to.name.split(' ')[0] + ' · ' + phases[status.phase];
   }
   return 'LIVE · ' + phases[status.phase];
 }
