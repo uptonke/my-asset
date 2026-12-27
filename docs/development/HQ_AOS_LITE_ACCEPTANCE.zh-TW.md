@@ -218,10 +218,6 @@ node aos/macro_brief.mjs ~/brief/latest_result.json ~/brief/macro.json
 
 CI 執行 `node --test tests/test_hq_v054.mjs` 及 UI Acceptance 桌面連線與手機回放。回退可還原本段提交並中斷讀取，無資料遷移。排程自動交付、模型分析和 AOS 事件另行接入。
 
-### M-2　Supabase 私人晨報交付候選
+### M-2　Muse 晨報摘要交付
 
-正式啟用需另行授權套用 sql/aos_morning_brief_v1.sql 及新增交付任務。前置條件為現有 price_reader_owner_v105 持有人綁定。保留 09:00 原任務，交付任務於臺北 09:15 讀取「整理國際新聞晨報」已完成的 latest_result。由受信任的寫入端呼叫 aos/morning_delivery.mjs 的 deliverySQL(result)，只將回傳語句交給既有 Supabase 管理連線。語句包含可還原的全文，禁止列印或寫入 Git、公開記錄及測試產物。相同日期僅接受較新結果，截斷、缺件、日期錯誤或延遲未完成時不寫入。若 09:15 尚未完成，需補送。
-
-登入 Portfolio Terminal 後按「HQ 晨報」並保留原分頁。每分鐘讀取當日摘要，持有人可於任一頁中斷。一般 HQ 入口保留離線回放。全文留在資料庫，前端僅有當日摘要欄位的讀取權限。無持倉、交易、模型或金鑰變更。
-
-CI 由 PostgreSQL 16/17 驗證持有人、匿名、其他帳號與全文隔離。UI Acceptance 跑 Node 契約及合成連線。正式驗收需比對晨報完成時間、摘要則數、跨日清除和終端機登出。回退停用交付任務、撤銷表讀取權並還原前端，保留已封存晨報。
+依[交付合約與撤銷步驟](MUSE_MORNING_DELIVERY.zh-TW.md)，Muse 在臺北時間 08:30 產出晨報後送交摘要。09:15 只檢查缺件，缺少時才補送已有成品或告警。AOS 不產製晨報，不呼叫 Gemini。登入終端機後從「HQ 晨報」查看當日狀態。正式建表、發證、部署與排程另待核准。

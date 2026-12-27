@@ -10670,14 +10670,15 @@ chartFire.update();
             return { reasons };
         });
 
-        async function morningStatus(client, now) {
-            const day = new Date(now + 28800000).toISOString().slice(0, 10);
-            const { data, error } = await client.from('aos_morning_brief_v1')
-                .select('brief_date,completed_at,item_count,headline,limited').eq('brief_date', day).maybeSingle();
-            if (error || (data && data.brief_date !== day)) throw new Error('MORNING_UNAVAILABLE');
-            if (!data) return null;
-            return { version: 'AOS_MACRO_BRIEF_V1', date: day, at: Date.parse(data.completed_at),
-                count: data.item_count, headline: data.headline, limited: data.limited };
+        async function morningStatus(client) {
+            const { data, error } = await client.rpc('morning_status_v1');
+            if (error) return false;
+            if (data === null) return null;
+            const fields = Object.keys(data).sort().join();
+            if (fields === 'expired' && typeof data.expired === 'string') return data;
+            if (fields !== 'at,count,date,headline,limited,version' ||
+                Object.values(data).some(value => value !== null && typeof value === 'object')) return false;
+            return data;
         }
         const morningOpen = ref(false);
         let morningChannel, morningTimer;
@@ -10709,7 +10710,7 @@ chartFire.update();
                 busy = true;
                 let row;
                 try {
-                    row = await morningStatus(supabase, Date.now());
+                    row = await morningStatus(supabase);
                 } catch {
                     row = false;
                 } finally {

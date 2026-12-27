@@ -1,41 +1,75 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { macroState } from '../assets/hq/macro.mjs';
+import { cloudState } from '../assets/hq/macro.mjs';
+import { createHandler } from '../supabase/functions/muse-brief/handler.mjs';
+import { checkWindow, museSender } from '../aos/morning_delivery.mjs';
 
-const src = readFileSync('assets/js/src/app.bundle.source.js', 'utf8');
-const read = new Function(src.slice(src.indexOf('async function morningStatus('), src.indexOf('const morningOpen =')) + 'return morningStatus;')();
-const now = Date.parse('2026-12-27T01:10:00Z');
-const data = { brief_date: '2026-12-27', completed_at: new Date(now).toISOString(), item_count: 1,
-  headline: '合成晨報', limited: false, body: 'private' };
-function client(result) {
-  return {
-    from(name) { assert.equal(name, 'aos_morning_brief_v1'); return this; },
-    select(fields) { assert.equal(fields, 'brief_date,completed_at,item_count,headline,limited'); return this; },
-    eq(field, date) { assert.equal(field, 'brief_date'); assert.equal(date, data.brief_date); return this; },
-    maybeSingle() { return result; },
-  };
-}
+const now = Date.parse('2026-12-27T01:15:00Z');
+const row = { version: 'AOS_MACRO_BRIEF_V1', date: '2026-12-27', at: now, count: 1,
+  headline: '合成晨報', limited: false };
 
-test('cloud projection selects only today in Taipei and never forwards the body', async () => {
-  const row = await read(client({ data }), now);
-  assert.equal('body' in row, false);
-  assert.equal(macroState(row, true, now).live, true);
-  assert.equal(macroState(row, true, now + 86400000).live, false);
-  assert.equal(await read(client({ data: null }), now), null);
-  await assert.rejects(read(client({ error: {} }), now));
-  await assert.rejects(read(client({ data: { ...data, brief_date: '2026-12-26' } }), now));
+test('HQ distinguishes no delivery, dated expiry, current, and read failure', () => {
+  assert.equal(cloudState(null, now).label, '今日晨報未交付');
+  assert.match(cloudState({ expired: '2026-12-26' }, now).label, /今日晨報未交付.*過期.*2026-12-26/);
+  assert.equal(cloudState({ expired: row.date }, now), null);
+  assert.equal(cloudState(false, now), null);
+  assert.equal(cloudState({ ...row, body: 'private' }, now), null);
+  assert.equal(cloudState(row, now).live, false);
+  assert.match(cloudState(row, now).label, /已交付/);
+  assert.match(cloudState(row, now + 86400000).label, /過期.*2026-12-27/);
 });
 
-import { deliverySQL } from '../aos/morning_delivery.mjs';
+test('Muse and repair credentials have separate verbs and failures leave no payload in logs', async t => {
+  t.mock.method(Date, 'now', () => now);
+  const logs = [], calls = [];
+  const publish = 'a'.repeat(64), recovery = 'b'.repeat(64);
+  const handle = createHandler(key => key === 'MUSE_PUBLISH_TOKEN' ? publish : recovery, async (op, body) => {
+    calls.push([op, body]);
+    if (op === 'repair') throw Error('private');
+    return op === 'check' ? 'MISSING' : 'STORED';
+  }, record => logs.push(record));
+  const send = (op, token, data) => handle(new Request('https://example.test/' + op, {
+    method: 'POST', headers: { 'x-muse-token': token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  }));
+  assert.equal((await send('publish', recovery, row)).status, 403);
+  assert.equal((await send('check', publish, null)).status, 403);
+  assert.equal((await send('publish', publish, { ...row, body: 'private' })).status, 400);
+  assert.equal(calls.length, 0);
+  assert.equal((await send('publish', publish, row)).status, 200);
+  assert.equal((await send('repair', recovery, row)).status, 503);
+  assert.equal(logs.length, 5);
+  assert.doesNotMatch(JSON.stringify(logs), /private|合成晨報|[ab]{64}/);
+});
 
-test('delivery refuses stale, failed and partial runs and treats news as data', () => {
-  const result = { completed_at: data.completed_at, content_truncated: false, is_failure_message: false,
-    content_text: "【今日日期】\n2026-12-27\n【地緣政治】\n1. It's news\n核心事實：a\n背景／影響：b\n來源：c\n地區：d\n【其他重要國際新聞】\n過去24小時未發現符合門檻的事件，因此不補項。\n【今日總覽】\n摘要" };
-  const query = deliverySQL(result, now);
-  assert.doesNotMatch(query, /It's news/);
-  assert.match(query, /excluded.completed_at > old.completed_at/);
-  assert.throws(() => deliverySQL(result, now + 86400000));
-  for (const change of [{ content_truncated: true }, { is_failure_message: true }, { content_text: 'invalid' }])
-    assert.throws(() => deliverySQL({ ...result, ...change }, now));
+test('09:15 checks first, uses only a saved Muse result and alerts if absent', async () => {
+  let loads = 0;
+  const load = async () => { loads++; return row; };
+  assert.equal(await checkWindow(async () => 'PRESENT', load, now), 'PRESENT');
+  assert.equal(loads, 0);
+  const send = async (op, payload) => op === 'check' ? 'MISSING' : payload === row ? 'STORED' : 'INVALID';
+  assert.equal(await checkWindow(send, load, now), 'STORED');
+  await assert.rejects(checkWindow(send, async () => null, now), /MUSE_MISSING/);
+  await assert.rejects(checkWindow(send, load, now - 1), /TOO_EARLY/);
+});
+
+test('Muse submission logs a failed transport without a credential or article', async t => {
+  const records = [];
+  t.mock.method(globalThis, 'fetch', async () => { throw Error('offline'); });
+  await assert.rejects(museSender('private', value => records.push(value))('publish', row));
+  assert.equal(records[0].outcome, 'UNCONFIRMED');
+  assert.doesNotMatch(JSON.stringify(records), /private|合成晨報/);
+});
+
+test('Terminal forwards only the summary contract or the expired date to HQ', async () => {
+  const src = readFileSync('assets/js/src/app.bundle.source.js', 'utf8');
+  const read = new Function(src.slice(src.indexOf('async function morningStatus('),
+    src.indexOf('const morningOpen =')) + 'return morningStatus;')();
+  const client = (data, error) => ({ rpc(name) { assert.equal(name, 'morning_status_v1'); return { data, error }; } });
+  assert.deepEqual(await read(client(row)), row);
+  assert.deepEqual(await read(client({ expired: '2026-12-25' })), { expired: '2026-12-25' });
+  assert.equal(await read(client(null)), null);
+  assert.equal(await read(client(null, {})), false);
+  assert.equal(await read(client({ ...row, body: 'private' })), false);
 });

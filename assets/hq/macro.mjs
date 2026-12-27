@@ -36,11 +36,27 @@ export function projectBrief(text, at) {
   return { version, date, at, count: titles.length, headline: titles[0] ?? null, limited: /查核限制|未通過完整來源覆蓋/.test(text) };
 }
 
+function expired(date) {
+  return { live: false, label: '今日晨報未交付 · 已過期 ' + date };
+}
+
+export function cloudState(row, now = Date.now()) {
+  if (row === null) return { live: false, label: '今日晨報未交付' };
+  if (typeof row?.expired === 'string' && Object.keys(row).length === 1) {
+    const date = row.expired;
+    const time = Date.parse(date + 'T00:00:00+08:00');
+    return Number.isFinite(time) && day(time) === date && date < day(now) ? expired(date) : null;
+  }
+  const state = macroState(row, false, now);
+  if (!state?.detail) return state;
+  return { ...state, delivered: true, label: '已交付 · 今日晨報 ' + row.count + ' 則' };
+}
+
 export function macroState(row, connected, now = Date.now()) {
   if (row?.version !== version || Object.keys(row).length !== 6 || typeof row.limited !== 'boolean' ||
       !Number.isSafeInteger(row.at) || row.at <= 0 || row.at > now || row.date !== day(row.at) ||
       !Number.isSafeInteger(row.count) || row.count < 0 || (row.count ? !titleOK(row.headline) : row.headline !== null)) return null;
-  if (day(now) !== row.date) return { live: false, label: '待命 · 尚無今日晨報' };
+  if (day(now) !== row.date) return expired(row.date);
   return {
     live: connected,
     label: (connected ? 'LIVE' : '回放') + ' · 今日晨報 ' + row.count + ' 則',
@@ -70,6 +86,7 @@ export function macroPanel(node, update) {
     generation++;
     cloud?.close();
     cloud = null;
+    delete panel.dataset.cloud;
     clearTimeout(timer);
     clearTimeout(expiry);
     stop.hidden = true;
@@ -91,8 +108,9 @@ export function macroPanel(node, update) {
     clearTimeout(expiry);
     render(state ?? { live: false, label: '待命 · 晨報無法核對' });
     if (state?.detail) {
-      const midnight = Date.parse(day(Date.now()) + 'T16:00:00Z');
-      expiry = setTimeout(() => render({ live: false, label: '待命 · 尚無今日晨報' }), midnight - Date.now());
+      const date = day(Date.now());
+      const midnight = Date.parse(date + 'T16:00:00Z');
+      expiry = setTimeout(() => render(expired(date)), midnight - Date.now());
     }
   }
   replay.onchange = () => {
@@ -138,8 +156,7 @@ export function macroPanel(node, update) {
         if (cloud !== channel) return;
         if (!data) return reset();
         clearTimeout(timer);
-        const state = data.row === null ? { live: false, label: '待命 · 尚無今日晨報' } : macroState(data.row, true);
-        present(state);
+        present(cloudState(data.row));
         timer = setTimeout(request, 60000);
       };
       render({ live: false, label: '正在讀取雲端晨報' });

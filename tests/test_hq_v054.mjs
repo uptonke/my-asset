@@ -25,7 +25,7 @@ test('morning briefing counts entries, strips metadata and distinguishes replay 
 test('Taipei midnight clears the headline even on a paused HQ clock', () => {
   const midnight = Date.parse('2026-12-27T16:00:00Z');
   assert.equal(macroState(row, true, midnight - 1).live, true);
-  assert.deepEqual(macroState(row, true, midnight), { live: false, label: '待命 · 尚無今日晨報' });
+  assert.deepEqual(macroState(row, true, midnight), { live: false, label: '今日晨報未交付 · 已過期 2026-12-27' });
   for (const change of [{ version: 'v2' }, { at: now + 1 }, { count: -1 }, { headline: '' },
     { at: null }, { date: '2026-12-26' }, { extra: 'private' }])
     assert.equal(macroState({ ...row, ...change }, true, now), null);
