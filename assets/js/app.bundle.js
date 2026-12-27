@@ -10670,6 +10670,61 @@ chartFire.update();
             return { reasons };
         });
 
+        async function morningStatus(client, now) {
+            const day = new Date(now + 28800000).toISOString().slice(0, 10);
+            const { data, error } = await client.from('aos_morning_brief_v1')
+                .select('brief_date,completed_at,item_count,headline,limited').eq('brief_date', day).maybeSingle();
+            if (error || (data && data.brief_date !== day)) throw new Error('MORNING_UNAVAILABLE');
+            if (!data) return null;
+            return { version: 'AOS_MACRO_BRIEF_V1', date: day, at: Date.parse(data.completed_at),
+                count: data.item_count, headline: data.headline, limited: data.limited };
+        }
+        const morningOpen = ref(false);
+        let morningChannel, morningTimer;
+        function stopMorning() {
+            if (!morningChannel) return;
+            clearTimeout(morningTimer);
+            morningChannel.postMessage(null);
+            morningChannel.close();
+            morningChannel = null;
+            morningOpen.value = false;
+            window.removeEventListener('pagehide', stopMorning);
+        }
+        function openMorning() {
+            if (morningChannel) return stopMorning();
+            const uid = cloudWriteBaseline?.uid;
+            if (!uid || !isLoggedIn.value || !cloudHydrated.value) return;
+            if (!window.BroadcastChannel || !window.crypto?.randomUUID) return window.alert('此瀏覽器不支援跨分頁連線。');
+            const key = 'morning-' + crypto.randomUUID();
+            const channel = new BroadcastChannel(key);
+            morningChannel = channel;
+            morningOpen.value = true;
+            let busy = false;
+            morningTimer = setTimeout(stopMorning, 30000);
+            channel.onmessage = async event => {
+                if (channel !== morningChannel || busy || event.data !== 'READ') return;
+                if (uid !== cloudWriteBaseline?.uid) return stopMorning();
+                clearTimeout(morningTimer);
+                morningTimer = setTimeout(stopMorning, 125000);
+                busy = true;
+                let row;
+                try {
+                    row = await morningStatus(supabase, Date.now());
+                } catch {
+                    row = false;
+                } finally {
+                    busy = false;
+                }
+                if (channel !== morningChannel) return;
+                if (uid !== cloudWriteBaseline?.uid || !isLoggedIn.value || !cloudHydrated.value) return stopMorning();
+                channel.postMessage({ row });
+            };
+            window.addEventListener('pagehide', stopMorning);
+            window.open('./hq.html#' + key, '_blank', 'noopener,noreferrer');
+        }
+        watch([isLoggedIn, cloudHydrated], stopMorning, { flush: 'sync' });
+        onUnmounted(stopMorning);
+
         const historyIntegrityBadge = computed(() => {
             const reasons = historyIntegrityRisk.value?.reasons || [];
             if (reasons.length) {
@@ -11104,7 +11159,7 @@ chartFire.update();
             isAuthenticating, handleLogin, handleLogout, checkAuth, fireProgress,
             updateCharts, addFireTarget, macroRegime, enableBlackSwan, mcRisk, blViews, mcAvailableAssets, addBlView, enableInflation,
             generateAutoViews, runMonteCarlo, stressTestResults,
-            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, weeklyResearch, mcResearchState, quantSharing, quantNotice, shareQuant, econSelectedAsset, econDiagnosticLag, econForecastChart, labTab, labIntercept, labAsset, labSquared, labShock, labNames, labNum, labPct, labP, labData, labView, econDisplayReport, econDetailBusy, econDetailError, econDetailProgress, loadEconometricsDetail, econResearchDashboard, econResearchBusy, econResearchError, econResearchN, econResearchCurrent, econResearchPct, econResearchMb, econResearchP, loadResearchDashboard, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
+            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, weeklyResearch, mcResearchState, quantSharing, quantNotice, shareQuant, morningOpen, openMorning, econSelectedAsset, econDiagnosticLag, econForecastChart, labTab, labIntercept, labAsset, labSquared, labShock, labNames, labNum, labPct, labP, labData, labView, econDisplayReport, econDetailBusy, econDetailError, econDetailProgress, loadEconometricsDetail, econResearchDashboard, econResearchBusy, econResearchError, econResearchN, econResearchCurrent, econResearchPct, econResearchMb, econResearchP, loadResearchDashboard, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
             attrPeriod, attrPeriodOptions, attrEffectivePeriod, attrCash, attrTrade, attrTickerFilter, attrSideFilter, attrStatusFilter, attrSort, attrAllEvents, attrSides, attrStatuses, attrVisibleEvents,
             audtGroupSnapshots, audtStatusTone, audtReasonLabel, audtCountDelta, audtSnapshotFilter, audtPriorityFilter, audtSnapshotRows, audtSnapshotStatuses, audtSnapshotGroups, audtFindings, audtFindingGroups, audtPriorities, audtSeverityMax,
             perfScale, perfComparisonScale, perfBar, perfFixed, perfTickerFilter, perfTickerSort, perfVisibleRows,

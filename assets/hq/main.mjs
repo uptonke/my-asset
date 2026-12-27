@@ -97,6 +97,7 @@ const deptConnection = departmentConnection(next => {
   sampleTime = -1;
   wake();
 });
+const openMorning = location.hash.startsWith('#morning-');
 const ui = inspector(
   () => {
     wake();
@@ -579,6 +580,7 @@ for (const button of document.querySelectorAll('nav button')) button.disabled = 
 updatePause();
 start();
 
+if (openMorning) ui.show({ kind: 'room', id: 'macro' });
 if (connectQuant(lines => {
   quant = lines;
   frame = readFrame(seconds);

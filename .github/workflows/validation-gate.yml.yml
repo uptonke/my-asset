@@ -353,6 +353,15 @@ jobs:
           AOS_EXPECTED_PG_MAJOR: ${{ matrix.pg }}
           AOS_TEST_PORT: ${{ job.services.postgres.ports[5432] }}
         run: python tests/aos_postgres_acceptance_v110b1.py --port "$AOS_TEST_PORT"
+      - name: Morning brief owner and summary access
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: test-only
+        run: |
+          createdb morning_disposable
+          psql -X -v ON_ERROR_STOP=1 -d morning_disposable -f tests/aos_morning_acl.sql
       - name: PERF report control disposable PostgreSQL admission and ACL
         env:
           AOS_DISPOSABLE_DB: "1"

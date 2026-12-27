@@ -217,3 +217,11 @@ node aos/macro_brief.mjs ~/brief/latest_result.json ~/brief/macro.json
 輸入包含 UTC completed_at、content_text、content_truncated 和 is_failure_message。後兩者都須為 false。轉換器核對臺北日期、兩分類、逐項欄位和總覽，只有明示無符合事件才接受空分類。兩分類各自排序，故顯示首則，未推論全日最高影響。查核受限提示隨摘要保留。當日零則與尚無今日晨報分開。跨臺北午夜清除舊標題，未來時間或無法核對的檔案不亮燈。狀態僅代表本機檔案內容，沒有新聞真實性認證。
 
 CI 執行 `node --test tests/test_hq_v054.mjs` 及 UI Acceptance 桌面連線與手機回放。回退可還原本段提交並中斷讀取，無資料遷移。排程自動交付、模型分析和 AOS 事件另行接入。
+
+### M-2　Supabase 私人晨報交付候選
+
+正式啟用需另行授權套用 sql/aos_morning_brief_v1.sql 及新增交付任務。前置條件為現有 price_reader_owner_v105 持有人綁定。保留 09:00 原任務，交付任務於臺北 09:15 讀取「整理國際新聞晨報」已完成的 latest_result。由受信任的寫入端呼叫 aos/morning_delivery.mjs 的 deliverySQL(result)，只將回傳語句交給既有 Supabase 管理連線。語句包含可還原的全文，禁止列印或寫入 Git、公開記錄及測試產物。相同日期僅接受較新結果，截斷、缺件、日期錯誤或延遲未完成時不寫入。若 09:15 尚未完成，需補送。
+
+登入 Portfolio Terminal 後按「HQ 晨報」並保留原分頁。每分鐘讀取當日摘要，持有人可於任一頁中斷。一般 HQ 入口保留離線回放。全文留在資料庫，前端僅有當日摘要欄位的讀取權限。無持倉、交易、模型或金鑰變更。
+
+CI 由 PostgreSQL 16/17 驗證持有人、匿名、其他帳號與全文隔離。UI Acceptance 跑 Node 契約及合成連線。正式驗收需比對晨報完成時間、摘要則數、跨日清除和終端機登出。回退停用交付任務、撤銷表讀取權並還原前端，保留已封存晨報。
