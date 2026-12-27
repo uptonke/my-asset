@@ -818,7 +818,12 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     const blocked = floors.flatMap((floor) => queues.get(floor).blocked);
     const attention = ['AWAITING_REVIEW', 'BLOCKED'].includes(frame.department?.inbox);
     if (chair.pin.classList.contains('attention') !== attention) chair.pin.classList.toggle('attention', attention);
-    const chairTitle = chair.r.name + ' · ' + inboxSummary(frame.department);
+    const summary = inboxSummary(frame.department);
+    if (board && board.inbox.textContent !== summary) {
+      board.inbox.textContent = summary;
+      board.inbox.classList.toggle('attention', attention);
+    }
+    const chairTitle = chair.r.name + ' · ' + summary;
     if (chair.pin.title !== chairTitle) {
       chair.pin.title = chairTitle;
       chair.pin.setAttribute('aria-label', chairTitle);

@@ -962,10 +962,20 @@ async function grantProjection(page, mobile) {
       await page.locator('.reviews[data-source="live"]').filter({ hasText: '待閱 1 件 · 受阻 0 件' }).waitFor();
       assert.equal(await page.locator('.reviews [data-command]').count(), 0);
       await screenshot(page, 'inbox-desktop');
+      await page.click('#tasks');
+      await page.getByRole('button', { name: '研究成果', exact: true }).click();
+      const inbox = page.locator('.inbox-entry');
+      assert.match(await inbox.innerText(), /待閱 1 件 · 受阻 0 件/);
+      await inbox.click();
+      assert.equal(await page.getAttribute('.reviews', 'data-source'), 'live');
       await page.locator('.reviews .link').filter({ hasText: '核對私人授權' }).click();
       await page.click('.dept-disconnect');
       await page.locator('#directory .row').filter({ hasText: 'Noah Kim' }).getByText(/狀態未知/).waitFor();
       assert.doesNotMatch(await page.innerText('.dept-status'), /→/);
+      await page.click('#back');
+      await page.click('#back');
+      assert.match(await inbox.innerText(), /審核狀態未知/);
+      assert.doesNotMatch(await inbox.innerText(), /待閱 1 件/);
     }
     await page.click('#close');
   } finally {
@@ -1001,6 +1011,14 @@ async function quantProjection(page, mobile) {
   await page.click('#tasks');
   await page.getByRole('button', { name: '研究成果', exact: true }).click();
   const entry = page.locator('.quant-entry');
+  if (mobile) {
+    assert.match(await page.innerText('.inbox-entry'), /審核狀態未知/);
+    assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+    await page.click('.macro-entry');
+    assert.equal(await page.innerText('#heading'), '總體經濟研究部');
+    await page.click('#back');
+    assert.equal(await page.getByRole('button', { name: '研究成果', exact: true }).getAttribute('aria-pressed'), 'true');
+  }
   assert.match(await entry.innerText(), /LIVE.*終端機已連線/);
   await entry.click();
   assert.equal(await page.innerText('#heading'), '量化研究部');
