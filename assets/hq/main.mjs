@@ -240,6 +240,7 @@ function mode(three) {
   el('labels').hidden = !three || !el('showLabels').checked;
   stage.classList.toggle('has-city', three && el('showCity').checked);
   el('directory').hidden = three;
+  ui.syncFold();
   el('viewMode').hidden = lost;
   el('viewMode').textContent = three ? '切換至 2D' : '切換至 3D';
   el('retry').hidden = three || lost;

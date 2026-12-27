@@ -564,6 +564,57 @@ export function inspector(invalidate, read, decide, connection, deptConnection) 
     if (blocked.length) content.append(node('h3', '', blocked.length + ' 項受阻 · 選取成員查看原因'), roster(blocked));
     if (focused?.isConnected) focused.focus({ preventScroll: true });
   }
+  const narrow = matchMedia('(max-width: 680px)');
+  const fold = el('foldPanel');
+  const foldLabel = el('foldLabel');
+  let scrollBeforeFold = 0;
+  function compactSummary(frame) {
+    const { id, kind } = selected;
+    if (kind === 'agent') {
+      const agent = frame.agents[id];
+      const person = frame.scene.people[id];
+      const status = person.discussion ? (person.sitting ? person.label : '前往會議室') : stateText(agent);
+      return [agent.name, (agent.monitor ? '' : '模擬 · ') + status];
+    }
+    const name = el('heading').textContent;
+    if (id === 'chair') return [name, inboxSummary(frame.department)];
+    if (id === 'meeting') {
+      const group = frame.scene.discussions[0];
+      const status = group ? '入座 ' + group.present.length + '/' + group.members.length + ' · ' + group.name : '目前沒有會議';
+      return [name, '模擬 · ' + status];
+    }
+    const members = frame.agents.filter(a => a.room === id);
+    const pending = members.filter(a => a.state === 'Awaiting approval').length;
+    const blocked = members.filter(a => a.state === 'Blocked').length;
+    return [name, '編制 ' + members.length + ' 人 · 模擬待核准 ' + pending + ' · 受阻 ' + blocked];
+  }
+  function updateCompact(frame) {
+    const [name, status] = compactSummary(frame);
+    const label = name + '，' + status + '，展開詳情';
+    if (fold.getAttribute('aria-label') === label) return;
+    fold.setAttribute('aria-label', label);
+    foldLabel.replaceChildren(node('b', '', name), node('small', '', status));
+  }
+  function setCompact(compact) {
+    if (compact) scrollBeforeFold = panel.scrollTop;
+    panel.classList.toggle('compact', compact);
+    fold.setAttribute('aria-expanded', String(!compact));
+    detail.hidden = compact;
+    el('heading').hidden = compact;
+    if (compact) updateCompact(read());
+    else {
+      foldLabel.textContent = '收合';
+      fold.removeAttribute('aria-label');
+      panel.scrollTop = scrollBeforeFold;
+    }
+  }
+  function syncFold() {
+    if (panel.classList.contains('compact')) setCompact(false);
+    fold.hidden = !narrow.matches || !el('directory').hidden || !['agent', 'room'].includes(selected?.kind);
+    if (fold.hidden && document.activeElement === fold) el('heading').focus({ preventScroll: true });
+  }
+  fold.onclick = () => setCompact(!panel.classList.contains('compact'));
+  narrow.addEventListener('change', syncFold);
   function show(next, back = false) {
     if (!selected && next) restore = menu.hidden ? document.activeElement : el('floor');
     if (next?.kind === 'agent') {
@@ -579,6 +630,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection) 
     if (next?.kind === 'grants') prior = next.role || selected?.kind === 'tasks' || selected?.kind === 'pending' ? selected : { kind: 'settings' };
     board = null;
     selected = next;
+    syncFold();
     const kind = next?.kind;
     for (const id of ['office', 'agents', 'tasks', 'pending', 'activity', 'settings']) {
       el(id).setAttribute('aria-pressed', id === 'office' ? !next || kind === 'room' || kind === 'agent' : id === kind);
@@ -749,6 +801,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection) 
     else if (lastLiveAt != null && (monitor.label !== '狀態未知' || Date.now() - lastLiveAt <= 15000))
       lastLiveAt = undefined;
     if (!selected) return;
+    if (panel.classList.contains('compact')) updateCompact(frame);
     if (board) return board.update(frame.agents, lastLiveAt);
     if (selected.kind === 'agent' && frame.agents[selected.id].department) return;
     if (selected.kind === 'agent' && selected.id === monitorId) {
@@ -978,11 +1031,13 @@ export function inspector(invalidate, read, decide, connection, deptConnection) 
       if (!menu.hidden) {
         toggleMenu(false);
         el('floor').focus();
-      } else if (selected && !cancel()) show(null);
+      } else if (panel.classList.contains('compact')) setCompact(false);
+      else if (selected && !cancel()) show(null);
     }
   });
   return {
     refresh,
+    syncFold,
     show,
     labels,
     directory,
