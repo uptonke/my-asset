@@ -230,7 +230,9 @@ async function walkThrough() {
   await page.fill('.filters input', 'Kai');
   assert.equal(await page.locator('#detail .row').count(), 1);
   await page.keyboard.press('Tab'); // state filter
-  await page.keyboard.press('Tab'); // first result
+  await page.keyboard.press('Tab');
+  assert.equal(await page.locator('.member-source:focus').count(), 1);
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   assert.equal(await page.innerText('#heading'), '成員資料');
   await page.click('#back');
@@ -817,6 +819,9 @@ async function monitorProjection(page, mobile) {
     await page.evaluate(data => { window.snapshot = data; }, running);
     await status.filter({ hasText: '真實執行中' }).waitFor({ timeout: 6000 });
     await screenshot(page, 'monitor-live');
+    await page.click('#agents');
+    await page.selectOption('.member-source', 'live');
+    assert.match(await page.innerText('.members'), /Sofia Diaz/);
     await page.click('#tasks');
     assert.equal(await page.getAttribute('.public-task', 'data-source'), 'live');
     assert.match(await page.innerText('.public-task'), /真實執行中.*開始執行/s);
@@ -839,6 +844,12 @@ async function monitorProjection(page, mobile) {
   assert.match(await page.innerText('.monitor-result pre'), /22,832.06/);
   assert.ok(await page.locator('.monitor-panel').evaluate(el => el.scrollWidth <= el.clientWidth));
   if (mobile) await screenshot(page, 'monitor-replay-mobile');
+  await page.click('#agents');
+  await page.selectOption('.member-source', 'stale');
+  assert.match(await page.innerText('.members'), /Sofia Diaz/);
+  await page.locator('.members .row').first().click();
+  await page.click('#back');
+  assert.equal(await page.inputValue('.member-source'), 'stale');
   await page.click('#tasks');
   assert.equal(await page.getAttribute('.public-task', 'data-source'), 'stale');
   assert.match(await page.innerText('.public-task'), /紀錄回放.*已發布/s);
@@ -1008,6 +1019,18 @@ async function quantProjection(page, mobile) {
   const menu = page.locator('#rooms [data-id="quant"]');
   assert.match(await directory.innerText(), /LIVE/);
   assert.match(await menu.textContent(), /LIVE/);
+  await page.click('#agents');
+  await page.selectOption('.member-source', 'live');
+  assert.equal(await page.locator('.members .row').count(), 0);
+  assert.match(await page.innerText('#detail .summary'), /目前沒有成員即時訊號/);
+  await page.selectOption('.member-source', 'unknown');
+  assert.match(await page.innerText('.members'), /Sofia Diaz/);
+  await page.selectOption('.member-source', 'sim');
+  assert.equal(await page.locator('.members .row').count(), 15);
+  await page.fill('.filters input', 'Kai');
+  assert.equal(await page.locator('.members .row').count(), 1);
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await screenshot(page, mobile ? 'member-source-mobile' : 'member-source-desktop');
   await page.click('#tasks');
   await page.getByRole('button', { name: '研究成果', exact: true }).click();
   const entry = page.locator('.quant-entry');
