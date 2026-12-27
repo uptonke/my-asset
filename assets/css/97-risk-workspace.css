@@ -127,3 +127,11 @@
   .econ-lab .lab-switch button {flex:1;padding:4px;font-size:13px}
   .econ-lab .lab-row {grid-template-columns:5em minmax(12px,1fr) 5.5em}
 }
+
+.terminal-topbar-inner:has(> .econ-controls-toggle) {flex-wrap:wrap;gap:8px}
+.terminal-topbar-inner:has(> .econ-controls-toggle) > .terminal-toolbar {flex-basis:100%;justify-content:flex-start}
+#app .terminal-topbar-inner .econ-controls-toggle {min-height:44px;white-space:nowrap;flex:none}
+@media (max-width:640px) {
+  .terminal-topbar-inner:has(> .econ-controls-toggle) > :first-child {flex:1}
+  .terminal-topbar-inner:has(> .econ-controls-toggle) .terminal-brand-subtitle {display:none}
+}
