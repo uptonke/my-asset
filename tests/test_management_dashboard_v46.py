@@ -671,6 +671,20 @@ a.equal(audtCountDelta({...reg,current:{n:null}},'n'),'—');
         self.assertIn("@media(max-width:600px)", css)
         self.assertNotIn("overflow-x:hidden", css)
 
+    def test_econ_version_record(self):
+        record = self.dom.select_one("main footer details.ui-version-details")
+        self.assertIsNotNone(record)
+        self.assertFalse(record.has_attr("open"))
+        self.assertEqual(record.summary.get_text(strip=True), "版本紀錄")
+        for selector in (".terminal-version", ".terminal-ui-version"):
+            self.assertIs(self.dom.select_one(selector), record.select_one(selector))
+        self.assertNotIn("5.0.0", self.dom.select_one(".ros-workspace-name").get_text())
+        econ = self.dom.find(id="research-econometrics")
+        self.assertIn("nav_as_of", str(econ.select_one(".terminal-report-source")))
+        for heading in econ.select("h3,h4,h5,summary"):
+            self.assertNotRegex(heading.get_text(strip=True), r"(?:^|[ ·｜])(?:MC |ECON )?[12]\.\d+")
+            self.assertNotRegex(heading.get_text(), r"{{ [\w.]+\.version }}")
+
     def test_estimator_workspace(self):
         lab = self.dom.find(id="financial-econometrics-v11").find("section", class_="econ-lab")
         self.assertIsNotNone(lab)
