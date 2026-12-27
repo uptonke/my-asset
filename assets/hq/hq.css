@@ -2027,3 +2027,19 @@ time {
   font-size: 12px;
   color: #435c81;
 }
+.locate-person {
+  flex: none;
+  min-height: 44px;
+  font-size: 13px;
+  color: var(--blue);
+  background: #edf3ff;
+  border-radius: 12px;
+}
+.locate-person:disabled {
+  color: var(--muted);
+  cursor: default;
+  background: #f0f3f8;
+}
+#office3d[hidden] ~ #panel .locate-person {
+  display: none;
+}

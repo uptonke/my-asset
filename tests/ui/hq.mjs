@@ -193,6 +193,14 @@ async function walkThrough() {
   assert.equal(await page.locator('#detail .timeline .row').count(), 4);
   const progress = await page.locator('progress').getAttribute('value');
   await page.mouse.move(10, 30);
+  const beforeLocate = await count(page);
+  await page.click('.locate-person');
+  await rendered(page, beforeLocate);
+  const area = await canvas.boundingBox();
+  const sidebar = await page.locator('#panel').boundingBox();
+  await page.mouse.move(sidebar.x / 2, area.y + area.height / 2);
+  assert.match(await page.innerText('#tooltip'), /Ada Chen/);
+  await page.mouse.move(10, 30);
   await screenshot(page, 'agent');
   await page.click('#speed [value="4"]');
   await page.click('#pause');
@@ -575,6 +583,11 @@ async function portraitControls() {
   await page.keyboard.press('Escape');
   assert.equal(await page.innerText('.identity b'), member);
   assert.equal(await page.locator('#panel').evaluate(p => p.scrollTop), offset);
+  await page.locator('#panel').evaluate(p => { p.scrollTop = 0; });
+  await page.tap('.locate-person');
+  assert.equal(await page.getAttribute('#foldPanel', 'aria-expanded'), 'false');
+  assert.ok((await page.innerText('#foldPanel')).includes(member));
+  assert.ok(parseInt(await page.innerText('#zoom')) >= 200);
   await page.click('#close');
   await page.click('#plus');
   await page.keyboard.press('r');

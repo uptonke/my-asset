@@ -234,7 +234,7 @@ function choose(a, kind) {
   return editor;
 }
 
-export function inspector(invalidate, read, decide, connection, deptConnection) {
+export function inspector(invalidate, read, decide, connection, deptConnection, locate) {
   let selected = null,
     prior = null,
     restore = null,
@@ -608,6 +608,25 @@ export function inspector(invalidate, read, decide, connection, deptConnection) 
       panel.scrollTop = scrollBeforeFold;
     }
   }
+  function locateMember() {
+    const person = read().scene.people[selected.id];
+    if (person.floorId == null || !el('directory').hidden) return;
+    switchFloor(floors.find(floor => floor.id === person.floorId));
+    if (narrow.matches) {
+      setCompact(true);
+      fold.focus({ preventScroll: true });
+    }
+    locate(currentFloor, person, narrow.matches ? 0 : stage.clientWidth - panel.offsetLeft);
+  }
+  function updateLocator(frame) {
+    const button = detail.querySelector('.locate-person');
+    const floor = frame.scene.people[selected.id].floorId;
+    const text = floor == null ? '搭梯中' : '定位 ' + floor + 'F';
+    if (button.textContent === text) return;
+    button.textContent = text;
+    button.disabled = floor == null;
+    button.setAttribute('aria-label', floor == null ? '搭梯中，抵達後可定位' : '定位成員至 ' + floor + 'F');
+  }
   function syncFold() {
     if (panel.classList.contains('compact')) setCompact(false);
     fold.hidden = !narrow.matches || !el('directory').hidden || !['agent', 'room'].includes(selected?.kind);
@@ -707,6 +726,9 @@ export function inspector(invalidate, read, decide, connection, deptConnection) 
       progress.max = 100;
       progress.setAttribute('aria-label', '模擬任務進度');
       identity.append(avatar(a), info(a.name, a.role + ' · ' + home.name + ' · ' + floorOf(a.room).name));
+      const locator = node('button', 'locate-person');
+      locator.onclick = locateMember;
+      identity.append(locator);
       if (a.department) {
         detail.append(identity, state(a), memberResearch(node, team.find(r => r.member.id === a.id), session, show, true),
           roomButton(home, 'link', '查看部門'));
@@ -801,6 +823,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection) 
     else if (lastLiveAt != null && (monitor.label !== '狀態未知' || Date.now() - lastLiveAt <= 15000))
       lastLiveAt = undefined;
     if (!selected) return;
+    if (selected.kind === 'agent') updateLocator(frame);
     if (panel.classList.contains('compact')) updateCompact(frame);
     if (board) return board.update(frame.agents, lastLiveAt);
     if (selected.kind === 'agent' && frame.agents[selected.id].department) return;
