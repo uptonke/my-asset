@@ -13,7 +13,10 @@ for(const [key,v] of Object.entries({report_id:'new',detail_sha256:'b'.repeat(64
  part_count:40,detail_bytes:1,execution_permission:true,version:'v2',status:'OTHER'}))
  assert(!same(m,{...m,[key]:v}));
 assert(!same({...m,detail_sha256:null},{...m,detail_sha256:null}));
-const part=s.slice(s.indexOf('let mcOptReportReadEpoch='),s.indexOf('watch(isLoggedIn,logged=>'));
+const start=s.indexOf('let mcOptReportReadEpoch=');
+const end=s.indexOf('watch(isLoggedIn,logged=>',start);
+assert.ok(start>=0&&end>start);
+const part=s.slice(start,end);
 let calls=0,resolve;
 const pending=new Promise(r=>resolve=r);
 const state={isLoggedIn:{value:true},cloudHydrated:{value:true},isDbSyncing:{value:false},

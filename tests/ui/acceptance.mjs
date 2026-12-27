@@ -15,6 +15,7 @@ const hasPerf102=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('
 const hasStat093=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('aria-label="圖表情境 rf"');
 const hasResearchDashboard=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="econ-research-dashboard-v1711"');
 const hasAgent=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-agent"');
+const hasLite=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="aos-lite-test"');
 const hasAgentTabs=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('agent1711');
 if(!process.env.UI_ROOT)assert.ok(hasEcon,'Candidate must contain ECON workspace');
 const hasCloseout=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="audt-closeout"');
@@ -222,6 +223,8 @@ const mock=`window.supabase={createClient(){const seed=${JSON.stringify(seed)};r
  upsert:async row=>{localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {error:null}}}},
  rpc:name=>{window.__uiAuditCalls=window.__uiAuditCalls||{};const auditKey='rpc:'+name;window.__uiAuditCalls[auditKey]=(window.__uiAuditCalls[auditKey]||0)+1;if(name==='get_econ_dashboard_v1711'){window.__uiEconDashboardRequests=(window.__uiEconDashboardRequests||0)+1;const d=${JSON.stringify(researchEnvelope)};if(window.__uiEconDashboardTamper)d.summary_sha256='0'.repeat(64);return Promise.resolve({data:d,error:null})}if(name==='get_econometrics_detail_v132'){window.__uiEconRequests=(window.__uiEconRequests||0)+1;const req=Promise.resolve({data:null,status:504,error:{code:'57014'}});req.abortSignal=()=>req;return req;}return Promise.resolve({data:null,error:{message:'Synthetic RPC unavailable: '+name}})}
  }}};`;
+const terminalMock=hasLite?mock.replace("session:{user:{id:'synthetic-ui'}}",
+ "session:{user:{id:'synthetic-ui'},access_token:window.__uiLiteToken}"):mock;
 const browser=await chromium.launch({headless:true});
 const errors=[];
 try{
@@ -241,7 +244,7 @@ try{
     }
     return route.fulfill({status:404,body:''});
    }
-   if(url.href.includes('@supabase/supabase-js@2'))return route.fulfill({contentType:'application/javascript',body:mock});
+   if(url.href.includes('@supabase/supabase-js@2'))return route.fulfill({contentType:'application/javascript',body:terminalMock});
    const dep=vendor.find(([match])=>url.href.includes(match));
    if(dep)return route.fulfill({contentType:'application/javascript',path:path.join(deps,dep[1])});
    if(url.hostname==='cdnjs.cloudflare.com'&&url.pathname.endsWith('.css'))return route.fulfill({contentType:'text/css',body:''});
@@ -770,6 +773,32 @@ try{
    await page.evaluate(()=>window.scrollTo(0,0));
    if(hasIa)assert.ok(await agent.locator('#agent-priority-evidence').evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector('#research-agent .agent-unified'))&Node.DOCUMENT_POSITION_FOLLOWING)));
    await page.screenshot({path:path.join(out,label+'-AGENT.png'),animations:'disabled'});
+   if(hasLite){
+    const {invoke,token}=await import('../aos_gemini_lite_fixture.mjs');
+    const button=agent.locator('#aos-lite-test');
+    const endpoint='https://yrccanqxzrcoknzabifz.supabase.co/functions/v1/aos-gemini-lite';
+    const actions=[];
+    await page.route(endpoint,async route=>{
+     const req=route.request();
+     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{
+      'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'POST',
+      'Access-Control-Allow-Headers':'authorization, apikey, content-type'
+     }});
+     assert.equal(req.headers().authorization,token);
+     actions.push(req.postDataJSON().action);
+     const {packet,status}=await invoke({input:req.postData(),headers:{origin:'https://uptonke.github.io'}});
+     await route.fulfill({status,json:packet,headers:{'Access-Control-Allow-Origin':origin}});
+    });
+    await page.evaluate(value=>{window.__uiLiteToken=value;},token.slice(7));
+    page.once('dialog',dialog=>label==='desktop'?dialog.accept():dialog.dismiss());
+    await button.click();
+    const expected=label==='desktop'?'連線成功':'已取消';
+    await agent.locator('#aos-lite-status').filter({hasText:expected}).waitFor({state:'visible',timeout:5000});
+    assert.deepEqual(actions,label==='desktop'?['prepare','generate']:['prepare']);
+    assert.ok(await button.isEnabled());
+    await page.unroute(endpoint);
+    await page.evaluate(()=>{delete window.__uiLiteToken;});
+   }
    // The legacy details stays available for RCTL but restore its initial collapsed state.
    await selectTab('analytics:risk','RCTL');
    await page.getByText('④ 舊版量化統計與情境沙盒',{exact:true}).click();

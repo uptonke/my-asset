@@ -9548,6 +9548,16 @@
                     <nav class="agent-nav mt-3" aria-label="AGENT 區段導覽">
                         <button v-for="item in agentSections" v-show="item.id==='review'||isLoggedIn" :key="item.id" type="button" :data-agent-section="item.id" :aria-pressed="agentSection===item.id" :aria-controls="'agent-'+item.id" class="terminal-secondary-button" @click="agentSection=item.id">{{ item.label }}</button>
                     </nav>
+                    <div v-if="isLoggedIn && agentSection==='review'" class="mt-3 border-t border-white/10 pt-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <strong class="text-sm text-white">AOS Lite · Gemini 3.8 Flash</strong>
+                                <p class="text-xs text-gray-400 mt-1">先核對登入身分。確認後才送出一次可能計費的合成測試，不傳送持倉。</p>
+                            </div>
+                            <button id="aos-lite-test" type="button" class="terminal-secondary-button" :disabled="liteBusy" @click="checkGeminiLite" aria-describedby="aos-lite-status">{{ liteBusy ? '測試中…' : 'Gemini 連線測試' }}</button>
+                        </div>
+                        <p id="aos-lite-status" role="status" class="text-xs text-gray-300 break-words" :class="{'mt-2':liteStatus}">{{ liteStatus }}</p>
+                    </div>
                     <div id="agent-priority-evidence" v-show="agentSection==='review'" class="mt-3 min-w-0">
         <div v-if="croInsight" class="rounded-2xl border border-white/10 bg-black/20 overflow-hidden cro-diagnosis-shell">
             <div class="px-4 py-3 border-b border-white/10 bg-white/[0.03] flex items-center justify-between">
@@ -11062,7 +11072,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1-shanken1-detail1-mcstate1-valuation1-focus1"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1-shanken1-detail1-mcstate1-valuation1-focus1-lite1"></script>
 <script src="assets/js/quant-main-display.js?v=ui-ia-v110"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>

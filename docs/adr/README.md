@@ -62,3 +62,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0024 — Manual Gemini Lite public planner](0024-aos-gemini-lite.md) (proposed)
 
 - [ADR 0025 — Local research team status for HQ](0025-aos-dept-status.md) (proposed)
+
+- [ADR 0026 — Owner-triggered Lite check in Portfolio Terminal](0026-aos-lite-terminal.md) (proposed)

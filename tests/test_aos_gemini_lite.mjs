@@ -72,3 +72,50 @@ test('no retries or plan on errors, model mismatch, tool calls or malformed resp
     assert.equal(packet.provider_attempted, true);
   }
 });
+
+const site = 'https://uptonke.github.io';
+
+test('only the Terminal origin can preflight and it still needs owner authorization', async () => {
+  const { createLiteGateway } = await import('../supabase/functions/aos-gemini-lite/gateway.mjs');
+  const handle = createLiteGateway(() => assert.fail('unexpected access'));
+  for (const origin of [site, site + '.example.org', 'null']) {
+    const response = await handle(new Request(url, { method: 'OPTIONS',
+      headers: { origin, 'Access-Control-Request-Method': 'POST' } }));
+    assert.equal(response.status, origin === site ? 204 : 403);
+    assert.equal(response.headers.get('access-control-allow-origin'), origin === site ? site : null);
+    if (origin === site) assert.match(response.headers.get('access-control-allow-headers'), /authorization/);
+  }
+  const denied = await invoke({ headers: { origin: site }, user: { id: 'other' } });
+  assert.equal(denied.status, 403);
+  assert.equal(denied.calls.length, 1);
+});
+
+test('Terminal uses fixed public input, checks binding, and never retries', async t => {
+  const { testGeminiLite } = await import('../assets/js/aos-lite.mjs');
+  const bodies = [];
+  let mode = 'ok';
+  t.mock.method(globalThis, 'fetch', async (endpoint, init) => {
+    assert.equal(endpoint, url + '/functions/v1/aos-gemini-lite');
+    assert.equal(init.headers.Authorization, token);
+    assert.equal(init.redirect, 'error');
+    const body = JSON.parse(init.body);
+    bodies.push(body);
+    if (mode === 'timeout' && body.action === 'generate') throw Error('sensitive');
+    const { packet, status } = await invoke({ headers: { origin: site }, input: init.body });
+    if (mode === 'binding') packet.payload_sha256 = '0'.repeat(64);
+    if (mode === 'forged' && packet.plan) packet.plan.steps[0].tool = 'other';
+    return Response.json(packet, { status });
+  });
+  const run = accept => testGeminiLite(url, 'public', token.slice(7), () => accept, () => {}, new AbortController().signal);
+  assert.match(await run(false), /取消/);
+  assert.deepEqual(bodies.splice(0), [{ action: 'prepare' }]);
+  assert.match(await run(true), /160/);
+  assert.deepEqual(bodies.splice(0), [{ action: 'prepare' }, generate]);
+  mode = 'binding';
+  assert.match(await run(true), /未送出/);
+  assert.equal(bodies.splice(0).length, 1);
+  for (mode of ['timeout', 'forged']) {
+    assert.match(await run(true), /用量/);
+    assert.deepEqual(bodies.splice(0), [{ action: 'prepare' }, generate]);
+  }
+});

@@ -748,6 +748,41 @@ createApp({
             }catch(e){inferenceStatus.value=croSafeMessage(e instanceof CroError?e.code:'INTERNAL');}
             finally{inferenceBusy.value=false;}
         }
+        const liteBusy=ref(false),liteStatus=ref('');
+        let liteController,liteOwner;
+        function resetLite(){
+            liteController?.abort();
+            liteController=null;
+            liteOwner=null;
+            liteBusy.value=false;
+            liteStatus.value='';
+        }
+        async function checkGeminiLite(){
+            if(liteBusy.value||!isLoggedIn.value)return;
+            const controller=new AbortController();
+            liteController=controller;
+            liteBusy.value=true;
+            liteStatus.value='正在核對持有人與測試內容…';
+            try{
+                const {data,error}=await supabase.auth.getSession();
+                if(controller.signal.aborted)return;
+                const session=data?.session;
+                if(error||!session?.user?.id||!session.access_token){
+                    liteStatus.value='請以持有人帳號重新登入。';
+                    return;
+                }
+                liteOwner=session.user.id;
+                const {testGeminiLite}=await import('./aos-lite.mjs?v=1');
+                if(controller.signal.aborted)return;
+                const result=await testGeminiLite(supabaseUrl,supabaseKey,session.access_token,
+                    message=>window.confirm(message),message=>{liteStatus.value=message;},controller.signal);
+                if(!controller.signal.aborted)liteStatus.value=result;
+            }catch(_){
+                if(!controller.signal.aborted)liteStatus.value='無法載入連線測試，請重新整理。';
+            }finally{
+                if(liteController===controller)liteBusy.value=false;
+            }
+        }
         async function checkAgentProxy(test=false){
             if(agentProxyBusy.value||!isLoggedIn.value)return;
             agentProxyBusy.value=true;agentProxyQuota.value=null;
@@ -1665,6 +1700,18 @@ ${JSON.stringify(croCompact(candidates))}
         }
 
         const isLoggedIn = ref(false);
+        let liteAuthSub;
+        watch(isLoggedIn,logged=>{if(!logged)resetLite();},{flush:'sync'});
+        onMounted(()=>{
+            const sub=supabase.auth.onAuthStateChange?.((event,session)=>{
+                if(event==='SIGNED_OUT'||(liteOwner&&session?.user?.id!==liteOwner))resetLite();
+            });
+            liteAuthSub=sub?.data?.subscription;
+        });
+        onUnmounted(()=>{
+            liteAuthSub?.unsubscribe();
+            resetLite();
+        });
         const loginEmail = ref('');
         const loginPassword = ref('');
         const loginError = ref('');
@@ -10915,6 +10962,7 @@ chartFire.update();
             terminalStatusLabel, terminalAxis,
             syncHoldingsHeaderScroll,
             agentProxyBusy, agentProxyStatus, agentProxyQuota, checkAgentProxy,
+            liteBusy, liteStatus, checkGeminiLite,
             shadowData,shadowBusy,shadowStatus,loadShadowResearch,autonomousLatest,autonomousMaturity,autonomousSchedule,refreshAutonomousResearch,autonomousTelemetry,autonomousTelemetryBusy,autonomousTelemetryStatus,autonomousStatusLabel,autonomousReasonLabel,autonomousHealth,autonomousMaturityRows,autonomousCoverageLabel,autonomousDiagnosticLabel,rbPolicyDraft,rbPolicyVersion,rbPolicyBusy,rbPolicyMessage,rbPolicyConfirm,rbPolicyFields,rbLoadPolicyVersion,rbAppendPolicyVersion,rbPolicyParent,rbPreview,rbAudit,rbPreviewBusy,rbRunPreview,rbReplayPaths,mcOptBrowserAudit,mcOptBrowserBusy,runMcOptBrowserAudit,mcOptReportReadStatus,
             inferenceRows,inferenceRecord,inferenceReplay,inferenceBusy,inferenceStatus,inferenceModel,inferenceModels,inferenceInRate,inferenceOutRate,inferenceStats,inferenceAction,
             croTradeRiskData, croTradeRiskBusy, croTradeRiskStatus, loadCroTradeRisk, croTradeLabel, croTradeFmt, croTradeRows, croTradeResearchStatus, croTradeConfirmBusy, croTradeConfirmStatus, saveCroTradeConfirmation,
