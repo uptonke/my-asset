@@ -68,3 +68,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0027 — Latest local research item in HQ](0027-aos-owner-inbox.md) (proposed)
 
 - [ADR 0028 — Opt-in quant research status in HQ](0028-aos-quant-status.md) (proposed)
+
+- [ADR 0029 — Local macro briefing projection](0029-aos-macro-brief.md) (proposed)

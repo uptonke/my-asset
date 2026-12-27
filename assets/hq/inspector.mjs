@@ -1,3 +1,4 @@
+import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
 import { activity, speaker } from './activity.mjs';
@@ -290,6 +291,16 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   }
   // Keep the long shared lane flexible after allocating the desk labels.
   pins.sort((a, b) => Number(a.r.id === 'ops') - Number(b.r.id === 'ops'));
+  const macro = pins.find(({ r }) => r.id === 'macro');
+  let morning;
+  const briefPanel = macroPanel(node, state => {
+    morning = state;
+    macro.pin.classList.toggle('macro-live', state.live);
+    macro.pin.title = macro.r.name + ' · ' + state.label;
+    macro.pin.setAttribute('aria-label', macro.pin.title);
+    macro.entry.setAttribute('aria-label', macro.pin.title);
+    if (selected?.id === 'macro' && panel.classList.contains('compact')) updateCompact(read());
+  });
   const chair = pins.find(({ r }) => r.id === 'chair');
   const transfer = node('div', 'research-transfer');
   transfer.hidden = true;
@@ -577,6 +588,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       return [agent.name, (agent.monitor ? '' : '模擬 · ') + status];
     }
     const name = el('heading').textContent;
+    if (id === 'macro') return [name, morning.label];
     if (id === 'chair') return [name, inboxSummary(frame.department)];
     if (id === 'meeting') {
       const group = frame.scene.discussions[0];
@@ -705,6 +717,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       detail.append(filters(next), node('h3', 'summary'), node('div', kind === 'agents' ? 'members' : 'timeline'));
     if (kind === 'room') {
       const agents = frame.agents.filter((a) => a.room === room.id);
+      if (room.id === 'macro') detail.append(briefPanel);
       if (room.id === 'quant') {
         const status = node('section', 'quant-status');
         status.setAttribute('role', 'status');
@@ -859,7 +872,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       const members = frame.agents.filter((a) => a.room === selected.id);
       const count = (status) => members.filter((a) => a.state === status).length;
       const summary =
-        (selected.id === 'quant' ? '模擬活動 · ' : '') + '編制 ' +
+        (selected.id === 'quant' || selected.id === 'macro' ? '模擬活動 · ' : '') + '編制 ' +
         members.length +
         ' 人 · 已完成 ' +
         count('Completed') +

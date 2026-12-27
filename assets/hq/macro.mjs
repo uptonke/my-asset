@@ -1,0 +1,121 @@
+const day = ms => new Date(ms + 8 * 3600000).toISOString().slice(0, 10);
+const stamp = new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', timeStyle: 'short', hourCycle: 'h23' });
+const version = 'AOS_MACRO_BRIEF_V1';
+const titleOK = s => typeof s === 'string' && s.trim() && s.length <= 180 && !/[<>\p{Cc}\p{Cf}]/u.test(s);
+
+export function projectBrief(text, at) {
+  const lines = text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const titles = [];
+  function need(ok) {
+    if (!ok) throw new Error('INVALID_MORNING_BRIEF');
+  }
+  need(lines.shift() === '【今日日期】');
+  const date = lines.shift();
+  need(date === day(at));
+  for (const section of ['【地緣政治】', '【其他重要國際新聞】']) {
+    need(lines.shift() === section);
+    if (/^過去\s*24\s*小時未發現符合門檻的事件，因此不補項。$/.test(lines[0])) {
+      lines.shift();
+      continue;
+    }
+    let n = 0;
+    while (lines.length && !lines[0].startsWith('【')) {
+      const match = lines.shift().replaceAll('**', '').match(/^(\d+)\.\s*(.*)$/);
+      need(match && Number(match[1]) === ++n);
+      const title = (match[2] || lines.shift()).replace(/^標題：/, '').split('🔍')[0].trim();
+      need(titleOK(title) && !titles.includes(title));
+      titles.push(title);
+      for (const key of ['核心事實：', '背景／影響：', '來源：', '地區：']) {
+        const field = lines.shift();
+        need(field?.startsWith(key) && field.slice(key.length).trim());
+      }
+    }
+    need(n > 0);
+  }
+  need(lines.shift() === '【今日總覽】' && lines.length);
+  return { version, date, at, count: titles.length, headline: titles[0] ?? null, limited: /查核限制|未通過完整來源覆蓋/.test(text) };
+}
+
+export function macroState(row, connected, now = Date.now()) {
+  if (row?.version !== version || Object.keys(row).length !== 6 || typeof row.limited !== 'boolean' ||
+      !Number.isSafeInteger(row.at) || row.at <= 0 || row.at > now || row.date !== day(row.at) ||
+      !Number.isSafeInteger(row.count) || row.count < 0 || (row.count ? !titleOK(row.headline) : row.headline !== null)) return null;
+  if (day(now) !== row.date) return { live: false, label: '待命 · 尚無今日晨報' };
+  return {
+    live: connected,
+    label: (connected ? 'LIVE' : '回放') + ' · 今日晨報 ' + row.count + ' 則',
+    detail: [row.date + ' ' + stamp.format(row.at) + '（臺北）', row.headline && '首則 · ' + row.headline,
+      row.limited ? '來源查核受限，請參閱原文。' : '僅顯示發布狀態。'].filter(Boolean).join(' ｜ '),
+  };
+}
+
+export function macroPanel(node, update) {
+  const panel = node('section', 'monitor-panel macro-panel');
+  const label = node('strong', 'monitor-status');
+  label.setAttribute('role', 'status');
+  const detail = node('p');
+  const replay = node('input');
+  replay.type = 'file';
+  replay.accept = '.json';
+  replay.setAttribute('aria-label', '回放晨報狀態檔');
+  const stop = node('button', 'link', '中斷晨報連線');
+  let generation = 0, timer, expiry;
+  function render(state) {
+    panel.dataset.live = String(state.live);
+    label.textContent = state.label;
+    detail.textContent = state.detail ?? '';
+    update(state);
+  }
+  function reset() {
+    generation++;
+    clearTimeout(timer);
+    clearTimeout(expiry);
+    stop.hidden = true;
+    render({ live: false, label: '待命 · 未連接晨報' });
+  }
+  async function read(source, connected, id) {
+    let state;
+    try {
+      const file = connected ? await source.getFile() : source;
+      if (file.size <= 2048) state = macroState(JSON.parse(await file.text()), connected);
+    } catch {
+      state = null;
+    }
+    if (id !== generation) return;
+    clearTimeout(expiry);
+    render(state ?? { live: false, label: '待命 · 晨報無法核對' });
+    if (state?.detail) {
+      const midnight = Date.parse(day(Date.now()) + 'T16:00:00Z');
+      expiry = setTimeout(() => render({ live: false, label: '待命 · 尚無今日晨報' }), midnight - Date.now());
+    }
+    if (connected) timer = setTimeout(() => read(source, true, id), 30000);
+  }
+  replay.onchange = () => {
+    const file = replay.files[0];
+    if (!file) return;
+    replay.value = '';
+    reset();
+    stop.hidden = false;
+    read(file, false, generation);
+  };
+  panel.append(node('h3', '', '國際新聞晨報'), label, detail);
+  if (window.showOpenFilePicker) {
+    const connect = node('button', 'link', '連接 macro.json');
+    connect.onclick = async () => {
+      try {
+        const [handle] = await window.showOpenFilePicker({ types: [{ description: '晨報狀態', accept: { 'application/json': ['.json'] } }] });
+        reset();
+        stop.hidden = false;
+        read(handle, true, generation);
+      } catch (error) {
+        if (error.name !== 'AbortError') reset();
+      }
+    };
+    panel.append(connect);
+  }
+  stop.onclick = reset;
+  panel.append(stop, node('p', 'guide', '單檔回放不會自動更新。下方成員活動為模擬。'), replay);
+  window.addEventListener('pagehide', reset);
+  reset();
+  return panel;
+}
