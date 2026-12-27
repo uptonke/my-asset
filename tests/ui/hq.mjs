@@ -946,6 +946,35 @@ async function grantProjection(page, mobile) {
   }
 }
 
+async function quantProjection(page, mobile) {
+  const key = 'quant-' + crypto.randomUUID();
+  await page.addInitScript(id => {
+    if (location.hash !== '#' + id) return;
+    const channel = window.quantFixture = new BroadcastChannel(id);
+    channel.onmessage = event => {
+      if (event.data !== 'READ') return;
+      const sent = Date.now();
+      channel.postMessage({ version: 'AOS_QUANT_STATUS_V1', sent, econ: sent - 1000,
+        gmm: 'OK', alignment: 'CHECK', factor: 'RESEARCH_ONLY', acf: 'FLAG', mc: 'BLOCKED', mcAt: sent });
+    };
+  }, key);
+  await page.goto(url + '#' + key);
+  await page.locator('.quant-head[data-live="true"]').waitFor();
+  assert.equal(page.url(), url);
+  assert.match(await page.innerText('.quant-status'), /ACF.*待查.*Monte Carlo.*受阻/s);
+  assert.match(await page.innerText('#detail .summary'), /模擬活動/);
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  if (!mobile) await screenshot(page, 'quant-desktop');
+  await page.evaluate(() => {
+    window.quantFixture.postMessage(null);
+    window.quantFixture.close();
+  });
+  await page.locator('.quant-head[data-live="false"]').waitFor();
+  assert.doesNotMatch(await page.innerText('.quant-status'), /ACF|Monte Carlo|LIVE/);
+  if (mobile) await screenshot(page, 'quant-disconnected-mobile');
+  await page.click('#close');
+}
+
 async function status() {
   for (const mobile of [false, true]) {
     const { page, files } = await open(mobile ? { width: 390, height: 844 } : desktop, { reducedMotion: 'reduce' });
@@ -953,7 +982,7 @@ async function status() {
       await page.addInitScript(() => {
         HTMLCanvasElement.prototype.getContext = () => null;
       });
-    await page.goto(url);
+    await quantProjection(page, mobile);
     await page.waitForSelector('#directory');
     assert.equal(await page.locator('#directory .row').count(), 16);
     assert.equal(await page.locator('#directory section').count(), 10);

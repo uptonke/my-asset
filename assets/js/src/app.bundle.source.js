@@ -1946,14 +1946,17 @@ ${JSON.stringify(croCompact(candidates))}
         // Reuse only a newly confirmed, identical immutable chunked manifest.
         // Legacy/unsealed identity is not sufficient for cache reuse.
         function sameEconManifest(a,b){
-            return !!a&&!!b&&a.storage==='SPLIT_V1'&&a.detail_format==='CHUNKED_JSON_V1'&&
+            return validEconManifest(a)&&!!b&&
+                ['storage','detail_format','report_id','detail_sha256','part_count','detail_bytes',
+                 'version','status','research_only','execution_permission'].every(k=>a[k]===b[k]);
+        }
+        function validEconManifest(a){
+            return !!a&&a.storage==='SPLIT_V1'&&a.detail_format==='CHUNKED_JSON_V1'&&
                 typeof a.report_id==='string'&&a.report_id.length>0&&
                 /^[a-f0-9]{64}$/.test(a.detail_sha256||'')&&
                 Number.isInteger(a.part_count)&&a.part_count>0&&
                 Number.isInteger(a.detail_bytes)&&a.detail_bytes>0&&
-                a.research_only===true&&a.execution_permission===false&&
-                ['storage','detail_format','report_id','detail_sha256','part_count','detail_bytes',
-                 'version','status','research_only','execution_permission'].every(k=>a[k]===b[k]);
+                a.research_only===true&&a.execution_permission===false;
         }
         const econDisplayReport = computed(() => {
             const parent = performanceAttribution.value?.financial_econometrics;
@@ -10512,6 +10515,97 @@ chartFire.update();
         // END UI 4.8.2 shell
 
 
+        function quantSnapshot(report, detail, sent, lab) {
+            const readOnly = item => item?.research_only === true && item.execution_permission === false;
+            const ops = report?.ops_metadata, manifest = report?.financial_econometrics;
+            if (report?.version !== 'v1.0' || !readOnly(ops) || !readOnly(manifest) ||
+                !report.report_id || manifest.report_id !== report.report_id || manifest.status !== 'RESEARCH_ONLY' ||
+                ops.published_at !== report.generated_at) return null;
+            const time = stamp => typeof stamp === 'string' && /(?:Z|[+-]\d\d:\d\d)$/.test(stamp) ? Date.parse(stamp) : NaN;
+            const econ = time(ops.base_generated_at), published = time(ops.published_at);
+            if (!(econ > 0 && econ <= published && published <= sent)) return null;
+            let factor = 'UNKNOWN', acf = 'UNKNOWN';
+            if (detail) {
+                if (!readOnly(detail) || detail.version !== manifest.version || detail.status !== manifest.status) return null;
+                const panel = detail.panel_factor_research;
+                const result = panel?.fama_macbeth?.status;
+                if (readOnly(panel) && ['RESEARCH_ONLY', 'FIT_FAILED', 'INSUFFICIENT_DATA'].includes(result)) factor = result;
+                const diag = detail.diagnostics;
+                const rows = readOnly(diag) && Array.isArray(diag.series) ? diag.series.filter(row =>
+                    row?.kind === 'portfolio' && row.series === 'recorded_dietz_simple_return') : [];
+                const dep = rows.length === 1 && rows[0].dependence;
+                const lags = [dep?.positive_autocorrelation_lags, dep?.negative_autocorrelation_lags];
+                if (dep?.status === 'RESEARCH_ONLY' && lags.every(list => Array.isArray(list) &&
+                    list.every(n => Number.isSafeInteger(n) && n > 0))) acf = lags.some(list => list.length) ? 'FLAG' : 'CLEAR';
+            }
+            const model = report.monte_carlo_research;
+            const meta = ops.modules?.monte_carlo_research;
+            let mc = 'MISSING', mcAt = null;
+            if (model != null) {
+                if (!readOnly(model) || !['RESEARCH_ONLY', 'PARTIAL_RESEARCH', 'BLOCKED'].includes(model.status) ||
+                    !['UPDATED', 'RETAINED_SAME_BASE'].includes(meta?.state) || !report.nav_as_of ||
+                    meta.nav_as_of !== report.nav_as_of) return null;
+                mcAt = time(meta.generated_at);
+                if (!(mcAt > 0 && mcAt <= published) || (meta.state === 'UPDATED' && mcAt !== published)) return null;
+                mc = model.status;
+            }
+            const gmm = lab?.gmm?.status === 'OK' ? 'OK' : 'UNKNOWN';
+            const alignment = ['OK', 'CHECK'].includes(lab?.global_alignment?.status) ? lab.global_alignment.status : 'UNKNOWN';
+            return { version: 'AOS_QUANT_STATUS_V1', sent, econ, gmm, alignment, factor, acf, mc, mcAt };
+        }
+        const quantSharing = ref(false), quantNotice = ref('');
+        let quantChannel, quantTimeout;
+        function stopQuantShare() {
+            if (!quantChannel) return;
+            clearTimeout(quantTimeout);
+            quantChannel.postMessage(null);
+            quantChannel.close();
+            quantChannel = null;
+            quantSharing.value = false;
+            quantNotice.value = '已停止分享。';
+            window.removeEventListener('pagehide', stopQuantShare);
+        }
+        function shareQuant() {
+            if (quantSharing.value) return stopQuantShare();
+            const uid = cloudWriteBaseline?.uid;
+            const snapshot = () => uid && uid === cloudWriteBaseline?.uid && isLoggedIn.value && cloudHydrated.value &&
+                validEconManifest(performanceAttribution.value?.financial_econometrics)
+                ? quantSnapshot(performanceAttribution.value, econDisplayReport.value, Date.now(), labData.value) : null;
+            if (!snapshot()) {
+                quantNotice.value = '報告來源或權限無法核對，未分享。';
+                return;
+            }
+            if (!window.BroadcastChannel || !window.crypto?.randomUUID) {
+                quantNotice.value = '此瀏覽器不支援跨分頁分享。';
+                return;
+            }
+            const key = 'quant-' + crypto.randomUUID();
+            const channel = new BroadcastChannel(key);
+            quantChannel = channel;
+            quantSharing.value = true;
+            quantNotice.value = '等待 HQ 連線，請允許開啟新分頁。';
+            function expire() {
+                clearTimeout(quantTimeout);
+                quantTimeout = setTimeout(() => {
+                    stopQuantShare();
+                    quantNotice.value = '未收到 HQ 回應，已停止分享。';
+                }, 15000);
+            }
+            channel.onmessage = event => {
+                if (channel !== quantChannel || event.data !== 'READ') return;
+                const item = snapshot();
+                if (!item) return stopQuantShare();
+                channel.postMessage(item);
+                quantNotice.value = '已連線 · 僅分享目前報告的模型狀態與時間。';
+                expire();
+            };
+            expire();
+            window.addEventListener('pagehide', stopQuantShare);
+            window.open('./hq.html#' + key, '_blank', 'noopener,noreferrer');
+        }
+        watch([isLoggedIn, cloudHydrated, performanceAttribution], stopQuantShare, { flush: 'sync' });
+        onUnmounted(stopQuantShare);
+
         const flattenHoldingRows = (useFiltered = false) => {
             const groups = useFiltered ? (filteredHoldingsGroups.value || {}) : (groupedHoldings?.value || {});
             const rows = [];
@@ -10967,7 +11061,7 @@ chartFire.update();
             isAuthenticating, handleLogin, handleLogout, checkAuth, fireProgress,
             updateCharts, addFireTarget, macroRegime, enableBlackSwan, mcRisk, blViews, mcAvailableAssets, addBlView, enableInflation,
             generateAutoViews, runMonteCarlo, stressTestResults,
-            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, mcResearchState, econSelectedAsset, econDiagnosticLag, econForecastChart, labTab, labIntercept, labAsset, labSquared, labShock, labNames, labNum, labPct, labP, labData, labView, econDisplayReport, econDetailBusy, econDetailError, econDetailProgress, loadEconometricsDetail, econResearchDashboard, econResearchBusy, econResearchError, econResearchN, econResearchCurrent, econResearchPct, econResearchMb, econResearchP, loadResearchDashboard, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
+            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, mcResearchState, quantSharing, quantNotice, shareQuant, econSelectedAsset, econDiagnosticLag, econForecastChart, labTab, labIntercept, labAsset, labSquared, labShock, labNames, labNum, labPct, labP, labData, labView, econDisplayReport, econDetailBusy, econDetailError, econDetailProgress, loadEconometricsDetail, econResearchDashboard, econResearchBusy, econResearchError, econResearchN, econResearchCurrent, econResearchPct, econResearchMb, econResearchP, loadResearchDashboard, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
             attrPeriod, attrPeriodOptions, attrEffectivePeriod, attrCash, attrTrade, attrTickerFilter, attrSideFilter, attrStatusFilter, attrSort, attrAllEvents, attrSides, attrStatuses, attrVisibleEvents,
             audtGroupSnapshots, audtStatusTone, audtReasonLabel, audtCountDelta, audtSnapshotFilter, audtPriorityFilter, audtSnapshotRows, audtSnapshotStatuses, audtSnapshotGroups, audtFindings, audtFindingGroups, audtPriorities, audtSeverityMax,
             perfScale, perfComparisonScale, perfBar, perfFixed, perfTickerFilter, perfTickerSort, perfVisibleRows,

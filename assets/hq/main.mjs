@@ -1,3 +1,4 @@
+import { connectQuant } from './quant.mjs';
 import { clock, rooms, stateName } from './office.mjs';
 import { departmentConnection, projectTeam, researchStep } from './department.mjs';
 import { life } from './life.mjs';
@@ -44,12 +45,12 @@ function resume() {
     return null;
   }
 }
-let monitor = unknown, department = null;
+let monitor = unknown, department = null, quant = null;
 let office = resume() ?? simulation();
 let world = life(office.start);
 function readFrame(t) {
   const sample = projectMonitor(projectTeam(office.read(t), department), monitor);
-  return { ...sample, department, scene: world.advance(t, sample) };
+  return { ...sample, department, quant, scene: world.advance(t, sample) };
 }
 function save() {
   try {
@@ -572,3 +573,9 @@ canvas.onlostpointercapture = canvas.onpointercancel = (e) => {
 for (const button of document.querySelectorAll('nav button')) button.disabled = false;
 updatePause();
 start();
+
+if (connectQuant(lines => {
+  quant = lines;
+  frame = readFrame(seconds);
+  ui.refresh(frame);
+})) ui.show({ kind: 'room', id: 'quant' });
