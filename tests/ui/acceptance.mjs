@@ -534,7 +534,20 @@ try{
    await page.waitForFunction(()=>window.__uiEconRequests===2);
    if(hasResearchDashboard){
      const dashboard=page.locator('#econ-research-dashboard-v1711');
-     await dashboard.locator(':scope > summary').click();
+     const directNav=await page.locator('[data-econ-page="econ-governance"]').count();
+     if(!process.env.UI_ROOT) assert.equal(directNav,1);
+     if(!directNav) await dashboard.locator(':scope > summary').click();
+     else {
+       for(const key of ['econ-mc','econ-archive','econ-dcc','econ-governance']){
+         if(label==='mobile') await selectTab(key);
+         else await page.locator('[data-econ-page="'+key+'"]').click();
+         await page.locator('#financial-econometrics-v11').waitFor({state:'hidden'});
+         if(key==='econ-archive') await page.getByText('目前沒有可顯示的 MC 前瞻封存資料。',{exact:true}).waitFor({state:'visible'});
+         else assert.equal(await page.locator('#research-econometrics > details[open]:visible').count(),1);
+         if(key!=='econ-governance') assert.equal(await page.evaluate(()=>window.__uiEconDashboardRequests||0),0);
+         assert.equal(await page.evaluate(()=>window.__uiEconRequests),2);
+       }
+     }
      await dashboard.getByTestId('econ-research-count').waitFor({state:'visible'});
      assert.equal(await dashboard.getByTestId('econ-research-count').textContent(),'2');
      assert.equal(await dashboard.getByTestId('econ-research-pbo').textContent(),'25.00%');
@@ -549,7 +562,8 @@ try{
      await page.evaluate(()=>{window.__uiEconDashboardTamper=false});
      await dashboard.getByRole('button',{name:'載入／更新研究快照'}).click();
      await dashboard.getByTestId('econ-research-count').waitFor({state:'visible'});
-     await dashboard.locator(':scope > summary').click();
+     if(!directNav) await dashboard.locator(':scope > summary').click();
+     else await selectTab('econometrics','ECON');
    }
    await page.evaluate(()=>window.scrollTo(0,0));
    await page.screenshot({path:path.join(out,label+'-ECON.png'),animations:'disabled'});

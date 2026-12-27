@@ -135,3 +135,7 @@
   .terminal-topbar-inner:has(> .econ-controls-toggle) > :first-child {flex:1}
   .terminal-topbar-inner:has(> .econ-controls-toggle) .terminal-brand-subtitle {display:none}
 }
+
+.terminal-navigation .econ-direct {min-height:32px;padding:5px 10px;text-align:left;font-size:13px;color:inherit;background:transparent;border:1px solid transparent;border-radius:4px}
+.terminal-navigation .econ-direct:hover,.terminal-navigation .econ-direct:focus-visible {border-color:#6a8bc0}
+.terminal-navigation .econ-direct[aria-current="page"] {color:#e3ecfa;background:#253956;border-color:#6a8bc0}
