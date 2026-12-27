@@ -72,9 +72,9 @@ async function request(directory, portfolio, action, args) {
   throw new Error('持有人服務未回覆，操作結果尚未確認');
 }
 
-export function grantPanel(node) {
+export function grantPanel(node, deptConnection) {
   const panel = node('section', 'grants');
-  let directory, portfolio, expiry;
+  let directory, portfolio, expiry, connecting = false;
   const status = node('p', 'grant-status', '授權狀態未知');
   status.setAttribute('role', 'status');
   const content = node('div');
@@ -86,11 +86,16 @@ export function grantPanel(node) {
   const connect = button('連接持有人服務', async () => {
     try {
       const folder = await window.showDirectoryPicker({ mode: 'readwrite' });
+      if (!panel.isConnected) return;
+      deptConnection.stop();
+      directory = null;
       check(/^hq-owner-[a-z0-9_-]{8}$/.test(folder.name));
       const owner = await read(folder, 'owner.json');
       check(owner.version === 'HQ_OWNER_V1' && typeof owner.portfolio === 'string' &&
         /^[A-Za-z0-9_-]{1,48}$/.test(owner.portfolio));
+      if (!panel.isConnected) return;
       directory = folder;
+      connecting = true;
       portfolio = owner.portfolio;
       await refresh();
     } catch (error) {
@@ -112,6 +117,8 @@ export function grantPanel(node) {
 
   async function refresh(action = 'list', args = {}) {
     clearTimeout(expiry);
+    const reconnect = action.startsWith('revoke') && deptConnection.connected;
+    if (reconnect) deptConnection.stop();
     connect.disabled = true;
     status.textContent = action.startsWith('revoke') ? '撤銷中・等待服務確認' : '正在核對授權';
     if (action === 'analyze') status.textContent = '正在核對三份授權、分析持倉與重算結果';
@@ -120,9 +127,13 @@ export function grantPanel(node) {
     try {
       const result = await request(directory, portfolio, action, args);
       if (!panel.isConnected) return;
+      if (!result.terminal?.includes('positions')) deptConnection.stop();
+      else if (connecting || reconnect) deptConnection.start(directory);
+      connecting = false;
       display(result);
       expiry = setTimeout(() => unknown('上次核對已逾時，請重新查詢。'), 60000);
     } catch (error) {
+      if (action === 'list' && panel.isConnected) deptConnection.stop();
       unknown(error.name === 'Error' ? error.message : '無法核對服務回覆，請確認連線。');
     } finally {
       connect.disabled = false;

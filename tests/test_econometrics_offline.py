@@ -260,6 +260,18 @@ class Offline(unittest.TestCase):
         self.assertEqual(result["irf"]["status"], "OK")
         self.assertEqual(result["series"][0]["tests"]["status"], "OK")
         self.assertEqual(len(result["two_pass"]), 2)
+        sample = self.data.iloc[:104]
+        cash = sample.w / 10000
+        market = sample.f - cash
+        assets = sample[["r1", "r2", "r3"]].sub(cash, axis=0)
+        beta = assets.apply(lambda series: series.cov(market)) / market.var()
+        for intercept, model in enumerate(result["two_pass"]):
+            fitted = beta * model["premium"][intercept]
+            if intercept:
+                fitted += model["premium"][0]
+            np.testing.assert_allclose(
+                model["pricing_error"], assets.mean() - fitted, atol=1e-12, rtol=1e-10
+            )
         panel["rows"][-1][2] = None
         self.assertEqual(project(panel)["gmm"]["status"], "UNAVAILABLE")
         panel["execution_permission"] = True

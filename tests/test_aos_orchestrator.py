@@ -105,7 +105,9 @@ class HoldingsTests(unittest.TestCase):
         from aos.orchestrator import coordinate_holdings
         from aos.research_auditor import audit_holdings
 
-        report = coordinate_holdings(self.rows)
+        phases = []
+        report = coordinate_holdings(self.rows, progress=phases.append)
+        self.assertEqual(phases, ["CIO", "CRO", "AUDITOR", "REPORTING"])
         cio, cro = report["CIO"], report["CRO"]
         self.assertEqual(cio["total_twd"], 100)
         self.assertEqual(cio["weights"], {"A": .5, "B": .3, "C": .15, "D": .05})

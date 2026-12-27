@@ -150,7 +150,7 @@ def coordinate(task, *, context, budget, criteria=None, invalid_plan=False, pane
     return result
 
 
-def coordinate_holdings(rows):
+def coordinate_holdings(rows, *, progress=None):
     require(type(rows) is list and rows, "NO_POSITIONS")
     seen = set()
     for row in rows:
@@ -162,10 +162,18 @@ def coordinate_holdings(rows):
         seen.add(ticker)
         for value in (row["market_value_twd"], row["shares"]):
             require(type(value) in (float, int) and 0 < value < math.inf, "POSITION_VALUE")
+    if progress is not None:
+        progress("CIO")
     cio = cio_holdings(rows)
+    if progress is not None:
+        progress("CRO")
     cro = cro_holdings(rows)
+    if progress is not None:
+        progress("AUDITOR")
     audit_result = audit_holdings(rows, cio, cro)
     require(audit_result == "REPRODUCED", "HOLDINGS_UNVERIFIED")
+    if progress is not None:
+        progress("REPORTING")
     return {"CIO": cio, "CRO": cro, "AUDITOR": audit_result}
 
 

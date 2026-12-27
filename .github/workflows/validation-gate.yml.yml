@@ -223,6 +223,11 @@ jobs:
       - name: HQ AOS event replay and artifact verification (offline)
         run: node --test tests/test_hq_aos_reader.mjs
 
+      - name: AOS and HQ synthetic task, result and review contracts
+        run: |
+          python -m unittest discover -s tests -p test_aos_hq_task_contract.py
+          node --test tests/test_hq_task_contract.mjs
+
       - name: AOS local owner grants and revocation (offline)
         run: python -m unittest discover -s tests -p test_aos_owner_grants.py
 
@@ -271,6 +276,8 @@ jobs:
       - name: AOS Gemini planner gateway and contract parity (offline)
         run: |
           node tests/test_aos_gemini_planner_v110b.mjs
+          node --test tests/test_aos_gemini_lite.mjs
+          python -m unittest discover -s tests -p test_aos_gemini_lite.py
           python -m unittest discover -s tests -p test_aos_gemini_planner_v110b.py
 
       - name: AGENT forecast.v1 registry and replay (offline)

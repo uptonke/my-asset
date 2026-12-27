@@ -1,4 +1,5 @@
 import { clock, rooms, stateName } from './office.mjs';
+import { departmentConnection, projectTeam } from './department.mjs';
 import { life } from './life.mjs';
 import { monitorConnection, projectMonitor, unknown } from './monitor.mjs';
 import { simulation } from './workflow.mjs';
@@ -43,12 +44,12 @@ function resume() {
     return null;
   }
 }
-let monitor = unknown;
+let monitor = unknown, department = null;
 let office = resume() ?? simulation();
 let world = life(office.start);
 function readFrame(t) {
-  const sample = projectMonitor(office.read(t), monitor);
-  return { ...sample, scene: world.advance(t, sample) };
+  const sample = projectMonitor(projectTeam(office.read(t), department), monitor);
+  return { ...sample, department, scene: world.advance(t, sample) };
 }
 function save() {
   try {
@@ -89,6 +90,12 @@ const connection = monitorConnection(next => {
   sampleTime = -1;
   wake();
 });
+const deptConnection = departmentConnection(next => {
+  department = next;
+  el('tooltip').hidden = true;
+  sampleTime = -1;
+  wake();
+});
 const ui = inspector(
   () => {
     wake();
@@ -96,7 +103,8 @@ const ui = inspector(
   },
   () => frame,
   decide,
-  connection
+  connection,
+  deptConnection
 );
 function applyPreferences() {
   speed = prefs.speed ?? 1;
@@ -303,6 +311,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 window.addEventListener('pagehide', () => {
+  deptConnection.stop();
   save();
   pageActive = false;
   stop();

@@ -1,7 +1,11 @@
+import { departmentText } from './department.mjs';
+import { memberResearch, team } from './team.mjs';
 import { activity, speaker } from './activity.mjs';
 import { icon } from './icons.mjs';
 import { floors, floorOf, floorQueues, rooms, staff, clock, stateName } from './office.mjs';
 import { grantPanel } from './grants.mjs';
+import { researchLink, researchPanel, taskSession } from './research.mjs';
+import { eventLabels, reviewHistory } from './review.mjs';
 import { runStage, taskPanel } from './tasks.mjs';
 import { monitorId } from './monitor.mjs';
 import { actions, reasons } from './workflow.mjs';
@@ -96,8 +100,7 @@ function monitorResult(panel, monitor) {
     node('code', '', run.runId));
   if (run.status === 'FAILED') result.append(node('p', '', run.reason));
   const list = node('ol');
-  const labels = { RUN_STARTED: '開始執行', SOURCE_CHECKED: '查核來源', RUN_COMPLETED: '簡報完成', RUN_FAILED: '執行失敗' };
-  for (const item of run.timeline) list.append(node('li', '', labels[item.type] + ' · ' + item.at.slice(11, 19) + ' UTC'));
+  for (const item of run.timeline) list.append(node('li', '', eventLabels[item.type] + ' · ' + item.at.slice(11, 19) + ' UTC'));
   result.append(list);
   if (run.brief) {
     const details = node('details');
@@ -118,10 +121,14 @@ function state(a) {
   label.dataset.person = a.id;
   return label;
 }
+function roleText(a) {
+  const source = a.department ? '私人研究' : a.monitor ? '公開監控' : '模擬活動';
+  return source + ' · ' + a.role + ' · ' + floorOf(a.room).id + 'F';
+}
 function roster(agents) {
   const list = node('div', 'list');
   for (const a of agents) {
-    const role = (a.monitor ? '公開監控' : '模擬活動') + ' · ' + a.role + ' · ' + floorOf(a.room).id + 'F';
+    const role = roleText(a);
     list.append(action('row', 'agent', a.id, avatar(a), info(a.name, role), state(a)));
   }
   return list;
@@ -202,7 +209,7 @@ function choose(a, kind) {
   return editor;
 }
 
-export function inspector(invalidate, read, decide, connection) {
+export function inspector(invalidate, read, decide, connection, deptConnection) {
   let selected = null,
     prior = null,
     restore = null,
@@ -211,7 +218,8 @@ export function inspector(invalidate, read, decide, connection) {
     panel = el('panel'),
     detail = el('detail'),
     menu = el('rooms');
-  const drafts = new Set();
+  const session = taskSession();
+  const research = researchPanel(node, session);
   let board, lastLiveAt;
   let currentFloor = floors[0];
   let lastFrame, used;
@@ -390,10 +398,98 @@ export function inspector(invalidate, read, decide, connection) {
     if (selected.status && selected.status !== (entry.monitor ? entry.monitor.label : entry.state)) return false;
     if (!selected.query) return true;
     const a = staff[entry.id];
-    return [a.name, a.role, floorOf(a.room).name, entry.task, entry.monitor?.label ?? stateName[entry.state], entry.monitor ? '公開監控' : eventTitle(entry)]
+    const role = team.find(r => r.member.id === a.id);
+    return [a.name, a.role, role?.label, floorOf(a.room).name, entry.task, entry.monitor?.label ?? stateName[entry.state], entry.department ? '私人研究' : entry.monitor ? '公開監控' : eventTitle(entry)]
       .join(' ')
       .toLowerCase()
       .includes(selected.query.trim().toLowerCase());
+  }
+  function reviewCenter(next) {
+    const tabs = node('div', 'task-switch');
+    const feedback = node('p', 'feedback');
+    feedback.setAttribute('role', 'status');
+    feedback.tabIndex = -1;
+    const content = node('div', 'reviews');
+    next.section ??= 'queue';
+    for (const [name, label] of [['queue', '模擬待辦'], ['history', '審核紀錄'], ['aos', 'AOS 審核']]) {
+      const button = node('button', '', label);
+      button.setAttribute('aria-pressed', next.section === name);
+      button.onclick = () => {
+        next.section = name;
+        for (const tab of tabs.children) tab.setAttribute('aria-pressed', tab === button);
+        feedback.textContent = '';
+        refresh(read());
+      };
+      tabs.append(button);
+    }
+    detail.append(tabs, feedback, content);
+  }
+  function reviewItem(a) {
+    const item = node('section', 'review-item');
+    item.dataset.task = a.id + '-' + a.revision;
+    const editor = node('details');
+    const reason = node('select');
+    reason.setAttribute('aria-label', a.name + ' 退回原因');
+    reason.add(new Option('選擇退回原因', ''));
+    reasons.forEach((label, i) => reason.add(new Option(label, i)));
+    const buttons = node('div', 'commands');
+    const approve = node('button', 'confirm', '模擬核准');
+    const sendBack = node('button', 'return', '模擬退回');
+    sendBack.disabled = true;
+    reason.onchange = () => {
+      sendBack.disabled = !reason.value;
+      approve.disabled = !!reason.value;
+    };
+    function commit(kind, choice) {
+      const ok = decide(a, kind, choice);
+      const result = kind === 'approve' ? '已核准' : '已退回 · ' + reasons[choice];
+      const feedback = detail.querySelector('.feedback');
+      feedback.textContent = ok ? '模擬 · ' + a.name + ' · ' + result : '任務已變更，請重新確認。';
+      refresh(read());
+      feedback.focus();
+    }
+    approve.onclick = () => commit('approve');
+    sendBack.onclick = () => commit('return', Number(reason.value));
+    buttons.append(approve, sendBack);
+    editor.append(node('summary', '', '核對與決定'), node('p', '', '驗收重點 · ' + a.jobs[a.job].check), reason, buttons);
+    item.append(action('row', 'agent', a.id, avatar(a), info(a.name + ' · ' + a.role, a.task), icon('next')), editor);
+    return item;
+  }
+  function updateReviews(agents, pending, blocked) {
+    const content = detail.querySelector('.reviews');
+    const section = selected.section;
+    const history = section === 'history' ? reviewHistory(agents) : [];
+    const key = section + '/' + (section === 'history' ? history.map(e => e.serial).join(',') :
+      section === 'queue' ? [...pending, ...blocked].map(a => [a.id, a.state, a.revision].join(':')).join(',') : '');
+    if (changeKey === key) return;
+    changeKey = key;
+    const focused = content.querySelector(':focus');
+    const items = new Map([...content.querySelectorAll('.review-item')].map(item => [item.dataset.task, item]));
+    content.replaceChildren();
+    content.dataset.source = section === 'aos' ? 'unknown' : 'sim';
+    if (section === 'aos') {
+      content.append(node('strong', '', '真實 AOS 審核狀態未知'),
+        node('p', '', '尚未接入執行端的待審清單與決定回執。公開簡報僅供閱讀，模擬核准與退回不會送到 AOS。'), researchLink(node, show));
+      return;
+    }
+    if (section === 'history') {
+      content.append(node('p', 'guide', '僅列出每位成員最近四筆模擬動態中的核准與退回。'));
+      if (!history.length) content.append(node('p', '', '近期沒有模擬審核紀錄。'));
+      for (const e of history) {
+        const stamp = clock(e.at);
+        const record = node('div', 'review-record');
+        record.append(node('time', '', '第 ' + stamp.day + ' 天 · ' + stamp.time),
+          info(staff[e.id].name + ' · ' + eventTitle(e), e.task), node('p', '', e.note));
+        content.append(record);
+      }
+      return;
+    }
+    const list = node('div', 'list queue');
+    for (const a of pending) list.append(items.get(a.id + '-' + a.revision) ?? reviewItem(a));
+    content.append(node('p', 'guide', '展開「核對與決定」可直接核准或退回模擬任務。點選成員查看詳情。'),
+      node('h3', '', pending.length ? pending.length + ' 項模擬任務待核准' : '目前沒有待核准的模擬任務'), list);
+    if (blocked.length) content.append(node('h3', '', blocked.length + ' 項受阻 · 選取成員查看原因'), roster(blocked));
+    if (focused?.isConnected) focused.focus({ preventScroll: true });
   }
   function show(next, back = false) {
     if (!selected && next) restore = menu.hidden ? document.activeElement : el('floor');
@@ -404,8 +500,10 @@ export function inspector(invalidate, read, decide, connection) {
     }
     if (next?.kind === 'room') switchFloor(floorOf(next.id));
     toggleMenu(false);
-    prior = !back && next?.kind === 'agent' && selected?.kind !== 'agent' ? selected : null;
-    if (next?.kind === 'grants') prior = selected?.kind === 'tasks' ? selected : { kind: 'settings' };
+    if (!back && next?.kind === 'agent' && selected?.kind !== 'agent') next.origin = selected;
+    prior = next?.origin ?? null;
+    if (next?.kind === 'research') prior = selected;
+    if (next?.kind === 'grants') prior = next.role || selected?.kind === 'tasks' ? selected : { kind: 'settings' };
     board = null;
     selected = next;
     const kind = next?.kind;
@@ -434,7 +532,8 @@ export function inspector(invalidate, read, decide, connection) {
     const heading = {
       agents: '總部成員',
       tasks: '任務中心',
-      pending: '待核准任務',
+      research: '模擬研究與審閱',
+      pending: '核准與退回中心',
       activity: '辦公室動態 · 模擬活動',
       room: room?.name,
       agent: '成員資料',
@@ -442,11 +541,22 @@ export function inspector(invalidate, read, decide, connection) {
       grants: '私人資產授權',
     };
     el('heading').textContent = heading[kind];
+    if (kind === 'research') {
+      research.show(next.role?.kind);
+      detail.append(research.panel);
+    }
+    if (kind === 'pending') reviewCenter(next);
     if (kind === 'tasks') {
-      board = taskPanel(node, next, drafts, show);
+      board = taskPanel(node, next, session, show);
       detail.append(board.panel);
     }
-    if (kind === 'grants') detail.append(grantPanel(node));
+    if (kind === 'grants') {
+      if (next.role) detail.append(node('p', 'guide grant-context', next.role.member.name + ' · ' + next.role.label +
+        '。請在共用授權面板核對成員、持倉與個人研究用途。開啟此頁不會授權或執行分析。'));
+      const disconnect = node('button', 'link dept-disconnect', '中斷團隊狀態連線');
+      disconnect.onclick = deptConnection.stop;
+      detail.append(node('p', 'dept-status'), disconnect, grantPanel(node, deptConnection));
+    }
     if (kind === 'agents' || kind === 'activity')
       detail.append(filters(next), node('h3', 'summary'), node('div', kind === 'agents' ? 'members' : 'timeline'));
     if (kind === 'room') {
@@ -463,6 +573,13 @@ export function inspector(invalidate, read, decide, connection) {
       progress.max = 100;
       progress.setAttribute('aria-label', '模擬任務進度');
       identity.append(avatar(a), info(a.name, a.role + ' · ' + home.name + ' · ' + floorOf(a.room).name));
+      if (a.department) {
+        detail.append(identity, state(a), memberResearch(node, team.find(r => r.member.id === a.id), session, show, true),
+          roomButton(home, 'link', '查看部門'));
+        refresh(frame);
+        el('heading').focus({ preventScroll: true });
+        return;
+      }
       if (a.monitor) {
         detail.append(identity, monitorPanel(connection), roomButton(home, 'link', '查看部門'));
         refresh(frame);
@@ -482,8 +599,10 @@ export function inspector(invalidate, read, decide, connection) {
         progress,
         node('p', 'blocker')
       );
+      detail.append(identity);
+      const role = team.find(r => r.member.id === a.id);
+      if (role) detail.append(memberResearch(node, role, session, show));
       detail.append(
-        identity,
         task,
         node('div', 'controls'),
         feedback,
@@ -512,18 +631,36 @@ export function inspector(invalidate, read, decide, connection) {
     }
     for (const label of stage.querySelectorAll('[data-person]')) {
       const a = frame.agents[label.dataset.person];
+      if (a.department && !label.dataset.live) {
+        const role = label.closest('.row')?.querySelector('small');
+        if (role) role.textContent = roleText(a);
+      }
       if (label.dataset.state !== a.state || (a.monitor && label.textContent !== stateText(a))) {
         label.dataset.state = a.state;
         label.textContent = stateText(a);
         if (a.monitor) label.dataset.live = String(a.monitor.live);
       }
     }
+    for (const line of detail.querySelectorAll('.dept-status')) {
+      const message = departmentText(frame.department);
+      if (line.textContent !== message) line.textContent = message;
+      const live = String(!!frame.department && frame.department.state !== 'UNKNOWN');
+      if (line.dataset.live !== live) line.dataset.live = live;
+    }
+    for (const line of detail.querySelectorAll('.dept-member')) {
+      const a = frame.agents[line.dataset.member];
+      const message = a.department ? stateText(a) : '模擬活動';
+      if (line.textContent !== message) line.textContent = message;
+    }
+    const disconnect = detail.querySelector('.dept-disconnect');
+    if (disconnect && disconnect.hidden === deptConnection.connected) disconnect.hidden = !deptConnection.connected;
     const monitor = frame.agents[monitorId].monitor;
     if (monitor.live) lastLiveAt = monitor.at;
     else if (lastLiveAt != null && (monitor.label !== '狀態未知' || Date.now() - lastLiveAt <= 15000))
       lastLiveAt = undefined;
     if (!selected) return;
     if (board) return board.update(frame.agents, lastLiveAt);
+    if (selected.kind === 'agent' && frame.agents[selected.id].department) return;
     if (selected.kind === 'agent' && selected.id === monitorId) {
       monitorResult(detail.querySelector('.monitor-panel'), frame.agents[monitorId].monitor);
       return;
@@ -565,24 +702,7 @@ export function inspector(invalidate, read, decide, connection) {
         });
       return;
     }
-    if (selected.kind === 'pending') {
-      const key = pending.map((a) => a.id).join(',') + '/' + blocked.map((a) => a.id).join(',');
-      if (key === changeKey) return;
-      changeKey = key;
-      const focused = detail.querySelector('button:focus')?.dataset.id;
-      const list = node('div', 'list queue');
-      for (const a of pending) {
-        list.append(action('row', 'agent', a.id, avatar(a), info(a.name + ' · ' + a.role, a.task), icon('next')));
-      }
-      detail.replaceChildren(
-        node('p', 'guide', '選一項模擬任務，依驗收重點核准或退回。遇到受阻的任務，可協助成員排除障礙。'),
-        node('h3', '', pending.length ? pending.length + ' 項模擬任務待核准' : '目前沒有待核准的任務'),
-        list
-      );
-      if (blocked.length) detail.append(node('h3', '', blocked.length + ' 項受阻 · 選取成員查看原因'), roster(blocked));
-      if (focused) detail.querySelector('[data-id="' + focused + '"]')?.focus({ preventScroll: true });
-      return;
-    }
+    if (selected.kind === 'pending') return updateReviews(frame.agents, pending, blocked);
     const t = detail.querySelector('.timeline');
     if (!t) return;
     const a = selected.kind === 'agent' && frame.agents[selected.id];

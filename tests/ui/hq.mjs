@@ -17,6 +17,10 @@ const origin = 'http://localhost:4175',
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
 const failures = [];
 const desktop = { width: 1440, height: 900 };
+function isRendererFile(pathname) {
+  const name = path.posix.basename(pathname);
+  return name === 'view.mjs' || name.startsWith('three.');
+}
 async function open(viewport = desktop, config = {}) {
   const page = await browser.newPage({ viewport, serviceWorkers: 'block', ...config });
   page.setDefaultTimeout(45000);
@@ -120,7 +124,9 @@ async function walkThrough() {
   });
   await page.goto(url);
   await rendered(page, 2);
-  assert(files.includes('/assets/hq/vendor/three.module.min.js'));
+  const renderer = files.filter(isRendererFile);
+  assert(renderer.includes('/assets/hq/view.mjs'));
+  assert(renderer.includes('/assets/hq/vendor/three.module.min.js'));
   const canvas = page.locator('#office3d');
   const first = await screenshot(page, 'office');
   const png = PNG.sync.read(first);
@@ -410,6 +416,14 @@ async function decisions(page, mode) {
   assert.equal(await page.locator('[data-command="approve"]').count(), 0);
   await page.click('#back');
   assert.equal(await page.locator('.queue [data-id="13"]').count(), 0);
+  await page.getByRole('button', { name: '審核紀錄' }).click();
+  assert.match(await page.innerText('.reviews'), /Kai Wong · 已核准.*釐清不一致的內容/s);
+  await page.getByRole('button', { name: 'AOS 審核' }).click();
+  assert.match(await page.innerText('.reviews'), /審核狀態未知/);
+  assert.equal(await page.locator('.reviews button:not(.offline-open)').count(), 0);
+  await page.click('.reviews .offline-open');
+  assert.equal(await page.getAttribute('.offline-research', 'data-source'), 'sim');
+  await page.click('#back');
   await page.click('#agents');
   await agent(11);
   assert.equal(await status(), '受阻');
@@ -636,6 +650,27 @@ async function storageFallback() {
   await page.click('#detail [data-id="13"]');
   await page.click('[data-command="approve"]');
   assert.equal(await page.innerText('#detail .state'), '已完成');
+  await page.click('[data-command="assign"]');
+  await page.click('[data-command="commit"]');
+  await page.click('[data-command="submit"]');
+  await page.click('#pending');
+  const item = page.locator('.review-item').filter({ hasText: 'Kai Wong' });
+  await item.locator('summary').click();
+  assert.ok(await item.locator('.return').isDisabled());
+  await item.locator('select').selectOption('0');
+  assert.ok(await item.locator('.confirm').isDisabled());
+  await item.locator('.return').click();
+  assert.match(await page.innerText('.feedback'), /模擬.*已退回.*補齊缺漏項目/);
+  await page.click('#agents');
+  await page.click('#detail [data-id="13"]');
+  await page.click('[data-command="submit"]');
+  await page.click('#pending');
+  await item.locator('summary').click();
+  await item.locator('.confirm').click();
+  assert.match(await page.innerText('.feedback'), /模擬.*已核准/);
+  await page.click('#agents');
+  await page.click('#detail [data-id="13"]');
+  assert.equal(await page.innerText('#detail .state'), '已完成');
   await page.click('#settings');
   assert.match(await page.innerText('#retention'), /停用暫存/);
   await page.click('#diagnostics summary');
@@ -647,6 +682,58 @@ async function storageFallback() {
   assert.equal(await page.innerText('#time'), '09:15');
   await page.close();
   console.log('Tab storage denial leaves an operational in-memory office');
+}
+
+async function syntheticResearch(page, mobile) {
+  const samples = JSON.parse(execFileSync('python3', ['-m', 'aos.hq_task_contract'], { encoding: 'utf8' }));
+  await page.click('#tasks');
+  await page.click('.task-board .offline-open:visible');
+  const panel = page.locator('.offline-research');
+  const upload = (selector, data) => panel.locator(selector).setInputFiles({
+    name: 'samples.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)),
+  });
+  await upload(':scope > .file-choice input', samples);
+  const pending = panel.locator('[data-status="AWAITING_REVIEW"]');
+  await pending.locator('summary').first().click();
+  assert.equal(await panel.locator('.research-card').count(), 10);
+  assert.equal(await panel.locator('.review-request').count(), 1);
+  await pending.locator('.task-proof summary').click();
+  assert.match(await pending.innerText(), /缺少第二個獨立來源.*SYNTHETIC_HOLDINGS/s);
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  if (mobile) await screenshot(page, 'synthetic-evidence-mobile');
+  await page.click('#tasks');
+  await page.getByRole('button', { name: '研究成果', exact: true }).click();
+  assert.equal(await page.locator('.research-team button').count(), 3);
+  await page.locator('.research-team button').filter({ hasText: 'Ravi Sen' }).click();
+  assert.match(await page.innerText('.member-research'), /研究稽核.*缺少第二個獨立來源/s);
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await screenshot(page, mobile ? 'research-role-mobile' : 'research-role-desktop');
+  await page.click('.member-research .private-entry');
+  assert.match(await page.innerText('.grant-context'), /研究稽核/);
+  assert.equal(await page.innerText('.grant-status'), '授權狀態未知');
+  await page.click('#back');
+  await page.click('.member-research .offline-open');
+  assert.equal(await panel.locator('.research-card').count(), 3);
+  assert.doesNotMatch(await panel.innerText(), /CIO ·|CRO ·/);
+  await pending.locator('summary').first().click();
+  await pending.locator('select').selectOption('CHECK_METHOD');
+  await pending.locator('button').click();
+  await panel.locator('.command-row').waitFor();
+  assert.match(await panel.innerText(), /模擬草稿未送出/);
+  assert.equal(await pending.count(), 1);
+  if (!mobile) await screenshot(page, 'synthetic-request-desktop');
+  await upload('.command-row input', samples.returned);
+  await panel.getByText('模擬 · 資料不可驗證').waitFor();
+  assert.equal(await panel.locator('.research-card').count(), 0);
+  await page.click('#back');
+  assert.doesNotMatch(await page.innerText('.member-research'), /缺少第二個獨立來源/);
+  await page.click('#agents');
+  const query = page.locator('.filters input');
+  await query.fill('CIO');
+  assert.match(await page.innerText('.members'), /Noah Kim/);
+  await query.fill('CRO');
+  assert.match(await page.innerText('.members'), /Aria Roy/);
+  await page.click('#close');
 }
 
 async function taskCenter(page, mobile) {
@@ -706,6 +793,11 @@ async function monitorProjection(page, mobile) {
     await page.click('.public-task');
     await page.evaluate(data => { window.snapshot = data; }, done);
     await page.getByText('最近執行 · 已發布').waitFor({ timeout: 6000 });
+    await page.click('#tasks');
+    await page.getByRole('button', { name: '研究成果', exact: true }).click();
+    assert.equal(await page.getAttribute('.research-reader', 'data-source'), 'live');
+    await screenshot(page, 'report-live-desktop');
+    await page.click('.research-reader .link');
   }
   const upload = data => page.locator('.monitor-panel input').setInputFiles({
     name: 'hq.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)),
@@ -719,10 +811,23 @@ async function monitorProjection(page, mobile) {
   await page.click('#tasks');
   assert.equal(await page.getAttribute('.public-task', 'data-source'), 'stale');
   assert.match(await page.innerText('.public-task'), /紀錄回放.*已發布/s);
-  await page.click('.public-task');
+  const results = page.getByRole('button', { name: '研究成果', exact: true });
+  await results.click();
+  const reader = page.locator('.research-reader');
+  assert.match(await reader.innerText(), /紀錄回放.*2025-01-02.*22,832.06/s);
+  assert.equal(await reader.locator('a, [data-command]').count(), 0);
+  await reader.locator('.report-evidence summary').click();
+  assert.equal(await reader.locator('li').count(), 3);
+  assert.ok((await reader.innerText()).includes(done.run.pin));
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  if (mobile) await screenshot(page, 'report-evidence-mobile');
+  await reader.locator('.link').click();
   await upload({ ...done, run: { ...done.run, brief: 'YmFk' } });
   await page.locator('.monitor-status', { hasText: '資料不可驗證' }).waitFor();
   assert.equal(await page.locator('.monitor-result pre').count(), 0);
+  await page.click('#back');
+  assert.match(await reader.innerText(), /資料不可驗證/);
+  assert.equal(await reader.locator('.report-body, .report-evidence, pre').count(), 0);
   await page.click('#close');
 }
 
@@ -742,7 +847,7 @@ async function grantProjection(page, mobile) {
     const { value: folder } = await lines[Symbol.asyncIterator]().next();
     assert.equal(path.dirname(folder), root);
     await page.exposeFunction('readGrantFile', name => {
-      assert.ok(['owner.json', 'reply.json'].includes(name));
+      assert.ok(['owner.json', 'reply.json'].includes(name) || (!mobile && name === 'dept.json'));
       return fs.readFileSync(path.join(folder, name), 'utf8');
     });
     await page.exposeFunction('writeGrantFile', text => {
@@ -769,6 +874,8 @@ async function grantProjection(page, mobile) {
     await page.click('#privateGrants');
     assert.equal(await page.innerText('.grant-status'), '授權狀態未知');
     await page.click('.grants > .grant-connect');
+    const standby = page.locator('.dept-status').filter({ hasText: 'LIVE · 持有人服務待命' });
+    if (!mobile) await standby.waitFor({ timeout: 8000 });
     await page.getByText('確認授權範圍', { exact: true }).click();
     const active = page.locator('.grant-item[data-status="active"]');
     await active.waitFor();
@@ -790,12 +897,19 @@ async function grantProjection(page, mobile) {
       }
       await page.click('.grant-analyze');
       await page.getByText(/分析未完成/).waitFor();
+      await page.locator('.dept-status').filter({ hasText: '本次研究受阻' }).waitFor();
       await page.getByText('重試查詢', { exact: true }).click();
       await active.first().locator('.grant-danger').click();
     }
     await page.locator('.grant-item[data-status="revoked"]').waitFor();
     assert.equal(await active.count(), mobile ? 0 : 2);
-    if (!mobile) assert.ok(await page.isDisabled('.grant-analyze'));
+    if (mobile) assert.equal(await page.isVisible('.dept-disconnect'), false);
+    else {
+      assert.ok(await page.isDisabled('.grant-analyze'));
+      await standby.waitFor({ timeout: 8000 });
+      await page.click('.dept-disconnect');
+      await page.locator('#directory .row').filter({ hasText: 'Noah Kim' }).getByText(/狀態未知/).waitFor();
+    }
     await page.click('#close');
   } finally {
     page.off('dialog', accept);
@@ -819,21 +933,20 @@ async function status() {
     await checkFloorAlerts(page);
     assert.ok(!(await page.innerText('#directory')).includes('Liv Smith'));
     assert.equal(await page.getByLabel('繼續模擬').count(), 1);
-    assert.equal(
-      files.some((p) => /three\.|view\.mjs/.test(p)),
-      false
-    );
+    assert(files.includes('/assets/hq/review.mjs'));
+    assert.deepEqual(files.filter(isRendererFile), []);
     assert.equal(await page.evaluate(() => document.body.scrollWidth > innerWidth), false);
     if (mobile) await screenshot(page, 'compact');
     await taskCenter(page, mobile);
+    await syntheticResearch(page, mobile);
     await monitorProjection(page, mobile);
-    await grantProjection(page, mobile);
     await page.locator('#directory .row').first().click();
     assert.equal(await page.innerText('#heading'), '成員資料');
     await page.click('#close');
     await page.click('#activity');
     await page.click('#close');
     await decisions(page, mobile ? 'mobile' : 'fallback');
+    await grantProjection(page, mobile);
     await page.click('#pause');
     await page.click('#speed [value="4"]');
     await page.waitForFunction(() => document.querySelector('#time').textContent !== '09:15');

@@ -154,6 +154,32 @@ class TerminalReadTests(TestCase):
             grants = self.command("grant", **{**self.scope, "agent": agent})["grants"]
         return {g["agent"]: g["id"] for g in grants}
 
+    def test_local_dept_status(self):
+        path = self.service.channel / "dept.json"
+        initial = json.loads(path.read_text())
+        self.assertEqual(initial["phase"], "STANDBY")
+        self.assertIsNone(initial["run_id"])
+        targets = self.team()
+        self.assertFalse(self.command("analyze", targets={**targets, "CIO": targets["CRO"]})["ok"])
+        self.assertEqual(json.loads(path.read_text())["phase"], "STANDBY")
+        self.http.request.assert_not_called()
+        self.response.status = 403
+        self.assertFalse(self.command("analyze", targets=targets)["ok"])
+        blocked = json.loads(path.read_text())
+        self.assertEqual(blocked["phase"], "BLOCKED")
+        self.response.status = 200
+        with patch("aos.terminal_read.datetime", wraps=datetime) as clock, patch("aos.terminal_read.open", mock_open()):
+            clock.now.return_value = self.clock
+            self.assertTrue(self.command("analyze", targets=targets)["ok"])
+        done = json.loads(path.read_text())
+        self.assertEqual(set(done), {"version", "dept", "stream", "seq", "updated_at", "run_id", "phase", "changed_at"})
+        self.assertEqual(done["phase"], "COMPLETE")
+        self.assertNotEqual(done["run_id"], blocked["run_id"])
+        self.assertGreaterEqual(done["seq"], blocked["seq"] + 6)
+        self.assertEqual(path.stat().st_mode & 0o077, 0)
+        self.command("revoke", target=targets["CIO"])
+        self.assertIsNone(json.loads(path.read_text())["run_id"])
+
     def test_team_uses_one_snapshot_and_private_terminal_only(self):
         targets = self.team()
         with patch("aos.terminal_read.datetime", wraps=datetime) as clock, \
