@@ -4123,12 +4123,12 @@
                             </span>
                         </td>
                         <td class="p-2 text-center">
-                            <span class="holding-action-badge" :class="stock.executionBadgeClass">{{ stock.executionAction }}</span>
+                            <span class="holding-action-badge" :class="holdPlanByTicker.get(stock.ticker)?.actionClass">{{ holdPlanByTicker.get(stock.ticker)?.action ? '試算 · ' + holdPlanByTicker.get(stock.ticker).action : '試算尚無資料' }}</span>
                         </td>
                         <td class="p-2 text-center">
-                            <span class="holding-governance-badge" :class="stock.governanceClass">{{ stock.governanceStatus }}</span>
+                            <span class="holding-governance-badge">{{ '決策權 · ' + (holdPlanByTicker.get(stock.ticker)?.decisionOwner || '尚無資料') }}</span>
                         </td>
-                        <td class="p-2 text-left text-[11px] text-gray-300 leading-relaxed whitespace-normal min-w-[220px]">{{ stock.executionReason }}</td>
+                        <td class="p-2 text-left text-[11px] text-gray-300 leading-relaxed whitespace-normal min-w-[220px]">{{ holdPlanByTicker.get(stock.ticker)?.governanceNote || '缺少完整估值或有效再平衡目標，無法顯示試算理由。' }}</td>
                         <td class="p-2 text-right font-mono text-cyan-300 font-bold min-w-[108px]">
     <span class="px-2 py-1 rounded border border-cyan-500/20 bg-cyan-500/10">
         {{ stock.liquidityScore ?? '-' }}
@@ -4178,7 +4178,11 @@
                                      class="bg-gray-800/60 border border-gray-700/60 rounded-xl overflow-hidden shadow-lg transition-all duration-300"
                                      :class="expandedCardTicker === stock.ticker ? 'border-blue-500/50 ring-1 ring-blue-500/20' : ''">
 
-                                    <div class="p-3 cursor-pointer" @click="toggleCard(stock.ticker)">
+                                    <div class="p-3 cursor-pointer" role="button" tabindex="0"
+                                         :aria-expanded="expandedCardTicker === stock.ticker"
+                                         @click="toggleCard(stock.ticker)"
+                                         @keydown.enter.prevent="toggleCard(stock.ticker)"
+                                         @keydown.space.prevent="toggleCard(stock.ticker)">
                                         <div class="flex justify-between items-start mb-2">
                                             <div class="flex items-center gap-2">
                                                 <span class="font-bold text-white text-base">{{ stock.ticker }}</span>
@@ -4193,10 +4197,10 @@
                                             </div>
                                         </div>
                                         <div class="flex flex-wrap gap-1.5 mb-2">
-                                            <span class="holding-action-badge" :class="stock.executionBadgeClass">{{ stock.executionAction }}</span>
-                                            <span class="holding-governance-badge" :class="stock.governanceClass">{{ stock.governanceStatus }}</span>
+                                            <span class="holding-action-badge" :class="holdPlanByTicker.get(stock.ticker)?.actionClass">{{ holdPlanByTicker.get(stock.ticker)?.action ? '試算 · ' + holdPlanByTicker.get(stock.ticker).action : '試算尚無資料' }}</span>
+                                            <span class="holding-governance-badge">{{ '決策權 · ' + (holdPlanByTicker.get(stock.ticker)?.decisionOwner || '尚無資料') }}</span>
                                         </div>
-                                        <div class="text-[11px] text-gray-400 mb-2 leading-relaxed">{{ stock.executionReason }}</div>
+                                        <div class="text-[11px] text-gray-400 mb-2 leading-relaxed">{{ holdPlanByTicker.get(stock.ticker)?.governanceNote || '缺少完整估值或有效再平衡目標，無法顯示試算理由。' }}</div>
                                         <div class="flex justify-between items-center mt-2 pt-2 border-t border-gray-700/50">
                                             <div class="flex gap-3 text-xs">
                                                 <div class="flex flex-col">
@@ -4215,7 +4219,9 @@
                                                     </span>
                                                 </div>
                                             </div>
-                                            <i class="fas fa-chevron-down text-gray-500 text-xs transition-transform duration-300" :class="{'rotate-180 text-blue-400': expandedCardTicker === stock.ticker}"></i>
+                                            <svg class="hold-chevron" aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                <path :d="expandedCardTicker === stock.ticker ? 'M4 13L10 7L16 13' : 'M4 7L10 13L16 7'"></path>
+                                            </svg>
                                         </div>
                                     </div>
 
@@ -11072,7 +11078,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1-shanken1-detail1-mcstate1-valuation1-focus1-lite1"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1-shanken1-detail1-mcstate1-valuation1-focus1-lite1-holdstatus1"></script>
 <script src="assets/js/quant-main-display.js?v=ui-ia-v110"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>

@@ -10747,6 +10747,19 @@ chartFire.update();
             );
         });
 
+        // HOLD reads the existing plan only. Never infer trades from fallback zero targets.
+        const holdPlanByTicker = computed(() => {
+            const meta = cloudRebalanceMeta.value;
+            if (overviewValuationState.value !== 'ready' || !(totalStockValueTwd.value > 0)
+                || !rbPolicyTargetOK(meta)) return new Map();
+            const rows = rebalanceCockpitRows.value;
+            // Funding is shared across holdings, so a missing target affects the whole plan.
+            if (!rows.every(row => Number.isFinite(row.currentWeightPct)
+                && Object.hasOwn(meta.target_weights_pct, row.ticker)
+                && meta.target_weights_pct[row.ticker] === row.targetWeightPct)) return new Map();
+            return new Map(rows.map(row => [row.ticker, row]));
+        });
+
         const rebalanceTradePlanSummary = computed(() => {
             const rows = rebalanceCockpitRows.value || [];
             const nav = Number(totalPortfolioNav?.value || totalStockValueTwd?.value || 0);
@@ -10935,7 +10948,7 @@ chartFire.update();
         });
 
         return {
-            filteredHoldingsGroups, holdingsVisibleStats, analyticsViewMode, holdingsActionFilter, holdingsViewOptions, holdingsSortOptions, holdingsActionSummary, goToTab, historyIntegrityRisk, historyIntegrityBadge, alertCenterItems, alertCenterSections, tradeBufferBasePct, tradeBufferPresets, tradeBufferProfile, applyTradeBuffer, nudgeTradeBuffer, rebalanceCockpitRows, rebalanceCockpitBuckets, tradeBufferSummary, rebalancePostTradeEstimate, txPreview,
+            filteredHoldingsGroups, holdingsVisibleStats, analyticsViewMode, holdingsActionFilter, holdingsViewOptions, holdingsSortOptions, holdingsActionSummary, holdPlanByTicker, goToTab, historyIntegrityRisk, historyIntegrityBadge, alertCenterItems, alertCenterSections, tradeBufferBasePct, tradeBufferPresets, tradeBufferProfile, applyTradeBuffer, nudgeTradeBuffer, rebalanceCockpitRows, rebalanceCockpitBuckets, tradeBufferSummary, rebalancePostTradeEstimate, txPreview,
             currentTab, econControlsOpen, showHistoryModal, isUpdating,
             rosAllowed, rosActive, rosLayout, rosInspector, rosTray, rosTrayTab, rosSelectedHolding, rosAllHoldings, rosHoldingResults, rosHoldingMatchCount, rosSelectedHoldingDetail, rosEvidenceRows, rosTaskRows, rosQuery, rosCurrent, rosResults, rosIsMigrated, rosInspectorSummary, setResearchLayout, setResearchTrayTab, onResearchTrayTabKey, selectResearchHolding, clearResearchHolding, toggleResearchInspector, toggleResearchTray, closeResearchInspector, closeResearchTray, openResearchPalette, closeResearchPalette, onResearchPaletteClosed, chooseResearchRoute, onResearchPaletteKey,
             policyMinDate, policyDisplayStatus, policyBuckets, policyLimitFields, policyConsole, policyBusy, policyError, policyNotice, policyDraft, policyPreview, policyConfirmed, policyHistory, policyTotal, policyValidation, policyLoad, policyNewDraft, policyCopyResearch, policyPrepare, policyApprove,

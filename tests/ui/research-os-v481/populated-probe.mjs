@@ -105,6 +105,8 @@ export async function collectPopulatedEvidence({context,out,root,seed,mock}){
   // The incumbent formatPercent displays one decimal, unlike the return cell.
   // Independently calculated: 310000/730000=42.46575...%, 420000/730000=57.53424...%.
   // Exact rendered strings reject both a NAV denominator (31.0%, 42.0%) and precision drift.
+  assert.deepEqual(cells.slice(18,20).map(t=>t.trim()),['試算尚無資料','決策權 · 尚無資料']);
+  assert.match(cells[20],/無法顯示試算理由/);
   const columns=await p.locator('#holdingsHeaderScroll th').allTextContents();
   assert.equal(columns.length,23);
   assert.equal(columns[13].trim(),'現有權重%');
@@ -161,7 +163,19 @@ export async function collectPopulatedEvidence({context,out,root,seed,mock}){
    assert.ok(bounds&&bounds.y>=0&&bounds.y+bounds.height<=height+1,'complete populated card in viewport '+width+': '+JSON.stringify(bounds));
    assert.ok(cardText.includes('310,000')&&cardText.includes('42.5%'),'matching mobile holding value/weight');
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2));
+   assert.match(cardText,/試算尚無資料/);
+   assert.match(cardText,/決策權 · 尚無資料/);
+   assert.match(cardText,/無法顯示試算理由/);
+   const arrow=card.locator('svg.hold-chevron path');
+   assert.ok(await arrow.isVisible());
+   const closed=await arrow.getAttribute('d');
    await shot('HOLD-'+width);
+   await card.press('Enter');
+   assert.equal(await card.getAttribute('aria-expanded'),'true');
+   assert.notEqual(await arrow.getAttribute('d'),closed);
+   await card.click();
+   assert.equal(await card.getAttribute('aria-expanded'),'false');
+   assert.equal(await arrow.getAttribute('d'),closed);
    (evidence.mobile_cards??=[]).push({width,height,bounds,document_scroll:await p.evaluate(()=>window.scrollY),ticker:'SYN-H02',value_and_weight_visible:true});
   }
   assert.equal(await p.evaluate(()=>window.__uiProbeWrites||0),0,'no attempted mock ledger/settings write');
@@ -170,6 +184,28 @@ export async function collectPopulatedEvidence({context,out,root,seed,mock}){
   fs.writeFileSync(path.join(dir,'evidence.json'),JSON.stringify(evidence,null,2));
   console.log('Research OS populated incumbent characterization recorded');
  }finally{await p.close();}
+ const probe=await context.newPage();
+ try{
+  const p=probe;
+  await p.setViewportSize({width:320,height:700});
+  // Exercise a valid target including a deliberate zero without modifying the baseline fixture.
+  const withTargets={...fixture,rebalance_meta:{
+   target_vector_complete:true,target_sync_status:'COMPLETE_DELEGATED_TARGET_SYNCED',
+   target_weight_source:'dual_blend_cloud_target_and_v105_native_target',
+   target_weights_pct:{'SYN-H01':100,'SYN-H02':0},cash_target_weight_pct:0,
+   target_source_generated_at:'2026-06-30T08:00:00Z'
+  }};
+  const targetMock=populatedMock.replace(JSON.stringify(fixture),JSON.stringify(withTargets));
+  await p.route(url=>url.href.includes('@supabase/supabase-js@2'),route=>route.fulfill({contentType:'application/javascript',body:targetMock}));
+  await p.goto('http://localhost:4173');
+  await p.locator('#terminal-mobile-view').selectOption('holdings');
+  const planned=p.locator('.holdings-terminal-view [aria-expanded]').filter({hasText:'SYN-H02'}).filter({visible:true}).first();
+  await planned.waitFor();
+  assert.match(await planned.innerText(),/試算 · 減碼/);
+  assert.match(await planned.innerText(),/決策權 · MC/);
+  assert.doesNotMatch(await planned.innerText(),/尚無資料|無法顯示試算理由/);
+  assert.equal(await p.evaluate(()=>window.__uiProbeWrites||0),0,'read-only holding projection');
+ }finally{await probe.close();}
  await collectMatchedPrototype({context,root,out,fixture,incumbent:evidence});
  // Separate opt-in shell receipt; old matrix and matched prototype actions remain intact.
  const {collectResearchShellEvidence}=await import('../research-os-v482/shell-probe.mjs');
