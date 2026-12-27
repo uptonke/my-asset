@@ -514,6 +514,16 @@ try{
    await page.locator('#research-econometrics').waitFor({state:'visible'});
    await page.locator('#financial-econometrics-v11[open]').waitFor({state:'visible'});
    await page.getByText(process.env.UI_ROOT ? /研究明細不可用|HTTP 504/ : /HTTP 504 · 57014/).waitFor({state:'visible'});
+   if(!process.env.UI_ROOT){
+     const controls=page.getByRole('button',{name:'操作與設定',exact:true});
+     const toolbar=page.locator('.terminal-toolbar'),settings=page.locator('.terminal-settings-strip');
+     assert.equal(await controls.getAttribute('aria-expanded'),'false');
+     assert.ok(!await toolbar.isVisible() && !await settings.isVisible());
+     await controls.press('Enter');
+     assert.ok(await toolbar.isVisible() && await settings.isVisible());
+     await controls.press('Space');
+     assert.ok(!await toolbar.isVisible() && !await settings.isVisible());
+   }
    assert.equal(await page.evaluate(()=>window.__uiEconRequests||0),1,'one lazy request on entry');
    assert.equal(await page.locator('#research-risk #financial-econometrics-v11').count(),0);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),'ECON document overflow');
