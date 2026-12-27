@@ -2120,3 +2120,31 @@ time {
 .pin.quant-live {
   box-shadow: 0 0 0 2px #14806c, 0 3px 12px #12625038;
 }
+.brief-toggle {
+  display: flex;
+  min-height: 44px;
+  width: 100%;
+  margin-top: 10px;
+  background: #e7efff;
+  color: #244fae;
+  font-size: 14px;
+}
+.brief-toggle::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid;
+  border-bottom: 2px solid;
+  transform: translateY(-2px) rotate(45deg);
+}
+.brief-toggle[aria-expanded='true']::after {
+  transform: translateY(2px) rotate(225deg);
+}
+.brief-body {
+  margin: 8px 0;
+  padding: 12px;
+  border-radius: 10px;
+  background: white;
+  font-size: 14px;
+  line-height: 1.7;
+}
