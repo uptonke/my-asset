@@ -100,6 +100,10 @@ export function taskPanel(node, selection, session, open) {
   const sim = node('button', '', '模擬任務');
   const reports = node('button', '', '研究成果');
   const reader = reportReader(node, open);
+  const quant = node('button', 'quant-entry');
+  const connection = node('small');
+  quant.append(node('b', '', '2F 量化研究部'), connection, icon('next'));
+  quant.onclick = () => open({ kind: 'room', id: 'quant', origin: selection });
   switches.append(aos, reports, sim);
   const research = node('div');
   const monitor = node('button', 'public-task');
@@ -127,7 +131,7 @@ export function taskPanel(node, selection, session, open) {
   bar.append(count, filter);
   const list = node('div', 'list');
   simulation.append(bar, node('p', '', '選取任務可查看成員或改派模擬工作。'), list);
-  panel.append(switches, research, reader.article, simulation);
+  panel.append(switches, research, quant, reader.article, simulation);
   let current, stamp, lastMonitor, key;
   function update(agents, lastLiveAt) {
     current = agents;
@@ -182,6 +186,7 @@ export function taskPanel(node, selection, session, open) {
   function select(tab) {
     if (selection.tab === 'reports' && tab !== 'reports') reader.clear();
     selection.tab = tab;
+    quant.hidden = tab !== 'reports';
     for (const [name, button, content] of tabs) {
       button.setAttribute('aria-pressed', tab === name);
       content.hidden = tab !== name;
@@ -195,5 +200,5 @@ export function taskPanel(node, selection, session, open) {
     update(current, stamp);
   };
   select(selection.tab ?? 'aos');
-  return { panel, update };
+  return { panel, update, connection };
 }

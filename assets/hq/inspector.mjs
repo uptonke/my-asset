@@ -281,6 +281,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     const num = staff.filter((a) => a.room === r.id).length;
     const entry = roomButton(r, '', r.name);
     entry.append(node('span', '', '編制 ' + num + ' 人'));
+    if (r.id === 'quant') entry.append(node('b', 'quant-badge'));
     menu.append(entry);
     const pin = roomButton(r, 'pin', r.label);
     pin.tabIndex = -1;
@@ -291,6 +292,25 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   // Keep the long shared lane flexible after allocating the desk labels.
   pins.sort((a, b) => Number(a.r.id === 'ops') - Number(b.r.id === 'ops'));
   const chair = pins.find(({ r }) => r.id === 'chair');
+  const quant = pins.find(({ r }) => r.id === 'quant');
+  const offlineQuant = '未連線或報告已過期';
+  function quantLabel(frame) {
+    return frame.quant?.[0] ?? offlineQuant;
+  }
+  function updateQuant(frame) {
+    const label = quantLabel(frame);
+    const title = quant.r.name + ' · ' + label;
+    if (quant.pin.title !== title) {
+      quant.pin.title = title;
+      quant.pin.setAttribute('aria-label', title);
+      quant.pin.classList.toggle('quant-live', !!frame.quant);
+      for (const badge of stage.querySelectorAll('.quant-badge')) badge.textContent = frame.quant ? 'LIVE' : '';
+    }
+    if (board && board.connection.textContent !== label) {
+      board.connection.textContent = label;
+      board.connection.dataset.live = String(!!frame.quant);
+    }
+  }
   const transfer = node('div', 'research-transfer');
   transfer.hidden = true;
   transfer.setAttribute('aria-hidden', 'true');
@@ -578,6 +598,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     }
     const name = el('heading').textContent;
     if (id === 'chair') return [name, inboxSummary(frame.department)];
+    if (id === 'quant') return [name, quantLabel(frame)];
     if (id === 'meeting') {
       const group = frame.scene.discussions[0];
       const status = group ? '入座 ' + group.present.length + '/' + group.members.length + ' · ' + group.name : '目前沒有會議';
@@ -779,6 +800,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   function refresh(frame) {
     const queues = floorQueues(frame.agents);
     updateAlerts(queues);
+    updateQuant(frame);
     const pending = floors.flatMap((floor) => queues.get(floor).pending);
     const blocked = floors.flatMap((floor) => queues.get(floor).blocked);
     const attention = ['AWAITING_REVIEW', 'BLOCKED'].includes(frame.department?.inbox);
@@ -839,7 +861,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (selected.kind === 'room') {
       if (selected.id === 'quant') {
         const status = detail.querySelector('.quant-status');
-        const lines = frame.quant ?? ['未連線或報告已過期', '請從投資終端機的金融計量研究頁開啟 HQ。'];
+        const lines = frame.quant ?? [offlineQuant, '請在投資終端機的「金融計量研究」按「開啟 HQ 量化研究部」，並保持原分頁開啟。'];
         const key = lines.join('|');
         if (status.dataset.key !== key) {
           status.dataset.key = key;
@@ -847,7 +869,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
           const title = node('strong', 'quant-head', lines[0]);
           title.dataset.live = String(!!frame.quant);
           status.replaceChildren(title, ...lines.slice(1).map(text => node('p', '', text)));
-          if (frame.quant) status.append(node('small', '', '臺北時間 · 僅供研究。展開終端機計量明細可更新診斷。'));
+          if (frame.quant) status.append(node('small', '', '臺北時間 · 僅供研究。LIVE 僅表示終端機已連線。展開終端機計量明細可更新診斷。成員活動為模擬。'));
         }
       }
       if (selected.id === 'chair') {
@@ -951,6 +973,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         const members = agents.filter((a) => a.room === id);
         const heading = roomButton(room, 'room', room.name);
         heading.append(node('small', '', '編制 ' + members.length + ' 人'), icon('next'));
+        if (id === 'quant') heading.lastElementChild.before(node('b', 'quant-badge', read().quant ? 'LIVE' : ''));
         tile.append(heading, roster(members));
         grid.append(tile);
       }

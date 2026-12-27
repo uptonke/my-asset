@@ -64,6 +64,16 @@ test('unloaded detail, missing MC and old reports cannot be reported as fresh su
   assert.equal(project(report, { ...detail, version: 'old' }, now), null);
 });
 
+test('a live connection can show one fresh report without reviving the expired module', () => {
+  const item = project(report, detail, now);
+  const expired = now - 7 * 86400000 - 1;
+  const lines = quantSummary({ ...item, econ: expired }, now);
+  assert.match(lines[0], /LIVE/);
+  assert.match(lines.join(' '), /ECON.*過期.*Monte Carlo.*部分完成/);
+  assert.doesNotMatch(lines.join(' '), /GMM|ACF|Fama/);
+  assert.equal(quantSummary({ ...item, econ: expired, mcAt: expired }, now), null);
+});
+
 test('manual sharing binds a fresh channel to one authenticated Terminal session', { timeout: 3000 }, async t => {
   const host = new EventTarget();
   let target;
