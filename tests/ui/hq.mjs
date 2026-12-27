@@ -1060,10 +1060,31 @@ async function macroProjection(page, mobile) {
   assert.equal(await page.locator('.pin.macro-live').count(), mobile ? 0 : 1);
   assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth));
   await screenshot(page, mobile ? 'macro-mobile' : 'macro-desktop');
+  const mode = mobile ? '回放' : 'LIVE';
+  const badges = page.locator('#directory .macro-badge, #rooms .macro-badge');
+  assert.deepEqual(await badges.allTextContents(), [mode, mode]);
+  await page.click('#tasks');
+  await page.getByRole('button', { name: '研究成果', exact: true }).click();
+  const entry = page.locator('.macro-entry');
+  assert.ok((await entry.innerText()).includes(mode + ' · 今日晨報 2 則'));
+  assert.doesNotMatch(await entry.innerText(), /合成國際事件/);
+  await entry.click();
+  await upload({ ...row, count: 0, headline: null });
+  await card.getByText('回放 · 今日晨報 0 則').waitFor();
+  await page.click('#back');
+  assert.match(await entry.innerText(), /回放 · 今日晨報 0 則/);
+  await entry.click();
   await upload({ ...row, at: at - 86400000, date: new Date(at - 57600000).toISOString().slice(0, 10) });
   await card.getByText(/尚無今日晨報/).waitFor();
   assert.doesNotMatch(await card.innerText(), /合成國際事件/);
   assert.equal(await page.locator('.pin.macro-live').count(), 0);
+  assert.deepEqual(await badges.allTextContents(), ['', '']);
+  await page.click('#back');
+  assert.match(await entry.innerText(), /尚無今日晨報/);
+  await entry.click();
+  await card.getByText('中斷晨報連線').click();
+  await page.click('#back');
+  assert.match(await entry.innerText(), /未連接晨報/);
   await page.click('#close');
 }
 
