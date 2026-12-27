@@ -59,7 +59,7 @@ export function macroPanel(node, update) {
   replay.accept = '.json';
   replay.setAttribute('aria-label', '回放晨報狀態檔');
   const stop = node('button', 'link', '中斷晨報連線');
-  let generation = 0, timer, expiry;
+  let generation = 0, timer, expiry, cloud;
   function render(state) {
     panel.dataset.live = String(state.live);
     label.textContent = state.label;
@@ -68,6 +68,8 @@ export function macroPanel(node, update) {
   }
   function reset() {
     generation++;
+    cloud?.close();
+    cloud = null;
     clearTimeout(timer);
     clearTimeout(expiry);
     stop.hidden = true;
@@ -82,13 +84,16 @@ export function macroPanel(node, update) {
       state = null;
     }
     if (id !== generation) return;
+    present(state);
+    if (connected) timer = setTimeout(() => read(source, true, id), 30000);
+  }
+  function present(state) {
     clearTimeout(expiry);
     render(state ?? { live: false, label: '待命 · 晨報無法核對' });
     if (state?.detail) {
       const midnight = Date.parse(day(Date.now()) + 'T16:00:00Z');
       expiry = setTimeout(() => render({ live: false, label: '待命 · 尚無今日晨報' }), midnight - Date.now());
     }
-    if (connected) timer = setTimeout(() => read(source, true, id), 30000);
   }
   replay.onchange = () => {
     const file = replay.files[0];
@@ -117,5 +122,29 @@ export function macroPanel(node, update) {
   panel.append(stop, node('p', 'guide', '單檔回放不會自動更新。下方成員活動為模擬。'), replay);
   window.addEventListener('pagehide', reset);
   reset();
+  const key = location.hash.slice(1);
+  if (/^morning-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(key)) {
+    history.replaceState(history.state, '', location.pathname + location.search);
+    if (window.BroadcastChannel) {
+      const channel = new BroadcastChannel(key);
+      cloud = channel;
+      panel.dataset.cloud = 'true';
+      stop.hidden = false;
+      function request() {
+        channel.postMessage('READ');
+        timer = setTimeout(reset, 20000);
+      }
+      channel.onmessage = ({ data }) => {
+        if (cloud !== channel) return;
+        if (!data) return reset();
+        clearTimeout(timer);
+        const state = data.row === null ? { live: false, label: '待命 · 尚無今日晨報' } : macroState(data.row, true);
+        present(state);
+        timer = setTimeout(request, 60000);
+      };
+      render({ live: false, label: '正在讀取雲端晨報' });
+      request();
+    }
+  }
   return panel;
 }
