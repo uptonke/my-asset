@@ -7,7 +7,7 @@ import { floors, floorOf, floorQueues, rooms, staff, clock, meetings, stateName 
 import { grantPanel } from './grants.mjs';
 import { researchLink, researchPanel, taskSession } from './research.mjs';
 import { eventLabels, reviewHistory } from './review.mjs';
-import { runStage, taskPanel } from './tasks.mjs';
+import { publicTask, runStage, taskPanel } from './tasks.mjs';
 import { monitorId } from './monitor.mjs';
 import { actions, reasons } from './workflow.mjs';
 
@@ -134,6 +134,14 @@ function monitorResult(panel, monitor) {
     result.append(details);
   }
 }
+
+const memberSources = {
+  '': '全部來源',
+  live: 'LIVE 即時',
+  sim: '模擬活動',
+  stale: '紀錄回放或逾時',
+  unknown: '未知或無法驗證',
+};
 
 function stateText(a) {
   if (!a.monitor) return stateName[a.state];
@@ -504,7 +512,18 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       refresh(read());
     };
     bar.append(query, status);
-    return bar;
+    if (selection.kind !== 'agents') return [bar];
+    const label = node('label', 'line', '活動來源');
+    const source = node('select', 'member-source');
+    for (const [value, title] of Object.entries(memberSources)) source.add(new Option(title, value));
+    source.value = selection.source ?? '';
+    source.onchange = () => {
+      selection.source = source.value;
+      changeKey = null;
+      refresh(read());
+    };
+    label.append(source);
+    return [bar, label];
   }
   function matches(entry) {
     if (selected.status && selected.status !== (entry.monitor ? entry.monitor.label : entry.state)) return false;
@@ -771,7 +790,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       detail.append(node('p', 'dept-status'), disconnect, grantPanel(node, deptConnection));
     }
     if (kind === 'agents' || kind === 'activity')
-      detail.append(filters(next), node('h3', 'summary'), node('div', kind === 'agents' ? 'members' : 'timeline'));
+      detail.append(...filters(next), node('h3', 'summary'), node('div', kind === 'agents' ? 'members' : 'timeline'));
     if (kind === 'room') {
       const agents = frame.agents.filter((a) => a.room === room.id);
       if (room.id === 'macro') detail.append(briefPanel);
@@ -947,15 +966,27 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       return;
     }
     if (selected.kind === 'agents') {
-      const members = frame.agents.filter(matches);
-      const key = members.map((a) => a.id).join(',');
+      const counts = { '': frame.agents.length, live: 0, sim: 0, stale: 0, unknown: 0 };
+      const publicSource = publicTask(monitor, lastLiveAt).source;
+      const members = frame.agents.filter(a => {
+        const source = a.id === monitorId ? publicSource : !a.monitor ? 'sim' : a.monitor.live ? 'live' : 'unknown';
+        counts[source]++;
+        return (!selected.source || selected.source === source) && matches(a);
+      });
+      const key = Object.values(counts).join(',') + ':' + members.map(a => a.id).join(',');
       if (changeKey === key) return;
       changeKey = key;
+      for (const option of detail.querySelector('.member-source').options) {
+        const title = memberSources[option.value] + '（' + counts[option.value] + '）';
+        if (option.text !== title) option.text = title;
+      }
       const list = detail.querySelector('.members');
       const focused = list.querySelector('button:focus')?.dataset.id;
       detail.querySelector('.summary').textContent = members.length
         ? '符合條件的成員 ' + members.length + ' 人'
-        : '找不到符合條件的成員';
+        : selected.source === 'live' && !counts.live
+          ? '目前沒有成員即時訊號。部門報告連線只提供報告狀態。'
+          : '找不到符合條件的成員';
       list.replaceChildren(roster(members));
       if (focused)
         (list.querySelector('[data-id="' + focused + '"]') ?? detail.querySelector('input')).focus({
