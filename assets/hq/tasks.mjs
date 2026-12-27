@@ -101,9 +101,9 @@ export function taskPanel(node, selection, session, open) {
   const reports = node('button', '', '研究成果');
   const reader = reportReader(node, open);
   const entries = node('div', 'report-entries');
-  function entry(cls, title, destination, hint = '') {
+  function entry(cls, title, destination) {
     const button = node('button', cls);
-    const status = node('small', '', hint);
+    const status = node('small');
     button.append(node('b', '', title), status, icon('next'));
     button.onclick = () => open({ ...destination, origin: selection });
     entries.append(button);
@@ -111,7 +111,7 @@ export function taskPanel(node, selection, session, open) {
   }
   const inbox = entry('inbox-entry', '董事長室 · AOS 審核', { kind: 'pending', section: 'aos' });
   const connection = entry('quant-entry', '2F 量化研究部', { kind: 'room', id: 'quant' });
-  entry('macro-entry', '2F 總體經濟研究部', { kind: 'room', id: 'macro' }, '查看部門與成員');
+  const morning = entry('macro-entry', '2F 總體經濟研究部', { kind: 'room', id: 'macro' });
   switches.append(aos, reports, sim);
   const research = node('div');
   const monitor = node('button', 'public-task');
@@ -208,5 +208,5 @@ export function taskPanel(node, selection, session, open) {
     update(current, stamp);
   };
   select(selection.tab ?? 'aos');
-  return { panel, update, connection, inbox };
+  return { panel, update, connection, inbox, morning };
 }

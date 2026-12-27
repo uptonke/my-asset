@@ -283,6 +283,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     const entry = roomButton(r, '', r.name);
     entry.append(node('span', '', '編制 ' + num + ' 人'));
     if (r.id === 'quant') entry.append(node('b', 'quant-badge'));
+    if (r.id === 'macro') entry.append(node('b', 'macro-badge'));
     menu.append(entry);
     const pin = roomButton(r, 'pin', r.label);
     pin.tabIndex = -1;
@@ -294,8 +295,20 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   pins.sort((a, b) => Number(a.r.id === 'ops') - Number(b.r.id === 'ops'));
   const macro = pins.find(({ r }) => r.id === 'macro');
   let morning;
+  function updateMorning() {
+    const mode = morning.live ? 'LIVE' : morning.detail ? '回放' : '';
+    for (const badge of stage.querySelectorAll('.macro-badge')) {
+      if (badge.textContent !== mode) badge.textContent = mode;
+      badge.classList.toggle('replay', mode === '回放');
+    }
+    if (board && board.morning.textContent !== morning.label) {
+      board.morning.textContent = morning.label;
+      board.morning.dataset.live = String(morning.live);
+    }
+  }
   const briefPanel = macroPanel(node, state => {
     morning = state;
+    updateMorning();
     macro.pin.classList.toggle('macro-live', state.live);
     macro.pin.title = macro.r.name + ' · ' + state.label;
     macro.pin.setAttribute('aria-label', macro.pin.title);
@@ -725,6 +738,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (kind === 'pending') reviewCenter(next);
     if (kind === 'tasks') {
       board = taskPanel(node, next, session, show);
+      updateMorning();
       detail.append(board.panel);
     }
     if (kind === 'grants') {
@@ -992,11 +1006,13 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         const heading = roomButton(room, 'room', room.name);
         heading.append(node('small', '', '編制 ' + members.length + ' 人'), icon('next'));
         if (id === 'quant') heading.lastElementChild.before(node('b', 'quant-badge', read().quant ? 'LIVE' : ''));
+        if (id === 'macro') heading.lastElementChild.before(node('b', 'macro-badge'));
         tile.append(heading, roster(members));
         grid.append(tile);
       }
       directory.append(title, grid);
     }
+    updateMorning();
     directory.scrollTop = 0;
     if (currentFloor !== floors[0]) switchFloor(currentFloor, true);
   }
