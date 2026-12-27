@@ -1941,3 +1941,46 @@ time {
   border-block: 6px solid transparent;
   border-left: 10px solid #006753;
 }
+.meeting-panel {
+  padding: 14px;
+  margin-bottom: 18px;
+  border: 1px solid #dfdff5;
+  border-radius: 14px;
+  background: #f7f7ff;
+}
+.meeting-panel small,
+.meeting-name {
+  display: block;
+  color: #54547f;
+  line-height: 1.6;
+}
+.meeting-name {
+  margin: 6px 0;
+  color: #21294a;
+  font-size: 16px;
+}
+.meeting-person {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  text-align: left;
+  width: 100%;
+  min-height: 46px;
+  padding: 6px 8px;
+  font-size: 13px;
+  white-space: normal;
+}
+.meeting-person .avatar {
+  width: 30px;
+  height: 30px;
+  font-size: 11px;
+}
+.meeting-person.speaking {
+  background: #e8e4ff;
+  color: #493498;
+}
+.meeting-next {
+  border-top: 1px solid #dfdff5;
+  padding-top: 9px;
+  margin-top: 9px;
+}

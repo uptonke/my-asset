@@ -106,7 +106,12 @@ export function life(start = 0) {
     duty = onDuty(duty, status);
     const sessions = new Map();
     const occupied = new Set();
-    function reserve(id, name, preferred) {
+    scene.discussions = [];
+    scene.seconds = t;
+    function discussion(name, turn) {
+      return { name, turn, members: [], present: [], lead: undefined };
+    }
+    function reserve(id, group, preferred) {
       if (agents[id].monitor || sessions.has(id)) return;
       let index = preferred;
       if (occupied.has(index)) {
@@ -114,16 +119,18 @@ export function life(start = 0) {
         while (occupied.has(index)) index++;
       }
       occupied.add(index);
-      sessions.set(id, { name, seat: conference(index) });
+      sessions.set(id, { group, seat: conference(index) });
     }
     const queue = agents
       .filter((a) => a.assigned != null && a.state === 'Awaiting approval')
       .sort((a, b) => a.recent[0].at - b.recent[0].at || a.id - b.id);
     const fixed = scheduled(t);
-    if (fixed)
+    if (fixed) {
+      const group = discussion(fixed.name, Math.floor(10 * (t % 8640 - fixed.start) / fixed.duration));
       for (const id of fixed.members) {
-        if (!agents[id].revision) reserve(id, fixed.name, id);
+        if (!agents[id].revision) reserve(id, group, id);
       }
+    }
     for (const a of agents) {
       const p = people[a.id];
       if (a.assigned == null || a.recent[0].kind !== 'assign') continue;
@@ -137,9 +144,10 @@ export function life(start = 0) {
       const name = a.task + ' · 跨部門討論';
       if (room) {
         const index = occupied.size % 5;
-        reserve(a.id, name, index);
+        const group = discussion(name, Math.floor(age / 6));
+        reserve(a.id, group, index);
         if ((agents[other].assigned == null || agents[other].state === 'Completed') && !sessions.has(other))
-          reserve(other, name, index + 5);
+          reserve(other, group, index + 5);
       } else if (p.revision !== a.revision || p.arrived == null || t - p.arrived < 3) {
         sessions.set(a.id, { seat: endpoints[other], other });
       }
@@ -157,6 +165,7 @@ export function life(start = 0) {
       let goal = base;
       p.marker = manual && !done;
       p.chat = false;
+      p.discussion = null;
       p.active = false;
       p.relax = false;
       if (a.monitor) {
@@ -185,16 +194,23 @@ export function life(start = 0) {
       }
       const receiving = manual && event.kind === 'assign' && t - a.assigned < 1.2;
       if (manual && a.state === 'Awaiting approval') goal = approval(queue.indexOf(a));
-      else if (session) goal = session.seat;
-      else if (manual && done && p.restAt != null && id % 4 === 1 && t - p.restAt > 2 && t - p.restAt < 18)
+      else if (session) {
+        goal = session.seat;
+        if (session.group) {
+          p.discussion = session.group;
+          if (!session.group.members.length) scene.discussions.push(session.group);
+          session.group.members.push(id);
+        }
+      } else if (manual && done && p.restAt != null && id % 4 === 1 && t - p.restAt > 2 && t - p.restAt < 18)
         goal = point(1, 4.9, 4.3, -Math.PI / 2);
       const reached = travel(p, goal, dt, lift);
-      p.sitting = !!reached && !receiving && (goal === base ? !a.route : !!session?.name);
+      p.sitting = !!reached && !receiving && (goal === base ? !a.route : !!session?.group);
       if (session && goal === session.seat && reached) {
         p.arrived ??= t;
         p.chat = true;
-        if (session.name) {
-          scene.meeting = session.name;
+        if (session.group) {
+          session.group.present.push(id);
+          scene.meeting = session.group.name;
           scene.lit = true;
         }
       }
@@ -220,12 +236,22 @@ export function life(start = 0) {
       if (session.other == null || !people[id].chat) continue;
       const peer = people[session.other];
       if (
-        peer.sitting &&
+        !peer.discussion && peer.sitting &&
         peer.floorId === people[id].floorId &&
         Math.hypot(people[id].x - peer.x, people[id].z - peer.z) < 3
       ) {
         peer.chat = true;
         peer.yaw = Math.atan2(people[id].x - peer.x, people[id].z - peer.z);
+      }
+    }
+
+    for (const group of scene.discussions) {
+      const { present, turn } = group;
+      if (present.length > 1) group.lead = present[turn % present.length];
+      for (const id of present) {
+        const person = people[id];
+        person.chat = id === group.lead;
+        person.label = person.chat ? '發言中' : group.lead == null ? '準備中' : '聆聽中';
       }
     }
 

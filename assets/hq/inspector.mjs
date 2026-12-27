@@ -2,7 +2,7 @@ import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
 import { activity, speaker } from './activity.mjs';
 import { icon } from './icons.mjs';
-import { floors, floorOf, floorQueues, rooms, staff, clock, stateName } from './office.mjs';
+import { floors, floorOf, floorQueues, rooms, staff, clock, meetings, stateName } from './office.mjs';
 import { grantPanel } from './grants.mjs';
 import { researchLink, researchPanel, taskSession } from './research.mjs';
 import { eventLabels, reviewHistory } from './review.mjs';
@@ -46,6 +46,31 @@ function info(title, sub) {
   const text = node('span', 'row-info');
   text.append(node('b', '', title), node('small', '', sub));
   return text;
+}
+function updateMeetings(panel, { agents, scene }) {
+  const { discussions, seconds } = scene;
+  const upcoming = meetings.find(m => m.start > seconds % 8640);
+  const next = upcoming ?? meetings[0];
+  const tomorrow = !upcoming && clock(seconds % 8640).day === '01';
+  const key = JSON.stringify([next.start, tomorrow, discussions.map(g => [g.name, g.members, g.present, g.lead])]);
+  if (panel.dataset.schedule === key) return;
+  panel.dataset.schedule = key;
+  const focus = panel.querySelector('button:focus')?.dataset.id;
+  panel.replaceChildren(node('small', '', '模擬會議 · 1F'));
+  if (!discussions.length) panel.append(node('strong', 'meeting-name', '目前沒有會議'));
+  for (const group of discussions) {
+    panel.append(node('strong', 'meeting-name', group.name),
+      node('small', '', '已入座 ' + group.present.length + ' / ' + group.members.length + ' 人'));
+    for (const id of group.members) {
+      const member = agents[id];
+      const label = group.present.includes(id) ? scene.people[id].label : '前往中';
+      const button = action('meeting-person', 'agent', id, avatar(member), node('b', '', member.name), node('span', '', label));
+      if (group.lead === id) button.classList.add('speaking');
+      panel.append(button);
+    }
+  }
+  panel.append(node('small', 'meeting-next', '下場例會 · ' + (tomorrow ? '明日 ' : '') + clock(next.start).time + ' ' + next.name));
+  if (focus) (panel.querySelector('[data-id="' + focus + '"]') ?? el('heading')).focus({ preventScroll: true });
 }
 function monitorPanel(connection) {
   const panel = node('section', 'monitor-panel');
@@ -614,7 +639,11 @@ export function inspector(invalidate, read, decide, connection, deptConnection) 
         inbox.onclick = () => show({ kind: 'pending', section: 'aos', origin: next });
         detail.append(inbox);
       }
-      if (room.id === 'meeting') detail.append(node('p', 'meeting-name'));
+      if (room.id === 'meeting') {
+        const panel = node('section', 'meeting-panel');
+        panel.dataset.source = 'sim';
+        detail.append(panel);
+      }
       detail.append(node('h3', 'summary'), roster(agents));
     }
     if (kind === 'agent') {
@@ -732,11 +761,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection) 
         const label = inboxSummary(frame.department) + ' · 查看 AOS 審核';
         if (button.textContent !== label) button.textContent = label;
       }
-      if (selected.id === 'meeting') {
-        const name = frame.scene.meeting || '目前沒有會議';
-        const status = detail.querySelector('.meeting-name');
-        if (status.textContent !== name) status.textContent = name;
-      }
+      if (selected.id === 'meeting') updateMeetings(detail.querySelector('.meeting-panel'), frame);
       const members = frame.agents.filter((a) => a.room === selected.id);
       const count = (status) => members.filter((a) => a.state === status).length;
       const summary =
@@ -797,7 +822,9 @@ export function inspector(invalidate, read, decide, connection, deptConnection) 
       const [label] = activity(a, speaker(frame));
       const p = frame.scene.people[a.id];
       const location = p.floorId && p.floorId !== floorOf(a.room).id ? ' · ' + p.floorId + 'F' : '';
-      const text = label + (p.label ? ' · ' + p.label : '') + location;
+      const text = p.discussion
+        ? '模擬會議 · ' + (p.sitting ? p.label : '前往中') + location
+        : label + (p.label ? ' · ' + p.label : '') + location;
       if (cue.textContent !== text) cue.textContent = text;
       detail.querySelector('progress').value = a.progress;
       detail.querySelector('.percent').textContent = a.progress + '%';
