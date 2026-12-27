@@ -2120,6 +2120,45 @@ ${JSON.stringify(croCompact(candidates))}
                 if(epoch===econResearchEpoch)econResearchError.value='研究治理快照不可用或未通過核證；請重試。';
             }finally{if(epoch===econResearchEpoch)econResearchBusy.value=false;}
         }
+        function weeklyResearchStatus(report, mcStatus, governance) {
+            const period = report?.pnl?.SI;
+            const nav = report?.nav_as_of && period?.end === report.nav_as_of && Number.isFinite(period.end_nav_twd) ? period.end_nav_twd : null;
+            function status(data, dcc = false) {
+                if (!data) return '待更新';
+                if (data.research_only !== true || data.execution_permission !== false || (dcc && data.trade_signal_enabled !== false)) return '無法顯示';
+                return data.status || '待更新';
+            }
+            const rows = [
+                ['econometrics', status(report?.financial_econometrics)],
+                ['econ-mc', mcStatus],
+                ['econ-archive', status(report?.monte_carlo_prospective)],
+                ['econ-dcc', status(report?.monte_carlo_dcc_prospective, true)],
+                ['econ-governance', governance]
+            ].map(([key, raw]) => {
+                const label = econPages[key] || '金融計量';
+                if (['BLOCKED','正式推論受阻','ARCHIVE_FAILED','無法顯示','報告產生失敗','讀取失敗'].includes(raw))
+                    return {key, label, tone:'blocked', text:raw === 'BLOCKED' || raw === '正式推論受阻' ? raw : '受阻 · ' + raw};
+                if (['RESEARCH_ONLY','OK','ARCHIVED','WEEK_ALREADY_ARCHIVED','已核證'].includes(raw))
+                    return {key, label, tone:'ok', text:raw === 'WEEK_ALREADY_ARCHIVED' ? '本週已封存' : raw === 'ARCHIVED' ? '已封存' : raw === '已核證' ? raw : '正常'};
+                if (['尚未載入','核證中','本期未啟用','NOT_ENABLED'].includes(raw))
+                    return {key, label, tone:'idle', text:raw === 'NOT_ENABLED' ? '未啟用' : raw};
+                return {key, label, tone:'pending', text:raw === 'WAITING_FOR_FRESH_WEEK' ? '等待新週資料' : raw === '待更新' ? raw : '待確認 · ' + raw};
+            });
+            const blocked = rows.filter(row => row.tone === 'blocked');
+            const pending = rows.filter(row => row.tone === 'pending');
+            const summary = !report ? '尚無有效私人報告，請先更新報告。'
+                : blocked.length ? blocked.map(row => row.text === '正式推論受阻' ? '研究治理的正式推論' : row.label).join('、') + '受阻，請優先查看原因。'
+                : pending.length ? pending.map(row => row.label).join('、') + '仍待更新或確認。'
+                : rows.every(row => row.tone === 'ok') ? '五項研究資料均可查閱。' : '已載入的研究資料未見阻擋，部分模組尚未啟用或載入。';
+            return {nav, rows, summary};
+        }
+        const weeklyResearch = computed(() => {
+            const dashboard = econResearchDashboard.value;
+            const governance = econResearchBusy.value ? '核證中' : econResearchError.value ? '讀取失敗'
+                : !dashboard ? '尚未載入' : !econResearchCurrent.value ? '僅有歷史快照'
+                : Object.values(dashboard.summary.formal).some(value => String(value).startsWith('BLOCKED')) ? '正式推論受阻' : '已核證';
+            return weeklyResearchStatus(performanceAttribution.value, mcResearchState.value.status, governance);
+        });
         const performanceAttributionPeriod = ref('1W');
         function audtGroupSnapshots(rows,status='ALL') {
             const source=Array.isArray(rows)?rows:[];
@@ -11120,7 +11159,7 @@ chartFire.update();
             isAuthenticating, handleLogin, handleLogout, checkAuth, fireProgress,
             updateCharts, addFireTarget, macroRegime, enableBlackSwan, mcRisk, blViews, mcAvailableAssets, addBlView, enableInflation,
             generateAutoViews, runMonteCarlo, stressTestResults,
-            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, mcResearchState, quantSharing, quantNotice, shareQuant, morningOpen, openMorning, econSelectedAsset, econDiagnosticLag, econForecastChart, labTab, labIntercept, labAsset, labSquared, labShock, labNames, labNum, labPct, labP, labData, labView, econDisplayReport, econDetailBusy, econDetailError, econDetailProgress, loadEconometricsDetail, econResearchDashboard, econResearchBusy, econResearchError, econResearchN, econResearchCurrent, econResearchPct, econResearchMb, econResearchP, loadResearchDashboard, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
+            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, weeklyResearch, mcResearchState, quantSharing, quantNotice, shareQuant, morningOpen, openMorning, econSelectedAsset, econDiagnosticLag, econForecastChart, labTab, labIntercept, labAsset, labSquared, labShock, labNames, labNum, labPct, labP, labData, labView, econDisplayReport, econDetailBusy, econDetailError, econDetailProgress, loadEconometricsDetail, econResearchDashboard, econResearchBusy, econResearchError, econResearchN, econResearchCurrent, econResearchPct, econResearchMb, econResearchP, loadResearchDashboard, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
             attrPeriod, attrPeriodOptions, attrEffectivePeriod, attrCash, attrTrade, attrTickerFilter, attrSideFilter, attrStatusFilter, attrSort, attrAllEvents, attrSides, attrStatuses, attrVisibleEvents,
             audtGroupSnapshots, audtStatusTone, audtReasonLabel, audtCountDelta, audtSnapshotFilter, audtPriorityFilter, audtSnapshotRows, audtSnapshotStatuses, audtSnapshotGroups, audtFindings, audtFindingGroups, audtPriorities, audtSeverityMax,
             perfScale, perfComparisonScale, perfBar, perfFixed, perfTickerFilter, perfTickerSort, perfVisibleRows,
