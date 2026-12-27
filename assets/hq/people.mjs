@@ -158,6 +158,7 @@ export function characters(k) {
       const standing = p ? !p.sitting : a.route;
       let cue = activity(a, lead)[1];
       if (p?.walking) cue = 'walk';
+      else if (p?.discussion && p.sitting) cue = p.chat ? 'talk' : p.discussion.lead == null ? 'read' : 'listen';
       else if (p?.chat && a.state !== 'Attending meeting') cue = 'talk';
       else if (npc?.kind === 'reception' && p?.sitting) cue = 'check';
       else if (p?.active && p.sitting) cue = 'type';
@@ -190,7 +191,7 @@ export function characters(k) {
       const scanning = cue === 'scan';
       const focused = typing || checking || scanning || cue === 'read';
       // Listeners turn towards the speaker in their own seat coordinates.
-      const presenter = scene?.people[lead?.id] ?? lead;
+      const presenter = scene?.people[p?.discussion?.lead ?? lead?.id] ?? lead;
       const listener = p ?? a;
       const look = listen
         ? Math.atan2((presenter.x - listener.x) * Math.cos(listener.yaw), Math.abs(presenter.z - listener.z))

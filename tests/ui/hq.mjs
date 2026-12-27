@@ -207,6 +207,7 @@ async function walkThrough() {
   await page.click('.pin[data-id="meeting"]');
   assert.equal(await page.innerText('#heading'), '主管會議室');
   assert.equal(await page.innerText('.meeting-name'), '目前沒有會議');
+  assert.match(await page.innerText('.meeting-panel[data-source="sim"]'), /模擬會議.*09:30 總經晨會/s);
   assert.equal(await page.locator('#detail .row').count(), 3);
   await page.click('#close');
   await page.focus('#agents');
@@ -986,6 +987,21 @@ async function status() {
       await page.click('#pending');
       await page.click('#detail [data-id="11"]');
       assert.match(await page.innerText('.task'), /臨時權限/);
+      await page.addInitScript(() => {
+        sessionStorage.setItem('hq.simulation.v0.2.4', JSON.stringify({ seconds: 90, records: [], roster: 2 }));
+      });
+      await page.reload();
+      await page.click('#directory .room[data-id="meeting"]');
+      assert.match(await page.innerText('.meeting-panel'), /模擬會議.*總經晨會.*前往中/s);
+      await page.click('#close');
+      await page.click('#speed [value="4"]');
+      await page.click('#pause');
+      await page.click('#directory .room[data-id="meeting"]');
+      await page.locator('.meeting-panel').filter({ hasText: '已入座 3 / 3 人' }).waitFor();
+      assert.equal(await page.locator('.meeting-person.speaking').count(), 1);
+      await screenshot(page, 'meeting-mobile');
+      await page.locator('.meeting-person').first().click();
+      assert.match(await page.innerText('.task-action'), /模擬會議/);
     }
     await page.close();
   }
