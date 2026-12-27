@@ -1699,6 +1699,18 @@ ${JSON.stringify(croCompact(candidates))}
         }
 
         const isLoggedIn = ref(false);
+        let liteAuthSub;
+        watch(isLoggedIn,logged=>{if(!logged)resetLite();},{flush:'sync'});
+        onMounted(()=>{
+            const sub=supabase.auth.onAuthStateChange?.((event,session)=>{
+                if(event==='SIGNED_OUT'||(liteOwner&&session?.user?.id!==liteOwner))resetLite();
+            });
+            liteAuthSub=sub?.data?.subscription;
+        });
+        onUnmounted(()=>{
+            liteAuthSub?.unsubscribe();
+            resetLite();
+        });
         const loginEmail = ref('');
         const loginPassword = ref('');
         const loginError = ref('');
@@ -1857,14 +1869,11 @@ ${JSON.stringify(croCompact(candidates))}
                 if(epoch===perfEpoch){perfControlBusy.value=false;if(valid())perfSchedule();}
             }
         }
-        watch(isLoggedIn,logged=>{if(!logged)resetLite();},{flush:'sync'});
-        if(typeof onUnmounted==='function')onUnmounted(resetLite);
         watch(isLoggedIn,logged=>{if(!logged)resetPerfControl(true);},{flush:'sync'});
         watch(cloudHydrated,ready=>{if(!ready){resetPerfControl(true);invalidateMcOptReportRead();}else{resetPerfControl(false);}},{flush:'sync'});
         if(typeof onMounted==='function')onMounted(()=>{
             if(typeof supabase.auth.onAuthStateChange==='function'){
                 const sub=supabase.auth.onAuthStateChange((event,session)=>{
-                    if(event==='SIGNED_OUT'||(liteOwner&&session?.user?.id!==liteOwner))resetLite();
                     if(event==='SIGNED_OUT'||(perfUid&&session?.user?.id!==perfUid)||(cloudWriteBaseline?.uid&&session?.user?.id!==cloudWriteBaseline.uid)){
                         resetPerfControl(true);invalidateMcOptReportRead();performanceAttribution.value=null;
                     }

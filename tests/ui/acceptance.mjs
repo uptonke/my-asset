@@ -210,7 +210,7 @@ const researchSummary={version:'ECON_DASHBOARD_V1711',status:'RESEARCH_ONLY',res
 const researchRaw=JSON.stringify(researchSummary);
 const researchEnvelope={report_id:researchId,recorded_at:'2026-12-13T13:00:00Z',summary_text:researchRaw,summary_sha256:createHash('sha256').update(researchRaw).digest('hex'),archive_status:'ARCHIVED',receipt_bytes:Buffer.byteLength(researchRaw)+512,capacity:{full_limit_bytes:64000000,full_used_bytes:16000000,block_bytes:14000000,receipt_bytes:1000000,legacy_bytes:1000000,unique_blocks:10,full_receipts:2,latest_full_new_bytes:500000,index_encoded_saved_bytes:400000,monitor_limit_bytes:8000000,monitor_used_before_bytes:0,monitor_receipts_before:0}};
 const mock=`window.supabase={createClient(){const seed=${JSON.stringify(seed)};return {
- auth:{getSession:async()=>({data:{session:{user:{id:'synthetic-ui'},access_token:window.__uiLiteToken}},error:null}),getUser:async()=>({data:{user:{id:'synthetic-ui'}},error:null}),signOut:async()=>({error:null})},
+ auth:{getSession:async()=>({data:{session:{user:{id:'synthetic-ui'}}},error:null}),getUser:async()=>({data:{user:{id:'synthetic-ui'}},error:null}),signOut:async()=>({error:null})},
  from(table){window.__uiAuditCalls=window.__uiAuditCalls||{};const auditKey='table:'+table;window.__uiAuditCalls[auditKey]=(window.__uiAuditCalls[auditKey]||0)+1;if(table==='agent_research_telemetry_v1861'&&${hasDetail}){
  let mode=null;return {select(){return this},eq(k,v){if(k==='mode')mode=v;return this},order(){return this},limit:async()=>({data:mode==='DRY_RUN'?[${JSON.stringify(fixtureReceipt)}]:[],error:null})};
  }if(table!=='portfolio_db'){
@@ -223,6 +223,8 @@ const mock=`window.supabase={createClient(){const seed=${JSON.stringify(seed)};r
  upsert:async row=>{localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {error:null}}}},
  rpc:name=>{window.__uiAuditCalls=window.__uiAuditCalls||{};const auditKey='rpc:'+name;window.__uiAuditCalls[auditKey]=(window.__uiAuditCalls[auditKey]||0)+1;if(name==='get_econ_dashboard_v1711'){window.__uiEconDashboardRequests=(window.__uiEconDashboardRequests||0)+1;const d=${JSON.stringify(researchEnvelope)};if(window.__uiEconDashboardTamper)d.summary_sha256='0'.repeat(64);return Promise.resolve({data:d,error:null})}if(name==='get_econometrics_detail_v132'){window.__uiEconRequests=(window.__uiEconRequests||0)+1;const req=Promise.resolve({data:null,status:504,error:{code:'57014'}});req.abortSignal=()=>req;return req;}return Promise.resolve({data:null,error:{message:'Synthetic RPC unavailable: '+name}})}
  }}};`;
+const terminalMock=hasLite?mock.replace("session:{user:{id:'synthetic-ui'}}",
+ "session:{user:{id:'synthetic-ui'},access_token:window.__uiLiteToken}"):mock;
 const browser=await chromium.launch({headless:true});
 const errors=[];
 try{
@@ -242,7 +244,7 @@ try{
     }
     return route.fulfill({status:404,body:''});
    }
-   if(url.href.includes('@supabase/supabase-js@2'))return route.fulfill({contentType:'application/javascript',body:mock});
+   if(url.href.includes('@supabase/supabase-js@2'))return route.fulfill({contentType:'application/javascript',body:terminalMock});
    const dep=vendor.find(([match])=>url.href.includes(match));
    if(dep)return route.fulfill({contentType:'application/javascript',path:path.join(deps,dep[1])});
    if(url.hostname==='cdnjs.cloudflare.com'&&url.pathname.endsWith('.css'))return route.fulfill({contentType:'text/css',body:''});
@@ -949,7 +951,7 @@ try{
   }
   if(label==='desktop'&&!process.env.UI_ROOT&&fs.existsSync(path.join(root,'tests/ui/research-os-v481/incumbent-probe.mjs'))){
    const {collectIncumbentEvidence}=await import(path.join(root,'tests/ui/research-os-v481/incumbent-probe.mjs'));
-   const guestMock=mock.replace("getSession:async()=>({data:{session:{user:{id:'synthetic-ui'},access_token:window.__uiLiteToken}},error:null})","getSession:async()=>({data:{session:null},error:null})").replace("getUser:async()=>({data:{user:{id:'synthetic-ui'}},error:null})","getUser:async()=>({data:{user:null},error:null}),signInWithPassword:async()=>({error:{message:'Synthetic denied'}})");
+   const guestMock=mock.replace("getSession:async()=>({data:{session:{user:{id:'synthetic-ui'}}},error:null})","getSession:async()=>({data:{session:null},error:null})").replace("getUser:async()=>({data:{user:{id:'synthetic-ui'}},error:null})","getUser:async()=>({data:{user:null},error:null}),signInWithPassword:async()=>({error:{message:'Synthetic denied'}})");
    assert.ok(guestMock.includes("message:'Synthetic denied'")&&guestMock.includes('session:null'));
    await collectIncumbentEvidence({page,selectTab,out,root,guestMock});
    if(fs.existsSync(path.join(root,'tests/ui/research-os-v481/populated-probe.mjs'))){
