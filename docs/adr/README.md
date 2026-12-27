@@ -71,4 +71,6 @@ An ADR records a consequential decision and its rationale, not a release certifi
 
 - [ADR 0029 — Local macro briefing projection](0029-aos-macro-brief.md) (proposed)
 
-- [ADR 0030 — Owner-only cloud briefing delivery](0030-aos-morning-cloud.md) (proposed)
+- [ADR 0030 — Owner-only cloud briefing delivery](0030-aos-morning-cloud.md) (superseded by 0031)
+
+- [ADR 0031 — Muse summary-only delivery](0031-muse-summary.md) (proposed)

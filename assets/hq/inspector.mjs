@@ -296,7 +296,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   const macro = pins.find(({ r }) => r.id === 'macro');
   let morning;
   function updateMorning() {
-    const mode = morning.live ? 'LIVE' : morning.detail ? '回放' : '';
+    const mode = morning.delivered ? '已交付' : morning.live ? 'LIVE' : morning.detail ? '回放' : '';
     for (const badge of stage.querySelectorAll('.macro-badge')) {
       if (badge.textContent !== mode) badge.textContent = mode;
       badge.classList.toggle('replay', mode === '回放');

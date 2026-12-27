@@ -1,22 +1,39 @@
-import { projectBrief } from '../assets/hq/macro.mjs';
+const endpoint = 'https://yrccanqxzrcoknzabifz.supabase.co/functions/v1/muse-brief';
 
-export function deliverySQL(result, now = Date.now()) {
-  const at = Date.parse(result.completed_at);
-  const day = ms => new Date(ms + 28800000).toISOString().slice(0, 10);
-  if (result.content_truncated !== false || result.is_failure_message !== false ||
-      !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(result.completed_at) ||
-      !Number.isFinite(at) || at > now || day(at) !== day(now) ||
-      typeof result.content_text !== 'string' || result.content_text.length > 100000)
-    throw new Error('MORNING_NOT_READY');
-  const row = projectBrief(result.content_text, at);
-  const literal = text => "convert_from(decode('" + Buffer.from(text).toString('hex') + "','hex'),'UTF8')";
-  return `insert into public.aos_morning_brief_v1 as old
-    (brief_date, completed_at, item_count, headline, limited, body)
-    values ('${row.date}', to_timestamp(${at} / 1000.0), ${row.count},
-      ${row.headline ? literal(row.headline) : 'null'}, ${row.limited}, ${literal(result.content_text)})
-    on conflict (brief_date) do update set
-      (completed_at, item_count, headline, limited, body) =
-      (excluded.completed_at, excluded.item_count, excluded.headline, excluded.limited, excluded.body)
-    where excluded.completed_at > old.completed_at
-    returning brief_date, completed_at, item_count, limited;`;
+export function museSender(token, audit) {
+  return async (op, row = null) => {
+    if (!['publish', 'check', 'repair'].includes(op)) throw Error('INVALID_OPERATION');
+    const attempt = crypto.randomUUID();
+    let id, outcome = 'UNCONFIRMED';
+    try {
+      if (op === 'check' ? row !== null : !row ||
+          Object.keys(row).sort().join() !== 'at,count,date,headline,limited,version') throw Error('INVALID_SUMMARY');
+      const response = await fetch(endpoint + '/' + op, {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
+        headers: { 'Content-Type': 'application/json', 'x-muse-token': token },
+        body: JSON.stringify(row),
+      });
+      const receipt = await response.json();
+      if (!/^[a-f0-9-]{36}$/.test(receipt.id)) throw Error('INVALID_RECEIPT');
+      id = receipt.id;
+      if (!response.ok || !['PRESENT', 'MISSING', 'STORED'].includes(receipt.outcome)) throw Error('DELIVERY_FAILED');
+      outcome = receipt.outcome;
+      return outcome;
+    } finally {
+      await audit({ attempt, id, op, outcome, at: new Date().toISOString() });
+    }
+  };
+}
+
+export async function checkWindow(send, loadSaved, now = Date.now()) {
+  const local = new Date(now + 28800000).toISOString();
+  if (local.slice(11, 16) < '09:15') throw Error('TOO_EARLY');
+  const status = await send('check');
+  if (status === 'PRESENT') return status;
+  if (status !== 'MISSING') throw Error('MUSE_CHECK_FAILED');
+  const row = await loadSaved(local.slice(0, 10));
+  if (!row || row.date !== local.slice(0, 10)) throw Error('MUSE_MISSING');
+  const result = await send('repair', row);
+  if (!['PRESENT', 'STORED'].includes(result)) throw Error('MUSE_REPAIR_FAILED');
+  return result;
 }
