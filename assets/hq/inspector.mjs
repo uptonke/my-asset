@@ -1,3 +1,4 @@
+import { placeSignal } from './display.mjs';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -374,9 +375,12 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   function updateResearchRoom(role, rebuilt = false) {
     if (!rebuilt && role === activeRole) return;
     activeRole = role;
+    signalOrder = signals;
     for (const marker of stage.querySelectorAll('.active-research')) marker.remove();
     if (!role) return;
     const { member } = role;
+    const lead = signals.find(signal => Number(signal.dataset.id) === member.id);
+    if (lead) signalOrder = [lead, ...signals.filter(signal => signal !== lead)];
     const { pin, entry } = pins.find(({ r }) => r.id === member.room);
     const heading = el('directory').querySelector('.room[data-id="' + member.room + '"]');
     for (const target of [pin, entry, heading]) {
@@ -432,6 +436,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       el('labels').append(signal);
       return signal;
     });
+  let signalOrder = signals;
   function updateFloorMenu() {
     el('floorName').textContent = currentFloor.name;
     updateAlerts(floorQueues(read().agents));
@@ -1181,29 +1186,20 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         }
       }
     }
-    let visible = 0;
-    for (const b of signals) {
+    const bounds = { width, top, bottom, half, scale };
+    const placed = [];
+    for (const b of signalOrder) {
       const a = frame.agents[b.dataset.id];
       if (!hits[a.id].visible) {
         if (!b.hidden) b.hidden = true;
         continue;
       }
       const symbol = a.monitor ? 'activity' : { 'Awaiting approval': 'clock', Blocked: 'blocked', Completed: 'check' }[a.state];
-      const h = hits[a.id];
-      const x = h.x + scale * 0.48,
-        y = h.y - scale * 0.72;
-      const margin = a.monitor ? 61 : 18;
-      const hide =
-        !symbol ||
-        visible >= 4 ||
-        scale < 25 ||
-        x < margin ||
-        x > width - margin ||
-        y < top ||
-        y > bottom ||
-        used.some((p) => Math.abs(p.x - x) < half + 15 && Math.abs(p.y - y - 14) < 33);
-      if (b.hidden !== hide) b.hidden = hide;
-      if (hide) continue;
+      const position = symbol && placed.length < 4 && scale >= 25 &&
+        placeSignal(hits[a.id], !!a.monitor, bounds, used, placed);
+      if (b.hidden !== !position) b.hidden = !position;
+      if (!position) continue;
+      placed.push(position);
       if (a.monitor && b.textContent !== stateText(a)) {
         b.dataset.live = String(a.monitor.live);
         b.textContent = stateText(a);
@@ -1215,9 +1211,8 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         b.title = a.name + ' · 模擬活動 · ' + stateName[a.state];
         b.setAttribute('aria-label', b.title);
       }
-      const transform = 'translate(' + Math.round(x) + 'px, ' + Math.round(y) + 'px)';
+      const transform = 'translate(' + position.x + 'px, ' + position.y + 'px)';
       if (b.style.transform !== transform) b.style.transform = transform;
-      visible++;
     }
   }
   for (const kind of ['agents', 'tasks', 'pending', 'activity', 'settings'])
