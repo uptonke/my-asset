@@ -17,8 +17,8 @@ async function read(directory, name) {
   return JSON.parse(await file.text());
 }
 
-function researchTeam(grants) {
-  return Object.fromEntries(grants.filter(g => g.status === 'active' && g.field === 'positions' &&
+function researchTeam(grants, field = 'positions') {
+  return Object.fromEntries(grants.filter(g => g.status === 'active' && g.field === field &&
     g.purpose === 'research').map(g => [g.agent, g.id]));
 }
 
@@ -36,6 +36,10 @@ async function request(directory, portfolio, action, args) {
     await new Promise(resolve => setTimeout(resolve, 250));
     const result = await read(directory, 'reply.json');
     if (result.id !== id) continue;
+    if (result.ok === false && args.transactions && result.twClose === true) {
+      if (result.closeIssue === 'NOT_SESSION') throw new Error('今日休市，不產生台股盤後報告。');
+      if (result.closeIssue === 'MISSING_BATCH') throw new Error('今日或前一交易日的盤後資料尚未齊備。請待兩日資料到齊後重試。');
+    }
     if (result.ok === false && action === 'analyze')
       throw new Error('分析未完成，請核對三位成員的持倉／交易紀錄授權、登入、估值及本機終端機。');
     if (result.ok === false && action === 'verify') throw new Error('讀取未通過，請核對登入、授權與最新自動估值。');
@@ -54,7 +58,19 @@ async function request(directory, portfolio, action, args) {
     }
     if (result.terminal !== undefined)
       check(Array.isArray(result.terminal) && result.terminal.every(f => ['positions', 'cash', 'nav', 'transactions'].includes(f)));
+    if (!args.transactions) check(result.sessions === undefined);
+    if (result.twClose !== undefined)
+      check(result.twClose === true && result.terminal?.includes('positions') && result.terminal.includes('transactions'));
     if (action === 'analyze') {
+      check(Boolean(args.transactions) === Boolean(result.twClose));
+      if (result.twClose) {
+        const transactions = researchTeam(result.grants, 'transactions');
+        check(Object.keys(agents).every(role => transactions[role] && transactions[role] === args.transactions[role]));
+        check(Array.isArray(result.sessions) && result.sessions.length === 2 &&
+          result.sessions.every(day => typeof day === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day) &&
+            Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0, 10) === day) &&
+          result.sessions[0] < result.sessions[1]);
+      }
       const current = researchTeam(result.grants);
       check(result.terminal?.includes('positions') && Object.keys(agents).every(role =>
         current[role] && current[role] === args.targets[role] && result.analyzed?.[role] === current[role]));
@@ -122,7 +138,8 @@ export function grantPanel(node, deptConnection) {
     if (reconnect) deptConnection.stop();
     connect.disabled = true;
     status.textContent = action.startsWith('revoke') ? '撤銷中・等待服務確認' : '正在核對授權';
-    if (action === 'analyze') status.textContent = '正在核對三份授權、分析持倉與重算結果';
+    if (action === 'analyze') status.textContent = args.transactions ?
+      '正在核對六份授權、回放兩日行情與重算盤後損益' : '正在核對三份授權、分析持倉與重算結果';
     if (action === 'verify') status.textContent = '正在核對持有人與估值資料';
     content.replaceChildren();
     try {
@@ -150,7 +167,38 @@ export function grantPanel(node, deptConnection) {
     return input;
   }
 
-  function display({ checked, grants, terminal, verified, analyzed }) {
+  function closePanel(grants, sessions) {
+    const targets = researchTeam(grants);
+    const transactions = researchTeam(grants, 'transactions');
+    const box = node('section', 'close-panel');
+    const roles = { CIO: '逐檔損益', CRO: '下跌情境', AUDITOR: '獨立重算' };
+    const ready = Object.keys(roles).every(key => targets[key] && transactions[key]);
+    box.append(node('h3', '', '台股盤後分析'), node('p', 'grant-time', sessions ?
+      sessions.join(' → ') + ' · 交易日（臺北）' : '以今日與前一交易日收盤價，核對已入帳的買賣。'));
+    for (const [key, task] of Object.entries(roles)) {
+      const row = node('div', 'close-role');
+      const missing = [!targets[key] && '持倉', !transactions[key] && '交易紀錄'].filter(Boolean);
+      row.append(node('strong', '', key === 'AUDITOR' ? '研究稽核' : key),
+        node('span', '', task), node('span', missing.length ? 'close-needed' : 'close-ready',
+          missing.length ? '缺' + missing.join('、') : sessions ? '已完成' : '已授權'));
+      box.append(row);
+    }
+    box.append(node('p', 'grant-time', !ready ? '請在下方新增缺少的「個人研究」授權。' :
+      '金額與明細只在私人終端機顯示。未調整除權息或分割。'));
+    const run = button(sessions ? '重新分析盤後損益' : '執行盤後分析', () => {
+      if (confirm('允許 CIO、CRO 與研究稽核讀取持倉及交易紀錄，核對兩個交易日的台股損益？結果只顯示在私人終端機。'))
+        refresh('analyze', { targets, transactions });
+    }, 'grant-connect grant-close');
+    run.disabled = !ready;
+    box.append(run);
+    content.append(box);
+    if (sessions) {
+      status.textContent = '盤後損益已重算通過，請查看私人終端機。';
+      status.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function display({ checked, grants, terminal, verified, analyzed, twClose, sessions }) {
     const active = grants.filter(g => g.status === 'active');
     const pending = grants.filter(g => g.status === 'revoking');
     status.textContent = portfolio + ' · ' + active.length + ' 項有效授權';
@@ -163,7 +211,8 @@ export function grantPanel(node, deptConnection) {
         if (confirm('撤銷 ' + portfolio + ' 所有 Agent 的唯讀授權？')) refresh('revoke_all');
       }, 'grant-danger'));
     }
-    if (terminal?.includes('positions')) {
+    if (twClose) closePanel(grants, sessions);
+    else if (terminal?.includes('positions')) {
       const targets = researchTeam(grants);
       const missing = Object.keys(agents).filter(key => !targets[key]).map(key => agents[key]);
       const run = button('三位 Agent 分析持倉', () => {

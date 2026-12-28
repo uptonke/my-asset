@@ -54,11 +54,13 @@ class PostClose(TestCase):
         self.s.service = terminal.TerminalSession(self.s.root, *self.s.credentials, tw_close=True)
         self.data = {TODAY: market(TODAY), PREVIOUS: market(PREVIOUS, "110")}
         self.targets = self.s.team()
+        self.transactions = {}
         self.clock = datetime.fromisoformat("2026-07-13T18:20:00+08:00")
 
     def authorize(self):
         for agent in self.targets:
-            self.s.command("grant", **{**self.s.scope, "field": "transactions", "agent": agent})
+            grants = self.s.command("grant", **{**self.s.scope, "field": "transactions", "agent": agent})["grants"]
+        self.transactions = {g["agent"]: g["id"] for g in grants if g["field"] == "transactions"}
 
     def run_report(self):
         def respond(limit):
@@ -71,9 +73,19 @@ class PostClose(TestCase):
         with patch("aos.terminal_read.datetime", wraps=datetime) as clock, \
                 patch("aos.terminal_read.open", mock_open()) as tty:
             clock.now.return_value = self.clock
-            result = self.s.command("analyze", targets=self.targets)
+            result = self.s.command("analyze", targets=self.targets, transactions=self.transactions)
         output = tty().write.call_args.args[0] if tty().write.called else ""
         return result, output
+
+    def test_close_mode_and_stale_transaction_targets(self):
+        self.assertTrue(self.s.command("list")["twClose"])
+        self.authorize()
+        stale = self.transactions.copy()
+        self.s.command("revoke", target=stale["CIO"])
+        self.authorize()
+        self.assertFalse(self.s.command("analyze", targets=self.targets, transactions=stale)["ok"])
+        self.assertFalse(self.s.command("analyze", targets=self.targets)["ok"])
+        self.assertEqual(self.s.paths, [])
 
     def test_attribution(self):
         self.authorize()
@@ -82,6 +94,10 @@ class PostClose(TestCase):
         for value in ("1111", "2222", "+39.00", "-5.70", "+33.30", "429.30", "CIO", "CRO", "研究稽核", PREVIOUS):
             self.assertIn(value, report)
         self.assertNotIn("33.30", json.dumps(reply))
+        self.assertEqual(reply["sessions"], [PREVIOUS, TODAY])
+        self.assertTrue(reply["twClose"])
+        self.assertEqual(set(reply), {"id", "nonce", "checked", "grants", "terminal", "analyzed",
+                                      "ok", "twClose", "sessions"})
         self.assertEqual(len(self.s.paths), 4)
 
     def test_missing_authorization(self):
@@ -107,6 +123,7 @@ class PostClose(TestCase):
                     self.s.row["ledger_data"][1]["totalCashFlow"] = -499
                 reply, text = self.run_report()
                 self.assertFalse(reply["ok"])
+                self.assertNotIn("closeIssue", reply)
                 self.assertFalse(text)
                 self.s.row = original
                 self.data[TODAY] = market(TODAY)
@@ -124,10 +141,10 @@ class PostClose(TestCase):
     def test_session_missing_and_invalid_archive_before_ledger(self):
         self.authorize()
         self.clock -= timedelta(days=1)
-        self.assertFalse(self.run_report()[0]["ok"])
+        self.assertEqual(self.run_report()[0]["closeIssue"], "NOT_SESSION")
         self.clock += timedelta(days=1)
         self.data[PREVIOUS] = None
-        self.assertFalse(self.run_report()[0]["ok"])
+        self.assertEqual(self.run_report()[0]["closeIssue"], "MISSING_BATCH")
         self.data[PREVIOUS] = market(PREVIOUS)
         self.data[TODAY].update(archive="00", digest=sha256(b"\x00").hexdigest())
         self.assertFalse(self.run_report()[0]["ok"])
