@@ -602,6 +602,28 @@ async function portraitControls() {
   assert.ok((await page.innerText('#foldPanel')).includes(member));
   assert.ok(parseInt(await page.innerText('#zoom')) >= 200);
   await page.click('#close');
+  await page.tap('#tasks');
+  const fold = page.locator('#foldPanel');
+  await page.selectOption('.research-plan select', 'tw-close');
+  await fold.tap();
+  assert.equal(await fold.getAttribute('aria-expanded'), 'false');
+  assert.match(await fold.innerText(), /AOS 任務.*公開監控.*狀態未知/s);
+  assert.ok(await page.isHidden('#detail'));
+  assert.ok((await page.locator('#panel').boundingBox()).height < 90);
+  await screenshot(page, 'tasks-compact-mobile');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.inputValue('.research-plan select'), 'tw-close');
+  await page.getByRole('button', { name: '研究成果', exact: true }).tap();
+  await fold.tap();
+  assert.match(await fold.innerText(), /研究成果.*審核狀態未知/s);
+  await fold.tap();
+  await page.getByRole('button', { name: '模擬任務', exact: true }).tap();
+  await page.selectOption('.sim-tasks select', 'assigned');
+  await fold.tap();
+  assert.match(await fold.innerText(), /模擬任務.*我指派的.*無符合任務/s);
+  await fold.tap();
+  assert.equal(await page.inputValue('.sim-tasks select'), 'assigned');
+  await page.click('#close');
   await page.click('#plus');
   await page.keyboard.press('r');
   assert.equal(await page.innerText('#zoom'), '100%');
@@ -784,6 +806,7 @@ async function syntheticResearch(page, mobile) {
 async function taskCenter(page, mobile) {
   await page.click('#tasks');
   assert.equal(await page.innerText('#heading'), '任務中心');
+  assert.ok(await page.isHidden('#foldPanel'));
   assert.equal(await page.getAttribute('.public-task', 'data-source'), 'unknown');
   assert.equal(await page.locator('.public-task progress').count(), 0);
   const teamTask = page.locator('.team-task');
