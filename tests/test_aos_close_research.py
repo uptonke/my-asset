@@ -178,15 +178,18 @@ class PostClose(TestCase):
 
     def test_same_day_historical_sell_before_buy_and_cross_day_short_rejected(self):
         self.authorize()
+        next_day = "2026-07-14"
+        self.clock = datetime.fromisoformat("2026-07-14T18:20:00+08:00")
+        self.data[next_day] = market(next_day, "125.00")
         ledger = self.s.row["ledger_data"]
-        # Same-day historical sell listed before buy on PREVIOUS (net +0) must succeed.
-        ledger.insert(2, dict(date=PREVIOUS, type="Sell", ticker="2222", shares=2, category="台股", totalCashFlow=50))
-        ledger.insert(3, dict(date=PREVIOUS, type="Buy", ticker="2222", shares=2, category="台股", totalCashFlow=-50))
+        # Same-day historical sell listed before buy on TODAY (now previous session 2026-07-13, net +1) must succeed.
+        ledger.insert(2, dict(date=TODAY, type="Sell", ticker="2222", shares=2, category="台股", totalCashFlow=50))
         reply, out = self.run_report()
         self.assertTrue(reply["ok"])
-        self.assertIn("+33.30", out)
-        # Cross-day short (sell on PREVIOUS before buy on TODAY) remains blocked.
-        ledger.pop(3)
+        self.assertIn("+15.00", out)
+        # Cross-day short (sell on 2026-07-13 before buy on 2026-07-14) remains blocked.
+        buy_idx = next(i for i, row in enumerate(ledger) if row.get("ticker") == "2222" and row["type"] == "Buy")
+        ledger[buy_idx] = {**ledger[buy_idx], "date": next_day}
         self.assertFalse(self.run_report()[0]["ok"])
 
     def test_spoofed_zip_header_decompression_limit(self):
