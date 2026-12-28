@@ -15,6 +15,8 @@ const hasPerf102=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('
 const hasStat093=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('aria-label="圖表情境 rf"');
 const hasResearchDashboard=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="econ-research-dashboard-v1711"');
 const hasAgent=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-agent"');
+const hasCloudDaily=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="cloud-daily"');
+if(!process.env.UI_ROOT)assert.ok(hasCloudDaily,'Candidate must contain cloud daily reader');
 const hasLite=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="aos-lite-test"');
 const hasAgentTabs=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('agent1711');
 if(!process.env.UI_ROOT)assert.ok(hasEcon,'Candidate must contain ECON workspace');
@@ -798,15 +800,17 @@ try{
    await page.evaluate(()=>window.scrollTo(0,0));
    if(hasIa)assert.ok(await agent.locator('#agent-priority-evidence').evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector('#research-agent .agent-unified'))&Node.DOCUMENT_POSITION_FOLLOWING)));
    await page.screenshot({path:path.join(out,label+'-AGENT.png'),animations:'disabled'});
-   const daily=agent.locator('#cloud-daily');
-   await daily.getByText('查看最新日報').click();
-   await daily.locator('pre').waitFor();
-   assert.match(await daily.innerText(),/非今日.*已交付/);
-   assert.match(await daily.locator('pre').innerText(),/<b>純文字<\/b>/);
-   assert.ok(await daily.evaluate(el=>el.scrollWidth<=el.clientWidth));
-   await daily.screenshot({path:path.join(out,label+'-daily.png')});
-   await daily.getByText('關閉').click();
-   assert.equal(await daily.locator('pre').count(),0);
+   if(hasCloudDaily){
+    const daily=agent.locator('#cloud-daily');
+    await daily.getByText('查看最新日報').click();
+    await daily.locator('pre').waitFor();
+    assert.match(await daily.innerText(),/非今日.*已交付/);
+    assert.match(await daily.locator('pre').innerText(),/<b>純文字<\/b>/);
+    assert.ok(await daily.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await daily.screenshot({path:path.join(out,label+'-daily.png')});
+    await daily.getByText('關閉').click();
+    assert.equal(await daily.locator('pre').count(),0);
+   }
    if(hasLite){
     const {invoke,token}=await import('../aos_gemini_lite_fixture.mjs');
     const button=agent.locator('#aos-lite-test');
