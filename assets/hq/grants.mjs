@@ -61,6 +61,7 @@ async function request(directory, portfolio, action, args) {
     if (result.terminal !== undefined)
       check(Array.isArray(result.terminal) && result.terminal.every(f => ['positions', 'cash', 'nav', 'transactions'].includes(f)));
     check(result.daily === args.daily);
+    if (result.autoDaily !== undefined) check(result.autoDaily === true && result.dailyAvailable === true);
     if (result.dailyAvailable !== undefined)
       check(result.dailyAvailable === true && result.twClose === true);
     if (args.daily) check(result.dailyAvailable && args.transactions);
@@ -153,7 +154,7 @@ export function grantPanel(node, deptConnection) {
       const result = await request(directory, portfolio, action, args);
       if (!panel.isConnected) return;
       if (!result.terminal?.includes('positions')) deptConnection.stop();
-      else if (connecting || reconnect) deptConnection.start(directory);
+      else if (connecting || reconnect) deptConnection.start(directory, result.autoDaily);
       connecting = false;
       display(result);
       expiry = setTimeout(() => unknown('上次核對已逾時，請重新查詢。'), 60000);

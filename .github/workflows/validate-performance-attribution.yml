@@ -26,6 +26,8 @@ on:
       - 'tests/test_automated_nav_v24.py'
       - 'aos/terminal_read.py'
       - 'aos/close_research.py'
+      - 'aos/daily_monitor.py'
+      - 'tests/test_aos_daily_monitor.py'
       - 'aos/orchestrator.py'
       - 'aos/tw_close.py'
       - 'aos/close_delivery.py'
@@ -175,6 +177,8 @@ on:
       - 'tests/test_automated_nav_v24.py'
       - 'aos/terminal_read.py'
       - 'aos/close_research.py'
+      - 'aos/daily_monitor.py'
+      - 'tests/test_aos_daily_monitor.py'
       - 'aos/orchestrator.py'
       - 'aos/tw_close.py'
       - 'aos/close_delivery.py'
@@ -272,6 +276,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_automated_nav_v24.py
       - run: python -m unittest discover -s tests -p test_aos_terminal_read.py
       - run: python -m unittest discover -s tests -p test_aos_close_research.py
+      - run: python -m unittest discover -s tests -p test_aos_daily_monitor.py
       - run: python -m unittest discover -s tests -p test_aos_risk_alerts.py
       - run: python -m unittest discover -s tests -p test_attribution_v27.py
       - run: python -m unittest discover -s tests -p test_benchmark_active_risk_v43.py

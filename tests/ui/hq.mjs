@@ -922,6 +922,16 @@ async function monitorProjection(page, mobile) {
 async function closeProjection(page, mobile) {
   await page.evaluate(small => {
     const portfolio = 'synthetic-close';
+    const stream = crypto.randomUUID();
+    const changed_at = Date.now();
+    let seq = 0;
+    const snapshot = name => {
+      if (name === 'dept.json') return { version: 'AOS_DEPT_STATUS_V1', dept: 'research', stream, seq: ++seq,
+        run_id: null, phase: 'STANDBY', changed_at, updated_at: Date.now() };
+      if (name === 'daily.json') return { version: 'AOS_DAILY_MONITOR_V1', stream,
+        day: new Date(Date.now() + 28800000).toISOString().slice(0, 10), status: small ? 'DENIED' : 'RETRY' };
+      return {};
+    };
     const grants = ['CIO', 'CRO', 'AUDITOR'].flatMap(agent =>
       ['positions', 'transactions'].map(field => ({ agent, field, portfolio, id: crypto.randomUUID(),
         purpose: 'research', status: 'active', granted: Date.now(), revoked: null })));
@@ -931,13 +941,13 @@ async function closeProjection(page, mobile) {
       name: 'hq-owner-sample01',
       getFileHandle: async name => ({
         getFile: async () => new File([JSON.stringify(name === 'owner.json' ?
-          { version: 'HQ_OWNER_V1', portfolio } : name === 'reply.json' ? reply : {})], name),
+          { version: 'HQ_OWNER_V1', portfolio } : name === 'reply.json' ? reply : snapshot(name))], name),
         createWritable: async () => ({
           write: async raw => {
             const command = JSON.parse(raw);
             if (command.nonce !== reply.nonce || !['list', 'analyze'].includes(command.action)) throw Error();
             reply = { id: command.id, nonce: crypto.randomUUID(), ok: true, grants, checked: Date.now(),
-              terminal: ['positions', 'transactions'], twClose: true, dailyAvailable: true };
+              terminal: ['positions', 'transactions'], twClose: true, dailyAvailable: true, autoDaily: true };
             if (command.action === 'analyze') {
               reply.analyzed = command.targets;
               if (command.daily === true) reply.daily = true;
@@ -961,6 +971,8 @@ async function closeProjection(page, mobile) {
   assert.equal(await page.innerText('.grant-status'), '授權狀態未知');
   assert.equal(await page.locator('.close-panel').count(), 0);
   await page.click('.grants > .grant-connect');
+  await page.locator('.dept-status').filter({ hasText: mobile ? '定期監控授權' : '18:35 補試' }).waitFor();
+  await screenshot(page, mobile ? 'daily-denied-mobile' : 'daily-retry-desktop');
   const panel = page.locator('.close-panel');
   await panel.waitFor();
   assert.equal(await page.locator('.grant-analyze').count(), 0);
