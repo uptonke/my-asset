@@ -157,12 +157,14 @@ def morning_summary(row, now):
     return summary + (" · 來源查核受限" if row["limited"] else "")
 
 
-def closing_risk(rows, result, rules):
+def closing_risk(rows, result, rules, on_risk=None):
     from .orchestrator import coordinate_holdings
 
     held = [dict(ticker=code, currency="TWD", shares=float(p.ending), market_value_twd=float(p.closing_value))
             for code, p in rows.items() if p.ending]
     if not held:
+        if on_risk:
+            on_risk("UNVERIFIED")
         return ["收盤無台股持倉，無法核對配置門檻。"]
     checked = coordinate_holdings(held)
     require(abs(Decimal(str(checked["CIO"]["total_twd"])) - result["CRO"]["value"]) < Decimal("0.005"),
@@ -177,13 +179,15 @@ def closing_risk(rows, result, rules):
         lines.append(f"{code}  {p.ending:f}  {p.close:f}  {p.closing_value:.2f}  {weights[code]:.2%}  "
                      f"{pnl[code]:+.2f}  {risk['loss_twd_1pct'][code]:.2f}")
     if rules is None:
+        if on_risk:
+            on_risk("DISABLED")
         lines.append("台股風險提醒｜未啟用。可設定 <投資組合代號>.tw-close.alerts.json。")
     else:
-        lines.extend(risk_reminders(checked, rules))
+        lines.extend(risk_reminders(checked, rules, on_risk=on_risk))
     return lines
 
 
-def report(now, get_batch, get_ledger, progress, *, get_morning=None, rules=None):
+def report(now, get_batch, get_ledger, progress, *, get_morning=None, rules=None, on_risk=None):
     from performance_calendar import required_session
     from .orchestrator import coordinate_close
 
@@ -219,5 +223,5 @@ def report(now, get_batch, get_ledger, progress, *, get_morning=None, rules=None
                  "", "二、台股收盤行情｜TWSE、TPEx", *market,
                  "", "三、個人損益", *lines,
                  "", "四、收盤持倉與風險提醒｜僅計台股，不含現金及其他資產",
-                 *closing_risk(rows, result, rules), "情境金額不代表損失機率。僅供研究，不構成交易指示。"]
+                 *closing_risk(rows, result, rules, on_risk), "情境金額不代表損失機率。僅供研究，不構成交易指示。"]
     return "\n".join(lines) + "\n", [previous.isoformat(), today.isoformat()]

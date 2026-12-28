@@ -69,7 +69,7 @@ def _weight(value):
     return "<0.01%" if 0 < value < .0001 else f"{value:.2%}"
 
 
-def holdings_report(snapshot, rules=None, *, progress=None):
+def holdings_report(snapshot, rules=None, *, progress=None, on_risk=None):
     result = coordinate_holdings(snapshot["value"], progress=progress)
     cio, cro = result["CIO"], result["CRO"]
     weights = cio["weights"]
@@ -84,7 +84,7 @@ def holdings_report(snapshot, rules=None, *, progress=None):
         f"估值日 {snapshot['date']} · 行情截止 {snapshot['cutoff_date']} · 擷取 {captured:%Y-%m-%d %H:%M}（臺北）",
         f"資料來源 Portfolio Terminal（{snapshot['source']}）",
         "",
-        *risk_reminders(result, rules),
+        *risk_reminders(result, rules, on_risk=on_risk),
         "",
         f"CIO｜{len(rows)} 檔持倉合計 TWD {_money(cio['total_twd'])}，不含現金。",
     ]
@@ -133,19 +133,33 @@ class TerminalSession(OwnerSession):
         super().__init__(root, "pt-1-" + sha256(self.uid.encode()).hexdigest()[:24])
 
         self.status = dict(version="AOS_DEPT_STATUS_V1", dept="research", stream=str(uuid4()), seq=0, run_id=None)
+        self.run_day = None
         self._publish("STANDBY")
         self.monitor = DailyMonitor(self) if auto_daily else None
 
-    def _publish(self, phase=None):
+    def suspend(self, target):
+        super().suspend(target)
+        if self.status["phase"] in ("COMPLETE", "BLOCKED"):
+            self._publish("STANDBY")
+
+    def _publish(self, phase=None, *, risk=None, report_day=None):
         private(self.channel)
         stamp = now()
+        day = datetime.fromtimestamp(stamp / 1000, ZoneInfo("Asia/Taipei")).date().isoformat()
         if phase == "PREPARING":
+            self.run_day = day
             self.status["run_id"] = str(uuid4())
         elif phase == "STANDBY":
             self.status["run_id"] = None
         if phase:
             self.status.update(phase=phase, changed_at=stamp)
         self.status.update(seq=self.status["seq"] + 1, updated_at=stamp)
+        if phase == "COMPLETE" and risk in ("DISABLED", "NORMAL", "ALERT", "UNVERIFIED") and (
+                day == self.run_day and (report_day is None or day == report_day)):
+            self._snapshot("risk.json", dict(version="AOS_RISK_STATUS_V1", stream=self.status["stream"],
+                                             run_id=self.status["run_id"], changed_at=stamp, day=day, status=risk))
+        elif phase in ("PREPARING", "STANDBY", "BLOCKED") or (self.run_day and day != self.run_day):
+            (self.channel / "risk.json").unlink(missing_ok=True)
         if phase:
             status = {"COMPLETE": "AWAITING_REVIEW", "BLOCKED": "BLOCKED"}.get(phase, "EMPTY")
             self._snapshot("inbox.json", dict(version="AOS_OWNER_INBOX_V1", stream=self.status["stream"],
@@ -212,7 +226,7 @@ class TerminalSession(OwnerSession):
         except OSError:
             raise ValueError("PRIVATE_TERMINAL_REQUIRED") from None
 
-    def _close_report(self, daily, guard, scheduled):
+    def _close_report(self, daily, guard, scheduled, on_risk):
         from aos.close_research import report
 
         def read(path, limit):
@@ -230,6 +244,7 @@ class TerminalSession(OwnerSession):
             if daily:
                 options["rules"] = load_rules(self.db.parent / f"{self.portfolio}.tw-close.alerts.json")
                 options["get_morning"] = morning
+                options["on_risk"] = on_risk
             guard()
             self._authenticate()
             return report(scheduled or datetime.now(ZoneInfo("Asia/Taipei")),
@@ -270,9 +285,15 @@ class TerminalSession(OwnerSession):
             guard()
             self.terminal_write(text)
 
+        risk = None
+
+        def record_risk(status):
+            nonlocal risk
+            risk = status
+
         def run():
             if self.tw_close:
-                text, sessions = self._close_report(daily, guard, scheduled)
+                text, sessions = self._close_report(daily, guard, scheduled, record_risk)
                 display(text)
                 return sessions
             path = self.db.parent / f"{self.portfolio}.alerts.json"
@@ -281,16 +302,17 @@ class TerminalSession(OwnerSession):
             except (OSError, ValueError):
                 display("風險提醒設定無效，請檢查設定檔內容與權限。本次未讀取持倉。\n")
                 raise ValueError("INVALID_ALERT_RULES") from None
-            display(holdings_report(self._fetch("positions"), rules, progress=self._publish))
+            display(holdings_report(self._fetch("positions"), rules, progress=self._publish, on_risk=record_risk))
 
         def tracked():
             self._publish("PREPARING")
             try:
                 sessions = run()
+                guard()
             except (ValueError, PermissionError):
                 self._publish("BLOCKED")
                 raise
-            self._publish("COMPLETE")
+            self._publish("COMPLETE", risk=risk, report_day=sessions[-1] if sessions else None)
             return sessions
 
         return self.authorized_group(requests, "schedule" if scheduled else "read", tracked)
@@ -329,8 +351,6 @@ class TerminalSession(OwnerSession):
             return result
         if command["action"] != "verify":
             reply = super().reply(command)
-            if command["action"] in ("revoke", "revoke_all"):
-                self._publish("STANDBY")
             return dict(reply, terminal=list(SUPPORTED))
         keys = {"portfolio", "field", "purpose", "agent"}
         if set(command) != keys | {"action", "id", "target", "expires"} or not isinstance(command["target"], str):
@@ -371,4 +391,7 @@ if __name__ == "__main__":
         raise SystemExit("CHECK_PRIVATE_DIRECTORY_AND_MONITOR_GRANTS") from None
     except (KeyError, ValueError):
         raise SystemExit("CHECK_OWNER_CONFIGURATION") from None
-    serve(service)
+    try:
+        serve(service)
+    finally:
+        (service.channel / "risk.json").unlink(missing_ok=True)
