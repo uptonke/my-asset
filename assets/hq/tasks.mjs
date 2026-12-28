@@ -125,7 +125,12 @@ export function taskPanel(node, selection, session, open) {
   title.append('證交所公開市場監控', icon('next'));
   monitor.append(title, status, stage, time, run);
   reader.article.append(researchLink(node, open), teamLinks(node, open));
-  research.append(monitor, researchLink(node, open), assignment(node, selection, session, open));
+  const teamTask = node('section', 'team-task');
+  const teamAction = node('button', 'link');
+  const teamStatus = node('p', 'dept-status');
+  teamStatus.setAttribute('role', 'status');
+  teamTask.append(node('h3', '', '私人研究進度'), teamStatus, teamAction);
+  research.append(monitor, teamTask, researchLink(node, open), assignment(node, selection, session, open));
   const simulation = node('div', 'sim-tasks');
   simulation.dataset.source = 'sim';
   const filter = node('select');
@@ -208,5 +213,5 @@ export function taskPanel(node, selection, session, open) {
     update(current, stamp);
   };
   select(selection.tab ?? 'aos');
-  return { panel, update, connection, inbox, morning };
+  return { panel, update, connection, inbox, morning, teamAction };
 }
