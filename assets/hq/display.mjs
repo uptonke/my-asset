@@ -148,3 +148,23 @@ export function dailyTaskView(department, fullText) {
     compact: '本機日報異常 · ' + department.daily,
   };
 }
+
+export function dailyReadingGuide(terminalHref = './index.html') {
+  const href = terminalHref === './index.html' ? terminalHref : './index.html';
+  return {
+    title: '個人研究日報閱讀位置',
+    note: 'HQ 不讀取、儲存或複製日報正文，也不假設已登入、雲端已啟用或今日已交付。',
+    local: {
+      title: '本機手動與自動日報',
+      body: '正文只顯示於啟動本機服務（--tw-close 或 --auto-daily）的私人終端機。可在授權頁核對六份授權，開啟授權頁不會執行分析或變更授權。',
+      action: '核對本機日報授權',
+      destination: { kind: 'grants', plan: 'daily' },
+    },
+    cloud: {
+      title: '雲端個人研究日報',
+      body: '若已啟用雲端排程且持有人已登入，請在投資終端機依序開啟「AGENT → 研究工作台 → 查看最新日報」。缺件或失敗時不會以舊報告替代。',
+      action: '開啟投資終端機（需登入）',
+      href,
+    },
+  };
+}
