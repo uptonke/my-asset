@@ -220,6 +220,9 @@ jobs:
       - name: AOS public monitor and artifact replay (offline)
         run: python -m unittest discover -s tests -p test_aos_public_monitor.py
 
+      - name: AOS Taiwan close and replay (offline)
+        run: python -m unittest discover -s tests -p test_aos_tw_close.py
+
       - name: HQ AOS event replay and artifact verification (offline)
         run: node --test tests/test_hq_aos_reader.mjs
 

@@ -5,7 +5,8 @@ from pathlib import Path
 import re
 
 from .provider_contract import parse_json
-from .public_monitor import TASK, TRANSPORT, URLS, VERSION, checksum, classify, render_brief, source_url
+from . import public_monitor
+from .public_monitor import TRANSPORT, VERSION, checksum
 
 
 class VerificationError(ValueError):
@@ -61,11 +62,11 @@ def cut_json_object(line):
     return False
 
 
-def source_finding(root, event):
+def source_finding(root, event, contract=public_monitor):
     source = event["source_id"]
     day = event["market_date"]
-    require(source in URLS)
-    expected_url = source_url(source, day) if event["mode"] == "PUBLIC_FETCH" else URLS[source]
+    require(source in contract.URLS)
+    expected_url = contract.source_url(source, day) if event["mode"] == "PUBLIC_FETCH" else contract.URLS[source]
     require(event["url"] == expected_url)
     require(date.fromisoformat(day).isoformat() == day)
     require(timestamp(event["checked_at"]) <= timestamp(event["occurred_at"]))
@@ -75,12 +76,12 @@ def source_finding(root, event):
         raw = None
     else:
         raw = read_artifact(root, ref, pin)
-    status, derived, finding = classify(source, day, raw, reason if reason in TRANSPORT else None)
+    status, derived, finding = contract.classify(source, day, raw, reason if reason in TRANSPORT else None)
     require((event["status"], reason) == (status, derived))
     return finding
 
 
-def _inspect(root, raw, stopped):
+def _inspect(root, raw, stopped, contract):
     lines = raw.split(b"\n")
     terminated_line = lines[-1] == b""
     if terminated_line:
@@ -96,7 +97,7 @@ def _inspect(root, raw, stopped):
         require(isinstance(event, dict) and event["schema_version"] == VERSION
                 and type(event["seq"]) is int and event["seq"] == i)
         require(isinstance(event["run_id"], str) and event["run_id"].strip()
-                and event["task_id"] == TASK and event["mode"] in ("REPLAY", "PUBLIC_FETCH"))
+                and event["task_id"] == contract.TASK and event["mode"] in ("REPLAY", "PUBLIC_FETCH"))
         current = (event["run_id"], event["mode"])
         when = timestamp(event["occurred_at"])
         require(previous is None or previous <= when)
@@ -107,7 +108,7 @@ def _inspect(root, raw, stopped):
             identity = current
         elif i == 2:
             require(current == identity and kind == "SOURCE_CHECKED")
-            finding = source_finding(root, event)
+            finding = source_finding(root, event, contract)
             source = event
         else:
             require(current == identity)
@@ -121,18 +122,18 @@ def _inspect(root, raw, stopped):
             require(kind == "RUN_COMPLETED" and finding is not None
                     and type(event["source_seq"]) is int and event["source_seq"] == source["seq"])
             report = read_artifact(root, event["report_ref"], event["report_sha256"])
-            require(report == render_brief(source, finding), "DIGEST_MISMATCH")
+            require(report == contract.render_brief(source, finding), "DIGEST_MISMATCH")
             return {"status": "COMPLETED", "reason_code": source["reason_code"]}
     if stopped:
         return {"status": "INTERRUPTED", "reason_code": "TERMINAL_EVENT_MISSING"}
     return {"status": "RUNNING", "reason_code": None}
 
 
-def inspect_run(directory, expected_log_sha256, *, stopped=True):
+def inspect_run(directory, expected_log_sha256, *, stopped=True, contract=public_monitor):
     root = Path(directory).resolve()
     raw = read_artifact(root, "events.jsonl", expected_log_sha256)
     try:
-        return _inspect(root, raw, stopped)
+        return _inspect(root, raw, stopped, contract)
     except VerificationError:
         raise
     except (ValueError, TypeError, KeyError, RecursionError, OverflowError):

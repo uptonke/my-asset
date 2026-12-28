@@ -1,0 +1,35 @@
+name: AOS Taiwan market close
+
+on:
+  workflow_dispatch:
+    inputs:
+      day:
+        description: Taipei YYYY-MM-DD (default today, latest data only)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Capture and replay public close
+        env:
+          MARKET_DAY: ${{ inputs.day }}
+        run: |
+          python -m aos.tw_close fetch batch --day "${MARKET_DAY:-$(TZ=Asia/Taipei date +%F)}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tw-close
+          path: batch/
+          retention-days: 3
