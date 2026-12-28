@@ -827,6 +827,8 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       detail.append(board.panel);
     }
     if (kind === 'grants') {
+      if (next.plan === 'daily') detail.append(node('p', 'guide grant-context',
+        '請連接以 --tw-close 啟動的持有人服務，在「台股盤後分析」核對六份授權，再按「產生個人研究日報」並確認。若沒有此按鈕，請核對服務版本與模式。開啟此頁不會授權或產生日報。'));
       if (next.plan === 'tw-close') detail.append(node('p', 'guide grant-context',
         '請連接以 --tw-close 啟動的持有人服務，確認出現「台股盤後分析」。若只看到一般持倉分析，請先核對服務模式。開啟此頁不會授權或執行分析。'));
       if (next.role) detail.append(node('p', 'guide grant-context', next.role.member.name + ' · ' + next.role.label +

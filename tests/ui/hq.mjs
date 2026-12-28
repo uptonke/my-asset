@@ -952,6 +952,17 @@ async function closeProjection(page, mobile) {
   await page.click('#tasks');
   const plan = page.locator('.research-plan');
   const draftsBefore = await plan.locator('.draft-list').innerText();
+  await plan.locator('select').selectOption('daily');
+  assert.match(await plan.locator('p').first().innerText(), /六份.*Muse.*私人終端機/);
+  assert.equal(await plan.locator('.draft-note').isVisible(), false);
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await plan.getByRole('button', { name: '核對日報授權' }).click();
+  assert.match(await page.innerText('.grant-context'), /--tw-close.*產生個人研究日報/);
+  assert.equal(await page.innerText('.grant-status'), '授權狀態未知');
+  assert.equal(await page.locator('.grant-daily').count(), 0);
+  await page.click('#back');
+  assert.equal(await plan.locator('select').inputValue(), 'daily');
+  assert.equal(await plan.locator('.draft-list').innerText(), draftsBefore);
   await plan.locator('select').selectOption('tw-close');
   assert.match(await plan.innerText(), /持倉.*交易紀錄.*六份/);
   assert.equal(await plan.locator('.draft-note').isVisible(), false);
