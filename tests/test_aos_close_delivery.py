@@ -85,3 +85,45 @@ class CloseDeliveryTests(unittest.TestCase):
         capture_step = jobs.split("- name: Capture and replay missing batch", 1)[1].split("- name: Store once", 1)[0]
         self.assertNotIn("AOS_CLOSE_PASSWORD", capture_step)
         self.assertNotIn("AOS_CLOSE_HOST", capture_step)
+
+    def test_pinned_supabase_ca_bundle(self):
+        import os
+        import sys
+        import types
+
+        ca_path = Path(close_delivery.ca_bundle())
+        self.assertTrue(ca_path.is_file())
+        self.assertIn("BEGIN CERTIFICATE", ca_path.read_text(encoding="utf-8"))
+
+        fake_ca = self.root.parent / "tampered.crt"
+        fake_ca.write_text("tampered", encoding="utf-8")
+        with patch.object(close_delivery, "SUPABASE_CA", fake_ca), self.assertRaisesRegex(ValueError, "DATABASE_CA_MISMATCH"):
+            close_delivery.ca_bundle()
+
+        seen = {}
+
+        class FakeConn:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def execute(self, sql, params=None):
+                class Result:
+                    def fetchone(self_inner):
+                        if "current_user" in sql:
+                            return ("aos_close_writer", "aos_close_writer")
+                        return ("MISSING",)
+                return Result()
+
+        def fake_connect(**kwargs):
+            seen.update(kwargs)
+            return FakeConn()
+
+        fake_psycopg = types.SimpleNamespace(connect=fake_connect)
+        env = {"AOS_CLOSE_HOST": "aws-1-ap-south-1.pooler.supabase.com", "AOS_CLOSE_PASSWORD": "synthetic-test-only"}
+        with patch.dict(os.environ, env), patch.dict(sys.modules, {"psycopg": fake_psycopg}):
+            self.assertEqual(close_delivery.database(DAY), "MISSING")
+        self.assertEqual(seen["sslmode"], "verify-full")
+        self.assertEqual(seen["sslrootcert"], str(ca_path))

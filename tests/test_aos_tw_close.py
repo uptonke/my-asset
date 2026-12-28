@@ -134,3 +134,16 @@ class CloseTests(unittest.TestCase):
         status, reason, _ = close.classify(close.CALENDAR, DAY, json.dumps(conflict).encode())
         self.assertEqual((status, reason), ("UNAVAILABLE", "CALENDAR_UNVERIFIED"))
 
+    def test_relative_directory_capture_and_verify(self):
+        import os
+
+        previous = Path.cwd()
+        self.addCleanup(os.chdir, previous)
+        os.chdir(self.root.parent)
+        rel = Path("relative-batch")
+        responses = [(200, json.dumps(x).encode()) for x in samples()]
+        with patch.object(close, "download", side_effect=responses), patch.object(close, "sleep"):
+            pin = close.capture(rel, DAY)
+        self.assertEqual(close.verify(rel, pin), "PUBLISHED")
+
+
