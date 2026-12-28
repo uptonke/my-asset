@@ -70,7 +70,7 @@ class OwnerSession:
     def authorized(self, grant_id, scope, phase, execute):
         return self.authorized_group([(grant_id, scope)], phase, execute)
 
-    def authorized_group(self, requests, phase, execute):
+    def verify_group(self, requests, phase):
         if type(requests) is not list or not requests:
             raise PermissionError("READ_DENIED")
         with self.transaction() as db:
@@ -84,7 +84,10 @@ class OwnerSession:
                     key: row[key] for key in ("portfolio", "agent", "field", "purpose")
                 }:
                     raise PermissionError("READ_DENIED")
-            return execute()
+
+    def authorized_group(self, requests, phase, execute):
+        self.verify_group(requests, phase)
+        return execute()
 
     def owner(self, db):
         row = db.execute("SELECT id FROM sessions WHERE portfolio=?", (self.portfolio,)).fetchone()

@@ -177,12 +177,19 @@ def verify_skill_bundle(bundle, *, expected_bundle_sha256=None, expected_catalog
     receipts = bundle["skill_receipts"]
     require(type(receipts) is list and bool(receipts), "BUNDLE_RECEIPTS")
     report = bundle["report"]
+    require(type(report) is dict and _is_sha(report.get("report_sha256")), "BUNDLE_REPORT_DIGEST_MISMATCH")
+    report_body = {k: v for k, v in report.items() if k != "report_sha256"}
+    require(digest(report_body) == report["report_sha256"], "BUNDLE_REPORT_DIGEST_MISMATCH")
     expected_status = _receipt_status(report["status"])
     for rec in receipts:
         validate_skill_receipt(rec)
         require(rec["catalog_sha256"] == bundle["catalog_sha256"], "CATALOG_DIGEST_MISMATCH")
         require(rec["run_id"] == report["report_sha256"][:32], "BUNDLE_REPORT_BINDING")
         require(rec["status"] == expected_status, "BUNDLE_STATUS_MISMATCH")
+    require(
+        [(rec["role_id"], rec["skill_id"]) for rec in receipts] == list(_task_role_skills(bundle["task"])),
+        "BUNDLE_RECEIPTS",
+    )
     return {
         "status": "VERIFIED",
         "bundle_sha256": actual,

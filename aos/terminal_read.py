@@ -162,7 +162,7 @@ class TerminalSession(OwnerSession):
                 self._publish()
 
     def _get(self, path, limit):
-        conn = HTTPSConnection(HOST, timeout=2)
+        conn = HTTPSConnection(HOST, timeout=15)
         try:
             conn.request("GET", path, headers=self.headers)
             response = conn.getresponse()
@@ -228,6 +228,7 @@ class TerminalSession(OwnerSession):
                 requests.append((target, scope))
 
         def display(text):
+            self.verify_group(requests, "read")
             try:
                 with open("/dev/tty", "w", encoding="utf-8") as terminal:
                     terminal.write(text)
@@ -280,6 +281,16 @@ class TerminalSession(OwnerSession):
         return dict(ok=True, grants=grants, terminal=list(SUPPORTED), verified=command["target"])
 
 
+def _require_scripts(tw_close=False):
+    from importlib import import_module
+
+    modules = ["build_performance_attribution", "performance_pit_nav"]
+    if tw_close:
+        modules.append("performance_calendar")
+    for name in modules:
+        import_module(name)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("directory", type=Path)
@@ -287,6 +298,10 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if not sys.stdin.isatty():
         raise SystemExit("INTERACTIVE_TERMINAL_REQUIRED")
+    try:
+        _require_scripts(args.tw_close)
+    except ImportError:
+        raise SystemExit("MISSING_SCRIPTS_PATH_OR_DEPENDENCIES") from None
     try:
         service = TerminalSession(args.directory, os.environ["AGENT_OWNER_UID"],
                                   os.environ["SUPABASE_PUBLISHABLE_KEY"], getpass("Owner access token: "),

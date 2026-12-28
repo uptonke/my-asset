@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "baseline": "b1feba359ab2aab68cc0096b564374fc521e576c",
+  "baseline": "ecd847c92776c78484543fd0a8e11920e9f9fb7b",
   "archive_index": "docs/development/HANDOFF_ARCHIVE_INDEX.json",
   "workstreams": [
     {
@@ -873,6 +873,128 @@
         }
       ],
       "next": "PRs 385/390 merged; post-merge MC runs 51484465992 & 51488449262 passed. Run local CLI/hook on real data before considering ADR 0015 scaling or UI integration. No distfit, SQL, or promotion."
+    },
+    {
+      "id": "AOS-OWNER-LOCAL-RESEARCH",
+      "status": "IMPLEMENTED",
+      "scope": "ADRs 0020-0023, 0025, 0027-0028: local SQLite owner grants, Terminal snapshot reader, 3-role holdings/risk reports, HQ dept/inbox/quant projections, offline HQ task contract.",
+      "evidence": [
+        {
+          "target": "6f97e728ff20346a5a4390e9b334e8ea5aa6c33c",
+          "kind": "pr",
+          "id": 423
+        },
+        {
+          "target": "022afe80df55ce949172f7bcfe0bca455d92c61a",
+          "kind": "pr",
+          "id": 431
+        },
+        {
+          "target": "52fa31ccbafd7af54e6942cc2e25e8c2b71d7125",
+          "kind": "pr",
+          "id": 432
+        },
+        {
+          "target": "eb85bf7265b9f784a301322b176750f97f1b1492",
+          "kind": "pr",
+          "id": 435
+        },
+        {
+          "target": "44d8a97f831ee93097adeaf7d6988d98eb471473",
+          "kind": "pr",
+          "id": 437
+        },
+        {
+          "target": "a50b99f2eb9743bf155fdb1dace05b87c5bf36d8",
+          "kind": "pr",
+          "id": 441
+        },
+        {
+          "target": "87444d61969eecc76872180faffb3c5483dbb1ee",
+          "kind": "pr",
+          "id": 447
+        },
+        {
+          "target": "3d20cc8e050ca3d9c52d2924fb41ba5269a7ca03",
+          "kind": "pr",
+          "id": 454
+        },
+        {
+          "target": "d1508169f857eeb9a2946e8b8e045583cc1b3534",
+          "kind": "pr",
+          "id": 458
+        }
+      ],
+      "next": "Private output stays on local terminal; hq.html keeps connect-src none. Audit remediation fixes HQ analyze timeout, HTTPS timeout, lock scope and startup import check."
+    },
+    {
+      "id": "AOS-GEMINI-LITE",
+      "status": "IMPLEMENTED",
+      "scope": "ADRs 0024 and 0026: owner-only public synthetic Gemini Lite gateway, CLI and Terminal browser check reusing server GEMINI_API_KEY without execution or AGENT quota integration.",
+      "evidence": [
+        {
+          "target": "67566c792a52381245e641559fa593c676cead7e",
+          "kind": "pr",
+          "id": 444
+        },
+        {
+          "target": "35a52f710f3f3e8fd81034f17bae3bad3a5ac05c",
+          "kind": "pr",
+          "id": 446
+        },
+        {
+          "target": "0be8ce4ff8e1fc74c71e7a81d8f020faa809019c",
+          "kind": "pr",
+          "id": 451
+        }
+      ],
+      "next": "Separate from V110B5/B7 and personal paid pilot. Live deployment and paid invocation remain separately authorized; no Lite-side cumulative cap by design."
+    },
+    {
+      "id": "AOS-MORNING-MUSE",
+      "status": "IMPLEMENTED",
+      "scope": "ADRs 0029-0031: local macro brief projection, owner-only Supabase morning_status_v1 RPC, Muse summary-only Edge handler and 09:15 repair client.",
+      "evidence": [
+        {
+          "target": "492e93d754aaf444e8eecc0eed842c1d3cb0cc3b",
+          "kind": "pr",
+          "id": 461
+        },
+        {
+          "target": "d778c503d179ff858152821a7c4b9b70bfb5d4bf",
+          "kind": "pr",
+          "id": 465
+        },
+        {
+          "target": "dad6d260f2fa5095b8920f10a8255898ae73250e",
+          "kind": "pr",
+          "id": 467
+        }
+      ],
+      "next": "Audit remediation hardens muse-brief streaming size bound, path/query validation and strict JSON parsing. SQL migration and Edge deployment require separate approval."
+    },
+    {
+      "id": "AOS-TW-CLOSE",
+      "status": "IMPLEMENTED",
+      "scope": "ADR 0032: manual and gated daily Taiwan close capture/delivery workflows, Supabase close archive/read SQL, and owner-only 3-agent Taiwan close attribution.",
+      "evidence": [
+        {
+          "target": "2ee9e7ff2559f46c8abdabc1632ad1a0240d496c",
+          "kind": "pr",
+          "id": 472
+        },
+        {
+          "target": "65d08a485ec58c3b2a1f215b24857e7b69f22e85",
+          "kind": "pr",
+          "id": 473
+        },
+        {
+          "target": "80f4169f8beef7a5acc8bf24ee36778b1125c4f7",
+          "kind": "pr",
+          "id": 478
+        }
+      ],
+      "next": "Audit remediation fixes same-day historical sell-before-buy aggregation, bounded ZIP reads and calendar boundary checks. SQL activation and live sessions require separate approval."
     }
   ],
   "known_issues": [

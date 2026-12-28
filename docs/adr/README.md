@@ -74,3 +74,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0030 — Owner-only cloud briefing delivery](0030-aos-morning-cloud.md) (superseded by 0031)
 
 - [ADR 0031 — Muse summary-only delivery](0031-muse-summary.md) (proposed)
+
+- [ADR 0032 — Owner-only Taiwan close attribution](0032-aos-close-research.md) (proposed)

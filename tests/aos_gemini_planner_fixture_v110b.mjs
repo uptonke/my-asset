@@ -16,7 +16,7 @@ export async function fixture(overrides={}){
  const calls=[];let claimed=false,stored=null;
  const fetcher=async(url,opts)=>{
   calls.push({url,opts});
-  if(url===URL+'/auth/v1/user')return Response.json({id:overrides.owner??OWNER},{status:overrides.authStatus??200});
+  if(url===URL+'/auth/v1/user')return Response.json({id:overrides.owner??OWNER,role:overrides.role??'authenticated',is_anonymous:overrides.is_anonymous??false},{status:overrides.authStatus??200});
   if(url.endsWith('/aos_gemini_claim_v110b')){
    if(claimed||overrides.denyClaim)return Response.json(null);
    claimed=true;if(overrides.afterClaimEnv)Object.assign(env,overrides.afterClaimEnv);return Response.json({...approval,...overrides.approval});

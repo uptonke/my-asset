@@ -120,3 +120,17 @@ class CloseTests(unittest.TestCase):
                 close.download(close.OTC, DAY)
             self.assertEqual(get.call_count, 3)
             self.assertEqual(pause.call_count, 2)
+
+    def test_calendar_adjacent_year_and_conflicting_note(self):
+        # Adjacent-year carry-over entry in TWSE schedule should not break weekdays in target year.
+        cal = {"stat": "ok", "date": "20260101", "fields": ["日期", "名稱", "說明"],
+               "data": [["2026-12-25", "行憲紀念日", "依規定放假1日。"],
+                        ["2027-01-01", "中華民國開國紀念日", "依規定放假1日。"]]}
+        status, reason, _ = close.classify(close.CALENDAR, DAY, json.dumps(cal).encode())
+        self.assertEqual((status, reason), ("PUBLISHED", None))
+        # Row mentioning 最後交易日 in name but explicit closure in note must stay CALENDAR_UNVERIFIED.
+        conflict = {"stat": "ok", "date": "20260101", "fields": ["日期", "名稱", "說明"],
+                    "data": [[DAY, "最後交易日", "依規定放假1日。"]]}
+        status, reason, _ = close.classify(close.CALENDAR, DAY, json.dumps(conflict).encode())
+        self.assertEqual((status, reason), ("UNAVAILABLE", "CALENDAR_UNVERIFIED"))
+

@@ -54,7 +54,7 @@ function fixture({enabled='true',key=apiKey,mismatch=false,revoke=false,withTrus
  const calls=[];let state='APPROVED',stored=null,claimedAt=null,recordedAt=null;
  const fetcher=async(u,o)=>{
   calls.push(u);assert.equal(o.redirect,'error');
-  if(u===dbUrl+'/auth/v1/user')return Response.json({id:owner});
+  if(u===dbUrl+'/auth/v1/user')return Response.json({id:owner,role:'authenticated',is_anonymous:false});
   if(u.endsWith('/aos_gemini_claim_v110b5')){const x=JSON.parse(o.body).p_expected;if(x===null)return Response.json(null);assert.deepEqual(x,expected);if(mismatch||state!=='APPROVED')return Response.json(null);state='CLAIMED';claimedAt=new Date().toISOString();return Response.json(admitted.approval);}
   if(u.endsWith('/aos_gemini_confirm_v110b5')){
    if(confirmError==='transport')throw Error('fixture transport');

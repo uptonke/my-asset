@@ -1,12 +1,93 @@
 import { timingSafeEqual } from 'node:crypto';
 
 const encoder = new TextEncoder();
+const routePattern = /^(?:\/(?:functions\/v1\/)?muse-brief)?\/(publish|check|repair)$/;
+
+async function readBounded(req, maxBytes) {
+  if (!req.body) return '';
+  const reader = req.body.getReader();
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let total = 0, text = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) throw Error('TOO_LARGE');
+      text += decoder.decode(value, { stream: true });
+    }
+    return text + decoder.decode();
+  } finally {
+    void reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+
+function parseStrictJSON(text) {
+  let i = 0;
+  const ws = () => { while (i < text.length && /[ \r\n\t]/.test(text[i])) i++; };
+  function str() {
+    const m = /"(?:[^"\\\u0000-\u001f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"/y;
+    m.lastIndex = i;
+    const r = m.exec(text);
+    if (!r) throw Error('INVALID');
+    i = m.lastIndex;
+    return JSON.parse(r[0]);
+  }
+  function val(depth) {
+    ws();
+    if (depth > 8) throw Error('INVALID');
+    if (text[i] === '"') return str();
+    if (text[i] === '{') {
+      i++; ws();
+      const obj = Object.create(null);
+      if (text[i] === '}') { i++; return obj; }
+      while (true) {
+        ws();
+        const k = str();
+        if (Object.hasOwn(obj, k)) throw Error('DUPLICATE_KEY');
+        ws();
+        if (text[i++] !== ':') throw Error('INVALID');
+        obj[k] = val(depth + 1);
+        ws();
+        const c = text[i++];
+        if (c === '}') return obj;
+        if (c !== ',') throw Error('INVALID');
+      }
+    }
+    if (text[i] === '[') {
+      i++; ws();
+      const arr = [];
+      if (text[i] === ']') { i++; return arr; }
+      while (true) {
+        arr.push(val(depth + 1));
+        ws();
+        const c = text[i++];
+        if (c === ']') return arr;
+        if (c !== ',') throw Error('INVALID');
+      }
+    }
+    const m = /(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/y;
+    m.lastIndex = i;
+    const r = m.exec(text);
+    if (!r) throw Error('INVALID');
+    i = m.lastIndex;
+    const v = JSON.parse(r[0]);
+    if (typeof v === 'number' && !Number.isFinite(v)) throw Error('INVALID');
+    return v;
+  }
+  const value = val(0);
+  ws();
+  if (i !== text.length) throw Error('INVALID');
+  return value;
+}
 
 export function createHandler(env, deliver, audit) {
   return async req => {
     const id = crypto.randomUUID();
-    const path = new URL(req.url).pathname.split('/').at(-1);
-    const op = ['publish', 'check', 'repair'].includes(path) ? path : 'invalid';
+    const url = new URL(req.url);
+    const match = !url.search && !url.hash ? routePattern.exec(url.pathname) : null;
+    const op = match ? match[1] : 'invalid';
     function reply(status, outcome) {
       audit({ id, op, outcome, at: new Date().toISOString() });
       return Response.json({ id, outcome }, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -22,12 +103,12 @@ export function createHandler(env, deliver, audit) {
       return reply(409, 'TOO_EARLY');
     let payload;
     try {
-      if (req.headers.get('content-type') !== 'application/json') return reply(400, 'INVALID');
-      const text = await req.text();
-      if (text.length > 2048) return reply(400, 'INVALID');
-      payload = JSON.parse(text);
-      if (op === 'check' ? payload !== null : !payload || Object.keys(payload).sort().join() !==
-          'at,count,date,headline,limited,version') return reply(400, 'INVALID');
+      if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json')
+        return reply(400, 'INVALID');
+      const text = await readBounded(req, 2048);
+      payload = parseStrictJSON(text);
+      if (op === 'check' ? payload !== null : !payload || typeof payload !== 'object' || Array.isArray(payload) ||
+          Object.keys(payload).sort().join() !== 'at,count,date,headline,limited,version') return reply(400, 'INVALID');
     } catch {
       return reply(400, 'INVALID');
     }

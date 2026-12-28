@@ -57,7 +57,7 @@ function fixture({a=authority(),pin=pins,overrides={},nonowner=false,loss=false,
  let state='APPROVED',stored=null,pc=0,claims=0,sqlRevoked=false,registryQuarantined=false;const calls=[];
  const fetcher=async(u,o)=>{
   calls.push(u);assert.equal(o.redirect,'error');
-  if(u===url+'/auth/v1/user'){if(authDrift)env.SUPABASE_SERVICE_ROLE_KEY='fixture-rotated-service';return Response.json({id:nonowner?id:owner});}
+  if(u===url+'/auth/v1/user'){if(authDrift)env.SUPABASE_SERVICE_ROLE_KEY='fixture-rotated-service';return Response.json({id:nonowner?id:owner,role:'authenticated',is_anonymous:false});}
   if(u.endsWith('/aos_gemini_claim_v110b5')){claims++;assert.deepEqual(JSON.parse(o.body).p_expected,expected);if(state!=='APPROVED')return Response.json(null);state='CLAIMED';return Response.json(v.approval);}
   if(u===endpoint){
    a.calls++;const q=JSON.parse(o.body);assert.equal(await verifyMessage(secret,'REQUEST','/v1/consume',o.body,o.headers['x-aos-signature']),true);

@@ -22,7 +22,7 @@ assert.equal((await f.invoke()).status,409);assert.equal(f.providerCalls().lengt
 f=await fixture();
 let rr=await Promise.all([f.invoke(),f.invoke()]);
 assert.deepEqual(rr.map(x=>x.status).sort(),[200,409]);assert.equal(f.providerCalls().length,1);
-for(const [options,status] of [[{env:{AOS_GEMINI_ENABLED:'false'}},503],[{env:{GEMINI_API_KEY:''}},503],[{env:{AOS_GEMINI_MODEL:'not-approved'}},503],[{owner:'other'},403],[{authStatus:401},401],[{denyClaim:true},409],[{approval:{reserved_micros:1}},409],[{approval:{expires_at:'2000-01-01T00:00:00Z'}},409],[{approval:{payload_sha256:'b'.repeat(64)}},409]]){
+for(const [options,status] of [[{env:{AOS_GEMINI_ENABLED:'false'}},503],[{env:{GEMINI_API_KEY:''}},503],[{env:{AOS_GEMINI_MODEL:'not-approved'}},503],[{owner:'other'},403],[{role:'service_role'},403],[{is_anonymous:true},403],[{authStatus:401},401],[{denyClaim:true},409],[{approval:{reserved_micros:1}},409],[{approval:{expires_at:'2000-01-01T00:00:00Z'}},409],[{approval:{payload_sha256:'b'.repeat(64)}},409]]){
  f=await fixture(options);assert.equal((await f.invoke()).status,status);assert.equal(f.providerCalls().length,0);
 }
 f=await fixture();for(const body of [{action:'probe',approval_id:APPROVAL,payload_sha256:f.p.payload_sha256,prompt:'anything'}, {action:'probe',approval_id:APPROVAL,payload_sha256:'a'.repeat(64)},'{"action":"prepare","action":"prepare"}','x'.repeat(2049)]){

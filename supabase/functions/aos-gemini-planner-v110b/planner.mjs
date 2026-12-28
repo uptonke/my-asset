@@ -108,7 +108,7 @@ export function createPlannerGateway(env,fetcher=fetch,authorizeProbe=async()=>n
    const auth=await request(url+'/auth/v1/user',{headers:{apikey:anon,Authorization:token}});
    if(!auth.ok)return err('NOT_AUTHENTICATED',401);
    const user=strictJSON(await boundedText(auth,16384),16384);
-   if(user.id!==owner)return err('FORBIDDEN',403);
+   if(user.id!==owner||user.role!=='authenticated'||user.is_anonymous!==false)return err('FORBIDDEN',403);
    let b;try{b=strictJSON(await boundedText(req,2048,options.inboundDeadlineMs??5000),2048);}catch{return err('REQUEST_REJECTED',400);}
    const p=await prepareRequest(model);
    if(exact(b,['action'])&&b.action==='prepare')return json({version:VERSION,mode:'PUBLIC_SYNTHETIC_ONLY',model,request_sha256:p.request_sha256,payload_sha256:p.payload_sha256,max_output_tokens:TOKENS,enabled:!bound&&env('AOS_GEMINI_ENABLED')==='true',...(bound?{configured_enabled:env('AOS_GEMINI_ENABLED')==='true',mode_detail:'BOUND_PROBE_CANDIDATE',live_call_allowed:false}:{})});

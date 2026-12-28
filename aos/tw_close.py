@@ -115,9 +115,13 @@ def classify(source, day, body, error=None):
             target = date.fromisoformat(day)
             data = parse_json(body.decode())["data"]
             current = [row for row in data if row[0] == day]
-            if current and not re.search("開始交易日|最後交易日", current[0][1]):
+            if current and (not re.search("開始交易日|最後交易日", current[0][1])
+                            or current[0][1].strip().rstrip("。") == monitor._CALENDAR_SETTLEMENT_ONLY
+                            or monitor._CALENDAR_OFFICIAL_CLOSURE.search(current[0][2])):
                 return result
-            if data and target.weekday() < 5 and all(r[0].startswith(day[:4]) for r in data):
+            if (data and target.weekday() < 5
+                    and any(r[0].startswith(day[:4]) for r in data)
+                    and all(abs(date.fromisoformat(r[0]).year - target.year) <= 1 for r in data)):
                 return "PUBLISHED", None, "平日日曆未確認休市，交易日以各來源日期核對"
             return result
         if len(body) > LIMIT:

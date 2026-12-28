@@ -175,3 +175,43 @@ class PostClose(TestCase):
         self.data["2026-07-17"] = market("2026-07-17")
         self.assertFalse(self.run_report()[0]["ok"])
         self.assertTrue(self.s.paths[-1].startswith("/rest/v1/portfolio_db"))
+
+    def test_same_day_historical_sell_before_buy_and_cross_day_short_rejected(self):
+        self.authorize()
+        next_day = "2026-07-14"
+        self.clock = datetime.fromisoformat("2026-07-14T18:20:00+08:00")
+        self.data[next_day] = market(next_day, "125.00")
+        ledger = self.s.row["ledger_data"]
+        # Same-day historical sell listed before buy on TODAY (now previous session 2026-07-13, net +1) must succeed.
+        ledger.insert(2, dict(date=TODAY, type="Sell", ticker="2222", shares=2, category="台股", totalCashFlow=50))
+        reply, out = self.run_report()
+        self.assertTrue(reply["ok"])
+        self.assertIn("+15.00", out)
+        # Cross-day short (sell on 2026-07-13 before buy on 2026-07-14) remains blocked.
+        buy_idx = next(i for i, row in enumerate(ledger) if row.get("ticker") == "2222" and row["type"] == "Buy")
+        ledger[buy_idx] = {**ledger[buy_idx], "date": next_day}
+        self.assertFalse(self.run_report()[0]["ok"])
+
+    def test_spoofed_zip_header_decompression_limit(self):
+        from io import BytesIO
+        from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
+        from aos.close_research import quotes
+        from aos.provider_contract import ContractError
+
+        buf = BytesIO()
+        with ZipFile(buf, "w", compression=ZIP_DEFLATED) as zf:
+            zf.writestr("manifest.json", b"a" * (tw_close.LIMIT + 100))
+            for i in range(1 + 3 * len(tw_close.URLS)):
+                name = "brief.md" if i == 0 else f"00000000-0000-4000-8000-{i:012d}/events.jsonl"
+                zf.writestr(name, b"x")
+        real_size = (tw_close.LIMIT + 100).to_bytes(4, "little")
+        raw = buf.getvalue().replace(real_size, (10).to_bytes(4, "little"))
+        payload = dict(day=TODAY, pin="0" * 64, digest=sha256(raw).hexdigest(), archive=raw.hex())
+        with self.assertRaises((ContractError, BadZipFile)):
+            quotes(payload, TODAY)
+        # Verify the explicit stream read cap raises ARCHIVE_ENTRY even if ZipExtFile yields > LIMIT bytes.
+        with patch.object(ZipFile, "open", return_value=BytesIO(b"a" * (tw_close.LIMIT + 1))):
+            with self.assertRaisesRegex(ContractError, "ARCHIVE_ENTRY"):
+                quotes(self.data[TODAY], TODAY)
+
+
