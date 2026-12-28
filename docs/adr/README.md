@@ -84,3 +84,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0035 — Personal Taiwan close research report](0035-personal-daily.md) (proposed)
 
 - [ADR 0036 — Opt-in local daily monitor](0036-local-daily-monitor.md) (proposed)
+
+- [ADR 0037 — Opt-in cloud daily research](0037-aos-cloud-daily.md) (proposed)
