@@ -353,9 +353,9 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   });
   const chair = pins.find(({ r }) => r.id === 'chair');
   const quant = pins.find(({ r }) => r.id === 'quant');
-  const offlineQuant = '未連線或報告已過期';
+  const offlineQuant = '終端機未連線';
   function quantLabel(frame) {
-    return frame.quant?.[0] ?? offlineQuant;
+    return frame.quant?.[0] ?? frame.expiredQuant?.[0] ?? offlineQuant;
   }
   function updateQuant(frame) {
     const label = quantLabel(frame);
@@ -998,7 +998,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (selected.kind === 'room') {
       if (selected.id === 'quant') {
         const status = detail.querySelector('.quant-status');
-        const lines = frame.quant ?? [offlineQuant, '請在投資終端機的「金融計量研究」按「開啟 HQ 量化研究部」，並保持原分頁開啟。'];
+        const lines = frame.quant ?? frame.expiredQuant ?? [offlineQuant, '請在投資終端機的「金融計量研究」按「開啟 HQ 量化研究部」，並保持原分頁開啟。'];
         const key = lines.join('|');
         if (status.dataset.key !== key) {
           status.dataset.key = key;
@@ -1006,7 +1006,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
           const title = node('strong', 'quant-head', lines[0]);
           title.dataset.live = String(!!frame.quant);
           status.replaceChildren(title, ...lines.slice(1).map(text => node('p', '', text)));
-          if (frame.quant) status.append(node('small', '', '臺北時間 · 僅供研究。LIVE 僅表示終端機已連線。展開終端機計量明細可更新診斷。成員活動為模擬。'));
+          if (frame.quant) status.append(node('small', '', '臺北時間 · 僅供研究。LIVE 僅表示終端機已連線。成員活動為模擬。'));
         }
       }
       if (selected.id === 'chair') {

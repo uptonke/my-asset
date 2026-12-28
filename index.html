@@ -1945,7 +1945,7 @@
                             </p>
                             <div v-if="performanceAttribution && isLoggedIn && cloudHydrated" class="terminal-report-source">
                                 <button type="button" class="terminal-secondary-button" @click="shareQuant">{{ quantSharing ? '停止分享' : '開啟 HQ 量化研究部' }}</button>
-                                <span role="status">{{ quantNotice || '在新分頁分享模型狀態、診斷標記與時間。持倉和數值留在終端機。' }}</span>
+                                <span role="status">{{ quantNotice || '連線後自動載入計量明細，僅分享研究狀態與時間。持倉和數值留在終端機。' }}</span>
                             </div>
                         <details id="monte-carlo-research-v249" v-if="currentTab==='econometrics' && econPage==='econ-mc'" :open="true" class="production-diagnostic policy-console mc-dashboard">
 <summary class="research-module-head"><span class="research-module-name">蒙地卡羅風險研究</span><span class="research-state">{{ mcResearchState.status }}</span></summary>
