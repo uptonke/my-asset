@@ -1,6 +1,7 @@
 import { connectQuant } from './quant.mjs';
 import { clock, rooms, stateName } from './office.mjs';
 import { departmentConnection, projectTeam, researchStep } from './department.mjs';
+import { researchHistory } from './team.mjs';
 import { life } from './life.mjs';
 import { monitorConnection, projectMonitor, unknown } from './monitor.mjs';
 import { simulation } from './workflow.mjs';
@@ -92,7 +93,7 @@ const connection = monitorConnection(next => {
   wake();
 });
 const deptConnection = departmentConnection(next => {
-  department = researchStep(department, next);
+  department = { ...researchStep(department, next), history: researchHistory(department, next) };
   el('tooltip').hidden = true;
   sampleTime = -1;
   wake();

@@ -1,4 +1,4 @@
-import { teamLinks } from './team.mjs';
+import { team, teamLinks } from './team.mjs';
 import { monitorId } from './monitor.mjs';
 import { stateName } from './office.mjs';
 import { kinds, researchLink } from './research.mjs';
@@ -93,6 +93,18 @@ function assignment(node, selection, session, open) {
   return section;
 }
 
+const phaseLabels = {
+  PREPARING: '準備資料',
+  ...Object.fromEntries(team.map(role => [role.actor, role.member.name + ' · ' + role.label])),
+  REPORTING: '產出報告',
+  COMPLETE: '研究完成',
+  BLOCKED: '研究受阻',
+};
+const phaseTime = new Intl.DateTimeFormat('zh-TW', {
+  timeZone: 'Asia/Taipei', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
+
 export function taskPanel(node, selection, session, open) {
   const panel = node('section', 'task-board');
   const switches = node('div', 'task-switch');
@@ -129,7 +141,27 @@ export function taskPanel(node, selection, session, open) {
   const teamAction = node('button', 'link');
   const teamStatus = node('p', 'dept-status');
   teamStatus.setAttribute('role', 'status');
-  teamTask.append(node('h3', '', '私人研究進度'), teamStatus, teamAction);
+  const history = node('details', 'phase-history');
+  const summary = node('summary');
+  const phases = node('ol');
+  history.append(summary, node('small', '', '臺北時間 · 僅列出 HQ 收到的階段'), phases);
+  history.hidden = true;
+  let shown;
+  function updateHistory(events) {
+    if (shown === events) return;
+    if (shown?.[0] !== events[0]) history.open = false;
+    shown = events;
+    history.hidden = !events.length;
+    summary.textContent = '本次研究紀錄（' + events.length + '）';
+    phases.replaceChildren(...events.map(({ phase, at }) => {
+      const item = node('li');
+      const time = node('time', '', phaseTime.format(at));
+      time.dateTime = new Date(at).toISOString();
+      item.append(time, node('span', '', phaseLabels[phase]));
+      return item;
+    }));
+  }
+  teamTask.append(node('h3', '', '私人研究進度'), teamStatus, history, teamAction);
   research.append(monitor, teamTask, researchLink(node, open), assignment(node, selection, session, open));
   const simulation = node('div', 'sim-tasks');
   simulation.dataset.source = 'sim';
@@ -213,5 +245,5 @@ export function taskPanel(node, selection, session, open) {
     update(current, stamp);
   };
   select(selection.tab ?? 'aos');
-  return { panel, update, connection, inbox, morning, teamAction };
+  return { panel, update, connection, inbox, morning, teamAction, updateHistory };
 }
