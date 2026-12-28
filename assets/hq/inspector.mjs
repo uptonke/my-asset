@@ -370,6 +370,17 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       board.connection.dataset.live = String(!!frame.quant);
     }
   }
+  const peer = node('button', 'link handoff-peer');
+  function updatePeer(handoff) {
+    const previous = handoff?.to.id === selected.id;
+    const member = previous ? handoff.from : handoff?.from.id === selected.id ? handoff.to : null;
+    const label = member ? (previous ? '查看上一階段 · ' : '查看目前負責人 · ') + member.name : '';
+    if (peer.textContent === label && peer.hidden === !member) return;
+    if (peer === document.activeElement) el('heading').focus({ preventScroll: true });
+    peer.hidden = !member;
+    peer.textContent = label;
+    peer.onclick = member ? () => show({ kind: 'agent', id: member.id, origin: selected.origin }) : null;
+  }
   const transfer = node('div', 'research-transfer');
   transfer.hidden = true;
   transfer.setAttribute('aria-hidden', 'true');
@@ -833,8 +844,9 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       locator.onclick = locateMember;
       identity.append(locator);
       if (a.department) {
-        detail.append(identity, state(a), memberResearch(node, team.find(r => r.member.id === a.id), session, show, true),
-          roomButton(home, 'link', '查看部門'));
+        const research = memberResearch(node, team.find(r => r.member.id === a.id), session, show, true);
+        research.querySelector('.dept-status').after(peer);
+        detail.append(identity, state(a), research, roomButton(home, 'link', '查看部門'));
         refresh(frame);
         el('heading').focus({ preventScroll: true });
         return;
@@ -945,7 +957,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (selected.kind === 'agent') updateLocator(frame);
     if (panel.classList.contains('compact')) updateCompact(frame);
     if (board) return board.update(frame.agents, lastLiveAt);
-    if (selected.kind === 'agent' && frame.agents[selected.id].department) return;
+    if (selected.kind === 'agent' && frame.agents[selected.id].department) return updatePeer(frame.department?.handoff);
     if (selected.kind === 'agent' && selected.id === monitorId) {
       monitorResult(detail.querySelector('.monitor-panel'), frame.agents[monitorId].monitor);
       return;
