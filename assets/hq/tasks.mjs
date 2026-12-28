@@ -1,9 +1,28 @@
+import { dailyReadingGuide } from './display.mjs';
 import { team, teamLinks } from './team.mjs';
 import { monitorId } from './monitor.mjs';
 import { stateName } from './office.mjs';
 import { kinds, researchLink } from './research.mjs';
 import { reportReader } from './review.mjs';
 import { icon } from './icons.mjs';
+
+function dailyGuideSection(node, open) {
+  const spec = dailyReadingGuide(document.querySelector('a.terminal')?.getAttribute('href'));
+  const section = node('section', 'daily-guide');
+  const local = node('div', 'daily-route');
+  const localAction = node('button', 'link daily-local', spec.local.action);
+  localAction.onclick = () => open(spec.local.destination);
+  local.append(node('b', '', spec.local.title), node('p', '', spec.local.body), localAction);
+  const cloud = node('div', 'daily-route');
+  const terminal = node('a', 'link daily-terminal');
+  terminal.href = spec.cloud.href;
+  terminal.target = '_blank';
+  terminal.rel = 'noopener noreferrer';
+  terminal.append(icon('chart'), spec.cloud.action);
+  cloud.append(node('b', '', spec.cloud.title), node('p', '', spec.cloud.body), terminal);
+  section.append(node('h3', '', spec.title), node('p', 'guide', spec.note), local, cloud);
+  return section;
+}
 
 export function runStage(run) {
   const stages = {
@@ -119,6 +138,7 @@ export function taskPanel(node, selection, session, open) {
   const reports = node('button', '', '研究成果');
   const reader = reportReader(node, open);
   const entries = node('div', 'report-entries');
+  const dailyGuide = dailyGuideSection(node, open);
   function entry(cls, title, destination) {
     const button = node('button', cls);
     const status = node('small');
@@ -197,7 +217,7 @@ export function taskPanel(node, selection, session, open) {
   bar.append(count, filter);
   const list = node('div', 'list');
   simulation.append(bar, node('p', '', '選取任務可查看成員或改派模擬工作。'), list);
-  panel.append(switches, research, entries, reader.article, simulation);
+  panel.append(switches, research, entries, dailyGuide, reader.article, simulation);
   let current, stamp, lastMonitor, key;
   function update(agents, lastLiveAt) {
     current = agents;
@@ -257,7 +277,7 @@ export function taskPanel(node, selection, session, open) {
   function select(tab) {
     if (selection.tab === 'reports' && tab !== 'reports') reader.clear();
     selection.tab = tab;
-    entries.hidden = tab !== 'reports';
+    entries.hidden = dailyGuide.hidden = tab !== 'reports';
     for (const [name, button, content] of tabs) {
       button.setAttribute('aria-pressed', tab === name);
       content.hidden = tab !== name;
