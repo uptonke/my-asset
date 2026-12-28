@@ -41,7 +41,7 @@ def quotes(payload, day, *, market=None):
         for source, run in zip(tw_close.URLS, manifest["runs"], strict=True):
             if source == tw_close.CALENDAR:
                 continue
-            records = json.loads((root / run["run_id"] / "response.json").read_bytes())
+            records = tw_close.extract_rows(source, json.loads((root / run["run_id"] / "response.json").read_bytes()))
             if market is not None:
                 market.append(tw_close.summarize(source, records))
             if source == tw_close.LISTED:

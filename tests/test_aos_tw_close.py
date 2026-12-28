@@ -1,3 +1,4 @@
+from datetime import date
 import json
 import tempfile
 import unittest
@@ -9,16 +10,28 @@ from aos import tw_close as close
 DAY = "2026-12-24"
 
 
-def samples():
+def samples(day=DAY):
+    target = date.fromisoformat(day)
+    roc = f"{target.year - 1911:03d}{target.month:02d}{target.day:02d}"
+    roc_title = f"{target.year - 1911}年{target.month:02d}月{target.day:02d}日"
+    ymd = day.replace("-", "")
     return [
         {"stat": "ok", "date": "20260101", "fields": ["日期", "名稱", "說明"],
          "data": [["2026-12-25", "行憲紀念日", "依規定放假1日。"]]},
-        [{"日期": "1151224", "指數": "發行量加權股價指數", "收盤指數": "23000.21"}],
-        [{"Date": "1151224", "Code": "1111", "TradeVolume": "900", "ClosingPrice": "12.30"},
-         {"Date": "1151224", "Code": "1112", "TradeVolume": "1000", "ClosingPrice": "8.10"},
-         {"Date": "1151224", "Code": "1113", "TradeVolume": "", "ClosingPrice": ""}],
-        [{"Date": "1151224", "SecuritiesCompanyCode": "2222", "TradingShares": "42", "Close": "23.10"}],
-        [{"Date": "1151224", "Investor": "三大法人合計*", "PurchaseAmount": "100",
+        {"stat": "OK", "date": ymd, "tables": [
+            {"title": f"{roc_title} 價格指數(臺灣證券交易所)",
+             "fields": ["指數", "收盤指數", "漲跌(+/-)", "漲跌點數", "漲跌百分比(%)", "特殊處理註記"],
+             "data": [["發行量加權股價指數", "23,000.21", "+", "100.00", "0.44", ""]]}]},
+        {"stat": "OK", "date": ymd, "tables": [
+            {"title": f"{roc_title} 每日收盤行情(全部(不含權證、牛熊證、可展延牛熊證))",
+             "fields": ["證券代號", "證券名稱", "成交股數", "成交筆數", "成交金額", "開盤價", "最高價", "最低價", "收盤價"],
+             "data": [
+                 ["1111", "合成一", "900", "5", "11,070", "12.00", "12.50", "11.90", "12.30"],
+                 ["1112", "合成二", "1,000", "4", "8,100", "8.00", "8.20", "8.00", "8.10"],
+                 ["1113", "合成三", "0", "0", "0", "--", "--", "--", "--"],
+             ]}]},
+        [{"Date": roc, "SecuritiesCompanyCode": "2222", "TradingShares": "42", "Close": "23.10"}],
+        [{"Date": roc, "Investor": "三大法人合計*", "PurchaseAmount": "100",
           "SaleAmount": "215", "Net": "-115"}],
     ]
 
@@ -59,9 +72,11 @@ class CloseTests(unittest.TestCase):
                 self.root = self.root.parent / error
                 data = samples()
                 if error == "old":
-                    data[1][0]["日期"] = "1151223"
+                    data[1]["date"] = "20261223"
+                    data[1]["tables"][0]["title"] = "115年12月23日 價格指數(臺灣證券交易所)"
                 elif error == "mixed":
-                    data[2][0]["Date"] = "1151223"
+                    data[2]["date"] = "20261223"
+                    data[2]["tables"][0]["title"] = "115年12月23日 每日收盤行情(全部(不含權證、牛熊證、可展延牛熊證))"
                 elif error == "future":
                     data[3][0]["Date"] = "1151225"
                 elif error == "duplicate":
@@ -71,7 +86,7 @@ class CloseTests(unittest.TestCase):
                 elif error == "timeout":
                     data[2] = TimeoutError()
                 elif error == "invalid":
-                    data[2][0]["ClosingPrice"] = "NaN"
+                    data[2]["tables"][0]["data"][0][8] = "NaN"
                 else:
                     data[3] = []
                 pin = self.capture(data[:requests])
@@ -145,5 +160,53 @@ class CloseTests(unittest.TestCase):
         with patch.object(close, "download", side_effect=responses), patch.object(close, "sleep"):
             pin = close.capture(rel, DAY)
         self.assertEqual(close.verify(rel, pin), "PUBLISHED")
+
+    def test_rwd_urls_and_edge_cases(self):
+        self.assertEqual(
+            close.source_url(close.INDEX, "2026-12-28"),
+            "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=20261228&type=IND&response=json",
+        )
+        self.assertEqual(
+            close.source_url(close.LISTED, "2026-12-28"),
+            "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=20261228&type=ALLBUT0999&response=json",
+        )
+        # Comma-grouped stock closing price >= 1,000 TWD parses cleanly and malformed commas fail closed.
+        listed = samples(DAY)[2]
+        listed["tables"][0]["data"][1][8] = "1,085.00"
+        status, reason, finding = close.classify(close.LISTED, DAY, json.dumps(listed).encode())
+        self.assertEqual((status, reason), ("PUBLISHED", None))
+        self.assertIn("1085.00 元", finding)
+        rows = close.extract_rows(close.LISTED, listed)
+        self.assertEqual(rows[1]["ClosingPrice"], "1085.00")
+        self.assertEqual(rows[2]["ClosingPrice"], "")
+
+        bad_comma = samples(DAY)[2]
+        bad_comma["tables"][0]["data"][0][8] = "1,2.30"
+        self.assertEqual(
+            close.classify(close.LISTED, DAY, json.dumps(bad_comma).encode())[:2],
+            ("UNAVAILABLE", "SOURCE_FORMAT_INVALID"),
+        )
+
+        # Empty table or no-data stat on RWD returns EXPECTED_PUBLICATION_MISSING.
+        empty_ind = {"stat": "OK", "date": "20261224", "tables": [
+            {"title": "115年12月24日 價格指數(臺灣證券交易所)", "fields": ["指數", "收盤指數"], "data": []}
+        ]}
+        self.assertEqual(
+            close.classify(close.INDEX, DAY, json.dumps(empty_ind).encode())[:2],
+            ("UNAVAILABLE", "EXPECTED_PUBLICATION_MISSING"),
+        )
+        no_data = {"stat": "很抱歉，沒有符合條件的資料!", "tables": []}
+        self.assertEqual(
+            close.classify(close.LISTED, DAY, json.dumps(no_data).encode())[:2],
+            ("UNAVAILABLE", "EXPECTED_PUBLICATION_MISSING"),
+        )
+
+        # Title ROC date mismatching doc["date"] fails closed as SOURCE_FORMAT_INVALID.
+        mismatch = samples(DAY)[1]
+        mismatch["tables"][0]["title"] = "115年12月23日 價格指數(臺灣證券交易所)"
+        self.assertEqual(
+            close.classify(close.INDEX, DAY, json.dumps(mismatch).encode())[:2],
+            ("UNAVAILABLE", "SOURCE_FORMAT_INVALID"),
+        )
 
 

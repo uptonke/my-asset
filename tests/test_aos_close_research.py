@@ -20,11 +20,8 @@ PREVIOUS = "2026-07-09"
 
 
 def market(day, value="120.00"):
-    data = samples()
-    for group in data[1:]:
-        for r in group:
-            r["Date" if "Date" in r else "日期"] = "115" + day[5:].replace("-", "")
-    data[2][0]["ClosingPrice"] = value
+    data = samples(day)
+    data[2]["tables"][0]["data"][0][8] = "--" if value == "" else value
     with TemporaryDirectory() as folder, patch.object(tw_close, "sleep"), patch.object(
             tw_close, "download", side_effect=[(200, json.dumps(d).encode()) for d in data]):
         root = Path(folder) / "batch"
