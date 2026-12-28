@@ -222,6 +222,8 @@ jobs:
 
       - name: AOS Taiwan close and replay (offline)
         run: python -m unittest discover -s tests -p test_aos_tw_close.py
+      - name: AOS close delivery (offline)
+        run: python -m unittest discover -s tests -p test_aos_close_delivery.py
 
       - name: HQ AOS event replay and artifact verification (offline)
         run: node --test tests/test_hq_aos_reader.mjs
@@ -356,7 +358,7 @@ jobs:
           AOS_EXPECTED_PG_MAJOR: ${{ matrix.pg }}
           AOS_TEST_PORT: ${{ job.services.postgres.ports[5432] }}
         run: python tests/aos_postgres_acceptance_v110b1.py --port "$AOS_TEST_PORT"
-      - name: Morning brief owner and summary access
+      - name: Morning brief and Taiwan close delivery access
         env:
           PGPORT: ${{ job.services.postgres.ports[5432] }}
           PGHOST: 127.0.0.1
@@ -365,6 +367,8 @@ jobs:
         run: |
           createdb morning_disposable
           psql -X -v ON_ERROR_STOP=1 -d morning_disposable -f tests/aos_morning_acl.sql
+          createdb close_disposable
+          psql -X -v ON_ERROR_STOP=1 -d close_disposable -f tests/aos_close_acl.sql
       - name: PERF report control disposable PostgreSQL admission and ACL
         env:
           AOS_DISPOSABLE_DB: "1"
