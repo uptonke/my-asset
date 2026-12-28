@@ -10558,7 +10558,7 @@ chartFire.update();
         // END UI 4.8.2 shell
 
 
-        function quantSnapshot(report, detail, sent, lab) {
+        function quantSnapshot(report, detail, sent, lab, detailState = 'UNKNOWN') {
             const readOnly = item => item?.research_only === true && item.execution_permission === false;
             const ops = report?.ops_metadata, manifest = report?.financial_econometrics;
             if (report?.version !== 'v1.0' || !readOnly(ops) || !readOnly(manifest) ||
@@ -10567,7 +10567,7 @@ chartFire.update();
             const time = stamp => typeof stamp === 'string' && /(?:Z|[+-]\d\d:\d\d)$/.test(stamp) ? Date.parse(stamp) : NaN;
             const econ = time(ops.base_generated_at), published = time(ops.published_at);
             if (!(econ > 0 && econ <= published && published <= sent)) return null;
-            let factor = 'UNKNOWN', acf = 'UNKNOWN';
+            let factor = detail ? 'UNKNOWN' : detailState, acf = factor;
             if (detail) {
                 if (!readOnly(detail) || detail.version !== manifest.version || detail.status !== manifest.status) return null;
                 const panel = detail.panel_factor_research;
@@ -10584,7 +10584,11 @@ chartFire.update();
             const model = report.monte_carlo_research;
             const meta = ops.modules?.monte_carlo_research;
             let mc = 'MISSING', mcAt = null;
-            if (model != null) {
+            if (model == null) {
+                if (['STALE_NOT_ACTIVE', 'STALE_RETENTION_SIZE_LIMIT'].includes(meta?.state)) mc = 'STALE';
+                else if (!meta && ['BASE', 'ECON'].includes(ops.mode)) mc = 'NOT_RUN';
+                else if (['UPDATED', 'RETAINED_SAME_BASE'].includes(meta?.state)) mc = 'FAILED';
+            } else {
                 if (!readOnly(model) || !['RESEARCH_ONLY', 'PARTIAL_RESEARCH', 'BLOCKED'].includes(model.status) ||
                     !['UPDATED', 'RETAINED_SAME_BASE'].includes(meta?.state) || !report.nav_as_of ||
                     meta.nav_as_of !== report.nav_as_of) return null;
@@ -10592,7 +10596,7 @@ chartFire.update();
                 if (!(mcAt > 0 && mcAt <= published) || (meta.state === 'UPDATED' && mcAt !== published)) return null;
                 mc = model.status;
             }
-            const gmm = lab?.gmm?.status === 'OK' ? 'OK' : 'UNKNOWN';
+            const gmm = !detail ? detailState : lab?.gmm?.status === 'OK' ? 'OK' : 'UNKNOWN';
             const alignment = ['OK', 'CHECK'].includes(lab?.global_alignment?.status) ? lab.global_alignment.status : 'UNKNOWN';
             return { version: 'AOS_QUANT_STATUS_V1', sent, econ, gmm, alignment, factor, acf, mc, mcAt };
         }
@@ -10613,7 +10617,8 @@ chartFire.update();
             const uid = cloudWriteBaseline?.uid;
             const snapshot = () => uid && uid === cloudWriteBaseline?.uid && isLoggedIn.value && cloudHydrated.value &&
                 validEconManifest(performanceAttribution.value?.financial_econometrics)
-                ? quantSnapshot(performanceAttribution.value, econDisplayReport.value, Date.now(), labData.value) : null;
+                ? quantSnapshot(performanceAttribution.value, econDisplayReport.value, Date.now(), labData.value,
+                    econDetailBusy.value ? 'LOADING' : econDetailError.value ? 'FAILED' : 'UNKNOWN') : null;
             if (!snapshot()) {
                 quantNotice.value = '報告來源或權限無法核對，未分享。';
                 return;
@@ -10634,12 +10639,23 @@ chartFire.update();
                     quantNotice.value = '未收到 HQ 回應，已停止分享。';
                 }, 15000);
             }
+            let requested = false;
             channel.onmessage = event => {
                 if (channel !== quantChannel || event.data !== 'READ') return;
-                const item = snapshot();
+                let item = snapshot();
                 if (!item) return stopQuantShare();
+                if (!requested && item.sent - item.econ <= 7 * 86400000) {
+                    requested = true;
+                    if (!econDisplayReport.value && !econDetailBusy.value) {
+                        void loadEconometricsDetail();
+                        item = snapshot();
+                        if (!item) return stopQuantShare();
+                    }
+                }
                 channel.postMessage(item);
-                quantNotice.value = '已連線 · 僅分享目前報告的模型狀態與時間。';
+                quantNotice.value = item.factor === 'LOADING' ? '已連線 · 正在載入計量明細。'
+                    : item.factor === 'FAILED' ? '計量明細載入失敗，請停止分享後重新開啟。'
+                    : '已連線 · 僅分享目前報告的模型狀態與時間。';
                 expire();
             };
             expire();

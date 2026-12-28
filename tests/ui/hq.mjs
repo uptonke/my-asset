@@ -1234,13 +1234,29 @@ async function quantProjection(page, mobile) {
   await entry.click();
   assert.equal(await page.innerText('#heading'), '量化研究部');
   assert.match(await page.innerText('.quant-status'), /Monte Carlo.*受阻/);
+  if (mobile) await screenshot(page, 'quant-mobile');
+  await page.evaluate(() => {
+    window.quantFixture.onmessage = null;
+    const sent = Date.now();
+    window.quantFixture.postMessage({ version: 'AOS_QUANT_STATUS_V1', sent, econ: sent - 1000,
+      gmm: 'FAILED', alignment: 'UNKNOWN', factor: 'FAILED', acf: 'FAILED', mc: 'NOT_RUN', mcAt: null });
+  });
+  await page.locator('.quant-status').filter({ hasText: '明細載入失敗' }).waitFor();
+  assert.match(await page.innerText('.quant-status'), /Monte Carlo.*尚未計算/);
+  await page.evaluate(() => {
+    const sent = Date.now();
+    window.quantFixture.postMessage({ version: 'AOS_QUANT_STATUS_V1', sent, econ: sent - 8 * 86400000,
+      gmm: 'OK', alignment: 'OK', factor: 'RESEARCH_ONLY', acf: 'FLAG', mc: 'STALE', mcAt: null });
+  });
+  await page.locator('.quant-head[data-live="false"]').filter({ hasText: '資料已過期' }).waitFor();
+  assert.doesNotMatch(await page.innerText('.quant-status'), /LIVE|已有研究結果|ACF/);
   await page.click('#back');
   await entry.waitFor();
   await page.evaluate(() => {
     window.quantFixture.postMessage(null);
     window.quantFixture.close();
   });
-  await entry.filter({ hasText: '未連線或報告已過期' }).waitFor();
+  await entry.filter({ hasText: '終端機未連線' }).waitFor();
   assert.doesNotMatch(await directory.innerText(), /LIVE/);
   assert.doesNotMatch(await menu.textContent(), /LIVE/);
   await entry.click();

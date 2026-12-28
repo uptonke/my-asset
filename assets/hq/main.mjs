@@ -46,12 +46,12 @@ function resume() {
     return null;
   }
 }
-let monitor = unknown, department = null, quant = null;
+let monitor = unknown, department = null, quant = null, expiredQuant = null;
 let office = resume() ?? simulation();
 let world = life(office.start);
 function readFrame(t) {
   const sample = projectMonitor(projectTeam(office.read(t), department), monitor);
-  return { ...sample, department, quant, scene: world.advance(t, sample) };
+  return { ...sample, department, quant, expiredQuant, scene: world.advance(t, sample) };
 }
 function save() {
   try {
@@ -582,7 +582,8 @@ updatePause();
 start();
 
 if (openMorning) ui.show({ kind: 'room', id: 'macro' });
-if (connectQuant(lines => {
+if (connectQuant((lines, expired = null) => {
+  expiredQuant = expired;
   quant = lines;
   frame = readFrame(seconds);
   ui.refresh(frame);
