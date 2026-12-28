@@ -62,17 +62,18 @@ class PostClose(TestCase):
             grants = self.s.command("grant", **{**self.s.scope, "field": "transactions", "agent": agent})["grants"]
         self.transactions = {g["agent"]: g["id"] for g in grants if g["field"] == "transactions"}
 
+    def respond(self, limit):
+        path = self.s.http.request.call_args.args[1]
+        if path == "/rest/v1/rpc/morning_status_v1":
+            self.s.paths.append(path)
+            return json.dumps(self.morning).encode()
+        if path.startswith("/rest/v1/rpc/aos_tw_close_v1?target="):
+            self.s.paths.append(path)
+            return json.dumps(self.data[path.split("=")[-1]]).encode()
+        return self.s.respond(limit)
+
     def run_report(self, **options):
-        def respond(limit):
-            path = self.s.http.request.call_args.args[1]
-            if path == "/rest/v1/rpc/morning_status_v1":
-                self.s.paths.append(path)
-                return json.dumps(self.morning).encode()
-            if path.startswith("/rest/v1/rpc/aos_tw_close_v1?target="):
-                self.s.paths.append(path)
-                return json.dumps(self.data[path.split("=")[-1]]).encode()
-            return self.s.respond(limit)
-        self.s.response.read.side_effect = respond
+        self.s.response.read.side_effect = self.respond
         with patch("aos.terminal_read.datetime", wraps=datetime) as clock, \
                 patch("aos.terminal_read.open", mock_open()) as tty:
             clock.now.return_value = self.clock

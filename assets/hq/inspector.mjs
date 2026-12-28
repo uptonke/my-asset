@@ -833,7 +833,9 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         '。請在共用授權面板核對成員、持倉與個人研究用途。開啟此頁不會授權或執行分析。'));
       const disconnect = node('button', 'link dept-disconnect', '中斷團隊狀態連線');
       disconnect.onclick = deptConnection.stop;
-      detail.append(node('p', 'dept-status'), disconnect, grantPanel(node, deptConnection));
+      const schedule = node('p', 'dept-status');
+      schedule.setAttribute('role', 'status');
+      detail.append(schedule, disconnect, grantPanel(node, deptConnection));
     }
     if (kind === 'agents' || kind === 'activity')
       detail.append(...filters(next), node('h3', 'summary'), node('div', kind === 'agents' ? 'members' : 'timeline'));
