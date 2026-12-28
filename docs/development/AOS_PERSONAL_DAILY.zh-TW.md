@@ -126,3 +126,12 @@ DELIVERED 為完整交付。PARTIAL 已存日報，晨報缺件或過期。RETRY
 撤銷任一範圍可在 SQL Editor 執行 `delete from aos_daily.scopes where agent='CRO' and field='positions';`（依實際範圍調整）。重授時補回該列。全停或回退先刪除 `aos_daily.consent` 的授權列並清空 `aos_daily.scopes`，關閉 repository variable、取消尚在執行的工作並移除單用途 secret。保留 runs 及來源封存。必要時撤銷 anon 對 worker RPC 的執行權並還原 PR。再啟用時換新金鑰。
 
 驗收時對照同一日、相同資料和門檻的本機手動報告，逐項核對損益、權重、風險及稽核結果。確認對外紀錄只有固定訊息，同日重跑不新增報告。合成驗證由 CI 執行，正式交付仍待授權與實測。
+
+### Supabase Cron 切換
+
+09:15 臺北時間直接執行 morning_private.deliver 的 check，結果寫入 morning_private.attempts。缺件仍由原通知端告警。保留 Muse 08:30 產製。外部檢查仍可另行執行。
+
+1. 確認 main 已有兩份 workflow 的切換條件，Supabase Cron 使用 GMT，沿用已安裝於 price_sync_private 的 http 擴充。Vault 建立 AOS_GITHUB_DISPATCH_TOKEN，使用只限 my-asset 的 fine-grained token，Actions 讀寫權限。GitHub 此權限涵蓋該 repo 其他工作流，請設定期限並在到期前輪替。
+2. 於時段外套用 sql/aos_cron_v1.sql，確認 cron.job 的五個工作。將 GitHub repository variable AOS_CRON_SOURCE 設為 supabase，停用原生 schedule 的執行工作，保留 workflow_dispatch。若未開通私人日報，排程不讀私人資料。原有 AOS_CLOSE_ENABLED 和 AOS_DAILY_ENABLED 仍各自控制執行。
+3. 核對 cron.job_run_details、GitHub workflow_dispatch 的時間與結果和實際入庫紀錄。HTTP 成功僅證實受理，Actions 仍可能排隊。18:00 補抓與 18:35 補試沿用各自的去重檢查。
+4. 回退時以 cron.unschedule 逐一移除 aos-close-primary-v1、aos-close-retry-v1、aos-daily-primary-v1、aos-daily-retry-v1，移除 AOS_CRON_SOURCE 並撤銷 token。晨報可獨立以 cron.unschedule('aos-morning-check-v1') 停用。

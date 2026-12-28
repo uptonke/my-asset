@@ -74,7 +74,7 @@ class CloseDeliveryTests(unittest.TestCase):
         self.assertIn("default: primary", header)
         self.assertIn("github.repository == 'uptonke/my-asset' &&", jobs)
         self.assertIn("github.ref == 'refs/heads/main' &&", jobs)
-        self.assertIn("(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&", jobs)
+        self.assertIn("((github.event_name == 'schedule' && vars.AOS_CRON_SOURCE != 'supabase') || github.event_name == 'workflow_dispatch') &&", jobs)
         self.assertIn("vars.AOS_CLOSE_ENABLED == 'true'", jobs)
         self.assertIn("environment: aos-tw-close", jobs)
         self.assertIn("persist-credentials: false", jobs)

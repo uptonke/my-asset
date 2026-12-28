@@ -1,0 +1,43 @@
+\set ON_ERROR_STOP on
+create schema cron;
+create schema vault;
+create schema price_sync_private;
+create table cron.jobs(name text, schedule text, command text);
+create function cron.schedule(text,text,text) returns void language sql as $$
+  insert into cron.jobs values($1,$2,$3)
+$$;
+set cron.timezone='GMT';
+create table vault.secrets(name text);
+insert into vault.secrets values('AOS_GITHUB_DISPATCH_TOKEN');
+create view vault.decrypted_secrets as select name,'fixture'::text as decrypted_secret from vault.secrets;
+create type price_sync_private.http_request as (method text,url text,headers text[],mime text,body text);
+create function price_sync_private.http_header(text,text) returns text language sql as $$select $1||$2$$;
+create table cron.calls(url text,body jsonb);
+create function price_sync_private.http(req price_sync_private.http_request)
+returns table(status int) language plpgsql as $$
+begin
+  insert into cron.calls values(req.url,req.body::jsonb);
+  return query select current_setting('test.http')::int;
+end $$;
+\ir ../sql/aos_cron_v1.sql
+set test.http='204';
+do $$
+declare
+  cmd text;
+begin
+  for cmd in select command from cron.jobs where name<>'aos-morning-check-v1' loop
+    execute cmd;
+  end loop;
+  if (select count(*) from cron.jobs)<>5 or (select count(*) from cron.calls)<>4
+    or (select count(*) from cron.calls where body='{"ref":"main"}' and url like '%/aos-cloud-daily.yml/dispatches')<>2
+    or (select count(distinct body#>>'{inputs,slot}') from cron.calls where body->>'ref'='main'
+        and url like '%/aos-tw-close-daily.yml/dispatches')<>2
+    or has_function_privilege('anon','aos_close.dispatch_v1(text,text)','execute') then raise exception 'dispatch contract'; end if;
+  perform set_config('test.http','403',true);
+  begin
+    perform aos_close.dispatch_v1('close','primary');
+    raise exception 'failure ignored';
+  exception when raise_exception then
+    if sqlerrm<>'DISPATCH_HTTP_403' then raise; end if;
+  end;
+end $$;
