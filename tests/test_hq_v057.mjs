@@ -83,3 +83,54 @@ test('Terminal forwards only the summary contract or the expired date to HQ', as
   assert.equal(await read(client(null, {})), false);
   assert.equal(await read(client({ ...row, body: 'private' })), false);
 });
+
+test('HQ entry and direct reconnect only share after Terminal login', { timeout: 4000 }, async t => {
+  const src = readFileSync('assets/js/src/app.bundle.source.js', 'utf8');
+  const setup = new Function('window', 'supabase', `
+    const ref = value => ({value}), onUnmounted = () => {};
+    const isLoggedIn = ref(false), cloudHydrated = ref(false), cloudWriteBaseline = {uid:'owner'};
+    let changed;
+    const watch = (inputs, fn) => { changed = fn; };
+    ${src.slice(src.indexOf('async function morningStatus('), src.indexOf('const historyIntegrityBadge ='))}
+    return { enterHQ, stopMorning, login(value) {
+      isLoggedIn.value = cloudHydrated.value = value;
+      changed();
+    }};
+  `);
+  const origin = 'https://example.test';
+  const host = new EventTarget();
+  let key, opened, reads = 0;
+  Object.assign(host, { crypto, BroadcastChannel, open: url => { opened = url; },
+    location: new URL(origin + '/app/index.html#hq-morning'), history: { replaceState() {} },
+    opener: { location: new URL(origin + '/app/hq.html'), postMessage(data, target) {
+      assert.equal(target, origin);
+      key = data;
+    } } });
+  const wrong = Object.assign(new EventTarget(), {
+    ...host, opener: { ...host.opener, location: new URL(origin + '/other/hq.html') }
+  });
+  const denied = setup(wrong, { rpc() { throw Error('unexpected read'); } });
+  denied.login(true);
+  assert.equal(key, undefined);
+  const session = setup(host, { rpc() { reads++; return { data: row }; } });
+  assert.equal(host.opener, null);
+  t.after(session.stopMorning);
+  assert.equal(key, undefined);
+  assert.equal(reads, 0);
+  session.login(true);
+  assert.match(key, /^morning-[a-f0-9-]{36}$/);
+  assert.equal(opened, undefined);
+  const channel = new BroadcastChannel(key);
+  t.after(() => channel.close());
+  const next = () => new Promise(resolve => { channel.onmessage = e => resolve(e.data); });
+  const first = next();
+  channel.postMessage('READ');
+  assert.deepEqual(await first, { row });
+  const stopped = next();
+  session.login(false);
+  assert.equal(await stopped, null);
+  assert.equal(reads, 1);
+  session.login(true);
+  session.enterHQ({ preventDefault() {} });
+  assert.match(opened, /^\.\/hq\.html#office-morning-[a-f0-9-]{36}$/);
+});
