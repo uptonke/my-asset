@@ -33,8 +33,9 @@ export function simulationTasks(agents, filter = '') {
 }
 
 const localPlans = new Map([
-  ['holdings', ['三位 Agent 分析持倉', 'CIO、CRO、研究稽核', '一般模式需三份持倉研究授權。核對持倉權重與集中度，再由研究稽核重算。結果只顯示在本機終端機。']],
-  ['tw-close', ['台股盤後分析', 'CIO、CRO、研究稽核', '三位成員各需持倉與交易紀錄兩項個人研究授權，共六份。確認後核對兩個交易日的台股損益，明細只在私人終端機顯示。']],
+  ['holdings', ['三位 Agent 分析持倉', 'CIO、CRO、研究稽核', '一般模式需三份持倉研究授權。核對持倉權重與集中度，再由研究稽核重算。結果只顯示在本機終端機。', '前往授權與確認']],
+  ['tw-close', ['台股盤後分析', 'CIO、CRO、研究稽核', '三位成員各需持倉與交易紀錄兩項個人研究授權，共六份。確認後核對兩個交易日的台股損益，明細只在私人終端機顯示。', '核對盤後分析授權']],
+  ['daily', ['個人研究日報', 'CIO、CRO、研究稽核', '三位成員各需持倉與交易紀錄的個人研究授權，共六份。日報整合 Muse 晨報摘要、台股盤後行情與個人損益。台股風險提醒需另設門檻。日報只在私人終端機顯示。', '核對日報授權']],
 ]);
 
 const examples = [
@@ -60,13 +61,12 @@ function assignment(node, selection, session, open) {
   function render() {
     const local = localPlans.get(choices.value);
     const index = Number(choices.value) - 1;
-    const [, role, scope] = local ?? examples[index];
+    const [, role, scope, action] = local ?? examples[index];
     owner.textContent = role;
     description.textContent = scope;
     note.hidden = !!local;
     submit.disabled = !local && drafts.has(kinds[index]);
-    submit.textContent = local ? (choices.value === 'tw-close' ? '核對盤後分析授權' : '前往授權與確認') :
-      submit.disabled ? '已加入草稿' : '加入範例草稿';
+    submit.textContent = action ?? (submit.disabled ? '已加入草稿' : '加入範例草稿');
     list.replaceChildren();
     for (const kind of drafts.keys()) {
       const [title, name] = examples[kinds.indexOf(kind)];
