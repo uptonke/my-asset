@@ -32,8 +32,11 @@ for(const name of fs.readdirSync(base).filter(x=>x.endsWith('.png')).sort()){
 const required=['desktop','mobile'].flatMap(v=>['PORT','PERF','RISK','ALOC','ATTR','AUDT'].map(code=>v+'-'+code+'.png'));
 for(const name of required)if(!results.some(r=>r.name===name))throw Error('Missing shared screenshot '+name);
 const added=fs.readdirSync(head).filter(n=>n.endsWith('.png')&&!fs.existsSync(path.join(base,n))).sort();
-for(const name of added)if(!['desktop-ECON.png','mobile-ECON.png','desktop-AGENT.png','mobile-AGENT.png'].includes(name))throw Error('Unexpected screenshot '+name);
-for(const code of ['ECON','AGENT'])if(added.includes('desktop-'+code+'.png')!==added.includes('mobile-'+code+'.png'))throw Error('Incomplete '+code+' screenshots');
+const pairedScreens=['ECON','AGENT','daily'];
+const allowedAdditions=pairedScreens.flatMap(code=>['desktop-'+code+'.png','mobile-'+code+'.png']);
+for(const name of added)if(!allowedAdditions.includes(name))throw Error('Unexpected screenshot '+name);
+for(const code of pairedScreens)if(added.includes('desktop-'+code+'.png')!==added.includes('mobile-'+code+'.png'))throw Error('Incomplete '+code+' screenshots');
+for(const name of ['desktop-daily.png','mobile-daily.png'])if(!fs.existsSync(path.join(head,name)))throw Error('Missing candidate screenshot '+name);
 fs.writeFileSync(path.join(out,'added.json'),JSON.stringify(added,null,2));
 fs.writeFileSync(path.join(out,'summary.json'),JSON.stringify(results,null,2));
 console.log(JSON.stringify(results,null,2)); // visual review, not an arbitrary automatic approval threshold

@@ -10558,6 +10558,72 @@ chartFire.update();
         // END UI 4.8.2 shell
 
 
+        function dailyView(data, today) {
+            if (data === null) return { label: '尚無雲端日報執行紀錄', body: '' };
+            const states = new Map([
+                ['DELIVERED', '已交付'], ['PARTIAL', '已交付，晨報缺件或過期'],
+                ['RUNNING', '執行中'], ['RETRY', '行情缺件或逾時，等待補試'],
+                ['UNAVAILABLE', '行情缺件或連線逾時，未產生日報'],
+                ['BLOCKED', '資料驗證未通過'], ['INTERRUPTED', '執行中斷']
+            ]);
+            const { day, status, report } = data;
+            const delivered = status === 'DELIVERED' || status === 'PARTIAL';
+            if (Object.keys(data).sort().join() !== 'day,report,status' || !states.has(status) ||
+                typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day > today ||
+                new Date(day).toISOString().slice(0, 10) !== day ||
+                (delivered ? typeof report !== 'string' || report.length > 262144 ||
+                    !report.startsWith('個人研究日報｜' + day + '（臺北）\n') : report !== null)) throw new Error('INVALID_DAILY');
+            return { label: day + (day === today ? '（臺北）' : '（非今日）') + ' · ' + states.get(status), body: report ?? '' };
+        }
+        const cloudDaily = ref(null), dailyBusy = ref(false);
+        let dailyRequest, dailyAuthSub;
+        function closeDaily() {
+            dailyRequest?.abort();
+            dailyRequest = null;
+            dailyBusy.value = false;
+            cloudDaily.value = null;
+        }
+        watch([currentTab, agentSection, isLoggedIn, cloudHydrated, performanceAttribution], closeDaily, { flush: 'sync' });
+        onMounted(() => {
+            window.addEventListener('pagehide', closeDaily);
+            dailyAuthSub = supabase.auth.onAuthStateChange?.((event, session) => {
+                if (event === 'SIGNED_OUT' || session?.user?.id !== cloudWriteBaseline?.uid) closeDaily();
+            })?.data?.subscription;
+        });
+        onUnmounted(() => {
+            dailyAuthSub?.unsubscribe();
+            window.removeEventListener('pagehide', closeDaily);
+            closeDaily();
+        });
+        async function readDaily() {
+            const uid = cloudWriteBaseline?.uid;
+            if (dailyBusy.value || !uid || !isLoggedIn.value || !cloudHydrated.value) return;
+            const controller = new AbortController();
+            dailyRequest = controller;
+            dailyBusy.value = true;
+            cloudDaily.value = null;
+            try {
+                const verify = async () => {
+                    const session = await croBounded(() => supabase.auth.getSession(), 10000, controller.signal);
+                    if (controller.signal.aborted || session.error || session.data?.session?.user?.id !== uid ||
+                        uid !== cloudWriteBaseline?.uid) throw new Error('AUTH');
+                };
+                await verify();
+                const { data, error } = await croBounded(signal =>
+                    supabase.rpc('aos_daily_latest_v1').abortSignal(signal), 15000, controller.signal);
+                if (error) throw error;
+                await verify();
+                if (!controller.signal.aborted) cloudDaily.value = dailyView(data, new Date(Date.now() + 28800000).toISOString().slice(0, 10));
+            } catch {
+                if (!controller.signal.aborted) cloudDaily.value = { label: '無法核對日報，請確認登入與連線後重試。', body: '' };
+            } finally {
+                if (dailyRequest === controller) {
+                    dailyBusy.value = false;
+                    dailyRequest = null;
+                }
+            }
+        }
+
         function quantSnapshot(report, detail, sent, lab, detailState = 'UNKNOWN') {
             const readOnly = item => item?.research_only === true && item.execution_permission === false;
             const ops = report?.ops_metadata, manifest = report?.financial_econometrics;
@@ -11214,6 +11280,7 @@ chartFire.update();
             terminalStatusLabel, terminalAxis,
             syncHoldingsHeaderScroll,
             agentProxyBusy, agentProxyStatus, agentProxyQuota, checkAgentProxy,
+            cloudDaily, dailyBusy, readDaily, closeDaily,
             liteBusy, liteStatus, checkGeminiLite,
             shadowData,shadowBusy,shadowStatus,loadShadowResearch,autonomousLatest,autonomousMaturity,autonomousSchedule,refreshAutonomousResearch,autonomousTelemetry,autonomousTelemetryBusy,autonomousTelemetryStatus,autonomousStatusLabel,autonomousReasonLabel,autonomousHealth,autonomousMaturityRows,autonomousCoverageLabel,autonomousDiagnosticLabel,rbPolicyDraft,rbPolicyVersion,rbPolicyBusy,rbPolicyMessage,rbPolicyConfirm,rbPolicyFields,rbLoadPolicyVersion,rbAppendPolicyVersion,rbPolicyParent,rbPreview,rbAudit,rbPreviewBusy,rbRunPreview,rbReplayPaths,mcOptBrowserAudit,mcOptBrowserBusy,runMcOptBrowserAudit,mcOptReportReadStatus,
             inferenceRows,inferenceRecord,inferenceReplay,inferenceBusy,inferenceStatus,inferenceModel,inferenceModels,inferenceInRate,inferenceOutRate,inferenceStats,inferenceAction,
