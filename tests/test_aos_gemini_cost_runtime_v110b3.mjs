@@ -26,7 +26,7 @@ const fixture=({enabled='false',user=owner,slot=[],claim=null,finish=false,restS
  const calls=[],env={SUPABASE_URL:url,SUPABASE_ANON_KEY:'fixture-anon',SUPABASE_SERVICE_ROLE_KEY:'fixture-service',AGENT_OWNER_UID:owner,AOS_GEMINI_MODEL:model,AOS_GEMINI_ENABLED:enabled};
  const handler=(bound?createBoundDiagnosticGateway:createRuntimeAcceptanceGateway)(k=>{assert.ok(!['GEMINI_API_KEY','AOS_GEMINI_API_KEY'].includes(k));return env[k];},async(u,o)=>{
   calls.push([u,o.method??'GET',o.body??null]);assert.equal(o.redirect,'error');assert.ok(o.signal);
-  if(u===url+'/auth/v1/user')return Response.json({id:user});
+  if(u===url+'/auth/v1/user')return Response.json({id:user,role:'authenticated',is_anonymous:false});
   assert.equal(o.headers.Authorization,'Bearer fixture-service');
   assert.equal(o.headers.apikey,'fixture-service');
   if(restStatus!==200)return Response.json({code:'FAIL'},{status:restStatus});

@@ -41,6 +41,16 @@ test('Muse and repair credentials have separate verbs and failures leave no payl
   assert.equal((await send('repair', recovery, row)).status, 503);
   assert.equal(logs.length, 5);
   assert.doesNotMatch(JSON.stringify(logs), /private|合成晨報|[ab]{64}/);
+
+  // Hardening checks: reject query strings, unexpected path prefixes, duplicate JSON keys, oversized body; accept charset.
+  const rawPost = (path, body, ct = 'application/json') => handle(new Request('https://example.test' + path, {
+    method: 'POST', headers: { 'x-muse-token': publish, 'Content-Type': ct }, body,
+  }));
+  assert.equal((await rawPost('/publish?x=1', JSON.stringify(row))).status, 405);
+  assert.equal((await rawPost('/extra/publish', JSON.stringify(row))).status, 405);
+  assert.equal((await rawPost('/functions/v1/muse-brief/publish', JSON.stringify(row), 'application/json; charset=utf-8')).status, 200);
+  assert.equal((await rawPost('/publish', JSON.stringify(row).replace('"count":1', '"count":1,"count":2'))).status, 400);
+  assert.equal((await rawPost('/publish', ' '.repeat(2049))).status, 400);
 });
 
 test('09:15 checks first, uses only a saved Muse result and alerts if absent', async () => {

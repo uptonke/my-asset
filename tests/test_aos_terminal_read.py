@@ -280,6 +280,25 @@ class TerminalReadTests(TestCase):
         tty.assert_not_called()
         self.assertEqual(self.paths, ["/auth/v1/user"])
 
+    def test_mid_fetch_revocation_blocks_display(self):
+        targets = self.team()
+        original_respond = self.respond
+
+        def revoke_during_fetch(limit):
+            data = original_respond(limit)
+            if self.paths[-1].startswith("/rest/v1/portfolio_db"):
+                self.service.suspend(targets["CIO"])
+            return data
+
+        self.response.read.side_effect = revoke_during_fetch
+        with patch("aos.terminal_read.datetime", wraps=datetime) as clock, \
+                patch("aos.terminal_read.open") as tty:
+            clock.now.return_value = self.clock
+            self.assertFalse(self.command("analyze", targets=targets)["ok"])
+        tty.assert_not_called()
+        self.assertEqual(json.loads((self.service.channel / "dept.json").read_text())["phase"], "BLOCKED")
+
+
 
 class PersonalReportTests(TestCase):
     def report(self, positions):

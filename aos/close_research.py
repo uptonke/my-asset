@@ -28,7 +28,10 @@ def quotes(payload, day):
                 info.filename), "ARCHIVE_ENTRY")
             path = root / info.filename
             path.parent.mkdir(exist_ok=True)
-            path.write_bytes(archive.read(info))
+            with archive.open(info) as stream:
+                data = stream.read(tw_close.LIMIT + 1)
+            require(len(data) <= tw_close.LIMIT, "ARCHIVE_ENTRY")
+            path.write_bytes(data)
         require(tw_close.verify(root, payload["pin"]) == "PUBLISHED", "NOT_PUBLISHED")
         manifest = json.loads((root / "manifest.json").read_bytes())
         require(manifest["day"] == day, "WRONG_SESSION")
@@ -83,6 +86,7 @@ def positions(rows, now, previous, before, after):
     require(anchor["quote_dates_verified"] and anchor["cutoff_date"] < now.date().isoformat()
             and timedelta(0) <= age <= timedelta(days=7), "ANCHOR_INVALID")
     opening = defaultdict(Decimal)
+    historical = defaultdict(lambda: defaultdict(Decimal))
     trades = defaultdict(list)
     for x in tx:
         day, ticker = x["date"].date(), x["ticker"]
@@ -95,10 +99,13 @@ def positions(rows, now, previous, before, after):
             require(required_session("XTAI", day).date() == day, "OFF_SESSION")
         qty = Decimal(str(x["qty"]))
         if day <= previous:
-            opening[ticker] += qty
-            require(opening[ticker] >= 0, "NEGATIVE_POSITION")
+            historical[ticker][day] += qty
         else:
             trades[ticker].append((qty, Decimal(str(x["flow"]))))
+    for ticker, by_day in historical.items():
+        for day in sorted(by_day):
+            opening[ticker] += by_day[day]
+            require(opening[ticker] >= 0, "NEGATIVE_POSITION")
     result = {}
     for ticker in sorted(opening.keys() | trades.keys()):
         if not opening[ticker] and not trades[ticker]:

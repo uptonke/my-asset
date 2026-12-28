@@ -76,6 +76,18 @@ The root [update_stock_meta.py](../../update_stock_meta.py) differs from the scr
 
 [AOS V110B7 billing and operational hardening](AOS_GEMINI_HARDENING_V110B7.md): versioned offline billing evidence, conservative preflight and separate post-upgrade diagnostic candidate. Current deployment and financial research unchanged.
 
+[AOS Cloudflare permit registry](../../cloudflare/aos-registry/registry.mjs) and [personal paid pilot policy](AOS_PERSONAL_PAID_ADMISSION_POLICY.md): disabled-by-default Durable Object permit registry and null-pinned personal pilot candidate; live admission remains closed.
+
+[AOS Skill-first boundaries](../adr/0016-aos-skill-first-boundaries.md): opt-in [skill runtime](../../aos/skill_runtime.py) emitting verified `AOS_SKILL_RECEIPT_V1` sidecars over canonical orchestrator and public monitor paths without altering baseline tool scopes.
+
+[AOS Gemini Lite](../adr/0024-aos-gemini-lite.md) and [Terminal Lite check](../adr/0026-aos-lite-terminal.md): separate owner-only public synthetic gateway ([aos-gemini-lite](../../supabase/functions/aos-gemini-lite/gateway.mjs)), CLI ([gemini_lite.py](../../aos/gemini_lite.py)) and browser client ([aos-lite.mjs](../../assets/js/aos-lite.mjs)); reuses server `GEMINI_API_KEY` with no execution, persistence or AGENT quota integration.
+
+[AOS local owner grants & private research](../adr/0020-hq-local-owner-grants.md): local SQLite grant mailbox ([owner_grants.py](../../aos/owner_grants.py)), owner-authenticated Portfolio Terminal reader and holdings/risk report ([terminal_read.py](../../aos/terminal_read.py), [risk_alerts.py](../../aos/risk_alerts.py)), HQ department/inbox/quant projections ([aos-dept-status.mjs](../../assets/hq/aos-dept-status.mjs), [grants.mjs](../../assets/hq/grants.mjs), [quant.mjs](../../assets/hq/quant.mjs)), and offline HQ task contract ([hq_task_contract.py](../../aos/hq_task_contract.py), [aos-task-contract.mjs](../../assets/hq/aos-task-contract.mjs)). Private output remains local terminal only; `hq.html` keeps `connect-src 'none'`.
+
+[AOS Muse morning summary](../adr/0031-muse-summary.md): isolated Edge handler ([muse-brief](../../supabase/functions/muse-brief/handler.mjs)), delivery client ([morning_delivery.mjs](../../aos/morning_delivery.mjs)), SQL schema ([aos_morning_brief_v1.sql](../../sql/aos_morning_brief_v1.sql)) and Terminal-to-HQ BroadcastChannel projection ([macro.mjs](../../assets/hq/macro.mjs)).
+
+[AOS Taiwan close delivery & attribution](../adr/0032-aos-close-research.md): manual and gated scheduled workflows ([aos-tw-close.yml](../../.github/workflows/aos-tw-close.yml), [aos-tw-close-daily.yml](../../.github/workflows/aos-tw-close-daily.yml)), capture/delivery/research modules ([tw_close.py](../../aos/tw_close.py), [close_delivery.py](../../aos/close_delivery.py), [close_research.py](../../aos/close_research.py)) and SQL schemas ([aos_tw_close_v1.sql](../../sql/aos_tw_close_v1.sql), [aos_tw_close_read_v1.sql](../../sql/aos_tw_close_read_v1.sql)). Deployment and live activation require separate owner authorization.
+
 ## Proposed STAT workstream
 
 [STAT 0.0.0](STAT_V000.md) and [ADR 0007](../adr/0007-statistical-integrity.md) record a scoped reuse inventory and a proposed offline diagnostic boundary. No new runtime entry point, metric authority, data store or operational permission. Existing module contracts remain authoritative.

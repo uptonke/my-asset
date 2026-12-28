@@ -27,16 +27,17 @@ async function request(directory, portfolio, action, args) {
   const { nonce } = await read(directory, 'reply.json');
   check(typeof nonce === 'string' && /^[a-f0-9-]{36}$/.test(nonce));
   const expires = Date.now() + 6000;
+  const deadline = Date.now() + (action === 'analyze' ? 60000 : action === 'verify' ? 20000 : 6000);
   const handle = await directory.getFileHandle('request.json', { create: true });
   const output = await handle.createWritable();
   await output.write(JSON.stringify({ id, nonce, expires, action, portfolio, ...args }));
   await output.close();
-  while (Date.now() < expires) {
+  while (Date.now() < deadline) {
     await new Promise(resolve => setTimeout(resolve, 250));
     const result = await read(directory, 'reply.json');
     if (result.id !== id) continue;
     if (result.ok === false && action === 'analyze')
-      throw new Error('分析未完成，請核對三位成員的授權、登入、估值及本機終端機。');
+      throw new Error('分析未完成，請核對三位成員的持倉／交易紀錄授權、登入、估值及本機終端機。');
     if (result.ok === false && action === 'verify') throw new Error('讀取未通過，請核對登入、授權與最新自動估值。');
     if (result.ok === false) throw new Error('服務拒絕操作，請確認持有人工作階段');
     check(result.ok === true && result.nonce !== nonce && Number.isSafeInteger(result.checked) &&

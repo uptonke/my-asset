@@ -175,6 +175,29 @@ class SkillRuntimeTests(unittest.TestCase):
                 expected_catalog_sha256="a" * 64,
             )
 
+        # Re-hashed bundle with tampered report contents (invalid report_sha256) rejected.
+        tampered_report = deepcopy(ok)
+        tampered_report.pop("bundle_sha256")
+        tampered_report["report"]["findings"] = {}
+        tampered_report["bundle_sha256"] = digest(tampered_report)
+        with self.assertRaisesRegex(ContractError, "BUNDLE_REPORT_DIGEST_MISMATCH"):
+            verify_skill_bundle(tampered_report)
+
+        # Re-hashed bundle with missing or duplicate role receipt rejected.
+        missing_role = deepcopy(ok)
+        missing_role.pop("bundle_sha256")
+        missing_role["skill_receipts"] = missing_role["skill_receipts"][:1]
+        missing_role["bundle_sha256"] = digest(missing_role)
+        with self.assertRaisesRegex(ContractError, "BUNDLE_RECEIPTS"):
+            verify_skill_bundle(missing_role)
+
+        dup_role = deepcopy(ok)
+        dup_role.pop("bundle_sha256")
+        dup_role["skill_receipts"] = [dup_role["skill_receipts"][0]] * len(dup_role["skill_receipts"])
+        dup_role["bundle_sha256"] = digest(dup_role)
+        with self.assertRaisesRegex(ContractError, "BUNDLE_RECEIPTS"):
+            verify_skill_bundle(dup_role)
+
     def test_public_monitor_skill_wrapper_preserves_event_log_and_sidecar(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
