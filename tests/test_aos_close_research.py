@@ -1,0 +1,177 @@
+import json
+from datetime import datetime, timedelta
+from decimal import Decimal
+from hashlib import sha256
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch, mock_open
+
+from aos import orchestrator, tw_close
+from aos.close_delivery import bundle
+from aos.close_research import Position
+from aos.research_auditor import audit_close
+from test_aos_tw_close import samples
+import test_aos_terminal_read as terminal
+import test_automated_nav_v24 as nav
+
+TODAY = "2026-07-13"
+PREVIOUS = "2026-07-09"
+
+
+def market(day, value="120.00"):
+    data = samples()
+    for group in data[1:]:
+        for r in group:
+            r["Date" if "Date" in r else "日期"] = "115" + day[5:].replace("-", "")
+    data[2][0]["ClosingPrice"] = value
+    with TemporaryDirectory() as folder, patch.object(tw_close, "sleep"), patch.object(
+            tw_close, "download", side_effect=[(200, json.dumps(d).encode()) for d in data]):
+        root = Path(folder) / "batch"
+        pin = tw_close.capture(root, day)
+        archive = bundle(root, day, pin)[2]
+        return dict(day=day, pin=pin, digest=sha256(archive).hexdigest(), archive=archive.hex())
+
+
+class PostClose(TestCase):
+    def setUp(self):
+        self.fixture = terminal.TerminalReadTests()
+        self.fixture.setUp()
+        self.addCleanup(self.fixture.doCleanups)
+        self.s = self.fixture
+        fixture = nav.AutomatedNavTests()
+        fixture.setUp()
+        fixture.row["ledger_data"][1]["ticker"] = "1111"
+        asset = fixture.market["assets"].pop("X")
+        asset["instrument_id"] = "1111.TW"
+        fixture.market["assets"]["1111"] = asset
+        self.s.row = dict(fixture.row, id=1)
+        self.s.row["history_data"].append(fixture.snapshot())
+        self.s.row["ledger_data"].extend([
+            dict(date=TODAY, type="Sell", ticker="1111", shares=2, category="台股", totalCashFlow=229),
+            dict(date=TODAY, type="Buy", ticker="2222", shares=3, category="台股", totalCashFlow=-75),
+            dict(date=TODAY, type="Deposit", totalCashFlow=500)])
+        self.s.service = terminal.TerminalSession(self.s.root, *self.s.credentials, tw_close=True)
+        self.data = {TODAY: market(TODAY), PREVIOUS: market(PREVIOUS, "110")}
+        self.targets = self.s.team()
+        self.clock = datetime.fromisoformat("2026-07-13T18:20:00+08:00")
+
+    def authorize(self):
+        for agent in self.targets:
+            self.s.command("grant", **{**self.s.scope, "field": "transactions", "agent": agent})
+
+    def run_report(self):
+        def respond(limit):
+            path = self.s.http.request.call_args.args[1]
+            if path.startswith("/rest/v1/rpc/aos_tw_close_v1?target="):
+                self.s.paths.append(path)
+                return json.dumps(self.data[path.split("=")[-1]]).encode()
+            return self.s.respond(limit)
+        self.s.response.read.side_effect = respond
+        with patch("aos.terminal_read.datetime", wraps=datetime) as clock, \
+                patch("aos.terminal_read.open", mock_open()) as tty:
+            clock.now.return_value = self.clock
+            result = self.s.command("analyze", targets=self.targets)
+        output = tty().write.call_args.args[0] if tty().write.called else ""
+        return result, output
+
+    def test_attribution(self):
+        self.authorize()
+        reply, report = self.run_report()
+        self.assertTrue(reply["ok"])
+        for value in ("1111", "2222", "+39.00", "-5.70", "+33.30", "429.30", "CIO", "CRO", "研究稽核", PREVIOUS):
+            self.assertIn(value, report)
+        self.assertNotIn("33.30", json.dumps(reply))
+        self.assertEqual(len(self.s.paths), 4)
+
+    def test_missing_authorization(self):
+        result, _ = self.run_report()
+        self.assertFalse(result["ok"])
+        self.assertEqual(self.s.paths, [])
+
+    def test_invalid_inputs(self):
+        self.authorize()
+        for fault in ("replacement", "wrong_day", "no_price", "oversell", "ledger_changed"):
+            with self.subTest(fault=fault):
+                from copy import deepcopy
+                original = deepcopy(self.s.row)
+                if fault == "replacement":
+                    self.data[TODAY]["digest"] = "0" * 64
+                elif fault == "wrong_day":
+                    self.data[TODAY] = self.data[PREVIOUS]
+                elif fault == "no_price":
+                    self.data[TODAY] = market(TODAY, "")
+                elif fault == "oversell":
+                    self.s.row["ledger_data"][2]["shares"] = 6
+                else:
+                    self.s.row["ledger_data"][1]["totalCashFlow"] = -499
+                reply, text = self.run_report()
+                self.assertFalse(reply["ok"])
+                self.assertFalse(text)
+                self.s.row = original
+                self.data[TODAY] = market(TODAY)
+
+    def test_revoked_transactions_block_network(self):
+        self.authorize()
+        grants = self.s.command("list")["grants"]
+        for g in grants:
+            if g["field"] == "transactions":
+                self.s.command("revoke", target=g["id"])
+                self.assertFalse(self.run_report()[0]["ok"])
+                self.assertEqual(self.s.paths, [])
+                self.authorize()
+
+    def test_session_missing_and_invalid_archive_before_ledger(self):
+        self.authorize()
+        self.clock -= timedelta(days=1)
+        self.assertFalse(self.run_report()[0]["ok"])
+        self.clock += timedelta(days=1)
+        self.data[PREVIOUS] = None
+        self.assertFalse(self.run_report()[0]["ok"])
+        self.data[PREVIOUS] = market(PREVIOUS)
+        self.data[TODAY].update(archive="00", digest=sha256(b"\x00").hexdigest())
+        self.assertFalse(self.run_report()[0]["ok"])
+        self.assertFalse(any("portfolio_db" in path for path in self.s.paths))
+
+    def test_closed_and_round_trip(self):
+        self.authorize()
+        ledger = self.s.row["ledger_data"]
+        ledger[2].update(shares=5, totalCashFlow=565)
+        ledger.append(dict(date=TODAY, type="Sell", ticker="2222", shares=3, category="台股", totalCashFlow=71))
+        self.data[TODAY] = market(TODAY, "")
+        reply, out = self.run_report()
+        self.assertTrue(reply["ok"])
+        for text in ("+15.00", "-4.00", "+11.00", "市值 0.00"):
+            self.assertIn(text, out)
+
+    def test_independent_recalculation(self):
+        rows = {"1111": Position(Decimal("0.5"), Decimal("20"), Decimal("18"), ()),
+                "2222": Position(Decimal(0), None, Decimal("10"), ((Decimal("1.25"), Decimal("-12")),))}
+        progress = []
+        result = orchestrator.coordinate_close(rows, progress=progress.append)
+        self.assertEqual(progress, ["CIO", "CRO", "AUDITOR", "REPORTING"])
+        cio, cro = result["CIO"], result["CRO"]
+        self.assertEqual(cio["total"], Decimal("-0.5"))
+        self.assertEqual(cro["shock"], Decimal("0.215"))
+        for key in cro:
+            self.assertEqual(audit_close(rows, cio, {**cro, key: cro[key] + 1}), "MISMATCH")
+        cio["pnl"]["1111"] += 1
+        cio["pnl"]["2222"] -= 1
+        self.assertEqual(audit_close(rows, cio, cro), "MISMATCH")
+
+    def test_invalid_ledger_and_anchor(self):
+        self.authorize()
+        ledger = self.s.row["ledger_data"]
+        for change in (dict(date="2026-07-12"), dict(date="2026-07-14"), dict(category="基金"),
+                       dict(ticker="1111.TW"), dict(ticker="2222.TW")):
+            with self.subTest(change=change):
+                original = ledger[2]
+                ledger[2] = {**original, **change}
+                self.assertFalse(self.run_report()[0]["ok"])
+                ledger[2] = original
+        self.clock += timedelta(days=7)
+        day = self.clock.date().isoformat()
+        self.data[day] = market(day)
+        self.data["2026-07-17"] = market("2026-07-17")
+        self.assertFalse(self.run_report()[0]["ok"])
+        self.assertTrue(self.s.paths[-1].startswith("/rest/v1/portfolio_db"))
