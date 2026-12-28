@@ -147,6 +147,21 @@ export function taskPanel(node, selection, session, open) {
   const teamAction = node('button', 'link');
   const teamStatus = node('p', 'dept-status');
   teamStatus.setAttribute('role', 'status');
+  teamStatus.dataset.splitDaily = 'true';
+  const dailyStatus = node('p', 'daily-status');
+  dailyStatus.setAttribute('role', 'status');
+  dailyStatus.hidden = true;
+  let dailyCompact = null, dailyTone = null;
+  function updateDaily(view) {
+    dailyCompact = view.compact;
+    dailyTone = ['alert', 'retry', 'unverified', 'ok'].includes(view.kind) ? view.kind : null;
+    const text = view.daily ?? '';
+    if (dailyStatus.hidden !== !text) dailyStatus.hidden = !text;
+    if (dailyStatus.textContent !== text) dailyStatus.textContent = text;
+    if (text) {
+      if (dailyStatus.dataset.state !== view.kind) dailyStatus.dataset.state = view.kind;
+    } else delete dailyStatus.dataset.state;
+  }
   const history = node('details', 'phase-history');
   const summary = node('summary');
   const phases = node('ol');
@@ -167,7 +182,7 @@ export function taskPanel(node, selection, session, open) {
       return item;
     }));
   }
-  teamTask.append(node('h3', '', '私人研究進度'), teamStatus, history, teamAction);
+  teamTask.append(node('h3', '', '私人研究進度'), teamStatus, dailyStatus, history, teamAction);
   research.append(monitor, teamTask, researchLink(node, open), assignment(node, selection, session, open));
   const simulation = node('div', 'sim-tasks');
   simulation.dataset.source = 'sim';
@@ -237,7 +252,7 @@ export function taskPanel(node, selection, session, open) {
   function compactSummary(department) {
     if (selection.tab === 'sim') return [sim.textContent, filter.selectedOptions[0].text + ' · ' + count.textContent];
     if (selection.tab === 'reports') return [reports.textContent, inbox.textContent];
-    return [aos.textContent, department ? teamStatus.textContent : '公開監控 · ' + status.textContent];
+    return [aos.textContent, department ? (dailyCompact ?? teamStatus.textContent) : '公開監控 · ' + status.textContent];
   }
   function select(tab) {
     if (selection.tab === 'reports' && tab !== 'reports') reader.clear();
@@ -256,5 +271,8 @@ export function taskPanel(node, selection, session, open) {
     update(current, stamp);
   };
   select(selection.tab ?? 'aos');
-  return { panel, update, connection, inbox, morning, teamAction, updateHistory, compactSummary };
+  return {
+    panel, update, connection, inbox, morning, teamAction, updateHistory, updateDaily, compactSummary,
+    get dailyTone() { return selection.tab === 'aos' ? dailyTone : null; },
+  };
 }

@@ -1,4 +1,4 @@
-import { placeSignal, quantView } from './display.mjs';
+import { dailyTaskView, placeSignal, quantView } from './display.mjs';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -726,6 +726,9 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     const source = selected?.kind === 'room' && selected.id === 'quant' ? quantView(frame).source : null;
     if (source) fold.dataset.source = source;
     else delete fold.dataset.source;
+    const daily = board ? board.dailyTone : null;
+    if (daily) fold.dataset.daily = daily;
+    else delete fold.dataset.daily;
     const label = name + '，' + status + '，展開詳情';
     if (fold.getAttribute('aria-label') === label) return;
     fold.setAttribute('aria-label', label);
@@ -745,6 +748,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       foldLabel.textContent = '收合';
       fold.removeAttribute('aria-label');
       delete fold.dataset.source;
+      delete fold.dataset.daily;
       panel.scrollTop = scrollBeforeFold;
     }
   }
@@ -978,12 +982,15 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         if (a.monitor) label.dataset.live = String(a.monitor.live);
       }
     }
+    const fullDept = departmentText(frame.department);
+    const dailyView = dailyTaskView(frame.department, fullDept);
     for (const line of detail.querySelectorAll('.dept-status')) {
-      const message = departmentText(frame.department);
+      const message = line.dataset.splitDaily ? dailyView.team : fullDept;
       if (line.textContent !== message) line.textContent = message;
       const live = String(!!frame.department && frame.department.state !== 'UNKNOWN');
       if (line.dataset.live !== live) line.dataset.live = live;
     }
+    if (board) board.updateDaily(dailyView);
     for (const line of detail.querySelectorAll('.dept-member')) {
       const a = frame.agents[line.dataset.member];
       const message = a.department ? stateText(a) : '模擬活動';

@@ -2001,7 +2001,8 @@ time {
   min-height: 42px;
 }
 .quant-head,
-.dept-status {
+.dept-status,
+.daily-status {
   padding: 9px 12px;
   border-radius: 9px;
   background: #edf2fa;
@@ -2010,14 +2011,25 @@ time {
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
+.daily-status {
+  margin-top: 8px;
+}
 .quant-head[data-live='true'],
-.dept-status[data-live='true'] {
+.dept-status[data-live='true'],
+.daily-status[data-state='ok'] {
   color: #126250;
   background: #e1f6ef;
 }
-.quant-head[data-source='stale'] {
+.quant-head[data-source='stale'],
+.daily-status[data-state='retry'],
+.daily-status[data-state='unverified'] {
   color: #8a4b00;
   background: #fff0ce;
+}
+.daily-status[data-state='alert'] {
+  color: #9c301c;
+  background: #ffe6e2;
+  font-weight: 620;
 }
 .quant-status {
   display: grid;
@@ -2137,13 +2149,20 @@ time {
   font-size: 12px;
   color: #435c81;
 }
-.compact #foldPanel[data-source='live'] #foldLabel small {
+.compact #foldPanel[data-source='live'] #foldLabel small,
+.compact #foldPanel[data-daily='ok'] #foldLabel small {
   color: #126250;
   font-weight: 650;
 }
-.compact #foldPanel[data-source='stale'] #foldLabel small {
+.compact #foldPanel[data-source='stale'] #foldLabel small,
+.compact #foldPanel[data-daily='retry'] #foldLabel small,
+.compact #foldPanel[data-daily='unverified'] #foldLabel small {
   color: #8a4b00;
   font-weight: 650;
+}
+.compact #foldPanel[data-daily='alert'] #foldLabel small {
+  color: #9c301c;
+  font-weight: 680;
 }
 .locate-person {
   flex: none;

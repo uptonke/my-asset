@@ -100,3 +100,51 @@ export function quantView(frame) {
     note: '僅供研究。成員活動為模擬。',
   };
 }
+
+const dailyMarker = ' · 自動日報｜';
+const dailyOk = new Set(['待命，臺北時間 17:05 執行', '執行中', '今日休市', '已送至私人終端機']);
+const dailyRetry = '行情缺件或逾時，18:35 補試';
+export function dailyTaskView(department, fullText) {
+  const cut = fullText.indexOf(dailyMarker);
+  const team = cut === -1 ? fullText : fullText.slice(0, cut);
+  if (!department || department.state === 'UNKNOWN') return { kind: 'none', team, daily: null, compact: team };
+  if (department.daily === undefined) {
+    return {
+      kind: 'disabled',
+      team,
+      daily: '本機自動日報 · 未啟用（僅本機選用，非雲端排程）',
+      compact: team,
+    };
+  }
+  if (department.daily === null) {
+    return {
+      kind: 'unverified',
+      team,
+      daily: '本機自動日報 · 無法核對（僅本機狀態，非雲端回執）',
+      compact: '本機日報無法核對 · ' + team,
+    };
+  }
+  if (department.daily === dailyRetry) {
+    return {
+      kind: 'retry',
+      team,
+      daily: '本機自動日報 · 等待重試 · ' + department.daily,
+      compact: '本機日報等待重試 · ' + department.daily,
+    };
+  }
+  if (dailyOk.has(department.daily)) {
+    const suffix = department.daily === '已送至私人終端機' ? '（僅本機通知，非雲端回執）' : '';
+    return {
+      kind: 'ok',
+      team,
+      daily: '本機自動日報 · ' + department.daily + suffix,
+      compact: department.active ? team : '本機日報 · ' + department.daily,
+    };
+  }
+  return {
+    kind: 'alert',
+    team,
+    daily: '本機自動日報 · 異常 · ' + department.daily,
+    compact: '本機日報異常 · ' + department.daily,
+  };
+}

@@ -740,6 +740,70 @@ async function portraitControls() {
   await fold.tap();
   assert.equal(await fold.getAttribute('data-source'), null);
   await page.locator('.quant-status[data-source="unknown"]').waitFor();
+  await page.evaluate(() => {
+    const portfolio = 'synthetic-mobile-daily';
+    const stream = crypto.randomUUID();
+    const run_id = crypto.randomUUID();
+    const changed_at = Date.now() - 1000;
+    let seq = 0;
+    window.dailyCompactFixture = {
+      day: new Date(Date.now() + 28800000).toISOString().slice(0, 10),
+      status: 'DENIED',
+    };
+    const snapshot = name => {
+      if (name === 'dept.json') return { version: 'AOS_DEPT_STATUS_V1', dept: 'research', stream, seq: ++seq,
+        run_id, phase: 'COMPLETE', changed_at, updated_at: Date.now() };
+      if (name === 'daily.json') return { version: 'AOS_DAILY_MONITOR_V1', stream,
+        day: window.dailyCompactFixture.day, status: window.dailyCompactFixture.status };
+      return {};
+    };
+    let reply = { nonce: crypto.randomUUID() };
+    window.showDirectoryPicker = async () => ({
+      name: 'hq-owner-mob00001',
+      getFileHandle: async name => ({
+        getFile: async () => new File([JSON.stringify(name === 'owner.json' ?
+          { version: 'HQ_OWNER_V1', portfolio } : name === 'reply.json' ? reply : snapshot(name))], name),
+        createWritable: async () => ({
+          write: async raw => {
+            const command = JSON.parse(raw);
+            if (command.nonce !== reply.nonce || command.action !== 'list') throw Error();
+            reply = { id: command.id, nonce: crypto.randomUUID(), ok: true, grants: [], checked: Date.now(),
+              terminal: ['positions', 'transactions'], twClose: true, dailyAvailable: true, autoDaily: true };
+          },
+          close: async () => {},
+        }),
+      }),
+    });
+  });
+  await page.click('#settings');
+  await page.click('#privateGrants');
+  await page.click('.grants > .grant-connect');
+  await page.locator('.dept-status[data-live="true"]').waitFor({ timeout: 8000 });
+  await page.click('#tasks');
+  await page.locator('.team-task .daily-status[data-state="alert"]').waitFor({ timeout: 5000 });
+  await fold.tap();
+  await page.locator('#foldPanel[data-daily="alert"]').waitFor();
+  const compactAlert = await fold.innerText();
+  assert.match(compactAlert, /AOS 任務.*本機日報異常 · 已暫停/s);
+  assert.doesNotMatch(compactAlert, /最近完成/);
+  await screenshot(page, 'tasks-daily-compact-mobile');
+  await page.evaluate(() => { window.dailyCompactFixture.status = 'RETRY'; });
+  await page.locator('#foldPanel[data-daily="retry"]').waitFor({ timeout: 5000 });
+  assert.match(await fold.innerText(), /本機日報等待重試.*18:35 補試/);
+  await page.evaluate(() => { window.dailyCompactFixture.day = '2020-01-01'; });
+  await page.locator('#foldPanel[data-daily="unverified"]').waitFor({ timeout: 5000 });
+  assert.match(await fold.innerText(), /本機日報無法核對/);
+  assert.doesNotMatch(await fold.innerText(), /18:35 補試/);
+  await fold.tap();
+  await page.click('#settings');
+  await page.click('#privateGrants');
+  await page.click('.dept-disconnect');
+  await page.click('#tasks');
+  await fold.tap();
+  assert.equal(await fold.getAttribute('data-daily'), null);
+  const compactUnknown = await fold.innerText();
+  assert.match(compactUnknown, /狀態未知/);
+  assert.doesNotMatch(compactUnknown, /本機日報|無法核對|18:35|已暫停/);
   await page.close();
   console.log('Portrait labels, department targets, search, filters, preferences, shortcuts and pinch passed');
 }
@@ -967,11 +1031,15 @@ async function closeProjection(page, mobile) {
     const stream = crypto.randomUUID();
     const changed_at = Date.now();
     let seq = 0;
+    window.dailyFixture = {
+      day: new Date(Date.now() + 28800000).toISOString().slice(0, 10),
+      status: small ? 'DENIED' : 'RETRY',
+    };
     const snapshot = name => {
       if (name === 'dept.json') return { version: 'AOS_DEPT_STATUS_V1', dept: 'research', stream, seq: ++seq,
         run_id: null, phase: 'STANDBY', changed_at, updated_at: Date.now() };
       if (name === 'daily.json') return { version: 'AOS_DAILY_MONITOR_V1', stream,
-        day: new Date(Date.now() + 28800000).toISOString().slice(0, 10), status: small ? 'DENIED' : 'RETRY' };
+        day: window.dailyFixture.day, status: window.dailyFixture.status };
       return {};
     };
     const grants = ['CIO', 'CRO', 'AUDITOR'].flatMap(agent =>
@@ -1047,8 +1115,33 @@ async function closeProjection(page, mobile) {
     await page.locator('.grant-status').filter({ hasText: '個人研究日報已產生' }).waitFor();
     await screenshot(page, 'personal-daily-desktop');
   }
+  await page.click('#back');
+  const teamTask = page.locator('.team-task');
+  const splitDept = teamTask.locator('.dept-status');
+  const splitDaily = teamTask.locator('.daily-status');
+  await splitDaily.waitFor({ state: 'visible' });
+  assert.doesNotMatch(await splitDept.innerText(), /自動日報/);
+  assert.equal(await splitDaily.getAttribute('data-state'), mobile ? 'alert' : 'retry');
+  assert.match(await splitDaily.innerText(), mobile ? /本機自動日報 · 異常 · 已暫停，請核對定期監控授權與登入/ : /本機自動日報 · 等待重試 · 行情缺件或逾時，18:35 補試/);
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await screenshot(page, mobile ? 'tasks-daily-alert-mobile' : 'tasks-daily-retry-desktop');
+  await page.evaluate(() => { window.dailyFixture.day = '2020-01-01'; });
+  await teamTask.locator('.daily-status[data-state="unverified"]').waitFor({ timeout: 5000 });
+  const unverifiedText = await splitDaily.innerText();
+  assert.match(unverifiedText, /無法核對.*非雲端回執/);
+  assert.doesNotMatch(unverifiedText, /定期監控授權|18:35 補試/);
+  await page.evaluate(() => {
+    window.dailyFixture.day = new Date(Date.now() + 28800000).toISOString().slice(0, 10);
+    window.dailyFixture.status = 'DELIVERED';
+  });
+  await teamTask.locator('.daily-status[data-state="ok"]').waitFor({ timeout: 5000 });
+  assert.match(await splitDaily.innerText(), /已送至私人終端機.*僅本機通知.*非雲端回執/);
+  await plan.getByRole('button', { name: '核對盤後分析授權' }).click();
   await page.click('.dept-disconnect');
   await page.click('#back');
+  assert.match(await splitDept.innerText(), /狀態未知/);
+  assert.equal(await splitDaily.isVisible(), false);
+  assert.equal(await splitDaily.textContent(), '');
   assert.equal(await plan.locator('select').inputValue(), 'tw-close');
   assert.equal(await plan.locator('.draft-list').innerText(), draftsBefore);
   await page.click('#close');
@@ -1153,6 +1246,9 @@ async function grantProjection(page, mobile) {
       await page.click('#tasks');
       const teamTask = page.locator('.team-task');
       assert.match(await teamTask.innerText(), /Noah → Aria/);
+      assert.equal(await teamTask.locator('.daily-status').getAttribute('data-state'), 'disabled');
+      assert.match(await teamTask.locator('.daily-status').innerText(), /本機自動日報 · 未啟用/);
+      assert.doesNotMatch(await teamTask.locator('.dept-status').innerText(), /自動日報/);
       await screenshot(page, 'team-task-desktop');
       await teamTask.getByRole('button', { name: '查看負責人 · Aria Roy' }).click();
       assert.match(await page.innerText('.identity'), /Aria Roy/);
