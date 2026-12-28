@@ -711,7 +711,7 @@ async function portraitControls() {
         gmm: 'OK', alignment: 'OK', factor: 'RESEARCH_ONLY', acf: 'CLEAR', mc: 'RESEARCH_ONLY', mcAt: sent - 1000 });
     };
   }, quantKey);
-  await page.goto(url + '#' + quantKey);
+  await page.goto(url + '?compact#' + quantKey);
   await rendered(page);
   await page.locator('.quant-status[data-source="live"]').waitFor();
   await fold.tap();
