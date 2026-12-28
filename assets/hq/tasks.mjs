@@ -234,6 +234,11 @@ export function taskPanel(node, selection, session, open) {
       text.lastElementChild.value = a.progress;
     });
   }
+  function compactSummary(department) {
+    if (selection.tab === 'sim') return [sim.textContent, filter.selectedOptions[0].text + ' · ' + count.textContent];
+    if (selection.tab === 'reports') return [reports.textContent, inbox.textContent];
+    return [aos.textContent, department ? teamStatus.textContent : '公開監控 · ' + status.textContent];
+  }
   function select(tab) {
     if (selection.tab === 'reports' && tab !== 'reports') reader.clear();
     selection.tab = tab;
@@ -251,5 +256,5 @@ export function taskPanel(node, selection, session, open) {
     update(current, stamp);
   };
   select(selection.tab ?? 'aos');
-  return { panel, update, connection, inbox, morning, teamAction, updateHistory };
+  return { panel, update, connection, inbox, morning, teamAction, updateHistory, compactSummary };
 }

@@ -692,6 +692,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   const foldLabel = el('foldLabel');
   let scrollBeforeFold = 0;
   function compactSummary(frame) {
+    if (board) return board.compactSummary(frame.department);
     const { id, kind } = selected;
     if (kind === 'agent') {
       const agent = frame.agents[id];
@@ -758,7 +759,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   }
   function syncFold() {
     if (panel.classList.contains('compact')) setCompact(false);
-    fold.hidden = !narrow.matches || !el('directory').hidden || !['agent', 'room'].includes(selected?.kind);
+    fold.hidden = !narrow.matches || !el('directory').hidden || !['agent', 'room', 'tasks'].includes(selected?.kind);
     if (fold.hidden && document.activeElement === fold) el('heading').focus({ preventScroll: true });
   }
   fold.onclick = () => setCompact(!panel.classList.contains('compact'));
@@ -982,8 +983,9 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       lastLiveAt = undefined;
     if (!selected) return;
     if (selected.kind === 'agent') updateLocator(frame);
+    if (board) board.update(frame.agents, lastLiveAt);
     if (panel.classList.contains('compact')) updateCompact(frame);
-    if (board) return board.update(frame.agents, lastLiveAt);
+    if (board) return;
     if (selected.kind === 'agent' && frame.agents[selected.id].department) return updatePeer(frame.department?.handoff);
     if (selected.kind === 'agent' && selected.id === monitorId) {
       monitorResult(detail.querySelector('.monitor-panel'), frame.agents[monitorId].monitor);
