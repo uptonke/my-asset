@@ -9575,6 +9575,17 @@
                     <nav class="agent-nav mt-3" aria-label="AGENT 區段導覽">
                         <button v-for="item in agentSections" v-show="item.id==='review'||isLoggedIn" :key="item.id" type="button" :data-agent-section="item.id" :aria-pressed="agentSection===item.id" :aria-controls="'agent-'+item.id" class="terminal-secondary-button" @click="agentSection=item.id">{{ item.label }}</button>
                     </nav>
+                    <section v-if="isLoggedIn && cloudHydrated && agentSection==='review'" id="cloud-daily" class="mt-3 border-t border-white/10 pt-3 min-w-0" aria-label="雲端個人研究日報">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <strong class="text-sm text-white">雲端個人研究日報</strong>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" class="terminal-secondary-button" :disabled="dailyBusy" @click="readDaily">{{ cloudDaily ? '重新整理' : '查看最新日報' }}</button>
+                                <button type="button" class="terminal-secondary-button" v-if="cloudDaily || dailyBusy" @click="closeDaily">關閉</button>
+                            </div>
+                        </div>
+                        <p role="status" class="mt-2 text-xs text-gray-300">{{ dailyBusy ? '正在讀取日報…' : cloudDaily?.label || '僅供持有人查看。開啟後可能顯示私人持倉與損益。' }}</p>
+                        <pre v-if="cloudDaily?.body" class="mt-3 text-sm text-gray-200 whitespace-pre-wrap break-words" style="overflow-wrap:anywhere" v-text="cloudDaily.body"></pre>
+                    </section>
                     <div v-if="isLoggedIn && agentSection==='review'" class="mt-3 border-t border-white/10 pt-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div>

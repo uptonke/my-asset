@@ -114,7 +114,7 @@ commit;
 ```
 
 3. 最後設定 GitHub **repository variable** `AOS_DAILY_ENABLED=true`。在 GitHub 開啟 Actions 失敗通知。臺北時間每日 17:05、18:35 觸發，實際起跑可能延遲。也可於當日 17:05 後在 main 手動觸發 AOS private daily research，仍受相同時段及去重限制。休市不讀取帳本、不新增日報。只有行情缺件或讀取逾時允許第二次嘗試。晚於 18:35 首跑僅一次。執行超過 15 分鐘視為中斷，禁止自動重送。
-4. 持有人登入後可呼叫 `GET /rest/v1/rpc/aos_daily_latest_v1` 取得最新執行的 day、status、report。也可在私人 Supabase SQL Editor 查下列紀錄。請看日期，休市或未觸發時可能仍是上一期。HQ 尚未顯示雲端日報。
+4. 持有人登入後可呼叫 `GET /rest/v1/rpc/aos_daily_latest_v1` 取得最新執行的 day、status、report。也可在私人 Supabase SQL Editor 查下列紀錄。請看日期，休市或未觸發時可能仍是上一期。在 Portfolio Terminal 登入後，進入 AGENT 的研究工作台，按「查看最新日報」。只顯示最近一次執行，缺件或失敗時不拿舊報告替代。日期按讀取當下的臺北時間判定，隔日可按「重新整理」。關閉、切換工作台或登出會清除畫面。私人內容不傳入 HQ。
 
 ```sql
 select day,slot,started,status,report from aos_daily.runs
