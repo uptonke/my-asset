@@ -774,6 +774,14 @@ async function taskCenter(page, mobile) {
   assert.equal(await page.innerText('#heading'), '任務中心');
   assert.equal(await page.getAttribute('.public-task', 'data-source'), 'unknown');
   assert.equal(await page.locator('.public-task progress').count(), 0);
+  const teamTask = page.locator('.team-task');
+  assert.match(await teamTask.innerText(), /尚未連接持有人服務/);
+  assert.equal(await teamTask.locator('progress, [data-command]').count(), 0);
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  if (mobile) await screenshot(page, 'team-task-mobile');
+  await teamTask.getByRole('button', { name: '核對私人授權' }).click();
+  assert.equal(await page.innerText('.grant-status'), '授權狀態未知');
+  await page.click('#back');
   const plan = page.locator('.research-plan');
   await plan.locator('.primary').click();
   assert.equal(await page.innerText('.grant-status'), '授權狀態未知');
@@ -786,6 +794,7 @@ async function taskCenter(page, mobile) {
   if (mobile) await screenshot(page, 'tasks-draft-mobile');
   await page.click('.draft-list button');
   await page.getByRole('button', { name: '模擬任務', exact: true }).click();
+  assert.equal(await teamTask.isVisible(), false);
   assert.equal(await page.locator('.sim-tasks progress').count(), 15);
   assert.doesNotMatch(await page.innerText('.sim-tasks'), /Sofia Diaz/);
   await page.selectOption('.sim-tasks select', 'assigned');
@@ -965,9 +974,20 @@ async function grantProjection(page, mobile) {
         fixture.changed_at = fixture.updated_at = Date.now();
         await page.locator('.dept-status').filter({ hasText: text }).waitFor({ timeout: 8000 });
       }
+      await page.click('#tasks');
+      const teamTask = page.locator('.team-task');
+      assert.match(await teamTask.innerText(), /Noah → Aria/);
+      await screenshot(page, 'team-task-desktop');
+      await teamTask.getByRole('button', { name: '查看負責人 · Aria Roy' }).click();
+      assert.match(await page.innerText('.identity'), /Aria Roy/);
+      await page.click('#back');
       fixture.phase = 'COMPLETE';
       fixture.seq++;
       fixture.changed_at = fixture.updated_at = Date.now();
+      await teamTask.getByRole('button', { name: '查看待閱研究' }).click({ timeout: 8000 });
+      assert.equal(await page.getAttribute('.reviews', 'data-source'), 'live');
+      await page.click('#back');
+      assert.equal(await teamTask.isVisible(), true);
       await page.click('#pending');
       await page.getByRole('button', { name: 'AOS 審核' }).click();
       await page.locator('.reviews[data-source="live"]').filter({ hasText: '待閱 1 件 · 受阻 0 件' }).waitFor();
@@ -987,6 +1007,9 @@ async function grantProjection(page, mobile) {
       await page.click('#back');
       assert.match(await inbox.innerText(), /審核狀態未知/);
       assert.doesNotMatch(await inbox.innerText(), /待閱 1 件/);
+      await page.getByRole('button', { name: 'AOS 任務', exact: true }).click();
+      assert.match(await teamTask.innerText(), /狀態未知/);
+      assert.doesNotMatch(await teamTask.innerText(), /待閱研究|負責人|→/);
     }
     await page.click('#close');
   } finally {

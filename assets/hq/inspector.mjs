@@ -887,6 +887,16 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       board.inbox.textContent = summary;
       board.inbox.classList.toggle('attention', attention);
     }
+    if (board) {
+      const role = team.find(r => r.actor === frame.department?.active);
+      const label = role ? '查看負責人 · ' + role.member.name :
+        attention ? (frame.department.inbox === 'BLOCKED' ? '查看受阻研究' : '查看待閱研究') : '核對私人授權';
+      if (board.teamAction.textContent !== label) {
+        board.teamAction.textContent = label;
+        board.teamAction.onclick = () => show(role ? { kind: 'agent', id: role.member.id } :
+          attention ? { kind: 'pending', section: 'aos', origin: selected } : { kind: 'grants' });
+      }
+    }
     const chairTitle = chair.r.name + ' · ' + summary;
     if (chair.pin.title !== chairTitle) {
       chair.pin.title = chairTitle;
