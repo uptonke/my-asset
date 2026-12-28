@@ -1,6 +1,6 @@
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from hashlib import sha256
 from io import BytesIO
@@ -11,10 +11,11 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZIP_DEFLATED
 
 from . import tw_close
+from .risk_alerts import risk_reminders
 from .safe_function_calling import require
 
 
-def quotes(payload, day):
+def quotes(payload, day, *, market=None):
     require(payload is not None, "MISSING_BATCH")
     require(payload["day"] == day, "WRONG_SESSION")
     raw = bytes.fromhex(payload["archive"])
@@ -38,13 +39,18 @@ def quotes(payload, day):
         require(manifest["day"] == day, "WRONG_SESSION")
         result = {}
         for source, run in zip(tw_close.URLS, manifest["runs"], strict=True):
+            if source == tw_close.CALENDAR:
+                continue
+            records = json.loads((root / run["run_id"] / "response.json").read_bytes())
+            if market is not None:
+                market.append(tw_close.summarize(source, records))
             if source == tw_close.LISTED:
                 key, field, suffix = "Code", "ClosingPrice", ".TW"
             elif source == tw_close.OTC:
                 key, field, suffix = "SecuritiesCompanyCode", "Close", ".TWO"
             else:
                 continue
-            for row in json.loads((root / run["run_id"] / "response.json").read_bytes()):
+            for row in records:
                 code, price = row[key], row[field]
                 result[code] = None if code in result or price in ("", "----") else (code + suffix, Decimal(price))
         return result
@@ -127,15 +133,68 @@ def positions(rows, now, previous, before, after):
     return result
 
 
-def report(now, get_batch, get_ledger, progress):
+def morning_summary(row, now):
+    if row is None:
+        return "今日晨報未交付"
+    require(type(row) is dict, "INVALID_MORNING")
+    if set(row) == {"expired"}:
+        expired = date.fromisoformat(row["expired"])
+        require(expired < now.date() and expired.isoformat() == row["expired"], "INVALID_EXPIRY")
+        return f"今日晨報未交付，最近一期已過期 {expired}"
+    require(set(row) == {"version", "date", "at", "count", "headline", "limited"}
+            and row["version"] == "AOS_MACRO_BRIEF_V1" and type(row["limited"]) is bool
+            and type(row["at"]) is int and 0 < row["at"] <= int(now.timestamp() * 1000)
+            and type(row["count"]) is int and 0 <= row["count"] <= 2147483647, "INVALID_MORNING")
+    stamp = datetime.fromtimestamp(row["at"] / 1000, now.tzinfo)
+    require(stamp.date() == now.date() and row["date"] == now.date().isoformat(), "MORNING_DATE")
+    title = row["headline"]
+    require((not row["count"] and title is None) or
+            (row["count"] and isinstance(title, str) and title.strip() and len(title) <= 180
+             and title.isprintable() and "<" not in title and ">" not in title), "INVALID_HEADLINE")
+    summary = f"{stamp:%H:%M}（臺北） · {row['count']} 則"
+    if title:
+        summary += f" · 首則「{title}」"
+    return summary + (" · 來源查核受限" if row["limited"] else "")
+
+
+def closing_risk(rows, result, rules):
+    from .orchestrator import coordinate_holdings
+
+    held = [dict(ticker=code, currency="TWD", shares=float(p.ending), market_value_twd=float(p.closing_value))
+            for code, p in rows.items() if p.ending]
+    if not held:
+        return ["收盤無台股持倉，無法核對配置門檻。"]
+    checked = coordinate_holdings(held)
+    require(abs(Decimal(str(checked["CIO"]["total_twd"])) - result["CRO"]["value"]) < Decimal("0.005"),
+            "CLOSE_VALUE_MISMATCH")
+    risk = checked["CRO"]
+    weights = checked["CIO"]["weights"]
+    lines = [f"前{min(3, len(held))}大持倉合計 {risk['top_three']:.2%} · 集中度 HHI {risk['hhi']:.4f}",
+             "代號  股數  收盤價  市值（TWD）  台股權重  當日損益  單檔跌 1% 減少額（TWD）"]
+    pnl = result["CIO"]["pnl"]
+    for code in sorted(weights, key=lambda k: (-weights[k], k)):
+        p = rows[code]
+        lines.append(f"{code}  {p.ending:f}  {p.close:f}  {p.closing_value:.2f}  {weights[code]:.2%}  "
+                     f"{pnl[code]:+.2f}  {risk['loss_twd_1pct'][code]:.2f}")
+    if rules is None:
+        lines.append("台股風險提醒｜未啟用。可設定 <投資組合代號>.tw-close.alerts.json。")
+    else:
+        lines.extend(risk_reminders(checked, rules))
+    return lines
+
+
+def report(now, get_batch, get_ledger, progress, *, get_morning=None, rules=None):
     from performance_calendar import required_session
     from .orchestrator import coordinate_close
 
     today = now.date()
     require(required_session("XTAI", today).date() == today, "NOT_SESSION")
     previous = required_session("XTAI", today - timedelta(days=1)).date()
-    after = quotes(get_batch(today.isoformat()), today.isoformat())
+    market = [] if get_morning else None
+    after = quotes(get_batch(today.isoformat()), today.isoformat(), market=market)
     before = quotes(get_batch(previous.isoformat()), previous.isoformat())
+    if get_morning:
+        morning = morning_summary(get_morning(), now)
     rows = positions(get_ledger(), now, previous, before, after)
     result = coordinate_close(rows, progress=progress)
     cio, cro = result["CIO"], result["CRO"]
@@ -147,4 +206,18 @@ def report(now, get_batch, get_ledger, progress):
         "研究稽核｜逐檔重算與總額核對通過。",
         "依已入帳買賣淨現金流與未還原收盤價計算。未調整除權息或分割，不含股利、出入金與非台股，非全帳戶報酬。",
     ]
+    if get_morning:
+        pnl = cio["pnl"]
+        highlights = [f"台股損益 TWD {cio['total']:+.2f} · 收盤市值 TWD {cro['value']:.2f}"]
+        for label, sign in (("最大正貢獻", 1), ("最大負貢獻", -1)):
+            amount = max(pnl.values(), key=lambda value: sign * value)
+            if sign * amount > 0:
+                codes = "、".join(code for code, value in pnl.items() if value == amount)
+                highlights.append(f"{label} {codes}（每檔 TWD {amount:+.2f}）")
+        lines = [f"個人研究日報｜{today}（臺北）", *highlights, "",
+                 "一、Muse 國際新聞晨報", morning, "僅供市場背景參考，未推定新聞與個股損益的因果關係。",
+                 "", "二、台股收盤行情｜TWSE、TPEx", *market,
+                 "", "三、個人損益", *lines,
+                 "", "四、收盤持倉與風險提醒｜僅計台股，不含現金及其他資產",
+                 *closing_risk(rows, result, rules), "情境金額不代表損失機率。僅供研究，不構成交易指示。"]
     return "\n".join(lines) + "\n", [previous.isoformat(), today.isoformat()]

@@ -914,9 +914,10 @@ async function closeProjection(page, mobile) {
             const command = JSON.parse(raw);
             if (command.nonce !== reply.nonce || !['list', 'analyze'].includes(command.action)) throw Error();
             reply = { id: command.id, nonce: crypto.randomUUID(), ok: true, grants, checked: Date.now(),
-              terminal: ['positions', 'transactions'], twClose: true };
+              terminal: ['positions', 'transactions'], twClose: true, dailyAvailable: true };
             if (command.action === 'analyze') {
               reply.analyzed = command.targets;
+              if (command.daily === true) reply.daily = true;
               reply.sessions = ['2026-07-09', '2026-07-13'];
             }
           },
@@ -932,6 +933,7 @@ async function closeProjection(page, mobile) {
   await panel.waitFor();
   assert.equal(await page.locator('.grant-analyze').count(), 0);
   assert.equal(await page.isDisabled('.grant-close'), mobile);
+  assert.equal(await page.isDisabled('.grant-daily'), mobile);
   if (mobile) assert.match(await panel.innerText(), /缺交易紀錄/);
   else {
     page.once('dialog', dialog => dialog.accept());
@@ -942,6 +944,12 @@ async function closeProjection(page, mobile) {
   await panel.scrollIntoViewIfNeeded();
   assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
   await screenshot(page, mobile ? 'close-missing-mobile' : 'close-complete-desktop');
+  if (!mobile) {
+    page.once('dialog', dialog => dialog.accept());
+    await page.click('.grant-daily');
+    await page.locator('.grant-status').filter({ hasText: '個人研究日報已產生' }).waitFor();
+    await screenshot(page, 'personal-daily-desktop');
+  }
   await page.click('.dept-disconnect');
   await page.click('#close');
 }

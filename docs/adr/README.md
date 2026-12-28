@@ -80,3 +80,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0033 — Explicit HQ Taiwan close action](0033-hq-close-panel.md) (proposed)
 
 - [ADR 0034 — Connect morning summaries from either entry](0034-hq-morning-connection.md) (proposed)
+
+- [ADR 0035 — Personal Taiwan close research report](0035-personal-daily.md) (proposed)

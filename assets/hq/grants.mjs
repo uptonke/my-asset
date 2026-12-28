@@ -40,6 +40,8 @@ async function request(directory, portfolio, action, args) {
       if (result.closeIssue === 'NOT_SESSION') throw new Error('今日休市，不產生台股盤後報告。');
       if (result.closeIssue === 'MISSING_BATCH') throw new Error('今日或前一交易日的盤後資料尚未齊備。請待兩日資料到齊後重試。');
     }
+    if (result.ok === false && args.daily)
+      throw new Error('日報未完成，請核對登入、授權、晨報、行情及台股風險設定。');
     if (result.ok === false && action === 'analyze')
       throw new Error('分析未完成，請核對三位成員的持倉／交易紀錄授權、登入、估值及本機終端機。');
     if (result.ok === false && action === 'verify') throw new Error('讀取未通過，請核對登入、授權與最新自動估值。');
@@ -58,6 +60,10 @@ async function request(directory, portfolio, action, args) {
     }
     if (result.terminal !== undefined)
       check(Array.isArray(result.terminal) && result.terminal.every(f => ['positions', 'cash', 'nav', 'transactions'].includes(f)));
+    check(result.daily === args.daily);
+    if (result.dailyAvailable !== undefined)
+      check(result.dailyAvailable === true && result.twClose === true);
+    if (args.daily) check(result.dailyAvailable && args.transactions);
     if (!args.transactions) check(result.sessions === undefined);
     if (result.twClose !== undefined)
       check(result.twClose === true && result.terminal?.includes('positions') && result.terminal.includes('transactions'));
@@ -140,6 +146,7 @@ export function grantPanel(node, deptConnection) {
     status.textContent = action.startsWith('revoke') ? '撤銷中・等待服務確認' : '正在核對授權';
     if (action === 'analyze') status.textContent = args.transactions ?
       '正在核對六份授權、回放兩日行情與重算盤後損益' : '正在核對三份授權、分析持倉與重算結果';
+    if (args.daily) status.textContent = '正在核對晨報、盤後行情、持倉與風險門檻';
     if (action === 'verify') status.textContent = '正在核對持有人與估值資料';
     content.replaceChildren();
     try {
@@ -167,7 +174,7 @@ export function grantPanel(node, deptConnection) {
     return input;
   }
 
-  function closePanel(grants, sessions) {
+  function closePanel(grants, sessions, dailyAvailable, daily) {
     const targets = researchTeam(grants);
     const transactions = researchTeam(grants, 'transactions');
     const box = node('section', 'close-panel');
@@ -191,14 +198,23 @@ export function grantPanel(node, deptConnection) {
     }, 'grant-connect grant-close');
     run.disabled = !ready;
     box.append(run);
+    if (dailyAvailable) {
+      const create = button('產生個人研究日報', () => {
+        if (confirm('以六份個人研究授權核對台股持倉與交易，整合 Muse 晨報、盤後行情及台股風險提醒？日報只在私人終端機顯示。'))
+          refresh('analyze', { targets, transactions, daily: true });
+      }, 'grant-connect grant-daily');
+      create.disabled = !ready;
+      box.append(node('p', 'grant-time', '日報整合 Muse 晨報摘要、盤後行情與台股部位。個人提醒須另設台股門檻。'), create);
+    }
     content.append(box);
     if (sessions) {
-      status.textContent = '盤後損益已重算通過，請查看私人終端機。';
+      status.textContent = daily ? '個人研究日報已產生，請查看私人終端機。' :
+        '盤後損益已重算通過，請查看私人終端機。';
       status.scrollIntoView({ block: 'nearest' });
     }
   }
 
-  function display({ checked, grants, terminal, verified, analyzed, twClose, sessions }) {
+  function display({ checked, grants, terminal, verified, analyzed, twClose, sessions, dailyAvailable, daily }) {
     const active = grants.filter(g => g.status === 'active');
     const pending = grants.filter(g => g.status === 'revoking');
     status.textContent = portfolio + ' · ' + active.length + ' 項有效授權';
@@ -211,7 +227,7 @@ export function grantPanel(node, deptConnection) {
         if (confirm('撤銷 ' + portfolio + ' 所有 Agent 的唯讀授權？')) refresh('revoke_all');
       }, 'grant-danger'));
     }
-    if (twClose) closePanel(grants, sessions);
+    if (twClose) closePanel(grants, sessions, dailyAvailable, daily);
     else if (terminal?.includes('positions')) {
       const targets = researchTeam(grants);
       const missing = Object.keys(agents).filter(key => !targets[key]).map(key => agents[key]);
