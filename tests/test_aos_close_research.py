@@ -62,9 +62,12 @@ class PostClose(TestCase):
             grants = self.s.command("grant", **{**self.s.scope, "field": "transactions", "agent": agent})["grants"]
         self.transactions = {g["agent"]: g["id"] for g in grants if g["field"] == "transactions"}
 
-    def run_report(self):
+    def run_report(self, **options):
         def respond(limit):
             path = self.s.http.request.call_args.args[1]
+            if path == "/rest/v1/rpc/morning_status_v1":
+                self.s.paths.append(path)
+                return json.dumps(self.morning).encode()
             if path.startswith("/rest/v1/rpc/aos_tw_close_v1?target="):
                 self.s.paths.append(path)
                 return json.dumps(self.data[path.split("=")[-1]]).encode()
@@ -73,7 +76,7 @@ class PostClose(TestCase):
         with patch("aos.terminal_read.datetime", wraps=datetime) as clock, \
                 patch("aos.terminal_read.open", mock_open()) as tty:
             clock.now.return_value = self.clock
-            result = self.s.command("analyze", targets=self.targets, transactions=self.transactions)
+            result = self.s.command("analyze", targets=self.targets, transactions=self.transactions, **options)
         output = tty().write.call_args.args[0] if tty().write.called else ""
         return result, output
 
@@ -97,7 +100,7 @@ class PostClose(TestCase):
         self.assertEqual(reply["sessions"], [PREVIOUS, TODAY])
         self.assertTrue(reply["twClose"])
         self.assertEqual(set(reply), {"id", "nonce", "checked", "grants", "terminal", "analyzed",
-                                      "ok", "twClose", "sessions"})
+                                      "ok", "twClose", "sessions", "dailyAvailable"})
         self.assertEqual(len(self.s.paths), 4)
 
     def test_missing_authorization(self):
@@ -232,3 +235,90 @@ class PostClose(TestCase):
                 quotes(self.data[TODAY], TODAY)
 
 
+
+    def daily_setup(self):
+        self.authorize()
+        self.morning = dict(version="AOS_MACRO_BRIEF_V1", date=TODAY,
+                            at=int(self.clock.replace(hour=8, minute=30).timestamp() * 1000),
+                            count=4, limited=True, headline="合成利率消息")
+        return self.s.service.db.parent / f"{self.s.service.portfolio}.tw-close.alerts.json"
+
+    def test_daily_report_and_alerts(self):
+        path = self.daily_setup()
+        path.write_text('{"max_single_pct":80,"max_loss_twd_1pct":3,"bands_pct":{"2222":[20,40]}}')
+        path.chmod(0o600)
+        reply, report = self.run_report(daily=True)
+        self.assertTrue(reply["ok"])
+        self.assertTrue(reply["daily"])
+        for item in ("個人研究日報", "合成利率消息", "08:30", "4 則", "來源查核受限", "23000.21",
+                     "上櫃三大法人", "1111", "83.86%", "2222", "16.14%", "3 項超出範圍",
+                     "+33.30", "429.30", "研究稽核", "最大正貢獻 1111", "最大負貢獻 2222"):
+            self.assertIn(item, report)
+        self.assertEqual(len(self.s.paths), 5)
+        for name in ("dept.json", "inbox.json", "reply.json"):
+            raw = json.loads((self.s.service.channel / name).read_text())
+            for item in ("合成利率消息", "33.30", "alerts.json"):
+                self.assertNotIn(item, str(raw))
+
+    def test_daily_missing_expired_and_zero(self):
+        self.daily_setup()
+        for data, label in [(None, "今日晨報未交付"), (dict(expired=PREVIOUS), "已過期 " + PREVIOUS),
+                            ({**self.morning, "count": 0, "headline": None}, "0 則")]:
+            self.morning = data
+            reply, report = self.run_report(daily=True)
+            self.assertTrue(reply["ok"])
+            self.assertIn(label, report)
+            self.assertIn("未啟用", report)
+            self.assertNotIn("合成利率消息", report)
+
+    def test_daily_rejects_unsafe_or_inconsistent_input(self):
+        path = self.daily_setup()
+        original = self.morning
+        for change in (dict(date=PREVIOUS), dict(count=True), dict(headline="消息\n假報告"),
+                       dict(at=original["at"] + 86400000), dict(body="禁止轉送")):
+            self.morning = {**original, **change}
+            reply, report = self.run_report(daily=True)
+            self.assertFalse(reply["ok"])
+            self.assertFalse(report)
+        self.assertFalse(any("portfolio_db" in path for path in self.s.paths))
+        self.s.paths.clear()
+        path.write_text('{"max_single_pct":60}')
+        path.chmod(0o644)
+        self.assertFalse(self.run_report(daily=True)[0]["ok"])
+        self.assertEqual(self.s.paths, [])
+
+    def test_daily_empty_end_and_revocation(self):
+        self.daily_setup()
+        ledger = self.s.row["ledger_data"]
+        ledger[2].update(shares=5, totalCashFlow=565)
+        ledger.pop(3)
+        reply, report = self.run_report(daily=True)
+        self.assertTrue(reply["ok"])
+        self.assertIn("收盤無台股持倉", report)
+        self.assertIn("+15.00", report)
+        self.assertNotIn("最大負貢獻", report)
+        self.s.paths.clear()
+        self.s.command("revoke", target=self.transactions["CRO"])
+        self.assertFalse(self.run_report(daily=True)[0]["ok"])
+        self.assertEqual(self.s.paths, [])
+
+    def test_daily_rejects_rule_injection_and_unverified_close(self):
+        self.daily_setup()
+        for options in [{"daily": 1}, {"daily": True, "rules": {"max_single_pct": 5}}]:
+            self.assertFalse(self.run_report(**options)[0]["ok"])
+        self.assertEqual(self.s.paths, [])
+        self.data[TODAY]["digest"] = "0" * 64
+        reply, output = self.run_report(daily=True)
+        self.assertFalse(reply["ok"])
+        self.assertFalse(output)
+        self.assertEqual(len(self.s.paths), 2)
+
+    def test_daily_does_not_apply_full_portfolio_rules(self):
+        path = self.daily_setup()
+        full = path.parent / f"{self.s.service.portfolio}.alerts.json"
+        full.write_text('{"max_single_pct":1}')
+        full.chmod(0o600)
+        reply, report = self.run_report(daily=True)
+        self.assertTrue(reply["ok"])
+        self.assertIn("未啟用", report)
+        self.assertNotIn("超出範圍", report)

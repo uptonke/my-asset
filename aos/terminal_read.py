@@ -198,14 +198,18 @@ class TerminalSession(OwnerSession):
                 StopIteration, ArithmeticError, RecursionError):
             raise ValueError("SOURCE_UNVERIFIED") from None
 
-    def _close_report(self):
+    def _close_report(self, daily):
         from aos.close_research import report
 
         try:
+            options = {}
+            if daily:
+                options["rules"] = load_rules(self.db.parent / f"{self.portfolio}.tw-close.alerts.json")
+                options["get_morning"] = lambda: self._get("/rest/v1/rpc/morning_status_v1", 4096)
             self._authenticate()
             return report(datetime.now(ZoneInfo("Asia/Taipei")),
                           lambda day: self._get("/rest/v1/rpc/aos_tw_close_v1?target=" + day, 26 * 1024 * 1024),
-                          lambda: self._get(SOURCE, 16 * 1024 * 1024), self._publish)
+                          lambda: self._get(SOURCE, 16 * 1024 * 1024), self._publish, **options)
         except ContractError:
             raise
         except PermissionError:
@@ -214,7 +218,7 @@ class TerminalSession(OwnerSession):
                 StopIteration, ArithmeticError, RecursionError, BadZipFile, CompressionError, EOFError, RuntimeError):
             raise ValueError("CLOSE_UNVERIFIED") from None
 
-    def _analyze(self, targets, transactions):
+    def _analyze(self, targets, transactions, daily):
         scopes = {"positions": targets}
         if self.tw_close:
             scopes["transactions"] = transactions
@@ -237,7 +241,7 @@ class TerminalSession(OwnerSession):
 
         def run():
             if self.tw_close:
-                text, sessions = self._close_report()
+                text, sessions = self._close_report(daily)
                 display(text)
                 return sessions
             path = self.db.parent / f"{self.portfolio}.alerts.json"
@@ -264,6 +268,7 @@ class TerminalSession(OwnerSession):
         reply = self._terminal_reply(command)
         if self.tw_close:
             reply["twClose"] = True
+            reply["dailyAvailable"] = True
         return reply
 
     def _terminal_reply(self, command):
@@ -273,14 +278,19 @@ class TerminalSession(OwnerSession):
             request = command.copy()
             targets = request.pop("targets")
             transactions = request.pop("transactions") if self.tw_close else None
+            daily = request.pop("daily", False) if self.tw_close else False
+            if type(daily) is not bool:
+                raise ValueError("INVALID_COMMAND")
             grants = self.apply(dict(request, action="list"))
             try:
-                sessions = self._analyze(targets, transactions)
+                sessions = self._analyze(targets, transactions, daily)
             except ContractError as error:
                 if self.tw_close and str(error) in ("NOT_SESSION", "MISSING_BATCH"):
                     return dict(ok=False, closeIssue=str(error))
                 raise
             result = dict(ok=True, grants=grants, terminal=list(SUPPORTED), analyzed=targets)
+            if daily:
+                result["daily"] = True
             if self.tw_close:
                 result["sessions"] = sessions
             return result
