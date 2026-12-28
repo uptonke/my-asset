@@ -262,3 +262,26 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+def audit_close(rows, cio, cro):
+    from fractions import Fraction
+
+    total = loss = value = 0
+    if set(rows) != set(cio["pnl"]):
+        return "MISMATCH"
+    for code, p in rows.items():
+        qty = Fraction(p.opening)
+        reference = Fraction(p.close if p.close is not None else p.previous)
+        contribution = qty * (reference - Fraction(p.previous)) if qty else Fraction(0)
+        for delta, flow in p.trades:
+            qty += Fraction(delta)
+            contribution += Fraction(delta) * reference + Fraction(flow)
+        if qty < 0 or (qty and p.close is None) or contribution != cio["pnl"][code]:
+            return "MISMATCH"
+        value += qty * reference
+        total += contribution
+        loss += min(0, contribution)
+    if total != cio["total"] or cro != dict(value=value, loss=loss, shock=value / 100):
+        return "MISMATCH"
+    return "REPRODUCED"

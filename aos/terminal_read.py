@@ -10,6 +10,8 @@ import re
 import sys
 from tempfile import NamedTemporaryFile
 from uuid import UUID, uuid4
+from zipfile import BadZipFile
+from zlib import error as CompressionError
 from zoneinfo import ZoneInfo
 
 from aos.owner_grants import AGENTS, OwnerSession, now, private, serve
@@ -120,7 +122,8 @@ def holdings_report(snapshot, rules=None, *, progress=None):
 class TerminalSession(OwnerSession):
     terminal = True
 
-    def __init__(self, root, owner, key, token):
+    def __init__(self, root, owner, key, token, *, tw_close=False):
+        self.tw_close = tw_close
         self.uid = str(UUID(owner))
         if not re.fullmatch(r"sb_publishable_[\w-]+", key) or not re.fullmatch(r"[\w-]+\.[\w-]+\.[\w-]+", token):
             raise ValueError("INVALID_CREDENTIAL_FORMAT")
@@ -179,11 +182,14 @@ class TerminalSession(OwnerSession):
 
         return self.authorized(target, scope, "read", lambda: self._fetch(field))
 
+    def _authenticate(self):
+        user = self._get("/auth/v1/user", 65536)
+        if user.get("id") != self.uid or user.get("role") != "authenticated" or user.get("is_anonymous") is not False:
+            raise PermissionError("OWNER_REQUIRED")
+
     def _fetch(self, field):
         try:
-            user = self._get("/auth/v1/user", 65536)
-            if user.get("id") != self.uid or user.get("role") != "authenticated" or user.get("is_anonymous") is not False:
-                raise PermissionError("OWNER_REQUIRED")
+            self._authenticate()
             return project(self._get(SOURCE, 16 * 1024 * 1024), field)
         except PermissionError:
             raise
@@ -191,12 +197,35 @@ class TerminalSession(OwnerSession):
                 StopIteration, ArithmeticError, RecursionError):
             raise ValueError("SOURCE_UNVERIFIED") from None
 
-    def _analyze(self, targets):
+    def _close_report(self):
+        from aos.close_research import report
+
+        try:
+            self._authenticate()
+            return report(datetime.now(ZoneInfo("Asia/Taipei")),
+                          lambda day: self._get("/rest/v1/rpc/aos_tw_close_v1?target=" + day, 26 * 1024 * 1024),
+                          lambda: self._get(SOURCE, 16 * 1024 * 1024), self._publish)
+        except PermissionError:
+            raise
+        except (HTTPException, OSError, ImportError, LookupError, AttributeError, TypeError, ValueError,
+                StopIteration, ArithmeticError, RecursionError, BadZipFile, CompressionError, EOFError, RuntimeError):
+            raise ValueError("CLOSE_UNVERIFIED") from None
+
+    def _analyze(self, targets, grants):
         if type(targets) is not dict or set(targets) != set(AGENTS) or not all(
                 isinstance(v, str) for v in targets.values()):
             raise PermissionError("TEAM_REQUIRED")
         requests = [(targets[role], dict(portfolio=self.portfolio, agent=role, purpose="research",
                                         field="positions")) for role in AGENTS]
+
+        if self.tw_close:
+            for role in AGENTS:
+                scope = dict(portfolio=self.portfolio, agent=role, purpose="research", field="transactions")
+                target = next((g["id"] for g in grants if g["status"] == "active"
+                               and all(g[k] == v for k, v in scope.items())), None)
+                if not target:
+                    raise PermissionError("TEAM_REQUIRED")
+                requests.append((target, scope))
 
         def display(text):
             try:
@@ -206,6 +235,9 @@ class TerminalSession(OwnerSession):
                 raise ValueError("PRIVATE_TERMINAL_REQUIRED") from None
 
         def run():
+            if self.tw_close:
+                display(self._close_report())
+                return
             path = self.db.parent / f"{self.portfolio}.alerts.json"
             try:
                 rules = load_rules(path)
@@ -232,7 +264,7 @@ class TerminalSession(OwnerSession):
             request = command.copy()
             targets = request.pop("targets")
             grants = self.apply(dict(request, action="list"))
-            self._analyze(targets)
+            self._analyze(targets, grants)
             return dict(ok=True, grants=grants, terminal=list(SUPPORTED), analyzed=targets)
         if command["action"] != "verify":
             reply = super().reply(command)
@@ -251,12 +283,14 @@ class TerminalSession(OwnerSession):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("directory", type=Path)
+    parser.add_argument("--tw-close", action="store_true")
     args = parser.parse_args()
     if not sys.stdin.isatty():
         raise SystemExit("INTERACTIVE_TERMINAL_REQUIRED")
     try:
         service = TerminalSession(args.directory, os.environ["AGENT_OWNER_UID"],
-                                  os.environ["SUPABASE_PUBLISHABLE_KEY"], getpass("Owner access token: "))
+                                  os.environ["SUPABASE_PUBLISHABLE_KEY"], getpass("Owner access token: "),
+                                  tw_close=args.tw_close)
     except (KeyError, ValueError):
         raise SystemExit("CHECK_OWNER_CONFIGURATION") from None
     serve(service)
