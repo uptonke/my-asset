@@ -27,7 +27,7 @@ jobs:
     if: >-
       github.repository == 'uptonke/my-asset' &&
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      ((github.event_name == 'schedule' && vars.AOS_CRON_SOURCE != 'supabase') || github.event_name == 'workflow_dispatch') &&
       vars.AOS_CLOSE_ENABLED == 'true'
     environment: aos-tw-close
     runs-on: ubuntu-latest

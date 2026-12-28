@@ -1,0 +1,11 @@
+# ADR 0037 — Opt-in cloud daily research
+
+Proposed · 2026-12-28 · Base 63c8dbc4a5f126d9c241be8685958a26ad44611f
+
+ADR 0036 stops with the owner's machine. Add a separate disabled workflow for one owner and portfolio_db row 1. This expands trust to reviewed main, the GitHub-hosted runner and its dependencies, and Supabase private storage. It neither imports SQLite grants nor changes local operation. Never run both schedulers for the same portfolio. A permanent VM and storing an owner session are unnecessary.
+
+The worker uses a fixed HTTPS host and a single-purpose random credential. The publishable key only selects the anonymous API role. A private policy binds the credential digest to the current owner mapping and all six cloud monitor scopes. A new grant generation invalidates outstanding claims. Each RPC locks policy during admission. An in-flight read can complete before revocation. Subsequent reads and publication require a still-valid ticket. Key compromise could expose the projected inputs or allow a forged report during a window. The worker is trusted to perform validation, not independently attested by SQL. Never enable without authorizing that boundary.
+
+The worker validates the latest snapshot and normalized ledger in memory. It reads dates and assets for NAV history, the latest valuation, and only ledger fields used by parsing and fingerprinting. These include other asset classes for reconciliation. Only the Taiwan close analysis enters the report. Reuse ADR 0035 calculations, session calendar, archive checks and three-agent audit unchanged. No model, trades, financial source writes, public report artifacts or HQ access. The owner RPC returns the latest dated attempt, including failures. Database administrators can access stored plaintext. Retention is indefinite pending an owner decision.
+
+Check with synthetic archives, hand-computed TWD totals and negative cases in Validate Performance Attribution. Exercise access, scope changes, duplicate claims and owner isolation on disposable PostgreSQL 16/17 in Validation Gate. No frontend build. CI and hosted acceptance remain separate. See [activation and rollback](../development/AOS_PERSONAL_DAILY.zh-TW.md#p-2).

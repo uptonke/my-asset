@@ -91,3 +91,47 @@ PYTHONPATH=scripts python3 -m aos.terminal_read "$HOME/aos-owner" --auto-daily
 日報內容與個人風險門檻提醒僅在私人終端機顯示。異常會印出固定文字並發出終端機響鈴訊號，實際聲音取決於終端機設定。HQ 僅顯示同一服務當天的狀態，沒有手機背景推播。排程不補跑昨天的報告。手動出報不抵銷自動排程。
 
 合成測試涵蓋正常交付、晚啟動、補試、重啟、工作中斷、休市、授權撤銷與資料異常。正式驗收仍需兩個交易日封存及有效持有人服務。回退時停止服務並還原本段程式，舊版不使用新增的本機 daily_runs 表。
+
+## P-2
+
+### 雲端個人研究日報
+
+預設關閉。採用 [ADR 0037](../adr/0037-aos-cloud-daily.md)。正式建表、私人資料交由 GitHub 託管執行器處理、儲存日報、設定憑證及啟用排程均需另行核准。合併不會開通。原本的 HQ 本機授權、撤銷及通知只管本機。雲端版使用獨立的六份定期監控授權。
+
+啟用前確認 N-2 兩個相鄰交易日的封存、Muse 晨報表、持有人對應表及已驗證的 Portfolio Terminal 快照。停用本機自動日報以免跨系統重複。以下步驟限核准後操作。
+
+1. 以資料庫管理員套用 `sql/aos_cloud_daily_v1.sql`。在 GitHub 建立只限 main 的 Environment `aos-cloud-daily`，設定變數 `SUPABASE_PUBLISHABLE_KEY`。以密碼管理器產生 32 個隨機位元組，轉成 64 個小寫十六進位字元，存為該環境的 secret `AOS_DAILY_KEY`。不得使用持有人 JWT 或 service role。
+2. 在私人環境對該 64 字元字串取 SHA-256（UTF-8、無換行），下方僅填摘要及已核對的持有人 UUID。只在私人 SQL Editor 執行。確認第一筆新增恰為一列。選配的 consent.rules 為前述台股門檻 JSON，未設定時不啟用門檻。雲端不讀本機設定檔。
+
+```sql
+begin;
+insert into aos_daily.consent(owner_uid,key_hash)
+select owner_uid,decode('<SHA256_HEX>','hex') from public.price_reader_owner_v105
+where id=1 and owner_uid='<OWNER_UUID>'::uuid;
+insert into aos_daily.scopes select agent,field from unnest(array['CIO','CRO','AUDITOR']) agent
+cross join unnest(array['positions','transactions']) field;
+commit;
+```
+
+3. 最後設定 GitHub **repository variable** `AOS_DAILY_ENABLED=true`。在 GitHub 開啟 Actions 失敗通知。臺北時間每日 17:05、18:35 觸發，實際起跑可能延遲。也可於當日 17:05 後在 main 手動觸發 AOS private daily research，仍受相同時段及去重限制。休市不讀取帳本、不新增日報。只有行情缺件或讀取逾時允許第二次嘗試。晚於 18:35 首跑僅一次。執行超過 15 分鐘視為中斷，禁止自動重送。
+4. 持有人登入後可呼叫 `GET /rest/v1/rpc/aos_daily_latest_v1` 取得最新執行的 day、status、report。也可在私人 Supabase SQL Editor 查下列紀錄。請看日期，休市或未觸發時可能仍是上一期。HQ 尚未顯示雲端日報。
+
+```sql
+select day,slot,started,status,report from aos_daily.runs
+order by day desc,slot desc limit 2;
+```
+
+DELIVERED 為完整交付。PARTIAL 已存日報，晨報缺件或過期。RETRY 等待補試。UNAVAILABLE、BLOCKED、INTERRUPTED 或無法確認交付時，請核對授權、來源和執行紀錄。PARTIAL 及無法確認完整交付會使工作失敗以觸發 GitHub 通知。個人門檻明細僅在私人報告內。排程未被觸發時無法由該工作發送通知。
+
+撤銷任一範圍可在 SQL Editor 執行 `delete from aos_daily.scopes where agent='CRO' and field='positions';`（依實際範圍調整）。重授時補回該列。全停或回退先刪除 `aos_daily.consent` 的授權列並清空 `aos_daily.scopes`，關閉 repository variable、取消尚在執行的工作並移除單用途 secret。保留 runs 及來源封存。必要時撤銷 anon 對 worker RPC 的執行權並還原 PR。再啟用時換新金鑰。
+
+驗收時對照同一日、相同資料和門檻的本機手動報告，逐項核對損益、權重、風險及稽核結果。確認對外紀錄只有固定訊息，同日重跑不新增報告。合成驗證由 CI 執行，正式交付仍待授權與實測。
+
+### Supabase Cron 切換
+
+09:15 臺北時間直接執行 morning_private.deliver 的 check，結果寫入 morning_private.attempts。缺件仍由原通知端告警。保留 Muse 08:30 產製。外部檢查仍可另行執行。
+
+1. 確認 main 已有兩份 workflow 的切換條件，Supabase Cron 使用 GMT，沿用已安裝於 price_sync_private 的 http 擴充。Vault 建立 AOS_GITHUB_DISPATCH_TOKEN，使用只限 my-asset 的 fine-grained token，Actions 讀寫權限。GitHub 此權限涵蓋該 repo 其他工作流，請設定期限並在到期前輪替。
+2. 於時段外套用 sql/aos_cron_v1.sql，確認 cron.job 的五個工作。將 GitHub repository variable AOS_CRON_SOURCE 設為 supabase，停用原生 schedule 的執行工作，保留 workflow_dispatch。若未開通私人日報，排程不讀私人資料。原有 AOS_CLOSE_ENABLED 和 AOS_DAILY_ENABLED 仍各自控制執行。
+3. 核對 cron.job_run_details、GitHub workflow_dispatch 的時間與結果和實際入庫紀錄。HTTP 成功僅證實受理，Actions 仍可能排隊。18:00 補抓與 18:35 補試沿用各自的去重檢查。
+4. 回退時以 cron.unschedule 逐一移除 aos-close-primary-v1、aos-close-retry-v1、aos-daily-primary-v1、aos-daily-retry-v1，移除 AOS_CRON_SOURCE 並撤銷 token。晨報可獨立以 cron.unschedule('aos-morning-check-v1') 停用。
