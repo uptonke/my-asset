@@ -109,6 +109,15 @@ async function benchmark() {
   }
   await page.close();
 }
+async function checkSignals(page) {
+  const labels = await page.locator('.signal:visible').evaluateAll(nodes =>
+    nodes.map(node => node.getBoundingClientRect().toJSON()));
+  assert.ok(labels.length <= 4);
+  for (const [i, a] of labels.entries())
+    for (const b of labels.slice(i + 1))
+      assert.ok(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+}
+
 async function walkThrough() {
   const { page, files } = await open();
   await page.addInitScript(() => {
@@ -128,6 +137,7 @@ async function walkThrough() {
   assert(renderer.includes('/assets/hq/view.mjs'));
   assert(renderer.includes('/assets/hq/vendor/three.module.min.js'));
   const canvas = page.locator('#office3d');
+  await checkSignals(page);
   const first = await screenshot(page, 'office');
   const png = PNG.sync.read(first);
   // Dark furniture/agents, varied room colours and the centre of the cutaway.
@@ -552,6 +562,7 @@ async function portraitControls() {
   await page.click('#retry');
   await rendered(page);
   await page.mouse.move(2, 2);
+  await checkSignals(page);
   await screenshot(page, 'portrait');
   const checkPins = async (expected) => {
     const pins = await page

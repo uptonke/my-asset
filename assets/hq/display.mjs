@@ -44,3 +44,21 @@ export function nextScale(scale, ms) {
   if (ms < 28) return scale;
   return scale === 1 ? 0.85 : scale === 0.85 ? 0.7 : 0.6;
 }
+
+const labelSides = [1, -1];
+const iconSide = [1];
+
+export function placeSignal(hit, monitor, view, pins, placed) {
+  const { width, top, bottom, half, scale } = view;
+  const y = Math.round(hit.y - scale * 0.72);
+  if (y < top || y > bottom) return null;
+  const radius = monitor ? 68 : 18;
+  for (const side of monitor ? labelSides : iconSide) {
+    const x = Math.round(hit.x + side * scale * 0.48);
+    if (x < radius || x > width - radius) continue;
+    if (pins.some(p => Math.abs(p.x - x) < half + radius && Math.abs(p.y - y) < 42)) continue;
+    if (placed.some(p => Math.abs(p.x - x) < p.radius + radius && Math.abs(p.y - y) < 30)) continue;
+    return { x, y, radius };
+  }
+  return null;
+}
