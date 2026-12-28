@@ -10664,7 +10664,10 @@ chartFire.update();
             }
             const gmm = !detail ? detailState : lab?.gmm?.status === 'OK' ? 'OK' : 'UNKNOWN';
             const alignment = ['OK', 'CHECK'].includes(lab?.global_alignment?.status) ? lab.global_alignment.status : 'UNKNOWN';
-            return { version: 'AOS_QUANT_STATUS_V1', sent, econ, gmm, alignment, factor, acf, mc, mcAt };
+            const snapshot = { version: 'AOS_QUANT_STATUS_V1', sent, econ, gmm, alignment, factor, acf, mc, mcAt };
+            const last = time(ops.mc_last_success_at);
+            if (mc !== 'RESEARCH_ONLY' && last > 0 && last < (mcAt ?? published)) snapshot.mcLastSuccess = last;
+            return snapshot;
         }
         const quantSharing = ref(false), quantNotice = ref('');
         let quantChannel, quantTimeout;
