@@ -245,7 +245,8 @@ class PostClose(TestCase):
         path = self.daily_setup()
         path.write_text('{"max_single_pct":80,"max_loss_twd_1pct":3,"bands_pct":{"2222":[20,40]}}')
         path.chmod(0o600)
-        reply, report = self.run_report(daily=True)
+        with patch("aos.terminal_read.now", return_value=int(self.clock.timestamp() * 1000)):
+            reply, report = self.run_report(daily=True)
         self.assertTrue(reply["ok"])
         self.assertTrue(reply["daily"])
         for item in ("個人研究日報", "合成利率消息", "08:30", "4 則", "來源查核受限", "23000.21",
@@ -253,10 +254,16 @@ class PostClose(TestCase):
                      "+33.30", "429.30", "研究稽核", "最大正貢獻 1111", "最大負貢獻 2222"):
             self.assertIn(item, report)
         self.assertEqual(len(self.s.paths), 5)
-        for name in ("dept.json", "inbox.json", "reply.json"):
+        risk = self.s.service.channel / "risk.json"
+        self.assertEqual(json.loads(risk.read_bytes())["status"], "ALERT")
+        self.assertEqual(json.loads(risk.read_bytes())["day"], TODAY)
+        for name in ("dept.json", "inbox.json", "reply.json", "risk.json"):
             raw = json.loads((self.s.service.channel / name).read_text())
             for item in ("合成利率消息", "33.30", "alerts.json"):
                 self.assertNotIn(item, str(raw))
+
+        self.assertTrue(self.run_report()[0]["ok"])
+        self.assertFalse(risk.exists())
 
     def test_daily_missing_expired_and_zero(self):
         self.daily_setup()
