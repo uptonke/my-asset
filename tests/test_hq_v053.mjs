@@ -146,3 +146,13 @@ test('HQ distinguishes unavailable, failed and uncomputed results without report
   assert.match(expired.join(' '), /過期/);
   assert.doesNotMatch(expired.join(' '), /LIVE|GMM|ACF/);
 });
+
+test('HQ separates last successful MC from the current blocked attempt', () => {
+  const row = structuredClone(report);
+  row.monte_carlo_research.status = 'BLOCKED';
+  row.ops_metadata.mc_last_success_at = '2026-12-18T03:00:00Z';
+  const item = project(row, detail, now);
+  assert.match(quantSummary(item, now).at(-1), /受阻.*上次成功.*12\/18.*11:00/);
+  assert.equal(quantSummary({ ...item, mcLastSuccess: now + 1 }, now), null);
+  assert.equal(quantSummary({ ...item, mc: 'RESEARCH_ONLY' }, now), null);
+});

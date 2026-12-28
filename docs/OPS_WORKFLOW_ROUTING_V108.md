@@ -26,3 +26,8 @@ Same-base reuse retains untouched active modules unchanged. Full base refresh mu
 ## Acceptance
 
 CI must pass including OPS synthetic tests, normal attribution, agent tests and browser acceptance. After merge run Update MC Optimizer Research once on main against fresh valid base and inspect OPS_REUSE_VERIFIED_ECON / absence of BUILD_REPORT / MC_OPTIMIZER_RESEARCH / seal + CAS + both readbacks. Compare untouched MC/AGENT module values and original base timestamp; verify failed source reuse does not publish. Then test full base rebuild and stale isolation, MC-only lane and diagnostics (no writes). No migration, flag changes, paid calls, or direct production data modifications in this PR. Real-data acceptance and performance gain must be measured, not assumed.
+### Weekly MC
+
+On main, the direct Sunday 00:30 UTC (08:30 Taipei) schedule always rebuilds the LEGACY base and runs the same full MC calculation as manual MC with backtesting and the default 104-origin budget. This schedule runs even with all prospective flags off. It does not enable optimizer, archive or optional innovation diagnostics. Other callers and controller BASE keep their routing.
+
+After publication, partial MC raises an Actions warning. Blocked or missing MC fails the final check without rolling back the base. A runner timeout or publication failure can still prevent the entire update. HQ reports the current status and can show a previous successful timestamp from ops_metadata.mc_last_success_at. Only RESEARCH_ONLY counts as success. Prior results remain inactive. Revert the change to restore the prior opt-in schedule.

@@ -3,7 +3,6 @@ name: Update Private Performance Attribution
 run-name: ${{ inputs.perf_control_request && format('PERF control {0}', inputs.perf_control_request) || '' }}
 on:
   schedule:
-    # Sunday 08:30 Taipei; opt-in only, before the next equity week.
     - cron: '30 0 * * 0'
   workflow_dispatch:
     inputs:
@@ -55,7 +54,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   update:
-    if: github.event_name != 'schedule' || vars.ECON_PROSPECTIVE_ENABLED == 'true' || vars.MC_PROSPECTIVE_ENABLED == 'true' || vars.MC_DCC_PROSPECTIVE_ENABLED == 'true' || vars.MC_ALLOC_PROSPECTIVE_ENABLED == 'true' || github.workflow != 'Update Private Performance Attribution'
+    if: github.event_name != 'schedule' || github.workflow != 'Update Private Performance Attribution' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -105,6 +104,7 @@ jobs:
           python -m pip install 'psycopg[binary]==3.3.10'
           python -c 'import os,pathlib; p=pathlib.Path(os.environ["RUNNER_TEMP"])/"perf-db-ca-v113.pem"; v=os.environ["PERF_DB_CA_PEM_V113"]; assert v.startswith("-----BEGIN CERTIFICATE-----"); p.write_text(v); p.chmod(0o600)'
       - name: Publish private report only
+        id: publish
         env:
           PERF_CONTROL_REQUEST: ${{ inputs.perf_control_request || '' }}
           # Dedicated runner read-only credential; never forward the dispatch credential.
@@ -149,3 +149,13 @@ jobs:
           FINMIND_TOKEN: ${{ !inputs.perf_control_request && secrets.FINMIND_TOKEN || '' }}
           MC_ORIGIN_BUDGET: ${{ inputs.perf_control_request && '104' || (inputs.origin_budget || '104') }}
         run: python scripts/build_performance_attribution.py
+      - name: Check weekly Monte Carlo after publication
+        if: github.event_name == 'schedule' && github.workflow == 'Update Private Performance Attribution' && github.ref == 'refs/heads/main'
+        env:
+          RESULT: ${{ steps.publish.outputs.weekly_mc }}
+        run: |
+          case "$RESULT" in
+            complete) echo "Weekly Monte Carlo completed" ;;
+            partial) echo "::warning::Weekly Monte Carlo partially completed. Review the private research report." ;;
+            *) echo "::error::Weekly Monte Carlo blocked or missing after base publication."; exit 1 ;;
+          esac

@@ -1043,7 +1043,7 @@ def main():
     with publish_stage("CONNECT_AND_FETCH"):
         client=q.connect_supabase()
         row=q.fetch_portfolio_row(client)
-    from performance_ops_v108 import MODES, reuse_report, annotate, base_stamp, optimizer_refresh_requested, carry_verified_optimizer
+    from performance_ops_v108 import MODES, weekly_mc, reuse_report, annotate, base_stamp, optimizer_refresh_requested, carry_verified_optimizer
     mode=os.getenv("OPS_MODE","LEGACY")
     if mode not in MODES:raise ValueError("OPS_MODE_INVALID")
     reuse=mode in ("MC","MC_OPT")
@@ -1150,7 +1150,8 @@ def main():
     # Research-only Monte Carlo is derived from this exact report before the
     # existing atomic parent/chunk publication; never logs holdings or metrics.
     # A Monte Carlo failure must not block unrelated private attribution.
-    if mode in ("MC","ALL") or (mode=="LEGACY" and os.getenv("MC_PRIVATE_REPORT_ENABLED","false").lower()=="true"):
+    scheduled_mc=weekly_mc(mode,os.environ)
+    if scheduled_mc or mode in ("MC","ALL") or (mode=="LEGACY" and os.getenv("MC_PRIVATE_REPORT_ENABLED","false").lower()=="true"):
         updated.add("monte_carlo_research")
         from contextlib import redirect_stdout,redirect_stderr
         with publish_stage("MONTE_CARLO_RESEARCH"):
@@ -1311,6 +1312,11 @@ def main():
         else:
             abandon_current_reuse(runtime)
             if runtime.incremental:runtime.incremental_status="NO_RESEARCH_REPORT_PUBLISHED"
+    if scheduled_mc:
+        status=report["monte_carlo_research"]["status"]
+        outcome={"RESEARCH_ONLY":"complete","PARTIAL_RESEARCH":"partial"}.get(status,"blocked")
+        with open(os.environ["GITHUB_OUTPUT"],"a") as output:
+            print("weekly_mc="+outcome,file=output)
     if iam_enabled(os.environ):
         print("PERFORMANCE_ATTRIBUTION_COMMITTED_UNVERIFIED",flush=True)
     else:

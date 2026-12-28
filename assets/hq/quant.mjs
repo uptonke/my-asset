@@ -21,7 +21,9 @@ const taipei = new Intl.DateTimeFormat('zh-TW', {
 
 export function quantSummary(item, now = Date.now(), includeExpired = false) {
   const valid = t => Number.isSafeInteger(t) && t > 0 && t <= item.sent;
-  if (item?.version !== 'AOS_QUANT_STATUS_V1' || Object.keys(item).length !== 9 ||
+  const hasLast = item != null && Object.hasOwn(item, 'mcLastSuccess');
+  if (item?.version !== 'AOS_QUANT_STATUS_V1' || Object.keys(item).length !== (hasLast ? 10 : 9) ||
+      (hasLast && (!valid(item.mcLastSuccess) || item.mc === 'RESEARCH_ONLY' || item.mcLastSuccess >= (item.mcAt ?? item.sent))) ||
       (!detailStates.has(item.gmm) && !['OK', 'UNKNOWN'].includes(item.gmm)) || !['OK', 'CHECK', 'UNKNOWN'].includes(item.alignment) ||
       !Number.isSafeInteger(item.sent) || item.sent > now || now - item.sent > 15000 ||
       !valid(item.econ) || !factors.has(item.factor) || !diagnostics.has(item.acf) ||
@@ -46,6 +48,7 @@ export function quantSummary(item, now = Date.now(), includeExpired = false) {
   } else lines.push('ECON · 基礎報告已過期 ' + taipei.format(item.econ));
   lines.push('Monte Carlo · ' + (mcFresh ? taipei.format(item.mcAt) + ' · ' + monteCarlo.get(item.mc)
     : item.mcAt === null ? monteCarlo.get(item.mc) : '已過期 ' + taipei.format(item.mcAt)));
+  if (hasLast) lines[lines.length - 1] += ' · 上次成功 ' + taipei.format(item.mcLastSuccess);
   return lines;
 }
 
