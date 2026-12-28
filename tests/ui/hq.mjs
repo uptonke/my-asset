@@ -509,7 +509,7 @@ async function portraitControls() {
     assert.ok(width > 450 && height >= 44);
     await room.tap({ position: { x: width - 12, y: height / 2 } });
     assert.equal(await page.innerText('#heading'), title);
-    assert.match(await page.innerText('.summary'), /編制 . 人 · 已完成 . · 待核准 . · 受阻 ./);
+    assert.match(await page.innerText('.summary'), /^編制 \d+ 人 · 模擬活動 · 已完成 \d+ · 待核准 \d+ · 受阻 \d+$/);
     await page.click('#close');
   }
   assert.ok(
