@@ -1675,6 +1675,42 @@ time {
   border-block: 1px solid var(--edge);
   padding-bottom: 12px;
 }
+.phase-history {
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.phase-history summary {
+  padding: 12px 0;
+  color: var(--blue);
+  font-weight: 600;
+  cursor: pointer;
+}
+.phase-history ol {
+  margin: 8px 0 12px 5px;
+  padding: 0 0 0 14px;
+  border-left: 2px solid var(--edge);
+}
+.phase-history li {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  padding: 5px 0;
+}
+.phase-history li::before {
+  content: '';
+  position: absolute;
+  left: -19px;
+  top: 10px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+.phase-history time {
+  font-size: 12px;
+  color: #53667f;
+  font-variant-numeric: tabular-nums;
+}
 .team-task .link {
   width: 100%;
 }

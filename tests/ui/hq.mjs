@@ -777,6 +777,7 @@ async function taskCenter(page, mobile) {
   assert.equal(await page.locator('.public-task progress').count(), 0);
   const teamTask = page.locator('.team-task');
   assert.match(await teamTask.innerText(), /尚未連接持有人服務/);
+  assert.equal(await teamTask.locator('.phase-history').isVisible(), false);
   assert.equal(await teamTask.locator('progress, [data-command]').count(), 0);
   assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
   if (mobile) await screenshot(page, 'team-task-mobile');
@@ -1008,6 +1009,13 @@ async function grantProjection(page, mobile) {
       assert.equal(await page.getAttribute('.reviews', 'data-source'), 'live');
       await page.click('#back');
       assert.equal(await teamTask.isVisible(), true);
+      const history = teamTask.locator('.phase-history');
+      await history.locator('summary').click();
+      assert.equal(await history.locator('li').count(), 4);
+      assert.match(await history.innerText(), /臺北.*Noah.*Aria.*Ravi.*研究完成/s);
+      assert.doesNotMatch(await history.innerText(), /準備資料|產出報告/);
+      assert.ok(!(await history.innerText()).includes(fixture.run_id));
+      await screenshot(page, 'research-history-desktop');
       await page.click('#pending');
       await page.getByRole('button', { name: 'AOS 審核' }).click();
       await page.locator('.reviews[data-source="live"]').filter({ hasText: '待閱 1 件 · 受阻 0 件' }).waitFor();
@@ -1029,6 +1037,8 @@ async function grantProjection(page, mobile) {
       assert.doesNotMatch(await inbox.innerText(), /待閱 1 件/);
       await page.getByRole('button', { name: 'AOS 任務', exact: true }).click();
       assert.match(await teamTask.innerText(), /狀態未知/);
+      assert.equal(await history.isVisible(), false);
+      assert.equal(await history.locator('li').count(), 0);
       assert.doesNotMatch(await teamTask.innerText(), /待閱研究|負責人|→/);
     }
     await page.click('#close');

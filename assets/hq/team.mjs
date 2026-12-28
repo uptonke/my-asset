@@ -21,6 +21,14 @@ const roles = [
 
 export const team = roles.map(role => ({ ...role, member: staff.find(a => a.role === role.role) }));
 
+export function researchHistory(previous, next) {
+  if (!next.run_id) return [];
+  const sameRun = previous?.stream === next.stream && previous.run_id === next.run_id;
+  const history = sameRun ? previous.history : [];
+  if (history.at(-1)?.phase === next.phase) return history;
+  return [...history, { phase: next.phase, at: next.changed_at }];
+}
+
 export function teamLinks(node, open) {
   const group = node('section', 'research-team');
   group.append(node('h3', '', '私人研究團隊'), node('p', 'dept-status'));

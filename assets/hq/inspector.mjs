@@ -900,6 +900,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       board.inbox.classList.toggle('attention', attention);
     }
     if (board) {
+      if (frame.department) board.updateHistory(frame.department.history);
       const role = team.find(r => r.actor === frame.department?.active);
       const label = role ? '查看負責人 · ' + role.member.name :
         attention ? (frame.department.inbox === 'BLOCKED' ? '查看受阻研究' : '查看待閱研究') : '核對私人授權';
