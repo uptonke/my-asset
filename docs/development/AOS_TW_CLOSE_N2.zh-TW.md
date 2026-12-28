@@ -26,7 +26,7 @@ GitHub Actions 每日 UTC 08:30、10:00 觸發，對應台北 16:30、18:00；�
 ## 另行授權後啟用
 
 1. 由資料庫管理者套用 `sql/aos_tw_close_v1.sql`，確認專用角色 `aos_close_writer` 未繼承其他角色，沒有私人表或無關 RPC 的存取權。預設 NOLOGIN。由管理者以安全通道設定獨立密碼並開放登入，不得使用 postgres、service_role 或晨報憑證。
-2. 建立 GitHub Environment `aos-tw-close`，僅允許 main。環境變數 `AOS_CLOSE_HOST` 填 Supabase Session Pooler 主機名稱，環境 Secret `AOS_CLOSE_PASSWORD` 填專用密碼。程式固定專案、5432、verify-full 與 Ubuntu 信任庫。憑證驗證失敗時不得降級。
+2. 建立 GitHub Environment `aos-tw-close`，僅允許 main。環境變數 `AOS_CLOSE_HOST` 填 Supabase Session Pooler 主機名稱，環境 Secret `AOS_CLOSE_PASSWORD` 填專用密碼。程式固定專案、5432、verify-full 與經 SHA-256 校驗的 Supabase Root 2021 CA（`aos/supabase-prod-ca-2021.crt`）。憑證驗證失敗時不得降級。
 3. 確認 CI 通過及通知設定後，將 repository variable `AOS_CLOSE_ENABLED` 設為 `true`。觀察首輪入庫及 18:00 已交付跳過，核對 GitHub 摘要與資料庫當日紀錄。請勿刪除正式資料來測試告警。
 4. 回退時先停用變數，取消在途工作，將專用角色改為 NOLOGIN 並撤銷環境密碼。保留既有報告和稽核證據。可回退程式，不影響 N-1 手動操作。
 

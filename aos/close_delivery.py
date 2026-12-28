@@ -66,6 +66,17 @@ def bundle(root, day, pin):
     return manifest, report.decode(), buffer.getvalue()
 
 
+SUPABASE_CA = Path(__file__).resolve().with_name("supabase-prod-ca-2021.crt")
+SUPABASE_CA_SHA256 = "700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7"
+
+
+def ca_bundle():
+    body = SUPABASE_CA.read_bytes()
+    if sha256(body).hexdigest() != SUPABASE_CA_SHA256:
+        raise ValueError("DATABASE_CA_MISMATCH")
+    return str(SUPABASE_CA)
+
+
 def database(day, batch=None):
     import psycopg
 
@@ -73,9 +84,10 @@ def database(day, batch=None):
     password = os.environ["AOS_CLOSE_PASSWORD"]
     if not re.fullmatch(r"aws-[0-9]+-[a-z0-9-]+\.pooler\.supabase\.com", host) or not password:
         raise ValueError("DATABASE_CONFIG")
+    ca_path = ca_bundle()
     try:
         with psycopg.connect(host=host, port=5432, dbname="postgres", user="aos_close_writer.yrccanqxzrcoknzabifz",
-                             password=password, sslmode="verify-full", sslrootcert="/etc/ssl/certs/ca-certificates.crt",
+                             password=password, sslmode="verify-full", sslrootcert=ca_path,
                              connect_timeout=10) as conn:
             if conn.execute("select current_user, session_user").fetchone() != ("aos_close_writer", "aos_close_writer"):
                 raise ValueError("ROLE_MISMATCH")

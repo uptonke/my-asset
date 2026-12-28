@@ -149,6 +149,7 @@ def render_brief(event, finding):
 
 
 def batch_result(root, day, runs):
+    root = Path(root).resolve()
     parts = []
     require(1 <= len(runs) <= len(URLS))
     for source, item in zip(URLS, runs):
@@ -177,6 +178,7 @@ def capture(root, day):
     target = date.fromisoformat(day)
     if target.isoformat() != day or target > datetime.now(TAIPEI).date():
         raise ValueError("invalid market date")
+    root = Path(root).resolve()
     root.mkdir(parents=True)
     runs = []
     for source in URLS:
