@@ -698,6 +698,48 @@ async function portraitControls() {
   await page.reload();
   await page.waitForSelector('#directory');
   assert.equal(await page.innerText('#speed [aria-pressed=true]'), '1×');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => sessionStorage.setItem('hq.display.v1', JSON.stringify({ mode: '3d', reduced: true, labels: true })));
+  const quantKey = 'quant-' + crypto.randomUUID();
+  await page.addInitScript(id => {
+    if (location.hash !== '#' + id) return;
+    const channel = window.quantCompactFixture = new BroadcastChannel(id);
+    channel.onmessage = event => {
+      if (event.data !== 'READ') return;
+      const sent = Date.now();
+      channel.postMessage({ version: 'AOS_QUANT_STATUS_V1', sent, econ: sent - 1000,
+        gmm: 'OK', alignment: 'OK', factor: 'RESEARCH_ONLY', acf: 'CLEAR', mc: 'RESEARCH_ONLY', mcAt: sent - 1000 });
+    };
+  }, quantKey);
+  await page.goto(url + '#' + quantKey);
+  await rendered(page);
+  await page.locator('.quant-status[data-source="live"]').waitFor();
+  await fold.tap();
+  assert.equal(await fold.getAttribute('data-source'), 'live');
+  assert.match(await fold.innerText(), /量化研究部.*LIVE · 終端機已連線/s);
+  assert.equal(await page.locator('.pin[data-id="quant"].quant-live').count(), 1);
+  await delay(5);
+  await page.evaluate(() => {
+    window.quantCompactFixture.onmessage = null;
+    const sent = Date.now();
+    window.quantCompactFixture.postMessage({ version: 'AOS_QUANT_STATUS_V1', sent, econ: sent - 8 * 86400000,
+      gmm: 'OK', alignment: 'OK', factor: 'RESEARCH_ONLY', acf: 'CLEAR', mc: 'STALE', mcAt: null });
+  });
+  await page.locator('#foldPanel[data-source="stale"]').waitFor();
+  assert.match(await fold.innerText(), /量化研究部.*資料已過期/s);
+  assert.doesNotMatch(await fold.innerText(), /LIVE/);
+  assert.equal(await page.locator('.pin[data-id="quant"].quant-live').count(), 0);
+  assert.equal(await page.locator('.pin[data-id="quant"][data-source="stale"]').count(), 1);
+  await page.evaluate(() => {
+    window.quantCompactFixture.postMessage(null);
+    window.quantCompactFixture.close();
+  });
+  await page.locator('#foldPanel[data-source="unknown"]').waitFor();
+  assert.match(await fold.innerText(), /量化研究部.*終端機未連線/s);
+  assert.equal(await page.locator('.pin[data-id="quant"].quant-live').count(), 0);
+  await fold.tap();
+  assert.equal(await fold.getAttribute('data-source'), null);
+  await page.locator('.quant-status[data-source="unknown"]').waitFor();
   await page.close();
   console.log('Portrait labels, department targets, search, filters, preferences, shortcuts and pinch passed');
 }
@@ -1197,14 +1239,19 @@ async function quantProjection(page, mobile) {
     };
   }, key);
   await page.goto(url + '#' + key);
-  await page.locator('.quant-head[data-live="true"]').waitFor();
+  await page.locator('.quant-status[data-source="live"] .quant-head[data-live="true"]').waitFor();
   assert.equal(page.url(), url);
-  assert.match(await page.innerText('.quant-status'), /ACF.*待查.*Monte Carlo.*受阻/s);
+  const liveText = await page.innerText('.quant-status');
+  assert.match(liveText, /ACF.*待查.*Monte Carlo.*受阻/s);
+  assert.match(liveText, /自動載入/);
+  assert.doesNotMatch(liveText, /展開|停止分享/);
   assert.match(await page.innerText('#detail .summary'), /模擬活動/);
   assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
   if (!mobile) await screenshot(page, 'quant-desktop');
   const directory = page.locator('#directory .room[data-id="quant"]');
   const menu = page.locator('#rooms [data-id="quant"]');
+  assert.equal(await directory.getAttribute('data-source'), 'live');
+  assert.equal(await menu.getAttribute('data-source'), 'live');
   assert.match(await directory.innerText(), /LIVE/);
   assert.match(await menu.textContent(), /LIVE/);
   await page.click('#agents');
@@ -1230,26 +1277,70 @@ async function quantProjection(page, mobile) {
     await page.click('#back');
     assert.equal(await page.getByRole('button', { name: '研究成果', exact: true }).getAttribute('aria-pressed'), 'true');
   }
+  assert.equal(await entry.getAttribute('data-source'), 'live');
+  assert.equal(await entry.locator('small').getAttribute('data-source'), 'live');
   assert.match(await entry.innerText(), /LIVE.*終端機已連線/);
   await entry.click();
   assert.equal(await page.innerText('#heading'), '量化研究部');
   assert.match(await page.innerText('.quant-status'), /Monte Carlo.*受阻/);
   if (mobile) await screenshot(page, 'quant-mobile');
+  await delay(5);
   await page.evaluate(() => {
     window.quantFixture.onmessage = null;
     const sent = Date.now();
     window.quantFixture.postMessage({ version: 'AOS_QUANT_STATUS_V1', sent, econ: sent - 1000,
       gmm: 'FAILED', alignment: 'UNKNOWN', factor: 'FAILED', acf: 'FAILED', mc: 'NOT_RUN', mcAt: null });
   });
-  await page.locator('.quant-status').filter({ hasText: '明細載入失敗' }).waitFor();
-  assert.match(await page.innerText('.quant-status'), /Monte Carlo.*尚未計算/);
+  await page.locator('.quant-status[data-source="live"]').filter({ hasText: '明細載入失敗' }).waitFor();
+  assert.match(await page.innerText('.quant-status'), /停止分享後重新開啟.*Monte Carlo.*尚未計算/s);
+  await delay(5);
+  await page.evaluate(() => {
+    const sent = Date.now();
+    window.quantFixture.postMessage({ version: 'AOS_QUANT_STATUS_V1', sent, econ: sent - 8 * 86400000,
+      gmm: 'OK', alignment: 'OK', factor: 'RESEARCH_ONLY', acf: 'CLEAR',
+      mc: 'BLOCKED', mcAt: sent - 1000, mcLastSuccess: sent - 7 * 86400000 });
+  });
+  await page.locator('.quant-status[data-source="live"]').filter({ hasText: 'ECON · 基礎報告已過期' }).waitFor();
+  const partialText = await page.innerText('.quant-status');
+  assert.match(partialText, /Monte Carlo.*受阻.*上次成功/);
+  assert.doesNotMatch(partialText, /明細載入失敗|停止分享/);
+  await delay(5);
   await page.evaluate(() => {
     const sent = Date.now();
     window.quantFixture.postMessage({ version: 'AOS_QUANT_STATUS_V1', sent, econ: sent - 8 * 86400000,
       gmm: 'OK', alignment: 'OK', factor: 'RESEARCH_ONLY', acf: 'FLAG', mc: 'STALE', mcAt: null });
   });
-  await page.locator('.quant-head[data-live="false"]').filter({ hasText: '資料已過期' }).waitFor();
-  assert.doesNotMatch(await page.innerText('.quant-status'), /LIVE|已有研究結果|ACF/);
+  await page.locator('.quant-status[data-source="stale"] .quant-head[data-live="false"][data-source="stale"]')
+    .filter({ hasText: '資料已過期' }).waitFor();
+  const staleText = await page.innerText('.quant-status');
+  assert.match(staleText, /7 日.*停止分享.*重新開啟/);
+  assert.doesNotMatch(staleText, /LIVE|已有研究結果|ACF|展開/);
+  assert.equal(await directory.getAttribute('data-source'), 'stale');
+  assert.equal(await menu.getAttribute('data-source'), 'stale');
+  assert.match(await directory.innerText(), /已過期/);
+  assert.doesNotMatch(await directory.innerText(), /LIVE/);
+  assert.doesNotMatch(await menu.textContent(), /LIVE/);
+  assert.equal(await page.locator('.pin.quant-live').count(), 0);
+  await screenshot(page, mobile ? 'quant-stale-mobile' : 'quant-stale-desktop');
+  await page.click('#back');
+  await entry.waitFor();
+  assert.equal(await entry.getAttribute('data-source'), 'stale');
+  assert.equal(await entry.locator('small').getAttribute('data-live'), 'false');
+  assert.equal(await entry.locator('small').getAttribute('data-source'), 'stale');
+  assert.match(await entry.innerText(), /資料已過期/);
+  await entry.click();
+  await delay(5);
+  await page.evaluate(() => {
+    const sent = Date.now();
+    window.quantFixture.postMessage({ version: 'AOS_QUANT_STATUS_V1', sent, econ: sent - 1000,
+      gmm: 'OK', alignment: 'OK', factor: 'RESEARCH_ONLY', acf: 'CLEAR', mc: 'RESEARCH_ONLY', mcAt: sent - 1000 });
+  });
+  await page.locator('.quant-status[data-source="live"] .quant-head[data-live="true"]').waitFor();
+  const reconnectedText = await page.innerText('.quant-status');
+  assert.match(reconnectedText, /已有定價檢定結果.*Monte Carlo.*已有研究結果/s);
+  assert.doesNotMatch(reconnectedText, /資料已過期|7 日|明細載入失敗|停止分享/);
+  assert.equal(await directory.getAttribute('data-source'), 'live');
+  assert.equal(await page.locator('.quant-badge.stale').count(), 0);
   await page.click('#back');
   await entry.waitFor();
   await page.evaluate(() => {
@@ -1257,11 +1348,17 @@ async function quantProjection(page, mobile) {
     window.quantFixture.close();
   });
   await entry.filter({ hasText: '終端機未連線' }).waitFor();
-  assert.doesNotMatch(await directory.innerText(), /LIVE/);
-  assert.doesNotMatch(await menu.textContent(), /LIVE/);
+  assert.equal(await entry.getAttribute('data-source'), 'unknown');
+  assert.equal(await entry.locator('small').getAttribute('data-source'), 'unknown');
+  assert.equal(await directory.getAttribute('data-source'), 'unknown');
+  assert.equal(await menu.getAttribute('data-source'), 'unknown');
+  assert.doesNotMatch(await directory.innerText(), /LIVE|已過期/);
+  assert.doesNotMatch(await menu.textContent(), /LIVE|已過期/);
   await entry.click();
-  await page.locator('.quant-head[data-live="false"]').waitFor();
-  assert.doesNotMatch(await page.innerText('.quant-status'), /ACF|Monte Carlo|LIVE/);
+  await page.locator('.quant-status[data-source="unknown"] .quant-head[data-live="false"][data-source="unknown"]').waitFor();
+  const offlineText = await page.innerText('.quant-status');
+  assert.match(offlineText, /開啟 HQ 量化研究部.*自動載入/);
+  assert.doesNotMatch(offlineText, /ACF|Monte Carlo|LIVE|已過期|停止分享/);
   if (mobile) await screenshot(page, 'quant-disconnected-mobile');
   await page.click('#close');
 }

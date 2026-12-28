@@ -62,3 +62,41 @@ export function placeSignal(hit, monitor, view, pins, placed) {
   }
   return null;
 }
+
+const quantOffline = '終端機未連線';
+export function quantView(frame) {
+  if (frame?.quant?.length) {
+    const lines = frame.quant.slice(1);
+    return {
+      source: 'live',
+      live: true,
+      label: frame.quant[0],
+      badge: 'LIVE',
+      lines,
+      guide: lines.some(line => line.includes('明細未載入'))
+        ? '計量明細未載入或無法核對。若需重試，請在投資終端機停止分享後重新開啟。'
+        : null,
+      note: '臺北時間 · 僅供研究。LIVE 僅表示終端機已連線，連線時自動載入有效期內的計量明細。成員活動為模擬。',
+    };
+  }
+  if (frame?.expiredQuant?.length) {
+    return {
+      source: 'stale',
+      live: false,
+      label: frame.expiredQuant[0],
+      badge: '已過期',
+      lines: frame.expiredQuant.slice(1),
+      guide: '報告已超過 7 日顯示期限，不顯示研究結論。請在投資終端機載入新報告後，停止分享再重新開啟。',
+      note: '臺北時間 · 僅供研究。成員活動為模擬。',
+    };
+  }
+  return {
+    source: 'unknown',
+    live: false,
+    label: quantOffline,
+    badge: '',
+    lines: ['請在投資終端機的「金融計量研究」按「開啟 HQ 量化研究部」，並保持原分頁開啟。連線後會由終端機自動載入有效期內的計量明細。'],
+    guide: null,
+    note: '僅供研究。成員活動為模擬。',
+  };
+}
