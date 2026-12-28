@@ -14,6 +14,7 @@ from zipfile import BadZipFile
 from zlib import error as CompressionError
 from zoneinfo import ZoneInfo
 
+from aos.provider_contract import ContractError
 from aos.owner_grants import AGENTS, OwnerSession, now, private, serve
 from aos.orchestrator import coordinate_holdings
 from aos.risk_alerts import load_rules, risk_reminders
@@ -205,27 +206,26 @@ class TerminalSession(OwnerSession):
             return report(datetime.now(ZoneInfo("Asia/Taipei")),
                           lambda day: self._get("/rest/v1/rpc/aos_tw_close_v1?target=" + day, 26 * 1024 * 1024),
                           lambda: self._get(SOURCE, 16 * 1024 * 1024), self._publish)
+        except ContractError:
+            raise
         except PermissionError:
             raise
         except (HTTPException, OSError, ImportError, LookupError, AttributeError, TypeError, ValueError,
                 StopIteration, ArithmeticError, RecursionError, BadZipFile, CompressionError, EOFError, RuntimeError):
             raise ValueError("CLOSE_UNVERIFIED") from None
 
-    def _analyze(self, targets, grants):
-        if type(targets) is not dict or set(targets) != set(AGENTS) or not all(
-                isinstance(v, str) for v in targets.values()):
-            raise PermissionError("TEAM_REQUIRED")
-        requests = [(targets[role], dict(portfolio=self.portfolio, agent=role, purpose="research",
-                                        field="positions")) for role in AGENTS]
-
+    def _analyze(self, targets, transactions):
+        scopes = {"positions": targets}
         if self.tw_close:
+            scopes["transactions"] = transactions
+        requests = []
+        for field, team in scopes.items():
+            if type(team) is not dict or set(team) != set(AGENTS) or not all(
+                    isinstance(v, str) for v in team.values()):
+                raise PermissionError("TEAM_REQUIRED")
             for role in AGENTS:
-                scope = dict(portfolio=self.portfolio, agent=role, purpose="research", field="transactions")
-                target = next((g["id"] for g in grants if g["status"] == "active"
-                               and all(g[k] == v for k, v in scope.items())), None)
-                if not target:
-                    raise PermissionError("TEAM_REQUIRED")
-                requests.append((target, scope))
+                requests.append((team[role], dict(portfolio=self.portfolio, agent=role,
+                                                  purpose="research", field=field)))
 
         def display(text):
             self.verify_group(requests, "read")
@@ -237,8 +237,9 @@ class TerminalSession(OwnerSession):
 
         def run():
             if self.tw_close:
-                display(self._close_report())
-                return
+                text, sessions = self._close_report()
+                display(text)
+                return sessions
             path = self.db.parent / f"{self.portfolio}.alerts.json"
             try:
                 rules = load_rules(path)
@@ -250,23 +251,39 @@ class TerminalSession(OwnerSession):
         def tracked():
             self._publish("PREPARING")
             try:
-                run()
+                sessions = run()
             except (ValueError, PermissionError):
                 self._publish("BLOCKED")
                 raise
             self._publish("COMPLETE")
+            return sessions
 
-        self.authorized_group(requests, "read", tracked)
+        return self.authorized_group(requests, "read", tracked)
 
     def reply(self, command):
+        reply = self._terminal_reply(command)
+        if self.tw_close:
+            reply["twClose"] = True
+        return reply
+
+    def _terminal_reply(self, command):
         if command["action"] == "grant" and command["field"] not in SUPPORTED:
             raise PermissionError("UNSUPPORTED_FIELD")
         if command["action"] == "analyze":
             request = command.copy()
             targets = request.pop("targets")
+            transactions = request.pop("transactions") if self.tw_close else None
             grants = self.apply(dict(request, action="list"))
-            self._analyze(targets, grants)
-            return dict(ok=True, grants=grants, terminal=list(SUPPORTED), analyzed=targets)
+            try:
+                sessions = self._analyze(targets, transactions)
+            except ContractError as error:
+                if self.tw_close and str(error) in ("NOT_SESSION", "MISSING_BATCH"):
+                    return dict(ok=False, closeIssue=str(error))
+                raise
+            result = dict(ok=True, grants=grants, terminal=list(SUPPORTED), analyzed=targets)
+            if self.tw_close:
+                result["sessions"] = sessions
+            return result
         if command["action"] != "verify":
             reply = super().reply(command)
             if command["action"] in ("revoke", "revoke_all"):

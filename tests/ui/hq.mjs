@@ -885,6 +885,56 @@ async function monitorProjection(page, mobile) {
   await page.click('#close');
 }
 
+async function closeProjection(page, mobile) {
+  await page.evaluate(small => {
+    const portfolio = 'synthetic-close';
+    const grants = ['CIO', 'CRO', 'AUDITOR'].flatMap(agent =>
+      ['positions', 'transactions'].map(field => ({ agent, field, portfolio, id: crypto.randomUUID(),
+        purpose: 'research', status: 'active', granted: Date.now(), revoked: null })));
+    if (small) grants.pop();
+    let reply = { nonce: crypto.randomUUID() };
+    window.showDirectoryPicker = async () => ({
+      name: 'hq-owner-sample01',
+      getFileHandle: async name => ({
+        getFile: async () => new File([JSON.stringify(name === 'owner.json' ?
+          { version: 'HQ_OWNER_V1', portfolio } : name === 'reply.json' ? reply : {})], name),
+        createWritable: async () => ({
+          write: async raw => {
+            const command = JSON.parse(raw);
+            if (command.nonce !== reply.nonce || !['list', 'analyze'].includes(command.action)) throw Error();
+            reply = { id: command.id, nonce: crypto.randomUUID(), ok: true, grants, checked: Date.now(),
+              terminal: ['positions', 'transactions'], twClose: true };
+            if (command.action === 'analyze') {
+              reply.analyzed = command.targets;
+              reply.sessions = ['2026-07-09', '2026-07-13'];
+            }
+          },
+          close: async () => {},
+        }),
+      }),
+    });
+  }, mobile);
+  await page.click('#settings');
+  await page.click('#privateGrants');
+  await page.click('.grants > .grant-connect');
+  const panel = page.locator('.close-panel');
+  await panel.waitFor();
+  assert.equal(await page.locator('.grant-analyze').count(), 0);
+  assert.equal(await page.isDisabled('.grant-close'), mobile);
+  if (mobile) assert.match(await panel.innerText(), /缺交易紀錄/);
+  else {
+    page.once('dialog', dialog => dialog.accept());
+    await page.click('.grant-close');
+    await panel.getByText(/2026-07-09 → 2026-07-13/).waitFor();
+    assert.equal(await panel.getByText('已完成', { exact: true }).count(), 3);
+  }
+  await panel.scrollIntoViewIfNeeded();
+  assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await screenshot(page, mobile ? 'close-missing-mobile' : 'close-complete-desktop');
+  await page.click('.dept-disconnect');
+  await page.click('#close');
+}
+
 async function grantProjection(page, mobile) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hq-grants-'));
   const args = mobile ? ['-m', 'aos.owner_grants', root, 'demo'] : ['-c', [
@@ -1282,6 +1332,7 @@ async function status() {
     await page.click('#activity');
     await page.click('#close');
     await decisions(page, mobile ? 'mobile' : 'fallback');
+    await closeProjection(page, mobile);
     await grantProjection(page, mobile);
     await page.click('#pause');
     await page.click('#speed [value="4"]');

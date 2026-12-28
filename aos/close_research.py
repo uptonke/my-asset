@@ -15,7 +15,8 @@ from .safe_function_calling import require
 
 
 def quotes(payload, day):
-    require(payload and payload["day"] == day, "MISSING_BATCH")
+    require(payload is not None, "MISSING_BATCH")
+    require(payload["day"] == day, "WRONG_SESSION")
     raw = bytes.fromhex(payload["archive"])
     require(len(raw) <= 12582912 and sha256(raw).hexdigest() == payload["digest"], "ARCHIVE_MISMATCH")
     with TemporaryDirectory() as folder, ZipFile(BytesIO(raw)) as archive:
@@ -146,4 +147,4 @@ def report(now, get_batch, get_ledger, progress):
         "研究稽核｜逐檔重算與總額核對通過。",
         "依已入帳買賣淨現金流與未還原收盤價計算。未調整除權息或分割，不含股利、出入金與非台股，非全帳戶報酬。",
     ]
-    return "\n".join(lines) + "\n"
+    return "\n".join(lines) + "\n", [previous.isoformat(), today.isoformat()]

@@ -2240,3 +2240,33 @@ time {
   font-size: 14px;
   line-height: 1.7;
 }
+
+.close-panel {
+  margin-block: 16px;
+  padding: 14px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: #f5f8ff;
+}
+.close-panel h3 {
+  margin: 0;
+  color: var(--ink);
+}
+.close-role {
+  display: grid;
+  grid-template-columns: 4.5em 1fr minmax(0, 43%);
+  align-items: center;
+  gap: 5px;
+  padding-block: 10px;
+  border-top: 1px solid var(--edge);
+  font-size: 12px;
+}
+.close-role span:last-child {
+  text-align: right;
+}
+.close-needed {
+  color: #92420a;
+}
+.close-ready {
+  color: #096654;
+}
