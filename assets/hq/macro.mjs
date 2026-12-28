@@ -75,7 +75,13 @@ export function macroPanel(node, update) {
   replay.accept = '.json';
   replay.setAttribute('aria-label', '回放晨報狀態檔');
   const stop = node('button', 'link', '中斷晨報連線');
-  let generation = 0, timer, expiry, cloud;
+  const pairing = node('div', 'morning-pair');
+  const launch = node('button', 'link', '連接雲端晨報');
+  const help = node('p', 'guide');
+  const supported = !!window.BroadcastChannel && !!window.crypto?.randomUUID;
+  launch.hidden = !supported;
+  pairing.append(launch, help);
+  let generation = 0, timer, expiry, cloud, terminal;
   function render(state) {
     panel.dataset.live = String(state.live);
     label.textContent = state.label;
@@ -84,6 +90,12 @@ export function macroPanel(node, update) {
   }
   function reset() {
     generation++;
+    terminal = null;
+    window.removeEventListener('message', receive);
+    pairing.hidden = false;
+    launch.disabled = false;
+    help.textContent = supported ? '開啟投資終端機，登入後自動更新。請保留兩個分頁。' :
+      '此瀏覽器不支援跨分頁連線，可使用本機檔案回放。';
     cloud?.close();
     cloud = null;
     delete panel.dataset.cloud;
@@ -121,7 +133,8 @@ export function macroPanel(node, update) {
     stop.hidden = false;
     read(file, false, generation);
   };
-  panel.append(node('h3', '', '國際新聞晨報'), label, detail);
+  panel.append(node('h3', '', '國際新聞晨報'), label, detail, pairing, stop,
+    node('p', 'guide', '本機檔案（選用） · 單檔回放不會自動更新。下方成員活動為模擬。'));
   if (window.showOpenFilePicker) {
     const connect = node('button', 'link', '連接 macro.json');
     connect.onclick = async () => {
@@ -137,31 +150,59 @@ export function macroPanel(node, update) {
     panel.append(connect);
   }
   stop.onclick = reset;
-  panel.append(stop, node('p', 'guide', '單檔回放不會自動更新。下方成員活動為模擬。'), replay);
+  panel.append(replay);
+  const validKey = key => typeof key === 'string' &&
+    /^morning-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(key);
+  function receive(event) {
+    if (!terminal || event.source !== terminal || event.origin !== location.origin || !validKey(event.data)) return;
+    connectCloud(event.data);
+  }
+  function disconnect() {
+    reset();
+    render({ live: false, label: '晨報連線已中斷' });
+  }
+  launch.onclick = () => {
+    reset();
+    window.addEventListener('message', receive);
+    terminal = window.open('./index.html#hq-morning', '_blank');
+    if (!terminal) {
+      reset();
+      help.textContent = '請允許開啟新分頁，或登入投資終端機後按「HQ 晨報」。';
+      return;
+    }
+    stop.hidden = false;
+    launch.disabled = true;
+    render({ live: false, label: '等待投資終端機連線' });
+    help.textContent = '請在新分頁完成登入，再回到這裡。若無法連線，可在終端機按「HQ 晨報」。';
+    timer = setTimeout(disconnect, 120000);
+  };
+  function connectCloud(key) {
+    reset();
+    const channel = new BroadcastChannel(key);
+    cloud = channel;
+    pairing.hidden = true;
+    panel.dataset.cloud = 'true';
+    stop.hidden = false;
+    function request() {
+      channel.postMessage('READ');
+      timer = setTimeout(disconnect, 20000);
+    }
+    channel.onmessage = ({ data }) => {
+      if (cloud !== channel) return;
+      if (!data) return disconnect();
+      clearTimeout(timer);
+      present(cloudState(data.row));
+      timer = setTimeout(request, 60000);
+    };
+    render({ live: false, label: '正在讀取雲端晨報' });
+    request();
+  }
   window.addEventListener('pagehide', reset);
   reset();
-  const key = location.hash.slice(1);
-  if (/^morning-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(key)) {
+  const key = location.hash.slice(1).replace(/^office-/, '');
+  if (validKey(key)) {
     history.replaceState(history.state, '', location.pathname + location.search);
-    if (window.BroadcastChannel) {
-      const channel = new BroadcastChannel(key);
-      cloud = channel;
-      panel.dataset.cloud = 'true';
-      stop.hidden = false;
-      function request() {
-        channel.postMessage('READ');
-        timer = setTimeout(reset, 20000);
-      }
-      channel.onmessage = ({ data }) => {
-        if (cloud !== channel) return;
-        if (!data) return reset();
-        clearTimeout(timer);
-        present(cloudState(data.row));
-        timer = setTimeout(request, 60000);
-      };
-      render({ live: false, label: '正在讀取雲端晨報' });
-      request();
-    }
+    if (supported) connectCloud(key);
   }
   return panel;
 }

@@ -1179,6 +1179,40 @@ async function macroProjection(page, mobile) {
     count: 2, headline: '合成國際事件', limited: true };
   await page.click('#directory .room[data-id="macro"]');
   const card = page.locator('.macro-panel');
+  const pair = card.getByRole('button', { name: '連接雲端晨報' });
+  await pair.waitFor();
+  if (mobile) await screenshot(page, 'morning-connect-mobile');
+  else {
+    const terminalURL = origin + '/index.html';
+    const serve = route => route.fulfill({ contentType: 'text/html', body: '<title>Terminal fixture</title>' });
+    await page.context().route(terminalURL, serve);
+    const opened = page.waitForEvent('popup');
+    await pair.click();
+    const terminal = await opened;
+    try {
+      await terminal.waitForLoadState();
+      assert.equal(terminal.url(), terminalURL + '#hq-morning');
+      await terminal.evaluate(data => {
+        const key = 'morning-' + crypto.randomUUID();
+        const channel = window.morningFixture = new BroadcastChannel(key);
+        channel.onmessage = event => {
+          if (event.data === 'READ') channel.postMessage({ row: data });
+        };
+        const hq = window.opener;
+        window.opener = null;
+        hq.postMessage(key, location.origin);
+      }, row);
+      await card.getByText('已交付 · 今日晨報 2 則').waitFor();
+      assert.doesNotMatch(await card.innerText(), /合成國際事件/);
+      await screenshot(page, 'morning-connected-desktop');
+      await terminal.evaluate(() => window.morningFixture.postMessage(null));
+      await card.getByText('晨報連線已中斷').waitFor();
+      await pair.waitFor();
+    } finally {
+      await terminal.close();
+      await page.context().unroute(terminalURL, serve);
+    }
+  }
   const upload = data => card.locator('input').setInputFiles({
     name: 'macro.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)),
   });

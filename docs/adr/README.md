@@ -78,3 +78,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0032 — Owner-only Taiwan close attribution](0032-aos-close-research.md) (proposed)
 
 - [ADR 0033 — Explicit HQ Taiwan close action](0033-hq-close-panel.md) (proposed)
+
+- [ADR 0034 — Connect morning summaries from either entry](0034-hq-morning-connection.md) (proposed)
