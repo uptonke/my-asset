@@ -332,7 +332,18 @@ try{
    await hero.waitFor({state:'visible'});
    assert.match(await hero.locator('.terminal-hero-primary strong').innerText(),/^NT\$\s*0(?:\.0+)?$/,'loaded empty ledger is a genuine zero');
   }
+  const versionRecord=page.locator('footer details.ui-version-details');
+  if(await versionRecord.count()){
+    assert.equal(await versionRecord.evaluate(node=>node.open),false);
+    await versionRecord.locator('summary').press('Enter');
+    await versionRecord.locator('.terminal-ui-version').waitFor({state:'visible'});
+  }
   const uiVersion=await page.locator('.terminal-ui-version').innerText();
+  if(await versionRecord.count()){
+    await versionRecord.locator('summary').press('Enter');
+    assert.equal(await versionRecord.evaluate(node=>node.open),false);
+    await page.evaluate(()=>window.scrollTo(0,0));
+  }
   if(hasUi500)assert.equal(uiVersion,'UI 5.0.0');
   else if(hasFinal200)assert.equal(uiVersion,'UI 2.0.0 RC1');
   else if(hasVisual140)assert.equal(uiVersion,'UI 1.4.0');
