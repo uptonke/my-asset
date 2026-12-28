@@ -1,4 +1,4 @@
-import { placeSignal } from './display.mjs';
+import { placeSignal, quantView } from './display.mjs';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -353,22 +353,28 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   });
   const chair = pins.find(({ r }) => r.id === 'chair');
   const quant = pins.find(({ r }) => r.id === 'quant');
-  const offlineQuant = '終端機未連線';
-  function quantLabel(frame) {
-    return frame.quant?.[0] ?? frame.expiredQuant?.[0] ?? offlineQuant;
-  }
-  function updateQuant(frame) {
-    const label = quantLabel(frame);
-    const title = quant.r.name + ' · ' + label;
-    if (quant.pin.title !== title) {
+  function updateQuant(frame, rebuilt = false) {
+    const view = quantView(frame);
+    const title = quant.r.name + ' · ' + view.label;
+    if (rebuilt || quant.pin.title !== title || quant.pin.dataset.source !== view.source) {
       quant.pin.title = title;
       quant.pin.setAttribute('aria-label', title);
-      quant.pin.classList.toggle('quant-live', !!frame.quant);
-      for (const badge of stage.querySelectorAll('.quant-badge')) badge.textContent = frame.quant ? 'LIVE' : '';
+      quant.pin.dataset.source = view.source;
+      quant.pin.classList.toggle('quant-live', view.live);
+      quant.entry.setAttribute('aria-label', title);
+      quant.entry.dataset.source = view.source;
+      const heading = el('directory').querySelector('.room[data-id="quant"]');
+      if (heading) heading.dataset.source = view.source;
+      for (const badge of stage.querySelectorAll('.quant-badge')) {
+        badge.textContent = view.badge;
+        badge.classList.toggle('stale', view.source === 'stale');
+      }
     }
-    if (board && board.connection.textContent !== label) {
-      board.connection.textContent = label;
-      board.connection.dataset.live = String(!!frame.quant);
+    if (board && (board.connection.textContent !== view.label || board.connection.dataset.source !== view.source)) {
+      board.connection.textContent = view.label;
+      board.connection.dataset.live = String(view.live);
+      board.connection.dataset.source = view.source;
+      board.connection.parentElement.dataset.source = view.source;
     }
   }
   let activeRole;
@@ -704,7 +710,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (activeRole?.member.room === id) return [name, departmentText(frame.department)];
     if (id === 'macro') return [name, morning.label];
     if (id === 'chair') return [name, inboxSummary(frame.department)];
-    if (id === 'quant') return [name, quantLabel(frame)];
+    if (id === 'quant') return [name, quantView(frame).label];
     if (id === 'meeting') {
       const group = frame.scene.discussions[0];
       const status = group ? '入座 ' + group.present.length + '/' + group.members.length + ' · ' + group.name : '目前沒有會議';
@@ -717,6 +723,9 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   }
   function updateCompact(frame) {
     const [name, status] = compactSummary(frame);
+    const source = selected?.kind === 'room' && selected.id === 'quant' ? quantView(frame).source : null;
+    if (source) fold.dataset.source = source;
+    else delete fold.dataset.source;
     const label = name + '，' + status + '，展開詳情';
     if (fold.getAttribute('aria-label') === label) return;
     fold.setAttribute('aria-label', label);
@@ -735,6 +744,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     else {
       foldLabel.textContent = '收合';
       fold.removeAttribute('aria-label');
+      delete fold.dataset.source;
       panel.scrollTop = scrollBeforeFold;
     }
   }
@@ -998,15 +1008,18 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (selected.kind === 'room') {
       if (selected.id === 'quant') {
         const status = detail.querySelector('.quant-status');
-        const lines = frame.quant ?? frame.expiredQuant ?? [offlineQuant, '請在投資終端機的「金融計量研究」按「開啟 HQ 量化研究部」，並保持原分頁開啟。'];
-        const key = lines.join('|');
+        const view = quantView(frame);
+        const key = [view.source, view.label, ...view.lines, view.guide ?? '', view.note].join('|');
         if (status.dataset.key !== key) {
           status.dataset.key = key;
-          status.dataset.source = frame.quant ? 'live' : 'unknown';
-          const title = node('strong', 'quant-head', lines[0]);
-          title.dataset.live = String(!!frame.quant);
-          status.replaceChildren(title, ...lines.slice(1).map(text => node('p', '', text)));
-          if (frame.quant) status.append(node('small', '', '臺北時間 · 僅供研究。LIVE 僅表示終端機已連線。成員活動為模擬。'));
+          status.dataset.source = view.source;
+          const title = node('strong', 'quant-head', view.label);
+          title.dataset.live = String(view.live);
+          title.dataset.source = view.source;
+          const parts = [title, ...view.lines.map(text => node('p', '', text))];
+          if (view.guide) parts.push(node('p', 'guide', view.guide));
+          parts.push(node('small', '', view.note));
+          status.replaceChildren(...parts);
         }
       }
       if (selected.id === 'chair') {
@@ -1119,7 +1132,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         const members = agents.filter((a) => a.room === id);
         const heading = roomButton(room, 'room', room.name);
         heading.append(node('small', '', '編制 ' + members.length + ' 人'), icon('next'));
-        if (id === 'quant') heading.lastElementChild.before(node('b', 'quant-badge', read().quant ? 'LIVE' : ''));
+        if (id === 'quant') heading.lastElementChild.before(node('b', 'quant-badge'));
         if (id === 'macro') heading.lastElementChild.before(node('b', 'macro-badge'));
         tile.append(heading, roster(members));
         grid.append(tile);
@@ -1127,6 +1140,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       directory.append(title, grid);
     }
     updateMorning();
+    updateQuant(read(), true);
     updateResearchRoom(team.find(r => r.actor === read().department?.active), true);
     directory.scrollTop = 0;
     if (currentFloor !== floors[0]) switchFloor(currentFloor, true);

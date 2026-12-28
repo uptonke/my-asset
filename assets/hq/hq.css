@@ -2015,6 +2015,10 @@ time {
   color: #126250;
   background: #e1f6ef;
 }
+.quant-head[data-source='stale'] {
+  color: #8a4b00;
+  background: #fff0ce;
+}
 .quant-status {
   display: grid;
   gap: 8px;
@@ -2133,6 +2137,14 @@ time {
   font-size: 12px;
   color: #435c81;
 }
+.compact #foldPanel[data-source='live'] #foldLabel small {
+  color: #126250;
+  font-weight: 650;
+}
+.compact #foldPanel[data-source='stale'] #foldLabel small {
+  color: #8a4b00;
+  font-weight: 650;
+}
 .locate-person {
   flex: none;
   min-height: 44px;
@@ -2167,7 +2179,8 @@ time {
 .report-entries button + button {
   border-top: 1px solid var(--edge);
 }
-.report-entries small.attention {
+.report-entries small.attention,
+.report-entries small[data-source='stale'] {
   color: #924600;
   font-weight: 650;
 }
@@ -2192,6 +2205,10 @@ time {
   padding: 3px 6px;
   background: #e1f6ef;
   border-radius: 6px;
+}
+.quant-badge.stale {
+  color: #8a4b00;
+  background: #fff0ce;
 }
 .report-entries small.delivered,
 .macro-badge.delivered {
