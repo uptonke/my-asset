@@ -509,7 +509,7 @@ async function portraitControls() {
     assert.ok(width > 450 && height >= 44);
     await room.tap({ position: { x: width - 12, y: height / 2 } });
     assert.equal(await page.innerText('#heading'), title);
-    assert.match(await page.innerText('.summary'), /編制 . 人 · 已完成 . · 待核准 . · 受阻 ./);
+    assert.match(await page.innerText('.summary'), /^編制 \d+ 人 · 模擬活動 · 已完成 \d+ · 待核准 \d+ · 受阻 \d+$/);
     await page.click('#close');
   }
   assert.ok(
@@ -778,6 +778,7 @@ async function taskCenter(page, mobile) {
   const teamTask = page.locator('.team-task');
   assert.match(await teamTask.innerText(), /尚未連接持有人服務/);
   assert.equal(await teamTask.locator('.phase-history').isVisible(), false);
+  assert.equal(await page.locator('.active-research').count(), 0);
   assert.equal(await teamTask.locator('progress, [data-command]').count(), 0);
   assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
   if (mobile) await screenshot(page, 'team-task-mobile');
@@ -970,11 +971,15 @@ async function grantProjection(page, mobile) {
       assert.equal(await page.locator('.pin.attention').count(), 0);
       fixture = JSON.parse(fs.readFileSync(path.join(folder, 'dept.json'), 'utf8'));
       fixture.run_id = crypto.randomUUID();
-      for (const [phase, text] of [['CIO', 'Noah 正在分析'], ['CRO', 'Noah → Aria']]) {
+      const markers = page.locator('.active-research');
+      for (const [phase, text, room] of [['CIO', 'Noah 正在分析', 'cio'], ['CRO', 'Noah → Aria', 'risk']]) {
         fixture.phase = phase;
         fixture.seq++;
         fixture.changed_at = fixture.updated_at = Date.now();
         await page.locator('.dept-status').filter({ hasText: text }).waitFor({ timeout: 8000 });
+        assert.equal(await markers.count(), 3);
+        for (const parent of ['#labels', '#rooms', '#directory'])
+          assert.equal(await page.locator(parent + ' [data-id="' + room + '"] .active-research').count(), 1);
       }
       await page.click('#tasks');
       const teamTask = page.locator('.team-task');
@@ -996,6 +1001,8 @@ async function grantProjection(page, mobile) {
       fixture.changed_at = fixture.updated_at = Date.now();
       await peer.filter({ hasText: '查看目前負責人 · Ravi Sen' }).waitFor({ timeout: 8000 });
       assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+      assert.equal(await page.locator('#directory [data-id="audit"] .active-research').count(), 1);
+      assert.equal(await page.locator('[data-id="risk"] .active-research').count(), 0);
       await screenshot(page, 'handoff-peer-desktop');
       await peer.focus();
       fixture.phase = 'COMPLETE';
@@ -1003,6 +1010,7 @@ async function grantProjection(page, mobile) {
       fixture.changed_at = fixture.updated_at = Date.now();
       await peer.waitFor({ state: 'hidden', timeout: 8000 });
       assert.equal(await peer.textContent(), '');
+      assert.equal(await markers.count(), 0);
       assert.equal(await page.locator('#heading:focus').count(), 1);
       await page.click('#back');
       await teamTask.getByRole('button', { name: '查看待閱研究' }).click({ timeout: 8000 });

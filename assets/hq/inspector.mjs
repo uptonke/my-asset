@@ -370,6 +370,23 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       board.connection.dataset.live = String(!!frame.quant);
     }
   }
+  let activeRole;
+  function updateResearchRoom(role, rebuilt = false) {
+    if (!rebuilt && role === activeRole) return;
+    activeRole = role;
+    for (const marker of stage.querySelectorAll('.active-research')) marker.remove();
+    if (!role) return;
+    const { member } = role;
+    const { pin, entry } = pins.find(({ r }) => r.id === member.room);
+    const heading = el('directory').querySelector('.room[data-id="' + member.room + '"]');
+    for (const target of [pin, entry, heading]) {
+      if (!target) continue;
+      const marker = node('b', 'active-research', 'LIVE');
+      marker.title = '私人研究執行中 · ' + member.name;
+      marker.setAttribute('aria-label', marker.title);
+      target.insertBefore(marker, target === heading ? heading.lastElementChild : null);
+    }
+  }
   const peer = node('button', 'link handoff-peer');
   function updatePeer(handoff) {
     const previous = handoff?.to.id === selected.id;
@@ -678,6 +695,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       return [agent.name, (agent.monitor ? '' : '模擬 · ') + status];
     }
     const name = el('heading').textContent;
+    if (activeRole?.member.room === id) return [name, departmentText(frame.department)];
     if (id === 'macro') return [name, morning.label];
     if (id === 'chair') return [name, inboxSummary(frame.department)];
     if (id === 'quant') return [name, quantLabel(frame)];
@@ -899,9 +917,10 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       board.inbox.textContent = summary;
       board.inbox.classList.toggle('attention', attention);
     }
+    const role = team.find(r => r.actor === frame.department?.active);
+    updateResearchRoom(role);
     if (board) {
       if (frame.department) board.updateHistory(frame.department.history);
-      const role = team.find(r => r.actor === frame.department?.active);
       const label = role ? '查看負責人 · ' + role.member.name :
         attention ? (frame.department.inbox === 'BLOCKED' ? '查看受阻研究' : '查看待閱研究') : '核對私人授權';
       if (board.teamAction.textContent !== label) {
@@ -984,16 +1003,13 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       }
       if (selected.id === 'meeting') updateMeetings(detail.querySelector('.meeting-panel'), frame);
       const members = frame.agents.filter((a) => a.room === selected.id);
-      const count = (status) => members.filter((a) => a.state === status).length;
-      const summary =
-        (selected.id === 'quant' || selected.id === 'macro' ? '模擬活動 · ' : '') + '編制 ' +
-        members.length +
-        ' 人 · 已完成 ' +
-        count('Completed') +
-        ' · 待核准 ' +
-        count('Awaiting approval') +
-        ' · 受阻 ' +
-        count('Blocked');
+      const simulated = members.filter(a => !a.monitor);
+      const count = status => simulated.filter(a => a.state === status).length;
+      const parts = ['編制 ' + members.length + ' 人'];
+      if (role?.member.room === selected.id) parts.unshift(departmentText(frame.department));
+      if (simulated.length) parts.push('模擬活動', '已完成 ' + count('Completed'),
+        '待核准 ' + count('Awaiting approval'), '受阻 ' + count('Blocked'));
+      const summary = parts.join(' · ');
       if (summary !== changeKey) detail.querySelector('.summary').textContent = changeKey = summary;
       return;
     }
@@ -1098,6 +1114,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       directory.append(title, grid);
     }
     updateMorning();
+    updateResearchRoom(team.find(r => r.actor === read().department?.active), true);
     directory.scrollTop = 0;
     if (currentFloor !== floors[0]) switchFloor(currentFloor, true);
   }
