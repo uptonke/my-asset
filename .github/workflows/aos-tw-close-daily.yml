@@ -4,6 +4,16 @@ on:
   schedule:
     - cron: '30 8 * * *'
     - cron: '0 10 * * *'
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: Delivery slot (primary >= 16:30 Taipei, retry >= 18:00 Taipei)
+        required: false
+        default: primary
+        type: choice
+        options:
+          - primary
+          - retry
 
 permissions:
   contents: read
@@ -17,13 +27,13 @@ jobs:
     if: >-
       github.repository == 'uptonke/my-asset' &&
       github.ref == 'refs/heads/main' &&
-      github.event_name == 'schedule' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
       vars.AOS_CLOSE_ENABLED == 'true'
     environment: aos-tw-close
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      SLOT: ${{ github.event.schedule == '30 8 * * *' && 'primary' || 'retry' }}
+      SLOT: ${{ github.event_name == 'workflow_dispatch' && (inputs.slot == 'retry' && 'retry' || 'primary') || (github.event.schedule == '30 8 * * *' && 'primary' || 'retry') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

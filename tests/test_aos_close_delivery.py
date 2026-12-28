@@ -62,3 +62,26 @@ class CloseDeliveryTests(unittest.TestCase):
             close_delivery.disposition(self.root, pin, "retry")
         with self.assertRaises(ValueError):
             close_delivery.bundle(self.root, "2026-12-28", pin)
+
+    def test_workflow_dispatch_contract(self):
+        workflow = Path(__file__).resolve().parents[1] / ".github/workflows/aos-tw-close-daily.yml"
+        text = workflow.read_text(encoding="utf-8")
+        header, jobs = text.split("\njobs:\n", 1)
+        self.assertIn("permissions:\n  contents: read", header)
+        self.assertIn("- cron: '30 8 * * *'", header)
+        self.assertIn("- cron: '0 10 * * *'", header)
+        self.assertIn("workflow_dispatch:", header)
+        self.assertIn("default: primary", header)
+        self.assertIn("github.repository == 'uptonke/my-asset' &&", jobs)
+        self.assertIn("github.ref == 'refs/heads/main' &&", jobs)
+        self.assertIn("(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&", jobs)
+        self.assertIn("vars.AOS_CLOSE_ENABLED == 'true'", jobs)
+        self.assertIn("environment: aos-tw-close", jobs)
+        self.assertIn("persist-credentials: false", jobs)
+        self.assertIn(
+            "SLOT: ${{ github.event_name == 'workflow_dispatch' && (inputs.slot == 'retry' && 'retry' || 'primary') || (github.event.schedule == '30 8 * * *' && 'primary' || 'retry') }}",
+            jobs,
+        )
+        capture_step = jobs.split("- name: Capture and replay missing batch", 1)[1].split("- name: Store once", 1)[0]
+        self.assertNotIn("AOS_CLOSE_PASSWORD", capture_step)
+        self.assertNotIn("AOS_CLOSE_HOST", capture_step)
