@@ -32,8 +32,12 @@ export function simulationTasks(agents, filter = '') {
     .sort((a, b) => (b.assignmentId ?? 0) - (a.assignmentId ?? 0));
 }
 
-const plans = [
-  ['三位 Agent 分析持倉', 'CIO、CRO、研究稽核', '核對持倉權重與集中度，再由研究稽核重算。需連接持有人服務，確認後才會執行。結果只顯示在本機終端機。'],
+const localPlans = new Map([
+  ['holdings', ['三位 Agent 分析持倉', 'CIO、CRO、研究稽核', '一般模式需三份持倉研究授權。核對持倉權重與集中度，再由研究稽核重算。結果只顯示在本機終端機。']],
+  ['tw-close', ['台股盤後分析', 'CIO、CRO、研究稽核', '三位成員各需持倉與交易紀錄兩項個人研究授權，共六份。確認後核對兩個交易日的台股損益，明細只在私人終端機顯示。']],
+]);
+
+const examples = [
   ['投資組合研究報告', 'CIO 投資長', '整理配置重點、主要假設與待查證項目。'],
   ['集中度風險檢視', 'CRO 風控長', '檢視集中度與風險來源，列出需追蹤的項目。'],
   ['研究證據複核', '研究稽核', '逐項核對研究結論、證據來源與資料日期。'],
@@ -44,8 +48,9 @@ function assignment(node, selection, session, open) {
   const section = node('section', 'research-plan');
   const choices = node('select');
   choices.setAttribute('aria-label', '研究任務');
-  plans.forEach(([title], i) => choices.add(new Option((i ? '範例 · ' : '') + title, i)));
-  choices.selectedIndex = selection.plan ?? 0;
+  for (const [value, [title]] of localPlans) choices.add(new Option(title, value));
+  examples.forEach(([title], i) => choices.add(new Option('範例 · ' + title, i + 1)));
+  choices.value = selection.plan ?? 'holdings';
   const owner = node('strong');
   const description = node('p');
   const note = node('p', 'draft-note', '合成範例 · 僅保留在此頁面，不會送到 AOS 或讀取資產。');
@@ -53,17 +58,18 @@ function assignment(node, selection, session, open) {
   const list = node('div', 'draft-list');
   list.setAttribute('role', 'status');
   function render() {
-    const i = choices.selectedIndex;
-    const [, role, scope] = plans[i];
+    const local = localPlans.get(choices.value);
+    const index = Number(choices.value) - 1;
+    const [, role, scope] = local ?? examples[index];
     owner.textContent = role;
     description.textContent = scope;
-    note.hidden = !i;
-    submit.textContent = !i ? '前往授權與確認' : drafts.has(kinds[i - 1]) ? '已加入草稿' : '加入範例草稿';
-    submit.disabled = drafts.has(kinds[i - 1]);
+    note.hidden = !!local;
+    submit.disabled = !local && drafts.has(kinds[index]);
+    submit.textContent = local ? (choices.value === 'tw-close' ? '核對盤後分析授權' : '前往授權與確認') :
+      submit.disabled ? '已加入草稿' : '加入範例草稿';
     list.replaceChildren();
     for (const kind of drafts.keys()) {
-      const id = kinds.indexOf(kind) + 1;
-      const [title, name] = plans[id];
+      const [title, name] = examples[kinds.indexOf(kind)];
       const row = node('div');
       const text = node('span', '', title);
       text.append(node('small', '', name + ' · 範例草稿 · 未送出'));
@@ -79,12 +85,12 @@ function assignment(node, selection, session, open) {
     }
   }
   choices.onchange = () => {
-    selection.plan = choices.selectedIndex;
+    selection.plan = choices.value;
     render();
   };
   submit.onclick = () => {
-    if (!choices.selectedIndex) return open({ kind: 'grants' });
-    session.assign(kinds[choices.selectedIndex - 1]);
+    if (localPlans.has(choices.value)) return open({ kind: 'grants', plan: choices.value });
+    session.assign(kinds[Number(choices.value) - 1]);
     render();
     choices.focus();
   };

@@ -826,6 +826,8 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       detail.append(board.panel);
     }
     if (kind === 'grants') {
+      if (next.plan === 'tw-close') detail.append(node('p', 'guide grant-context',
+        '請連接以 --tw-close 啟動的持有人服務，確認出現「台股盤後分析」。若只看到一般持倉分析，請先核對服務模式。開啟此頁不會授權或執行分析。'));
       if (next.role) detail.append(node('p', 'guide grant-context', next.role.member.name + ' · ' + next.role.label +
         '。請在共用授權面板核對成員、持倉與個人研究用途。開啟此頁不會授權或執行分析。'));
       const disconnect = node('button', 'link dept-disconnect', '中斷團隊狀態連線');
