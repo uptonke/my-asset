@@ -22,17 +22,28 @@ OTC = "TPEX_MAINBOARD_QUOTES"
 NET = "TPEX_3INSTI_SUMMARY"
 URLS = {
     CALENDAR: None,
-    INDEX: "https://openapi.twse.com.tw/v1/exchangeReport/MI_INDEX",
-    LISTED: "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL",
+    INDEX: "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date={ymd}&type=IND&response=json",
+    LISTED: "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date={ymd}&type=ALLBUT0999&response=json",
     OTC: "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_quotes",
     NET: "https://www.tpex.org.tw/openapi/v1/tpex_3insti_summary",
 }
+RWD_MISSING_STATS = {
+    "很抱歉，沒有符合條件的資料!",
+    "查詢日期大於今日，請重新查詢!",
+}
+RWD_INDEX_FIELDS = ["指數", "收盤指數"]
+RWD_LISTED_FIELDS = ["證券代號", "證券名稱", "成交股數", "成交筆數", "成交金額", "開盤價", "最高價", "最低價", "收盤價"]
 LIMIT = 2 * 1024 * 1024
 TAIPEI = ZoneInfo("Asia/Taipei")
 
 
 def source_url(source, day):
-    return monitor.source_url(CALENDAR, day) if source == CALENDAR else URLS[source]
+    if source == CALENDAR:
+        return monitor.source_url(CALENDAR, day)
+    target = date.fromisoformat(day)
+    if target.isoformat() != day:
+        raise ValueError("invalid market date")
+    return URLS[source].format(ymd=day.replace("-", ""))
 
 
 def download(source, day):
@@ -71,6 +82,63 @@ def price(value):
     if not re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,6})?", value) or not value.strip("0."):
         raise ValueError()
     return value
+
+
+def _strip_grouped_int(value):
+    if not isinstance(value, str) or not re.fullmatch(r"(?:[0-9]{1,18}|[1-9][0-9]{0,2}(?:,[0-9]{3})+)", value):
+        raise ValueError()
+    clean = value.replace(",", "")
+    if not re.fullmatch("[0-9]{1,18}", clean):
+        raise ValueError()
+    return clean
+
+
+def _strip_grouped_decimal(value):
+    if not isinstance(value, str) or not re.fullmatch(
+            r"(?:[0-9]{1,9}|[1-9][0-9]{0,2}(?:,[0-9]{3})+)(?:\.[0-9]{1,6})?", value):
+        raise ValueError()
+    return price(value.replace(",", ""))
+
+
+def extract_rows(source, doc):
+    if source in (OTC, NET):
+        if not isinstance(doc, list):
+            raise ValueError()
+        return doc
+    if source not in (INDEX, LISTED) or not isinstance(doc, dict):
+        raise ValueError()
+    if doc.get("stat") != "OK" or not isinstance(doc.get("date"), str) or not re.fullmatch("[0-9]{8}", doc["date"]):
+        raise ValueError()
+    ymd = doc["date"]
+    observed = date(int(ymd[:4]), int(ymd[4:6]), int(ymd[6:8]))
+    roc_title = f"{observed.year - 1911}年{observed.month:02d}月{observed.day:02d}日"
+    tables = doc.get("tables")
+    if not isinstance(tables, list):
+        raise ValueError()
+    if source == INDEX:
+        table, = [t for t in tables if isinstance(t, dict)
+                  and t.get("title") == f"{roc_title} 價格指數(臺灣證券交易所)"]
+        if table.get("fields", [])[:2] != RWD_INDEX_FIELDS or not isinstance(table.get("data"), list):
+            raise ValueError()
+        rows = []
+        for row in table["data"]:
+            if not isinstance(row, list) or len(row) < 2 or not isinstance(row[0], str) or not isinstance(row[1], str):
+                raise ValueError()
+            value = _strip_grouped_decimal(row[1]) if row[0] == "發行量加權股價指數" else row[1]
+            rows.append({"指數": row[0], "收盤指數": value})
+        return rows
+    table, = [t for t in tables if isinstance(t, dict)
+              and isinstance(t.get("title"), str) and t["title"].startswith(f"{roc_title} 每日收盤行情(")]
+    if table.get("fields", [])[:9] != RWD_LISTED_FIELDS or not isinstance(table.get("data"), list):
+        raise ValueError()
+    rows = []
+    for row in table["data"]:
+        if not isinstance(row, list) or len(row) < 9 or not all(isinstance(row[i], str) for i in (0, 2, 8)):
+            raise ValueError()
+        close_val = "" if row[8] == "--" else _strip_grouped_decimal(row[8])
+        vol_val = "" if close_val == "" and row[2] == "" else _strip_grouped_int(row[2])
+        rows.append({"Code": row[0], "TradeVolume": vol_val, "ClosingPrice": close_val})
+    return rows
 
 
 def summarize(source, rows):
@@ -126,11 +194,27 @@ def classify(source, day, body, error=None):
             return result
         if len(body) > LIMIT:
             raise ValueError()
-        rows = json.loads(body.decode(), object_pairs_hook=unique_fields)
-        if not isinstance(rows, list) or not rows:
+        doc = json.loads(body.decode(), object_pairs_hook=unique_fields)
+        if source in (INDEX, LISTED):
+            if not isinstance(doc, dict) or not isinstance(doc.get("stat"), str):
+                raise ValueError()
+            if doc["stat"] in RWD_MISSING_STATS:
+                return "UNAVAILABLE", "EXPECTED_PUBLICATION_MISSING", None
+            if doc["stat"] != "OK" or not isinstance(doc.get("date"), str) or not re.fullmatch("[0-9]{8}", doc["date"]):
+                raise ValueError()
+            ymd = doc["date"]
+            observed = date(int(ymd[:4]), int(ymd[4:6]), int(ymd[6:8]))
+            if observed.isoformat() < day:
+                return "UNAVAILABLE", "EXPECTED_PUBLICATION_MISSING", None
+            if observed.isoformat() > day:
+                return "UNAVAILABLE", "SOURCE_DATE_MISMATCH", None
+            rows = extract_rows(source, doc)
+            if not rows:
+                return "UNAVAILABLE", "EXPECTED_PUBLICATION_MISSING", None
+            return "PUBLISHED", None, summarize(source, rows)
+        if not isinstance(doc, list) or not doc:
             raise ValueError()
-        key = "日期" if source == INDEX else "Date"
-        stamp, = {row[key] for row in rows}
+        stamp, = {row["Date"] for row in doc}
         if not re.fullmatch("[0-9]{7}", stamp):
             raise ValueError()
         observed = date(int(stamp[:3]) + 1911, int(stamp[3:5]), int(stamp[5:]))
@@ -138,7 +222,7 @@ def classify(source, day, body, error=None):
             return "UNAVAILABLE", "EXPECTED_PUBLICATION_MISSING", None
         if observed.isoformat() > day:
             return "UNAVAILABLE", "SOURCE_DATE_MISMATCH", None
-        return "PUBLISHED", None, summarize(source, rows)
+        return "PUBLISHED", None, summarize(source, doc)
     except (TypeError, KeyError, ValueError, RecursionError):
         return "UNAVAILABLE", "SOURCE_FORMAT_INVALID", None
 
