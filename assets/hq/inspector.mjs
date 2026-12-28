@@ -308,12 +308,16 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     for (const badge of stage.querySelectorAll('.macro-badge')) {
       if (badge.textContent !== mode) badge.textContent = mode;
       badge.classList.toggle('replay', mode === '回放');
+      badge.classList.toggle('delivered', !!morning.delivered);
     }
     if (board && board.morning.textContent !== morning.label) {
       board.morning.textContent = morning.label;
       board.morning.dataset.live = String(morning.live);
+      board.morning.classList.toggle('delivered', !!morning.delivered);
     }
   }
+  const cloudGuide = node('p', 'guide cloud-guide', 'Muse 晨報由投資終端機每分鐘更新狀態。請保留終端機分頁。HQ 只顯示摘要，全文留在 Muse。');
+  const fileGuide = node('p', 'guide file-guide');
   const briefToggle = node('button', 'brief-toggle');
   const briefBody = node('div', 'brief-body');
   briefBody.id = 'morning-summary';
@@ -327,6 +331,11 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   const briefPanel = macroPanel(node, state => {
     if (state.detail !== morning?.detail || state.label !== morning?.label) showBrief(false);
     briefToggle.hidden = !state.detail;
+    fileGuide.hidden = !state.detail || !!state.delivered;
+    fileGuide.textContent = fileGuide.hidden ? '' : state.live
+      ? '本機連線每 30 秒重讀所選檔案。LIVE 代表檔案連線狀態。'
+      : '目前顯示所選檔案的內容。要查看新版，請重新選檔。';
+    macro.pin.classList.toggle('delivered', !!state.delivered);
     morning = state;
     updateMorning();
     macro.pin.classList.toggle('macro-live', state.live);
@@ -336,7 +345,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (selected?.id === 'macro' && panel.classList.contains('compact')) updateCompact(read());
   });
   const briefText = briefPanel.querySelector('p:not(.guide)');
-  briefText.before(briefToggle, briefBody);
+  briefText.before(cloudGuide, fileGuide, briefToggle, briefBody);
   briefBody.append(briefText);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) showBrief(false);

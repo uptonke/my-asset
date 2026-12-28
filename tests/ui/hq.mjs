@@ -1079,6 +1079,8 @@ async function macroProjection(page, mobile) {
     await card.getByText('連接 macro.json').click();
   }
   await card.getByText((mobile ? '回放' : 'LIVE') + ' · 今日晨報 2 則').waitFor();
+  assert.match(await card.innerText(), mobile ? /重新選檔/ : /每 30 秒/);
+  assert.equal(await card.locator('.cloud-guide').isVisible(), false);
   const reveal = card.getByRole('button', { name: '查看晨報摘要' });
   await reveal.waitFor();
   assert.doesNotMatch(await card.innerText(), /合成國際事件/);
@@ -1133,6 +1135,10 @@ async function cloudBrief(page, mobile) {
   await page.goto(url + '?cloud#' + key);
   const card = page.locator('.macro-panel');
   await card.getByText('已交付 · 今日晨報 1 則').waitFor();
+  assert.match(await card.innerText(), /Muse.*每分鐘.*保留終端機分頁/);
+  assert.equal(await page.locator('.pin.delivered').count(), 1);
+  assert.equal(await page.locator('.pin.macro-live').count(), 0);
+  assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth));
   assert.doesNotMatch(await card.innerText(), /雲端合成晨報/);
   await card.getByRole('button', { name: '查看晨報摘要' }).click();
   await card.getByText(/雲端合成晨報/).waitFor();
@@ -1162,8 +1168,17 @@ async function cloudBrief(page, mobile) {
   await card.getByText(/更新後的合成標題/).waitFor();
   assert.doesNotMatch(await card.innerText(), /雲端合成晨報|來源查核受限/);
   if (!mobile) await screenshot(page, 'muse-updated');
+  await page.click('#tasks');
+  await page.getByRole('button', { name: '研究成果', exact: true }).click();
+  const entry = page.locator('.macro-entry');
+  assert.match(await entry.innerText(), /已交付 · 今日晨報 2 則/);
+  assert.equal(await entry.locator('small.delivered').getAttribute('data-live'), 'false');
+  assert.doesNotMatch(await entry.innerText(), /更新後的合成標題/);
+  await entry.click();
   await page.evaluate(() => window.morningFixture.postMessage({ row: null }));
   await card.getByText('今日晨報未交付', { exact: true }).waitFor();
+  assert.equal(await page.locator('.delivered').count(), 0);
+  assert.equal(await card.locator('.cloud-guide').isVisible(), true);
   assert.doesNotMatch(await card.innerText(), /雲端合成晨報|LIVE/);
   if (mobile) await screenshot(page, 'muse-missing');
   await page.evaluate(() => window.morningFixture.postMessage({ row: { expired: '2025-01-02' } }));
@@ -1173,6 +1188,7 @@ async function cloudBrief(page, mobile) {
   await card.getByText('中斷晨報連線').click();
   assert.doesNotMatch(await card.textContent(), /雲端合成晨報/);
   assert.equal(await card.locator('.brief-toggle').isVisible(), false);
+  assert.equal(await card.locator('.cloud-guide').isVisible(), false);
 }
 
 async function status() {

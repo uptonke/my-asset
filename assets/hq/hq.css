@@ -416,6 +416,23 @@ main:before {
 .pin.macro-live {
   box-shadow: 0 0 0 3px #2acfad, 0 0 16px #2acfad80;
 }
+.pin.delivered {
+  box-shadow: 0 0 0 2px #5567cb, 0 3px 12px #4054c638;
+}
+.pin.delivered::before {
+  content: '✓';
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 16px;
+  line-height: 16px;
+  border-radius: 50%;
+  color: white;
+  background: #3947a3;
+}
+.macro-panel:not([data-cloud]) .cloud-guide {
+  display: none;
+}
 .macro-panel input {
   max-width: 100%;
 }
@@ -2108,6 +2125,14 @@ time {
   padding: 3px 6px;
   background: #e1f6ef;
   border-radius: 6px;
+}
+.report-entries small.delivered,
+.macro-badge.delivered {
+  color: #3947a3;
+  font-weight: 650;
+}
+.macro-badge.delivered {
+  background: #ecefff;
 }
 .macro-badge.replay {
   color: #435476;
