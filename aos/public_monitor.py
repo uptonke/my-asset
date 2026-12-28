@@ -185,6 +185,10 @@ def download(url):
     if not re.fullmatch(r"https://www\.twse\.com\.tw/rwd/zh/(?:afterTrading/FMTQIK\?date=[0-9]{8}&response=json"
                         r"|holidaySchedule/holidaySchedule\?response=json&date=[0-9]{4}0101)", url):
         raise ValueError("invalid public URL")
+    return _download(url, MAX_JSON_BYTES)[0:2]
+
+
+def _download(url, limit):
     try:
         try:
             response = build_opener(NoRedirect()).open(url, timeout=15)
@@ -194,12 +198,12 @@ def download(url):
             if response.status == 206 or response.headers.get("Content-Range") is not None:
                 raise OSError("partial response")
             length = response.headers.get("Content-Length")
-            if length is not None and (not re.fullmatch("[0-9]{1,12}", length) or int(length) > MAX_JSON_BYTES):
+            if length is not None and (not re.fullmatch("[0-9]{1,12}", length) or int(length) > limit):
                 raise OSError("invalid response size")
-            body = response.read(MAX_JSON_BYTES + 1)
-            if len(body) > MAX_JSON_BYTES or (length is not None and len(body) != int(length)):
+            body = response.read(limit + 1)
+            if len(body) > limit or (length is not None and len(body) != int(length)):
                 raise OSError("incomplete response")
-            return response.status, body
+            return response.status, body, response.headers.get("Retry-After")
     except URLError as error:
         if isinstance(error.reason, TimeoutError):
             raise TimeoutError() from error
@@ -229,9 +233,10 @@ def fetch_day(root, source, day, fetch=None, *, on_started=None):
     return _record(root, source, day, "PUBLIC_FETCH", receive, on_started)
 
 
-def _record(root, source, day, mode, receive, on_started=None):
+def _record(root, source, day, mode, receive, on_started=None, *, contract=None):
     """Write the start before reading, and publish an external digest after each flush."""
-    url = source_url(source, day) if mode == "PUBLIC_FETCH" else URLS[source]
+    contract = contract or sys.modules[__name__]
+    url = contract.source_url(source, day) if mode == "PUBLIC_FETCH" else contract.URLS[source]
     if date.fromisoformat(day).isoformat() != day:
         raise ValueError("invalid market date")
     run_id = str(uuid4())
@@ -246,7 +251,7 @@ def _record(root, source, day, mode, receive, on_started=None):
     def emit(kind, **fields):
         nonlocal seq
         seq += 1
-        event = dict(schema_version=VERSION, run_id=run_id, seq=seq, task_id=TASK,
+        event = dict(schema_version=VERSION, run_id=run_id, seq=seq, task_id=contract.TASK,
                      mode=mode, occurred_at=now(), event_type=kind, **fields)
         line = (json.dumps(event, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
         log.write(line)
@@ -263,7 +268,7 @@ def _record(root, source, day, mode, receive, on_started=None):
         if on_started is not None:
             on_started(run, log_hash.hexdigest())
         body, error = receive()
-        status, reason, finding = classify(source, day, body, error)
+        status, reason, finding = contract.classify(source, day, body, error)
         response_ref = response_sha = None
         if body is not None:
             response_ref, response_sha = "response.json", checksum(body)
@@ -275,7 +280,7 @@ def _record(root, source, day, mode, receive, on_started=None):
             emit("RUN_FAILED", reason_code=reason)
         else:
             try:
-                report = render_brief(event, finding)
+                report = contract.render_brief(event, finding)
             except Exception:
                 emit("RUN_FAILED", reason_code="REPORT_GENERATION_FAILED")
             else:
