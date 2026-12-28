@@ -413,6 +413,23 @@ main:before {
   height: 16px;
   stroke-width: 2.25;
 }
+.active-research {
+  flex: none;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: #006753;
+  color: white;
+  font-size: 10px;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+}
+.pin .active-research {
+  position: absolute;
+  top: -13px;
+  right: 0;
+  padding: 2px 4px;
+  font-size: 9px;
+}
 .pin.macro-live {
   box-shadow: 0 0 0 3px #2acfad, 0 0 16px #2acfad80;
 }
