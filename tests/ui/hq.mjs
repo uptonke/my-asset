@@ -925,8 +925,17 @@ async function closeProjection(page, mobile) {
       }),
     });
   }, mobile);
-  await page.click('#settings');
-  await page.click('#privateGrants');
+  await page.click('#tasks');
+  const plan = page.locator('.research-plan');
+  const draftsBefore = await plan.locator('.draft-list').innerText();
+  await plan.locator('select').selectOption('tw-close');
+  assert.match(await plan.innerText(), /持倉.*交易紀錄.*六份/);
+  assert.equal(await plan.locator('.draft-note').isVisible(), false);
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await plan.getByRole('button', { name: '核對盤後分析授權' }).click();
+  assert.match(await page.innerText('.grant-context'), /--tw-close/);
+  assert.equal(await page.innerText('.grant-status'), '授權狀態未知');
+  assert.equal(await page.locator('.close-panel').count(), 0);
   await page.click('.grants > .grant-connect');
   const panel = page.locator('.close-panel');
   await panel.waitFor();
@@ -943,6 +952,9 @@ async function closeProjection(page, mobile) {
   assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
   await screenshot(page, mobile ? 'close-missing-mobile' : 'close-complete-desktop');
   await page.click('.dept-disconnect');
+  await page.click('#back');
+  assert.equal(await plan.locator('select').inputValue(), 'tw-close');
+  assert.equal(await plan.locator('.draft-list').innerText(), draftsBefore);
   await page.click('#close');
 }
 

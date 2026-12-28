@@ -23,7 +23,7 @@ Portfolio accounting, market data, performance attribution, risk and research da
 | Path | Purpose |
 | --- | --- |
 | [index.html](index.html) | GitHub Pages browser entry |
-| [hq.html](hq.html) | [AOS Headquarters 0.5.15](docs/development/HQ_V0515.md) · 雙樓層研究總部、成員活動來源篩選與研究成果導覽 |
+| [hq.html](hq.html) | [AOS Headquarters 0.5.16](docs/development/HQ_V0516.md) · 雙樓層研究總部、台股盤後分析入口與研究成果導覽 |
 | [Canonical frontend source](assets/js/src/app.bundle.source.js) | Editable main JS bundle source |
 | [Runtime bundle](assets/js/app.bundle.js) | Generated/published JS; keep source and runtime synchronized |
 | [main.py](main.py) | Daily quantitative pipeline entry |
