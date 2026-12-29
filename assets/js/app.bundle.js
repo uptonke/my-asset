@@ -2186,6 +2186,19 @@ ${JSON.stringify(croCompact(candidates))}
                 : Object.values(dashboard.summary.formal).some(value => String(value).startsWith('BLOCKED')) ? '正式推論受阻' : '已核證';
             return weeklyResearchStatus(performanceAttribution.value, mcResearchState.value.status, governance);
         });
+        const weeklyBrief = computed(() => isLoggedIn.value && cloudHydrated.value
+            ? verifiedWeeklyBrief(performanceAttribution.value) : null);
+        watch(weeklyBrief, async brief => {
+            if (!brief || window.location.hash !== '#aos-weekly-brief') return;
+            window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+            goToTab('summary');
+            await nextTick();
+            const panel = document.getElementById('aos-weekly-brief');
+            if (panel) {
+                panel.open = true;
+                panel.scrollIntoView({ block: 'start' });
+            }
+        });
         const performanceAttributionPeriod = ref('1W');
         function audtGroupSnapshots(rows,status='ALL') {
             const source=Array.isArray(rows)?rows:[];
@@ -10727,9 +10740,21 @@ chartFire.update();
             const gmm = !detail ? detailState : lab?.gmm?.status === 'OK' ? 'OK' : 'UNKNOWN';
             const alignment = ['OK', 'CHECK'].includes(lab?.global_alignment?.status) ? lab.global_alignment.status : 'UNKNOWN';
             const snapshot = { version: 'AOS_QUANT_STATUS_V1', sent, econ, gmm, alignment, factor, acf, mc, mcAt };
+            const brief = verifiedWeeklyBrief(report);
+            if (brief) {
+                const expiry = Date.parse(brief.nav_as_of + 'T00:00:00+08:00') + 8 * 86400000;
+                snapshot.weeklyBrief = sent - econ > 604800000 || sent >= expiry ? 'STALE' : brief.status;
+            }
             const last = time(ops.mc_last_success_at);
             if (mc !== 'RESEARCH_ONLY' && last > 0 && last < (mcAt ?? published)) snapshot.mcLastSuccess = last;
             return snapshot;
+        }
+        function verifiedWeeklyBrief(report) {
+            const b = report?.aos_weekly_brief;
+            if (b?.version !== 'AOS_WEEKLY_BRIEF_V1' || !report.nav_as_of || b.nav_as_of !== report.nav_as_of ||
+                b.research_only !== true || b.execution_permission !== false || typeof b.body !== 'string' || !b.body.trim() ||
+                !['DELIVERED', 'PARTIAL', 'BLOCKED'].includes(b.status)) return null;
+            return b;
         }
         const quantSharing = ref(false), quantNotice = ref('');
         let quantChannel, quantTimeout;
@@ -12430,7 +12455,7 @@ chartFire.update();
             isAuthenticating, handleLogin, handleLogout, checkAuth, fireProgress,
             updateCharts, addFireTarget, macroRegime, enableBlackSwan, mcRisk, blViews, mcAvailableAssets, addBlView, enableInflation,
             generateAutoViews, runMonteCarlo, stressTestResults,
-            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, weeklyResearch, mcResearchState, quantSharing, quantNotice, shareQuant, morningOpen, openMorning, enterHQ, econSelectedAsset, econDiagnosticLag, econForecastChart, labTab, labIntercept, labAsset, labSquared, labShock, labNames, labNum, labPct, labP, labData, labView, econDisplayReport, econDetailBusy, econDetailError, econDetailProgress, loadEconometricsDetail, econResearchDashboard, econResearchBusy, econResearchError, econResearchN, econResearchCurrent, econResearchPct, econResearchMb, econResearchP, loadResearchDashboard, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
+            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, weeklyResearch, weeklyBrief, mcResearchState, quantSharing, quantNotice, shareQuant, morningOpen, openMorning, enterHQ, econSelectedAsset, econDiagnosticLag, econForecastChart, labTab, labIntercept, labAsset, labSquared, labShock, labNames, labNum, labPct, labP, labData, labView, econDisplayReport, econDetailBusy, econDetailError, econDetailProgress, loadEconometricsDetail, econResearchDashboard, econResearchBusy, econResearchError, econResearchN, econResearchCurrent, econResearchPct, econResearchMb, econResearchP, loadResearchDashboard, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
             attrPeriod, attrPeriodOptions, attrEffectivePeriod, attrCash, attrTrade, attrTickerFilter, attrSideFilter, attrStatusFilter, attrSort, attrAllEvents, attrSides, attrStatuses, attrVisibleEvents,
             audtGroupSnapshots, audtStatusTone, audtReasonLabel, audtCountDelta, audtSnapshotFilter, audtPriorityFilter, audtSnapshotRows, audtSnapshotStatuses, audtSnapshotGroups, audtFindings, audtFindingGroups, audtPriorities, audtSeverityMax,
             perfScale, perfComparisonScale, perfBar, perfFixed, perfTickerFilter, perfTickerSort, perfVisibleRows,

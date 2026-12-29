@@ -1600,10 +1600,12 @@ async function quantProjection(page, mobile) {
     window.quantFixture.onmessage = null;
     const sent = Date.now();
     window.quantFixture.postMessage({ version: 'AOS_QUANT_STATUS_V1', sent, econ: sent - 1000,
-      gmm: 'FAILED', alignment: 'UNKNOWN', factor: 'FAILED', acf: 'FAILED', mc: 'NOT_RUN', mcAt: null });
+      gmm: 'FAILED', alignment: 'UNKNOWN', factor: 'FAILED', acf: 'FAILED', mc: 'NOT_RUN', mcAt: null, weeklyBrief: 'PARTIAL' });
   });
   await page.locator('.quant-status[data-source="live"]').filter({ hasText: '明細載入失敗' }).waitFor();
   assert.match(await page.innerText('.quant-status'), /停止分享後重新開啟.*Monte Carlo.*尚未計算/s);
+  assert.match(await page.innerText('.quant-status'), /研究週報 · 部分交付/);
+  assert.equal(await page.locator('.quant-status a').getAttribute('href'), './index.html#aos-weekly-brief');
   await delay(5);
   await page.evaluate(() => {
     const sent = Date.now();

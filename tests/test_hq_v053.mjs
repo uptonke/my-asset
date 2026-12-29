@@ -156,3 +156,17 @@ test('HQ separates last successful MC from the current blocked attempt', () => {
   assert.equal(quantSummary({ ...item, mcLastSuccess: now + 1 }, now), null);
   assert.equal(quantSummary({ ...item, mc: 'RESEARCH_ONLY' }, now), null);
 });
+
+test('weekly private brief shares only a validated delivery state', () => {
+  for (const [status, label] of [['DELIVERED', '已交付'], ['PARTIAL', '部分交付'], ['BLOCKED', '受阻']]) {
+    const brief = { ...flags, version: 'AOS_WEEKLY_BRIEF_V1', status, body: 'secret', nav_as_of: report.nav_as_of };
+    const item = project({ ...report, aos_weekly_brief: brief }, detail, now);
+    assert.equal(item.weeklyBrief, status);
+    assert.ok(!JSON.stringify(item).includes('secret'));
+    assert.ok(quantSummary(item, now).includes('研究週報 · ' + label));
+    assert.equal(quantSummary({ ...item, weeklyBrief: 'secret' }, now), null);
+    assert.equal(quantSummary({ ...item, body: 'secret' }, now), null);
+    brief.nav_as_of = '2026-12-17';
+    assert.equal(project({ ...report, aos_weekly_brief: brief }, detail, now).weeklyBrief, undefined);
+  }
+});

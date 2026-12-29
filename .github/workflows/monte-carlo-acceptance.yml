@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'scripts/monte_carlo_*.py'
+      - 'aos/weekly_brief.py'
       - 'scripts/econometrics_*.py'
       - 'tests/test_monte_carlo_*.py'
       - 'tests/test_hq_v053.mjs'
@@ -12,6 +13,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/monte_carlo_*.py'
+      - 'aos/weekly_brief.py'
       - 'scripts/econometrics_*.py'
       - 'tests/test_monte_carlo_*.py'
       - 'tests/test_hq_v053.mjs'

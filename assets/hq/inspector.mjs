@@ -1248,6 +1248,13 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
           title.dataset.live = String(view.live);
           title.dataset.source = view.source;
           const parts = [title, ...view.lines.map(text => node('p', '', text))];
+          if (view.lines.some(line => line.startsWith('研究週報 · '))) {
+            const jump = node('a', 'link', '至投資終端機查看週報');
+            jump.href = './index.html#aos-weekly-brief';
+            jump.target = '_blank';
+            jump.rel = 'noopener noreferrer';
+            parts.push(jump);
+          }
           if (view.guide) parts.push(node('p', 'guide', view.guide));
           parts.push(node('small', '', view.note));
           status.replaceChildren(...parts);

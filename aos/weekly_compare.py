@@ -61,6 +61,10 @@ def twse_recovery_note(ticker, previous, current):
 
 
 def weekly_report(history, tx, current, verified):
+    return compare(history, tx, current, verified)[1]
+
+
+def compare(history, tx, current, verified):
     from performance_pit_nav import validate_snapshot
 
     end = date.fromisoformat(verified["date"])
@@ -68,27 +72,27 @@ def weekly_report(history, tx, current, verified):
     title = f"跨週持倉比較｜{start} → {end} · portfolio_db/1"
     previous = next((h for h in history if h["date"] == start), None)
     if end.weekday() != 5:
-        return title + "\n無法比較｜估值日非週六。"
+        return None, title + "\n無法比較｜估值日非週六。"
     if not previous or previous.get("valuation") is None:
-        return title + f"\n無法比較｜缺少 {start} 的估值快照。"
+        return None, title + f"\n無法比較｜缺少 {start} 的估值快照。"
     old = previous["valuation"]
     if not isinstance(old, dict) or old.get("version") != "v2":
-        return title + "\n無法比較｜估值版本不一致，僅接受 v2。"
+        return None, title + "\n無法比較｜估值版本不一致，僅接受 v2。"
     try:
         prior = validate_snapshot(previous, tx)
         before, after = prior["holdings"], verified["holdings"]
         if not before or not after:
-            return title + "\n無法比較｜空倉無持倉權重。"
+            return None, title + "\n無法比較｜空倉無持倉權重。"
         notes = []
         fields = ("currency", "category", "instrument_id", "quote_kind", "calendar")
         if (old["fx_price_source"] != current["valuation"]["fx_price_source"] or
                 any(before[t][k] != after[t][k] for t in before.keys() & after.keys() for k in fields)):
-            return title + "\n無法比較｜標的或報價來源不一致。"
+            return None, title + "\n無法比較｜標的或報價來源不一致。"
         for ticker in sorted(before.keys() & after.keys()):
             if before[ticker]["price_provider"] != after[ticker]["price_provider"]:
                 note = twse_recovery_note(ticker, before[ticker], after[ticker])
                 if not note:
-                    return title + "\n無法比較｜報價來源不同且無法核實相同估值口徑。"
+                    return None, title + "\n無法比較｜報價來源不同且無法核實相同估值口徑。"
                 notes.append(note)
         for h in [*before.values(), *after.values()]:
             mark = float(h["shares"]) * float(h["native_price"]) * float(h["fx_to_twd"])
@@ -97,7 +101,7 @@ def weekly_report(history, tx, current, verified):
         stages = bridge(before, after)
         fingerprints = [fingerprint(record) for record in (previous, current)]
     except (ValueError, KeyError, TypeError, ArithmeticError, AttributeError):
-        return title + "\n無法比較｜估值、交易紀錄或研究稽核核對失敗。"
+        return None, title + "\n無法比較｜估值、交易紀錄或研究稽核核對失敗。"
 
     values = [s["CIO"]["total_twd"] for s in stages]
     hhi = [s["CRO"]["hhi"] for s in stages]
@@ -132,4 +136,5 @@ def weekly_report(history, tx, current, verified):
         f"估值 SHA-256（前期）{fingerprints[0]}",
         f"估值 SHA-256（本期）{fingerprints[1]}",
     ])
-    return "\n".join(lines)
+    peak_change = max(stages[-1]["CIO"]["weights"].values()) - max(stages[0]["CIO"]["weights"].values())
+    return (peak_change, delta), "\n".join(lines)

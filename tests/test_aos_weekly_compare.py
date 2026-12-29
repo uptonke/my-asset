@@ -146,3 +146,38 @@ class WeeklyComparison(TestCase):
             self.assertIn("標的或報價來源", self.report())
         self.row["history_data"].remove(self.previous)
         self.assertIn("缺少 2026-07-04", self.report())
+
+    def test_weekly_brief_publication(self):
+        from aos.weekly_brief import build
+        from hashlib import sha256
+        import json
+
+        day = self.current["date"]
+        panel = dict(timestamps=[day], columns=["timestamp", "asset_id", "twd_total_return_proxy"],
+                     rows=[[day, "benchmark:global_equity", .012]])
+        digest = sha256(json.dumps(panel, sort_keys=True).encode()).hexdigest()
+        model = dict(status="RESEARCH_ONLY", tail={"0.95": dict(var_loss=.08, es_loss=.13)})
+        flags = dict(status="RESEARCH_ONLY", execution_permission=False, trade_signal_enabled=False)
+        sim = dict(**flags, as_of=day, horizon_weeks=13, simulation_count=20000,
+                   models={"STUDENT_T_SHRINK": model})
+        mc = dict(**flags, research_only=True, source=dict(end=day, panel_sha256=digest),
+                  exposure=dict(as_of=day), simulation=sim)
+        report = dict(nav_as_of=day, generated_at=self.now.isoformat(),
+                      financial_econometrics=dict(status="RESEARCH_ONLY", panel=panel),
+                      monte_carlo_research=mc)
+        result = build(self.row, report)
+        self.assertEqual(result["status"], "DELIVERED")
+        for text in ("500.00 → 550.00", "5.50", "+1.20%", "8.00%", "13.00%", "分歧"):
+            self.assertIn(text, result["body"])
+        for target, key, bad in ((sim, "as_of", "2026-07-04"), (sim, "execution_permission", True),
+                                 (mc["source"], "panel_sha256", "a"*64), (sim, "simulation_count", 100),
+                                 (model["tail"]["0.95"], "var_loss", .2)):
+            with self.subTest(key=key):
+                with patch.dict(target, {key: bad}):
+                    partial = build(self.row, report)
+                    self.assertEqual(partial["status"], "PARTIAL")
+                    self.assertNotIn("13.00%", partial["body"])
+        self.row["history_data"].remove(self.previous)
+        self.assertEqual(build(self.row, report)["status"], "PARTIAL")
+        report["nav_as_of"] = "2026-07-04"
+        self.assertEqual(build(self.row, report)["status"], "BLOCKED")

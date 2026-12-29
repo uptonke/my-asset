@@ -15,6 +15,7 @@ const hasPerf102=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('
 const hasStat093=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('aria-label="圖表情境 rf"');
 const hasResearchDashboard=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="econ-research-dashboard-v1711"');
 const hasAgent=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-agent"');
+const hasWeeklyBrief=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="aos-weekly-brief"');
 const hasCloudDaily=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="cloud-daily"');
 const hasCloudTasks=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="cloud-tasks"');
 const hasCloudReview=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="cloud-review"');
@@ -1138,13 +1139,23 @@ try{
     current:'2026-12-19',rows,panel_sha256:['a'.repeat(64),'b'.repeat(64)]};
    const archive={status:'ARCHIVED',protocol:'MC_STATIC_HS_ROLLING52_V1',research_only:true,execution_permission:false,
     first_origin:weekly.previous,last_origin:weekly.current,archived_weeks:2,scores:[],weekly_comparison:weekly};
-   const payload={...seed,performance_attribution:{...report,nav_as_of:weekly.current,monte_carlo_prospective:archive}};
+   const brief={version:'AOS_WEEKLY_BRIEF_V1',research_only:true,execution_permission:false,
+    status:'PARTIAL',nav_as_of:weekly.current,body:'CIO｜合成資料\n待關注｜無法核對市場基準\n'+ 'a'.repeat(64)};
+   const payload={...seed,performance_attribution:{...report,nav_as_of:weekly.current,monte_carlo_prospective:archive,aos_weekly_brief:brief}};
    await page.evaluate(()=>sessionStorage.removeItem('ui-mock-portfolio-read'));
    await page.route(url=>url.href.includes('@supabase/supabase-js@2'),route=>route.fulfill({
     contentType:'application/javascript',body:terminalMock.replace(JSON.stringify(seed),()=>JSON.stringify(payload))
    }));
-   await page.goto(origin);
+   await page.goto(hasWeeklyBrief?origin+'/index.html#aos-weekly-brief':origin);
    await page.locator('.terminal-hero[data-portfolio-readiness="ready"]').waitFor({state:'visible'});
+   if(hasWeeklyBrief){
+    const panel=page.locator('#aos-weekly-brief[open]');
+    await panel.waitFor({state:'visible'});
+    assert.match(await panel.innerText(),/部分交付/);
+    assert.match(await panel.innerText(),/待關注/);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+    await panel.screenshot({path:path.join(out,label+'-aos-weekly.png'),animations:'disabled'});
+   }
    await selectTab('econometrics','ECON');
    if(label==='mobile') await selectTab('econ-archive');
    else await page.locator('[data-econ-page="econ-archive"]').click();
