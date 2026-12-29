@@ -10947,6 +10947,62 @@ chartFire.update();
         }
         watch([isLoggedIn, cloudHydrated], stopTwClose, { flush: 'sync' });
         onUnmounted(stopTwClose);
+        let weeklyStatusModPromise, weeklyStatusChannel, weeklyStatusTimer, weeklyStatusSeq = 0;
+        function loadWeeklyStatusMod() {
+            if (typeof weeklyStatusModule !== 'undefined' && weeklyStatusModule) return Promise.resolve(weeklyStatusModule);
+            if (!weeklyStatusModPromise) weeklyStatusModPromise = import('./aos-weekly-status.mjs?v=1');
+            return weeklyStatusModPromise;
+        }
+        function stopWeeklyStatus() {
+            weeklyStatusSeq++;
+            if (!weeklyStatusChannel) return;
+            clearTimeout(weeklyStatusTimer);
+            weeklyStatusChannel.postMessage(null);
+            weeklyStatusChannel.close();
+            weeklyStatusChannel = null;
+            window.removeEventListener('pagehide', stopWeeklyStatus);
+        }
+        function startWeeklyStatusChannel() {
+            const uid = cloudWriteBaseline?.uid;
+            if (!uid || !isLoggedIn.value || !cloudHydrated.value) return null;
+            if (!window.BroadcastChannel || !window.crypto?.randomUUID) return null;
+            stopWeeklyStatus();
+            const key = 'weekly-' + crypto.randomUUID();
+            const channel = new BroadcastChannel(key);
+            weeklyStatusChannel = channel;
+            let busy = false, lastSent = 0;
+            weeklyStatusTimer = setTimeout(stopWeeklyStatus, 15000);
+            channel.onmessage = async event => {
+                if (channel !== weeklyStatusChannel || busy || event.data !== 'READ') return;
+                if (uid !== cloudWriteBaseline?.uid || !isLoggedIn.value || !cloudHydrated.value) return stopWeeklyStatus();
+                clearTimeout(weeklyStatusTimer);
+                weeklyStatusTimer = setTimeout(stopWeeklyStatus, 15000);
+                const reqSeq = ++weeklyStatusSeq;
+                busy = true;
+                let status = null;
+                try {
+                    const mod = await loadWeeklyStatusMod();
+                    status = await mod.readWeeklyStatus(supabase);
+                } catch {
+                    status = null;
+                } finally {
+                    busy = false;
+                }
+                if (channel !== weeklyStatusChannel || reqSeq !== weeklyStatusSeq) return;
+                if (uid !== cloudWriteBaseline?.uid || !isLoggedIn.value || !cloudHydrated.value) return stopWeeklyStatus();
+                if (!status) return stopWeeklyStatus();
+                const sent = Date.now();
+                if (sent <= lastSent) return;
+                lastSent = sent;
+                channel.postMessage({ sent, status });
+                clearTimeout(weeklyStatusTimer);
+                weeklyStatusTimer = setTimeout(stopWeeklyStatus, 15000);
+            };
+            window.addEventListener('pagehide', stopWeeklyStatus);
+            return key;
+        }
+        watch([isLoggedIn, cloudHydrated], stopWeeklyStatus, { flush: 'sync' });
+        onUnmounted(stopWeeklyStatus);
         function cloudTaskRow(data, today, withReport = false) {
             if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('INVALID_CLOUD_TASK');
             const kinds = new Map([
@@ -11963,6 +12019,10 @@ chartFire.update();
             if (typeof startTwCloseChannel === 'function') {
                 const twCloseKey = startTwCloseChannel();
                 if (twCloseKey) extraKeys.push(twCloseKey);
+            }
+            if (typeof startWeeklyStatusChannel === 'function') {
+                const weeklyKey = startWeeklyStatusChannel();
+                if (weeklyKey) extraKeys.push(weeklyKey);
             }
             startMorning(key => {
                 const hash = ['office-' + key, ...extraKeys].join('&');

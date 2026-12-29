@@ -1693,6 +1693,48 @@ async function quantProjection(page, mobile) {
   await page.click('#close');
 }
 
+async function weeklyStatusProjection(page) {
+  const key = 'weekly-' + crypto.randomUUID();
+  await page.addInitScript(id => {
+    if (location.hash !== '#' + id) return;
+    const channel = window.weeklyFixture = new BroadcastChannel(id);
+    channel.onmessage = event => {
+      if (event.data !== 'READ') return;
+      channel.postMessage({
+        sent: Date.now(),
+        status: { version: 'AOS_WEEKLY_STATUS_V1', weeklyBrief: 'DELIVERED', weeklyAlert: 'ALERT' },
+      });
+    };
+  }, key);
+  await page.goto(url + '#' + key);
+  await page.locator('.quant-status[data-source="live"] .quant-head[data-live="true"]').waitFor();
+  assert.equal(page.url(), url);
+  const text = await page.innerText('.quant-status');
+  assert.match(text, /LIVE · 雲端週報狀態/);
+  assert.match(text, /研究週報 · 已交付.*週報提醒 · 有提醒/s);
+  assert.equal(await page.locator('.quant-status a').getAttribute('href'), './index.html#aos-weekly-brief');
+  await page.click('#office');
+  await page.click('#directory .room[data-id="risk"]');
+  const weeklyAlertBox = page.locator('.weekly-alert-status[data-source="live"][data-alert="ALERT"]');
+  await weeklyAlertBox.waitFor({ state: 'visible', timeout: 5000 });
+  assert.match(await weeklyAlertBox.innerText(), /每週異常提醒：有提醒/);
+  assert.equal(await weeklyAlertBox.locator('.weekly-alert-brief').getAttribute('href'), './index.html#aos-weekly-brief');
+  // Must NOT infer individual Agent completion on CIO card
+  await page.click('#office');
+  await page.locator('#directory [data-kind="agent"]', { hasText: 'Noah Kim' }).click();
+  assert.equal(await page.locator('.member-cloud-research[data-source="live"]').count(), 0);
+  // Disconnect / null immediately clears Risk Dept and Quant Dept
+  await page.evaluate(() => {
+    window.weeklyFixture.onmessage = null;
+    window.weeklyFixture.postMessage(null);
+    window.weeklyFixture.close();
+  });
+  await page.click('#office');
+  await page.click('#directory .room[data-id="risk"]');
+  await page.locator('.weekly-alert-status[data-source="unknown"]').waitFor({ state: 'visible', timeout: 5000 });
+  await page.click('#close');
+}
+
 async function macroProjection(page, mobile) {
   const at = Date.now();
   const row = { version: 'AOS_MACRO_BRIEF_V1', at, date: new Date(at + 28800000).toISOString().slice(0, 10),
@@ -2079,6 +2121,7 @@ async function status() {
     await cloudTasksProjection(page, mobile);
     await unifiedLaunchProjection(page);
     await cloudBrief(page, mobile);
+    await weeklyStatusProjection(page);
     await quantProjection(page, mobile);
     await page.waitForSelector('#directory');
     assert.equal(await page.locator('#directory .row').count(), 16);
