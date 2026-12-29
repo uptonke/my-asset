@@ -1,3 +1,4 @@
+const briefs = new Map([['DELIVERED', '已交付'], ['PARTIAL', '部分交付'], ['BLOCKED', '受阻'], ['STALE', '已過期']]);
 const week = 7 * 86400000;
 const expiredLabel = '資料已過期';
 const detailStates = new Map([['LOADING', '明細載入中'], ['FAILED', '明細載入失敗']]);
@@ -21,8 +22,10 @@ const taipei = new Intl.DateTimeFormat('zh-TW', {
 
 export function quantSummary(item, now = Date.now(), includeExpired = false) {
   const valid = t => Number.isSafeInteger(t) && t > 0 && t <= item.sent;
+  const hasBrief = item != null && Object.hasOwn(item, 'weeklyBrief');
   const hasLast = item != null && Object.hasOwn(item, 'mcLastSuccess');
-  if (item?.version !== 'AOS_QUANT_STATUS_V1' || Object.keys(item).length !== (hasLast ? 10 : 9) ||
+  if (item?.version !== 'AOS_QUANT_STATUS_V1' || Object.keys(item).length !== 9 + Number(hasLast) + Number(hasBrief) ||
+      (hasBrief && !briefs.has(item.weeklyBrief)) ||
       (hasLast && (!valid(item.mcLastSuccess) || item.mc === 'RESEARCH_ONLY' || item.mcLastSuccess >= (item.mcAt ?? item.sent))) ||
       (!detailStates.has(item.gmm) && !['OK', 'UNKNOWN'].includes(item.gmm)) || !['OK', 'CHECK', 'UNKNOWN'].includes(item.alignment) ||
       !Number.isSafeInteger(item.sent) || item.sent > now || now - item.sent > 15000 ||
@@ -49,6 +52,7 @@ export function quantSummary(item, now = Date.now(), includeExpired = false) {
   lines.push('Monte Carlo · ' + (mcFresh ? taipei.format(item.mcAt) + ' · ' + monteCarlo.get(item.mc)
     : item.mcAt === null ? monteCarlo.get(item.mc) : '已過期 ' + taipei.format(item.mcAt)));
   if (hasLast) lines[lines.length - 1] += ' · 上次成功 ' + taipei.format(item.mcLastSuccess);
+  if (hasBrief) lines.push('研究週報 · ' + (econFresh ? briefs.get(item.weeklyBrief) : '已過期'));
   return lines;
 }
 

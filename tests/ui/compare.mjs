@@ -32,7 +32,7 @@ for(const name of fs.readdirSync(base).filter(x=>x.endsWith('.png')).sort()){
 const required=['desktop','mobile'].flatMap(v=>['PORT','PERF','RISK','ALOC','ATTR','AUDT'].map(code=>v+'-'+code+'.png'));
 for(const name of required)if(!results.some(r=>r.name===name))throw Error('Missing shared screenshot '+name);
 const added=fs.readdirSync(head).filter(n=>n.endsWith('.png')&&!fs.existsSync(path.join(base,n))).sort();
-const pairedScreens=['ECON','AGENT','daily','cloud-tasks','cloud-alerts','cloud-review','mc-weekly'];
+const pairedScreens=['ECON','AGENT','daily','cloud-tasks','cloud-alerts','cloud-review','mc-weekly','aos-weekly'];
 const allowedAdditions=pairedScreens.flatMap(code=>['desktop-'+code+'.png','mobile-'+code+'.png']);
 for(const name of added)if(!allowedAdditions.includes(name))throw Error('Unexpected screenshot '+name);
 for(const code of pairedScreens)if(added.includes('desktop-'+code+'.png')!==added.includes('mobile-'+code+'.png'))throw Error('Incomplete '+code+' screenshots');

@@ -708,7 +708,7 @@ def _json_difference(expected,actual):
 
 # Only fixed schema names may appear in failure logs, never dynamic
 # asset keys, values, report contents or JSON parsing exception messages.
-_READBACK_SECTIONS=frozenset(("version","engine_version","financial_econometrics","agent_mc_reference_v18610","monte_carlo_research","monte_carlo_prospective","monte_carlo_dcc_prospective","mc_optimizer_research","mc_optimizer_prospective",
+_READBACK_SECTIONS=frozenset(("aos_weekly_brief","version","engine_version","financial_econometrics","agent_mc_reference_v18610","monte_carlo_research","monte_carlo_prospective","monte_carlo_dcc_prospective","mc_optimizer_research","mc_optimizer_prospective",
     "production_diagnostics","decision_attribution","portfolio_policy_monitoring",
     "benchmark_governance","active_risk_attribution","actual_portfolio_reconciliation",
     "actual_portfolio_audit","quality","point_in_time","brinson","historical_brinson",
@@ -1250,6 +1250,16 @@ def main():
     # A reused base must never inherit the new publication time or revision.
     report.pop("commit_sha",None)
     report["generated_at"]=stamp
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    try:
+        from aos.weekly_brief import build as build_weekly_brief
+        report["aos_weekly_brief"] = build_weekly_brief(row, report)
+    except Exception:
+        report["aos_weekly_brief"] = dict(version="AOS_WEEKLY_BRIEF_V1", nav_as_of=report.get("nav_as_of"),
+            status="BLOCKED", research_only=True, execution_permission=False, body="週報產生或稽核失敗，請核對本期來源。")
+    finally:
+        sys.path.pop(0)
     with publish_stage("SERIALIZE_REPORT"):
         report_id=str(uuid.uuid4())
         report['report_id']=report_id

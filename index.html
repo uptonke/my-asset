@@ -355,6 +355,10 @@
             <span>報告 NAV · TWD <strong>{{ weeklyResearch.nav === null ? '—' : formatNumber(weeklyResearch.nav) }}</strong></span>
         </div>
         <p role="status">{{ weeklyResearch.summary }}</p>
+        <details v-if="weeklyBrief" id="aos-weekly-brief" class="management-notice">
+            <summary>私人投資研究週報 · {{ weeklyBrief.nav_as_of }} · {{ { DELIVERED: '已交付', PARTIAL: '部分交付', BLOCKED: '受阻' }[weeklyBrief.status] }}</summary>
+            <p class="whitespace-pre-wrap break-words" style="overflow-wrap:anywhere;white-space:pre-wrap" v-text="weeklyBrief.body"></p>
+        </details>
         <div class="weekly-modules">
             <button v-for="row in weeklyResearch.rows" :key="row.key" type="button" :data-tone="row.tone" @click="goToTab(row.key)">
                 <span>{{ row.label }}</span><strong>{{ row.text }}</strong>
