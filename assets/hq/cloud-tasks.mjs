@@ -1,3 +1,5 @@
+import { meetingReplay } from './aos-meeting.mjs';
+
 const taipeiDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' });
 const uuid4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const kinds = new Set(['HOLDINGS', 'TW_CLOSE', 'DAILY']);
@@ -71,30 +73,86 @@ export function cloudReviewsSummary(data, tasks, now = Date.now()) {
   return { sent: data.sent, reviews };
 }
 
-export function connectCloudTasks(update, initialKey = null) {
+export function cloudMeetingSummary(data, tasks, now = Date.now()) {
+  if (!data || typeof data !== 'object' || Array.isArray(data) ||
+      Object.keys(data).sort().join() !== 'meeting,sent,version' ||
+      data.version !== 'AOS_CLOUD_MEETINGS_V1' ||
+      !Number.isSafeInteger(data.sent) || data.sent > now || now - data.sent > 15000 ||
+      !tasks || !Array.isArray(tasks.tasks)) return null;
+  if (data.meeting === null) {
+    return { sent: data.sent, meeting: null, task_id: null, events: null };
+  }
+  if (!data.meeting || typeof data.meeting !== 'object' || Array.isArray(data.meeting)) return null;
+  const task = tasks.tasks.find(row => row && row.request_id === data.meeting.task_id);
+  if (!task) return null;
+  const rawEvents = meetingReplay(task, data.meeting);
+  if (!rawEvents) return null;
+  const seenSeq = new Set();
+  const events = [];
+  for (const ev of rawEvents) {
+    const key = ev.task_id + ':' + ev.seq;
+    if (seenSeq.has(key)) continue;
+    seenSeq.add(key);
+    events.push(ev);
+  }
+  events.sort((a, b) => a.seq - b.seq);
+  return {
+    sent: data.sent,
+    task_id: data.meeting.task_id,
+    kind: data.meeting.kind,
+    day: data.meeting.day,
+    status: task.status,
+    offsets_us: [...data.meeting.offsets_us],
+    events,
+  };
+}
+
+export function connectCloudTasks(update, initialKey = null, onControl = null) {
   const key = initialKey === null ? location.hash.slice(1) : initialKey;
   if (!/^cloud-tasks-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(key)) return false;
   if (initialKey === null) history.replaceState(history.state, '', location.pathname + location.search);
   if (!window.BroadcastChannel) return false;
   const channel = new BroadcastChannel(key);
-  let lastTask = 0, lastReview = 0, currentTasks = null, currentReviews = null, expiry, reviewExpiry;
+  let lastTask = 0, lastReview = 0, lastMeeting = 0;
+  let currentTasks = null, currentReviews = null, currentMeeting = null;
+  let expiry, reviewExpiry, meetingExpiry;
+  let active = true;
   const poll = setInterval(() => channel.postMessage('READ'), 5000);
   function clearReviews() {
     clearTimeout(reviewExpiry);
     reviewExpiry = null;
     if (currentReviews !== null) {
       currentReviews = null;
-      update(currentTasks, null);
+      update(currentTasks, null, currentMeeting);
     }
   }
+  function clearMeeting() {
+    clearTimeout(meetingExpiry);
+    meetingExpiry = null;
+    if (currentMeeting !== null) {
+      currentMeeting = null;
+      update(currentTasks, currentReviews, null);
+    }
+  }
+  function selectMeeting(taskId) {
+    if (!active) return false;
+    if (taskId !== null && (typeof taskId !== 'string' || !uuid4.test(taskId))) return false;
+    clearMeeting();
+    channel.postMessage({ version: 'AOS_CLOUD_MEETING_SELECT_V1', task_id: taskId });
+    return true;
+  }
   function stop() {
+    active = false;
     clearInterval(poll);
     clearTimeout(expiry);
     clearTimeout(reviewExpiry);
+    clearTimeout(meetingExpiry);
     channel.close();
     currentTasks = null;
     currentReviews = null;
-    update(null, null);
+    currentMeeting = null;
+    onControl?.(null);
+    update(null, null, null);
     window.removeEventListener('pagehide', stop);
   }
   channel.onmessage = ({ data }) => {
@@ -106,7 +164,22 @@ export function connectCloudTasks(update, initialKey = null) {
       currentReviews = parsed;
       clearTimeout(reviewExpiry);
       reviewExpiry = setTimeout(clearReviews, lastReview + 15001 - Date.now());
-      update(currentTasks, currentReviews);
+      update(currentTasks, currentReviews, currentMeeting);
+      return;
+    }
+    if (data?.version === 'AOS_CLOUD_MEETINGS_V1') {
+      const parsed = cloudMeetingSummary(data, currentTasks, now);
+      if (!parsed || parsed.sent <= lastMeeting) return stop();
+      lastMeeting = parsed.sent;
+      clearTimeout(meetingExpiry);
+      meetingExpiry = null;
+      if (parsed.task_id === null) {
+        currentMeeting = null;
+      } else {
+        currentMeeting = parsed;
+        meetingExpiry = setTimeout(clearMeeting, lastMeeting + 15001 - Date.now());
+      }
+      update(currentTasks, currentReviews, currentMeeting);
       return;
     }
     const parsed = cloudTasksSummary(data, now);
@@ -123,12 +196,28 @@ export function connectCloudTasks(update, initialKey = null) {
         ? { sent: currentReviews.sent, reviews: currentReviews.reviews.filter(r => delivered.has(r.task_id)) }
         : null;
     }
+    if (currentMeeting) {
+      const task = parsed.tasks.find(row => row.request_id === currentMeeting.task_id);
+      const stillValid = task && now - currentMeeting.sent <= 15000 && meetingReplay(task, {
+        schema_version: 'AOS_MEETING_V1',
+        task_id: currentMeeting.task_id,
+        kind: currentMeeting.kind,
+        day: currentMeeting.day,
+        offsets_us: currentMeeting.offsets_us,
+      });
+      if (!stillValid) {
+        clearTimeout(meetingExpiry);
+        meetingExpiry = null;
+        currentMeeting = null;
+      }
+    }
     clearTimeout(expiry);
     expiry = setTimeout(stop, lastTask + 15001 - Date.now());
-    update(currentTasks, currentReviews);
+    update(currentTasks, currentReviews, currentMeeting);
   };
   expiry = setTimeout(stop, 15000);
   window.addEventListener('pagehide', stop);
+  onControl?.({ selectMeeting });
   channel.postMessage('READ');
   return true;
 }

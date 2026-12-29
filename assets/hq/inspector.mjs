@@ -84,6 +84,83 @@ function updateMeetings(panel, { agents, scene }) {
   panel.append(node('small', 'meeting-next', '下場例會 · ' + (tomorrow ? '明日 ' : '') + nextTime + ' ' + next.name));
   if (focus) (panel.querySelector('[data-id="' + focus + '"]') ?? el('heading')).focus({ preventScroll: true });
 }
+function updateMeetingReplay(panel, frame, show, selected, meetingActions) {
+  if (!panel) return;
+  const m = frame.cloudMeeting;
+  const hasTasks = !!(frame.cloudTasks && Array.isArray(frame.cloudTasks.tasks));
+  const terminalHref = document.querySelector('a.terminal')?.getAttribute('href') === './index.html' ? './index.html' : './index.html';
+  const key = m
+    ? ['live', m.task_id, m.kind, m.day, m.status, m.durationUs, m.stepIndex, m.playing, m.completed, m.events.length].join('|')
+    : ['unknown', hasTasks].join('|');
+  if (panel.dataset.key === key) return;
+  panel.dataset.key = key;
+  panel.dataset.source = m ? 'live' : 'unknown';
+  panel.dataset.playing = m ? String(m.playing) : 'false';
+  panel.replaceChildren(node('h3', '', '研究協作回放'));
+  if (!m) {
+    const head = node('strong', 'replay-head', '研究協作回放 · 尚無可驗證紀錄');
+    head.setAttribute('role', 'status');
+    head.dataset.source = 'unknown';
+    panel.append(
+      head,
+      node('p', 'guide', '僅在投資終端機登入並分享雲端手動研究，且選取含有效協作紀錄（AOS_MEETING_V1）的已交付任務時顯示。不以報告文字、任務狀態或員工編制推測出席；此區為歷史協作回放，非即時會議。'),
+    );
+    if (hasTasks) {
+      const go = node('button', 'link replay-pick', '前往 AOS 任務選取已交付任務');
+      go.type = 'button';
+      go.onclick = () => show({ kind: 'tasks', tab: 'aos', origin: selected });
+      panel.append(go);
+    }
+    return;
+  }
+  const head = node('strong', 'replay-head', '研究協作回放 · ' + m.kindLabel + ' · 臺北 ' + m.day + ' · 請求 ' + m.task_id.slice(0, 8));
+  head.setAttribute('role', 'status');
+  head.dataset.source = 'live';
+  panel.append(head);
+  if (m.partial) panel.append(node('span', 'replay-partial', '部分交付 · 晨報缺件或過期'));
+  const timing = node('div', 'replay-timing');
+  timing.append(
+    node('p', '', '實際紀錄耗時（相對時間）：' + m.durationText + '（無法推算絕對會議時刻）'),
+    node('small', '', '回放動畫速度已放慢以便檢視，與實際耗時分開；發言動畫僅代表提交結果，不生成對話，非即時會議。'),
+  );
+  panel.append(timing);
+  const controls = node('div', 'replay-controls');
+  const toggle = node('button', 'replay-btn', m.playing ? '停止動畫' : '重新播放');
+  toggle.type = 'button';
+  toggle.onclick = () => (m.playing ? meetingActions?.stop() : meetingActions?.replay());
+  const clearBtn = node('button', 'replay-btn', '清除回放');
+  clearBtn.type = 'button';
+  clearBtn.onclick = () => meetingActions?.clear();
+  const reportJump = node('a', 'cloud-jump-link', '開啟此報告');
+  reportJump.href = terminalHref + '#cloud-task-' + m.task_id;
+  reportJump.target = '_blank';
+  reportJump.rel = 'noopener noreferrer';
+  controls.append(toggle, clearBtn, reportJump);
+  panel.append(controls);
+  const list = node('ol', 'replay-events');
+  m.events.forEach((ev, idx) => {
+    const li = node('li', 'replay-event');
+    const isActive = m.playing && idx === m.stepIndex;
+    const isDone = m.completed || idx < m.stepIndex;
+    li.dataset.seq = String(ev.seq);
+    li.dataset.type = ev.type;
+    li.dataset.active = String(isActive);
+    li.dataset.done = String(isDone);
+    if (ev.isSubmit && isActive) li.dataset.submitting = 'true';
+    const top = node('div', 'replay-event-row');
+    top.append(node('span', 'replay-seq', '#' + ev.seq), node('span', 'replay-offset', ev.offsetText), node('b', 'replay-text', ev.text));
+    if (ev.isSubmit && isActive) top.append(node('span', 'replay-cue', '提交結果'));
+    li.append(top);
+    if (ev.member) {
+      const actorBtn = node('button', 'replay-actor', ev.member.name + ' · ' + ev.actorLabel);
+      actorBtn.type = 'button';
+      actorBtn.onclick = () => show({ kind: 'agent', id: ev.member.id, origin: selected });
+      li.append(actorBtn);
+    }
+    list.append(li);
+  });
+  panel.append(list);
+}
 function monitorPanel(connection) {
   const panel = node('section', 'monitor-panel');
   const status = node('strong', 'monitor-status');
@@ -270,7 +347,7 @@ function choose(a, kind) {
   return editor;
 }
 
-export function inspector(invalidate, read, decide, connection, deptConnection, locate, initialMorningKey = null) {
+export function inspector(invalidate, read, decide, connection, deptConnection, locate, initialMorningKey = null, meetingActions = null) {
   let selected = null,
     prior = null,
     restore = null,
@@ -320,6 +397,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (r.id === 'quant') entry.append(node('b', 'quant-badge'));
     if (r.id === 'macro') entry.append(node('b', 'macro-badge'));
     if (r.id === 'risk') entry.append(node('b', 'risk-badge'));
+    if (r.id === 'meeting') entry.append(node('b', 'replay-badge'));
     menu.append(entry);
     const pin = roomButton(r, 'pin', r.label);
     pin.tabIndex = -1;
@@ -429,6 +507,12 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         board.risk.parentElement.dataset.risk = view.tone;
       }
       board.updateRisk(view);
+    }
+  }
+  function updateMeetingBadge(frame, rebuilt = false) {
+    const label = frame.cloudMeeting ? '回放' : '';
+    for (const badge of stage.querySelectorAll('.replay-badge')) {
+      if (rebuilt || badge.textContent !== label) badge.textContent = label;
     }
   }
   let activeRole;
@@ -825,7 +909,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (id === 'meeting') {
       const group = frame.scene.discussions[0];
       const status = group ? '入座 ' + group.present.length + '/' + group.members.length + ' · ' + group.name : '目前沒有會議';
-      return [name, '模擬 · ' + status];
+      return [name, '模擬 · ' + status + (frame.cloudMeeting ? ' · 研究協作回放' : '')];
     }
     const members = frame.agents.filter(a => a.room === id);
     const pending = members.filter(a => a.state === 'Awaiting approval').length;
@@ -951,7 +1035,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     }
     if (kind === 'pending') reviewCenter(next);
     if (kind === 'tasks') {
-      board = taskPanel(node, next, session, show);
+      board = taskPanel(node, next, session, show, taskId => meetingActions?.select(taskId));
       updateMorning();
       detail.append(board.panel);
     }
@@ -995,9 +1079,11 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         detail.append(inbox);
       }
       if (room.id === 'meeting') {
+        const replay = node('section', 'meeting-replay');
+        replay.dataset.source = 'unknown';
         const panel = node('section', 'meeting-panel');
         panel.dataset.source = 'sim';
-        detail.append(panel);
+        detail.append(replay, panel);
       }
       detail.append(node('h3', 'summary'), roster(agents));
     }
@@ -1061,6 +1147,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     updateAlerts(queues);
     updateQuant(frame);
     updateRisk(frame);
+    updateMeetingBadge(frame);
     const pending = floors.flatMap((floor) => queues.get(floor).pending);
     const blocked = floors.flatMap((floor) => queues.get(floor).blocked);
     const terminalHref = document.querySelector('a.terminal')?.getAttribute('href');
@@ -1209,7 +1296,10 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         const label = inboxSummary(frame.department, frame.cloudTasks, frame.cloudReviews) + ' · 查看 AOS 審核';
         if (button.textContent !== label) button.textContent = label;
       }
-      if (selected.id === 'meeting') updateMeetings(detail.querySelector('.meeting-panel'), frame);
+      if (selected.id === 'meeting') {
+        updateMeetingReplay(detail.querySelector('.meeting-replay'), frame, show, selected, meetingActions);
+        updateMeetings(detail.querySelector('.meeting-panel'), frame);
+      }
       const members = frame.agents.filter((a) => a.room === selected.id);
       const simulated = members.filter(a => !a.monitor);
       const count = status => simulated.filter(a => a.state === status).length;
@@ -1317,6 +1407,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         if (id === 'quant') heading.lastElementChild.before(node('b', 'quant-badge'));
         if (id === 'macro') heading.lastElementChild.before(node('b', 'macro-badge'));
         if (id === 'risk') heading.lastElementChild.before(node('b', 'risk-badge'));
+        if (id === 'meeting') heading.lastElementChild.before(node('b', 'replay-badge'));
         tile.append(heading, roster(members));
         grid.append(tile);
       }
@@ -1325,6 +1416,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     updateMorning();
     updateQuant(read(), true);
     updateRisk(read(), true);
+    updateMeetingBadge(read(), true);
     updateResearchRoom(team.find(r => r.actor === read().department?.active), true);
     directory.scrollTop = 0;
     if (currentFloor !== floors[0]) switchFloor(currentFloor, true);
@@ -1342,7 +1434,8 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     const top = width <= 1080 ? 95 : 111,
       bottom = height - (width <= 680 ? 136 : 101);
     const inside = (x, y) => x >= 0 && x <= width && y > 0 && y < height;
-    if (frame.department?.handoff || lastHandoff) drawHandoff(frame.department?.handoff, hits, inside);
+    const activeHandoff = frame.department?.handoff ?? frame.cloudMeeting?.handoff ?? null;
+    if (activeHandoff || lastHandoff) drawHandoff(activeHandoff, hits, inside);
     if (cameraChanged || !used) {
       used = [];
       for (const { r, pin } of pins) {
