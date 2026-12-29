@@ -22,11 +22,15 @@ export function reviewProjection(taskId, row, request = null) {
   return { task_id: taskId, state: row.state };
 }
 
+export async function reportDigest(body) {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body));
+  return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 export async function prepareReview(taskId, body, pending, decision, reason = null) {
   if (reviewProjection(taskId, pending)?.state !== 'AWAITING_REVIEW' || !validReason(decision, reason) ||
       typeof body !== 'string' || !body.length) return null;
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body));
-  const digest = Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
+  const digest = await reportDigest(body);
   if (digest !== pending.report_sha256) return null;
   return Object.freeze({ task_id: taskId, review_id: crypto.randomUUID(), report_sha256: digest,
     decision, reason, expires_at: new Date(Date.now() + 45000).toISOString() });

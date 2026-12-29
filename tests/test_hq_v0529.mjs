@@ -329,6 +329,22 @@ test('Terminal cloud review handles APPROVE, EXPIRED, STALE, CONFLICT, UNAVAILAB
   assert.equal(api.cloudReviewState.value, null);
   assert.match(api.cloudReviewNotice.value, /尚未安裝/);
 
+  reviewHandler = () => ({ data: awaitingEnvelope, error: null });
+  await api.readCloudTaskById(req1);
+  delete win.confirm;
+  let writes = 0;
+  reviewHandler = () => { writes++; return { data: null }; };
+  await api.submitCloudReview('APPROVE');
+  assert.equal(writes, 0);
+  win.confirm = () => true;
+  for (const fields of [{}, { state: 'APPROVED', review_id: revOther, reason: null,
+    reviewed_at: '2026-12-29T01:00:00Z', expires_at: '2026-12-29T01:00:45Z' }]) {
+    reviewHandler = () => ({ data: { ...awaitingEnvelope, ...fields, report_sha256: '0'.repeat(64) } });
+    await api.readCloudTaskById(req1);
+    assert.equal(api.cloudReviewState.value?.state, 'STALE');
+    assert.deepEqual(api.cloudReviewsSnapshot([fullRow], Date.now()).reviews, []);
+  }
+
   // EXPIRED clears pending and does not claim success
   reviewHandler = (args) => args.decision
     ? { data: { schema_version: 'AOS_RESEARCH_REVIEW_V1', task_id: req1, scope: 'RESEARCH_ONLY', state: 'EXPIRED', review_id: args.review_id }, error: null }
@@ -338,6 +354,16 @@ test('Terminal cloud review handles APPROVE, EXPIRED, STALE, CONFLICT, UNAVAILAB
   assert.equal(api.cloudReviewPendingId.value, null);
   assert.match(api.cloudReviewNotice.value, /EXPIRED|過期/);
   assert.doesNotMatch(api.cloudReviewNotice.value, /已核准/);
+
+  assert.equal(api.cloudReviewState.value?.state, 'EXPIRED');
+  assert.deepEqual(api.cloudReviewsSnapshot([fullRow], Date.now()).reviews, []);
+  reviewHandler = args => args.decision
+    ? { data: { schema_version: 'AOS_RESEARCH_REVIEW_V1', task_id: req1, scope: 'RESEARCH_ONLY', state: 'CONFLICT' } }
+    : { data: awaitingEnvelope };
+  await api.readCloudTaskById(req1);
+  await api.submitCloudReview('APPROVE');
+  assert.equal(api.cloudReviewState.value?.state, 'CONFLICT');
+  assert.deepEqual(api.cloudReviewsSnapshot([fullRow], Date.now()).reviews, []);
 
   // STALE clears review projection
   reviewHandler = (args) => args.decision
