@@ -12,27 +12,46 @@ from .tw_close import TAIPEI
 
 
 def rpc(action, day, **args):
-    key = os.environ["AOS_DAILY_KEY"]
+    return post_worker("/rest/v1/rpc/aos_daily_worker_v1", "x-aos-daily-key", os.environ["AOS_DAILY_KEY"],
+                       dict(action=action, day=day, **args))
+
+
+def post_worker(path, header, key, payload):
     publishable = os.environ["SUPABASE_PUBLISHABLE_KEY"]
     if not re.fullmatch("[0-9a-f]{64}", key) or not re.fullmatch(r"sb_publishable_[\w-]+", publishable):
         raise PermissionError
     conn = HTTPSConnection(HOST, timeout=30)
     try:
-        conn.request("POST", "/rest/v1/rpc/aos_daily_worker_v1",
-                     json.dumps(dict(action=action, day=day, **args)).encode(),
-                     {"Content-Type": "application/json", "apikey": publishable, "x-aos-daily-key": key})
+        conn.request("POST", path, json.dumps(payload).encode(),
+                     {"Content-Type": "application/json", "apikey": publishable, header: key})
         response = conn.getresponse()
         if response.status in (401, 403):
             raise PermissionError
         if response.status != 200:
             raise ValueError("RPC_FAILED")
-        limit = {"batch": 26 * 1024 * 1024, "ledger": 16 * 1024 * 1024}.get(action, 65536)
+        limit = {"batch": 26 * 1024 * 1024, "ledger": 16 * 1024 * 1024}.get(payload["action"], 65536)
         raw = response.read(limit + 1)
         if len(raw) > limit:
             raise ValueError("RPC_SIZE")
         return json.loads(raw)
     finally:
         conn.close()
+
+
+def daily_report(now, request, rules):
+    partial = False
+
+    def morning():
+        nonlocal partial
+        item = request("morning")
+        partial = item is None or "expired" in item
+        return item
+
+    if rules is not None:
+        rules = parse_rules(json.dumps(rules))
+    body, _ = report(now, lambda target: request("batch", target=target),
+                     lambda: request("ledger"), None, get_morning=morning, rules=rules)
+    return body, "PARTIAL" if partial else "DELIVERED"
 
 
 def run(now, call):
@@ -48,21 +67,9 @@ def run(now, call):
     def request(action, **args):
         return call(action, day, ticket=claim["ticket"], **args)
 
-    def morning():
-        nonlocal partial
-        item = request("morning")
-        partial = item is None or "expired" in item
-        return item
-
     body = None
-    partial = False
     try:
-        rules = claim["rules"]
-        if rules is not None:
-            rules = parse_rules(json.dumps(rules))
-        body, _ = report(now, lambda target: request("batch", target=target),
-                         lambda: request("ledger"), None, get_morning=morning, rules=rules)
-        status = "PARTIAL" if partial else "DELIVERED"
+        body, status = daily_report(now, request, claim["rules"])
     except PermissionError:
         raise
     except Exception as error:
