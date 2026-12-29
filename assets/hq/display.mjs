@@ -701,6 +701,20 @@ function memberWeeklySummary(quantWeekly, href) {
   return null;
 }
 
+const roleStages = {
+  CIO: 'CIO 分析中',
+  CRO: 'CIO → CRO · 風險檢查中',
+  AUDITOR: 'CRO → 研究稽核 · 複核中',
+  REPORTING: '研究稽核已完成 · 正在產出報告',
+};
+
+export function cloudRoleLabel(view, actor) {
+  if (!view.phase) return view.member;
+  const order = ['CIO', 'CRO', 'AUDITOR', 'REPORTING'];
+  if (actor === view.phase) return { CIO: '持倉分析中', CRO: '風險檢查中', AUDITOR: '獨立複核中' }[actor];
+  return order.indexOf(actor) < order.indexOf(view.phase) ? '本次已完成' : '等待交接';
+}
+
 export function cloudTeamView(frame) {
   if (!frame.cloudMode || (frame.department && frame.department.state !== 'UNKNOWN')) return null;
   const rows = frame.cloudTasks?.tasks;
@@ -708,12 +722,14 @@ export function cloudTeamView(frame) {
   const personal = rows.filter(t => t.kind === 'HOLDINGS' || t.kind === 'DAILY');
   const task = personal.find(t => t.status === 'RUNNING') ?? personal.find(t => t.status === 'QUEUED') ?? personal[0];
   if (!task) return { live: true, head: 'LIVE · 雲端手動研究待命（近期無私人研究紀錄）', member: '團隊待命', tasks: { tasks: [] } };
-  const label = cloudTaskStates[task.status].label;
+  const phase = task.status === 'RUNNING' ? task.phase : null;
+  const label = phase ? roleStages[phase] : cloudTaskStates[task.status].label;
   const active = task.status === 'RUNNING' || task.status === 'QUEUED';
   return {
     live: true,
+    phase,
     head: 'LIVE · 雲端手動研究 · ' + task.day + '（臺北）· ' + taskKindLabels[task.kind] + ' · ' + label,
-    member: '團隊' + label.split('（')[0] + (active ? ' · 個人進度未提供' : ' · 最近任務'),
+    member: phase ? null : '團隊' + label.split('（')[0] + (active ? ' · 個人進度未提供' : ' · 最近任務'),
     tasks: { tasks: [task] },
   };
 }
