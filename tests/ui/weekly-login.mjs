@@ -37,8 +37,26 @@ try {
           signedOut = true;
           return route.fulfill({ headers, status:204 });
         }
+        assert.equal(req.headers().authorization, 'Bearer synthetic-access');
+        const at = Date.now() - 1000;
+        const day = new Date(at + 28800000).toISOString().slice(0, 10);
+        const stamp = new Date(at).toISOString();
+        const task_id = '11111111-1111-4111-8111-111111111111';
+        if (file === '/rest/v1/rpc/morning_status_v1') return route.fulfill({ headers, json: {
+          version:'AOS_MACRO_BRIEF_V1', date:day, at, count:1, headline:'合成晨報', limited:false,
+        } });
+        if (file === '/rest/v1/rpc/aos_tw_close_status_v1') return route.fulfill({ headers, json: {
+          version:'AOS_TW_CLOSE_STATUS_V1', day, at, status:'PUBLISHED', pin:'a'.repeat(64),
+        } });
+        if (file === '/rest/v1/rpc/aos_hq_research_v1') return route.fulfill({ headers, json: {
+          version:'AOS_HQ_RESEARCH_V1', daily:{ day, status:'PARTIAL' },
+          tasks:[{ request_id:task_id, kind:'HOLDINGS', day, queued_at:stamp, started_at:stamp, finished_at:stamp,
+            status:'DELIVERED', risk_status:'NORMAL' }],
+          reviews:[{ task_id, state:'AWAITING_REVIEW' }],
+          meetings:[{ schema_version:'AOS_MEETING_V1', task_id, kind:'HOLDINGS', day, offsets_us:[0,3,6,9] }],
+        } });
         if (file === '/rest/v1/rpc/aos_weekly_status_v1') {
-          assert.equal(req.headers().authorization, 'Bearer synthetic-access');
+          if (label === 'mobile') return route.fulfill({ headers, body:'null', contentType:'application/json' });
           reads++;
           return route.fulfill({ headers, json: reads === 1
             ? { version:'AOS_WEEKLY_STATUS_V1', weeklyBrief:'DELIVERED', weeklyAlert:'ALERT' }
@@ -50,24 +68,36 @@ try {
     });
     await page.goto(origin + '/hq.html');
     await page.click('#settings');
-    await page.getByRole('link', { name:'獨立登入雲端週報' }).click();
+    await page.getByRole('link', { name:'獨立登入雲端 HQ' }).click();
     await page.waitForURL(origin + '/weekly-hq.html');
     await page.fill('#email', 'owner@example.invalid');
     await page.fill('#password', 'synthetic-only');
     await page.click('#login');
-    const panel = page.frameLocator('iframe').locator('.quant-status');
-    await panel.filter({ hasText:'週報提醒 · 有提醒' }).waitFor({ timeout:12000 });
+    const hq = page.frameLocator('iframe');
+    const panel = hq.locator('.quant-status');
+    if (label === 'desktop') await panel.filter({ hasText:'週報提醒 · 有提醒' }).waitFor({ timeout:12000 });
+    await page.locator('#daily').filter({ hasText:'今日 · 部分交付' }).waitFor();
+    await page.locator('#notice').filter({ hasText:'週報未核對' }).waitFor({ timeout:14000 });
+    await panel.filter({ hasText:'週報提醒 · 有提醒' }).waitFor({ state:'hidden' });
+    await hq.locator('#tasks').click();
+    await hq.locator('.public-task[data-source="live"]').filter({hasText:'雲端已發布'}).waitFor();
+    const box = hq.locator('.cloud-task-box[data-source="live"]');
+    await box.locator('.cloud-task-review[data-review="awaiting"]').waitFor();
     assert.equal(await page.inputValue('#password'), '');
     assert.equal(await page.evaluate(() => Object.keys(localStorage).some(key => key.includes('auth-token'))), false);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.screenshot({ path:path.join(output, label+'-weekly-login.png') });
-    if (label === 'desktop') {
-      await page.locator('#retry').waitFor({ state:'visible', timeout:14000 });
-      assert.equal(await page.locator('iframe').count(), 0);
-      assert.doesNotMatch(await page.innerText('body'), /private/);
-    }
+    await box.locator('.cloud-replay-btn').click();
+    const replay = hq.locator('.meeting-replay[data-source="live"]');
+    await replay.waitFor();
+    assert.equal(await replay.locator('.replay-event').count(), 10);
+    await hq.locator('#close').click();
+    await hq.locator('#directory .room[data-id="macro"]').click();
+    await hq.locator('.macro-panel').filter({ hasText:'今日晨報 1 則' }).waitFor();
+    assert.doesNotMatch(await page.innerText('body'), /private/);
     await page.click('#logout');
     await page.locator('#login:enabled').waitFor();
+    assert.equal(await page.locator('#daily').textContent(), '');
     assert.equal(await page.locator('iframe').count(), 0);
     assert.ok(signedOut);
     assert.deepEqual(denied, []);

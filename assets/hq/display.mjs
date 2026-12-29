@@ -433,11 +433,11 @@ function reviewStateMap(cloudReviews) {
 
 export function cloudTasksView(cloudTasks, terminalHref = './index.html', cloudReviews = null) {
   const href = terminalHref === './index.html' ? terminalHref : './index.html';
-  const scope = '僅由已登入的投資終端機分享最近 20 筆雲端手動研究狀態，正文只留在私人終端機；HQ 維持離線（connect-src \'none\'），不送出雲端任務。';
+  const scope = '由雲端 HQ 或投資終端機分享最近 20 筆雲端手動研究狀態，正文只留在私人終端機；HQ 維持離線（connect-src \'none\'），不送出雲端任務。';
   if (!cloudTasks || !Array.isArray(cloudTasks.tasks)) {
     return {
       source: 'unknown',
-      head: '雲端手動研究 · 未連線終端機',
+      head: '雲端手動研究 · 未連線',
       scope,
       items: [],
       href,
@@ -483,12 +483,12 @@ export function cloudTasksView(cloudTasks, terminalHref = './index.html', cloudR
 
 export function cloudReviewView(cloudTasks, cloudReviews, terminalHref = './index.html') {
   const href = terminalHref === './index.html' ? terminalHref : './index.html';
-  const scope = '僅投影投資終端機核對後的 {task_id, state} 唯讀狀態，不含正文、指紋、原因或回執 ID；核准與退回一律於私人終端機確認，HQ 不會以模擬按鈕送出決定。';
+  const scope = '僅投影雲端 HQ 或投資終端機核對後的 {task_id, state} 唯讀狀態，不含正文、指紋、原因或回執 ID；核准與退回一律於私人終端機確認，HQ 不會以模擬按鈕送出決定。';
   const emptyCounts = { awaiting: 0, approved: 0, returned: 0 };
   if (!cloudTasks || !Array.isArray(cloudTasks.tasks) || !cloudReviews || !Array.isArray(cloudReviews.reviews)) {
     return {
       source: 'unknown',
-      head: '雲端手動研究審閱 · 未連線終端機',
+      head: '雲端手動研究審閱 · 未連線',
       counts: emptyCounts,
       items: [],
       scope,
@@ -580,7 +580,7 @@ export function weeklyAlertView(quantWeekly, terminalHref = './index.html') {
       badge: '',
       short: '尚無週報提醒狀態',
       head: '每週異常提醒 · 尚無週報狀態',
-      body: '請從設定登入雲端週報，或在投資終端機同步量化研究。若為舊版週報或未附提醒欄位，不推斷為正常。',
+      body: '請從設定登入雲端 HQ，或在投資終端機同步量化研究。若為舊版週報或未附提醒欄位，不推斷為正常。',
       briefHref: null,
       scope,
     };
