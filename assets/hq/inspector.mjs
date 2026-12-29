@@ -1,4 +1,4 @@
-import { dailyTaskView, placeSignal, quantView, riskView, taskHistoryView } from './display.mjs';
+import { cloudTasksView, dailyTaskView, placeSignal, quantView, riskView, taskHistoryView } from './display.mjs';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -1055,6 +1055,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (board) {
       board.updateDaily(dailyView);
       board.updateTasks(taskHistoryView(frame.department, dispatch));
+      board.updateCloudTasks(cloudTasksView(frame.cloudTasks, document.querySelector('a.terminal')?.getAttribute('href')));
     }
     for (const line of detail.querySelectorAll('.dept-member')) {
       const a = frame.agents[line.dataset.member];
