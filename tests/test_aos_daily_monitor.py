@@ -4,6 +4,7 @@ from unittest import TestCase
 from unittest.mock import mock_open, patch
 
 import test_aos_close_research as close
+from aos import cloud_daily
 from aos.terminal_read import TerminalSession
 
 
@@ -12,7 +13,7 @@ class ScheduledDaily(TestCase):
         self.case = close.PostClose()
         self.case.setUp()
         self.addCleanup(self.case.doCleanups)
-        self.case.daily_setup()
+        self.rules_path = self.case.daily_setup()
         self.s = self.case.s
         self.s.response.read.side_effect = self.case.respond
 
@@ -31,13 +32,100 @@ class ScheduledDaily(TestCase):
                 patch("aos.terminal_read.open", mock_open()) as tty:
             clock.now.return_value = stamp
             self.s.service.process()
-            return "".join(c.args[0] for c in tty().write.call_args_list)
+            self.writes = [c.args[0] for c in tty().write.call_args_list]
+            return "".join(self.writes)
 
     def notice(self):
         row = json.loads((self.s.service.channel / "daily.json").read_text())
         self.assertEqual(set(row), {"version", "stream", "day", "status"})
         self.assertEqual(row["stream"], self.s.service.status["stream"])
         return row["status"]
+
+    def compare_scheduled(self, expected, slot=1, rules=None):
+        hour, minute = (17, 5) if slot == 1 else (18, 35)
+        stamp = self.case.clock.replace(hour=hour, minute=minute)
+        if rules is not None:
+            self.rules_path.write_text(json.dumps(rules))
+            self.rules_path.chmod(0o600)
+        self.tick(hour, minute)
+        self.assertEqual(self.notice(), expected)
+        reports = [text for text in self.writes if not text.startswith("\a日報通知｜")]
+        finishes = []
+
+        def rpc(action, day, **args):
+            self.assertEqual(day, close.TODAY)
+            if action == "claim":
+                return dict(ticket="synthetic", slot=slot, rules=rules)
+            self.assertEqual(args["ticket"], "synthetic")
+            if action == "batch":
+                return self.case.data[args["target"]]
+            if action == "morning":
+                return self.case.morning
+            if action == "ledger":
+                row = self.s.row
+                latest = max(item["date"] for item in row["history_data"])
+                history = [dict(date=item["date"], assets=item["assets"],
+                                valuation=item.get("valuation") if item["date"] == latest else None)
+                           for item in row["history_data"]]
+                fields = {"date", "type", "ticker", "shares", "category", "totalCashFlow", "subscription"}
+                ledger = [{k: v for k, v in item.items() if k in fields} for item in row["ledger_data"]]
+                return [dict(id=row["id"], history_data=history, ledger_data=ledger)]
+            self.assertEqual(action, "finish")
+            finishes.append(args["body"])
+            return args["outcome"]
+
+        self.assertEqual(cloud_daily.run(stamp, rpc), expected)
+        if expected in ("DELIVERED", "PARTIAL"):
+            self.assertEqual(len(reports), 1)
+            self.assertIn("個人研究日報", reports[0])
+            self.assertEqual(finishes, reports)
+        else:
+            self.assertEqual(reports, [])
+            self.assertEqual(finishes, [None])
+
+    def test_scheduled_full_text_with_rules(self):
+        self.grants()
+        self.start()
+        self.compare_scheduled("DELIVERED", rules={"max_single_pct": 80, "bands_pct": {"2222": [20, 40]}})
+        self.assertIn("2 項超出範圍", self.writes[0])
+
+    def test_scheduled_missing_morning(self):
+        self.grants()
+        self.start()
+        self.case.morning = None
+        self.compare_scheduled("PARTIAL")
+
+    def test_scheduled_retry_then_expired_morning(self):
+        self.grants()
+        self.start()
+        previous = self.case.data[close.PREVIOUS]
+        self.case.data[close.PREVIOUS] = None
+        self.compare_scheduled("RETRY")
+        self.case.data[close.PREVIOUS] = previous
+        self.case.morning = dict(expired=close.PREVIOUS)
+        self.compare_scheduled("PARTIAL", slot=2)
+
+    def test_scheduled_recovered_close(self):
+        self.grants()
+        self.start()
+        today = self.case.data[close.TODAY]
+        self.case.data[close.TODAY] = None
+        self.compare_scheduled("RETRY")
+        self.case.data[close.TODAY] = today
+        self.compare_scheduled("DELIVERED", slot=2)
+
+    def test_scheduled_exhausted_retry(self):
+        self.grants()
+        self.start()
+        self.case.data[close.TODAY] = None
+        self.compare_scheduled("RETRY")
+        self.compare_scheduled("UNAVAILABLE", slot=2)
+
+    def test_scheduled_damaged_source(self):
+        self.grants()
+        self.start()
+        self.case.data[close.TODAY]["digest"] = "0" * 64
+        self.compare_scheduled("BLOCKED")
 
     def test_disabled_and_research_only(self):
         self.assertFalse(self.tick())
