@@ -1,0 +1,133 @@
+from contextlib import redirect_stdout
+from datetime import datetime, timedelta
+from io import StringIO
+import json
+from unittest import TestCase
+from unittest.mock import patch
+from uuid import uuid4
+
+import test_aos_close_research as close
+import test_aos_terminal_read as terminal
+from aos import cloud_task_worker as worker
+
+
+class CloudTask(TestCase):
+    def setUp(self):
+        self.case = close.PostClose()
+        self.case.setUp()
+        self.addCleanup(self.case.doCleanups)
+        self.case.daily_setup()
+        self.job = str(uuid4())
+        self.claim = dict(kind="DAILY", ticket=str(uuid4()), day=close.TODAY, rules={"max_single_pct": 80})
+        self.calls = []
+        self.rows = [self.case.s.row]
+
+    def call(self, action, request_id, **args):
+        self.assertEqual(request_id, self.job)
+        self.calls.append((action, args))
+        if action == "claim":
+            return self.claim
+        self.assertEqual(args["ticket"], self.claim["ticket"])
+        if action == "ledger":
+            return self.rows
+        if action == "batch":
+            return self.case.data.get(args["target"])
+        if action == "morning":
+            return self.case.morning
+        self.assertEqual(action, "finish")
+        return True
+
+    def run_job(self):
+        return worker.run(self.job, self.case.clock, self.call)
+
+    def test_manual_and_scheduled_financial_parity(self):
+        from aos import cloud_daily
+        scheduled = []
+
+        def rpc(action, day, **args):
+            if action == "claim":
+                return dict(self.claim, slot=1)
+            if action == "finish":
+                scheduled.append(args["body"])
+                return args["outcome"]
+            return self.call(action, self.job, **args)
+
+        self.assertEqual(cloud_daily.run(self.case.clock, rpc), "DELIVERED")
+        self.calls.clear()
+        self.assertEqual(self.run_job(), "DELIVERED")
+        body = self.calls[-1][1]["body"]
+        self.assertEqual(body, scheduled[0])
+        for token in ("+33.30", "429.30", "83.86%", "1 項超出範圍"):
+            self.assertIn(token, body)
+        self.calls.clear()
+        self.claim.update(kind="TW_CLOSE", rules=None)
+        self.assertEqual(self.run_job(), "DELIVERED")
+        self.assertEqual([k for k, _ in self.calls], ["claim", "batch", "batch", "ledger", "finish"])
+        self.assertIn("+33.30", self.calls[-1][1]["body"])
+        self.assertNotIn("晨報", self.calls[-1][1]["body"])
+
+    def test_holdings_without_market_or_morning(self):
+        sample = terminal.TerminalReadTests()
+        sample.setUp()
+        self.addCleanup(sample.doCleanups)
+        self.rows = [sample.row]
+        self.claim.update(kind="HOLDINGS", day=sample.clock.date().isoformat())
+        with patch("aos.terminal_read.datetime", wraps=datetime) as clock:
+            clock.now.return_value = sample.clock
+            self.assertEqual(worker.run(self.job, sample.clock, self.call), "DELIVERED")
+        self.assertEqual([k for k, _ in self.calls], ["claim", "ledger", "finish"])
+        self.assertIn("550.00", self.calls[-1][1]["body"])
+        self.assertIn("1 項超出範圍", self.calls[-1][1]["body"])
+
+    def test_missing_corrupt_partial_and_calendar(self):
+        self.case.morning = None
+        self.assertEqual(self.run_job(), "PARTIAL")
+        self.calls.clear()
+        self.case.data[close.TODAY]["digest"] = "0" * 64
+        self.assertEqual(self.run_job(), "BLOCKED")
+        self.assertIsNone(self.calls[-1][1]["body"])
+        self.case.data.clear()
+        self.assertEqual(self.run_job(), "UNAVAILABLE")
+        closed = self.case.clock - timedelta(days=1)
+        self.claim["day"] = closed.date().isoformat()
+        self.assertEqual(worker.run(self.job, closed, self.call), "UNAVAILABLE")
+        self.assertNotIn("ledger", [k for k, _ in self.calls])
+
+    def test_denied_duplicate_and_lost_confirmation(self):
+        with self.assertRaises(ValueError):
+            worker.run("not-an-id", self.case.clock, self.call)
+        self.assertFalse(self.calls)
+        for field, value in (("day", close.PREVIOUS), ("kind", "TRADE"), ("ticket", "bad")):
+            with patch.dict(self.claim, {field: value}), self.assertRaises(ValueError):
+                self.run_job()
+        self.assertEqual([k for k, _ in self.calls], ["claim"] * 3)
+
+        def denied(action, *args, **kwargs):
+            if action == "ledger":
+                raise PermissionError
+            return self.call(action, *args, **kwargs)
+
+        with self.assertRaises(PermissionError):
+            worker.run(self.job, self.case.clock, denied)
+        self.assertNotIn("finish", [k for k, _ in self.calls])
+        with self.assertRaises(ValueError):
+            worker.run(self.job, self.case.clock, lambda action, *a, **kw:
+                       False if action == "finish" else self.call(action, *a, **kw))
+        self.claim = None
+        self.calls.clear()
+        self.assertEqual(self.run_job(), "SKIPPED")
+        self.assertEqual(self.calls, [("claim", {})])
+
+    def test_private_transport_and_sanitized_failure(self):
+        output = StringIO()
+        with patch("aos.cloud_daily.HTTPSConnection") as conn, patch.dict("os.environ", {
+                "AOS_TASK_KEY": "a" * 64, "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_fixture",
+                "AOS_REQUEST_ID": self.job}), redirect_stdout(output):
+            conn.return_value.getresponse.return_value.status = 403
+            self.assertEqual(worker.main(), 1)
+            _, path, raw, headers = conn.return_value.request.call_args.args
+            self.assertEqual(path, "/rest/v1/rpc/aos_task_worker_v1")
+            self.assertEqual(json.loads(raw), {"action": "claim", "request_id": self.job})
+            self.assertEqual(headers["x-aos-task-key"], "a" * 64)
+        self.assertNotIn(self.job, output.getvalue())
+        self.assertNotIn("a" * 64, output.getvalue())
