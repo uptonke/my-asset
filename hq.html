@@ -7,7 +7,7 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
     />
-    <title>AOS 研究總部 · 模擬辦公室 v0.5.23</title>
+    <title>AOS 研究總部 · 模擬辦公室 v0.5.24</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="assets/hq/hq.css" />
     <script type="module" src="assets/hq/main.mjs"></script>
@@ -22,7 +22,7 @@
           <path d="M10 6 27 15v7" stroke="white" stroke-width="2.2" />
         </svg>
         <h1>AOS 研究總部</h1>
-        <span class="version">v0.5.23</span>
+        <span class="version">v0.5.24</span>
       </div>
       <nav aria-label="總部導覽">
         <button disabled id="office" data-icon="cube" aria-pressed="true">辦公室</button>
@@ -32,7 +32,7 @@
         <button disabled id="activity" data-icon="activity">動態</button>
       </nav>
       <div class="options">
-        <span class="badge" title="模擬時鐘只控制模擬活動。Sofia 的公開監控狀態獨立更新。">模擬中</span>
+        <span class="badge" title="模擬控制只影響動畫與練習節奏。臺北時鐘與真實 AOS 狀態獨立更新。">模擬中</span>
         <a class="terminal" data-icon="chart" href="./index.html" title="返回獨立的投資終端機，需登入"
           >投資終端機<small>需登入</small></a
         >
@@ -60,9 +60,9 @@
       <div id="rooms" class="float" hidden></div>
       <button class="float" id="tags" data-icon="tag" aria-pressed="true">部門標籤</button>
       <div class="float cluster" id="simulation">
-        <div id="clock">
+        <div id="clock" title="即時臺北時間（Asia/Taipei）。控制日夜光影與模擬例會，不觸發真實 AOS 任務。">
           <span data-icon="sun"></span>
-          <div><small id="day">第 1 天</small><strong id="time">09:15</strong></div>
+          <div><small id="day">臺北時間</small><strong id="time">--:--:--</strong></div>
         </div>
         <i></i>
         <button id="pause" class="primary" aria-label="暫停模擬" data-icon="pause" title="暫停模擬"></button>
@@ -121,7 +121,7 @@
           <label>顯示城市背景<input type="checkbox" id="showCity" checked /></label>
           <details id="diagnostics">
             <summary>效能診斷</summary>
-            <button id="jumpTime">模擬時間跳轉（日間／夜間）</button>
+            <button id="jumpTime">預覽日間／夜間光影</button>
             <dl id="stats"></dl>
           </details>
           <p id="instructions">雙指或＋／− 縮放，Q／E 旋轉，R 重設。選取畫布後可用方向鍵平移、空白鍵暫停或繼續。</p>

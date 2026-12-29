@@ -93,8 +93,8 @@ export function life(start = 0) {
     delivery,
     greeted,
     duty = false;
-  const scene = { people, extras, night: nightAt(start), meeting: '', lit: false };
-  function step(t, agents, dt) {
+  const scene = { people, extras, night: nightAt(start), meeting: '', lit: false, wall: null };
+  function step(t, agents, dt, wall = null) {
     lift.advance(dt);
     for (const p of crowd) {
       if (!p.offset) continue;
@@ -102,7 +102,8 @@ export function life(start = 0) {
       p.z = p.offset.originZ;
     }
     const status = signals(agents, t);
-    scene.night = nightAt(t);
+    scene.night = wall ? (wall.nightOverride ?? wall.night) : nightAt(t);
+    scene.wall = wall;
     duty = onDuty(duty, status);
     const sessions = new Map();
     const occupied = new Set();
@@ -124,9 +125,12 @@ export function life(start = 0) {
     const queue = agents
       .filter((a) => a.assigned != null && a.state === 'Awaiting approval')
       .sort((a, b) => a.recent[0].at - b.recent[0].at || a.id - b.id);
-    const fixed = scheduled(t);
+    const fixed = wall ? wall.meeting : scheduled(t);
     if (fixed) {
-      const group = discussion(fixed.name, Math.floor(10 * (t % 8640 - fixed.start) / fixed.duration));
+      const turn = wall
+        ? Math.floor((10 * (wall.minute - fixed.minute + wall.second / 60)) / fixed.span)
+        : Math.floor((10 * ((t % 8640) - fixed.start)) / fixed.duration);
+      const group = discussion(fixed.name, turn);
       for (const id of fixed.members) {
         if (!agents[id].revision) reserve(id, group, id);
       }
@@ -295,10 +299,10 @@ export function life(start = 0) {
   }
   return {
     scene,
-    advance(t, frame) {
+    advance(t, frame, wall = null) {
       const target = Math.floor(t * 30);
-      if (target === tick && lastAgents !== frame.agents) step(t, frame.agents, 0);
-      while (tick < target) step(++tick / 30, frame.agents, 1 / 30);
+      if (target === tick && (lastAgents !== frame.agents || scene.wall !== wall)) step(t, frame.agents, 0, wall);
+      while (tick < target) step(++tick / 30, frame.agents, 1 / 30, wall);
       lastAgents = frame.agents;
       return scene;
     },

@@ -29,8 +29,8 @@ function validCommand(person, cmd) {
 // Allow time for an inter-floor conversation before automatic review.
 export const assignmentDuration = (id, serial) => 38 + ((id * 17 + serial * 13) % 6);
 
-function project(person, record, t) {
-  if (!record) return sample(person, t);
+function project(person, record, t, wall = null) {
+  if (!record) return sample(person, t, wall);
   const { history, stopped } = record;
   const original = sample(person, stopped);
   const recent = [...original.recent];
@@ -148,20 +148,20 @@ export function simulation(saved) {
   const byId = initial?.byId ?? new Map();
   let serial = initial?.serial ?? 0;
   let latest = initial?.seconds ?? 0;
-  function current(person, t) {
-    return project(person, byId.get(person.id), t);
+  function current(person, t, wall = null) {
+    return project(person, byId.get(person.id), t, wall);
   }
   return {
     start: latest,
-    read(t) {
+    read(t, wall = null) {
       if (t < latest) throw new RangeError('Cannot replay before the latest decision');
-      return snapshot(t, current);
+      return snapshot(t, (person, now) => current(person, now, wall));
     },
-    act(t, selected, kind, choice) {
+    act(t, selected, kind, choice, wall = null) {
       const id = selected?.id;
       if (!validTime(t) || t < latest || !inRange(staff, id)) return false;
       const person = staff[id];
-      const a = current(person, t);
+      const a = current(person, t, wall);
       if (a.revision !== selected.revision || a.state !== selected.state || !actions(a).includes(kind)) return false;
       const job = kind === 'assign' ? choice : a.job;
       if (kind === 'assign' && job === a.job) return false;

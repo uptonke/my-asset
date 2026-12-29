@@ -488,12 +488,12 @@ function routineNote(person, state) {
 }
 
 export const meetings = frozen([
-  { name: '總經晨會', start: 90, duration: 84, members: Object.freeze([1, 2, 3]) },
-  { name: '風控檢討', start: 2070, duration: 96, members: Object.freeze([1, 2, 3]) },
+  { name: '總經晨會', start: 90, duration: 84, minute: 570, span: 14, label: '09:30', members: Object.freeze([1, 2, 3]) },
+  { name: '風控檢討', start: 2070, duration: 96, minute: 900, span: 16, label: '15:00', members: Object.freeze([1, 2, 3]) },
 ]);
 export const scheduled = (t) => meetings.find((m) => t % 8640 >= m.start && t % 8640 < m.start + m.duration);
-export function sample(person, t) {
-  const session = scheduled(t);
+export function sample(person, t, wall = null) {
+  const session = wall ? wall.meeting : scheduled(t);
   const attending = session?.members.includes(person.id);
   // Offset the work/rest rhythm without changing held approvals or walking lanes.
   const seq =
@@ -528,7 +528,7 @@ export function sample(person, t) {
   if (attending) {
     recent.unshift({
       id: person.id,
-      at: t - (t % 8640) + session.start,
+      at: wall ? t : t - (t % 8640) + session.start,
       state: 'Attending meeting',
       task: person.task,
       note: session.name,
@@ -537,13 +537,18 @@ export function sample(person, t) {
     recent.length = 4;
   }
   const { x, z, yaw } = position(person, t);
+  const meetingProgress = attending
+    ? wall
+      ? Math.max(0, Math.min(99, Math.floor((100 * (wall.minute - session.minute + wall.second / 60)) / session.span)))
+      : Math.floor((100 * ((t % 8640) - session.start)) / session.duration)
+    : progress;
   return Object.freeze({
     ...person,
     x,
     z,
     yaw,
     state: attending ? 'Attending meeting' : state,
-    progress: attending ? Math.floor((100 * ((t % 8640) - session.start)) / session.duration) : progress,
+    progress: meetingProgress,
     job: 0,
     revision: 0,
     recent: frozen(recent),
@@ -566,4 +571,37 @@ export function clock(t) {
   const min = 9 * 60 + 15 + Math.floor(t / 6);
   const pad = (x) => String(x).padStart(2, '0');
   return { day: pad(1 + Math.floor(min / 1440)), time: pad(Math.floor(min / 60) % 24) + ':' + pad(min % 60) };
+}
+
+const taipeiParts = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Taipei',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+
+export function taipeiClock(now = Date.now()) {
+  const parts = Object.fromEntries(
+    taipeiParts.formatToParts(now).filter((p) => p.type !== 'literal').map((p) => [p.type, p.value])
+  );
+  const minute = Number(parts.hour) * 60 + Number(parts.minute);
+  const second = Number(parts.second);
+  const meeting = meetings.find((m) => minute >= m.minute && minute < m.minute + m.span) ?? null;
+  const upcoming = meetings.find((m) => m.minute > minute) ?? null;
+  return Object.freeze({
+    now,
+    day: '臺北 ' + parts.month + '/' + parts.day,
+    date: parts.month + '/' + parts.day,
+    time: parts.hour + ':' + parts.minute + ':' + parts.second,
+    shortTime: parts.hour + ':' + parts.minute,
+    minute,
+    second,
+    night: minute >= 1080 || minute < 420,
+    meeting,
+    nextMeeting: upcoming ?? meetings[0],
+    nextTomorrow: !upcoming,
+  });
 }
