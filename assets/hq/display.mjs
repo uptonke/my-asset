@@ -354,7 +354,23 @@ const cloudTaskStates = {
   INTERRUPTED: { label: '已中斷（逾時、跨日或授權異動）', tone: 'blocked' },
 };
 
-export function cloudTasksView(cloudTasks, terminalHref = './index.html') {
+const cloudReviewMeta = {
+  AWAITING_REVIEW: { tone: 'awaiting', shortLabel: '審閱 · 待審閱', label: '待審閱（請至終端機確認）' },
+  APPROVED: { tone: 'approved', shortLabel: '審閱 · 已核准', label: '已核准（僅限研究）' },
+  RETURNED: { tone: 'returned', shortLabel: '審閱 · 已退回', label: '已退回（僅限研究）' },
+};
+
+function reviewStateMap(cloudReviews) {
+  const map = new Map();
+  if (!cloudReviews || !Array.isArray(cloudReviews.reviews)) return map;
+  for (const row of cloudReviews.reviews) {
+    if (!row || typeof row.task_id !== 'string' || !Object.hasOwn(cloudReviewMeta, row.state)) continue;
+    map.set(row.task_id, row.state);
+  }
+  return map;
+}
+
+export function cloudTasksView(cloudTasks, terminalHref = './index.html', cloudReviews = null) {
   const href = terminalHref === './index.html' ? terminalHref : './index.html';
   const scope = '僅由已登入的投資終端機分享最近 20 筆雲端手動研究狀態，正文只留在私人終端機；HQ 維持離線（connect-src \'none\'），不送出雲端任務。';
   if (!cloudTasks || !Array.isArray(cloudTasks.tasks)) {
@@ -366,13 +382,17 @@ export function cloudTasksView(cloudTasks, terminalHref = './index.html') {
       href,
     };
   }
+  const reviewsByTask = reviewStateMap(cloudReviews);
   const items = cloudTasks.tasks.map(row => {
     const stateInfo = cloudTaskStates[row.status] ?? { label: row.status, tone: 'blocked' };
+    const delivered = row.status === 'DELIVERED' || row.status === 'PARTIAL';
     const validRisk = (row.kind === 'HOLDINGS' || row.kind === 'DAILY') &&
-      (row.status === 'DELIVERED' || row.status === 'PARTIAL') &&
+      delivered &&
       typeof row.risk_status === 'string' && Object.hasOwn(riskStates, row.risk_status)
       ? row.risk_status
       : null;
+    const reviewState = delivered ? (reviewsByTask.get(row.request_id) ?? null) : null;
+    const reviewInfo = reviewState ? cloudReviewMeta[reviewState] : null;
     return {
       requestId: row.request_id,
       kindLabel: taskKindLabels[row.kind] ?? row.kind,
@@ -383,6 +403,9 @@ export function cloudTasksView(cloudTasks, terminalHref = './index.html') {
       riskStatus: validRisk,
       riskTone: validRisk ? riskStates[validRisk].tone : null,
       riskLabel: validRisk ? '風險提醒 · ' + riskShortLabels[validRisk] : null,
+      reviewState,
+      reviewTone: reviewInfo ? reviewInfo.tone : null,
+      reviewLabel: reviewInfo ? reviewInfo.shortLabel : null,
     };
   });
   return {
@@ -390,6 +413,61 @@ export function cloudTasksView(cloudTasks, terminalHref = './index.html') {
     head: items.length ? 'LIVE · 雲端手動研究（最近 ' + items.length + ' 筆）' : 'LIVE · 雲端手動研究（尚無紀錄）',
     scope,
     items,
+    href,
+  };
+}
+
+export function cloudReviewView(cloudTasks, cloudReviews, terminalHref = './index.html') {
+  const href = terminalHref === './index.html' ? terminalHref : './index.html';
+  const scope = '僅投影投資終端機核對後的 {task_id, state} 唯讀狀態，不含正文、指紋、原因或回執 ID；核准與退回一律於私人終端機確認，HQ 不會以模擬按鈕送出決定。';
+  const emptyCounts = { awaiting: 0, approved: 0, returned: 0 };
+  if (!cloudTasks || !Array.isArray(cloudTasks.tasks) || !cloudReviews || !Array.isArray(cloudReviews.reviews)) {
+    return {
+      source: 'unknown',
+      head: '雲端手動研究審閱 · 未連線終端機',
+      counts: emptyCounts,
+      items: [],
+      scope,
+      href,
+    };
+  }
+  const deliveredById = new Map(
+    cloudTasks.tasks
+      .filter(row => row && (row.status === 'DELIVERED' || row.status === 'PARTIAL') && typeof row.request_id === 'string')
+      .map(row => [row.request_id, row]),
+  );
+  const counts = { awaiting: 0, approved: 0, returned: 0 };
+  const items = [];
+  const seen = new Set();
+  for (const row of cloudReviews.reviews) {
+    if (!row || typeof row.task_id !== 'string' || seen.has(row.task_id) || !Object.hasOwn(cloudReviewMeta, row.state)) continue;
+    const task = deliveredById.get(row.task_id);
+    if (!task) continue;
+    seen.add(row.task_id);
+    if (row.state === 'AWAITING_REVIEW') counts.awaiting++;
+    else if (row.state === 'APPROVED') counts.approved++;
+    else if (row.state === 'RETURNED') counts.returned++;
+    const info = cloudReviewMeta[row.state];
+    items.push({
+      taskId: row.task_id,
+      kindLabel: taskKindLabels[task.kind] ?? task.kind,
+      day: task.day,
+      deliveryStatus: task.status,
+      partial: task.status === 'PARTIAL',
+      state: row.state,
+      tone: info.tone,
+      label: info.label,
+      shortLabel: info.shortLabel,
+    });
+  }
+  return {
+    source: 'live',
+    head: items.length
+      ? 'LIVE · 雲端手動研究審閱（待審閱 ' + counts.awaiting + ' · 已核准 ' + counts.approved + ' · 已退回 ' + counts.returned + '）'
+      : 'LIVE · 雲端手動研究審閱（目前無已交付可審閱項目）',
+    counts,
+    items,
+    scope,
     href,
   };
 }

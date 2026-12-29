@@ -1844,9 +1844,10 @@ async function cloudTasksProjection(page, mobile) {
     const channel = window.cloudTasksFixture = new BroadcastChannel(id);
     channel.onmessage = event => {
       if (event.data !== 'READ') return;
+      const now = Date.now();
       channel.postMessage({
         version: 'AOS_CLOUD_TASKS_V1',
-        sent: Date.now(),
+        sent: now,
         tasks: [
           { request_id: '11111111-1111-4111-8111-111111111111', kind: 'HOLDINGS', day: '2025-01-02',
             queued_at: '2025-01-02T01:00:00Z', started_at: '2025-01-02T01:00:10Z', finished_at: '2025-01-02T01:01:00Z',
@@ -1856,6 +1857,13 @@ async function cloudTasksProjection(page, mobile) {
             status: 'QUEUED', risk_status: null },
         ],
       });
+      channel.postMessage({
+        version: 'AOS_CLOUD_REVIEWS_V1',
+        sent: now,
+        reviews: [
+          { task_id: '11111111-1111-4111-8111-111111111111', state: 'AWAITING_REVIEW' },
+        ],
+      });
     };
   }, key);
   await page.goto(url + '#' + key);
@@ -1863,8 +1871,9 @@ async function cloudTasksProjection(page, mobile) {
   await box.waitFor({ timeout: 8000 });
   assert.equal(page.url(), url);
   assert.match(await box.innerText(), /LIVE · 雲端手動研究（最近 2 筆）/);
-  assert.match(await box.innerText(), /持倉分析.*已交付（正文見終端機）.*風險提醒 · 有提醒.*個人研究日報.*已受理排隊/s);
+  assert.match(await box.innerText(), /持倉分析.*已交付（正文見終端機）.*風險提醒 · 有提醒.*審閱 · 待審閱.*個人研究日報.*已受理排隊/s);
   assert.equal(await box.locator('.cloud-task-risk[data-risk="alert"]').count(), 1);
+  assert.equal(await box.locator('.cloud-task-review[data-review="awaiting"]').count(), 1);
   const link = box.locator('.cloud-task-terminal');
   assert.equal(await link.getAttribute('href'), './index.html');
   assert.equal(await link.getAttribute('target'), '_blank');
@@ -1874,6 +1883,16 @@ async function cloudTasksProjection(page, mobile) {
   assert.match(await riskLine.innerText(), /雲端手動研究風險提醒 · 有提醒.*持倉分析/);
   assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
   await screenshot(page, mobile ? 'cloud-tasks-hq-mobile' : 'cloud-tasks-hq-desktop');
+  await page.click('#pending');
+  await page.getByRole('button', { name: 'AOS 審核' }).click();
+  const reviewBox = page.locator('.cloud-review-box[data-source="live"]');
+  await reviewBox.waitFor({ state: 'visible', timeout: 5000 });
+  assert.match(await reviewBox.innerText(), /LIVE · 雲端手動研究審閱（待審閱 1 · 已核准 0 · 已退回 0）/);
+  assert.match(await reviewBox.innerText(), /持倉分析.*2025-01-02（臺北）.*待審閱（請至終端機確認）.*請求 11111111/s);
+  assert.equal(await reviewBox.locator('.cloud-review-terminal').getAttribute('href'), './index.html');
+  assert.equal(await page.locator('.reviews button:not(.offline-open)').count(), 0);
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await page.click('#tasks');
   await riskLine.click();
   assert.equal(await page.innerText('#heading'), '風險管理部');
   const riskCard = page.locator('.risk-status[data-source="live"][data-risk="alert"]');
@@ -1892,17 +1911,15 @@ async function cloudTasksProjection(page, mobile) {
   await page.evaluate(() => {
     window.cloudTasksFixture.onmessage = null;
     window.cloudTasksFixture.postMessage({
-      version: 'AOS_CLOUD_TASKS_V1',
+      version: 'AOS_CLOUD_REVIEWS_V1',
       sent: Date.now() + 5,
-      tasks: [{ request_id: '11111111-1111-4111-8111-111111111111', kind: 'HOLDINGS', day: '2025-01-02',
-        queued_at: '2025-01-02T01:00:00Z', started_at: '2025-01-02T01:00:10Z', finished_at: '2025-01-02T01:01:00Z',
-        status: 'DELIVERED', risk_status: 'ALERT', report: 'PRIVATE_LEAK' }],
+      reviews: [{ task_id: '11111111-1111-4111-8111-111111111111', state: 'RETURNED', reason: 'CHECK_SOURCE' }],
     });
     window.cloudTasksFixture.close();
   });
   await page.locator('.cloud-task-box[data-source="unknown"]').waitFor({ timeout: 5000 });
   assert.equal(await page.locator('.cloud-task-box .task-history-row').count(), 0);
-  assert.doesNotMatch(await page.locator('.cloud-task-box').innerText(), /PRIVATE_LEAK|已交付/);
+  assert.doesNotMatch(await page.locator('.cloud-task-box').innerText(), /CHECK_SOURCE|PRIVATE_LEAK|已交付/);
   assert.equal(await page.locator('.team-task .risk-task-line').isVisible(), false);
   assert.equal(await page.locator('#directory .room[data-id="risk"]').getAttribute('data-risk'), 'none');
   assert.equal(await page.locator('#directory .room[data-id="risk"] .risk-badge').innerText(), '');

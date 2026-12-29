@@ -302,7 +302,7 @@ export function taskPanel(node, selection, session, open) {
   let cloudKey = '';
   function updateCloudTasks(view) {
     const key = view.source + '|' + view.head + '|' + view.href + '|' + view.items.map(i =>
-      [i.requestId, i.kindLabel, i.day, i.status, i.riskStatus ?? ''].join(':')
+      [i.requestId, i.kindLabel, i.day, i.status, i.riskStatus ?? '', i.reviewState ?? ''].join(':')
     ).join('|');
     if (cloudKey === key) return;
     cloudKey = key;
@@ -326,6 +326,11 @@ export function taskPanel(node, selection, session, open) {
       if (item.riskLabel) {
         const chip = node('span', 'cloud-task-risk', item.riskLabel);
         chip.dataset.risk = item.riskTone;
+        meta.append(chip);
+      }
+      if (item.reviewLabel) {
+        const chip = node('span', 'cloud-task-review', item.reviewLabel);
+        chip.dataset.review = item.reviewTone;
         meta.append(chip);
       }
       li.append(top, state, meta);

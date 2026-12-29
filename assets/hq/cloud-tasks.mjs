@@ -42,28 +42,90 @@ export function cloudTasksSummary(data, now = Date.now()) {
   return { sent: data.sent, tasks };
 }
 
+const reviewStates = new Set(['AWAITING_REVIEW', 'APPROVED', 'RETURNED']);
+
+export function cloudReviewsSummary(data, tasks, now = Date.now()) {
+  if (!data || typeof data !== 'object' || Array.isArray(data) ||
+      Object.keys(data).sort().join() !== 'reviews,sent,version' ||
+      data.version !== 'AOS_CLOUD_REVIEWS_V1' ||
+      !Number.isSafeInteger(data.sent) || data.sent > now || now - data.sent > 15000 ||
+      !Array.isArray(data.reviews) || data.reviews.length > 20 ||
+      !tasks || !Array.isArray(tasks.tasks)) return null;
+  const delivered = new Set(
+    tasks.tasks
+      .filter(row => row && (row.status === 'DELIVERED' || row.status === 'PARTIAL') && uuid4.test(row.request_id))
+      .map(row => row.request_id),
+  );
+  const seen = new Set();
+  const reviews = [];
+  for (const row of data.reviews) {
+    if (!row || typeof row !== 'object' || Array.isArray(row) ||
+        Object.keys(row).sort().join() !== 'state,task_id') return null;
+    const { task_id, state } = row;
+    if (!uuid4.test(task_id) || seen.has(task_id) || !reviewStates.has(state) || !delivered.has(task_id)) {
+      return null;
+    }
+    seen.add(task_id);
+    reviews.push({ task_id, state });
+  }
+  return { sent: data.sent, reviews };
+}
+
 export function connectCloudTasks(update) {
   const key = location.hash.slice(1);
   if (!/^cloud-tasks-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(key)) return false;
   history.replaceState(history.state, '', location.pathname + location.search);
   if (!window.BroadcastChannel) return false;
   const channel = new BroadcastChannel(key);
-  let last = 0, expiry;
+  let lastTask = 0, lastReview = 0, currentTasks = null, currentReviews = null, expiry, reviewExpiry;
   const poll = setInterval(() => channel.postMessage('READ'), 5000);
+  function clearReviews() {
+    clearTimeout(reviewExpiry);
+    reviewExpiry = null;
+    if (currentReviews !== null) {
+      currentReviews = null;
+      update(currentTasks, null);
+    }
+  }
   function stop() {
     clearInterval(poll);
     clearTimeout(expiry);
+    clearTimeout(reviewExpiry);
     channel.close();
-    update(null);
+    currentTasks = null;
+    currentReviews = null;
+    update(null, null);
     window.removeEventListener('pagehide', stop);
   }
   channel.onmessage = ({ data }) => {
-    const parsed = cloudTasksSummary(data, Date.now());
-    if (!parsed || parsed.sent <= last) return stop();
-    last = parsed.sent;
+    const now = Date.now();
+    if (data?.version === 'AOS_CLOUD_REVIEWS_V1') {
+      const parsed = cloudReviewsSummary(data, currentTasks, now);
+      if (!parsed || parsed.sent <= lastReview) return stop();
+      lastReview = parsed.sent;
+      currentReviews = parsed;
+      clearTimeout(reviewExpiry);
+      reviewExpiry = setTimeout(clearReviews, lastReview + 15001 - Date.now());
+      update(currentTasks, currentReviews);
+      return;
+    }
+    const parsed = cloudTasksSummary(data, now);
+    if (!parsed || parsed.sent <= lastTask) return stop();
+    lastTask = parsed.sent;
+    currentTasks = parsed;
+    if (currentReviews) {
+      const delivered = new Set(
+        parsed.tasks
+          .filter(row => row.status === 'DELIVERED' || row.status === 'PARTIAL')
+          .map(row => row.request_id),
+      );
+      currentReviews = now - currentReviews.sent <= 15000
+        ? { sent: currentReviews.sent, reviews: currentReviews.reviews.filter(r => delivered.has(r.task_id)) }
+        : null;
+    }
     clearTimeout(expiry);
-    expiry = setTimeout(stop, last + 15001 - Date.now());
-    update(parsed);
+    expiry = setTimeout(stop, lastTask + 15001 - Date.now());
+    update(currentTasks, currentReviews);
   };
   expiry = setTimeout(stop, 15000);
   window.addEventListener('pagehide', stop);

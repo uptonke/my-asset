@@ -47,7 +47,7 @@ function resume() {
     return null;
   }
 }
-let monitor = unknown, department = null, quant = null, expiredQuant = null, cloudTasks = null, nightOverride = null;
+let monitor = unknown, department = null, quant = null, expiredQuant = null, cloudTasks = null, cloudReviews = null, nightOverride = null;
 let office = resume() ?? simulation();
 let world = life(office.start);
 function currentWall() {
@@ -64,7 +64,7 @@ let activeWall = currentWall(),
   lastWallKey = wallKey(activeWall);
 function readFrame(t, wall = activeWall) {
   const sample = projectMonitor(projectTeam(office.read(t, wall), department), monitor);
-  return { ...sample, department, quant, expiredQuant, cloudTasks, scene: world.advance(t, sample, wall) };
+  return { ...sample, department, quant, expiredQuant, cloudTasks, cloudReviews, scene: world.advance(t, sample, wall) };
 }
 function save() {
   try {
@@ -628,8 +628,9 @@ if (connectQuant((lines, expired = null) => {
   frame = readFrame(seconds);
   ui.refresh(frame);
 })) ui.show({ kind: 'room', id: 'quant' });
-if (connectCloudTasks(next => {
-  cloudTasks = next;
+if (connectCloudTasks((nextTasks, nextReviews = null) => {
+  cloudTasks = nextTasks;
+  cloudReviews = nextReviews;
   frame = readFrame(seconds);
   ui.refresh(frame);
 })) ui.show({ kind: 'tasks', tab: 'aos' });
