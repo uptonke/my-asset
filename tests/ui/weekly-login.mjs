@@ -79,6 +79,7 @@ try {
     await page.locator('#daily').filter({ hasText:'今日 · 部分交付' }).waitFor();
     await page.locator('#notice').filter({ hasText:'週報未核對' }).waitFor({ timeout:14000 });
     await panel.filter({ hasText:'週報提醒 · 有提醒' }).waitFor({ state:'hidden' });
+    await panel.filter({ hasText:'雲端週報未核對' }).waitFor();
     await hq.locator('#tasks').click();
     await hq.locator('.public-task[data-source="live"]').filter({hasText:'雲端已發布'}).waitFor();
     const box = hq.locator('.cloud-task-box[data-source="live"]');
@@ -94,6 +95,9 @@ try {
     await hq.locator('#close').click();
     await hq.locator('#tasks').click();
     await hq.getByRole('button', { name:'研究成果', exact:true }).click();
+    const team = hq.locator('.research-team');
+    await team.locator('.dept-status').filter({ hasText:'持倉分析' }).waitFor();
+    assert.equal(await team.locator('.dept-member').filter({ hasText:'團隊已交付' }).count(), 3);
     await hq.locator('.macro-entry').click();
     await hq.locator('.macro-panel').filter({ hasText:'今日晨報 1 則' }).waitFor();
     assert.doesNotMatch(await page.innerText('body'), /private/);

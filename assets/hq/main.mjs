@@ -51,6 +51,8 @@ function resume() {
   }
 }
 let localMonitor = unknown, cloudMonitor = null, department = null, quant = null, expiredQuant = null, quantWeekly = null, cloudWeekly = null, cloudTasks = null, cloudReviews = null, cloudMeeting = null, cloudTasksControl = null, nightOverride = null;
+const launch = parseLaunchHash(location.hash);
+const cloudMode = Boolean(launch.weekly && launch.cloudTasks);
 const activeMonitor = () => (localMonitor !== unknown ? localMonitor : (cloudMonitor ?? unknown));
 let office = resume() ?? simulation();
 let world = life(office.start);
@@ -90,7 +92,7 @@ function readFrame(t, wall = activeWall) {
   const sample = projectMonitor(projectTeam(office.read(t, wall), department), activeMonitor());
   const scene = world.advance(t, sample, wall);
   applyReplayCues(sample, scene);
-  return { ...sample, department, quant, expiredQuant, quantWeekly, cloudWeekly, cloudTasks, cloudReviews, cloudMeeting, scene };
+  return { ...sample, cloudMode, department, quant, expiredQuant, quantWeekly, cloudWeekly, cloudTasks, cloudReviews, cloudMeeting, scene };
 }
 function save() {
   try {
@@ -157,7 +159,6 @@ const meetingActions = {
     return cloudTasksControl?.selectMeeting(taskId) ?? false;
   },
 };
-const launch = parseLaunchHash(location.hash);
 if (launch.morning || launch.quant || launch.cloudTasks || launch.twClose || launch.weekly) {
   history.replaceState(history.state, '', location.pathname + location.search);
 }

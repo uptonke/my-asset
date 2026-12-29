@@ -137,6 +137,17 @@ export function quantView(frame) {
       note: '僅同步雲端週報狀態（不含報告正文、日期、金額、標的或個別成員進度）。詳細內容請至投資終端機查看週報。',
     };
   }
+  if (frame?.cloudMode) {
+    return {
+      source: 'unknown',
+      live: false,
+      label: '雲端週報未核對',
+      badge: '',
+      lines: ['目前沒有可核對的週報狀態。'],
+      guide: '若頂列顯示週報未核對，可按「重新連接」。',
+      note: '量化成員活動為模擬。',
+    };
+  }
   return {
     source: 'unknown',
     live: false,
@@ -688,6 +699,23 @@ function memberWeeklySummary(quantWeekly, href) {
     };
   }
   return null;
+}
+
+export function cloudTeamView(frame) {
+  if (!frame.cloudMode || (frame.department && frame.department.state !== 'UNKNOWN')) return null;
+  const rows = frame.cloudTasks?.tasks;
+  if (!rows) return { live: false, head: '雲端手動研究未核對', member: '團隊狀態未知', tasks: null };
+  const personal = rows.filter(t => t.kind === 'HOLDINGS' || t.kind === 'DAILY');
+  const task = personal.find(t => t.status === 'RUNNING') ?? personal.find(t => t.status === 'QUEUED') ?? personal[0];
+  if (!task) return { live: true, head: 'LIVE · 雲端手動研究待命（近期無私人研究紀錄）', member: '團隊待命', tasks: { tasks: [] } };
+  const label = cloudTaskStates[task.status].label;
+  const active = task.status === 'RUNNING' || task.status === 'QUEUED';
+  return {
+    live: true,
+    head: 'LIVE · 雲端手動研究 · ' + task.day + '（臺北）· ' + taskKindLabels[task.kind] + ' · ' + label,
+    member: '團隊' + label.split('（')[0] + (active ? ' · 個人進度未提供' : ' · 最近任務'),
+    tasks: { tasks: [task] },
+  };
 }
 
 export function memberCloudResearchView(role, cloudTasks, cloudReviews = null, terminalHref = './index.html', quantWeekly = null) {

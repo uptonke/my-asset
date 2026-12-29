@@ -1,3 +1,4 @@
+import { cloudTeamView, quantView } from '../assets/hq/display.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { researchSnapshot, publicSnapshot } from '../assets/js/hq-research.mjs';
@@ -32,4 +33,22 @@ test('public missing and invalid are distinct, expired dates survive, private fi
     assert.deepEqual(publicSnapshot(name,{expired:'2026-12-29'},now), {row:{expired:'2026-12-29'}});
     assert.equal(publicSnapshot(name,{expired:'2026-12-29',body:'secret'},now), null);
   }
+});
+
+test('independent HQ keeps weekly availability separate from private team activity', () => {
+  const frame = { cloudMode:true, cloudTasks:researchSnapshot(row, now).tasks };
+  assert.match(quantView(frame).label, /雲端週報未核對/);
+  assert.equal(quantView({}).label, '終端機未連線');
+  assert.match(cloudTeamView(frame).head, /持倉分析.*已交付/);
+  assert.equal(cloudTeamView({ ...frame, cloudMode:false }), null);
+  assert.equal(cloudTeamView({ ...frame, department:{ state:'LIVE' } }), null);
+  assert.equal(cloudTeamView({ cloudMode:true }).live, false);
+  const view = (...tasks) => cloudTeamView({ ...frame, cloudTasks:{ tasks } });
+  assert.match(view({ ...task, kind:'TW_CLOSE' }).head, /待命/);
+  assert.match(view({ ...task, status:'QUEUED' }).head, /排隊/);
+  assert.match(view({ ...task, status:'BLOCKED' }, task).head, /未通過/);
+  assert.match(view({ ...task, kind:'DAILY', status:'PARTIAL' }).head, /部分交付/);
+  const running = view(task, { ...task, status:'RUNNING' });
+  assert.match(running.head, /執行中/);
+  assert.match(running.member, /個人進度未提供/);
 });

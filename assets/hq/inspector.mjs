@@ -1,4 +1,4 @@
-import { cloudReviewView, cloudTasksView, dailyTaskView, memberCloudResearchView, placeSignal, quantView, riskView, taskHistoryView, weeklyAlertView } from './display.mjs';
+import { cloudTeamView, cloudReviewView, cloudTasksView, dailyTaskView, memberCloudResearchView, placeSignal, quantView, riskView, taskHistoryView, weeklyAlertView } from './display.mjs';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -169,7 +169,19 @@ function updateMemberCloudResearch(section, role, frame, show, selected, meeting
   if (!cloudBox || !localBody || !localDetails) return;
   const localLive = !!(frame.department && frame.department.state !== 'UNKNOWN');
   const terminalHref = document.querySelector('a.terminal')?.getAttribute('href');
-  const view = memberCloudResearchView(role, frame.cloudTasks, frame.cloudReviews, terminalHref, frame.quantWeekly);
+  const teamView = cloudTeamView(frame);
+  const view = memberCloudResearchView(role, teamView ? teamView.tasks : frame.cloudTasks, frame.cloudReviews, terminalHref, frame.quantWeekly);
+  if (teamView && !teamView.live) {
+    if (section.dataset.cloudKey === 'unverified') return;
+    section.dataset.cloud = 'false';
+    section.dataset.cloudKey = 'unverified';
+    cloudBox.hidden = false;
+    cloudBox.dataset.source = 'unknown';
+    cloudBox.replaceChildren(node('strong', 'member-cloud-head', teamView.head));
+    if (localBody.parentElement !== localDetails) localDetails.append(localBody);
+    localDetails.hidden = false;
+    return;
+  }
   const cloudFirst = view.source === 'live' && !localLive;
   const weeklyKey = view.weekly ? [view.weekly.status, view.weekly.alert ?? '', view.weekly.tone, view.weekly.label].join(':') : '';
   const key = [cloudFirst, view.source, view.active, view.head, view.detail, view.reportHref ?? '', view.replayTaskId ?? '', view.href, weeklyKey].join('|');
@@ -1314,12 +1326,14 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         if (a.monitor) label.dataset.live = String(a.monitor.live);
       }
     }
+    const teamView = cloudTeamView(frame);
     const fullDept = departmentText(frame.department);
     const dailyView = dailyTaskView(frame.department, fullDept);
     for (const line of detail.querySelectorAll('.dept-status')) {
-      const message = line.dataset.splitDaily ? dailyView.team : fullDept;
+      const cloud = line.closest('.research-team') && teamView;
+      const message = cloud ? cloud.head : line.dataset.splitDaily ? dailyView.team : fullDept;
       if (line.textContent !== message) line.textContent = message;
-      const live = String(!!frame.department && frame.department.state !== 'UNKNOWN');
+      const live = String(cloud ? cloud.live : !!frame.department && frame.department.state !== 'UNKNOWN');
       if (line.dataset.live !== live) line.dataset.live = live;
     }
     if (!frame.department || frame.department.state === 'UNKNOWN') dispatch = null;
@@ -1335,7 +1349,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     }
     for (const line of detail.querySelectorAll('.dept-member')) {
       const a = frame.agents[line.dataset.member];
-      const message = a.department ? stateText(a) : '模擬活動';
+      const message = teamView ? teamView.member : a.department ? stateText(a) : '模擬活動';
       if (line.textContent !== message) line.textContent = message;
     }
     const disconnect = detail.querySelector('.dept-disconnect');
