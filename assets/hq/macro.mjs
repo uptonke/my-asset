@@ -65,7 +65,7 @@ export function macroState(row, connected, now = Date.now()) {
   };
 }
 
-export function macroPanel(node, update) {
+export function macroPanel(node, update, initialKey = null) {
   const panel = node('section', 'monitor-panel macro-panel');
   const label = node('strong', 'monitor-status');
   label.setAttribute('role', 'status');
@@ -199,9 +199,9 @@ export function macroPanel(node, update) {
   }
   window.addEventListener('pagehide', reset);
   reset();
-  const key = location.hash.slice(1).replace(/^office-/, '');
+  const key = initialKey === null ? location.hash.slice(1).replace(/^office-/, '') : initialKey;
   if (validKey(key)) {
-    history.replaceState(history.state, '', location.pathname + location.search);
+    if (initialKey === null) history.replaceState(history.state, '', location.pathname + location.search);
     if (supported) connectCloud(key);
   }
   return panel;

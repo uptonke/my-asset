@@ -1,5 +1,6 @@
 import { connectQuant } from './quant.mjs';
 import { connectCloudTasks } from './cloud-tasks.mjs';
+import { parseLaunchHash } from './launch.mjs';
 import { taipeiClock, rooms, stateName } from './office.mjs';
 import { departmentConnection, projectTeam, researchStep } from './department.mjs';
 import { researchHistory } from './team.mjs';
@@ -113,7 +114,10 @@ const deptConnection = departmentConnection(next => {
   sampleTime = -1;
   wake();
 });
-const openMorning = location.hash.startsWith('#morning-');
+const launch = parseLaunchHash(location.hash);
+if (launch.morning || launch.quant || launch.cloudTasks) {
+  history.replaceState(history.state, '', location.pathname + location.search);
+}
 const ui = inspector(
   () => {
     wake();
@@ -126,7 +130,8 @@ const ui = inspector(
   (level, person, inset) => {
     view.locate(level, person, inset);
     wake();
-  }
+  },
+  launch.morning ?? ''
 );
 function applyPreferences() {
   speed = prefs.speed ?? 1;
@@ -621,16 +626,18 @@ for (const button of document.querySelectorAll('nav button')) button.disabled = 
 updatePause();
 start();
 
-if (openMorning) ui.show({ kind: 'room', id: 'macro' });
-if (connectQuant((lines, expired = null) => {
+const quantConnected = connectQuant((lines, expired = null) => {
   expiredQuant = expired;
   quant = lines;
   frame = readFrame(seconds);
   ui.refresh(frame);
-})) ui.show({ kind: 'room', id: 'quant' });
-if (connectCloudTasks((nextTasks, nextReviews = null) => {
+}, launch.quant ?? '');
+const cloudTasksConnected = connectCloudTasks((nextTasks, nextReviews = null) => {
   cloudTasks = nextTasks;
   cloudReviews = nextReviews;
   frame = readFrame(seconds);
   ui.refresh(frame);
-})) ui.show({ kind: 'tasks', tab: 'aos' });
+}, launch.cloudTasks ?? '');
+if (launch.initialView === 'macro') ui.show({ kind: 'room', id: 'macro' });
+else if (launch.initialView === 'quant' && quantConnected) ui.show({ kind: 'room', id: 'quant' });
+else if (launch.initialView === 'tasks' && cloudTasksConnected) ui.show({ kind: 'tasks', tab: 'aos' });

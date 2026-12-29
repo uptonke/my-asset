@@ -254,7 +254,7 @@ function choose(a, kind) {
   return editor;
 }
 
-export function inspector(invalidate, read, decide, connection, deptConnection, locate) {
+export function inspector(invalidate, read, decide, connection, deptConnection, locate, initialMorningKey = null) {
   let selected = null,
     prior = null,
     restore = null,
@@ -355,7 +355,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     macro.pin.setAttribute('aria-label', macro.pin.title);
     macro.entry.setAttribute('aria-label', macro.pin.title);
     if (selected?.id === 'macro' && panel.classList.contains('compact')) updateCompact(read());
-  });
+  }, initialMorningKey);
   const briefText = briefPanel.querySelector('p:not(.guide)');
   briefText.before(cloudGuide, fileGuide, briefToggle, briefBody);
   briefBody.append(briefText);

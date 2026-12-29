@@ -1925,6 +1925,67 @@ async function cloudTasksProjection(page, mobile) {
   assert.equal(await page.locator('#directory .room[data-id="risk"] .risk-badge').innerText(), '');
 }
 
+async function unifiedLaunchProjection(page) {
+  const mKey = 'morning-' + crypto.randomUUID();
+  const qKey = 'quant-' + crypto.randomUUID();
+  const cKey = 'cloud-tasks-' + crypto.randomUUID();
+  const hash = `office-${mKey}&${qKey}&${cKey}`;
+  await page.addInitScript(({ h, mk, qk, ck }) => {
+    if (location.hash !== '#' + h) return;
+    const mCh = window.__uMorning = new BroadcastChannel(mk);
+    mCh.onmessage = () => {
+      const at = Date.now();
+      mCh.postMessage({ row: { version: 'AOS_MACRO_BRIEF_V1', date: new Date(at + 28800000).toISOString().slice(0, 10),
+        at, count: 1, headline: '一鍵同步晨報', limited: false } });
+    };
+    const qCh = window.__uQuant = new BroadcastChannel(qk);
+    qCh.onmessage = e => {
+      if (e.data !== 'READ') return;
+      const now = Date.now();
+      qCh.postMessage({ version: 'AOS_QUANT_STATUS_V1', sent: now, econ: now - 1000, gmm: 'OK',
+        factor: 'RESEARCH_ONLY', acf: 'CLEAR', alignment: 'OK', mc: 'RESEARCH_ONLY', mcAt: now - 1000 });
+    };
+    const cCh = window.__uTasks = new BroadcastChannel(ck);
+    cCh.onmessage = e => {
+      if (e.data !== 'READ') return;
+      const now = Date.now();
+      cCh.postMessage({
+        version: 'AOS_CLOUD_TASKS_V1',
+        sent: now,
+        tasks: [
+          { request_id: '11111111-1111-4111-8111-111111111111', kind: 'HOLDINGS', day: '2025-01-02',
+            queued_at: '2025-01-02T01:00:00Z', started_at: '2025-01-02T01:00:10Z', finished_at: '2025-01-02T01:01:00Z',
+            status: 'DELIVERED', risk_status: 'NORMAL' },
+        ],
+      });
+      cCh.postMessage({
+        version: 'AOS_CLOUD_REVIEWS_V1',
+        sent: now,
+        reviews: [{ task_id: '11111111-1111-4111-8111-111111111111', state: 'AWAITING_REVIEW' }],
+      });
+    };
+  }, { h: hash, mk: mKey, qk: qKey, ck: cKey });
+  await page.goto(url + '?unified#' + hash);
+  await page.waitForSelector('#directory');
+  assert.equal(new URL(page.url()).hash, '');
+  await page.click('#tasks');
+  const box = page.locator('.cloud-task-box[data-source="live"]');
+  await box.waitFor({ timeout: 8000 });
+  assert.equal(await box.locator('.cloud-task-review[data-review="awaiting"]').count(), 1);
+  await page.click('#close');
+  await page.click('#directory .room[data-id="quant"]');
+  await page.locator('.quant-status[data-source="live"]').waitFor({ timeout: 5000 });
+  await page.click('#close');
+  await page.click('#directory .room[data-id="macro"]');
+  await page.locator('.macro-panel').getByText('已交付 · 今日晨報 1 則').waitFor({ timeout: 5000 });
+  await page.evaluate(() => {
+    for (const ch of [window.__uMorning, window.__uQuant, window.__uTasks]) {
+      ch.postMessage(null);
+      ch.close();
+    }
+  });
+}
+
 async function status() {
   for (const mobile of [false, true]) {
     const { page, files } = await open(mobile ? { width: 390, height: 844 } : desktop, { reducedMotion: 'reduce' });
@@ -1933,6 +1994,7 @@ async function status() {
         HTMLCanvasElement.prototype.getContext = () => null;
       });
     await cloudTasksProjection(page, mobile);
+    await unifiedLaunchProjection(page);
     await cloudBrief(page, mobile);
     await quantProjection(page, mobile);
     await page.waitForSelector('#directory');
