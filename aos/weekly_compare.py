@@ -5,6 +5,7 @@ import json
 import math
 
 from .orchestrator import coordinate_holdings
+from .weekly_alerts import largest_drift
 from .research_auditor import audit_weekly_bridge
 
 
@@ -137,4 +138,5 @@ def compare(history, tx, current, verified):
         f"估值 SHA-256（本期）{fingerprints[1]}",
     ])
     peak_change = max(stages[-1]["CIO"]["weights"].values()) - max(stages[0]["CIO"]["weights"].values())
-    return (peak_change, delta), "\n".join(lines)
+    drift = largest_drift(stages[0]["CIO"]["weights"], stages[-1]["CIO"]["weights"])
+    return (peak_change, delta, drift), "\n".join(lines)

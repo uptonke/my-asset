@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 from .orchestrator import coordinate_holdings
 from .weekly_compare import compare, fingerprint
+from .weekly_alerts import assess
 
 
 def market_return(panel, day):
@@ -82,7 +83,7 @@ def build(row, report):
     allocation = "、".join(f"{k} {v:.2%}" for k, v in cio["currency_weights"].items())
     divergence = "分歧｜跨週資料不足，無法核對最大權重與集中度的方向。"
     if changes is not None:
-        peak, concentration = changes
+        peak, concentration, _ = changes
         direction = "方向相反，需分開檢視。" if peak * concentration < 0 else "未見反向變動。"
         divergence = f"指標分歧｜CIO 最大持倉權重變動 {peak*100:+.4f} 個百分點，CRO 的 HHI 變動 {concentration:+.6f}。{direction}"
     lines = [
@@ -99,4 +100,4 @@ def build(row, report):
         f"研究稽核｜本期市值、權重、集中度與情境重算一致。估值 SHA-256 {fingerprint(current)}",
         "", comparison, "", "僅供研究，無交易或發布指令。",
     ]
-    return dict(brief, status="PARTIAL" if gaps else "DELIVERED", body="\n".join(lines))
+    return dict(brief, alerts=assess(report, changes, gaps), status="PARTIAL" if gaps else "DELIVERED", body="\n".join(lines))

@@ -167,6 +167,7 @@ class WeeklyComparison(TestCase):
                       monte_carlo_research=mc)
         result = build(self.row, report)
         self.assertEqual(result["status"], "DELIVERED")
+        self.assertEqual(result["alerts"]["status"], "UNVERIFIED")
         for text in ("500.00 → 550.00", "5.50", "+1.20%", "8.00%", "13.00%", "分歧"):
             self.assertIn(text, result["body"])
         for target, key, bad in ((sim, "as_of", "2026-07-04"), (sim, "execution_permission", True),
@@ -181,3 +182,49 @@ class WeeklyComparison(TestCase):
         self.assertEqual(build(self.row, report)["status"], "PARTIAL")
         report["nav_as_of"] = "2026-07-04"
         self.assertEqual(build(self.row, report)["status"], "BLOCKED")
+
+    def test_anomaly_priority_completeness_and_deduplication(self):
+        from aos.weekly_alerts import assess, largest_drift
+
+        first = {"A": .6, "B": .4}
+        self.assertEqual(largest_drift(first, {"A": .6, "C": .4}), ("B", -.4))
+        day = "2026-07-11"
+        from performance_policy_monitoring import GROUPS
+        bands = [dict(bucket=b, band_status="WITHIN_BAND") for b in GROUPS]
+        policy = dict(version="v4.4", as_of=day, active_policy={"version_id": "v1", "approved": True, "effective_date": day, "limits": {}},
+                      execution_permission=False, formal_compliance_permission=False,
+                      exposure_status="CAPTURED_RESEARCH_ONLY", observed_breach=False,
+                      status="WITHIN_APPROVED_BANDS_RESEARCH_ONLY", rows=bands,
+                      limit_checks=[])
+        cells = [dict(model=m, level=l, horizon=h, var=dict(previous_pct=2, current_pct=2, delta_pp=0),
+                      es=dict(previous_pct=3, current_pct=3, delta_pp=0))
+                 for m in ("NORMAL_SHRINK", "STUDENT_T_SHRINK", "HISTORICAL_SIMULATION")
+                 for l in (.95, .975, .99) for h in (1, 13)]
+        pair = dict(previous="2026-07-04", current=day, status="COMPARABLE", version="MC 2.4",
+                    rows=cells, panel_sha256=["a"*64, "b"*64], weights_changed=False)
+        archive = dict(protocol="MC_STATIC_HS_ROLLING52_V1", research_only=True, execution_permission=False,
+                       status="ARCHIVED", last_origin=day, weekly_comparison=pair)
+        report = dict(nav_as_of=day, portfolio_policy_monitoring=policy, monte_carlo_prospective=archive)
+        stable = (0, 0, ("A", 0))
+        self.assertEqual(assess(report, stable, [])["status"], "NORMAL")
+        for invalid in ({"rows": bands[:-1]}, {"active_policy": None}, {"as_of": "2026-07-04"},
+                        {"execution_permission": True}, {"exposure_status": "REVIEW_REQUIRED"}):
+            with patch.dict(policy, invalid):
+                self.assertEqual(assess(report, stable, [])["status"], "UNVERIFIED")
+        for cell in cells:
+            with patch.dict(cell["es"], current_pct=4, delta_pp=1):
+                self.assertEqual(assess(report, stable, [])["status"], "ALERT")
+        for key, value in (("rows", cells[:-1]), ("rows", cells[:-1]+cells[:1]), ("previous", day),
+                           ("version", "other"), ("panel_sha256", ["a"*64]*2)):
+            with patch.dict(pair, {key: value}):
+                self.assertEqual(assess(report, stable, [])["status"], "UNVERIFIED")
+        with patch.dict(cells[-1]["es"], delta_pp=4):
+            self.assertEqual(assess(report, stable, [])["status"], "UNVERIFIED")
+        with patch.dict(policy, status="DEVIATION_REVIEW", observed_breach=True,
+                        rows=[dict(r, band_status="ABOVE_MAX") if r["bucket"] == "crypto" else r for r in bands]):
+            result = assess(report, (.1, .02, ("A", .1)), ["市場基準", "市場基準"])
+            self.assertEqual(result["status"], "ALERT_UNVERIFIED")
+            self.assertEqual(result["evidence"].count("市場基準"), 1)
+            self.assertIn("crypto", result["evidence"])
+            self.assertLess(result["evidence"].index("HHI"), result["evidence"].index("權重漂移"))
+        self.assertEqual(assess(report, None, ["跨週比較"])["status"], "UNVERIFIED")

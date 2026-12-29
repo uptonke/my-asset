@@ -170,3 +170,20 @@ test('weekly private brief shares only a validated delivery state', () => {
     assert.equal(project({ ...report, aos_weekly_brief: brief }, detail, now).weeklyBrief, undefined);
   }
 });
+
+test('weekly alerts expose only a closed status and expire with the brief', () => {
+  const brief = { ...flags, version: 'AOS_WEEKLY_BRIEF_V1', status: 'PARTIAL', body: 'secret',
+    nav_as_of: report.nav_as_of, alerts: { status: 'ALERT_UNVERIFIED', evidence: 'private ticker' } };
+  const item = project({ ...report, aos_weekly_brief: brief }, detail, now);
+  assert.equal(item.weeklyAlert, 'ALERT_UNVERIFIED');
+  assert.doesNotMatch(JSON.stringify(item), /secret|private/);
+  assert.match(quantSummary(item, now).join(' '), /有提醒.*部分未核對/);
+  assert.equal(quantSummary({ ...item, weeklyAlert: 'private' }, now), null);
+  assert.equal(quantSummary({ ...item, evidence: 'private' }, now), null);
+  const { weeklyBrief, ...orphan } = item;
+  assert.equal(quantSummary(orphan, now), null);
+  const later = now + 8 * 86400000;
+  const expired = project({ ...report, aos_weekly_brief: brief }, detail, later);
+  assert.equal(expired.weeklyAlert, undefined);
+  assert.doesNotMatch(quantSummary(expired, later, true).join(' '), /有提醒/);
+});

@@ -10743,7 +10743,8 @@ chartFire.update();
             const brief = verifiedWeeklyBrief(report);
             if (brief) {
                 const expiry = Date.parse(brief.nav_as_of + 'T00:00:00+08:00') + 8 * 86400000;
-                snapshot.weeklyBrief = sent - econ > 604800000 || sent >= expiry ? 'STALE' : brief.status;
+                snapshot.weeklyBrief = sent - econ > 604800000 || !(sent < expiry) ? 'STALE' : brief.status;
+                if (snapshot.weeklyBrief !== 'STALE' && brief.alerts) snapshot.weeklyAlert = brief.alerts.status;
             }
             const last = time(ops.mc_last_success_at);
             if (mc !== 'RESEARCH_ONLY' && last > 0 && last < (mcAt ?? published)) snapshot.mcLastSuccess = last;
@@ -10754,6 +10755,12 @@ chartFire.update();
             if (b?.version !== 'AOS_WEEKLY_BRIEF_V1' || !report.nav_as_of || b.nav_as_of !== report.nav_as_of ||
                 b.research_only !== true || b.execution_permission !== false || typeof b.body !== 'string' || !b.body.trim() ||
                 !['DELIVERED', 'PARTIAL', 'BLOCKED'].includes(b.status)) return null;
+            if (b.status === 'BLOCKED') return { ...b, alerts: { status: 'UNVERIFIED', evidence: b.body } };
+            if (b.alerts && (!['ALERT', 'ALERT_UNVERIFIED', 'NORMAL', 'UNVERIFIED'].includes(b.alerts.status) ||
+                typeof b.alerts.evidence !== 'string' || !b.alerts.evidence.trim() ||
+                (b.status === 'PARTIAL' && !b.alerts.status.endsWith('UNVERIFIED')))) {
+                return { ...b, alerts: { status: 'UNVERIFIED', evidence: '提醒資料無法核對。' } };
+            }
             return b;
         }
         const quantSharing = ref(false), quantNotice = ref('');
