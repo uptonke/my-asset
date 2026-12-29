@@ -198,6 +198,7 @@ export async function collectPopulatedEvidence({context,out,root,seed,mock}){
   const targetMock=populatedMock.replace(JSON.stringify(fixture),JSON.stringify(withTargets));
   await p.route(url=>url.href.includes('@supabase/supabase-js@2'),route=>route.fulfill({contentType:'application/javascript',body:targetMock}));
   await p.goto('http://localhost:4173');
+  await p.locator('.terminal-hero[data-portfolio-readiness="ready"]').waitFor({state:'attached'});
   await p.locator('#terminal-mobile-view').selectOption('holdings');
   const planned=p.locator('.holdings-terminal-view [aria-expanded]').filter({hasText:'SYN-H02'}).filter({visible:true}).first();
   await planned.waitFor();

@@ -1737,6 +1737,22 @@ time {
   gap: 10px;
   margin-top: 18px;
 }
+.research-intent {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  resize: vertical;
+  border: 1px solid #b3c4d9;
+  border-radius: 8px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.research-plan .intent-hint {
+  line-height: 1.5;
+}
 .research-plan h3,
 .research-plan p {
   margin: 0;
