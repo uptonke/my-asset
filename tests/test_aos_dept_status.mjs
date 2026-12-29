@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readTaskHistory } from '../aos/task_history.mjs';
 import { readRiskStatus } from '../aos/risk_status.mjs';
 import { createDeptReader } from '../assets/hq/aos-dept-status.mjs';
 
@@ -48,10 +49,11 @@ with TemporaryDirectory() as root:
         session.process()
     print(path.read_text())
     with patch('aos.terminal_read.now', return_value=session.status['updated_at'] + 3000):
-        session._publish("PREPARING")
+        session._publish("PREPARING", kind="HOLDINGS", request_id=str(uuid4()))
         session._publish("COMPLETE", risk="ALERT")
     print(path.read_text())
     print((session.channel / 'risk.json').read_text())
+    print((session.channel / 'tasks.json').read_text())
 `], { encoding: 'utf8' });
   const read = createDeptReader();
   const frames = raw.trim().split('\n');
@@ -60,6 +62,9 @@ with TemporaryDirectory() as root:
   const now = JSON.parse(frames[2]).updated_at;
   const dept = await read(new Blob([frames[2]]), now);
   assert.equal(await readRiskStatus(new Blob([frames[3]]), dept, now), 'ALERT');
+  const tasks = await readTaskHistory(new Blob([frames[4]]), dept, now);
+  assert.equal(tasks[0].run_id, dept.run_id);
+  assert.equal(tasks[0].state, 'COMPLETE');
 });
 
 test('risk status accepts only a matching confirmed completion on the same Taipei day', async () => {
@@ -85,4 +90,33 @@ test('risk status accepts only a matching confirmed completion on the same Taipe
     assert.equal(await readRiskStatus(file(frame), { ...dept, ...change }, now), null);
   assert.equal(await readRiskStatus(file(frame), dept, stamp + 5000), null);
   assert.equal(await readRiskStatus(file(frame), dept, now + 15001), null);
+});
+
+test('real task history binds to the live run and rejects foreign, private or inconsistent rows', async () => {
+  const now = Date.parse('2026-12-29T15:59:58Z');
+  const read = createDeptReader();
+  const start = { ...sample, phase: 'PREPARING', changed_at: now - 2000, updated_at: now - 2000 };
+  await read(file(start), now);
+  const active = await read(file({ ...start, seq: 2, updated_at: now - 1000 }), now);
+  const task = { request_id: crypto.randomUUID(), run_id: start.run_id, kind: 'HOLDINGS',
+    started_at: start.changed_at, finished_at: null, state: 'RUNNING' };
+  const frame = { version: 'AOS_TASK_HISTORY_V1', stream: start.stream, day: '2026-12-29', tasks: [task] };
+  assert.deepEqual(await readTaskHistory(file(frame), active, now), [task]);
+  const done = await read(file({ ...start, seq: 3, phase: 'COMPLETE', changed_at: now, updated_at: now }), now);
+  assert.equal(await readTaskHistory(file(frame), done, now), null);
+  const prior = { ...task, request_id: null, run_id: crypto.randomUUID(), kind: 'DAILY',
+    started_at: now - 5000, finished_at: now - 3000, state: 'BLOCKED' };
+  const last = { ...task, finished_at: now, state: 'COMPLETE' };
+  const snap = { ...frame, tasks: [prior, last] };
+  assert.deepEqual(await readTaskHistory(file(snap), done, now), snap.tasks);
+  for (const change of [{ amount: 100 }, { ticker: 'X' }, { threshold: 5 }, { body: 'private' },
+    { state: 'APPROVED' }, { kind: 'TRADE' }, { request_id: null }, { run_id: prior.run_id },
+    { started_at: now - 4000 }, { finished_at: now - 1 }])
+    assert.equal(await readTaskHistory(file({ ...snap, tasks: [prior, { ...last, ...change }] }), done, now), null);
+  for (const change of [{ version: 'SYNTHETIC' }, { stream: crypto.randomUUID() }, { day: '2026-12-28' },
+    { tasks: [] }, { tasks: [last, last] }, { tasks: [task, last] }, { grants: [] }])
+    assert.equal(await readTaskHistory(file({ ...snap, ...change }), done, now), null);
+  assert.equal(await readTaskHistory(file(snap), done, now + 2000), null);
+  assert.equal(await readTaskHistory(file(snap), done, now + 16000), null);
+  assert.equal(await readTaskHistory(file(snap), { state: 'UNKNOWN' }, now), null);
 });
