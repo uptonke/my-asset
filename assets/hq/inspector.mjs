@@ -1,4 +1,4 @@
-import { cloudReviewView, cloudTasksView, dailyTaskView, memberCloudResearchView, placeSignal, quantView, riskView, taskHistoryView } from './display.mjs';
+import { cloudReviewView, cloudTasksView, dailyTaskView, memberCloudResearchView, placeSignal, quantView, riskView, taskHistoryView, weeklyAlertView } from './display.mjs';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -169,9 +169,10 @@ function updateMemberCloudResearch(section, role, frame, show, selected, meeting
   if (!cloudBox || !localBody || !localDetails) return;
   const localLive = !!(frame.department && frame.department.state !== 'UNKNOWN');
   const terminalHref = document.querySelector('a.terminal')?.getAttribute('href');
-  const view = memberCloudResearchView(role, frame.cloudTasks, frame.cloudReviews, terminalHref);
+  const view = memberCloudResearchView(role, frame.cloudTasks, frame.cloudReviews, terminalHref, frame.quantWeekly);
   const cloudFirst = view.source === 'live' && !localLive;
-  const key = [cloudFirst, view.source, view.active, view.head, view.detail, view.reportHref ?? '', view.replayTaskId ?? '', view.href].join('|');
+  const weeklyKey = view.weekly ? [view.weekly.status, view.weekly.alert ?? '', view.weekly.tone, view.weekly.label].join(':') : '';
+  const key = [cloudFirst, view.source, view.active, view.head, view.detail, view.reportHref ?? '', view.replayTaskId ?? '', view.href, weeklyKey].join('|');
   if (section.dataset.cloudKey === key) return;
   section.dataset.cloudKey = key;
   section.dataset.cloud = String(cloudFirst);
@@ -180,6 +181,14 @@ function updateMemberCloudResearch(section, role, frame, show, selected, meeting
     cloudBox.dataset.source = 'live';
     const head = node('strong', 'member-cloud-head', view.head);
     head.setAttribute('role', 'status');
+    const parts = [head, node('p', '', view.detail)];
+    if (view.weekly && view.head !== view.weekly.label) {
+      const weeklyBox = node('div', 'member-weekly-status');
+      weeklyBox.dataset.tone = view.weekly.tone;
+      weeklyBox.append(node('strong', '', view.weekly.label), node('p', '', view.weekly.detail));
+      parts.push(weeklyBox);
+    }
+    parts.push(node('small', '', view.scope));
     const actionsBox = node('div', 'member-cloud-actions');
     if (view.replayTaskId && meetingActions) {
       const replayBtn = node('button', 'link member-cloud-replay', '查看研究協作回放（1F 會議室）');
@@ -198,13 +207,22 @@ function updateMemberCloudResearch(section, role, frame, show, selected, meeting
       reportJump.append(icon('chart'), '開啟此筆報告正文');
       actionsBox.append(reportJump);
     }
+    if (view.weekly?.briefHref) {
+      const briefJump = node('a', 'link member-weekly-brief');
+      briefJump.href = view.weekly.briefHref;
+      briefJump.target = '_blank';
+      briefJump.rel = 'noopener noreferrer';
+      briefJump.append(icon('chart'), '至投資終端機查看週報');
+      actionsBox.append(briefJump);
+    }
     const terminalLink = node('a', 'link member-cloud-terminal');
     terminalLink.href = view.href;
     terminalLink.target = '_blank';
     terminalLink.rel = 'noopener noreferrer';
     terminalLink.append(icon('chart'), '開啟投資終端機（雲端研究）');
     actionsBox.append(terminalLink);
-    cloudBox.replaceChildren(head, node('p', '', view.detail), node('small', '', view.scope), actionsBox);
+    parts.push(actionsBox);
+    cloudBox.replaceChildren(...parts);
     if (localBody.parentElement !== localDetails) localDetails.append(localBody);
     localDetails.hidden = false;
   } else {
@@ -557,27 +575,30 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     }
   }
   function updateRisk(frame, rebuilt = false) {
-    const view = riskView(frame.department, document.querySelector('a.terminal')?.getAttribute('href'), frame.cloudTasks);
-    const title = riskRoom.r.name + ' · ' + view.short;
-    if (rebuilt || riskRoom.pin.title !== title || riskRoom.pin.dataset.risk !== view.tone) {
+    const terminalHref = document.querySelector('a.terminal')?.getAttribute('href');
+    const view = riskView(frame.department, terminalHref, frame.cloudTasks);
+    const weekly = weeklyAlertView(frame.quantWeekly, terminalHref);
+    const active = view.status ? view : (weekly.status ? weekly : view);
+    const title = riskRoom.r.name + ' · ' + active.short;
+    if (rebuilt || riskRoom.pin.title !== title || riskRoom.pin.dataset.risk !== active.tone) {
       riskRoom.pin.title = title;
       riskRoom.pin.setAttribute('aria-label', title);
-      riskRoom.pin.dataset.risk = view.tone;
-      riskRoom.pin.classList.toggle('risk-alert', view.tone === 'alert');
+      riskRoom.pin.dataset.risk = active.tone;
+      riskRoom.pin.classList.toggle('risk-alert', active.tone === 'alert');
       riskRoom.entry.setAttribute('aria-label', title);
-      riskRoom.entry.dataset.risk = view.tone;
+      riskRoom.entry.dataset.risk = active.tone;
       const heading = el('directory').querySelector('.room[data-id="risk"]');
-      if (heading) heading.dataset.risk = view.tone;
+      if (heading) heading.dataset.risk = active.tone;
       for (const badge of stage.querySelectorAll('.risk-badge')) {
-        badge.textContent = view.badge;
-        badge.dataset.risk = view.tone;
+        badge.textContent = active.badge;
+        badge.dataset.risk = active.tone;
       }
     }
     if (board) {
-      if (board.risk.textContent !== view.short || board.risk.dataset.risk !== view.tone) {
-        board.risk.textContent = view.short;
-        board.risk.dataset.risk = view.tone;
-        board.risk.parentElement.dataset.risk = view.tone;
+      if (board.risk.textContent !== active.short || board.risk.dataset.risk !== active.tone) {
+        board.risk.textContent = active.short;
+        board.risk.dataset.risk = active.tone;
+        board.risk.parentElement.dataset.risk = active.tone;
       }
       board.updateRisk(view);
     }
@@ -988,6 +1009,8 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (id === 'risk') {
       const risk = riskView(frame.department, './index.html', frame.cloudTasks);
       if (risk.status) return [name, risk.head];
+      const weekly = weeklyAlertView(frame.quantWeekly, './index.html');
+      if (weekly.status) return [name, weekly.head];
     }
     if (id === 'meeting') {
       const group = frame.scene.discussions[0];
@@ -1007,7 +1030,14 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     const daily = board ? board.dailyTone : null;
     if (daily) fold.dataset.daily = daily;
     else delete fold.dataset.daily;
-    const risk = selected?.kind === 'room' && selected.id === 'risk' ? riskView(frame.department, './index.html', frame.cloudTasks) : null;
+    const risk = selected?.kind === 'room' && selected.id === 'risk'
+      ? (() => {
+        const personal = riskView(frame.department, './index.html', frame.cloudTasks);
+        if (personal.status) return personal;
+        const weekly = weeklyAlertView(frame.quantWeekly, './index.html');
+        return weekly.status ? weekly : personal;
+      })()
+      : null;
     if (risk?.status) fold.dataset.risk = risk.tone;
     else delete fold.dataset.risk;
     const label = name + '，' + status + '，展開詳情';
@@ -1154,7 +1184,9 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       if (room.id === 'risk') {
         const status = node('section', 'risk-status');
         status.setAttribute('role', 'status');
-        detail.append(status);
+        const weekly = node('section', 'weekly-alert-status');
+        weekly.setAttribute('role', 'status');
+        detail.append(status, weekly);
       }
       if (room.id === 'chair') {
         const inbox = node('button', 'link chair-inbox');
@@ -1388,6 +1420,29 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
           } else {
             actionsBox.append(grants, terminal);
             status.replaceChildren(title, node('p', '', view.body), node('small', '', view.scope), actionsBox);
+          }
+        }
+        const weeklyBox = detail.querySelector('.weekly-alert-status');
+        if (weeklyBox) {
+          const wView = weeklyAlertView(frame.quantWeekly, terminalHref);
+          const wKey = [wView.source, wView.status ?? '', wView.tone, wView.head, wView.body, wView.briefHref ?? ''].join('|');
+          if (weeklyBox.dataset.key !== wKey) {
+            weeklyBox.dataset.key = wKey;
+            weeklyBox.dataset.source = wView.source;
+            weeklyBox.dataset.risk = wView.tone;
+            weeklyBox.dataset.alert = wView.status ?? '';
+            const wTitle = node('strong', 'weekly-alert-head', wView.head);
+            wTitle.dataset.risk = wView.tone;
+            const wParts = [node('h3', '', '研究週報異常提醒（Q-7）'), wTitle, node('p', '', wView.body), node('small', '', wView.scope)];
+            if (wView.briefHref) {
+              const briefLink = node('a', 'link weekly-alert-brief');
+              briefLink.href = wView.briefHref;
+              briefLink.target = '_blank';
+              briefLink.rel = 'noopener noreferrer';
+              briefLink.append(icon('chart'), '至投資終端機查看週報');
+              wParts.push(briefLink);
+            }
+            weeklyBox.replaceChildren(...wParts);
           }
         }
       }

@@ -490,10 +490,178 @@ export function cloudReviewView(cloudTasks, cloudReviews, terminalHref = './inde
   };
 }
 
-export function memberCloudResearchView(role, cloudTasks, cloudReviews = null, terminalHref = './index.html') {
+const weeklyAlertStates = {
+  ALERT: {
+    tone: 'alert',
+    badge: '有提醒',
+    short: '週報異常提醒 · 有提醒',
+    head: '每週異常提醒：有提醒',
+    body: '本期研究週報檢出可核對之組合或預測變化。詳細證據請至投資終端機查看週報。',
+  },
+  ALERT_UNVERIFIED: {
+    tone: 'alert',
+    badge: '有提醒',
+    short: '週報異常提醒 · 有提醒，部分未核對',
+    head: '每週異常提醒：有提醒，部分未核對',
+    body: '本期研究週報檢出變化項目，且部分跨週、基準或政策項目未完成核對。請至投資終端機查看週報。',
+  },
+  UNVERIFIED: {
+    tone: 'unverified',
+    badge: '未核對',
+    short: '週報異常提醒 · 未核對',
+    head: '每週異常提醒：未核對',
+    body: '本期研究週報因缺資料、無生效核准政策或受阻而未完成核對，不推斷為正常。請至投資終端機查看週報。',
+  },
+  NORMAL: {
+    tone: 'normal',
+    badge: '',
+    short: '週報異常提醒 · 正常',
+    head: '每週異常提醒：正常',
+    body: '本期已核對之研究週報變化項目皆未觸及異常提醒。詳細摘要請至投資終端機查看週報。',
+  },
+};
+
+export function weeklyAlertView(quantWeekly, terminalHref = './index.html') {
   const href = terminalHref === './index.html' ? terminalHref : './index.html';
-  const scope = '唯讀投影自投資終端機雲端手動研究（不含報告正文或持倉數字）；送出任務、閱讀報告與審閱均在投資終端機操作。';
+  const briefHref = quantWeekly?.brief ? href + '#aos-weekly-brief' : null;
+  const scope = '沿用 Q-7 weeklyAlert 契約（僅研究變化提示，不影響既有個人風險門檻、排程、交易或授權）；HQ 不顯示私人金額、標的、門檻或報告正文，詳細證據請至投資終端機查看週報。';
+  if (!quantWeekly || typeof quantWeekly.brief !== 'string') {
+    return {
+      source: 'unknown',
+      status: null,
+      tone: 'none',
+      badge: '',
+      short: '尚無週報提醒狀態',
+      head: '每週異常提醒 · 尚無週報狀態',
+      body: '請在投資終端機同步量化研究狀態。若為舊版週報或未附提醒欄位，不推斷為正常。',
+      briefHref: null,
+      scope,
+    };
+  }
+  if (!quantWeekly.fresh || quantWeekly.brief === 'STALE') {
+    return {
+      source: 'stale',
+      status: null,
+      tone: 'none',
+      badge: '',
+      short: '週報提醒 · 已過期',
+      head: '每週異常提醒 · 週報已過期',
+      body: '研究週報已超過 7 日效期，不顯示舊版提醒狀態。請至投資終端機載入新報告後重新分享。',
+      briefHref,
+      scope,
+    };
+  }
+  if (typeof quantWeekly.alert !== 'string' || !Object.hasOwn(weeklyAlertStates, quantWeekly.alert)) {
+    return {
+      source: 'unknown',
+      status: null,
+      tone: 'none',
+      badge: '',
+      short: '週報未附提醒欄位',
+      head: '每週異常提醒 · 未附提醒欄位',
+      body: '此份研究週報未包含 weeklyAlert 欄位，不推斷為正常。詳細內容請至投資終端機查看週報。',
+      briefHref,
+      scope,
+    };
+  }
+  return {
+    source: 'live',
+    status: quantWeekly.alert,
+    ...weeklyAlertStates[quantWeekly.alert],
+    briefHref,
+    scope,
+  };
+}
+
+function memberWeeklySummary(quantWeekly, href) {
+  if (!quantWeekly || typeof quantWeekly.brief !== 'string') return null;
+  const briefHref = href + '#aos-weekly-brief';
+  const alert = typeof quantWeekly.alert === 'string' && Object.hasOwn(weeklyAlertStates, quantWeekly.alert)
+    ? quantWeekly.alert
+    : null;
+  if (!quantWeekly.fresh || quantWeekly.brief === 'STALE') {
+    return {
+      status: 'STALE',
+      alert: null,
+      fresh: false,
+      tone: 'stale',
+      label: '每週研究週報 · 已過期',
+      detail: '研究週報已超過 7 日效期，不視為本期完成。請至投資終端機更新報告後重新分享。',
+      briefHref,
+    };
+  }
+  if (quantWeekly.brief === 'DELIVERED') {
+    if (alert === 'ALERT') {
+      return {
+        status: 'DELIVERED', alert, fresh: true, tone: 'alert',
+        label: '每週研究週報 · 研究完成（有提醒）',
+        detail: '本期多 Agent 週報已通過稽核並交付，且週報提醒標記「有提醒」。詳細內容請至投資終端機查看週報。',
+        briefHref,
+      };
+    }
+    if (alert === 'ALERT_UNVERIFIED') {
+      return {
+        status: 'DELIVERED', alert, fresh: true, tone: 'alert',
+        label: '每週研究週報 · 已交付（有提醒，部分待核對）',
+        detail: '本期多 Agent 週報已交付，但部分跨週或基準項目未完成核對且有提醒。詳細內容請至投資終端機查看週報。',
+        briefHref,
+      };
+    }
+    if (alert === 'UNVERIFIED') {
+      return {
+        status: 'DELIVERED', alert, fresh: true, tone: 'unverified',
+        label: '每週研究週報 · 已交付（待核對）',
+        detail: '本期多 Agent 週報已交付，但週報提醒為未核對，不推斷為正常。詳細內容請至投資終端機查看週報。',
+        briefHref,
+      };
+    }
+    return {
+      status: 'DELIVERED', alert, fresh: true, tone: 'normal',
+      label: '每週研究週報 · 研究完成（已交付）',
+      detail: '本期多 Agent 週報已通過 CIO、CRO 與研究稽核重算並交付。詳細內容請至投資終端機查看週報。',
+      briefHref,
+    };
+  }
+  if (quantWeekly.brief === 'PARTIAL') {
+    return {
+      status: 'PARTIAL', alert, fresh: true,
+      tone: alert === 'ALERT_UNVERIFIED' ? 'alert' : 'unverified',
+      label: '每週研究週報 · 部分交付（缺件待核對）',
+      detail: '本期週報基礎核對完成，但缺少跨週比較、基準或尾部風險項目' +
+        (alert === 'ALERT_UNVERIFIED' ? '，且另有變化提醒' : '') + '。請至投資終端機查看週報。',
+      briefHref,
+    };
+  }
+  if (quantWeekly.brief === 'BLOCKED') {
+    return {
+      status: 'BLOCKED', alert, fresh: true, tone: 'blocked',
+      label: '每週研究週報 · 受阻待核對（未交付）',
+      detail: '本期估值或稽核核對未通過，週報未交付且標記為未核對。請至投資終端機檢查。',
+      briefHref,
+    };
+  }
+  return null;
+}
+
+export function memberCloudResearchView(role, cloudTasks, cloudReviews = null, terminalHref = './index.html', quantWeekly = null) {
+  const href = terminalHref === './index.html' ? terminalHref : './index.html';
+  const scope = '唯讀投影自投資終端機研究狀態（不含私人金額、標的、門檻或報告正文）；詳細內容與操作均導向投資終端機。';
+  const weekly = memberWeeklySummary(quantWeekly, href);
+  const focusText = role?.focus ? '此角色負責：' + role.focus + '。' : '';
   if (!cloudTasks || !Array.isArray(cloudTasks.tasks)) {
+    if (weekly?.fresh) {
+      return {
+        source: 'live',
+        active: false,
+        head: weekly.label,
+        detail: weekly.detail + focusText,
+        scope,
+        href,
+        reportHref: null,
+        replayTaskId: null,
+        weekly,
+      };
+    }
     return {
       source: 'unknown',
       active: false,
@@ -503,6 +671,7 @@ export function memberCloudResearchView(role, cloudTasks, cloudReviews = null, t
       href,
       reportHref: null,
       replayTaskId: null,
+      weekly,
     };
   }
   const active = cloudTasks.tasks.find(row => row && (row.status === 'QUEUED' || row.status === 'RUNNING')) ?? null;
@@ -511,7 +680,6 @@ export function memberCloudResearchView(role, cloudTasks, cloudReviews = null, t
   const reviewsByTask = reviewStateMap(cloudReviews);
   const reportHref = delivered ? reportJumpHref(href, delivered.request_id) : null;
   const replayTaskId = delivered && uuid4Re.test(delivered.request_id) ? delivered.request_id : null;
-  const focusText = role?.focus ? '此角色負責：' + role.focus + '。' : '';
 
   if (active) {
     const kindLabel = taskKindLabels[active.kind] ?? active.kind;
@@ -525,6 +693,7 @@ export function memberCloudResearchView(role, cloudTasks, cloudReviews = null, t
       href,
       reportHref,
       replayTaskId,
+      weekly,
     };
   }
 
@@ -548,6 +717,7 @@ export function memberCloudResearchView(role, cloudTasks, cloudReviews = null, t
       href,
       reportHref,
       replayTaskId,
+      weekly,
     };
   }
 
@@ -563,6 +733,7 @@ export function memberCloudResearchView(role, cloudTasks, cloudReviews = null, t
       href,
       reportHref: null,
       replayTaskId: null,
+      weekly,
     };
   }
 
@@ -575,5 +746,6 @@ export function memberCloudResearchView(role, cloudTasks, cloudReviews = null, t
     href,
     reportHref: null,
     replayTaskId: null,
+    weekly,
   };
 }

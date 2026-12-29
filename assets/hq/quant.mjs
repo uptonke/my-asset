@@ -63,6 +63,21 @@ export function quantSummary(item, now = Date.now(), includeExpired = false) {
   return lines;
 }
 
+export function quantWeeklyState(item, now = Date.now()) {
+  const lines = quantSummary(item, now, true);
+  if (!lines || !Object.hasOwn(item, 'weeklyBrief')) return null;
+  const econFresh = now - item.econ <= week;
+  if (!econFresh || item.weeklyBrief === 'STALE') {
+    return Object.freeze({ brief: 'STALE', alert: null, fresh: false, econAt: item.econ });
+  }
+  return Object.freeze({
+    brief: item.weeklyBrief,
+    alert: Object.hasOwn(item, 'weeklyAlert') ? item.weeklyAlert : null,
+    fresh: true,
+    econAt: item.econ,
+  });
+}
+
 export function connectQuant(update, initialKey = null) {
   const key = initialKey === null ? location.hash.slice(1) : initialKey;
   if (!/^quant-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(key)) return false;
@@ -75,17 +90,19 @@ export function connectQuant(update, initialKey = null) {
     clearInterval(poll);
     clearTimeout(expiry);
     channel.close();
-    update(null);
+    update(null, null, null);
     window.removeEventListener('pagehide', stop);
   }
   channel.onmessage = ({ data }) => {
-    const lines = quantSummary(data, Date.now(), true);
+    const now = Date.now();
+    const lines = quantSummary(data, now, true);
     if (!lines || data.sent <= last) return stop();
+    const weekly = quantWeeklyState(data, now);
     last = data.sent;
     clearTimeout(expiry);
     expiry = setTimeout(stop, last + 15001 - Date.now());
-    if (lines[0] === expiredLabel) update(null, lines);
-    else update(lines);
+    if (lines[0] === expiredLabel) update(null, lines, weekly);
+    else update(lines, null, weekly);
   };
   expiry = setTimeout(stop, 15000);
   window.addEventListener('pagehide', stop);

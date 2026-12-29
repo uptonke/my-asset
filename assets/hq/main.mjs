@@ -49,7 +49,7 @@ function resume() {
     return null;
   }
 }
-let localMonitor = unknown, cloudMonitor = null, department = null, quant = null, expiredQuant = null, cloudTasks = null, cloudReviews = null, cloudMeeting = null, cloudTasksControl = null, nightOverride = null;
+let localMonitor = unknown, cloudMonitor = null, department = null, quant = null, expiredQuant = null, quantWeekly = null, cloudTasks = null, cloudReviews = null, cloudMeeting = null, cloudTasksControl = null, nightOverride = null;
 const activeMonitor = () => (localMonitor !== unknown ? localMonitor : (cloudMonitor ?? unknown));
 let office = resume() ?? simulation();
 let world = life(office.start);
@@ -89,7 +89,7 @@ function readFrame(t, wall = activeWall) {
   const sample = projectMonitor(projectTeam(office.read(t, wall), department), activeMonitor());
   const scene = world.advance(t, sample, wall);
   applyReplayCues(sample, scene);
-  return { ...sample, department, quant, expiredQuant, cloudTasks, cloudReviews, cloudMeeting, scene };
+  return { ...sample, department, quant, expiredQuant, quantWeekly, cloudTasks, cloudReviews, cloudMeeting, scene };
 }
 function save() {
   try {
@@ -674,9 +674,10 @@ for (const button of document.querySelectorAll('nav button')) button.disabled = 
 updatePause();
 start();
 
-const quantConnected = connectQuant((lines, expired = null) => {
+const quantConnected = connectQuant((lines, expired = null, weekly = null) => {
   expiredQuant = expired;
   quant = lines;
+  quantWeekly = weekly;
   frame = readFrame(seconds);
   ui.refresh(frame);
 }, launch.quant ?? '');

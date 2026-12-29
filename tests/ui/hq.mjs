@@ -1600,12 +1600,28 @@ async function quantProjection(page, mobile) {
     window.quantFixture.onmessage = null;
     const sent = Date.now();
     window.quantFixture.postMessage({ version: 'AOS_QUANT_STATUS_V1', sent, econ: sent - 1000,
-      gmm: 'FAILED', alignment: 'UNKNOWN', factor: 'FAILED', acf: 'FAILED', mc: 'NOT_RUN', mcAt: null, weeklyBrief: 'PARTIAL' });
+      gmm: 'FAILED', alignment: 'UNKNOWN', factor: 'FAILED', acf: 'FAILED', mc: 'NOT_RUN', mcAt: null,
+      weeklyBrief: 'PARTIAL', weeklyAlert: 'ALERT_UNVERIFIED' });
   });
   await page.locator('.quant-status[data-source="live"]').filter({ hasText: '明細載入失敗' }).waitFor();
   assert.match(await page.innerText('.quant-status'), /停止分享後重新開啟.*Monte Carlo.*尚未計算/s);
-  assert.match(await page.innerText('.quant-status'), /研究週報 · 部分交付/);
+  assert.match(await page.innerText('.quant-status'), /研究週報 · 部分交付.*週報提醒 · 有提醒，部分未核對/s);
   assert.equal(await page.locator('.quant-status a').getAttribute('href'), './index.html#aos-weekly-brief');
+  assert.equal(await page.locator('#directory .room[data-id="risk"] .risk-badge').innerText(), '有提醒');
+  await page.click('#office');
+  await page.click('#directory .room[data-id="risk"]');
+  const weeklyAlertBox = page.locator('.weekly-alert-status[data-source="live"][data-alert="ALERT_UNVERIFIED"]');
+  await weeklyAlertBox.waitFor({ state: 'visible', timeout: 5000 });
+  assert.match(await weeklyAlertBox.innerText(), /每週異常提醒：有提醒，部分未核對/);
+  assert.equal(await weeklyAlertBox.locator('.weekly-alert-brief').getAttribute('href'), './index.html#aos-weekly-brief');
+  await page.click('#office');
+  await page.locator('#directory [data-kind="agent"]', { hasText: 'Noah Kim' }).click();
+  const memberWeekly = page.locator('.member-cloud-research[data-source="live"]');
+  await memberWeekly.waitFor({ state: 'visible', timeout: 5000 });
+  assert.match(await memberWeekly.innerText(), /每週研究週報 · 部分交付（缺件待核對）/);
+  assert.equal(await memberWeekly.locator('.member-weekly-brief').getAttribute('href'), './index.html#aos-weekly-brief');
+  await page.click('#office');
+  await page.click('#directory .room[data-id="quant"]');
   await delay(5);
   await page.evaluate(() => {
     const sent = Date.now();
