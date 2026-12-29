@@ -155,9 +155,9 @@ async function walkThrough() {
     for (const pin of document.querySelectorAll('.pin')) observer.observe(pin, { attributes: true });
     window.pinObserver = observer;
   });
-  const before = await canvas.screenshot();
+  const before = await canvas.screenshot({ mask: [page.locator('#clock')] });
   await rendered(page, (await count(page)) + 2);
-  assert.ok(!before.equals(await canvas.screenshot()), 'moving office should change between frames');
+  assert.ok(!before.equals(await canvas.screenshot({ mask: [page.locator('#clock')] })), 'moving office should change between frames');
   assert.equal(
     await page.evaluate(() => {
       window.pinObserver.disconnect();
@@ -289,11 +289,11 @@ async function walkThrough() {
   assert.equal(await page.isVisible('#labels'), false);
   await page.click('#close');
   async function cameraPixels() {
-    // Match focus and pointer state so the floating controls compare identically.
+    // Match focus and pointer state and mask the live wall clock so the camera and static controls compare identically.
     await page.mouse.move(10, 30);
     await canvas.focus();
     await delay(220);
-    return canvas.screenshot();
+    return canvas.screenshot({ mask: [page.locator('#clock')] });
   }
   const normal = await cameraPixels();
   await page.focus('canvas');
