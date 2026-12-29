@@ -1,4 +1,4 @@
-import { dailyTaskView, placeSignal, quantView } from './display.mjs';
+import { dailyTaskView, placeSignal, quantView, riskView } from './display.mjs';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -293,6 +293,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     entry.append(node('span', '', '編制 ' + num + ' 人'));
     if (r.id === 'quant') entry.append(node('b', 'quant-badge'));
     if (r.id === 'macro') entry.append(node('b', 'macro-badge'));
+    if (r.id === 'risk') entry.append(node('b', 'risk-badge'));
     menu.append(entry);
     const pin = roomButton(r, 'pin', r.label);
     pin.tabIndex = -1;
@@ -353,6 +354,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   });
   const chair = pins.find(({ r }) => r.id === 'chair');
   const quant = pins.find(({ r }) => r.id === 'quant');
+  const riskRoom = pins.find(({ r }) => r.id === 'risk');
   function updateQuant(frame, rebuilt = false) {
     const view = quantView(frame);
     const title = quant.r.name + ' · ' + view.label;
@@ -375,6 +377,32 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       board.connection.dataset.live = String(view.live);
       board.connection.dataset.source = view.source;
       board.connection.parentElement.dataset.source = view.source;
+    }
+  }
+  function updateRisk(frame, rebuilt = false) {
+    const view = riskView(frame.department, document.querySelector('a.terminal')?.getAttribute('href'));
+    const title = riskRoom.r.name + ' · ' + view.short;
+    if (rebuilt || riskRoom.pin.title !== title || riskRoom.pin.dataset.risk !== view.tone) {
+      riskRoom.pin.title = title;
+      riskRoom.pin.setAttribute('aria-label', title);
+      riskRoom.pin.dataset.risk = view.tone;
+      riskRoom.pin.classList.toggle('risk-alert', view.tone === 'alert');
+      riskRoom.entry.setAttribute('aria-label', title);
+      riskRoom.entry.dataset.risk = view.tone;
+      const heading = el('directory').querySelector('.room[data-id="risk"]');
+      if (heading) heading.dataset.risk = view.tone;
+      for (const badge of stage.querySelectorAll('.risk-badge')) {
+        badge.textContent = view.badge;
+        badge.dataset.risk = view.tone;
+      }
+    }
+    if (board) {
+      if (board.risk.textContent !== view.short || board.risk.dataset.risk !== view.tone) {
+        board.risk.textContent = view.short;
+        board.risk.dataset.risk = view.tone;
+        board.risk.parentElement.dataset.risk = view.tone;
+      }
+      board.updateRisk(view);
     }
   }
   let activeRole;
@@ -711,6 +739,10 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (id === 'macro') return [name, morning.label];
     if (id === 'chair') return [name, inboxSummary(frame.department)];
     if (id === 'quant') return [name, quantView(frame).label];
+    if (id === 'risk') {
+      const risk = riskView(frame.department);
+      if (risk.status) return [name, risk.head];
+    }
     if (id === 'meeting') {
       const group = frame.scene.discussions[0];
       const status = group ? '入座 ' + group.present.length + '/' + group.members.length + ' · ' + group.name : '目前沒有會議';
@@ -729,6 +761,9 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     const daily = board ? board.dailyTone : null;
     if (daily) fold.dataset.daily = daily;
     else delete fold.dataset.daily;
+    const risk = selected?.kind === 'room' && selected.id === 'risk' ? riskView(frame.department) : null;
+    if (risk?.status) fold.dataset.risk = risk.tone;
+    else delete fold.dataset.risk;
     const label = name + '，' + status + '，展開詳情';
     if (fold.getAttribute('aria-label') === label) return;
     fold.setAttribute('aria-label', label);
@@ -749,6 +784,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       fold.removeAttribute('aria-label');
       delete fold.dataset.source;
       delete fold.dataset.daily;
+      delete fold.dataset.risk;
       panel.scrollTop = scrollBeforeFold;
     }
   }
@@ -791,7 +827,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (!back && next?.kind === 'agent' && selected?.kind !== 'agent') next.origin = selected;
     prior = next?.origin ?? null;
     if (next?.kind === 'research') prior = selected;
-    if (next?.kind === 'grants') prior = next.role || selected?.kind === 'tasks' || selected?.kind === 'pending' ? selected : { kind: 'settings' };
+    if (next?.kind === 'grants') prior = next.role || ['tasks', 'pending', 'room'].includes(selected?.kind) ? selected : { kind: 'settings' };
     board = null;
     selected = next;
     syncFold();
@@ -860,6 +896,11 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       if (room.id === 'macro') detail.append(briefPanel);
       if (room.id === 'quant') {
         const status = node('section', 'quant-status');
+        status.setAttribute('role', 'status');
+        detail.append(status);
+      }
+      if (room.id === 'risk') {
+        const status = node('section', 'risk-status');
         status.setAttribute('role', 'status');
         detail.append(status);
       }
@@ -934,6 +975,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     const queues = floorQueues(frame.agents);
     updateAlerts(queues);
     updateQuant(frame);
+    updateRisk(frame);
     const pending = floors.flatMap((floor) => queues.get(floor).pending);
     const blocked = floors.flatMap((floor) => queues.get(floor).blocked);
     const attention = ['AWAITING_REVIEW', 'BLOCKED'].includes(frame.department?.inbox);
@@ -1027,6 +1069,28 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
           if (view.guide) parts.push(node('p', 'guide', view.guide));
           parts.push(node('small', '', view.note));
           status.replaceChildren(...parts);
+        }
+      }
+      if (selected.id === 'risk') {
+        const status = detail.querySelector('.risk-status');
+        const view = riskView(frame.department, document.querySelector('a.terminal')?.getAttribute('href'));
+        const key = [view.source, view.tone, view.head, view.body, view.scope, view.href].join('|');
+        if (status.dataset.key !== key) {
+          status.dataset.key = key;
+          status.dataset.source = view.source;
+          status.dataset.risk = view.tone;
+          const title = node('strong', 'risk-head', view.head);
+          title.dataset.risk = view.tone;
+          const actionsBox = node('div', 'risk-actions');
+          const grants = node('button', 'link risk-grants', '核對私人授權');
+          grants.onclick = () => show({ kind: 'grants' });
+          const terminal = node('a', 'link risk-terminal');
+          terminal.href = view.href;
+          terminal.target = '_blank';
+          terminal.rel = 'noopener noreferrer';
+          terminal.append(icon('chart'), '開啟投資終端機（需登入）');
+          actionsBox.append(grants, terminal);
+          status.replaceChildren(title, node('p', '', view.body), node('small', '', view.scope), actionsBox);
         }
       }
       if (selected.id === 'chair') {
@@ -1141,6 +1205,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         heading.append(node('small', '', '編制 ' + members.length + ' 人'), icon('next'));
         if (id === 'quant') heading.lastElementChild.before(node('b', 'quant-badge'));
         if (id === 'macro') heading.lastElementChild.before(node('b', 'macro-badge'));
+        if (id === 'risk') heading.lastElementChild.before(node('b', 'risk-badge'));
         tile.append(heading, roster(members));
         grid.append(tile);
       }
@@ -1148,6 +1213,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     }
     updateMorning();
     updateQuant(read(), true);
+    updateRisk(read(), true);
     updateResearchRoom(team.find(r => r.actor === read().department?.active), true);
     directory.scrollTop = 0;
     if (currentFloor !== floors[0]) switchFloor(currentFloor, true);

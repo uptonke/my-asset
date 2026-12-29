@@ -168,3 +168,68 @@ export function dailyReadingGuide(terminalHref = './index.html') {
     },
   };
 }
+
+const riskStates = {
+  ALERT: {
+    tone: 'alert',
+    badge: '有提醒',
+    short: '本次研究 · 有提醒',
+    head: '本次研究 · 個人風險提醒：有提醒',
+    body: '本次研究至少有一項規則超界。詳細提醒只在啟動本機服務的私人終端機顯示。',
+    task: '本次研究風險提醒 · 有提醒（詳情見私人終端機）',
+  },
+  UNVERIFIED: {
+    tone: 'unverified',
+    badge: '無法核對',
+    short: '本次研究 · 無法核對',
+    head: '本次研究 · 個人風險提醒：無法核對',
+    body: '本次研究有項目無法核對（或收盤無台股持倉），且無已知超界。請於啟動本機服務的私人終端機查看。',
+    task: '本次研究風險提醒 · 無法核對（詳情見私人終端機）',
+  },
+  NORMAL: {
+    tone: 'normal',
+    badge: '',
+    short: '本次研究 · 正常',
+    head: '本次研究 · 個人風險提醒：正常',
+    body: '本次研究已設定的提醒規則皆已核對且未觸及。詳情留在啟動本機服務的私人終端機。',
+    task: '本次研究風險提醒 · 正常（詳情見私人終端機）',
+  },
+  DISABLED: {
+    tone: 'disabled',
+    badge: '',
+    short: '本次研究 · 未啟用',
+    head: '本次研究 · 個人風險提醒：未啟用',
+    body: '本次研究有可核對持倉，但未設定對應報告的本機提醒規則。',
+    task: '本次研究風險提醒 · 未啟用',
+  },
+};
+
+export function riskView(department, terminalHref = './index.html') {
+  const href = terminalHref === './index.html' ? terminalHref : './index.html';
+  const status = department?.state === 'STANDBY' && department.phase === 'COMPLETE' &&
+    typeof department.risk === 'string' && Object.hasOwn(riskStates, department.risk)
+    ? department.risk
+    : null;
+  const scope = '範圍僅限本次本機研究（不含現金），單純盤後歸因、雲端日報與模擬活動不提供此狀態。風險判定由 AOS 處理，成員活動仍為模擬。';
+  if (!status) {
+    return {
+      status: null,
+      source: 'unknown',
+      tone: 'none',
+      badge: '',
+      short: '尚無本次研究狀態',
+      head: '個人風險提醒 · 尚無本次研究狀態',
+      body: '目前沒有本次本機研究的有效風險提醒狀態。完成一般持倉分析或本機台股日報後才會顯示，斷線、撤銷、跨日或切換研究後立即清除。提醒正文只在私人終端機顯示。',
+      task: null,
+      scope,
+      href,
+    };
+  }
+  return {
+    status,
+    source: 'live',
+    ...riskStates[status],
+    scope,
+    href,
+  };
+}

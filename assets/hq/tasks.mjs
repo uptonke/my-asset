@@ -148,6 +148,7 @@ export function taskPanel(node, selection, session, open) {
     return status;
   }
   const inbox = entry('inbox-entry', '董事長室 · AOS 審核', { kind: 'pending', section: 'aos' });
+  const risk = entry('risk-entry', '2F 風險管理部 · 個人風險提醒', { kind: 'room', id: 'risk' });
   const connection = entry('quant-entry', '2F 量化研究部', { kind: 'room', id: 'quant' });
   const morning = entry('macro-entry', '2F 總體經濟研究部', { kind: 'room', id: 'macro' });
   switches.append(aos, reports, sim);
@@ -171,6 +172,9 @@ export function taskPanel(node, selection, session, open) {
   const dailyStatus = node('p', 'daily-status');
   dailyStatus.setAttribute('role', 'status');
   dailyStatus.hidden = true;
+  const riskStatus = node('button', 'risk-task-line');
+  riskStatus.hidden = true;
+  riskStatus.onclick = () => open({ kind: 'room', id: 'risk', origin: selection });
   let dailyCompact = null, dailyTone = null;
   function updateDaily(view) {
     dailyCompact = view.compact;
@@ -181,6 +185,14 @@ export function taskPanel(node, selection, session, open) {
     if (text) {
       if (dailyStatus.dataset.state !== view.kind) dailyStatus.dataset.state = view.kind;
     } else delete dailyStatus.dataset.state;
+  }
+  function updateRisk(view) {
+    const text = view.task ?? '';
+    if (riskStatus.hidden !== !text) riskStatus.hidden = !text;
+    if (riskStatus.textContent !== text) riskStatus.textContent = text;
+    if (text) {
+      if (riskStatus.dataset.risk !== view.tone) riskStatus.dataset.risk = view.tone;
+    } else delete riskStatus.dataset.risk;
   }
   const history = node('details', 'phase-history');
   const summary = node('summary');
@@ -202,7 +214,7 @@ export function taskPanel(node, selection, session, open) {
       return item;
     }));
   }
-  teamTask.append(node('h3', '', '私人研究進度'), teamStatus, dailyStatus, history, teamAction);
+  teamTask.append(node('h3', '', '私人研究進度'), teamStatus, dailyStatus, riskStatus, history, teamAction);
   research.append(monitor, teamTask, researchLink(node, open), assignment(node, selection, session, open));
   const simulation = node('div', 'sim-tasks');
   simulation.dataset.source = 'sim';
@@ -292,7 +304,7 @@ export function taskPanel(node, selection, session, open) {
   };
   select(selection.tab ?? 'aos');
   return {
-    panel, update, connection, inbox, morning, teamAction, updateHistory, updateDaily, compactSummary,
+    panel, update, connection, inbox, risk, morning, teamAction, updateHistory, updateDaily, updateRisk, compactSummary,
     get dailyTone() { return selection.tab === 'aos' ? dailyTone : null; },
   };
 }

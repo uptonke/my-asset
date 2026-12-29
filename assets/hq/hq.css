@@ -2002,7 +2002,8 @@ time {
 }
 .quant-head,
 .dept-status,
-.daily-status {
+.daily-status,
+.risk-head {
   padding: 9px 12px;
   border-radius: 9px;
   background: #edf2fa;
@@ -2014,24 +2015,44 @@ time {
 .daily-status {
   margin-top: 8px;
 }
+.risk-task-line {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  text-align: left;
+  white-space: normal;
+  font-size: 13px;
+  line-height: 1.6;
+  background: #edf2fa;
+  color: #485d77;
+}
 .quant-head[data-live='true'],
 .dept-status[data-live='true'],
-.daily-status[data-state='ok'] {
+.daily-status[data-state='ok'],
+.risk-head[data-risk='normal'],
+.risk-task-line[data-risk='normal'] {
   color: #126250;
   background: #e1f6ef;
 }
 .quant-head[data-source='stale'],
 .daily-status[data-state='retry'],
-.daily-status[data-state='unverified'] {
+.daily-status[data-state='unverified'],
+.risk-head[data-risk='unverified'],
+.risk-task-line[data-risk='unverified'] {
   color: #8a4b00;
   background: #fff0ce;
 }
-.daily-status[data-state='alert'] {
+.daily-status[data-state='alert'],
+.risk-head[data-risk='alert'],
+.risk-task-line[data-risk='alert'] {
   color: #9c301c;
   background: #ffe6e2;
   font-weight: 620;
 }
-.quant-status {
+.quant-status,
+.risk-status {
   display: grid;
   gap: 8px;
   margin-bottom: 18px;
@@ -2039,8 +2060,29 @@ time {
   line-height: 1.55;
   font-variant-numeric: tabular-nums;
 }
-.quant-status p {
+.quant-status p,
+.risk-status p {
   margin: 0;
+  overflow-wrap: anywhere;
+}
+.risk-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 2px;
+}
+.risk-actions .link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 9px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: normal;
+  text-align: center;
+  padding: 8px 12px;
 }
 .dept-disconnect {
   min-height: 42px;
@@ -2150,17 +2192,20 @@ time {
   color: #435c81;
 }
 .compact #foldPanel[data-source='live'] #foldLabel small,
-.compact #foldPanel[data-daily='ok'] #foldLabel small {
+.compact #foldPanel[data-daily='ok'] #foldLabel small,
+.compact #foldPanel[data-risk='normal'] #foldLabel small {
   color: #126250;
   font-weight: 650;
 }
 .compact #foldPanel[data-source='stale'] #foldLabel small,
 .compact #foldPanel[data-daily='retry'] #foldLabel small,
-.compact #foldPanel[data-daily='unverified'] #foldLabel small {
+.compact #foldPanel[data-daily='unverified'] #foldLabel small,
+.compact #foldPanel[data-risk='unverified'] #foldLabel small {
   color: #8a4b00;
   font-weight: 650;
 }
-.compact #foldPanel[data-daily='alert'] #foldLabel small {
+.compact #foldPanel[data-daily='alert'] #foldLabel small,
+.compact #foldPanel[data-risk='alert'] #foldLabel small {
   color: #9c301c;
   font-weight: 680;
 }
@@ -2246,9 +2291,14 @@ time {
   border-top: 1px solid var(--edge);
 }
 .report-entries small.attention,
-.report-entries small[data-source='stale'] {
+.report-entries small[data-source='stale'],
+.report-entries small[data-risk='unverified'] {
   color: #924600;
   font-weight: 650;
+}
+.report-entries small[data-risk='alert'] {
+  color: #9c301c;
+  font-weight: 680;
 }
 .report-entries b {
   color: var(--ink);
@@ -2260,21 +2310,29 @@ time {
   color: var(--blue);
 }
 .report-entries small[data-live='true'],
+.report-entries small[data-risk='normal'],
 .macro-badge,
 .quant-badge {
   color: #126250;
   font-weight: 650;
 }
 .macro-badge,
-.quant-badge {
+.quant-badge,
+.risk-badge {
   font-size: 10px;
   padding: 3px 6px;
   background: #e1f6ef;
   border-radius: 6px;
+  font-weight: 650;
 }
-.quant-badge.stale {
+.quant-badge.stale,
+.risk-badge[data-risk='unverified'] {
   color: #8a4b00;
   background: #fff0ce;
+}
+.risk-badge[data-risk='alert'] {
+  color: #9c301c;
+  background: #ffe6e2;
 }
 .report-entries small.delivered,
 .macro-badge.delivered {
@@ -2289,11 +2347,15 @@ time {
   background: #e9eef8;
 }
 .macro-badge:empty,
-.quant-badge:empty {
+.quant-badge:empty,
+.risk-badge:empty {
   display: none;
 }
 .pin.quant-live {
   box-shadow: 0 0 0 2px #14806c, 0 3px 12px #12625038;
+}
+.pin.risk-alert {
+  box-shadow: 0 0 0 3px #d76040, 0 0 16px #d7604080;
 }
 .brief-toggle {
   display: flex;
