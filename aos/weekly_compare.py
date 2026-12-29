@@ -56,7 +56,7 @@ def twse_recovery_note(ticker, previous, current):
                        basis="unadjusted_close_no_dividend_adjustment", instrument_id=mark["instrument_id"],
                        expected_session=mark["quote_as_of"], overlap_count=count):
         return None
-    return (f"來源差異｜{ticker} {period} {mark['quote_as_of']} TWSE STOCK_DAY（重疊 {count} 筆），"
+    return (f"來源差異｜{ticker} {period}補價 {mark['quote_as_of']} TWSE STOCK_DAY（重疊 {count} 筆），"
             f"另一期 {primary['quote_as_of']} yfinance Close。已核對未調整股息收盤價回執，未另行查價。")
 
 

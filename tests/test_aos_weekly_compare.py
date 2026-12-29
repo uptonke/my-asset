@@ -100,20 +100,24 @@ class WeeklyComparison(TestCase):
         recovered.update(price_provider=marks["source"], quote_recovery=marks["nav_quote_recovery"])
         return recovered, primary
 
-    def test_verified_exchange_close_in_either_week(self):
-        for latest in (False, True):
-            with self.subTest(latest=latest):
-                recovered, primary = self.recovered_pair(latest)
-                report = self.report()
-                self.assertIn("價格 +50.00", report)
-                self.assertIn("來源差異", report)
-                self.assertIn("TWSE STOCK_DAY", report)
-                self.assertIn(recovered["quote_as_of"], report)
-                self.assertIn("重疊 5 筆", report)
-                self.assertIn("本期補價" if latest else "前期補價", report)
-                self.assertEqual(report, self.report())
-                self.assertTrue(recovered["price_provider"].startswith(primary["price_provider"]))
-                del recovered["quote_recovery"]
+    def test_verified_exchange_close_previous_week(self):
+        self.check_verified_close(latest=False)
+
+    def test_verified_exchange_close_current_week(self):
+        self.check_verified_close(latest=True)
+
+    def check_verified_close(self, latest):
+        recovered, primary = self.recovered_pair(latest)
+        report = self.report()
+        self.assertIn("價格 +50.00", report)
+        self.assertIn("來源差異", report)
+        self.assertIn("TWSE STOCK_DAY", report)
+        self.assertIn(recovered["quote_as_of"], report)
+        self.assertIn("重疊 5 筆", report)
+        self.assertIn("本期補價" if latest else "前期補價", report)
+        self.assertEqual(report, self.report())
+        self.assertTrue(recovered["price_provider"].startswith(primary["price_provider"]))
+
 
     def test_source_label_alone_cannot_authorize_comparison(self):
         recovered, primary = self.recovered_pair()
