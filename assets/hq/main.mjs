@@ -1,4 +1,5 @@
 import { connectQuant } from './quant.mjs';
+import { connectWeeklyStatus } from './weekly-status.mjs';
 import { connectCloudTasks } from './cloud-tasks.mjs';
 import { createMeetingReplayController } from './meeting-replay.mjs';
 import { parseLaunchHash } from './launch.mjs';
@@ -49,7 +50,7 @@ function resume() {
     return null;
   }
 }
-let localMonitor = unknown, cloudMonitor = null, department = null, quant = null, expiredQuant = null, quantWeekly = null, cloudTasks = null, cloudReviews = null, cloudMeeting = null, cloudTasksControl = null, nightOverride = null;
+let localMonitor = unknown, cloudMonitor = null, department = null, quant = null, expiredQuant = null, quantWeekly = null, cloudWeekly = null, cloudTasks = null, cloudReviews = null, cloudMeeting = null, cloudTasksControl = null, nightOverride = null;
 const activeMonitor = () => (localMonitor !== unknown ? localMonitor : (cloudMonitor ?? unknown));
 let office = resume() ?? simulation();
 let world = life(office.start);
@@ -89,7 +90,7 @@ function readFrame(t, wall = activeWall) {
   const sample = projectMonitor(projectTeam(office.read(t, wall), department), activeMonitor());
   const scene = world.advance(t, sample, wall);
   applyReplayCues(sample, scene);
-  return { ...sample, department, quant, expiredQuant, quantWeekly, cloudTasks, cloudReviews, cloudMeeting, scene };
+  return { ...sample, department, quant, expiredQuant, quantWeekly, cloudWeekly, cloudTasks, cloudReviews, cloudMeeting, scene };
 }
 function save() {
   try {
@@ -157,7 +158,7 @@ const meetingActions = {
   },
 };
 const launch = parseLaunchHash(location.hash);
-if (launch.morning || launch.quant || launch.cloudTasks || launch.twClose) {
+if (launch.morning || launch.quant || launch.cloudTasks || launch.twClose || launch.weekly) {
   history.replaceState(history.state, '', location.pathname + location.search);
 }
 const ui = inspector(
@@ -681,6 +682,11 @@ const quantConnected = connectQuant((lines, expired = null, weekly = null) => {
   frame = readFrame(seconds);
   ui.refresh(frame);
 }, launch.quant ?? '');
+const weeklyConnected = connectWeeklyStatus(next => {
+  cloudWeekly = next;
+  frame = readFrame(seconds);
+  ui.refresh(frame);
+}, launch.weekly ?? '');
 const cloudTasksConnected = connectCloudTasks((nextTasks, nextReviews = null, nextMeeting = null) => {
   cloudTasks = nextTasks;
   cloudReviews = nextReviews;
@@ -699,6 +705,6 @@ const twCloseConnected = connectTwClose(next => {
   wake();
 }, launch.twClose ?? '');
 if (launch.initialView === 'macro') ui.show({ kind: 'room', id: 'macro' });
-else if (launch.initialView === 'quant' && quantConnected) ui.show({ kind: 'room', id: 'quant' });
+else if (launch.initialView === 'quant' && (quantConnected || weeklyConnected)) ui.show({ kind: 'room', id: 'quant' });
 else if (launch.initialView === 'tasks' && cloudTasksConnected) ui.show({ kind: 'tasks', tab: 'aos' });
 else if (launch.initialView === 'monitor' && twCloseConnected) ui.show({ kind: 'agent', id: monitorId });

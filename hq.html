@@ -7,7 +7,7 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
     />
-    <title>AOS 研究總部 · 模擬辦公室 v0.5.35</title>
+    <title>AOS 研究總部 · 模擬辦公室 v0.5.36</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="assets/hq/hq.css" />
     <script type="module" src="assets/hq/main.mjs"></script>
@@ -22,7 +22,7 @@
           <path d="M10 6 27 15v7" stroke="white" stroke-width="2.2" />
         </svg>
         <h1>AOS 研究總部</h1>
-        <span class="version">v0.5.35</span>
+        <span class="version">v0.5.36</span>
       </div>
       <nav aria-label="總部導覽">
         <button disabled id="office" data-icon="cube" aria-pressed="true">辦公室</button>
@@ -33,7 +33,7 @@
       </nav>
       <div class="options">
         <span class="badge" title="模擬控制只影響動畫與練習節奏。臺北時鐘與真實 AOS 狀態獨立更新。">模擬中</span>
-        <a class="terminal" data-icon="chart" href="./index.html" title="返回獨立的投資終端機，需登入"
+        <a class="terminal" data-icon="chart" href="./index.html" target="_top" title="返回獨立的投資終端機，需登入"
           >投資終端機<small>需登入</small></a
         >
         <button id="settings" data-icon="gear" aria-label="設定" title="設定與效能診斷"></button>
@@ -98,6 +98,7 @@
         <div id="detail"></div>
         <div id="preferences" hidden>
           <button id="privateGrants" class="link" data-icon="checklist">私人資產授權</button>
+          <a class="link" href="./weekly-hq.html" target="_top">獨立登入雲端 HQ</a>
           <button id="retry" hidden data-icon="cube">開啟 3D 檢視</button>
           <p id="modeHint">切換至 3D 後可調整畫質、解析度與部門標籤。</p>
           <label

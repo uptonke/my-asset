@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import fs from 'node:fs';
+const require = createRequire(path.resolve(process.env.UI_DEPS, 'package.json'));
+const { chromium } = require('playwright');
+const origin = 'http://localhost:4175';
+const project = 'https://yrccanqxzrcoknzabifz.supabase.co';
+const sdkUrlPath = '/@supabase/supabase-js@2.121.0/dist/umd/supabase.js';
+const sdkBody = fs.readFileSync(path.join(process.env.UI_DEPS, 'node_modules', '@supabase/supabase-js/dist/umd/supabase.js'));
+const output = process.env.UI_OUTPUT;
+fs.mkdirSync(output, { recursive: true });
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+try {
+  for (const [label, width, height] of [['desktop', 1440, 900], ['mobile', 390, 844]]) {
+    const page = await browser.newPage({ viewport: { width, height }, serviceWorkers: 'block' });
+    const denied = [];
+    let reads = 0, signedOut = false;
+    page.on('pageerror', e => denied.push(e.message));
+    await page.route('**/*', async route => {
+      const req = route.request();
+      const { origin: host, pathname: file } = new URL(req.url());
+      if (host === origin && (['/weekly-hq.html','/hq.html'].includes(file) || file.startsWith('/assets/'))) {
+        return route.fulfill({ path: path.resolve('.' + file), ...(/\.m?js$/.test(file) ? { contentType:'text/javascript' } : {}) });
+      }
+      const headers = { 'access-control-allow-origin': origin };
+      if (host === 'https://unpkg.com' && file === sdkUrlPath) {
+        return route.fulfill({ body: sdkBody, headers, contentType:'text/javascript' });
+      }
+      if (host === project && req.method() === 'POST') {
+        assert.equal(req.frame(), page.mainFrame());
+        if (file === '/auth/v1/token') return route.fulfill({ headers, json: {
+          access_token: 'synthetic-access', refresh_token: 'synthetic-refresh', expires_in: 3600,
+          token_type: 'bearer', user: { id: 'synthetic-owner' },
+        } });
+        if (file === '/auth/v1/logout') {
+          signedOut = true;
+          return route.fulfill({ headers, status:204 });
+        }
+        assert.equal(req.headers().authorization, 'Bearer synthetic-access');
+        const at = Date.now() - 1000;
+        const day = new Date(at + 28800000).toISOString().slice(0, 10);
+        const stamp = new Date(at).toISOString();
+        const task_id = '11111111-1111-4111-8111-111111111111';
+        if (file === '/rest/v1/rpc/morning_status_v1') return route.fulfill({ headers, json: {
+          version:'AOS_MACRO_BRIEF_V1', date:day, at, count:1, headline:'合成晨報', limited:false,
+        } });
+        if (file === '/rest/v1/rpc/aos_tw_close_status_v1') return route.fulfill({ headers, json: {
+          version:'AOS_TW_CLOSE_STATUS_V1', day, at, status:'PUBLISHED', pin:'a'.repeat(64),
+        } });
+        if (file === '/rest/v1/rpc/aos_hq_research_v1') return route.fulfill({ headers, json: {
+          version:'AOS_HQ_RESEARCH_V1', daily:{ day, status:'PARTIAL' },
+          tasks:[{ request_id:task_id, kind:'HOLDINGS', day, queued_at:stamp, started_at:stamp, finished_at:stamp,
+            status:'DELIVERED', risk_status:'NORMAL' }],
+          reviews:[{ task_id, state:'AWAITING_REVIEW' }],
+          meetings:[{ schema_version:'AOS_MEETING_V1', task_id, kind:'HOLDINGS', day, offsets_us:[0,3,6,9] }],
+        } });
+        if (file === '/rest/v1/rpc/aos_weekly_status_v1') {
+          if (label === 'mobile') return route.fulfill({ headers, body:'null', contentType:'application/json' });
+          reads++;
+          return route.fulfill({ headers, json: reads === 1
+            ? { version:'AOS_WEEKLY_STATUS_V1', weeklyBrief:'DELIVERED', weeklyAlert:'ALERT' }
+            : { version:'AOS_WEEKLY_STATUS_V1', weeklyBrief:'DELIVERED', weeklyAlert:'NORMAL', body:'private' } });
+        }
+      }
+      denied.push(file);
+      return route.abort();
+    });
+    await page.goto(origin + '/hq.html');
+    await page.click('#settings');
+    await page.getByRole('link', { name:'獨立登入雲端 HQ' }).click();
+    await page.waitForURL(origin + '/weekly-hq.html');
+    await page.fill('#email', 'owner@example.invalid');
+    await page.fill('#password', 'synthetic-only');
+    await page.click('#login');
+    const hq = page.frameLocator('iframe');
+    const panel = hq.locator('.quant-status');
+    if (label === 'desktop') await panel.filter({ hasText:'週報提醒 · 有提醒' }).waitFor({ timeout:12000 });
+    await page.locator('#daily').filter({ hasText:'今日 · 部分交付' }).waitFor();
+    await page.locator('#notice').filter({ hasText:'週報未核對' }).waitFor({ timeout:14000 });
+    await panel.filter({ hasText:'週報提醒 · 有提醒' }).waitFor({ state:'hidden' });
+    await hq.locator('#tasks').click();
+    await hq.locator('.public-task[data-source="live"]').filter({hasText:'雲端已發布'}).waitFor();
+    const box = hq.locator('.cloud-task-box[data-source="live"]');
+    await box.locator('.cloud-task-review[data-review="awaiting"]').waitFor();
+    assert.equal(await page.inputValue('#password'), '');
+    assert.equal(await page.evaluate(() => Object.keys(localStorage).some(key => key.includes('auth-token'))), false);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.screenshot({ path:path.join(output, label+'-weekly-login.png') });
+    await box.locator('.cloud-replay-btn').click();
+    const replay = hq.locator('.meeting-replay[data-source="live"]');
+    await replay.waitFor();
+    assert.equal(await replay.locator('.replay-event').count(), 10);
+    await hq.locator('#close').click();
+    await hq.locator('#tasks').click();
+    await hq.getByRole('button', { name:'研究成果', exact:true }).click();
+    await hq.locator('.macro-entry').click();
+    await hq.locator('.macro-panel').filter({ hasText:'今日晨報 1 則' }).waitFor();
+    assert.doesNotMatch(await page.innerText('body'), /private/);
+    await page.click('#logout');
+    await page.locator('#login:enabled').waitFor();
+    assert.equal(await page.locator('#daily').textContent(), '');
+    assert.equal(await page.locator('iframe').count(), 0);
+    assert.ok(signedOut);
+    assert.deepEqual(denied, []);
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}

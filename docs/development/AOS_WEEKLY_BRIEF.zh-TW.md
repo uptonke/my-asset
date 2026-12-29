@@ -87,3 +87,22 @@ const status = await readWeeklyStatus(client);
 不新增表或表級授權。撤銷時移除 RPC 的 authenticated 執行權，回退可直接刪除該無參數函式。
 CI 由 Validation Gate 在既有拋棄式資料庫執行 `tests/aos_weekly_status.sql`，
 另執行 `node --test tests/test_aos_weekly_status.mjs`。合併本身不會安裝 SQL。
+
+## Q-9 獨立登入雲端週報
+
+後續版本擴充為[Q-10 雲端 HQ](AOS_HQ_CLOUD.zh-TW.md)，以下記錄 Q-9 原始交付。
+
+由 HQ 設定選「獨立登入雲端週報」或直接開啟 `weekly-hq.html`，使用既有電子郵件和密碼。
+登入頁在同一分頁載入 HQ，無須開啟 Portfolio Terminal。量化研究部顯示週報狀態，
+風險管理部顯示提醒，正文仍需另行在終端機登入。此入口只提供週報，沒有同步其他部門。
+
+- 獨立頁使用固定版本且核對 SHA-384 的 Supabase SDK，連線限制在專案 Auth 和 Q-8 RPC。
+  不從網址接受登入資料，不持久保存 session，不共用終端機的登入儲存。重新整理須再登入。
+  「登出週報」只登出本次 session。離開頁面會移除顯示，正式登出請使用按鈕。
+- HQ 沿用 #538 的 weekly 通道、八秒讀取及十五秒時效，維持 `connect-src 'none'`。
+  每次重連建立新隨機通道，只傳時間及 Q-8 三鍵狀態。兩個頁面同源，需共同信任部署內容。
+  沒有可核對週報、讀取失敗、離線或逾時會清除顯示，可重新連接。登出及身分變更會關閉通道。
+- UI Acceptance 使用實際 SDK、合成登入與 RPC 回應，在桌機與手機各驗一次 HQ 設定入口、
+  顯示與登出。桌機再送含私密欄位的錯誤回應驗證清除。禁止 CI 登入正式服務。
+- 依賴 #536 的已安裝 RPC 及 #538 的接收器。正式驗收需持有人登入並有可核對週報。
+  不更動正式 SQL、授權、排程或其他雲端通道。回退此提交即可恢復原有 Terminal 分享流程。

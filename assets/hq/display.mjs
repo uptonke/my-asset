@@ -64,9 +64,32 @@ export function placeSignal(hit, monitor, view, pins, placed) {
 }
 
 const quantOffline = '終端機未連線';
+const cloudWeeklyBriefLabels = {
+  DELIVERED: '已交付',
+  PARTIAL: '部分交付',
+  BLOCKED: '受阻',
+  STALE: '已過期',
+};
+const cloudWeeklyAlertLabels = {
+  ALERT: '有提醒',
+  ALERT_UNVERIFIED: '有提醒，部分未核對',
+  UNVERIFIED: '未核對',
+  NORMAL: '正常',
+};
+function cloudWeeklyLines(cw) {
+  if (!cw || typeof cw.brief !== 'string' || !Object.hasOwn(cloudWeeklyBriefLabels, cw.brief)) return [];
+  if (!cw.fresh || cw.brief === 'STALE') return ['研究週報 · 已過期'];
+  const alertLine = typeof cw.alert === 'string' && Object.hasOwn(cloudWeeklyAlertLabels, cw.alert)
+    ? '週報提醒 · ' + cloudWeeklyAlertLabels[cw.alert]
+    : '週報提醒 · 未附提醒欄位（不推斷正常）';
+  return ['研究週報 · ' + cloudWeeklyBriefLabels[cw.brief], alertLine];
+}
 export function quantView(frame) {
   if (frame?.quant?.length) {
     const lines = frame.quant.slice(1);
+    if (frame.cloudWeekly && !lines.some(line => line.startsWith('研究週報 · '))) {
+      lines.push(...cloudWeeklyLines(frame.cloudWeekly));
+    }
     return {
       source: 'live',
       live: true,
@@ -88,6 +111,30 @@ export function quantView(frame) {
       lines: frame.expiredQuant.slice(1),
       guide: '報告已超過 7 日顯示期限，不顯示研究結論。請在投資終端機載入新報告後，停止分享再重新開啟。',
       note: '臺北時間 · 僅供研究。成員活動為模擬。',
+    };
+  }
+  if (frame?.cloudWeekly && Object.hasOwn(cloudWeeklyBriefLabels, frame.cloudWeekly.brief)) {
+    const cw = frame.cloudWeekly;
+    const lines = cloudWeeklyLines(cw);
+    if (!cw.fresh || cw.brief === 'STALE') {
+      return {
+        source: 'stale',
+        live: false,
+        label: '週報狀態已過期',
+        badge: '已過期',
+        lines,
+        guide: '研究週報已超過 7 日效期，不顯示舊版提醒狀態。請至投資終端機更新報告後重新同步。',
+        note: '僅同步雲端週報狀態（不含報告正文、日期、金額、標的或個別成員進度）。成員活動為模擬。',
+      };
+    }
+    return {
+      source: 'live',
+      live: true,
+      label: 'LIVE · 雲端週報狀態',
+      badge: 'LIVE',
+      lines,
+      guide: null,
+      note: '僅同步雲端週報狀態（不含報告正文、日期、金額、標的或個別成員進度）。詳細內容請至投資終端機查看週報。',
     };
   }
   return {
@@ -386,11 +433,11 @@ function reviewStateMap(cloudReviews) {
 
 export function cloudTasksView(cloudTasks, terminalHref = './index.html', cloudReviews = null) {
   const href = terminalHref === './index.html' ? terminalHref : './index.html';
-  const scope = '僅由已登入的投資終端機分享最近 20 筆雲端手動研究狀態，正文只留在私人終端機；HQ 維持離線（connect-src \'none\'），不送出雲端任務。';
+  const scope = '由雲端 HQ 或投資終端機分享最近 20 筆雲端手動研究狀態，正文只留在私人終端機；HQ 維持離線（connect-src \'none\'），不送出雲端任務。';
   if (!cloudTasks || !Array.isArray(cloudTasks.tasks)) {
     return {
       source: 'unknown',
-      head: '雲端手動研究 · 未連線終端機',
+      head: '雲端手動研究 · 未連線',
       scope,
       items: [],
       href,
@@ -436,12 +483,12 @@ export function cloudTasksView(cloudTasks, terminalHref = './index.html', cloudR
 
 export function cloudReviewView(cloudTasks, cloudReviews, terminalHref = './index.html') {
   const href = terminalHref === './index.html' ? terminalHref : './index.html';
-  const scope = '僅投影投資終端機核對後的 {task_id, state} 唯讀狀態，不含正文、指紋、原因或回執 ID；核准與退回一律於私人終端機確認，HQ 不會以模擬按鈕送出決定。';
+  const scope = '僅投影雲端 HQ 或投資終端機核對後的 {task_id, state} 唯讀狀態，不含正文、指紋、原因或回執 ID；核准與退回一律於私人終端機確認，HQ 不會以模擬按鈕送出決定。';
   const emptyCounts = { awaiting: 0, approved: 0, returned: 0 };
   if (!cloudTasks || !Array.isArray(cloudTasks.tasks) || !cloudReviews || !Array.isArray(cloudReviews.reviews)) {
     return {
       source: 'unknown',
-      head: '雲端手動研究審閱 · 未連線終端機',
+      head: '雲端手動研究審閱 · 未連線',
       counts: emptyCounts,
       items: [],
       scope,
@@ -524,7 +571,7 @@ const weeklyAlertStates = {
 export function weeklyAlertView(quantWeekly, terminalHref = './index.html') {
   const href = terminalHref === './index.html' ? terminalHref : './index.html';
   const briefHref = quantWeekly?.brief ? href + '#aos-weekly-brief' : null;
-  const scope = '沿用 Q-7 weeklyAlert 契約（僅研究變化提示，不影響既有個人風險門檻、排程、交易或授權）；HQ 不顯示私人金額、標的、門檻或報告正文，詳細證據請至投資終端機查看週報。';
+  const scope = '沿用 Q-7／Q-8 weeklyAlert 契約（僅研究變化提示，不影響既有個人風險門檻、排程、交易或授權）；HQ 不顯示私人金額、標的、門檻或報告正文，詳細證據請至投資終端機查看週報。';
   if (!quantWeekly || typeof quantWeekly.brief !== 'string') {
     return {
       source: 'unknown',
@@ -533,7 +580,7 @@ export function weeklyAlertView(quantWeekly, terminalHref = './index.html') {
       badge: '',
       short: '尚無週報提醒狀態',
       head: '每週異常提醒 · 尚無週報狀態',
-      body: '請在投資終端機同步量化研究狀態。若為舊版週報或未附提醒欄位，不推斷為正常。',
+      body: '請從設定登入雲端 HQ，或在投資終端機同步量化研究。若為舊版週報或未附提醒欄位，不推斷為正常。',
       briefHref: null,
       scope,
     };
@@ -574,7 +621,7 @@ export function weeklyAlertView(quantWeekly, terminalHref = './index.html') {
 }
 
 function memberWeeklySummary(quantWeekly, href) {
-  if (!quantWeekly || typeof quantWeekly.brief !== 'string') return null;
+  if (!quantWeekly || typeof quantWeekly.brief !== 'string' || quantWeekly.source === 'cloud-weekly') return null;
   const briefHref = href + '#aos-weekly-brief';
   const alert = typeof quantWeekly.alert === 'string' && Object.hasOwn(weeklyAlertStates, quantWeekly.alert)
     ? quantWeekly.alert
