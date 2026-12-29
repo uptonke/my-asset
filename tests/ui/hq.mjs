@@ -609,6 +609,12 @@ async function portraitControls() {
   await checkPins(6);
   await page.tap('.pin[data-id=risk]');
   assert.equal(await page.innerText('#heading'), '風險管理部');
+  const clearMobile3d = await page.evaluate(() => {
+    const r = (s) => document.querySelector(s).getBoundingClientRect();
+    const floor = r('#floor'), panel = r('#panel'), sim = r('#simulation');
+    return panel.top >= floor.bottom && panel.bottom <= sim.top;
+  });
+  assert.equal(clearMobile3d, true, 'expanded mobile 3D panel must clear #floor and #simulation');
   await page.tap('#foldPanel');
   assert.ok(await page.isHidden('#detail'));
   assert.match(await page.innerText('#foldPanel'), /風險管理部.*編制 2 人/s);
