@@ -1706,9 +1706,9 @@ async function weeklyStatusProjection(page) {
       });
     };
   }, key);
-  await page.goto(url + '#' + key);
+  await page.goto(url + '?weekly#' + key);
   await page.locator('.quant-status[data-source="live"] .quant-head[data-live="true"]').waitFor();
-  assert.equal(page.url(), url);
+  assert.equal(page.url(), url + '?weekly');
   const text = await page.innerText('.quant-status');
   assert.match(text, /LIVE · 雲端週報狀態/);
   assert.match(text, /研究週報 · 已交付.*週報提醒 · 有提醒/s);
