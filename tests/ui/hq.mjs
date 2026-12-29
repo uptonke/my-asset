@@ -1989,7 +1989,7 @@ async function unifiedLaunchProjection(page) {
   assert.equal(await box.locator('.cloud-task-review[data-review="awaiting"]').count(), 1);
   const pubCard = page.locator('.public-task[data-source="live"]');
   await pubCard.waitFor({ timeout: 5000 });
-  assert.match(await pubCard.innerText(), /LIVE · 雲端已發布.*Sofia Diaz/);
+  assert.match(await pubCard.innerText(), /LIVE · 雲端已發布.*Sofia Diaz/s);
   await pubCard.click();
   const monPanel = page.locator('.monitor-panel[data-live="true"]');
   await monPanel.waitFor({ timeout: 5000 });
