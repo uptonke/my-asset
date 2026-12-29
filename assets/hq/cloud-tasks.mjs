@@ -19,7 +19,11 @@ export function cloudTasksSummary(data, now = Date.now()) {
     if (!row || typeof row !== 'object' || Array.isArray(row)) return null;
     const hasRisk = Object.hasOwn(row, 'risk_status');
     const risk_status = hasRisk ? row.risk_status : null;
-    const expectedKeys = hasRisk ? 'day,finished_at,kind,queued_at,request_id,risk_status,started_at,status'
+    const hasPhase = Object.hasOwn(row, 'phase');
+    if (hasPhase && (!hasRisk || row.risk_status !== null || row.status !== 'RUNNING' || row.kind === 'TW_CLOSE' ||
+        row.day !== today || row.started_at === null || !['CIO', 'CRO', 'AUDITOR', 'REPORTING'].includes(row.phase))) return null;
+    const expectedKeys = hasPhase ? 'day,finished_at,kind,phase,queued_at,request_id,risk_status,started_at,status'
+      : hasRisk ? 'day,finished_at,kind,queued_at,request_id,risk_status,started_at,status'
       : 'day,finished_at,kind,queued_at,request_id,started_at,status';
     if (Object.keys(row).sort().join() !== expectedKeys) return null;
     const { request_id, kind, day, queued_at, started_at, finished_at, status } = row;
@@ -39,7 +43,8 @@ export function cloudTasksSummary(data, now = Date.now()) {
       return null;
     }
     seen.add(request_id);
-    tasks.push({ request_id, kind, day, queued_at, started_at, finished_at, status, risk_status });
+    tasks.push({ request_id, kind, day, queued_at, started_at, finished_at, status, risk_status,
+      ...(hasPhase ? { phase: row.phase } : {}) });
   }
   return { sent: data.sent, tasks };
 }

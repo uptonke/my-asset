@@ -32,12 +32,13 @@ export function researchHistory(previous, next) {
 export function teamLinks(node, open) {
   const group = node('section', 'research-team');
   group.append(node('h3', '', '私人研究團隊'), node('p', 'dept-status'));
-  for (const { member, label, focus } of team) {
+  for (const { member, label, focus, actor } of team) {
     const button = node('button', 'row');
     const text = node('span', 'row-info');
     text.append(node('b', '', label + ' · ' + member.name), node('small', '', focus));
     const status = node('small', 'dept-member');
     status.dataset.member = member.id;
+    status.dataset.actor = actor;
     text.append(status);
     button.append(text, '›');
     button.onclick = () => open({ kind: 'agent', id: member.id });

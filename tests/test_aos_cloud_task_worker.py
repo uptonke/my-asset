@@ -28,6 +28,8 @@ class CloudTask(TestCase):
         if action == "claim":
             return self.claim
         self.assertEqual(args["ticket"], self.claim["ticket"])
+        if action == "progress":
+            return True
         if action == "ledger":
             return self.rows
         if action == "batch":
@@ -39,6 +41,33 @@ class CloudTask(TestCase):
 
     def run_job(self):
         return worker.run(self.job, self.case.clock, self.call)
+
+    def test_progress_follows_real_callbacks(self):
+        self.claim.update(meeting_supported=True, progress_supported=True)
+        self.assertEqual(self.run_job(), "DELIVERED")
+        self.assertEqual([args for action, args in self.calls if action == "progress"],
+                         [dict(ticket=self.claim["ticket"], outcome=phase)
+                          for phase in ("CIO", "CRO", "AUDITOR", "REPORTING")])
+        self.assertEqual(self.calls[-1][0], "finish")
+        self.assertEqual(len(self.calls[-1][1]["meeting_us"]), 4)
+
+    def test_progress_transport_loss_and_revocation(self):
+        self.claim.update(meeting_supported=True, progress_supported=True)
+
+        def interrupted(action, request_id, **args):
+            result = self.call(action, request_id, **args)
+            if action == "progress":
+                raise failure
+            return result
+
+        failure = TimeoutError()
+        self.assertEqual(worker.run(self.job, self.case.clock, interrupted), "DELIVERED")
+        self.assertEqual(sum(action == "progress" for action, _ in self.calls), 1)
+        self.calls.clear()
+        failure = PermissionError()
+        with self.assertRaises(PermissionError):
+            worker.run(self.job, self.case.clock, interrupted)
+        self.assertEqual(self.calls[-1][0], "progress")
 
     def test_meeting_trace(self):
         self.claim["meeting_supported"] = True
@@ -167,7 +196,7 @@ class CloudTask(TestCase):
             self.assertEqual(worker.main(), 1)
             _, path, raw, headers = conn.return_value.request.call_args.args
             self.assertEqual(path, "/rest/v1/rpc/aos_task_worker_v1")
-            self.assertEqual(json.loads(raw), {"action": "claim", "request_id": self.job})
+            self.assertEqual(json.loads(raw), {"action": "claim", "request_id": self.job, "outcome": "PROGRESS_V1"})
             self.assertEqual(headers["x-aos-task-key"], "a" * 64)
         self.assertNotIn(self.job, output.getvalue())
         self.assertNotIn("a" * 64, output.getvalue())

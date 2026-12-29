@@ -1,4 +1,4 @@
-import { cloudTeamView, cloudReviewView, cloudTasksView, dailyTaskView, memberCloudResearchView, placeSignal, quantView, riskView, taskHistoryView, weeklyAlertView } from './display.mjs';
+import { cloudRoleLabel, cloudTeamView, cloudReviewView, cloudTasksView, dailyTaskView, memberCloudResearchView, placeSignal, quantView, riskView, taskHistoryView, weeklyAlertView } from './display.mjs';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -181,6 +181,10 @@ function updateMemberCloudResearch(section, role, frame, show, selected, meeting
     if (localBody.parentElement !== localDetails) localDetails.append(localBody);
     localDetails.hidden = false;
     return;
+  }
+  if (teamView?.phase) {
+    view.head = teamView.head;
+    view.detail = role.label + ' · ' + cloudRoleLabel(teamView, role.actor) + ' · ' + role.focus;
   }
   const cloudFirst = view.source === 'live' && !localLive;
   const weeklyKey = view.weekly ? [view.weekly.status, view.weekly.alert ?? '', view.weekly.tone, view.weekly.label].join(':') : '';
@@ -1349,7 +1353,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     }
     for (const line of detail.querySelectorAll('.dept-member')) {
       const a = frame.agents[line.dataset.member];
-      const message = teamView ? teamView.member : a.department ? stateText(a) : '模擬活動';
+      const message = teamView ? cloudRoleLabel(teamView, line.dataset.actor) : a.department ? stateText(a) : '模擬活動';
       if (line.textContent !== message) line.textContent = message;
     }
     const disconnect = detail.querySelector('.dept-disconnect');

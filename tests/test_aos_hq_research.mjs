@@ -52,3 +52,19 @@ test('independent HQ keeps weekly availability separate from private team activi
   assert.match(running.head, /執行中/);
   assert.match(running.member, /個人進度未提供/);
 });
+
+test('only running private jobs can report an ordered role stage', () => {
+  const running = { ...task, status:'RUNNING', finished_at:null, risk_status:null };
+  const read = t => researchSnapshot({ ...row, tasks:[t], meetings:[], reviews:[] }, now);
+  for (const [phase, text] of [['CIO','CIO 分析中'], ['CRO','CIO → CRO'], ['AUDITOR','CRO → 研究稽核'], ['REPORTING','產出報告']]) {
+    const data = read({ ...running, phase });
+    const view = cloudTeamView({ cloudMode:true, cloudTasks:data.tasks });
+    assert.ok(view.head.includes(text));
+    assert.equal(view.phase, phase);
+  }
+  assert.equal(read({ ...task, phase:'CIO' }), null);
+  for (const bad of [{ phase:'private' }, { phase:['CIO'] }, { phase:'CIO', kind:'TW_CLOSE' },
+    { phase:'CIO', started_at:null }, { phase:'CRO', report:'private' }]) {
+    assert.equal(read({ ...running, ...bad }), null);
+  }
+});

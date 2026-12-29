@@ -15,7 +15,7 @@ try {
   for (const [label, width, height] of [['desktop', 1440, 900], ['mobile', 390, 844]]) {
     const page = await browser.newPage({ viewport: { width, height }, serviceWorkers: 'block' });
     const denied = [];
-    let reads = 0, signedOut = false;
+    let reads = 0, signedOut = false, running = false;
     page.on('pageerror', e => denied.push(e.message));
     await page.route('**/*', async route => {
       const req = route.request();
@@ -47,6 +47,11 @@ try {
         } });
         if (file === '/rest/v1/rpc/aos_tw_close_status_v1') return route.fulfill({ headers, json: {
           version:'AOS_TW_CLOSE_STATUS_V1', day, at, status:'PUBLISHED', pin:'a'.repeat(64),
+        } });
+        if (file === '/rest/v1/rpc/aos_hq_research_v1' && running) return route.fulfill({ headers, json: {
+          version:'AOS_HQ_RESEARCH_V1', daily:null, meetings:[], reviews:[],
+          tasks:[{ request_id:'22222222-2222-4222-8222-222222222222', kind:'HOLDINGS', day, queued_at:stamp,
+            started_at:stamp, finished_at:null, status:'RUNNING', risk_status:null, phase:'CRO' }],
         } });
         if (file === '/rest/v1/rpc/aos_hq_research_v1') return route.fulfill({ headers, json: {
           version:'AOS_HQ_RESEARCH_V1', daily:{ day, status:'PARTIAL' },
@@ -98,6 +103,10 @@ try {
     const team = hq.locator('.research-team');
     await team.locator('.dept-status').filter({ hasText:'持倉分析' }).waitFor();
     assert.equal(await team.locator('.dept-member').filter({ hasText:'團隊已交付' }).count(), 3);
+    running = true;
+    await team.locator('.dept-status').filter({ hasText:'CIO → CRO' }).waitFor();
+    assert.equal(await team.locator('.dept-member').filter({ hasText:'風險檢查中' }).count(), 1);
+    await team.locator('.row').filter({ hasText:'Aria Roy' }).getByText('風險檢查中').waitFor();
     await hq.locator('.macro-entry').click();
     await hq.locator('.macro-panel').filter({ hasText:'今日晨報 1 則' }).waitFor();
     assert.doesNotMatch(await page.innerText('body'), /private/);

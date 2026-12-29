@@ -13,6 +13,8 @@ from .tw_close import TAIPEI
 
 
 def rpc(action, request_id, **args):
+    if action == "claim":
+        args["outcome"] = "PROGRESS_V1"
     return post_worker("/rest/v1/rpc/aos_task_worker_v1", "x-aos-task-key", os.environ["AOS_TASK_KEY"],
                        dict(action=action, request_id=request_id, **args))
 
@@ -30,6 +32,9 @@ def run(request_id, now, call):
     supports_meeting = supports_risk and claim.get("meeting_supported") is True
     if supports_meeting:
         fields.add("meeting_supported")
+    publish = supports_meeting and claim.get("progress_supported") is True and claim.get("kind") in ("HOLDINGS", "DAILY")
+    if publish:
+        fields.add("progress_supported")
     if (type(claim) is not dict or set(claim) != fields
             or claim["kind"] not in ("HOLDINGS", "TW_CLOSE", "DAILY")
             or claim["day"] != now.astimezone(TAIPEI).date().isoformat()
@@ -40,9 +45,20 @@ def run(request_id, now, call):
         return call(action, request_id, ticket=claim["ticket"], **args)
 
     stages = []
+    transport_ns = 0
 
     def record(stage):
-        stages.append((stage, monotonic_ns()))
+        nonlocal publish, transport_ns
+        start = monotonic_ns()
+        stages.append((stage, start - transport_ns))
+        if publish:
+            try:
+                publish = request("progress", outcome=stage) is True
+            except PermissionError:
+                raise
+            except (OSError, ValueError):
+                publish = False
+            transport_ns += monotonic_ns() - start
 
     progress = record if supports_meeting else None
     risk = []
