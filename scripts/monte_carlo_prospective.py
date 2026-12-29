@@ -56,20 +56,91 @@ def capture_payload(parent,detail):
         if ex["basis"]!="VALID_AUTOMATED_CAPTURE":return out
         ds=ds[-52:];r=r[-52:];w=np.asarray(w,dtype=float)
         out["weights"]={a["asset_id"]:float(x) for a,x in zip(assets,w)}
-        for h in HORIZONS:
-            forecasts={}
-            sim=mc.simulate(ds,r,w,origin,models=MODELS[:2],horizon=h,
-                            n_sims=N_SIMS,seed=42,minimum=52)
-            for name in MODELS[:2]:
-                rec=sim["models"][name]
-                if rec["status"]=="RESEARCH_ONLY":forecasts[name]=bt.safe_forecast(rec["tail"])
-            forecasts[bt.HS]=bt.safe_forecast(bt.historical(r,w,h))
-            out["forecasts"][str(h)]=forecasts
-        if all(set(out["forecasts"].get(str(h),{}))==set(MODELS) for h in HORIZONS):
-            out["forecast_status"]="RESEARCH_ONLY"
+        fill_forecasts(out, ds, r, w)
     except (ValueError,KeyError,ArithmeticError,RuntimeError,np.linalg.LinAlgError):
         pass
     return out
+
+
+def fill_forecasts(out, dates, returns, weights):
+    for horizon in HORIZONS:
+        forecasts = {}
+        sim = mc.simulate(dates, returns, weights, out["origin"], models=MODELS[:2], horizon=horizon,
+                          n_sims=N_SIMS, seed=42, minimum=52)
+        method = {k: sim[k] for k in ("version", "basis", "drift", "shrinkage", "student_df",
+                                      "numpy_version", "scipy_version")}
+        if out.setdefault("method", method) != method:
+            raise ValueError("INCONSISTENT_FORECAST_METHOD")
+        for name in MODELS[:2]:
+            rec = sim["models"][name]
+            if rec["status"] == "RESEARCH_ONLY":
+                forecasts[name] = bt.safe_forecast(rec["tail"])
+        forecasts[bt.HS] = bt.safe_forecast(bt.historical(returns, weights, horizon))
+        out["forecasts"][str(horizon)] = forecasts
+    if all(set(out["forecasts"][str(h)]) == set(MODELS) for h in HORIZONS):
+        out["forecast_status"] = "RESEARCH_ONLY"
+
+
+def weekly_comparison(records, nav_date):
+    if not records or records[-1]["origin"] != nav_date:
+        return {"status": "CURRENT_MISSING"}
+    previous = str(date.fromisoformat(nav_date) - timedelta(weeks=1))
+    out = {"previous": previous, "current": nav_date}
+    if len(records) < 2 or records[-2]["origin"] != previous:
+        return dict(out, status="PREVIOUS_MISSING")
+    pair = records[-2:]
+    for record in pair:
+        if (record.get("protocol") != PROTOCOL or record.get("research_only") is not True
+                or record.get("execution_permission") is not False or record.get("forecast_status") != "RESEARCH_ONLY"):
+            return dict(out, status="FORECAST_BLOCKED")
+        method = record.get("method")
+        if (not isinstance(method, dict) or not all(isinstance(method.get(k), str) and method[k]
+                for k in ("version", "basis", "drift", "numpy_version", "scipy_version"))
+                or "shrinkage" not in method or "student_df" not in method):
+            return dict(out, status="METHOD_MISSING")
+        if (method != pair[0]["method"] or method["version"] != mc.VERSION
+                or method["basis"] != "TWD_SIMPLE_INPUT_LOG_ASSET_PATH_WEEKLY_CONSTANT_WEIGHT_ZERO_CASH_RETURN"
+                or method["drift"] != "HISTORICAL_MEAN_LOG_RETURN_NOT_A_CERTIFIED_FORECAST"
+                or method["shrinkage"] != .2 or method["student_df"] != 5
+                or record.get("training_weeks") != 52 or record.get("seed") != 42 or record.get("paths") != N_SIMS):
+            return dict(out, status="METHOD_CHANGED")
+        weights = record.get("weights")
+        panel = record.get("panel_sha256")
+        if (not isinstance(panel, str) or len(panel) != 64 or any(c not in "0123456789abcdef" for c in panel)
+                or not isinstance(weights, dict) or not weights
+                or not all(valid(w) and w > 0 for w in weights.values()) or math.fsum(weights.values()) > 1+1e-12):
+            return dict(out, status="INPUT_INVALID")
+        forecasts = record.get("forecasts")
+        if not isinstance(forecasts, dict) or set(forecasts) != {str(h) for h in HORIZONS}:
+            return dict(out, status="GRID_CHANGED")
+        for h in HORIZONS:
+            models = forecasts[str(h)]
+            if not isinstance(models, dict) or set(models) != set(MODELS):
+                return dict(out, status="GRID_CHANGED")
+            for name, levels in models.items():
+                if not isinstance(levels, dict) or set(levels) != {str(level) for level in mc.LEVELS}:
+                    return dict(out, status="GRID_CHANGED")
+                paths = 52-h+1 if name == bt.HS else N_SIMS
+                for level in mc.LEVELS:
+                    cell = levels[str(level)]
+                    if (not isinstance(cell, dict) or not all(type(cell.get(k)) in (float, int) and math.isfinite(cell[k])
+                            for k in ("var", "es", "forecast_tail_mass")) or cell["var"] > cell["es"] + 1e-12
+                            or cell["es"] > 1 or not math.isclose(cell["forecast_tail_mass"], paths*(1-level), rel_tol=1e-12)):
+                        return dict(out, status="FORECAST_INVALID")
+    if pair[0]["panel_sha256"] == pair[1]["panel_sha256"]:
+        return dict(out, status="INPUT_INVALID")
+    rows = []
+    for h in HORIZONS:
+        for name in MODELS:
+            for level in mc.LEVELS:
+                a, b = [r["forecasts"][str(h)][name][str(level)] for r in pair]
+                row = dict(horizon=h, model=name, level=level)
+                for metric in ("var", "es"):
+                    row[metric] = dict(previous_pct=100*a[metric], current_pct=100*b[metric],
+                                       delta_pp=100*(b[metric]-a[metric]))
+                rows.append(row)
+    return dict(out, status="COMPARABLE", rows=rows, weights_changed=pair[0]["weights"] != pair[1]["weights"],
+                panel_sha256=[r["panel_sha256"] for r in pair], version=pair[0]["method"]["version"])
 
 
 def read_records(client):
@@ -164,7 +235,8 @@ def capture_status(parent,detail,client,*,enabled):
                 records=read_records(client)
                 if not any(r["origin"]==v["origin"] for r in records):raise ValueError("ARCHIVE_READBACK_MISSING")
                 status="ARCHIVED"
-        out.update(status=status,archived_weeks=len(records),
+        comparison = weekly_comparison(records, parent.get("nav_as_of"))
+        out.update(status=status,archived_weeks=len(records),weekly_comparison=comparison,
                    first_origin=records[0]["origin"] if records else None,
                    last_origin=records[-1]["origin"] if records else None,scores=score_records(records))
     except Exception as exc:
