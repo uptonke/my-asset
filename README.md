@@ -23,7 +23,7 @@ Portfolio accounting, market data, performance attribution, risk and research da
 | Path | Purpose |
 | --- | --- |
 | [index.html](index.html) | GitHub Pages browser entry |
-| [hq.html](hq.html) | [AOS Headquarters 0.5.33](docs/development/HQ_V0533.md) · 雙樓層研究總部、四通道一鍵同步、研究協作回放（`AOS_MEETING_V1`）、直達終端機與即時臺北時鐘 |
+| [hq.html](hq.html) | [AOS Headquarters 0.5.34](docs/development/HQ_V0534.md) · 雙樓層研究總部、雲端優先模式（CIO／CRO／研究稽核卡片與本機選用收合）、研究協作回放與四通道一鍵同步 |
 | [Canonical frontend source](assets/js/src/app.bundle.source.js) | Editable main JS bundle source |
 | [Runtime bundle](assets/js/app.bundle.js) | Generated/published JS; keep source and runtime synchronized |
 | [main.py](main.py) | Daily quantitative pipeline entry |

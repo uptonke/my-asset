@@ -299,7 +299,13 @@ export function taskPanel(node, selection, session, open, onSelectMeeting = null
       return item;
     }));
   }
-  teamTask.append(node('h3', '', '私人研究進度'), teamStatus, dailyStatus, riskStatus, dispatchStatus, liveHistory, history, teamAction);
+  const teamTitle = node('h3', '', '私人研究進度');
+  const teamLocalBody = node('div', 'team-local-body');
+  teamLocalBody.append(teamStatus, dailyStatus, dispatchStatus, liveHistory, history, teamAction);
+  const teamLocalDetails = node('details', 'local-fallback team-local-details');
+  teamLocalDetails.append(node('summary', '', '本機私人研究服務（選用）'));
+  teamLocalDetails.hidden = true;
+  teamTask.append(teamTitle, riskStatus, teamLocalBody, teamLocalDetails);
   const cloudBox = node('section', 'cloud-task-box');
   cloudBox.dataset.source = 'unknown';
   const cloudHead = node('strong', 'cloud-task-head');
@@ -312,12 +318,25 @@ export function taskPanel(node, selection, session, open, onSelectMeeting = null
   cloudLink.append(icon('chart'), '開啟投資終端機（雲端研究與報告）');
   cloudBox.append(node('h3', '', '雲端手動研究狀態'), cloudHead, cloudScope, cloudList, cloudLink);
   let cloudKey = '';
-  function updateCloudTasks(view) {
-    const key = view.source + '|' + view.head + '|' + view.href + '|' + view.items.map(i =>
+  function updateCloudTasks(view, localLive = false) {
+    const cloudFirst = view.source === 'live' && !localLive;
+    const key = String(cloudFirst) + '|' + view.source + '|' + view.head + '|' + view.href + '|' + view.items.map(i =>
       [i.requestId, i.kindLabel, i.day, i.status, i.riskStatus ?? '', i.reviewState ?? '', i.reportHref ?? ''].join(':')
     ).join('|');
     if (cloudKey === key) return;
     cloudKey = key;
+    if (cloudFirst) {
+      research.dataset.cloud = 'true';
+      teamTitle.textContent = '風險提醒與本機服務';
+      if (teamLocalBody.parentElement !== teamLocalDetails) teamLocalDetails.append(teamLocalBody);
+      teamLocalDetails.hidden = false;
+    } else {
+      delete research.dataset.cloud;
+      teamTitle.textContent = '私人研究進度';
+      if (teamLocalBody.parentElement !== teamTask) teamTask.insertBefore(teamLocalBody, teamLocalDetails);
+      teamLocalDetails.open = false;
+      teamLocalDetails.hidden = true;
+    }
     cloudBox.dataset.source = view.source;
     cloudHead.dataset.source = view.source;
     cloudHead.textContent = view.head;
@@ -365,6 +384,7 @@ export function taskPanel(node, selection, session, open, onSelectMeeting = null
       return li;
     }));
   }
+  research.className = 'aos-research-stack';
   research.append(monitor, teamTask, cloudBox, researchLink(node, open), assignment(node, selection, session, open));
   const simulation = node('div', 'sim-tasks');
   simulation.dataset.source = 'sim';

@@ -1,4 +1,4 @@
-import { cloudReviewView, cloudTasksView, dailyTaskView, placeSignal, quantView, riskView, taskHistoryView } from './display.mjs';
+import { cloudReviewView, cloudTasksView, dailyTaskView, memberCloudResearchView, placeSignal, quantView, riskView, taskHistoryView } from './display.mjs';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -161,6 +161,61 @@ function updateMeetingReplay(panel, frame, show, selected, meetingActions) {
   });
   panel.append(list);
 }
+function updateMemberCloudResearch(section, role, frame, show, selected, meetingActions) {
+  if (!section || !role) return;
+  const cloudBox = section.querySelector('.member-cloud-research');
+  const localBody = section.querySelector('.member-local-body');
+  const localDetails = section.querySelector('.member-local-details');
+  if (!cloudBox || !localBody || !localDetails) return;
+  const localLive = !!(frame.department && frame.department.state !== 'UNKNOWN');
+  const terminalHref = document.querySelector('a.terminal')?.getAttribute('href');
+  const view = memberCloudResearchView(role, frame.cloudTasks, frame.cloudReviews, terminalHref);
+  const cloudFirst = view.source === 'live' && !localLive;
+  const key = [cloudFirst, view.source, view.active, view.head, view.detail, view.reportHref ?? '', view.replayTaskId ?? '', view.href].join('|');
+  if (section.dataset.cloudKey === key) return;
+  section.dataset.cloudKey = key;
+  section.dataset.cloud = String(cloudFirst);
+  if (cloudFirst) {
+    cloudBox.hidden = false;
+    cloudBox.dataset.source = 'live';
+    const head = node('strong', 'member-cloud-head', view.head);
+    head.setAttribute('role', 'status');
+    const actionsBox = node('div', 'member-cloud-actions');
+    if (view.replayTaskId && meetingActions) {
+      const replayBtn = node('button', 'link member-cloud-replay', '查看研究協作回放（1F 會議室）');
+      replayBtn.type = 'button';
+      replayBtn.onclick = () => {
+        meetingActions.select(view.replayTaskId);
+        show({ kind: 'room', id: 'meeting', origin: selected });
+      };
+      actionsBox.append(replayBtn);
+    }
+    if (view.reportHref) {
+      const reportJump = node('a', 'link member-cloud-report');
+      reportJump.href = view.reportHref;
+      reportJump.target = '_blank';
+      reportJump.rel = 'noopener noreferrer';
+      reportJump.append(icon('chart'), '開啟此筆報告正文');
+      actionsBox.append(reportJump);
+    }
+    const terminalLink = node('a', 'link member-cloud-terminal');
+    terminalLink.href = view.href;
+    terminalLink.target = '_blank';
+    terminalLink.rel = 'noopener noreferrer';
+    terminalLink.append(icon('chart'), '開啟投資終端機（雲端研究）');
+    actionsBox.append(terminalLink);
+    cloudBox.replaceChildren(head, node('p', '', view.detail), node('small', '', view.scope), actionsBox);
+    if (localBody.parentElement !== localDetails) localDetails.append(localBody);
+    localDetails.hidden = false;
+  } else {
+    cloudBox.hidden = true;
+    delete cloudBox.dataset.source;
+    cloudBox.replaceChildren();
+    if (localBody.parentElement !== section) section.insertBefore(localBody, localDetails);
+    localDetails.open = false;
+    localDetails.hidden = true;
+  }
+}
 function monitorPanel(connection) {
   const panel = node('section', 'monitor-panel');
   const status = node('strong', 'monitor-status');
@@ -182,10 +237,15 @@ function monitorPanel(connection) {
   stop.onclick = connection.stop;
   const controls = node('div', 'monitor-buttons');
   controls.append(connect, choose, picker, stop);
+  const localBody = node('div', 'monitor-local-body');
+  localBody.append(controls, node('p', 'guide', connect.hidden ?
+    '此瀏覽器支援紀錄回放。請選取可信執行端匯出的 hq.json。' :
+    '請選取本機 AOS 執行端的 hq.json。中斷連接只會停止 HQ 讀取。'));
+  const localDetails = node('details', 'local-fallback monitor-local-details');
+  localDetails.append(node('summary', '', '本機 hq.json 監控（選用）'));
+  localDetails.hidden = true;
   panel.append(node('h3', '', '證交所公開市場監控'), status, node('p', 'monitor-sync'),
-    node('div', 'monitor-result'), controls, node('p', 'guide', connect.hidden ?
-      '此瀏覽器支援紀錄回放。請選取可信執行端匯出的 hq.json。' :
-      '請選取本機 AOS 執行端的 hq.json。中斷連接只會停止 HQ 讀取。'));
+    node('div', 'monitor-result'), localBody, localDetails);
   return panel;
 }
 
@@ -195,6 +255,19 @@ function monitorResult(panel, monitor) {
   const title = (live ? '● LIVE · ' : '◇ ') + label;
   if (status.textContent !== title) status.textContent = title;
   panel.dataset.live = String(live);
+  const localBody = panel.querySelector('.monitor-local-body');
+  const localDetails = panel.querySelector('.monitor-local-details');
+  if (localBody && localDetails) {
+    const cloudFirst = !!(cloud && live);
+    if (cloudFirst) {
+      if (localBody.parentElement !== localDetails) localDetails.append(localBody);
+      localDetails.hidden = false;
+    } else {
+      if (localBody.parentElement !== panel) panel.insertBefore(localBody, localDetails);
+      localDetails.open = false;
+      localDetails.hidden = true;
+    }
+  }
   const stamp = at ? new Date(at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }) : '—';
   const sync = panel.querySelector('.monitor-sync');
   const text = (cloud ? '雲端入庫' : live ? '最後同步' : '紀錄時間') + '（臺北） ' + stamp;
@@ -808,21 +881,9 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     content.dataset.source = section === 'aos' ? 'unknown' : 'sim';
     if (section === 'aos') {
       const inbox = department?.inbox;
+      const cloudFirst = !inbox && cloudView.source === 'live';
       content.dataset.source = (inbox || cloudView.source === 'live') ? 'live' : 'unknown';
       content.append(node('strong', '', inboxSummary(department, cloudTasks, cloudReviews)));
-      if (!inbox) {
-        content.append(node('p', '', '請從設定連接本機持有人服務，確認待審清單已同步。'));
-      } else {
-        const item = node('div', 'review-record');
-        const stamp = new Date(department.changed_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
-        const message = inbox === 'AWAITING_REVIEW' ? '持倉報告待閱。請至本機終端機查看三位成員的研究與複核結果。' :
-          inbox === 'BLOCKED' ? '研究受阻，沒有可審閱的報告。請在本機檢查資料與授權。' :
-          department.state === 'RUNNING' ? '研究進行中，尚未送審。' : '本機服務待命。';
-        item.append(node('p', '', message), node('time', '', '狀態更新（臺北）' + stamp));
-        const grants = node('button', 'link', '核對私人授權');
-        grants.onclick = () => show({ kind: 'grants' });
-        content.append(item, grants);
-      }
       const cloudBox = node('section', 'cloud-review-box');
       cloudBox.dataset.source = cloudView.source;
       const cloudHead = node('strong', 'cloud-review-head', cloudView.head);
@@ -861,6 +922,28 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       terminalLink.rel = 'noopener noreferrer';
       terminalLink.append(icon('chart'), '前往投資終端機確認審閱');
       cloudBox.append(node('small', 'task-history-scope', cloudView.scope), terminalLink);
+      if (cloudFirst) {
+        const localNote = node('details', 'local-fallback');
+        localNote.append(
+          node('summary', '', '本機持有人服務（選用）'),
+          node('p', '', '若改用本機持有人服務，請從設定連接本機目錄以同步本機待審清單。'),
+        );
+        content.append(cloudBox, localNote, node('p', 'guide', '此頁唯讀，模擬決定不會送到 AOS；雲端審閱一律於私人終端機確認。'), researchLink(node, show));
+        return;
+      }
+      if (!inbox) {
+        content.append(node('p', '', '請從設定連接本機持有人服務，確認待審清單已同步。'));
+      } else {
+        const item = node('div', 'review-record');
+        const stamp = new Date(department.changed_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
+        const message = inbox === 'AWAITING_REVIEW' ? '持倉報告待閱。請至本機終端機查看三位成員的研究與複核結果。' :
+          inbox === 'BLOCKED' ? '研究受阻，沒有可審閱的報告。請在本機檢查資料與授權。' :
+          department.state === 'RUNNING' ? '研究進行中，尚未送審。' : '本機服務待命。';
+        item.append(node('p', '', message), node('time', '', '狀態更新（臺北）' + stamp));
+        const grants = node('button', 'link', '核對私人授權');
+        grants.onclick = () => show({ kind: 'grants' });
+        content.append(item, grants);
+      }
       content.append(cloudBox, node('p', 'guide', '此頁唯讀，模擬決定不會送到 AOS；雲端審閱一律於私人終端機確認。'), researchLink(node, show));
       return;
     }
@@ -1213,7 +1296,10 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (board) {
       board.updateDaily(dailyView);
       board.updateTasks(taskHistoryView(frame.department, dispatch));
-      board.updateCloudTasks(cloudTasksView(frame.cloudTasks, terminalHref, frame.cloudReviews));
+      board.updateCloudTasks(
+        cloudTasksView(frame.cloudTasks, terminalHref, frame.cloudReviews),
+        !!(frame.department && frame.department.state !== 'UNKNOWN'),
+      );
     }
     for (const line of detail.querySelectorAll('.dept-member')) {
       const a = frame.agents[line.dataset.member];
@@ -1294,8 +1380,15 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
           terminal.target = '_blank';
           terminal.rel = 'noopener noreferrer';
           terminal.append(icon('chart'), '開啟投資終端機（需登入）');
-          actionsBox.append(grants, terminal);
-          status.replaceChildren(title, node('p', '', view.body), node('small', '', view.scope), actionsBox);
+          if (view.origin === 'cloud') {
+            actionsBox.append(terminal);
+            const localGrants = node('details', 'local-fallback');
+            localGrants.append(node('summary', '', '本機私人授權（選用）'), grants);
+            status.replaceChildren(title, node('p', '', view.body), node('small', '', view.scope), actionsBox, localGrants);
+          } else {
+            actionsBox.append(grants, terminal);
+            status.replaceChildren(title, node('p', '', view.body), node('small', '', view.scope), actionsBox);
+          }
         }
       }
       if (selected.id === 'chair') {
@@ -1352,6 +1445,10 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (!t) return;
     const a = selected.kind === 'agent' && frame.agents[selected.id];
     if (a) {
+      const memberRole = team.find(r => r.member.id === a.id);
+      if (memberRole) {
+        updateMemberCloudResearch(detail.querySelector('.member-research'), memberRole, frame, show, selected, meetingActions);
+      }
       const assignment = detail.querySelector('.assignment');
       const controls = detail.querySelector('.controls');
       const key = a.state + '-' + a.revision;

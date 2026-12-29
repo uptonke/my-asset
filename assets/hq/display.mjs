@@ -489,3 +489,91 @@ export function cloudReviewView(cloudTasks, cloudReviews, terminalHref = './inde
     href,
   };
 }
+
+export function memberCloudResearchView(role, cloudTasks, cloudReviews = null, terminalHref = './index.html') {
+  const href = terminalHref === './index.html' ? terminalHref : './index.html';
+  const scope = '唯讀投影自投資終端機雲端手動研究（不含報告正文或持倉數字）；送出任務、閱讀報告與審閱均在投資終端機操作。';
+  if (!cloudTasks || !Array.isArray(cloudTasks.tasks)) {
+    return {
+      source: 'unknown',
+      active: false,
+      head: '',
+      detail: '',
+      scope,
+      href,
+      reportHref: null,
+      replayTaskId: null,
+    };
+  }
+  const active = cloudTasks.tasks.find(row => row && (row.status === 'QUEUED' || row.status === 'RUNNING')) ?? null;
+  const delivered = cloudTasks.tasks.find(row => row && (row.status === 'DELIVERED' || (row.status === 'PARTIAL' && row.kind === 'DAILY'))) ?? null;
+  const latest = delivered ?? cloudTasks.tasks[0] ?? null;
+  const reviewsByTask = reviewStateMap(cloudReviews);
+  const reportHref = delivered ? reportJumpHref(href, delivered.request_id) : null;
+  const replayTaskId = delivered && uuid4Re.test(delivered.request_id) ? delivered.request_id : null;
+  const focusText = role?.focus ? '此角色負責：' + role.focus + '。' : '';
+
+  if (active) {
+    const kindLabel = taskKindLabels[active.kind] ?? active.kind;
+    const stateLabel = cloudTaskStates[active.status]?.label ?? active.status;
+    return {
+      source: 'live',
+      active: true,
+      head: 'LIVE · 雲端手動研究進行中（' + kindLabel + ' · ' + stateLabel + '）',
+      detail: '雲端研究由 CIO、CRO、研究稽核依序協作，交付後可於 1F 主管會議室查看研究協作回放。' + focusText,
+      scope,
+      href,
+      reportHref,
+      replayTaskId,
+    };
+  }
+
+  if (delivered) {
+    const kindLabel = taskKindLabels[delivered.kind] ?? delivered.kind;
+    const stateLabel = cloudTaskStates[delivered.status]?.label ?? delivered.status;
+    const reviewState = reviewsByTask.get(delivered.request_id) ?? null;
+    const reviewLabel = reviewState ? cloudReviewMeta[reviewState].shortLabel : null;
+    const riskStatus = (delivered.kind === 'HOLDINGS' || delivered.kind === 'DAILY') &&
+      typeof delivered.risk_status === 'string' && Object.hasOwn(riskStates, delivered.risk_status)
+      ? delivered.risk_status
+      : null;
+    const riskLabel = riskStatus ? '風險提醒 · ' + riskShortLabels[riskStatus] : null;
+    const meta = ['請求 ' + delivered.request_id.slice(0, 8), stateLabel, reviewLabel, riskLabel].filter(Boolean).join(' · ');
+    return {
+      source: 'live',
+      active: false,
+      head: 'LIVE · 最近雲端研究已交付（' + kindLabel + ' · 臺北 ' + delivered.day + '）',
+      detail: meta + '。' + focusText,
+      scope,
+      href,
+      reportHref,
+      replayTaskId,
+    };
+  }
+
+  if (latest) {
+    const kindLabel = taskKindLabels[latest.kind] ?? latest.kind;
+    const stateLabel = cloudTaskStates[latest.status]?.label ?? latest.status;
+    return {
+      source: 'live',
+      active: false,
+      head: 'LIVE · 最近雲端研究未交付（' + kindLabel + ' · ' + stateLabel + '）',
+      detail: '請求 ' + latest.request_id.slice(0, 8) + ' · 臺北 ' + latest.day + '。未交付任務不提供協作回放。' + focusText,
+      scope,
+      href,
+      reportHref: null,
+      replayTaskId: null,
+    };
+  }
+
+  return {
+    source: 'live',
+    active: false,
+    head: 'LIVE · 雲端手動研究待命（尚無紀錄）',
+    detail: '請於投資終端機送出持倉分析、台股盤後分析或個人研究日報。' + focusText,
+    scope,
+    href,
+    reportHref: null,
+    replayTaskId: null,
+  };
+}
