@@ -60,7 +60,7 @@ CI 使用 `tests/test_hq_v025.mjs` 與 `tests/ui/hq.mjs` 驗證。回退可 reve
 1. 使用 Python 3.11 及績效驗證環境的 numpy、pandas、exchange-calendars。於本機設定持有人 UUID `AGENT_OWNER_UID` 與 Terminal 既有公開金鑰 `SUPABASE_PUBLISHABLE_KEY`。勿使用 service role 或 secret key。
 2. 從 repo 根目錄執行 `PYTHONPATH=scripts python3 -m aos.terminal_read "$HOME/aos-owner"`。只在本機隱藏輸入提示提供持有人現有的 Supabase access token。不要貼到聊天、命令列、檔案或 CI。登入過期時用新 token 重啟。同一持有人及目錄保留授權，既有 demo 授權不會轉入。
 3. HQ → 設定 → 私人資產授權 → 連接持有人服務，選取新印出的 hq-owner- 子目錄。核對 pt-1- 代號，選擇 Agent、單一欄位及用途並授權。按該項「驗證唯讀接入」才發送查詢。授權服務在本機記憶體中讀取帳本與估值歷史以交叉核對，僅輸出授權欄位給可信任的本機呼叫端。這次手動驗證直接丟棄欄位值，HQ 只收到是否通過。畫面不保留前一次成功狀態。
-4. 最新一筆須為 48 小時內的 v2 自動估值，且帳本沒有晚於估值截止日的紀錄。人工估值、過期、來源不一致或未登入時均停止交付。查詢失敗可重新核對授權。若同時操作遭拒或逾時，先重查，再重送撤銷並確認結果。
+4. 最新一筆須為 v2 自動估值，估值日不得早於臺北最近已結束的週六，擷取時間不得在未來，且帳本沒有晚於估值截止日的紀錄。人工估值、過期、來源不一致或未登入時均停止交付。查詢失敗可重新核對授權。若同時操作遭拒或逾時，先重查，再重送撤銷並確認結果。
 5. 可依 C 逐項或全部撤銷。驗收時應確認已撤銷項目無法再驗證，重新授權後舊識別碼仍失效。按 Ctrl+C 停止服務。回退前撤銷、核對、停止程序並 revert，保留授權資料庫。
 
 CI 全量執行 Validate Performance Attribution（含 `python3 -m unittest discover -s tests -p test_aos_terminal_read.py`）、Validation Gate 與 UI Acceptance。讀取測試使用真實 NAV 產生器及驗證器，替代 HTTPS 和時鐘。HQ 桌面抽驗逾時後重查與撤銷，手機尺寸抽驗既有本機授權。

@@ -70,12 +70,14 @@ class CloudTask(TestCase):
         sample = terminal.TerminalReadTests()
         sample.setUp()
         self.addCleanup(sample.doCleanups)
+        sample.clock = datetime.fromisoformat("2026-07-14T13:43:19+08:00")
         self.rows = [sample.row]
         self.claim.update(kind="HOLDINGS", day=sample.clock.date().isoformat())
         with patch("aos.terminal_read.datetime", wraps=datetime) as clock:
             clock.now.return_value = sample.clock
             self.assertEqual(worker.run(self.job, sample.clock, self.call), "DELIVERED")
         self.assertEqual([k for k, _ in self.calls], ["claim", "ledger", "finish"])
+        self.assertIn("估值日 2026-07-11 · 行情截止 2026-07-10", self.calls[-1][1]["body"])
         self.assertIn("550.00", self.calls[-1][1]["body"])
         self.assertIn("1 項超出範圍", self.calls[-1][1]["body"])
 
