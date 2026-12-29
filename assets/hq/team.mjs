@@ -48,10 +48,24 @@ export function teamLinks(node, open) {
 
 export function memberResearch(node, role, session, open, connected = false) {
   const section = node('section', 'member-research');
+  section.dataset.actor = role.actor;
+  const cloudBox = node('div', 'member-cloud-research');
+  cloudBox.hidden = true;
   const grants = node('button', 'private-entry', '核對私人授權與分析持倉');
   grants.onclick = () => open({ kind: 'grants', role });
-  section.append(node('h3', '', '私人研究 · ' + role.label), node('p', 'dept-status'), node('strong', '', role.focus),
-    node('p', '', role.report), node('p', '', '需三位成員的「持倉 · 個人研究」授權。私人報告只顯示於本機終端機。'), grants);
+  const localBody = node('div', 'member-local-body');
+  localBody.append(node('p', 'dept-status'), node('p', '', '需三位成員的「持倉 · 個人研究」授權。私人報告只顯示於本機終端機。'), grants);
+  const localDetails = node('details', 'local-fallback member-local-details');
+  localDetails.append(node('summary', '', '本機持有人服務（選用）'));
+  localDetails.hidden = true;
+  section.append(
+    node('h3', '', '私人研究 · ' + role.label),
+    cloudBox,
+    node('strong', '', role.focus),
+    node('p', '', role.report),
+    localBody,
+    localDetails,
+  );
   const sim = node('div');
   sim.dataset.source = 'sim';
   const history = session.busy ? [] : session.history.filter(v => v.assignment.task_kind === role.kind);

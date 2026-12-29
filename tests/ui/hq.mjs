@@ -1899,6 +1899,7 @@ async function cloudTasksProjection(page, mobile) {
   const riskLine = page.locator('.team-task .risk-task-line[data-risk="alert"]');
   await riskLine.waitFor({ state: 'visible', timeout: 5000 });
   assert.match(await riskLine.innerText(), /雲端手動研究風險提醒 · 有提醒.*持倉分析/);
+  assert.equal(await page.locator('.team-local-details').evaluate(el => !el.hidden && !el.open), true);
   assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
   await screenshot(page, mobile ? 'cloud-tasks-hq-mobile' : 'cloud-tasks-hq-desktop');
   await box.locator('.cloud-replay-btn').click();
@@ -1913,6 +1914,16 @@ async function cloudTasksProjection(page, mobile) {
   assert.equal(await page.locator('.meeting-panel[data-source="sim"]').count(), 1);
   assert.equal(await page.locator('#directory .room[data-id="meeting"] .replay-badge').innerText(), '回放');
   assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await replayBox.locator('.replay-actor', { hasText: 'Noah Kim' }).first().click();
+  const memberCloud = page.locator('.member-cloud-research[data-source="live"]');
+  await memberCloud.waitFor({ state: 'visible', timeout: 5000 });
+  assert.match(await memberCloud.innerText(), /LIVE · 雲端手動研究進行中（個人研究日報 · 已受理排隊）.*持倉配置與幣別曝險/s);
+  assert.equal(await memberCloud.locator('.member-cloud-report').getAttribute('href'), './index.html#cloud-task-11111111-1111-4111-8111-111111111111');
+  assert.equal(await memberCloud.locator('.member-cloud-replay').count(), 1);
+  assert.equal(await page.locator('.member-local-details').evaluate(el => !el.hidden && !el.open), true);
+  assert.equal(await page.locator('.member-research .private-entry').isVisible(), false);
+  await page.click('#back');
+  await replayBox.waitFor({ state: 'visible' });
   await page.click('#back');
   await box.waitFor({ state: 'visible' });
   await page.click('#pending');

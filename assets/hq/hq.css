@@ -2848,3 +2848,84 @@ time {
 .replay-actor:focus-visible {
   background: #e1ebff;
 }
+
+.member-cloud-research {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  margin: 8px 0 12px;
+  border: 1px solid #c3d7f6;
+  border-radius: 12px;
+  background: #f3f7ff;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.member-cloud-head {
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  background: #e1f6ef;
+  color: #126250;
+  overflow-wrap: anywhere;
+}
+.member-cloud-research p,
+.member-cloud-research small {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.member-cloud-research small {
+  color: #4d627d;
+  font-size: 12px;
+}
+.member-cloud-actions {
+  display: grid;
+  gap: 6px;
+}
+.member-cloud-actions .link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 9px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: normal;
+  text-align: center;
+  padding: 8px 12px;
+}
+.local-fallback {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px dashed #cfd9e8;
+  border-radius: 10px;
+  background: #f8fafd;
+  font-size: 12px;
+  color: #485d77;
+}
+.local-fallback summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #485d77;
+  user-select: none;
+}
+.local-fallback[open] summary {
+  margin-bottom: 8px;
+}
+.aos-research-stack {
+  display: flex;
+  flex-direction: column;
+}
+.aos-research-stack[data-cloud='true'] .public-task {
+  order: 1;
+}
+.aos-research-stack[data-cloud='true'] .cloud-task-box {
+  order: 2;
+}
+.aos-research-stack[data-cloud='true'] .team-task {
+  order: 3;
+}
+.aos-research-stack[data-cloud='true'] > :not(.public-task):not(.cloud-task-box):not(.team-task) {
+  order: 4;
+}
