@@ -146,3 +146,17 @@ DELIVERED 為完整交付。PARTIAL 已存日報，晨報缺件或過期。RETRY
 4. daily_reports 只計目前持有人的定時日報，排除手動研究。首輪已交付時，補試工作成功且仍僅一份報告才符合去重預期。超過一份須查兩個時段。首輪 RETRY 時另核對第二輪結果。撤銷驗證與同日同來源全文比對需獨立證據。
 
 查詢不含報告正文、門檻、持倉、票據或排程命令。回退只需移除查詢檔及本節。
+
+### P2-2 異常與補試判讀
+
+同一查詢分開列出排程和交付。僅供管理端查核，不會自動重送、變更授權或推播。
+
+| 欄位 | 判讀 |
+| --- | --- |
+| cron_issues | 逐項列出工作不存在、停用、時間設定改變、到點無紀錄、重複執行或未成功的原始狀態。空物件只代表目前未發現排程異常。仍在執行時先查工作進度。 |
+| morning_state | 09:15 前缺件為 BEFORE_CHECK，之後為 MISSING。多次檢查不算多次交付。 |
+| close_state | 16:30 起未入庫為 AWAITING_CLOSE，18:00 起為 CLOSE_UNCONFIRMED。僅以實際資料列判定 PUBLISHED 或 NO_PUBLICATION。 |
+| daily_state | 首輪要求補試時先顯示 RETRY_PENDING，18:35 起未見第二輪為 RETRY_UNCONFIRMED。實際補試結果加 RETRY_ 前綴，僅見第二時段則用 SECOND_SLOT_。已完成且沒有第二筆時沿用首輪結果。 |
+| daily_state 異常 | DUPLICATE_REPORT 表示兩份定時報告，INCONSISTENT 表示交付狀態和正文存在與否不符。NO_DAILY_RECORD 需另核對交易日、授權與工作紀錄。 |
+
+到點未確認仍可能在排隊。即使首輪已交付，也應另查補試排程與 Actions 紀錄。Validation Gate 以 PostgreSQL 16／17 的 close_disposable 在交易中套用合成故障、直接查詢上述 SQL，驗證後回滾。回退本段可還原查詢及對應 CI 測試，無正式資料庫變更。
