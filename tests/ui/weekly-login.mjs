@@ -6,7 +6,8 @@ const require = createRequire(path.resolve(process.env.UI_DEPS, 'package.json'))
 const { chromium } = require('playwright');
 const origin = 'http://localhost:4175';
 const project = 'https://yrccanqxzrcoknzabifz.supabase.co';
-const sdk = '/@supabase/supabase-js@2.121.0/dist/umd/supabase.js';
+const sdkUrlPath = '/@supabase/supabase-js@2.121.0/dist/umd/supabase.js';
+const sdkBody = fs.readFileSync(path.join(process.env.UI_DEPS, 'node_modules', '@supabase/supabase-js/dist/umd/supabase.js'));
 const output = process.env.UI_OUTPUT;
 fs.mkdirSync(output, { recursive: true });
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
@@ -23,8 +24,8 @@ try {
         return route.fulfill({ path: path.resolve('.' + file), ...(/\.m?js$/.test(file) ? { contentType:'text/javascript' } : {}) });
       }
       const headers = { 'access-control-allow-origin': origin };
-      if (host === 'https://unpkg.com' && file === sdk) {
-        return route.fulfill({ path: path.join(process.env.UI_DEPS, 'node_modules', sdk), headers, contentType:'text/javascript' });
+      if (host === 'https://unpkg.com' && file === sdkUrlPath) {
+        return route.fulfill({ body: sdkBody, headers, contentType:'text/javascript' });
       }
       if (host === project && req.method() === 'POST') {
         assert.equal(req.frame(), page.mainFrame());
