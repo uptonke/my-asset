@@ -43,7 +43,7 @@ class TerminalReadTests(TestCase):
         return json.dumps(data).encode()
 
     def command(self, action, **args):
-        request = dict(action=action, id=str(uuid4()), expires=now()+5000, nonce=self.service.nonce,
+        request = dict(action=action, id=args.pop("id", str(uuid4())), expires=now()+5000, nonce=self.service.nonce,
                        portfolio=self.service.portfolio)
         request.update(args)
         (self.service.channel / "request.json").write_text(json.dumps(request))
@@ -154,6 +154,61 @@ class TerminalReadTests(TestCase):
         for agent in ("CIO", "CRO", "AUDITOR"):
             grants = self.command("grant", **{**self.scope, "agent": agent})["grants"]
         return {g["agent"]: g["id"] for g in grants}
+
+    def test_dispatch_history_and_replay_denial(self):
+        path = self.service.channel / "tasks.json"
+        request = str(uuid4())
+        self.assertFalse(self.command("analyze", targets={}, id=request)["ok"])
+        self.assertFalse(path.exists())
+        targets = self.team()
+        for extra in ({"id": "-" * 36}, {"prompt": "PRIVATE"}, {"decision": "APPROVE"}):
+            self.assertFalse(self.command("analyze", targets=targets, **extra)["ok"])
+        self.assertEqual(self.paths, [])
+        running = []
+
+        def observe(limit):
+            running.append(json.loads(path.read_bytes())["tasks"][-1])
+            return self.respond(limit)
+
+        self.response.read.side_effect = observe
+        with patch("aos.terminal_read.datetime", wraps=datetime) as clock, patch("aos.terminal_read.open", mock_open()):
+            clock.now.return_value = self.clock
+            self.assertTrue(self.command("analyze", targets=targets, id=request)["ok"])
+            self.assertFalse(self.command("analyze", targets=targets, id=request)["ok"])
+        self.assertEqual(len(self.paths), 2)
+        self.assertEqual(path.stat().st_mode & 0o077, 0)
+        first = json.loads(path.read_bytes())
+        dept = self.service.status
+        day = datetime.fromtimestamp(dept["changed_at"] / 1000, ZoneInfo("Asia/Taipei")).date().isoformat()
+        self.assertEqual(first, dict(version="AOS_TASK_HISTORY_V1", stream=dept["stream"], day=day,
+                         tasks=[dict(request_id=request, run_id=dept["run_id"], kind="HOLDINGS",
+                                     started_at=running[0]["started_at"], finished_at=dept["changed_at"], state="COMPLETE")]))
+        self.assertEqual(running[0], dict(first["tasks"][0], state="RUNNING", finished_at=None))
+        self.response.status = 403
+        self.assertFalse(self.command("analyze", targets=targets)["ok"])
+        tasks = json.loads(path.read_bytes())["tasks"]
+        self.assertEqual(tasks[0], first["tasks"][0])
+        self.assertEqual(tasks[-1]["state"], "BLOCKED")
+        self.assertNotEqual(tasks[0]["run_id"], tasks[-1]["run_id"])
+        self.command("revoke", target=targets["CRO"])
+        self.assertFalse(path.exists())
+
+    def test_task_window_and_midnight(self):
+        targets = self.team()
+        self.response.status = 403
+        path = self.service.channel / "tasks.json"
+        first = str(uuid4())
+        self.command("analyze", targets=targets, id=first)
+        for _ in range(20):
+            self.command("analyze", targets=targets)
+        tasks = json.loads(path.read_bytes())["tasks"]
+        self.assertEqual(len(tasks), 20)
+        self.assertNotIn(first, path.read_text())
+        self.command("analyze", targets=targets, id=first)
+        self.assertEqual(self.http.request.call_count, 21)
+        with patch("aos.terminal_read.now", return_value=self.service.status["changed_at"] + 86400000):
+            self.service._publish()
+        self.assertFalse(path.exists())
 
     def test_local_dept_status(self):
         path = self.service.channel / "dept.json"

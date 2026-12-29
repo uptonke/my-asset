@@ -53,6 +53,9 @@ class ScheduledDaily(TestCase):
         text = self.tick(17, 19)
         self.assertIn("+33.30", text)
         self.assertEqual(self.notice(), "DELIVERED")
+        task = json.loads((self.s.service.channel / "tasks.json").read_bytes())["tasks"][-1]
+        self.assertIsNone(task["request_id"])
+        self.assertEqual((task["kind"], task["state"]), ("DAILY", "COMPLETE"))
         self.assertFalse(self.tick(18, 35))
         self.start()
         self.assertFalse(self.tick(19))

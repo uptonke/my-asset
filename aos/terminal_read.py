@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 import sys
 from tempfile import NamedTemporaryFile
 from uuid import UUID, uuid4
@@ -133,19 +134,40 @@ class TerminalSession(OwnerSession):
         super().__init__(root, "pt-1-" + sha256(self.uid.encode()).hexdigest()[:24])
 
         self.status = dict(version="AOS_DEPT_STATUS_V1", dept="research", stream=str(uuid4()), seq=0, run_id=None)
+        self.dispatched = set()
+        self.tasks = []
         self.run_day = None
         self._publish("STANDBY")
         self.monitor = DailyMonitor(self) if auto_daily else None
 
     def suspend(self, target):
         super().suspend(target)
+        self._clear_tasks()
         if self.status["phase"] in ("COMPLETE", "BLOCKED"):
             self._publish("STANDBY")
 
-    def _publish(self, phase=None, *, risk=None, report_day=None):
+    def _clear_tasks(self):
+        self.tasks.clear()
+        (self.channel / "tasks.json").unlink(missing_ok=True)
+
+    def _track_task(self, phase, day, stamp, kind, request_id):
+        if phase == "PREPARING" and kind:
+            self.tasks.append(dict(request_id=request_id, run_id=self.status["run_id"], kind=kind,
+                                   started_at=stamp, finished_at=None, state="RUNNING"))
+            self.tasks = self.tasks[-20:]
+        elif phase in ("COMPLETE", "BLOCKED") and self.tasks and self.tasks[-1]["run_id"] == self.status["run_id"]:
+            self.tasks[-1].update(finished_at=stamp, state=phase)
+        else:
+            return
+        self._snapshot("tasks.json", dict(version="AOS_TASK_HISTORY_V1", stream=self.status["stream"],
+                                          day=day, tasks=self.tasks))
+
+    def _publish(self, phase=None, *, risk=None, report_day=None, kind=None, request_id=None):
         private(self.channel)
         stamp = now()
         day = datetime.fromtimestamp(stamp / 1000, ZoneInfo("Asia/Taipei")).date().isoformat()
+        if self.tasks and (day != self.run_day or phase == "STANDBY"):
+            self._clear_tasks()
         if phase == "PREPARING":
             self.run_day = day
             self.status["run_id"] = str(uuid4())
@@ -154,6 +176,7 @@ class TerminalSession(OwnerSession):
         if phase:
             self.status.update(phase=phase, changed_at=stamp)
         self.status.update(seq=self.status["seq"] + 1, updated_at=stamp)
+        self._track_task(phase, day, stamp, kind, request_id)
         if phase == "COMPLETE" and risk in ("DISABLED", "NORMAL", "ALERT", "UNVERIFIED") and (
                 day == self.run_day and (report_day is None or day == report_day)):
             self._snapshot("risk.json", dict(version="AOS_RISK_STATUS_V1", stream=self.status["stream"],
@@ -260,7 +283,7 @@ class TerminalSession(OwnerSession):
                 StopIteration, ArithmeticError, RecursionError, BadZipFile, CompressionError, EOFError, RuntimeError):
             raise ValueError("CLOSE_UNVERIFIED") from None
 
-    def _analyze(self, targets, transactions, daily, *, scheduled=None):
+    def _analyze(self, targets, transactions, daily, *, scheduled=None, request_id=None):
         scopes = {"positions": targets}
         if self.tw_close:
             scopes["transactions"] = transactions
@@ -305,11 +328,16 @@ class TerminalSession(OwnerSession):
             display(holdings_report(self._fetch("positions"), rules, progress=self._publish, on_risk=record_risk))
 
         def tracked():
-            self._publish("PREPARING")
+            if scheduled is None:
+                if not isinstance(request_id, str) or str(UUID(request_id, version=4)) != request_id or request_id in self.dispatched:
+                    raise ValueError("INVALID_OR_REUSED_REQUEST")
+                self.dispatched.add(request_id)
+            kind = "DAILY" if daily else "TW_CLOSE" if self.tw_close else "HOLDINGS"
+            self._publish("PREPARING", kind=kind, request_id=request_id)
             try:
                 sessions = run()
                 guard()
-            except (ValueError, PermissionError):
+            except (ValueError, OSError, sqlite3.Error):
                 self._publish("BLOCKED")
                 raise
             self._publish("COMPLETE", risk=risk, report_day=sessions[-1] if sessions else None)
@@ -338,7 +366,7 @@ class TerminalSession(OwnerSession):
                 raise ValueError("INVALID_COMMAND")
             grants = self.apply(dict(request, action="list"))
             try:
-                sessions = self._analyze(targets, transactions, daily)
+                sessions = self._analyze(targets, transactions, daily, request_id=request["id"])
             except ContractError as error:
                 if self.tw_close and str(error) in ("NOT_SESSION", "MISSING_BATCH"):
                     return dict(ok=False, closeIssue=str(error))
@@ -394,4 +422,5 @@ if __name__ == "__main__":
     try:
         serve(service)
     finally:
+        service._clear_tasks()
         (service.channel / "risk.json").unlink(missing_ok=True)
