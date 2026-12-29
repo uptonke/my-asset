@@ -83,6 +83,59 @@ class WeeklyComparison(TestCase):
         del self.row["weekly_compare"]
         self.assertNotIn("跨週", self.report())
 
+    def recovered_pair(self, latest=False):
+        from nav_capture_recovery_v246 import recover_exact
+
+        old, new = [record["valuation"]["holdings"][0] for record in (self.previous, self.current)]
+        recovered, primary = (new, old) if latest else (old, new)
+        source = "yfinance Close (no dividend adjustment) + TWSE verified emergency-closure reconciliation"
+        primary["price_provider"] = source
+        expected = nav.pd.Timestamp(recovered["quote_as_of"])
+        dates = nav.pd.bdate_range(end=expected, periods=6)
+        prices = nav.pd.Series(100., index=dates[:-1])
+        candidate = nav.pd.Series([100.]*5 + [recovered["native_price"]], index=dates)
+        meta = dict(source=source, instrument_id="X.TW", currency="TWD", price=prices, splits=[], split_ratios={})
+        marks, _ = recover_exact("X", "台股", meta, expected, dates[0],
+                                 chart=lambda *a, **kw: (prices, {}, "TWD"), official=lambda *a: candidate)
+        recovered.update(price_provider=marks["source"], quote_recovery=marks["nav_quote_recovery"])
+        return recovered, primary
+
+    def test_verified_exchange_close_previous_week(self):
+        self.check_verified_close(latest=False)
+
+    def test_verified_exchange_close_current_week(self):
+        self.check_verified_close(latest=True)
+
+    def check_verified_close(self, latest):
+        recovered, primary = self.recovered_pair(latest)
+        report = self.report()
+        self.assertIn("價格 +50.00", report)
+        self.assertIn("來源差異", report)
+        self.assertIn("TWSE STOCK_DAY", report)
+        self.assertIn(recovered["quote_as_of"], report)
+        self.assertIn("重疊 5 筆", report)
+        self.assertIn("本期補價" if latest else "前期補價", report)
+        self.assertEqual(report, self.report())
+        self.assertTrue(recovered["price_provider"].startswith(primary["price_provider"]))
+
+
+    def test_source_label_alone_cannot_authorize_comparison(self):
+        recovered, primary = self.recovered_pair()
+        receipt = recovered.pop("quote_recovery")
+        for change in [None, {"version": "unknown"}, {"source": "other"}, {"currency": "USD"},
+                       {"basis": "adjusted"}, {"instrument_id": "Y.TW"}, {"expected_session": "2026-07-02"},
+                       {"overlap_count": 4}, {"overlap_count": True}, {"overlap_count": 5.5}]:
+            with self.subTest(change=change):
+                if change:
+                    recovered["quote_recovery"] = {**receipt, **change}
+                self.assertIn("無法比較", self.report())
+        recovered["quote_recovery"] = receipt
+        for change in [dict(price_provider="other"), dict(quote_recovery=receipt), dict(instrument_id="Y.TW")]:
+            with patch.dict(primary, change):
+                self.assertIn("無法比較", self.report())
+        with patch.dict(self.current["valuation"], fx_price_source="other"):
+            self.assertIn("無法比較", self.report())
+
     def test_no_substitution_or_unverified_attribution(self):
         v = self.previous["valuation"]
         for change, text in [({"version": "v1"}, "版本"), ({"ledger_fingerprint": "bad"}, "核對失敗")]:
