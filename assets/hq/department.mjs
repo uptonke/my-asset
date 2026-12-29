@@ -1,6 +1,8 @@
 import { createDeptReader } from './aos-dept-status.mjs';
+import { readRiskStatus } from './aos-risk-status.mjs';
 import { team } from './team.mjs';
 
+const taipeiDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' });
 const unknown = Object.freeze({ state: 'UNKNOWN', active: null });
 const phases = {
   STANDBY: '持有人服務待命',
@@ -114,7 +116,7 @@ export function departmentConnection(update) {
     stop();
     const session = { directory };
     current = session;
-    const read = createDeptReader();
+    let read = createDeptReader();
     update(unknown);
     async function snapshot(name) {
       try {
@@ -130,12 +132,26 @@ export function departmentConnection(update) {
       if (current !== session) return;
       const daily = autoDaily ? await dailyNotice(await snapshot('daily.json'), status) : undefined;
       if (current !== session) return;
+      const riskRead = status.state === 'STANDBY' && status.phase === 'COMPLETE'
+        ? await readRiskStatus(await snapshot('risk.json'), status)
+        : null;
+      if (current !== session) return;
+      const now = Date.now();
+      const risk = riskRead && status.updated_at <= now && now - status.updated_at <= 15000 &&
+        taipeiDay.format(now) === taipeiDay.format(status.changed_at) ? riskRead : null;
       clearTimeout(expiry);
-      const ttl = status.state === 'UNKNOWN' ? 0 : status.updated_at + 15001 - Date.now();
+      const ttl = status.state === 'UNKNOWN' ? 0 : status.updated_at + 15001 - now;
       if (ttl > 0) {
-        update({ ...status, inbox, daily });
-        expiry = setTimeout(() => update(unknown), ttl);
-      } else update(unknown);
+        update({ ...status, inbox, daily, risk });
+        expiry = setTimeout(() => {
+          if (current !== session) return;
+          read = createDeptReader();
+          update(unknown);
+        }, ttl);
+      } else {
+        if (status.state !== 'UNKNOWN') read = createDeptReader();
+        update(unknown);
+      }
       poll = setTimeout(refresh, 1000);
     }
     refresh();

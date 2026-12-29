@@ -750,11 +750,17 @@ async function portraitControls() {
       day: new Date(Date.now() + 28800000).toISOString().slice(0, 10),
       status: 'DENIED',
     };
+    window.riskCompactFixture = { status: 'ALERT' };
     const snapshot = name => {
       if (name === 'dept.json') return { version: 'AOS_DEPT_STATUS_V1', dept: 'research', stream, seq: ++seq,
         run_id, phase: 'COMPLETE', changed_at, updated_at: Date.now() };
       if (name === 'daily.json') return { version: 'AOS_DAILY_MONITOR_V1', stream,
         day: window.dailyCompactFixture.day, status: window.dailyCompactFixture.status };
+      if (name === 'risk.json') {
+        const day = window.riskCompactFixture.day ?? new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' }).format(Date.now());
+        return { version: 'AOS_RISK_STATUS_V1', stream, run_id, changed_at, day,
+          status: window.riskCompactFixture.status, ...(window.riskCompactFixture.extra ?? {}) };
+      }
       return {};
     };
     let reply = { nonce: crypto.randomUUID() };
@@ -795,6 +801,28 @@ async function portraitControls() {
   assert.match(await fold.innerText(), /本機日報無法核對/);
   assert.doesNotMatch(await fold.innerText(), /18:35 補試/);
   await fold.tap();
+  const riskLine = page.locator('.team-task .risk-task-line[data-risk="alert"]');
+  await riskLine.waitFor({ timeout: 5000 });
+  assert.match(await riskLine.innerText(), /本次研究風險提醒 · 有提醒/);
+  await riskLine.click();
+  assert.equal(await page.innerText('#heading'), '風險管理部');
+  await page.locator('.risk-status[data-source="live"][data-risk="alert"]').waitFor();
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await screenshot(page, 'risk-alert-mobile');
+  await fold.tap();
+  await page.locator('#foldPanel[data-risk="alert"]').waitFor();
+  assert.match(await fold.innerText(), /風險管理部.*本次研究 · 個人風險提醒：有提醒/s);
+  await page.evaluate(() => { window.riskCompactFixture = { status: 'UNVERIFIED' }; });
+  await page.locator('#foldPanel[data-risk="unverified"]').waitFor({ timeout: 5000 });
+  assert.match(await fold.innerText(), /無法核對/);
+  await page.evaluate(() => { window.riskCompactFixture = { status: 'ALERT', extra: { amount: 999 } }; });
+  await page.locator('#foldPanel:not([data-risk])').waitFor({ timeout: 5000 });
+  assert.match(await fold.innerText(), /風險管理部.*編制 2 人/s);
+  await fold.tap();
+  const riskCleared = page.locator('.risk-status[data-source="unknown"][data-risk="none"]');
+  await riskCleared.waitFor();
+  assert.match(await riskCleared.innerText(), /尚無本次研究狀態/);
+  assert.doesNotMatch(await riskCleared.innerText(), /999|正常|未啟用/);
   await page.click('#settings');
   await page.click('#privateGrants');
   await page.click('.dept-disconnect');
@@ -1195,12 +1223,22 @@ async function grantProjection(page, mobile) {
     assert.equal(path.dirname(folder), root);
     let fixture;
     await page.exposeFunction('readGrantFile', name => {
-      assert.ok(['owner.json', 'reply.json'].includes(name) || (!mobile && ['dept.json', 'inbox.json'].includes(name)));
-      if (fixture && name === 'dept.json') return JSON.stringify(fixture);
+      assert.ok(['owner.json', 'reply.json'].includes(name) || (!mobile && ['dept.json', 'inbox.json', 'risk.json'].includes(name)));
+      if (fixture && name === 'dept.json') {
+        fixture.seq++;
+        fixture.updated_at = Date.now();
+        return JSON.stringify(fixture);
+      }
       if (fixture && name === 'inbox.json') return JSON.stringify({
         version: 'AOS_OWNER_INBOX_V1', stream: fixture.stream, run_id: fixture.run_id,
         changed_at: fixture.changed_at, status: fixture.phase === 'COMPLETE' ? 'AWAITING_REVIEW' : 'EMPTY',
       });
+      if (name === 'risk.json') return fixture && fixture.phase === 'COMPLETE' ? JSON.stringify({
+        version: 'AOS_RISK_STATUS_V1', stream: fixture.stream, run_id: fixture.run_id,
+        changed_at: fixture.changed_at,
+        day: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' }).format(Date.now()),
+        status: 'ALERT',
+      }) : '';
       return fs.readFileSync(path.join(folder, name), 'utf8');
     });
     await page.exposeFunction('writeGrantFile', text => {
@@ -1313,6 +1351,9 @@ async function grantProjection(page, mobile) {
       assert.equal(await page.getAttribute('.reviews', 'data-source'), 'live');
       await page.click('#back');
       assert.equal(await teamTask.isVisible(), true);
+      const riskTaskLine = teamTask.locator('.risk-task-line[data-risk="alert"]');
+      await riskTaskLine.waitFor({ state: 'visible', timeout: 5000 });
+      assert.match(await riskTaskLine.innerText(), /本次研究風險提醒 · 有提醒/);
       const history = teamTask.locator('.phase-history');
       await history.locator('summary').click();
       assert.equal(await history.locator('li').count(), 4);
@@ -1327,6 +1368,31 @@ async function grantProjection(page, mobile) {
       await screenshot(page, 'inbox-desktop');
       await page.click('#tasks');
       await page.getByRole('button', { name: '研究成果', exact: true }).click();
+      const riskEntry = page.locator('.risk-entry');
+      assert.equal(await riskEntry.getAttribute('data-risk'), 'alert');
+      assert.match(await riskEntry.innerText(), /2F 風險管理部 · 個人風險提醒.*本次研究 · 有提醒/s);
+      await riskEntry.click();
+      assert.equal(await page.innerText('#heading'), '風險管理部');
+      const riskCard = page.locator('.risk-status[data-source="live"][data-risk="alert"]');
+      await riskCard.waitFor();
+      const riskText = await riskCard.innerText();
+      assert.match(riskText, /本次研究 · 個人風險提醒：有提醒/);
+      assert.match(riskText, /不含現金/);
+      const riskTerminal = riskCard.locator('.risk-terminal');
+      assert.equal(await riskTerminal.getAttribute('href'), './index.html');
+      assert.equal(await riskTerminal.getAttribute('target'), '_blank');
+      assert.equal(await riskTerminal.getAttribute('rel'), 'noopener noreferrer');
+      assert.equal(await page.locator('#directory .room[data-id="risk"]').getAttribute('data-risk'), 'alert');
+      assert.equal(await page.locator('#directory .room[data-id="risk"] .risk-badge').innerText(), '有提醒');
+      assert.equal(await page.locator('.pin.risk-alert[data-id="risk"]').count(), 1);
+      assert.equal(await page.locator('.pin.attention[data-id="risk"]').count(), 0);
+      await screenshot(page, 'risk-alert-desktop');
+      await riskCard.locator('.risk-grants').click();
+      assert.equal(await page.innerText('#heading'), '私人資產授權');
+      await page.click('#back');
+      assert.equal(await page.innerText('#heading'), '風險管理部');
+      await page.click('#back');
+      assert.equal(await page.getByRole('button', { name: '研究成果', exact: true }).getAttribute('aria-pressed'), 'true');
       const inbox = page.locator('.inbox-entry');
       assert.match(await inbox.innerText(), /待閱 1 件 · 受阻 0 件/);
       await inbox.click();
@@ -1339,8 +1405,16 @@ async function grantProjection(page, mobile) {
       await page.click('#back');
       assert.match(await inbox.innerText(), /審核狀態未知/);
       assert.doesNotMatch(await inbox.innerText(), /待閱 1 件/);
+      assert.equal(await riskEntry.getAttribute('data-risk'), 'none');
+      assert.match(await riskEntry.innerText(), /尚無本次研究狀態/);
+      assert.doesNotMatch(await riskEntry.innerText(), /有提醒|無法核對|正常|未啟用/);
+      assert.equal(await page.locator('.pin.risk-alert').count(), 0);
+      assert.equal(await page.locator('#directory .room[data-id="risk"]').getAttribute('data-risk'), 'none');
+      assert.equal(await page.locator('#directory .room[data-id="risk"] .risk-badge').innerText(), '');
       await page.getByRole('button', { name: 'AOS 任務', exact: true }).click();
       assert.match(await teamTask.innerText(), /狀態未知/);
+      assert.equal(await teamTask.locator('.risk-task-line').isVisible(), false);
+      assert.equal(await teamTask.locator('.risk-task-line').textContent(), '');
       assert.equal(await history.isVisible(), false);
       assert.equal(await history.locator('li').count(), 0);
       assert.doesNotMatch(await teamTask.innerText(), /待閱研究|負責人|→/);
