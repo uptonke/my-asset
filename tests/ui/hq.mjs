@@ -1874,6 +1874,8 @@ async function cloudTasksProjection(page, mobile) {
   assert.match(await box.innerText(), /持倉分析.*已交付（正文見終端機）.*風險提醒 · 有提醒.*審閱 · 待審閱.*個人研究日報.*已受理排隊/s);
   assert.equal(await box.locator('.cloud-task-risk[data-risk="alert"]').count(), 1);
   assert.equal(await box.locator('.cloud-task-review[data-review="awaiting"]').count(), 1);
+  assert.equal(await box.locator('.cloud-jump-link').count(), 1);
+  assert.equal(await box.locator('.cloud-jump-link').getAttribute('href'), './index.html#cloud-task-11111111-1111-4111-8111-111111111111');
   const link = box.locator('.cloud-task-terminal');
   assert.equal(await link.getAttribute('href'), './index.html');
   assert.equal(await link.getAttribute('target'), '_blank');
@@ -1889,6 +1891,7 @@ async function cloudTasksProjection(page, mobile) {
   await reviewBox.waitFor({ state: 'visible', timeout: 5000 });
   assert.match(await reviewBox.innerText(), /LIVE · 雲端手動研究審閱（待審閱 1 · 已核准 0 · 已退回 0）/);
   assert.match(await reviewBox.innerText(), /持倉分析.*2025-01-02（臺北）.*待審閱（請至終端機確認）.*請求 11111111/s);
+  assert.equal(await reviewBox.locator('.cloud-jump-link').getAttribute('href'), './index.html#cloud-task-11111111-1111-4111-8111-111111111111');
   assert.equal(await reviewBox.locator('.cloud-review-terminal').getAttribute('href'), './index.html');
   assert.equal(await page.locator('.reviews button:not(.offline-open)').count(), 0);
   assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
@@ -1901,6 +1904,8 @@ async function cloudTasksProjection(page, mobile) {
   assert.match(riskText, /雲端手動研究 · 個人風險提醒：有提醒/);
   assert.match(riskText, /持倉分析 · 臺北 2025-01-02 · 請求 11111111/);
   assert.match(riskText, /非即時持倉或目前授權狀態/);
+  assert.equal(await riskCard.locator('.risk-jump-report').getAttribute('href'), './index.html#cloud-task-11111111-1111-4111-8111-111111111111');
+  assert.equal(await riskCard.locator('.risk-jump-alerts').getAttribute('href'), './index.html#cloud-alerts-HOLDINGS');
   assert.equal(await riskCard.locator('.risk-terminal').getAttribute('href'), './index.html');
   assert.equal(await page.locator('#directory .room[data-id="risk"]').getAttribute('data-risk'), 'alert');
   assert.equal(await page.locator('#directory .room[data-id="risk"] .risk-badge').innerText(), '有提醒');

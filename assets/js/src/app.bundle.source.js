@@ -11121,13 +11121,48 @@ chartFire.update();
             clearAllCloudReviews();
             stopCloudTaskShare();
         }
+        function parseCloudJumpHash(rawHash) {
+            if (typeof rawHash !== 'string') return null;
+            const trimmed = rawHash.startsWith('#') ? rawHash.slice(1) : rawHash;
+            const reportMatch = /^cloud-task-([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/.exec(trimmed);
+            if (reportMatch) return { type: 'report', requestId: reportMatch[1] };
+            const alertsMatch = /^cloud-alerts-(HOLDINGS|DAILY)$/.exec(trimmed);
+            if (alertsMatch) return { type: 'alerts', kind: alertsMatch[1] };
+            return null;
+        }
+        let pendingCloudJump = parseCloudJumpHash(typeof window?.location?.hash === 'string' ? window.location.hash : '');
+        if (pendingCloudJump && typeof window?.history?.replaceState === 'function') {
+            window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+        }
+        async function consumeCloudJump() {
+            const jump = pendingCloudJump;
+            if (!jump || !isLoggedIn.value || !cloudHydrated.value || !cloudWriteBaseline?.uid) return;
+            pendingCloudJump = null;
+            currentTab.value = 'agent';
+            agentSection.value = 'review';
+            if (jump.type === 'alerts') cloudTaskKind.value = jump.kind;
+            if (typeof nextTick === 'function') await nextTick();
+            if (typeof document !== 'undefined') {
+                document.getElementById('cloud-tasks')?.scrollIntoView?.({ block: 'start' });
+            }
+            if (!isLoggedIn.value || !cloudHydrated.value || !cloudWriteBaseline?.uid) return;
+            if (jump.type === 'report') await readCloudTaskById(jump.requestId);
+            else if (jump.type === 'alerts') await cloudAlerts(false);
+        }
         watch([currentTab, agentSection], clearCloudTaskPanel, { flush: 'sync' });
         watch([isLoggedIn, cloudHydrated, performanceAttribution], closeCloudTasks, { flush: 'sync' });
+        watch([isLoggedIn, cloudHydrated], () => {
+            if (isLoggedIn.value && cloudHydrated.value) return consumeCloudJump();
+        }, { flush: 'sync' });
         onMounted(() => {
             window.addEventListener('pagehide', closeCloudTasks);
             cloudTaskAuthSub = supabase.auth.onAuthStateChange?.((event, session) => {
-                if (event === 'SIGNED_OUT' || session?.user?.id !== cloudWriteBaseline?.uid) closeCloudTasks();
+                if (event === 'SIGNED_OUT' || session?.user?.id !== cloudWriteBaseline?.uid) {
+                    pendingCloudJump = null;
+                    closeCloudTasks();
+                }
             })?.data?.subscription;
+            if (pendingCloudJump && isLoggedIn.value && cloudHydrated.value) void consumeCloudJump();
         });
         onUnmounted(() => {
             cloudTaskAuthSub?.unsubscribe();
