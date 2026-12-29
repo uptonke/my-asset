@@ -110,12 +110,22 @@ async function benchmark() {
   await page.close();
 }
 async function checkSignals(page) {
-  const labels = await page.locator('.signal:visible').evaluateAll(nodes =>
-    nodes.map(node => node.getBoundingClientRect().toJSON()));
+  const { labels, pins } = await page.evaluate(() => ({
+    labels: [...document.querySelectorAll('.signal')]
+      .filter((node) => !node.hidden && node.offsetParent !== null)
+      .map((node) => node.getBoundingClientRect().toJSON()),
+    pins: [...document.querySelectorAll('.pin')]
+      .filter((node) => !node.hidden && node.offsetParent !== null)
+      .map((node) => node.getBoundingClientRect().toJSON()),
+  }));
+  const disjoint = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
   assert.ok(labels.length <= 4);
-  for (const [i, a] of labels.entries())
-    for (const b of labels.slice(i + 1))
-      assert.ok(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+  for (const [i, a] of labels.entries()) {
+    for (const b of labels.slice(i + 1)) assert.ok(disjoint(a, b), 'visible signals must not overlap');
+    for (const p of pins) assert.ok(disjoint(a, p), 'visible signal must not overlap room pin');
+  }
+  for (const [i, a] of pins.entries())
+    for (const b of pins.slice(i + 1)) assert.ok(disjoint(a, b), 'visible room pins must not overlap');
 }
 
 async function walkThrough() {
@@ -179,12 +189,14 @@ async function walkThrough() {
   await page.click('#close');
   await page.waitForSelector('#stage:not(.has-city)');
   await rendered(page, beforeCityToggle);
+  await checkSignals(page);
   assert.equal(await page.innerText('#zoom'), '100%');
   assert.equal(await page.locator('#left').isDisabled(), false, 'rotation unlocks when skyline is disabled');
   console.log('City skyline backdrop default and toggle off passed');
   await page.click('#plus');
   assert.equal(await page.innerText('#zoom'), '120%');
   assert.equal(await page.isVisible('#tips'), false);
+  await checkSignals(page);
   await page.click('#floor');
   await page.click('#rooms [data-kind="floor"][data-id="2"]');
   assert.match(await page.innerText('#floor'), /2F 研究與治理/);
@@ -192,6 +204,7 @@ async function walkThrough() {
   assert.equal(await page.innerText('#zoom'), '100%');
   assert.equal(await page.isVisible('#tips'), true, 'switching floors restores camera hints');
   assert.equal(await page.locator('.pin[data-id="meeting"]:visible').count(), 0);
+  await checkSignals(page);
   // A seated chairman at the default desktop camera, not an HTML hit target.
   await page.mouse.move(220, 435);
   assert.match(await page.innerText('#tooltip'), /Ada Chen/);
@@ -330,13 +343,26 @@ async function walkThrough() {
     Object.defineProperty(document, 'hidden', { configurable: true, value: true });
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  await stable(page);
+  await delay(200);
+  const hiddenClock = await page.innerText('#time');
+  const hiddenFrames = await count(page);
+  await delay(1150);
+  assert.equal(await count(page), hiddenFrames, 'render loop should stay suspended while hidden');
+  assert.equal(await page.innerText('#time'), hiddenClock, 'wall clock timer should stay suspended while hidden');
   const current = await count(page);
   await page.evaluate(() => {
     delete document.hidden;
     document.dispatchEvent(new Event('visibilitychange'));
   });
   await rendered(page, current);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.waitForFunction(() => document.querySelector('.badge').textContent === '模擬暫停');
+  assert.equal(await page.isChecked('#reduced'), true);
+  await stable(page);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.waitForFunction(() => !document.querySelector('#reduced').checked);
+  await page.click('#pause');
+  await rendered(page, await count(page));
   await page.evaluate(() => {
     window.lose = document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context');
     window.lose.loseContext();
@@ -1943,12 +1969,46 @@ async function status() {
   }
   console.log('Reduced motion, WebGL unavailable and mobile directory passed');
 }
+async function unsupportedPickerMobile() {
+  const { page, files } = await open({ width: 390, height: 844 }, { hasTouch: true });
+  await page.addInitScript(() => {
+    window.showDirectoryPicker = undefined;
+    window.showOpenFilePicker = undefined;
+  });
+  await page.goto(url);
+  await page.waitForSelector('#directory');
+  assert.equal(await page.locator('canvas').getAttribute('data-renderer'), 'status');
+  assert.deepEqual(files.filter(isRendererFile), []);
+  assert.equal(await page.evaluate(() => document.body.scrollWidth > innerWidth), false);
+  await page.click('#settings');
+  await page.click('#privateGrants');
+  assert.equal(await page.innerText('.grant-status'), '授權狀態未知');
+  assert.equal(await page.isDisabled('.grant-connect'), true);
+  assert.match(await page.innerText('.grants'), /此瀏覽器不支援本機授權目錄。請改用支援目錄選取的桌面瀏覽器。/);
+  assert.equal(await page.evaluate(() => document.querySelector('#panel').scrollWidth > document.querySelector('#panel').clientWidth), false);
+  await screenshot(page, 'mobile-unsupported-picker');
+  await page.click('#agents');
+  await page.fill('.filters input', 'Sofia');
+  await page.click('.members .row');
+  assert.equal(await page.locator('.monitor-panel button', { hasText: '連接本機監控' }).isHidden(), true);
+  assert.equal(await page.locator('.monitor-panel input[type=file]').count(), 1);
+  assert.equal(await page.evaluate(() => document.querySelector('#panel').scrollWidth > document.querySelector('#panel').clientWidth), false);
+  await page.click('#close');
+  await page.click('#directory .room[data-id="macro"]');
+  assert.equal(await page.locator('.macro-panel button', { hasText: '連接 macro.json' }).count(), 0);
+  assert.equal(await page.locator('.macro-panel button', { hasText: '連接雲端晨報' }).count(), 1);
+  assert.equal(await page.locator('.macro-panel input[type=file]').count(), 1);
+  assert.equal(await page.evaluate(() => document.querySelector('#panel').scrollWidth > document.querySelector('#panel').clientWidth), false);
+  await page.close();
+  console.log('Mobile unsupported directory/file picker fallback prompts passed');
+}
 try {
   console.log('Chromium', browser.version());
   if (process.argv.includes('--benchmark')) await benchmark();
   else {
     await delayedNavigation();
     await portraitControls();
+    await unsupportedPickerMobile();
     await storageFallback();
     await status();
     await walkThrough();
