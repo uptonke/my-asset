@@ -117,3 +117,38 @@ begin
     or has_schema_privilege('authenticated','aos_daily','usage') then raise exception 'owner'; end if;
 end $$;
 reset role;
+
+begin;
+set local test.slot='17:05';
+do $$
+declare
+  scope_row record;
+  d date := (now() at time zone 'Asia/Taipei')::date;
+  t uuid;
+  op text;
+begin
+  if current_database()<>'close_disposable' then raise exception 'disposable database required'; end if;
+  if (select count(*) from aos_daily.scopes)<>6 then raise exception 'incomplete scope fixture'; end if;
+  for scope_row in select agent,field from aos_daily.scopes loop
+    delete from aos_daily.runs;
+    t := (public.aos_daily_worker_v1('claim',d)->>'ticket')::uuid;
+    if t is null then raise exception 'missing initial ticket'; end if;
+    delete from aos_daily.scopes where agent=scope_row.agent and field=scope_row.field;
+    foreach op in array array['claim','batch','morning','ledger','finish'] loop
+      begin
+        perform public.aos_daily_worker_v1(op,d,t,d,'BLOCKED');
+        raise exception 'revoked scope accepted %',op;
+      exception when insufficient_privilege then null; end;
+    end loop;
+    insert into aos_daily.scopes values(scope_row.agent,scope_row.field);
+    begin
+      perform public.aos_daily_worker_v1('ledger',d,t);
+      raise exception 'old ticket read after regrant';
+    exception when insufficient_privilege then null; end;
+    if public.aos_daily_worker_v1('claim',d) is distinct from '{"status":"INTERRUPTED"}'::jsonb
+      or exists(select from aos_daily.runs where ledger_read or report is not null) then
+      raise exception 'regrant resumed or published work';
+    end if;
+  end loop;
+end $$;
+rollback;
