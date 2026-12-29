@@ -14,8 +14,12 @@ export function cloudTasksSummary(data, now = Date.now()) {
   const seen = new Set();
   const tasks = [];
   for (const row of data.tasks) {
-    if (!row || typeof row !== 'object' || Array.isArray(row) ||
-        Object.keys(row).sort().join() !== 'day,finished_at,kind,queued_at,request_id,started_at,status') return null;
+    if (!row || typeof row !== 'object' || Array.isArray(row)) return null;
+    const hasRisk = Object.hasOwn(row, 'risk_status');
+    const risk_status = hasRisk ? row.risk_status : null;
+    const expectedKeys = hasRisk ? 'day,finished_at,kind,queued_at,request_id,risk_status,started_at,status'
+      : 'day,finished_at,kind,queued_at,request_id,started_at,status';
+    if (Object.keys(row).sort().join() !== expectedKeys) return null;
     const { request_id, kind, day, queued_at, started_at, finished_at, status } = row;
     const queuedMs = parseIso(queued_at);
     const startedMs = started_at === null ? null : parseIso(started_at);
@@ -23,6 +27,8 @@ export function cloudTasksSummary(data, now = Date.now()) {
     const unfinished = status === 'QUEUED' || status === 'RUNNING' || status === 'INTERRUPTED';
     if (!uuid4.test(request_id) || seen.has(request_id) || !kinds.has(kind) || !statuses.has(status) ||
         (status === 'PARTIAL' && kind !== 'DAILY') ||
+        (risk_status !== null && (kind === 'TW_CLOSE' || !['DELIVERED', 'PARTIAL'].includes(status) ||
+          !['ALERT', 'NORMAL', 'DISABLED', 'UNVERIFIED'].includes(risk_status))) ||
         typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day > today ||
         new Date(day).toISOString().slice(0, 10) !== day ||
         !Number.isFinite(queuedMs) ||
@@ -31,7 +37,7 @@ export function cloudTasksSummary(data, now = Date.now()) {
       return null;
     }
     seen.add(request_id);
-    tasks.push({ request_id, kind, day, queued_at, started_at, finished_at, status });
+    tasks.push({ request_id, kind, day, queued_at, started_at, finished_at, status, risk_status });
   }
   return { sent: data.sent, tasks };
 }

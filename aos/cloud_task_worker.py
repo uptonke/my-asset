@@ -22,7 +22,11 @@ def run(request_id, now, call):
     claim = call("claim", request_id)
     if claim is None:
         return "SKIPPED"
-    if (type(claim) is not dict or set(claim) != {"kind", "day", "ticket", "rules"}
+    fields = {"kind", "day", "ticket", "rules"}
+    supports_risk = type(claim) is dict and claim.get("risk_supported") is True
+    if supports_risk:
+        fields.add("risk_supported")
+    if (type(claim) is not dict or set(claim) != fields
             or claim["kind"] not in ("HOLDINGS", "TW_CLOSE", "DAILY")
             or claim["day"] != now.astimezone(TAIPEI).date().isoformat()
             or not isinstance(claim["ticket"], str) or str(UUID(claim["ticket"], version=4)) != claim["ticket"]):
@@ -31,22 +35,29 @@ def run(request_id, now, call):
     def request(action, **args):
         return call(action, request_id, ticket=claim["ticket"], **args)
 
+    risk = []
     body = None
     status = "DELIVERED"
     try:
         if claim["kind"] == "DAILY":
-            body, status = daily_report(now, request, claim["rules"])
+            body, status = daily_report(now, request, claim["rules"], on_risk=risk.append)
         elif claim["kind"] == "TW_CLOSE":
             body, _ = report(now, lambda target: request("batch", target=target), lambda: request("ledger"), None)
         else:
             rules = None if claim["rules"] is None else parse_rules(json.dumps(claim["rules"]))
-            body = holdings_report(project(request("ledger"), "positions"), rules)
+            body = holdings_report(project(request("ledger"), "positions"), rules, on_risk=risk.append)
     except PermissionError:
         raise
     except Exception as error:
         missing = isinstance(error, ContractError) and str(error) in ("NOT_SESSION", "MISSING_BATCH")
         status = "UNAVAILABLE" if missing or isinstance(error, TimeoutError) else "BLOCKED"
-    if request("finish", outcome=status, body=body) is not True:
+    finish = dict(outcome=status, body=body)
+    if supports_risk:
+        finish["risk_status"] = None
+        if claim["kind"] in ("HOLDINGS", "DAILY") and status in ("DELIVERED", "PARTIAL"):
+            verified = len(risk) == 1 and risk[0] in ("ALERT", "NORMAL", "DISABLED", "UNVERIFIED")
+            finish["risk_status"] = risk[0] if verified else "UNVERIFIED"
+    if request("finish", **finish) is not True:
         raise ValueError("UNCONFIRMED")
     return status
 

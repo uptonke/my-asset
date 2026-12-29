@@ -18,7 +18,7 @@ class CloudTask(TestCase):
         self.addCleanup(self.case.doCleanups)
         self.case.daily_setup()
         self.job = str(uuid4())
-        self.claim = dict(kind="DAILY", ticket=str(uuid4()), day=close.TODAY, rules={"max_single_pct": 80})
+        self.claim = dict(risk_supported=True, kind="DAILY", ticket=str(uuid4()), day=close.TODAY, rules={"max_single_pct": 80})
         self.calls = []
         self.rows = [self.case.s.row]
 
@@ -40,13 +40,32 @@ class CloudTask(TestCase):
     def run_job(self):
         return worker.run(self.job, self.case.clock, self.call)
 
+    def test_risk_contract(self):
+        for rules, expected in (({"max_single_pct": 80}, "ALERT"), ({"max_single_pct": 100}, "NORMAL"),
+                                (None, "DISABLED"), ({"bands_pct": {"MISSING": [0, 100]}}, "UNVERIFIED")):
+            with self.subTest(expected=expected):
+                self.claim["rules"] = rules
+                self.assertEqual(self.run_job(), "DELIVERED")
+                action, args = self.calls[-1]
+                self.assertEqual(action, "finish")
+                self.assertEqual(set(args), {"ticket", "body", "outcome", "risk_status"})
+                self.assertEqual(args["risk_status"], expected)
+
+    def test_legacy_worker_rpc(self):
+        del self.claim["risk_supported"]
+        self.assertEqual(self.run_job(), "DELIVERED")
+        self.assertNotIn("risk_status", self.calls[-1][1])
+        self.claim["risk_supported"] = 1
+        with self.assertRaisesRegex(ValueError, "INVALID_CLAIM"):
+            self.run_job()
+
     def test_manual_and_scheduled_financial_parity(self):
         from aos import cloud_daily
         scheduled = []
 
         def rpc(action, day, **args):
             if action == "claim":
-                return dict(self.claim, slot=1)
+                return dict(ticket=self.claim["ticket"], rules=self.claim["rules"], slot=1, day=day, kind="DAILY")
             if action == "finish":
                 scheduled.append(args["body"])
                 return args["outcome"]
@@ -65,6 +84,7 @@ class CloudTask(TestCase):
         self.assertEqual([k for k, _ in self.calls], ["claim", "batch", "batch", "ledger", "finish"])
         self.assertIn("+33.30", self.calls[-1][1]["body"])
         self.assertNotIn("晨報", self.calls[-1][1]["body"])
+        self.assertEqual(self.calls[-1][1]["risk_status"], None)
 
     def test_holdings_without_market_or_morning(self):
         sample = terminal.TerminalReadTests()
@@ -79,17 +99,21 @@ class CloudTask(TestCase):
         self.assertEqual([k for k, _ in self.calls], ["claim", "ledger", "finish"])
         self.assertIn("估值日 2026-07-11 · 行情截止 2026-07-10", self.calls[-1][1]["body"])
         self.assertIn("550.00", self.calls[-1][1]["body"])
+        self.assertEqual(self.calls[-1][1]["risk_status"], "ALERT")
         self.assertIn("1 項超出範圍", self.calls[-1][1]["body"])
 
     def test_missing_corrupt_partial_and_calendar(self):
         self.case.morning = None
         self.assertEqual(self.run_job(), "PARTIAL")
+        self.assertEqual(self.calls[-1][1]["risk_status"], "ALERT")
         self.calls.clear()
         self.case.data[close.TODAY]["digest"] = "0" * 64
         self.assertEqual(self.run_job(), "BLOCKED")
+        self.assertEqual(self.calls[-1][1]["risk_status"], None)
         self.assertIsNone(self.calls[-1][1]["body"])
         self.case.data.clear()
         self.assertEqual(self.run_job(), "UNAVAILABLE")
+        self.assertEqual(self.calls[-1][1]["risk_status"], None)
         closed = self.case.clock - timedelta(days=1)
         self.claim["day"] = closed.date().isoformat()
         self.assertEqual(worker.run(self.job, closed, self.call), "UNAVAILABLE")

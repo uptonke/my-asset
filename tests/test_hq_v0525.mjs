@@ -132,6 +132,21 @@ test('Terminal cloudTaskRow, submitCloudTask, readCloudTaskById enforce confirma
   const snap = api.cloudTaskSnapshot([api.cloudTaskRow(summaryRow, day, false)], Date.now());
   assert.equal(snap.version, 'AOS_CLOUD_TASKS_V1');
   assert.equal('report' in snap.tasks[0], false);
+  assert.equal(snap.tasks[0].risk_status, null);
+  const sent = Date.parse('2026-12-29T02:00:00Z');
+  for (const risk_status of ['ALERT', 'NORMAL', 'DISABLED', 'UNVERIFIED', null]) {
+    for (const row of [summaryRow, { ...summaryRow, kind: 'DAILY', status: 'PARTIAL' }]) {
+      const item = api.cloudTaskRow({ ...row, risk_status }, day);
+      const snapshot = api.cloudTaskSnapshot([item], sent);
+      assert.equal(cloudTasksSummary(snapshot, sent).tasks[0].risk_status, risk_status);
+    }
+  }
+  for (const extra of [{ kind: 'TW_CLOSE' }, { status: 'BLOCKED' }, { risk_status: 'PRIVATE' },
+    { risk_status: { amount: 1 } }, { rules: {} }, { ticker: 'TEST' }, { triggers: [] }, { report: 'private' }]) {
+    const invalid = { ...summaryRow, risk_status: 'ALERT', ...extra };
+    assert.throws(() => api.cloudTaskRow(invalid, day));
+    assert.equal(cloudTasksSummary({ ...snap, sent, tasks: [invalid] }, sent), null);
+  }
 
   // Submit sends ONLY request_id (UUID v4), kind, expires_at within 60s
   api.cloudTaskKind.value = 'HOLDINGS';

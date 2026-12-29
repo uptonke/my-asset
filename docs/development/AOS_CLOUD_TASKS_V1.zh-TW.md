@@ -54,3 +54,15 @@ Validation Gate 的 aos-postgres 16 / 17 於 close_disposable 執行 [合成測�
 受理回覆須符合原 UUID 與種類。單筆讀回須符合查詢 UUID，臺北受理日期與任務狀態須符合時間欄位。私人報告依種類核對標題，盤後與日報另核對執行日期。報告保存在雲端私人佇列，HQ 僅取得狀態摘要。
 
 本段無資料庫變更。回退前端 PR 並重新載入即可，既有任務仍依原政策執行。正式關機執行、跨連線查回與漏跑告警仍待驗收。
+
+## 手動研究風險提醒摘要
+
+持有人呼叫 `aos_task_read_v1()` 時，每筆僅含 request_id、kind、day、queued_at、started_at、finished_at、status、risk_status。單筆正文 RPC、派送回執及定時日報維持原契約。風險狀態只對應該次任務，不能當成即時持倉或目前的授權狀態。
+
+- HOLDINGS 交付或 DAILY 完整／部分交付時，沿用同次報告的風險判斷。ALERT 有提醒，NORMAL 已核對且無提醒，DISABLED 未啟用，UNVERIFIED 無法核對。晨報缺件不抹除已完成的持倉核對。
+- TW_CLOSE、未交付、受阻、中斷及升級前紀錄均為 null。不得從正文補推，也不能當成 NORMAL。
+- 新版 claim 回傳 risk_supported=true。執行器於 finish 同一交易寫入正文與狀態，狀態錯誤整筆回滾。舊版 claim 無此欄位，仍使用舊版 finish。終端機和 HQ 同時接受七欄舊摘要與八欄新摘要。門檻、標的、金額、觸發明細及正文不得進入摘要。
+
+合併不安裝 SQL。另案核准後，先更新執行器及讀取端，暫停新派送並等在途任務結束，在已有佇列與執行器的資料庫單次套用[升級檔](../../sql/aos_cloud_task_risk_v1.sql)。原六參數 RPC 移至私有 schema 並撤銷直接執行權，公開入口只留七參數版本。驗收使用[拋棄式測試](../../tests/aos_cloud_task_risk.sql)，由執行器測試載入。
+
+未安裝時可直接回退程式。已安裝時另案核准後暫停派送、排空任務，在同一交易移除公開七參數函式、將私有六參數函式移回 public 並僅授予 anon 執行權，以原佇列檔的函式定義還原讀取 RPC，保留歷史欄位，再回退程式。
