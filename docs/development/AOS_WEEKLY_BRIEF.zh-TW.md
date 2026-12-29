@@ -48,3 +48,42 @@ CI 使用合成週 NAV、來源替換、過期、缺件、錯誤參數及私密�
 
 合成驗收包含各預測格、缺件與重複格、錯期、錯誤差額、權重同幅度、
 無效授權與過期清除。沿用 Q-6 回退程序，無資料庫異動。
+
+## Q-8 雲端週報狀態讀取契約
+
+這一階段提供 AOS 讀取端，尚未安裝或啟用。HQ 0.5.34 的雲端優先模式仍靠 Terminal 分享。
+保留既有量化連線與 HQ 的 `connect-src 'none'`。若要關閉 Terminal 後仍能查看，
+由有登入狀態的獨立受信任頁面呼叫下列模組，另行接上 HQ 分享通道。
+不得把 JWT、Supabase 用戶端或私人報告交給 HQ。
+
+```js
+import { readWeeklyStatus } from './assets/js/aos-weekly-status.mjs';
+const status = await readWeeklyStatus(client);
+```
+
+`client` 為已驗證的持有人 Supabase 用戶端。無參數 RPC `public.aos_weekly_status_v1()`
+只查 `portfolio_db/1`，以 `price_reader_owner_v105` 與 `auth.uid()` 驗證。
+讀取時核對發布版本、父報告與明細識別碼、週六估值日、研究權限及發布時間。
+只回傳下列三鍵，不回傳報告 ID、原文、日期、指紋、金額、持倉或提醒依據。
+
+```json
+{"version":"AOS_WEEKLY_STATUS_V1","weeklyBrief":"PARTIAL","weeklyAlert":"ALERT_UNVERIFIED"}
+```
+
+| weeklyBrief | weeklyAlert |
+| --- | --- |
+| DELIVERED | NORMAL、ALERT、UNVERIFIED、ALERT_UNVERIFIED 或 null |
+| PARTIAL | UNVERIFIED、ALERT_UNVERIFIED 或 null |
+| BLOCKED | UNVERIFIED |
+| STALE | null |
+
+基礎報告超過 168 小時或臺北估值日加八天起算過期。重新發布不延長基礎有效期。
+舊版缺提醒為 null，不得顯示正常。整筆 null 表示無可驗證狀態，包含缺件、格式錯誤、
+非持有人與離線。讀取器無快取。接收端沿用 15 秒有效期，逾時、登出、換帳號、
+撤銷、斷線與讀取失敗立即清除，丟棄前次連線的延遲回應。不可推論個別 Agent 完成。
+正文入口固定為 `./index.html#aos-weekly-brief`，以開啟後重新核對的最新私人週報為準。
+
+另行授權後才可由資料庫管理者安裝 `sql/aos_weekly_status_v1.sql`，需要 PostgreSQL 16 以上。
+不新增表或表級授權。撤銷時移除 RPC 的 authenticated 執行權，回退可直接刪除該無參數函式。
+CI 由 Validation Gate 在既有拋棄式資料庫執行 `tests/aos_weekly_status.sql`，
+另執行 `node --test tests/test_aos_weekly_status.mjs`。合併本身不會安裝 SQL。

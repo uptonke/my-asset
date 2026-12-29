@@ -241,6 +241,7 @@ jobs:
           node --test tests/test_hq_task_contract.mjs
           node --test tests/test_aos_cloud_review.mjs
           node --test tests/test_aos_meeting.mjs
+          node --test tests/test_aos_weekly_status.mjs
 
       - name: AOS local owner grants and revocation (offline)
         run: python -m unittest discover -s tests -p test_aos_owner_grants.py
@@ -385,6 +386,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d close_disposable -f tests/aos_cloud_task_worker.sql
           psql -X -v ON_ERROR_STOP=1 -d close_disposable -f tests/aos_cloud_alerts.sql
           psql -X -v ON_ERROR_STOP=1 -d close_disposable -f tests/aos_cloud_review.sql
+          psql -X -v ON_ERROR_STOP=1 -d close_disposable -f tests/aos_weekly_status.sql
           psql -X -v ON_ERROR_STOP=1 -d close_disposable \
             -f tests/aos_schedule_fixture.sql \
             -c "create temp view schedule_readback as $(cat sql/aos_schedule_readback_v1.sql)" \
