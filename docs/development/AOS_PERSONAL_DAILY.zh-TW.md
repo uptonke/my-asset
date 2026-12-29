@@ -135,3 +135,14 @@ DELIVERED 為完整交付。PARTIAL 已存日報，晨報缺件或過期。RETRY
 2. 於時段外套用 sql/aos_cron_v1.sql，確認 cron.job 的五個工作。將 GitHub repository variable AOS_CRON_SOURCE 設為 supabase，停用原生 schedule 的執行工作，保留 workflow_dispatch。若未開通私人日報，排程不讀私人資料。原有 AOS_CLOSE_ENABLED 和 AOS_DAILY_ENABLED 仍各自控制執行。
 3. 核對 cron.job_run_details、GitHub workflow_dispatch 的時間與結果和實際入庫紀錄。HTTP 成功僅證實受理，Actions 仍可能排隊。18:00 補抓與 18:35 補試沿用各自的去重檢查。
 4. 回退時以 cron.unschedule 逐一移除 aos-close-primary-v1、aos-close-retry-v1、aos-daily-primary-v1、aos-daily-retry-v1，移除 AOS_CRON_SOURCE 並撤銷 token。晨報可獨立以 cron.unschedule('aos-morning-check-v1') 停用。
+
+### P2 排程唯讀核對
+
+在已安裝上述排程且可讀取稽核資料的管理端，直接執行 [aos_schedule_readback_v1.sql](../../sql/aos_schedule_readback_v1.sql)。無須安裝、建立 RPC 或授予 HQ 權限。預設查臺北今日，回查時可將 params 的日期運算式換成指定日期，例如 `date '2026-12-29' as day`。時間均為臺北時間，active 和 schedule_matches 只反映查詢當下的設定。
+
+1. 逐一比對五個 Cron 工作的首次啟動時間與預定時間。NOT_DUE 表示尚未到點，NO_RECORD 表示已到點但無可見紀錄，應查排程異動及紀錄保留期。MULTIPLE 表示同一工作多次啟動，不能直接推論重複交付。
+2. Muse 產製由外部排程負責。對照 morning_attempts 的 publish、check、repair 及 morning_stored。若同日兩次 PRESENT，先查 Cron 次數，再以請求 ID 對照 muse-brief 函式日誌。check 不會寫入晨報。
+3. 盤後與日報另查 GitHub Actions 對應時段的 workflow_dispatch、工作結果和略過步驟。對照 market_close 的 PUBLISHED／NO_PUBLICATION 和 daily_slots 的交付狀態。空值代表沒有可見紀錄，不能據此判定休市。
+4. daily_reports 只計目前持有人的定時日報，排除手動研究。首輪已交付時，補試工作成功且仍僅一份報告才符合去重預期。超過一份須查兩個時段。首輪 RETRY 時另核對第二輪結果。撤銷驗證與同日同來源全文比對需獨立證據。
+
+查詢不含報告正文、門檻、持倉、票據或排程命令。回退只需移除查詢檔及本節。
