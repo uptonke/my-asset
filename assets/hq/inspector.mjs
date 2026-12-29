@@ -113,21 +113,37 @@ function monitorPanel(connection) {
 }
 
 function monitorResult(panel, monitor) {
-  const { run, live, at, label } = monitor;
+  const { run, live, at, label, cloud } = monitor;
   const status = panel.querySelector('.monitor-status');
   const title = (live ? '● LIVE · ' : '◇ ') + label;
   if (status.textContent !== title) status.textContent = title;
   panel.dataset.live = String(live);
   const stamp = at ? new Date(at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }) : '—';
   const sync = panel.querySelector('.monitor-sync');
-  const text = (live ? '最後同步' : '紀錄時間') + '（臺北） ' + stamp;
+  const text = (cloud ? '雲端入庫' : live ? '最後同步' : '紀錄時間') + '（臺北） ' + stamp;
   if (sync.textContent !== text) sync.textContent = text;
   const result = panel.querySelector('.monitor-result');
-  const key = run ? monitor.pin + run.status : label;
+  const key = run ? monitor.pin + run.status : cloud ? [label, monitor.day ?? '', monitor.pin ?? '', monitor.status ?? ''].join(':') : label;
   if (result.dataset.key === key) return;
   result.dataset.key = key;
   result.replaceChildren();
   if (!run) {
+    if (cloud) {
+      const heading = monitor.status === 'PUBLISHED' ? '雲端公開盤後監控 · 已發布' :
+        monitor.status === 'NO_PUBLICATION' ? '雲端公開盤後監控 · 休市・無發布' :
+        '雲端公開盤後監控 · ' + label;
+      result.append(
+        node('h3', '', heading),
+        node('p', '', '市場日期（臺北） ' + (monitor.day ?? '—')),
+      );
+      if (monitor.pin) {
+        const pin = node('code', '', 'manifest ' + monitor.pin.slice(0, 12));
+        pin.title = monitor.pin;
+        result.append(pin);
+      }
+      result.append(node('p', 'guide', '由投資終端機同步 Supabase 公開盤後狀態（aos_close.reports），不含私人持倉；下方本機 hq.json 為選用。'));
+      return;
+    }
     result.append(node('p', '', live ? '本次連線尚無執行紀錄' : '尚無可查驗的執行結果'));
     return;
   }

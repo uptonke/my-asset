@@ -5,7 +5,7 @@ import { taipeiClock, rooms, stateName } from './office.mjs';
 import { departmentConnection, projectTeam, researchStep } from './department.mjs';
 import { researchHistory } from './team.mjs';
 import { life } from './life.mjs';
-import { monitorConnection, projectMonitor, unknown } from './monitor.mjs';
+import { connectTwClose, monitorConnection, monitorId, projectMonitor, unknown } from './monitor.mjs';
 import { simulation } from './workflow.mjs';
 import { inspector, el } from './inspector.mjs';
 import { preferences, frameMeter, nextScale } from './display.mjs';
@@ -48,7 +48,8 @@ function resume() {
     return null;
   }
 }
-let monitor = unknown, department = null, quant = null, expiredQuant = null, cloudTasks = null, cloudReviews = null, nightOverride = null;
+let localMonitor = unknown, cloudMonitor = null, department = null, quant = null, expiredQuant = null, cloudTasks = null, cloudReviews = null, nightOverride = null;
+const activeMonitor = () => (localMonitor !== unknown ? localMonitor : (cloudMonitor ?? unknown));
 let office = resume() ?? simulation();
 let world = life(office.start);
 function currentWall() {
@@ -64,7 +65,7 @@ function wallKey(wall) {
 let activeWall = currentWall(),
   lastWallKey = wallKey(activeWall);
 function readFrame(t, wall = activeWall) {
-  const sample = projectMonitor(projectTeam(office.read(t, wall), department), monitor);
+  const sample = projectMonitor(projectTeam(office.read(t, wall), department), activeMonitor());
   return { ...sample, department, quant, expiredQuant, cloudTasks, cloudReviews, scene: world.advance(t, sample, wall) };
 }
 function save() {
@@ -103,7 +104,7 @@ let raf = 0,
   stats,
   draws = 0;
 const connection = monitorConnection(next => {
-  monitor = next;
+  localMonitor = next;
   el('tooltip').hidden = true;
   sampleTime = -1;
   wake();
@@ -115,7 +116,7 @@ const deptConnection = departmentConnection(next => {
   wake();
 });
 const launch = parseLaunchHash(location.hash);
-if (launch.morning || launch.quant || launch.cloudTasks) {
+if (launch.morning || launch.quant || launch.cloudTasks || launch.twClose) {
   history.replaceState(history.state, '', location.pathname + location.search);
 }
 const ui = inspector(
@@ -638,6 +639,15 @@ const cloudTasksConnected = connectCloudTasks((nextTasks, nextReviews = null) =>
   frame = readFrame(seconds);
   ui.refresh(frame);
 }, launch.cloudTasks ?? '');
+const twCloseConnected = connectTwClose(next => {
+  cloudMonitor = next;
+  el('tooltip').hidden = true;
+  sampleTime = -1;
+  frame = readFrame(seconds);
+  ui.refresh(frame);
+  wake();
+}, launch.twClose ?? '');
 if (launch.initialView === 'macro') ui.show({ kind: 'room', id: 'macro' });
 else if (launch.initialView === 'quant' && quantConnected) ui.show({ kind: 'room', id: 'quant' });
 else if (launch.initialView === 'tasks' && cloudTasksConnected) ui.show({ kind: 'tasks', tab: 'aos' });
+else if (launch.initialView === 'monitor' && twCloseConnected) ui.show({ kind: 'agent', id: monitorId });
