@@ -176,14 +176,39 @@ function resetMeter() {
   sample = frameMeter();
   frameTime = slowSamples = 0;
 }
+let wallTimer = 0;
+function syncClockText(wall) {
+  if (el('day').textContent !== wall.day) el('day').textContent = wall.day;
+  if (el('time').textContent !== wall.time) el('time').textContent = wall.time;
+}
+function tickClock() {
+  wallTimer = 0;
+  if (!active()) return;
+  const wall = currentWall();
+  syncClockText(wall);
+  const prev = frame.scene.wall;
+  const nextNight = wall.nightOverride ?? wall.night;
+  if (!prev || !!frame.scene.night !== nextNight || prev.meeting?.name !== wall.meeting?.name ||
+      prev.nextMeeting?.name !== wall.nextMeeting?.name || prev.nextTomorrow !== wall.nextTomorrow) {
+    wake();
+  }
+  wallTimer = setTimeout(tickClock, 1000 - (Date.now() % 1000) + 15);
+}
+function scheduleClock() {
+  if (!active() || wallTimer) return;
+  wallTimer = setTimeout(tickClock, 1000 - (Date.now() % 1000) + 15);
+}
 function stop() {
   cancelAnimationFrame(raf);
   clearTimeout(timer);
-  raf = timer = last = 0;
+  clearTimeout(wallTimer);
+  raf = timer = wallTimer = last = 0;
   resetMeter();
 }
 function wake() {
-  if (!active() || raf) return;
+  if (!active()) return;
+  scheduleClock();
+  if (raf) return;
   clearTimeout(timer);
   raf = requestAnimationFrame(tick);
 }
@@ -201,8 +226,7 @@ function tick(now) {
     sampleTime = sampled;
     lastWallSec = wallSec;
     frame = readFrame(seconds, wall);
-    if (el('day').textContent !== wall.day) el('day').textContent = wall.day;
-    if (el('time').textContent !== wall.time) el('time').textContent = wall.time;
+    syncClockText(wall);
     ui.refresh(frame);
   } else world.advance(seconds, frame, wall);
   const isNight = !!frame.scene.night;
@@ -240,7 +264,6 @@ function tick(now) {
   } else diagnostics();
   if (stats?.moving || (!paused && view && !reduced)) wake();
   else if (!paused) timer = setTimeout(wake, 500);
-  else timer = setTimeout(wake, 1000 - (Date.now() % 1000) + 15);
 }
 
 function release() {
