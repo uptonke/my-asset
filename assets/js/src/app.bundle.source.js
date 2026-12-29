@@ -11017,10 +11017,58 @@ chartFire.update();
         const cloudReviewReasonLabels = { CHECK_SOURCE: '查來源', CHECK_METHOD: '查方法' };
         let cloudTaskRequest, cloudTaskAuthSub, cloudTaskChannel, cloudTaskTimer;
         let cloudReviewRequest, cloudReviewModPromise, cloudReviewLastSent = 0;
+        let cloudMeetingRequest, cloudMeetingModPromise, cloudMeetingLastSent = 0, cloudMeetingPendingTimer = null;
+        let cloudMeetingRow = null, cloudMeetingSelectedId = null;
         function loadCloudReviewMod() {
             if (typeof cloudReviewModule !== 'undefined' && cloudReviewModule) return Promise.resolve(cloudReviewModule);
             if (!cloudReviewModPromise) cloudReviewModPromise = import('./aos-cloud-review.mjs?v=2');
             return cloudReviewModPromise;
+        }
+        function loadCloudMeetingMod() {
+            if (typeof cloudMeetingModule !== 'undefined' && cloudMeetingModule) return Promise.resolve(cloudMeetingModule);
+            if (!cloudMeetingModPromise) cloudMeetingModPromise = import('../hq/aos-meeting.mjs?v=1');
+            return cloudMeetingModPromise;
+        }
+        function cloudMeetingSnapshot(meeting, sent) {
+            if (!meeting) return { version: 'AOS_CLOUD_MEETINGS_V1', sent, meeting: null };
+            return {
+                version: 'AOS_CLOUD_MEETINGS_V1',
+                sent,
+                meeting: {
+                    schema_version: 'AOS_MEETING_V1',
+                    task_id: meeting.task_id,
+                    kind: meeting.kind,
+                    day: meeting.day,
+                    offsets_us: [...meeting.offsets_us],
+                },
+            };
+        }
+        function broadcastCloudMeeting(meeting) {
+            clearTimeout(cloudMeetingPendingTimer);
+            cloudMeetingPendingTimer = null;
+            if (!cloudTaskChannel || !cloudTaskSharing.value) return;
+            const now = Date.now();
+            if (now <= cloudMeetingLastSent) {
+                const expectedChannel = cloudTaskChannel;
+                const expectedRow = cloudMeetingRow;
+                cloudMeetingPendingTimer = setTimeout(() => {
+                    if (cloudTaskChannel === expectedChannel && cloudTaskSharing.value && cloudMeetingRow === expectedRow) {
+                        broadcastCloudMeeting(meeting);
+                    }
+                }, 2);
+                return;
+            }
+            cloudMeetingLastSent = now;
+            cloudTaskChannel.postMessage(cloudMeetingSnapshot(meeting, now));
+        }
+        function clearCloudMeeting(broadcast = true) {
+            cloudMeetingRequest?.abort();
+            cloudMeetingRequest = null;
+            clearTimeout(cloudMeetingPendingTimer);
+            cloudMeetingPendingTimer = null;
+            const hadRow = cloudMeetingRow !== null;
+            cloudMeetingRow = null;
+            if (broadcast && hadRow) broadcastCloudMeeting(null);
         }
         function syncCloudReviewPendingRef() {
             const openId = cloudTaskReport.value?.request_id;
@@ -11076,6 +11124,9 @@ chartFire.update();
         }
         function stopCloudTaskShare() {
             cloudReviewLastSent = 0;
+            cloudMeetingLastSent = 0;
+            cloudMeetingSelectedId = null;
+            clearCloudMeeting(false);
             if (!cloudTaskChannel) return;
             clearTimeout(cloudTaskTimer);
             cloudTaskChannel.postMessage(null);
@@ -11164,6 +11215,8 @@ chartFire.update();
         function clearCloudTaskPanel() {
             clearCloudAlerts();
             clearCloudReviewView();
+            cloudMeetingSelectedId = null;
+            clearCloudMeeting(true);
             cloudTaskRequest?.abort();
             cloudTaskRequest = null;
             cloudTaskBusy.value = false;
@@ -11528,6 +11581,50 @@ chartFire.update();
                 }
             }
         }
+        async function readCloudMeeting(task) {
+            const uid = cloudWriteBaseline?.uid;
+            const eligible = task && typeof task.request_id === 'string' &&
+                (task.status === 'DELIVERED' || (task.status === 'PARTIAL' && task.kind === 'DAILY'));
+            if (!uid || !isLoggedIn.value || !cloudHydrated.value || !eligible) {
+                clearCloudMeeting(true);
+                return null;
+            }
+            cloudMeetingRequest?.abort();
+            const controller = new AbortController();
+            cloudMeetingRequest = controller;
+            try {
+                const mod = await loadCloudMeetingMod();
+                await verifyCloudTaskOwner(uid, controller);
+                const { data, error } = await croBounded(signal =>
+                    supabase.rpc('aos_task_meeting_v1', { task_id: task.request_id }).abortSignal(signal), 15000, controller.signal);
+                if (error) throw error;
+                await verifyCloudTaskOwner(uid, controller);
+                if (controller.signal.aborted) return null;
+                if (!data || !mod.meetingReplay(task, data)) {
+                    cloudMeetingRow = null;
+                    broadcastCloudMeeting(null);
+                    return null;
+                }
+                const safe = {
+                    schema_version: 'AOS_MEETING_V1',
+                    task_id: data.task_id,
+                    kind: data.kind,
+                    day: data.day,
+                    offsets_us: [...data.offsets_us],
+                };
+                cloudMeetingRow = safe;
+                broadcastCloudMeeting(safe);
+                return safe;
+            } catch {
+                if (!controller.signal.aborted) {
+                    cloudMeetingRow = null;
+                    broadcastCloudMeeting(null);
+                }
+                return null;
+            } finally {
+                if (cloudMeetingRequest === controller) cloudMeetingRequest = null;
+            }
+        }
         async function readCloudTaskById(requestId) {
             const uid = cloudWriteBaseline?.uid;
             if (cloudTaskBusy.value || !uid || !isLoggedIn.value || !cloudHydrated.value || typeof requestId !== 'string') return;
@@ -11536,6 +11633,8 @@ chartFire.update();
             cloudTaskBusy.value = true;
             cloudTaskReport.value = null;
             clearCloudReviewView();
+            cloudMeetingSelectedId = requestId;
+            clearCloudMeeting(true);
             let loadedDelivered = null;
             try {
                 await verifyCloudTaskOwner(uid, controller);
@@ -11545,6 +11644,7 @@ chartFire.update();
                 await verifyCloudTaskOwner(uid, controller);
                 if (!controller.signal.aborted) {
                     if (data === null) {
+                        cloudMeetingSelectedId = null;
                         cloudTaskStatus.value = '查無此請求紀錄（' + requestId.slice(0, 8) + '）。未以舊報告替代。';
                         return;
                     }
@@ -11556,11 +11656,14 @@ chartFire.update();
                         ? row.label + '（報告正文僅顯示於私人終端機）'
                         : row.label + '（目前無可閱讀報告）';
                     if (row.delivered && row.body) loadedDelivered = row.request_id;
+                    else cloudMeetingSelectedId = null;
                 }
             } catch {
                 if (!controller.signal.aborted) {
                     cloudTaskReport.value = null;
+                    cloudMeetingSelectedId = null;
                     clearCloudReviewView();
+                    clearCloudMeeting(true);
                     cloudTaskStatus.value = '無法讀取單筆雲端研究報告，請確認登入與連線後重試。';
                 }
             } finally {
@@ -11571,6 +11674,9 @@ chartFire.update();
             }
             if (loadedDelivered && cloudTaskReport.value?.request_id === loadedDelivered) {
                 await readCloudReview(loadedDelivered);
+                if (cloudTaskReport.value?.request_id === loadedDelivered) {
+                    await readCloudMeeting(cloudTaskReport.value);
+                }
             }
         }
         async function submitCloudTask() {
@@ -11637,16 +11743,96 @@ chartFire.update();
             const channel = new BroadcastChannel(key);
             cloudTaskChannel = channel;
             cloudReviewLastSent = 0;
+            cloudMeetingLastSent = 0;
             cloudTaskSharing.value = true;
             cloudTaskShareNotice.value = '等待 HQ 連線，請允許開啟新分頁。';
             let busy = false;
+            const uuid4Re = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+            async function syncChannelMeeting(list) {
+                if (channel !== cloudTaskChannel || uid !== cloudWriteBaseline?.uid ||
+                    !isLoggedIn.value || !cloudHydrated.value) return;
+                const targetId = cloudMeetingSelectedId || cloudTaskReport.value?.request_id || null;
+                const selectedTask = targetId
+                    ? list.find(item => item && item.request_id === targetId &&
+                        (item.status === 'DELIVERED' || (item.status === 'PARTIAL' && item.kind === 'DAILY')))
+                    : null;
+                if (!selectedTask) {
+                    cloudMeetingSelectedId = null;
+                    cloudMeetingRow = null;
+                    broadcastCloudMeeting(null);
+                    return;
+                }
+                try {
+                    const mod = await loadCloudMeetingMod();
+                    if (channel !== cloudTaskChannel || uid !== cloudWriteBaseline?.uid ||
+                        !isLoggedIn.value || !cloudHydrated.value) return;
+                    const res = await supabase.rpc('aos_task_meeting_v1', { task_id: selectedTask.request_id });
+                    if (channel !== cloudTaskChannel || uid !== cloudWriteBaseline?.uid ||
+                        !isLoggedIn.value || !cloudHydrated.value) return;
+                    if (res?.error || !res?.data || !mod.meetingReplay(selectedTask, res.data)) {
+                        cloudMeetingRow = null;
+                        broadcastCloudMeeting(null);
+                        return;
+                    }
+                    const safe = {
+                        schema_version: 'AOS_MEETING_V1',
+                        task_id: res.data.task_id,
+                        kind: res.data.kind,
+                        day: res.data.day,
+                        offsets_us: [...res.data.offsets_us],
+                    };
+                    cloudMeetingRow = safe;
+                    broadcastCloudMeeting(safe);
+                } catch {
+                    if (channel === cloudTaskChannel && uid === cloudWriteBaseline?.uid &&
+                        isLoggedIn.value && cloudHydrated.value) {
+                        cloudMeetingRow = null;
+                        broadcastCloudMeeting(null);
+                    }
+                }
+            }
             cloudTaskTimer = setTimeout(() => {
                 stopCloudTaskShare();
                 cloudTaskShareNotice.value = '未收到 HQ 回應，已停止分享。';
             }, 30000);
             channel.onmessage = async event => {
-                if (channel !== cloudTaskChannel || busy || event.data !== 'READ') return;
+                if (channel !== cloudTaskChannel) return;
                 if (uid !== cloudWriteBaseline?.uid || !isLoggedIn.value || !cloudHydrated.value) return stopCloudTaskShare();
+                if (event.data && typeof event.data === 'object' && !Array.isArray(event.data) &&
+                    event.data.version === 'AOS_CLOUD_MEETING_SELECT_V1' &&
+                    Object.keys(event.data).sort().join() === 'task_id,version') {
+                    const reqId = event.data.task_id;
+                    if (reqId === null) {
+                        cloudMeetingSelectedId = null;
+                        cloudMeetingRow = null;
+                        broadcastCloudMeeting(null);
+                        return;
+                    }
+                    if (typeof reqId !== 'string' || !uuid4Re.test(reqId)) {
+                        cloudMeetingSelectedId = null;
+                        cloudMeetingRow = null;
+                        broadcastCloudMeeting(null);
+                        return;
+                    }
+                    cloudMeetingSelectedId = reqId;
+                    cloudMeetingRow = null;
+                    let list = cloudTaskRows.value;
+                    if (!list.length) {
+                        try {
+                            const { data, error } = await supabase.rpc('aos_task_read_v1');
+                            if (!error && channel === cloudTaskChannel && uid === cloudWriteBaseline?.uid &&
+                                isLoggedIn.value && cloudHydrated.value) {
+                                list = cloudTaskListView(data, taipeiDayNow());
+                                cloudTaskRows.value = list;
+                            }
+                        } catch {
+                            list = [];
+                        }
+                    }
+                    await syncChannelMeeting(list);
+                    return;
+                }
+                if (busy || event.data !== 'READ') return;
                 clearTimeout(cloudTaskTimer);
                 cloudTaskTimer = setTimeout(stopCloudTaskShare, 125000);
                 busy = true;
@@ -11692,6 +11878,7 @@ chartFire.update();
                     } catch {
                         // Fail closed: omit review projection when review RPC or module is unavailable.
                     }
+                    await syncChannelMeeting(list);
                 } catch {
                     if (channel === cloudTaskChannel) cloudTaskShareNotice.value = '無法核對雲端任務狀態，未傳送至 HQ。';
                 } finally {

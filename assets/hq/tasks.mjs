@@ -162,7 +162,7 @@ const phaseTime = new Intl.DateTimeFormat('zh-TW', {
   hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
 });
 
-export function taskPanel(node, selection, session, open) {
+export function taskPanel(node, selection, session, open, onSelectMeeting = null) {
   const panel = node('section', 'task-board');
   const switches = node('div', 'task-switch');
   const aos = node('button', '', 'AOS 任務');
@@ -351,6 +351,15 @@ export function taskPanel(node, selection, session, open) {
         jump.target = '_blank';
         jump.rel = 'noopener noreferrer';
         meta.append(jump);
+      }
+      if (item.meetingEligible && onSelectMeeting) {
+        const replay = node('button', 'cloud-replay-btn', '協作回放');
+        replay.type = 'button';
+        replay.onclick = () => {
+          onSelectMeeting(item.requestId);
+          open({ kind: 'room', id: 'meeting', origin: selection });
+        };
+        meta.append(replay);
       }
       li.append(top, state, meta);
       return li;

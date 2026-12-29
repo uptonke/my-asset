@@ -409,6 +409,7 @@ export function cloudTasksView(cloudTasks, terminalHref = './index.html', cloudR
     const reviewInfo = reviewState ? cloudReviewMeta[reviewState] : null;
     return {
       requestId: row.request_id,
+      kind: row.kind,
       kindLabel: taskKindLabels[row.kind] ?? row.kind,
       day: row.day,
       status: row.status,
@@ -421,6 +422,7 @@ export function cloudTasksView(cloudTasks, terminalHref = './index.html', cloudR
       reviewTone: reviewInfo ? reviewInfo.tone : null,
       reviewLabel: reviewInfo ? reviewInfo.shortLabel : null,
       reportHref: delivered ? reportJumpHref(href, row.request_id) : null,
+      meetingEligible: row.status === 'DELIVERED' || (row.status === 'PARTIAL' && row.kind === 'DAILY'),
     };
   });
   return {

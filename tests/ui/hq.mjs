@@ -1843,6 +1843,21 @@ async function cloudTasksProjection(page, mobile) {
     if (location.hash !== '#' + id) return;
     const channel = window.cloudTasksFixture = new BroadcastChannel(id);
     channel.onmessage = event => {
+      if (event.data && event.data.version === 'AOS_CLOUD_MEETING_SELECT_V1' &&
+          event.data.task_id === '11111111-1111-4111-8111-111111111111') {
+        channel.postMessage({
+          version: 'AOS_CLOUD_MEETINGS_V1',
+          sent: Date.now(),
+          meeting: {
+            schema_version: 'AOS_MEETING_V1',
+            task_id: '11111111-1111-4111-8111-111111111111',
+            kind: 'HOLDINGS',
+            day: '2025-01-02',
+            offsets_us: [0, 3, 3, 9],
+          },
+        });
+        return;
+      }
       if (event.data !== 'READ') return;
       const now = Date.now();
       channel.postMessage({
@@ -1876,6 +1891,7 @@ async function cloudTasksProjection(page, mobile) {
   assert.equal(await box.locator('.cloud-task-review[data-review="awaiting"]').count(), 1);
   assert.equal(await box.locator('.cloud-jump-link').count(), 1);
   assert.equal(await box.locator('.cloud-jump-link').getAttribute('href'), './index.html#cloud-task-11111111-1111-4111-8111-111111111111');
+  assert.equal(await box.locator('.cloud-replay-btn').count(), 1);
   const link = box.locator('.cloud-task-terminal');
   assert.equal(await link.getAttribute('href'), './index.html');
   assert.equal(await link.getAttribute('target'), '_blank');
@@ -1885,6 +1901,20 @@ async function cloudTasksProjection(page, mobile) {
   assert.match(await riskLine.innerText(), /雲端手動研究風險提醒 · 有提醒.*持倉分析/);
   assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
   await screenshot(page, mobile ? 'cloud-tasks-hq-mobile' : 'cloud-tasks-hq-desktop');
+  await box.locator('.cloud-replay-btn').click();
+  assert.equal(await page.innerText('#heading'), '主管會議室');
+  const replayBox = page.locator('.meeting-replay[data-source="live"]');
+  await replayBox.waitFor({ state: 'visible', timeout: 5000 });
+  const replayText = await replayBox.innerText();
+  assert.match(replayText, /研究協作回放 · 持倉分析 · 臺北 2025-01-02 · 請求 11111111/);
+  assert.match(replayText, /\+9 µs.*無法推算絕對會議時刻.*與實際耗時分開.*非即時會議/s);
+  assert.equal(await replayBox.locator('.replay-event').count(), 10);
+  assert.match(replayText, /CIO 提交結果.*CRO 提交結果.*CIO 交給 AUDITOR.*CRO 交給 AUDITOR.*稽核提交重現結果/s);
+  assert.equal(await page.locator('.meeting-panel[data-source="sim"]').count(), 1);
+  assert.equal(await page.locator('#directory .room[data-id="meeting"] .replay-badge').innerText(), '回放');
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await page.click('#back');
+  await box.waitFor({ state: 'visible' });
   await page.click('#pending');
   await page.getByRole('button', { name: 'AOS 審核' }).click();
   const reviewBox = page.locator('.cloud-review-box[data-source="live"]');
@@ -1928,6 +1958,7 @@ async function cloudTasksProjection(page, mobile) {
   assert.equal(await page.locator('.team-task .risk-task-line').isVisible(), false);
   assert.equal(await page.locator('#directory .room[data-id="risk"]').getAttribute('data-risk'), 'none');
   assert.equal(await page.locator('#directory .room[data-id="risk"] .risk-badge').innerText(), '');
+  assert.equal(await page.locator('#directory .room[data-id="meeting"] .replay-badge').innerText(), '');
 }
 
 async function unifiedLaunchProjection(page) {

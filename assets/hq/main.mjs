@@ -1,5 +1,6 @@
 import { connectQuant } from './quant.mjs';
 import { connectCloudTasks } from './cloud-tasks.mjs';
+import { createMeetingReplayController } from './meeting-replay.mjs';
 import { parseLaunchHash } from './launch.mjs';
 import { taipeiClock, rooms, stateName } from './office.mjs';
 import { departmentConnection, projectTeam, researchStep } from './department.mjs';
@@ -48,7 +49,7 @@ function resume() {
     return null;
   }
 }
-let localMonitor = unknown, cloudMonitor = null, department = null, quant = null, expiredQuant = null, cloudTasks = null, cloudReviews = null, nightOverride = null;
+let localMonitor = unknown, cloudMonitor = null, department = null, quant = null, expiredQuant = null, cloudTasks = null, cloudReviews = null, cloudMeeting = null, cloudTasksControl = null, nightOverride = null;
 const activeMonitor = () => (localMonitor !== unknown ? localMonitor : (cloudMonitor ?? unknown));
 let office = resume() ?? simulation();
 let world = life(office.start);
@@ -64,9 +65,31 @@ function wallKey(wall) {
 }
 let activeWall = currentWall(),
   lastWallKey = wallKey(activeWall);
+function applyReplayCues(sample, scene) {
+  if (!cloudMeeting?.playing) return;
+  if (cloudMeeting.submitting?.member) {
+    const id = cloudMeeting.submitting.member.id;
+    const person = scene.people[id];
+    if (person && !sample.agents[id]?.department && !person.discussion) {
+      person.chat = true;
+      person.label = '研究協作回放 · 提交結果';
+    }
+    return;
+  }
+  if (cloudMeeting.currentEvent?.type === 'JOIN' && cloudMeeting.currentEvent.member) {
+    const id = cloudMeeting.currentEvent.member.id;
+    const person = scene.people[id];
+    if (person && !sample.agents[id]?.department && !person.discussion) {
+      person.active = true;
+      person.label = '研究協作回放 · 參與';
+    }
+  }
+}
 function readFrame(t, wall = activeWall) {
   const sample = projectMonitor(projectTeam(office.read(t, wall), department), activeMonitor());
-  return { ...sample, department, quant, expiredQuant, cloudTasks, cloudReviews, scene: world.advance(t, sample, wall) };
+  const scene = world.advance(t, sample, wall);
+  applyReplayCues(sample, scene);
+  return { ...sample, department, quant, expiredQuant, cloudTasks, cloudReviews, cloudMeeting, scene };
 }
 function save() {
   try {
@@ -115,6 +138,24 @@ const deptConnection = departmentConnection(next => {
   sampleTime = -1;
   wake();
 });
+const meetingReplayCtrl = createMeetingReplayController(next => {
+  cloudMeeting = next;
+  frame = readFrame(seconds);
+  ui?.refresh(frame);
+  wake();
+});
+const meetingActions = {
+  replay: () => meetingReplayCtrl.replay(el('reduced').checked),
+  stop: () => meetingReplayCtrl.stop(),
+  clear: () => {
+    meetingReplayCtrl.clear();
+    cloudTasksControl?.selectMeeting(null);
+  },
+  select: taskId => {
+    meetingReplayCtrl.clear();
+    return cloudTasksControl?.selectMeeting(taskId) ?? false;
+  },
+};
 const launch = parseLaunchHash(location.hash);
 if (launch.morning || launch.quant || launch.cloudTasks || launch.twClose) {
   history.replaceState(history.state, '', location.pathname + location.search);
@@ -132,7 +173,8 @@ const ui = inspector(
     view.locate(level, person, inset);
     wake();
   },
-  launch.morning ?? ''
+  launch.morning ?? '',
+  meetingActions
 );
 function applyPreferences() {
   speed = prefs.speed ?? 1;
@@ -239,7 +281,10 @@ function tick(now) {
     activeWall = wall;
     frame = readFrame(seconds, activeWall);
     ui.refresh(frame);
-  } else world.advance(seconds, frame, activeWall);
+  } else {
+    world.advance(seconds, frame, activeWall);
+    applyReplayCues(frame, frame.scene);
+  }
   const isNight = !!frame.scene.night;
   const jumpLabel = nightOverride === null
     ? (isNight ? '預覽日間光影（目前即時夜間）' : '預覽夜間光影（目前即時日間）')
@@ -366,6 +411,7 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('pagehide', () => {
   deptConnection.stop();
+  meetingReplayCtrl.clear();
   save();
   pageActive = false;
   stop();
@@ -424,6 +470,7 @@ el('jumpTime').onclick = () => {
 };
 el('reduced').onchange = () => {
   remember({ reduced: el('reduced').checked });
+  if (el('reduced').checked) meetingReplayCtrl.stop();
   stop();
   diagnostics();
   wake();
@@ -633,12 +680,15 @@ const quantConnected = connectQuant((lines, expired = null) => {
   frame = readFrame(seconds);
   ui.refresh(frame);
 }, launch.quant ?? '');
-const cloudTasksConnected = connectCloudTasks((nextTasks, nextReviews = null) => {
+const cloudTasksConnected = connectCloudTasks((nextTasks, nextReviews = null, nextMeeting = null) => {
   cloudTasks = nextTasks;
   cloudReviews = nextReviews;
+  meetingReplayCtrl.sync(nextMeeting, el('reduced').checked);
   frame = readFrame(seconds);
   ui.refresh(frame);
-}, launch.cloudTasks ?? '');
+}, launch.cloudTasks ?? '', control => {
+  cloudTasksControl = control;
+});
 const twCloseConnected = connectTwClose(next => {
   cloudMonitor = next;
   el('tooltip').hidden = true;
