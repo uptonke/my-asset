@@ -265,6 +265,8 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     menu = el('rooms');
   const session = taskSession();
   const research = researchPanel(node, session);
+  const cloudSummary = node('p', 'guide cloud-summary');
+  cloudSummary.hidden = true;
   let board, lastLiveAt, dispatch = null;
   let currentFloor = floors[0];
   let lastFrame, used;
@@ -885,7 +887,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (kind === 'tasks') {
       board = taskPanel(node, next, session, show);
       updateMorning();
-      detail.append(board.panel);
+      detail.append(cloudSummary, board.panel);
     }
     if (kind === 'grants') {
       if (next.plan === 'daily') detail.append(node('p', 'guide grant-context',
@@ -1351,6 +1353,10 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   return {
     refresh,
     syncFold,
+    cloudTasks(text) {
+      cloudSummary.textContent = text;
+      cloudSummary.hidden = false;
+    },
     show,
     labels,
     directory,

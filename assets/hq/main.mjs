@@ -1,3 +1,4 @@
+import { connectCloudTasks } from './cloud-tasks.mjs';
 import { connectQuant } from './quant.mjs';
 import { taipeiClock, rooms, stateName } from './office.mjs';
 import { departmentConnection, projectTeam, researchStep } from './department.mjs';
@@ -627,3 +628,4 @@ if (connectQuant((lines, expired = null) => {
   frame = readFrame(seconds);
   ui.refresh(frame);
 })) ui.show({ kind: 'room', id: 'quant' });
+if (connectCloudTasks(ui.cloudTasks)) ui.show({ kind: 'tasks' });

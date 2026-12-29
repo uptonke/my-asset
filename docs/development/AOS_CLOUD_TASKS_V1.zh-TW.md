@@ -16,7 +16,7 @@ Portfolio Terminal 在持有人確認後，以登入身分呼叫 aos_task_submit
 - 私有 claim(request_id) 僅能成功一次，取得當次票據、種類與臺北執行日。狀態為 RUNNING。
 - 私有 finish(request_id, ticket, outcome, body) 需相同有效票據。成功交付 DELIVERED 或日報部分交付 PARTIAL 需提供 1 至 262144 bytes 的非空報告。BLOCKED、UNAVAILABLE 不可附報告。完成後不可覆寫。
 - 排隊或執行各逾 15 分鐘（含）、跨臺北日、授權失效均顯示 INTERRUPTED。不得用前一份報告補上。私有 claim 和 finish 不授權給 anon、authenticated 或 service_role。
-- aos_task_read_v1() 依受理時間回傳最近 20 筆，不含內部權限、票據與正文。aos_task_read_v1(request_id) 查單筆並附 report，查無回傳 null。資料可跨連線與日期保存。HQ 仍維持 connect-src 'none'，未接雲端讀取。後續由終端機篩出必要狀態，報告正文留在私人終端機。
+- aos_task_read_v1() 依受理時間回傳最近 20 筆，不含內部權限、票據與正文。aos_task_read_v1(request_id) 查單筆並附 report，查無回傳 null。資料可跨連線與日期保存。HQ 仍維持 connect-src 'none'，未接雲端讀取。由終端機篩出必要狀態，報告正文留在私人終端機。
 
 ## 第二段執行器
 
@@ -45,4 +45,12 @@ Validation Gate 的 aos-postgres 16 / 17 於 close_disposable 執行 [合成測�
 
 同一拋棄式資料庫在 Cron fixture 後執行 [執行器權限測試](../../tests/aos_cloud_task_worker.sql)。財務 CI 執行 `python -m unittest discover -s tests -p test_aos_cloud_task_worker.py`，含同來源定時與手動日報全文對照。
 
-下一段由 Portfolio Terminal 受理、讀回及提供 HQ 最小狀態。正式關機執行、跨連線查回與漏跑告警仍待驗收。見 [ADR 0038](../adr/0038-aos-cloud-tasks.md)。
+## 第三段終端機與 HQ
+
+登入 Portfolio Terminal，進入 AGENT 研究工作台的「雲端研究任務」。選擇持倉研究、台股盤後或個人日報，確認派送後只送 UUID、種類及 50 秒期限。收到排隊狀態後可關閉終端機。未確認時，以「核對原請求」查詢同一 UUID，禁止自動重送。關閉、切換區段或登出會清除本頁狀態，回來請先查詢最近 20 筆。
+
+「查詢最近 20 筆」依受理時間列出跨日摘要。更新單筆或閱讀後聚焦該筆，重新查詢可回清單。單筆 RPC 可能包含私人正文，只有按下閱讀才以純文字呈現。帳號變更與頁面離開取消在途讀取。
+
+「分享狀態快照至 HQ」開啟同源分頁的任務中心。AOS_CLOUD_TASKS_V1 只含版本、核對時間 sent（Unix 毫秒）及 tasks，每筆僅臺北日期 day、種類 kind 與狀態 status。無 ID、授權、金額、持倉、規則或報告。自核對起最多 60 秒有效，重新查詢、關閉或登出停止分享。HQ 不連 Supabase、不自動更新、不改本機任務或動畫。資料庫撤銷不會主動通知已開啟的快照。
+
+UI Acceptance 執行 `node --test tests/test_hq_v0525.mjs` 與合成瀏覽器抽樣。正式關機執行、跨連線查回及漏跑告警仍待驗收。此段無資料庫變更，可回退前端 PR 並重新載入兩個頁面。已受理任務仍依原政策執行。見 [ADR 0038](../adr/0038-aos-cloud-tasks.md)。
