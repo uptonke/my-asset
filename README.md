@@ -4,15 +4,20 @@ Portfolio accounting, market data, performance attribution, risk and research da
 
 ## Start here
 
+- [文件索引 · Portfolio and research](docs/README.md)
+- [開發文件 · AOS, HQ, UI and development](docs/development/README.md)
 - [AI and contributor instructions](AGENTS.md)
 - [Architecture and module entry points](docs/development/ARCHITECTURE.md)
 - [Domain glossary](GLOSSARY.md)
 - [Architecture decision records](docs/adr/README.md)
+- [Security policy](SECURITY.md)
+
+### Development workflow
+
 - [DEV foundation and follow-on roadmap](docs/development/DEV_V101_V102.md)
 - [Requirements and financial TDD](docs/development/DEV_V103_V104.md)
 - [Debugging and verification](docs/development/DEV_V105_V106.md)
 - [Security and release governance](docs/development/DEV_V107.md)
-- [Security policy](SECURITY.md)
 - [Development memory and handoff](docs/development/DEVELOPMENT_MEMORY.md)
 - [Skill enforcement](docs/development/DEV_V108_V109.md)
 - [Architecture and technical debt](docs/development/DEV_V110.md)
