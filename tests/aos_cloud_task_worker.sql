@@ -115,3 +115,4 @@ begin
 end $$;
 
 \ir aos_cloud_task_risk.sql
+\ir aos_meeting.sql

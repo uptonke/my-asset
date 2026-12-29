@@ -38,7 +38,7 @@ def post_worker(path, header, key, payload):
         conn.close()
 
 
-def daily_report(now, request, rules, *, on_risk=None):
+def daily_report(now, request, rules, *, on_risk=None, progress=None):
     partial = False
 
     def morning():
@@ -50,7 +50,7 @@ def daily_report(now, request, rules, *, on_risk=None):
     if rules is not None:
         rules = parse_rules(json.dumps(rules))
     body, _ = report(now, lambda target: request("batch", target=target),
-                     lambda: request("ledger"), None, get_morning=morning, rules=rules, on_risk=on_risk)
+                     lambda: request("ledger"), progress, get_morning=morning, rules=rules, on_risk=on_risk)
     return body, "PARTIAL" if partial else "DELIVERED"
 
 
