@@ -109,6 +109,15 @@ async function benchmark() {
   }
   await page.close();
 }
+async function checkSignals(page) {
+  const labels = await page.locator('.signal:visible').evaluateAll(nodes =>
+    nodes.map(node => node.getBoundingClientRect().toJSON()));
+  assert.ok(labels.length <= 4);
+  for (const [i, a] of labels.entries())
+    for (const b of labels.slice(i + 1))
+      assert.ok(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+}
+
 async function walkThrough() {
   const { page, files } = await open();
   await page.addInitScript(() => {
@@ -128,6 +137,7 @@ async function walkThrough() {
   assert(renderer.includes('/assets/hq/view.mjs'));
   assert(renderer.includes('/assets/hq/vendor/three.module.min.js'));
   const canvas = page.locator('#office3d');
+  await checkSignals(page);
   const first = await screenshot(page, 'office');
   const png = PNG.sync.read(first);
   // Dark furniture/agents, varied room colours and the centre of the cutaway.
@@ -230,7 +240,9 @@ async function walkThrough() {
   await page.fill('.filters input', 'Kai');
   assert.equal(await page.locator('#detail .row').count(), 1);
   await page.keyboard.press('Tab'); // state filter
-  await page.keyboard.press('Tab'); // first result
+  await page.keyboard.press('Tab');
+  assert.equal(await page.locator('.member-source:focus').count(), 1);
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   assert.equal(await page.innerText('#heading'), '成員資料');
   await page.click('#back');
@@ -507,7 +519,7 @@ async function portraitControls() {
     assert.ok(width > 450 && height >= 44);
     await room.tap({ position: { x: width - 12, y: height / 2 } });
     assert.equal(await page.innerText('#heading'), title);
-    assert.match(await page.innerText('.summary'), /編制 . 人 · 已完成 . · 待核准 . · 受阻 ./);
+    assert.match(await page.innerText('.summary'), /^編制 \d+ 人 · 模擬活動 · 已完成 \d+ · 待核准 \d+ · 受阻 \d+$/);
     await page.click('#close');
   }
   assert.ok(
@@ -550,6 +562,7 @@ async function portraitControls() {
   await page.click('#retry');
   await rendered(page);
   await page.mouse.move(2, 2);
+  await checkSignals(page);
   await screenshot(page, 'portrait');
   const checkPins = async (expected) => {
     const pins = await page
@@ -588,6 +601,28 @@ async function portraitControls() {
   assert.equal(await page.getAttribute('#foldPanel', 'aria-expanded'), 'false');
   assert.ok((await page.innerText('#foldPanel')).includes(member));
   assert.ok(parseInt(await page.innerText('#zoom')) >= 200);
+  await page.click('#close');
+  await page.tap('#tasks');
+  const fold = page.locator('#foldPanel');
+  await page.selectOption('.research-plan select', 'tw-close');
+  await fold.tap();
+  assert.equal(await fold.getAttribute('aria-expanded'), 'false');
+  assert.match(await fold.innerText(), /AOS 任務.*公開監控.*狀態未知/s);
+  assert.ok(await page.isHidden('#detail'));
+  assert.ok((await page.locator('#panel').boundingBox()).height < 90);
+  await screenshot(page, 'tasks-compact-mobile');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.inputValue('.research-plan select'), 'tw-close');
+  await page.getByRole('button', { name: '研究成果', exact: true }).tap();
+  await fold.tap();
+  assert.match(await fold.innerText(), /研究成果.*審核狀態未知/s);
+  await fold.tap();
+  await page.getByRole('button', { name: '模擬任務', exact: true }).tap();
+  await page.selectOption('.sim-tasks select', 'assigned');
+  await fold.tap();
+  assert.match(await fold.innerText(), /模擬任務.*我指派的.*無符合任務/s);
+  await fold.tap();
+  assert.equal(await page.inputValue('.sim-tasks select'), 'assigned');
   await page.click('#close');
   await page.click('#plus');
   await page.keyboard.press('r');
@@ -663,6 +698,164 @@ async function portraitControls() {
   await page.reload();
   await page.waitForSelector('#directory');
   assert.equal(await page.innerText('#speed [aria-pressed=true]'), '1×');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => sessionStorage.setItem('hq.display.v1', JSON.stringify({ mode: '3d', reduced: true, labels: true })));
+  const quantKey = 'quant-' + crypto.randomUUID();
+  await page.addInitScript(id => {
+    if (location.hash !== '#' + id) return;
+    const channel = window.quantCompactFixture = new BroadcastChannel(id);
+    channel.onmessage = event => {
+      if (event.data !== 'READ') return;
+      const sent = Date.now();
+      channel.postMessage({ version: 'AOS_QUANT_STATUS_V1', sent, econ: sent - 1000,
+        gmm: 'OK', alignment: 'OK', factor: 'RESEARCH_ONLY', acf: 'CLEAR', mc: 'RESEARCH_ONLY', mcAt: sent - 1000 });
+    };
+  }, quantKey);
+  await page.goto(url + '?compact#' + quantKey);
+  await rendered(page);
+  await page.locator('.quant-status[data-source="live"]').waitFor();
+  await fold.tap();
+  assert.equal(await fold.getAttribute('data-source'), 'live');
+  assert.match(await fold.innerText(), /量化研究部.*LIVE · 終端機已連線/s);
+  assert.equal(await page.locator('.pin[data-id="quant"].quant-live').count(), 1);
+  await delay(5);
+  await page.evaluate(() => {
+    window.quantCompactFixture.onmessage = null;
+    const sent = Date.now();
+    window.quantCompactFixture.postMessage({ version: 'AOS_QUANT_STATUS_V1', sent, econ: sent - 8 * 86400000,
+      gmm: 'OK', alignment: 'OK', factor: 'RESEARCH_ONLY', acf: 'CLEAR', mc: 'STALE', mcAt: null });
+  });
+  await page.locator('#foldPanel[data-source="stale"]').waitFor();
+  assert.match(await fold.innerText(), /量化研究部.*資料已過期/s);
+  assert.doesNotMatch(await fold.innerText(), /LIVE/);
+  assert.equal(await page.locator('.pin[data-id="quant"].quant-live').count(), 0);
+  assert.equal(await page.locator('.pin[data-id="quant"][data-source="stale"]').count(), 1);
+  await page.evaluate(() => {
+    window.quantCompactFixture.postMessage(null);
+    window.quantCompactFixture.close();
+  });
+  await page.locator('#foldPanel[data-source="unknown"]').waitFor();
+  assert.match(await fold.innerText(), /量化研究部.*終端機未連線/s);
+  assert.equal(await page.locator('.pin[data-id="quant"].quant-live').count(), 0);
+  await fold.tap();
+  assert.equal(await fold.getAttribute('data-source'), null);
+  await page.locator('.quant-status[data-source="unknown"]').waitFor();
+  await page.evaluate(() => {
+    const portfolio = 'synthetic-mobile-daily';
+    const stream = crypto.randomUUID();
+    const run_id = crypto.randomUUID();
+    const changed_at = Date.now() - 1000;
+    let seq = 0;
+    window.dailyCompactFixture = {
+      day: new Date(Date.now() + 28800000).toISOString().slice(0, 10),
+      status: 'DENIED',
+    };
+    window.riskCompactFixture = { status: 'ALERT' };
+    const priorTaskRun = crypto.randomUUID();
+    const priorTaskReq = crypto.randomUUID();
+    window.tasksCompactFixture = {};
+    const snapshot = name => {
+      if (name === 'dept.json') return { version: 'AOS_DEPT_STATUS_V1', dept: 'research', stream, seq: ++seq,
+        run_id, phase: 'COMPLETE', changed_at, updated_at: Date.now() };
+      if (name === 'daily.json') return { version: 'AOS_DAILY_MONITOR_V1', stream,
+        day: window.dailyCompactFixture.day, status: window.dailyCompactFixture.status };
+      if (name === 'risk.json') {
+        const day = window.riskCompactFixture.day ?? new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' }).format(Date.now());
+        return { version: 'AOS_RISK_STATUS_V1', stream, run_id, changed_at, day,
+          status: window.riskCompactFixture.status, ...(window.riskCompactFixture.extra ?? {}) };
+      }
+      if (name === 'tasks.json') {
+        const day = window.tasksCompactFixture.day ?? new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' }).format(Date.now());
+        return {
+          version: 'AOS_TASK_HISTORY_V1', stream, day,
+          tasks: [
+            { request_id: priorTaskReq, run_id: priorTaskRun, kind: 'HOLDINGS',
+              started_at: changed_at - 4, finished_at: changed_at - 2, state: 'COMPLETE' },
+            { request_id: null, run_id, kind: 'DAILY',
+              started_at: changed_at - 1, finished_at: changed_at, state: 'COMPLETE', ...(window.tasksCompactFixture.extra ?? {}) },
+          ],
+        };
+      }
+      return {};
+    };
+    let reply = { nonce: crypto.randomUUID() };
+    window.showDirectoryPicker = async () => ({
+      name: 'hq-owner-mob00001',
+      getFileHandle: async name => ({
+        getFile: async () => new File([JSON.stringify(name === 'owner.json' ?
+          { version: 'HQ_OWNER_V1', portfolio } : name === 'reply.json' ? reply : snapshot(name))], name),
+        createWritable: async () => ({
+          write: async raw => {
+            const command = JSON.parse(raw);
+            if (command.nonce !== reply.nonce || command.action !== 'list') throw Error();
+            reply = { id: command.id, nonce: crypto.randomUUID(), ok: true, grants: [], checked: Date.now(),
+              terminal: ['positions', 'transactions'], twClose: true, dailyAvailable: true, autoDaily: true };
+          },
+          close: async () => {},
+        }),
+      }),
+    });
+  });
+  await page.click('#settings');
+  await page.click('#privateGrants');
+  await page.click('.grants > .grant-connect');
+  await page.locator('.dept-status[data-live="true"]').waitFor({ timeout: 8000 });
+  await page.click('#tasks');
+  await page.locator('.team-task .daily-status[data-state="alert"]').waitFor({ timeout: 5000 });
+  await fold.tap();
+  await page.locator('#foldPanel[data-daily="alert"]').waitFor();
+  const compactAlert = await fold.innerText();
+  assert.match(compactAlert, /AOS 任務.*本機日報異常 · 已暫停/s);
+  assert.doesNotMatch(compactAlert, /最近完成/);
+  await screenshot(page, 'tasks-daily-compact-mobile');
+  await page.evaluate(() => { window.dailyCompactFixture.status = 'RETRY'; });
+  await page.locator('#foldPanel[data-daily="retry"]').waitFor({ timeout: 5000 });
+  assert.match(await fold.innerText(), /本機日報等待重試.*18:35 補試/);
+  await page.evaluate(() => { window.dailyCompactFixture.day = '2020-01-01'; });
+  await page.locator('#foldPanel[data-daily="unverified"]').waitFor({ timeout: 5000 });
+  assert.match(await fold.innerText(), /本機日報無法核對/);
+  assert.doesNotMatch(await fold.innerText(), /18:35 補試/);
+  await fold.tap();
+  const mobileTaskHistory = page.locator('.team-task .live-task-history');
+  await mobileTaskHistory.waitFor({ state: 'visible', timeout: 5000 });
+  assert.match(await mobileTaskHistory.locator('summary').innerText(), /本機研究當日歷史（2）/);
+  await mobileTaskHistory.locator('summary').click();
+  assert.equal(await mobileTaskHistory.locator('.task-history-row').count(), 2);
+  assert.match(await mobileTaskHistory.innerText(), /個人研究日報.*自動日報 · 本次.*本機報告完成.*持倉分析.*手動派送 · 歷史/s);
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await page.evaluate(() => { window.tasksCompactFixture.extra = { amount: 999 }; });
+  await mobileTaskHistory.waitFor({ state: 'hidden', timeout: 5000 });
+  const riskLine = page.locator('.team-task .risk-task-line[data-risk="alert"]');
+  await riskLine.waitFor({ timeout: 5000 });
+  assert.match(await riskLine.innerText(), /本次研究風險提醒 · 有提醒/);
+  await riskLine.click();
+  assert.equal(await page.innerText('#heading'), '風險管理部');
+  await page.locator('.risk-status[data-source="live"][data-risk="alert"]').waitFor();
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await screenshot(page, 'risk-alert-mobile');
+  await fold.tap();
+  await page.locator('#foldPanel[data-risk="alert"]').waitFor();
+  assert.match(await fold.innerText(), /風險管理部.*本次研究 · 個人風險提醒：有提醒/s);
+  await page.evaluate(() => { window.riskCompactFixture = { status: 'UNVERIFIED' }; });
+  await page.locator('#foldPanel[data-risk="unverified"]').waitFor({ timeout: 5000 });
+  assert.match(await fold.innerText(), /無法核對/);
+  await page.evaluate(() => { window.riskCompactFixture = { status: 'ALERT', extra: { amount: 999 } }; });
+  await page.locator('#foldPanel:not([data-risk])').waitFor({ timeout: 5000 });
+  assert.match(await fold.innerText(), /風險管理部.*編制 2 人/s);
+  await fold.tap();
+  const riskCleared = page.locator('.risk-status[data-source="unknown"][data-risk="none"]');
+  await riskCleared.waitFor();
+  assert.match(await riskCleared.innerText(), /尚無本次研究狀態/);
+  assert.doesNotMatch(await riskCleared.innerText(), /999|正常|未啟用/);
+  await page.click('#settings');
+  await page.click('#privateGrants');
+  await page.click('.dept-disconnect');
+  await page.click('#tasks');
+  await fold.tap();
+  assert.equal(await fold.getAttribute('data-daily'), null);
+  const compactUnknown = await fold.innerText();
+  assert.match(compactUnknown, /狀態未知/);
+  assert.doesNotMatch(compactUnknown, /本機日報|無法核對|18:35|已暫停/);
   await page.close();
   console.log('Portrait labels, department targets, search, filters, preferences, shortcuts and pinch passed');
 }
@@ -737,6 +930,7 @@ async function syntheticResearch(page, mobile) {
   assert.equal(await page.locator('.research-team button').count(), 3);
   await page.locator('.research-team button').filter({ hasText: 'Ravi Sen' }).click();
   assert.match(await page.innerText('.member-research'), /研究稽核.*缺少第二個獨立來源/s);
+  assert.equal(await page.locator('.handoff-peer').count(), 0);
   assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
   await screenshot(page, mobile ? 'research-role-mobile' : 'research-role-desktop');
   await page.click('.member-research .private-entry');
@@ -770,9 +964,30 @@ async function syntheticResearch(page, mobile) {
 async function taskCenter(page, mobile) {
   await page.click('#tasks');
   assert.equal(await page.innerText('#heading'), '任務中心');
+  assert.ok(await page.isHidden('#foldPanel'));
   assert.equal(await page.getAttribute('.public-task', 'data-source'), 'unknown');
   assert.equal(await page.locator('.public-task progress').count(), 0);
+  const teamTask = page.locator('.team-task');
+  assert.match(await teamTask.innerText(), /尚未連接持有人服務/);
+  assert.equal(await teamTask.locator('.phase-history').isVisible(), false);
+  assert.equal(await page.locator('.active-research').count(), 0);
+  assert.equal(await teamTask.locator('progress, [data-command]').count(), 0);
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  if (mobile) await screenshot(page, 'team-task-mobile');
+  await teamTask.getByRole('button', { name: '核對私人授權' }).click();
+  assert.equal(await page.innerText('.grant-status'), '授權狀態未知');
+  await page.click('#back');
   const plan = page.locator('.research-plan');
+  const intent = plan.locator('.research-intent');
+  await intent.fill('幫我產生今天的日報');
+  assert.equal(await plan.locator('select').inputValue(), 'daily');
+  assert.match(await plan.locator('.intent-hint').innerText(), /尚未送出/);
+  await intent.fill('幫我產生今天的日報並下單');
+  assert.equal(await plan.locator('select').inputValue(), '');
+  assert.ok(await plan.locator('.primary').isDisabled());
+  await intent.fill('請分析我的持倉');
+  assert.equal(await plan.locator('select').inputValue(), 'holdings');
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
   await plan.locator('.primary').click();
   assert.equal(await page.innerText('.grant-status'), '授權狀態未知');
   await page.click('#back');
@@ -783,7 +998,39 @@ async function taskCenter(page, mobile) {
   assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
   if (mobile) await screenshot(page, 'tasks-draft-mobile');
   await page.click('.draft-list button');
+  assert.equal(await page.locator('.daily-guide').isVisible(), false);
+  await plan.locator('select').selectOption('holdings');
+  await page.getByRole('button', { name: '研究成果', exact: true }).click();
+  const guide = page.locator('.daily-guide');
+  await guide.waitFor({ state: 'visible' });
+  const guideText = await guide.innerText();
+  assert.match(guideText, /不假設已登入.*雲端已啟用.*今日已交付/);
+  assert.match(guideText, /--tw-close.*--auto-daily.*私人終端機/);
+  assert.match(guideText, /AGENT → 研究工作台 → 查看最新日報/);
+  assert.match(guideText, /缺件或失敗.*舊報告/);
+  const terminalLink = guide.locator('.daily-terminal');
+  assert.equal(await terminalLink.getAttribute('href'), './index.html');
+  assert.equal(await terminalLink.getAttribute('target'), '_blank');
+  assert.equal(await terminalLink.getAttribute('rel'), 'noopener noreferrer');
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await screenshot(page, mobile ? 'daily-guide-mobile' : 'daily-guide-desktop');
+  await guide.locator('.daily-local').click();
+  assert.match(await page.innerText('.grant-context'), /--tw-close.*產生個人研究日報.*不會授權或產生日報/);
+  assert.equal(await page.innerText('.grant-status'), '授權狀態未知');
+  assert.equal(await page.locator('.grant-daily').count(), 0);
+  await page.click('#back');
+  assert.equal(await page.getByRole('button', { name: '研究成果', exact: true }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await guide.isVisible(), true);
+  await page.getByRole('button', { name: 'AOS 任務', exact: true }).click();
+  assert.equal(await guide.isVisible(), false);
+  assert.equal(await plan.locator('select').inputValue(), 'holdings');
+  await plan.locator('select').selectOption('tw-close');
+  assert.equal(await plan.locator('.primary').innerText(), '核對盤後分析授權');
+  await plan.locator('select').selectOption('daily');
+  assert.equal(await plan.locator('.primary').innerText(), '核對日報授權');
   await page.getByRole('button', { name: '模擬任務', exact: true }).click();
+  assert.equal(await guide.isVisible(), false);
+  assert.equal(await teamTask.isVisible(), false);
   assert.equal(await page.locator('.sim-tasks progress').count(), 15);
   assert.doesNotMatch(await page.innerText('.sim-tasks'), /Sofia Diaz/);
   await page.selectOption('.sim-tasks select', 'assigned');
@@ -817,6 +1064,9 @@ async function monitorProjection(page, mobile) {
     await page.evaluate(data => { window.snapshot = data; }, running);
     await status.filter({ hasText: '真實執行中' }).waitFor({ timeout: 6000 });
     await screenshot(page, 'monitor-live');
+    await page.click('#agents');
+    await page.selectOption('.member-source', 'live');
+    assert.match(await page.innerText('.members'), /Sofia Diaz/);
     await page.click('#tasks');
     assert.equal(await page.getAttribute('.public-task', 'data-source'), 'live');
     assert.match(await page.innerText('.public-task'), /真實執行中.*開始執行/s);
@@ -839,6 +1089,12 @@ async function monitorProjection(page, mobile) {
   assert.match(await page.innerText('.monitor-result pre'), /22,832.06/);
   assert.ok(await page.locator('.monitor-panel').evaluate(el => el.scrollWidth <= el.clientWidth));
   if (mobile) await screenshot(page, 'monitor-replay-mobile');
+  await page.click('#agents');
+  await page.selectOption('.member-source', 'stale');
+  assert.match(await page.innerText('.members'), /Sofia Diaz/);
+  await page.locator('.members .row').first().click();
+  await page.click('#back');
+  assert.equal(await page.inputValue('.member-source'), 'stale');
   await page.click('#tasks');
   assert.equal(await page.getAttribute('.public-task', 'data-source'), 'stale');
   assert.match(await page.innerText('.public-task'), /紀錄回放.*已發布/s);
@@ -862,6 +1118,128 @@ async function monitorProjection(page, mobile) {
   await page.click('#close');
 }
 
+async function closeProjection(page, mobile) {
+  await page.evaluate(small => {
+    const portfolio = 'synthetic-close';
+    const stream = crypto.randomUUID();
+    const changed_at = Date.now();
+    let seq = 0;
+    window.dailyFixture = {
+      day: new Date(Date.now() + 28800000).toISOString().slice(0, 10),
+      status: small ? 'DENIED' : 'RETRY',
+    };
+    const snapshot = name => {
+      if (name === 'dept.json') return { version: 'AOS_DEPT_STATUS_V1', dept: 'research', stream, seq: ++seq,
+        run_id: null, phase: 'STANDBY', changed_at, updated_at: Date.now() };
+      if (name === 'daily.json') return { version: 'AOS_DAILY_MONITOR_V1', stream,
+        day: window.dailyFixture.day, status: window.dailyFixture.status };
+      return {};
+    };
+    const grants = ['CIO', 'CRO', 'AUDITOR'].flatMap(agent =>
+      ['positions', 'transactions'].map(field => ({ agent, field, portfolio, id: crypto.randomUUID(),
+        purpose: 'research', status: 'active', granted: Date.now(), revoked: null })));
+    if (small) grants.pop();
+    let reply = { nonce: crypto.randomUUID() };
+    window.showDirectoryPicker = async () => ({
+      name: 'hq-owner-sample01',
+      getFileHandle: async name => ({
+        getFile: async () => new File([JSON.stringify(name === 'owner.json' ?
+          { version: 'HQ_OWNER_V1', portfolio } : name === 'reply.json' ? reply : snapshot(name))], name),
+        createWritable: async () => ({
+          write: async raw => {
+            const command = JSON.parse(raw);
+            if (command.nonce !== reply.nonce || !['list', 'analyze'].includes(command.action)) throw Error();
+            reply = { id: command.id, nonce: crypto.randomUUID(), ok: true, grants, checked: Date.now(),
+              terminal: ['positions', 'transactions'], twClose: true, dailyAvailable: true, autoDaily: true };
+            if (command.action === 'analyze') {
+              reply.analyzed = command.targets;
+              if (command.daily === true) reply.daily = true;
+              reply.sessions = ['2026-07-09', '2026-07-13'];
+            }
+          },
+          close: async () => {},
+        }),
+      }),
+    });
+  }, mobile);
+  await page.click('#tasks');
+  const plan = page.locator('.research-plan');
+  const draftsBefore = await plan.locator('.draft-list').innerText();
+  await plan.locator('select').selectOption('daily');
+  assert.match(await plan.locator('p').first().innerText(), /六份.*Muse.*私人終端機/);
+  assert.equal(await plan.locator('.draft-note').isVisible(), false);
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await plan.getByRole('button', { name: '核對日報授權' }).click();
+  assert.match(await page.innerText('.grant-context'), /--tw-close.*產生個人研究日報/);
+  assert.equal(await page.innerText('.grant-status'), '授權狀態未知');
+  assert.equal(await page.locator('.grant-daily').count(), 0);
+  await page.click('#back');
+  assert.equal(await plan.locator('select').inputValue(), 'daily');
+  assert.equal(await plan.locator('.draft-list').innerText(), draftsBefore);
+  await plan.locator('select').selectOption('tw-close');
+  assert.match(await plan.innerText(), /持倉.*交易紀錄.*六份/);
+  assert.equal(await plan.locator('.draft-note').isVisible(), false);
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await plan.getByRole('button', { name: '核對盤後分析授權' }).click();
+  assert.match(await page.innerText('.grant-context'), /--tw-close/);
+  assert.equal(await page.innerText('.grant-status'), '授權狀態未知');
+  assert.equal(await page.locator('.close-panel').count(), 0);
+  await page.click('.grants > .grant-connect');
+  await page.locator('.dept-status').filter({ hasText: mobile ? '定期監控授權' : '18:35 補試' }).waitFor();
+  await screenshot(page, mobile ? 'daily-denied-mobile' : 'daily-retry-desktop');
+  const panel = page.locator('.close-panel');
+  await panel.waitFor();
+  assert.equal(await page.locator('.grant-analyze').count(), 0);
+  assert.equal(await page.isDisabled('.grant-close'), mobile);
+  assert.equal(await page.isDisabled('.grant-daily'), mobile);
+  if (mobile) assert.match(await panel.innerText(), /缺交易紀錄/);
+  else {
+    page.once('dialog', dialog => dialog.accept());
+    await page.click('.grant-close');
+    await panel.getByText(/2026-07-09 → 2026-07-13/).waitFor();
+    assert.equal(await panel.getByText('已完成', { exact: true }).count(), 3);
+  }
+  await panel.scrollIntoViewIfNeeded();
+  assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await screenshot(page, mobile ? 'close-missing-mobile' : 'close-complete-desktop');
+  if (!mobile) {
+    page.once('dialog', dialog => dialog.accept());
+    await page.click('.grant-daily');
+    await page.locator('.grant-status').filter({ hasText: '個人研究日報已產生' }).waitFor();
+    await screenshot(page, 'personal-daily-desktop');
+  }
+  await page.click('#back');
+  const teamTask = page.locator('.team-task');
+  const splitDept = teamTask.locator('.dept-status');
+  const splitDaily = teamTask.locator('.daily-status');
+  await splitDaily.waitFor({ state: 'visible' });
+  assert.doesNotMatch(await splitDept.innerText(), /自動日報/);
+  assert.equal(await splitDaily.getAttribute('data-state'), mobile ? 'alert' : 'retry');
+  assert.match(await splitDaily.innerText(), mobile ? /本機自動日報 · 異常 · 已暫停，請核對定期監控授權與登入/ : /本機自動日報 · 等待重試 · 行情缺件或逾時，18:35 補試/);
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await screenshot(page, mobile ? 'tasks-daily-alert-mobile' : 'tasks-daily-retry-desktop');
+  await page.evaluate(() => { window.dailyFixture.day = '2020-01-01'; });
+  await teamTask.locator('.daily-status[data-state="unverified"]').waitFor({ timeout: 5000 });
+  const unverifiedText = await splitDaily.innerText();
+  assert.match(unverifiedText, /無法核對.*非雲端回執/);
+  assert.doesNotMatch(unverifiedText, /定期監控授權|18:35 補試/);
+  await page.evaluate(() => {
+    window.dailyFixture.day = new Date(Date.now() + 28800000).toISOString().slice(0, 10);
+    window.dailyFixture.status = 'DELIVERED';
+  });
+  await teamTask.locator('.daily-status[data-state="ok"]').waitFor({ timeout: 5000 });
+  assert.match(await splitDaily.innerText(), /已送至私人終端機.*僅本機通知.*非雲端回執/);
+  await plan.getByRole('button', { name: '核對盤後分析授權' }).click();
+  await page.click('.dept-disconnect');
+  await page.click('#back');
+  assert.match(await splitDept.innerText(), /狀態未知/);
+  assert.equal(await splitDaily.isVisible(), false);
+  assert.equal(await splitDaily.textContent(), '');
+  assert.equal(await plan.locator('select').inputValue(), 'tw-close');
+  assert.equal(await plan.locator('.draft-list').innerText(), draftsBefore);
+  await page.click('#close');
+}
+
 async function grantProjection(page, mobile) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hq-grants-'));
   const args = mobile ? ['-m', 'aos.owner_grants', root, 'demo'] : ['-c', [
@@ -877,14 +1255,43 @@ async function grantProjection(page, mobile) {
     const lines = createInterface({ input: service.stdout });
     const { value: folder } = await lines[Symbol.asyncIterator]().next();
     assert.equal(path.dirname(folder), root);
-    let fixture;
+    let fixture, fixtureMeta;
     await page.exposeFunction('readGrantFile', name => {
-      assert.ok(['owner.json', 'reply.json'].includes(name) || (!mobile && ['dept.json', 'inbox.json'].includes(name)));
-      if (fixture && name === 'dept.json') return JSON.stringify(fixture);
+      assert.ok(['owner.json', 'reply.json'].includes(name) || (!mobile && ['dept.json', 'inbox.json', 'risk.json', 'tasks.json'].includes(name)));
+      if (fixture && name === 'dept.json') {
+        fixture.seq++;
+        fixture.updated_at = Date.now();
+        return JSON.stringify(fixture);
+      }
       if (fixture && name === 'inbox.json') return JSON.stringify({
         version: 'AOS_OWNER_INBOX_V1', stream: fixture.stream, run_id: fixture.run_id,
         changed_at: fixture.changed_at, status: fixture.phase === 'COMPLETE' ? 'AWAITING_REVIEW' : 'EMPTY',
       });
+      if (name === 'risk.json') return fixture && fixture.phase === 'COMPLETE' ? JSON.stringify({
+        version: 'AOS_RISK_STATUS_V1', stream: fixture.stream, run_id: fixture.run_id,
+        changed_at: fixture.changed_at,
+        day: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' }).format(Date.now()),
+        status: 'ALERT',
+      }) : '';
+      if (name === 'tasks.json') {
+        if (fixture && fixtureMeta) {
+          return JSON.stringify({
+            version: 'AOS_TASK_HISTORY_V1',
+            stream: fixture.stream,
+            day: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' }).format(Date.now()),
+            tasks: [
+              { request_id: null, run_id: fixtureMeta.priorRun, kind: 'DAILY',
+                started_at: fixtureMeta.startedAt - 4, finished_at: fixtureMeta.startedAt - 2, state: 'BLOCKED' },
+              { request_id: fixtureMeta.requestId, run_id: fixture.run_id, kind: 'HOLDINGS',
+                started_at: fixtureMeta.startedAt,
+                finished_at: fixture.phase === 'COMPLETE' ? fixture.changed_at : null,
+                state: fixture.phase === 'COMPLETE' ? 'COMPLETE' : 'RUNNING' },
+            ],
+          });
+        }
+        const taskPath = path.join(folder, name);
+        return fs.existsSync(taskPath) ? fs.readFileSync(taskPath, 'utf8') : '';
+      }
       return fs.readFileSync(path.join(folder, name), 'utf8');
     });
     await page.exposeFunction('writeGrantFile', text => {
@@ -948,15 +1355,81 @@ async function grantProjection(page, mobile) {
       assert.equal(await page.locator('.pin.attention').count(), 0);
       fixture = JSON.parse(fs.readFileSync(path.join(folder, 'dept.json'), 'utf8'));
       fixture.run_id = crypto.randomUUID();
-      for (const [phase, text] of [['CIO', 'Noah 正在分析'], ['CRO', 'Noah → Aria']]) {
+      fixtureMeta = { priorRun: crypto.randomUUID(), requestId: crypto.randomUUID(), startedAt: Date.now() };
+      const markers = page.locator('.active-research');
+      for (const [phase, text, room] of [['CIO', 'Noah 正在分析', 'cio'], ['CRO', 'Noah → Aria', 'risk']]) {
         fixture.phase = phase;
         fixture.seq++;
         fixture.changed_at = fixture.updated_at = Date.now();
         await page.locator('.dept-status').filter({ hasText: text }).waitFor({ timeout: 8000 });
+        assert.equal(await markers.count(), 3);
+        for (const parent of ['#labels', '#rooms', '#directory'])
+          assert.equal(await page.locator(parent + ' [data-id="' + room + '"] .active-research').count(), 1);
       }
+      await page.click('#tasks');
+      const teamTask = page.locator('.team-task');
+      assert.match(await teamTask.innerText(), /Noah → Aria/);
+      assert.equal(await teamTask.locator('.daily-status').getAttribute('data-state'), 'disabled');
+      assert.match(await teamTask.locator('.daily-status').innerText(), /本機自動日報 · 未啟用/);
+      assert.doesNotMatch(await teamTask.locator('.dept-status').innerText(), /自動日報/);
+      const liveTasks = teamTask.locator('.live-task-history');
+      await liveTasks.waitFor({ state: 'visible', timeout: 5000 });
+      assert.match(await liveTasks.locator('summary').innerText(), /本機研究當日歷史（2）/);
+      await liveTasks.locator('summary').click();
+      assert.equal(await liveTasks.locator('.task-history-row').count(), 2);
+      assert.match(await liveTasks.locator('.task-history-row').nth(0).innerText(), /持倉分析.*手動派送 · 本次.*已受理・執行中 · Aria Roy/s);
+      assert.equal(await liveTasks.locator('.task-history-row').nth(0).getAttribute('data-historical'), 'false');
+      assert.match(await liveTasks.locator('.task-history-row').nth(1).innerText(), /個人研究日報.*自動日報 · 歷史.*受阻/s);
+      assert.equal(await liveTasks.locator('.task-history-row').nth(1).getAttribute('data-historical'), 'true');
+      await liveTasks.locator('summary').click();
+      await screenshot(page, 'team-task-desktop');
+      await teamTask.getByRole('button', { name: '查看負責人 · Aria Roy' }).click();
+      assert.match(await page.innerText('.identity'), /Aria Roy/);
+      const peer = page.locator('.handoff-peer');
+      assert.equal(await peer.innerText(), '查看上一階段 · Noah Kim');
+      await peer.click();
+      assert.match(await page.innerText('.identity'), /Noah Kim/);
+      assert.equal(await peer.innerText(), '查看目前負責人 · Aria Roy');
+      await peer.click();
+      assert.match(await page.innerText('.identity'), /Aria Roy/);
+      await page.click('#back');
+      await teamTask.getByRole('button', { name: '查看負責人 · Aria Roy' }).click();
+      fixture.phase = 'AUDITOR';
+      fixture.seq++;
+      fixture.changed_at = fixture.updated_at = Date.now();
+      await peer.filter({ hasText: '查看目前負責人 · Ravi Sen' }).waitFor({ timeout: 8000 });
+      assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+      assert.equal(await page.locator('#directory [data-id="audit"] .active-research').count(), 1);
+      assert.equal(await page.locator('[data-id="risk"] .active-research').count(), 0);
+      await screenshot(page, 'handoff-peer-desktop');
+      await peer.focus();
       fixture.phase = 'COMPLETE';
       fixture.seq++;
       fixture.changed_at = fixture.updated_at = Date.now();
+      await peer.waitFor({ state: 'hidden', timeout: 8000 });
+      assert.equal(await peer.textContent(), '');
+      assert.equal(await markers.count(), 0);
+      assert.equal(await page.locator('#heading:focus').count(), 1);
+      await page.click('#back');
+      await teamTask.getByRole('button', { name: '查看待閱研究' }).click({ timeout: 8000 });
+      assert.equal(await page.getAttribute('.reviews', 'data-source'), 'live');
+      await page.click('#back');
+      assert.equal(await teamTask.isVisible(), true);
+      const riskTaskLine = teamTask.locator('.risk-task-line[data-risk="alert"]');
+      await riskTaskLine.waitFor({ state: 'visible', timeout: 5000 });
+      assert.match(await riskTaskLine.innerText(), /本次研究風險提醒 · 有提醒/);
+      await liveTasks.locator('summary').click();
+      assert.match(await liveTasks.innerText(), /最近 20 筆.*不代表風險正常或獲得批准/);
+      assert.match(await liveTasks.locator('.task-history-row').nth(0).innerText(), /持倉分析.*已完成（本機報告完成）/s);
+      await screenshot(page, 'task-history-desktop');
+      await liveTasks.locator('summary').click();
+      const history = teamTask.locator('.phase-history');
+      await history.locator('summary').click();
+      assert.equal(await history.locator('li').count(), 4);
+      assert.match(await history.innerText(), /臺北.*Noah.*Aria.*Ravi.*研究完成/s);
+      assert.doesNotMatch(await history.innerText(), /準備資料|產出報告/);
+      assert.ok(!(await history.innerText()).includes(fixture.run_id));
+      await screenshot(page, 'research-history-desktop');
       await page.click('#pending');
       await page.getByRole('button', { name: 'AOS 審核' }).click();
       await page.locator('.reviews[data-source="live"]').filter({ hasText: '待閱 1 件 · 受阻 0 件' }).waitFor();
@@ -964,6 +1437,31 @@ async function grantProjection(page, mobile) {
       await screenshot(page, 'inbox-desktop');
       await page.click('#tasks');
       await page.getByRole('button', { name: '研究成果', exact: true }).click();
+      const riskEntry = page.locator('.risk-entry');
+      assert.equal(await riskEntry.getAttribute('data-risk'), 'alert');
+      assert.match(await riskEntry.innerText(), /2F 風險管理部 · 個人風險提醒.*本次研究 · 有提醒/s);
+      await riskEntry.click();
+      assert.equal(await page.innerText('#heading'), '風險管理部');
+      const riskCard = page.locator('.risk-status[data-source="live"][data-risk="alert"]');
+      await riskCard.waitFor();
+      const riskText = await riskCard.innerText();
+      assert.match(riskText, /本次研究 · 個人風險提醒：有提醒/);
+      assert.match(riskText, /不含現金/);
+      const riskTerminal = riskCard.locator('.risk-terminal');
+      assert.equal(await riskTerminal.getAttribute('href'), './index.html');
+      assert.equal(await riskTerminal.getAttribute('target'), '_blank');
+      assert.equal(await riskTerminal.getAttribute('rel'), 'noopener noreferrer');
+      assert.equal(await page.locator('#directory .room[data-id="risk"]').getAttribute('data-risk'), 'alert');
+      assert.equal(await page.locator('#directory .room[data-id="risk"] .risk-badge').innerText(), '有提醒');
+      assert.equal(await page.locator('.pin.risk-alert[data-id="risk"]').count(), 1);
+      assert.equal(await page.locator('.pin.attention[data-id="risk"]').count(), 0);
+      await screenshot(page, 'risk-alert-desktop');
+      await riskCard.locator('.risk-grants').click();
+      assert.equal(await page.innerText('#heading'), '私人資產授權');
+      await page.click('#back');
+      assert.equal(await page.innerText('#heading'), '風險管理部');
+      await page.click('#back');
+      assert.equal(await page.getByRole('button', { name: '研究成果', exact: true }).getAttribute('aria-pressed'), 'true');
       const inbox = page.locator('.inbox-entry');
       assert.match(await inbox.innerText(), /待閱 1 件 · 受阻 0 件/);
       await inbox.click();
@@ -976,6 +1474,21 @@ async function grantProjection(page, mobile) {
       await page.click('#back');
       assert.match(await inbox.innerText(), /審核狀態未知/);
       assert.doesNotMatch(await inbox.innerText(), /待閱 1 件/);
+      assert.equal(await riskEntry.getAttribute('data-risk'), 'none');
+      assert.match(await riskEntry.innerText(), /尚無本次研究狀態/);
+      assert.doesNotMatch(await riskEntry.innerText(), /有提醒|無法核對|正常|未啟用/);
+      assert.equal(await page.locator('.pin.risk-alert').count(), 0);
+      assert.equal(await page.locator('#directory .room[data-id="risk"]').getAttribute('data-risk'), 'none');
+      assert.equal(await page.locator('#directory .room[data-id="risk"] .risk-badge').innerText(), '');
+      await page.getByRole('button', { name: 'AOS 任務', exact: true }).click();
+      assert.match(await teamTask.innerText(), /狀態未知/);
+      assert.equal(await teamTask.locator('.risk-task-line').isVisible(), false);
+      assert.equal(await teamTask.locator('.risk-task-line').textContent(), '');
+      assert.equal(await liveTasks.isVisible(), false);
+      assert.equal(await liveTasks.locator('.task-history-row').count(), 0);
+      assert.equal(await history.isVisible(), false);
+      assert.equal(await history.locator('li').count(), 0);
+      assert.doesNotMatch(await teamTask.innerText(), /待閱研究|負責人|→/);
     }
     await page.click('#close');
   } finally {
@@ -998,16 +1511,33 @@ async function quantProjection(page, mobile) {
     };
   }, key);
   await page.goto(url + '#' + key);
-  await page.locator('.quant-head[data-live="true"]').waitFor();
+  await page.locator('.quant-status[data-source="live"] .quant-head[data-live="true"]').waitFor();
   assert.equal(page.url(), url);
-  assert.match(await page.innerText('.quant-status'), /ACF.*待查.*Monte Carlo.*受阻/s);
+  const liveText = await page.innerText('.quant-status');
+  assert.match(liveText, /ACF.*待查.*Monte Carlo.*受阻/s);
+  assert.match(liveText, /自動載入/);
+  assert.doesNotMatch(liveText, /展開|停止分享/);
   assert.match(await page.innerText('#detail .summary'), /模擬活動/);
   assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
   if (!mobile) await screenshot(page, 'quant-desktop');
   const directory = page.locator('#directory .room[data-id="quant"]');
   const menu = page.locator('#rooms [data-id="quant"]');
+  assert.equal(await directory.getAttribute('data-source'), 'live');
+  assert.equal(await menu.getAttribute('data-source'), 'live');
   assert.match(await directory.innerText(), /LIVE/);
   assert.match(await menu.textContent(), /LIVE/);
+  await page.click('#agents');
+  await page.selectOption('.member-source', 'live');
+  assert.equal(await page.locator('.members .row').count(), 0);
+  assert.match(await page.innerText('#detail .summary'), /目前沒有成員即時訊號/);
+  await page.selectOption('.member-source', 'unknown');
+  assert.match(await page.innerText('.members'), /Sofia Diaz/);
+  await page.selectOption('.member-source', 'sim');
+  assert.equal(await page.locator('.members .row').count(), 15);
+  await page.fill('.filters input', 'Kai');
+  assert.equal(await page.locator('.members .row').count(), 1);
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await screenshot(page, mobile ? 'member-source-mobile' : 'member-source-desktop');
   await page.click('#tasks');
   await page.getByRole('button', { name: '研究成果', exact: true }).click();
   const entry = page.locator('.quant-entry');
@@ -1019,22 +1549,88 @@ async function quantProjection(page, mobile) {
     await page.click('#back');
     assert.equal(await page.getByRole('button', { name: '研究成果', exact: true }).getAttribute('aria-pressed'), 'true');
   }
+  assert.equal(await entry.getAttribute('data-source'), 'live');
+  assert.equal(await entry.locator('small').getAttribute('data-source'), 'live');
   assert.match(await entry.innerText(), /LIVE.*終端機已連線/);
   await entry.click();
   assert.equal(await page.innerText('#heading'), '量化研究部');
   assert.match(await page.innerText('.quant-status'), /Monte Carlo.*受阻/);
+  if (mobile) await screenshot(page, 'quant-mobile');
+  await delay(5);
+  await page.evaluate(() => {
+    window.quantFixture.onmessage = null;
+    const sent = Date.now();
+    window.quantFixture.postMessage({ version: 'AOS_QUANT_STATUS_V1', sent, econ: sent - 1000,
+      gmm: 'FAILED', alignment: 'UNKNOWN', factor: 'FAILED', acf: 'FAILED', mc: 'NOT_RUN', mcAt: null });
+  });
+  await page.locator('.quant-status[data-source="live"]').filter({ hasText: '明細載入失敗' }).waitFor();
+  assert.match(await page.innerText('.quant-status'), /停止分享後重新開啟.*Monte Carlo.*尚未計算/s);
+  await delay(5);
+  await page.evaluate(() => {
+    const sent = Date.now();
+    window.quantFixture.postMessage({ version: 'AOS_QUANT_STATUS_V1', sent, econ: sent - 8 * 86400000,
+      gmm: 'OK', alignment: 'OK', factor: 'RESEARCH_ONLY', acf: 'CLEAR',
+      mc: 'BLOCKED', mcAt: sent - 1000, mcLastSuccess: sent - 7 * 86400000 });
+  });
+  await page.locator('.quant-status[data-source="live"]').filter({ hasText: 'ECON · 基礎報告已過期' }).waitFor();
+  const partialText = await page.innerText('.quant-status');
+  assert.match(partialText, /Monte Carlo.*受阻.*上次成功/);
+  assert.doesNotMatch(partialText, /明細載入失敗|停止分享/);
+  await delay(5);
+  await page.evaluate(() => {
+    const sent = Date.now();
+    window.quantFixture.postMessage({ version: 'AOS_QUANT_STATUS_V1', sent, econ: sent - 8 * 86400000,
+      gmm: 'OK', alignment: 'OK', factor: 'RESEARCH_ONLY', acf: 'FLAG', mc: 'STALE', mcAt: null });
+  });
+  await page.locator('.quant-status[data-source="stale"] .quant-head[data-live="false"][data-source="stale"]')
+    .filter({ hasText: '資料已過期' }).waitFor();
+  const staleText = await page.innerText('.quant-status');
+  assert.match(staleText, /7 日.*停止分享.*重新開啟/);
+  assert.doesNotMatch(staleText, /LIVE|已有研究結果|ACF|展開/);
+  assert.equal(await directory.getAttribute('data-source'), 'stale');
+  assert.equal(await menu.getAttribute('data-source'), 'stale');
+  assert.match(await directory.innerText(), /已過期/);
+  assert.doesNotMatch(await directory.innerText(), /LIVE/);
+  assert.doesNotMatch(await menu.textContent(), /LIVE/);
+  assert.equal(await page.locator('.pin.quant-live').count(), 0);
+  await screenshot(page, mobile ? 'quant-stale-mobile' : 'quant-stale-desktop');
+  await page.click('#back');
+  await entry.waitFor();
+  assert.equal(await entry.getAttribute('data-source'), 'stale');
+  assert.equal(await entry.locator('small').getAttribute('data-live'), 'false');
+  assert.equal(await entry.locator('small').getAttribute('data-source'), 'stale');
+  assert.match(await entry.innerText(), /資料已過期/);
+  await entry.click();
+  await delay(5);
+  await page.evaluate(() => {
+    const sent = Date.now();
+    window.quantFixture.postMessage({ version: 'AOS_QUANT_STATUS_V1', sent, econ: sent - 1000,
+      gmm: 'OK', alignment: 'OK', factor: 'RESEARCH_ONLY', acf: 'CLEAR', mc: 'RESEARCH_ONLY', mcAt: sent - 1000 });
+  });
+  await page.locator('.quant-status[data-source="live"] .quant-head[data-live="true"]').waitFor();
+  const reconnectedText = await page.innerText('.quant-status');
+  assert.match(reconnectedText, /已有定價檢定結果.*Monte Carlo.*已有研究結果/s);
+  assert.doesNotMatch(reconnectedText, /資料已過期|7 日|明細載入失敗|停止分享/);
+  assert.equal(await directory.getAttribute('data-source'), 'live');
+  assert.equal(await page.locator('.quant-badge.stale').count(), 0);
   await page.click('#back');
   await entry.waitFor();
   await page.evaluate(() => {
     window.quantFixture.postMessage(null);
     window.quantFixture.close();
   });
-  await entry.filter({ hasText: '未連線或報告已過期' }).waitFor();
-  assert.doesNotMatch(await directory.innerText(), /LIVE/);
-  assert.doesNotMatch(await menu.textContent(), /LIVE/);
+  await entry.filter({ hasText: '終端機未連線' }).waitFor();
+  assert.equal(await entry.getAttribute('data-source'), 'unknown');
+  assert.equal(await entry.locator('small').getAttribute('data-source'), 'unknown');
+  assert.equal(await directory.getAttribute('data-source'), 'unknown');
+  assert.equal(await menu.getAttribute('data-source'), 'unknown');
+  assert.doesNotMatch(await directory.innerText(), /LIVE|已過期/);
+  assert.doesNotMatch(await menu.textContent(), /LIVE|已過期/);
   await entry.click();
-  await page.locator('.quant-head[data-live="false"]').waitFor();
-  assert.doesNotMatch(await page.innerText('.quant-status'), /ACF|Monte Carlo|LIVE/);
+  await page.locator('.quant-status[data-source="unknown"] .quant-head[data-live="false"][data-source="unknown"]').waitFor();
+  const offlineText = await page.innerText('.quant-status');
+  assert.match(offlineText, /開啟 HQ 量化研究部.*自動載入/);
+  assert.doesNotMatch(offlineText, /ACF|Monte Carlo|LIVE|已過期|停止分享/);
   if (mobile) await screenshot(page, 'quant-disconnected-mobile');
   await page.click('#close');
 }
@@ -1045,6 +1641,40 @@ async function macroProjection(page, mobile) {
     count: 2, headline: '合成國際事件', limited: true };
   await page.click('#directory .room[data-id="macro"]');
   const card = page.locator('.macro-panel');
+  const pair = card.getByRole('button', { name: '連接雲端晨報' });
+  await pair.waitFor();
+  if (mobile) await screenshot(page, 'morning-connect-mobile');
+  else {
+    const terminalURL = origin + '/index.html';
+    const serve = route => route.fulfill({ contentType: 'text/html', body: '<title>Terminal fixture</title>' });
+    await page.context().route(terminalURL, serve);
+    const opened = page.waitForEvent('popup');
+    await pair.click();
+    const terminal = await opened;
+    try {
+      await terminal.waitForLoadState();
+      assert.equal(terminal.url(), terminalURL + '#hq-morning');
+      await terminal.evaluate(data => {
+        const key = 'morning-' + crypto.randomUUID();
+        const channel = window.morningFixture = new BroadcastChannel(key);
+        channel.onmessage = event => {
+          if (event.data === 'READ') channel.postMessage({ row: data });
+        };
+        const hq = window.opener;
+        window.opener = null;
+        hq.postMessage(key, location.origin);
+      }, row);
+      await card.getByText('已交付 · 今日晨報 2 則').waitFor();
+      assert.doesNotMatch(await card.innerText(), /合成國際事件/);
+      await screenshot(page, 'morning-connected-desktop');
+      await terminal.evaluate(() => window.morningFixture.postMessage(null));
+      await card.getByText('晨報連線已中斷').waitFor();
+      await pair.waitFor();
+    } finally {
+      await terminal.close();
+      await page.context().unroute(terminalURL, serve);
+    }
+  }
   const upload = data => card.locator('input').setInputFiles({
     name: 'macro.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)),
   });
@@ -1056,6 +1686,12 @@ async function macroProjection(page, mobile) {
     await card.getByText('連接 macro.json').click();
   }
   await card.getByText((mobile ? '回放' : 'LIVE') + ' · 今日晨報 2 則').waitFor();
+  assert.match(await card.innerText(), mobile ? /重新選檔/ : /每 30 秒/);
+  assert.equal(await card.locator('.cloud-guide').isVisible(), false);
+  const reveal = card.getByRole('button', { name: '查看晨報摘要' });
+  await reveal.waitFor();
+  assert.doesNotMatch(await card.innerText(), /合成國際事件/);
+  await reveal.click();
   assert.match(await card.innerText(), /合成國際事件.*來源查核受限/);
   assert.equal(await page.locator('.pin.macro-live').count(), mobile ? 0 : 1);
   assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth));
@@ -1069,18 +1705,22 @@ async function macroProjection(page, mobile) {
   assert.ok((await entry.innerText()).includes(mode + ' · 今日晨報 2 則'));
   assert.doesNotMatch(await entry.innerText(), /合成國際事件/);
   await entry.click();
+  assert.doesNotMatch(await card.innerText(), /合成國際事件/);
+  await reveal.click();
   await upload({ ...row, count: 0, headline: null });
   await card.getByText('回放 · 今日晨報 0 則').waitFor();
+  assert.equal(await reveal.getAttribute('aria-expanded'), 'false');
+  assert.doesNotMatch(await card.textContent(), /合成國際事件/);
   await page.click('#back');
   assert.match(await entry.innerText(), /回放 · 今日晨報 0 則/);
   await entry.click();
   await upload({ ...row, at: at - 86400000, date: new Date(at - 57600000).toISOString().slice(0, 10) });
-  await card.getByText(/尚無今日晨報/).waitFor();
+  await card.getByText(/今日晨報未交付.*過期/).waitFor();
   assert.doesNotMatch(await card.innerText(), /合成國際事件/);
   assert.equal(await page.locator('.pin.macro-live').count(), 0);
   assert.deepEqual(await badges.allTextContents(), ['', '']);
   await page.click('#back');
-  assert.match(await entry.innerText(), /尚無今日晨報/);
+  assert.match(await entry.innerText(), /今日晨報未交付.*過期/);
   await entry.click();
   await card.getByText('中斷晨報連線').click();
   await page.click('#back');
@@ -1088,11 +1728,11 @@ async function macroProjection(page, mobile) {
   await page.click('#close');
 }
 
-async function cloudBrief(page) {
+async function cloudBrief(page, mobile) {
   const key = 'morning-' + crypto.randomUUID();
   await page.addInitScript(id => {
     if (location.hash !== '#' + id) return;
-    const channel = new BroadcastChannel(id);
+    const channel = window.morningFixture = new BroadcastChannel(id);
     channel.onmessage = () => {
       const at = Date.now();
       channel.postMessage({ row: { version: 'AOS_MACRO_BRIEF_V1', date: new Date(at + 28800000).toISOString().slice(0, 10),
@@ -1101,11 +1741,61 @@ async function cloudBrief(page) {
   }, key);
   await page.goto(url + '?cloud#' + key);
   const card = page.locator('.macro-panel');
-  await card.getByText(/雲端合成晨報/).waitFor();
-  assert.equal(new URL(page.url()).hash, '');
-  assert.equal(await card.getAttribute('data-live'), 'true');
-  await card.getByText('中斷晨報連線').click();
+  await card.getByText('已交付 · 今日晨報 1 則').waitFor();
+  assert.match(await card.innerText(), /Muse.*每分鐘.*保留終端機分頁/);
+  assert.equal(await page.locator('.pin.delivered').count(), 1);
+  assert.equal(await page.locator('.pin.macro-live').count(), 0);
+  assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth));
   assert.doesNotMatch(await card.innerText(), /雲端合成晨報/);
+  await card.getByRole('button', { name: '查看晨報摘要' }).click();
+  await card.getByText(/雲端合成晨報/).waitFor();
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  assert.doesNotMatch(await card.innerText(), /雲端合成晨報/);
+  await card.getByRole('button', { name: '查看晨報摘要' }).click();
+  await card.getByRole('button', { name: '收起晨報摘要' }).click();
+  assert.doesNotMatch(await card.innerText(), /雲端合成晨報/);
+  await card.getByRole('button', { name: '查看晨報摘要' }).click();
+  assert.equal(new URL(page.url()).hash, '');
+  assert.equal(await card.getAttribute('data-live'), 'false');
+  assert.match(await card.innerText(), /已交付/);
+  if (!mobile) await screenshot(page, 'muse-delivered');
+  await page.evaluate(() => {
+    const at = Date.now();
+    window.morningFixture.postMessage({ row: { version: 'AOS_MACRO_BRIEF_V1', date: new Date(at + 28800000).toISOString().slice(0, 10),
+      at, count: 2, headline: '更新後的合成標題', limited: false } });
+  });
+  await card.getByText('已交付 · 今日晨報 2 則').waitFor();
+  assert.doesNotMatch(await card.innerText(), /更新後的合成標題/);
+  await card.getByRole('button', { name: '查看晨報摘要' }).click();
+  await card.getByText(/更新後的合成標題/).waitFor();
+  assert.doesNotMatch(await card.innerText(), /雲端合成晨報|來源查核受限/);
+  if (!mobile) await screenshot(page, 'muse-updated');
+  await page.click('#tasks');
+  await page.getByRole('button', { name: '研究成果', exact: true }).click();
+  const entry = page.locator('.macro-entry');
+  assert.match(await entry.innerText(), /已交付 · 今日晨報 2 則/);
+  assert.equal(await entry.locator('small.delivered').getAttribute('data-live'), 'false');
+  assert.doesNotMatch(await entry.innerText(), /更新後的合成標題/);
+  await entry.click();
+  await page.evaluate(() => window.morningFixture.postMessage({ row: null }));
+  await card.getByText('今日晨報未交付', { exact: true }).waitFor();
+  assert.equal(await page.locator('.delivered').count(), 0);
+  assert.equal(await card.locator('.cloud-guide').isVisible(), true);
+  assert.doesNotMatch(await card.innerText(), /雲端合成晨報|LIVE/);
+  if (mobile) await screenshot(page, 'muse-missing');
+  await page.evaluate(() => window.morningFixture.postMessage({ row: { expired: '2025-01-02' } }));
+  await card.getByText(/已過期 2025-01-02/).waitFor();
+  assert.doesNotMatch(await card.innerText(), /雲端合成晨報|LIVE/);
+  if (mobile) await screenshot(page, 'muse-expired');
+  await card.getByText('中斷晨報連線').click();
+  assert.doesNotMatch(await card.textContent(), /雲端合成晨報/);
+  assert.equal(await card.locator('.brief-toggle').isVisible(), false);
+  assert.equal(await card.locator('.cloud-guide').isVisible(), false);
 }
 
 async function status() {
@@ -1115,7 +1805,7 @@ async function status() {
       await page.addInitScript(() => {
         HTMLCanvasElement.prototype.getContext = () => null;
       });
-    if (!mobile) await cloudBrief(page);
+    await cloudBrief(page, mobile);
     await quantProjection(page, mobile);
     await page.waitForSelector('#directory');
     assert.equal(await page.locator('#directory .row').count(), 16);
@@ -1138,6 +1828,7 @@ async function status() {
     await page.click('#activity');
     await page.click('#close');
     await decisions(page, mobile ? 'mobile' : 'fallback');
+    await closeProjection(page, mobile);
     await grantProjection(page, mobile);
     await page.click('#pause');
     await page.click('#speed [value="4"]');

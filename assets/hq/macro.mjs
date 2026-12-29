@@ -36,11 +36,27 @@ export function projectBrief(text, at) {
   return { version, date, at, count: titles.length, headline: titles[0] ?? null, limited: /查核限制|未通過完整來源覆蓋/.test(text) };
 }
 
+function expired(date) {
+  return { live: false, label: '今日晨報未交付 · 已過期 ' + date };
+}
+
+export function cloudState(row, now = Date.now()) {
+  if (row === null) return { live: false, label: '今日晨報未交付' };
+  if (typeof row?.expired === 'string' && Object.keys(row).length === 1) {
+    const date = row.expired;
+    const time = Date.parse(date + 'T00:00:00+08:00');
+    return Number.isFinite(time) && day(time) === date && date < day(now) ? expired(date) : null;
+  }
+  const state = macroState(row, false, now);
+  if (!state?.detail) return state;
+  return { ...state, delivered: true, label: '已交付 · 今日晨報 ' + row.count + ' 則' };
+}
+
 export function macroState(row, connected, now = Date.now()) {
   if (row?.version !== version || Object.keys(row).length !== 6 || typeof row.limited !== 'boolean' ||
       !Number.isSafeInteger(row.at) || row.at <= 0 || row.at > now || row.date !== day(row.at) ||
       !Number.isSafeInteger(row.count) || row.count < 0 || (row.count ? !titleOK(row.headline) : row.headline !== null)) return null;
-  if (day(now) !== row.date) return { live: false, label: '待命 · 尚無今日晨報' };
+  if (day(now) !== row.date) return expired(row.date);
   return {
     live: connected,
     label: (connected ? 'LIVE' : '回放') + ' · 今日晨報 ' + row.count + ' 則',
@@ -59,7 +75,13 @@ export function macroPanel(node, update) {
   replay.accept = '.json';
   replay.setAttribute('aria-label', '回放晨報狀態檔');
   const stop = node('button', 'link', '中斷晨報連線');
-  let generation = 0, timer, expiry, cloud;
+  const pairing = node('div', 'morning-pair');
+  const launch = node('button', 'link', '連接雲端晨報');
+  const help = node('p', 'guide');
+  const supported = !!window.BroadcastChannel && !!window.crypto?.randomUUID;
+  launch.hidden = !supported;
+  pairing.append(launch, help);
+  let generation = 0, timer, expiry, cloud, terminal;
   function render(state) {
     panel.dataset.live = String(state.live);
     label.textContent = state.label;
@@ -68,8 +90,15 @@ export function macroPanel(node, update) {
   }
   function reset() {
     generation++;
+    terminal = null;
+    window.removeEventListener('message', receive);
+    pairing.hidden = false;
+    launch.disabled = false;
+    help.textContent = supported ? '開啟投資終端機，登入後自動更新。請保留兩個分頁。' :
+      '此瀏覽器不支援跨分頁連線，可使用本機檔案回放。';
     cloud?.close();
     cloud = null;
+    delete panel.dataset.cloud;
     clearTimeout(timer);
     clearTimeout(expiry);
     stop.hidden = true;
@@ -91,8 +120,9 @@ export function macroPanel(node, update) {
     clearTimeout(expiry);
     render(state ?? { live: false, label: '待命 · 晨報無法核對' });
     if (state?.detail) {
-      const midnight = Date.parse(day(Date.now()) + 'T16:00:00Z');
-      expiry = setTimeout(() => render({ live: false, label: '待命 · 尚無今日晨報' }), midnight - Date.now());
+      const date = day(Date.now());
+      const midnight = Date.parse(date + 'T16:00:00Z');
+      expiry = setTimeout(() => render(expired(date)), midnight - Date.now());
     }
   }
   replay.onchange = () => {
@@ -103,7 +133,8 @@ export function macroPanel(node, update) {
     stop.hidden = false;
     read(file, false, generation);
   };
-  panel.append(node('h3', '', '國際新聞晨報'), label, detail);
+  panel.append(node('h3', '', '國際新聞晨報'), label, detail, pairing, stop,
+    node('p', 'guide', '本機檔案（選用） · 單檔回放不會自動更新。下方成員活動為模擬。'));
   if (window.showOpenFilePicker) {
     const connect = node('button', 'link', '連接 macro.json');
     connect.onclick = async () => {
@@ -119,32 +150,59 @@ export function macroPanel(node, update) {
     panel.append(connect);
   }
   stop.onclick = reset;
-  panel.append(stop, node('p', 'guide', '單檔回放不會自動更新。下方成員活動為模擬。'), replay);
+  panel.append(replay);
+  const validKey = key => typeof key === 'string' &&
+    /^morning-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(key);
+  function receive(event) {
+    if (!terminal || event.source !== terminal || event.origin !== location.origin || !validKey(event.data)) return;
+    connectCloud(event.data);
+  }
+  function disconnect() {
+    reset();
+    render({ live: false, label: '晨報連線已中斷' });
+  }
+  launch.onclick = () => {
+    reset();
+    window.addEventListener('message', receive);
+    terminal = window.open('./index.html#hq-morning', '_blank');
+    if (!terminal) {
+      reset();
+      help.textContent = '請允許開啟新分頁，或登入投資終端機後按「HQ 晨報」。';
+      return;
+    }
+    stop.hidden = false;
+    launch.disabled = true;
+    render({ live: false, label: '等待投資終端機連線' });
+    help.textContent = '請在新分頁完成登入，再回到這裡。若無法連線，可在終端機按「HQ 晨報」。';
+    timer = setTimeout(disconnect, 120000);
+  };
+  function connectCloud(key) {
+    reset();
+    const channel = new BroadcastChannel(key);
+    cloud = channel;
+    pairing.hidden = true;
+    panel.dataset.cloud = 'true';
+    stop.hidden = false;
+    function request() {
+      channel.postMessage('READ');
+      timer = setTimeout(disconnect, 20000);
+    }
+    channel.onmessage = ({ data }) => {
+      if (cloud !== channel) return;
+      if (!data) return disconnect();
+      clearTimeout(timer);
+      present(cloudState(data.row));
+      timer = setTimeout(request, 60000);
+    };
+    render({ live: false, label: '正在讀取雲端晨報' });
+    request();
+  }
   window.addEventListener('pagehide', reset);
   reset();
-  const key = location.hash.slice(1);
-  if (/^morning-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(key)) {
+  const key = location.hash.slice(1).replace(/^office-/, '');
+  if (validKey(key)) {
     history.replaceState(history.state, '', location.pathname + location.search);
-    if (window.BroadcastChannel) {
-      const channel = new BroadcastChannel(key);
-      cloud = channel;
-      panel.dataset.cloud = 'true';
-      stop.hidden = false;
-      function request() {
-        channel.postMessage('READ');
-        timer = setTimeout(reset, 20000);
-      }
-      channel.onmessage = ({ data }) => {
-        if (cloud !== channel) return;
-        if (!data) return reset();
-        clearTimeout(timer);
-        const state = data.row === null ? { live: false, label: '待命 · 尚無今日晨報' } : macroState(data.row, true);
-        present(state);
-        timer = setTimeout(request, 60000);
-      };
-      render({ live: false, label: '正在讀取雲端晨報' });
-      request();
-    }
+    if (supported) connectCloud(key);
   }
   return panel;
 }

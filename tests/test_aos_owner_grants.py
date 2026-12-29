@@ -76,3 +76,19 @@ class OwnerGrantsTests(unittest.TestCase):
         self.root.chmod(0o700)
         self.assertFalse(self.send("grant", **self.scope, expires=0)["ok"])
         self.assertEqual(self.send("list")["grants"], [])
+
+    def test_revocation_during_execute_does_not_lock_and_blocks_recheck(self):
+        row = self.send("grant", **self.scope)["grants"][0]
+        called = []
+
+        def during_read():
+            # Revocation must succeed without SQLite lock contention while execute runs.
+            self.service.suspend(row["id"])
+            called.append(True)
+            with self.assertRaises(PermissionError):
+                self.service.verify_group([(row["id"], self.scope)], "read")
+            return "checked"
+
+        self.assertEqual(self.service.authorized(row["id"], self.scope, "read", during_read), "checked")
+        self.assertEqual(called, [True])
+

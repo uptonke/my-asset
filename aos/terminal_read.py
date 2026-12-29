@@ -7,11 +7,16 @@ import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 import sys
 from tempfile import NamedTemporaryFile
 from uuid import UUID, uuid4
+from zipfile import BadZipFile
+from zlib import error as CompressionError
 from zoneinfo import ZoneInfo
 
+from aos.daily_monitor import DailyMonitor
+from aos.provider_contract import ContractError
 from aos.owner_grants import AGENTS, OwnerSession, now, private, serve
 from aos.orchestrator import coordinate_holdings
 from aos.risk_alerts import load_rules, risk_reminders
@@ -65,7 +70,7 @@ def _weight(value):
     return "<0.01%" if 0 < value < .0001 else f"{value:.2%}"
 
 
-def holdings_report(snapshot, rules=None, *, progress=None):
+def holdings_report(snapshot, rules=None, *, progress=None, on_risk=None):
     result = coordinate_holdings(snapshot["value"], progress=progress)
     cio, cro = result["CIO"], result["CRO"]
     weights = cio["weights"]
@@ -80,7 +85,7 @@ def holdings_report(snapshot, rules=None, *, progress=None):
         f"估值日 {snapshot['date']} · 行情截止 {snapshot['cutoff_date']} · 擷取 {captured:%Y-%m-%d %H:%M}（臺北）",
         f"資料來源 Portfolio Terminal（{snapshot['source']}）",
         "",
-        *risk_reminders(result, rules),
+        *risk_reminders(result, rules, on_risk=on_risk),
         "",
         f"CIO｜{len(rows)} 檔持倉合計 TWD {_money(cio['total_twd'])}，不含現金。",
     ]
@@ -120,7 +125,8 @@ def holdings_report(snapshot, rules=None, *, progress=None):
 class TerminalSession(OwnerSession):
     terminal = True
 
-    def __init__(self, root, owner, key, token):
+    def __init__(self, root, owner, key, token, *, tw_close=False, auto_daily=False):
+        self.tw_close = tw_close or auto_daily
         self.uid = str(UUID(owner))
         if not re.fullmatch(r"sb_publishable_[\w-]+", key) or not re.fullmatch(r"[\w-]+\.[\w-]+\.[\w-]+", token):
             raise ValueError("INVALID_CREDENTIAL_FORMAT")
@@ -128,18 +134,55 @@ class TerminalSession(OwnerSession):
         super().__init__(root, "pt-1-" + sha256(self.uid.encode()).hexdigest()[:24])
 
         self.status = dict(version="AOS_DEPT_STATUS_V1", dept="research", stream=str(uuid4()), seq=0, run_id=None)
+        self.dispatched = set()
+        self.tasks = []
+        self.run_day = None
         self._publish("STANDBY")
+        self.monitor = DailyMonitor(self) if auto_daily else None
 
-    def _publish(self, phase=None):
+    def suspend(self, target):
+        super().suspend(target)
+        self._clear_tasks()
+        if self.status["phase"] in ("COMPLETE", "BLOCKED"):
+            self._publish("STANDBY")
+
+    def _clear_tasks(self):
+        self.tasks.clear()
+        (self.channel / "tasks.json").unlink(missing_ok=True)
+
+    def _track_task(self, phase, day, stamp, kind, request_id):
+        if phase == "PREPARING" and kind:
+            self.tasks.append(dict(request_id=request_id, run_id=self.status["run_id"], kind=kind,
+                                   started_at=stamp, finished_at=None, state="RUNNING"))
+            self.tasks = self.tasks[-20:]
+        elif phase in ("COMPLETE", "BLOCKED") and self.tasks and self.tasks[-1]["run_id"] == self.status["run_id"]:
+            self.tasks[-1].update(finished_at=stamp, state=phase)
+        else:
+            return
+        self._snapshot("tasks.json", dict(version="AOS_TASK_HISTORY_V1", stream=self.status["stream"],
+                                          day=day, tasks=self.tasks))
+
+    def _publish(self, phase=None, *, risk=None, report_day=None, kind=None, request_id=None):
         private(self.channel)
         stamp = now()
+        day = datetime.fromtimestamp(stamp / 1000, ZoneInfo("Asia/Taipei")).date().isoformat()
+        if self.tasks and (day != self.run_day or phase == "STANDBY"):
+            self._clear_tasks()
         if phase == "PREPARING":
+            self.run_day = day
             self.status["run_id"] = str(uuid4())
         elif phase == "STANDBY":
             self.status["run_id"] = None
         if phase:
             self.status.update(phase=phase, changed_at=stamp)
         self.status.update(seq=self.status["seq"] + 1, updated_at=stamp)
+        self._track_task(phase, day, stamp, kind, request_id)
+        if phase == "COMPLETE" and risk in ("DISABLED", "NORMAL", "ALERT", "UNVERIFIED") and (
+                day == self.run_day and (report_day is None or day == report_day)):
+            self._snapshot("risk.json", dict(version="AOS_RISK_STATUS_V1", stream=self.status["stream"],
+                                             run_id=self.status["run_id"], changed_at=stamp, day=day, status=risk))
+        elif phase in ("PREPARING", "STANDBY", "BLOCKED") or (self.run_day and day != self.run_day):
+            (self.channel / "risk.json").unlink(missing_ok=True)
         if phase:
             status = {"COMPLETE": "AWAITING_REVIEW", "BLOCKED": "BLOCKED"}.get(phase, "EMPTY")
             self._snapshot("inbox.json", dict(version="AOS_OWNER_INBOX_V1", stream=self.status["stream"],
@@ -153,16 +196,20 @@ class TerminalSession(OwnerSession):
 
     def process(self):
         super().process()
+        if self.monitor:
+            self.monitor.tick(datetime.now(ZoneInfo("Asia/Taipei")))
         if now() - self.status["updated_at"] >= 3000:
             with self.transaction() as db:
                 self.owner(db)
                 self._publish()
 
     def _get(self, path, limit):
-        conn = HTTPSConnection(HOST, timeout=2)
+        conn = HTTPSConnection(HOST, timeout=15)
         try:
             conn.request("GET", path, headers=self.headers)
             response = conn.getresponse()
+            if response.status in (401, 403):
+                raise PermissionError("OWNER_REQUIRED")
             if response.status != 200:
                 raise ValueError("SOURCE_UNAVAILABLE")
             raw = response.read(limit + 1)
@@ -179,11 +226,14 @@ class TerminalSession(OwnerSession):
 
         return self.authorized(target, scope, "read", lambda: self._fetch(field))
 
+    def _authenticate(self):
+        user = self._get("/auth/v1/user", 65536)
+        if user.get("id") != self.uid or user.get("role") != "authenticated" or user.get("is_anonymous") is not False:
+            raise PermissionError("OWNER_REQUIRED")
+
     def _fetch(self, field):
         try:
-            user = self._get("/auth/v1/user", 65536)
-            if user.get("id") != self.uid or user.get("role") != "authenticated" or user.get("is_anonymous") is not False:
-                raise PermissionError("OWNER_REQUIRED")
+            self._authenticate()
             return project(self._get(SOURCE, 16 * 1024 * 1024), field)
         except PermissionError:
             raise
@@ -191,53 +241,144 @@ class TerminalSession(OwnerSession):
                 StopIteration, ArithmeticError, RecursionError):
             raise ValueError("SOURCE_UNVERIFIED") from None
 
-    def _analyze(self, targets):
-        if type(targets) is not dict or set(targets) != set(AGENTS) or not all(
-                isinstance(v, str) for v in targets.values()):
-            raise PermissionError("TEAM_REQUIRED")
-        requests = [(targets[role], dict(portfolio=self.portfolio, agent=role, purpose="research",
-                                        field="positions")) for role in AGENTS]
+    @staticmethod
+    def terminal_write(text):
+        try:
+            with open("/dev/tty", "w", encoding="utf-8") as terminal:
+                terminal.write(text)
+        except OSError:
+            raise ValueError("PRIVATE_TERMINAL_REQUIRED") from None
+
+    def _close_report(self, daily, guard, scheduled, on_risk):
+        from aos.close_research import report
+
+        def read(path, limit):
+            guard()
+            return self._get(path, limit)
+
+        def morning():
+            row = read("/rest/v1/rpc/morning_status_v1", 4096)
+            if scheduled:
+                self.monitor.partial = row is None or (type(row) is dict and "expired" in row)
+            return row
+
+        try:
+            options = {}
+            if daily:
+                options["rules"] = load_rules(self.db.parent / f"{self.portfolio}.tw-close.alerts.json")
+                options["get_morning"] = morning
+                options["on_risk"] = on_risk
+            guard()
+            self._authenticate()
+            return report(scheduled or datetime.now(ZoneInfo("Asia/Taipei")),
+                          lambda day: read("/rest/v1/rpc/aos_tw_close_v1?target=" + day, 26 * 1024 * 1024),
+                          lambda: read(SOURCE, 16 * 1024 * 1024), self._publish, **options)
+        except TimeoutError:
+            raise ContractError("DAILY_TIMEOUT") from None
+        except ContractError:
+            raise
+        except PermissionError:
+            raise
+        except (HTTPException, OSError, ImportError, LookupError, AttributeError, TypeError, ValueError,
+                StopIteration, ArithmeticError, RecursionError, BadZipFile, CompressionError, EOFError, RuntimeError):
+            raise ValueError("CLOSE_UNVERIFIED") from None
+
+    def _analyze(self, targets, transactions, daily, *, scheduled=None, request_id=None):
+        scopes = {"positions": targets}
+        if self.tw_close:
+            scopes["transactions"] = transactions
+        requests = []
+        for field, team in scopes.items():
+            if type(team) is not dict or set(team) != set(AGENTS) or not all(
+                    isinstance(v, str) for v in team.values()):
+                raise PermissionError("TEAM_REQUIRED")
+            for role in AGENTS:
+                requests.append((team[role], dict(portfolio=self.portfolio, agent=role,
+                                                  purpose="monitor" if scheduled else "research", field=field)))
+
+        def guard():
+            if scheduled:
+                if datetime.now(ZoneInfo("Asia/Taipei")).date() != scheduled.date():
+                    raise ValueError("DAY_CHANGED")
+                if (self.channel / "request.json").exists():
+                    raise ContractError("OWNER_COMMAND_PENDING")
+            self.verify_group(requests, "read")
 
         def display(text):
-            try:
-                with open("/dev/tty", "w", encoding="utf-8") as terminal:
-                    terminal.write(text)
-            except OSError:
-                raise ValueError("PRIVATE_TERMINAL_REQUIRED") from None
+            guard()
+            self.terminal_write(text)
+
+        risk = None
+
+        def record_risk(status):
+            nonlocal risk
+            risk = status
 
         def run():
+            if self.tw_close:
+                text, sessions = self._close_report(daily, guard, scheduled, record_risk)
+                display(text)
+                return sessions
             path = self.db.parent / f"{self.portfolio}.alerts.json"
             try:
                 rules = load_rules(path)
             except (OSError, ValueError):
                 display("風險提醒設定無效，請檢查設定檔內容與權限。本次未讀取持倉。\n")
                 raise ValueError("INVALID_ALERT_RULES") from None
-            display(holdings_report(self._fetch("positions"), rules, progress=self._publish))
+            display(holdings_report(self._fetch("positions"), rules, progress=self._publish, on_risk=record_risk))
 
         def tracked():
-            self._publish("PREPARING")
+            if scheduled is None:
+                if not isinstance(request_id, str) or str(UUID(request_id, version=4)) != request_id or request_id in self.dispatched:
+                    raise ValueError("INVALID_OR_REUSED_REQUEST")
+                self.dispatched.add(request_id)
+            kind = "DAILY" if daily else "TW_CLOSE" if self.tw_close else "HOLDINGS"
+            self._publish("PREPARING", kind=kind, request_id=request_id)
             try:
-                run()
-            except (ValueError, PermissionError):
+                sessions = run()
+                guard()
+            except (ValueError, OSError, sqlite3.Error):
                 self._publish("BLOCKED")
                 raise
-            self._publish("COMPLETE")
+            self._publish("COMPLETE", risk=risk, report_day=sessions[-1] if sessions else None)
+            return sessions
 
-        self.authorized_group(requests, "read", tracked)
+        return self.authorized_group(requests, "schedule" if scheduled else "read", tracked)
 
     def reply(self, command):
+        reply = self._terminal_reply(command)
+        if self.tw_close:
+            reply["twClose"] = True
+            reply["dailyAvailable"] = True
+            if self.monitor:
+                reply["autoDaily"] = True
+        return reply
+
+    def _terminal_reply(self, command):
         if command["action"] == "grant" and command["field"] not in SUPPORTED:
             raise PermissionError("UNSUPPORTED_FIELD")
         if command["action"] == "analyze":
             request = command.copy()
             targets = request.pop("targets")
+            transactions = request.pop("transactions") if self.tw_close else None
+            daily = request.pop("daily", False) if self.tw_close else False
+            if type(daily) is not bool:
+                raise ValueError("INVALID_COMMAND")
             grants = self.apply(dict(request, action="list"))
-            self._analyze(targets)
-            return dict(ok=True, grants=grants, terminal=list(SUPPORTED), analyzed=targets)
+            try:
+                sessions = self._analyze(targets, transactions, daily, request_id=request["id"])
+            except ContractError as error:
+                if self.tw_close and str(error) in ("NOT_SESSION", "MISSING_BATCH"):
+                    return dict(ok=False, closeIssue=str(error))
+                raise
+            result = dict(ok=True, grants=grants, terminal=list(SUPPORTED), analyzed=targets)
+            if daily:
+                result["daily"] = True
+            if self.tw_close:
+                result["sessions"] = sessions
+            return result
         if command["action"] != "verify":
             reply = super().reply(command)
-            if command["action"] in ("revoke", "revoke_all"):
-                self._publish("STANDBY")
             return dict(reply, terminal=list(SUPPORTED))
         keys = {"portfolio", "field", "purpose", "agent"}
         if set(command) != keys | {"action", "id", "target", "expires"} or not isinstance(command["target"], str):
@@ -248,15 +389,38 @@ class TerminalSession(OwnerSession):
         return dict(ok=True, grants=grants, terminal=list(SUPPORTED), verified=command["target"])
 
 
+def _require_scripts(tw_close=False):
+    from importlib import import_module
+
+    modules = ["build_performance_attribution", "performance_pit_nav"]
+    if tw_close:
+        modules.append("performance_calendar")
+    for name in modules:
+        import_module(name)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("directory", type=Path)
+    parser.add_argument("--tw-close", action="store_true")
+    parser.add_argument("--auto-daily", action="store_true")
     args = parser.parse_args()
     if not sys.stdin.isatty():
         raise SystemExit("INTERACTIVE_TERMINAL_REQUIRED")
     try:
+        _require_scripts(args.tw_close or args.auto_daily)
+    except ImportError:
+        raise SystemExit("MISSING_SCRIPTS_PATH_OR_DEPENDENCIES") from None
+    try:
         service = TerminalSession(args.directory, os.environ["AGENT_OWNER_UID"],
-                                  os.environ["SUPABASE_PUBLISHABLE_KEY"], getpass("Owner access token: "))
+                                  os.environ["SUPABASE_PUBLISHABLE_KEY"], getpass("Owner access token: "),
+                                  tw_close=args.tw_close, auto_daily=args.auto_daily)
+    except PermissionError:
+        raise SystemExit("CHECK_PRIVATE_DIRECTORY_AND_MONITOR_GRANTS") from None
     except (KeyError, ValueError):
         raise SystemExit("CHECK_OWNER_CONFIGURATION") from None
-    serve(service)
+    try:
+        serve(service)
+    finally:
+        service._clear_tasks()
+        (service.channel / "risk.json").unlink(missing_ok=True)

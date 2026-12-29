@@ -666,10 +666,24 @@ a.equal(audtCountDelta({...reg,current:{n:null}},'n'),'—');
         self.assertIn('v-model.number="econDiagnosticLag"', str(econ))
         self.assertIn("參考樣本晚於研究週", str(econ))
         self.assertIsNotNone(econ.find(id="econ-lifecycle").find("table", class_="risk-data-table"))
-        self.assertIsNotNone(self.dom.find("link", href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610-lab1-focus1-nav2-weekly1-series1"))
+        self.assertIsNotNone(self.dom.find("link", href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610-lab1-focus1-nav2-weekly1-mobile1-series1"))
         css = (ROOT / "assets/css/97-risk-workspace.css").read_text(encoding="utf-8")
         self.assertIn("@media(max-width:600px)", css)
         self.assertNotIn("overflow-x:hidden", css)
+
+    def test_econ_version_record(self):
+        record = self.dom.select_one("main footer details.ui-version-details")
+        self.assertIsNotNone(record)
+        self.assertFalse(record.has_attr("open"))
+        self.assertEqual(record.summary.get_text(strip=True), "版本紀錄")
+        for selector in (".terminal-version", ".terminal-ui-version"):
+            self.assertIs(self.dom.select_one(selector), record.select_one(selector))
+        self.assertNotIn("5.0.0", self.dom.select_one(".ros-workspace-name").get_text())
+        econ = self.dom.find(id="research-econometrics")
+        self.assertIn("nav_as_of", str(econ.select_one(".terminal-report-source")))
+        for heading in econ.select("h3,h4,h5,summary"):
+            self.assertNotRegex(heading.get_text(strip=True), r"(?:^|[ ·｜])(?:MC |ECON )?[12]\.\d+")
+            self.assertNotRegex(heading.get_text(), r"{{ [\w.]+\.version }}")
 
     def test_estimator_workspace(self):
         lab = self.dom.find(id="financial-econometrics-v11").find("section", class_="econ-lab")
@@ -677,6 +691,14 @@ a.equal(audtCountDelta({...reg,current:{n:null}},'n'),'—');
         self.assertEqual(lab.find("template")["v-if"], "labData && labView")
         self.assertEqual([node["v-model"] for node in lab.find_all("select")],
                          ["labIntercept", "labAsset", "labSquared", "labShock"])
+        toggle = lab.find("button", class_="lab-options-toggle")
+        self.assertEqual(toggle[":aria-expanded"], "labOptionsOpen")
+        options = lab.find(id=toggle["aria-controls"])
+        self.assertEqual(options.find_all("select"), lab.find_all("select"))
+        self.assertIn("labOptionsOpen=false", lab.find("button", attrs={":aria-pressed":"labTab===i"})["@click"])
+        finding = self.dom.find(class_="econ-finding")
+        for text in ("labView.decision", "labData.var.stable", "Hansen J"):
+            self.assertIn(text, str(finding))
         self.assertIn("本期尚無可用", str(lab))
         self.assertIn("Hansen J", str(lab))
         self.assertIn("Johansen", str(lab))

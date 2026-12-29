@@ -51,7 +51,8 @@ test('unloaded detail, missing MC and old reports cannot be reported as fresh su
   const item = project(row, null, now);
   assert.equal(item.acf, 'UNKNOWN');
   assert.equal(item.factor, 'UNKNOWN');
-  assert.equal(item.mc, 'MISSING');
+  assert.equal(item.mc, 'STALE');
+  assert.match(quantSummary(item, now).join(' '), /Monte Carlo.*過期/);
   assert.equal(item.mcAt, null);
   assert.match(quantSummary(item, now).join(' '), /明細.*未載入/);
   assert.equal(quantSummary({ ...item, sent: now + 7 * 86400000 }, now + 7 * 86400000), null);
@@ -83,15 +84,28 @@ test('manual sharing binds a fresh channel to one authenticated Terminal session
   Object.assign(parent.financial_econometrics, { storage: 'SPLIT_V1', detail_format: 'CHUNKED_JSON_V1',
     detail_sha256: 'a'.repeat(64), detail_bytes: 500, part_count: 1 });
   t.mock.method(Date, 'now', () => now);
-  const setup = new Function('window', 'cloudWriteBaseline', 'parent', `
+  let requests = 0, resolve;
+  const response = new Promise(done => { resolve = done; });
+  const supabase = {
+    auth: { getSession: async () => ({ data: { session: { user: { id: state.uid } } } }) },
+    rpc(name, args) {
+      assert.equal(name, 'get_econometrics_detail_v132');
+      assert.equal(args.p_report_id, parent.report_id);
+      requests++;
+      return { abortSignal: () => response };
+    },
+  };
+  const setup = new Function('window', 'cloudWriteBaseline', 'parent', 'supabase', `
     const ref = value => ({ value }), watch = () => {}, onUnmounted = () => {};
     const performanceAttribution = ref(parent), isLoggedIn = ref(true), cloudHydrated = ref(true);
-    const econDisplayReport = ref(null), labData = ref(null);
-    ${src.slice(src.indexOf('function sameEconManifest('), src.indexOf('const econDisplayReport ='))}
+    const computed = fn => ({ get value() { return fn(); } });
+    const croBounded = fn => fn(), CroError = Error;
+    ${src.slice(src.indexOf('const econDetail = ref('), src.indexOf('const labView = computed('))}
+    ${src.slice(src.indexOf('async function loadEconometricsDetail('), src.indexOf('const econResearchDashboard='))}
     ${src.slice(src.indexOf('function quantSnapshot('), src.indexOf('const flattenHoldingRows ='))}
     return { shareQuant, stopQuantShare, quantSharing };
   `);
-  const session = setup(host, state, parent);
+  const session = setup(host, state, parent, supabase);
   t.after(session.stopQuantShare);
   assert.equal(target, undefined);
   session.shareQuant();
@@ -103,8 +117,42 @@ test('manual sharing binds a fresh channel to one authenticated Terminal session
     channel.onmessage = event => resolve(event.data);
     channel.postMessage('READ');
   });
-  assert.deepEqual(await read(), project(report, null, now));
+  assert.equal(requests, 0);
+  assert.match(quantSummary(await read(), now).join(' '), /載入中/);
+  await read();
+  assert.equal(requests, 1);
+  resolve({ data: detail });
+  await new Promise(done => setImmediate(done));
+  assert.deepEqual(await read(), project(report, detail, now));
+  assert.equal(requests, 1);
   state.uid = 'another';
   assert.equal(await read(), null);
   assert.equal(session.quantSharing.value, false);
+});
+
+test('HQ distinguishes unavailable, failed and uncomputed results without reporting stale success', () => {
+  const row = structuredClone(report);
+  delete row.monte_carlo_research;
+  row.ops_metadata.modules = {};
+  row.ops_metadata.mode = 'BASE';
+  const failure = project(row, null, now, null, 'FAILED');
+  const summary = quantSummary(failure, now).join(' ');
+  assert.match(summary, /載入失敗/);
+  assert.match(summary, /Monte Carlo.*尚未計算/);
+  assert.doesNotMatch(summary, /已有研究結果|未標記/);
+  assert.equal(quantSummary({ ...failure, acf: 'CLEAR' }, now), null);
+  const stale = now + 8 * 86400000;
+  const expired = quantSummary({ ...failure, sent: stale }, stale, true);
+  assert.match(expired.join(' '), /過期/);
+  assert.doesNotMatch(expired.join(' '), /LIVE|GMM|ACF/);
+});
+
+test('HQ separates last successful MC from the current blocked attempt', () => {
+  const row = structuredClone(report);
+  row.monte_carlo_research.status = 'BLOCKED';
+  row.ops_metadata.mc_last_success_at = '2026-12-18T03:00:00Z';
+  const item = project(row, detail, now);
+  assert.match(quantSummary(item, now).at(-1), /受阻.*上次成功.*12\/18.*11:00/);
+  assert.equal(quantSummary({ ...item, mcLastSuccess: now + 1 }, now), null);
+  assert.equal(quantSummary({ ...item, mc: 'RESEARCH_ONLY' }, now), null);
 });

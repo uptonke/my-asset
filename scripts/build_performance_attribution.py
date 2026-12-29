@@ -12,7 +12,7 @@ import re
 import subprocess
 import traceback
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 import numpy as np
@@ -34,10 +34,18 @@ def number(x):
 
 
 def day(x):
+    if isinstance(x,bool) or not isinstance(x,(str,date,datetime,pd.Timestamp)):
+        raise ValueError("Invalid date")
+    if isinstance(x,str) and not x.strip():
+        raise ValueError("Invalid date")
     t=pd.Timestamp(x)
     if pd.isna(t):
         raise ValueError("Invalid date")
-    return t.tz_localize(None).normalize()
+    if t.tzinfo is not None:
+        return t.tz_convert("Asia/Taipei").tz_localize(None).normalize()
+    if t!=t.normalize():
+        raise ValueError("Ambiguous naive timestamp without timezone")
+    return t.normalize()
 
 
 def parse_inputs(row):
@@ -91,6 +99,8 @@ def split_leg(q,p0,f0,p1,f1):
 
 
 def asset_pnl(ticker,transactions,start,end,price,fx,foreign,splits,*,endpoint_quotes=None):
+    if end<=start:
+        raise ValueError("Invalid interval: end must be after start")
     relevant=[x for x in transactions if x["ticker"]==ticker and x["qty"]!=0 and x["date"]<=end]
     opening=sum(x["qty"] for x in relevant if x["date"]<=start)
     trades=[x for x in relevant if start<x["date"]<=end]
@@ -144,6 +154,8 @@ def asset_pnl(ticker,transactions,start,end,price,fx,foreign,splits,*,endpoint_q
 
 
 def window_pnl(nav,tx,categories,market,start,end,*,endpoint_quotes=None):
+    if end<=start:
+        raise ValueError("Invalid interval: end must be after start")
     flows=[x for x in tx if start<x["date"]<=end]
     external=sum(x["flow"] for x in flows if x["type"] in ("deposit","withdraw"))
     total=nav[end]-nav[start]-external
@@ -1043,7 +1055,7 @@ def main():
     with publish_stage("CONNECT_AND_FETCH"):
         client=q.connect_supabase()
         row=q.fetch_portfolio_row(client)
-    from performance_ops_v108 import MODES, reuse_report, annotate, base_stamp, optimizer_refresh_requested, carry_verified_optimizer
+    from performance_ops_v108 import MODES, weekly_mc, reuse_report, annotate, base_stamp, optimizer_refresh_requested, carry_verified_optimizer
     mode=os.getenv("OPS_MODE","LEGACY")
     if mode not in MODES:raise ValueError("OPS_MODE_INVALID")
     reuse=mode in ("MC","MC_OPT")
@@ -1150,7 +1162,8 @@ def main():
     # Research-only Monte Carlo is derived from this exact report before the
     # existing atomic parent/chunk publication; never logs holdings or metrics.
     # A Monte Carlo failure must not block unrelated private attribution.
-    if mode in ("MC","ALL") or (mode=="LEGACY" and os.getenv("MC_PRIVATE_REPORT_ENABLED","false").lower()=="true"):
+    scheduled_mc=weekly_mc(mode,os.environ)
+    if scheduled_mc or mode in ("MC","ALL") or (mode=="LEGACY" and os.getenv("MC_PRIVATE_REPORT_ENABLED","false").lower()=="true"):
         updated.add("monte_carlo_research")
         from contextlib import redirect_stdout,redirect_stderr
         with publish_stage("MONTE_CARLO_RESEARCH"):
@@ -1311,6 +1324,11 @@ def main():
         else:
             abandon_current_reuse(runtime)
             if runtime.incremental:runtime.incremental_status="NO_RESEARCH_REPORT_PUBLISHED"
+    if scheduled_mc:
+        status=report["monte_carlo_research"]["status"]
+        outcome={"RESEARCH_ONLY":"complete","PARTIAL_RESEARCH":"partial"}.get(status,"blocked")
+        with open(os.environ["GITHUB_OUTPUT"],"a") as output:
+            print("weekly_mc="+outcome,file=output)
     if iam_enabled(os.environ):
         print("PERFORMANCE_ATTRIBUTION_COMMITTED_UNVERIFIED",flush=True)
     else:

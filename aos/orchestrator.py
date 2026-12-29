@@ -5,12 +5,12 @@ import json
 import math
 
 from .dual_benchmark import CASES, NAV, RISK, _context, benchmark_role
-from .dual_research_agent import cio_holdings, cro_holdings, run_dual_research
+from .dual_research_agent import cio_close, cio_holdings, cro_close, cro_holdings, run_dual_research
 from .independent_financial import financial_context
 from .independent_te import check_tracking_error, fixture_panel
 from .provider_contract import ContractError
 from .research_auditor import (COMPLETE, FINANCIAL_ASSIGNMENTS, FINANCIAL_MISSION, audit,
-                               audit_financial, audit_holdings, _check_role, financial_policy, financial_role)
+                               audit_close, audit_financial, audit_holdings, _check_role, financial_policy, financial_role)
 from .safe_function_calling import (CALL_TIMEOUT_MS, Policy, ReplayContext,
                                     check_resources, digest, require)
 from .single_research_agent import run_research
@@ -162,15 +162,24 @@ def coordinate_holdings(rows, *, progress=None):
         seen.add(ticker)
         for value in (row["market_value_twd"], row["shares"]):
             require(type(value) in (float, int) and 0 < value < math.inf, "POSITION_VALUE")
+    return _coordinate_team(rows, cio_holdings, cro_holdings, audit_holdings, progress)
+
+
+def coordinate_close(rows, *, progress=None):
+    require(rows, "NO_TW_POSITIONS")
+    return _coordinate_team(rows, cio_close, cro_close, audit_close, progress)
+
+
+def _coordinate_team(rows, research, risk, audit_team, progress):
     if progress is not None:
         progress("CIO")
-    cio = cio_holdings(rows)
+    cio = research(rows)
     if progress is not None:
         progress("CRO")
-    cro = cro_holdings(rows)
+    cro = risk(rows)
     if progress is not None:
         progress("AUDITOR")
-    audit_result = audit_holdings(rows, cio, cro)
+    audit_result = audit_team(rows, cio, cro)
     require(audit_result == "REPRODUCED", "HOLDINGS_UNVERIFIED")
     if progress is not None:
         progress("REPORTING")

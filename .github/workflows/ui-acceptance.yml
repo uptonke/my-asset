@@ -1,10 +1,10 @@
 name: UI Acceptance
 on:
   pull_request:
-    paths: ['index.html', 'hq.html', 'scripts/build_hq_assets.py', 'tests/test_hq_v0*.mjs', 'assets/**', 'tests/ui/**', '.github/workflows/ui-acceptance.yml', 'package*.json']
+    paths: ['index.html', 'hq.html', 'aos/research_intent.mjs', 'scripts/build_hq_assets.py', 'tests/test_hq_v0*.mjs', 'assets/**', 'tests/ui/**', '.github/workflows/ui-acceptance.yml', 'package*.json']
   push:
     branches: [main]
-    paths: ['index.html', 'hq.html', 'scripts/build_hq_assets.py', 'tests/test_hq_v0*.mjs', 'assets/**', 'tests/ui/**', '.github/workflows/ui-acceptance.yml', 'package*.json']
+    paths: ['index.html', 'hq.html', 'aos/research_intent.mjs', 'scripts/build_hq_assets.py', 'tests/test_hq_v0*.mjs', 'assets/**', 'tests/ui/**', '.github/workflows/ui-acceptance.yml', 'package*.json']
   workflow_dispatch:
 permissions:
   contents: read

@@ -44,3 +44,259 @@ export function nextScale(scale, ms) {
   if (ms < 28) return scale;
   return scale === 1 ? 0.85 : scale === 0.85 ? 0.7 : 0.6;
 }
+
+const labelSides = [1, -1];
+const iconSide = [1];
+
+export function placeSignal(hit, monitor, view, pins, placed) {
+  const { width, top, bottom, half, scale } = view;
+  const y = Math.round(hit.y - scale * 0.72);
+  if (y < top || y > bottom) return null;
+  const radius = monitor ? 68 : 18;
+  for (const side of monitor ? labelSides : iconSide) {
+    const x = Math.round(hit.x + side * scale * 0.48);
+    if (x < radius || x > width - radius) continue;
+    if (pins.some(p => Math.abs(p.x - x) < half + radius && Math.abs(p.y - y) < 42)) continue;
+    if (placed.some(p => Math.abs(p.x - x) < p.radius + radius && Math.abs(p.y - y) < 30)) continue;
+    return { x, y, radius };
+  }
+  return null;
+}
+
+const quantOffline = '終端機未連線';
+export function quantView(frame) {
+  if (frame?.quant?.length) {
+    const lines = frame.quant.slice(1);
+    return {
+      source: 'live',
+      live: true,
+      label: frame.quant[0],
+      badge: 'LIVE',
+      lines,
+      guide: lines.some(line => line.includes('明細未載入'))
+        ? '計量明細未載入或無法核對。若需重試，請在投資終端機停止分享後重新開啟。'
+        : null,
+      note: '臺北時間 · 僅供研究。LIVE 僅表示終端機已連線，連線時自動載入有效期內的計量明細。成員活動為模擬。',
+    };
+  }
+  if (frame?.expiredQuant?.length) {
+    return {
+      source: 'stale',
+      live: false,
+      label: frame.expiredQuant[0],
+      badge: '已過期',
+      lines: frame.expiredQuant.slice(1),
+      guide: '報告已超過 7 日顯示期限，不顯示研究結論。請在投資終端機載入新報告後，停止分享再重新開啟。',
+      note: '臺北時間 · 僅供研究。成員活動為模擬。',
+    };
+  }
+  return {
+    source: 'unknown',
+    live: false,
+    label: quantOffline,
+    badge: '',
+    lines: ['請在投資終端機的「金融計量研究」按「開啟 HQ 量化研究部」，並保持原分頁開啟。連線後會由終端機自動載入有效期內的計量明細。'],
+    guide: null,
+    note: '僅供研究。成員活動為模擬。',
+  };
+}
+
+const dailyMarker = ' · 自動日報｜';
+const dailyOk = new Set(['待命，臺北時間 17:05 執行', '執行中', '今日休市', '已送至私人終端機']);
+const dailyRetry = '行情缺件或逾時，18:35 補試';
+export function dailyTaskView(department, fullText) {
+  const cut = fullText.indexOf(dailyMarker);
+  const team = cut === -1 ? fullText : fullText.slice(0, cut);
+  if (!department || department.state === 'UNKNOWN') return { kind: 'none', team, daily: null, compact: team };
+  if (department.daily === undefined) {
+    return {
+      kind: 'disabled',
+      team,
+      daily: '本機自動日報 · 未啟用（僅本機選用，非雲端排程）',
+      compact: team,
+    };
+  }
+  if (department.daily === null) {
+    return {
+      kind: 'unverified',
+      team,
+      daily: '本機自動日報 · 無法核對（僅本機狀態，非雲端回執）',
+      compact: '本機日報無法核對 · ' + team,
+    };
+  }
+  if (department.daily === dailyRetry) {
+    return {
+      kind: 'retry',
+      team,
+      daily: '本機自動日報 · 等待重試 · ' + department.daily,
+      compact: '本機日報等待重試 · ' + department.daily,
+    };
+  }
+  if (dailyOk.has(department.daily)) {
+    const suffix = department.daily === '已送至私人終端機' ? '（僅本機通知，非雲端回執）' : '';
+    return {
+      kind: 'ok',
+      team,
+      daily: '本機自動日報 · ' + department.daily + suffix,
+      compact: department.active ? team : '本機日報 · ' + department.daily,
+    };
+  }
+  return {
+    kind: 'alert',
+    team,
+    daily: '本機自動日報 · 異常 · ' + department.daily,
+    compact: '本機日報異常 · ' + department.daily,
+  };
+}
+
+export function dailyReadingGuide(terminalHref = './index.html') {
+  const href = terminalHref === './index.html' ? terminalHref : './index.html';
+  return {
+    title: '個人研究日報閱讀位置',
+    note: 'HQ 不讀取、儲存或複製日報正文，也不假設已登入、雲端已啟用或今日已交付。',
+    local: {
+      title: '本機手動與自動日報',
+      body: '正文只顯示於啟動本機服務（--tw-close 或 --auto-daily）的私人終端機。可在授權頁核對六份授權，開啟授權頁不會執行分析或變更授權。',
+      action: '核對本機日報授權',
+      destination: { kind: 'grants', plan: 'daily' },
+    },
+    cloud: {
+      title: '雲端個人研究日報',
+      body: '若已啟用雲端排程且持有人已登入，請在投資終端機依序開啟「AGENT → 研究工作台 → 查看最新日報」。缺件或失敗時不會以舊報告替代。',
+      action: '開啟投資終端機（需登入）',
+      href,
+    },
+  };
+}
+
+const riskStates = {
+  ALERT: {
+    tone: 'alert',
+    badge: '有提醒',
+    short: '本次研究 · 有提醒',
+    head: '本次研究 · 個人風險提醒：有提醒',
+    body: '本次研究至少有一項規則超界。詳細提醒只在啟動本機服務的私人終端機顯示。',
+    task: '本次研究風險提醒 · 有提醒（詳情見私人終端機）',
+  },
+  UNVERIFIED: {
+    tone: 'unverified',
+    badge: '無法核對',
+    short: '本次研究 · 無法核對',
+    head: '本次研究 · 個人風險提醒：無法核對',
+    body: '本次研究有項目無法核對（或收盤無台股持倉），且無已知超界。請於啟動本機服務的私人終端機查看。',
+    task: '本次研究風險提醒 · 無法核對（詳情見私人終端機）',
+  },
+  NORMAL: {
+    tone: 'normal',
+    badge: '',
+    short: '本次研究 · 正常',
+    head: '本次研究 · 個人風險提醒：正常',
+    body: '本次研究已設定的提醒規則皆已核對且未觸及。詳情留在啟動本機服務的私人終端機。',
+    task: '本次研究風險提醒 · 正常（詳情見私人終端機）',
+  },
+  DISABLED: {
+    tone: 'disabled',
+    badge: '',
+    short: '本次研究 · 未啟用',
+    head: '本次研究 · 個人風險提醒：未啟用',
+    body: '本次研究有可核對持倉，但未設定對應報告的本機提醒規則。',
+    task: '本次研究風險提醒 · 未啟用',
+  },
+};
+
+export function riskView(department, terminalHref = './index.html') {
+  const href = terminalHref === './index.html' ? terminalHref : './index.html';
+  const status = department?.state === 'STANDBY' && department.phase === 'COMPLETE' &&
+    typeof department.risk === 'string' && Object.hasOwn(riskStates, department.risk)
+    ? department.risk
+    : null;
+  const scope = '範圍僅限本次本機研究（不含現金），單純盤後歸因、雲端日報與模擬活動不提供此狀態。風險判定由 AOS 處理，成員活動仍為模擬。';
+  if (!status) {
+    return {
+      status: null,
+      source: 'unknown',
+      tone: 'none',
+      badge: '',
+      short: '尚無本次研究狀態',
+      head: '個人風險提醒 · 尚無本次研究狀態',
+      body: '目前沒有本次本機研究的有效風險提醒狀態。完成一般持倉分析或本機台股日報後才會顯示，斷線、撤銷、跨日或切換研究後立即清除。提醒正文只在私人終端機顯示。',
+      task: null,
+      scope,
+      href,
+    };
+  }
+  return {
+    status,
+    source: 'live',
+    ...riskStates[status],
+    scope,
+    href,
+  };
+}
+
+const taskKindLabels = {
+  HOLDINGS: '持倉分析',
+  TW_CLOSE: '台股盤後分析',
+  DAILY: '個人研究日報',
+};
+
+const livePhaseLabels = {
+  PREPARING: '準備資料',
+  CIO: 'Noah Kim · CIO',
+  CRO: 'Aria Roy · CRO',
+  AUDITOR: 'Ravi Sen · 研究稽核',
+  REPORTING: '產出報告',
+};
+
+export function taskHistoryView(department, dispatch = null) {
+  const scope = '僅限本次連線臺北當日最近 20 筆（非跨連線或永久歷史）。完成僅代表本機報告完成，不代表風險正常或獲得批准；先前紀錄僅為歷史，不觸發動畫或授權操作。';
+  if (!department || department.state === 'UNKNOWN') {
+    return { source: 'unknown', pending: null, items: [], scope };
+  }
+  const seenRuns = new Set();
+  const seenRequests = new Set();
+  const rows = [];
+  for (const row of Array.isArray(department.tasks) ? department.tasks : []) {
+    if (!row || typeof row.run_id !== 'string' || seenRuns.has(row.run_id)) continue;
+    if (row.request_id !== null && (typeof row.request_id !== 'string' || seenRequests.has(row.request_id))) continue;
+    seenRuns.add(row.run_id);
+    if (row.request_id !== null) seenRequests.add(row.request_id);
+    const kindLabel = taskKindLabels[row.kind] ?? row.kind;
+    const activePhase = row.run_id === department.run_id ? livePhaseLabels[department.phase] : null;
+    const stateLabel = row.state === 'RUNNING'
+      ? '已受理・執行中' + (activePhase ? ' · ' + activePhase : '')
+      : row.state === 'COMPLETE'
+        ? '已完成（本機報告完成）'
+        : '受阻';
+    rows.push({
+      runId: row.run_id,
+      requestId: row.request_id,
+      kind: row.kind,
+      kindLabel,
+      origin: row.request_id === null ? '自動日報' : '手動派送',
+      startedAt: row.started_at,
+      finishedAt: row.finished_at,
+      state: row.state,
+      tone: row.state === 'RUNNING' ? 'running' : row.state === 'COMPLETE' ? 'complete' : 'blocked',
+      historical: row.run_id !== department.run_id,
+      stateLabel,
+    });
+  }
+  const items = rows.reverse();
+  let pending = null;
+  if (dispatch && typeof dispatch.id === 'string' && Object.hasOwn(taskKindLabels, dispatch.kind) &&
+      ['submitted', 'unconfirmed'].includes(dispatch.status) && !seenRequests.has(dispatch.id)) {
+    const kindLabel = taskKindLabels[dispatch.kind];
+    const shortId = dispatch.id.slice(0, 8);
+    pending = {
+      status: dispatch.status,
+      requestId: dispatch.id,
+      kind: dispatch.kind,
+      kindLabel,
+      text: dispatch.status === 'submitted'
+        ? '已送出 · ' + kindLabel + '（等待持有人服務受理 · 請求 ' + shortId + '）'
+        : '送出逾時 · 結果未確認（原請求 ' + shortId + '），請先核對當日歷史，不自動補送，亦不視為成功。',
+    };
+  }
+  return { source: 'live', pending, items, scope };
+}

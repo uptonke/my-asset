@@ -37,9 +37,11 @@ def load_rules(path):
         return parse_rules(stream.read(MAX_JSON_BYTES + 1).decode("utf-8"))
 
 
-def risk_reminders(report, rules):
+def risk_reminders(report, rules, *, on_risk=None):
     require(report.get("AUDITOR") == "REPRODUCED", "ALERT_AUDIT_REQUIRED")
     if rules is None:
+        if on_risk:
+            on_risk("DISABLED")
         return ["風險提醒｜未啟用。可在授權根目錄建立 <投資組合代號>.alerts.json 設定個人門檻。"]
     weights = report["CIO"]["weights"]
     risk = report["CRO"]
@@ -74,6 +76,8 @@ def risk_reminders(report, rules):
                   rules["max_loss_twd_1pct"], "TWD")
     for ticker in sorted(bands.keys() - weights.keys()):
         missing.append(f"{ticker} 未出現在本次持倉，無法核對配置區間。")
+    if on_risk:
+        on_risk("ALERT" if alerts else "UNVERIFIED" if missing else "NORMAL")
     if not alerts and not missing:
         return ["風險提醒｜本次未觸及已設定的個人門檻。"]
     return [f"風險提醒｜{len(alerts)} 項超出範圍，{len(missing)} 項無法核對（持倉市值不含現金）",

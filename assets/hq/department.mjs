@@ -1,6 +1,9 @@
 import { createDeptReader } from './aos-dept-status.mjs';
+import { readRiskStatus } from './aos-risk-status.mjs';
+import { readTaskHistory } from './aos-task-history.mjs';
 import { team } from './team.mjs';
 
+const taipeiDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' });
 const unknown = Object.freeze({ state: 'UNKNOWN', active: null });
 const phases = {
   STANDBY: '持有人服務待命',
@@ -21,7 +24,42 @@ export function researchStep(previous, next) {
   return { ...next, handoff: { from: team[index - 1].member, to: team[index].member } };
 }
 
+const notices = {
+  WAITING: '待命，臺北時間 17:05 執行',
+  RUNNING: '執行中',
+  CLOSED: '今日休市',
+  RETRY: '行情缺件或逾時，18:35 補試',
+  DELIVERED: '已送至私人終端機',
+  PARTIAL: '已送出，晨報缺件或過期',
+  DENIED: '已暫停，請核對定期監控授權與登入',
+  BUSY: '持有人操作中，請核對授權後手動執行',
+  BLOCKED: '受阻，請核對來源、帳本與設定',
+  UNAVAILABLE: '行情缺件或逾時，今日不再重試',
+  INTERRUPTED: '執行中斷，請人工確認是否收到',
+};
+
+export async function dailyNotice(file, frame, now = Date.now()) {
+  if (!(file instanceof Blob) || file.size > 256 || !frame?.stream || frame.state === 'UNKNOWN') return null;
+  try {
+    const raw = await file.text();
+    const item = JSON.parse(raw);
+    if (JSON.stringify(item) !== raw || Object.keys(item).length !== 4 ||
+        item.version !== 'AOS_DAILY_MONITOR_V1' || item.stream !== frame.stream ||
+        item.day !== new Date(now + 28800000).toISOString().slice(0, 10) ||
+        typeof item.status !== 'string' || !Object.hasOwn(notices, item.status)) return null;
+    return notices[item.status];
+  } catch {
+    return null;
+  }
+}
+
 export function departmentText(status) {
+  const label = teamStatus(status);
+  if (!status || status.state === 'UNKNOWN' || status.daily === undefined) return label;
+  return label + ' · 自動日報｜' + (status.daily ?? '狀態無法核對');
+}
+
+function teamStatus(status) {
   if (!status) return '尚未連接持有人服務';
   if (status.state === 'UNKNOWN') return '研究團隊 · 狀態未知';
   if (status.phase === 'COMPLETE') {
@@ -74,12 +112,12 @@ export function departmentConnection(update) {
     clearTimeout(expiry);
     update(unknown);
   }
-  function start(directory) {
+  function start(directory, autoDaily = false) {
     if (current?.directory === directory) return;
     stop();
     const session = { directory };
     current = session;
-    const read = createDeptReader();
+    let read = createDeptReader();
     update(unknown);
     async function snapshot(name) {
       try {
@@ -93,12 +131,34 @@ export function departmentConnection(update) {
       if (current !== session) return;
       const inbox = status.state === 'UNKNOWN' ? null : await readInbox(await snapshot('inbox.json'), status);
       if (current !== session) return;
+      const daily = autoDaily ? await dailyNotice(await snapshot('daily.json'), status) : undefined;
+      if (current !== session) return;
+      const riskRead = status.state === 'STANDBY' && status.phase === 'COMPLETE'
+        ? await readRiskStatus(await snapshot('risk.json'), status)
+        : null;
+      if (current !== session) return;
+      const tasksRead = status.state !== 'UNKNOWN' && status.run_id
+        ? await readTaskHistory(await snapshot('tasks.json'), status)
+        : null;
+      if (current !== session) return;
+      const now = Date.now();
+      const freshDay = status.updated_at <= now && now - status.updated_at <= 15000 &&
+        taipeiDay.format(now) === taipeiDay.format(status.changed_at);
+      const risk = riskRead && freshDay ? riskRead : null;
+      const tasks = tasksRead && freshDay ? tasksRead : null;
       clearTimeout(expiry);
-      const ttl = status.state === 'UNKNOWN' ? 0 : status.updated_at + 15001 - Date.now();
+      const ttl = status.state === 'UNKNOWN' ? 0 : status.updated_at + 15001 - now;
       if (ttl > 0) {
-        update({ ...status, inbox });
-        expiry = setTimeout(() => update(unknown), ttl);
-      } else update(unknown);
+        update({ ...status, inbox, daily, risk, tasks });
+        expiry = setTimeout(() => {
+          if (current !== session) return;
+          read = createDeptReader();
+          update(unknown);
+        }, ttl);
+      } else {
+        if (status.state !== 'UNKNOWN') read = createDeptReader();
+        update(unknown);
+      }
       poll = setTimeout(refresh, 1000);
     }
     refresh();

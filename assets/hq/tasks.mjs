@@ -1,9 +1,29 @@
-import { teamLinks } from './team.mjs';
+import { researchIntent } from './aos-research-intent.mjs';
+import { dailyReadingGuide } from './display.mjs';
+import { team, teamLinks } from './team.mjs';
 import { monitorId } from './monitor.mjs';
 import { stateName } from './office.mjs';
 import { kinds, researchLink } from './research.mjs';
 import { reportReader } from './review.mjs';
 import { icon } from './icons.mjs';
+
+function dailyGuideSection(node, open) {
+  const spec = dailyReadingGuide(document.querySelector('a.terminal')?.getAttribute('href'));
+  const section = node('section', 'daily-guide');
+  const local = node('div', 'daily-route');
+  const localAction = node('button', 'link daily-local', spec.local.action);
+  localAction.onclick = () => open(spec.local.destination);
+  local.append(node('b', '', spec.local.title), node('p', '', spec.local.body), localAction);
+  const cloud = node('div', 'daily-route');
+  const terminal = node('a', 'link daily-terminal');
+  terminal.href = spec.cloud.href;
+  terminal.target = '_blank';
+  terminal.rel = 'noopener noreferrer';
+  terminal.append(icon('chart'), spec.cloud.action);
+  cloud.append(node('b', '', spec.cloud.title), node('p', '', spec.cloud.body), terminal);
+  section.append(node('h3', '', spec.title), node('p', 'guide', spec.note), local, cloud);
+  return section;
+}
 
 export function runStage(run) {
   const stages = {
@@ -32,8 +52,13 @@ export function simulationTasks(agents, filter = '') {
     .sort((a, b) => (b.assignmentId ?? 0) - (a.assignmentId ?? 0));
 }
 
-const plans = [
-  ['三位 Agent 分析持倉', 'CIO、CRO、研究稽核', '核對持倉權重與集中度，再由研究稽核重算。需連接持有人服務，確認後才會執行。結果只顯示在本機終端機。'],
+const localPlans = new Map([
+  ['holdings', ['三位 Agent 分析持倉', 'CIO、CRO、研究稽核', '一般模式需三份持倉研究授權。核對持倉權重與集中度，再由研究稽核重算。結果只顯示在本機終端機。', '前往授權與確認']],
+  ['tw-close', ['台股盤後分析', 'CIO、CRO、研究稽核', '三位成員各需持倉與交易紀錄兩項個人研究授權，共六份。確認後核對兩個交易日的台股損益，明細只在私人終端機顯示。', '核對盤後分析授權']],
+  ['daily', ['個人研究日報', 'CIO、CRO、研究稽核', '三位成員各需持倉與交易紀錄的個人研究授權，共六份。日報整合 Muse 晨報摘要、台股盤後行情與個人損益。台股風險提醒需另設門檻。日報只在私人終端機顯示。', '核對日報授權']],
+]);
+
+const examples = [
   ['投資組合研究報告', 'CIO 投資長', '整理配置重點、主要假設與待查證項目。'],
   ['集中度風險檢視', 'CRO 風控長', '檢視集中度與風險來源，列出需追蹤的項目。'],
   ['研究證據複核', '研究稽核', '逐項核對研究結論、證據來源與資料日期。'],
@@ -42,10 +67,19 @@ const plans = [
 function assignment(node, selection, session, open) {
   const { drafts } = session;
   const section = node('section', 'research-plan');
+  const instruction = node('textarea', 'research-intent');
+  instruction.rows = 2;
+  instruction.autocomplete = 'off';
+  instruction.spellcheck = false;
+  instruction.placeholder = '試著輸入「幫我分析持倉」';
+  instruction.setAttribute('aria-label', '用中文選擇研究任務');
+  const hint = node('small', 'intent-hint');
+  hint.setAttribute('role', 'status');
   const choices = node('select');
   choices.setAttribute('aria-label', '研究任務');
-  plans.forEach(([title], i) => choices.add(new Option((i ? '範例 · ' : '') + title, i)));
-  choices.selectedIndex = selection.plan ?? 0;
+  for (const [value, [title]] of localPlans) choices.add(new Option(title, value));
+  examples.forEach(([title], i) => choices.add(new Option('範例 · ' + title, i + 1)));
+  choices.value = selection.plan ?? 'holdings';
   const owner = node('strong');
   const description = node('p');
   const note = node('p', 'draft-note', '合成範例 · 僅保留在此頁面，不會送到 AOS 或讀取資產。');
@@ -53,17 +87,21 @@ function assignment(node, selection, session, open) {
   const list = node('div', 'draft-list');
   list.setAttribute('role', 'status');
   function render() {
-    const i = choices.selectedIndex;
-    const [, role, scope] = plans[i];
-    owner.textContent = role;
-    description.textContent = scope;
-    note.hidden = !i;
-    submit.textContent = !i ? '前往授權與確認' : drafts.has(kinds[i - 1]) ? '已加入草稿' : '加入範例草稿';
-    submit.disabled = drafts.has(kinds[i - 1]);
+    const local = localPlans.get(choices.value);
+    const index = Number(choices.value) - 1;
+    const [, role, scope, action] = local ?? examples[index] ?? [];
+    const unresolved = choices.value === '';
+    hint.textContent = unresolved ? '無法確認單一任務。請改寫，或從下方選擇。' :
+      instruction.value && local ? '已選擇「' + local[0] + '」 · 尚未送出' : '本機辨識，請勿輸入標的、金額或私人資料。';
+    owner.hidden = description.hidden = unresolved;
+    owner.textContent = role ?? '';
+    description.textContent = scope ?? '';
+    note.hidden = !!local || unresolved;
+    submit.disabled = unresolved || (!local && drafts.has(kinds[index]));
+    submit.textContent = unresolved ? '請選擇研究任務' : action ?? (submit.disabled ? '已加入草稿' : '加入範例草稿');
     list.replaceChildren();
     for (const kind of drafts.keys()) {
-      const id = kinds.indexOf(kind) + 1;
-      const [title, name] = plans[id];
+      const [title, name] = examples[kinds.indexOf(kind)];
       const row = node('div');
       const text = node('span', '', title);
       text.append(node('small', '', name + ' · 範例草稿 · 未送出'));
@@ -78,20 +116,39 @@ function assignment(node, selection, session, open) {
       list.append(row);
     }
   }
+  instruction.oninput = () => {
+    choices.value = researchIntent(instruction.value) ?? '';
+    selection.plan = choices.value;
+    render();
+  };
   choices.onchange = () => {
-    selection.plan = choices.selectedIndex;
+    instruction.value = '';
+    selection.plan = choices.value;
     render();
   };
   submit.onclick = () => {
-    if (!choices.selectedIndex) return open({ kind: 'grants' });
-    session.assign(kinds[choices.selectedIndex - 1]);
+    if (submit.disabled) return;
+    if (localPlans.has(choices.value)) return open({ kind: 'grants', plan: choices.value });
+    session.assign(kinds[Number(choices.value) - 1]);
     render();
     choices.focus();
   };
   render();
-  section.append(node('h3', '', '指派研究任務'), choices, owner, description, note, submit, list);
+  section.append(node('h3', '', '指派研究任務'), instruction, hint, choices, owner, description, note, submit, list);
   return section;
 }
+
+const phaseLabels = {
+  PREPARING: '準備資料',
+  ...Object.fromEntries(team.map(role => [role.actor, role.member.name + ' · ' + role.label])),
+  REPORTING: '產出報告',
+  COMPLETE: '研究完成',
+  BLOCKED: '研究受阻',
+};
+const phaseTime = new Intl.DateTimeFormat('zh-TW', {
+  timeZone: 'Asia/Taipei', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
 
 export function taskPanel(node, selection, session, open) {
   const panel = node('section', 'task-board');
@@ -101,6 +158,7 @@ export function taskPanel(node, selection, session, open) {
   const reports = node('button', '', '研究成果');
   const reader = reportReader(node, open);
   const entries = node('div', 'report-entries');
+  const dailyGuide = dailyGuideSection(node, open);
   function entry(cls, title, destination) {
     const button = node('button', cls);
     const status = node('small');
@@ -110,6 +168,7 @@ export function taskPanel(node, selection, session, open) {
     return status;
   }
   const inbox = entry('inbox-entry', '董事長室 · AOS 審核', { kind: 'pending', section: 'aos' });
+  const risk = entry('risk-entry', '2F 風險管理部 · 個人風險提醒', { kind: 'room', id: 'risk' });
   const connection = entry('quant-entry', '2F 量化研究部', { kind: 'room', id: 'quant' });
   const morning = entry('macro-entry', '2F 總體經濟研究部', { kind: 'room', id: 'macro' });
   switches.append(aos, reports, sim);
@@ -125,7 +184,111 @@ export function taskPanel(node, selection, session, open) {
   title.append('證交所公開市場監控', icon('next'));
   monitor.append(title, status, stage, time, run);
   reader.article.append(researchLink(node, open), teamLinks(node, open));
-  research.append(monitor, researchLink(node, open), assignment(node, selection, session, open));
+  const teamTask = node('section', 'team-task');
+  const teamAction = node('button', 'link');
+  const teamStatus = node('p', 'dept-status');
+  teamStatus.setAttribute('role', 'status');
+  teamStatus.dataset.splitDaily = 'true';
+  const dailyStatus = node('p', 'daily-status');
+  dailyStatus.setAttribute('role', 'status');
+  dailyStatus.hidden = true;
+  const riskStatus = node('button', 'risk-task-line');
+  riskStatus.hidden = true;
+  riskStatus.onclick = () => open({ kind: 'room', id: 'risk', origin: selection });
+  let dailyCompact = null, dailyTone = null;
+  function updateDaily(view) {
+    dailyCompact = view.compact;
+    dailyTone = ['alert', 'retry', 'unverified', 'ok'].includes(view.kind) ? view.kind : null;
+    const text = view.daily ?? '';
+    if (dailyStatus.hidden !== !text) dailyStatus.hidden = !text;
+    if (dailyStatus.textContent !== text) dailyStatus.textContent = text;
+    if (text) {
+      if (dailyStatus.dataset.state !== view.kind) dailyStatus.dataset.state = view.kind;
+    } else delete dailyStatus.dataset.state;
+  }
+  function updateRisk(view) {
+    const text = view.task ?? '';
+    if (riskStatus.hidden !== !text) riskStatus.hidden = !text;
+    if (riskStatus.textContent !== text) riskStatus.textContent = text;
+    if (text) {
+      if (riskStatus.dataset.risk !== view.tone) riskStatus.dataset.risk = view.tone;
+    } else delete riskStatus.dataset.risk;
+  }
+  const dispatchStatus = node('p', 'dispatch-status');
+  dispatchStatus.setAttribute('role', 'status');
+  dispatchStatus.hidden = true;
+  const liveHistory = node('details', 'live-task-history');
+  const liveSummary = node('summary');
+  const liveScope = node('small', 'task-history-scope');
+  const liveList = node('ol', 'task-history-list');
+  liveHistory.append(liveSummary, liveScope, liveList);
+  liveHistory.hidden = true;
+  let liveHistoryKey = '';
+  const clockOnly = new Intl.DateTimeFormat('zh-TW', {
+    timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  });
+  function updateTasks(view) {
+    const pendingText = view.pending?.text ?? '';
+    if (dispatchStatus.hidden !== !pendingText) dispatchStatus.hidden = !pendingText;
+    if (dispatchStatus.textContent !== pendingText) dispatchStatus.textContent = pendingText;
+    if (view.pending) {
+      if (dispatchStatus.dataset.status !== view.pending.status) dispatchStatus.dataset.status = view.pending.status;
+    } else delete dispatchStatus.dataset.status;
+    const key = view.source + '|' + view.items.map(item =>
+      [item.runId, item.requestId ?? 'auto', item.kind, item.state, item.stateLabel, item.startedAt, item.finishedAt ?? '', item.historical].join(':')
+    ).join('|');
+    if (liveHistoryKey === key) return;
+    liveHistoryKey = key;
+    liveHistory.hidden = !view.items.length;
+    if (!view.items.length) {
+      liveHistory.open = false;
+      liveList.replaceChildren();
+      return;
+    }
+    liveSummary.textContent = '本機研究當日歷史（' + view.items.length + '）';
+    liveScope.textContent = view.scope;
+    liveList.replaceChildren(...view.items.map(item => {
+      const li = node('li', 'task-history-row');
+      li.dataset.tone = item.tone;
+      li.dataset.historical = String(item.historical);
+      const top = node('div', 'task-history-head');
+      const origin = node('span', 'task-origin', item.origin + (item.historical ? ' · 歷史' : ' · 本次'));
+      const state = node('strong', 'task-state', item.stateLabel);
+      state.dataset.tone = item.tone;
+      top.append(node('b', '', item.kindLabel), origin);
+      const meta = node('div', 'task-history-meta');
+      const stamp = item.finishedAt != null
+        ? '臺北 ' + clockOnly.format(item.startedAt) + ' → ' + clockOnly.format(item.finishedAt)
+        : '臺北 ' + clockOnly.format(item.startedAt) + ' 開始';
+      const ref = node('code', 'task-ref', item.requestId ? '請求 ' + item.requestId.slice(0, 8) : '自動排程');
+      if (item.requestId) ref.title = item.requestId;
+      meta.append(node('time', '', stamp), ref);
+      li.append(top, state, meta);
+      return li;
+    }));
+  }
+  const history = node('details', 'phase-history');
+  const summary = node('summary');
+  const phases = node('ol');
+  history.append(summary, node('small', '', '臺北時間 · 僅列出 HQ 此分頁收到的階段，非完整歷史'), phases);
+  history.hidden = true;
+  let shown;
+  function updateHistory(events) {
+    if (shown === events) return;
+    if (shown?.[0] !== events[0]) history.open = false;
+    shown = events;
+    history.hidden = !events.length;
+    summary.textContent = '本次研究紀錄（' + events.length + '）';
+    phases.replaceChildren(...events.map(({ phase, at }) => {
+      const item = node('li');
+      const time = node('time', '', phaseTime.format(at));
+      time.dateTime = new Date(at).toISOString();
+      item.append(time, node('span', '', phaseLabels[phase]));
+      return item;
+    }));
+  }
+  teamTask.append(node('h3', '', '私人研究進度'), teamStatus, dailyStatus, riskStatus, dispatchStatus, liveHistory, history, teamAction);
+  research.append(monitor, teamTask, researchLink(node, open), assignment(node, selection, session, open));
   const simulation = node('div', 'sim-tasks');
   simulation.dataset.source = 'sim';
   const filter = node('select');
@@ -139,7 +302,7 @@ export function taskPanel(node, selection, session, open) {
   bar.append(count, filter);
   const list = node('div', 'list');
   simulation.append(bar, node('p', '', '選取任務可查看成員或改派模擬工作。'), list);
-  panel.append(switches, research, entries, reader.article, simulation);
+  panel.append(switches, research, entries, dailyGuide, reader.article, simulation);
   let current, stamp, lastMonitor, key;
   function update(agents, lastLiveAt) {
     current = agents;
@@ -191,10 +354,15 @@ export function taskPanel(node, selection, session, open) {
       text.lastElementChild.value = a.progress;
     });
   }
+  function compactSummary(department) {
+    if (selection.tab === 'sim') return [sim.textContent, filter.selectedOptions[0].text + ' · ' + count.textContent];
+    if (selection.tab === 'reports') return [reports.textContent, inbox.textContent];
+    return [aos.textContent, department ? (dailyCompact ?? teamStatus.textContent) : '公開監控 · ' + status.textContent];
+  }
   function select(tab) {
     if (selection.tab === 'reports' && tab !== 'reports') reader.clear();
     selection.tab = tab;
-    entries.hidden = tab !== 'reports';
+    entries.hidden = dailyGuide.hidden = tab !== 'reports';
     for (const [name, button, content] of tabs) {
       button.setAttribute('aria-pressed', tab === name);
       content.hidden = tab !== name;
@@ -208,5 +376,8 @@ export function taskPanel(node, selection, session, open) {
     update(current, stamp);
   };
   select(selection.tab ?? 'aos');
-  return { panel, update, connection, inbox, morning };
+  return {
+    panel, update, connection, inbox, risk, morning, teamAction, updateHistory, updateDaily, updateRisk, updateTasks, compactSummary,
+    get dailyTone() { return selection.tab === 'aos' ? dailyTone : null; },
+  };
 }

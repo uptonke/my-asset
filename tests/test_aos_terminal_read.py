@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import mock_open, patch
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 from aos.owner_grants import OwnerSession, now
 from aos.terminal_read import TerminalSession, holdings_report
@@ -42,7 +43,7 @@ class TerminalReadTests(TestCase):
         return json.dumps(data).encode()
 
     def command(self, action, **args):
-        request = dict(action=action, id=str(uuid4()), expires=now()+5000, nonce=self.service.nonce,
+        request = dict(action=action, id=args.pop("id", str(uuid4())), expires=now()+5000, nonce=self.service.nonce,
                        portfolio=self.service.portfolio)
         request.update(args)
         (self.service.channel / "request.json").write_text(json.dumps(request))
@@ -154,6 +155,61 @@ class TerminalReadTests(TestCase):
             grants = self.command("grant", **{**self.scope, "agent": agent})["grants"]
         return {g["agent"]: g["id"] for g in grants}
 
+    def test_dispatch_history_and_replay_denial(self):
+        path = self.service.channel / "tasks.json"
+        request = str(uuid4())
+        self.assertFalse(self.command("analyze", targets={}, id=request)["ok"])
+        self.assertFalse(path.exists())
+        targets = self.team()
+        for extra in ({"id": "-" * 36}, {"prompt": "PRIVATE"}, {"decision": "APPROVE"}):
+            self.assertFalse(self.command("analyze", targets=targets, **extra)["ok"])
+        self.assertEqual(self.paths, [])
+        running = []
+
+        def observe(limit):
+            running.append(json.loads(path.read_bytes())["tasks"][-1])
+            return self.respond(limit)
+
+        self.response.read.side_effect = observe
+        with patch("aos.terminal_read.datetime", wraps=datetime) as clock, patch("aos.terminal_read.open", mock_open()):
+            clock.now.return_value = self.clock
+            self.assertTrue(self.command("analyze", targets=targets, id=request)["ok"])
+            self.assertFalse(self.command("analyze", targets=targets, id=request)["ok"])
+        self.assertEqual(len(self.paths), 2)
+        self.assertEqual(path.stat().st_mode & 0o077, 0)
+        first = json.loads(path.read_bytes())
+        dept = self.service.status
+        day = datetime.fromtimestamp(dept["changed_at"] / 1000, ZoneInfo("Asia/Taipei")).date().isoformat()
+        self.assertEqual(first, dict(version="AOS_TASK_HISTORY_V1", stream=dept["stream"], day=day,
+                         tasks=[dict(request_id=request, run_id=dept["run_id"], kind="HOLDINGS",
+                                     started_at=running[0]["started_at"], finished_at=dept["changed_at"], state="COMPLETE")]))
+        self.assertEqual(running[0], dict(first["tasks"][0], state="RUNNING", finished_at=None))
+        self.response.status = 403
+        self.assertFalse(self.command("analyze", targets=targets)["ok"])
+        tasks = json.loads(path.read_bytes())["tasks"]
+        self.assertEqual(tasks[0], first["tasks"][0])
+        self.assertEqual(tasks[-1]["state"], "BLOCKED")
+        self.assertNotEqual(tasks[0]["run_id"], tasks[-1]["run_id"])
+        self.command("revoke", target=targets["CRO"])
+        self.assertFalse(path.exists())
+
+    def test_task_window_and_midnight(self):
+        targets = self.team()
+        self.response.status = 403
+        path = self.service.channel / "tasks.json"
+        first = str(uuid4())
+        self.command("analyze", targets=targets, id=first)
+        for _ in range(20):
+            self.command("analyze", targets=targets)
+        tasks = json.loads(path.read_bytes())["tasks"]
+        self.assertEqual(len(tasks), 20)
+        self.assertNotIn(first, path.read_text())
+        self.command("analyze", targets=targets, id=first)
+        self.assertEqual(self.http.request.call_count, 21)
+        with patch("aos.terminal_read.now", return_value=self.service.status["changed_at"] + 86400000):
+            self.service._publish()
+        self.assertFalse(path.exists())
+
     def test_local_dept_status(self):
         path = self.service.channel / "dept.json"
         inbox = self.service.channel / "inbox.json"
@@ -169,6 +225,8 @@ class TerminalReadTests(TestCase):
         self.assertFalse(self.command("analyze", targets=targets)["ok"])
         blocked = json.loads(path.read_text())
         self.assertEqual(blocked["phase"], "BLOCKED")
+        risk = self.service.channel / "risk.json"
+        self.assertFalse(risk.exists())
         self.assertEqual(json.loads(inbox.read_text())["status"], "BLOCKED")
         self.response.status = 200
         with patch("aos.terminal_read.datetime", wraps=datetime) as clock, patch("aos.terminal_read.open", mock_open()):
@@ -177,6 +235,8 @@ class TerminalReadTests(TestCase):
         done = json.loads(path.read_text())
         self.assertEqual(set(done), {"version", "dept", "stream", "seq", "updated_at", "run_id", "phase", "changed_at"})
         self.assertEqual(done["phase"], "COMPLETE")
+        self.assertEqual(json.loads(risk.read_bytes())["status"], "DISABLED")
+        self.assertEqual(risk.stat().st_mode & 0o077, 0)
         self.assertNotEqual(done["run_id"], blocked["run_id"])
         self.assertEqual(json.loads(inbox.read_text()), dict(version="AOS_OWNER_INBOX_V1",
                          stream=done["stream"], run_id=done["run_id"], changed_at=done["changed_at"],
@@ -188,6 +248,7 @@ class TerminalReadTests(TestCase):
         self.assertIsNone(json.loads(path.read_text())["run_id"])
         self.assertEqual(json.loads(inbox.read_text())["status"], "EMPTY")
         self.assertIsNone(json.loads(inbox.read_text())["run_id"])
+        self.assertFalse(risk.exists())
 
     def test_team_uses_one_snapshot_and_private_terminal_only(self):
         targets = self.team()
@@ -209,6 +270,29 @@ class TerminalReadTests(TestCase):
         self.assertNotIn("前三大", output)
         self.assertNotIn("1050", output)
         self.assertNotIn("market_value_twd", json.dumps(reply))
+
+    def test_risk_projection_binding_and_clear(self):
+        targets = self.team()
+        path = self.root / (self.service.portfolio + ".alerts.json")
+        path.touch(mode=0o600)
+        risk = self.service.channel / "risk.json"
+        with patch("aos.terminal_read.datetime", wraps=datetime) as clock, patch("aos.terminal_read.open", mock_open()):
+            clock.now.return_value = self.clock
+            for rules, status in [({"max_single_pct": 100}, "NORMAL"), ({"bands_pct": {"PRIVATE": [1, 2]}}, "UNVERIFIED"),
+                                  ({"max_single_pct": 60, "bands_pct": {"PRIVATE": [1, 2]}}, "ALERT")]:
+                path.write_text(json.dumps(rules))
+                self.assertTrue(self.command("analyze", targets=targets)["ok"])
+                dept = json.loads((self.service.channel / "dept.json").read_bytes())
+                day = datetime.fromtimestamp(dept["changed_at"] / 1000, ZoneInfo("Asia/Taipei")).date().isoformat()
+                self.assertEqual(json.loads(risk.read_bytes()), dict(version="AOS_RISK_STATUS_V1", stream=dept["stream"],
+                                 run_id=dept["run_id"], changed_at=dept["changed_at"], day=day, status=status))
+            with patch("aos.terminal_read.now", return_value=dept["changed_at"] + 86400000):
+                self.service._publish()
+            self.assertFalse(risk.exists())
+            self.assertTrue(self.command("analyze", targets=targets)["ok"])
+            path.write_text("{}")
+            self.assertFalse(self.command("analyze", targets=targets)["ok"])
+            self.assertFalse(risk.exists())
 
     def test_risk_rules_reload_in_owner_directory_and_remain_private(self):
         targets = self.team()
@@ -279,6 +363,25 @@ class TerminalReadTests(TestCase):
             self.assertFalse(self.command("analyze", targets=targets)["ok"])
         tty.assert_not_called()
         self.assertEqual(self.paths, ["/auth/v1/user"])
+
+    def test_mid_fetch_revocation_blocks_display(self):
+        targets = self.team()
+        original_respond = self.respond
+
+        def revoke_during_fetch(limit):
+            data = original_respond(limit)
+            if self.paths[-1].startswith("/rest/v1/portfolio_db"):
+                self.service.suspend(targets["CIO"])
+            return data
+
+        self.response.read.side_effect = revoke_during_fetch
+        with patch("aos.terminal_read.datetime", wraps=datetime) as clock, \
+                patch("aos.terminal_read.open") as tty:
+            clock.now.return_value = self.clock
+            self.assertFalse(self.command("analyze", targets=targets)["ok"])
+        tty.assert_not_called()
+        self.assertEqual(json.loads((self.service.channel / "dept.json").read_text())["phase"], "BLOCKED")
+
 
 
 class PersonalReportTests(TestCase):

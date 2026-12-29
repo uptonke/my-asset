@@ -144,3 +144,16 @@ def cro_holdings(rows):
     return dict(largest=ranked[0]["ticker"], top_three=math.fsum(values[:3]) / total,
                 hhi=hhi, effective_count=1 / hhi,
                 loss_twd_1pct={r["ticker"]: r["market_value_twd"] / 100 for r in ranked})
+
+
+def cio_close(rows):
+    pnl = {code: p.closing_value - p.opening_value + sum(flow for _, flow in p.trades)
+           for code, p in rows.items()}
+    return dict(pnl=pnl, total=sum(pnl.values()))
+
+
+def cro_close(rows):
+    value = sum(p.closing_value for p in rows.values())
+    loss = sum(min(0, p.closing_value + sum(f for _, f in p.trades) - p.opening_value)
+               for p in rows.values())
+    return dict(value=value, loss=loss, shock=value / 100)

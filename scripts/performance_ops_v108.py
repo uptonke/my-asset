@@ -11,6 +11,11 @@ OPTIONAL=("monte_carlo_research","mc_optimizer_research","agent_mc_reference_v18
           "monte_carlo_prospective","monte_carlo_dcc_prospective","mc_optimizer_prospective")
 MAX_RETAINED_BYTES=8_000_000
 
+def weekly_mc(mode,env):
+    return (mode=="LEGACY" and not env.get("PERF_CONTROL_REQUEST") and
+            env.get("GITHUB_EVENT_NAME")=="schedule" and env.get("GITHUB_REF")=="refs/heads/main" and
+            env.get("GITHUB_WORKFLOW")=="Update Private Performance Attribution")
+
 def source_hash(row):
     return hashlib.sha256(json.dumps({k:row.get(k) for k in ("ledger_data","history_data","attribution_benchmark_policy")},
         sort_keys=True,ensure_ascii=False,separators=(",",":"),allow_nan=False).encode()).hexdigest()
@@ -128,8 +133,13 @@ def annotate(report,previous,mode,*,reuse,updated,now,verified_retained=()):
                     omitted.append(key)
                     modules[key]={"state":"STALE_RETENTION_SIZE_LIMIT","generated_at":candidate.get("generated_at"),
                                   "nav_as_of":candidate.get("nav_as_of")}
+    mc=report.get("monte_carlo_research") or {}
+    last_success=old.get("mc_last_success_at")
+    if mc.get("status")=="RESEARCH_ONLY" and mc.get("research_only") is True and mc.get("execution_permission") is False:
+        last_success=modules["monte_carlo_research"]["generated_at"]
     report["ops_retained_research"]=retained
     report["ops_metadata"]={"version":VERSION,"mode":mode,"base_reused":reuse,
+        "mc_last_success_at":last_success,
         "base_generated_at":original_base,"published_at":now,
         "base_source_sha256":(report.get("production_diagnostics") or {}).get("source_fingerprint"),
         "modules":modules,"retention_omitted":omitted,

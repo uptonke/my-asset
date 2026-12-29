@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createDeptReader } from '../assets/hq/aos-dept-status.mjs';
-import { projectTeam, departmentText, departmentConnection } from '../assets/hq/department.mjs';
+import { projectTeam, departmentText, departmentConnection, dailyNotice } from '../assets/hq/department.mjs';
 import { team } from '../assets/hq/team.mjs';
 import { simulation } from '../assets/hq/workflow.mjs';
 import { life } from '../assets/hq/life.mjs';
@@ -59,4 +59,17 @@ test('disconnect discards in-flight directory reads', async () => {
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(seen.length, count);
   assert.equal(seen.at(-1).state, 'UNKNOWN');
+});
+
+test('daily notices require the current Taipei date, known stream and exact public fields', async () => {
+  const day = new Date(t + 28800000).toISOString().slice(0, 10);
+  const frame = { stream, state: 'STANDBY', phase: 'STANDBY' };
+  const read = (patch, state = frame) => dailyNotice(new Blob([JSON.stringify({
+    version: 'AOS_DAILY_MONITOR_V1', day, stream, status: 'RETRY', ...patch,
+  })]), state, t);
+  assert.match(departmentText({ ...frame, daily: await read({}) }), /18:35 補試/);
+  for (const patch of [{ day: '2020-01-01' }, { stream: run }, { status: 'fake' }, { amount: 1 }]) {
+    assert.equal(await read(patch), null);
+  }
+  assert.equal(await read({}, { stream, state: 'UNKNOWN' }), null);
 });

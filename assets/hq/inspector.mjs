@@ -1,3 +1,4 @@
+import { dailyTaskView, placeSignal, quantView, riskView, taskHistoryView } from './display.mjs';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -7,7 +8,7 @@ import { floors, floorOf, floorQueues, rooms, staff, clock, meetings, stateName 
 import { grantPanel } from './grants.mjs';
 import { researchLink, researchPanel, taskSession } from './research.mjs';
 import { eventLabels, reviewHistory } from './review.mjs';
-import { runStage, taskPanel } from './tasks.mjs';
+import { publicTask, runStage, taskPanel } from './tasks.mjs';
 import { monitorId } from './monitor.mjs';
 import { actions, reasons } from './workflow.mjs';
 
@@ -135,6 +136,14 @@ function monitorResult(panel, monitor) {
   }
 }
 
+const memberSources = {
+  '': '全部來源',
+  live: 'LIVE 即時',
+  sim: '模擬活動',
+  stale: '紀錄回放或逾時',
+  unknown: '未知或無法驗證',
+};
+
 function stateText(a) {
   if (!a.monitor) return stateName[a.state];
   return (a.monitor.live ? '● LIVE ' : '◇ ') + a.monitor.label;
@@ -246,7 +255,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     menu = el('rooms');
   const session = taskSession();
   const research = researchPanel(node, session);
-  let board, lastLiveAt;
+  let board, lastLiveAt, dispatch = null;
   let currentFloor = floors[0];
   let lastFrame, used;
   const options = node('div', 'floor-options');
@@ -284,6 +293,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     entry.append(node('span', '', '編制 ' + num + ' 人'));
     if (r.id === 'quant') entry.append(node('b', 'quant-badge'));
     if (r.id === 'macro') entry.append(node('b', 'macro-badge'));
+    if (r.id === 'risk') entry.append(node('b', 'risk-badge'));
     menu.append(entry);
     const pin = roomButton(r, 'pin', r.label);
     pin.tabIndex = -1;
@@ -296,17 +306,38 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   const macro = pins.find(({ r }) => r.id === 'macro');
   let morning;
   function updateMorning() {
-    const mode = morning.live ? 'LIVE' : morning.detail ? '回放' : '';
+    const mode = morning.delivered ? '已交付' : morning.live ? 'LIVE' : morning.detail ? '回放' : '';
     for (const badge of stage.querySelectorAll('.macro-badge')) {
       if (badge.textContent !== mode) badge.textContent = mode;
       badge.classList.toggle('replay', mode === '回放');
+      badge.classList.toggle('delivered', !!morning.delivered);
     }
     if (board && board.morning.textContent !== morning.label) {
       board.morning.textContent = morning.label;
       board.morning.dataset.live = String(morning.live);
+      board.morning.classList.toggle('delivered', !!morning.delivered);
     }
   }
+  const cloudGuide = node('p', 'guide cloud-guide', 'Muse 晨報由投資終端機每分鐘更新狀態。請保留終端機分頁。HQ 只顯示摘要，全文留在 Muse。');
+  const fileGuide = node('p', 'guide file-guide');
+  const briefToggle = node('button', 'brief-toggle');
+  const briefBody = node('div', 'brief-body');
+  briefBody.id = 'morning-summary';
+  briefToggle.setAttribute('aria-controls', briefBody.id);
+  function showBrief(visible) {
+    briefBody.hidden = !visible;
+    briefToggle.setAttribute('aria-expanded', String(visible));
+    briefToggle.textContent = visible ? '收起晨報摘要' : '查看晨報摘要';
+  }
+  briefToggle.onclick = () => showBrief(briefBody.hidden);
   const briefPanel = macroPanel(node, state => {
+    if (state.detail !== morning?.detail || state.label !== morning?.label) showBrief(false);
+    briefToggle.hidden = !state.detail;
+    fileGuide.hidden = !state.detail || !!state.delivered;
+    fileGuide.textContent = fileGuide.hidden ? '' : state.live
+      ? '本機連線每 30 秒重讀所選檔案。LIVE 代表檔案連線狀態。'
+      : '目前顯示所選檔案的內容。要查看新版，請重新選檔。';
+    macro.pin.classList.toggle('delivered', !!state.delivered);
     morning = state;
     updateMorning();
     macro.pin.classList.toggle('macro-live', state.live);
@@ -315,25 +346,95 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     macro.entry.setAttribute('aria-label', macro.pin.title);
     if (selected?.id === 'macro' && panel.classList.contains('compact')) updateCompact(read());
   });
+  const briefText = briefPanel.querySelector('p:not(.guide)');
+  briefText.before(cloudGuide, fileGuide, briefToggle, briefBody);
+  briefBody.append(briefText);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) showBrief(false);
+  });
   const chair = pins.find(({ r }) => r.id === 'chair');
   const quant = pins.find(({ r }) => r.id === 'quant');
-  const offlineQuant = '未連線或報告已過期';
-  function quantLabel(frame) {
-    return frame.quant?.[0] ?? offlineQuant;
-  }
-  function updateQuant(frame) {
-    const label = quantLabel(frame);
-    const title = quant.r.name + ' · ' + label;
-    if (quant.pin.title !== title) {
+  const riskRoom = pins.find(({ r }) => r.id === 'risk');
+  function updateQuant(frame, rebuilt = false) {
+    const view = quantView(frame);
+    const title = quant.r.name + ' · ' + view.label;
+    if (rebuilt || quant.pin.title !== title || quant.pin.dataset.source !== view.source) {
       quant.pin.title = title;
       quant.pin.setAttribute('aria-label', title);
-      quant.pin.classList.toggle('quant-live', !!frame.quant);
-      for (const badge of stage.querySelectorAll('.quant-badge')) badge.textContent = frame.quant ? 'LIVE' : '';
+      quant.pin.dataset.source = view.source;
+      quant.pin.classList.toggle('quant-live', view.live);
+      quant.entry.setAttribute('aria-label', title);
+      quant.entry.dataset.source = view.source;
+      const heading = el('directory').querySelector('.room[data-id="quant"]');
+      if (heading) heading.dataset.source = view.source;
+      for (const badge of stage.querySelectorAll('.quant-badge')) {
+        badge.textContent = view.badge;
+        badge.classList.toggle('stale', view.source === 'stale');
+      }
     }
-    if (board && board.connection.textContent !== label) {
-      board.connection.textContent = label;
-      board.connection.dataset.live = String(!!frame.quant);
+    if (board && (board.connection.textContent !== view.label || board.connection.dataset.source !== view.source)) {
+      board.connection.textContent = view.label;
+      board.connection.dataset.live = String(view.live);
+      board.connection.dataset.source = view.source;
+      board.connection.parentElement.dataset.source = view.source;
     }
+  }
+  function updateRisk(frame, rebuilt = false) {
+    const view = riskView(frame.department, document.querySelector('a.terminal')?.getAttribute('href'));
+    const title = riskRoom.r.name + ' · ' + view.short;
+    if (rebuilt || riskRoom.pin.title !== title || riskRoom.pin.dataset.risk !== view.tone) {
+      riskRoom.pin.title = title;
+      riskRoom.pin.setAttribute('aria-label', title);
+      riskRoom.pin.dataset.risk = view.tone;
+      riskRoom.pin.classList.toggle('risk-alert', view.tone === 'alert');
+      riskRoom.entry.setAttribute('aria-label', title);
+      riskRoom.entry.dataset.risk = view.tone;
+      const heading = el('directory').querySelector('.room[data-id="risk"]');
+      if (heading) heading.dataset.risk = view.tone;
+      for (const badge of stage.querySelectorAll('.risk-badge')) {
+        badge.textContent = view.badge;
+        badge.dataset.risk = view.tone;
+      }
+    }
+    if (board) {
+      if (board.risk.textContent !== view.short || board.risk.dataset.risk !== view.tone) {
+        board.risk.textContent = view.short;
+        board.risk.dataset.risk = view.tone;
+        board.risk.parentElement.dataset.risk = view.tone;
+      }
+      board.updateRisk(view);
+    }
+  }
+  let activeRole;
+  function updateResearchRoom(role, rebuilt = false) {
+    if (!rebuilt && role === activeRole) return;
+    activeRole = role;
+    signalOrder = signals;
+    for (const marker of stage.querySelectorAll('.active-research')) marker.remove();
+    if (!role) return;
+    const { member } = role;
+    const lead = signals.find(signal => Number(signal.dataset.id) === member.id);
+    if (lead) signalOrder = [lead, ...signals.filter(signal => signal !== lead)];
+    const { pin, entry } = pins.find(({ r }) => r.id === member.room);
+    const heading = el('directory').querySelector('.room[data-id="' + member.room + '"]');
+    for (const target of [pin, entry, heading]) {
+      if (!target) continue;
+      const marker = node('b', 'active-research', 'LIVE');
+      marker.title = '私人研究執行中 · ' + member.name;
+      marker.setAttribute('aria-label', marker.title);
+      target.insertBefore(marker, target === heading ? heading.lastElementChild : null);
+    }
+  }
+  const peer = node('button', 'link handoff-peer');
+  function updatePeer(handoff) {
+    const previous = handoff?.to.id === selected.id;
+    const member = previous ? handoff.from : handoff?.from.id === selected.id ? handoff.to : null;
+    const label = member ? (previous ? '查看上一階段 · ' : '查看目前負責人 · ') + member.name : '';
+    if (peer.textContent === label && peer.hidden === !member) return;
+    if (peer === document.activeElement) el('heading').focus({ preventScroll: true });
+    peer.hidden = !member;
+    peer.textContent = label;
+    peer.onclick = member ? () => show({ kind: 'agent', id: member.id, origin: selected.origin }) : null;
   }
   const transfer = node('div', 'research-transfer');
   transfer.hidden = true;
@@ -369,6 +470,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       el('labels').append(signal);
       return signal;
     });
+  let signalOrder = signals;
   function updateFloorMenu() {
     el('floorName').textContent = currentFloor.name;
     updateAlerts(floorQueues(read().agents));
@@ -486,7 +588,18 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       refresh(read());
     };
     bar.append(query, status);
-    return bar;
+    if (selection.kind !== 'agents') return [bar];
+    const label = node('label', 'line', '活動來源');
+    const source = node('select', 'member-source');
+    for (const [value, title] of Object.entries(memberSources)) source.add(new Option(title, value));
+    source.value = selection.source ?? '';
+    source.onchange = () => {
+      selection.source = source.value;
+      changeKey = null;
+      refresh(read());
+    };
+    label.append(source);
+    return [bar, label];
   }
   function matches(entry) {
     if (selected.status && selected.status !== (entry.monitor ? entry.monitor.label : entry.state)) return false;
@@ -613,6 +726,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   const foldLabel = el('foldLabel');
   let scrollBeforeFold = 0;
   function compactSummary(frame) {
+    if (board) return board.compactSummary(frame.department);
     const { id, kind } = selected;
     if (kind === 'agent') {
       const agent = frame.agents[id];
@@ -621,9 +735,14 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       return [agent.name, (agent.monitor ? '' : '模擬 · ') + status];
     }
     const name = el('heading').textContent;
+    if (activeRole?.member.room === id) return [name, departmentText(frame.department)];
     if (id === 'macro') return [name, morning.label];
     if (id === 'chair') return [name, inboxSummary(frame.department)];
-    if (id === 'quant') return [name, quantLabel(frame)];
+    if (id === 'quant') return [name, quantView(frame).label];
+    if (id === 'risk') {
+      const risk = riskView(frame.department);
+      if (risk.status) return [name, risk.head];
+    }
     if (id === 'meeting') {
       const group = frame.scene.discussions[0];
       const status = group ? '入座 ' + group.present.length + '/' + group.members.length + ' · ' + group.name : '目前沒有會議';
@@ -636,13 +755,25 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   }
   function updateCompact(frame) {
     const [name, status] = compactSummary(frame);
+    const source = selected?.kind === 'room' && selected.id === 'quant' ? quantView(frame).source : null;
+    if (source) fold.dataset.source = source;
+    else delete fold.dataset.source;
+    const daily = board ? board.dailyTone : null;
+    if (daily) fold.dataset.daily = daily;
+    else delete fold.dataset.daily;
+    const risk = selected?.kind === 'room' && selected.id === 'risk' ? riskView(frame.department) : null;
+    if (risk?.status) fold.dataset.risk = risk.tone;
+    else delete fold.dataset.risk;
     const label = name + '，' + status + '，展開詳情';
     if (fold.getAttribute('aria-label') === label) return;
     fold.setAttribute('aria-label', label);
     foldLabel.replaceChildren(node('b', '', name), node('small', '', status));
   }
   function setCompact(compact) {
-    if (compact) scrollBeforeFold = panel.scrollTop;
+    if (compact) {
+      if (selected.id === 'macro') showBrief(false);
+      scrollBeforeFold = panel.scrollTop;
+    }
     panel.classList.toggle('compact', compact);
     fold.setAttribute('aria-expanded', String(!compact));
     detail.hidden = compact;
@@ -651,6 +782,9 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     else {
       foldLabel.textContent = '收合';
       fold.removeAttribute('aria-label');
+      delete fold.dataset.source;
+      delete fold.dataset.daily;
+      delete fold.dataset.risk;
       panel.scrollTop = scrollBeforeFold;
     }
   }
@@ -675,12 +809,13 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   }
   function syncFold() {
     if (panel.classList.contains('compact')) setCompact(false);
-    fold.hidden = !narrow.matches || !el('directory').hidden || !['agent', 'room'].includes(selected?.kind);
+    fold.hidden = !narrow.matches || !el('directory').hidden || !['agent', 'room', 'tasks'].includes(selected?.kind);
     if (fold.hidden && document.activeElement === fold) el('heading').focus({ preventScroll: true });
   }
   fold.onclick = () => setCompact(!panel.classList.contains('compact'));
   narrow.addEventListener('change', syncFold);
   function show(next, back = false) {
+    if (selected?.id === 'macro') showBrief(false);
     if (!selected && next) restore = menu.hidden ? document.activeElement : el('floor');
     if (next?.kind === 'agent') {
       const physical = read().scene.people[next.id].floorId;
@@ -692,7 +827,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (!back && next?.kind === 'agent' && selected?.kind !== 'agent') next.origin = selected;
     prior = next?.origin ?? null;
     if (next?.kind === 'research') prior = selected;
-    if (next?.kind === 'grants') prior = next.role || selected?.kind === 'tasks' || selected?.kind === 'pending' ? selected : { kind: 'settings' };
+    if (next?.kind === 'grants') prior = next.role || ['tasks', 'pending', 'room'].includes(selected?.kind) ? selected : { kind: 'settings' };
     board = null;
     selected = next;
     syncFold();
@@ -742,19 +877,36 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       detail.append(board.panel);
     }
     if (kind === 'grants') {
+      if (next.plan === 'daily') detail.append(node('p', 'guide grant-context',
+        '請連接以 --tw-close 啟動的持有人服務，在「台股盤後分析」核對六份授權，再按「產生個人研究日報」並確認。若沒有此按鈕，請核對服務版本與模式。開啟此頁不會授權或產生日報。'));
+      if (next.plan === 'tw-close') detail.append(node('p', 'guide grant-context',
+        '請連接以 --tw-close 啟動的持有人服務，確認出現「台股盤後分析」。若只看到一般持倉分析，請先核對服務模式。開啟此頁不會授權或執行分析。'));
       if (next.role) detail.append(node('p', 'guide grant-context', next.role.member.name + ' · ' + next.role.label +
         '。請在共用授權面板核對成員、持倉與個人研究用途。開啟此頁不會授權或執行分析。'));
       const disconnect = node('button', 'link dept-disconnect', '中斷團隊狀態連線');
-      disconnect.onclick = deptConnection.stop;
-      detail.append(node('p', 'dept-status'), disconnect, grantPanel(node, deptConnection));
+      disconnect.onclick = () => {
+        dispatch = null;
+        deptConnection.stop();
+      };
+      const schedule = node('p', 'dept-status');
+      schedule.setAttribute('role', 'status');
+      detail.append(schedule, disconnect, grantPanel(node, deptConnection, nextDispatch => {
+        dispatch = nextDispatch;
+        invalidate();
+      }));
     }
     if (kind === 'agents' || kind === 'activity')
-      detail.append(filters(next), node('h3', 'summary'), node('div', kind === 'agents' ? 'members' : 'timeline'));
+      detail.append(...filters(next), node('h3', 'summary'), node('div', kind === 'agents' ? 'members' : 'timeline'));
     if (kind === 'room') {
       const agents = frame.agents.filter((a) => a.room === room.id);
       if (room.id === 'macro') detail.append(briefPanel);
       if (room.id === 'quant') {
         const status = node('section', 'quant-status');
+        status.setAttribute('role', 'status');
+        detail.append(status);
+      }
+      if (room.id === 'risk') {
+        const status = node('section', 'risk-status');
         status.setAttribute('role', 'status');
         detail.append(status);
       }
@@ -783,8 +935,9 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       locator.onclick = locateMember;
       identity.append(locator);
       if (a.department) {
-        detail.append(identity, state(a), memberResearch(node, team.find(r => r.member.id === a.id), session, show, true),
-          roomButton(home, 'link', '查看部門'));
+        const research = memberResearch(node, team.find(r => r.member.id === a.id), session, show, true);
+        research.querySelector('.dept-status').after(peer);
+        detail.append(identity, state(a), research, roomButton(home, 'link', '查看部門'));
         refresh(frame);
         el('heading').focus({ preventScroll: true });
         return;
@@ -828,6 +981,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     const queues = floorQueues(frame.agents);
     updateAlerts(queues);
     updateQuant(frame);
+    updateRisk(frame);
     const pending = floors.flatMap((floor) => queues.get(floor).pending);
     const blocked = floors.flatMap((floor) => queues.get(floor).blocked);
     const attention = ['AWAITING_REVIEW', 'BLOCKED'].includes(frame.department?.inbox);
@@ -836,6 +990,18 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (board && board.inbox.textContent !== summary) {
       board.inbox.textContent = summary;
       board.inbox.classList.toggle('attention', attention);
+    }
+    const role = team.find(r => r.actor === frame.department?.active);
+    updateResearchRoom(role);
+    if (board) {
+      if (frame.department) board.updateHistory(frame.department.history);
+      const label = role ? '查看負責人 · ' + role.member.name :
+        attention ? (frame.department.inbox === 'BLOCKED' ? '查看受阻研究' : '查看待閱研究') : '核對私人授權';
+      if (board.teamAction.textContent !== label) {
+        board.teamAction.textContent = label;
+        board.teamAction.onclick = () => show(role ? { kind: 'agent', id: role.member.id } :
+          attention ? { kind: 'pending', section: 'aos', origin: selected } : { kind: 'grants' });
+      }
     }
     const chairTitle = chair.r.name + ' · ' + summary;
     if (chair.pin.title !== chairTitle) {
@@ -864,11 +1030,20 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         if (a.monitor) label.dataset.live = String(a.monitor.live);
       }
     }
+    const fullDept = departmentText(frame.department);
+    const dailyView = dailyTaskView(frame.department, fullDept);
     for (const line of detail.querySelectorAll('.dept-status')) {
-      const message = departmentText(frame.department);
+      const message = line.dataset.splitDaily ? dailyView.team : fullDept;
       if (line.textContent !== message) line.textContent = message;
       const live = String(!!frame.department && frame.department.state !== 'UNKNOWN');
       if (line.dataset.live !== live) line.dataset.live = live;
+    }
+    if (!frame.department || frame.department.state === 'UNKNOWN') dispatch = null;
+    else if (dispatch && Array.isArray(frame.department.tasks) && frame.department.tasks.some(t => t.request_id === dispatch.id))
+      dispatch = null;
+    if (board) {
+      board.updateDaily(dailyView);
+      board.updateTasks(taskHistoryView(frame.department, dispatch));
     }
     for (const line of detail.querySelectorAll('.dept-member')) {
       const a = frame.agents[line.dataset.member];
@@ -883,9 +1058,10 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       lastLiveAt = undefined;
     if (!selected) return;
     if (selected.kind === 'agent') updateLocator(frame);
+    if (board) board.update(frame.agents, lastLiveAt);
     if (panel.classList.contains('compact')) updateCompact(frame);
-    if (board) return board.update(frame.agents, lastLiveAt);
-    if (selected.kind === 'agent' && frame.agents[selected.id].department) return;
+    if (board) return;
+    if (selected.kind === 'agent' && frame.agents[selected.id].department) return updatePeer(frame.department?.handoff);
     if (selected.kind === 'agent' && selected.id === monitorId) {
       monitorResult(detail.querySelector('.monitor-panel'), frame.agents[monitorId].monitor);
       return;
@@ -893,15 +1069,40 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (selected.kind === 'room') {
       if (selected.id === 'quant') {
         const status = detail.querySelector('.quant-status');
-        const lines = frame.quant ?? [offlineQuant, '請在投資終端機的「金融計量研究」按「開啟 HQ 量化研究部」，並保持原分頁開啟。'];
-        const key = lines.join('|');
+        const view = quantView(frame);
+        const key = [view.source, view.label, ...view.lines, view.guide ?? '', view.note].join('|');
         if (status.dataset.key !== key) {
           status.dataset.key = key;
-          status.dataset.source = frame.quant ? 'live' : 'unknown';
-          const title = node('strong', 'quant-head', lines[0]);
-          title.dataset.live = String(!!frame.quant);
-          status.replaceChildren(title, ...lines.slice(1).map(text => node('p', '', text)));
-          if (frame.quant) status.append(node('small', '', '臺北時間 · 僅供研究。LIVE 僅表示終端機已連線。展開終端機計量明細可更新診斷。成員活動為模擬。'));
+          status.dataset.source = view.source;
+          const title = node('strong', 'quant-head', view.label);
+          title.dataset.live = String(view.live);
+          title.dataset.source = view.source;
+          const parts = [title, ...view.lines.map(text => node('p', '', text))];
+          if (view.guide) parts.push(node('p', 'guide', view.guide));
+          parts.push(node('small', '', view.note));
+          status.replaceChildren(...parts);
+        }
+      }
+      if (selected.id === 'risk') {
+        const status = detail.querySelector('.risk-status');
+        const view = riskView(frame.department, document.querySelector('a.terminal')?.getAttribute('href'));
+        const key = [view.source, view.tone, view.head, view.body, view.scope, view.href].join('|');
+        if (status.dataset.key !== key) {
+          status.dataset.key = key;
+          status.dataset.source = view.source;
+          status.dataset.risk = view.tone;
+          const title = node('strong', 'risk-head', view.head);
+          title.dataset.risk = view.tone;
+          const actionsBox = node('div', 'risk-actions');
+          const grants = node('button', 'link risk-grants', '核對私人授權');
+          grants.onclick = () => show({ kind: 'grants' });
+          const terminal = node('a', 'link risk-terminal');
+          terminal.href = view.href;
+          terminal.target = '_blank';
+          terminal.rel = 'noopener noreferrer';
+          terminal.append(icon('chart'), '開啟投資終端機（需登入）');
+          actionsBox.append(grants, terminal);
+          status.replaceChildren(title, node('p', '', view.body), node('small', '', view.scope), actionsBox);
         }
       }
       if (selected.id === 'chair') {
@@ -911,29 +1112,38 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       }
       if (selected.id === 'meeting') updateMeetings(detail.querySelector('.meeting-panel'), frame);
       const members = frame.agents.filter((a) => a.room === selected.id);
-      const count = (status) => members.filter((a) => a.state === status).length;
-      const summary =
-        (selected.id === 'quant' || selected.id === 'macro' ? '模擬活動 · ' : '') + '編制 ' +
-        members.length +
-        ' 人 · 已完成 ' +
-        count('Completed') +
-        ' · 待核准 ' +
-        count('Awaiting approval') +
-        ' · 受阻 ' +
-        count('Blocked');
+      const simulated = members.filter(a => !a.monitor);
+      const count = status => simulated.filter(a => a.state === status).length;
+      const parts = ['編制 ' + members.length + ' 人'];
+      if (role?.member.room === selected.id) parts.unshift(departmentText(frame.department));
+      if (simulated.length) parts.push('模擬活動', '已完成 ' + count('Completed'),
+        '待核准 ' + count('Awaiting approval'), '受阻 ' + count('Blocked'));
+      const summary = parts.join(' · ');
       if (summary !== changeKey) detail.querySelector('.summary').textContent = changeKey = summary;
       return;
     }
     if (selected.kind === 'agents') {
-      const members = frame.agents.filter(matches);
-      const key = members.map((a) => a.id).join(',');
+      const counts = { '': frame.agents.length, live: 0, sim: 0, stale: 0, unknown: 0 };
+      const publicSource = publicTask(monitor, lastLiveAt).source;
+      const members = frame.agents.filter(a => {
+        const source = a.id === monitorId ? publicSource : !a.monitor ? 'sim' : a.monitor.live ? 'live' : 'unknown';
+        counts[source]++;
+        return (!selected.source || selected.source === source) && matches(a);
+      });
+      const key = Object.values(counts).join(',') + ':' + members.map(a => a.id).join(',');
       if (changeKey === key) return;
       changeKey = key;
+      for (const option of detail.querySelector('.member-source').options) {
+        const title = memberSources[option.value] + '（' + counts[option.value] + '）';
+        if (option.text !== title) option.text = title;
+      }
       const list = detail.querySelector('.members');
       const focused = list.querySelector('button:focus')?.dataset.id;
       detail.querySelector('.summary').textContent = members.length
         ? '符合條件的成員 ' + members.length + ' 人'
-        : '找不到符合條件的成員';
+        : selected.source === 'live' && !counts.live
+          ? '目前沒有成員即時訊號。部門報告連線只提供報告狀態。'
+          : '找不到符合條件的成員';
       list.replaceChildren(roster(members));
       if (focused)
         (list.querySelector('[data-id="' + focused + '"]') ?? detail.querySelector('input')).focus({
@@ -1005,14 +1215,18 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         const members = agents.filter((a) => a.room === id);
         const heading = roomButton(room, 'room', room.name);
         heading.append(node('small', '', '編制 ' + members.length + ' 人'), icon('next'));
-        if (id === 'quant') heading.lastElementChild.before(node('b', 'quant-badge', read().quant ? 'LIVE' : ''));
+        if (id === 'quant') heading.lastElementChild.before(node('b', 'quant-badge'));
         if (id === 'macro') heading.lastElementChild.before(node('b', 'macro-badge'));
+        if (id === 'risk') heading.lastElementChild.before(node('b', 'risk-badge'));
         tile.append(heading, roster(members));
         grid.append(tile);
       }
       directory.append(title, grid);
     }
     updateMorning();
+    updateQuant(read(), true);
+    updateRisk(read(), true);
+    updateResearchRoom(team.find(r => r.actor === read().department?.active), true);
     directory.scrollTop = 0;
     if (currentFloor !== floors[0]) switchFloor(currentFloor, true);
   }
@@ -1079,29 +1293,20 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         }
       }
     }
-    let visible = 0;
-    for (const b of signals) {
+    const bounds = { width, top, bottom, half, scale };
+    const placed = [];
+    for (const b of signalOrder) {
       const a = frame.agents[b.dataset.id];
       if (!hits[a.id].visible) {
         if (!b.hidden) b.hidden = true;
         continue;
       }
       const symbol = a.monitor ? 'activity' : { 'Awaiting approval': 'clock', Blocked: 'blocked', Completed: 'check' }[a.state];
-      const h = hits[a.id];
-      const x = h.x + scale * 0.48,
-        y = h.y - scale * 0.72;
-      const margin = a.monitor ? 61 : 18;
-      const hide =
-        !symbol ||
-        visible >= 4 ||
-        scale < 25 ||
-        x < margin ||
-        x > width - margin ||
-        y < top ||
-        y > bottom ||
-        used.some((p) => Math.abs(p.x - x) < half + 15 && Math.abs(p.y - y - 14) < 33);
-      if (b.hidden !== hide) b.hidden = hide;
-      if (hide) continue;
+      const position = symbol && placed.length < 4 && scale >= 25 &&
+        placeSignal(hits[a.id], !!a.monitor, bounds, used, placed);
+      if (b.hidden !== !position) b.hidden = !position;
+      if (!position) continue;
+      placed.push(position);
       if (a.monitor && b.textContent !== stateText(a)) {
         b.dataset.live = String(a.monitor.live);
         b.textContent = stateText(a);
@@ -1113,9 +1318,8 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         b.title = a.name + ' · 模擬活動 · ' + stateName[a.state];
         b.setAttribute('aria-label', b.title);
       }
-      const transform = 'translate(' + Math.round(x) + 'px, ' + Math.round(y) + 'px)';
+      const transform = 'translate(' + position.x + 'px, ' + position.y + 'px)';
       if (b.style.transform !== transform) b.style.transform = transform;
-      visible++;
     }
   }
   for (const kind of ['agents', 'tasks', 'pending', 'activity', 'settings'])

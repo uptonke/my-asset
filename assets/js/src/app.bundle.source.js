@@ -1972,6 +1972,7 @@ ${JSON.stringify(croCompact(candidates))}
             return econDetail.value?.reportId === parent.report_id ? econDetail.value.data : null;
         });
         // Private estimator workspace. Select only precomputed, same-vintage results.
+        const labOptionsOpen = ref(false);
         const labTab = ref(0), labIntercept = ref(0), labAsset = ref(0), labSquared = ref(0), labShock = ref(0);
         const labNames = ['全球股票','台灣股票'];
         const labNum = (x, digits=4) => Number.isFinite(x) ? x.toFixed(digits) : '—';
@@ -5874,6 +5875,13 @@ if (backendTail && (
             isDbSyncing.value=true;
             syncTimer=setTimeout(()=>{syncTimer=null;void flushCloudWrite();},1500);
         }
+        function cloudWriteErrorMessage(code){
+            if(code==='REMOTE_CHANGED')return '雲端資料已被其他視窗或背景作業更新，本次儲存已停止以避免覆蓋；請先備份本機變更並重新整理後再核對。';
+            if(code==='AUTH_OR_RELOAD')return '登入狀態已變更或過期，本次雲端儲存未執行；請重新登入並核對資料後再試。';
+            if(code==='EMPTY_PORTFOLIO')return '偵測到非空投資組合突然全空，已阻擋寫入；請確認本機資料狀態。';
+            if(code==='READ_OR_RELOAD')return '寫入前讀取雲端版本失敗，本次儲存未執行；請檢查連線或重新整理後再試。';
+            return '雲端寫入未核證，請先備份本機變更並重新整理核對，不要重複提交。';
+        }
         async function flushCloudWrite(){
             if(cloudWriteInFlight||!cloudHydrated.value||!cloudWriteBaseline){isDbSyncing.value=cloudWriteInFlight;return;}
             cloudWriteInFlight=true;cloudWriteQueued=false;
@@ -5899,8 +5907,10 @@ if (backendTail && (
                 succeeded=true;
             }catch(e){
                 if(valid()){
-                    console.error('Supabase 同步未核證');
-                    alert('雲端資料可能已變更或寫入未核證；請先備份本機變更並重新核對，不要重複提交。');
+                    const known=new Set(['REMOTE_CHANGED','AUTH_OR_RELOAD','EMPTY_PORTFOLIO','READ_OR_RELOAD','WRITE_UNCONFIRMED']);
+                    const code=known.has(e?.message)?e.message:'WRITE_UNCONFIRMED';
+                    console.error('Supabase 同步未核證',code);
+                    alert(cloudWriteErrorMessage(code));
                 }
             }finally{
                 cloudWriteInFlight=false;
@@ -9449,8 +9459,28 @@ chartFire.update();
        const optimizerDataReloading = ref(false);
        const optimizerDataLastLoadedAt = ref('');
        const optimizerDataReloadMessage = ref('');
+       let optimizerDataReloadPromise = null;
 
-       async function reloadAllOptimizerData(options = {}) {
+       async function runWithConcurrency(tasks, limit = 6) {
+        const workers = Math.max(1, Math.min(limit, tasks.length));
+        const results = new Array(tasks.length);
+        let cursor = 0;
+        async function worker() {
+         while (cursor < tasks.length) {
+          const idx = cursor++;
+          try {
+           results[idx] = { status: 'fulfilled', value: await tasks[idx]() };
+          } catch (reason) {
+           results[idx] = { status: 'rejected', reason };
+          }
+         }
+        }
+        await Promise.all(Array.from({ length: workers }, () => worker()));
+        return results;
+       }
+
+       function reloadAllOptimizerData(options = {}) {
+        if (optimizerDataReloadPromise) return optimizerDataReloadPromise;
         const isInitial = options?.initial === true;
         optimizerDataReloading.value = true;
         optimizerDataReloadMessage.value = isInitial ? '正在載入全部最佳化資料...' : '正在重新載入全部最佳化資料...';
@@ -9487,18 +9517,23 @@ chartFire.update();
             loadDelegatedDraftMonteCarloCheck,
             loadHumanConfirmedTradeTicket
         ];
-        try {
-            await Promise.allSettled(tasks.map((fn) => fn()));
+        const run = (async () => {
+         try {
+            await runWithConcurrency(tasks, 6);
             optimizerDataLastLoadedAt.value = reloadNowText();
             optimizerDataReloadMessage.value = isInitial
                 ? `全部最佳化資料已載入：${optimizerDataLastLoadedAt.value}`
                 : `全部最佳化資料已重新載入：${optimizerDataLastLoadedAt.value}`;
-        } catch (err) {
+         } catch (err) {
             optimizerDataReloadMessage.value = `全部資料重新載入失敗：${err?.message || String(err)}`;
-        } finally {
+         } finally {
             optimizerDataReloading.value = false;
+            optimizerDataReloadPromise = null;
             nextTick(() => resizeAllCharts());
-        }
+         }
+        })();
+        optimizerDataReloadPromise = run;
+        return run;
        }
 
        function approvalBadgeClass(status) {
@@ -10196,6 +10231,7 @@ chartFire.update();
             if (!tab) return;
             if (tab === 'econometrics' || Object.hasOwn(econPages, tab)) {
                 econControlsOpen.value = false;
+                labOptionsOpen.value = false;
                 econPage.value = tab;
                 currentTab.value = 'econometrics';
             } else currentTab.value = tab;
@@ -10584,7 +10620,73 @@ chartFire.update();
         // END UI 4.8.2 shell
 
 
-        function quantSnapshot(report, detail, sent, lab) {
+        function dailyView(data, today) {
+            if (data === null) return { label: '尚無雲端日報執行紀錄', body: '' };
+            const states = new Map([
+                ['DELIVERED', '已交付'], ['PARTIAL', '已交付，晨報缺件或過期'],
+                ['RUNNING', '執行中'], ['RETRY', '行情缺件或逾時，等待補試'],
+                ['UNAVAILABLE', '行情缺件或連線逾時，未產生日報'],
+                ['BLOCKED', '資料驗證未通過'], ['INTERRUPTED', '執行中斷']
+            ]);
+            const { day, status, report } = data;
+            const delivered = status === 'DELIVERED' || status === 'PARTIAL';
+            if (Object.keys(data).sort().join() !== 'day,report,status' || !states.has(status) ||
+                typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day > today ||
+                new Date(day).toISOString().slice(0, 10) !== day ||
+                (delivered ? typeof report !== 'string' || report.length > 262144 ||
+                    !report.startsWith('個人研究日報｜' + day + '（臺北）\n') : report !== null)) throw new Error('INVALID_DAILY');
+            return { label: day + (day === today ? '（臺北）' : '（非今日）') + ' · ' + states.get(status), body: report ?? '' };
+        }
+        const cloudDaily = ref(null), dailyBusy = ref(false);
+        let dailyRequest, dailyAuthSub;
+        function closeDaily() {
+            dailyRequest?.abort();
+            dailyRequest = null;
+            dailyBusy.value = false;
+            cloudDaily.value = null;
+        }
+        watch([currentTab, agentSection, isLoggedIn, cloudHydrated, performanceAttribution], closeDaily, { flush: 'sync' });
+        onMounted(() => {
+            window.addEventListener('pagehide', closeDaily);
+            dailyAuthSub = supabase.auth.onAuthStateChange?.((event, session) => {
+                if (event === 'SIGNED_OUT' || session?.user?.id !== cloudWriteBaseline?.uid) closeDaily();
+            })?.data?.subscription;
+        });
+        onUnmounted(() => {
+            dailyAuthSub?.unsubscribe();
+            window.removeEventListener('pagehide', closeDaily);
+            closeDaily();
+        });
+        async function readDaily() {
+            const uid = cloudWriteBaseline?.uid;
+            if (dailyBusy.value || !uid || !isLoggedIn.value || !cloudHydrated.value) return;
+            const controller = new AbortController();
+            dailyRequest = controller;
+            dailyBusy.value = true;
+            cloudDaily.value = null;
+            try {
+                const verify = async () => {
+                    const session = await croBounded(() => supabase.auth.getSession(), 10000, controller.signal);
+                    if (controller.signal.aborted || session.error || session.data?.session?.user?.id !== uid ||
+                        uid !== cloudWriteBaseline?.uid) throw new Error('AUTH');
+                };
+                await verify();
+                const { data, error } = await croBounded(signal =>
+                    supabase.rpc('aos_daily_latest_v1').abortSignal(signal), 15000, controller.signal);
+                if (error) throw error;
+                await verify();
+                if (!controller.signal.aborted) cloudDaily.value = dailyView(data, new Date(Date.now() + 28800000).toISOString().slice(0, 10));
+            } catch {
+                if (!controller.signal.aborted) cloudDaily.value = { label: '無法核對日報，請確認登入與連線後重試。', body: '' };
+            } finally {
+                if (dailyRequest === controller) {
+                    dailyBusy.value = false;
+                    dailyRequest = null;
+                }
+            }
+        }
+
+        function quantSnapshot(report, detail, sent, lab, detailState = 'UNKNOWN') {
             const readOnly = item => item?.research_only === true && item.execution_permission === false;
             const ops = report?.ops_metadata, manifest = report?.financial_econometrics;
             if (report?.version !== 'v1.0' || !readOnly(ops) || !readOnly(manifest) ||
@@ -10593,7 +10695,7 @@ chartFire.update();
             const time = stamp => typeof stamp === 'string' && /(?:Z|[+-]\d\d:\d\d)$/.test(stamp) ? Date.parse(stamp) : NaN;
             const econ = time(ops.base_generated_at), published = time(ops.published_at);
             if (!(econ > 0 && econ <= published && published <= sent)) return null;
-            let factor = 'UNKNOWN', acf = 'UNKNOWN';
+            let factor = detail ? 'UNKNOWN' : detailState, acf = factor;
             if (detail) {
                 if (!readOnly(detail) || detail.version !== manifest.version || detail.status !== manifest.status) return null;
                 const panel = detail.panel_factor_research;
@@ -10610,7 +10712,11 @@ chartFire.update();
             const model = report.monte_carlo_research;
             const meta = ops.modules?.monte_carlo_research;
             let mc = 'MISSING', mcAt = null;
-            if (model != null) {
+            if (model == null) {
+                if (['STALE_NOT_ACTIVE', 'STALE_RETENTION_SIZE_LIMIT'].includes(meta?.state)) mc = 'STALE';
+                else if (!meta && ['BASE', 'ECON'].includes(ops.mode)) mc = 'NOT_RUN';
+                else if (['UPDATED', 'RETAINED_SAME_BASE'].includes(meta?.state)) mc = 'FAILED';
+            } else {
                 if (!readOnly(model) || !['RESEARCH_ONLY', 'PARTIAL_RESEARCH', 'BLOCKED'].includes(model.status) ||
                     !['UPDATED', 'RETAINED_SAME_BASE'].includes(meta?.state) || !report.nav_as_of ||
                     meta.nav_as_of !== report.nav_as_of) return null;
@@ -10618,9 +10724,12 @@ chartFire.update();
                 if (!(mcAt > 0 && mcAt <= published) || (meta.state === 'UPDATED' && mcAt !== published)) return null;
                 mc = model.status;
             }
-            const gmm = lab?.gmm?.status === 'OK' ? 'OK' : 'UNKNOWN';
+            const gmm = !detail ? detailState : lab?.gmm?.status === 'OK' ? 'OK' : 'UNKNOWN';
             const alignment = ['OK', 'CHECK'].includes(lab?.global_alignment?.status) ? lab.global_alignment.status : 'UNKNOWN';
-            return { version: 'AOS_QUANT_STATUS_V1', sent, econ, gmm, alignment, factor, acf, mc, mcAt };
+            const snapshot = { version: 'AOS_QUANT_STATUS_V1', sent, econ, gmm, alignment, factor, acf, mc, mcAt };
+            const last = time(ops.mc_last_success_at);
+            if (mc !== 'RESEARCH_ONLY' && last > 0 && last < (mcAt ?? published)) snapshot.mcLastSuccess = last;
+            return snapshot;
         }
         const quantSharing = ref(false), quantNotice = ref('');
         let quantChannel, quantTimeout;
@@ -10639,7 +10748,8 @@ chartFire.update();
             const uid = cloudWriteBaseline?.uid;
             const snapshot = () => uid && uid === cloudWriteBaseline?.uid && isLoggedIn.value && cloudHydrated.value &&
                 validEconManifest(performanceAttribution.value?.financial_econometrics)
-                ? quantSnapshot(performanceAttribution.value, econDisplayReport.value, Date.now(), labData.value) : null;
+                ? quantSnapshot(performanceAttribution.value, econDisplayReport.value, Date.now(), labData.value,
+                    econDetailBusy.value ? 'LOADING' : econDetailError.value ? 'FAILED' : 'UNKNOWN') : null;
             if (!snapshot()) {
                 quantNotice.value = '報告來源或權限無法核對，未分享。';
                 return;
@@ -10660,12 +10770,23 @@ chartFire.update();
                     quantNotice.value = '未收到 HQ 回應，已停止分享。';
                 }, 15000);
             }
+            let requested = false;
             channel.onmessage = event => {
                 if (channel !== quantChannel || event.data !== 'READ') return;
-                const item = snapshot();
+                let item = snapshot();
                 if (!item) return stopQuantShare();
+                if (!requested && item.sent - item.econ <= 7 * 86400000) {
+                    requested = true;
+                    if (!econDisplayReport.value && !econDetailBusy.value) {
+                        void loadEconometricsDetail();
+                        item = snapshot();
+                        if (!item) return stopQuantShare();
+                    }
+                }
                 channel.postMessage(item);
-                quantNotice.value = '已連線 · 僅分享目前報告的模型狀態與時間。';
+                quantNotice.value = item.factor === 'LOADING' ? '已連線 · 正在載入計量明細。'
+                    : item.factor === 'FAILED' ? '計量明細載入失敗，請停止分享後重新開啟。'
+                    : '已連線 · 僅分享目前報告的模型狀態與時間。';
                 expire();
             };
             expire();
@@ -10696,14 +10817,15 @@ chartFire.update();
             return { reasons };
         });
 
-        async function morningStatus(client, now) {
-            const day = new Date(now + 28800000).toISOString().slice(0, 10);
-            const { data, error } = await client.from('aos_morning_brief_v1')
-                .select('brief_date,completed_at,item_count,headline,limited').eq('brief_date', day).maybeSingle();
-            if (error || (data && data.brief_date !== day)) throw new Error('MORNING_UNAVAILABLE');
-            if (!data) return null;
-            return { version: 'AOS_MACRO_BRIEF_V1', date: day, at: Date.parse(data.completed_at),
-                count: data.item_count, headline: data.headline, limited: data.limited };
+        async function morningStatus(client) {
+            const { data, error } = await client.rpc('morning_status_v1');
+            if (error) return false;
+            if (data === null) return null;
+            const fields = Object.keys(data).sort().join();
+            if (fields === 'expired' && typeof data.expired === 'string') return data;
+            if (fields !== 'at,count,date,headline,limited,version' ||
+                Object.values(data).some(value => value !== null && typeof value === 'object')) return false;
+            return data;
         }
         const morningOpen = ref(false);
         let morningChannel, morningTimer;
@@ -10716,11 +10838,21 @@ chartFire.update();
             morningOpen.value = false;
             window.removeEventListener('pagehide', stopMorning);
         }
+        function enterHQ(event) {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !isLoggedIn.value ||
+                !cloudHydrated.value || !cloudWriteBaseline?.uid || !window.BroadcastChannel || !window.crypto?.randomUUID) return;
+            event.preventDefault();
+            startMorning(key => window.open('./hq.html#office-' + key, '_blank', 'noopener,noreferrer'));
+        }
         function openMorning() {
             if (morningChannel) return stopMorning();
+            startMorning(key => window.open('./hq.html#' + key, '_blank', 'noopener,noreferrer'));
+        }
+        function startMorning(connect) {
             const uid = cloudWriteBaseline?.uid;
             if (!uid || !isLoggedIn.value || !cloudHydrated.value) return;
             if (!window.BroadcastChannel || !window.crypto?.randomUUID) return window.alert('此瀏覽器不支援跨分頁連線。');
+            stopMorning();
             const key = 'morning-' + crypto.randomUUID();
             const channel = new BroadcastChannel(key);
             morningChannel = channel;
@@ -10735,7 +10867,7 @@ chartFire.update();
                 busy = true;
                 let row;
                 try {
-                    row = await morningStatus(supabase, Date.now());
+                    row = await morningStatus(supabase);
                 } catch {
                     row = false;
                 } finally {
@@ -10746,9 +10878,29 @@ chartFire.update();
                 channel.postMessage({ row });
             };
             window.addEventListener('pagehide', stopMorning);
-            window.open('./hq.html#' + key, '_blank', 'noopener,noreferrer');
+            connect(key);
         }
-        watch([isLoggedIn, cloudHydrated], stopMorning, { flush: 'sync' });
+        function isHQ(tab) {
+            try {
+                return tab && !tab.closed && tab.location.origin === window.location.origin &&
+                    tab.location.pathname === new URL('./hq.html', window.location.href).pathname;
+            } catch {
+                return false;
+            }
+        }
+        let pendingHQ;
+        if (window.location.hash === '#hq-morning') {
+            window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+            if (isHQ(window.opener)) pendingHQ = window.opener;
+            window.opener = null;
+        }
+        watch([isLoggedIn, cloudHydrated], () => {
+            stopMorning();
+            if (!pendingHQ || !isLoggedIn.value || !cloudHydrated.value) return;
+            const tab = pendingHQ;
+            pendingHQ = null;
+            if (isHQ(tab)) startMorning(key => tab.postMessage(key, window.location.origin));
+        }, { flush: 'sync' });
         onUnmounted(stopMorning);
 
         const historyIntegrityBadge = computed(() => {
@@ -11167,7 +11319,7 @@ chartFire.update();
 
         return {
             filteredHoldingsGroups, holdingsVisibleStats, analyticsViewMode, holdingsActionFilter, holdingsViewOptions, holdingsSortOptions, holdingsActionSummary, holdPlanByTicker, goToTab, historyIntegrityRisk, historyIntegrityBadge, alertCenterItems, alertCenterSections, tradeBufferBasePct, tradeBufferPresets, tradeBufferProfile, applyTradeBuffer, nudgeTradeBuffer, rebalanceCockpitRows, rebalanceCockpitBuckets, tradeBufferSummary, rebalancePostTradeEstimate, txPreview,
-            currentTab, econPages, econPage, econControlsOpen, showHistoryModal, isUpdating,
+            currentTab, econPages, econPage, econControlsOpen, labOptionsOpen, showHistoryModal, isUpdating,
             rosAllowed, rosActive, rosLayout, rosInspector, rosTray, rosTrayTab, rosSelectedHolding, rosAllHoldings, rosHoldingResults, rosHoldingMatchCount, rosSelectedHoldingDetail, rosEvidenceRows, rosTaskRows, rosQuery, rosCurrent, rosResults, rosIsMigrated, rosInspectorSummary, setResearchLayout, setResearchTrayTab, onResearchTrayTabKey, selectResearchHolding, clearResearchHolding, toggleResearchInspector, toggleResearchTray, closeResearchInspector, closeResearchTray, openResearchPalette, closeResearchPalette, onResearchPaletteClosed, chooseResearchRoute, onResearchPaletteKey,
             policyMinDate, policyDisplayStatus, policyBuckets, policyLimitFields, policyConsole, policyBusy, policyError, policyNotice, policyDraft, policyPreview, policyConfirmed, policyHistory, policyTotal, policyValidation, policyLoad, policyNewDraft, policyCopyResearch, policyPrepare, policyApprove,
             transactions, groupedHoldings, filteredGroupedHoldings, categoryTotals, riskTotals, portfolioStats,
@@ -11185,7 +11337,7 @@ chartFire.update();
             isAuthenticating, handleLogin, handleLogout, checkAuth, fireProgress,
             updateCharts, addFireTarget, macroRegime, enableBlackSwan, mcRisk, blViews, mcAvailableAssets, addBlView, enableInflation,
             generateAutoViews, runMonteCarlo, stressTestResults,
-            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, weeklyResearch, mcResearchState, quantSharing, quantNotice, shareQuant, morningOpen, openMorning, econSelectedAsset, econDiagnosticLag, econForecastChart, labTab, labIntercept, labAsset, labSquared, labShock, labNames, labNum, labPct, labP, labData, labView, econDisplayReport, econDetailBusy, econDetailError, econDetailProgress, loadEconometricsDetail, econResearchDashboard, econResearchBusy, econResearchError, econResearchN, econResearchCurrent, econResearchPct, econResearchMb, econResearchP, loadResearchDashboard, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
+            expandedCardTicker, toggleCard, isHistoryExpanded, cloudRebalanceMeta, sysCorr, navOverlayMode, navOverlayOptions, setNavOverlayMode, navMaConfig, riskRegimeStrip, navTrendSummary, twrDetrendSummary, rollingExcessSummary, performanceAttribution, weeklyResearch, mcResearchState, quantSharing, quantNotice, shareQuant, morningOpen, openMorning, enterHQ, econSelectedAsset, econDiagnosticLag, econForecastChart, labTab, labIntercept, labAsset, labSquared, labShock, labNames, labNum, labPct, labP, labData, labView, econDisplayReport, econDetailBusy, econDetailError, econDetailProgress, loadEconometricsDetail, econResearchDashboard, econResearchBusy, econResearchError, econResearchN, econResearchCurrent, econResearchPct, econResearchMb, econResearchP, loadResearchDashboard, performanceAttributionPeriod, performanceFactorPeriod, performanceAttributionWindows, performanceFactorWindows, performancePnlWindow, performanceFactorWindow, performanceRollingPeriod, performanceRollingWindows, performanceRollingWindow, performanceCashWindow, performanceInventoryIssues, performanceAmount, performancePct, performanceTone, riskUnsignedPct, riskTaipeiTime, riskContributionChart, portOverviewHistory, portProgress, portSignedTone, portChartRange, portChartRanges, portChartCursor, portChartPoint, portChartHover, portStatusTone,
             attrPeriod, attrPeriodOptions, attrEffectivePeriod, attrCash, attrTrade, attrTickerFilter, attrSideFilter, attrStatusFilter, attrSort, attrAllEvents, attrSides, attrStatuses, attrVisibleEvents,
             audtGroupSnapshots, audtStatusTone, audtReasonLabel, audtCountDelta, audtSnapshotFilter, audtPriorityFilter, audtSnapshotRows, audtSnapshotStatuses, audtSnapshotGroups, audtFindings, audtFindingGroups, audtPriorities, audtSeverityMax,
             perfScale, perfComparisonScale, perfBar, perfFixed, perfTickerFilter, perfTickerSort, perfVisibleRows,
@@ -11193,6 +11345,7 @@ chartFire.update();
             terminalStatusLabel, terminalAxis,
             syncHoldingsHeaderScroll,
             agentProxyBusy, agentProxyStatus, agentProxyQuota, checkAgentProxy,
+            cloudDaily, dailyBusy, readDaily, closeDaily,
             liteBusy, liteStatus, checkGeminiLite,
             shadowData,shadowBusy,shadowStatus,loadShadowResearch,autonomousLatest,autonomousMaturity,autonomousSchedule,refreshAutonomousResearch,autonomousTelemetry,autonomousTelemetryBusy,autonomousTelemetryStatus,autonomousStatusLabel,autonomousReasonLabel,autonomousHealth,autonomousMaturityRows,autonomousCoverageLabel,autonomousDiagnosticLabel,rbPolicyDraft,rbPolicyVersion,rbPolicyBusy,rbPolicyMessage,rbPolicyConfirm,rbPolicyFields,rbLoadPolicyVersion,rbAppendPolicyVersion,rbPolicyParent,rbPreview,rbAudit,rbPreviewBusy,rbRunPreview,rbReplayPaths,mcOptBrowserAudit,mcOptBrowserBusy,runMcOptBrowserAudit,mcOptReportReadStatus,
             inferenceRows,inferenceRecord,inferenceReplay,inferenceBusy,inferenceStatus,inferenceModel,inferenceModels,inferenceInRate,inferenceOutRate,inferenceStats,inferenceAction,

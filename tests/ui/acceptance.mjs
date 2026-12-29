@@ -15,6 +15,8 @@ const hasPerf102=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('
 const hasStat093=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('aria-label="圖表情境 rf"');
 const hasResearchDashboard=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="econ-research-dashboard-v1711"');
 const hasAgent=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-agent"');
+const hasCloudDaily=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="cloud-daily"');
+if(!process.env.UI_ROOT)assert.ok(hasCloudDaily,'Candidate must contain cloud daily reader');
 const hasLite=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="aos-lite-test"');
 const hasAgentTabs=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('agent1711');
 if(!process.env.UI_ROOT)assert.ok(hasEcon,'Candidate must contain ECON workspace');
@@ -221,7 +223,7 @@ const mock=`window.supabase={createClient(){const seed=${JSON.stringify(seed)};r
  select(){return this},eq(){return this},single:async()=>{if(window.__uiHoldPortfolio){await new Promise(resolve=>window.__uiReleasePortfolio=resolve);window.__uiHoldPortfolio=false;}const mode=sessionStorage.getItem('ui-mock-portfolio-read');if(mode==='fail')return {data:null,error:{message:'Synthetic cloud read failure'}};return {data:{...seed,...(mode==='missing'?{ledger_data:null}:{}),...(sessionStorage.getItem('ui-mock-stat-market')==='zero'?{macro_meta:{market_rf:0,market_rm:0,market_sm:0}}:{}),settings:{...seed.settings,...JSON.parse(localStorage.getItem('ui-mock-settings')||'{}')}},error:null};},
  update(row){if(row.settings)localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {eq(){return this},select(){return this},single:async()=>({data:{id:1},error:null})}},
  upsert:async row=>{localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {error:null}}}},
- rpc:name=>{window.__uiAuditCalls=window.__uiAuditCalls||{};const auditKey='rpc:'+name;window.__uiAuditCalls[auditKey]=(window.__uiAuditCalls[auditKey]||0)+1;if(name==='get_econ_dashboard_v1711'){window.__uiEconDashboardRequests=(window.__uiEconDashboardRequests||0)+1;const d=${JSON.stringify(researchEnvelope)};if(window.__uiEconDashboardTamper)d.summary_sha256='0'.repeat(64);return Promise.resolve({data:d,error:null})}if(name==='get_econometrics_detail_v132'){window.__uiEconRequests=(window.__uiEconRequests||0)+1;const req=Promise.resolve({data:null,status:504,error:{code:'57014'}});req.abortSignal=()=>req;return req;}return Promise.resolve({data:null,error:{message:'Synthetic RPC unavailable: '+name}})}
+ rpc:name=>{if(name==='aos_daily_latest_v1')return {abortSignal:async()=>({data:{day:'2025-01-02',status:'DELIVERED',report:'個人研究日報｜2025-01-02（臺北）\\n合成測試 <b>純文字</b>'},error:null})};window.__uiAuditCalls=window.__uiAuditCalls||{};const auditKey='rpc:'+name;window.__uiAuditCalls[auditKey]=(window.__uiAuditCalls[auditKey]||0)+1;if(name==='get_econ_dashboard_v1711'){window.__uiEconDashboardRequests=(window.__uiEconDashboardRequests||0)+1;const d=${JSON.stringify(researchEnvelope)};if(window.__uiEconDashboardTamper)d.summary_sha256='0'.repeat(64);return Promise.resolve({data:d,error:null})}if(name==='get_econometrics_detail_v132'){window.__uiEconRequests=(window.__uiEconRequests||0)+1;const req=Promise.resolve({data:null,status:504,error:{code:'57014'}});req.abortSignal=()=>req;return req;}return Promise.resolve({data:null,error:{message:'Synthetic RPC unavailable: '+name}})}
  }}};`;
 const terminalMock=hasLite?mock.replace("session:{user:{id:'synthetic-ui'}}",
  "session:{user:{id:'synthetic-ui'},access_token:window.__uiLiteToken}"):mock;
@@ -332,7 +334,18 @@ try{
    await hero.waitFor({state:'visible'});
    assert.match(await hero.locator('.terminal-hero-primary strong').innerText(),/^NT\$\s*0(?:\.0+)?$/,'loaded empty ledger is a genuine zero');
   }
+  const versionRecord=page.locator('footer details.ui-version-details');
+  if(await versionRecord.count()){
+    assert.equal(await versionRecord.evaluate(node=>node.open),false);
+    await versionRecord.locator('summary').press('Enter');
+    await versionRecord.locator('.terminal-ui-version').waitFor({state:'visible'});
+  }
   const uiVersion=await page.locator('.terminal-ui-version').innerText();
+  if(await versionRecord.count()){
+    await versionRecord.locator('summary').press('Enter');
+    assert.equal(await versionRecord.evaluate(node=>node.open),false);
+    await page.evaluate(()=>window.scrollTo(0,0));
+  }
   if(hasUi500)assert.equal(uiVersion,'UI 5.0.0');
   else if(hasFinal200)assert.equal(uiVersion,'UI 2.0.0 RC1');
   else if(hasVisual140)assert.equal(uiVersion,'UI 1.4.0');
@@ -787,6 +800,17 @@ try{
    await page.evaluate(()=>window.scrollTo(0,0));
    if(hasIa)assert.ok(await agent.locator('#agent-priority-evidence').evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector('#research-agent .agent-unified'))&Node.DOCUMENT_POSITION_FOLLOWING)));
    await page.screenshot({path:path.join(out,label+'-AGENT.png'),animations:'disabled'});
+   if(hasCloudDaily){
+    const daily=agent.locator('#cloud-daily');
+    await daily.getByText('查看最新日報').click();
+    await daily.locator('pre').waitFor();
+    assert.match(await daily.innerText(),/非今日.*已交付/);
+    assert.match(await daily.locator('pre').innerText(),/<b>純文字<\/b>/);
+    assert.ok(await daily.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await daily.screenshot({path:path.join(out,label+'-daily.png')});
+    await daily.getByText('關閉').click();
+    assert.equal(await daily.locator('pre').count(),0);
+   }
    if(hasLite){
     const {invoke,token}=await import('../aos_gemini_lite_fixture.mjs');
     const button=agent.locator('#aos-lite-test');

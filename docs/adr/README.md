@@ -71,4 +71,20 @@ An ADR records a consequential decision and its rationale, not a release certifi
 
 - [ADR 0029 — Local macro briefing projection](0029-aos-macro-brief.md) (proposed)
 
-- [ADR 0030 — Owner-only cloud briefing delivery](0030-aos-morning-cloud.md) (proposed)
+- [ADR 0030 — Owner-only cloud briefing delivery](0030-aos-morning-cloud.md) (superseded by 0031)
+
+- [ADR 0031 — Muse summary-only delivery](0031-muse-summary.md) (proposed)
+
+- [ADR 0032 — Owner-only Taiwan close attribution](0032-aos-close-research.md) (proposed)
+
+- [ADR 0033 — Explicit HQ Taiwan close action](0033-hq-close-panel.md) (proposed)
+
+- [ADR 0034 — Connect morning summaries from either entry](0034-hq-morning-connection.md) (proposed)
+
+- [ADR 0035 — Personal Taiwan close research report](0035-personal-daily.md) (proposed)
+
+- [ADR 0036 — Opt-in local daily monitor](0036-local-daily-monitor.md) (proposed)
+
+- [ADR 0037 — Opt-in cloud daily research](0037-aos-cloud-daily.md) (proposed)
+
+- [ADR 0038 — Owner-requested cloud research queue](0038-aos-cloud-tasks.md) (proposed)
