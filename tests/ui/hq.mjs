@@ -222,11 +222,13 @@ async function walkThrough() {
   assert.match(await page.innerText('#floor'), /1F 接待與協作/);
   assert.match(await page.innerText('.identity'), /Kai Wong.*1F/s);
   await page.click('#close');
+  assert.match(await page.innerText('#day'), /^臺北 \d{2}\/\d{2}$/);
+  assert.match(await page.innerText('#time'), /^\d{2}:\d{2}:\d{2}$/);
   await page.click('.pin[data-id="meeting"]');
   assert.equal(await page.innerText('#heading'), '主管會議室');
-  assert.equal(await page.innerText('.meeting-name'), '目前沒有會議');
+  assert.match(await page.innerText('.meeting-name'), /^(目前沒有會議|總經晨會|風控檢討)$/);
   assert.ok(await page.isHidden('#foldPanel'));
-  assert.match(await page.innerText('.meeting-panel[data-source="sim"]'), /模擬會議.*09:30 總經晨會/s);
+  assert.match(await page.innerText('.meeting-panel[data-source="sim"]'), /模擬會議.*下場例會 · (明日 )?(09:30 總經晨會|15:00 風控檢討)/s);
   assert.equal(await page.locator('#detail .row').count(), 3);
   await page.click('#close');
   await page.focus('#agents');
@@ -898,12 +900,17 @@ async function storageFallback() {
   await page.click('#settings');
   assert.match(await page.innerText('#retention'), /停用暫存/);
   await page.click('#diagnostics summary');
+  const wasNight = (await page.locator('#stage.night').count()) > 0;
+  const beforeDay = await page.innerText('#day');
+  assert.match(beforeDay, /^臺北 \d{2}\/\d{2}$/);
+  assert.match(await page.innerText('#time'), /^\d{2}:\d{2}:\d{2}$/);
   await page.click('#jumpTime');
-  await page.waitForSelector('#stage.night');
-  assert.equal(await page.innerText('#time'), '18:00');
+  await page.waitForSelector(wasNight ? '#stage:not(.night)' : '#stage.night');
+  assert.equal(await page.innerText('#day'), beforeDay);
+  assert.match(await page.innerText('#time'), /^\d{2}:\d{2}:\d{2}$/);
   await page.click('#jumpTime');
-  await page.waitForSelector('#stage:not(.night)');
-  assert.equal(await page.innerText('#time'), '09:15');
+  await page.waitForSelector(wasNight ? '#stage.night' : '#stage:not(.night)');
+  assert.equal(await page.innerText('#day'), beforeDay);
   await page.close();
   console.log('Tab storage denial leaves an operational in-memory office');
 }
@@ -1822,7 +1829,9 @@ async function status() {
     await grantProjection(page, mobile);
     await page.click('#pause');
     await page.click('#speed [value="4"]');
-    await page.waitForFunction(() => document.querySelector('#time').textContent !== '09:15');
+    const startTime = await page.innerText('#time');
+    assert.match(startTime, /^\d{2}:\d{2}:\d{2}$/);
+    await page.waitForFunction((prev) => document.querySelector('#time').textContent !== prev, startTime, { timeout: 5000 });
     if (mobile) {
       await page.click('#agents');
       await page.click('#detail [data-id="11"]');
@@ -1833,9 +1842,33 @@ async function status() {
       await page.click('#detail [data-id="11"]');
       assert.match(await page.innerText('.task'), /臨時權限/);
       await page.addInitScript(() => {
+        const originalNow = Date.now.bind(Date);
+        const base = Number(sessionStorage.getItem('hq.test.wallMs'));
+        if (base) {
+          const start = originalNow();
+          Date.now = () => base + (originalNow() - start);
+        }
         sessionStorage.setItem('hq.simulation.v0.2.4', JSON.stringify({ seconds: 90, records: [], roster: 2 }));
       });
+      await page.evaluate(() => sessionStorage.setItem('hq.test.wallMs', String(Date.parse('2026-12-29T06:35:00Z'))));
       await page.reload();
+      assert.equal(await page.innerText('#day'), '臺北 12/29');
+      assert.match(await page.innerText('#time'), /^14:35:/);
+      assert.equal(await page.locator('#stage.night').count(), 0);
+      await page.click('#directory .room[data-id="meeting"]');
+      assert.match(await page.innerText('.meeting-panel'), /目前沒有會議.*下場例會 · 15:00 風控檢討/s);
+      assert.doesNotMatch(await page.innerText('.meeting-panel'), /總經晨會/);
+      await page.click('#close');
+      await page.evaluate(() => sessionStorage.setItem('hq.test.wallMs', String(Date.parse('2026-12-29T12:15:00Z'))));
+      await page.reload();
+      await page.waitForSelector('#stage.night');
+      assert.match(await page.innerText('#time'), /^20:15:/);
+      await page.click('#directory .room[data-id="meeting"]');
+      assert.match(await page.innerText('.meeting-panel'), /目前沒有會議.*下場例會 · 明日 09:30 總經晨會/s);
+      await page.click('#close');
+      await page.evaluate(() => sessionStorage.setItem('hq.test.wallMs', String(Date.parse('2026-12-29T01:31:00Z'))));
+      await page.reload();
+      await page.waitForSelector('#stage:not(.night)');
       await page.click('#directory .room[data-id="meeting"]');
       assert.match(await page.innerText('.meeting-panel'), /模擬會議.*總經晨會.*前往中/s);
       await page.click('#close');

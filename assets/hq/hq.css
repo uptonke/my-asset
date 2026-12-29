@@ -1367,6 +1367,13 @@ time {
   .brand {
     gap: 5px;
   }
+  #clock {
+    gap: 7px;
+    margin: 0 3px;
+  }
+  #time {
+    font-size: 15px;
+  }
 }
 @media (max-width: 360px) {
   .brand svg,
@@ -1381,6 +1388,9 @@ time {
   }
   #simulation {
     gap: 2px;
+  }
+  #time {
+    font-size: 14px;
   }
   #detail {
     padding: 12px;

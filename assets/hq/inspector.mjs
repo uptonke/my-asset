@@ -4,7 +4,7 @@ import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
 import { activity, speaker } from './activity.mjs';
 import { icon } from './icons.mjs';
-import { floors, floorOf, floorQueues, rooms, staff, clock, meetings, stateName } from './office.mjs';
+import { floors, floorOf, floorQueues, rooms, staff, clock, taipeiClock, meetings, stateName } from './office.mjs';
 import { grantPanel } from './grants.mjs';
 import { researchLink, researchPanel, taskSession } from './research.mjs';
 import { eventLabels, reviewHistory } from './review.mjs';
@@ -49,12 +49,22 @@ function info(title, sub) {
   text.append(node('b', '', title), node('small', '', sub));
   return text;
 }
+function simStamp(at, scene) {
+  if (scene?.wall) {
+    const ms = scene.wall.now - Math.max(0, scene.seconds - at) * 1000;
+    const real = taipeiClock(ms);
+    return { day: real.day, time: real.shortTime };
+  }
+  const c = clock(at);
+  return { day: '第 ' + Number(c.day) + ' 天', time: c.time };
+}
 function updateMeetings(panel, { agents, scene }) {
-  const { discussions, seconds } = scene;
-  const upcoming = meetings.find(m => m.start > seconds % 8640);
-  const next = upcoming ?? meetings[0];
-  const tomorrow = !upcoming && clock(seconds % 8640).day === '01';
-  const key = JSON.stringify([next.start, tomorrow, discussions.map(g => [g.name, g.members, g.present, g.lead])]);
+  const { discussions, seconds, wall } = scene;
+  const upcoming = wall ? null : meetings.find(m => m.start > seconds % 8640);
+  const next = wall ? wall.nextMeeting : (upcoming ?? meetings[0]);
+  const tomorrow = wall ? wall.nextTomorrow : (!upcoming && clock(seconds % 8640).day === '01');
+  const nextTime = wall ? next.label : clock(next.start).time;
+  const key = JSON.stringify([next.name, nextTime, tomorrow, discussions.map(g => [g.name, g.members, g.present, g.lead])]);
   if (panel.dataset.schedule === key) return;
   panel.dataset.schedule = key;
   const focus = panel.querySelector('button:focus')?.dataset.id;
@@ -71,7 +81,7 @@ function updateMeetings(panel, { agents, scene }) {
       panel.append(button);
     }
   }
-  panel.append(node('small', 'meeting-next', '下場例會 · ' + (tomorrow ? '明日 ' : '') + clock(next.start).time + ' ' + next.name));
+  panel.append(node('small', 'meeting-next', '下場例會 · ' + (tomorrow ? '明日 ' : '') + nextTime + ' ' + next.name));
   if (focus) (panel.querySelector('[data-id="' + focus + '"]') ?? el('heading')).focus({ preventScroll: true });
 }
 function monitorPanel(connection) {
@@ -177,11 +187,11 @@ const eventTitle = (event) =>
     submit: '已送審',
   })[event.kind] || stateName[event.state];
 
-function rows(events, personal) {
+function rows(events, personal, scene) {
   const list = node('div', 'list');
   for (const e of events) {
     const a = staff[e.id];
-    const stamp = node('time', '', clock(e.at).time);
+    const stamp = node('time', '', simStamp(e.at, scene).time);
     const title = personal ? eventTitle(e) : a.name + ' · ' + eventTitle(e);
     const sub = personal ? (['assign', 'approve'].includes(e.kind) ? e.task : e.note) : e.task;
     if (!personal) list.append(action('row', 'agent', a.id, stamp, info(title, sub), icon('next')));
@@ -703,12 +713,13 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       return;
     }
     if (section === 'history') {
+      const { scene } = read();
       content.append(node('p', 'guide', '僅列出每位成員最近四筆模擬動態中的核准與退回。'));
       if (!history.length) content.append(node('p', '', '近期沒有模擬審核紀錄。'));
       for (const e of history) {
-        const stamp = clock(e.at);
+        const stamp = simStamp(e.at, scene);
         const record = node('div', 'review-record');
-        record.append(node('time', '', '第 ' + stamp.day + ' 天 · ' + stamp.time),
+        record.append(node('time', '', stamp.day + ' · ' + stamp.time),
           info(staff[e.id].name + ' · ' + eventTitle(e), e.task), node('p', '', e.note));
         content.append(record);
       }
@@ -1196,7 +1207,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         detail.querySelector('.summary').textContent = visible.length
           ? '最近 ' + events.length + ' 筆動態中符合 ' + visible.length + ' 筆'
           : '找不到符合條件的動態';
-      t.replaceChildren(rows(visible, a));
+      t.replaceChildren(rows(visible, a, frame.scene));
     }
   }
   function directory(message) {
