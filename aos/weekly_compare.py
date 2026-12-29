@@ -31,6 +31,35 @@ def fingerprint(record):
     return sha256(raw.encode()).hexdigest()
 
 
+def twse_recovery_note(ticker, previous, current):
+    from nav_capture_recovery_v246 import MIN_OVERLAP
+
+    base = "yfinance Close (no dividend adjustment) + TWSE verified emergency-closure reconciliation"
+    recovered = base + " + TWSE STOCK_DAY exact completed-session close"
+    providers = previous["price_provider"], current["price_provider"]
+    if providers == (recovered, base):
+        mark, primary, period = previous, current, "前期"
+    elif providers == (base, recovered):
+        mark, primary, period = current, previous, "本期"
+    else:
+        return None
+    if ("quote_recovery" in primary or mark["category"] != "台股" or mark["currency"] != "TWD"
+            or mark["instrument_id"] != ticker + ".TW"):
+        return None
+    receipt = mark.get("quote_recovery")
+    if not isinstance(receipt, dict):
+        return None
+    count = receipt.get("overlap_count")
+    if type(count) is not int or not MIN_OVERLAP <= count <= 35:
+        return None
+    if receipt != dict(version="2.4.8", source="TWSE STOCK_DAY", currency="TWD",
+                       basis="unadjusted_close_no_dividend_adjustment", instrument_id=mark["instrument_id"],
+                       expected_session=mark["quote_as_of"], overlap_count=count):
+        return None
+    return (f"來源差異｜{ticker} {period} {mark['quote_as_of']} TWSE STOCK_DAY（重疊 {count} 筆），"
+            f"另一期 {primary['quote_as_of']} yfinance Close。已核對未調整股息收盤價回執，未另行查價。")
+
+
 def weekly_report(history, tx, current, verified):
     from performance_pit_nav import validate_snapshot
 
@@ -50,10 +79,17 @@ def weekly_report(history, tx, current, verified):
         before, after = prior["holdings"], verified["holdings"]
         if not before or not after:
             return title + "\n無法比較｜空倉無持倉權重。"
-        fields = ("currency", "category", "instrument_id", "price_provider", "quote_kind", "calendar")
+        notes = []
+        fields = ("currency", "category", "instrument_id", "quote_kind", "calendar")
         if (old["fx_price_source"] != current["valuation"]["fx_price_source"] or
                 any(before[t][k] != after[t][k] for t in before.keys() & after.keys() for k in fields)):
             return title + "\n無法比較｜標的或報價來源不一致。"
+        for ticker in sorted(before.keys() & after.keys()):
+            if before[ticker]["price_provider"] != after[ticker]["price_provider"]:
+                note = twse_recovery_note(ticker, before[ticker], after[ticker])
+                if not note:
+                    return title + "\n無法比較｜報價來源不同且無法核實相同估值口徑。"
+                notes.append(note)
         for h in [*before.values(), *after.values()]:
             mark = float(h["shares"]) * float(h["native_price"]) * float(h["fx_to_twd"])
             if not math.isclose(mark, h["market_value_twd"], rel_tol=1e-12, abs_tol=0):
@@ -72,6 +108,7 @@ def weekly_report(history, tx, current, verified):
     lines = [
         title,
         f"行情截止 {prior['cutoff_date']} → {verified['cutoff_date']} · 週 NAV v2 · TWD，不含現金",
+        *notes,
         f"CIO｜持倉市值 {values[0]:,.2f} → {values[-1]:,.2f}（{values[-1]-values[0]:+,.2f}）"
         f" · 新增 {additions} 檔、退出 {exits} 檔",
         f"CRO｜HHI {hhi[0]:.6f} → {hhi[-1]:.6f}（{hhi[-1]-hhi[0]:+.6f}）",
