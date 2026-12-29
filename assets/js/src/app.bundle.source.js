@@ -10870,9 +10870,12 @@ chartFire.update();
                 ['UNAVAILABLE', '休市或行情缺件，未產生報告'],
                 ['INTERRUPTED', '已中斷（逾時、跨日或授權異動）']
             ]);
+            const hasRisk = Object.hasOwn(data, 'risk_status');
+            const risk_status = hasRisk ? data.risk_status : null;
             const expectedKeys = withReport
                 ? 'day,finished_at,kind,queued_at,report,request_id,started_at,status'
-                : 'day,finished_at,kind,queued_at,request_id,started_at,status';
+                : hasRisk ? 'day,finished_at,kind,queued_at,request_id,risk_status,started_at,status'
+                    : 'day,finished_at,kind,queued_at,request_id,started_at,status';
             if (Object.keys(data).sort().join() !== expectedKeys) throw new Error('INVALID_CLOUD_TASK');
             const { request_id, kind, day, queued_at, started_at, finished_at, status, report } = data;
             const uuid4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -10884,6 +10887,8 @@ chartFire.update();
             const unfinished = status === 'QUEUED' || status === 'RUNNING' || status === 'INTERRUPTED';
             if (!uuid4.test(request_id) || !kinds.has(kind) || !states.has(status) ||
                 (status === 'PARTIAL' && kind !== 'DAILY') ||
+                (risk_status !== null && (!delivered || kind === 'TW_CLOSE' ||
+                    !['ALERT', 'NORMAL', 'DISABLED', 'UNVERIFIED'].includes(risk_status))) ||
                 typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day > today ||
                 new Date(day).toISOString().slice(0, 10) !== day ||
                 !Number.isFinite(queuedMs) || new Date(queuedMs + 28800000).toISOString().slice(0, 10) !== day ||
@@ -10908,7 +10913,7 @@ chartFire.update();
             }
             return {
                 request_id, kind, kindLabel: kinds.get(kind), day, queued_at, started_at, finished_at,
-                status, statusLabel: states.get(status), delivered,
+                status, statusLabel: states.get(status), delivered, risk_status,
                 label: kinds.get(kind) + ' · ' + day + '（臺北） · ' + states.get(status),
                 body
             };
@@ -10927,8 +10932,8 @@ chartFire.update();
             return {
                 version: 'AOS_CLOUD_TASKS_V1',
                 sent,
-                tasks: items.slice(0, 20).map(({ request_id, kind, day, queued_at, started_at, finished_at, status }) => ({
-                    request_id, kind, day, queued_at, started_at, finished_at, status
+                tasks: items.slice(0, 20).map(({ request_id, kind, day, queued_at, started_at, finished_at, status, risk_status }) => ({
+                    request_id, kind, day, queued_at, started_at, finished_at, status, risk_status
                 }))
             };
         }

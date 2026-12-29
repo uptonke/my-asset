@@ -64,3 +64,15 @@ Validation Gate 的 aos-postgres 16 / 17 於 close_disposable 執行 [合成測�
 正式安裝須另行授權。由管理員在佇列和執行器安裝後套用 [aos_cloud_alerts_v1.sql](../../sql/aos_cloud_alerts_v1.sql)。未安裝時僅設定操作不可用。持有人透過登入身分呼叫 aos_task_alerts_v1(kind) 讀取目前版本與門檻，確認後帶入 revision 與 limits 整組取代四項上限。須已有該類任務的有效 policy，不能建立政策。版本過期或同類任務正在排隊或執行時拒寫。門檻不進 HQ、網址或瀏覽器儲存。
 
 寬度 640px 以下逐檔分行。舊版未啟用提示僅在顯示時改用雲端說明。歷史報告保留產出時的判斷。驗收由 PostgreSQL 16、17 拋棄式測試及 UI Acceptance 桌機、手機合成案例執行。回退時還原前端，若已安裝則由管理員撤銷 authenticated 對 public.aos_task_alerts_v1(text,uuid,jsonb) 的執行權，已儲存規則仍有效。
+
+## 手動研究風險提醒摘要
+
+持有人呼叫 `aos_task_read_v1()` 時，每筆僅含 request_id、kind、day、queued_at、started_at、finished_at、status、risk_status。單筆正文 RPC、派送回執及定時日報維持原契約。風險狀態只對應該次任務，不能當成即時持倉或目前的授權狀態。
+
+- HOLDINGS 交付或 DAILY 完整／部分交付時，沿用同次報告的風險判斷。ALERT 有提醒，NORMAL 已核對且無提醒，DISABLED 未啟用，UNVERIFIED 無法核對。晨報缺件不抹除已完成的持倉核對。
+- TW_CLOSE、未交付、受阻、中斷及升級前紀錄均為 null。不得從正文補推，也不能當成 NORMAL。
+- 新版 claim 回傳 risk_supported=true。執行器於 finish 同一交易寫入正文與狀態，狀態錯誤整筆回滾。舊版 claim 無此欄位，仍使用舊版 finish。終端機和 HQ 同時接受七欄舊摘要與八欄新摘要。門檻、標的、金額、觸發明細及正文不得進入摘要。
+
+合併不安裝 SQL。另案核准後，先更新執行器及讀取端，暫停新派送並等在途任務結束，在已有佇列與執行器的資料庫單次套用[升級檔](../../sql/aos_cloud_task_risk_v1.sql)。原六參數 RPC 移至私有 schema 並撤銷直接執行權，公開入口只留七參數版本。驗收使用[拋棄式測試](../../tests/aos_cloud_task_risk.sql)，由執行器測試載入。
+
+未安裝時可直接回退程式。已安裝時另案核准後暫停派送、排空任務，在同一交易移除公開七參數函式、將私有六參數函式移回 public 並僅授予 anon 執行權，以原佇列檔的函式定義還原讀取 RPC，保留歷史欄位，再回退程式。

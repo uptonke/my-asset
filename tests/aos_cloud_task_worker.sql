@@ -113,3 +113,5 @@ begin
     raise exception 'revoked';
   exception when insufficient_privilege then null; end;
 end $$;
+
+\ir aos_cloud_task_risk.sql
