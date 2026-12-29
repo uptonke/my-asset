@@ -356,7 +356,10 @@
         </div>
         <p role="status">{{ weeklyResearch.summary }}</p>
         <details v-if="weeklyBrief" id="aos-weekly-brief" class="management-notice">
-            <summary>私人投資研究週報 · {{ weeklyBrief.nav_as_of }} · {{ { DELIVERED: '已交付', PARTIAL: '部分交付', BLOCKED: '受阻' }[weeklyBrief.status] }}</summary>
+            <summary>私人投資研究週報 · {{ weeklyBrief.nav_as_of }} · {{ { DELIVERED: '已交付', PARTIAL: '部分交付', BLOCKED: '受阻' }[weeklyBrief.status] }}
+                <strong v-if="weeklyBrief.alerts"> · {{ { ALERT: '有提醒', ALERT_UNVERIFIED: '有提醒，部分未核對', UNVERIFIED: '未核對', NORMAL: '正常' }[weeklyBrief.alerts.status] }}</strong>
+            </summary>
+            <p v-if="weeklyBrief.alerts && weeklyBrief.status !== 'BLOCKED'" aria-label="週報提醒" style="overflow-wrap:anywhere;white-space:pre-wrap" v-text="weeklyBrief.alerts.evidence"></p>
             <p class="whitespace-pre-wrap break-words" style="overflow-wrap:anywhere;white-space:pre-wrap" v-text="weeklyBrief.body"></p>
         </details>
         <div class="weekly-modules">

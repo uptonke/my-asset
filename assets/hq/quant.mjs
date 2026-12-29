@@ -1,3 +1,5 @@
+const alertLabels = new Map([['ALERT', '有提醒'], ['NORMAL', '正常'], ['UNVERIFIED', '未核對'],
+  ['ALERT_UNVERIFIED', '有提醒，部分未核對']]);
 const briefs = new Map([['DELIVERED', '已交付'], ['PARTIAL', '部分交付'], ['BLOCKED', '受阻'], ['STALE', '已過期']]);
 const week = 7 * 86400000;
 const expiredLabel = '資料已過期';
@@ -22,9 +24,13 @@ const taipei = new Intl.DateTimeFormat('zh-TW', {
 
 export function quantSummary(item, now = Date.now(), includeExpired = false) {
   const valid = t => Number.isSafeInteger(t) && t > 0 && t <= item.sent;
+  const hasAlert = item != null && Object.hasOwn(item, 'weeklyAlert');
   const hasBrief = item != null && Object.hasOwn(item, 'weeklyBrief');
   const hasLast = item != null && Object.hasOwn(item, 'mcLastSuccess');
-  if (item?.version !== 'AOS_QUANT_STATUS_V1' || Object.keys(item).length !== 9 + Number(hasLast) + Number(hasBrief) ||
+  if (item?.version !== 'AOS_QUANT_STATUS_V1' || Object.keys(item).length !== 9 + Number(hasLast) + Number(hasBrief) + Number(hasAlert) ||
+      (hasAlert && (!hasBrief || item.weeklyBrief === 'STALE' || !alertLabels.has(item.weeklyAlert) ||
+        (item.weeklyBrief === 'BLOCKED' && item.weeklyAlert !== 'UNVERIFIED') ||
+        (item.weeklyBrief === 'PARTIAL' && !item.weeklyAlert.endsWith('UNVERIFIED')))) ||
       (hasBrief && !briefs.has(item.weeklyBrief)) ||
       (hasLast && (!valid(item.mcLastSuccess) || item.mc === 'RESEARCH_ONLY' || item.mcLastSuccess >= (item.mcAt ?? item.sent))) ||
       (!detailStates.has(item.gmm) && !['OK', 'UNKNOWN'].includes(item.gmm)) || !['OK', 'CHECK', 'UNKNOWN'].includes(item.alignment) ||
@@ -53,6 +59,7 @@ export function quantSummary(item, now = Date.now(), includeExpired = false) {
     : item.mcAt === null ? monteCarlo.get(item.mc) : '已過期 ' + taipei.format(item.mcAt)));
   if (hasLast) lines[lines.length - 1] += ' · 上次成功 ' + taipei.format(item.mcLastSuccess);
   if (hasBrief) lines.push('研究週報 · ' + (econFresh ? briefs.get(item.weeklyBrief) : '已過期'));
+  if (hasAlert && econFresh) lines.push('週報提醒 · ' + alertLabels.get(item.weeklyAlert));
   return lines;
 }
 
