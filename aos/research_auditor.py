@@ -235,6 +235,29 @@ def audit_holdings(rows, cio, cro):
     return "REPRODUCED"
 
 
+def audit_weekly_bridge(before, after, stages):
+    amounts = [[], [], [], []]
+    for ticker in sorted(before.keys() | after.keys()):
+        a, b = before.get(ticker), after.get(ticker)
+        initial = Decimal(str(a["market_value_twd"])) if a else Decimal(0)
+        final = Decimal(str(b["market_value_twd"])) if b else Decimal(0)
+        price = fx = Decimal(0)
+        if a and b:
+            quantity = Decimal(str(a["shares"]))
+            new_price = Decimal(str(b["native_price"]))
+            old_rate = Decimal(str(a["fx_to_twd"]))
+            price = quantity * (new_price - Decimal(str(a["native_price"]))) * old_rate
+            fx = quantity * new_price * (Decimal(str(b["fx_to_twd"])) - old_rate)
+        for bucket, value in zip(amounts, (initial, initial + price, initial + price + fx, final)):
+            bucket.append(value)
+    for bucket, stage in zip(amounts, stages, strict=True):
+        total = sum(bucket)
+        hhi = sum(value * value for value in bucket) / (total * total)
+        require(math.isclose(stage["CIO"]["total_twd"], float(total), rel_tol=1e-12, abs_tol=1e-8)
+                and math.isclose(stage["CRO"]["hhi"], float(hhi), rel_tol=1e-12, abs_tol=1e-12),
+                "WEEKLY_ATTRIBUTION_MISMATCH")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", choices=[case.name for case in CASES])

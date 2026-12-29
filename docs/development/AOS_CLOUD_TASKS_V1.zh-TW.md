@@ -76,3 +76,5 @@ Validation Gate 的 aos-postgres 16 / 17 於 close_disposable 執行 [合成測�
 合併不安裝 SQL。另案核准後，先更新執行器及讀取端，暫停新派送並等在途任務結束，在已有佇列與執行器的資料庫單次套用[升級檔](../../sql/aos_cloud_task_risk_v1.sql)。原六參數 RPC 移至私有 schema 並撤銷直接執行權，公開入口只留七參數版本。驗收使用[拋棄式測試](../../tests/aos_cloud_task_risk.sql)，由執行器測試載入。
 
 未安裝時可直接回退程式。已安裝時另案核准後暫停派送、排空任務，在同一交易移除公開七參數函式、將私有六參數函式移回 public 並僅授予 anon 執行權，以原佇列檔的函式定義還原讀取 RPC，保留歷史欄位，再回退程式。
+
+跨週持倉比較的授權範圍與分解方式見 [Q-4](AOS_WEEKLY_COMPARE_V1.zh-TW.md)。未啟用時維持原投影。

@@ -55,7 +55,10 @@ def run(request_id, now, call):
             body, _ = report(now, lambda target: request("batch", target=target), lambda: request("ledger"), progress)
         else:
             rules = None if claim["rules"] is None else parse_rules(json.dumps(claim["rules"]))
-            body = holdings_report(project(request("ledger"), "positions"), rules, progress=progress, on_risk=risk.append)
+            snapshot = project(request("ledger"), "positions", weekly=True)
+            body = holdings_report(snapshot, rules, progress=progress, on_risk=risk.append)
+            if "weekly" in snapshot:
+                body += "\n" + snapshot["weekly"] + "\n"
     except PermissionError:
         raise
     except Exception as error:
