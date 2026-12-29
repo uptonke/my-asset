@@ -381,6 +381,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d close_disposable -f tests/aos_cloud_tasks.sql
           psql -X -v ON_ERROR_STOP=1 -d close_disposable -f tests/aos_cron.sql
           psql -X -v ON_ERROR_STOP=1 -d close_disposable -f tests/aos_cloud_task_worker.sql
+          psql -X -v ON_ERROR_STOP=1 -d close_disposable -f tests/aos_cloud_alerts.sql
       - name: PERF report control disposable PostgreSQL admission and ACL
         env:
           AOS_DISPOSABLE_DB: "1"

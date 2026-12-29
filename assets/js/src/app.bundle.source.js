@@ -10817,6 +10817,43 @@ chartFire.update();
             return { reasons };
         });
 
+        const compactReport = ref(false);
+        let reportMedia;
+        function resizeReport() {
+            compactReport.value = reportMedia.matches;
+        }
+        onMounted(() => {
+            reportMedia = window.matchMedia('(max-width: 640px)');
+            resizeReport();
+            reportMedia.addEventListener('change', resizeReport);
+        });
+        onUnmounted(() => reportMedia?.removeEventListener('change', resizeReport));
+        function cloudReportText(body, manual) {
+            const narrow = compactReport.value;
+            const lines = body.split('\n');
+            const result = [];
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i];
+                if (line === '風險提醒｜未啟用。可在授權根目錄建立 <投資組合代號>.alerts.json 設定個人門檻。' ||
+                    line === '台股風險提醒｜未啟用。可設定 <投資組合代號>.tw-close.alerts.json。') {
+                    result.push(line.split('｜')[0] + '｜本次未啟用。' + (manual ? '可在相同任務種類開啟「風險提醒設定」。' : '定時日報使用獨立設定。'));
+                    continue;
+                }
+                if (narrow && (line.startsWith('標的  計價幣別  市值（TWD）') || line.startsWith('代號  股數  收盤價  市值（TWD）'))) {
+                    const labels = line.split('  ');
+                    const start = i;
+                    while (i + 1 < lines.length) {
+                        const cells = lines[i + 1].trim().split(/ {2,}/);
+                        if (cells.length !== labels.length) break;
+                        result.push(cells.map((value, k) => labels[k] + ' ' + value).join('\n'), '');
+                        i++;
+                    }
+                    if (i !== start) continue;
+                }
+                result.push(line);
+            }
+            return result.join('\n');
+        }
         function cloudTaskRow(data, today, withReport = false) {
             if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('INVALID_CLOUD_TASK');
             const kinds = new Map([
@@ -10919,7 +10956,84 @@ chartFire.update();
             cloudTaskShareNotice.value = '已停止分享雲端任務狀態。';
             window.removeEventListener('pagehide', stopCloudTaskShare);
         }
+        const alertFields = [
+            ['max_single_pct', '單檔占比上限（%）', 100],
+            ['max_top_three_pct', '前三大合計上限（%）', 100],
+            ['max_hhi', '集中度 HHI 上限（0 至 1）', 1],
+            ['max_loss_twd_1pct', '單檔下跌 1% 的損失上限（TWD）', Number.MAX_SAFE_INTEGER]
+        ];
+        const alertForm = ref(null), alertNotice = ref(''), alertBusy = ref(false);
+        let alertRequest;
+        function clearCloudAlerts() {
+            alertRequest?.abort();
+            alertRequest = null;
+            alertBusy.value = false;
+            alertForm.value = null;
+            alertNotice.value = '';
+        }
+        watch(cloudTaskKind, clearCloudAlerts, { flush: 'sync' });
+        function cloudLimits(values) {
+            const result = {};
+            for (const [key, label, max] of alertFields) {
+                const value = values[key];
+                if (value === '' || value === undefined) continue;
+                if (!Number.isFinite(value) || value < 0 || value > max) throw new Error(label);
+                result[key] = value;
+            }
+            return result;
+        }
+        async function cloudAlerts(save) {
+            const uid = cloudWriteBaseline?.uid, kind = cloudTaskKind.value;
+            if (!uid || !isLoggedIn.value || !cloudHydrated.value || alertBusy.value ||
+                !['HOLDINGS','DAILY'].includes(kind)) return;
+            const args = { kind };
+            if (save) {
+                if (!alertForm.value) return;
+                try {
+                    args.limits = cloudLimits(alertForm.value.limits);
+                } catch (error) {
+                    alertNotice.value = '請檢查' + error.message;
+                    return;
+                }
+                args.revision = alertForm.value.revision;
+                if (!window.confirm('確認更新此類手動研究的提醒門檻？空白欄位會停用，已交付報告維持原樣。')) return;
+            }
+            const controller = new AbortController();
+            alertRequest = controller;
+            alertBusy.value = true;
+            alertNotice.value = '';
+            try {
+                await verifyCloudTaskOwner(uid, controller);
+                const { data, error } = await croBounded(signal =>
+                    supabase.rpc('aos_task_alerts_v1', args).abortSignal(signal), 15000, controller.signal);
+                if (error) throw error;
+                await verifyCloudTaskOwner(uid, controller);
+                if (controller.signal.aborted) return;
+                if (!data || Object.keys(data).sort().join() !== 'bands,limits,revision' ||
+                    typeof data.bands !== 'boolean' || typeof data.revision !== 'string' ||
+                    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(data.revision) ||
+                    !data.limits || typeof data.limits !== 'object' || Array.isArray(data.limits)) throw new Error();
+                const limits = cloudLimits(data.limits);
+                if (Object.keys(limits).length !== Object.keys(data.limits).length) throw new Error();
+                alertForm.value = { revision: data.revision, limits, bands: data.bands };
+                alertNotice.value = (save ? '已儲存。' : '') + (Object.keys(limits).length || data.bands ?
+                    '雲端提醒已啟用。' : '雲端提醒未啟用。');
+            } catch (error) {
+                if (controller.signal.aborted) return;
+                alertForm.value = null;
+                alertNotice.value = error?.code === '55006' ? '同類任務進行中，請於結束後重新讀取。' :
+                    error?.code === '40001' ? '設定已變更，請重新讀取。' :
+                    error?.code === 'PGRST202' ? '雲端提醒設定服務尚未安裝。' :
+                    '無法確認設定，請檢查授權與連線後重新讀取。';
+            } finally {
+                if (alertRequest === controller) {
+                    alertBusy.value = false;
+                    alertRequest = null;
+                }
+            }
+        }
         function closeCloudTasks() {
+            clearCloudAlerts();
             cloudTaskRequest?.abort();
             cloudTaskRequest = null;
             cloudTaskBusy.value = false;
@@ -11647,6 +11761,7 @@ chartFire.update();
             syncHoldingsHeaderScroll,
             agentProxyBusy, agentProxyStatus, agentProxyQuota, checkAgentProxy,
             cloudDaily, dailyBusy, readDaily, closeDaily,
+            alertFields, alertForm, alertBusy, alertNotice, clearCloudAlerts, cloudAlerts, cloudReportText,
             cloudTaskKind, cloudTaskRows, cloudTaskReport, cloudTaskBusy, cloudTaskStatus, cloudTaskPendingId, cloudTaskSharing, cloudTaskShareNotice, submitCloudTask, readCloudTasks, readCloudTaskById, closeCloudTasks, shareCloudTasks,
             liteBusy, liteStatus, checkGeminiLite,
             shadowData,shadowBusy,shadowStatus,loadShadowResearch,autonomousLatest,autonomousMaturity,autonomousSchedule,refreshAutonomousResearch,autonomousTelemetry,autonomousTelemetryBusy,autonomousTelemetryStatus,autonomousStatusLabel,autonomousReasonLabel,autonomousHealth,autonomousMaturityRows,autonomousCoverageLabel,autonomousDiagnosticLabel,rbPolicyDraft,rbPolicyVersion,rbPolicyBusy,rbPolicyMessage,rbPolicyConfirm,rbPolicyFields,rbLoadPolicyVersion,rbAppendPolicyVersion,rbPolicyParent,rbPreview,rbAudit,rbPreviewBusy,rbRunPreview,rbReplayPaths,mcOptBrowserAudit,mcOptBrowserBusy,runMcOptBrowserAudit,mcOptReportReadStatus,
