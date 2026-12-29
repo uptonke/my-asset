@@ -390,7 +390,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     }
   }
   function updateRisk(frame, rebuilt = false) {
-    const view = riskView(frame.department, document.querySelector('a.terminal')?.getAttribute('href'));
+    const view = riskView(frame.department, document.querySelector('a.terminal')?.getAttribute('href'), frame.cloudTasks);
     const title = riskRoom.r.name + ' · ' + view.short;
     if (rebuilt || riskRoom.pin.title !== title || riskRoom.pin.dataset.risk !== view.tone) {
       riskRoom.pin.title = title;
@@ -751,7 +751,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (id === 'chair') return [name, inboxSummary(frame.department)];
     if (id === 'quant') return [name, quantView(frame).label];
     if (id === 'risk') {
-      const risk = riskView(frame.department);
+      const risk = riskView(frame.department, './index.html', frame.cloudTasks);
       if (risk.status) return [name, risk.head];
     }
     if (id === 'meeting') {
@@ -772,7 +772,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     const daily = board ? board.dailyTone : null;
     if (daily) fold.dataset.daily = daily;
     else delete fold.dataset.daily;
-    const risk = selected?.kind === 'room' && selected.id === 'risk' ? riskView(frame.department) : null;
+    const risk = selected?.kind === 'room' && selected.id === 'risk' ? riskView(frame.department, './index.html', frame.cloudTasks) : null;
     if (risk?.status) fold.dataset.risk = risk.tone;
     else delete fold.dataset.risk;
     const label = name + '，' + status + '，展開詳情';
@@ -1097,7 +1097,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       }
       if (selected.id === 'risk') {
         const status = detail.querySelector('.risk-status');
-        const view = riskView(frame.department, document.querySelector('a.terminal')?.getAttribute('href'));
+        const view = riskView(frame.department, document.querySelector('a.terminal')?.getAttribute('href'), frame.cloudTasks);
         const key = [view.source, view.tone, view.head, view.body, view.scope, view.href].join('|');
         if (status.dataset.key !== key) {
           status.dataset.key = key;

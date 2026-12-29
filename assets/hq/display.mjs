@@ -204,41 +204,84 @@ const riskStates = {
   },
 };
 
-export function riskView(department, terminalHref = './index.html') {
-  const href = terminalHref === './index.html' ? terminalHref : './index.html';
-  const status = department?.state === 'STANDBY' && department.phase === 'COMPLETE' &&
-    typeof department.risk === 'string' && Object.hasOwn(riskStates, department.risk)
-    ? department.risk
-    : null;
-  const scope = '範圍僅限本次本機研究（不含現金），單純盤後歸因、雲端日報與模擬活動不提供此狀態。風險判定由 AOS 處理，成員活動仍為模擬。';
-  if (!status) {
-    return {
-      status: null,
-      source: 'unknown',
-      tone: 'none',
-      badge: '',
-      short: '尚無本次研究狀態',
-      head: '個人風險提醒 · 尚無本次研究狀態',
-      body: '目前沒有本次本機研究的有效風險提醒狀態。完成一般持倉分析或本機台股日報後才會顯示，斷線、撤銷、跨日或切換研究後立即清除。提醒正文只在私人終端機顯示。',
-      task: null,
-      scope,
-      href,
-    };
-  }
-  return {
-    status,
-    source: 'live',
-    ...riskStates[status],
-    scope,
-    href,
-  };
-}
+const riskShortLabels = {
+  ALERT: '有提醒',
+  UNVERIFIED: '無法核對',
+  NORMAL: '正常',
+  DISABLED: '未啟用',
+};
+
+const cloudRiskBodies = {
+  ALERT: '此筆雲端手動研究至少有一項規則超界。詳細提醒與門檻只在私人投資終端機顯示。',
+  UNVERIFIED: '此筆雲端手動研究有項目無法核對（或收盤無台股持倉），且無已知超界。請於私人投資終端機查看。',
+  NORMAL: '此筆雲端手動研究已設定的提醒規則皆已核對且未觸及。詳情留在私人投資終端機。',
+  DISABLED: '此筆雲端手動研究有可核對持倉，但未設定對應種類的雲端風險提醒門檻。',
+};
 
 const taskKindLabels = {
   HOLDINGS: '持倉分析',
   TW_CLOSE: '台股盤後分析',
   DAILY: '個人研究日報',
 };
+
+export function riskView(department, terminalHref = './index.html', cloudTasks = null) {
+  const href = terminalHref === './index.html' ? terminalHref : './index.html';
+  const localStatus = department?.state === 'STANDBY' && department.phase === 'COMPLETE' &&
+    typeof department.risk === 'string' && Object.hasOwn(riskStates, department.risk)
+    ? department.risk
+    : null;
+  const localScope = '範圍僅限本次本機研究（不含現金），單純盤後歸因、雲端日報（定時）與模擬活動不提供此狀態。風險判定由 AOS 處理，成員活動仍為模擬。';
+  if (localStatus) {
+    return {
+      origin: 'local',
+      status: localStatus,
+      source: 'live',
+      ...riskStates[localStatus],
+      scope: localScope,
+      href,
+    };
+  }
+  const latestCloud = Array.isArray(cloudTasks?.tasks)
+    ? cloudTasks.tasks.find(row => row && (row.kind === 'HOLDINGS' || row.kind === 'DAILY'))
+    : null;
+  const cloudStatus = latestCloud && (latestCloud.status === 'DELIVERED' || latestCloud.status === 'PARTIAL') &&
+    typeof latestCloud.risk_status === 'string' && Object.hasOwn(riskStates, latestCloud.risk_status)
+    ? latestCloud.risk_status
+    : null;
+  if (cloudStatus) {
+    const base = riskStates[cloudStatus];
+    const label = riskShortLabels[cloudStatus];
+    const kindLabel = taskKindLabels[latestCloud.kind] ?? latestCloud.kind;
+    const shortId = typeof latestCloud.request_id === 'string' ? latestCloud.request_id.slice(0, 8) : '';
+    const refText = kindLabel + ' · 臺北 ' + latestCloud.day + (shortId ? ' · 請求 ' + shortId : '');
+    return {
+      origin: 'cloud',
+      status: cloudStatus,
+      source: 'live',
+      tone: base.tone,
+      badge: base.badge,
+      short: '雲端手動研究 · ' + label + '（' + kindLabel + '）',
+      head: '雲端手動研究 · 個人風險提醒：' + label,
+      body: refText + '。' + cloudRiskBodies[cloudStatus],
+      task: '雲端手動研究風險提醒 · ' + label + '（' + kindLabel + ' · 詳情見投資終端機）',
+      scope: '此狀態僅對應該筆雲端手動研究（不含現金），非即時持倉或目前授權狀態；單純盤後歸因、雲端日報（定時）與模擬活動不提供此狀態。風險判定由 AOS 處理，成員活動仍為模擬。',
+      href,
+    };
+  }
+  return {
+    origin: null,
+    status: null,
+    source: 'unknown',
+    tone: 'none',
+    badge: '',
+    short: '尚無本次研究狀態',
+    head: '個人風險提醒 · 尚無本次研究狀態',
+    body: '目前沒有本次本機或雲端手動研究的有效風險提醒狀態。完成持倉分析或個人研究日報（本機服務或終端機雲端手動研究分享）後才會顯示，斷線、撤銷、跨日或切換研究後立即清除。提醒正文只在私人終端機顯示。',
+    task: null,
+    scope: localScope,
+    href,
+  };
+}
 
 const livePhaseLabels = {
   PREPARING: '準備資料',
@@ -325,6 +368,11 @@ export function cloudTasksView(cloudTasks, terminalHref = './index.html') {
   }
   const items = cloudTasks.tasks.map(row => {
     const stateInfo = cloudTaskStates[row.status] ?? { label: row.status, tone: 'blocked' };
+    const validRisk = (row.kind === 'HOLDINGS' || row.kind === 'DAILY') &&
+      (row.status === 'DELIVERED' || row.status === 'PARTIAL') &&
+      typeof row.risk_status === 'string' && Object.hasOwn(riskStates, row.risk_status)
+      ? row.risk_status
+      : null;
     return {
       requestId: row.request_id,
       kindLabel: taskKindLabels[row.kind] ?? row.kind,
@@ -332,6 +380,9 @@ export function cloudTasksView(cloudTasks, terminalHref = './index.html') {
       status: row.status,
       stateLabel: stateInfo.label,
       tone: stateInfo.tone,
+      riskStatus: validRisk,
+      riskTone: validRisk ? riskStates[validRisk].tone : null,
+      riskLabel: validRisk ? '風險提醒 · ' + riskShortLabels[validRisk] : null,
     };
   });
   return {
