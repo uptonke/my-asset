@@ -1231,6 +1231,9 @@ time {
     width: min(344px, calc(100% - 2 * var(--pad)));
     max-height: min(74%, calc(100% - 88px));
   }
+  #office3d:not([hidden]) ~ #panel:has(#preferences:not([hidden])) {
+    max-height: min(74%, calc(100% - 140px));
+  }
   #preferences {
     padding: 14px;
   }
@@ -1276,6 +1279,10 @@ time {
   }
   #panel {
     max-height: calc(100% - 91px);
+  }
+  #office3d:not([hidden]) ~ #panel {
+    top: calc(var(--pad) + 49px);
+    max-height: calc(100% - 140px);
   }
   nav {
     width: 100%;
