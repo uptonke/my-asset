@@ -34,7 +34,7 @@
 <link rel="stylesheet" href="assets/css/99-audt-workspace.css?v=audt-ui4918-compact">
 <link rel="stylesheet" href="assets/css/98-port-overview.css?v=port-context1">
 <link rel="stylesheet" href="assets/css/99-perf-workspace.css?v=perf-v466-ui467-active1">
-<link rel="stylesheet" href="assets/css/99-agent-workspace.css?v=cloudalerts1">
+<link rel="stylesheet" href="assets/css/99-agent-workspace.css?v=cloudalerts1-review2">
 <link rel="stylesheet" href="assets/css/100-ui-visual-system.css?v=ui-v130">
 <link rel="stylesheet" href="assets/css/101-ui-workspace-refinement.css?v=ui-v140">
 <link rel="stylesheet" href="assets/css/102-research-os-shell.css?v=ui-v500">
@@ -9674,16 +9674,17 @@
                             <p class="text-xs text-gray-300">{{ cloudTaskReport.label }}</p>
                             <p v-if="cloudTaskReport.status === 'PARTIAL'" class="mt-1 text-xs text-amber-300">部分交付：晨報缺件或過期。核准或退回皆會保留此缺件標示，原報告不變。</p>
                             <pre class="mt-2 text-sm text-gray-200 whitespace-pre-wrap break-words" style="overflow-wrap:anywhere" v-text="cloudReportText(cloudTaskReport.body, true)"></pre>
-                            <div id="cloud-review" class="mt-3 border-t border-white/10 pt-3 min-w-0" aria-label="雲端研究審閱">
+                            <div id="cloud-review" :data-state="cloudReviewState?.state" class="mt-3 border-t border-white/10 pt-3 min-w-0" aria-label="雲端研究審閱">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div class="min-w-0">
                                         <strong class="text-xs text-white">研究審閱（僅限研究）</strong>
+                                        <code class="ml-1.5 text-[11px] text-gray-400">{{ cloudTaskReport.request_id.slice(0, 8) }}</code>
                                         <span class="ml-1.5 text-[11px] text-gray-400">{{ cloudTaskReport.kindLabel }} · {{ cloudTaskReport.day }}（臺北） · {{ cloudTaskReport.statusLabel }}</span>
                                     </div>
                                     <button type="button" class="terminal-secondary-button" :disabled="cloudReviewBusy" @click="readCloudReview(cloudTaskReport.request_id)">{{ cloudReviewPendingId === cloudTaskReport.request_id ? '以原決定核對回執' : '重新核對審閱狀態' }}</button>
                                 </div>
                                 <p id="cloud-review-status" role="status" class="mt-1.5 text-xs text-gray-300 break-words">{{ cloudReviewBusy ? '正在核對審閱回執…' : (cloudReviewNotice || '尚未讀取審閱狀態。') }}</p>
-                                <div v-if="cloudReviewState?.state === 'AWAITING_REVIEW' && cloudReviewState.task_id === cloudTaskReport.request_id && cloudReviewPendingId !== cloudTaskReport.request_id" class="mt-2 flex flex-wrap items-center gap-2">
+                                <div v-if="cloudReviewState?.state === 'AWAITING_REVIEW' && cloudReviewState.task_id === cloudTaskReport.request_id && cloudReviewPendingId !== cloudTaskReport.request_id" class="review-actions mt-2 flex flex-wrap items-center gap-2">
                                     <button type="button" class="terminal-secondary-button" :disabled="cloudReviewBusy" @click="submitCloudReview('APPROVE')">核准此報告</button>
                                     <select aria-label="退回原因" v-model="cloudReviewReason" :disabled="cloudReviewBusy" class="rounded-lg border border-white/15 bg-black/40 px-2 py-1.5 text-xs text-white">
                                         <option value="">選擇退回原因</option>
@@ -11232,7 +11233,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1-shanken1-detail1-mcstate1-valuation1-focus1-lite1-holdstatus1-nav2-quant1-morning2-weekly1-morning3-mobile1-series1"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1-shanken1-detail1-mcstate1-valuation1-focus1-lite1-holdstatus1-nav2-quant1-morning2-weekly1-morning3-mobile1-series1-review2"></script>
 <script src="assets/js/quant-main-display.js?v=ui-ia-v110"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>

@@ -10958,7 +10958,7 @@ chartFire.update();
         let cloudReviewRequest, cloudReviewModPromise, cloudReviewLastSent = 0;
         function loadCloudReviewMod() {
             if (typeof cloudReviewModule !== 'undefined' && cloudReviewModule) return Promise.resolve(cloudReviewModule);
-            if (!cloudReviewModPromise) cloudReviewModPromise = import('./aos-cloud-review.mjs?v=1');
+            if (!cloudReviewModPromise) cloudReviewModPromise = import('./aos-cloud-review.mjs?v=2');
             return cloudReviewModPromise;
         }
         function syncCloudReviewPendingRef() {
@@ -11132,6 +11132,13 @@ chartFire.update();
             if (controller.signal.aborted || session.error || session.data?.session?.user?.id !== uid ||
                 uid !== cloudWriteBaseline?.uid) throw new Error('AUTH');
         }
+        function invalidateCloudReview(taskId, state) {
+            cloudReviewMap.delete(taskId);
+            cloudReviewRaw.value = null;
+            cloudReviewReason.value = '';
+            cloudReviewState.value = state ? { task_id: taskId, state } : null;
+            broadcastCloudReviews(cloudTaskRows.value);
+        }
         async function readCloudReview(taskId) {
             const uid = cloudWriteBaseline?.uid;
             if (!uid || !isLoggedIn.value || !cloudHydrated.value || typeof taskId !== 'string') return;
@@ -11149,6 +11156,17 @@ chartFire.update();
                 if (error) throw error;
                 await verifyCloudTaskOwner(uid, controller);
                 if (controller.signal.aborted || cloudTaskReport.value?.request_id !== taskId) return;
+                const report = cloudTaskReport.value;
+                const proj = mod.reviewProjection(taskId, data);
+                if (proj) {
+                    const digest = await mod.reportDigest(report.body);
+                    if (controller.signal.aborted || report !== cloudTaskReport.value) return;
+                    if (digest !== data.report_sha256) {
+                        invalidateCloudReview(taskId, 'STALE');
+                        cloudReviewNotice.value = '審閱紀錄與目前報告版本不同，請重新開啟報告。';
+                        return;
+                    }
+                }
                 const pendingReq = cloudReviewPending.get(taskId) || null;
                 if (pendingReq) {
                     const matched = mod.reviewProjection(taskId, data, pendingReq);
@@ -11162,7 +11180,7 @@ chartFire.update();
                         broadcastCloudReviews(cloudTaskRows.value.length ? cloudTaskRows.value : [cloudTaskReport.value]);
                         return;
                     }
-                    const current = mod.reviewProjection(taskId, data);
+                    const current = proj;
                     if (current?.state === 'AWAITING_REVIEW') {
                         if (Date.now() >= Date.parse(pendingReq.expires_at)) {
                             cloudReviewPending.delete(taskId);
@@ -11203,7 +11221,6 @@ chartFire.update();
                     cloudReviewNotice.value = '尚無法核對原決定回執，已保留原請求於記憶體；請稍候再按「以原決定核對回執」。';
                     return;
                 }
-                const proj = mod.reviewProjection(taskId, data);
                 if (proj) {
                     cloudReviewRaw.value = data;
                     cloudReviewState.value = proj;
@@ -11272,7 +11289,7 @@ chartFire.update();
             const actionText = decision === 'APPROVE'
                 ? '核准（APPROVE）'
                 : '退回（RETURN · ' + cloudReviewReasonLabels[reason] + '）';
-            if (typeof window.confirm === 'function' && !window.confirm(
+            if (typeof window.confirm !== 'function' || !window.confirm(
                 '確認對此筆雲端研究報告執行「' + actionText + '」？\n' +
                 report.label + '（請求 ' + taskId.slice(0, 8) + '）' + partialLine +
                 '\n僅限研究審閱，不會重跑、不下單、不發布；每筆任務僅可記錄一次決定。'
@@ -11286,12 +11303,15 @@ chartFire.update();
             try {
                 const mod = await loadCloudReviewMod();
                 req = await mod.prepareReview(taskId, rawBody, pendingSnapshot, decision, reason);
+                if (controller.signal.aborted) return;
                 if (!req) {
+                    invalidateCloudReview(taskId, 'STALE');
                     cloudReviewNotice.value = '報告指紋或審閱參數核對未通過，已停止送出。';
                     return;
                 }
                 await verifyCloudTaskOwner(uid, controller);
                 if (controller.signal.aborted || cloudTaskReport.value?.request_id !== taskId || cloudTaskReport.value?.body !== rawBody) return;
+                invalidateCloudReview(taskId, null);
                 cloudReviewPending.set(taskId, req);
                 syncCloudReviewPendingRef();
                 cloudReviewNotice.value = '正在送出審閱決定（' + actionText + '）…';
@@ -11315,6 +11335,7 @@ chartFire.update();
                     if (data.state === 'EXPIRED' && data.review_id === req.review_id) {
                         cloudReviewPending.delete(taskId);
                         syncCloudReviewPendingRef();
+                        invalidateCloudReview(taskId, data.state);
                         cloudReviewNotice.value = '審閱請求已過期（EXPIRED），未新增決定，請重新讀取並確認。';
                         return;
                     }
@@ -11330,6 +11351,7 @@ chartFire.update();
                     if (data.state === 'CONFLICT') {
                         cloudReviewPending.delete(taskId);
                         syncCloudReviewPendingRef();
+                        invalidateCloudReview(taskId, data.state);
                         cloudReviewNotice.value = '伺服器回報衝突（CONFLICT）：已有其他決定或識別碼衝突，請重新查詢原任務。';
                         return;
                     }
@@ -11543,11 +11565,22 @@ chartFire.update();
                             if (channel !== cloudTaskChannel || uid !== cloudWriteBaseline?.uid ||
                                 !isLoggedIn.value || !cloudHydrated.value) return;
                             const res = await supabase.rpc('aos_task_review_v1', { task_id: item.request_id });
+                            if (channel !== cloudTaskChannel || uid !== cloudWriteBaseline?.uid ||
+                                !isLoggedIn.value || !cloudHydrated.value) return;
                             if (res?.error) {
                                 reviewRpcOk = false;
                                 break;
                             }
                             const proj = mod.reviewProjection(item.request_id, res?.data);
+                            if (cloudReviewPending.has(item.request_id)) continue;
+                            if (cloudTaskReport.value?.request_id === item.request_id) {
+                                const verified = cloudReviewRaw.value;
+                                if (!verified || !proj || verified.report_sha256 !== res.data.report_sha256 ||
+                                    verified.state !== proj.state) {
+                                    cloudReviewMap.delete(item.request_id);
+                                    continue;
+                                }
+                            }
                             if (proj) cloudReviewMap.set(item.request_id, proj);
                             else cloudReviewMap.delete(item.request_id);
                         }

@@ -59,3 +59,10 @@
 #cloud-tasks .cloud-alerts form { margin-top: 8px; padding: 12px; border: 1px solid #39465a; border-radius: 10px; }
 #cloud-tasks .cloud-limits { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); gap: 12px; margin: 12px 0; }
 #cloud-tasks .cloud-limits input { display: block; width: 100%; min-width: 0; box-sizing: border-box; padding: 9px; font-size: 16px; color: #fff; background: #0c1522; border: 1px solid #54607a; border-radius: 6px; }
+#cloud-review[data-state="APPROVED"] #cloud-review-status { color: #6ee7b7; }
+#cloud-review:is([data-state="RETURNED"],[data-state="STALE"],[data-state="CONFLICT"],[data-state="EXPIRED"]) #cloud-review-status { color: #f3c575; }
+#cloud-review :is(button,select) { min-height: 44px; max-width: 100%; }
+#cloud-review :is(button,select):focus-visible { outline: 2px solid #f3c575; outline-offset: 2px; }
+@media (max-width: 540px) {
+  #cloud-review .review-actions { display: grid; grid-template-columns: minmax(0,1fr); }
+}

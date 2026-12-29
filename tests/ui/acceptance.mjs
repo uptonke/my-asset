@@ -231,7 +231,7 @@ const mock=`window.supabase={createClient(){const seed=${JSON.stringify(seed)};r
  }};
  if(name==='aos_task_submit_v1')return {abortSignal:async()=>({data:{request_id:args.request_id,kind:args.kind,day:'2025-01-02',queued_at:'2025-01-02T01:00:00Z',started_at:null,finished_at:null,status:'QUEUED'},error:null})};
  const cloudReportBody=()=>'個人持倉研究報告\\n合成測試 <b>純文字</b>'+(window.__uiLongHoldings?'\\n風險提醒｜未啟用。可在授權根目錄建立 <投資組合代號>.alerts.json 設定個人門檻。\\n標的  計價幣別  市值（TWD）  持倉占比  單檔下跌 1% 的減少額（TWD）\\n  SAMPLE  TWD  55,000.00  12.34%  550.00':'');
- if(name==='aos_task_review_v1')return {abortSignal:async()=>{const raw=cloudReportBody();const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));const sha=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');if(args.decision){window.__savedReview=args;const rec={schema_version:'AOS_RESEARCH_REVIEW_V1',task_id:args.task_id,scope:'RESEARCH_ONLY',state:args.decision==='APPROVE'?'APPROVED':'RETURNED',report_sha256:args.report_sha256,review_id:args.review_id,reason:args.reason,reviewed_at:new Date(Date.parse(args.expires_at)-1000).toISOString(),expires_at:args.expires_at};window.__savedReviewReceipt=rec;return {data:rec,error:null};}if(window.__savedReviewReceipt&&window.__savedReviewReceipt.task_id===args.task_id&&window.__savedReviewReceipt.report_sha256===sha)return {data:window.__savedReviewReceipt,error:null};return {data:{schema_version:'AOS_RESEARCH_REVIEW_V1',task_id:args.task_id,scope:'RESEARCH_ONLY',state:'AWAITING_REVIEW',report_sha256:sha},error:null};}};
+ if(name==='aos_task_review_v1')return {abortSignal:async()=>{const raw=cloudReportBody();const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));const sha=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');if(args.decision){window.__savedReview=args;const rec={schema_version:'AOS_RESEARCH_REVIEW_V1',task_id:args.task_id,scope:'RESEARCH_ONLY',state:args.decision==='APPROVE'?'APPROVED':'RETURNED',report_sha256:args.report_sha256,review_id:args.review_id,reason:args.reason,reviewed_at:new Date(Date.parse(args.expires_at)-1000).toISOString(),expires_at:args.expires_at};window.__savedReviewReceipt=rec;window.__reviewWrites=(window.__reviewWrites||0)+1;if(window.__lostReview)throw Error('timeout');return {data:rec,error:null};}if(window.__savedReviewReceipt&&window.__savedReviewReceipt.task_id===args.task_id&&window.__savedReviewReceipt.report_sha256===sha)return {data:window.__savedReviewReceipt,error:null};return {data:{schema_version:'AOS_RESEARCH_REVIEW_V1',task_id:args.task_id,scope:'RESEARCH_ONLY',state:'AWAITING_REVIEW',report_sha256:sha},error:null};}};
  if(name==='aos_task_read_v1'){const delivered={request_id:'11111111-1111-4111-8111-111111111111',kind:'HOLDINGS',day:'2025-01-02',queued_at:'2025-01-02T01:00:00Z',started_at:'2025-01-02T01:00:10Z',finished_at:'2025-01-02T01:01:00Z',status:'DELIVERED'};return {abortSignal:async()=>({data:args?.request_id?{...delivered,request_id:args.request_id,report:cloudReportBody()}:[delivered],error:null})}}window.__uiAuditCalls=window.__uiAuditCalls||{};const auditKey='rpc:'+name;window.__uiAuditCalls[auditKey]=(window.__uiAuditCalls[auditKey]||0)+1;if(name==='get_econ_dashboard_v1711'){window.__uiEconDashboardRequests=(window.__uiEconDashboardRequests||0)+1;const d=${JSON.stringify(researchEnvelope)};if(window.__uiEconDashboardTamper)d.summary_sha256='0'.repeat(64);return Promise.resolve({data:d,error:null})}if(name==='get_econometrics_detail_v132'){window.__uiEconRequests=(window.__uiEconRequests||0)+1;const req=Promise.resolve({data:null,status:504,error:{code:'57014'}});req.abortSignal=()=>req;return req;}return Promise.resolve({data:null,error:{message:'Synthetic RPC unavailable: '+name}})}
  }}};`;
 const terminalMock=hasLite?mock.replace("session:{user:{id:'synthetic-ui'}}",
@@ -863,14 +863,29 @@ try{
       assert.equal(await review.getByRole('button',{name:'退回此報告'}).isDisabled(),true);
       await review.getByLabel('退回原因').selectOption('CHECK_SOURCE');
       assert.equal(await review.getByRole('button',{name:'退回此報告'}).isDisabled(),false);
-      await review.getByLabel('退回原因').selectOption('');
-      page.once('dialog',dialog=>dialog.accept());
-      await review.getByRole('button',{name:'核准此報告'}).click();
-      await review.locator('#cloud-review-status').filter({hasText:'已核准（僅限研究）'}).waitFor();
+      const approve=review.getByRole('button',{name:'核准此報告'});
+      const sendBack=review.getByRole('button',{name:'退回此報告'});
+      await review.screenshot({path:path.join(out,label+'-cloud-review.png')});
+      page.once('dialog',dialog=>dialog.dismiss());
+      await sendBack.click();
+      assert.equal(await page.evaluate(()=>window.__reviewWrites||0),0);
+      if(label==='mobile'){
+       page.once('dialog',dialog=>dialog.accept());
+       await sendBack.click();
+       await review.locator('#cloud-review-status').filter({hasText:/已退回.*查來源/}).waitFor();
+      }else{
+       await review.getByLabel('退回原因').selectOption('');
+       await page.evaluate(()=>{window.__lostReview=true;});
+       page.once('dialog',dialog=>dialog.accept());
+       await approve.click();
+       await review.getByRole('button',{name:'以原決定核對回執'}).click();
+       await review.locator('#cloud-review-status').filter({hasText:/已核對原決定回執.*已核准/}).waitFor();
+      }
+      assert.equal(await page.evaluate(()=>window.__reviewWrites),1);
       const savedReview=await page.evaluate(()=>window.__savedReview);
       assert.equal(savedReview.task_id,'11111111-1111-4111-8111-111111111111');
-      assert.equal(savedReview.decision,'APPROVE');
-      assert.equal(savedReview.reason,null);
+      assert.equal(savedReview.decision,label==='mobile'?'RETURN':'APPROVE');
+      assert.equal(savedReview.reason,label==='mobile'?'CHECK_SOURCE':null);
       assert.match(savedReview.report_sha256,/^[0-9a-f]{64}$/);
       assert.equal(await review.getByRole('button',{name:'核准此報告'}).count(),0);
       assert.ok(await tasks.evaluate(el=>el.scrollWidth<=el.clientWidth));
