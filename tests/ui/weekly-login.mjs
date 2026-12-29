@@ -92,7 +92,9 @@ try {
     await replay.waitFor();
     assert.equal(await replay.locator('.replay-event').count(), 10);
     await hq.locator('#close').click();
-    await hq.locator('#directory .room[data-id="macro"]').click();
+    await hq.locator('#tasks').click();
+    await hq.getByRole('button', { name:'研究成果', exact:true }).click();
+    await hq.locator('.macro-entry').click();
     await hq.locator('.macro-panel').filter({ hasText:'今日晨報 1 則' }).waitFor();
     assert.doesNotMatch(await page.innerText('body'), /private/);
     await page.click('#logout');
