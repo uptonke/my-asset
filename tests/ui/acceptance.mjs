@@ -1130,6 +1130,34 @@ try{
    await page.click('#detail [data-id="13"]');
    assert.equal(await page.innerText('#detail .state'),'已完成');
    console.log('Terminal → HQ → Terminal → HQ with simulated decision retained: '+label);
+   const models=['NORMAL_SHRINK','STUDENT_T_SHRINK','HISTORICAL_SIMULATION'];
+   const rows=[1,13].flatMap(horizon=>models.flatMap(model=>[.95,.975,.99].map(level=>({
+    horizon,model,level,var:{previous_pct:2,current_pct:2.5,delta_pp:.5},es:{previous_pct:4,current_pct:3.75,delta_pp:-.25}
+   }))));
+   const weekly={status:'COMPARABLE',version:'MC 2.4',weights_changed:true,previous:'2026-12-12',
+    current:'2026-12-19',rows,panel_sha256:['a'.repeat(64),'b'.repeat(64)]};
+   const archive={status:'ARCHIVED',protocol:'MC_STATIC_HS_ROLLING52_V1',research_only:true,execution_permission:false,
+    first_origin:weekly.previous,last_origin:weekly.current,archived_weeks:2,scores:[],weekly_comparison:weekly};
+   const payload={...seed,performance_attribution:{...report,nav_as_of:weekly.current,monte_carlo_prospective:archive}};
+   await page.evaluate(()=>sessionStorage.removeItem('ui-mock-portfolio-read'));
+   await page.route(url=>url.href.includes('@supabase/supabase-js@2'),route=>route.fulfill({
+    contentType:'application/javascript',body:terminalMock.replace(JSON.stringify(seed),()=>JSON.stringify(payload))
+   }));
+   await page.goto(origin);
+   await page.locator('.terminal-hero[data-portfolio-readiness="ready"]').waitFor({state:'visible'});
+   await selectTab('econometrics','ECON');
+   if(label==='mobile') await selectTab('econ-archive');
+   else await page.locator('[data-econ-page="econ-archive"]').click();
+   const comparison=page.locator('#mc-weekly-comparison');
+   await comparison.waitFor({state:'visible'});
+   assert.equal(await comparison.locator('tbody tr').count(),18);
+   assert.match(await comparison.innerText(),/\+0\.50 百分點/);
+   assert.match(await comparison.innerText(),/-0\.25 百分點/);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+   await comparison.screenshot({path:path.join(out,label+'-mc-weekly.png'),animations:'disabled'});
+   const firstGroup=comparison.locator('details').first();
+   await firstGroup.locator('summary').press('Enter');
+   assert.equal(await firstGroup.evaluate(el=>el.open),false);
   }
   await context.close();
  }
