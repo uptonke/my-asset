@@ -16,6 +16,7 @@ const hasStat093=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('
 const hasResearchDashboard=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="econ-research-dashboard-v1711"');
 const hasAgent=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="research-agent"');
 const hasCloudDaily=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="cloud-daily"');
+const hasCloudTasks=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="cloud-tasks"');
 if(!process.env.UI_ROOT)assert.ok(hasCloudDaily,'Candidate must contain cloud daily reader');
 const hasLite=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('id="aos-lite-test"');
 const hasAgentTabs=fs.readFileSync(path.join(root,'index.html'),'utf8').includes('agent1711');
@@ -223,7 +224,7 @@ const mock=`window.supabase={createClient(){const seed=${JSON.stringify(seed)};r
  select(){return this},eq(){return this},single:async()=>{if(window.__uiHoldPortfolio){await new Promise(resolve=>window.__uiReleasePortfolio=resolve);window.__uiHoldPortfolio=false;}const mode=sessionStorage.getItem('ui-mock-portfolio-read');if(mode==='fail')return {data:null,error:{message:'Synthetic cloud read failure'}};return {data:{...seed,...(mode==='missing'?{ledger_data:null}:{}),...(sessionStorage.getItem('ui-mock-stat-market')==='zero'?{macro_meta:{market_rf:0,market_rm:0,market_sm:0}}:{}),settings:{...seed.settings,...JSON.parse(localStorage.getItem('ui-mock-settings')||'{}')}},error:null};},
  update(row){if(row.settings)localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {eq(){return this},select(){return this},single:async()=>({data:{id:1},error:null})}},
  upsert:async row=>{localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {error:null}}}},
- rpc:name=>{if(name==='aos_daily_latest_v1')return {abortSignal:async()=>({data:{day:'2025-01-02',status:'DELIVERED',report:'個人研究日報｜2025-01-02（臺北）\\n合成測試 <b>純文字</b>'},error:null})};window.__uiAuditCalls=window.__uiAuditCalls||{};const auditKey='rpc:'+name;window.__uiAuditCalls[auditKey]=(window.__uiAuditCalls[auditKey]||0)+1;if(name==='get_econ_dashboard_v1711'){window.__uiEconDashboardRequests=(window.__uiEconDashboardRequests||0)+1;const d=${JSON.stringify(researchEnvelope)};if(window.__uiEconDashboardTamper)d.summary_sha256='0'.repeat(64);return Promise.resolve({data:d,error:null})}if(name==='get_econometrics_detail_v132'){window.__uiEconRequests=(window.__uiEconRequests||0)+1;const req=Promise.resolve({data:null,status:504,error:{code:'57014'}});req.abortSignal=()=>req;return req;}return Promise.resolve({data:null,error:{message:'Synthetic RPC unavailable: '+name}})}
+ rpc:(name,args)=>{if(name==='aos_daily_latest_v1')return {abortSignal:async()=>({data:{day:'2025-01-02',status:'DELIVERED',report:'個人研究日報｜2025-01-02（臺北）\\n合成測試 <b>純文字</b>'},error:null})};if(name==='aos_task_submit_v1')return {abortSignal:async()=>({data:{request_id:args.request_id,kind:args.kind,day:'2025-01-02',queued_at:'2025-01-02T01:00:00Z',started_at:null,finished_at:null,status:'QUEUED'},error:null})};if(name==='aos_task_read_v1'){const delivered={request_id:'11111111-1111-4111-8111-111111111111',kind:'HOLDINGS',day:'2025-01-02',queued_at:'2025-01-02T01:00:00Z',started_at:'2025-01-02T01:00:10Z',finished_at:'2025-01-02T01:01:00Z',status:'DELIVERED'};return {abortSignal:async()=>({data:args?.request_id?{...delivered,request_id:args.request_id,report:'雲端持倉研究報告｜2025-01-02（臺北）\\n合成測試 <b>純文字</b>'}:[delivered],error:null})}}window.__uiAuditCalls=window.__uiAuditCalls||{};const auditKey='rpc:'+name;window.__uiAuditCalls[auditKey]=(window.__uiAuditCalls[auditKey]||0)+1;if(name==='get_econ_dashboard_v1711'){window.__uiEconDashboardRequests=(window.__uiEconDashboardRequests||0)+1;const d=${JSON.stringify(researchEnvelope)};if(window.__uiEconDashboardTamper)d.summary_sha256='0'.repeat(64);return Promise.resolve({data:d,error:null})}if(name==='get_econometrics_detail_v132'){window.__uiEconRequests=(window.__uiEconRequests||0)+1;const req=Promise.resolve({data:null,status:504,error:{code:'57014'}});req.abortSignal=()=>req;return req;}return Promise.resolve({data:null,error:{message:'Synthetic RPC unavailable: '+name}})}
  }}};`;
 const terminalMock=hasLite?mock.replace("session:{user:{id:'synthetic-ui'}}",
  "session:{user:{id:'synthetic-ui'},access_token:window.__uiLiteToken}"):mock;
@@ -810,6 +811,21 @@ try{
     await daily.screenshot({path:path.join(out,label+'-daily.png')});
     await daily.getByText('關閉').click();
     assert.equal(await daily.locator('pre').count(),0);
+   }
+   if(hasCloudTasks){
+    const tasks=agent.locator('#cloud-tasks');
+    page.once('dialog',dialog=>dialog.accept());
+    await tasks.getByText('送出雲端研究').click();
+    await tasks.locator('#cloud-tasks-status').filter({hasText:'已受理'}).waitFor();
+    await tasks.getByText('查詢最近 20 筆').click();
+    await tasks.getByText('查看報告').waitFor();
+    await tasks.getByText('查看報告').click();
+    await tasks.locator('pre').waitFor();
+    assert.match(await tasks.locator('pre').innerText(),/<b>純文字<\/b>/);
+    assert.ok(await tasks.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await tasks.screenshot({path:path.join(out,label+'-cloud-tasks.png')});
+    await tasks.getByText('關閉').click();
+    assert.equal(await tasks.locator('pre').count(),0);
    }
    if(hasLite){
     const {invoke,token}=await import('../aos_gemini_lite_fixture.mjs');

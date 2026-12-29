@@ -300,3 +300,45 @@ export function taskHistoryView(department, dispatch = null) {
   }
   return { source: 'live', pending, items, scope };
 }
+
+const cloudTaskStates = {
+  QUEUED: { label: '已受理排隊', tone: 'running' },
+  RUNNING: { label: '執行中', tone: 'running' },
+  DELIVERED: { label: '已交付（正文見終端機）', tone: 'complete' },
+  PARTIAL: { label: '部分交付（晨報缺件或過期）', tone: 'warn' },
+  BLOCKED: { label: '資料驗證未通過', tone: 'blocked' },
+  UNAVAILABLE: { label: '休市或行情缺件，未產生報告', tone: 'warn' },
+  INTERRUPTED: { label: '已中斷（逾時、跨日或授權異動）', tone: 'blocked' },
+};
+
+export function cloudTasksView(cloudTasks, terminalHref = './index.html') {
+  const href = terminalHref === './index.html' ? terminalHref : './index.html';
+  const scope = '僅由已登入的投資終端機分享最近 20 筆雲端手動研究狀態，正文只留在私人終端機；HQ 維持離線（connect-src \'none\'），不送出雲端任務。';
+  if (!cloudTasks || !Array.isArray(cloudTasks.tasks)) {
+    return {
+      source: 'unknown',
+      head: '雲端手動研究 · 未連線終端機',
+      scope,
+      items: [],
+      href,
+    };
+  }
+  const items = cloudTasks.tasks.map(row => {
+    const stateInfo = cloudTaskStates[row.status] ?? { label: row.status, tone: 'blocked' };
+    return {
+      requestId: row.request_id,
+      kindLabel: taskKindLabels[row.kind] ?? row.kind,
+      day: row.day,
+      status: row.status,
+      stateLabel: stateInfo.label,
+      tone: stateInfo.tone,
+    };
+  });
+  return {
+    source: 'live',
+    head: items.length ? 'LIVE · 雲端手動研究（最近 ' + items.length + ' 筆）' : 'LIVE · 雲端手動研究（尚無紀錄）',
+    scope,
+    items,
+    href,
+  };
+}
