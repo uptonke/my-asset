@@ -9635,7 +9635,7 @@
                                     <option value="TW_CLOSE">台股盤後分析（TW_CLOSE）</option>
                                     <option value="DAILY">個人研究日報（DAILY）</option>
                                 </select>
-                                <button type="button" class="terminal-secondary-button" :disabled="cloudTaskBusy" @click="submitCloudTask">送出雲端研究</button>
+                                <button type="button" class="terminal-secondary-button" :disabled="cloudTaskBusy || !!cloudTaskPendingId" @click="submitCloudTask">送出雲端研究</button>
                                 <button type="button" class="terminal-secondary-button" :disabled="cloudTaskBusy" @click="readCloudTasks">查詢最近 20 筆</button>
                                 <button type="button" class="terminal-secondary-button" v-if="cloudTaskPendingId" :disabled="cloudTaskBusy" @click="readCloudTaskById(cloudTaskPendingId)">以原 ID 查詢</button>
                                 <button type="button" class="terminal-secondary-button" @click="shareCloudTasks">{{ cloudTaskSharing ? '停止分享 HQ' : '分享狀態至 HQ' }}</button>

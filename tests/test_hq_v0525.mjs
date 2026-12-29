@@ -124,6 +124,10 @@ test('Terminal cloudTaskRow, submitCloudTask, readCloudTaskById enforce confirma
   assert.throws(() => api.cloudTaskRow({ ...fullRow, status: 'BLOCKED' }, day, true));
   assert.throws(() => api.cloudTaskRow({ ...summaryRow, status: 'PARTIAL', report: 'x' }, day, true));
 
+  assert.throws(() => api.cloudTaskRow({ ...fullRow, day: '2026-12-28' }, day, true));
+  assert.throws(() => api.cloudTaskRow({ ...fullRow, started_at: null }, day, true));
+  assert.throws(() => api.cloudTaskRow({ ...fullRow, kind: 'DAILY' }, day, true));
+
   // Snapshot never leaks report
   const snap = api.cloudTaskSnapshot([api.cloudTaskRow(summaryRow, day, false)], Date.now());
   assert.equal(snap.version, 'AOS_CLOUD_TASKS_V1');
@@ -149,6 +153,15 @@ test('Terminal cloudTaskRow, submitCloudTask, readCloudTaskById enforce confirma
   const retainedId = api.cloudTaskPendingId.value;
   assert.match(retainedId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.match(api.cloudTaskStatus.value, /原 ID|未收到確認/);
+
+  await api.submitCloudTask();
+  assert.equal(api.cloudTaskPendingId.value, retainedId);
+  const originalRpc = supabase.rpc;
+  supabase.rpc = () => ({ abortSignal: async () => ({ data: fullRow }) });
+  await api.readCloudTaskById(retainedId);
+  assert.equal(api.cloudTaskReport.value, null);
+  assert.equal(api.cloudTaskPendingId.value, retainedId);
+  supabase.rpc = originalRpc;
 
   // Lookup by original ID loads plaintext report and clears pending ID
   await api.readCloudTaskById(retainedId);

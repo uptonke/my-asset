@@ -10849,7 +10849,9 @@ chartFire.update();
                 (status === 'PARTIAL' && kind !== 'DAILY') ||
                 typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day > today ||
                 new Date(day).toISOString().slice(0, 10) !== day ||
-                !Number.isFinite(queuedMs) ||
+                !Number.isFinite(queuedMs) || new Date(queuedMs + 28800000).toISOString().slice(0, 10) !== day ||
+                (status === 'QUEUED' && started_at !== null) ||
+                (!['QUEUED', 'INTERRUPTED'].includes(status) && started_at === null) ||
                 (started_at !== null && (!Number.isFinite(startedMs) || startedMs < queuedMs)) ||
                 (unfinished ? finished_at !== null : (!Number.isFinite(finishedMs) || finishedMs < (startedMs ?? queuedMs)))) {
                 throw new Error('INVALID_CLOUD_TASK');
@@ -10857,7 +10859,10 @@ chartFire.update();
             let body = '';
             if (withReport) {
                 if (delivered) {
-                    if (typeof report !== 'string' || !report.trim() || new TextEncoder().encode(report).length > 262144)
+                    const prefix = kind === 'DAILY' ? '個人研究日報｜' + day + '（臺北）\n' :
+                        kind === 'HOLDINGS' ? '個人持倉研究報告\n' : '台股盤後損益歸因（TWD）｜';
+                    if (typeof report !== 'string' || !report.startsWith(prefix) || new TextEncoder().encode(report).length > 262144 ||
+                        (kind === 'TW_CLOSE' && !report.split('\n', 1)[0].includes(' → ' + day + '｜')))
                         throw new Error('INVALID_CLOUD_TASK');
                     body = report;
                 } else if (report !== null) {
@@ -10995,6 +11000,7 @@ chartFire.update();
                         return;
                     }
                     const row = cloudTaskRow(data, taipeiDayNow(), true);
+                    if (row.request_id !== requestId) throw new Error('INVALID_CLOUD_TASK');
                     cloudTaskReport.value = row;
                     if (cloudTaskPendingId.value === requestId) cloudTaskPendingId.value = null;
                     cloudTaskStatus.value = row.delivered
@@ -11017,9 +11023,9 @@ chartFire.update();
             const uid = cloudWriteBaseline?.uid;
             const kind = cloudTaskKind.value;
             const labels = { HOLDINGS: '持倉分析', TW_CLOSE: '台股盤後分析', DAILY: '個人研究日報' };
-            if (cloudTaskBusy.value || !uid || !isLoggedIn.value || !cloudHydrated.value || !labels[kind]) return;
+            if (cloudTaskBusy.value || cloudTaskPendingId.value || !uid || !isLoggedIn.value || !cloudHydrated.value || !Object.hasOwn(labels, kind)) return;
             if (typeof window.confirm === 'function' && !window.confirm(
-                '確認送出雲端手動研究「' + labels[kind] + '」？\n只會送出任務代碼，不含自由文字；需已開通對應雲端授權，報告正文僅保存在私人終端機。'
+                '確認送出雲端手動研究「' + labels[kind] + '」？\n雲端執行器會依授權讀取持倉、交易與 NAV，並在雲端保存私人報告。正文僅於私人終端機顯示。'
             )) return;
             const requestId = crypto.randomUUID();
             const expiresAt = new Date(Date.now() + 45000).toISOString();
@@ -11037,6 +11043,7 @@ chartFire.update();
                 await verifyCloudTaskOwner(uid, controller);
                 if (!controller.signal.aborted) {
                     const row = cloudTaskRow(data, taipeiDayNow(), false);
+                    if (row.request_id !== requestId || row.kind !== kind) throw new Error('INVALID_CLOUD_TASK');
                     cloudTaskPendingId.value = null;
                     cloudTaskRows.value = [row, ...cloudTaskRows.value.filter(r => r.request_id !== row.request_id)].slice(0, 20);
                     cloudTaskStatus.value = '已受理：' + row.label + '（請求 ' + row.request_id.slice(0, 8) + '）';
