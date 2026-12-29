@@ -194,10 +194,63 @@ export function taskPanel(node, selection, session, open) {
       if (riskStatus.dataset.risk !== view.tone) riskStatus.dataset.risk = view.tone;
     } else delete riskStatus.dataset.risk;
   }
+  const dispatchStatus = node('p', 'dispatch-status');
+  dispatchStatus.setAttribute('role', 'status');
+  dispatchStatus.hidden = true;
+  const liveHistory = node('details', 'live-task-history');
+  const liveSummary = node('summary');
+  const liveScope = node('small', 'task-history-scope');
+  const liveList = node('ol', 'task-history-list');
+  liveHistory.append(liveSummary, liveScope, liveList);
+  liveHistory.hidden = true;
+  let liveHistoryKey = '';
+  const clockOnly = new Intl.DateTimeFormat('zh-TW', {
+    timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  });
+  function updateTasks(view) {
+    const pendingText = view.pending?.text ?? '';
+    if (dispatchStatus.hidden !== !pendingText) dispatchStatus.hidden = !pendingText;
+    if (dispatchStatus.textContent !== pendingText) dispatchStatus.textContent = pendingText;
+    if (view.pending) {
+      if (dispatchStatus.dataset.status !== view.pending.status) dispatchStatus.dataset.status = view.pending.status;
+    } else delete dispatchStatus.dataset.status;
+    const key = view.source + '|' + view.items.map(item =>
+      [item.runId, item.requestId ?? 'auto', item.kind, item.state, item.stateLabel, item.startedAt, item.finishedAt ?? '', item.historical].join(':')
+    ).join('|');
+    if (liveHistoryKey === key) return;
+    liveHistoryKey = key;
+    liveHistory.hidden = !view.items.length;
+    if (!view.items.length) {
+      liveHistory.open = false;
+      liveList.replaceChildren();
+      return;
+    }
+    liveSummary.textContent = '本機研究當日歷史（' + view.items.length + '）';
+    liveScope.textContent = view.scope;
+    liveList.replaceChildren(...view.items.map(item => {
+      const li = node('li', 'task-history-row');
+      li.dataset.tone = item.tone;
+      li.dataset.historical = String(item.historical);
+      const top = node('div', 'task-history-head');
+      const origin = node('span', 'task-origin', item.origin + (item.historical ? ' · 歷史' : ' · 本次'));
+      const state = node('strong', 'task-state', item.stateLabel);
+      state.dataset.tone = item.tone;
+      top.append(node('b', '', item.kindLabel), origin);
+      const meta = node('div', 'task-history-meta');
+      const stamp = item.finishedAt != null
+        ? '臺北 ' + clockOnly.format(item.startedAt) + ' → ' + clockOnly.format(item.finishedAt)
+        : '臺北 ' + clockOnly.format(item.startedAt) + ' 開始';
+      const ref = node('code', 'task-ref', item.requestId ? '請求 ' + item.requestId.slice(0, 8) : '自動排程');
+      if (item.requestId) ref.title = item.requestId;
+      meta.append(node('time', '', stamp), ref);
+      li.append(top, state, meta);
+      return li;
+    }));
+  }
   const history = node('details', 'phase-history');
   const summary = node('summary');
   const phases = node('ol');
-  history.append(summary, node('small', '', '臺北時間 · 僅列出 HQ 收到的階段'), phases);
+  history.append(summary, node('small', '', '臺北時間 · 僅列出 HQ 此分頁收到的階段，非完整歷史'), phases);
   history.hidden = true;
   let shown;
   function updateHistory(events) {
@@ -214,7 +267,7 @@ export function taskPanel(node, selection, session, open) {
       return item;
     }));
   }
-  teamTask.append(node('h3', '', '私人研究進度'), teamStatus, dailyStatus, riskStatus, history, teamAction);
+  teamTask.append(node('h3', '', '私人研究進度'), teamStatus, dailyStatus, riskStatus, dispatchStatus, liveHistory, history, teamAction);
   research.append(monitor, teamTask, researchLink(node, open), assignment(node, selection, session, open));
   const simulation = node('div', 'sim-tasks');
   simulation.dataset.source = 'sim';
@@ -304,7 +357,7 @@ export function taskPanel(node, selection, session, open) {
   };
   select(selection.tab ?? 'aos');
   return {
-    panel, update, connection, inbox, risk, morning, teamAction, updateHistory, updateDaily, updateRisk, compactSummary,
+    panel, update, connection, inbox, risk, morning, teamAction, updateHistory, updateDaily, updateRisk, updateTasks, compactSummary,
     get dailyTone() { return selection.tab === 'aos' ? dailyTone : null; },
   };
 }

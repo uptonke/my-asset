@@ -1,4 +1,4 @@
-import { dailyTaskView, placeSignal, quantView, riskView } from './display.mjs';
+import { dailyTaskView, placeSignal, quantView, riskView, taskHistoryView } from './display.mjs';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -255,7 +255,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     menu = el('rooms');
   const session = taskSession();
   const research = researchPanel(node, session);
-  let board, lastLiveAt;
+  let board, lastLiveAt, dispatch = null;
   let currentFloor = floors[0];
   let lastFrame, used;
   const options = node('div', 'floor-options');
@@ -884,10 +884,16 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       if (next.role) detail.append(node('p', 'guide grant-context', next.role.member.name + ' · ' + next.role.label +
         '。請在共用授權面板核對成員、持倉與個人研究用途。開啟此頁不會授權或執行分析。'));
       const disconnect = node('button', 'link dept-disconnect', '中斷團隊狀態連線');
-      disconnect.onclick = deptConnection.stop;
+      disconnect.onclick = () => {
+        dispatch = null;
+        deptConnection.stop();
+      };
       const schedule = node('p', 'dept-status');
       schedule.setAttribute('role', 'status');
-      detail.append(schedule, disconnect, grantPanel(node, deptConnection));
+      detail.append(schedule, disconnect, grantPanel(node, deptConnection, nextDispatch => {
+        dispatch = nextDispatch;
+        invalidate();
+      }));
     }
     if (kind === 'agents' || kind === 'activity')
       detail.append(...filters(next), node('h3', 'summary'), node('div', kind === 'agents' ? 'members' : 'timeline'));
@@ -1032,7 +1038,13 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       const live = String(!!frame.department && frame.department.state !== 'UNKNOWN');
       if (line.dataset.live !== live) line.dataset.live = live;
     }
-    if (board) board.updateDaily(dailyView);
+    if (!frame.department || frame.department.state === 'UNKNOWN') dispatch = null;
+    else if (dispatch && Array.isArray(frame.department.tasks) && frame.department.tasks.some(t => t.request_id === dispatch.id))
+      dispatch = null;
+    if (board) {
+      board.updateDaily(dailyView);
+      board.updateTasks(taskHistoryView(frame.department, dispatch));
+    }
     for (const line of detail.querySelectorAll('.dept-member')) {
       const a = frame.agents[line.dataset.member];
       const message = a.department ? stateText(a) : '模擬活動';

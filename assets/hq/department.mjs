@@ -1,5 +1,6 @@
 import { createDeptReader } from './aos-dept-status.mjs';
 import { readRiskStatus } from './aos-risk-status.mjs';
+import { readTaskHistory } from './aos-task-history.mjs';
 import { team } from './team.mjs';
 
 const taipeiDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' });
@@ -136,13 +137,19 @@ export function departmentConnection(update) {
         ? await readRiskStatus(await snapshot('risk.json'), status)
         : null;
       if (current !== session) return;
+      const tasksRead = status.state !== 'UNKNOWN' && status.run_id
+        ? await readTaskHistory(await snapshot('tasks.json'), status)
+        : null;
+      if (current !== session) return;
       const now = Date.now();
-      const risk = riskRead && status.updated_at <= now && now - status.updated_at <= 15000 &&
-        taipeiDay.format(now) === taipeiDay.format(status.changed_at) ? riskRead : null;
+      const freshDay = status.updated_at <= now && now - status.updated_at <= 15000 &&
+        taipeiDay.format(now) === taipeiDay.format(status.changed_at);
+      const risk = riskRead && freshDay ? riskRead : null;
+      const tasks = tasksRead && freshDay ? tasksRead : null;
       clearTimeout(expiry);
       const ttl = status.state === 'UNKNOWN' ? 0 : status.updated_at + 15001 - now;
       if (ttl > 0) {
-        update({ ...status, inbox, daily, risk });
+        update({ ...status, inbox, daily, risk, tasks });
         expiry = setTimeout(() => {
           if (current !== session) return;
           read = createDeptReader();

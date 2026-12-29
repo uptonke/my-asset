@@ -751,6 +751,9 @@ async function portraitControls() {
       status: 'DENIED',
     };
     window.riskCompactFixture = { status: 'ALERT' };
+    const priorTaskRun = crypto.randomUUID();
+    const priorTaskReq = crypto.randomUUID();
+    window.tasksCompactFixture = {};
     const snapshot = name => {
       if (name === 'dept.json') return { version: 'AOS_DEPT_STATUS_V1', dept: 'research', stream, seq: ++seq,
         run_id, phase: 'COMPLETE', changed_at, updated_at: Date.now() };
@@ -760,6 +763,18 @@ async function portraitControls() {
         const day = window.riskCompactFixture.day ?? new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' }).format(Date.now());
         return { version: 'AOS_RISK_STATUS_V1', stream, run_id, changed_at, day,
           status: window.riskCompactFixture.status, ...(window.riskCompactFixture.extra ?? {}) };
+      }
+      if (name === 'tasks.json') {
+        const day = window.tasksCompactFixture.day ?? new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' }).format(Date.now());
+        return {
+          version: 'AOS_TASK_HISTORY_V1', stream, day,
+          tasks: [
+            { request_id: priorTaskReq, run_id: priorTaskRun, kind: 'HOLDINGS',
+              started_at: changed_at - 4, finished_at: changed_at - 2, state: 'COMPLETE' },
+            { request_id: null, run_id, kind: 'DAILY',
+              started_at: changed_at - 1, finished_at: changed_at, state: 'COMPLETE', ...(window.tasksCompactFixture.extra ?? {}) },
+          ],
+        };
       }
       return {};
     };
@@ -801,6 +816,15 @@ async function portraitControls() {
   assert.match(await fold.innerText(), /本機日報無法核對/);
   assert.doesNotMatch(await fold.innerText(), /18:35 補試/);
   await fold.tap();
+  const mobileTaskHistory = page.locator('.team-task .live-task-history');
+  await mobileTaskHistory.waitFor({ state: 'visible', timeout: 5000 });
+  assert.match(await mobileTaskHistory.locator('summary').innerText(), /本機研究當日歷史（2）/);
+  await mobileTaskHistory.locator('summary').click();
+  assert.equal(await mobileTaskHistory.locator('.task-history-row').count(), 2);
+  assert.match(await mobileTaskHistory.innerText(), /個人研究日報.*自動日報 · 本次.*本機報告完成.*持倉分析.*手動派送 · 歷史/s);
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await page.evaluate(() => { window.tasksCompactFixture.extra = { amount: 999 }; });
+  await mobileTaskHistory.waitFor({ state: 'hidden', timeout: 5000 });
   const riskLine = page.locator('.team-task .risk-task-line[data-risk="alert"]');
   await riskLine.waitFor({ timeout: 5000 });
   assert.match(await riskLine.innerText(), /本次研究風險提醒 · 有提醒/);
@@ -1221,9 +1245,9 @@ async function grantProjection(page, mobile) {
     const lines = createInterface({ input: service.stdout });
     const { value: folder } = await lines[Symbol.asyncIterator]().next();
     assert.equal(path.dirname(folder), root);
-    let fixture;
+    let fixture, fixtureMeta;
     await page.exposeFunction('readGrantFile', name => {
-      assert.ok(['owner.json', 'reply.json'].includes(name) || (!mobile && ['dept.json', 'inbox.json', 'risk.json'].includes(name)));
+      assert.ok(['owner.json', 'reply.json'].includes(name) || (!mobile && ['dept.json', 'inbox.json', 'risk.json', 'tasks.json'].includes(name)));
       if (fixture && name === 'dept.json') {
         fixture.seq++;
         fixture.updated_at = Date.now();
@@ -1239,6 +1263,25 @@ async function grantProjection(page, mobile) {
         day: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' }).format(Date.now()),
         status: 'ALERT',
       }) : '';
+      if (name === 'tasks.json') {
+        if (fixture && fixtureMeta) {
+          return JSON.stringify({
+            version: 'AOS_TASK_HISTORY_V1',
+            stream: fixture.stream,
+            day: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' }).format(Date.now()),
+            tasks: [
+              { request_id: null, run_id: fixtureMeta.priorRun, kind: 'DAILY',
+                started_at: fixtureMeta.startedAt - 4, finished_at: fixtureMeta.startedAt - 2, state: 'BLOCKED' },
+              { request_id: fixtureMeta.requestId, run_id: fixture.run_id, kind: 'HOLDINGS',
+                started_at: fixtureMeta.startedAt,
+                finished_at: fixture.phase === 'COMPLETE' ? fixture.changed_at : null,
+                state: fixture.phase === 'COMPLETE' ? 'COMPLETE' : 'RUNNING' },
+            ],
+          });
+        }
+        const taskPath = path.join(folder, name);
+        return fs.existsSync(taskPath) ? fs.readFileSync(taskPath, 'utf8') : '';
+      }
       return fs.readFileSync(path.join(folder, name), 'utf8');
     });
     await page.exposeFunction('writeGrantFile', text => {
@@ -1302,6 +1345,7 @@ async function grantProjection(page, mobile) {
       assert.equal(await page.locator('.pin.attention').count(), 0);
       fixture = JSON.parse(fs.readFileSync(path.join(folder, 'dept.json'), 'utf8'));
       fixture.run_id = crypto.randomUUID();
+      fixtureMeta = { priorRun: crypto.randomUUID(), requestId: crypto.randomUUID(), startedAt: Date.now() };
       const markers = page.locator('.active-research');
       for (const [phase, text, room] of [['CIO', 'Noah 正在分析', 'cio'], ['CRO', 'Noah → Aria', 'risk']]) {
         fixture.phase = phase;
@@ -1318,6 +1362,16 @@ async function grantProjection(page, mobile) {
       assert.equal(await teamTask.locator('.daily-status').getAttribute('data-state'), 'disabled');
       assert.match(await teamTask.locator('.daily-status').innerText(), /本機自動日報 · 未啟用/);
       assert.doesNotMatch(await teamTask.locator('.dept-status').innerText(), /自動日報/);
+      const liveTasks = teamTask.locator('.live-task-history');
+      await liveTasks.waitFor({ state: 'visible', timeout: 5000 });
+      assert.match(await liveTasks.locator('summary').innerText(), /本機研究當日歷史（2）/);
+      await liveTasks.locator('summary').click();
+      assert.equal(await liveTasks.locator('.task-history-row').count(), 2);
+      assert.match(await liveTasks.locator('.task-history-row').nth(0).innerText(), /持倉分析.*手動派送 · 本次.*已受理・執行中 · Aria Roy/s);
+      assert.equal(await liveTasks.locator('.task-history-row').nth(0).getAttribute('data-historical'), 'false');
+      assert.match(await liveTasks.locator('.task-history-row').nth(1).innerText(), /個人研究日報.*自動日報 · 歷史.*受阻/s);
+      assert.equal(await liveTasks.locator('.task-history-row').nth(1).getAttribute('data-historical'), 'true');
+      await liveTasks.locator('summary').click();
       await screenshot(page, 'team-task-desktop');
       await teamTask.getByRole('button', { name: '查看負責人 · Aria Roy' }).click();
       assert.match(await page.innerText('.identity'), /Aria Roy/);
@@ -1354,6 +1408,11 @@ async function grantProjection(page, mobile) {
       const riskTaskLine = teamTask.locator('.risk-task-line[data-risk="alert"]');
       await riskTaskLine.waitFor({ state: 'visible', timeout: 5000 });
       assert.match(await riskTaskLine.innerText(), /本次研究風險提醒 · 有提醒/);
+      await liveTasks.locator('summary').click();
+      assert.match(await liveTasks.innerText(), /最近 20 筆.*不代表風險正常或獲得批准/);
+      assert.match(await liveTasks.locator('.task-history-row').nth(0).innerText(), /持倉分析.*已完成（本機報告完成）/s);
+      await screenshot(page, 'task-history-desktop');
+      await liveTasks.locator('summary').click();
       const history = teamTask.locator('.phase-history');
       await history.locator('summary').click();
       assert.equal(await history.locator('li').count(), 4);
@@ -1415,6 +1474,8 @@ async function grantProjection(page, mobile) {
       assert.match(await teamTask.innerText(), /狀態未知/);
       assert.equal(await teamTask.locator('.risk-task-line').isVisible(), false);
       assert.equal(await teamTask.locator('.risk-task-line').textContent(), '');
+      assert.equal(await liveTasks.isVisible(), false);
+      assert.equal(await liveTasks.locator('.task-history-row').count(), 0);
       assert.equal(await history.isVisible(), false);
       assert.equal(await history.locator('li').count(), 0);
       assert.doesNotMatch(await teamTask.innerText(), /待閱研究|負責人|→/);

@@ -2051,6 +2051,97 @@ time {
   background: #ffe6e2;
   font-weight: 620;
 }
+.dispatch-status {
+  margin: 8px 0 0;
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  background: #edf2fa;
+  color: #204999;
+}
+.dispatch-status[data-status='unconfirmed'] {
+  background: #fff0ce;
+  color: #8a4b00;
+  font-weight: 620;
+}
+.live-task-history {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: #f8fafd;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.live-task-history summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--ink);
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+}
+.task-history-scope {
+  display: block;
+  margin: 6px 0 8px;
+  color: #485d77;
+  line-height: 1.5;
+}
+.task-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.task-history-row {
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid var(--edge);
+}
+.task-history-row[data-historical='true'] {
+  background: #f3f6fb;
+}
+.task-history-head,
+.task-history-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.task-origin {
+  font-size: 11px;
+  color: #485d77;
+  background: #e9eef8;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.task-state {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: #204999;
+}
+.task-state[data-tone='complete'] {
+  color: #126250;
+}
+.task-state[data-tone='blocked'] {
+  color: #9c301c;
+}
+.task-history-meta time {
+  color: #485d77;
+  font-variant-numeric: tabular-nums;
+}
+.task-ref {
+  font-size: 11px;
+  color: #485d77;
+  overflow-wrap: anywhere;
+}
 .quant-status,
 .risk-status {
   display: grid;
