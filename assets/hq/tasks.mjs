@@ -37,7 +37,19 @@ export function runStage(run) {
 }
 
 export function publicTask(monitor, lastLiveAt, now = Date.now()) {
-  const { live, run, label, at } = monitor;
+  const { live, run, label, at, cloud } = monitor;
+  if (cloud) {
+    if (live && (monitor.status === 'PUBLISHED' || monitor.status === 'NO_PUBLICATION')) {
+      return {
+        source: 'live',
+        label,
+        at,
+        cloud: true,
+        stage: label + (monitor.day ? ' · 臺北 ' + monitor.day : ''),
+      };
+    }
+    return { source: 'unknown', label, at: at ?? undefined, cloud: true, stage: label };
+  }
   const stamp = live ? at : lastLiveAt;
   if ((live || label === '狀態未知') && stamp != null && now - stamp > 15000)
     return { source: 'stale', label: '同步逾時 · 狀態未知', at: stamp };
@@ -377,7 +389,7 @@ export function taskPanel(node, selection, session, open) {
       run.hidden = !task.runId;
       run.textContent = task.runId ?? '';
       time.textContent = task.at == null ? '查看連線與紀錄' :
-        (task.label === '紀錄回放' ? '紀錄' : '最後同步') + '（臺北）' +
+        (task.cloud ? '雲端入庫' : task.label === '紀錄回放' ? '紀錄' : '最後同步') + '（臺北）' +
         new Date(task.at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
       return;
     }

@@ -112,3 +112,105 @@ export function monitorConnection(update) {
     },
   };
 }
+
+const taipeiDay = ms => new Date(ms + 8 * 3600000).toISOString().slice(0, 10);
+const sha256Re = /^[0-9a-f]{64}$/;
+const dayRe = /^\d{4}-\d{2}-\d{2}$/;
+const twCloseKeyRe = /^twclose-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+function expiredCloudMonitor(date) {
+  return Object.freeze({
+    label: '今日盤後未交付 · 已過期 ' + date,
+    live: false,
+    cloud: true,
+    run: null,
+    at: null,
+    day: date,
+    status: 'EXPIRED',
+    pin: null,
+  });
+}
+
+export function cloudMonitorState(row, now = Date.now()) {
+  const today = taipeiDay(now);
+  if (row === null) {
+    return Object.freeze({
+      label: '今日雲端尚未交付',
+      live: false,
+      cloud: true,
+      run: null,
+      at: null,
+      day: null,
+      status: 'MISSING',
+      pin: null,
+    });
+  }
+  if (!row || typeof row !== 'object' || Array.isArray(row)) return null;
+  const keys = Object.keys(row).sort().join();
+  if (keys === 'expired') {
+    if (typeof row.expired !== 'string' || !dayRe.test(row.expired)) return null;
+    const ms = Date.parse(row.expired + 'T00:00:00+08:00');
+    return Number.isFinite(ms) && taipeiDay(ms) === row.expired && row.expired < today
+      ? expiredCloudMonitor(row.expired)
+      : null;
+  }
+  if (keys !== 'at,day,pin,status,version' || row.version !== 'AOS_TW_CLOSE_STATUS_V1' ||
+      typeof row.day !== 'string' || !dayRe.test(row.day) ||
+      !['PUBLISHED', 'NO_PUBLICATION'].includes(row.status) ||
+      !Number.isSafeInteger(row.at) || row.at <= 0 || row.at > now ||
+      taipeiDay(row.at) !== row.day ||
+      typeof row.pin !== 'string' || !sha256Re.test(row.pin)) return null;
+  if (row.day < today) return expiredCloudMonitor(row.day);
+  if (row.day > today) return null;
+  return Object.freeze({
+    label: row.status === 'PUBLISHED' ? '雲端已發布' : '雲端休市・無發布',
+    live: true,
+    cloud: true,
+    run: null,
+    at: row.at,
+    day: row.day,
+    status: row.status,
+    pin: row.pin,
+  });
+}
+
+export function connectTwClose(update, initialKey = null) {
+  const key = initialKey === null ? location.hash.slice(1) : initialKey;
+  if (!twCloseKeyRe.test(key)) return false;
+  if (initialKey === null) history.replaceState(history.state, '', location.pathname + location.search);
+  if (!window.BroadcastChannel) return false;
+  const channel = new BroadcastChannel(key);
+  let timer, midnightTimer;
+  function stop() {
+    clearTimeout(timer);
+    clearTimeout(midnightTimer);
+    channel.close();
+    update(null);
+    window.removeEventListener('pagehide', stop);
+  }
+  function request() {
+    channel.postMessage('READ');
+    timer = setTimeout(stop, 20000);
+  }
+  channel.onmessage = ({ data }) => {
+    clearTimeout(timer);
+    clearTimeout(midnightTimer);
+    if (!data || typeof data !== 'object' || !Object.hasOwn(data, 'row')) return stop();
+    const state = cloudMonitorState(data.row, Date.now());
+    if (!state) {
+      update(Object.freeze({ label: '雲端狀態無法核對', live: false, cloud: true, run: null, at: null, day: null, status: 'UNVERIFIED', pin: null }));
+    } else {
+      update(state);
+      if (state.live && state.day) {
+        const midnight = Date.parse(state.day + 'T16:00:00Z');
+        if (midnight > Date.now()) {
+          midnightTimer = setTimeout(() => update(expiredCloudMonitor(state.day)), midnight - Date.now());
+        }
+      }
+    }
+    timer = setTimeout(request, 60000);
+  };
+  window.addEventListener('pagehide', stop);
+  request();
+  return true;
+}

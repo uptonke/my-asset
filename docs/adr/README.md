@@ -90,3 +90,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0038 — Owner-requested cloud research queue](0038-aos-cloud-tasks.md) (proposed)
 
 - [ADR 0039 — Owner review of delivered cloud research](0039-aos-cloud-review.md) (proposed)
+
+- [ADR 0040 — Cloud TWSE public close status projection for HQ](0040-aos-tw-close-status.md) (proposed)

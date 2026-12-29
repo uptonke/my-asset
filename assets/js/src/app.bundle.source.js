@@ -10859,6 +10859,62 @@ chartFire.update();
             }
             return result.join('\n');
         }
+        async function twCloseStatus(client) {
+            const { data, error } = await client.rpc('aos_tw_close_status_v1');
+            if (error) return false;
+            if (data === null) return null;
+            if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+            const fields = Object.keys(data).sort().join();
+            if (fields === 'expired' && typeof data.expired === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.expired)) return data;
+            if (fields !== 'at,day,pin,status,version' || data.version !== 'AOS_TW_CLOSE_STATUS_V1' ||
+                typeof data.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(data.day) ||
+                !['PUBLISHED', 'NO_PUBLICATION'].includes(data.status) ||
+                !Number.isSafeInteger(data.at) || data.at <= 0 ||
+                typeof data.pin !== 'string' || !/^[0-9a-f]{64}$/.test(data.pin)) return false;
+            return data;
+        }
+        let twCloseChannel, twCloseTimer;
+        function stopTwClose() {
+            if (!twCloseChannel) return;
+            clearTimeout(twCloseTimer);
+            twCloseChannel.postMessage(null);
+            twCloseChannel.close();
+            twCloseChannel = null;
+            window.removeEventListener('pagehide', stopTwClose);
+        }
+        function startTwCloseChannel() {
+            const uid = cloudWriteBaseline?.uid;
+            if (!uid || !isLoggedIn.value || !cloudHydrated.value) return null;
+            if (!window.BroadcastChannel || !window.crypto?.randomUUID) return null;
+            stopTwClose();
+            const key = 'twclose-' + crypto.randomUUID();
+            const channel = new BroadcastChannel(key);
+            twCloseChannel = channel;
+            let busy = false;
+            twCloseTimer = setTimeout(stopTwClose, 30000);
+            channel.onmessage = async event => {
+                if (channel !== twCloseChannel || busy || event.data !== 'READ') return;
+                if (uid !== cloudWriteBaseline?.uid || !isLoggedIn.value || !cloudHydrated.value) return stopTwClose();
+                clearTimeout(twCloseTimer);
+                twCloseTimer = setTimeout(stopTwClose, 125000);
+                busy = true;
+                let row;
+                try {
+                    row = await twCloseStatus(supabase);
+                } catch {
+                    row = false;
+                } finally {
+                    busy = false;
+                }
+                if (channel !== twCloseChannel) return;
+                if (uid !== cloudWriteBaseline?.uid || !isLoggedIn.value || !cloudHydrated.value) return stopTwClose();
+                channel.postMessage({ row });
+            };
+            window.addEventListener('pagehide', stopTwClose);
+            return key;
+        }
+        watch([isLoggedIn, cloudHydrated], stopTwClose, { flush: 'sync' });
+        onUnmounted(stopTwClose);
         function cloudTaskRow(data, today, withReport = false) {
             if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('INVALID_CLOUD_TASK');
             const kinds = new Map([
@@ -11684,6 +11740,10 @@ chartFire.update();
             if (typeof startCloudTaskChannel === 'function') {
                 const tasksKey = startCloudTaskChannel(true);
                 if (tasksKey) extraKeys.push(tasksKey);
+            }
+            if (typeof startTwCloseChannel === 'function') {
+                const twCloseKey = startTwCloseChannel();
+                if (twCloseKey) extraKeys.push(twCloseKey);
             }
             startMorning(key => {
                 const hash = ['office-' + key, ...extraKeys].join('&');

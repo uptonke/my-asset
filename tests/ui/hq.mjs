@@ -1934,8 +1934,9 @@ async function unifiedLaunchProjection(page) {
   const mKey = 'morning-' + crypto.randomUUID();
   const qKey = 'quant-' + crypto.randomUUID();
   const cKey = 'cloud-tasks-' + crypto.randomUUID();
-  const hash = `office-${mKey}&${qKey}&${cKey}`;
-  await page.addInitScript(({ h, mk, qk, ck }) => {
+  const tKey = 'twclose-' + crypto.randomUUID();
+  const hash = `office-${mKey}&${qKey}&${cKey}&${tKey}`;
+  await page.addInitScript(({ h, mk, qk, ck, tk }) => {
     if (location.hash !== '#' + h) return;
     const mCh = window.__uMorning = new BroadcastChannel(mk);
     mCh.onmessage = () => {
@@ -1969,7 +1970,16 @@ async function unifiedLaunchProjection(page) {
         reviews: [{ task_id: '11111111-1111-4111-8111-111111111111', state: 'AWAITING_REVIEW' }],
       });
     };
-  }, { h: hash, mk: mKey, qk: qKey, ck: cKey });
+    const tCh = window.__uTwClose = new BroadcastChannel(tk);
+    tCh.onmessage = e => {
+      if (e.data !== 'READ') return;
+      const at = Date.now() - 1000;
+      const day = new Date(at + 28800000).toISOString().slice(0, 10);
+      tCh.postMessage({
+        row: { version: 'AOS_TW_CLOSE_STATUS_V1', day, status: 'PUBLISHED', at, pin: 'a'.repeat(64) },
+      });
+    };
+  }, { h: hash, mk: mKey, qk: qKey, ck: cKey, tk: tKey });
   await page.goto(url + '?unified#' + hash);
   await page.waitForSelector('#directory');
   assert.equal(new URL(page.url()).hash, '');
@@ -1977,6 +1987,13 @@ async function unifiedLaunchProjection(page) {
   const box = page.locator('.cloud-task-box[data-source="live"]');
   await box.waitFor({ timeout: 8000 });
   assert.equal(await box.locator('.cloud-task-review[data-review="awaiting"]').count(), 1);
+  const pubCard = page.locator('.public-task[data-source="live"]');
+  await pubCard.waitFor({ timeout: 5000 });
+  assert.match(await pubCard.innerText(), /LIVE · 雲端已發布.*Sofia Diaz/);
+  await pubCard.click();
+  const monPanel = page.locator('.monitor-panel[data-live="true"]');
+  await monPanel.waitFor({ timeout: 5000 });
+  assert.match(await monPanel.innerText(), /雲端公開盤後監控 · 已發布.*manifest aaaaaaaaaaaa/s);
   await page.click('#close');
   await page.click('#directory .room[data-id="quant"]');
   await page.locator('.quant-status[data-source="live"]').waitFor({ timeout: 5000 });
@@ -1984,7 +2001,7 @@ async function unifiedLaunchProjection(page) {
   await page.click('#directory .room[data-id="macro"]');
   await page.locator('.macro-panel').getByText('已交付 · 今日晨報 1 則').waitFor({ timeout: 5000 });
   await page.evaluate(() => {
-    for (const ch of [window.__uMorning, window.__uQuant, window.__uTasks]) {
+    for (const ch of [window.__uMorning, window.__uQuant, window.__uTasks, window.__uTwClose]) {
       ch.postMessage(null);
       ch.close();
     }
