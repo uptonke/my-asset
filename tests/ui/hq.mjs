@@ -1620,8 +1620,9 @@ async function quantProjection(page, mobile) {
   await memberWeekly.waitFor({ state: 'visible', timeout: 5000 });
   assert.match(await memberWeekly.innerText(), /每週研究週報 · 部分交付（缺件待核對）/);
   assert.equal(await memberWeekly.locator('.member-weekly-brief').getAttribute('href'), './index.html#aos-weekly-brief');
-  await page.click('#office');
-  await page.click('#directory .room[data-id="quant"]');
+  await page.click('#tasks');
+  await page.getByRole('button', { name: '研究成果', exact: true }).click();
+  await entry.click();
   await delay(5);
   await page.evaluate(() => {
     const sent = Date.now();
