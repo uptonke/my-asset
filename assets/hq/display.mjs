@@ -124,7 +124,7 @@ export function quantView(frame) {
         badge: '已過期',
         lines,
         guide: '研究週報已超過 7 日效期，不顯示舊版提醒狀態。請至投資終端機更新報告後重新同步。',
-        note: '僅由投資終端機同步雲端週報狀態（不含報告正文、日期、金額、標的或個別成員進度）。成員活動為模擬。',
+        note: '僅同步雲端週報狀態（不含報告正文、日期、金額、標的或個別成員進度）。成員活動為模擬。',
       };
     }
     return {
@@ -134,7 +134,7 @@ export function quantView(frame) {
       badge: 'LIVE',
       lines,
       guide: null,
-      note: '僅由投資終端機同步雲端週報狀態（不含報告正文、日期、金額、標的或個別成員進度）。詳細內容請至投資終端機查看週報。',
+      note: '僅同步雲端週報狀態（不含報告正文、日期、金額、標的或個別成員進度）。詳細內容請至投資終端機查看週報。',
     };
   }
   return {
@@ -580,7 +580,7 @@ export function weeklyAlertView(quantWeekly, terminalHref = './index.html') {
       badge: '',
       short: '尚無週報提醒狀態',
       head: '每週異常提醒 · 尚無週報狀態',
-      body: '請在投資終端機同步量化研究或雲端週報狀態。若為舊版週報或未附提醒欄位，不推斷為正常。',
+      body: '請從設定登入雲端週報，或在投資終端機同步量化研究。若為舊版週報或未附提醒欄位，不推斷為正常。',
       briefHref: null,
       scope,
     };
