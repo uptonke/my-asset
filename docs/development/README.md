@@ -80,6 +80,7 @@
 
 - [Q｜雲端手動研究核准與退回](AOS_CLOUD_REVIEW_V1.zh-TW.md)
 - [雲端手動研究｜佇列、執行器與私人結果保存](AOS_CLOUD_TASKS_V1.zh-TW.md)
+- [Q-10 雲端 HQ 唯讀接入](AOS_HQ_CLOUD.zh-TW.md)
 - [H　AOS × HQ 任務、成果與審閱契約](AOS_HQ_TASK_CONTRACT_V1.zh-TW.md)
 - [AOS Lite × HQ 1.0 聯合驗收盤點](AOS_LITE_P2_CLOSEOUT.zh-TW.md)
 - [Q-5｜Monte Carlo 相鄰週預測比較](AOS_MC_WEEKLY_COMPARE_V1.zh-TW.md)
@@ -181,3 +182,4 @@
 - [HQ 0.5.33 研究協作回放（`AOS_MEETING_V1` / `AOS_CLOUD_MEETINGS_V1`）](HQ_V0533.md)
 - [HQ 0.5.34 雲端優先模式與 CIO／CRO／研究稽核雲端卡片投影](HQ_V0534.md)
 - [HQ 0.5.35 Q-6／Q-7 研究週報交付與每週異常提醒整合](HQ_V0535.md)
+- [HQ 0.5.36 Q-8 獨立雲端週報狀態整合](HQ_V0536.md)
