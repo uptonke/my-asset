@@ -378,6 +378,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d close_disposable -f tests/aos_close_acl.sql
           psql -X -v ON_ERROR_STOP=1 -d close_disposable -f tests/aos_close_read.sql
           psql -X -v ON_ERROR_STOP=1 -d close_disposable -f tests/aos_cloud_daily.sql
+          psql -X -v ON_ERROR_STOP=1 -d close_disposable -f tests/aos_cloud_tasks.sql
           psql -X -v ON_ERROR_STOP=1 -d close_disposable -f tests/aos_cron.sql
       - name: PERF report control disposable PostgreSQL admission and ACL
         env:
