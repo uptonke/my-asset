@@ -1,3 +1,4 @@
+import { researchIntent } from './aos-research-intent.mjs';
 import { dailyReadingGuide } from './display.mjs';
 import { team, teamLinks } from './team.mjs';
 import { monitorId } from './monitor.mjs';
@@ -66,6 +67,14 @@ const examples = [
 function assignment(node, selection, session, open) {
   const { drafts } = session;
   const section = node('section', 'research-plan');
+  const instruction = node('textarea', 'research-intent');
+  instruction.rows = 2;
+  instruction.autocomplete = 'off';
+  instruction.spellcheck = false;
+  instruction.placeholder = '試著輸入「幫我分析持倉」';
+  instruction.setAttribute('aria-label', '用中文選擇研究任務');
+  const hint = node('small', 'intent-hint');
+  hint.setAttribute('role', 'status');
   const choices = node('select');
   choices.setAttribute('aria-label', '研究任務');
   for (const [value, [title]] of localPlans) choices.add(new Option(title, value));
@@ -80,12 +89,16 @@ function assignment(node, selection, session, open) {
   function render() {
     const local = localPlans.get(choices.value);
     const index = Number(choices.value) - 1;
-    const [, role, scope, action] = local ?? examples[index];
-    owner.textContent = role;
-    description.textContent = scope;
-    note.hidden = !!local;
-    submit.disabled = !local && drafts.has(kinds[index]);
-    submit.textContent = action ?? (submit.disabled ? '已加入草稿' : '加入範例草稿');
+    const [, role, scope, action] = local ?? examples[index] ?? [];
+    const unresolved = choices.value === '';
+    hint.textContent = unresolved ? '無法確認單一任務。請改寫，或從下方選擇。' :
+      instruction.value && local ? '已選擇「' + local[0] + '」 · 尚未送出' : '本機辨識，請勿輸入標的、金額或私人資料。';
+    owner.hidden = description.hidden = unresolved;
+    owner.textContent = role ?? '';
+    description.textContent = scope ?? '';
+    note.hidden = !!local || unresolved;
+    submit.disabled = unresolved || (!local && drafts.has(kinds[index]));
+    submit.textContent = unresolved ? '請選擇研究任務' : action ?? (submit.disabled ? '已加入草稿' : '加入範例草稿');
     list.replaceChildren();
     for (const kind of drafts.keys()) {
       const [title, name] = examples[kinds.indexOf(kind)];
@@ -103,18 +116,25 @@ function assignment(node, selection, session, open) {
       list.append(row);
     }
   }
+  instruction.oninput = () => {
+    choices.value = researchIntent(instruction.value) ?? '';
+    selection.plan = choices.value;
+    render();
+  };
   choices.onchange = () => {
+    instruction.value = '';
     selection.plan = choices.value;
     render();
   };
   submit.onclick = () => {
+    if (submit.disabled) return;
     if (localPlans.has(choices.value)) return open({ kind: 'grants', plan: choices.value });
     session.assign(kinds[Number(choices.value) - 1]);
     render();
     choices.focus();
   };
   render();
-  section.append(node('h3', '', '指派研究任務'), choices, owner, description, note, submit, list);
+  section.append(node('h3', '', '指派研究任務'), instruction, hint, choices, owner, description, note, submit, list);
   return section;
 }
 

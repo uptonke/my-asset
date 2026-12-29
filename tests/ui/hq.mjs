@@ -978,6 +978,16 @@ async function taskCenter(page, mobile) {
   assert.equal(await page.innerText('.grant-status'), '授權狀態未知');
   await page.click('#back');
   const plan = page.locator('.research-plan');
+  const intent = plan.locator('.research-intent');
+  await intent.fill('幫我產生今天的日報');
+  assert.equal(await plan.locator('select').inputValue(), 'daily');
+  assert.match(await plan.locator('.intent-hint').innerText(), /尚未送出/);
+  await intent.fill('幫我產生今天的日報並下單');
+  assert.equal(await plan.locator('select').inputValue(), '');
+  assert.ok(await plan.locator('.primary').isDisabled());
+  await intent.fill('請分析我的持倉');
+  assert.equal(await plan.locator('select').inputValue(), 'holdings');
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
   await plan.locator('.primary').click();
   assert.equal(await page.innerText('.grant-status'), '授權狀態未知');
   await page.click('#back');
