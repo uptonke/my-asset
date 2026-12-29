@@ -577,7 +577,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   function updateRisk(frame, rebuilt = false) {
     const terminalHref = document.querySelector('a.terminal')?.getAttribute('href');
     const view = riskView(frame.department, terminalHref, frame.cloudTasks);
-    const weekly = weeklyAlertView(frame.quantWeekly, terminalHref);
+    const weekly = weeklyAlertView(frame.quantWeekly ?? frame.cloudWeekly, terminalHref);
     const active = view.status ? view : (weekly.status ? weekly : view);
     const title = riskRoom.r.name + ' · ' + active.short;
     if (rebuilt || riskRoom.pin.title !== title || riskRoom.pin.dataset.risk !== active.tone) {
@@ -1009,7 +1009,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (id === 'risk') {
       const risk = riskView(frame.department, './index.html', frame.cloudTasks);
       if (risk.status) return [name, risk.head];
-      const weekly = weeklyAlertView(frame.quantWeekly, './index.html');
+      const weekly = weeklyAlertView(frame.quantWeekly ?? frame.cloudWeekly, './index.html');
       if (weekly.status) return [name, weekly.head];
     }
     if (id === 'meeting') {
@@ -1034,7 +1034,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       ? (() => {
         const personal = riskView(frame.department, './index.html', frame.cloudTasks);
         if (personal.status) return personal;
-        const weekly = weeklyAlertView(frame.quantWeekly, './index.html');
+        const weekly = weeklyAlertView(frame.quantWeekly ?? frame.cloudWeekly, './index.html');
         return weekly.status ? weekly : personal;
       })()
       : null;
@@ -1424,7 +1424,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         }
         const weeklyBox = detail.querySelector('.weekly-alert-status');
         if (weeklyBox) {
-          const wView = weeklyAlertView(frame.quantWeekly, terminalHref);
+          const wView = weeklyAlertView(frame.quantWeekly ?? frame.cloudWeekly, terminalHref);
           const wKey = [wView.source, wView.status ?? '', wView.tone, wView.head, wView.body, wView.briefHref ?? ''].join('|');
           if (weeklyBox.dataset.key !== wKey) {
             weeklyBox.dataset.key = wKey;
@@ -1433,7 +1433,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
             weeklyBox.dataset.alert = wView.status ?? '';
             const wTitle = node('strong', 'weekly-alert-head', wView.head);
             wTitle.dataset.risk = wView.tone;
-            const wParts = [node('h3', '', '研究週報異常提醒（Q-7）'), wTitle, node('p', '', wView.body), node('small', '', wView.scope)];
+            const wParts = [node('h3', '', '研究週報異常提醒（Q-7／Q-8）'), wTitle, node('p', '', wView.body), node('small', '', wView.scope)];
             if (wView.briefHref) {
               const briefLink = node('a', 'link weekly-alert-brief');
               briefLink.href = wView.briefHref;

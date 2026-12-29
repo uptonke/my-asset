@@ -100,7 +100,7 @@
 
             <button v-if="currentTab==='econometrics'" type="button" class="terminal-secondary-button econ-controls-toggle" aria-controls="terminal-actions terminal-settings" :aria-expanded="econControlsOpen" @click="econControlsOpen=!econControlsOpen">操作與設定<span aria-hidden="true">{{ econControlsOpen ? ' −' : ' +' }}</span></button>
             <div id="terminal-actions" class="terminal-toolbar" v-show="currentTab!=='econometrics' || econControlsOpen">
-    <a class="tool-btn tool-btn-blue terminal-hq" href="./hq.html" @click="enterHQ" aria-label="HQ 研究總部" title="進入 AOS 研究總部，登入後一次同步晨報、量化研究、雲端手動研究與公開盤後監控">
+    <a class="tool-btn tool-btn-blue terminal-hq" href="./hq.html" @click="enterHQ" aria-label="HQ 研究總部" title="進入 AOS 研究總部，登入後一次同步晨報、量化研究、週報狀態、雲端手動研究與公開盤後監控">
         <span>HQ<span class="terminal-hq-label"> 研究總部</span></span>
     </a>
     <button v-if="isLoggedIn && cloudHydrated" type="button" class="tool-btn tool-btn-blue" @click="openMorning" :aria-pressed="morningOpen">
