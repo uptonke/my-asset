@@ -5848,6 +5848,13 @@ if (backendTail && (
             isDbSyncing.value=true;
             syncTimer=setTimeout(()=>{syncTimer=null;void flushCloudWrite();},1500);
         }
+        function cloudWriteErrorMessage(code){
+            if(code==='REMOTE_CHANGED')return '雲端資料已被其他視窗或背景作業更新，本次儲存已停止以避免覆蓋；請先備份本機變更並重新整理後再核對。';
+            if(code==='AUTH_OR_RELOAD')return '登入狀態已變更或過期，本次雲端儲存未執行；請重新登入並核對資料後再試。';
+            if(code==='EMPTY_PORTFOLIO')return '偵測到非空投資組合突然全空，已阻擋寫入；請確認本機資料狀態。';
+            if(code==='READ_OR_RELOAD')return '寫入前讀取雲端版本失敗，本次儲存未執行；請檢查連線或重新整理後再試。';
+            return '雲端寫入未核證，請先備份本機變更並重新整理核對，不要重複提交。';
+        }
         async function flushCloudWrite(){
             if(cloudWriteInFlight||!cloudHydrated.value||!cloudWriteBaseline){isDbSyncing.value=cloudWriteInFlight;return;}
             cloudWriteInFlight=true;cloudWriteQueued=false;
@@ -5873,8 +5880,10 @@ if (backendTail && (
                 succeeded=true;
             }catch(e){
                 if(valid()){
-                    console.error('Supabase 同步未核證');
-                    alert('雲端資料可能已變更或寫入未核證；請先備份本機變更並重新核對，不要重複提交。');
+                    const known=new Set(['REMOTE_CHANGED','AUTH_OR_RELOAD','EMPTY_PORTFOLIO','READ_OR_RELOAD','WRITE_UNCONFIRMED']);
+                    const code=known.has(e?.message)?e.message:'WRITE_UNCONFIRMED';
+                    console.error('Supabase 同步未核證',code);
+                    alert(cloudWriteErrorMessage(code));
                 }
             }finally{
                 cloudWriteInFlight=false;
@@ -9423,8 +9432,28 @@ chartFire.update();
        const optimizerDataReloading = ref(false);
        const optimizerDataLastLoadedAt = ref('');
        const optimizerDataReloadMessage = ref('');
+       let optimizerDataReloadPromise = null;
 
-       async function reloadAllOptimizerData(options = {}) {
+       async function runWithConcurrency(tasks, limit = 6) {
+        const workers = Math.max(1, Math.min(limit, tasks.length));
+        const results = new Array(tasks.length);
+        let cursor = 0;
+        async function worker() {
+         while (cursor < tasks.length) {
+          const idx = cursor++;
+          try {
+           results[idx] = { status: 'fulfilled', value: await tasks[idx]() };
+          } catch (reason) {
+           results[idx] = { status: 'rejected', reason };
+          }
+         }
+        }
+        await Promise.all(Array.from({ length: workers }, () => worker()));
+        return results;
+       }
+
+       function reloadAllOptimizerData(options = {}) {
+        if (optimizerDataReloadPromise) return optimizerDataReloadPromise;
         const isInitial = options?.initial === true;
         optimizerDataReloading.value = true;
         optimizerDataReloadMessage.value = isInitial ? '正在載入全部最佳化資料...' : '正在重新載入全部最佳化資料...';
@@ -9461,18 +9490,23 @@ chartFire.update();
             loadDelegatedDraftMonteCarloCheck,
             loadHumanConfirmedTradeTicket
         ];
-        try {
-            await Promise.allSettled(tasks.map((fn) => fn()));
+        const run = (async () => {
+         try {
+            await runWithConcurrency(tasks, 6);
             optimizerDataLastLoadedAt.value = reloadNowText();
             optimizerDataReloadMessage.value = isInitial
                 ? `全部最佳化資料已載入：${optimizerDataLastLoadedAt.value}`
                 : `全部最佳化資料已重新載入：${optimizerDataLastLoadedAt.value}`;
-        } catch (err) {
+         } catch (err) {
             optimizerDataReloadMessage.value = `全部資料重新載入失敗：${err?.message || String(err)}`;
-        } finally {
+         } finally {
             optimizerDataReloading.value = false;
+            optimizerDataReloadPromise = null;
             nextTick(() => resizeAllCharts());
-        }
+         }
+        })();
+        optimizerDataReloadPromise = run;
+        return run;
        }
 
        function approvalBadgeClass(status) {
