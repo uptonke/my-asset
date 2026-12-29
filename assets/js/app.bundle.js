@@ -10743,21 +10743,21 @@ chartFire.update();
             quantNotice.value = '已停止分享。';
             window.removeEventListener('pagehide', stopQuantShare);
         }
-        function shareQuant() {
-            if (quantSharing.value) return stopQuantShare();
+        function startQuantChannel(silent = false) {
             const uid = cloudWriteBaseline?.uid;
             const snapshot = () => uid && uid === cloudWriteBaseline?.uid && isLoggedIn.value && cloudHydrated.value &&
                 validEconManifest(performanceAttribution.value?.financial_econometrics)
                 ? quantSnapshot(performanceAttribution.value, econDisplayReport.value, Date.now(), labData.value,
                     econDetailBusy.value ? 'LOADING' : econDetailError.value ? 'FAILED' : 'UNKNOWN') : null;
             if (!snapshot()) {
-                quantNotice.value = '報告來源或權限無法核對，未分享。';
-                return;
+                if (!silent) quantNotice.value = '報告來源或權限無法核對，未分享。';
+                return null;
             }
             if (!window.BroadcastChannel || !window.crypto?.randomUUID) {
-                quantNotice.value = '此瀏覽器不支援跨分頁分享。';
-                return;
+                if (!silent) quantNotice.value = '此瀏覽器不支援跨分頁分享。';
+                return null;
             }
+            stopQuantShare();
             const key = 'quant-' + crypto.randomUUID();
             const channel = new BroadcastChannel(key);
             quantChannel = channel;
@@ -10791,7 +10791,12 @@ chartFire.update();
             };
             expire();
             window.addEventListener('pagehide', stopQuantShare);
-            window.open('./hq.html#' + key, '_blank', 'noopener,noreferrer');
+            return key;
+        }
+        function shareQuant() {
+            if (quantSharing.value) return stopQuantShare();
+            const key = startQuantChannel(false);
+            if (key) window.open('./hq.html#' + key, '_blank', 'noopener,noreferrer');
         }
         watch([isLoggedIn, cloudHydrated, performanceAttribution], stopQuantShare, { flush: 'sync' });
         onUnmounted(stopQuantShare);
@@ -11100,9 +11105,9 @@ chartFire.update();
                 }
             }
         }
-        function closeCloudTasks() {
+        function clearCloudTaskPanel() {
             clearCloudAlerts();
-            clearAllCloudReviews();
+            clearCloudReviewView();
             cloudTaskRequest?.abort();
             cloudTaskRequest = null;
             cloudTaskBusy.value = false;
@@ -11110,9 +11115,14 @@ chartFire.update();
             cloudTaskReport.value = null;
             cloudTaskStatus.value = '';
             cloudTaskPendingId.value = null;
+        }
+        function closeCloudTasks() {
+            clearCloudTaskPanel();
+            clearAllCloudReviews();
             stopCloudTaskShare();
         }
-        watch([currentTab, agentSection, isLoggedIn, cloudHydrated, performanceAttribution], closeCloudTasks, { flush: 'sync' });
+        watch([currentTab, agentSection], clearCloudTaskPanel, { flush: 'sync' });
+        watch([isLoggedIn, cloudHydrated, performanceAttribution], closeCloudTasks, { flush: 'sync' });
         onMounted(() => {
             window.addEventListener('pagehide', closeCloudTasks);
             cloudTaskAuthSub = supabase.auth.onAuthStateChange?.((event, session) => {
@@ -11524,14 +11534,14 @@ chartFire.update();
                 }
             }
         }
-        function shareCloudTasks() {
-            if (cloudTaskSharing.value) return stopCloudTaskShare();
+        function startCloudTaskChannel(silent = false) {
             const uid = cloudWriteBaseline?.uid;
-            if (!uid || !isLoggedIn.value || !cloudHydrated.value) return;
+            if (!uid || !isLoggedIn.value || !cloudHydrated.value) return null;
             if (!window.BroadcastChannel || !window.crypto?.randomUUID) {
-                cloudTaskShareNotice.value = '此瀏覽器不支援跨分頁分享。';
-                return;
+                if (!silent) cloudTaskShareNotice.value = '此瀏覽器不支援跨分頁分享。';
+                return null;
             }
+            stopCloudTaskShare();
             const key = 'cloud-tasks-' + crypto.randomUUID();
             const channel = new BroadcastChannel(key);
             cloudTaskChannel = channel;
@@ -11598,7 +11608,12 @@ chartFire.update();
                 }
             };
             window.addEventListener('pagehide', stopCloudTaskShare);
-            window.open('./hq.html#' + key, '_blank', 'noopener,noreferrer');
+            return key;
+        }
+        function shareCloudTasks() {
+            if (cloudTaskSharing.value) return stopCloudTaskShare();
+            const key = startCloudTaskChannel(false);
+            if (key) window.open('./hq.html#' + key, '_blank', 'noopener,noreferrer');
         }
 
         async function morningStatus(client) {
@@ -11626,7 +11641,19 @@ chartFire.update();
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !isLoggedIn.value ||
                 !cloudHydrated.value || !cloudWriteBaseline?.uid || !window.BroadcastChannel || !window.crypto?.randomUUID) return;
             event.preventDefault();
-            startMorning(key => window.open('./hq.html#office-' + key, '_blank', 'noopener,noreferrer'));
+            const extraKeys = [];
+            if (typeof startQuantChannel === 'function') {
+                const quantKey = startQuantChannel(true);
+                if (quantKey) extraKeys.push(quantKey);
+            }
+            if (typeof startCloudTaskChannel === 'function') {
+                const tasksKey = startCloudTaskChannel(true);
+                if (tasksKey) extraKeys.push(tasksKey);
+            }
+            startMorning(key => {
+                const hash = ['office-' + key, ...extraKeys].join('&');
+                window.open('./hq.html#' + hash, '_blank', 'noopener,noreferrer');
+            });
         }
         function openMorning() {
             if (morningChannel) return stopMorning();

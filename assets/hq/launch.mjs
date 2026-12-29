@@ -1,0 +1,40 @@
+const uuid4 = '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
+const officeMorningRe = new RegExp(`^office-(morning-${uuid4})$`);
+const morningRe = new RegExp(`^(morning-${uuid4})$`);
+const quantRe = new RegExp(`^(quant-${uuid4})$`);
+const cloudTasksRe = new RegExp(`^(cloud-tasks-${uuid4})$`);
+
+const empty = () => ({ morning: null, quant: null, cloudTasks: null, initialView: null });
+
+export function parseLaunchHash(rawHash = '') {
+  if (typeof rawHash !== 'string') return empty();
+  const trimmed = rawHash.startsWith('#') ? rawHash.slice(1) : rawHash;
+  if (!trimmed) return empty();
+  const parts = trimmed.split('&');
+  if (parts.length > 3) return empty();
+  const result = empty();
+  for (let i = 0; i < parts.length; i++) {
+    const token = parts[i];
+    let match;
+    if ((match = officeMorningRe.exec(token))) {
+      if (result.morning !== null || i !== 0) return empty();
+      result.morning = match[1];
+      result.initialView = 'office';
+    } else if ((match = morningRe.exec(token))) {
+      if (result.morning !== null) return empty();
+      result.morning = match[1];
+      if (!result.initialView) result.initialView = 'macro';
+    } else if ((match = quantRe.exec(token))) {
+      if (result.quant !== null) return empty();
+      result.quant = match[1];
+      if (!result.initialView) result.initialView = 'quant';
+    } else if ((match = cloudTasksRe.exec(token))) {
+      if (result.cloudTasks !== null) return empty();
+      result.cloudTasks = match[1];
+      if (!result.initialView) result.initialView = 'tasks';
+    } else {
+      return empty();
+    }
+  }
+  return result;
+}

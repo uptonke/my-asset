@@ -52,10 +52,10 @@ export function quantSummary(item, now = Date.now(), includeExpired = false) {
   return lines;
 }
 
-export function connectQuant(update) {
-  const key = location.hash.slice(1);
+export function connectQuant(update, initialKey = null) {
+  const key = initialKey === null ? location.hash.slice(1) : initialKey;
   if (!/^quant-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(key)) return false;
-  history.replaceState(history.state, '', location.pathname + location.search);
+  if (initialKey === null) history.replaceState(history.state, '', location.pathname + location.search);
   if (!window.BroadcastChannel) return false;
   const channel = new BroadcastChannel(key);
   let last = 0, expiry;
