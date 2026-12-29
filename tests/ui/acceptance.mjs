@@ -224,7 +224,11 @@ const mock=`window.supabase={createClient(){const seed=${JSON.stringify(seed)};r
  select(){return this},eq(){return this},single:async()=>{if(window.__uiHoldPortfolio){await new Promise(resolve=>window.__uiReleasePortfolio=resolve);window.__uiHoldPortfolio=false;}const mode=sessionStorage.getItem('ui-mock-portfolio-read');if(mode==='fail')return {data:null,error:{message:'Synthetic cloud read failure'}};return {data:{...seed,...(mode==='missing'?{ledger_data:null}:{}),...(sessionStorage.getItem('ui-mock-stat-market')==='zero'?{macro_meta:{market_rf:0,market_rm:0,market_sm:0}}:{}),settings:{...seed.settings,...JSON.parse(localStorage.getItem('ui-mock-settings')||'{}')}},error:null};},
  update(row){if(row.settings)localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {eq(){return this},select(){return this},single:async()=>({data:{id:1},error:null})}},
  upsert:async row=>{localStorage.setItem('ui-mock-settings',JSON.stringify(row.settings));return {error:null}}}},
- rpc:(name,args)=>{if(name==='aos_daily_latest_v1')return {abortSignal:async()=>({data:{day:'2025-01-02',status:'DELIVERED',report:'個人研究日報｜2025-01-02（臺北）\\n合成測試 <b>純文字</b>'},error:null})};if(name==='aos_task_submit_v1')return {abortSignal:async()=>({data:{request_id:args.request_id,kind:args.kind,day:'2025-01-02',queued_at:'2025-01-02T01:00:00Z',started_at:null,finished_at:null,status:'QUEUED'},error:null})};if(name==='aos_task_read_v1'){const delivered={request_id:'11111111-1111-4111-8111-111111111111',kind:'HOLDINGS',day:'2025-01-02',queued_at:'2025-01-02T01:00:00Z',started_at:'2025-01-02T01:00:10Z',finished_at:'2025-01-02T01:01:00Z',status:'DELIVERED'};return {abortSignal:async()=>({data:args?.request_id?{...delivered,request_id:args.request_id,report:'個人持倉研究報告\\n合成測試 <b>純文字</b>'}:[delivered],error:null})}}window.__uiAuditCalls=window.__uiAuditCalls||{};const auditKey='rpc:'+name;window.__uiAuditCalls[auditKey]=(window.__uiAuditCalls[auditKey]||0)+1;if(name==='get_econ_dashboard_v1711'){window.__uiEconDashboardRequests=(window.__uiEconDashboardRequests||0)+1;const d=${JSON.stringify(researchEnvelope)};if(window.__uiEconDashboardTamper)d.summary_sha256='0'.repeat(64);return Promise.resolve({data:d,error:null})}if(name==='get_econometrics_detail_v132'){window.__uiEconRequests=(window.__uiEconRequests||0)+1;const req=Promise.resolve({data:null,status:504,error:{code:'57014'}});req.abortSignal=()=>req;return req;}return Promise.resolve({data:null,error:{message:'Synthetic RPC unavailable: '+name}})}
+ rpc:(name,args)=>{if(name==='aos_daily_latest_v1')return {abortSignal:async()=>({data:{day:'2025-01-02',status:'DELIVERED',report:'個人研究日報｜2025-01-02（臺北）\\n合成測試 <b>純文字</b>'},error:null})};if(name==='aos_task_alerts_v1')return {abortSignal:async()=>{
+  if(args.revision)window.__savedAlert=args;
+  return {data:{revision:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',limits:args.limits||{},bands:false},error:null};
+ }};
+ if(name==='aos_task_submit_v1')return {abortSignal:async()=>({data:{request_id:args.request_id,kind:args.kind,day:'2025-01-02',queued_at:'2025-01-02T01:00:00Z',started_at:null,finished_at:null,status:'QUEUED'},error:null})};if(name==='aos_task_read_v1'){const delivered={request_id:'11111111-1111-4111-8111-111111111111',kind:'HOLDINGS',day:'2025-01-02',queued_at:'2025-01-02T01:00:00Z',started_at:'2025-01-02T01:00:10Z',finished_at:'2025-01-02T01:01:00Z',status:'DELIVERED'};return {abortSignal:async()=>({data:args?.request_id?{...delivered,request_id:args.request_id,report:'個人持倉研究報告\\n合成測試 <b>純文字</b>'+(window.__uiLongHoldings?'\\n風險提醒｜未啟用。可在授權根目錄建立 <投資組合代號>.alerts.json 設定個人門檻。\\n標的  計價幣別  市值（TWD）  持倉占比  單檔下跌 1% 的減少額（TWD）\\n  SAMPLE  TWD  55,000.00  12.34%  550.00':'')}:[delivered],error:null})}}window.__uiAuditCalls=window.__uiAuditCalls||{};const auditKey='rpc:'+name;window.__uiAuditCalls[auditKey]=(window.__uiAuditCalls[auditKey]||0)+1;if(name==='get_econ_dashboard_v1711'){window.__uiEconDashboardRequests=(window.__uiEconDashboardRequests||0)+1;const d=${JSON.stringify(researchEnvelope)};if(window.__uiEconDashboardTamper)d.summary_sha256='0'.repeat(64);return Promise.resolve({data:d,error:null})}if(name==='get_econometrics_detail_v132'){window.__uiEconRequests=(window.__uiEconRequests||0)+1;const req=Promise.resolve({data:null,status:504,error:{code:'57014'}});req.abortSignal=()=>req;return req;}return Promise.resolve({data:null,error:{message:'Synthetic RPC unavailable: '+name}})}
  }}};`;
 const terminalMock=hasLite?mock.replace("session:{user:{id:'synthetic-ui'}}",
  "session:{user:{id:'synthetic-ui'},access_token:window.__uiLiteToken}"):mock;
@@ -808,7 +812,8 @@ try{
     assert.match(await daily.innerText(),/非今日.*已交付/);
     assert.match(await daily.locator('pre').innerText(),/<b>純文字<\/b>/);
     assert.ok(await daily.evaluate(el=>el.scrollWidth<=el.clientWidth));
-    await daily.screenshot({path:path.join(out,label+'-daily.png')});
+    await daily.evaluate(el=>el.scrollIntoView({block:'center'}));
+    await page.screenshot({path:path.join(out,label+'-daily.png'),animations:'disabled'});
     await daily.getByText('關閉').click();
     assert.equal(await daily.locator('pre').count(),0);
    }
@@ -823,7 +828,34 @@ try{
     await tasks.locator('pre').waitFor();
     assert.match(await tasks.locator('pre').innerText(),/<b>純文字<\/b>/);
     assert.ok(await tasks.evaluate(el=>el.scrollWidth<=el.clientWidth));
-    await tasks.screenshot({path:path.join(out,label+'-cloud-tasks.png')});
+    await page.evaluate(()=>{window.__uiLongHoldings=true;});
+    await tasks.getByText('查看報告').click();
+    const report=tasks.locator('pre');
+    await report.filter({hasText:'SAMPLE'}).waitFor();
+    const overflow=await tasks.evaluate(el=>{
+     const pre=el.querySelector('pre');
+     return {panel:el.scrollWidth-el.clientWidth,report:pre.scrollWidth-pre.clientWidth};
+    });
+    console.log(label,'long holdings overflow (px)',overflow);
+    if(!process.env.UI_ROOT){
+     assert.deepEqual(overflow,{panel:0,report:0});
+     assert.doesNotMatch(await report.innerText(),/alerts\.json/);
+     if(label==='mobile')assert.match(await report.innerText(),/持倉占比 12\.34%/);
+     await tasks.getByRole('button',{name:'風險提醒設定'}).click();
+     await tasks.getByText('雲端提醒未啟用。',{exact:true}).waitFor();
+     await tasks.getByLabel('單檔占比上限（%）').fill('0');
+     await tasks.getByLabel('集中度 HHI 上限（0 至 1）').fill('0.25');
+     page.once('dialog',dialog=>dialog.accept());
+     await tasks.getByText('儲存雲端門檻').click();
+     await tasks.getByText('已儲存。雲端提醒已啟用。').waitFor();
+     assert.deepEqual(await page.evaluate(()=>window.__savedAlert),{kind:'HOLDINGS',revision:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',limits:{max_single_pct:0,max_hhi:0.25}});
+     assert.ok(await tasks.evaluate(el=>el.scrollWidth<=el.clientWidth));
+     await tasks.locator('.cloud-alerts').screenshot({path:path.join(out,label+'-cloud-alerts.png')});
+     await tasks.getByText('收起設定').click();
+     assert.equal(await tasks.locator('input').count(),0);
+    }
+    await tasks.locator('pre').evaluate(el=>el.scrollIntoView({block:'center'}));
+    await page.screenshot({path:path.join(out,label+'-cloud-tasks.png'),animations:'disabled'});
     await tasks.getByText('關閉').click();
     assert.equal(await tasks.locator('pre').count(),0);
    }
