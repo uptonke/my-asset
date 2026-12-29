@@ -116,3 +116,4 @@ end $$;
 
 \ir aos_cloud_task_risk.sql
 \ir aos_meeting.sql
+\ir aos_weekly_compare.sql

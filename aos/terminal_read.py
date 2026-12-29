@@ -26,7 +26,7 @@ SOURCE = "/rest/v1/portfolio_db?id=eq.1&select=id,history_data,ledger_data"
 SUPPORTED = ("positions", "cash", "nav", "transactions")
 
 
-def project(rows, field):
+def project(rows, field, *, weekly=False):
     from build_performance_attribution import parse_inputs
     from performance_pit_nav import validate_snapshot
 
@@ -59,8 +59,12 @@ def project(rows, field):
                       quantity=t["qty"], flow_twd=t["flow"]) for t in tx]
     else:
         raise PermissionError("READ_DENIED")
-    return dict(source="portfolio_db/1", date=verified["date"], cutoff_date=verified["cutoff_date"],
-                captured_at=verified["captured_at"], field=field, value=value)
+    snapshot = dict(source="portfolio_db/1", date=verified["date"], cutoff_date=verified["cutoff_date"],
+                    captured_at=verified["captured_at"], field=field, value=value)
+    if weekly and field == "positions" and row.get("weekly_compare") is True:
+        from .weekly_compare import weekly_report
+        snapshot["weekly"] = weekly_report(row["history_data"], tx, record, verified)
+    return snapshot
 
 
 def _money(value):
