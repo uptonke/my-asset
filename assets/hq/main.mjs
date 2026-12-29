@@ -53,7 +53,15 @@ function currentWall() {
   const wall = taipeiClock(Date.now());
   return nightOverride === null ? wall : Object.freeze({ ...wall, nightOverride });
 }
-function readFrame(t, wall = currentWall()) {
+function wallKey(wall) {
+  const turn = wall.meeting
+    ? Math.floor((10 * (wall.minute - wall.meeting.minute + wall.second / 60)) / wall.meeting.span)
+    : '';
+  return [wall.nightOverride ?? wall.night, wall.meeting?.name ?? '', turn, wall.nextMeeting?.name ?? '', wall.nextTomorrow].join('|');
+}
+let activeWall = currentWall(),
+  lastWallKey = wallKey(activeWall);
+function readFrame(t, wall = activeWall) {
   const sample = projectMonitor(projectTeam(office.read(t, wall), department), monitor);
   return { ...sample, department, quant, expiredQuant, scene: world.advance(t, sample, wall) };
 }
@@ -65,9 +73,10 @@ function save() {
   }
 }
 function decide(agent, kind, choice) {
-  const wall = currentWall();
-  if (agent.monitor || !office.act(seconds, agent, kind, choice, wall)) return false;
-  frame = readFrame(seconds, wall);
+  activeWall = currentWall();
+  lastWallKey = wallKey(activeWall);
+  if (agent.monitor || !office.act(seconds, agent, kind, choice, activeWall)) return false;
+  frame = readFrame(seconds, activeWall);
   save();
   wake();
   return true;
@@ -76,8 +85,7 @@ let paused = motion.matches,
   speed = 1,
   seconds = office.start,
   frame = readFrame(seconds),
-  sampleTime = -1,
-  lastWallSec = -1;
+  sampleTime = -1;
 let view,
   loading = false,
   pageActive = true,
@@ -186,12 +194,7 @@ function tickClock() {
   if (!active()) return;
   const wall = currentWall();
   syncClockText(wall);
-  const prev = frame.scene.wall;
-  const nextNight = wall.nightOverride ?? wall.night;
-  if (!prev || !!frame.scene.night !== nextNight || prev.meeting?.name !== wall.meeting?.name ||
-      prev.nextMeeting?.name !== wall.nextMeeting?.name || prev.nextTomorrow !== wall.nextTomorrow) {
-    wake();
-  }
+  if (wallKey(wall) !== lastWallKey) wake();
   wallTimer = setTimeout(tickClock, 1000 - (Date.now() % 1000) + 15);
 }
 function scheduleClock() {
@@ -220,15 +223,16 @@ function tick(now) {
   if (!paused) seconds += dt * speed;
   const reduced = el('reduced').checked;
   const wall = currentWall();
-  const wallSec = Math.floor(wall.now / 1000);
+  syncClockText(wall);
+  const key = wallKey(wall);
   const sampled = Math.floor(seconds * 4);
-  if (sampled !== sampleTime || wallSec !== lastWallSec) {
+  if (sampled !== sampleTime || key !== lastWallKey) {
     sampleTime = sampled;
-    lastWallSec = wallSec;
-    frame = readFrame(seconds, wall);
-    syncClockText(wall);
+    lastWallKey = key;
+    activeWall = wall;
+    frame = readFrame(seconds, activeWall);
     ui.refresh(frame);
-  } else world.advance(seconds, frame, wall);
+  } else world.advance(seconds, frame, activeWall);
   const isNight = !!frame.scene.night;
   const jumpLabel = nightOverride === null
     ? (isNight ? '預覽日間光影（目前即時夜間）' : '預覽夜間光影（目前即時日間）')
@@ -405,10 +409,10 @@ el('jumpTime').onclick = () => {
   const base = taipeiClock(Date.now());
   const nextNight = !frame.scene.night;
   nightOverride = nextNight === base.night ? null : nextNight;
-  const wall = currentWall();
-  frame = readFrame(seconds, wall);
+  activeWall = currentWall();
+  lastWallKey = wallKey(activeWall);
+  frame = readFrame(seconds, activeWall);
   sampleTime = -1;
-  lastWallSec = -1;
   wake();
 };
 el('reduced').onchange = () => {
