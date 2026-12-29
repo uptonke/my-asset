@@ -1,6 +1,7 @@
 from datetime import datetime
 import json
 import os
+from time import monotonic_ns
 from uuid import UUID
 
 from .cloud_daily import daily_report, post_worker
@@ -26,6 +27,9 @@ def run(request_id, now, call):
     supports_risk = type(claim) is dict and claim.get("risk_supported") is True
     if supports_risk:
         fields.add("risk_supported")
+    supports_meeting = supports_risk and claim.get("meeting_supported") is True
+    if supports_meeting:
+        fields.add("meeting_supported")
     if (type(claim) is not dict or set(claim) != fields
             or claim["kind"] not in ("HOLDINGS", "TW_CLOSE", "DAILY")
             or claim["day"] != now.astimezone(TAIPEI).date().isoformat()
@@ -35,17 +39,23 @@ def run(request_id, now, call):
     def request(action, **args):
         return call(action, request_id, ticket=claim["ticket"], **args)
 
+    stages = []
+
+    def record(stage):
+        stages.append((stage, monotonic_ns()))
+
+    progress = record if supports_meeting else None
     risk = []
     body = None
     status = "DELIVERED"
     try:
         if claim["kind"] == "DAILY":
-            body, status = daily_report(now, request, claim["rules"], on_risk=risk.append)
+            body, status = daily_report(now, request, claim["rules"], progress=progress, on_risk=risk.append)
         elif claim["kind"] == "TW_CLOSE":
-            body, _ = report(now, lambda target: request("batch", target=target), lambda: request("ledger"), None)
+            body, _ = report(now, lambda target: request("batch", target=target), lambda: request("ledger"), progress)
         else:
             rules = None if claim["rules"] is None else parse_rules(json.dumps(claim["rules"]))
-            body = holdings_report(project(request("ledger"), "positions"), rules, on_risk=risk.append)
+            body = holdings_report(project(request("ledger"), "positions"), rules, progress=progress, on_risk=risk.append)
     except PermissionError:
         raise
     except Exception as error:
@@ -57,6 +67,10 @@ def run(request_id, now, call):
         if claim["kind"] in ("HOLDINGS", "DAILY") and status in ("DELIVERED", "PARTIAL"):
             verified = len(risk) == 1 and risk[0] in ("ALERT", "NORMAL", "DISABLED", "UNVERIFIED")
             finish["risk_status"] = risk[0] if verified else "UNVERIFIED"
+    if supports_meeting and status in ("DELIVERED", "PARTIAL"):
+        if [stage for stage, _ in stages] != ["CIO", "CRO", "AUDITOR", "REPORTING"]:
+            raise ValueError("INVALID_MEETING")
+        finish["meeting_us"] = [(stamp - stages[0][1]) // 1000 for _, stamp in stages]
     if request("finish", **finish) is not True:
         raise ValueError("UNCONFIRMED")
     return status

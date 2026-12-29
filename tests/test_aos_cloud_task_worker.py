@@ -40,6 +40,19 @@ class CloudTask(TestCase):
     def run_job(self):
         return worker.run(self.job, self.case.clock, self.call)
 
+    def test_meeting_trace(self):
+        self.claim["meeting_supported"] = True
+        for kind, expected in (("DAILY", "DELIVERED"), ("TW_CLOSE", "DELIVERED"), ("DAILY", "PARTIAL")):
+            self.claim["kind"] = kind
+            if expected == "PARTIAL":
+                self.case.morning = None
+            with patch("aos.cloud_task_worker.monotonic_ns", side_effect=[9000, 9123, 11000, 18000]):
+                self.assertEqual(self.run_job(), expected)
+            self.assertEqual(self.calls[-1][1]["meeting_us"], [0, 0, 2, 9])
+        self.case.data.clear()
+        self.assertEqual(self.run_job(), "UNAVAILABLE")
+        self.assertNotIn("meeting_us", self.calls[-1][1])
+
     def test_risk_contract(self):
         for rules, expected in (({"max_single_pct": 80}, "ALERT"), ({"max_single_pct": 100}, "NORMAL"),
                                 (None, "DISABLED"), ({"bands_pct": {"MISSING": [0, 100]}}, "UNVERIFIED")):
@@ -92,12 +105,13 @@ class CloudTask(TestCase):
         self.addCleanup(sample.doCleanups)
         sample.clock = datetime.fromisoformat("2026-07-14T13:43:19+08:00")
         self.rows = [sample.row]
-        self.claim.update(kind="HOLDINGS", day=sample.clock.date().isoformat())
+        self.claim.update(kind="HOLDINGS", meeting_supported=True, day=sample.clock.date().isoformat())
         with patch("aos.terminal_read.datetime", wraps=datetime) as clock:
             clock.now.return_value = sample.clock
             self.assertEqual(worker.run(self.job, sample.clock, self.call), "DELIVERED")
         self.assertEqual([k for k, _ in self.calls], ["claim", "ledger", "finish"])
         self.assertIn("估值日 2026-07-11 · 行情截止 2026-07-10", self.calls[-1][1]["body"])
+        self.assertEqual(len(self.calls[-1][1]["meeting_us"]), 4)
         self.assertIn("550.00", self.calls[-1][1]["body"])
         self.assertEqual(self.calls[-1][1]["risk_status"], "ALERT")
         self.assertIn("1 項超出範圍", self.calls[-1][1]["body"])
