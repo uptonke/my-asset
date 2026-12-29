@@ -233,3 +233,70 @@ export function riskView(department, terminalHref = './index.html') {
     href,
   };
 }
+
+const taskKindLabels = {
+  HOLDINGS: '持倉分析',
+  TW_CLOSE: '台股盤後分析',
+  DAILY: '個人研究日報',
+};
+
+const livePhaseLabels = {
+  PREPARING: '準備資料',
+  CIO: 'Noah Kim · CIO',
+  CRO: 'Aria Roy · CRO',
+  AUDITOR: 'Ravi Sen · 研究稽核',
+  REPORTING: '產出報告',
+};
+
+export function taskHistoryView(department, dispatch = null) {
+  const scope = '僅限本次連線臺北當日最近 20 筆（非跨連線或永久歷史）。完成僅代表本機報告完成，不代表風險正常或獲得批准；先前紀錄僅為歷史，不觸發動畫或授權操作。';
+  if (!department || department.state === 'UNKNOWN') {
+    return { source: 'unknown', pending: null, items: [], scope };
+  }
+  const seenRuns = new Set();
+  const seenRequests = new Set();
+  const rows = [];
+  for (const row of Array.isArray(department.tasks) ? department.tasks : []) {
+    if (!row || typeof row.run_id !== 'string' || seenRuns.has(row.run_id)) continue;
+    if (row.request_id !== null && (typeof row.request_id !== 'string' || seenRequests.has(row.request_id))) continue;
+    seenRuns.add(row.run_id);
+    if (row.request_id !== null) seenRequests.add(row.request_id);
+    const kindLabel = taskKindLabels[row.kind] ?? row.kind;
+    const activePhase = row.run_id === department.run_id ? livePhaseLabels[department.phase] : null;
+    const stateLabel = row.state === 'RUNNING'
+      ? '已受理・執行中' + (activePhase ? ' · ' + activePhase : '')
+      : row.state === 'COMPLETE'
+        ? '已完成（本機報告完成）'
+        : '受阻';
+    rows.push({
+      runId: row.run_id,
+      requestId: row.request_id,
+      kind: row.kind,
+      kindLabel,
+      origin: row.request_id === null ? '自動日報' : '手動派送',
+      startedAt: row.started_at,
+      finishedAt: row.finished_at,
+      state: row.state,
+      tone: row.state === 'RUNNING' ? 'running' : row.state === 'COMPLETE' ? 'complete' : 'blocked',
+      historical: row.run_id !== department.run_id,
+      stateLabel,
+    });
+  }
+  const items = rows.reverse();
+  let pending = null;
+  if (dispatch && typeof dispatch.id === 'string' && Object.hasOwn(taskKindLabels, dispatch.kind) &&
+      ['submitted', 'unconfirmed'].includes(dispatch.status) && !seenRequests.has(dispatch.id)) {
+    const kindLabel = taskKindLabels[dispatch.kind];
+    const shortId = dispatch.id.slice(0, 8);
+    pending = {
+      status: dispatch.status,
+      requestId: dispatch.id,
+      kind: dispatch.kind,
+      kindLabel,
+      text: dispatch.status === 'submitted'
+        ? '已送出 · ' + kindLabel + '（等待持有人服務受理 · 請求 ' + shortId + '）'
+        : '送出逾時 · 結果未確認（原請求 ' + shortId + '），請先核對當日歷史，不自動補送，亦不視為成功。',
+    };
+  }
+  return { source: 'live', pending, items, scope };
+}

@@ -22,7 +22,7 @@ function researchTeam(grants, field = 'positions') {
     g.purpose === 'research').map(g => [g.agent, g.id]));
 }
 
-async function request(directory, portfolio, action, args) {
+async function request(directory, portfolio, action, args, onWrite) {
   const id = crypto.randomUUID();
   const { nonce } = await read(directory, 'reply.json');
   check(typeof nonce === 'string' && /^[a-f0-9-]{36}$/.test(nonce));
@@ -32,6 +32,7 @@ async function request(directory, portfolio, action, args) {
   const output = await handle.createWritable();
   await output.write(JSON.stringify({ id, nonce, expires, action, portfolio, ...args }));
   await output.close();
+  onWrite?.(id);
   while (Date.now() < deadline) {
     await new Promise(resolve => setTimeout(resolve, 250));
     const result = await read(directory, 'reply.json');
@@ -93,10 +94,15 @@ async function request(directory, portfolio, action, args) {
       g.status === 'active' && Object.entries(args).every(([k, v]) => g[k] === v)));
     return result;
   }
-  throw new Error('持有人服務未回覆，操作結果尚未確認');
+  const timeout = new Error(action === 'analyze'
+    ? '持有人服務未回覆，操作結果尚未確認（原請求 ' + id.slice(0, 8) + '）。請先核對當日歷史，切勿視為成功，系統不會自動補送。'
+    : '持有人服務未回覆，操作結果尚未確認');
+  timeout.timedOut = true;
+  timeout.requestId = id;
+  throw timeout;
 }
 
-export function grantPanel(node, deptConnection) {
+export function grantPanel(node, deptConnection, onDispatch = () => {}) {
   const panel = node('section', 'grants');
   let directory, portfolio, expiry, connecting = false;
   const status = node('p', 'grant-status', '授權狀態未知');
@@ -112,6 +118,7 @@ export function grantPanel(node, deptConnection) {
       const folder = await window.showDirectoryPicker({ mode: 'readwrite' });
       if (!panel.isConnected) return;
       deptConnection.stop();
+      onDispatch(null);
       directory = null;
       check(/^hq-owner-[a-z0-9_-]{8}$/.test(folder.name));
       const owner = await read(folder, 'owner.json');
@@ -143,23 +150,34 @@ export function grantPanel(node, deptConnection) {
     clearTimeout(expiry);
     const reconnect = action.startsWith('revoke') && deptConnection.connected;
     if (reconnect) deptConnection.stop();
+    if (action.startsWith('revoke')) onDispatch(null);
+    const kind = action === 'analyze' ? (args.daily ? 'DAILY' : args.transactions ? 'TW_CLOSE' : 'HOLDINGS') : null;
     connect.disabled = true;
     status.textContent = action.startsWith('revoke') ? '撤銷中・等待服務確認' : '正在核對授權';
     if (action === 'analyze') status.textContent = args.transactions ?
-      '正在核對六份授權、回放兩日行情與重算盤後損益' : '正在核對三份授權、分析持倉與重算結果';
-    if (args.daily) status.textContent = '正在核對晨報、盤後行情、持倉與風險門檻';
+      '已送出本機研究請求，正在核對六份授權、回放兩日行情與重算盤後損益' : '已送出本機研究請求，正在核對三份授權、分析持倉與重算結果';
+    if (args.daily) status.textContent = '已送出本機研究請求，正在核對晨報、盤後行情、持倉與風險門檻';
     if (action === 'verify') status.textContent = '正在核對持有人與估值資料';
     content.replaceChildren();
     try {
-      const result = await request(directory, portfolio, action, args);
+      const result = await request(directory, portfolio, action, args, kind ? id => onDispatch({ id, kind, status: 'submitted' }) : null);
       if (!panel.isConnected) return;
-      if (!result.terminal?.includes('positions')) deptConnection.stop();
-      else if (connecting || reconnect) deptConnection.start(directory, result.autoDaily);
+      if (!result.terminal?.includes('positions')) {
+        deptConnection.stop();
+        onDispatch(null);
+      } else if (connecting || reconnect) deptConnection.start(directory, result.autoDaily);
+      if (action === 'analyze') onDispatch(null);
       connecting = false;
       display(result);
       expiry = setTimeout(() => unknown('上次核對已逾時，請重新查詢。'), 60000);
     } catch (error) {
-      if (action === 'list' && panel.isConnected) deptConnection.stop();
+      if (action === 'list' && panel.isConnected) {
+        deptConnection.stop();
+        onDispatch(null);
+      }
+      if (action === 'analyze') {
+        onDispatch(error?.timedOut && error.requestId ? { id: error.requestId, kind, status: 'unconfirmed' } : null);
+      }
       unknown(error.name === 'Error' ? error.message : '無法核對服務回覆，請確認連線。');
     } finally {
       connect.disabled = false;
