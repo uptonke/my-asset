@@ -1,4 +1,4 @@
-import { cloudTasksView, dailyTaskView, placeSignal, quantView, riskView, taskHistoryView } from './display.mjs';
+import { cloudReviewView, cloudTasksView, dailyTaskView, placeSignal, quantView, riskView, taskHistoryView } from './display.mjs';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -621,11 +621,19 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       .toLowerCase()
       .includes(selected.query.trim().toLowerCase());
   }
-  function inboxSummary(department) {
-    if (!department?.inbox) return '真實 AOS 審核狀態未知';
-    const pending = Number(department.inbox === 'AWAITING_REVIEW');
-    const blocked = Number(department.inbox === 'BLOCKED');
-    return '本機研究 · 待閱 ' + pending + ' 件 · 受阻 ' + blocked + ' 件';
+  function inboxSummary(department, cloudTasks = null, cloudReviews = null) {
+    if (department?.inbox) {
+      const pending = Number(department.inbox === 'AWAITING_REVIEW');
+      const blocked = Number(department.inbox === 'BLOCKED');
+      return '本機研究 · 待閱 ' + pending + ' 件 · 受阻 ' + blocked + ' 件';
+    }
+    const cloud = cloudReviewView(cloudTasks, cloudReviews, document.querySelector('a.terminal')?.getAttribute('href'));
+    if (cloud.source === 'live' && cloud.items.length) {
+      return cloud.counts.awaiting
+        ? '雲端研究待審閱 ' + cloud.counts.awaiting + ' 件（至終端機確認）'
+        : '雲端研究審閱 · 已核准 ' + cloud.counts.approved + ' · 已退回 ' + cloud.counts.returned;
+    }
+    return '真實 AOS 審核狀態未知';
   }
 
   function reviewCenter(next) {
@@ -679,13 +687,19 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     item.append(action('row', 'agent', a.id, avatar(a), info(a.name + ' · ' + a.role, a.task), icon('next')), editor);
     return item;
   }
-  function updateReviews(agents, pending, blocked, department) {
+  function updateReviews(agents, pending, blocked, department, cloudTasks = null, cloudReviews = null) {
     const content = detail.querySelector('.reviews');
     const section = selected.section;
     const history = section === 'history' ? reviewHistory(agents) : [];
+    const terminalHref = document.querySelector('a.terminal')?.getAttribute('href');
+    const cloudView = section === 'aos' ? cloudReviewView(cloudTasks, cloudReviews, terminalHref) : null;
     const key = section + '/' + (section === 'history' ? history.map(e => e.serial).join(',') :
       section === 'queue' ? [...pending, ...blocked].map(a => [a.id, a.state, a.revision].join(':')).join(',') :
-        [department?.inbox, department?.run_id, department?.phase, department?.changed_at].join(':'));
+        [
+          department?.inbox, department?.run_id, department?.phase, department?.changed_at,
+          cloudView.source, cloudView.head,
+          cloudView.items.map(i => [i.taskId, i.state, i.partial].join(':')).join(','),
+        ].join('|'));
     if (changeKey === key) return;
     changeKey = key;
     const focused = content.querySelector(':focus');
@@ -694,8 +708,8 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     content.dataset.source = section === 'aos' ? 'unknown' : 'sim';
     if (section === 'aos') {
       const inbox = department?.inbox;
-      content.dataset.source = inbox ? 'live' : 'unknown';
-      content.append(node('strong', '', inboxSummary(department)));
+      content.dataset.source = (inbox || cloudView.source === 'live') ? 'live' : 'unknown';
+      content.append(node('strong', '', inboxSummary(department, cloudTasks, cloudReviews)));
       if (!inbox) {
         content.append(node('p', '', '請從設定連接本機持有人服務，確認待審清單已同步。'));
       } else {
@@ -709,7 +723,38 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         grants.onclick = () => show({ kind: 'grants' });
         content.append(item, grants);
       }
-      content.append(node('p', 'guide', '只列本機本次連線的最新研究。此頁唯讀，模擬決定不會送到 AOS。'), researchLink(node, show));
+      const cloudBox = node('section', 'cloud-review-box');
+      cloudBox.dataset.source = cloudView.source;
+      const cloudHead = node('strong', 'cloud-review-head', cloudView.head);
+      cloudHead.dataset.source = cloudView.source;
+      cloudHead.setAttribute('role', 'status');
+      cloudBox.append(node('h3', '', '雲端手動研究審閱'), cloudHead);
+      if (cloudView.items.length) {
+        const list = node('ol', 'task-history-list');
+        for (const item of cloudView.items) {
+          const li = node('li', 'task-history-row');
+          li.dataset.tone = item.tone === 'approved' ? 'complete' : item.tone === 'returned' ? 'blocked' : 'warn';
+          const top = node('div', 'task-history-head');
+          top.append(node('b', '', item.kindLabel), node('span', 'task-origin', item.day + '（臺北）'));
+          const badge = node('span', 'cloud-task-review', item.label);
+          badge.dataset.review = item.tone;
+          const meta = node('div', 'task-history-meta');
+          const ref = node('code', 'task-ref', '請求 ' + item.taskId.slice(0, 8));
+          ref.title = item.taskId;
+          meta.append(ref);
+          if (item.partial) meta.append(node('span', 'task-origin', '部分交付 · 晨報缺件或過期'));
+          li.append(top, badge, meta);
+          list.append(li);
+        }
+        cloudBox.append(list);
+      }
+      const terminalLink = node('a', 'link cloud-review-terminal');
+      terminalLink.href = cloudView.href;
+      terminalLink.target = '_blank';
+      terminalLink.rel = 'noopener noreferrer';
+      terminalLink.append(icon('chart'), '前往投資終端機確認審閱');
+      cloudBox.append(node('small', 'task-history-scope', cloudView.scope), terminalLink);
+      content.append(cloudBox, node('p', 'guide', '此頁唯讀，模擬決定不會送到 AOS；雲端審閱一律於私人終端機確認。'), researchLink(node, show));
       return;
     }
     if (section === 'history') {
@@ -748,7 +793,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     const name = el('heading').textContent;
     if (activeRole?.member.room === id) return [name, departmentText(frame.department)];
     if (id === 'macro') return [name, morning.label];
-    if (id === 'chair') return [name, inboxSummary(frame.department)];
+    if (id === 'chair') return [name, inboxSummary(frame.department, frame.cloudTasks, frame.cloudReviews)];
     if (id === 'quant') return [name, quantView(frame).label];
     if (id === 'risk') {
       const risk = riskView(frame.department, './index.html', frame.cloudTasks);
@@ -995,9 +1040,12 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     updateRisk(frame);
     const pending = floors.flatMap((floor) => queues.get(floor).pending);
     const blocked = floors.flatMap((floor) => queues.get(floor).blocked);
-    const attention = ['AWAITING_REVIEW', 'BLOCKED'].includes(frame.department?.inbox);
+    const terminalHref = document.querySelector('a.terminal')?.getAttribute('href');
+    const cloudReview = cloudReviewView(frame.cloudTasks, frame.cloudReviews, terminalHref);
+    const localAttention = ['AWAITING_REVIEW', 'BLOCKED'].includes(frame.department?.inbox);
+    const attention = localAttention || cloudReview.counts.awaiting > 0;
     if (chair.pin.classList.contains('attention') !== attention) chair.pin.classList.toggle('attention', attention);
-    const summary = inboxSummary(frame.department);
+    const summary = inboxSummary(frame.department, frame.cloudTasks, frame.cloudReviews);
     if (board && board.inbox.textContent !== summary) {
       board.inbox.textContent = summary;
       board.inbox.classList.toggle('attention', attention);
@@ -1007,11 +1055,11 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (board) {
       if (frame.department) board.updateHistory(frame.department.history);
       const label = role ? '查看負責人 · ' + role.member.name :
-        attention ? (frame.department.inbox === 'BLOCKED' ? '查看受阻研究' : '查看待閱研究') : '核對私人授權';
+        localAttention ? (frame.department.inbox === 'BLOCKED' ? '查看受阻研究' : '查看待閱研究') : '核對私人授權';
       if (board.teamAction.textContent !== label) {
         board.teamAction.textContent = label;
         board.teamAction.onclick = () => show(role ? { kind: 'agent', id: role.member.id } :
-          attention ? { kind: 'pending', section: 'aos', origin: selected } : { kind: 'grants' });
+          localAttention ? { kind: 'pending', section: 'aos', origin: selected } : { kind: 'grants' });
       }
     }
     const chairTitle = chair.r.name + ' · ' + summary;
@@ -1055,7 +1103,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (board) {
       board.updateDaily(dailyView);
       board.updateTasks(taskHistoryView(frame.department, dispatch));
-      board.updateCloudTasks(cloudTasksView(frame.cloudTasks, document.querySelector('a.terminal')?.getAttribute('href')));
+      board.updateCloudTasks(cloudTasksView(frame.cloudTasks, terminalHref, frame.cloudReviews));
     }
     for (const line of detail.querySelectorAll('.dept-member')) {
       const a = frame.agents[line.dataset.member];
@@ -1097,7 +1145,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       }
       if (selected.id === 'risk') {
         const status = detail.querySelector('.risk-status');
-        const view = riskView(frame.department, document.querySelector('a.terminal')?.getAttribute('href'), frame.cloudTasks);
+        const view = riskView(frame.department, terminalHref, frame.cloudTasks);
         const key = [view.source, view.tone, view.head, view.body, view.scope, view.href].join('|');
         if (status.dataset.key !== key) {
           status.dataset.key = key;
@@ -1119,7 +1167,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       }
       if (selected.id === 'chair') {
         const button = detail.querySelector('.chair-inbox');
-        const label = inboxSummary(frame.department) + ' · 查看 AOS 審核';
+        const label = inboxSummary(frame.department, frame.cloudTasks, frame.cloudReviews) + ' · 查看 AOS 審核';
         if (button.textContent !== label) button.textContent = label;
       }
       if (selected.id === 'meeting') updateMeetings(detail.querySelector('.meeting-panel'), frame);
@@ -1163,7 +1211,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         });
       return;
     }
-    if (selected.kind === 'pending') return updateReviews(frame.agents, pending, blocked, frame.department);
+    if (selected.kind === 'pending') return updateReviews(frame.agents, pending, blocked, frame.department, frame.cloudTasks, frame.cloudReviews);
     const t = detail.querySelector('.timeline');
     if (!t) return;
     const a = selected.kind === 'agent' && frame.agents[selected.id];

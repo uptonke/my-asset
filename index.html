@@ -9672,7 +9672,27 @@
                         </div>
                         <div v-if="cloudTaskReport?.body" class="mt-3 rounded-lg border border-white/15 bg-black/35 p-3 min-w-0">
                             <p class="text-xs text-gray-300">{{ cloudTaskReport.label }}</p>
+                            <p v-if="cloudTaskReport.status === 'PARTIAL'" class="mt-1 text-xs text-amber-300">部分交付：晨報缺件或過期。核准或退回皆會保留此缺件標示，原報告不變。</p>
                             <pre class="mt-2 text-sm text-gray-200 whitespace-pre-wrap break-words" style="overflow-wrap:anywhere" v-text="cloudReportText(cloudTaskReport.body, true)"></pre>
+                            <div id="cloud-review" class="mt-3 border-t border-white/10 pt-3 min-w-0" aria-label="雲端研究審閱">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <strong class="text-xs text-white">研究審閱（僅限研究）</strong>
+                                        <span class="ml-1.5 text-[11px] text-gray-400">{{ cloudTaskReport.kindLabel }} · {{ cloudTaskReport.day }}（臺北） · {{ cloudTaskReport.statusLabel }}</span>
+                                    </div>
+                                    <button type="button" class="terminal-secondary-button" :disabled="cloudReviewBusy" @click="readCloudReview(cloudTaskReport.request_id)">{{ cloudReviewPendingId === cloudTaskReport.request_id ? '以原決定核對回執' : '重新核對審閱狀態' }}</button>
+                                </div>
+                                <p id="cloud-review-status" role="status" class="mt-1.5 text-xs text-gray-300 break-words">{{ cloudReviewBusy ? '正在核對審閱回執…' : (cloudReviewNotice || '尚未讀取審閱狀態。') }}</p>
+                                <div v-if="cloudReviewState?.state === 'AWAITING_REVIEW' && cloudReviewState.task_id === cloudTaskReport.request_id && cloudReviewPendingId !== cloudTaskReport.request_id" class="mt-2 flex flex-wrap items-center gap-2">
+                                    <button type="button" class="terminal-secondary-button" :disabled="cloudReviewBusy" @click="submitCloudReview('APPROVE')">核准此報告</button>
+                                    <select aria-label="退回原因" v-model="cloudReviewReason" :disabled="cloudReviewBusy" class="rounded-lg border border-white/15 bg-black/40 px-2 py-1.5 text-xs text-white">
+                                        <option value="">選擇退回原因</option>
+                                        <option value="CHECK_SOURCE">查來源（CHECK_SOURCE）</option>
+                                        <option value="CHECK_METHOD">查方法（CHECK_METHOD）</option>
+                                    </select>
+                                    <button type="button" class="terminal-secondary-button" :disabled="cloudReviewBusy || !cloudReviewReason" @click="submitCloudReview('RETURN')">退回此報告</button>
+                                </div>
+                            </div>
                         </div>
                     </section>
                     <div v-if="isLoggedIn && agentSection==='review'" class="mt-3 border-t border-white/10 pt-3">
