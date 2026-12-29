@@ -2277,6 +2277,22 @@ time {
   text-align: center;
   padding: 8px 12px;
 }
+.cloud-jump-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+  background: #e6effd;
+  color: #1c4e9c;
+  border: 1px solid #c4d8f8;
+}
+.cloud-jump-link:hover,
+.cloud-jump-link:focus-visible {
+  background: #d3e4fc;
+}
 .task-history-meta time {
   color: #485d77;
   font-variant-numeric: tabular-nums;

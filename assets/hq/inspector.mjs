@@ -698,7 +698,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         [
           department?.inbox, department?.run_id, department?.phase, department?.changed_at,
           cloudView.source, cloudView.head,
-          cloudView.items.map(i => [i.taskId, i.state, i.partial].join(':')).join(','),
+          cloudView.items.map(i => [i.taskId, i.state, i.partial, i.reportHref ?? ''].join(':')).join(','),
         ].join('|'));
     if (changeKey === key) return;
     changeKey = key;
@@ -743,6 +743,13 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
           ref.title = item.taskId;
           meta.append(ref);
           if (item.partial) meta.append(node('span', 'task-origin', '部分交付 · 晨報缺件或過期'));
+          if (item.reportHref) {
+            const jump = node('a', 'cloud-jump-link', item.state === 'AWAITING_REVIEW' ? '至終端機審閱' : '開啟此報告');
+            jump.href = item.reportHref;
+            jump.target = '_blank';
+            jump.rel = 'noopener noreferrer';
+            meta.append(jump);
+          }
           li.append(top, badge, meta);
           list.append(li);
         }
@@ -1146,7 +1153,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       if (selected.id === 'risk') {
         const status = detail.querySelector('.risk-status');
         const view = riskView(frame.department, terminalHref, frame.cloudTasks);
-        const key = [view.source, view.tone, view.head, view.body, view.scope, view.href].join('|');
+        const key = [view.source, view.tone, view.head, view.body, view.scope, view.href, view.reportHref ?? '', view.alertsHref ?? ''].join('|');
         if (status.dataset.key !== key) {
           status.dataset.key = key;
           status.dataset.source = view.source;
@@ -1154,6 +1161,22 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
           const title = node('strong', 'risk-head', view.head);
           title.dataset.risk = view.tone;
           const actionsBox = node('div', 'risk-actions');
+          if (view.reportHref) {
+            const reportJump = node('a', 'link risk-jump-report');
+            reportJump.href = view.reportHref;
+            reportJump.target = '_blank';
+            reportJump.rel = 'noopener noreferrer';
+            reportJump.append(icon('chart'), '開啟此筆報告正文');
+            actionsBox.append(reportJump);
+          }
+          if (view.alertsHref) {
+            const alertsJump = node('a', 'link risk-jump-alerts');
+            alertsJump.href = view.alertsHref;
+            alertsJump.target = '_blank';
+            alertsJump.rel = 'noopener noreferrer';
+            alertsJump.append(icon('shield'), '開啟風險提醒設定');
+            actionsBox.append(alertsJump);
+          }
           const grants = node('button', 'link risk-grants', '核對私人授權');
           grants.onclick = () => show({ kind: 'grants' });
           const terminal = node('a', 'link risk-terminal');

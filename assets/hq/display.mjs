@@ -224,6 +224,14 @@ const taskKindLabels = {
   DAILY: '個人研究日報',
 };
 
+const uuid4Re = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const reportJumpHref = (href, taskId) => typeof taskId === 'string' && uuid4Re.test(taskId)
+  ? href + '#cloud-task-' + taskId
+  : null;
+const alertsJumpHref = (href, kind) => kind === 'HOLDINGS' || kind === 'DAILY'
+  ? href + '#cloud-alerts-' + kind
+  : null;
+
 export function riskView(department, terminalHref = './index.html', cloudTasks = null) {
   const href = terminalHref === './index.html' ? terminalHref : './index.html';
   const localStatus = department?.state === 'STANDBY' && department.phase === 'COMPLETE' &&
@@ -239,6 +247,8 @@ export function riskView(department, terminalHref = './index.html', cloudTasks =
       ...riskStates[localStatus],
       scope: localScope,
       href,
+      reportHref: null,
+      alertsHref: null,
     };
   }
   const latestCloud = Array.isArray(cloudTasks?.tasks)
@@ -266,6 +276,8 @@ export function riskView(department, terminalHref = './index.html', cloudTasks =
       task: '雲端手動研究風險提醒 · ' + label + '（' + kindLabel + ' · 詳情見投資終端機）',
       scope: '此狀態僅對應該筆雲端手動研究（不含現金），非即時持倉或目前授權狀態；單純盤後歸因、雲端日報（定時）與模擬活動不提供此狀態。風險判定由 AOS 處理，成員活動仍為模擬。',
       href,
+      reportHref: reportJumpHref(href, latestCloud.request_id),
+      alertsHref: alertsJumpHref(href, latestCloud.kind),
     };
   }
   return {
@@ -280,6 +292,8 @@ export function riskView(department, terminalHref = './index.html', cloudTasks =
     task: null,
     scope: localScope,
     href,
+    reportHref: null,
+    alertsHref: null,
   };
 }
 
@@ -406,6 +420,7 @@ export function cloudTasksView(cloudTasks, terminalHref = './index.html', cloudR
       reviewState,
       reviewTone: reviewInfo ? reviewInfo.tone : null,
       reviewLabel: reviewInfo ? reviewInfo.shortLabel : null,
+      reportHref: delivered ? reportJumpHref(href, row.request_id) : null,
     };
   });
   return {
@@ -458,6 +473,7 @@ export function cloudReviewView(cloudTasks, cloudReviews, terminalHref = './inde
       tone: info.tone,
       label: info.label,
       shortLabel: info.shortLabel,
+      reportHref: reportJumpHref(href, row.task_id),
     });
   }
   return {
