@@ -871,4 +871,61 @@ class ControllerArchiveRuntimeBoundary(unittest.TestCase):
             self.assertTrue(validate_status(status))
         client.rpc.assert_not_called()
 
+class DateAndIntervalBoundaryTests(unittest.TestCase):
+    def test_same_instant_across_timezones_maps_to_same_taipei_day(self):
+        from build_performance_attribution import day
+        utc_instant = day("2026-01-31T16:00:00Z")
+        tpe_instant = day("2026-02-01T00:00:00+08:00")
+        before_midnight = day("2026-01-31T15:59:59Z")
+        self.assertEqual(utc_instant, pd.Timestamp("2026-02-01"))
+        self.assertEqual(tpe_instant, pd.Timestamp("2026-02-01"))
+        self.assertEqual(utc_instant, tpe_instant)
+        self.assertEqual(before_midnight, pd.Timestamp("2026-01-31"))
+
+    def test_ambiguous_naive_timestamp_and_non_date_inputs_rejected(self):
+        from build_performance_attribution import day
+        for bad in ("2026-02-01T12:30:00", "2026-02-01 00:00:01", "", None, True, 12345, 1.5):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    day(bad)
+
+    def test_half_open_adjacent_windows_assign_boundary_event_once(self):
+        row = {
+            "history_data": [
+                {"date": "2026-01-01", "assets": 1000.0},
+                {"date": "2026-01-31", "assets": 1100.0},
+                {"date": "2026-02-28", "assets": 1350.0},
+            ],
+            "ledger_data": [
+                {"date": "2026-01-31T15:59:59Z", "type": "Deposit", "totalCashFlow": 100.0},
+                {"date": "2026-01-31T16:00:00Z", "type": "Deposit", "totalCashFlow": 200.0},
+                {"date": "2026-02-01T00:00:00+08:00", "type": "Deposit", "totalCashFlow": 50.0},
+            ],
+        }
+        nav, tx, cats = parse_inputs(row)
+        d0, d1, d2 = sorted(nav)
+        market = {"assets": {}, "fx": pd.Series([30.0, 30.0, 30.0], index=[d0, d1, d2])}
+        w1 = window_pnl(nav, tx, cats, market, d0, d1)
+        w2 = window_pnl(nav, tx, cats, market, d1, d2)
+        w_all = window_pnl(nav, tx, cats, market, d0, d2)
+        self.assertAlmostEqual(w1["external_flow_twd"], 100.0)
+        self.assertAlmostEqual(w2["external_flow_twd"], 250.0)
+        self.assertAlmostEqual(w1["external_flow_twd"] + w2["external_flow_twd"], w_all["external_flow_twd"])
+        self.assertAlmostEqual(w1["actual_pnl_twd"], 0.0)
+        self.assertAlmostEqual(w2["actual_pnl_twd"], 0.0)
+
+    def test_empty_and_inverted_intervals_rejected(self):
+        a, b = pd.Timestamp("2026-01-01"), pd.Timestamp("2026-01-08")
+        price = pd.Series([10.0, 11.0], index=[a, b])
+        fx = pd.Series([30.0, 30.0], index=[a, b])
+        tx = [{"date": a, "ticker": "X", "qty": 1.0, "flow": -300.0, "type": "buy"}]
+        market = {"assets": {"X": {"price": price, "foreign": True, "splits": [], "bucket": "global_equity", "source": "test"}}, "fx": fx}
+        nav = {a: 1000.0, b: 1100.0}
+        for start, end in ((a, a), (b, a)):
+            with self.subTest(start=start, end=end):
+                with self.assertRaisesRegex(ValueError, "interval"):
+                    asset_pnl("X", tx, start, end, price, fx, True, [])
+                with self.assertRaisesRegex(ValueError, "interval"):
+                    window_pnl(nav, tx, {"X": "US"}, market, start, end)
+
 if __name__=="__main__":unittest.main()

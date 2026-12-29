@@ -12,7 +12,7 @@ import re
 import subprocess
 import traceback
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 import numpy as np
@@ -34,10 +34,18 @@ def number(x):
 
 
 def day(x):
+    if isinstance(x,bool) or not isinstance(x,(str,date,datetime,pd.Timestamp)):
+        raise ValueError("Invalid date")
+    if isinstance(x,str) and not x.strip():
+        raise ValueError("Invalid date")
     t=pd.Timestamp(x)
     if pd.isna(t):
         raise ValueError("Invalid date")
-    return t.tz_localize(None).normalize()
+    if t.tzinfo is not None:
+        return t.tz_convert("Asia/Taipei").tz_localize(None).normalize()
+    if t!=t.normalize():
+        raise ValueError("Ambiguous naive timestamp without timezone")
+    return t.normalize()
 
 
 def parse_inputs(row):
@@ -91,6 +99,8 @@ def split_leg(q,p0,f0,p1,f1):
 
 
 def asset_pnl(ticker,transactions,start,end,price,fx,foreign,splits,*,endpoint_quotes=None):
+    if end<=start:
+        raise ValueError("Invalid interval: end must be after start")
     relevant=[x for x in transactions if x["ticker"]==ticker and x["qty"]!=0 and x["date"]<=end]
     opening=sum(x["qty"] for x in relevant if x["date"]<=start)
     trades=[x for x in relevant if start<x["date"]<=end]
@@ -144,6 +154,8 @@ def asset_pnl(ticker,transactions,start,end,price,fx,foreign,splits,*,endpoint_q
 
 
 def window_pnl(nav,tx,categories,market,start,end,*,endpoint_quotes=None):
+    if end<=start:
+        raise ValueError("Invalid interval: end must be after start")
     flows=[x for x in tx if start<x["date"]<=end]
     external=sum(x["flow"] for x in flows if x["type"] in ("deposit","withdraw"))
     total=nav[end]-nav[start]-external
