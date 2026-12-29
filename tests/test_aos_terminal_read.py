@@ -108,9 +108,31 @@ class TerminalReadTests(TestCase):
                 self.read(target)
         self.assertEqual(self.paths, ["/auth/v1/user"] * 3)
 
+    def test_weekly_snapshot_follows_completed_taipei_saturday(self):
+        target = self.grant()
+        for stamp in ("2026-07-13T11:15:00+08:00", "2026-07-14T13:43:19+08:00",
+                      "2026-07-17T23:59:59+08:00", "2026-07-18T15:59:59+00:00"):
+            with self.subTest(stamp=stamp):
+                self.clock = datetime.fromisoformat(stamp)
+                result = self.read(target)
+                self.assertEqual(result["date"], "2026-07-11")
+                self.assertEqual(result["cutoff_date"], "2026-07-10")
+                self.assertEqual(result["value"][0]["market_value_twd"], 550)
+        self.clock = datetime.fromisoformat("2026-07-18T16:00:00+00:00")
+        with self.assertRaisesRegex(ValueError, "SOURCE_UNVERIFIED"):
+            self.read(target)
+
+    def test_weekly_snapshot_cannot_cover_later_trade(self):
+        target = self.grant()
+        self.clock = datetime.fromisoformat("2026-07-14T13:43:19+08:00")
+        self.row["ledger_data"].append(dict(date="2026-07-13", type="Sell", ticker="X", shares=1,
+                                            category="台股", totalCashFlow=110))
+        with self.assertRaisesRegex(ValueError, "SOURCE_UNVERIFIED"):
+            self.read(target)
+
     def test_unverified_data_and_http_failure(self):
         target = self.grant()
-        for hours in (-1, 49):
+        for hours in (-1, 192):
             self.clock = datetime.fromisoformat(self.record["valuation"]["captured_at"]) + timedelta(hours=hours)
             with self.assertRaises(ValueError):
                 self.read(target)

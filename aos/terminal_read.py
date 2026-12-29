@@ -41,8 +41,11 @@ def project(rows, field):
     if record["valuation"]["version"] != "v2" or any(t["date"] >= latest for t in tx):
         raise ValueError("SNAPSHOT_MISMATCH")
     verified = validate_snapshot(record, tx)
-    age = datetime.now(timezone.utc) - datetime.fromisoformat(verified["captured_at"].replace("Z", "+00:00"))
-    if not timedelta(0) <= age <= timedelta(hours=48):
+    current = datetime.now(timezone.utc)
+    today = current.astimezone(ZoneInfo("Asia/Taipei")).date()
+    last_completed_saturday = today - timedelta(days=(today.weekday() + 1) % 7 + 1)
+    captured = datetime.fromisoformat(verified["captured_at"].replace("Z", "+00:00"))
+    if captured > current or latest.date() < last_completed_saturday:
         raise ValueError("SNAPSHOT_EXPIRED")
     if field == "positions":
         value = [dict(ticker=t, shares=float(h["shares"]), currency=h["currency"],
