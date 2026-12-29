@@ -288,7 +288,46 @@ export function taskPanel(node, selection, session, open) {
     }));
   }
   teamTask.append(node('h3', '', '私人研究進度'), teamStatus, dailyStatus, riskStatus, dispatchStatus, liveHistory, history, teamAction);
-  research.append(monitor, teamTask, researchLink(node, open), assignment(node, selection, session, open));
+  const cloudBox = node('section', 'cloud-task-box');
+  cloudBox.dataset.source = 'unknown';
+  const cloudHead = node('strong', 'cloud-task-head');
+  cloudHead.setAttribute('role', 'status');
+  const cloudScope = node('small', 'task-history-scope');
+  const cloudList = node('ol', 'task-history-list');
+  const cloudLink = node('a', 'link cloud-task-terminal');
+  cloudLink.target = '_blank';
+  cloudLink.rel = 'noopener noreferrer';
+  cloudLink.append(icon('chart'), '開啟投資終端機（雲端研究與報告）');
+  cloudBox.append(node('h3', '', '雲端手動研究狀態'), cloudHead, cloudScope, cloudList, cloudLink);
+  let cloudKey = '';
+  function updateCloudTasks(view) {
+    const key = view.source + '|' + view.head + '|' + view.href + '|' + view.items.map(i =>
+      [i.requestId, i.kindLabel, i.day, i.status].join(':')
+    ).join('|');
+    if (cloudKey === key) return;
+    cloudKey = key;
+    cloudBox.dataset.source = view.source;
+    cloudHead.dataset.source = view.source;
+    cloudHead.textContent = view.head;
+    cloudScope.textContent = view.scope;
+    cloudLink.href = view.href;
+    cloudList.hidden = !view.items.length;
+    cloudList.replaceChildren(...view.items.map(item => {
+      const li = node('li', 'task-history-row');
+      li.dataset.tone = item.tone;
+      const top = node('div', 'task-history-head');
+      top.append(node('b', '', item.kindLabel), node('span', 'task-origin', item.day + '（臺北）'));
+      const state = node('strong', 'task-state', item.stateLabel);
+      state.dataset.tone = item.tone;
+      const meta = node('div', 'task-history-meta');
+      const ref = node('code', 'task-ref', '請求 ' + item.requestId.slice(0, 8));
+      ref.title = item.requestId;
+      meta.append(ref);
+      li.append(top, state, meta);
+      return li;
+    }));
+  }
+  research.append(monitor, teamTask, cloudBox, researchLink(node, open), assignment(node, selection, session, open));
   const simulation = node('div', 'sim-tasks');
   simulation.dataset.source = 'sim';
   const filter = node('select');
@@ -377,7 +416,7 @@ export function taskPanel(node, selection, session, open) {
   };
   select(selection.tab ?? 'aos');
   return {
-    panel, update, connection, inbox, risk, morning, teamAction, updateHistory, updateDaily, updateRisk, updateTasks, compactSummary,
+    panel, update, connection, inbox, risk, morning, teamAction, updateHistory, updateDaily, updateRisk, updateTasks, updateCloudTasks, compactSummary,
     get dailyTone() { return selection.tab === 'aos' ? dailyTone : null; },
   };
 }

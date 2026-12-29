@@ -1805,6 +1805,53 @@ async function cloudBrief(page, mobile) {
   assert.equal(await card.locator('.cloud-guide').isVisible(), false);
 }
 
+async function cloudTasksProjection(page, mobile) {
+  const key = 'cloud-tasks-' + crypto.randomUUID();
+  await page.addInitScript(id => {
+    if (location.hash !== '#' + id) return;
+    const channel = window.cloudTasksFixture = new BroadcastChannel(id);
+    channel.onmessage = event => {
+      if (event.data !== 'READ') return;
+      channel.postMessage({
+        version: 'AOS_CLOUD_TASKS_V1',
+        sent: Date.now(),
+        tasks: [
+          { request_id: '11111111-1111-4111-8111-111111111111', kind: 'HOLDINGS', day: '2025-01-02',
+            queued_at: '2025-01-02T01:00:00Z', started_at: '2025-01-02T01:00:10Z', finished_at: '2025-01-02T01:01:00Z', status: 'DELIVERED' },
+          { request_id: '22222222-2222-4222-8222-222222222222', kind: 'DAILY', day: '2025-01-02',
+            queued_at: '2025-01-02T02:00:00Z', started_at: null, finished_at: null, status: 'QUEUED' },
+        ],
+      });
+    };
+  }, key);
+  await page.goto(url + '#' + key);
+  const box = page.locator('.cloud-task-box[data-source="live"]');
+  await box.waitFor({ timeout: 8000 });
+  assert.equal(page.url(), url);
+  assert.match(await box.innerText(), /LIVE · 雲端手動研究（最近 2 筆）/);
+  assert.match(await box.innerText(), /持倉分析.*已交付（正文見終端機）.*個人研究日報.*已受理排隊/s);
+  const link = box.locator('.cloud-task-terminal');
+  assert.equal(await link.getAttribute('href'), './index.html');
+  assert.equal(await link.getAttribute('target'), '_blank');
+  assert.equal(await link.getAttribute('rel'), 'noopener noreferrer');
+  assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await screenshot(page, mobile ? 'cloud-tasks-hq-mobile' : 'cloud-tasks-hq-desktop');
+  await page.evaluate(() => {
+    window.cloudTasksFixture.onmessage = null;
+    window.cloudTasksFixture.postMessage({
+      version: 'AOS_CLOUD_TASKS_V1',
+      sent: Date.now() + 5,
+      tasks: [{ request_id: '11111111-1111-4111-8111-111111111111', kind: 'HOLDINGS', day: '2025-01-02',
+        queued_at: '2025-01-02T01:00:00Z', started_at: '2025-01-02T01:00:10Z', finished_at: '2025-01-02T01:01:00Z',
+        status: 'DELIVERED', report: 'PRIVATE_LEAK' }],
+    });
+    window.cloudTasksFixture.close();
+  });
+  await page.locator('.cloud-task-box[data-source="unknown"]').waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('.cloud-task-box .task-history-row').count(), 0);
+  assert.doesNotMatch(await page.locator('.cloud-task-box').innerText(), /PRIVATE_LEAK|已交付/);
+}
+
 async function status() {
   for (const mobile of [false, true]) {
     const { page, files } = await open(mobile ? { width: 390, height: 844 } : desktop, { reducedMotion: 'reduce' });
@@ -1812,6 +1859,7 @@ async function status() {
       await page.addInitScript(() => {
         HTMLCanvasElement.prototype.getContext = () => null;
       });
+    await cloudTasksProjection(page, mobile);
     await cloudBrief(page, mobile);
     await quantProjection(page, mobile);
     await page.waitForSelector('#directory');

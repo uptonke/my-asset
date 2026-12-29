@@ -1,5 +1,5 @@
-import { connectCloudTasks } from './cloud-tasks.mjs';
 import { connectQuant } from './quant.mjs';
+import { connectCloudTasks } from './cloud-tasks.mjs';
 import { taipeiClock, rooms, stateName } from './office.mjs';
 import { departmentConnection, projectTeam, researchStep } from './department.mjs';
 import { researchHistory } from './team.mjs';
@@ -47,7 +47,7 @@ function resume() {
     return null;
   }
 }
-let monitor = unknown, department = null, quant = null, expiredQuant = null, nightOverride = null;
+let monitor = unknown, department = null, quant = null, expiredQuant = null, cloudTasks = null, nightOverride = null;
 let office = resume() ?? simulation();
 let world = life(office.start);
 function currentWall() {
@@ -64,7 +64,7 @@ let activeWall = currentWall(),
   lastWallKey = wallKey(activeWall);
 function readFrame(t, wall = activeWall) {
   const sample = projectMonitor(projectTeam(office.read(t, wall), department), monitor);
-  return { ...sample, department, quant, expiredQuant, scene: world.advance(t, sample, wall) };
+  return { ...sample, department, quant, expiredQuant, cloudTasks, scene: world.advance(t, sample, wall) };
 }
 function save() {
   try {
@@ -628,4 +628,8 @@ if (connectQuant((lines, expired = null) => {
   frame = readFrame(seconds);
   ui.refresh(frame);
 })) ui.show({ kind: 'room', id: 'quant' });
-if (connectCloudTasks(ui.cloudTasks)) ui.show({ kind: 'tasks' });
+if (connectCloudTasks(next => {
+  cloudTasks = next;
+  frame = readFrame(seconds);
+  ui.refresh(frame);
+})) ui.show({ kind: 'tasks', tab: 'aos' });

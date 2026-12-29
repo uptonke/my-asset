@@ -1,46 +1,65 @@
-const kinds = new Map([['HOLDINGS', '持倉研究'], ['TW_CLOSE', '台股盤後'], ['DAILY', '個人日報']]);
-const states = new Map([
-  ['QUEUED', '排隊中'], ['RUNNING', '執行中'], ['INTERRUPTED', '已中斷'], ['BLOCKED', '受阻'],
-  ['UNAVAILABLE', '資料不可用'], ['DELIVERED', '已交付'], ['PARTIAL', '部分交付']
-]);
-const taipei = t => new Date(t + 28800000).toISOString();
+const taipeiDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' });
+const uuid4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const kinds = new Set(['HOLDINGS', 'TW_CLOSE', 'DAILY']);
+const statuses = new Set(['QUEUED', 'RUNNING', 'DELIVERED', 'PARTIAL', 'BLOCKED', 'UNAVAILABLE', 'INTERRUPTED']);
+const parseIso = value => typeof value === 'string' && /(?:Z|[+-]\d\d:\d\d)$/.test(value) ? Date.parse(value) : NaN;
 
-export function taskSnapshot(frame, now) {
-  if (frame?.version !== 'AOS_CLOUD_TASKS_V1' || Object.keys(frame).sort().join() !== 'sent,tasks,version' ||
-      !Number.isSafeInteger(frame.sent) || frame.sent > now || now - frame.sent > 60000 ||
-      !Array.isArray(frame.tasks) || !frame.tasks.length || frame.tasks.length > 20) return null;
-  const lines = ['雲端研究快照 · 臺北 ' + taipei(frame.sent).slice(11, 19) + ' 核對，未自動更新'];
-  for (const item of frame.tasks) {
-    if (!item || Object.keys(item).sort().join() !== 'day,kind,status' || !kinds.has(item.kind) ||
-        !states.has(item.status) || (item.status === 'PARTIAL' && item.kind !== 'DAILY') ||
-        typeof item.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(item.day) ||
-        !Number.isFinite(Date.parse(item.day)) || new Date(item.day).toISOString().slice(0, 10) !== item.day ||
-        item.day > taipei(frame.sent).slice(0, 10)) return null;
-    lines.push(item.day + ' · ' + kinds.get(item.kind) + ' · ' + states.get(item.status));
+export function cloudTasksSummary(data, now = Date.now()) {
+  if (!data || typeof data !== 'object' || Array.isArray(data) ||
+      Object.keys(data).sort().join() !== 'sent,tasks,version' ||
+      data.version !== 'AOS_CLOUD_TASKS_V1' ||
+      !Number.isSafeInteger(data.sent) || data.sent > now || now - data.sent > 15000 ||
+      !Array.isArray(data.tasks) || data.tasks.length > 20) return null;
+  const today = taipeiDay.format(now);
+  const seen = new Set();
+  const tasks = [];
+  for (const row of data.tasks) {
+    if (!row || typeof row !== 'object' || Array.isArray(row) ||
+        Object.keys(row).sort().join() !== 'day,finished_at,kind,queued_at,request_id,started_at,status') return null;
+    const { request_id, kind, day, queued_at, started_at, finished_at, status } = row;
+    const queuedMs = parseIso(queued_at);
+    const startedMs = started_at === null ? null : parseIso(started_at);
+    const finishedMs = finished_at === null ? null : parseIso(finished_at);
+    const unfinished = status === 'QUEUED' || status === 'RUNNING' || status === 'INTERRUPTED';
+    if (!uuid4.test(request_id) || seen.has(request_id) || !kinds.has(kind) || !statuses.has(status) ||
+        (status === 'PARTIAL' && kind !== 'DAILY') ||
+        typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day > today ||
+        new Date(day).toISOString().slice(0, 10) !== day ||
+        !Number.isFinite(queuedMs) ||
+        (started_at !== null && (!Number.isFinite(startedMs) || startedMs < queuedMs)) ||
+        (unfinished ? finished_at !== null : (!Number.isFinite(finishedMs) || finishedMs < (startedMs ?? queuedMs)))) {
+      return null;
+    }
+    seen.add(request_id);
+    tasks.push({ request_id, kind, day, queued_at, started_at, finished_at, status });
   }
-  return lines.join('\n');
+  return { sent: data.sent, tasks };
 }
 
 export function connectCloudTasks(update) {
   const key = location.hash.slice(1);
-  if (!/^cloud-tasks-[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(key)) return false;
+  if (!/^cloud-tasks-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(key)) return false;
   history.replaceState(history.state, '', location.pathname + location.search);
   if (!window.BroadcastChannel) return false;
   const channel = new BroadcastChannel(key);
-  let timer = setTimeout(stop, 10000);
+  let last = 0, expiry;
+  const poll = setInterval(() => channel.postMessage('READ'), 5000);
   function stop() {
-    clearTimeout(timer);
+    clearInterval(poll);
+    clearTimeout(expiry);
     channel.close();
+    update(null);
     window.removeEventListener('pagehide', stop);
-    update('雲端快照已失效，請回投資終端機重新查詢並分享。');
   }
   channel.onmessage = ({ data }) => {
-    const text = taskSnapshot(data, Date.now());
-    if (!text) return stop();
-    clearTimeout(timer);
-    timer = setTimeout(stop, data.sent + 60000 - Date.now());
-    update(text);
+    const parsed = cloudTasksSummary(data, Date.now());
+    if (!parsed || parsed.sent <= last) return stop();
+    last = parsed.sent;
+    clearTimeout(expiry);
+    expiry = setTimeout(stop, last + 15001 - Date.now());
+    update(parsed);
   };
+  expiry = setTimeout(stop, 15000);
   window.addEventListener('pagehide', stop);
   channel.postMessage('READ');
   return true;

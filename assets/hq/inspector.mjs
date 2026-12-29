@@ -1,4 +1,4 @@
-import { dailyTaskView, placeSignal, quantView, riskView, taskHistoryView } from './display.mjs';
+import { cloudTasksView, dailyTaskView, placeSignal, quantView, riskView, taskHistoryView } from './display.mjs';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -265,8 +265,6 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     menu = el('rooms');
   const session = taskSession();
   const research = researchPanel(node, session);
-  const cloudSummary = node('p', 'guide cloud-summary');
-  cloudSummary.hidden = true;
   let board, lastLiveAt, dispatch = null;
   let currentFloor = floors[0];
   let lastFrame, used;
@@ -887,7 +885,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (kind === 'tasks') {
       board = taskPanel(node, next, session, show);
       updateMorning();
-      detail.append(cloudSummary, board.panel);
+      detail.append(board.panel);
     }
     if (kind === 'grants') {
       if (next.plan === 'daily') detail.append(node('p', 'guide grant-context',
@@ -1057,6 +1055,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (board) {
       board.updateDaily(dailyView);
       board.updateTasks(taskHistoryView(frame.department, dispatch));
+      board.updateCloudTasks(cloudTasksView(frame.cloudTasks, document.querySelector('a.terminal')?.getAttribute('href')));
     }
     for (const line of detail.querySelectorAll('.dept-member')) {
       const a = frame.agents[line.dataset.member];
@@ -1353,10 +1352,6 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   return {
     refresh,
     syncFold,
-    cloudTasks(text) {
-      cloudSummary.textContent = text;
-      cloudSummary.hidden = false;
-    },
     show,
     labels,
     directory,

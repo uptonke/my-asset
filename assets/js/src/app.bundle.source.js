@@ -10620,145 +10620,6 @@ chartFire.update();
         // END UI 4.8.2 shell
 
 
-        function taskRow(row, id = null) {
-            const keys = 'day,finished_at,kind,queued_at,' + (id ? 'report,' : '') + 'request_id,started_at,status';
-            const { request_id, kind, day, status, queued_at, started_at, finished_at, report } = row;
-            const stamp = value => typeof value === 'string' && /T.*(Z|[+-]\d\d:\d\d)$/.test(value) ? Date.parse(value) : NaN;
-            const queued = stamp(queued_at), started = stamp(started_at), finished = stamp(finished_at);
-            const local = new Date(queued + 28800000).toISOString();
-            const delivered = status === 'DELIVERED' || status === 'PARTIAL';
-            const active = ['QUEUED', 'RUNNING', 'INTERRUPTED'].includes(status);
-            if (Object.keys(row).sort().join() !== keys || typeof request_id !== 'string' ||
-                !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(request_id) ||
-                (id && request_id !== id) || !['HOLDINGS','TW_CLOSE','DAILY'].includes(kind) ||
-                (!active && !delivered && !['BLOCKED','UNAVAILABLE'].includes(status)) ||
-                (status === 'PARTIAL' && kind !== 'DAILY') || local.slice(0, 10) !== day ||
-                (status === 'QUEUED' ? started_at !== null : !(status === 'INTERRUPTED' && started_at === null) && !(started >= queued)) ||
-                (active ? finished_at !== null : !(finished >= started))) throw new Error('INVALID_TASK');
-            if (id) {
-                const prefix = kind === 'DAILY' ? '個人研究日報｜' + day + '（臺北）\n' :
-                    kind === 'HOLDINGS' ? '個人持倉研究報告\n' : '台股盤後損益歸因（TWD）｜';
-                if (delivered ? typeof report !== 'string' || !report.startsWith(prefix) ||
-                    new TextEncoder().encode(report).length > 262144 ||
-                    (kind === 'TW_CLOSE' && !report.split('\n', 1)[0].includes(' → ' + day + '｜')) : report !== null)
-                    throw new Error('INVALID_REPORT');
-            }
-            return { request_id, kind, day, status, time: local.slice(11, 16), delivered, report };
-        }
-        const taskRows = ref([]), taskBody = ref(''), taskNotice = ref(''), taskBusy = ref(false);
-        const taskKinds = { HOLDINGS: '持倉研究', TW_CLOSE: '台股盤後', DAILY: '個人日報' };
-        const taskStates = { QUEUED: '排隊中', RUNNING: '執行中', INTERRUPTED: '已中斷', BLOCKED: '受阻',
-            UNAVAILABLE: '資料不可用', DELIVERED: '已交付', PARTIAL: '部分交付' };
-        const pendingTask = ref(null), taskKind = ref('HOLDINGS');
-        let taskRequest, taskAuth, taskChannel, taskExpiry, taskStamp;
-        function stopTaskShare() {
-            clearTimeout(taskExpiry);
-            taskChannel?.postMessage(null);
-            taskChannel?.close();
-            taskChannel = null;
-        }
-        function shareTasks() {
-            stopTaskShare();
-            const remaining = taskStamp + 60000 - Date.now();
-            if (!window.BroadcastChannel || !window.crypto?.randomUUID || !(remaining > 0) || !taskRows.value.length) {
-                taskNotice.value = '請先重新整理，並確認瀏覽器支援跨分頁分享。';
-                return;
-            }
-            const key = 'cloud-tasks-' + crypto.randomUUID();
-            const channel = new BroadcastChannel(key);
-            taskChannel = channel;
-            channel.onmessage = ({ data }) => {
-                if (channel === taskChannel && data === 'READ') channel.postMessage({
-                    version: 'AOS_CLOUD_TASKS_V1', sent: taskStamp,
-                    tasks: taskRows.value.map(({ day, kind, status }) => ({ day, kind, status }))
-                });
-            };
-            taskExpiry = setTimeout(stopTaskShare, remaining);
-            window.open('./hq.html#' + key, '_blank', 'noopener,noreferrer');
-        }
-        function closeTasks() {
-            stopTaskShare();
-            taskRequest?.abort();
-            taskRequest = null;
-            taskBusy.value = false;
-            taskRows.value = [];
-            taskNotice.value = taskBody.value = '';
-            pendingTask.value = null;
-        }
-        watch([currentTab, agentSection, isLoggedIn, cloudHydrated, performanceAttribution], closeTasks, { flush: 'sync' });
-        onMounted(() => {
-            window.addEventListener('pagehide', closeTasks);
-            taskAuth = supabase.auth.onAuthStateChange?.((event, session) => {
-                if (event === 'SIGNED_OUT' || session?.user?.id !== cloudWriteBaseline?.uid) closeTasks();
-            })?.data?.subscription;
-        });
-        onUnmounted(() => {
-            taskAuth?.unsubscribe();
-            window.removeEventListener('pagehide', closeTasks);
-            closeTasks();
-        });
-        async function cloudTask(mode, row = null) {
-            const uid = cloudWriteBaseline?.uid;
-            if (taskBusy.value || !uid || !isLoggedIn.value || !cloudHydrated.value) return;
-            const kind = taskKind.value;
-            const submit = mode === 'submit';
-            if (submit && (pendingTask.value || !Object.hasOwn(taskKinds, kind) ||
-                !window.confirm('確認派送「' + taskKinds[kind] + '」？雲端執行器將讀取持倉、交易與 NAV，並保存私人報告。'))) return;
-            const controller = new AbortController();
-            taskRequest = controller;
-            taskBusy.value = true;
-            taskBody.value = '';
-            taskNotice.value = '正在核對…';
-            stopTaskShare();
-            try {
-                const verify = async () => {
-                    const session = await croBounded(() => supabase.auth.getSession(), 10000, controller.signal);
-                    if (controller.signal.aborted || session.error || session.data?.session?.user?.id !== uid ||
-                        uid !== cloudWriteBaseline?.uid) throw new Error('AUTH');
-                };
-                await verify();
-                if (submit) pendingTask.value = { request_id: crypto.randomUUID(), kind };
-                const target = submit || mode === 'check' ? pendingTask.value : row;
-                const args = target ? { request_id: target.request_id } : {};
-                if (submit) Object.assign(args, { kind, expires_at: new Date(Date.now() + 50000).toISOString() });
-                const { data, error } = await croBounded(signal =>
-                    supabase.rpc(submit ? 'aos_task_submit_v1' : 'aos_task_read_v1', args).abortSignal(signal), 15000, controller.signal);
-                await verify();
-                if (error) {
-                    if (submit && ['42501','55006','22023','PGRST202'].includes(error.code)) pendingTask.value = null;
-                    throw error;
-                }
-                if (!target) {
-                    if (!Array.isArray(data) || data.length > 20) throw new Error('INVALID_LIST');
-                    const rows = data.map(item => taskRow(item));
-                    if (new Set(rows.map(item => item.request_id)).size !== rows.length) throw new Error('DUPLICATE');
-                    taskRows.value = rows;
-                    if (rows.some(item => item.request_id === pendingTask.value?.request_id)) pendingTask.value = null;
-                    taskNotice.value = rows.length ? '最近 ' + rows.length + ' 筆 · 臺北受理時間' : '尚無派送紀錄。';
-                } else if (!data && mode === 'check') {
-                    taskNotice.value = '尚查無原請求，請稍後再次核對。';
-                } else {
-                    const item = taskRow(data, submit ? null : target.request_id);
-                    if (item.request_id !== target.request_id || item.kind !== target.kind) throw new Error('MISMATCH');
-                    if (submit || mode === 'check') pendingTask.value = null;
-                    if (mode === 'read') taskBody.value = item.report || '';
-                    delete item.report;
-                    taskRows.value = [item];
-                    taskNotice.value = taskKinds[item.kind] + ' · ' + taskStates[item.status];
-                }
-                taskStamp = Date.now();
-            } catch {
-                if (controller.signal.aborted) return;
-                taskRows.value = [];
-                taskNotice.value = pendingTask.value ? '派送結果未確認，請核對原請求。' : '無法核對任務，請確認已啟用、登入及授權或有無同類任務執行中。';
-            } finally {
-                if (taskRequest === controller) {
-                    taskBusy.value = false;
-                    taskRequest = null;
-                }
-            }
-        }
-
         function dailyView(data, today) {
             if (data === null) return { label: '尚無雲端日報執行紀錄', body: '' };
             const states = new Map([
@@ -10955,6 +10816,302 @@ chartFire.update();
             if (invalid.length) reasons.push(`NAV history 有 ${invalid.length} 筆日期或資產值異常。`);
             return { reasons };
         });
+
+        function cloudTaskRow(data, today, withReport = false) {
+            if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('INVALID_CLOUD_TASK');
+            const kinds = new Map([
+                ['HOLDINGS', '持倉分析'],
+                ['TW_CLOSE', '台股盤後分析'],
+                ['DAILY', '個人研究日報']
+            ]);
+            const states = new Map([
+                ['QUEUED', '已受理排隊'],
+                ['RUNNING', '執行中'],
+                ['DELIVERED', '已交付'],
+                ['PARTIAL', '已交付，晨報缺件或過期'],
+                ['BLOCKED', '資料驗證未通過'],
+                ['UNAVAILABLE', '休市或行情缺件，未產生報告'],
+                ['INTERRUPTED', '已中斷（逾時、跨日或授權異動）']
+            ]);
+            const expectedKeys = withReport
+                ? 'day,finished_at,kind,queued_at,report,request_id,started_at,status'
+                : 'day,finished_at,kind,queued_at,request_id,started_at,status';
+            if (Object.keys(data).sort().join() !== expectedKeys) throw new Error('INVALID_CLOUD_TASK');
+            const { request_id, kind, day, queued_at, started_at, finished_at, status, report } = data;
+            const uuid4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+            const parseIso = value => typeof value === 'string' && /(?:Z|[+-]\d\d:\d\d)$/.test(value) ? Date.parse(value) : NaN;
+            const queuedMs = parseIso(queued_at);
+            const startedMs = started_at === null ? null : parseIso(started_at);
+            const finishedMs = finished_at === null ? null : parseIso(finished_at);
+            const delivered = status === 'DELIVERED' || status === 'PARTIAL';
+            const unfinished = status === 'QUEUED' || status === 'RUNNING' || status === 'INTERRUPTED';
+            if (!uuid4.test(request_id) || !kinds.has(kind) || !states.has(status) ||
+                (status === 'PARTIAL' && kind !== 'DAILY') ||
+                typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day > today ||
+                new Date(day).toISOString().slice(0, 10) !== day ||
+                !Number.isFinite(queuedMs) || new Date(queuedMs + 28800000).toISOString().slice(0, 10) !== day ||
+                (status === 'QUEUED' && started_at !== null) ||
+                (!['QUEUED', 'INTERRUPTED'].includes(status) && started_at === null) ||
+                (started_at !== null && (!Number.isFinite(startedMs) || startedMs < queuedMs)) ||
+                (unfinished ? finished_at !== null : (!Number.isFinite(finishedMs) || finishedMs < (startedMs ?? queuedMs)))) {
+                throw new Error('INVALID_CLOUD_TASK');
+            }
+            let body = '';
+            if (withReport) {
+                if (delivered) {
+                    const prefix = kind === 'DAILY' ? '個人研究日報｜' + day + '（臺北）\n' :
+                        kind === 'HOLDINGS' ? '個人持倉研究報告\n' : '台股盤後損益歸因（TWD）｜';
+                    if (typeof report !== 'string' || !report.startsWith(prefix) || new TextEncoder().encode(report).length > 262144 ||
+                        (kind === 'TW_CLOSE' && !report.split('\n', 1)[0].includes(' → ' + day + '｜')))
+                        throw new Error('INVALID_CLOUD_TASK');
+                    body = report;
+                } else if (report !== null) {
+                    throw new Error('INVALID_CLOUD_TASK');
+                }
+            }
+            return {
+                request_id, kind, kindLabel: kinds.get(kind), day, queued_at, started_at, finished_at,
+                status, statusLabel: states.get(status), delivered,
+                label: kinds.get(kind) + ' · ' + day + '（臺北） · ' + states.get(status),
+                body
+            };
+        }
+        function cloudTaskListView(rows, today) {
+            if (!Array.isArray(rows) || rows.length > 20) throw new Error('INVALID_CLOUD_TASK');
+            const seen = new Set();
+            return rows.map(row => {
+                const item = cloudTaskRow(row, today, false);
+                if (seen.has(item.request_id)) throw new Error('INVALID_CLOUD_TASK');
+                seen.add(item.request_id);
+                return item;
+            });
+        }
+        function cloudTaskSnapshot(items, sent) {
+            return {
+                version: 'AOS_CLOUD_TASKS_V1',
+                sent,
+                tasks: items.slice(0, 20).map(({ request_id, kind, day, queued_at, started_at, finished_at, status }) => ({
+                    request_id, kind, day, queued_at, started_at, finished_at, status
+                }))
+            };
+        }
+        const cloudTaskKind = ref('HOLDINGS');
+        const cloudTaskRows = ref([]);
+        const cloudTaskReport = ref(null);
+        const cloudTaskBusy = ref(false);
+        const cloudTaskStatus = ref('');
+        const cloudTaskPendingId = ref(null);
+        const cloudTaskSharing = ref(false);
+        const cloudTaskShareNotice = ref('');
+        let cloudTaskRequest, cloudTaskAuthSub, cloudTaskChannel, cloudTaskTimer;
+        function stopCloudTaskShare() {
+            if (!cloudTaskChannel) return;
+            clearTimeout(cloudTaskTimer);
+            cloudTaskChannel.postMessage(null);
+            cloudTaskChannel.close();
+            cloudTaskChannel = null;
+            cloudTaskSharing.value = false;
+            cloudTaskShareNotice.value = '已停止分享雲端任務狀態。';
+            window.removeEventListener('pagehide', stopCloudTaskShare);
+        }
+        function closeCloudTasks() {
+            cloudTaskRequest?.abort();
+            cloudTaskRequest = null;
+            cloudTaskBusy.value = false;
+            cloudTaskRows.value = [];
+            cloudTaskReport.value = null;
+            cloudTaskStatus.value = '';
+            cloudTaskPendingId.value = null;
+            stopCloudTaskShare();
+        }
+        watch([currentTab, agentSection, isLoggedIn, cloudHydrated, performanceAttribution], closeCloudTasks, { flush: 'sync' });
+        onMounted(() => {
+            window.addEventListener('pagehide', closeCloudTasks);
+            cloudTaskAuthSub = supabase.auth.onAuthStateChange?.((event, session) => {
+                if (event === 'SIGNED_OUT' || session?.user?.id !== cloudWriteBaseline?.uid) closeCloudTasks();
+            })?.data?.subscription;
+        });
+        onUnmounted(() => {
+            cloudTaskAuthSub?.unsubscribe();
+            window.removeEventListener('pagehide', closeCloudTasks);
+            closeCloudTasks();
+        });
+        function taipeiDayNow() {
+            return new Date(Date.now() + 28800000).toISOString().slice(0, 10);
+        }
+        async function verifyCloudTaskOwner(uid, controller) {
+            const session = await croBounded(() => supabase.auth.getSession(), 10000, controller.signal);
+            if (controller.signal.aborted || session.error || session.data?.session?.user?.id !== uid ||
+                uid !== cloudWriteBaseline?.uid) throw new Error('AUTH');
+        }
+        async function readCloudTasks() {
+            const uid = cloudWriteBaseline?.uid;
+            if (cloudTaskBusy.value || !uid || !isLoggedIn.value || !cloudHydrated.value) return;
+            const controller = new AbortController();
+            cloudTaskRequest = controller;
+            cloudTaskBusy.value = true;
+            try {
+                await verifyCloudTaskOwner(uid, controller);
+                const { data, error } = await croBounded(signal =>
+                    supabase.rpc('aos_task_read_v1').abortSignal(signal), 15000, controller.signal);
+                if (error) throw error;
+                await verifyCloudTaskOwner(uid, controller);
+                if (!controller.signal.aborted) {
+                    const list = cloudTaskListView(data, taipeiDayNow());
+                    cloudTaskRows.value = list;
+                    if (cloudTaskPendingId.value && list.some(r => r.request_id === cloudTaskPendingId.value)) {
+                        cloudTaskPendingId.value = null;
+                    }
+                    cloudTaskStatus.value = list.length
+                        ? '已讀取最近 ' + list.length + ' 筆雲端手動研究紀錄。'
+                        : '尚無雲端手動研究紀錄。';
+                }
+            } catch (error) {
+                if (!controller.signal.aborted) {
+                    cloudTaskRows.value = [];
+                    cloudTaskReport.value = null;
+                    cloudTaskStatus.value = error?.code === '42501'
+                        ? '權限不足或尚未安裝雲端手動研究佇列。'
+                        : '無法核對雲端任務列表，請確認登入與連線後重試。';
+                }
+            } finally {
+                if (cloudTaskRequest === controller) {
+                    cloudTaskBusy.value = false;
+                    cloudTaskRequest = null;
+                }
+            }
+        }
+        async function readCloudTaskById(requestId) {
+            const uid = cloudWriteBaseline?.uid;
+            if (cloudTaskBusy.value || !uid || !isLoggedIn.value || !cloudHydrated.value || typeof requestId !== 'string') return;
+            const controller = new AbortController();
+            cloudTaskRequest = controller;
+            cloudTaskBusy.value = true;
+            cloudTaskReport.value = null;
+            try {
+                await verifyCloudTaskOwner(uid, controller);
+                const { data, error } = await croBounded(signal =>
+                    supabase.rpc('aos_task_read_v1', { request_id: requestId }).abortSignal(signal), 15000, controller.signal);
+                if (error) throw error;
+                await verifyCloudTaskOwner(uid, controller);
+                if (!controller.signal.aborted) {
+                    if (data === null) {
+                        cloudTaskStatus.value = '查無此請求紀錄（' + requestId.slice(0, 8) + '）。未以舊報告替代。';
+                        return;
+                    }
+                    const row = cloudTaskRow(data, taipeiDayNow(), true);
+                    if (row.request_id !== requestId) throw new Error('INVALID_CLOUD_TASK');
+                    cloudTaskReport.value = row;
+                    if (cloudTaskPendingId.value === requestId) cloudTaskPendingId.value = null;
+                    cloudTaskStatus.value = row.delivered
+                        ? row.label + '（報告正文僅顯示於私人終端機）'
+                        : row.label + '（目前無可閱讀報告）';
+                }
+            } catch {
+                if (!controller.signal.aborted) {
+                    cloudTaskReport.value = null;
+                    cloudTaskStatus.value = '無法讀取單筆雲端研究報告，請確認登入與連線後重試。';
+                }
+            } finally {
+                if (cloudTaskRequest === controller) {
+                    cloudTaskBusy.value = false;
+                    cloudTaskRequest = null;
+                }
+            }
+        }
+        async function submitCloudTask() {
+            const uid = cloudWriteBaseline?.uid;
+            const kind = cloudTaskKind.value;
+            const labels = { HOLDINGS: '持倉分析', TW_CLOSE: '台股盤後分析', DAILY: '個人研究日報' };
+            if (cloudTaskBusy.value || cloudTaskPendingId.value || !uid || !isLoggedIn.value || !cloudHydrated.value || !Object.hasOwn(labels, kind)) return;
+            if (typeof window.confirm === 'function' && !window.confirm(
+                '確認送出雲端手動研究「' + labels[kind] + '」？\n雲端執行器會依授權讀取持倉、交易與 NAV，並在雲端保存私人報告。正文僅於私人終端機顯示。'
+            )) return;
+            const requestId = crypto.randomUUID();
+            const expiresAt = new Date(Date.now() + 45000).toISOString();
+            const controller = new AbortController();
+            cloudTaskRequest = controller;
+            cloudTaskBusy.value = true;
+            cloudTaskPendingId.value = requestId;
+            cloudTaskStatus.value = '正在送出雲端手動研究請求（' + requestId.slice(0, 8) + '）…';
+            try {
+                await verifyCloudTaskOwner(uid, controller);
+                const { data, error } = await croBounded(signal =>
+                    supabase.rpc('aos_task_submit_v1', { request_id: requestId, kind, expires_at: expiresAt }).abortSignal(signal),
+                    15000, controller.signal);
+                if (error) throw error;
+                await verifyCloudTaskOwner(uid, controller);
+                if (!controller.signal.aborted) {
+                    const row = cloudTaskRow(data, taipeiDayNow(), false);
+                    if (row.request_id !== requestId || row.kind !== kind) throw new Error('INVALID_CLOUD_TASK');
+                    cloudTaskPendingId.value = null;
+                    cloudTaskRows.value = [row, ...cloudTaskRows.value.filter(r => r.request_id !== row.request_id)].slice(0, 20);
+                    cloudTaskStatus.value = '已受理：' + row.label + '（請求 ' + row.request_id.slice(0, 8) + '）';
+                }
+            } catch (error) {
+                if (!controller.signal.aborted) {
+                    const code = error?.code;
+                    if (code === '42501') {
+                        cloudTaskPendingId.value = null;
+                        cloudTaskStatus.value = '尚未開通「' + labels[kind] + '」的雲端手動研究授權。';
+                    } else if (code === '55006') {
+                        cloudTaskPendingId.value = null;
+                        cloudTaskStatus.value = '同種類已有排隊或執行中任務，請先查詢最近紀錄。';
+                    } else if (code === '22023') {
+                        cloudTaskPendingId.value = null;
+                        cloudTaskStatus.value = '請求參數或效期無效，未受理。';
+                    } else {
+                        cloudTaskStatus.value = '未收到確認回覆（原請求 ' + requestId.slice(0, 8) + '），請先按「以原 ID 查詢」核對狀態，不會自動產生新 ID 或視為成功。';
+                    }
+                }
+            } finally {
+                if (cloudTaskRequest === controller) {
+                    cloudTaskBusy.value = false;
+                    cloudTaskRequest = null;
+                }
+            }
+        }
+        function shareCloudTasks() {
+            if (cloudTaskSharing.value) return stopCloudTaskShare();
+            const uid = cloudWriteBaseline?.uid;
+            if (!uid || !isLoggedIn.value || !cloudHydrated.value) return;
+            if (!window.BroadcastChannel || !window.crypto?.randomUUID) {
+                cloudTaskShareNotice.value = '此瀏覽器不支援跨分頁分享。';
+                return;
+            }
+            const key = 'cloud-tasks-' + crypto.randomUUID();
+            const channel = new BroadcastChannel(key);
+            cloudTaskChannel = channel;
+            cloudTaskSharing.value = true;
+            cloudTaskShareNotice.value = '等待 HQ 連線，請允許開啟新分頁。';
+            let busy = false;
+            cloudTaskTimer = setTimeout(() => {
+                stopCloudTaskShare();
+                cloudTaskShareNotice.value = '未收到 HQ 回應，已停止分享。';
+            }, 30000);
+            channel.onmessage = async event => {
+                if (channel !== cloudTaskChannel || busy || event.data !== 'READ') return;
+                if (uid !== cloudWriteBaseline?.uid || !isLoggedIn.value || !cloudHydrated.value) return stopCloudTaskShare();
+                clearTimeout(cloudTaskTimer);
+                cloudTaskTimer = setTimeout(stopCloudTaskShare, 125000);
+                busy = true;
+                try {
+                    const { data, error } = await supabase.rpc('aos_task_read_v1');
+                    if (error || channel !== cloudTaskChannel || uid !== cloudWriteBaseline?.uid ||
+                        !isLoggedIn.value || !cloudHydrated.value) return;
+                    const list = cloudTaskListView(data, taipeiDayNow());
+                    cloudTaskRows.value = list;
+                    channel.postMessage(cloudTaskSnapshot(list, Date.now()));
+                    cloudTaskShareNotice.value = '已連線 HQ · 僅分享最近 ' + list.length + ' 筆狀態摘要（不含報告正文）。';
+                } catch {
+                    if (channel === cloudTaskChannel) cloudTaskShareNotice.value = '無法核對雲端任務狀態，未傳送至 HQ。';
+                } finally {
+                    busy = false;
+                }
+            };
+            window.addEventListener('pagehide', stopCloudTaskShare);
+            window.open('./hq.html#' + key, '_blank', 'noopener,noreferrer');
+        }
 
         async function morningStatus(client) {
             const { data, error } = await client.rpc('morning_status_v1');
@@ -11484,8 +11641,8 @@ chartFire.update();
             terminalStatusLabel, terminalAxis,
             syncHoldingsHeaderScroll,
             agentProxyBusy, agentProxyStatus, agentProxyQuota, checkAgentProxy,
-            taskRows, taskBody, taskNotice, taskBusy, taskKind, taskKinds, taskStates, pendingTask, cloudTask, closeTasks, shareTasks,
             cloudDaily, dailyBusy, readDaily, closeDaily,
+            cloudTaskKind, cloudTaskRows, cloudTaskReport, cloudTaskBusy, cloudTaskStatus, cloudTaskPendingId, cloudTaskSharing, cloudTaskShareNotice, submitCloudTask, readCloudTasks, readCloudTaskById, closeCloudTasks, shareCloudTasks,
             liteBusy, liteStatus, checkGeminiLite,
             shadowData,shadowBusy,shadowStatus,loadShadowResearch,autonomousLatest,autonomousMaturity,autonomousSchedule,refreshAutonomousResearch,autonomousTelemetry,autonomousTelemetryBusy,autonomousTelemetryStatus,autonomousStatusLabel,autonomousReasonLabel,autonomousHealth,autonomousMaturityRows,autonomousCoverageLabel,autonomousDiagnosticLabel,rbPolicyDraft,rbPolicyVersion,rbPolicyBusy,rbPolicyMessage,rbPolicyConfirm,rbPolicyFields,rbLoadPolicyVersion,rbAppendPolicyVersion,rbPolicyParent,rbPreview,rbAudit,rbPreviewBusy,rbRunPreview,rbReplayPaths,mcOptBrowserAudit,mcOptBrowserBusy,runMcOptBrowserAudit,mcOptReportReadStatus,
             inferenceRows,inferenceRecord,inferenceReplay,inferenceBusy,inferenceStatus,inferenceModel,inferenceModels,inferenceInRate,inferenceOutRate,inferenceStats,inferenceAction,

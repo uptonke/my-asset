@@ -2156,8 +2156,46 @@ time {
 .task-state[data-tone='complete'] {
   color: #126250;
 }
+.task-state[data-tone='warn'] {
+  color: #8a4b00;
+}
 .task-state[data-tone='blocked'] {
   color: #9c301c;
+}
+.cloud-task-box {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: #f8fafd;
+}
+.cloud-task-box h3 {
+  margin: 0;
+}
+.cloud-task-head {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #edf2fa;
+  color: #485d77;
+  font-size: 13px;
+}
+.cloud-task-head[data-source='live'] {
+  background: #e1f6ef;
+  color: #126250;
+}
+.cloud-task-terminal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 9px;
+  font-weight: 600;
+  text-decoration: none;
+  text-align: center;
+  padding: 8px 12px;
 }
 .task-history-meta time {
   color: #485d77;
@@ -2531,11 +2569,4 @@ time {
 }
 .close-ready {
   color: #096654;
-}
-.cloud-summary {
-  white-space: pre-line;
-  max-height: 12rem;
-  overflow: auto;
-  font-size: 13px;
-  line-height: 1.7;
 }

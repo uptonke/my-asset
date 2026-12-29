@@ -1,75 +1,186 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import { taskSnapshot } from '../assets/hq/cloud-tasks.mjs';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { cloudTasksSummary } from '../assets/hq/cloud-tasks.mjs';
+import { cloudTasksView } from '../assets/hq/display.mjs';
 
-const source = fs.readFileSync('assets/js/src/app.bundle.source.js', 'utf8');
-const parse = new Function(source.slice(source.indexOf('function taskRow('), source.indexOf('const taskRows = ref(')) + 'return taskRow;')();
-const row = { request_id: '10000000-0000-4000-8000-000000000001', kind: 'DAILY', status: 'DELIVERED',
-  day: '2026-12-29', queued_at: '2026-12-28T16:15:00+00:00', started_at: '2026-12-28T16:16:00Z',
-  finished_at: '2026-12-28T16:17:00Z' };
-const report = '個人研究日報｜2026-12-29（臺北）\n合成';
-test('owner task receipts bind the request, date, state and private text', () => {
-  assert.equal(parse(row).time, '00:15');
-  assert.equal(parse({ ...row, report }, row.request_id).report, report);
-  for (const change of [{ ticket: 'secret' }, { day: '2026-12-28' }, { status: 'QUEUED' },
-    { finished_at: null }, { kind: 'TRADE' }, { report }]) assert.throws(() => parse({ ...row, ...change }));
-  assert.throws(() => parse({ ...row, report }, 'wrong'));
-  assert.throws(() => parse({ ...row, report: 'wrong' }, row.request_id));
-});
-test('HQ accepts only a recent status snapshot without IDs or reports', () => {
-  const sent = Date.parse(row.finished_at);
-  const item = { day: row.day, kind: row.kind, status: row.status };
-  const frame = { version: 'AOS_CLOUD_TASKS_V1', sent, tasks: [item] };
-  assert.match(taskSnapshot(frame, sent), /已交付/);
-  assert.equal(taskSnapshot(frame, sent + 60001), null);
-  for (const change of [{ report }, { request_id: row.request_id }, { kind: 'TRADE' }, { status: 'APPROVED' }])
-    assert.equal(taskSnapshot({ ...frame, tasks: [{ ...item, ...change }] }, sent), null);
-  assert.equal(taskSnapshot({ ...frame, report }, sent), null);
+const src = readFileSync('assets/js/src/app.bundle.source.js', 'utf8');
+const req1 = '11111111-1111-4111-8111-111111111111';
+const req2 = '22222222-2222-4222-8222-222222222222';
+const day = '2026-12-29';
+const summaryRow = {
+  request_id: req1,
+  kind: 'HOLDINGS',
+  day,
+  queued_at: '2026-12-29T01:00:00Z',
+  started_at: '2026-12-29T01:00:10Z',
+  finished_at: '2026-12-29T01:01:00Z',
+  status: 'DELIVERED',
+};
+const fullRow = { ...summaryRow, report: '個人持倉研究報告\n合成測試內容' };
+
+test('HQ cloudTasksSummary validates AOS_CLOUD_TASKS_V1 and rejects reports, private fields, or stale snapshots', () => {
+  const now = Date.parse('2026-12-29T02:00:00Z');
+  const valid = { version: 'AOS_CLOUD_TASKS_V1', sent: now - 1000, tasks: [summaryRow] };
+  const parsed = cloudTasksSummary(valid, now);
+  assert.equal(parsed?.tasks.length, 1);
+  assert.equal(parsed.tasks[0].request_id, req1);
+  assert.equal(parsed.tasks[0].status, 'DELIVERED');
+
+  const empty = cloudTasksSummary({ version: 'AOS_CLOUD_TASKS_V1', sent: now, tasks: [] }, now);
+  assert.deepEqual(empty?.tasks, []);
+
+  for (const bad of [
+    null,
+    { ...valid, version: 'V2' },
+    { ...valid, sent: now + 1 },
+    { ...valid, sent: now - 15001 },
+    { ...valid, extra: true },
+    { ...valid, tasks: [fullRow] },
+    { ...valid, tasks: [{ ...summaryRow, owner_uid: 'secret' }] },
+    { ...valid, tasks: [{ ...summaryRow, ticket: req2 }] },
+    { ...valid, tasks: [{ ...summaryRow, amount: 100 }] },
+    { ...valid, tasks: [{ ...summaryRow, status: 'PARTIAL' }] }, // PARTIAL only allowed for DAILY
+    { ...valid, tasks: [{ ...summaryRow, status: 'INTERRUPTED', finished_at: '2026-12-29T01:01:00Z' }] },
+    { ...valid, tasks: [summaryRow, summaryRow] },
+  ]) {
+    assert.equal(cloudTasksSummary(bad, now), null);
+  }
 });
 
-test('uncertain submit checks the original UUID and sign-out discards an in-flight report', async () => {
-  let change, release, entered;
-  const reading = new Promise(resolve => { entered = resolve; });
-  const calls = [];
-  const client = {
+test('cloudTasksView distinguishes unknown vs live, labels all statuses, and enforces plain Terminal href', () => {
+  const unknown = cloudTasksView(null, 'https://evil.example/?x=1');
+  assert.equal(unknown.source, 'unknown');
+  assert.equal(unknown.href, './index.html');
+  assert.deepEqual(unknown.items, []);
+  assert.match(unknown.head, /未連線/);
+  assert.doesNotMatch(unknown.head, /已交付|正常/);
+
+  const now = Date.parse('2026-12-29T02:00:00Z');
+  const live = cloudTasksView({
+    sent: now,
+    tasks: [
+      { ...summaryRow, request_id: req2, kind: 'DAILY', status: 'PARTIAL' },
+      { ...summaryRow, status: 'INTERRUPTED', finished_at: null },
+    ],
+  }, './index.html');
+  assert.equal(live.source, 'live');
+  assert.equal(live.items.length, 2);
+  assert.equal(live.items[0].kindLabel, '個人研究日報');
+  assert.match(live.items[0].stateLabel, /晨報/);
+  assert.equal(live.items[1].tone, 'blocked');
+  assert.match(live.items[1].stateLabel, /已中斷/);
+  assert.match(live.scope, /正文.*私人終端機/);
+});
+
+test('Terminal cloudTaskRow, submitCloudTask, readCloudTaskById enforce confirmation, timeout ID retention, and logout clearing', async () => {
+  const sliceStart = src.indexOf('function cloudTaskRow(');
+  const sliceEnd = src.indexOf('async function morningStatus(');
+  assert.ok(sliceStart > 0 && sliceEnd > sliceStart, 'Terminal cloud task helpers must exist in app.bundle.source.js');
+
+  let authChange, pendingResolve;
+  const session = { user: { id: 'owner' } };
+  const rpcCalls = [];
+  const supabase = {
     auth: {
-      getSession: async () => ({ data: { session: { user: { id: 'owner' } } } }),
-      onAuthStateChange(fn) { change = fn; }
+      getSession: async () => ({ data: { session } }),
+      onAuthStateChange(fn) { authChange = fn; },
     },
     rpc(name, args) {
-      calls.push([name, args]);
-      return { abortSignal: async () => {
-        if (name === 'aos_task_submit_v1') throw new Error('lost');
-        if (calls.length === 2) return { data: { ...row, report } };
-        entered();
-        return new Promise(resolve => { release = resolve; });
-      } };
-    }
+      rpcCalls.push([name, args]);
+      if (name === 'aos_task_submit_v1') {
+        return {
+          abortSignal: async () => ({
+            data: { ...summaryRow, request_id: args.request_id, kind: args.kind, started_at: null, finished_at: null, status: 'QUEUED' },
+            error: null,
+          }),
+        };
+      }
+      if (name === 'aos_task_read_v1' && args?.request_id) {
+        return { abortSignal: async () => ({ data: { ...fullRow, request_id: args.request_id }, error: null }) };
+      }
+      return { abortSignal: async () => ({ data: [summaryRow], error: null }) };
+    },
   };
-  const setup = new Function('supabase', 'window', 'crypto', `
+
+  const setup = new Function('supabase', 'window', `
     const ref = value => ({ value }), onMounted = fn => fn(), watch = () => {}, onUnmounted = () => {};
     const currentTab = ref('agent'), agentSection = ref('review'), isLoggedIn = ref(true),
       cloudHydrated = ref(true), performanceAttribution = ref(null), cloudWriteBaseline = { uid: 'owner' };
-    ${source.slice(source.indexOf('class CroError'), source.indexOf('function croParseResponse('))}
-    ${source.slice(source.indexOf('function taskRow('), source.indexOf('function dailyView('))}
-    return { taskKind, cloudTask, taskRows, taskBody, pendingTask };
+    ${src.slice(src.indexOf('class CroError'), src.indexOf('async function croBounded('))}
+    ${src.slice(src.indexOf('async function croBounded('), src.indexOf('\n}', src.indexOf('async function croBounded(')) + 2)}
+    ${src.slice(sliceStart, sliceEnd)}
+    return { cloudTaskRow, cloudTaskListView, cloudTaskSnapshot, cloudTaskKind, cloudTaskRows, cloudTaskReport, cloudTaskStatus, cloudTaskPendingId, submitCloudTask, readCloudTasks, readCloudTaskById, closeCloudTasks };
   `);
-  const app = setup(client, Object.assign(new EventTarget(), { confirm: () => true }), { randomUUID: () => row.request_id });
-  app.taskKind.value = 'DAILY';
-  await app.cloudTask('submit');
-  await app.cloudTask('submit');
-  assert.equal(calls.length, 1);
-  assert.equal(app.pendingTask.value.request_id, row.request_id);
-  await app.cloudTask('check');
-  assert.deepEqual(calls[1], ['aos_task_read_v1', { request_id: row.request_id }]);
-  assert.equal(app.pendingTask.value, null);
-  assert.equal(app.taskBody.value, '');
-  const pending = app.cloudTask('read', app.taskRows.value[0]);
-  await reading;
-  change('SIGNED_OUT', null);
-  release({ data: { ...row, report } });
-  await pending;
-  assert.deepEqual(app.taskRows.value, []);
-  assert.equal(app.taskBody.value, '');
+
+  const win = new EventTarget();
+  win.confirm = () => true;
+  const api = setup(supabase, win);
+
+  // Strict row validation
+  assert.equal(api.cloudTaskRow(fullRow, day, true).body, fullRow.report);
+  assert.throws(() => api.cloudTaskRow({ ...fullRow, owner_uid: 'x' }, day, true));
+  assert.throws(() => api.cloudTaskRow({ ...summaryRow, report: 'leak' }, day, false));
+  assert.throws(() => api.cloudTaskRow({ ...fullRow, status: 'BLOCKED' }, day, true));
+  assert.throws(() => api.cloudTaskRow({ ...summaryRow, status: 'PARTIAL', report: 'x' }, day, true));
+
+  assert.throws(() => api.cloudTaskRow({ ...fullRow, day: '2026-12-28' }, day, true));
+  assert.throws(() => api.cloudTaskRow({ ...fullRow, started_at: null }, day, true));
+  assert.throws(() => api.cloudTaskRow({ ...fullRow, kind: 'DAILY' }, day, true));
+
+  // Snapshot never leaks report
+  const snap = api.cloudTaskSnapshot([api.cloudTaskRow(summaryRow, day, false)], Date.now());
+  assert.equal(snap.version, 'AOS_CLOUD_TASKS_V1');
+  assert.equal('report' in snap.tasks[0], false);
+
+  // Submit sends ONLY request_id (UUID v4), kind, expires_at within 60s
+  api.cloudTaskKind.value = 'HOLDINGS';
+  await api.submitCloudTask();
+  const [submitName, submitArgs] = rpcCalls.find(([n]) => n === 'aos_task_submit_v1');
+  assert.equal(submitName, 'aos_task_submit_v1');
+  assert.deepEqual(Object.keys(submitArgs).sort(), ['expires_at', 'kind', 'request_id']);
+  assert.equal(submitArgs.kind, 'HOLDINGS');
+  assert.match(submitArgs.request_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.equal(api.cloudTaskPendingId.value, null);
+
+  // Timeout preserves original request_id for lookup without auto-resending
+  supabase.rpc = (name, args) => {
+    if (name === 'aos_task_submit_v1') return { abortSignal: async () => { throw new Error('TIMEOUT'); } };
+    if (name === 'aos_task_read_v1' && args?.request_id) return { abortSignal: async () => ({ data: { ...fullRow, request_id: args.request_id }, error: null }) };
+    return { abortSignal: async () => ({ data: [], error: null }) };
+  };
+  await api.submitCloudTask();
+  const retainedId = api.cloudTaskPendingId.value;
+  assert.match(retainedId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.match(api.cloudTaskStatus.value, /原 ID|未收到確認/);
+
+  await api.submitCloudTask();
+  assert.equal(api.cloudTaskPendingId.value, retainedId);
+  const originalRpc = supabase.rpc;
+  supabase.rpc = () => ({ abortSignal: async () => ({ data: fullRow }) });
+  await api.readCloudTaskById(retainedId);
+  assert.equal(api.cloudTaskReport.value, null);
+  assert.equal(api.cloudTaskPendingId.value, retainedId);
+  supabase.rpc = originalRpc;
+
+  // Lookup by original ID loads plaintext report and clears pending ID
+  await api.readCloudTaskById(retainedId);
+  assert.equal(api.cloudTaskReport.value?.body, fullRow.report);
+  assert.equal(api.cloudTaskPendingId.value, null);
+
+  // Logout immediately clears report, rows, and pending state
+  authChange('SIGNED_OUT', null);
+  assert.equal(api.cloudTaskReport.value, null);
+  assert.deepEqual(api.cloudTaskRows.value, []);
+
+  // In-flight response after account switch is discarded
+  let started;
+  const ready = new Promise(done => { started = done; });
+  supabase.rpc = () => ({ abortSignal: () => new Promise(done => { pendingResolve = done; started(); }) });
+  const inflight = api.readCloudTaskById(req1);
+  await ready;
+  authChange('SIGNED_IN', { user: { id: 'other' } });
+  pendingResolve({ data: fullRow, error: null });
+  await inflight;
+  assert.equal(api.cloudTaskReport.value, null);
 });
