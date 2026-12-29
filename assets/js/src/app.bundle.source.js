@@ -1972,6 +1972,7 @@ ${JSON.stringify(croCompact(candidates))}
             return econDetail.value?.reportId === parent.report_id ? econDetail.value.data : null;
         });
         // Private estimator workspace. Select only precomputed, same-vintage results.
+        const labOptionsOpen = ref(false);
         const labTab = ref(0), labIntercept = ref(0), labAsset = ref(0), labSquared = ref(0), labShock = ref(0);
         const labNames = ['全球股票','台灣股票'];
         const labNum = (x, digits=4) => Number.isFinite(x) ? x.toFixed(digits) : '—';
@@ -10204,6 +10205,7 @@ chartFire.update();
             if (!tab) return;
             if (tab === 'econometrics' || Object.hasOwn(econPages, tab)) {
                 econControlsOpen.value = false;
+                labOptionsOpen.value = false;
                 econPage.value = tab;
                 currentTab.value = 'econometrics';
             } else currentTab.value = tab;
@@ -11291,7 +11293,7 @@ chartFire.update();
 
         return {
             filteredHoldingsGroups, holdingsVisibleStats, analyticsViewMode, holdingsActionFilter, holdingsViewOptions, holdingsSortOptions, holdingsActionSummary, holdPlanByTicker, goToTab, historyIntegrityRisk, historyIntegrityBadge, alertCenterItems, alertCenterSections, tradeBufferBasePct, tradeBufferPresets, tradeBufferProfile, applyTradeBuffer, nudgeTradeBuffer, rebalanceCockpitRows, rebalanceCockpitBuckets, tradeBufferSummary, rebalancePostTradeEstimate, txPreview,
-            currentTab, econPages, econPage, econControlsOpen, showHistoryModal, isUpdating,
+            currentTab, econPages, econPage, econControlsOpen, labOptionsOpen, showHistoryModal, isUpdating,
             rosAllowed, rosActive, rosLayout, rosInspector, rosTray, rosTrayTab, rosSelectedHolding, rosAllHoldings, rosHoldingResults, rosHoldingMatchCount, rosSelectedHoldingDetail, rosEvidenceRows, rosTaskRows, rosQuery, rosCurrent, rosResults, rosIsMigrated, rosInspectorSummary, setResearchLayout, setResearchTrayTab, onResearchTrayTabKey, selectResearchHolding, clearResearchHolding, toggleResearchInspector, toggleResearchTray, closeResearchInspector, closeResearchTray, openResearchPalette, closeResearchPalette, onResearchPaletteClosed, chooseResearchRoute, onResearchPaletteKey,
             policyMinDate, policyDisplayStatus, policyBuckets, policyLimitFields, policyConsole, policyBusy, policyError, policyNotice, policyDraft, policyPreview, policyConfirmed, policyHistory, policyTotal, policyValidation, policyLoad, policyNewDraft, policyCopyResearch, policyPrepare, policyApprove,
             transactions, groupedHoldings, filteredGroupedHoldings, categoryTotals, riskTotals, portfolioStats,

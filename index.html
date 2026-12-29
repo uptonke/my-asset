@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="assets/css/99-aloc-workspace.css?v=aloc-v463a-ui467">
 <link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=ui-responsive-v120-ci1-weights1">
 <link rel="stylesheet" href="assets/css/99-attr-workspace.css?v=attr-v464a-ui467">
-<link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610-lab1-focus1-nav2-weekly1">
+<link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610-lab1-focus1-nav2-weekly1-mobile1">
 <link rel="stylesheet" href="assets/css/99-audt-workspace.css?v=audt-ui4918-compact">
 <link rel="stylesheet" href="assets/css/98-port-overview.css?v=port-context1">
 <link rel="stylesheet" href="assets/css/99-perf-workspace.css?v=perf-v466-ui467-active1">
@@ -1935,12 +1935,14 @@
                         </details>
                         </section>
                         <section id="research-econometrics" v-show="currentTab === 'econometrics'" class="terminal-page research-group management-group terminal-research-page" aria-label="金融計量研究">
-                            <div class="research-group-head management-group-head"><div><h3>{{ econPages[econPage] || '金融計量研究' }}</h3><span>僅供研究 · RESEARCH_ONLY</span></div><button type="button" class="management-back" @click="goToTab('summary')">返回總覽</button></div>
+                            <div class="research-group-head management-group-head"><div><h3>{{ econPages[econPage] || '金融計量研究' }}</h3><span>僅供研究 · RESEARCH_ONLY</span><strong class="econ-mobile-status" v-if="performanceAttribution">{{ econPage==='econometrics' && econDetailError ? '明細讀取失敗' : econPage==='econometrics' && econDetailBusy ? '明細讀取中' : weeklyResearch.rows.find(row => row.key===econPage)?.text }}</strong></div><button type="button" class="management-back" @click="goToTab('summary')">返回總覽</button></div>
 
                             <div class="terminal-report-source">私人報告 NAV 截至 <strong>{{ performanceAttribution?.nav_as_of || '—' }}</strong> · 基礎資料生成 <time :datetime="performanceAttribution?.ops_metadata?.base_generated_at || performanceAttribution?.generated_at || null">{{ riskTaipeiTime(performanceAttribution?.ops_metadata?.base_generated_at || performanceAttribution?.generated_at) }}</time></div>
                             <div v-if="!performanceAttribution" class="management-notice">尚無有效私人報告，或流水帳／NAV 已變更。請更新私人報告後重新整理。</div>
-                            <p v-if="performanceAttribution && econPage==='econometrics'" class="terminal-report-source" role="status">
-                                <template v-if="labData?.gmm?.status==='OK' && Number.isFinite(labData.gmm.p_value)">因子定價 · {{ labData.n }} 週截至 {{ labData.end }} · Hansen J 檢定 p {{ labP(labData.gmm.p_value) }}，{{ labData.gmm.p_value < 0.05 ? '在 5% 水準拒絕定價限制' : '在 5% 水準未拒絕定價限制' }}。</template>
+                            <p v-if="performanceAttribution && econPage==='econometrics'" class="terminal-report-source econ-finding" role="status">
+                                <template v-if="labData && labTab===1">{{ labNames[labAsset] }}週報酬 · {{ labView.tests?.status==='OK' ? '5% 水準下，'+labView.decision : '本期無可用的平穩性檢定結果' }}。</template>
+                                <template v-else-if="labData && labTab===2">多變量分析 · {{ labData.var?.status==='OK' ? (labData.var.stable ? '週報酬 VAR 穩定' : '週報酬 VAR 不穩定，停止脈衝反應推論') : '週報酬 VAR 無法估計' }}。</template>
+                                <template v-else-if="labData?.gmm?.status==='OK' && Number.isFinite(labData.gmm.p_value)">因子定價 · {{ labData.n }} 週截至 {{ labData.end }} · Hansen J 檢定 p {{ labP(labData.gmm.p_value) }}，{{ labData.gmm.p_value < 0.05 ? '在 5% 水準拒絕定價限制' : '在 5% 水準未拒絕定價限制' }}。</template>
                                 <template v-else>{{ econDetailBusy ? econDetailProgress : econDetailError ? '計量明細讀取失敗，可在下方重試。' : econDisplayReport ? '本期無可用的因子定價檢定結果。' : '計量明細尚未載入。' }}</template>
                             </p>
                             <div v-if="performanceAttribution && isLoggedIn && cloudHydrated" class="terminal-report-source">
@@ -2289,10 +2291,21 @@
 <template v-if="labData && labView">
 <p>{{ labData.start }} 至 {{ labData.end }} · {{ labData.n }} 週 · 當期報告預先計算，切換設定不會重新估計。</p>
 <div class="lab-switch" role="group" aria-label="研究類型">
-<button v-for="(name,i) in ['因子定價','時間序列診斷','多變量分析']" :key="name" type="button" :aria-pressed="labTab===i" @click="labTab=i">{{ name }}</button>
+<button v-for="(name,i) in ['因子定價','時間序列診斷','多變量分析']" :key="name" type="button" :aria-pressed="labTab===i" @click="labTab=i; labOptionsOpen=false">{{ name }}</button>
+</div>
+<button type="button" class="lab-options-toggle" aria-controls="lab-options" :aria-expanded="labOptionsOpen" @click="labOptionsOpen=!labOptionsOpen">
+<span>設定 · {{ labTab===0 ? (labIntercept ? '含截距' : '不含截距') : labTab===1 ? labNames[labAsset]+' · '+(labSquared ? '平方週報酬' : '週報酬') : labNames[labShock]+' → '+labNames[1-labShock] }}</span>
+<span aria-hidden="true">{{ labOptionsOpen ? '−' : '+' }}</span>
+</button>
+<div id="lab-options" class="lab-switch" :class="{'is-open':labOptionsOpen}">
+<label v-if="labTab===0">橫斷面截距 <select v-model="labIntercept"><option :value="0">不含截距</option><option :value="1">含截距</option></select></label>
+<template v-else-if="labTab===1">
+<label>基準 <select v-model="labAsset"><option v-for="(name,i) in labNames" :value="i">{{ name }}</option></select></label>
+<label>自相關序列 <select v-model="labSquared"><option :value="0">週報酬</option><option :value="1">平方週報酬</option></select></label>
+</template>
+<label v-else>衝擊方向 <select v-model="labShock"><option :value="0">全球股票 → 台灣股票</option><option :value="1">台灣股票 → 全球股票</option></select></label>
 </div>
 <div v-if="labTab===0" class="lab-body">
-<label>橫斷面截距 <select v-model="labIntercept"><option :value="0">不含截距</option><option :value="1">含截距</option></select></label>
 <p>全球股票為單一市場因子。台股、黃金、加密資產與市場均扣除現金基準報酬。現金代理含匯率風險，非無風險利率。</p>
 <template v-if="labView.m?.status==='OK'">
 <div class="lab-metrics">
@@ -2308,12 +2321,11 @@
 <p v-else>GMM 缺少完整基準或無法識別，暫無檢定結果。</p>
 </div>
 <div v-else-if="labTab===1" class="lab-body">
-<div class="lab-switch">
-<label>基準 <select v-model="labAsset"><option v-for="(name,i) in labNames" :value="i">{{ name }}</option></select></label>
-<label>自相關序列 <select v-model="labSquared"><option :value="0">週報酬</option><option :value="1">平方週報酬</option></select></label>
-</div>
 <template v-if="labAsset===0">
+<details class="lab-method"><summary>全球股票的取價日與匯率口徑</summary>
 <p>全球股票以台北週六為週界，採週五或之前最近的美股交易日調整收盤價。休市依交易日曆回溯，應有報價缺漏時不補值。美元兌台幣取週五或之前最多 4 天的報價。</p>
+<p>股價採交易所當地日期，匯率主來源採 UTC 日期，備援採供應商當地日期。日期核對無法確認收盤時刻同步，負自相關本身不能證明週界錯置。</p>
+</details>
 <template v-for="audit in [labData.global_alignment]">
 <template v-if="audit?.status==='OK' || audit?.status==='CHECK'">
 <p>{{ audit.symbol }} · 日期與台幣報酬核對通過 {{ audit.verified }} / {{ labData.n }} 週。含期初共 {{ audit.marks }} 個取價日，休市回溯 {{ audit.holiday_sessions }} 次，股匯日期不同 {{ audit.different_dates }} 次。</p>
@@ -2326,7 +2338,6 @@
 </template>
 <p v-else>本期報告沒有逐週核對結果。</p>
 </template>
-<p>股價採交易所當地日期，匯率主來源採 UTC 日期，備援採供應商當地日期。日期核對無法確認收盤時刻同步，負自相關本身不能證明週界錯置。</p>
 </template>
 <template v-if="labView.tests?.status==='OK'">
 <div class="lab-metrics">
@@ -2339,7 +2350,6 @@
 <p v-else>平穩性檢定無法使用，請檢查該基準的週報酬。</p>
 </div>
 <div v-else class="lab-body">
-<label>衝擊方向 <select v-model="labShock"><option :value="0">全球股票 → 台灣股票</option><option :value="1">台灣股票 → 全球股票</option></select></label>
 <p v-if="labData.var?.status==='OK'">週報酬 VAR({{ labData.var.lag }}) · BIC · {{ labData.var.stable?'穩定':'不穩定，停止脈衝反應推論' }} · 殘差白噪音 p {{ labP(labData.var.whiteness.p_value) }}</p>
 <p v-else>週報酬 VAR 無法估計。</p>
 <template v-if="labData.vecm?.trace">
@@ -2363,7 +2373,7 @@
 </tbody></table></div>
 <p>定價誤差＝平均超額報酬減去模型估計報酬。正值表示模型低估，負值表示高估。單項誤差的大小無法判定該資產對溢酬差異的貢獻。</p>
 </div>
-<div v-else-if="labView.rows.length" class="lab-chart" :key="labView.title+labSquared+labAsset">
+<div v-else-if="labView.rows.length" class="lab-chart" :key="labView.title+labSquared+labAsset" :tabindex="labView.rows.length>5 ? 0 : null" :aria-label="labView.title" role="region">
 <h5>{{ labView.title }} · {{ labView.unit }}</h5>
 <div v-for="row in labView.rows" :key="row.label" class="lab-row">
 <span>{{ row.label }}</span><span class="lab-track" aria-hidden="true"><i :style="row.style"></i></span><b>{{ row.display }}</b>
@@ -11123,7 +11133,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1-shanken1-detail1-mcstate1-valuation1-focus1-lite1-holdstatus1-nav2-quant1-morning2-weekly1-morning3"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1-shanken1-detail1-mcstate1-valuation1-focus1-lite1-holdstatus1-nav2-quant1-morning2-weekly1-morning3-mobile1"></script>
 <script src="assets/js/quant-main-display.js?v=ui-ia-v110"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>

@@ -159,3 +159,25 @@
     .weekly-modules button {display:grid;grid-template-columns:1fr 1fr;align-items:center;min-height:44px}
     .weekly-modules strong {margin:0;text-align:right}
 }
+
+#research-econometrics .lab-options-toggle,#research-econometrics .econ-mobile-status {display:none}
+#research-econometrics .lab-method summary {cursor:pointer}
+@media(max-width:600px) {
+  #research-econometrics .econ-mobile-status {display:block;font-size:14px;overflow-wrap:anywhere}
+  #research-econometrics .lab-chart:has(>.lab-row:nth-of-type(6)) {max-height:45vh;overflow-y:auto}
+  #research-econometrics .lab-chart:has(>.lab-row:nth-of-type(6)) h5 {position:sticky;top:0;z-index:1;background:#101a2a;padding:6px 0}
+  #research-econometrics .econ-finding {font-size:15px!important;line-height:1.6;color:#e4edf9;border-left:3px solid #83baff;padding:6px 10px}
+  #research-econometrics :is(.research-module-body,.lab-body,.lab-chart,.lab-metrics,.mc-section,.risk-econ-toolbar,.lab-switch) {min-width:0;max-width:100%;overflow-wrap:anywhere}
+  #research-econometrics :is(.research-table-scroll,.mc-table-wrap,.overflow-x-auto) {min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+  #research-econometrics :is(.research-table-scroll,.mc-table-wrap) :is(th,td) {white-space:nowrap}
+  #research-econometrics .lab-switch[role="group"] {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  #research-econometrics .lab-switch button {min-height:44px;align-self:stretch;line-height:1.4;padding:4px 2px}
+  #research-econometrics .lab-options-toggle {display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px;text-align:left}
+  #research-econometrics #lab-options:not(.is-open) {display:none}
+  #research-econometrics :is(#lab-options,.risk-econ-toolbar) label {display:grid;grid-template-columns:minmax(0,1fr);gap:5px;width:100%;min-width:0}
+  #research-econometrics :is(select,input) {max-width:100%;min-width:0;min-height:44px;font-size:16px!important}
+  #research-econometrics .lab-metrics {grid-template-columns:minmax(0,1fr)}
+  #research-econometrics .lab-metrics>div {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px;padding:6px 8px}
+  #research-econometrics .lab-metrics strong {font-size:15px;text-align:right;margin-left:auto}
+  #research-econometrics .lab-method summary {padding:11px 0}
+}
