@@ -90,6 +90,8 @@ CI 由 Validation Gate 在既有拋棄式資料庫執行 `tests/aos_weekly_statu
 
 ## Q-9 獨立登入雲端週報
 
+後續版本擴充為[Q-10 雲端 HQ](AOS_HQ_CLOUD.zh-TW.md)，以下記錄 Q-9 原始交付。
+
 由 HQ 設定選「獨立登入雲端週報」或直接開啟 `weekly-hq.html`，使用既有電子郵件和密碼。
 登入頁在同一分頁載入 HQ，無須開啟 Portfolio Terminal。量化研究部顯示週報狀態，
 風險管理部顯示提醒，正文仍需另行在終端機登入。此入口只提供週報，沒有同步其他部門。

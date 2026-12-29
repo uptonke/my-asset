@@ -103,7 +103,7 @@ function updateMeetingReplay(panel, frame, show, selected, meetingActions) {
     head.dataset.source = 'unknown';
     panel.append(
       head,
-      node('p', 'guide', '僅在投資終端機登入並分享雲端手動研究，且選取含有效協作紀錄（AOS_MEETING_V1）的已交付任務時顯示。不以報告文字、任務狀態或員工編制推測出席；此區為歷史協作回放，非即時會議。'),
+      node('p', 'guide', '登入雲端 HQ 或由投資終端機分享雲端手動研究後，選取含有效協作紀錄（AOS_MEETING_V1）的已交付任務時顯示。不以報告文字、任務狀態或員工編制推測出席；此區為歷史協作回放，非即時會議。'),
     );
     if (hasTasks) {
       const go = node('button', 'link replay-pick', '前往 AOS 任務選取已交付任務');
@@ -309,7 +309,7 @@ function monitorResult(panel, monitor) {
         pin.title = monitor.pin;
         result.append(pin);
       }
-      result.append(node('p', 'guide', '由投資終端機同步 Supabase 公開盤後狀態（aos_close.reports），不含私人持倉；下方本機 hq.json 為選用。'));
+      result.append(node('p', 'guide', '由雲端 HQ 或投資終端機同步 Supabase 公開盤後狀態（aos_close.reports），不含私人持倉；下方本機 hq.json 為選用。'));
       return;
     }
     result.append(node('p', '', live ? '本次連線尚無執行紀錄' : '尚無可查驗的執行結果'));

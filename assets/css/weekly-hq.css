@@ -35,7 +35,9 @@ a, output { text-align: center; }
 output { padding: .6rem 1rem; font-size: .92rem; }
 form:not([hidden]) ~ output { margin-bottom: auto; }
 header { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; padding: .4rem .7rem; background: white; }
-header b { margin-right: auto; }
+header b { color: #116c68; }
+#daily { margin-right: auto; font-size: .9rem; }
+@media (max-width: 540px) { #daily:not(:empty) { order: 1; width: 100%; } header b { margin-right: auto; } }
 iframe { width: 100%; flex: 1 1 auto; height: 0; border: none; }
 main:has(iframe) { height: 100dvh; }
 main:has(iframe) output:empty { display: none; }
