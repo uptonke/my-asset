@@ -1984,6 +1984,29 @@ ${JSON.stringify(croCompact(candidates))}
                 w?.version===1 && w.research_only===true && w.execution_permission===false &&
                 w.status==='OK' && w.end===report.panel?.timestamps?.at(-1) ? w : null;
         });
+        function labSeriesChart(rows, irf) {
+            if (rows.length < 2 || rows.some(row => !Number.isFinite(row.value))) return null;
+            const band = irf && rows.every(r => Number.isFinite(r.low) && Number.isFinite(r.high) && r.low <= r.high);
+            const limit = irf ? Math.max(...rows.flatMap(r => (band ? [r.value,r.low,r.high] : [r.value]).map(Math.abs))) : 1;
+            const y = value => limit ? 50 - 50 * value / limit : 50;
+            const points = rows.map((r,i) => ({x:100*i/(rows.length-1),y:y(r.value),week:r.week}));
+            const ticks = irf ? Array.from(new Set([0,1,2,3,4].map(i => points[Math.round(i*(points.length-1)/4)]))) : points;
+            const edge = key => rows.map((r,i) => points[i].x + ',' + y(r[key]));
+            let summary;
+            if (irf) {
+                const outside = band && rows.filter(r => r.low > 0 || r.high < 0);
+                const display = row => row.value !== 0 && Math.abs(row.value) < 0.000005 ? '接近零' : row.display;
+                summary = '第 0 週反應' + display(rows[0]) + '，第 ' + rows.at(-1).week + ' 週' + display(rows.at(-1)) + '。';
+                if (!band) summary += '未提供完整的 95% 區間。';
+                else if (!outside.length) summary += '各週的 95% 區間均包含零。';
+                else summary += (outside.length <= 4 ? '第 ' + outside.map(r => r.week).join('、') + ' 週' : '共 ' + outside.length + ' 週') + '的 95% 區間不含零。';
+            } else {
+                const peak = rows.reduce((a,b) => Math.abs(a.value) >= Math.abs(b.value) ? a : b);
+                summary = '落後 ' + peak.label + '的自相關絕對值最大，係數為 ' + peak.display + '。';
+            }
+            return {points,ticks,summary,limit:limit ? (irf ? labPct(limit) : '1') : '',
+                line:edge('value').join(' '),band:band ? edge('high').concat(edge('low').reverse()).join(' ') : ''};
+        }
         const labView = computed(() => {
             const w=labData.value;
             if (!w) return null;
@@ -1996,13 +2019,16 @@ ${JSON.stringify(croCompact(candidates))}
                 ['台灣股票','黃金','加密資產'].forEach((label,i)=>rows.push({label,value:w.gmm.pricing_error[i]}));
             } else if (labTab.value===1 && dep?.status==='OK') {
                 title='自相關 ACF'; unit='係數';
-                dep.acf.forEach((a,i)=>rows.push({label:a.lag+' 週',value:a.coefficient,
+                dep.acf.forEach((a,i)=>rows.push({week:a.lag,label:a.lag+' 週',value:a.coefficient,
                     note:'PACF '+labNum(dep.pacf[i].coefficient)+' · Ljung–Box 校正 p '+labP(dep.ljung_box[i].p_value_holm)}));
             } else if (labTab.value===2 && ir?.status==='OK') {
                 title=labNames[shock]+'衝擊 → '+labNames[response]+'反應'; unit='週報酬';
-                const ci=ir.intervals?.orthogonal;
-                ir.orthogonal.forEach((a,i)=>rows.push({label:'第 '+i+' 週',value:a[response][shock],
-                    note:ci ? '95% 區間 '+labPct(ci.low[i][response][shock])+' 至 '+labPct(ci.high[i][response][shock]) : '有效抽樣不足 95%，不列區間'}));
+                const ci=ir.valid >= 950 ? ir.intervals?.orthogonal : null;
+                ir.orthogonal.forEach((a,i) => {
+                    const low=ci?.low?.[i]?.[response]?.[shock], high=ci?.high?.[i]?.[response]?.[shock];
+                    rows.push({week:i,label:'第 '+i+' 週',value:a[response][shock],low,high,
+                        note:Number.isFinite(low) && Number.isFinite(high) && low<=high ? labPct(low)+' 至 '+labPct(high) : '未提供'});
+                });
             }
             const scale=labTab.value===1 ? 1 : Math.max(0,...rows.map(r=>Number.isFinite(r.value)?Math.abs(r.value):0));
             for (const row of rows) {
@@ -2018,7 +2044,7 @@ ${JSON.stringify(croCompact(candidates))}
                     : '修正後標準誤'+(bp>0?'增加':'減少')+Number(Math.abs(bp).toPrecision(4))+' 個基點。';
                 if (bp!==0 && labPct(raw,4)===labPct(adjusted,4)) correction+='差異小於顯示精度，四捨五入後相同。';
             }
-            return {m,correction,tests:s?.tests,rows,title,unit,decision:({STATIONARY:'支持平穩',NONSTATIONARY:'支持非平穩',CONFLICT:'檢定結論衝突',INCONCLUSIVE:'證據不足'})[s?.tests?.decision]};
+            return {m,correction,tests:s?.tests,rows,title,unit,chart:labTab.value ? labSeriesChart(rows,labTab.value===2) : null,decision:({STATIONARY:'支持平穩',NONSTATIONARY:'支持非平穩',CONFLICT:'檢定結論衝突',INCONCLUSIVE:'證據不足'})[s?.tests?.decision]};
         });
         // End private estimator workspace
         watch([performanceAttribution,isLoggedIn], ([next,logged],[previous,wasLogged]) => {

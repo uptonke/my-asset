@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="assets/css/99-aloc-workspace.css?v=aloc-v463a-ui467">
 <link rel="stylesheet" href="assets/css/96-terminal-redesign.css?v=ui-responsive-v120-ci1-weights1">
 <link rel="stylesheet" href="assets/css/99-attr-workspace.css?v=attr-v464a-ui467">
-<link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610-lab1-focus1-nav2-weekly1-mobile1">
+<link rel="stylesheet" href="assets/css/97-risk-workspace.css?v=risk-econ-workspace-4610-lab1-focus1-nav2-weekly1-mobile1-series1">
 <link rel="stylesheet" href="assets/css/99-audt-workspace.css?v=audt-ui4918-compact">
 <link rel="stylesheet" href="assets/css/98-port-overview.css?v=port-context1">
 <link rel="stylesheet" href="assets/css/99-perf-workspace.css?v=perf-v466-ui467-active1">
@@ -2345,7 +2345,7 @@
 <div>ADF p 值<strong>{{ labP(labView.tests.adf.p_value) }}</strong></div>
 <div>KPSS p 值<strong>{{ labView.tests.kpss.table_bound ? (labView.tests.kpss.p_value===0.1?'≥':'≤') : '' }}{{ labP(labView.tests.kpss.p_value) }}</strong></div>
 </div>
-<p>含常數項 · ADF 檢驗單根，AIC 選 {{ labView.tests.adf.lag }} 期 · KPSS 檢驗平穩性，頻寬 {{ labView.tests.kpss.lag }}。下圖 Ljung–Box 採 Holm 校正。</p>
+<p>含常數項 · ADF 檢驗單根，AIC 選 {{ labView.tests.adf.lag }} 期 · KPSS 檢驗平穩性，頻寬 {{ labView.tests.kpss.lag }}。明細表的 Ljung–Box 採 Holm 校正。</p>
 </template>
 <p v-else>平穩性檢定無法使用，請檢查該基準的週報酬。</p>
 </div>
@@ -2373,11 +2373,38 @@
 </tbody></table></div>
 <p>定價誤差＝平均超額報酬減去模型估計報酬。正值表示模型低估，負值表示高估。單項誤差的大小無法判定該資產對溢酬差異的貢獻。</p>
 </div>
-<div v-else-if="labView.rows.length" class="lab-chart" :key="labView.title+labSquared+labAsset" :tabindex="labView.rows.length>5 ? 0 : null" :aria-label="labView.title" role="region">
+<div v-else-if="labView.rows.length" class="lab-chart" :key="labView.title+labSquared+labAsset" :aria-label="labView.title" role="region">
 <h5>{{ labView.title }} · {{ labView.unit }}</h5>
+<template v-if="labTab!==0">
+<figure v-if="labView.chart" class="lab-series">
+<figcaption>{{ labView.chart.summary }}</figcaption>
+<p v-if="labTab===2">實線為點估計{{ labView.chart.band ? '，陰影為逐週 95% 區間' : '' }}。橫軸為衝擊後週數。</p>
+<p v-else>橫軸等距列出各落後期（週），直線表示自相關係數。</p>
+<div class="lab-plot" role="img" :aria-label="labView.title+'。'+labView.chart.summary">
+<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+<polygon v-if="labView.chart.band" :points="labView.chart.band" fill="#68acff" fill-opacity=".25"></polygon>
+<line x1="0" x2="100" y1="50" y2="50" stroke="#9dacbd" stroke-dasharray="4 3"></line>
+<polyline v-if="labTab===2" :points="labView.chart.line" stroke="#8ec5ff" stroke-width="2.5" fill="none"></polyline>
+<g v-else><line v-for="p in labView.chart.points" :key="p.week" :x1="p.x" :x2="p.x" y1="50" :y2="p.y" stroke="#8ec5ff" stroke-width="5"></line></g>
+</svg>
+<span v-for="(mark,i) in [labView.chart.limit,'0',labView.chart.limit && '−'+labView.chart.limit]" :key="i" class="lab-y" :style="{top:i*50+'%'}">{{ mark }}</span>
+<span v-for="tick in labView.chart.ticks" :key="tick.week" class="lab-x" :style="{left:tick.x+'%'}">{{ tick.week }}</span>
+</div>
+</figure>
+<p v-else>估計值不完整，請查閱數值表。</p>
+<details class="lab-values">
+<summary>{{ labTab===2 ? '逐週反應與 95% 區間' : '各落後期的 ACF、PACF 與 Ljung–Box' }}</summary>
+<div class="research-table-scroll" tabindex="0" role="region" :aria-label="labView.title+'數值表'"><table class="risk-data-table" :aria-label="labView.title">
+<thead><tr><th scope="col">{{ labTab===2 ? '衝擊後' : '落後期' }}</th><th scope="col">{{ labTab===2 ? '反應' : 'ACF' }}</th><th scope="col">{{ labTab===2 ? '95% 區間' : '其他診斷' }}</th></tr></thead>
+<tbody><tr v-for="row in labView.rows" :key="row.label"><th scope="row">{{ row.label }}</th><td>{{ row.display }}</td><td>{{ row.note }}</td></tr></tbody>
+</table></div>
+</details>
+</template>
+<div v-else>
 <div v-for="row in labView.rows" :key="row.label" class="lab-row">
 <span>{{ row.label }}</span><span class="lab-track" aria-hidden="true"><i :style="row.style"></i></span><b>{{ row.display }}</b>
 <small v-if="row.note">{{ row.note }}</small>
+</div>
 </div>
 </div>
 <p v-else>目前設定沒有可繪製的結果。</p>
@@ -11133,7 +11160,7 @@
     </main>
 </div>
 
-<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1-shanken1-detail1-mcstate1-valuation1-focus1-lite1-holdstatus1-nav2-quant1-morning2-weekly1-morning3-mobile1"></script>
+<script src="assets/js/app.bundle.js?v=terminal-econometrics-v123-port4621a-attr464-audt465a-perf466-ui4610-agent147-agent156-audt-export-nav4798-agent1711-agent180-sourcefix1801-proxy1805-grouped1806-inference1812-shadow183-dashboard18612-preview-parity-agent1918-mcopt217-nav241-nav245-ops1010-price105-price113-econ1711-stat093-perf-control-v100-ci1-ui-v130-perf102-ros482-lab1-holdsort1-ros483-1-ros484-1-ros485-1-ros486-1-ros487-1-ros488-1-ros489-2-ui500-1-wait1-shanken1-detail1-mcstate1-valuation1-focus1-lite1-holdstatus1-nav2-quant1-morning2-weekly1-morning3-mobile1-series1"></script>
 <script src="assets/js/quant-main-display.js?v=ui-ia-v110"></script>
     <script src="assets/js/terminal-ui-polish.js?v=terminal-ds-1"></script>
     <script src="assets/js/terminal-ia-phase2.js?v=noop-1"></script>
