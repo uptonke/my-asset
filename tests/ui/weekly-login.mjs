@@ -16,7 +16,7 @@ try {
   for (const [label, width, height] of [['desktop', 1440, 900], ['mobile', 390, 844]]) {
     const page = await browser.newPage({ viewport: { width, height }, serviceWorkers: 'block' });
     const denied = [];
-    let submissions = 0;
+    let submissions = 0, meetingId = null;
     let followups = 0, receipt = null, writes = 0, wrongVersion = true;
     const report = '合成私人研究 <b>原文</b>';
     const digest = createHash('sha256').update(report).digest('hex');
@@ -57,7 +57,7 @@ try {
         const at = Date.now() - 1000;
         const day = new Date(at + 28800000).toISOString().slice(0, 10);
         const stamp = new Date(at).toISOString();
-        const task_id = '11111111-1111-4111-8111-111111111111';
+        const task_id = meetingId ?? '11111111-1111-4111-8111-111111111111';
         if (file === '/rest/v1/rpc/aos_task_read_v1') {
           assert.deepEqual(req.postDataJSON(), { request_id:task_id });
           return route.fulfill({ headers, json:{ request_id:task_id, day, kind:'HOLDINGS', status:'DELIVERED',
@@ -102,6 +102,7 @@ try {
           const body = req.postDataJSON();
           assert.deepEqual(Object.keys(body).sort(), ['expires_at','kind','request_id']);
           assert.equal(body.kind, 'HOLDINGS');
+          if (label === 'mobile') meetingId = body.request_id;
           assert.match(body.request_id, /^[a-f0-9-]{36}$/);
           assert.ok(Date.parse(body.expires_at) > Date.now() && Date.parse(body.expires_at) <= Date.now() + 45000);
           return route.fulfill({ headers, json:{ request_id:body.request_id, kind:body.kind, day,
@@ -204,20 +205,30 @@ try {
     await agenda.scrollIntoViewIfNeeded();
     assert.ok(await agenda.evaluate(el => el.scrollWidth <= el.clientWidth));
     await page.screenshot({ path:path.join(output, label+'-meeting-agenda.png') });
-    await hq.locator('#close').click();
-    await hq.locator('#tasks').click();
-    const plan = hq.locator('.research-plan');
-    await plan.locator('textarea').fill('請分析我的持倉');
-    await plan.getByRole('button', { name:'確認雲端指派' }).click();
-    await page.locator('#dispatch').filter({ hasText:'持倉分析' }).waitFor();
-    assert.equal(submissions, 0);
-    await page.click('#dispatch-send');
-    await page.locator('#dispatch-result').filter({ hasText:'已受理' }).waitFor();
-    assert.equal(submissions, 1);
-    await plan.getByRole('button', { name:'確認雲端指派' }).click();
-    await page.locator('#dispatch-result').filter({ hasText:'不會重複送出' }).waitFor();
-    assert.equal(await page.locator('#dispatch').isVisible(), false);
-    await box.locator('.cloud-replay-btn').click();
+    if (label === 'mobile') {
+      await agenda.getByRole('button', { name:'確認研究議題' }).click();
+      await page.click('#dispatch-send');
+      await page.locator('#dispatch-result').filter({ hasText:'已受理' }).waitFor();
+      await hq.locator('.meeting-stage').filter({ hasText:meetingId.slice(0,8) }).waitFor();
+      await hq.locator('.meeting-stage').scrollIntoViewIfNeeded();
+      await hq.locator('.meeting-stage [data-cue="submit"]').first().waitFor();
+      await page.screenshot({ path:path.join(output, 'mobile-meeting-playback.png') });
+    } else {
+      await hq.locator('#close').click();
+      await hq.locator('#tasks').click();
+      const plan = hq.locator('.research-plan');
+      await plan.locator('textarea').fill('請分析我的持倉');
+      await plan.getByRole('button', { name:'確認雲端指派' }).click();
+      await page.locator('#dispatch').filter({ hasText:'持倉分析' }).waitFor();
+      assert.equal(submissions, 0);
+      await page.click('#dispatch-send');
+      await page.locator('#dispatch-result').filter({ hasText:'已受理' }).waitFor();
+      assert.equal(submissions, 1);
+      await plan.getByRole('button', { name:'確認雲端指派' }).click();
+      await page.locator('#dispatch-result').filter({ hasText:'不會重複送出' }).waitFor();
+      assert.equal(await page.locator('#dispatch').isVisible(), false);
+      await box.locator('.cloud-replay-btn').click();
+    }
     const replay = hq.locator('.meeting-replay[data-source="live"]');
     await replay.waitFor();
     assert.equal(await replay.locator('.replay-event').count(), 10);

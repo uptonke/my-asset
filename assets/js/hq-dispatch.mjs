@@ -10,8 +10,8 @@ export function createDispatch(client, currentOwner, currentFrame) {
   const dialog = document.querySelector('#dispatch');
   const result = document.querySelector('#dispatch-result');
   const send = document.querySelector('#dispatch-send');
-  let selected, pending;
-  let initial = location.hash.match(/^#assign-(HOLDINGS|TW_CLOSE|DAILY)$/)?.[1];
+  let selected, pending, meeting;
+  let initial = location.hash.match(/^#(assign|meeting)-(HOLDINGS|TW_CLOSE|DAILY)$/);
   if (initial) history.replaceState(null, '', location.pathname + location.search);
 
   function show(text) {
@@ -19,22 +19,29 @@ export function createDispatch(client, currentOwner, currentFrame) {
     result.textContent = text;
   }
 
-  function open(kind) {
+  function open(kind, fromMeeting = false) {
     if (!currentOwner() || !currentFrame() || !plans.has(kind) || document.querySelector('dialog[open]')) return;
     if (pending) {
       show('請先核對原請求 ' + pending.id.slice(0, 8) + '，不會重複送出。');
       return;
     }
     selected = kind;
+    meeting = fromMeeting;
     document.querySelector('#dispatch-title').textContent = plans.get(kind);
     dialog.showModal();
   }
 
   window.addEventListener('message', event => {
     if (event.origin !== location.origin || !currentFrame() || event.source !== currentFrame().contentWindow ||
-        typeof event.data !== 'string' || !event.data.startsWith('AOS_PLAN_')) return;
-    open(event.data.slice('AOS_PLAN_'.length));
+        typeof event.data !== 'string') return;
+    const plan = event.data.match(/^AOS_(MEETING_)?PLAN_(HOLDINGS|TW_CLOSE|DAILY)$/);
+    if (plan) open(plan[2], Boolean(plan[1]));
   });
+  function follow(job) {
+    if (!job?.meeting || !currentFrame()) return;
+    currentFrame().contentWindow.postMessage('AOS_FOLLOW_' + job.id, location.origin);
+    job.followed = true;
+  }
   document.querySelector('#dispatch-cancel').onclick = () => dialog.close();
   send.onclick = async event => {
     const uid = currentOwner();
@@ -44,7 +51,7 @@ export function createDispatch(client, currentOwner, currentFrame) {
     const id = crypto.randomUUID();
     const ref = plans.get(kind) + ' · ' + id.slice(0, 8);
     const controller = new AbortController();
-    pending = { id, kind, controller };
+    pending = { id, kind, controller, meeting };
     show('送出中 · ' + ref);
     const timeout = setTimeout(() => controller.abort(), 15000);
     try {
@@ -65,7 +72,8 @@ export function createDispatch(client, currentOwner, currentFrame) {
       const sent = Date.now();
       const row = !error && cloudTasksSummary({ version:'AOS_CLOUD_TASKS_V1', sent, tasks:[data] }, sent)?.tasks[0];
       if (row?.request_id !== id || row.kind !== kind || row.status !== 'QUEUED') throw new Error('UNCONFIRMED');
-      show('已受理 · ' + ref + ' · 進度請看「任務 → AOS 任務」。');
+      follow(pending);
+      show('已受理 · ' + ref + (pending.meeting ? ' · 主管會議室將跟隨這筆任務。' : ' · 進度請看「任務 → AOS 任務」。'));
     } catch {
       if (currentFrame() && pending?.id === id) show('尚未確認受理 · ' + ref + ' · 將從任務紀錄核對，不會重送。');
     } finally {
@@ -75,12 +83,13 @@ export function createDispatch(client, currentOwner, currentFrame) {
 
   return {
     ready() {
-      if (initial) open(initial);
+      if (initial) open(initial[2], initial[1] === 'meeting');
       initial = null;
     },
     sync(tasks) {
       if (!pending || !tasks.some(t => t.request_id === pending.id && t.kind === pending.kind)) return;
-      show('已核對 · ' + plans.get(pending.kind) + ' · ' + pending.id.slice(0, 8) + ' · 請至「任務 → AOS 任務」查看進度。');
+      follow(pending);
+      show('已核對 · ' + plans.get(pending.kind) + ' · ' + pending.id.slice(0, 8) + (pending.meeting ? ' · 可在主管會議室查看進度。' : ' · 請至「任務 → AOS 任務」查看進度。'));
       pending = null;
     },
     clear(logout) {

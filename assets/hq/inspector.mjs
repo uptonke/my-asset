@@ -8,7 +8,7 @@ import { floors, floorOf, floorQueues, rooms, staff, clock, taipeiClock, meeting
 import { grantPanel } from './grants.mjs';
 import { researchLink, researchPanel, taskSession } from './research.mjs';
 import { eventLabels, reviewHistory } from './review.mjs';
-import { meetingAgenda, publicTask, runStage, taskPanel } from './tasks.mjs?v=r1';
+import { meetingAgenda, publicTask, runStage, taskPanel } from './tasks.mjs?v=r5';
 import { monitorId } from './monitor.mjs';
 import { actions, reasons } from './workflow.mjs';
 
@@ -84,6 +84,39 @@ function updateMeetings(panel, { agents, scene }) {
   panel.append(node('small', 'meeting-next', '下場例會 · ' + (tomorrow ? '明日 ' : '') + nextTime + ' ' + next.name));
   if (focus) (panel.querySelector('[data-id="' + focus + '"]') ?? el('heading')).focus({ preventScroll: true });
 }
+function updateMeetingStage(stage, frame) {
+  const m = frame.cloudMeeting;
+  const task = frame.cloudTasks?.tasks.find(row => row.request_id === frame.followedTask);
+  const key = [frame.followedTask, task?.status, task?.phase, m?.task_id, m?.stepIndex, m?.playing].join('|');
+  if (stage.dataset.key === key) return;
+  stage.dataset.key = key;
+  stage.hidden = !m && !frame.followedTask;
+  stage.replaceChildren();
+  if (stage.hidden) return;
+  const item = task && cloudTasksView(frame.cloudTasks).items.find(row => row.requestId === task.request_id);
+  const ref = (m?.task_id ?? frame.followedTask).slice(0,8);
+  const phase = task?.status === 'RUNNING' ? task.phase : null;
+  const status = m ? (m.playing ? '協作回放 · ' + m.currentEvent.text : '協作紀錄 · 已結束') :
+    item ? item.kindLabel + ' · ' + item.stateLabel : '等待核對任務';
+  stage.append(node('strong', '', status + ' · ' + ref));
+  const seats = node('div', 'meeting-seats');
+  for (const { actor, member } of team) {
+    const seat = node('div', 'meeting-seat');
+    const joined = m?.joined.includes(actor);
+    const cue = m ? m.completed ? 'done' : m.submitting?.actor === actor ? 'submit' :
+      m.handoff?.actor === actor ? 'send' : m.handoff?.toActor === actor ? 'receive' :
+      joined ? 'joined' : 'waiting' : phase === actor ? 'working' : 'idle';
+    seat.dataset.cue = cue;
+    const label = { done:'已參與', submit:'提交結果', send:'交接 →', receive:'接收', joined:'已參與',
+      waiting:'未加入', working:'執行中', idle:'—' }[cue];
+    seat.append(avatar(member), node('b', '', actor === 'AUDITOR' ? '稽核' : actor), node('small', '', label));
+    seats.append(seat);
+  }
+  stage.append(seats);
+  if (!m && item && ['DELIVERED','PARTIAL'].includes(item.status))
+    stage.append(node('small', '', '尚未取得可驗證的協作紀錄。'));
+}
+
 function updateMeetingReplay(panel, frame, show, selected, meetingActions) {
   if (!panel) return;
   const m = frame.cloudMeeting;
@@ -1345,6 +1378,9 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         detail.append(inbox);
       }
       if (room.id === 'meeting') {
+        const meetingStage = node('section', 'meeting-stage');
+        meetingStage.hidden = true;
+        detail.append(meetingStage);
         const replay = node('section', 'meeting-replay');
         replay.dataset.source = 'unknown';
         const panel = node('section', 'meeting-panel');
@@ -1648,6 +1684,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       if (selected.id === 'meeting') {
         const simMeeting = detail.querySelector('.meeting-panel');
         if (simMeeting) simMeeting.hidden = realFirst;
+        updateMeetingStage(detail.querySelector('.meeting-stage'), frame);
         updateMeetingReplay(detail.querySelector('.meeting-replay'), frame, show, selected, meetingActions);
         if (!realFirst) updateMeetings(simMeeting, frame);
       }
@@ -1855,7 +1892,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       const p = frame.scene.people[a.id];
       const location = p.floorId && p.floorId !== floorOf(a.room).id ? ' · ' + p.floorId + 'F' : '';
       const text = p.discussion
-        ? '模擬會議 · ' + (p.sitting ? p.label : '前往中') + location
+        ? (p.discussion.replay ? '' : '模擬會議 · ') + (p.sitting ? p.label : '前往中') + location
         : label + (p.label ? ' · ' + p.label : '') + location;
       if (cue.textContent !== text) cue.textContent = text;
       detail.querySelector('progress').value = a.progress;

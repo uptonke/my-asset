@@ -92,6 +92,27 @@ const floor2Peers = new Map([
   [12, [6, 10, 4]],
 ]);
 
+export function projectReplay(scene, meeting) {
+  if (!meeting?.playing) return scene;
+  const people = scene.people.slice();
+  const lead = meeting.submitting?.member.id;
+  const seats = { CIO:1, CRO:3, AUDITOR:7 };
+  const group = { name:'研究協作回放', lead, replay:true };
+  for (const event of meeting.events) {
+    if (event.type !== 'JOIN' || !event.member || !meeting.joined.includes(event.actor)) continue;
+    const id = event.member.id;
+    const label = id === lead ? '提交結果' : id === meeting.handoff?.from.id ? '交接' :
+      id === meeting.handoff?.to.id ? '接收' : '參與';
+    let seat = conference(seats[event.actor]);
+    let index = 0;
+    while (people.some((p, i) => i !== id && p.floorId === 1 && p.x === seat.x && p.z === seat.z))
+      seat = conference(index++);
+    people[id] = { ...seat, sitting:true, walking:false,
+      discussion:group, chat:id === lead, active:false, marker:false, label:'回放 · ' + label };
+  }
+  return { ...scene, people, lit:true, meeting:group.name };
+}
+
 export function life(start = 0) {
   const people = seats.map(make);
   const extras = ambient.map((a) => ({ ...make(a), speed: 1.55 }));

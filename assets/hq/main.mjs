@@ -2,15 +2,15 @@ import { connectQuant } from './quant.mjs';
 import { connectWeeklyStatus } from './weekly-status.mjs';
 import { connectEngStatus } from './eng-status.mjs';
 import { connectCloudTasks } from './cloud-tasks.mjs';
-import { createMeetingReplayController } from './meeting-replay.mjs';
+import { createMeetingReplayController } from './meeting-replay.mjs?v=r5';
 import { parseLaunchHash } from './launch.mjs';
 import { taipeiClock, rooms, stateName } from './office.mjs';
 import { departmentConnection, projectTeam, researchStep } from './department.mjs';
 import { researchHistory } from './team.mjs';
-import { life } from './life.mjs';
+import { life, projectReplay } from './life.mjs?v=r5';
 import { connectTwClose, monitorConnection, monitorId, projectMonitor, unknown } from './monitor.mjs';
 import { simulation } from './workflow.mjs';
-import { inspector, el } from './inspector.mjs?v=0542-r4';
+import { inspector, el } from './inspector.mjs?v=0542-r5';
 import { applyCloudPhaseCues, applyEngPhaseCues, cloudRoleVisual, colorSchemeMeta, isRealFirstMode, preferences, realMemberStatus, frameMeter, nextScale } from './display.mjs';
 import { icon } from './icons.mjs';
 
@@ -69,26 +69,7 @@ function wallKey(wall) {
 }
 let activeWall = currentWall(),
   lastWallKey = wallKey(activeWall);
-function applyReplayCues(sample, scene) {
-  if (!cloudMeeting?.playing) return;
-  if (cloudMeeting.submitting?.member) {
-    const id = cloudMeeting.submitting.member.id;
-    const person = scene.people[id];
-    if (person && !sample.agents[id]?.department && !person.discussion) {
-      person.chat = true;
-      person.label = '研究協作回放 · 提交結果';
-    }
-    return;
-  }
-  if (cloudMeeting.currentEvent?.type === 'JOIN' && cloudMeeting.currentEvent.member) {
-    const id = cloudMeeting.currentEvent.member.id;
-    const person = scene.people[id];
-    if (person && !sample.agents[id]?.department && !person.discussion) {
-      person.active = true;
-      person.label = '研究協作回放 · 參與';
-    }
-  }
-}
+let followedTask = null;
 function readFrame(t, wall = activeWall) {
   const sample = projectMonitor(projectTeam(office.read(t, wall), department), activeMonitor());
   const cloudVisual = cloudRoleVisual({ department, cloudTasks, cloudMode });
@@ -96,13 +77,13 @@ function readFrame(t, wall = activeWall) {
   const cloudHandoff = !cloudMeeting?.playing && cloudVisual?.handoff?.from && cloudVisual?.handoff?.to
     ? { from: cloudVisual.handoff.from.id, to: cloudVisual.handoff.to.id }
     : null;
-  const scene = world.advance(t, sample, wall, pinnedId, cloudHandoff);
-  applyReplayCues(sample, scene);
+  const base = world.advance(t, sample, wall, pinnedId, cloudHandoff);
+  const scene = department && department.state !== 'UNKNOWN' ? base : projectReplay(base, cloudMeeting);
   applyCloudPhaseCues(sample, scene, cloudVisual, Boolean(cloudMeeting?.playing));
   applyEngPhaseCues(sample, scene, engStatus);
   const showSimTasks = Boolean(el('showSimTasks')?.checked);
   const morningLive = Boolean(ui?.morningLive);
-  return { ...sample, cloudMode, showSimTasks, morningLive, cloudMonitor, department, quant, expiredQuant, quantWeekly, cloudWeekly, engStatus, cloudTasks, cloudReviews, cloudMeeting, scene };
+  return { ...sample, cloudMode, showSimTasks, morningLive, cloudMonitor, department, quant, expiredQuant, quantWeekly, cloudWeekly, engStatus, cloudTasks, cloudReviews, cloudMeeting, followedTask, scene };
 }
 function save() {
   try {
@@ -163,14 +144,27 @@ const meetingActions = {
   replay: () => meetingReplayCtrl.replay(el('reduced').checked),
   stop: () => meetingReplayCtrl.stop(),
   clear: () => {
+    followedTask = null;
     meetingReplayCtrl.clear();
     cloudTasksControl?.selectMeeting(null);
   },
   select: taskId => {
+    followedTask = null;
     meetingReplayCtrl.clear();
     return cloudTasksControl?.selectMeeting(taskId) ?? false;
   },
 };
+if (cloudMode) window.addEventListener('message', event => {
+  if (event.source !== window.parent || event.origin !== location.origin || typeof event.data !== 'string' ||
+      !event.data.startsWith('AOS_FOLLOW_')) return;
+  const id = event.data.slice('AOS_FOLLOW_'.length);
+  if (!cloudTasksControl?.selectMeeting(id)) return;
+  followedTask = id;
+  meetingReplayCtrl.clear();
+  frame = readFrame(seconds);
+  ui.show({ kind:'room', id:'meeting' });
+  wake();
+});
 if (launch.morning || launch.quant || launch.cloudTasks || launch.twClose || launch.weekly || launch.eng) {
   history.replaceState(history.state, '', location.pathname + location.search);
 }
@@ -304,7 +298,6 @@ function tick(now) {
     ui.refresh(frame);
   } else {
     world.advance(seconds, frame, activeWall);
-    applyReplayCues(frame, frame.scene);
   }
   const isNight = !!frame.scene.night;
   const jumpLabel = nightOverride === null
@@ -424,6 +417,7 @@ canvas.addEventListener('webglcontextrestored', () => {
   start();
 });
 document.addEventListener('visibilitychange', () => {
+  meetingReplayCtrl.suspend(document.hidden);
   stop();
   if (active()) {
     if (!view && (el('directory').hidden || canvas.dataset.renderer === 'released')) start();
@@ -748,8 +742,10 @@ const engConnected = connectEngStatus(next => {
 }, launch.eng ?? '');
 const cloudTasksConnected = connectCloudTasks((nextTasks, nextReviews = null, nextMeeting = null) => {
   cloudTasks = nextTasks;
+  if (!nextTasks) followedTask = null;
   cloudReviews = nextReviews;
-  meetingReplayCtrl.sync(nextMeeting, el('reduced').checked);
+  meetingReplayCtrl.suspend(document.hidden);
+  meetingReplayCtrl.sync(followedTask && nextMeeting?.task_id !== followedTask ? null : nextMeeting, el('reduced').checked);
   frame = readFrame(seconds);
   syncModeBadge();
   ui.refresh(frame);
