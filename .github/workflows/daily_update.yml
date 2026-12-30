@@ -1,6 +1,9 @@
 name: Daily Quant Pipeline
 
 on:
+  schedule:
+    # Tuesday–Saturday at 08:30 in Taipei (UTC+8)
+    - cron: "30 0 * * 2-6"
   workflow_dispatch:
 
 jobs:
