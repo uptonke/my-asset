@@ -8,11 +8,11 @@
 
 ## 終端機與 HQ 分工
 
-1. 已登入的私人終端機以持有人身分 POST 至 Supabase RPC `aos_task_review_v1`，只傳 `{task_id}` 查一筆。task_id 即 [手動研究](AOS_CLOUD_TASKS_V1.zh-TW.md) 的 request_id。原摘要與單筆報告 RPC 不變。僅在 AWAITING_REVIEW 且持有人已打開同筆報告時提供審閱操作。
+1. 已登入的私人終端機或雲端 HQ 私人審閱外頁以持有人身分 POST 至 Supabase RPC `aos_task_review_v1`，只傳 `{task_id}` 查一筆。task_id 即 [手動研究](AOS_CLOUD_TASKS_V1.zh-TW.md) 的 request_id。原摘要與單筆報告 RPC 不變。僅在 AWAITING_REVIEW 且持有人已打開同筆報告時提供審閱操作。
 2. 顯示原報告、任務種類、臺北日期、交付狀態和缺件，再由持有人明確確認。核准選 APPROVE 且 reason 為 null。退回選 RETURN，原因限 CHECK_SOURCE（查來源）或 CHECK_METHOD（查方法）。不接受自由文字。
 3. 確認後呼叫 `await prepareReview(taskId, body, pending, decision, reason)`。body 使用單筆 RPC 的原始 report，保留換行和空白。模組比對 UTF-8 SHA-256，產生新的 UUID v4 和 45 秒期限。回傳 null 就停止。再次確認登入者與選取任務未變，才將原物件 POST 至同一 RPC。伺服器限制最長 60 秒並在取得鎖後檢查到期時間。
 4. 呼叫 `reviewProjection(taskId, response, request)` 核對送出回執。斷線或回覆不明時，保留原請求於當次登入記憶體，僅傳 task_id 查回後用原請求核對。禁止自動建立新決定。單純查看歷史則用 `reviewProjection(taskId, response)`。歷史表示當時的決定，期限只限制首次寫入。
-5. HQ 維持 `connect-src 'none'`。由終端機在既有已驗證的工作階段內傳遞獨立投影 `{task_id,state}`，僅連到目前列表同 ID 的已交付項目。不得修改既有嚴格七／八欄摘要。HQ 導回終端機確認，禁止用模擬按鈕送決定。不得傳送正文、指紋、原因、回執 ID、帳號、憑證。未連接、逾時、切換帳戶、撤銷、停止分享或模組回傳 null 時清空投影。通道與顯示規則見 [HQ 0.5.29](HQ_V0529.md)。
+5. HQ 辦公室內頁維持 `connect-src 'none'`。由終端機在既有已驗證的工作階段內傳遞獨立投影 `{task_id,state}`，僅連到目前列表同 ID 的已交付項目。不得修改既有嚴格七／八欄摘要。獨立登入時由[雲端 HQ 外頁](AOS_HQ_CLOUD.zh-TW.md)確認，終端機分享模式導回終端機確認，禁止用模擬按鈕送決定。不得向辦公室內頁傳送正文、指紋、原因、回執 ID、帳號、憑證。未連接、逾時、切換帳戶、撤銷、停止分享或模組回傳 null 時清空投影。通道與顯示規則見 [HQ 0.5.29](HQ_V0529.md)。
 
 ## 回執
 

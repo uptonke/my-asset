@@ -878,7 +878,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     const cloud = cloudReviewView(cloudTasks, cloudReviews, document.querySelector('a.terminal')?.getAttribute('href'));
     if (cloud.source === 'live' && cloud.items.length) {
       return cloud.counts.awaiting
-        ? '雲端研究待審閱 ' + cloud.counts.awaiting + ' 件（至終端機確認）'
+        ? '雲端研究待審閱 ' + cloud.counts.awaiting + (read().cloudMode ? ' 件' : ' 件（至終端機確認）')
         : '雲端研究審閱 · 已核准 ' + cloud.counts.approved + ' · 已退回 ' + cloud.counts.returned;
     }
     return '真實 AOS 審核狀態未知';
@@ -968,6 +968,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     content.replaceChildren();
     content.dataset.source = section === 'aos' ? 'unknown' : 'sim';
     if (section === 'aos') {
+      const cloudMode = read().cloudMode;
       const inbox = department?.inbox;
       const cloudFirst = !inbox && cloudView.source === 'live';
       content.dataset.source = (inbox || cloudView.source === 'live') ? 'live' : 'unknown';
@@ -985,14 +986,19 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
           li.dataset.tone = item.tone === 'approved' ? 'complete' : item.tone === 'returned' ? 'blocked' : 'warn';
           const top = node('div', 'task-history-head');
           top.append(node('b', '', item.kindLabel), node('span', 'task-origin', item.day + '（臺北）'));
-          const badge = node('span', 'cloud-task-review', item.label);
+          const canReview = cloudMode && item.state === 'AWAITING_REVIEW';
+          const badge = node('span', 'cloud-task-review', canReview ? '待審閱' : item.label);
           badge.dataset.review = item.tone;
           const meta = node('div', 'task-history-meta');
           const ref = node('code', 'task-ref', '請求 ' + item.taskId.slice(0, 8));
           ref.title = item.taskId;
           meta.append(ref);
           if (item.partial) meta.append(node('span', 'task-origin', '部分交付 · 晨報缺件或過期'));
-          if (item.reportHref) {
+          if (canReview) {
+            const review = node('button', 'cloud-jump-link', '私人審閱');
+            review.onclick = () => window.parent.postMessage('AOS_REVIEW_' + item.taskId, location.origin);
+            meta.append(review);
+          } else if (item.reportHref) {
             const jump = node('a', 'cloud-jump-link', item.state === 'AWAITING_REVIEW' ? '至終端機審閱' : '開啟此報告');
             jump.href = item.reportHref;
             jump.target = '_blank';
@@ -1009,6 +1015,11 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       terminalLink.target = '_blank';
       terminalLink.rel = 'noopener noreferrer';
       terminalLink.append(icon('chart'), '前往投資終端機確認審閱');
+      if (cloudMode) {
+        cloudBox.append(node('small', 'task-history-scope', '選擇待審項目，在私人視窗核對原報告後再確認。'));
+        content.append(cloudBox);
+        return;
+      }
       cloudBox.append(node('small', 'task-history-scope', cloudView.scope), terminalLink);
       if (cloudFirst) {
         const localNote = node('details', 'local-fallback');

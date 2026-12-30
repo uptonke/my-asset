@@ -20,7 +20,7 @@ export function createDispatch(client, currentOwner, currentFrame) {
   }
 
   function open(kind) {
-    if (!currentOwner() || !currentFrame() || !plans.has(kind) || dialog.open) return;
+    if (!currentOwner() || !currentFrame() || !plans.has(kind) || document.querySelector('dialog[open]')) return;
     if (pending) {
       show('請先核對原請求 ' + pending.id.slice(0, 8) + '，不會重複送出。');
       return;

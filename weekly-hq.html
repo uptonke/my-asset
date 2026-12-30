@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self' https://unpkg.com/@supabase/supabase-js@2.121.0/dist/umd/supabase.js; style-src 'self'; img-src data:; frame-src 'self'; connect-src https://yrccanqxzrcoknzabifz.supabase.co/auth/v1/ https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_weekly_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/morning_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_tw_close_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_hq_research_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_task_submit_v1 https://api.github.com/repos/uptonke/my-asset/pulls https://api.github.com/repos/uptonke/my-asset/actions/runs">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self' https://unpkg.com/@supabase/supabase-js@2.121.0/dist/umd/supabase.js; style-src 'self'; img-src data:; frame-src 'self'; connect-src https://yrccanqxzrcoknzabifz.supabase.co/auth/v1/ https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_weekly_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/morning_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_tw_close_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_hq_research_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_task_submit_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_task_read_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_task_review_v1 https://api.github.com/repos/uptonke/my-asset/pulls https://api.github.com/repos/uptonke/my-asset/actions/runs">
     <title>雲端登入 · AOS 研究總部</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="assets/css/weekly-hq.css">
@@ -16,7 +16,7 @@
       <form id="access" method="post">
         <strong>AOS / 研究總部</strong>
         <h1>連接雲端 HQ</h1>
-        <p>使用投資終端機帳號登入，確認派送雲端研究，查看晨報、盤後行情、日報及週報狀態、任務歷史、審核結果與協作回放。私人正文與審核操作留在終端機。重新整理後需再次登入。</p>
+        <p>使用投資終端機帳號登入，確認派送雲端研究，查看晨報、盤後行情、日報及週報狀態、任務歷史、審核結果與協作回放。可在私人審閱視窗開啟報告並核准或退回。重新整理後需再次登入。</p>
         <label>電子郵件<input type="email" id="email" autocomplete="username" required></label>
         <label>密碼<input type="password" id="password" autocomplete="current-password" required></label>
         <button id="login" disabled>登入並開啟 HQ</button>
@@ -37,6 +37,27 @@
         <p>只執行研究，不會下單。輸入的文字不會送出。</p>
         <button id="dispatch-cancel" autofocus>取消</button>
         <button id="dispatch-send">送出雲端研究</button>
+      </dialog>
+      <dialog id="review" aria-labelledby="review-title">
+        <button id="review-close" autofocus>關閉</button>
+        <strong>AOS · 私人審閱</strong>
+        <h2 id="review-title"></h2>
+        <p id="review-status" role="status"></p>
+        <button id="review-load">顯示私人報告</button>
+        <pre id="review-body" tabindex="0" hidden></pre>
+        <section id="review-actions" hidden>
+          <p>核准僅表示已審閱此版本。退回只記錄原因。兩者均不下單、不發布、不重跑。</p>
+          <button id="review-approve">核准研究</button>
+          <label>退回原因
+            <select id="review-reason">
+              <option value="">請選擇</option>
+              <option value="CHECK_SOURCE">查來源</option>
+              <option value="CHECK_METHOD">查方法</option>
+            </select>
+          </label>
+          <button id="review-return" disabled>退回研究</button>
+        </section>
+        <button id="review-check" hidden>以原決定核對回執</button>
       </dialog>
     </main>
   </body>
