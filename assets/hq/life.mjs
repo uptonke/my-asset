@@ -79,6 +79,17 @@ const approval = (i) =>
       ? point(2, -7.5 - (i - 2) * 0.78, 0.12, Math.PI)
       : point(2, -6.66 + (i - 9) * 0.84, 0.14, Math.PI);
 const patrol = [point(2, -6, 4.5), point(2, 3.5, 0.5), point(2, 6.5, 4.5), point(2, -7, 0.5)];
+const floor2Peers = new Map([
+  [0, [4, 10, 8]],
+  [4, [8, 6, 10, 0]],
+  [5, [4, 8, 9]],
+  [6, [12, 4, 8]],
+  [7, [6, 12, 9]],
+  [8, [9, 4, 10, 6]],
+  [9, [8, 10, 7]],
+  [10, [8, 4, 12, 0]],
+  [12, [6, 10, 4]],
+]);
 
 export function life(start = 0) {
   const people = seats.map(make);
@@ -87,14 +98,14 @@ export function life(start = 0) {
   const crowd = [...people, liv, guard, cleaner];
   const lift = elevator();
   const endpoints = staff.map((a) => deskSide(a.id));
-  let lastAgents;
+  let lastAgents, lastPinned = null;
   let tick = Math.floor(start * 30),
     lastDelivery = -Infinity,
     delivery,
     greeted,
     duty = false;
   const scene = { people, extras, night: nightAt(start), meeting: '', lit: false, wall: null };
-  function step(t, agents, dt, wall = null) {
+  function step(t, agents, dt, wall = null, pinnedId = null) {
     lift.advance(dt);
     for (const p of crowd) {
       if (!p.offset) continue;
@@ -156,6 +167,32 @@ export function life(start = 0) {
         sessions.set(a.id, { seat: endpoints[other], other });
       }
     }
+    if (t >= 2) {
+      const busy = new Set();
+      for (const [id, session] of sessions) {
+        busy.add(id);
+        if (session.other != null) busy.add(session.other);
+      }
+      for (const a of agents) {
+        if (a.monitor || a.assigned != null || a.id === pinnedId) busy.add(a.id);
+      }
+      for (const [id, candidates] of floor2Peers) {
+        if (busy.has(id)) continue;
+        const phase = (id * 7) % 30;
+        const slot = Math.floor((t + phase) / 30);
+        const localT = (t + phase) % 30;
+        if (localT < 3 || localT >= 19 || random(id + 70, slot) >= 0.65) continue;
+        const startIdx = Math.floor(random(id + 90, slot) * candidates.length);
+        for (let k = 0; k < candidates.length; k++) {
+          const other = candidates[(startIdx + k) % candidates.length];
+          if (busy.has(other)) continue;
+          sessions.set(id, { seat: endpoints[other], other, ambient: true });
+          busy.add(id);
+          busy.add(other);
+          break;
+        }
+      }
+    }
     scene.meeting = '';
     scene.lit = false;
     for (const a of agents) {
@@ -210,7 +247,7 @@ export function life(start = 0) {
       const reached = travel(p, goal, dt, lift);
       p.sitting = !!reached && !receiving && (goal === base ? !a.route : !!session?.group);
       if (session && goal === session.seat && reached) {
-        p.arrived ??= t;
+        if (!session.ambient) p.arrived ??= t;
         p.chat = true;
         if (session.group) {
           session.group.present.push(id);
@@ -299,11 +336,13 @@ export function life(start = 0) {
   }
   return {
     scene,
-    advance(t, frame, wall = null) {
+    advance(t, frame, wall = null, pinnedId = null) {
       const target = Math.floor(t * 30);
-      if (target === tick && (lastAgents !== frame.agents || scene.wall !== wall)) step(t, frame.agents, 0, wall);
-      while (tick < target) step(++tick / 30, frame.agents, 1 / 30, wall);
+      if (target === tick && (lastAgents !== frame.agents || scene.wall !== wall || lastPinned !== pinnedId))
+        step(t, frame.agents, 0, wall, pinnedId);
+      while (tick < target) step(++tick / 30, frame.agents, 1 / 30, wall, pinnedId);
       lastAgents = frame.agents;
+      lastPinned = pinnedId;
       return scene;
     },
   };

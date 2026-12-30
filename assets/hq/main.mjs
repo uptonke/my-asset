@@ -90,9 +90,11 @@ function applyReplayCues(sample, scene) {
 }
 function readFrame(t, wall = activeWall) {
   const sample = projectMonitor(projectTeam(office.read(t, wall), department), activeMonitor());
-  const scene = world.advance(t, sample, wall);
+  const cloudVisual = cloudRoleVisual({ department, cloudTasks, cloudMode });
+  const pinnedId = cloudMeeting?.playing ? null : (cloudVisual?.role?.member.id ?? null);
+  const scene = world.advance(t, sample, wall, pinnedId);
   applyReplayCues(sample, scene);
-  applyCloudPhaseCues(sample, scene, cloudRoleVisual({ department, cloudTasks, cloudMode }), Boolean(cloudMeeting?.playing));
+  applyCloudPhaseCues(sample, scene, cloudVisual, Boolean(cloudMeeting?.playing));
   return { ...sample, cloudMode, department, quant, expiredQuant, quantWeekly, cloudWeekly, cloudTasks, cloudReviews, cloudMeeting, scene };
 }
 function save() {
