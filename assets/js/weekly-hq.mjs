@@ -3,7 +3,9 @@ import { createDispatch } from './hq-dispatch.mjs?v=r5';
 import { publicSnapshot, researchSnapshot } from './hq-research.mjs';
 import { weeklyStatus } from './aos-weekly-status.mjs';
 import { macroStatus } from './aos-macro-status.mjs?v=0544';
+import { croResearchStatus } from './aos-cro-research-status.mjs?v=0545';
 import { readEngStatus } from './eng-status.mjs';
+import { readOpsStatus } from './ops-status.mjs?v=0545';
 
 const form = document.querySelector('#access');
 const login = document.querySelector('#login');
@@ -43,6 +45,8 @@ const sources = [
   ['cloud-tasks', '日報及研究任務', 'aos_hq_research_v1'],
   ['eng', '工程部', 'github'],
   ['compass', '景氣羅盤', 'aos_macro_status_v1'],
+  ['ops', '排程健康', 'github-ops'],
+  ['cro', 'CRO 研究', 'aos_cro_research_status_v1'],
 ];
 
 function connect(client) {
@@ -59,12 +63,16 @@ function connect(client) {
     const channel = new BroadcastChannel(key);
     const research = name === 'cloud-tasks';
     const eng = name === 'eng';
+    const ops = name === 'ops';
     const compass = name === 'compass';
-    const ttl = eng || compass ? 300000 : research || name === 'weekly' ? 15000 : 80000;
+    const cro = name === 'cro';
+    const publicGithub = eng || ops;
+    const optionalRpc = compass || cro;
+    const ttl = publicGithub || optionalRpc ? 300000 : research || name === 'weekly' ? 15000 : 80000;
     const recover = research || name === 'weekly';
     let nextRead = 0;
     let pending = null, selected = null, snapshot = null, lastMeeting = 0;
-    let expiry = setTimeout(fail, eng || compass ? 20000 : 15000);
+    let expiry = setTimeout(fail, publicGithub || optionalRpc ? 20000 : 15000);
 
     function close() {
       clearTimeout(expiry);
@@ -91,7 +99,7 @@ function connect(client) {
         missing.set(name, message + '（將自動重查）');
       } else {
         close();
-        if (eng || (compass && !denied)) return;
+        if (publicGithub || (optionalRpc && !denied)) return;
         missing.set(name, denied ? label + '授權無法核對' : message);
       }
       refreshNotice();
@@ -120,16 +128,25 @@ function connect(client) {
         if (pending === request) fail();
       }, 15000);
       try {
-        const result = eng ? await readEngStatus() : await client.rpc(rpc).abortSignal(request.signal);
+        const result = eng
+          ? await readEngStatus()
+          : ops
+            ? await readOpsStatus()
+            : await client.rpc(rpc).abortSignal(request.signal);
         if (pending !== request) return;
-        if (!eng && (result.status === 401 || result.status === 403)) return fail(undefined, true);
+        if (!publicGithub && (result.status === 401 || result.status === 403)) return fail(undefined, true);
         const age = Date.now() - sent;
         if (age < 0 || age >= 15000 || !result || result.error) return fail();
-        if (eng) {
+        if (publicGithub) {
           channel.postMessage(result);
         } else if (compass) {
           if (result.data === null) return fail();
           const status = macroStatus(result);
+          if (!status) return fail();
+          channel.postMessage({ sent, status });
+        } else if (cro) {
+          if (result.data === null) return fail();
+          const status = croResearchStatus(result);
           if (!status) return fail();
           channel.postMessage({ sent, status });
         } else if (name === 'weekly') {
@@ -166,7 +183,7 @@ function connect(client) {
   });
   frame = document.createElement('iframe');
   frame.title = 'AOS 研究總部';
-  frame.src = './hq.html?v=0544#' + keys.join('&');
+  frame.src = './hq.html?v=0545#' + keys.join('&');
   frame.allowFullscreen = true;
   frame.addEventListener('load', () => dispatch.ready(), { once:true });
   document.querySelector('main').append(frame);

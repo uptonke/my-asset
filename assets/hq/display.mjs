@@ -1073,6 +1073,161 @@ export function macroCompassView(compass, terminalHref = './index.html') {
   };
 }
 
+const opsOverallMeta = {
+  OK: { tone: 'ok', head: '排程健康 · 運作正常', short: '排程正常' },
+  RUNNING: { tone: 'running', head: '排程健康 · 執行中', short: '排程執行中' },
+  OVERDUE: { tone: 'warn', head: '排程健康 · 有逾時項', short: '排程逾時' },
+  FAILED: { tone: 'alert', head: '排程健康 · 有失敗項', short: '排程失敗' },
+  EMPTY: { tone: 'none', head: '排程健康 · 近期無紀錄', short: '近期無紀錄' },
+};
+const opsHealthMeta = {
+  OK: { label: '正常', tone: 'ok' },
+  RUNNING: { label: '執行中', tone: 'running' },
+  FAILED: { label: '失敗', tone: 'alert' },
+  OVERDUE: { label: '逾時', tone: 'warn' },
+  MISSING: { label: '待觀察', tone: 'muted' },
+};
+function formatTaipeiShort(msOrIso) {
+  const ms = typeof msOrIso === 'number' ? msOrIso : Date.parse(msOrIso);
+  if (!Number.isFinite(ms)) return '—';
+  return new Date(ms).toLocaleString('zh-TW', {
+    timeZone: 'Asia/Taipei',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+export function opsRoomView(ops) {
+  const scope = '唯讀投影自公開 GitHub Actions（uptonke/my-asset）最近 100 筆 main 分支紀錄，監控 12 條啟用中每日／每週排程；不含私人報告或金鑰。';
+  if (!ops || !Object.hasOwn(opsOverallMeta, ops.overallState)) {
+    return {
+      source: 'unknown',
+      tone: 'none',
+      head: '全站排程健康看板 · 未連線',
+      short: '排程未連線',
+      summary: '請透過「投資終端機 → HQ 研究總部」或「獨立登入雲端 HQ」開啟，即可即時查看 12 條啟用中排程（每日 6 條、每週 6 條）的執行健康度。',
+      items: [],
+      actionsHref: 'https://github.com/uptonke/my-asset/actions',
+      scope,
+    };
+  }
+  const meta = opsOverallMeta[ops.overallState];
+  const c = ops.counts;
+  const parts = [
+    '正常 ' + c.ok + '／' + c.total,
+    c.running ? '執行中 ' + c.running : null,
+    c.failed ? '失敗 ' + c.failed : null,
+    c.overdue ? '逾時 ' + c.overdue : null,
+    c.missing ? '百筆外 ' + c.missing : null,
+  ].filter(Boolean);
+  return {
+    source: 'live',
+    tone: meta.tone,
+    head: 'LIVE · ' + meta.head,
+    short: meta.short,
+    summary: parts.join(' · '),
+    items: ops.items.map(item => {
+      const hm = opsHealthMeta[item.health] ?? opsHealthMeta.MISSING;
+      return {
+        name: item.name,
+        label: item.label,
+        cadence: item.cadence,
+        schedule: item.schedule,
+        health: item.health,
+        healthLabel: hm.label,
+        tone: hm.tone,
+        timeText: item.at ? formatTaipeiShort(item.at) : '未在近 100 筆',
+        href: item.href,
+      };
+    }),
+    actionsHref: ops.actionsHref,
+    scope,
+  };
+}
+
+export function opsMemberView(ops) {
+  if (!ops || !Object.hasOwn(opsOverallMeta, ops.overallState)) return null;
+  const meta = opsOverallMeta[ops.overallState];
+  const c = ops.counts;
+  const failedItem = ops.items.find(item => item.health === 'FAILED');
+  const overdueItem = ops.items.find(item => item.health === 'OVERDUE');
+  const focus = failedItem ?? overdueItem ?? ops.items.find(item => item.health === 'RUNNING') ?? null;
+  const detail = [
+    '已監控 12 條排程：正常 ' + c.ok + ' 項',
+    c.failed ? '失敗 ' + c.failed + ' 項（' + failedItem.label + '）' : null,
+    c.overdue ? '逾時 ' + c.overdue + ' 項（' + overdueItem.label + '）' : null,
+    c.running ? '執行中 ' + c.running + ' 項' : null,
+  ].filter(Boolean).join(' · ');
+  return {
+    source: 'live',
+    tone: meta.tone,
+    head: 'LIVE · 排程營運協調 · ' + meta.short,
+    detail,
+    href: focus ? focus.href : ops.actionsHref,
+    linkLabel: focus ? '檢視 ' + focus.label : '檢視 GitHub Actions 排程',
+    scope: '唯讀投影自公開 GitHub Actions 排程狀態，不含私人持倉、交易或報告內容；成員走動仍為模擬。',
+  };
+}
+
+const croTelLabels = { PASS: '通過', UNCHANGED: '無變動', BLOCKED: '受阻', FAILED: '失敗' };
+const croObsLabels = {
+  BASELINE_ONLY: '僅基準線',
+  OBSERVED: '已觀察',
+  NEW_LEDGER_OBSERVATION: '發現新帳本觀察',
+  NO_CHANGE: '無變更',
+  UNAVAILABLE: '資料不可用',
+};
+const croResLabels = {
+  NOT_REQUESTED: '未送 AI 研判',
+  READY: '待研判',
+  CALLING: 'AI 研判中',
+  PASS: '已研判通過',
+  UNCONFIRMED: '未確認',
+  SKIPPED: '略過',
+  BLOCKED: '受阻',
+};
+
+export function croResearchView(cro, terminalHref = './index.html') {
+  const baseHref = typeof terminalHref === 'string' && terminalHref.trim() ? terminalHref.split('#')[0] : './index.html';
+  const href = baseHref + '#risk';
+  const scope = '僅同步唯讀狀態、時間戳與件數（不含標的、價位、張數、候選清單或研究正文）；詳細交易觀察與反事實分析請至投資終端機查看。';
+  if (!cro || typeof cro !== 'object') {
+    return {
+      source: 'unknown',
+      tone: 'idle',
+      head: 'CRO 交易觀察與反事實研究 · 尚未核對',
+      summary: '請由雲端 HQ 或投資終端機連線以讀取每日 CRO 交易觀察／研究與每週反事實研究狀態。',
+      metrics: [],
+      scope,
+      href,
+    };
+  }
+  const stale = cro.status === 'STALE' || cro.fresh === false;
+  const attention = cro.status === 'ATTENTION';
+  const empty = cro.status === 'EMPTY';
+  const tone = attention ? 'alert' : stale ? 'warn' : empty ? 'idle' : 'ok';
+  const tag = attention ? '需留意' : stale ? '遙測過期' : empty ? '尚無紀錄' : 'LIVE';
+  const telText = cro.tradeTelemetryStatus ? (croTelLabels[cro.tradeTelemetryStatus] ?? cro.tradeTelemetryStatus) : '尚無';
+  const obsText = cro.observationStatus ? (croObsLabels[cro.observationStatus] ?? cro.observationStatus) : '尚無';
+  const resText = cro.researchStatus ? (croResLabels[cro.researchStatus] ?? cro.researchStatus) : '尚無';
+  return {
+    source: empty ? 'empty' : stale ? 'stale' : 'live',
+    tone,
+    head: 'CRO 交易觀察與反事實研究 · ' + tag,
+    summary: '交易遙測 ' + telText + ' · 交易觀察 ' + obsText + ' · 反事實已登記 ' + cro.counterfactualRegistered + '／已發布 ' + cro.counterfactualPublished + ' 件',
+    metrics: [
+      { label: '每日交易遙測（23:15）', value: telText + (cro.tradeTelemetryAt ? ' · ' + formatTaipeiShort(cro.tradeTelemetryAt) : '') },
+      { label: '交易觀察／決策研究', value: obsText + '／' + resText + '（累計 ' + cro.researchCount + ' 筆）' },
+      { label: '每週反事實研究（週日 10:30）', value: '登記 ' + cro.counterfactualRegistered + ' 件 · 已發布 ' + cro.counterfactualPublished + ' 件' + (cro.counterfactualLatestAt ? ' · ' + formatTaipeiShort(cro.counterfactualLatestAt) : '') },
+    ],
+    scope,
+    href,
+  };
+}
+
 export function isRealFirstMode(frame, showSimTasks = false) {
   if (showSimTasks === true) return false;
   if (!frame || typeof frame !== 'object') return false;
@@ -1082,6 +1237,8 @@ export function isRealFirstMode(frame, showSimTasks = false) {
     frame.cloudWeekly ||
     frame.engStatus ||
     frame.macroCompass ||
+    frame.opsStatus ||
+    frame.croStatus ||
     frame.quant ||
     frame.quantWeekly ||
     frame.cloudMonitor?.live ||
@@ -1094,7 +1251,10 @@ export function realPendingCounts(frame) {
   if (!frame || typeof frame !== 'object') return { pending: 0, blocked: 0 };
   const cloudReview = cloudReviewView(frame.cloudTasks, frame.cloudReviews, './index.html');
   const pending = (cloudReview?.counts?.awaiting ?? 0) + (frame.department?.inbox === 'AWAITING_REVIEW' ? 1 : 0);
-  const blocked = (frame.department?.inbox === 'BLOCKED' ? 1 : 0) + (frame.engStatus?.ciState === 'FAILED' ? 1 : 0);
+  const blocked = (frame.department?.inbox === 'BLOCKED' ? 1 : 0)
+    + (frame.engStatus?.ciState === 'FAILED' ? 1 : 0)
+    + (frame.opsStatus?.overallState === 'FAILED' ? 1 : 0)
+    + (frame.croStatus?.status === 'ATTENTION' ? 1 : 0);
   return { pending, blocked };
 }
 
@@ -1142,6 +1302,21 @@ export function realMemberStatus(agent, frame) {
     if (st === 'RUNNING') return { text: '驗證執行中', live: true, tone: 'running' };
     if (st === 'FAILED') return { text: '驗證異常', live: true, tone: 'alert' };
     if (st === 'PASS') return { text: '驗證通過', live: true, tone: 'ok' };
+  }
+  if (agent.id === 15 && frame?.opsStatus) {
+    const st = frame.opsStatus.overallState;
+    const c = frame.opsStatus.counts;
+    if (st === 'FAILED') return { text: '排程異常 ' + c.failed + ' 項', live: true, tone: 'alert' };
+    if (st === 'RUNNING') return { text: '排程執行中', live: true, tone: 'running' };
+    if (st === 'OVERDUE') return { text: '排程逾時 ' + c.overdue + ' 項', live: true, tone: 'warn' };
+    if (st === 'OK') return { text: '排程正常 ' + c.ok + '/' + c.total, live: true, tone: 'ok' };
+  }
+  if (agent.id === 7 && frame?.croStatus) {
+    const st = frame.croStatus.status;
+    if (st === 'ATTENTION') return { text: 'CRO 研究異常', live: true, tone: 'alert' };
+    if (st === 'STALE' || frame.croStatus.fresh === false) return { text: 'CRO 遙測過期', live: true, tone: 'warn' };
+    if (st === 'LIVE') return { text: 'CRO 觀察正常', live: true, tone: 'ok' };
+    if (st === 'EMPTY') return { text: 'CRO 尚無紀錄', live: false, tone: 'idle' };
   }
   if (agent.id === 0) {
     const counts = realPendingCounts(frame);

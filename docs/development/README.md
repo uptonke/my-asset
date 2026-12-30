@@ -191,3 +191,4 @@
 - [HQ 0.5.42 驗收 P1 修復（深色對比與成員真實狀態篩選）與 P2 細節打磨](HQ_V0542.md)
 - [HQ 0.5.43 成員狀態切回全部修復、子資源快取同步與桌面旋轉鎖定內嵌說明](HQ_V0543.md)
 - [HQ 0.5.44 2F 總體經濟研究部整合每週景氣羅盤（AOS_MACRO_STATUS_V1）](HQ_V0544.md)
+- [HQ 0.5.45 1F 共用營運區排程健康看板與 2F 風險管理部 CRO 研究投影（AOS_OPS_STATUS_V1 / AOS_CRO_RESEARCH_STATUS_V1）](HQ_V0545.md)

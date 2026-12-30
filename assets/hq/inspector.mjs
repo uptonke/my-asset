@@ -1,4 +1,4 @@
-import { cloudRoleLabel, cloudRoleVisual, cloudTeamView, cloudReviewView, cloudTasksView, dailyTaskView, engMemberView, engRoomView, isRealFirstMode, macroCompassView, memberCloudResearchView, memberMatchesStatus, placeSignal, quantView, realMemberStatus, realPendingCounts, riskView, taskHistoryView, weeklyAlertView } from './display.mjs?v=0544';
+import { cloudRoleLabel, cloudRoleVisual, cloudTeamView, cloudReviewView, cloudTasksView, croResearchView, dailyTaskView, engMemberView, engRoomView, isRealFirstMode, macroCompassView, memberCloudResearchView, memberMatchesStatus, opsMemberView, opsRoomView, placeSignal, quantView, realMemberStatus, realPendingCounts, riskView, taskHistoryView, weeklyAlertView } from './display.mjs?v=0545';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -1179,6 +1179,12 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       if (risk.status) return [name, risk.head];
       const weekly = weeklyAlertView(frame.quantWeekly ?? frame.cloudWeekly, './index.html');
       if (weekly.status) return [name, weekly.head];
+      const cro = croResearchView(frame.croStatus, './index.html');
+      if (cro.source !== 'unknown') return [name, cro.head];
+    }
+    if (id === 'ops') {
+      const ov = opsRoomView(frame.opsStatus);
+      if (ov.source === 'live') return [name, ov.short];
     }
     if (id === 'eng') {
       const ev = engRoomView(frame.engStatus);
@@ -1384,7 +1390,9 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         status.setAttribute('role', 'status');
         const weekly = node('section', 'weekly-alert-status');
         weekly.setAttribute('role', 'status');
-        detail.append(status, weekly);
+        const cro = node('section', 'cro-research-status');
+        cro.setAttribute('role', 'status');
+        detail.append(status, weekly, cro);
       }
       if (room.id === 'chair') {
         const inbox = node('button', 'link chair-inbox');
@@ -1403,6 +1411,11 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         const agenda = meetingAgenda(node, frame.cloudMode);
         if (next.origin?.kind === 'tasks') detail.append(replay, agenda, panel);
         else detail.append(agenda, replay, panel);
+      }
+      if (room.id === 'ops') {
+        const opsBox = node('section', 'ops-status');
+        opsBox.setAttribute('role', 'status');
+        detail.append(opsBox);
       }
       if (room.id === 'eng') {
         const eng = node('section', 'eng-status');
@@ -1453,6 +1466,11 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       detail.append(identity);
       const role = team.find(r => r.member.id === a.id);
       if (role) detail.append(memberResearch(node, role, session, show));
+      if (a.id === 7) {
+        const croCard = node('section', 'cro-member-status');
+        croCard.hidden = true;
+        detail.append(croCard);
+      }
       if (a.id === 10) {
         const macroCard = node('section', 'macro-member-status');
         macroCard.hidden = true;
@@ -1462,6 +1480,11 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         const engCard = node('section', 'eng-member-status');
         engCard.hidden = true;
         detail.append(engCard);
+      }
+      if (a.id === 15) {
+        const opsCard = node('section', 'ops-member-status');
+        opsCard.hidden = true;
+        detail.append(opsCard);
       }
       const realCard = node('section', 'real-member-card');
       realCard.dataset.source = 'real-first';
@@ -1714,6 +1737,36 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
             weeklyBox.replaceChildren(...wParts);
           }
         }
+        const croBox = detail.querySelector('.cro-research-status');
+        if (croBox) {
+          const cView = croResearchView(frame.croStatus, terminalHref);
+          const cKey = [
+            cView.source, cView.tone, cView.head, cView.summary, cView.href,
+            ...cView.metrics.map(m => m.label + ':' + m.value),
+          ].join('|');
+          if (croBox.dataset.key !== cKey) {
+            croBox.dataset.key = cKey;
+            croBox.dataset.source = cView.source;
+            croBox.dataset.cro = cView.tone;
+            const cHead = node('strong', 'cro-head', cView.head);
+            cHead.dataset.cro = cView.tone;
+            const cParts = [node('h3', '', 'CRO 交易觀察與反事實研究（Leo Scott · 風險分析）'), cHead, node('p', '', cView.summary)];
+            if (cView.metrics.length) {
+              const dl = node('dl', 'cro-grid');
+              for (const m of cView.metrics) {
+                dl.append(node('dt', '', m.label), node('dd', '', m.value));
+              }
+              cParts.push(dl);
+            }
+            const cJump = node('a', 'link cro-terminal');
+            cJump.href = cView.href;
+            cJump.target = '_blank';
+            cJump.rel = 'noopener noreferrer';
+            cJump.append(icon('shield'), '至投資終端機查看 CRO 研究詳情（需登入）');
+            cParts.push(cJump, node('small', '', cView.scope));
+            croBox.replaceChildren(...cParts);
+          }
+        }
       }
       if (selected.id === 'chair') {
         const button = detail.querySelector('.chair-inbox');
@@ -1727,6 +1780,51 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         updateMeetingStage(detail.querySelector('.meeting-stage'), frame);
         updateMeetingReplay(detail.querySelector('.meeting-replay'), frame, show, selected, meetingActions);
         if (!realFirst) updateMeetings(simMeeting, frame);
+      }
+      if (selected.id === 'ops') {
+        const opsBox = detail.querySelector('.ops-status');
+        if (opsBox) {
+          const oView = opsRoomView(frame.opsStatus);
+          const oKey = [
+            oView.source, oView.tone, oView.head, oView.summary,
+            ...oView.items.map(i => i.name + ':' + i.health + ':' + i.timeText),
+          ].join('|');
+          if (opsBox.dataset.key !== oKey) {
+            opsBox.dataset.key = oKey;
+            opsBox.dataset.source = oView.source;
+            opsBox.dataset.ops = oView.tone;
+            const oHead = node('strong', 'ops-head', oView.head);
+            oHead.dataset.ops = oView.tone;
+            const oParts = [node('h3', '', '排程健康看板（Max Cole · 研究協調）'), oHead, node('p', '', oView.summary)];
+            if (oView.items.length) {
+              for (const [cadence, title] of [['daily', '每日／平日排程（6 項）'], ['weekly', '每週例行排程（6 項）']]) {
+                const subset = oView.items.filter(item => item.cadence === cadence);
+                if (!subset.length) continue;
+                oParts.push(node('h4', '', title));
+                const list = node('ul', 'ops-list');
+                for (const item of subset) {
+                  const li = node('li');
+                  const a = node('a', '');
+                  a.href = item.href;
+                  a.target = '_blank';
+                  a.rel = 'noopener noreferrer';
+                  a.append(node('b', '', item.label), node('small', '', item.schedule + ' · ' + item.timeText));
+                  const pill = node('span', 'ops-pill', item.healthLabel);
+                  pill.dataset.tone = item.tone;
+                  li.append(a, pill);
+                  list.append(li);
+                }
+                oParts.push(list);
+              }
+            }
+            const actionsLink = node('a', 'link ops-actions-link', '開啟 GitHub Actions 排程總覽');
+            actionsLink.href = oView.actionsHref;
+            actionsLink.target = '_blank';
+            actionsLink.rel = 'noopener noreferrer';
+            oParts.push(actionsLink, node('small', '', oView.scope));
+            opsBox.replaceChildren(...oParts);
+          }
+        }
       }
       if (selected.id === 'eng') {
         const engBox = detail.querySelector('.eng-status');
@@ -1871,6 +1969,32 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       if (memberRole) {
         updateMemberCloudResearch(detail.querySelector('.member-research'), memberRole, frame, show, selected, meetingActions);
       }
+      const croCard = detail.querySelector('.cro-member-status');
+      if (croCard) {
+        if (frame.croStatus) {
+          const cView = croResearchView(frame.croStatus, terminalHref);
+          const cKey = [cView.source, cView.tone, cView.head, cView.summary, cView.href].join('|');
+          if (croCard.dataset.key !== cKey) {
+            croCard.dataset.key = cKey;
+            croCard.hidden = false;
+            croCard.dataset.source = cView.source;
+            croCard.dataset.cro = cView.tone;
+            const head = node('strong', 'cro-head', cView.head);
+            head.dataset.cro = cView.tone;
+            const jump = node('a', 'link cro-terminal');
+            jump.href = cView.href;
+            jump.target = '_blank';
+            jump.rel = 'noopener noreferrer';
+            jump.append(icon('shield'), '至投資終端機查看 CRO 研究（需登入）');
+            croCard.replaceChildren(head, node('p', '', cView.summary), jump, node('small', '', cView.scope));
+          }
+        } else if (croCard.dataset.key !== 'offline') {
+          croCard.dataset.key = 'offline';
+          croCard.hidden = true;
+          croCard.dataset.source = 'unknown';
+          croCard.replaceChildren();
+        }
+      }
       const macroCard = detail.querySelector('.macro-member-status');
       if (macroCard) {
         if (frame.macroCompass) {
@@ -1916,6 +2040,30 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
             engCard.hidden = true;
             engCard.dataset.source = 'unknown';
             engCard.replaceChildren();
+          }
+        }
+      }
+      const opsCard = detail.querySelector('.ops-member-status');
+      if (opsCard) {
+        const oView = opsMemberView(frame.opsStatus);
+        const oKey = oView ? [oView.tone, oView.head, oView.detail, oView.href].join('|') : 'offline';
+        if (opsCard.dataset.key !== oKey) {
+          opsCard.dataset.key = oKey;
+          if (oView) {
+            opsCard.hidden = false;
+            opsCard.dataset.source = 'live';
+            opsCard.dataset.ops = oView.tone;
+            const head = node('strong', 'ops-head', oView.head);
+            head.dataset.ops = oView.tone;
+            const link = node('a', 'link', oView.linkLabel);
+            link.href = oView.href;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            opsCard.replaceChildren(head, node('p', '', oView.detail), link, node('small', '', oView.scope));
+          } else {
+            opsCard.hidden = true;
+            opsCard.dataset.source = 'unknown';
+            opsCard.replaceChildren();
           }
         }
       }

@@ -19,20 +19,20 @@ const auditor = team.find(r => r.actor === 'AUDITOR');
 
 test('parseLaunchHash supports 5-channel unified hash including weekly and standalone #weekly-<uuid>', () => {
   assert.deepEqual(parseLaunchHash(`#weekly-${u5}`), {
-    morning: null, quant: null, cloudTasks: null, twClose: null, weekly: `weekly-${u5}`, eng: null, compass: null, initialView: 'quant',
+    morning: null, quant: null, cloudTasks: null, twClose: null, weekly: `weekly-${u5}`, eng: null, compass: null, ops: null, cro: null, initialView: 'quant',
   });
   assert.deepEqual(
     parseLaunchHash(`#office-morning-${u1}&quant-${u2}&cloud-tasks-${u3}&twclose-${u4}&weekly-${u5}`),
     {
       morning: `morning-${u1}`, quant: `quant-${u2}`, cloudTasks: `cloud-tasks-${u3}`,
-      twClose: `twclose-${u4}`, weekly: `weekly-${u5}`, eng: null, compass: null, initialView: 'office',
+      twClose: `twclose-${u4}`, weekly: `weekly-${u5}`, eng: null, compass: null, ops: null, cro: null, initialView: 'office',
     },
   );
   assert.deepEqual(
     parseLaunchHash(`#office-morning-${u1}&cloud-tasks-${u3}&twclose-${u4}&weekly-${u5}`),
     {
       morning: `morning-${u1}`, quant: null, cloudTasks: `cloud-tasks-${u3}`,
-      twClose: `twclose-${u4}`, weekly: `weekly-${u5}`, eng: null, compass: null, initialView: 'office',
+      twClose: `twclose-${u4}`, weekly: `weekly-${u5}`, eng: null, compass: null, ops: null, cro: null, initialView: 'office',
     },
   );
   for (const bad of [
@@ -41,7 +41,7 @@ test('parseLaunchHash supports 5-channel unified hash including weekly and stand
     '#weekly-not-a-uuid',
   ]) {
     assert.deepEqual(parseLaunchHash(bad), {
-      morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null, initialView: null,
+      morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null, ops: null, cro: null, initialView: null,
     }, bad);
   }
 });
@@ -269,7 +269,7 @@ test('Terminal startWeeklyStatusChannel uses readWeeklyStatus, wires into enterH
     ${src.slice(twStart, cloudStart)}
     ${src.slice(cloudStart, cloudEnd)}
     return {
-      enterHQ, startWeeklyStatusChannel, stopWeeklyStatus, stopEngStatus, stopMacroStatus, stopTwClose, stopMorning, stopCloudTaskShare, stopQuantShare,
+      enterHQ, startWeeklyStatusChannel, stopWeeklyStatus, stopEngStatus, stopMacroStatus, stopOpsStatus, stopCroStatus, stopTwClose, stopMorning, stopCloudTaskShare, stopQuantShare,
       triggerLogout: () => { isLoggedIn.value = false; authWatchers.forEach(fn => fn()); },
     };
   `);
@@ -334,6 +334,8 @@ test('Terminal startWeeklyStatusChannel uses readWeeklyStatus, wires into enterH
     api.stopWeeklyStatus?.();
     api.stopEngStatus?.();
     api.stopMacroStatus?.();
+    api.stopOpsStatus?.();
+    api.stopCroStatus?.();
     api.stopTwClose?.();
     api.stopMorning?.();
     api.stopCloudTaskShare?.();

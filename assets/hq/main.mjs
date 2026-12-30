@@ -2,17 +2,19 @@ import { connectQuant } from './quant.mjs';
 import { connectWeeklyStatus } from './weekly-status.mjs';
 import { connectEngStatus } from './eng-status.mjs';
 import { connectMacroStatus } from './macro-status.mjs?v=0544';
+import { connectOpsStatus } from './ops-status.mjs?v=0545';
+import { connectCroStatus } from './cro-status.mjs?v=0545';
 import { connectCloudTasks } from './cloud-tasks.mjs';
 import { createMeetingReplayController } from './meeting-replay.mjs?v=r5';
-import { parseLaunchHash } from './launch.mjs?v=0544';
+import { parseLaunchHash } from './launch.mjs?v=0545';
 import { taipeiClock, rooms, stateName } from './office.mjs';
 import { departmentConnection, projectTeam, researchStep } from './department.mjs';
 import { researchHistory } from './team.mjs';
 import { life, projectReplay } from './life.mjs?v=r6';
 import { connectTwClose, monitorConnection, monitorId, projectMonitor, unknown } from './monitor.mjs';
 import { simulation } from './workflow.mjs';
-import { inspector, el } from './inspector.mjs?v=0544';
-import { applyCloudPhaseCues, applyEngPhaseCues, cloudRoleVisual, colorSchemeMeta, isRealFirstMode, preferences, realMemberStatus, frameMeter, nextScale } from './display.mjs?v=0544';
+import { inspector, el } from './inspector.mjs?v=0545';
+import { applyCloudPhaseCues, applyEngPhaseCues, cloudRoleVisual, colorSchemeMeta, isRealFirstMode, preferences, realMemberStatus, frameMeter, nextScale } from './display.mjs?v=0545';
 import { icon } from './icons.mjs';
 
 for (const e of document.querySelectorAll('[data-icon]')) e.prepend(icon(e.dataset.icon));
@@ -52,7 +54,7 @@ function resume() {
     return null;
   }
 }
-let localMonitor = unknown, cloudMonitor = null, department = null, quant = null, expiredQuant = null, quantWeekly = null, cloudWeekly = null, engStatus = null, macroCompass = null, cloudTasks = null, cloudReviews = null, cloudMeeting = null, cloudTasksControl = null, nightOverride = null, ui = null;
+let localMonitor = unknown, cloudMonitor = null, department = null, quant = null, expiredQuant = null, quantWeekly = null, cloudWeekly = null, engStatus = null, macroCompass = null, opsStatus = null, croStatus = null, cloudTasks = null, cloudReviews = null, cloudMeeting = null, cloudTasksControl = null, nightOverride = null, ui = null;
 const launch = parseLaunchHash(location.hash);
 const cloudMode = Boolean(launch.weekly && launch.cloudTasks);
 const activeMonitor = () => (localMonitor !== unknown ? localMonitor : (cloudMonitor ?? unknown));
@@ -87,7 +89,7 @@ function readFrame(t, wall = activeWall) {
   applyEngPhaseCues(sample, scene, engStatus);
   const showSimTasks = Boolean(el('showSimTasks')?.checked);
   const morningLive = Boolean(ui?.morningLive);
-  return { ...sample, liveSession, cloudMode, showSimTasks, morningLive, cloudMonitor, department, quant, expiredQuant, quantWeekly, cloudWeekly, engStatus, macroCompass, cloudTasks, cloudReviews, cloudMeeting, followedTask, scene };
+  return { ...sample, liveSession, cloudMode, showSimTasks, morningLive, cloudMonitor, department, quant, expiredQuant, quantWeekly, cloudWeekly, engStatus, macroCompass, opsStatus, croStatus, cloudTasks, cloudReviews, cloudMeeting, followedTask, scene };
 }
 function save() {
   try {
@@ -170,7 +172,7 @@ if (cloudMode) window.addEventListener('message', event => {
   ui.show({ kind:'room', id:'meeting' });
   wake();
 });
-if (launch.morning || launch.quant || launch.cloudTasks || launch.twClose || launch.weekly || launch.eng || launch.compass) {
+if (launch.morning || launch.quant || launch.cloudTasks || launch.twClose || launch.weekly || launch.eng || launch.compass || launch.ops || launch.cro) {
   history.replaceState(history.state, '', location.pathname + location.search);
 }
 ui = inspector(
@@ -752,6 +754,20 @@ const compassConnected = connectMacroStatus(next => {
   ui.refresh(frame);
   wake();
 }, launch.compass ?? '', cloudMode);
+const opsConnected = connectOpsStatus(next => {
+  opsStatus = next;
+  frame = readFrame(seconds);
+  syncModeBadge();
+  ui.refresh(frame);
+  wake();
+}, launch.ops ?? '');
+const croConnected = connectCroStatus(next => {
+  croStatus = next;
+  frame = readFrame(seconds);
+  syncModeBadge();
+  ui.refresh(frame);
+  wake();
+}, launch.cro ?? '', cloudMode);
 const cloudTasksConnected = connectCloudTasks((nextTasks, nextReviews = null, nextMeeting = null) => {
   cloudTasks = nextTasks;
   if (!nextTasks) followedTask = seatedTask = null;
@@ -777,6 +793,8 @@ const twCloseConnected = connectTwClose(next => {
 if (launch.initialView === 'macro') ui.show({ kind: 'room', id: 'macro' });
 else if (launch.initialView === 'quant' && (quantConnected || weeklyConnected)) ui.show({ kind: 'room', id: 'quant' });
 else if (launch.initialView === 'eng' && engConnected) ui.show({ kind: 'room', id: 'eng' });
+else if (launch.initialView === 'ops' && opsConnected) ui.show({ kind: 'room', id: 'ops' });
+else if (launch.initialView === 'risk' && croConnected) ui.show({ kind: 'room', id: 'risk' });
 else if (launch.initialView === 'tasks' && cloudTasksConnected) ui.show({ kind: 'tasks', tab: 'aos' });
 else if (launch.initialView === 'monitor' && twCloseConnected) ui.show({ kind: 'agent', id: monitorId });
 void compassConnected;

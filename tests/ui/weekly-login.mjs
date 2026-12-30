@@ -146,6 +146,15 @@ try {
             score:56.07, regime:'觀望偏多', label:'脆弱偏多', fredStatus:'ON',
           } });
         }
+        if (file === '/rest/v1/rpc/aos_cro_research_status_v1') {
+          return route.fulfill({ headers, json: {
+            version:'AOS_CRO_RESEARCH_STATUS_V1', status:'LIVE',
+            tradeTelemetryStatus:'PASS', tradeTelemetryAt:stamp,
+            observationStatus:'OBSERVED', observationAt:stamp,
+            researchStatus:'NOT_REQUESTED', researchAt:stamp, researchCount:2,
+            counterfactualRegistered:1, counterfactualPublished:0, counterfactualLatestAt:null,
+          } });
+        }
       }
       denied.push(file);
       return route.abort();
