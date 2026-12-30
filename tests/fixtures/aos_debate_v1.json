@@ -1,0 +1,17 @@
+{
+  "question": "兩個合成市場同步上漲，可以用同一則新聞解釋嗎？",
+  "proposition": "現有資料足以把兩個市場的上漲歸因於同一則新聞。",
+  "evidence": {
+    "A": "合成日報記錄兩個市場同日收漲。",
+    "B": "合成時間線顯示，新聞發布前甲市場已收盤。",
+    "C": "合成資料未列新聞首次公開時間，也沒有盤中報價。"
+  },
+  "turns": [
+    {"role":"CIO","reply_to":[],"stance":"FOR","text":"同日同向的走勢支持共同消息的解釋。","refs":["A"]},
+    {"role":"CRO","reply_to":[1],"stance":"AGAINST","text":"甲市場已收盤，當日收盤價無法反映隨後發布的新聞。","refs":["B"]},
+    {"role":"AUDITOR","reply_to":[1,2],"stance":"OPEN","text":"日報只記錄方向。還需要核對消息首次公開時間。","refs":["A","B","C"]},
+    {"role":"CIO","reply_to":[2,3],"stance":"AGAINST","text":"撤回原歸因。時間先後尚未成立，同日上漲只支持共變。","refs":["A","B"]},
+    {"role":"CRO","reply_to":[4],"stance":"AGAINST","text":"同意撤回。仍應檢查消息是否在正式發布前公開。","refs":["C"]},
+    {"role":"AUDITOR","reply_to":[4,5],"stance":"AGAINST","text":"同意現有證據不足。不能據此排除其他共同因素。","refs":["A","B","C"]}
+  ]
+}
