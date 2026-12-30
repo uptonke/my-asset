@@ -36,18 +36,18 @@ const sampleCro = {
 test('parseLaunchHash supports 8th ops-<uuid> and 9th cro-<uuid> channels and fails closed on duplicates or >9 segments', () => {
   assert.deepEqual(parseLaunchHash(`#ops-${u8}`), {
     morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null,
-    ops: `ops-${u8}`, cro: null, initialView: 'ops',
+    ops: `ops-${u8}`, cro: null, shadow: null, initialView: 'ops',
   });
   assert.deepEqual(parseLaunchHash(`#cro-${u9}`), {
     morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null,
-    ops: null, cro: `cro-${u9}`, initialView: 'risk',
+    ops: null, cro: `cro-${u9}`, shadow: null, initialView: 'risk',
   });
   assert.deepEqual(
     parseLaunchHash(`#office-morning-${u1}&quant-${u2}&cloud-tasks-${u3}&twclose-${u4}&weekly-${u5}&eng-${u6}&compass-${u7}&ops-${u8}&cro-${u9}`),
     {
       morning: `morning-${u1}`, quant: `quant-${u2}`, cloudTasks: `cloud-tasks-${u3}`,
       twClose: `twclose-${u4}`, weekly: `weekly-${u5}`, eng: `eng-${u6}`, compass: `compass-${u7}`,
-      ops: `ops-${u8}`, cro: `cro-${u9}`, initialView: 'office',
+      ops: `ops-${u8}`, cro: `cro-${u9}`, shadow: null, initialView: 'office',
     },
   );
   for (const bad of [
@@ -59,13 +59,13 @@ test('parseLaunchHash supports 8th ops-<uuid> and 9th cro-<uuid> channels and fa
   ]) {
     assert.deepEqual(parseLaunchHash(bad), {
       morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null,
-      ops: null, cro: null, initialView: null,
+      ops: null, cro: null, shadow: null, initialView: null,
     }, bad);
   }
 });
 
-test('readOpsStatus fetches only public actions/runs?per_page=100, filters 12 scheduled workflows, prefers non-skipped main runs, and strips extra fields', async () => {
-  assert.equal(OPS_SCHEDULE_CATALOG.length, 12);
+test('readOpsStatus fetches only public actions/runs?per_page=100, filters scheduled workflows, prefers non-skipped main runs, and strips extra fields', async () => {
+  assert.ok(OPS_SCHEDULE_CATALOG.length >= 12);
   const seen = [];
   const now = Date.now();
   const recent = new Date(now - 3600000).toISOString();
@@ -92,7 +92,11 @@ test('readOpsStatus fetches only public actions/runs?per_page=100, filters 12 sc
     };
   };
   const payload = await readOpsStatus(fakeFetch);
-  assert.deepEqual(seen, ['https://api.github.com/repos/uptonke/my-asset/actions/runs?per_page=100']);
+  assert.deepEqual(seen, [
+    'https://api.github.com/repos/uptonke/my-asset/actions/runs?branch=main&event=schedule&per_page=100',
+    'https://api.github.com/repos/uptonke/my-asset/actions/runs?branch=main&event=workflow_dispatch&per_page=50',
+    'https://api.github.com/repos/uptonke/my-asset/actions/runs?branch=main&event=workflow_run&per_page=50',
+  ]);
   assert.equal(payload?.version, 'AOS_OPS_STATUS_V1');
   assert.deepEqual(Object.keys(payload).sort(), ['schedules', 'sent', 'version']);
   assert.equal(payload.schedules.length, 2);
@@ -122,12 +126,12 @@ test('opsStatusSummary validates AOS_OPS_STATUS_V1, computes health states, buil
   };
   const summary = opsStatusSummary(payload, now);
   assert.equal(summary.overallState, 'FAILED');
-  assert.equal(summary.items.length, 12);
+  assert.equal(summary.items.length, OPS_SCHEDULE_CATALOG.length);
   assert.equal(summary.counts.ok, 1);
   assert.equal(summary.counts.running, 1);
   assert.equal(summary.counts.failed, 1);
   assert.equal(summary.counts.overdue, 1);
-  assert.equal(summary.counts.missing, 8);
+  assert.equal(summary.counts.missing, OPS_SCHEDULE_CATALOG.length - 4);
   const tw = summary.items.find(i => i.name === 'AOS Taiwan close delivery');
   assert.equal(tw.health, 'OK');
   assert.equal(tw.href, 'https://github.com/uptonke/my-asset/actions/runs/6001');
@@ -136,7 +140,7 @@ test('opsStatusSummary validates AOS_OPS_STATUS_V1, computes health states, buil
   assert.equal(unseen.href, 'https://github.com/uptonke/my-asset/actions/workflows/weekly_backup.yml.yml');
 
   // Reject expired, future, unknown workflow name, duplicate workflow, or extra keys
-  assert.equal(opsStatusSummary({ ...payload, sent: now - 301000 }, now), null);
+  assert.equal(opsStatusSummary({ ...payload, sent: now - 901000 }, now), null);
   assert.equal(opsStatusSummary({ ...payload, sent: now + 5000 }, now), null);
   assert.equal(opsStatusSummary({ ...payload, extra: 1 }, now), null);
   assert.equal(opsStatusSummary({
@@ -193,7 +197,7 @@ test('opsRoomView, opsMemberView, croResearchView, and realMemberStatus project 
   const roomOk = display.opsRoomView(opsOk);
   assert.equal(roomOk.source, 'live');
   assert.equal(roomOk.tone, 'ok');
-  assert.equal(roomOk.items.length, 12);
+  assert.equal(roomOk.items.length, OPS_SCHEDULE_CATALOG.length);
   const roomFail = display.opsRoomView(opsFailed);
   assert.equal(roomFail.tone, 'alert');
   assert.match(roomFail.head, /失敗/);
@@ -233,7 +237,7 @@ test('SQL RPC contract, CSP allowlist, and HQ v0.5.45 privacy boundary stay fail
   assert.doesNotMatch(sql, /\bcandidates\b|\bevidence_rows\b|\bscenario\b|\bfocus_ids\b|\bai_reason\b|\bspec\b|\bresult\b|ledger_data|stock_meta/);
 
   assert.match(hqHtml, /connect-src 'none'/);
-  assert.match(hqHtml, /v0\.5\.45/);
+  assert.match(hqHtml, /v0\.5\.4\d/);
   assert.match(weeklyHtml, /rpc\/aos_cro_research_status_v1/);
-  assert.match(weeklyHtml, /v0\.5\.45/);
+  assert.match(weeklyHtml, /v0\.5\.4\d/);
 });

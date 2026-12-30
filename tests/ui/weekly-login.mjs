@@ -155,6 +155,14 @@ try {
             counterfactualRegistered:1, counterfactualPublished:0, counterfactualLatestAt:null,
           } });
         }
+        if (file === '/rest/v1/rpc/aos_shadow_research_status_v1') {
+          return route.fulfill({ headers, json: {
+            version:'AOS_SHADOW_RESEARCH_STATUS_V1', status:'LIVE',
+            telemetryStatus:'PASS', telemetryAt:stamp,
+            runStatus:'PASS', runNavDate:day, runCount:1,
+            registeredCount:0, outcomeCount:0, outcomeLatestAt:null,
+          } });
+        }
       }
       denied.push(file);
       return route.abort();

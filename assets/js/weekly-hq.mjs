@@ -4,8 +4,9 @@ import { publicSnapshot, researchSnapshot } from './hq-research.mjs';
 import { weeklyStatus } from './aos-weekly-status.mjs';
 import { macroStatus } from './aos-macro-status.mjs?v=0544';
 import { croResearchStatus } from './aos-cro-research-status.mjs?v=0545';
+import { shadowResearchStatus } from './aos-shadow-research-status.mjs?v=0546';
 import { readEngStatus } from './eng-status.mjs';
-import { readOpsStatus } from './ops-status.mjs?v=0545';
+import { readOpsStatus } from './ops-status.mjs?v=0546';
 
 const form = document.querySelector('#access');
 const login = document.querySelector('#login');
@@ -47,6 +48,7 @@ const sources = [
   ['compass', '景氣羅盤', 'aos_macro_status_v1'],
   ['ops', '排程健康', 'github-ops'],
   ['cro', 'CRO 研究', 'aos_cro_research_status_v1'],
+  ['shadow', '影子研究', 'aos_shadow_research_status_v1'],
 ];
 
 function connect(client) {
@@ -66,9 +68,10 @@ function connect(client) {
     const ops = name === 'ops';
     const compass = name === 'compass';
     const cro = name === 'cro';
+    const shadow = name === 'shadow';
     const publicGithub = eng || ops;
-    const optionalRpc = compass || cro;
-    const ttl = publicGithub || optionalRpc ? 300000 : research || name === 'weekly' ? 15000 : 80000;
+    const optionalRpc = compass || cro || shadow;
+    const ttl = ops ? 900000 : (eng || optionalRpc) ? 300000 : research || name === 'weekly' ? 15000 : 80000;
     const recover = research || name === 'weekly';
     let nextRead = 0;
     let pending = null, selected = null, snapshot = null, lastMeeting = 0;
@@ -149,6 +152,11 @@ function connect(client) {
           const status = croResearchStatus(result);
           if (!status) return fail();
           channel.postMessage({ sent, status });
+        } else if (shadow) {
+          if (result.data === null) return fail();
+          const status = shadowResearchStatus(result);
+          if (!status) return fail();
+          channel.postMessage({ sent, status });
         } else if (name === 'weekly') {
           if (result.data === null) return fail('目前無可核對週報');
           const status = weeklyStatus(result);
@@ -183,7 +191,7 @@ function connect(client) {
   });
   frame = document.createElement('iframe');
   frame.title = 'AOS 研究總部';
-  frame.src = './hq.html?v=0545#' + keys.join('&');
+  frame.src = './hq.html?v=0546#' + keys.join('&');
   frame.allowFullscreen = true;
   frame.addEventListener('load', () => dispatch.ready(), { once:true });
   document.querySelector('main').append(frame);

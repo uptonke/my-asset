@@ -1101,14 +1101,14 @@ function formatTaipeiShort(msOrIso) {
 }
 
 export function opsRoomView(ops) {
-  const scope = '唯讀投影自公開 GitHub Actions（uptonke/my-asset）最近 100 筆 main 分支紀錄，監控 12 條啟用中每日／每週排程；不含私人報告或金鑰。';
+  const scope = '唯讀投影自公開 GitHub Actions（uptonke/my-asset）main 分支排程／手動觸發／串接紀錄，監控 13 條啟用中每日／每週排程；不含私人報告或金鑰。';
   if (!ops || !Object.hasOwn(opsOverallMeta, ops.overallState)) {
     return {
       source: 'unknown',
       tone: 'none',
       head: '全站排程健康看板 · 未連線',
       short: '排程未連線',
-      summary: '請透過「投資終端機 → HQ 研究總部」或「獨立登入雲端 HQ」開啟，即可即時查看 12 條啟用中排程（每日 6 條、每週 6 條）的執行健康度。',
+      summary: '請透過「投資終端機 → HQ 研究總部」或「獨立登入雲端 HQ」開啟，即可即時查看 13 條啟用中排程（每日 7 條、每週 6 條）的執行健康度。',
       items: [],
       actionsHref: 'https://github.com/uptonke/my-asset/actions',
       scope,
@@ -1121,7 +1121,7 @@ export function opsRoomView(ops) {
     c.running ? '執行中 ' + c.running : null,
     c.failed ? '失敗 ' + c.failed : null,
     c.overdue ? '逾時 ' + c.overdue : null,
-    c.missing ? '百筆外 ' + c.missing : null,
+    c.missing ? '待首跑 ' + c.missing : null,
   ].filter(Boolean);
   return {
     source: 'live',
@@ -1139,7 +1139,7 @@ export function opsRoomView(ops) {
         health: item.health,
         healthLabel: hm.label,
         tone: hm.tone,
-        timeText: item.at ? formatTaipeiShort(item.at) : '未在近 100 筆',
+        timeText: item.at ? formatTaipeiShort(item.at) : '尚無排程紀錄',
         href: item.href,
       };
     }),
@@ -1156,7 +1156,7 @@ export function opsMemberView(ops) {
   const overdueItem = ops.items.find(item => item.health === 'OVERDUE');
   const focus = failedItem ?? overdueItem ?? ops.items.find(item => item.health === 'RUNNING') ?? null;
   const detail = [
-    '已監控 12 條排程：正常 ' + c.ok + ' 項',
+    '已監控 13 條排程：正常 ' + c.ok + ' 項',
     c.failed ? '失敗 ' + c.failed + ' 項（' + failedItem.label + '）' : null,
     c.overdue ? '逾時 ' + c.overdue + ' 項（' + overdueItem.label + '）' : null,
     c.running ? '執行中 ' + c.running + ' 項' : null,
@@ -1228,6 +1228,51 @@ export function croResearchView(cro, terminalHref = './index.html') {
   };
 }
 
+const shadowRunLabels = {
+  READY: '待呼叫',
+  CALLING: '執行中',
+  PASS: '已通過',
+  FAIL: '失敗',
+  UNCONFIRMED: '未確認',
+};
+
+export function shadowResearchView(shadow, terminalHref = './index.html') {
+  const baseHref = typeof terminalHref === 'string' && terminalHref.trim() ? terminalHref.split('#')[0] : './index.html';
+  const href = baseHref + '#agent';
+  const scope = '僅同步獨立 AI 影子研究的唯讀遙測狀態、基準日與預登記／事後驗證件數（不含模型選擇、標的、權重或正文）；詳細稽核資料請至投資終端機查看。';
+  if (!shadow || typeof shadow !== 'object') {
+    return {
+      source: 'unknown',
+      tone: 'idle',
+      head: 'AI 影子研究與樣本外稽核 · 尚未核對',
+      summary: '請由雲端 HQ 或投資終端機連線以讀取每週獨立 AI 影子研究遙測與預登記／結果驗證狀態。',
+      metrics: [],
+      scope,
+      href,
+    };
+  }
+  const stale = shadow.status === 'STALE' || shadow.fresh === false;
+  const attention = shadow.status === 'ATTENTION';
+  const empty = shadow.status === 'EMPTY';
+  const tone = attention ? 'alert' : stale ? 'warn' : empty ? 'idle' : 'ok';
+  const tag = attention ? '需留意' : stale ? '遙測過期' : empty ? '尚無紀錄' : 'LIVE';
+  const telText = shadow.telemetryStatus ? (croTelLabels[shadow.telemetryStatus] ?? shadow.telemetryStatus) : '尚無';
+  const runText = shadow.runStatus ? (shadowRunLabels[shadow.runStatus] ?? shadow.runStatus) : '尚無';
+  return {
+    source: empty ? 'empty' : stale ? 'stale' : 'live',
+    tone,
+    head: 'AI 影子研究與樣本外稽核 · ' + tag,
+    summary: '影子遙測 ' + telText + ' · 最新樣本 ' + runText + ' · 預登記 ' + shadow.registeredCount + '／已驗證 ' + shadow.outcomeCount + ' 件',
+    metrics: [
+      { label: '每週影子遙測（週六／日）', value: telText + (shadow.telemetryAt ? ' · ' + formatTaipeiShort(shadow.telemetryAt) : '') },
+      { label: '獨立 Shadow Run（v1.8.3）', value: runText + (shadow.runNavDate ? ' · 基準日 ' + shadow.runNavDate : '') + '（累計 ' + shadow.runCount + ' 次）' },
+      { label: '樣本外預登記與事後驗證（v1.8.7）', value: '登記 ' + shadow.registeredCount + ' 件 · 已發布 ' + shadow.outcomeCount + ' 件' + (shadow.outcomeLatestAt ? ' · ' + formatTaipeiShort(shadow.outcomeLatestAt) : '') },
+    ],
+    scope,
+    href,
+  };
+}
+
 export function isRealFirstMode(frame, showSimTasks = false) {
   if (showSimTasks === true) return false;
   if (!frame || typeof frame !== 'object') return false;
@@ -1239,6 +1284,7 @@ export function isRealFirstMode(frame, showSimTasks = false) {
     frame.macroCompass ||
     frame.opsStatus ||
     frame.croStatus ||
+    frame.shadowStatus ||
     frame.quant ||
     frame.quantWeekly ||
     frame.cloudMonitor?.live ||
@@ -1254,7 +1300,8 @@ export function realPendingCounts(frame) {
   const blocked = (frame.department?.inbox === 'BLOCKED' ? 1 : 0)
     + (frame.engStatus?.ciState === 'FAILED' ? 1 : 0)
     + (frame.opsStatus?.overallState === 'FAILED' ? 1 : 0)
-    + (frame.croStatus?.status === 'ATTENTION' ? 1 : 0);
+    + (frame.croStatus?.status === 'ATTENTION' ? 1 : 0)
+    + (frame.shadowStatus?.status === 'ATTENTION' ? 1 : 0);
   return { pending, blocked };
 }
 
@@ -1282,12 +1329,21 @@ export function realMemberStatus(agent, frame) {
   const role = team.find(r => r.member.id === agent.id);
   if (role) {
     const cr = memberCloudResearchView(role, frame?.cloudTasks, frame?.cloudReviews, './index.html', frame?.quantWeekly ?? frame?.cloudWeekly);
+    if (agent.id === 12 && frame?.shadowStatus?.status === 'ATTENTION') {
+      return { text: '影子研究異常', live: true, tone: 'alert' };
+    }
     if (cr.source === 'live') {
       if (cr.active) return { text: '雲端研究進行中', live: true, tone: 'running' };
       if (/受阻/.test(cr.head)) return { text: '雲端受阻', live: true, tone: 'alert' };
       if (/待審閱/.test(cr.head)) return { text: '雲端待審閱', live: true, tone: 'warn' };
       if (/已交付/.test(cr.head)) return { text: '雲端已交付', live: true, tone: 'ok' };
       if (cr.weekly?.fresh) return { text: '週報已交付', live: true, tone: 'ok' };
+    }
+    if (agent.id === 12 && frame?.shadowStatus) {
+      const st = frame.shadowStatus.status;
+      if (st === 'STALE' || frame.shadowStatus.fresh === false) return { text: '影子遙測過期', live: true, tone: 'warn' };
+      if (st === 'LIVE') return { text: '影子稽核正常', live: true, tone: 'ok' };
+      if (st === 'EMPTY') return { text: '影子尚無紀錄', live: false, tone: 'idle' };
     }
     return { text: '待命中', live: false, tone: 'idle' };
   }
