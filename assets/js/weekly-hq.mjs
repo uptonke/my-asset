@@ -1,4 +1,4 @@
-import { createReview } from './hq-review.mjs?v=q15b';
+import { createReview } from './hq-review.mjs?v=r4';
 import { createDispatch } from './hq-dispatch.mjs';
 import { publicSnapshot, researchSnapshot } from './hq-research.mjs';
 import { weeklyStatus } from './aos-weekly-status.mjs';

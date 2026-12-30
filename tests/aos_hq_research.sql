@@ -111,3 +111,4 @@ begin
   if public.aos_hq_research_v1()#>'{tasks,0,phase}' is not null then raise exception 'terminal'; end if;
 end $$;
 rollback;
+\ir aos_followup.sql

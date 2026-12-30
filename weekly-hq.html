@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <meta name="referrer" content="no-referrer">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self' https://unpkg.com/@supabase/supabase-js@2.121.0/dist/umd/supabase.js; style-src 'self'; img-src data:; frame-src 'self'; connect-src https://yrccanqxzrcoknzabifz.supabase.co/auth/v1/ https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_weekly_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/morning_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_tw_close_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_hq_research_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_task_submit_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_task_read_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_task_review_v1 https://api.github.com/repos/uptonke/my-asset/pulls https://api.github.com/repos/uptonke/my-asset/actions/runs">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self' https://unpkg.com/@supabase/supabase-js@2.121.0/dist/umd/supabase.js; style-src 'self'; img-src data:; frame-src 'self'; connect-src https://yrccanqxzrcoknzabifz.supabase.co/auth/v1/ https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_weekly_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/morning_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_tw_close_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_hq_research_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_task_submit_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_task_read_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_task_review_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_task_followup_v1 https://api.github.com/repos/uptonke/my-asset/pulls https://api.github.com/repos/uptonke/my-asset/actions/runs">
     <title>雲端登入 · AOS 研究總部</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="assets/css/weekly-hq.css">
     <script src="https://unpkg.com/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous" defer></script>
-    <script type="module" src="assets/js/weekly-hq.mjs?v=q15b"></script>
+    <script type="module" src="assets/js/weekly-hq.mjs?v=r4"></script>
   </head>
   <body>
     <main>
@@ -58,6 +58,8 @@
           </label>
           <button id="review-return" disabled>退回研究</button>
         </section>
+        <button id="review-track" hidden>查詢後續任務</button>
+        <button id="review-follow" hidden>派送同類後續研究</button>
         <button id="review-check" hidden>以原決定核對回執</button>
       </dialog>
     </main>
