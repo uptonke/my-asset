@@ -9,6 +9,7 @@ const allowed = {
   labels: [true, false],
   city: [true, false],
   reduced: [true, false],
+  showSim: [true, false],
 };
 export function preferences(data) {
   return Object.fromEntries(
@@ -1037,4 +1038,87 @@ export function applyEngPhaseCues(sample, scene, eng) {
       elle.label = '資安與驗證閘門 · 執行中';
     }
   }
+}
+
+export function isRealFirstMode(frame, showSimTasks = false) {
+  if (showSimTasks === true) return false;
+  if (!frame || typeof frame !== 'object') return false;
+  return Boolean(
+    frame.realMode ||
+    frame.cloudTasks ||
+    frame.cloudReviews ||
+    frame.cloudWeekly ||
+    frame.engStatus ||
+    frame.quant ||
+    frame.quantWeekly ||
+    frame.cloudMonitor?.live ||
+    frame.department
+  );
+}
+
+export function realPendingCounts(frame) {
+  if (!frame || typeof frame !== 'object') return { pending: 0, blocked: 0 };
+  const cloudReview = cloudReviewView(frame.cloudTasks, frame.cloudReviews, './index.html');
+  const pending = (cloudReview?.counts?.awaiting ?? 0) + (frame.department?.inbox === 'AWAITING_REVIEW' ? 1 : 0);
+  const blocked = (frame.department?.inbox === 'BLOCKED' ? 1 : 0) + (frame.engStatus?.ciState === 'FAILED' ? 1 : 0);
+  return { pending, blocked };
+}
+
+export function realMemberStatus(agent, frame) {
+  if (!agent) return { text: '待命中', live: false, tone: 'idle' };
+  if (agent.monitor) {
+    return {
+      text: agent.monitor.label || '狀態未知',
+      live: Boolean(agent.monitor.live),
+      tone: agent.monitor.live ? 'ok' : 'idle',
+    };
+  }
+  if (agent.department) {
+    const active = agent.department === 'active';
+    return {
+      text: active ? '本機研究執行中' : '本機研究待命',
+      live: active,
+      tone: active ? 'running' : 'idle',
+    };
+  }
+  const cloudVisual = cloudRoleVisual(frame);
+  if (cloudVisual?.role?.member.id === agent.id && cloudVisual.cue) {
+    return { text: cloudVisual.cue, live: true, tone: 'running' };
+  }
+  const role = team.find(r => r.member.id === agent.id);
+  if (role) {
+    const cr = memberCloudResearchView(role, frame?.cloudTasks, frame?.cloudReviews, './index.html', frame?.quantWeekly ?? frame?.cloudWeekly);
+    if (cr.source === 'live') {
+      if (cr.active) return { text: '雲端研究進行中', live: true, tone: 'running' };
+      if (/受阻/.test(cr.head)) return { text: '雲端受阻', live: true, tone: 'alert' };
+      if (/待審閱/.test(cr.head)) return { text: '雲端待審閱', live: true, tone: 'warn' };
+      if (/已交付/.test(cr.head)) return { text: '雲端已交付', live: true, tone: 'ok' };
+      if (cr.weekly?.fresh) return { text: '週報已交付', live: true, tone: 'ok' };
+    }
+    return { text: '待命中', live: false, tone: 'idle' };
+  }
+  if (agent.id === 13 && frame?.engStatus) {
+    const st = frame.engStatus.ciState;
+    if (st === 'RUNNING') return { text: 'CI 執行中', live: true, tone: 'running' };
+    if (st === 'FAILED') return { text: 'CI 異常', live: true, tone: 'alert' };
+    if (st === 'PASS') return { text: 'CI 正常', live: true, tone: 'ok' };
+  }
+  if (agent.id === 11 && frame?.engStatus) {
+    const st = frame.engStatus.auditState;
+    if (st === 'RUNNING') return { text: '驗證執行中', live: true, tone: 'running' };
+    if (st === 'FAILED') return { text: '驗證異常', live: true, tone: 'alert' };
+    if (st === 'PASS') return { text: '驗證通過', live: true, tone: 'ok' };
+  }
+  if (agent.id === 0) {
+    const counts = realPendingCounts(frame);
+    if (counts.pending > 0) return { text: '有待審閱研究', live: true, tone: 'warn' };
+    return { text: '待命中', live: false, tone: 'idle' };
+  }
+  if ((agent.id === 8 || agent.id === 9) && quantView(frame).source === 'live') {
+    return { text: '量化連線中', live: true, tone: 'ok' };
+  }
+  if (agent.id === 10 && frame?.morningLive) {
+    return { text: '晨報已連線', live: true, tone: 'ok' };
+  }
+  return { text: '待命中', live: false, tone: 'idle' };
 }

@@ -130,6 +130,14 @@ try {
     await hq.locator('.macro-entry').click();
     await hq.locator('.macro-panel').filter({ hasText:'今日晨報 1 則' }).waitFor();
     await hq.locator('#rooms [data-id="eng"] .eng-badge[data-eng="ok"]').filter({ hasText:'CI 正常' }).waitFor({ state:'attached' });
+    await hq.locator('.badge[data-real="true"]').filter({ hasText:'真實優先' }).waitFor();
+    await hq.locator('#pending').click();
+    assert.equal(await hq.locator('.task-switch [data-sim-tab="true"]:visible').count(), 0);
+    await hq.locator('.cloud-review-box').waitFor();
+    await hq.locator('#agents').click();
+    await hq.locator('.members .row').filter({ hasText:'Jules King' }).click();
+    await hq.locator('.real-member-card[data-source="real-first"]').filter({ hasText:'待命中' }).waitFor();
+    assert.equal(await hq.locator('.assignment').isVisible(), false);
     assert.doesNotMatch(await page.innerText('body'), /private/);
     await page.click('#logout');
     await page.locator('#login:enabled').waitFor();

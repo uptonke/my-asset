@@ -1,4 +1,4 @@
-import { cloudRoleLabel, cloudRoleVisual, cloudTeamView, cloudReviewView, cloudTasksView, dailyTaskView, engMemberView, engRoomView, memberCloudResearchView, placeSignal, quantView, riskView, taskHistoryView, weeklyAlertView } from './display.mjs';
+import { cloudRoleLabel, cloudRoleVisual, cloudTeamView, cloudReviewView, cloudTasksView, dailyTaskView, engMemberView, engRoomView, isRealFirstMode, memberCloudResearchView, placeSignal, quantView, realMemberStatus, realPendingCounts, riskView, taskHistoryView, weeklyAlertView } from './display.mjs';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -486,10 +486,10 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   options.setAttribute('role', 'group');
   options.setAttribute('aria-label', '選擇樓層');
   for (const floor of floors) options.append(action('', 'floor', floor.id, floor.name, node('span', 'floor-alerts')));
-  function updateAlerts(queues) {
+  function updateAlerts(queues, realFirst = false) {
     function render(button, floor) {
-      const { pending, blocked } = queues.get(floor);
-      const key = [floor.id, pending.length, blocked.length].join('/');
+      const { pending, blocked } = realFirst ? { pending: [], blocked: [] } : queues.get(floor);
+      const key = [floor.id, realFirst ? 'real' : 'sim', pending.length, blocked.length].join('/');
       if (button.dataset.counts === key) return;
       button.dataset.counts = key;
       const badges = button.querySelector('.floor-alerts');
@@ -884,15 +884,20 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     return '真實 AOS 審核狀態未知';
   }
 
-  function reviewCenter(next) {
+  function reviewCenter(next, realFirst = false) {
     const tabs = node('div', 'task-switch');
     const feedback = node('p', 'feedback');
     feedback.setAttribute('role', 'status');
     feedback.tabIndex = -1;
     const content = node('div', 'reviews');
-    next.section ??= 'queue';
+    next.section = realFirst ? 'aos' : (next.section ?? 'queue');
     for (const [name, label] of [['queue', '模擬待辦'], ['history', '審核紀錄'], ['aos', 'AOS 審核']]) {
       const button = node('button', '', label);
+      button.dataset.section = name;
+      if (name !== 'aos') {
+        button.dataset.simTab = 'true';
+        button.hidden = realFirst;
+      }
       button.setAttribute('aria-pressed', next.section === name);
       button.onclick = () => {
         next.section = name;
@@ -935,7 +940,15 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     item.append(action('row', 'agent', a.id, avatar(a), info(a.name + ' · ' + a.role, a.task), icon('next')), editor);
     return item;
   }
-  function updateReviews(agents, pending, blocked, department, cloudTasks = null, cloudReviews = null) {
+  function updateReviews(agents, pending, blocked, department, cloudTasks = null, cloudReviews = null, realFirst = false) {
+    const tabs = detail.querySelector('.task-switch');
+    if (tabs) {
+      for (const tab of tabs.querySelectorAll('[data-sim-tab="true"]')) tab.hidden = realFirst;
+      if (realFirst && selected.section !== 'aos') {
+        selected.section = 'aos';
+        for (const tab of tabs.children) tab.setAttribute('aria-pressed', tab.dataset.section === 'aos');
+      }
+    }
     const content = detail.querySelector('.reviews');
     const section = selected.section;
     const history = section === 'history' ? reviewHistory(agents) : [];
@@ -1048,9 +1061,11 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
   let scrollBeforeFold = 0;
   function compactSummary(frame) {
     if (board) return board.compactSummary(frame.department);
+    const realFirst = isRealFirstMode(frame, Boolean(frame.showSimTasks));
     const { id, kind } = selected;
     if (kind === 'agent') {
       const agent = frame.agents[id];
+      if (realFirst) return [agent.name, realMemberStatus(agent, frame).text];
       const person = frame.scene.people[id];
       const status = person.discussion ? (person.sitting ? person.label : '前往會議室') : stateText(agent);
       return [agent.name, (agent.monitor ? '' : '模擬 · ') + status];
@@ -1074,11 +1089,13 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       if (ev.source === 'live') return [name, ev.short];
     }
     if (id === 'meeting') {
+      if (realFirst) return [name, frame.cloudMeeting ? '研究協作回放' : '待命中'];
       const group = frame.scene.discussions[0];
       const status = group ? '入座 ' + group.present.length + '/' + group.members.length + ' · ' + group.name : '目前沒有會議';
       return [name, '模擬 · ' + status + (frame.cloudMeeting ? ' · 研究協作回放' : '')];
     }
     const members = frame.agents.filter(a => a.room === id);
+    if (realFirst) return [name, '編制 ' + members.length + ' 人 · 真實優先'];
     const pending = members.filter(a => a.state === 'Awaiting approval').length;
     const blocked = members.filter(a => a.state === 'Blocked').length;
     return [name, '編制 ' + members.length + ' 人 · 模擬待核准 ' + pending + ' · 受阻 ' + blocked];
@@ -1190,13 +1207,14 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     detail.replaceChildren();
     panel.scrollTop = 0;
     const frame = read();
+    const realFirst = isRealFirstMode(frame, Boolean(frame.showSimTasks));
     const room = rooms.find((r) => r.id === next.id);
     const heading = {
       agents: '總部成員',
       tasks: '任務中心',
       research: '模擬研究與審閱',
-      pending: '核准與退回中心',
-      activity: '辦公室動態 · 模擬活動',
+      pending: realFirst ? 'AOS 審核中心' : '核准與退回中心',
+      activity: realFirst ? '辦公室動態 · 真實優先' : '辦公室動態 · 模擬活動',
       room: room?.name,
       agent: '成員資料',
       settings: '設定',
@@ -1207,9 +1225,10 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       research.show(next.role?.kind);
       detail.append(research.panel);
     }
-    if (kind === 'pending') reviewCenter(next);
+    if (kind === 'pending') reviewCenter(next, realFirst);
     if (kind === 'tasks') {
       board = taskPanel(node, next, session, show, taskId => meetingActions?.select(taskId));
+      board.setRealMode(realFirst);
       updateMorning();
       detail.append(board.panel);
     }
@@ -1232,8 +1251,25 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         invalidate();
       }));
     }
-    if (kind === 'agents' || kind === 'activity')
+    if (kind === 'agents' || kind === 'activity') {
+      if (kind === 'activity') {
+        const note = node('section', 'real-activity-note');
+        note.hidden = !realFirst;
+        const actions = node('div', 'real-activity-actions');
+        const goTasks = node('button', 'link', '開啟 AOS 任務');
+        goTasks.onclick = () => show({ kind: 'tasks', tab: 'aos', origin: next });
+        const goReviews = node('button', 'link', '開啟 AOS 審核');
+        goReviews.onclick = () => show({ kind: 'pending', section: 'aos', origin: next });
+        actions.append(goTasks, goReviews);
+        note.append(
+          node('strong', '', '真實優先模式 · 已隱藏模擬動態'),
+          node('p', '', '連線至雲端 HQ 或投資終端機時，辦公室僅保留 3D 走動氛圍，不顯示假任務與模擬核准紀錄。若需檢視練習動態，可在「設定」開啟「連線時仍顯示模擬假任務與核准」。'),
+          actions
+        );
+        detail.append(note);
+      }
       detail.append(...filters(next), node('h3', 'summary'), node('div', kind === 'agents' ? 'members' : 'timeline'));
+    }
     if (kind === 'room') {
       const agents = frame.agents.filter((a) => a.room === room.id);
       if (room.id === 'macro') detail.append(briefPanel);
@@ -1259,6 +1295,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         replay.dataset.source = 'unknown';
         const panel = node('section', 'meeting-panel');
         panel.dataset.source = 'sim';
+        panel.hidden = realFirst;
         detail.append(replay, panel);
       }
       if (room.id === 'eng') {
@@ -1315,11 +1352,15 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         engCard.hidden = true;
         detail.append(engCard);
       }
+      const realCard = node('section', 'real-member-card');
+      realCard.dataset.source = 'real-first';
+      realCard.hidden = !realFirst;
       detail.append(
+        realCard,
         task,
         node('div', 'controls'),
         feedback,
-        node('h3', '', '近期模擬動態'),
+        node('h3', 'sim-timeline-head', '近期模擬動態'),
         node('div', 'timeline'),
         roomButton(home, 'link', '查看部門')
       );
@@ -1328,9 +1369,34 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     refresh(frame);
     el('heading').focus({ preventScroll: true });
   }
+  function syncPersonChip(label, frame, realFirst) {
+    const a = frame.agents[label.dataset.person];
+    if (!a) return;
+    if (a.department && !label.dataset.live) {
+      const role = label.closest('.row')?.querySelector('small');
+      if (role) role.textContent = roleText(a);
+    }
+    if (realFirst) {
+      const st = realMemberStatus(a, frame);
+      if (label.textContent !== st.text || label.dataset.realTone !== st.tone || label.dataset.state !== 'RealFirst') {
+        label.dataset.state = 'RealFirst';
+        label.dataset.realTone = st.tone;
+        label.textContent = st.text;
+        if (a.monitor) label.dataset.live = String(a.monitor.live);
+      }
+      return;
+    }
+    if (label.dataset.realTone) delete label.dataset.realTone;
+    if (label.dataset.state !== a.state || (a.monitor && label.textContent !== stateText(a))) {
+      label.dataset.state = a.state;
+      label.textContent = stateText(a);
+      if (a.monitor) label.dataset.live = String(a.monitor.live);
+    }
+  }
   function refresh(frame) {
+    const realFirst = isRealFirstMode(frame, Boolean(frame.showSimTasks));
     const queues = floorQueues(frame.agents);
-    updateAlerts(queues);
+    updateAlerts(queues, realFirst);
     updateQuant(frame);
     updateRisk(frame);
     updateEng(frame);
@@ -1352,6 +1418,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     const role = localRole ?? cloudVisual?.role ?? null;
     updateResearchRoom(role, false, !localRole && !!cloudVisual?.role);
     if (board) {
+      board.setRealMode(realFirst);
       if (frame.department) board.updateHistory(frame.department.history);
       const label = role ? '查看負責人 · ' + role.member.name :
         localAttention ? (frame.department.inbox === 'BLOCKED' ? '查看受阻研究' : '查看待閱研究') : '核對私人授權';
@@ -1369,25 +1436,20 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     }
     const counter = el('pendingCount');
     const warning = el('blockedCount');
-    if (counter.textContent !== String(pending.length) || warning.textContent !== String(blocked.length)) {
-      counter.textContent = pending.length;
-      warning.textContent = blocked.length;
-      warning.hidden = !blocked.length;
-      warning.title = '受阻 ' + blocked.length + ' 件';
-      el('pending').setAttribute('aria-label', '待核准 ' + pending.length + ' 件，' + warning.title);
+    const realCounts = realFirst ? realPendingCounts(frame) : null;
+    const pendCount = realFirst ? realCounts.pending : pending.length;
+    const blockCount = realFirst ? realCounts.blocked : blocked.length;
+    const badgeKey = [realFirst ? 'r' : 's', pendCount, blockCount].join(':');
+    if (counter.dataset.key !== badgeKey) {
+      counter.dataset.key = badgeKey;
+      counter.textContent = pendCount;
+      counter.hidden = realFirst && !pendCount;
+      warning.textContent = blockCount;
+      warning.hidden = !blockCount;
+      warning.title = realFirst ? '異常或受阻 ' + blockCount + ' 件' : '受阻 ' + blockCount + ' 件';
+      el('pending').setAttribute('aria-label', (realFirst ? 'AOS 待審閱 ' : '待核准 ') + pendCount + ' 件，' + warning.title);
     }
-    for (const label of stage.querySelectorAll('[data-person]')) {
-      const a = frame.agents[label.dataset.person];
-      if (a.department && !label.dataset.live) {
-        const role = label.closest('.row')?.querySelector('small');
-        if (role) role.textContent = roleText(a);
-      }
-      if (label.dataset.state !== a.state || (a.monitor && label.textContent !== stateText(a))) {
-        label.dataset.state = a.state;
-        label.textContent = stateText(a);
-        if (a.monitor) label.dataset.live = String(a.monitor.live);
-      }
-    }
+    for (const label of stage.querySelectorAll('[data-person]')) syncPersonChip(label, frame, realFirst);
     const teamView = cloudTeamView(frame);
     const fullDept = departmentText(frame.department);
     const dailyView = dailyTaskView(frame.department, fullDept);
@@ -1411,7 +1473,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     }
     for (const line of detail.querySelectorAll('.dept-member')) {
       const a = frame.agents[line.dataset.member];
-      const message = teamView ? cloudRoleLabel(teamView, line.dataset.actor) : a.department ? stateText(a) : '模擬活動';
+      const message = teamView ? cloudRoleLabel(teamView, line.dataset.actor) : a.department ? stateText(a) : realFirst ? '待命中' : '模擬活動';
       if (line.textContent !== message) line.textContent = message;
     }
     const disconnect = detail.querySelector('.dept-disconnect');
@@ -1528,8 +1590,10 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         if (button.textContent !== label) button.textContent = label;
       }
       if (selected.id === 'meeting') {
+        const simMeeting = detail.querySelector('.meeting-panel');
+        if (simMeeting) simMeeting.hidden = realFirst;
         updateMeetingReplay(detail.querySelector('.meeting-replay'), frame, show, selected, meetingActions);
-        updateMeetings(detail.querySelector('.meeting-panel'), frame);
+        if (!realFirst) updateMeetings(simMeeting, frame);
       }
       if (selected.id === 'eng') {
         const engBox = detail.querySelector('.eng-status');
@@ -1597,8 +1661,12 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       if (role?.member.room === selected.id) {
         parts.unshift(localRole ? departmentText(frame.department) : cloudVisual.head);
       }
-      if (simulated.length) parts.push('模擬活動', '已完成 ' + count('Completed'),
-        '待核准 ' + count('Awaiting approval'), '受阻 ' + count('Blocked'));
+      if (realFirst) {
+        parts.push('真實優先模式（無模擬待審）');
+      } else if (simulated.length) {
+        parts.push('模擬活動', '已完成 ' + count('Completed'),
+          '待核准 ' + count('Awaiting approval'), '受阻 ' + count('Blocked'));
+      }
       const summary = parts.join(' · ');
       if (summary !== changeKey) detail.querySelector('.summary').textContent = changeKey = summary;
       return;
@@ -1611,7 +1679,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         counts[source]++;
         return (!selected.source || selected.source === source) && matches(a);
       });
-      const key = Object.values(counts).join(',') + ':' + members.map(a => a.id).join(',');
+      const key = (realFirst ? 'r:' : 's:') + Object.values(counts).join(',') + ':' + members.map(a => a.id).join(',');
       if (changeKey === key) return;
       changeKey = key;
       for (const option of detail.querySelector('.member-source').options) {
@@ -1626,16 +1694,29 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
           ? '目前沒有成員即時訊號。部門報告連線只提供報告狀態。'
           : '找不到符合條件的成員';
       list.replaceChildren(roster(members));
+      for (const label of list.querySelectorAll('[data-person]')) syncPersonChip(label, frame, realFirst);
       if (focused)
         (list.querySelector('[data-id="' + focused + '"]') ?? detail.querySelector('input')).focus({
           preventScroll: true,
         });
       return;
     }
-    if (selected.kind === 'pending') return updateReviews(frame.agents, pending, blocked, frame.department, frame.cloudTasks, frame.cloudReviews);
+    if (selected.kind === 'pending') return updateReviews(frame.agents, pending, blocked, frame.department, frame.cloudTasks, frame.cloudReviews, realFirst);
     const t = detail.querySelector('.timeline');
     if (!t) return;
     const a = selected.kind === 'agent' && frame.agents[selected.id];
+    if (!a && selected.kind === 'activity') {
+      const headingText = realFirst ? '辦公室動態 · 真實優先' : '辦公室動態 · 模擬活動';
+      if (el('heading').textContent !== headingText) el('heading').textContent = headingText;
+      const note = detail.querySelector('.real-activity-note');
+      const filtersEl = detail.querySelector('.filters');
+      const summaryEl = detail.querySelector('.summary');
+      if (note) note.hidden = !realFirst;
+      if (filtersEl) filtersEl.hidden = realFirst;
+      if (summaryEl) summaryEl.hidden = realFirst;
+      t.hidden = realFirst;
+      if (realFirst) return;
+    }
     if (a) {
       const memberRole = team.find(r => r.member.id === a.id);
       if (memberRole) {
@@ -1663,8 +1744,32 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
           }
         }
       }
+      const realCard = detail.querySelector('.real-member-card');
       const assignment = detail.querySelector('.assignment');
       const controls = detail.querySelector('.controls');
+      const feedback = detail.querySelector('.feedback');
+      const simHead = detail.querySelector('.sim-timeline-head');
+      if (realCard) {
+        realCard.hidden = !realFirst;
+        if (assignment) assignment.hidden = realFirst;
+        if (controls) controls.hidden = realFirst;
+        if (feedback) feedback.hidden = realFirst;
+        if (simHead) simHead.hidden = realFirst;
+        t.hidden = realFirst;
+        if (realFirst) {
+          const st = realMemberStatus(a, frame);
+          const rKey = [st.text, st.tone, st.live].join('|');
+          if (realCard.dataset.key !== rKey) {
+            realCard.dataset.key = rKey;
+            realCard.dataset.tone = st.tone;
+            realCard.replaceChildren(
+              node('strong', '', '目前狀態 · ' + st.text),
+              node('p', '', '目前為真實優先模式：未執行真實 AOS 或 CI 任務時顯示為待命中；3D 走動僅為辦公室視覺氛圍，不會觸發模擬待審或改動真實任務。')
+            );
+          }
+          return;
+        }
+      }
       const key = a.state + '-' + a.revision;
       if (assignment.dataset.key !== key || !controls.childElementCount) {
         assignment.dataset.key = key;
@@ -1672,7 +1777,6 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         assignment.querySelector('.task').textContent = a.task;
         assignment.querySelector('.check').textContent = '驗收重點 · ' + a.jobs[a.job].check;
         assignment.querySelector('.blocker').textContent = a.state === 'Blocked' ? a.block.reason : '';
-        const feedback = detail.querySelector('.feedback');
         if (controls.childElementCount) feedback.textContent = '';
         if (!controls.querySelector('.choices')) {
           const focused = controls.querySelector('button:focus')?.dataset.command;
@@ -1738,6 +1842,8 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     updateEng(read(), true);
     updateMeetingBadge(read(), true);
     const currentFrame = read();
+    const realFirst = isRealFirstMode(currentFrame, Boolean(currentFrame.showSimTasks));
+    for (const label of directory.querySelectorAll('[data-person]')) syncPersonChip(label, currentFrame, realFirst);
     const localRole = team.find(r => r.actor === currentFrame.department?.active);
     const cloudVisual = cloudRoleVisual(currentFrame);
     updateResearchRoom(localRole ?? cloudVisual?.role ?? null, true, !localRole && !!cloudVisual?.role);
@@ -1808,6 +1914,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         }
       }
     }
+    const realFirst = isRealFirstMode(frame, Boolean(frame.showSimTasks));
     const bounds = { width, top, bottom, half, scale };
     const placed = [];
     for (const b of signalOrder) {
@@ -1816,7 +1923,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         if (!b.hidden) b.hidden = true;
         continue;
       }
-      const symbol = a.monitor ? 'activity' : { 'Awaiting approval': 'clock', Blocked: 'blocked', Completed: 'check' }[a.state];
+      const symbol = a.monitor ? 'activity' : realFirst ? null : { 'Awaiting approval': 'clock', Blocked: 'blocked', Completed: 'check' }[a.state];
       const position = symbol && placed.length < 4 && scale >= 25 &&
         placeSignal(hits[a.id], !!a.monitor, bounds, used, placed);
       if (b.hidden !== !position) b.hidden = !position;
@@ -1858,6 +1965,9 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     show,
     labels,
     directory,
+    get morningLive() {
+      return Boolean(morning?.live || morning?.delivered);
+    },
     get floor() {
       return currentFloor;
     },

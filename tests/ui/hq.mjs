@@ -1556,7 +1556,7 @@ async function quantProjection(page, mobile) {
   assert.match(liveText, /ACF.*待查.*Monte Carlo.*受阻/s);
   assert.match(liveText, /自動載入/);
   assert.doesNotMatch(liveText, /展開|停止分享/);
-  assert.match(await page.innerText('#detail .summary'), /模擬活動/);
+  assert.match(await page.innerText('#detail .summary'), /真實優先模式/);
   assert.ok(await page.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
   if (!mobile) await screenshot(page, 'quant-desktop');
   const directory = page.locator('#directory .room[data-id="quant"]');
