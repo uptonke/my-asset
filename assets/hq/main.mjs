@@ -54,7 +54,6 @@ function resume() {
 let localMonitor = unknown, cloudMonitor = null, department = null, quant = null, expiredQuant = null, quantWeekly = null, cloudWeekly = null, engStatus = null, cloudTasks = null, cloudReviews = null, cloudMeeting = null, cloudTasksControl = null, nightOverride = null, ui = null;
 const launch = parseLaunchHash(location.hash);
 const cloudMode = Boolean(launch.weekly && launch.cloudTasks);
-const realMode = Boolean(launch.morning || launch.quant || launch.cloudTasks || launch.twClose || launch.weekly || launch.eng);
 const activeMonitor = () => (localMonitor !== unknown ? localMonitor : (cloudMonitor ?? unknown));
 let office = resume() ?? simulation();
 let world = life(office.start);
@@ -100,7 +99,7 @@ function readFrame(t, wall = activeWall) {
   applyEngPhaseCues(sample, scene, engStatus);
   const showSimTasks = Boolean(el('showSimTasks')?.checked);
   const morningLive = Boolean(ui?.morningLive);
-  return { ...sample, cloudMode, realMode, showSimTasks, morningLive, cloudMonitor, department, quant, expiredQuant, quantWeekly, cloudWeekly, engStatus, cloudTasks, cloudReviews, cloudMeeting, scene };
+  return { ...sample, cloudMode, showSimTasks, morningLive, cloudMonitor, department, quant, expiredQuant, quantWeekly, cloudWeekly, engStatus, cloudTasks, cloudReviews, cloudMeeting, scene };
 }
 function save() {
   try {

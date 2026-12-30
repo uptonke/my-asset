@@ -1044,7 +1044,6 @@ export function isRealFirstMode(frame, showSimTasks = false) {
   if (showSimTasks === true) return false;
   if (!frame || typeof frame !== 'object') return false;
   return Boolean(
-    frame.realMode ||
     frame.cloudTasks ||
     frame.cloudReviews ||
     frame.cloudWeekly ||
@@ -1052,7 +1051,8 @@ export function isRealFirstMode(frame, showSimTasks = false) {
     frame.quant ||
     frame.quantWeekly ||
     frame.cloudMonitor?.live ||
-    frame.department
+    frame.morningLive ||
+    (frame.department && frame.department.state !== 'UNKNOWN')
   );
 }
 

@@ -15,10 +15,9 @@ function mockAgents() {
   }));
 }
 
-test('isRealFirstMode activates on real host/cloud/live data, stays off offline, and honors showSimTasks override', () => {
+test('isRealFirstMode activates on live data, exits cleanly on disconnect or UNKNOWN department, and honors showSimTasks override', () => {
   assert.equal(typeof display.isRealFirstMode, 'function');
   const offline = {
-    realMode: false,
     cloudTasks: null,
     cloudReviews: null,
     cloudWeekly: null,
@@ -26,16 +25,18 @@ test('isRealFirstMode activates on real host/cloud/live data, stays off offline,
     quant: null,
     quantWeekly: null,
     cloudMonitor: null,
+    morningLive: false,
     department: null,
   };
   assert.equal(display.isRealFirstMode(offline, false), false);
-  assert.equal(display.isRealFirstMode({ ...offline, realMode: true }, false), true);
-  assert.equal(display.isRealFirstMode({ ...offline, realMode: true }, true), false);
+  assert.equal(display.isRealFirstMode({ ...offline, department: { state: 'UNKNOWN' } }, false), false);
   assert.equal(display.isRealFirstMode({ ...offline, cloudTasks: { tasks: [] } }, false), true);
-  assert.equal(display.isRealFirstMode({ ...offline, cloudWeekly: { weeklyBrief: 'DELIVERED', weeklyAlert: 'NORMAL' } }, false), true);
+  assert.equal(display.isRealFirstMode({ ...offline, cloudTasks: { tasks: [] } }, true), false);
+  assert.equal(display.isRealFirstMode({ ...offline, cloudWeekly: { brief: 'DELIVERED', alert: 'NORMAL', fresh: true } }, false), true);
   assert.equal(display.isRealFirstMode({ ...offline, engStatus: { ciState: 'PASS' } }, false), true);
   assert.equal(display.isRealFirstMode({ ...offline, quant: ['GMM: OK'] }, false), true);
   assert.equal(display.isRealFirstMode({ ...offline, cloudMonitor: { live: true } }, false), true);
+  assert.equal(display.isRealFirstMode({ ...offline, morningLive: true }, false), true);
   assert.equal(display.isRealFirstMode({ ...offline, department: { state: 'IDLE' } }, false), true);
 });
 
