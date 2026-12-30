@@ -26,22 +26,26 @@ const home = (a) => point(floorOf(a.room).id, a.x, a.z, a.yaw);
 const seats = staff.map(home);
 const deskSide = (id) => {
   const a = staff[id];
-  if (a.room === 'meeting') return point(1, -11.9, a.z + 0.64, Math.PI);
-  if (a.route) return point(1, id === 15 ? -8 : 8, -0.8);
-  if (id === 0 || id === 12) return point(2, a.x, -1.6, Math.PI);
-  return point(seats[id].floorId, a.x, a.z + (a.z < 0 ? 1.7 : -1.95), a.z < 0 ? Math.PI : 0);
+  if (a.room === 'meeting') return point(1, -7.45, a.z + 0.64, Math.PI);
+  if (a.route) return point(1, id === 15 ? -5.0 : 5.0, -1.0);
+  if (id === 0) return point(1, -11.1, -4.0, Math.PI);
+  if (id === 12) return point(1, 11.4, 4.5, 0);
+  if (a.room === 'quant' || a.room === 'macro') return point(1, a.x, 4.2, 0);
+  if (a.room === 'eng') return point(1, a.x, 3.3, Math.PI);
+  return point(1, a.x, 3.6, Math.PI);
 };
 const conference = (i) =>
   i < 10
-    ? point(1, [-9.48, -8.2, -6.5, -4.8, -3.52][i % 5], i < 5 ? -3.92 : -5.8, i < 5 ? Math.PI : 0)
-    : point(1, -9.7 + (i - 10) * 1.2, -2.68, Math.PI);
-const lobby = point(1, -9, 3.08);
-const pantry = point(1, 6.5, 3.6, Math.PI);
+    ? point(1, [-4.9, -4.1, -3.3, -2.5, -1.7][i % 5], i < 5 ? -4.25 : -6.35, i < 5 ? Math.PI : 0)
+    : point(1, -5.2 + (i - 10) * 0.9, -3.3, Math.PI);
+const lobby = point(1, -9.3, 0.5, -Math.PI / 2);
+const pantry = point(1, 3.6, 1.5, Math.PI / 2);
+const breakSpot = point(1, 3.6, 2.3, Math.PI / 2);
 export const ambient = [
   { ...lobby, name: 'Liv Smith', kind: 'reception', jacket: 0x008780, skin: 0xf3bd96, hair: 0x482733, style: 'bun' },
-  { ...point(2, -6, 3), name: '警衛', kind: 'guard', jacket: 0x202f50, skin: 0xc98b60, hair: 0x231c19, style: 'part' },
+  { ...point(1, -11.5, -1.5, 0), name: '警衛', kind: 'guard', jacket: 0x202f50, skin: 0xc98b60, hair: 0x231c19, style: 'part' },
   {
-    ...point(1, 10, 0.5),
+    ...point(1, 6.5, -1.0, 0),
     name: '工友',
     kind: 'cleaner',
     jacket: 0xf39b31,
@@ -49,7 +53,7 @@ export const ambient = [
     hair: 0x584331,
     style: 'curl',
   },
-  { ...point(1, -3.18, 4.3), name: '辦公室貓', kind: 'cat' },
+  { ...point(1, -13.0, 1.5, Math.PI / 2), name: '辦公室貓', kind: 'cat' },
 ];
 const random = (id, slot) => {
   let n = Math.imul(id + 301, 2654435761) ^ Math.imul(slot + 11, 1597334677);
@@ -75,14 +79,23 @@ const nightAt = (t) => (555 + t / 6) % 1440 >= 1080 || (555 + t / 6) % 1440 < 42
 const make = (g) => ({ ...g, walking: false, sitting: true });
 const approval = (i) =>
   i < 2
-    ? point(2, -7.5 + 0.68 * i, -0.96, Math.PI)
-    : i < 9
-      ? point(2, -7.5 - (i - 2) * 0.78, 0.12, Math.PI)
-      : point(2, -6.66 + (i - 9) * 0.84, 0.14, Math.PI);
-const patrol = [point(2, -6, 4.5), point(2, 3.5, 0.5), point(2, 6.5, 4.5), point(2, -7, 0.5)];
+    ? point(1, -10.5 + 0.8 * i, -3.7, Math.PI)
+    : point(1, -9.2 + (i - 2) * 0.78, -2.0, Math.PI);
+const patrol = [
+  point(1, -11.5, -1.5),
+  point(1, -3.0, 3.5),
+  point(1, 6.5, -1.0),
+  point(1, 8.5, 4.5),
+];
+const sweepStops = [
+  point(1, -11.2, 2.4),
+  point(1, -3.0, 3.8),
+  point(1, 6.5, -1.2),
+  point(1, 8.5, 3.0),
+];
 // Chairman (id=0) remains seated in her office receiving visits from department heads;
-// 2F department staff visit colleagues and brief the Chairman.
-const floor2Peers = new Map([
+// department staff visit colleagues across the single-floor Office and brief the Chairman.
+const officePeers = new Map([
   [4, [8, 6, 10, 0]],
   [5, [4, 8, 9]],
   [6, [12, 4, 8, 0]],
@@ -205,8 +218,8 @@ export function life(start = 0) {
       handoff.from !== handoff.to &&
       staff[handoff.from] &&
       staff[handoff.to] &&
-      floorOf(staff[handoff.from].room).id === 2 &&
-      floorOf(staff[handoff.to].room).id === 2 &&
+      floorOf(staff[handoff.from].room).id === 1 &&
+      floorOf(staff[handoff.to].room).id === 1 &&
       !agents[handoff.from]?.monitor &&
       !agents[handoff.from]?.department &&
       !agents[handoff.to]?.monitor &&
@@ -227,7 +240,7 @@ export function life(start = 0) {
       for (const a of agents) {
         if (a.monitor || a.assigned != null || a.id === pinnedId) busy.add(a.id);
       }
-      for (const [id, candidates] of floor2Peers) {
+      for (const [id, candidates] of officePeers) {
         if (busy.has(id)) continue;
         const phase = (id * 7) % 30;
         const slot = Math.floor((t + phase) / 30);
@@ -265,7 +278,7 @@ export function life(start = 0) {
         p.offset = p.ride = p.destination = null;
         p.exiting = false;
         const working = a.state === 'Working';
-        Object.assign(p, a.department ? seats[id] : point(1, 4.9, 4.3, -Math.PI / 2), {
+        Object.assign(p, a.department ? seats[id] : breakSpot, {
           walking: false, sitting: !!a.department, active: working, marker: working, label: a.monitor.label,
         });
         continue;
@@ -294,7 +307,7 @@ export function life(start = 0) {
           session.group.members.push(id);
         }
       } else if (manual && done && p.restAt != null && id % 4 === 1 && t - p.restAt > 2 && t - p.restAt < 18)
-        goal = point(1, 4.9, 4.3, -Math.PI / 2);
+        goal = breakSpot;
       const reached = travel(p, goal, dt, lift);
       p.sitting = !!reached && !receiving && (goal === base ? !a.route : !!session?.group);
       if (session && goal === session.seat && reached) {
@@ -385,13 +398,11 @@ export function life(start = 0) {
       guard.beat = beat;
       guard.stop = patrol[Math.floor(random(17, beat) * patrol.length)];
     }
-    const checkpoint = duty ? point(2, -8.4, -1.5, Math.PI / 2) : (guard.stop ?? patrol[0]);
+    const checkpoint = duty ? point(1, -9.2, -2.0, Math.PI) : (guard.stop ?? patrol[0]);
     travel(guard, checkpoint, dt, lift);
     guard.sitting = false;
-    const shift = Math.floor(t / 180),
-      cycle = Math.floor(t / (scene.night ? 16 : 46));
-    const sweep =
-      shift % 2 ? point(2, random(19, cycle) < 0.5 ? -6 : 6, 4.6) : point(1, random(19, cycle) < 0.5 ? -9 : 9, 0.4);
+    const cycle = Math.floor(t / (scene.night ? 16 : 46));
+    const sweep = sweepStops[Math.floor(random(19, cycle) * sweepStops.length)];
     travel(cleaner, sweep, dt, lift);
     cleaner.sitting = false;
     separate(crowd, dt);

@@ -44,7 +44,7 @@ test('a coordinator plants both feet at the end of the aisle, even with a stale 
     scene = stage();
   scene.animate(11, sim.read(10.9), false, 1 / 30);
   const a = scene.actors[15];
-  assert.equal(a.root.position.x, 10.5);
+  assert.ok(Math.abs(a.root.position.x - 6.8) < 1e-6);
   for (const leg of a.limbs) assert.ok(Math.abs(leg.thigh.rotation.x) < 1e-6 && Math.abs(leg.shin.rotation.x) < 1e-6);
 });
 test('reduced motion holds a neutral face and steady hands between task changes', () => {

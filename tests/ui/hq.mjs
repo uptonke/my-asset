@@ -197,21 +197,20 @@ async function walkThrough() {
   assert.equal(await page.innerText('#zoom'), '120%');
   assert.equal(await page.isVisible('#tips'), false);
   await checkSignals(page);
-  await page.click('#floor');
-  await page.click('#rooms [data-kind="floor"][data-id="2"]');
-  assert.match(await page.innerText('#floor'), /2F 研究與治理/);
+  assert.match(await page.innerText('#floor'), /1F 研究總部/);
+  await page.click('#reset');
   await page.waitForSelector('.pin[data-id="chair"]:visible');
   assert.equal(await page.innerText('#zoom'), '100%');
-  assert.equal(await page.isVisible('#tips'), true, 'switching floors restores camera hints');
-  assert.equal(await page.locator('.pin[data-id="meeting"]:visible').count(), 0);
+  assert.equal(await page.isVisible('#tips'), true, 'resetting camera restores camera hints');
+  assert.equal(await page.locator('.pin[data-id="meeting"]:visible').count(), 1);
   await checkSignals(page);
   // A seated chairman at the default desktop camera, not an HTML hit target.
-  await page.mouse.move(220, 435);
+  await page.mouse.move(420, 250);
   assert.match(await page.innerText('#tooltip'), /Ada Chen/);
-  await page.mouse.click(220, 435);
+  await page.mouse.click(420, 250);
   await page.waitForSelector('#detail progress');
   const profile = await page.innerText('#detail');
-  for (const label of ['Ada Chen', '董事長', '季度研究議程', '2F 研究與治理', '模擬'])
+  for (const label of ['Ada Chen', '董事長', '季度研究議程', '1F 研究總部', '模擬'])
     assert.ok(profile.includes(label), label);
   assert.equal(await page.locator('#detail .timeline .row').count(), 4);
   const progress = await page.locator('progress').getAttribute('value');
@@ -232,7 +231,7 @@ async function walkThrough() {
   await page.keyboard.press('Escape');
   await page.click('#agents');
   await page.click('#detail [data-id="13"]');
-  assert.match(await page.innerText('#floor'), /1F 接待與協作/);
+  assert.match(await page.innerText('#floor'), /1F 研究總部/);
   assert.match(await page.innerText('.identity'), /Kai Wong.*1F/s);
   await page.click('#close');
   assert.match(await page.innerText('#day'), /^臺北 \d{2}\/\d{2}$/);
@@ -250,8 +249,8 @@ async function walkThrough() {
   await page.keyboard.press('Tab'); // close
   await page.keyboard.press('Tab'); // search
   assert.equal(await page.locator('input[type=search]:focus').count(), 1);
-  await page.fill('.filters input', '2F');
-  assert.equal(await page.locator('#detail .row').count(), 9);
+  await page.fill('.filters input', '1F');
+  assert.equal(await page.locator('#detail .row').count(), 16);
   await page.fill('.filters input', 'Kai');
   assert.equal(await page.locator('#detail .row').count(), 1);
   await page.keyboard.press('Tab'); // state filter
@@ -270,11 +269,12 @@ async function walkThrough() {
   await page.click('#pause');
   await rendered(page, (await count(page)) + 2);
   await page.click('#pause');
-  await page.mouse.click(459, 573);
+  await page.click('#reset');
+  await page.mouse.click(320, 410);
   assert.equal(await page.innerText('#heading'), '接待與公共區');
   await page.click('#close');
   await page.click('#floor');
-  assert.equal(await page.locator('#rooms [data-kind=room]:visible').count(), 4);
+  assert.equal(await page.locator('#rooms [data-kind=room]:visible').count(), 10);
   await page.click('#rooms [data-id="ops"]');
   assert.equal(await page.locator('#detail .row').count(), 2);
   await page.click('#close');
@@ -536,12 +536,11 @@ async function portraitControls() {
   await page.waitForSelector('#directory');
   assert.equal(await page.locator('#directory .room').count(), 10);
   await page.tap('#floor');
-  await page.tap('#rooms [data-kind="floor"][data-id="2"]');
-  assert.ok(await page.locator('#directory').evaluate((d) => d.scrollTop > 0));
-  const rooms = await page.locator('#directory-floor-2 + .grid .room').all();
-  assert.equal(rooms.length, 6);
+  await page.tap('#rooms [data-kind="floor"][data-id="1"]');
+  const rooms = await page.locator('#directory-floor-1 + .grid .room').all();
+  assert.equal(rooms.length, 10);
 
-  for (const room of rooms) {
+  for (const room of rooms.slice(0, 6)) {
     const title = await room.evaluate((b) => b.innerText.split('編制')[0].trim());
     const { width, height } = await room.boundingBox();
     assert.ok(width > 450 && height >= 44);
@@ -554,7 +553,6 @@ async function portraitControls() {
     await page.evaluate(() => {
       const rect = (id) => document.getElementById(id).getBoundingClientRect();
       return (
-        document.getElementById('directory').scrollTop > 0 &&
         rect('directory').top > rect('floor').bottom &&
         rect('directory').bottom < rect('simulation').top
       );
@@ -575,13 +573,13 @@ async function portraitControls() {
   await page.selectOption('.filters select', 'Blocked');
   assert.match(await page.innerText('.timeline'), /Elle Reed · 受阻/);
   await page.locator('.timeline [data-id="11"]').first().click();
-  assert.match(await page.innerText('#floor'), /1F 接待與協作/);
+  assert.match(await page.innerText('#floor'), /1F 研究總部/);
   await page.click('#back');
   await page.fill('.filters input', 'no such member');
   assert.match(await page.innerText('#detail'), /找不到/);
   await page.click('#pending');
   await page.click('#detail [data-id="7"]');
-  assert.match(await page.innerText('#floor'), /2F 研究與治理/);
+  assert.match(await page.innerText('#floor'), /1F 研究總部/);
   await page.click('#settings');
   assert.ok(await page.isDisabled('#quality'));
   assert.match(await page.innerText('#modeHint'), /切換至 3D/);
@@ -606,7 +604,7 @@ async function portraitControls() {
       );
     }
   };
-  await checkPins(6);
+  await checkPins(10);
   await page.tap('.pin[data-id=risk]');
   assert.equal(await page.innerText('#heading'), '風險管理部');
   const clearMobile3d = await page.evaluate(() => {
@@ -700,7 +698,7 @@ async function portraitControls() {
     await page.setViewportSize({ width, height: width === 320 ? 700 : width === 430 ? 932 : 844 });
     await page.waitForFunction((w) => document.querySelector('canvas').width === Math.floor(w * 0.6 * 0.85), width);
     await rendered(page, current);
-    await checkPins(4);
+    await checkPins(10);
   }
   await page.click('#viewMode');
   await page.waitForSelector('#directory');
@@ -1478,7 +1476,7 @@ async function grantProjection(page, mobile) {
       await page.getByRole('button', { name: '研究成果', exact: true }).click();
       const riskEntry = page.locator('.risk-entry');
       assert.equal(await riskEntry.getAttribute('data-risk'), 'alert');
-      assert.match(await riskEntry.innerText(), /2F 風險管理部 · 個人風險提醒.*本次研究 · 有提醒/s);
+      assert.match(await riskEntry.innerText(), /1F 風險管理部 · 個人風險提醒.*本次研究 · 有提醒/s);
       await riskEntry.click();
       assert.equal(await page.innerText('#heading'), '風險管理部');
       const riskCard = page.locator('.risk-status[data-source="live"][data-risk="alert"]');
@@ -2126,7 +2124,7 @@ async function status() {
     await page.waitForSelector('#directory');
     assert.equal(await page.locator('#directory .row').count(), 16);
     assert.equal(await page.locator('#directory section').count(), 10);
-    assert.deepEqual(await page.locator('#directory h2').allTextContents(), ['1F 接待與協作', '2F 研究與治理']);
+    assert.deepEqual(await page.locator('#directory h2').allTextContents(), ['1F 研究總部']);
     await checkFloorAlerts(page);
     assert.ok(!(await page.innerText('#directory')).includes('Liv Smith'));
     assert.equal(await page.getByLabel('繼續模擬').count(), 1);

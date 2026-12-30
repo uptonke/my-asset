@@ -28,7 +28,7 @@ Portfolio accounting, market data, performance attribution, risk and research da
 | Path | Purpose |
 | --- | --- |
 | [index.html](index.html) | GitHub Pages browser entry |
-| [hq.html](hq.html) | [AOS Headquarters 0.5.46](docs/development/HQ_V0546.md) · 雙樓層研究總部、原生深色模式、連線真實優先模式、1F 共用營運區 13 條排程健康看板、2F 獨立稽核部 AI 影子研究投影、2F 風險部 CRO 交易觀察與反事實研究、2F 總經部晨報＋每週景氣羅盤、1F 工程部 GitHub PR／CI 與資安閘門、Q-6～Q-15／R-1 雲端研究與 3D 桌邊交接演出 |
+| [hq.html](hq.html) | [AOS Headquarters 0.5.47](docs/development/HQ_V0547.md) · 單層經典辦公室平面（1F 10 部門整合）、原生深色模式、連線真實優先模式、共用營運區 13 條排程健康看板、獨立稽核部 AI 影子研究投影、風險部 CRO 交易觀察與反事實研究、總經部晨報＋每週景氣羅盤、工程部 GitHub PR／CI 與資安閘門、Q-6～Q-15／R-1 雲端研究與 3D 桌邊交接演出 |
 | [Canonical frontend source](assets/js/src/app.bundle.source.js) | Editable main JS bundle source |
 | [Runtime bundle](assets/js/app.bundle.js) | Generated/published JS; keep source and runtime synchronized |
 | [main.py](main.py) | Daily quantitative pipeline entry |

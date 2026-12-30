@@ -18,7 +18,7 @@ export function createView(canvas, context, controls) {
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 380);
   const light = new T.DirectionalLight(0xffecd6, 2.4);
   light.position.set(-7, 14, -3);
-  Object.assign(light.shadow.camera, { left: -18, right: 18, top: 17, bottom: -17, far: 60 });
+  Object.assign(light.shadow.camera, { left: -20, right: 20, top: 17, bottom: -17, far: 65 });
   light.shadow.camera.updateProjectionMatrix();
   light.shadow.bias = -0.00033;
   light.shadow.normalBias = 0.022;
@@ -27,7 +27,7 @@ export function createView(canvas, context, controls) {
   renderer.shadowMap.autoUpdate = false;
   scene.add(light, new T.HemisphereLight(0xfffaff, 0xe0deff, 1.52));
   const roomLight = new T.PointLight(0xffe1ab, 0, 7);
-  roomLight.position.set(-6.5, 3.6, -4.7);
+  roomLight.position.set(-3.3, 3.6, -5.3);
   scene.add(roomLight);
   const fill = new T.DirectionalLight(0xdbeaff, 0.78);
   fill.position.set(6, 4, 7);

@@ -66,16 +66,15 @@ test('manual discussion, desk work, approval and return use the same simulation 
     const t = i / 4;
     const s = read(t);
     const p = s.people[13];
-    if (p.ride) seen.add('lift');
-    if (p.chat && p.floorId === 2) seen.add('talk');
+    if (p.chat && p.floorId === 1) seen.add('talk');
     if (p.active && p.floorId === 1) seen.add('work');
     if (t === 70) {
-      assert.equal(p.floorId, 2);
+      assert.equal(p.floorId, 1);
       assert.equal(p.walking, false);
       assert.ok(sim.act(t, sim.read(t).agents[13], 'approve'));
     }
   }
-  assert.deepEqual([...seen], ['lift', 'talk', 'work']);
+  assert.deepEqual([...seen], ['talk', 'work']);
   assert.equal(read(89).people[13].floorId, 1);
   assert.equal(read(89).people[13].marker, false);
   assert.equal(read(110).meeting, '總經晨會');
@@ -93,7 +92,7 @@ test('ambient schedules are deterministic, pause-safe and use simulation night',
       frozen.extras.map((a) => [a.x, a.z, a.floorId]),
       prior.map((a) => [a.x, a.z, a.floorId])
     );
-    assert.equal(frozen.extras[2].floorId, 2);
+    assert.equal(frozen.extras[2].floorId, 1);
     return prior;
   };
   assert.deepEqual(walk(), walk());

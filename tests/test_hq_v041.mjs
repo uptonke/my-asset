@@ -27,7 +27,7 @@ test('verified department events alone drive the three desks, including on a pau
       const a = frame.agents[member.id], p = scene.people[member.id];
       assert.equal(a.state === 'Working', actor === phase);
       assert.equal(p.active, actor === phase);
-      assert.equal(p.floorId, 2);
+      assert.equal(p.floorId, 1);
       assert.equal(p.chat, false);
       assert.equal(a.progress, undefined);
       assert.equal(a.recent.length, 0);

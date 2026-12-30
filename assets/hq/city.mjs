@@ -35,7 +35,7 @@ export function createCity(scene) {
   const hd = D / 2;
 
   // Build terrace deck, perimeter coping rails, subtle slate planters & lush hedges
-  // on the front/back margins flanking HQ's 26×14 (1F) / 28×12 (2F) interior slab.
+  // flanking HQ's single-floor 28×17m interior slab.
   const parts = [
     // Main flat rooftop stone deck matching the tower's 4 corners (±3px on 1344×756).
     { x: 0, y: -0.62, z: 0, w: W, h: 0.32, d: D, day: 0xcbd1d6, night: 0x283240 },
@@ -47,8 +47,8 @@ export function createCity(scene) {
     { x: -hw + 0.18, y: -0.3, z: 0, w: 0.36, h: 0.34, d: D, day: 0xe3e7ea, night: 0x3b495c },
     { x: hw - 0.18, y: -0.3, z: 0, w: 0.36, h: 0.34, d: D, day: 0xe3e7ea, night: 0x3b495c },
     // Warm timber/stone lounge terrace walkways flanking the back & front edges of HQ.
-    { x: 0, y: -0.45, z: -10.2, w: W - 1.2, h: 0.06, d: 5.2, day: 0xd9cdb8, night: 0x3a3734 },
-    { x: 0, y: -0.45, z: 10.2, w: W - 1.2, h: 0.06, d: 5.2, day: 0xd9cdb8, night: 0x3a3734 },
+    { x: 0, y: -0.45, z: -10.5, w: W - 1.2, h: 0.06, d: 4.4, day: 0xd9cdb8, night: 0x3a3734 },
+    { x: 0, y: -0.45, z: 10.5, w: W - 1.2, h: 0.06, d: 4.4, day: 0xd9cdb8, night: 0x3a3734 },
     // Planter beds & vibrant hedges along the outer parapet edges (echoes JAVIS AI HUB terrace).
     { x: -7.2, y: -0.26, z: -11.5, w: 9.2, h: 0.34, d: 1.5, day: 0x5c6670, night: 0x262e38 },
     { x: -7.2, y: 0.08, z: -11.5, w: 8.6, h: 0.42, d: 1.05, day: 0x5c994c, night: 0x224228 },
@@ -58,11 +58,11 @@ export function createCity(scene) {
     { x: -7.2, y: 0.08, z: 11.5, w: 8.6, h: 0.42, d: 1.05, day: 0x629d50, night: 0x224228 },
     { x: 7.2, y: -0.26, z: 11.5, w: 9.2, h: 0.34, d: 1.5, day: 0x5c6670, night: 0x262e38 },
     { x: 7.2, y: 0.08, z: 11.5, w: 8.6, h: 0.42, d: 1.05, day: 0x559146, night: 0x203e26 },
-    // Small corner accent bushes for natural depth at the 4 corners.
-    { x: -11.5, y: 0.25, z: -9.5, w: 1.5, h: 0.65, d: 1.5, day: 0x4f8a42, night: 0x1d3822 },
-    { x: 11.5, y: 0.25, z: -9.5, w: 1.5, h: 0.65, d: 1.5, day: 0x4f8a42, night: 0x1d3822 },
-    { x: -11.5, y: 0.25, z: 9.5, w: 1.5, h: 0.65, d: 1.5, day: 0x4f8a42, night: 0x1d3822 },
-    { x: 11.5, y: 0.25, z: 9.5, w: 1.5, h: 0.65, d: 1.5, day: 0x4f8a42, night: 0x1d3822 },
+    // Small corner accent bushes clearing the 28×17m floor slab cleanly.
+    { x: -11.5, y: 0.25, z: -10.0, w: 1.3, h: 0.62, d: 1.2, day: 0x4f8a42, night: 0x1d3822 },
+    { x: 11.5, y: 0.25, z: -10.0, w: 1.3, h: 0.62, d: 1.2, day: 0x4f8a42, night: 0x1d3822 },
+    { x: -11.5, y: 0.25, z: 10.0, w: 1.3, h: 0.62, d: 1.2, day: 0x4f8a42, night: 0x1d3822 },
+    { x: 11.5, y: 0.25, z: 10.0, w: 1.3, h: 0.62, d: 1.2, day: 0x4f8a42, night: 0x1d3822 },
   ];
 
   const deckMesh = new T.InstancedMesh(boxGeo, deckMat, parts.length);

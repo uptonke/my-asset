@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { liftLanding } from '../assets/hq/office.mjs';
 import { elevator, point, separate, travel } from '../assets/hq/routes.mjs';
 
 test('one shared car boards two at most, clears the exit and serves both floors in order', () => {
   const lift = elevator();
-  const people = [point(1, -6.5, 1), point(1, -6.5, 2), point(1, -7, 1), point(2, -6, 2)];
-  const goals = people.map((p, i) => point(3 - p.floorId, -6, 3 + i * 0.5));
+  const { x, z } = liftLanding;
+  const people = [point(1, x + 0.5, z), point(1, x + 0.5, z - 0.5), point(1, x + 0.9, z), point(2, x + 0.4, z)];
+  const goals = people.map((p, i) => point(3 - p.floorId, x + 1.5, z - 0.5 + i * 0.4));
   const entered = new Set();
   const finished = new Set();
   let peak = 0;
@@ -26,22 +28,23 @@ test('one shared car boards two at most, clears the exit and serves both floors 
 
 test('a change of destination releases a waiting place', () => {
   const lift = elevator();
-  const p = point(2, -6.5, 1);
-  travel(p, point(1, -7, 1), 1 / 30, lift);
+  const { x, z } = liftLanding;
+  const p = point(2, x + 0.5, z);
+  travel(p, point(1, x + 1, z), 1 / 30, lift);
   assert.equal(p.queue, 1);
-  travel(p, point(2, -6, 3), 1 / 30, lift);
+  travel(p, point(2, x + 1.5, z), 1 / 30, lift);
   assert.equal(p.queue, 0);
   assert.ok(!p.ride);
 });
 
 test('approaching walkers pass each other without displacing stationary or other-floor actors', () => {
-  const a = point(1, -3, 0), b = point(1, 3, 0);
-  const seat = point(1, 1, 0), upstairs = point(2, -2, 0);
+  const a = point(1, -3, -1), b = point(1, 3, -1);
+  const seat = point(1, 1, -1), upstairs = point(2, -2, -1);
   const people = [a, b, seat, upstairs];
   for (let i = 0; i <= 150; i++) {
     a.x = i / 25 - 3;
     b.x = -a.x;
-    a.z = b.z = 0;
+    a.z = b.z = -1;
     a.walking = b.walking = true;
     separate(people, 1 / 30);
     for (const [p, q] of [[a, b], [a, seat], [b, seat]]) {
@@ -50,6 +53,6 @@ test('approaching walkers pass each other without displacing stationary or other
   }
   assert.ok(Math.abs(a.x - 3) < 0.01);
   assert.ok(Math.abs(b.x + 3) < 0.01);
-  assert.deepEqual(seat, point(1, 1, 0));
-  assert.deepEqual(upstairs, point(2, -2, 0));
+  assert.deepEqual(seat, point(1, 1, -1));
+  assert.deepEqual(upstairs, point(2, -2, -1));
 });

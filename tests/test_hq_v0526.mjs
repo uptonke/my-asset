@@ -5,49 +5,33 @@ import { life } from '../assets/hq/life.mjs';
 import { taipeiClock } from '../assets/hq/office.mjs';
 import { simulation } from '../assets/hq/workflow.mjs';
 
-test('multi-agent cross-floor rush queues in order, caps elevator riders at 2, and avoids deadlocks or NaN coordinates', () => {
+test('multi-agent single-floor rush walks smoothly, keeps finite coordinates, and avoids deadlocks or elevator usage', () => {
   const sim = simulation();
   const world = life(sim.start);
-  const meetingWall = taipeiClock(Date.parse('2026-12-29T01:31:00Z')); // 09:31 Taipei morning meeting (2F -> 1F rush)
+  const meetingWall = taipeiClock(Date.parse('2026-12-29T01:31:00Z')); // 09:31 Taipei morning meeting rush
   let t = sim.start;
   const initial = sim.read(t, meetingWall);
-  // Assign additional cross-floor tasks to stress elevator + crowd separation simultaneously
+  // Assign multiple cross-department tasks simultaneously to stress A* routing + crowd separation
   for (const id of [1, 2, 4, 6, 8, 13]) {
     sim.act(t, initial.agents[id], 'assign', 2, meetingWall);
   }
-  let sawQueue = false;
-  let sawRide = false;
-  let maxRiders = 0;
-  let maxQueue = 0;
+  const walked = new Set();
+  const chatted = new Set();
   for (let i = 0; i < 2400; i++) {
     t += 1 / 30;
     const frame = sim.read(t, meetingWall);
     const scene = world.advance(t, frame, meetingWall);
     assert.equal(scene.people.length, 16);
-    const riders = scene.people.filter((p) => p.ride);
-    maxRiders = Math.max(maxRiders, riders.length);
-    assert.ok(riders.length <= 2, 'elevator car must hold at most 2 riders');
     for (const [id, p] of scene.people.entries()) {
       assert.ok(Number.isFinite(p.x) && Number.isFinite(p.z), `agent ${id} coordinates must remain finite`);
-      assert.ok(p.ride ? p.floorId === null : p.floorId === 1 || p.floorId === 2, `agent ${id} floor/ride invariant`);
-      if (p.queue > 0) {
-        sawQueue = true;
-        maxQueue = Math.max(maxQueue, p.queue);
-        assert.equal(p.label, '候梯中 · 第 ' + p.queue + ' 位');
-      }
-      if (p.ride) {
-        sawRide = true;
-        assert.equal(p.label, '搭乘中');
-      }
-      if (frame.agents[id].monitor) {
-        assert.ok(!p.queue && !p.ride, 'monitor agent must never queue or ride simulated elevator');
-      }
+      assert.equal(p.floorId, 1, `agent ${id} stays on single-floor 1F`);
+      assert.ok(!p.queue && !p.ride, `agent ${id} never needs elevator on single-floor HQ`);
+      if (p.walking) walked.add(id);
+      if (p.chat) chatted.add(id);
     }
   }
-  assert.equal(sawQueue, true, 'cross-floor rush must exercise elevator queue');
-  assert.equal(sawRide, true, 'cross-floor rush must exercise elevator rides');
-  assert.ok(maxRiders >= 1 && maxRiders <= 2);
-  assert.ok(maxQueue >= 1);
+  assert.ok(walked.size >= 6, `expected at least 6 staff walking during 1F rush, got ${walked.size}`);
+  assert.ok(chatted.size >= 3, `expected at least 3 staff reaching meetings/discussions, got ${chatted.size}`);
 });
 
 test('placeSignal keeps all 3D signals non-overlapping with room pins and each other across desktop and mobile bounds', () => {

@@ -115,8 +115,9 @@ export function characters(k) {
   });
   // Simulation time drives travel and task milestones. Small motions use
   // visible, unpaused seconds so 4x work never implies 4x typing or blinking.
-  const cat = group(live, -3.18, 0.8, 4.25);
-  cat.userData.floorId = 1;
+  const catHome = ambient[3];
+  const cat = group(live, catHome.x, 0.78, catHome.z, catHome.yaw ?? 0);
+  cat.userData.floorId = catHome.floorId ?? 1;
   const ginger = 0xd77c37;
   oval(cat, ginger, 0, 0, 0, 0.53, 0.45, 0.91);
   ball(cat, ginger, 0.09, 0.12, 0.31, 0.45, 0.42, 0.42);
