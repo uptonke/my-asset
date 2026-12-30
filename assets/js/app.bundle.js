@@ -2834,6 +2834,43 @@ ${JSON.stringify(croCompact(candidates))}
         const holdingsSearch = ref('');
         const holdingsView = ref('all');
         const holdingsSort = ref('value_desc');
+        const tradeBufferBasePct = ref(3.0);
+        const tradeBufferPresets = [1, 2, 3, 5, 7.5];
+        const holdingsActionFilter = ref('all');
+
+        // BEGIN HOLD action classification
+        function classifyHoldingActionFlags(stock, basePct, planRow) {
+            const threshold = Number.isFinite(Number(basePct)) ? Number(basePct) : 3.0;
+            const currentPct = Number(stock?.totalWeight || 0) * 100;
+            const hasTarget = stock?.hasTargetWeight === true
+                && stock?.blendedWeight !== null
+                && stock?.blendedWeight !== undefined
+                && Number.isFinite(Number(stock.blendedWeight));
+            const gap = hasTarget
+                ? ((stock.weightGap !== null && stock.weightGap !== undefined && Number.isFinite(Number(stock.weightGap)))
+                    ? Number(stock.weightGap)
+                    : Number(stock.blendedWeight) - currentPct)
+                : null;
+            const absGap = gap === null ? null : Math.abs(gap);
+            const riskScore = Number(stock?.riskScore ?? stock?.risk_score ?? stock?.riskLevelScore ?? 0);
+            const locked = Boolean(
+                (stock?.governanceStatus && String(stock.governanceStatus).includes('鎖')) ||
+                planRow?.bucket === 'pending'
+            );
+            return {
+                hasTarget,
+                gap,
+                absGap,
+                trim: gap !== null && gap <= -threshold,
+                add: gap !== null && gap >= threshold,
+                drift: absGap !== null && absGap >= threshold,
+                watch: absGap !== null && absGap < threshold && absGap >= Math.max(1, threshold * 0.5),
+                overweight: Boolean(stock?.isOverweight || currentPct >= 20),
+                highRisk: String(stock?.riskLevel || '').toLowerCase() === 'high' || riskScore >= 7,
+                locked
+            };
+        }
+        // END HOLD action classification
         const txFlowMode = ref('internal');
         const txIntent = computed(() => txFlowMode.value || 'internal');
         const txTypeOptions = computed(() => txFlowMode.value === 'external'
@@ -3175,23 +3212,50 @@ ${JSON.stringify(croCompact(candidates))}
                 if (macdH > 0) { macdSignal = '🟢 黃金交叉'; macdColor = 'text-green-400 border-green-900/50 bg-green-900/20'; }
                 else if (macdH < 0) { macdSignal = '🔴 死亡交叉'; macdColor = 'text-red-400 border-red-900/50 bg-red-900/20'; }
 
-                const cloudTargetWeight = meta.target_weight ? (meta.target_weight * 100) : 0;
+                const rawCloudTarget = meta.target_weight;
+                const hasCloudTarget =
+                    rawCloudTarget !== null &&
+                    rawCloudTarget !== undefined &&
+                    rawCloudTarget !== '' &&
+                    Number.isFinite(Number(rawCloudTarget)) &&
+                    Number(rawCloudTarget) > 0;
+                const cloudTargetWeight = hasCloudTarget ? (Number(rawCloudTarget) * 100) : 0;
                 const completeTargetMap = (
                     cloudRebalanceMeta.value?.target_vector_complete === true &&
                     cloudRebalanceMeta.value?.target_weights_pct &&
                     typeof cloudRebalanceMeta.value.target_weights_pct === 'object'
                 ) ? cloudRebalanceMeta.value.target_weights_pct : null;
-                const completeTargetRaw = completeTargetMap ? Number(completeTargetMap[h.ticker]) : NaN;
-                const hasCompleteRebalanceTarget = Number.isFinite(completeTargetRaw);
-                const rebalanceTargetWeight = hasCompleteRebalanceTarget ? completeTargetRaw : cloudTargetWeight;
+                const hasCompleteTargetKey = Boolean(completeTargetMap && Object.hasOwn(completeTargetMap, h.ticker));
+                const completeTargetVal = hasCompleteTargetKey ? completeTargetMap[h.ticker] : null;
+                const hasCompleteRebalanceTarget =
+                    hasCompleteTargetKey &&
+                    completeTargetVal !== null &&
+                    completeTargetVal !== undefined &&
+                    completeTargetVal !== '' &&
+                    Number.isFinite(Number(completeTargetVal));
+                const completeTargetRaw = hasCompleteRebalanceTarget ? Number(completeTargetVal) : NaN;
                 let mcWeight = 0;
-                if (mcOptimal.value && mcOptimal.value.weights) {
+                let hasMcWeight = false;
+                if (mcOptimal.value && Array.isArray(mcOptimal.value.weights)) {
                     const match = mcOptimal.value.weights.find(w => w.ticker === h.ticker);
-                    if (match) mcWeight = parseFloat(match.opt);
+                    const parsedMc = match ? parseFloat(match.opt) : NaN;
+                    if (Number.isFinite(parsedMc) && parsedMc > 0) {
+                        mcWeight = parsedMc;
+                        hasMcWeight = true;
+                    }
                 }
-                let finalBlendedWeight = rebalanceTargetWeight;
-                if (!hasCompleteRebalanceTarget && mcOptimal.value) {
-                    finalBlendedWeight = (cloudTargetWeight * 0.5) + (mcWeight * 0.5);
+                // Missing target weight is never coerced to 0%.
+                const hasTargetWeight = hasCompleteRebalanceTarget || hasCloudTarget || hasMcWeight;
+                const rebalanceTargetWeight = hasCompleteRebalanceTarget
+                    ? completeTargetRaw
+                    : (hasCloudTarget ? cloudTargetWeight : null);
+                let finalBlendedWeight = null;
+                if (hasCompleteRebalanceTarget) {
+                    finalBlendedWeight = completeTargetRaw;
+                } else if (hasTargetWeight) {
+                    finalBlendedWeight = mcOptimal.value
+                        ? (cloudTargetWeight * 0.5) + (mcWeight * 0.5)
+                        : cloudTargetWeight;
                 }
 
                 const rawLiquidityScore = meta.liquidity_score ?? meta.liquidityScore ?? '-';
@@ -3250,11 +3314,14 @@ ${JSON.stringify(croCompact(candidates))}
                     unrealizedPLTwd: mvTwd - h.totalCostTwd,
                     returnRate: cumulativeReturn * 100,
                     annualizedReturnRate: annualizedReturn * 100,
+                    hasTargetWeight,
                     targetWeight: cloudTargetWeight,
                     rebalanceTargetWeight: rebalanceTargetWeight,
                     rebalanceTargetSource: hasCompleteRebalanceTarget
                         ? 'dual_blend_cloud_target_and_v105_native_target'
-                        : (mcOptimal.value ? 'legacy_cloud_plus_browser_mc' : 'stock_meta.target_weight'),
+                        : (hasTargetWeight
+                            ? (mcOptimal.value ? 'legacy_cloud_plus_browser_mc' : 'stock_meta.target_weight')
+                            : 'missing'),
                     mcWeight: mcWeight,
                     blendedWeight: finalBlendedWeight
                 });
@@ -3270,7 +3337,9 @@ ${JSON.stringify(croCompact(candidates))}
                 groups[cat].items.forEach(item => {
                     item.totalWeight = grandTotal > 0 ? (item.marketValueTwd / grandTotal) : 0;
                     item.isOverweight = item.totalWeight > 0.20;
-                    item.weightGap = item.blendedWeight - (item.totalWeight * 100);
+                    item.weightGap = (item.hasTargetWeight && item.blendedWeight !== null && Number.isFinite(item.blendedWeight))
+                        ? (item.blendedWeight - (item.totalWeight * 100))
+                        : null;
 
                     if (holdingDaysMap[item.ticker]) {
                         groupTotalInvested += holdingDaysMap[item.ticker].totalInvested;
@@ -3306,7 +3375,10 @@ ${JSON.stringify(croCompact(candidates))}
         const filteredGroupedHoldings = computed(() => {
             const keyword = (holdingsSearch.value || '').trim().toUpperCase();
             const view = holdingsView.value || 'all';
+            const actionFilter = holdingsActionFilter.value || 'all';
             const sortKey = holdingsSort.value || 'value_desc';
+            const basePct = Number(tradeBufferBasePct.value || 3.0);
+            const planMap = holdPlanByTicker?.value;
             const out = {};
 
             const scoreIsHigh = (val) => {
@@ -3316,8 +3388,15 @@ ${JSON.stringify(croCompact(candidates))}
 
             const sorter = (a, b) => {
                 switch (sortKey) {
-                    case 'drift_desc':
-                        return Math.abs(b.weightGap || 0) - Math.abs(a.weightGap || 0);
+                    case 'drift_desc': {
+                        const da = (a.weightGap !== null && a.weightGap !== undefined && Number.isFinite(Number(a.weightGap)))
+                            ? Math.abs(Number(a.weightGap))
+                            : -1;
+                        const db = (b.weightGap !== null && b.weightGap !== undefined && Number.isFinite(Number(b.weightGap)))
+                            ? Math.abs(Number(b.weightGap))
+                            : -1;
+                        return db - da;
+                    }
                     case 'pl_desc':
                         return (b.unrealizedPLTwd || 0) - (a.unrealizedPLTwd || 0);
                     case 'return_desc':
@@ -3334,13 +3413,23 @@ ${JSON.stringify(croCompact(candidates))}
                     const matchesKeyword = !keyword || stock.ticker.includes(keyword) || catName.toUpperCase().includes(keyword);
                     if (!matchesKeyword) return false;
 
-                    const drift = Math.abs(stock.weightGap || 0);
-                    const isAlert = stock.isOverweight || drift >= 5 || scoreIsHigh(stock.liquidityScore) || scoreIsHigh(stock.contagionScore);
+                    const flags = classifyHoldingActionFlags(stock, basePct, planMap?.get?.(stock.ticker) || null);
+                    const isAlert = stock.isOverweight || (flags.absGap !== null && flags.absGap >= 5) || scoreIsHigh(stock.liquidityScore) || scoreIsHigh(stock.contagionScore);
 
-                    if (view === 'alert') return isAlert;
-                    if (view === 'overweight') return stock.isOverweight;
-                    if (view === 'lowrisk') return stock.riskLevel === 'Low';
-                    return true;
+                    if (view === 'alert' && !isAlert) return false;
+                    if (view === 'overweight' && !stock.isOverweight) return false;
+                    if (view === 'lowrisk' && stock.riskLevel !== 'Low') return false;
+
+                    switch (actionFilter) {
+                        case 'trim': return flags.trim;
+                        case 'add': return flags.add;
+                        case 'locked': return flags.locked;
+                        case 'watch': return flags.watch;
+                        case 'high_risk': return flags.highRisk;
+                        case 'overweight': return flags.overweight;
+                        case 'drift': return flags.drift;
+                        default: return true;
+                    }
                 });
 
                 if (!items.length) return;
@@ -3373,12 +3462,14 @@ ${JSON.stringify(croCompact(candidates))}
             let count = 0;
             Object.values(groupedHoldings.value).forEach(group => {
                 group.items.forEach(stock => {
-                    const drift = Math.abs(stock.weightGap || 0);
+                    const drift = (stock.hasTargetWeight && stock.weightGap !== null && stock.weightGap !== undefined && Number.isFinite(Number(stock.weightGap)))
+                        ? Math.abs(Number(stock.weightGap))
+                        : null;
                     const scoreIsHigh = (val) => {
                         const n = Number(val);
                         return Number.isFinite(n) && n >= 7;
                     };
-                    if (stock.isOverweight || drift >= 5 || scoreIsHigh(stock.liquidityScore) || scoreIsHigh(stock.contagionScore)) count++;
+                    if (stock.isOverweight || (drift !== null && drift >= 5) || scoreIsHigh(stock.liquidityScore) || scoreIsHigh(stock.contagionScore)) count++;
                 });
             });
             return count;
@@ -3892,6 +3983,8 @@ const minTrl95Years = minTrl95Finite && periodsPerYear > 0 ? minTrl95Obs / perio
     hardBufferTickers: ['SHY', 'BOXX'],
     universePolicy: '',
     ruleThresholdPp: 1,
+    isAuthoritative: false,
+    thresholdLabel: '等待再平衡規則資料',
     targetWeightSource: '',
     targetVectorComplete: false,
     targetAssetWeightSumPct: null,
@@ -5295,13 +5388,15 @@ watch([groupedHoldings, portfolioStats, stats, sysCorr, chaosMeta, cloudRebalanc
             if (item.isUSD) fxExposure += item.totalWeight;
 
             const currentWeightPct = item.totalWeight * 100;
-            const targetWeightRaw = Number(item.blendedWeight);
             // A tiny residual should not reopen an economically closed position via stale target metadata.
             const isEconomicDustForFallback = currentWeightPct > 0 && currentWeightPct < 0.02;
             const hasTargetWeight =
                 !isEconomicDustForFallback &&
-                Number.isFinite(targetWeightRaw) &&
-                ((Number(item.targetWeight) || 0) > 0 || (Number(item.mcWeight) || 0) > 0);
+                item.hasTargetWeight === true &&
+                item.blendedWeight !== null &&
+                item.blendedWeight !== undefined &&
+                Number.isFinite(Number(item.blendedWeight));
+            const targetWeightRaw = hasTargetWeight ? Number(item.blendedWeight) : null;
             const signedDrift = hasTargetWeight ? currentWeightPct - targetWeightRaw : null;
             const drift = signedDrift === null ? null : Math.abs(signedDrift);
 
@@ -5466,6 +5561,11 @@ watch([groupedHoldings, portfolioStats, stats, sysCorr, chaosMeta, cloudRebalanc
         );
     }
 
+    const resolvedRuleThresholdPp = Number(backendRebalance.rule_threshold_pp || 1);
+    const resolvedThresholdLabel = authoritativeRebalance
+        ? `後端規則引擎 ±${resolvedRuleThresholdPp}pp（含阻擋／緩衝）`
+        : '前端高優先門檻 >10pp 或集中度 >30%（含緩衝）';
+
     rebalanceMonitor.value = {
         trimCount: trims,
         addCount: adds,
@@ -5483,7 +5583,9 @@ watch([groupedHoldings, portfolioStats, stats, sysCorr, chaosMeta, cloudRebalanc
         bufferBlockingRiskBuys: resolvedBufferBlocking,
         hardBufferTickers: resolvedHardBufferTickers,
         universePolicy: backendRebalance.universe_policy || '',
-        ruleThresholdPp: Number(backendRebalance.rule_threshold_pp || 1),
+        ruleThresholdPp: resolvedRuleThresholdPp,
+        isAuthoritative: authoritativeRebalance,
+        thresholdLabel: resolvedThresholdLabel,
         targetWeightSource: backendRebalance.target_weight_source || '',
         targetVectorComplete: backendRebalance.target_vector_complete === true,
         targetAssetWeightSumPct: Number.isFinite(Number(backendRebalance.target_asset_weight_sum_pct))
@@ -5734,20 +5836,62 @@ if (backendTail && (
         }
 
         const decisionCenter = computed(() => {
+            const hydrated = Boolean(cloudHydrated?.value);
+            const ag = allocationGovernance?.value || {};
+            const rm = rebalanceMonitor?.value || {};
+            const actionSummary = holdingsActionSummary?.value || {};
+            const basePct = Number(tradeBufferBasePct?.value || 3.0);
             const holdings = [];
             for (const cat in groupedHoldings.value) {
                 groupedHoldings.value[cat].items.forEach(item => holdings.push(item));
             }
 
             const topDriftList = [...holdings]
-                .sort((a, b) => Math.abs(b.weightGap || 0) - Math.abs(a.weightGap || 0))
+                .filter(item =>
+                    item.hasTargetWeight === true &&
+                    item.weightGap !== null &&
+                    item.weightGap !== undefined &&
+                    Number.isFinite(Number(item.weightGap))
+                )
+                .sort((a, b) => Math.abs(Number(b.weightGap)) - Math.abs(Number(a.weightGap)))
                 .slice(0, 3)
                 .map(item => ({
                     ticker: item.ticker,
-                    drift: Math.abs(item.weightGap || 0).toFixed(1),
+                    drift: Math.abs(Number(item.weightGap)).toFixed(1),
                     currentWeight: ((item.totalWeight || 0) * 100).toFixed(1),
-                    targetWeight: Number(item.blendedWeight || 0).toFixed(1)
+                    targetWeight: Number(item.blendedWeight).toFixed(1)
                 }));
+
+            const alertCount = Number(rm.alertCount || 0);
+            const trimCount = Number(rm.trimCount || 0);
+            const holdDriftCount = Number(actionSummary.drift || 0);
+            const holdTrimCount = Number(actionSummary.trim || 0);
+            const bufferGap = Number(rm.bufferGapPct || 0).toFixed(1);
+            const thresholdNote = rm.thresholdLabel || (rm.isAuthoritative
+                ? `後端規則引擎 ±${Number(rm.ruleThresholdPp || 1)}pp（含阻擋／緩衝）`
+                : '前端高優先門檻 >10pp 或集中度 >30%（含緩衝）');
+
+            if (!hydrated) {
+                return {
+                    headline: '雲端帳本同步中',
+                    subline: '等待帳本與風控資料同步完成。',
+                    detail: '等待帳本與風控資料同步完成。',
+                    tone: 'info',
+                    topAlert: { title: '同步確認中', detail: '帳本尚未完成確認，暫不顯示決策焦點。' },
+                    metrics: [],
+                    quickActions: [],
+                    scriptTitle: '治理腳本',
+                    scriptSummary: '等待帳本與風控資料同步完成。',
+                    whyNowTitle: '為何現在',
+                    whyNowSummary: '同步完成後顯示即時監控與治理摘要。',
+                    nextSteps: ['等待雲端帳本同步完成', '核對即時庫存與現金餘額', '檢視治理狀態與偏移門檻'],
+                    queue: [],
+                    topDriftList: [],
+                    alertCount: 0,
+                    trimCount: 0,
+                    bufferGap: '0.0'
+                };
+            }
 
             const queue = [];
             if (isCashNegative.value) {
@@ -5758,20 +5902,20 @@ if (backendTail && (
                     detail: `Cash ${formatNumber(cashBalance.value)}，優先檢查是否「先出金後賣出」。`
                 });
             }
-            if (rebalanceMonitor.value.bufferBlockingRiskBuys) {
+            if (rm.bufferBlockingRiskBuys) {
                 queue.push({
                     level: 'high',
                     icon: 'fa-shield-halved',
                     title: '防線不足',
-                    detail: `目前 ${rebalanceMonitor.value.currentBufferPct}% / 目標 ${rebalanceMonitor.value.bufferFloorPct}% ，先補硬緩衝。`
+                    detail: `目前 ${rm.currentBufferPct}% / 目標 ${rm.bufferFloorPct}% ，先補硬緩衝。`
                 });
             }
-            if ((rebalanceMonitor.value.alertCount || 0) > 0 && topDriftList[0]) {
+            if (alertCount > 0 && topDriftList[0]) {
                 queue.push({
                     level: 'medium',
                     icon: 'fa-crosshairs',
                     title: '再平衡偏移擴大',
-                    detail: `${topDriftList[0].ticker} drift ${topDriftList[0].drift}% ，目前 ${topDriftList[0].currentWeight}% / 目標 ${topDriftList[0].targetWeight}%。`
+                    detail: `${topDriftList[0].ticker} drift ${topDriftList[0].drift}pp ，目前 ${topDriftList[0].currentWeight}% / 目標 ${topDriftList[0].targetWeight}%（監控口徑：${thresholdNote}）。`
                 });
             }
             if ((Number(tailStatsLite.value.jdCrashProb) || 0) >= 8 || (Number(tailStatsLite.value.evtShapeXi) || 0) >= 0.25) {
@@ -5786,21 +5930,72 @@ if (backendTail && (
                 queue.push({
                     level: 'low',
                     icon: 'fa-circle-check',
-                    title: '目前無重大異常',
-                    detail: '今天主要工作是維持快照紀律與價格更新。'
+                    title: holdings.length ? '目前無重大異常' : '帳本已同步（目前無持倉）',
+                    detail: holdings.length
+                        ? '治理層、現金層與再平衡層皆在門檻內，維持快照紀律與價格更新即可。'
+                        : '目前尚無持倉部位，新增交易後將自動計算配置偏移與風險監控。'
                 });
             }
 
             const topFocus = queue[0];
+            const topAlert = topFocus.level === 'low'
+                ? { title: '目前無急迫焦點', detail: topFocus.detail }
+                : { title: topFocus.title, detail: topFocus.detail };
+
+            const scriptSummary = ag.mode === 'CRO_VETO'
+                ? 'CRO 硬性風控啟動：暫停加碼風險資產，優先處理流動性緩衝、負現金與單檔集中度。'
+                : (ag.mode === 'CRO_CAUTION_MC_ALLOWED'
+                    ? '目前屬軟性警戒模式：可檢視偏移方向，但配置調整應保守並以治理證據為準。'
+                    : '目前無硬性風控阻礙：依既定配置目標與緩衝區紀律檢視持倉偏移即可。');
+
+            const whyNowSummary = !holdings.length
+                ? '帳本已同步且目前無持倉部位，無偏移或集中度警示。'
+                : (topDriftList[0]
+                    ? `最大有效偏移為 ${topDriftList[0].ticker}（${topDriftList[0].drift}pp）；即時監控再平衡警示 ${alertCount} 項（${thresholdNote}），持倉頁 Drift ${holdDriftCount} 檔（門檻 ±${basePct}pp，不含缺目標標的）。`
+                    : `帳本與即時庫存已同步（${holdings.length} 檔），目前尚無具目標權重的偏移標的。`);
+
+            const nextSteps = [];
+            if (isCashNegative.value) nextSteps.push('先到「交易與記帳」核對負現金是否為紀錄順序或漏記入金。');
+            if (rm.bufferBlockingRiskBuys) nextSteps.push(`優先確認硬緩衝缺口（${bufferGap}%），達標前暫停新增風險部位。`);
+            if (holdTrimCount > 0 || alertCount > 0) {
+                nextSteps.push(`至「持倉」切到「先減碼 (${holdTrimCount})」或「Drift (${holdDriftCount})」核對 ±${basePct}pp 偏移明細。`);
+            }
+            if (nextSteps.length < 3) nextSteps.push('確認下方 MC / CRO 治理證據與硬／軟性警示是否一致。');
+            if (nextSteps.length < 3) nextSteps.push('至「配置與政策」核對含現金基準配置與核准政策區間。');
+            if (nextSteps.length < 3) nextSteps.push('維持每週快照與帳本核對紀律，不混用歷史私人報告與即時估值。');
+
+            const metrics = [
+                { label: '再平衡警示', value: `${alertCount} 項`, note: thresholdNote },
+                { label: '持倉 Drift', value: `${holdDriftCount} 檔`, note: `門檻 ±${basePct}pp（證券基準）` },
+                { label: '監控 Trim 候選', value: `${trimCount} 檔`, note: `持倉頁先減碼 ${holdTrimCount} 檔` },
+                { label: '緩衝缺口', value: `${bufferGap}%`, note: rm.bufferBlockingRiskBuys ? '風險買入封鎖 ON' : '緩衝已達標' },
+                { label: '治理模式', value: ag.mode || 'MC_PRIMARY', note: ag.badgeText || '規則治理' }
+            ];
+
+            const quickActions = [
+                { label: '查看持倉明細', tab: 'holdings', class: 'border-yellow-500/30 bg-yellow-500/10 text-yellow-200 hover:bg-yellow-500/20' },
+                { label: '配置與政策', tab: 'allocation-policy', class: 'border-cyan-500/30 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20' },
+                { label: '交易與記帳', tab: 'ledger', class: 'border-white/15 bg-white/5 text-gray-200 hover:bg-white/10' }
+            ];
+
             return {
                 headline: topFocus.title,
+                subline: topFocus.detail,
                 detail: topFocus.detail,
                 tone: topFocus.level,
+                topAlert,
+                metrics,
+                quickActions,
+                scriptTitle: '治理腳本',
+                scriptSummary,
+                whyNowTitle: '為何現在',
+                whyNowSummary,
+                nextSteps: nextSteps.slice(0, 3),
                 queue: queue.slice(0, 4),
                 topDriftList,
-                alertCount: rebalanceMonitor.value.alertCount || 0,
-                trimCount: rebalanceMonitor.value.trimCount || 0,
-                bufferGap: Number(rebalanceMonitor.value.bufferGapPct || 0).toFixed(1)
+                alertCount,
+                trimCount,
+                bufferGap
             };
         });
 
@@ -6016,7 +6211,12 @@ if (backendTail && (
                     const weightPct = nav > 0
                         ? (marketValue / nav) * 100
                         : Number(item.totalWeight || 0) * 100;
-                    const targetPct = Number(item.blendedWeight ?? item.rebalanceTargetWeight ?? item.targetWeight ?? 0);
+                    const hasTarget =
+                        item.hasTargetWeight === true &&
+                        item.blendedWeight !== null &&
+                        item.blendedWeight !== undefined &&
+                        Number.isFinite(Number(item.blendedWeight));
+                    const targetPct = hasTarget ? Number(item.blendedWeight) : null;
                     rows.push({
                         ticker: String(item.ticker || ''),
                         category: rowCategory,
@@ -6031,7 +6231,7 @@ if (backendTail && (
                         annualizedReturnRate: Number(item.annualizedReturnRate || 0),
                         weightPct,
                         targetWeightPct: targetPct,
-                        driftPct: targetPct - weightPct,
+                        driftPct: targetPct === null ? null : (targetPct - weightPct),
                         beta: Number.isFinite(Number(item.beta ?? meta.beta)) ? Number(item.beta ?? meta.beta) : null,
                         trendScore: Number.isFinite(Number(meta.trend_score)) ? Number(meta.trend_score) : null,
                         momentumScore: Number.isFinite(Number(meta.momentum_score)) ? Number(meta.momentum_score) : null,
@@ -9685,10 +9885,15 @@ chartFire.update();
             }
 
             if (alertCount >= 3) {
+                const rm = rebalanceMonitor?.value || {};
+                const basisNote = rm.thresholdLabel || (rm.isAuthoritative
+                    ? `後端規則引擎 ±${Number(rm.ruleThresholdPp || 1)}pp（含阻擋／緩衝）`
+                    : '前端高優先門檻 >10pp 或集中度 >30%（含緩衝）');
+                const holdBasePct = Number(tradeBufferBasePct?.value || 3.0);
                 softFlags.push({
                     code: 'REBALANCE_ALERTS',
                     label: '再平衡警示偏多',
-                    detail: `目前有 ${alertCount} 個再平衡警示。`
+                    detail: `目前有 ${alertCount} 個再平衡警示（口徑：${basisNote}；與持倉頁 Drift ±${holdBasePct}pp 門檻不同）。`
                 });
             }
 
@@ -9759,6 +9964,30 @@ chartFire.update();
                 croRole: 'CRO = 監督層，不主動搶配置權',
                 mcRole: 'MC = 風險資產配置器，主導權重建議'
             };
+        });
+
+        const doNotDoList = computed(() => {
+            const ag = allocationGovernance.value || {};
+            const rm = rebalanceMonitor?.value || {};
+            const items = [
+                '不要把歷史私人報告快照與即時帳本估值混在同一基準比較。',
+                '不要將缺少目標權重的標的當成 0% 目標而直接減碼。'
+            ];
+            if (isCashNegative.value) {
+                items.unshift('帳本現金為負時，先核對出入金與買賣紀錄，不要直接追加買進。');
+            } else if (ag.mode === 'CRO_VETO' || rm.bufferBlockingRiskBuys) {
+                items.unshift('CRO 硬性風控或硬緩衝未達標期間，不要新增高風險資產部位。');
+            } else {
+                items.push('不要因單日短線波動覆蓋既定緩衝區與配置政策。');
+            }
+            return items.slice(0, 3);
+        });
+
+        const governanceLogicLine = computed(() => {
+            const ag = allocationGovernance.value || {};
+            const hardN = (ag.hardFlags || []).length;
+            const softN = (ag.softFlags || []).length;
+            return `CRO 否決層優先於 MC 配置器；目前模式 ${ag.mode || 'PENDING'}（硬性否決 ${hardN} 項、軟性警示 ${softN} 項）。`;
         });
 
 
@@ -10218,10 +10447,6 @@ chartFire.update();
             return { visible, total };
         });
 
-        const tradeBufferBasePct = ref(3.0);
-        const tradeBufferPresets = [1, 2, 3, 5, 7.5];
-
-        const holdingsActionFilter = ref('all');
         const holdingsViewOptions = [
             { value: 'all', label: '全部' },
             { value: 'trim', label: '先減碼' },
@@ -10319,16 +10544,17 @@ chartFire.update();
             if (key === 'holdings') {
                 const sortOpt = holdingsSortOptions.find(o => o.value === holdingsSort.value);
                 return [
-                    { label: '顯示 / 總檔數', value: `${holdingsVisibleStats.value.visible} / ${holdingsVisibleStats.value.total}` },
-                    { label: '目前排序', value: sortOpt ? sortOpt.label : (holdingsSort.value || '—') },
+                    { label: '顯示 / 總檔數', value: `${holdingsVisibleStats.value.visible} / ${holdingsVisibleStats.value.total}`, note: `Drift／加減碼篩選門檻 ±${tradeBufferBasePct.value}pp` },
+                    { label: '目前排序', value: sortOpt ? sortOpt.label : (holdingsSort.value || '—'), note: '依各資產分類群組內排序（非跨分類全域）' },
                     { label: '權重分母', value: '證券市值（不含現金）', note: '與總資產 NAV 分母不同' },
-                    { label: '警示檔數', value: String(holdingsAlertCount.value ?? 0) }
+                    { label: '警示檔數', value: String(holdingsAlertCount.value ?? 0), note: '含單檔 >20%、偏移 ≥5pp 或流動性／傳染 ≥7' }
                 ];
             }
             if (key === 'monitor') {
                 return [
                     { label: '估值口徑', value: '即時庫存與帳本估值', note: '非歷史 NAV 快照' },
-                    { label: '持倉警示檔數', value: String(holdingsAlertCount.value ?? 0) },
+                    { label: '再平衡警示數', value: String(rebalanceMonitor.value?.alertCount ?? 0), note: rebalanceMonitor.value?.thresholdLabel || '規則引擎門檻' },
+                    { label: '持倉警示檔數', value: String(holdingsAlertCount.value ?? 0), note: '含單檔 >20%、偏移 ≥5pp 或流動性／傳染 ≥7' },
                     { label: '私人報告 NAV 截至', value: report?.nav_as_of || '—' }
                 ];
             }
@@ -12189,13 +12415,33 @@ chartFire.update();
             const base = Math.max(0, Number(basePct || 0));
             const rows = (inputRows || []).map(row => {
                 const currentWeightPct = Number(row.currentWeightPct || 0);
-                const targetWeightPct = Math.max(0, Number(row.targetWeightPct || 0));
+                const hasTargetWeight = row.hasTargetWeight !== false
+                    && row.targetWeightPct !== null
+                    && row.targetWeightPct !== undefined
+                    && Number.isFinite(Number(row.targetWeightPct));
+                if (!hasTargetWeight) {
+                    return {
+                        ...row,
+                        hasTargetWeight: false,
+                        currentWeightPct,
+                        targetWeightPct: null,
+                        lowerBoundPct: null,
+                        upperBoundPct: null,
+                        boundaryBreachHigh: false,
+                        boundaryBreachLow: false,
+                        boundaryBreach: false,
+                        postTradeWeightPct: currentWeightPct,
+                        plannedTradeReason: 'MISSING_TARGET'
+                    };
+                }
+                const targetWeightPct = Math.max(0, Number(row.targetWeightPct));
                 const lowerBoundPct = Math.max(0, targetWeightPct - base);
                 const upperBoundPct = targetWeightPct + base;
                 const boundaryBreachHigh = currentWeightPct > upperBoundPct + eps;
                 const boundaryBreachLow = currentWeightPct < lowerBoundPct - eps;
                 return {
                     ...row,
+                    hasTargetWeight: true,
                     currentWeightPct,
                     targetWeightPct,
                     lowerBoundPct,
@@ -12208,7 +12454,7 @@ chartFire.update();
                 };
             });
 
-            const targetSum = rows.reduce((sum, row) => sum + Number(row.targetWeightPct || 0), 0);
+            const targetSum = rows.reduce((sum, row) => sum + (row.hasTargetWeight ? Number(row.targetWeightPct || 0) : 0), 0);
             const desiredAssetSum = Number.isFinite(Number(desiredAssetSumPct))
                 ? Number(desiredAssetSumPct)
                 : targetSum;
@@ -12225,6 +12471,7 @@ chartFire.update();
 
             // 1) Minimal trades: project breached holdings back to the no-trade band.
             rows.forEach(row => {
+                if (!row.hasTargetWeight) return;
                 if (row.boundaryBreachHigh) {
                     row.postTradeWeightPct = row.upperBoundPct;
                     row.plannedTradeReason = 'BAND_TRIM';
@@ -12241,7 +12488,7 @@ chartFire.update();
             let balance = desiredAssetSum - rows.reduce((sum, row) => sum + row.postTradeWeightPct, 0);
             if (balance > eps && !addDisabled) {
                 const receivers = rows
-                    .filter(row => row.postTradeWeightPct < row.targetWeightPct - eps)
+                    .filter(row => row.hasTargetWeight && row.postTradeWeightPct < row.targetWeightPct - eps)
                     .sort((a, b) => (b.targetWeightPct - b.postTradeWeightPct) - (a.targetWeightPct - a.postTradeWeightPct));
                 for (const row of receivers) {
                     if (balance <= eps) break;
@@ -12258,7 +12505,7 @@ chartFire.update();
 
             if (balance < -eps) {
                 const funders = rows
-                    .filter(row => row.postTradeWeightPct > row.targetWeightPct + eps)
+                    .filter(row => row.hasTargetWeight && row.postTradeWeightPct > row.targetWeightPct + eps)
                     .sort((a, b) => (b.postTradeWeightPct - b.targetWeightPct) - (a.postTradeWeightPct - a.targetWeightPct));
                 for (const row of funders) {
                     if (balance >= -eps) break;
@@ -12287,18 +12534,24 @@ chartFire.update();
             const nav = Number(totalPortfolioNav?.value || totalStockValueTwd?.value || 0);
             const rawRows = flattenHoldingRows(false).map(stock => {
                 const currentWeightPct = Number(stock.totalWeight || 0) * 100;
-                const targetWeightPct = Number(stock.blendedWeight ?? stock.targetWeight ?? 0);
+                const hasTargetWeight =
+                    stock.hasTargetWeight === true &&
+                    stock.blendedWeight !== null &&
+                    stock.blendedWeight !== undefined &&
+                    Number.isFinite(Number(stock.blendedWeight));
+                const targetWeightPct = hasTargetWeight ? Number(stock.blendedWeight) : null;
                 return {
                     ticker: stock.ticker || '-',
                     categoryName: stock.categoryName || stock.category || '-',
+                    hasTargetWeight,
                     currentWeightPct,
                     targetWeightPct,
-                    driftPct: targetWeightPct - currentWeightPct
+                    driftPct: hasTargetWeight ? (targetWeightPct - currentWeightPct) : null
                 };
             });
 
             const metaAssetSum = Number(cloudRebalanceMeta.value?.target_asset_weight_sum_pct);
-            const fallbackTargetSum = rawRows.reduce((sum, row) => sum + Number(row.targetWeightPct || 0), 0);
+            const fallbackTargetSum = rawRows.reduce((sum, row) => sum + (row.hasTargetWeight ? Number(row.targetWeightPct || 0) : 0), 0);
             const desiredAssetSum = Number.isFinite(metaAssetSum) ? metaAssetSum : fallbackTargetSum;
             const plan = buildSelfFinancingRebalancePlan(rawRows, base, addDisabled, desiredAssetSum);
             const actionEps = 0.0005;
@@ -12309,7 +12562,7 @@ chartFire.update();
                     ? Math.max(0, Number(row.lowerBoundPct || 0) - Number(row.currentWeightPct || 0))
                     : 0;
                 let bucket = 'hold';
-                let action = '暫不動';
+                let action = row.hasTargetWeight ? '暫不動' : '缺目標';
                 let actionClass = 'text-slate-300 bg-slate-500/10 border-slate-500/20';
 
                 if (plannedTradePct < -actionEps) {
@@ -12328,7 +12581,7 @@ chartFire.update();
 
                 const actionPct = bucket === 'pending' ? pendingRequiredPct : Math.abs(plannedTradePct);
                 const actionValue = nav * actionPct / 100;
-                let governanceNote = '在 no-trade zone 內';
+                let governanceNote = row.hasTargetWeight ? '在 no-trade zone 內' : '尚無目標權重，不參與再平衡試算';
                 if (bucket === 'pending') governanceNote = '低於緩衝下界，但目前 governance / buffer policy 暫停加碼';
                 else if (row.plannedTradeReason === 'REALLOCATION_ADD') governanceNote = '接收減碼資金；仍不超過完整目標';
                 else if (row.plannedTradeReason === 'REALLOCATION_TRIM') governanceNote = '提供加碼資金；仍不低於完整目標';
@@ -12336,7 +12589,9 @@ chartFire.update();
 
                 return {
                     ...row,
-                    driftText: `${row.driftPct >= 0 ? '+' : ''}${row.driftPct.toFixed(1)}%`,
+                    driftText: row.hasTargetWeight && Number.isFinite(row.driftPct)
+                        ? `${row.driftPct >= 0 ? '+' : ''}${row.driftPct.toFixed(1)}%`
+                        : '—',
                     plannedTradePct,
                     plannedTradeTwd: nav * plannedTradePct / 100,
                     actionValueText: bucket === 'hold' ? '—' : `NT$ ${formatNumber(actionValue)}`,
@@ -12356,7 +12611,7 @@ chartFire.update();
             return rows.sort((a, b) =>
                 (rank[a.bucket] ?? 9) - (rank[b.bucket] ?? 9)
                 || Math.abs(Number(b.plannedTradePct || 0)) - Math.abs(Number(a.plannedTradePct || 0))
-                || Math.abs(b.driftPct) - Math.abs(a.driftPct)
+                || (b.hasTargetWeight ? Math.abs(Number(b.driftPct || 0)) : -1) - (a.hasTargetWeight ? Math.abs(Number(a.driftPct || 0)) : -1)
             );
         });
 
@@ -12426,19 +12681,18 @@ chartFire.update();
 
         const holdingsActionSummary = computed(() => {
             const rows = flattenHoldingRows(false);
+            const basePct = Number(tradeBufferBasePct.value || 3.0);
+            const planMap = holdPlanByTicker?.value;
             const out = { total: rows.length, trim: 0, add: 0, locked: 0, watch: 0, highRisk: 0, overweight: 0, drift: 0 };
             rows.forEach(stock => {
-                const currentPct = Number(stock.totalWeight || 0) * 100;
-                const targetPct = Number(stock.blendedWeight ?? stock.targetWeight ?? 0);
-                const gap = targetPct - currentPct;
-                if (gap <= -tradeBufferBasePct.value) out.trim++;
-                if (gap >= tradeBufferBasePct.value) out.add++;
-                if (Math.abs(gap) >= tradeBufferBasePct.value) out.drift++;
-                if (stock.isOverweight || currentPct >= 20) out.overweight++;
-                const riskScore = Number(stock.riskScore ?? stock.risk_score ?? stock.riskLevelScore ?? 0);
-                if (String(stock.riskLevel || '').toLowerCase() === 'high' || riskScore >= 7) out.highRisk++;
-                if (stock.governanceStatus && String(stock.governanceStatus).includes('鎖')) out.locked++;
-                if (Math.abs(gap) < tradeBufferBasePct.value && Math.abs(gap) >= Math.max(1, tradeBufferBasePct.value * 0.5)) out.watch++;
+                const flags = classifyHoldingActionFlags(stock, basePct, planMap?.get?.(stock.ticker) || null);
+                if (flags.trim) out.trim++;
+                if (flags.add) out.add++;
+                if (flags.drift) out.drift++;
+                if (flags.overweight) out.overweight++;
+                if (flags.highRisk) out.highRisk++;
+                if (flags.locked) out.locked++;
+                if (flags.watch) out.watch++;
             });
             return out;
         });
@@ -12452,7 +12706,7 @@ chartFire.update();
                 .filter(Number.isFinite);
             const concentrationAfter = afterWeights.length ? Math.max(...afterWeights) : null;
             const base = Math.max(0, Number(tradeBufferBasePct.value || 3));
-            const breached = rows.filter(row => Math.max(0, Math.abs(Number(row.driftPct || 0)) - base) > 1e-7);
+            const breached = rows.filter(row => row.hasTargetWeight !== false && row.driftPct !== null && Number.isFinite(Number(row.driftPct)) && Math.max(0, Math.abs(Number(row.driftPct)) - base) > 1e-7);
             const gapBefore = row => Math.max(0, Math.abs(Number(row.targetWeightPct || 0) - Number(row.currentWeightPct || 0)) - base);
             const gapAfter = row => Math.max(0, Math.abs(Number(row.targetWeightPct || 0) - Number(row.postTradeWeightPct ?? row.currentWeightPct ?? 0)) - base);
             const avgGapBefore = breached.length
@@ -12561,7 +12815,7 @@ chartFire.update();
         });
 
         return {
-            filteredHoldingsGroups, holdingsVisibleStats, analyticsViewMode, holdingsActionFilter, holdingsViewOptions, holdingsSortOptions, holdingsActionSummary, holdPlanByTicker, goToTab, historyIntegrityRisk, historyIntegrityBadge, alertCenterItems, alertCenterSections, tradeBufferBasePct, tradeBufferPresets, tradeBufferProfile, applyTradeBuffer, nudgeTradeBuffer, rebalanceCockpitRows, rebalanceCockpitBuckets, tradeBufferSummary, rebalancePostTradeEstimate, txPreview,
+            filteredHoldingsGroups, holdingsVisibleStats, analyticsViewMode, holdingsActionFilter, holdingsViewOptions, holdingsSortOptions, holdingsActionSummary, holdPlanByTicker, doNotDoList, governanceLogicLine, goToTab, historyIntegrityRisk, historyIntegrityBadge, alertCenterItems, alertCenterSections, tradeBufferBasePct, tradeBufferPresets, tradeBufferProfile, applyTradeBuffer, nudgeTradeBuffer, rebalanceCockpitRows, rebalanceCockpitBuckets, tradeBufferSummary, rebalancePostTradeEstimate, txPreview,
             currentTab, econPages, econPage, econControlsOpen, labOptionsOpen, showHistoryModal, isUpdating,
             rosAllowed, rosActive, rosLayout, rosInspector, rosTray, rosTrayTab, rosSelectedHolding, rosAllHoldings, rosHoldingResults, rosHoldingMatchCount, rosSelectedHoldingDetail, rosEvidenceRows, rosTaskRows, rosQuery, rosCurrent, rosResults, rosIsMigrated, rosInspectorSummary, setResearchLayout, setResearchTrayTab, onResearchTrayTabKey, selectResearchHolding, clearResearchHolding, toggleResearchInspector, toggleResearchTray, closeResearchInspector, closeResearchTray, openResearchPalette, closeResearchPalette, onResearchPaletteClosed, chooseResearchRoute, onResearchPaletteKey,
             policyMinDate, policyDisplayStatus, policyBuckets, policyLimitFields, policyConsole, policyBusy, policyError, policyNotice, policyDraft, policyPreview, policyConfirmed, policyHistory, policyTotal, policyValidation, policyLoad, policyNewDraft, policyCopyResearch, policyPrepare, policyApprove,
