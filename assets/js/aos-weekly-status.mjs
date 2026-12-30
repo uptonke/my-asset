@@ -12,6 +12,10 @@ export async function readWeeklyStatus(client) {
   } catch {
     return null;
   }
+  return weeklyStatus(result);
+}
+
+export function weeklyStatus(result) {
   const data = result?.data;
   if (result?.error !== null || data?.version !== 'AOS_WEEKLY_STATUS_V1' ||
       Object.keys(data).sort().join() !== 'version,weeklyAlert,weeklyBrief' ||

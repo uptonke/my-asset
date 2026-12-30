@@ -722,7 +722,7 @@ const weeklyConnected = connectWeeklyStatus(next => {
   frame = readFrame(seconds);
   syncModeBadge();
   ui.refresh(frame);
-}, launch.weekly ?? '');
+}, launch.weekly ?? '', cloudMode);
 const engConnected = connectEngStatus(next => {
   engStatus = next;
   frame = readFrame(seconds);
@@ -740,7 +740,7 @@ const cloudTasksConnected = connectCloudTasks((nextTasks, nextReviews = null, ne
   wake();
 }, launch.cloudTasks ?? '', control => {
   cloudTasksControl = control;
-});
+}, cloudMode);
 const twCloseConnected = connectTwClose(next => {
   cloudMonitor = next;
   el('tooltip').hidden = true;

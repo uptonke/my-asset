@@ -1,5 +1,5 @@
 import { publicSnapshot, researchSnapshot } from './hq-research.mjs';
-import { readWeeklyStatus } from './aos-weekly-status.mjs';
+import { weeklyStatus } from './aos-weekly-status.mjs';
 import { readEngStatus } from './eng-status.mjs';
 
 const form = document.querySelector('#access');
@@ -41,18 +41,26 @@ const sources = [
 function connect(client) {
   clear('正在核對雲端狀態…');
   retry.hidden = true;
-  const missing = [];
+  const missing = new Map();
+  function refreshNotice() {
+    notice.textContent = [...missing.values()].join('、');
+    retry.hidden = !missing.size;
+  }
   const keys = sources.map(([name, label, rpc]) => {
     const key = name + '-' + crypto.randomUUID();
     const channel = new BroadcastChannel(key);
     const research = name === 'cloud-tasks';
     const eng = name === 'eng';
     const ttl = eng ? 300000 : research || name === 'weekly' ? 15000 : 80000;
-    let pending = false, selected = null, snapshot = null, lastMeeting = 0;
+    const recover = research || name === 'weekly';
+    let nextRead = 0;
+    let pending = null, selected = null, snapshot = null, lastMeeting = 0;
     let expiry = setTimeout(fail, eng ? 20000 : 15000);
 
     function close() {
       clearTimeout(expiry);
+      pending?.abort();
+      pending = null;
       channels.delete(key);
       channel.postMessage(null);
       channel.close();
@@ -60,14 +68,24 @@ function connect(client) {
       if (research) daily.textContent = '';
     }
 
-    function fail() {
+    function fail(message = label + '未核對', denied = false) {
       if (!channels.has(key)) return;
-      close();
-      if (!eng) {
-        missing.push(label);
-        notice.textContent = missing.join('、') + '未核對';
-        retry.hidden = false;
+      clearTimeout(expiry);
+      if (recover && !denied) {
+        pending?.abort();
+        pending = null;
+        snapshot = null;
+        selected = null;
+        if (research) daily.textContent = '';
+        channel.postMessage('UNVERIFIED');
+        nextRead = Date.now() + (name === 'weekly' ? 60000 : 0);
+        missing.set(name, message + '（將自動重查）');
+      } else {
+        close();
+        if (eng) return;
+        missing.set(name, denied ? label + '授權無法核對' : message);
       }
+      refreshNotice();
     }
 
     function sendMeeting() {
@@ -85,19 +103,26 @@ function connect(client) {
         sendMeeting();
         return;
       }
-      if (pending || data !== 'READ') return;
-      pending = true;
+      if (pending || data !== 'READ' || Date.now() < nextRead) return;
+      const request = new AbortController();
+      pending = request;
       const sent = Date.now();
-      const timeout = setTimeout(fail, 15000);
+      const timeout = setTimeout(() => {
+        if (pending === request) fail();
+      }, 15000);
       try {
-        const result = eng ? await readEngStatus() : name === 'weekly' ? await readWeeklyStatus(client) : await client.rpc(rpc);
-        if (!channels.has(key)) return;
+        const result = eng ? await readEngStatus() : await client.rpc(rpc).abortSignal(request.signal);
+        if (pending !== request) return;
+        if (!eng && (result.status === 401 || result.status === 403)) return fail(undefined, true);
         const age = Date.now() - sent;
         if (age < 0 || age >= 15000 || !result || result.error) return fail();
         if (eng) {
           channel.postMessage(result);
         } else if (name === 'weekly') {
-          channel.postMessage({ sent, status:result });
+          if (result.data === null) return fail('目前無可核對週報');
+          const status = weeklyStatus(result);
+          if (!status) return fail();
+          channel.postMessage({ sent, status });
         } else if (research) {
           snapshot = researchSnapshot(result.data, sent);
           if (!snapshot) return fail();
@@ -110,14 +135,15 @@ function connect(client) {
           if (!message) return fail();
           channel.postMessage(message);
         }
-        if (!missing.length) notice.textContent = '';
+        missing.delete(name);
+        refreshNotice();
         clearTimeout(expiry);
         expiry = setTimeout(fail, ttl - age);
       } catch {
-        fail();
+        if (pending === request) fail();
       } finally {
         clearTimeout(timeout);
-        pending = false;
+        if (pending === request) pending = null;
       }
     };
     return key;
@@ -181,6 +207,9 @@ function start() {
       location.reload();
     }
   };
+  window.addEventListener('online', () => {
+    if (owner && !frame) connect(client);
+  });
   window.addEventListener('offline', () => {
     if (owner) clear('網路已中斷，雲端狀態已清除。');
   });
