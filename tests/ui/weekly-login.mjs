@@ -126,7 +126,16 @@ try {
       denied.push(file);
       return route.abort();
     });
-    if (label === 'mobile') await page.addInitScript(() => { window.showDirectoryPicker = undefined; });
+    if (label === 'mobile') await page.addInitScript(() => {
+      window.showDirectoryPicker = undefined;
+      if (window !== window.top || location.pathname !== '/weekly-hq.html') return;
+      function drop(event) {
+        if (typeof event.data !== 'string' || !event.data.startsWith('AOS_REVIEW_')) return;
+        event.stopImmediatePropagation();
+        window.removeEventListener('message', drop);
+      }
+      window.addEventListener('message', drop);
+    });
     await page.goto(origin + '/hq.html');
     if (label === 'mobile') {
       await page.click('#tasks');
@@ -180,14 +189,6 @@ try {
     const review = page.locator('#review');
     const openReview = hq.getByRole('button', { name:'私人審閱' });
     if (label === 'mobile') {
-      await page.evaluate(() => {
-        function drop(event) {
-          if (typeof event.data !== 'string' || !event.data.startsWith('AOS_REVIEW_')) return;
-          event.stopImmediatePropagation();
-          window.removeEventListener('message', drop, true);
-        }
-        window.addEventListener('message', drop, true);
-      });
       await openReview.click();
       await hq.getByRole('link', { name:'重新登入最新版雲端 HQ' }).waitFor();
       assert.equal(await review.isVisible(), false);
