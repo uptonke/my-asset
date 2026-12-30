@@ -133,19 +133,30 @@ export function createView(canvas, context, controls) {
 
     move('reset');
   }
+  function applyBufferSize() {
+    if (!width || !height || !quality) return;
+    const ratio = Math.min(devicePixelRatio, quality === 'Auto' ? 1.25 : 1.5) * presets[quality][0] * resolution;
+    renderer.setDrawingBufferSize(width, height, Math.min(ratio, 4096 / Math.max(width, height)));
+    if (scale) model.actorDetail(quality !== 'High' && scale * renderer.getPixelRatio() < 45);
+  }
   function resize() {
-    dirty = true;
+    const nextW = Math.max(1, canvas.clientWidth);
+    const nextH = Math.max(1, canvas.clientHeight);
     background.invalidate();
-    width = Math.max(1, canvas.clientWidth);
-    height = Math.max(1, canvas.clientHeight);
+    if (nextW === width && nextH === height) {
+      applyBufferSize();
+      return;
+    }
+    dirty = true;
+    width = nextW;
+    height = nextH;
     portrait = width < height * 0.84;
     const nextAngle = homeAngle(floor);
     angle += nextAngle - defaultAngle;
     target += nextAngle - defaultAngle;
     defaultAngle = nextAngle;
     syncRotateButtons();
-    const ratio = Math.min(devicePixelRatio, quality === 'Auto' ? 1.25 : 1.5) * presets[quality][0] * resolution;
-    renderer.setDrawingBufferSize(width, height, Math.min(ratio, 4096 / Math.max(width, height)));
+    applyBufferSize();
   }
   function configure(q, r) {
     const size = presets[q][1];
