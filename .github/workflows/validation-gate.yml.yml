@@ -244,6 +244,7 @@ jobs:
           node --test tests/test_aos_meeting.mjs
           node --test tests/test_aos_weekly_status.mjs
           node --test tests/test_aos_macro_status.mjs
+          node --test tests/test_aos_cro_research_status.mjs
           node --test tests/test_aos_hq_research.mjs
 
       - name: AOS local owner grants and revocation (offline)
@@ -391,6 +392,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d close_disposable -f tests/aos_cloud_review.sql
           psql -X -v ON_ERROR_STOP=1 -d close_disposable -f tests/aos_weekly_status.sql
           psql -X -v ON_ERROR_STOP=1 -d close_disposable -f tests/aos_macro_status.sql
+          psql -X -v ON_ERROR_STOP=1 -d close_disposable -f tests/aos_cro_research_status.sql
           psql -X -v ON_ERROR_STOP=1 -d close_disposable -f tests/aos_hq_research.sql
           psql -X -v ON_ERROR_STOP=1 -d close_disposable \
             -f tests/aos_schedule_fixture.sql \

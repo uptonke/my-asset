@@ -14,16 +14,16 @@ const validPin = 'a'.repeat(64);
 
 test('parseLaunchHash supports 4-channel unified hash including twclose and standalone #twclose-<uuid>', () => {
   assert.deepEqual(parseLaunchHash(`#twclose-${u4}`), {
-    morning: null, quant: null, cloudTasks: null, twClose: `twclose-${u4}`, weekly: null, eng: null, compass: null, initialView: 'monitor',
+    morning: null, quant: null, cloudTasks: null, twClose: `twclose-${u4}`, weekly: null, eng: null, compass: null, ops: null, cro: null, initialView: 'monitor',
   });
   assert.deepEqual(parseLaunchHash(`#office-morning-${u1}&quant-${u2}&cloud-tasks-${u3}&twclose-${u4}`), {
-    morning: `morning-${u1}`, quant: `quant-${u2}`, cloudTasks: `cloud-tasks-${u3}`, twClose: `twclose-${u4}`, weekly: null, eng: null, compass: null, initialView: 'office',
+    morning: `morning-${u1}`, quant: `quant-${u2}`, cloudTasks: `cloud-tasks-${u3}`, twClose: `twclose-${u4}`, weekly: null, eng: null, compass: null, ops: null, cro: null, initialView: 'office',
   });
   assert.deepEqual(parseLaunchHash(`#twclose-${u4}&twclose-${u1}`), {
-    morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null, initialView: null,
+    morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null, ops: null, cro: null, initialView: null,
   });
   assert.deepEqual(parseLaunchHash(`#office-morning-${u1}&quant-${u2}&cloud-tasks-${u3}&twclose-${u4}&extra-${u1}`), {
-    morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null, initialView: null,
+    morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null, ops: null, cro: null, initialView: null,
   });
 });
 
@@ -147,7 +147,7 @@ test('Terminal twCloseStatus validates RPC payload and enterHQ includes twclose 
     ${src.slice(twStart, twEnd)}
     ${src.slice(cloudStart, cloudEnd)}
     return {
-      twCloseStatus, enterHQ, stopMorning, stopQuantShare, stopCloudTaskShare, stopTwClose, stopWeeklyStatus, stopEngStatus, stopMacroStatus,
+      twCloseStatus, enterHQ, stopMorning, stopQuantShare, stopCloudTaskShare, stopTwClose, stopWeeklyStatus, stopEngStatus, stopMacroStatus, stopOpsStatus, stopCroStatus,
       triggerLogout: () => { isLoggedIn.value = false; authWatchers.forEach(fn => fn()); },
     };
   `);
@@ -164,7 +164,7 @@ test('Terminal twCloseStatus validates RPC payload and enterHQ includes twclose 
     api.enterHQ({ preventDefault() {} });
     assert.match(
       openedUrl,
-      /^\.\/hq\.html#office-morning-[0-9a-f-]{36}&quant-[0-9a-f-]{36}&cloud-tasks-[0-9a-f-]{36}&twclose-[0-9a-f-]{36}&weekly-[0-9a-f-]{36}&eng-[0-9a-f-]{36}&compass-[0-9a-f-]{36}$/,
+      /^\.\/hq\.html#office-morning-[0-9a-f-]{36}&quant-[0-9a-f-]{36}&cloud-tasks-[0-9a-f-]{36}&twclose-[0-9a-f-]{36}&weekly-[0-9a-f-]{36}&eng-[0-9a-f-]{36}&compass-[0-9a-f-]{36}&ops-[0-9a-f-]{36}&cro-[0-9a-f-]{36}$/,
     );
     const twCh = channels.find(c => c.name.startsWith('twclose-'));
     assert.ok(twCh);
@@ -181,5 +181,7 @@ test('Terminal twCloseStatus validates RPC payload and enterHQ includes twclose 
     api.stopWeeklyStatus();
     api.stopEngStatus();
     api.stopMacroStatus?.();
+    api.stopOpsStatus?.();
+    api.stopCroStatus?.();
   }
 });

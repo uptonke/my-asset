@@ -27,13 +27,13 @@ const sampleStatus = {
 
 test('parseLaunchHash supports 7th compass-<uuid> channel and fails closed on duplicates or >7 segments', () => {
   assert.deepEqual(parseLaunchHash(`#compass-${u7}`), {
-    morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: `compass-${u7}`, initialView: 'macro',
+    morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: `compass-${u7}`, ops: null, cro: null, initialView: 'macro',
   });
   assert.deepEqual(
     parseLaunchHash(`#office-morning-${u1}&quant-${u2}&cloud-tasks-${u3}&twclose-${u4}&weekly-${u5}&eng-${u6}&compass-${u7}`),
     {
       morning: `morning-${u1}`, quant: `quant-${u2}`, cloudTasks: `cloud-tasks-${u3}`,
-      twClose: `twclose-${u4}`, weekly: `weekly-${u5}`, eng: `eng-${u6}`, compass: `compass-${u7}`, initialView: 'office',
+      twClose: `twclose-${u4}`, weekly: `weekly-${u5}`, eng: `eng-${u6}`, compass: `compass-${u7}`, ops: null, cro: null, initialView: 'office',
     },
   );
   for (const bad of [
@@ -42,7 +42,7 @@ test('parseLaunchHash supports 7th compass-<uuid> channel and fails closed on du
     '#compass-not-a-uuid',
   ]) {
     assert.deepEqual(parseLaunchHash(bad), {
-      morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null, initialView: null,
+      morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null, ops: null, cro: null, initialView: null,
     }, bad);
   }
 });
@@ -110,7 +110,7 @@ test('SQL RPC contract, CSP allowlist, and HQ v0.5.44 privacy boundary stay fail
   assert.doesNotMatch(sql, /fama_french|ai_data_deep_analysis|corr_matrix|ledger_data|stock_meta/);
 
   assert.match(hqHtml, /connect-src 'none'/);
-  assert.match(hqHtml, /v0\.5\.44/);
+  assert.match(hqHtml, /v0\.5\.4\d/);
   assert.match(weeklyHtml, /rpc\/aos_macro_status_v1/);
-  assert.match(weeklyHtml, /v0\.5\.44/);
+  assert.match(weeklyHtml, /v0\.5\.4\d/);
 });
