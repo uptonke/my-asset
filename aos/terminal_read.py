@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 from aos.daily_monitor import DailyMonitor
 from aos.provider_contract import ContractError
 from aos.owner_grants import AGENTS, OwnerSession, now, private, serve
-from aos.orchestrator import coordinate_holdings, question_holdings
+from aos.orchestrator import chair_summary, coordinate_holdings, question_holdings
 from aos.risk_alerts import load_rules, risk_reminders
 
 HOST = "yrccanqxzrcoknzabifz.supabase.co"
@@ -87,12 +87,13 @@ def holdings_report(snapshot, rules=None, *, progress=None, on_risk=None, questi
     leaders = [r["ticker"] for r in rows if r["market_value_twd"] == rows[0]["market_value_twd"]]
     stamp = datetime.fromisoformat(snapshot["captured_at"].replace("Z", "+00:00"))
     captured = stamp.astimezone(ZoneInfo("Asia/Taipei"))
+    risk = []
     lines = [
         "個人持倉研究報告",
         f"估值日 {snapshot['date']} · 行情截止 {snapshot['cutoff_date']} · 擷取 {captured:%Y-%m-%d %H:%M}（臺北）",
         f"資料來源 Portfolio Terminal（{snapshot['source']}）",
         "",
-        *risk_reminders(result, rules, on_risk=on_risk),
+        *risk_reminders(result, rules, on_risk=risk.append if questions else on_risk),
         "",
         f"CIO｜{len(rows)} 檔持倉合計 TWD {_money(cio['total_twd'])}，不含現金。",
     ]
@@ -128,6 +129,15 @@ def holdings_report(snapshot, rules=None, *, progress=None, on_risk=None, questi
     ])
     if questions:
         lines.extend(["", question_holdings(rows, result)])
+        status, = risk
+        largest = "、".join(leaders) + (" 並列，各占 " if len(leaders) > 1 else " 占 ")
+        consensus = f"持倉市值 TWD {_money(cio['total_twd'])}（不含現金），最大部位 {largest}{_weight(weights[lead])}。"
+        distinction = ("只有一檔，單檔與全體下跌的範圍相同。" if len(rows) == 1 else
+                       "單檔下跌只涵蓋一個部位，全體同步下跌還包含其他持倉。")
+        lines[3:4] = chair_summary(result, consensus, distinction,
+                                   "若要評估指數衝擊，仍需各部位與指數的連動資料。", status)
+        if on_risk:
+            on_risk(status)
     return "\n".join(lines) + "\n"
 
 

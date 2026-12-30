@@ -165,6 +165,19 @@ def coordinate_holdings(rows, *, progress=None):
     return _coordinate_team(rows, cio_holdings, cro_holdings, audit_holdings, progress)
 
 
+def chair_summary(result, consensus, distinction, pending, risk):
+    require(result["AUDITOR"] == "REPRODUCED", "CHAIR_UNVERIFIED")
+    lines = ["主席摘要（規則彙整）", "共識｜" + consensus, "分歧｜未發現計算分歧。" + distinction]
+    if risk is not None:
+        lines.append("風險提醒｜" + {
+            "ALERT": "已觸及個人門檻，請核對提醒明細。",
+            "NORMAL": "未觸及已設定門檻。",
+            "DISABLED": "提醒未啟用，未評估個人門檻。",
+            "UNVERIFIED": "提醒無法核對，請確認持倉與規則。",
+        }[risk])
+    return [*lines, "待確認｜" + pending, ""]
+
+
 def question_holdings(rows, result):
     from decimal import Decimal
 
