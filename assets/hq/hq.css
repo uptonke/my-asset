@@ -3832,3 +3832,40 @@ time {
     color: light-dark(#a63318, #ff9d8a) !important;
   }
 }
+
+.meeting-stage {
+  margin-block: 12px;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  font-size: 13px;
+}
+.meeting-seats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 10px;
+}
+.meeting-seat {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 0;
+  border-radius: 10px;
+}
+.meeting-seat:is([data-cue="idle"], [data-cue="waiting"]) .avatar {
+  filter: grayscale(1);
+  opacity: .55;
+}
+.meeting-seat:is([data-cue="working"], [data-cue="submit"], [data-cue="send"], [data-cue="receive"]) {
+  background: color-mix(in srgb, #14b8a6 16%, transparent);
+  box-shadow: inset 0 0 0 1px #14b8a6;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .meeting-seat:is([data-cue="submit"], [data-cue="send"], [data-cue="receive"]) .avatar {
+    animation: meeting-submit .8s ease-in-out;
+  }
+  @keyframes meeting-submit {
+    50% { transform: translateY(-4px) scale(1.1); }
+  }
+}

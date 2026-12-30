@@ -1,4 +1,5 @@
 import { staff, floorOf, position, scheduled } from './office.mjs';
+import { team } from './team.mjs';
 import { elevator, point, separate, travel } from './routes.mjs';
 
 // Catalog order matches the three tasks of each employee. The room comes from
@@ -92,6 +93,28 @@ const floor2Peers = new Map([
   [12, [6, 10, 4]],
 ]);
 
+const seatsByActor = { CIO:1, CRO:3, AUDITOR:7 };
+
+export function projectReplay(scene, meeting) {
+  if (!meeting?.playing) return scene;
+  const people = scene.people.slice();
+  const lead = meeting.submitting?.member.id;
+  const group = { name:'研究協作回放', lead, replay:true };
+  for (const event of meeting.events) {
+    if (event.type !== 'JOIN' || !event.member || !meeting.joined.includes(event.actor)) continue;
+    const id = event.member.id;
+    const label = id === lead ? '提交結果' : id === meeting.handoff?.from.id ? '交接' :
+      id === meeting.handoff?.to.id ? '接收' : '參與';
+    let seat = conference(seatsByActor[event.actor]);
+    let index = 0;
+    while (people.some((p, i) => i !== id && p.floorId === 1 && p.x === seat.x && p.z === seat.z))
+      seat = conference(index++);
+    people[id] = { ...seat, sitting:true, walking:false,
+      discussion:group, chat:id === lead, active:false, marker:false, label:'回放 · ' + label };
+  }
+  return { ...scene, people, lit:true, meeting:group.name };
+}
+
 export function life(start = 0) {
   const people = seats.map(make);
   const extras = ambient.map((a) => ({ ...make(a), speed: 1.55 }));
@@ -106,7 +129,7 @@ export function life(start = 0) {
     greeted,
     duty = false;
   const scene = { people, extras, night: nightAt(start), meeting: '', lit: false, wall: null };
-  function step(t, agents, dt, wall = null, pinnedId = null, handoff = null) {
+  function step(t, agents, liveSession, dt, wall = null, pinnedId = null, handoff = null) {
     lift.advance(dt);
     for (const p of crowd) {
       if (!p.offset) continue;
@@ -137,6 +160,13 @@ export function life(start = 0) {
     const queue = agents
       .filter((a) => a.assigned != null && a.state === 'Awaiting approval')
       .sort((a, b) => a.recent[0].at - b.recent[0].at || a.id - b.id);
+    scene.liveGroup = null;
+    if (liveSession) {
+      const group = discussion('雲端研究 · 主管會議室', null);
+      group.lead = team.find(role => role.actor === liveSession.phase)?.member.id;
+      scene.liveGroup = group;
+      for (const { member, actor } of team) reserve(member.id, group, seatsByActor[actor]);
+    }
     const fixed = wall ? wall.meeting : scheduled(t);
     if (fixed) {
       const turn = wall
@@ -149,7 +179,7 @@ export function life(start = 0) {
     }
     for (const a of agents) {
       const p = people[a.id];
-      if (a.assigned == null || a.recent[0].kind !== 'assign') continue;
+      if ((scene.liveGroup && sessions.get(a.id)?.group === scene.liveGroup) || a.assigned == null || a.recent[0].kind !== 'assign') continue;
       const age = t - a.assigned;
       const other = partners[a.id][a.job];
       if (agents[other].monitor) continue;
@@ -255,12 +285,12 @@ export function life(start = 0) {
         p.restAt = null;
       }
       const receiving = manual && event.kind === 'assign' && t - a.assigned < 1.2;
-      if (manual && a.state === 'Awaiting approval') goal = approval(queue.indexOf(a));
+      if (manual && session?.group !== scene.liveGroup && a.state === 'Awaiting approval') goal = approval(queue.indexOf(a));
       else if (session) {
         goal = session.seat;
         if (session.group) {
           p.discussion = session.group;
-          if (!session.group.members.length) scene.discussions.push(session.group);
+          if (session.group !== scene.liveGroup && !session.group.members.length) scene.discussions.push(session.group);
           session.group.members.push(id);
         }
       } else if (manual && done && p.restAt != null && id % 4 === 1 && t - p.restAt > 2 && t - p.restAt < 18)
@@ -311,6 +341,15 @@ export function life(start = 0) {
       }
     }
 
+    if (scene.liveGroup) {
+      const group = scene.liveGroup;
+      if (!group.present.includes(group.lead)) group.lead = undefined;
+      for (const id of group.present) {
+        const person = people[id];
+        person.chat = id === group.lead;
+        person.label = person.chat ? '研究中' : liveSession.phase === 'REPORTING' ? '報告生成中' : group.lead == null ? '等候中' : '聆聽中';
+      }
+    }
     for (const group of scene.discussions) {
       const { present, turn } = group;
       if (present.length > 1) group.lead = present[turn % present.length];
@@ -365,8 +404,8 @@ export function life(start = 0) {
       const handoffKey = handoff ? handoff.from + '>' + handoff.to : '';
       const target = Math.floor(t * 30);
       if (target === tick && (lastAgents !== frame.agents || scene.wall !== wall || lastPinned !== pinnedId || lastHandoffKey !== handoffKey))
-        step(t, frame.agents, 0, wall, pinnedId, handoff);
-      while (tick < target) step(++tick / 30, frame.agents, 1 / 30, wall, pinnedId, handoff);
+        step(t, frame.agents, frame.liveSession, 0, wall, pinnedId, handoff);
+      while (tick < target) step(++tick / 30, frame.agents, frame.liveSession, 1 / 30, wall, pinnedId, handoff);
       lastAgents = frame.agents;
       lastPinned = pinnedId;
       lastHandoffKey = handoffKey;

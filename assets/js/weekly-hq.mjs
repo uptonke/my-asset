@@ -1,5 +1,5 @@
 import { createReview } from './hq-review.mjs?v=r4';
-import { createDispatch } from './hq-dispatch.mjs';
+import { createDispatch } from './hq-dispatch.mjs?v=r5';
 import { publicSnapshot, researchSnapshot } from './hq-research.mjs';
 import { weeklyStatus } from './aos-weekly-status.mjs';
 import { readEngStatus } from './eng-status.mjs';
@@ -160,6 +160,7 @@ function connect(client) {
   frame.title = 'AOS 研究總部';
   frame.src = './hq.html?v=0543#' + keys.join('&');
   frame.allowFullscreen = true;
+  frame.addEventListener('load', () => dispatch.ready(), { once:true });
   document.querySelector('main').append(frame);
 }
 
@@ -195,7 +196,6 @@ function start() {
       form.hidden = true;
       controls.hidden = false;
       connect(client);
-      dispatch.ready();
     } catch {
       endSession('無法連接雲端服務，請稍後再試。');
     } finally {

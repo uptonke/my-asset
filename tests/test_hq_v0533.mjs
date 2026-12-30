@@ -1,3 +1,4 @@
+import { projectReplay } from '../assets/hq/life.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -284,6 +285,10 @@ test('meeting-replay deduplicates, separates timing, maps roles safely, ignores 
   };
   stepOnce(); // seq 2 (JOIN CIO)
   assert.equal(ctrl.state.stepIndex, 1);
+  ctrl.suspend(true);
+  assert.equal(scheduled.size, 0);
+  ctrl.suspend(false);
+  assert.equal(scheduled.size, 1);
   assert.equal(ctrl.state.submitting, null);
   stepOnce(); // seq 3 (SUBMIT CIO)
   assert.equal(ctrl.state.stepIndex, 2);
@@ -304,6 +309,14 @@ test('meeting-replay deduplicates, separates timing, maps roles safely, ignores 
   stepOnce(); // seq 7 HANDOFF CIO -> AUDITOR
   assert.equal(ctrl.state.handoff?.from?.name, 'Noah Kim');
   assert.equal(ctrl.state.handoff?.to?.name, 'Ravi Sen');
+  const original = { people:Array.from({ length:16 }, () => ({ floorId:2 })), lit:false };
+  const scene = projectReplay(original, ctrl.state);
+  assert.equal(scene.lit, true);
+  assert.equal(scene.people.filter(p => p.floorId === 1 && p.sitting).length, 3);
+  assert.equal(scene.people[ctrl.state.handoff.from.id].label, '回放 · 交接');
+  assert.equal(scene.people[ctrl.state.handoff.to.id].label, '回放 · 接收');
+  assert.equal(original.people.every(p => p.floorId === 2), true);
+  assert.equal(projectReplay(original, null), original);
 
   // Step to END (seq 10)
   stepOnce(); // seq 8 HANDOFF CRO -> AUDITOR
