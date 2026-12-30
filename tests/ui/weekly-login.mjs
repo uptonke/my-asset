@@ -107,6 +107,16 @@ try {
     await team.locator('.dept-status').filter({ hasText:'CIO → CRO' }).waitFor();
     assert.equal(await team.locator('.dept-member').filter({ hasText:'風險檢查中' }).count(), 1);
     await team.locator('.row').filter({ hasText:'Aria Roy' }).getByText('風險檢查中').waitFor();
+    await hq.locator('#rooms [data-id="risk"] .active-research[data-source="cloud"]').waitFor({ state: 'attached' });
+    assert.equal(await hq.locator('.pin[data-id="risk"] .active-research[data-source="cloud"]').count(), 1);
+    assert.equal(await hq.locator('#rooms [data-id="cio"] .active-research').count(), 0);
+    if (label === 'mobile') assert.equal(await hq.locator('#directory [data-id="risk"] .active-research[data-source="cloud"]').count(), 1);
+    await team.locator('.row').filter({ hasText:'Aria Roy' }).click();
+    const ariaPeer = hq.locator('.member-cloud-research .handoff-peer');
+    await ariaPeer.filter({ hasText:'查看上一階段 · Noah Kim' }).waitFor();
+    await ariaPeer.click();
+    await hq.locator('.member-cloud-research .handoff-peer').filter({ hasText:'查看目前負責人 · Aria Roy' }).waitFor();
+    await hq.locator('#back').click();
     await hq.locator('.macro-entry').click();
     await hq.locator('.macro-panel').filter({ hasText:'今日晨報 1 則' }).waitFor();
     assert.doesNotMatch(await page.innerText('body'), /private/);

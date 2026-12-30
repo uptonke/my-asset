@@ -1,3 +1,5 @@
+import { team } from './team.mjs';
+
 // Only explicit display choices survive a same-tab reload. Never store queries or DOM text.
 const allowed = {
   mode: ['2d', '3d'],
@@ -707,6 +709,62 @@ const roleStages = {
   AUDITOR: 'CRO → 研究稽核 · 複核中',
   REPORTING: '研究稽核已完成 · 正在產出報告',
 };
+
+const cloudPhaseMeta = Object.freeze({
+  CIO: Object.freeze({
+    phase: 'CIO',
+    role: team.find(r => r.actor === 'CIO') ?? null,
+    handoff: null,
+    head: 'LIVE · 雲端手動研究 · ' + roleStages.CIO,
+    cue: '雲端研究 · 持倉分析中',
+  }),
+  CRO: Object.freeze({
+    phase: 'CRO',
+    role: team.find(r => r.actor === 'CRO') ?? null,
+    handoff: Object.freeze({
+      from: team.find(r => r.actor === 'CIO')?.member,
+      to: team.find(r => r.actor === 'CRO')?.member,
+    }),
+    head: 'LIVE · 雲端手動研究 · ' + roleStages.CRO,
+    cue: '雲端研究 · 風險檢查中',
+  }),
+  AUDITOR: Object.freeze({
+    phase: 'AUDITOR',
+    role: team.find(r => r.actor === 'AUDITOR') ?? null,
+    handoff: Object.freeze({
+      from: team.find(r => r.actor === 'CRO')?.member,
+      to: team.find(r => r.actor === 'AUDITOR')?.member,
+    }),
+    head: 'LIVE · 雲端手動研究 · ' + roleStages.AUDITOR,
+    cue: '雲端研究 · 獨立複核中',
+  }),
+  REPORTING: Object.freeze({
+    phase: 'REPORTING',
+    role: null,
+    handoff: null,
+    head: 'LIVE · 雲端手動研究 · ' + roleStages.REPORTING,
+    cue: null,
+  }),
+});
+
+export function cloudRoleVisual(frame) {
+  if (!frame || (frame.department && frame.department.state !== 'UNKNOWN')) return null;
+  const rows = frame.cloudTasks?.tasks;
+  if (!Array.isArray(rows)) return null;
+  const task = rows.find(t => t && (t.kind === 'HOLDINGS' || t.kind === 'DAILY') && t.status === 'RUNNING');
+  if (!task || typeof task.phase !== 'string' || !Object.hasOwn(cloudPhaseMeta, task.phase)) return null;
+  return cloudPhaseMeta[task.phase];
+}
+
+export function applyCloudPhaseCues(sample, scene, visual, replayPlaying = false) {
+  if (replayPlaying || !visual?.role || !sample?.agents || !scene?.people) return;
+  const id = visual.role.member.id;
+  const person = scene.people[id];
+  if (!person || sample.agents[id]?.department || person.discussion) return;
+  person.active = true;
+  person.marker = true;
+  if (visual.cue) person.label = visual.cue;
+}
 
 export function cloudRoleLabel(view, actor) {
   if (!view.phase) return view.member;
