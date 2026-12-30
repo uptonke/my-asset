@@ -1,4 +1,4 @@
-import { cloudRoleLabel, cloudTeamView, cloudReviewView, cloudTasksView, dailyTaskView, memberCloudResearchView, placeSignal, quantView, riskView, taskHistoryView, weeklyAlertView } from './display.mjs';
+import { cloudRoleLabel, cloudRoleVisual, cloudTeamView, cloudReviewView, cloudTasksView, dailyTaskView, memberCloudResearchView, placeSignal, quantView, riskView, taskHistoryView, weeklyAlertView } from './display.mjs';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -182,13 +182,21 @@ function updateMemberCloudResearch(section, role, frame, show, selected, meeting
     localDetails.hidden = false;
     return;
   }
+  const cloudVisual = cloudRoleVisual(frame);
+  const handoff = cloudVisual?.handoff ?? null;
+  const handoffPrev = handoff?.to.id === role.member.id;
+  const handoffPeer = handoffPrev ? handoff.from : handoff?.from.id === role.member.id ? handoff.to : null;
+  const handoffLabel = handoffPeer ? (handoffPrev ? '查看上一階段 · ' : '查看目前負責人 · ') + handoffPeer.name : '';
   if (teamView?.phase) {
     view.head = teamView.head;
     view.detail = role.label + ' · ' + cloudRoleLabel(teamView, role.actor) + ' · ' + role.focus;
+  } else if (cloudVisual) {
+    view.head = cloudVisual.head;
+    view.detail = role.label + ' · ' + cloudRoleLabel({ phase: cloudVisual.phase }, role.actor) + ' · ' + role.focus;
   }
   const cloudFirst = view.source === 'live' && !localLive;
   const weeklyKey = view.weekly ? [view.weekly.status, view.weekly.alert ?? '', view.weekly.tone, view.weekly.label].join(':') : '';
-  const key = [cloudFirst, view.source, view.active, view.head, view.detail, view.reportHref ?? '', view.replayTaskId ?? '', view.href, weeklyKey].join('|');
+  const key = [cloudFirst, view.source, view.active, view.head, view.detail, view.reportHref ?? '', view.replayTaskId ?? '', view.href, weeklyKey, handoffPeer?.id ?? '', handoffLabel].join('|');
   if (section.dataset.cloudKey === key) return;
   section.dataset.cloudKey = key;
   section.dataset.cloud = String(cloudFirst);
@@ -198,6 +206,12 @@ function updateMemberCloudResearch(section, role, frame, show, selected, meeting
     const head = node('strong', 'member-cloud-head', view.head);
     head.setAttribute('role', 'status');
     const parts = [head, node('p', '', view.detail)];
+    if (handoffPeer) {
+      const peerBtn = node('button', 'link handoff-peer', handoffLabel);
+      peerBtn.type = 'button';
+      peerBtn.onclick = () => show({ kind: 'agent', id: handoffPeer.id, origin: selected?.origin });
+      parts.push(peerBtn);
+    }
     if (view.weekly && view.head !== view.weekly.label) {
       const weeklyBox = node('div', 'member-weekly-status');
       weeklyBox.dataset.tone = view.weekly.tone;
@@ -625,10 +639,12 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       if (rebuilt || badge.textContent !== label) badge.textContent = label;
     }
   }
-  let activeRole;
-  function updateResearchRoom(role, rebuilt = false) {
-    if (!rebuilt && role === activeRole) return;
+  let activeRole, activeRoleSource;
+  function updateResearchRoom(role, rebuilt = false, cloud = false) {
+    const source = role ? (cloud ? 'cloud' : 'local') : null;
+    if (!rebuilt && role === activeRole && source === activeRoleSource) return;
     activeRole = role;
+    activeRoleSource = source;
     signalOrder = signals;
     for (const marker of stage.querySelectorAll('.active-research')) marker.remove();
     if (!role) return;
@@ -640,8 +656,9 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     for (const target of [pin, entry, heading]) {
       if (!target) continue;
       const marker = node('b', 'active-research', 'LIVE');
-      marker.title = '私人研究執行中 · ' + member.name;
+      marker.title = (cloud ? '雲端研究執行中 · ' : '私人研究執行中 · ') + member.name;
       marker.setAttribute('aria-label', marker.title);
+      if (cloud) marker.dataset.source = 'cloud';
       target.insertBefore(marker, target === heading ? heading.lastElementChild : null);
     }
   }
@@ -1018,7 +1035,10 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       return [agent.name, (agent.monitor ? '' : '模擬 · ') + status];
     }
     const name = el('heading').textContent;
-    if (activeRole?.member.room === id) return [name, departmentText(frame.department)];
+    if (activeRole?.member.room === id) {
+      const cloudVisual = cloudRoleVisual(frame);
+      return [name, frame.department?.active ? departmentText(frame.department) : (cloudVisual?.head ?? departmentText(frame.department))];
+    }
     if (id === 'macro') return [name, morning.label];
     if (id === 'chair') return [name, inboxSummary(frame.department, frame.cloudTasks, frame.cloudReviews)];
     if (id === 'quant') return [name, quantView(frame).label];
@@ -1291,8 +1311,10 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       board.inbox.textContent = summary;
       board.inbox.classList.toggle('attention', attention);
     }
-    const role = team.find(r => r.actor === frame.department?.active);
-    updateResearchRoom(role);
+    const localRole = team.find(r => r.actor === frame.department?.active);
+    const cloudVisual = cloudRoleVisual(frame);
+    const role = localRole ?? cloudVisual?.role ?? null;
+    updateResearchRoom(role, false, !localRole && !!cloudVisual?.role);
     if (board) {
       if (frame.department) board.updateHistory(frame.department.history);
       const label = role ? '查看負責人 · ' + role.member.name :
@@ -1477,7 +1499,9 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       const simulated = members.filter(a => !a.monitor);
       const count = status => simulated.filter(a => a.state === status).length;
       const parts = ['編制 ' + members.length + ' 人'];
-      if (role?.member.room === selected.id) parts.unshift(departmentText(frame.department));
+      if (role?.member.room === selected.id) {
+        parts.unshift(localRole ? departmentText(frame.department) : cloudVisual.head);
+      }
       if (simulated.length) parts.push('模擬活動', '已完成 ' + count('Completed'),
         '待核准 ' + count('Awaiting approval'), '受阻 ' + count('Blocked'));
       const summary = parts.join(' · ');
@@ -1594,7 +1618,10 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     updateQuant(read(), true);
     updateRisk(read(), true);
     updateMeetingBadge(read(), true);
-    updateResearchRoom(team.find(r => r.actor === read().department?.active), true);
+    const currentFrame = read();
+    const localRole = team.find(r => r.actor === currentFrame.department?.active);
+    const cloudVisual = cloudRoleVisual(currentFrame);
+    updateResearchRoom(localRole ?? cloudVisual?.role ?? null, true, !localRole && !!cloudVisual?.role);
     directory.scrollTop = 0;
     if (currentFloor !== floors[0]) switchFloor(currentFloor, true);
   }
@@ -1611,7 +1638,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     const top = width <= 1080 ? 95 : 111,
       bottom = height - (width <= 680 ? 136 : 101);
     const inside = (x, y) => x >= 0 && x <= width && y > 0 && y < height;
-    const activeHandoff = frame.department?.handoff ?? frame.cloudMeeting?.handoff ?? null;
+    const activeHandoff = frame.department?.handoff ?? frame.cloudMeeting?.handoff ?? cloudRoleVisual(frame)?.handoff ?? null;
     if (activeHandoff || lastHandoff) drawHandoff(activeHandoff, hits, inside);
     if (cameraChanged || !used) {
       used = [];

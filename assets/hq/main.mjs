@@ -10,7 +10,7 @@ import { life } from './life.mjs';
 import { connectTwClose, monitorConnection, monitorId, projectMonitor, unknown } from './monitor.mjs';
 import { simulation } from './workflow.mjs';
 import { inspector, el } from './inspector.mjs';
-import { preferences, frameMeter, nextScale } from './display.mjs';
+import { applyCloudPhaseCues, cloudRoleVisual, preferences, frameMeter, nextScale } from './display.mjs';
 import { icon } from './icons.mjs';
 
 for (const e of document.querySelectorAll('[data-icon]')) e.prepend(icon(e.dataset.icon));
@@ -92,6 +92,7 @@ function readFrame(t, wall = activeWall) {
   const sample = projectMonitor(projectTeam(office.read(t, wall), department), activeMonitor());
   const scene = world.advance(t, sample, wall);
   applyReplayCues(sample, scene);
+  applyCloudPhaseCues(sample, scene, cloudRoleVisual({ department, cloudTasks, cloudMode }), Boolean(cloudMeeting?.playing));
   return { ...sample, cloudMode, department, quant, expiredQuant, quantWeekly, cloudWeekly, cloudTasks, cloudReviews, cloudMeeting, scene };
 }
 function save() {
@@ -649,8 +650,13 @@ canvas.onpointermove = (e) => {
     const agent = hit.kind === 'agent' ? frame.agents[hit.id] : null;
     tip.textContent = agent ? agent.name : rooms.find((r) => r.id === hit.id).name;
     if (agent) {
+      const cloudVisual = cloudRoleVisual(frame);
       const status = document.createElement('span');
-      status.textContent = agent.monitor ? agent.monitor.label : '模擬活動 · ' + stateName[agent.state];
+      status.textContent = agent.monitor
+        ? agent.monitor.label
+        : cloudVisual?.role?.member.id === agent.id && cloudVisual.cue
+          ? cloudVisual.cue
+          : '模擬活動 · ' + stateName[agent.state];
       tip.append(status);
     }
     tip.style.transform =
@@ -694,6 +700,7 @@ const cloudTasksConnected = connectCloudTasks((nextTasks, nextReviews = null, ne
   meetingReplayCtrl.sync(nextMeeting, el('reduced').checked);
   frame = readFrame(seconds);
   ui.refresh(frame);
+  wake();
 }, launch.cloudTasks ?? '', control => {
   cloudTasksControl = control;
 });
