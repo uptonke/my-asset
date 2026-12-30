@@ -27,7 +27,7 @@ test('hq.html, weekly-hq.html, and CSS declare color-scheme light dark and #them
   assert.match(hqHtml, /connect-src 'none'/);
   assert.match(hqHtml, /<meta\s+name="color-scheme"\s+content="light dark"/);
   assert.match(hqHtml, /id="themeMode"/);
-  assert.match(hqHtml, /v0\.5\.41/);
+  assert.match(hqHtml, /v0\.5\.4\d/);
 
   assert.match(weeklyHtml, /<meta\s+name="color-scheme"\s+content="light dark"/);
   assert.match(hqCss, /color-scheme:\s*light dark/);

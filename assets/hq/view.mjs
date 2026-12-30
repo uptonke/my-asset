@@ -108,8 +108,14 @@ export function createView(canvas, context, controls) {
     city.setVisible(locked);
     if (controls.stage) controls.stage.classList.toggle('portrait', portrait);
     if (!controls.rotateButtons) return;
+    const lockNote = '城市背景開啟時固定視角；於「設定」關閉城市背景即可旋轉';
     for (const btn of controls.rotateButtons) {
-      if (btn) btn.disabled = locked;
+      if (!btn) continue;
+      if (!btn.dataset.baseTitle) btn.dataset.baseTitle = btn.title || '';
+      if (!btn.dataset.baseLabel) btn.dataset.baseLabel = btn.getAttribute('aria-label') || '';
+      btn.disabled = locked;
+      btn.title = locked ? lockNote : btn.dataset.baseTitle;
+      btn.setAttribute('aria-label', locked ? `${btn.dataset.baseLabel}（${lockNote}）` : btn.dataset.baseLabel);
     }
   }
   function homeAngle(level = floors[0]) {

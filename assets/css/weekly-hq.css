@@ -84,11 +84,16 @@ input { margin-top: .3rem; }
 button { cursor: pointer; background: var(--surface); color: inherit; font-weight: 600; }
 form button { margin-top: 1.4rem; color: white; background: var(--accent-btn); border: none; }
 button:disabled { opacity: .6; cursor: wait; }
+:is(button, a, input, select, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
 a, output { text-align: center; }
 output { padding: .6rem 1rem; font-size: .92rem; }
 form:not([hidden]) ~ output { margin-bottom: auto; }
 header { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; padding: .4rem .7rem; background: var(--surface); border-bottom: 1px solid color-mix(in srgb, var(--edge) 45%, transparent); }
-header b { color: var(--accent); }
+header b { color: var(--accent); display: inline-flex; align-items: baseline; gap: .4rem; }
+header .hq-ver { font-size: .75rem; font-weight: 600; color: var(--muted); }
 #daily { margin-right: auto; font-size: .9rem; }
 @media (max-width: 540px) { #daily:not(:empty) { order: 1; width: 100%; } header b { margin-right: auto; } }
 iframe { width: 100%; flex: 1 1 auto; height: 0; border: none; }
