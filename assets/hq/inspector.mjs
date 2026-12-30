@@ -8,7 +8,7 @@ import { floors, floorOf, floorQueues, rooms, staff, clock, taipeiClock, meeting
 import { grantPanel } from './grants.mjs';
 import { researchLink, researchPanel, taskSession } from './research.mjs';
 import { eventLabels, reviewHistory } from './review.mjs';
-import { publicTask, runStage, taskPanel } from './tasks.mjs';
+import { meetingAgenda, publicTask, runStage, taskPanel } from './tasks.mjs?v=r1';
 import { monitorId } from './monitor.mjs';
 import { actions, reasons } from './workflow.mjs';
 
@@ -1329,7 +1329,9 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         const panel = node('section', 'meeting-panel');
         panel.dataset.source = 'sim';
         panel.hidden = realFirst;
-        detail.append(replay, panel);
+        const agenda = meetingAgenda(node, frame.cloudMode);
+        if (next.origin?.kind === 'tasks') detail.append(replay, agenda, panel);
+        else detail.append(agenda, replay, panel);
       }
       if (room.id === 'eng') {
         const eng = node('section', 'eng-status');
