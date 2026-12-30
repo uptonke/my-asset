@@ -1,3 +1,4 @@
+import { createReview } from './hq-review.mjs';
 import { createDispatch } from './hq-dispatch.mjs';
 import { publicSnapshot, researchSnapshot } from './hq-research.mjs';
 import { weeklyStatus } from './aos-weekly-status.mjs';
@@ -12,10 +13,11 @@ const notice = document.querySelector('#notice');
 const password = document.querySelector('#password');
 const daily = document.querySelector('#daily');
 const channels = new Map();
-let owner, frame, dispatch;
+let owner, frame, dispatch, review;
 
 function clear(message) {
   dispatch?.clear(!owner);
+  review?.clear(!owner);
   for (const close of [...channels.values()]) close();
   daily.textContent = '';
   frame?.remove();
@@ -67,7 +69,7 @@ function connect(client) {
       channel.postMessage(null);
       channel.close();
       snapshot = null;
-      if (research) daily.textContent = '';
+      if (research) { daily.textContent = ''; review.clear(false); }
     }
 
     function fail(message = label + '未核對', denied = false) {
@@ -78,7 +80,7 @@ function connect(client) {
         pending = null;
         snapshot = null;
         selected = null;
-        if (research) daily.textContent = '';
+        if (research) { daily.textContent = ''; review.clear(false); }
         channel.postMessage('UNVERIFIED');
         nextRead = Date.now() + (name === 'weekly' ? 60000 : 0);
         missing.set(name, message + '（將自動重查）');
@@ -129,6 +131,7 @@ function connect(client) {
           snapshot = researchSnapshot(result.data, sent);
           if (!snapshot) return fail();
           dispatch.sync(snapshot.tasks.tasks);
+          review.sync(snapshot);
           daily.textContent = '自動日報 · ' + snapshot.daily;
           channel.postMessage(snapshot.tasks);
           channel.postMessage(snapshot.reviews);
@@ -168,6 +171,7 @@ function start() {
       auth: { storageKey: 'aos-weekly-hq', persistSession: false, detectSessionInUrl: false, autoRefreshToken: true },
     });
   dispatch = createDispatch(client, () => owner, () => frame);
+  review = createReview(client, () => owner, () => frame);
   client.auth.onAuthStateChange((event, session) => {
     if (owner && (event === 'SIGNED_OUT' || session?.user?.id !== owner)) endSession('登入已變更，請重新登入。');
   });

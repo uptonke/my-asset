@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -16,6 +17,9 @@ try {
     const page = await browser.newPage({ viewport: { width, height }, serviceWorkers: 'block' });
     const denied = [];
     let submissions = 0;
+    let receipt = null, writes = 0, wrongVersion = true;
+    const report = '合成私人研究 <b>原文</b>';
+    const digest = createHash('sha256').update(report).digest('hex');
     let interrupt = false;
     let reads = 0, signedOut = false, running = false;
     page.on('pageerror', e => denied.push(e.message));
@@ -54,6 +58,31 @@ try {
         const day = new Date(at + 28800000).toISOString().slice(0, 10);
         const stamp = new Date(at).toISOString();
         const task_id = '11111111-1111-4111-8111-111111111111';
+        if (file === '/rest/v1/rpc/aos_task_read_v1') {
+          assert.deepEqual(req.postDataJSON(), { request_id:task_id });
+          return route.fulfill({ headers, json:{ request_id:task_id, day, kind:'HOLDINGS', status:'DELIVERED',
+            queued_at:stamp, started_at:stamp, finished_at:stamp, report } });
+        }
+        if (file === '/rest/v1/rpc/aos_task_review_v1') {
+          const args = req.postDataJSON();
+          assert.equal(args.task_id, task_id);
+          const base = { task_id, scope:'RESEARCH_ONLY', schema_version:'AOS_RESEARCH_REVIEW_V1', report_sha256:digest };
+          if (!args.review_id) {
+            assert.deepEqual(args, { task_id });
+            return route.fulfill({ headers, json:receipt ?? { ...base, state:'AWAITING_REVIEW',
+              report_sha256:wrongVersion ? '0'.repeat(64) : digest } });
+          }
+          writes++;
+          assert.deepEqual(Object.keys(args).sort(), ['decision','expires_at','reason','report_sha256','review_id','task_id']);
+          assert.equal(args.report_sha256, digest);
+          assert.equal(args.decision, label === 'desktop' ? 'APPROVE' : 'RETURN');
+          assert.equal(args.reason, label === 'desktop' ? null : 'CHECK_SOURCE');
+          assert.ok(Date.parse(args.expires_at) > Date.now() && Date.parse(args.expires_at) <= Date.now() + 45000);
+          receipt = { ...base, state:args.decision === 'APPROVE' ? 'APPROVED' : 'RETURNED',
+            reason:args.reason, review_id:args.review_id, expires_at:args.expires_at, reviewed_at:stamp };
+          if (label === 'desktop') return route.abort();
+          return route.fulfill({ headers, json:receipt });
+        }
         if (file === '/rest/v1/rpc/aos_task_submit_v1') {
           submissions++;
           const body = req.postDataJSON();
@@ -83,7 +112,7 @@ try {
           version:'AOS_HQ_RESEARCH_V1', daily:{ day, status:'PARTIAL' },
           tasks:[{ request_id:task_id, kind:'HOLDINGS', day, queued_at:stamp, started_at:stamp, finished_at:stamp,
             status:'DELIVERED', risk_status:'NORMAL' }],
-          reviews:[{ task_id, state:'AWAITING_REVIEW' }],
+          reviews:[{ task_id, state:receipt?.state ?? 'AWAITING_REVIEW' }],
           meetings:[{ schema_version:'AOS_MEETING_V1', task_id, kind:'HOLDINGS', day, offsets_us:[0,3,6,9] }],
         } });
         if (file === '/rest/v1/rpc/aos_weekly_status_v1') {
@@ -147,6 +176,33 @@ try {
     await replay.waitFor();
     assert.equal(await replay.locator('.replay-event').count(), 10);
     await hq.locator('#close').click();
+    await hq.locator('#pending').click();
+    const review = page.locator('#review');
+    const openReview = hq.getByRole('button', { name:'私人審閱' });
+    await openReview.click();
+    await page.click('#review-load');
+    await review.filter({ hasText:'無法核對' }).waitFor();
+    assert.equal(await page.locator('#review-body').textContent(), '');
+    await page.click('#review-close');
+    wrongVersion = false;
+    await openReview.click();
+    await page.click('#review-load');
+    await page.locator('#review-body').filter({ hasText:report }).waitFor();
+    assert.ok(!(await hq.locator('body').textContent()).includes(report));
+    await page.screenshot({ path:path.join(output, label+'-hq-review.png') });
+    assert.equal(await page.locator('#review-return').isDisabled(), true);
+    if (label === 'mobile') await page.selectOption('#review-reason','CHECK_SOURCE');
+    const decision = label === 'mobile' ? '#review-return' : '#review-approve';
+    page.once('dialog', d => d.dismiss());
+    await page.click(decision);
+    assert.equal(writes, 0);
+    page.once('dialog', d => d.accept());
+    await page.click(decision);
+    if (label === 'desktop') await page.click('#review-check');
+    await page.locator('#review-status').filter({ hasText:label === 'desktop' ? '已核准' : '已退回' }).waitFor();
+    assert.equal(writes, 1);
+    await page.click('#review-close');
+    assert.equal(await page.locator('#review-body').textContent(), '');
     await hq.locator('#tasks').click();
     await hq.getByRole('button', { name:'研究成果', exact:true }).click();
     const team = hq.locator('.research-team');
