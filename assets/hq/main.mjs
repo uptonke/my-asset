@@ -10,7 +10,7 @@ import { researchHistory } from './team.mjs';
 import { life } from './life.mjs';
 import { connectTwClose, monitorConnection, monitorId, projectMonitor, unknown } from './monitor.mjs';
 import { simulation } from './workflow.mjs';
-import { inspector, el } from './inspector.mjs?v=q15b';
+import { inspector, el } from './inspector.mjs?v=0542-r4';
 import { applyCloudPhaseCues, applyEngPhaseCues, cloudRoleVisual, colorSchemeMeta, isRealFirstMode, preferences, realMemberStatus, frameMeter, nextScale } from './display.mjs';
 import { icon } from './icons.mjs';
 

@@ -1126,3 +1126,29 @@ export function realMemberStatus(agent, frame) {
   }
   return { text: '待命中', live: false, tone: 'idle' };
 }
+
+export function memberMatchesStatus(agent, frame, realFirst, statusFilter) {
+  if (!statusFilter) return true;
+  if (!agent) return false;
+  if (!realFirst) {
+    return statusFilter === (agent.monitor ? agent.monitor.label : agent.state);
+  }
+  const rs = realMemberStatus(agent, frame);
+  if (statusFilter === rs.text) return true;
+  if (statusFilter === 'Idle' || statusFilter === '待命中' || statusFilter === '真實待命') {
+    return !rs.live && rs.tone === 'idle' && rs.text !== '狀態未知';
+  }
+  if (statusFilter === 'Working' || statusFilter === '真實執行中') {
+    return rs.live && rs.tone === 'running';
+  }
+  if (statusFilter === 'Awaiting approval') {
+    return rs.live && rs.tone === 'warn';
+  }
+  if (statusFilter === 'Blocked') {
+    return rs.live && rs.tone === 'alert';
+  }
+  if (statusFilter === 'Completed') {
+    return rs.live && rs.tone === 'ok';
+  }
+  return false;
+}

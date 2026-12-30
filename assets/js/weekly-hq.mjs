@@ -28,6 +28,7 @@ function clear(message) {
 
 function endSession(message) {
   owner = null;
+  document.title = '雲端登入 · AOS 研究總部';
   clear(message);
   form.reset();
   form.hidden = false;
@@ -43,6 +44,7 @@ const sources = [
 ];
 
 function connect(client) {
+  document.title = '雲端 HQ · AOS 研究總部';
   clear('正在核對雲端狀態…');
   retry.hidden = true;
   const missing = new Map();
@@ -156,7 +158,7 @@ function connect(client) {
   });
   frame = document.createElement('iframe');
   frame.title = 'AOS 研究總部';
-  frame.src = './hq.html?v=q15b#' + keys.join('&');
+  frame.src = './hq.html?v=0542-r4#' + keys.join('&');
   frame.allowFullscreen = true;
   document.querySelector('main').append(frame);
 }

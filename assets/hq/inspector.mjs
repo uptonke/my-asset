@@ -1,4 +1,4 @@
-import { cloudRoleLabel, cloudRoleVisual, cloudTeamView, cloudReviewView, cloudTasksView, dailyTaskView, engMemberView, engRoomView, isRealFirstMode, memberCloudResearchView, placeSignal, quantView, realMemberStatus, realPendingCounts, riskView, taskHistoryView, weeklyAlertView } from './display.mjs';
+import { cloudRoleLabel, cloudRoleVisual, cloudTeamView, cloudReviewView, cloudTasksView, dailyTaskView, engMemberView, engRoomView, isRealFirstMode, memberCloudResearchView, memberMatchesStatus, placeSignal, quantView, realMemberStatus, realPendingCounts, riskView, taskHistoryView, weeklyAlertView } from './display.mjs';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -823,7 +823,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     } else if (kind === 'agent') show({ kind, id: Number(id) });
     else show({ kind, id });
   });
-  function filters(selection) {
+  function filters(selection, realFirst = false) {
     const bar = node('div', 'filters');
     const query = node('input');
     query.type = 'search';
@@ -834,24 +834,36 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     const status = node('select');
     status.setAttribute('aria-label', selection.kind === 'agents' ? '成員狀態' : '事件發生時的狀態');
     status.add(new Option('全部狀態', ''));
-    for (const [state, title] of Object.entries(stateName)) status.add(new Option(title, state));
-    if (selection.kind === 'agents')
-      for (const label of ['真實待命', '真實執行中', '狀態未知', '紀錄回放', '資料不可驗證'])
-        status.add(new Option(label, label));
+    if (selection.kind === 'agents' && realFirst) {
+      for (const [value, title] of [
+        ['Idle', '待命中'],
+        ['Working', '執行中'],
+        ['Awaiting approval', '待審閱'],
+        ['Blocked', '異常／受阻'],
+        ['Completed', '已交付／正常'],
+        ['狀態未知', '狀態未知'],
+      ]) status.add(new Option(title, value));
+    } else {
+      for (const [state, title] of Object.entries(stateName)) status.add(new Option(title, state));
+      if (selection.kind === 'agents')
+        for (const label of ['真實待命', '真實執行中', '狀態未知', '紀錄回放', '資料不可驗證'])
+          status.add(new Option(label, label));
+    }
     status.value = selection.status ?? '';
-    query.oninput = status.onchange = () => {
+    const syncFilters = () => {
       selection.query = query.value;
       selection.status = status.value;
       changeKey = null;
       refresh(read());
     };
+    query.oninput = status.onchange = status.oninput = syncFilters;
     bar.append(query, status);
     if (selection.kind !== 'agents') return [bar];
     const label = node('label', 'line', '活動來源');
     const source = node('select', 'member-source');
     for (const [value, title] of Object.entries(memberSources)) source.add(new Option(title, value));
     source.value = selection.source ?? '';
-    source.onchange = () => {
+    source.onchange = source.oninput = () => {
       selection.source = source.value;
       changeKey = null;
       refresh(read());
@@ -859,12 +871,20 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     label.append(source);
     return [bar, label];
   }
-  function matches(entry) {
-    if (selected.status && selected.status !== (entry.monitor ? entry.monitor.label : entry.state)) return false;
+  function matches(entry, frame = null, realFirst = false) {
+    if (selected.kind === 'agents') {
+      if (!memberMatchesStatus(entry, frame, realFirst, selected.status)) return false;
+    } else if (selected.status && selected.status !== (entry.monitor ? entry.monitor.label : entry.state)) {
+      return false;
+    }
     if (!selected.query) return true;
     const a = staff[entry.id];
     const role = team.find(r => r.member.id === a.id);
-    return [a.name, a.role, role?.label, floorOf(a.room).name, entry.task, entry.monitor?.label ?? stateName[entry.state], entry.department ? '私人研究' : entry.monitor ? '公開監控' : eventTitle(entry)]
+    const visibleStatus = selected.kind === 'agents' && realFirst
+      ? realMemberStatus(entry, frame).text
+      : (entry.monitor?.label ?? stateName[entry.state]);
+    const extraTask = selected.kind === 'agents' && realFirst ? '' : entry.task;
+    return [a.name, a.role, role?.label, floorOf(a.room).name, extraTask, visibleStatus, entry.department ? '私人研究' : entry.monitor ? '公開監控' : eventTitle(entry)]
       .join(' ')
       .toLowerCase()
       .includes(selected.query.trim().toLowerCase());
@@ -1302,7 +1322,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         );
         detail.append(note);
       }
-      detail.append(...filters(next), node('h3', 'summary'), node('div', kind === 'agents' ? 'members' : 'timeline'));
+      detail.append(...filters(next, realFirst), node('h3', 'summary'), node('div', kind === 'agents' ? 'members' : 'timeline'));
     }
     if (kind === 'room') {
       const agents = frame.agents.filter((a) => a.room === room.id);
@@ -1713,9 +1733,16 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       const members = frame.agents.filter(a => {
         const source = a.id === monitorId ? publicSource : !a.monitor ? 'sim' : a.monitor.live ? 'live' : 'unknown';
         counts[source]++;
-        return (!selected.source || selected.source === source) && matches(a);
+        return (!selected.source || selected.source === source) && matches(a, frame, realFirst);
       });
-      const key = (realFirst ? 'r:' : 's:') + Object.values(counts).join(',') + ':' + members.map(a => a.id).join(',');
+      const key = [
+        realFirst ? 'r' : 's',
+        selected.status ?? '',
+        selected.source ?? '',
+        selected.query ?? '',
+        Object.values(counts).join(','),
+        members.map(a => a.id).join(','),
+      ].join('|');
       if (changeKey === key) return;
       changeKey = key;
       for (const option of detail.querySelector('.member-source').options) {
