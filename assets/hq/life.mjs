@@ -99,14 +99,14 @@ export function life(start = 0) {
   const crowd = [...people, liv, guard, cleaner];
   const lift = elevator();
   const endpoints = staff.map((a) => deskSide(a.id));
-  let lastAgents, lastPinned = null;
+  let lastAgents, lastPinned = null, lastHandoffKey = '';
   let tick = Math.floor(start * 30),
     lastDelivery = -Infinity,
     delivery,
     greeted,
     duty = false;
   const scene = { people, extras, night: nightAt(start), meeting: '', lit: false, wall: null };
-  function step(t, agents, dt, wall = null, pinnedId = null) {
+  function step(t, agents, dt, wall = null, pinnedId = null, handoff = null) {
     lift.advance(dt);
     for (const p of crowd) {
       if (!p.offset) continue;
@@ -167,6 +167,26 @@ export function life(start = 0) {
       } else if (p.revision !== a.revision || p.arrived == null || t - p.arrived < 3) {
         sessions.set(a.id, { seat: endpoints[other], other });
       }
+    }
+    const validHandoff =
+      handoff &&
+      Number.isInteger(handoff.from) &&
+      Number.isInteger(handoff.to) &&
+      handoff.from !== handoff.to &&
+      staff[handoff.from] &&
+      staff[handoff.to] &&
+      floorOf(staff[handoff.from].room).id === 2 &&
+      floorOf(staff[handoff.to].room).id === 2 &&
+      !agents[handoff.from]?.monitor &&
+      !agents[handoff.from]?.department &&
+      !agents[handoff.to]?.monitor &&
+      !agents[handoff.to]?.department &&
+      !sessions.has(handoff.from) &&
+      !sessions.has(handoff.to)
+        ? handoff
+        : null;
+    if (validHandoff) {
+      sessions.set(validHandoff.from, { seat: endpoints[validHandoff.to], other: validHandoff.to, handoff: true });
     }
     if (t >= 2) {
       const busy = new Set();
@@ -248,7 +268,7 @@ export function life(start = 0) {
       const reached = travel(p, goal, dt, lift);
       p.sitting = !!reached && !receiving && (goal === base ? !a.route : !!session?.group);
       if (session && goal === session.seat && reached) {
-        if (!session.ambient) p.arrived ??= t;
+        if (!session.ambient && !session.handoff) p.arrived ??= t;
         p.chat = true;
         if (session.group) {
           session.group.present.push(id);
@@ -273,6 +293,10 @@ export function life(start = 0) {
                 ? '短暫休息'
                 : '';
       if (p.queue) p.label = '候梯中 · 第 ' + p.queue + ' 位';
+      if (session?.handoff) {
+        p.active = true;
+        p.label = reached ? '交接研究中' : '前往交接研究';
+      }
     }
     for (const [id, session] of sessions) {
       if (session.other == null || !people[id].chat) continue;
@@ -337,13 +361,15 @@ export function life(start = 0) {
   }
   return {
     scene,
-    advance(t, frame, wall = null, pinnedId = null) {
+    advance(t, frame, wall = null, pinnedId = null, handoff = null) {
+      const handoffKey = handoff ? handoff.from + '>' + handoff.to : '';
       const target = Math.floor(t * 30);
-      if (target === tick && (lastAgents !== frame.agents || scene.wall !== wall || lastPinned !== pinnedId))
-        step(t, frame.agents, 0, wall, pinnedId);
-      while (tick < target) step(++tick / 30, frame.agents, 1 / 30, wall, pinnedId);
+      if (target === tick && (lastAgents !== frame.agents || scene.wall !== wall || lastPinned !== pinnedId || lastHandoffKey !== handoffKey))
+        step(t, frame.agents, 0, wall, pinnedId, handoff);
+      while (tick < target) step(++tick / 30, frame.agents, 1 / 30, wall, pinnedId, handoff);
       lastAgents = frame.agents;
       lastPinned = pinnedId;
+      lastHandoffKey = handoffKey;
       return scene;
     },
   };

@@ -149,9 +149,9 @@ test('realPendingCounts counts only real AOS reviews, local inbox, and failed CI
   assert.deepEqual(withAlerts, { pending: 2, blocked: 2 });
 });
 
-test('hq.html keeps connect-src none, bumps to 0.5.40, and provides #showSimTasks toggle', () => {
+test('hq.html keeps connect-src none and provides #showSimTasks toggle', () => {
   const html = fs.readFileSync('hq.html', 'utf8');
   assert.match(html, /connect-src 'none'/);
   assert.match(html, /id="showSimTasks"/);
-  assert.match(html, /v0\.5\.40/);
+  assert.match(html, /v0\.5\.4\d/);
 });

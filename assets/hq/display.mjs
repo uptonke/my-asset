@@ -10,6 +10,7 @@ const allowed = {
   city: [true, false],
   reduced: [true, false],
   showSim: [true, false],
+  theme: ['auto', 'light', 'dark'],
 };
 export function preferences(data) {
   return Object.fromEntries(
@@ -17,6 +18,9 @@ export function preferences(data) {
       .filter(([key, values]) => values.includes(data?.[key]))
       .map(([key]) => [key, data[key]])
   );
+}
+export function colorSchemeMeta(theme) {
+  return theme === 'dark' ? 'dark' : theme === 'light' ? 'light' : 'light dark';
 }
 
 // Ignore context setup and the first two frame gaps. Sample only continuous animation.
