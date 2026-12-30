@@ -1,4 +1,4 @@
-import { cloudRoleLabel, cloudRoleVisual, cloudTeamView, cloudReviewView, cloudTasksView, dailyTaskView, memberCloudResearchView, placeSignal, quantView, riskView, taskHistoryView, weeklyAlertView } from './display.mjs';
+import { cloudRoleLabel, cloudRoleVisual, cloudTeamView, cloudReviewView, cloudTasksView, dailyTaskView, engMemberView, engRoomView, memberCloudResearchView, placeSignal, quantView, riskView, taskHistoryView, weeklyAlertView } from './display.mjs';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -518,6 +518,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     if (r.id === 'quant') entry.append(node('b', 'quant-badge'));
     if (r.id === 'macro') entry.append(node('b', 'macro-badge'));
     if (r.id === 'risk') entry.append(node('b', 'risk-badge'));
+    if (r.id === 'eng') entry.append(node('b', 'eng-badge'));
     if (r.id === 'meeting') entry.append(node('b', 'replay-badge'));
     menu.append(entry);
     const pin = roomButton(r, 'pin', r.label);
@@ -637,6 +638,26 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     const label = frame.cloudMeeting ? '回放' : '';
     for (const badge of stage.querySelectorAll('.replay-badge')) {
       if (rebuilt || badge.textContent !== label) badge.textContent = label;
+    }
+  }
+  const engRoom = pins.find(({ r }) => r.id === 'eng');
+  function updateEng(frame, rebuilt = false) {
+    const view = engRoomView(frame.engStatus);
+    const title = view.source === 'live' ? engRoom.r.name + ' · ' + view.short : engRoom.r.name;
+    if (rebuilt || engRoom.pin.title !== title || engRoom.pin.dataset.eng !== view.tone) {
+      engRoom.pin.title = title;
+      engRoom.pin.setAttribute('aria-label', title);
+      engRoom.pin.dataset.eng = view.tone;
+      engRoom.pin.classList.toggle('eng-running', view.tone === 'running');
+      engRoom.pin.classList.toggle('eng-alert', view.tone === 'alert');
+      engRoom.entry.setAttribute('aria-label', title);
+      engRoom.entry.dataset.eng = view.tone;
+      const heading = el('directory').querySelector('.room[data-id="eng"]');
+      if (heading) heading.dataset.eng = view.tone;
+      for (const badge of stage.querySelectorAll('.eng-badge')) {
+        badge.textContent = view.badge;
+        badge.dataset.eng = view.tone;
+      }
     }
   }
   let activeRole, activeRoleSource;
@@ -1048,6 +1069,10 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       const weekly = weeklyAlertView(frame.quantWeekly ?? frame.cloudWeekly, './index.html');
       if (weekly.status) return [name, weekly.head];
     }
+    if (id === 'eng') {
+      const ev = engRoomView(frame.engStatus);
+      if (ev.source === 'live') return [name, ev.short];
+    }
     if (id === 'meeting') {
       const group = frame.scene.discussions[0];
       const status = group ? '入座 ' + group.present.length + '/' + group.members.length + ' · ' + group.name : '目前沒有會議';
@@ -1236,6 +1261,11 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         panel.dataset.source = 'sim';
         detail.append(replay, panel);
       }
+      if (room.id === 'eng') {
+        const eng = node('section', 'eng-status');
+        eng.setAttribute('role', 'status');
+        detail.append(eng);
+      }
       detail.append(node('h3', 'summary'), roster(agents));
     }
     if (kind === 'agent') {
@@ -1280,6 +1310,11 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       detail.append(identity);
       const role = team.find(r => r.member.id === a.id);
       if (role) detail.append(memberResearch(node, role, session, show));
+      if (a.id === 11 || a.id === 13) {
+        const engCard = node('section', 'eng-member-status');
+        engCard.hidden = true;
+        detail.append(engCard);
+      }
       detail.append(
         task,
         node('div', 'controls'),
@@ -1298,6 +1333,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     updateAlerts(queues);
     updateQuant(frame);
     updateRisk(frame);
+    updateEng(frame);
     updateMeetingBadge(frame);
     const pending = floors.flatMap((floor) => queues.get(floor).pending);
     const blocked = floors.flatMap((floor) => queues.get(floor).blocked);
@@ -1495,6 +1531,65 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         updateMeetingReplay(detail.querySelector('.meeting-replay'), frame, show, selected, meetingActions);
         updateMeetings(detail.querySelector('.meeting-panel'), frame);
       }
+      if (selected.id === 'eng') {
+        const engBox = detail.querySelector('.eng-status');
+        if (engBox) {
+          const eView = engRoomView(frame.engStatus);
+          const eKey = [
+            eView.source, eView.tone, eView.head, eView.summary,
+            ...eView.prs.map(p => p.number + ':' + p.state),
+            ...eView.runs.map(r => r.id + ':' + r.resultLabel),
+          ].join('|');
+          if (engBox.dataset.key !== eKey) {
+            engBox.dataset.key = eKey;
+            engBox.dataset.source = eView.source;
+            engBox.dataset.eng = eView.tone;
+            const eParts = [node('strong', 'eng-head', eView.head), node('p', '', eView.summary)];
+            if (eView.prs.length) {
+              eParts.push(node('h4', '', '近期 PR（Kai Wong · 軟體工程）'));
+              const prList = node('ul', 'eng-list');
+              for (const pr of eView.prs) {
+                const li = node('li');
+                const a = node('a', '', '#' + pr.number + ' ' + pr.title);
+                a.href = pr.href;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                const pill = node('span', 'eng-pill', pr.stateLabel);
+                pill.dataset.tone = pr.state === 'open' ? 'running' : pr.state === 'merged' ? 'ok' : 'muted';
+                li.append(a, pill);
+                prList.append(li);
+              }
+              eParts.push(prList);
+            }
+            if (eView.runs.length) {
+              eParts.push(node('h4', '', 'CI 與資安驗證閘門（Elle Reed · 資安稽核）'));
+              const runList = node('ul', 'eng-list');
+              for (const run of eView.runs) {
+                const li = node('li');
+                const a = node('a', '', run.name + ' · ' + run.branch);
+                a.href = run.href;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                const pill = node('span', 'eng-pill', run.resultLabel);
+                pill.dataset.tone = run.tone;
+                li.append(a, pill);
+                runList.append(li);
+              }
+              eParts.push(runList);
+            }
+            const actions = node('div', 'eng-actions');
+            for (const [label, href] of [['開啟 GitHub PR', eView.pullsHref], ['開啟 Actions CI', eView.actionsHref]]) {
+              const link = node('a', 'link', label);
+              link.href = href;
+              link.target = '_blank';
+              link.rel = 'noopener noreferrer';
+              actions.append(link);
+            }
+            eParts.push(actions, node('small', '', eView.scope));
+            engBox.replaceChildren(...eParts);
+          }
+        }
+      }
       const members = frame.agents.filter((a) => a.room === selected.id);
       const simulated = members.filter(a => !a.monitor);
       const count = status => simulated.filter(a => a.state === status).length;
@@ -1545,6 +1640,28 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       const memberRole = team.find(r => r.member.id === a.id);
       if (memberRole) {
         updateMemberCloudResearch(detail.querySelector('.member-research'), memberRole, frame, show, selected, meetingActions);
+      }
+      const engCard = detail.querySelector('.eng-member-status');
+      if (engCard) {
+        const mView = engMemberView(a.id, frame.engStatus);
+        const mKey = mView ? [mView.tone, mView.head, mView.detail, mView.href].join('|') : 'offline';
+        if (engCard.dataset.key !== mKey) {
+          engCard.dataset.key = mKey;
+          if (mView) {
+            engCard.hidden = false;
+            engCard.dataset.source = 'live';
+            engCard.dataset.eng = mView.tone;
+            const link = node('a', 'link', mView.linkLabel);
+            link.href = mView.href;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            engCard.replaceChildren(node('strong', 'eng-head', mView.head), node('p', '', mView.detail), link, node('small', '', mView.scope));
+          } else {
+            engCard.hidden = true;
+            engCard.dataset.source = 'unknown';
+            engCard.replaceChildren();
+          }
+        }
       }
       const assignment = detail.querySelector('.assignment');
       const controls = detail.querySelector('.controls');
@@ -1608,6 +1725,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         if (id === 'quant') heading.lastElementChild.before(node('b', 'quant-badge'));
         if (id === 'macro') heading.lastElementChild.before(node('b', 'macro-badge'));
         if (id === 'risk') heading.lastElementChild.before(node('b', 'risk-badge'));
+        if (id === 'eng') heading.lastElementChild.before(node('b', 'eng-badge'));
         if (id === 'meeting') heading.lastElementChild.before(node('b', 'replay-badge'));
         tile.append(heading, roster(members));
         grid.append(tile);
@@ -1617,6 +1735,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     updateMorning();
     updateQuant(read(), true);
     updateRisk(read(), true);
+    updateEng(read(), true);
     updateMeetingBadge(read(), true);
     const currentFrame = read();
     const localRole = team.find(r => r.actor === currentFrame.department?.active);

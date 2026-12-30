@@ -1,5 +1,6 @@
 import { publicSnapshot, researchSnapshot } from './hq-research.mjs';
 import { readWeeklyStatus } from './aos-weekly-status.mjs';
+import { readEngStatus } from './eng-status.mjs';
 
 const form = document.querySelector('#access');
 const login = document.querySelector('#login');
@@ -34,6 +35,7 @@ const sources = [
   ['morning', '晨報', 'morning_status_v1'],
   ['twclose', '盤後', 'aos_tw_close_status_v1'],
   ['cloud-tasks', '日報及研究任務', 'aos_hq_research_v1'],
+  ['eng', '工程部', 'github'],
 ];
 
 function connect(client) {
@@ -44,9 +46,10 @@ function connect(client) {
     const key = name + '-' + crypto.randomUUID();
     const channel = new BroadcastChannel(key);
     const research = name === 'cloud-tasks';
-    const ttl = research || name === 'weekly' ? 15000 : 80000;
+    const eng = name === 'eng';
+    const ttl = eng ? 300000 : research || name === 'weekly' ? 15000 : 80000;
     let pending = false, selected = null, snapshot = null, lastMeeting = 0;
-    let expiry = setTimeout(fail, 15000);
+    let expiry = setTimeout(fail, eng ? 20000 : 15000);
 
     function close() {
       clearTimeout(expiry);
@@ -60,9 +63,11 @@ function connect(client) {
     function fail() {
       if (!channels.has(key)) return;
       close();
-      missing.push(label);
-      notice.textContent = missing.join('、') + '未核對';
-      retry.hidden = false;
+      if (!eng) {
+        missing.push(label);
+        notice.textContent = missing.join('、') + '未核對';
+        retry.hidden = false;
+      }
     }
 
     function sendMeeting() {
@@ -85,11 +90,13 @@ function connect(client) {
       const sent = Date.now();
       const timeout = setTimeout(fail, 15000);
       try {
-        const result = name === 'weekly' ? await readWeeklyStatus(client) : await client.rpc(rpc);
+        const result = eng ? await readEngStatus() : name === 'weekly' ? await readWeeklyStatus(client) : await client.rpc(rpc);
         if (!channels.has(key)) return;
         const age = Date.now() - sent;
         if (age < 0 || age >= 15000 || !result || result.error) return fail();
-        if (name === 'weekly') {
+        if (eng) {
+          channel.postMessage(result);
+        } else if (name === 'weekly') {
           channel.postMessage({ sent, status:result });
         } else if (research) {
           snapshot = researchSnapshot(result.data, sent);

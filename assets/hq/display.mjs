@@ -898,3 +898,143 @@ export function memberCloudResearchView(role, cloudTasks, cloudReviews = null, t
     weekly,
   };
 }
+
+const engStateMeta = {
+  RUNNING: { tone: 'running', badge: 'CI 執行中', head: 'LIVE · GitHub 工程與 CI 執行中', short: 'GitHub CI 執行中' },
+  FAILED: { tone: 'alert', badge: 'CI 異常', head: 'LIVE · GitHub CI 檢出失敗項目', short: 'GitHub CI 異常' },
+  PASS: { tone: 'ok', badge: 'CI 正常', head: 'LIVE · GitHub 工程與 CI 正常', short: 'GitHub CI 正常' },
+  EMPTY: { tone: 'none', badge: '', head: 'LIVE · 尚無近期 CI 紀錄', short: '尚無近期 CI 紀錄' },
+};
+const prStateLabels = { open: '開啟中', merged: '已合併', closed: '已關閉' };
+const runResultLabel = run => {
+  if (run.status === 'in_progress') return { text: '執行中', tone: 'running' };
+  if (run.status === 'queued') return { text: '排隊中', tone: 'running' };
+  if (run.conclusion === 'success') return { text: '通過', tone: 'ok' };
+  if (run.conclusion === 'failure' || run.conclusion === 'timed_out' || run.conclusion === 'action_required')
+    return { text: '失敗', tone: 'alert' };
+  if (run.conclusion === 'cancelled') return { text: '已取消', tone: 'muted' };
+  return { text: '略過', tone: 'muted' };
+};
+
+export function engRoomView(eng) {
+  const scope = '唯讀投影自公開 GitHub 儲存庫 uptonke/my-asset（不含私人程式碼、對話或金鑰）；HQ 維持離線（connect-src \'none\'），不執行推送或合併。';
+  if (!eng || !Object.hasOwn(engStateMeta, eng.ciState)) {
+    return {
+      source: 'unknown',
+      tone: 'none',
+      badge: '',
+      head: 'GitHub 工程與 CI 狀態 · 未連線',
+      short: '未連線工程狀態',
+      summary: '請透過「投資終端機 → HQ 研究總部」或「獨立登入雲端 HQ」開啟，即可同步公開儲存庫 PR 與 CI／資安檢查狀態。',
+      prs: [],
+      runs: [],
+      scope,
+      repoHref: 'https://github.com/uptonke/my-asset',
+      actionsHref: 'https://github.com/uptonke/my-asset/actions',
+      pullsHref: 'https://github.com/uptonke/my-asset/pulls',
+    };
+  }
+  const meta = engStateMeta[eng.ciState];
+  const latestPr = eng.prs[0];
+  const summaryParts = [
+    eng.openPrCount ? '開啟中 PR ' + eng.openPrCount + ' 件' : '目前無待合併 PR',
+    latestPr ? '最新 #' + latestPr.number + '（' + prStateLabels[latestPr.state] + '）' : null,
+    eng.auditState === 'RUNNING'
+      ? '資安與驗證閘門執行中'
+      : eng.auditState === 'FAILED'
+        ? '資安與驗證閘門有失敗項'
+        : eng.auditState === 'PASS'
+          ? '資安與驗證閘門通過'
+          : null,
+  ].filter(Boolean);
+  return {
+    source: 'live',
+    tone: meta.tone,
+    badge: meta.badge,
+    head: meta.head,
+    short: meta.short,
+    summary: summaryParts.join(' · '),
+    prs: eng.prs.map(pr => ({
+      number: pr.number,
+      state: pr.state,
+      stateLabel: prStateLabels[pr.state] ?? pr.state,
+      title: pr.title,
+      href: pr.href,
+    })),
+    runs: eng.runs.slice(0, 6).map(run => {
+      const res = runResultLabel(run);
+      return {
+        id: run.id,
+        name: run.name,
+        branch: run.branch,
+        audit: run.audit,
+        resultLabel: res.text,
+        tone: res.tone,
+        href: run.href,
+      };
+    }),
+    scope,
+    repoHref: eng.repoHref,
+    actionsHref: eng.actionsHref,
+    pullsHref: eng.pullsHref,
+  };
+}
+
+export function engMemberView(memberId, eng) {
+  if (!eng || !Object.hasOwn(engStateMeta, eng.ciState)) return null;
+  const scope = '唯讀投影自公開 GitHub 儲存庫 uptonke/my-asset，成員走動與模擬任務仍為模擬。';
+  if (memberId === 13) {
+    // Kai Wong — 軟體工程師（PR 與 CI 建置交付）
+    const meta = engStateMeta[eng.ciState];
+    const latestPr = eng.prs[0];
+    const detail = [
+      eng.openPrCount ? '開啟中 PR ' + eng.openPrCount + ' 件' : '目前無待合併 PR',
+      latestPr ? '最近 #' + latestPr.number + ' ' + latestPr.title + '（' + prStateLabels[latestPr.state] + '）' : '尚無 PR 紀錄',
+    ].join(' · ');
+    return {
+      source: 'live',
+      tone: meta.tone,
+      head: 'LIVE · 軟體工程 · ' + (meta.badge || meta.short),
+      detail,
+      href: latestPr ? latestPr.href : eng.pullsHref,
+      linkLabel: latestPr ? '檢視 PR #' + latestPr.number : '檢視 GitHub PR',
+      scope,
+    };
+  }
+  if (memberId === 11) {
+    // Elle Reed — 資安稽核員（資安、驗證與架構閘門）
+    const auditMeta = engStateMeta[eng.auditState] ?? engStateMeta.EMPTY;
+    const latestAudit = eng.auditRuns[0];
+    const detail = latestAudit
+      ? latestAudit.name + '（' + runResultLabel(latestAudit).text + ' · 分支 ' + latestAudit.branch + '），近期檢核 ' + eng.auditRuns.length + ' 項工作流程。'
+      : '近期無資安或驗證閘門工作流程紀錄。';
+    return {
+      source: 'live',
+      tone: auditMeta.tone,
+      head: 'LIVE · 資安與驗證閘門 · ' + (eng.auditState === 'RUNNING' ? '檢查中' : eng.auditState === 'FAILED' ? '檢出失敗' : eng.auditState === 'PASS' ? '通過' : '待命'),
+      detail,
+      href: latestAudit ? latestAudit.href : eng.actionsHref,
+      linkLabel: latestAudit ? '檢視 ' + latestAudit.name : '檢視 GitHub Actions',
+      scope,
+    };
+  }
+  return null;
+}
+
+export function applyEngPhaseCues(sample, scene, eng) {
+  if (!eng || eng.ciState !== 'RUNNING' || !sample?.agents || !scene?.people) return;
+  const kai = scene.people[13];
+  if (kai && !sample.agents[13]?.department && !kai.discussion) {
+    kai.active = true;
+    kai.marker = true;
+    kai.label = 'GitHub CI · 執行中';
+  }
+  if (eng.auditState === 'RUNNING') {
+    const elle = scene.people[11];
+    if (elle && !sample.agents[11]?.department && !elle.discussion) {
+      elle.active = true;
+      elle.marker = true;
+      elle.label = '資安與驗證閘門 · 執行中';
+    }
+  }
+}
