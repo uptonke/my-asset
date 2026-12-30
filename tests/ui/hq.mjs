@@ -541,12 +541,16 @@ async function portraitControls() {
   assert.equal(rooms.length, 10);
 
   for (const room of rooms.slice(0, 6)) {
+    const roomId = await room.getAttribute('data-id');
     const title = await room.evaluate((b) => b.innerText.split('編制')[0].trim());
     const { width, height } = await room.boundingBox();
     assert.ok(width > 450 && height >= 44);
     await room.tap({ position: { x: width - 12, y: height / 2 } });
     assert.equal(await page.innerText('#heading'), title);
-    assert.match(await page.innerText('.summary'), /^編制 \d+ 人 · 模擬活動 · 已完成 \d+ · 待核准 \d+ · 受阻 \d+$/);
+    assert.match(
+      await page.innerText('.summary'),
+      roomId === 'reception' ? /^編制 0 人$/ : /^編制 \d+ 人 · 模擬活動 · 已完成 \d+ · 待核准 \d+ · 受阻 \d+$/
+    );
     await page.click('#close');
   }
   assert.ok(
