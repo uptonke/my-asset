@@ -1128,7 +1128,7 @@ export function realMemberStatus(agent, frame) {
 }
 
 export function memberMatchesStatus(agent, frame, realFirst, statusFilter) {
-  if (!statusFilter) return true;
+  if (!statusFilter || statusFilter === 'ALL' || statusFilter === '全部狀態') return true;
   if (!agent) return false;
   if (!realFirst) {
     return statusFilter === (agent.monitor ? agent.monitor.label : agent.state);
