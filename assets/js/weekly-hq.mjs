@@ -158,7 +158,7 @@ function connect(client) {
   });
   frame = document.createElement('iframe');
   frame.title = 'AOS 研究總部';
-  frame.src = './hq.html?v=0542-r4#' + keys.join('&');
+  frame.src = './hq.html?v=0543#' + keys.join('&');
   frame.allowFullscreen = true;
   document.querySelector('main').append(frame);
 }

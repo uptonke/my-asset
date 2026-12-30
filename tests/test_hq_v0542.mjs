@@ -98,10 +98,10 @@ test('P2 polish: version v0.5.42, cache-busted CSS, focus-visible on weekly-hq, 
   const viewJs = fs.readFileSync('assets/hq/view.mjs', 'utf8');
 
   assert.match(hqHtml, /connect-src 'none'/);
-  assert.match(hqHtml, /v0\.5\.42/);
-  assert.match(hqHtml, /assets\/hq\/hq\.css\?v=0542/);
-  assert.match(weeklyHtml, /v0\.5\.42/);
-  assert.match(weeklyHtml, /assets\/css\/weekly-hq\.css\?v=0542/);
+  assert.match(hqHtml, /v0\.5\.4\d/);
+  assert.match(hqHtml, /assets\/hq\/hq\.css\?v=054\d/);
+  assert.match(weeklyHtml, /v0\.5\.4\d/);
+  assert.match(weeklyHtml, /assets\/css\/weekly-hq\.css\?v=054\d/);
   assert.match(weeklyCss, /:focus-visible/);
   assert.match(weeklyJs, /document\.title\s*=/);
   assert.match(viewJs, /城市背景/);

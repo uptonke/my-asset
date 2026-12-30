@@ -10,8 +10,8 @@ import { researchHistory } from './team.mjs';
 import { life } from './life.mjs';
 import { connectTwClose, monitorConnection, monitorId, projectMonitor, unknown } from './monitor.mjs';
 import { simulation } from './workflow.mjs';
-import { inspector, el } from './inspector.mjs?v=0542-r4';
-import { applyCloudPhaseCues, applyEngPhaseCues, cloudRoleVisual, colorSchemeMeta, isRealFirstMode, preferences, realMemberStatus, frameMeter, nextScale } from './display.mjs';
+import { inspector, el } from './inspector.mjs?v=0543';
+import { applyCloudPhaseCues, applyEngPhaseCues, cloudRoleVisual, colorSchemeMeta, isRealFirstMode, preferences, realMemberStatus, frameMeter, nextScale } from './display.mjs?v=0543';
 import { icon } from './icons.mjs';
 
 for (const e of document.querySelectorAll('[data-icon]')) e.prepend(icon(e.dataset.icon));

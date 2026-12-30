@@ -1,4 +1,4 @@
-import { cloudRoleLabel, cloudRoleVisual, cloudTeamView, cloudReviewView, cloudTasksView, dailyTaskView, engMemberView, engRoomView, isRealFirstMode, memberCloudResearchView, memberMatchesStatus, placeSignal, quantView, realMemberStatus, realPendingCounts, riskView, taskHistoryView, weeklyAlertView } from './display.mjs';
+import { cloudRoleLabel, cloudRoleVisual, cloudTeamView, cloudReviewView, cloudTasksView, dailyTaskView, engMemberView, engRoomView, isRealFirstMode, memberCloudResearchView, memberMatchesStatus, placeSignal, quantView, realMemberStatus, realPendingCounts, riskView, taskHistoryView, weeklyAlertView } from './display.mjs?v=0543';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -833,7 +833,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     query.value = selection.query ?? '';
     const status = node('select');
     status.setAttribute('aria-label', selection.kind === 'agents' ? '成員狀態' : '事件發生時的狀態');
-    status.add(new Option('全部狀態', ''));
+    status.add(new Option('全部狀態', 'ALL'));
     if (selection.kind === 'agents' && realFirst) {
       for (const [value, title] of [
         ['Idle', '待命中'],
@@ -849,32 +849,38 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         for (const label of ['真實待命', '真實執行中', '狀態未知', '紀錄回放', '資料不可驗證'])
           status.add(new Option(label, label));
     }
-    status.value = selection.status ?? '';
+    const normalizeStatus = value => (!value || value === 'ALL' || value === '全部狀態') ? '' : value;
+    status.value = selection.status || 'ALL';
     const syncFilters = () => {
       selection.query = query.value;
-      selection.status = status.value;
+      selection.status = normalizeStatus(status.value);
       changeKey = null;
       refresh(read());
     };
-    query.oninput = status.onchange = status.oninput = syncFilters;
+    query.oninput = syncFilters;
+    status.addEventListener('change', syncFilters);
+    status.addEventListener('input', syncFilters);
     bar.append(query, status);
     if (selection.kind !== 'agents') return [bar];
     const label = node('label', 'line', '活動來源');
     const source = node('select', 'member-source');
     for (const [value, title] of Object.entries(memberSources)) source.add(new Option(title, value));
     source.value = selection.source ?? '';
-    source.onchange = source.oninput = () => {
+    const syncSource = () => {
       selection.source = source.value;
       changeKey = null;
       refresh(read());
     };
+    source.addEventListener('change', syncSource);
+    source.addEventListener('input', syncSource);
     label.append(source);
     return [bar, label];
   }
   function matches(entry, frame = null, realFirst = false) {
+    const activeStatus = (!selected.status || selected.status === 'ALL' || selected.status === '全部狀態') ? '' : selected.status;
     if (selected.kind === 'agents') {
-      if (!memberMatchesStatus(entry, frame, realFirst, selected.status)) return false;
-    } else if (selected.status && selected.status !== (entry.monitor ? entry.monitor.label : entry.state)) {
+      if (!memberMatchesStatus(entry, frame, realFirst, activeStatus)) return false;
+    } else if (activeStatus && activeStatus !== (entry.monitor ? entry.monitor.label : entry.state)) {
       return false;
     }
     if (!selected.query) return true;
@@ -1728,6 +1734,15 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       return;
     }
     if (selected.kind === 'agents') {
+      const statusEl = detail.querySelector('.filters select');
+      const queryEl = detail.querySelector('.filters input');
+      const sourceEl = detail.querySelector('.member-source');
+      if (statusEl) {
+        const domStatus = (!statusEl.value || statusEl.value === 'ALL' || statusEl.value === '全部狀態') ? '' : statusEl.value;
+        if ((selected.status ?? '') !== domStatus) selected.status = domStatus;
+      }
+      if (queryEl && (selected.query ?? '') !== queryEl.value) selected.query = queryEl.value;
+      if (sourceEl && (selected.source ?? '') !== sourceEl.value) selected.source = sourceEl.value;
       const counts = { '': frame.agents.length, live: 0, sim: 0, stale: 0, unknown: 0 };
       const publicSource = publicTask(monitor, lastLiveAt).source;
       const members = frame.agents.filter(a => {

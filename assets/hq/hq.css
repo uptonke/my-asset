@@ -709,6 +709,12 @@ button.float:hover {
   height: 16px;
   width: 16px;
 }
+#tips .city-lock-tip {
+  display: none;
+}
+#stage.has-city:not(.portrait) #tips .city-lock-tip {
+  display: inline-flex;
+}
 #notice {
   position: absolute;
   left: 50%;
