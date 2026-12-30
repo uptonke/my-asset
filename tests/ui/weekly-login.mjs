@@ -15,6 +15,7 @@ try {
   for (const [label, width, height] of [['desktop', 1440, 900], ['mobile', 390, 844]]) {
     const page = await browser.newPage({ viewport: { width, height }, serviceWorkers: 'block' });
     const denied = [];
+    let submissions = 0;
     let interrupt = false;
     let reads = 0, signedOut = false, running = false;
     page.on('pageerror', e => denied.push(e.message));
@@ -53,6 +54,16 @@ try {
         const day = new Date(at + 28800000).toISOString().slice(0, 10);
         const stamp = new Date(at).toISOString();
         const task_id = '11111111-1111-4111-8111-111111111111';
+        if (file === '/rest/v1/rpc/aos_task_submit_v1') {
+          submissions++;
+          const body = req.postDataJSON();
+          assert.deepEqual(Object.keys(body).sort(), ['expires_at','kind','request_id']);
+          assert.equal(body.kind, 'HOLDINGS');
+          assert.match(body.request_id, /^[a-f0-9-]{36}$/);
+          assert.ok(Date.parse(body.expires_at) > Date.now() && Date.parse(body.expires_at) <= Date.now() + 45000);
+          return route.fulfill({ headers, json:{ request_id:body.request_id, kind:body.kind, day,
+            queued_at:stamp, started_at:null, finished_at:null, status:'QUEUED' } });
+        }
         if (file === '/rest/v1/rpc/morning_status_v1') return route.fulfill({ headers, json: {
           version:'AOS_MACRO_BRIEF_V1', date:day, at, count:1, headline:'合成晨報', limited:false,
         } });
@@ -86,14 +97,26 @@ try {
       denied.push(file);
       return route.abort();
     });
+    if (label === 'mobile') await page.addInitScript(() => { window.showDirectoryPicker = undefined; });
     await page.goto(origin + '/hq.html');
-    await page.click('#settings');
-    await page.getByRole('link', { name:'獨立登入雲端 HQ' }).click();
+    if (label === 'mobile') {
+      await page.click('#tasks');
+      await page.locator('.research-plan select').selectOption('daily');
+      assert.equal(await page.locator('.research-plan .primary').isVisible(), false);
+      await page.getByRole('link', { name:'登入雲端 HQ 指派' }).click();
+    } else {
+      await page.click('#settings');
+      await page.getByRole('link', { name:'獨立登入雲端 HQ' }).click();
+    }
     await page.waitForURL(origin + '/weekly-hq.html');
     await page.fill('#email', 'owner@example.invalid');
     await page.fill('#password', 'synthetic-only');
     await page.click('#login');
     const hq = page.frameLocator('iframe');
+    if (label === 'mobile') {
+      await page.locator('#dispatch').filter({ hasText:'個人研究日報' }).waitFor();
+      await page.click('#dispatch-cancel');
+    }
     const panel = hq.locator('.quant-status');
     if (label === 'desktop') await panel.filter({ hasText:'週報提醒 · 有提醒' }).waitFor({ timeout:12000 });
     await page.locator('#daily').filter({ hasText:'今日 · 部分交付' }).waitFor();
@@ -108,6 +131,17 @@ try {
     assert.equal(await page.evaluate(() => Object.keys(localStorage).some(key => key.includes('auth-token'))), false);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.screenshot({ path:path.join(output, label+'-weekly-login.png') });
+    const plan = hq.locator('.research-plan');
+    await plan.locator('textarea').fill('請分析我的持倉');
+    await plan.getByRole('button', { name:'確認雲端指派' }).click();
+    await page.locator('#dispatch').filter({ hasText:'持倉分析' }).waitFor();
+    assert.equal(submissions, 0);
+    await page.click('#dispatch-send');
+    await page.locator('#dispatch-result').filter({ hasText:'已受理' }).waitFor();
+    assert.equal(submissions, 1);
+    await plan.getByRole('button', { name:'確認雲端指派' }).click();
+    await page.locator('#dispatch-result').filter({ hasText:'不會重複送出' }).waitFor();
+    assert.equal(await page.locator('#dispatch').isVisible(), false);
     await box.locator('.cloud-replay-btn').click();
     const replay = hq.locator('.meeting-replay[data-source="live"]');
     await replay.waitFor();
@@ -170,6 +204,7 @@ try {
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     assert.equal(await page.locator('iframe').count(), 0);
     assert.ok(signedOut);
+    assert.equal(submissions, 1);
     assert.deepEqual(denied, []);
     await page.close();
   }

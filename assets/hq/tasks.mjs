@@ -76,9 +76,12 @@ const examples = [
   ['研究證據複核', '研究稽核', '逐項核對研究結論、證據來源與資料日期。'],
 ];
 
-function assignment(node, selection, session, open) {
+const cloudKinds = new Map([['holdings', 'HOLDINGS'], ['tw-close', 'TW_CLOSE'], ['daily', 'DAILY']]);
+
+function assignment(node, selection, session, open, cloudMode) {
   const { drafts } = session;
   const section = node('section', 'research-plan');
+  const cloudLogin = node('a', 'link', '登入雲端 HQ 指派');
   const instruction = node('textarea', 'research-intent');
   instruction.rows = 2;
   instruction.autocomplete = 'off';
@@ -107,10 +110,17 @@ function assignment(node, selection, session, open) {
       instruction.value && local ? '已選擇「' + local[0] + '」 · 尚未送出' : '本機辨識，請勿輸入標的、金額或私人資料。';
     owner.hidden = description.hidden = unresolved;
     owner.textContent = role ?? '';
+    cloudLogin.hidden = cloudMode || !local;
+    if (!cloudLogin.hidden) cloudLogin.href = './weekly-hq.html#assign-' + cloudKinds.get(choices.value);
+    submit.hidden = !!local && !cloudMode && typeof window.showDirectoryPicker !== 'function';
     description.textContent = scope ?? '';
+    if (local) description.textContent = cloudMode || submit.hidden
+      ? '依既有雲端授權研究，確認後才派送。僅傳送任務代碼、請求編號與效期。'
+      : '本機模式 · ' + scope;
     note.hidden = !!local || unresolved;
     submit.disabled = unresolved || (!local && drafts.has(kinds[index]));
     submit.textContent = unresolved ? '請選擇研究任務' : action ?? (submit.disabled ? '已加入草稿' : '加入範例草稿');
+    if (cloudMode && local) submit.textContent = '確認雲端指派';
     list.replaceChildren();
     for (const kind of drafts.keys()) {
       const [title, name] = examples[kinds.indexOf(kind)];
@@ -140,13 +150,17 @@ function assignment(node, selection, session, open) {
   };
   submit.onclick = () => {
     if (submit.disabled) return;
+    if (cloudMode && cloudKinds.has(choices.value)) {
+      window.parent.postMessage('AOS_PLAN_' + cloudKinds.get(choices.value), location.origin);
+      return;
+    }
     if (localPlans.has(choices.value)) return open({ kind: 'grants', plan: choices.value });
     session.assign(kinds[Number(choices.value) - 1]);
     render();
     choices.focus();
   };
   render();
-  section.append(node('h3', '', '指派研究任務'), instruction, hint, choices, owner, description, note, submit, list);
+  section.append(node('h3', '', '指派研究任務'), instruction, hint, choices, owner, cloudLogin, description, note, submit, list);
   return section;
 }
 
@@ -162,7 +176,7 @@ const phaseTime = new Intl.DateTimeFormat('zh-TW', {
   hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
 });
 
-export function taskPanel(node, selection, session, open, onSelectMeeting = null) {
+export function taskPanel(node, selection, session, open, onSelectMeeting = null, cloudMode = false) {
   const panel = node('section', 'task-board');
   const switches = node('div', 'task-switch');
   const aos = node('button', '', 'AOS 任務');
@@ -340,7 +354,7 @@ export function taskPanel(node, selection, session, open, onSelectMeeting = null
     cloudBox.dataset.source = view.source;
     cloudHead.dataset.source = view.source;
     cloudHead.textContent = view.head;
-    cloudScope.textContent = view.scope;
+    cloudScope.textContent = cloudMode ? '在「指派研究任務」確認送出，這裡顯示最近 20 筆狀態。私人正文與審核請至投資終端機。' : view.scope;
     cloudLink.href = view.href;
     cloudList.hidden = !view.items.length;
     cloudList.replaceChildren(...view.items.map(item => {
@@ -385,7 +399,7 @@ export function taskPanel(node, selection, session, open, onSelectMeeting = null
     }));
   }
   research.className = 'aos-research-stack';
-  research.append(monitor, teamTask, cloudBox, researchLink(node, open), assignment(node, selection, session, open));
+  research.append(monitor, teamTask, cloudBox, researchLink(node, open), assignment(node, selection, session, open, cloudMode));
   const simulation = node('div', 'sim-tasks');
   simulation.dataset.source = 'sim';
   const filter = node('select');

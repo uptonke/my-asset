@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self' https://unpkg.com/@supabase/supabase-js@2.121.0/dist/umd/supabase.js; style-src 'self'; img-src data:; frame-src 'self'; connect-src https://yrccanqxzrcoknzabifz.supabase.co/auth/v1/ https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_weekly_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/morning_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_tw_close_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_hq_research_v1 https://api.github.com/repos/uptonke/my-asset/pulls https://api.github.com/repos/uptonke/my-asset/actions/runs">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self' https://unpkg.com/@supabase/supabase-js@2.121.0/dist/umd/supabase.js; style-src 'self'; img-src data:; frame-src 'self'; connect-src https://yrccanqxzrcoknzabifz.supabase.co/auth/v1/ https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_weekly_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/morning_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_tw_close_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_hq_research_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_task_submit_v1 https://api.github.com/repos/uptonke/my-asset/pulls https://api.github.com/repos/uptonke/my-asset/actions/runs">
     <title>雲端登入 · AOS 研究總部</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="assets/css/weekly-hq.css">
@@ -16,7 +16,7 @@
       <form id="access" method="post">
         <strong>AOS / 研究總部</strong>
         <h1>連接雲端 HQ</h1>
-        <p>使用投資終端機帳號登入，查看晨報、盤後行情、日報及週報狀態、任務歷史、審核結果與協作回放。私人正文與審核操作留在終端機。重新整理後需再次登入。</p>
+        <p>使用投資終端機帳號登入，確認派送雲端研究，查看晨報、盤後行情、日報及週報狀態、任務歷史、審核結果與協作回放。私人正文與審核操作留在終端機。重新整理後需再次登入。</p>
         <label>電子郵件<input type="email" id="email" autocomplete="username" required></label>
         <label>密碼<input type="password" id="password" autocomplete="current-password" required></label>
         <button id="login" disabled>登入並開啟 HQ</button>
@@ -29,6 +29,15 @@
         <button id="logout">登出 HQ</button>
       </header>
       <output id="notice" role="status">正在載入登入服務…</output>
+      <output id="dispatch-result" role="status" hidden></output>
+      <dialog id="dispatch" aria-labelledby="dispatch-title">
+        <strong>雲端 HQ · 指派研究任務</strong>
+        <h2 id="dispatch-title"></h2>
+        <p>雲端執行器會依既有授權讀取持倉、交易與 NAV，並在雲端保存私人報告。HQ 僅顯示狀態，正文請至投資終端機查看。</p>
+        <p>只執行研究，不會下單。輸入的文字不會送出。</p>
+        <button id="dispatch-cancel" autofocus>取消</button>
+        <button id="dispatch-send">送出雲端研究</button>
+      </dialog>
     </main>
   </body>
 </html>
