@@ -1044,6 +1044,35 @@ export function applyEngPhaseCues(sample, scene, eng) {
   }
 }
 
+export function macroCompassView(compass, terminalHref = './index.html') {
+  const baseHref = typeof terminalHref === 'string' && terminalHref.trim() ? terminalHref.split('#')[0] : './index.html';
+  const href = baseHref + '#macro';
+  if (!compass || typeof compass !== 'object') {
+    return {
+      source: 'unknown',
+      tone: 'idle',
+      head: '每週景氣羅盤尚未核對',
+      summary: '請由雲端 HQ 或投資終端機連線以讀取每週總經景氣狀態。',
+      scope: '唯讀公開總經指標（Yahoo／FRED），不含個人組合數據或研究正文。',
+      href,
+    };
+  }
+  const stale = compass.status === 'STALE' || compass.fresh === false;
+  const degraded = compass.status === 'DEGRADED';
+  const alert = compass.regime === '系統性警戒' || compass.label === '系統性危機';
+  const tone = alert ? 'alert' : (stale || degraded || compass.regime === '偏空防守') ? 'warn' : 'ok';
+  const statusTag = stale ? '已過期' : degraded ? '來源部分缺件' : 'LIVE';
+  const scoreText = Number.isFinite(compass.score) ? Number(compass.score).toFixed(2) : '—';
+  return {
+    source: stale ? 'stale' : 'live',
+    tone,
+    head: '每週景氣羅盤 · ' + statusTag + ' · ' + compass.regime,
+    summary: '調整後分數 ' + scoreText + ' / 100（' + compass.label + '）· FRED ' + compass.fredStatus + ' · 基準日 ' + compass.asOf,
+    scope: '每週一自動更新；僅投影公開總經燈號與新鮮度，完整 FRED 指標與深度分析請至投資終端機查看。',
+    href,
+  };
+}
+
 export function isRealFirstMode(frame, showSimTasks = false) {
   if (showSimTasks === true) return false;
   if (!frame || typeof frame !== 'object') return false;
@@ -1052,6 +1081,7 @@ export function isRealFirstMode(frame, showSimTasks = false) {
     frame.cloudReviews ||
     frame.cloudWeekly ||
     frame.engStatus ||
+    frame.macroCompass ||
     frame.quant ||
     frame.quantWeekly ||
     frame.cloudMonitor?.live ||
@@ -1121,8 +1151,15 @@ export function realMemberStatus(agent, frame) {
   if ((agent.id === 8 || agent.id === 9) && quantView(frame).source === 'live') {
     return { text: '量化連線中', live: true, tone: 'ok' };
   }
-  if (agent.id === 10 && frame?.morningLive) {
-    return { text: '晨報已連線', live: true, tone: 'ok' };
+  if (agent.id === 10) {
+    if (frame?.macroCompass) {
+      const mv = macroCompassView(frame.macroCompass);
+      if (mv.tone === 'alert') return { text: '景氣系統性警戒', live: true, tone: 'alert' };
+      if (mv.source === 'stale') return { text: '景氣羅盤過期', live: true, tone: 'warn' };
+      if (mv.tone === 'warn') return { text: '景氣 · ' + frame.macroCompass.regime, live: true, tone: 'warn' };
+      return { text: frame.morningLive ? '晨報＋景氣連線中' : '景氣 · ' + frame.macroCompass.regime, live: true, tone: 'ok' };
+    }
+    if (frame?.morningLive) return { text: '晨報已連線', live: true, tone: 'ok' };
   }
   return { text: '待命中', live: false, tone: 'idle' };
 }

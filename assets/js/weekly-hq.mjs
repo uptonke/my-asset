@@ -2,6 +2,7 @@ import { createReview } from './hq-review.mjs?v=r4';
 import { createDispatch } from './hq-dispatch.mjs?v=r5';
 import { publicSnapshot, researchSnapshot } from './hq-research.mjs';
 import { weeklyStatus } from './aos-weekly-status.mjs';
+import { macroStatus } from './aos-macro-status.mjs?v=0544';
 import { readEngStatus } from './eng-status.mjs';
 
 const form = document.querySelector('#access');
@@ -41,6 +42,7 @@ const sources = [
   ['twclose', '盤後', 'aos_tw_close_status_v1'],
   ['cloud-tasks', '日報及研究任務', 'aos_hq_research_v1'],
   ['eng', '工程部', 'github'],
+  ['compass', '景氣羅盤', 'aos_macro_status_v1'],
 ];
 
 function connect(client) {
@@ -57,11 +59,12 @@ function connect(client) {
     const channel = new BroadcastChannel(key);
     const research = name === 'cloud-tasks';
     const eng = name === 'eng';
-    const ttl = eng ? 300000 : research || name === 'weekly' ? 15000 : 80000;
+    const compass = name === 'compass';
+    const ttl = eng || compass ? 300000 : research || name === 'weekly' ? 15000 : 80000;
     const recover = research || name === 'weekly';
     let nextRead = 0;
     let pending = null, selected = null, snapshot = null, lastMeeting = 0;
-    let expiry = setTimeout(fail, eng ? 20000 : 15000);
+    let expiry = setTimeout(fail, eng || compass ? 20000 : 15000);
 
     function close() {
       clearTimeout(expiry);
@@ -88,7 +91,7 @@ function connect(client) {
         missing.set(name, message + '（將自動重查）');
       } else {
         close();
-        if (eng) return;
+        if (eng || (compass && !denied)) return;
         missing.set(name, denied ? label + '授權無法核對' : message);
       }
       refreshNotice();
@@ -124,6 +127,11 @@ function connect(client) {
         if (age < 0 || age >= 15000 || !result || result.error) return fail();
         if (eng) {
           channel.postMessage(result);
+        } else if (compass) {
+          if (result.data === null) return fail();
+          const status = macroStatus(result);
+          if (!status) return fail();
+          channel.postMessage({ sent, status });
         } else if (name === 'weekly') {
           if (result.data === null) return fail('目前無可核對週報');
           const status = weeklyStatus(result);
@@ -158,7 +166,7 @@ function connect(client) {
   });
   frame = document.createElement('iframe');
   frame.title = 'AOS 研究總部';
-  frame.src = './hq.html?v=0543#' + keys.join('&');
+  frame.src = './hq.html?v=0544#' + keys.join('&');
   frame.allowFullscreen = true;
   frame.addEventListener('load', () => dispatch.ready(), { once:true });
   document.querySelector('main').append(frame);
