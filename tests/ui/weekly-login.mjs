@@ -126,7 +126,16 @@ try {
       denied.push(file);
       return route.abort();
     });
-    if (label === 'mobile') await page.addInitScript(() => { window.showDirectoryPicker = undefined; });
+    if (label === 'mobile') await page.addInitScript(() => {
+      window.showDirectoryPicker = undefined;
+      if (window !== window.top || location.pathname !== '/weekly-hq.html') return;
+      function drop(event) {
+        if (typeof event.data !== 'string' || !event.data.startsWith('AOS_REVIEW_')) return;
+        event.stopImmediatePropagation();
+        window.removeEventListener('message', drop);
+      }
+      window.addEventListener('message', drop);
+    });
     await page.goto(origin + '/hq.html');
     if (label === 'mobile') {
       await page.click('#tasks');
@@ -179,6 +188,12 @@ try {
     await hq.locator('#pending').click();
     const review = page.locator('#review');
     const openReview = hq.getByRole('button', { name:'私人審閱' });
+    if (label === 'mobile') {
+      await openReview.click();
+      await hq.getByRole('link', { name:'重新登入最新版雲端 HQ' }).waitFor();
+      assert.equal(await review.isVisible(), false);
+      assert.equal(writes, 0);
+    }
     await openReview.click();
     await page.click('#review-load');
     await review.filter({ hasText:'無法核對' }).waitFor();

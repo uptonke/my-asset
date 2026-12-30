@@ -996,8 +996,30 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
           if (item.partial) meta.append(node('span', 'task-origin', '部分交付 · 晨報缺件或過期'));
           if (canReview) {
             const review = node('button', 'cloud-jump-link', '私人審閱');
-            review.onclick = () => window.parent.postMessage('AOS_REVIEW_' + item.taskId, location.origin);
-            meta.append(review);
+            const feedback = node('span', 'task-history-scope');
+            feedback.setAttribute('role', 'status');
+            review.onclick = () => {
+              review.disabled = true;
+              feedback.textContent = '正在開啟私人審閱…';
+              const { port1, port2 } = new MessageChannel();
+              const timeout = setTimeout(() => {
+                port1.close();
+                review.disabled = false;
+                feedback.textContent = '雲端 HQ 未回應，請重新登入後再試。';
+                const login = node('a', 'cloud-jump-link', '重新登入最新版雲端 HQ');
+                login.href = './weekly-hq.html?v=q15b';
+                login.target = '_top';
+                feedback.append(login);
+              }, 2500);
+              port1.onmessage = ({ data }) => {
+                clearTimeout(timeout);
+                port1.close();
+                review.disabled = false;
+                feedback.textContent = data === 'OPEN' ? '' : '無法核對待審項目，請按上方「重新連接」更新清單。';
+              };
+              window.parent.postMessage('AOS_REVIEW_' + item.taskId, location.origin, [port2]);
+            };
+            meta.append(review, feedback);
           } else if (item.reportHref) {
             const jump = node('a', 'cloud-jump-link', item.state === 'AWAITING_REVIEW' ? '至終端機審閱' : '開啟此報告');
             jump.href = item.reportHref;

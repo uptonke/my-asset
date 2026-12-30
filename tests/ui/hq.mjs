@@ -511,7 +511,7 @@ async function delayedNavigation() {
   const ready = new Promise((resolve) => {
     release = resolve;
   });
-  await page.route('**/assets/hq/main.mjs', async (route) => {
+  await page.route(requestUrl => requestUrl.pathname === '/assets/hq/main.mjs', async (route) => {
     await ready;
     await route.fallback();
   });
