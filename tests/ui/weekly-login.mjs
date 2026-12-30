@@ -179,6 +179,20 @@ try {
     await hq.locator('#pending').click();
     const review = page.locator('#review');
     const openReview = hq.getByRole('button', { name:'私人審閱' });
+    if (label === 'mobile') {
+      await page.evaluate(() => {
+        function drop(event) {
+          if (typeof event.data !== 'string' || !event.data.startsWith('AOS_REVIEW_')) return;
+          event.stopImmediatePropagation();
+          window.removeEventListener('message', drop, true);
+        }
+        window.addEventListener('message', drop, true);
+      });
+      await openReview.click();
+      await hq.getByRole('link', { name:'重新登入最新版雲端 HQ' }).waitFor();
+      assert.equal(await review.isVisible(), false);
+      assert.equal(writes, 0);
+    }
     await openReview.click();
     await page.click('#review-load');
     await review.filter({ hasText:'無法核對' }).waitFor();

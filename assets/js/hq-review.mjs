@@ -35,7 +35,7 @@ export function createReview(client, owner, frame) {
         typeof event.data !== 'string' || !event.data.startsWith('AOS_REVIEW_') || document.querySelector('dialog[open]')) return;
     const id = event.data.slice('AOS_REVIEW_'.length);
     const task = eligible(id);
-    if (!task) return;
+    if (!task) return event.ports[0]?.postMessage('UNVERIFIED');
     current = { id, task, uid:owner() };
     const kind = { HOLDINGS:'持倉分析', TW_CLOSE:'台股盤後分析', DAILY:'個人研究日報' }[task.kind];
     field('title').textContent = kind + ' · ' + task.day + '（臺北） · ' + id.slice(0,8) +
@@ -43,6 +43,7 @@ export function createReview(client, owner, frame) {
     reset(pending.has(id) ? '上次決定尚未確認，請先核對回執。' : '報告可能包含私人資產資料，請確認周遭環境。');
     field(pending.has(id) ? 'check' : 'load').hidden = false;
     dialog.showModal();
+    event.ports[0]?.postMessage('OPEN');
   });
   field('close').onclick = close;
   dialog.oncancel = close;
