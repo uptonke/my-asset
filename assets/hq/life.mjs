@@ -79,11 +79,12 @@ const approval = (i) =>
       ? point(2, -7.5 - (i - 2) * 0.78, 0.12, Math.PI)
       : point(2, -6.66 + (i - 9) * 0.84, 0.14, Math.PI);
 const patrol = [point(2, -6, 4.5), point(2, 3.5, 0.5), point(2, 6.5, 4.5), point(2, -7, 0.5)];
+// Chairman (id=0) remains seated in her office receiving visits from department heads;
+// 2F department staff visit colleagues and brief the Chairman.
 const floor2Peers = new Map([
-  [0, [4, 10, 8]],
   [4, [8, 6, 10, 0]],
   [5, [4, 8, 9]],
-  [6, [12, 4, 8]],
+  [6, [12, 4, 8, 0]],
   [7, [6, 12, 9]],
   [8, [9, 4, 10, 6]],
   [9, [8, 10, 7]],

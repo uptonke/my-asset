@@ -39,6 +39,7 @@ test('2F staff naturally walk to visit 2F colleagues and chat without manual ass
   const r2 = run();
   assert.ok(r1.walked.length >= 4, `expected at least 4 distinct 2F staff to walk, got ${r1.walked.length}`);
   assert.ok(r1.chatted.length >= 2, `expected at least 2 distinct 2F staff to chat at colleague desks, got ${r1.chatted.length}`);
+  assert.ok(!r1.walked.includes(0), 'Chairman Ada Chen stays seated at her desk receiving visits');
   assert.deepEqual(r1.walked, r2.walked, '2F ambient movement must be deterministic');
   assert.deepEqual(r1.snapshot.map(p => [p.x, p.z, p.floorId]), r2.snapshot.map(p => [p.x, p.z, p.floorId]));
 });
