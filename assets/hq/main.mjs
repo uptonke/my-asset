@@ -1,3 +1,4 @@
+import { debateController } from './debate.mjs';
 import { connectQuant } from './quant.mjs';
 import { connectWeeklyStatus } from './weekly-status.mjs';
 import { connectEngStatus } from './eng-status.mjs';
@@ -11,10 +12,10 @@ import { parseLaunchHash } from './launch.mjs?v=0546';
 import { taipeiClock, rooms, stateName } from './office.mjs';
 import { departmentConnection, projectTeam, researchStep } from './department.mjs';
 import { researchHistory } from './team.mjs';
-import { life, projectReplay } from './life.mjs?v=r6';
+import { life, projectReplay } from './life.mjs?v=r7';
 import { connectTwClose, monitorConnection, monitorId, projectMonitor, unknown } from './monitor.mjs';
 import { simulation } from './workflow.mjs';
-import { inspector, el } from './inspector.mjs?v=0546';
+import { inspector, el } from './inspector.mjs?v=0546-r3';
 import { applyCloudPhaseCues, applyEngPhaseCues, cloudRoleVisual, colorSchemeMeta, isRealFirstMode, preferences, realMemberStatus, frameMeter, nextScale } from './display.mjs?v=0546';
 import { icon } from './icons.mjs';
 
@@ -74,23 +75,33 @@ function wallKey(wall) {
 let activeWall = currentWall(),
   lastWallKey = wallKey(activeWall);
 let followedTask = null, seatedTask = null;
+const debate = cloudMode ? debateController(() => {
+  if (debate.state.pending) meetingReplayCtrl.stop();
+  frame = readFrame(seconds);
+  ui.refresh(frame);
+  wake();
+}, () => el('reduced').checked) : null;
 function readFrame(t, wall = activeWall) {
   const sample = projectMonitor(projectTeam(office.read(t, wall), department), activeMonitor());
   const running = followedTask && cloudTasks?.tasks.find(row => row.request_id === followedTask && row.status === 'RUNNING');
   const liveSession = running && (!department || department.state === 'UNKNOWN') ? running : null;
-  const cloudVisual = liveSession ? null : cloudRoleVisual({ department, cloudTasks, cloudMode });
+  const session = debate?.state;
+  const available = !liveSession && !cloudMeeting?.playing && (!department || department.state === 'UNKNOWN');
+  const generating = available && (session?.pending || session?.phase) ? session : null;
+  const speaker = available && session?.playing ? session.turns[session.index].role : null;
+  const cloudVisual = liveSession || generating || speaker ? null : cloudRoleVisual({ department, cloudTasks, cloudMode });
   const pinnedId = cloudMeeting?.playing ? null : (cloudVisual?.role?.member.id ?? null);
   const cloudHandoff = !cloudMeeting?.playing && cloudVisual?.handoff?.from && cloudVisual?.handoff?.to
     ? { from: cloudVisual.handoff.from.id, to: cloudVisual.handoff.to.id }
     : null;
-  const base = world.advance(t, { ...sample, liveSession }, wall, pinnedId, cloudHandoff);
+  const base = world.advance(t, { ...sample, liveSession:liveSession ?? generating }, wall, pinnedId, cloudHandoff);
   if (liveSession && base.liveGroup?.present.length === 3) seatedTask = liveSession.request_id;
-  const scene = department && department.state !== 'UNKNOWN' ? base : projectReplay(base, cloudMeeting);
+  const scene = department && department.state !== 'UNKNOWN' ? base : projectReplay(base, cloudMeeting, speaker);
   applyCloudPhaseCues(sample, scene, cloudVisual, Boolean(cloudMeeting?.playing));
   applyEngPhaseCues(sample, scene, engStatus);
   const showSimTasks = Boolean(el('showSimTasks')?.checked);
   const morningLive = Boolean(ui?.morningLive);
-  return { ...sample, liveSession, cloudMode, showSimTasks, morningLive, cloudMonitor, department, quant, expiredQuant, quantWeekly, cloudWeekly, engStatus, macroCompass, opsStatus, croStatus, shadowStatus, cloudTasks, cloudReviews, cloudMeeting, followedTask, scene };
+  return { ...sample, debate, generating, liveSession, cloudMode, showSimTasks, morningLive, cloudMonitor, department, quant, expiredQuant, quantWeekly, cloudWeekly, engStatus, macroCompass, opsStatus, croStatus, shadowStatus, cloudTasks, cloudReviews, cloudMeeting, followedTask, scene };
 }
 function save() {
   try {
@@ -305,7 +316,7 @@ function tick(now) {
     frame = readFrame(seconds, activeWall);
     ui.refresh(frame);
   } else {
-    world.advance(seconds, frame, activeWall);
+    world.advance(seconds, frame.generating ? { ...frame, liveSession:frame.generating } : frame, activeWall);
   }
   const isNight = !!frame.scene.night;
   const jumpLabel = nightOverride === null
@@ -493,7 +504,10 @@ el('jumpTime').onclick = () => {
 };
 el('reduced').onchange = () => {
   remember({ reduced: el('reduced').checked });
-  if (el('reduced').checked) meetingReplayCtrl.stop();
+  if (el('reduced').checked) {
+    debate?.stop();
+    meetingReplayCtrl.stop();
+  }
   stop();
   diagnostics();
   wake();

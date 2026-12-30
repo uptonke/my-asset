@@ -1,3 +1,4 @@
+import { createDebateGateway } from '../../supabase/functions/aos-gemini-debate/gateway.mjs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -16,6 +17,21 @@ try {
   for (const [label, width, height] of [['desktop', 1440, 900], ['mobile', 390, 844]]) {
     const page = await browser.newPage({ viewport: { width, height }, serviceWorkers: 'block' });
     const denied = [];
+    let modelCalls = 0;
+    const config = { SUPABASE_URL:project, SUPABASE_ANON_KEY:'fixture', GEMINI_API_KEY:'fixture-only',
+      AGENT_OWNER_UID:'00000000-0000-4000-8000-000000000001', AOS_DEBATE_BUDGET:JSON.stringify({
+        rounds:1, input_rate:1000000, output_rate:2000000, max_usd_micros:30000, expires_at:'2099-01-01T00:00:00Z',
+      }) };
+    const gateway = createDebateGateway(name => config[name], async endpoint => {
+      if (endpoint === project + '/auth/v1/user') return Response.json({
+        id:config.AGENT_OWNER_UID, role:'authenticated', is_anonymous:false,
+      });
+      modelCalls++;
+      const text = JSON.stringify({ text:'合成發言 ' + modelCalls, stance:'OPEN', refs:['A'] });
+      return Response.json({ modelVersion:'gemini-3.8-flash', candidates:[{ finishReason:'STOP',
+        content:{ role:'model', parts:[{ text }] } }],
+        usageMetadata:{ promptTokenCount:100, candidatesTokenCount:40, thoughtsTokenCount:10, totalTokenCount:150 } });
+    });
     let submissions = 0, meetingId = null, gathering = false;
     let followups = 0, receipt = null, writes = 0, wrongVersion = true;
     const report = '合成私人研究 <b>原文</b>';
@@ -54,6 +70,11 @@ try {
           return route.fulfill({ headers, status:204 });
         }
         assert.equal(req.headers().authorization, 'Bearer synthetic-access');
+        if (file === '/functions/v1/aos-gemini-debate') {
+          const res = await gateway(new Request(req.url(), { method:'POST', body:req.postData(),
+            headers:{ 'content-type':'application/json', authorization:'Bearer synthetic.owner.jwt', accept:req.headers().accept } }));
+          return route.fulfill({ status:res.status, headers, contentType:res.headers.get('content-type'), body:await res.text() });
+        }
         const at = Date.now() - 1000;
         const day = new Date(at + 28800000).toISOString().slice(0, 10);
         const stamp = new Date(at).toISOString();
@@ -211,6 +232,21 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.screenshot({ path:path.join(output, label+'-weekly-login.png') });
     await box.locator('.cloud-replay-btn').click();
+    const debate = hq.locator('.debate');
+    const preview = debate.getByRole('button', { name:'預覽題目與費用' });
+    await preview.click();
+    await page.locator('#debate p').filter({ hasText:'US$0.027648' }).waitFor();
+    await page.click('#debate-cancel');
+    assert.equal(modelCalls, 0);
+    await preview.click();
+    await page.click('#debate-confirm');
+    await debate.locator('article').nth(2).filter({ hasText:'合成發言 3' }).waitFor();
+    assert.equal(modelCalls, 3);
+    await debate.locator('.debate-status').scrollIntoViewIfNeeded();
+    assert.ok(await debate.evaluate(el => el.scrollWidth <= el.clientWidth));
+    await page.screenshot({ path:path.join(output, label+'-gemini-debate.png') });
+    await debate.getByRole('button', { name:'清除紀錄' }).click();
+    assert.equal(await debate.locator('article').count(), 0);
     const agenda = hq.locator('.meeting-agenda');
     const choice = agenda.getByRole('combobox', { name:'研究議題' });
     const question = agenda.getByRole('textbox', { name:'自訂研究問題' });

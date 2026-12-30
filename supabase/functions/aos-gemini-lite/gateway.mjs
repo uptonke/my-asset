@@ -97,7 +97,7 @@ export function ownerGateway(env, fetcher, reject, run) {
       return reject('AUTH_UNAVAILABLE', 503);
     }
     const active = () => enabled && env('GEMINI_API_KEY') === key && env('AGENT_OWNER_UID') === owner && env('SUPABASE_URL') === url;
-    return run(request, key, active);
+    return run(request, key, active, req);
   }
 
   return async req => {

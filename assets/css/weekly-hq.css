@@ -99,7 +99,7 @@ header .hq-ver { font-size: .75rem; font-weight: 600; color: var(--muted); }
 iframe { width: 100%; flex: 1 1 auto; height: 0; border: none; }
 main:has(iframe) { height: 100dvh; }
 main:has(iframe) output:empty { display: none; }
-#review, #dispatch {
+#review, #dispatch, #debate {
   width: min(25rem, 92%);
   padding: 1.25rem;
   border: 1px solid color-mix(in srgb, var(--edge) 50%, transparent);
@@ -107,9 +107,9 @@ main:has(iframe) output:empty { display: none; }
   color: var(--ink);
   background: var(--surface);
 }
-#review::backdrop, #dispatch::backdrop { background: #071826a8; }
-#review h2, #dispatch h2 { margin: .4rem 0; font-size: 1.35rem; }
-#review-approve, #dispatch-send { background: var(--accent-btn); color: white; border: none; }
+#review::backdrop, #dispatch::backdrop, #debate::backdrop { background: #071826a8; }
+#review h2, #dispatch h2, #debate h2 { margin: .4rem 0; font-size: 1.35rem; }
+#review-approve, #dispatch-send, #debate-confirm { background: var(--accent-btn); color: white; border: none; }
 #dispatch-result { background: var(--accent-soft); color: var(--accent-soft-ink); }
 #review { width: min(42rem, 94%); max-height: 92dvh; }
 #review-close { float: right; }
@@ -127,3 +127,4 @@ main:has(iframe) output:empty { display: none; }
 }
 #review-reason { min-height: 44px; margin: 0 .4rem .5rem; font: inherit; }
 #review-return { color: var(--danger); }
+#debate p { white-space: pre-line; line-height: 1.65; overflow-wrap: anywhere; }

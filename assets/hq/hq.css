@@ -4215,3 +4215,19 @@ time {
     50% { transform: translateY(-4px) scale(1.1); }
   }
 }
+.debate {
+  margin-block: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.debate h3, .debate p { margin: 0 0 .5rem; }
+.debate-status { color: var(--blue); font-weight: 650; margin-bottom: 8px; }
+.debate article { border-left: 3px solid var(--edge); padding: 8px 10px; margin-block: 10px; }
+.debate article.speaking { border-color: var(--blue); background: var(--pale); }
+.debate small { display: block; color: var(--muted); }
+.debate summary { cursor: pointer; padding-block: 8px; }
+.debate button { min-height: 44px; }
+.debate-line { padding: 10px; border-radius: 10px; background: var(--pale); }

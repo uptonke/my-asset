@@ -1,3 +1,4 @@
+import { createDebate } from './hq-debate.mjs';
 import { createReview } from './hq-review.mjs?v=r4';
 import { createDispatch } from './hq-dispatch.mjs?v=r5';
 import { publicSnapshot, researchSnapshot } from './hq-research.mjs';
@@ -17,9 +18,10 @@ const notice = document.querySelector('#notice');
 const password = document.querySelector('#password');
 const daily = document.querySelector('#daily');
 const channels = new Map();
-let owner, frame, dispatch, review;
+let owner, frame, dispatch, review, debate;
 
 function clear(message) {
+  debate?.clear();
   dispatch?.clear(!owner);
   review?.clear(!owner);
   for (const close of [...channels.values()]) close();
@@ -191,7 +193,7 @@ function connect(client) {
   });
   frame = document.createElement('iframe');
   frame.title = 'AOS 研究總部';
-  frame.src = './hq.html?v=0546#' + keys.join('&');
+  frame.src = './hq.html?v=0546-r3#' + keys.join('&');
   frame.allowFullscreen = true;
   frame.addEventListener('load', () => dispatch.ready(), { once:true });
   document.querySelector('main').append(frame);
@@ -202,10 +204,11 @@ function start() {
     notice.textContent = '登入服務無法使用。請使用支援此功能的瀏覽器直接開啟本頁。';
     return;
   }
-  const client = window.supabase.createClient('https://yrccanqxzrcoknzabifz.supabase.co',
-    'sb_publishable_lDfwRDxgMhzRwVk0-Qu3vg_9HTmTFZy', {
+  const apiKey = 'sb_publishable_lDfwRDxgMhzRwVk0-Qu3vg_9HTmTFZy';
+  const client = window.supabase.createClient('https://yrccanqxzrcoknzabifz.supabase.co', apiKey, {
       auth: { storageKey: 'aos-weekly-hq', persistSession: false, detectSessionInUrl: false, autoRefreshToken: true },
     });
+  debate = createDebate(client, () => owner, () => frame, apiKey);
   dispatch = createDispatch(client, () => owner, () => frame);
   review = createReview(client, () => owner, () => frame);
   client.auth.onAuthStateChange((event, session) => {

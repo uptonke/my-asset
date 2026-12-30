@@ -59,7 +59,7 @@ function opinion(text) {
 }
 
 export function createDebateGateway(env, fetcher = fetch) {
-  return ownerGateway(env, fetcher, fail, async (request, key, active) => {
+  return ownerGateway(env, fetcher, fail, async (request, key, active, req) => {
     const raw = env('AOS_DEBATE_BUDGET');
     let policy;
     try {
@@ -74,44 +74,64 @@ export function createDebateGateway(env, fetcher = fetch) {
       return json({ ...binding, enabled, payload_sha256, provider_attempted:false });
     if (request.payload_sha256 !== payload_sha256) return fail('INVALID_REQUEST', 400);
     if (!enabled) return fail('DISABLED', 503);
-    const turns = [], counts = [];
-    const deadline = Date.now() + 110000;
-    let attempts = 0, cost = 0;
-    try {
-      for (let i = 0; i < policy.max_calls; i++) {
-        const role = roles[i % 3];
-        const reply_to = i === 0 ? [] : role === 'CRO' ? [i] : [i-1, i];
-        const body = JSON.stringify({
-          systemInstruction:{ parts:[{ text:rules + instructions[role] }] },
-          contents:[{ role:'user', parts:[{ text:canonical({ ...topic, role, reply_to, turns }) }] }],
-          generationConfig,
-        });
-        if (!active() || env('AOS_DEBATE_BUDGET') !== raw || Date.now() >= Date.parse(policy.expires_at) ||
-            Date.now() >= deadline || new TextEncoder().encode(body).length > inputUpper)
-          return fail('STOPPED', 503, attempts);
-        attempts++;
-        const response = await fetcher(endpoint, {
-          method:'POST', redirect:'error', signal:AbortSignal.timeout(Math.min(30000, Math.max(1, deadline - Date.now()))),
-          headers:{ 'Content-Type':'application/json', 'x-goog-api-key':key }, body,
-        });
-        if (response.status !== 200) return fail('PROVIDER_ERROR', 502, attempts);
-        const part = await candidate(response);
-        if (!part) return fail('RESPONSE_REJECTED', 502, attempts);
-        const meta = usage(part.meta);
-        const input = meta.input_tokens;
-        const output = meta.total_tokens - input;
-        if (!input || !meta.output_tokens || !meta.total_tokens || input > inputUpper || output > generationConfig.maxOutputTokens)
-          return fail('USAGE_UNVERIFIED', 502, attempts);
-        cost += Number((BigInt(input) * BigInt(policy.input_rate) + BigInt(output) * BigInt(policy.output_rate) + 999999n) / 1000000n);
-        counts.push(meta);
-        turns.push({ role, reply_to, ...opinion(part.text) });
+    if (req.headers.get('accept') !== 'application/x-ndjson') return generate(() => true);
+    let cancelled = false;
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      async start(controller) {
+        const send = value => {
+          if (cancelled) return false;
+          controller.enqueue(encoder.encode(JSON.stringify(value) + '\n'));
+          return true;
+        };
+        const result = await generate(send);
+        if (send(await result.json())) controller.close();
+      },
+      cancel() { cancelled = true; },
+    });
+    return new Response(stream, { headers:{ 'Content-Type':'application/x-ndjson', 'Cache-Control':'no-store' } });
+
+    async function generate(progress) {
+      const turns = [], counts = [];
+      const deadline = Date.now() + 110000;
+      let attempts = 0, cost = 0;
+      try {
+        for (let i = 0; i < policy.max_calls; i++) {
+          const role = roles[i % 3];
+          const reply_to = i === 0 ? [] : role === 'CRO' ? [i] : [i-1, i];
+          const body = JSON.stringify({
+            systemInstruction:{ parts:[{ text:rules + instructions[role] }] },
+            contents:[{ role:'user', parts:[{ text:canonical({ ...topic, role, reply_to, turns }) }] }],
+            generationConfig,
+          });
+          if (!active() || env('AOS_DEBATE_BUDGET') !== raw || Date.now() >= Date.parse(policy.expires_at) ||
+              Date.now() >= deadline || new TextEncoder().encode(body).length > inputUpper)
+            return fail('STOPPED', 503, attempts);
+          if (req.signal.aborted || !progress({ seq:i+1, role })) return fail('STOPPED', 503, attempts);
+          attempts++;
+          const response = await fetcher(endpoint, {
+            method:'POST', redirect:'error', signal:AbortSignal.timeout(Math.min(30000, Math.max(1, deadline - Date.now()))),
+            headers:{ 'Content-Type':'application/json', 'x-goog-api-key':key }, body,
+          });
+          if (response.status !== 200) return fail('PROVIDER_ERROR', 502, attempts);
+          const part = await candidate(response);
+          if (!part) return fail('RESPONSE_REJECTED', 502, attempts);
+          const meta = usage(part.meta);
+          const input = meta.input_tokens;
+          const output = meta.total_tokens - input;
+          if (!input || !meta.output_tokens || !meta.total_tokens || input > inputUpper || output > generationConfig.maxOutputTokens)
+            return fail('USAGE_UNVERIFIED', 502, attempts);
+          cost += Number((BigInt(input) * BigInt(policy.input_rate) + BigInt(output) * BigInt(policy.output_rate) + 999999n) / 1000000n);
+          counts.push(meta);
+          turns.push({ role, reply_to, ...opinion(part.text) });
+        }
+      } catch {
+        return fail('PROVIDER_RESULT_UNVERIFIED', 502, attempts);
       }
-    } catch {
-      return fail('PROVIDER_RESULT_UNVERIFIED', 502, attempts);
+      const result = { ...topic, turns };
+      return json({ version, model:MODEL, payload_sha256, attempts, provider_attempted:true, usage:counts,
+        estimated_usd_micros:cost, actual_billed_usd_micros:null, case:result, case_sha256:await sha(canonical(result)),
+        execution_permission:false, ledger_write_permission:false });
     }
-    const result = { ...topic, turns };
-    return json({ version, model:MODEL, payload_sha256, attempts, provider_attempted:true, usage:counts,
-      estimated_usd_micros:cost, actual_billed_usd_micros:null, case:result, case_sha256:await sha(canonical(result)),
-      execution_permission:false, ledger_write_permission:false });
   });
 }

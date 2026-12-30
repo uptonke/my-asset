@@ -32,9 +32,10 @@ function setup(options = {}) {
       content:{ role:'model', parts:[{ text:JSON.stringify(turn) }] } }],
       usageMetadata:{ promptTokenCount:100, thoughtsTokenCount:10, candidatesTokenCount:40, totalTokenCount:150, ...options.usage } });
   });
-  async function send(input) {
+  async function send(input, stream = false) {
     const res = await gateway(new Request(url + '/functions/v1/aos-gemini-debate', { method:'POST',
-      headers:{ Authorization:token, 'content-type':'application/json' }, body:JSON.stringify(input) }));
+      headers:{ Accept:stream ? 'application/x-ndjson' : 'application/json', Authorization:token, 'content-type':'application/json' }, body:JSON.stringify(input) }));
+    if (stream) return (await res.text()).trim().split('\n').map(line => JSON.parse(line));
     const data = await res.json();
     for (const secret of [owner, token, key]) assert.ok(!JSON.stringify(data).includes(secret));
     return { status:res.status, ...data };
@@ -104,4 +105,26 @@ test('one round at the exact cap, per-request fractional microdollars round up',
   assert.equal(denied.enabled, false);
   assert.equal((await below.send({ action:'generate', payload_sha256:denied.payload_sha256 })).status, 503);
   assert.equal(below.calls.length, 0);
+});
+
+test('stream exposes ordered roles only until the complete validated transcript', async () => {
+  const { validatePreview, validateResult } = await import('../assets/js/hq-debate.mjs');
+  for (const disable of [true, false]) {
+    const { send } = setup({ disable, policy:{ rounds:1 } });
+    const { status, ...preview } = await send({ action:'prepare' });
+    validatePreview(preview);
+    const rows = await send({ action:'generate', payload_sha256:preview.payload_sha256 }, true);
+    const result = rows.pop();
+    assert.deepEqual(rows, (disable ? ['CIO'] : ['CIO','CRO','AUDITOR']).map((role, i) => ({ seq:i+1, role })));
+    if (disable) {
+      assert.equal(result.case, undefined);
+      await assert.rejects(validateResult(preview, result));
+    } else {
+      assert.equal((await validateResult(preview, result)).length, 3);
+      await assert.rejects(validateResult(preview, { ...result, execution_permission:true }));
+      await assert.rejects(validateResult(preview, { ...result, estimated_usd_micros:0 }));
+      result.case.turns[0].text = '替換';
+      await assert.rejects(validateResult(preview, result));
+    }
+  }
 });
