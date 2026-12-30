@@ -98,6 +98,50 @@ class CloudTask(TestCase):
         with self.assertRaises(ContractError):
             question_close(rows, result)
 
+    def test_chair_requires_reproduced_result(self):
+        from aos.orchestrator import chair_summary
+        from aos.provider_contract import ContractError
+        with self.assertRaisesRegex(ContractError, "CHAIR_UNVERIFIED"):
+            chair_summary({"AUDITOR": "MISMATCH"}, "合成", "合成", "合成", None)
+
+    def test_chair_daily_evidence(self):
+        self.claim["meeting_supported"] = True
+        source = self.case.morning
+        for evidence, expected, note in (
+            (source, "DELIVERED", "來源查核受限"),
+            ({**source, "limited": False}, "DELIVERED", "無法由同期新聞推定因果"),
+            ({**source, "headline": None, "count": 0}, "DELIVERED", "晨報為零則"),
+            (None, "PARTIAL", "今日晨報未交付"),
+            ({"expired": close.PREVIOUS}, "PARTIAL", "晨報過期 " + close.PREVIOUS),
+        ):
+            with self.subTest(note=note):
+                self.case.morning = evidence
+                self.assertEqual(self.run_job(), expected)
+                summary = self.calls[-1][1]["body"].split("\n\n")[0]
+                self.assertIn("主席摘要", summary)
+                self.assertIn("共識｜台股淨損益 TWD +33.30", summary)
+                self.assertIn("分歧｜未發現計算分歧", summary)
+                self.assertIn("負貢獻 TWD -5.70", summary)
+                self.assertIn("待確認｜", summary)
+                self.assertIn(note, summary)
+                self.assertIn("已觸及個人門檻", summary)
+                self.assertNotIn(source["headline"], summary)
+
+    def test_chair_risk_and_scope(self):
+        self.claim["meeting_supported"] = True
+        for rules, note in ((None, "提醒未啟用"), ({"max_single_pct": 100}, "未觸及已設定門檻"),
+                            ({"bands_pct": {"MISSING": [0, 100]}}, "提醒無法核對")):
+            self.claim["rules"] = rules
+            self.assertEqual(self.run_job(), "DELIVERED")
+            self.assertIn(note, self.calls[-1][1]["body"].split("\n\n")[0])
+        self.claim.update(kind="TW_CLOSE", rules=None)
+        self.assertEqual(self.run_job(), "DELIVERED")
+        summary = self.calls[-1][1]["body"].split("\n\n")[0]
+        self.assertIn("主席摘要", summary)
+        self.assertNotIn("提醒", summary)
+        self.assertNotIn("晨報", summary)
+        self.assertNotIn("主席摘要", str({k: v for k, v in self.calls[-1][1].items() if k != "body"}))
+
     def test_meeting_trace(self):
         self.claim["meeting_supported"] = True
         for kind, expected in (("DAILY", "DELIVERED"), ("TW_CLOSE", "DELIVERED"), ("DAILY", "PARTIAL")):
@@ -156,6 +200,7 @@ class CloudTask(TestCase):
         self.assertEqual(self.run_job(), "DELIVERED")
         body = self.calls[-1][1]["body"]
         self.assertEqual(body, scheduled[0])
+        self.assertNotIn("主席摘要", body)
         for token in ("+33.30", "429.30", "83.86%", "1 項超出範圍"):
             self.assertIn(token, body)
         self.calls.clear()
@@ -179,6 +224,10 @@ class CloudTask(TestCase):
         self.assertEqual([k for k, _ in self.calls], ["claim", "ledger", "finish"])
         self.assertIn("估值日 2026-07-11 · 行情截止 2026-07-10", self.calls[-1][1]["body"])
         self.assertEqual(len(self.calls[-1][1]["meeting_us"]), 4)
+        summary = self.calls[-1][1]["body"].split("\n\n")[0]
+        self.assertIn("共識｜持倉市值 TWD 550.00", summary)
+        self.assertIn("只有一檔", summary)
+        self.assertIn("已觸及個人門檻", summary)
         self.assertIn("550.00", self.calls[-1][1]["body"])
         self.assertIn("同步下跌 20% 將減少 TWD 110.00", self.calls[-1][1]["body"])
         self.assertEqual(self.calls[-1][1]["risk_status"], "ALERT")

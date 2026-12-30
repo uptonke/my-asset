@@ -157,6 +157,15 @@ def morning_summary(row, now):
     return summary + (" · 來源查核受限" if row["limited"] else "")
 
 
+def morning_followup(source):
+    if source is None:
+        return "今日晨報未交付，待補件。"
+    if "expired" in source:
+        return f"晨報過期 {source['expired']}，待補當日資料。"
+    note = "晨報來源查核受限，請核對原始來源。" if source["limited"] else ""
+    return note + ("無法由同期新聞推定因果。" if source["count"] else "晨報為零則，無新聞可比對。")
+
+
 def closing_risk(rows, result, rules, on_risk=None):
     from .orchestrator import coordinate_holdings
 
@@ -189,7 +198,7 @@ def closing_risk(rows, result, rules, on_risk=None):
 
 def report(now, get_batch, get_ledger, progress, *, get_morning=None, rules=None, on_risk=None, questions=False):
     from performance_calendar import required_session
-    from .orchestrator import coordinate_close, question_close
+    from .orchestrator import chair_summary, coordinate_close, question_close
 
     today = now.date()
     require(required_session("XTAI", today).date() == today, "NOT_SESSION")
@@ -197,8 +206,11 @@ def report(now, get_batch, get_ledger, progress, *, get_morning=None, rules=None
     market = [] if get_morning else None
     after = quotes(get_batch(today.isoformat()), today.isoformat(), market=market)
     before = quotes(get_batch(previous.isoformat()), previous.isoformat())
+    risk = []
+    source = None
     if get_morning:
-        morning = morning_summary(get_morning(), now)
+        source = get_morning()
+        morning = morning_summary(source, now)
     rows = positions(get_ledger(), now, previous, before, after)
     result = coordinate_close(rows, progress=progress)
     cio, cro = result["CIO"], result["CRO"]
@@ -223,7 +235,17 @@ def report(now, get_batch, get_ledger, progress, *, get_morning=None, rules=None
                  "", "二、台股收盤行情｜TWSE、TPEx", *market,
                  "", "三、個人損益", *lines,
                  "", "四、收盤持倉與風險提醒｜僅計台股，不含現金及其他資產",
-                 *closing_risk(rows, result, rules, on_risk), "情境金額不代表損失機率。僅供研究，不構成交易指示。"]
+                 *closing_risk(rows, result, rules, risk.append if questions else on_risk), "情境金額不代表損失機率。僅供研究，不構成交易指示。"]
     if questions:
         lines.extend(["", question_close(rows, result)])
+        status = None
+        if get_morning:
+            status, = risk
+            if on_risk:
+                on_risk(status)
+        consensus = f"台股淨損益 TWD {cio['total']:+.2f}，負貢獻 TWD {cro['loss']:+.2f}。"
+        distinction = ("正負貢獻互抵，淨額未呈現全部虧損部位。" if cro["loss"] and cio["total"] > cro["loss"]
+                       else "本期無正負互抵，收盤壓力情境另計。")
+        pending = morning_followup(source) if get_morning else "若要評估總報酬，須另核對股利與分割。"
+        lines[1:1] = chair_summary(result, consensus, distinction, pending, status)
     return "\n".join(lines) + "\n", [previous.isoformat(), today.isoformat()]
