@@ -92,3 +92,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0039 — Owner review of delivered cloud research](0039-aos-cloud-review.md) (proposed)
 
 - [ADR 0040 — Cloud TWSE public close status projection for HQ](0040-aos-tw-close-status.md) (proposed)
+
+- [ADR 0041 — R-2 owner-only synthetic Gemini debate](0041-aos-gemini-debate.md) (proposed)
