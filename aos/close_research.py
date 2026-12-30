@@ -187,9 +187,9 @@ def closing_risk(rows, result, rules, on_risk=None):
     return lines
 
 
-def report(now, get_batch, get_ledger, progress, *, get_morning=None, rules=None, on_risk=None):
+def report(now, get_batch, get_ledger, progress, *, get_morning=None, rules=None, on_risk=None, questions=False):
     from performance_calendar import required_session
-    from .orchestrator import coordinate_close
+    from .orchestrator import coordinate_close, question_close
 
     today = now.date()
     require(required_session("XTAI", today).date() == today, "NOT_SESSION")
@@ -224,4 +224,6 @@ def report(now, get_batch, get_ledger, progress, *, get_morning=None, rules=None
                  "", "三、個人損益", *lines,
                  "", "四、收盤持倉與風險提醒｜僅計台股，不含現金及其他資產",
                  *closing_risk(rows, result, rules, on_risk), "情境金額不代表損失機率。僅供研究，不構成交易指示。"]
+    if questions:
+        lines.extend(["", question_close(rows, result)])
     return "\n".join(lines) + "\n", [previous.isoformat(), today.isoformat()]

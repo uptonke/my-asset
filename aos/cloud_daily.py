@@ -38,7 +38,7 @@ def post_worker(path, header, key, payload):
         conn.close()
 
 
-def daily_report(now, request, rules, *, on_risk=None, progress=None):
+def daily_report(now, request, rules, *, on_risk=None, progress=None, questions=False):
     partial = False
 
     def morning():
@@ -50,7 +50,11 @@ def daily_report(now, request, rules, *, on_risk=None, progress=None):
     if rules is not None:
         rules = parse_rules(json.dumps(rules))
     body, _ = report(now, lambda target: request("batch", target=target),
-                     lambda: request("ledger"), progress, get_morning=morning, rules=rules, on_risk=on_risk)
+                     lambda: request("ledger"), progress, get_morning=morning, rules=rules, on_risk=on_risk, questions=questions)
+    if questions:
+        body += "CIO 問研究稽核｜晨報能解釋今天的損益嗎？\n"
+        body += ("研究稽核｜晨報缺件或過期，無法比對。\n" if partial else
+                 "研究稽核｜只有新聞摘要與同期損益，無法證明因果。\n")
     return body, "PARTIAL" if partial else "DELIVERED"
 
 

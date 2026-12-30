@@ -165,6 +165,47 @@ def coordinate_holdings(rows, *, progress=None):
     return _coordinate_team(rows, cio_holdings, cro_holdings, audit_holdings, progress)
 
 
+def question_holdings(rows, result):
+    from decimal import Decimal
+
+    cio, cro = result["CIO"], result["CRO"]
+    lead = cro["largest"]
+    by_name = {r["ticker"]: Decimal(str(r["market_value_twd"])) for r in rows}
+    total = sum(by_name.values())
+    single = by_name[lead] / 5
+    joint = total / 5
+    require(result["AUDITOR"] == "REPRODUCED" and by_name[lead] == max(by_name.values())
+            and set(cro["loss_twd_1pct"]) == set(by_name)
+            and abs(Decimal(str(cio["total_twd"])) / 5 - joint) < Decimal("0.005")
+            and all(abs(Decimal(str(cro["loss_twd_1pct"][k])) * 20 - v / 5) < Decimal("0.005")
+                    for k, v in by_name.items()), "STRESS_UNVERIFIED")
+    return "\n".join([
+        "交叉質詢｜固定匯率與數量，不含現金",
+        f"CIO 問 CRO｜若只看 {lead}，能涵蓋全部持倉同步下跌的損失嗎？",
+        f"CRO｜{lead} 單獨下跌 20% 將減少 TWD {single:,.2f}。全部持倉同步下跌 20% 將減少 TWD {joint:,.2f}。",
+        "CRO 問 CIO｜兩者差額來自哪裡？",
+        f"CIO｜其餘持倉合計貢獻 TWD {joint - single:,.2f} 的情境損失。",
+        "研究稽核｜以逐檔市值核對總額及單檔敏感度。此假設涵蓋全部持倉，不能推論美股指數下跌的影響。",
+    ])
+
+
+def question_close(rows, result):
+    cio, cro = result["CIO"], result["CRO"]
+    gains = sum(max(0, amount) for amount in cio["pnl"].values())
+    require(result["AUDITOR"] == "REPRODUCED" and gains + cro["loss"] == cio["total"]
+            and audit_close(rows, cio, cro) == "REPRODUCED", "CONTRIBUTION_UNVERIFIED")
+    return "\n".join([
+        "交叉質詢｜兩個交易日的台股損益",
+        "CRO 問 CIO｜淨額是否掩蓋個別虧損？",
+        ("CIO｜有正負貢獻互相抵銷。" if gains and cro["loss"] else
+         "CIO｜本期沒有正負貢獻互抵。"),
+        f"CIO｜正貢獻 TWD {gains:+.2f}，負貢獻 TWD {cro['loss']:+.2f}，淨額 TWD {cio['total']:+.2f}。",
+        "CIO 問 CRO｜能把收盤壓力情境加進當日損益嗎？",
+        f"CRO｜不能。TWD {cro['shock']:.2f} 是收盤後再跌 1% 的假設損失。",
+        "研究稽核｜從期初部位、成交現金流與收盤價重算，正負貢獻相抵後與淨額一致。",
+    ])
+
+
 def coordinate_close(rows, *, progress=None):
     require(rows, "NO_TW_POSITIONS")
     return _coordinate_team(rows, cio_close, cro_close, audit_close, progress)

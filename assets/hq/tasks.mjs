@@ -83,6 +83,16 @@ function confirmCloudPlan(plan) {
   if (kind) window.parent.postMessage('AOS_PLAN_' + kind, location.origin);
 }
 
+function meetingQuestion(text) {
+  if (text.length > 96) return null;
+  const query = text.replace(/[ 　]/g, '').replace(/臺/g, '台').replace(/[？?。]$/, '');
+  if (/^(?:如果|假設|若)?(?:我的)?(?:全部|所有)(?:持倉|持股)(?:一起|同步|同時)?(?:下跌|跌)(?:20[%％]|兩成)[，,]?(?:會)?(?:損失|少|虧損|減少)多少(?:錢)?$/.test(query) ||
+      /^(?:我的)?持倉風險集中在哪裡$/.test(query)) return 'holdings';
+  if (/^(?:今天的?)?台股(?:盤後)?損益(?:來自哪裡|有(?:互相)?抵銷嗎|如何拆解)$/.test(query)) return 'tw-close';
+  if (/^(?:晨報(?:新聞)?(?:能|可以)解釋今天的?(?:台股)?損益嗎|今天有哪些風險值得留意)$/.test(query)) return 'daily';
+  return researchIntent(text);
+}
+
 export function meetingAgenda(node, cloudMode) {
   const agendas = [
     ['holdings', '持倉風險集中在哪裡？', '檢視配置與幣別', '分析集中度與單檔下跌情境'],
@@ -90,28 +100,55 @@ export function meetingAgenda(node, cloudMode) {
     ['daily', '今天有哪些風險值得留意？', '彙整晨報與盤後損益', '檢視風險與已設定的提醒'],
   ];
   const section = node('section', 'meeting-agenda');
+  const input = node('textarea', 'research-intent');
+  input.setAttribute('aria-label', '自訂研究問題');
+  input.placeholder = '例如「全部持倉跌兩成會損失多少？」';
+  input.rows = 2;
+  input.autocomplete = 'off';
+  input.spellcheck = false;
   const choice = node('select');
   choice.setAttribute('aria-label', '研究議題');
   for (const [plan, question] of agendas) choice.add(new Option(question, plan));
+  choice.add(new Option('選擇可查證的議題', ''));
+  choice.lastElementChild.disabled = true;
   const roles = node('div', 'agenda-roles');
   roles.setAttribute('aria-live', 'polite');
   const action = cloudMode ? node('button', 'primary', '確認研究議題') : node('a', 'link', '登入雲端 HQ 確認議題');
   if (cloudMode) action.onclick = () => confirmCloudPlan(choice.value);
   else action.target = '_top';
   function preview() {
+    action.hidden = !choice.value;
+    if (action.hidden) {
+      action.removeAttribute('href');
+      roles.textContent = '無法核對這個問題。可問全部持倉同步下跌 20%、台股損益或晨報與損益的關係。無法從持倉推算美股指數衝擊或提供買賣指示。';
+      return;
+    }
     const [plan, , cio, cro] = agendas[choice.selectedIndex];
     roles.replaceChildren(
       node('strong', '', localPlans.get(plan)[0] + ' · 預計分工'),
       node('span', '', 'CIO · ' + cio),
       node('span', '', 'CRO · ' + cro),
       node('span', '', '研究稽核 · 獨立重算與核對結果'),
+      node('span', '', '交叉質詢 · ' + {
+        holdings:'最大單檔與全部持倉下跌 20% 有何差異？',
+        'tw-close':'淨額是否掩蓋個別虧損？',
+        daily:'晨報能解釋今天的損益嗎？',
+      }[plan]),
     );
     if (!cloudMode) action.href = './weekly-hq.html#assign-' + cloudKinds.get(plan);
   }
-  choice.onchange = preview;
+  input.oninput = () => {
+    choice.value = input.value.trim() ? meetingQuestion(input.value) ?? '' : 'holdings';
+    preview();
+  };
+  choice.onchange = () => {
+    input.value = '';
+    preview();
+  };
   preview();
-  section.append(node('h3', '', '發起研究會議'), choice, roles, action,
-    node('small', '', '下一步確認後才送出。三位成員在背景執行研究，交付後可從「任務」查看協作回放。'));
+  section.append(node('h3', '', '發起研究會議'), input,
+    node('small', '', '本機辨識問題，只送出任務類型。請勿輸入私人資料。'), choice, roles, action,
+    node('small', '', '確認後才送出。交付後在「私人審閱」看規則式質詢與驗算，在「任務」看協作回放。'));
   return section;
 }
 

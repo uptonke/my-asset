@@ -69,6 +69,35 @@ class CloudTask(TestCase):
             worker.run(self.job, self.case.clock, interrupted)
         self.assertEqual(self.calls[-1][0], "progress")
 
+    def test_challenge_rejects_inconsistent_evidence(self):
+        from aos.orchestrator import coordinate_holdings, question_holdings
+        from aos.provider_contract import ContractError
+        rows = [dict(ticker=k, market_value_twd=v, shares=1, currency="TWD") for k, v in (("X", 150), ("Y", 50))]
+        result = coordinate_holdings(rows)
+        text = question_holdings(rows, result)
+        self.assertIn("同步下跌 20% 將減少 TWD 40.00", text)
+        self.assertIn("單獨下跌 20% 將減少 TWD 30.00", text)
+        result["CRO"]["loss_twd_1pct"]["X"] = 1
+        with self.assertRaises(ContractError):
+            question_holdings(rows, result)
+
+    def test_cross_check_zero_and_offset(self):
+        from decimal import Decimal
+        from aos.close_research import Position
+        from aos.orchestrator import coordinate_close, question_close
+        from aos.provider_contract import ContractError
+        for previous, final in ((10, 10), (10, 15), (10, 5)):
+            rows = {"X": Position(Decimal(1), Decimal(previous), Decimal(final), ())}
+            result = coordinate_close(rows)
+            self.assertIn("沒有正負貢獻互抵", question_close(rows, result))
+        rows["Y"] = Position(Decimal(1), Decimal(10), Decimal(15), ())
+        result = coordinate_close(rows)
+        self.assertIn("淨額 TWD +0.00", question_close(rows, result))
+        result["CRO"]["loss"] = Decimal(-4)
+        result["CIO"]["total"] = Decimal(1)
+        with self.assertRaises(ContractError):
+            question_close(rows, result)
+
     def test_meeting_trace(self):
         self.claim["meeting_supported"] = True
         for kind, expected in (("DAILY", "DELIVERED"), ("TW_CLOSE", "DELIVERED"), ("DAILY", "PARTIAL")):
@@ -78,6 +107,15 @@ class CloudTask(TestCase):
             with patch("aos.cloud_task_worker.monotonic_ns", side_effect=[9000, 9123, 11000, 18000]):
                 self.assertEqual(self.run_job(), expected)
             self.assertEqual(self.calls[-1][1]["meeting_us"], [0, 0, 2, 9])
+            body = self.calls[-1][1]["body"]
+            self.assertIn("交叉質詢", body)
+            self.assertIn("正貢獻 TWD +39.00", body)
+            self.assertIn("負貢獻 TWD -5.70", body)
+            self.assertIn("淨額 TWD +33.30", body)
+            if kind == "DAILY":
+                self.assertIn("晨報缺件或過期" if expected == "PARTIAL" else "無法證明因果", body)
+            else:
+                self.assertNotIn("晨報", body)
         self.case.data.clear()
         self.assertEqual(self.run_job(), "UNAVAILABLE")
         self.assertNotIn("meeting_us", self.calls[-1][1])
@@ -142,6 +180,7 @@ class CloudTask(TestCase):
         self.assertIn("估值日 2026-07-11 · 行情截止 2026-07-10", self.calls[-1][1]["body"])
         self.assertEqual(len(self.calls[-1][1]["meeting_us"]), 4)
         self.assertIn("550.00", self.calls[-1][1]["body"])
+        self.assertIn("同步下跌 20% 將減少 TWD 110.00", self.calls[-1][1]["body"])
         self.assertEqual(self.calls[-1][1]["risk_status"], "ALERT")
         self.assertIn("1 項超出範圍", self.calls[-1][1]["body"])
 

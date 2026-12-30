@@ -66,13 +66,16 @@ def run(request_id, now, call):
     status = "DELIVERED"
     try:
         if claim["kind"] == "DAILY":
-            body, status = daily_report(now, request, claim["rules"], progress=progress, on_risk=risk.append)
+            body, status = daily_report(now, request, claim["rules"], progress=progress, on_risk=risk.append,
+                                        questions=supports_meeting)
         elif claim["kind"] == "TW_CLOSE":
-            body, _ = report(now, lambda target: request("batch", target=target), lambda: request("ledger"), progress)
+            body, _ = report(now, lambda target: request("batch", target=target), lambda: request("ledger"),
+                             progress, questions=supports_meeting)
         else:
             rules = None if claim["rules"] is None else parse_rules(json.dumps(claim["rules"]))
             snapshot = project(request("ledger"), "positions", weekly=True)
-            body = holdings_report(snapshot, rules, progress=progress, on_risk=risk.append)
+            body = holdings_report(snapshot, rules, progress=progress, on_risk=risk.append,
+                                   questions=supports_meeting)
             if "weekly" in snapshot:
                 body += "\n" + snapshot["weekly"] + "\n"
     except PermissionError:
