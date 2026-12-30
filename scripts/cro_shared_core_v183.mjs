@@ -491,13 +491,33 @@ return modifiedDietzPeriod;
             const base = Math.max(0, Number(basePct || 0));
             const rows = (inputRows || []).map(row => {
                 const currentWeightPct = Number(row.currentWeightPct || 0);
-                const targetWeightPct = Math.max(0, Number(row.targetWeightPct || 0));
+                const hasTargetWeight = row.hasTargetWeight !== false
+                    && row.targetWeightPct !== null
+                    && row.targetWeightPct !== undefined
+                    && Number.isFinite(Number(row.targetWeightPct));
+                if (!hasTargetWeight) {
+                    return {
+                        ...row,
+                        hasTargetWeight: false,
+                        currentWeightPct,
+                        targetWeightPct: null,
+                        lowerBoundPct: null,
+                        upperBoundPct: null,
+                        boundaryBreachHigh: false,
+                        boundaryBreachLow: false,
+                        boundaryBreach: false,
+                        postTradeWeightPct: currentWeightPct,
+                        plannedTradeReason: 'MISSING_TARGET'
+                    };
+                }
+                const targetWeightPct = Math.max(0, Number(row.targetWeightPct));
                 const lowerBoundPct = Math.max(0, targetWeightPct - base);
                 const upperBoundPct = targetWeightPct + base;
                 const boundaryBreachHigh = currentWeightPct > upperBoundPct + eps;
                 const boundaryBreachLow = currentWeightPct < lowerBoundPct - eps;
                 return {
                     ...row,
+                    hasTargetWeight: true,
                     currentWeightPct,
                     targetWeightPct,
                     lowerBoundPct,
@@ -510,7 +530,7 @@ return modifiedDietzPeriod;
                 };
             });
 
-            const targetSum = rows.reduce((sum, row) => sum + Number(row.targetWeightPct || 0), 0);
+            const targetSum = rows.reduce((sum, row) => sum + (row.hasTargetWeight ? Number(row.targetWeightPct || 0) : 0), 0);
             const desiredAssetSum = Number.isFinite(Number(desiredAssetSumPct))
                 ? Number(desiredAssetSumPct)
                 : targetSum;
@@ -527,6 +547,7 @@ return modifiedDietzPeriod;
 
             // 1) Minimal trades: project breached holdings back to the no-trade band.
             rows.forEach(row => {
+                if (!row.hasTargetWeight) return;
                 if (row.boundaryBreachHigh) {
                     row.postTradeWeightPct = row.upperBoundPct;
                     row.plannedTradeReason = 'BAND_TRIM';
@@ -543,7 +564,7 @@ return modifiedDietzPeriod;
             let balance = desiredAssetSum - rows.reduce((sum, row) => sum + row.postTradeWeightPct, 0);
             if (balance > eps && !addDisabled) {
                 const receivers = rows
-                    .filter(row => row.postTradeWeightPct < row.targetWeightPct - eps)
+                    .filter(row => row.hasTargetWeight && row.postTradeWeightPct < row.targetWeightPct - eps)
                     .sort((a, b) => (b.targetWeightPct - b.postTradeWeightPct) - (a.targetWeightPct - a.postTradeWeightPct));
                 for (const row of receivers) {
                     if (balance <= eps) break;
@@ -560,7 +581,7 @@ return modifiedDietzPeriod;
 
             if (balance < -eps) {
                 const funders = rows
-                    .filter(row => row.postTradeWeightPct > row.targetWeightPct + eps)
+                    .filter(row => row.hasTargetWeight && row.postTradeWeightPct > row.targetWeightPct + eps)
                     .sort((a, b) => (b.postTradeWeightPct - b.targetWeightPct) - (a.postTradeWeightPct - a.targetWeightPct));
                 for (const row of funders) {
                     if (balance >= -eps) break;
