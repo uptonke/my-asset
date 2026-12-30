@@ -27,13 +27,13 @@ const sampleStatus = {
 
 test('parseLaunchHash supports 7th compass-<uuid> channel and fails closed on duplicates or >7 segments', () => {
   assert.deepEqual(parseLaunchHash(`#compass-${u7}`), {
-    morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: `compass-${u7}`, ops: null, cro: null, initialView: 'macro',
+    morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: `compass-${u7}`, ops: null, cro: null, shadow: null, initialView: 'macro',
   });
   assert.deepEqual(
     parseLaunchHash(`#office-morning-${u1}&quant-${u2}&cloud-tasks-${u3}&twclose-${u4}&weekly-${u5}&eng-${u6}&compass-${u7}`),
     {
       morning: `morning-${u1}`, quant: `quant-${u2}`, cloudTasks: `cloud-tasks-${u3}`,
-      twClose: `twclose-${u4}`, weekly: `weekly-${u5}`, eng: `eng-${u6}`, compass: `compass-${u7}`, ops: null, cro: null, initialView: 'office',
+      twClose: `twclose-${u4}`, weekly: `weekly-${u5}`, eng: `eng-${u6}`, compass: `compass-${u7}`, ops: null, cro: null, shadow: null, initialView: 'office',
     },
   );
   for (const bad of [
@@ -42,7 +42,7 @@ test('parseLaunchHash supports 7th compass-<uuid> channel and fails closed on du
     '#compass-not-a-uuid',
   ]) {
     assert.deepEqual(parseLaunchHash(bad), {
-      morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null, ops: null, cro: null, initialView: null,
+      morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null, ops: null, cro: null, shadow: null, initialView: null,
     }, bad);
   }
 });

@@ -11340,7 +11340,7 @@ chartFire.update();
         let opsStatusModPromise, opsStatusChannel, opsStatusTimer, opsStatusSeq = 0;
         function loadOpsStatusMod() {
             if (typeof opsStatusModule !== 'undefined' && opsStatusModule) return Promise.resolve(opsStatusModule);
-            if (!opsStatusModPromise) opsStatusModPromise = import('./ops-status.mjs?v=0545');
+            if (!opsStatusModPromise) opsStatusModPromise = import('./ops-status.mjs?v=0546');
             return opsStatusModPromise;
         }
         function stopOpsStatus() {
@@ -11445,6 +11445,60 @@ chartFire.update();
         }
         watch([isLoggedIn, cloudHydrated], stopCroStatus, { flush: 'sync' });
         onUnmounted(stopCroStatus);
+        let shadowStatusModPromise, shadowStatusChannel, shadowStatusTimer, shadowStatusSeq = 0;
+        function loadShadowStatusMod() {
+            if (typeof shadowStatusModule !== 'undefined' && shadowStatusModule) return Promise.resolve(shadowStatusModule);
+            if (!shadowStatusModPromise) shadowStatusModPromise = import('./aos-shadow-research-status.mjs?v=0546');
+            return shadowStatusModPromise;
+        }
+        function stopShadowStatus() {
+            shadowStatusSeq++;
+            if (!shadowStatusChannel) return;
+            clearTimeout(shadowStatusTimer);
+            shadowStatusChannel.postMessage(null);
+            shadowStatusChannel.close();
+            shadowStatusChannel = null;
+            window.removeEventListener('pagehide', stopShadowStatus);
+        }
+        function startShadowStatusChannel() {
+            const uid = cloudWriteBaseline?.uid;
+            if (!uid || !isLoggedIn.value || !cloudHydrated.value) return null;
+            if (!window.BroadcastChannel || !window.crypto?.randomUUID) return null;
+            stopShadowStatus();
+            const key = 'shadow-' + crypto.randomUUID();
+            const channel = new BroadcastChannel(key);
+            shadowStatusChannel = channel;
+            let busy = false, lastSent = 0;
+            shadowStatusTimer = setTimeout(stopShadowStatus, 30000);
+            channel.onmessage = async event => {
+                if (channel !== shadowStatusChannel || busy || event.data !== 'READ') return;
+                if (uid !== cloudWriteBaseline?.uid || !isLoggedIn.value || !cloudHydrated.value) return stopShadowStatus();
+                clearTimeout(shadowStatusTimer);
+                shadowStatusTimer = setTimeout(stopShadowStatus, 305000);
+                const reqSeq = ++shadowStatusSeq;
+                busy = true;
+                let status = null;
+                try {
+                    const mod = await loadShadowStatusMod();
+                    status = await mod.readShadowResearchStatus(supabase);
+                } catch {
+                    status = null;
+                } finally {
+                    busy = false;
+                }
+                if (channel !== shadowStatusChannel || reqSeq !== shadowStatusSeq) return;
+                if (uid !== cloudWriteBaseline?.uid || !isLoggedIn.value || !cloudHydrated.value) return stopShadowStatus();
+                if (!status) return stopShadowStatus();
+                const sent = Date.now();
+                if (sent <= lastSent) return;
+                lastSent = sent;
+                channel.postMessage({ sent, status });
+            };
+            window.addEventListener('pagehide', stopShadowStatus);
+            return key;
+        }
+        watch([isLoggedIn, cloudHydrated], stopShadowStatus, { flush: 'sync' });
+        onUnmounted(stopShadowStatus);
         function cloudTaskRow(data, today, withReport = false) {
             if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('INVALID_CLOUD_TASK');
             const kinds = new Map([
@@ -12481,6 +12535,10 @@ chartFire.update();
             if (typeof startCroStatusChannel === 'function') {
                 const croKey = startCroStatusChannel();
                 if (croKey) extraKeys.push(croKey);
+            }
+            if (typeof startShadowStatusChannel === 'function') {
+                const shadowKey = startShadowStatusChannel();
+                if (shadowKey) extraKeys.push(shadowKey);
             }
             startMorning(key => {
                 const hash = ['office-' + key, ...extraKeys].join('&');

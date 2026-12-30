@@ -24,13 +24,13 @@ const sampleRuns = [
 
 test('parseLaunchHash supports 6th eng-<uuid> channel and fails closed on duplicates or >6 segments', () => {
   assert.deepEqual(parseLaunchHash(`#eng-${u6}`), {
-    morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: `eng-${u6}`, compass: null, ops: null, cro: null, initialView: 'eng',
+    morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: `eng-${u6}`, compass: null, ops: null, cro: null, shadow: null, initialView: 'eng',
   });
   assert.deepEqual(
     parseLaunchHash(`#office-morning-${u1}&quant-${u2}&cloud-tasks-${u3}&twclose-${u4}&weekly-${u5}&eng-${u6}`),
     {
       morning: `morning-${u1}`, quant: `quant-${u2}`, cloudTasks: `cloud-tasks-${u3}`,
-      twClose: `twclose-${u4}`, weekly: `weekly-${u5}`, eng: `eng-${u6}`, compass: null, ops: null, cro: null, initialView: 'office',
+      twClose: `twclose-${u4}`, weekly: `weekly-${u5}`, eng: `eng-${u6}`, compass: null, ops: null, cro: null, shadow: null, initialView: 'office',
     },
   );
   for (const bad of [
@@ -39,7 +39,7 @@ test('parseLaunchHash supports 6th eng-<uuid> channel and fails closed on duplic
     '#eng-not-a-uuid',
   ]) {
     assert.deepEqual(parseLaunchHash(bad), {
-      morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null, ops: null, cro: null, initialView: null,
+      morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null, ops: null, cro: null, shadow: null, initialView: null,
     }, bad);
   }
 });
@@ -229,7 +229,7 @@ test('Terminal enterHQ includes eng channel and startEngStatusChannel responds v
     ${src.slice(quantStart, quantEnd)}
     ${src.slice(twStart, cloudStart)}
     ${src.slice(cloudStart, cloudEnd)}
-    return { enterHQ, startEngStatusChannel, stopEngStatus, stopMacroStatus, stopOpsStatus, stopCroStatus, stopWeeklyStatus, stopTwClose, stopMorning, stopCloudTaskShare, stopQuantShare };
+    return { enterHQ, startEngStatusChannel, stopEngStatus, stopMacroStatus, stopOpsStatus, stopCroStatus, stopShadowStatus, stopWeeklyStatus, stopTwClose, stopMorning, stopCloudTaskShare, stopQuantShare };
   `);
   const api = setup(supabase, win, FakeChannel, crypto, { readEngStatus: async () => fakeSnap }, { uid: 'owner-1' }, { value: true }, { value: true });
   try {
@@ -246,6 +246,7 @@ test('Terminal enterHQ includes eng channel and startEngStatusChannel responds v
     api.stopMacroStatus?.();
     api.stopOpsStatus?.();
     api.stopCroStatus?.();
+    api.stopShadowStatus?.();
     api.stopWeeklyStatus?.();
     api.stopTwClose?.();
     api.stopMorning?.();

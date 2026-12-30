@@ -7,6 +7,7 @@ const TTL_MS = 300000;
 const POLL_MS = 240000;
 
 export const OPS_CATALOG = Object.freeze([
+  Object.freeze({ name: 'Daily Quant Pipeline', file: 'daily_update.yml', label: '每日量化管線', cadence: 'daily', schedule: '週二～六 08:30', maxAgeHours: 84 }),
   Object.freeze({ name: 'AOS Taiwan close delivery', file: 'aos-tw-close-daily.yml', label: '台股盤後交付', cadence: 'daily', schedule: '每日 16:30／18:00', maxAgeHours: 36 }),
   Object.freeze({ name: 'AOS private daily research', file: 'aos-cloud-daily.yml', label: '雲端個人日報', cadence: 'daily', schedule: '每日 17:05／18:35', maxAgeHours: 36 }),
   Object.freeze({ name: 'Update Stock Quant Meta', file: 'update_stock_meta.yml.yml', label: '個股量化資料', cadence: 'daily', schedule: '週一～五 18:40', maxAgeHours: 84 }),

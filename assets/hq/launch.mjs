@@ -9,15 +9,16 @@ const engRe = new RegExp(`^(eng-${uuid4})$`);
 const compassRe = new RegExp(`^(compass-${uuid4})$`);
 const opsRe = new RegExp(`^(ops-${uuid4})$`);
 const croRe = new RegExp(`^(cro-${uuid4})$`);
+const shadowRe = new RegExp(`^(shadow-${uuid4})$`);
 
-const empty = () => ({ morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null, ops: null, cro: null, initialView: null });
+const empty = () => ({ morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null, ops: null, cro: null, shadow: null, initialView: null });
 
 export function parseLaunchHash(rawHash = '') {
   if (typeof rawHash !== 'string') return empty();
   const trimmed = rawHash.startsWith('#') ? rawHash.slice(1) : rawHash;
   if (!trimmed) return empty();
   const parts = trimmed.split('&');
-  if (parts.length > 9) return empty();
+  if (parts.length > 10) return empty();
   const result = empty();
   for (let i = 0; i < parts.length; i++) {
     const token = parts[i];
@@ -62,6 +63,10 @@ export function parseLaunchHash(rawHash = '') {
       if (result.cro !== null) return empty();
       result.cro = match[1];
       if (!result.initialView) result.initialView = 'risk';
+    } else if ((match = shadowRe.exec(token))) {
+      if (result.shadow !== null) return empty();
+      result.shadow = match[1];
+      if (!result.initialView) result.initialView = 'audit';
     } else {
       return empty();
     }

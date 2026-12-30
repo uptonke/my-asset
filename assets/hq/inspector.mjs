@@ -1,4 +1,4 @@
-import { cloudRoleLabel, cloudRoleVisual, cloudTeamView, cloudReviewView, cloudTasksView, croResearchView, dailyTaskView, engMemberView, engRoomView, isRealFirstMode, macroCompassView, memberCloudResearchView, memberMatchesStatus, opsMemberView, opsRoomView, placeSignal, quantView, realMemberStatus, realPendingCounts, riskView, taskHistoryView, weeklyAlertView } from './display.mjs?v=0545';
+import { cloudRoleLabel, cloudRoleVisual, cloudTeamView, cloudReviewView, cloudTasksView, croResearchView, dailyTaskView, engMemberView, engRoomView, isRealFirstMode, macroCompassView, memberCloudResearchView, memberMatchesStatus, opsMemberView, opsRoomView, placeSignal, quantView, realMemberStatus, realPendingCounts, riskView, shadowResearchView, taskHistoryView, weeklyAlertView } from './display.mjs?v=0546';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -1182,6 +1182,10 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       const cro = croResearchView(frame.croStatus, './index.html');
       if (cro.source !== 'unknown') return [name, cro.head];
     }
+    if (id === 'audit') {
+      const sv = shadowResearchView(frame.shadowStatus, './index.html');
+      if (sv.source !== 'unknown') return [name, sv.head];
+    }
     if (id === 'ops') {
       const ov = opsRoomView(frame.opsStatus);
       if (ov.source === 'live') return [name, ov.short];
@@ -1394,6 +1398,11 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         cro.setAttribute('role', 'status');
         detail.append(status, weekly, cro);
       }
+      if (room.id === 'audit') {
+        const shadow = node('section', 'shadow-research-status');
+        shadow.setAttribute('role', 'status');
+        detail.append(shadow);
+      }
       if (room.id === 'chair') {
         const inbox = node('button', 'link chair-inbox');
         inbox.onclick = () => show({ kind: 'pending', section: 'aos', origin: next });
@@ -1480,6 +1489,11 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         const engCard = node('section', 'eng-member-status');
         engCard.hidden = true;
         detail.append(engCard);
+      }
+      if (a.id === 12) {
+        const shadowCard = node('section', 'shadow-member-status');
+        shadowCard.hidden = true;
+        detail.append(shadowCard);
       }
       if (a.id === 15) {
         const opsCard = node('section', 'ops-member-status');
@@ -1768,6 +1782,38 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
           }
         }
       }
+      if (selected.id === 'audit') {
+        const shadowBox = detail.querySelector('.shadow-research-status');
+        if (shadowBox) {
+          const sView = shadowResearchView(frame.shadowStatus, terminalHref);
+          const sKey = [
+            sView.source, sView.tone, sView.head, sView.summary, sView.href,
+            ...sView.metrics.map(m => m.label + ':' + m.value),
+          ].join('|');
+          if (shadowBox.dataset.key !== sKey) {
+            shadowBox.dataset.key = sKey;
+            shadowBox.dataset.source = sView.source;
+            shadowBox.dataset.shadow = sView.tone;
+            const sHead = node('strong', 'shadow-head', sView.head);
+            sHead.dataset.shadow = sView.tone;
+            const sParts = [node('h3', '', 'AI 影子研究與樣本外稽核（Ravi Sen · 統計稽核）'), sHead, node('p', '', sView.summary)];
+            if (sView.metrics.length) {
+              const dl = node('dl', 'shadow-grid');
+              for (const m of sView.metrics) {
+                dl.append(node('dt', '', m.label), node('dd', '', m.value));
+              }
+              sParts.push(dl);
+            }
+            const sJump = node('a', 'link shadow-terminal');
+            sJump.href = sView.href;
+            sJump.target = '_blank';
+            sJump.rel = 'noopener noreferrer';
+            sJump.append(icon('checklist'), '至投資終端機查看影子研究詳情（需登入）');
+            sParts.push(sJump, node('small', '', sView.scope));
+            shadowBox.replaceChildren(...sParts);
+          }
+        }
+      }
       if (selected.id === 'chair') {
         const button = detail.querySelector('.chair-inbox');
         const label = inboxSummary(frame.department, frame.cloudTasks, frame.cloudReviews) + ' · 查看 AOS 審核';
@@ -1797,10 +1843,10 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
             oHead.dataset.ops = oView.tone;
             const oParts = [node('h3', '', '排程健康看板（Max Cole · 研究協調）'), oHead, node('p', '', oView.summary)];
             if (oView.items.length) {
-              for (const [cadence, title] of [['daily', '每日／平日排程（6 項）'], ['weekly', '每週例行排程（6 項）']]) {
+              for (const [cadence, prefix] of [['daily', '每日／平日排程'], ['weekly', '每週例行排程']]) {
                 const subset = oView.items.filter(item => item.cadence === cadence);
                 if (!subset.length) continue;
-                oParts.push(node('h4', '', title));
+                oParts.push(node('h4', '', prefix + '（' + subset.length + ' 項）'));
                 const list = node('ul', 'ops-list');
                 for (const item of subset) {
                   const li = node('li');
@@ -1968,6 +2014,32 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       const memberRole = team.find(r => r.member.id === a.id);
       if (memberRole) {
         updateMemberCloudResearch(detail.querySelector('.member-research'), memberRole, frame, show, selected, meetingActions);
+      }
+      const shadowCard = detail.querySelector('.shadow-member-status');
+      if (shadowCard) {
+        if (frame.shadowStatus) {
+          const sView = shadowResearchView(frame.shadowStatus, terminalHref);
+          const sKey = [sView.source, sView.tone, sView.head, sView.summary, sView.href].join('|');
+          if (shadowCard.dataset.key !== sKey) {
+            shadowCard.dataset.key = sKey;
+            shadowCard.hidden = false;
+            shadowCard.dataset.source = sView.source;
+            shadowCard.dataset.shadow = sView.tone;
+            const head = node('strong', 'shadow-head', sView.head);
+            head.dataset.shadow = sView.tone;
+            const jump = node('a', 'link shadow-terminal');
+            jump.href = sView.href;
+            jump.target = '_blank';
+            jump.rel = 'noopener noreferrer';
+            jump.append(icon('checklist'), '至投資終端機查看影子研究（需登入）');
+            shadowCard.replaceChildren(head, node('p', '', sView.summary), jump, node('small', '', sView.scope));
+          }
+        } else if (shadowCard.dataset.key !== 'offline') {
+          shadowCard.dataset.key = 'offline';
+          shadowCard.hidden = true;
+          shadowCard.dataset.source = 'unknown';
+          shadowCard.replaceChildren();
+        }
       }
       const croCard = detail.querySelector('.cro-member-status');
       if (croCard) {
