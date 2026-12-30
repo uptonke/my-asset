@@ -41,3 +41,15 @@ header b { color: #116c68; }
 iframe { width: 100%; flex: 1 1 auto; height: 0; border: none; }
 main:has(iframe) { height: 100dvh; }
 main:has(iframe) output:empty { display: none; }
+#dispatch {
+  width: min(25rem, 92%);
+  padding: 1.25rem;
+  border: 0;
+  border-radius: 16px;
+  color: inherit;
+  background: white;
+}
+#dispatch::backdrop { background: #071826a8; }
+#dispatch h2 { margin: .4rem 0; font-size: 1.35rem; }
+#dispatch-send { background: #115f66; color: white; border: none; }
+#dispatch-result { background: #e4f2f4; color: #164d58; }

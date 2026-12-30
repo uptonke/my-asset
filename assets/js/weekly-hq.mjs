@@ -1,3 +1,4 @@
+import { createDispatch } from './hq-dispatch.mjs';
 import { publicSnapshot, researchSnapshot } from './hq-research.mjs';
 import { weeklyStatus } from './aos-weekly-status.mjs';
 import { readEngStatus } from './eng-status.mjs';
@@ -11,9 +12,10 @@ const notice = document.querySelector('#notice');
 const password = document.querySelector('#password');
 const daily = document.querySelector('#daily');
 const channels = new Map();
-let owner, frame;
+let owner, frame, dispatch;
 
 function clear(message) {
+  dispatch?.clear(!owner);
   for (const close of [...channels.values()]) close();
   daily.textContent = '';
   frame?.remove();
@@ -126,6 +128,7 @@ function connect(client) {
         } else if (research) {
           snapshot = researchSnapshot(result.data, sent);
           if (!snapshot) return fail();
+          dispatch.sync(snapshot.tasks.tasks);
           daily.textContent = '自動日報 · ' + snapshot.daily;
           channel.postMessage(snapshot.tasks);
           channel.postMessage(snapshot.reviews);
@@ -164,6 +167,7 @@ function start() {
     'sb_publishable_lDfwRDxgMhzRwVk0-Qu3vg_9HTmTFZy', {
       auth: { storageKey: 'aos-weekly-hq', persistSession: false, detectSessionInUrl: false, autoRefreshToken: true },
     });
+  dispatch = createDispatch(client, () => owner, () => frame);
   client.auth.onAuthStateChange((event, session) => {
     if (owner && (event === 'SIGNED_OUT' || session?.user?.id !== owner)) endSession('登入已變更，請重新登入。');
   });
@@ -185,6 +189,7 @@ function start() {
       form.hidden = true;
       controls.hidden = false;
       connect(client);
+      dispatch.ready();
     } catch {
       endSession('無法連接雲端服務，請稍後再試。');
     } finally {

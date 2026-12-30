@@ -1227,7 +1227,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     }
     if (kind === 'pending') reviewCenter(next, realFirst);
     if (kind === 'tasks') {
-      board = taskPanel(node, next, session, show, taskId => meetingActions?.select(taskId));
+      board = taskPanel(node, next, session, show, taskId => meetingActions?.select(taskId), frame.cloudMode);
       board.setRealMode(realFirst);
       updateMorning();
       detail.append(board.panel);
