@@ -27,6 +27,16 @@ try {
       if (host === 'https://unpkg.com' && file === sdkUrlPath) {
         return route.fulfill({ body: sdkBody, headers, contentType:'text/javascript' });
       }
+      if (host === 'https://api.github.com' && req.method() === 'GET') {
+        assert.equal(req.frame(), page.mainFrame());
+        const stamp = new Date(Date.now() - 1000).toISOString();
+        if (file === '/repos/uptonke/my-asset/pulls') return route.fulfill({ headers, json: [
+          { number: 545, state: 'closed', merged_at: stamp, title: '2F ambient movement', updated_at: stamp },
+        ] });
+        if (file === '/repos/uptonke/my-asset/actions/runs') return route.fulfill({ headers, json: { workflow_runs: [
+          { id: 90001, name: 'Validation Gate', status: 'completed', conclusion: 'success', head_branch: 'main', updated_at: stamp },
+        ] } });
+      }
       if (host === project && req.method() === 'POST') {
         assert.equal(req.frame(), page.mainFrame());
         if (file === '/auth/v1/token') return route.fulfill({ headers, json: {
@@ -119,6 +129,7 @@ try {
     await hq.locator('#back').click();
     await hq.locator('.macro-entry').click();
     await hq.locator('.macro-panel').filter({ hasText:'今日晨報 1 則' }).waitFor();
+    await hq.locator('#rooms [data-id="eng"] .eng-badge[data-eng="ok"]').filter({ hasText:'CI 正常' }).waitFor({ state:'attached' });
     assert.doesNotMatch(await page.innerText('body'), /private/);
     await page.click('#logout');
     await page.locator('#login:enabled').waitFor();

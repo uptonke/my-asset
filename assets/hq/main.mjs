@@ -1,5 +1,6 @@
 import { connectQuant } from './quant.mjs';
 import { connectWeeklyStatus } from './weekly-status.mjs';
+import { connectEngStatus } from './eng-status.mjs';
 import { connectCloudTasks } from './cloud-tasks.mjs';
 import { createMeetingReplayController } from './meeting-replay.mjs';
 import { parseLaunchHash } from './launch.mjs';
@@ -10,7 +11,7 @@ import { life } from './life.mjs';
 import { connectTwClose, monitorConnection, monitorId, projectMonitor, unknown } from './monitor.mjs';
 import { simulation } from './workflow.mjs';
 import { inspector, el } from './inspector.mjs';
-import { applyCloudPhaseCues, cloudRoleVisual, preferences, frameMeter, nextScale } from './display.mjs';
+import { applyCloudPhaseCues, applyEngPhaseCues, cloudRoleVisual, preferences, frameMeter, nextScale } from './display.mjs';
 import { icon } from './icons.mjs';
 
 for (const e of document.querySelectorAll('[data-icon]')) e.prepend(icon(e.dataset.icon));
@@ -50,7 +51,7 @@ function resume() {
     return null;
   }
 }
-let localMonitor = unknown, cloudMonitor = null, department = null, quant = null, expiredQuant = null, quantWeekly = null, cloudWeekly = null, cloudTasks = null, cloudReviews = null, cloudMeeting = null, cloudTasksControl = null, nightOverride = null;
+let localMonitor = unknown, cloudMonitor = null, department = null, quant = null, expiredQuant = null, quantWeekly = null, cloudWeekly = null, engStatus = null, cloudTasks = null, cloudReviews = null, cloudMeeting = null, cloudTasksControl = null, nightOverride = null;
 const launch = parseLaunchHash(location.hash);
 const cloudMode = Boolean(launch.weekly && launch.cloudTasks);
 const activeMonitor = () => (localMonitor !== unknown ? localMonitor : (cloudMonitor ?? unknown));
@@ -95,7 +96,8 @@ function readFrame(t, wall = activeWall) {
   const scene = world.advance(t, sample, wall, pinnedId);
   applyReplayCues(sample, scene);
   applyCloudPhaseCues(sample, scene, cloudVisual, Boolean(cloudMeeting?.playing));
-  return { ...sample, cloudMode, department, quant, expiredQuant, quantWeekly, cloudWeekly, cloudTasks, cloudReviews, cloudMeeting, scene };
+  applyEngPhaseCues(sample, scene, engStatus);
+  return { ...sample, cloudMode, department, quant, expiredQuant, quantWeekly, cloudWeekly, engStatus, cloudTasks, cloudReviews, cloudMeeting, scene };
 }
 function save() {
   try {
@@ -162,7 +164,7 @@ const meetingActions = {
     return cloudTasksControl?.selectMeeting(taskId) ?? false;
   },
 };
-if (launch.morning || launch.quant || launch.cloudTasks || launch.twClose || launch.weekly) {
+if (launch.morning || launch.quant || launch.cloudTasks || launch.twClose || launch.weekly || launch.eng) {
   history.replaceState(history.state, '', location.pathname + location.search);
 }
 const ui = inspector(
@@ -653,12 +655,14 @@ canvas.onpointermove = (e) => {
     tip.textContent = agent ? agent.name : rooms.find((r) => r.id === hit.id).name;
     if (agent) {
       const cloudVisual = cloudRoleVisual(frame);
+      const engCue = frame.engStatus?.ciState === 'RUNNING' &&
+        (agent.id === 13 ? 'GitHub CI · 執行中' : agent.id === 11 && frame.engStatus.auditState === 'RUNNING' ? '資安與驗證閘門 · 執行中' : null);
       const status = document.createElement('span');
       status.textContent = agent.monitor
         ? agent.monitor.label
         : cloudVisual?.role?.member.id === agent.id && cloudVisual.cue
           ? cloudVisual.cue
-          : '模擬活動 · ' + stateName[agent.state];
+          : engCue ?? ('模擬活動 · ' + stateName[agent.state]);
       tip.append(status);
     }
     tip.style.transform =
@@ -696,6 +700,12 @@ const weeklyConnected = connectWeeklyStatus(next => {
   frame = readFrame(seconds);
   ui.refresh(frame);
 }, launch.weekly ?? '');
+const engConnected = connectEngStatus(next => {
+  engStatus = next;
+  frame = readFrame(seconds);
+  ui.refresh(frame);
+  wake();
+}, launch.eng ?? '');
 const cloudTasksConnected = connectCloudTasks((nextTasks, nextReviews = null, nextMeeting = null) => {
   cloudTasks = nextTasks;
   cloudReviews = nextReviews;
@@ -716,5 +726,6 @@ const twCloseConnected = connectTwClose(next => {
 }, launch.twClose ?? '');
 if (launch.initialView === 'macro') ui.show({ kind: 'room', id: 'macro' });
 else if (launch.initialView === 'quant' && (quantConnected || weeklyConnected)) ui.show({ kind: 'room', id: 'quant' });
+else if (launch.initialView === 'eng' && engConnected) ui.show({ kind: 'room', id: 'eng' });
 else if (launch.initialView === 'tasks' && cloudTasksConnected) ui.show({ kind: 'tasks', tab: 'aos' });
 else if (launch.initialView === 'monitor' && twCloseConnected) ui.show({ kind: 'agent', id: monitorId });

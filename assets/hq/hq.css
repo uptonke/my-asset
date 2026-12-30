@@ -2569,12 +2569,25 @@ time {
 }
 .macro-badge,
 .quant-badge,
-.risk-badge {
+.risk-badge,
+.eng-badge {
   font-size: 10px;
   padding: 3px 6px;
   background: #e1f6ef;
   border-radius: 6px;
   font-weight: 650;
+}
+.eng-badge[data-eng='ok'] {
+  color: #08684e;
+  background: #e1f6ef;
+}
+.eng-badge[data-eng='running'] {
+  color: #1f4f9c;
+  background: #e4efff;
+}
+.eng-badge[data-eng='alert'] {
+  color: #9c301c;
+  background: #ffe6e2;
 }
 .quant-badge.stale,
 .risk-badge[data-risk='unverified'] {
@@ -2599,14 +2612,101 @@ time {
 }
 .macro-badge:empty,
 .quant-badge:empty,
-.risk-badge:empty {
+.risk-badge:empty,
+.eng-badge:empty {
   display: none;
 }
-.pin.quant-live {
+.pin.quant-live,
+.pin.eng-running {
   box-shadow: 0 0 0 2px #14806c, 0 3px 12px #12625038;
 }
-.pin.risk-alert {
+.pin.risk-alert,
+.pin.eng-alert {
   box-shadow: 0 0 0 3px #d76040, 0 0 16px #d7604080;
+}
+.eng-status,
+.eng-member-status {
+  margin: 0 0 14px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f5f9f8;
+  border: 1px solid #d4e6e1;
+  display: grid;
+  gap: 8px;
+}
+.eng-status[data-eng='alert'],
+.eng-member-status[data-eng='alert'] {
+  background: #fff6f4;
+  border-color: #f0c2b8;
+}
+.eng-status[data-eng='running'],
+.eng-member-status[data-eng='running'] {
+  background: #f3f7ff;
+  border-color: #c5d9fb;
+}
+.eng-status h4 {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #4b5d6c;
+}
+.eng-head {
+  font-size: 13px;
+  color: #0d3b32;
+}
+.eng-status[data-eng='alert'] .eng-head,
+.eng-member-status[data-eng='alert'] .eng-head {
+  color: #9c301c;
+}
+.eng-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.eng-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.eng-list a {
+  color: #16478c;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eng-list a:hover {
+  text-decoration: underline;
+}
+.eng-pill {
+  flex: none;
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-weight: 650;
+  background: #e1f6ef;
+  color: #08684e;
+}
+.eng-pill[data-tone='running'] {
+  background: #e4efff;
+  color: #1f4f9c;
+}
+.eng-pill[data-tone='alert'] {
+  background: #ffe6e2;
+  color: #9c301c;
+}
+.eng-pill[data-tone='muted'] {
+  background: #e9eef3;
+  color: #546474;
+}
+.eng-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .brief-toggle {
   display: flex;

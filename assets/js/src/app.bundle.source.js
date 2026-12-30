@@ -11003,6 +11003,60 @@ chartFire.update();
         }
         watch([isLoggedIn, cloudHydrated], stopWeeklyStatus, { flush: 'sync' });
         onUnmounted(stopWeeklyStatus);
+        let engStatusModPromise, engStatusChannel, engStatusTimer, engStatusSeq = 0;
+        function loadEngStatusMod() {
+            if (typeof engStatusModule !== 'undefined' && engStatusModule) return Promise.resolve(engStatusModule);
+            if (!engStatusModPromise) engStatusModPromise = import('./eng-status.mjs?v=1');
+            return engStatusModPromise;
+        }
+        function stopEngStatus() {
+            engStatusSeq++;
+            if (!engStatusChannel) return;
+            clearTimeout(engStatusTimer);
+            engStatusChannel.postMessage(null);
+            engStatusChannel.close();
+            engStatusChannel = null;
+            window.removeEventListener('pagehide', stopEngStatus);
+        }
+        function startEngStatusChannel() {
+            const uid = cloudWriteBaseline?.uid;
+            if (!uid || !isLoggedIn.value || !cloudHydrated.value) return null;
+            if (!window.BroadcastChannel || !window.crypto?.randomUUID) return null;
+            stopEngStatus();
+            const key = 'eng-' + crypto.randomUUID();
+            const channel = new BroadcastChannel(key);
+            engStatusChannel = channel;
+            let busy = false, lastSent = 0;
+            engStatusTimer = setTimeout(stopEngStatus, 30000);
+            channel.onmessage = async event => {
+                if (channel !== engStatusChannel || busy || event.data !== 'READ') return;
+                if (uid !== cloudWriteBaseline?.uid || !isLoggedIn.value || !cloudHydrated.value) return stopEngStatus();
+                clearTimeout(engStatusTimer);
+                engStatusTimer = setTimeout(stopEngStatus, 305000);
+                const reqSeq = ++engStatusSeq;
+                busy = true;
+                let snap = null;
+                try {
+                    const mod = await loadEngStatusMod();
+                    snap = await mod.readEngStatus();
+                } catch {
+                    snap = null;
+                } finally {
+                    busy = false;
+                }
+                if (channel !== engStatusChannel || reqSeq !== engStatusSeq) return;
+                if (uid !== cloudWriteBaseline?.uid || !isLoggedIn.value || !cloudHydrated.value) return stopEngStatus();
+                if (!snap) return stopEngStatus();
+                const sent = Math.max(snap.sent, lastSent + 1);
+                if (sent > Date.now()) return;
+                lastSent = sent;
+                channel.postMessage(sent === snap.sent ? snap : { ...snap, sent });
+            };
+            window.addEventListener('pagehide', stopEngStatus);
+            return key;
+        }
+        watch([isLoggedIn, cloudHydrated], stopEngStatus, { flush: 'sync' });
+        onUnmounted(stopEngStatus);
         function cloudTaskRow(data, today, withReport = false) {
             if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('INVALID_CLOUD_TASK');
             const kinds = new Map([
@@ -12023,6 +12077,10 @@ chartFire.update();
             if (typeof startWeeklyStatusChannel === 'function') {
                 const weeklyKey = startWeeklyStatusChannel();
                 if (weeklyKey) extraKeys.push(weeklyKey);
+            }
+            if (typeof startEngStatusChannel === 'function') {
+                const engKey = startEngStatusChannel();
+                if (engKey) extraKeys.push(engKey);
             }
             startMorning(key => {
                 const hash = ['office-' + key, ...extraKeys].join('&');
