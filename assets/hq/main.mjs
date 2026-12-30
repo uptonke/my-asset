@@ -11,7 +11,7 @@ import { life } from './life.mjs';
 import { connectTwClose, monitorConnection, monitorId, projectMonitor, unknown } from './monitor.mjs';
 import { simulation } from './workflow.mjs';
 import { inspector, el } from './inspector.mjs?v=q15b';
-import { applyCloudPhaseCues, applyEngPhaseCues, cloudRoleVisual, isRealFirstMode, preferences, realMemberStatus, frameMeter, nextScale } from './display.mjs';
+import { applyCloudPhaseCues, applyEngPhaseCues, cloudRoleVisual, colorSchemeMeta, isRealFirstMode, preferences, realMemberStatus, frameMeter, nextScale } from './display.mjs';
 import { icon } from './icons.mjs';
 
 for (const e of document.querySelectorAll('[data-icon]')) e.prepend(icon(e.dataset.icon));
@@ -93,7 +93,10 @@ function readFrame(t, wall = activeWall) {
   const sample = projectMonitor(projectTeam(office.read(t, wall), department), activeMonitor());
   const cloudVisual = cloudRoleVisual({ department, cloudTasks, cloudMode });
   const pinnedId = cloudMeeting?.playing ? null : (cloudVisual?.role?.member.id ?? null);
-  const scene = world.advance(t, sample, wall, pinnedId);
+  const cloudHandoff = !cloudMeeting?.playing && cloudVisual?.handoff?.from && cloudVisual?.handoff?.to
+    ? { from: cloudVisual.handoff.from.id, to: cloudVisual.handoff.to.id }
+    : null;
+  const scene = world.advance(t, sample, wall, pinnedId, cloudHandoff);
   applyReplayCues(sample, scene);
   applyCloudPhaseCues(sample, scene, cloudVisual, Boolean(cloudMeeting?.playing));
   applyEngPhaseCues(sample, scene, engStatus);
@@ -187,11 +190,17 @@ ui = inspector(
   launch.morning ?? '',
   meetingActions
 );
+function applyTheme(theme) {
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  if (meta) meta.setAttribute('content', colorSchemeMeta(theme));
+}
 function applyPreferences() {
   speed = prefs.speed ?? 1;
   for (const b of el('speed').children) b.setAttribute('aria-pressed', Number(b.value) === speed);
   el('quality').value = prefs.quality ?? 'Auto';
   el('resolution').value = prefs.resolution ?? '1';
+  if (el('themeMode')) el('themeMode').value = prefs.theme ?? 'auto';
+  applyTheme(prefs.theme ?? 'auto');
   el('reduced').checked = prefs.reduced ?? motion.matches;
   el('showLabels').checked = prefs.labels ?? true;
   el('showCity').checked = prefs.city ?? true;
@@ -538,6 +547,13 @@ el('showCity').onchange = () => {
   view?.setCity(show);
   wake();
 };
+if (el('themeMode')) {
+  el('themeMode').onchange = () => {
+    const theme = el('themeMode').value;
+    remember({ theme });
+    applyTheme(theme);
+  };
+}
 if (el('showSimTasks')) {
   el('showSimTasks').onchange = () => {
     remember({ showSim: el('showSimTasks').checked });
