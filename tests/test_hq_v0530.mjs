@@ -9,24 +9,24 @@ const u3 = '33333333-3333-4333-8333-333333333333';
 
 test('parseLaunchHash parses single and compound HQ channel hashes and fails closed on duplicates or invalid tokens', async () => {
   const { parseLaunchHash } = await import('../assets/hq/launch.mjs');
-  assert.deepEqual(parseLaunchHash(''), { morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, initialView: null });
+  assert.deepEqual(parseLaunchHash(''), { morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null, initialView: null });
   assert.deepEqual(parseLaunchHash('#office-morning-' + u1), {
-    morning: 'morning-' + u1, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, initialView: 'office',
+    morning: 'morning-' + u1, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null, initialView: 'office',
   });
   assert.deepEqual(parseLaunchHash('#morning-' + u1), {
-    morning: 'morning-' + u1, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, initialView: 'macro',
+    morning: 'morning-' + u1, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null, initialView: 'macro',
   });
   assert.deepEqual(parseLaunchHash('#quant-' + u2), {
-    morning: null, quant: 'quant-' + u2, cloudTasks: null, twClose: null, weekly: null, eng: null, initialView: 'quant',
+    morning: null, quant: 'quant-' + u2, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null, initialView: 'quant',
   });
   assert.deepEqual(parseLaunchHash('#cloud-tasks-' + u3), {
-    morning: null, quant: null, cloudTasks: 'cloud-tasks-' + u3, twClose: null, weekly: null, eng: null, initialView: 'tasks',
+    morning: null, quant: null, cloudTasks: 'cloud-tasks-' + u3, twClose: null, weekly: null, eng: null, compass: null, initialView: 'tasks',
   });
   assert.deepEqual(parseLaunchHash(`#office-morning-${u1}&quant-${u2}&cloud-tasks-${u3}`), {
-    morning: 'morning-' + u1, quant: 'quant-' + u2, cloudTasks: 'cloud-tasks-' + u3, twClose: null, weekly: null, eng: null, initialView: 'office',
+    morning: 'morning-' + u1, quant: 'quant-' + u2, cloudTasks: 'cloud-tasks-' + u3, twClose: null, weekly: null, eng: null, compass: null, initialView: 'office',
   });
   assert.deepEqual(parseLaunchHash(`#office-morning-${u1}&cloud-tasks-${u3}`), {
-    morning: 'morning-' + u1, quant: null, cloudTasks: 'cloud-tasks-' + u3, twClose: null, weekly: null, eng: null, initialView: 'office',
+    morning: 'morning-' + u1, quant: null, cloudTasks: 'cloud-tasks-' + u3, twClose: null, weekly: null, eng: null, compass: null, initialView: 'office',
   });
 
   // Fail closed on duplicates, malformed UUIDs, unknown tokens, or >6 segments
@@ -37,7 +37,7 @@ test('parseLaunchHash parses single and compound HQ channel hashes and fails clo
     `#office-morning-not-a-uuid`,
     `#office-morning-${u1}&quant-${u2}&cloud-tasks-${u3}&extra-${u1}`,
   ]) {
-    assert.deepEqual(parseLaunchHash(bad), { morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, initialView: null }, bad);
+    assert.deepEqual(parseLaunchHash(bad), { morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null, initialView: null }, bad);
   }
 });
 

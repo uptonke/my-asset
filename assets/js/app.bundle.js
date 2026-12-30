@@ -11283,6 +11283,60 @@ chartFire.update();
         }
         watch([isLoggedIn, cloudHydrated], stopEngStatus, { flush: 'sync' });
         onUnmounted(stopEngStatus);
+        let macroStatusModPromise, macroStatusChannel, macroStatusTimer, macroStatusSeq = 0;
+        function loadMacroStatusMod() {
+            if (typeof macroStatusModule !== 'undefined' && macroStatusModule) return Promise.resolve(macroStatusModule);
+            if (!macroStatusModPromise) macroStatusModPromise = import('./aos-macro-status.mjs?v=0544');
+            return macroStatusModPromise;
+        }
+        function stopMacroStatus() {
+            macroStatusSeq++;
+            if (!macroStatusChannel) return;
+            clearTimeout(macroStatusTimer);
+            macroStatusChannel.postMessage(null);
+            macroStatusChannel.close();
+            macroStatusChannel = null;
+            window.removeEventListener('pagehide', stopMacroStatus);
+        }
+        function startMacroStatusChannel() {
+            const uid = cloudWriteBaseline?.uid;
+            if (!uid || !isLoggedIn.value || !cloudHydrated.value) return null;
+            if (!window.BroadcastChannel || !window.crypto?.randomUUID) return null;
+            stopMacroStatus();
+            const key = 'compass-' + crypto.randomUUID();
+            const channel = new BroadcastChannel(key);
+            macroStatusChannel = channel;
+            let busy = false, lastSent = 0;
+            macroStatusTimer = setTimeout(stopMacroStatus, 30000);
+            channel.onmessage = async event => {
+                if (channel !== macroStatusChannel || busy || event.data !== 'READ') return;
+                if (uid !== cloudWriteBaseline?.uid || !isLoggedIn.value || !cloudHydrated.value) return stopMacroStatus();
+                clearTimeout(macroStatusTimer);
+                macroStatusTimer = setTimeout(stopMacroStatus, 305000);
+                const reqSeq = ++macroStatusSeq;
+                busy = true;
+                let status = null;
+                try {
+                    const mod = await loadMacroStatusMod();
+                    status = await mod.readMacroStatus(supabase);
+                } catch {
+                    status = null;
+                } finally {
+                    busy = false;
+                }
+                if (channel !== macroStatusChannel || reqSeq !== macroStatusSeq) return;
+                if (uid !== cloudWriteBaseline?.uid || !isLoggedIn.value || !cloudHydrated.value) return stopMacroStatus();
+                if (!status) return stopMacroStatus();
+                const sent = Date.now();
+                if (sent <= lastSent) return;
+                lastSent = sent;
+                channel.postMessage({ sent, status });
+            };
+            window.addEventListener('pagehide', stopMacroStatus);
+            return key;
+        }
+        watch([isLoggedIn, cloudHydrated], stopMacroStatus, { flush: 'sync' });
+        onUnmounted(stopMacroStatus);
         function cloudTaskRow(data, today, withReport = false) {
             if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('INVALID_CLOUD_TASK');
             const kinds = new Map([
@@ -12307,6 +12361,10 @@ chartFire.update();
             if (typeof startEngStatusChannel === 'function') {
                 const engKey = startEngStatusChannel();
                 if (engKey) extraKeys.push(engKey);
+            }
+            if (typeof startMacroStatusChannel === 'function') {
+                const compassKey = startMacroStatusChannel();
+                if (compassKey) extraKeys.push(compassKey);
             }
             startMorning(key => {
                 const hash = ['office-' + key, ...extraKeys].join('&');

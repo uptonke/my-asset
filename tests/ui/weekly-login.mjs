@@ -140,6 +140,12 @@ try {
             ? { version:'AOS_WEEKLY_STATUS_V1', weeklyBrief:'DELIVERED', weeklyAlert:'ALERT' }
             : { version:'AOS_WEEKLY_STATUS_V1', weeklyBrief:'DELIVERED', weeklyAlert:'NORMAL', body:'private' } });
         }
+        if (file === '/rest/v1/rpc/aos_macro_status_v1') {
+          return route.fulfill({ headers, json: {
+            version:'AOS_MACRO_STATUS_V1', status:'LIVE', asOf:day, updatedAt:stamp,
+            score:56.07, regime:'觀望偏多', label:'脆弱偏多', fredStatus:'ON',
+          } });
+        }
       }
       denied.push(file);
       return route.abort();

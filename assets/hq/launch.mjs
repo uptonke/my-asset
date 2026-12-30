@@ -6,15 +6,16 @@ const cloudTasksRe = new RegExp(`^(cloud-tasks-${uuid4})$`);
 const twCloseRe = new RegExp(`^(twclose-${uuid4})$`);
 const weeklyRe = new RegExp(`^(weekly-${uuid4})$`);
 const engRe = new RegExp(`^(eng-${uuid4})$`);
+const compassRe = new RegExp(`^(compass-${uuid4})$`);
 
-const empty = () => ({ morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, initialView: null });
+const empty = () => ({ morning: null, quant: null, cloudTasks: null, twClose: null, weekly: null, eng: null, compass: null, initialView: null });
 
 export function parseLaunchHash(rawHash = '') {
   if (typeof rawHash !== 'string') return empty();
   const trimmed = rawHash.startsWith('#') ? rawHash.slice(1) : rawHash;
   if (!trimmed) return empty();
   const parts = trimmed.split('&');
-  if (parts.length > 6) return empty();
+  if (parts.length > 7) return empty();
   const result = empty();
   for (let i = 0; i < parts.length; i++) {
     const token = parts[i];
@@ -47,6 +48,10 @@ export function parseLaunchHash(rawHash = '') {
       if (result.eng !== null) return empty();
       result.eng = match[1];
       if (!result.initialView) result.initialView = 'eng';
+    } else if ((match = compassRe.exec(token))) {
+      if (result.compass !== null) return empty();
+      result.compass = match[1];
+      if (!result.initialView) result.initialView = 'macro';
     } else {
       return empty();
     }

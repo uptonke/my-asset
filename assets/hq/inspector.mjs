@@ -1,4 +1,4 @@
-import { cloudRoleLabel, cloudRoleVisual, cloudTeamView, cloudReviewView, cloudTasksView, dailyTaskView, engMemberView, engRoomView, isRealFirstMode, memberCloudResearchView, memberMatchesStatus, placeSignal, quantView, realMemberStatus, realPendingCounts, riskView, taskHistoryView, weeklyAlertView } from './display.mjs?v=0543';
+import { cloudRoleLabel, cloudRoleVisual, cloudTeamView, cloudReviewView, cloudTasksView, dailyTaskView, engMemberView, engRoomView, isRealFirstMode, macroCompassView, memberCloudResearchView, memberMatchesStatus, placeSignal, quantView, realMemberStatus, realPendingCounts, riskView, taskHistoryView, weeklyAlertView } from './display.mjs?v=0544';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -1369,7 +1369,11 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     }
     if (kind === 'room') {
       const agents = frame.agents.filter((a) => a.room === room.id);
-      if (room.id === 'macro') detail.append(briefPanel);
+      if (room.id === 'macro') {
+        const compass = node('section', 'macro-compass-status');
+        compass.setAttribute('role', 'status');
+        detail.append(briefPanel, compass);
+      }
       if (room.id === 'quant') {
         const status = node('section', 'quant-status');
         status.setAttribute('role', 'status');
@@ -1449,6 +1453,11 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       detail.append(identity);
       const role = team.find(r => r.member.id === a.id);
       if (role) detail.append(memberResearch(node, role, session, show));
+      if (a.id === 10) {
+        const macroCard = node('section', 'macro-member-status');
+        macroCard.hidden = true;
+        detail.append(macroCard);
+      }
       if (a.id === 11 || a.id === 13) {
         const engCard = node('section', 'eng-member-status');
         engCard.hidden = true;
@@ -1595,6 +1604,26 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       return;
     }
     if (selected.kind === 'room') {
+      if (selected.id === 'macro') {
+        const compassBox = detail.querySelector('.macro-compass-status');
+        if (compassBox) {
+          const mView = macroCompassView(frame.macroCompass, terminalHref);
+          const mKey = [mView.source, mView.tone, mView.head, mView.summary, mView.href].join('|');
+          if (compassBox.dataset.key !== mKey) {
+            compassBox.dataset.key = mKey;
+            compassBox.dataset.source = mView.source;
+            compassBox.dataset.compass = mView.tone;
+            const head = node('strong', 'macro-compass-head', mView.head);
+            head.dataset.compass = mView.tone;
+            const jump = node('a', 'link macro-compass-jump');
+            jump.href = mView.href;
+            jump.target = '_blank';
+            jump.rel = 'noopener noreferrer';
+            jump.append(icon('chart'), '至投資終端機查看景氣羅盤（需登入）');
+            compassBox.replaceChildren(head, node('p', '', mView.summary), jump, node('small', '', mView.scope));
+          }
+        }
+      }
       if (selected.id === 'quant') {
         const status = detail.querySelector('.quant-status');
         const view = quantView(frame);
@@ -1841,6 +1870,32 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       const memberRole = team.find(r => r.member.id === a.id);
       if (memberRole) {
         updateMemberCloudResearch(detail.querySelector('.member-research'), memberRole, frame, show, selected, meetingActions);
+      }
+      const macroCard = detail.querySelector('.macro-member-status');
+      if (macroCard) {
+        if (frame.macroCompass) {
+          const mView = macroCompassView(frame.macroCompass, terminalHref);
+          const mKey = [mView.source, mView.tone, mView.head, mView.summary, mView.href].join('|');
+          if (macroCard.dataset.key !== mKey) {
+            macroCard.dataset.key = mKey;
+            macroCard.hidden = false;
+            macroCard.dataset.source = mView.source;
+            macroCard.dataset.compass = mView.tone;
+            const head = node('strong', 'macro-compass-head', mView.head);
+            head.dataset.compass = mView.tone;
+            const jump = node('a', 'link macro-compass-jump');
+            jump.href = mView.href;
+            jump.target = '_blank';
+            jump.rel = 'noopener noreferrer';
+            jump.append(icon('chart'), '至投資終端機查看景氣羅盤（需登入）');
+            macroCard.replaceChildren(head, node('p', '', mView.summary), jump, node('small', '', mView.scope));
+          }
+        } else if (macroCard.dataset.key !== 'offline') {
+          macroCard.dataset.key = 'offline';
+          macroCard.hidden = true;
+          macroCard.dataset.source = 'unknown';
+          macroCard.replaceChildren();
+        }
       }
       const engCard = detail.querySelector('.eng-member-status');
       if (engCard) {

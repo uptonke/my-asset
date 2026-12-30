@@ -3832,6 +3832,92 @@ time {
     color: light-dark(#a63318, #ff9d8a) !important;
   }
 }
+.macro-compass-status,
+.macro-member-status {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 8px;
+  padding: 12px;
+  margin-top: 12px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  border: 1px solid #cfe1ee;
+  background: #f6fafc;
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.macro-compass-status p,
+.macro-member-status p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.macro-compass-status small,
+.macro-member-status small {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.macro-compass-head {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #edf2fa;
+  color: #485d77;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.macro-compass-head[data-compass='ok'] {
+  background: #e1f6ef;
+  color: #126250;
+}
+.macro-compass-head[data-compass='warn'] {
+  background: #fff2d9;
+  color: #8f4f08;
+}
+.macro-compass-head[data-compass='alert'] {
+  background: #fde8e2;
+  color: #a63318;
+}
+.macro-compass-status .link,
+.macro-member-status .link {
+  width: 100%;
+  min-height: 44px;
+}
+@supports (color: light-dark(white, black)) {
+  .macro-compass-status,
+  .macro-member-status {
+    background: light-dark(#f6fafc, #162436);
+    border-color: light-dark(#cfe1ee, #28425f);
+    color: var(--ink);
+  }
+  .macro-compass-status[data-compass='warn'],
+  .macro-member-status[data-compass='warn'] {
+    background: light-dark(#fffaf0, #2b2113);
+    border-color: light-dark(#f0d7a8, #63491c);
+  }
+  .macro-compass-status[data-compass='alert'],
+  .macro-member-status[data-compass='alert'] {
+    background: light-dark(#fff6f4, #2d1817);
+    border-color: light-dark(#f0c2b8, #6b2f28);
+  }
+  .macro-compass-head {
+    background: light-dark(#edf2fa, #212e42);
+    color: light-dark(#485d77, #b7c8de);
+  }
+  .macro-compass-head[data-compass='ok'] {
+    background: light-dark(#e1f6ef, #11382e);
+    color: light-dark(#126250, #76e3c2);
+  }
+  .macro-compass-head[data-compass='warn'] {
+    background: light-dark(#fff2d9, #3b2b12);
+    color: light-dark(#8f4f08, #f8c673);
+  }
+  .macro-compass-head[data-compass='alert'] {
+    background: light-dark(#fde8e2, #471d18);
+    color: light-dark(#a63318, #ff9d8a);
+  }
+}
 
 .meeting-stage {
   margin-block: 12px;
