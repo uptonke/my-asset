@@ -31,7 +31,7 @@ try {
         assert.equal(req.frame(), page.mainFrame());
         const stamp = new Date(Date.now() - 1000).toISOString();
         if (file === '/repos/uptonke/my-asset/pulls') return route.fulfill({ headers, json: [
-          { number: 545, state: 'closed', merged_at: stamp, title: '2F ambient movement', updated_at: stamp },
+          { number: 547, state: 'closed', merged_at: stamp, title: 'feat(hq): Real-First connected mode hiding simulated tasks/approvals while preserving 3D ambience (HQ 0.5.40)', updated_at: stamp },
         ] });
         if (file === '/repos/uptonke/my-asset/actions/runs') return route.fulfill({ headers, json: { workflow_runs: [
           { id: 90001, name: 'Validation Gate', status: 'completed', conclusion: 'success', head_branch: 'main', updated_at: stamp },
@@ -138,6 +138,13 @@ try {
     await hq.locator('.members .row').filter({ hasText:'Jules King' }).click();
     await hq.locator('.real-member-card[data-source="real-first"]').filter({ hasText:'待命中' }).waitFor();
     assert.equal(await hq.locator('.assignment').isVisible(), false);
+    await hq.locator('#back').click();
+    await hq.locator('.members .row').filter({ hasText:'Kai Wong' }).click();
+    await hq.locator('.eng-member-status[data-source="live"]').waitFor();
+    assert.ok(await hq.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
+    await hq.getByRole('button', { name:'查看部門' }).click();
+    await hq.locator('.eng-status[data-source="live"]').waitFor();
+    assert.ok(await hq.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
     assert.doesNotMatch(await page.innerText('body'), /private/);
     await page.click('#logout');
     await page.locator('#login:enabled').waitFor();
