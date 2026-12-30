@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { test } from 'node:test';
+import { createDebateGateway } from '../supabase/functions/aos-gemini-debate/gateway.mjs';
+import { MODEL, token, key, url } from './aos_gemini_lite_fixture.mjs';
+
+const owner = '00000000-0000-4000-8000-000000000001';
+const budget = { rounds: 3, input_rate: 1000000, output_rate: 2000000, max_usd_micros: 200000,
+  expires_at: '2099-01-01T00:00:00Z' };
+
+function setup(options = {}) {
+  const calls = [];
+  const env = { SUPABASE_URL: url, SUPABASE_ANON_KEY: 'anon', AGENT_OWNER_UID: owner, GEMINI_API_KEY: key,
+    AOS_DEBATE_BUDGET: JSON.stringify({ ...budget, ...options.policy }), ...options.env };
+  const gateway = createDebateGateway(name => env[name], async (endpoint, init) => {
+    if (endpoint === url + '/auth/v1/user') {
+      assert.equal(init.headers.Authorization, token);
+      return Response.json({ id: options.user ?? owner, role:'authenticated', is_anonymous:false });
+    }
+    assert.equal(endpoint, 'https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent');
+    assert.equal(init.headers['x-goog-api-key'], key);
+    assert.equal(init.redirect, 'error');
+    const wire = JSON.parse(init.body);
+    assert.equal(wire.generationConfig.maxOutputTokens, 512);
+    const context = JSON.parse(wire.contents[0].parts[0].text);
+    assert.equal(context.turns.length, calls.length);
+    calls.push(context);
+    if (options.timeout) throw Error(key);
+    if (options.disable) delete env.GEMINI_API_KEY;
+    const turn = { text:'合成意見' + calls.length, stance: calls.length % 3 === 1 ? 'FOR' : 'AGAINST', refs:['A'], ...options.turn };
+    return Response.json({ modelVersion:MODEL, candidates:[{ finishReason:'STOP',
+      content:{ role:'model', parts:[{ text:JSON.stringify(turn) }] } }],
+      usageMetadata:{ promptTokenCount:100, thoughtsTokenCount:10, candidatesTokenCount:40, totalTokenCount:150, ...options.usage } });
+  });
+  async function send(input) {
+    const res = await gateway(new Request(url + '/functions/v1/aos-gemini-debate', { method:'POST',
+      headers:{ Authorization:token, 'content-type':'application/json' }, body:JSON.stringify(input) }));
+    const data = await res.json();
+    for (const secret of [owner, token, key]) assert.ok(!JSON.stringify(data).includes(secret));
+    return { status:res.status, ...data };
+  }
+  return { send, calls, env };
+}
+
+test('owner preview reserves all turns, real gateway output replays in R-1', async () => {
+  const { send, calls } = setup();
+  const preview = await send({ action:'prepare' });
+  assert.equal(preview.max_calls, 9);
+  assert.equal(preview.reserved_usd_micros, 9 * (preview.input_upper + 1024));
+  assert.equal(calls.length, 0);
+  const result = await send({ action:'generate', payload_sha256:preview.payload_sha256 });
+  assert.equal(result.status, 200);
+  assert.equal(calls.length, 9);
+  assert.equal(calls[1].turns[0].text, '合成意見1');
+  assert.equal(result.estimated_usd_micros, 1800);
+  assert.equal(result.actual_billed_usd_micros, null);
+  assert.equal(result.execution_permission, false);
+  const run = spawnSync('python3', ['-m','aos.debate'], { input:JSON.stringify(result.case), encoding:'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(JSON.parse(run.stdout).chair.status, 'DISAGREEMENT');
+});
+
+test('no provider on owner, configuration, cap, binding or private input failure', async () => {
+  for (const options of [{ user:'other' }, { env:{ AOS_DEBATE_BUDGET:'' } }, { policy:{ max_usd_micros:1 } },
+    { policy:{ rounds:4 } }, { policy:{ expires_at:'2020-01-01T00:00:00Z' } }, { policy:{ input_rate:0 } }]) {
+    const { send, calls } = setup(options);
+    const preview = await send({ action:'prepare' });
+    assert.notEqual(preview.enabled, true);
+    assert.ok((await send({ action:'generate', payload_sha256:preview.payload_sha256 ?? '' })).status >= 400);
+    assert.equal(calls.length, 0);
+  }
+  const { send, calls, env } = setup();
+  const preview = await send({ action:'prepare' });
+  const input = { action:'generate', payload_sha256:preview.payload_sha256 };
+  assert.equal((await send({ ...input, question:'private' })).status, 400);
+  env.AOS_DEBATE_BUDGET = JSON.stringify({ ...budget, rounds:1 });
+  assert.equal((await send(input)).status, 400);
+  assert.equal(calls.length, 0);
+});
+
+test('stop after one attempt on unverified usage, revocation, invalid opinion or timeout', async () => {
+  for (const options of [{ timeout:true }, { disable:true }, { usage:{ totalTokenCount:null } },
+    { turn:{ refs:['Z'] } }, { turn:{ refs:[] } }, { turn:{ execute:true } }, { turn:{ role:'CRO' } }]) {
+    const { send, calls } = setup(options);
+    const preview = await send({ action:'prepare' });
+    const result = await send({ action:'generate', payload_sha256:preview.payload_sha256 });
+    assert.ok(result.status >= 400);
+    assert.equal(result.attempts, 1);
+    assert.equal(calls.length, 1);
+    assert.equal(result.case, undefined);
+  }
+});
+
+test('one round at the exact cap, per-request fractional microdollars round up', async () => {
+  const policy = { rounds:1, input_rate:1, output_rate:1, max_usd_micros:3 };
+  const { send, calls } = setup({ policy });
+  const preview = await send({ action:'prepare' });
+  assert.equal(preview.reserved_usd_micros, 3);
+  const result = await send({ action:'generate', payload_sha256:preview.payload_sha256 });
+  assert.equal(result.estimated_usd_micros, 3);
+  assert.equal(calls.length, 3);
+  const below = setup({ policy:{ ...policy, max_usd_micros:2 } });
+  const denied = await below.send({ action:'prepare' });
+  assert.equal(denied.enabled, false);
+  assert.equal((await below.send({ action:'generate', payload_sha256:denied.payload_sha256 })).status, 503);
+  assert.equal(below.calls.length, 0);
+});
