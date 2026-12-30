@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 from aos.daily_monitor import DailyMonitor
 from aos.provider_contract import ContractError
 from aos.owner_grants import AGENTS, OwnerSession, now, private, serve
-from aos.orchestrator import coordinate_holdings
+from aos.orchestrator import coordinate_holdings, question_holdings
 from aos.risk_alerts import load_rules, risk_reminders
 
 HOST = "yrccanqxzrcoknzabifz.supabase.co"
@@ -77,7 +77,7 @@ def _weight(value):
     return "<0.01%" if 0 < value < .0001 else f"{value:.2%}"
 
 
-def holdings_report(snapshot, rules=None, *, progress=None, on_risk=None):
+def holdings_report(snapshot, rules=None, *, progress=None, on_risk=None, questions=False):
     result = coordinate_holdings(snapshot["value"], progress=progress)
     cio, cro = result["CIO"], result["CRO"]
     weights = cio["weights"]
@@ -126,6 +126,8 @@ def holdings_report(snapshot, rules=None, *, progress=None, on_risk=None):
         "研究稽核｜同一快照的市值、權重、集中度與各檔情境均重算一致，未另行查價。",
         "本報告僅分析這次持倉，未評估歷史績效或提供交易指示。",
     ])
+    if questions:
+        lines.extend(["", question_holdings(rows, result)])
     return "\n".join(lines) + "\n"
 
 
