@@ -1256,10 +1256,10 @@ time {
 @media (max-width: 680px) {
   #panel:has(#preferences:not([hidden])) {
     width: min(344px, calc(100% - 2 * var(--pad)));
-    max-height: min(74%, calc(100% - 88px));
+    max-height: min(620px, 74%, calc(100% - 88px));
   }
   #office3d:not([hidden]) ~ #panel:has(#preferences:not([hidden])) {
-    max-height: min(74%, calc(100% - 140px));
+    max-height: min(620px, 74%, calc(100% - 140px));
   }
   #preferences {
     padding: 14px;
@@ -3367,6 +3367,11 @@ time {
     background: light-dark(#f8fbff, #192438);
     border-color: var(--edge);
     color: var(--ink);
+  }
+  #modeHint,
+  .guide {
+    background: light-dark(#f0f5ff, #182742);
+    color: light-dark(#365281, #a8c7f5);
   }
   .real-member-card[data-tone='ok'],
   .member-weekly-status[data-tone='normal'] {
