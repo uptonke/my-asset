@@ -11366,7 +11366,7 @@ chartFire.update();
                 if (channel !== opsStatusChannel || busy || event.data !== 'READ') return;
                 if (uid !== cloudWriteBaseline?.uid || !isLoggedIn.value || !cloudHydrated.value) return stopOpsStatus();
                 clearTimeout(opsStatusTimer);
-                opsStatusTimer = setTimeout(stopOpsStatus, 305000);
+                opsStatusTimer = setTimeout(stopOpsStatus, 905000);
                 const reqSeq = ++opsStatusSeq;
                 busy = true;
                 let snap = null;

@@ -92,7 +92,11 @@ test('readOpsStatus fetches only public actions/runs?per_page=100, filters sched
     };
   };
   const payload = await readOpsStatus(fakeFetch);
-  assert.deepEqual(seen, ['https://api.github.com/repos/uptonke/my-asset/actions/runs?per_page=100']);
+  assert.deepEqual(seen, [
+    'https://api.github.com/repos/uptonke/my-asset/actions/runs?branch=main&event=schedule&per_page=100',
+    'https://api.github.com/repos/uptonke/my-asset/actions/runs?branch=main&event=workflow_dispatch&per_page=50',
+    'https://api.github.com/repos/uptonke/my-asset/actions/runs?branch=main&event=workflow_run&per_page=50',
+  ]);
   assert.equal(payload?.version, 'AOS_OPS_STATUS_V1');
   assert.deepEqual(Object.keys(payload).sort(), ['schedules', 'sent', 'version']);
   assert.equal(payload.schedules.length, 2);
@@ -136,7 +140,7 @@ test('opsStatusSummary validates AOS_OPS_STATUS_V1, computes health states, buil
   assert.equal(unseen.href, 'https://github.com/uptonke/my-asset/actions/workflows/weekly_backup.yml.yml');
 
   // Reject expired, future, unknown workflow name, duplicate workflow, or extra keys
-  assert.equal(opsStatusSummary({ ...payload, sent: now - 301000 }, now), null);
+  assert.equal(opsStatusSummary({ ...payload, sent: now - 901000 }, now), null);
   assert.equal(opsStatusSummary({ ...payload, sent: now + 5000 }, now), null);
   assert.equal(opsStatusSummary({ ...payload, extra: 1 }, now), null);
   assert.equal(opsStatusSummary({

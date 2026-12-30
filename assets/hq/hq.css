@@ -4086,14 +4086,27 @@ time {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+.macro-compass-status .link,
+.macro-member-status .link,
 .ops-status .link,
 .ops-member-status .link,
 .cro-research-status .link,
 .cro-member-status .link,
 .shadow-research-status .link,
 .shadow-member-status .link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   width: 100%;
   min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-weight: 600;
+  text-decoration: none;
+  text-align: center;
+  white-space: normal;
+  box-sizing: border-box;
 }
 @supports (color: light-dark(white, black)) {
   .ops-status,

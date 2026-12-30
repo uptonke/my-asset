@@ -1101,7 +1101,7 @@ function formatTaipeiShort(msOrIso) {
 }
 
 export function opsRoomView(ops) {
-  const scope = '唯讀投影自公開 GitHub Actions（uptonke/my-asset）最近 100 筆 main 分支紀錄，監控 13 條啟用中每日／每週排程；不含私人報告或金鑰。';
+  const scope = '唯讀投影自公開 GitHub Actions（uptonke/my-asset）main 分支排程／手動觸發／串接紀錄，監控 13 條啟用中每日／每週排程；不含私人報告或金鑰。';
   if (!ops || !Object.hasOwn(opsOverallMeta, ops.overallState)) {
     return {
       source: 'unknown',
@@ -1121,7 +1121,7 @@ export function opsRoomView(ops) {
     c.running ? '執行中 ' + c.running : null,
     c.failed ? '失敗 ' + c.failed : null,
     c.overdue ? '逾時 ' + c.overdue : null,
-    c.missing ? '百筆外 ' + c.missing : null,
+    c.missing ? '待首跑 ' + c.missing : null,
   ].filter(Boolean);
   return {
     source: 'live',
@@ -1139,7 +1139,7 @@ export function opsRoomView(ops) {
         health: item.health,
         healthLabel: hm.label,
         tone: hm.tone,
-        timeText: item.at ? formatTaipeiShort(item.at) : '未在近 100 筆',
+        timeText: item.at ? formatTaipeiShort(item.at) : '尚無排程紀錄',
         href: item.href,
       };
     }),

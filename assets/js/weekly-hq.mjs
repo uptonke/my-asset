@@ -71,7 +71,7 @@ function connect(client) {
     const shadow = name === 'shadow';
     const publicGithub = eng || ops;
     const optionalRpc = compass || cro || shadow;
-    const ttl = publicGithub || optionalRpc ? 300000 : research || name === 'weekly' ? 15000 : 80000;
+    const ttl = ops ? 900000 : (eng || optionalRpc) ? 300000 : research || name === 'weekly' ? 15000 : 80000;
     const recover = research || name === 'weekly';
     let nextRead = 0;
     let pending = null, selected = null, snapshot = null, lastMeeting = 0;

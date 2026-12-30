@@ -1,5 +1,9 @@
 const REPO_API = 'https://api.github.com/repos/uptonke/my-asset';
-const OPS_RUNS_URL = REPO_API + '/actions/runs?per_page=100';
+const OPS_RUNS_URLS = Object.freeze([
+  REPO_API + '/actions/runs?branch=main&event=schedule&per_page=100',
+  REPO_API + '/actions/runs?branch=main&event=workflow_dispatch&per_page=50',
+  REPO_API + '/actions/runs?branch=main&event=workflow_run&per_page=50',
+]);
 
 export const OPS_SCHEDULE_CATALOG = Object.freeze([
   Object.freeze({ name: 'Daily Quant Pipeline', file: 'daily_update.yml', label: '每日量化管線', cadence: 'daily', schedule: '週二～六 08:30', maxAgeHours: 84 }),
@@ -40,33 +44,35 @@ export async function readOpsStatus(fetchImpl = fetch) {
         ? { signal: AbortSignal.timeout(10000) }
         : {}),
     };
-    const res = await fetchImpl(OPS_RUNS_URL, init);
-    if (!res?.ok) return null;
-    const rawObj = await res.json();
-    if (!rawObj || !Array.isArray(rawObj.workflow_runs)) return null;
+    const responses = await Promise.all(OPS_RUNS_URLS.map(url => fetchImpl(url, init)));
+    if (responses.some(res => !res?.ok)) return null;
+    const bodies = await Promise.all(responses.map(res => res.json()));
+    if (bodies.some(obj => !obj || !Array.isArray(obj.workflow_runs))) return null;
 
     const latestByName = new Map();
     const skippedFallback = new Map();
-    for (const row of rawObj.workflow_runs.slice(0, 100)) {
-      const name = cleanText(row?.name, 80);
-      if (!catalogNames.has(name)) continue;
-      if (row?.event === 'pull_request') continue;
-      const branch = cleanText(row?.head_branch, 80);
-      if (branch && branch !== 'main') continue;
-      const id = row?.id;
-      const status = typeof row?.status === 'string' && runStatuses.has(row.status) ? row.status : null;
-      const rawConclusion = row?.conclusion ?? null;
-      const conclusion = rawConclusion === null ? null : (runConclusions.has(rawConclusion) ? rawConclusion : null);
-      const at = parseMs(row?.updated_at ?? row?.created_at);
-      if (!Number.isSafeInteger(id) || id <= 0 || !status || !at) continue;
-      const projected = { id, name, status, conclusion, at };
-      if (status === 'completed' && conclusion === 'skipped') {
-        const prevSkip = skippedFallback.get(name);
-        if (!prevSkip || at > prevSkip.at) skippedFallback.set(name, projected);
-        continue;
+    for (const rawObj of bodies) {
+      for (const row of rawObj.workflow_runs.slice(0, 100)) {
+        const name = cleanText(row?.name, 80);
+        if (!catalogNames.has(name)) continue;
+        if (row?.event === 'pull_request') continue;
+        const branch = cleanText(row?.head_branch, 80);
+        if (branch && branch !== 'main') continue;
+        const id = row?.id;
+        const status = typeof row?.status === 'string' && runStatuses.has(row.status) ? row.status : null;
+        const rawConclusion = row?.conclusion ?? null;
+        const conclusion = rawConclusion === null ? null : (runConclusions.has(rawConclusion) ? rawConclusion : null);
+        const at = parseMs(row?.updated_at ?? row?.created_at);
+        if (!Number.isSafeInteger(id) || id <= 0 || !status || !at) continue;
+        const projected = { id, name, status, conclusion, at };
+        if (status === 'completed' && conclusion === 'skipped') {
+          const prevSkip = skippedFallback.get(name);
+          if (!prevSkip || at > prevSkip.at) skippedFallback.set(name, projected);
+          continue;
+        }
+        const prev = latestByName.get(name);
+        if (!prev || at > prev.at) latestByName.set(name, projected);
       }
-      const prev = latestByName.get(name);
-      if (!prev || at > prev.at) latestByName.set(name, projected);
     }
 
     const schedules = [];

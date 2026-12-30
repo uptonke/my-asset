@@ -3,8 +3,8 @@ const opsKeyRe = /^ops-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0
 const runStatuses = new Set(['queued', 'in_progress', 'completed']);
 const runConclusions = new Set(['success', 'failure', 'cancelled', 'skipped', 'neutral', 'timed_out', 'action_required']);
 const failConclusions = new Set(['failure', 'timed_out', 'action_required']);
-const TTL_MS = 300000;
-const POLL_MS = 240000;
+const TTL_MS = 900000;
+const POLL_MS = 720000;
 
 export const OPS_CATALOG = Object.freeze([
   Object.freeze({ name: 'Daily Quant Pipeline', file: 'daily_update.yml', label: '每日量化管線', cadence: 'daily', schedule: '週二～六 08:30', maxAgeHours: 84 }),
