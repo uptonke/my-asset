@@ -78,6 +78,43 @@ const examples = [
 
 const cloudKinds = new Map([['holdings', 'HOLDINGS'], ['tw-close', 'TW_CLOSE'], ['daily', 'DAILY']]);
 
+function confirmCloudPlan(plan) {
+  const kind = cloudKinds.get(plan);
+  if (kind) window.parent.postMessage('AOS_PLAN_' + kind, location.origin);
+}
+
+export function meetingAgenda(node, cloudMode) {
+  const agendas = [
+    ['holdings', '持倉風險集中在哪裡？', '檢視配置與幣別', '分析集中度與單檔下跌情境'],
+    ['tw-close', '台股盤後損益來自哪裡？', '拆解價格與買賣損益', '檢視負貢獻與全體下跌 1% 的情境'],
+    ['daily', '今天有哪些風險值得留意？', '彙整晨報與盤後損益', '檢視風險與已設定的提醒'],
+  ];
+  const section = node('section', 'meeting-agenda');
+  const choice = node('select');
+  choice.setAttribute('aria-label', '研究議題');
+  for (const [plan, question] of agendas) choice.add(new Option(question, plan));
+  const roles = node('div', 'agenda-roles');
+  roles.setAttribute('aria-live', 'polite');
+  const action = cloudMode ? node('button', 'primary', '確認研究議題') : node('a', 'link', '登入雲端 HQ 確認議題');
+  if (cloudMode) action.onclick = () => confirmCloudPlan(choice.value);
+  else action.target = '_top';
+  function preview() {
+    const [plan, , cio, cro] = agendas[choice.selectedIndex];
+    roles.replaceChildren(
+      node('strong', '', localPlans.get(plan)[0] + ' · 預計分工'),
+      node('span', '', 'CIO · ' + cio),
+      node('span', '', 'CRO · ' + cro),
+      node('span', '', '研究稽核 · 獨立重算與核對結果'),
+    );
+    if (!cloudMode) action.href = './weekly-hq.html#assign-' + cloudKinds.get(plan);
+  }
+  choice.onchange = preview;
+  preview();
+  section.append(node('h3', '', '發起研究會議'), choice, roles, action,
+    node('small', '', '下一步確認後才送出。三位成員在背景執行研究，交付後可從「任務」查看協作回放。'));
+  return section;
+}
+
 function assignment(node, selection, session, open, cloudMode) {
   const { drafts } = session;
   const section = node('section', 'research-plan');
@@ -151,7 +188,7 @@ function assignment(node, selection, session, open, cloudMode) {
   submit.onclick = () => {
     if (submit.disabled) return;
     if (cloudMode && cloudKinds.has(choices.value)) {
-      window.parent.postMessage('AOS_PLAN_' + cloudKinds.get(choices.value), location.origin);
+      confirmCloudPlan(choices.value);
       return;
     }
     if (localPlans.has(choices.value)) return open({ kind: 'grants', plan: choices.value });

@@ -2830,6 +2830,30 @@ time {
 .cloud-replay-btn:focus-visible {
   background: #ded9ff;
 }
+.meeting-agenda,
+.agenda-roles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  line-height: 1.5;
+}
+.meeting-agenda {
+  gap: 12px;
+  margin-block: 12px;
+}
+.meeting-agenda h3 {
+  margin: 0;
+}
+.meeting-agenda select {
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+}
+.agenda-roles {
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
 .meeting-replay {
   display: grid;
   gap: 8px;
