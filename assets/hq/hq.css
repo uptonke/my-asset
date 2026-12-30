@@ -2632,7 +2632,19 @@ time {
   background: #f5f9f8;
   border: 1px solid #d4e6e1;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   gap: 8px;
+}
+.eng-status p,
+.eng-status small,
+.eng-member-status p,
+.eng-member-status small {
+  margin: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
 }
 .eng-status[data-eng='alert'],
 .eng-member-status[data-eng='alert'] {
@@ -2648,10 +2660,12 @@ time {
   margin: 4px 0 0;
   font-size: 12px;
   color: #4b5d6c;
+  overflow-wrap: anywhere;
 }
 .eng-head {
   font-size: 13px;
   color: #0d3b32;
+  overflow-wrap: anywhere;
 }
 .eng-status[data-eng='alert'] .eng-head,
 .eng-member-status[data-eng='alert'] .eng-head {
@@ -2662,6 +2676,8 @@ time {
   margin: 0;
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 6px;
 }
 .eng-list li {
@@ -2669,10 +2685,13 @@ time {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-width: 0;
   font-size: 12px;
   line-height: 1.35;
 }
 .eng-list a {
+  flex: 1 1 0;
+  min-width: 0;
   color: #16478c;
   text-decoration: none;
   overflow: hidden;
@@ -2707,6 +2726,22 @@ time {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  min-width: 0;
+}
+.eng-actions .link,
+.eng-member-status .link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 120px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-weight: 600;
+  text-decoration: none;
+  text-align: center;
+  box-sizing: border-box;
 }
 .brief-toggle {
   display: flex;
@@ -3119,6 +3154,9 @@ time {
 .real-member-card,
 .real-activity-note {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  box-sizing: border-box;
   gap: 8px;
   padding: 12px;
   margin-top: 12px;
