@@ -466,6 +466,10 @@ export function taskPanel(node, selection, session, open, onSelectMeeting = null
     }
     if (current) update(current, stamp);
   }
+  function setRealMode(realFirst) {
+    sim.hidden = Boolean(realFirst);
+    if (realFirst && selection.tab === 'sim') select('aos');
+  }
   const tabs = [['aos', aos, research], ['reports', reports, reader.article], ['sim', sim, simulation]];
   for (const [name, button] of tabs) button.onclick = () => select(name);
   filter.onchange = () => {
@@ -474,7 +478,7 @@ export function taskPanel(node, selection, session, open, onSelectMeeting = null
   };
   select(selection.tab ?? 'aos');
   return {
-    panel, update, connection, inbox, risk, morning, teamAction, updateHistory, updateDaily, updateRisk, updateTasks, updateCloudTasks, compactSummary,
+    panel, update, connection, inbox, risk, morning, teamAction, updateHistory, updateDaily, updateRisk, updateTasks, updateCloudTasks, compactSummary, setRealMode,
     get dailyTone() { return selection.tab === 'aos' ? dailyTone : null; },
   };
 }

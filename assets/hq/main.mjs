@@ -11,7 +11,7 @@ import { life } from './life.mjs';
 import { connectTwClose, monitorConnection, monitorId, projectMonitor, unknown } from './monitor.mjs';
 import { simulation } from './workflow.mjs';
 import { inspector, el } from './inspector.mjs';
-import { applyCloudPhaseCues, applyEngPhaseCues, cloudRoleVisual, preferences, frameMeter, nextScale } from './display.mjs';
+import { applyCloudPhaseCues, applyEngPhaseCues, cloudRoleVisual, isRealFirstMode, preferences, realMemberStatus, frameMeter, nextScale } from './display.mjs';
 import { icon } from './icons.mjs';
 
 for (const e of document.querySelectorAll('[data-icon]')) e.prepend(icon(e.dataset.icon));
@@ -51,7 +51,7 @@ function resume() {
     return null;
   }
 }
-let localMonitor = unknown, cloudMonitor = null, department = null, quant = null, expiredQuant = null, quantWeekly = null, cloudWeekly = null, engStatus = null, cloudTasks = null, cloudReviews = null, cloudMeeting = null, cloudTasksControl = null, nightOverride = null;
+let localMonitor = unknown, cloudMonitor = null, department = null, quant = null, expiredQuant = null, quantWeekly = null, cloudWeekly = null, engStatus = null, cloudTasks = null, cloudReviews = null, cloudMeeting = null, cloudTasksControl = null, nightOverride = null, ui = null;
 const launch = parseLaunchHash(location.hash);
 const cloudMode = Boolean(launch.weekly && launch.cloudTasks);
 const activeMonitor = () => (localMonitor !== unknown ? localMonitor : (cloudMonitor ?? unknown));
@@ -97,7 +97,9 @@ function readFrame(t, wall = activeWall) {
   applyReplayCues(sample, scene);
   applyCloudPhaseCues(sample, scene, cloudVisual, Boolean(cloudMeeting?.playing));
   applyEngPhaseCues(sample, scene, engStatus);
-  return { ...sample, cloudMode, department, quant, expiredQuant, quantWeekly, cloudWeekly, engStatus, cloudTasks, cloudReviews, cloudMeeting, scene };
+  const showSimTasks = Boolean(el('showSimTasks')?.checked);
+  const morningLive = Boolean(ui?.morningLive);
+  return { ...sample, cloudMode, showSimTasks, morningLive, cloudMonitor, department, quant, expiredQuant, quantWeekly, cloudWeekly, engStatus, cloudTasks, cloudReviews, cloudMeeting, scene };
 }
 function save() {
   try {
@@ -144,6 +146,8 @@ const deptConnection = departmentConnection(next => {
   department = { ...researchStep(department, next), history: researchHistory(department, next) };
   el('tooltip').hidden = true;
   sampleTime = -1;
+  frame = readFrame(seconds);
+  syncModeBadge();
   wake();
 });
 const meetingReplayCtrl = createMeetingReplayController(next => {
@@ -167,7 +171,7 @@ const meetingActions = {
 if (launch.morning || launch.quant || launch.cloudTasks || launch.twClose || launch.weekly || launch.eng) {
   history.replaceState(history.state, '', location.pathname + location.search);
 }
-const ui = inspector(
+ui = inspector(
   () => {
     wake();
     diagnostics();
@@ -191,6 +195,7 @@ function applyPreferences() {
   el('reduced').checked = prefs.reduced ?? motion.matches;
   el('showLabels').checked = prefs.labels ?? true;
   el('showCity').checked = prefs.city ?? true;
+  if (el('showSimTasks')) el('showSimTasks').checked = prefs.showSim ?? false;
   stage.classList.toggle('has-city', el('showCity').checked);
   el('tags').setAttribute('aria-pressed', el('showLabels').checked);
 }
@@ -488,14 +493,19 @@ motion.addEventListener('change', () => {
   if (motion.matches) paused = true;
   updatePause();
 });
+function syncModeBadge() {
+  const realFirst = isRealFirstMode(frame, Boolean(el('showSimTasks')?.checked));
+  const badge = document.querySelector('.badge');
+  badge.textContent = realFirst ? (paused ? '畫面暫停' : '真實優先') : (paused ? '模擬暫停' : '模擬中');
+  badge.dataset.real = String(realFirst);
+  badge.classList.toggle('paused', paused);
+}
 function updatePause() {
   const btn = el('pause');
   btn.replaceChildren(icon(paused ? 'play' : 'pause'));
   btn.title = paused ? '繼續模擬' : '暫停模擬';
   btn.setAttribute('aria-label', btn.title);
-  const badge = document.querySelector('.badge');
-  badge.textContent = paused ? '模擬暫停' : '模擬中';
-  badge.classList.toggle('paused', paused);
+  syncModeBadge();
   stop();
   diagnostics();
   wake();
@@ -528,6 +538,15 @@ el('showCity').onchange = () => {
   view?.setCity(show);
   wake();
 };
+if (el('showSimTasks')) {
+  el('showSimTasks').onchange = () => {
+    remember({ showSim: el('showSimTasks').checked });
+    frame = readFrame(seconds);
+    syncModeBadge();
+    ui.refresh(frame);
+    wake();
+  };
+}
 el('full').hidden = !document.fullscreenEnabled;
 el('full').onclick = async () => {
   try {
@@ -654,6 +673,7 @@ canvas.onpointermove = (e) => {
     const agent = hit.kind === 'agent' ? frame.agents[hit.id] : null;
     tip.textContent = agent ? agent.name : rooms.find((r) => r.id === hit.id).name;
     if (agent) {
+      const realFirst = isRealFirstMode(frame, Boolean(el('showSimTasks')?.checked));
       const cloudVisual = cloudRoleVisual(frame);
       const engCue = frame.engStatus?.ciState === 'RUNNING' &&
         (agent.id === 13 ? 'GitHub CI · 執行中' : agent.id === 11 && frame.engStatus.auditState === 'RUNNING' ? '資安與驗證閘門 · 執行中' : null);
@@ -662,7 +682,7 @@ canvas.onpointermove = (e) => {
         ? agent.monitor.label
         : cloudVisual?.role?.member.id === agent.id && cloudVisual.cue
           ? cloudVisual.cue
-          : engCue ?? ('模擬活動 · ' + stateName[agent.state]);
+          : engCue ?? (realFirst ? realMemberStatus(agent, frame).text : '模擬活動 · ' + stateName[agent.state]);
       tip.append(status);
     }
     tip.style.transform =
@@ -685,6 +705,7 @@ canvas.onlostpointercapture = canvas.onpointercancel = (e) => {
 // Navigation can paint before the deferred module graph has loaded. Enable
 // it once the inspector has handlers, independently of the WebGL imports.
 for (const button of document.querySelectorAll('nav button')) button.disabled = false;
+frame = readFrame(seconds);
 updatePause();
 start();
 
@@ -693,16 +714,19 @@ const quantConnected = connectQuant((lines, expired = null, weekly = null) => {
   quant = lines;
   quantWeekly = weekly;
   frame = readFrame(seconds);
+  syncModeBadge();
   ui.refresh(frame);
 }, launch.quant ?? '');
 const weeklyConnected = connectWeeklyStatus(next => {
   cloudWeekly = next;
   frame = readFrame(seconds);
+  syncModeBadge();
   ui.refresh(frame);
 }, launch.weekly ?? '');
 const engConnected = connectEngStatus(next => {
   engStatus = next;
   frame = readFrame(seconds);
+  syncModeBadge();
   ui.refresh(frame);
   wake();
 }, launch.eng ?? '');
@@ -711,6 +735,7 @@ const cloudTasksConnected = connectCloudTasks((nextTasks, nextReviews = null, ne
   cloudReviews = nextReviews;
   meetingReplayCtrl.sync(nextMeeting, el('reduced').checked);
   frame = readFrame(seconds);
+  syncModeBadge();
   ui.refresh(frame);
   wake();
 }, launch.cloudTasks ?? '', control => {
@@ -721,6 +746,7 @@ const twCloseConnected = connectTwClose(next => {
   el('tooltip').hidden = true;
   sampleTime = -1;
   frame = readFrame(seconds);
+  syncModeBadge();
   ui.refresh(frame);
   wake();
 }, launch.twClose ?? '');
