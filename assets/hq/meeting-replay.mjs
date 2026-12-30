@@ -138,6 +138,7 @@ export function createMeetingReplayController(onChange, options = {}) {
   let currentEvents = [];
   let currentState = null;
   let timer = null;
+  let suspended = false;
 
   function cancelTimer() {
     if (timer !== null) {
@@ -153,6 +154,7 @@ export function createMeetingReplayController(onChange, options = {}) {
 
   function scheduleStep(nextIndex) {
     cancelTimer();
+    if (suspended) return;
     timer = timers.setTimeout(() => {
       timer = null;
       if (!currentMeeting || !currentEvents.length) return;
@@ -226,6 +228,12 @@ export function createMeetingReplayController(onChange, options = {}) {
 
   return {
     get state() { return currentState; },
+    suspend(value) {
+      if (suspended === value) return;
+      suspended = value;
+      if (value) cancelTimer();
+      else if (currentState?.playing) scheduleStep(currentState.stepIndex + 1);
+    },
     sync,
     replay,
     stop,

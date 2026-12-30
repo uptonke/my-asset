@@ -78,9 +78,9 @@ const examples = [
 
 const cloudKinds = new Map([['holdings', 'HOLDINGS'], ['tw-close', 'TW_CLOSE'], ['daily', 'DAILY']]);
 
-function confirmCloudPlan(plan) {
+function confirmCloudPlan(plan, meeting = false) {
   const kind = cloudKinds.get(plan);
-  if (kind) window.parent.postMessage('AOS_PLAN_' + kind, location.origin);
+  if (kind) window.parent.postMessage((meeting ? 'AOS_MEETING_PLAN_' : 'AOS_PLAN_') + kind, location.origin);
 }
 
 function meetingQuestion(text) {
@@ -114,7 +114,7 @@ export function meetingAgenda(node, cloudMode) {
   const roles = node('div', 'agenda-roles');
   roles.setAttribute('aria-live', 'polite');
   const action = cloudMode ? node('button', 'primary', '確認研究議題') : node('a', 'link', '登入雲端 HQ 確認議題');
-  if (cloudMode) action.onclick = () => confirmCloudPlan(choice.value);
+  if (cloudMode) action.onclick = () => confirmCloudPlan(choice.value, true);
   else action.target = '_top';
   function preview() {
     action.hidden = !choice.value;
@@ -135,7 +135,7 @@ export function meetingAgenda(node, cloudMode) {
         daily:'晨報能解釋今天的損益嗎？',
       }[plan]),
     );
-    if (!cloudMode) action.href = './weekly-hq.html#assign-' + cloudKinds.get(plan);
+    if (!cloudMode) action.href = './weekly-hq.html#meeting-' + cloudKinds.get(plan);
   }
   input.oninput = () => {
     choice.value = input.value.trim() ? meetingQuestion(input.value) ?? '' : 'holdings';
@@ -148,7 +148,7 @@ export function meetingAgenda(node, cloudMode) {
   preview();
   section.append(node('h3', '', '發起研究會議'), input,
     node('small', '', '本機辨識問題，只送出任務類型。請勿輸入私人資料。'), choice, roles, action,
-    node('small', '', '確認後才送出。交付後在「私人審閱」看規則式質詢與驗算，在「任務」看協作回放。'));
+    node('small', '', '確認後才送出。有協作紀錄時，交付後自動回放。質詢與驗算請看私人審閱。'));
   return section;
 }
 
