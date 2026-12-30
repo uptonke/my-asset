@@ -17,7 +17,7 @@ try {
     const page = await browser.newPage({ viewport: { width, height }, serviceWorkers: 'block' });
     const denied = [];
     let submissions = 0;
-    let receipt = null, writes = 0, wrongVersion = true;
+    let followups = 0, receipt = null, writes = 0, wrongVersion = true;
     const report = '合成私人研究 <b>原文</b>';
     const digest = createHash('sha256').update(report).digest('hex');
     let interrupt = false;
@@ -82,6 +82,20 @@ try {
             reason:args.reason, review_id:args.review_id, expires_at:args.expires_at, reviewed_at:stamp };
           if (label === 'desktop') return route.abort();
           return route.fulfill({ headers, json:receipt });
+        }
+        if (file === '/rest/v1/rpc/aos_task_followup_v1') {
+          const args = req.postDataJSON();
+          assert.equal(args.parent_id, task_id);
+          if (args.decision_id) {
+            assert.equal(args.decision_id, receipt.review_id);
+            assert.deepEqual(Object.keys(args).sort(), ['decision_id','parent_id','valid_until']);
+            assert.ok(Date.parse(args.valid_until) > Date.now() && Date.parse(args.valid_until) <= Date.now()+45000);
+            followups++;
+            if (label === 'mobile') return route.abort();
+          } else assert.deepEqual(args, { parent_id:task_id });
+          return route.fulfill({ headers, json:{ parent_id:task_id, decision_id:receipt.review_id,
+            kind:'HOLDINGS', state:receipt.state, child_id:followups ? '44444444-4444-4444-8444-444444444444' : null,
+            child_status:followups ? 'QUEUED' : null, child_day:followups ? day : null } });
         }
         if (file === '/rest/v1/rpc/aos_task_submit_v1') {
           submissions++;
@@ -239,6 +253,26 @@ try {
     if (label === 'desktop') await page.click('#review-check');
     await page.locator('#review-status').filter({ hasText:label === 'desktop' ? '已核准' : '已退回' }).waitFor();
     assert.equal(writes, 1);
+    await page.click('#review-close');
+    const track = hq.getByRole('button', { name:'追蹤決議' });
+    await track.click();
+    await page.click('#review-track');
+    await page.locator('#review-follow').waitFor();
+    assert.equal(followups, 0);
+    page.once('dialog', d => d.dismiss());
+    await page.click('#review-follow');
+    assert.equal(followups, 0);
+    page.once('dialog', d => d.accept());
+    await page.click('#review-follow');
+    if (label === 'mobile') await page.click('#review-track');
+    await page.locator('#review-status').filter({ hasText:'44444444' }).waitFor();
+    assert.equal(await page.isVisible('#review-follow'), false);
+    await page.click('#review-close');
+    await track.click();
+    await page.click('#review-track');
+    await page.locator('#review-status').filter({ hasText:'已排隊' }).waitFor();
+    assert.equal(followups, 1);
+    assert.ok(!(await hq.locator('body').textContent()).includes(receipt.review_id));
     await page.click('#review-close');
     assert.equal(await page.locator('#review-body').textContent(), '');
     await hq.locator('#tasks').click();

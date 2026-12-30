@@ -1,4 +1,4 @@
-import { createReview } from './hq-review.mjs?v=q15b';
+import { createReview } from './hq-review.mjs?v=r4';
 import { createDispatch } from './hq-dispatch.mjs';
 import { publicSnapshot, researchSnapshot } from './hq-research.mjs';
 import { weeklyStatus } from './aos-weekly-status.mjs';
@@ -158,7 +158,7 @@ function connect(client) {
   });
   frame = document.createElement('iframe');
   frame.title = 'AOS 研究總部';
-  frame.src = './hq.html?v=0542#' + keys.join('&');
+  frame.src = './hq.html?v=0542-r4#' + keys.join('&');
   frame.allowFullscreen = true;
   document.querySelector('main').append(frame);
 }
