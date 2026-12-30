@@ -34,7 +34,7 @@ export function weeklyStatusState(msg, now = Date.now()) {
   });
 }
 
-export function connectWeeklyStatus(update, initialKey = null) {
+export function connectWeeklyStatus(update, initialKey = null, recover = false) {
   const key = initialKey === null ? location.hash.slice(1) : initialKey;
   if (!weeklyKeyRe.test(key)) return false;
   if (initialKey === null) history.replaceState(history.state, '', location.pathname + location.search);
@@ -46,6 +46,11 @@ export function connectWeeklyStatus(update, initialKey = null) {
   const poll = setInterval(() => {
     if (active) channel.postMessage('READ');
   }, 8000);
+  function expire() {
+    if (!recover) return stop();
+    clearTimeout(expiry);
+    update(null);
+  }
   function stop() {
     if (!active) return;
     active = false;
@@ -57,15 +62,16 @@ export function connectWeeklyStatus(update, initialKey = null) {
   }
   channel.onmessage = ({ data }) => {
     if (!active) return;
+    if (recover && data === 'UNVERIFIED') return expire();
     const now = Date.now();
     const state = weeklyStatusState(data, now);
     if (!state || state.sent <= last) return stop();
     last = state.sent;
     clearTimeout(expiry);
-    expiry = setTimeout(stop, Math.max(1, last + 15001 - Date.now()));
+    expiry = setTimeout(expire, Math.max(1, last + 15001 - Date.now()));
     update(state);
   };
-  expiry = setTimeout(stop, 15000);
+  expiry = setTimeout(expire, 15000);
   window.addEventListener('pagehide', stop);
   channel.postMessage('READ');
   return true;

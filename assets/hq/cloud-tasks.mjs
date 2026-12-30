@@ -112,7 +112,7 @@ export function cloudMeetingSummary(data, tasks, now = Date.now()) {
   };
 }
 
-export function connectCloudTasks(update, initialKey = null, onControl = null) {
+export function connectCloudTasks(update, initialKey = null, onControl = null, recover = false) {
   const key = initialKey === null ? location.hash.slice(1) : initialKey;
   if (!/^cloud-tasks-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(key)) return false;
   if (initialKey === null) history.replaceState(history.state, '', location.pathname + location.search);
@@ -146,6 +146,14 @@ export function connectCloudTasks(update, initialKey = null, onControl = null) {
     channel.postMessage({ version: 'AOS_CLOUD_MEETING_SELECT_V1', task_id: taskId });
     return true;
   }
+  function expire() {
+    if (!recover) return stop();
+    clearTimeout(expiry);
+    clearTimeout(reviewExpiry);
+    clearTimeout(meetingExpiry);
+    currentTasks = currentReviews = currentMeeting = null;
+    update(null, null, null);
+  }
   function stop() {
     active = false;
     clearInterval(poll);
@@ -161,6 +169,7 @@ export function connectCloudTasks(update, initialKey = null, onControl = null) {
     window.removeEventListener('pagehide', stop);
   }
   channel.onmessage = ({ data }) => {
+    if (recover && data === 'UNVERIFIED') return expire();
     const now = Date.now();
     if (data?.version === 'AOS_CLOUD_REVIEWS_V1') {
       const parsed = cloudReviewsSummary(data, currentTasks, now);
@@ -217,10 +226,10 @@ export function connectCloudTasks(update, initialKey = null, onControl = null) {
       }
     }
     clearTimeout(expiry);
-    expiry = setTimeout(stop, lastTask + 15001 - Date.now());
+    expiry = setTimeout(expire, lastTask + 15001 - Date.now());
     update(currentTasks, currentReviews, currentMeeting);
   };
-  expiry = setTimeout(stop, 15000);
+  expiry = setTimeout(expire, 15000);
   window.addEventListener('pagehide', stop);
   onControl?.({ selectMeeting });
   channel.postMessage('READ');

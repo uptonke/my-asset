@@ -15,6 +15,7 @@ try {
   for (const [label, width, height] of [['desktop', 1440, 900], ['mobile', 390, 844]]) {
     const page = await browser.newPage({ viewport: { width, height }, serviceWorkers: 'block' });
     const denied = [];
+    let interrupt = false;
     let reads = 0, signedOut = false, running = false;
     page.on('pageerror', e => denied.push(e.message));
     await page.route('**/*', async route => {
@@ -58,6 +59,10 @@ try {
         if (file === '/rest/v1/rpc/aos_tw_close_status_v1') return route.fulfill({ headers, json: {
           version:'AOS_TW_CLOSE_STATUS_V1', day, at, status:'PUBLISHED', pin:'a'.repeat(64),
         } });
+        if (file === '/rest/v1/rpc/aos_hq_research_v1' && interrupt) {
+          interrupt = false;
+          return route.fulfill({ headers, status:503, json:{ message:'offline' } });
+        }
         if (file === '/rest/v1/rpc/aos_hq_research_v1' && running) return route.fulfill({ headers, json: {
           version:'AOS_HQ_RESEARCH_V1', daily:null, meetings:[], reviews:[],
           tasks:[{ request_id:'22222222-2222-4222-8222-222222222222', kind:'HOLDINGS', day, queued_at:stamp,
@@ -92,7 +97,7 @@ try {
     const panel = hq.locator('.quant-status');
     if (label === 'desktop') await panel.filter({ hasText:'週報提醒 · 有提醒' }).waitFor({ timeout:12000 });
     await page.locator('#daily').filter({ hasText:'今日 · 部分交付' }).waitFor();
-    await page.locator('#notice').filter({ hasText:'週報未核對' }).waitFor({ timeout:14000 });
+    await page.locator('#notice').filter({ hasText:label === 'mobile' ? '目前無可核對週報' : '週報未核對' }).waitFor({ timeout:14000 });
     await panel.filter({ hasText:'週報提醒 · 有提醒' }).waitFor({ state:'hidden' });
     await panel.filter({ hasText:'雲端週報未核對' }).waitFor();
     await hq.locator('#tasks').click();
@@ -113,8 +118,14 @@ try {
     const team = hq.locator('.research-team');
     await team.locator('.dept-status').filter({ hasText:'持倉分析' }).waitFor();
     assert.equal(await team.locator('.dept-member').filter({ hasText:'團隊已交付' }).count(), 3);
+    interrupt = true;
+    await page.locator('#notice').filter({ hasText:'日報及研究任務未核對' }).waitFor();
+    await team.locator('.dept-status').filter({ hasText:'雲端手動研究未核對' }).waitFor();
+    assert.equal(await page.locator('#daily').textContent(), '');
     running = true;
     await team.locator('.dept-status').filter({ hasText:'CIO → CRO' }).waitFor();
+    assert.doesNotMatch(await page.innerText('#notice'), /日報及研究任務未核對/);
+    if (label === 'mobile') assert.match(await page.innerText('#notice'), /目前無可核對週報/);
     assert.equal(await team.locator('.dept-member').filter({ hasText:'風險檢查中' }).count(), 1);
     await team.locator('.row').filter({ hasText:'Aria Roy' }).getByText('風險檢查中').waitFor();
     await hq.locator('#rooms [data-id="risk"] .active-research[data-source="cloud"]').waitFor({ state: 'attached' });
@@ -146,9 +157,17 @@ try {
     await hq.locator('.eng-status[data-source="live"]').waitFor();
     assert.ok(await hq.locator('#panel').evaluate(el => el.scrollWidth <= el.clientWidth));
     assert.doesNotMatch(await page.innerText('body'), /private/);
+    if (label === 'mobile') {
+      await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+      assert.equal(await page.locator('iframe').count(), 0);
+      assert.equal(await page.locator('#daily').textContent(), '');
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
+      await page.locator('#daily').filter({ hasText:'無可核對紀錄' }).waitFor();
+    }
     await page.click('#logout');
     await page.locator('#login:enabled').waitFor();
     assert.equal(await page.locator('#daily').textContent(), '');
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
     assert.equal(await page.locator('iframe').count(), 0);
     assert.ok(signedOut);
     assert.deepEqual(denied, []);
