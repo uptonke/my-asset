@@ -87,7 +87,8 @@ function updateMeetings(panel, { agents, scene }) {
 function updateMeetingStage(stage, frame) {
   const m = frame.cloudMeeting;
   const task = frame.cloudTasks?.tasks.find(row => row.request_id === frame.followedTask);
-  const key = [frame.followedTask, task?.status, task?.phase, m?.task_id, m?.stepIndex, m?.playing].join('|');
+  const group = frame.scene.liveGroup;
+  const key = [group?.present.join(','), frame.followedTask, task?.status, task?.phase, m?.task_id, m?.stepIndex, m?.playing].join('|');
   if (stage.dataset.key === key) return;
   stage.dataset.key = key;
   stage.hidden = !m && !frame.followedTask;
@@ -99,16 +100,18 @@ function updateMeetingStage(stage, frame) {
   const status = m ? (m.playing ? '協作回放 · ' + m.currentEvent.text : '協作紀錄 · 已結束') :
     item ? item.kindLabel + ' · ' + item.stateLabel : '等待核對任務';
   stage.append(node('strong', '', status + ' · ' + ref));
+  if (group) stage.append(node('div', '', phase === 'REPORTING' ? '報告生成中' : '前往 1F · 已入席 ' + group.present.length + ' / 3'));
   const seats = node('div', 'meeting-seats');
   for (const { actor, member } of team) {
     const seat = node('div', 'meeting-seat');
     const joined = m?.joined.includes(actor);
     const cue = m ? m.completed ? 'done' : m.submitting?.actor === actor ? 'submit' :
       m.handoff?.actor === actor ? 'send' : m.handoff?.toActor === actor ? 'receive' :
-      joined ? 'joined' : 'waiting' : phase === actor ? 'working' : 'idle';
+      joined ? 'joined' : 'waiting' : phase === actor ? 'working' : !group ? 'idle' :
+      !group.present.includes(member.id) ? 'moving' : group.lead == null ? 'seated' : 'listening';
     seat.dataset.cue = cue;
     const label = { done:'已參與', submit:'提交結果', send:'交接 →', receive:'接收', joined:'已參與',
-      waiting:'未加入', working:'執行中', idle:'—' }[cue];
+      moving:'前往中', seated:'已入席', listening:'聆聽中', waiting:'未加入', working:'執行中', idle:'—' }[cue];
     seat.append(avatar(member), node('b', '', actor === 'AUDITOR' ? '稽核' : actor), node('small', '', label));
     seats.append(seat);
   }
@@ -668,7 +671,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     }
   }
   function updateMeetingBadge(frame, rebuilt = false) {
-    const label = frame.cloudMeeting ? '回放' : '';
+    const label = frame.liveSession ? '研究中' : frame.cloudMeeting ? '回放' : '';
     for (const badge of stage.querySelectorAll('.replay-badge')) {
       if (rebuilt || badge.textContent !== label) badge.textContent = label;
     }
@@ -1176,6 +1179,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       if (ev.source === 'live') return [name, ev.short];
     }
     if (id === 'meeting') {
+      if (frame.liveSession) return [name, '雲端研究中 · 已入席 ' + frame.scene.liveGroup.present.length + ' / 3'];
       if (realFirst) return [name, frame.cloudMeeting ? '研究協作回放' : '待命中'];
       const group = frame.scene.discussions[0];
       const status = group ? '入座 ' + group.present.length + '/' + group.members.length + ' · ' + group.name : '目前沒有會議';
@@ -1683,7 +1687,8 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       }
       if (selected.id === 'meeting') {
         const simMeeting = detail.querySelector('.meeting-panel');
-        if (simMeeting) simMeeting.hidden = realFirst;
+        if (simMeeting) simMeeting.hidden = realFirst || Boolean(frame.liveSession);
+        detail.querySelector('.meeting-replay').hidden = Boolean(frame.liveSession);
         updateMeetingStage(detail.querySelector('.meeting-stage'), frame);
         updateMeetingReplay(detail.querySelector('.meeting-replay'), frame, show, selected, meetingActions);
         if (!realFirst) updateMeetings(simMeeting, frame);

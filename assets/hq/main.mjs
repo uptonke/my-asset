@@ -7,10 +7,10 @@ import { parseLaunchHash } from './launch.mjs';
 import { taipeiClock, rooms, stateName } from './office.mjs';
 import { departmentConnection, projectTeam, researchStep } from './department.mjs';
 import { researchHistory } from './team.mjs';
-import { life, projectReplay } from './life.mjs?v=r5';
+import { life, projectReplay } from './life.mjs?v=r6';
 import { connectTwClose, monitorConnection, monitorId, projectMonitor, unknown } from './monitor.mjs';
 import { simulation } from './workflow.mjs';
-import { inspector, el } from './inspector.mjs?v=0542-r5';
+import { inspector, el } from './inspector.mjs?v=0542-r6';
 import { applyCloudPhaseCues, applyEngPhaseCues, cloudRoleVisual, colorSchemeMeta, isRealFirstMode, preferences, realMemberStatus, frameMeter, nextScale } from './display.mjs';
 import { icon } from './icons.mjs';
 
@@ -69,21 +69,24 @@ function wallKey(wall) {
 }
 let activeWall = currentWall(),
   lastWallKey = wallKey(activeWall);
-let followedTask = null;
+let followedTask = null, seatedTask = null;
 function readFrame(t, wall = activeWall) {
   const sample = projectMonitor(projectTeam(office.read(t, wall), department), activeMonitor());
-  const cloudVisual = cloudRoleVisual({ department, cloudTasks, cloudMode });
+  const running = followedTask && cloudTasks?.tasks.find(row => row.request_id === followedTask && row.status === 'RUNNING');
+  const liveSession = running && (!department || department.state === 'UNKNOWN') ? running : null;
+  const cloudVisual = liveSession ? null : cloudRoleVisual({ department, cloudTasks, cloudMode });
   const pinnedId = cloudMeeting?.playing ? null : (cloudVisual?.role?.member.id ?? null);
   const cloudHandoff = !cloudMeeting?.playing && cloudVisual?.handoff?.from && cloudVisual?.handoff?.to
     ? { from: cloudVisual.handoff.from.id, to: cloudVisual.handoff.to.id }
     : null;
-  const base = world.advance(t, sample, wall, pinnedId, cloudHandoff);
+  const base = world.advance(t, { ...sample, liveSession }, wall, pinnedId, cloudHandoff);
+  if (liveSession && base.liveGroup?.present.length === 3) seatedTask = liveSession.request_id;
   const scene = department && department.state !== 'UNKNOWN' ? base : projectReplay(base, cloudMeeting);
   applyCloudPhaseCues(sample, scene, cloudVisual, Boolean(cloudMeeting?.playing));
   applyEngPhaseCues(sample, scene, engStatus);
   const showSimTasks = Boolean(el('showSimTasks')?.checked);
   const morningLive = Boolean(ui?.morningLive);
-  return { ...sample, cloudMode, showSimTasks, morningLive, cloudMonitor, department, quant, expiredQuant, quantWeekly, cloudWeekly, engStatus, cloudTasks, cloudReviews, cloudMeeting, followedTask, scene };
+  return { ...sample, liveSession, cloudMode, showSimTasks, morningLive, cloudMonitor, department, quant, expiredQuant, quantWeekly, cloudWeekly, engStatus, cloudTasks, cloudReviews, cloudMeeting, followedTask, scene };
 }
 function save() {
   try {
@@ -144,12 +147,12 @@ const meetingActions = {
   replay: () => meetingReplayCtrl.replay(el('reduced').checked),
   stop: () => meetingReplayCtrl.stop(),
   clear: () => {
-    followedTask = null;
+    followedTask = seatedTask = null;
     meetingReplayCtrl.clear();
     cloudTasksControl?.selectMeeting(null);
   },
   select: taskId => {
-    followedTask = null;
+    followedTask = seatedTask = null;
     meetingReplayCtrl.clear();
     return cloudTasksControl?.selectMeeting(taskId) ?? false;
   },
@@ -159,6 +162,7 @@ if (cloudMode) window.addEventListener('message', event => {
       !event.data.startsWith('AOS_FOLLOW_')) return;
   const id = event.data.slice('AOS_FOLLOW_'.length);
   if (!cloudTasksControl?.selectMeeting(id)) return;
+  seatedTask = null;
   followedTask = id;
   meetingReplayCtrl.clear();
   frame = readFrame(seconds);
@@ -742,10 +746,10 @@ const engConnected = connectEngStatus(next => {
 }, launch.eng ?? '');
 const cloudTasksConnected = connectCloudTasks((nextTasks, nextReviews = null, nextMeeting = null) => {
   cloudTasks = nextTasks;
-  if (!nextTasks) followedTask = null;
+  if (!nextTasks) followedTask = seatedTask = null;
   cloudReviews = nextReviews;
   meetingReplayCtrl.suspend(document.hidden);
-  meetingReplayCtrl.sync(followedTask && nextMeeting?.task_id !== followedTask ? null : nextMeeting, el('reduced').checked);
+  meetingReplayCtrl.sync(followedTask && nextMeeting?.task_id !== followedTask ? null : nextMeeting, el('reduced').checked || Boolean(seatedTask && seatedTask === nextMeeting?.task_id));
   frame = readFrame(seconds);
   syncModeBadge();
   ui.refresh(frame);

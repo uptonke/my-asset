@@ -16,7 +16,7 @@ try {
   for (const [label, width, height] of [['desktop', 1440, 900], ['mobile', 390, 844]]) {
     const page = await browser.newPage({ viewport: { width, height }, serviceWorkers: 'block' });
     const denied = [];
-    let submissions = 0, meetingId = null;
+    let submissions = 0, meetingId = null, gathering = false;
     let followups = 0, receipt = null, writes = 0, wrongVersion = true;
     const report = '合成私人研究 <b>原文</b>';
     const digest = createHash('sha256').update(report).digest('hex');
@@ -102,7 +102,10 @@ try {
           const body = req.postDataJSON();
           assert.deepEqual(Object.keys(body).sort(), ['expires_at','kind','request_id']);
           assert.equal(body.kind, 'HOLDINGS');
-          if (label === 'mobile') meetingId = body.request_id;
+          if (label === 'mobile') {
+            meetingId = body.request_id;
+            gathering = true;
+          }
           assert.match(body.request_id, /^[a-f0-9-]{36}$/);
           assert.ok(Date.parse(body.expires_at) > Date.now() && Date.parse(body.expires_at) <= Date.now() + 45000);
           return route.fulfill({ headers, json:{ request_id:body.request_id, kind:body.kind, day,
@@ -118,9 +121,9 @@ try {
           interrupt = false;
           return route.fulfill({ headers, status:503, json:{ message:'offline' } });
         }
-        if (file === '/rest/v1/rpc/aos_hq_research_v1' && running) return route.fulfill({ headers, json: {
+        if (file === '/rest/v1/rpc/aos_hq_research_v1' && (running || gathering)) return route.fulfill({ headers, json: {
           version:'AOS_HQ_RESEARCH_V1', daily:null, meetings:[], reviews:[],
-          tasks:[{ request_id:'22222222-2222-4222-8222-222222222222', kind:'HOLDINGS', day, queued_at:stamp,
+          tasks:[{ request_id:gathering ? meetingId : '22222222-2222-4222-8222-222222222222', kind:'HOLDINGS', day, queued_at:stamp,
             started_at:stamp, finished_at:null, status:'RUNNING', risk_status:null, phase:'CRO' }],
         } });
         if (file === '/rest/v1/rpc/aos_hq_research_v1') return route.fulfill({ headers, json: {
@@ -210,6 +213,9 @@ try {
       await page.click('#dispatch-send');
       await page.locator('#dispatch-result').filter({ hasText:'已受理' }).waitFor();
       await hq.locator('.meeting-stage').filter({ hasText:meetingId.slice(0,8) }).waitFor();
+      await hq.locator('.meeting-stage [data-cue="working"]').filter({ hasText:'CRO' }).waitFor();
+      await hq.locator('.meeting-stage').filter({ hasText:'已入席' }).waitFor();
+      gathering = false;
       await hq.locator('.meeting-stage').scrollIntoViewIfNeeded();
       await hq.locator('.meeting-stage [data-cue="submit"]').first().waitFor();
       await page.screenshot({ path:path.join(output, 'mobile-meeting-playback.png') });

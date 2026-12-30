@@ -102,3 +102,29 @@ test('3D handoff ignores invalid or cross-floor pairs fail-closed', () => {
     assert.ok(Math.hypot(kai.x - kaiHome.x, kai.z - kaiHome.z) < 0.05);
   }
 });
+
+test('meeting agenda routes the team by lift, follows the active phase and releases the room', () => {
+  const sim = simulation();
+  const world = life(0);
+  const rides = new Set();
+  const sample = (t, phase) => {
+    const frame = { ...sim.read(t), liveSession:phase ? { phase } : null };
+    const scene = world.advance(t, frame);
+    for (const id of scene.liveGroup?.members ?? []) if (scene.people[id].ride) rides.add(id);
+    return scene;
+  };
+  assert.equal(sample(0).liveGroup, null);
+  for (let i = 1; i <= 180; i++) sample(i / 4, 'CIO');
+  const scene = sample(46, 'CRO');
+  assert.equal(rides.size, 3);
+  assert.equal(scene.liveGroup.present.length, 3);
+  assert.equal(scene.liveGroup.lead, 6);
+  for (const id of scene.liveGroup.members) {
+    assert.equal(scene.people[id].floorId, 1);
+    assert.equal(scene.people[id].chat, id === 6);
+  }
+  assert.equal(sample(47, 'REPORTING').liveGroup.lead, undefined);
+  assert.equal(sample(48).liveGroup, null);
+  for (let i = 193; i <= 400; i++) sample(i / 4);
+  for (const id of rides) assert.equal(scene.people[id].floorId, 2);
+});
