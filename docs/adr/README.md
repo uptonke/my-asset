@@ -98,3 +98,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0042 — R-4 owner-confirmed public evidence in HQ](0042-aos-public-debate.md) (proposed)
 
 - [ADR 0043 — All-day public market evidence](0043-aos-all-day-market.md) (proposed)
+
+- [ADR 0044 — R-6.2 owner-confirmed cross-examination](0044-aos-panel.md) (proposed)

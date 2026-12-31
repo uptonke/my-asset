@@ -31,3 +31,19 @@ python -m aos.debate_eval < /tmp/panel.json
 以最後一席稽核判定為準。interception 為錯誤命題遭反對比例，false_rejection 為正確命題遭反對比例。verdict_accuracy 衡量判斷正確率，grounded_accuracy 另要求引用集合恰為必要證據。保留意見和失敗均不算答對，也不算反對。六題均保留，搭配 completed 解讀誤拒率。median_latency_ms 納入失敗，paired_latency_delta_ms 僅對兩組皆成功的題目計算多模型減單模型延遲的中位數。無配對時不報差值。
 
 自動指標不判定引文解讀是否正確。正式研究品質需另由不知道模型身分的評閱者，按推論、反例及不確定性逐項檢視原始發言。本版未接 OpenAI 或 Anthropic，未啟用付費評測或改變 HQ。回退可還原此提交。
+
+## R-6.2 三模型接入
+
+1. 在 [OpenAI API Keys](https://platform.openai.com/api-keys) 選專用 project，確認 API 計費和 [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna/) 存取權。建立只需 Responses 寫入的 secret key。
+2. 在 [Claude Console](https://platform.claude.com/settings/keys) 選專用 workspace，確認 API 額度和 [Claude Haiku 5.5](https://platform.claude.com/docs/en/models/haiku-5-5/overview) 可用，建立 Messages API 用的 key。一般聊天訂閱不等於 API 額度。
+3. 前往 Supabase 專案的 Edge Functions → Secrets，將兩把金鑰分別存成 AOS_OPENAI_API_KEY、AOS_ANTHROPIC_API_KEY。請勿貼到聊天、GitHub、前端或截圖。原有 GEMINI_API_KEY、AGENT_OWNER_UID、AOS_DEBATE_BUDGET 保留。
+4. 核對兩家帳戶的實際費率後，再新增 AOS_PANEL_RATES。下方為標準短提示的保守預留範例，依序為每百萬輸入、輸出 token 的美元微元，輸入以 US$0.125 預留，輸出 US$0.50。若使用其他費率或地區加價，先調高預留。未配置或費率過低時停用。
+
+```json
+{"openai":[125000,500000],"anthropic":[125000,500000]}
+```
+
+5. 合併後另案授權部署 aos-panel，維持 JWT 驗證。持有人登入後向 /functions/v1/aos-panel 送 POST JSON，使用登入工作階段的 bearer JWT。合成預覽使用 `{"action":"prepare"}`，公開晨報和市場對照使用 `{"action":"prepare","source":"EVENT"}`，也可選 MORNING 或 CLOSE。預覽不呼叫模型，確認 enabled、steps、expires_at、reserved_usd_micros 及收件供應商。預覽成功只驗證設定與資料，無法驗證金鑰餘額或模型權限。
+6. 只有持有人同意公開證據及既有發言傳給三家並確認付費後，才能用相同 source、action=generate 和當次 payload_sha256 生成。每場兩輪六次，超時或驗證失敗仍可能收費。停用時移除 AOS_PANEL_RATES。舊 HQ 的 Gemini 按鈕僅確認 Gemini，三方確認畫面留給 R-7。
+
+[模型與費用契約](../adr/0044-aos-panel.md)

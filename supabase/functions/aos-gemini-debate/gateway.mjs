@@ -177,3 +177,5 @@ export function createDebateGateway(env, fetcher = fetch) {
     }
   }, ['MORNING','CLOSE','EVENT']);
 }
+
+export { budget, config, opinion, reasons, sample, sharedRules };

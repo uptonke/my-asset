@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createPanel } from '../supabase/functions/aos-panel/gateway.mjs';
+import { token, key, url } from './aos_gemini_lite_fixture.mjs';
+
+const owner = '00000000-0000-4000-8000-000000000001';
+const budget = { rounds:1, input_rate:1000000, output_rate:2000000, max_usd_micros:50000, expires_at:'2099-01-01T00:00:00Z' };
+const rates = { openai:[125000,500000], anthropic:[125000,500000] };
+
+function setup(change = () => {}, mutate = () => {}) {
+  const env = { SUPABASE_URL:url, SUPABASE_ANON_KEY:'anon', AGENT_OWNER_UID:owner, GEMINI_API_KEY:key,
+    AOS_OPENAI_API_KEY:'fake-openai', AOS_ANTHROPIC_API_KEY:'fake-claude',
+    AOS_PANEL_RATES:JSON.stringify(rates), AOS_DEBATE_BUDGET:JSON.stringify(budget) };
+  const calls = [];
+  const gateway = createPanel(k => env[k], async (endpoint, init) => {
+    if (endpoint === url + '/auth/v1/user') return Response.json({ id:owner, role:'authenticated', is_anonymous:false });
+    if (endpoint === url + '/rest/v1/rpc/aos_latest_morning_v1') {
+      const at = Date.now()-1000;
+      return Response.json({version:'AOS_MACRO_BRIEF_V2',date:new Date(at+28800000).toISOString().slice(0,10),
+        at,count:1,limited:false,headline:'合成新聞',items:[{title:'合成新聞',source:'測試',summary:'合成摘要',published_at:at}]});
+    }
+    const body = JSON.parse(init.body);
+    const input = JSON.parse(body.input ?? body.messages?.[0].content ?? body.contents[0].parts[0].text);
+    const n = calls.length;
+    calls.push({ endpoint, headers:init.headers, input });
+    const turn = { stance:'OPEN', refs:['A'], text:'尚需核對' };
+    for (const seq of input.reply_to) turn['reply_' + seq] = '核對時間' + seq + '？';
+    if (input.evidence.N1) Object.assign(turn,{refs:['N1'],reviews:'E'});
+    change(n,turn,env);
+    const text = JSON.stringify(turn);
+    if (n%3 === 0) return Response.json({ modelVersion:'gemini-helium', usageMetadata:{ promptTokenCount:100,
+      candidatesTokenCount:40,totalTokenCount:140 }, candidates:[{ finishReason:'STOP',content:{ role:'model',parts:[{ text }] } }] });
+    const usage = { input_tokens:100, output_tokens:40 };
+    mutate(n,usage,body);
+    if (n%3 === 1) return Response.json({ model:body.model,status:'completed',usage:{ ...usage,total_tokens:140 },
+      output:[{ type:'message',role:'assistant',status:'completed',content:[{ type:'output_text',text }] }] });
+    return Response.json({ model:body.model,role:'assistant',stop_reason:'end_turn',content:[{ type:'text',text }],usage });
+  });
+  async function send(input = { action:'prepare' }) {
+    const response = await gateway(new Request(url + '/functions/v1/aos-panel', { method:'POST',
+      headers:{ Authorization:token,'content-type':'application/json' },body:JSON.stringify(input) }));
+    const data = await response.json();
+    for (const secret of [key,token,'fake-openai','fake-claude']) assert.ok(!JSON.stringify(data).includes(secret));
+    return data;
+  }
+  return { calls,env,send,generate:p=>send({ action:'generate',payload_sha256:p.payload_sha256 }) };
+}
+
+test('free preview binds six role calls and exact rounded costs',async () => {
+  const {send,calls,generate} = setup();
+  const p = await send();
+  assert.equal(calls.length,0);
+  assert.equal(p.reserved_usd_micros,2*(8192+1024)+4*(1536+256));
+  const result = await generate(p);
+  assert.equal(result.attempts,6);
+  assert.equal(result.estimated_usd_micros,2*180+4*33);
+  assert.deepEqual(result.case.turns.map(t=>t.reply_to),[[],[1],[1,2],[2,3],[4],[4,5]]);
+  assert.ok(calls[3].input.turns[1].text.includes('核對時間1？'));
+  assert.equal(calls[1].endpoint,'https://api.openai.com/v1/responses');
+  assert.equal(calls[2].endpoint,'https://api.anthropic.com/v1/messages');
+  assert.equal(calls[1].headers.Authorization,'Bearer fake-openai');
+  assert.equal(calls[2].headers['x-api-key'],'fake-claude');
+  assert.equal(calls[2].headers.Authorization,undefined);
+});
+
+test('no paid attempt with extra inputs, absent key, changed rates or excessive budget reservation',async () => {
+  const s = setup();
+  const p = await s.send();
+  assert.equal((await s.send({action:'prepare',text:'private'})).code,'INVALID_REQUEST');
+  s.env.AOS_PANEL_RATES = JSON.stringify({ ...rates,openai:[130000,500000] });
+  assert.equal((await s.generate(p)).attempts,0);
+  s.env.AOS_DEBATE_BUDGET = JSON.stringify({ ...budget,max_usd_micros:1 });
+  const blocked = await s.send();
+  assert.equal(blocked.enabled,false);
+  assert.equal((await s.generate(blocked)).attempts,0);
+  delete s.env.AOS_OPENAI_API_KEY;
+  assert.equal((await s.send()).code,'DISABLED');
+  assert.equal(s.calls.length,0);
+});
+
+test('stop without fallback on missing challenge, reply or revocation',async () => {
+  for (const [count,change] of [[2,(n,t)=>{if(n===1)t.reply_1='同意'}],
+    [4,(n,t)=>{if(n===3)delete t.reply_2}], [1,(n,t,e)=>delete e.AOS_ANTHROPIC_API_KEY]]) {
+    const s = setup(change);
+    const result = await s.generate(await s.send());
+    assert.equal(result.attempts,count);
+    assert.equal(s.calls.length,count);
+    assert.equal(result.case,undefined);
+  }
+});
+
+test('owner public evidence is bound to confirmation',async () => {
+  const now = Date.now;
+  Date.now = () => Date.parse('2026-12-31T02:00:00Z');
+  try {
+    const s = setup();
+    const p = await s.send({action:'prepare',source:'MORNING'});
+    assert.equal((await s.generate(p)).attempts,0);
+    const result = await s.send({action:'generate',source:'MORNING',payload_sha256:p.payload_sha256});
+    assert.equal(result.case.turns.length,6);
+    assert.ok(result.case.turns.every(t=>t.text.includes('N1 保留，證據不足')));
+  } finally { Date.now = now; }
+});
+
+test('reject wrong provider identity, missing counts and unverified cache charges',async () => {
+  for (const [count,mutate] of [[2,(n,u,b)=>{b.model='unexpected'}],
+    [2,(n,u)=>{delete u.output_tokens}], [3,(n,u)=>{if(n===2)u.cache_creation_input_tokens=1}],
+    [3,(n,u,b)=>{if(n===2)b.model='unexpected'}]]) {
+    const s = setup(undefined,mutate);
+    const failed = await s.generate(await s.send());
+    assert.equal(failed.attempts,count);
+    assert.equal(failed.code,'PANEL_UNVERIFIED');
+    assert.equal(failed.case,undefined);
+  }
+});
