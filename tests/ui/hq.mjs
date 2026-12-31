@@ -274,7 +274,7 @@ async function walkThrough() {
   const beforeReset2 = await count(page);
   await page.click('#reset');
   await rendered(page, beforeReset2);
-  await page.mouse.click(330, 430);
+  await page.mouse.click(410, 470);
   assert.equal(await page.innerText('#heading'), '接待與公共區');
   await page.click('#close');
   await page.click('#floor');
