@@ -1476,7 +1476,7 @@ async function grantProjection(page, mobile) {
       assert.ok(!(await history.innerText()).includes(fixture.run_id));
       await screenshot(page, 'research-history-desktop');
       await page.click('#pending');
-      await page.getByRole('button', { name: 'AOS 審核' }).click();
+      await page.getByRole('button', { name: 'AOS 審核', exact: true }).click();
       await page.locator('.reviews[data-source="live"]').filter({ hasText: '待閱 1 件 · 受阻 0 件' }).waitFor();
       assert.equal(await page.locator('.reviews [data-command]').count(), 0);
       await screenshot(page, 'inbox-desktop');
@@ -1994,7 +1994,7 @@ async function cloudTasksProjection(page, mobile) {
   await page.click('#back');
   await box.waitFor({ state: 'visible' });
   await page.click('#pending');
-  await page.getByRole('button', { name: 'AOS 審核' }).click();
+  await page.getByRole('button', { name: 'AOS 審核', exact: true }).click();
   const reviewBox = page.locator('.cloud-review-box[data-source="live"]');
   await reviewBox.waitFor({ state: 'visible', timeout: 5000 });
   assert.match(await reviewBox.innerText(), /LIVE · 雲端手動研究審閱（待審閱 1 · 已核准 0 · 已退回 0）/);
