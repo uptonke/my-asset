@@ -252,3 +252,9 @@ test('Taipei sessions distinguish prior evidence, current delivery, holidays and
   assert.match((await read('2027-01-04T08:29')).evidence.TWSE, /未取得/);
   await assert.rejects(read('2027-01-20T08:29'));
 });
+
+test('panel depth remains unavailable on the Gemini-only endpoint',async () => {
+  const {send,calls} = setup();
+  assert.equal((await send({action:'prepare',depth:'high-high-high'})).status,400);
+  assert.equal(calls.length,0);
+});
