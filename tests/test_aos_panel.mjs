@@ -160,3 +160,42 @@ test('panel diagnostics identify failed boundary without echoing provider data o
     assert.equal(panelFailure({...result,attempts:7}),'');
   }
 });
+
+test('OpenAI constrains each CRO question, citations and per-news codes at generation',async () => {
+  const now = Date.now;
+  Date.now = () => Date.parse('2026-12-31T02:00:00Z');
+  try {
+    const schemas = [];
+    const s = setup(undefined,(n,u,body)=>{ if (body.input) schemas.push(body.text.format.schema.properties); });
+    const source = 'MORNING';
+    const p = await s.send({action:'prepare',source});
+    const result = await s.send({action:'generate',source,payload_sha256:p.payload_sha256});
+    assert.equal(result.attempts,6);
+    assert.equal(schemas.length,2);
+    for (const [i,id] of [1,4].entries()) {
+      const fields = schemas[i];
+      assert.equal(fields.refs.minItems,1);
+      assert.equal(fields.reviews.pattern,'^[DIUTEC]{1}$');
+      const question = new RegExp(fields['reply_'+id].pattern);
+      assert.match('如何核對？',question);
+      assert.match('如何核對?',question);
+      assert.doesNotMatch('待核對。',question);
+      assert.doesNotMatch('時間\n如何核對？',question);
+    }
+  } finally { Date.now = now; }
+});
+
+test('CRO validation stops before the auditor and identifies only the rejected field',async () => {
+  for (const [reason,patch] of [['QUESTION',{reply_1:'時間不符。'}],['REFS',{refs:[]}],['REPLY',{reply_1:''}]]) {
+    const s = setup((n,t)=>{ if(n===1) Object.assign(t,patch); });
+    const result = await s.generate(await s.send());
+    assert.equal(result.reason,reason);
+    const {panelFailure} = await import('../assets/js/hq-debate.mjs');
+    assert.ok(panelFailure(result).includes(({QUESTION:'問號',REFS:'證據編號',REPLY:'回應欄位'})[reason]));
+    assert.doesNotMatch(panelFailure({...result,reason:'私人資料'}),/私人資料/);
+    assert.equal(result.stage,'TURN');
+    assert.equal(s.calls.length,2);
+    assert.equal(result.case,undefined);
+    assert.doesNotMatch(JSON.stringify(result),/時間不符/);
+  }
+});

@@ -36,19 +36,24 @@ function plan(raw, rates) {
   return {steps,policy};
 }
 
+class TurnError extends Error {}
+
 function checkTurn(text, step, topic, count) {
   const raw = strictJSON(text,3072);
   const replies = step.reply_to.map(id => {
     const reply = raw['reply_' + id];
     if (typeof reply !== 'string' || reply.trim().length < 3 || reply.length > 120 ||
-        /[\p{C}\p{Z}]/u.test(reply.replaceAll(' ','')) || reply.includes('｜逐則：') ||
-        (step.role === 'CRO' && !/[?？]$/.test(reply))) throw Error();
+        /[\p{C}\p{Z}]/u.test(reply.replaceAll(' ','')) || reply.includes('｜逐則：')) throw new TurnError('REPLY');
+    if (step.role === 'CRO' && !/[?？]$/.test(reply)) throw new TurnError('QUESTION');
     delete raw['reply_' + id];
     return reply.trim();
   });
-  if (new Set(replies).size !== replies.length) throw Error();
+  if (new Set(replies).size !== replies.length) throw new TurnError('DUPLICATE_REPLY');
+  if (!Array.isArray(raw.refs) || !raw.refs.length || new Set(raw.refs).size !== raw.refs.length ||
+      raw.refs.some(id => typeof id !== 'string' || !Object.hasOwn(topic.evidence,id))) throw new TurnError('REFS');
+  if (count && (typeof raw.reviews !== 'string' || raw.reviews.length !== count ||
+      !/^[DIUTEC]+$/.test(raw.reviews))) throw new TurnError('REVIEWS');
   const {reviews,...turn} = opinion(JSON.stringify(raw),topic.evidence,count);
-  if (!turn.refs.length) throw Error();
   turn.text += replies.map((reply,i) => '｜回應#' + step.reply_to[i] + ' ' + reply).join('');
   if (reviews) turn.text += '｜逐則：' + [...reviews].map((code,i) => 'N' + (i+1) + ' ' + reasons[code]).join('；');
   return {role:step.role,reply_to:step.reply_to,...turn};
@@ -68,13 +73,19 @@ export function createPanel(env,fetcher=fetch) {
     try { topic = request.source ? await publicTopic(source,env,req,fetcher) : sample; }
     catch { return fail('SOURCE_UNAVAILABLE',409); }
     const ids = Object.keys(topic.evidence), count = ids.filter(k=>/^N[0-9]+$/.test(k)).length;
-    const system = rules + '每次必須引用證據。' + (count ? '依序檢查每則新聞，reviews 填 ' + count + ' 個代碼。' + JSON.stringify(reasons) : '');
+    const system = rules + 'refs 至少填一個證據編號，不可重複。' + (count ? '依序檢查每則新聞，reviews 填 ' + count + ' 個大寫代碼，直接連成字串，不加空格或標點。' + JSON.stringify(reasons) : '');
     function build(step, turns) {
       const {role,reply_to,provider} = step;
       const schema = config(ids,count).responseJsonSchema;
-      if (count) delete schema.properties.reviews.pattern;
+      if (count && provider !== 'openai') delete schema.properties.reviews.pattern;
+      if (provider === 'openai') {
+        schema.properties.refs.minItems = 1;
+        schema.properties.text.pattern = '^.{1,80}$';
+      }
       for (const id of reply_to) {
-        schema.properties['reply_'+id] = {type:'string'};
+        schema.properties['reply_'+id] = provider === 'openai'
+          ? {type:'string',pattern:'^.{2,59}[?？]$',description:'針對第 ' + id + ' 則發言提出具體質詢，問號必須放在本欄末尾。'}
+          : {type:'string'};
         schema.required.push('reply_'+id);
       }
       return prepareCall(step,keys[provider],system+step.task,canonical({...topic,role,reply_to,turns}),schema);
@@ -118,10 +129,11 @@ export function createPanel(env,fetcher=fetch) {
         stage = 'TURN';
         turns.push(checkTurn(text,step,topic,count));
       }
-    } catch {
+    } catch (error) {
       const step = turns.length + 1;
-      console.warn('PANEL_UNVERIFIED',step,stage,attempts);
-      return fail('PANEL_UNVERIFIED',502,attempts,{step,stage});
+      const reason = stage === 'TURN' ? (error instanceof TurnError ? error.message : 'FORMAT') : undefined;
+      console.warn('PANEL_UNVERIFIED',step,stage,attempts,reason ?? '');
+      return fail('PANEL_UNVERIFIED',502,attempts,{step,stage,reason});
     }
     const result = {...topic,turns};
     return json({version,payload_sha256,attempts,provider_attempted:true,usage,latency_ms:Date.now()-start,
