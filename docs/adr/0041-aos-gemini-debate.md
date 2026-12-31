@@ -6,7 +6,9 @@ Proposed against d584d4e0743acca713008b95da33a0aba4f16c0e. No hosted approval or
 
 Keep the [Lite planner](0024-aos-gemini-lite.md) contract unchanged. The separate
 [aos-gemini-debate](../../supabase/functions/aos-gemini-debate/gateway.mjs) candidate
-shares its non-anonymous owner check, pinned model, server key, response envelope and usage validation.
+shares its non-anonymous owner check, server key, response envelope and usage validation.
+Pin the debate separately to `gemini-helium` for all three roles. Lite keeps `gemini-3.8-flash`.
+The preview digest binds the model. Reject mismatched previews and provider responses without fallback.
 Keep JWT verification enabled. No SQL, storage, tools, private inputs, free text from the caller or scheduling.
 The server pins the [R-1 example](../../tests/fixtures/aos_debate_v1.json) topic and evidence.
 Each turn receives the prior transcript as untrusted data. Only the server assigns role and reply indices.

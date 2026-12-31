@@ -20,7 +20,7 @@ try {
     let modelCalls = 0;
     const config = { SUPABASE_URL:project, SUPABASE_ANON_KEY:'fixture', GEMINI_API_KEY:'fixture-only',
       AGENT_OWNER_UID:'00000000-0000-4000-8000-000000000001', AOS_DEBATE_BUDGET:JSON.stringify({
-        rounds:1, input_rate:1000000, output_rate:2000000, max_usd_micros:30000, expires_at:'2099-01-01T00:00:00Z',
+        rounds:1, input_rate:1500000, output_rate:7500000, max_usd_micros:50000, expires_at:'2099-01-01T00:00:00Z',
       }) };
     const gateway = createDebateGateway(name => config[name], async endpoint => {
       if (endpoint === project + '/auth/v1/user') return Response.json({
@@ -28,7 +28,7 @@ try {
       });
       modelCalls++;
       const text = JSON.stringify({ text:'合成發言 ' + modelCalls, stance:'OPEN', refs:['A'] });
-      return Response.json({ modelVersion:'gemini-3.8-flash', candidates:[{ finishReason:'STOP',
+      return Response.json({ modelVersion:'gemini-helium', candidates:[{ finishReason:'STOP',
         content:{ role:'model', parts:[{ text }] } }],
         usageMetadata:{ promptTokenCount:100, candidatesTokenCount:40, thoughtsTokenCount:10, totalTokenCount:150 } });
     });
@@ -250,7 +250,7 @@ try {
       assert.equal(modelCalls, 0);
       await preview.click();
     }
-    await page.locator('#debate p').filter({ hasText:'US$0.027648' }).waitFor();
+    await page.locator('#debate p').filter({ hasText:'gemini-helium' }).filter({ hasText:'US$0.048384' }).waitFor();
     await page.click('#debate-cancel');
     assert.equal(modelCalls, 0);
     await preview.click();

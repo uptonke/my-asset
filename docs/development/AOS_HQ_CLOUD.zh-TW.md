@@ -148,6 +148,8 @@ aos_task_submit_v1 與伺服器既有持有人和任務授權。請求只含 UUI
 
 ### R-3 主管會議室 Gemini 辯論
 
+CIO、CRO 和研究稽核固定使用 `gemini-helium`。單輪三次呼叫，依 [Helium 標準費率](https://ai.google.dev/gemini-api/docs/pricing#gemini-helium) 設定 input_rate 1500000、output_rate 7500000 時，預留 US$0.048384，低於單場 US$0.05 上限。切換前核對費率和預算效期。HQ 與辯論 Edge 需配套發布，版本不符時無法確認付費。切換後重新預覽，回退時同步還原兩端。
+
 雲端 HQ 登入後，開啟「主管會議室」中的「預覽題目與費用」。沿用 [R-2 單場預算](../adr/0041-aos-gemini-debate.md)。預覽不觸發模型。確認付費生成前可取消。題目與證據由服務端固定，會議室其他輸入、研究報告與私人持倉均不傳送。只有外層登入頁可連指定 Edge 路徑。內頁仍採 connect-src 'none'。
 
 生成請求帶 Accept application/x-ndjson，舊版 JSON 呼叫維持原契約。每次呼叫前送出 seq、role，畫面依收到的進度提示生成角色。網路緩衝可能延後更新。最後一列才包含整場結果或錯誤。回應串流開始後的 HTTP 200 無法單獨證明完成。外層核對預覽綁定、次序、引用、用量估算及內容摘要後才傳入逐字稿。失敗不展示片段，不自動重送。每次重新確認可能另行計費。

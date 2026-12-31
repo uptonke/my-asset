@@ -1,8 +1,10 @@
-import { candidate, endpoint, json, ownerGateway, usage } from '../aos-gemini-lite/gateway.mjs';
+import { candidate, endpointFor, json, ownerGateway, usage } from '../aos-gemini-lite/gateway.mjs';
 import { estimateMicros } from '../aos-gemini-planner-v110b/cost_gate_v110b3.mjs';
 import { strictJSON, sha } from '../aos-gemini-planner-v110b/planner.mjs';
-import { canonical, MODEL } from '../aos-gemini-planner-v110b/review_permit_v110b5.mjs';
+import { canonical } from '../aos-gemini-planner-v110b/review_permit_v110b5.mjs';
 
+const MODEL = 'gemini-helium';
+const endpoint = endpointFor(MODEL);
 const version = 'AOS_GEMINI_DEBATE_V1';
 const topic = {
   question:'兩個合成市場同步上漲，可以用同一則新聞解釋嗎？',
@@ -114,7 +116,7 @@ export function createDebateGateway(env, fetcher = fetch) {
             headers:{ 'Content-Type':'application/json', 'x-goog-api-key':key }, body,
           });
           if (response.status !== 200) return fail('PROVIDER_ERROR', 502, attempts);
-          const part = await candidate(response);
+          const part = await candidate(response, MODEL);
           if (!part) return fail('RESPONSE_REJECTED', 502, attempts);
           const meta = usage(part.meta);
           const input = meta.input_tokens;
