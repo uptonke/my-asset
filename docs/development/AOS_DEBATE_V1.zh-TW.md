@@ -44,6 +44,12 @@ python -m aos.debate_eval < /tmp/panel.json
 ```
 
 5. 合併後另案授權部署 aos-panel，維持 JWT 驗證。持有人登入後向 /functions/v1/aos-panel 送 POST JSON，使用登入工作階段的 bearer JWT。合成預覽使用 `{"action":"prepare"}`，公開晨報和市場對照使用 `{"action":"prepare","source":"EVENT"}`，也可選 MORNING 或 CLOSE。預覽不呼叫模型，確認 enabled、steps、expires_at、reserved_usd_micros 及收件供應商。預覽成功只驗證設定與資料，無法驗證金鑰餘額或模型權限。
-6. 只有持有人同意公開證據及既有發言傳給三家並確認付費後，才能用相同 source、action=generate 和當次 payload_sha256 生成。每場兩輪六次，超時或驗證失敗仍可能收費。停用時移除 AOS_PANEL_RATES。舊 HQ 的 Gemini 按鈕僅確認 Gemini，三方確認畫面留給 R-7。
+6. 只有持有人同意公開證據及既有發言傳給三家並確認付費後，才能用相同 source、action=generate 和當次 payload_sha256 生成。每場兩輪六次，超時或驗證失敗仍可能收費。停用時移除 AOS_PANEL_RATES。
+
+## R-7.1 雲端 HQ 預覽
+
+登入雲端 HQ，在主管會議室從預設 Gemini 切換到「三模型 · 兩輪交叉質詢」，選擇合成範例或公開議題，再按「預覽題目與費用」。可核對角色、供應商、模型、各自兩次預留小計、合計與單場預算，展開查看證據與六次呼叫明細。預覽及取消均不呼叫模型。
+
+只有登入的外層頁面可以呼叫 aos-panel，HQ 子頁仍維持 connect-src 'none'。預算不足或無法核對時禁止確認。按「確認付費生成」後才送往三家，失敗不自動重送。完整結果依輪次與角色顯示模型和質詢，估算金額不代表帳單。回退前端可還原原有 Gemini 入口，無須變更資料庫或排程。
 
 [模型與費用契約](../adr/0044-aos-panel.md)

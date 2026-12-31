@@ -1,4 +1,4 @@
-import { debateController } from './debate.mjs?v=r51';
+import { debateController } from './debate.mjs?v=0549';
 import { connectQuant } from './quant.mjs';
 import { connectWeeklyStatus } from './weekly-status.mjs';
 import { connectEngStatus } from './eng-status.mjs';
@@ -15,7 +15,7 @@ import { researchHistory } from './team.mjs';
 import { life, projectReplay } from './life.mjs?v=0548';
 import { connectTwClose, monitorConnection, monitorId, projectMonitor, unknown } from './monitor.mjs';
 import { simulation } from './workflow.mjs';
-import { inspector, el } from './inspector.mjs?v=0548-r51';
+import { inspector, el } from './inspector.mjs?v=0549';
 import { applyCloudPhaseCues, applyEngPhaseCues, cloudRoleVisual, colorSchemeMeta, isRealFirstMode, preferences, realMemberStatus, frameMeter, nextScale } from './display.mjs?v=0548';
 import { icon } from './icons.mjs';
 

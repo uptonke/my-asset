@@ -1,5 +1,5 @@
 import { cloudRoleLabel, cloudRoleVisual, cloudTeamView, cloudReviewView, cloudTasksView, croResearchView, dailyTaskView, engMemberView, engRoomView, isRealFirstMode, macroCompassView, memberCloudResearchView, memberMatchesStatus, opsMemberView, opsRoomView, placeSignal, quantView, realMemberStatus, realPendingCounts, riskView, shadowResearchView, taskHistoryView, weeklyAlertView } from './display.mjs?v=0548';
-import { debatePanel } from './debate.mjs?v=r51';
+import { debatePanel } from './debate.mjs?v=0549';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -1197,8 +1197,8 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       if (ev.source === 'live') return [name, ev.short];
     }
     if (id === 'meeting') {
-      if (frame.generating) return [name, 'Gemini · 生成中'];
-      if (frame.debate?.state.playing) return [name, 'Gemini · 辯論回放'];
+      if (frame.generating) return [name, (frame.generating.panel ? '三模型' : 'Gemini') + ' · 生成中'];
+      if (frame.debate?.state.playing) return [name, (frame.debate.state.models ? '三模型' : 'Gemini') + ' · 辯論回放'];
       if (frame.liveSession) return [name, '雲端研究中 · 已入席 ' + frame.scene.liveGroup.present.length + ' / 3'];
       if (realFirst) return [name, frame.cloudMeeting ? '研究協作回放' : '待命中'];
       const group = frame.scene.discussions[0];

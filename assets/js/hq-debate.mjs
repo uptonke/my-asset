@@ -22,25 +22,56 @@ function newsCount(p) {
   return n;
 }
 
-export function validatePreview(p) {
+const panelVersion = 'AOS_PANEL_V1';
+const panelEndpoint = 'https://yrccanqxzrcoknzabifz.supabase.co/functions/v1/aos-panel';
+const seats = [
+  ['google','gemini-helium','CIO 投資長','Google'],
+  ['openai','gpt-6-luna','CRO 風控長','OpenAI'],
+  ['anthropic','claude-haiku-5-5','研究稽核','Anthropic'],
+];
+const targets = i => i === 0 ? [] : i%3 === 1 ? [i] : [i-1,i];
+const panelPrice = (step,input,output) => price({input_rate:step.rates[0],output_rate:step.rates[1]},input,output);
+
+function validatePanel(p) {
+  check(p.version === panelVersion && ['SAMPLE','EVENT','MORNING','CLOSE'].includes(p.source) &&
+    p.rounds === 2 && p.max_calls === 6 && p.max_usd_micros <= 50000 && Array.isArray(p.steps) && p.steps.length === 6);
+  let total = 0;
+  p.steps.forEach((s,i) => {
+    const [provider,id] = seats[i%3];
+    check(s.role === roles[i%3] && s.provider === provider && s.model === id &&
+      canonical(s.reply_to) === canonical(targets(i)) && s.input === (i%3 ? 12288 : 8192) &&
+      Array.isArray(s.rates) && s.rates.length === 2 && s.rates.every(n=>integer(n) && n<=1e10) &&
+      (i%3 === 0 || (s.rates[0] >= 125000 && s.rates[1] >= 500000)) &&
+      (i < 3 || canonical(s.rates) === canonical(p.steps[i-3].rates)) &&
+      s.reserved === panelPrice(s,s.input,512));
+    total += s.reserved;
+  });
+  check(total === p.reserved_usd_micros);
+}
+
+export function validatePreview(p, panel = false) {
   const count = newsCount(p);
   const ids = count ? Array.from({ length:count }, (_,i) => 'N' + (i+1)) : ['A','B','C'];
   if (p.source === 'EVENT') ids.push('TWSE','TPEX');
-  if (count) check(Array.isArray(p.input_limits) && p.input_limits.length === p.max_calls &&
-    p.input_limits.every(n => integer(n) && n <= 8192));
-  else check(p.input_limits === undefined);
-  check(p.version === version && p.model === model && p.enabled === true && p.provider_attempted === false &&
-    /^[a-f0-9]{64}$/.test(p.payload_sha256) && Date.parse(p.expires_at) > Date.now() &&
-    [1,2,3].includes(p.rounds) && p.max_calls === p.rounds * 3 && p.input_upper === 8192 &&
-    [p.input_rate,p.output_rate,p.max_usd_micros].every(integer) &&
-    p.reserved_usd_micros === (count ? p.input_limits.reduce((sum,n) => sum + price(p,n,512), 0) : price(p,8192,512) * p.max_calls) && p.reserved_usd_micros <= p.max_usd_micros &&
+  if (panel) validatePanel(p);
+  else {
+    if (count) check(Array.isArray(p.input_limits) && p.input_limits.length === p.max_calls &&
+      p.input_limits.every(n => integer(n) && n <= 8192));
+    else check(p.input_limits === undefined);
+    check(p.version === version && p.model === model && [1,2,3].includes(p.rounds) &&
+      p.max_calls === p.rounds * 3 && p.input_upper === 8192 && [p.input_rate,p.output_rate].every(integer) &&
+      p.reserved_usd_micros === (count ? p.input_limits.reduce((sum,n) => sum + price(p,n,512), 0) : price(p,8192,512) * p.max_calls));
+  }
+  check(p.enabled === true && p.provider_attempted === false && integer(p.max_usd_micros) &&
+    p.reserved_usd_micros <= p.max_usd_micros && /^[a-f0-9]{64}$/.test(p.payload_sha256) && Date.parse(p.expires_at) > Date.now() &&
     Object.keys(p.topic).sort().join() === 'evidence,proposition,question' &&
     canonical(Object.keys(p.topic.evidence).sort()) === canonical(ids.sort()) &&
     [p.topic.question,p.topic.proposition,...Object.values(p.topic.evidence)].every(t => typeof t === 'string' && t.length && [...t].length <= 500));
 }
 
 export async function validateResult(p, result) {
-  check(result.version === version && result.model === model && result.payload_sha256 === p.payload_sha256 &&
+  const panel = p.version === panelVersion;
+  check(result.version === p.version && (panel || result.model === model) && result.payload_sha256 === p.payload_sha256 &&
     result.provider_attempted === true && result.execution_permission === false && result.ledger_write_permission === false &&
     result.actual_billed_usd_micros === null && result.attempts === p.max_calls &&
     Array.isArray(result.usage) && result.usage.length === p.max_calls);
@@ -56,11 +87,23 @@ export async function validateResult(p, result) {
     check(!extra.length && (n ? review?.split('；').length === n && review.split('；').every((v,j) =>
       v.startsWith('N' + (j+1) + ' ') && v.length < 32) : review === undefined));
     check(Object.keys(t).sort().join() === 'refs,reply_to,role,stance,text' && t.role === roles[i%3] &&
-      JSON.stringify(t.reply_to) === JSON.stringify(i === 0 ? [] : i%3 === 1 ? [i] : [i-1,i]) &&
-      ['FOR','AGAINST','OPEN'].includes(t.stance) && typeof t.text === 'string' && speech.trim() && speech.length <= 160 &&
+      JSON.stringify(t.reply_to) === JSON.stringify(targets(i)) &&
+      ['FOR','AGAINST','OPEN'].includes(t.stance) && typeof t.text === 'string' && speech.trim() && speech.length <= (panel ? 420 : 160) &&
       Array.isArray(refs) && (refs.length || t.stance === 'OPEN') && new Set(refs).size === refs.length &&
       refs.every(id => typeof id === 'string' && Object.hasOwn(topic.evidence,id)));
-    const u = result.usage[i], output = u.total_tokens - u.input_tokens;
+    const u = result.usage[i];
+    if (panel) {
+      const step = p.steps[i];
+      const parts = speech.split('｜回應#');
+      check(refs.length && parts.length === step.reply_to.length+1 && parts[0].trim() && parts[0].length <= 160 &&
+        step.reply_to.every((id,j) => parts[j+1].startsWith(id+' ') && parts[j+1].length <= 122 &&
+          parts[j+1].slice(2).trim().length >= 3 && (t.role !== 'CRO' || /[?？]$/.test(parts[j+1]))) &&
+        u.provider === step.provider && u.model === step.model && integer(u.input) && u.input <= step.input &&
+        integer(u.output) && u.output <= 512 && u.estimated_usd_micros === panelPrice(step,u.input,u.output));
+      cost += u.estimated_usd_micros;
+      return;
+    }
+    const output = u.total_tokens - u.input_tokens;
     check(integer(u.input_tokens) && u.input_tokens <= (p.input_limits?.[i] ?? 8192) && integer(u.total_tokens) &&
       integer(u.output_tokens) && u.output_tokens <= output && output <= 512);
     cost += price(p, u.input_tokens, output);
@@ -95,10 +138,40 @@ async function receive(response, preview, notify) {
   notify({ turns, source:preview.source, topic:preview.topic, cost:money(result.estimated_usd_micros) });
 }
 
+function panelDetails(container,p) {
+  const summary = document.createElement('strong');
+  summary.textContent = '2 輪交叉質詢 · 最多 6 次呼叫';
+  const list = document.createElement('dl');
+  for (const [i,[,id,role,provider]] of seats.entries()) {
+    const label = document.createElement('dt');
+    label.textContent = role + ' · ' + provider;
+    const amount = document.createElement('dd');
+    amount.textContent = money(p.steps[i].reserved + p.steps[i+3].reserved);
+    const detail = document.createElement('small');
+    detail.textContent = id + ' × 2';
+    label.append(detail);
+    list.append(label,amount);
+  }
+  const total = document.createElement('div');
+  total.className = 'panel-total';
+  total.textContent = '預估預留 ' + money(p.reserved_usd_micros) + ' ／ 預算 ' + money(p.max_usd_micros);
+  const evidence = document.createElement('details');
+  const heading = document.createElement('summary');
+  heading.textContent = '查看證據與六次呼叫明細';
+  const detail = document.createElement('div');
+  detail.textContent = [...Object.entries(p.topic.evidence).map(([key,value])=>key+' · '+value),
+    ...p.steps.map((step,i)=>'#'+(i+1)+' '+step.role+' · '+money(step.reserved)+' · '+step.task)].join('\n');
+  evidence.append(heading,detail);
+  const warning = document.createElement('div');
+  warning.textContent = '確認後，議題、證據及先前發言會送至 Google、OpenAI 和 Anthropic。每次確認皆可能計費，無跨場上限。中途離開仍可能產生費用。';
+  container.replaceChildren(summary,list,total,evidence,warning);
+}
+
 export function createDebate(client, owner, frame, apiKey) {
   const dialog = document.querySelector('#debate');
   const confirm = dialog.querySelector('#debate-confirm');
   const message = dialog.querySelector('p');
+  const details = dialog.querySelector('#panel-details');
   let job;
   function clear() {
     job?.abort();
@@ -106,14 +179,17 @@ export function createDebate(client, owner, frame, apiKey) {
     dialog.close();
     confirm.onclick = null;
     message.textContent = '';
+    details.replaceChildren();
   }
   dialog.querySelector('#debate-cancel').onclick = clear;
   dialog.oncancel = clear;
   window.addEventListener('message', async event => {
     const target = frame()?.contentWindow, uid = owner();
-    if (!target || event.source !== target || event.origin !== location.origin ||
-        !['AOS_DEBATE_PREVIEW','AOS_DEBATE_MORNING','AOS_DEBATE_CLOSE','AOS_DEBATE_EVENT'].includes(event.data)) return;
-    const source = event.data === 'AOS_DEBATE_PREVIEW' ? undefined : event.data.slice('AOS_DEBATE_'.length);
+    if (!target || event.source !== target || event.origin !== location.origin || typeof event.data !== 'string') return;
+    const match = /^AOS_(DEBATE|PANEL)_(PREVIEW|MORNING|CLOSE|EVENT)$/.exec(event.data);
+    if (!match) return;
+    const panel = match[1] === 'PANEL';
+    const source = match[2] === 'PREVIEW' ? undefined : match[2];
     if (!uid || job || document.querySelector('dialog[open]')) {
       target.postMessage({ type:'AOS_DEBATE', unavailable:!uid, busy:Boolean(uid) }, location.origin);
       return;
@@ -126,19 +202,22 @@ export function createDebate(client, owner, frame, apiKey) {
     async function post(body) {
       const { data, error } = await client.auth.getSession();
       check(current() && !controller.signal.aborted && !error && data.session?.user.id === uid && data.session.access_token);
-      const response = await fetch(endpoint, { method:'POST', redirect:'error', signal:controller.signal,
+      const response = await fetch(panel ? panelEndpoint : endpoint, { method:'POST', redirect:'error', signal:controller.signal,
         headers:{ Authorization:'Bearer ' + data.session.access_token, apikey:apiKey, 'Content-Type':'application/json',
-          Accept:body.action === 'prepare' ? 'application/json' : 'application/x-ndjson' }, body:JSON.stringify({ ...body, source }) });
+          Accept:panel || body.action === 'prepare' ? 'application/json' : 'application/x-ndjson' }, body:JSON.stringify({ ...body, source }) });
+      if (panel && body.action === 'prepare' && response.status === 503) throw Error('PANEL_DISABLED');
+      if (panel && response.status === 413) throw Error('PANEL_TOO_LARGE');
       if (source && response.status === 413) throw Error('NEWS_TOO_LARGE');
       if (source && [400,409].includes(response.status)) throw Error('SOURCE_CHANGED');
       check(response.ok && current());
       return response;
     }
     confirm.disabled = true;
-    dialog.querySelector('h2').textContent = source ? 'Gemini 辯論 · 公開研究' : 'Gemini 辯論 · 合成議題';
+    dialog.querySelector('h2').textContent = (panel ? '三模型辯論' : 'Gemini 辯論') + (source ? ' · 公開研究' : ' · 合成議題');
     message.textContent = '正在核對預算，尚未呼叫模型。';
     try {
       dialog.showModal();
+      message.parentElement.scrollTop = 0;
       notify({ previewOpen:true });
     } catch {
       notify({ unavailable:true });
@@ -148,10 +227,20 @@ export function createDebate(client, owner, frame, apiKey) {
     const timer = setTimeout(() => controller.abort(), 15000);
     try {
       const p = await (await post({ action:'prepare' })).json();
-      check(p.source === source);
-      validatePreview(p);
       if (!current()) return;
-      message.textContent = [p.topic.question, p.topic.proposition, ...Object.entries(p.topic.evidence).map(([id,text]) => id + ' · ' + text), model + ' · ' + p.rounds + ' 輪 · 最多 ' + p.max_calls + ' 次呼叫',
+      check(!controller.signal.aborted && p.source === (panel && !source ? 'SAMPLE' : source));
+      const over = panel && p.enabled === false && p.reserved_usd_micros > p.max_usd_micros;
+      if (over) {
+        validatePanel(p);
+        check(integer(p.max_usd_micros));
+        message.textContent = '預估預留 ' + money(p.reserved_usd_micros) + ' 超過單場預算 ' + money(p.max_usd_micros) + '。尚未呼叫模型。';
+        return;
+      }
+      validatePreview(p,panel);
+      if (panel) {
+        message.textContent = p.topic.question + '\n待驗證命題 · ' + p.topic.proposition;
+        panelDetails(details,p);
+      } else message.textContent = [p.topic.question, p.topic.proposition, ...Object.entries(p.topic.evidence).map(([id,text]) => id + ' · ' + text), model + ' · ' + p.rounds + ' 輪 · 最多 ' + p.max_calls + ' 次呼叫',
         '單場預估預留 ' + money(p.reserved_usd_micros) + '，預算 ' + money(p.max_usd_micros),
         (source ? '將上述公開議題、證據及辯論發言送往 Gemini。' : '只送合成資料。') + '每次確認都可能計費，無跨場上限。離開頁面仍可能產生費用。'].join('\n');
       confirm.disabled = false;
@@ -161,9 +250,14 @@ export function createDebate(client, owner, frame, apiKey) {
         dialog.close();
         const timeout = setTimeout(() => controller.abort(), 130000);
         try {
-          validatePreview(p);
-          notify({ pending:true });
-          await receive(await post({ action:'generate', payload_sha256:p.payload_sha256 }), p, notify);
+          validatePreview(p,panel);
+          notify({ pending:true, panel });
+          const response = await post({ action:'generate', payload_sha256:p.payload_sha256 });
+          if (panel) {
+            const result = await response.json();
+            const turns = await validateResult(p,result);
+            notify({ turns,source,topic:p.topic,cost:money(result.estimated_usd_micros),models:seats.map(s=>s[1]) });
+          } else await receive(response,p,notify);
         } catch (error) {
           notify(error.message === 'SOURCE_CHANGED' ? { changed:true } : { failed:true });
         } finally {
@@ -172,7 +266,9 @@ export function createDebate(client, owner, frame, apiKey) {
         }
       };
     } catch (error) {
-      if (current()) message.textContent = error.message === 'NEWS_TOO_LARGE' ?
+      if (current()) message.textContent = error.message === 'PANEL_DISABLED' ?
+        '三模型通道未啟用，請核對金鑰、費率及預算期限。尚未呼叫模型。' : error.message === 'PANEL_TOO_LARGE' ?
+        '議題超過三模型輸入上限，請改選單一來源。尚未呼叫模型。' : error.message === 'NEWS_TOO_LARGE' ?
         '全則晨報超出單場輸入上限，未截取部分新聞，也未呼叫模型。' : error.message === 'SOURCE_CHANGED' ?
         '近 14 日內缺少可核對資料。晨報須完整逐則交付，市場對照須有收盤紀錄。可改選單一來源，尚未呼叫模型。' : '辯論未啟用或預算無法核對。尚未送出模型請求。';
     } finally {

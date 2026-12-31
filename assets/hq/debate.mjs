@@ -24,12 +24,12 @@ export function debateController(refresh, reduced) {
     if (state.playing) update(state);
   });
   return {
-    async preview(source) {
+    async preview(source,panel) {
       if (state.previewing || state.pending || state.phase || state.turns) return;
       update({ previewing:true });
       try {
         if (document.fullscreenElement) await document.exitFullscreen();
-        window.parent.postMessage(source ? 'AOS_DEBATE_' + source : 'AOS_DEBATE_PREVIEW', location.origin);
+        window.parent.postMessage((panel ? 'AOS_PANEL_' : 'AOS_DEBATE_') + (source || 'PREVIEW'), location.origin);
         timer = setTimeout(() => update({ unavailable:true }), 2500);
       } catch {
         update({ unavailable:true });
@@ -55,7 +55,19 @@ export function debatePanel(node, controller) {
   choice.add(new Option('全則晨報 · 事件影響', 'MORNING'));
   choice.add(new Option('最近收盤 · 法人與匯率', 'CLOSE'));
   choice.add(new Option('全天研究 · 晨報與市場對照', 'EVENT'));
-  preview.onclick = () => controller.preview(choice.value);
+  const mode = node('select','link');
+  mode.setAttribute('aria-label','辯論模式');
+  mode.add(new Option('單模型 · Gemini','single'));
+  mode.add(new Option('三模型 · 兩輪交叉質詢','panel'));
+  const hint = node('small');
+  mode.onchange = () => {
+    const panel = mode.value === 'panel';
+    title.textContent = panel ? '三模型辯論' : 'Gemini 辯論';
+    hint.hidden = !panel;
+    hint.textContent = 'Google、OpenAI 和 Anthropic 各 2 次。預覽免費，確認後才送出。';
+  };
+  mode.onchange();
+  preview.onclick = () => controller.preview(choice.value,mode.value === 'panel');
   const login = node('a', 'link', '重新登入雲端 HQ');
   login.href = './weekly-hq.html?v=debate-preview';
   login.target = '_top';
@@ -64,7 +76,7 @@ export function debatePanel(node, controller) {
   play.onclick = () => controller.state.playing ? controller.stop() : controller.replay();
   const clear = node('button', 'link', '清除紀錄');
   clear.onclick = () => controller.clear();
-  box.append(title, choice, status, line, preview, login, play, clear, body);
+  box.append(title, mode, choice, hint, status, line, preview, login, play, clear, body);
   let previous, disabled, priorLive;
   box.render = frame => {
     const s = controller.state;
@@ -79,6 +91,10 @@ export function debatePanel(node, controller) {
     login.hidden = !s.unavailable;
     choice.hidden = preview.hidden;
     choice.disabled = preview.disabled;
+    mode.hidden = preview.hidden;
+    mode.disabled = preview.disabled;
+    hint.hidden = mode.hidden || mode.value !== 'panel';
+    title.textContent = s.panel || s.models || (!s.turns && mode.value === 'panel') ? '三模型辯論' : 'Gemini 辯論';
     play.hidden = !s.turns || busy;
     clear.hidden = !s.turns;
     play.textContent = s.playing ? '停止回放' : '重新播放';
@@ -112,7 +128,8 @@ export function debatePanel(node, controller) {
         const row = node('article', s.playing && i === s.index ? 'speaking' : '');
         const [speech, review] = t.text.split('｜逐則：');
         row.append(node('b', '', '#' + (i+1) + ' ' + names[t.role] + ' · ' + stances[t.stance]),
-          node('p', '', speech), node('small', '', (t.reply_to.length ? '回應 ' + t.reply_to.join('、') + ' · ' : '') +
+          ...(s.models ? [node('small','', '第 ' + (Math.floor(i/3)+1) + ' 輪 · ' + s.models[i%3])] : []),
+          ...(s.models ? speech.split('｜回應#') : [speech]).map((v,j)=>node('p','',j ? '回應 #' + v : v)), node('small', '', (t.reply_to.length ? '回應 ' + t.reply_to.join('、') + ' · ' : '') +
             '引用 ' + (t.refs.join('、') || '無')));
         if (review) {
           const list = node('details');
