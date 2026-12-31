@@ -7,7 +7,7 @@ export function museSender(token, audit) {
     let id, outcome = 'UNCONFIRMED';
     try {
       if (op === 'check' ? row !== null : !row ||
-          Object.keys(row).sort().join() !== 'at,count,date,headline,limited,version') throw Error('INVALID_SUMMARY');
+          Object.keys(row).sort().join() !== (row.version === 'AOS_MACRO_BRIEF_V2' ? 'at,count,date,headline,items,limited,version' : 'at,count,date,headline,limited,version')) throw Error('INVALID_SUMMARY');
       const response = await fetch(endpoint + '/' + op, {
         method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
         headers: { 'Content-Type': 'application/json', 'x-muse-token': token },

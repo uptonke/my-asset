@@ -70,3 +70,43 @@ begin
   raise exception 'non-owner read';
 exception when insufficient_privilege then null;
 end $$;
+reset role;
+\ir ../sql/aos_morning_brief_v2.sql
+set role authenticated;
+do $$
+begin
+  perform public.aos_debate_morning_v2();
+  raise exception 'non-owner news read';
+exception when insufficient_privilege then null;
+end $$;
+set test.uid='00000000-0000-4000-8000-000000000001';
+do $$
+begin
+  if public.aos_debate_morning_v2() is not null then raise exception 'legacy fallback'; end if;
+end $$;
+reset role;
+set role muse_gateway;
+do $$
+declare
+  stamp bigint := floor(extract(epoch from now())*1000)::bigint;
+  story jsonb := jsonb_build_object('title','first','summary','sample','source','wire','published_at',stamp-1000);
+  payload jsonb := jsonb_build_object('version','AOS_MACRO_BRIEF_V2','date',(now() at time zone 'Asia/Taipei')::date,
+    'at',stamp,'count',2,'headline','first','limited',false,'items',jsonb_build_array(story,story || '{"title":"second"}'));
+begin
+  if has_function_privilege('public.aos_debate_morning_v2()','EXECUTE') then raise exception 'writer read'; end if;
+  if morning_private.deliver('publish',payload,gen_random_uuid()) <> 'STORED'
+    or morning_private.deliver('publish',payload || '{"count":1}',gen_random_uuid()) <> 'INVALID'
+    or morning_private.deliver('publish',jsonb_set(payload,'{items,1,private}','true'),gen_random_uuid()) <> 'INVALID'
+    or morning_private.deliver('publish',jsonb_set(payload,'{items,1,published_at}',to_jsonb(stamp+1)),gen_random_uuid()) <> 'INVALID'
+    or morning_private.deliver('publish',jsonb_set(payload,'{items,1}',story),gen_random_uuid()) <> 'INVALID'
+    or morning_private.deliver('repair',payload,gen_random_uuid()) <> 'PRESENT'
+    then raise exception 'full news contract'; end if;
+end $$;
+reset role;
+set role authenticated;
+do $$
+begin
+  if public.aos_debate_morning_v2() #>> '{items,1,title}' is distinct from 'second'
+    or public.morning_status_v1() ? 'items' then raise exception 'full news projection'; end if;
+end $$;
+reset role;

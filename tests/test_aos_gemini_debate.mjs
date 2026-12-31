@@ -18,6 +18,11 @@ function setup(options = {}) {
       assert.equal(init.headers.Authorization, token);
       return Response.json({ id: options.user ?? owner, role:'authenticated', is_anonymous:false });
     }
+    if (endpoint.startsWith(url + '/rest/v1/rpc/')) {
+      assert.equal(init.headers.Authorization, token);
+      assert.equal(init.headers.apikey, 'anon');
+      return Response.json(options.sources[endpoint.split('/').pop()]);
+    }
     assert.equal(endpoint, 'https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent');
     assert.equal(init.headers['x-goog-api-key'], key);
     assert.equal(init.redirect, 'error');
@@ -28,7 +33,7 @@ function setup(options = {}) {
     calls.push(context);
     if (options.timeout) throw Error(key);
     if (options.disable) delete env.GEMINI_API_KEY;
-    const turn = { text:'合成意見' + calls.length, stance: calls.length % 3 === 1 ? 'FOR' : 'AGAINST', refs:['A'], ...options.turn };
+    const turn = { text:'合成意見' + calls.length, stance: calls.length % 3 === 1 ? 'FOR' : 'AGAINST', ...(context.evidence.N1 ? { refs:['N2'], reviews:'UD' } : { refs:['A'] }), ...options.turn };
     return Response.json({ modelVersion:options.model ?? MODEL, candidates:[{ finishReason:'STOP',
       content:{ role:'model', parts:[{ text:JSON.stringify(turn) }] } }],
       usageMetadata:{ promptTokenCount:100, thoughtsTokenCount:10, candidatesTokenCount:40, totalTokenCount:150, ...options.usage } });
@@ -130,4 +135,70 @@ test('stream exposes ordered roles only until the complete validated transcript'
       await assert.rejects(validateResult(preview, result));
     }
   }
+});
+
+test('public topics use only current owner RPC evidence and bind it to confirmation', async () => {
+  const at = Date.now() - 100;
+  const day = new Date(at + 28800000).toISOString().slice(0,10);
+  const sources = {
+    aos_debate_morning_v2:{ version:'AOS_MACRO_BRIEF_V2', date:day, at, count:2, limited:false, headline:'公開事件',
+      items:['公開事件','次則事件'].map(title => ({ title, source:'範例社', summary:'摘要', published_at:at-1000 })) },
+    aos_debate_close_v1:{ day, twse:'加權指數收盤 12345.67 點', tpex:'上櫃三大法人買賣超 -1,234 元' },
+  };
+  for (const source of ['MORNING','CLOSE','EVENT']) {
+    const { send, calls } = setup({ sources, policy:{ rounds:1 } });
+    const preview = await send({ action:'prepare', source });
+    assert.equal(preview.source, source);
+    const { validatePreview, validateResult } = await import('../assets/js/hq-debate.mjs');
+    validatePreview(preview);
+    assert.equal(calls.length, 0);
+    const evidence = JSON.stringify(preview.topic.evidence);
+    assert.equal(evidence.includes('公開事件'), source !== 'CLOSE');
+    assert.equal(evidence.includes('12345.67'), source !== 'MORNING');
+    const result = await send({ action:'generate', source, payload_sha256:preview.payload_sha256 });
+    assert.equal(result.status, 200);
+    assert.equal(calls.length, 3);
+    await validateResult(preview, result);
+    if (source !== 'CLOSE') {
+      assert.match(preview.topic.evidence.N2, /次則事件/);
+      for (const t of result.case.turns) assert.match(t.text, /N1 排除.*N2 採用/);
+    }
+    for (const call of calls) assert.deepEqual(call.evidence, preview.topic.evidence);
+  }
+  const { send, calls } = setup({ sources, policy:{ rounds:1 } });
+  const prepare = { action:'prepare', source:'EVENT' };
+  const preview = await send(prepare);
+  const m = sources.aos_debate_morning_v2;
+  m.items[1].summary = '新事件';
+  assert.equal((await send({ action:'generate', source:'EVENT', payload_sha256:preview.payload_sha256 })).status, 400);
+  for (const bad of [{ count:3 }, { items:[m.items[0],m.items[0]] }, { version:'AOS_MACRO_BRIEF_V1' }]) {
+    sources.aos_debate_morning_v2 = { ...m, ...bad };
+    assert.equal((await send(prepare)).status, 409);
+  }
+  for (const count of [22,23]) {
+    const items = Array.from({ length:count }, (_,i) => ({ ...m.items[0], title:'新聞' + i, summary:'測'.repeat(160) }));
+    sources.aos_debate_morning_v2 = { ...m, count, headline:items[0].title, items };
+    assert.equal((await send(prepare)).status, 413);
+  }
+  sources.aos_debate_morning_v2 = m;
+  const priced = setup({ sources, policy:{ rounds:1, input_rate:1500000, output_rate:7500000, max_usd_micros:50000 } });
+  const bill = await priced.send(prepare);
+  assert.equal(bill.reserved_usd_micros, bill.input_limits.reduce((sum,n) => sum + Math.ceil(1.5*n + 7.5*512), 0));
+  assert.ok(bill.enabled && bill.reserved_usd_micros <= 50000);
+  const denied = setup({ sources, policy:{ rounds:1, input_rate:1500000, output_rate:7500000, max_usd_micros:bill.reserved_usd_micros-1 } });
+  const blocked = await denied.send(prepare);
+  assert.equal(blocked.enabled, false);
+  assert.equal((await denied.send({ ...prepare, action:'generate', payload_sha256:blocked.payload_sha256 })).status, 503);
+  assert.equal(denied.calls.length, 0);
+  const incomplete = setup({ sources, policy:{ rounds:1 }, turn:{ reviews:'U' } });
+  const quote = await incomplete.send(prepare);
+  assert.equal((await incomplete.send({ ...prepare, action:'generate', payload_sha256:quote.payload_sha256 })).attempts, 1);
+  for (const close of [null, { ...sources.aos_debate_close_v1, day:'2000-01-01' },
+    { ...sources.aos_debate_close_v1, twse:'私人報告' }]) {
+    sources.aos_debate_close_v1 = close;
+    assert.equal((await send(prepare)).status, 409);
+  }
+  assert.equal((await send({ ...prepare, source:'PRIVATE' })).status, 400);
+  assert.equal((await send({ ...prepare, headline:'代填' })).status, 400);
+  assert.equal(calls.length, 0);
 });
