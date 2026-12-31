@@ -114,11 +114,30 @@ export function monitorConnection(update) {
 }
 
 const taipeiDay = ms => new Date(ms + 8 * 3600000).toISOString().slice(0, 10);
+const taipeiMinutes = ms => {
+  const d = new Date(ms + 8 * 3600000);
+  return d.getUTCHours() * 60 + d.getUTCMinutes();
+};
+// aos-tw-close-daily.yml primary schedule is 16:30 Taipei (backup 18:00).
+const TW_CLOSE_SCHEDULE_MINUTES = 16 * 60 + 30;
 const sha256Re = /^[0-9a-f]{64}$/;
 const dayRe = /^\d{4}-\d{2}-\d{2}$/;
 const twCloseKeyRe = /^twclose-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-function expiredCloudMonitor(date) {
+function priorDayCloudMonitor(date, now) {
+  const yesterday = taipeiDay(now - 86400000);
+  if (date === yesterday && taipeiMinutes(now) < TW_CLOSE_SCHEDULE_MINUTES) {
+    return Object.freeze({
+      label: '尚未到今日盤後 · 最近 ' + date,
+      live: false,
+      cloud: true,
+      run: null,
+      at: null,
+      day: date,
+      status: 'PENDING_CLOSE',
+      pin: null,
+    });
+  }
   return Object.freeze({
     label: '今日盤後未交付 · 已過期 ' + date,
     live: false,
@@ -151,7 +170,7 @@ export function cloudMonitorState(row, now = Date.now()) {
     if (typeof row.expired !== 'string' || !dayRe.test(row.expired)) return null;
     const ms = Date.parse(row.expired + 'T00:00:00+08:00');
     return Number.isFinite(ms) && taipeiDay(ms) === row.expired && row.expired < today
-      ? expiredCloudMonitor(row.expired)
+      ? priorDayCloudMonitor(row.expired, now)
       : null;
   }
   if (keys !== 'at,day,pin,status,version' || row.version !== 'AOS_TW_CLOSE_STATUS_V1' ||
@@ -160,7 +179,7 @@ export function cloudMonitorState(row, now = Date.now()) {
       !Number.isSafeInteger(row.at) || row.at <= 0 || row.at > now ||
       taipeiDay(row.at) !== row.day ||
       typeof row.pin !== 'string' || !sha256Re.test(row.pin)) return null;
-  if (row.day < today) return expiredCloudMonitor(row.day);
+  if (row.day < today) return priorDayCloudMonitor(row.day, now);
   if (row.day > today) return null;
   return Object.freeze({
     label: row.status === 'PUBLISHED' ? '雲端已發布' : '雲端休市・無發布',
@@ -204,7 +223,7 @@ export function connectTwClose(update, initialKey = null) {
       if (state.live && state.day) {
         const midnight = Date.parse(state.day + 'T16:00:00Z');
         if (midnight > Date.now()) {
-          midnightTimer = setTimeout(() => update(expiredCloudMonitor(state.day)), midnight - Date.now());
+          midnightTimer = setTimeout(() => update(priorDayCloudMonitor(state.day, midnight)), midnight - Date.now());
         }
       }
     }
