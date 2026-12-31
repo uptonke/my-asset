@@ -7,7 +7,7 @@ const owner = '00000000-0000-4000-8000-000000000001';
 const budget = { rounds:1, input_rate:1000000, output_rate:2000000, max_usd_micros:50000, expires_at:'2099-01-01T00:00:00Z' };
 const rates = { openai:[125000,500000], anthropic:[125000,500000] };
 
-function setup(change = () => {}, mutate = () => {}) {
+function setup(change = () => {}, mutate = () => {}, status) {
   const env = { SUPABASE_URL:url, SUPABASE_ANON_KEY:'anon', AGENT_OWNER_UID:owner, GEMINI_API_KEY:key,
     AOS_OPENAI_API_KEY:'fake-openai', AOS_ANTHROPIC_API_KEY:'fake-claude',
     AOS_PANEL_RATES:JSON.stringify(rates), AOS_DEBATE_BUDGET:JSON.stringify(budget) };
@@ -23,6 +23,7 @@ function setup(change = () => {}, mutate = () => {}) {
     const input = JSON.parse(body.input ?? body.messages?.[0].content ?? body.contents[0].parts[0].text);
     const n = calls.length;
     calls.push({ endpoint, headers:init.headers, input });
+    if (n===1 && status) return new Response('私人資料',{status});
     const turn = { stance:'OPEN', refs:['A'], text:'尚需核對' };
     for (const seq of input.reply_to) turn['reply_' + seq] = '核對時間' + seq + '？';
     if (input.evidence.N1) Object.assign(turn,{refs:['N1'],reviews:'E'});
@@ -136,5 +137,26 @@ test('HQ verifies model assignment, cost, question links and usage against the l
     const copy = structuredClone(result);
     mutate(copy);
     await assert.rejects(validateResult(preview,copy));
+  }
+});
+
+test('panel diagnostics identify failed boundary without echoing provider data or retrying',async () => {
+  const { panelFailure } = await import('../assets/js/hq-debate.mjs');
+  for (const [stage,s] of [
+    ['HTTP_429',setup(undefined,undefined,429)],
+    ['RESPONSE',setup(undefined,(n,u)=>{if(n===1)delete u.input_tokens})],
+    ['TURN',setup((n,t)=>{if(n===1)t.reply_1='私人資料'})],
+  ]) {
+    const result = await s.generate(await s.send());
+    assert.equal(result.stage,stage);
+    assert.equal(result.step,2);
+    assert.equal(s.calls.length,2);
+    assert.match(panelFailure(result),/第 2 次.*OpenAI/);
+    assert.doesNotMatch(JSON.stringify(result),/私人資料/);
+    assert.equal(result.actual_billed_usd_micros,null);
+    const legacy = {...result,step:undefined,stage:undefined};
+    assert.match(panelFailure(legacy),/已嘗試 2 次/);
+    assert.equal(panelFailure({...result,stage:'私人資料'}),'');
+    assert.equal(panelFailure({...result,attempts:7}),'');
   }
 });
