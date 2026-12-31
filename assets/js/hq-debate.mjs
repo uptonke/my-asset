@@ -1,4 +1,4 @@
-import { profiles, limits, levels, validDepth } from '../hq/panel-depth.mjs?v=2';
+import { profiles, limits, levels, validDepth } from '../hq/panel-depth.mjs?v=3';
 
 const roles = ['CIO','CRO','AUDITOR'];
 const version = 'AOS_GEMINI_DEBATE_V1';

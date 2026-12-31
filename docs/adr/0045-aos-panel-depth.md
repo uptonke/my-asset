@@ -4,7 +4,7 @@ Proposed against 03ae5001. Extends [ADR 0044](0044-aos-panel.md) for aos-panel o
 
 | Provider | Effort and maximum output tokens per call |
 |---|---|
-| [Gemini](https://ai.google.dev/gemini-api/docs/thinking) | low 512, medium 3072, high 4096 |
+| [Gemini](https://ai.google.dev/gemini-api/docs/thinking) | low 1024, medium 3584, high 4352 |
 | [OpenAI](https://developers.openai.com/api/docs/models/gpt-6-luna) | none 512, low 1024, medium 1536, high 2048 |
 | [Anthropic](https://platform.claude.com/docs/en/build-with-claude/effort) | off 512, adaptive low 1024, medium 1280, high 1536 |
 
