@@ -33,6 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      AOS_MACRO_ENABLED: ${{ vars.AOS_MACRO_ENABLED }}
       AOS_LIQUIDITY_ENABLED: ${{ vars.AOS_LIQUIDITY_ENABLED }}
       SLOT: ${{ github.event_name == 'workflow_dispatch' && (inputs.slot == 'retry' && 'retry' || 'primary') || (github.event.schedule == '30 8 * * *' && 'primary' || 'retry') }}
     steps:
@@ -84,7 +85,7 @@ jobs:
             echo "::error::無法確認當日交付狀態。"
             exit 1
           fi
-      - name: Fetch public institutional flows and FX without database credentials
+      - name: Fetch public market and macro data without database credentials
         if: ${{ !cancelled() && vars.AOS_MARKET_CONTEXT_ENABLED == 'true' }}
         id: market
         run: python -m aos.market_context capture "$SLOT"

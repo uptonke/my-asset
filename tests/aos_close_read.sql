@@ -72,6 +72,7 @@ end $$;
 rollback;
 \ir ../sql/aos_market_context_v1.sql
 \ir ../sql/aos_liquidity_v1.sql
+\ir ../sql/aos_macro_v1.sql
 begin;
 do $$
 declare
@@ -102,7 +103,23 @@ begin
   exception when raise_exception then
     if sqlerrm <> 'INVALID_VALUES' then raise; end if;
   end;
-  if aos_close.context_store(d,'OMO',array['1.00','2.00','-1.00','3.00','3.00','0.00','9.00'],'x') <> 'STORED'
+  begin
+    perform aos_close.context_store(d,'DGS2',array[d::text,'4.00'],'x');
+    raise exception 'same-day US close';
+  exception when raise_exception then
+    if sqlerrm <> 'INVALID_VALUES' then raise; end if;
+  end;
+  begin
+    perform aos_close.context_store(d,'CPI',array[to_char(d,'YYYY-MM-01'),d::text,'120','2.1'],'x');
+    raise exception 'unfinished month';
+  exception when raise_exception then
+    if sqlerrm <> 'INVALID_VALUES' then raise; end if;
+  end;
+  if aos_close.context_store(d,'DGS2',array[(d-1)::text,'4.00'],'x') <> 'STORED'
+    or aos_close.context_store(d,'CHIP',array[d::text,'999.12'],'x') <> 'STORED'
+    or aos_close.context_store(d,'EXPORT',array[to_char(d-interval '1 month','YYYY-MM-01'),d::text,'123','-2.3'],'x') <> 'STORED'
+    or aos_close.context_store(d,'UNEMP',array[to_char(d-interval '1 month','YYYY-MM-01'),d::text,'3.10'],'x') <> 'STORED'
+    or aos_close.context_store(d,'OMO',array['1.00','2.00','-1.00','3.00','3.00','0.00','9.00'],'x') <> 'STORED'
     or aos_close.context_store(d,'CNA_FX',array['12.34'],'y') <> 'STORED'
     or aos_close.context_store(d,'CBC',array['33.050'],'x') <> 'STORED'
     or aos_close.context_store(d,'CBC',array['33.051'],'y') <> 'PRESENT'
@@ -116,6 +133,10 @@ declare
   r jsonb := public.aos_debate_close_v2();
 begin
   if r->>'day' is distinct from ((now() at time zone 'Asia/Taipei')::date-3)::text
+    or r#>>'{context,DGS2,values,1}' is distinct from '4.00'
+    or r#>>'{context,EXPORT,values,3}' is distinct from '-2.3'
+    or r#>>'{context,UNEMP,values,2}' is distinct from '3.10'
+    or r#>>'{context,CHIP,values,1}' is distinct from '999.12'
     or r#>>'{context,OMO,values,2}' is distinct from '-1.00'
     or r#>>'{context,CNA_FX,values,0}' is distinct from '12.34'
     or r#>>'{context,CBC,values,0}' is distinct from '33.050'

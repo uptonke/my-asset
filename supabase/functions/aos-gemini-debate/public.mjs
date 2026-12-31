@@ -2,10 +2,10 @@ import { boundedText, strictJSON } from '../aos-gemini-planner-v110b/planner.mjs
 
 export const taipeiDay = ms => new Date(ms + 28800000).toISOString().slice(0,10);
 
-function recent(value, today) {
+function recent(value, today, days = 14) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const ms = Date.parse(value);
-  return Number.isFinite(ms) && taipeiDay(ms) === value && value <= today && Date.parse(today) - ms <= 14 * 86400000;
+  return Number.isFinite(ms) && taipeiDay(ms) === value && value <= today && Date.parse(today) - ms <= days * 86400000;
 }
 
 function session(now, day, market) {
@@ -17,6 +17,43 @@ function session(now, day, market) {
   if (time < '09:00') return '盤前研究';
   if (time < '13:30') return '盤中研究';
   return market ? '收盤待確認' : '晨報研究';
+}
+
+function marketSeries(context, day) {
+  const names = { DGS2:'美債2年殖利率', DGS10:'美債10年殖利率', DTWEXBGS:'廣義美元指數',
+    DCOILWTICO:'WTI現貨', CHIP:'上市半導體類指數' };
+  const units = { DGS2:'%', DGS10:'%', DTWEXBGS:'（2006/1=100）', DCOILWTICO:'美元/桶', CHIP:'點' };
+  return Object.entries(names).map(([key,label]) => {
+    const item = context[key];
+    if (!item) return label + '未取得';
+    const v = item.values;
+    if (!recent(item.day,day) || !Array.isArray(v) || v.length !== 2 || !recent(v[0],item.day) ||
+        (key === 'CHIP' ? v[0] !== item.day : v[0] >= item.day) ||
+        typeof v[1] !== 'string' || !/^-?[0-9]{1,6}(?:[.][0-9]{1,6})?$/.test(v[1]) ||
+        (['CHIP','DTWEXBGS'].includes(key) && Number(v[1]) <= 0)) throw Error(key);
+    if (!recent(v[0],day)) return label + '已過期';
+    return v[0] + (key === 'CHIP' ? ' TWSE ' : ' FRED ') + label + ' ' + v[1] + units[key];
+  }).join('；');
+}
+
+function statistics(context, day) {
+  const names = { EXPORT:'出口', CPI:'CPI', IP:'工業生產指數', UNEMP:'失業率' };
+  const lines = Object.entries(names).map(([key,label]) => {
+    const item = context[key];
+    if (!item) return label + '未取得';
+    const v = item.values;
+    const unemployment = key === 'UNEMP';
+    if (!recent(item.day,day) || !Array.isArray(v) || v.length !== (unemployment ? 3 : 4) ||
+        !recent(v[0],item.day,92) || !v[0].endsWith('-01') || !recent(v[1],item.day,92) ||
+        v[0].slice(0,7) >= v[1].slice(0,7) || typeof v[2] !== 'string' ||
+        !/^[0-9]{1,9}(?:[.][0-9]{1,6})?$/.test(v[2]) || Number(v[2]) <= 0 ||
+        (unemployment ? Number(v[2]) > 100 : typeof v[3] !== 'string' ||
+          !/^-?[0-9]{1,4}(?:[.][0-9]{1,4})?$/.test(v[3]) || Number(v[3]) < -100)) throw Error(key);
+    if (!recent(v[0],day,92)) return label + '已過期';
+    return v[0].slice(0,7) + label + ' ' + v[2] + (key === 'EXPORT' ? '億美元' : '') +
+      (unemployment ? '%' : '年增' + v[3] + '%') + ' ' + v[1] + '發布';
+  });
+  return '經濟部統計處 ' + lines.join('；');
 }
 
 function contextLines(c, day) {
@@ -37,7 +74,7 @@ function contextLines(c, day) {
     const [issued,due,net,monthly,matured,cumulative] = v.map(x => BigInt(x.replace('.','')));
     if (issued - due !== net || monthly - matured !== cumulative || monthly < issued || matured < due) throw Error('OMO');
     liquidity = omo.day + ' 央行定存單（新臺幣億元）發行 ' + v[0] + '、到期 ' + v[1] + '、日淨發行 ' + v[2] +
-      '、月累計淨發行 ' + v[5] + '、未到期餘額 ' + v[6] + '。淨發行為正代表此操作回收流動性，不能單憑此認定升息或匯市干預。';
+      '、月累計淨發行 ' + v[5] + '、未到期餘額 ' + v[6] + '。正值回收流動性，不能據此認定升息或干預匯市。';
   }
   if (fx) {
     if (!recent(fx.day, day) || !Array.isArray(fx.values) || fx.values.length !== 1 ||
@@ -53,8 +90,8 @@ function contextLines(c, day) {
       '、投信 ' + v[1] + '、自營商 ' + v[2] + '、合計 ' + v[3];
   }
   return {
-    index:c.day + ' TWSE · ' + c.twse + '；' + listed,
-    flow:c.day + ' TPEx · ' + c.tpex + '（新臺幣）；' + rate + '；' + turnover + '；' + liquidity,
+    index:c.day + ' TWSE · ' + c.twse + '；' + listed + '；' + marketSeries(c.context, day),
+    flow:c.day + ' TPEx · ' + c.tpex + '（新臺幣）；' + rate + '；' + turnover + '；' + liquidity + '；' + statistics(c.context, day),
   };
 }
 

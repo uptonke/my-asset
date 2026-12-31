@@ -7,11 +7,15 @@ from pathlib import Path
 import re
 from urllib.request import Request
 
+from . import macro, tw_close
 from . import public_monitor as monitor
 from .close_delivery import window, writer
 from .tw_close import TAIPEI, _strip_grouped_int, unique_fields
 
 URLS = {
+    **{key: "https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + key for key in macro.FRED},
+    "MOEA": macro.MOEA,
+    "CHIP": tw_close.URLS[tw_close.INDEX].replace("{ymd}", "{day}"),
     "BFI82U": "https://www.twse.com.tw/rwd/zh/fund/BFI82U?date={day}&response=json",
     "CBC": "https://www.cbc.gov.tw/tw/lp-645-1.html",
 }
@@ -72,7 +76,7 @@ def volume(text, day):
 
 
 def download(url):
-    if url.startswith("https://www.cna.com.tw/"):
+    if url.startswith("https://www.cna.com.tw/") or url == macro.MOEA:
         url = Request(url, headers={"User-Agent": "AOS-MarketContext/1.0 (+https://github.com/uptonke/my-asset)"})
     return monitor._download(url, 524288)
 
@@ -100,11 +104,17 @@ def sources():
     parsers = {"BFI82U": institutions, "CBC": fx}
     if os.getenv("AOS_LIQUIDITY_ENABLED") == "true":
         parsers.update(OMO=omo, CNA_FX=volume)
+    if os.getenv("AOS_MACRO_ENABLED") == "true":
+        parsers.update(macro.parsers())
     return parsers
 
 
+def feed(source):
+    return "MOEA" if source in macro.MONTHLY else source
+
+
 def capture(root, day):
-    for source in sources():
+    for source in dict.fromkeys(map(feed, sources())):
         try:
             url = URLS[source].format(day=day.replace("-", "")) if source in URLS else liquidity_url(source, day)
             status, body, _ = download(url)
@@ -118,7 +128,7 @@ def store(root, day, slot):
     missing = []
     with writer() as conn:
         for source, parse in sources().items():
-            path = root / source
+            path = root / feed(source)
             body = path.read_bytes() if path.exists() else b""
             try:
                 values = parse(body.decode(), day)
