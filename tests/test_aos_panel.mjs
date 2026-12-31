@@ -28,6 +28,11 @@ function setup(change = () => {}, mutate = () => {}, status, google = () => {}, 
     const turn = { stance:'OPEN', refs:['A'], text:'尚需核對' };
     for (const seq of input.reply_to) turn['reply_' + seq] = '核對時間' + seq + '？';
     if (input.evidence.N1) Object.assign(turn,{refs:['N1'],reviews:'E'});
+    if (input.turns.length>=3) Object.assign(turn,{
+      challenge:'COUNTER',
+      basis:['匯率在事件前大幅波動','兩市資金流量方向相反','公布時間晚於市場收盤'][input.turns.length-3],
+      effect:['價格可能已提前反應','共同資金流假說受到質疑','當日上漲不能歸因於公布'][input.turns.length-3],
+    });
     change(n,turn,env);
     const text = JSON.stringify(turn);
     if (n%3 === 0) {
@@ -470,4 +475,62 @@ test('panel historical evidence is validated, dated and bound to both market pre
       assert.ok(s.calls.every(c=>c.input.evidence[key]===line));
     }
   } finally {Date.now=now;}
+});
+
+test('round two binds a fresh exact quotation or a distinct hypothetical counterexample to each turn',async ()=>{
+  const {validatePreview,validateResult}=await import('../assets/js/hq-debate.mjs');
+  const s=setup((n,t)=>{
+    if(n===3) Object.assign(t,{challenge:'B',refs:['B'],basis:'新聞發布前甲市場已收盤',effect:'甲市場收盤已早於事件'});
+  });
+  const p=await s.send();
+  validatePreview(p,true);
+  assert.equal(s.calls.length,0);
+  assert.equal(p.challenge_policy,'NEW_OR_COUNTER_V1');
+  assert.throws(()=>validatePreview({...p,challenge_policy:'skip'},true));
+  assert.ok(p.steps.slice(3).every(step=>step.task.includes('假設反例')));
+  const r=await s.generate(p);
+  const turns=await validateResult(p,r);
+  assert.equal(s.calls.length,6);
+  assert.match(turns[3].text,/新引證 B「新聞發布前甲市場已收盤」/);
+  assert.match(turns[4].text,/假設反例 A 若兩市資金流量方向相反，則共同資金流假說受到質疑/);
+  assert.equal(s.calls[5].input.turns[4].text,turns[4].text);
+  assert.ok(turns.slice(0,3).every(t=>!t.text.includes('｜檢驗：')));
+  const props=s.calls.map(({body:b})=>(b.generationConfig?.responseJsonSchema??b.text?.format.schema??b.output_config.format.schema));
+  assert.ok(props.slice(0,3).every(x=>!x.properties.challenge));
+  for(const schema of props.slice(3)) for(const key of ['challenge','basis','effect']) assert.ok(schema.required.includes(key));
+  assert.deepEqual(props[3].properties.challenge.enum,['COUNTER','B','C']);
+  assert.deepEqual(props[4].properties.challenge.enum,['COUNTER','C']);
+  assert.deepEqual(props[5].properties.challenge.enum,['COUNTER','C']);
+  const {canonical}=await import('../supabase/functions/aos-gemini-planner-v110b/review_permit_v110b5.mjs');
+  const {sha}=await import('../supabase/functions/aos-gemini-planner-v110b/planner.mjs');
+  for (const change of [v=>v.replace('新聞發布前甲市場已收盤','假造新聞發生時間'),v=>v.replace(/｜檢驗：.*?｜回應/,'｜回應')]) {
+    const altered=structuredClone(r);
+    altered.case.turns[3].text=change(turns[3].text);
+    altered.case_sha256=await sha(canonical(altered.case));
+    await assert.rejects(validateResult(p,altered));
+  }
+});
+
+test('reject recycled, ungrounded or missing round-two challenges before any further charge',async ()=>{
+  const {panelFailure}=await import('../assets/js/hq-debate.mjs');
+  for(const [index,reason,patch] of [
+    [3,'CHALLENGE',t=>delete t.challenge],
+    [4,'CHALLENGE',t=>t.basis='？'],
+    [5,'CHALLENGE',t=>t.effect=t.basis],
+    [3,'CHALLENGE',t=>t.effect='｜回應#1 任意內容'],
+    [3,'CITATION',t=>Object.assign(t,{challenge:'A',basis:'兩個市場同日收漲'})],
+    [3,'CITATION',t=>Object.assign(t,{challenge:'B',basis:'新聞發布前甲市場已收盤'})],
+    [3,'CITATION',t=>Object.assign(t,{challenge:'B',refs:['B'],basis:'不存在的假引文'})],
+    [4,'REPEAT',t=>t.reply_4='核對 時間１?'],
+    [5,'REPEAT',t=>t.basis='匯率在事件前，大幅波動。'],
+  ]) {
+    const s=setup((n,t)=>{if(n===index)patch(t);});
+    const r=await s.generate(await s.send());
+    assert.equal(r.reason,reason);
+    assert.equal(r.stage,'TURN');
+    assert.equal(r.step,index+1);
+    assert.equal(s.calls.length,index+1);
+    assert.equal(r.case,undefined);
+    assert.doesNotMatch(panelFailure(r),/未通過核對|不存在的假引文/);
+  }
 });
