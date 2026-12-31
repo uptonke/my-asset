@@ -71,6 +71,7 @@ begin
 end $$;
 rollback;
 \ir ../sql/aos_market_context_v1.sql
+\ir ../sql/aos_liquidity_v1.sql
 begin;
 do $$
 declare
@@ -95,7 +96,15 @@ begin
   exception when raise_exception then
     if sqlerrm <> 'INVALID_VALUES' then raise; end if;
   end;
-  if aos_close.context_store(d,'CBC',array['33.050'],'x') <> 'STORED'
+  begin
+    perform aos_close.context_store(d,'OMO',array['1.00','2.00','1.00','3.00','3.00','0.00','9.00'],'x');
+    raise exception 'incorrect sign accepted';
+  exception when raise_exception then
+    if sqlerrm <> 'INVALID_VALUES' then raise; end if;
+  end;
+  if aos_close.context_store(d,'OMO',array['1.00','2.00','-1.00','3.00','3.00','0.00','9.00'],'x') <> 'STORED'
+    or aos_close.context_store(d,'CNA_FX',array['12.34'],'y') <> 'STORED'
+    or aos_close.context_store(d,'CBC',array['33.050'],'x') <> 'STORED'
     or aos_close.context_store(d,'CBC',array['33.051'],'y') <> 'PRESENT'
     or aos_close.context_store(d,'BFI82U',array['-10','2','1','-7'],'z') <> 'STORED'
     then raise exception 'context delivery'; end if;
@@ -107,6 +116,8 @@ declare
   r jsonb := public.aos_debate_close_v2();
 begin
   if r->>'day' is distinct from ((now() at time zone 'Asia/Taipei')::date-3)::text
+    or r#>>'{context,OMO,values,2}' is distinct from '-1.00'
+    or r#>>'{context,CNA_FX,values,0}' is distinct from '12.34'
     or r#>>'{context,CBC,values,0}' is distinct from '33.050'
     or r#>>'{context,BFI82U,values,3}' is distinct from '-7'
     or r::text like '%response%' then raise exception 'context projection'; end if;
