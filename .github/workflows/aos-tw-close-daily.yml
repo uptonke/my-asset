@@ -33,6 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      AOS_LIQUIDITY_ENABLED: ${{ vars.AOS_LIQUIDITY_ENABLED }}
       SLOT: ${{ github.event_name == 'workflow_dispatch' && (inputs.slot == 'retry' && 'retry' || 'primary') || (github.event.schedule == '30 8 * * *' && 'primary' || 'retry') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262

@@ -20,8 +20,25 @@ function session(now, day, market) {
 }
 
 function contextLines(c, day) {
-  const { CBC:fx, BFI82U:flows } = c.context;
+  const { CBC:fx, BFI82U:flows, CNA_FX:volume, OMO:omo } = c.context;
   let rate = '央行匯率未取得', listed = '上市法人未取得';
+  let turnover = '台北外匯市場成交額未取得', liquidity = '央行定存單未取得';
+  if (volume) {
+    const v = volume.values;
+    if (!recent(volume.day, day) || !Array.isArray(v) || v.length !== 1 ||
+        typeof v[0] !== 'string' || !/^[1-9][0-9]{0,2}(?:[.][0-9]{1,2})?$/.test(v[0])) throw Error('CNA_FX');
+    turnover = volume.day + ' 中央社 台北外匯市場 USD/TWD 成交額 ' + v[0] + ' 億美元';
+  }
+  if (omo) {
+    const v = omo.values;
+    if (!recent(omo.day, day) || !Array.isArray(v) || v.length !== 7 ||
+        !v.every((x,i) => typeof x === 'string' && /^-?[0-9]{1,12}[.][0-9]{2}$/.test(x) &&
+          (i === 2 || i === 5 || !x.startsWith('-')))) throw Error('OMO');
+    const [issued,due,net,monthly,matured,cumulative] = v.map(x => BigInt(x.replace('.','')));
+    if (issued - due !== net || monthly - matured !== cumulative || monthly < issued || matured < due) throw Error('OMO');
+    liquidity = omo.day + ' 央行定存單（新臺幣億元）發行 ' + v[0] + '、到期 ' + v[1] + '、日淨發行 ' + v[2] +
+      '、月累計淨發行 ' + v[5] + '、未到期餘額 ' + v[6] + '。淨發行為正代表此操作回收流動性，不能單憑此認定升息或匯市干預。';
+  }
   if (fx) {
     if (!recent(fx.day, day) || !Array.isArray(fx.values) || fx.values.length !== 1 ||
         typeof fx.values[0] !== 'string' || !/^[1-9][0-9]{0,2}[.][0-9]{3}$/.test(fx.values[0])) throw Error('CBC');
@@ -37,7 +54,7 @@ function contextLines(c, day) {
   }
   return {
     index:c.day + ' TWSE · ' + c.twse + '；' + listed,
-    flow:c.day + ' TPEx · ' + c.tpex + '（新臺幣）；' + rate,
+    flow:c.day + ' TPEx · ' + c.tpex + '（新臺幣）；' + rate + '；' + turnover + '；' + liquidity,
   };
 }
 
