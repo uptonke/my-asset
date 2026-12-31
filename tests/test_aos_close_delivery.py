@@ -78,6 +78,9 @@ class CloseDeliveryTests(unittest.TestCase):
         self.assertIn("vars.AOS_CLOSE_ENABLED == 'true'", jobs)
         self.assertIn("environment: aos-tw-close", jobs)
         self.assertIn("persist-credentials: false", jobs)
+        self.assertIn("vars.AOS_MARKET_CONTEXT_ENABLED != 'true'", jobs)
+        self.assertIn('python -m aos.market_context skipped "$SLOT"', jobs)
+        self.assertIn("steps.observations.outcome != 'success'", jobs)
         self.assertIn(
             "SLOT: ${{ github.event_name == 'workflow_dispatch' && (inputs.slot == 'retry' && 'retry' || 'primary') || (github.event.schedule == '30 8 * * *' && 'primary' || 'retry') }}",
             jobs,
