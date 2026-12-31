@@ -54,7 +54,7 @@ try {
         usageMetadata:{ promptTokenCount:100, candidatesTokenCount:40, thoughtsTokenCount:10, totalTokenCount:150 } });
     };
     const gateway = createDebateGateway(name=>config[name],provider);
-    const panelConfig = { ...config,AOS_OPENAI_API_KEY:'demo-a',AOS_ANTHROPIC_API_KEY:'demo-b',
+    const panelConfig = { ...config,AOS_PANEL_MAX_USD_MICROS:'100000',AOS_OPENAI_API_KEY:'demo-a',AOS_ANTHROPIC_API_KEY:'demo-b',
       AOS_PANEL_RATES:JSON.stringify({openai:[125000,500000],anthropic:[125000,500000]}) };
     const panelGateway = createPanel(name=>panelConfig[name],provider);
     let submissions = 0, meetingId = null, gathering = false;
@@ -312,7 +312,7 @@ try {
     assert.equal(modelCalls,3);
     await depth.selectOption('high-high-high');
     await preview.click();
-    await page.locator('#panel-details').filter({hasText:'US$0.049664'}).filter({hasText:'gpt-6-luna'}).waitFor();
+    await page.locator('#panel-details').filter({hasText:'US$0.095744'}).filter({hasText:'US$0.100000'}).filter({hasText:'gpt-6-luna'}).waitFor();
     assert.ok(await page.locator('#debate').evaluate(el=>el.scrollWidth <= el.clientWidth));
     await page.screenshot({path:path.join(output,label+'-panel-preview.png')});
     await page.click('#debate-confirm');

@@ -31,8 +31,8 @@ function setup(change = () => {}, mutate = () => {}, status, google = () => {}) 
     const text = JSON.stringify(turn);
     if (n%3 === 0) {
       const data = { modelVersion:'gemini-helium', usageMetadata:{ promptTokenCount:100,
-      candidatesTokenCount:40,thoughtsTokenCount:body.generationConfig.maxOutputTokens > 512 ? 600 : 0,
-      totalTokenCount:body.generationConfig.maxOutputTokens > 512 ? 740 : 140 }, candidates:[{ finishReason:'STOP',content:{ role:'model',parts:[{ text }] } }] };
+      candidatesTokenCount:40,thoughtsTokenCount:body.generationConfig.maxOutputTokens > 512 ? 2000 : 0,
+      totalTokenCount:body.generationConfig.maxOutputTokens > 512 ? 2140 : 140 }, candidates:[{ finishReason:'STOP',content:{ role:'model',parts:[{ text }] } }] };
       google(data);
       return Response.json(data);
     }
@@ -131,7 +131,7 @@ test('HQ verifies model assignment, cost, question links and usage against the l
   assert.throws(()=>validatePreview(preview));
   for (const mutate of [
     p=>p.steps[2].model='other', p=>p.steps[1].reserved++, p=>p.steps[3].reply_to=[],
-    p=>p.steps[4].rates[1]++, p=>p.max_usd_micros=50001, p=>p.enabled=false,
+    p=>p.steps[4].rates[1]++, p=>p.max_usd_micros=100001, p=>p.enabled=false,
     p=>p.reserved_usd_micros++, p=>p.expires_at='2020-01-01',
   ]) {
     const copy = structuredClone(preview);
@@ -247,8 +247,9 @@ test('thinking profiles bind wire settings, metered reasoning, reservations and 
   const {validatePreview,validateResult} = await import('../assets/js/hq-debate.mjs');
   const s = setup();
   s.env.AOS_DEBATE_BUDGET = JSON.stringify({...budget,input_rate:1500000,output_rate:7500000});
+  s.env.AOS_PANEL_MAX_USD_MICROS = '100000';
   for (const [depth,limits,total] of [['low-none-off',[512,512,512],39424],
-    ['medium-medium-low',[768,1536,1024],44800],['high-high-high',[1024,2048,1536],49664],
+    ['medium-medium-low',[3072,1536,1024],79360],['high-high-high',[4096,2048,1536],95744],
     ['low-low-medium',[512,1024,1280],40704]]) {
     const p = await s.send({action:'prepare',depth});
     assert.equal(p.depth,depth);
@@ -272,7 +273,7 @@ test('thinking profiles bind wire settings, metered reasoning, reservations and 
     assert.equal(claude.output_config.effort,a==='off'?undefined:a);
     assert.deepEqual([google.generationConfig.maxOutputTokens,openai.max_output_tokens,claude.max_tokens],limits);
     assert.ok(!JSON.stringify(result).includes('hidden reasoning'));
-    assert.equal(result.usage[0].output,g==='low'?40:640);
+    assert.equal(result.usage[0].output,g==='low'?40:2040);
     assert.equal(result.usage[1].output,o==='none'?40:800);
     assert.equal(result.usage[2].output,a==='off'?40:800);
   }
@@ -294,9 +295,10 @@ test('invalid or over-budget depth cannot reach providers',async () => {
 test('all 48 profiles reconcile with the six-call budget, including the exact cap',async () => {
   const { validatePreview } = await import('../assets/js/hq-debate.mjs');
   const s = setup();
-  const rates = {...budget,input_rate:1500000,output_rate:7500000,max_usd_micros:49664};
+  const rates = {...budget,input_rate:1500000,output_rate:7500000,max_usd_micros:50000};
   s.env.AOS_DEBATE_BUDGET = JSON.stringify(rates);
-  for (const [g,google] of Object.entries({low:32256,medium:36096,high:39936})) {
+  s.env.AOS_PANEL_MAX_USD_MICROS = '95744';
+  for (const [g,google] of Object.entries({low:32256,medium:70656,high:86016})) {
     for (const [o,openai] of Object.entries({none:3584,low:4096,medium:4608,high:5120})) {
       for (const [a,claude] of Object.entries({off:3584,low:4096,medium:4352,high:4608})) {
         const p = await s.send({action:'prepare',depth:[g,o,a].join('-')});
@@ -305,7 +307,7 @@ test('all 48 profiles reconcile with the six-call budget, including the exact ca
       }
     }
   }
-  s.env.AOS_DEBATE_BUDGET = JSON.stringify({...rates,max_usd_micros:49663});
+  s.env.AOS_PANEL_MAX_USD_MICROS = '95743';
   const blocked = await s.send({action:'prepare',depth:'high-high-high'});
   assert.equal(blocked.enabled,false);
   assert.throws(()=>validatePreview(blocked,true));
@@ -368,4 +370,21 @@ test('Google rejection reports a bounded cause and never continues or retries',a
     assert.doesNotMatch(panelFailure(result),/回覆格式或用量無法核對/);
     assert.doesNotMatch(panelFailure({...result,reason:'private'}),/private/);
   }
+});
+
+test('panel budget is server-only, bounded and revocable between calls',async ()=>{
+  const s = setup((n,t,env)=>{if (!n) delete env.AOS_PANEL_MAX_USD_MICROS;});
+  const original = await s.send();
+  assert.equal(original.max_usd_micros,50000);
+  for (const cap of ['100001','0','1e5','', '-1']) {
+    s.env.AOS_PANEL_MAX_USD_MICROS = cap;
+    assert.equal((await s.send()).code,'DISABLED');
+  }
+  s.env.AOS_PANEL_MAX_USD_MICROS = '100000';
+  assert.equal((await s.send({action:'prepare',max_usd_micros:100000})).code,'INVALID_REQUEST');
+  assert.equal((await s.generate(original)).attempts,0);
+  const updated = await s.send();
+  assert.equal(updated.max_usd_micros,100000);
+  assert.equal((await s.generate(updated)).code,'STOPPED');
+  assert.equal(s.calls.length,1);
 });

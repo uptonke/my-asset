@@ -4,7 +4,7 @@ export const profiles = {
   'high-high-high':'深度',
 };
 export const limits = [
-  { low:512, medium:768, high:1024 },
+  { low:512, medium:3072, high:4096 },
   { none:512, low:1024, medium:1536, high:2048 },
   { off:512, low:1024, medium:1280, high:1536 },
 ];
