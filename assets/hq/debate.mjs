@@ -1,3 +1,5 @@
+import { auditPanel } from './panel-audit.mjs?v=073';
+
 const names = { CIO:'CIO 投資長', CRO:'CRO 風控長', AUDITOR:'研究稽核' };
 const stances = { FOR:'支持', AGAINST:'反對', OPEN:'保留' };
 
@@ -40,6 +42,33 @@ export function debateController(refresh, reduced) {
     replay() { if (state.turns && !reduced()) update({ ...state, index:0, playing:true }); },
     clear() { update({}); },
   };
+}
+
+function researchSummary(node, body, turns, conclusion) {
+  const { votes, agree, differ, gaps, flags } = auditPanel(turns);
+  const summary = node('section','panel-research');
+  const issues = flags.flatMap((list,i)=>list.map(text=>'#' + (i+1) + ' ' + text));
+  summary.append(node('strong','','研究摘要 · ' + conclusion),
+    node('small','','末輪 #4–6 · 支持 ' + votes[0] + ' ／ 反對 ' + votes[1] + ' ／ 保留 ' + votes[2]),
+    node('p','','稽核結論 #6 · ' + turns[5].text.split(/｜回應#|｜逐則：/)[0]),
+    node('small','','模型對命題的意見，因果關係未核實。'));
+  function group(label,items) {
+    const block = node('details');
+    block.append(node('summary','',label + ' · ' + items.length));
+    for (const text of items) block.append(node('p','',text));
+    summary.append(block);
+  }
+  if (agree.length || differ.length) {
+    if (agree.length) group('末輪逐則一致',agree);
+    if (differ.length) group('逐則分歧',differ);
+  }
+  if (gaps.length) group('待補證據 · 發言摘錄',gaps);
+  else summary.append(node('p','','待補證據 · 未辨識到明確摘錄'));
+  if (issues.length) group('稽核待核對',issues);
+  else summary.append(node('p','','稽核 · 未發現明確衝突'));
+  summary.append(node('small','','依編號、判斷用語與質詢關鍵詞比對，無法涵蓋所有語意。'));
+  body.append(summary);
+  return flags;
 }
 
 export function debatePanel(node, controller) {
@@ -122,7 +151,10 @@ export function debatePanel(node, controller) {
       const positions = new Set(s.turns.slice(-3).map(t => t.stance));
       const conclusion = positions.size === 1 && !positions.has('OPEN') ? '一致' + stances[[...positions][0]] :
         positions.has('FOR') && positions.has('AGAINST') ? '仍有分歧' : '尚無定論';
-      body.append(node('p', '', s.topic.question), node('p', '', s.topic.proposition), evidence, node('strong', '', '末輪立場 · ' + conclusion),
+      body.append(node('p', '', s.topic.question), node('p', '', (s.models ? '待驗證命題 · ' : '') + s.topic.proposition));
+      const flags = s.models ? researchSummary(node,body,s.turns,conclusion) : [];
+      body.append(evidence);
+      if (!s.models) body.append(node('strong', '', '末輪立場 · ' + conclusion),
         node('small', '', '模型意見，未核實因果關係。'));
       for (const [i, t] of s.turns.entries()) {
         const row = node('article', s.playing && i === s.index ? 'speaking' : '');
@@ -131,6 +163,7 @@ export function debatePanel(node, controller) {
           ...(s.models ? [node('small','', '第 ' + (Math.floor(i/3)+1) + ' 輪 · ' + s.models[i%3])] : []),
           ...(s.models ? speech.split('｜回應#') : [speech]).map((v,j)=>node('p','',j ? '回應 #' + v : v)), node('small', '', (t.reply_to.length ? '回應 ' + t.reply_to.join('、') + ' · ' : '') +
             '引用 ' + (t.refs.join('、') || '無')));
+        for (const issue of flags[i] ?? []) row.append(node('p','panel-issue','待核對 · ' + issue));
         if (review) {
           const list = node('details');
           list.append(node('summary', '', '逐則判斷與理由'));
