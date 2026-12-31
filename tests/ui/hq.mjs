@@ -470,9 +470,9 @@ async function decisions(page, mode) {
   assert.equal(await page.locator('[data-command="approve"]').count(), 0);
   await page.click('#back');
   assert.equal(await page.locator('.queue [data-id="13"]').count(), 0);
-  await page.getByRole('button', { name: '審核紀錄' }).click();
+  await page.getByRole('button', { name: '審核紀錄', exact: true }).click();
   assert.match(await page.innerText('.reviews'), /Kai Wong · 已核准.*釐清不一致的內容/s);
-  await page.getByRole('button', { name: 'AOS 審核' }).click();
+  await page.getByRole('button', { name: 'AOS 審核', exact: true }).click();
   assert.match(await page.innerText('.reviews'), /審核狀態未知/);
   if (page.viewportSize().width < 500) await screenshot(page, 'inbox-unknown-mobile');
   assert.equal(await page.locator('.reviews button:not(.offline-open)').count(), 0);
