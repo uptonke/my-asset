@@ -141,9 +141,9 @@ test('public topics use only current owner RPC evidence and bind it to confirmat
   const at = Date.now() - 100;
   const day = new Date(at + 28800000).toISOString().slice(0,10);
   const sources = {
-    aos_debate_morning_v2:{ version:'AOS_MACRO_BRIEF_V2', date:day, at, count:2, limited:false, headline:'公開事件',
+    aos_latest_morning_v1:{ version:'AOS_MACRO_BRIEF_V2', date:day, at, count:2, limited:false, headline:'公開事件',
       items:['公開事件','次則事件'].map(title => ({ title, source:'範例社', summary:'摘要', published_at:at-1000 })) },
-    aos_debate_close_v1:{ day, twse:'加權指數收盤 12345.67 點', tpex:'上櫃三大法人買賣超 -1,234 元' },
+    aos_debate_close_v2:{ day, closed:false, context:{ CBC:{ day, values:['33.050'] }, BFI82U:{ day, values:['-10','2','3','-5'] } }, twse:'加權指數收盤 12345.67 點', tpex:'上櫃三大法人買賣超 -1,234 元' },
   };
   for (const source of ['MORNING','CLOSE','EVENT']) {
     const { send, calls } = setup({ sources, policy:{ rounds:1 } });
@@ -168,19 +168,19 @@ test('public topics use only current owner RPC evidence and bind it to confirmat
   const { send, calls } = setup({ sources, policy:{ rounds:1 } });
   const prepare = { action:'prepare', source:'EVENT' };
   const preview = await send(prepare);
-  const m = sources.aos_debate_morning_v2;
+  const m = sources.aos_latest_morning_v1;
   m.items[1].summary = '新事件';
   assert.equal((await send({ action:'generate', source:'EVENT', payload_sha256:preview.payload_sha256 })).status, 400);
   for (const bad of [{ count:3 }, { items:[m.items[0],m.items[0]] }, { version:'AOS_MACRO_BRIEF_V1' }]) {
-    sources.aos_debate_morning_v2 = { ...m, ...bad };
+    sources.aos_latest_morning_v1 = { ...m, ...bad };
     assert.equal((await send(prepare)).status, 409);
   }
   for (const count of [22,23]) {
     const items = Array.from({ length:count }, (_,i) => ({ ...m.items[0], title:'新聞' + i, summary:'測'.repeat(160) }));
-    sources.aos_debate_morning_v2 = { ...m, count, headline:items[0].title, items };
+    sources.aos_latest_morning_v1 = { ...m, count, headline:items[0].title, items };
     assert.equal((await send(prepare)).status, 413);
   }
-  sources.aos_debate_morning_v2 = m;
+  sources.aos_latest_morning_v1 = m;
   const priced = setup({ sources, policy:{ rounds:1, input_rate:1500000, output_rate:7500000, max_usd_micros:50000 } });
   const bill = await priced.send(prepare);
   assert.equal(bill.reserved_usd_micros, bill.input_limits.reduce((sum,n) => sum + Math.ceil(1.5*n + 7.5*512), 0));
@@ -193,12 +193,41 @@ test('public topics use only current owner RPC evidence and bind it to confirmat
   const incomplete = setup({ sources, policy:{ rounds:1 }, turn:{ reviews:'U' } });
   const quote = await incomplete.send(prepare);
   assert.equal((await incomplete.send({ ...prepare, action:'generate', payload_sha256:quote.payload_sha256 })).attempts, 1);
-  for (const close of [null, { ...sources.aos_debate_close_v1, day:'2000-01-01' },
-    { ...sources.aos_debate_close_v1, twse:'私人報告' }]) {
-    sources.aos_debate_close_v1 = close;
+  for (const close of [null, { ...sources.aos_debate_close_v2, day:'2000-01-01' },
+    { ...sources.aos_debate_close_v2, twse:'私人報告' }]) {
+    sources.aos_debate_close_v2 = close;
     assert.equal((await send(prepare)).status, 409);
   }
   assert.equal((await send({ ...prepare, source:'PRIVATE' })).status, 400);
   assert.equal((await send({ ...prepare, headline:'代填' })).status, 400);
   assert.equal(calls.length, 0);
+});
+
+test('Taipei sessions distinguish prior evidence, current delivery, holidays and rollovers', async () => {
+  const { publicTopic } = await import('../supabase/functions/aos-gemini-debate/public.mjs');
+  const morning = { version:'AOS_MACRO_BRIEF_V2', date:'2026-12-31', count:1, headline:'新聞', limited:false,
+    at:Date.parse('2026-12-31T08:30:00+08:00'), items:[{ title:'新聞', summary:'摘要', source:'社', published_at:Date.parse('2026-12-30T18:00:00Z') }] };
+  const market = { day:'2026-12-30', twse:'加權指數收盤 12345.67 點', tpex:'上櫃三大法人買賣超 +1 元',
+    closed:false, context:{ CBC:{ day:'2026-12-29', values:['33.050'] }, BFI82U:{ day:'2026-12-30', values:['-9','3','2','-4'] } } };
+  const read = time => publicTopic('EVENT', () => url, new Request(url),
+    name => Response.json(name.endsWith('morning_v1') ? morning : market), Date.parse(time + '+08:00'));
+  for (const [time, mode] of [['08:35','盤前'],['09:00','盤中'],['13:30','收盤待確認'],['18:05','收盤待確認']]) {
+    const topic = await read('2026-12-31T' + time);
+    assert.ok(topic.question.includes(mode));
+    assert.match(topic.evidence.TWSE, /2026-12-30.*2026-12-30.*-4/);
+    assert.match(topic.evidence.TPEX, /2026-12-29.*33.050/);
+    assert.match(topic.proposition, /背景/);
+  }
+  market.day = '2026-12-31';
+  assert.match((await read('2026-12-31T16:32')).question, /盤後研究/);
+  market.closed = true;
+  assert.match((await read('2027-01-01T10:00')).question, /假日研究/);
+  market.closed = false;
+  assert.match((await read('2027-01-02T10:00')).question, /假日研究/);
+  assert.match((await read('2027-01-04T08:29')).question, /隔夜研究/);
+  market.context.BFI82U.values[3] = '4';
+  await assert.rejects(read('2027-01-04T08:29'));
+  market.context = {};
+  assert.match((await read('2027-01-04T08:29')).evidence.TWSE, /未取得/);
+  await assert.rejects(read('2027-01-20T08:29'));
 });

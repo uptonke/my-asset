@@ -110,3 +110,21 @@ begin
     or public.morning_status_v1() ? 'items' then raise exception 'full news projection'; end if;
 end $$;
 reset role;
+\ir ../sql/aos_latest_morning_v1.sql
+begin;
+update public.aos_morning_brief_v1 set brief_date=brief_date-3,completed_at=completed_at-interval '3 days'
+  where news_items is not null;
+set local role authenticated;
+do $$
+begin
+  if public.aos_latest_morning_v1()->>'date' is distinct from ((now() at time zone 'Asia/Taipei')::date-1)::text
+    then raise exception 'latest morning must not skip a newer incomplete delivery'; end if;
+end $$;
+set local test.uid='00000000-0000-4000-8000-000000000002';
+do $$
+begin
+  perform public.aos_latest_morning_v1();
+  raise exception 'non-owner latest read';
+exception when insufficient_privilege then null;
+end $$;
+rollback;

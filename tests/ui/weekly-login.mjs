@@ -27,14 +27,14 @@ try {
       if (endpoint === project + '/auth/v1/user') return Response.json({
         id:config.AGENT_OWNER_UID, role:'authenticated', is_anonymous:false,
       });
-      const at = Date.now();
+      const at = published_at;
       const day = new Date(at + 28800000).toISOString().slice(0,10);
-      if (endpoint === project + '/rest/v1/rpc/aos_debate_morning_v2') return Response.json({
+      if (endpoint === project + '/rest/v1/rpc/aos_latest_morning_v1') return Response.json({
         version:'AOS_MACRO_BRIEF_V2', date:day, at, count:2, headline:'合成晨報', limited:true,
         items:['合成晨報','次則事件'].map(title => ({ title, published_at, source:'範例社', summary:'合成摘要' })),
       });
-      if (endpoint === project + '/rest/v1/rpc/aos_debate_close_v1') return Response.json({
-        day, twse:'加權指數收盤 12345.67 點', tpex:'上櫃三大法人買賣超 +1,234 元',
+      if (endpoint === project + '/rest/v1/rpc/aos_debate_close_v2') return Response.json({
+        day, closed:false, context:{ CBC:{ day, values:['33.050'] }, BFI82U:{ day, values:['-10','2','3','-5'] } }, twse:'加權指數收盤 12345.67 點', tpex:'上櫃三大法人買賣超 +1,234 元',
       });
       modelCalls++;
       const text = JSON.stringify({ text:'合成發言 ' + modelCalls, stance:'OPEN', refs:['N2'], reviews:'UI' });
@@ -266,7 +266,7 @@ try {
     await debate.getByLabel('辯論議題').selectOption('EVENT');
     await preview.click();
     await page.locator('#debate p').filter({ hasText:'合成晨報' }).filter({ hasText:'來源受限' })
-      .filter({ hasText:'12345.67' }).filter({ hasText:'+1,234' }).waitFor();
+      .filter({ hasText:'33.050' }).filter({ hasText:'合計 -5' }).filter({ hasText:'12345.67' }).filter({ hasText:'+1,234' }).waitFor();
     assert.equal(modelCalls, 0);
     await page.click('#debate-confirm');
     await debate.locator('article').nth(2).filter({ hasText:'合成發言 3' }).waitFor();

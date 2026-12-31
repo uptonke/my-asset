@@ -70,3 +70,52 @@ begin
   if public.aos_debate_close_v1() is not null then raise exception 'replaced brief'; end if;
 end $$;
 rollback;
+\ir ../sql/aos_market_context_v1.sql
+begin;
+do $$
+declare
+  sample text := E'加權指數收盤 12345.67 點\n上櫃三大法人買賣超 -1,234 元';
+  doc text := jsonb_build_object('report_sha256',encode(sha256(convert_to(sample,'UTF8')),'hex'))::text;
+begin
+  update aos_close.reports set market_day=market_day-3,brief=sample,manifest=doc,
+    manifest_sha256=encode(sha256(convert_to(doc,'UTF8')),'hex');
+  if has_table_privilege('authenticated','aos_close.context_data','SELECT')
+    or has_function_privilege('anon','public.aos_debate_close_v2()','EXECUTE')
+    or has_function_privilege('authenticated','aos_close.context_store(date,text,text[],bytea)','EXECUTE')
+    then raise exception 'context ACL'; end if;
+end $$;
+set local role aos_close_writer;
+do $$
+declare
+  d date := (now() at time zone 'Asia/Taipei')::date;
+begin
+  begin
+    perform aos_close.context_store(d,'BFI82U',array['-10','2','1','0'],'x');
+    raise exception 'mismatch accepted';
+  exception when raise_exception then
+    if sqlerrm <> 'INVALID_VALUES' then raise; end if;
+  end;
+  if aos_close.context_store(d,'CBC',array['33.050'],'x') <> 'STORED'
+    or aos_close.context_store(d,'CBC',array['33.051'],'y') <> 'PRESENT'
+    or aos_close.context_store(d,'BFI82U',array['-10','2','1','-7'],'z') <> 'STORED'
+    then raise exception 'context delivery'; end if;
+end $$;
+set local role authenticated;
+set local test.uid='00000000-0000-4000-8000-000000000001';
+do $$
+declare
+  r jsonb := public.aos_debate_close_v2();
+begin
+  if r->>'day' is distinct from ((now() at time zone 'Asia/Taipei')::date-3)::text
+    or r#>>'{context,CBC,values,0}' is distinct from '33.050'
+    or r#>>'{context,BFI82U,values,3}' is distinct from '-7'
+    or r::text like '%response%' then raise exception 'context projection'; end if;
+end $$;
+set local test.uid='00000000-0000-4000-8000-000000000002';
+do $$
+begin
+  perform public.aos_debate_close_v2();
+  raise exception 'non-owner read';
+exception when insufficient_privilege then null;
+end $$;
+rollback;

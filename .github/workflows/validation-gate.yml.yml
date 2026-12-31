@@ -231,6 +231,7 @@ jobs:
       - name: AOS close delivery (offline)
         run: |
           python -m unittest discover -s tests -p test_aos_close_delivery.py
+          python -m unittest discover -s tests -p test_aos_market_context.py
           python -m unittest discover -s tests -p test_aos_cron.py
 
       - name: HQ AOS event replay and artifact verification (offline)

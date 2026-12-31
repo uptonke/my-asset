@@ -135,7 +135,7 @@ export function createDebate(client, owner, frame, apiKey) {
       return response;
     }
     confirm.disabled = true;
-    dialog.querySelector('h2').textContent = source ? 'Gemini 辯論 · 今日公開議題' : 'Gemini 辯論 · 合成議題';
+    dialog.querySelector('h2').textContent = source ? 'Gemini 辯論 · 公開研究' : 'Gemini 辯論 · 合成議題';
     message.textContent = '正在核對預算，尚未呼叫模型。';
     try {
       dialog.showModal();
@@ -174,7 +174,7 @@ export function createDebate(client, owner, frame, apiKey) {
     } catch (error) {
       if (current()) message.textContent = error.message === 'NEWS_TOO_LARGE' ?
         '全則晨報超出單場輸入上限，未截取部分新聞，也未呼叫模型。' : error.message === 'SOURCE_CHANGED' ?
-        '今日公開證據不足或無法核對。晨報需完整逐則交付。盤後資料須等交易日發布，休市不沿用舊資料。尚未呼叫模型。' : '辯論未啟用或預算無法核對。尚未送出模型請求。';
+        '近 14 日內缺少可核對資料。晨報須完整逐則交付，市場對照須有收盤紀錄。可改選單一來源，尚未呼叫模型。' : '辯論未啟用或預算無法核對。尚未送出模型請求。';
     } finally {
       clearTimeout(timer);
     }

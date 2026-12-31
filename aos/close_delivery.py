@@ -1,4 +1,5 @@
 import argparse
+from contextlib import contextmanager
 from datetime import datetime, time
 from hashlib import sha256
 from io import BytesIO
@@ -77,7 +78,8 @@ def ca_bundle():
     return str(SUPABASE_CA)
 
 
-def database(day, batch=None):
+@contextmanager
+def writer():
     import psycopg
 
     host = os.environ["AOS_CLOSE_HOST"]
@@ -91,16 +93,21 @@ def database(day, batch=None):
                              connect_timeout=10) as conn:
             if conn.execute("select current_user, session_user").fetchone() != ("aos_close_writer", "aos_close_writer"):
                 raise ValueError("ROLE_MISMATCH")
-            if batch is None:
-                return conn.execute("select aos_close.today(%s)", (day,)).fetchone()[0]
-            result = conn.execute("select aos_close.store(%s,%s,%s,%s,%s)", (day, *batch)).fetchone()[0]
-            if result not in ("STORED", "PRESENT"):
-                raise ValueError("STORE_UNCONFIRMED")
-            conn.commit()
-            return conn.execute("select aos_close.today(%s,%s,%s)",
-                                (day, batch[1], sha256(batch[3]).hexdigest())).fetchone()[0]
+            yield conn
     except Exception:
         raise RuntimeError("DATABASE_UNCONFIRMED") from None
+
+
+def database(day, batch=None):
+    with writer() as conn:
+        if batch is None:
+            return conn.execute("select aos_close.today(%s)", (day,)).fetchone()[0]
+        result = conn.execute("select aos_close.store(%s,%s,%s,%s,%s)", (day, *batch)).fetchone()[0]
+        if result not in ("STORED", "PRESENT"):
+            raise ValueError("STORE_UNCONFIRMED")
+        conn.commit()
+        return conn.execute("select aos_close.today(%s,%s,%s)",
+                            (day, batch[1], sha256(batch[3]).hexdigest())).fetchone()[0]
 
 
 def main():
