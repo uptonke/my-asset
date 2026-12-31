@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { createDebateGateway } from '../supabase/functions/aos-gemini-debate/gateway.mjs';
-import { MODEL, token, key, url } from './aos_gemini_lite_fixture.mjs';
+import { token, key, url } from './aos_gemini_lite_fixture.mjs';
 
+const MODEL = 'gemini-helium';
 const owner = '00000000-0000-4000-8000-000000000001';
 const budget = { rounds: 3, input_rate: 1000000, output_rate: 2000000, max_usd_micros: 200000,
   expires_at: '2099-01-01T00:00:00Z' };
@@ -28,7 +29,7 @@ function setup(options = {}) {
     if (options.timeout) throw Error(key);
     if (options.disable) delete env.GEMINI_API_KEY;
     const turn = { text:'合成意見' + calls.length, stance: calls.length % 3 === 1 ? 'FOR' : 'AGAINST', refs:['A'], ...options.turn };
-    return Response.json({ modelVersion:MODEL, candidates:[{ finishReason:'STOP',
+    return Response.json({ modelVersion:options.model ?? MODEL, candidates:[{ finishReason:'STOP',
       content:{ role:'model', parts:[{ text:JSON.stringify(turn) }] } }],
       usageMetadata:{ promptTokenCount:100, thoughtsTokenCount:10, candidatesTokenCount:40, totalTokenCount:150, ...options.usage } });
   });
@@ -80,7 +81,7 @@ test('no provider on owner, configuration, cap, binding or private input failure
 });
 
 test('stop after one attempt on unverified usage, revocation, invalid opinion or timeout', async () => {
-  for (const options of [{ timeout:true }, { disable:true }, { usage:{ totalTokenCount:null } },
+  for (const options of [{ model:'gemini-3.8-flash' }, { timeout:true }, { disable:true }, { usage:{ totalTokenCount:null } },
     { turn:{ refs:['Z'] } }, { turn:{ refs:[] } }, { turn:{ execute:true } }, { turn:{ role:'CRO' } }]) {
     const { send, calls } = setup(options);
     const preview = await send({ action:'prepare' });
@@ -112,7 +113,9 @@ test('stream exposes ordered roles only until the complete validated transcript'
   for (const disable of [true, false]) {
     const { send } = setup({ disable, policy:{ rounds:1 } });
     const { status, ...preview } = await send({ action:'prepare' });
+    assert.equal(preview.model, MODEL);
     validatePreview(preview);
+    assert.throws(() => validatePreview({ ...preview, model:'gemini-3.8-flash' }));
     const rows = await send({ action:'generate', payload_sha256:preview.payload_sha256 }, true);
     const result = rows.pop();
     assert.deepEqual(rows, (disable ? ['CIO'] : ['CIO','CRO','AUDITOR']).map((role, i) => ({ seq:i+1, role })));

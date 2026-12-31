@@ -1,7 +1,8 @@
 import { boundedText, sha, strictJSON, validPlan } from '../aos-gemini-planner-v110b/planner.mjs';
 import { canonical, MODEL, prepareV110B5 } from '../aos-gemini-planner-v110b/review_permit_v110b5.mjs';
 
-export const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent';
+export const endpointFor = model => 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent';
+export const endpoint = endpointFor(MODEL);
 const version = 'AOS_GEMINI_LITE_V1';
 const mode = 'PUBLIC_SYNTHETIC_ONLY';
 
@@ -36,9 +37,9 @@ export function usage(meta = {}) {
   return counts;
 }
 
-export async function candidate(response) {
+export async function candidate(response, expectedModel = MODEL) {
   const body = strictJSON(await boundedText(response));
-  if (body.modelVersion !== MODEL || body.promptFeedback?.blockReason ||
+  if (body.modelVersion !== expectedModel || body.promptFeedback?.blockReason ||
       !Array.isArray(body.candidates) || body.candidates.length !== 1)
     return null;
   const [{ finishReason, content }] = body.candidates;

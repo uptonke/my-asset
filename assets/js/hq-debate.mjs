@@ -1,6 +1,6 @@
 const roles = ['CIO','CRO','AUDITOR'];
 const version = 'AOS_GEMINI_DEBATE_V1';
-const model = 'gemini-3.8-flash';
+const model = 'gemini-helium';
 const endpoint = 'https://yrccanqxzrcoknzabifz.supabase.co/functions/v1/aos-gemini-debate';
 const money = n => 'US$' + (n / 1e6).toFixed(6);
 const integer = n => Number.isSafeInteger(n) && n > 0;
