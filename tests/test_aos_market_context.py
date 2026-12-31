@@ -81,3 +81,48 @@ class MarketContext(unittest.TestCase):
             with patch.object(market.monitor, "_download", return_value=(200, listing.encode()*2, None)):
                 with self.assertRaises(ValueError):
                     market.liquidity_url(kind, DAY)
+
+class MacroContext(unittest.TestCase):
+    def test_fred(self):
+        csv = "observation_date,DGS2\n2026-12-24,0.00\n2026-12-25,\n"
+        self.assertEqual(market.macro.fred("DGS2", csv, DAY), ["2026-12-24", "0.00"])
+        for bad in (csv.replace("DGS2", "DGS10"), csv.replace("0.00", "NaN"),
+                    csv.replace("12-24", "12-01"), csv + "2026-12-25,3.01\n",
+                    csv + "2026-12-30,4.00\n", csv + "2026-12-26,1,2\n"):
+            with self.assertRaises(ValueError):
+                market.macro.fred("DGS2", bad, DAY)
+
+    def test_month(self):
+        row = '<div class="divStatsIndexRow"><span>115年11月</span> 出口值 12/9/2026發布 1,001.2億美元 -2.3％ </div>'
+        self.assertEqual(market.macro.monthly("EXPORT", row, DAY), ["2026-11-01","2026-12-09","1001.2","-2.3"])
+        for bad in (row*2, row.replace("美元","日圓"), row.replace("12/9","12/31"),
+                    row.replace("11月","12月"), row.replace("11月","3月"), row.replace("-2.3％","")):
+            with self.assertRaises(ValueError):
+                market.macro.monthly("EXPORT", bad, DAY)
+
+    def test_chip(self):
+        table = dict(title="115年12月30日 價格指數(臺灣證券交易所)", fields=["指數","收盤指數"],
+                     data=[["半導體類報酬指數","888.12"],["半導體類指數","1,200.12"]])
+        doc = json.dumps(dict(stat="OK",date="20261230",tables=[table]))
+        self.assertEqual(market.macro.chip(doc, DAY), ["2026-12-30","1200.12"])
+        with self.assertRaises(ValueError):
+            market.macro.chip(doc, "2026-12-29")
+
+    def test_moea_independent_releases(self):
+        rows = ''.join('<div class="divStatsIndexRow divAltRow">' + s + '</div>' for s in [
+            '115年11月 消費者物價指數 12/8/2026發布 120.12 -0.22%',
+            '115年11月 失業率 12/22/2026發布 3.10% 0.02個百分點',
+            '115年10月 工業生產指數 11/23/2026發布 110.01 0.00%'])
+        for key, values in [('CPI', ['2026-11-01','2026-12-08','120.12','-0.22']),
+                            ('UNEMP', ['2026-11-01','2026-12-22','3.10']),
+                            ('IP', ['2026-10-01','2026-11-23','110.01','0.00'])]:
+            self.assertEqual(market.macro.monthly(key, rows, DAY), values)
+        with self.assertRaises(ValueError):
+            market.macro.monthly("CPI", rows.replace("-0.22", "-101.00"), DAY)
+
+    @patch.dict(market.os.environ, AOS_MACRO_ENABLED="true", AOS_LIQUIDITY_ENABLED="false")
+    def test_capture_once(self):
+        with TemporaryDirectory() as d, patch.object(market.monitor, "_download", return_value=(200, b"x", None)) as call:
+            market.capture(Path(d), DAY)
+            self.assertEqual(call.call_count, 8)
+            self.assertEqual({f.name for f in Path(d).iterdir()}, {"CBC","BFI82U","MOEA","CHIP",*market.macro.FRED})

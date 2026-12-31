@@ -225,6 +225,16 @@ test('Taipei sessions distinguish prior evidence, current delivery, holidays and
   market.closed = false;
   assert.match((await read('2027-01-02T10:00')).question, /假日研究/);
   assert.match((await read('2027-01-04T08:29')).question, /隔夜研究/);
+  market.context.DGS10 = { day:'2026-12-30', values:['2026-12-29','4.01'] };
+  market.context.EXPORT = { day:'2026-12-30', values:['2026-11-01','2026-12-09','123.4','-2.3'] };
+  const context = (await read('2026-12-31T08:40')).evidence;
+  assert.match(context.TWSE, /2026-12-29.*10年.*4[.]01%/);
+  assert.match(context.TPEX, /2026-11.*出口.*123[.]4億美元.*-2[.]3%.*2026-12-09/);
+  market.context.DGS10.values[0] = '2026-12-27';
+  assert.doesNotMatch((await read('2027-01-11T08:40')).evidence.TWSE, /4[.]01%/);
+  market.context.EXPORT.values[1] = '2026-12-31';
+  await assert.rejects(read('2026-12-31T08:40'), /EXPORT/);
+  delete market.context.EXPORT;
   market.context.OMO = { day:'2026-12-30', values:['1.00','2.00','-1.00','3.00','3.00','0.00','9.00'] };
   market.context.CNA_FX = { day:'2026-12-29', values:['12.34'] };
   const observed = (await read('2027-01-04T08:29')).evidence.TPEX;
