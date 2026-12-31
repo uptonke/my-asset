@@ -53,8 +53,8 @@ export function debatePanel(node, controller) {
   choice.setAttribute('aria-label', '辯論議題');
   choice.add(new Option('合成範例', ''));
   choice.add(new Option('全則晨報 · 事件影響', 'MORNING'));
-  choice.add(new Option('台股盤後 · 風險偏好', 'CLOSE'));
-  choice.add(new Option('全則晨報與盤後對照', 'EVENT'));
+  choice.add(new Option('最近收盤 · 法人與匯率', 'CLOSE'));
+  choice.add(new Option('全天研究 · 晨報與市場對照', 'EVENT'));
   preview.onclick = () => controller.preview(choice.value);
   const login = node('a', 'link', '重新登入雲端 HQ');
   login.href = './weekly-hq.html?v=debate-preview';
@@ -95,7 +95,7 @@ export function debatePanel(node, controller) {
       s.unavailable ? '未能開啟預覽，請重試或重新登入雲端 HQ。尚未送出付費請求。' :
       s.busy ? '請先完成目前的操作，再預覽辯論。' :
       frame.liveSession ? '研究執行中，結束後即可預覽。' :
-      '公開議題限臺北今日資料。只傳預覽證據及辯論內容，不傳持倉。確認後才呼叫模型。';
+      '收盤前可用最近行情。預覽列出各資料日期，無即時報價。確認後才呼叫模型，不傳持倉。';
     if (body.dataset.ready === 'yes' && s.turns) {
       for (const [i, row] of body.querySelectorAll('article').entries()) row.classList.toggle('speaking', s.playing && i === s.index);
     } else if (s.turns) {

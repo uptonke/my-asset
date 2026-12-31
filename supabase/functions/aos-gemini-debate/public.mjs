@@ -2,8 +2,47 @@ import { boundedText, strictJSON } from '../aos-gemini-planner-v110b/planner.mjs
 
 export const taipeiDay = ms => new Date(ms + 28800000).toISOString().slice(0,10);
 
-export async function publicTopic(source, env, req, fetcher) {
-  const day = taipeiDay(Date.now());
+function recent(value, today) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) && taipeiDay(ms) === value && value <= today && Date.parse(today) - ms <= 14 * 86400000;
+}
+
+function session(now, day, market) {
+  const local = new Date(now + 28800000);
+  const time = local.toISOString().slice(11,16);
+  if (market?.day === day) return '盤後研究';
+  if (market?.closed || [0,6].includes(local.getUTCDay())) return '假日研究';
+  if (time < '08:30') return '隔夜研究';
+  if (time < '09:00') return '盤前研究';
+  if (time < '13:30') return '盤中研究';
+  return market ? '收盤待確認' : '晨報研究';
+}
+
+function contextLines(c, day) {
+  const { CBC:fx, BFI82U:flows } = c.context;
+  let rate = '央行匯率未取得', listed = '上市法人未取得';
+  if (fx) {
+    if (!recent(fx.day, day) || !Array.isArray(fx.values) || fx.values.length !== 1 ||
+        typeof fx.values[0] !== 'string' || !/^[1-9][0-9]{0,2}[.][0-9]{3}$/.test(fx.values[0])) throw Error('CBC');
+    rate = fx.day + ' 央行 USD/TWD 收盤 ' + fx.values[0];
+  }
+  if (flows) {
+    const v = flows.values;
+    if (!recent(flows.day, day) || !Array.isArray(v) || v.length !== 4 ||
+        !v.every(x => typeof x === 'string' && /^-?[0-9]{1,18}$/.test(x)) ||
+        BigInt(v[0]) + BigInt(v[1]) + BigInt(v[2]) !== BigInt(v[3])) throw Error('BFI82U');
+    listed = flows.day + ' TWSE 上市買賣超（新臺幣元）外資及陸資（不含外資自營商）' + v[0] +
+      '、投信 ' + v[1] + '、自營商 ' + v[2] + '、合計 ' + v[3];
+  }
+  return {
+    index:c.day + ' TWSE · ' + c.twse + '；' + listed,
+    flow:c.day + ' TPEx · ' + c.tpex + '（新臺幣）；' + rate,
+  };
+}
+
+export async function publicTopic(source, env, req, fetcher, now = Date.now()) {
+  const day = taipeiDay(now);
   async function read(name) {
     const response = await fetcher(env('SUPABASE_URL') + '/rest/v1/rpc/' + name, {
       method:'POST', redirect:'error', signal:AbortSignal.timeout(5000), body:'{}',
@@ -13,11 +52,11 @@ export async function publicTopic(source, env, req, fetcher) {
     return strictJSON(await boundedText(response, 49152, 5000), 49152);
   }
   const [m, c] = await Promise.all([
-    source === 'CLOSE' ? null : read('aos_debate_morning_v2'),
-    source === 'MORNING' ? null : read('aos_debate_close_v1'),
+    source === 'CLOSE' ? null : read('aos_latest_morning_v1'),
+    source === 'MORNING' ? null : read('aos_debate_close_v2'),
   ]);
-  if (source !== 'CLOSE' && (m?.version !== 'AOS_MACRO_BRIEF_V2' || m.date !== day ||
-      !Number.isSafeInteger(m.at) || m.at > Date.now() || taipeiDay(m.at) !== day ||
+  if (source !== 'CLOSE' && (m?.version !== 'AOS_MACRO_BRIEF_V2' || !recent(m.date, day) ||
+      !Number.isSafeInteger(m.at) || m.at > now || taipeiDay(m.at) !== m.date ||
       !Number.isSafeInteger(m.count) || m.count < 1 || typeof m.limited !== 'boolean' ||
       !Array.isArray(m.items) || m.items.length !== m.count ||
       m.items[0]?.title !== m.headline)) throw Error('MORNING');
@@ -33,25 +72,31 @@ export async function publicTopic(source, env, req, fetcher) {
     titles.add(item.title.trim());
     news['N' + (i+1)] = item.title + '｜' + item.summary + '｜' + item.source + '｜' + new Date(item.published_at).toISOString();
   }
-  if (source !== 'MORNING' && (c?.day !== day || typeof c.twse !== 'string' || typeof c.tpex !== 'string' ||
+  if (source !== 'MORNING' && (!recent(c?.day, day) || typeof c.closed !== 'boolean' ||
+      !c.context || typeof c.context !== 'object' || Array.isArray(c.context) || typeof c.twse !== 'string' || typeof c.tpex !== 'string' ||
       !/^加權指數收盤 [0-9]{1,9}(?:[.][0-9]{1,6})? 點$/.test(c.twse) ||
       !/^上櫃三大法人買賣超 [+-][0-9]{1,3}(?:,[0-9]{3}){0,5} 元$/.test(c.tpex))) throw Error('CLOSE');
-  const morning = m && day + ' Muse 晨報全 ' + m.count + ' 則（UTC 發布時間）' + (m.limited ? '（來源受限）' : '');
-  const index = c && day + ' TWSE · ' + c.twse;
-  const flow = c && day + ' TPEx · ' + c.tpex + '（新臺幣）';
+  const mode = day + ' 臺北 · ' + session(now, day, c) + '｜';
+  const morning = m && m.date + ' Muse 晨報全 ' + m.count + ' 則（UTC 發布時間）' +
+    (m.date < day ? '（歷史晨報）' : '') + (m.limited ? '（來源受限）' : '');
   if (source === 'MORNING') return {
-    question:morning + '可能透過哪些途徑影響台股？還缺哪些證據？',
+    question:mode + morning + '可能透過哪些途徑影響台股？還缺哪些證據？',
     proposition:'現有證據足以判斷這些事件對台股的影響方向。',
     evidence:news,
   };
+  const { index, flow } = contextLines(c, day);
+  const label = mode + (c.day < day ? '今日無已核對收盤，最近入庫 ' : '已入庫 ') + c.day + '（非即時）｜';
   if (source === 'CLOSE') return {
-    question:'今日上市指數與上櫃法人動向能否代表整體市場？',
-    proposition:'兩項盤後資料足以判定台股整體風險偏好變化。',
-    evidence:{ A:index, B:flow, C:'兩者市場範圍不同，未提供前日指數或漲跌家數。' },
+    question:label + '市場資金流與匯率能否代表整體風險偏好？',
+    proposition:'最近已發布的資料足以判定台股整體風險偏好變化。',
+    evidence:{ A:index, B:flow, C:'上市與上櫃範圍不同。各項依標示日期解讀，缺值不可視為零。' },
   };
+  const sameDay = c.day === m.date && c.day === day;
   return {
-    question:morning + '和今日台股盤後數據有何關聯？有哪些替代解釋？',
-    proposition:'現有證據足以將今日盤後表現歸因於晨報所列事件。',
+    question:label + morning + (sameDay ? '與收盤資料有何關聯？請核對時間順序與替代解釋。' :
+      '可能透過哪些途徑影響台股？列出待驗證假設，勿用舊行情推斷今日反應。'),
+    proposition:sameDay ? '現有證據足以將當日盤後表現歸因於晨報所列事件。' :
+      '歷史行情僅供背景。現有證據足以預判這些事件對台股的影響方向。',
     evidence:{ ...news, TWSE:index, TPEX:flow },
   };
 }

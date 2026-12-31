@@ -83,3 +83,13 @@ jobs:
             echo "::error::無法確認當日交付狀態。"
             exit 1
           fi
+      - name: Fetch public institutional flows and FX without database credentials
+        if: ${{ !cancelled() && vars.AOS_MARKET_CONTEXT_ENABLED == 'true' }}
+        id: market
+        run: python -m aos.market_context capture "$SLOT"
+      - name: Validate and store independent public observations
+        if: ${{ !cancelled() && steps.market.outcome == 'success' }}
+        env:
+          AOS_CLOSE_HOST: ${{ vars.AOS_CLOSE_HOST }}
+          AOS_CLOSE_PASSWORD: ${{ secrets.AOS_CLOSE_PASSWORD }}
+        run: python -m aos.market_context store "$SLOT"
