@@ -38,7 +38,10 @@ export function panelFailure(data) {
       attempts < 0 || attempts > 6 || provider_attempted !== (attempts > 0)) return '';
   if (stage === undefined && step === undefined) return '已嘗試 ' + attempts + ' 次，失敗階段未提供。';
   if (!integer(step) || step > 6 || step !== attempts + Number(stage === 'BUILD') || typeof stage !== 'string') return '';
-  const labels = { BUILD:'送出前無法組成請求', NETWORK:'連線中斷或逾時', RESPONSE:'回覆格式或用量無法核對', TURN:'發言或質詢未通過核對' };
+  const fields = { QUESTION:'質詢未以問號結尾', REPLY:'回應欄位缺漏或格式不符', DUPLICATE_REPLY:'回應內容重複',
+    REFS:'證據編號缺漏、重複或無效', REVIEWS:'逐則判斷代碼或數量不符', FORMAT:'發言格式不符' };
+  const turn = typeof data.reason === 'string' && Object.hasOwn(fields,data.reason) ? fields[data.reason] : '發言或質詢未通過核對';
+  const labels = { BUILD:'送出前無法組成請求', NETWORK:'連線中斷或逾時', RESPONSE:'回覆格式或用量無法核對', TURN:turn };
   const reason = Object.hasOwn(labels,stage) ? labels[stage] : /^HTTP_[1-5][0-9]{2}$/.test(stage) ? stage.replace('_',' ') : '';
   return reason ? '第 ' + step + ' 次 · ' + seats[(step-1)%3][3] + ' · ' + reason + '。已嘗試 ' + attempts + ' 次。' : '';
 }
