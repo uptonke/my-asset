@@ -1,4 +1,4 @@
-import { profiles, limits, levels, validDepth } from '../hq/panel-depth.mjs';
+import { profiles, limits, levels, validDepth } from '../hq/panel-depth.mjs?v=2';
 
 const roles = ['CIO','CRO','AUDITOR'];
 const version = 'AOS_GEMINI_DEBATE_V1';
@@ -57,7 +57,7 @@ function validatePanel(p) {
   check(validDepth(p.depth));
   const selected = p.depth.split('-');
   check(p.version === panelVersion && ['SAMPLE','EVENT','MORNING','CLOSE'].includes(p.source) &&
-    p.rounds === 2 && p.max_calls === 6 && p.max_usd_micros <= 50000 && Array.isArray(p.steps) && p.steps.length === 6);
+    p.rounds === 2 && p.max_calls === 6 && p.max_usd_micros <= 100000 && Array.isArray(p.steps) && p.steps.length === 6);
   let total = 0;
   p.steps.forEach((s,i) => {
     const [provider,id] = seats[i%3];
