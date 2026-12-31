@@ -108,15 +108,15 @@ const officePeers = new Map([
 
 const seatsByActor = { CIO:1, CRO:3, AUDITOR:7 };
 
-export function projectReplay(scene, meeting) {
-  if (!meeting?.playing) return scene;
+export function projectReplay(scene, meeting, speaker = null) {
+  if (!speaker && !meeting?.playing) return scene;
   const people = scene.people.slice();
-  const lead = meeting.submitting?.member.id;
+  const lead = speaker ? team.find(role => role.actor === speaker)?.member.id : meeting.submitting?.member.id;
   const group = { name:'研究協作回放', lead, replay:true };
-  for (const event of meeting.events) {
-    if (event.type !== 'JOIN' || !event.member || !meeting.joined.includes(event.actor)) continue;
+  for (const event of speaker ? team : meeting.events) {
+    if (!speaker && (event.type !== 'JOIN' || !event.member || !meeting.joined.includes(event.actor))) continue;
     const id = event.member.id;
-    const label = id === lead ? '提交結果' : id === meeting.handoff?.from.id ? '交接' :
+    const label = speaker ? (id === lead ? '辯論發言' : '聆聽') : id === lead ? '提交結果' : id === meeting.handoff?.from.id ? '交接' :
       id === meeting.handoff?.to.id ? '接收' : '參與';
     let seat = conference(seatsByActor[event.actor]);
     let index = 0;
