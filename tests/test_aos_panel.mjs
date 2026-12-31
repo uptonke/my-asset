@@ -113,3 +113,28 @@ test('reject wrong provider identity, missing counts and unverified cache charge
     assert.equal(failed.case,undefined);
   }
 });
+
+test('HQ verifies model assignment, cost, question links and usage against the live gateway contract',async () => {
+  const { validatePreview, validateResult } = await import('../assets/js/hq-debate.mjs');
+  const s = setup();
+  const preview = await s.send();
+  validatePreview(preview,true);
+  assert.throws(()=>validatePreview(preview));
+  for (const mutate of [
+    p=>p.steps[2].model='other', p=>p.steps[1].reserved++, p=>p.steps[3].reply_to=[],
+    p=>p.steps[4].rates[1]++, p=>p.max_usd_micros=50001, p=>p.enabled=false,
+    p=>p.reserved_usd_micros++, p=>p.expires_at='2020-01-01',
+  ]) {
+    const copy = structuredClone(preview);
+    mutate(copy);
+    assert.throws(()=>validatePreview(copy,true));
+  }
+  const result = await s.generate(preview);
+  assert.equal((await validateResult(preview,result)).length,6);
+  for (const mutate of [r=>r.usage[2].provider='other',r=>r.usage[1].input=0,
+    r=>r.usage[0].estimated_usd_micros++,r=>r.case.turns[1].text='edited',r=>r.attempts=5]) {
+    const copy = structuredClone(result);
+    mutate(copy);
+    await assert.rejects(validateResult(preview,copy));
+  }
+});

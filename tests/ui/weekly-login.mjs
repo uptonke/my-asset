@@ -1,3 +1,4 @@
+import { createPanel } from '../../supabase/functions/aos-panel/gateway.mjs';
 import { createDebateGateway } from '../../supabase/functions/aos-gemini-debate/gateway.mjs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -23,7 +24,7 @@ try {
         rounds:1, input_rate:1500000, output_rate:7500000, max_usd_micros:50000, expires_at:'2099-01-01T00:00:00Z',
       }) };
     const published_at = Date.now() - 10000;
-    const gateway = createDebateGateway(name => config[name], async endpoint => {
+    const provider = async (endpoint,init) => {
       if (endpoint === project + '/auth/v1/user') return Response.json({
         id:config.AGENT_OWNER_UID, role:'authenticated', is_anonymous:false,
       });
@@ -37,11 +38,24 @@ try {
         day, closed:false, context:{ CBC:{ day, values:['33.050'] }, BFI82U:{ day, values:['-10','2','3','-5'] } }, twse:'加權指數收盤 12345.67 點', tpex:'上櫃三大法人買賣超 +1,234 元',
       });
       modelCalls++;
-      const text = JSON.stringify({ text:'合成發言 ' + modelCalls, stance:'OPEN', refs:['N2'], reviews:'UI' });
+      const wire = JSON.parse(init.body);
+      const input = JSON.parse(wire.input ?? wire.messages?.[0].content ?? wire.contents[0].parts[0].text);
+      const turn = { text:'合成發言 ' + modelCalls, stance:'OPEN', refs:['N2'], reviews:'UI' };
+      const schema = wire.generationConfig?.responseJsonSchema ?? wire.text?.format.schema ?? wire.output_config.format.schema;
+      for (const id of input.reply_to) if (Object.hasOwn(schema.properties,'reply_' + id)) turn['reply_' + id] = '如何核對' + id + '？';
+      const text = JSON.stringify(turn);
+      const usage = {input_tokens:100,output_tokens:40};
+      if (wire.input) return Response.json({model:wire.model,status:'completed',usage:{...usage,total_tokens:140},
+        output:[{type:'message',role:'assistant',status:'completed',content:[{type:'output_text',text}]}]});
+      if (wire.messages) return Response.json({model:wire.model,role:'assistant',stop_reason:'end_turn',content:[{type:'text',text}],usage});
       return Response.json({ modelVersion:'gemini-helium', candidates:[{ finishReason:'STOP',
         content:{ role:'model', parts:[{ text }] } }],
         usageMetadata:{ promptTokenCount:100, candidatesTokenCount:40, thoughtsTokenCount:10, totalTokenCount:150 } });
-    });
+    };
+    const gateway = createDebateGateway(name=>config[name],provider);
+    const panelConfig = { ...config,AOS_OPENAI_API_KEY:'demo-a',AOS_ANTHROPIC_API_KEY:'demo-b',
+      AOS_PANEL_RATES:JSON.stringify({openai:[125000,500000],anthropic:[125000,500000]}) };
+    const panelGateway = createPanel(name=>panelConfig[name],provider);
     let submissions = 0, meetingId = null, gathering = false;
     let followups = 0, receipt = null, writes = 0, wrongVersion = true;
     const report = '合成私人研究 <b>原文</b>';
@@ -80,8 +94,9 @@ try {
           return route.fulfill({ headers, status:204 });
         }
         assert.equal(req.headers().authorization, 'Bearer synthetic-access');
-        if (file === '/functions/v1/aos-gemini-debate') {
-          const res = await gateway(new Request(req.url(), { method:'POST', body:req.postData(),
+        if (['/functions/v1/aos-gemini-debate','/functions/v1/aos-panel'].includes(file)) {
+          const routeGateway = file.endsWith('aos-panel') ? panelGateway : gateway;
+          const res = await routeGateway(new Request(req.url(), { method:'POST', body:req.postData(),
             headers:{ 'content-type':'application/json', authorization:'Bearer synthetic.owner.jwt', accept:req.headers().accept } }));
           return route.fulfill({ status:res.status, headers, contentType:res.headers.get('content-type'), body:await res.text() });
         }
@@ -278,6 +293,23 @@ try {
     await page.screenshot({ path:path.join(output, label+'-gemini-debate.png') });
     await debate.getByRole('button', { name:'清除紀錄' }).click();
     assert.equal(await debate.locator('article').count(), 0);
+    await debate.getByLabel('辯論模式').selectOption('panel');
+    await debate.getByLabel('辯論議題').selectOption('EVENT');
+    await preview.click();
+    await page.locator('#panel-details').filter({hasText:'US$0.039424'}).filter({hasText:'Anthropic'}).waitFor();
+    assert.equal(modelCalls,3);
+    await page.locator('#panel-details summary').click();
+    await page.locator('#panel-details details div').filter({hasText:'合成晨報'}).waitFor();
+    await page.click('#debate-cancel');
+    assert.equal(modelCalls,3);
+    await preview.click();
+    await page.locator('#panel-details').filter({hasText:'gpt-6-luna'}).waitFor();
+    assert.ok(await page.locator('#debate').evaluate(el=>el.scrollWidth <= el.clientWidth));
+    await page.screenshot({path:path.join(output,label+'-panel-preview.png')});
+    await page.click('#debate-confirm');
+    await debate.locator('article').nth(5).filter({hasText:'claude-haiku-5-5'}).waitFor();
+    assert.equal(modelCalls,9);
+    await debate.getByRole('button',{name:'清除紀錄'}).click();
     const agenda = hq.locator('.meeting-agenda');
     const choice = agenda.getByRole('combobox', { name:'研究議題' });
     const question = agenda.getByRole('textbox', { name:'自訂研究問題' });
