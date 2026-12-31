@@ -7,7 +7,7 @@ const owner = '00000000-0000-4000-8000-000000000001';
 const budget = { rounds:1, input_rate:1000000, output_rate:2000000, max_usd_micros:50000, expires_at:'2099-01-01T00:00:00Z' };
 const rates = { openai:[125000,500000], anthropic:[125000,500000] };
 
-function setup(change = () => {}, mutate = () => {}, status) {
+function setup(change = () => {}, mutate = () => {}, status, google = () => {}) {
   const env = { SUPABASE_URL:url, SUPABASE_ANON_KEY:'anon', AGENT_OWNER_UID:owner, GEMINI_API_KEY:key,
     AOS_OPENAI_API_KEY:'fake-openai', AOS_ANTHROPIC_API_KEY:'fake-claude',
     AOS_PANEL_RATES:JSON.stringify(rates), AOS_DEBATE_BUDGET:JSON.stringify(budget) };
@@ -29,9 +29,13 @@ function setup(change = () => {}, mutate = () => {}, status) {
     if (input.evidence.N1) Object.assign(turn,{refs:['N1'],reviews:'E'});
     change(n,turn,env);
     const text = JSON.stringify(turn);
-    if (n%3 === 0) return Response.json({ modelVersion:'gemini-helium', usageMetadata:{ promptTokenCount:100,
+    if (n%3 === 0) {
+      const data = { modelVersion:'gemini-helium', usageMetadata:{ promptTokenCount:100,
       candidatesTokenCount:40,thoughtsTokenCount:body.generationConfig.maxOutputTokens > 512 ? 600 : 0,
-      totalTokenCount:body.generationConfig.maxOutputTokens > 512 ? 740 : 140 }, candidates:[{ finishReason:'STOP',content:{ role:'model',parts:[{ text }] } }] });
+      totalTokenCount:body.generationConfig.maxOutputTokens > 512 ? 740 : 140 }, candidates:[{ finishReason:'STOP',content:{ role:'model',parts:[{ text }] } }] };
+      google(data);
+      return Response.json(data);
+    }
     const usage = { input_tokens:100, output_tokens:40 };
     const reasoning = body.input && body.reasoning.effort !== 'none';
     const adaptive = body.thinking?.type === 'adaptive';
@@ -316,5 +320,52 @@ test('generation stops on excess reasoning usage with no fallback',async () => {
     const r = await s.send({action:'generate',depth,payload_sha256:p.payload_sha256});
     assert.equal(r.stage,'RESPONSE');
     assert.equal(s.calls.length,index+1);
+  }
+});
+
+test('Google panel drops thought and signature segments without forwarding or discounting them',async () => {
+  for (const depth of ['low-none-off','medium-medium-low','high-high-high']) {
+    const s = setup(undefined,undefined,undefined,data=>{
+      const parts = data.candidates[0].content.parts;
+      parts.unshift({thought:true,text:'hidden reasoning'});
+      parts.push({thoughtSignature:'hidden signature'});
+      Object.assign(data.usageMetadata,{thoughtsTokenCount:200,totalTokenCount:340});
+    });
+    const p = await s.send({action:'prepare',depth});
+    const result = await s.send({action:'generate',depth,payload_sha256:p.payload_sha256});
+    assert.equal(result.attempts,6);
+    assert.equal(s.calls[0].body.generationConfig.thinkingConfig.includeThoughts,false);
+    assert.equal(result.usage[0].output,240);
+    assert.equal(result.usage[3].estimated_usd_micros,580);
+    assert.doesNotMatch(JSON.stringify([result,s.calls]),/hidden reasoning|hidden signature/);
+  }
+});
+
+test('Google rejection reports a bounded cause and never continues or retries',async ()=>{
+  const {panelFailure} = await import('../assets/js/hq-debate.mjs');
+  for (const [reason,change] of [
+    ['MAX_TOKENS',d=>d.candidates[0].finishReason='MAX_TOKENS'],
+    ['BLOCKED',d=>d.promptFeedback={blockReason:'private'}],
+    ['MODEL',d=>d.modelVersion='private'],
+    ['FINISH',d=>d.candidates[0].finishReason='private'],
+    ['PARTS',d=>d.candidates[0].content.parts.push({functionCall:{name:'private'}})],
+    ['PARTS',d=>d.candidates[0].content.parts.push({text:'private'})],
+    ['PARTS',d=>d.candidates[0].content.parts[0].thought=true],
+    ['USAGE',d=>delete d.usageMetadata.totalTokenCount],
+    ['USAGE',d=>d.usageMetadata.totalTokenCount++],
+    ['INPUT_LIMIT',d=>Object.assign(d.usageMetadata,{promptTokenCount:8193,totalTokenCount:8233})],
+    ['CANDIDATES',d=>d.candidates=[]],
+    ['OUTPUT_LIMIT',d=>Object.assign(d.usageMetadata,{thoughtsTokenCount:473,totalTokenCount:613})],
+  ]) {
+    const s = setup(undefined,undefined,undefined,change);
+    const result = await s.generate(await s.send());
+    assert.equal(result.reason,reason);
+    assert.equal(result.stage,'RESPONSE');
+    assert.equal(result.attempts,1);
+    assert.equal(s.calls.length,1);
+    assert.equal(result.case,undefined);
+    assert.doesNotMatch(JSON.stringify(result),/private/);
+    assert.doesNotMatch(panelFailure(result),/回覆格式或用量無法核對/);
+    assert.doesNotMatch(panelFailure({...result,reason:'private'}),/private/);
   }
 });

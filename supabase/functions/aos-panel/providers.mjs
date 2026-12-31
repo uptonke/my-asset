@@ -1,4 +1,4 @@
-import { candidate, endpointFor, usage } from '../aos-gemini-lite/gateway.mjs';
+import { endpointFor, usage } from '../aos-gemini-lite/gateway.mjs';
 import { boundedText, strictJSON } from '../aos-gemini-planner-v110b/planner.mjs';
 
 export const seats = [
@@ -10,7 +10,7 @@ export const seats = [
 function wire({provider,model,effort,output}, key, system, input, schema) {
   if (provider === 'google') return [endpointFor(model), {'x-goog-api-key':key}, {
     systemInstruction:{ parts:[{ text:system }] }, contents:[{ role:'user', parts:[{ text:input }] }],
-    generationConfig:{ candidateCount:1,maxOutputTokens:output,thinkingConfig:{thinkingLevel:effort.toUpperCase()},
+    generationConfig:{ candidateCount:1,maxOutputTokens:output,thinkingConfig:{includeThoughts:false,thinkingLevel:effort.toUpperCase()},
       responseMimeType:'application/json',responseJsonSchema:schema },
   }];
   if (provider === 'openai') return ['https://api.openai.com/v1/responses', {Authorization:'Bearer ' + key}, {
@@ -24,13 +24,48 @@ function wire({provider,model,effort,output}, key, system, input, schema) {
   }];
 }
 
-async function read(response, {provider,model,effort,output:limit}) {
+export class GoogleResponseError extends Error {}
+
+function googleAnswer(data,model,limit,inputLimit) {
+  if (data?.promptFeedback?.blockReason) throw new GoogleResponseError('BLOCKED');
+  if (data?.modelVersion !== model) throw new GoogleResponseError('MODEL');
+  if (!Array.isArray(data.candidates) || data.candidates.length !== 1)
+    throw new GoogleResponseError('CANDIDATES');
+  const {finishReason,content} = data.candidates[0] ?? {};
+  if (finishReason === 'MAX_TOKENS') throw new GoogleResponseError('MAX_TOKENS');
+  if (finishReason !== 'STOP') throw new GoogleResponseError('FINISH');
+  if (content?.role !== 'model' || !Array.isArray(content.parts)) throw new GoogleResponseError('PARTS');
+  let answer;
+  for (const part of content.parts) {
+    if (!part || Object.keys(part).some(k=>!['text','thought','thoughtSignature'].includes(k)) ||
+        (part.thought !== undefined && typeof part.thought !== 'boolean') ||
+        (part.thoughtSignature !== undefined && typeof part.thoughtSignature !== 'string'))
+      throw new GoogleResponseError('PARTS');
+    if (part.thoughtSignature && (part.text === undefined || part.text === '')) continue;
+    if (typeof part.text !== 'string') throw new GoogleResponseError('PARTS');
+    if (part.thought) continue;
+    if (answer !== undefined) throw new GoogleResponseError('PARTS');
+    answer = part.text;
+  }
+  if (!answer?.trim()) throw new GoogleResponseError('PARTS');
+  let counts;
+  try {
+    counts = usage(data.usageMetadata,limit);
+  } catch {
+    throw new GoogleResponseError('USAGE');
+  }
+  if (!counts.input_tokens || !counts.output_tokens || !counts.total_tokens) throw new GoogleResponseError('USAGE');
+  if (counts.input_tokens > inputLimit) throw new GoogleResponseError('INPUT_LIMIT');
+  const output = counts.total_tokens - counts.input_tokens;
+  if (output > limit) throw new GoogleResponseError('OUTPUT_LIMIT');
+  return [answer,counts.input_tokens,output];
+}
+
+async function read(response, {provider,model,effort,output:limit,input:inputLimit}) {
   if (response.status !== 200) throw Error();
   if (provider === 'google') {
-    const part = await candidate(response,model);
-    const counts = usage(part.meta,limit);
-    if (!counts.output_tokens) throw Error();
-    return [part.text, counts.input_tokens, counts.total_tokens - counts.input_tokens];
+    const data = strictJSON(await boundedText(response));
+    return googleAnswer(data,model,limit,inputLimit);
   }
   const data = strictJSON(await boundedText(response,32768),32768);
   if (data.model !== model) throw Error();

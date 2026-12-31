@@ -43,7 +43,12 @@ export function panelFailure(data) {
   const fields = { QUESTION:'質詢未以問號結尾', REPLY:'回應欄位缺漏或格式不符', DUPLICATE_REPLY:'回應內容重複',
     REFS:'證據編號缺漏、重複或無效', REVIEWS:'逐則判斷代碼或數量不符', FORMAT:'發言格式不符' };
   const turn = typeof data.reason === 'string' && Object.hasOwn(fields,data.reason) ? fields[data.reason] : '發言或質詢未通過核對';
-  const labels = { BUILD:'送出前無法組成請求', NETWORK:'連線中斷或逾時', RESPONSE:'回覆格式或用量無法核對', TURN:turn };
+  const google = { MAX_TOKENS:'達到輸出上限，未完成發言', BLOCKED:'供應商攔截請求', MODEL:'模型版本無法核對',
+    CANDIDATES:'候選回覆數量異常', FINISH:'生成提前中止', PARTS:'無法辨識唯一完整發言', USAGE:'用量缺漏或總數不符',
+    INPUT_LIMIT:'輸入用量超過預留上限', OUTPUT_LIMIT:'含思考的輸出用量超過預留上限', ENVELOPE:'無法讀取完整回覆' };
+  const response = step%3 === 1 && typeof data.reason === 'string' && Object.hasOwn(google,data.reason)
+    ? google[data.reason] : '回覆格式或用量無法核對';
+  const labels = { BUILD:'送出前無法組成請求', NETWORK:'連線中斷或逾時', RESPONSE:response, TURN:turn };
   const reason = Object.hasOwn(labels,stage) ? labels[stage] : /^HTTP_[1-5][0-9]{2}$/.test(stage) ? stage.replace('_',' ') : '';
   return reason ? '第 ' + step + ' 次 · ' + seats[(step-1)%3][3] + ' · ' + reason + '。已嘗試 ' + attempts + ' 次。' : '';
 }
