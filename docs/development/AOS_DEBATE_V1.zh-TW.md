@@ -14,3 +14,20 @@ Python 端可用 `run_panel(topic, responders, rounds=3)`。topic 是上述前�
 每輪結束由規則整理最新立場、保留意見與改變立場的發言序號。範例第一輪意見分歧，第二輪第 4、6 則修正立場，共同反對「資料足以歸因」。sha256 依既有 digest 計算輸出除自身外的內容，可供同輸入重播比對。共識只記錄立場一致，引用檢查只核對編號存在，未核實內容或因果關係。
 
 本段不接正式協調器、HQ、模型、持倉、資料庫或排程。既有財務重算與 AOS_MEETING_V1 保持原契約。Validation Gate 使用合成資料；回退可還原本提交。
+
+## R-6.1 單模型與多模型配對評測
+
+基線 07a6acb7。離線評分器只讀標準輸入，不發送資料或呼叫供應商。六道固定合成題涵蓋新聞時序、定存單淨額、美債利差、統計發布、油價變動及價格與報酬指數。三題命題成立、三題錯誤。這是開發檢查集，樣本不足以排名模型，亦不可用於調參後宣稱樣本外表現。
+
+```sh
+python -m aos.debate_eval --template > /tmp/panel.json
+python -m aos.debate_eval < /tmp/panel.json
+```
+
+第二行須先填完回執。保留題序，兩組共用同一 topic。models.single 與 models.multi 依 CIO、CRO、AUDITOR 分別填三個 provider/model 版本識別碼。前者三席相同，後者至少兩種。每組一輪三則，使用 AOS_DEBATE_V1 turns。只提供 topic、角色指令及先前的發言給模型，禁止傳送評分鍵。兩組固定相同時間限制、費用上限、提示、資料和輸出長度，奇數題先跑 single、偶數題先跑 multi。原始回執留在本機，勿提交到版本庫。
+
+每場 status 為 OK、TIMEOUT 或 ERROR，失敗場 turns 留空。latency_ms 記整場自送出到結束或超時的毫秒數。estimated_usd_micros 與 actual_billed_usd_micros 分別填整場用量估算及可歸屬的帳單金額，單位為百萬分之一美元。未知填 null，任何一筆未知則該組相應總額未知。預留額不可當實付。預設 SYNTHETIC，只有完整供應商紀錄可標 RECORDED。模型身分、時間與帳單由輸入者聲明，雜湊只供重播核對，未驗證來源。
+
+以最後一席稽核判定為準。interception 為錯誤命題遭反對比例，false_rejection 為正確命題遭反對比例。verdict_accuracy 衡量判斷正確率，grounded_accuracy 另要求引用集合恰為必要證據。保留意見和失敗均不算答對，也不算反對。六題均保留，搭配 completed 解讀誤拒率。median_latency_ms 納入失敗，paired_latency_delta_ms 僅對兩組皆成功的題目計算多模型減單模型延遲的中位數。無配對時不報差值。
+
+自動指標不判定引文解讀是否正確。正式研究品質需另由不知道模型身分的評閱者，按推論、反例及不確定性逐項檢視原始發言。本版未接 OpenAI 或 Anthropic，未啟用付費評測或改變 HQ。回退可還原此提交。
