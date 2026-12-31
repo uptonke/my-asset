@@ -207,9 +207,9 @@ async function walkThrough() {
   assert.equal(await page.locator('.pin[data-id="meeting"]:visible').count(), 1);
   await checkSignals(page);
   // A seated chairman at the default desktop camera, not an HTML hit target.
-  await page.mouse.move(420, 250);
+  await page.mouse.move(652, 288);
   assert.match(await page.innerText('#tooltip'), /Ada Chen/);
-  await page.mouse.click(420, 250);
+  await page.mouse.click(652, 288);
   await page.waitForSelector('#detail progress');
   const profile = await page.innerText('#detail');
   for (const label of ['Ada Chen', '董事長', '季度研究議程', '1F 研究總部', '模擬'])
@@ -274,7 +274,7 @@ async function walkThrough() {
   const beforeReset2 = await count(page);
   await page.click('#reset');
   await rendered(page, beforeReset2);
-  await page.mouse.click(410, 470);
+  await page.mouse.click(308, 296);
   assert.equal(await page.innerText('#heading'), '接待與公共區');
   await page.click('#close');
   await page.click('#floor');

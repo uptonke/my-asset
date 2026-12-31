@@ -27,7 +27,7 @@ export function createView(canvas, context, controls) {
   renderer.shadowMap.autoUpdate = false;
   scene.add(light, new T.HemisphereLight(0xfffaff, 0xe0deff, 1.52));
   const roomLight = new T.PointLight(0xffe1ab, 0, 7);
-  roomLight.position.set(-3.3, 3.6, -5.3);
+  roomLight.position.set(4.2, 3.6, -5.3);
   scene.add(roomLight);
   const fill = new T.DirectionalLight(0xdbeaff, 0.78);
   fill.position.set(6, 4, 7);

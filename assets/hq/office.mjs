@@ -14,8 +14,8 @@ export const floors = frozen([
 ]);
 export const floorOf = (roomId) => floors.find((floor) => floor.rooms.includes(roomId));
 
-// Left foyer elevator landing on the single-floor layout, in metres.
-export const liftLanding = Object.freeze({ x: -12.6, z: -1.1 });
+// Back-left elevator foyer landing on the single-floor layout, in metres.
+export const liftLanding = Object.freeze({ x: -12.5, z: -6.2 });
 
 // Count the full simulation queue, including people whose 3D signals are hidden.
 export function floorQueues(agents) {
@@ -31,14 +31,14 @@ export function floorQueues(agents) {
 export const rooms = frozen(
   [
     // id, map label, full name, colour, pictogram, bounds (28m x 17m single-floor Office layout)
-    ['chair', '董事長室', '董事長辦公室', '#b27529', 'crown', -14, -8.2, -8.5, -2.5],
-    ['meeting', '會議室', '主管會議室', '#8058ce', 'people', -8.2, -0.6, -8.5, -2.5],
+    ['chair', '董事長室', '董事長辦公室', '#b27529', 'crown', -8.2, -0.6, -8.5, -2.5],
+    ['meeting', '會議室', '主管會議室', '#8058ce', 'people', -0.6, 7.6, -8.5, -2.5],
     ['cio', '投資研究', '投資研究部', '#3863d9', 'chart', -8.2, -3.0, -0.4, 3.5],
     ['risk', '風險管理', '風險管理部', '#d76040', 'shield', -3.0, 2.4, -0.4, 3.5],
     ['ops', '營運支援', '共用營運區', '#38748d', 'layers', -8.2, 7.6, -2.5, -0.4],
     ['quant', '量化研究', '量化研究部', '#5257d4', 'sigma', -14, -7.8, 3.5, 8.5],
     ['macro', '總體經濟', '總體經濟研究部', '#157f85', 'globe', -7.8, 2.4, 3.5, 8.5],
-    ['reception', '接待區', '接待與公共區', '#296dcb', 'bell', -14, -8.2, -2.5, 3.5],
+    ['reception', '接待區', '接待與公共區', '#296dcb', 'bell', -14, -8.2, -8.5, 3.5],
     ['audit', '獨立稽核', '獨立稽核與法遵部', '#ad4e88', 'checklist', 7.6, 14, 3.8, 8.5],
     ['eng', '工程部', '工程部', '#087b5d', 'code', 7.6, 14, -3.0, 3.8],
   ].map(([id, label, name, color, icon, x0, x1, z0, z1]) => ({ id, label, name, color, icon, x0, x1, z0, z1 }))
@@ -90,7 +90,7 @@ export const staff = frozen(
         ['追蹤董事會決議', '確認每項決議的主責部門與期限'],
       ],
       null,
-      -11.1,
+      -4.4,
       -6.7,
       0,
       'desk',
@@ -110,7 +110,7 @@ export const staff = frozen(
         ['規劃跨部門專案時程', '標出里程碑、相依工作與負責人'],
       ],
       null,
-      -7.45,
+      0.25,
       -6.8,
       right,
       'meeting',
@@ -130,7 +130,7 @@ export const staff = frozen(
         ['安排同儕審查', '列出審查人與利益衝突迴避方式'],
       ],
       null,
-      -7.45,
+      0.25,
       -5.4,
       right,
       'meeting',
@@ -150,7 +150,7 @@ export const staff = frozen(
         ['整理會前研究摘要', '附上每項論點的參考來源'],
       ],
       null,
-      -7.45,
+      0.25,
       -4.0,
       right,
       'meeting',

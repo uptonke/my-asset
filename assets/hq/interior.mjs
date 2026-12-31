@@ -240,16 +240,16 @@ function buildFloor(k, floor, art) {
     for (const s of [-1, 1]) pad(g, c, s * (w / 2 - 0.1), 0.67, 0.007, 0.25, 0.485, 0.98);
     if (w > 1.8) pad(g, 0xffcd7b, -w * 0.25, 0.856, -0.07, 0.42, 0.42, 0.18).rotation.z = 0.23;
   }
-  function roundTable(x, z, r = 0.58, stools = 0) {
+  function roundTable(x, z, r = 0.58, stools = 0, phase = 0.45) {
     shadow(f, x, 0.05, z, r * 2.8, r * 2.8);
     drum(f, ink, x, 0.36, z, 0.24, 0.72, 0.24);
     drum(f, steel, x, 0.05, z, 0.56, 0.07, 0.56);
     drum(f, oak, x, 0.74, z, r * 2, 0.09, r * 2);
     mug(f, x + 0.16, z - 0.08, 0.79);
     for (let i = 0; i < stools; i++) {
-      const a = (i * Math.PI * 2) / stools + 0.45;
-      const sx = x + Math.cos(a) * (r + 0.34);
-      const sz = z + Math.sin(a) * (r + 0.34);
+      const a = (i * Math.PI * 2) / stools + phase;
+      const sx = x + Math.cos(a) * (r + 0.25);
+      const sz = z + Math.sin(a) * (r + 0.25);
       pole(f, ink, sx, 0.24, sz, 0.11, 0.48, 0.11);
       drum(f, steel, sx, 0.06, sz, 0.42, 0.06, 0.42);
       drum(f, teal, sx, 0.5, sz, 0.52, 0.13, 0.52);
@@ -294,6 +294,52 @@ function buildFloor(k, floor, art) {
     box(g, 0xe8eef2, 0.41, 1.28, 0.45, 0.18, 0.56, 0.05);
     box(g, dark, -0.1, 0.34, 0.45, 0.74, 0.34, 0.05);
   }
+  function toilet(x, z) {
+    const g = group(f, x, 0, z);
+    // Porcelain tank with lid & chrome flush handle
+    box(g, white, 0, 0.56, 0.26, 0.44, 0.46, 0.22);
+    pad(g, 0xeaf0f4, 0, 0.81, 0.26, 0.48, 0.055, 0.26);
+    box(g, 0xa8b8c6, 0.24, 0.71, 0.18, 0.08, 0.03, 0.03);
+    // Pedestal base, bowl & double seat ring
+    drum(g, 0xe6edf2, 0, 0.16, -0.04, 0.3, 0.32, 0.36);
+    drum(g, white, 0, 0.36, -0.06, 0.44, 0.14, 0.5);
+    drum(g, 0xd8e3ea, 0, 0.44, -0.06, 0.34, 0.03, 0.4);
+    drum(g, 0x63798c, 0, 0.45, -0.06, 0.22, 0.02, 0.26);
+    // Wall toilet-paper dispenser beside the toilet
+    box(g, steel, 0.36, 0.58, 0.06, 0.04, 0.12, 0.16);
+    drum(g, white, 0.31, 0.56, 0.06, 0.1, 0.12, 0.1);
+  }
+  function restroomVanity(cx, signColor) {
+    // Illuminated restroom sign plaque on the north dividing wall
+    box(f, ink, cx, 1.94, 3.69, 0.54, 0.26, 0.05);
+    box(f, signColor, cx, 1.94, 3.72, 0.42, 0.15, 0.03, 'lit');
+    // Framed LED-backlit mirror
+    box(f, ink, cx, 1.38, 3.73, 1.98, 0.78, 0.05);
+    box(f, 0xb8dcf0, cx, 1.38, 3.76, 1.88, 0.68, 0.03, 'glass');
+    box(f, 0xfff3cf, cx, 1.78, 3.78, 1.82, 0.045, 0.05, 'lit');
+    // Marble counter & wooden lower vanity cabinet with doors
+    box(f, 0xf2f5f7, cx, 0.85, 4.02, 2.08, 0.1, 0.58);
+    box(f, 0x4b5c6e, cx, 0.44, 4.02, 2.0, 0.72, 0.52);
+    for (const dx of [-0.62, 0, 0.62]) {
+      box(f, oak, cx + dx, 0.44, 4.29, 0.56, 0.62, 0.03);
+      box(f, 0xd8e2e8, cx + dx + 0.18, 0.54, 4.32, 0.03, 0.14, 0.03);
+    }
+    // Dual recessed basins, chrome swan-neck faucets & soap dispensers
+    for (const dx of [-0.52, 0.52]) {
+      const sx = cx + dx;
+      drum(f, 0xdfe7ec, sx, 0.91, 4.04, 0.46, 0.03, 0.38);
+      drum(f, 0x7b93a6, sx, 0.925, 4.04, 0.34, 0.02, 0.26);
+      pole(f, 0xbcc8d2, sx, 0.99, 3.84, 0.04, 0.18, 0.04);
+      box(f, 0xbcc8d2, sx, 1.07, 3.91, 0.04, 0.035, 0.15);
+      drum(f, signColor, sx + 0.25, 0.96, 3.88, 0.075, 0.14, 0.075);
+      pole(f, white, sx + 0.25, 1.05, 3.88, 0.025, 0.05, 0.025);
+    }
+    // Wall-mounted hand dryer & stainless wastebin
+    box(f, white, cx - 1.15, 1.12, 4.48, 0.18, 0.28, 0.26);
+    box(f, dark, cx - 1.12, 0.97, 4.48, 0.1, 0.04, 0.14);
+    drum(f, steel, cx - 1.05, 0.24, 4.48, 0.28, 0.44, 0.28);
+    drum(f, dark, cx - 1.05, 0.47, 4.48, 0.22, 0.03, 0.22);
+  }
 
   // Desks follow the seat coordinates used by animation and hit testing.
   for (const a of staff) {
@@ -302,10 +348,10 @@ function buildFloor(k, floor, art) {
   officeFloor();
 
   function officeFloor() {
-    // ── Floor surfaces (28m × 17m single-floor Dunder Mifflin Scranton plan) ──
+    // ── Floor surfaces (28m × 17m single-floor v0.5.48 plan) ──
     plane(f, art.carpet, 0, 0, 0, width, depth, true);
-    plane(f, art.wood, -11.1, 0.009, -5.5, 5.8, 6.0, true);      // Michael's Office (chair)
-    plane(f, art.tile, -11.1, 0.009, 0.35, 5.8, 5.7, true);      // Entry Foyer & Reception
+    plane(f, art.tile, -11.1, 0.009, -2.5, 5.8, 12.0, true);     // Back-Left Elevator Foyer & Left-Wall Reception
+    plane(f, art.wood, -4.4, 0.009, -5.5, 7.6, 6.0, true);       // Back-Center Chairman's Office (chair)
     plane(f, art.tile, 5.0, 0.009, 1.6, 5.2, 4.0, true);         // Kitchen
     plane(f, art.tile, 5.0, 0.009, 6.05, 5.2, 4.9, true);        // Men's & Women's Restrooms
     plane(f, art.wood, 10.8, 0.009, -5.75, 6.4, 5.5, true);      // Back-Right Breakroom
@@ -315,120 +361,118 @@ function buildFloor(k, floor, art) {
 
     // ── Outer Perimeter Cutaway Walls ──
     // Left wall (x = -14; side local +x maps to world -z)
-    wall(side, 5.5, 0, 6.0);            // Chair left wall (z = -8.5 .. -2.5)
-    wall(side, -0.35, 0, 5.7);          // Entry foyer / Reception left wall (z = -2.5 .. 3.2)
-    windows(side, -5.85, 0, 5.3, 3);    // Accounting front-left windows (z = 3.2 .. 8.5)
+    wall(side, 2.5, 0, 12.0);           // Elevator Foyer + Wall Reception left wall (z = -8.5 .. 3.5)
+    windows(side, -6.0, 0, 5.0, 3);     // Accounting front-left windows (z = 3.5 .. 8.5)
     // Back wall (z = -8.5)
-    windows(f, -11.1, -8.5, 5.8, 4);    // Michael's Office back windows
-    windows(f, -6.5, -8.5, 3.4, 2);     // Conference Room left windows
-    wall(f, -3.3, -8.5, 3.0);           // Conference Room presentation wall
-    windows(f, -1.2, -8.5, 1.2, 1);     // Conference Room right window
-    wall(f, 3.5, -8.5, 8.2);            // Stairwell & back core solid wall
+    wall(f, -11.1, -8.5, 5.8);          // Elevator Foyer back wall
+    windows(f, -4.4, -8.5, 7.6, 5);     // Chairman's Office panoramic back windows
+    windows(f, 1.1, -8.5, 3.4, 2);      // Conference Room left windows
+    wall(f, 4.2, -8.5, 3.2);            // Conference Room presentation wall
+    windows(f, 6.7, -8.5, 1.8, 1);      // Conference Room right window
     wall(f, 10.8, -8.5, 6.4);           // Breakroom back wall (behind vending machines)
     // Front low cutaway sill (z = +8.5)
     box(f, white, 0, 0.095, depth / 2, width, 0.19, 0.16);
 
-    // ── 1. Michael's Office / Chairman (chair: x -14..-8.2, z -8.5..-2.5) ──
-    glass(-12.15, -2.5, 3.7, 0, 2.35);  // Front glass+blinds wall (door at x=-10.3..-8.2)
-    glass(-8.2, -5.5, 6.0, right, 2.5); // Divider between Chair & Conference Room
-    chair(f, -11.8, -3.9, Math.PI, 0x8d5738);
-    chair(f, -10.4, -3.9, Math.PI, 0x8d5738);
-    bookcase(side, 5.4, 0.42, 2.6, 2.05);
-    artwork(side, 7.3, 1.85, 0.16, 1.05);
-    lamp(f, -13.1, -7.5);
-    tree(f, -9.0, -7.6, 1.05);
+    // ── 1. Back-Left Elevator Foyer & Left-Wall Reception (reception: x -14..-8.2, z -8.5..3.5) ──
+    // Companion second elevator bank right beside primary liftDoor (-13.18, -6.2)
+    const lift2 = group(f, liftDoor.x, 0, -4.2, right);
+    box(lift2, ink, 0, 1.28, 0, 1.53, 2.56, 0.16);
+    for (const sign of [-1, 1]) {
+      box(lift2, trim, sign * 0.327, 1.1, 0.09, 0.63, 2.2, 0.06);
+      box(lift2, steel, sign * 0.327, 1.1, -0.09, 0.63, 2.2, 0.06);
+    }
+    box(lift2, 0xffd166, 0, 2.37, 0, 0.14, 0.1, 0.19, 'lit');
+    // Call-button panel between twin elevators
+    box(f, steel, -13.22, 1.12, -5.2, 0.06, 0.34, 0.18);
+    box(f, 0x5af6c7, -13.18, 1.17, -5.2, 0.03, 0.06, 0.06, 'lit');
+    // Elevator Foyer waiting sofa (with Office Cat at -10.5, -7.55), artwork & palm
+    sofa(f, -10.5, -7.6, 0, 2.25, 0x587488);
+    artwork(f, -10.5, 2.02, -8.35, 1.15);
+    tree(f, -8.85, -7.65, 1.0);
+    // Glass vestibule divider between Elevator Foyer and Reception Lobby (open entry x=-12.1..-9.4)
+    glass(-13.05, -2.5, 1.9, 0, 2.35);
+    glass(-8.8, -2.5, 1.2, 0, 2.35);
+    // Wall-mounted Reception Desk tucked against left wall with AOS logo behind Liv Smith (-13.0, 0.3)
+    box(side, ink, -0.3, 2.08, 0.16, 2.3, 0.8, 0.09);
+    plane(side, art.brand, -0.3, 2.08, 0.215, 1.88, 0.62);
+    box(side, 0xffe9b5, -0.3, 2.54, 0.22, 2.1, 0.05, 0.08, 'lit');
+    chair(f, -13.0, 0.3, right, 0x2c445c);
+    const recDesk = group(f, -13.15, 0, 0.3);
+    shadow(recDesk, 0.78, 0.042, 0, 2.2, 2.8);
+    const segs = 5;
+    for (let i = 0; i < segs; i++) {
+      const a = Math.PI * (-0.36 + (i / (segs - 1)) * 0.72);
+      const r = 1.12;
+      const sx = Math.cos(a) * r;
+      const sz = Math.sin(a) * r;
+      const seg = group(recDesk, sx, 0, sz, -a + right);
+      pad(seg, walnut, 0, 0.54, 0, 0.72, 1.04, 0.54);
+      for (let s = -2; s <= 2; s++) box(seg, oak, s * 0.13, 0.55, 0.28, 0.055, 0.96, 0.05);
+      pad(seg, white, 0, 1.09, 0, 0.76, 0.13, 0.64);
+    }
+    const recGear = group(f, -12.05, 0, 0.3, right);
+    monitor(recGear, 0, 0.04, art.chart, 0.72, 1.16);
+    papers(recGear, 0.4, 0.05, 1.16);
+    tree(recGear, -0.46, 0.04, 0.28, 1.16);
+    // Partition & copier separating Reception from front-left Accounting (quant)
+    partition(-11.95, 3.5, 4.1, 0, 1.48, 0x8d9aa6);
+    copier(-13.0, 2.95, right);
 
-    // ── 2. Conference Room (meeting: x -8.2..-0.6, z -8.5..-2.5) ──
-    glass(-5.4, -2.5, 5.6, 0, 2.35);    // Front glass+blinds wall (door at x=-2.6..-0.6)
-    glass(-0.6, -5.5, 6.0, right, 2.5); // East glass wall
-    for (let i = 0; i < 16; i++) box(f, walnut, -4.75 + i * 0.193, 1.62, -8.35, 0.12, 3.16, 0.12);
-    box(f, dark, -3.3, 1.88, -8.22, 2.86, 1.65, 0.095);
+    // ── 2. Back-Center Chairman's Office (chair: x -8.2..-0.6, z -8.5..-2.5) ──
+    glass(-8.2, -5.5, 6.0, right, 2.5);  // West glass+blinds wall
+    glass(-0.6, -5.5, 6.0, right, 2.5);  // East glass+blinds wall (divides Chair & Conference Room)
+    glass(-5.5, -2.5, 5.4, 0, 2.35);     // Front glass+blinds wall (wide door at x=-2.8..-0.6)
+    chair(f, -5.1, -3.9, Math.PI, 0x8d5738);
+    chair(f, -3.7, -3.9, Math.PI, 0x8d5738);
+    bookcase(f, -7.62, -5.3, 2.4, 2.05, right);
+    lamp(f, -7.35, -7.55);
+    tree(f, -1.35, -7.55, 1.05);
+
+    // ── 3. Back-Right Conference Room replacing Stairwell (meeting: x -0.6..7.6, z -8.5..-2.5) ──
+    glass(2.4, -2.5, 6.0, 0, 2.35);      // Front glass+blinds wall (wide door at x=5.4..7.6)
+    glass(7.6, -5.5, 6.0, right, 2.5);   // East glass wall (next to Breakroom)
+    for (let i = 0; i < 16; i++) box(f, walnut, 2.75 + i * 0.193, 1.62, -8.35, 0.12, 3.16, 0.12);
+    box(f, dark, 4.2, 1.88, -8.22, 2.96, 1.68, 0.095);
     if (k.live) {
       const screen = group(k.live);
       screen.userData.floorId = 1;
-      plane(screen, art.big, -3.3, 1.88, -8.16, 2.72, 1.52);
-      box(screen, 0xffe5ae, -3.3, 2.82, -8.16, 3.2, 0.08, 0.12, 'lit');
+      plane(screen, art.big, 4.2, 1.88, -8.16, 2.82, 1.54);
+      box(screen, 0xffe5ae, 4.2, 2.84, -8.16, 3.3, 0.08, 0.12, 'lit');
       k.conferenceScreen = screen;
     }
-    shadow(f, -3.3, 0.034, -5.3, 5.6, 2.8);
-    for (const x of [-4.6, -2.0]) box(f, ink, x, 0.43, -5.3, 0.24, 0.84, 0.96);
-    pad(f, oak, -3.3, 0.86, -5.3, 4.2, 0.14, 1.24);
-    box(f, walnut, -3.3, 0.94, -5.3, 3.4, 0.02, 0.2);
-    for (const x of [-4.9, -4.1, -3.3, -2.5, -1.7]) {
+    shadow(f, 4.2, 0.034, -5.3, 6.0, 2.8);
+    for (const x of [2.7, 5.7]) box(f, ink, x, 0.43, -5.3, 0.24, 0.84, 0.96);
+    pad(f, oak, 4.2, 0.86, -5.3, 4.6, 0.14, 1.26);
+    box(f, walnut, 4.2, 0.94, -5.3, 3.7, 0.02, 0.2);
+    for (const x of [2.4, 3.3, 4.2, 5.1, 6.0]) {
       chair(f, x, -6.35, 0, teal);
       chair(f, x, -4.25, Math.PI, teal);
       papers(f, x, -5.52, 0.94);
       mug(f, x + 0.22, -5.06, 0.94);
     }
-    tree(f, -1.15, -7.65, 0.9);
-
-    // ── 3. Entry Foyer & Iconic Curved Reception (reception: x -14..-8.2, z -2.5..3.2) ──
-    // AOS Wall Brand Plaque mounted above the reception waiting sofa (left wall)
-    box(side, ink, -1.5, 2.08, 0.16, 2.24, 0.78, 0.09);
-    plane(side, art.brand, -1.5, 2.08, 0.215, 1.82, 0.6);
-    sofa(f, -13.0, 1.5, right, 2.25, 0x587488);
-    tree(f, -13.15, 2.95, 0.76);
-    // Iconic Pam Beesly half-moon curved walnut/oak reception desk wrapping around Liv Smith (-9.3, 0.5)
-    chair(f, -9.3, 0.5, -right, 0x2c445c);
-    const deskCenter = group(f, -9.15, 0, 0.5);
-    shadow(deskCenter, -0.75, 0.042, 0, 2.35, 2.95);
-    const segs = 5;
-    for (let i = 0; i < segs; i++) {
-      const a = Math.PI * (0.62 + (i / (segs - 1)) * 0.76);
-      const r = 1.15;
-      const sx = Math.cos(a) * r;
-      const sz = Math.sin(a) * r;
-      const seg = group(deskCenter, sx, 0, sz, -a + right);
-      pad(seg, walnut, 0, 0.54, 0, 0.74, 1.04, 0.56);
-      for (let s = -2; s <= 2; s++) box(seg, oak, s * 0.13, 0.55, 0.29, 0.055, 0.96, 0.05);
-      pad(seg, white, 0, 1.09, 0, 0.78, 0.13, 0.66);
-    }
-    // Reception desktop gear on the middle front arc
-    const recGear = group(f, -10.18, 0, 0.5, -right);
-    monitor(recGear, 0, 0.04, art.chart, 0.72, 1.16);
-    papers(recGear, 0.42, 0.05, 1.16);
-    tree(recGear, -0.48, 0.04, 0.28, 1.16);
-    // Partition & copier separating Reception from front-left Accounting (quant)
-    partition(-11.95, 3.5, 4.1, 0, 1.48, 0x8d9aa6);
-    copier(-11.3, 2.95, Math.PI);
+    tree(f, 7.0, -7.65, 0.95);
 
     // ── 4. Main Bullpen & Front Window Desks (quant, cio, risk, macro) ──
-    // Companion facing desk in Macro (Zoe Tan at -4.2, companion at -0.88)
     station({ x: -0.88, z: 6.1, yaw: -right, room: 'macro', id: 99 });
-    // Risk Matrix double-sided freestanding display next to Risk Management clump
     const riskBoard = group(f, 1.92, 0, 3.25, -0.25);
     for (const x of [-0.55, 0.55]) box(riskBoard, ink, x, 0.56, 0, 0.07, 1.12, 0.07);
     box(riskBoard, dark, 0, 1.66, 0, 1.85, 1.18, 0.08);
     plane(riskBoard, art.matrix, 0, 1.66, 0.048, 1.74, 1.08);
     const riskBack = group(riskBoard, 0, 1.66, -0.048, Math.PI);
     plane(riskBack, art.risk, 0, 0, 0, 1.74, 1.08);
-    // Macro World Atlas display standing at the east side of Macro research (double-sided for isometric clarity)
     const atlasBoard = group(f, 1.45, 0, 6.1, -right);
     for (const x of [-0.62, 0.62]) box(atlasBoard, ink, x, 0.56, 0, 0.07, 1.12, 0.07);
     box(atlasBoard, dark, 0, 1.68, 0, 2.1, 1.24, 0.08);
     plane(atlasBoard, art.atlas, 0, 1.68, 0.048, 1.98, 1.14);
     const atlasBack = group(atlasBoard, 0, 1.68, -0.048, Math.PI);
     plane(atlasBack, art.atlas, 0, 0, 0, 1.98, 1.14);
-    // Front bullpen filing cabinets & greenery
     cabinets(-10.8, 8.05, 4, Math.PI);
     cabinets(-2.55, 8.05, 4, Math.PI);
     tree(f, -13.3, 7.8, 0.9);
     tree(f, -6.5, 7.8, 0.92);
     tree(f, 1.8, 7.8, 0.85);
 
-    // ── 5. Middle Spine: Stairwell, Kitchen & Men's/Women's Restrooms (x 2.4..7.6) ──
-    // Back Stairwell enclosure (x 2.4..5.2, z -8.5..-2.7)
-    drywall(2.4, -5.6, 5.8, right, 2.55);
-    drywall(5.2, -5.6, 5.8, right, 2.55);
-    drywall(3.8, -2.7, 2.8, 0, 2.55);
-    box(f, 0x3b8a5a, 3.8, 2.34, -2.58, 0.58, 0.2, 0.05, 'lit'); // EXIT sign
-    for (let s = 0; s < 8; s++) {
-      box(f, 0xb7c0c7, 3.8, 0.14 + s * 0.24, -3.5 - s * 0.56, 2.4, 0.22, 0.54);
-    }
-    box(f, steel, 2.75, 1.35, -5.5, 0.06, 0.06, 4.4).rotation.x = 0.4;
-    // Coat & supply alcove east of stairwell (x 5.2..7.6)
-    cabinets(6.4, -7.95, 3, 0, true);
-    // Kitchen (x 2.4..7.6, z -0.4..3.6)
+    // ── 5. Middle Spine: Kitchen & Detailed Men's/Women's Restrooms (x 2.4..7.6) ──
     drywall(2.4, 1.9, 3.4, right, 1.75);
     drywall(5.0, 3.6, 5.2, 0, 2.15);
     const bar = group(f, 5.55, 0, 0.62);
@@ -440,54 +484,65 @@ function buildFloor(k, floor, art) {
     }
     box(bar, white, 0, 1.06, 0, 3.38, 0.11, 0.96);
     box(bar, steel, 0, 1.44, -0.42, 3.34, 0.62, 0.08);
-    // Microwave & espresso machine on kitchen counter
     box(bar, trim, 1.0, 1.44, 0.02, 0.96, 0.56, 0.58);
     box(bar, ink, 0.92, 1.44, 0.32, 0.66, 0.38, 0.05);
     pad(bar, ink, -0.95, 1.5, 0, 0.7, 0.76, 0.48);
     box(bar, steel, -0.95, 1.42, 0.25, 0.52, 0.34, 0.05);
     for (const x of [-0.95, -0.35, -0.05]) mug(bar, x, 0.3, 1.12);
-    // Stainless fridge next to counter
     box(f, steel, 3.35, 1.08, 0.62, 0.98, 2.16, 0.92);
     box(f, 0xd8e0e5, 3.35, 0.72, 1.1, 0.94, 1.38, 0.06);
     box(f, 0xd8e0e5, 3.35, 1.82, 1.1, 0.94, 0.64, 0.06);
     box(f, ink, 3.0, 1.02, 1.16, 0.04, 0.58, 0.06);
     box(f, ink, 3.0, 1.82, 1.16, 0.04, 0.34, 0.06);
-    // Round kitchen lunch table
     roundTable(4.9, 2.55, 0.58, 3);
 
-    // Men's & Women's Restrooms (x 2.4..7.6, z 3.6..8.5)
+    // Detailed Men's & Women's Restrooms (x 2.4..7.6, z 3.6..8.5)
     drywall(2.4, 6.05, 4.9, right, 1.65);
     drywall(5.0, 6.05, 4.9, right, 1.65);
     drywall(7.6, 6.05, 4.9, right, 1.65);
-    // Men's vanity & 2 stalls (left: x 2.4..5.0)
-    box(f, white, 3.7, 0.84, 4.02, 2.1, 0.12, 0.56);
-    box(f, trim, 3.7, 0.42, 4.02, 2.04, 0.78, 0.52);
-    box(f, 0xa8d0e4, 3.7, 1.48, 3.74, 1.9, 0.74, 0.04, 'glass');
-    for (const sx of [3.2, 4.2]) drum(f, 0xd6e1e8, sx, 0.91, 4.02, 0.42, 0.04, 0.36);
-    partition(3.7, 7.2, 1.6, right, 1.42, 0x5c7084);
-    for (const tx of [3.05, 4.35]) {
-      box(f, white, tx, 0.36, 7.92, 0.44, 0.52, 0.24);
-      drum(f, white, tx, 0.28, 7.56, 0.42, 0.42, 0.48);
+    // Subtle checkered ceramic floor tiles inside both restrooms
+    for (let tx = 0; tx < 6; tx++) {
+      for (let tz = 0; tz < 6; tz++) {
+        if ((tx + tz) % 2 === 0)
+          box(f, 0xcad4dc, 2.8 + tx * 0.86, 0.015, 4.0 + tz * 0.8, 0.82, 0.008, 0.76);
+      }
     }
-    // Women's vanity, stall & iconic pink/coral lounge armchair (right: x 5.0..7.6)
-    box(f, white, 6.3, 0.84, 4.02, 2.1, 0.12, 0.56);
-    box(f, trim, 6.3, 0.42, 4.02, 2.04, 0.78, 0.52);
-    box(f, 0xa8d0e4, 6.3, 1.48, 3.74, 1.9, 0.74, 0.04, 'glass');
-    for (const sx of [5.8, 6.8]) drum(f, 0xd6e1e8, sx, 0.91, 4.02, 0.42, 0.04, 0.36);
-    partition(6.5, 7.2, 1.6, right, 1.42, 0x5c7084);
-    box(f, white, 7.05, 0.36, 7.92, 0.44, 0.52, 0.24);
-    drum(f, white, 7.05, 0.28, 7.56, 0.42, 0.42, 0.48);
-    sofa(f, 5.78, 6.35, right, 1.12, 0xe28a9b); // Iconic Women's Room pink armchair!
+    // Men's Restroom (left: x 2.4..5.0): LED vanity, 1 full stall w/ latch & detailed toilet, 2 urinals w/ divider
+    restroomVanity(3.7, 0x4ea3e0);
+    partition(3.72, 7.55, 1.75, right, 1.48, 0x566a7d);
+    partition(3.1, 6.68, 1.15, 0, 1.48, 0x5e7388);
+    box(f, 0xc5d2dc, 3.56, 0.86, 6.62, 0.12, 0.05, 0.05); // Stall door latch
+    toilet(3.04, 7.72);
+    // 2 wall-mounted ceramic urinals with privacy screen on right side of Men's Room
+    partition(4.36, 7.9, 0.75, right, 1.15, 0x6f8396);
+    for (const ux of [4.06, 4.66]) {
+      box(f, white, ux, 0.78, 8.2, 0.34, 0.56, 0.24);
+      drum(f, 0xdbe5ec, ux, 0.68, 8.08, 0.24, 0.34, 0.18);
+      pole(f, 0xb5c3ce, ux, 1.16, 8.24, 0.045, 0.18, 0.045);
+    }
+    // Women's Restroom (right: x 5.0..7.6): LED vanity, 1 full stall w/ detailed toilet & plush pink lounge corner
+    restroomVanity(6.3, 0xe57f96);
+    partition(6.32, 7.55, 1.75, right, 1.48, 0x7c6878);
+    partition(6.95, 6.68, 1.15, 0, 1.48, 0x8a7586);
+    box(f, 0xd8c8d4, 6.49, 0.86, 6.62, 0.12, 0.05, 0.05); // Stall door latch
+    toilet(6.98, 7.72);
+    // Iconic Women's Room lounge corner: cream rug, plush coral-pink armchair, brass table w/ orchid & corner lamp
+    pad(f, 0xf3e8e2, 5.66, 0.024, 6.55, 1.12, 0.025, 1.95);
+    sofa(f, 5.65, 6.32, right, 1.08, 0xe28a9b);
+    drum(f, 0xc79b52, 5.66, 0.3, 7.36, 0.08, 0.56, 0.08);
+    drum(f, 0xfff6f0, 5.66, 0.59, 7.36, 0.44, 0.05, 0.44);
+    pot(f, 0xe8a5b5, 5.66, 0.69, 7.36, 0.16, 0.15, 0.16);
+    ball(f, 0xf7c5d3, 5.66, 0.84, 7.36, 0.18, 0.16, 0.18);
+    lamp(f, 5.42, 7.98, 1.62);
 
     // ── 6. Right Wing: Breakroom, Annex (eng) & Toby's Audit Nook (audit) ──
-    // Breakroom (x 7.6..14.0, z -8.5..-3.0)
     drywall(7.6, -5.75, 5.5, right, 2.15);
     drywall(11.9, -3.0, 4.2, 0, 2.15); // Doorway open at x = 7.6..9.8
     vendingMachine(9.1, -7.82, 0x2e64a8, 0x76d6ff);
     vendingMachine(10.6, -7.82, 0xb53c3c, 0xffb766);
     vendingMachine(12.1, -7.82, 0x2f3c4e, 0x7be0a5);
-    roundTable(9.5, -5.1, 0.56, 2);
-    roundTable(12.2, -5.1, 0.56, 2);
+    roundTable(9.62, -5.1, 0.52, 2, Math.PI);
+    roundTable(12.32, -5.1, 0.52, 2, Math.PI);
     tree(f, 13.3, -3.75, 0.85);
 
     // Annex Engineering (eng: x 7.6..14.0, z -3.0..3.8)
@@ -504,7 +559,7 @@ function buildFloor(k, floor, art) {
     bookcase(f, 13.5, -0.8, 2.1, 1.85, -right);
 
     // Far-Right Audit Nook / Toby's Corner (audit: x 7.6..14.0, z 3.8..8.5)
-    partition(11.9, 3.8, 4.2, 0, 1.65, 0x8996a3); // Cubicle divider (open entry at x = 7.6..9.8)
+    partition(11.9, 3.8, 4.2, 0, 1.65, 0x8996a3);
     cabinets(13.5, 6.0, 4, -right, true);
     tree(f, 8.35, 7.65, 0.96);
   }

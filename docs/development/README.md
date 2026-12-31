@@ -194,3 +194,4 @@
 - [HQ 0.5.45 1F 共用營運區排程健康看板與 2F 風險管理部 CRO 研究投影（AOS_OPS_STATUS_V1 / AOS_CRO_RESEARCH_STATUS_V1）](HQ_V0545.md)
 - [HQ 0.5.46 1F 排程健康看板補齊 Daily Quant Pipeline（13 條）與 2F 獨立稽核部 AI 影子研究投影（AOS_SHADOW_RESEARCH_STATUS_V1）](HQ_V0546.md)
 - [HQ 0.5.47 單層研究總部經典辦公室平面（1F 10 部門與 16 成員整併）](HQ_V0547.md)
+- [HQ 0.5.48 單層平面精修、精細男女洗手間與休息區自動訪客動線](HQ_V0548.md)
