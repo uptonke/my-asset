@@ -124,8 +124,56 @@ def capture(root, day):
             print(source, "UNAVAILABLE")
 
 
+LABELS = {
+    "BFI82U": "上市法人", "CBC": "央行匯率", "OMO": "央行定存單", "CNA_FX": "台北外匯成交額",
+    "DGS2": "美債 2 年", "DGS10": "美債 10 年", "DTWEXBGS": "廣義美元", "DCOILWTICO": "WTI",
+    "CHIP": "半導體類指數", "EXPORT": "出口", "CPI": "消費者物價", "IP": "工業生產", "UNEMP": "失業率",
+}
+
+
+def summary(day, slot, lines):
+    report = [f"### 市場資料交付 · {day}（臺北）· {slot}", "", *lines, ""]
+    if path := os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(path, "a", encoding="utf-8") as output:
+            print("\n".join(report), file=output)
+    else:
+        print("\n".join(report))
+
+
+def skipped(day, slot):
+    enabled = [name for name in ("AOS_MACRO_ENABLED", "AOS_LIQUIDITY_ENABLED") if os.getenv(name) == "true"]
+    if not enabled:
+        summary(day, slot, ["市場資料未啟用。"])
+        return
+    message = "、".join(enabled) + " 已開啟，但市場資料全部跳過。請確認 AOS_MARKET_CONTEXT_ENABLED=true。"
+    summary(day, slot, [message])
+    print("::error title=市場資料開關不一致::" + message)
+    raise RuntimeError("CONTEXT_SWITCH")
+
+
+def receipt(day, slot, statuses):
+    delivered = sum(s in ("PRESENT", "STORED") for s in statuses.values())
+    missing = [key for key, s in statuses.items() if s not in ("PRESENT", "STORED", "CLOSED")]
+    lines = [f"已確認入庫 {delivered}/{len(statuses)} 項（僅計已啟用來源）。入庫日不代表觀測日。"]
+    if missing:
+        timing = "等待 18:00 補試" if slot == "primary" else "補試後仍缺件"
+        message = timing + " · " + "、".join(missing)
+        lines.append(message)
+        level = "warning" if slot == "primary" else "error"
+        print(f"::{level} title=市場資料缺件::{message}")
+    lines.extend(["", "| 指標 | 來源 | 交付狀態 |", "|---|---|---|"])
+    states = {"PRESENT": "已存在", "STORED": "本次入庫", "CLOSED": "休市或週末",
+              "INVALID": "驗證失敗", "MISSING": "未取得", "DISABLED": "未啟用"}
+    for key, label in LABELS.items():
+        state = states.get(statuses.get(key, "DISABLED"), "未確認")
+        lines.append(f"| {label} | {key} | {state} |")
+    summary(day, slot, lines)
+    if missing and slot == "retry":
+        raise RuntimeError("MISSING_CONTEXT " + ",".join(missing))
+
+
 def store(root, day, slot):
-    missing = []
+    statuses = {}
     with writer() as conn:
         for source, parse in sources().items():
             path = root / feed(source)
@@ -136,21 +184,22 @@ def store(root, day, slot):
                 values, body = None, None
             status = conn.execute("select aos_close.context_store(%s,%s,%s,%s)",
                                   (day, source, values, body)).fetchone()[0]
-            print(day, source, status)
-            if status not in ("PRESENT", "STORED", "CLOSED"):
-                missing.append(source)
-    if missing and slot == "retry":
-        raise RuntimeError("MISSING_CONTEXT " + ",".join(missing))
+            statuses[source] = "INVALID" if status == "MISSING" and path.exists() else status
+    for source, status in statuses.items():
+        print(day, source, status)
+    receipt(day, slot, statuses)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("step", choices=["capture", "store"])
+    parser.add_argument("step", choices=["capture", "store", "skipped"])
     parser.add_argument("slot", choices=["primary", "retry"])
     args = parser.parse_args()
     day = window(datetime.now(TAIPEI), args.slot)
     root = Path("market-" + day)
-    if args.step == "capture":
+    if args.step == "skipped":
+        skipped(day, args.slot)
+    elif args.step == "capture":
         root.mkdir()
         capture(root, day)
     else:

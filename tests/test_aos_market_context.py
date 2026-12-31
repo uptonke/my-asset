@@ -1,4 +1,5 @@
 import json
+from io import StringIO
 import unittest
 from unittest.mock import patch
 from tempfile import TemporaryDirectory
@@ -82,6 +83,7 @@ class MarketContext(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     market.liquidity_url(kind, DAY)
 
+
 class MacroContext(unittest.TestCase):
     def test_fred(self):
         csv = "observation_date,DGS2\n2026-12-24,0.00\n2026-12-25,\n"
@@ -126,3 +128,62 @@ class MacroContext(unittest.TestCase):
             market.capture(Path(d), DAY)
             self.assertEqual(call.call_count, 8)
             self.assertEqual({f.name for f in Path(d).iterdir()}, {"CBC","BFI82U","MOEA","CHIP",*market.macro.FRED})
+
+
+class DeliveryReceipts(unittest.TestCase):
+    def setUp(self):
+        output = patch("sys.stdout", new_callable=StringIO)
+        self.output = output.start()
+        self.addCleanup(output.stop)
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.summary = self.root / "summary"
+        env = patch.dict(market.os.environ, GITHUB_STEP_SUMMARY=str(self.summary),
+                         AOS_LIQUIDITY_ENABLED="false", AOS_MACRO_ENABLED="false")
+        env.start()
+        self.addCleanup(env.stop)
+
+    def test_disabled_and_conflict(self):
+        market.skipped(DAY, "primary")
+        self.assertIn("未啟用", self.summary.read_text())
+        for name in ["AOS_MACRO_ENABLED", "AOS_LIQUIDITY_ENABLED"]:
+            with patch.dict(market.os.environ, {name: "true"}):
+                with self.assertRaisesRegex(RuntimeError, "CONTEXT_SWITCH"):
+                    market.skipped(DAY, "retry")
+        self.assertIn("AOS_MARKET_CONTEXT_ENABLED", self.summary.read_text())
+        self.assertIn("::error", self.output.getvalue())
+
+    @patch.dict(market.os.environ, AOS_LIQUIDITY_ENABLED="true", AOS_MACRO_ENABLED="true")
+    def test_all_sources_and_closure(self):
+        statuses = dict.fromkeys(market.sources(), "PRESENT")
+        statuses.update(OMO="CLOSED", CBC="STORED")
+        market.receipt(DAY, "retry", statuses)
+        report = self.summary.read_text()
+        self.assertIn("12/13", report)
+        self.assertIn("休市", report)
+        for key in statuses:
+            self.assertIn(key, report)
+
+    @patch("aos.market_context.writer")
+    def test_missing_then_retry(self, writer):
+        (self.root / "CBC").write_text("PRIVATE_SENTINEL")
+        result = writer.return_value.__enter__.return_value.execute.return_value
+        result.fetchone.side_effect = [("PRESENT",), ("MISSING",)] * 2
+        market.store(self.root, DAY, "primary")
+        self.assertIn("18:00", self.summary.read_text())
+        self.assertIn("::warning", self.output.getvalue())
+        with self.assertRaisesRegex(RuntimeError, "MISSING_CONTEXT CBC"):
+            market.store(self.root, DAY, "retry")
+        report = self.summary.read_text()
+        self.assertIn("補試後仍缺件", report)
+        self.assertIn("驗證失敗", report)
+        self.assertNotIn("PRIVATE_SENTINEL", report)
+
+    @patch("aos.market_context.writer")
+    def test_failed_commit_never_claims_delivery(self, writer):
+        writer.return_value.__enter__.return_value.execute.return_value.fetchone.return_value = ("STORED",)
+        writer.return_value.__exit__.side_effect = RuntimeError("DATABASE_UNCONFIRMED")
+        with self.assertRaisesRegex(RuntimeError, "DATABASE_UNCONFIRMED"):
+            market.store(self.root, DAY, "primary")
+        self.assertFalse(self.summary.exists())
