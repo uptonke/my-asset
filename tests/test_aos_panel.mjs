@@ -31,8 +31,8 @@ function setup(change = () => {}, mutate = () => {}, status, google = () => {}) 
     const text = JSON.stringify(turn);
     if (n%3 === 0) {
       const data = { modelVersion:'gemini-helium', usageMetadata:{ promptTokenCount:100,
-      candidatesTokenCount:40,thoughtsTokenCount:body.generationConfig.maxOutputTokens > 512 ? 2000 : 0,
-      totalTokenCount:body.generationConfig.maxOutputTokens > 512 ? 2140 : 140 }, candidates:[{ finishReason:'STOP',content:{ role:'model',parts:[{ text }] } }] };
+      candidatesTokenCount:40,thoughtsTokenCount:body.generationConfig.maxOutputTokens > 1024 ? 2000 : 800,
+      totalTokenCount:body.generationConfig.maxOutputTokens > 1024 ? 2140 : 940 }, candidates:[{ finishReason:'STOP',content:{ role:'model',parts:[{ text }] } }] };
       google(data);
       return Response.json(data);
     }
@@ -59,10 +59,10 @@ test('free preview binds six role calls and exact rounded costs',async () => {
   const {send,calls,generate} = setup();
   const p = await send();
   assert.equal(calls.length,0);
-  assert.equal(p.reserved_usd_micros,2*(8192+1024)+4*(1536+256));
+  assert.equal(p.reserved_usd_micros,2*(8192+2048)+4*(1536+256));
   const result = await generate(p);
   assert.equal(result.attempts,6);
-  assert.equal(result.estimated_usd_micros,2*180+4*33);
+  assert.equal(result.estimated_usd_micros,2*1780+4*33);
   assert.deepEqual(result.case.turns.map(t=>t.reply_to),[[],[1],[1,2],[2,3],[4],[4,5]]);
   assert.ok(calls[3].input.turns[1].text.includes('核對時間1？'));
   assert.equal(calls[1].endpoint,'https://api.openai.com/v1/responses');
@@ -248,9 +248,9 @@ test('thinking profiles bind wire settings, metered reasoning, reservations and 
   const s = setup();
   s.env.AOS_DEBATE_BUDGET = JSON.stringify({...budget,input_rate:1500000,output_rate:7500000});
   s.env.AOS_PANEL_MAX_USD_MICROS = '100000';
-  for (const [depth,limits,total] of [['low-none-off',[512,512,512],39424],
-    ['medium-medium-low',[3072,1536,1024],79360],['high-high-high',[4096,2048,1536],95744],
-    ['low-low-medium',[512,1024,1280],40704]]) {
+  for (const [depth,limits,total] of [['low-none-off',[1024,512,512],47104],
+    ['medium-medium-low',[3584,1536,1024],87040],['high-high-high',[4352,2048,1536],99584],
+    ['low-low-medium',[1024,1024,1280],48384]]) {
     const p = await s.send({action:'prepare',depth});
     assert.equal(p.depth,depth);
     assert.equal(p.reserved_usd_micros,total);
@@ -273,7 +273,7 @@ test('thinking profiles bind wire settings, metered reasoning, reservations and 
     assert.equal(claude.output_config.effort,a==='off'?undefined:a);
     assert.deepEqual([google.generationConfig.maxOutputTokens,openai.max_output_tokens,claude.max_tokens],limits);
     assert.ok(!JSON.stringify(result).includes('hidden reasoning'));
-    assert.equal(result.usage[0].output,g==='low'?40:2040);
+    assert.equal(result.usage[0].output,g==='low'?840:2040);
     assert.equal(result.usage[1].output,o==='none'?40:800);
     assert.equal(result.usage[2].output,a==='off'?40:800);
   }
@@ -297,8 +297,8 @@ test('all 48 profiles reconcile with the six-call budget, including the exact ca
   const s = setup();
   const rates = {...budget,input_rate:1500000,output_rate:7500000,max_usd_micros:50000};
   s.env.AOS_DEBATE_BUDGET = JSON.stringify(rates);
-  s.env.AOS_PANEL_MAX_USD_MICROS = '95744';
-  for (const [g,google] of Object.entries({low:32256,medium:70656,high:86016})) {
+  s.env.AOS_PANEL_MAX_USD_MICROS = '99584';
+  for (const [g,google] of Object.entries({low:39936,medium:78336,high:89856})) {
     for (const [o,openai] of Object.entries({none:3584,low:4096,medium:4608,high:5120})) {
       for (const [a,claude] of Object.entries({off:3584,low:4096,medium:4352,high:4608})) {
         const p = await s.send({action:'prepare',depth:[g,o,a].join('-')});
@@ -307,7 +307,7 @@ test('all 48 profiles reconcile with the six-call budget, including the exact ca
       }
     }
   }
-  s.env.AOS_PANEL_MAX_USD_MICROS = '95743';
+  s.env.AOS_PANEL_MAX_USD_MICROS = '99583';
   const blocked = await s.send({action:'prepare',depth:'high-high-high'});
   assert.equal(blocked.enabled,false);
   assert.throws(()=>validatePreview(blocked,true));
@@ -355,9 +355,9 @@ test('Google rejection reports a bounded cause and never continues or retries',a
     ['PARTS',d=>d.candidates[0].content.parts[0].thought=true],
     ['USAGE',d=>delete d.usageMetadata.totalTokenCount],
     ['USAGE',d=>d.usageMetadata.totalTokenCount++],
-    ['INPUT_LIMIT',d=>Object.assign(d.usageMetadata,{promptTokenCount:8193,totalTokenCount:8233})],
+    ['INPUT_LIMIT',d=>Object.assign(d.usageMetadata,{promptTokenCount:8193,totalTokenCount:9033})],
     ['CANDIDATES',d=>d.candidates=[]],
-    ['OUTPUT_LIMIT',d=>Object.assign(d.usageMetadata,{thoughtsTokenCount:473,totalTokenCount:613})],
+    ['OUTPUT_LIMIT',d=>Object.assign(d.usageMetadata,{thoughtsTokenCount:985,totalTokenCount:1125})],
   ]) {
     const s = setup(undefined,undefined,undefined,change);
     const result = await s.generate(await s.send());
