@@ -42,6 +42,7 @@ try {
       const input = JSON.parse(wire.input ?? wire.messages?.[0].content ?? wire.contents[0].parts[0].text);
       const turn = { text:'合成發言 ' + modelCalls, stance:'OPEN', refs:['N2'], reviews:'UI' };
       const schema = wire.generationConfig?.responseJsonSchema ?? wire.text?.format.schema ?? wire.output_config.format.schema;
+      if (wire.input) turn.text = 'N1 缺乏盤中價量資料。';
       for (const id of input.reply_to) if (Object.hasOwn(schema.properties,'reply_' + id)) turn['reply_' + id] = '如何核對' + id + '？';
       const text = JSON.stringify(turn);
       const usage = {input_tokens:100,output_tokens:40};
@@ -308,6 +309,13 @@ try {
     await page.screenshot({path:path.join(output,label+'-panel-preview.png')});
     await page.click('#debate-confirm');
     await debate.locator('article').nth(5).filter({hasText:'claude-haiku-5-5'}).waitFor();
+    const research = debate.locator('.panel-research');
+    await research.filter({hasText:'研究摘要 · 尚無定論'}).filter({hasText:'稽核結論 #6'}).waitFor();
+    await research.locator('summary').filter({hasText:'稽核待核對'}).click();
+    await research.getByText(/#5 N1 .*未引用/).waitFor();
+    assert.ok(await research.evaluate(el=>el.scrollWidth <= el.clientWidth));
+    await research.scrollIntoViewIfNeeded();
+    await page.screenshot({path:path.join(output,label+'-panel-audit.png')});
     assert.equal(modelCalls,9);
     await debate.getByRole('button',{name:'清除紀錄'}).click();
     const agenda = hq.locator('.meeting-agenda');

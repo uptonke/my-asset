@@ -199,3 +199,38 @@ test('CRO validation stops before the auditor and identifies only the rejected f
     assert.doesNotMatch(JSON.stringify(result),/時間不符/);
   }
 });
+
+test('HQ audits linked replies separately from votes and traces gaps to the speaker', async () => {
+  const { auditPanel } = await import('../assets/hq/panel-audit.mjs');
+  const turns = Array.from({length:6},(_,i)=>({
+    role:['CIO','CRO','AUDITOR'][i%3],stance:'AGAINST',refs:['N1','N2'],
+    text:'仍無法歸因。｜逐則：N1 採用，間接傳導；N2 採用，間接傳導'
+  }));
+  turns[1].text = '時序不明。｜回應#1 如何排除資金輪動與盤中時序影響？';
+  turns[2].text = 'N1、N2為間接傳導。｜逐則：N1 採用，間接傳導；N2 排除，關聯不足';
+  turns[4].text = '保留。｜回應#4 N1、N2仍未排除資金輪動，如何核對盤中時序？｜逐則：N1 採用，間接傳導；N2 採用，間接傳導';
+  turns[4].refs = ['N1'];
+  turns[5].text = '需補外資期貨。｜逐則：N1 採用，間接傳導；N2 保留，證據不足';
+  const a = auditPanel(turns);
+  assert.match(a.flags[2].join(),/N2.*間接傳導.*排除/);
+  assert.match(a.flags[4].join(),/N2.*未引用/);
+  assert.match(a.flags[4].join(),/#2.*資金輪動/);
+  assert.deepEqual(a.gaps,['#6 需補外資期貨。']);
+  assert.deepEqual(a.agree,['N1 · 採用，間接傳導']);
+  assert.match(a.differ[0],/N2.*#4.*#5.*#6/);
+  assert.deepEqual(a.votes,[0,3,0]);
+});
+
+test('HQ keeps mixed stances, negation, exact IDs and absent evidence distinct',async () => {
+  const { auditPanel } = await import('../assets/hq/panel-audit.mjs');
+  const turns = Array.from({length:6},()=>({stance:'OPEN',refs:['N10'],text:'N10 並非間接傳導。｜逐則：N1 排除，關聯不足；N10 排除，關聯不足'}));
+  turns[3].stance = 'FOR';
+  turns[4].stance = 'AGAINST';
+  const a = auditPanel(turns);
+  assert.deepEqual(a.votes,[1,1,1]);
+  assert.deepEqual(a.flags.flat(),[]);
+  assert.deepEqual(a.gaps,[]);
+  turns[0].text = 'TWSE 與 TPEX。';
+  turns[0].refs = ['TWSE'];
+  assert.match(auditPanel(turns).flags[0].join(),/TPEX.*未引用/);
+});
