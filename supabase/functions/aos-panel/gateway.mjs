@@ -88,7 +88,7 @@ export function createPanel(env,fetcher=fetch) {
     } catch { return fail('DISABLED',503); }
     const source = request.source ?? 'SAMPLE', day = taipeiDay(Date.now());
     let topic;
-    try { topic = request.source ? await publicTopic(source,env,req,fetcher) : sample; }
+    try { topic = request.source ? await publicTopic(source,env,req,fetcher,Date.now(),true) : sample; }
     catch { return fail('SOURCE_UNAVAILABLE',409); }
     const ids = Object.keys(topic.evidence), count = ids.filter(k=>/^N[0-9]+$/.test(k)).length;
     const system = rules + 'refs 至少填一個證據編號，不可重複。' + (count ? '依序檢查每則新聞，reviews 填 ' + count + ' 個大寫代碼，直接連成字串，不加空格或標點。' + JSON.stringify(reasons) : '');

@@ -95,7 +95,22 @@ function contextLines(c, day) {
   };
 }
 
-export async function publicTopic(source, env, req, fetcher, now = Date.now()) {
+function sensitivity(c, day) {
+  const labels = { DGS2:'DGS2', DGS10:'DGS10', CBC:'央行 USD/TWD', DCOILWTICO:'WTI' };
+  if (c.as_of !== day || Object.keys(c.sensitivity).sort().join() !== 'CBC,DCOILWTICO,DGS10,DGS2') throw Error('HISTORY');
+  const rows = Object.entries(labels).map(([id,label]) => {
+    const {n,last,beta} = c.sensitivity[id];
+    if (!Number.isInteger(n) || n < 0 || n > 88 ||
+        (n === 0 ? last !== null : !recent(last,day,88) || last >= day || last > c.day) ||
+        (beta !== null && (n < 30 || !Number.isFinite(beta)))) throw Error('HISTORY');
+    const value = n < 30 ? '樣本不足' : !recent(last,day) ? '已過期' :
+      beta === null ? '因子無變異' : beta.toFixed(4);
+    return label + ' ' + value + '（n=' + n + (last ? '，末日' + last : '') + '）';
+  });
+  return '歷史敏感度｜臺北今日前90日，前一交易日已入庫變動對次日加權報酬的單因子斜率（百分點）。FRED 美債每升10基點，匯率及 FRED WTI 每升1%。至少30組，僅描述關聯，不推論因果或方向。' + rows.join('；');
+}
+
+export async function publicTopic(source, env, req, fetcher, now = Date.now(), panel = false) {
   const day = taipeiDay(now);
   async function read(name) {
     const response = await fetcher(env('SUPABASE_URL') + '/rest/v1/rpc/' + name, {
@@ -107,7 +122,7 @@ export async function publicTopic(source, env, req, fetcher, now = Date.now()) {
   }
   const [m, c] = await Promise.all([
     source === 'CLOSE' ? null : read('aos_latest_morning_v1'),
-    source === 'MORNING' ? null : read('aos_debate_close_v2'),
+    source === 'MORNING' ? null : read(panel ? 'aos_debate_close_v3' : 'aos_debate_close_v2'),
   ]);
   if (source !== 'CLOSE' && (m?.version !== 'AOS_MACRO_BRIEF_V2' || !recent(m.date, day) ||
       !Number.isSafeInteger(m.at) || m.at > now || taipeiDay(m.at) !== m.date ||
@@ -138,7 +153,8 @@ export async function publicTopic(source, env, req, fetcher, now = Date.now()) {
     proposition:'現有證據足以判斷這些事件對台股的影響方向。',
     evidence:news,
   };
-  const { index, flow } = contextLines(c, day);
+  const { index:market, flow } = contextLines(c, day);
+  const index = panel ? market + '；' + sensitivity(c, day) : market;
   const label = mode + (c.day < day ? '今日無已核對收盤，最近入庫 ' : '已入庫 ') + c.day + '（非即時）｜';
   if (source === 'CLOSE') return {
     question:label + '市場資金流與匯率能否代表整體風險偏好？',
