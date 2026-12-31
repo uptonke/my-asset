@@ -45,7 +45,7 @@ const vendingLeft = point(1, 9.5, -6.7, Math.PI);
 const vendingRight = point(1, 11.8, -6.7, Math.PI);
 const cafeLeft = point(1, 8.85, -5.1, Math.PI / 2);
 const cafeRight = point(1, 11.55, -5.1, Math.PI / 2);
-const breakroomStaff = [5, 7, 8, 9, 10, 11];
+const breakroomStaff = [5, 7, 8, 9, 10];
 export const ambient = [
   { ...lobby, name: 'Liv Smith', kind: 'reception', jacket: 0x008780, skin: 0xf3bd96, hair: 0x482733, style: 'bun' },
   { ...point(1, -10.6, -4.4, 0), name: '警衛', kind: 'guard', jacket: 0x202f50, skin: 0xc98b60, hair: 0x231c19, style: 'part' },
@@ -243,7 +243,7 @@ export function life(start = 0) {
         if (session.other != null) busy.add(session.other);
       }
       for (const a of agents) {
-        if (a.monitor || a.assigned != null || a.id === pinnedId) busy.add(a.id);
+        if (a.monitor || a.assigned != null || a.revision > 0 || a.state === 'Blocked' || a.id === pinnedId) busy.add(a.id);
       }
       for (const [id, candidates] of officePeers) {
         if (busy.has(id)) continue;

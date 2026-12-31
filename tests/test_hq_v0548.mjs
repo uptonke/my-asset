@@ -64,6 +64,23 @@ test('v0.5.48 Breakroom vending area receives deterministic staff visits while r
     const scene = world.advance(i * 0.25, sim.read(i * 0.25), null, 7);
     assert.ok(Math.hypot(scene.people[7].x - leoHome.x, scene.people[7].z - leoHome.z) < 0.05);
   }
+
+  // Blocked or manually-resolved staff (Elle Reed id=11) must stay at desk with no ambient breakroom label
+  const simResolve = simulation();
+  const worldResolve = life(0);
+  const elleHome = staff[11];
+  for (let i = 0; i <= 120; i++) {
+    const t = i * 0.25;
+    let frame = simResolve.read(t);
+    if (i === 40 && frame.agents[11].state === 'Blocked') {
+      assert.equal(simResolve.act(t, frame.agents[11], 'resolve'), true);
+      frame = simResolve.read(t);
+    }
+    const scene = worldResolve.advance(t, frame);
+    const elle = scene.people[11];
+    assert.ok(Math.hypot(elle.x - elleHome.x, elle.z - elleHome.z) < 0.05);
+    assert.equal(elle.label, '');
+  }
 });
 
 test('v0.5.48 every staff seat connects via 1F A* route to new Elevator, Chairman, Meeting, and Breakroom vending area', () => {
