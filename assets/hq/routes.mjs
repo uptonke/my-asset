@@ -8,19 +8,23 @@ export const point = (floorId, x, z, yaw = 0) => ({ floorId, x, z, yaw });
 // Leave chair centres accessible from the aisle. Glass runs and partitions have real door gaps.
 const obstacles = {
   1: [
-    // Chairman office & Conference Room front glass/blinds walls (doors at x=-10..-8.8 and x=-2.5..-1.0)
-    [-14.0, -10.3, -2.8, -2.2],
+    // Back-left Elevator Foyer vestibule glass divider (open doorway x=-12.0..-9.5) & waiting sofa
+    [-14.0, -12.1, -2.8, -2.2],
+    [-9.4, -8.2, -2.8, -2.2],
+    [-11.8, -9.2, -8.2, -7.0],
+    // Back-center Chairman office (chair: -8.2..-0.6, door at x=-2.8..-1.0) & executive desk
     [-8.55, -7.85, -8.5, -2.2],
-    [-8.2, -2.6, -2.8, -2.2],
     [-0.95, -0.25, -8.5, -2.2],
-    // Chairman office desk
-    [-12.7, -9.6, -6.2, -5.0],
-    // Conference Room staff desks & central oak conference table
-    [-6.9, -5.7, -7.6, -3.2],
-    [-5.5, -1.1, -6.0, -4.6],
-    // Reception curved desk, waiting sofa & copier partition (doorway to Accounting at x=-9.5..-7.8)
-    [-10.8, -9.8, -0.8, 1.8],
-    [-13.8, -12.3, 0.2, 2.7],
+    [-8.2, -3.0, -2.8, -2.2],
+    [-6.0, -2.8, -6.2, -5.0],
+    // Back-right Conference Room replacing stairwell (meeting: -0.6..7.6, door at x=5.4..7.3)
+    [-0.6, 5.2, -2.8, -2.2],
+    [7.25, 7.95, -8.5, -2.2],
+    [0.7, 1.9, -7.6, -3.2],
+    [2.0, 6.4, -6.0, -4.6],
+    // Left-wall Reception counter around Liv Smith (-13.0, 0.3), copier & Accounting partition
+    [-12.4, -11.4, -0.9, 1.5],
+    [-13.8, -12.4, 2.4, 3.5],
     [-14.0, -9.8, 3.15, 3.85],
     // Front-left Accounting (quant) facing desk clump
     [-12.0, -9.6, 4.7, 7.5],
@@ -28,16 +32,15 @@ const obstacles = {
     [-6.8, -4.4, 0.3, 3.1],
     [-1.5, 0.9, 0.3, 3.1],
     [-3.7, -1.3, 4.7, 7.5],
-    // Middle spine: back stairwell enclosure, Kitchen counter & lunch table, front Restrooms enclosure
-    [2.2, 5.3, -8.5, -2.6],
+    // Middle spine: Kitchen counter & lunch table, front Restrooms enclosure (stairwell removed)
     [2.8, 7.3, 0.1, 1.2],
     [4.2, 5.6, 1.9, 3.2],
     [2.4, 7.6, 3.7, 8.5],
     // Right wing: Breakroom wall (door at x=8.0..9.6), vending machines & café tables
     [9.8, 14.0, -3.3, -2.7],
     [8.2, 13.8, -8.5, -7.2],
-    [8.9, 10.1, -5.7, -4.5],
-    [11.6, 12.8, -5.7, -4.5],
+    [9.2, 10.0, -5.5, -4.7],
+    [11.9, 12.7, -5.5, -4.7],
     // Annex Engineering desks, north server racks & east bookcase
     [9.4, 11.8, 0.4, 3.0],
     [10.0, 13.2, -2.9, -1.8],

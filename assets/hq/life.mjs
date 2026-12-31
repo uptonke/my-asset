@@ -26,9 +26,9 @@ const home = (a) => point(floorOf(a.room).id, a.x, a.z, a.yaw);
 const seats = staff.map(home);
 const deskSide = (id) => {
   const a = staff[id];
-  if (a.room === 'meeting') return point(1, -7.45, a.z + 0.64, Math.PI);
+  if (a.room === 'meeting') return point(1, 0.25, a.z + 0.64, Math.PI);
   if (a.route) return point(1, id === 15 ? -5.0 : 5.0, -1.0);
-  if (id === 0) return point(1, -11.1, -4.0, Math.PI);
+  if (id === 0) return point(1, -4.4, -3.9, Math.PI);
   if (id === 12) return point(1, 11.4, 4.5, 0);
   if (a.room === 'quant' || a.room === 'macro') return point(1, a.x, 4.2, 0);
   if (a.room === 'eng') return point(1, a.x, 3.3, Math.PI);
@@ -36,14 +36,19 @@ const deskSide = (id) => {
 };
 const conference = (i) =>
   i < 10
-    ? point(1, [-4.9, -4.1, -3.3, -2.5, -1.7][i % 5], i < 5 ? -4.25 : -6.35, i < 5 ? Math.PI : 0)
-    : point(1, -5.2 + (i - 10) * 0.9, -3.3, Math.PI);
-const lobby = point(1, -9.3, 0.5, -Math.PI / 2);
+    ? point(1, [2.4, 3.3, 4.2, 5.1, 6.0][i % 5], i < 5 ? -4.25 : -6.35, i < 5 ? Math.PI : 0)
+    : point(1, 2.2 + (i - 10) * 0.9, -3.3, Math.PI);
+const lobby = point(1, -13.0, 0.3, Math.PI / 2);
 const pantry = point(1, 3.6, 1.5, Math.PI / 2);
 const breakSpot = point(1, 3.6, 2.3, Math.PI / 2);
+const vendingLeft = point(1, 9.5, -6.7, Math.PI);
+const vendingRight = point(1, 11.8, -6.7, Math.PI);
+const cafeLeft = point(1, 8.85, -5.1, Math.PI / 2);
+const cafeRight = point(1, 11.55, -5.1, Math.PI / 2);
+const breakroomStaff = [5, 7, 8, 9, 10, 11];
 export const ambient = [
   { ...lobby, name: 'Liv Smith', kind: 'reception', jacket: 0x008780, skin: 0xf3bd96, hair: 0x482733, style: 'bun' },
-  { ...point(1, -11.5, -1.5, 0), name: '警衛', kind: 'guard', jacket: 0x202f50, skin: 0xc98b60, hair: 0x231c19, style: 'part' },
+  { ...point(1, -10.6, -4.4, 0), name: '警衛', kind: 'guard', jacket: 0x202f50, skin: 0xc98b60, hair: 0x231c19, style: 'part' },
   {
     ...point(1, 6.5, -1.0, 0),
     name: '工友',
@@ -53,7 +58,7 @@ export const ambient = [
     hair: 0x584331,
     style: 'curl',
   },
-  { ...point(1, -13.0, 1.5, Math.PI / 2), name: '辦公室貓', kind: 'cat' },
+  { ...point(1, -10.5, -7.55, 0), name: '辦公室貓', kind: 'cat' },
 ];
 const random = (id, slot) => {
   let n = Math.imul(id + 301, 2654435761) ^ Math.imul(slot + 11, 1597334677);
@@ -79,18 +84,18 @@ const nightAt = (t) => (555 + t / 6) % 1440 >= 1080 || (555 + t / 6) % 1440 < 42
 const make = (g) => ({ ...g, walking: false, sitting: true });
 const approval = (i) =>
   i < 2
-    ? point(1, -10.5 + 0.8 * i, -3.7, Math.PI)
-    : point(1, -9.2 + (i - 2) * 0.78, -2.0, Math.PI);
+    ? point(1, -5.0 + 1.2 * i, -3.9, Math.PI)
+    : point(1, -2.0 + (i - 2) * 0.78, -2.0, Math.PI);
 const patrol = [
-  point(1, -11.5, -1.5),
+  point(1, -10.6, -4.4),
   point(1, -3.0, 3.5),
-  point(1, 6.5, -1.0),
+  point(1, 8.8, -4.0),
   point(1, 8.5, 4.5),
 ];
 const sweepStops = [
-  point(1, -11.2, 2.4),
+  point(1, -10.4, 2.0),
   point(1, -3.0, 3.8),
-  point(1, 6.5, -1.2),
+  point(1, 10.6, -6.5),
   point(1, 8.5, 3.0),
 ];
 // Chairman (id=0) remains seated in her office receiving visits from department heads;
@@ -256,6 +261,22 @@ export function life(start = 0) {
           break;
         }
       }
+      // Deterministic Breakroom visits (vending machines & café tables) for non-busy staff.
+      const brSlot = Math.floor(t / 26);
+      const brLocal = t % 26;
+      if (brLocal >= 1 && brLocal < 23) {
+        const startA = Math.floor(random(131, brSlot) * breakroomStaff.length);
+        let picked = 0;
+        for (let k = 0; k < breakroomStaff.length && picked < 2; k++) {
+          const id = breakroomStaff[(startA + k) % breakroomStaff.length];
+          if (busy.has(id)) continue;
+          const sit = picked === 0 ? brLocal >= 11 : brLocal >= 9;
+          const seat = picked === 0 ? (sit ? cafeLeft : vendingLeft) : (sit ? cafeRight : vendingRight);
+          sessions.set(id, { seat, ambient: true, breakroom: true, sit });
+          busy.add(id);
+          picked++;
+        }
+      }
     }
     scene.meeting = '';
     scene.lit = false;
@@ -309,10 +330,14 @@ export function life(start = 0) {
       } else if (manual && done && p.restAt != null && id % 4 === 1 && t - p.restAt > 2 && t - p.restAt < 18)
         goal = breakSpot;
       const reached = travel(p, goal, dt, lift);
-      p.sitting = !!reached && !receiving && (goal === base ? !a.route : !!session?.group);
+      p.sitting = !!reached && !receiving && (goal === base ? !a.route : !!(session?.group || session?.sit));
       if (session && goal === session.seat && reached) {
         if (!session.ambient && !session.handoff) p.arrived ??= t;
-        p.chat = true;
+        if (session.breakroom) {
+          p.relax = true;
+        } else {
+          p.chat = true;
+        }
         if (session.group) {
           session.group.present.push(id);
           scene.meeting = session.group.name;
@@ -333,7 +358,11 @@ export function life(start = 0) {
             : p.walking
               ? '移動中'
               : p.relax
-                ? '短暫休息'
+                ? session?.breakroom
+                  ? session.sit
+                    ? '休息區小憩'
+                    : '販賣機小憩'
+                  : '短暫休息'
                 : '';
       if (p.queue) p.label = '候梯中 · 第 ' + p.queue + ' 位';
       if (session?.handoff) {
@@ -386,7 +415,7 @@ export function life(start = 0) {
     const slot = Math.floor(t / 120);
     const breakTime = t % 120 > 93 && random(18, slot) < 0.35;
     const welcome = t - lastDelivery < 1.4;
-    const stop = welcome ? lobby : (delivery ?? (breakTime ? pantry : lobby));
+    const stop = welcome ? lobby : (delivery ?? (breakTime ? (slot % 2 ? vendingLeft : pantry) : lobby));
     const reached = travel(liv, stop, dt, lift);
     liv.sitting = !!reached && stop === lobby && !welcome;
     liv.chat = welcome;
@@ -398,7 +427,7 @@ export function life(start = 0) {
       guard.beat = beat;
       guard.stop = patrol[Math.floor(random(17, beat) * patrol.length)];
     }
-    const checkpoint = duty ? point(1, -9.2, -2.0, Math.PI) : (guard.stop ?? patrol[0]);
+    const checkpoint = duty ? point(1, -2.0, -2.0, Math.PI) : (guard.stop ?? patrol[0]);
     travel(guard, checkpoint, dt, lift);
     guard.sitting = false;
     const cycle = Math.floor(t / (scene.night ? 16 : 46));

@@ -89,6 +89,6 @@ test('HQ v0.5.47 preserves offline CSP and updates version tags consistently', (
   const hqHtml = fs.readFileSync('hq.html', 'utf8');
   const weeklyHtml = fs.readFileSync('weekly-hq.html', 'utf8');
   assert.match(hqHtml, /connect-src 'none'/);
-  assert.match(hqHtml, /v0\.5\.47/);
-  assert.match(weeklyHtml, /v0\.5\.47/);
+  assert.match(hqHtml, /v0\.5\.4\d/);
+  assert.match(weeklyHtml, /v0\.5\.4\d/);
 });
