@@ -1,4 +1,5 @@
 import { cloudRoleLabel, cloudRoleVisual, cloudTeamView, cloudReviewView, cloudTasksView, croResearchView, dailyTaskView, engMemberView, engRoomView, isRealFirstMode, macroCompassView, memberCloudResearchView, memberMatchesStatus, opsMemberView, opsRoomView, placeSignal, quantView, realMemberStatus, realPendingCounts, riskView, shadowResearchView, taskHistoryView, weeklyAlertView } from './display.mjs?v=0546';
+import { debatePanel } from './debate.mjs';
 import { macroPanel } from './macro.mjs';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -671,7 +672,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     }
   }
   function updateMeetingBadge(frame, rebuilt = false) {
-    const label = frame.liveSession ? '研究中' : frame.cloudMeeting ? '回放' : '';
+    const label = frame.generating ? '辯論中' : frame.debate?.state.playing ? '辯論回放' : frame.liveSession ? '研究中' : frame.cloudMeeting ? '回放' : '';
     for (const badge of stage.querySelectorAll('.replay-badge')) {
       if (rebuilt || badge.textContent !== label) badge.textContent = label;
     }
@@ -1195,6 +1196,8 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       if (ev.source === 'live') return [name, ev.short];
     }
     if (id === 'meeting') {
+      if (frame.generating) return [name, 'Gemini · 生成中'];
+      if (frame.debate?.state.playing) return [name, 'Gemini · 辯論回放'];
       if (frame.liveSession) return [name, '雲端研究中 · 已入席 ' + frame.scene.liveGroup.present.length + ' / 3'];
       if (realFirst) return [name, frame.cloudMeeting ? '研究協作回放' : '待命中'];
       const group = frame.scene.discussions[0];
@@ -1412,6 +1415,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         const meetingStage = node('section', 'meeting-stage');
         meetingStage.hidden = true;
         detail.append(meetingStage);
+        if (frame.debate) detail.append(debatePanel(node, frame.debate));
         const replay = node('section', 'meeting-replay');
         replay.dataset.source = 'unknown';
         const panel = node('section', 'meeting-panel');
@@ -1820,6 +1824,7 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
         if (button.textContent !== label) button.textContent = label;
       }
       if (selected.id === 'meeting') {
+        detail.querySelector('.debate')?.render(frame);
         const simMeeting = detail.querySelector('.meeting-panel');
         if (simMeeting) simMeeting.hidden = realFirst || Boolean(frame.liveSession);
         detail.querySelector('.meeting-replay').hidden = Boolean(frame.liveSession);

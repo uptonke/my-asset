@@ -1,0 +1,95 @@
+const names = { CIO:'CIO 投資長', CRO:'CRO 風控長', AUDITOR:'研究稽核' };
+const stances = { FOR:'支持', AGAINST:'反對', OPEN:'保留' };
+
+export function debateController(refresh, reduced) {
+  let state = {}, timer;
+  function update(next) {
+    clearTimeout(timer);
+    state = next;
+    refresh();
+    if (state.playing && !document.hidden) {
+      timer = setTimeout(() => {
+        const index = state.index + 1;
+        update(index < state.turns.length ? { ...state, index } : { ...state, playing:false });
+      }, 3800);
+    }
+  }
+  window.addEventListener('message', event => {
+    if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'AOS_DEBATE') return;
+    const data = event.data;
+    if (data.turns) update({ ...data, index:0, playing:!reduced() });
+    else update(data);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (state.playing) update(state);
+  });
+  return {
+    get state() { return state; },
+    stop() { if (state.playing) update({ ...state, playing:false }); },
+    replay() { if (state.turns && !reduced()) update({ ...state, index:0, playing:true }); },
+    clear() { update({}); },
+  };
+}
+
+export function debatePanel(node, controller) {
+  const box = node('section', 'debate');
+  const title = node('h3', '', 'Gemini 辯論 · 合成議題');
+  const status = node('div', 'debate-status');
+  status.setAttribute('role', 'status');
+  const line = node('p', 'debate-line');
+  const preview = node('button', 'link', '預覽題目與費用');
+  preview.onclick = () => window.parent.postMessage('AOS_DEBATE_PREVIEW', location.origin);
+  const body = node('div');
+  const play = node('button', 'link');
+  play.onclick = () => controller.state.playing ? controller.stop() : controller.replay();
+  const clear = node('button', 'link', '清除紀錄');
+  clear.onclick = () => controller.clear();
+  box.append(title, status, line, preview, play, clear, body);
+  let previous, disabled, priorLive;
+  box.render = frame => {
+    const s = controller.state;
+    const busy = Boolean(frame.liveSession || frame.cloudMeeting?.playing || document.getElementById('reduced').checked);
+    if (previous === s && disabled === busy && priorLive === Boolean(frame.liveSession)) return;
+    priorLive = Boolean(frame.liveSession);
+    previous = s;
+    disabled = busy;
+    const active = s.pending || s.phase;
+    preview.hidden = Boolean(active || s.turns);
+    preview.disabled = Boolean(frame.liveSession);
+    play.hidden = !s.turns || busy;
+    clear.hidden = !s.turns;
+    play.textContent = s.playing ? '停止回放' : '重新播放';
+    const turn = s.playing && s.turns[s.index];
+    line.hidden = !turn;
+    line.textContent = turn ? turn.text : '';
+    status.textContent = s.failed ? '未取得完整結果。可能已計費，未自動重送。' :
+      s.pending ? '已確認 · 等待模型回應' :
+      s.phase ? '生成中 · ' + s.seq + '/' + s.total + ' · ' + names[s.phase] :
+      turn ? '回放 · ' + (s.index+1) + '/' + s.turns.length + ' · ' + names[turn.role] :
+      s.turns ? '已完成 · 估算 ' + s.cost : '固定公開樣本，不傳持倉。確認後才呼叫模型。';
+    if (body.dataset.ready === 'yes' && s.turns) {
+      for (const [i, row] of body.querySelectorAll('article').entries()) row.classList.toggle('speaking', s.playing && i === s.index);
+    } else if (s.turns) {
+      body.dataset.ready = 'yes';
+      const evidence = node('details');
+      evidence.append(node('summary', '', '合成證據'));
+      for (const [id, text] of Object.entries(s.topic.evidence)) evidence.append(node('p', '', id + ' · ' + text));
+      const positions = new Set(s.turns.slice(-3).map(t => t.stance));
+      const conclusion = positions.size === 1 && !positions.has('OPEN') ? '一致' + stances[[...positions][0]] :
+        positions.has('FOR') && positions.has('AGAINST') ? '仍有分歧' : '尚無定論';
+      body.append(node('p', '', s.topic.proposition), evidence, node('strong', '', '末輪立場 · ' + conclusion),
+        node('small', '', '模型意見，未核實因果關係。'));
+      for (const [i, t] of s.turns.entries()) {
+        const row = node('article', s.playing && i === s.index ? 'speaking' : '');
+        row.append(node('b', '', '#' + (i+1) + ' ' + names[t.role] + ' · ' + stances[t.stance]),
+          node('p', '', t.text), node('small', '', (t.reply_to.length ? '回應 ' + t.reply_to.join('、') + ' · ' : '') +
+            '引用 ' + (t.refs.join('、') || '無')));
+        body.append(row);
+      }
+    } else {
+      body.replaceChildren();
+      delete body.dataset.ready;
+    }
+  };
+  return box;
+}
