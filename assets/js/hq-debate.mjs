@@ -94,8 +94,11 @@ export function createDebate(client, owner, frame, apiKey) {
   dialog.oncancel = clear;
   window.addEventListener('message', async event => {
     const target = frame()?.contentWindow, uid = owner();
-    if (!uid || !target || event.source !== target || event.origin !== location.origin ||
-        event.data !== 'AOS_DEBATE_PREVIEW' || job || document.querySelector('dialog[open]')) return;
+    if (!target || event.source !== target || event.origin !== location.origin || event.data !== 'AOS_DEBATE_PREVIEW') return;
+    if (!uid || job || document.querySelector('dialog[open]')) {
+      target.postMessage({ type:'AOS_DEBATE', unavailable:!uid, busy:Boolean(uid) }, location.origin);
+      return;
+    }
     const controller = job = new AbortController();
     const current = () => job === controller && uid === owner() && target === frame()?.contentWindow;
     const notify = data => {
@@ -112,7 +115,14 @@ export function createDebate(client, owner, frame, apiKey) {
     }
     confirm.disabled = true;
     message.textContent = '正在核對預算，尚未呼叫模型。';
-    dialog.showModal();
+    try {
+      dialog.showModal();
+      notify({ previewOpen:true });
+    } catch {
+      notify({ unavailable:true });
+      clear();
+      return;
+    }
     const timer = setTimeout(() => controller.abort(), 15000);
     try {
       const p = await (await post({ action:'prepare' })).json();

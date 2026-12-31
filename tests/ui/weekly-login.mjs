@@ -197,6 +197,12 @@ try {
         window.removeEventListener('message', drop);
       }
       window.addEventListener('message', drop);
+      function dropPreview(event) {
+        if (event.data !== 'AOS_DEBATE_PREVIEW') return;
+        event.stopImmediatePropagation();
+        window.removeEventListener('message', dropPreview);
+      }
+      window.addEventListener('message', dropPreview);
     });
     await page.goto(origin + '/hq.html');
     if (label === 'mobile') {
@@ -235,6 +241,15 @@ try {
     const debate = hq.locator('.debate');
     const preview = debate.getByRole('button', { name:'預覽題目與費用' });
     await preview.click();
+    if (label === 'mobile') {
+      await debate.getByText('正在開啟免費預覽…').waitFor();
+      assert.ok(await preview.isDisabled());
+      const login = debate.getByRole('link', { name:'重新登入雲端 HQ' });
+      await login.waitFor();
+      assert.equal(await login.getAttribute('target'), '_top');
+      assert.equal(modelCalls, 0);
+      await preview.click();
+    }
     await page.locator('#debate p').filter({ hasText:'US$0.027648' }).waitFor();
     await page.click('#debate-cancel');
     assert.equal(modelCalls, 0);
