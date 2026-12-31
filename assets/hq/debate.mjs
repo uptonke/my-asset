@@ -24,6 +24,17 @@ export function debateController(refresh, reduced) {
     if (state.playing) update(state);
   });
   return {
+    async preview() {
+      if (state.previewing || state.pending || state.phase || state.turns) return;
+      update({ previewing:true });
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        window.parent.postMessage('AOS_DEBATE_PREVIEW', location.origin);
+        timer = setTimeout(() => update({ unavailable:true }), 2500);
+      } catch {
+        update({ unavailable:true });
+      }
+    },
     get state() { return state; },
     stop() { if (state.playing) update({ ...state, playing:false }); },
     replay() { if (state.turns && !reduced()) update({ ...state, index:0, playing:true }); },
@@ -38,13 +49,16 @@ export function debatePanel(node, controller) {
   status.setAttribute('role', 'status');
   const line = node('p', 'debate-line');
   const preview = node('button', 'link', '預覽題目與費用');
-  preview.onclick = () => window.parent.postMessage('AOS_DEBATE_PREVIEW', location.origin);
+  preview.onclick = controller.preview;
+  const login = node('a', 'link', '重新登入雲端 HQ');
+  login.href = './weekly-hq.html?v=debate-preview';
+  login.target = '_top';
   const body = node('div');
   const play = node('button', 'link');
   play.onclick = () => controller.state.playing ? controller.stop() : controller.replay();
   const clear = node('button', 'link', '清除紀錄');
   clear.onclick = () => controller.clear();
-  box.append(title, status, line, preview, play, clear, body);
+  box.append(title, status, line, preview, login, play, clear, body);
   let previous, disabled, priorLive;
   box.render = frame => {
     const s = controller.state;
@@ -55,7 +69,8 @@ export function debatePanel(node, controller) {
     disabled = busy;
     const active = s.pending || s.phase;
     preview.hidden = Boolean(active || s.turns);
-    preview.disabled = Boolean(frame.liveSession);
+    preview.disabled = Boolean(frame.liveSession || s.previewing);
+    login.hidden = !s.unavailable;
     play.hidden = !s.turns || busy;
     clear.hidden = !s.turns;
     play.textContent = s.playing ? '停止回放' : '重新播放';
@@ -66,7 +81,12 @@ export function debatePanel(node, controller) {
       s.pending ? '已確認 · 等待模型回應' :
       s.phase ? '生成中 · ' + s.seq + '/' + s.total + ' · ' + names[s.phase] :
       turn ? '回放 · ' + (s.index+1) + '/' + s.turns.length + ' · ' + names[turn.role] :
-      s.turns ? '已完成 · 估算 ' + s.cost : '固定公開樣本，不傳持倉。確認後才呼叫模型。';
+      s.turns ? '已完成 · 估算 ' + s.cost :
+      s.previewing ? '正在開啟免費預覽…' :
+      s.unavailable ? '未能開啟預覽，請重試或重新登入雲端 HQ。尚未送出付費請求。' :
+      s.busy ? '請先完成目前的操作，再預覽辯論。' :
+      frame.liveSession ? '研究執行中，結束後即可預覽。' :
+      '固定公開樣本，不傳持倉。確認後才呼叫模型。';
     if (body.dataset.ready === 'yes' && s.turns) {
       for (const [i, row] of body.querySelectorAll('article').entries()) row.classList.toggle('speaking', s.playing && i === s.index);
     } else if (s.turns) {
