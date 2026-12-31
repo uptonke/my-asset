@@ -18,6 +18,11 @@ function setup(options = {}) {
       assert.equal(init.headers.Authorization, token);
       return Response.json({ id: options.user ?? owner, role:'authenticated', is_anonymous:false });
     }
+    if (endpoint.startsWith(url + '/rest/v1/rpc/')) {
+      assert.equal(init.headers.Authorization, token);
+      assert.equal(init.headers.apikey, 'anon');
+      return Response.json(options.sources[endpoint.split('/').pop()]);
+    }
     assert.equal(endpoint, 'https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent');
     assert.equal(init.headers['x-goog-api-key'], key);
     assert.equal(init.redirect, 'error');
@@ -130,4 +135,39 @@ test('stream exposes ordered roles only until the complete validated transcript'
       await assert.rejects(validateResult(preview, result));
     }
   }
+});
+
+test('public topics use only current owner RPC evidence and bind it to confirmation', async () => {
+  const at = Date.now() - 100;
+  const day = new Date(at + 28800000).toISOString().slice(0,10);
+  const sources = {
+    morning_status_v1:{ version:'AOS_MACRO_BRIEF_V1', date:day, at, count:2, limited:false, headline:'公開事件' },
+    aos_debate_close_v1:{ day, twse:'加權指數收盤 12345.67 點', tpex:'上櫃三大法人買賣超 -1,234 元' },
+  };
+  for (const source of ['MORNING','CLOSE','EVENT']) {
+    const { send, calls } = setup({ sources, policy:{ rounds:1 } });
+    const preview = await send({ action:'prepare', source });
+    assert.equal(preview.source, source);
+    assert.equal(calls.length, 0);
+    const evidence = JSON.stringify(preview.topic.evidence);
+    assert.equal(evidence.includes('公開事件'), source !== 'CLOSE');
+    assert.equal(evidence.includes('12345.67'), source !== 'MORNING');
+    const result = await send({ action:'generate', source, payload_sha256:preview.payload_sha256 });
+    assert.equal(result.status, 200);
+    assert.equal(calls.length, 3);
+    for (const call of calls) assert.deepEqual(call.evidence, preview.topic.evidence);
+  }
+  const { send, calls } = setup({ sources });
+  const prepare = { action:'prepare', source:'EVENT' };
+  const preview = await send(prepare);
+  sources.morning_status_v1.headline = '新事件';
+  assert.equal((await send({ action:'generate', source:'EVENT', payload_sha256:preview.payload_sha256 })).status, 400);
+  for (const close of [null, { ...sources.aos_debate_close_v1, day:'2000-01-01' },
+    { ...sources.aos_debate_close_v1, twse:'私人報告' }]) {
+    sources.aos_debate_close_v1 = close;
+    assert.equal((await send(prepare)).status, 409);
+  }
+  assert.equal((await send({ ...prepare, source:'PRIVATE' })).status, 400);
+  assert.equal((await send({ ...prepare, headline:'代填' })).status, 400);
+  assert.equal(calls.length, 0);
 });

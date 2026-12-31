@@ -62,7 +62,7 @@ async function accept(response, prepared, binding) {
     actual_billed_usd_micros: null, execution_permission: false, ledger_write_permission: false });
 }
 
-export function ownerGateway(env, fetcher, reject, run) {
+export function ownerGateway(env, fetcher, reject, run, sources = []) {
   async function handle(req) {
     if (req.method !== 'POST') return reject('POST_ONLY', 405);
     if (req.headers.get('content-type')?.split(';')[0].trim() !== 'application/json')
@@ -77,9 +77,10 @@ export function ownerGateway(env, fetcher, reject, run) {
     let request;
     try {
       request = strictJSON(await boundedText(req, 512, 5000), 512);
-      if (!request || typeof request !== 'object' || Array.isArray(request) ||
-          !(request.action === 'prepare' && Object.keys(request).length === 1 ||
-            request.action === 'generate' && Object.keys(request).length === 2 && typeof request.payload_sha256 === 'string'))
+      const extra = request && Object.hasOwn(request, 'source') ? 1 : 0;
+      if ((extra && !sources.includes(request.source)) || !request || typeof request !== 'object' || Array.isArray(request) ||
+          !(request.action === 'prepare' && Object.keys(request).length === 1 + extra ||
+            request.action === 'generate' && Object.keys(request).length === 2 + extra && typeof request.payload_sha256 === 'string'))
         return reject('INVALID_REQUEST', 400);
     } catch {
       return reject('INVALID_REQUEST', 400);

@@ -24,12 +24,12 @@ export function debateController(refresh, reduced) {
     if (state.playing) update(state);
   });
   return {
-    async preview() {
+    async preview(source) {
       if (state.previewing || state.pending || state.phase || state.turns) return;
       update({ previewing:true });
       try {
         if (document.fullscreenElement) await document.exitFullscreen();
-        window.parent.postMessage('AOS_DEBATE_PREVIEW', location.origin);
+        window.parent.postMessage(source ? 'AOS_DEBATE_' + source : 'AOS_DEBATE_PREVIEW', location.origin);
         timer = setTimeout(() => update({ unavailable:true }), 2500);
       } catch {
         update({ unavailable:true });
@@ -44,12 +44,18 @@ export function debateController(refresh, reduced) {
 
 export function debatePanel(node, controller) {
   const box = node('section', 'debate');
-  const title = node('h3', '', 'Gemini 辯論 · 合成議題');
+  const title = node('h3', '', 'Gemini 辯論');
   const status = node('div', 'debate-status');
   status.setAttribute('role', 'status');
   const line = node('p', 'debate-line');
   const preview = node('button', 'link', '預覽題目與費用');
-  preview.onclick = controller.preview;
+  const choice = node('select', 'link');
+  choice.setAttribute('aria-label', '辯論議題');
+  choice.add(new Option('合成範例', ''));
+  choice.add(new Option('今日晨報 · 事件影響', 'MORNING'));
+  choice.add(new Option('台股盤後 · 風險偏好', 'CLOSE'));
+  choice.add(new Option('市場事件 · 晨報與盤後對照', 'EVENT'));
+  preview.onclick = () => controller.preview(choice.value);
   const login = node('a', 'link', '重新登入雲端 HQ');
   login.href = './weekly-hq.html?v=debate-preview';
   login.target = '_top';
@@ -58,7 +64,7 @@ export function debatePanel(node, controller) {
   play.onclick = () => controller.state.playing ? controller.stop() : controller.replay();
   const clear = node('button', 'link', '清除紀錄');
   clear.onclick = () => controller.clear();
-  box.append(title, status, line, preview, login, play, clear, body);
+  box.append(title, choice, status, line, preview, login, play, clear, body);
   let previous, disabled, priorLive;
   box.render = frame => {
     const s = controller.state;
@@ -71,13 +77,16 @@ export function debatePanel(node, controller) {
     preview.hidden = Boolean(active || s.turns);
     preview.disabled = Boolean(frame.liveSession || s.previewing);
     login.hidden = !s.unavailable;
+    choice.hidden = preview.hidden;
+    choice.disabled = preview.disabled;
     play.hidden = !s.turns || busy;
     clear.hidden = !s.turns;
     play.textContent = s.playing ? '停止回放' : '重新播放';
     const turn = s.playing && s.turns[s.index];
     line.hidden = !turn;
     line.textContent = turn ? turn.text : '';
-    status.textContent = s.failed ? '未取得完整結果。可能已計費，未自動重送。' :
+    status.textContent = s.changed ? '公開資料或預算已變更或無法核對，請重新預覽。未呼叫模型。' :
+      s.failed ? '未取得完整結果。可能已計費，未自動重送。' :
       s.pending ? '已確認 · 等待模型回應' :
       s.phase ? '生成中 · ' + s.seq + '/' + s.total + ' · ' + names[s.phase] :
       turn ? '回放 · ' + (s.index+1) + '/' + s.turns.length + ' · ' + names[turn.role] :
@@ -86,18 +95,18 @@ export function debatePanel(node, controller) {
       s.unavailable ? '未能開啟預覽，請重試或重新登入雲端 HQ。尚未送出付費請求。' :
       s.busy ? '請先完成目前的操作，再預覽辯論。' :
       frame.liveSession ? '研究執行中，結束後即可預覽。' :
-      '固定公開樣本，不傳持倉。確認後才呼叫模型。';
+      '公開議題限臺北今日資料。只傳預覽證據及辯論內容，不傳持倉。確認後才呼叫模型。';
     if (body.dataset.ready === 'yes' && s.turns) {
       for (const [i, row] of body.querySelectorAll('article').entries()) row.classList.toggle('speaking', s.playing && i === s.index);
     } else if (s.turns) {
       body.dataset.ready = 'yes';
       const evidence = node('details');
-      evidence.append(node('summary', '', '合成證據'));
+      evidence.append(node('summary', '', s.source ? '公開證據' : '合成證據'));
       for (const [id, text] of Object.entries(s.topic.evidence)) evidence.append(node('p', '', id + ' · ' + text));
       const positions = new Set(s.turns.slice(-3).map(t => t.stance));
       const conclusion = positions.size === 1 && !positions.has('OPEN') ? '一致' + stances[[...positions][0]] :
         positions.has('FOR') && positions.has('AGAINST') ? '仍有分歧' : '尚無定論';
-      body.append(node('p', '', s.topic.proposition), evidence, node('strong', '', '末輪立場 · ' + conclusion),
+      body.append(node('p', '', s.topic.question), node('p', '', s.topic.proposition), evidence, node('strong', '', '末輪立場 · ' + conclusion),
         node('small', '', '模型意見，未核實因果關係。'));
       for (const [i, t] of s.turns.entries()) {
         const row = node('article', s.playing && i === s.index ? 'speaking' : '');

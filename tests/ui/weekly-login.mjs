@@ -26,6 +26,14 @@ try {
       if (endpoint === project + '/auth/v1/user') return Response.json({
         id:config.AGENT_OWNER_UID, role:'authenticated', is_anonymous:false,
       });
+      const at = Date.now();
+      const day = new Date(at + 28800000).toISOString().slice(0,10);
+      if (endpoint === project + '/rest/v1/rpc/morning_status_v1') return Response.json({
+        version:'AOS_MACRO_BRIEF_V1', date:day, at, count:1, headline:'合成晨報', limited:true,
+      });
+      if (endpoint === project + '/rest/v1/rpc/aos_debate_close_v1') return Response.json({
+        day, twse:'加權指數收盤 12345.67 點', tpex:'上櫃三大法人買賣超 +1,234 元',
+      });
       modelCalls++;
       const text = JSON.stringify({ text:'合成發言 ' + modelCalls, stance:'OPEN', refs:['A'] });
       return Response.json({ modelVersion:'gemini-helium', candidates:[{ finishReason:'STOP',
@@ -253,7 +261,11 @@ try {
     await page.locator('#debate p').filter({ hasText:'gemini-helium' }).filter({ hasText:'US$0.048384' }).waitFor();
     await page.click('#debate-cancel');
     assert.equal(modelCalls, 0);
+    await debate.getByLabel('辯論議題').selectOption('EVENT');
     await preview.click();
+    await page.locator('#debate p').filter({ hasText:'合成晨報' }).filter({ hasText:'來源受限' })
+      .filter({ hasText:'12345.67' }).filter({ hasText:'+1,234' }).waitFor();
+    assert.equal(modelCalls, 0);
     await page.click('#debate-confirm');
     await debate.locator('article').nth(2).filter({ hasText:'合成發言 3' }).waitFor();
     assert.equal(modelCalls, 3);
