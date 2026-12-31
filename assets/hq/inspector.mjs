@@ -366,10 +366,11 @@ function monitorResult(panel, monitor) {
     if (cloud) {
       const heading = monitor.status === 'PUBLISHED' ? '雲端公開盤後監控 · 已發布' :
         monitor.status === 'NO_PUBLICATION' ? '雲端公開盤後監控 · 休市・無發布' :
+        monitor.status === 'PENDING_CLOSE' ? '雲端公開盤後監控 · 等待今日盤後（每日 16:30／18:00 更新）' :
         '雲端公開盤後監控 · ' + label;
       result.append(
         node('h3', '', heading),
-        node('p', '', '市場日期（臺北） ' + (monitor.day ?? '—')),
+        node('p', '', (monitor.status === 'PENDING_CLOSE' ? '最近盤後日期（臺北） ' : '市場日期（臺北） ') + (monitor.day ?? '—')),
       );
       if (monitor.pin) {
         const pin = node('code', '', 'manifest ' + monitor.pin.slice(0, 12));

@@ -77,6 +77,45 @@ test('HQ cloudMonitorState validates strict AOS_TW_CLOSE_STATUS_V1 and rejects h
   }
 });
 
+test('HQ cloudMonitorState treats yesterday close as PENDING_CLOSE before 16:30 Taipei and EXPIRED from 16:30 or multi-day gap', () => {
+  const morning = Date.parse('2026-12-31T02:13:00Z'); // 10:13 Taipei
+  const preCutoff = Date.parse('2026-12-31T08:29:00Z'); // 16:29 Taipei
+  const atCutoff = Date.parse('2026-12-31T08:30:00Z'); // 16:30 Taipei (schedule start)
+
+  // Yesterday's delivery before 16:30 Taipei is normal pre-close waiting, not expired
+  const waiting = hqMonitor.cloudMonitorState({ expired: '2026-12-30' }, morning);
+  assert.equal(waiting?.live, false);
+  assert.equal(waiting?.cloud, true);
+  assert.equal(waiting?.status, 'PENDING_CLOSE');
+  assert.equal(waiting?.day, '2026-12-30');
+  assert.equal(waiting?.label, '尚未到今日盤後 · 最近 2026-12-30');
+
+  // Full yesterday row before 16:30 also maps to PENDING_CLOSE
+  const prevRow = {
+    version: 'AOS_TW_CLOSE_STATUS_V1',
+    day: '2026-12-30',
+    status: 'PUBLISHED',
+    at: Date.parse('2026-12-30T08:32:00Z'),
+    pin: validPin,
+  };
+  assert.equal(hqMonitor.cloudMonitorState(prevRow, preCutoff)?.status, 'PENDING_CLOSE');
+
+  // At or after 16:30 Taipei, yesterday's delivery becomes EXPIRED
+  const overdue = hqMonitor.cloudMonitorState({ expired: '2026-12-30' }, atCutoff);
+  assert.equal(overdue?.live, false);
+  assert.equal(overdue?.status, 'EXPIRED');
+  assert.equal(overdue?.label, '今日盤後未交付 · 已過期 2026-12-30');
+
+  // Multi-day gap (>1 day old) remains EXPIRED even in the morning (fail-closed)
+  const multiDay = hqMonitor.cloudMonitorState({ expired: '2026-12-29' }, morning);
+  assert.equal(multiDay?.live, false);
+  assert.equal(multiDay?.status, 'EXPIRED');
+  assert.equal(multiDay?.label, '今日盤後未交付 · 已過期 2026-12-29');
+
+  // Empty table (null) stays MISSING even in the morning (fail-closed)
+  assert.equal(hqMonitor.cloudMonitorState(null, morning)?.status, 'MISSING');
+});
+
 test('Terminal twCloseStatus validates RPC payload and enterHQ includes twclose channel alongside morning, quant, and cloud-tasks', async () => {
   const twStart = src.indexOf('async function twCloseStatus(');
   const twEnd = src.indexOf('function cloudTaskRow(');
