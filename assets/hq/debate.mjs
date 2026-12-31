@@ -102,7 +102,7 @@ export function debatePanel(node, controller) {
     line.hidden = !turn;
     line.textContent = turn ? turn.text.split('｜逐則：')[0] : '';
     status.textContent = s.changed ? '公開資料或預算已變更或無法核對，請重新預覽。未呼叫模型。' :
-      s.failed ? '未取得完整結果。可能已計費，未自動重送。' :
+      s.failed ? '未取得完整結果。' + (s.diagnostic || '') + '可能已計費，未自動重送。' :
       s.pending ? '已確認 · 等待模型回應' :
       s.phase ? '生成中 · ' + s.seq + '/' + s.total + ' · ' + names[s.phase] :
       turn ? '回放 · ' + (s.index+1) + '/' + s.turns.length + ' · ' + names[turn.role] :

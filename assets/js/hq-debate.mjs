@@ -32,6 +32,17 @@ const seats = [
 const targets = i => i === 0 ? [] : i%3 === 1 ? [i] : [i-1,i];
 const panelPrice = (step,input,output) => price({input_rate:step.rates[0],output_rate:step.rates[1]},input,output);
 
+export function panelFailure(data) {
+  const {version,code,attempts,provider_attempted,stage,step} = data ?? {};
+  if (version !== panelVersion || code !== 'PANEL_UNVERIFIED' || !Number.isInteger(attempts) ||
+      attempts < 0 || attempts > 6 || provider_attempted !== (attempts > 0)) return '';
+  if (stage === undefined && step === undefined) return '已嘗試 ' + attempts + ' 次，失敗階段未提供。';
+  if (!integer(step) || step > 6 || step !== attempts + Number(stage === 'BUILD') || typeof stage !== 'string') return '';
+  const labels = { BUILD:'送出前無法組成請求', NETWORK:'連線中斷或逾時', RESPONSE:'回覆格式或用量無法核對', TURN:'發言或質詢未通過核對' };
+  const reason = Object.hasOwn(labels,stage) ? labels[stage] : /^HTTP_[1-5][0-9]{2}$/.test(stage) ? stage.replace('_',' ') : '';
+  return reason ? '第 ' + step + ' 次 · ' + seats[(step-1)%3][3] + ' · ' + reason + '。已嘗試 ' + attempts + ' 次。' : '';
+}
+
 function validatePanel(p) {
   check(p.version === panelVersion && ['SAMPLE','EVENT','MORNING','CLOSE'].includes(p.source) &&
     p.rounds === 2 && p.max_calls === 6 && p.max_usd_micros <= 50000 && Array.isArray(p.steps) && p.steps.length === 6);
@@ -209,6 +220,10 @@ export function createDebate(client, owner, frame, apiKey) {
       if (panel && response.status === 413) throw Error('PANEL_TOO_LARGE');
       if (source && response.status === 413) throw Error('NEWS_TOO_LARGE');
       if (source && [400,409].includes(response.status)) throw Error('SOURCE_CHANGED');
+      if (panel && body.action === 'generate' && response.status === 502 && current()) {
+        notify({ failed:true, panel:true, diagnostic:panelFailure(await response.json()) });
+        return null;
+      }
       check(response.ok && current());
       return response;
     }
@@ -253,6 +268,7 @@ export function createDebate(client, owner, frame, apiKey) {
           validatePreview(p,panel);
           notify({ pending:true, panel });
           const response = await post({ action:'generate', payload_sha256:p.payload_sha256 });
+          if (!response) return;
           if (panel) {
             const result = await response.json();
             const turns = await validateResult(p,result);
