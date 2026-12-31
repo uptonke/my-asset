@@ -73,6 +73,7 @@ rollback;
 \ir ../sql/aos_market_context_v1.sql
 \ir ../sql/aos_liquidity_v1.sql
 \ir ../sql/aos_macro_v1.sql
+\ir ../sql/aos_debate_close_v3.sql
 begin;
 do $$
 declare
@@ -149,5 +150,66 @@ begin
   perform public.aos_debate_close_v2();
   raise exception 'non-owner read';
 exception when insufficient_privilege then null;
+end $$;
+rollback;
+
+begin;
+set local test.uid='00000000-0000-4000-8000-000000000001';
+delete from aos_close.reports;
+create temp table sessions as
+select d, row_number() over(order by d) i from (
+  select (now() at time zone 'Asia/Taipei')::date - n d from generate_series(1,90) n
+  where extract(isodow from (now() at time zone 'Asia/Taipei')::date - n)<=5
+  order by d desc limit 32
+) days;
+insert into aos_close.reports(market_day,status,brief,manifest,manifest_sha256,replay_zip,stored_at)
+select d,'PUBLISHED',b,m,encode(sha256(convert_to(m,'UTF8')),'hex'),'x',(d+time '17:00') at time zone 'Asia/Taipei'
+from sessions cross join lateral (select '加權指數收盤 '||(100+i%2*10)||E' 點\n上櫃三大法人買賣超 +1,234 元' b) x
+cross join lateral (select jsonb_build_object('report_sha256',encode(sha256(convert_to(b,'UTF8')),'hex'))::text m) y;
+insert into aos_close.context_data(day,source,figures,response,stored_at)
+select d,k,v,'x',(d+time '18:00') at time zone 'Asia/Taipei' from sessions
+cross join lateral (values ('CBC',array[case when i%2=1 then '11.000' else '10.000' end]),
+('DGS10',array[(d-1)::text,(4+i%2*0.1)::text]),('DGS2',array[(d-1)::text,'0']),
+('DCOILWTICO',array[(d-1)::text,(50+i%2*5)::text])) f(k,v);
+set local role authenticated;
+do $$
+declare s jsonb := public.aos_debate_close_v3()->'sensitivity';
+begin
+  if s#>>'{CBC,n}' is distinct from '30' or (s#>'{CBC,beta}') is distinct from '-1'::jsonb
+    or (s#>'{DCOILWTICO,beta}') is distinct from '-1'::jsonb
+    or (s#>'{DGS10,beta}') is distinct from '-9.5455'::jsonb
+    or (s#>'{DGS2,beta}') is distinct from 'null'::jsonb or s#>>'{DGS2,n}' is distinct from '30'
+    or s::text like '%figures%' then raise exception 'slope %',s; end if;
+end $$;
+set local test.uid='00000000-0000-4000-8000-000000000002';
+do $$ begin
+  perform public.aos_debate_close_v3();
+  raise exception 'non-owner';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+set local test.uid='00000000-0000-4000-8000-000000000001';
+update aos_close.context_data set stored_at=day+interval '2 days' where source='CBC' and day=(select min(d) from sessions);
+update aos_close.context_data set figures[1]=(day-15)::text where source='DGS10';
+update aos_close.context_data set figures[2]='0' where source='DCOILWTICO';
+do $$
+declare s jsonb := public.aos_debate_close_v3()->'sensitivity';
+begin
+  if s#>>'{CBC,n}' is distinct from '29' or s#>'{CBC,beta}' is distinct from 'null'::jsonb
+    or s#>>'{DGS10,n}' is distinct from '0' or s#>>'{DCOILWTICO,n}' is distinct from '0'
+    or has_function_privilege('anon','public.aos_debate_close_v3()','EXECUTE')
+    or has_function_privilege('service_role','public.aos_debate_close_v3()','EXECUTE')
+    then raise exception 'missing %',s; end if;
+end $$;
+update aos_close.context_data set figures[1]=(day-1)::text where source='DGS10';
+update aos_close.context_data set figures[1]=(day-2)::text where source='DGS10'
+  and day=(select min(d) from sessions where extract(isodow from d) in (2,3,4,5) and i between 2 and 31);
+do $$ begin
+  if public.aos_debate_close_v3()#>>'{sensitivity,DGS10,n}' is distinct from '29' then raise exception 'repeated observation'; end if;
+end $$;
+delete from aos_close.reports where market_day=(select d from sessions where i=10);
+update aos_close.reports set brief='tamper' where market_day=(select d from sessions where i=20);
+do $$ begin
+  if public.aos_debate_close_v3()#>>'{sensitivity,CBC,n}' is distinct from '23' then raise exception 'gap'; end if;
 end $$;
 rollback;

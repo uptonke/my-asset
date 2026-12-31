@@ -19,6 +19,7 @@ function setup(change = () => {}, mutate = () => {}, status, google = () => {}, 
       return Response.json({version:'AOS_MACRO_BRIEF_V2',date:new Date(at+28800000).toISOString().slice(0,10),
         at,count:1,limited:false,headline:'合成新聞',items:[{title:'合成新聞',source:'測試',summary:'合成摘要',published_at:at}]});
     }
+    if (endpoint === url + '/rest/v1/rpc/aos_debate_close_v3') return Response.json(env.fixture);
     const body = JSON.parse(init.body);
     const input = JSON.parse(body.input ?? body.messages?.[0].content ?? body.contents[0].parts[0].text);
     const n = calls.length;
@@ -426,4 +427,47 @@ test('Claude rejects incomplete or unmetered responses with safe diagnostics at 
     assert.doesNotMatch(panelFailure(failure),/回覆格式或用量無法核對/);
     assert.doesNotMatch(JSON.stringify(failure),/private|xxxxx/);
   }
+});
+
+test('panel historical evidence is validated, dated and bound to both market previews',async ()=>{
+  const {validatePreview}=await import('../assets/js/hq-debate.mjs');
+  const now=Date.now;
+  Date.now=()=>Date.parse('2027-01-01T02:00:00Z');
+  try {
+    for (const source of ['EVENT','CLOSE']) {
+      const s=setup();
+      const last='2026-12-31';
+      const stats={CBC:{n:30,last,beta:0},DGS2:{n:29,last,beta:null},
+        DGS10:{n:31,last,beta:-0.2345},DCOILWTICO:{n:0,last:null,beta:null}};
+      s.env.fixture={day:last,as_of:'2027-01-01',closed:false,twse:'加權指數收盤 12345.67 點',
+        tpex:'上櫃三大法人買賣超 +1,234 元',context:{},sensitivity:stats};
+      const p=await s.send({action:'prepare',source});
+      validatePreview(p,true);
+      const key=source==='EVENT'?'TWSE':'A';
+      const line=p.topic.evidence[key];
+      assert.match(line,/DGS10.*-0.2345/);
+      assert.match(line,/USD\/TWD.*0.0000/);
+      assert.match(line,/DGS2.*樣本不足/);
+      assert.match(line,/WTI.*樣本不足/);
+      const send=()=>s.send({action:'generate',source,payload_sha256:p.payload_sha256});
+      stats.CBC={n:30,last:'2026-12-01',beta:1.2345};
+      const stale=await s.send({action:'prepare',source});
+      assert.match(stale.topic.evidence[key],/USD\/TWD 已過期/);
+      assert.doesNotMatch(stale.topic.evidence[key],/1\.2345/);
+      stats.CBC={n:30,last,beta:null};
+      const flat=await s.send({action:'prepare',source});
+      assert.match(flat.topic.evidence[key],/USD\/TWD 因子無變異/);
+      stats.CBC.beta=0.5;
+      assert.equal((await send()).attempts,0);
+      for(const bad of [{n:29,last,beta:1},{n:31,last:'2027-01-01',beta:0},{n:0,last:null,beta:'private'}]){
+        stats.CBC=bad;
+        assert.equal((await send()).code,'SOURCE_UNAVAILABLE');
+      }
+      assert.equal(s.calls.length,0);
+      stats.CBC={n:30,last,beta:0};
+      const result=await send();
+      assert.equal(result.case?.turns.length,6);
+      assert.ok(s.calls.every(c=>c.input.evidence[key]===line));
+    }
+  } finally {Date.now=now;}
 });

@@ -94,7 +94,9 @@ export function validatePreview(p, panel = false) {
     p.reserved_usd_micros <= p.max_usd_micros && /^[a-f0-9]{64}$/.test(p.payload_sha256) && Date.parse(p.expires_at) > Date.now() &&
     Object.keys(p.topic).sort().join() === 'evidence,proposition,question' &&
     canonical(Object.keys(p.topic.evidence).sort()) === canonical(ids.sort()) &&
-    [p.topic.question,p.topic.proposition,...Object.values(p.topic.evidence)].every(t => typeof t === 'string' && t.length && [...t].length <= 500));
+    [p.topic.question,p.topic.proposition].every(t => typeof t === 'string' && t.length && [...t].length <= 500) &&
+    Object.entries(p.topic.evidence).every(([id,t]) => typeof t === 'string' && t.length &&
+      [...t].length <= (panel && ((p.source === 'EVENT' && id === 'TWSE') || (p.source === 'CLOSE' && id === 'A')) ? 800 : 500)));
 }
 
 export async function validateResult(p, result) {

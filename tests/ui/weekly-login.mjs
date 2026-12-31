@@ -34,7 +34,8 @@ try {
         version:'AOS_MACRO_BRIEF_V2', date:day, at, count:2, headline:'合成晨報', limited:true,
         items:['合成晨報','次則事件'].map(title => ({ title, published_at, source:'範例社', summary:'合成摘要' })),
       });
-      if (endpoint === project + '/rest/v1/rpc/aos_debate_close_v2') return Response.json({
+      if (['aos_debate_close_v2','aos_debate_close_v3'].some(name=>endpoint === project + '/rest/v1/rpc/'+name)) return Response.json({
+        as_of:day, sensitivity:Object.fromEntries(['CBC','DGS2','DGS10','DCOILWTICO'].map(k=>[k,{n:0,last:null,beta:null}])),
         day, closed:false, context:{ CBC:{ day, values:['33.050'] }, BFI82U:{ day, values:['-10','2','3','-5'] } }, twse:'加權指數收盤 12345.67 點', tpex:'上櫃三大法人買賣超 +1,234 元',
       });
       modelCalls++;
@@ -300,7 +301,7 @@ try {
     await page.locator('#panel-details').filter({hasText:'US$0.047104'}).filter({hasText:'Anthropic'}).waitFor();
     assert.equal(modelCalls,3);
     await page.locator('#panel-details summary').click();
-    await page.locator('#panel-details details div').filter({hasText:'合成晨報'}).waitFor();
+    await page.locator('#panel-details details div').filter({hasText:'合成晨報'}).filter({hasText:'DGS10 樣本不足'}).waitFor();
     await page.click('#debate-cancel');
     assert.equal(modelCalls,3);
     const depth = debate.getByLabel('思考深度',{exact:true});
