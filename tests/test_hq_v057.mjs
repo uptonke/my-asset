@@ -51,6 +51,12 @@ test('Muse and repair credentials have separate verbs and failures leave no payl
   assert.equal((await rawPost('/functions/v1/muse-brief/publish', JSON.stringify(row), 'application/json; charset=utf-8')).status, 200);
   assert.equal((await rawPost('/publish', JSON.stringify(row).replace('"count":1', '"count":1,"count":2'))).status, 400);
   assert.equal((await rawPost('/publish', ' '.repeat(2049))).status, 400);
+  const full = { ...row, version:'AOS_MACRO_BRIEF_V2', items:[{
+    title:row.headline, summary:'摘要', source:'範例社', published_at:now-1,
+  }] };
+  assert.equal((await send('publish', publish, full)).status, 200);
+  assert.equal((await send('publish', publish, { ...full, items:[{ ...full.items[0], secret:'private' }] })).status, 400);
+  assert.doesNotMatch(JSON.stringify(logs), /private|摘要|範例社/);
 });
 
 test('09:15 checks first, uses only a saved Muse result and alerts if absent', async () => {

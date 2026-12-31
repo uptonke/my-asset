@@ -22,20 +22,22 @@ try {
       AGENT_OWNER_UID:'00000000-0000-4000-8000-000000000001', AOS_DEBATE_BUDGET:JSON.stringify({
         rounds:1, input_rate:1500000, output_rate:7500000, max_usd_micros:50000, expires_at:'2099-01-01T00:00:00Z',
       }) };
+    const published_at = Date.now() - 10000;
     const gateway = createDebateGateway(name => config[name], async endpoint => {
       if (endpoint === project + '/auth/v1/user') return Response.json({
         id:config.AGENT_OWNER_UID, role:'authenticated', is_anonymous:false,
       });
       const at = Date.now();
       const day = new Date(at + 28800000).toISOString().slice(0,10);
-      if (endpoint === project + '/rest/v1/rpc/morning_status_v1') return Response.json({
-        version:'AOS_MACRO_BRIEF_V1', date:day, at, count:1, headline:'合成晨報', limited:true,
+      if (endpoint === project + '/rest/v1/rpc/aos_debate_morning_v2') return Response.json({
+        version:'AOS_MACRO_BRIEF_V2', date:day, at, count:2, headline:'合成晨報', limited:true,
+        items:['合成晨報','次則事件'].map(title => ({ title, published_at, source:'範例社', summary:'合成摘要' })),
       });
       if (endpoint === project + '/rest/v1/rpc/aos_debate_close_v1') return Response.json({
         day, twse:'加權指數收盤 12345.67 點', tpex:'上櫃三大法人買賣超 +1,234 元',
       });
       modelCalls++;
-      const text = JSON.stringify({ text:'合成發言 ' + modelCalls, stance:'OPEN', refs:['A'] });
+      const text = JSON.stringify({ text:'合成發言 ' + modelCalls, stance:'OPEN', refs:['N2'], reviews:'UI' });
       return Response.json({ modelVersion:'gemini-helium', candidates:[{ finishReason:'STOP',
         content:{ role:'model', parts:[{ text }] } }],
         usageMetadata:{ promptTokenCount:100, candidatesTokenCount:40, thoughtsTokenCount:10, totalTokenCount:150 } });
@@ -269,6 +271,8 @@ try {
     await page.click('#debate-confirm');
     await debate.locator('article').nth(2).filter({ hasText:'合成發言 3' }).waitFor();
     assert.equal(modelCalls, 3);
+    await debate.locator('article').first().locator('summary').click();
+    await debate.getByText('N2 · 採用，間接傳導｜次則事件').first().waitFor();
     await debate.locator('.debate-status').scrollIntoViewIfNeeded();
     assert.ok(await debate.evaluate(el => el.scrollWidth <= el.clientWidth));
     await page.screenshot({ path:path.join(output, label+'-gemini-debate.png') });

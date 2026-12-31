@@ -105,10 +105,15 @@ export function createHandler(env, deliver, audit) {
     try {
       if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json')
         return reply(400, 'INVALID');
-      const text = await readBounded(req, 2048);
+      const text = await readBounded(req, 32768);
       payload = parseStrictJSON(text);
+      const full = payload?.version === 'AOS_MACRO_BRIEF_V2';
+      if (full && (!Array.isArray(payload.items) || payload.count !== payload.items.length ||
+          payload.items.some(item => !item || Object.keys(item).sort().join() !== 'published_at,source,summary,title')))
+        return reply(400, 'INVALID');
+      if (!full && encoder.encode(text).length > 2048) return reply(400, 'INVALID');
       if (op === 'check' ? payload !== null : !payload || typeof payload !== 'object' || Array.isArray(payload) ||
-          Object.keys(payload).sort().join() !== 'at,count,date,headline,limited,version') return reply(400, 'INVALID');
+          Object.keys(payload).sort().join() !== (full ? 'at,count,date,headline,items,limited,version' : 'at,count,date,headline,limited,version')) return reply(400, 'INVALID');
     } catch {
       return reply(400, 'INVALID');
     }

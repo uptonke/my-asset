@@ -52,9 +52,9 @@ export function debatePanel(node, controller) {
   const choice = node('select', 'link');
   choice.setAttribute('aria-label', '辯論議題');
   choice.add(new Option('合成範例', ''));
-  choice.add(new Option('今日晨報 · 事件影響', 'MORNING'));
+  choice.add(new Option('全則晨報 · 事件影響', 'MORNING'));
   choice.add(new Option('台股盤後 · 風險偏好', 'CLOSE'));
-  choice.add(new Option('市場事件 · 晨報與盤後對照', 'EVENT'));
+  choice.add(new Option('全則晨報與盤後對照', 'EVENT'));
   preview.onclick = () => controller.preview(choice.value);
   const login = node('a', 'link', '重新登入雲端 HQ');
   login.href = './weekly-hq.html?v=debate-preview';
@@ -84,7 +84,7 @@ export function debatePanel(node, controller) {
     play.textContent = s.playing ? '停止回放' : '重新播放';
     const turn = s.playing && s.turns[s.index];
     line.hidden = !turn;
-    line.textContent = turn ? turn.text : '';
+    line.textContent = turn ? turn.text.split('｜逐則：')[0] : '';
     status.textContent = s.changed ? '公開資料或預算已變更或無法核對，請重新預覽。未呼叫模型。' :
       s.failed ? '未取得完整結果。可能已計費，未自動重送。' :
       s.pending ? '已確認 · 等待模型回應' :
@@ -110,9 +110,19 @@ export function debatePanel(node, controller) {
         node('small', '', '模型意見，未核實因果關係。'));
       for (const [i, t] of s.turns.entries()) {
         const row = node('article', s.playing && i === s.index ? 'speaking' : '');
+        const [speech, review] = t.text.split('｜逐則：');
         row.append(node('b', '', '#' + (i+1) + ' ' + names[t.role] + ' · ' + stances[t.stance]),
-          node('p', '', t.text), node('small', '', (t.reply_to.length ? '回應 ' + t.reply_to.join('、') + ' · ' : '') +
+          node('p', '', speech), node('small', '', (t.reply_to.length ? '回應 ' + t.reply_to.join('、') + ' · ' : '') +
             '引用 ' + (t.refs.join('、') || '無')));
+        if (review) {
+          const list = node('details');
+          list.append(node('summary', '', '逐則判斷與理由'));
+          for (const item of review.split('；')) {
+            const [id, reason] = item.split(' ');
+            list.append(node('p', '', id + ' · ' + reason + '｜' + s.topic.evidence[id].split('｜')[0]));
+          }
+          row.append(list);
+        }
         body.append(row);
       }
     } else {
