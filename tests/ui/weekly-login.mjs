@@ -45,6 +45,14 @@ try {
       const schema = wire.generationConfig?.responseJsonSchema ?? wire.text?.format.schema ?? wire.output_config.format.schema;
       if (wire.input) turn.text = 'N1 缺乏盤中價量資料。';
       for (const id of input.reply_to) if (Object.hasOwn(schema.properties,'reply_' + id)) turn['reply_' + id] = '如何核對' + id + '？';
+      if (schema.properties.challenge) {
+        const additions = [
+          {challenge:'TWSE',basis:'加權指數收盤',effect:'指數點位不能驗證盤中方向',refs:['N2','TWSE']},
+          {challenge:'COUNTER',basis:'利率變動早於新聞發布',effect:'無法以此次報導解釋變動'},
+          {challenge:'COUNTER',basis:'外資賣超但匯率升值',effect:'資金外流假說需再核實'},
+        ];
+        Object.assign(turn,additions[input.turns.length-3]);
+      }
       const text = JSON.stringify(turn);
       const usage = {input_tokens:100,output_tokens:40};
       if (wire.input) return Response.json({model:wire.model,status:'completed',usage:{...usage,total_tokens:140},
@@ -318,6 +326,8 @@ try {
     await page.screenshot({path:path.join(output,label+'-panel-preview.png')});
     await page.click('#debate-confirm');
     await debate.locator('article').nth(5).filter({hasText:'claude-haiku-5-5 · 思考 高'}).waitFor();
+    await debate.locator('article').nth(3).filter({hasText:'新引證 TWSE「加權指數收盤」'}).waitFor();
+    await debate.locator('article').nth(4).filter({hasText:'假設反例 N2 若利率變動早於新聞發布'}).waitFor();
     const research = debate.locator('.panel-research');
     await research.filter({hasText:'研究摘要 · 尚無定論'}).filter({hasText:'稽核結論 #6'}).waitFor();
     await research.locator('summary').filter({hasText:'稽核待核對'}).click();

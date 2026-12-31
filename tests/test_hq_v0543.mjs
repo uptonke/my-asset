@@ -61,7 +61,9 @@ test('HQ 0.5.43 cache-busts all JS/CSS subresources consistently and shows inlin
   assert.match(weeklyHtml, /v0\.5\.4\d/);
   assert.match(weeklyHtml, /assets\/css\/weekly-hq\.css\?v=054\d/);
   assert.match(weeklyHtml, /assets\/js\/weekly-hq\.mjs\?v=054\d/);
-  assert.match(weeklyJs, /hq\.html\?v=054\d#/);
+  const panelVersion = weeklyJs.match(/hq\.html\?v=(054\d\.\d+)#/)[1];
+  assert.ok(hqHtml.includes('assets/hq/main.mjs?v=' + panelVersion + '"'));
+  for (const src of [mainJs,inspectorJs]) assert.ok(src.includes('./debate.mjs?v=' + panelVersion + "'"));
   assert.match(mainJs, /\.\/inspector\.mjs\?v=054\d/);
   assert.match(mainJs, /\.\/display\.mjs\?v=054\d/);
   assert.match(inspectorJs, /\.\/display\.mjs\?v=054\d/);

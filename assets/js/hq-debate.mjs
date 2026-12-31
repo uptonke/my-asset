@@ -40,7 +40,8 @@ export function panelFailure(data) {
       attempts < 0 || attempts > 6 || provider_attempted !== (attempts > 0)) return '';
   if (stage === undefined && step === undefined) return '已嘗試 ' + attempts + ' 次，失敗階段未提供。';
   if (!integer(step) || step > 6 || step !== attempts + Number(stage === 'BUILD') || typeof stage !== 'string') return '';
-  const fields = { QUESTION:'質詢未以問號結尾', REPLY:'回應欄位缺漏或格式不符', DUPLICATE_REPLY:'回應內容重複',
+  const fields = { CHALLENGE:'缺少有效檢驗條件或結果', CITATION:'引證已用過、未列入引用或原文不符',
+    REPEAT:'重複先前的條件或質詢', QUESTION:'質詢未以問號結尾', REPLY:'回應欄位缺漏或格式不符', DUPLICATE_REPLY:'回應內容重複',
     REFS:'證據編號缺漏、重複或無效', REVIEWS:'逐則判斷代碼或數量不符', FORMAT:'發言格式不符' };
   const turn = typeof data.reason === 'string' && Object.hasOwn(fields,data.reason) ? fields[data.reason] : '發言或質詢未通過核對';
   const google = { MAX_TOKENS:'達到輸出上限，未完成發言', BLOCKED:'供應商攔截請求', MODEL:'模型版本無法核對',
@@ -58,7 +59,7 @@ export function panelFailure(data) {
 }
 
 function validatePanel(p) {
-  check(validDepth(p.depth));
+  check(validDepth(p.depth) && (p.challenge_policy===undefined || p.challenge_policy==='NEW_OR_COUNTER_V1'));
   const selected = p.depth.split('-');
   check(p.version === panelVersion && ['SAMPLE','EVENT','MORNING','CLOSE'].includes(p.source) &&
     p.rounds === 2 && p.max_calls === 6 && p.max_usd_micros <= 100000 && Array.isArray(p.steps) && p.steps.length === 6);
@@ -118,14 +119,26 @@ export async function validateResult(p, result) {
       v.startsWith('N' + (j+1) + ' ') && v.length < 32) : review === undefined));
     check(Object.keys(t).sort().join() === 'refs,reply_to,role,stance,text' && t.role === roles[i%3] &&
       JSON.stringify(t.reply_to) === JSON.stringify(targets(i)) &&
-      ['FOR','AGAINST','OPEN'].includes(t.stance) && typeof t.text === 'string' && speech.trim() && speech.length <= (panel ? 420 : 160) &&
+      ['FOR','AGAINST','OPEN'].includes(t.stance) && typeof t.text === 'string' && speech.trim() && speech.length <= (panel ? 560 : 160) &&
       Array.isArray(refs) && (refs.length || t.stance === 'OPEN') && new Set(refs).size === refs.length &&
       refs.every(id => typeof id === 'string' && Object.hasOwn(topic.evidence,id)));
     const u = result.usage[i];
     if (panel) {
       const step = p.steps[i];
       const parts = speech.split('｜回應#');
-      check(refs.length && parts.length === step.reply_to.length+1 && parts[0].trim() && parts[0].length <= 160 &&
+      const [body,challenge,...duplicates] = parts[0].split('｜檢驗：');
+      check(!duplicates.length && body.trim() && body.length <= 160);
+      if (i>=3 && p.challenge_policy==='NEW_OR_COUNTER_V1') {
+        check(challenge && challenge.length<=140);
+        const quote = /^新引證 (\w+)「(.+)」→(.+)$/u.exec(challenge);
+        if (quote) {
+          const [,id,basis] = quote;
+          check(refs.includes(id) && topic.evidence[id].includes(basis) && !turns.slice(0,i).some(prev=>prev.refs.includes(id)));
+        } else {
+          check(challenge.startsWith('假設反例 ' + refs[0] + ' 若') && /若.+，則.+$/u.test(challenge));
+        }
+      } else check(challenge===undefined);
+      check(refs.length && parts.length === step.reply_to.length+1 &&
         step.reply_to.every((id,j) => parts[j+1].startsWith(id+' ') && parts[j+1].length <= 122 &&
           parts[j+1].slice(2).trim().length >= 3 && (t.role !== 'CRO' || /[?？]$/.test(parts[j+1]))) &&
         u.provider === step.provider && u.model === step.model && integer(u.input) && u.input <= step.input &&
@@ -171,6 +184,7 @@ async function receive(response, preview, notify) {
 function panelDetails(container,p) {
   const summary = document.createElement('strong');
   summary.textContent = (profiles[p.depth] ?? '自訂') + ' · 2 輪交叉質詢 · 最多 6 次呼叫';
+  if (p.challenge_policy==='NEW_OR_COUNTER_V1') summary.textContent += ' · 第二輪每人須補新引證或假設反例';
   const list = document.createElement('dl');
   for (const [i,[,id,role,provider]] of seats.entries()) {
     const label = document.createElement('dt');

@@ -51,7 +51,7 @@ function researchSummary(node, body, turns, conclusion) {
   const issues = flags.flatMap((list,i)=>list.map(text=>'#' + (i+1) + ' ' + text));
   summary.append(node('strong','','研究摘要 · ' + conclusion),
     node('small','','末輪 #4–6 · 支持 ' + votes[0] + ' ／ 反對 ' + votes[1] + ' ／ 保留 ' + votes[2]),
-    node('p','','稽核結論 #6 · ' + turns[5].text.split(/｜回應#|｜逐則：/)[0]),
+    node('p','','稽核結論 #6 · ' + turns[5].text.split(/｜檢驗：|｜回應#|｜逐則：/)[0]),
     node('small','','模型對命題的意見，因果關係未核實。'));
   function group(label,items) {
     const block = node('details');
@@ -184,9 +184,13 @@ export function debatePanel(node, controller) {
       for (const [i, t] of s.turns.entries()) {
         const row = node('article', s.playing && i === s.index ? 'speaking' : '');
         const [speech, review] = t.text.split('｜逐則：');
+        const [first,...replies] = s.models ? speech.split('｜回應#') : [speech];
+        const [bodyText,challenge] = s.models ? first.split('｜檢驗：') : [first];
         row.append(node('b', '', '#' + (i+1) + ' ' + names[t.role] + ' · ' + stances[t.stance]),
           ...(s.models ? [node('small','', '第 ' + (Math.floor(i/3)+1) + ' 輪 · ' + s.models[i%3] + ' · 思考 ' + levels[s.depth.split('-')[i%3]])] : []),
-          ...(s.models ? speech.split('｜回應#') : [speech]).map((v,j)=>node('p','',j ? '回應 #' + v : v)), node('small', '', (t.reply_to.length ? '回應 ' + t.reply_to.join('、') + ' · ' : '') +
+          node('p','',bodyText),
+          ...(challenge ? [node('p','panel-challenge',challenge)] : []),
+          ...replies.map(v=>node('p','','回應 #' + v)), node('small', '', (t.reply_to.length ? '回應 ' + t.reply_to.join('、') + ' · ' : '') +
             '引用 ' + (t.refs.join('、') || '無')));
         for (const issue of flags[i] ?? []) row.append(node('p','panel-issue','待核對 · ' + issue));
         if (review) {
