@@ -7,7 +7,7 @@ const owner = '00000000-0000-4000-8000-000000000001';
 const budget = { rounds:1, input_rate:1000000, output_rate:2000000, max_usd_micros:50000, expires_at:'2099-01-01T00:00:00Z' };
 const rates = { openai:[125000,500000], anthropic:[125000,500000] };
 
-function setup(change = () => {}, mutate = () => {}, status, google = () => {}) {
+function setup(change = () => {}, mutate = () => {}, status, google = () => {}, claude = () => {}) {
   const env = { SUPABASE_URL:url, SUPABASE_ANON_KEY:'anon', AGENT_OWNER_UID:owner, GEMINI_API_KEY:key,
     AOS_OPENAI_API_KEY:'fake-openai', AOS_ANTHROPIC_API_KEY:'fake-claude',
     AOS_PANEL_RATES:JSON.stringify(rates), AOS_DEBATE_BUDGET:JSON.stringify(budget) };
@@ -43,7 +43,9 @@ function setup(change = () => {}, mutate = () => {}, status, google = () => {}) 
     mutate(n,usage,body);
     if (n%3 === 1) return Response.json({ model:body.model,status:'completed',usage:{ ...usage,total_tokens:100+usage.output_tokens },
       output:[...(reasoning?[{type:'reasoning',summary:'hidden reasoning'}]:[]),{ type:'message',role:'assistant',status:'completed',content:[{ type:'output_text',text }] }] });
-    return Response.json({ model:body.model,role:'assistant',stop_reason:'end_turn',content:[{ type:'text',text }],usage });
+    const message = { model:body.model,role:'assistant',stop_reason:'end_turn',content:[{ type:'text',text }],usage };
+    claude(message,n);
+    return Response.json(message);
   });
   async function send(input = { action:'prepare' }) {
     const response = await gateway(new Request(url + '/functions/v1/aos-panel', { method:'POST',
@@ -387,4 +389,41 @@ test('panel budget is server-only, bounded and revocable between calls',async ()
   assert.equal(updated.max_usd_micros,100000);
   assert.equal((await s.generate(updated)).code,'STOPPED');
   assert.equal(s.calls.length,1);
+});
+
+test('standard Claude accepts bounded signed thinking and exposes only the final answer',async ()=>{
+  const depth='medium-medium-low';
+  const s=setup(undefined,undefined,undefined,undefined,d=>d.content.unshift(
+    {type:'thinking',thinking:'private',signature:'x'.repeat(33000)},{type:'redacted_thinking',data:'private'}));
+  const p=await s.send({action:'prepare',depth});
+  const result=await s.send({action:'generate',depth,payload_sha256:p.payload_sha256});
+  assert.equal(result.case?.turns.length,6);
+  assert.doesNotMatch(JSON.stringify([result,s.calls[3].input]),/private|xxxxx/);
+});
+
+test('Claude rejects incomplete or unmetered responses with safe diagnostics at both turns',async ()=>{
+  const {panelFailure}=await import('../assets/js/hq-debate.mjs');
+  const depth='medium-medium-low';
+  for (const [reason,change] of [
+    ['MAX_TOKENS',d=>{d.stop_reason='max_tokens';d.content=[];}],
+    ['REFUSAL',d=>d.stop_reason='refusal'],
+    ['FINISH',d=>d.stop_reason='private'],
+    ['MODEL',d=>d.model='private'],
+    ['PARTS',d=>d.content.unshift({type:'text',text:'private'})],
+    ['CACHE',d=>d.usage.cache_read_input_tokens=5],
+    ['USAGE',d=>delete d.usage],
+    ['INPUT_LIMIT',d=>d.usage.input_tokens=12289],
+    ['OUTPUT_LIMIT',d=>d.usage.output_tokens=1025],
+    ['ENVELOPE',d=>d.content.unshift({type:'thinking',signature:'x'.repeat(65536)})],
+  ]) for (const step of [3,6]) {
+    const s=setup(undefined,undefined,undefined,undefined,(d,n)=>{if(n+1===step)change(d);});
+    const p=await s.send({action:'prepare',depth});
+    const failure=await s.send({action:'generate',depth,payload_sha256:p.payload_sha256});
+    assert.equal(failure.reason,reason);
+    assert.equal(failure.case,undefined);
+    assert.equal(s.calls.length,step);
+    assert.match(panelFailure(failure),/Anthropic/);
+    assert.doesNotMatch(panelFailure(failure),/回覆格式或用量無法核對/);
+    assert.doesNotMatch(JSON.stringify(failure),/private|xxxxx/);
+  }
 });
