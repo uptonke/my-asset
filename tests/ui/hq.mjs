@@ -198,7 +198,9 @@ async function walkThrough() {
   assert.equal(await page.isVisible('#tips'), false);
   await checkSignals(page);
   assert.match(await page.innerText('#floor'), /1F 研究總部/);
+  const beforeReset1 = await count(page);
   await page.click('#reset');
+  await rendered(page, beforeReset1);
   await page.waitForSelector('.pin[data-id="chair"]:visible');
   assert.equal(await page.innerText('#zoom'), '100%');
   assert.equal(await page.isVisible('#tips'), true, 'resetting camera restores camera hints');
@@ -269,8 +271,10 @@ async function walkThrough() {
   await page.click('#pause');
   await rendered(page, (await count(page)) + 2);
   await page.click('#pause');
+  const beforeReset2 = await count(page);
   await page.click('#reset');
-  await page.mouse.click(320, 410);
+  await rendered(page, beforeReset2);
+  await page.mouse.click(330, 430);
   assert.equal(await page.innerText('#heading'), '接待與公共區');
   await page.click('#close');
   await page.click('#floor');
