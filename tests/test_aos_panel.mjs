@@ -22,7 +22,7 @@ function setup(change = () => {}, mutate = () => {}, status) {
     const body = JSON.parse(init.body);
     const input = JSON.parse(body.input ?? body.messages?.[0].content ?? body.contents[0].parts[0].text);
     const n = calls.length;
-    calls.push({ endpoint, headers:init.headers, input });
+    calls.push({ endpoint, headers:init.headers, input, body });
     if (n===1 && status) return new Response('私人資料',{status});
     const turn = { stance:'OPEN', refs:['A'], text:'尚需核對' };
     for (const seq of input.reply_to) turn['reply_' + seq] = '核對時間' + seq + '？';
@@ -30,11 +30,15 @@ function setup(change = () => {}, mutate = () => {}, status) {
     change(n,turn,env);
     const text = JSON.stringify(turn);
     if (n%3 === 0) return Response.json({ modelVersion:'gemini-helium', usageMetadata:{ promptTokenCount:100,
-      candidatesTokenCount:40,totalTokenCount:140 }, candidates:[{ finishReason:'STOP',content:{ role:'model',parts:[{ text }] } }] });
+      candidatesTokenCount:40,thoughtsTokenCount:body.generationConfig.maxOutputTokens > 512 ? 600 : 0,
+      totalTokenCount:body.generationConfig.maxOutputTokens > 512 ? 740 : 140 }, candidates:[{ finishReason:'STOP',content:{ role:'model',parts:[{ text }] } }] });
     const usage = { input_tokens:100, output_tokens:40 };
+    const reasoning = body.input && body.reasoning.effort !== 'none';
+    const adaptive = body.thinking?.type === 'adaptive';
+    if (reasoning || adaptive) usage.output_tokens = 800;
     mutate(n,usage,body);
-    if (n%3 === 1) return Response.json({ model:body.model,status:'completed',usage:{ ...usage,total_tokens:140 },
-      output:[{ type:'message',role:'assistant',status:'completed',content:[{ type:'output_text',text }] }] });
+    if (n%3 === 1) return Response.json({ model:body.model,status:'completed',usage:{ ...usage,total_tokens:100+usage.output_tokens },
+      output:[...(reasoning?[{type:'reasoning',summary:'hidden reasoning'}]:[]),{ type:'message',role:'assistant',status:'completed',content:[{ type:'output_text',text }] }] });
     return Response.json({ model:body.model,role:'assistant',stop_reason:'end_turn',content:[{ type:'text',text }],usage });
   });
   async function send(input = { action:'prepare' }) {
@@ -233,4 +237,84 @@ test('HQ keeps mixed stances, negation, exact IDs and absent evidence distinct',
   turns[0].text = 'TWSE 與 TPEX。';
   turns[0].refs = ['TWSE'];
   assert.match(auditPanel(turns).flags[0].join(),/TPEX.*未引用/);
+});
+
+test('thinking profiles bind wire settings, metered reasoning, reservations and consent',async () => {
+  const {validatePreview,validateResult} = await import('../assets/js/hq-debate.mjs');
+  const s = setup();
+  s.env.AOS_DEBATE_BUDGET = JSON.stringify({...budget,input_rate:1500000,output_rate:7500000});
+  for (const [depth,limits,total] of [['low-none-off',[512,512,512],39424],
+    ['medium-medium-low',[768,1536,1024],44800],['high-high-high',[1024,2048,1536],49664],
+    ['low-low-medium',[512,1024,1280],40704]]) {
+    const p = await s.send({action:'prepare',depth});
+    assert.equal(p.depth,depth);
+    assert.equal(p.reserved_usd_micros,total);
+    validatePreview(p,true);
+    const changed = structuredClone(p);
+    changed.steps[4].output++;
+    assert.throws(()=>validatePreview(changed,true));
+    const generate = {action:'generate',payload_sha256:p.payload_sha256};
+    const before = s.calls.length;
+    await s.send({...generate,depth:depth==='low-none-off'?'high-high-high':'low-none-off'});
+    assert.equal(s.calls.length,before);
+    const result = await s.send({...generate,depth});
+    await validateResult(p,result);
+    assert.equal(s.calls.length,before+6);
+    const [google,openai,claude] = s.calls.slice(before).map(c=>c.body);
+    const [g,o,a] = depth.split('-');
+    assert.equal(google.generationConfig.thinkingConfig.thinkingLevel,g.toUpperCase());
+    assert.equal(openai.reasoning.effort,o);
+    assert.equal(claude.thinking.type,a==='off'?'disabled':'adaptive');
+    assert.equal(claude.output_config.effort,a==='off'?undefined:a);
+    assert.deepEqual([google.generationConfig.maxOutputTokens,openai.max_output_tokens,claude.max_tokens],limits);
+    assert.ok(!JSON.stringify(result).includes('hidden reasoning'));
+    assert.equal(result.usage[0].output,g==='low'?40:640);
+    assert.equal(result.usage[1].output,o==='none'?40:800);
+    assert.equal(result.usage[2].output,a==='off'?40:800);
+  }
+});
+
+test('invalid or over-budget depth cannot reach providers',async () => {
+  const s = setup();
+  for(const depth of ['max-high-high','low-high-high-extra',null,['low-none-off'],123]) {
+    assert.equal((await s.send({action:'prepare',depth})).code,'INVALID_REQUEST');
+  }
+  s.env.AOS_DEBATE_BUDGET = JSON.stringify({...budget,max_usd_micros:30000});
+  const depth = 'high-high-high';
+  const p = await s.send({action:'prepare',depth});
+  assert.equal(p.enabled,false);
+  assert.equal((await s.send({action:'generate',depth,payload_sha256:p.payload_sha256})).attempts,0);
+  assert.equal(s.calls.length,0);
+});
+
+test('all 48 profiles reconcile with the six-call budget, including the exact cap',async () => {
+  const { validatePreview } = await import('../assets/js/hq-debate.mjs');
+  const s = setup();
+  const rates = {...budget,input_rate:1500000,output_rate:7500000,max_usd_micros:49664};
+  s.env.AOS_DEBATE_BUDGET = JSON.stringify(rates);
+  for (const [g,google] of Object.entries({low:32256,medium:36096,high:39936})) {
+    for (const [o,openai] of Object.entries({none:3584,low:4096,medium:4608,high:5120})) {
+      for (const [a,claude] of Object.entries({off:3584,low:4096,medium:4352,high:4608})) {
+        const p = await s.send({action:'prepare',depth:[g,o,a].join('-')});
+        assert.equal(p.reserved_usd_micros,google+openai+claude);
+        validatePreview(p,true);
+      }
+    }
+  }
+  s.env.AOS_DEBATE_BUDGET = JSON.stringify({...rates,max_usd_micros:49663});
+  const blocked = await s.send({action:'prepare',depth:'high-high-high'});
+  assert.equal(blocked.enabled,false);
+  assert.throws(()=>validatePreview(blocked,true));
+  assert.equal(s.calls.length,0);
+});
+
+test('generation stops on excess reasoning usage with no fallback',async () => {
+  for (const index of [1,2]) {
+    const s = setup(undefined,(n,u,b)=>{if (n===index) u.output_tokens = (b.max_output_tokens ?? b.max_tokens)+1;});
+    const depth = 'high-high-high';
+    const p = await s.send({action:'prepare',depth});
+    const r = await s.send({action:'generate',depth,payload_sha256:p.payload_sha256});
+    assert.equal(r.stage,'RESPONSE');
+    assert.equal(s.calls.length,index+1);
+  }
 });

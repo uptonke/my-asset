@@ -14,7 +14,7 @@ function fail(code, status, provider_attempted = false) {
   return json({ version, code, provider_attempted }, status);
 }
 
-export function usage(meta = {}) {
+export function usage(meta = {}, outputLimit = 512) {
   if (!meta || typeof meta !== 'object' || Array.isArray(meta)) throw Error('INVALID_USAGE');
   const counts = {
     input_tokens: meta.promptTokenCount ?? null,
@@ -29,7 +29,7 @@ export function usage(meta = {}) {
     throw Error('INVALID_USAGE');
   const known = (input ?? 0) + (output ?? 0) + (thinking ?? 0);
   const complete = ![input, output, thinking].includes(null);
-  if ((meta.toolUsePromptTokenCount ?? 0) !== 0 || output > 512 ||
+  if ((meta.toolUsePromptTokenCount ?? 0) !== 0 || output > outputLimit ||
       (cached !== null && input !== null && cached > input) ||
       (total !== null && (complete ? known !== total : known > total))) {
     throw Error('INVALID_USAGE');
@@ -62,7 +62,7 @@ async function accept(response, prepared, binding) {
     actual_billed_usd_micros: null, execution_permission: false, ledger_write_permission: false });
 }
 
-export function ownerGateway(env, fetcher, reject, run, sources = []) {
+export function ownerGateway(env, fetcher, reject, run, sources = [], validDepth) {
   async function handle(req) {
     if (req.method !== 'POST') return reject('POST_ONLY', 405);
     if (req.headers.get('content-type')?.split(';')[0].trim() !== 'application/json')
@@ -77,8 +77,11 @@ export function ownerGateway(env, fetcher, reject, run, sources = []) {
     let request;
     try {
       request = strictJSON(await boundedText(req, 512, 5000), 512);
-      const extra = request && Object.hasOwn(request, 'source') ? 1 : 0;
-      if ((extra && !sources.includes(request.source)) || !request || typeof request !== 'object' || Array.isArray(request) ||
+      const source = request && Object.hasOwn(request, 'source');
+      const depth = request && Object.hasOwn(request, 'depth');
+      if (depth && !validDepth?.(request.depth)) return reject('INVALID_REQUEST', 400);
+      const extra = Number(Boolean(source)) + Number(Boolean(depth));
+      if ((source && !sources.includes(request.source)) || !request || typeof request !== 'object' || Array.isArray(request) ||
           !(request.action === 'prepare' && Object.keys(request).length === 1 + extra ||
             request.action === 'generate' && Object.keys(request).length === 2 + extra && typeof request.payload_sha256 === 'string'))
         return reject('INVALID_REQUEST', 400);

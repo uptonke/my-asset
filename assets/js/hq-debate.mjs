@@ -1,3 +1,5 @@
+import { profiles, limits, levels, validDepth } from '../hq/panel-depth.mjs';
+
 const roles = ['CIO','CRO','AUDITOR'];
 const version = 'AOS_GEMINI_DEBATE_V1';
 const model = 'gemini-helium';
@@ -47,6 +49,8 @@ export function panelFailure(data) {
 }
 
 function validatePanel(p) {
+  check(validDepth(p.depth));
+  const selected = p.depth.split('-');
   check(p.version === panelVersion && ['SAMPLE','EVENT','MORNING','CLOSE'].includes(p.source) &&
     p.rounds === 2 && p.max_calls === 6 && p.max_usd_micros <= 50000 && Array.isArray(p.steps) && p.steps.length === 6);
   let total = 0;
@@ -57,7 +61,8 @@ function validatePanel(p) {
       Array.isArray(s.rates) && s.rates.length === 2 && s.rates.every(n=>integer(n) && n<=1e10) &&
       (i%3 === 0 || (s.rates[0] >= 125000 && s.rates[1] >= 500000)) &&
       (i < 3 || canonical(s.rates) === canonical(p.steps[i-3].rates)) &&
-      s.reserved === panelPrice(s,s.input,512));
+      s.effort === selected[i%3] && s.output === limits[i%3][s.effort] &&
+      s.reserved === panelPrice(s,s.input,s.output));
     total += s.reserved;
   });
   check(total === p.reserved_usd_micros);
@@ -113,7 +118,7 @@ export async function validateResult(p, result) {
         step.reply_to.every((id,j) => parts[j+1].startsWith(id+' ') && parts[j+1].length <= 122 &&
           parts[j+1].slice(2).trim().length >= 3 && (t.role !== 'CRO' || /[?？]$/.test(parts[j+1]))) &&
         u.provider === step.provider && u.model === step.model && integer(u.input) && u.input <= step.input &&
-        integer(u.output) && u.output <= 512 && u.estimated_usd_micros === panelPrice(step,u.input,u.output));
+        integer(u.output) && u.output <= step.output && u.estimated_usd_micros === panelPrice(step,u.input,u.output));
       cost += u.estimated_usd_micros;
       return;
     }
@@ -154,7 +159,7 @@ async function receive(response, preview, notify) {
 
 function panelDetails(container,p) {
   const summary = document.createElement('strong');
-  summary.textContent = '2 輪交叉質詢 · 最多 6 次呼叫';
+  summary.textContent = (profiles[p.depth] ?? '自訂') + ' · 2 輪交叉質詢 · 最多 6 次呼叫';
   const list = document.createElement('dl');
   for (const [i,[,id,role,provider]] of seats.entries()) {
     const label = document.createElement('dt');
@@ -162,7 +167,8 @@ function panelDetails(container,p) {
     const amount = document.createElement('dd');
     amount.textContent = money(p.steps[i].reserved + p.steps[i+3].reserved);
     const detail = document.createElement('small');
-    detail.textContent = id + ' × 2';
+    const step = p.steps[i];
+    detail.textContent = id + ' × 2 · ' + levels[step.effort] + ' · 上限 ' + step.output;
     label.append(detail);
     list.append(label,amount);
   }
@@ -177,7 +183,7 @@ function panelDetails(container,p) {
     ...p.steps.map((step,i)=>'#'+(i+1)+' '+step.role+' · '+money(step.reserved)+' · '+step.task)].join('\n');
   evidence.append(heading,detail);
   const warning = document.createElement('div');
-  warning.textContent = '確認後，議題、證據及先前發言會送至 Google、OpenAI 和 Anthropic。每次確認皆可能計費，無跨場上限。中途離開仍可能產生費用。';
+  warning.textContent = '每次輸出上限（tokens）含推理，耗盡可能中斷。確認後議題、證據及先前發言送至上述三家。每場可能計費，無跨場上限，離開仍可能扣款。';
   container.replaceChildren(summary,list,total,evidence,warning);
 }
 
@@ -200,9 +206,11 @@ export function createDebate(client, owner, frame, apiKey) {
   window.addEventListener('message', async event => {
     const target = frame()?.contentWindow, uid = owner();
     if (!target || event.source !== target || event.origin !== location.origin || typeof event.data !== 'string') return;
-    const match = /^AOS_(DEBATE|PANEL)_(PREVIEW|MORNING|CLOSE|EVENT)$/.exec(event.data);
+    const match = /^AOS_(DEBATE|PANEL)_(PREVIEW|MORNING|CLOSE|EVENT)(?:_([a-z-]+))?$/.exec(event.data);
     if (!match) return;
     const panel = match[1] === 'PANEL';
+    const depth = match[3];
+    if (panel ? !validDepth(depth) : depth !== undefined) return;
     const source = match[2] === 'PREVIEW' ? undefined : match[2];
     if (!uid || job || document.querySelector('dialog[open]')) {
       target.postMessage({ type:'AOS_DEBATE', unavailable:!uid, busy:Boolean(uid) }, location.origin);
@@ -218,7 +226,8 @@ export function createDebate(client, owner, frame, apiKey) {
       check(current() && !controller.signal.aborted && !error && data.session?.user.id === uid && data.session.access_token);
       const response = await fetch(panel ? panelEndpoint : endpoint, { method:'POST', redirect:'error', signal:controller.signal,
         headers:{ Authorization:'Bearer ' + data.session.access_token, apikey:apiKey, 'Content-Type':'application/json',
-          Accept:panel || body.action === 'prepare' ? 'application/json' : 'application/x-ndjson' }, body:JSON.stringify({ ...body, source }) });
+          Accept:panel || body.action === 'prepare' ? 'application/json' : 'application/x-ndjson' }, body:JSON.stringify({ ...body, source, depth }) });
+      if (panel && body.action === 'prepare' && response.status === 400) throw Error('DEPTH_UNAVAILABLE');
       if (panel && body.action === 'prepare' && response.status === 503) throw Error('PANEL_DISABLED');
       if (panel && response.status === 413) throw Error('PANEL_TOO_LARGE');
       if (source && response.status === 413) throw Error('NEWS_TOO_LARGE');
@@ -246,12 +255,13 @@ export function createDebate(client, owner, frame, apiKey) {
     try {
       const p = await (await post({ action:'prepare' })).json();
       if (!current()) return;
-      check(!controller.signal.aborted && p.source === (panel && !source ? 'SAMPLE' : source));
+      check(!controller.signal.aborted && (!panel || p.depth === depth) && p.source === (panel && !source ? 'SAMPLE' : source));
       const over = panel && p.enabled === false && p.reserved_usd_micros > p.max_usd_micros;
       if (over) {
         validatePanel(p);
         check(integer(p.max_usd_micros));
-        message.textContent = '預估預留 ' + money(p.reserved_usd_micros) + ' 超過單場預算 ' + money(p.max_usd_micros) + '。尚未呼叫模型。';
+        message.textContent = '超過單場預算，請取消並調低思考深度。尚未呼叫模型。';
+        panelDetails(details,p);
         return;
       }
       validatePreview(p,panel);
@@ -275,7 +285,7 @@ export function createDebate(client, owner, frame, apiKey) {
           if (panel) {
             const result = await response.json();
             const turns = await validateResult(p,result);
-            notify({ turns,source,topic:p.topic,cost:money(result.estimated_usd_micros),models:seats.map(s=>s[1]) });
+            notify({ turns,source,topic:p.topic,cost:money(result.estimated_usd_micros),models:seats.map(s=>s[1]),depth });
           } else await receive(response,p,notify);
         } catch (error) {
           notify(error.message === 'SOURCE_CHANGED' ? { changed:true } : { failed:true });
@@ -285,7 +295,8 @@ export function createDebate(client, owner, frame, apiKey) {
         }
       };
     } catch (error) {
-      if (current()) message.textContent = error.message === 'PANEL_DISABLED' ?
+      if (current()) message.textContent = error.message === 'DEPTH_UNAVAILABLE' ?
+        '目前的三模型通道不支援此思考設定，尚未呼叫模型。' : error.message === 'PANEL_DISABLED' ?
         '三模型通道未啟用，請核對金鑰、費率及預算期限。尚未呼叫模型。' : error.message === 'PANEL_TOO_LARGE' ?
         '議題超過三模型輸入上限，請改選單一來源。尚未呼叫模型。' : error.message === 'NEWS_TOO_LARGE' ?
         '全則晨報超出單場輸入上限，未截取部分新聞，也未呼叫模型。' : error.message === 'SOURCE_CHANGED' ?

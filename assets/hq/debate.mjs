@@ -1,3 +1,4 @@
+import { profiles, levels, limits } from './panel-depth.mjs';
 import { auditPanel } from './panel-audit.mjs?v=073';
 
 const names = { CIO:'CIO 投資長', CRO:'CRO 風控長', AUDITOR:'研究稽核' };
@@ -26,12 +27,12 @@ export function debateController(refresh, reduced) {
     if (state.playing) update(state);
   });
   return {
-    async preview(source,panel) {
+    async preview(source,panel,depth) {
       if (state.previewing || state.pending || state.phase || state.turns) return;
       update({ previewing:true });
       try {
         if (document.fullscreenElement) await document.exitFullscreen();
-        window.parent.postMessage((panel ? 'AOS_PANEL_' : 'AOS_DEBATE_') + (source || 'PREVIEW'), location.origin);
+        window.parent.postMessage((panel ? 'AOS_PANEL_' : 'AOS_DEBATE_') + (source || 'PREVIEW') + (panel ? '_' + depth : ''), location.origin);
         timer = setTimeout(() => update({ unavailable:true }), 2500);
       } catch {
         update({ unavailable:true });
@@ -88,15 +89,38 @@ export function debatePanel(node, controller) {
   mode.setAttribute('aria-label','辯論模式');
   mode.add(new Option('單模型 · Gemini','single'));
   mode.add(new Option('三模型 · 兩輪交叉質詢','panel'));
+  const depthBox = node('div','debate-depth');
+  const depth = node('select','link');
+  depth.setAttribute('aria-label','思考深度');
+  for (const [value,label] of Object.entries(profiles)) depth.add(new Option('思考深度 · ' + label,value));
+  depth.add(new Option('思考深度 · 自訂','custom'));
+  const vendors = ['Gemini','GPT','Claude'];
+  const custom = node('div');
+  const selection = vendors.map((name,i)=>{
+    const select = node('select','link');
+    select.setAttribute('aria-label',name + ' 思考深度');
+    for (const level of Object.keys(limits[i])) select.add(new Option(name + ' · ' + levels[level],level));
+    custom.append(select);
+    return select;
+  });
+  const value = () => selection.map(el=>el.value).join('-');
   const hint = node('small');
+  depthBox.append(depth,custom,hint);
+  depth.onchange = () => {
+    custom.hidden = depth.value !== 'custom';
+    if (custom.hidden) depth.value.split('-').forEach((v,i)=>selection[i].value = v);
+    hint.textContent = vendors.map((name,i)=>name + ' ' + levels[selection[i].value]).join(' ／ ') +
+      '。各 2 次，預覽免費。深度越高，可能耗時更久、費用更高。';
+  };
+  for (const select of selection) select.onchange = depth.onchange;
+  depth.onchange();
   mode.onchange = () => {
     const panel = mode.value === 'panel';
     title.textContent = panel ? '三模型辯論' : 'Gemini 辯論';
-    hint.hidden = !panel;
-    hint.textContent = 'Google、OpenAI 和 Anthropic 各 2 次。預覽免費，確認後才送出。';
+    depthBox.hidden = !panel;
   };
   mode.onchange();
-  preview.onclick = () => controller.preview(choice.value,mode.value === 'panel');
+  preview.onclick = () => controller.preview(choice.value,mode.value === 'panel',value());
   const login = node('a', 'link', '重新登入雲端 HQ');
   login.href = './weekly-hq.html?v=debate-preview';
   login.target = '_top';
@@ -105,7 +129,7 @@ export function debatePanel(node, controller) {
   play.onclick = () => controller.state.playing ? controller.stop() : controller.replay();
   const clear = node('button', 'link', '清除紀錄');
   clear.onclick = () => controller.clear();
-  box.append(title, mode, choice, hint, status, line, preview, login, play, clear, body);
+  box.append(title, mode, choice, depthBox, status, line, preview, login, play, clear, body);
   let previous, disabled, priorLive;
   box.render = frame => {
     const s = controller.state;
@@ -122,7 +146,8 @@ export function debatePanel(node, controller) {
     choice.disabled = preview.disabled;
     mode.hidden = preview.hidden;
     mode.disabled = preview.disabled;
-    hint.hidden = mode.hidden || mode.value !== 'panel';
+    for (const select of [depth,...selection]) select.disabled = preview.disabled;
+    depthBox.hidden = mode.hidden || mode.value !== 'panel';
     title.textContent = s.panel || s.models || (!s.turns && mode.value === 'panel') ? '三模型辯論' : 'Gemini 辯論';
     play.hidden = !s.turns || busy;
     clear.hidden = !s.turns;
@@ -160,7 +185,7 @@ export function debatePanel(node, controller) {
         const row = node('article', s.playing && i === s.index ? 'speaking' : '');
         const [speech, review] = t.text.split('｜逐則：');
         row.append(node('b', '', '#' + (i+1) + ' ' + names[t.role] + ' · ' + stances[t.stance]),
-          ...(s.models ? [node('small','', '第 ' + (Math.floor(i/3)+1) + ' 輪 · ' + s.models[i%3])] : []),
+          ...(s.models ? [node('small','', '第 ' + (Math.floor(i/3)+1) + ' 輪 · ' + s.models[i%3] + ' · 思考 ' + levels[s.depth.split('-')[i%3]])] : []),
           ...(s.models ? speech.split('｜回應#') : [speech]).map((v,j)=>node('p','',j ? '回應 #' + v : v)), node('small', '', (t.reply_to.length ? '回應 ' + t.reply_to.join('、') + ' · ' : '') +
             '引用 ' + (t.refs.join('、') || '無')));
         for (const issue of flags[i] ?? []) row.append(node('p','panel-issue','待核對 · ' + issue));

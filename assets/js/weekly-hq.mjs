@@ -1,4 +1,4 @@
-import { createDebate } from './hq-debate.mjs?v=0549.2';
+import { createDebate } from './hq-debate.mjs?v=0549.4';
 import { createReview } from './hq-review.mjs?v=r4';
 import { createDispatch } from './hq-dispatch.mjs?v=r5';
 import { publicSnapshot, researchSnapshot } from './hq-research.mjs';
