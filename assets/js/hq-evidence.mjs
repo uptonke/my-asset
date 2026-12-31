@@ -1,0 +1,139 @@
+import { auditPanel } from '../hq/panel-audit.mjs?v=073';
+
+const metrics = { TAIEX:'TWSE 加權指數', CBC:'央行 USD/TWD', FOREIGN:'上市外陸資淨額（不含外資自營商）', MANUAL:'人工查證' };
+const units = { TAIEX:' 點', CBC:' 新臺幣／美元', FOREIGN:' 新臺幣元' };
+const outcomes = { HIT:'符合方向', MISS:'方向相反', FLAT:'持平', MISSING:'缺資料，未驗證', CLOSED:'未發布，未驗證', RESOLVED:'人工結案' };
+const time = new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',dateStyle:'short',timeStyle:'short'});
+
+function baseText(metric,base) {
+  return '基準 · ' + (base.day ? base.day + ' 收盤 ' : '') + base.value + units[metric];
+}
+
+function line(tag,text) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  return el;
+}
+
+export function createEvidence(client,owner,frame) {
+  const dialog = document.querySelector('#evidence');
+  const section = dialog.querySelector('section'), status = dialog.querySelector('[role=status]');
+  const field = name => dialog.querySelector('#evidence-' + name);
+  const choice = field('choice'), metric = field('metric'), direction = field('direction'), day = field('day');
+  const add = field('add'), list = field('list');
+  let panel, bases, request;
+
+  function reset() {
+    panel = null;
+    dismiss();
+  }
+
+  function dismiss() {
+    request = null;
+    dialog.close();
+    section.hidden = true;
+    choice.replaceChildren();
+    list.replaceChildren();
+    field('quote').textContent = field('base').textContent = status.textContent = '';
+    bases = null;
+  }
+
+  function preview() {
+    const manual = metric.value === 'MANUAL';
+    const base = bases[metric.value];
+    field('quote').textContent = choice.value;
+    field('auto').hidden = manual;
+    field('base').textContent = base ? baseText(metric.value,base) : '最近收盤基準未核對，暫時無法登記。';
+    add.disabled = !choice.value || (!manual && (!base || !direction.value || !day.value || !day.validity.valid ||
+      [0,6].includes(day.valueAsDate.getUTCDay())));
+  }
+
+  function card(task) {
+    const row = document.createElement('article');
+    const manual = task.metric === 'MANUAL';
+    const result = task.status === 'PENDING' ? (manual ? '待人工查證' : '待盤後驗證') : outcomes[task.status] ?? '未核對';
+    row.append(line('strong',result + ' · ' + metrics[task.metric]),line('p',task.excerpt));
+    if (!manual) {
+      row.append(line('p',task.target + ' 預期' + (task.direction === 'UP' ? '高於' : '低於') + '基準'),
+        line('small',baseText(task.metric,task.baseline)));
+      if (task.actual != null) row.append(line('p','實際 · ' + task.actual + units[task.metric]));
+    }
+    row.append(line('small','辯論 ' + task.case_hash.slice(0,10) + ' · 登記 ' + time.format(new Date(task.created_at)) +
+      (task.checked_at ? ' · 結案 ' + time.format(new Date(task.checked_at)) : '')));
+    if (manual && task.status === 'PENDING') {
+      const close = line('button','人工結案');
+      close.onclick = event => {
+        if (event.isTrusted) load('aos_evidence_close_v1',{p_id:task.id});
+      };
+      row.append(close);
+    }
+    return row;
+  }
+
+  async function load(action,args) {
+    const uid = owner();
+    if (request || !uid || !dialog.open) return;
+    const token = request = {};
+    const active = () => request === token && owner() === uid && dialog.open;
+    section.hidden = true;
+    list.replaceChildren();
+    dialog.scrollTop = 0;
+    status.textContent = action ? '正在儲存…' : '正在核對任務…';
+    try {
+      if (action) {
+        const {error} = await client.rpc(action,args);
+        if (!active()) return;
+        if (error) throw error;
+      }
+      const {data,error} = await client.rpc('aos_evidence_tasks_v1');
+      if (!active()) return;
+      if (error) throw error;
+      list.replaceChildren(...data.tasks.map(card));
+      status.textContent = action ? '已儲存。' : data.tasks.length ? '' : '目前沒有證據任務。';
+      if (panel && !action) {
+        bases = data.bases;
+        choice.replaceChildren(...panel.excerpts.map(t=>new Option(t,t)));
+        day.min = day.value = data.first_day;
+        day.max = data.last_day;
+        metric.value = 'MANUAL';
+        direction.value = '';
+        preview();
+        section.hidden = false;
+      }
+    } catch {
+      if (active()) status.textContent = action ?
+        '未能確認寫入。請重新開啟核對紀錄、基準與登記期限，同一任務不可改方向。' : '無法讀取證據任務，請稍後重新開啟。';
+    } finally {
+      if (active()) request = null;
+    }
+  }
+
+  function open() {
+    if (!owner() || document.querySelector('dialog[open]')) return;
+    dialog.showModal();
+    load();
+  }
+
+  add.onclick = event => {
+    if (!event.isTrusted || !panel || add.disabled || section.hidden) return;
+    const manual = metric.value === 'MANUAL';
+    load('aos_evidence_add_v1',{p_case:panel.hash,p_excerpt:choice.value,p_metric:metric.value,
+      p_direction:manual ? null : direction.value,p_target:manual ? null : day.value,p_base:manual ? null : bases[metric.value]});
+  };
+  section.oninput = preview;
+  field('exit').onclick = dialog.oncancel = dismiss;
+  document.querySelector('#evidence-history').onclick = open;
+  window.addEventListener('message',event=>{
+    if (!panel || event.origin!==location.origin || event.source!==frame()?.contentWindow) return;
+    if (event.data==='AOS_EVIDENCE_OPEN') open();
+    if (event.data==='AOS_EVIDENCE_CLEAR') reset();
+  });
+  return { reset, attach(hash,turns) {
+    const excerpts = auditPanel(turns).gaps;
+    turns.slice(3).forEach((turn,i)=>{
+      const [body,challenge] = turn.text.split(/｜回應#|｜逐則：/)[0].split('｜檢驗：');
+      excerpts.push('#' + (i+4) + ' ' + (challenge ?? body));
+    });
+    panel = {hash,excerpts};
+  } };
+}

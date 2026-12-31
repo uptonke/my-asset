@@ -71,6 +71,7 @@ try {
     const report = '合成私人研究 <b>原文</b>';
     const digest = createHash('sha256').update(report).digest('hex');
     let interrupt = false;
+    const evidenceTasks = [];
     let reads = 0, signedOut = false, running = false;
     page.on('pageerror', e => denied.push(e.message));
     await page.route('**/*', async route => {
@@ -114,6 +115,31 @@ try {
         const day = new Date(at + 28800000).toISOString().slice(0, 10);
         const stamp = new Date(at).toISOString();
         const task_id = meetingId ?? '11111111-1111-4111-8111-111111111111';
+        if (file === '/rest/v1/rpc/aos_evidence_tasks_v1') {
+          return route.fulfill({ headers, json:{ first_day:'2030-01-02', last_day:'2030-01-08', bases:{ TAIEX:{day:'2029-12-31',value:'12345.67'} }, tasks:evidenceTasks } });
+        }
+        if (file === '/rest/v1/rpc/aos_evidence_add_v1') {
+          const {p_case,p_excerpt,p_metric,p_direction,p_target,p_base} = req.postDataJSON();
+          assert.match(p_case,/^[a-f0-9]{64}$/);
+          assert.match(p_excerpt,/缺乏盤中價量資料/);
+          if (p_metric==='MANUAL') {
+            assert.deepEqual([p_target,p_direction,p_base],[null,null,null]);
+            evidenceTasks.push({id:task_id,case_hash:p_case,excerpt:p_excerpt,metric:p_metric,status:'PENDING',created_at:stamp});
+            return route.fulfill({ headers, json:task_id });
+          }
+          assert.equal(p_direction,'DOWN');
+          assert.equal(p_metric,'TAIEX');
+          assert.equal(p_base.value,'12345.67');
+          assert.equal(p_target,'2030-01-02');
+          evidenceTasks.push({case_hash:p_case,excerpt:p_excerpt,metric:p_metric,direction:p_direction,target:p_target,
+            baseline:p_base,status:'PENDING',created_at:stamp});
+          return route.fulfill({ headers, json:task_id });
+        }
+        if (file === '/rest/v1/rpc/aos_evidence_close_v1') {
+          assert.deepEqual(req.postDataJSON(),{p_id:task_id});
+          evidenceTasks.find(t=>t.id===task_id).status='RESOLVED';
+          return route.fulfill({ headers, status:204 });
+        }
         if (file === '/rest/v1/rpc/aos_task_read_v1') {
           assert.deepEqual(req.postDataJSON(), { request_id:task_id });
           return route.fulfill({ headers, json:{ request_id:task_id, day, kind:'HOLDINGS', status:'DELIVERED',
@@ -335,8 +361,32 @@ try {
     assert.ok(await research.evaluate(el=>el.scrollWidth <= el.clientWidth));
     await research.scrollIntoViewIfNeeded();
     await page.screenshot({path:path.join(output,label+'-panel-audit.png')});
+    await research.getByRole('button',{name:'轉研究任務'}).click({timeout:4000});
+    const evidence = page.locator('#evidence');
+    await evidence.getByLabel('驗證指標').selectOption('TAIEX');
+    assert.equal(await evidence.locator('#evidence-add').isDisabled(),true);
+    await evidence.getByLabel('預期方向').selectOption('DOWN');
+    await evidence.getByText(/12345.67/).first().waitFor();
+    assert.equal(evidenceTasks.length,0);
+    await page.screenshot({path:path.join(output,label+'-evidence-register.png')});
+    await evidence.locator('#evidence-add').click();
+    await evidence.locator('article').filter({hasText:'待盤後驗證'}).waitFor();
+    assert.ok(await evidence.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await page.screenshot({path:path.join(output,label+'-evidence.png')});
+    await evidence.getByRole('button',{name:'關閉'}).click();
+    await research.getByRole('button',{name:'轉研究任務'}).click();
+    await evidence.locator('#evidence-add').click();
+    await evidence.getByRole('button',{name:'人工結案'}).click();
+    await evidence.locator('article').filter({hasText:'人工結案'}).waitFor();
+    await evidence.getByRole('button',{name:'關閉'}).click();
     assert.equal(modelCalls,9);
     await debate.getByRole('button',{name:'清除紀錄'}).click();
+    await page.locator('#evidence-history').click();
+    await evidence.locator('article').filter({hasText:'待盤後驗證'}).waitFor();
+    assert.equal(await evidence.locator('#evidence-add').isVisible(),false);
+    await evidence.getByRole('button',{name:'關閉'}).click();
+    assert.equal(evidenceTasks.length,2);
+    assert.equal(evidenceTasks[1].status,'RESOLVED');
     const agenda = hq.locator('.meeting-agenda');
     const choice = agenda.getByRole('combobox', { name:'研究議題' });
     const question = agenda.getByRole('textbox', { name:'自訂研究問題' });

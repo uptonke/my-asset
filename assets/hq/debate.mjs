@@ -41,11 +41,14 @@ export function debateController(refresh, reduced) {
     get state() { return state; },
     stop() { if (state.playing) update({ ...state, playing:false }); },
     replay() { if (state.turns && !reduced()) update({ ...state, index:0, playing:true }); },
-    clear() { update({}); },
+    clear() {
+      if (state.models && state.source) window.parent.postMessage('AOS_EVIDENCE_CLEAR',location.origin);
+      update({});
+    },
   };
 }
 
-function researchSummary(node, body, turns, conclusion) {
+function researchSummary(node, body, turns, conclusion, source) {
   const { votes, agree, differ, gaps, flags } = auditPanel(turns);
   const summary = node('section','panel-research');
   const issues = flags.flatMap((list,i)=>list.map(text=>'#' + (i+1) + ' ' + text));
@@ -65,6 +68,14 @@ function researchSummary(node, body, turns, conclusion) {
   }
   if (gaps.length) group('待補證據 · 發言摘錄',gaps);
   else summary.append(node('p','','待補證據 · 未辨識到明確摘錄'));
+  if (source) {
+    const add = node('button','link','轉研究任務');
+    add.onclick = async () => {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      window.parent.postMessage('AOS_EVIDENCE_OPEN',location.origin);
+    };
+    summary.append(add);
+  }
   if (issues.length) group('稽核待核對',issues);
   else summary.append(node('p','','稽核 · 未發現明確衝突'));
   summary.append(node('small','','依編號、判斷用語與質詢關鍵詞比對，無法涵蓋所有語意。'));
@@ -177,7 +188,7 @@ export function debatePanel(node, controller) {
       const conclusion = positions.size === 1 && !positions.has('OPEN') ? '一致' + stances[[...positions][0]] :
         positions.has('FOR') && positions.has('AGAINST') ? '仍有分歧' : '尚無定論';
       body.append(node('p', '', s.topic.question), node('p', '', (s.models ? '待驗證命題 · ' : '') + s.topic.proposition));
-      const flags = s.models ? researchSummary(node,body,s.turns,conclusion) : [];
+      const flags = s.models ? researchSummary(node,body,s.turns,conclusion,s.source) : [];
       body.append(evidence);
       if (!s.models) body.append(node('strong', '', '末輪立場 · ' + conclusion),
         node('small', '', '模型意見，未核實因果關係。'));

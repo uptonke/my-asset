@@ -212,7 +212,7 @@ function panelDetails(container,p) {
   container.replaceChildren(summary,list,total,evidence,warning);
 }
 
-export function createDebate(client, owner, frame, apiKey) {
+export function createDebate(client, owner, frame, apiKey, evidence) {
   const dialog = document.querySelector('#debate');
   const confirm = dialog.querySelector('#debate-confirm');
   const message = dialog.querySelector('p');
@@ -241,6 +241,7 @@ export function createDebate(client, owner, frame, apiKey) {
       target.postMessage({ type:'AOS_DEBATE', unavailable:!uid, busy:Boolean(uid) }, location.origin);
       return;
     }
+    evidence.reset();
     const controller = job = new AbortController();
     const current = () => job === controller && uid === owner() && target === frame()?.contentWindow;
     const notify = data => {
@@ -310,6 +311,7 @@ export function createDebate(client, owner, frame, apiKey) {
           if (panel) {
             const result = await response.json();
             const turns = await validateResult(p,result);
+            if (source && current()) evidence.attach(result.case_sha256,turns);
             notify({ turns,source,topic:p.topic,cost:money(result.estimated_usd_micros),models:seats.map(s=>s[1]),depth });
           } else await receive(response,p,notify);
         } catch (error) {

@@ -1,4 +1,5 @@
-import { createDebate } from './hq-debate.mjs?v=0549.10';
+import { createEvidence } from './hq-evidence.mjs?v=1';
+import { createDebate } from './hq-debate.mjs?v=0549.11';
 import { createReview } from './hq-review.mjs?v=r4';
 import { createDispatch } from './hq-dispatch.mjs?v=r5';
 import { publicSnapshot, researchSnapshot } from './hq-research.mjs';
@@ -18,10 +19,11 @@ const notice = document.querySelector('#notice');
 const password = document.querySelector('#password');
 const daily = document.querySelector('#daily');
 const channels = new Map();
-let owner, frame, dispatch, review, debate;
+let owner, frame, dispatch, review, debate, evidence;
 
 function clear(message) {
   debate?.clear();
+  evidence?.reset();
   dispatch?.clear(!owner);
   review?.clear(!owner);
   for (const close of [...channels.values()]) close();
@@ -193,7 +195,7 @@ function connect(client) {
   });
   frame = document.createElement('iframe');
   frame.title = 'AOS 研究總部';
-  frame.src = './hq.html?v=0549.10#' + keys.join('&');
+  frame.src = './hq.html?v=0549.11#' + keys.join('&');
   frame.allowFullscreen = true;
   frame.addEventListener('load', () => dispatch.ready(), { once:true });
   document.querySelector('main').append(frame);
@@ -208,7 +210,8 @@ function start() {
   const client = window.supabase.createClient('https://yrccanqxzrcoknzabifz.supabase.co', apiKey, {
       auth: { storageKey: 'aos-weekly-hq', persistSession: false, detectSessionInUrl: false, autoRefreshToken: true },
     });
-  debate = createDebate(client, () => owner, () => frame, apiKey);
+  evidence = createEvidence(client, () => owner, () => frame);
+  debate = createDebate(client, () => owner, () => frame, apiKey, evidence);
   dispatch = createDispatch(client, () => owner, () => frame);
   review = createReview(client, () => owner, () => frame);
   client.auth.onAuthStateChange((event, session) => {

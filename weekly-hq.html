@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <meta name="referrer" content="no-referrer">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self' https://unpkg.com/@supabase/supabase-js@2.121.0/dist/umd/supabase.js; style-src 'self'; img-src data:; frame-src 'self'; connect-src https://yrccanqxzrcoknzabifz.supabase.co/auth/v1/ https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_weekly_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_macro_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_cro_research_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_shadow_research_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/morning_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_tw_close_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_hq_research_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_task_submit_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_task_read_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_task_review_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_task_followup_v1 https://yrccanqxzrcoknzabifz.supabase.co/functions/v1/aos-gemini-debate https://yrccanqxzrcoknzabifz.supabase.co/functions/v1/aos-panel https://api.github.com/repos/uptonke/my-asset/pulls https://api.github.com/repos/uptonke/my-asset/actions/runs">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self' https://unpkg.com/@supabase/supabase-js@2.121.0/dist/umd/supabase.js; style-src 'self'; img-src data:; frame-src 'self'; connect-src https://yrccanqxzrcoknzabifz.supabase.co/auth/v1/ https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_weekly_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_macro_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_cro_research_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_shadow_research_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/morning_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_tw_close_status_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_hq_research_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_task_submit_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_task_read_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_task_review_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_task_followup_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_evidence_tasks_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_evidence_add_v1 https://yrccanqxzrcoknzabifz.supabase.co/rest/v1/rpc/aos_evidence_close_v1 https://yrccanqxzrcoknzabifz.supabase.co/functions/v1/aos-gemini-debate https://yrccanqxzrcoknzabifz.supabase.co/functions/v1/aos-panel https://api.github.com/repos/uptonke/my-asset/pulls https://api.github.com/repos/uptonke/my-asset/actions/runs">
     <title>雲端登入 · AOS 研究總部</title>
     <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="assets/css/weekly-hq.css?v=0549">
+    <link rel="stylesheet" href="assets/css/weekly-hq.css?v=0549.11">
     <script src="https://unpkg.com/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous" defer></script>
-    <script type="module" src="assets/js/weekly-hq.mjs?v=0549.10"></script>
+    <script type="module" src="assets/js/weekly-hq.mjs?v=0549.11"></script>
   </head>
   <body>
     <main>
@@ -26,11 +26,39 @@
       <header id="controls" hidden>
         <b>雲端 HQ <small class="hq-ver">v0.5.48</small></b>
         <span id="daily" role="status"></span>
+        <button id="evidence-history">證據任務</button>
         <button id="retry" hidden>重新連接</button>
         <button id="logout">登出 HQ</button>
       </header>
       <output id="notice" role="status">正在載入登入服務…</output>
       <output id="dispatch-result" role="status" hidden></output>
+      <dialog id="evidence" aria-labelledby="evidence-title">
+        <button id="evidence-exit" autofocus>關閉</button>
+        <h2 id="evidence-title">證據任務</h2>
+        <p role="status"></p>
+        <section hidden>
+          <label>研究摘錄<select id="evidence-choice"></select></label>
+          <p id="evidence-quote"></p>
+          <label>驗證指標<select id="evidence-metric">
+            <option value="MANUAL">人工查證</option>
+            <option value="TAIEX">TWSE 加權指數收盤（點）</option>
+            <option value="CBC">央行 USD/TWD 收盤</option>
+            <option value="FOREIGN">上市外陸資淨額（不含外資自營商）</option>
+          </select></label>
+          <div id="evidence-auto" hidden>
+            <label>預期方向<select id="evidence-direction">
+              <option value="">選擇方向</option><option value="UP">高於基準</option><option value="DOWN">低於基準</option>
+            </select></label>
+            <label>驗證日（臺北）<input id="evidence-day" type="date"></label>
+            <p id="evidence-base"></p>
+            <small>限未來七天內的平日，當天 09:00 前鎖定。只核對指定指標的方向，無法證明因果或補足盤中資料。</small>
+          </div>
+          <p>確認後保存所選公開摘錄及研究條件。清除辯論不會刪除任務。無模型費用。</p>
+          <button id="evidence-add">確認建立任務</button>
+        </section>
+        <h3>最近 100 筆 · 臺北時間</h3>
+        <div id="evidence-list"></div>
+      </dialog>
       <dialog id="debate" aria-labelledby="debate-heading">
         <h2 id="debate-heading">Gemini 辯論 · 合成議題</h2>
         <div class="debate-content">

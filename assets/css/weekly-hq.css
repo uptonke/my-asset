@@ -99,7 +99,7 @@ header .hq-ver { font-size: .75rem; font-weight: 600; color: var(--muted); }
 iframe { width: 100%; flex: 1 1 auto; height: 0; border: none; }
 main:has(iframe) { height: 100dvh; }
 main:has(iframe) output:empty { display: none; }
-#review, #dispatch, #debate {
+#evidence, #review, #dispatch, #debate {
   width: min(25rem, 92%);
   padding: 1.25rem;
   border: 1px solid color-mix(in srgb, var(--edge) 50%, transparent);
@@ -107,7 +107,7 @@ main:has(iframe) output:empty { display: none; }
   color: var(--ink);
   background: var(--surface);
 }
-#review::backdrop, #dispatch::backdrop, #debate::backdrop { background: #071826a8; }
+#evidence::backdrop, #review::backdrop, #dispatch::backdrop, #debate::backdrop { background: #071826a8; }
 #review h2, #dispatch h2, #debate h2 { margin: .4rem 0; font-size: 1.35rem; }
 #review-approve, #dispatch-send, #debate-confirm { background: var(--accent-btn); color: white; border: none; }
 #dispatch-result { background: var(--accent-soft); color: var(--accent-soft-ink); }
@@ -146,3 +146,19 @@ main:has(iframe) output:empty { display: none; }
 #panel-details summary { cursor: pointer; color: var(--accent); padding-block: .75rem; }
 #panel-details details div { white-space: pre-line; padding-bottom: .7rem; }
 #panel-details > div:last-child { color: var(--muted); font-size: .9rem; margin-bottom: 1rem; }
+
+#evidence { width: min(32rem, 94%); max-height: 90dvh; overflow-wrap: anywhere; }
+#evidence h2 { font-size: 1.35rem; margin: .3rem 0 1rem; }
+#evidence-exit { float: right; }
+#evidence select, #evidence input { display: block; width: 100%; min-width: 0; margin-top: .25rem; }
+#evidence-quote { border-left: 3px solid var(--accent); padding-left: .75rem; color: var(--ink); }
+#evidence-base { font-variant-numeric: tabular-nums; }
+#evidence-add { width: 100%; background: var(--accent-btn); color: white; }
+#evidence article { padding: 1rem 0; border-top: 1px solid var(--edge); }
+#evidence article p { margin: .35rem 0; }
+#evidence small { display: block; color: var(--muted); }
+@media (max-width: 540px) {
+  header { gap: .3rem; padding-inline: .45rem; }
+  header button { padding-inline: .45rem; font-size: .875rem; }
+  header b { flex-wrap: wrap; font-size: .875rem; }
+}
