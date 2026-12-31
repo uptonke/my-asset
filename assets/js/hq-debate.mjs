@@ -46,8 +46,12 @@ export function panelFailure(data) {
   const google = { MAX_TOKENS:'達到輸出上限，未完成發言', BLOCKED:'供應商攔截請求', MODEL:'模型版本無法核對',
     CANDIDATES:'候選回覆數量異常', FINISH:'生成提前中止', PARTS:'無法辨識唯一完整發言', USAGE:'用量缺漏或總數不符',
     INPUT_LIMIT:'輸入用量超過預留上限', OUTPUT_LIMIT:'含思考的輸出用量超過預留上限', ENVELOPE:'無法讀取完整回覆' };
-  const response = step%3 === 1 && typeof data.reason === 'string' && Object.hasOwn(google,data.reason)
-    ? google[data.reason] : '回覆格式或用量無法核對';
+  const claude = { MAX_TOKENS:google.MAX_TOKENS, REFUSAL:'供應商拒絕生成', FINISH:google.FINISH, MODEL:google.MODEL,
+    PARTS:google.PARTS, CACHE:'快取用量不在預估費率內', USAGE:google.USAGE, INPUT_LIMIT:google.INPUT_LIMIT,
+    OUTPUT_LIMIT:google.OUTPUT_LIMIT, ENVELOPE:'回覆過大或無法解析' };
+  const errors = step%3 === 1 ? google : step%3 === 0 ? claude : {};
+  const response = typeof data.reason === 'string' && Object.hasOwn(errors,data.reason)
+    ? errors[data.reason] : '回覆格式或用量無法核對';
   const labels = { BUILD:'送出前無法組成請求', NETWORK:'連線中斷或逾時', RESPONSE:response, TURN:turn };
   const reason = Object.hasOwn(labels,stage) ? labels[stage] : /^HTTP_[1-5][0-9]{2}$/.test(stage) ? stage.replace('_',' ') : '';
   return reason ? '第 ' + step + ' 次 · ' + seats[(step-1)%3][3] + ' · ' + reason + '。已嘗試 ' + attempts + ' 次。' : '';

@@ -4,7 +4,7 @@ import { publicTopic, taipeiDay } from '../aos-gemini-debate/public.mjs';
 import { estimateMicros, strictIntegerEnvelope } from '../aos-gemini-planner-v110b/cost_gate_v110b3.mjs';
 import { strictJSON, sha } from '../aos-gemini-planner-v110b/planner.mjs';
 import { canonical } from '../aos-gemini-planner-v110b/review_permit_v110b5.mjs';
-import { seats, prepareCall, GoogleResponseError } from './providers.mjs';
+import { seats, prepareCall, ProviderResponseError } from './providers.mjs';
 
 const version = 'AOS_PANEL_V1';
 const tasks = [
@@ -150,8 +150,8 @@ export function createPanel(env,fetcher=fetch) {
     } catch (error) {
       const step = turns.length + 1;
       const reason = stage === 'TURN' ? (error instanceof TurnError ? error.message : 'FORMAT') :
-        stage === 'RESPONSE' && steps[step-1]?.provider === 'google' ?
-          (error instanceof GoogleResponseError ? error.message : 'ENVELOPE') : undefined;
+        stage === 'RESPONSE' && ['google','anthropic'].includes(steps[step-1]?.provider) ?
+          (error instanceof ProviderResponseError ? error.message : 'ENVELOPE') : undefined;
       const limit = reason === 'MAX_TOKENS' ? [steps[step-1].effort,steps[step-1].output] : [];
       console.warn('PANEL_UNVERIFIED',step,stage,attempts,reason ?? '',...limit);
       return fail('PANEL_UNVERIFIED',502,attempts,{step,stage,reason});
