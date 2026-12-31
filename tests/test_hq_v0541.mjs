@@ -35,7 +35,7 @@ test('hq.html, weekly-hq.html, and CSS declare color-scheme light dark and #them
   assert.match(weeklyCss, /color-scheme:\s*light dark/);
 });
 
-test('3D Q-12 baton handoff walks previous role to active role desk on 2F and returns home when cleared', () => {
+test('3D Q-12 baton handoff walks previous role to active role desk on 1F and returns home when cleared', () => {
   const sim = simulation();
   const world = life(0);
   const cioId = 4; // Noah Kim
@@ -57,8 +57,8 @@ test('3D Q-12 baton handoff walks previous role to active role desk on 2F and re
     const cro = scene.people[croId];
 
     assert.equal(frame.agents[cioId].state, prevState, 'handoff walk must not mutate simulated agents');
-    assert.equal(scene.lit, false, 'handoff walk must not light 1F conference room');
-    assert.equal(cio.floorId, 2, 'CIO stays strictly on 2F');
+    assert.equal(scene.lit, false, 'handoff walk must not light conference room');
+    assert.equal(cio.floorId, 1, 'CIO stays strictly on 1F');
     assert.ok(!cio.ride && !cio.queue, 'CIO never touches elevator');
     assert.equal(cro.walking, false, 'receiving CRO stays pinned at desk');
     assert.ok(Math.hypot(cro.x - croHome.x, cro.z - croHome.z) < 0.05);
@@ -70,7 +70,7 @@ test('3D Q-12 baton handoff walks previous role to active role desk on 2F and re
     if (cio.chat && distToCro < 2.5 && cio.label === '交接研究中') arrivedChat = true;
   }
 
-  assert.ok(walked, 'CIO should walk across 2F toward CRO desk during CIO -> CRO handoff');
+  assert.ok(walked, 'CIO should walk across 1F toward CRO desk during CIO -> CRO handoff');
   assert.ok(minDistToCro < 2.5, `CIO should reach CRO desk side (minDist=${minDistToCro})`);
   assert.ok(arrivedChat, 'CIO should enter handoff chat state at CRO desk side');
 
@@ -88,14 +88,14 @@ test('3D Q-12 baton handoff walks previous role to active role desk on 2F and re
   assert.ok(returnedHome, 'CIO should walk back to own desk once handoff clears');
 });
 
-test('3D handoff ignores invalid or cross-floor pairs fail-closed', () => {
+test('3D handoff ignores invalid or self pairs fail-closed', () => {
   const sim = simulation();
   const world = life(0);
-  const kaiHome = staff[13]; // 1F Engineering
+  const kaiHome = staff[13];
   for (let i = 0; i <= 40; i++) {
     const t = i * 0.25;
-    // Cross-floor invalid handoff (13 is 1F, 6 is 2F) must be ignored
-    const scene = world.advance(t, sim.read(t), null, 6, { from: 13, to: 6 });
+    const bad = i % 2 === 0 ? { from: 13, to: 13 } : { from: 13, to: 99 };
+    const scene = world.advance(t, sim.read(t), null, 6, bad);
     const kai = scene.people[13];
     assert.equal(kai.floorId, 1);
     assert.ok(!kai.ride && !kai.queue);
@@ -103,28 +103,26 @@ test('3D handoff ignores invalid or cross-floor pairs fail-closed', () => {
   }
 });
 
-test('meeting agenda routes the team by lift, follows the active phase and releases the room', () => {
+test('meeting agenda routes the team across 1F, follows the active phase and releases the room', () => {
   const sim = simulation();
   const world = life(0);
-  const rides = new Set();
   const sample = (t, phase) => {
-    const frame = { ...sim.read(t), liveSession:phase ? { phase } : null };
-    const scene = world.advance(t, frame);
-    for (const id of scene.liveGroup?.members ?? []) if (scene.people[id].ride) rides.add(id);
-    return scene;
+    const frame = { ...sim.read(t), liveSession: phase ? { phase } : null };
+    return world.advance(t, frame);
   };
   assert.equal(sample(0).liveGroup, null);
   for (let i = 1; i <= 180; i++) sample(i / 4, 'CIO');
   const scene = sample(46, 'CRO');
-  assert.equal(rides.size, 3);
   assert.equal(scene.liveGroup.present.length, 3);
   assert.equal(scene.liveGroup.lead, 6);
   for (const id of scene.liveGroup.members) {
     assert.equal(scene.people[id].floorId, 1);
+    assert.ok(!scene.people[id].ride && !scene.people[id].queue);
     assert.equal(scene.people[id].chat, id === 6);
   }
   assert.equal(sample(47, 'REPORTING').liveGroup.lead, undefined);
   assert.equal(sample(48).liveGroup, null);
-  for (let i = 193; i <= 400; i++) sample(i / 4);
-  for (const id of rides) assert.equal(scene.people[id].floorId, 2);
+  let after;
+  for (let i = 193; i <= 400; i++) after = sample(i / 4);
+  for (const id of [4, 6, 12]) assert.equal(after.people[id].floorId, 1);
 });

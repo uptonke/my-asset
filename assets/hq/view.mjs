@@ -18,7 +18,7 @@ export function createView(canvas, context, controls) {
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 380);
   const light = new T.DirectionalLight(0xffecd6, 2.4);
   light.position.set(-7, 14, -3);
-  Object.assign(light.shadow.camera, { left: -18, right: 18, top: 17, bottom: -17, far: 60 });
+  Object.assign(light.shadow.camera, { left: -20, right: 20, top: 17, bottom: -17, far: 65 });
   light.shadow.camera.updateProjectionMatrix();
   light.shadow.bias = -0.00033;
   light.shadow.normalBias = 0.022;
@@ -27,7 +27,7 @@ export function createView(canvas, context, controls) {
   renderer.shadowMap.autoUpdate = false;
   scene.add(light, new T.HemisphereLight(0xfffaff, 0xe0deff, 1.52));
   const roomLight = new T.PointLight(0xffe1ab, 0, 7);
-  roomLight.position.set(-6.5, 3.6, -4.7);
+  roomLight.position.set(-3.3, 3.6, -5.3);
   scene.add(roomLight);
   const fill = new T.DirectionalLight(0xdbeaff, 0.78);
   fill.position.set(6, 4, 7);
@@ -133,19 +133,30 @@ export function createView(canvas, context, controls) {
 
     move('reset');
   }
+  function applyBufferSize() {
+    if (!width || !height || !quality) return;
+    const ratio = Math.min(devicePixelRatio, quality === 'Auto' ? 1.25 : 1.5) * presets[quality][0] * resolution;
+    renderer.setDrawingBufferSize(width, height, Math.min(ratio, 4096 / Math.max(width, height)));
+    if (scale) model.actorDetail(quality !== 'High' && scale * renderer.getPixelRatio() < 45);
+  }
   function resize() {
-    dirty = true;
+    const nextW = Math.max(1, canvas.clientWidth);
+    const nextH = Math.max(1, canvas.clientHeight);
     background.invalidate();
-    width = Math.max(1, canvas.clientWidth);
-    height = Math.max(1, canvas.clientHeight);
+    if (nextW === width && nextH === height) {
+      applyBufferSize();
+      return;
+    }
+    dirty = true;
+    width = nextW;
+    height = nextH;
     portrait = width < height * 0.84;
     const nextAngle = homeAngle(floor);
     angle += nextAngle - defaultAngle;
     target += nextAngle - defaultAngle;
     defaultAngle = nextAngle;
     syncRotateButtons();
-    const ratio = Math.min(devicePixelRatio, quality === 'Auto' ? 1.25 : 1.5) * presets[quality][0] * resolution;
-    renderer.setDrawingBufferSize(width, height, Math.min(ratio, 4096 / Math.max(width, height)));
+    applyBufferSize();
   }
   function configure(q, r) {
     const size = presets[q][1];

@@ -1,50 +1,51 @@
 import { floors, liftLanding } from './office.mjs';
 
 export const rideSeconds = 3;
-export const liftDoor = { x: liftLanding.x + 0.68, z: liftLanding.z };
+export const liftDoor = { x: liftLanding.x - 0.68, z: liftLanding.z };
 export const point = (floorId, x, z, yaw = 0) => ({ floorId, x, z, yaw });
 
 // Footprint envelopes on the half-metre walking grid, with clearance for shoulders.
-// Leave chair centres accessible from the aisle. Glass runs have real door gaps.
+// Leave chair centres accessible from the aisle. Glass runs and partitions have real door gaps.
 const obstacles = {
   1: [
-    [-11.4, -10.3, -6.9, -2.4],
-    [-10.3, -2.7, -5.8, -4],
-    [-10.5, -1.5, -2.35, -1.65],
-    [1.5, 13, -2.35, -1.65],
-    [-0.3, 0.3, -7, -1.7],
-    [5.2, 8.1, -6.1, -2.8],
-    [9.2, 13, -6.6, -4.7],
-    [0.3, 1.1, -7, -3.5],
-    [1, 4, -7, -5.8],
-    [-12.5, -5.6, 3.25, 5],
-    [-4.9, -4.1, 2, 3],
-    [-4, 4.6, 2.35, 5.9],
-    [5.1, 12.8, 1.3, 3.15],
-    [7, 13, 4.2, 5.6],
-  ],
-  2: [
-    [-14, -7.8, -0.85, -0.15],
-    [-5.35, 3.35, -0.85, -0.15],
-    [5.7, 14, -0.85, -0.15],
-    [-6.85, -6.15, -6, -0.25],
-    [4.15, 4.85, -6, -0.25],
-    [-12.8, -9, -4, -2.25],
-    [-8.3, -6.9, -5.5, -1.9],
-    [-13.9, -12.9, -5.3, -2],
-    [-2.65, 0.15, -4.8, -1.4],
-    [-6.4, -5, -5.6, -2],
-    [7.2, 10.55, -4, -2.2],
-    [5, 5.9, -5.6, -2],
-    [9.7, 14, -5.7, -4.3],
-    [12.6, 14, -2.8, -1],
-    ...[-9.14, 0, 9.21].flatMap((x) => [
-      [x - 1.43, x + 1.43, 0.7, 4.3],
-      [x - 2, x + 2, 4.97, 5.9],
-    ]),
-    ...[-12.92, -4.52, 4.42].map((x) => [x - 0.63, x + 0.63, 0.95, 4]),
-    [10.5, 14, 0.3, 1.55],
-    [12.5, 14, 2.6, 4],
+    // Chairman office & Conference Room front glass/blinds walls (doors at x=-10..-8.8 and x=-2.5..-1.0)
+    [-14.0, -10.3, -2.8, -2.2],
+    [-8.55, -7.85, -8.5, -2.2],
+    [-8.2, -2.6, -2.8, -2.2],
+    [-0.95, -0.25, -8.5, -2.2],
+    // Chairman office desk
+    [-12.7, -9.6, -6.2, -5.0],
+    // Conference Room staff desks & central oak conference table
+    [-6.9, -5.7, -7.6, -3.2],
+    [-5.5, -1.1, -6.0, -4.6],
+    // Reception curved desk, waiting sofa & copier partition (doorway to Accounting at x=-9.5..-7.8)
+    [-10.8, -9.8, -0.8, 1.8],
+    [-13.8, -12.3, 0.2, 2.7],
+    [-14.0, -9.8, 3.15, 3.85],
+    // Front-left Accounting (quant) facing desk clump
+    [-12.0, -9.6, 4.7, 7.5],
+    // Main bullpen facing clumps: CIO (Jim/Dwight), Risk (Phyllis/Stanley), Macro (front window)
+    [-6.8, -4.4, 0.3, 3.1],
+    [-1.5, 0.9, 0.3, 3.1],
+    [-3.7, -1.3, 4.7, 7.5],
+    // Middle spine: back stairwell enclosure, Kitchen counter & lunch table, front Restrooms enclosure
+    [2.2, 5.3, -8.5, -2.6],
+    [2.8, 7.3, 0.1, 1.2],
+    [4.2, 5.6, 1.9, 3.2],
+    [2.4, 7.6, 3.7, 8.5],
+    // Right wing: Breakroom wall (door at x=8.0..9.6), vending machines & café tables
+    [9.8, 14.0, -3.3, -2.7],
+    [8.2, 13.8, -8.5, -7.2],
+    [8.9, 10.1, -5.7, -4.5],
+    [11.6, 12.8, -5.7, -4.5],
+    // Annex Engineering desks, north server racks & east bookcase
+    [9.4, 11.8, 0.4, 3.0],
+    [10.0, 13.2, -2.9, -1.8],
+    [13.0, 14.0, -2.0, 0.4],
+    // Far-right Audit (Toby) partition (entry at x=7.6..9.6), desk & filing cabinets
+    [9.8, 14.0, 3.5, 4.1],
+    [10.1, 12.7, 5.1, 6.3],
+    [13.1, 14.0, 4.3, 7.6],
   ],
 };
 
@@ -52,14 +53,15 @@ const grids = new Map();
 const key = (x, z) => x * 100 + z;
 function grid(id) {
   if (grids.has(id)) return grids.get(id);
-  const { width, depth } = floors.find((f) => f.id === id);
+  const { width, depth } = floors.find((f) => f.id === id) ?? floors[0];
+  const blocked = obstacles[id] ?? [];
   const cells = new Map();
   for (let i = 1 - width; i < width; i++)
     for (let j = 1 - depth; j < depth; j++) {
       const x = i / 2,
         z = j / 2;
       if (Math.abs(x - liftDoor.x) < 0.46 && Math.abs(z - liftDoor.z) < 1) continue;
-      if (!obstacles[id].some(([l, r, b, t]) => x >= l && x <= r && z >= b && z <= t))
+      if (!blocked.some(([l, r, b, t]) => x >= l && x <= r && z >= b && z <= t))
         cells.set(key(i, j), point(id, x, z));
     }
   grids.set(id, cells);
@@ -150,10 +152,7 @@ export function elevator() {
       p.queue = ahead + 1;
       if (!index && floor === p.floorId && !remaining && (!doors || riders.length) && riders.length < 2)
         return goal;
-      const col = ahead % 2, row = Math.floor(ahead / 2);
-      if (p.floorId === 1) return point(1, -7 - (ahead % 7) * 0.8, 1 + Math.floor(ahead / 7) * 0.8, Math.PI / 2);
-      if (row >= 4) return point(2, -5.3 + (ahead - 8) * 0.8, 4.6, -Math.PI / 2);
-      return point(2, -6.95 + col * 0.83, 2 + row * 0.8, Math.PI);
+      return point(p.floorId, liftLanding.x + 0.9 + (ahead % 4) * 0.8, liftLanding.z - 0.3 + Math.floor(ahead / 4) * 0.8, -Math.PI / 2);
     },
     board(p) {
       cancel(p);

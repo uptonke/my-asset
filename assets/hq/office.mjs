@@ -3,29 +3,19 @@ const frozen = (rows) => Object.freeze(rows.map((row) => Object.freeze(row)));
 export const floors = frozen([
   {
     id: 1,
-    name: '1F 接待與協作',
-    width: 26,
-    depth: 14,
+    name: '1F 研究總部',
+    width: 28,
+    depth: 17,
     angle: 0.36,
     portraitAngle: 1.48,
-    elevation: 0.66,
-    rooms: Object.freeze(['reception', 'meeting', 'ops', 'eng']),
-  },
-  {
-    id: 2,
-    name: '2F 研究與治理',
-    width: 28,
-    depth: 12,
-    angle: -0.23,
-    portraitAngle: 1.64,
-    elevation: 0.74,
-    rooms: Object.freeze(['cio', 'quant', 'macro', 'risk', 'audit', 'chair']),
+    elevation: 0.68,
+    rooms: Object.freeze(['reception', 'chair', 'meeting', 'cio', 'risk', 'quant', 'macro', 'ops', 'eng', 'audit']),
   },
 ]);
 export const floorOf = (roomId) => floors.find((floor) => floor.rooms.includes(roomId));
 
-// Shared landing for the lift on both floors, in metres.
-export const liftLanding = Object.freeze({ x: -6.1, z: 1.15 });
+// Left foyer elevator landing on the single-floor layout, in metres.
+export const liftLanding = Object.freeze({ x: -12.6, z: -1.1 });
 
 // Count the full simulation queue, including people whose 3D signals are hidden.
 export function floorQueues(agents) {
@@ -40,17 +30,17 @@ export function floorQueues(agents) {
 
 export const rooms = frozen(
   [
-    // id, map label, full name, colour, pictogram, bounds
-    ['chair', '董事長室', '董事長辦公室', '#b27529', 'crown', -14, -6.5, -6, -0.5],
-    ['meeting', '會議室', '主管會議室', '#8058ce', 'people', -13, 0, -7, -2],
-    ['cio', '投資研究', '投資研究部', '#3863d9', 'chart', -14, -5, -0.5, 6],
-    ['risk', '風險管理', '風險管理部', '#d76040', 'shield', 5, 14, -0.5, 6],
-    ['ops', '營運支援', '共用營運區', '#38748d', 'layers', -13, 13, -2, 0.5],
-    ['quant', '量化研究', '量化研究部', '#5257d4', 'sigma', -5, 5, -0.5, 6],
-    ['macro', '總體經濟', '總體經濟研究部', '#157f85', 'globe', -6.5, 4.5, -6, -0.5],
-    ['reception', '接待區', '接待與公共區', '#296dcb', 'bell', -13, 13, 0.5, 7],
-    ['audit', '獨立稽核', '獨立稽核與法遵部', '#ad4e88', 'checklist', 4.5, 14, -6, -0.5],
-    ['eng', '工程部', '工程部', '#087b5d', 'code', 0, 13, -7, -2],
+    // id, map label, full name, colour, pictogram, bounds (28m x 17m single-floor Office layout)
+    ['chair', '董事長室', '董事長辦公室', '#b27529', 'crown', -14, -8.2, -8.5, -2.5],
+    ['meeting', '會議室', '主管會議室', '#8058ce', 'people', -8.2, -0.6, -8.5, -2.5],
+    ['cio', '投資研究', '投資研究部', '#3863d9', 'chart', -8.2, -3.0, -0.4, 3.5],
+    ['risk', '風險管理', '風險管理部', '#d76040', 'shield', -3.0, 2.4, -0.4, 3.5],
+    ['ops', '營運支援', '共用營運區', '#38748d', 'layers', -8.2, 7.6, -2.5, -0.4],
+    ['quant', '量化研究', '量化研究部', '#5257d4', 'sigma', -14, -7.8, 3.5, 8.5],
+    ['macro', '總體經濟', '總體經濟研究部', '#157f85', 'globe', -7.8, 2.4, 3.5, 8.5],
+    ['reception', '接待區', '接待與公共區', '#296dcb', 'bell', -14, -8.2, -2.5, 3.5],
+    ['audit', '獨立稽核', '獨立稽核與法遵部', '#ad4e88', 'checklist', 7.6, 14, 3.8, 8.5],
+    ['eng', '工程部', '工程部', '#087b5d', 'code', 7.6, 14, -3.0, 3.8],
   ].map(([id, label, name, color, icon, x0, x1, z0, z1]) => ({ id, label, name, color, icon, x0, x1, z0, z1 }))
 );
 
@@ -100,8 +90,8 @@ export const staff = frozen(
         ['追蹤董事會決議', '確認每項決議的主責部門與期限'],
       ],
       null,
-      -10.9,
-      -4.27,
+      -11.1,
+      -6.7,
       0,
       'desk',
       39,
@@ -120,8 +110,8 @@ export const staff = frozen(
         ['規劃跨部門專案時程', '標出里程碑、相依工作與負責人'],
       ],
       null,
-      -11.95,
-      -5.9,
+      -7.45,
+      -6.8,
       right,
       'meeting',
       18,
@@ -140,8 +130,8 @@ export const staff = frozen(
         ['安排同儕審查', '列出審查人與利益衝突迴避方式'],
       ],
       null,
-      -11.95,
-      -4.5,
+      -7.45,
+      -5.4,
       right,
       'meeting',
       21,
@@ -160,8 +150,8 @@ export const staff = frozen(
         ['整理會前研究摘要', '附上每項論點的參考來源'],
       ],
       null,
-      -11.95,
-      -3.1,
+      -7.45,
+      -4.0,
       right,
       'meeting',
       8,
@@ -180,8 +170,8 @@ export const staff = frozen(
         ['彙整產業研究分歧', '列出各組相反觀點與關鍵假設'],
       ],
       null,
-      -10.8,
-      2.5,
+      -7.26,
+      1.7,
       right,
       'desk',
       34,
@@ -200,8 +190,8 @@ export const staff = frozen(
         ['整理法說會研究筆記', '區分管理層說法與分析推論'],
       ],
       null,
-      -7.48,
-      2.5,
+      -3.94,
+      1.7,
       -right,
       'desk',
       48,
@@ -220,8 +210,8 @@ export const staff = frozen(
         ['主持流動性風險演練', '記錄應變層級與通報順序'],
       ],
       ['尚缺流動性衝擊情境', '補齊情境假設'],
-      7.55,
-      2.5,
+      -1.96,
+      1.7,
       right,
       'review',
       40,
@@ -240,8 +230,8 @@ export const staff = frozen(
         ['檢查流動性風險清單', '註明變現天數與估計依據'],
       ],
       null,
-      10.87,
-      2.5,
+      1.36,
+      1.7,
       -right,
       'desk',
       86,
@@ -260,8 +250,8 @@ export const staff = frozen(
         ['檢驗換手率假設', '列出再平衡頻率與成本口徑'],
       ],
       null,
-      -1.66,
-      2.5,
+      -12.45,
+      6.1,
       right,
       'desk',
       2,
@@ -280,8 +270,8 @@ export const staff = frozen(
         ['建立資料品質報表', '註明欄位範圍與異常筆數'],
       ],
       null,
-      1.66,
-      2.5,
+      -9.13,
+      6.1,
       -right,
       'desk',
       58,
@@ -300,8 +290,8 @@ export const staff = frozen(
         ['更新經濟指標發布日曆', '確認發布時區與資料修訂日期'],
       ],
       null,
-      -2.9,
-      -3.1,
+      -4.2,
+      6.1,
       right,
       'desk',
       25,
@@ -320,8 +310,8 @@ export const staff = frozen(
         ['檢查稽核日誌遮罩', '確認敏感欄位均已遮蔽'],
       ],
       ['權限異動單缺少覆核紀錄', '補附覆核紀錄'],
-      8.32,
-      -4.42,
+      12.26,
+      1.7,
       -right,
       'review',
       57,
@@ -340,9 +330,9 @@ export const staff = frozen(
         ['核對預先登錄的研究假設', '列出分析計畫與報告之間的差異'],
       ],
       ['樣本排除紀錄尚未附上', '補附排除紀錄'],
-      8.9,
-      -4.25,
-      0,
+      11.4,
+      6.8,
+      Math.PI,
       'review',
       37,
       0x90528a,
@@ -360,8 +350,8 @@ export const staff = frozen(
         ['新增鍵盤操作測試', '驗證焦點移動與退出面板的行為'],
       ],
       null,
-      5,
-      -4.42,
+      8.94,
+      1.7,
       right,
       'desk',
       82,
@@ -380,8 +370,8 @@ export const staff = frozen(
         ['收回部門資產盤點表', '核對設備標籤與填表日期'],
       ],
       null,
-      0,
-      -0.22,
+      -0.2,
+      -0.5,
       0,
       'route',
       25,
@@ -400,8 +390,8 @@ export const staff = frozen(
         ['遞送同儕審查意見', '確認每組都收到對應的審查表'],
       ],
       null,
-      0,
-      -1.26,
+      -0.2,
+      -1.55,
       0,
       'route',
       5,
@@ -431,7 +421,7 @@ export const staff = frozen(
   }))
 );
 
-// The two 1.04 m separated lanes stop before the copy/coffee stations. Ease into each turn.
+// The two 1.05 m separated lanes span the central corridor between Reception and Annex.
 export function position(a, t) {
   if (!a.route) return a;
   const leg = (t + a.phase) % 42;
@@ -442,7 +432,7 @@ export function position(a, t) {
   const turn = Math.max(0, Math.min(1, seconds - 20));
   // Normalized speed is the slope of the eased distance above.
   const stride = Math.max(0, Math.min(1, seconds, 16 - seconds));
-  return { x: dir * (distance / 15 - 0.5) * 21, z: a.z, yaw: dir * right * Math.cos(Math.PI * turn), stride };
+  return { x: -0.2 + dir * (distance / 15 - 0.5) * 14, z: a.z, yaw: dir * right * Math.cos(Math.PI * turn), stride };
 }
 
 export const stateName = Object.freeze({

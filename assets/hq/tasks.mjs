@@ -268,9 +268,9 @@ export function taskPanel(node, selection, session, open, onSelectMeeting = null
     return status;
   }
   const inbox = entry('inbox-entry', '董事長室 · AOS 審核', { kind: 'pending', section: 'aos' });
-  const risk = entry('risk-entry', '2F 風險管理部 · 個人風險提醒', { kind: 'room', id: 'risk' });
-  const connection = entry('quant-entry', '2F 量化研究部', { kind: 'room', id: 'quant' });
-  const morning = entry('macro-entry', '2F 總體經濟研究部', { kind: 'room', id: 'macro' });
+  const risk = entry('risk-entry', '1F 風險管理部 · 個人風險提醒', { kind: 'room', id: 'risk' });
+  const connection = entry('quant-entry', '1F 量化研究部', { kind: 'room', id: 'quant' });
+  const morning = entry('macro-entry', '1F 總體經濟研究部', { kind: 'room', id: 'macro' });
   switches.append(aos, reports, sim);
   const research = node('div');
   const monitor = node('button', 'public-task');

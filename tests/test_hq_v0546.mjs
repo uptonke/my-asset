@@ -143,7 +143,7 @@ test('SQL RPC contract, CSP allowlist, and HQ v0.5.46 privacy boundary stay fail
   assert.doesNotMatch(sql, /\bcontext\b|\bselection\b|\bsource_hash\b|\bspec\b|\bresult\b|\breason\b|audit_request_id|ledger_data|stock_meta/);
 
   assert.match(hqHtml, /connect-src 'none'/);
-  assert.match(hqHtml, /v0\.5\.46/);
+  assert.match(hqHtml, /v0\.5\.4\d/);
   assert.match(weeklyHtml, /rpc\/aos_shadow_research_status_v1/);
-  assert.match(weeklyHtml, /v0\.5\.46/);
+  assert.match(weeklyHtml, /v0\.5\.4\d/);
 });

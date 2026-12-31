@@ -95,6 +95,6 @@ test('floor queues include all tasks regardless of visible signals and update on
   const full = floorQueues(agents.map((a) => ({ ...a, state: 'Awaiting approval' })));
   assert.deepEqual(
     floors.map((floor) => full.get(floor).pending.length),
-    [7, 9]
+    [16]
   );
 });

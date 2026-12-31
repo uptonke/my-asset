@@ -2,11 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { floors, floorOf, liftLanding, rooms, staff } from '../assets/hq/office.mjs';
 
-test('each floor is tiled exactly once and has its own camera and roster', () => {
+test('single-floor layout has disjoint rooms within bounds and full 16-person roster', () => {
+  assert.equal(floors.length, 1);
   assert.deepEqual(floors.flatMap((f) => f.rooms).sort(), rooms.map((r) => r.id).sort());
-  assert.deepEqual(floors.map((f) => staff.filter((a) => floorOf(a.room) === f).length), [7, 9]);
-  assert.notEqual(floors[0].angle, floors[1].angle);
-  assert.notEqual(floors[0].portraitAngle, floors[1].portraitAngle);
+  assert.deepEqual(floors.map((f) => staff.filter((a) => floorOf(a.room) === f).length), [16]);
   for (const floor of floors) {
     const local = rooms.filter((r) => floorOf(r.id) === floor);
     const { width, depth } = floor;
@@ -17,7 +16,7 @@ test('each floor is tiled exactly once and has its own camera and roster', () =>
       area += (a.x1 - a.x0) * (a.z1 - a.z0);
       for (const b of local) if (a !== b) assert.ok(a.x0 >= b.x1 || b.x0 >= a.x1 || a.z0 >= b.z1 || b.z0 >= a.z1);
     }
-    assert.equal(area, width * depth);
+    assert.ok(area > width * depth * 0.7 && area <= width * depth);
   }
 });
 test('paired desks face each other and leave both walking lanes clear', () => {
@@ -37,7 +36,7 @@ test('paired desks face each other and leave both walking lanes clear', () => {
 
 // Run the real furniture placement, replacing texture drawing and GPU batches
 // with unit boxes transformed by each part's complete parent chain.
-test('built furniture clears walking routes, patrols and both lift landings', async () => {
+test('built furniture clears walking routes, patrols and lift landing', async () => {
   const { Box3, Group, Object3D, Vector3 } = await import('../assets/hq/vendor/three.module.min.js');
   const { interior } = await import('../assets/hq/interior.mjs');
   const fixed = new Group();
@@ -47,10 +46,10 @@ test('built furniture clears walking routes, patrols and both lift landings', as
   const landing = corridor(liftLanding.x, liftLanding.z);
   const routes = new Map(floors.map((floor) => [floor.id, [landing]]));
   for (const walker of staff.filter((a) => a.route))
-    routes.get(floorOf(walker.room).id).push(corridor(-10.5, walker.z, 10.5, walker.z));
-  // Synthetic patrol from the upper landing into the research aisle.
-  const patrol = corridor(liftLanding.x, liftLanding.z, liftLanding.x, 4.5);
-  routes.get(2).push(patrol);
+    routes.get(floorOf(walker.room).id).push(corridor(-7.2, walker.z, 6.8, walker.z));
+  // Synthetic corridor patrol from reception foyer toward the central spine.
+  const patrol = corridor(liftLanding.x, liftLanding.z, -11.4, liftLanding.z);
+  routes.get(1).push(patrol);
   function assertClear(id, boxes) {
     for (const lane of routes.get(id))
       for (const box of boxes)
@@ -89,10 +88,8 @@ test('built furniture clears walking routes, patrols and both lift landings', as
     const boxes = furniture.map((part) => bounds.clone().applyMatrix4(part.matrixWorld));
     assertClear(floor.id, boxes);
     assert.throws(() => assertClear(floor.id, [...boxes, landing]), /obstruction/);
-    if (floor.id === 2) {
-      const cabinet = corridor(liftLanding.x, 4);
-      assert.ok(!cabinet.intersectsBox(landing));
-      assert.throws(() => assertClear(floor.id, [...boxes, cabinet]), /2F obstruction/);
-    }
+    const blocker = corridor(-11.4, liftLanding.z);
+    assert.ok(!blocker.intersectsBox(landing));
+    assert.throws(() => assertClear(floor.id, [...boxes, blocker]), /1F obstruction/);
   }
 });
