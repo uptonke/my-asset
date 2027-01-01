@@ -1,6 +1,48 @@
 \ir ../sql/aos_us_market_v1.sql
+\ir ../sql/aos_us_backfill_v1.sql
 begin;
 set local test.uid='00000000-0000-4000-8000-000000000001';
+do $$
+declare today date:=(statement_timestamp() at time zone 'America/New_York')::date;
+  d date; cal jsonb; data jsonb; h text:=repeat('b',64);
+begin
+  select max(today-n) into d from generate_series(1,4)n where extract(isodow from today-n)<6;
+  select jsonb_object_agg(x::text,jsonb_build_array(
+    to_char((x+time '09:30') at time zone 'America/New_York' at time zone 'UTC','HH24:MI'),
+    to_char((x+time '16:00') at time zone 'America/New_York' at time zone 'UTC','HH24:MI')))
+    into cal from (select d+n x from generate_series(0,42)n where extract(isodow from d+n)<6)y;
+  data:=jsonb_build_object('SPX',jsonb_build_array(d,'5000',h),'IXIC',jsonb_build_array(d,'15000',h));
+  if aos_close.us_store(d,cal,data)<>2 then raise exception 'count'; end if;
+  if public.aos_us_snapshot_v1()->>'day' is distinct from d::text
+    then raise exception 'holiday recovery'; end if;
+  if (select stored_at from aos_close.us_days where day=d)<>statement_timestamp() then raise exception 'backdated'; end if;
+  if exists(select from aos_close.us_complete_days()) then raise exception 'skipped partial'; end if;
+  select jsonb_object_agg(k,jsonb_build_array(d,'1',h)) into data from
+    unnest(array['SPX','IXIC','VIX','XLK','XLE','XLF','XLV','XLY','XLP','XLI','XLU','XLRE','XLB','XLC','DGS2','DGS10','DTWEXBGS']) k;
+  perform aos_close.us_store(d,cal,data);
+  if not exists(select from aos_close.us_complete_days() x where x=d) then raise exception 'missing complete'; end if;
+  data:=jsonb_build_object('SPX',jsonb_build_array(d,'5000',h),'IXIC',jsonb_build_array(d,'15000',h));
+  delete from aos_close.us_days where day=d;
+  insert into aos_close.us_days(day,calendar,observations,stored_at)
+    values(d,cal,jsonb_build_object('SPX',jsonb_build_array(d,'4900',h)),(d+time '18:00') at time zone 'America/New_York');
+  perform aos_close.us_store(d,cal,data);
+  perform aos_close.us_store(d,cal,jsonb_set(data,'{IXIC,1}','"1"'));
+  if public.aos_us_snapshot_v1()->'quotes' is distinct from '{"SPX":"4900","IXIC":"15000"}'::jsonb
+    or (select observations ? 'IXIC' from aos_close.us_days where day=d) then raise exception 'late overwrite'; end if;
+  insert into aos_close.us_tasks(owner_uid,case_hash,excerpt,metric,direction,horizon,target,baseline)
+    values(current_setting('test.uid')::uuid,h,'#4 recovery','IXIC','UP',1,d,'{"value":"13000"}');
+  perform aos_close.us_settle();
+  if (select status from aos_close.us_tasks where case_hash=h) is distinct from 'MISSING' then raise exception 'late settlement'; end if;
+  begin
+    perform aos_close.us_store(d,cal,jsonb_set(data,'{IXIC,0}',to_jsonb(d-1)));
+    raise exception 'wrong date';
+  exception when invalid_parameter_value then null; end;
+  delete from aos_close.us_days where day=d;
+  delete from aos_close.us_tasks where case_hash=h;
+  if has_function_privilege('authenticated','aos_close.us_complete_days()','execute')
+    or not has_function_privilege('aos_close_writer','aos_close.us_complete_days()','execute')
+    then raise exception 'backfill acl'; end if;
+end $$;
 do $$
 declare ny timestamp:=statement_timestamp() at time zone 'America/New_York';
   d date:=ny::date; cal jsonb; data jsonb:=jsonb_build_object('SPX',jsonb_build_array(d,'123.45',repeat('d',64)));
@@ -10,7 +52,8 @@ begin
       to_char((x+time '09:30') at time zone 'America/New_York' at time zone 'UTC','HH24:MI'),
       to_char((x+time '16:00') at time zone 'America/New_York' at time zone 'UTC','HH24:MI')))
       into cal from (select d+n x from generate_series(0,42)n where extract(isodow from d+n)<6)y;
-    if aos_close.us_store(d,cal,data)<>1 or public.aos_us_snapshot_v1() is not null then raise exception 'partial'; end if;
+    if aos_close.us_store(d,cal,data)<>1 then raise exception 'partial count'; end if;
+    if public.aos_us_snapshot_v1() is not null then raise exception 'partial'; end if;
     perform aos_close.us_store(d,cal,jsonb_set(data,'{SPX,1}','"999"'));
     if (select observations from aos_close.us_days where day=d) is distinct from data then raise exception 'overwritten'; end if;
     begin

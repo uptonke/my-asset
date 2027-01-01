@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from hashlib import sha256
 from urllib.parse import quote as encode
@@ -43,43 +43,73 @@ def quote(doc, symbol, day):
     return format(close, "f")
 
 
-def observe(day, metric):
+def capture_days(now):
+    today = now.date()
+    end = today if now.hour >= 17 else today - timedelta(days=1)
+    cal = exchange_calendars.get_calendar("XNYS")
+    return [d.date() for d in reversed(cal.sessions_in_range(today - timedelta(days=7), end))]
+
+
+def observation(day, metric, source):
+    if metric not in FACTORS:
+        return [day.isoformat(), quote(source, SYMBOLS[metric], day)]
+    header, *rows = source.splitlines()
+    dated = [row for row in rows if date.fromisoformat(row.split(",", 1)[0]) <= day]
+    stamp, val = macro.fred(metric, "\n".join([header, *dated]), (day + timedelta(days=1)).isoformat())
+    if Decimal(val) <= 0:
+        raise ValueError("Invalid factor")
+    return [stamp, val]
+
+
+def fetch(metric):
     if metric in FACTORS:
         url = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + metric
     else:
-        url = "https://query1.finance.yahoo.com/v8/finance/chart/" + encode(SYMBOLS[metric]) + "?interval=1d&range=1d"
+        url = "https://query1.finance.yahoo.com/v8/finance/chart/" + encode(SYMBOLS[metric]) + "?interval=1d&range=1mo"
     status, body, _ = _download(Request(url, headers={"User-Agent": "Mozilla/5.0 AOS-Research/1.0"}), 524288)
     if status != 200:
         raise ValueError("Source unavailable")
-    if metric in FACTORS:
-        stamp, val = macro.fred(metric, body.decode("utf-8-sig"), (day + timedelta(days=1)).isoformat())
-        if Decimal(val) <= 0:
-            raise ValueError("Invalid factor")
-    else:
-        stamp, val = day.isoformat(), quote(json.loads(body), SYMBOLS[metric], day)
-    return [stamp, val, sha256(body).hexdigest()]
+    source = body.decode("utf-8-sig") if metric in FACTORS else json.loads(body)
+    return source, sha256(body).hexdigest()
 
 
 def main():
     now = datetime.now(NY)
-    day = now.date()
-    calendar = sessions(day)
-    if day.isoformat() not in calendar:
-        print("NO_SESSION", day)
+    days = capture_days(now)
+    with writer() as conn:
+        installed, = conn.execute("select to_regprocedure('aos_close.us_complete_days()') is not null").fetchone()
+        if installed:
+            complete = {row[0] for row in conn.execute("select * from aos_close.us_complete_days()")}
+            days = [d for d in days if d not in complete]
+        else:
+            print("BACKFILL_NOT_INSTALLED")
+            days = [d for d in days if d == now.date()]
+    if not days:
+        print("NO_CAPTURE_NEEDED", now.date())
         return
-    if now.hour < 17:
-        raise SystemExit("Before settlement window")
-    values = {}
+    batches = {day: {} for day in days}
     for key in (*SYMBOLS, *FACTORS):
         try:
-            values[key] = observe(day, key)
-        except (ValueError, KeyError, TypeError, OSError, OverflowError):
+            source, digest = fetch(key)
+        except (ValueError, OSError):
             print("MISSING", key)
-    with writer() as conn:
-        count, = conn.execute("select aos_close.us_store(%s,%s::jsonb,%s::jsonb)",
-                              (day, json.dumps(calendar), json.dumps(values))).fetchone()
-    print("US_CLOSE", day, count)
-    if count != len(SYMBOLS) + len(FACTORS):
+            continue
+        for day, values in batches.items():
+            try:
+                values[key] = [*observation(day, key, source), digest]
+            except (ValueError, KeyError, TypeError, OverflowError, OSError):
+                print("MISSING", day, key)
+    incomplete = False
+    for day, values in batches.items():
+        if not values:
+            incomplete = True
+            continue
+        with writer() as conn:
+            count, = conn.execute("select aos_close.us_store(%s,%s::jsonb,%s::jsonb)",
+                                  (day, json.dumps(sessions(day)), json.dumps(values))).fetchone()
+        print("US_CLOSE" if day == now.date() else "US_BACKFILL", day, count)
+        incomplete |= count != len(SYMBOLS) + len(FACTORS)
+    if incomplete:
         raise SystemExit("Incomplete US close")
 
 
