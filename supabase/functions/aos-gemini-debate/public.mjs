@@ -142,7 +142,7 @@ export async function publicTopic(source, env, req, fetcher, now = Date.now(), p
   }
   const us = panel && ['US','CROSS'].includes(source);
   const [american, m, c] = await Promise.all([
-    us ? read('aos_us_snapshot_v1') : null,
+    us ? read('aos_us_snapshot_v2') : null,
     source === 'CLOSE' ? null : read('aos_latest_morning_v1'),
     ['MORNING','US'].includes(source) ? null : read(panel ? 'aos_debate_close_v3' : 'aos_debate_close_v2'),
   ]);
@@ -177,8 +177,15 @@ export async function publicTopic(source, env, req, fetcher, now = Date.now(), p
       evidence.TWSE=index+'；'+sensitivity(c,day);
       evidence.TPEX=flow;
     } else if (source==='CROSS') throw Error('CLOSE');
-    return {question:day+' 臺北 · '+morning+'如何影響'+(c?'美股與台股':'美股')+'？比較產業傳導與替代解釋，列明未來 1、5、20 個交易日的可驗證假設。',
-      proposition:'現有證據支持可檢驗的產業差異假說。依各地交易時間核對先後，勿把不同日期視為同步反應。',evidence};
+    const {close_utc,horizons,quotes}=american;
+    if (!/^(17|18|20|21):00$/.test(close_utc) || !horizons || Array.isArray(horizons) || typeof horizons!=='object') throw Error('US');
+    const cutoff=american.day+'T'+close_utc+':00Z';
+    if (Date.parse(cutoff)>now) throw Error('US');
+    const late=m.items.flatMap((item,i)=>item.published_at>=Date.parse(cutoff)?['N'+(i+1)]:[]);
+    const sectors=Object.keys(quotes).filter(k=>k.startsWith('XL')).sort();
+    const market={day:american.day,cutoff,late,horizons,sectors};
+    return {market,quotes,titles:m.items.map(t=>t.title),question:day+' 臺北 · '+morning+'如何影響'+(c?'美股與台股':'美股')+'？比較產業傳導與替代解釋，列明未來 1、5、20 個交易日的可驗證假設。',
+      proposition:'現有證據支持可檢驗的產業差異假說。逐則只核對美股歷史收盤，未來假說另列，勿以方向推論因果。',evidence};
   }
   if (source === 'MORNING') return {
     question:mode + morning + '可能透過哪些途徑影響台股？還缺哪些證據？',

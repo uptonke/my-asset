@@ -108,3 +108,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0048 — US and cross-market panels](0048-aos-us-markets.md) (proposed)
 
 - [ADR 0052 — Round-specific panel limits and explicit continuation](0052-aos-panel-resume.md) (proposed)
+
+- [ADR 0053 — Historical evidence and prospective sector checks](0053-panel-forecasts.md) (proposed)

@@ -34,13 +34,21 @@ try {
         version:'AOS_MACRO_BRIEF_V2', date:day, at, count:2, headline:'合成晨報', limited:true,
         items:['合成晨報','次則事件'].map(title => ({ title, published_at, source:'範例社', summary:'合成摘要' })),
       });
-      if (endpoint === project + '/rest/v1/rpc/aos_us_snapshot_v1') return Response.json({
-        day, quotes:{SPX:'5500',IXIC:'17200',XLK:'221'}, macro:{}
+      if (endpoint === project + '/rest/v1/rpc/aos_us_snapshot_v2') return Response.json({
+        day:new Date(at-172800000).toISOString().slice(0,10),close_utc:'21:00',horizons:{1:'2030-01-02',5:'2030-01-08',20:'2030-01-30'},quotes:{SPX:'5500',IXIC:'17200',XLK:'221'}, macro:{}
       });
       if (['aos_debate_close_v2','aos_debate_close_v3'].some(name=>endpoint === project + '/rest/v1/rpc/'+name)) return Response.json({
         as_of:day, sensitivity:Object.fromEntries(['CBC','DGS2','DGS10','DCOILWTICO'].map(k=>[k,{n:0,last:null,beta:null}])),
         day, closed:false, context:{ CBC:{ day, values:['33.050'] }, BFI82U:{ day, values:['-10','2','3','-5'] } }, twse:'加權指數收盤 12345.67 點', tpex:'上櫃三大法人買賣超 +1,234 元',
       });
+      if (endpoint===project+'/rest/v1/rpc/aos_panel_forecasts_v1') {
+        const args=JSON.parse(init.body);
+        assert.equal(args.p_plans[0].sector,'XLK');
+        for (const [h,target] of Object.entries(args.p_dates)) evidenceTasks.push({
+          case_hash:args.p_case,excerpt:'#4 CIO · N2 · 次則事件',metric:'XLK',direction:'UP',target,horizon:Number(h),
+          baseline:{day:args.p_day,value:'221'},benchmark:{day:args.p_day,value:'5500'},created_at:new Date().toISOString(),status:'PENDING'});
+        return Response.json(3);
+      }
       if (endpoint===project+'/rest/v1/rpc/aos_panel_resume_v1') {
         const data=JSON.parse(init.body);
         if (data.save_state) {
@@ -55,7 +63,8 @@ try {
       const input = JSON.parse(wire.input ?? wire.messages?.[0].content ?? wire.contents[0].parts[0].text);
       const turn = { text:'合成發言 ' + modelCalls, stance:'OPEN', refs:['N2'], reviews:'UI' };
       const schema = wire.generationConfig?.responseJsonSchema ?? wire.text?.format.schema ?? wire.output_config.format.schema;
-      if (wire.input) turn.text = 'N1 缺乏盤中價量資料。';
+      if (schema.properties.future) turn.future='待驗證產業差異';
+      if (wire.input) Object.assign(turn,{text:'N1 缺乏盤中價量資料。',refs:['N2','N1']});
       for (const id of input.reply_to) if (Object.hasOwn(schema.properties,'reply_' + id)) turn['reply_' + id] = '如何核對' + id + '？';
       if (schema.properties.challenge) {
         const additions = [
@@ -65,6 +74,8 @@ try {
         ];
         Object.assign(turn,additions[input.turns.length-3]);
       }
+      if (schema.properties.forecasts) Object.assign(turn,{refs:['N2','USA'],forecasts:[{news:'N2',sector:'XLK',direction:'UP'}],
+        challenge:'COUNTER',basis:'板塊未呈現差異',effect:'價格差異無法驗證'});
       const text = JSON.stringify(turn);
       const usage = {input_tokens:100,output_tokens:40};
       if (wire.input) return Response.json({model:wire.model,status:'completed',usage:{...usage,total_tokens:140},
@@ -388,8 +399,8 @@ try {
     await debate.locator('article').nth(4).filter({hasText:'假設反例 N2 若利率變動早於新聞發布'}).waitFor();
     const research = debate.locator('.panel-research');
     await research.filter({hasText:'研究摘要 · 尚無定論'}).filter({hasText:'稽核結論 #6'}).waitFor();
-    await research.locator('summary').filter({hasText:'稽核待核對'}).click();
-    await research.getByText(/#5 N1 .*未引用/).waitFor();
+    assert.doesNotMatch(await research.innerText(),/未引用/);
+    await debate.locator('article').nth(4).filter({hasText:'未來假說 · 待驗證產業差異'}).waitFor();
     assert.ok(await research.evaluate(el=>el.scrollWidth <= el.clientWidth));
     await research.scrollIntoViewIfNeeded();
     await page.screenshot({path:path.join(output,label+'-panel-audit.png')});
@@ -428,6 +439,21 @@ try {
     await evidence.getByRole('button',{name:'關閉'}).click();
     assert.equal(evidenceTasks.length,3);
     assert.equal(evidenceTasks[2].status,'RESOLVED');
+    await debate.getByLabel('辯論議題').selectOption('US');
+    await preview.click();
+    await page.locator('#panel-details').filter({hasText:'自動登記'}).waitFor();
+    assert.equal(evidenceTasks.length,3);
+    await page.click('#debate-confirm');
+    await debate.getByText('未來假說 · 已自動登記 3 筆').waitFor();
+    assert.equal(modelCalls,16);
+    await debate.getByRole('button',{name:'查看本場驗證任務'}).click();
+    await evidence.locator('article').filter({hasText:'第 20 交易日 · 預期跑贏 SPX'}).waitFor();
+    assert.equal(evidenceTasks.length,6);
+    assert.equal(await evidence.locator('article').count(),3);
+    assert.equal(await evidence.locator('#evidence-add').isVisible(),false);
+    await page.screenshot({path:path.join(output,label+'-sector-tasks.png')});
+    await evidence.getByRole('button',{name:'關閉'}).click();
+    await debate.getByRole('button',{name:'清除紀錄'}).click();
     const agenda = hq.locator('.meeting-agenda');
     const choice = agenda.getByRole('combobox', { name:'研究議題' });
     const question = agenda.getByRole('textbox', { name:'自訂研究問題' });

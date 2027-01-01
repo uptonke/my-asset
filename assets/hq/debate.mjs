@@ -201,6 +201,25 @@ export function debatePanel(node, controller) {
         positions.has('FOR') && positions.has('AGAINST') ? '仍有分歧' : '尚無定論';
       body.append(node('p', '', s.topic.question), node('p', '', (s.models ? '待驗證命題 · ' : '') + s.topic.proposition));
       const flags = s.models ? researchSummary(node,body,s.turns,conclusion,s.source) : [];
+      if (s.market) {
+        const m=s.market, plans=s.turns[3].forecasts;
+        const tracking=node('section','panel-research');
+        const labels={NO_BASE:'缺少產業 ETF 基準，未登記',SAVED:'已自動登記 '+plans.length*3+' 筆',NONE:'未提出可量化方向，未登記',
+          CLOSED:'登記時窗已關閉或交易日不足，未登記',UNKNOWN:'登記未核實，請先查看證據任務，勿重跑辯論'};
+        tracking.append(node('strong','','歷史歸因 · 美股收盤 '+m.day),
+          node('small','','截止 '+m.cutoff+' · '+(m.late.length?m.late.join('、')+' 依發布時間排除，系統標記為時間不符':'無收盤後發布的新聞')+'。時序相符不足以證明因果。'),
+          node('strong','','未來假說 · '+labels[s.registration]));
+        for (const p of plans) tracking.append(node('p','','#4 · '+p.news+' · '+p.sector+(p.direction==='UP'?' 跑贏 ':' 跑輸 ')+'SPX'));
+        if (plans.length) tracking.append(node('small','','第 1、5、20 交易日 · 未還原價格報酬差，持平不支持假說。'));
+        if (s.registration==='SAVED') tracking.append(node('p','',Object.values(m.horizons).join(' ／ ')));
+        const history=node('button','link','查看本場驗證任務');
+        history.onclick=async ()=>{
+          if (document.fullscreenElement) await document.exitFullscreen();
+          window.parent.postMessage('AOS_FORECAST_OPEN',location.origin);
+        };
+        if (plans.length && s.registration!=='CLOSED') tracking.append(history);
+        body.append(tracking);
+      }
       body.append(evidence);
       if (!s.models) body.append(node('strong', '', '末輪立場 · ' + conclusion),
         node('small', '', '模型意見，未核實因果關係。'));
@@ -211,14 +230,15 @@ export function debatePanel(node, controller) {
         const [bodyText,challenge] = s.models ? first.split('｜檢驗：') : [first];
         row.append(node('b', '', '#' + (i+1) + ' ' + names[t.role] + ' · ' + stances[t.stance]),
           ...(s.models ? [node('small','', '第 ' + (Math.floor(i/3)+1) + ' 輪 · ' + s.models[i%3] + ' · 思考 ' + levels[s.depth.split('-')[i%3]])] : []),
-          node('p','',bodyText),
+          node('p','',(t.future?'歷史觀測與歸因 · ':'')+bodyText),
+          ...(t.future ? [node('p','','未來假說 · '+t.future)] : []),
           ...(challenge ? [node('p','panel-challenge',challenge)] : []),
           ...replies.map(v=>node('p','','回應 #' + v)), node('small', '', (t.reply_to.length ? '回應 ' + t.reply_to.join('、') + ' · ' : '') +
             '引用 ' + (t.refs.join('、') || '無')));
         for (const issue of flags[i] ?? []) row.append(node('p','panel-issue','待核對 · ' + issue));
         if (review) {
           const list = node('details');
-          list.append(node('summary', '', '逐則判斷與理由'));
+          list.append(node('summary', '', s.market?'歷史收盤逐則判斷':'逐則判斷與理由'));
           for (const item of review.split('；')) {
             const [id, reason] = item.split(' ');
             list.append(node('p', '', id + ' · ' + reason + '｜' + s.topic.evidence[id].split('｜')[0]));
