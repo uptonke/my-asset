@@ -162,7 +162,7 @@ main:has(iframe) output:empty { display: none; }
   header button { padding-inline: .45rem; font-size: .875rem; }
   header b { flex-wrap: wrap; font-size: .875rem; }
 }
-#performance-badge { background:var(--accent-btn); color:white; margin-left:.35rem; padding:.1rem .42rem; border-radius:1rem; }
+#history-badge, #performance-badge { background:var(--accent-btn); color:white; margin-left:.35rem; padding:.1rem .42rem; border-radius:1rem; font-size:.8rem; }
 #performance-notice:empty { display:none; }
 #performance-notice { flex-basis:100%; font-size:.85rem; color:var(--accent); }
 #performance { width:min(44rem,96%); max-height:90dvh; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; padding:clamp(.8rem,3vw,1.4rem); }
@@ -182,11 +182,18 @@ main:has(iframe) output:empty { display: none; }
 #performance progress { accent-color:var(--accent); }
 #performance-content button { color:white; background:var(--accent-btn); }
 
-#debate-history { width:min(40rem,95%); max-height:90dvh; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+#debate-history { width:min(42rem,96%); max-height:92dvh; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; padding:clamp(.8rem,3vw,1.3rem); }
 #debate-history > button { float:right; }
 #debate-history h2 { font-size:1.35rem; margin:.25rem 0 1rem; }
-#debate-history article { border-top:1px solid var(--edge); padding:.9rem .3rem; }
+#debate-history article { border-top:1px solid var(--edge); padding:.9rem .35rem; }
 #debate-history small { display:block; color:var(--muted); margin:.4rem 0; }
-#debate-history section > div { position:sticky; top:0; background:var(--surface); padding:.5rem 0; display:flex; gap:.5rem; }
-#debate-history article.speaking { background:var(--accent-soft); border-left:4px solid var(--accent); }
-#debate-history summary { cursor:pointer; color:var(--accent); }
+#debate-history .history-controls { position:sticky; top:0; background:var(--surface); padding:.5rem 0; display:flex; flex-wrap:wrap; gap:.45rem; border-bottom:1px solid var(--edge); z-index:2; }
+#debate-history .history-controls button { flex:1 1 auto; min-height:44px; }
+#debate-history .history-row-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.5rem; }
+#debate-history .history-row-actions button { flex:1 1 120px; min-height:44px; }
+#debate-history .history-summary { background:var(--accent-soft); color:var(--ink); border-radius:.65rem; padding:.75rem; margin:.75rem 0; }
+#debate-history .history-summary strong { display:block; color:var(--accent); margin-bottom:.3rem; }
+#debate-history .evidence-meta-row { border-top:1px dashed var(--edge); padding:.5rem 0; }
+#debate-history .evidence-meta-row b { display:block; font-size:.86rem; color:var(--accent); }
+#debate-history article.speaking { background:var(--accent-soft); border-left:4px solid var(--accent); padding-left:.65rem; }
+#debate-history summary { cursor:pointer; color:var(--accent); min-height:44px; display:flex; align-items:center; font-weight:600; }

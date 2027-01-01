@@ -49,16 +49,40 @@ function breakdown(axis,rows) {
   return box;
 }
 
-export function createPerformance(client,owner) {
+export function createPerformance(client,owner,frame=()=>{}) {
   const dialog=document.querySelector('#performance');
   const content=document.querySelector('#performance-content');
   const badge=document.querySelector('#performance-badge');
   const notice=document.querySelector('#performance-notice');
-  let request,timer,brief;
+  let request,timer,brief,latestSummary=null;
+
+  function syncFrame() {
+    const target=frame?.()?.contentWindow;
+    if (target) target.postMessage({type:'AOS_PERFORMANCE_SYNC',summary:latestSummary},location.origin);
+  }
+
+  function openDialog() {
+    if (!owner() || !timer || document.querySelector('dialog[open]')) return;
+    dialog.showModal();
+    dialog.scrollTop=0;
+    load();
+  }
 
   function render({stats,items,unread,yesterday}) {
     const all=stats.find(r=>r.axis==='all');
     const yesterdayRow=stats.find(r=>r.axis==='yesterday');
+    const horizons=['1','5','20'].map(h=>{
+      const r=stats.find(x=>x.axis==='horizon' && x.label===h);
+      return r ? {horizon:h,verified:count(r),total:r.total,hits:r.hits,misses:r.misses,flat:r.flat,pending:r.pending,missing:r.missing,rate:rate(r),mean_pp:r.mean_pp} : null;
+    }).filter(Boolean);
+    latestSummary={
+      yesterday,
+      unread,
+      all:all ? {cases:all.cases,verified:count(all),total:all.total,hits:all.hits,misses:all.misses,flat:all.flat,pending:all.pending,missing:all.missing,rate:rate(all),mean_pp:all.mean_pp} : null,
+      horizons,
+      yesterdaySummary:summary(yesterdayRow),
+    };
+    syncFrame();
     brief=[yesterday,...['hits','misses','flat','pending','missing'].map(k=>yesterdayRow ? yesterdayRow[k] : 0)];
     const digest='晨報 · '+yesterday+' 美股驗證 · '+summary(yesterdayRow);
     badge.hidden=!unread;
@@ -113,6 +137,8 @@ export function createPerformance(client,owner) {
     } catch {
       if (current!==request) return;
       brief=null;
+      latestSummary=null;
+      syncFrame();
       badge.hidden=true;
       badge.textContent='';
       notice.textContent='研究績效未核對';
@@ -123,15 +149,16 @@ export function createPerformance(client,owner) {
     }
   }
 
-  document.querySelector('#performance-open').onclick=()=>{
-    if (!owner() || !timer) return;
-    dialog.showModal();
-    dialog.scrollTop=0;
-    load();
-  };
+  document.querySelector('#performance-open').onclick=openDialog;
   document.querySelector('#performance-exit').onclick=()=>dialog.close();
+  window.addEventListener('message',event=>{
+    if (event.origin!==location.origin || event.source!==frame?.()?.contentWindow) return;
+    if (event.data==='AOS_PERFORMANCE_OPEN') openDialog();
+  });
   return {
     digest:()=>brief,
+    syncFrame,
+    open:openDialog,
     start() {
       document.querySelector('#performance-open').disabled=false;
       timer=setInterval(()=>{ if (!document.hidden && !dialog.open) load(); },300000);
@@ -147,6 +174,7 @@ export function createPerformance(client,owner) {
       content.replaceChildren();
       notice.textContent=badge.textContent='';
       brief=null;
+      latestSummary=null;
       badge.hidden=true;
     },
   };

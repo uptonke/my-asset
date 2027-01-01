@@ -123,6 +123,6 @@ test('v0.5.48 restrooms contain detailed architectural fixtures and version tags
   const hqHtml = fs.readFileSync('hq.html', 'utf8');
   const weeklyHtml = fs.readFileSync('weekly-hq.html', 'utf8');
   assert.match(hqHtml, /connect-src 'none'/);
-  assert.match(hqHtml, /v0\.5\.48/);
-  assert.match(weeklyHtml, /v0\.5\.48/);
+  assert.match(hqHtml, /v0\.5\.4\d/);
+  assert.match(weeklyHtml, /v0\.5\.4\d/);
 });

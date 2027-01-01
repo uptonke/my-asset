@@ -267,7 +267,7 @@ function panelDetails(container,p) {
   container.replaceChildren(summary,list,total,evidence,warning);
 }
 
-export function createDebate(client, owner, frame, apiKey, evidence) {
+export function createDebate(client, owner, frame, apiKey, evidence, onComplete = () => {}) {
   const dialog = document.querySelector('#debate');
   const confirm = dialog.querySelector('#debate-confirm');
   const message = dialog.querySelector('p');
@@ -403,9 +403,13 @@ export function createDebate(client, owner, frame, apiKey, evidence) {
             const result = await response.json();
             const turns = await validateResult(p,result,resume);
             if (source && current()) evidence.attach(result.case_sha256,turns);
-            notify({ turns,source,market:p.market,registration:result.registration,topic:p.topic,cost:money(result.estimated_usd_micros)+(result.archived===false?' · 保存未確認，請勿重送':'')+
-              (resume ? '（六次完成用量，另有中斷請求預留 '+money(resume.failed_reserve)+'，實扣未核實）' : ''),models:seats.map(s=>s[1]),depth });
-          } else await receive(response,p,notify);
+            notify({ turns,source,market:p.market,registration:result.registration,case_sha256:result.case_sha256,topic:p.topic,cost:money(result.estimated_usd_micros)+(result.archived===false?' · 保存未確認，請勿重送':'')+
+              (resume ? '（六次完成用量，另有中斷請求預留 '+money(resume.failed_reserve)+'，實扣未核實）' : ''),models:seats.map(s=>s[1]),depth,kind:'PANEL' });
+            onComplete();
+          } else {
+            await receive(response,p,notify);
+            onComplete();
+          }
         } catch (error) {
           notify(error.message.startsWith('LIMIT:') ? {budget:error.message.slice(6)+'，本次未呼叫模型。請查看辯論紀錄。'} :
             error.message==='RESUME_UNAVAILABLE' ? {failed:true,diagnostic:'續跑已失效、已使用或資料已變動。'} :

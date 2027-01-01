@@ -1,4 +1,5 @@
-import { debateController } from './debate.mjs?v=0549.19';
+import { debateController } from './debate.mjs?v=0549.20';
+import { speakerPlaybackInfo } from './auto-debate.mjs?v=0549.20';
 import { connectQuant } from './quant.mjs';
 import { connectWeeklyStatus } from './weekly-status.mjs';
 import { connectEngStatus } from './eng-status.mjs';
@@ -12,10 +13,10 @@ import { parseLaunchHash } from './launch.mjs?v=0548';
 import { taipeiClock, rooms, stateName } from './office.mjs';
 import { departmentConnection, projectTeam, researchStep } from './department.mjs';
 import { researchHistory } from './team.mjs';
-import { life, projectReplay } from './life.mjs?v=0548';
+import { life, projectReplay } from './life.mjs?v=0549.20';
 import { connectTwClose, monitorConnection, monitorId, projectMonitor, unknown } from './monitor.mjs';
 import { simulation } from './workflow.mjs';
-import { inspector, el } from './inspector.mjs?v=0549.19';
+import { inspector, el } from './inspector.mjs?v=0549.20';
 import { applyCloudPhaseCues, applyEngPhaseCues, cloudRoleVisual, colorSchemeMeta, isRealFirstMode, preferences, realMemberStatus, frameMeter, nextScale } from './display.mjs?v=0548';
 import { icon } from './icons.mjs';
 
@@ -86,9 +87,12 @@ function readFrame(t, wall = activeWall) {
   const running = followedTask && cloudTasks?.tasks.find(row => row.request_id === followedTask && row.status === 'RUNNING');
   const liveSession = running && (!department || department.state === 'UNKNOWN') ? running : null;
   const session = debate?.state;
+  const autoRunning = Boolean(debate?.autoStatus?.status === 'RUNNING');
   const available = !liveSession && !cloudMeeting?.playing && (!department || department.state === 'UNKNOWN');
-  const generating = available && (session?.pending || session?.phase) ? session : null;
-  const speaker = available && session?.playing ? session.turns[session.index].role : null;
+  const generating = available && (session?.pending || session?.phase || autoRunning)
+    ? (session?.pending || session?.phase ? session : { pending: true, autoRunning: true, phase: null })
+    : null;
+  const speaker = available && session?.playing ? speakerPlaybackInfo(session) : null;
   const cloudVisual = liveSession || generating || speaker ? null : cloudRoleVisual({ department, cloudTasks, cloudMode });
   const pinnedId = cloudMeeting?.playing ? null : (cloudVisual?.role?.member.id ?? null);
   const cloudHandoff = !cloudMeeting?.playing && cloudVisual?.handoff?.from && cloudVisual?.handoff?.to

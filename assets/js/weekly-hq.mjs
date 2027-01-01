@@ -1,7 +1,7 @@
-import { createHistory } from './hq-history.mjs?v=0549.19';
-import { createPerformance } from './hq-performance.mjs?v=0549.19';
-import { createEvidence } from './hq-evidence.mjs?v=3';
-import { createDebate } from './hq-debate.mjs?v=0549.19';
+import { createHistory } from './hq-history.mjs?v=0549.20';
+import { createPerformance } from './hq-performance.mjs?v=0549.20';
+import { createEvidence } from './hq-evidence.mjs?v=0549.20';
+import { createDebate } from './hq-debate.mjs?v=0549.20';
 import { createReview } from './hq-review.mjs?v=r4';
 import { createDispatch } from './hq-dispatch.mjs?v=r5';
 import { publicSnapshot, researchSnapshot } from './hq-research.mjs';
@@ -63,6 +63,7 @@ function connect(client) {
   document.title = '雲端 HQ · AOS 研究總部';
   clear('正在核對雲端狀態…');
   scorecard.start();
+  archive.start();
   retry.hidden = true;
   const missing = new Map();
   function refreshNotice() {
@@ -201,9 +202,13 @@ function connect(client) {
   });
   frame = document.createElement('iframe');
   frame.title = 'AOS 研究總部';
-  frame.src = './hq.html?v=0549.19#' + keys.join('&');
+  frame.src = './hq.html?v=0549.20#' + keys.join('&');
   frame.allowFullscreen = true;
-  frame.addEventListener('load', () => dispatch.ready(), { once:true });
+  frame.addEventListener('load', () => {
+    dispatch.ready();
+    archive.syncFrame();
+    scorecard.syncFrame();
+  }, { once:true });
   document.querySelector('main').append(frame);
 }
 
@@ -216,10 +221,10 @@ function start() {
   const client = window.supabase.createClient('https://yrccanqxzrcoknzabifz.supabase.co', apiKey, {
       auth: { storageKey: 'aos-weekly-hq', persistSession: false, detectSessionInUrl: false, autoRefreshToken: true },
     });
-  archive = createHistory(client, () => owner);
-  scorecard = createPerformance(client, () => owner);
+  scorecard = createPerformance(client, () => owner, () => frame);
   evidence = createEvidence(client, () => owner, () => frame);
-  debate = createDebate(client, () => owner, () => frame, apiKey, evidence);
+  archive = createHistory(client, () => owner, () => frame, evidence, scorecard);
+  debate = createDebate(client, () => owner, () => frame, apiKey, evidence, () => archive.refresh());
   dispatch = createDispatch(client, () => owner, () => frame);
   review = createReview(client, () => owner, () => frame);
   client.auth.onAuthStateChange((event, session) => {

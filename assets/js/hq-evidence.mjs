@@ -160,12 +160,15 @@ export function createEvidence(client,owner,frame) {
   field('exit').onclick = dialog.oncancel = dismiss;
   document.querySelector('#evidence-history').onclick = () => open();
   window.addEventListener('message',event=>{
-    if (!panel || event.origin!==location.origin || event.source!==frame()?.contentWindow) return;
+    if (event.origin!==location.origin || event.source!==frame()?.contentWindow || typeof event.data!=='string') return;
+    const ro = /^AOS_FORECAST_OPEN:([a-f0-9]{64})$/.exec(event.data);
+    if (ro) return open(ro[1]);
+    if (!panel) return;
     if (event.data==='AOS_EVIDENCE_OPEN') open();
     if (event.data==='AOS_FORECAST_OPEN') open(panel.hash);
     if (event.data==='AOS_EVIDENCE_CLEAR') reset();
   });
-  return { reset, attach(hash,turns) {
+  return { reset, openCase:open, attach(hash,turns) {
     const excerpts = auditPanel(turns).gaps;
     turns.slice(3).forEach((turn,i)=>{
       const [body,challenge] = turn.text.split(/｜回應#|｜逐則：/)[0].split('｜檢驗：');
