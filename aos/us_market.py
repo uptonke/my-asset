@@ -68,7 +68,18 @@ def fetch(metric, oldest, newest):
     else:
         url = "https://query1.finance.yahoo.com/v8/finance/chart/" + encode(SYMBOLS[metric]) + "?interval=1d&range=1mo"
     request = Request(url, headers={"User-Agent": "Mozilla/5.0 AOS-Research/1.0"})
-    status, body, _ = _download(request, 524288, timeout=45 if metric in FACTORS else 15)
+    try:
+        status, body, _ = _download(request, 524288, timeout=45 if metric in FACTORS else 15)
+    except TimeoutError:
+        if metric not in FACTORS:
+            raise
+        with writer() as conn:
+            installed, = conn.execute("select to_regprocedure('aos_close.us_fred_cache(text)') is not null").fetchone()
+            cached = conn.execute("select * from aos_close.us_fred_cache(%s)", (metric,)).fetchone() if installed else None
+        if not cached:
+            raise
+        print("FRED_TIMEOUT_CACHE", metric)
+        return cached
     if status != 200:
         print("SOURCE_HTTP", metric, status)
         raise ValueError("Source unavailable")

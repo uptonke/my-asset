@@ -70,3 +70,22 @@ class UsClose(unittest.TestCase):
             self.assertEqual(digest, sha256(body).hexdigest())
             self.assertEqual(us.observation(date(2026, 12, 24), metric, source), ['2026-12-11', '4.5'])
             self.assertEqual(us.observation(date(2026, 12, 31), metric, source), ['2026-12-31', '4.7'])
+
+    def test_timeout_uses_dated_fred(self):
+        from unittest.mock import patch
+        from aos import us_market as us
+        day = date(2026, 12, 31)
+        csv = 'observation_date,DGS2\n2026-12-29,4.85\n2027-01-04,5.00'
+        with patch.object(us, '_download', side_effect=TimeoutError), patch.object(us, 'writer') as db:
+            cursor = db.return_value.__enter__.return_value.execute.return_value
+            cursor.fetchone.side_effect = [(True,), (csv, 'a'*64)]
+            source, digest = us.fetch('DGS2', day, day)
+            self.assertEqual(us.observation(day, 'DGS2', source), ['2026-12-29', '4.85'])
+            self.assertEqual(digest, 'a'*64)
+            with self.assertRaises(ValueError):
+                us.observation(date(2027, 1, 20), 'DGS2', source)
+            cursor.fetchone.side_effect = [(True,), None]
+            with self.assertRaises(TimeoutError):
+                us.fetch('DGS2', day, day)
+            with self.assertRaises(TimeoutError):
+                us.fetch('SPX', day, day)
