@@ -77,14 +77,22 @@ async function read(response, {provider,model,effort,output:limit,input:inputLim
   }
   const { input_tokens:input, output_tokens:output } = data.usage ?? {};
   if (provider === 'openai') {
+    if (data.status === 'incomplete') {
+      if (data.incomplete_details?.reason === 'max_output_tokens') throw new ProviderResponseError('MAX_TOKENS');
+      if (data.incomplete_details?.reason === 'content_filter') throw new ProviderResponseError('BLOCKED');
+    }
+    if (data.status !== 'completed' || data.error) throw new ProviderResponseError('FINISH');
     const items = data.output;
     if (!Array.isArray(items) || !items.length || (items.length > 1 &&
-        (effort === 'none' || items.slice(0,-1).some(item=>item.type !== 'reasoning')))) throw Error();
+        (effort === 'none' || items.slice(0,-1).some(item=>item?.type !== 'reasoning'))))
+      throw new ProviderResponseError('PARTS');
     const message = items.at(-1);
-    if (data.status !== 'completed' || data.error ||
-        message.type !== 'message' || message.role !== 'assistant' || message.status !== 'completed' ||
-        !Array.isArray(message.content) || message.content.length !== 1 || message.content[0].type !== 'output_text' ||
-        data.usage.total_tokens !== input + output) throw Error();
+    if (Array.isArray(message?.content) && message.content.some(part=>part?.type === 'refusal'))
+      throw new ProviderResponseError('REFUSAL');
+    if (message?.type !== 'message' || message.role !== 'assistant' || message.status !== 'completed' ||
+        !Array.isArray(message.content) || message.content.length !== 1 || message.content[0]?.type !== 'output_text' ||
+        typeof message.content[0].text !== 'string') throw new ProviderResponseError('PARTS');
+    if (data.usage?.total_tokens !== input + output) throw new ProviderResponseError('USAGE');
     return [message.content[0].text,input,output];
   }
   if (data.role !== 'assistant' || !Array.isArray(data.content) ||

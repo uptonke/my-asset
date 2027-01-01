@@ -239,7 +239,7 @@ export function createPanel(env,fetcher=fetch) {
     } catch (error) {
       const step = turns.length + 1;
       const reason = stage === 'TURN' ? (error instanceof TurnError ? error.message : 'FORMAT') :
-        stage === 'RESPONSE' && ['google','anthropic'].includes(steps[step-1]?.provider) ?
+        stage === 'RESPONSE' ?
           (error instanceof ProviderResponseError ? error.message : 'ENVELOPE') : undefined;
       const limit = reason === 'MAX_TOKENS' ? [steps[step-1].effort,steps[step-1].output] : [];
       console.warn('PANEL_UNVERIFIED',step,stage,attempts,reason ?? '',...limit);
