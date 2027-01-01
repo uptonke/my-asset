@@ -1,5 +1,5 @@
 import { createEvidence } from './hq-evidence.mjs?v=2';
-import { createDebate } from './hq-debate.mjs?v=0549.15';
+import { createDebate } from './hq-debate.mjs?v=0549.16';
 import { createReview } from './hq-review.mjs?v=r4';
 import { createDispatch } from './hq-dispatch.mjs?v=r5';
 import { publicSnapshot, researchSnapshot } from './hq-research.mjs';

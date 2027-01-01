@@ -63,8 +63,8 @@ function setup(change = () => {}, mutate = () => {}, status, google = () => {}, 
     if (n%3 === 1) {
       const data = { model:body.model,status:'completed',usage:{ ...usage,total_tokens:100+usage.output_tokens },
         output:[...(reasoning?[{type:'reasoning',summary:'hidden reasoning'}]:[]),{ type:'message',role:'assistant',status:'completed',content:[{ type:'output_text',text }] }] };
-      openai(data,n);
-      return Response.json(data);
+      const response = openai(data,n);
+      return response instanceof Response ? response : Response.json(data);
     }
     const message = { model:body.model,role:'assistant',stop_reason:'end_turn',content:[{ type:'text',text }],usage };
     claude(message,n);
@@ -712,7 +712,8 @@ test('OpenAI response failures at both CRO steps expose fixed diagnostics and st
     ['USAGE',{usage:{input_tokens:10,output_tokens:10,total_tokens:15}}],
     ['INPUT_LIMIT',{usage:{input_tokens:12289,output_tokens:1,total_tokens:12290}}],
     ['OUTPUT_LIMIT',{usage:{input_tokens:1,output_tokens:4097,total_tokens:4098}}],
-    ['ENVELOPE',{extra:'private'.repeat(5000)}],
+    ['BODY_LIMIT',{extra:'private'.repeat(19000)}],
+    ['USAGE',{extra:'private'.repeat(5000),usage:{input_tokens:1,output_tokens:2,total_tokens:4}}],
   ]) {
     const s=setup(undefined,undefined,undefined,undefined,undefined,(data,n)=>{
       if (n+1===step) Object.assign(data,patch);
@@ -730,5 +731,45 @@ test('OpenAI response failures at both CRO steps expose fixed diagnostics and st
     assert.doesNotMatch(JSON.stringify(f),/private|hidden reasoning/);
     if (['BLOCKED','REFUSAL','MODEL','INPUT_LIMIT','OUTPUT_LIMIT'].includes(reason)) assert.equal(f.resume,undefined);
     if (reason==='MAX_TOKENS') assert.ok(f.resume);
+  }
+});
+
+test('OpenAI accepts bounded large UTF-8 envelopes at both steps without forwarding metadata',async ()=>{
+  const s=setup(undefined,undefined,undefined,undefined,undefined,(data,n)=>{
+    data.metadata='不公開'.repeat(4000);
+    const body=JSON.stringify(data);
+    const size=new TextEncoder().encode(body).length;
+    assert.ok(size>32768);
+    return new Response(body.padEnd(body.length+(n===1 ? 65536 : 131072)-size));
+  });
+  s.env.AOS_PANEL_MAX_USD_MICROS='200000';
+  const depth='medium-medium-low';
+  const p=await s.send({action:'prepare',depth});
+  const result=await s.send({action:'generate',depth,payload_sha256:p.payload_sha256});
+  assert.equal(result.case?.turns.length,6);
+  assert.equal(s.calls.length,6);
+  assert.doesNotMatch(JSON.stringify([result,s.calls]),/不公開|hidden reasoning/);
+  const {validateResult}=await import('../assets/js/hq-debate.mjs');
+  await validateResult(p,result);
+});
+
+test('OpenAI distinguishes size, stream, deadline and strict JSON failures without exposing content',async ()=>{
+  const {panelFailure}=await import('../assets/js/hq-debate.mjs');
+  for (const [reason,body] of [
+    ['BODY_LIMIT','私'.repeat(43691)],
+    ['BODY_READ',null],
+    ['BODY_READ',new Uint8Array([255])],
+    ['BODY_TIMEOUT',new ReadableStream({start(c){c.error(new DOMException('private','TimeoutError'));}})],
+    ['BODY_JSON','{"private":true,"private":false}'],
+    ['BODY_JSON','{"private":'],
+    ['BODY_JSON','['.repeat(18)+'0'+']'.repeat(18)],
+  ]) {
+    const s=setup(undefined,undefined,undefined,undefined,undefined,()=>new Response(body));
+    const p=await s.send();
+    const f=await s.send({action:'generate',payload_sha256:p.payload_sha256});
+    assert.equal(f.reason,reason);
+    assert.equal(s.calls.length,2);
+    assert.doesNotMatch(panelFailure(f),/回覆格式或用量無法核對|回覆過大或無法解析/);
+    assert.doesNotMatch(JSON.stringify(f),/private|私/);
   }
 });

@@ -61,6 +61,25 @@ function googleAnswer(data,model,limit,inputLimit) {
   return [answer,counts.input_tokens,output];
 }
 
+async function openaiEnvelope(response) {
+  const maxBytes = 128 * 1024;
+  if (!response.body) throw new ProviderResponseError('BODY_READ');
+  let text;
+  try {
+    text = await boundedText(response,maxBytes);
+  } catch (error) {
+    if (error?.message === 'CONTRACT') throw new ProviderResponseError('BODY_LIMIT');
+    if (error?.message === 'BODY_DEADLINE' || error?.name === 'TimeoutError')
+      throw new ProviderResponseError('BODY_TIMEOUT');
+    throw new ProviderResponseError('BODY_READ');
+  }
+  try {
+    return strictJSON(text,maxBytes);
+  } catch {
+    throw new ProviderResponseError('BODY_JSON');
+  }
+}
+
 async function read(response, {provider,model,effort,output:limit,input:inputLimit}) {
   if (response.status !== 200) throw Error();
   if (provider === 'google') {
@@ -68,7 +87,7 @@ async function read(response, {provider,model,effort,output:limit,input:inputLim
     return googleAnswer(data,model,limit,inputLimit);
   }
   const maxBytes = provider === 'anthropic' && effort !== 'off' ? 65536 : 32768;
-  const data = strictJSON(await boundedText(response,maxBytes),maxBytes);
+  const data = provider === 'openai' ? await openaiEnvelope(response) : strictJSON(await boundedText(response,maxBytes),maxBytes);
   if (data?.model !== model) throw new ProviderResponseError('MODEL');
   if (provider === 'anthropic') {
     if (data.stop_reason === 'max_tokens') throw new ProviderResponseError('MAX_TOKENS');
