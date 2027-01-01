@@ -41,7 +41,7 @@ try {
         as_of:day, sensitivity:Object.fromEntries(['CBC','DGS2','DGS10','DCOILWTICO'].map(k=>[k,{n:0,last:null,beta:null}])),
         day, closed:false, context:{ CBC:{ day, values:['33.050'] }, BFI82U:{ day, values:['-10','2','3','-5'] } }, twse:'加權指數收盤 12345.67 點', tpex:'上櫃三大法人買賣超 +1,234 元',
       });
-      if (endpoint===project+'/rest/v1/rpc/aos_panel_forecasts_v1') {
+      if (endpoint===project+'/rest/v1/rpc/aos_panel_forecasts_v2') {
         const args=JSON.parse(init.body);
         assert.equal(args.p_plans[0].sector,'XLK');
         for (const [h,target] of Object.entries(args.p_dates)) evidenceTasks.push({
@@ -95,6 +95,7 @@ try {
     const digest = createHash('sha256').update(report).digest('hex');
     let interrupt = false;
     const evidenceTasks = [];
+    let unread=true;
     let reads = 0, signedOut = false, running = false;
     page.on('pageerror', e => denied.push(e.message));
     await page.route('**/*', async route => {
@@ -138,6 +139,21 @@ try {
         const day = new Date(at + 28800000).toISOString().slice(0, 10);
         const stamp = new Date(at).toISOString();
         const task_id = meetingId ?? '11111111-1111-4111-8111-111111111111';
+        if (file === '/rest/v1/rpc/aos_research_performance_v1') {
+          const {p_seen}=req.postDataJSON();
+          if (p_seen.length) {
+            assert.deepEqual(p_seen,['12345678-0000-4000-8000-000000000001']);
+            unread=false;
+          }
+          const yesterday=new Date(at+28800000-86400000).toISOString().slice(0,10);
+          const stats=['all','yesterday','horizon','sector','model','coverage'].map((axis,i)=>({
+            axis,label:['全部','昨日','5','XLE','gemini-helium FOR','已存立場'][i],
+            total:5,cases:2,hits:1,misses:1,flat:1,pending:1,missing:1,mean_pp:-0.25
+          }));
+          return route.fulfill({headers,json:{yesterday,stats,unread:Number(unread),items:unread?[{
+            id:'12345678-0000-4000-8000-000000000001',target:yesterday,metric:'XLE',direction:'DOWN',status:'HIT',horizon:5,spread_pp:-2,debate:'1234567890'
+          }]:[]}});
+        }
         if (file === '/rest/v1/rpc/aos_evidence_tasks_v2') {
           return route.fulfill({ headers, json:{ first_day:'2030-01-02', last_day:'2030-01-08', horizons:{1:'2030-01-02',5:'2030-01-08',20:'2030-01-30'}, bases:{ SPX:{day:'2029-12-31',value:'5500'}, TAIEX:{day:'2029-12-31',value:'12345.67'} }, tasks:evidenceTasks } });
         }
@@ -320,6 +336,18 @@ try {
     await page.locator('#notice').filter({ hasText:label === 'mobile' ? '目前無可核對週報' : '週報未核對' }).waitFor({ timeout:14000 });
     await panel.filter({ hasText:'週報提醒 · 有提醒' }).waitFor({ state:'hidden' });
     await panel.filter({ hasText:'雲端週報未核對' }).waitFor();
+    await page.locator('#performance-badge').filter({hasText:'1'}).waitFor();
+    await page.click('#performance-open');
+    const score=page.locator('#performance');
+    await score.getByText('命中率 33.3%').waitFor();
+    await score.getByText('平均報酬差 -0.25 個百分點').waitFor();
+    await score.getByText('XLE · 預期跑輸 · 符合方向').waitFor();
+    assert.ok(await score.evaluate(d=>d.scrollWidth<=d.clientWidth));
+    await page.screenshot({path:path.join(output,label+'-performance.png')});
+    await score.getByText('將以下 1 筆標為已讀').click();
+    await page.locator('#performance-badge').waitFor({state:'hidden'});
+    await score.getByText('命中率 33.3%').waitFor();
+    await page.keyboard.press('Escape');
     await hq.locator('#tasks').click();
     await hq.locator('.public-task[data-source="live"]').filter({hasText:'雲端已發布'}).waitFor();
     const box = hq.locator('.cloud-task-box[data-source="live"]');
@@ -585,6 +613,7 @@ try {
     await hq.locator('#back').click();
     await hq.locator('.macro-entry').click();
     await hq.locator('.macro-panel').filter({ hasText:'今日晨報 1 則' }).waitFor();
+    await hq.locator('#morning-summary').filter({hasText:'昨日美股驗證'}).waitFor({state:'attached'});
     await hq.locator('#rooms [data-id="eng"] .eng-badge[data-eng="ok"]').filter({ hasText:'CI 正常' }).waitFor({ state:'attached' });
     await hq.locator('.badge[data-real="true"]').filter({ hasText:'真實優先' }).waitFor();
     await hq.locator('#pending').click();
@@ -612,6 +641,8 @@ try {
     await page.click('#logout');
     await page.locator('#login:enabled').waitFor();
     assert.equal(await page.locator('#daily').textContent(), '');
+    assert.equal(await page.locator('#performance-notice').textContent(), '');
+    assert.equal(await page.locator('#performance-content').textContent(), '');
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     assert.equal(await page.locator('iframe').count(), 0);
     assert.ok(signedOut);

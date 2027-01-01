@@ -218,7 +218,7 @@ export function createPanel(env,fetcher=fetch) {
     catch { return fail('TOPIC_TOO_LARGE',413); }
     const reserved = steps.reduce((n,s)=>n+s.reserved,0);
     const cap = panelCap === undefined ? Math.min(50000,policy.max_usd_micros) : Number(panelCap);
-    const preview = {version,...(market?{market,auto_forecast:'SECTOR_SPX_V1'}:{}),challenge_policy:'NEW_OR_COUNTER_V1',depth,source,topic,rounds:2,max_calls:6,steps,expires_at:policy.expires_at,
+    const preview = {version,...(market?{market,auto_forecast:'SECTOR_SPX_V2'}:{}),challenge_policy:'NEW_OR_COUNTER_V1',depth,source,topic,rounds:2,max_calls:6,steps,expires_at:policy.expires_at,
       reserved_usd_micros:reserved,max_usd_micros:cap,enabled:active() && reserved<=cap,provider_attempted:false};
     const payload_sha256 = await sha(canonical({preview,system,challengeRules,day}));
     if (request.action === 'prepare') return json({...preview,payload_sha256});
@@ -299,8 +299,9 @@ export function createPanel(env,fetcher=fetch) {
       else if (!market.horizons[1]) registration='CLOSED';
       else if (!valid()) registration='UNKNOWN';
       else {
-        const total=await serviceRpc(env,fetcher,'aos_panel_forecasts_v1',{
+        const total=await serviceRpc(env,fetcher,'aos_panel_forecasts_v2',{
           p_owner:env('AGENT_OWNER_UID'),p_case:case_sha256,p_day:market.day,p_dates:market.horizons,p_spx:quotes.SPX,
+          p_votes:turns.slice(3).map((turn,i)=>({model:usage[i+3].model,stance:turn.stance})),
           p_plans:plans.map(p=>({...p,price:quotes[p.sector],title:titles[Number(p.news.slice(1))-1]})),
         });
         registration=total===3*plans.length?'SAVED':'UNKNOWN';

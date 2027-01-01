@@ -85,7 +85,7 @@ export function ownerGateway(env, fetcher, reject, run, sources = [], validDepth
           !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(request.resume_id))) return reject('INVALID_REQUEST',400);
       const auto = request && Object.hasOwn(request,'auto_forecast');
       if (auto && (!validDepth || request.action!=='generate' || !['US','CROSS'].includes(request.source) ||
-          request.auto_forecast!=='SECTOR_SPX_V1')) return reject('INVALID_REQUEST',400);
+          request.auto_forecast!=='SECTOR_SPX_V2')) return reject('INVALID_REQUEST',400);
       const extra = Number(Boolean(auto)) + Number(Boolean(source)) + Number(Boolean(depth)) + Number(Boolean(resume));
       if ((source && !sources.includes(request.source)) || !request || typeof request !== 'object' || Array.isArray(request) ||
           !(request.action === 'prepare' && Object.keys(request).length === 1 + extra ||

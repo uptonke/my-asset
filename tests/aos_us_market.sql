@@ -2,6 +2,7 @@
 \ir ../sql/aos_us_backfill_v1.sql
 \ir ../sql/aos_us_fred_cache_v1.sql
 \ir ../sql/aos_panel_forecasts_v1.sql
+\ir ../sql/aos_research_performance_v1.sql
 begin;
 set local test.uid='00000000-0000-4000-8000-000000000001';
 do $$
@@ -142,6 +143,8 @@ set local test.uid='00000000-0000-4000-8000-000000000001';
 do $$
 declare uid uuid:=auth.uid(); h text:=repeat('a',64); c jsonb; snap jsonb; dates jsonb;
   today date:=(now() at time zone 'America/New_York')::date; d date:=today-3;
+  votes jsonb:='[{"model":"a","stance":"FOR"},{"model":"b","stance":"OPEN"},{"model":"c","stance":"AGAINST"}]';
+  report jsonb; first_id uuid;
   plans jsonb:='[{"news":"N1","title":"synthetic","sector":"XLE","direction":"UP","price":"100"}]';
   sig text:='public.aos_panel_forecasts_v1(uuid,text,date,jsonb,text,jsonb)';
 begin
@@ -174,7 +177,7 @@ begin
   exception when invalid_parameter_value then null; end;
   if exists(select from aos_close.us_tasks where case_hash=h) then raise exception 'partial batch'; end if;
   for i in 1..2 loop
-    if public.aos_panel_forecasts_v1(uid,h,d,dates,'5000',plans)<>3 then raise exception 'registration'; end if;
+    if public.aos_panel_forecasts_v2(uid,h,d,dates,'5000',plans,votes)<>3 then raise exception 'registration'; end if;
   end loop;
   if (select count(*) from aos_close.us_tasks where case_hash=h and target=(dates->>horizon::text)::date)<>3
     then raise exception 'replay or calendar'; end if;
@@ -193,6 +196,28 @@ begin
     or not exists(select from aos_close.us_tasks where horizon=5 and status='MISS' and spread_pp=-1)
     or not exists(select from aos_close.us_tasks where horizon=20 and status='MISSING' and spread_pp is null)
     then raise exception 'relative calculation'; end if;
+  if has_function_privilege('authenticated','public.aos_panel_forecasts_v2(uuid,text,date,jsonb,text,jsonb,jsonb)','execute')
+    or has_function_privilege('anon','public.aos_research_performance_v1(uuid[])','execute')
+    or not has_function_privilege('authenticated','public.aos_research_performance_v1(uuid[])','execute')
+    then raise exception 'performance acl'; end if;
+  begin
+    perform public.aos_panel_forecasts_v2(uid,h,d,dates,'5000',plans,jsonb_set(votes,'{1,stance}','"FOR"'));
+    raise exception 'mutable votes';
+  exception when invalid_parameter_value then null; end;
+  report:=public.aos_research_performance_v1();
+  if report->>'unread' is distinct from '3' or not report->'stats' @> '[{"axis":"all","total":3,"hits":1,"misses":1,"missing":1,"mean_pp":1,"cases":1},{"axis":"model","label":"b OPEN","total":3},{"axis":"sector","label":"XLE","total":3}]'
+    then raise exception 'performance summary %',report; end if;
+  first_id:=(report#>>'{items,0,id}')::uuid;
+  perform set_config('test.uid',gen_random_uuid()::text,true);
+  begin
+    perform public.aos_research_performance_v1(array[first_id]);
+    raise exception 'wrong reader';
+  exception when insufficient_privilege then null; end;
+  perform set_config('test.uid',uid::text,true);
+  if public.aos_research_performance_v1()->>'unread'<>'3' then raise exception 'read changed'; end if;
+  for i in 1..2 loop
+    if public.aos_research_performance_v1(array[first_id])->>'unread'<>'2' then raise exception 'ack'; end if;
+  end loop;
   update aos_close.us_days set observations=jsonb_set(observations,'{XLE,1}','"102"');
   perform aos_close.us_settle();
   if not exists(select from aos_close.us_tasks where spread_pp=3) then raise exception 'changed verdict'; end if;
@@ -203,5 +228,20 @@ begin
   update aos_close.us_days set observations=observations-'SPX' where day=today-1;
   perform aos_close.us_settle();
   if not exists(select from aos_close.us_tasks where horizon=5 and status='MISSING' and spread_pp is null) then raise exception 'missing SPX'; end if;
+  update aos_close.us_tasks set target=(statement_timestamp() at time zone 'Asia/Taipei')::date-1 where horizon=1;
+  if not public.aos_research_performance_v1()->'stats' @> '[{"axis":"yesterday","flat":1,"mean_pp":0},{"axis":"all","flat":1,"missing":2,"mean_pp":0},{"axis":"horizon","label":"5","mean_pp":null}]' then raise exception 'digest'; end if;
+  insert into aos_close.us_tasks(owner_uid,case_hash,excerpt,metric,direction,horizon,target,baseline,benchmark,status,spread_pp,checked_at)
+    select uid,lpad(i::text,64,'0'),'#4 CIO · N1 · 原油','XLE','DOWN',1,today-6,'{}','{}','HIT',-2,statement_timestamp()
+    from generate_series(1,101) i;
+  insert into aos_close.us_tasks(owner_uid,case_hash,excerpt,metric,direction,horizon,target,baseline,benchmark)
+    values(uid,repeat('c',64),'#4 CIO · N1 · 關稅','XLI','UP',5,today+5,'{}','{}'),
+          (uid,repeat('b',64),'#4 人工','SPX','UP',1,today+1,'{}',null),
+          (gen_random_uuid(),repeat('d',64),'#4 其他','XLE','UP',1,today+1,'{}','{}');
+  report:=public.aos_research_performance_v1();
+  if report->>'unread' is distinct from '103' or jsonb_array_length(report->'items')<>50
+    or not report->'stats' @> '[{"axis":"all","cases":103,"total":105,"hits":101,"flat":1,"pending":1,"missing":2,"mean_pp":-1.9804},{"axis":"coverage","total":3},{"axis":"event","label":"能源","total":101},{"axis":"event","label":"貿易政策","pending":1}]'
+    then raise exception 'full owner history'; end if;
+  report:=public.aos_research_performance_v1(array(select (x->>'id')::uuid from jsonb_array_elements(report->'items') x));
+  if report->>'unread' is distinct from '53' then raise exception 'page ack'; end if;
 end $$;
 rollback;

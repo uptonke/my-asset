@@ -23,7 +23,7 @@ function setup(change = () => {}, mutate = () => {}, status, google = () => {}, 
     if (endpoint === url + '/rest/v1/rpc/aos_us_snapshot_v2') return Response.json(env.us);
     if (endpoint === url + '/rest/v1/rpc/aos_debate_close_v3') return Response.json(env.fixture);
     const body = JSON.parse(init.body);
-    if (endpoint===url+'/rest/v1/rpc/aos_panel_forecasts_v1') {
+    if (endpoint===url+'/rest/v1/rpc/aos_panel_forecasts_v2') {
       assert.equal(init.headers.apikey,'fixture-service');
       return env.register(body);
     }
@@ -804,6 +804,8 @@ test('US historical timing is separate from prospective sector tasks, with abste
       const p=await s.send({action:'prepare',source});
       validatePreview(p,true);
       assert.equal(writes.length,0);
+      assert.equal(p.auto_forecast,'SECTOR_SPX_V2');
+      assert.equal((await s.send({action:'generate',source,auto_forecast:'SECTOR_SPX_V1',payload_sha256:p.payload_sha256})).attempts,0);
       assert.equal((await s.send({action:'generate',source,payload_sha256:p.payload_sha256})).attempts,0);
       const r=await s.send({action:'generate',source,auto_forecast:p.auto_forecast,payload_sha256:p.payload_sha256});
       assert.equal(writes.length,['saved','missing'].includes(mode)?1:0);
@@ -817,6 +819,7 @@ test('US historical timing is separate from prospective sector tasks, with abste
       if(writes.length){
         assert.equal(writes[0].p_case,r.case_sha256);
         assert.equal(writes[0].p_plans[0].sector,'XLK');
+        assert.deepEqual(writes[0].p_votes,turns.slice(3).map((t,i)=>({model:r.usage[i+3].model,stance:t.stance})));
         assert.ok(!JSON.stringify(writes).includes('hidden reasoning'));
       }
     }

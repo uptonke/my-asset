@@ -92,7 +92,7 @@ export function validatePreview(p, panel = false) {
     check(panel);
     ids.push('USA');
     const m=p.market;
-    check(p.auto_forecast==='SECTOR_SPX_V1' && m && m.day===p.topic.evidence.USA.slice(0,10) &&
+    check(p.auto_forecast==='SECTOR_SPX_V2' && m && m.day===p.topic.evidence.USA.slice(0,10) &&
       m.cutoff.startsWith(m.day+'T') && Number.isFinite(Date.parse(m.cutoff)) && Array.isArray(m.late) &&
       Array.isArray(m.sectors) && m.sectors.every(k=>/^XL(K|E|F|V|Y|P|I|U|RE|B|C)$/.test(k)) &&
       (Object.keys(m.horizons).length===0 || [1,5,20].every((h,i)=>/^\d{4}-\d{2}-\d{2}$/.test(m.horizons[h]) &&
@@ -151,7 +151,7 @@ export async function validateResult(p, result, resume) {
     check(!extra.length && (n ? review?.split('；').length === n && review.split('；').every((v,j) =>
       v.startsWith('N' + (j+1) + ' ') && v.length < 32) : review === undefined));
     const future=panel && n>0;
-    const plans=i===3 && p.auto_forecast==='SECTOR_SPX_V1';
+    const plans=i===3 && p.auto_forecast==='SECTOR_SPX_V2';
     if (future) {
       check(typeof t.future==='string' && t.future.trim() && [...t.future].length<=80 &&
         !/[\p{C}\p{Zl}\p{Zp}｜]/u.test(t.future));
@@ -237,7 +237,7 @@ function panelDetails(container,p) {
   summary.textContent = (profiles[p.depth] ?? '自訂') + ' · 2 輪交叉質詢 · 最多 6 次呼叫';
   if (p.challenge_policy==='NEW_OR_COUNTER_V1') summary.textContent += ' · 第二輪每人須補新引證或假設反例';
   if (p.market) summary.textContent += !p.market.sectors.length ? '。缺少產業 ETF 基準，本場不登記。' : p.market.horizons[1] ?
-    '。確認付費即同意完成後自動登記 #4 明確假說，最多 3 個產業 ETF 相對 SPX，採未還原價，驗證日 '+Object.values(p.market.horizons).join('、')+'（第 1、5、20 交易日）。無方向不登記。' :
+    '。確認付費即同意完成後自動登記 #4 明確假說並保存末輪模型與命題立場，最多 3 個產業 ETF 相對 SPX，採未還原價，驗證日 '+Object.values(p.market.horizons).join('、')+'（第 1、5、20 交易日）。無方向不登記。' :
     '。已過登記時限或交易日不足，本場不登記。';
   const list = document.createElement('dl');
   for (const [i,[,id,role,provider]] of seats.entries()) {
@@ -380,7 +380,7 @@ export function createDebate(client, owner, frame, apiKey, evidence) {
               '已完成估算 ' + money(resume.completed_cost) + '，中斷請求按上限預留 ' + money(resume.failed_reserve),
               '本次最多再呼叫 ' + (7-step) + ' 次，預留 ' + money(resume.remaining),
               '累計最多 ' + money(resume.completed_cost+resume.failed_reserve+resume.remaining) + ' ／ ' + money(p.max_usd_micros),
-              (p.market?.horizons[1] && p.market.sectors.length ? '完成後仍會自動登記 #4 明確假說。' : '')+'限本頁，15 分鐘內且證據與費率未變才可續跑。確認後會再送出議題、證據及先前發言，可能再計費。'].join('\n');
+              (p.market?.horizons[1] && p.market.sectors.length ? '完成後仍會自動登記 #4 明確假說並保存末輪模型與命題立場。' : '')+'限本頁，15 分鐘內且證據與費率未變才可續跑。確認後會再送出議題、證據及先前發言，可能再計費。'].join('\n');
             details.replaceChildren();
             for (const s of p.steps.slice(step-1)) {
               const row = document.createElement('div');

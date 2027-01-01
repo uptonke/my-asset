@@ -15,7 +15,7 @@ import { researchHistory } from './team.mjs';
 import { life, projectReplay } from './life.mjs?v=0548';
 import { connectTwClose, monitorConnection, monitorId, projectMonitor, unknown } from './monitor.mjs';
 import { simulation } from './workflow.mjs';
-import { inspector, el } from './inspector.mjs?v=0549.17';
+import { inspector, el } from './inspector.mjs?v=079';
 import { applyCloudPhaseCues, applyEngPhaseCues, cloudRoleVisual, colorSchemeMeta, isRealFirstMode, preferences, realMemberStatus, frameMeter, nextScale } from './display.mjs?v=0548';
 import { icon } from './icons.mjs';
 
