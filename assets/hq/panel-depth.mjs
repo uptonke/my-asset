@@ -6,7 +6,7 @@ export const profiles = {
 export const limits = [
   { low:1024, medium:3584, high:4352 },
   { none:512, low:1024, medium:1536, high:2048 },
-  { off:512, low:1024, medium:1280, high:1536 },
+  { off:1024, low:1664, medium:1792, high:1920 },
 ];
 export const levels = { none:'無', off:'關閉', low:'低', medium:'中', high:'高' };
 

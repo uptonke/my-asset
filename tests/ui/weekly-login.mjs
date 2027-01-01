@@ -351,7 +351,7 @@ try {
     }
     await debate.getByLabel('辯論議題').selectOption('EVENT');
     await preview.click();
-    await page.locator('#panel-details').filter({hasText:'US$0.047104'}).filter({hasText:'Anthropic'}).waitFor();
+    await page.locator('#panel-details').filter({hasText:'US$0.047616'}).filter({hasText:'Anthropic'}).waitFor();
     assert.equal(modelCalls,3);
     await page.locator('#panel-details summary').click();
     await page.locator('#panel-details details div').filter({hasText:'合成晨報'}).filter({hasText:'DGS10 樣本不足'}).waitFor();
@@ -361,12 +361,12 @@ try {
     await depth.selectOption('custom');
     await debate.getByLabel('GPT 思考深度').selectOption('medium');
     await preview.click();
-    await page.locator('#panel-details').filter({hasText:'US$0.048128'}).waitFor();
+    await page.locator('#panel-details').filter({hasText:'US$0.048640'}).waitFor();
     await page.click('#debate-cancel');
     assert.equal(modelCalls,3);
     await depth.selectOption('high-high-high');
     await preview.click();
-    await page.locator('#panel-details').filter({hasText:'US$0.099584'}).filter({hasText:'US$0.100000'}).filter({hasText:'gpt-6-luna'}).waitFor();
+    await page.locator('#panel-details').filter({hasText:'US$0.099968'}).filter({hasText:'US$0.100000'}).filter({hasText:'gpt-6-luna'}).waitFor();
     assert.ok(await page.locator('#debate').evaluate(el=>el.scrollWidth <= el.clientWidth));
     await page.screenshot({path:path.join(output,label+'-panel-preview.png')});
     await page.click('#debate-confirm');
