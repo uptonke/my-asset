@@ -112,3 +112,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0053 — Historical evidence and prospective sector checks](0053-panel-forecasts.md) (proposed)
 
 - [ADR 0054 — Research performance and settlement inbox](0054-research-performance.md) (proposed)
+
+- [ADR 0055 — Daily debates, shared budget and owner replay](0055-daily-debates.md) (proposed)

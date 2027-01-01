@@ -18,13 +18,18 @@ try {
   for (const [label, width, height] of [['desktop', 1440, 900], ['mobile', 390, 844]]) {
     const page = await browser.newPage({ viewport: { width, height }, serviceWorkers: 'block' });
     const denied = [];
-    let modelCalls = 0, checkpoint;
-    const config = { SUPABASE_URL:project, SUPABASE_ANON_KEY:'fixture', GEMINI_API_KEY:'fixture-only',
+    let modelCalls = 0, checkpoint, savedDebate;
+    const config = { SUPABASE_SERVICE_ROLE_KEY:'fixture-service', SUPABASE_URL:project, SUPABASE_ANON_KEY:'fixture', GEMINI_API_KEY:'fixture-only',
       AGENT_OWNER_UID:'00000000-0000-4000-8000-000000000001', AOS_DEBATE_BUDGET:JSON.stringify({
         rounds:1, input_rate:1500000, output_rate:7500000, max_usd_micros:50000, expires_at:'2099-01-01T00:00:00Z',
       }) };
     const published_at = Date.now() - 10000;
     const provider = async (endpoint,init) => {
+      if (endpoint.endsWith('/rpc/aos_debate_reserve_v1')) return Response.json('1');
+      if (endpoint.endsWith('/rpc/aos_debate_finish_v1')) {
+        savedDebate=JSON.parse(init.body).p_archive;
+        return Response.json(true);
+      }
       if (endpoint === project + '/auth/v1/user') return Response.json({
         id:config.AGENT_OWNER_UID, role:'authenticated', is_anonymous:false,
       });
@@ -139,6 +144,11 @@ try {
         const day = new Date(at + 28800000).toISOString().slice(0, 10);
         const stamp = new Date(at).toISOString();
         const task_id = meetingId ?? '11111111-1111-4111-8111-111111111111';
+        if (file === '/rest/v1/rpc/aos_debate_history_v1') {
+          const {p_id}=req.postDataJSON();
+          return route.fulfill({headers,json:p_id?savedDebate:{day,daily:200000,monthly:5000000,used:12000,month_used:43000,
+            runs:[{seq:1,started:stamp,kind:'PANEL',source:'EVENT',amount:12000,state:'DONE'}]}});
+        }
         if (file === '/rest/v1/rpc/aos_research_performance_v1') {
           const {p_seen}=req.postDataJSON();
           if (p_seen.length) {
@@ -390,6 +400,8 @@ try {
     await debate.getByRole('button', { name:'清除紀錄' }).click();
     assert.equal(await debate.locator('article').count(), 0);
     await debate.getByLabel('辯論模式').selectOption('panel');
+    assert.equal(await debate.getByLabel('思考深度',{exact:true}).inputValue(),'medium-medium-low');
+    await debate.getByLabel('思考深度',{exact:true}).selectOption('low-none-off');
     for (const market of ['US','CROSS']) {
       await debate.getByLabel('辯論議題').selectOption(market);
       await preview.click();
@@ -432,6 +444,17 @@ try {
     assert.ok(await research.evaluate(el=>el.scrollWidth <= el.clientWidth));
     await research.scrollIntoViewIfNeeded();
     await page.screenshot({path:path.join(output,label+'-panel-audit.png')});
+    const beforePlayback=modelCalls;
+    await page.click('#history-open');
+    const archive=page.locator('#debate-history');
+    await archive.getByText('完整回放').click();
+    await archive.locator('article').nth(5).filter({hasText:'claude-haiku-5-5'}).waitFor();
+    await archive.getByText('逐則播放').click();
+    await archive.locator('article.speaking').first().waitFor();
+    assert.ok(await archive.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await page.screenshot({path:path.join(output,label+'-archive.png')});
+    await archive.getByText('關閉',{exact:true}).click();
+    assert.equal(modelCalls,beforePlayback);
     await research.getByRole('button',{name:'轉研究任務'}).click({timeout:4000});
     const evidence = page.locator('#evidence');
     await evidence.getByLabel('驗證指標').selectOption('SPX');

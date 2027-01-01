@@ -85,7 +85,7 @@ function validatePanel(p) {
   check(total === p.reserved_usd_micros);
 }
 
-export function validatePreview(p, panel = false) {
+export function validatePreview(p, panel = false, at = Date.now()) {
   const count = newsCount(p);
   const ids = count ? Array.from({ length:count }, (_,i) => 'N' + (i+1)) : ['A','B','C'];
   if (['US','CROSS'].includes(p.source)) {
@@ -110,7 +110,7 @@ export function validatePreview(p, panel = false) {
       p.reserved_usd_micros === (count ? p.input_limits.reduce((sum,n) => sum + price(p,n,512), 0) : price(p,8192,512) * p.max_calls));
   }
   check(p.enabled === true && p.provider_attempted === false && integer(p.max_usd_micros) &&
-    p.reserved_usd_micros <= p.max_usd_micros && /^[a-f0-9]{64}$/.test(p.payload_sha256) && Date.parse(p.expires_at) > Date.now() &&
+    p.reserved_usd_micros <= p.max_usd_micros && /^[a-f0-9]{64}$/.test(p.payload_sha256) && Number.isFinite(at) && Date.parse(p.expires_at) > at &&
     Object.keys(p.topic).sort().join() === 'evidence,proposition,question' &&
     canonical(Object.keys(p.topic.evidence).sort()) === canonical(ids.sort()) &&
     [p.topic.question,p.topic.proposition].every(t => typeof t === 'string' && t.length && [...t].length <= 500) &&
@@ -229,7 +229,7 @@ async function receive(response, preview, notify) {
   }
   check(!buffer && result);
   const turns = await validateResult(preview, result);
-  notify({ turns, source:preview.source, topic:preview.topic, cost:money(result.estimated_usd_micros) });
+  notify({ turns, source:preview.source, topic:preview.topic, cost:money(result.estimated_usd_micros)+(result.archived===false?' · 保存未確認，請勿重送':'') });
 }
 
 function panelDetails(container,p) {
@@ -262,7 +262,7 @@ function panelDetails(container,p) {
     ...p.steps.map((step,i)=>'#'+(i+1)+' '+step.role+' · '+step.output+' tokens · '+money(step.reserved)+' · '+step.task)].join('\n');
   evidence.append(heading,detail);
   const warning = document.createElement('div');
-  warning.textContent = '每次輸出上限（tokens）含推理，耗盡可能中斷。確認後議題、證據及先前發言送至上述三家。每場可能計費，無跨場上限，離開仍可能扣款。' +
+  warning.textContent = '每次輸出上限（tokens）含推理，耗盡可能中斷。確認後議題、證據及先前發言送至上述三家。每場可能計費，所有辯論共用臺北每日 US$0.20、每月 US$5 額度。完成後保存議題、證據、發言及用量供回放。離開仍可能扣款。' +
     (p.max_usd_micros>100000 ? '中斷時伺服器可暫存已核對的公開發言與用量，15 分鐘內可確認續跑。' : '');
   container.replaceChildren(summary,list,total,evidence,warning);
 }
@@ -311,6 +311,11 @@ export function createDebate(client, owner, frame, apiKey, evidence) {
       const response = await fetch(panel ? panelEndpoint : endpoint, { method:'POST', redirect:'error', signal:controller.signal,
         headers:{ Authorization:'Bearer ' + data.session.access_token, apikey:apiKey, 'Content-Type':'application/json',
           Accept:panel || body.action === 'prepare' ? 'application/json' : 'application/x-ndjson' }, body:JSON.stringify({ ...body, source, depth }) });
+      if (body.action==='generate' && response.status===429) {
+        const {code}=await response.json();
+        const reason=({SPEND_DAY:'今日額度不足',SPEND_MONTH:'本月額度不足',SPEND_STALE:'日期或授權已變更'})[code]??'無法預留額度';
+        throw Error('LIMIT:'+reason);
+      }
       if (panel && body.action === 'prepare' && response.status === 400) throw Error('DEPTH_UNAVAILABLE');
       if (panel && body.action === 'prepare' && response.status === 503) throw Error('PANEL_DISABLED');
       if (panel && response.status === 413) throw Error('PANEL_TOO_LARGE');
@@ -356,7 +361,7 @@ export function createDebate(client, owner, frame, apiKey, evidence) {
         panelDetails(details,p);
       } else message.textContent = [p.topic.question, p.topic.proposition, ...Object.entries(p.topic.evidence).map(([id,text]) => id + ' · ' + text), model + ' · ' + p.rounds + ' 輪 · 最多 ' + p.max_calls + ' 次呼叫',
         '單場預估預留 ' + money(p.reserved_usd_micros) + '，預算 ' + money(p.max_usd_micros),
-        (source ? '將上述公開議題、證據及辯論發言送往 Gemini。' : '只送合成資料。') + '每次確認都可能計費，無跨場上限。離開頁面仍可能產生費用。'].join('\n');
+        (source ? '將上述公開議題、證據及辯論發言送往 Gemini。' : '只送合成資料。') + '每次確認都可能計費，所有辯論共用臺北每日 US$0.20、每月 US$5 額度。完成後保存議題、證據、發言及用量供回放。離開頁面仍可能產生費用。'].join('\n');
       confirm.disabled = false;
       let resume;
       confirm.onclick = async e => {
@@ -398,11 +403,12 @@ export function createDebate(client, owner, frame, apiKey, evidence) {
             const result = await response.json();
             const turns = await validateResult(p,result,resume);
             if (source && current()) evidence.attach(result.case_sha256,turns);
-            notify({ turns,source,market:p.market,registration:result.registration,topic:p.topic,cost:money(result.estimated_usd_micros)+
+            notify({ turns,source,market:p.market,registration:result.registration,topic:p.topic,cost:money(result.estimated_usd_micros)+(result.archived===false?' · 保存未確認，請勿重送':'')+
               (resume ? '（六次完成用量，另有中斷請求預留 '+money(resume.failed_reserve)+'，實扣未核實）' : ''),models:seats.map(s=>s[1]),depth });
           } else await receive(response,p,notify);
         } catch (error) {
-          notify(error.message==='RESUME_UNAVAILABLE' ? {failed:true,diagnostic:'續跑已失效、已使用或資料已變動。'} :
+          notify(error.message.startsWith('LIMIT:') ? {budget:error.message.slice(6)+'，本次未呼叫模型。請查看辯論紀錄。'} :
+            error.message==='RESUME_UNAVAILABLE' ? {failed:true,diagnostic:'續跑已失效、已使用或資料已變動。'} :
             error.message === 'SOURCE_CHANGED' ? { changed:true } : { failed:true });
         } finally {
           clearTimeout(timeout);

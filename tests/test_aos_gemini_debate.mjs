@@ -11,9 +11,14 @@ const budget = { rounds: 3, input_rate: 1000000, output_rate: 2000000, max_usd_m
 
 function setup(options = {}) {
   const calls = [];
-  const env = { SUPABASE_URL: url, SUPABASE_ANON_KEY: 'anon', AGENT_OWNER_UID: owner, GEMINI_API_KEY: key,
+  const env = { SUPABASE_SERVICE_ROLE_KEY:'fixture-service', SUPABASE_URL: url, SUPABASE_ANON_KEY: 'anon', AGENT_OWNER_UID: owner, GEMINI_API_KEY: key,
     AOS_DEBATE_BUDGET: JSON.stringify({ ...budget, ...options.policy }), ...options.env };
   const gateway = createDebateGateway(name => env[name], async (endpoint, init) => {
+    if (endpoint.endsWith('/rpc/aos_debate_reserve_v1')) {
+      assert.equal(JSON.parse(init.body).p_kind,'GEMINI');
+      return Response.json(options.block??'1');
+    }
+    if (endpoint.endsWith('/rpc/aos_debate_finish_v1')) return Response.json(true);
     if (endpoint === url + '/auth/v1/user') {
       assert.equal(init.headers.Authorization, token);
       return Response.json({ id: options.user ?? owner, role:'authenticated', is_anonymous:false });
@@ -257,4 +262,14 @@ test('panel depth remains unavailable on the Gemini-only endpoint',async () => {
   const {send,calls} = setup();
   assert.equal((await send({action:'prepare',depth:'high-high-high'})).status,400);
   assert.equal(calls.length,0);
+});
+
+test('shared daily and monthly holds stop Gemini before generation',async()=>{
+  for (const block of ['DAY','MONTH']) {
+    const {send,calls}=setup({block});
+    const p=await send({action:'prepare'});
+    const denied=await send({action:'generate',payload_sha256:p.payload_sha256});
+    assert.equal(denied.code,'SPEND_'+block);
+    assert.equal(calls.length,0);
+  }
 });

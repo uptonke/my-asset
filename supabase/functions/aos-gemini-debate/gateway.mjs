@@ -1,3 +1,4 @@
+import { reserve } from './spend.mjs';
 import { publicTopic, taipeiDay } from './public.mjs';
 import { candidate, endpointFor, json, ownerGateway, usage } from '../aos-gemini-lite/gateway.mjs';
 import { estimateMicros } from '../aos-gemini-planner-v110b/cost_gate_v110b3.mjs';
@@ -117,6 +118,8 @@ export function createDebateGateway(env, fetcher = fetch) {
       return json({ ...binding, enabled, payload_sha256, provider_attempted:false });
     if (request.payload_sha256 !== payload_sha256) return fail('INVALID_REQUEST', 400);
     if (!enabled) return fail('DISABLED', 503);
+    const receipt=await reserve(env,fetcher,day,'GEMINI',source,policy.reserved_usd_micros);
+    if (receipt.error) return fail(receipt.error,429);
     if (req.headers.get('accept') !== 'application/x-ndjson') return generate(() => true);
     let cancelled = false;
     const stream = new ReadableStream({
@@ -143,7 +146,7 @@ export function createDebateGateway(env, fetcher = fetch) {
           const reply_to = i === 0 ? [] : role === 'CRO' ? [i] : [i-1, i];
           const body = wire(role, reply_to, turns);
           const limit = policy.input_limits?.[i] ?? inputUpper;
-          if ((source && taipeiDay(Date.now()) !== day) || !active() || env('AOS_DEBATE_BUDGET') !== raw || Date.now() >= Date.parse(policy.expires_at) ||
+          if (taipeiDay(Date.now()) !== day || !active() || env('AOS_DEBATE_BUDGET') !== raw || Date.now() >= Date.parse(policy.expires_at) ||
               Date.now() >= deadline || encoder.encode(body).length > limit)
             return fail('STOPPED', 503, attempts);
           if (req.signal.aborted || !progress({ seq:i+1, role })) return fail('STOPPED', 503, attempts);
@@ -171,9 +174,11 @@ export function createDebateGateway(env, fetcher = fetch) {
         if (reviews) turn.text += '｜逐則：' + news.map((id,i) => id + ' ' + reasons[reviews[i]]).join('；');
         return turn;
       }) };
-      return json({ version, model:MODEL, payload_sha256, attempts, provider_attempted:true, usage:counts,
+      const completed={ version, model:MODEL, payload_sha256, attempts, provider_attempted:true, usage:counts,
         estimated_usd_micros:cost, actual_billed_usd_micros:null, case:result, case_sha256:await sha(canonical(result)),
-        execution_permission:false, ledger_write_permission:false });
+        execution_permission:false, ledger_write_permission:false };
+      const archived=await receipt.finish(cost,{preview:{...binding,enabled,payload_sha256,provider_attempted:false},result:completed});
+      return json({...completed,archived:archived===true});
     }
   }, ['MORNING','CLOSE','EVENT']);
 }

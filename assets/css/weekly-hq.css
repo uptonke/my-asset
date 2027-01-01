@@ -99,7 +99,7 @@ header .hq-ver { font-size: .75rem; font-weight: 600; color: var(--muted); }
 iframe { width: 100%; flex: 1 1 auto; height: 0; border: none; }
 main:has(iframe) { height: 100dvh; }
 main:has(iframe) output:empty { display: none; }
-#performance, #evidence, #review, #dispatch, #debate {
+#debate-history, #performance, #evidence, #review, #dispatch, #debate {
   width: min(25rem, 92%);
   padding: 1.25rem;
   border: 1px solid color-mix(in srgb, var(--edge) 50%, transparent);
@@ -107,7 +107,7 @@ main:has(iframe) output:empty { display: none; }
   color: var(--ink);
   background: var(--surface);
 }
-#performance::backdrop, #evidence::backdrop, #review::backdrop, #dispatch::backdrop, #debate::backdrop { background: #071826a8; }
+#debate-history::backdrop, #performance::backdrop, #evidence::backdrop, #review::backdrop, #dispatch::backdrop, #debate::backdrop { background: #071826a8; }
 #review h2, #dispatch h2, #debate h2 { margin: .4rem 0; font-size: 1.35rem; }
 #review-approve, #dispatch-send, #debate-confirm { background: var(--accent-btn); color: white; border: none; }
 #dispatch-result { background: var(--accent-soft); color: var(--accent-soft-ink); }
@@ -181,3 +181,12 @@ main:has(iframe) output:empty { display: none; }
 #performance .score-bar { height:.35rem; border-radius:.4rem; background:var(--edge); display:block; width:100%; margin-top:.25rem; }
 #performance progress { accent-color:var(--accent); }
 #performance-content button { color:white; background:var(--accent-btn); }
+
+#debate-history { width:min(40rem,95%); max-height:90dvh; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+#debate-history > button { float:right; }
+#debate-history h2 { font-size:1.35rem; margin:.25rem 0 1rem; }
+#debate-history article { border-top:1px solid var(--edge); padding:.9rem .3rem; }
+#debate-history small { display:block; color:var(--muted); margin:.4rem 0; }
+#debate-history section > div { position:sticky; top:0; background:var(--surface); padding:.5rem 0; display:flex; gap:.5rem; }
+#debate-history article.speaking { background:var(--accent-soft); border-left:4px solid var(--accent); }
+#debate-history summary { cursor:pointer; color:var(--accent); }

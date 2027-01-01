@@ -126,6 +126,7 @@ export function debatePanel(node, controller) {
       '。各 2 次，預覽免費。深度越高，可能耗時更久、費用更高。';
   };
   for (const select of selection) select.onchange = depth.onchange;
+  depth.value='medium-medium-low';
   depth.onchange();
   mode.onchange = () => {
     const panel = mode.value === 'panel';
@@ -179,6 +180,7 @@ export function debatePanel(node, controller) {
     line.hidden = !turn;
     line.textContent = turn ? turn.text.split('｜逐則：')[0] : '';
     status.textContent = s.changed ? '公開資料或預算已變更或無法核對，請重新預覽。未呼叫模型。' :
+      s.budget ? s.budget :
       s.failed ? '未取得完整結果。' + (s.diagnostic || '') + '可能已計費，未自動重送。' :
       s.pending ? '已確認 · 等待模型回應' :
       s.phase ? '生成中 · ' + s.seq + '/' + s.total + ' · ' + names[s.phase] :
