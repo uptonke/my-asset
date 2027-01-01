@@ -188,10 +188,10 @@ def download(url):
     return _download(url, MAX_JSON_BYTES)[0:2]
 
 
-def _download(url, limit):
+def _download(url, limit, *, timeout=15):
     try:
         try:
-            response = build_opener(NoRedirect()).open(url, timeout=15)
+            response = build_opener(NoRedirect()).open(url, timeout=timeout)
         except HTTPError as error:
             response = error
         with response:
