@@ -68,7 +68,7 @@ test('free preview binds six role calls and exact rounded costs',async () => {
   const {send,calls,generate} = setup();
   const p = await send();
   assert.equal(calls.length,0);
-  assert.equal(p.reserved_usd_micros,2*(8192+2048)+4*(1536+256));
+  assert.equal(p.reserved_usd_micros,2*(8192+2048)+2*(1536+256)+2*(1536+512));
   const result = await generate(p);
   assert.equal(result.attempts,6);
   assert.equal(result.estimated_usd_micros,2*1780+4*33);
@@ -257,9 +257,9 @@ test('thinking profiles bind wire settings, metered reasoning, reservations and 
   const s = setup();
   s.env.AOS_DEBATE_BUDGET = JSON.stringify({...budget,input_rate:1500000,output_rate:7500000});
   s.env.AOS_PANEL_MAX_USD_MICROS = '100000';
-  for (const [depth,limits,total] of [['low-none-off',[1024,512,512],47104],
-    ['medium-medium-low',[3584,1536,1024],87040],['high-high-high',[4352,2048,1536],99584],
-    ['low-low-medium',[1024,1024,1280],48384]]) {
+  for (const [depth,limits,total] of [['low-none-off',[1024,512,1024],47616],
+    ['medium-medium-low',[3584,1536,1664],87680],['high-high-high',[4352,2048,1920],99968],
+    ['low-low-medium',[1024,1024,1792],48896]]) {
     const p = await s.send({action:'prepare',depth});
     assert.equal(p.depth,depth);
     assert.equal(p.reserved_usd_micros,total);
@@ -306,17 +306,17 @@ test('all 48 profiles reconcile with the six-call budget, including the exact ca
   const s = setup();
   const rates = {...budget,input_rate:1500000,output_rate:7500000,max_usd_micros:50000};
   s.env.AOS_DEBATE_BUDGET = JSON.stringify(rates);
-  s.env.AOS_PANEL_MAX_USD_MICROS = '99584';
+  s.env.AOS_PANEL_MAX_USD_MICROS = '99968';
   for (const [g,google] of Object.entries({low:39936,medium:78336,high:89856})) {
     for (const [o,openai] of Object.entries({none:3584,low:4096,medium:4608,high:5120})) {
-      for (const [a,claude] of Object.entries({off:3584,low:4096,medium:4352,high:4608})) {
+      for (const [a,claude] of Object.entries({off:4096,low:4736,medium:4864,high:4992})) {
         const p = await s.send({action:'prepare',depth:[g,o,a].join('-')});
         assert.equal(p.reserved_usd_micros,google+openai+claude);
         validatePreview(p,true);
       }
     }
   }
-  s.env.AOS_PANEL_MAX_USD_MICROS = '99583';
+  s.env.AOS_PANEL_MAX_USD_MICROS = '99967';
   const blocked = await s.send({action:'prepare',depth:'high-high-high'});
   assert.equal(blocked.enabled,false);
   assert.throws(()=>validatePreview(blocked,true));
@@ -420,7 +420,7 @@ test('Claude rejects incomplete or unmetered responses with safe diagnostics at 
     ['CACHE',d=>d.usage.cache_read_input_tokens=5],
     ['USAGE',d=>delete d.usage],
     ['INPUT_LIMIT',d=>d.usage.input_tokens=12289],
-    ['OUTPUT_LIMIT',d=>d.usage.output_tokens=1025],
+    ['OUTPUT_LIMIT',d=>d.usage.output_tokens=1665],
     ['ENVELOPE',d=>d.content.unshift({type:'thinking',signature:'x'.repeat(65536)})],
   ]) for (const step of [3,6]) {
     const s=setup(undefined,undefined,undefined,undefined,(d,n)=>{if(n+1===step)change(d);});
@@ -588,4 +588,20 @@ test('US and cross-market panels complete both rounds on the confirmed snapshot'
       assert.ok(s.calls.every(c=>c.input.evidence.USA.includes('SPX 5123.45')));
     }
   } finally { Date.now=now; }
+});
+
+test('standard audit can finish above 1024 metered tokens at steps 3 and 6 without resending',async ()=>{
+  const depth='medium-medium-low';
+  const s=setup(undefined,(n,usage)=>{
+    if (n===2 || n===5) usage.output_tokens=1664;
+  },undefined,undefined,d=>{
+    if (d.usage.output_tokens>1024 && s.calls.at(-1).body.max_tokens<1664) d.stop_reason='max_tokens';
+  });
+  const p=await s.send({action:'prepare',depth});
+  const result=await s.send({action:'generate',depth,payload_sha256:p.payload_sha256});
+  assert.equal(result.case?.turns.length,6);
+  assert.equal(s.calls.length,6);
+  assert.deepEqual([result.usage[2].output,result.usage[5].output],[1664,1664]);
+  const {validateResult}=await import('../assets/js/hq-debate.mjs');
+  await validateResult(p,result);
 });
