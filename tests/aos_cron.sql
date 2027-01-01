@@ -41,3 +41,13 @@ begin
     if sqlerrm<>'DISPATCH_HTTP_403' then raise; end if;
   end;
 end $$;
+\ir ../sql/aos_us_schedule_v1.sql
+do $$ begin
+  perform aos_close.us_dispatch();
+  perform aos_close.us_settle();
+  if (select count(*) from cron.jobs)<>7
+    or not exists(select from cron.jobs where name='aos-us-close-v1' and schedule='20 22,23 * * 1-5' and command='select aos_close.us_dispatch()')
+    or not exists(select from cron.jobs where name='aos-us-settle-v1' and schedule='10,40 0-5,21-23 * * *' and command='select aos_close.us_settle()')
+    or not exists(select from cron.calls where body='{"ref":"main"}' and url like '%/aos-us-close.yml/dispatches')
+    or has_function_privilege('authenticated','aos_close.us_dispatch()','execute') then raise exception 'US cron'; end if;
+end $$;

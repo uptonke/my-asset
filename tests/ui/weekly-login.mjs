@@ -34,6 +34,9 @@ try {
         version:'AOS_MACRO_BRIEF_V2', date:day, at, count:2, headline:'合成晨報', limited:true,
         items:['合成晨報','次則事件'].map(title => ({ title, published_at, source:'範例社', summary:'合成摘要' })),
       });
+      if (endpoint === project + '/rest/v1/rpc/aos_us_snapshot_v1') return Response.json({
+        day, quotes:{SPX:'5500',IXIC:'17200',XLK:'221'}, macro:{}
+      });
       if (['aos_debate_close_v2','aos_debate_close_v3'].some(name=>endpoint === project + '/rest/v1/rpc/'+name)) return Response.json({
         as_of:day, sensitivity:Object.fromEntries(['CBC','DGS2','DGS10','DCOILWTICO'].map(k=>[k,{n:0,last:null,beta:null}])),
         day, closed:false, context:{ CBC:{ day, values:['33.050'] }, BFI82U:{ day, values:['-10','2','3','-5'] } }, twse:'加權指數收盤 12345.67 點', tpex:'上櫃三大法人買賣超 +1,234 元',
@@ -115,8 +118,15 @@ try {
         const day = new Date(at + 28800000).toISOString().slice(0, 10);
         const stamp = new Date(at).toISOString();
         const task_id = meetingId ?? '11111111-1111-4111-8111-111111111111';
-        if (file === '/rest/v1/rpc/aos_evidence_tasks_v1') {
-          return route.fulfill({ headers, json:{ first_day:'2030-01-02', last_day:'2030-01-08', bases:{ TAIEX:{day:'2029-12-31',value:'12345.67'} }, tasks:evidenceTasks } });
+        if (file === '/rest/v1/rpc/aos_evidence_tasks_v2') {
+          return route.fulfill({ headers, json:{ first_day:'2030-01-02', last_day:'2030-01-08', horizons:{1:'2030-01-02',5:'2030-01-08',20:'2030-01-30'}, bases:{ SPX:{day:'2029-12-31',value:'5500'}, TAIEX:{day:'2029-12-31',value:'12345.67'} }, tasks:evidenceTasks } });
+        }
+        if (file === '/rest/v1/rpc/aos_us_register_v1') {
+          const {p_case,p_excerpt,p_metric,p_direction,p_target,p_base,p_horizon}=req.postDataJSON();
+          assert.deepEqual([p_metric,p_direction,p_target,p_base.value,p_horizon],['SPX','UP','2030-01-08','5500',5]);
+          evidenceTasks.push({case_hash:p_case,excerpt:p_excerpt,metric:p_metric,direction:p_direction,target:p_target,
+            baseline:p_base,horizon:p_horizon,status:'PENDING',created_at:stamp});
+          return route.fulfill({ headers, json:task_id });
         }
         if (file === '/rest/v1/rpc/aos_evidence_add_v1') {
           const {p_case,p_excerpt,p_metric,p_direction,p_target,p_base} = req.postDataJSON();
@@ -301,6 +311,8 @@ try {
     await box.locator('.cloud-replay-btn').click();
     const debate = hq.locator('.debate');
     const preview = debate.getByRole('button', { name:'預覽題目與費用' });
+    assert.equal(await debate.getByLabel('辯論議題').inputValue(),'US');
+    await debate.getByLabel('辯論模式').selectOption('single');
     await preview.click();
     if (label === 'mobile') {
       await debate.getByText('正在開啟免費預覽…').waitFor();
@@ -330,6 +342,13 @@ try {
     await debate.getByRole('button', { name:'清除紀錄' }).click();
     assert.equal(await debate.locator('article').count(), 0);
     await debate.getByLabel('辯論模式').selectOption('panel');
+    for (const market of ['US','CROSS']) {
+      await debate.getByLabel('辯論議題').selectOption(market);
+      await preview.click();
+      await page.locator('#panel-details summary').click();
+      await page.locator('#panel-details').filter({hasText:'SPX 5500'}).waitFor();
+      await page.click('#debate-cancel');
+    }
     await debate.getByLabel('辯論議題').selectOption('EVENT');
     await preview.click();
     await page.locator('#panel-details').filter({hasText:'US$0.047104'}).filter({hasText:'Anthropic'}).waitFor();
@@ -363,14 +382,23 @@ try {
     await page.screenshot({path:path.join(output,label+'-panel-audit.png')});
     await research.getByRole('button',{name:'轉研究任務'}).click({timeout:4000});
     const evidence = page.locator('#evidence');
+    await evidence.getByLabel('驗證指標').selectOption('SPX');
+    await evidence.getByLabel('美股驗證期限').selectOption('5');
+    assert.equal(await evidence.getByLabel('驗證日（臺北）').isVisible(),false);
+    await evidence.getByLabel('預期方向').selectOption('UP');
+    await page.screenshot({path:path.join(output,label+'-us-register.png')});
+    await evidence.locator('#evidence-add').click();
+    await evidence.locator('article').filter({hasText:'紐約 · 第 5 交易日'}).waitFor();
+    await evidence.getByRole('button',{name:'關閉'}).click();
+    await research.getByRole('button',{name:'轉研究任務'}).click();
     await evidence.getByLabel('驗證指標').selectOption('TAIEX');
     assert.equal(await evidence.locator('#evidence-add').isDisabled(),true);
     await evidence.getByLabel('預期方向').selectOption('DOWN');
     await evidence.getByText(/12345.67/).first().waitFor();
-    assert.equal(evidenceTasks.length,0);
+    assert.equal(evidenceTasks.length,1);
     await page.screenshot({path:path.join(output,label+'-evidence-register.png')});
     await evidence.locator('#evidence-add').click();
-    await evidence.locator('article').filter({hasText:'待盤後驗證'}).waitFor();
+    await evidence.locator('article').filter({hasText:'待盤後驗證 · TWSE'}).waitFor();
     assert.ok(await evidence.evaluate(el=>el.scrollWidth<=el.clientWidth));
     await page.screenshot({path:path.join(output,label+'-evidence.png')});
     await evidence.getByRole('button',{name:'關閉'}).click();
@@ -382,11 +410,11 @@ try {
     assert.equal(modelCalls,9);
     await debate.getByRole('button',{name:'清除紀錄'}).click();
     await page.locator('#evidence-history').click();
-    await evidence.locator('article').filter({hasText:'待盤後驗證'}).waitFor();
+    await evidence.locator('article').filter({hasText:'待盤後驗證 · TWSE'}).waitFor();
     assert.equal(await evidence.locator('#evidence-add').isVisible(),false);
     await evidence.getByRole('button',{name:'關閉'}).click();
-    assert.equal(evidenceTasks.length,2);
-    assert.equal(evidenceTasks[1].status,'RESOLVED');
+    assert.equal(evidenceTasks.length,3);
+    assert.equal(evidenceTasks[2].status,'RESOLVED');
     const agenda = hq.locator('.meeting-agenda');
     const choice = agenda.getByRole('combobox', { name:'研究議題' });
     const question = agenda.getByRole('textbox', { name:'自訂研究問題' });

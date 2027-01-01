@@ -19,6 +19,7 @@ function setup(change = () => {}, mutate = () => {}, status, google = () => {}, 
       return Response.json({version:'AOS_MACRO_BRIEF_V2',date:new Date(at+28800000).toISOString().slice(0,10),
         at,count:1,limited:false,headline:'合成新聞',items:[{title:'合成新聞',source:'測試',summary:'合成摘要',published_at:at}]});
     }
+    if (endpoint === url + '/rest/v1/rpc/aos_us_snapshot_v1') return Response.json(env.us);
     if (endpoint === url + '/rest/v1/rpc/aos_debate_close_v3') return Response.json(env.fixture);
     const body = JSON.parse(init.body);
     const input = JSON.parse(body.input ?? body.messages?.[0].content ?? body.contents[0].parts[0].text);
@@ -533,4 +534,58 @@ test('reject recycled, ungrounded or missing round-two challenges before any fur
     assert.equal(r.case,undefined);
     assert.doesNotMatch(panelFailure(r),/未通過核對|不存在的假引文/);
   }
+});
+
+test('market modes bind public observations, reject missing or injected data and disambiguate review C',async ()=>{
+  const {auditPanel}=await import('../assets/hq/panel-audit.mjs');
+  const {validatePreview}=await import('../assets/js/hq-debate.mjs');
+  const rows=Array.from({length:6},()=>({refs:['N1'],stance:'OPEN',text:'N1改列C，目前缺產業曝險資料。｜逐則：N1 保留，存在共同因素'}));
+  assert.deepEqual(auditPanel(rows).flags.flat(),[]);
+  assert.equal(auditPanel(rows).gaps.length,1);
+  rows[1].text='需哪些產業曝險證據？';
+  assert.equal(auditPanel(rows).gaps.length,2);
+  const s=setup();
+  const day=new Date(Date.now()-86400000).toISOString().slice(0,10);
+  s.env.us={day,quotes:{SPX:'5123.45',IXIC:'15001',VIX:'18',XLK:'123.5'},macro:{DGS10:[day,'4.2']}};
+  s.env.fixture={day,as_of:new Date(Date.now()+28800000).toISOString().slice(0,10),closed:false,twse:'加權指數收盤 12345.67 點',
+    tpex:'上櫃三大法人買賣超 +1,234 元',context:{},sensitivity:Object.fromEntries(['CBC','DGS2','DGS10','DCOILWTICO'].map(k=>[k,{n:0,last:null,beta:null}]))};
+  for(const source of ['US','CROSS']){
+    const p=await s.send({action:'prepare',source});
+    validatePreview(p,true);
+    assert.match(p.topic.evidence.USA,/5123.45.*XLK.*123.5/);
+    assert.match(p.topic.question,/20/);
+    assert.equal(Boolean(p.topic.evidence.TWSE),source==='CROSS');
+    assert.match(p.steps[1].task,/替代/);
+  }
+  s.env.us.quotes.PRIVATE='1';
+  assert.equal((await s.send({action:'prepare',source:'US'})).code,'SOURCE_UNAVAILABLE');
+  delete s.env.us.quotes.PRIVATE;
+  s.env.us.day='2001-01-01';
+  assert.equal((await s.send({action:'prepare',source:'US'})).code,'SOURCE_UNAVAILABLE');
+  assert.equal(s.calls.length,0);
+});
+
+test('US and cross-market panels complete both rounds on the confirmed snapshot',async ()=>{
+  const {validateResult}=await import('../assets/js/hq-debate.mjs');
+  const now=Date.now;
+  Date.now=()=>Date.parse('2027-01-01T02:00:00Z');
+  try {
+    for (const source of ['US','CROSS']) {
+      const s=setup((i,t)=>{ if(i===2) t.reply_1='回應#1：待補產業資料。'; });
+      const day='2026-12-31';
+      s.env.us={day,quotes:{SPX:'5123.45',IXIC:'15001',VIX:'18',XLK:'123.5'},macro:{DGS10:[day,'4.2']}};
+      s.env.fixture={day,as_of:'2027-01-01',closed:false,twse:'加權指數收盤 12345.67 點',
+        tpex:'上櫃三大法人買賣超 +1,234 元',context:{},sensitivity:Object.fromEntries(['CBC','DGS2','DGS10','DCOILWTICO'].map(k=>[k,{n:0,last:null,beta:null}]))};
+      const p=await s.send({action:'prepare',source});
+      const request={action:'generate',source,payload_sha256:p.payload_sha256};
+      s.env.us.quotes.XLK='124';
+      assert.equal((await s.send(request)).attempts,0);
+      s.env.us.quotes.XLK='123.5';
+      const result=await s.send(request);
+      assert.equal(result.attempts,6);
+      const turns=await validateResult(p,result);
+      assert.match(turns[2].text,/回應#1 待補產業資料/);
+      assert.ok(s.calls.every(c=>c.input.evidence.USA.includes('SPX 5123.45')));
+    }
+  } finally { Date.now=now; }
 });

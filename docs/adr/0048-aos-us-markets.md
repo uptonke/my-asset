@@ -1,0 +1,18 @@
+# R-7.5 US and cross-market panels
+
+Proposed 2027-01-01 on b2434586. A vote about attribution gives no forecast to verify. Give the owner a US default, Taiwan and cross-market alternatives, with public observations only. Preserve the separate single-model control, explicit quote confirmation, per-call caps, six calls, and offline iframe. The parent handles authenticated evidence RPCs. No portfolio input or automatic paid generation.
+
+## Scope and semantics
+
+- A full Muse issue is required. US needs a dated SPX and IXIC snapshot within seven days. Cross-market adds the existing Taiwan receipt and sensitivity. Missing optional series are labelled. Observation dates can differ and quotes are historical. Previews bind the evidence and steps. Changed evidence requires a new preview. The existing size gate can reject a long issue.
+- CIO describes possible transmission and industry effects, CRO challenges alternatives, and audit requests missing measurements. The second round keeps the fresh citation or counterexample rule. Review codes in a news case do not identify A/B/C evidence. Keyword extraction is heuristic. Owner selects the excerpt, metric, horizon and direction. No stance-to-forecast conversion.
+- Yahoo Finance daily chart provides S&P 500, Nasdaq Composite, VIX and eleven US sector ETFs. Check symbol, date, currency and provider precision. FRED DGS2, DGS10 and DTWEXBGS retain observation dates and are context only. No substitution of the last price for a missing target day. Raw response digests identify captures. Missing fields can be filled on the second run, existing fields stay frozen. A partial batch is reported as incomplete.
+- Use exchange-calendars XNYS to freeze the next 42 calendar days of sessions, including holidays and early closes. Use America/New_York opening cutoffs. A forecast must precede the first following open, including for session 5 or 20. Compare its selected session close exactly to the frozen level. ETF observations are unadjusted USD closes. Dividends and splits may distort comparisons. Results measure direction only. No return, causality or model ranking is inferred. Missing target data after NY midnight remains missing, including any unexpected closure outside the frozen calendar.
+
+## Rollout
+
+After CI, merge and separate operations approval, install sql/aos_us_market_v1.sql after #592, deploy aos-panel with JWT and the shared public module, and enable AOS_US_CLOSE_ENABLED=true in the repository. Use the existing aos-tw-close environment and its restricted writer. Install sql/aos_us_schedule_v1.sql with the existing GMT/UTC cron and Vault dispatcher. No new provider token. US modes require this installation and the first successful collection. Until then the existing Taiwan options remain available.
+
+Supabase Cron dispatches the main-only GitHub workflow at 22:20 and 23:20 UTC weekdays (17:20/18:20 EST or 18:20/19:20 EDT). Skip non-sessions. A delayed invocation cannot backdate a capture. The independent database check runs at minutes 10 and 40 of UTC hours 21–23 and 00–05. It can recover missed checks against already captured target data. Check the two job histories, the workflow, the dated snapshot, and one prospectively registered result before declaring operational acceptance.
+
+Offline evidence includes synthetic provider rounds, Chromium desktop/mobile, calendar boundaries, disposable SQL and mock dispatch. Public feed reads do not demonstrate scheduled delivery. Reverse by disabling the variable, unscheduling aos-us-close-v1 and aos-us-settle-v1, restoring the previous frontend and gateway and revoking new RPC and writer grants. Retain snapshots and registrations.

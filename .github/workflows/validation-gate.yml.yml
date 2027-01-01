@@ -221,12 +221,17 @@ jobs:
       - name: AOS public monitor and artifact replay (offline)
         run: python -m unittest discover -s tests -p test_aos_public_monitor.py
 
+      - name: US close and NYSE calendar (offline fixtures)
+        run: |
+          python -m pip install --only-binary=:all: --target /tmp/us-calendar exchange-calendars==4.13.2
+          PYTHONPATH=/tmp/us-calendar python -m unittest discover -s tests -p test_aos_us_market.py
+
       - name: AOS Taiwan close and replay (offline)
         run: python -m unittest discover -s tests -p test_aos_tw_close.py
       - name: Parse AOS scheduled workflow YAML
         run: |
           python -m pip install --only-binary=:all: PyYAML==6.0.3
-          python -c "import sys, yaml; [yaml.safe_load(open(path)) for path in sys.argv[1:]]" .github/workflows/aos-cloud-daily.yml .github/workflows/aos-tw-close-daily.yml
+          python -c "import sys, yaml; [yaml.safe_load(open(path)) for path in sys.argv[1:]]" .github/workflows/aos-cloud-daily.yml .github/workflows/aos-tw-close-daily.yml .github/workflows/aos-us-close.yml
 
       - name: AOS close delivery (offline)
         run: |
