@@ -7,7 +7,7 @@ const owner = '00000000-0000-4000-8000-000000000001';
 const budget = { rounds:1, input_rate:1000000, output_rate:2000000, max_usd_micros:50000, expires_at:'2099-01-01T00:00:00Z' };
 const rates = { openai:[125000,500000], anthropic:[125000,500000] };
 
-function setup(change = () => {}, mutate = () => {}, status, google = () => {}, claude = () => {}) {
+function setup(change = () => {}, mutate = () => {}, status, google = () => {}, claude = () => {}, openai = () => {}) {
   const env = { SUPABASE_URL:url, SUPABASE_ANON_KEY:'anon', AGENT_OWNER_UID:owner, GEMINI_API_KEY:key,
     AOS_OPENAI_API_KEY:'fake-openai', AOS_ANTHROPIC_API_KEY:'fake-claude',
     AOS_PANEL_RATES:JSON.stringify(rates), AOS_DEBATE_BUDGET:JSON.stringify(budget) };
@@ -60,8 +60,12 @@ function setup(change = () => {}, mutate = () => {}, status, google = () => {}, 
     const adaptive = body.thinking?.type === 'adaptive';
     if (reasoning || adaptive) usage.output_tokens = 800;
     mutate(n,usage,body);
-    if (n%3 === 1) return Response.json({ model:body.model,status:'completed',usage:{ ...usage,total_tokens:100+usage.output_tokens },
-      output:[...(reasoning?[{type:'reasoning',summary:'hidden reasoning'}]:[]),{ type:'message',role:'assistant',status:'completed',content:[{ type:'output_text',text }] }] });
+    if (n%3 === 1) {
+      const data = { model:body.model,status:'completed',usage:{ ...usage,total_tokens:100+usage.output_tokens },
+        output:[...(reasoning?[{type:'reasoning',summary:'hidden reasoning'}]:[]),{ type:'message',role:'assistant',status:'completed',content:[{ type:'output_text',text }] }] };
+      openai(data,n);
+      return Response.json(data);
+    }
     const message = { model:body.model,role:'assistant',stop_reason:'end_turn',content:[{ type:'text',text }],usage };
     claude(message,n);
     return Response.json(message);
@@ -694,4 +698,37 @@ test('a second truncated Google reply stops before another continuation exceeds 
   const {panelFailure}=await import('../assets/js/hq-debate.mjs');
   assert.match(panelFailure(blocked),/已嘗試 5 次。續跑預留將超出單場預算/);
   assert.equal(s.calls.length,5);
+});
+
+test('OpenAI response failures at both CRO steps expose fixed diagnostics and stop',async ()=>{
+  const {panelFailure}=await import('../assets/js/hq-debate.mjs');
+  for (const step of [2,5]) for (const [reason,patch] of [
+    ['MAX_TOKENS',{status:'incomplete',incomplete_details:{reason:'max_output_tokens'},output:[]}],
+    ['BLOCKED',{status:'incomplete',incomplete_details:{reason:'content_filter'}}],
+    ['FINISH',{status:'incomplete',incomplete_details:{reason:'private'}}],
+    ['REFUSAL',{output:[{type:'message',content:[{type:'refusal',refusal:'private'}]}]}],
+    ['MODEL',{model:'private'}],
+    ['PARTS',{output:[]}],
+    ['USAGE',{usage:{input_tokens:10,output_tokens:10,total_tokens:15}}],
+    ['INPUT_LIMIT',{usage:{input_tokens:12289,output_tokens:1,total_tokens:12290}}],
+    ['OUTPUT_LIMIT',{usage:{input_tokens:1,output_tokens:4097,total_tokens:4098}}],
+    ['ENVELOPE',{extra:'private'.repeat(5000)}],
+  ]) {
+    const s=setup(undefined,undefined,undefined,undefined,undefined,(data,n)=>{
+      if (n+1===step) Object.assign(data,patch);
+    });
+    s.env.AOS_PANEL_MAX_USD_MICROS='200000';
+    s.env.SUPABASE_SERVICE_ROLE_KEY='fixture-service';
+    const depth='medium-medium-low';
+    const p=await s.send({action:'prepare',depth});
+    const f=await s.send({action:'generate',depth,payload_sha256:p.payload_sha256});
+    assert.equal(f.reason,reason);
+    assert.equal(f.step,step);
+    assert.equal(s.calls.length,step);
+    assert.match(panelFailure(f),/OpenAI/);
+    assert.doesNotMatch(panelFailure(f),/回覆格式或用量無法核對/);
+    assert.doesNotMatch(JSON.stringify(f),/private|hidden reasoning/);
+    if (['BLOCKED','REFUSAL','MODEL','INPUT_LIMIT','OUTPUT_LIMIT'].includes(reason)) assert.equal(f.resume,undefined);
+    if (reason==='MAX_TOKENS') assert.ok(f.resume);
+  }
 });

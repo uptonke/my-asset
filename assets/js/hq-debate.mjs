@@ -51,7 +51,10 @@ export function panelFailure(data) {
   const claude = { MAX_TOKENS:google.MAX_TOKENS, REFUSAL:'供應商拒絕生成', FINISH:google.FINISH, MODEL:google.MODEL,
     PARTS:google.PARTS, CACHE:'快取用量不在預估費率內', USAGE:google.USAGE, INPUT_LIMIT:google.INPUT_LIMIT,
     OUTPUT_LIMIT:google.OUTPUT_LIMIT, ENVELOPE:'回覆過大或無法解析' };
-  const errors = step%3 === 1 ? google : step%3 === 0 ? claude : {};
+  const openai = { MAX_TOKENS:google.MAX_TOKENS, BLOCKED:google.BLOCKED, REFUSAL:claude.REFUSAL,
+    FINISH:'回覆未完成或供應商回報錯誤', MODEL:google.MODEL, PARTS:'無法核對唯一完整的助理文字訊息',
+    USAGE:google.USAGE, INPUT_LIMIT:google.INPUT_LIMIT, OUTPUT_LIMIT:google.OUTPUT_LIMIT, ENVELOPE:claude.ENVELOPE };
+  const errors = step%3 === 1 ? google : step%3 === 0 ? claude : openai;
   const response = typeof data.reason === 'string' && Object.hasOwn(errors,data.reason)
     ? errors[data.reason] : '回覆格式或用量無法核對';
   const labels = { DEADLINE:'等待時間已到，這次尚未送出', BUILD:'送出前無法組成請求', NETWORK:'連線中斷或逾時', RESPONSE:response, TURN:turn };
