@@ -8,11 +8,23 @@ const budget = { rounds:1, input_rate:1000000, output_rate:2000000, max_usd_micr
 const rates = { openai:[125000,500000], anthropic:[125000,500000] };
 
 function setup(change = () => {}, mutate = () => {}, status, google = () => {}, claude = () => {}, openai = () => {}) {
-  const env = { SUPABASE_URL:url, SUPABASE_ANON_KEY:'anon', AGENT_OWNER_UID:owner, GEMINI_API_KEY:key,
+  const env = { SUPABASE_SERVICE_ROLE_KEY:'fixture-service', SUPABASE_URL:url, SUPABASE_ANON_KEY:'anon', AGENT_OWNER_UID:owner, GEMINI_API_KEY:key,
     AOS_OPENAI_API_KEY:'fake-openai', AOS_ANTHROPIC_API_KEY:'fake-claude',
     AOS_PANEL_RATES:JSON.stringify(rates), AOS_DEBATE_BUDGET:JSON.stringify(budget) };
   const calls = [], tickets=new Map();
   const gateway = createPanel(k => env[k], async (endpoint, init) => {
+    if (endpoint.endsWith('/rpc/aos_debate_inputs_v1')) return Response.json(env.inputs);
+    if (endpoint.endsWith('/rpc/aos_debate_reserve_v1')) {
+      const args=JSON.parse(init.body);
+      if (args.p_ticket && env.receipt?.p_ticket===args.p_ticket) return Response.json('DUPLICATE');
+      env.receipt=args;
+      return Response.json('1');
+    }
+    if (endpoint.endsWith('/rpc/aos_debate_finish_v1')) {
+      env.finished=JSON.parse(init.body);
+      env.archive=env.finished.p_archive;
+      return Response.json(true);
+    }
     if (endpoint === url + '/auth/v1/user') return Response.json({ id:owner, role:'authenticated', is_anonymous:false });
     if (endpoint === url + '/rest/v1/rpc/aos_latest_morning_v1') {
       if (env.morning) return Response.json(env.morning);
@@ -83,7 +95,7 @@ function setup(change = () => {}, mutate = () => {}, status, google = () => {}, 
     for (const secret of [key,token,'fake-openai','fake-claude']) assert.ok(!JSON.stringify(data).includes(secret));
     return data;
   }
-  return { calls,env,send,generate:p=>send({ action:'generate',payload_sha256:p.payload_sha256 }) };
+  return { gateway,calls,env,send,generate:p=>send({ action:'generate',payload_sha256:p.payload_sha256 }) };
 }
 
 test('free preview binds six role calls and exact rounded costs',async () => {
@@ -649,6 +661,9 @@ test('expanded quote binds both rounds and reserves failed calls across one-use 
   assert.equal(s.calls.length,4);
   assert.equal(f.resume.failed_reserve,73728);
   assert.equal(f.resume.remaining,80384);
+  assert.equal(s.env.receipt.p_amount,144384);
+  assert.equal(s.env.finished.p_charge,f.resume.completed_cost+73728);
+  assert.equal(s.env.archive,null);
   const resume=validateResume(p,f);
   assert.throws(()=>validateResume(p,{...f,resume:{...f.resume,remaining:1}}));
   const retry={...request,resume_id:f.resume.id};
@@ -657,6 +672,9 @@ test('expanded quote binds both rounds and reserves failed calls across one-use 
   assert.equal(s.calls.length,7);
   assert.equal(s.calls[4].input.turns.length,3);
   assert.equal(r.failed_reserve,73728);
+  assert.equal(s.env.receipt.p_amount,80384);
+  assert.equal(s.env.finished.p_charge,r.estimated_usd_micros-f.resume.completed_cost);
+  assert.equal(s.env.archive.result.case_sha256,r.case_sha256);
   assert.equal(r.attempts,7);
   await validateResult(p,r,resume);
   await assert.rejects(validateResult(p,{...r,attempts:8},resume));
@@ -862,4 +880,42 @@ test('early close cutoffs, explicit citations, and one registration after interr
     assert.equal(writes,1);
     assert.equal(s.calls.length,7);
   } finally {Date.now=now;}
+});
+
+test('paid panel fails closed without the shared reservation service',async()=>{
+  const s=setup();
+  delete s.env.SUPABASE_SERVICE_ROLE_KEY;
+  const p=await s.send();
+  const result=await s.generate(p);
+  assert.equal(result.code,'SPEND_UNAVAILABLE');
+  assert.equal(s.calls.length,0);
+});
+
+test('scheduled panel binds a fresh US brief to standard settings and never regenerates on redelivery',async()=>{
+  const s=setup((i,t)=>{
+    t.refs=['N1','USA'];
+    t.reviews='E';
+    if(i===3) t.forecasts=[];
+  });
+  const at=Date.now()-1000;
+  const date=new Date(at+28800000).toISOString().slice(0,10);
+  const ticket=crypto.randomUUID();
+  const inputs={morning:{date,at,version:'AOS_MACRO_BRIEF_V2',limited:false,count:1,headline:'合成新聞',
+    items:[{title:'合成新聞',source:'測試',published_at:at,summary:'合成摘要'}]},
+    american:{day:new Date(at-172800000).toISOString().slice(0,10),close_utc:'21:00',quotes:{SPX:'5000',IXIC:'15000',XLE:'100'},
+      macro:{},horizons:{1:date,5:new Date(at+604800000).toISOString().slice(0,10),20:new Date(at+2592000000).toISOString().slice(0,10)}}};
+  Object.assign(s.env,{AOS_PANEL_MAX_USD_MICROS:'200000',inputs});
+  const run=()=>s.gateway(new Request(url+'/functions/v1/aos-panel',{method:'POST',headers:{'x-aos-ticket':ticket},body:'{}'}));
+  inputs.morning.date='2000-01-01';
+  assert.equal((await run()).status,409);
+  inputs.morning.date=date;
+  assert.equal((await run()).status,200);
+  assert.equal(s.env.receipt.p_kind,'AUTO');
+  assert.equal(s.env.receipt.p_ticket,ticket);
+  assert.equal(s.env.archive.preview.depth,'medium-medium-low');
+  assert.equal(s.env.archive.preview.source,'US');
+  const {validateResult}=await import('../assets/js/hq-debate.mjs');
+  assert.equal((await validateResult(s.env.archive.preview,s.env.archive.result)).length,6);
+  assert.equal((await run()).status,429);
+  assert.equal(s.calls.length,6);
 });

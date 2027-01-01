@@ -130,7 +130,7 @@ function usLine(snapshot,today) {
   return day+' 紐約 Yahoo Finance 收盤（非即時，SPX 標普500、IXIC 那斯達克綜合、VIX 為點，產業 ETF 為美元未還原價）及 FRED 美債與廣義美元｜'+lines.join('；');
 }
 
-export async function publicTopic(source, env, req, fetcher, now = Date.now(), panel = false) {
+export async function publicTopic(source, env, req, fetcher, now = Date.now(), panel = false, inputs) {
   const day = taipeiDay(now);
   async function read(name) {
     const response = await fetcher(env('SUPABASE_URL') + '/rest/v1/rpc/' + name, {
@@ -141,7 +141,7 @@ export async function publicTopic(source, env, req, fetcher, now = Date.now(), p
     return strictJSON(await boundedText(response, 49152, 5000), 49152);
   }
   const us = panel && ['US','CROSS'].includes(source);
-  const [american, m, c] = await Promise.all([
+  const [american, m, c] = inputs ? [inputs.american,inputs.morning,null] : await Promise.all([
     us ? read('aos_us_snapshot_v2') : null,
     source === 'CLOSE' ? null : read('aos_latest_morning_v1'),
     ['MORNING','US'].includes(source) ? null : read(panel ? 'aos_debate_close_v3' : 'aos_debate_close_v2'),

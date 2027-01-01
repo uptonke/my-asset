@@ -1,3 +1,4 @@
+import { reserve, serviceRpc } from '../aos-gemini-debate/spend.mjs';
 import { ownerGateway, json } from '../aos-gemini-lite/gateway.mjs';
 import { budget, config, opinion, reasons, sample, sharedRules } from '../aos-gemini-debate/gateway.mjs';
 import { publicTopic, taipeiDay } from '../aos-gemini-debate/public.mjs';
@@ -141,21 +142,8 @@ function checkpoint(env,fetcher,hash,state,ticket) {
   return serviceRpc(env,fetcher,'aos_panel_resume_v1',{holder_id:env('AGENT_OWNER_UID'),quote_hash:hash,save_state:state,take_id:ticket});
 }
 
-async function serviceRpc(env,fetcher,name,args) {
-  const service = env('SUPABASE_SERVICE_ROLE_KEY');
-  if (!service) return null;
-  try {
-    const response = await fetcher(env('SUPABASE_URL')+'/rest/v1/rpc/'+name,{
-      method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),
-      headers:{apikey:service,Authorization:'Bearer '+service,'Content-Type':'application/json'},
-      body:JSON.stringify(args),
-    });
-    return response.ok ? await response.json() : null;
-  } catch { return null; }
-}
-
 export function createPanel(env,fetcher=fetch) {
-  return ownerGateway(env,fetcher,fail,async (request,google,active,req) => {
+  async function run(request,google,active,req,scheduled) {
     const raw = env('AOS_DEBATE_BUDGET'), rates = env('AOS_PANEL_RATES');
     const panelCap = env('AOS_PANEL_MAX_USD_MICROS');
     if (panelCap !== undefined && (typeof panelCap !== 'string' || !/^(?:[1-9][0-9]{0,4}|1[0-9]{5}|200000)$/.test(panelCap)))
@@ -169,7 +157,7 @@ export function createPanel(env,fetcher=fetch) {
     } catch { return fail('DISABLED',503); }
     const source = request.source ?? 'SAMPLE', day = taipeiDay(Date.now());
     let topic,market,quotes,titles;
-    try { topic = request.source ? await publicTopic(source,env,req,fetcher,Date.now(),true) : sample; }
+    try { topic = request.source ? await publicTopic(source,env,req,fetcher,Date.now(),true,scheduled?.inputs) : sample; }
     catch { return fail('SOURCE_UNAVAILABLE',409); }
     if (topic.market) ({market,quotes,titles,...topic}=topic);
     const ids = Object.keys(topic.evidence), count = ids.filter(k=>/^N[0-9]+$/.test(k)).length;
@@ -223,7 +211,7 @@ export function createPanel(env,fetcher=fetch) {
     const payload_sha256 = await sha(canonical({preview,system,challengeRules,day}));
     if (request.action === 'prepare') return json({...preview,payload_sha256});
     if (!preview.enabled) return fail('DISABLED',503);
-    if (request.auto_forecast!==preview.auto_forecast || request.payload_sha256 !== payload_sha256) return fail('INVALID_REQUEST',400);
+    if (!scheduled && (request.auto_forecast!==preview.auto_forecast || request.payload_sha256 !== payload_sha256)) return fail('INVALID_REQUEST',400);
     let saved;
     if (request.resume_id) {
       saved = await checkpoint(env,fetcher,payload_sha256,null,request.resume_id);
@@ -239,13 +227,18 @@ export function createPanel(env,fetcher=fetch) {
     const valid = () => !req.signal.aborted && Date.now()<deadline && active() && day===taipeiDay(Date.now()) &&
       env('AOS_PANEL_MAX_USD_MICROS')===panelCap && env('AOS_DEBATE_BUDGET')===raw && env('AOS_PANEL_RATES')===rates &&
       env('AOS_OPENAI_API_KEY')===keys.openai && env('AOS_ANTHROPIC_API_KEY')===keys.anthropic;
+    const initial=cost;
+    const remainingReserve=steps.slice(turns.length).reduce((sum,s)=>sum+s.reserved,0);
+    const receipt=await reserve(env,fetcher,day,scheduled?'AUTO':'PANEL',source,remainingReserve,scheduled?.ticket);
+    if (receipt.error) return fail(receipt.error,429);
     async function interrupted(stage,reason) {
       const step = turns.length+1;
       const failed = failedReserve + (attempts===step ? steps[step-1].reserved : 0);
       const remaining = steps.slice(step-1).reduce((n,s)=>n+s.reserved,0);
       const overBudget = turns.length>0 && cap>100000 && cost+failed+remaining>cap;
       let resume;
-      if (turns.length && active() && cap>100000 && !req.signal.aborted && stage!=='BUILD' &&
+      await receipt.finish(cost-initial+failed-failedReserve);
+      if (!scheduled && turns.length && active() && cap>100000 && !req.signal.aborted && stage!=='BUILD' &&
           !overBudget && !['BLOCKED','REFUSAL','MODEL','INPUT_LIMIT','OUTPUT_LIMIT'].includes(reason)) {
         const ticket = await checkpoint(env,fetcher,payload_sha256,{
           turns,usage,failedReserve:failed,failures:failures+Number(attempts===step),
@@ -307,8 +300,25 @@ export function createPanel(env,fetcher=fetch) {
         registration=total===3*plans.length?'SAVED':'UNKNOWN';
       }
     }
-    return json({version,registration,payload_sha256,attempts:attempts+failures,failed_reserve:failedReserve,provider_attempted:true,usage,latency_ms:Date.now()-start,
+    const completed={version,registration,payload_sha256,attempts:attempts+failures,failed_reserve:failedReserve,provider_attempted:true,usage,latency_ms:Date.now()-start,
       estimated_usd_micros:cost,actual_billed_usd_micros:null,case:result,case_sha256,
-      execution_permission:false,ledger_write_permission:false});
-  },['MORNING','CLOSE','EVENT','US','CROSS'],validDepth);
+      execution_permission:false,ledger_write_permission:false};
+    const archived=await receipt.finish(cost-initial,{preview:{...preview,payload_sha256},result:completed});
+    return json({...completed,archived:archived===true});
+  }
+  const manual=ownerGateway(env,fetcher,fail,run,['MORNING','CLOSE','EVENT','US','CROSS'],validDepth);
+  return async req=>{
+    const ticket=req.headers.get('x-aos-ticket');
+    if (ticket===null) return manual(req);
+    if (req.method!=='POST' || req.headers.has('origin') || new URL(req.url).search ||
+        !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(ticket)) return fail('INVALID_REQUEST',400);
+    const owner=env('AGENT_OWNER_UID');
+    const inputs=await serviceRpc(env,fetcher,'aos_debate_inputs_v1',{p_owner:owner,p_ticket:ticket});
+    const day=taipeiDay(Date.now());
+    if (!owner || inputs?.morning?.date!==day || inputs?.american?.horizons?.[1]!==day) return fail('SOURCE_UNAVAILABLE',409);
+    const key=env('GEMINI_API_KEY');
+    const response=await run({action:'generate',source:'US',depth:'medium-medium-low'},key,
+      ()=>Boolean(key && env('GEMINI_API_KEY')===key && env('AGENT_OWNER_UID')===owner),req,{ticket,inputs});
+    return new Response(null,{status:response.status});
+  };
 }

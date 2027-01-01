@@ -3,8 +3,9 @@ create schema cron;
 create schema vault;
 create schema price_sync_private;
 create table cron.jobs(name text, schedule text, command text);
-create function cron.schedule(text,text,text) returns void language sql as $$
-  insert into cron.jobs values($1,$2,$3)
+create function cron.schedule(text,text,text) returns bigint language sql as $$
+  insert into cron.jobs values($1,$2,$3);
+  select count(*) from cron.jobs
 $$;
 set cron.timezone='GMT';
 create table vault.secrets(name text);
@@ -50,4 +51,18 @@ do $$ begin
     or not exists(select from cron.jobs where name='aos-us-settle-v1' and schedule='10,40 0-5,21-23 * * *' and command='select aos_close.us_settle()')
     or not exists(select from cron.calls where body='{"ref":"main"}' and url like '%/aos-us-close.yml/dispatches')
     or has_function_privilege('authenticated','aos_close.us_dispatch()','execute') then raise exception 'US cron'; end if;
+end $$;
+
+create table cron.disabled(jobid bigint);
+create function cron.alter_job(job_id bigint,active boolean) returns void language sql as $$
+  insert into cron.disabled select job_id where not active
+$$;
+\ir ../sql/aos_debate_schedule_v1.sql
+do $$ begin
+  if not exists(select from cron.disabled where jobid=8)
+    or not exists(select from cron.jobs where name='aos-debate-daily-v1' and schedule='5,20,35,50 0-3 * * 1-5'
+      and command='select aos_close.debate_dispatch_job()')
+    or has_function_privilege('authenticated','aos_close.debate_dispatch_job()','execute')
+    or has_function_privilege('anon','aos_close.debate_dispatch_job()','execute')
+    then raise exception 'automatic debate must be dormant'; end if;
 end $$;
