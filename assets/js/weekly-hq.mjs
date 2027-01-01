@@ -1,5 +1,6 @@
+import { createPerformance } from './hq-performance.mjs?v=0549.18';
 import { createEvidence } from './hq-evidence.mjs?v=3';
-import { createDebate } from './hq-debate.mjs?v=0549.17';
+import { createDebate } from './hq-debate.mjs?v=0549.18';
 import { createReview } from './hq-review.mjs?v=r4';
 import { createDispatch } from './hq-dispatch.mjs?v=r5';
 import { publicSnapshot, researchSnapshot } from './hq-research.mjs';
@@ -19,9 +20,10 @@ const notice = document.querySelector('#notice');
 const password = document.querySelector('#password');
 const daily = document.querySelector('#daily');
 const channels = new Map();
-let owner, frame, dispatch, review, debate, evidence;
+let owner, frame, dispatch, review, debate, evidence, scorecard;
 
 function clear(message) {
+  scorecard?.reset();
   debate?.clear();
   evidence?.reset();
   dispatch?.clear(!owner);
@@ -58,6 +60,7 @@ const sources = [
 function connect(client) {
   document.title = '雲端 HQ · AOS 研究總部';
   clear('正在核對雲端狀態…');
+  scorecard.start();
   retry.hidden = true;
   const missing = new Map();
   function refreshNotice() {
@@ -178,6 +181,7 @@ function connect(client) {
         } else {
           const message = publicSnapshot(name, result.data, Date.now());
           if (!message) return fail();
+          if (name==='morning' && scorecard.digest()) message.verification=scorecard.digest();
           channel.postMessage(message);
         }
         missing.delete(name);
@@ -195,7 +199,7 @@ function connect(client) {
   });
   frame = document.createElement('iframe');
   frame.title = 'AOS 研究總部';
-  frame.src = './hq.html?v=0549.17#' + keys.join('&');
+  frame.src = './hq.html?v=0549.18#' + keys.join('&');
   frame.allowFullscreen = true;
   frame.addEventListener('load', () => dispatch.ready(), { once:true });
   document.querySelector('main').append(frame);
@@ -210,6 +214,7 @@ function start() {
   const client = window.supabase.createClient('https://yrccanqxzrcoknzabifz.supabase.co', apiKey, {
       auth: { storageKey: 'aos-weekly-hq', persistSession: false, detectSessionInUrl: false, autoRefreshToken: true },
     });
+  scorecard = createPerformance(client, () => owner);
   evidence = createEvidence(client, () => owner, () => frame);
   debate = createDebate(client, () => owner, () => frame, apiKey, evidence);
   dispatch = createDispatch(client, () => owner, () => frame);

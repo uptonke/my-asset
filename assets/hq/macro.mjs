@@ -191,7 +191,16 @@ export function macroPanel(node, update, initialKey = null) {
       if (cloud !== channel) return;
       if (!data) return disconnect();
       clearTimeout(timer);
-      present(cloudState(data.row));
+      const state=cloudState(data.row);
+      const results=data.verification;
+      if (state?.delivered && Array.isArray(results) && results.length===6 && results[0]===day(Date.now()-86400000) &&
+          results.slice(1).every(n=>Number.isSafeInteger(n) && n>=0)) {
+        const [date,hits,misses,flat,pending,missing]=results;
+        state.detail+='\n昨日美股驗證 · '+date+' 紐約 · '+(hits+misses+flat+pending+missing
+          ? '符合 '+hits+' · 相反 '+misses+' · 持平 '+flat+' · 待結算 '+pending+' · 缺資料 '+missing
+          : '無到期假說');
+      }
+      present(state);
       timer = setTimeout(request, 60000);
     };
     render({ live: false, label: '正在讀取雲端晨報' });

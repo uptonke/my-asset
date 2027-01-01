@@ -110,3 +110,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0052 — Round-specific panel limits and explicit continuation](0052-aos-panel-resume.md) (proposed)
 
 - [ADR 0053 — Historical evidence and prospective sector checks](0053-panel-forecasts.md) (proposed)
+
+- [ADR 0054 — Research performance and settlement inbox](0054-research-performance.md) (proposed)
