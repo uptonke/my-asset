@@ -52,6 +52,8 @@ export function panelFailure(data) {
     PARTS:google.PARTS, CACHE:'快取用量不在預估費率內', USAGE:google.USAGE, INPUT_LIMIT:google.INPUT_LIMIT,
     OUTPUT_LIMIT:google.OUTPUT_LIMIT, ENVELOPE:'回覆過大或無法解析' };
   const openai = { MAX_TOKENS:google.MAX_TOKENS, BLOCKED:google.BLOCKED, REFUSAL:claude.REFUSAL,
+    BODY_LIMIT:'完整回覆超過 128 KiB 接收上限', BODY_READ:'回覆讀取失敗或 UTF-8 編碼無效',
+    BODY_TIMEOUT:'讀取回覆逾時', BODY_JSON:'外層回覆未通過 JSON 結構核對',
     FINISH:'回覆未完成或供應商回報錯誤', MODEL:google.MODEL, PARTS:'無法核對唯一完整的助理文字訊息',
     USAGE:google.USAGE, INPUT_LIMIT:google.INPUT_LIMIT, OUTPUT_LIMIT:google.OUTPUT_LIMIT, ENVELOPE:claude.ENVELOPE };
   const errors = step%3 === 1 ? google : step%3 === 0 ? claude : openai;
