@@ -116,19 +116,32 @@ const seatsByActor = { CIO:1, CRO:3, AUDITOR:7 };
 export function projectReplay(scene, meeting, speaker = null) {
   if (!speaker && !meeting?.playing) return scene;
   const people = scene.people.slice();
-  const lead = speaker ? team.find(role => role.actor === speaker)?.member.id : meeting.submitting?.member.id;
-  const group = { name:'研究協作回放', lead, replay:true };
-  for (const event of speaker ? team : meeting.events) {
-    if (!speaker && (event.type !== 'JOIN' || !event.member || !meeting.joined.includes(event.actor))) continue;
+  const speakerObj = typeof speaker === 'object' && speaker ? speaker : null;
+  const speakerRole = speakerObj ? speakerObj.role : speaker;
+  const replyActors = speakerObj?.replyActors ?? [];
+  const lead = speakerRole ? team.find(role => role.actor === speakerRole)?.member.id : meeting.submitting?.member.id;
+  const group = { name: speakerObj ? '三模型辯論回放' : '研究協作回放', lead, replay:true };
+  for (const event of speakerRole ? team : meeting.events) {
+    if (!speakerRole && (event.type !== 'JOIN' || !event.member || !meeting.joined.includes(event.actor))) continue;
     const id = event.member.id;
-    const label = speaker ? (id === lead ? '辯論發言' : '聆聽') : id === lead ? '提交結果' : id === meeting.handoff?.from.id ? '交接' :
-      id === meeting.handoff?.to.id ? '接收' : '參與';
+    let text;
+    if (speakerObj) {
+      text = id === lead
+        ? '第' + speakerObj.round + '輪 #' + speakerObj.turnNumber + ' · ' + speakerObj.model
+        : replyActors.includes(event.actor)
+          ? '受質詢 · 聆聽'
+          : '回放 · 聆聽';
+    } else {
+      const label = speakerRole ? (id === lead ? '辯論發言' : '聆聽') : id === lead ? '提交結果' : id === meeting.handoff?.from.id ? '交接' :
+        id === meeting.handoff?.to.id ? '接收' : '參與';
+      text = '回放 · ' + label;
+    }
     let seat = conference(seatsByActor[event.actor]);
     let index = 0;
     while (people.some((p, i) => i !== id && p.floorId === 1 && p.x === seat.x && p.z === seat.z))
       seat = conference(index++);
     people[id] = { ...seat, sitting:true, walking:false,
-      discussion:group, chat:id === lead, active:false, marker:false, label:'回放 · ' + label };
+      discussion:group, chat:id === lead, active:false, marker:false, label:text };
   }
   return { ...scene, people, lit:true, meeting:group.name };
 }
@@ -180,8 +193,8 @@ export function life(start = 0) {
       .sort((a, b) => a.recent[0].at - b.recent[0].at || a.id - b.id);
     scene.liveGroup = null;
     if (liveSession) {
-      const group = discussion('雲端研究 · 主管會議室', null);
-      group.lead = team.find(role => role.actor === liveSession.phase)?.member.id;
+      const group = discussion(liveSession.autoRunning ? '自動研究 · 主管會議室' : '雲端研究 · 主管會議室', null);
+      group.lead = liveSession.phase ? team.find(role => role.actor === liveSession.phase)?.member.id : undefined;
       scene.liveGroup = group;
       for (const { member, actor } of team) reserve(member.id, group, seatsByActor[actor]);
     }

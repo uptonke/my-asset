@@ -1,5 +1,5 @@
 import { cloudRoleLabel, cloudRoleVisual, cloudTeamView, cloudReviewView, cloudTasksView, croResearchView, dailyTaskView, engMemberView, engRoomView, isRealFirstMode, macroCompassView, memberCloudResearchView, memberMatchesStatus, opsMemberView, opsRoomView, placeSignal, quantView, realMemberStatus, realPendingCounts, riskView, shadowResearchView, taskHistoryView, weeklyAlertView } from './display.mjs?v=0548';
-import { debatePanel } from './debate.mjs?v=0549.19';
+import { debatePanel } from './debate.mjs?v=0549.20';
 import { macroPanel } from './macro.mjs?v=0549.19';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
@@ -673,7 +673,19 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
     }
   }
   function updateMeetingBadge(frame, rebuilt = false) {
-    const label = frame.generating ? '辯論中' : frame.debate?.state.playing ? '辯論回放' : frame.liveSession ? '研究中' : frame.cloudMeeting ? '回放' : '';
+    const label = frame.generating?.autoRunning
+      ? '自動辯論中'
+      : frame.generating
+        ? '辯論中'
+        : frame.debate?.state.playing
+          ? '辯論回放'
+          : frame.liveSession
+            ? '研究中'
+            : frame.cloudMeeting
+              ? '回放'
+              : frame.debate?.unreadSeq != null
+                ? '新成果'
+                : '';
     for (const badge of stage.querySelectorAll('.replay-badge')) {
       if (rebuilt || badge.textContent !== label) badge.textContent = label;
     }
@@ -1197,9 +1209,11 @@ export function inspector(invalidate, read, decide, connection, deptConnection, 
       if (ev.source === 'live') return [name, ev.short];
     }
     if (id === 'meeting') {
+      if (frame.generating?.autoRunning) return [name, '自動三模型辯論 · 進行中'];
       if (frame.generating) return [name, (frame.generating.panel ? '三模型' : 'Gemini') + ' · 生成中'];
       if (frame.debate?.state.playing) return [name, (frame.debate.state.models ? '三模型' : 'Gemini') + ' · 辯論回放'];
       if (frame.liveSession) return [name, '雲端研究中 · 已入席 ' + frame.scene.liveGroup.present.length + ' / 3'];
+      if (frame.debate?.unreadSeq != null) return [name, '自動研究 · 新成果未讀'];
       if (realFirst) return [name, frame.cloudMeeting ? '研究協作回放' : '待命中'];
       const group = frame.scene.discussions[0];
       const status = group ? '入座 ' + group.present.length + '/' + group.members.length + ' · ' + group.name : '目前沒有會議';
