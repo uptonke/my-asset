@@ -1,7 +1,23 @@
 \ir ../sql/aos_us_market_v1.sql
 \ir ../sql/aos_us_backfill_v1.sql
+\ir ../sql/aos_us_fred_cache_v1.sql
 begin;
 set local test.uid='00000000-0000-4000-8000-000000000001';
+do $$
+declare d date:=(statement_timestamp() at time zone 'America/New_York')::date;
+  payload bytea:=convert_to('observation_date,DGS2'||chr(10)||(d-21)||',1.23'||chr(10)||(d-2)||',4.85'||chr(10),'UTF8');
+begin
+  insert into aos_close.context_data(day,source,figures,response) values(d,'DGS2',array[(d-2)::text,'4.85'],payload);
+  if not exists(select from aos_close.us_fred_cache('DGS2') where csv='observation_date,DGS2'||chr(10)||(d-2)||',4.85'
+    and digest=encode(sha256(payload),'hex')) then raise exception 'cache scope'; end if;
+  if exists(select from aos_close.us_fred_cache('CBC')) or exists(select from aos_close.us_fred_cache('DGS10'))
+    or has_function_privilege('authenticated','aos_close.us_fred_cache(text)','execute')
+    or has_function_privilege('anon','aos_close.us_fred_cache(text)','execute')
+    or not has_function_privilege('aos_close_writer','aos_close.us_fred_cache(text)','execute')
+    then raise exception 'cache access'; end if;
+  update aos_close.context_data set stored_at=statement_timestamp()+interval '1 hour' where source='DGS2';
+  if exists(select from aos_close.us_fred_cache('DGS2')) then raise exception 'future receipt'; end if;
+end $$;
 do $$
 declare today date:=(statement_timestamp() at time zone 'America/New_York')::date;
   d date; cal jsonb; data jsonb; h text:=repeat('b',64);
