@@ -18,7 +18,7 @@ try {
   for (const [label, width, height] of [['desktop', 1440, 900], ['mobile', 390, 844]]) {
     const page = await browser.newPage({ viewport: { width, height }, serviceWorkers: 'block' });
     const denied = [];
-    let modelCalls = 0;
+    let modelCalls = 0, checkpoint;
     const config = { SUPABASE_URL:project, SUPABASE_ANON_KEY:'fixture', GEMINI_API_KEY:'fixture-only',
       AGENT_OWNER_UID:'00000000-0000-4000-8000-000000000001', AOS_DEBATE_BUDGET:JSON.stringify({
         rounds:1, input_rate:1500000, output_rate:7500000, max_usd_micros:50000, expires_at:'2099-01-01T00:00:00Z',
@@ -41,7 +41,16 @@ try {
         as_of:day, sensitivity:Object.fromEntries(['CBC','DGS2','DGS10','DCOILWTICO'].map(k=>[k,{n:0,last:null,beta:null}])),
         day, closed:false, context:{ CBC:{ day, values:['33.050'] }, BFI82U:{ day, values:['-10','2','3','-5'] } }, twse:'加權指數收盤 12345.67 點', tpex:'上櫃三大法人買賣超 +1,234 元',
       });
+      if (endpoint===project+'/rest/v1/rpc/aos_panel_resume_v1') {
+        const data=JSON.parse(init.body);
+        if (data.save_state) {
+          checkpoint=data.save_state;
+          return Response.json({id:crypto.randomUUID(),expires_at:new Date(Date.now()+900000).toISOString()});
+        }
+        return Response.json(checkpoint);
+      }
       modelCalls++;
+      if (modelCalls===7) return Response.json({modelVersion:'gemini-helium',candidates:[{finishReason:'MAX_TOKENS'}]});
       const wire = JSON.parse(init.body);
       const input = JSON.parse(wire.input ?? wire.messages?.[0].content ?? wire.contents[0].parts[0].text);
       const turn = { text:'合成發言 ' + modelCalls, stance:'OPEN', refs:['N2'], reviews:'UI' };
@@ -66,7 +75,7 @@ try {
         usageMetadata:{ promptTokenCount:100, candidatesTokenCount:40, thoughtsTokenCount:10, totalTokenCount:150 } });
     };
     const gateway = createDebateGateway(name=>config[name],provider);
-    const panelConfig = { ...config,AOS_PANEL_MAX_USD_MICROS:'100000',AOS_OPENAI_API_KEY:'demo-a',AOS_ANTHROPIC_API_KEY:'demo-b',
+    const panelConfig = { ...config,AOS_PANEL_MAX_USD_MICROS:'200000',SUPABASE_SERVICE_ROLE_KEY:'fixture-service',AOS_OPENAI_API_KEY:'demo-a',AOS_ANTHROPIC_API_KEY:'demo-b',
       AOS_PANEL_RATES:JSON.stringify({openai:[125000,500000],anthropic:[125000,500000]}) };
     const panelGateway = createPanel(name=>panelConfig[name],provider);
     let submissions = 0, meetingId = null, gathering = false;
@@ -351,7 +360,7 @@ try {
     }
     await debate.getByLabel('辯論議題').selectOption('EVENT');
     await preview.click();
-    await page.locator('#panel-details').filter({hasText:'US$0.047616'}).filter({hasText:'Anthropic'}).waitFor();
+    await page.locator('#panel-details').filter({hasText:'US$0.055808'}).filter({hasText:'Anthropic'}).waitFor();
     assert.equal(modelCalls,3);
     await page.locator('#panel-details summary').click();
     await page.locator('#panel-details details div').filter({hasText:'合成晨報'}).filter({hasText:'DGS10 樣本不足'}).waitFor();
@@ -361,15 +370,19 @@ try {
     await depth.selectOption('custom');
     await debate.getByLabel('GPT 思考深度').selectOption('medium');
     await preview.click();
-    await page.locator('#panel-details').filter({hasText:'US$0.048640'}).waitFor();
+    await page.locator('#panel-details').filter({hasText:'US$0.057600'}).waitFor();
     await page.click('#debate-cancel');
     assert.equal(modelCalls,3);
     await depth.selectOption('high-high-high');
     await preview.click();
-    await page.locator('#panel-details').filter({hasText:'US$0.099968'}).filter({hasText:'US$0.100000'}).filter({hasText:'gpt-6-luna'}).waitFor();
+    await page.locator('#panel-details').filter({hasText:'US$0.177152'}).filter({hasText:'US$0.200000'}).filter({hasText:'gpt-6-luna'}).waitFor();
     assert.ok(await page.locator('#debate').evaluate(el=>el.scrollWidth <= el.clientWidth));
     await page.screenshot({path:path.join(output,label+'-panel-preview.png')});
     await page.click('#debate-confirm');
+    await page.locator('#debate').filter({hasText:'從第 4 次繼續'}).waitFor();
+    assert.equal(modelCalls,7);
+    await page.screenshot({path:path.join(output,label+'-panel-resume.png')});
+    await page.getByRole('button',{name:'確認付費續跑'}).click();
     await debate.locator('article').nth(5).filter({hasText:'claude-haiku-5-5 · 思考 高'}).waitFor();
     await debate.locator('article').nth(3).filter({hasText:'新引證 TWSE「加權指數收盤」'}).waitFor();
     await debate.locator('article').nth(4).filter({hasText:'假設反例 N2 若利率變動早於新聞發布'}).waitFor();
@@ -407,7 +420,7 @@ try {
     await evidence.getByRole('button',{name:'人工結案'}).click();
     await evidence.locator('article').filter({hasText:'人工結案'}).waitFor();
     await evidence.getByRole('button',{name:'關閉'}).click();
-    assert.equal(modelCalls,9);
+    assert.equal(modelCalls,10);
     await debate.getByRole('button',{name:'清除紀錄'}).click();
     await page.locator('#evidence-history').click();
     await evidence.locator('article').filter({hasText:'待盤後驗證 · TWSE'}).waitFor();

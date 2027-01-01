@@ -106,3 +106,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0047 — Public evidence tasks and registered close checks](0047-aos-evidence-tasks.md) (proposed)
 
 - [ADR 0048 — US and cross-market panels](0048-aos-us-markets.md) (proposed)
+
+- [ADR 0052 — Round-specific panel limits and explicit continuation](0052-aos-panel-resume.md) (proposed)

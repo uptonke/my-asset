@@ -11,7 +11,7 @@ function setup(change = () => {}, mutate = () => {}, status, google = () => {}, 
   const env = { SUPABASE_URL:url, SUPABASE_ANON_KEY:'anon', AGENT_OWNER_UID:owner, GEMINI_API_KEY:key,
     AOS_OPENAI_API_KEY:'fake-openai', AOS_ANTHROPIC_API_KEY:'fake-claude',
     AOS_PANEL_RATES:JSON.stringify(rates), AOS_DEBATE_BUDGET:JSON.stringify(budget) };
-  const calls = [];
+  const calls = [], tickets=new Map();
   const gateway = createPanel(k => env[k], async (endpoint, init) => {
     if (endpoint === url + '/auth/v1/user') return Response.json({ id:owner, role:'authenticated', is_anonymous:false });
     if (endpoint === url + '/rest/v1/rpc/aos_latest_morning_v1') {
@@ -22,8 +22,20 @@ function setup(change = () => {}, mutate = () => {}, status, google = () => {}, 
     if (endpoint === url + '/rest/v1/rpc/aos_us_snapshot_v1') return Response.json(env.us);
     if (endpoint === url + '/rest/v1/rpc/aos_debate_close_v3') return Response.json(env.fixture);
     const body = JSON.parse(init.body);
+    if (endpoint===url+'/rest/v1/rpc/aos_panel_resume_v1') {
+      assert.equal(init.headers.apikey,'fixture-service');
+      if (body.save_state) {
+        const id=crypto.randomUUID();
+        tickets.set(id,body);
+        return Response.json({id,expires_at:new Date(Date.now()+900000).toISOString()});
+      }
+      const old=tickets.get(body.take_id);
+      if (!old || old.quote_hash!==body.quote_hash || old.holder_id!==body.holder_id) return Response.json(null);
+      tickets.delete(body.take_id);
+      return Response.json(old.save_state);
+    }
     const input = JSON.parse(body.input ?? body.messages?.[0].content ?? body.contents[0].parts[0].text);
-    const n = calls.length;
+    const n = input.turns.length;
     calls.push({ endpoint, headers:init.headers, input, body });
     if (n===1 && status) return new Response('私人資料',{status});
     const turn = { stance:'OPEN', refs:['A'], text:'尚需核對' };
@@ -385,7 +397,7 @@ test('panel budget is server-only, bounded and revocable between calls',async ()
   const s = setup((n,t,env)=>{if (!n) delete env.AOS_PANEL_MAX_USD_MICROS;});
   const original = await s.send();
   assert.equal(original.max_usd_micros,50000);
-  for (const cap of ['100001','0','1e5','', '-1']) {
+  for (const cap of ['200001','0','1e5','', '-1']) {
     s.env.AOS_PANEL_MAX_USD_MICROS = cap;
     assert.equal((await s.send()).code,'DISABLED');
   }
@@ -604,4 +616,82 @@ test('standard audit can finish above 1024 metered tokens at steps 3 and 6 witho
   assert.deepEqual([result.usage[2].output,result.usage[5].output],[1664,1664]);
   const {validateResult}=await import('../assets/js/hq-debate.mjs');
   await validateResult(p,result);
+});
+
+test('expanded quote binds both rounds and reserves failed calls across one-use continuation',async ()=>{
+  let googleCalls=0;
+  const s=setup(undefined,undefined,undefined,d=>{
+    if (++googleCalls===2) d.candidates[0].finishReason='MAX_TOKENS';
+  });
+  s.env.AOS_PANEL_MAX_USD_MICROS='200000';
+  s.env.SUPABASE_SERVICE_ROLE_KEY='fixture-service';
+  s.env.AOS_DEBATE_BUDGET=JSON.stringify({...budget,input_rate:1500000,output_rate:7500000});
+  const depth='medium-medium-low';
+  const p=await s.send({action:'prepare',depth});
+  assert.deepEqual(p.steps.map(s=>s.output),[6144,2048,3072,8192,3072,4096]);
+  assert.equal(p.reserved_usd_micros,144384);
+  const {validatePreview,validateResult,validateResume}=await import('../assets/js/hq-debate.mjs');
+  validatePreview(p,true);
+  const request={action:'generate',depth,payload_sha256:p.payload_sha256};
+  const f=await s.send(request);
+  assert.equal(f.reason,'MAX_TOKENS');
+  assert.equal(f.step,4);
+  assert.equal(s.calls.length,4);
+  assert.equal(f.resume.failed_reserve,73728);
+  assert.equal(f.resume.remaining,80384);
+  const resume=validateResume(p,f);
+  assert.throws(()=>validateResume(p,{...f,resume:{...f.resume,remaining:1}}));
+  const retry={...request,resume_id:f.resume.id};
+  assert.equal((await s.send({...retry,depth:'high-high-high'})).attempts,0);
+  const r=await s.send(retry);
+  assert.equal(s.calls.length,7);
+  assert.equal(s.calls[4].input.turns.length,3);
+  assert.equal(r.failed_reserve,73728);
+  assert.equal(r.attempts,7);
+  await validateResult(p,r,resume);
+  await assert.rejects(validateResult(p,{...r,attempts:8},resume));
+  assert.equal((await s.send(retry)).attempts,0);
+  assert.equal(s.calls.length,7);
+});
+
+test('expanded 48 profiles reconcile with the six-call budget, including the exact cap',async () => {
+  const { validatePreview } = await import('../assets/js/hq-debate.mjs');
+  const s = setup();
+  const rates = {...budget,input_rate:1500000,output_rate:7500000,max_usd_micros:50000};
+  s.env.AOS_DEBATE_BUDGET = JSON.stringify(rates);
+  s.env.AOS_PANEL_MAX_USD_MICROS = '177152';
+  for (const [g,google] of Object.entries({low:47616,medium:132096,high:162816})) {
+    for (const [o,openai] of Object.entries({none:3840,low:4352,medium:5632,high:6656})) {
+      for (const [a,claude] of Object.entries({off:4352,low:6656,medium:7168,high:7680})) {
+        const p = await s.send({action:'prepare',depth:[g,o,a].join('-')});
+        assert.equal(p.reserved_usd_micros,google+openai+claude);
+        validatePreview(p,true);
+      }
+    }
+  }
+  s.env.AOS_PANEL_MAX_USD_MICROS = '177151';
+  const blocked = await s.send({action:'prepare',depth:'high-high-high'});
+  assert.equal(blocked.enabled,false);
+  assert.throws(()=>validatePreview(blocked,true));
+  assert.equal(s.calls.length,0);
+});
+
+test('a second truncated Google reply stops before another continuation exceeds the cap',async ()=>{
+  let googleCalls=0;
+  const s=setup(undefined,undefined,undefined,d=>{
+    if (++googleCalls>=2) d.candidates[0].finishReason='MAX_TOKENS';
+  });
+  s.env.AOS_PANEL_MAX_USD_MICROS='200000';
+  s.env.SUPABASE_SERVICE_ROLE_KEY='fixture-service';
+  s.env.AOS_DEBATE_BUDGET=JSON.stringify({...budget,input_rate:1500000,output_rate:7500000});
+  const depth='medium-medium-low';
+  const p=await s.send({action:'prepare',depth});
+  const request={action:'generate',depth,payload_sha256:p.payload_sha256};
+  const f=await s.send(request);
+  const blocked=await s.send({...request,resume_id:f.resume.id});
+  assert.equal(blocked.resume,undefined);
+  assert.equal(blocked.resume_blocked,'BUDGET');
+  const {panelFailure}=await import('../assets/js/hq-debate.mjs');
+  assert.match(panelFailure(blocked),/已嘗試 5 次。續跑預留將超出單場預算/);
+  assert.equal(s.calls.length,5);
 });

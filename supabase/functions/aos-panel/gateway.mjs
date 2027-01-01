@@ -26,13 +26,22 @@ const limits = [
   { off:1024, low:1664, medium:1792, high:1920 },
 ];
 
+const expanded = [
+  { low:1024, medium:6144, high:8192 },
+  { none:512, low:1024, medium:2048, high:3072 },
+  { off:1024, low:3072, medium:3584, high:4096 },
+  { low:2048, medium:8192, high:10240 },
+  { none:1024, low:1536, medium:3072, high:4096 },
+  { off:1536, low:4096, medium:4608, high:5120 },
+];
+
 function validDepth(value) {
   if (typeof value !== 'string') return false;
   const levels = value.split('-');
   return levels.length === 3 && levels.every((level,i)=>Object.hasOwn(limits[i],level));
 }
 
-function plan(raw, rates, depth) {
+function plan(raw, rates, depth, large) {
   const levels = depth.split('-');
   strictIntegerEnvelope(raw,512);
   const policy = budget(raw);
@@ -44,7 +53,7 @@ function plan(raw, rates, depth) {
     const pair = prices[seat.provider];
     if (!Array.isArray(pair) || pair.length !== 2 ||
         (seat.provider !== 'google' && (pair[0] < 125000 || pair[1] < 500000))) throw Error();
-    const effort = levels[i%3], output = limits[i%3][effort];
+    const effort = levels[i%3], output = (large ? expanded[i] : limits[i%3])[effort];
     const reserved = estimateMicros(seat.input,output,...pair);
     return {...seat,effort,output,task:i<3 ? task : task+'補充尚未引用的原文及影響，或提出可驗證的假設反例。',reply_to:targets[i],rates:pair,reserved};
   });
@@ -104,18 +113,31 @@ function checkTurn(text, step, topic, count, turns) {
   return {role:step.role,reply_to:step.reply_to,...turn};
 }
 
+async function checkpoint(env, fetcher, hash, state, ticket) {
+  const service = env('SUPABASE_SERVICE_ROLE_KEY');
+  if (!service) return null;
+  try {
+    const response = await fetcher(env('SUPABASE_URL')+'/rest/v1/rpc/aos_panel_resume_v1',{
+      method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),
+      headers:{apikey:service,Authorization:'Bearer '+service,'Content-Type':'application/json'},
+      body:JSON.stringify({holder_id:env('AGENT_OWNER_UID'),quote_hash:hash,save_state:state,take_id:ticket}),
+    });
+    return response.ok ? await response.json() : null;
+  } catch { return null; }
+}
+
 export function createPanel(env,fetcher=fetch) {
   return ownerGateway(env,fetcher,fail,async (request,google,active,req) => {
     const raw = env('AOS_DEBATE_BUDGET'), rates = env('AOS_PANEL_RATES');
     const panelCap = env('AOS_PANEL_MAX_USD_MICROS');
-    if (panelCap !== undefined && (typeof panelCap !== 'string' || !/^(?:[1-9][0-9]{0,4}|100000)$/.test(panelCap)))
+    if (panelCap !== undefined && (typeof panelCap !== 'string' || !/^(?:[1-9][0-9]{0,4}|1[0-9]{5}|200000)$/.test(panelCap)))
       return fail('DISABLED',503);
     const keys = {google,openai:env('AOS_OPENAI_API_KEY'),anthropic:env('AOS_ANTHROPIC_API_KEY')};
     const depth = request.depth ?? 'low-none-off';
     let steps, policy;
     try {
       if (!Object.values(keys).every(k=>typeof k === 'string' && /^[!-~]{1,512}$/.test(k))) throw Error();
-      ({steps,policy} = plan(raw,rates,depth));
+      ({steps,policy} = plan(raw,rates,depth,Number(panelCap)>100000));
     } catch { return fail('DISABLED',503); }
     const source = request.source ?? 'SAMPLE', day = taipeiDay(Date.now());
     let topic;
@@ -158,19 +180,44 @@ export function createPanel(env,fetcher=fetch) {
     if (request.action === 'prepare') return json({...preview,payload_sha256});
     if (!preview.enabled) return fail('DISABLED',503);
     if (request.payload_sha256 !== payload_sha256) return fail('INVALID_REQUEST',400);
-    const turns = [], usage = [];
+    let saved;
+    if (request.resume_id) {
+      saved = await checkpoint(env,fetcher,payload_sha256,null,request.resume_id);
+      if (!saved || saved.turns.length<1 || saved.turns.length>=6 || saved.turns.length!==saved.usage.length)
+        return fail('RESUME_UNAVAILABLE',409);
+    }
+    const turns = saved?.turns ?? [], usage = saved?.usage ?? [];
+    const failedReserve = saved?.failedReserve ?? 0, failures = saved?.failures ?? 0;
     const start = Date.now(), deadline = Math.min(start+110000,Date.parse(policy.expires_at));
-    let attempts = 0, cost = 0;
+    let attempts = turns.length, cost = usage.reduce((n,u)=>n+u.estimated_usd_micros,0);
+    if (failedReserve+cost+steps.slice(turns.length).reduce((n,s)=>n+s.reserved,0)>cap)
+      return fail('DISABLED',503);
     const valid = () => !req.signal.aborted && Date.now()<deadline && active() && day===taipeiDay(Date.now()) &&
       env('AOS_PANEL_MAX_USD_MICROS')===panelCap && env('AOS_DEBATE_BUDGET')===raw && env('AOS_PANEL_RATES')===rates &&
       env('AOS_OPENAI_API_KEY')===keys.openai && env('AOS_ANTHROPIC_API_KEY')===keys.anthropic;
+    async function interrupted(stage,reason) {
+      const step = turns.length+1;
+      const failed = failedReserve + (attempts===step ? steps[step-1].reserved : 0);
+      const remaining = steps.slice(step-1).reduce((n,s)=>n+s.reserved,0);
+      const overBudget = turns.length>0 && cap>100000 && cost+failed+remaining>cap;
+      let resume;
+      if (turns.length && active() && cap>100000 && !req.signal.aborted && stage!=='BUILD' &&
+          !overBudget && !['BLOCKED','REFUSAL','MODEL','INPUT_LIMIT','OUTPUT_LIMIT'].includes(reason)) {
+        const ticket = await checkpoint(env,fetcher,payload_sha256,{
+          turns,usage,failedReserve:failed,failures:failures+Number(attempts===step),
+        },null);
+        if (ticket?.id) resume={...ticket,remaining,completed_cost:cost,failed_reserve:failed};
+      }
+      return fail('PANEL_UNVERIFIED',502,attempts,{step,stage,reason,resume,prior_failures:failures,resume_blocked:overBudget ? 'BUDGET' : undefined});
+    }
     let stage;
     try {
-      for (const step of steps) {
+      for (const step of steps.slice(turns.length)) {
         stage = 'BUILD';
         const {provider,model} = step;
         const call = build(step,turns);
-        if (!valid() || cost+step.reserved>cap) return fail('STOPPED',503,attempts);
+        if (Date.now()>=deadline && Date.now()<Date.parse(policy.expires_at)) return interrupted('DEADLINE');
+        if (!valid() || failedReserve+cost+step.reserved>cap) return fail('STOPPED',503,attempts);
         const before = Date.now();
         attempts++;
         stage = 'NETWORK';
@@ -180,12 +227,14 @@ export function createPanel(env,fetcher=fetch) {
           stage = response.status === 200 ? 'RESPONSE' : 'HTTP_' + response.status;
           return response;
         },signal);
+        if (Date.now()>=deadline && Date.now()<Date.parse(policy.expires_at)) return interrupted('NETWORK');
         if (!valid()) return fail('STOPPED',503,attempts);
         const amount = Number((BigInt(input)*BigInt(step.rates[0])+BigInt(output)*BigInt(step.rates[1])+999999n)/1000000n);
+        stage = 'TURN';
+        const turn = checkTurn(text,step,topic,count,turns);
         cost += amount;
         usage.push({provider,model,input,output,estimated_usd_micros:amount,latency_ms:Date.now()-before});
-        stage = 'TURN';
-        turns.push(checkTurn(text,step,topic,count,turns));
+        turns.push(turn);
       }
     } catch (error) {
       const step = turns.length + 1;
@@ -194,10 +243,10 @@ export function createPanel(env,fetcher=fetch) {
           (error instanceof ProviderResponseError ? error.message : 'ENVELOPE') : undefined;
       const limit = reason === 'MAX_TOKENS' ? [steps[step-1].effort,steps[step-1].output] : [];
       console.warn('PANEL_UNVERIFIED',step,stage,attempts,reason ?? '',...limit);
-      return fail('PANEL_UNVERIFIED',502,attempts,{step,stage,reason});
+      return interrupted(stage,reason);
     }
     const result = {...topic,turns};
-    return json({version,payload_sha256,attempts,provider_attempted:true,usage,latency_ms:Date.now()-start,
+    return json({version,payload_sha256,attempts:attempts+failures,failed_reserve:failedReserve,provider_attempted:true,usage,latency_ms:Date.now()-start,
       estimated_usd_micros:cost,actual_billed_usd_micros:null,case:result,case_sha256:await sha(canonical(result)),
       execution_permission:false,ledger_write_permission:false});
   },['MORNING','CLOSE','EVENT','US','CROSS'],validDepth);

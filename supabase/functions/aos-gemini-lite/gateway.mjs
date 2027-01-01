@@ -80,7 +80,10 @@ export function ownerGateway(env, fetcher, reject, run, sources = [], validDepth
       const source = request && Object.hasOwn(request, 'source');
       const depth = request && Object.hasOwn(request, 'depth');
       if (depth && !validDepth?.(request.depth)) return reject('INVALID_REQUEST', 400);
-      const extra = Number(Boolean(source)) + Number(Boolean(depth));
+      const resume = request && Object.hasOwn(request,'resume_id');
+      if (resume && (!validDepth || request.action!=='generate' || typeof request.resume_id!=='string' ||
+          !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(request.resume_id))) return reject('INVALID_REQUEST',400);
+      const extra = Number(Boolean(source)) + Number(Boolean(depth)) + Number(Boolean(resume));
       if ((source && !sources.includes(request.source)) || !request || typeof request !== 'object' || Array.isArray(request) ||
           !(request.action === 'prepare' && Object.keys(request).length === 1 + extra ||
             request.action === 'generate' && Object.keys(request).length === 2 + extra && typeof request.payload_sha256 === 'string'))

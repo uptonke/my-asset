@@ -1,4 +1,4 @@
-import { profiles, limits, levels, validDepth } from '../hq/panel-depth.mjs?v=4';
+import { profiles, limits, expanded, levels, validDepth } from '../hq/panel-depth.mjs?v=5';
 
 const roles = ['CIO','CRO','AUDITOR'];
 const version = 'AOS_GEMINI_DEBATE_V1';
@@ -40,7 +40,7 @@ export function panelFailure(data) {
   if (version !== panelVersion || code !== 'PANEL_UNVERIFIED' || !Number.isInteger(attempts) ||
       attempts < 0 || attempts > 6 || provider_attempted !== (attempts > 0)) return '';
   if (stage === undefined && step === undefined) return '已嘗試 ' + attempts + ' 次，失敗階段未提供。';
-  if (!integer(step) || step > 6 || step !== attempts + Number(stage === 'BUILD') || typeof stage !== 'string') return '';
+  if (!integer(step) || step > 6 || step !== attempts + Number(stage === 'BUILD' || stage === 'DEADLINE') || typeof stage !== 'string') return '';
   const fields = { CHALLENGE:'缺少有效檢驗條件或結果', CITATION:'引證已用過、未列入引用或原文不符',
     REPEAT:'重複先前的條件或質詢', QUESTION:'質詢未以問號結尾', REPLY:'回應欄位缺漏或格式不符', DUPLICATE_REPLY:'回應內容重複',
     REFS:'證據編號缺漏、重複或無效', REVIEWS:'逐則判斷代碼或數量不符', FORMAT:'發言格式不符' };
@@ -54,16 +54,17 @@ export function panelFailure(data) {
   const errors = step%3 === 1 ? google : step%3 === 0 ? claude : {};
   const response = typeof data.reason === 'string' && Object.hasOwn(errors,data.reason)
     ? errors[data.reason] : '回覆格式或用量無法核對';
-  const labels = { BUILD:'送出前無法組成請求', NETWORK:'連線中斷或逾時', RESPONSE:response, TURN:turn };
+  const labels = { DEADLINE:'等待時間已到，這次尚未送出', BUILD:'送出前無法組成請求', NETWORK:'連線中斷或逾時', RESPONSE:response, TURN:turn };
   const reason = Object.hasOwn(labels,stage) ? labels[stage] : /^HTTP_[1-5][0-9]{2}$/.test(stage) ? stage.replace('_',' ') : '';
-  return reason ? '第 ' + step + ' 次 · ' + seats[(step-1)%3][3] + ' · ' + reason + '。已嘗試 ' + attempts + ' 次。' : '';
+  return reason ? '第 ' + step + ' 次 · ' + seats[(step-1)%3][3] + ' · ' + reason + '。已嘗試 ' + (attempts+(integer(data.prior_failures) ? data.prior_failures : 0)) + ' 次。' +
+    (data.resume_blocked==='BUDGET' ? '續跑預留將超出單場預算，已停止。' : '') : '';
 }
 
 function validatePanel(p) {
   check(validDepth(p.depth) && (p.challenge_policy===undefined || p.challenge_policy==='NEW_OR_COUNTER_V1'));
   const selected = p.depth.split('-');
   check(p.version === panelVersion && ['SAMPLE','EVENT','MORNING','CLOSE','US','CROSS'].includes(p.source) &&
-    p.rounds === 2 && p.max_calls === 6 && p.max_usd_micros <= 100000 && Array.isArray(p.steps) && p.steps.length === 6);
+    p.rounds === 2 && p.max_calls === 6 && p.max_usd_micros <= 200000 && Array.isArray(p.steps) && p.steps.length === 6);
   let total = 0;
   p.steps.forEach((s,i) => {
     const [provider,id] = seats[i%3];
@@ -72,7 +73,7 @@ function validatePanel(p) {
       Array.isArray(s.rates) && s.rates.length === 2 && s.rates.every(n=>integer(n) && n<=1e10) &&
       (i%3 === 0 || (s.rates[0] >= 125000 && s.rates[1] >= 500000)) &&
       (i < 3 || canonical(s.rates) === canonical(p.steps[i-3].rates)) &&
-      s.effort === selected[i%3] && s.output === limits[i%3][s.effort] &&
+      s.effort === selected[i%3] && s.output === (p.max_usd_micros>100000 ? expanded[i] : limits[i%3])[s.effort] &&
       s.reserved === panelPrice(s,s.input,s.output));
     total += s.reserved;
   });
@@ -105,11 +106,26 @@ export function validatePreview(p, panel = false) {
       [...t].length <= (panel && ((['EVENT','CROSS'].includes(p.source) && id === 'TWSE') || (p.source === 'CLOSE' && id === 'A')) ? 800 : 500)));
 }
 
-export async function validateResult(p, result) {
+export function validateResume(p,failure,previous) {
+  validatePreview(p,true);
+  const {step,resume:r} = failure;
+  check(panelFailure(failure) && step>1 && r && typeof r.id==='string' &&
+    /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(r.id) && Date.parse(r.expires_at)>Date.now() &&
+    integer(r.completed_cost) && failure.prior_failures===(previous?.failures ?? 0) &&
+    r.failed_reserve===(previous?.failed_reserve ?? 0)+(failure.attempts===step ? p.steps[step-1].reserved : 0) &&
+    r.remaining===p.steps.slice(step-1).reduce((n,s)=>n+s.reserved,0) &&
+    r.completed_cost<=p.reserved_usd_micros-r.remaining &&
+    r.completed_cost+r.failed_reserve+r.remaining<=p.max_usd_micros);
+  return {...r,failures:failure.prior_failures+Number(failure.attempts===step)};
+}
+
+export async function validateResult(p, result, resume) {
+  const failedReserve = resume?.failed_reserve ?? 0;
   const panel = p.version === panelVersion;
   check(result.version === p.version && (panel || result.model === model) && result.payload_sha256 === p.payload_sha256 &&
     result.provider_attempted === true && result.execution_permission === false && result.ledger_write_permission === false &&
-    result.actual_billed_usd_micros === null && result.attempts === p.max_calls &&
+    result.actual_billed_usd_micros === null && result.attempts===p.max_calls+(resume?.failures ?? 0) &&
+    (!panel || (result.failed_reserve ?? 0)===failedReserve) &&
     Array.isArray(result.usage) && result.usage.length === p.max_calls);
   const { turns, ...topic } = result.case;
   check(canonical(topic) === canonical(p.topic) && Array.isArray(turns) && turns.length === p.max_calls);
@@ -156,7 +172,7 @@ export async function validateResult(p, result) {
       integer(u.output_tokens) && u.output_tokens <= output && output <= 512);
     cost += price(p, u.input_tokens, output);
   });
-  check(cost === result.estimated_usd_micros && cost <= p.reserved_usd_micros);
+  check(cost === result.estimated_usd_micros && cost <= p.reserved_usd_micros && cost+failedReserve<=p.max_usd_micros);
   return turns;
 }
 
@@ -198,7 +214,7 @@ function panelDetails(container,p) {
     amount.textContent = money(p.steps[i].reserved + p.steps[i+3].reserved);
     const detail = document.createElement('small');
     const step = p.steps[i];
-    detail.textContent = id + ' × 2 · ' + levels[step.effort] + ' · 上限 ' + step.output;
+    detail.textContent = id + ' × 2 · ' + levels[step.effort] + ' · 第一輪 ' + step.output + ' ／ 第二輪 ' + p.steps[i+3].output;
     label.append(detail);
     list.append(label,amount);
   }
@@ -210,10 +226,11 @@ function panelDetails(container,p) {
   heading.textContent = '查看證據與六次呼叫明細';
   const detail = document.createElement('div');
   detail.textContent = [...Object.entries(p.topic.evidence).map(([key,value])=>key+' · '+value),
-    ...p.steps.map((step,i)=>'#'+(i+1)+' '+step.role+' · '+money(step.reserved)+' · '+step.task)].join('\n');
+    ...p.steps.map((step,i)=>'#'+(i+1)+' '+step.role+' · '+step.output+' tokens · '+money(step.reserved)+' · '+step.task)].join('\n');
   evidence.append(heading,detail);
   const warning = document.createElement('div');
-  warning.textContent = '每次輸出上限（tokens）含推理，耗盡可能中斷。確認後議題、證據及先前發言送至上述三家。每場可能計費，無跨場上限，離開仍可能扣款。';
+  warning.textContent = '每次輸出上限（tokens）含推理，耗盡可能中斷。確認後議題、證據及先前發言送至上述三家。每場可能計費，無跨場上限，離開仍可能扣款。' +
+    (p.max_usd_micros>100000 ? '中斷時伺服器可暫存已核對的公開發言與用量，15 分鐘內可確認續跑。' : '');
   container.replaceChildren(summary,list,total,evidence,warning);
 }
 
@@ -228,6 +245,7 @@ export function createDebate(client, owner, frame, apiKey, evidence) {
     job = null;
     dialog.close();
     confirm.onclick = null;
+    confirm.textContent = '確認付費生成';
     message.textContent = '';
     details.replaceChildren();
   }
@@ -253,6 +271,7 @@ export function createDebate(client, owner, frame, apiKey, evidence) {
     const notify = data => {
       if (current()) target.postMessage({ type:'AOS_DEBATE', ...data }, location.origin);
     };
+    let failure;
     async function post(body) {
       const { data, error } = await client.auth.getSession();
       check(current() && !controller.signal.aborted && !error && data.session?.user.id === uid && data.session.access_token);
@@ -263,9 +282,11 @@ export function createDebate(client, owner, frame, apiKey, evidence) {
       if (panel && body.action === 'prepare' && response.status === 503) throw Error('PANEL_DISABLED');
       if (panel && response.status === 413) throw Error('PANEL_TOO_LARGE');
       if (source && response.status === 413) throw Error('NEWS_TOO_LARGE');
+      if (body.resume_id && response.status===409) throw Error('RESUME_UNAVAILABLE');
       if (source && [400,409].includes(response.status)) throw Error('SOURCE_CHANGED');
       if (panel && body.action === 'generate' && response.status === 502 && current()) {
-        notify({ failed:true, panel:true, diagnostic:panelFailure(await response.json()) });
+        failure = await response.json();
+        notify({ failed:true, panel:true, diagnostic:panelFailure(failure) });
         return null;
       }
       check(response.ok && current());
@@ -304,27 +325,55 @@ export function createDebate(client, owner, frame, apiKey, evidence) {
         '單場預估預留 ' + money(p.reserved_usd_micros) + '，預算 ' + money(p.max_usd_micros),
         (source ? '將上述公開議題、證據及辯論發言送往 Gemini。' : '只送合成資料。') + '每次確認都可能計費，無跨場上限。離開頁面仍可能產生費用。'].join('\n');
       confirm.disabled = false;
+      let resume;
       confirm.onclick = async e => {
         if (!e.isTrusted || !current() || confirm.disabled) return;
         confirm.disabled = true;
+        let offered = false;
         dialog.close();
         const timeout = setTimeout(() => controller.abort(), 130000);
         try {
           validatePreview(p,panel);
           notify({ pending:true, panel });
-          const response = await post({ action:'generate', payload_sha256:p.payload_sha256 });
-          if (!response) return;
+          if (resume && Date.parse(resume.expires_at)<=Date.now()) throw Error('RESUME_UNAVAILABLE');
+          const response = await post({ action:'generate', payload_sha256:p.payload_sha256, resume_id:resume?.id });
+          if (!response) {
+            if (!current() || !failure?.resume) return;
+            resume = validateResume(p,failure,resume);
+            const step = failure.step;
+            dialog.querySelector('h2').textContent = '續跑三模型辯論 · 已完成 ' + (step-1) + '／6';
+            message.textContent = [panelFailure(failure),p.topic.question,
+              '保留已核對的發言，從第 ' + step + ' 次繼續。取消後無法取回。',
+              '已完成估算 ' + money(resume.completed_cost) + '，中斷請求按上限預留 ' + money(resume.failed_reserve),
+              '本次最多再呼叫 ' + (7-step) + ' 次，預留 ' + money(resume.remaining),
+              '累計最多 ' + money(resume.completed_cost+resume.failed_reserve+resume.remaining) + ' ／ ' + money(p.max_usd_micros),
+              '限本頁，15 分鐘內且證據與費率未變才可續跑。確認後會再送出議題、證據及先前發言，可能再計費。'].join('\n');
+            details.replaceChildren();
+            for (const s of p.steps.slice(step-1)) {
+              const row = document.createElement('div');
+              row.textContent = s.model+' · '+s.output+' tokens · '+money(s.reserved);
+              details.append(row);
+            }
+            confirm.textContent = '確認付費續跑';
+            dialog.showModal();
+            message.parentElement.scrollTop = 0;
+            confirm.disabled = false;
+            offered = true;
+            return;
+          }
           if (panel) {
             const result = await response.json();
-            const turns = await validateResult(p,result);
+            const turns = await validateResult(p,result,resume);
             if (source && current()) evidence.attach(result.case_sha256,turns);
-            notify({ turns,source,topic:p.topic,cost:money(result.estimated_usd_micros),models:seats.map(s=>s[1]),depth });
+            notify({ turns,source,topic:p.topic,cost:money(result.estimated_usd_micros)+
+              (resume ? '（六次完成用量，另有中斷請求預留 '+money(resume.failed_reserve)+'，實扣未核實）' : ''),models:seats.map(s=>s[1]),depth });
           } else await receive(response,p,notify);
         } catch (error) {
-          notify(error.message === 'SOURCE_CHANGED' ? { changed:true } : { failed:true });
+          notify(error.message==='RESUME_UNAVAILABLE' ? {failed:true,diagnostic:'續跑已失效、已使用或資料已變動。'} :
+            error.message === 'SOURCE_CHANGED' ? { changed:true } : { failed:true });
         } finally {
           clearTimeout(timeout);
-          if (current()) clear();
+          if (current() && !offered) clear();
         }
       };
     } catch (error) {
