@@ -215,3 +215,4 @@ end $$;
 rollback;
 \ir aos_evidence_tasks.sql
 \ir aos_us_market.sql
+\ir aos_panel_resume.sql
