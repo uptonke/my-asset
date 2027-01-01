@@ -18,9 +18,10 @@ function price(p, input, output) {
 }
 
 function newsCount(p) {
-  if (!['MORNING','EVENT'].includes(p.source)) return 0;
-  const n = Object.keys(p.topic.evidence).length - (p.source === 'EVENT' ? 2 : 0);
-  check(n > 0 && n <= (p.source === 'EVENT' ? 22 : 24));
+  if (!['MORNING','EVENT','US','CROSS'].includes(p.source)) return 0;
+  const extra = {MORNING:0,EVENT:2,US:1,CROSS:3}[p.source];
+  const n = Object.keys(p.topic.evidence).length - extra;
+  check(n > 0 && n <= 24-extra);
   return n;
 }
 
@@ -61,7 +62,7 @@ export function panelFailure(data) {
 function validatePanel(p) {
   check(validDepth(p.depth) && (p.challenge_policy===undefined || p.challenge_policy==='NEW_OR_COUNTER_V1'));
   const selected = p.depth.split('-');
-  check(p.version === panelVersion && ['SAMPLE','EVENT','MORNING','CLOSE'].includes(p.source) &&
+  check(p.version === panelVersion && ['SAMPLE','EVENT','MORNING','CLOSE','US','CROSS'].includes(p.source) &&
     p.rounds === 2 && p.max_calls === 6 && p.max_usd_micros <= 100000 && Array.isArray(p.steps) && p.steps.length === 6);
   let total = 0;
   p.steps.forEach((s,i) => {
@@ -81,7 +82,11 @@ function validatePanel(p) {
 export function validatePreview(p, panel = false) {
   const count = newsCount(p);
   const ids = count ? Array.from({ length:count }, (_,i) => 'N' + (i+1)) : ['A','B','C'];
-  if (p.source === 'EVENT') ids.push('TWSE','TPEX');
+  if (['US','CROSS'].includes(p.source)) {
+    check(panel);
+    ids.push('USA');
+  }
+  if (['EVENT','CROSS'].includes(p.source)) ids.push('TWSE','TPEX');
   if (panel) validatePanel(p);
   else {
     if (count) check(Array.isArray(p.input_limits) && p.input_limits.length === p.max_calls &&
@@ -97,7 +102,7 @@ export function validatePreview(p, panel = false) {
     canonical(Object.keys(p.topic.evidence).sort()) === canonical(ids.sort()) &&
     [p.topic.question,p.topic.proposition].every(t => typeof t === 'string' && t.length && [...t].length <= 500) &&
     Object.entries(p.topic.evidence).every(([id,t]) => typeof t === 'string' && t.length &&
-      [...t].length <= (panel && ((p.source === 'EVENT' && id === 'TWSE') || (p.source === 'CLOSE' && id === 'A')) ? 800 : 500)));
+      [...t].length <= (panel && ((['EVENT','CROSS'].includes(p.source) && id === 'TWSE') || (p.source === 'CLOSE' && id === 'A')) ? 800 : 500)));
 }
 
 export async function validateResult(p, result) {
@@ -231,12 +236,13 @@ export function createDebate(client, owner, frame, apiKey, evidence) {
   window.addEventListener('message', async event => {
     const target = frame()?.contentWindow, uid = owner();
     if (!target || event.source !== target || event.origin !== location.origin || typeof event.data !== 'string') return;
-    const match = /^AOS_(DEBATE|PANEL)_(PREVIEW|MORNING|CLOSE|EVENT)(?:_([a-z-]+))?$/.exec(event.data);
+    const match = /^AOS_(DEBATE|PANEL)_(PREVIEW|MORNING|CLOSE|EVENT|US|CROSS)(?:_([a-z-]+))?$/.exec(event.data);
     if (!match) return;
     const panel = match[1] === 'PANEL';
     const depth = match[3];
     if (panel ? !validDepth(depth) : depth !== undefined) return;
     const source = match[2] === 'PREVIEW' ? undefined : match[2];
+    if (!panel && ['US','CROSS'].includes(source)) return;
     if (!uid || job || document.querySelector('dialog[open]')) {
       target.postMessage({ type:'AOS_DEBATE', unavailable:!uid, busy:Boolean(uid) }, location.origin);
       return;
@@ -327,6 +333,7 @@ export function createDebate(client, owner, frame, apiKey, evidence) {
         '三模型通道未啟用，請核對金鑰、費率及預算期限。尚未呼叫模型。' : error.message === 'PANEL_TOO_LARGE' ?
         '議題超過三模型輸入上限，請改選單一來源。尚未呼叫模型。' : error.message === 'NEWS_TOO_LARGE' ?
         '全則晨報超出單場輸入上限，未截取部分新聞，也未呼叫模型。' : error.message === 'SOURCE_CHANGED' ?
+        ['US','CROSS'].includes(source) ? '無法核對完整晨報或市場資料。美股須有近 7 日標普與那斯達克收盤，跨市場另需台股資料。尚未呼叫模型。' :
         '近 14 日內缺少可核對資料。晨報須完整逐則交付，市場對照須有收盤紀錄。可改選單一來源，尚未呼叫模型。' : '辯論未啟用或預算無法核對。尚未送出模型請求。';
     } finally {
       clearTimeout(timer);

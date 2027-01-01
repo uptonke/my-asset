@@ -214,3 +214,4 @@ do $$ begin
 end $$;
 rollback;
 \ir aos_evidence_tasks.sql
+\ir aos_us_market.sql

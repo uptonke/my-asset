@@ -1,5 +1,5 @@
 import { profiles, levels, limits } from './panel-depth.mjs';
-import { auditPanel } from './panel-audit.mjs?v=073';
+import { auditPanel } from './panel-audit.mjs?v=075';
 
 const names = { CIO:'CIO 投資長', CRO:'CRO 風控長', AUDITOR:'研究稽核' };
 const stances = { FOR:'支持', AGAINST:'反對', OPEN:'保留' };
@@ -95,7 +95,9 @@ export function debatePanel(node, controller) {
   choice.add(new Option('合成範例', ''));
   choice.add(new Option('全則晨報 · 事件影響', 'MORNING'));
   choice.add(new Option('最近收盤 · 法人與匯率', 'CLOSE'));
-  choice.add(new Option('全天研究 · 晨報與市場對照', 'EVENT'));
+  choice.add(new Option('台股 · 全天研究 · 晨報與市場對照', 'EVENT'));
+  const us = new Option('美股 · 晨報與美國收盤','US');
+  const cross = new Option('跨市場 · 美國與臺灣','CROSS');
   const mode = node('select','link');
   mode.setAttribute('aria-label','辯論模式');
   mode.add(new Option('單模型 · Gemini','single'));
@@ -127,9 +129,19 @@ export function debatePanel(node, controller) {
   depth.onchange();
   mode.onchange = () => {
     const panel = mode.value === 'panel';
+    if (panel) {
+      choice.add(cross,0);
+      choice.add(us,0);
+      choice.value = 'US';
+    } else {
+      us.remove();
+      cross.remove();
+      choice.value = '';
+    }
     title.textContent = panel ? '三模型辯論' : 'Gemini 辯論';
     depthBox.hidden = !panel;
   };
+  mode.value = 'panel';
   mode.onchange();
   preview.onclick = () => controller.preview(choice.value,mode.value === 'panel',value());
   const login = node('a', 'link', '重新登入雲端 HQ');

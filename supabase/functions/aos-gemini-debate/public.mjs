@@ -110,6 +110,26 @@ function sensitivity(c, day) {
   return '歷史敏感度｜臺北今日前90日，前一交易日已入庫變動對次日加權報酬的單因子斜率（百分點）。FRED 美債每升10基點，匯率及 FRED WTI 每升1%。至少30組，僅描述關聯，不推論因果或方向。' + rows.join('；');
 }
 
+function usLine(snapshot,today) {
+  const {day,quotes,macro}=snapshot;
+  const names=['SPX','IXIC','VIX','XLK','XLE','XLF','XLV','XLY','XLP','XLI','XLU','XLRE','XLB','XLC'];
+  const factors=['DGS2','DGS10','DTWEXBGS'];
+  if (!recent(day,today,7) || !quotes.SPX || !quotes.IXIC ||
+      Object.keys(quotes).some(k=>!names.includes(k)) || Object.keys(macro).some(k=>!factors.includes(k))) throw Error('US');
+  const price = v => {
+    if (typeof v!=='string' || !/^[0-9]{1,8}(?:[.][0-9]{1,6})?$/.test(v) || !(Number(v)>0)) throw Error('US');
+    return v;
+  };
+  const lines=names.map(k=>k+' '+(Object.hasOwn(quotes,k)?price(quotes[k]):'缺'));
+  for (const k of factors) {
+    if (!Object.hasOwn(macro,k)) { lines.push(k+' 缺'); continue; }
+    const pair=macro[k];
+    if (!Array.isArray(pair) || pair.length!==2 || !recent(pair[0],day)) throw Error('FRED');
+    lines.push(pair[0]+' '+k+' '+price(pair[1])+(k==='DTWEXBGS'?' 點':'%'));
+  }
+  return day+' 紐約 Yahoo Finance 收盤（非即時，SPX 標普500、IXIC 那斯達克綜合、VIX 為點，產業 ETF 為美元未還原價）及 FRED 美債與廣義美元｜'+lines.join('；');
+}
+
 export async function publicTopic(source, env, req, fetcher, now = Date.now(), panel = false) {
   const day = taipeiDay(now);
   async function read(name) {
@@ -120,16 +140,18 @@ export async function publicTopic(source, env, req, fetcher, now = Date.now(), p
     if (!response.ok) throw Error('SOURCE');
     return strictJSON(await boundedText(response, 49152, 5000), 49152);
   }
-  const [m, c] = await Promise.all([
+  const us = panel && ['US','CROSS'].includes(source);
+  const [american, m, c] = await Promise.all([
+    us ? read('aos_us_snapshot_v1') : null,
     source === 'CLOSE' ? null : read('aos_latest_morning_v1'),
-    source === 'MORNING' ? null : read(panel ? 'aos_debate_close_v3' : 'aos_debate_close_v2'),
+    ['MORNING','US'].includes(source) ? null : read(panel ? 'aos_debate_close_v3' : 'aos_debate_close_v2'),
   ]);
   if (source !== 'CLOSE' && (m?.version !== 'AOS_MACRO_BRIEF_V2' || !recent(m.date, day) ||
       !Number.isSafeInteger(m.at) || m.at > now || taipeiDay(m.at) !== m.date ||
       !Number.isSafeInteger(m.count) || m.count < 1 || typeof m.limited !== 'boolean' ||
       !Array.isArray(m.items) || m.items.length !== m.count ||
       m.items[0]?.title !== m.headline)) throw Error('MORNING');
-  if (m && m.count > (source === 'EVENT' ? 22 : 24)) throw Error('NEWS_TOO_LARGE');
+  if (m && m.count > ({EVENT:22,US:23,CROSS:21}[source] ?? 24)) throw Error('NEWS_TOO_LARGE');
   const news = {};
   const titles = new Set();
   for (const [i, item] of (m?.items ?? []).entries()) {
@@ -141,13 +163,23 @@ export async function publicTopic(source, env, req, fetcher, now = Date.now(), p
     titles.add(item.title.trim());
     news['N' + (i+1)] = item.title + '｜' + item.summary + '｜' + item.source + '｜' + new Date(item.published_at).toISOString();
   }
-  if (source !== 'MORNING' && (!recent(c?.day, day) || typeof c.closed !== 'boolean' ||
+  if (!['MORNING','US'].includes(source) && (!recent(c?.day, day) || typeof c.closed !== 'boolean' ||
       !c.context || typeof c.context !== 'object' || Array.isArray(c.context) || typeof c.twse !== 'string' || typeof c.tpex !== 'string' ||
       !/^加權指數收盤 [0-9]{1,9}(?:[.][0-9]{1,6})? 點$/.test(c.twse) ||
       !/^上櫃三大法人買賣超 [+-][0-9]{1,3}(?:,[0-9]{3}){0,5} 元$/.test(c.tpex))) throw Error('CLOSE');
   const mode = day + ' 臺北 · ' + session(now, day, c) + '｜';
   const morning = m && m.date + ' Muse 晨報全 ' + m.count + ' 則（UTC 發布時間）' +
     (m.date < day ? '（歷史晨報）' : '') + (m.limited ? '（來源受限）' : '');
+  if (us) {
+    const evidence={...news,USA:usLine(american,day)};
+    if (c) {
+      const {index,flow}=contextLines(c,day);
+      evidence.TWSE=index+'；'+sensitivity(c,day);
+      evidence.TPEX=flow;
+    } else if (source==='CROSS') throw Error('CLOSE');
+    return {question:day+' 臺北 · '+morning+'如何影響'+(c?'美股與台股':'美股')+'？比較產業傳導與替代解釋，列明未來 1、5、20 個交易日的可驗證假設。',
+      proposition:'現有證據支持可檢驗的產業差異假說。依各地交易時間核對先後，勿把不同日期視為同步反應。',evidence};
+  }
   if (source === 'MORNING') return {
     question:mode + morning + '可能透過哪些途徑影響台股？還缺哪些證據？',
     proposition:'現有證據足以判斷這些事件對台股的影響方向。',
