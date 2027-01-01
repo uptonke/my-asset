@@ -213,3 +213,4 @@ do $$ begin
   if public.aos_debate_close_v3()#>>'{sensitivity,CBC,n}' is distinct from '23' then raise exception 'gap'; end if;
 end $$;
 rollback;
+\ir aos_evidence_tasks.sql
