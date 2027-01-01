@@ -61,13 +61,16 @@ def observation(day, metric, source):
     return [stamp, val]
 
 
-def fetch(metric):
+def fetch(metric, oldest, newest):
     if metric in FACTORS:
-        url = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + metric
+        start = oldest - timedelta(days=13)
+        url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={metric}&cosd={start}&coed={newest}"
     else:
         url = "https://query1.finance.yahoo.com/v8/finance/chart/" + encode(SYMBOLS[metric]) + "?interval=1d&range=1mo"
-    status, body, _ = _download(Request(url, headers={"User-Agent": "Mozilla/5.0 AOS-Research/1.0"}), 524288)
+    request = Request(url, headers={"User-Agent": "Mozilla/5.0 AOS-Research/1.0"})
+    status, body, _ = _download(request, 524288, timeout=45 if metric in FACTORS else 15)
     if status != 200:
+        print("SOURCE_HTTP", metric, status)
         raise ValueError("Source unavailable")
     source = body.decode("utf-8-sig") if metric in FACTORS else json.loads(body)
     return source, sha256(body).hexdigest()
@@ -90,9 +93,9 @@ def main():
     batches = {day: {} for day in days}
     for key in (*SYMBOLS, *FACTORS):
         try:
-            source, digest = fetch(key)
-        except (ValueError, OSError):
-            print("MISSING", key)
+            source, digest = fetch(key, days[-1], days[0])
+        except (ValueError, OSError) as error:
+            print("MISSING", key, type(error).__name__)
             continue
         for day, values in batches.items():
             try:

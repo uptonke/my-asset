@@ -54,3 +54,19 @@ class UsClose(unittest.TestCase):
         self.assertEqual(us.observation(d, 'SPX', doc), ['2026-12-31', '5100.00'])
         with self.assertRaises(ValueError):
             us.observation(date(2026, 12, 29), 'SPX', doc)
+
+    def test_fred_window(self):
+        from unittest.mock import patch
+        from aos import us_market as us
+        from urllib.parse import parse_qs, urlsplit
+        from hashlib import sha256
+        for metric in us.FACTORS:
+            body = f'observation_date,{metric}\n2026-12-11,4.5\n2026-12-31,4.7\n'.encode()
+            with patch.object(us, '_download', return_value=(200, body, None)) as download:
+                source, digest = us.fetch(metric, date(2026, 12, 24), date(2026, 12, 31))
+            self.assertEqual(parse_qs(urlsplit(download.call_args.args[0].full_url).query),
+                             {'id': [metric], 'cosd': ['2026-12-11'], 'coed': ['2026-12-31']})
+            self.assertEqual(download.call_args.kwargs['timeout'], 45)
+            self.assertEqual(digest, sha256(body).hexdigest())
+            self.assertEqual(us.observation(date(2026, 12, 24), metric, source), ['2026-12-11', '4.5'])
+            self.assertEqual(us.observation(date(2026, 12, 31), metric, source), ['2026-12-31', '4.7'])
