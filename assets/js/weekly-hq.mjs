@@ -1,6 +1,6 @@
-import { createPerformance } from './hq-performance.mjs?v=079';
+import { createPerformance } from './hq-performance.mjs?v=0549.18';
 import { createEvidence } from './hq-evidence.mjs?v=3';
-import { createDebate } from './hq-debate.mjs?v=079';
+import { createDebate } from './hq-debate.mjs?v=0549.18';
 import { createReview } from './hq-review.mjs?v=r4';
 import { createDispatch } from './hq-dispatch.mjs?v=r5';
 import { publicSnapshot, researchSnapshot } from './hq-research.mjs';
@@ -199,7 +199,7 @@ function connect(client) {
   });
   frame = document.createElement('iframe');
   frame.title = 'AOS 研究總部';
-  frame.src = './hq.html?v=079#' + keys.join('&');
+  frame.src = './hq.html?v=0549.18#' + keys.join('&');
   frame.allowFullscreen = true;
   frame.addEventListener('load', () => dispatch.ready(), { once:true });
   document.querySelector('main').append(frame);

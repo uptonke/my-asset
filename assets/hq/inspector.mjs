@@ -1,6 +1,6 @@
 import { cloudRoleLabel, cloudRoleVisual, cloudTeamView, cloudReviewView, cloudTasksView, croResearchView, dailyTaskView, engMemberView, engRoomView, isRealFirstMode, macroCompassView, memberCloudResearchView, memberMatchesStatus, opsMemberView, opsRoomView, placeSignal, quantView, realMemberStatus, realPendingCounts, riskView, shadowResearchView, taskHistoryView, weeklyAlertView } from './display.mjs?v=0548';
-import { debatePanel } from './debate.mjs?v=0549.17';
-import { macroPanel } from './macro.mjs?v=079';
+import { debatePanel } from './debate.mjs?v=0549.18';
+import { macroPanel } from './macro.mjs?v=0549.18';
 import { departmentText } from './department.mjs';
 import { memberResearch, team } from './team.mjs';
 import { activity, speaker } from './activity.mjs';
