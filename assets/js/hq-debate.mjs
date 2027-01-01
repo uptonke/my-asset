@@ -41,9 +41,9 @@ export function panelFailure(data) {
       attempts < 0 || attempts > 6 || provider_attempted !== (attempts > 0)) return '';
   if (stage === undefined && step === undefined) return '已嘗試 ' + attempts + ' 次，失敗階段未提供。';
   if (!integer(step) || step > 6 || step !== attempts + Number(stage === 'BUILD' || stage === 'DEADLINE') || typeof stage !== 'string') return '';
-  const fields = { CHALLENGE:'缺少有效檢驗條件或結果', CITATION:'引證已用過、未列入引用或原文不符',
+  const fields = { FORECAST:'產業假說的標的、方向或引用不符', FUTURE:'未分列未來假說或超過字數', CHALLENGE:'缺少有效檢驗條件或結果', CITATION:'引證已用過、未列入引用或原文不符',
     REPEAT:'重複先前的條件或質詢', QUESTION:'質詢未以問號結尾', REPLY:'回應欄位缺漏或格式不符', DUPLICATE_REPLY:'回應內容重複',
-    REFS:'證據編號缺漏、重複或無效', REVIEWS:'逐則判斷代碼或數量不符', FORMAT:'發言格式不符' };
+    REFS:'證據編號缺漏、重複、無效或發言提及但未引用', REVIEWS:'逐則判斷代碼或數量不符', FORMAT:'發言格式不符' };
   const turn = typeof data.reason === 'string' && Object.hasOwn(fields,data.reason) ? fields[data.reason] : '發言或質詢未通過核對';
   const google = { MAX_TOKENS:'達到輸出上限，未完成發言', BLOCKED:'供應商攔截請求', MODEL:'模型版本無法核對',
     CANDIDATES:'候選回覆數量異常', FINISH:'生成提前中止', PARTS:'無法辨識唯一完整發言', USAGE:'用量缺漏或總數不符',
@@ -91,6 +91,13 @@ export function validatePreview(p, panel = false) {
   if (['US','CROSS'].includes(p.source)) {
     check(panel);
     ids.push('USA');
+    const m=p.market;
+    check(p.auto_forecast==='SECTOR_SPX_V1' && m && m.day===p.topic.evidence.USA.slice(0,10) &&
+      m.cutoff.startsWith(m.day+'T') && Number.isFinite(Date.parse(m.cutoff)) && Array.isArray(m.late) &&
+      Array.isArray(m.sectors) && m.sectors.every(k=>/^XL(K|E|F|V|Y|P|I|U|RE|B|C)$/.test(k)) &&
+      (Object.keys(m.horizons).length===0 || [1,5,20].every((h,i)=>/^\d{4}-\d{2}-\d{2}$/.test(m.horizons[h]) &&
+        m.horizons[h]>(i?m.horizons[i===1?1:5]:m.day))));
+    check(canonical(m.late)===canonical(ids.slice(0,count).filter(id=>Date.parse(p.topic.evidence[id].split('｜').at(-1))>=Date.parse(m.cutoff))));
   }
   if (['EVENT','CROSS'].includes(p.source)) ids.push('TWSE','TPEX');
   if (panel) validatePanel(p);
@@ -143,7 +150,25 @@ export async function validateResult(p, result, resume) {
     const [speech, review, ...extra] = t.text.split('｜逐則：');
     check(!extra.length && (n ? review?.split('；').length === n && review.split('；').every((v,j) =>
       v.startsWith('N' + (j+1) + ' ') && v.length < 32) : review === undefined));
-    check(Object.keys(t).sort().join() === 'refs,reply_to,role,stance,text' && t.role === roles[i%3] &&
+    const future=panel && n>0;
+    const plans=i===3 && p.auto_forecast==='SECTOR_SPX_V1';
+    if (future) {
+      check(typeof t.future==='string' && t.future.trim() && [...t.future].length<=80 &&
+        !/[\p{C}\p{Zl}\p{Zp}｜]/u.test(t.future));
+      const mentioned=(speech+' '+t.future).normalize('NFKC').match(/(?<![a-z0-9_])(?:N\d+|USA|TWSE|TPEX)(?![a-z0-9_])/gi) ?? [];
+      check(mentioned.every(id=>refs.includes(id.toUpperCase())) && review.split('；').every((v,j)=>
+        (!v.includes(' 採用') || refs.includes('N'+(j+1))) &&
+        (!p.market?.late.includes('N'+(j+1)) || v.endsWith(' 排除，時間不符'))));
+    }
+    if (plans) {
+      const rows=t.forecasts;
+      check(Array.isArray(rows) && rows.length<=3 && new Set(rows.map(r=>r.sector)).size===rows.length &&
+        rows.every(r=>Object.keys(r).sort().join()==='direction,news,sector' && p.market.sectors.includes(r.sector) &&
+          refs.includes('USA') && /^N\d+$/.test(r.news) && refs.includes(r.news) && ['UP','DOWN'].includes(r.direction)));
+      check(!p.market.sectors.length ? result.registration==='NO_BASE' : !rows.length ? result.registration==='NONE' : !p.market.horizons[1] ? result.registration==='CLOSED' :
+        ['UNKNOWN','SAVED'].includes(result.registration));
+    }
+    check(Object.keys(t).sort().join() === (plans?'forecasts,':'')+(future?'future,':'')+'refs,reply_to,role,stance,text' && t.role === roles[i%3] &&
       JSON.stringify(t.reply_to) === JSON.stringify(targets(i)) &&
       ['FOR','AGAINST','OPEN'].includes(t.stance) && typeof t.text === 'string' && speech.trim() && speech.length <= (panel ? 560 : 160) &&
       Array.isArray(refs) && (refs.length || t.stance === 'OPEN') && new Set(refs).size === refs.length &&
@@ -211,6 +236,9 @@ function panelDetails(container,p) {
   const summary = document.createElement('strong');
   summary.textContent = (profiles[p.depth] ?? '自訂') + ' · 2 輪交叉質詢 · 最多 6 次呼叫';
   if (p.challenge_policy==='NEW_OR_COUNTER_V1') summary.textContent += ' · 第二輪每人須補新引證或假設反例';
+  if (p.market) summary.textContent += !p.market.sectors.length ? '。缺少產業 ETF 基準，本場不登記。' : p.market.horizons[1] ?
+    '。確認付費即同意完成後自動登記 #4 明確假說，最多 3 個產業 ETF 相對 SPX，採未還原價，驗證日 '+Object.values(p.market.horizons).join('、')+'（第 1、5、20 交易日）。無方向不登記。' :
+    '。已過登記時限或交易日不足，本場不登記。';
   const list = document.createElement('dl');
   for (const [i,[,id,role,provider]] of seats.entries()) {
     const label = document.createElement('dt');
@@ -341,7 +369,7 @@ export function createDebate(client, owner, frame, apiKey, evidence) {
           validatePreview(p,panel);
           notify({ pending:true, panel });
           if (resume && Date.parse(resume.expires_at)<=Date.now()) throw Error('RESUME_UNAVAILABLE');
-          const response = await post({ action:'generate', payload_sha256:p.payload_sha256, resume_id:resume?.id });
+          const response = await post({ action:'generate', payload_sha256:p.payload_sha256, auto_forecast:p.auto_forecast, resume_id:resume?.id });
           if (!response) {
             if (!current() || !failure?.resume) return;
             resume = validateResume(p,failure,resume);
@@ -352,7 +380,7 @@ export function createDebate(client, owner, frame, apiKey, evidence) {
               '已完成估算 ' + money(resume.completed_cost) + '，中斷請求按上限預留 ' + money(resume.failed_reserve),
               '本次最多再呼叫 ' + (7-step) + ' 次，預留 ' + money(resume.remaining),
               '累計最多 ' + money(resume.completed_cost+resume.failed_reserve+resume.remaining) + ' ／ ' + money(p.max_usd_micros),
-              '限本頁，15 分鐘內且證據與費率未變才可續跑。確認後會再送出議題、證據及先前發言，可能再計費。'].join('\n');
+              (p.market?.horizons[1] && p.market.sectors.length ? '完成後仍會自動登記 #4 明確假說。' : '')+'限本頁，15 分鐘內且證據與費率未變才可續跑。確認後會再送出議題、證據及先前發言，可能再計費。'].join('\n');
             details.replaceChildren();
             for (const s of p.steps.slice(step-1)) {
               const row = document.createElement('div');
@@ -370,7 +398,7 @@ export function createDebate(client, owner, frame, apiKey, evidence) {
             const result = await response.json();
             const turns = await validateResult(p,result,resume);
             if (source && current()) evidence.attach(result.case_sha256,turns);
-            notify({ turns,source,topic:p.topic,cost:money(result.estimated_usd_micros)+
+            notify({ turns,source,market:p.market,registration:result.registration,topic:p.topic,cost:money(result.estimated_usd_micros)+
               (resume ? '（六次完成用量，另有中斷請求預留 '+money(resume.failed_reserve)+'，實扣未核實）' : ''),models:seats.map(s=>s[1]),depth });
           } else await receive(response,p,notify);
         } catch (error) {

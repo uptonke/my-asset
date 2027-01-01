@@ -1,6 +1,7 @@
 \ir ../sql/aos_us_market_v1.sql
 \ir ../sql/aos_us_backfill_v1.sql
 \ir ../sql/aos_us_fred_cache_v1.sql
+\ir ../sql/aos_panel_forecasts_v1.sql
 begin;
 set local test.uid='00000000-0000-4000-8000-000000000001';
 do $$
@@ -134,5 +135,73 @@ do $$ begin
   perform public.aos_us_snapshot_v1();
   raise exception 'nonowner';
 exception when insufficient_privilege then null;
+end $$;
+rollback;
+begin;
+set local test.uid='00000000-0000-4000-8000-000000000001';
+do $$
+declare uid uuid:=auth.uid(); h text:=repeat('a',64); c jsonb; snap jsonb; dates jsonb;
+  today date:=(now() at time zone 'America/New_York')::date; d date:=today-3;
+  plans jsonb:='[{"news":"N1","title":"synthetic","sector":"XLE","direction":"UP","price":"100"}]';
+  sig text:='public.aos_panel_forecasts_v1(uuid,text,date,jsonb,text,jsonb)';
+begin
+  if has_function_privilege('authenticated',sig,'execute') or has_function_privilege('anon',sig,'execute')
+    or not has_function_privilege('service_role',sig,'execute') or has_function_privilege('anon','public.aos_us_snapshot_v2()','execute')
+    then raise exception 'forecast access'; end if;
+  select jsonb_object_agg((today+n)::text,array['14:30','21:00']) into c from generate_series(1,39)n
+    where extract(isodow from today+n)<6;
+  insert into aos_close.us_days(day,calendar,observations,stored_at) values(d,c||jsonb_build_object(d,array['14:30','18:00']),
+    jsonb_build_object('SPX',jsonb_build_array(d,'5000',h),'XLE',jsonb_build_array(d,'100',h),'IXIC',jsonb_build_array(d,'10000',h)),
+    (d+time '18:00') at time zone 'America/New_York');
+  snap:=public.aos_us_snapshot_v2();
+  dates:=snap->'horizons';
+  if snap->>'close_utc' is distinct from '18:00' then raise exception 'early close'; end if;
+  begin
+    perform public.aos_panel_forecasts_v1(gen_random_uuid(),h,d,dates,'5000',plans);
+    raise exception 'owner';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.aos_panel_forecasts_v1(uid,h,d,dates,'5001',plans);
+    raise exception 'wrong base';
+  exception when invalid_parameter_value then null; end;
+  begin
+    perform public.aos_panel_forecasts_v1(uid,h,d,jsonb_set(dates,'{5}',dates->'1'),'5000',plans);
+    raise exception 'wrong horizon';
+  exception when invalid_parameter_value then null; end;
+  begin
+    perform public.aos_panel_forecasts_v1(uid,h,d,dates,'5000',plans||jsonb_set(plans,'{0,sector}','"XLI"'));
+    raise exception 'missing sector base';
+  exception when invalid_parameter_value then null; end;
+  if exists(select from aos_close.us_tasks where case_hash=h) then raise exception 'partial batch'; end if;
+  for i in 1..2 loop
+    if public.aos_panel_forecasts_v1(uid,h,d,dates,'5000',plans)<>3 then raise exception 'registration'; end if;
+  end loop;
+  if (select count(*) from aos_close.us_tasks where case_hash=h and target=(dates->>horizon::text)::date)<>3
+    then raise exception 'replay or calendar'; end if;
+  begin
+    perform public.aos_panel_forecasts_v1(uid,h,d,dates,'5000',jsonb_set(plans,'{0,direction}','"DOWN"'));
+    raise exception 'mutable';
+  exception when invalid_parameter_value then null; end;
+  perform aos_close.us_settle();
+  if exists(select from aos_close.us_tasks where status<>'PENDING') then raise exception 'early'; end if;
+  update aos_close.us_tasks set target=case horizon when 1 then today-2 when 5 then today-1 else today-4 end;
+  insert into aos_close.us_days(day,calendar,observations,stored_at)
+    select x,c,jsonb_build_object('SPX',jsonb_build_array(x,'5100',h),'XLE',jsonb_build_array(x,price,h)),
+      (x+time '18:00') at time zone 'America/New_York' from (values(today-2,'105'),(today-1,'101'))v(x,price);
+  perform aos_close.us_settle();
+  if not exists(select from aos_close.us_tasks where horizon=1 and status='HIT' and spread_pp=3 and benchmark_receipt=h)
+    or not exists(select from aos_close.us_tasks where horizon=5 and status='MISS' and spread_pp=-1)
+    or not exists(select from aos_close.us_tasks where horizon=20 and status='MISSING' and spread_pp is null)
+    then raise exception 'relative calculation'; end if;
+  update aos_close.us_days set observations=jsonb_set(observations,'{XLE,1}','"102"');
+  perform aos_close.us_settle();
+  if not exists(select from aos_close.us_tasks where spread_pp=3) then raise exception 'changed verdict'; end if;
+  update aos_close.us_tasks set status='PENDING' where horizon=1;
+  perform aos_close.us_settle();
+  if not exists(select from aos_close.us_tasks where horizon=1 and status='FLAT' and spread_pp=0) then raise exception 'flat'; end if;
+  update aos_close.us_tasks set status='PENDING' where horizon=5;
+  update aos_close.us_days set observations=observations-'SPX' where day=today-1;
+  perform aos_close.us_settle();
+  if not exists(select from aos_close.us_tasks where horizon=5 and status='MISSING' and spread_pp is null) then raise exception 'missing SPX'; end if;
 end $$;
 rollback;

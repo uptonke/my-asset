@@ -68,7 +68,12 @@ export function createEvidence(client,owner,frame) {
     const manual = task.metric === 'MANUAL';
     const result = task.status === 'PENDING' ? (manual ? '待人工查證' : '待盤後驗證') : outcomes[task.status] ?? '未核對';
     row.append(line('strong',result + ' · ' + metrics[task.metric]),line('p',task.excerpt));
-    if (!manual) {
+    if (task.benchmark) {
+      row.append(line('p',task.target+' 紐約 · 第 '+task.horizon+' 交易日 · 預期'+(task.direction==='UP'?'跑贏':'跑輸')+' SPX'),
+        line('small',baseText(task.metric,task.baseline)+' ／ SPX '+task.benchmark.value+' 點'));
+      if (task.spread_pp!=null) row.append(line('p','相對 SPX · '+task.spread_pp+' 個百分點'),
+        line('small','未還原收盤 · '+task.actual+' 美元 ／ SPX '+task.benchmark_actual+' 點'));
+    } else if (!manual) {
       row.append(line('p',task.target + (task.horizon ? ' 紐約 · 第 '+task.horizon+' 交易日' : '') + ' 預期' + (task.direction === 'UP' ? '高於' : '低於') + '基準'),
         line('small',baseText(task.metric,task.baseline)));
       if (task.actual != null) row.append(line('p','實際 · ' + task.actual + units[task.metric]));
@@ -85,7 +90,7 @@ export function createEvidence(client,owner,frame) {
     return row;
   }
 
-  async function load(action,args) {
+  async function load(action,args,caseHash) {
     const uid = owner();
     if (request || !uid || !dialog.open) return;
     const token = request = {};
@@ -104,6 +109,13 @@ export function createEvidence(client,owner,frame) {
       if (active() && error?.code==='PGRST202') ({data,error}=await client.rpc('aos_evidence_tasks_v1'));
       if (!active()) return;
       if (error) throw error;
+      dialog.querySelector('h3').textContent=caseHash?'本場自動驗證 · 紐約交易日':'最近 100 筆 · 臺北時間';
+      if (caseHash) {
+        const tasks=data.tasks.filter(t=>t.case_hash===caseHash && t.benchmark).sort((a,b)=>a.metric.localeCompare(b.metric)||a.horizon-b.horizon);
+        list.replaceChildren(...tasks.map(card));
+        status.textContent=tasks.length?'登記與結案時間為臺北時間。':'最近 100 筆未找到本場紀錄，請勿重跑付費辯論。';
+        return;
+      }
       list.replaceChildren(...data.tasks.map(card));
       status.textContent = action ? '已儲存。' : data.tasks.length ? '' : '目前沒有證據任務。';
       if (panel && !action) {
@@ -126,10 +138,10 @@ export function createEvidence(client,owner,frame) {
     }
   }
 
-  function open() {
+  function open(caseHash) {
     if (!owner() || document.querySelector('dialog[open]')) return;
     dialog.showModal();
-    load();
+    load(undefined,undefined,caseHash);
   }
 
   add.onclick = event => {
@@ -146,10 +158,11 @@ export function createEvidence(client,owner,frame) {
   };
   section.oninput = preview;
   field('exit').onclick = dialog.oncancel = dismiss;
-  document.querySelector('#evidence-history').onclick = open;
+  document.querySelector('#evidence-history').onclick = () => open();
   window.addEventListener('message',event=>{
     if (!panel || event.origin!==location.origin || event.source!==frame()?.contentWindow) return;
     if (event.data==='AOS_EVIDENCE_OPEN') open();
+    if (event.data==='AOS_FORECAST_OPEN') open(panel.hash);
     if (event.data==='AOS_EVIDENCE_CLEAR') reset();
   });
   return { reset, attach(hash,turns) {

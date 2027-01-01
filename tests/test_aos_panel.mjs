@@ -15,13 +15,18 @@ function setup(change = () => {}, mutate = () => {}, status, google = () => {}, 
   const gateway = createPanel(k => env[k], async (endpoint, init) => {
     if (endpoint === url + '/auth/v1/user') return Response.json({ id:owner, role:'authenticated', is_anonymous:false });
     if (endpoint === url + '/rest/v1/rpc/aos_latest_morning_v1') {
+      if (env.morning) return Response.json(env.morning);
       const at = Date.now()-1000;
       return Response.json({version:'AOS_MACRO_BRIEF_V2',date:new Date(at+28800000).toISOString().slice(0,10),
         at,count:1,limited:false,headline:'合成新聞',items:[{title:'合成新聞',source:'測試',summary:'合成摘要',published_at:at}]});
     }
-    if (endpoint === url + '/rest/v1/rpc/aos_us_snapshot_v1') return Response.json(env.us);
+    if (endpoint === url + '/rest/v1/rpc/aos_us_snapshot_v2') return Response.json(env.us);
     if (endpoint === url + '/rest/v1/rpc/aos_debate_close_v3') return Response.json(env.fixture);
     const body = JSON.parse(init.body);
+    if (endpoint===url+'/rest/v1/rpc/aos_panel_forecasts_v1') {
+      assert.equal(init.headers.apikey,'fixture-service');
+      return env.register(body);
+    }
     if (endpoint===url+'/rest/v1/rpc/aos_panel_resume_v1') {
       assert.equal(init.headers.apikey,'fixture-service');
       if (body.save_state) {
@@ -40,7 +45,8 @@ function setup(change = () => {}, mutate = () => {}, status, google = () => {}, 
     if (n===1 && status) return new Response('私人資料',{status});
     const turn = { stance:'OPEN', refs:['A'], text:'尚需核對' };
     for (const seq of input.reply_to) turn['reply_' + seq] = '核對時間' + seq + '？';
-    if (input.evidence.N1) Object.assign(turn,{refs:['N1'],reviews:'E'});
+    if (input.evidence.N1) Object.assign(turn,{refs:['N1'],reviews:'E'.repeat(env.morning?.count ?? 1),future:'等待驗證'});
+    if (n===3 && input.evidence.USA) turn.forecasts=[];
     if (input.turns.length>=3) Object.assign(turn,{
       challenge:'COUNTER',
       basis:['匯率在事件前大幅波動','兩市資金流量方向相反','公布時間晚於市場收盤'][input.turns.length-3],
@@ -562,7 +568,7 @@ test('market modes bind public observations, reject missing or injected data and
   assert.equal(auditPanel(rows).gaps.length,2);
   const s=setup();
   const day=new Date(Date.now()-86400000).toISOString().slice(0,10);
-  s.env.us={day,quotes:{SPX:'5123.45',IXIC:'15001',VIX:'18',XLK:'123.5'},macro:{DGS10:[day,'4.2']}};
+  s.env.us={day,close_utc:'21:00',horizons:{},quotes:{SPX:'5123.45',IXIC:'15001',VIX:'18',XLK:'123.5'},macro:{DGS10:[day,'4.2']}};
   s.env.fixture={day,as_of:new Date(Date.now()+28800000).toISOString().slice(0,10),closed:false,twse:'加權指數收盤 12345.67 點',
     tpex:'上櫃三大法人買賣超 +1,234 元',context:{},sensitivity:Object.fromEntries(['CBC','DGS2','DGS10','DCOILWTICO'].map(k=>[k,{n:0,last:null,beta:null}]))};
   for(const source of ['US','CROSS']){
@@ -589,11 +595,11 @@ test('US and cross-market panels complete both rounds on the confirmed snapshot'
     for (const source of ['US','CROSS']) {
       const s=setup((i,t)=>{ if(i===2) t.reply_1='回應#1：待補產業資料。'; });
       const day='2026-12-31';
-      s.env.us={day,quotes:{SPX:'5123.45',IXIC:'15001',VIX:'18',XLK:'123.5'},macro:{DGS10:[day,'4.2']}};
+      s.env.us={day,close_utc:'21:00',horizons:{},quotes:{SPX:'5123.45',IXIC:'15001',VIX:'18',XLK:'123.5'},macro:{DGS10:[day,'4.2']}};
       s.env.fixture={day,as_of:'2027-01-01',closed:false,twse:'加權指數收盤 12345.67 點',
         tpex:'上櫃三大法人買賣超 +1,234 元',context:{},sensitivity:Object.fromEntries(['CBC','DGS2','DGS10','DCOILWTICO'].map(k=>[k,{n:0,last:null,beta:null}]))};
       const p=await s.send({action:'prepare',source});
-      const request={action:'generate',source,payload_sha256:p.payload_sha256};
+      const request={action:'generate',source,auto_forecast:p.auto_forecast,payload_sha256:p.payload_sha256};
       s.env.us.quotes.XLK='124';
       assert.equal((await s.send(request)).attempts,0);
       s.env.us.quotes.XLK='123.5';
@@ -772,4 +778,85 @@ test('OpenAI distinguishes size, stream, deadline and strict JSON failures witho
     assert.doesNotMatch(panelFailure(f),/回覆格式或用量無法核對|回覆過大或無法解析/);
     assert.doesNotMatch(JSON.stringify(f),/private|私/);
   }
+});
+test('US historical timing is separate from prospective sector tasks, with abstention and safe failures',async ()=>{
+  const {validateResult,validatePreview}=await import('../assets/js/hq-debate.mjs');
+  const now=Date.now;
+  Date.now=()=>Date.parse('2027-01-01T02:00:00Z');
+  try {
+    for (const mode of ['saved','missing','closed','none','bad','uncited','unknown','duplicate','unfinished']) {
+      const s=setup((i,t)=>{
+        t.reviews='D';
+        t.refs=['N1','USA'];
+        if(i===3) {
+          t.forecasts=mode==='none'?[]:[{news:'N1',sector:mode==='bad'?'XLE':'XLK',direction:'UP'}];
+          if(mode==='duplicate') t.forecasts.push({...t.forecasts[0],direction:'DOWN'});
+          if(mode==='uncited') t.refs=['USA'];
+        }
+        if(i===4 && mode==='unknown') t.reply_4='N99為何未核對？';
+        if(i===5 && mode==='unfinished') t.reply_4='';
+      });
+      Object.assign(s.env,{SUPABASE_SERVICE_ROLE_KEY:'fixture-service',us:{day:'2026-12-31',close_utc:'21:00',
+        quotes:{SPX:'5000',IXIC:'15000',XLK:'100'},macro:{},horizons:mode==='closed'?{}:{1:'2027-01-04',5:'2027-01-08',20:'2027-02-01'}}});
+      const writes=[];
+      s.env.register=body=>{writes.push(body);return Response.json(mode==='missing'?null:3);};
+      const source='US';
+      const p=await s.send({action:'prepare',source});
+      validatePreview(p,true);
+      assert.equal(writes.length,0);
+      assert.equal((await s.send({action:'generate',source,payload_sha256:p.payload_sha256})).attempts,0);
+      const r=await s.send({action:'generate',source,auto_forecast:p.auto_forecast,payload_sha256:p.payload_sha256});
+      assert.equal(writes.length,['saved','missing'].includes(mode)?1:0);
+      if(['bad','duplicate','unknown','uncited','unfinished'].includes(mode)){
+        assert.equal(r.code,'PANEL_UNVERIFIED');
+        continue;
+      }
+      const turns=await validateResult(p,r);
+      assert.ok(turns.every(t=>t.text.includes('N1 排除，時間不符')));
+      assert.equal(r.registration,({saved:'SAVED',missing:'UNKNOWN',closed:'CLOSED',none:'NONE'})[mode]);
+      if(writes.length){
+        assert.equal(writes[0].p_case,r.case_sha256);
+        assert.equal(writes[0].p_plans[0].sector,'XLK');
+        assert.ok(!JSON.stringify(writes).includes('hidden reasoning'));
+      }
+    }
+  } finally {Date.now=now;}
+});
+
+test('early close cutoffs, explicit citations, and one registration after interrupted CRO',async ()=>{
+  const now=Date.now;
+  Date.now=()=>Date.parse('2026-11-28T01:00:00Z');
+  try {
+    let first=true,writes=0;
+    const s=setup((i,t)=>{
+      t.refs=['N1','N2','N3','N4','USA'];
+      t.reviews='DIID';
+      if(i===3) t.forecasts=[{news:'N3',sector:'XLE',direction:'DOWN'},{news:'N2',sector:'XLI',direction:'UP'}];
+      if(i===4 && first) {
+        t.future='N9 缺資料';
+        first=false;
+      }
+    });
+    const close=Date.parse('2026-11-27T18:00:00Z');
+    const items=[-1,0,1,60000].map((ms,i)=>({published_at:close+ms,title:'合成事件'+i,source:'測試',summary:'合成摘要'.repeat(10)}));
+    const day='2026-11-27';
+    Object.assign(s.env,{SUPABASE_SERVICE_ROLE_KEY:'fixture-service',AOS_PANEL_MAX_USD_MICROS:'200000',
+      morning:{version:'AOS_MACRO_BRIEF_V2',date:'2026-11-28',at:Date.now()-1000,count:4,limited:false,headline:items[0].title,items},
+      us:{day,close_utc:'18:00',quotes:{SPX:'5000',IXIC:'15000',XLE:'100',XLI:'200'},macro:{},horizons:{1:'2026-11-30',5:'2026-12-04',20:'2026-12-28'}},
+      register:args=>{writes++;assert.equal(args.p_plans[0].title,items[2].title);return Response.json(6);}});
+    const source='US',depth='medium-medium-low';
+    const p=await s.send({action:'prepare',source,depth});
+    assert.deepEqual(p.market.late,['N2','N3','N4']);
+    const request={action:'generate',source,depth,auto_forecast:p.auto_forecast,payload_sha256:p.payload_sha256};
+    const f=await s.send(request);
+    assert.equal(f.reason,'REFS');
+    assert.equal(writes,0);
+    const {validateResume,validateResult}=await import('../assets/js/hq-debate.mjs');
+    const r=await s.send({...request,resume_id:f.resume.id});
+    const turns=await validateResult(p,r,validateResume(p,f));
+    assert.match(turns[5].text,/N1 採用，直接影響；N2 排除，時間不符；N3 排除，時間不符；N4 排除，時間不符/);
+    assert.equal(r.registration,'SAVED');
+    assert.equal(writes,1);
+    assert.equal(s.calls.length,7);
+  } finally {Date.now=now;}
 });
