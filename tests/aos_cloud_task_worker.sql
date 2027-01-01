@@ -1,4 +1,5 @@
 \set ON_ERROR_STOP on
+create temp table jobs_before_worker as table cron.jobs;
 \ir ../sql/aos_cloud_task_worker_v1.sql
 set test.uid='00000000-0000-4000-8000-000000000001';
 set test.http='204';
@@ -13,7 +14,9 @@ begin
        has_function_privilege(r,'public.aos_task_worker_v1(text,uuid,uuid,date,text,text)','execute')<>(r='anon')
        then raise exception 'worker ACL'; end if;
   end loop;
-  if (select count(*) from cron.jobs)<>5 then raise exception 'unexpected schedule'; end if;
+  if exists (table cron.jobs except all table jobs_before_worker)
+    or exists (table jobs_before_worker except all table cron.jobs)
+    then raise exception 'unexpected schedule'; end if;
   perform aos_tasks.dispatch_next();
   perform public.aos_task_worker_v1('claim',gen_random_uuid());
   raise exception 'enabled by default';
