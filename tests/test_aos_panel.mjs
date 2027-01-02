@@ -13,6 +13,10 @@ function setup(change = () => {}, mutate = () => {}, status, google = () => {}, 
     AOS_PANEL_RATES:JSON.stringify(rates), AOS_DEBATE_BUDGET:JSON.stringify(budget) };
   const calls = [], tickets=new Map();
   const gateway = createPanel(k => env[k], async (endpoint, init) => {
+    if (endpoint.endsWith('/rpc/aos_debate_progress_v1')) {
+      (env.events??=[]).push({...JSON.parse(init.body),calls:calls.length});
+      return Response.json(!env.rejectProgress);
+    }
     if (endpoint.endsWith('/rpc/aos_debate_inputs_v1')) return Response.json(env.inputs);
     if (endpoint.endsWith('/rpc/aos_debate_reserve_v1')) {
       const args=JSON.parse(init.body);
@@ -896,7 +900,9 @@ test('scheduled panel binds a fresh US brief to standard settings and never rege
     t.refs=['N1','USA'];
     t.reviews='E';
     if(i===3) t.forecasts=[];
+    if(reject && i===1) t.reply_1='無問句';
   });
+  let reject=false;
   const at=Date.now()-1000;
   const date=new Date(at+28800000).toISOString().slice(0,10);
   const ticket=crypto.randomUUID();
@@ -904,7 +910,7 @@ test('scheduled panel binds a fresh US brief to standard settings and never rege
     items:[{title:'合成新聞',source:'測試',published_at:at,summary:'合成摘要'}]},
     american:{day:new Date(at-172800000).toISOString().slice(0,10),close_utc:'21:00',quotes:{SPX:'5000',IXIC:'15000',XLE:'100'},
       macro:{},horizons:{1:date,5:new Date(at+604800000).toISOString().slice(0,10),20:new Date(at+2592000000).toISOString().slice(0,10)}}};
-  Object.assign(s.env,{AOS_PANEL_MAX_USD_MICROS:'200000',inputs});
+  Object.assign(s.env,{AOS_PANEL_MAX_USD_MICROS:'200000',inputs,AOS_DEBATE_BUDGET:JSON.stringify({...budget,input_rate:1500000,output_rate:7500000})});
   const run=()=>s.gateway(new Request(url+'/functions/v1/aos-panel',{method:'POST',headers:{'x-aos-ticket':ticket},body:'{}'}));
   inputs.morning.date='2000-01-01';
   assert.equal((await run()).status,409);
@@ -918,4 +924,17 @@ test('scheduled panel binds a fresh US brief to standard settings and never rege
   assert.equal((await validateResult(s.env.archive.preview,s.env.archive.result)).length,6);
   assert.equal((await run()).status,429);
   assert.equal(s.calls.length,6);
+  assert.deepEqual(s.env.events.map(e=>[e.p_step,e.calls]),[1,2,3,4,5,6].map(n=>[n,n-1]));
+  assert.equal(s.env.receipt.p_amount,144384);
+  reject=true;
+  s.env.receipt=null;
+  assert.equal((await run()).status,502);
+  assert.equal(s.env.events.at(-1).p_stage,'TURN');
+  assert.equal(s.env.events.at(-1).p_reason,'QUESTION');
+  assert.equal(s.env.events.at(-1).p_step,2);
+  assert.ok(s.env.events.at(-1).p_charge>0);
+  s.env.receipt=null;
+  s.env.rejectProgress=true;
+  assert.equal((await run()).status,503);
+  assert.equal(s.calls.length,8);
 });

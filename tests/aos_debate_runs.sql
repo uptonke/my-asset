@@ -39,3 +39,60 @@ begin
   exception when insufficient_privilege then null; end;
 end $$;
 rollback;
+\ir ../sql/aos_debate_status_v1.sql
+begin;
+set local test.uid='00000000-0000-4000-8000-000000000001';
+create schema cron;
+create table cron.job(jobname text,active boolean);
+insert into cron.job values('aos-debate-daily-v1',false);
+create table public.aos_morning_brief_v1(brief_date date,completed_at timestamptz,item_count integer,headline text,limited boolean,news_items jsonb);
+do $$
+declare uid uuid:=auth.uid(); d date:=(statement_timestamp() at time zone 'Asia/Taipei')::date;
+  n bigint; r jsonb; seen text;
+  weekday date:=d+case extract(isodow from d) when 6 then 2 when 7 then 1 else 0 end;
+begin
+  r:=public.aos_debate_history_v1();
+  if r->>'auto_status' is distinct from 'DISABLED' or r->>'min_auto_reserve_usd_micros' is distinct from '144384'
+    then raise exception 'schedule'; end if;
+  if has_function_privilege('authenticated','public.aos_debate_progress_v1(uuid,bigint,integer,text,text,integer)','execute')
+    or has_function_privilege('anon','public.aos_debate_history_v1(bigint,bigint,bigint)','execute') then raise exception 'acl'; end if;
+  update cron.job set active=true;
+  if public.aos_debate_history_v1()->'missing_inputs' is distinct from '["MUSE_V2","US_CLOSE"]'::jsonb then raise exception 'missing'; end if;
+  if aos_close.debate_status(weekday,144383,144384)->>'auto_reason' is distinct from 'DAY'
+    or aos_close.debate_status(weekday,144384,144383)->>'auto_reason' is distinct from 'MONTH'
+    or aos_close.debate_status(weekday,144384,144384)->>'auto_status'='BUDGET_EXHAUSTED' then raise exception 'threshold'; end if;
+  insert into aos_close.us_days(day,calendar,observations,recovered,recovered_at)
+    values(d-3,jsonb_build_object((weekday+1)::text,'[]'::jsonb),'{}','{"SPX":[],"IXIC":[],"XLE":[]}',statement_timestamp());
+  if aos_close.debate_status(weekday,144384,144384)->>'auto_reason' is distinct from 'US_HOLIDAY' then raise exception 'holiday'; end if;
+  insert into aos_close.debate_runs(owner_uid,day,kind,source,reserved) values(uid,d,'AUTO','US',144384) returning id into n;
+  if public.aos_debate_progress_v1(uid,n,2) or not public.aos_debate_progress_v1(uid,n,1)
+    or public.aos_debate_progress_v1(uid,n,1) then raise exception 'order'; end if;
+  r:=public.aos_debate_history_v1(p_seen_id=>n);
+  if r#>>'{runs,0,current_role}' is distinct from 'CIO' or r#>>'{runs,0,seen_at}' is not null or
+    r#>>'{runs,0,current_model}' is distinct from 'gemini-helium' then raise exception 'progress'; end if;
+  update aos_close.debate_runs set started=statement_timestamp()-interval '5 minutes' where id=n;
+  r:=public.aos_debate_history_v1();
+  if r->>'auto_status' is distinct from 'UNCONFIRMED' or r#>>'{runs,0,current_role}' is not null
+    or r->>'used' is distinct from '144384' then raise exception 'unconfirmed'; end if;
+  begin
+    perform public.aos_debate_progress_v1(uid,n,1,'TURN','private text',100);
+    raise exception 'unsafe';
+  exception when invalid_parameter_value then null; end;
+  if not public.aos_debate_progress_v1(uid,n,1,'RESPONSE','MAX_TOKENS',100)
+    or public.aos_debate_progress_v1(uid,n,2) then raise exception 'terminal'; end if;
+  r:=public.aos_debate_history_v1();
+  if r#>>'{runs,0,reason}' is distinct from 'MAX_TOKENS' or r->>'used' is distinct from '100'
+    or r->>'auto_status' is distinct from 'FAILED' then raise exception 'failure'; end if;
+  n:=public.aos_debate_reserve_v1(uid,d,'PANEL','US',100,null)::bigint;
+  perform public.aos_debate_finish_v1(uid,n,10,'{"preview":{},"result":{}}');
+  perform set_config('test.uid',gen_random_uuid()::text,true);
+  begin
+    perform public.aos_debate_history_v1(p_seen_id=>n);
+    raise exception 'foreign mark';
+  exception when insufficient_privilege then null; end;
+  perform set_config('test.uid',uid::text,true);
+  if public.aos_debate_history_v1()#>>'{runs,0,seen_at}' is not null then raise exception 'implicit mark'; end if;
+  seen:=public.aos_debate_history_v1(p_seen_id=>n)#>>'{runs,0,seen_at}';
+  if seen is null or public.aos_debate_history_v1(p_seen_id=>n)#>>'{runs,0,seen_at}' is distinct from seen then raise exception 'seen'; end if;
+end $$;
+rollback;
