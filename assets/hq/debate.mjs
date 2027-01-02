@@ -4,21 +4,29 @@ import {
   classifyAutoDebate,
   debateKindLabel,
   debateSourceLabel,
+  formatDebateFailure,
   formatMicros,
   parseEvidenceMeta,
+  serverUnreadState,
   speakerPlaybackInfo,
   validateHistorySummary,
-} from './auto-debate.mjs?v=0549.20';
+} from './auto-debate.mjs?v=0549.22';
 
 const names = { CIO: 'CIO 投資長', CRO: 'CRO 風控長', AUDITOR: '研究稽核' };
 const stances = { FOR: '支持', AGAINST: '反對', OPEN: '保留' };
+const missingLabels = {
+  MUSE_V2: '今日 Muse V2 晨報（1–23 則）',
+  US_CLOSE: '最近美股收盤／產業基準／驗證日',
+};
 const taipeiTime = new Intl.DateTimeFormat('zh-TW', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Taipei' });
 
 export function debateController(refresh, reduced) {
   let state = {};
   let history = null;
   let autoStatus = null;
+  let unreadCount = 0;
   let unreadSeq = null;
+  let unreadSeqs = [];
   let perf = null;
   let autoDismissed = false;
   let timer;
@@ -50,19 +58,34 @@ export function debateController(refresh, reduced) {
     if (data?.type === 'AOS_DEBATE_SYNC') {
       if (validateHistorySummary(data.history)) {
         history = data.history;
-        autoStatus = classifyAutoDebate(history, Date.now());
-        unreadSeq = Number.isSafeInteger(data.unreadSeq) ? data.unreadSeq : null;
+        autoStatus = classifyAutoDebate(history);
+        const u = serverUnreadState(history);
+        unreadCount = u.count;
+        unreadSeq = u.latestSeq;
+        unreadSeqs = [...u.seqs];
+        if (state.archived && state.seq) {
+          const matched = history.runs.find((r) => r.seq === state.seq);
+          if (matched && Object.hasOwn(matched, 'seen_at')) {
+            state = { ...state, seen_at: matched.seen_at };
+          }
+        }
+        // ADR 0056: Stop speaking animation immediately on UNCONFIRMED.
+        if (autoStatus.status === 'UNCONFIRMED' && state.playing) {
+          clearTimeout(timer);
+          state = { ...state, playing: false };
+        }
       } else {
         history = null;
         autoStatus = null;
+        unreadCount = 0;
         unreadSeq = null;
+        unreadSeqs = [];
       }
       refresh();
       return;
     }
     if (data?.type === 'AOS_DEBATE_ARCHIVE' && data.payload?.turns) {
       const explicit = Boolean(data.explicit);
-      // Do not interrupt an active manual generation/manual result unless user explicitly clicked load
       const manualActive = Boolean(!state.archived && (state.previewing || state.pending || state.phase || state.turns));
       if (!explicit && (manualActive || autoDismissed)) return;
       autoDismissed = false;
@@ -100,8 +123,14 @@ export function debateController(refresh, reduced) {
     get autoStatus() {
       return autoStatus;
     },
+    get unreadCount() {
+      return unreadCount;
+    },
     get unreadSeq() {
       return unreadSeq;
+    },
+    get unreadSeqs() {
+      return unreadSeqs;
     },
     get perf() {
       return perf;
@@ -125,9 +154,8 @@ export function debateController(refresh, reduced) {
     },
     markRead(seq = unreadSeq) {
       if (!Number.isSafeInteger(seq) || seq <= 0) return;
-      unreadSeq = null;
+      // ADR 0056: Send explicit acknowledgement and update badges strictly from server response.
       window.parent.postMessage('AOS_DEBATE_MARK_READ:' + seq, location.origin);
-      refresh();
     },
     async openHistory() {
       if (document.fullscreenElement) await document.exitFullscreen();
@@ -148,13 +176,25 @@ export function debateController(refresh, reduced) {
 function renderAutoResearchBox(node, container, controller) {
   const auto = controller.autoStatus;
   const hist = controller.history;
+  const unreadCount = controller.unreadCount;
   const unreadSeq = controller.unreadSeq;
+  const unreadSet = new Set(controller.unreadSeqs ?? []);
   const perf = controller.perf;
+  const lp = auto?.liveProgress;
   const key = [
     auto?.status ?? 'none',
+    auto?.reason ?? '',
+    auto?.cronActive,
+    auto?.missingInputs?.join(',') ?? '',
+    lp?.step ?? '',
+    lp?.role ?? '',
+    lp?.updatedAt ?? '',
+    auto?.failureDiagnostic ?? '',
     auto?.budget?.used ?? '',
     auto?.budget?.monthUsed ?? '',
-    hist?.runs?.map((r) => r.seq + ':' + r.state).join(',') ?? '',
+    auto?.budget?.minAutoReserve ?? '',
+    hist?.runs?.map((r) => r.seq + ':' + r.state + ':' + (r.seen_at ?? '') + ':' + (r.current_step ?? '') + ':' + (r.stage ?? '')).join(',') ?? '',
+    unreadCount,
     unreadSeq ?? '',
     perf?.unread ?? '',
     perf?.all?.verified ?? '',
@@ -170,9 +210,8 @@ function renderAutoResearchBox(node, container, controller) {
   const pill = node('span', 'auto-pill', auto ? auto.label : '核對排程與預算中…');
   pill.dataset.tone = auto?.tone ?? 'muted';
   head.append(pill);
-  if (unreadSeq != null) {
-    const unread = node('span', 'auto-unread-badge', '新成果');
-    head.append(unread);
+  if (unreadCount > 0) {
+    head.append(node('span', 'auto-unread-badge', '未讀 ' + unreadCount));
   }
   container.append(head);
 
@@ -180,10 +219,38 @@ function renderAutoResearchBox(node, container, controller) {
   const addMeta = (k, v) => {
     meta.append(node('dt', '', k), node('dd', '', v));
   };
-  addMeta('自動排程', auto?.schedule ?? '平日 08:35 臺北（08:35–11:50 每 15 分鐘檢查）');
+  const cronText = auto?.cronActive === true ? '（已啟用）' : auto?.cronActive === false ? '（已停用）' : '';
+  addMeta('自動排程', (auto?.schedule ?? '平日 08:35 臺北（08:35–11:50 每 15 分鐘檢查）') + cronText);
   addMeta('研究模式', auto?.mode ?? '自動三模型 · 兩輪交叉質詢（美股公開證據）');
   addMeta('思考深度', auto?.depth ?? '標準（Gemini 中 ／ GPT 中 ／ Claude 低）');
+  if (auto?.missingInputs?.length) {
+    addMeta('尚缺輸入', auto.missingInputs.map((c) => missingLabels[c] ?? c).join('、'));
+  }
+  if (auto?.budget?.minAutoReserve) {
+    addMeta('標準預留', formatMicros(auto.budget.minAutoReserve) + '（六次呼叫上限）');
+  }
   container.append(meta);
+
+  if (auto?.status === 'RUNNING' && lp) {
+    const liveBox = node('div', 'debate-stage');
+    liveBox.append(
+      node(
+        'strong',
+        '',
+        lp.step && lp.role
+          ? '即時進度 · 第 ' + lp.step + '/6 步 · ' + lp.actorName + '（' + lp.memberName + '）'
+          : '自動辯論執行中 · 等待伺服器回報第 1 步',
+      ),
+      node(
+        'small',
+        '',
+        (lp.model ? '模型 ' + lp.model : '尚未指定發言者') +
+          (lp.updatedLabel ? ' · 更新 ' + lp.updatedLabel : '') +
+          ' · 已開始處理，尚未代表發言完成',
+      ),
+    );
+    container.append(liveBox);
+  }
 
   if (auto?.detail) container.append(node('p', 'auto-detail', auto.detail));
 
@@ -269,10 +336,20 @@ function renderAutoResearchBox(node, container, controller) {
       const item = node('div', 'history-item');
       if (controller.state?.archived && controller.state.seq === run.seq) item.classList.add('current');
       const info = node('div', 'history-item-meta');
-      const tag = debateKindLabel(run.kind) + ' · ' + debateSourceLabel(run.source) + (unreadSeq === run.seq ? ' · 新' : '');
+      const isUnread = unreadSet.has(run.seq);
+      const tag = debateKindLabel(run.kind) + ' · ' + debateSourceLabel(run.source) + (isUnread ? ' · 未讀' : '');
+      const diag = run.state === 'INTERRUPTED' ? formatDebateFailure(run) : '';
       info.append(
         node('b', '', tag),
-        node('small', '', taipeiTime.format(new Date(run.started)) + ' 臺北 · ' + formatMicros(run.amount)),
+        node(
+          'small',
+          '',
+          taipeiTime.format(new Date(run.started)) +
+            ' 臺北 · ' +
+            formatMicros(run.amount) +
+            (run.seen_at ? ' · 已讀' : '') +
+            (diag ? ' · ' + diag : ''),
+        ),
       );
       item.append(info);
       if (run.state === 'DONE') {
@@ -281,8 +358,22 @@ function renderAutoResearchBox(node, container, controller) {
         btn.disabled = controller.state?.archived && controller.state.seq === run.seq;
         btn.onclick = () => controller.loadRun(run.seq);
         item.append(btn);
+        if (isUnread) {
+          const ack = node('button', 'link', '標記已讀');
+          ack.type = 'button';
+          ack.onclick = () => controller.markRead(run.seq);
+          item.append(ack);
+        }
+      } else if (run.current_step && run.current_role) {
+        item.append(node('small', 'history-state', '第 ' + run.current_step + '/6 步 · ' + (run.current_model ?? run.current_role)));
       } else {
-        item.append(node('small', 'history-state', run.state === 'INTERRUPTED' ? '中斷' : '已預留'));
+        const stateText =
+          run.state === 'INTERRUPTED'
+            ? '中斷'
+            : auto?.status === 'UNCONFIRMED' && auto.todayAuto?.seq === run.seq
+              ? '未確認'
+              : '已預留';
+        item.append(node('small', 'history-state', stateText));
       }
       list.append(item);
     }
@@ -431,7 +522,14 @@ export function debatePanel(node, controller) {
     renderAutoResearchBox(node, autoBox, controller);
     const s = controller.state;
     const busy = Boolean(frame.liveSession || frame.cloudMeeting?.playing || document.getElementById('reduced').checked);
-    const autoKey = [controller.autoStatus?.status, controller.unreadSeq, controller.perf?.unread].join('|');
+    const autoKey = [
+      controller.autoStatus?.status,
+      controller.autoStatus?.liveProgress?.step,
+      controller.autoStatus?.liveProgress?.role,
+      controller.unreadCount,
+      controller.unreadSeq,
+      controller.perf?.unread,
+    ].join('|');
     if (previous === s && disabled === busy && priorLive === Boolean(frame.liveSession) && prevAutoKey === autoKey) return;
     priorLive = Boolean(frame.liveSession);
     previous = s;
@@ -504,6 +602,15 @@ export function debatePanel(node, controller) {
     }
 
     const originPrefix = s.archived ? (s.kind === 'AUTO' ? '自動研究成果 · ' : debateKindLabel(s.kind) + '紀錄 · ') : '';
+    const liveStepText = frame.generating?.autoRunning
+      ? frame.generating.step && frame.generating.phase
+        ? '自動研究執行中 · 第 ' +
+          frame.generating.step +
+          '/6 步 · ' +
+          (names[frame.generating.phase] ?? frame.generating.phase) +
+          (frame.generating.model ? '（' + frame.generating.model + '）' : '')
+        : '自動研究執行中（已預留額度），三位成員已進入主管會議室等待第 1 步回報。'
+      : '';
     status.textContent = s.changed
       ? '公開資料或預算已變更或無法核對，請重新預覽。未呼叫模型。'
       : s.budget
@@ -524,11 +631,13 @@ export function debatePanel(node, controller) {
                       ? '未能開啟預覽，請重試或重新登入雲端 HQ。尚未送出付費請求。'
                       : s.busy
                         ? '請先完成目前的操作，再預覽辯論。'
-                        : frame.generating?.autoRunning
-                          ? '自動研究執行中（已預留額度），三位成員已進入主管會議室等待結果。'
-                          : frame.liveSession
-                            ? '研究執行中，結束後即可預覽。'
-                            : '收盤前可用最近行情。預覽列出各資料日期，無即時報價。確認後才呼叫模型，不傳持倉。';
+                        : liveStepText
+                          ? liveStepText
+                          : controller.autoStatus?.status === 'UNCONFIRMED'
+                            ? '自動研究結果未確認：已停止發言動畫，不會自動重送付費請求。'
+                            : frame.liveSession
+                              ? '研究執行中，結束後即可預覽。'
+                              : '收盤前可用最近行情。預覽列出各資料日期，無即時報價。確認後才呼叫模型，不傳持倉。';
 
     const renderId = s.turns ? [s.archived ? 'a' : 'm', s.seq ?? '', s.case_sha256 ?? '', s.topic?.question ?? '', s.turns.length].join('|') : '';
     if (body.dataset.ready === renderId && s.turns) {

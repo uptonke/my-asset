@@ -12,12 +12,16 @@ test('P0 classifyAutoDebate distinguishes waiting, running, done, failed, budget
     monthly: 5000000,
     used: 0,
     month_used: 120000,
+    cron_active: true,
+    min_auto_reserve_usd_micros: 144384,
+    missing_inputs: ['MUSE_V2'],
+    auto_status: 'WAITING_DATA',
+    auto_reason: 'MUSE_V2',
     runs: [],
   };
-  const morningWindow = Date.parse('2027-01-01T00:40:00Z'); // 08:40 Taipei
 
-  // 1. Waiting for data on weekday inside 08:35-11:50 window
-  const waiting = classifyAutoDebate(base, morningWindow);
+  // 1. Waiting for data from server auto_status
+  const waiting = classifyAutoDebate(base);
   assert.equal(waiting.status, 'WAITING_DATA');
   assert.match(waiting.schedule, /08:35/);
   assert.match(waiting.mode, /三模型/);
@@ -25,44 +29,53 @@ test('P0 classifyAutoDebate distinguishes waiting, running, done, failed, budget
   assert.equal(waiting.budget.daily, 200000);
   assert.equal(waiting.budget.monthly, 5000000);
 
-  // 2. Running (today AUTO run in RESERVED state)
+  // 2. Running (server auto_status = RUNNING)
   const running = classifyAutoDebate({
     ...base,
-    used: 70000,
-    runs: [{ seq: 10, started: '2027-01-01T00:35:10Z', kind: 'AUTO', source: 'US', amount: 70000, state: 'RESERVED' }],
-  }, morningWindow);
+    used: 144384,
+    auto_status: 'RUNNING',
+    auto_reason: null,
+    missing_inputs: [],
+    runs: [{ seq: 10, started: '2027-01-01T00:35:10Z', kind: 'AUTO', source: 'US', amount: 144384, state: 'RESERVED', current_step: 1, current_role: 'CIO', current_model: 'gemini-helium' }],
+  });
   assert.equal(running.status, 'RUNNING');
   assert.equal(running.runningAuto?.seq, 10);
 
-  // 3. Done (today AUTO run completed with archive)
+  // 3. Done (server auto_status = DONE)
   const done = classifyAutoDebate({
     ...base,
     used: 55808,
-    runs: [{ seq: 11, started: '2027-01-01T00:35:10Z', kind: 'AUTO', source: 'US', amount: 55808, state: 'DONE' }],
-  }, morningWindow);
+    auto_status: 'DONE',
+    auto_reason: null,
+    missing_inputs: [],
+    runs: [{ seq: 11, started: '2027-01-01T00:35:10Z', kind: 'AUTO', source: 'US', amount: 55808, state: 'DONE', seen_at: null }],
+  });
   assert.equal(done.status, 'DONE');
   assert.equal(done.todayAuto?.seq, 11);
   assert.equal(done.latestDone?.seq, 11);
 
-  // 4. Failed / Interrupted (today AUTO run interrupted)
+  // 4. Failed / Interrupted (server auto_status = FAILED)
   const failed = classifyAutoDebate({
     ...base,
     used: 31000,
-    runs: [{ seq: 12, started: '2027-01-01T00:35:10Z', kind: 'AUTO', source: 'US', amount: 31000, state: 'INTERRUPTED' }],
-  }, morningWindow);
+    auto_status: 'FAILED',
+    auto_reason: 'MAX_TOKENS',
+    missing_inputs: [],
+    runs: [{ seq: 12, started: '2027-01-01T00:35:10Z', kind: 'AUTO', source: 'US', amount: 31000, state: 'INTERRUPTED', step: 2, stage: 'RESPONSE', reason: 'MAX_TOKENS' }],
+  });
   assert.equal(failed.status, 'FAILED');
 
   // 5. Budget exhausted (daily cap or monthly cap)
-  const dayCap = classifyAutoDebate({ ...base, used: 200000 }, morningWindow);
+  const dayCap = classifyAutoDebate({ ...base, used: 200000, auto_status: 'BUDGET_EXHAUSTED', auto_reason: 'DAY' });
   assert.equal(dayCap.status, 'BUDGET_EXHAUSTED');
   assert.equal(dayCap.budget.exhausted, 'DAILY');
 
-  const monthCap = classifyAutoDebate({ ...base, used: 0, month_used: 5000000 }, morningWindow);
+  const monthCap = classifyAutoDebate({ ...base, used: 0, month_used: 5000000, auto_status: 'BUDGET_EXHAUSTED', auto_reason: 'MONTH' });
   assert.equal(monthCap.status, 'BUDGET_EXHAUSTED');
   assert.equal(monthCap.budget.exhausted, 'MONTHLY');
 
-  // 6. Weekend closed (Saturday / Sunday Taipei)
-  const sat = classifyAutoDebate({ ...base, day: '2027-01-02' }, Date.parse('2027-01-02T01:00:00Z'));
+  // 6. Weekend closed (server auto_status = CLOSED)
+  const sat = classifyAutoDebate({ ...base, day: '2027-01-02', auto_status: 'CLOSED', auto_reason: 'WEEKEND' });
   assert.equal(sat.status, 'CLOSED');
   assert.match(sat.label, /休市/);
 
