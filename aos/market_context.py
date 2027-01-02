@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 from urllib.request import Request
 
-from . import macro, tw_close
+from . import macro, tw_close, tw_history
 from . import public_monitor as monitor
 from .close_delivery import window, writer
 from .tw_close import TAIPEI, _strip_grouped_int, unique_fields
@@ -113,10 +113,16 @@ def feed(source):
     return "MOEA" if source in macro.MONTHLY else source
 
 
+def history_enabled():
+    return os.getenv("AOS_TW_HISTORY_ENABLED") == "true" and os.getenv("AOS_MACRO_ENABLED") == "true"
+
+
 def capture(root, day):
-    for source in dict.fromkeys(map(feed, sources())):
+    extra = tw_history.urls(day) if history_enabled() else {}
+    urls = URLS | extra
+    for source in [*dict.fromkeys(map(feed, sources())), *extra]:
         try:
-            url = URLS[source].format(day=day.replace("-", "")) if source in URLS else liquidity_url(source, day)
+            url = urls[source].format(day=day.replace("-", "")) if source in urls else liquidity_url(source, day)
             status, body, _ = download(url)
             if status == 200:
                 (root / source).write_bytes(body)
@@ -187,6 +193,9 @@ def store(root, day, slot):
             statuses[source] = "INVALID" if status == "MISSING" and path.exists() else status
     for source, status in statuses.items():
         print(day, source, status)
+    if history_enabled():
+        with writer() as conn:
+            tw_history.store(conn, root, day)
     receipt(day, slot, statuses)
 
 

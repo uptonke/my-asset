@@ -74,6 +74,7 @@ rollback;
 \ir ../sql/aos_liquidity_v1.sql
 \ir ../sql/aos_macro_v1.sql
 \ir ../sql/aos_debate_close_v3.sql
+\ir ../sql/aos_tw_history_v1.sql
 begin;
 do $$
 declare
@@ -171,6 +172,7 @@ select d,k,v,'x',(d+time '18:00') at time zone 'Asia/Taipei' from sessions
 cross join lateral (values ('CBC',array[case when i%2=1 then '11.000' else '10.000' end]),
 ('DGS10',array[(d-1)::text,(4+i%2*0.1)::text]),('DGS2',array[(d-1)::text,'0']),
 ('DCOILWTICO',array[(d-1)::text,(50+i%2*5)::text])) f(k,v);
+\ir aos_tw_history.sql
 set local role authenticated;
 do $$
 declare s jsonb := public.aos_debate_close_v3()->'sensitivity';

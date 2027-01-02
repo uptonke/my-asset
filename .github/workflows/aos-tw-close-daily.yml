@@ -33,6 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      AOS_TW_HISTORY_ENABLED: ${{ vars.AOS_TW_HISTORY_ENABLED }}
       AOS_MACRO_ENABLED: ${{ vars.AOS_MACRO_ENABLED }}
       AOS_LIQUIDITY_ENABLED: ${{ vars.AOS_LIQUIDITY_ENABLED }}
       SLOT: ${{ github.event_name == 'workflow_dispatch' && (inputs.slot == 'retry' && 'retry' || 'primary') || (github.event.schedule == '30 8 * * *' && 'primary' || 'retry') }}
