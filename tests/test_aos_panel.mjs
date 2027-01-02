@@ -37,7 +37,7 @@ function setup(change = () => {}, mutate = () => {}, status, google = () => {}, 
         at,count:1,limited:false,headline:'合成新聞',items:[{title:'合成新聞',source:'測試',summary:'合成摘要',published_at:at}]});
     }
     if (endpoint === url + '/rest/v1/rpc/aos_us_snapshot_v2') return Response.json(env.us);
-    if (endpoint === url + '/rest/v1/rpc/aos_debate_close_v3') return Response.json(env.fixture);
+    if (endpoint === url + '/rest/v1/rpc/aos_debate_close_v4') return Response.json(env.fixture);
     const body = JSON.parse(init.body);
     if (endpoint===url+'/rest/v1/rpc/aos_panel_forecasts_v2') {
       assert.equal(init.headers.apikey,'fixture-service');
@@ -493,6 +493,15 @@ test('panel historical evidence is validated, dated and bound to both market pre
       assert.match(line,/USD\/TWD.*0.0000/);
       assert.match(line,/DGS2.*樣本不足/);
       assert.match(line,/WTI.*樣本不足/);
+      s.env.fixture.recovered={CBC:{n:30,last,beta:-1},DGS2:{n:30,last,beta:null},DGS10:{n:0,last:null,beta:null},DCOILWTICO:{n:0,last:null,beta:null}};
+      const recovered=await s.send({action:'prepare',source});
+      validatePreview(recovered,true);
+      assert.match(recovered.topic.evidence[key],/事後回補.*USD\/TWD -1\.0000/);
+      assert.match(recovered.topic.evidence[key],/USD\/TWD 0\.0000/);
+      assert.notEqual(recovered.payload_sha256,p.payload_sha256);
+      s.env.fixture.recovered.CBC.n=29;
+      assert.equal((await s.send({action:'prepare',source})).code,'SOURCE_UNAVAILABLE');
+      delete s.env.fixture.recovered;
       const send=()=>s.send({action:'generate',source,payload_sha256:p.payload_sha256});
       stats.CBC={n:30,last:'2026-12-01',beta:1.2345};
       const stale=await s.send({action:'prepare',source});

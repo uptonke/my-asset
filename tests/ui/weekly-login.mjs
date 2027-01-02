@@ -42,7 +42,7 @@ try {
       if (endpoint === project + '/rest/v1/rpc/aos_us_snapshot_v2') return Response.json({
         day:new Date(at-172800000).toISOString().slice(0,10),close_utc:'21:00',horizons:{1:'2030-01-02',5:'2030-01-08',20:'2030-01-30'},quotes:{SPX:'5500',IXIC:'17200',XLK:'221'}, macro:{}
       });
-      if (['aos_debate_close_v2','aos_debate_close_v3'].some(name=>endpoint === project + '/rest/v1/rpc/'+name)) return Response.json({
+      if (['aos_debate_close_v2','aos_debate_close_v3','aos_debate_close_v4'].some(name=>endpoint === project + '/rest/v1/rpc/'+name)) return Response.json({
         as_of:day, sensitivity:Object.fromEntries(['CBC','DGS2','DGS10','DCOILWTICO'].map(k=>[k,{n:0,last:null,beta:null}])),
         day, closed:false, context:{ CBC:{ day, values:['33.050'] }, BFI82U:{ day, values:['-10','2','3','-5'] } }, twse:'加權指數收盤 12345.67 點', tpex:'上櫃三大法人買賣超 +1,234 元',
       });
