@@ -96,3 +96,38 @@ begin
   if seen is null or public.aos_debate_history_v1(p_seen_id=>n)#>>'{runs,0,seen_at}' is distinct from seen then raise exception 'seen'; end if;
 end $$;
 rollback;
+\ir ../sql/aos_panel_freshness_v1.sql
+begin;
+set local test.uid='00000000-0000-4000-8000-000000000001';
+do $$
+declare d date:=(statement_timestamp() at time zone 'Asia/Taipei')::date; r jsonb;
+begin
+  if has_function_privilege('anon','public.aos_panel_fred_v1()','execute')
+    or has_function_privilege('authenticated','public.aos_debate_inputs_v2(uuid,uuid)','execute')
+    or has_function_privilege('authenticated','aos_close.panel_fred()','execute')
+    or public.aos_debate_inputs_v2(auth.uid(),gen_random_uuid()) is not null then raise exception 'freshness ACL'; end if;
+  insert into aos_close.context_data(day,source,figures,response) values
+    (d,'DGS2',array[(d-4)::text,'3'],'x'),(d-1,'DGS2',array[(d-2)::text,'4.00'],'x'),
+    (d,'DGS10',array[(d-2)::text,'5.06'],'x'),(d,'DCOILWTICO',array[(d-14)::text,'80.90'],'x'),
+    (d-1,'DTWEXBGS',array[(d-15)::text,'100'],'x');
+  insert into aos_close.us_days(day,calendar,observations) values
+    (d-2,'{}',jsonb_build_object('DGS2',jsonb_build_array(d-2,'4.0','pin'),'DGS10',jsonb_build_array(d-2,'5.07','pin'))),
+    (d-1,'{}',jsonb_build_object('DGS2',jsonb_build_array(d-1,'4.1','pin')));
+  update aos_close.us_days set stored_at=statement_timestamp()+interval '1 day' where day=d-1;
+  r:=public.aos_panel_fred_v1();
+  if r is distinct from jsonb_build_object('DGS2',jsonb_build_array(d-2,'4.0'),'DGS10',jsonb_build_array(d-2,null),
+    'DCOILWTICO',jsonb_build_array(d-14,'80.90')) then raise exception 'stale or inconsistent'; end if;
+  update aos_close.us_days set stored_at=statement_timestamp() where day=d-1;
+  if public.aos_panel_fred_v1()#>>'{DGS2,1}' is distinct from '4.1' then raise exception 'newer US'; end if;
+  update aos_close.us_days set recovered=jsonb_build_object('DTWEXBGS',jsonb_build_array(d-3,'105.45','pin')),
+    recovered_at=statement_timestamp() where day=d-2;
+  if public.aos_panel_fred_v1()#>>'{DTWEXBGS,1}' is distinct from '105.45' then raise exception 'recovery'; end if;
+  update aos_close.us_days set recovered_at=statement_timestamp()+interval '1 day' where day=d-2;
+  if public.aos_panel_fred_v1() ? 'DTWEXBGS' then raise exception 'future recovery'; end if;
+  perform set_config('test.uid',gen_random_uuid()::text,true);
+  begin
+    perform public.aos_panel_fred_v1();
+    raise exception 'other owner';
+  exception when insufficient_privilege then null; end;
+end $$;
+rollback;
