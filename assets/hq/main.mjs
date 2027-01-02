@@ -1,5 +1,5 @@
-import { debateController } from './debate.mjs?v=0549.21';
-import { speakerPlaybackInfo } from './auto-debate.mjs?v=0549.20';
+import { debateController } from './debate.mjs?v=0549.22';
+import { speakerPlaybackInfo } from './auto-debate.mjs?v=0549.22';
 import { connectQuant } from './quant.mjs';
 import { connectWeeklyStatus } from './weekly-status.mjs';
 import { connectEngStatus } from './eng-status.mjs';
@@ -13,10 +13,10 @@ import { parseLaunchHash } from './launch.mjs?v=0548';
 import { taipeiClock, rooms, stateName } from './office.mjs';
 import { departmentConnection, projectTeam, researchStep } from './department.mjs';
 import { researchHistory } from './team.mjs';
-import { life, projectReplay } from './life.mjs?v=0549.20';
+import { life, projectReplay } from './life.mjs?v=0549.22';
 import { connectTwClose, monitorConnection, monitorId, projectMonitor, unknown } from './monitor.mjs';
 import { simulation } from './workflow.mjs';
-import { inspector, el } from './inspector.mjs?v=0549.21';
+import { inspector, el } from './inspector.mjs?v=0549.22';
 import { applyCloudPhaseCues, applyEngPhaseCues, cloudRoleVisual, colorSchemeMeta, isRealFirstMode, preferences, realMemberStatus, frameMeter, nextScale } from './display.mjs?v=0548';
 import { icon } from './icons.mjs';
 
@@ -87,10 +87,13 @@ function readFrame(t, wall = activeWall) {
   const running = followedTask && cloudTasks?.tasks.find(row => row.request_id === followedTask && row.status === 'RUNNING');
   const liveSession = running && (!department || department.state === 'UNKNOWN') ? running : null;
   const session = debate?.state;
-  const autoRunning = Boolean(debate?.autoStatus?.status === 'RUNNING');
+  const autoRunning = debate?.autoStatus?.status === 'RUNNING';
+  const liveAuto = autoRunning ? debate.autoStatus.liveProgress : null;
   const available = !liveSession && !cloudMeeting?.playing && (!department || department.state === 'UNKNOWN');
   const generating = available && (session?.pending || session?.phase || autoRunning)
-    ? (session?.pending || session?.phase ? session : { pending: true, autoRunning: true, phase: null })
+    ? (session?.pending || session?.phase
+        ? session
+        : { pending: true, autoRunning: true, phase: liveAuto?.role ?? null, step: liveAuto?.step ?? null, model: liveAuto?.model ?? null })
     : null;
   const speaker = available && session?.playing ? speakerPlaybackInfo(session) : null;
   const cloudVisual = liveSession || generating || speaker ? null : cloudRoleVisual({ department, cloudTasks, cloudMode });

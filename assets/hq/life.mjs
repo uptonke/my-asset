@@ -402,7 +402,11 @@ export function life(start = 0) {
       for (const id of group.present) {
         const person = people[id];
         person.chat = id === group.lead;
-        person.label = person.chat ? '研究中' : liveSession.phase === 'REPORTING' ? '報告生成中' : group.lead == null ? '等候中' : '聆聽中';
+        if (person.chat && liveSession?.autoRunning && liveSession.step) {
+          person.label = '處理中 #' + liveSession.step + '/6' + (liveSession.model ? ' · ' + liveSession.model : '');
+        } else {
+          person.label = person.chat ? '研究中' : liveSession.phase === 'REPORTING' ? '報告生成中' : group.lead == null ? '等候中' : '聆聽中';
+        }
       }
     }
     for (const group of scene.discussions) {

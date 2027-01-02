@@ -1,7 +1,16 @@
-import { validatePreview, validateResult } from './hq-debate.mjs?v=0549.20';
+import { validatePreview, validateResult } from './hq-debate.mjs?v=0549.22';
 import { profiles, levels } from '../hq/panel-depth.mjs?v=5';
 import { auditPanel } from '../hq/panel-audit.mjs?v=075';
-import { classifyAutoDebate, debateKindLabel, debateSourceLabel, formatMicros, parseEvidenceMeta, validateHistorySummary } from '../hq/auto-debate.mjs?v=0549.20';
+import {
+  classifyAutoDebate,
+  debateKindLabel,
+  debateSourceLabel,
+  formatDebateFailure,
+  formatMicros,
+  parseEvidenceMeta,
+  serverUnreadState,
+  validateHistorySummary,
+} from '../hq/auto-debate.mjs?v=0549.22';
 
 const time = new Intl.DateTimeFormat('zh-TW', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Taipei' });
 const stance = { FOR: '支持', AGAINST: '反對', OPEN: '保留' };
@@ -28,6 +37,7 @@ function buildArchivePayload(run, p, r, turns) {
     archived: true,
     seq: run.seq,
     started: run.started,
+    seen_at: run.seen_at ?? null,
     kind: run.kind,
     source: p.source === 'SAMPLE' ? undefined : p.source,
     sourceCode: p.source,
@@ -51,31 +61,34 @@ export function createHistory(client, owner, frame = () => null, evidence = null
   const body = dialog.querySelector('section');
   const openBtn = document.querySelector('#history-open');
   const badge = document.querySelector('#history-badge');
-  let pending, timer, pollTimer, bgRequest;
+  let pending, timer, pollTimer, fastTimer, bgRequest;
   let latestSummary = null;
   let latestArchive = null;
-  let seenSeq = 0;
-  let unreadSeq = null;
   let autoLoadedSeq = null;
+
+  function unreadInfo() {
+    return serverUnreadState(latestSummary);
+  }
 
   function updateBadge() {
     if (!badge) return;
-    const hasUnread = unreadSeq != null && unreadSeq > seenSeq;
-    badge.hidden = !hasUnread;
-    badge.textContent = hasUnread ? '新' : '';
+    const u = unreadInfo();
+    badge.hidden = !u.count;
+    badge.textContent = u.count ? String(u.count) : '';
   }
 
   function syncFrame() {
     const target = frame?.()?.contentWindow;
     if (!target) return;
     if (latestSummary) {
-      const hasUnread = unreadSeq != null && unreadSeq > seenSeq;
+      const u = unreadInfo();
       target.postMessage(
         {
           type: 'AOS_DEBATE_SYNC',
           history: latestSummary,
-          unreadSeq: hasUnread ? unreadSeq : null,
-          seenSeq,
+          unreadCount: u.count,
+          unreadSeq: u.latestSeq,
+          unreadSeqs: [...u.seqs],
         },
         location.origin,
       );
@@ -85,12 +98,48 @@ export function createHistory(client, owner, frame = () => null, evidence = null
     }
   }
 
-  function markRead(seq) {
-    if (Number.isSafeInteger(seq) && seq > seenSeq) {
-      seenSeq = seq;
-      if (unreadSeq != null && seenSeq >= unreadSeq) unreadSeq = null;
-      updateBadge();
-      syncFrame();
+  function scheduleLivePoll(info) {
+    clearTimeout(fastTimer);
+    fastTimer = null;
+    if (info?.status === 'RUNNING' && owner()) {
+      fastTimer = setTimeout(() => {
+        if (!document.hidden && owner()) syncSummary(true);
+      }, 5000);
+    }
+  }
+
+  function applySummary(data) {
+    latestSummary = data;
+    if (latestArchive) {
+      const matched = data.runs.find((r) => r.seq === latestArchive.seq);
+      if (matched && Object.hasOwn(matched, 'seen_at')) {
+        latestArchive = { ...latestArchive, seen_at: matched.seen_at };
+      }
+    }
+    const info = classifyAutoDebate(data);
+    updateBadge();
+    syncFrame();
+    scheduleLivePoll(info);
+    return info;
+  }
+
+  async function acknowledgeRead(seq, rerenderModal = false) {
+    const uid = owner();
+    if (!uid || !Number.isSafeInteger(seq) || seq <= 0) return false;
+    const req = new AbortController();
+    const timeout = setTimeout(() => req.abort(), 15000);
+    try {
+      const { data, error } = await client
+        .rpc('aos_debate_history_v1', { p_before: null, p_id: null, p_seen_id: seq })
+        .abortSignal(req.signal);
+      if (uid !== owner() || error || req.signal.aborted || !validateHistorySummary(data)) return false;
+      applySummary(data);
+      if (rerenderModal && dialog.open) load();
+      return true;
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timeout);
     }
   }
 
@@ -111,18 +160,8 @@ export function createHistory(client, owner, frame = () => null, evidence = null
     try {
       const { data, error } = await client.rpc('aos_debate_history_v1', { p_before: null, p_id: null }).abortSignal(req.signal);
       if (req !== bgRequest || uid !== owner() || error || req.signal.aborted || !validateHistorySummary(data)) return;
-      const prevLatest = latestSummary?.runs?.find((r) => r.state === 'DONE')?.seq ?? 0;
-      latestSummary = data;
-      const info = classifyAutoDebate(data);
+      const info = applySummary(data);
       const newestDone = info.latestDone;
-      if (newestDone) {
-        // Mark as unread in-session if today's AUTO run completed or a newer DONE run arrived
-        if ((info.todayAuto?.state === 'DONE' && seenSeq < info.todayAuto.seq) || (prevLatest > 0 && newestDone.seq > prevLatest && seenSeq < newestDone.seq)) {
-          unreadSeq = newestDone.seq;
-        }
-      }
-      updateBadge();
-      syncFrame();
       if (autoLoad && newestDone && newestDone.seq !== autoLoadedSeq) {
         const verified = await fetchVerifiedArchive(newestDone, req.signal).catch(() => null);
         if (req !== bgRequest || uid !== owner() || !verified) return;
@@ -151,7 +190,7 @@ export function createHistory(client, owner, frame = () => null, evidence = null
       if (!verified || uid !== owner() || target !== frame?.()?.contentWindow) return;
       latestArchive = verified.payload;
       autoLoadedSeq = run.seq;
-      markRead(run.seq);
+      // ADR 0056: Opening an archive NEVER implicitly marks seen_at.
       target.postMessage({ type: 'AOS_DEBATE_ARCHIVE', payload: verified.payload, explicit: true }, location.origin);
     } catch {
       if (uid === owner() && target === frame?.()?.contentWindow) {
@@ -165,15 +204,14 @@ export function createHistory(client, owner, frame = () => null, evidence = null
   function reset() {
     clearInterval(timer);
     clearInterval(pollTimer);
-    timer = pollTimer = null;
+    clearTimeout(fastTimer);
+    timer = pollTimer = fastTimer = null;
     pending?.abort();
     pending = null;
     bgRequest?.abort();
     bgRequest = null;
     latestSummary = null;
     latestArchive = null;
-    seenSeq = 0;
-    unreadSeq = null;
     autoLoadedSeq = null;
     updateBadge();
     body.replaceChildren();
@@ -190,7 +228,7 @@ export function createHistory(client, owner, frame = () => null, evidence = null
   }
 
   function replay(run, p, r, turns, back) {
-    markRead(run.seq);
+    // ADR 0056: Opening an archive never marks seen_at; user must explicitly acknowledge.
     const isPanel = p.version === 'AOS_PANEL_V1';
     const positions = new Set(turns.slice(-3).map((t) => t.stance));
     const conclusion =
@@ -220,6 +258,19 @@ export function createHistory(client, owner, frame = () => null, evidence = null
       play.textContent = '從頭播放';
     }
     controls.append(button('返回列表', back), play);
+    if (Object.hasOwn(run, 'seen_at') && run.seen_at === null) {
+      const ackBtn = button('標記已讀', async (e) => {
+        if (!e.isTrusted) return;
+        ackBtn.disabled = true;
+        const ok = await acknowledgeRead(run.seq, false);
+        if (ok) {
+          ackBtn.textContent = '已標記已讀';
+        } else {
+          ackBtn.disabled = false;
+        }
+      });
+      controls.append(ackBtn);
+    }
     if (r.case_sha256 && p.market && evidence?.openCase) {
       controls.append(
         button('第 1/5/20 日驗證', () => {
@@ -238,7 +289,16 @@ export function createHistory(client, owner, frame = () => null, evidence = null
     }
     body.append(
       controls,
-      el('small', debateKindLabel(run.kind) + ' · ' + debateSourceLabel(run.source) + ' · ' + time.format(new Date(run.started)) + ' 臺北'),
+      el(
+        'small',
+        debateKindLabel(run.kind) +
+          ' · ' +
+          debateSourceLabel(run.source) +
+          ' · ' +
+          time.format(new Date(run.started)) +
+          ' 臺北' +
+          (run.seen_at ? ' · 已讀 ' + time.format(new Date(run.seen_at)) : ''),
+      ),
       el('h3', p.topic.question),
       el('p', p.topic.proposition),
       el(
@@ -251,7 +311,6 @@ export function createHistory(client, owner, frame = () => null, evidence = null
       ),
     );
 
-    // P1 priority: Summary, consensus, divergence, evidence gaps at top
     if (isPanel && turns.length >= 6) {
       const { votes, agree, differ, gaps } = auditPanel(turns);
       const summary = el('section', '', 'history-summary');
@@ -286,7 +345,6 @@ export function createHistory(client, owner, frame = () => null, evidence = null
       body.append(marketBox);
     }
 
-    // Evidence with explicit date and source
     const detail = el('details', '');
     detail.append(el('summary', '查看本場證據（含資料日期與來源） · ' + Object.keys(p.topic.evidence).length));
     for (const [id, value] of Object.entries(p.topic.evidence)) {
@@ -341,28 +399,39 @@ export function createHistory(client, owner, frame = () => null, evidence = null
       const { data, error } = await client.rpc('aos_debate_history_v1', { p_before: before, p_id: null }).abortSignal(req.signal);
       if (!active()) return;
       if (!data || error || req.signal.aborted || !validateHistorySummary(data)) throw Error();
-      if (!before) {
-        latestSummary = data;
-        syncFrame();
-      }
+      const info = !before ? applySummary(data) : classifyAutoDebate(data);
       body.replaceChildren();
-      const info = classifyAutoDebate(data);
       const budgetBox = el('section', '', 'history-summary');
       budgetBox.append(
         el('strong', data.day + ' 臺北 · 自動研究與辯論預算'),
-        el('p', '自動狀態 · ' + info.label + '（' + info.schedule + '）'),
+        el(
+          'p',
+          '自動狀態 · ' +
+            info.label +
+            (info.cronActive === false ? '（排程停用）' : info.cronActive === true ? '（排程啟用）' : ''),
+        ),
+        el('p', info.detail),
         el('p', '今日 ' + formatMicros(data.used) + ' / ' + formatMicros(data.daily) + '（' + info.budget.dailyPct + '%）'),
         el('p', '本月 ' + formatMicros(data.month_used) + ' / ' + formatMicros(data.monthly) + '（' + info.budget.monthPct + '%）'),
-        el('small', '含手動與自動辯論的估算及未確認預留。實扣以供應商帳單為準。'),
+        ...(info.budget.minAutoReserve
+          ? [el('small', '單場自動美股標準預留門檻：' + formatMicros(info.budget.minAutoReserve) + '。含手動與自動辯論估算及未確認預留，實扣以供應商帳單為準。')]
+          : [el('small', '含手動與自動辯論的估算及未確認預留。實扣以供應商帳單為準。')]),
       );
       body.append(budgetBox);
       if (before) body.append(button('最新紀錄', () => load()));
       if (!data.runs.length) body.append(el('p', '沒有更多辯論紀錄。'));
       for (const run of data.runs) {
         const row = el('article', '');
+        const isUnread = run.state === 'DONE' && Object.hasOwn(run, 'seen_at') && run.seen_at === null;
         row.append(
-          el('b', debateKindLabel(run.kind) + ' · ' + debateSourceLabel(run.source) + (unreadSeq === run.seq ? ' · 新成果' : '')),
-          el('small', time.format(new Date(run.started)) + ' 臺北 · 本次 ' + formatMicros(run.amount)),
+          el('b', debateKindLabel(run.kind) + ' · ' + debateSourceLabel(run.source) + (isUnread ? ' · 未讀' : '')),
+          el(
+            'small',
+            time.format(new Date(run.started)) +
+              ' 臺北 · 本次 ' +
+              formatMicros(run.amount) +
+              (run.seen_at ? ' · 已讀 ' + time.format(new Date(run.seen_at)) : ''),
+          ),
         );
         if (run.state === 'DONE') {
           const actions = el('div', '', 'history-row-actions');
@@ -373,9 +442,37 @@ export function createHistory(client, owner, frame = () => null, evidence = null
               loadRunIntoFrame(run.seq);
             }),
           );
+          if (isUnread) {
+            actions.append(
+              button('標記已讀', (e) => {
+                if (e.isTrusted) acknowledgeRead(run.seq, true);
+              }),
+            );
+          }
           row.append(actions);
+        } else if (run.state === 'INTERRUPTED') {
+          const diag = formatDebateFailure(run);
+          row.append(el('p', diag ? '中斷 · ' + diag : '中斷 · 無完整結果'));
+        } else if (run.current_step && run.current_role) {
+          row.append(
+            el(
+              'p',
+              '執行中 · 第 ' +
+                run.current_step +
+                '/6 步 · ' +
+                (roles[run.current_role] ?? run.current_role) +
+                (run.current_model ? '（' + run.current_model + '）' : ''),
+            ),
+          );
         } else {
-          row.append(el('p', run.state === 'INTERRUPTED' ? '中斷 · 無完整結果' : '已預留 · 執行中或結果未確認'));
+          row.append(
+            el(
+              'p',
+              info.status === 'UNCONFIRMED' && info.todayAuto?.seq === run.seq
+                ? '結果未確認 · 預留逾時未收到回執，不自動重送'
+                : '已預留 · 結果未確認',
+            ),
+          );
         }
         body.append(row);
       }
@@ -402,12 +499,18 @@ export function createHistory(client, owner, frame = () => null, evidence = null
     const loadMatch = /^AOS_DEBATE_LOAD:(\d+)$/.exec(event.data);
     if (loadMatch) return loadRunIntoFrame(Number(loadMatch[1]));
     const readMatch = /^AOS_DEBATE_MARK_READ:(\d+)$/.exec(event.data);
-    if (readMatch) return markRead(Number(readMatch[1]));
+    if (readMatch) return acknowledgeRead(Number(readMatch[1]), false);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && owner() && latestSummary && classifyAutoDebate(latestSummary).status === 'RUNNING') {
+      syncSummary(true);
+    }
   });
 
   return {
     start() {
       clearInterval(pollTimer);
+      clearTimeout(fastTimer);
       pollTimer = setInterval(() => {
         if (!document.hidden && !dialog.open) syncSummary(true);
       }, 300000);
