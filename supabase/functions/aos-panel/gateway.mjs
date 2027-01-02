@@ -231,13 +231,17 @@ export function createPanel(env,fetcher=fetch) {
     const remainingReserve=steps.slice(turns.length).reduce((sum,s)=>sum+s.reserved,0);
     const receipt=await reserve(env,fetcher,day,scheduled?'AUTO':'PANEL',source,remainingReserve,scheduled?.ticket);
     if (receipt.error) return fail(receipt.error,429);
+    const progress=(step,stage=null,reason=null,charge=null)=>serviceRpc(env,fetcher,'aos_debate_progress_v1',{
+      p_owner:env('AGENT_OWNER_UID'),p_id:receipt.id,p_step:step,p_stage:stage,p_reason:reason,p_charge:charge
+    });
     async function interrupted(stage,reason) {
       const step = turns.length+1;
       const failed = failedReserve + (attempts===step ? steps[step-1].reserved : 0);
       const remaining = steps.slice(step-1).reduce((n,s)=>n+s.reserved,0);
       const overBudget = turns.length>0 && cap>100000 && cost+failed+remaining>cap;
       let resume;
-      await receipt.finish(cost-initial+failed-failedReserve);
+      const charge=cost-initial+failed-failedReserve;
+      if (!scheduled || await progress(step,stage,reason??'UNVERIFIED',charge)!==true) await receipt.finish(charge);
       if (!scheduled && turns.length && active() && cap>100000 && !req.signal.aborted && stage!=='BUILD' &&
           !overBudget && !['BLOCKED','REFUSAL','MODEL','INPUT_LIMIT','OUTPUT_LIMIT'].includes(reason)) {
         const ticket = await checkpoint(env,fetcher,payload_sha256,{
@@ -252,9 +256,13 @@ export function createPanel(env,fetcher=fetch) {
       for (const step of steps.slice(turns.length)) {
         stage = 'BUILD';
         const {provider,model} = step;
+        if (scheduled && await progress(turns.length+1)!==true) {
+          await progress(turns.length+1,'PROGRESS','UNVERIFIED',cost);
+          return fail('STOPPED',503,attempts);
+        }
         const call = build(step,turns);
         if (Date.now()>=deadline && Date.now()<Date.parse(policy.expires_at)) return interrupted('DEADLINE');
-        if (!valid() || failedReserve+cost+step.reserved>cap) return fail('STOPPED',503,attempts);
+        if (!valid() || failedReserve+cost+step.reserved>cap) return scheduled ? interrupted('STOPPED') : fail('STOPPED',503,attempts);
         const before = Date.now();
         attempts++;
         stage = 'NETWORK';
@@ -265,7 +273,7 @@ export function createPanel(env,fetcher=fetch) {
           return response;
         },signal);
         if (Date.now()>=deadline && Date.now()<Date.parse(policy.expires_at)) return interrupted('NETWORK');
-        if (!valid()) return fail('STOPPED',503,attempts);
+        if (!valid()) return scheduled ? interrupted('STOPPED') : fail('STOPPED',503,attempts);
         const amount = Number((BigInt(input)*BigInt(step.rates[0])+BigInt(output)*BigInt(step.rates[1])+999999n)/1000000n);
         stage = 'TURN';
         const turn = checkTurn(text,step,topic,count,turns,market);

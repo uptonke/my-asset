@@ -17,7 +17,7 @@ export async function reserve(env,fetcher,day,kind,source,amount,ticket=null) {
   });
   if (typeof id!=='string' || !/^[1-9][0-9]*$/.test(id))
     return {error:['DAY','MONTH','DUPLICATE','STALE'].includes(id)?'SPEND_'+id:'SPEND_UNAVAILABLE'};
-  return {finish:(charge,archive=null)=>serviceRpc(env,fetcher,'aos_debate_finish_v1',{
+  return {id,finish:(charge,archive=null)=>serviceRpc(env,fetcher,'aos_debate_finish_v1',{
     p_owner:env('AGENT_OWNER_UID'),p_id:id,p_charge:charge,p_archive:archive
   })};
 }
