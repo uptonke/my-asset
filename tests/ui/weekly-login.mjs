@@ -39,6 +39,7 @@ try {
         version:'AOS_MACRO_BRIEF_V2', date:day, at, count:2, headline:'合成晨報', limited:true,
         items:['合成晨報','次則事件'].map(title => ({ title, published_at, source:'範例社', summary:'合成摘要' })),
       });
+      if (endpoint === project + '/rest/v1/rpc/aos_panel_fred_v1') return Response.json({});
       if (endpoint === project + '/rest/v1/rpc/aos_us_snapshot_v2') return Response.json({
         day:new Date(at-172800000).toISOString().slice(0,10),close_utc:'21:00',horizons:{1:'2030-01-02',5:'2030-01-08',20:'2030-01-30'},quotes:{SPX:'5500',IXIC:'17200',XLK:'221'}, macro:{}
       });

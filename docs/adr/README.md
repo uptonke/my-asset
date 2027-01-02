@@ -118,3 +118,5 @@ An ADR records a consequential decision and its rationale, not a release certifi
 - [ADR 0056 — Owner visibility for automatic debates](0056-debate-status.md) (proposed)
 
 - [ADR 0057 — Retrospective Taiwan market sensitivity](0057-tw-history.md) (proposed)
+
+- [ADR 0058 — Dated market context for panel debates](0058-panel-freshness.md) (proposed)

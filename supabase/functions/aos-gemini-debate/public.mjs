@@ -19,11 +19,45 @@ function session(now, day, market) {
   return market ? '收盤待確認' : '晨報研究';
 }
 
-function marketSeries(context, day) {
+function fredLine(series, today) {
+  const units={DGS2:'%',DGS10:'%',DTWEXBGS:'點',DCOILWTICO:'美元/桶'};
+  if (!series || typeof series!=='object' || Array.isArray(series) ||
+      Object.keys(series).some(k=>!Object.hasOwn(units,k))) throw Error('FRED');
+  return 'FRED '+Object.entries(units).map(([k,unit])=>{
+    const name=k==='DCOILWTICO'?'WTI現貨':k;
+    if (!Object.hasOwn(series,k)) return name+' 缺';
+    const pair=series[k];
+    if (!Array.isArray(pair) || pair.length!==2 || !recent(pair[0],today) || pair[0]>=today) throw Error('FRED');
+    const [date,value]=pair;
+    if (value===null) return date+' '+name+' 同日數值衝突';
+    if (typeof value!=='string' || !/^-?[0-9]{1,8}(?:[.][0-9]{1,6})?$/.test(value) ||
+        (k==='DTWEXBGS' && Number(value)<=0)) throw Error('FRED');
+    return date+' '+name+' '+value+unit+'（距今'+(Date.parse(today)-Date.parse(date))/86400000+'日）';
+  }).join('；');
+}
+
+function freshnessNotice(items, series) {
+  const differences=[];
+  for (const [i,item] of items.entries()) {
+    const text=(item.title+'｜'+item.summary).normalize('NFKC').replaceAll(' ','');
+    const quotes=text.matchAll(/(?<![0-9一二三四五六七八九十])(2|二|兩|10|十)年期?美(?:國(?:公|國)?)?債殖利率(?:升至|降至|報|為|達)?(-?\d{1,2}(?:\.\d+)?)%/gu);
+    for (const [,term,rate] of quotes) {
+      const value=series[/^(2|二|兩)$/.test(term)?'DGS2':'DGS10']?.[1];
+      if (value!=null && Number(rate)!==Number(value)) {
+        differences.push('N'+(i+1));
+        break;
+      }
+    }
+  }
+  const warning=differences.length ? differences.join('、')+'與FRED殖利率數值不同，先核對時點與口徑。' : '';
+  return ' FRED最新入庫觀測（非即時，臺北日曆），僅供背景，收盤時未必可得。DGS2、DGS10為2年及10年美債殖利率，DTWEXBGS為廣義美元。布蘭特與WTI不可互代。'+warning;
+}
+
+function marketSeries(context, day, panel) {
   const names = { DGS2:'美債2年殖利率', DGS10:'美債10年殖利率', DTWEXBGS:'廣義美元指數',
     DCOILWTICO:'WTI現貨', CHIP:'上市半導體類指數' };
   const units = { DGS2:'%', DGS10:'%', DTWEXBGS:'（2006/1=100）', DCOILWTICO:'美元/桶', CHIP:'點' };
-  return Object.entries(names).map(([key,label]) => {
+  return Object.entries(names).filter(([key])=>!panel || key==='CHIP').map(([key,label]) => {
     const item = context[key];
     if (!item) return label + '未取得';
     const v = item.values;
@@ -56,7 +90,7 @@ function statistics(context, day) {
   return '經濟部統計處 ' + lines.join('；');
 }
 
-function contextLines(c, day) {
+function contextLines(c, day, panel) {
   const { CBC:fx, BFI82U:flows, CNA_FX:volume, OMO:omo } = c.context;
   let rate = '央行匯率未取得', listed = '上市法人未取得';
   let turnover = '台北外匯市場成交額未取得', liquidity = '央行定存單未取得';
@@ -90,7 +124,7 @@ function contextLines(c, day) {
       '、投信 ' + v[1] + '、自營商 ' + v[2] + '、合計 ' + v[3];
   }
   return {
-    index:c.day + ' TWSE · ' + c.twse + '；' + listed + '；' + marketSeries(c.context, day),
+    index:c.day + ' TWSE · ' + c.twse + '；' + listed + '；' + marketSeries(c.context, day, panel),
     flow:c.day + ' TPEx · ' + c.tpex + '（新臺幣）；' + rate + '；' + turnover + '；' + liquidity + '；' + statistics(c.context, day),
   };
 }
@@ -118,7 +152,7 @@ function sensitivity(c, day) {
   return basis+measured+'。事後回補（按觀測日，當時未必可得，禁止推論因果或預測）：'+recovered;
 }
 
-function usLine(snapshot,today) {
+function usLine(snapshot,today,fred) {
   const {day,quotes,macro}=snapshot;
   const names=['SPX','IXIC','VIX','XLK','XLE','XLF','XLV','XLY','XLP','XLI','XLU','XLRE','XLB','XLC'];
   const factors=['DGS2','DGS10','DTWEXBGS'];
@@ -130,12 +164,14 @@ function usLine(snapshot,today) {
   };
   const lines=names.map(k=>k+' '+(Object.hasOwn(quotes,k)?price(quotes[k]):'缺'));
   for (const k of factors) {
-    if (!Object.hasOwn(macro,k)) { lines.push(k+' 缺'); continue; }
+    if (!Object.hasOwn(macro,k)) continue;
     const pair=macro[k];
     if (!Array.isArray(pair) || pair.length!==2 || !recent(pair[0],day)) throw Error('FRED');
-    lines.push(pair[0]+' '+k+' '+price(pair[1])+(k==='DTWEXBGS'?' 點':'%'));
+    price(pair[1]);
   }
-  return day+' 紐約 Yahoo Finance 收盤（非即時，SPX 標普500、IXIC 那斯達克綜合、VIX 為點，產業 ETF 為美元未還原價）及 FRED 美債與廣義美元｜'+lines.join('；');
+  const line=day+' 紐約 Yahoo Finance 收盤（非即時，SPX 標普500、IXIC 那斯達克綜合、VIX 為點，產業 ETF 為美元未還原價）｜'+lines.join('；')+'；'+fred;
+  if ([...line].length>500) throw Error('US');
+  return line;
 }
 
 export async function publicTopic(source, env, req, fetcher, now = Date.now(), panel = false, inputs) {
@@ -149,11 +185,14 @@ export async function publicTopic(source, env, req, fetcher, now = Date.now(), p
     return strictJSON(await boundedText(response, 49152, 5000), 49152);
   }
   const us = panel && ['US','CROSS'].includes(source);
-  const [american, m, c] = inputs ? [inputs.american,inputs.morning,null] : await Promise.all([
+  const hasMarket=panel && source!=='MORNING';
+  const [american, m, c, latest] = inputs ? [inputs.american,inputs.morning,null,inputs.fred] : await Promise.all([
     us ? read('aos_us_snapshot_v2') : null,
     source === 'CLOSE' ? null : read('aos_latest_morning_v1'),
     ['MORNING','US'].includes(source) ? null : read(panel ? 'aos_debate_close_v4' : 'aos_debate_close_v2'),
+    hasMarket ? read('aos_panel_fred_v1') : null,
   ]);
+  const fred=hasMarket ? fredLine(latest,day) : '';
   if (source !== 'CLOSE' && (m?.version !== 'AOS_MACRO_BRIEF_V2' || !recent(m.date, day) ||
       !Number.isSafeInteger(m.at) || m.at > now || taipeiDay(m.at) !== m.date ||
       !Number.isSafeInteger(m.count) || m.count < 1 || typeof m.limited !== 'boolean' ||
@@ -175,13 +214,14 @@ export async function publicTopic(source, env, req, fetcher, now = Date.now(), p
       !c.context || typeof c.context !== 'object' || Array.isArray(c.context) || typeof c.twse !== 'string' || typeof c.tpex !== 'string' ||
       !/^加權指數收盤 [0-9]{1,9}(?:[.][0-9]{1,6})? 點$/.test(c.twse) ||
       !/^上櫃三大法人買賣超 [+-][0-9]{1,3}(?:,[0-9]{3}){0,5} 元$/.test(c.tpex))) throw Error('CLOSE');
+  const notice=hasMarket ? freshnessNotice(m?.items??[],latest) : '';
   const mode = day + ' 臺北 · ' + session(now, day, c) + '｜';
   const morning = m && m.date + ' Muse 晨報全 ' + m.count + ' 則（UTC 發布時間）' +
     (m.date < day ? '（歷史晨報）' : '') + (m.limited ? '（來源受限）' : '');
   if (us) {
-    const evidence={...news,USA:usLine(american,day)};
+    const evidence={...news,USA:usLine(american,day,fred)};
     if (c) {
-      const {index,flow}=contextLines(c,day);
+      const {index,flow}=contextLines(c,day,panel);
       evidence.TWSE=index+'；'+sensitivity(c,day);
       evidence.TPEX=flow;
     } else if (source==='CROSS') throw Error('CLOSE');
@@ -192,7 +232,7 @@ export async function publicTopic(source, env, req, fetcher, now = Date.now(), p
     const late=m.items.flatMap((item,i)=>item.published_at>=Date.parse(cutoff)?['N'+(i+1)]:[]);
     const sectors=Object.keys(quotes).filter(k=>k.startsWith('XL')).sort();
     const market={day:american.day,cutoff,late,horizons,sectors};
-    return {market,quotes,titles:m.items.map(t=>t.title),question:day+' 臺北 · '+morning+'如何影響'+(c?'美股與台股':'美股')+'？比較產業傳導與替代解釋，列明未來 1、5、20 個交易日的可驗證假設。',
+    return {market,quotes,titles:m.items.map(t=>t.title),question:day+' 臺北 · '+morning+'如何影響'+(c?'美股與台股':'美股')+'？比較產業傳導與替代解釋，列明未來 1、5、20 個交易日的可驗證假設。'+notice,
       proposition:'現有證據支持可檢驗的產業差異假說。逐則只核對美股歷史收盤，未來假說另列，勿以方向推論因果。',evidence};
   }
   if (source === 'MORNING') return {
@@ -200,18 +240,19 @@ export async function publicTopic(source, env, req, fetcher, now = Date.now(), p
     proposition:'現有證據足以判斷這些事件對台股的影響方向。',
     evidence:news,
   };
-  const { index:market, flow } = contextLines(c, day);
-  const index = panel ? market + '；' + sensitivity(c, day) : market;
+  const { index:market, flow } = contextLines(c, day, panel);
+  const index = panel ? market + '；' + fred + '；' + sensitivity(c, day) : market;
+  if (panel && [...index].length>800) throw Error('CLOSE');
   const label = mode + (c.day < day ? '今日無已核對收盤，最近入庫 ' : '已入庫 ') + c.day + '（非即時）｜';
   if (source === 'CLOSE') return {
-    question:label + '市場資金流與匯率能否代表整體風險偏好？',
+    question:label + '市場資金流與匯率能否代表整體風險偏好？'+notice,
     proposition:'最近已發布的資料足以判定台股整體風險偏好變化。',
     evidence:{ A:index, B:flow, C:'上市與上櫃範圍不同。各項依標示日期解讀，缺值不可視為零。' },
   };
   const sameDay = c.day === m.date && c.day === day;
   return {
     question:label + morning + (sameDay ? '與收盤資料有何關聯？請核對時間順序與替代解釋。' :
-      '可能透過哪些途徑影響台股？列出待驗證假設，勿用舊行情推斷今日反應。'),
+      '可能透過哪些途徑影響台股？列出待驗證假設，勿用舊行情推斷今日反應。')+notice,
     proposition:sameDay ? '現有證據足以將當日盤後表現歸因於晨報所列事件。' :
       '歷史行情僅供背景。現有證據足以預判這些事件對台股的影響方向。',
     evidence:{ ...news, TWSE:index, TPEX:flow },

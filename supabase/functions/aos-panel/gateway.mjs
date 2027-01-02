@@ -321,7 +321,7 @@ export function createPanel(env,fetcher=fetch) {
     if (req.method!=='POST' || req.headers.has('origin') || new URL(req.url).search ||
         !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(ticket)) return fail('INVALID_REQUEST',400);
     const owner=env('AGENT_OWNER_UID');
-    const inputs=await serviceRpc(env,fetcher,'aos_debate_inputs_v1',{p_owner:owner,p_ticket:ticket});
+    const inputs=await serviceRpc(env,fetcher,'aos_debate_inputs_v2',{p_owner:owner,p_ticket:ticket});
     const day=taipeiDay(Date.now());
     if (!owner || inputs?.morning?.date!==day || inputs?.american?.horizons?.[1]!==day) return fail('SOURCE_UNAVAILABLE',409);
     const key=env('GEMINI_API_KEY');

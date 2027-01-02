@@ -17,7 +17,8 @@ function setup(change = () => {}, mutate = () => {}, status, google = () => {}, 
       (env.events??=[]).push({...JSON.parse(init.body),calls:calls.length});
       return Response.json(!env.rejectProgress);
     }
-    if (endpoint.endsWith('/rpc/aos_debate_inputs_v1')) return Response.json(env.inputs);
+    if (endpoint.endsWith('/rpc/aos_debate_inputs_v2')) return Response.json({...env.inputs,fred:env.fred??{}});
+    if (endpoint.endsWith('/rpc/aos_panel_fred_v1')) return Response.json(env.fred??{});
     if (endpoint.endsWith('/rpc/aos_debate_reserve_v1')) {
       const args=JSON.parse(init.body);
       if (args.p_ticket && env.receipt?.p_ticket===args.p_ticket) return Response.json('DUPLICATE');
@@ -920,6 +921,7 @@ test('scheduled panel binds a fresh US brief to standard settings and never rege
     american:{day:new Date(at-172800000).toISOString().slice(0,10),close_utc:'21:00',quotes:{SPX:'5000',IXIC:'15000',XLE:'100'},
       macro:{},horizons:{1:date,5:new Date(at+604800000).toISOString().slice(0,10),20:new Date(at+2592000000).toISOString().slice(0,10)}}};
   Object.assign(s.env,{AOS_PANEL_MAX_USD_MICROS:'200000',inputs,AOS_DEBATE_BUDGET:JSON.stringify({...budget,input_rate:1500000,output_rate:7500000})});
+  s.env.fred={DGS2:[inputs.american.day,'4.85']};
   const run=()=>s.gateway(new Request(url+'/functions/v1/aos-panel',{method:'POST',headers:{'x-aos-ticket':ticket},body:'{}'}));
   inputs.morning.date='2000-01-01';
   assert.equal((await run()).status,409);
@@ -929,6 +931,7 @@ test('scheduled panel binds a fresh US brief to standard settings and never rege
   assert.equal(s.env.receipt.p_ticket,ticket);
   assert.equal(s.env.archive.preview.depth,'medium-medium-low');
   assert.equal(s.env.archive.preview.source,'US');
+  assert.match(s.env.archive.preview.topic.evidence.USA,/DGS2 4\.85%/);
   const {validateResult}=await import('../assets/js/hq-debate.mjs');
   assert.equal((await validateResult(s.env.archive.preview,s.env.archive.result)).length,6);
   assert.equal((await run()).status,429);
@@ -946,4 +949,49 @@ test('scheduled panel binds a fresh US brief to standard settings and never rege
   s.env.rejectProgress=true;
   assert.equal((await run()).status,503);
   assert.equal(s.calls.length,8);
+});
+
+test('freshness binds the latest dated FRED observations, not a news quote or an older capture',async()=>{
+  const {validatePreview}=await import('../assets/js/hq-debate.mjs');
+  const now=Date.now;
+  Date.now=()=>Date.parse('2027-01-04T02:00:00Z');
+  try {
+    const s=setup();
+    const day='2026-12-31';
+    s.env.us={day,close_utc:'21:00',horizons:{},quotes:{SPX:'5123.45',IXIC:'15001'},macro:{DGS10:['2026-12-29','4.2']}};
+    s.env.fixture={day,as_of:'2027-01-04',closed:false,twse:'加權指數收盤 12345.67 點',
+      tpex:'上櫃三大法人買賣超 +1,234 元',context:{DGS10:{day,values:['2026-12-29','4.2']}},
+      sensitivity:Object.fromEntries(['CBC','DGS2','DGS10','DCOILWTICO'].map(k=>[k,{n:0,last:null,beta:null}]))};
+    s.env.fred={DGS10:[day,'5.06'],DGS2:[day,null],DCOILWTICO:['2026-12-21','80.90']};
+    const at=Date.now()-1000;
+    s.env.morning={version:'AOS_MACRO_BRIEF_V2',date:'2027-01-04',at,count:1,limited:false,headline:'合成晨報',
+      items:[{title:'合成晨報',source:'合成',summary:'十年美債殖利率5.21%，布蘭特上漲',published_at:at}]};
+    for (const source of ['US','CROSS','EVENT','CLOSE']) {
+      const p=await s.send({action:'prepare',source});
+      validatePreview(p,true);
+      const evidence=Object.values(p.topic.evidence).join(' ');
+      assert.match(evidence,/2026-12-31 DGS10 5\.06%.*距今4日/);
+      assert.match(evidence,/DGS2 同日數值衝突/);
+      assert.match(evidence,/DTWEXBGS 缺/);
+      assert.match(evidence,/WTI現貨 80\.90.*距今14日/);
+      assert.doesNotMatch(evidence,/4\.2%/);
+      assert.match(p.topic.question,/非即時.*布蘭特/);
+      if(source!=='CLOSE') {
+        assert.match(evidence,/5\.21%/);
+        assert.match(p.topic.question,/N1.*殖利率數值不同/);
+      }
+    }
+    const prepare=()=>s.send({action:'prepare',source:'US'});
+    const first=await prepare();
+    s.env.morning.items[0].summary='10年期美債殖利率升至5.060%';
+    assert.doesNotMatch((await prepare()).topic.question,/殖利率數值不同/);
+    s.env.morning.items[0].summary='十年美債殖利率5.21%，布蘭特上漲';
+    s.env.fred.DGS10[1]='5.07';
+    assert.notEqual((await prepare()).payload_sha256,first.payload_sha256);
+    for (const bad of [['2027-01-05','4'],['2026-12-20','4'],[day,'NaN']]) {
+      s.env.fred.DGS10=bad;
+      assert.equal((await prepare()).code,'SOURCE_UNAVAILABLE');
+    }
+    assert.equal(s.calls.length,0);
+  } finally {Date.now=now;}
 });
