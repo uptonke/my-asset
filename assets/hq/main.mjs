@@ -1,4 +1,4 @@
-import { debateController } from './debate.mjs?v=0549.20';
+import { debateController } from './debate.mjs?v=0549.21';
 import { speakerPlaybackInfo } from './auto-debate.mjs?v=0549.20';
 import { connectQuant } from './quant.mjs';
 import { connectWeeklyStatus } from './weekly-status.mjs';
@@ -16,7 +16,7 @@ import { researchHistory } from './team.mjs';
 import { life, projectReplay } from './life.mjs?v=0549.20';
 import { connectTwClose, monitorConnection, monitorId, projectMonitor, unknown } from './monitor.mjs';
 import { simulation } from './workflow.mjs';
-import { inspector, el } from './inspector.mjs?v=0549.20';
+import { inspector, el } from './inspector.mjs?v=0549.21';
 import { applyCloudPhaseCues, applyEngPhaseCues, cloudRoleVisual, colorSchemeMeta, isRealFirstMode, preferences, realMemberStatus, frameMeter, nextScale } from './display.mjs?v=0548';
 import { icon } from './icons.mjs';
 
@@ -176,18 +176,22 @@ const meetingActions = {
     return cloudTasksControl?.selectMeeting(taskId) ?? false;
   },
 };
-if (cloudMode) window.addEventListener('message', event => {
-  if (event.source !== window.parent || event.origin !== location.origin || typeof event.data !== 'string' ||
-      !event.data.startsWith('AOS_FOLLOW_')) return;
-  const id = event.data.slice('AOS_FOLLOW_'.length);
-  if (!cloudTasksControl?.selectMeeting(id)) return;
-  seatedTask = null;
-  followedTask = id;
-  meetingReplayCtrl.clear();
-  frame = readFrame(seconds);
-  ui.show({ kind:'room', id:'meeting' });
-  wake();
-});
+if (cloudMode) {
+  el('privateGrants').hidden = true;
+  el('cloudLogin').hidden = true;
+  window.addEventListener('message', event => {
+    if (event.source !== window.parent || event.origin !== location.origin || typeof event.data !== 'string' ||
+        !event.data.startsWith('AOS_FOLLOW_')) return;
+    const id = event.data.slice('AOS_FOLLOW_'.length);
+    if (!cloudTasksControl?.selectMeeting(id)) return;
+    seatedTask = null;
+    followedTask = id;
+    meetingReplayCtrl.clear();
+    frame = readFrame(seconds);
+    ui.show({ kind:'room', id:'meeting' });
+    wake();
+  });
+}
 if (launch.morning || launch.quant || launch.cloudTasks || launch.twClose || launch.weekly || launch.eng || launch.compass || launch.ops || launch.cro || launch.shadow) {
   history.replaceState(history.state, '', location.pathname + location.search);
 }
